@@ -1,6 +1,6 @@
 # Validation de l’extension Grok, React et archives
 
-Date : **29 novembre 2026**. Base : `696f1468bcb64ea40ca56fef1fa35325095c7d47`. Les résultats ci-dessous concernent les changements de cette branche dans l’environnement de développement ; ils ne certifient pas le serveur de production.
+Date : **29 novembre 2026**. Base : `696f1468bcb64ea40ca56fef1fa35325095c7d47`. Les résultats ci-dessous concernent les changements de cette branche dans l’environnement de développement et dans la CI identifiée ; ils ne certifient pas le serveur de production.
 
 ## Résultats constatés
 
@@ -19,7 +19,24 @@ Le build web conserve un avertissement de taille : le bundle principal dépasse 
 
 Le contrôle des chemins de construction a également reçu une correction de faux positif : le compte d’exécution générique `agent` correspond au mot ordinaire utilisé partout par le produit. Ce mot seul n’est plus assimilé à une fuite d’identité. Les chemins complets tels que `/home/agent/...` restent détectés, de même que les identifiants personnels rares ; des assertions couvrent ces deux cas.
 
-Les résultats locaux ne couvrent pas l’intégralité des fichiers de tests du serveur, l’application mobile ou le compagnon. Les workflows du dépôt restent les contrôles d’intégration à exécuter sur la branche avant fusion.
+Les résultats locaux ne couvrent pas l’intégralité des fichiers de tests du serveur, l’application mobile ou le compagnon. Les contrôles d’intégration GitHub sont distingués ci-dessous.
+
+## Vérification complémentaire sur GitHub
+
+La [première exécution CI](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/46314710677) porte sur le commit `247181444cf6ab946321761518b64614eb930431`. Elle installe Chromium, construit l’image des ordinateurs Linux et prépare les outils de sauvegarde/restauration.
+
+- Types, contrôles de design, build web, bundle, installation du navigateur et construction des images : réussis.
+- Mobile : **101 tests applicatifs et 15 contrôles complémentaires réussis**, avec vérification TypeScript.
+- Suite serveur complète : **1 837 tests, 1 826 réussis, 9 échecs et 2 ignorés** à cette première passe. Ce résultat initial n’est pas présenté comme un succès global.
+- L’aperçu React compilé, son interaction, son CSS et son isolation ont **réussi dans Chromium**.
+
+Huit échecs provenaient du générateur d’URL de `isolation.test.ts`, qui ne connaissait pas les paramètres des nouvelles routes d’import. Le montage crée désormais de vrais aperçus et archives pour les deux bots du propriétaire ; les essais d’un autre compte et d’un membre utilisent leurs identifiants réels. Une relecture finale vérifie que les ressources n’ont pas été supprimées ou altérées. **Les 42 tests normal/hébergé passent localement après correction**, sans exception d’accès ajoutée.
+
+Le dernier échec a révélé une limite préexistante du masquage OCR des fenêtres : Tesseract peut fragmenter une clé en plusieurs mots sur une même ligne. Ce mécanisme a été reproduit avec le vrai Tesseract et du texte synthétique ; le TSV du premier runner n’étant pas conservé, sa segmentation exacte n’est pas connue. Le correctif reconnaît les fragments voisins d’une même ligne, sans traverser pages, lignes ou colonnes ni masquer les mots ordinaires voisins. **Six tests ciblés passent ; le septième, qui exige Docker, reste ignoré localement.** Une reproduction avec Tesseract à six tailles de police masque les deux secrets dans les six cas. Le test sur ordinateur Linux conserve l’exigence de masquer le mot de passe et la clé ; sa confirmation appartient à la prochaine CI.
+
+Les deux tests serveur ignorés concernent la lecture d’un MP4 par `ffprobe` absent de ce runner et le parcours AT-SPI nécessitant l’image explicitement désignée par `SKLUBOT_A11Y_IMAGE`. Le test de l’artefact React n’en fait pas partie. Les tests web sont lancés avant l’installation de Playwright dans ce workflow ; leurs scénarios navigateur restent donc un contrôle distinct.
+
+L’état du dernier commit et les exécutions suivantes sont consultables dans les [vérifications de la PR n° 10](https://github.com/smokersklubs-dot/grok-sklubs/pull/10/checks). Une réussite antérieure ne remplace pas la vérification du commit proposé à la fusion.
 
 ## Régression serveur exécutée
 
@@ -62,13 +79,13 @@ node --import tsx --test --test-concurrency=4 --test-timeout=120000 \
 
 Les transports des fournisseurs sont simulés. Les tests d’archives utilisent des données synthétiques ; aucun historique privé ne figure dans le dépôt.
 
-## Navigateur : limite observée, sans résultat inventé
+## Navigateur : limite locale et résultat CI
 
 L’environnement fournit la bibliothèque Playwright, mais pas les exécutables Chromium attendus. Le lanceur `/usr/bin/chromium` pointe aussi vers un binaire absent. La tentative d’installation depuis le CDN Playwright a échoué avec une page d’indisponibilité du site.
 
 Une exécution supplémentaire des tests de pages a donné **26 réussites et un échec d’environnement** dans le test existant WebGL de `pages-l157.test.ts`, précisément au lancement du navigateur absent. Cette erreur n’a pas été transformée en succès ni corrigée par un affaiblissement du test existant.
 
-Le nouveau `react-artifact-browser.test.ts` est donc **ignoré localement avec une raison explicite**. Il est préparé pour la CI, qui installe Chromium. Il doit cliquer sur un compteur React compilé, vérifier le CSS et constater que le cadre ne peut pas lire les cookies du parent, son DOM ou effectuer une requête extérieure interdite.
+Le nouveau `react-artifact-browser.test.ts` est donc **ignoré localement avec une raison explicite**, puis **réussi dans la CI avec Chromium**. Il clique sur un compteur React compilé, vérifie le CSS et constate que le cadre ne peut pas lire les cookies du parent, son DOM ou effectuer une requête extérieure interdite.
 
 Ce scénario porte sur l’aperçu réel et sa CSP. La recette des clics dans l’éditeur React et le panneau d’import, la navigation mobile, les erreurs visibles et les brouillons demeure un contrôle distinct. Les tests des helpers ne prouvent pas à eux seuls ces interactions.
 

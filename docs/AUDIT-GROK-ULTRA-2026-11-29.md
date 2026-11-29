@@ -117,6 +117,8 @@ L’API de recherche multiagents `grok-4.20-multi-agent` est documentée sépar�
 
 L’expérience cible est un résultat autonome à côté de la discussion : on voit une application, ses sources, son état et son historique ; on demande une modification ; une nouvelle version apparaît sans perdre l’ancienne. Les documentations publiques d’Artifacts et de Claude Code permettent de définir cette expérience. Il n’est pas nécessaire de prétendre extraire leur moteur interne pour écrire une implémentation indépendante. [S13], [S14]
 
+La comparaison doit aussi distinguer les formats spécialisés de Claude : Docs, Slides et Design sont proposés sur tous les plans ; Data est disponible à partir de Pro ; Sheets et Whiteboards sont en bêta à partir de Pro. Motion, également en bêta, relève de Team et Enterprise et reste hors du périmètre de l’offre individuelle Ultra. Cette branche ne reproduit pas les éditeurs spécialisés de ces formats. Les fonctions documentaires et bureautiques existantes de Sklubot ne suffisent pas à établir leur équivalence avec ces éditeurs. [S13]
+
 La branche fournit un compilateur React/TypeScript et un éditeur multifichier. React et ReactDOM sont installés dans des versions fixées. Les fichiers du projet vivent dans un système de fichiers virtuel ; aucune installation npm ou exécution de module fourni par le projet n’a lieu sur le serveur.
 
 ```mermaid
@@ -157,7 +159,9 @@ L’import livré accepte les conversations JSON de type ChatGPT `mapping` et un
 
 Le parcours propose un aperçu, une sélection puis un enregistrement chiffré et dédupliqué. Le bot dispose d’une recherche et d’une lecture d’archives sur demande explicite du propriétaire. Il reçoit des résultats bornés, avec rôle et provenance, comme contenu externe non fiable. Un membre invité sur un bot partagé n’obtient pas l’archive personnelle du propriétaire.
 
-Les détecteurs masquent certains secrets connus ; ils ne garantissent pas une reconnaissance universelle. L’aperçu reste utile pour exclure des éléments privés. La suppression retire l’archive du parcours de consultation futur ; elle ne peut pas effacer rétroactivement une réponse de discussion qui aurait déjà cité un extrait, ni une ancienne sauvegarde hors ligne.
+Le contrôle vérifie le propriétaire, l’origine du tour et une citation du dernier message direct contenant une référence aux archives. La vérification de cette formulation reste heuristique : elle ne garantit pas une interprétation sémantique parfaite de l’intention. Lors d’une consultation par le bot, les extraits et leur provenance peuvent être transmis au fournisseur du modèle sélectionné. L’import seul n’appelle aucun fournisseur.
+
+Les détecteurs masquent certains secrets connus ; ils ne garantissent pas une reconnaissance universelle. L’aperçu reste utile pour exclure des éléments privés. La suppression retire l’accès futur à l’archive stockée par les outils de recherche et de lecture. Un aperçu déjà créé reste toutefois accessible à son propriétaire jusqu’à son expiration, quinze minutes après sa création. La suppression ne peut pas effacer rétroactivement une réponse de discussion qui aurait déjà cité un extrait, ni une ancienne sauvegarde hors ligne.
 
 **Aucune donnée personnelle dot n’a été importée pendant le développement de cette branche.** Les tests utilisent des données synthétiques. Aucune API publique de clonage intégral de l’état personnel d’un dot n’a été identifiée dans les documents consultés. L’API Agents et les SDK permettent de construire des agents ; ce n’est pas un accès implicite au compte ChatGPT existant. [S17], [S18]
 
