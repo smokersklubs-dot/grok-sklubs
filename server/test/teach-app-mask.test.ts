@@ -45,6 +45,20 @@ test("L40: OCR words — keys, card numbers and what follows a password label ar
   assert.ok(!tops.includes(210), "the next line (Done) is not hidden");
 });
 
+test("L40: a key that OCR cut at its dashes into several words is hidden whole (the rest of its line)", () => {
+  const text = [head,
+    word(1, 0, "Hello"),
+    word(2, 0, "sk-fake-for-"), word(2, 120, "tests-0000000"),
+    word(3, 0, "ghp_ab"), word(3, 70, "cdEFgh12345"),
+    word(4, 0, "Bye"),
+  ].join("\n");
+  const boxes = secretWordBoxes(text, 0, 0);
+  const tops = boxes.map((b) => b[1] + 3);
+  assert.equal(boxes.filter((b) => b[1] + 3 === 60).length, 2, "both parts of the cut sk- key");
+  assert.equal(boxes.filter((b) => b[1] + 3 === 90).length, 2, "both parts of the cut ghp_ key");
+  assert.ok(!tops.includes(30) && !tops.includes(120), "plain lines are not hidden");
+});
+
 test("L40: boxes in screen pixels are scaled to the 960 px picture", () => {
   assert.equal(screenWidth(), 1280);
   assert.deepEqual(scaleBoxes([[100, 200, 40, 20]], 960 / 1280), [[75, 150, 31, 16]]);

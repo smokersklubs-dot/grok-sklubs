@@ -91,7 +91,9 @@ def collect(nodes, frame, size, found, seen):
             e["frame"] = frame
         v = val(n, "value")
         if isinstance(v, (str, int, float)) and str(v) != "" and role not in ("button", "link"):
-            e["value"] = str(v)[:80]
+            shown = shown_value(backend, str(v))
+            if shown is not None:
+                e["value"] = shown
         for k in ("disabled", "checked", "expanded", "selected", "required"):
             if p.get(k) not in (None, False, "false"):
                 e[k] = p.get(k)
@@ -269,11 +271,41 @@ def key(name, code, vk, text=None):
     call("Input.dispatchKeyEvent", type="keyDown", **base, **({"text": text} if text else {}))
     call("Input.dispatchKeyEvent", type="keyUp", **base)
 
-# L74 — what a field holds after typing, read back from the page (a password's value is never sent back, only whether
-# it matches); whether a box is checked.
+# A secret field (a password, also once an "eye" shows it as text; a one-time code; a card number or its security code):
+# its value is never sent to the bot, only that it is filled and its length. Told by its DOM type, its autocomplete
+# tokens (https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill-field), a masking style
+# (-webkit-text-security), or words of its name, id, label or placeholder; a field seen as a password once stays one for
+# the document's life (a mark on the element), so the eye does not reveal it to a later look.
+SECRET_OF = """function () {
+  const el = this, tag = (el.tagName || '').toLowerCase();
+  if (tag !== 'input' && tag !== 'textarea') return { secret: false, length: 0 };
+  const type = String(el.type || '').toLowerCase();
+  const ac = String(el.getAttribute('autocomplete') || '').toLowerCase().split(/\\s+/);
+  const words = [el.name, el.id, el.getAttribute('aria-label'), el.getAttribute('placeholder')].concat([...(el.labels || [])].map((l) => l.innerText)).join(' ');
+  let masked = false; try { masked = (getComputedStyle(el).getPropertyValue('-webkit-text-security') || 'none').trim() !== 'none'; } catch (e) { masked = false; }
+  const secret = type === 'password' || el.__sklubotSecret === true || masked
+    || ac.some((t) => ['current-password', 'new-password', 'one-time-code', 'cc-number', 'cc-csc'].includes(t))
+    || /(^|[^a-z])(pass(word|wd|code|phrase)?|pwd|pin|cvv|cvc|csc|otp)([^a-z]|$)|password|passwort|mot.?de.?passe|contrase.a|senha|wachtwoord/i.test(words);
+  if (secret && el.__sklubotSecret !== true) { try { Object.defineProperty(el, '__sklubotSecret', { value: true }); } catch (e) { /* already marked */ } }
+  return { secret: secret, length: typeof el.value === 'string' ? el.value.length : 0 };
+}"""
+
+def shown_value(backend, v):
+    """The value of a field as the bot may see it: a secret one only as filled and its length; None (no value) when the
+    field could not be checked, so a failure never shows a secret."""
+    try:
+        s = on(backend, SECRET_OF) or {}
+    except Fail:
+        return None
+    if s.get("secret"):
+        return "(secret, hidden: %d characters)" % int(s.get("length") or len(v))
+    return v[:80]
+
+# L74 — what a field holds after typing, read back from the page (a secret field's value is never sent back, only
+# whether it matches); whether a box is checked.
 READ_VALUE = """function () {
   const v = ('value' in this && typeof this.value === 'string') ? this.value : (this.isContentEditable ? this.innerText : null);
-  return { value: v, password: String(this.type || '').toLowerCase() === 'password' };
+  return { value: v, password: !!(""" + SECRET_OF + """).call(this).secret };
 }"""
 CHECKED = """function () {
   return { tag: (this.tagName || '').toLowerCase(), checked: ('checked' in this && (this.type === 'checkbox' || this.type === 'radio')) ? !!this.checked : this.getAttribute('aria-checked') === 'true' };

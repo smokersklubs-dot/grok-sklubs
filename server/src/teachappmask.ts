@@ -25,6 +25,9 @@ export const SECRET_WINDOW = /keepass|1password|bitwarden|lastpass|dashlane|enpa
 /** The page check's formats (teachmask.ts secretBoxesScript KEY), for one OCR word. */
 const KEY_WORD = /(?:sk-(?:ant-|proj-|or-)?[A-Za-z0-9_-]{16,}|(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,}|xox[abeprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|xai-[A-Za-z0-9]{16,}|hf_[A-Za-z0-9]{20,}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})/;
 /** A label after which the rest of the line is a secret. */
+// The start of a known key: OCR often cuts a long key at its dashes into several words, so a word that starts like a
+// key hides itself and the rest of its line (when unsure, hide).
+const KEY_START = /^(?:sk-(?:ant-|proj-|or-)?|(?:sk|rk|pk)_(?:live|test)_|gh[pousr]_|github_pat_|glpat-|xox[abeprs]-|AKIA|AIza|xai-|hf_|eyJ)[A-Za-z0-9_-]{2,}/;
 const LABEL = /^(?:pass(?:word|wd|phrase)?|pwd|mdp|motdepasse|passe|token|secret|api[-_]?key|apikey|key|cl[ée]|code|otp|pin|cvv|cvc|iban)[:=]?$/i;
 
 /** One visible window as wmctrl lists it. */
@@ -67,6 +70,7 @@ export function secretWordBoxes(tsv: string, ox: number, oy: number): Box[] {
     const label = LABEL.test(bare) || (/^passe[:=]?$/i.test(bare) && /^de$/i.test(words[i - 1]?.text ?? ""));
     if (hideLine) { add(w); continue; }
     if (KEY_WORD.test(bare) || /^(?:\d[ -]?){13,19}$/.test(bare)) add(w);
+    else if (KEY_START.test(bare)) { add(w); hideLine = w.line; continue; }
     // "password:" (or "password" then ":") hides the rest of the line; "password=hunter2" hides the word itself.
     if (label) hideLine = w.line;
     else if (/^[^=:]{2,24}[=:].+/.test(bare) && LABEL.test(bare.replace(/[=:].*$/, ""))) add(w);
