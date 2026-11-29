@@ -1,5 +1,6 @@
 import { MAX_UPLOAD_BYTES, MAX_ATTACHMENTS } from "../../server/src/uploadlimits";
 import { changeTab, handleArtifactRows, type ArtifactTab } from "./lib/artifactTabs";
+import { mayLeaveAllArtifacts } from "./lib/reactArtifact";
 import { create } from "zustand";
 import { api, apiUpload, errText, setUnauthorizedHandler, type Upload } from "./api";
 import { getLocale, isLocale, setLocale as applyLocale, t } from "./i18n";
@@ -454,6 +455,7 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   async logout() {
+    if (!mayLeaveAllArtifacts()) return;
     set({artifact:null,artifactTabs:[]});
     try {
       await api("POST", "/auth/logout");
@@ -486,6 +488,7 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   selectBot(id) {
+    if (get().selectedId !== id && !mayLeaveAllArtifacts()) return;
     if (get().selectedId !== id) set({artifact:[...get().artifactTabs].reverse().find(t=>t.botId===id)??null});
     const bot = get().bots[id];
     if (!bot) return;
@@ -947,6 +950,7 @@ export const useStore = create<Store>((set, get) => ({
     set({ theme });
   },
   setView(view) {
+    if (get().view === "chat" && view !== "chat" && !mayLeaveAllArtifacts()) return;
     set({ view, mobileNav: false });
     const s = get();
     if (view === "tasks") void s.loadTasks();

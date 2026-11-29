@@ -2,6 +2,7 @@ import type { Context, Hono } from "hono";
 import { changeNote, historyOf, NoteError, restoreNote, trashNote } from "./agent/memorybook.js";
 import { body } from "./routeinput.js";
 import { registerMemoryViewRoutes } from "./memoryviewroutes.js";
+import { registerPortableImportRoutes } from "./portableimportroutes.js";
 import type { UserRecord } from "./store.js";
 
 /**
@@ -13,6 +14,7 @@ import type { UserRecord } from "./store.js";
  *   GET    /memories/:id/history   what changed, oldest first
  */
 export function registerMemoryNoteRoutes(api: Hono<any>) {
+  registerPortableImportRoutes(api);
   registerMemoryViewRoutes(api); // L71, L73, L80, L88, L137, L138 (memoryviewroutes.ts)
   const handle = (fn: (c: Context, user: UserRecord, id: string) => Promise<Response> | Response) => async (c: Context) => {
     const user = c.get("user") as UserRecord;

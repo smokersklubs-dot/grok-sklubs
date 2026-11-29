@@ -80,7 +80,7 @@ export async function browseSection(bot: BotRecord, brief: ResearchBrief, questi
   }
   if (brief.includeX) {
     try {
-      const result = await xSearch({ query: question, max: 10 }, AbortSignal.timeout(30_000), bot.userId);
+      const result = await xSearch({ query: question, max: 10 }, AbortSignal.timeout(30_000), bot.userId, bot.id);
       const posts = result.posts.filter((p) => p.text && publicAddress(p.url));
       for (const post of posts) sources.push({ url: post.url, title: "@" + post.author, text: post.text, origin: "x" });
       states.push({ source: "x", state: posts.length ? "ok" : "empty", count: posts.length });

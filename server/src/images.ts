@@ -1,4 +1,5 @@
 import { guardedFetch } from "./net.js"; import { labelAiImage } from "./aimedia.js";
+import { assertXaiMediaEndpoint, xaiMediaBaseUrl } from "./xai-endpoints.js";
 
 /**
  * Picture generation through any service that speaks the common "images/generations" request
@@ -11,13 +12,14 @@ export function imageService(): ImageService | null {
   const e = process.env;
   if (e.IMAGE_API_KEY) return { baseUrl: e.IMAGE_BASE_URL ?? "https://api.openai.com/v1", apiKey: e.IMAGE_API_KEY, model: e.IMAGE_MODEL ?? "gpt-image-1" };
   if (e.OPENAI_API_KEY) return { baseUrl: e.OPENAI_BASE_URL ?? "https://api.openai.com/v1", apiKey: e.OPENAI_API_KEY, model: e.IMAGE_MODEL ?? "gpt-image-1" };
-  if (e.XAI_API_KEY) return { baseUrl: e.XAI_BASE_URL ?? "https://api.x.ai/v1", apiKey: e.XAI_API_KEY, model: e.IMAGE_MODEL ?? "grok-2-image" };
+  if (e.XAI_API_KEY) return { baseUrl: xaiMediaBaseUrl("image"), apiKey: e.XAI_API_KEY, model: e.IMAGE_MODEL ?? "grok-imagine-image-2.0" };
   return null;
 }
 
 export async function generateImage(prompt: string, signal?: AbortSignal, via?: ImageService | null): Promise<{ bytes: Buffer; mime: string }> {
   const svc = via ?? imageService();
   if (!svc) throw new Error("no image service is configured on this server");
+  assertXaiMediaEndpoint(svc.baseUrl, "image");
   // An address the account typed itself (its own key, mediakeys.ts) is fetched like any outside address: never the local network.
   const res = await (svc.ownKey ? guardedFetch : fetch)(`${svc.baseUrl.replace(/\/$/, "")}/images/generations`, {
     method: "POST",

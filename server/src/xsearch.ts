@@ -3,6 +3,9 @@ import { guardedFetch } from "./net.js";
 import { q } from "./db.js";
 import { sealValue, unsealValue } from "./datakey.js";
 import type { XSearchProvider } from "./shared.js";
+import { hostedMode, operatorBlock, toolRefusal } from "./hosted.js";
+import { bots, rowScope } from "./store.js";
+import { record } from "./usage.js";
 
 /**
  * Recent posts on X, through an official API. Two routes, chosen by the keys the server has:
@@ -46,9 +49,17 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const HANDLE = /^[A-Za-z0-9_]{1,15}$/;
 export const cleanHandles = (list: unknown): string[] => (Array.isArray(list) ? list : []).map((h) => String(h).trim().replace(/^@/, "")).filter((h) => HANDLE.test(h)).slice(0, 20);
 
-export async function xSearch(input: XSearchInput, signal: AbortSignal, owner?: string): Promise<XSearchResult> {
+export async function xSearch(input: XSearchInput, signal: AbortSignal, owner?: string, botId?: string, transport: typeof guardedFetch = guardedFetch): Promise<XSearchResult> {
+  signal.throwIfAborted();
   const provider = xSearchProvider(owner);
   if (!provider) throw new Error("No X search is set up on this server (X_BEARER_TOKEN for the X API, or XAI_API_KEY for xAI).");
+  // Personal X tokens remain usable on own-key/free plans. Server X and xAI keys must pass the same hosted gate.
+  if (hostedMode() && !owner) throw new Error("X search requires an account in hosted mode.");
+  if (owner) {
+    const held = operatorBlock(owner);
+    const personal = provider === "x" && hasPersonalX(owner);
+    if (held && (!personal || held === "suspended")) throw new Error(toolRefusal(held));
+  }
   const query = input.query.trim().slice(0, 4096);
   if (!query) throw new Error("Say what to search for.");
   if (input.fromDate && !DATE.test(input.fromDate)) throw new Error("from_date must be YYYY-MM-DD.");
@@ -57,14 +68,14 @@ export async function xSearch(input: XSearchInput, signal: AbortSignal, owner?: 
   const excluded = cleanHandles(input.excludeHandles);
   if (handles.length && excluded.length) throw new Error("Use either handles or exclude_handles, not both.");
   const timeout = AbortSignal.any([signal, AbortSignal.timeout(60_000)]);
-  if (provider === "xai") return viaXai(query, input, handles, excluded, timeout);
+  if (provider === "xai") return viaXai(query, input, handles, excluded, timeout, transport, owner, botId);
   const personal = owner && q.get<{token_enc:string}>("SELECT token_enc FROM research_x_accounts WHERE owner=?",owner);
   const token = personal ? unsealValue(personal.token_enc) : process.env.X_BEARER_TOKEN;
   if (!token) throw Error("Reconnecte le compte X.");
-  return viaXApi(query, input, handles, excluded, timeout,token);
+  return viaXApi(query, input, handles, excluded, timeout, token, transport);
 }
 
-async function viaXApi(query: string, input: XSearchInput, handles: string[], excluded: string[], signal: AbortSignal, token: string): Promise<XSearchResult> {
+async function viaXApi(query: string, input: XSearchInput, handles: string[], excluded: string[], signal: AbortSignal, token: string, transport: typeof guardedFetch): Promise<XSearchResult> {
   // Handle filters become search operators (from:, -from:), which the recent search query language supports.
   const q = [query, handles.length ? `(${handles.map((h) => `from:${h}`).join(" OR ")})` : "", ...excluded.map((h) => `-from:${h}`)].filter(Boolean).join(" ").slice(0, 4096);
   const url = new URL(`${config.xApiBaseUrl}/2/tweets/search/recent`);
@@ -77,7 +88,7 @@ async function viaXApi(query: string, input: XSearchInput, handles: string[], ex
   url.searchParams.set("expansions", "author_id");
   url.searchParams.set("user.fields", "username,name");
   url.searchParams.set("post.fields", "created_at,author_id,public_metrics");
-  const res = await guardedFetch(url.toString(), { headers: { authorization: `Bearer ${token}` }, redirect: "error", signal });
+  const res = await transport(url.toString(), { headers: { authorization: `Bearer ${token}` }, redirect: "error", signal });
   const body = await res.json().catch(() => null) as any;
   if (!res.ok) throw new Error(`The X API answered ${res.status}${body?.title ? `: ${String(body.title).slice(0, 120)}` : ""}${res.status === 429 ? " (rate limit — try later)" : ""}.`);
   const users = new Map<string, { username: string; name?: string }>((body?.includes?.users ?? []).map((u: any) => [String(u.id), { username: String(u.username ?? ""), name: u.name ? String(u.name) : undefined }]));
@@ -91,24 +102,42 @@ async function viaXApi(query: string, input: XSearchInput, handles: string[], ex
   return { provider: "x", posts, citations: posts.map((p) => p.url) };
 }
 
-async function viaXai(query: string, input: XSearchInput, handles: string[], excluded: string[], signal: AbortSignal): Promise<XSearchResult> {
+async function viaXai(query: string, input: XSearchInput, handles: string[], excluded: string[], signal: AbortSignal, transport: typeof guardedFetch, owner?: string, botId?: string): Promise<XSearchResult> {
   const tool: Record<string, unknown> = { type: "x_search" };
   if (input.fromDate) tool.from_date = input.fromDate;
   if (input.toDate) tool.to_date = input.toDate;
   if (handles.length) tool.allowed_x_handles = handles;
   if (excluded.length) tool.excluded_x_handles = excluded;
   const base = (process.env.XAI_BASE_URL ?? "https://api.x.ai/v1").replace(/\/$/, "");
-  const res = await guardedFetch(`${base}/responses`, {
+  const res = await transport(`${base}/responses`, {
     method: "POST", redirect: "error", signal,
     headers: { "content-type": "application/json", authorization: `Bearer ${process.env.XAI_API_KEY}` },
     body: JSON.stringify({
       model: config.xaiSearchModel,
+      store: false,
+      max_output_tokens: 2048,
       input: [{ role: "user", content: `Search X for recent posts about: ${query}\nList the most relevant posts (author handle, date, what they say) with a link to each post. Do not add anything that is not in the posts.` }],
       tools: [tool],
     }),
   });
   const body = await res.json().catch(() => null) as any;
   if (!res.ok) throw new Error(`xAI answered ${res.status}${body?.error ? `: ${String(body.error?.message ?? body.error).slice(0, 160)}` : ""}.`);
+  // The provider's total includes server-side tools. Record it once, without adding search fees again.
+  // An interrupted/invalid response without usage has unknown cost; do not fabricate a zero-cost record.
+  if (owner && body?.usage && typeof body.usage === "object") {
+    const n = (v: unknown): number | undefined => {
+      const number = typeof v === "number" ? v : typeof v === "string" && /^\d+(?:\.\d+)?$/.test(v) ? Number(v) : NaN;
+      return Number.isFinite(number) && number >= 0 ? number : undefined;
+    };
+    const u = body.usage, ticks = n(u.cost_in_usd_ticks);
+    record(owner, botId ?? rowScope.getStore()?.botId ?? bots.primary(owner)?.id ?? "", typeof body.model === "string" ? body.model : config.xaiSearchModel, {
+      inputTokens: n(u.input_tokens) ?? 0, outputTokens: n(u.output_tokens) ?? 0,
+      cachedTokens: n(u.input_tokens_details?.cached_tokens) ?? 0, via: "xai",
+      ...(ticks === undefined ? {} : { costUsd: ticks / 10_000_000_000 }),
+    });
+  }
+  if (!body || body.error || (body.status && body.status !== "completed"))
+    throw new Error(`xAI search did not complete (${String(body?.status ?? "invalid response")}).`);
   const texts: string[] = [];
   const cited = new Set<string>();
   for (const item of Array.isArray(body?.output) ? body.output : []) {

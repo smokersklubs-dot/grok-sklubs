@@ -7,6 +7,7 @@ import { config } from "./config.js";
 import { RateWindow } from "./hardening.js";
 import { cleanFileName, contentTypeOf, pageFiles, pageHeaders, pageVersions, signPage, verifySigned } from "./pagefiles.js";
 import { registerVideoStudio } from "./videostudio.js";
+import { registerReactArtifactRoutes } from "./reactartifact-routes.js";
 import { exportArtifact } from "./artifact-export.js";
 import { audit, pages, randomToken, type UserRecord } from "./store.js";
 import { q } from "./db.js";
@@ -39,7 +40,9 @@ export function revisionTarget(userId: string, botId: string, token: string) {
   const name = artifactName(page);
   const instruction = /^artifact-video-[a-f0-9-]{36}$/.test(name)
     ? `Edit video project ${name} from version ${version.id}. Read studio.json and use video_studio_update. For an advanced render consult production.md.`
-    : `Revise the open artifact ${name}. Read its saved source and update the same files and address.`;
+    : pageFiles.get(page.botId, page.path, "artifact-project.json") !== null
+      ? `Revise React artifact ${name} from version ${version.id}. Read its files with artifact_react_source, then compile the complete updated project with artifact_react_update and expectedVersionId. Preserve its existing address and unchanged source files.`
+      : `Revise the open artifact ${name}. Read its saved source and update the same files and address.`;
   return { version: version.id, instruction };
 }
 function documentHeaders(page: PageRow, directory: string) {
@@ -118,6 +121,7 @@ export function registerPageSite(site: Hono<any>) {
 const restores = new RateWindow(30, 60_000);
 export function registerPageApi(api: Hono<any>) {
   registerVideoStudio(api);
+  registerReactArtifactRoutes(api);
   const mine = (c: Context): PageRow | null => {
     const user = c.get("user") as UserRecord;
     const page = pages.byToken(c.req.param("token")!, config.publicUrl);

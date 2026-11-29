@@ -4,6 +4,7 @@ import { operatorKeysAllowed } from "./hosted.js";
 import { imageService, type ImageService } from "./images.js";
 import { audit, now } from "./store.js";
 import { videoService, videoServices, type VideoService } from "./video.js";
+import { xaiMediaBaseUrl } from "./xai-endpoints.js";
 
 /**
  * Audit Open Generative AI §3.7 / §5 item 6 — the account's OWN keys for picture and video providers.
@@ -100,7 +101,7 @@ export function ownVideoServices(userId: string): VideoService[] {
   const e = process.env;
   const out: VideoService[] = [];
   const x = mediaKeys.secret(userId, "xai");
-  if (x) out.push({ id: "xai", label: "xAI", model: x.model || e.XAI_VIDEO_MODEL || "grok-imagine-video-1.5", baseUrl: (e.XAI_BASE_URL || "https://api.x.ai/v1").replace(/\/$/, ""), apiKey: x.key, ownKey: true });
+  if (x) out.push({ id: "xai", label: "xAI", model: x.model || e.XAI_VIDEO_MODEL || "grok-imagine-video-1.5", baseUrl: xaiMediaBaseUrl("video"), apiKey: x.key, ownKey: true });
   const g = mediaKeys.secret(userId, "gemini");
   if (g) out.push({ id: "gemini", label: "Google Gemini", model: g.model || e.GEMINI_VIDEO_MODEL || "gemini-omni-1.2-flash", baseUrl: (e.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com").replace(/\/$/, ""), apiKey: g.key, ownKey: true });
   return out;

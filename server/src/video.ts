@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { guardedFetch } from "./net.js";
 import { labelAiVideo } from "./aivideo.js";
+import { assertXaiMediaEndpoint, xaiMediaBaseUrl } from "./xai-endpoints.js";
 
 /**
  * Short video generation through a video API, chosen with environment variables (keys come from the
@@ -39,7 +40,7 @@ export function videoService(): VideoService | null {
   const want = (e.VIDEO_PROVIDER ?? "").trim().toLowerCase();
   if (want === "off" || want === "none") return null;
   const xaiKey = e.VIDEO_XAI_API_KEY || e.XAI_API_KEY;
-  const xai = (): VideoService | null => (xaiKey ? { id: "xai", label: "xAI", model: e.XAI_VIDEO_MODEL || "grok-imagine-video-1.5", baseUrl: (e.XAI_BASE_URL || "https://api.x.ai/v1").replace(/\/$/, ""), apiKey: xaiKey } : null);
+  const xai = (): VideoService | null => (xaiKey ? { id: "xai", label: "xAI", model: e.XAI_VIDEO_MODEL || "grok-imagine-video-1.5", baseUrl: xaiMediaBaseUrl("video"), apiKey: xaiKey } : null);
   const gemini = (): VideoService | null => (e.GEMINI_API_KEY ? { id: "gemini", label: "Google Gemini", model: e.GEMINI_VIDEO_MODEL || "gemini-omni-1.2-flash", baseUrl: (e.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com").replace(/\/$/, ""), apiKey: e.GEMINI_API_KEY } : null);
   if (want === "demo") return e.DEMO_MODE === "1" ? { id: "demo", label: "Demo", model: "demo-video", baseUrl: "", apiKey: "" } : null;
   if (want === "xai") return xai();
@@ -88,6 +89,7 @@ async function download(url: string, signal: AbortSignal | undefined, headers: R
 }
 
 async function viaXai(svc: VideoService, r: VideoRequest): Promise<VideoResult> {
+  assertXaiMediaEndpoint(svc.baseUrl, "video");
   const auth = { authorization: `Bearer ${svc.apiKey}` };
   const body: Record<string, unknown> = { model: svc.model, prompt: r.prompt };
   if (r.duration) body.duration = Math.min(15, Math.max(1, Math.round(r.duration)));
@@ -179,7 +181,7 @@ export function videoServices(): VideoService[] {
   if (want === "xai" || want === "gemini") return [first];
   const others: VideoService[] = [];
   const xaiKey = e.VIDEO_XAI_API_KEY || e.XAI_API_KEY;
-  if (first.id !== "xai" && xaiKey) others.push({ id: "xai", label: "xAI", model: e.XAI_VIDEO_MODEL || "grok-imagine-video-1.5", baseUrl: (e.XAI_BASE_URL || "https://api.x.ai/v1").replace(/\/$/, ""), apiKey: xaiKey });
+  if (first.id !== "xai" && xaiKey) others.push({ id: "xai", label: "xAI", model: e.XAI_VIDEO_MODEL || "grok-imagine-video-1.5", baseUrl: xaiMediaBaseUrl("video"), apiKey: xaiKey });
   if (first.id !== "gemini" && e.GEMINI_API_KEY) others.push({ id: "gemini", label: "Google Gemini", model: e.GEMINI_VIDEO_MODEL || "gemini-omni-1.2-flash", baseUrl: (e.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com").replace(/\/$/, ""), apiKey: e.GEMINI_API_KEY });
   return [first, ...others];
 }

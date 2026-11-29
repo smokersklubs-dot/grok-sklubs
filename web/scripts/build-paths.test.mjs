@@ -19,8 +19,8 @@ export function leaks(text, user = "") {
     if (!ALLOWED.some((a) => a.test(text.slice(m.index, m.index + 40)))) found.push(m[0]);
   }
   if (text.includes(REPO)) found.push(`this checkout's folder ${REPO}`);
-  // A user name long and rare enough to be one (not "root", "user", "node"…), as a whole word.
-  if (user.length >= 5 && !/^(admin|ubuntu|runner|users?)$/i.test(user) && new RegExp(`\\b${user.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(text)) found.push(`user name ${user}`);
+  // Generic execution accounts are also ordinary product words. Full home paths remain checked above.
+  if (user.length >= 5 && !/^(admin|agent|ubuntu|runner|users?)$/i.test(user) && new RegExp(`\\b${user.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(text)) found.push(`user name ${user}`);
   return found;
 }
 
@@ -36,6 +36,8 @@ test("the path check finds a builder's folders and spares the documented example
   assert.deepEqual(leaks("--out /root/restauration ; ls /root/files"), [], "the bot computer's own folders");
   assert.deepEqual(leaks(`import "${REPO}/web/src/x.ts"`).length, REPO.startsWith("/home/") || REPO.startsWith("/Users/") ? 2 : 1);
   assert.deepEqual(leaks("built by camille-dev", "camille-dev"), ["user name camille-dev"]);
+  assert.deepEqual(leaks("An agent runs the task", "agent"), [], "generic execution account is a normal product word");
+  assert.deepEqual(leaks("/home/agent/project", "agent"), ["/home/agent"], "generic account paths are still detected");
   assert.deepEqual(leaks("https://example.com/users/12"), []);
 });
 

@@ -8,6 +8,12 @@ avec tes clés ; les données restent dans un fichier SQLite local.
 
 Sklubot a été reconstruit **en salle blanche** : voir [docs/CLEANROOM.md](docs/CLEANROOM.md).
 
+### Extension Grok, artefacts et archives
+
+L’[audit du 29 novembre 2026](docs/AUDIT-GROK-ULTRA-2026-11-29.md) distingue les fonctions présentes, les ajouts et les écarts avec les offres Grok, Claude et ChatGPT. Il inclut un [inventaire de capacités](docs/grok-ultra-capabilities.csv) et les [résultats de validation](docs/VALIDATION-GROK-ULTRA.md).
+
+La branche ajoute [Responses natif xAI](docs/XAI-RESPONSES.md), les [artefacts React/TypeScript modifiables](docs/ARTEFACTS-REACT.md) et l’[import sélectionné de conversations ChatGPT et notes portables](docs/IMPORT-CHATGPT-DOT.md). Ces fonctions utilisent les API documentées et les données réellement fournies ; elles ne transfèrent pas les droits d’un abonnement ni l’état interne d’un agent propriétaire.
+
 ![Discussion avec cartes de question, étapes et routines](docs/screenshots/chat.png)
 
 ## Ce que ça fait

@@ -1,6 +1,7 @@
 import { AnthropicProvider } from "./anthropic.js";
 import { DemoProvider } from "./demo.js";
 import { OpenAiCompatProvider } from "./openai-compat.js";
+import { createXaiProvider } from "./xai-responses.js";
 import type { LlmProvider } from "./types.js";
 import { withTimeouts } from "./timeouts.js";
 import { readsImages, setReaderSource, withImageReading } from "./imagetext.js";
@@ -12,7 +13,7 @@ const list = (env: string | undefined, fallback: string[]) =>
 
 const providers: LlmProvider[] = [
   new AnthropicProvider(),
-  new OpenAiCompatProvider({
+  createXaiProvider({
     id: "xai", label: "xAI", baseUrl: process.env.XAI_BASE_URL ?? "https://api.x.ai/v1", apiKeyEnv: "XAI_API_KEY",
     models: list(process.env.XAI_MODELS, ["grok-4.7"]), sendsEffort: false,
   }),

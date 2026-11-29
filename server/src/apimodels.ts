@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { seal, unseal } from "./auth.js";
 import { q } from "./db.js";
 import { OpenAiCompatProvider } from "./llm/openai-compat.js";
+import { createXaiProvider, isXaiResponsesEndpoint } from "./llm/xai-responses.js";
 import { setUserProviderSource, type LlmProvider } from "./llm/index.js";
 import { assertPublicUrl, fetchProblem, guardedFetch } from "./net.js";
 import type { ApiProvider, ApiProviderModel } from "./shared.js";
@@ -100,7 +101,8 @@ function instanceOf(r: Row): OpenAiCompatProvider {
   const models = cleanModels(safe(r.models));
   const openRouter = r.preset === "openrouter";
   const ring = { id: r.id, userId: r.user_id, mainKeyEnc: keyEnc };
-  const provider = new OpenAiCompatProvider({
+  const makeProvider = isXaiResponsesEndpoint(r.base_url) ? createXaiProvider : (options: ConstructorParameters<typeof OpenAiCompatProvider>[0]) => new OpenAiCompatProvider(options);
+  const provider = makeProvider({
     id: r.id, label: r.name, baseUrl: r.base_url, apiKeyEnv: "", models: cleanModels(safe(r.models)).map((m) => m.id),
     // L82 (providerkeys.ts): the key of the try under way, else the first one in the bot's order.
     apiKey: () => currentKey() ?? keyOrder(ring)[0]?.value ?? (keyEnc ? unseal(keyEnc) : null),

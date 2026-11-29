@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { MiddlewareHandler } from "hono";
 import { MAX_UPLOAD_BODY, PART_BYTES } from "./uploadlimits.js";
 import { bodyLimit } from "hono/body-limit";
+import { PORTABLE_IMPORT_BODY_LIMIT } from "./clientshared/portablearchives.js";
 
 /**
  * Protections that apply to every request of the web server (review findings M3, M6, M7).
@@ -9,6 +10,7 @@ import { bodyLimit } from "hono/body-limit";
 
 // ── M7: request body sizes ───────────────────────────────────────────────────
 const MB = 1024 * 1024;
+const PORTABLE_PREVIEW_PATH = /^\/api\/bots\/[^/]+\/portable-import\/preview$/;
 /**
  * The largest body each kind of request may send. Every route reads its body whole (JSON, a form), so without a limit one
  * request could fill the server's memory. The larger ones match what those routes already accept (they still check
@@ -20,6 +22,7 @@ export const BODY_LIMITS: { test: RegExp; max: number }[] = [
   { test: /^\/api\/bots\/[^/]+\/uploads$/, max: MAX_UPLOAD_BODY },
   { test: /^\/api\/bots\/[^/]+\/uploads\/[0-9a-f-]{36}$/, max: PART_BYTES },
   { test: /^\/api\/import\/project\/(preview|commit)$/, max: 8 * MB },
+  { test: PORTABLE_PREVIEW_PATH, max: PORTABLE_IMPORT_BODY_LIMIT },
   { test: /^\/api\/vault\/import$/, max: 5 * MB },
   { test: /^\/egress\//, max: 21 * MB },
   { test: /^\/mcp\//, max: 21 * MB },
@@ -40,11 +43,11 @@ const limiter = (max: number) => {
 /** Hono middleware: refuses a body over the limit of its route with 413, before any handler reads it. */
 export const limitBodies: MiddlewareHandler = async (c, next) => {
   if (c.req.method === "GET" || c.req.method === "HEAD") return next();
-  // This endpoint counts every byte as it reads, after authenticating the owner.
+  // These endpoints count every byte as they read, after authenticating the owner.
   // Avoid buffering chunked uploads here and again in the file handler.
   const max = bodyLimitFor(c.req.path);
-  if ((max === MAX_UPLOAD_BODY || max === PART_BYTES && /\/uploads\//.test(c.req.path)) && c.req.method === "POST") {
-    if (Number(c.req.header("content-length")) > max) return c.json({ error: "Upload request too large." }, 413);
+  if ((max === MAX_UPLOAD_BODY || max === PART_BYTES && /\/uploads\//.test(c.req.path) || PORTABLE_PREVIEW_PATH.test(c.req.path)) && c.req.method === "POST") {
+    if (Number(c.req.header("content-length")) > max) return c.json({ error: "Upload or import request too large." }, 413);
     return next();
   }
   return limiter(max)(c, next);

@@ -6,6 +6,7 @@ import { SignInSite } from "./SignInSite";
 import { Icon } from "./Icon";
 import { WebWorkspace } from "./WebWorkspace";
 import { ResearchPanel } from "./ResearchPanel";
+import { mayLeaveArtifact } from "../lib/reactArtifact";
 
 type Tab = NonNullable<ReturnType<typeof useStore.getState>["artifact"]>;
 function Desktop({ bot, active, fr }: { bot: string; active: boolean; fr: boolean }) {
@@ -89,7 +90,7 @@ export function WorkspaceDock({ active }: { active: Tab }) {
         <button
           className="btn btn-small"
           aria-label={tr("webws.closeActiveTab")}
-          onClick={() => show(null)}
+          onClick={() => { if (mayLeaveArtifact(active.token)) show(null); }}
         >
           <Icon name="close" size={15} />
         </button>
