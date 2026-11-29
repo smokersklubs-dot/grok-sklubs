@@ -196,11 +196,26 @@ export const TEAM_LABEL = "sklubot.team";
  * again from the image when it is not in use — its home volume is kept, like for the team folder.
  */
 export const SPEC_LABEL = "sklubot.spec";
+// The desktop image a computer is made from: when a deploy rebuilds it (new tools, fixes in start-desktop.sh), a computer
+// made from the older image is made again from the new one as soon as nothing runs in it — its home volume (/root:
+// files, sign-ins, settings) and its library are kept, as for the other differences below. Read at most every 60 s;
+// only a real image id counts (Docker unreachable or a test stand-in: nothing added, nothing made again).
+let imageId = "", imageCheckedAt = 0;
+async function refreshImageId(): Promise<void> {
+  if (Date.now() - imageCheckedAt < 60_000) return;
+  imageCheckedAt = Date.now();
+  const r = await docker(["image", "inspect", config.desktopImage, "--format", "{{.Id}}"], { timeoutMs: 8000 }).catch(() => null);
+  const m = r && r.code === 0 ? /^sha256:([0-9a-f]{12})/.exec(r.stdout.toString("utf8").trim()) : null;
+  if (m) imageId = m[1];
+}
+/** Tests: read the image id again at the next wake. */
+export const forgetImageId = () => { imageCheckedAt = 0; };
 const specOf = (key: string) => {
   const link = config.botLink === "socket" ? `socket:${config.botsNetwork}` : `net:${config.desktopNetwork || "host"}`;
   const libs = allocator.isShared(key) ? `;libs:${[...allocator.members(key)].sort().join(",")}` : "";
+  const img = imageId ? `;img:${imageId}` : "";
   // L48: `;sb:<profile hash>` once the image runs its browser sandboxed (browsersandbox.ts).
-  return `${link};rt:${config.desktopRuntime || "default"}${libs}${sandboxSpec()}`;
+  return `${link};rt:${config.desktopRuntime || "default"}${libs}${img}${sandboxSpec()}`;
 };
 /** Each computer's team label, by container name, in one call (for the library view). */
 export async function teamLabels(): Promise<Map<string, string>> {
@@ -430,6 +445,7 @@ export function computerRunArgs(key: string, o: { libraries: { dir: string; dst:
 async function wake(key: string, userId: string, workspace?: string): Promise<Machine> {
   const known = machines.get(key);
   await refreshImageSandbox(docker, config.desktopImage);
+  await refreshImageId();
   const spec = specOf(key);
   // A computer believed on is checked with Docker at most every 120 s: one removed or stopped behind our back is started
   // again. One not checked in this server run yet, or made with other settings since, goes through the full path below.

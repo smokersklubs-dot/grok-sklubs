@@ -95,6 +95,7 @@ test("L75: browser_back goes back and forward in the tab; the annotated picture 
   const { initComputer, screen, workspaceOf } = await import("../src/computer.js");
   const { containerName, linuxScreen } = await import("../src/linux.js");
   const sharp = (await import("sharp")).default;
+  const { visibleRefs } = await import("../src/agent/elements.js");
   await initComputer();
   const bot = bots.create(owner.id, { name: "Backy", autonomy: "balanced" });
   after(async () => { await linuxScreen.destroy(bot.id).catch(() => {}); });
@@ -123,15 +124,21 @@ test("L75: browser_back goes back and forward in the tab; the annotated picture 
   const ref = /\[([0-9a-f]{4})\.(\d+)\] button "Big button"/.exec(blocks[0].text ?? "");
   assert.ok(ref, blocks[0].text);
   assert.match(blocks[0].text ?? "", new RegExp(`each pink number N is the reference ${ref![1]}\\.N`));
-  // The pink label sits at the button's centre (360, 230 in the page): its colour is there in the picture.
+  // The pink label sits at the button's centre (its mark, in page pixels). The picture is the page's viewport at the
+  // device's scale, so the label's centre in the picture is the mark times one same factor in x and y — whatever the
+  // window's width (it is not always 1280: a window manager that starts late leaves the browser window smaller).
   if (process.env.L75_SHOT) writeFileSync(process.env.L75_SHOT, Buffer.from(blocks[1].data!, "base64")); // to look at it
-  const img = sharp(Buffer.from(blocks[1].data!, "base64"));
-  const { width } = await img.metadata();
-  const scale = (width ?? 1280) / 1280;
-  const { data, info } = await img.extract({ left: Math.round(350 * scale), top: Math.round(222 * scale), width: Math.max(4, Math.round(20 * scale)), height: Math.max(4, Math.round(16 * scale)) }).raw().toBuffer({ resolveWithObject: true });
-  let pink = 0;
-  for (let i = 0; i < data.length; i += info.channels) if (data[i] > 150 && data[i + 1] < 90 && data[i + 2] > 60 && data[i + 2] < 150) pink++;
-  assert.ok(pink > 3, `the pink number is drawn on the button (${pink} pink pixels)`);
+  const mark = visibleRefs(bot.id).find((m) => m.ref === `${ref![1]}.${ref![2]}`);
+  assert.ok(mark, "the button has a mark");
+  const { data, info } = await sharp(Buffer.from(blocks[1].data!, "base64")).raw().toBuffer({ resolveWithObject: true });
+  let pink = 0, sx = 0, sy = 0;
+  for (let i = 0, p = 0; i < data.length; i += info.channels, p++) {
+    if (data[i] > 150 && data[i + 1] < 90 && data[i + 2] > 60 && data[i + 2] < 150) { pink++; sx += p % info.width; sy += Math.floor(p / info.width); }
+  }
+  const fx = pink ? sx / pink / mark!.x : 0, fy = pink ? sy / pink / mark!.y : 0;
+  const seen = `${pink} pink pixels, centre ×${fx.toFixed(2)} / ×${fy.toFixed(2)} of the mark (${mark!.x}, ${mark!.y}), picture ${info.width}×${info.height}`;
+  assert.ok(pink > 3, `the pink number is drawn (${seen})`);
+  assert.ok(fx > 0.4 && fx < 2.5 && Math.abs(fx - fy) < 0.15, `the pink number is drawn on the button (${seen})`);
   const after2 = await linuxScreen.targetAt(bot.id, "({ left: !!document.getElementById('__sklubot_marks') })");
   assert.equal((after2?.target as { left: boolean } | null)?.left, false, "the numbers are gone from the page");
 });
