@@ -9,7 +9,7 @@ export type ViewBlock =
   | { kind: "text"; text: string }
   | { kind: "stats"; items: { label: string; value: string; hint?: string }[] }
   | { kind: "table"; columns: string[]; rows: string[][] }
-  | { kind: "chart"; chart: "bar" | "line"; labels: string[]; series: { name: string; values: number[] }[]; unit?: string }
+  | { kind: "chart"; chart: "bar" | "line"; labels: string[]; series: { name: string; values: number[] }[]; unit?: string; /** Where the numbers come from (COPILOTKIT l.56); `fromMemory`: none given, shown « de mémoire ». */ source?: string; fromMemory?: true }
   | { kind: "progress"; label: string; value: number; max: number }
   | { kind: "form"; fields: ViewField[]; submit: string };
 

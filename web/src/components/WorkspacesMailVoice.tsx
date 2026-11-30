@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
+import { MemberChatsSetting } from "./MemberChats";
 import { RealtimeVoice } from "./RealtimeVoice"; // L167
 import { VoicePlus } from "./VoicePlus"; // L154 wake word, reminder calls
 import { api, enc, errText } from "../api";
@@ -296,6 +297,7 @@ export function BotSharingTab({ bot }: { bot: Bot }) {
         <label className="radio-row"><input type="radio" checked={approvals === "owner"} onChange={() => setApprovals("owner")} /> {t("share.approvals.owner")}</label>
         <label className="radio-row"><input type="radio" checked={approvals === "owner_or_admins"} onChange={() => setApprovals("owner_or_admins")} /> {t("share.approvals.owner_or_admins")}</label>
       </fieldset>
+      {bot.sharing && <MemberChatsSetting bot={bot} />}{/* EQU07 (MemberChats.tsx) */}
       <p className="muted small"><Icon name="shield" size={13} /> {t("share.safety")}</p>
       <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
       <div className="row-end">

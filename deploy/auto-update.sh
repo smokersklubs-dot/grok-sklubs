@@ -5,6 +5,7 @@
 #   sudo bash deploy/auto-update.sh remove     retire le minuteur
 #   bash deploy/auto-update.sh status          l'état de la dernière tentative
 #   bash deploy/auto-update.sh run             une tentative maintenant (respecte le créneau, sauf SKLUBOT_UPDATE_FORCE=1)
+#   bash deploy/auto-update.sh request         si l'appli a demandé une mise à jour (bouton du propriétaire) : une tentative maintenant
 #
 # Réglages (lignes du fichier .env à la racine) :
 #   SKLUBOT_AUTO_UPDATE=1                 obligatoire : sans cette ligne, rien ne se passe.
@@ -48,8 +49,25 @@ envval() { # la valeur d'une ligne NOM=valeur du .env (l'environnement passe ava
 }
 log() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" | tee -a "$LOG" >&2; }
 state() { # state <résultat> <phrase> [version]
-  printf '{"at":"%s","result":"%s","message":"%s","version":"%s"}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2" "${3:-}" > "$STATUS"
+  local cur tag main auto
+  cur="$(git rev-parse --short=12 HEAD 2>/dev/null || true)"; tag="$(git describe --tags --exact-match 2>/dev/null || true)"
+  main="$(git rev-parse --short=12 origin/main 2>/dev/null || true)"; auto="$(envval SKLUBOT_AUTO_UPDATE)"
+  printf '{"at":"%s","result":"%s","message":"%s","version":"%s","current":"%s","currentTag":"%s","main":"%s","auto":"%s"}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2" "${3:-}" "$cur" "$tag" "$main" "$auto" > "$STATUS"
   log "$1 — $2"
+  publish
+}
+# L'état est aussi copié dans le dossier de données de l'appli (/data/update-status.json), pour la page « Mise à jour du
+# serveur » (server/src/serverupdate.ts). Sans conteneur qui tourne : rien, sans erreur.
+publish() { docker compose -f "$COMPOSE" exec -T sklubot sh -c 'cat > /data/update-status.json' < "$STATUS" >/dev/null 2>&1 || true; }
+# Le bouton « Mettre à jour maintenant » de l'appli écrit /data/update-request.json ; ce petit minuteur (toutes les 2 minutes)
+# le voit, l'efface et fait UNE tentative tout de suite, hors du créneau, avec les mêmes vérifications (version signée,
+# sauvegarde, santé, retour arrière).
+request() {
+  docker compose -f "$COMPOSE" exec -T sklubot test -f /data/update-request.json >/dev/null 2>&1 || return 0
+  docker compose -f "$COMPOSE" exec -T sklubot rm -f /data/update-request.json >/dev/null 2>&1 || true
+  [ "$(envval SKLUBOT_AUTO_UPDATE)" = "1" ] || { state off "Demande de mise à jour depuis l'appli ignorée : SKLUBOT_AUTO_UPDATE=1 manque dans .env."; return 0; }
+  log "Demande de mise à jour depuis l'appli."
+  SKLUBOT_UPDATE_FORCE=1 run
 }
 in_window() { # in_window HH:MM-HH:MM [maintenant HH:MM]
   local w="$1" now="${2:-$(date +%H:%M)}" a b
@@ -134,15 +152,34 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 EOF
+  # Le bouton de l'appli : un service et un minuteur toutes les 2 minutes (man systemd.timer : OnBootSec, OnUnitActiveSec).
+  cat > /etc/systemd/system/sklubot-update-request.service <<EOF
+[Unit]
+Description=Sklubot : mise à jour demandée depuis l'appli
+After=docker.service
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/env bash $ROOT/deploy/auto-update.sh request
+EOF
+  cat > /etc/systemd/system/sklubot-update-request.timer <<EOF
+[Unit]
+Description=Sklubot : regarde toutes les 2 minutes si l'appli demande une mise à jour
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+[Install]
+WantedBy=timers.target
+EOF
   systemctl daemon-reload
-  systemctl enable --now sklubot-auto-update.timer
+  systemctl enable --now sklubot-auto-update.timer sklubot-update-request.timer
   echo "Minuteur installé. Il ne fait rien tant que SKLUBOT_AUTO_UPDATE=1 n'est pas dans .env et qu'aucun signataire n'est dans deploy/allowed_signers."
 }
 
 case "${1:-status}" in
   run) run ;;
+  request) request ;;
   install) install_timer ;;
-  remove) [ "$(id -u)" = 0 ] || { echo "À lancer en root (sudo)." >&2; exit 1; }; systemctl disable --now sklubot-auto-update.timer 2>/dev/null || true; rm -f /etc/systemd/system/sklubot-auto-update.{service,timer}; systemctl daemon-reload; echo "Minuteur retiré." ;;
+  remove) [ "$(id -u)" = 0 ] || { echo "À lancer en root (sudo)." >&2; exit 1; }; systemctl disable --now sklubot-auto-update.timer sklubot-update-request.timer 2>/dev/null || true; rm -f /etc/systemd/system/sklubot-auto-update.{service,timer} /etc/systemd/system/sklubot-update-request.{service,timer}; systemctl daemon-reload; echo "Minuteur retiré." ;;
   status) if [ -f "$STATUS" ]; then cat "$STATUS"; else echo '{"result":"never"}'; fi ;;
   in-window) in_window "$2" "${3:-}" ;;
   *) echo "Utilisation : deploy/auto-update.sh install|remove|status|run" >&2; exit 2 ;;

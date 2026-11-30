@@ -11,7 +11,7 @@ import { ChatView } from "./components/ChatView";
 import { ComputerViewer } from "./components/ComputerViewer";
 import { RelayViewer } from "./components/MyComputer";
 import { HistoryViewer } from "./components/HistoryViewer";
-import { DetailsPanel } from "./components/DetailsPanel";
+import { DetailsPanel } from "./components/DetailsPanel"; import { ErrorBoundary } from "./components/ErrorBoundary"; // a display error never blanks the whole screen
 import { ConnectorsModal, CreateBotModal, CreateRoomModal } from "./components/Modals";
 import { CommandPalette } from "./components/CommandPalette";
 import { DuplicateBotModal } from "./components/DuplicateBotModal";
@@ -150,15 +150,15 @@ function Shell() {
     <div className={`shell ${activeArtifact ? "has-artifact" : ""} ${showDetails || showThread ? "has-details" : ""} ${showSide ? layoutClass(sideBots.length) : ""} ${siteBanner ? "has-site-banner" : ""}`}>
       <SiteAnnouncementBanner />
       <Sidebar />
-      {view === "tasks" ? <TasksView /> : view === "inbox" ? <InboxView /> : view === "docs" ? <LiveDocsView /> : view === "today" ? <TodayView /> : view === "command" ? <CommandView /> : view === "surveillance" && sentinel ? <SurveillanceView /> : view === "announcements" && author ? <AnnouncementsView /> : <ChatView />}
+      <ErrorBoundary area="main" resetKey={view}>{view === "tasks" ? <TasksView /> : view === "inbox" ? <InboxView /> : view === "docs" ? <LiveDocsView /> : view === "today" ? <TodayView /> : view === "command" ? <CommandView /> : view === "surveillance" && sentinel ? <SurveillanceView /> : view === "announcements" && author ? <AnnouncementsView /> : <ChatView />}</ErrorBoundary>
       {activeArtifact && <WorkspaceDock active={activeArtifact}/>}
       {modal?.kind === "videoStudio" && <VideoStudio onClose={close}/>}
-      {showSide && sideBots.map((id) => <SideChat key={id} botId={id} />)}<ChatLayoutsHost />
-      {showDetails && <DetailsPanel />}
+      {showSide && sideBots.map((id) => <ErrorBoundary key={id} area="side"><SideChat botId={id} /></ErrorBoundary>)}<ChatLayoutsHost />
+      {showDetails && <ErrorBoundary area="details"><DetailsPanel /></ErrorBoundary>}
       {showThread && openThread && <ThreadPanel key={`${openThread.botId}:${openThread.seq}`} botId={openThread.botId} seq={openThread.seq} />}
 
-      {appSettings && <AppSettings section={appSettings} />}
-      {botSettings && <BotSettings botId={botSettings.botId} tab={botSettings.tab} />}
+      {appSettings && <ErrorBoundary area="settings"><AppSettings section={appSettings} /></ErrorBoundary>}
+      {botSettings && <ErrorBoundary area="botSettings"><BotSettings botId={botSettings.botId} tab={botSettings.tab} /></ErrorBoundary>}
       {modal?.kind === "createBot" && <CreateBotModal onClose={close} />}
       {modal?.kind === "createRoom" && <CreateRoomModal onClose={close} />}
       {modal?.kind === "search" && <CommandPalette onClose={close} />}

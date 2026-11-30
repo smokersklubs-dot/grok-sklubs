@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ComposerMeta } from "./ComposerMeta";
+import { ComposerMeta } from "./ComposerMeta"; import { archiveKind, longPasteFile, prepareFiles } from "../lib/attachplus";
 import { api, errText } from "../api";
 import { t, useT } from "../i18n";
 import { useStore, type Upload } from "../store";
@@ -18,6 +18,10 @@ import { sendKeysFor } from "../../../mobile/shared/sendKey";
 import "./Comfort.css";
 import { ownMessages, recallStep, type RecallState } from "../lib/recall";
 import { openPollCreator, PollCreatorHost } from "./ChatPlus";
+import { clearDraft, loadDraft, restoredUploads, saveDraft } from "../lib/draftkeep"; // a draft survives a reload (this device)
+import { enterSends, touchKeyboard, useEnterMode } from "../lib/enterkey"; // Enter / Ctrl+Enter setting
+import { lastReplySeq, localCommand, OPEN_MODEL_MENU, type Builtin } from "../lib/slashbuiltins"; // « / » lists built-ins too
+import { composerInSimple, useSimpleMode } from "../lib/simplemode"; // « Mode Simple »: advanced « + » entries step aside
 
 const NO_UPLOADS: Upload[] = [];
 
@@ -124,7 +128,35 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
   const [micUnavailable, setMicUnavailable] = useState(false);
   const dictation = useDictation(bot.id, recognitionLang(bot.voice), insertAtCaret, (m) => { setMicUnavailable(false); setError(m); }, () => { setError(null); setMicUnavailable(true); });
   const skillCmd = useSkillCommand(bot.id, draft, bot.kind === "agent");
-  const mentions = useComposerMentions(bot, draft, area, anyModal || menu || skillCmd.open); const slash = useSlashCommands(bot, draft, (text) => { setDraft(bot.id, text); requestAnimationFrame(() => { const el = area.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }); }, anyModal || menu || skillCmd.open || mentions.open); // L152
+  const mentions = useComposerMentions(bot, draft, area, anyModal || menu || skillCmd.open); const slash = useSlashCommands(bot, draft, (text) => { setDraft(bot.id, text); requestAnimationFrame(() => { const el = area.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }); }, anyModal || menu || skillCmd.open || mentions.open, (b: Builtin) => void runLocal(b.action === "model" ? "model" : b.action === "learn" ? "learn" : "retry")); // L152
+  const enterMode = useEnterMode((s) => s.mode);
+  const simple = useSimpleMode((s) => s.simple); const shown = (entry: string) => composerInSimple(entry, simple);
+  // The two « / » commands the web app runs itself (lib/slashbuiltins.ts): the model menu, and « write the last reply again ».
+  const runLocal = async (cmd: "model" | "retry" | "learn") => {
+    setDraft(bot.id, "");
+    if (cmd === "model") { window.dispatchEvent(new CustomEvent(OPEN_MODEL_MENU, { detail: bot.id })); return; }
+    if (cmd === "learn") { try { const r = await api<{ proposed: boolean }>("POST", `/bots/${bot.id}/skills/learn-now`); useStore.getState().showToast(t(r.proposed ? "slashb.learnProposed" : "slashb.learnNothing")); } catch (e) { setError(errText(e)); } return; }
+    const seq = lastReplySeq(useStore.getState().threads[bot.id]?.rows ?? []);
+    if (seq === null) { setError(t("slashb.noReply")); return; }
+    try { await api("POST", `/bots/${bot.id}/rows/${seq}/regenerate`); } catch (e) { setError(errText(e)); }
+  };
+  // A draft survives a reload: brought back when this chat opens with an empty box, kept while typing (lib/draftkeep.ts).
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    setRestored(false);
+    const st = useStore.getState();
+    if ((st.drafts[bot.id] ?? "").trim() || (st.uploads[bot.id]?.length ?? 0) > 0) return;
+    const kept = loadDraft(bot.id, bot.generation);
+    if (!kept) return;
+    setDraft(bot.id, kept.text);
+    if (kept.files.length) useStore.setState((x) => ({ uploads: { ...x.uploads, [bot.id]: [...(x.uploads[bot.id] ?? []), ...restoredUploads(kept.files, x.uploads[bot.id] ?? [], 10 - (x.uploads[bot.id]?.length ?? 0))] } }));
+    setRestored(true);
+  }, [bot.id, bot.generation]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const files = uploads.filter((u) => u.status === "ready" && u.attachment).map((u) => u.attachment!);
+    const timer = setTimeout(() => saveDraft(bot.id, bot.generation, draft, files), 250);
+    return () => clearTimeout(timer);
+  }, [draft, uploads, bot.id, bot.generation]);
   const pickSkill = (name: string) => {
     setDraft(bot.id, `/skill ${name} `);
     requestAnimationFrame(() => { const el = area.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } });
@@ -162,17 +194,24 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
   const voiceOk = callPossible() && !isRoom;
   const canSend = (text.length > 0 || ready.length > 0) && !uploading && !sending;
 
-  const addFiles = (files: File[]) => {
+  const [attachNote, setAttachNote] = useState<string | null>(null); // platform item 6 (lib/attachplus.ts)
+  const addFiles = (files: File[], note?: string) => {
     if (files.length === 0) return;
-    const problem = attachFiles(bot.id, files);
-    setError(problem);
-    area.current?.focus();
+    void prepareFiles(files).then((p) => {
+      const problem = attachFiles(bot.id, p.files);
+      setError(problem);
+      const arch = p.files.map(archiveKind).find(Boolean);
+      setAttachNote(note ?? (p.converted ? t("attach.heicConverted") : p.kept ? t("attach.heicKept") : arch ? t(arch === "rar" ? "attach.rar" : "attach.7z") : null));
+      area.current?.focus();
+    });
   };
 
   // Lot 4 / L58 (UI part): sent while the bot works → a short « Noté » under the box, so you know it was taken.
   const [noted, setNoted] = useState(false);
   const send = async () => {
     if (!canSend) return;
+    const local = !ready.length ? localCommand(text) : null;
+    if (local) { void runLocal(local); return; }
     const sent = ready;
     const busy = live.running;
     setSending(true);
@@ -186,7 +225,8 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
       setGoalMode(false);
       addRows(bot.id, [r.row]);
       clearUploads(bot.id, sent.map((u) => u.id));
-      if ((useStore.getState().drafts[bot.id] ?? "").trim() === text) setDraft(bot.id, "");
+      if ((useStore.getState().drafts[bot.id] ?? "").trim() === text) { setDraft(bot.id, ""); clearDraft(bot.id, bot.generation); }
+      setRestored(false);
       if (busy) { setNoted(true); setTimeout(() => setNoted(false), 5000); }
     } catch (e) {
       setError(errText(e));
@@ -308,6 +348,13 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
           {goalMode && <button type="button" className="icon-btn goal-chip-x" aria-label={t("composer.goalOff")} title={t("composer.goalOff")} onClick={() => setGoalMode(false)}><Icon name="close" size={13} /></button>}
         </div>
       )}
+      {restored && (draft.trim() || uploads.length > 0) && (
+        <div className="draft-kept" role="status">
+          <Icon name="history" size={14} /> <span>{t("draft.restored")}</span>
+          <button type="button" className="btn btn-small btn-ghost" onClick={() => { setDraft(bot.id, ""); clearUploads(bot.id, uploads.map((u) => u.id)); clearDraft(bot.id, bot.generation); setRestored(false); }}>{t("draft.discard")}</button>
+        </div>
+      )}
+      {attachNote && uploads.length > 0 && <p className="muted small attach-note" role="status">{attachNote}</p>}
       {uploads.length > 0 && (
         <ul className="uploads" aria-label={t("composer.attachments")}>
           {uploads.map((u) => (
@@ -338,7 +385,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
             <Icon name="plus" size={20} />
           </button>
           <Menu open={menu} onClose={() => setMenu(false)} side="top" label={t("composer.more")}>
-            {bot.kind === "agent" && !bot.access && <MenuItem icon="record" onClick={() => { setMenu(false); setMeetingBot(bot.id); }}>{t("composer.meeting")}</MenuItem>}{bot.kind === "agent" && !bot.access && <MenuItem icon="users" onClick={() => { setMenu(false); setMeetingOnline(bot.id); }}>{t("meetingbot.menu")}</MenuItem>}
+            {bot.kind === "agent" && !bot.access && <MenuItem icon="record" onClick={() => { setMenu(false); setMeetingBot(bot.id); }}>{t("composer.meeting")}</MenuItem>}{bot.kind === "agent" && !bot.access && shown("meetingBot") && <MenuItem icon="users" onClick={() => { setMenu(false); setMeetingOnline(bot.id); }}>{t("meetingbot.menu")}</MenuItem>}
             <MenuItem
               icon="clip"
               onClick={() => {
@@ -348,25 +395,25 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
             >
               {t("composer.attach")}
             </MenuItem>
-            {bot.kind === "agent" && <MenuItem icon="globe" onClick={() => {
+            {bot.kind === "agent" && shown("artifact") && <MenuItem icon="globe" onClick={() => {
               setMenu(false);
               setDraft(bot.id, t("artifact.createPrompt") + " " + draft);
               requestAnimationFrame(() => area.current?.focus());
             }}>{t("artifact.create")}</MenuItem>}
-            {bot.kind === "agent" && !bot.access && <MenuItem icon="globe" onClick={()=>{setMenu(false);useStore.getState().showArtifact({kind:"web",token:crypto.randomUUID(),botId:bot.id,title:t("workspace.web")});}}>{t("workspace.web")}</MenuItem>}
-            {bot.kind === "agent" && !bot.access && !bot.disabledTools.includes("web") && <MenuItem icon="search" onClick={()=>{
+            {bot.kind === "agent" && !bot.access && shown("web") && <MenuItem icon="globe" onClick={()=>{setMenu(false);useStore.getState().showArtifact({kind:"web",token:crypto.randomUUID(),botId:bot.id,title:t("workspace.web")});}}>{t("workspace.web")}</MenuItem>}
+            {bot.kind === "agent" && !bot.access && !bot.disabledTools.includes("web") && shown("research") && <MenuItem icon="search" onClick={()=>{
               setMenu(false);
               const state = useStore.getState();
               state.showArtifact({kind:"research",token:"research-"+bot.id,botId:bot.id,title:t("research.deepResearch")});
             }}>{t("research.deepResearch")}</MenuItem>}
-            {bot.kind === "agent" && !bot.access && <MenuItem icon="play" onClick={()=>{setMenu(false);openModal({kind:"videoStudio"});}}>{t("studio.create")}</MenuItem>}
+            {bot.kind === "agent" && !bot.access && shown("studio") && <MenuItem icon="play" onClick={()=>{setMenu(false);openModal({kind:"videoStudio"});}}>{t("studio.create")}</MenuItem>}
             {!bot.access && <MenuItem icon="chart" onClick={() => { setMenu(false); openPollCreator(bot.id); }}>{t("poll.new")}</MenuItem>}{/* L184 polls (ChatPlus.tsx) */}
             {bot.kind === "agent" && (
               <MenuItem icon="target" onClick={() => { setMenu(false); setGoalMode((v) => !v); area.current?.focus(); }}>
                 {t(goalMode ? "composer.goalOff" : "composer.goal")}
               </MenuItem>
             )}
-            {bot.kind === "agent" && !bot.access && <MenuItem icon="tasks" onClick={() => { setMenu(false); openChantiers({ kind: "new", botId: bot.id, brief: draft }); }}>{t("chantier.new.button")}</MenuItem>}
+            {bot.kind === "agent" && !bot.access && shown("chantier") && <MenuItem icon="tasks" onClick={() => { setMenu(false); openChantiers({ kind: "new", botId: bot.id, brief: draft }); }}>{t("chantier.new.button")}</MenuItem>}
             <MenuItem icon="edit" danger={confirmNew} onClick={() => void newConversation()}>
               {t(confirmNew ? "chat.confirmNew" : "chat.newConversation")}
             </MenuItem>
@@ -407,6 +454,8 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
           onPaste={(e) => {
             // Pasted images (screenshots, copied pictures) become attachments; pasted text stays text.
             const files = Array.from(e.clipboardData.files);
+            const long = files.length === 0 ? longPasteFile(e.clipboardData.getData("text/plain")) : null; // a very long paste: a .txt attachment
+            if (long) { e.preventDefault(); addFiles([long], t("attach.pastedAsFile", { name: long.name })); return; }
             if (files.length === 0 || e.clipboardData.getData("text/plain")) return;
             e.preventDefault();
             addFiles(files);
@@ -432,7 +481,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
               const step = edge ? recallStep(ownMessages(useStore.getState().threads[bot.id]?.rows ?? []), recall.current, draft, e.key === "ArrowUp" ? "up" : "down") : null;
               if (step) { e.preventDefault(); recall.current = step.state; setDraft(bot.id, step.text); return; }
             }
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+            if (enterSends(e, enterMode, touchKeyboard()) && !e.nativeEvent.isComposing) {
               e.preventDefault();
               recall.current = null;
               void send();

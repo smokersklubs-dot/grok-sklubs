@@ -1,6 +1,6 @@
 import type { Block } from "./llm/types.js";
 import { createHash } from "node:crypto";
-import { botPathOf, imageForModel, isInlineImage } from "./computer.js";
+import { botPathOf, imageForModel, isInlineImage } from "./computer.js"; import { extraNote } from "./attachmentnotes.js";
 import type { Attachment } from "./shared.js";
 import { PREVIEW_BATCH_BYTES } from "./visionpayload.js";
 
@@ -16,7 +16,7 @@ export async function desktopAttachmentNotes(botId: string, files: Attachment[],
   const budget = previewBudget(files);
   for (const file of files) {
     const original = botPathOf(file.path);
-    let note = `- ${original} (${file.mime})`;
+    let note = `- ${original} (${file.mime})${extraNote(botId, file)}`;
     if (isInlineImage(file.mime) && file.size > budget) {
       const image = await imageForModel(botId, file, budget);
       if (image) {
@@ -39,7 +39,7 @@ export async function userBlocks(botId: string, words: string, attachments: Atta
     const img = await imageForModel(botId, a, budget);
     if (img) blocks.push({ type: "image", mediaType: img.mediaType, data: img.data });
   }
-  const notes = attachments.map((a) => `- ${botPathOf(a.path)} (${a.mime}, ${a.size} bytes)`);
+  const notes = attachments.map((a) => `- ${botPathOf(a.path)} (${a.mime}, ${a.size} bytes)${extraNote(botId, a)}`); // platform item 6 (attachmentnotes.ts)
   const full = [words, notes.length ? `[The user attached ${notes.length === 1 ? "a file" : "files"}, saved in your library:]\n${notes.join("\n")}` : ""].filter(Boolean).join("\n\n");
   if (full) blocks.push({ type: "text", text: full });
   return blocks;

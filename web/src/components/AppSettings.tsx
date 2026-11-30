@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react"; import { BotTrash } from "./BotLifecycle"; import { TeamCare } from "./TeamCare"; import { HistoryRetention } from "./HistoryRetention"; import { BotThemes } from "./BotThemes";
+import { ServerUpdateSettings } from "./ServerUpdate";
 import { PersonalCommandsSection } from "./ComposerSlash"; import { DoctorSection } from "./DoctorSection"; // L152, L153
 import { UsageCapsBlock } from "./UsageCaps"; import { UsageMetricsPanel } from "./ChatPlus"; import { UsageChart } from "./UsageChart"; import { ComputerHoursBlock } from "./ComputerHours"; // L142 30 days ; L95 computer hours
 import { api, ApiError, enc, errText } from "../api";
@@ -32,7 +33,7 @@ import { SurveillanceSettingsSection } from "./SurveillanceView";
 import { TeamAskPolicy } from "./TeamAskPolicy";
 import { SkillsLibrarySection } from "./SkillsLibrary";
 import { SettingsNavigation, KeyboardShortcuts } from "./SettingsNavigation";
-import { PageVersions } from "./PageVersions"; import { DesignJournal } from "./PageKeep"; import { ConversationGrantsBlock } from "./ConversationGrants"; import { SecuritySettingsBlock } from "./SecurityLot1";
+import { PageVersions } from "./PageVersions"; import { OpenInWorkshop } from "./PageWorkshop"; import { DesignJournal } from "./PageKeep"; import { ConversationGrantsBlock } from "./ConversationGrants"; import { SecuritySettingsBlock } from "./SecurityLot1";
 
 /* ---------- General ---------- */
 
@@ -842,6 +843,7 @@ function PagesSection() {
                   <a className="btn btn-small" href={page.url} target="_blank" rel="noopener noreferrer">
                     <Icon name="external" size={13} /> {t("pages.open")}
                   </a>
+                  {page.artifact && <OpenInWorkshop page={page} />}
                 </div>
                 <PageVersions page={page} />
               </li>
@@ -1194,7 +1196,7 @@ function AccountSection() {
       <AccountEmailBlock />
       <TwoFactorSettings />
       <GoogleLoginSettings />
-      <ServerMailSettings />
+      <ServerMailSettings /><ServerUpdateSettings />{/* platform item 8 (ServerUpdate.tsx) */}
       <BackupSettings />
 
       <h3 className="pane-heading">{t("account.dataHeading")}</h3>

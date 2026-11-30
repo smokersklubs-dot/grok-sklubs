@@ -126,16 +126,17 @@ export const elementTools: BuiltinTool[] = [
       return afterClick(c, before, await inWords(c, r, `${a.double === true ? "Double-clicked" : "Clicked"} ${found.element.role} “${clip(found.element.name, 80)}”${movedLine(r)}.`, a.screenshot === true, clip(found.element.name || found.element.role, 60)));
     },
   }),
-  tool("element_type", "Type text into a field of the page by its reference: it is focused first, and what the field holds afterwards is read back (verified or not). clear: replace what is in it. submit: press Enter afterwards. Answers with what changed, in words.", obj({ ref: REF, text: str("Text to type"), clear: { type: "boolean", description: "Replace the field's content (default false)" }, submit: { type: "boolean", description: "Press Enter afterwards (default false)" }, screenshot: SHOT }, ["ref", "text"]), {
+  tool("element_type", "Type text into a field of the page by its reference: it is focused first, and what the field holds afterwards is read back (verified or not). clear: replace what is in it. then: press Tab (next field, e.g. to close a suggestion list) or Escape afterwards. submit: press Enter afterwards. Answers with what changed, in words.", obj({ ref: REF, text: str("Text to type"), clear: { type: "boolean", description: "Replace the field's content (default false)" }, then: { type: "string", enum: ["tab", "escape"], description: "A key to press once the text is in (after it was read back)" }, submit: { type: "boolean", description: "Press Enter afterwards (default false)" }, screenshot: SHOT }, ["ref", "text"]), {
     activity: "computer", label: "Typing", outside: true,
     run: async (a, c) => {
       const found = resolveRef(c.bot.id, a.ref);
       if ("error" in found) return { content: found.error, isError: true, summary: "no such element" };
       const text = String(a.text ?? "");
-      const r = await act(c, { ...found.req, action: "type", text, clear: a.clear === true, submit: a.submit === true });
+      const then = a.then === "tab" || a.then === "escape" ? a.then : undefined;
+      const r = await act(c, { ...found.req, action: "type", text, clear: a.clear === true, submit: a.submit === true, ...(then ? { then } : {}) });
       if (!r.ok) return notDone(c, r, "typing");
       noteMoved(c.bot.id, a.ref, r.moved);
-      return inWords(c, r, `Typed ${text.length} characters into “${clip(found.element.name, 80)}”${movedLine(r)} ${typedWords(r.typed)}${a.submit === true ? ", then pressed Enter" : ""}.`, a.screenshot === true, `${clip(found.element.name, 40)} ${r.typed?.verified ? "✓" : r.typed?.verified === false ? "≠" : ""}`.trim());
+      return inWords(c, r, `Typed ${text.length} characters into “${clip(found.element.name, 80)}”${movedLine(r)} ${typedWords(r.typed)}${then ? `, then pressed ${then === "tab" ? "Tab" : "Escape"}` : ""}${a.submit === true ? ", then pressed Enter" : ""}.`, a.screenshot === true, `${clip(found.element.name, 40)} ${r.typed?.verified ? "✓" : r.typed?.verified === false ? "≠" : ""}`.trim());
     },
   }),
   tool("element_select", "Choose an option in a drop-down list (<select>) of the page by its reference, by the option's label or value.", obj({ ref: REF, option: str("The option's label (or value)"), screenshot: SHOT }, ["ref", "option"]), {

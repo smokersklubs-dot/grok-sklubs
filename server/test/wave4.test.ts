@@ -526,7 +526,7 @@ test("bot_create: approval card, the new bot with its role, look and maker; dail
   assert.equal(max.label, "Analyste SEO");
   assert.equal(max.shape, "cat"); assert.equal(max.color, "teal"); assert.equal(max.character.accessory, "headset");
   assert.equal(max.createdBy, b.id);
-  assert.equal(max.autonomy, "careful");
+  assert.equal(max.autonomy, "balanced", "a trusted maker makes a balanced bot, never a trusted one (botdefaults.ts childBotAutonomy)");
   assert.ok((await rowsOf(max.id)).some((r) => r.body.kind === "event" && /Maker a créé ce bot/.test((r.body as any).text)));
   policies.set(userId, "bot_create", "always_allow");
   await say(b, 'call bot_create {"name": "max", "role": "x", "instructions": "x"}');

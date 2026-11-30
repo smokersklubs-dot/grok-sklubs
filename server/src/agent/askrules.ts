@@ -16,6 +16,7 @@ import { q } from "../db.js";
 import { bots, type BotRecord } from "../store.js";
 import { MAX_HELPERS, startHelper } from "./team.js";
 import { isBusy } from "./loop.js";
+import { moveQueuedFormat } from "./helperformat.js";
 
 q.run("CREATE TABLE IF NOT EXISTS team_ask_policy (user_id TEXT PRIMARY KEY, mode TEXT NOT NULL DEFAULT 'open')");
 q.run("CREATE TABLE IF NOT EXISTS section_leads (section_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, bot_id TEXT NOT NULL)");
@@ -88,7 +89,7 @@ export function startQueuedHelpers(parentId: string): number {
     const next = q.get<{ id: number; goal: string; label: string | null; depth: number; tainted: number }>("SELECT * FROM helper_queue WHERE parent_id = ? ORDER BY id LIMIT 1", parentId);
     if (!next) break;
     q.run("DELETE FROM helper_queue WHERE id = ?", next.id);
-    startHelper(parent, helperGoal(next.goal), next.label ?? undefined, next.depth, !!next.tainted);
+    moveQueuedFormat(next.id, startHelper(parent, helperGoal(next.goal), next.label ?? undefined, next.depth, !!next.tainted).id); // helperformat.ts
     n++;
   }
   return n;

@@ -1,9 +1,11 @@
 import { q } from "../db.js";
 import type { ToolUseBlock } from "../llm/index.js";
-import { approvals, audit, bots, clip, paused, rows } from "../store.js";
+import { approvals, audit, bots, clip, paused, rows, users } from "../store.js";
 import { withoutQuote } from "./authorize.js";
 import { actionHash } from "./executions.js";
 import { describeArgs } from "./loop.js";
+import { applyRecipients, floorAfterEdit, recipientsOf } from "./draftrecipients.js"; // To / Cc on the card (sweep reports)
+import { tr } from "../i18n.js";
 
 /**
  * L83 — the draft is editable inside the approval card (backlog A-FAIRE L83; behaviour from the Rakazo and Hermes audits,
@@ -36,15 +38,17 @@ export function draftOf(call: Pick<ToolUseBlock, "name" | "input">): Record<stri
   return out;
 }
 /** The card's extra field (spread into the approval card): nothing for a call without editable words. */
-export const draftField = (call: Pick<ToolUseBlock, "name" | "input">) => { const d = draftOf(call); return Object.keys(d).length ? { draft: d } : {}; };
+export const draftField = (call: Pick<ToolUseBlock, "name" | "input">) => { const d = { ...recipientsOf(call), ...draftOf(call) }; return Object.keys(d).length ? { draft: d } : {}; };
 
-interface Waiting { pending: ToolUseBlock[]; approvalId: string }
+interface Waiting { pending: ToolUseBlock[]; approvalId: string; tainted?: boolean; thread?: number; recipientsEdited?: boolean }
 
 /**
  * Applies the owner's edited words to the call that waits on this approval, before it is allowed. Returns null when done
  * (or nothing changed), else why it cannot (the route answers 409 with it).
  */
-export function applyDraftEdit(userId: string, approvalId: string, edited: unknown): string | null {
+export function applyDraftEdit(userId: string, approvalId: string, edited: unknown, decision = "allow"): string | null {
+  // Recipients changed on this card (now or before): approved for this one send only (agent/draftrecipients.ts).
+  if ((!edited || typeof edited !== "object") && decision !== "allow" && decision !== "deny") { const w = waitingOn(approvalId); return w?.state.recipientsEdited ? tr(userLocale(userId), "The recipients were changed on this card: it can be allowed for this one send only.") : null; }
   if (!edited || typeof edited !== "object") return null;
   const a = approvals.byId(approvalId);
   if (!a || a.userId !== userId || a.status !== "pending") return "This request no longer waits for an answer.";
@@ -53,21 +57,33 @@ export function applyDraftEdit(userId: string, approvalId: string, edited: unkno
   const call = lane?.state.pending[0];
   if (!bot || !lane || !call) return "This text cannot be edited here: refuse it and tell the bot what to change.";
   const allowed = draftOf(call);
+  const { to, cc, ...words } = edited as Record<string, unknown>;
+  const who = applyRecipients(call, { ...(to !== undefined ? { to } : {}), ...(cc !== undefined ? { cc } : {}) });
+  if (who && "error" in who) return tr(userLocale(userId), who.error);
+  if (who && decision !== "allow") return tr(userLocale(userId), "The recipients were changed on this card: it can be allowed for this one send only.");
   const changes: Record<string, string> = {};
-  for (const [k, v] of Object.entries(edited as Record<string, unknown>)) {
+  for (const [k, v] of Object.entries(words)) {
     if (!(k in allowed) || typeof v !== "string") return `Only the words can be edited (${Object.keys(allowed).join(", ") || "nothing here"}).`;
     if (v.length > MAX_DRAFT) return "That text is too long.";
     if (v !== allowed[k]) changes[k] = v;
   }
-  if (!Object.keys(changes).length) return null;
+  if (!Object.keys(changes).length && !who) return null;
   if ("body" in changes && !changes.body.trim()) return "The text cannot be empty.";
-  call.input = { ...call.input, ...changes };
+  call.input = { ...(who ? who.input : call.input), ...changes };
+  // A NEW recipient: the deterministic floor is asked again for the edited call; when it would ask, the card becomes a
+  // floor card and must be approved again (never carried past the floor by the edit).
+  const floor = who?.fresh.length ? floorAfterEdit(bot, call, !!lane.state.tainted, lane.state.thread ?? 0) : null;
+  if (who) lane.state.recipientsEdited = true;
   const hash = actionHash(call.name, call.input);
   q.tx(() => {
     paused.set(lane.key, lane.state);
     q.run("UPDATE approvals SET action_hash = ? WHERE id = ? AND status = 'pending'", hash, approvalId);
   });
-  rows.updateCard(bot, a.generation, a.seq, (c) => (c.type === "approval" ? { ...c, draft: { ...(c.draft ?? {}), ...changes }, edited: true, detail: clip(describeArgs(withoutQuote(call.input)), 9000) } : c));
-  audit(userId, "approval", `${bot.name}: ${a.tool} — text edited on the card before approving`, bot.id);
-  return null;
+  const why = floor ? tr(userLocale(userId), floor.reason, floor.vars) : null;
+  rows.updateCard(bot, a.generation, a.seq, (c) => (c.type === "approval" ? { ...c, draft: { ...(c.draft ?? {}), ...changes, ...(who ? recipientsOf(call) : {}) }, edited: true, detail: clip(describeArgs(withoutQuote(call.input)), 9000), ...(why ? { once: true, why } : {}) } : c));
+  audit(userId, "approval", `${bot.name}: ${a.tool} — ${who ? `recipients ${who.fresh.length ? `added (${who.fresh.join(", ")})` : "changed"}${Object.keys(changes).length ? " and text" : ""}` : "text"} edited on the card before approving`, bot.id);
+  return why ? tr(userLocale(userId), "You added someone new to this e-mail: look at the card again and approve it.") : null;
 }
+
+const waitingOn = (approvalId: string) => { const a = approvals.byId(approvalId); return a ? paused.lanes<Waiting>(a.botId).find((l) => l.state.approvalId === approvalId) : undefined; };
+const userLocale = (userId: string) => users.byId(userId)?.locale;

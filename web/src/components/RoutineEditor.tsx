@@ -6,9 +6,9 @@ import type { Bot, ModelOption, Routine } from "../types";
 import { dateTime } from "../lib/format";
 import { Icon, Spinner } from "./Icon";
 import { ErrorNote } from "./ui";
-import { RoutineOptions } from "./RoutineOptions";
+import { RoutineOptions } from "./RoutineOptions"; import { RoutineChecklist, RoutineDelivery } from "./RoutineDelivery";
 import { RoutineRunForm } from "./RoutineParams";
-import "./RoutineEditor.css";
+import "./RoutineEditor.css"; import "./RoutineDelivery.css";
 
 /**
  * nod items 2, 8, 13 on a routine of Settings → Routines (server: routineplus.ts / routineplusroutes.ts):
@@ -21,7 +21,7 @@ import "./RoutineEditor.css";
 interface Approval { state: "none" | "approved" | "stale" | "expired"; scope: { targets: string[]; maxRunsPerDay: number | null; until: number | null } | null; approvedAt: number | null }
 interface Track { runId: string; dueAt: number | null; startedAt: number; missed: number; lateMs: number; line: string }
 interface Extras { revision: number; editedAt: number | null; model: string; effectiveModel: string; approval: Approval; track: Track[] }
-interface Live { routineId: string; steps: number; caption: string | null; activity: string | null; since: number | null; awaiting: string | null }
+interface Live { routineId: string; steps: number; caption: string | null; activity: string | null; since: number | null; awaiting: string | null; thread?: number | null }
 
 function useModels(botId: string) {
   const [models, setModels] = useState<ModelOption[]>([]);
@@ -60,6 +60,8 @@ export function RoutineMore({ r, onNote, onError, open }: { r: Routine; onNote: 
       {extras && <RoutineEdit r={r} extras={extras} startOpen={open} onSaved={(x) => setExtras(x)} onNote={onNote} onError={onError} />}
       {extras && <ApproveInstruction r={r} approval={extras.approval} startOpen={open} onChange={() => void load()} />}
       <RoutineOptions r={r} startOpen={open} />
+      <RoutineDelivery r={r} startOpen={open} />
+      <RoutineChecklist r={r} />
     </div>
   );
 }
@@ -75,6 +77,14 @@ function RoutineLive({ r }: { r: Routine }) {
     return () => { dead = true; window.clearInterval(timer); };
   }, [r.id, r.botId]);
   if (!live) return null;
+  // nod row 43: « attend » opens the waiting card — the bot's chat, in the run's own thread when it has one.
+  const openCard = () => { const st = useStore.getState(); st.selectBot(r.botId); if (live.thread) st.openThreadPanel(r.botId, live.thread); };
+  if (live.awaiting) return (
+    <p className="small routine-live" role="status">
+      <Spinner size={11} />
+      <button type="button" className="link small routine-live-open" onClick={openCard}>{t("routineEdit.liveWaiting", { reason: live.awaiting })} · {t("routineEdit.liveOpen")}</button>
+    </p>
+  );
   return (
     <p className="small routine-live" role="status">
       <Spinner size={11} />

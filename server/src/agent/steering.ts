@@ -21,10 +21,24 @@ import type { Turn } from "./loop.js";
 q.run("CREATE TABLE IF NOT EXISTS steer_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, bot_id TEXT NOT NULL, thread INTEGER NOT NULL DEFAULT 0, text TEXT NOT NULL, attachments TEXT NOT NULL DEFAULT '[]', status TEXT NOT NULL DEFAULT 'waiting', created_at INTEGER NOT NULL)");
 
 interface Note { id: number | null; text: string; prepare: () => Promise<Block[]> }
+/** The most notes that wait for one turn, and the most characters a folded note keeps on disk (OpenClaw A5). */
+export const STEER_MAX = 20;
+const STEER_NOTE_CHARS = 40_000;
 const steering = new LaneMap<Note[]>();
 
 /** Keeps a note for the turn running in `lane` ("bot~thread"); returns how many notes now wait for it. */
 export function steer(bot: BotRecord, lane: string, thread: number, words: string, attachments: Attachment[], prepare: () => Promise<Block[]>): number {
+  // OpenClaw A5: at most STEER_MAX notes wait for one turn; past that, a new note joins the last one (nothing is lost,
+  // the queue stops growing — a burst of 100 messages is read as 20 notes, the last one holding the rest).
+  const waiting = steering.get(lane) ?? [];
+  if (waiting.length >= STEER_MAX) {
+    const last = waiting[waiting.length - 1];
+    const before = last.prepare;
+    last.text = `${last.text}\n\n${words}`.slice(-STEER_NOTE_CHARS);
+    last.prepare = async () => [...await before(), ...await prepare()];
+    if (last.id !== null) { try { q.run("UPDATE steer_notes SET text = ? WHERE id = ?", last.text, last.id); } catch { /* memory only */ } }
+    return waiting.length;
+  }
   let id: number | null = null;
   try { id = Number(q.run("INSERT INTO steer_notes (bot_id, thread, text, attachments, created_at) VALUES (?, ?, ?, ?, ?)", bot.id, thread, words, JSON.stringify(attachments), Date.now()).lastInsertRowid); } catch { /* a bot that is not in the database: memory only */ }
   const list = steering.get(lane) ?? [];

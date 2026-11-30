@@ -1,0 +1,260 @@
+import { createHash, randomBytes } from "node:crypto";
+import { closeSync, copyFileSync, createReadStream, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, rmdirSync, statSync, unlinkSync, writeFileSync, writeSync, type Stats } from "node:fs";
+import path from "node:path";
+import { pipeline } from "node:stream/promises";
+import { createGunzip, inflateRawSync } from "node:zlib";
+import type { Context, Hono } from "hono";
+import { resolveInWorkspace } from "./computer.js";
+import { config } from "./config.js";
+import { tr } from "./i18n.js";
+import { tarReader } from "./tarstream.js";
+import { audit, bots, type UserRecord } from "./store.js";
+
+/**
+ * Platform item 7 — the bot's files (its library, the folder its computer sees) handled from the app:
+ *  - a text editor: GET /bots/:id/files/text, PUT …/files/text { path, text, base } — `base` is the version the editor
+ *    opened (SHA-256 of the content); a file changed since then is not overwritten (409). The previous content is kept.
+ *  - versions: every save, restore and delete keeps the content it replaces, outside the library (DATA_DIR/file-versions,
+ *    the bot cannot touch it), the last 10 per file, files up to 20 MB: GET …/files/versions, POST …/files/versions/restore.
+ *  - POST …/files/move { from, to } (rename or move), POST …/files/folder { path }, POST …/files/delete { path, confirm }
+ *    (asks: confirm must be true; a file is kept as a version first; a folder only when it is empty).
+ *  - POST …/files/extract { path, confirm }: a .zip, .tar, .tar.gz or .tgz into a NEW folder next to it ("name",
+ *    "name (2)"…). Guards, all checked before anything lands: names relative and inside the folder (no "/", no "..",
+ *    no "\" tricks, no NUL), files and folders only (a link, a device or a hard link refuses the archive), at most 2000
+ *    entries, at most LIMITS.maxBytes in all (each zip entry is inflated with its declared size as the ceiling, so a
+ *    lying header cannot expand further). The archive is unpacked into a hidden temporary folder and moved into place
+ *    only when complete; any refusal removes it — nothing half-written is left.
+ * Every path goes through resolveInWorkspace (inside the bot's folder, never through a link). Owner only (404 otherwise).
+ */
+export const LIMITS = { textBytes: 1024 * 1024, versionBytes: 20 * 1024 * 1024, keepVersions: 10, maxEntries: 2000, maxBytes: 200 * 1024 * 1024 };
+
+class OpError extends Error { constructor(public status: 400 | 404 | 409 | 413 | 415, message: string) { super(message); } }
+const sha = (b: Buffer | string) => createHash("sha256").update(b).digest("hex");
+const lst = (p: string): Stats | null => { try { return lstatSync(p); } catch { return null; } };
+
+function inLib(botId: string, rel: unknown): { rel: string; full: string } {
+  if (typeof rel !== "string" || !rel.trim() || rel.length > 1000) throw new OpError(400, "Give the file's path in the bot's files.");
+  const clean = rel.replace(/\\/g, "/").replace(/^\/+/, "").replace(/\/+$/, "");
+  if (!clean || clean.split("/").some((s) => s === ".." || s === "." || s === "")) throw new OpError(400, "That path is not allowed.");
+  try { return { rel: clean, full: resolveInWorkspace(botId, clean) }; } catch (err) { throw new OpError(400, (err as Error).message); }
+}
+
+// ── Versions (outside the library) ──────────────────────────────────────────────────────────────────────────────
+const versionsDir = (botId: string, rel: string) => path.join(config.dataDir, "file-versions", botId.replace(/[^\w-]/g, "_"), sha(rel).slice(0, 32));
+export interface FileVersion { id: string; at: number; size: number; why: "save" | "restore" | "delete" }
+function keepVersion(botId: string, rel: string, full: string, why: FileVersion["why"]): void {
+  const st = lst(full);
+  if (!st?.isFile() || st.size > LIMITS.versionBytes) return;
+  const dir = versionsDir(botId, rel);
+  mkdirSync(dir, { recursive: true });
+  const id = `${Date.now()}-${randomBytes(4).toString("hex")}-${why}`;
+  copyFileSync(full, path.join(dir, id));
+  writeFileSync(path.join(dir, "path.txt"), rel);
+  const all = readdirSync(dir).filter((n) => n !== "path.txt").sort();
+  for (const old of all.slice(0, Math.max(0, all.length - LIMITS.keepVersions))) rmSync(path.join(dir, old), { force: true });
+}
+export function listVersions(botId: string, rel: string): FileVersion[] {
+  const dir = versionsDir(botId, rel);
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).filter((n) => /^\d+-[0-9a-f]{8}-(save|restore|delete)$/.test(n)).sort().reverse()
+    .map((id) => ({ id, at: Number(id.split("-")[0]), size: statSync(path.join(dir, id)).size, why: id.split("-")[2] as FileVersion["why"] }));
+}
+
+/** Writes beside then renames: a reader never sees half a file. */
+function writeAtomic(full: string, data: Buffer | string) {
+  const tmp = path.join(path.dirname(full), `.sklubot-save-${randomBytes(6).toString("hex")}`);
+  writeFileSync(tmp, data, { flag: "wx" });
+  renameSync(tmp, full);
+}
+
+// ── Text ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+export function readText(botId: string, relIn: unknown): { path: string; text: string; version: string; size: number } {
+  const { rel, full } = inLib(botId, relIn);
+  const st = lst(full);
+  if (!st?.isFile()) throw new OpError(404, "That file does not exist.");
+  if (st.size > LIMITS.textBytes) throw new OpError(413, "This file is too big to edit here (more than 1 MB). Download it instead.");
+  const buf = readFileSync(full);
+  let text: string;
+  try { text = new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch { throw new OpError(415, "This is not a text file: it can only be downloaded."); }
+  if (text.includes("\u0000")) throw new OpError(415, "This is not a text file: it can only be downloaded.");
+  return { path: rel, text, version: sha(buf), size: st.size };
+}
+export function saveText(botId: string, relIn: unknown, text: unknown, base: unknown) {
+  if (typeof text !== "string") throw new OpError(400, "text must be a string.");
+  if (Buffer.byteLength(text) > LIMITS.textBytes) throw new OpError(413, "This text is too long to save here (more than 1 MB).");
+  const { rel, full } = inLib(botId, relIn);
+  const st = lst(full);
+  if (st && !st.isFile()) throw new OpError(409, "That name is a folder.");
+  if (st) {
+    if (sha(readFileSync(full)) !== base) throw new OpError(409, "This file changed since you opened it (the bot may have written to it). Reopen it to see the new version.");
+    keepVersion(botId, rel, full, "save");
+  } else if (!lst(path.dirname(full))?.isDirectory()) throw new OpError(404, "That folder does not exist.");
+  writeAtomic(full, text);
+  return { path: rel, version: sha(text), size: Buffer.byteLength(text) };
+}
+export function restoreVersion(botId: string, relIn: unknown, id: unknown) {
+  const { rel, full } = inLib(botId, relIn);
+  if (typeof id !== "string" || !listVersions(botId, rel).some((v) => v.id === id)) throw new OpError(404, "That version does not exist.");
+  if (lst(full) && !lst(full)!.isFile()) throw new OpError(409, "That name is a folder.");
+  if (!lst(path.dirname(full))?.isDirectory()) throw new OpError(404, "That folder does not exist.");
+  keepVersion(botId, rel, full, "restore");
+  writeAtomic(full, readFileSync(path.join(versionsDir(botId, rel), id)));
+}
+
+// ── Move, new folder, delete ─────────────────────────────────────────────────────────────────────────────────────
+export function moveEntry(botId: string, fromIn: unknown, toIn: unknown) {
+  const from = inLib(botId, fromIn), to = inLib(botId, toIn);
+  const st = lst(from.full);
+  if (!st || !(st.isFile() || st.isDirectory())) throw new OpError(404, "That file does not exist.");
+  if (st.isDirectory() && (to.full === from.full || to.full.startsWith(from.full + path.sep))) throw new OpError(400, "A folder cannot go inside itself.");
+  if (lst(to.full)) throw new OpError(409, "Something already has that name there.");
+  if (!lst(path.dirname(to.full))?.isDirectory()) throw new OpError(404, "That folder does not exist.");
+  renameSync(from.full, to.full);
+}
+export function makeFolder(botId: string, relIn: unknown) {
+  const { full } = inLib(botId, relIn);
+  if (lst(full)) throw new OpError(409, "Something already has that name there.");
+  if (!lst(path.dirname(full))?.isDirectory()) throw new OpError(404, "That folder does not exist.");
+  mkdirSync(full);
+}
+export function deleteEntry(botId: string, relIn: unknown) {
+  const { rel, full } = inLib(botId, relIn);
+  const st = lst(full);
+  if (!st || !(st.isFile() || st.isDirectory())) throw new OpError(404, "That file does not exist.");
+  if (st.isDirectory()) {
+    if (readdirSync(full).length) throw new OpError(409, "This folder is not empty: delete or move what is inside first.");
+    rmdirSync(full); return;
+  }
+  keepVersion(botId, rel, full, "delete");
+  unlinkSync(full);
+}
+
+// ── Extract ──────────────────────────────────────────────────────────────────────────────────────────────────────
+/** An archive entry's name, checked: relative, inside, no tricks. Null for the archive's own "./". */
+export function safeEntryName(name: string): string | null {
+  if (/[\u0000-\u001f]/.test(name)) throw new OpError(400, "This archive has a file name with control characters: refused.");
+  const n = name.replace(/\\/g, "/");
+  if (n.startsWith("/") || /^[A-Za-z]:/.test(n)) throw new OpError(400, "This archive puts files outside its folder (an absolute path): refused, nothing was extracted.");
+  const parts = n.split("/").filter((p) => p && p !== ".");
+  if (parts.some((p) => p === "..")) throw new OpError(400, "This archive puts files outside its folder (« .. »): refused, nothing was extracted.");
+  return parts.length ? parts.join("/") : null;
+}
+interface ZipEntry { name: string; method: number; packed: number; size: number; offset: number; dir: boolean; link: boolean; flags: number }
+function zipEntries(buf: Buffer): ZipEntry[] {
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65_557); i--) if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new OpError(400, "This zip file is damaged (no directory at its end).");
+  const count = buf.readUInt16LE(eocd + 10);
+  if (count === 0xffff || buf.readUInt32LE(eocd + 16) === 0xffffffff) throw new OpError(400, "This zip uses the 64-bit format, which is not handled here.");
+  if (count > LIMITS.maxEntries) throw new OpError(413, `This archive has more than ${LIMITS.maxEntries} files.`);
+  let p = buf.readUInt32LE(eocd + 16);
+  const out: ZipEntry[] = [];
+  for (let i = 0; i < count; i++) {
+    if (p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50) throw new OpError(400, "This zip file is damaged.");
+    const flags = buf.readUInt16LE(p + 8), method = buf.readUInt16LE(p + 10), packed = buf.readUInt32LE(p + 20), size = buf.readUInt32LE(p + 24);
+    const nl = buf.readUInt16LE(p + 28), xl = buf.readUInt16LE(p + 30), cl = buf.readUInt16LE(p + 32), mode = buf.readUInt32LE(p + 38) >>> 16, offset = buf.readUInt32LE(p + 42);
+    const name = buf.toString(flags & 0x0800 ? "utf8" : "latin1", p + 46, p + 46 + nl);
+    const fmt = mode & 0o170000;
+    out.push({ name, method, packed, size, offset, flags, dir: name.endsWith("/") || fmt === 0o040000, link: fmt === 0o120000 || (fmt !== 0 && fmt !== 0o100000 && fmt !== 0o040000) });
+    p += 46 + nl + xl + cl;
+  }
+  return out;
+}
+function freeName(dir: string, base: string): string {
+  let name = base, n = 2;
+  while (lst(path.join(dir, name))) name = `${base} (${n++})`;
+  return name;
+}
+export async function extractArchive(botId: string, relIn: unknown): Promise<{ folder: string; files: number; bytes: number }> {
+  const { rel, full } = inLib(botId, relIn);
+  const st = lst(full);
+  if (!st?.isFile()) throw new OpError(404, "That file does not exist.");
+  const kind = /\.zip$/i.test(rel) ? "zip" : /\.(tar\.gz|tgz)$/i.test(rel) ? "tgz" : /\.tar$/i.test(rel) ? "tar" : null;
+  if (!kind) throw new OpError(415, "Only .zip, .tar, .tar.gz and .tgz archives can be extracted here.");
+  const parent = path.dirname(full);
+  const base = path.basename(rel).replace(/\.(zip|tar\.gz|tgz|tar)$/i, "") || "archive";
+  const tmp = path.join(parent, `.sklubot-extract-${randomBytes(6).toString("hex")}`);
+  mkdirSync(tmp);
+  let files = 0, bytes = 0;
+  const target = (name: string) => { const p = path.join(tmp, name); if (!p.startsWith(tmp + path.sep)) throw new OpError(400, "This archive puts files outside its folder: refused, nothing was extracted."); return p; };
+  try {
+    if (kind === "zip") {
+      if (st.size > LIMITS.maxBytes) throw new OpError(413, "This archive is too big to extract here.");
+      const buf = readFileSync(full);
+      const list = zipEntries(buf);
+      // Everything is checked before the first byte is written.
+      let declared = 0;
+      for (const e of list) {
+        safeEntryName(e.name);
+        if (e.link) throw new OpError(400, "This archive holds a link or a special file: refused, nothing was extracted.");
+        if (e.flags & 0x1) throw new OpError(400, "This archive is protected by a password: it cannot be extracted here.");
+        if (!e.dir && e.method !== 0 && e.method !== 8) throw new OpError(415, "This zip uses a compression method that is not handled here.");
+        declared += e.size;
+      }
+      if (declared > LIMITS.maxBytes) throw new OpError(413, `Once extracted this archive would take more than ${Math.round(LIMITS.maxBytes / 1024 / 1024)} MB: refused.`);
+      for (const e of list) {
+        const name = safeEntryName(e.name);
+        if (!name) continue;
+        if (e.dir) { mkdirSync(target(name), { recursive: true }); continue; }
+        const lh = e.offset;
+        if (buf.readUInt32LE(lh) !== 0x04034b50) throw new OpError(400, "This zip file is damaged.");
+        const start = lh + 30 + buf.readUInt16LE(lh + 26) + buf.readUInt16LE(lh + 28);
+        const raw = buf.subarray(start, start + e.packed);
+        let data: Buffer;
+        try { data = e.method === 0 ? raw : inflateRawSync(raw, { maxOutputLength: Math.max(1, e.size) }); } catch { throw new OpError(400, "This zip file is damaged, or an entry is bigger than it says."); }
+        if (data.length !== e.size) throw new OpError(400, "This zip file is damaged, or an entry is bigger than it says.");
+        mkdirSync(path.dirname(target(name)), { recursive: true });
+        writeFileSync(target(name), data, { flag: "wx" });
+        files++; bytes += data.length;
+      }
+    } else {
+      let entries = 0;
+      const reader = tarReader({
+        entry(e) {
+          if (++entries > LIMITS.maxEntries) throw new OpError(413, `This archive has more than ${LIMITS.maxEntries} files.`);
+          const name = safeEntryName(e.name);
+          if (e.type !== "file" && e.type !== "dir") throw new OpError(400, "This archive holds a link or a special file: refused, nothing was extracted.");
+          if (!name) return;
+          if (e.type === "dir") { mkdirSync(target(name), { recursive: true }); return; }
+          if (bytes + e.size > LIMITS.maxBytes) throw new OpError(413, `Once extracted this archive would take more than ${Math.round(LIMITS.maxBytes / 1024 / 1024)} MB: refused.`);
+          mkdirSync(path.dirname(target(name)), { recursive: true });
+          const fd = openSync(target(name), "wx");
+          files++;
+          return { write(chunk: Buffer) { bytes += chunk.length; if (bytes > LIMITS.maxBytes) throw new OpError(413, "Once extracted this archive would be too big: refused."); writeSync(fd, chunk); }, end() { closeSync(fd); } };
+        },
+      });
+      try { await (kind === "tgz" ? pipeline(createReadStream(full), createGunzip(), reader) : pipeline(createReadStream(full), reader)); }
+      catch (err) { if (err instanceof OpError) throw err; throw new OpError(400, (err as Error).message || "This archive is damaged."); }
+    }
+    const folder = freeName(parent, base);
+    renameSync(tmp, path.join(parent, folder));
+    const relDir = path.posix.join(path.posix.dirname(rel), folder).replace(/^\.\//, "");
+    return { folder: relDir, files, bytes };
+  } catch (err) {
+    rmSync(tmp, { recursive: true, force: true });
+    throw err;
+  }
+}
+
+// ── Routes ───────────────────────────────────────────────────────────────────────────────────────────────────────
+export function registerBotFileRoutes(api: Hono<any>) {
+  const run = (fn: (c: Context, botId: string, user: UserRecord) => unknown | Promise<unknown>) => async (c: Context) => {
+    const user = c.get("user") as UserRecord;
+    const bot = bots.byId(c.req.param("id") ?? "");
+    if (!bot || bot.userId !== user.id || bot.kind !== "agent") return c.json({ error: tr(user.locale, "That bot does not exist.") }, 404);
+    try { return c.json((await fn(c, bot.id, user)) ?? { ok: true }); } catch (err) {
+      if (err instanceof OpError) return c.json({ error: tr(user.locale, err.message) }, err.status);
+      throw err;
+    }
+  };
+  const json = async (c: Context) => (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  const asks = (b: Record<string, unknown>) => { if (b.confirm !== true) throw new OpError(400, "Confirm first."); };
+  api.get("/bots/:id/files/text", run((c, id) => readText(id, c.req.query("path"))));
+  api.put("/bots/:id/files/text", run(async (c, id, u) => { const b = await json(c); const r = saveText(id, b.path, b.text, b.base); audit(u.id, "computer", `File edited in the app: ${r.path}`, id); return r; }));
+  api.get("/bots/:id/files/versions", run((c, id) => ({ versions: listVersions(id, inLib(id, c.req.query("path")).rel) })));
+  api.post("/bots/:id/files/versions/restore", run(async (c, id, u) => { const b = await json(c); restoreVersion(id, b.path, b.id); audit(u.id, "computer", `File restored to an earlier version: ${String(b.path)}`, id); }));
+  api.post("/bots/:id/files/move", run(async (c, id, u) => { const b = await json(c); moveEntry(id, b.from, b.to); audit(u.id, "computer", `File moved: ${String(b.from)} → ${String(b.to)}`, id); }));
+  api.post("/bots/:id/files/folder", run(async (c, id) => { makeFolder(id, (await json(c)).path); }));
+  api.post("/bots/:id/files/delete", run(async (c, id, u) => { const b = await json(c); asks(b); deleteEntry(id, b.path); audit(u.id, "computer", `File deleted in the app (a copy is kept): ${String(b.path)}`, id); }));
+  api.post("/bots/:id/files/extract", run(async (c, id, u) => { const b = await json(c); asks(b); const r = await extractArchive(id, b.path); audit(u.id, "computer", `Archive extracted: ${String(b.path)} → ${r.folder} (${r.files} files)`, id); return r; }));
+}

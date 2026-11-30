@@ -103,7 +103,11 @@ test("VoiceStudio turns a WAV response into a private file without filling the c
   assert.equal(result?.isError, false);
   const file = JSON.parse(result!.text);
   assert.equal(file.mime, "audio/wav");
-  assert.deepEqual(readFileSync(resolveInWorkspace("bot_voice_fixture", file.path)), bytes);
+  // The saved file is the same sound plus a « généré par IA » LIST chunk (aiaudio.ts): same header, same samples.
+  const saved = readFileSync(resolveInWorkspace("bot_voice_fixture", file.path));
+  assert.equal(saved.subarray(8, 44).toString("hex"), bytes.subarray(8, 44).toString("hex"));
+  assert.ok(saved.includes(bytes.subarray(44)), "the samples are kept");
+  assert.ok(saved.includes(Buffer.from("LIST")), "labelled as AI audio");
   assert.equal(attachmentAt("bot_other_fixture", file.path), null);
   const { storyFor } = await import("../src/videostudio.js");
   const story = { title: "Voice", scenes: [{ text: "Bonjour", seconds: 1, style: "type", media: "" }], aspect: "wide", audio: file.path, offset: 0, muted: false };

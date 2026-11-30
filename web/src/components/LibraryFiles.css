@@ -1,0 +1,22 @@
+/* Platform item 7 (LibraryFiles.tsx): the bot's files — actions per row and the viewer / editor. */
+.lib-bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+.lib-row { display: flex; align-items: center; gap: 4px; }
+.lib-row > .list-row-btn { flex: 1; min-width: 0; }
+.lib-menu-wrap { position: relative; flex: none; }
+.lib-del { flex: none; }
+.lib-rename { display: grid; gap: 4px; padding: 6px 0; }
+.lib-rename .input { min-width: 0; flex: 1; }
+.lib-viewer .lightbox-stage { overflow: auto; }
+.lib-pos { font-size: 0.85rem; color: #c9cdd3; white-space: nowrap; }
+.lib-stage { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 12px; padding: 12px; }
+.lib-stage img, .lib-stage video { max-width: 100%; max-height: 80vh; object-fit: contain; }
+.lib-other { display: flex; align-items: center; gap: 10px; color: #c9cdd3; margin: 40px auto; text-align: center; max-width: 36ch; }
+.lib-editor { width: min(960px, 100%); display: grid; gap: 8px; }
+.lib-editor textarea { width: 100%; min-height: 60vh; resize: vertical; background: var(--surface); color: var(--text); font-size: 0.9rem; line-height: 1.5; tab-size: 2; box-sizing: border-box; }
+.lib-editor-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: #eceef1; }
+.lib-error { background: var(--surface); padding: 8px 12px; border-radius: 8px; }
+.lib-versions { width: min(960px, 100%); color: #eceef1; }
+.lib-versions summary { cursor: pointer; padding: 6px 0; }
+.lib-versions ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.lib-versions li { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 0.9rem; }
+@media (max-width: 520px) { .lib-dl-label { display: none; } }

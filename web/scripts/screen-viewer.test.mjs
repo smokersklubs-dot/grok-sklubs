@@ -48,3 +48,21 @@ test("numbered control lease: a renewal carries its number; once handed back, a 
   await lease.renew();
   assert.equal(sent.filter((b) => b.on === true).length, 3, "no renewal after handing back");
 });
+
+test("the viewer says why the screen does not show: refused password, unreachable, expired session, asleep (lib/screenproblem.ts)", async () => {
+  const { screenProblem, screenStatusOf } = await import("../src/lib/screenproblem.ts");
+  assert.equal(screenStatusOf(200), "ok");
+  assert.equal(screenStatusOf(204), "none");
+  assert.equal(screenStatusOf(401), "expired", "the session, not the computer");
+  assert.equal(screenStatusOf(502), "error");
+  assert.equal(screenProblem({ status: "ok", linux: true, liveAuth: "refused" }), "password", "the password case wins");
+  assert.equal(screenProblem({ status: "expired", linux: true }), "expired");
+  assert.equal(screenProblem({ status: "none", linux: true }), "asleep");
+  assert.equal(screenProblem({ status: "error", linux: true, asleep: true }), "asleep", "a sleeping computer is not « unreachable »");
+  assert.equal(screenProblem({ status: "error", linux: false }), "unreachable");
+  assert.equal(screenProblem({ status: "none", linux: false }), null, "no desktop at all: the viewer's own text");
+  assert.equal(screenProblem({ status: "ok", linux: true }), null);
+  assert.equal(screenProblem({ status: "loading", linux: true }), null);
+  const { fr } = await import("../src/i18n/fr.ts"); const { en } = await import("../src/i18n/en.ts");
+  for (const k of ["password", "expired", "asleep", "unreachable"]) for (const p of ["title", "text"]) assert.ok(fr[`screenp.${k}.${p}`] && en[`screenp.${k}.${p}`], `${k}.${p}`);
+});

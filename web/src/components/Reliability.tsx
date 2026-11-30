@@ -8,6 +8,7 @@ import { ApiProvidersSection, ServerModelPricesSection } from "./SecretsFilesPro
 import { AiAccountCards } from "./AiAccounts";
 import { TeamModels } from "./TeamModels";
 import { ClaudeTeamAccess } from "./ClaudeTeamAccess";
+import { MonServiceSection } from "./MonService";
 
 /** The models offered on this server (API models only: subscription engines run a different kind of turn). */
 export function useApiModels(reload = 0) {
@@ -95,6 +96,7 @@ export function ModelsSection() {
       <AiAccountCards subscriptionsOnly />
       <TeamModels />
       <ClaudeTeamAccess />
+      <MonServiceSection onChanged={() => setReload((n) => n + 1)} />{/* « Mon service » (MonService.tsx) */}
       <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
       <details className="model-advanced">
         <summary>{t("models.advancedApi")}</summary>

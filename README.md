@@ -8,6 +8,10 @@ avec tes clés ; les données restent dans un fichier SQLite local.
 
 Sklubot a été reconstruit **en salle blanche** : voir [docs/CLEANROOM.md](docs/CLEANROOM.md).
 
+### Artefacts React et archives
+
+Sklubot propose des [artefacts React/TypeScript modifiables](docs/ARTEFACTS-REACT.md) et l’[import sélectionné de conversations ChatGPT et notes portables](docs/IMPORT-CHATGPT-DOT.md). Ces fonctions utilisent les données réellement fournies ; elles ne transfèrent pas les droits d’un abonnement ni l’état interne d’un agent propriétaire.
+
 ![Discussion avec cartes de question, étapes et routines](docs/screenshots/chat.png)
 
 ## Ce que ça fait

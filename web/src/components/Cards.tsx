@@ -12,7 +12,7 @@ import { ApiConnectorCardView, MemoryCardView, SkillCardView, SpendCardView } fr
 import { DiskCardView } from "./DiskAndTeamFolder";
 import { FilesCardView, PastedSecretCardView } from "./SecretsFilesProviders";
 import { GoalCardView } from "./GoalsAndJobs";
-import { FailureCardView } from "./Incidents";
+import { FailureCardView } from "./Incidents"; import { ElicitCardView } from "./ElicitCard";
 import { PollCardView } from "./ChatPlus"; import { PageLossCardView } from "./PageKeep"; import { StepGuideCardView } from "./StepGuide"; import { BoardPlanCardView } from "./BoardPlan"; import { RecruitCardView } from "./RecruitCard"; import { ViewCardView } from "./ViewCard"; import { TrajectoryCardView } from "./TrajectoryCard"; import { CodeBoxCard } from "./CodeBox";
 import { sendKeysFor } from "../../../mobile/shared/sendKey";
 import { CardCountdown, detailWithout, DraftEditor, isRichQuestion, RichQuestion } from "./TurnCards";
@@ -90,7 +90,7 @@ function Approval({ card, botId }: { card: ApprovalCard; botId: string }) {
         </div>
       </div>
       {card.detail && !(card.draft && card.status === "pending" && canDecide && !access) && <pre className="card-detail">{card.detail}</pre>}
-      {card.draft && card.status === "pending" && canDecide && !access && <><pre className="card-detail">{detailWithout(card.detail, Object.keys(card.draft))}</pre><DraftEditor value={draft} onChange={setDraft} disabled={busy !== null} /></>}
+      {card.draft && card.status === "pending" && canDecide && !access && <>{detailWithout(card.detail, Object.keys(card.draft)).trim() && <pre className="card-detail">{detailWithout(card.detail, Object.keys(card.draft))}</pre>}<DraftEditor value={draft} onChange={setDraft} disabled={busy !== null} /></>}
       {card.edited && card.status !== "pending" && <p className="card-note"><Icon name="edit" size={13} /> {t("draft.edited")}</p>}
       {card.status === "pending" && <CardCountdown until={card.expiresAt ?? (card.parked ? undefined : card.parksAt)} parks={!card.expiresAt} />}
       {(card.why || card.quote) && (
@@ -393,6 +393,7 @@ export function CardView({ card, botId, seq }: { card: Card; botId: string; seq:
       return <Approval card={card} botId={botId} />;
     case "question":
       return isRichQuestion(card) ? <RichQuestion card={card} botId={botId} seq={seq} /> : <Question card={card} botId={botId} seq={seq} />; // L79 (TurnCards.tsx)
+    case "elicit": return <ElicitCardView card={card} botId={botId} />; // MCP elicitation (ElicitCard.tsx)
     case "connect":
       return <Connect card={card} botId={botId} seq={seq} />;
     case "takeover":

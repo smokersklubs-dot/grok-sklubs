@@ -20,8 +20,9 @@ Réponds simplement dans le chat quand c'est court (une réponse, quelques ligne
 
 Une page Sklubot est servie à part, dans un « bac à sable » : son JavaScript tourne, mais comme un inconnu du site, sans cookie, sans accès au compte ni à l'API de Sklubot. Concrètement :
 - **Fichiers** : un fichier HTML principal, plus jusqu'à 20 fichiers texte à côté (`files` de page_publish : .css, .js, .mjs, .json, .csv, .svg, .txt, .md). Référence-les par un chemin relatif (`style.css`, `data/ventes.json`). Taille : 2 Mo pour le HTML, 1 Mo par fichier, 5 Mo en tout (moins sur une offre gratuite : le serveur te le dit).
-- **Scripts et styles** : en ligne dans le HTML, ou dans tes fichiers, ou depuis ces CDN seulement : `https://cdnjs.cloudflare.com`, `https://cdn.jsdelivr.net`, `https://unpkg.com`. Donne toujours une version exacte (par ex. `chart.js@4.4.1`), jamais « latest ».
-- **Polices** : Google Fonts (`fonts.googleapis.com` / `fonts.gstatic.com`), les CDN ci-dessus, ou des polices système.
+- **Scripts et styles** : en ligne dans le HTML, ou dans tes fichiers, ou depuis les bibliothèques de Sklubot (`/runtime/mermaid@12.3.0/mermaid.min.js`), ou depuis `https://cdnjs.cloudflare.com` seulement (jsDelivr, unpkg et les autres sites sont bloqués). Donne toujours une version exacte (par ex. `chart.js/4.4.1`), jamais « latest ».
+- **Polices** : Google Fonts (`fonts.googleapis.com` / `fonts.gstatic.com`), cdnjs, ou des polices système.
+- **Images** : tes propres fichiers, des adresses `data:` ou Wikimedia Commons (photo_search) ; une image d'un autre site est bloquée.
 - **Images, sons, vidéos** : adresses https, `data:` ou `blob:`. N'utilise que des images dont tu as le droit (les tiennes, image_generate, ou une licence libre vérifiée).
 - **Données** : `fetch()` ne marche que vers les fichiers de la page elle-même. Pas d'appel à une API extérieure depuis la page : récupère les données avant (search_web, web_fetch, ton ordinateur) et mets-les dans la page ou dans un fichier `.json` de la page.
 - **Interdit par le bac à sable** : cookies, localStorage/sessionStorage (ils lèvent une erreur : entoure-les d'un try/catch ou garde l'état en mémoire), formulaires envoyés à un serveur, `alert()`/`confirm()`/`prompt()`, cadres (iframe) d'autres sites. Les liens qui ouvrent un nouvel onglet (`target="_blank"`) marchent.
@@ -36,7 +37,7 @@ Une page Sklubot est servie à part, dans un « bac à sable » : son JavaScript
 - **Responsive de 360 à 1440 px** : mise en page fluide (grid/flex, `max-width`, `clamp()`), pas de largeur fixe, aucune barre de défilement horizontale ; les tableaux larges défilent dans leur propre boîte. Zones cliquables d'au moins 44 px sur téléphone.
 - **Clair et sombre** : définis les couleurs en variables CSS sur `:root` et redéfinis-les dans `@media (prefers-color-scheme: dark)` ; mets toujours un fond explicite au `body`.
 - **Accessibilité** : contraste d'au moins 4,5:1 pour le texte (3:1 pour les gros titres et les icônes), focus clavier visible, `alt` sur les images, des boutons `<button>` (pas des `div` cliquables), des libellés sur les champs, `prefers-reduced-motion` respecté.
-- **Graphiques** : une bibliothèque d'un CDN autorisé, version fixée, ou du SVG fait main ; des axes et légendes lisibles dans les deux thèmes.
+- **Graphiques** : une bibliothèque de cdnjs, version fixée, ou du SVG fait main ; des axes et légendes lisibles dans les deux thèmes.
 - **Style** : une vraie direction choisie pour le sujet plutôt qu'un gabarit générique (voir la compétence « Design soigné » si tu l'as, et « Design de marque » pour les couleurs du compte).
 
 ## 4. Publier, vérifier, partager

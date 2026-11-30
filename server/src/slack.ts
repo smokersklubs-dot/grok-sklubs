@@ -42,6 +42,8 @@ import { storeBytes } from "./computer.js";
 import { commandAnswer, privateApproval } from "./telegram.js";
 import { audit, bots, users, type BotRecord } from "./store.js";
 import type { Attachment } from "./shared.js";
+import { markdownImages, toSlackMrkdwn } from "./chatformat.js"; import { SLACK_SIGNS, stopAllWork, trackWork, type WorkState } from "./channelstatus.js";
+import { failedSend, registerResender } from "./channelresend.js"; import { phonesWanted } from "./routinedelivery.js";
 
 interface Secret { botToken: string; appToken: string }
 interface Info { team: string; teamId: string; botUserId: string; botUser: string; ownerId: string | null; ownerDm: string | null; linkCode: string | null; error: string | null }
@@ -76,12 +78,23 @@ const load = (botId: string) => channelStore.get<Secret, Info>(botId, "slack");
 const patch = (botId: string, change: (i: Info) => Info) => channelStore.patch<Info>(botId, "slack", change);
 
 // ── Sending ──────────────────────────────────────────────────────────────────────────────────────────────────────
-async function post(token: string, channel: string, text: string, blocks?: unknown[], threadTs?: string): Promise<string | null> {
+/**
+ * Sends a reply: Markdown turned into mrkdwn (chatformat.ts), images written in Markdown as image blocks
+ * (https://docs.slack.dev/reference/block-kit/blocks/image-block/: image_url + alt_text), split under 4,000 characters.
+ * With `botId`, the parts that could not go out are kept with « Renvoyer » (channelresend.ts, DS-Bot row 127).
+ */
+async function post(token: string, channel: string, text: string, blocks?: unknown[], threadTs?: string, botId?: string): Promise<string | null> {
   let last: string | null = null;
-  const parts = splitMessage(text, MAX_TEXT);
-  for (const [i, part] of parts.entries()) {
-    const extra = blocks && i === parts.length - 1 ? { blocks: [{ type: "section", text: { type: "mrkdwn", text: part.slice(0, 3000) } }, ...blocks] } : {};
-    const r = await call<{ ts?: string }>(token, "chat.postMessage", { channel, text: part, ...extra, ...(threadTs ? { thread_ts: threadTs } : {}) }).catch((err) => { console.error("[slack send]", (err as Error).message); return null; });
+  const { text: words, images } = markdownImages(text);
+  const pics = images.map((i) => ({ type: "image", image_url: i.url, alt_text: (i.alt || "image").slice(0, 2000) }));
+  const parts = splitMessage(words, MAX_TEXT);
+  if (!parts.length && pics.length) parts.push("");
+  for (const [i, raw] of parts.entries()) {
+    const part = toSlackMrkdwn(raw);
+    const lastOne = i === parts.length - 1;
+    const extra = (blocks || pics.length) && lastOne ? { blocks: [...(part.trim() ? [{ type: "section", text: { type: "mrkdwn", text: part.slice(0, 3000) } }] : []), ...pics, ...(blocks ?? [])] } : {};
+    const r = await call<{ ts?: string }>(token, "chat.postMessage", { channel, text: part || images.map((x) => x.alt).join(" ") || " ", ...extra, ...(threadTs ? { thread_ts: threadTs } : {}) }).catch((err) => { console.error("[slack send]", (err as Error).message); return null; });
+    if (!r) { const bot = botId ? bots.byId(botId) : null; if (bot) failedSend(bot, "slack", { chat: channel, ...(threadTs ? { thread: threadTs } : {}) }, parts.slice(i).join("\n\n")); return last; }
     last = r?.ts ?? last;
   }
   return last;
@@ -102,7 +115,7 @@ function sinkTo(botId: string, channel: string): Sink | null {
   const s = load(botId);
   if (!s) return null;
   const token = s.secret.botToken;
-  return { text: async (t) => { await post(token, channel, t); }, file: (a, bytes) => upload(token, channel, a, bytes) };
+  return { text: async (t) => { await post(token, channel, t, undefined, undefined, botId); }, file: (a, bytes) => upload(token, channel, a, bytes) };
 }
 
 /** The owner's direct-message conversation with the bot (opened once, kept). */
@@ -171,8 +184,7 @@ export async function handleDm(botId: string, ev: MessageEvent) {
     return;
   }
   const cmd = /^[!/]([\p{L}]+)\s*$/u.exec(text)?.[1]?.toLowerCase();
-  if (cmd && COMMANDS[cmd]) { await reply(commandAnswer(bot, COMMANDS[cmd])); audit(bot.userId, "channel", `${bot.name}: Slack !${cmd}`, bot.id); return; }
-  if (getLive(bot.id).running) void call(token, "reactions.add", { channel: ev.channel, timestamp: ev.ts, name: "eyes" }).catch(() => {});
+  if (cmd && COMMANDS[cmd]) { if (COMMANDS[cmd] === "stop") stopAllWork(bot.id); await reply(commandAnswer(bot, COMMANDS[cmd])); audit(bot.userId, "channel", `${bot.name}: Slack !${cmd}`, bot.id); return; }
   const attachments: Attachment[] = [];
   for (const f of ev.files ?? []) {
     try {
@@ -188,6 +200,8 @@ export async function handleDm(botId: string, ev: MessageEvent) {
   if (!sink) return;
   if (s.info.ownerDm !== ev.channel) patch(botId, (i) => ({ ...i, ownerDm: ev.channel }));
   const out = ownerMessage(bot, "slack", text, attachments, sink);
+  // Nightly l. 179: eyes now, then ✅ / ❌ / ⏹ on the owner's message (channelstatus.ts).
+  if (out.seq !== undefined) trackWork(bot, out.seq, loc, signOn(token, ev.channel, ev.ts));
   if (out.paused) await reply(chText(loc, "⏸ {bot} is paused: your message is kept and will be handled when it is resumed.", { bot: bot.name }));
 }
 
@@ -209,6 +223,20 @@ export async function handleAction(botId: string, p: BlockAction) {
   const said = answerApproval(bot, act.value!, act.action_id === "sk_ap_y", "Slack", privateApproval);
   // The buttons go away and the answer shows in their place.
   if (channel && ts) await call(token, "chat.update", { channel, ts, text: `${p.message?.text ?? ""}\n${said}`.trim(), blocks: [] }).catch(() => {});
+}
+
+/** Sets one status sign on a message, removing the previous one this bot put there (reactions:write). */
+function signOn(token: string, channel: string, ts: string): (st: WorkState) => void {
+  let prev: string | null = null;
+  return (st) => {
+    const name = SLACK_SIGNS[st];
+    const old = prev;
+    prev = name;
+    void (async () => {
+      if (old && old !== name) await call(token, "reactions.remove", { channel, timestamp: ts, name: old }).catch(() => {});
+      await call(token, "reactions.add", { channel, timestamp: ts, name }).catch(() => {});
+    })();
+  };
 }
 
 // ── The connection ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -346,6 +374,7 @@ export const slack = {
       const s = load(e.bot.id);
       if (!s?.info.ownerId) return;
       if (e.type === "reply" && ownerWindowOf(e.bot.id) === "slack") return; // already sent through the owner's window
+      if (e.type === "reply" && !phonesWanted(e.runId)) return; // a routine's result goes where its owner chose (routinedelivery.ts)
       void (async () => {
         const dm = await ownerDm(e.bot.id);
         if (!dm) return;
@@ -356,22 +385,35 @@ export const slack = {
             { type: "button", text: { type: "plain_text", text: `✅ ${chText(loc, "Yes")}` }, style: "primary", action_id: "sk_ap_y", value: e.approvalId },
             { type: "button", text: { type: "plain_text", text: `❌ ${chText(loc, "No")}` }, style: "danger", action_id: "sk_ap_n", value: e.approvalId },
           ] }] : undefined;
-          await post(s.secret.botToken, dm, `⏳ ${e.text}${e.approvalId && !answerable ? `\n${chText(loc, "🔒 Answer in the app.")}` : ""}`, buttons);
+          await post(s.secret.botToken, dm, `⏳ ${e.text}${e.approvalId && !answerable ? `\n${chText(loc, "🔒 Answer in the app.")}` : ""}`, buttons, undefined, e.bot.id);
           return;
         }
-        await post(s.secret.botToken, dm, e.text);
+        await post(s.secret.botToken, dm, e.text, undefined, undefined, e.bot.id);
       })().catch((err) => console.error("[slack notify]", (err as Error).message));
     });
   },
   stopAll() { for (const id of [...sockets.keys()]) stopSocket(id); },
+  /** The owner's direct message with the bot, for a routine's result (routinedelivery.ts); false when not linked. */
+  async toOwner(bot: BotRecord, text: string): Promise<boolean> {
+    const s = load(bot.id);
+    const dm = s?.info.ownerId ? await ownerDm(bot.id) : null;
+    if (!s || !dm) return false;
+    return (await post(s.secret.botToken, dm, text, undefined, undefined, bot.id)) !== null;
+  },
 };
 
 // A channel's replies go in the thread of the message that called the bot (and a reply there calls it again).
 registerGroupSink("slack", (bot, g) => {
   const s = load(bot.id);
   if (!s) return null;
-  return { text: async (t) => { const th = lastThread.get(`${bot.id}:${g.chatId}`); const ts = await post(s.secret.botToken, g.chatId, t, undefined, th); remember(ownThreads, `${g.chatId}:${th ?? ts}`); } };
+  return { text: async (t) => { const th = lastThread.get(`${bot.id}:${g.chatId}`); const ts = await post(s.secret.botToken, g.chatId, t, undefined, th, bot.id); remember(ownThreads, `${g.chatId}:${th ?? ts}`); } };
 });
 // An approved person's replies go to their direct message with the bot; they hear when the owner approves them.
 registerContactSink("slack", (bot, c: ContactRecord) => (c.replyTo ? sinkTo(bot.id, c.replyTo) : null));
 onApproved("slack", (bot, c) => { if (c.replyTo) void sinkTo(bot.id, c.replyTo)?.text(chText(users.localeOf(bot.userId), "✅ The owner approved you: you can now write to {bot}.", { bot: bot.name })); });
+// DS-Bot row 127: « Renvoyer » sends the kept text again to the same conversation (and thread); throws while Slack refuses.
+registerResender("slack", async (bot, target, text) => {
+  const s = load(bot.id);
+  if (!s) throw new SlackError("Slack is not connected");
+  for (const part of splitMessage(markdownImages(text).text, MAX_TEXT)) await call(s.secret.botToken, "chat.postMessage", { channel: target.chat, text: toSlackMrkdwn(part), ...(target.thread ? { thread_ts: target.thread } : {}) });
+});

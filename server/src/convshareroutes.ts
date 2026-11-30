@@ -1,0 +1,76 @@
+import type { Context, Hono } from "hono";
+import { runningThreads, submitUserMessage } from "./agent/loop.js";
+import { ConvError, listConversations } from "./convs.js";
+import { archiveConversation, createShare, deleteConversation, listShares, revokeShare, sharedConversation, sharedPage } from "./convshare.js";
+import { holdAndOffer, screen as screenSecrets } from "./pastedsecrets.js";
+import { fail } from "./routeinput.js";
+import { tr } from "./i18n.js";
+import { pickLocale } from "./lang/index.js";
+import { rows, type BotRecord, type UserRecord } from "./store.js";
+import { MAX_PARALLEL_TASKS, laneCap } from "./agent/lanes.js";
+
+type E = { Variables: { user: UserRecord } };
+const json = async (c: Context<E>) => (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+const guard = <T>(c: Context<E>, run: () => T): T => {
+  try { return run(); } catch (err) { if (err instanceof ConvError) return fail(err.status, tr(c.get("user").locale, err.message)); throw err; }
+};
+
+/**
+ * One conversation by hand (convshare.ts): delete, archive, share read-only; and a second conversation of the SAME bot
+ * beside the first, both running (sweep reports Timon T29 / Agent Zero « deux conversations côte à côte »).
+ *
+ * « Nouvelle conversation à côté » (POST /bots/:id/parallel): the owner's first words go in the main chat as a message
+ * the bot answers in the thread under it — its own lane (agent/lanes.ts), so it runs beside the main chat, up to the
+ * bot's 3 tasks at once (a 4th waits for a free one; a subscription tool or an entry plan: one at a time, as always).
+ * The web app shows that thread in a column beside the chat (SideChat.tsx « botId~seq »). Owner only.
+ */
+export function registerConvShareRoutes(api: Hono<E>, ownBot: (c: Context<E>) => BotRecord, ownAgent: (c: Context<E>) => BotRecord) {
+  api.delete("/bots/:id/conversations/:gen", (c) => {
+    const bot = ownBot(c);
+    const gone = guard(c, () => deleteConversation(bot, Number(c.req.param("gen"))));
+    return c.json({ deleted: gone, conversations: listConversations(bot) });
+  });
+  api.post("/bots/:id/conversations/:gen/archive", async (c) => {
+    const bot = ownBot(c);
+    const on = (await json(c)).archived !== false;
+    guard(c, () => archiveConversation(bot, Number(c.req.param("gen")), on));
+    return c.json({ conversations: listConversations(bot, { archived: !on }) });
+  });
+  api.post("/bots/:id/conversations/:gen/shares", async (c) => {
+    const bot = ownBot(c);
+    const days = (await json(c)).days;
+    const share = guard(c, () => createShare(bot, Number(c.req.param("gen")), days));
+    return c.json({ share, shares: listShares(bot) });
+  });
+  api.get("/bots/:id/conversation-shares", (c) => c.json({ shares: listShares(ownBot(c)) }));
+  api.delete("/bots/:id/conversation-shares/:shareId", (c) => {
+    const bot = ownBot(c);
+    if (!revokeShare(bot, c.req.param("shareId"))) fail(404, tr(c.get("user").locale, "That share link does not exist."));
+    return c.json({ shares: listShares(bot) });
+  });
+
+  api.post("/bots/:id/parallel", async (c) => {
+    const bot = ownAgent(c);
+    const user = c.get("user");
+    const screened = screenSecrets(String((await json(c)).text ?? "").trim(), user.locale);
+    const text = screened.text;
+    if (!text) fail(400, tr(user.locale, "Write a message first."));
+    if (text.length > 100_000) fail(413, tr(user.locale, "That message is too long."));
+    const row = rows.append(bot, { kind: "message", role: "user", text }, 0);
+    if (screened.secrets.length) holdAndOffer(bot, user.id, screened.secrets, row.seq);
+    submitUserMessage(bot, text, false, [], undefined, row.seq);
+    return c.json({ row, thread: row.seq, lanes: { cap: laneCap(bot.id), max: MAX_PARALLEL_TASKS, running: runningThreads(bot.id).length } });
+  });
+}
+
+/** Public (before the session check): the read-only page of a shared conversation, by its secret token only. */
+export function registerConvSharePublic(api: Hono<any>) {
+  api.get("/conv-share/:token", (c) => {
+    const conv = sharedConversation(String(c.req.param("token") ?? ""));
+    return c.body(sharedPage(conv, pickLocale(undefined, c.req.header("accept-language"))), conv ? 200 : 404, {
+      "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", "x-robots-tag": "noindex, nofollow",
+      "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      "referrer-policy": "no-referrer", "x-content-type-options": "nosniff",
+    });
+  });
+}

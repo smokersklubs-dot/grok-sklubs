@@ -5,17 +5,17 @@ import { setShortReplies, shortReplies } from "./shortreplies.js";
 import { BOT_STYLES, botStyle, setBotStyle } from "./botstyle.js";
 import { deletionPreview, forgetTrash, restoreFromTrash, trashList, TrashError } from "./bottrash.js";
 import { emit } from "./bus.js";
-import { openLibraryFile, readLibraryFile } from "./computer.js";
+import { openLibraryFile } from "./computer.js";
 import { config } from "./config.js";
 import { ConvError, foldersOf, listConversations, reopenConversation, RETENTION_DAYS, retentionDays, setRetentionDays, updateConversation } from "./convs.js";
 import { bell, clearBell, markBellRead } from "./notifyrules.js";
 import { OFFICE_EXT, OFFICE_LIMITS, OfficeError, officePreview } from "./officepreview.js";
 import { a4Html, capturePage, CaptureError, lineDiff, standaloneHtml } from "./pageextras.js";
-import { pageFiles, pageVersions, type PageFile } from "./pagefiles.js";
+import { pageFiles, pageVersions, type PageFile } from "./pagefiles.js"; import { currentHtml } from "./pagestore.js"; import { A4_CSP } from "./pagea4.js";
 import { fail } from "./routeinput.js";
 import { tr } from "./i18n.js";
 import { bots, pages, publicBot, rows, type BotRecord, type UserRecord } from "./store.js";
-import { exportBot, importBot, BotFileError } from "./botfile.js"; import { registerPageKeepRoutes } from "./pagekeeproutes.js"; import { registerModelPlusRoutes } from "./modelplusroutes.js"; // L157, L150
+import { exportBot, importBot, BotFileError } from "./botfile.js"; import { registerConvShareRoutes } from "./convshareroutes.js"; import { registerPageKeepRoutes } from "./pagekeeproutes.js"; import { registerModelPlusRoutes } from "./modelplusroutes.js"; // L157, L150
 
 type E = { Variables: { user: UserRecord } };
 const json = async (c: Context<E>) => (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
@@ -35,7 +35,7 @@ const guardIn = (c: Context<E>) => async <T>(run: () => T | Promise<T>): Promise
  * retention, L141 pin / delete a message. Owner only (ownBot / ownAgent), each account sees only its own things.
  */
 export function registerChatComfortRoutes(api: Hono<E>, ownBot: (c: Context<E>) => BotRecord, ownAgent: (c: Context<E>) => BotRecord) {
-  registerPageKeepRoutes(api, ownAgent); registerModelPlusRoutes(api); // L157 « rien de perdu », journal de design ; L150 presets per project, OpenRouter credit alert (modelplusroutes.ts)
+  registerPageKeepRoutes(api, ownAgent); registerModelPlusRoutes(api); registerConvShareRoutes(api, ownBot, ownAgent); // conversations by hand + a parallel one (convshareroutes.ts) // L157 « rien de perdu », journal de design ; L150 presets per project, OpenRouter credit alert (modelplusroutes.ts)
   // ── L144: deletion preview, trash, export / import ──
   api.get("/bots/:id/deletion-preview", (c) => c.json(deletionPreview(ownBot(c))));
   api.get("/bot-trash", (c) => c.json({ items: trashList(c.get("user").id) }));
@@ -63,7 +63,7 @@ export function registerChatComfortRoutes(api: Hono<E>, ownBot: (c: Context<E>) 
   api.get("/bots/:id/conversations", (c) => {
     const bot = ownBot(c);
     const a = c.req.query("automatic");
-    return c.json({ conversations: listConversations(bot, { automatic: a === "1" ? true : a === "0" ? false : undefined, folder: c.req.query("folder") ?? undefined, q: c.req.query("q") ?? undefined }), folders: foldersOf(bot) });
+    return c.json({ conversations: listConversations(bot, { automatic: a === "1" ? true : a === "0" ? false : undefined, folder: c.req.query("folder") ?? undefined, q: c.req.query("q") ?? undefined, archived: c.req.query("archived") === "1" }), folders: foldersOf(bot) });
   });
   api.patch("/bots/:id/conversations/:gen", async (c) => {
     const bot = ownBot(c);
@@ -140,8 +140,7 @@ export function registerChatComfortRoutes(api: Hono<E>, ownBot: (c: Context<E>) 
   };
   const snapshot = (c: Context<E>, page: NonNullable<ReturnType<typeof pages.byToken>>, id: string | undefined): { html: string; files: PageFile[] } => {
     if (id === undefined || id === "current") {
-      let html: string | null = null;
-      try { html = readLibraryFile(page.botId, page.path).toString("utf8"); } catch { /* gone */ }
+      const html = currentHtml(page); // S1: the stored version, never the library copy (pagestore.ts)
       if (html === null) return no(c, 404, "That page does not exist.");
       return { html, files: pageFiles.list(page.botId, page.path) };
     }
@@ -166,7 +165,7 @@ export function registerChatComfortRoutes(api: Hono<E>, ownBot: (c: Context<E>) 
     // Shown under the same sandbox rules as a published page: never with the app's own origin rights.
     return c.body(a4Html(s.html, s.files, tr(c.get("user").locale, "Save as PDF")), 200, {
       "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", "x-content-type-options": "nosniff",
-      "content-security-policy": "sandbox allow-scripts allow-modals; default-src 'none'; img-src data: https:; style-src 'unsafe-inline' https:; font-src data: https:; script-src 'unsafe-inline'",
+      "content-security-policy": A4_CSP, // S3: no picture, style or font from just any https address (pagea4.ts)
     });
   });
   api.post("/pages/:token/capture", async (c) => {

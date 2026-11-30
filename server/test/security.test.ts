@@ -167,9 +167,12 @@ test("a link or a pipe in a bot's library is never served, read or written throu
   const file = path.join(ws, "pages", "report.html");
   execFileSync("rm", [file]);
   symlinkSync(secret, file);
+  // What is served comes from the stored version (artifacts S1), never from the library file: still the page, no secret.
   const served = await site.request(`/p/${page.token}`);
-  assert.equal(served.status, 404);
-  assert.doesNotMatch(await served.text(), /TOP-SECRET/);
+  const body = await served.text();
+  assert.ok(served.status === 200 || served.status === 404, String(served.status));
+  assert.doesNotMatch(body, /TOP-SECRET/);
+  if (served.status === 200) assert.match(body, /<h1>ok<\/h1>/);
 
   // A watched library file that is a link counts as missing.
   const r = routines.create(bot.id, { name: "w", prompt: "x", trigger: "watch", schedule: "", timezone: "UTC", watch: { kind: "file", target: "leak.txt", everyMin: 5 } });

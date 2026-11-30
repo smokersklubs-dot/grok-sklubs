@@ -1,6 +1,7 @@
 import { botStyle, setBotStyle, BOT_STYLES } from "./botstyle.js";
 import { AVATAR_COLORS, AVATAR_SHAPES } from "./shared.js";
 import { bots, memories, skills, type BotRecord } from "./store.js";
+import { IMPORTED_BOT_AUTONOMY } from "./botdefaults.js";
 
 /**
  * L144 « Exporter / Importer un bot » (backlog A-FAIRE): one bot in one JSON file — its identity, look, instructions,
@@ -45,6 +46,7 @@ export function importBot(userId: string, raw: unknown): BotRecord {
     shape: (AVATAR_SHAPES as readonly string[]).includes(b.shape ?? "") ? (b.shape as BotRecord["shape"]) : undefined,
     color: (AVATAR_COLORS as readonly string[]).includes(b.color ?? "") ? (b.color as BotRecord["color"]) : undefined,
     mode: b.mode === "teammate" ? "teammate" : "personal", effort: str(b.effort, 10) as BotRecord["effort"],
+    autonomy: IMPORTED_BOT_AUTONOMY, // a file hands out no trust (botdefaults.ts)
   });
   if ((BOT_STYLES as readonly string[]).includes(b.style ?? "")) setBotStyle(bot.id, b.style);
   for (const m of (Array.isArray(f.memories) ? f.memories : []).slice(0, BOT_FILE_LIMITS.memories)) {

@@ -48,6 +48,7 @@ import { freeMax } from "./freecomputers.js";
 import { guardedFetch } from "./net.js";
 import type { Locale } from "./shared.js";
 import { audit, bots, now, randomToken, sha256, users, type BotRecord, type UserRecord } from "./store.js";
+import { NEW_BOT_AUTONOMY } from "./botdefaults.js";
 import { commitTeamFile, previewTeamFile, templateList } from "./teamfile.js";
 
 /** How long an unverified account lives (UNVERIFIED_ACCOUNT_TTL_HOURS, default 5 h, between 1 h and 30 days). */
@@ -308,7 +309,7 @@ export function ensureFirstBot(userId: string): BotRecord | null {
   try {
     bots.assertRoom();
     const bot = bots.create(userId, {
-      name, label, primary: true, shape: "pebble", color: "indigo",
+      name, label, primary: true, shape: "pebble", color: "indigo", autonomy: NEW_BOT_AUTONOMY,
       description: tr(locale, "Your main point of contact. Keeps track of what is open, checks in when something needs you, and coordinates the other bots."),
     });
     q.run("UPDATE users SET first_bot = NULL WHERE id = ?", userId);

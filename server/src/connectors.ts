@@ -7,7 +7,7 @@ import { q } from "./db.js";
 import { emit } from "./bus.js";
 import { seal, unseal } from "./auth.js";
 import { config } from "./config.js";
-import { audit, newId, now, randomToken, rowScope, sha256 } from "./store.js"; import { connectorAllowedFor } from "./connectorbots.js"; import { watchAppEvents } from "./appevents.js";
+import { audit, newId, now, randomToken, rowScope, sha256 } from "./store.js"; import { connectorAllowedFor } from "./connectorbots.js"; import { watchAppEvents } from "./appevents.js"; import { callWithElicitation, watchElicitation } from "./mcpelicit.js";
 import type { ToolSpec } from "./llm/types.js";
 import type { Connector, ConnectorAuth } from "./shared.js";
 import { fetchProblem, guardedFetch } from "./net.js";
@@ -161,7 +161,8 @@ async function connect(entry: Entry) {
   try {
     // nod items 10 and 17 (mcptransport.ts): Streamable HTTP, else the older HTTP+SSE transport; a private address only
     // when the user typed it on a self-hosted server (bound to that origin), else the guarded fetch (public only).
-    ({ client } = await connectWithFallback(() => new Client({ name: "sklubot", version: "0.1.0" }), new URL(record.url), { authProvider: provider ?? undefined, headers, fetch: fetchForConnector(record.id) }));
+    ({ client } = await connectWithFallback(() => new Client({ name: "sklubot", version: "0.1.0" }, { capabilities: { elicitation: {} } }), new URL(record.url), // MCP elicitation (mcpelicit.ts)
+      { authProvider: provider ?? undefined, headers, fetch: fetchForConnector(record.id) }));
   } catch (err) {
     if (provider && (err instanceof UnauthorizedError || provider.needsSignIn)) return markNeedsAuth(entry, "the sign-in expired");
     // An app added by its address that answers 401 and publishes OAuth metadata wants a sign-in.
@@ -173,7 +174,7 @@ async function connect(entry: Entry) {
     }
     throw err;
   }
-  const listed = await client.listTools(); watchAppEvents(record, client, () => { void connectors.refresh(record.userId, record.id).catch(() => undefined); }); // L184 appevents.ts
+  const listed = await client.listTools(); watchAppEvents(record, client, () => { void connectors.refresh(record.userId, record.id).catch(() => undefined); }); watchElicitation({ connectorId: record.id, userId: record.userId, appName: record.name }, client); // L184 appevents.ts; MCP elicitation
   entry.live = {
     client, provider,
     tools: listed.tools.map((t) => ({
@@ -466,7 +467,8 @@ export const connectors = {
     const voiceStudio = entry.record.name.toLowerCase() === "voicestudio";
     const longAudio = voiceStudio && (tool === "generate_speech" || tool === "transcribe");
     let res;
-    try { res = await live.client.callTool({ name: tool, arguments: args }, undefined, { signal, ...(longAudio ? { timeout: 300_000 } : {}) }); entry.callFailures = []; }
+    // MCP elicitation (mcpelicit.ts): the call waits while the app's question waits for the owner; its usual timeout (60 s, the SDK default; 5 min for long audio) counts outside that wait.
+    try { res = await callWithElicitation(connectorId, botId, signal, longAudio ? 300_000 : 60_000, (s, timeout) => live.client.callTool({ name: tool, arguments: args }, undefined, { signal: s, timeout })); entry.callFailures = []; }
     catch (err) {
       if (err instanceof UnauthorizedError || live.provider?.needsSignIn) throw signInAgain();
       // L51: two calls in a row that get no answer (network, 5xx, timeout) within 5 minutes: the app is marked down, its tools leave the turn, the bot is told not to retry.

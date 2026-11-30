@@ -113,3 +113,12 @@ Rappels, déjà marqués NON REPRIS dans l'audit et non recomptés ici : SMS (F1
 - **B7, L1** : les tests cités par A-FAIRE côté web (`wave6-comfort.test.mjs`, `report-export.test.mjs`) n'ont pas été ouverts.
 - **C4** : la qualité du rappel par le sens n'est pas mesurable sans clé de fournisseur.
 - **Écarts entre A-FAIRE et le code** : L3 annonce « un oui / non court tapé = réponse à la carte », le code fait le contraire exprès (plus sûr). L143 annonce « livraison vers un webhook » pour les routines, je n'ai trouvé que les webhooks par bot. L1 annonce « arrêt-reprise automatique » sans témoin, vrai pour un appel modèle figé, pas pour l'avis « semble bloqué ». L71 dit « mémoire par le sens : fait », vrai pour `memory_search`, pas pour le rappel automatique.
+
+## Fait (29/11, chat et interface)
+
+- 29/11 chat et interface — L2 « Docteur » qui répare : bouton « Corriger » pour les seules corrections sûres et réversibles (droits du dossier de données, de `sklubot.db` et de `.env`, avec « Annuler ») ; le reste reste une carte pas à pas (`server/src/doctorfix.ts`). Test : `server/test/chat-interface.test.ts`.
+
+## Fait depuis ce balayage (29/11/2026, comportement et médias)
+
+- A43 effort pour un seul message (« réfléchis bien » / « réponds vite ») → `agent/messageeffort.ts`.
+- D4 apprentissage de compétences en tâche de fond → `agent/skillpass.ts` ; D5 prérequis d'une compétence → `skillplus.ts` (la compétence n'est pas donnée au bot tant qu'il manque quelque chose).

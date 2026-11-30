@@ -130,8 +130,17 @@ réapprendre. Une note qui ressemble à un secret est refusée ; la fiche est li
 - **Oublier** : la note quitte la mémoire du bot tout de suite et attend **30 jours** dans une corbeille. **Annuler**
   rend **la même note** (même identifiant, mêmes dates, extrait, confiance, source et catégorie). Avant, « Annuler »
   recréait une note neuve et perdait tout cela.
+- **Compteur** : « 212 notes · 37 montrées au bot à ce tour » (le même compte que « Ce que reçoit ce bot »).
+- **Plusieurs notes à la fois** : coche-les (ou « Tout cocher »), puis **Archiver** ou **Oublier**. **Annuler** remet
+  chaque note exactement comme avant (son statut, ou hors de la corbeille). Les notes d'un autre compte ne sont jamais touchées.
+- **Une ligne dans le chat** quand le bot apprend tout seul une note nouvelle (« 🧠 Nouvelle note retenue : … »), pour
+  la voir, la changer ou la retirer tout de suite.
+- **« Demander au journal »** (Réglages → Activité, à côté de « Pourquoi ? ») : une question en mots (« quels e-mails Léa
+  a envoyés cette semaine ? ») ; la réponse ne vient que des lignes du journal, citées par leur numéro (#123). Rien
+  n'est changé, aucun modèle n'est appelé.
 - API (session du propriétaire seulement) : `PATCH /api/memories/:id` (`text`, `status`, `confidence`),
-  `DELETE /api/memories/:id`, `POST /api/memories/:id/restore`, `GET /api/memories/:id/history`.
+  `DELETE /api/memories/:id`, `POST /api/memories/:id/restore`, `GET /api/memories/:id/history`,
+  `POST /api/memories/bulk` (`ids`, `action` : `status` + `status`, `delete`, `restore`), `POST /api/journal/ask` (`question`).
 
 ## « Oublie ça » : l'outil `memory_forget`
 
@@ -251,3 +260,15 @@ usage).
 - **Notes sur les sites** : une note liée à un site revient à tous tes bots quand ils ouvrent ce site.
 - **Mémoire du projet** : dis « retiens pour le projet… » et la note va dans la mémoire que lisent tous les bots du projet.
 - **« Pourquoi ? »** dans le journal détaillé (Réglages → Activité) : ce qui a autorisé l'action, ton dernier message, et ce que le bot savait à ce moment.
+
+## Ajouts du 29/11/2026 (mémoire et recherche)
+
+- **Leçons de ton travail** : quand tu demandes une tâche qui ressemble à une tâche déjà faite, le bot voit comment elle s'était terminée (bloquée, pourquoi, prochaines étapes). Seulement ses propres leçons, seulement pour un message que tu as tapé, sans appel à un modèle (`server/src/agent/workrecall.ts`).
+- **Reprendre où on s'était arrêté** : dans une nouvelle conversation, le bot voit ses dernières « prochaines étapes » et ce qui restait ouvert, et peut te proposer de reprendre, une fois.
+- **Écran Mémoire** : la recherche se fait sur le serveur, sur toutes les notes (plus de plafond à 500), accents pliés, par pages, avec filtres statut, origine et dates. **Tout oublier pour ce bot** demande d'abord, propose l'export, puis met toutes les notes à la corbeille (« Annuler » les remet) (`server/src/memorysearchroutes.ts`).
+- **`memory_search`** accepte des dates (« ce que je t'ai dit ce mois-ci »), un statut et une origine.
+- **Rappel par le sens** : si tu as allumé « Mémoire par le sens », le rappel automatique avant chaque message l'utilise aussi (« ma voiture » fait remonter « la Clio »). Éteint par défaut (`server/src/agent/semanticrecall.ts`).
+- **« Ne retiens pas ce message »** est aussi respecté par la recherche du bot dans les conversations et par l'apprentissage de ton style.
+- **Confirmations datées** : chaque fois que tu redis un fait, la date de confirmation avance ; la première date est gardée. Le texte importé ou modifié à la main est nettoyé des caractères invisibles.
+- **Question du bot comme contexte** : pour comprendre « oui, celui-là », l'apprentissage lit la question courte que le bot venait de poser — jamais un message du bot avec des sources ou des pièces jointes, et un fait vient toujours de tes propres mots.
+- **Apprentissage en panne** : après plusieurs échecs de suite, une ligne discrète le dit dans le chat (au plus une par jour). Rien n'est perdu.

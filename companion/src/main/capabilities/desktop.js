@@ -45,9 +45,11 @@ function createDesktopCaps(electron, showPointer = () => {}, getSession) {
 
   const primary = () => screen.getPrimaryDisplay();
 
-  /** @param {number} x @param {number} y */
-  const toRobot = (x, y) => {
-    const d = primary();
+  /** @param {number} x @param {number} y @param {number} [display] 1.10: a secondary screen, as screen.capture `display` */
+  const toRobot = (x, y, display = 0) => {
+    const list = display ? displaysInOrder() : null;
+    if (list && display >= list.length) throw Object.assign(new Error(`there is no screen number ${display + 1} (${list.length} connected)`), { code: 'invalid_args' });
+    const d = list ? list[display] : primary();
     const lx = Math.max(0, Math.min(d.size.width - 1, x)) + d.bounds.x;
     const ly = Math.max(0, Math.min(d.size.height - 1, y)) + d.bounds.y;
     if (process.platform === 'darwin' || typeof screen.dipToScreenPoint !== 'function') return { x: lx, y: ly };
@@ -106,6 +108,27 @@ function createDesktopCaps(electron, showPointer = () => {}, getSession) {
     return { format: a.format, width: size.width, height: size.height, screenWidth: display.size.width, screenHeight: display.size.height, data, displayIndex: a.display ?? 0, displays: screen.getAllDisplays().length };
   }
 
+  /**
+   * Platform item 11: a picture of ONE window — the one whose title is given (the window in front, read by relay-core.js
+   * just before). Electron lists windows as capture sources with a thumbnail of each
+   * (https://www.electronjs.org/docs/latest/api/desktop-capturer: getSources({ types: ['window'], thumbnailSize })).
+   * @param {{ format: 'jpeg'|'png', maxWidth: number, quality: number, title: string }} a
+   */
+  async function captureWindow(a) {
+    if (process.platform === 'darwin' && ['denied', 'restricted'].includes(systemPreferences.getMediaAccessStatus('screen'))) throw missing('Screen Recording');
+    const w = Math.min(a.maxWidth, 3840);
+    const sources = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: w, height: Math.round(w * 0.75) } });
+    const src = sources.find((s) => s.name === a.title) || sources.find((s) => !!a.title && s.name.includes(a.title));
+    if (!src || src.thumbnail.isEmpty()) {
+      const e = new Error('that window could not be captured on its own: take a picture of the whole screen instead');
+      /** @type {any} */ (e).code = 'unsupported';
+      throw e;
+    }
+    const size = src.thumbnail.getSize();
+    const data = a.format === 'png' ? src.thumbnail.toPNG() : src.thumbnail.toJPEG(a.quality);
+    return { format: a.format, width: size.width, height: size.height, data, window: src.name.slice(0, 200) };
+  }
+
   /** @param {{ maxWidth: number, quality: number }} a */
   async function captureFrame(a) {
     const { image } = await grab(a.maxWidth);
@@ -122,10 +145,10 @@ function createDesktopCaps(electron, showPointer = () => {}, getSession) {
     return {};
   }
 
-  /** @param {{ x: number|null, y: number|null, button: string, double: boolean }} a */
+  /** @param {{ x: number|null, y: number|null, button: string, double: boolean, display?: number }} a */
   function mouseClick(a) {
     const r = getRobot();
-    if (a.x !== null && a.y !== null) { const p = toRobot(a.x, a.y); r.moveMouse(p.x, p.y); }
+    if (a.x !== null && a.y !== null) { const p = toRobot(a.x, a.y, a.display ?? 0); r.moveMouse(p.x, p.y); }
     r.mouseClick(a.button, a.double);
     showPointer('click');
     return {};
@@ -265,7 +288,7 @@ function createDesktopCaps(electron, showPointer = () => {}, getSession) {
     throw e;
   }
 
-  return { screenInfo, capture, captureFrame, mouseMove, mouseClick, mouseDrag, mouseScroll, keyType, keyPress, releaseAll, activeWindow, openUrl, openApp, listWindows, focusWindow };
+  return { screenInfo, capture, captureWindow, captureFrame, mouseMove, mouseClick, mouseDrag, mouseScroll, keyType, keyPress, releaseAll, activeWindow, openUrl, openApp, listWindows, focusWindow };
 }
 
 /** @param {string} s */

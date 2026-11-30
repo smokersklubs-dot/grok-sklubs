@@ -8,7 +8,7 @@ import "./RecruitCard.css";
 
 /**
  * « Bot recruteur »: the main bot proposes ONE new specialist (server agent/recruit.ts). The card is the approval:
- * « Créer {name} » creates it (careful, in the main bot's section, with its Bibliothèque skills and its routines paused)
+ * « Créer {name} » creates it (balanced at most, never freer than the main bot — botdefaults.ts —, in the main bot's section, with its Bibliothèque skills and its routines paused)
  * and hands it the request; « Modifier » edits the name, role and instructions in place; « Non merci » leaves nothing.
  * A limit (hosted plan, bots created today, full team) shows its remedy instead of creating.
  */

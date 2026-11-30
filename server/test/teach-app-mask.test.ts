@@ -65,6 +65,39 @@ test("L40: boxes in screen pixels are scaled to the 960 px picture", () => {
   assert.deepEqual(scaleBoxes([[1, 2, 3, 4]], 1), [[1, 2, 3, 4]]);
 });
 
+test("L40: OCR splits a key at a hyphen — every fragment remains hidden", () => {
+  // Actual Tesseract 5 TSV from a DejaVu Sans Mono terminal at 21.33 px: the key is two OCR words.
+  const text = [head,
+    "5\t1\t2\t1\t1\t1\t11\t36\t63\t16\t96.669273\tHello",
+    "5\t1\t2\t2\t1\t1\t12\t62\t110\t20\t93.282417\tpassword:",
+    "5\t1\t2\t2\t1\t2\t141\t62\t140\t20\t90.709023\tSoleil42xyz",
+    "5\t1\t2\t3\t1\t1\t12\t88\t33\t16\t51.371098\tsk-",
+    "5\t1\t2\t3\t1\t2\t51\t88\t283\t16\t51.371098\tfake-for-tests-0000000",
+    "5\t1\t2\t3\t2\t1\t12\t114\t36\t20\t96.346939\tBye",
+  ].join("\n");
+  assert.deepEqual(secretWordBoxes(text, 34, 52), [
+    [172, 111, 146, 26], // password value
+    [43, 137, 39, 22], // key prefix
+    [82, 137, 289, 22], // rest of the key
+  ], "both secrets are covered, while the ordinary words on other lines remain visible");
+});
+
+test("L40: OCR key tails and punctuation fragments are hidden without joining separate lines or columns", () => {
+  const boxes = secretWordBoxes([head,
+    word(1, 0, "sk-fake-for-tests-"), word(1, 175, "0000000"),
+    word(2, 0, "sk"), word(2, 24, "-"), word(2, 38, "fake-for-tests"), word(2, 182, "-"), word(2, 196, "0000000"),
+    word(3, 0, "sk-"), word(4, 35, "fake-for-tests-0000000"),
+    word(5, 0, "sk-"), word(5, 500, "fake-for-tests-0000000"),
+    word(6, 0, "sk-"), word(6, 35, "fake-for-tests-0000000").replace("5\t1\t", "5\t2\t"),
+    word(7, 0, "Notes"), word(7, 55, "sk-"), word(7, 90, "fake-for-tests-0000000"),
+  ].join("\n"), 0, 0);
+  assert.deepEqual(boxes.map((b) => [b[0] + 3, b[1] + 3]), [
+    [0, 30], [175, 30],
+    [0, 60], [24, 60], [38, 60], [182, 60], [196, 60],
+    [55, 210], [90, 210], // ordinary text before a key on the same line remains visible
+  ]);
+});
+
 test("L40: a window that cannot be read is hidden whole; a secret store's window is hidden whole without OCR", async () => {
   const calls: string[] = [];
   const fake = (async (args: string[]) => {
@@ -100,11 +133,17 @@ test("L40: on the bot's computer, a terminal showing a password and a key gets t
   const ocr = (await docker(["exec", n, "sh", "-c", "command -v tesseract >/dev/null || (apt-get update -qq && apt-get install -y -qq --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-fra) >/dev/null 2>&1; command -v tesseract"], { timeoutMs: 180_000 })).code === 0;
   await docker(["exec", "-d", n, "sh", "-c", "DISPLAY=:1 xterm -T 'Terminal' -geometry 60x8+40+60 -fa 'DejaVu Sans Mono' -fs 16 -bg white -fg black -e sh -c 'echo Hello there; echo password: Soleil42xyz; echo sk-fake-for-tests-0000000; echo Bye; sleep 300'"]);
   let boxes: [number, number, number, number][] = [];
-  for (let i = 0; i < 20 && (ocr ? boxes.length < 2 : !boxes.length); i++) { await new Promise((r) => setTimeout(r, 700)); boxes = await appSecretBoxes(bot.id); }
+  let cropOcr = "";
+  const traceOcr: typeof docker = async (args, options) => {
+    const result = await docker(args, options);
+    if (args.at(-1)?.includes("tesseract")) cropOcr = result.stdout.toString("utf8").slice(0, 3000);
+    return result;
+  };
+  for (let i = 0; i < 20 && (ocr ? boxes.length < 2 : !boxes.length); i++) { await new Promise((r) => setTimeout(r, 700)); boxes = await appSecretBoxes(bot.id, traceOcr); }
   const seen = ocr ? (await docker(["exec", n, "sh", "-c", "DISPLAY=:1 import -silent -window root png:- | tesseract stdin stdout -l fra+eng 2>/dev/null"])).stdout.toString().replace(/\s+/g, " ").slice(0, 300) : "";
   // When it fails, say what the window list held (wmctrl -lG): the mask only reads inside listed windows.
   const wins = boxes.length >= 2 ? "" : (await docker(["exec", n, "sh", "-c", "DISPLAY=:1 wmctrl -lG 2>&1; echo wm=$(pgrep -c openbox); tail -c 300 /tmp/openbox.log 2>/dev/null"])).stdout.toString().replace(/\s+/g, " ").slice(0, 400);
-  if (ocr) assert.ok(boxes.length >= 2 && boxes.length <= 6 && boxes.every((b) => b[2] < 500), `the password and the key, word by word: ${JSON.stringify(boxes)} (OCR read: ${seen}) (windows: ${wins})`);
+  if (ocr) assert.ok(boxes.length >= 2 && boxes.length <= 6 && boxes.every((b) => b[2] < 500), `the password and the key, word by word: ${JSON.stringify(boxes)} (OCR read: ${seen}) (windows: ${wins}) (cropped OCR TSV: ${cropOcr})`);
   else assert.equal(boxes.length, 1, `no OCR: the terminal hidden whole: ${JSON.stringify(boxes)}`);
   assert.ok(boxes.every((b) => b[0] >= 30 && b[1] >= 50 && b[0] < 900 && b[1] < 400), "inside the terminal");
   // The picture as the recording keeps it: the hidden boxes are black, scaled to 960 px.

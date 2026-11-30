@@ -7,11 +7,12 @@ import { Icon } from "./Icon";
 import { ConfirmButton, ErrorNote, Loading } from "./ui";
 import "./PagePreview.css";
 import { PageDiffButton, PageExports } from "./PageExtras";
+import { PageSafety } from "./PageSafety";
 
 /* Settings → Pages: a page's history (every publish, edit and restore, server/src/pagefiles.ts), a version previewed in
    the same sandbox, a version put back, and a new address (the old link stops working). */
 
-interface Version { id: number; n: number; note: string; createdAt: number; bytes: number; files: number; current: boolean }
+interface Version { id: number; n: number; note: string; createdAt: number; bytes: number; files: number; current: boolean; author?: "bot" | "owner" | "upgrade" | "" }
 
 function noteText(t: ReturnType<typeof useT>, note: string): string {
   if (note === "published") return t("pages.note.published");
@@ -21,6 +22,8 @@ function noteText(t: ReturnType<typeof useT>, note: string): string {
   if (f) return t("pages.note.editedFile", { file: f[1] });
   const r = /^restored version (\d+)$/.exec(note);
   if (r) return t("pages.note.restored", { n: r[1] });
+  if (note === "copied from the library") return t("pages.note.copiedLibrary");
+  if (note === "kept at upgrade") return t("pages.note.upgrade");
   return note;
 }
 const when = (at: number) => new Date(at).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
@@ -56,6 +59,7 @@ export function PageVersions({ page, defaultOpen = false }: { page: SharedPage; 
         <ConfirmButton className="btn btn-small" label={t("pages.rotate")} confirmLabel={t("pages.rotateConfirm")} busyLabel="…" onConfirm={rotate} />
       </div>
       <PageExports token={page.token} title={page.title} />
+      <PageSafety token={page.token} />
       <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
       {open && !list && <Loading />}
       {open && list && (
@@ -64,7 +68,7 @@ export function PageVersions({ page, defaultOpen = false }: { page: SharedPage; 
             <li key={v.id} className="page-version">
               <span className="page-version-text">
                 <strong>{t("pages.versionN", { n: v.n })}</strong>{v.current && <span className="chip">{t("pages.current")}</span>}
-                <span className="muted small">{noteText(t, v.note)} · {when(v.createdAt)}{v.files ? ` · ${t("pages.files" as Key, { n: v.files })}` : ""}</span>
+                <span className="muted small">{noteText(t, v.note)}{v.author ? ` ${t(`pages.by.${v.author}` as Key)}` : ""} · {when(v.createdAt)}{v.files ? ` · ${t("pages.files" as Key, { n: v.files })}` : ""}</span>
               </span>
               <a className="btn btn-small" href={`/api/pages/${enc}/versions/${v.id}/view`} target="_blank" rel="noopener noreferrer"><Icon name="eye" size={13} /> {t("pages.viewVersion")}</a>
               {!v.current && <PageDiffButton token={page.token} from={v.id} n={v.n} />}

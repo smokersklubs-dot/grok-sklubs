@@ -114,6 +114,7 @@ test("without SMTP: password sign-ups are refused with a clear message (Turnstil
   assert.equal(off.status, 200, off.text);
   assert.equal(off.json.user.emailUnverified, undefined);
   assert.ok(bots.primary(off.json.user.id), "its first bot right away");
+  assert.equal(bots.primary(off.json.user.id)!.autonomy, "balanced", "owner decision 22/11: a new bot is balanced (botdefaults.ts)");
   const obs2 = await DETECTORS.find((d) => d.name === "public_signup")!.run({ now: Date.now() });
   assert.deepEqual(obs2.map((o) => [o.fingerprint, o.severity]), [["public_signup:no_verification", "warn"]]);
   delete process.env.EMAIL_VERIFICATION;
@@ -222,6 +223,7 @@ test("with SMTP: a held account — link valid until its deadline (hashed, singl
   // The first bot now exists, with the name and role chosen on the form; the app opens.
   const main = bots.primary(id)!;
   assert.equal(main.name, "Iris"); assert.equal(main.label, "Assistante");
+  assert.equal(main.autonomy, "balanced", "the first bot, made once the address is proven, is balanced");
   assert.equal((await call("GET", "/bots", { cookie: dana.cookie })).status, 200);
   // Already verified: resend says so and sends nothing.
   assert.equal((await call("POST", "/account/verify-email/resend", { cookie: dana.cookie })).json.verified, true);
@@ -294,7 +296,7 @@ test("first run: a template within the plan's room, careful bots, first one rena
   const mia = bots.byId(r.json.botId)!;
   assert.equal(mia.name, "Mia");
   assert.equal(mia.userId, user.id);
-  assert.equal(mia.autonomy, "careful");
+  assert.equal(mia.autonomy, "careful"); // on purpose: a template is a team file, which hands out no trust (botdefaults.ts)
   assert.equal(mia.model, "");
   assert.ok(r.json.ideas.length >= 1);
   assert.equal((await call("GET", "/me", { cookie: dana.cookie })).json.user.onboarding, undefined);

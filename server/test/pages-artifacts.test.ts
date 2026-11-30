@@ -70,7 +70,10 @@ test("publish an interactive page with files: served in the sandbox, files besid
   assert.match(csp, /^sandbox allow-scripts allow-popups;/);
   assert.doesNotMatch(csp, /allow-same-origin|allow-forms|allow-modals|allow-top-navigation/);
   assert.match(csp, /connect-src 'self'/);
-  assert.match(csp, /script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https:\/\/cdnjs\.cloudflare\.com https:\/\/cdn\.jsdelivr\.net https:\/\/unpkg\.com;/);
+  // S3: cdnjs only (jsDelivr and unpkg take any path), and no picture from just any https address.
+  assert.match(csp, /script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https:\/\/cdnjs\.cloudflare\.com;/);
+  assert.match(csp, /img-src 'self' data: blob: https:\/\/upload\.wikimedia\.org https:\/\/thumb\.wikimedia\.org;/);
+  assert.doesNotMatch(csp, /jsdelivr|unpkg|https:;|https: /);
   assert.match(csp, /frame-ancestors 'self'/);
   assert.match(csp, /form-action 'none'/);
   assert.equal(r2.headers.get("x-frame-options"), "SAMEORIGIN");
@@ -153,7 +156,7 @@ test("private page with files: the owner gets a signed address, strangers get no
   assert.equal((await B.site(loc.replace(/\.[A-Za-z0-9_-]{32}\//, ".AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/"), false)).status, 404, "a forged signature");
   const other = pages.create(bots.byId(ids.bBot)!, "B's", "pages/b.html", "https://bots.example.test", "private");
   assert.equal((await B.site(loc.replace(ids.token, other.token), false)).status, 404, "a signature is for one page");
-  assert.equal(pf.verifySigned(ids.token, loc.split("/")[4], Date.now() + pf.SIGNED_MS + 60_000), false, "it expires");
+  assert.equal(pf.verifySigned(ids.token, loc.split("/")[4], Date.now() + pf.SIGNED_MS + 16 * 60_000), false, "it expires (2 hours, rounded up to a quarter hour)");
 });
 
 test("a new address: the old link stops working at once", async () => {
@@ -229,7 +232,8 @@ test("private native artifact, OpenDesign theme, source, revision and owner-only
   const legacyName = "artifact-existing-legacy";
   await publish.run({ name: legacyName, title: "Legacy", html: "<h1>Legacy</h1>" }, ctx("a"));
   const legacy = pages.forPath(ids.aBot, "pages/" + legacyName + ".html", "")!;
-  assert.match((await A.site(legacy.url)).headers.get("content-security-policy")!, /cdn\.jsdelivr/);
+  assert.doesNotMatch((await A.site(legacy.url)).headers.get("content-security-policy")!, /cdn\.jsdelivr/, "S3: a new page gets the strict policy");
+  assert.match((await A.site(legacy.url)).headers.get("content-security-policy")!, /cdnjs\.cloudflare\.com/);
 });
 
 test("the native studio is available to two new owners, isolates media and protects concurrent revisions", async () => {

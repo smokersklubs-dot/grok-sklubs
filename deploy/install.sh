@@ -29,6 +29,22 @@ die()  { printf '\n\033[31mErreur : %s\033[0m\n' "$*" >&2; exit 1; }
 # installé (avant toi) ne pourrait pas en prendre possession. Il ne sert plus une fois le premier compte créé.
 new_setup_code() { openssl rand -hex 6 | sed 's/\(....\)\(....\)\(....\)/\1-\2-\3/'; }
 
+# >>> sslip
+# HTTPS sans nom de domaine : sslip.io répond, pour un nom comme « 51-15-7-9.sslip.io », l'adresse 51.15.7.9
+# (https://sslip.io : « 1-2-3-4.sslip.io » donne 1.2.3.4 ; un certificat Let's Encrypt s'obtient par le défi HTTP-01,
+# que Caddy fait seul). Seulement pour une adresse IPv4 publique : rien pour une adresse privée ou locale.
+sslip_host() {
+  local ip="$1" a b c d
+  [[ "$ip" =~ ^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$ ]] || return 0
+  a=${BASH_REMATCH[1]}; b=${BASH_REMATCH[2]}; c=${BASH_REMATCH[3]}; d=${BASH_REMATCH[4]}
+  for x in "$a" "$b" "$c" "$d"; do [ "$x" -le 255 ] || return 0; done
+  if [ "$a" -eq 0 ] || [ "$a" -eq 10 ] || [ "$a" -eq 127 ] || [ "$a" -ge 224 ] || { [ "$a" -eq 169 ] && [ "$b" -eq 254 ]; } \
+    || { [ "$a" -eq 172 ] && [ "$b" -ge 16 ] && [ "$b" -le 31 ]; } || { [ "$a" -eq 192 ] && [ "$b" -eq 168 ]; } \
+    || { [ "$a" -eq 100 ] && [ "$b" -ge 64 ] && [ "$b" -le 127 ]; }; then return 0; fi
+  printf '%s-%s-%s-%s.sslip.io\n' "$a" "$b" "$c" "$d"
+}
+# <<< sslip
+
 ask() { # ask VARIABLE "question" [secret]
   local var="$1" prompt="$2" secret="${3:-}" answer=""
   if [ -n "${!var:-}" ]; then return; fi
@@ -78,7 +94,7 @@ if [ -f .env ] && grep -q '^SKLUBOT_SESSION_SECRET=.\{32,\}' .env; then
   info "Configuration existante conservée ($DIR/.env)."
 else
   info "Nom de domaine : il doit déjà pointer vers l'adresse IP de ce serveur (enregistrement A)."
-  info "Laisse vide pour essayer tout de suite sans domaine, en http sur l'adresse IP."
+  info "Laisse vide pour essayer tout de suite sans domaine : HTTPS quand même, avec un nom gratuit en sslip.io."
   ask SKLUBOT_DOMAIN "Nom de domaine (ex. bots.exemple.fr) :"
   SKLUBOT_DOMAIN="${SKLUBOT_DOMAIN#http://}"; SKLUBOT_DOMAIN="${SKLUBOT_DOMAIN#https://}"; SKLUBOT_DOMAIN="${SKLUBOT_DOMAIN%%/*}"
   info "Clé de modèle Claude (console.anthropic.com). Laisse vide pour démarrer en mode démo, sans clé ni coût."
@@ -88,7 +104,18 @@ else
     PUBLIC_URL="https://$SKLUBOT_DOMAIN"; SITE="$SKLUBOT_DOMAIN"
   else
     IP="${SKLUBOT_PUBLIC_IP:-$(curl -fsS -m 8 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')}"
-    PUBLIC_URL="http://$IP"; SITE=":80"
+    SSLIP="$(sslip_host "$IP")"
+    if [ -n "$SSLIP" ] && [ "${SKLUBOT_NO_SSLIP:-0}" != "1" ]; then
+      # Le port 80 et le port 443 doivent être ouverts : Let's Encrypt vérifie le nom en passant par le port 80.
+      PUBLIC_URL="https://$SSLIP"; SITE="$SSLIP"
+      info "Adresse avec HTTPS : $PUBLIC_URL (nom fourni par sslip.io, qui renvoie vers l'IP $IP)."
+    else
+      # Repli : http simple sur l'adresse IP (adresse privée, IPv6, ou SKLUBOT_NO_SSLIP=1). Tout marche, mais sans
+      # chiffrement : le mot de passe passe en clair sur le réseau, les clés d'accès et l'installation sur le téléphone
+      # ne sont pas proposées par les navigateurs. À réserver à un essai ou à un réseau local.
+      PUBLIC_URL="http://$IP"; SITE=":80"
+      info "Sans domaine ni sslip.io : http simple sur $IP, non chiffré (essai ou réseau local seulement)."
+    fi
   fi
   umask 077
   cat > .env <<ENV
@@ -187,7 +214,8 @@ $(printf '\033[1;32m')Sklubot est en ligne : $PUBLIC_URL$(printf '\033[0m')
 
     Le premier compte est le tien, les inscriptions se ferment ensuite. Le code est aussi dans $DIR/.env
     (SKLUBOT_SETUP_CODE) ; il ne sert plus à rien une fois ton compte créé.
-  • Avec un nom de domaine, le certificat HTTPS peut mettre une minute à arriver au premier accès.
+  • Avec un nom de domaine (ou sslip.io), le certificat HTTPS peut mettre une minute à arriver au premier accès.
+    Si l'adresse commence par http:// , la connexion n'est pas chiffrée : ajoute un domaine dès que possible.
   • Téléphone : iPhone → Safari → Partager → Sur l'écran d'accueil.  Android → $PUBLIC_URL/download/sklubot.apk
 
   Commandes utiles (dans $DIR) :

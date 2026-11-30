@@ -43,6 +43,8 @@ interface State {
   signIn(email: string, password: string): Promise<{ twoFactor: string } | void>;
   /** The second step of a sign-in with two-factor on (server twofactor.ts): a 6-digit code or a recovery code. */
   verifySecondStep(token: string, code: string): Promise<void>;
+  /** Platform item 2: the QR code of the web app (lib/qrSignIn.ts): that server, then its one-time code for a session. */
+  qrSignIn(server: string, code: string): Promise<{ ok: true } | { ok: false; reason: "unreachable" | "notSklubot" | "expired" }>;
   signUp(fields: { email: string; password: string; name?: string; setupCode?: string; botName?: string; botLabel?: string }): Promise<void>;
   signOut(): Promise<void>;
   deleteAccount(password: string): Promise<void>;
@@ -225,6 +227,13 @@ export const useStore = create<State>((set, get) => ({
   async verifySecondStep(token, code) {
     const r = await needClient().post<{ user: User }>("/auth/2fa", { token, code });
     await signedIn(r.user);
+  },
+
+  async qrSignIn(server, code) {
+    const set = await get().setServer(server);
+    if (!set.ok) return set;
+    try { const r = await needClient().post<{ user: User }>("/auth/qr-sign-in", { code }); await signedIn(r.user); return { ok: true }; }
+    catch { return { ok: false, reason: "expired" }; }
   },
 
   async signUp(fields) {

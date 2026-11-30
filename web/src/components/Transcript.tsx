@@ -1,4 +1,5 @@
 import { createContext, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { browserShowsHeic, isHeicFile } from "../lib/attachplus";
 import { QueuedNotes } from "./QueuedNotes";
 import { RelayEventRow } from "./RelayEventRow";
 import { api, enc, errText } from "../api";
@@ -6,7 +7,7 @@ import { t, tn, useT, type Key } from "../i18n";
 import { useStore, type AppSection, type Thread } from "../store";
 import { REACTIONS, type ActivityKind, type Attachment, type Bot, type Live, type Origin, type Reaction, type ReactionEmoji, type Row, type RowBody } from "../types";
 import { isHumanSummary } from "../lib/callSummary";
-import { callClock, clockTime, dividerLabel, elapsed, fileSize, hostName, liveDuration, workDuration } from "../lib/format";
+import { callClock, clockTime, dividerLabel, elapsed, fileSize, liveDuration, workDuration } from "../lib/format";
 import { accentStyle } from "../lib/colors";
 import { renderMarkdown } from "../lib/markdown";
 import { PagePreview } from "./PagePreview"; import { AnnotateButton } from "./ImageAnnotate"; import { StepDetailButton } from "./StepDetail";
@@ -21,7 +22,7 @@ import { PlanNoticeActions } from "./Hosted";
 import { SubLimitNoticeActions } from "./SubLimit";
 import { RouteNoticeActions } from "./RoomRouting";
 import { ENGINE_BRAND } from "../lib/engines";
-import { ReportAction } from "./ReportMessage";
+import { ReportAction } from "./ReportMessage"; import { SourcePills } from "./SourcePills"; import { captureAnchor, restoreAnchor, type ScrollAnchor } from "../lib/scrollanchor";
 import { ReplyAction, useMessageEnhance } from "./ReplyAction"; import { SimplerAction } from "./PassageComment"; import { TurnDebugAction } from "./ChatExport"; import { stableMarkdown, useNewLineSeq, withNewLine } from "../lib/chatreading"; import { MessageMore } from "./MessageMore"; import { LinkPreview } from "./ChatPlus"; import { TurnNoticeActions } from "./TurnCards"; import { requestSummary } from "../lib/requestSummary"; import { AudioAttachment } from "./AudioAttachment"; // L154
 
 type MessageBody = Extract<RowBody, { kind: "message" }>;
@@ -219,18 +220,21 @@ const viewUrl = (botId: string, path: string) => `/api/bots/${botId}/files/view?
 const downloadUrl = (botId: string, path: string) => `/api/bots/${botId}/files/download?path=${enc(path)}`;
 
 /** Full-window view of one image. Escape or a click outside the picture closes it. */
-function Lightbox({ botId, file, onClose }: { botId: string; file: Attachment; onClose: () => void }) {
+function Lightbox({ botId, file, onClose, onMove, position }: { botId: string; file: Attachment; onClose: () => void; /** Platform item 7: previous / next picture of the message. */ onMove?: (d: 1 | -1) => void; position?: string }) {
   const root = useRef<HTMLDivElement>(null);
   const t = useT();
   useEscape(onClose);
   useDialogFocus(root);
+  useEffect(() => { if (!onMove) return; const k = (e: KeyboardEvent) => { if (e.key === "ArrowLeft") onMove(-1); if (e.key === "ArrowRight") onMove(1); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onMove]);
   const closeOnBackdrop = (e: React.MouseEvent) => {
     if (e.target === e.currentTarget) onClose();
   };
   return (
     <div className="lightbox" ref={root} role="dialog" aria-modal="true" aria-label={t("attach.viewer")} tabIndex={-1} onMouseDown={closeOnBackdrop}>
       <header className="lightbox-bar">
+        {onMove && <IconButton icon="arrowLeft" label={t("lib.previous")} onClick={() => onMove(-1)} />}
         <span className="lightbox-name truncate">{file.name}</span>
+        {onMove && <><span className="lib-pos">{position}</span><IconButton icon="chevronRight" label={t("lib.next")} onClick={() => onMove(1)} /></>}
         <AnnotateButton botId={botId} src={viewUrl(botId, file.path)} name={file.name} />{/* L140 */}
         <a className="btn btn-small" href={downloadUrl(botId, file.path)} download={file.name}>
           <Icon name="download" size={14} /> {t("attach.download")}
@@ -247,9 +251,9 @@ function Lightbox({ botId, file, onClose }: { botId: string; file: Attachment; o
 function Attachments({ botId, files }: { botId: string; files: Attachment[] }) {
   const [open, setOpen] = useState<Attachment | null>(null);
   const t = useT();
-  const images = files.filter((f) => f.mime.startsWith("image/"));
+  const images = files.filter((f) => f.mime.startsWith("image/") && (!isHeicFile({ name: f.name, type: f.mime }) || browserShowsHeic())); // HEIC: a picture where the browser reads it (Safari), else a file
   const videos = files.filter((f) => f.mime === "video/mp4" || f.mime === "video/webm");
-  const others = files.filter((f) => !f.mime.startsWith("image/") && !videos.includes(f) && !f.mime.startsWith("audio/")); // L154 audio plays inline (AudioAttachment.tsx)
+  const others = files.filter((f) => !images.includes(f) && !videos.includes(f) && !f.mime.startsWith("audio/")); // L154 audio plays inline (AudioAttachment.tsx)
   return (
     <div className="attachments">
       {videos.map((f) => (
@@ -286,7 +290,7 @@ function Attachments({ botId, files }: { botId: string; files: Attachment[] }) {
         </a>
         </span>
       ))}
-      {open && <Lightbox botId={botId} file={open} onClose={() => setOpen(null)} />}
+      {open && <Lightbox botId={botId} file={open} onClose={() => setOpen(null)} {...(images.length > 1 ? { position: t("lib.position", { n: String(images.indexOf(open) + 1), total: String(images.length) }), onMove: (d: 1 | -1) => setOpen(images[(images.indexOf(open) + d + images.length) % images.length]) } : {})} />}
     </div>
   );
 }
@@ -414,22 +418,7 @@ function MessageGroup({ item }: { item: Extract<Item, { t: "msgs" }> }) {
             {!item.mine && b.role === "assistant" && <ListenPlayer row={row} />}
             {b.reactions && b.reactions.length > 0 && <ReactionBar row={row} reactions={b.reactions} />}
             {b.replies && b.replies.count > 0 && <RepliesLink row={row} count={b.replies.count} lastAt={b.replies.lastAt} />}
-            {b.sources && b.sources.length > 0 && (
-              <div className="sources">
-                {b.sources.slice(0, 6).map((s, j) => (
-                  <a key={j} className="chip chip-link" href={s.url} target="_blank" rel="noopener noreferrer" title={s.title ?? s.url} onClick={(event) => {
-                    const store = useStore.getState();
-                    const bot = store.bots[row.botId];
-                    if (mode === "readonly" || store.selectedId !== row.botId || bot?.kind !== "agent" || bot.access || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !/^https?:\/\//i.test(s.url)) return;
-                    event.preventDefault();
-                    store.showArtifact({kind: "web", token: crypto.randomUUID(), botId: row.botId, url: s.url, title: hostName(s.url)});
-                  }}>
-                    <Icon name="globe" size={12} />
-                    {hostName(s.url)}
-                  </a>
-                ))}
-              </div>
-            )}
+            {!b.streaming && <SourcePills row={row} text={item.mine ? "" : b.text} sources={b.sources} readOnly={mode === "readonly"} />}
           </div>
         );
       })}
@@ -901,7 +890,7 @@ export function Transcript({ bot, thread, live }: { bot: Bot; thread: Thread | u
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
-  const restore = useRef<number | null>(null);
+  const restore = useRef<ScrollAnchor | null>(null); // the message being read when older ones load (lib/scrollanchor.ts)
   const [showJump, setShowJump] = useState(false);
   const t = useT();
 
@@ -936,8 +925,7 @@ export function Transcript({ bot, thread, live }: { bot: Bot; thread: Thread | u
     const el = scroller.current;
     if (!el) return;
     if (restore.current !== null) {
-      el.scrollTop = el.scrollHeight - restore.current;
-      restore.current = null;
+      if (!thread?.loadingEarlier && !restoreAnchor(el, restore.current, true)) restore.current = null;
     } else if (pinned.current) {
       toBottom();
     }
@@ -947,7 +935,7 @@ export function Transcript({ bot, thread, live }: { bot: Bot; thread: Thread | u
     const el = content.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(() => {
-      if (pinned.current) toBottom();
+      if (restore.current && scroller.current && !restoreAnchor(scroller.current, restore.current, false)) restore.current = null; else if (pinned.current) toBottom();
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -963,7 +951,7 @@ export function Transcript({ bot, thread, live }: { bot: Bot; thread: Thread | u
 
   const earlier = () => {
     const el = scroller.current;
-    if (el) restore.current = el.scrollHeight - el.scrollTop;
+    if (el) restore.current = captureAnchor(el);
     pinned.current = false;
     void loadEarlier(bot.id);
   };

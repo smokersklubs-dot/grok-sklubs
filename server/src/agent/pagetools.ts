@@ -1,9 +1,10 @@
 import { closeSync, readSync } from "node:fs"; import { cdnWarning } from "../cdnintegrity.js"; // L45
 import { emit } from "../bus.js";
-import { openLibraryFile, readLibraryFile, saveFile } from "../computer.js";
+import { openLibraryFile, saveFile } from "../computer.js"; import { currentHtml } from "../pagestore.js"; import { blockedSourcesNote } from "../pagelegacy.js"; // S1, S3
+import { invalidInput, validate } from "../artifacts/schema.js"; import { artifactCreateSchema, toolSchema } from "../artifacts/schemas.js"; import { artifactUpdateTool } from "../artifacts/update.js"; // P0-2, P0-3
 import { config as appConfig } from "../config.js";
 import type { ToolSpec } from "../llm/types.js";
-import { checkFiles, cleanFileName, FILE_EXT, PAGE_CDNS, pageFiles, pageLimits, PageFileError, pageVersions } from "../pagefiles.js";
+import { checkFiles, cleanFileName, FILE_EXT, STRICT_CDNS, pageFiles, pageLimits, PageFileError, pageVersions } from "../pagefiles.js";
 import { atelierTokens } from "../artifact-design.js";
 import { bots, pages, randomToken, rows } from "../store.js";
 import { withPageCheck } from "../pagecheck.js"; // L56
@@ -29,7 +30,7 @@ const EXTS = Object.keys(FILE_EXT).map((e) => `.${e}`).join(", ");
 
 const fileSchema = { type: "array", description: `Optional text files next to the HTML: [{"path": "css/site.css", "content": "…"}] (${EXTS}; 20 files, 1 MB each, 5 MB in all at most; less on a free plan)`, items: { type: "object", properties: { path: { type: "string" }, content: { type: "string" } }, required: ["path", "content"] } };
 
-const publish = tool("page_publish", `Publish a web page (a report, a dashboard, a tool, slides, a mini-game) at an address: by default anyone with the link can open it; "private" means only the user, signed in to Sklubot. Its scripts run in a sandbox (no cookies, no storage, no forms, no dialogs); scripts and styles may be inline, in its own files, or from ${PAGE_CDNS.join(", ")} (pin exact versions and add integrity="sha384-…" crossorigin="anonymous" to each CDN script and style sheet); fonts also from Google Fonts; pictures from any https address or data:; fetch() reaches only the page's own files. Optional files next to the HTML (${EXTS}) are referred to by relative paths. Publishing again under the same name updates the page at the same address (replacing its files) and keeps the previous version; for small changes use page_edit.`,
+const publish = tool("page_publish", `Publish a web page (a report, a dashboard, a tool, slides, a mini-game) at an address: by default anyone with the link can open it; "private" means only the user, signed in to Sklubot. Its scripts run in a sandbox (no cookies, no storage, no forms, no dialogs); scripts and styles may be inline, in its own files, from Sklubot's own libraries (/runtime/mermaid@12.3.0/mermaid.min.js) or from ${STRICT_CDNS.join(", ")} (pin exact versions and add integrity="sha384-…" crossorigin="anonymous" to each CDN script and style sheet; other CDNs are blocked); fonts also from Google Fonts; pictures only from its own files, data: or Wikimedia Commons (photo_search); fetch() reaches only the page's own files. Optional files next to the HTML (${EXTS}) are referred to by relative paths. Publishing again under the same name updates the page at the same address (replacing its files) and keeps the previous version; for small changes use page_edit.`,
   obj({
     name: str("Short file name without extension, e.g. weekly-report"), title: str("Page title"), html: str("The full HTML document"),
     visibility: { type: "string", enum: ["link", "private"], description: "link (default): anyone with the address; private: only the user, signed in" },
@@ -38,6 +39,7 @@ const publish = tool("page_publish", `Publish a web page (a report, a dashboard,
   activity: "saving", label: "Publishing a page", group: "pages", audited: true, detail: (a) => String(a.title ?? ""),
   // L56: once saved, the page is checked (phone and computer pictures, console, rules) and the report goes back to the bot.
   run: async (a, c) => {
+    if (pageFiles.get(c.bot.id, pathOf(c.bot.id, a.name), "artifact-project.json") !== null) return { isError: true, content: "This is a compiled React artifact. Use artifact_react_source and artifact_react_update to preserve its sources, version and preview." };
     // L157: the credits of its Wikimedia Commons photos are kept at the end of the page (commonsphotos.ts).
     const credits = await withCommonsCredits(c.bot, String(a.html ?? ""), (Array.isArray(a.files) ? a.files : []).filter((f) => /\.css$/i.test(String(f?.path ?? ""))).map((f) => String(f?.content ?? "")).join("\n"));
     const r = publishPage({ ...a, html: credits.html }, c);
@@ -68,16 +70,18 @@ export function publishPage(a: Record<string, unknown>, c: Pick<ToolContext, "bo
   }
   emit(c.user.id, { type: "pages", token: page.token });
   const vis = visibility ?? existing?.visibility ?? "link";
-  return { content: `${existing ? "Updated" : "Published"} at ${page.url}${existing ? "" : " — the link is in the chat"}${files.length ? `, with ${files.length} file${files.length > 1 ? "s" : ""}` : ""}. ${vis === "private" ? "Private: only the user, signed in, can open it." : "Anyone with the link can open it."} The previous version is kept in its history.${cdnWarning(html)}${kept ? `\n\n${kept}` : ""}${journal}`, summary: String(a.title) };
+  return { content: `${existing ? "Updated" : "Published"} at ${page.url}${existing ? "" : " — the link is in the chat"}${files.length ? `, with ${files.length} file${files.length > 1 ? "s" : ""}` : ""}. ${vis === "private" ? "Private: only the user, signed in, can open it." : "Anyone with the link can open it."} The previous version is kept in its history.${cdnWarning(html)}${blockedSourcesNote(c.bot.id, rel, html, files)}${kept ? `\n\n${kept}` : ""}${journal}`, summary: String(a.title) };
 }
 
-/** The page as saved now (its HTML and files), or null when its file is gone. */
+/** The page as saved now (its stored HTML and files, pagestore.ts), or null when it has none. */
 function snapshotOf(botId: string, rel: string) {
-  try { return { html: readLibraryFile(botId, rel).toString("utf8"), files: pageFiles.list(botId, rel) }; } catch { return null; }
+  const page = pages.forPath(botId, rel, appConfig.publicUrl);
+  const html = page ? currentHtml(page) : null;
+  return html === null ? null : { html, files: pageFiles.list(botId, rel) };
 }
 
 export const pageTools: BuiltinTool[] = [
-  publish, ...designJournalTools, ...photoTools, // L157 (designjournal.ts, commonsphotos.ts)
+  publish, ...designJournalTools, ...photoTools, artifactUpdateTool, // L157 (designjournal.ts, commonsphotos.ts); P0-3 (artifacts/update.ts)
   tool("artifact_from_file", "Deliver an existing self-contained HTML tool from this bot's own file library as a private artifact in the current chat. Use after generating a tool with Craft Anything. For subsequent edits use page_source and page_edit on the returned name.", obj({
     title: str("User-facing title"), file: str("Relative library path to a standalone .html file"),
   }, ["title", "file"]), {
@@ -103,13 +107,11 @@ export const pageTools: BuiltinTool[] = [
       return result.isError ? result : { ...result, content: `Artifact name: ${name}. ${result.content}` };
     },
   }),
-  tool("artifact_create", "Create a private, interactive web artifact in this chat. Provide self-contained HTML and optional relative CSS/JS files. Scripts may use only bundled resources. Returns its stable name for revisions.", obj({
-    title: str("Artifact title"), html: str("Complete HTML document"),
-    files: fileSchema,
-    theme: { type: "string", enum: ["atelier-zero"], description: "Optional OpenDesign stylesheet. Use its CSS variables in the artifact." },
-  }, ["title", "html"]), {
+  tool("artifact_create", "Create a private, interactive web artifact in this chat. Provide self-contained HTML and optional relative CSS/JS files. Scripts may use only its own files and Sklubot's libraries (/runtime/…); no CDN, no outside picture, no network. Returns its stable name for revisions (artifact_update changes several files in one version).", toolSchema(artifactCreateSchema), {
     activity: "saving", label: "Creating an artifact", group: "pages", audited: true,
     run: async (a, c) => {
+      const problems = validate(artifactCreateSchema, a); // P0-2: the same schema the model got, checked before anything
+      if (problems.length) return invalidInput(problems);
       const name = `artifact-${randomToken(12)}`;
       const files = Array.isArray(a.files) ? [...a.files] : [];
       let html = String(a.html ?? "");
@@ -134,7 +136,7 @@ export const pageTools: BuiltinTool[] = [
         return { content: `Page not found.${mine.length ? ` Your saved pages (name to give): ${mine.join(", ")}.` : " You have no saved page."}`, isError: true };
       }
       const file = a.file ? cleanFileName(a.file) : null;
-      const source = a.file ? (file && pageFiles.get(c.bot.id, path, file)) : readLibraryFile(c.bot.id, path).toString("utf8");
+      const source = a.file ? (file && pageFiles.get(c.bot.id, path, file)) : currentHtml(pages.forPath(c.bot.id, path, appConfig.publicUrl)!); // S1: the stored version
       if (source == null) return { content: "File not found.", isError: true };
       const offset = Math.max(0, Math.trunc(Number(a.offset) || 0));
       return { content: JSON.stringify({ files: pageFiles.names(c.bot.id, path), length: source.length, offset, source: source.slice(offset, offset + 20000) }) };
@@ -150,8 +152,9 @@ export const pageTools: BuiltinTool[] = [
       const rel = pathOf(c.bot.id, a.name);
       const page = pages.forPath(c.bot.id, rel, appConfig.publicUrl);
       if (!page) return { content: `You have no published page called "${a.name}". Publish it first with page_publish.`, isError: true };
-      let html: string;
-      try { html = readLibraryFile(c.bot.id, rel).toString("utf8"); } catch { return { content: "That page's file is gone. Publish it again with page_publish.", isError: true }; }
+      if (pageFiles.get(c.bot.id, rel, "artifact-project.json") !== null) return { isError: true, content: "This is a compiled React artifact. Use artifact_react_source and artifact_react_update; editing compiled files would detach the preview from its source." };
+      let html = currentHtml(page) as string; // S1: the stored version, not the library copy
+      if (html === null) return { content: "That page's file is gone. Publish it again with page_publish.", isError: true };
       const file = a.file ? cleanFileName(a.file) : null; const before = { html, files: pageFiles.list(c.bot.id, rel) }; // L157 « rien de perdu »
       if (a.file && !file) return { content: `"${String(a.file).slice(0, 80)}" is not an accepted file name (a relative name ending in ${EXTS}). Nothing was changed.`, isError: true };
       const current = file ? pageFiles.get(c.bot.id, rel, file) : html;
@@ -182,7 +185,7 @@ export const pageTools: BuiltinTool[] = [
       pageVersions.record(c.user.id, c.bot.id, rel, html, file ? `edited ${file}` : "edited");
       emit(c.user.id, { type: "pages", token: page.token });
       const kept = file ? "" : checkNothingLost(c, { token: page.token, title: page.title, path: rel }, before, html); // L157 (pagekeep.ts)
-      return withPageCheck({ content: `Applied ${edits.length} edit${edits.length > 1 ? "s" : ""} to ${file ? `${file} of ` : ""}${page.url}. The previous version is kept (${pageLimits(c.user.id).versions} versions at most).${file ? "" : cdnWarning(html)}${credits ? creditsNote(credits) : ""}${kept ? `\n\n${kept}` : ""}`, summary: `${page.title} · ${edits.length}` }, c, html, filesOf(c.bot.id, rel)); // L56
+      return withPageCheck({ content: `Applied ${edits.length} edit${edits.length > 1 ? "s" : ""} to ${file ? `${file} of ` : ""}${page.url}. The previous version is kept (${pageLimits(c.user.id).versions} versions at most).${file ? "" : cdnWarning(html)}${blockedSourcesNote(c.bot.id, rel, html, pageFiles.list(c.bot.id, rel))}${credits ? creditsNote(credits) : ""}${kept ? `\n\n${kept}` : ""}`, summary: `${page.title} · ${edits.length}` }, c, html, filesOf(c.bot.id, rel)); // L56
     },
   }),
 ];

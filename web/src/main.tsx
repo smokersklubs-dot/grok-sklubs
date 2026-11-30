@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/shell.css";
@@ -29,7 +30,7 @@ if (root && import.meta.env.DEV && new URLSearchParams(location.search).get("dev
   // A language other than French or English is its own file: wait for its texts before the first render (i18n/index.ts).
   void localeReady.then(() => createRoot(root).render(
     <StrictMode>
-      <App />
+      <ErrorBoundary area="app"><App /></ErrorBoundary>
     </StrictMode>,
   ));
 }

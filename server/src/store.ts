@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks"; import { oneLine } from "./displayname.js"; import { isLocale } from "./clientshared/locales.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { q } from "./db.js"; import { isAssumed } from "./policyassume.js";
-import { pauses } from "./pauses.js";
+import { q } from "./db.js"; import { isAssumed } from "./policyassume.js"; import { pagesBase } from "./pagesorigin.js";
+import { pauses } from "./pauses.js"; import { UNNAMED_BOT_AUTONOMY } from "./botdefaults.js";
 import { emit } from "./bus.js";
 import { tr } from "./i18n.js";
 import type { ChatMessage } from "./llm/types.js";
@@ -66,7 +66,7 @@ function previewOf(body: RowBody, locale: Locale): string {
     if (c.type === "pastedsecret") return tr(locale, "A secret was masked in your message");
     if (c.type === "files") return tr(locale, "Files changed: {n}", { n: c.files.length + c.more });
     if (c.type === "goal") return tr(locale, "Goal: {objective}", { objective: c.objective });
-    if (c.type === "failure") return tr(locale, "A problem needs you"); if (c.type === "view" || c.type === "trajectory") return c.title; if (c.type === "poll") return c.question; if (c.type === "pageloss") return tr(locale, "Parts of a page disappeared: {title}", { title: c.title }); if (c.type === "stepguide" || c.type === "boardplan" || c.type === "batch") return c.title; // DS-Bot item 8, L158, L184 polls, L157, L99 batches
+    if (c.type === "failure") return tr(locale, "A problem needs you"); if (c.type === "view" || c.type === "trajectory") return c.title; if (c.type === "poll") return c.question; if (c.type === "pageloss") return tr(locale, "Parts of a page disappeared: {title}", { title: c.title }); if (c.type === "stepguide" || c.type === "boardplan" || c.type === "batch") return c.title; if (c.type === "elicit") return tr(locale, "{app} asks you a question", { app: c.app }); // MCP elicitation; DS-Bot item 8, L158, L184 polls, L157, L99 batches
     return tr(locale, "Connect {name}", { name: c.name });
   }
   return "";
@@ -83,7 +83,7 @@ function toBot(r: any): BotRecord {
     instructions: r.instructions, shape: r.shape, color: r.color, mode: r.mode, primary: !!r.is_primary,
     effort: r.effort, model: r.model, autonomy: r.autonomy, voice, generation: r.generation, unread: r.unread,
     character: cleanCharacter(JSON.parse(r.character || "{}")),
-    roomRule: r.room_rule === "everyone" || r.room_rule === "mentions" || r.room_rule === "auto" ? r.room_rule : "lead",
+    roomRule: r.room_rule === "everyone" || r.room_rule === "mentions" || r.room_rule === "auto" || r.room_rule === "roundtable" ? r.room_rule : "lead",
     disabledTools: JSON.parse(r.disabled_tools || "[]"), telegram: r.telegram_username ?? null,
     pinned: !!r.pinned, sectionId: r.section_id ?? null, listHidden: !!r.list_hidden,
     pause: r.kind === "agent" ? pauses.of({ id: r.id, userId: r.user_id, sectionId: r.section_id ?? null, parentId: r.parent_id ?? null }) : null,
@@ -216,7 +216,7 @@ export const bots = {
       id, userId, input.kind ?? "agent", name, oneLine(input.label ?? "").slice(0, 60), (input.description ?? "").slice(0, 500),
       (input.instructions ?? "").slice(0, 8000), shape, color, input.mode === "teammate" ? "teammate" : "personal",
       ENUMS.effort.includes(input.effort ?? "") ? input.effort! : "medium", model ?? "",
-      ENUMS.autonomy.includes(input.autonomy ?? "") ? input.autonomy! : "careful",
+      ENUMS.autonomy.includes(input.autonomy ?? "") ? input.autonomy! : UNNAMED_BOT_AUTONOMY, // botdefaults.ts: every creation path names its level; an unnamed one fails safe
       input.hidden ? 1 : 0, input.parentId ?? null, JSON.stringify(input.memberIds ?? []), t, t,
     );
     if (input.character) bots.patch(id, { character: input.character });
@@ -264,7 +264,7 @@ export const bots = {
       });
       if (self?.kind === "room") { sets.push("members = ?"); vals.push(JSON.stringify(members)); }
     }
-    if (patch.roomRule === "lead" || patch.roomRule === "everyone" || patch.roomRule === "mentions" || patch.roomRule === "auto") { sets.push("room_rule = ?"); vals.push(patch.roomRule); }
+    if (patch.roomRule === "lead" || patch.roomRule === "everyone" || patch.roomRule === "mentions" || patch.roomRule === "auto" || patch.roomRule === "roundtable") { sets.push("room_rule = ?"); vals.push(patch.roomRule); }
     if (typeof patch.pinned === "boolean") { sets.push("pinned = ?"); vals.push(patch.pinned ? 1 : 0); }
     if (typeof patch.listHidden === "boolean") { sets.push("list_hidden = ?"); vals.push(patch.listHidden ? 1 : 0); }
     if (patch.sectionId === null || typeof patch.sectionId === "string") {
@@ -513,12 +513,12 @@ export const history = {
 // ── Memories, skills, tasks ──────────────────────────────────────────────────
 // Audit DS-Bot #81 / #82: a note can be pinned (the automatic passes never touch it) and have a last day (`until`, YYYY-MM-DD,
 // after which it leaves the prompt and the tidy archives it: agent/memorymarks.ts). Columns added here, at load.
-for (const col of ["pinned INTEGER NOT NULL DEFAULT 0", "until_day TEXT"]) { try { q.run(`ALTER TABLE memories ADD COLUMN ${col}`); } catch { /* already there */ } }
+for (const col of ["pinned INTEGER NOT NULL DEFAULT 0", "until_day TEXT", "first_confirmed_at INTEGER"]) { try { q.run(`ALTER TABLE memories ADD COLUMN ${col}`); } catch { /* already there */ } }
 const toMemory = (r: any): Memory => ({
   id: r.id, botId: r.bot_id, text: r.text, source: r.source === "learned" || r.source === "import" ? r.source : "chat", createdAt: r.created_at,
   status: r.status === "archived" || r.status === "contested" ? r.status : "active", quote: r.quote ?? "",
   category: (SENSITIVE_CATEGORIES as readonly string[]).includes(r.category) ? r.category : null,
-  confidence: r.confidence === "confirmed" ? "confirmed" : "once", confirmedAt: r.confirmed_at ?? null, lastUsedAt: r.last_used_at ?? null,
+  confidence: r.confidence === "confirmed" ? "confirmed" : "once", confirmedAt: r.confirmed_at ?? null, firstConfirmedAt: r.first_confirmed_at ?? r.confirmed_at ?? null, lastUsedAt: r.last_used_at ?? null,
   pinned: !!r.pinned, until: typeof r.until_day === "string" ? r.until_day : null,
 });
 export const memories = {
@@ -536,8 +536,8 @@ export const memories = {
   },
   setStatus: (id: string, status: MemoryStatus) => q.run("UPDATE memories SET status = ? WHERE id = ?", status, id),
   /** The user said it again (a verified quote of their own words), or confirmed it: confidence grows, never shrinks here. */
-  confirm: (id: string) => q.run("UPDATE memories SET confidence = 'confirmed', confirmed_at = ? WHERE id = ?", now(), id),
-  setConfidence: (id: string, c: Memory["confidence"]) => q.run("UPDATE memories SET confidence = ?, confirmed_at = ? WHERE id = ?", c, c === "confirmed" ? now() : null, id),
+  confirm: (id: string) => q.run("UPDATE memories SET confidence = 'confirmed', first_confirmed_at = COALESCE(first_confirmed_at, confirmed_at, ?), confirmed_at = ? WHERE id = ?", now(), now(), id), // each new confirmation is dated; the first date is kept
+  setConfidence: (id: string, c: Memory["confidence"]) => q.run("UPDATE memories SET confidence = ?, first_confirmed_at = CASE WHEN ? = 'confirmed' THEN COALESCE(first_confirmed_at, confirmed_at, ?) END, confirmed_at = ? WHERE id = ?", c, c, now(), c === "confirmed" ? now() : null, id),
   /** Found relevant (in the prompt for what the user is talking about, or by memory_search). */
   touch: (ids: string[]) => { const t = now(); for (const id of ids) q.run("UPDATE memories SET last_used_at = ? WHERE id = ?", t, id); },
   removeOwned(userId: string, id: string) {
@@ -918,7 +918,7 @@ export function auditList(userId: string, before?: number, limit = 50): AuditEnt
 
 // ── Pages published at a public address ──────────────────────────────────────
 export interface PageRecord extends SharedPage { userId: string; path: string }
-const toPage = (r: any, base: string): PageRecord => ({ token: r.token, botId: r.bot_id, userId: r.user_id, title: r.title, path: r.path, url: `${base}/p/${r.token}`, createdAt: r.created_at, visibility: r.visibility === "private" ? "private" : "link" });
+const toPage = (r: any, base: string): PageRecord => ({ token: r.token, botId: r.bot_id, userId: r.user_id, title: r.title, path: r.path, url: `${pagesBase(base)}/p/${r.token}` /* S2 PAGES_ORIGIN */, createdAt: r.created_at, visibility: r.visibility === "private" ? "private" : "link" });
 export const pages = {
   list: (userId: string, base: string) => q.all("SELECT * FROM pages WHERE user_id = ? ORDER BY created_at DESC", userId).map((r) => toPage(r, base)),
   byToken: (token: string, base: string) => { const r = q.get("SELECT * FROM pages WHERE token = ?", token); return r ? toPage(r, base) : null; },

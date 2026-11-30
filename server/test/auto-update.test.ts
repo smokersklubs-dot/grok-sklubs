@@ -63,7 +63,8 @@ test("setup: repository, keys, fake docker / curl / backup", { skip: !hasGpg && 
   chmodSync(path.join(install, "deploy", "backup.sh"), 0o755); chmodSync(path.join(install, "deploy", "restore.sh"), 0o755);
   writeFileSync(path.join(install, ".git", "info", "exclude"), "sauvegardes/\n.env\nauto-update*\ndeploy/\n");
   mkdirSync(bin);
-  writeFileSync(path.join(bin, "docker"), `#!/usr/bin/env bash\necho "docker $* @ $(cat VERSION)" >> "${log}"\n`);
+  // Platform item 8: the state copied into the app's data folder (docker compose exec … /data/update-status.json) goes to its own log.
+  writeFileSync(path.join(bin, "docker"), `#!/usr/bin/env bash\ncase "$*" in *" exec "*) echo "$*" >> "${root}/exec.log"; cat > /dev/null; exit 0;; esac\necho "docker $* @ $(cat VERSION)" >> "${log}"\n`);
   // Healthy unless the running version is listed in ${root}/bad.
   writeFileSync(path.join(bin, "curl"), `#!/usr/bin/env bash\nv=$(cat "${install}/VERSION"); grep -qx "$v" "${root}/bad" 2>/dev/null && exit 22; exit 0\n`);
   chmodSync(path.join(bin, "docker"), 0o755); chmodSync(path.join(bin, "curl"), 0o755);
@@ -104,6 +105,10 @@ test("a signed version: backup first, then rebuild, health OK → updated", { sk
   assert.equal(calls[0], "backup v1.0.0", "the backup is made on the old version, before anything changes");
   assert.match(calls[1], /^docker compose -f docker-compose.vps.yml up -d --build @ v1.3.0$/);
   assert.equal(run().status.result, "uptodate");
+  // Platform item 8: each state is copied into the app (server/src/serverupdate.ts reads it), with the commits.
+  assert.match(readFileSync(path.join(root, "exec.log"), "utf8"), /exec -T sklubot sh -c cat > \/data\/update-status\.json/);
+  const st = JSON.parse(readFileSync(path.join(install, "auto-update-status.json"), "utf8"));
+  assert.equal(st.current, c.slice(0, 12)); assert.equal(st.currentTag, "v1.3.0"); assert.equal(st.auto, "1");
 });
 
 test("health fails after the update → automatic rollback to the previous version", { skip: !hasGpg && "gpg is not installed" }, () => {

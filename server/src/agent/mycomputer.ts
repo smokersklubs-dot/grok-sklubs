@@ -12,7 +12,8 @@ import { cachedPeek, commandFloor, commandPrefix, findScripts, fingerprint, FLOO
 import type { BuiltinTool, ToolContext, ToolOutput } from "./tools.js";
 import { commandStops } from "../commandstop.js";
 import { FILE_ACCESS_ALSO, FILE_ACCESS_CARD, fileAccess, fileAccessKey } from "../fileaccess.js";
-import { allBotsControl, botDevice } from "../computershare.js"; import { takeComputer } from "./computerqueue.js"; // one computer for all the bots of the account
+import { noteWindows, retryLine, titleOfWindow, windowIdArg } from "./mywindows.js"; import { allBotsControl, botDevice } from "../computershare.js"; import { takeComputer } from "./computerqueue.js"; // one computer for all the bots of the account
+import { mkdirSync, writeFileSync } from "node:fs"; import path from "node:path"; import { resolveInWorkspace } from "../computer.js"; // platform item 11 (mediaResult)
 
 /**
  * "mycomputer": the bot uses one of the user's own computers through Sklubot Relais (relay.ts, protocol in
@@ -206,7 +207,7 @@ function refusal(c: ToolContext, t: Target, r: Extract<RelayResult, { ok: false 
   if (t.kind === "computer" && GUARD_REFUSALS[r.code]) return guardRefusal(c, t.label, r.code, COMPUTER_GUARD_VARS[r.code]);
   const known = t.kind === "phone" && r.code === "permission_missing" ? PHONE_PERMISSION : REFUSALS[r.code];
   const loc = c.user.locale;
-  if (!known) return { content: `The ${t.kind === "phone" ? "phone" : "computer"} answered with an error (${r.code}): ${r.message}`, isError: true, summary: clip(r.code, 40) };
+  if (!known) return { content: `The ${t.kind === "phone" ? "phone" : "computer"} answered with an error (${r.code}): ${r.message}${retryLine(r.code, r.retrySafe) ? ` ${retryLine(r.code, r.retrySafe)}` : ""}`, isError: true, summary: clip(r.code, 40) };
   const vars = { device: t.label, bot: c.bot.name, wait: seconds(r.retryAfterMs) };
   if (known.user) {
     const line = tr(loc, known.user, vars);
@@ -270,6 +271,21 @@ const SESSION_ENDED: ToolOutput = { content: "Your control session on this compu
 export const failed = (c: ToolContext, t: Target, r: RelayResult): ToolOutput => (r.ok ? { content: "" } : r.code === "session_ended" ? { ...SESSION_ENDED, summary: tr(c.user.locale, "session ended") } : refusal(c, t, r));
 
 /** Takes a screenshot of the computer: the picture for the model, and the scale for later clicks. */
+/** Platform item 11: a picture from the owner's computer is shown to the model; a PDF is copied into the bot's library. */
+function mediaResult(c: ToolContext, name: string, m: { mime?: string; data?: string }): ToolOutput {
+  const data = typeof m.data === "string" ? m.data : "";
+  if (!data || data.length > 4.5 * 1024 * 1024) return { content: "That file could not be read (empty or over 3 MB).", isError: true };
+  if (m.mime === "application/pdf") {
+    const rel = `from-computer/${path.basename(name).replace(/[^\w. -]+/g, "_").slice(0, 120) || "file.pdf"}`;
+    const full = resolveInWorkspace(c.bot.id, rel);
+    mkdirSync(path.dirname(full), { recursive: true });
+    writeFileSync(full, Buffer.from(data, "base64"));
+    return { content: `${name}: a PDF, copied into your library as ${rel} (open it there with your tools).`, summary: clip(name, 60) };
+  }
+  if (!/^image\/(png|jpeg|gif|webp)$/.test(String(m.mime))) return { content: "That kind of file cannot be shown.", isError: true };
+  return { content: [{ type: "text", text: `${name} (a picture from the computer):` }, { type: "image", mediaType: String(m.mime), data }], summary: clip(name, 60) };
+}
+
 async function capture(c: ToolContext, t: Target): Promise<{ text: string; image: ImageBlock } | RelayResult> {
   const live = liveDevice(c.user.id, t.id);
   // A phone screen is tall (e.g. 1080×2400): 720 pixels wide is enough to read it, and keeps the picture small.
@@ -434,14 +450,16 @@ const fileTools: BuiltinTool[] = [
       return { content: `${a.folder}/${a.path ?? ""} on ${t.label}:\n${lines.join("\n") || "(empty)"}${r.result.truncated ? "\n(more entries not shown)" : ""}`, summary: `${entries.length}` };
     },
   }),
-  tool("my_file_read", "Read a text file from a folder the user shared on their own computer (256 KiB at most). Only when the user asked for it.",
+  tool("my_file_read", "Read a file from a folder the user shared on their own computer: a text file (256 KiB at most), a picture (you see it) or a PDF (copied into your library, from-computer/, to open there), 3 MB at most. Only when the user asked for it.",
     obj({ folder: FOLDER, path: FILE_PATH, device: DEVICE }, ["folder", "path"]), {
     activity: "reading", label: "Reading one of your files", outside: true, audited: true, gate: filesReadGate, detail: (a) => clip(String(a.path ?? ""), 60),
     run: async (a, c) => {
       const f = filesTarget(c, a);
       if ("out" in f) return f.out;
-      const r = await call(c, f.target, "fs.read", { root: clip(String(a.folder), 80), path: clip(String(a.path ?? ""), 1000) });
+      const media = /\.(png|jpe?g|gif|webp|pdf)$/i.test(String(a.path ?? "")); // platform item 11: pictures and PDFs (companion files.js media)
+      const r = await call(c, f.target, "fs.read", { root: clip(String(a.folder), 80), path: clip(String(a.path ?? ""), 1000), ...(media ? { media: true } : {}) });
       if (!r.ok) return failed(c, f.target, r);
+      if (media && r.result.media) return mediaResult(c, `${a.folder}/${a.path}`, r.result.media as { mime?: string; data?: string });
       return { content: `${a.folder}/${a.path} (${Number(r.result.size) || 0} bytes${r.result.truncated ? ", only the start" : ""}):\n\n${clip(String(r.result.text ?? ""), 60_000)}`, summary: clip(String(a.path), 60) };
     },
   }),
@@ -633,9 +651,16 @@ export const myComputerTools: BuiltinTool[] = guardVault([ // L41 (vaultaccess.t
     },
   }),
   tool("my_screen", "Take a screenshot of the USER'S OWN computer or phone (through Sklubot Relais or the Sklubot Android app), to see what is on it. The first time, this asks the user for control of the device. It is their real device: act only as they asked, carefully.",
-    obj({ device: DEVICE, reason: str("Why you need their computer, in one sentence: shown to the user in the permission question") }), {
+    obj({ device: DEVICE, reason: str("Why you need their computer, in one sentence: shown to the user in the permission question"), window: { type: "boolean", description: "true: only the window in front (a lighter picture, to read it; not for click coordinates). Computers only." } }), {
     activity: "computer", label: "Looking at your computer", outside: true, audited: true, gate: controlGate, detail: (a) => (typeof a.device === "string" ? a.device : undefined),
     run: async (a, c) => inSession(c, a, "control", String(a.reason ?? ""), async (t) => {
+      if (a.window === true && t.kind === "computer") { // platform item 11: one window (companion relay-core.js screen.capture window)
+        const r = await act(c, t, "screen.capture", { format: "jpeg", maxWidth: 1280, quality: 70, window: true });
+        if (!r.ok) return failed(c, t, r);
+        const w = r.result as { width?: number; height?: number; data?: string; window?: string };
+        if (typeof w.data !== "string" || !w.data) return failed(c, t, { ok: false, code: "internal", message: "empty capture" });
+        return { content: [{ type: "text", text: `Picture of one window of ${t.label} (${clip(String(w.window ?? ""), 120)}): ${w.width}×${w.height} pixels. For reading only: take a full my_screen before giving coordinates to my_click.` }, { type: "image", mediaType: "image/jpeg", data: w.data }], summary: t.name };
+      }
       const shot = await capture(c, t);
       if (!("image" in shot)) return failed(c, t, shot);
       return { content: [{ type: "text", text: shot.text }, shot.image], summary: t.name };
@@ -762,21 +787,24 @@ export const myComputerTools: BuiltinTool[] = guardVault([ // L41 (vaultaccess.t
       }
       const r = await act(c, t, "window.list", {});
       if (!r.ok) return failed(c, t, r);
-      const owner = guards.get(c.user.id, t.id);
-      // Windows on the owner's keep-out list are not named to the bot.
-      const list = Array.isArray(r.result.windows) ? (r.result.windows as { title?: unknown }[]).map((w) => clip(String(w?.title ?? ""), 200)).filter(Boolean).map((x) => (keepOutHit({ title: x }, owner) ? "(a window on the user's keep-out list)" : x)).slice(0, 80) : [];
-      return { content: list.length ? `Open windows on ${t.label}:\n${list.map((x) => `- ${x}`).join("\n")}` : "No window titles were reported.", summary: `${list.length}` };
+      // Windows on the owner's keep-out list are not named to the bot; the others with their id (mywindows.ts).
+      const list = noteWindows(c.user.id, t.id, r.result.windows);
+      return { content: list.length ? `Open windows on ${t.label} ([id] title; my_window_focus, my_window_move and my_window_wait take the id):\n${list.map((x) => `- ${x}`).join("\n")}` : "No window titles were reported.", summary: `${list.length}` };
     }),
   }),
-  tool("my_window_focus", "Bring a window of the user's computer to the front, by its title (on macOS: the application of that name).", obj({ title: str("Window title, or part of it"), device: DEVICE }, ["title"]), {
+  tool("my_window_focus", "Bring a window of the user's computer to the front: by its id from my_windows (exact, preferred), or by its title (on macOS: the application of that name).", obj({ id: str("The window's id from my_windows, e.g. window:4242:0"), title: str("Window title, or part of it (when you have no id)"), device: DEVICE }), {
     activity: "computer", label: "Switching windows on your computer", outside: true, audited: true, gate: controlGate,
     run: async (a, c) => inSession(c, a, "control", "", async (t) => {
       if (t.kind === "phone") return { content: "A phone has no windows to bring forward: open the app with my_open (or my_key recents).", isError: true, summary: tr(c.user.locale, "not on a phone") };
-      const no = nameGuard(c, t, String(a.title ?? ""));
+      const id = windowIdArg(a.id), title = clip(String(a.title ?? (id ? titleOfWindow(c.user.id, t.id, id) : "")), 200);
+      if (!id && !title.trim()) return { content: "Give the window's id from my_windows, or words of its title.", isError: true };
+      const no = title ? nameGuard(c, t, title) : null;
       if (no) return no;
-      const r = await act(c, t, "window.focus", { title: clip(String(a.title ?? ""), 200) });
+      // An older Relais ignores the id and uses the title (the last list's title for that id).
+      const r = await act(c, t, "window.focus", { ...(id ? { id } : {}), ...(title ? { title } : {}) });
       if (!r.ok) return failed(c, t, r);
-      return done(c, t, r.result.focused === false ? `No window matched "${a.title}".${r.result.note ? ` ${r.result.note}` : ""}` : `Brought "${a.title}" to the front.`, clip(String(a.title), 40));
+      const name = String(r.result.title ?? "") || title || id;
+      return done(c, t, r.result.focused === false ? `No window matched "${name}".${r.result.note ? ` ${r.result.note}` : ""}` : `Brought "${name}" to the front${r.result.by === "id" ? " (by its id)" : ""}.`, clip(name, 40));
     }),
   }),
   tool("my_command", "Run a shell command on the user's own computer (their default shell, in the owner's project folder unless cwd is given) and return its output; use this rather than typing into a terminal window (terminal windows are refused). Each command is shown to the user on a card with the folder; sensitive ones (deleting, admin rights, installs, git rewrites…) are always asked. A script the command runs is shown on the card (call once without script_fingerprint: you get the fingerprint to call again with). background: true starts a long-running command (a dev server) and returns a job id for my_command_output / my_command_stop. You need a control session (my_screen) first.",

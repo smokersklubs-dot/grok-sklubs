@@ -38,7 +38,7 @@ curl -fsSL https://raw.githubusercontent.com/smokersklubs-dot/grok-sklubs/claude
 
 ## Étape 3 — Répondre aux deux questions
 
-1. **Nom de domaine** : celui de l'étape 1 (laisse vide pour essayer sans domaine).
+1. **Nom de domaine** : celui de l'étape 1. Laisse vide pour essayer sans domaine : le script te donne quand même une adresse **HTTPS** gratuite, `https://<ton-ip-avec-des-tirets>.sslip.io` (sslip.io renvoie ce nom vers ton IP ; les ports 80 et 443 doivent être ouverts). Avec une adresse IP privée, ou `SKLUBOT_NO_SSLIP=1`, c'est du **http simple, non chiffré** : le mot de passe passe en clair sur le réseau et le navigateur ne propose ni clés d'accès ni installation sur le téléphone — pour un essai ou un réseau local seulement.
 2. **Clé Claude** : colle-la (laisse vide pour le mode démo).
 
 L'installation dure 5 à 10 minutes. À la fin, l'adresse de ton Sklubot s'affiche en vert, avec un

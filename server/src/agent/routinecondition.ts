@@ -15,7 +15,7 @@ import { routineOptions } from "../routineoptions.js";
 import { bots, clip, users } from "../store.js";
 import { routingModelRef } from "./roomrouting.js";
 import { isEngineRef } from "./engine.js";
-import { lt } from "./looptext.js";
+import { lt } from "./looptext.js"; import { parseStateCondition, stateGate } from "../routinestate.js";
 
 export const CONDITION_MARK = "You check whether a new item meets one condition.";
 export const CONDITION_TIMEOUT_MS = 20_000;
@@ -44,6 +44,7 @@ export async function checkCondition(userId: string, botId: string, condition: s
 export async function conditionGate(r: RoutineRecord, item: string): Promise<boolean> {
   const condition = routineOptions(r.id).condition;
   if (!condition) return true;
+  if (parseStateCondition(condition)) return stateGate(r); // a condition over time: the server's own records, no model call (routinestate.ts)
   const bot = bots.byId(r.botId);
   if (!bot) return true;
   const verdict = await checkCondition(bot.userId, bot.id, condition, item || "(no content)");

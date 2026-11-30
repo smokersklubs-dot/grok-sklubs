@@ -4,6 +4,7 @@ import { speechParts, speechText } from "../speechtext.js";
 import { bots, clip, rows, users } from "../store.js";
 import type { BuiltinTool } from "../agent/tools.js";
 import { ttsFor, voiceSettings } from "./providers.js";
+import { labelAiAudio } from "../aiaudio.js"; import { aiAudioCaption } from "../aiaudiotext.js";
 
 /**
  * L154 « note vocale envoyée par le bot » (backlog A-FAIRE): the bot says a short message in its own voice and posts it in
@@ -73,8 +74,8 @@ export const voiceNoteTools: BuiltinTool[] = [{
     const joined = joinAudio(audio);
     if (!joined) return { isError: true, content: "The voice service sent parts that cannot be joined into one recording. Send a shorter note." };
     const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
-    const att = storeBytes(c.bot.id, "audio", `note-vocale-${stamp}.${joined.ext}`, joined.bytes);
-    rows.append(c.bot, { kind: "message", role: "assistant", text: typeof a.caption === "string" ? clip(a.caption, 300) : "", attachments: [att] });
+    const att = storeBytes(c.bot.id, "audio", `note-vocale-${stamp}.${joined.ext}`, labelAiAudio(joined.bytes).bytes); // « généré par IA » in its metadata (aiaudio.ts)
+    rows.append(c.bot, { kind: "message", role: "assistant", text: aiAudioCaption(users.localeOf(owner), typeof a.caption === "string" ? clip(a.caption, 300) : ""), attachments: [att] });
     bots.bumpUnread(c.bot.id);
     return { content: "The voice note is in the chat now; the user can play it there.", summary: att.name };
   },

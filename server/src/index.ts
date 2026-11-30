@@ -46,10 +46,11 @@ import { receiving, startMailReceiver, stopMailReceiver } from "./botmail.js";
 import { voiceUpgrade } from "./voice/session.js";
 import { turnstileKeys } from "./publicsignup.js";
 import { appCsp, inlineScriptHashes, limitBodies, openSetupProblem, securityHeaders } from "./hardening.js";
+import { pagesHostGuard, pagesOrigin, pagesOriginProblem } from "./pagesorigin.js";
 
 // The Sentinelle's error counter (sentinel/signals.ts): from here on, every console.error line counts.
 installErrorCounter();
-try { assertConfig(); checkDataKeys(); } catch (err) { console.error(`\nCannot start: ${(err as Error).message}\n`); process.exit(1); }
+try { assertConfig(); checkDataKeys(); const p = pagesOriginProblem(); if (p) throw new Error(p); } catch (err) { console.error(`\nCannot start: ${(err as Error).message}\n`); process.exit(1); }
 // M6: a fresh install open to others needs its setup code; one that already has accounts always starts.
 {
   const problem = openSetupProblem({ users: users.all().length, setupCode: config.setupCode, publicUrl: config.publicUrl });
@@ -59,7 +60,8 @@ try { assertConfig(); checkDataKeys(); } catch (err) { console.error(`\nCannot s
 const builtIndex = existsSync(path.join(config.webDist, "index.html")) ? readFileSync(path.join(config.webDist, "index.html"), "utf8") : null;
 const app = new Hono();
 // Security headers on every response (M3) and a size limit on every request body (M7), before any route.
-app.use("*", securityHeaders(appCsp(builtIndex ? inlineScriptHashes(builtIndex) : [], { turnstile: config.openSignup && !!turnstileKeys() })));
+app.use("*", pagesHostGuard); // S2: on the pages host (PAGES_ORIGIN) only the pages and their libraries, nothing of the app
+app.use("*", securityHeaders(appCsp(builtIndex ? inlineScriptHashes(builtIndex) : [], { turnstile: config.openSignup && !!turnstileKeys(), pages: pagesOrigin() })));
 app.use("*", limitBodies);
 app.route("/api", api);
 app.all("/api/*", (c) => c.json({ error: "No such endpoint." }, 404));

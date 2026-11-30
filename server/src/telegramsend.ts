@@ -1,5 +1,6 @@
 import { config } from "./config.js"; import { tr } from "./i18n.js";
 import { rows, users, type BotRecord } from "./store.js"; import type { Locale } from "./shared.js";
+import { keepFailed, noteNotice, resendAction, type SendTarget } from "./channelresend.js";
 
 /**
  * L76, the rest of « Telegram » (Sklubot's own code):
@@ -49,8 +50,12 @@ export const cardLinkLine = (botId: string, locale: Locale) => tr(locale, "Open 
 
 const lastNotice = new Map<string, number>();
 /** After the retries failed: one notice in the web chat (the text stays in the app). Returns whether one was written. */
-export function failedNotice(bot: BotRecord, err: unknown, now = Date.now()): boolean {
-  if ((lastNotice.get(bot.id) ?? 0) > now - NOTICE_EVERY_MS) return false;
+export function failedNotice(bot: BotRecord, err: unknown, now = Date.now(), resend?: { target: SendTarget; text: string }): boolean {
+  // DS-Bot row 127: the parts that did not go out are kept with « Renvoyer » (channelresend.ts); a failure to the same
+  // chat while one already waits joins it (no second notice). A fresh entry always gets its notice (its button).
+  const kept = resend ? keepFailed(bot, "telegram", resend.target, resend.text) : null;
+  if (kept && !kept.fresh) return false;
+  if (!kept && (lastNotice.get(bot.id) ?? 0) > now - NOTICE_EVERY_MS) return false;
   lastNotice.set(bot.id, now);
   const loc = users.localeOf(bot.userId);
   const e = err as TelegramFailure;
@@ -58,6 +63,7 @@ export function failedNotice(bot: BotRecord, err: unknown, now = Date.now()): bo
     ? tr(loc, "Telegram refuses: the bot may have been blocked in Telegram.")
     : e?.status === 429 ? tr(loc, "Telegram asks to wait (too many messages).")
     : tr(loc, "Telegram is not answering for now.");
-  rows.append(bot, { kind: "notice", tone: "warn", text: tr(loc, "A message could not be sent to Telegram. {why} It stays readable here.", { why }) });
+  const row = rows.append(bot, { kind: "notice", tone: "warn", text: tr(loc, "A message could not be sent to Telegram. {why} It stays readable here.", { why }), ...(kept ? { action: resendAction(kept.id) } : {}) });
+  if (kept) noteNotice(kept.id, row.generation, row.seq);
   return true;
 }

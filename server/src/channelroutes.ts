@@ -10,7 +10,7 @@ import { CONTACT_CHANNELS, type BotChannels, type ContactChannel } from "./chann
 import { discord, DiscordError } from "./discord.js";
 import { checkMailbox, imap, ImapSetupError } from "./imapwatch.js";
 import { slack, SlackError } from "./slack.js";
-import { body } from "./routeinput.js";
+import { body } from "./routeinput.js"; import { registerChannelPlusRoutes } from "./channelplusroutes.js";
 import type { BotRecord, UserRecord } from "./store.js";
 
 const ID_FORMAT: Record<ContactChannel, RegExp> = { telegram: /^\d{1,20}$/, slack: /^[UW][A-Z0-9]{6,20}$/, discord: /^\d{15,25}$/ };
@@ -53,6 +53,7 @@ export function registerChannelRoutes(api: Hono<any>, ownAgent: (c: Context) => 
   const all = (bot: BotRecord): BotChannels => ({ slack: slack.status(bot), discord: discord.status(bot), imap: imap.status(bot), contacts: access.list(bot.id).map(publicContact), groups: groups.list(bot.id).map(publicGroup) });
 
   api.get("/bots/:id/channels", (c) => c.json(all(ownAgent(c))));
+  registerChannelPlusRoutes(api, ownAgent); // « Tester la connexion » Slack, « Renvoyer »
   api.put("/bots/:id/channels/slack", async (c) => { const bot = ownAgent(c); try { await slack.connect(bot, await body(c)); return c.json(all(bot)); } catch (err) { return refuse(c, err); } });
   api.delete("/bots/:id/channels/slack", (c) => { const bot = ownAgent(c); slack.disconnect(bot); return c.json(all(bot)); });
   api.put("/bots/:id/channels/discord", async (c) => { const bot = ownAgent(c); try { await discord.connect(bot, await body(c)); return c.json(all(bot)); } catch (err) { return refuse(c, err); } });

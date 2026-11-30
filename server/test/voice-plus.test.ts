@@ -121,7 +121,7 @@ test("voice note: joined into one recording, stored, posted in the chat as audio
   assert.ok(kokoroSeen.length - before >= 2, "several parts synthesized");
   const b = bots.byId(botId)!;
   const msg = rows.list(b.id, b.generation).map((r: any) => r.body).filter((x: any) => x.kind === "message" && x.attachments?.length).at(-1);
-  assert.equal(msg.text, "Le devis");
+  assert.equal(msg.text, "Le devis\n\n🔊 Voix générée par IA", "the caption, then the visible AI mention (aiaudio.ts)");
   assert.match(msg.attachments[0].name, /^note-vocale-\d{12}\.wav$/);
   assert.equal(msg.attachments[0].mime, "audio/wav");
 });

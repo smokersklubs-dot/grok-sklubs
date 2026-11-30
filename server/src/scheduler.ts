@@ -28,9 +28,9 @@ import { CATCHUP_STAGGER_MS, clearPacing, deferForQuota, planAfterFailure, RETRY
 import { routineOptions } from "./routineoptions.js";
 import { subLimitFor } from "./agent/sublimit.js";
 import { lt } from "./agent/looptext.js";
-import { conditionGate } from "./agent/routinecondition.js";
+import { conditionGate } from "./agent/routinecondition.js"; import { stateGate } from "./routinestate.js";
 import { runWithoutAi } from "./automations.js";
-import { fillParams } from "./clientshared/routineparams.js";
+import { fillParams } from "./clientshared/routineparams.js"; import { skipForFailingModel } from "./routinemodelguard.js"; import { readOnlyNote } from "./routinedelivery.js";
 import { stopOrphanComputers, tickComputerHours } from "./computerhours.js";
 
 /** Next due time per routine. One timer walks this map; nothing is scheduled twice. */
@@ -95,6 +95,8 @@ export function fireRoutine(r: RoutineRecord, payload?: unknown, opts: { outside
     emit(bot.userId, { type: "routines", botId: bot.id });
     return "capped";
   }
+  // nod row 53: a scheduled routine whose model is failing is skipped, with one notice (routinemodelguard.ts).
+  if (skipForFailingModel(r, bot, !!opts.byHand)) { emit(bot.userId, { type: "routines", botId: bot.id }); return "busy"; }
   // One run at a time (spec 07 A7): a due time that comes while a run is still under way is skipped (a one-off
   // routine is tried again a minute later).
   if (runs.active(r.id)) {
@@ -111,7 +113,7 @@ export function fireRoutine(r: RoutineRecord, payload?: unknown, opts: { outside
   const runId = runs.start(r.id);
   trackRun(runId, r.id, opts.dueAt ?? null, opts.missed ?? 0, !!opts.byHand);
   if (runWithoutAi(r, runId)) { emit(bot.userId, { type: "routines", botId: bot.id }); return "fired"; } // L173: a routine without AI (automations.ts): no model turn
-  enqueue(bot.id, { kind: "routine", name: r.name, text: fillParams(r.prompt, opts.params) + extra + (opts.note ? `\n\n${opts.note}` : ""), runId, tainted: !!opts.outside && payload !== undefined, byHand: opts.byHand || undefined });
+  enqueue(bot.id, { kind: "routine", name: r.name, text: fillParams(r.prompt, opts.params) + readOnlyNote(r.id) + extra + (opts.note ? `\n\n${opts.note}` : ""), runId, tainted: !!opts.outside && payload !== undefined, byHand: opts.byHand || undefined });
   emit(bot.userId, { type: "routines", botId: bot.id });
   return "fired";
 }
@@ -172,7 +174,7 @@ export async function dueRoutine(r: RoutineRecord, slot: number): Promise<"fired
     }
     if (fp) routines.setInputsHash(r.id, fp);
   }
-  return fireRoutine(routines.byId(r.id) ?? r, undefined, { note, dueAt: slot, missed });
+  return stateGate(r) ? fireRoutine(routines.byId(r.id) ?? r, undefined, { note, dueAt: slot, missed }) : "skipped"; // a condition over time, no model call (routinestate.ts)
 }
 
 function tickRoutines() {

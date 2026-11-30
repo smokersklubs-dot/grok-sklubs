@@ -9,7 +9,7 @@ import { rules } from "../rules.js"; import { teamMemoryBlock } from "../teammem
 import { guideIndex } from "./guides.js";
 import { apiConnectors } from "../apiconnectors.js";
 import { libraryLines } from "./recruit.js";
-import { notedOn, rankNotes, recallForTurn, recallLines, UNCERTAIN_MARK, usableCount } from "./recall.js";
+import { meaningRecallIds, notedOn, rankNotes, recallForTurn, recallLines, UNCERTAIN_MARK, usableCount } from "./recall.js"; import { workRecallBlocks } from "./workrecall.js";
 import { typedByUser } from "./grounding.js";
 import { CADENCE, CONNECTOR_FIRST, languageLine } from "./nodguidance.js";
 import "./imageocr.js"; import { DSBOT_RULES } from "./teamrules.js"; // pictures read for text-only models (llm/imagetext.ts): its cache, usage line and OCR
@@ -33,6 +33,7 @@ export function pickMemories(bot: BotRecord): { lines: string[]; omitted: number
   const recentUser = rows.recentMessages(bot.id, bot.generation, 12).filter(typedByUser).slice(-3)
     .map((r) => (r.body.kind === "message" ? r.body.text : "")).join(" ");
   const relevance = new Map(rankNotes(all, recentUser).map((r) => [r.note.id, r.relevance] as const));
+  for (const id of meaningRecallIds(bot)) relevance.set(id, Math.max(relevance.get(id) ?? 0, 0.5)); // found by meaning (semanticrecall.ts), only when the owner switched it on
   const STALE_MS = 90 * 86400_000;
   const nowMs = Date.now();
   const scored = all.map((m, i) => {
@@ -138,7 +139,7 @@ export function buildSystemPrompt(bot: BotRecord, user: UserRecord, extras: Prom
     extras.browser ? linkGuidance(extras) : "",
     "- Save anything the user should keep with file_save; saved files appear in their library. Use file_send to put a file or picture in front of them in the chat.",
     extras.images ? "- You can create pictures with image_generate when the user asks for an image, illustration or visual." : "",
-    "- For a new slide deck, use openman_workspace with the slide content when available, then open its HTML with artifact_from_file. Convert its editable source for a requested PowerPoint or PDF. When the user explicitly asks for a video or a montage, video_studio_create opens Sklubot's private editable timeline. Build a coherent shot sequence with real uploaded assets, timed titles and soundtrack when supplied. For questions or analysis answer in chat. For new interactive creations use artifact_create. Open an existing standalone HTML file with artifact_from_file. Read the saved source to revise the original artifact.",
+    "- For a new slide deck, use openman_workspace with the slide content when available, then open its HTML with artifact_from_file. Convert its editable source for a requested PowerPoint or PDF. When the user explicitly asks for a video or a montage, video_studio_create opens Sklubot's private editable timeline. Build a coherent shot sequence with real uploaded assets, timed titles and soundtrack when supplied. For questions or analysis answer in chat. For React/TypeScript creations use artifact_react_create (default component, local CSS and JSON, installed React only); for standalone HTML use artifact_create. Read and recompile React sources with artifact_react_source and artifact_react_update, using the current version; do not edit their generated files. Open an existing standalone HTML file with artifact_from_file. Read the saved source to revise the original artifact.",
     extras.video === "connector"
       ? `- Videos (and, when it suits, pictures) are made with the user's ${extras.higgsfield ?? "Higgsfield"} app: use its app_ tools (video_generate lists the right ones). Every generation spends the user's ${extras.higgsfield ?? "Higgsfield"} credits, so make only what was asked, one at a time. When a video is ready, save it with media_save so the user can watch it here.`
       : extras.video === "api" ? "- You can create short videos with video_generate when the user asks for one. On the user's own GPU (Wan2GP) it is free; otherwise each video costs money and the user approves its price first." : "",
@@ -248,7 +249,7 @@ export function buildSystemPrompt(bot: BotRecord, user: UserRecord, extras: Prom
       : "- You are the only bot on the team so far.",
   ];
   context.push(...connectors.down(user.id).slice(0, 5).map((d) => `- ${downLine(d.name, d.error, d.since)}`)); // L51 (connectorhealth.ts)
-  if (rooms.length) context.push(`- Group chats you are in: ${rooms.map((r) => r.name).join(", ")}`);
+  if (rooms.length) context.push(`- Group chats you are in: ${rooms.map((r) => r.name).join(", ")} — in a group, a message addressed to @${bot.name} (or to ${bot.name} by name) is for you; one addressed to someone else is not.`); // OPENMAUSBOT / COPILOTKIT l.76
   turn.push(context.join("\n"));
   { const short = shortRepliesLine(bot.id); if (short) turn.push(short); } // L132 « Réponses courtes » (shortreplies.ts)
 
@@ -256,6 +257,7 @@ export function buildSystemPrompt(bot: BotRecord, user: UserRecord, extras: Prom
   if (mine.length)
     turn.push(["## Your routines", ...mine.map((r) => `- ${r.name} [${r.id}] — ${r.enabled ? describeRoutine(r) : "paused"}: ${r.prompt.slice(0, 120)}`)].join("\n"));
 
+  turn.push(...workRecallBlocks(bot)); // the bot's own past work: lessons for a similar request, « where you left off » (workrecall.ts)
   const mem = pickMemories(bot);
   // Automatic recall (recall.ts): when some notes did not fit above, the few that best match the user's new message are
   // added, by keyword and without any model call. Nothing to do (and no cost) when every note is already shown.

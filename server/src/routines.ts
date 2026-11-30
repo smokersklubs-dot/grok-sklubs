@@ -206,7 +206,7 @@ export const runs = {
     });
     const r = q.get<{ routine_id: string }>("SELECT routine_id FROM routine_runs WHERE id = ?", id);
     const routine = r ? routines.byId(r.routine_id) : null;
-    if (routine) for (const fn of runListeners) { try { fn(routine, status, note); } catch (err) { console.error("[routine run]", err); } }
+    if (routine) for (const fn of runListeners) { try { fn(routine, status, note, id); } catch (err) { console.error("[routine run]", err); } }
   },
   /** A run that did not happen (nothing new, or still running): recorded, with no model call. */
   skipped(routineId: string, note: string): string {
@@ -227,5 +227,5 @@ const updateListeners: ((r: RoutineRecord) => void)[] = [];
 export const onRoutineUpdated = (fn: (r: RoutineRecord) => void) => { updateListeners.push(fn); };
 
 /** Who wants to hear how a run ended (the scheduler: failures in a row, push, auto-pause). */
-const runListeners: ((r: RoutineRecord, status: RoutineRun["status"], note: string) => void)[] = [];
-export const onRunEnded = (fn: (r: RoutineRecord, status: RoutineRun["status"], note: string) => void) => { runListeners.push(fn); };
+const runListeners: ((r: RoutineRecord, status: RoutineRun["status"], note: string, runId: string) => void)[] = [];
+export const onRunEnded = (fn: (r: RoutineRecord, status: RoutineRun["status"], note: string, runId: string) => void) => { runListeners.push(fn); };

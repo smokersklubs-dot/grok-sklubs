@@ -1,0 +1,3 @@
+# Standalone exports are reproducible from package.mjs and published through Sites.
+*-experience.html
+__pycache__/

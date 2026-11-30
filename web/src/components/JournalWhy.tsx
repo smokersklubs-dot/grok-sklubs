@@ -51,3 +51,47 @@ export function JournalWhy({ id }: { id: number }) {
     </div>
   );
 }
+
+/** Server journalask.ts JournalAnswer (the entries are the journal's own lines). */
+interface JournalAnswer {
+  question: string; period: "today" | "yesterday" | "week" | "month" | "default"; bot: string | null; decision: string | null; kinds: string[]; words: string[];
+  matched: number; byDecision: Record<string, number>; cited: { id: number; at: number; botName: string; label: string; tool: string; decision: string; quote: string; reason: string }[];
+}
+
+/**
+ * « Demander au journal », next to « Pourquoi ? »: a free question about the journal, answered from its lines only
+ * (server journalask.ts — read-only, no model, nothing changed); the answer gives the counts and cites the lines (#123).
+ */
+export function JournalAsk() {
+  const t = useT();
+  const [question, setQuestion] = useState("");
+  const [answer, setAnswer] = useState<JournalAnswer | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const ask = async () => {
+    if (!question.trim()) return;
+    setBusy(true); setError(null);
+    try { setAnswer((await api<{ answer: JournalAnswer }>("POST", "/journal/ask", { question })).answer); } catch (e) { setError(errText(e)); } finally { setBusy(false); }
+  };
+  const parts = answer ? Object.entries(answer.byDecision).sort((a, b) => b[1] - a[1]).map(([d, n]) => `${n} ${t(`journal.d.${d}` as Key)}`).join(", ") : "";
+  return (
+    <section className="journal-ask" aria-labelledby="journal-ask-title">
+      <h3 id="journal-ask-title" className="pane-heading">{t("journalx.title")}</h3>
+      <form className="journal-ask-row" onSubmit={(e) => { e.preventDefault(); void ask(); }}>
+        <input className="input" value={question} maxLength={300} placeholder={t("journalx.placeholder")} aria-label={t("journalx.title")} onChange={(e) => setQuestion(e.target.value)} />
+        <button type="submit" className="btn btn-small" disabled={busy || !question.trim()}>{t(busy ? "common.loading" : "journalx.ask")}</button>
+      </form>
+      <ErrorNote>{error}</ErrorNote>
+      {answer && (
+        <div className="journal-ask-answer" role="status">
+          <p>{answer.matched === 0 ? t("journalx.none", { period: t(`journalx.p.${answer.period}`) }) : t("journalx.found", { n: answer.matched, period: t(`journalx.p.${answer.period}`), parts })}{answer.bot ? ` ${t("journalx.bot", { name: answer.bot })}` : ""}</p>
+          {answer.cited.length > 0 && <ol>{answer.cited.map((e) => (
+            <li key={e.id}><span className="journal-cite">#{e.id}</span> <span className="muted">{relTime(e.at)} · {e.botName}</span> — {e.label || e.tool} <span className="muted">({t(`journal.d.${e.decision}` as Key)}{e.quote ? ` · « ${e.quote} »` : ""})</span></li>
+          ))}</ol>}
+          {answer.matched > answer.cited.length && <p className="muted small">{t("journalx.more", { n: answer.matched - answer.cited.length })}</p>}
+          <p className="muted small">{t("journalx.readOnly")}</p>
+        </div>
+      )}
+    </section>
+  );
+}

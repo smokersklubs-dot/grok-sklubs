@@ -14,6 +14,7 @@ import { isEngineRef } from "./engine.js";
 import { actionHash, grants } from "./executions.js";
 import { actionFacts, floorReason, ground, QUOTE_ARG, userWordsFor, type Grounding, type UserWords } from "./grounding.js";
 import { CARRIES_FURTHER, describeArgs, judge, type Turn, type Verdict } from "./loop.js";
+import { readOnlyBlock } from "../routinedelivery.js";
 
 /**
  * The permission layer of wave 5, in front of the existing approval logic (judge in loop.ts, which keeps policies,
@@ -92,6 +93,7 @@ export async function authorize(turn: Turn, call: ToolUseBlock): Promise<Decisio
   const d = await decide(turn, call);
   const consent = cloneConsent(turn, call, d); if (consent) return consent; const privateRead = privateReadGate(turn, call, d); if (privateRead) return privateRead; // L30 consent.ts (voice or face copy), L36 privatejudge.ts (private read after outside content)
   const irr = irreversibility(turn, call.name, call.input);
+  const readOnly = readOnlyBlock(turn, irr); if (readOnly) return readOnly; // « lire et préparer seulement » routine (routinedelivery.ts)
   // Bot API (botapi.ts): work an outside program started with an API key. Its words are never the owner's (grounding.ts
   // typedByUser leaves origin "api" out), and an action that cannot be undone always waits for the owner's own yes — even
   // when a policy, the bot's trust level or an older quote of the owner would let it through. Only a refusal stays a

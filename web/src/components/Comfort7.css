@@ -139,3 +139,12 @@
 .model-fav { flex: none; color: var(--text-3); opacity: 0.55; }
 .model-fav.is-on { color: var(--warn); opacity: 1; }
 .model-fav:hover, .model-fav:focus-visible { opacity: 1; }
+/* One conversation by hand (ConversationActions.tsx): share / archive / delete, below its row. */
+.conv { flex-wrap: wrap; }
+.conv-actions { flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; padding: 8px; border-top: 1px solid var(--border); min-width: 0; }
+.conv-share, .conv-actions-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.conv-share-days { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.conv-share-url { width: 100%; font-size: 12.5px; }
+.conv-share-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.conv-share-list li { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.convs-archived { width: auto; flex: none; gap: 6px; font-size: 13px; white-space: nowrap; }

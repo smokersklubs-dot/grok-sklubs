@@ -54,6 +54,11 @@ const DENIED_APPS = Object.freeze([
     names: ['1Password', 'Bitwarden', 'KeePass', 'KeePassXC', 'LastPass', 'Dashlane', 'Enpass', 'NordPass', 'Proton Pass', 'Keeper', 'RoboForm', 'Passwords (macOS)', 'Keychain Access', 'Seahorse (Passwords and Keys)', 'KWalletManager', 'Ledger Live', 'Exodus', 'Electrum', 'Trezor Suite', 'Atomic Wallet'],
     ids: ['1password7', 'com.1password.1password', 'com.bitwarden.desktop', 'keepassx', 'org.keepassxc.KeePassXC', 'com.apple.Passwords', 'com.apple.keychainaccess', 'org.gnome.seahorse.Application', 'kwalletmanager5'],
   },
+  {
+    group: 'files',
+    names: ['Finder', 'File Explorer', 'Windows Explorer', 'GNOME Files (Nautilus)', 'Dolphin', 'Thunar', 'Nemo', 'Caja', 'PCManFM', 'Total Commander', 'Directory Opus', 'Path Finder', 'ForkLift', 'Double Commander', 'Commander One'],
+    ids: ['com.apple.finder', 'explorer', 'nautilus', 'org.gnome.Nautilus', 'org.kde.dolphin', 'thunar', 'nemo', 'caja', 'pcmanfm', 'pcmanfm-qt', 'totalcmd', 'totalcmd64', 'dopus', 'com.cocoatech.PathFinder', 'com.binarynights.ForkLift-3', 'doublecmd', 'com.eltima.cmd1'],
+  },
   { group: 'self', names: ['Sklubot'], ids: ['Sklubot Relais', 'fr.sklubot.desktop', 'sklubot-desktop'] },
 ]);
 
@@ -61,7 +66,7 @@ const DENIED_APPS = Object.freeze([
 const DENIED_INDEX = new Map();
 /** Shown names that also count as a word of a window title (long enough, not everyday words). */
 const WORD_INDEX = new Map();
-const GENERIC_WORDS = new Set(['shortcuts', 'passwords', 'keeper', 'exodus', 'disks', 'hyper', 'tabby', 'kitty']);
+const GENERIC_WORDS = new Set(['shortcuts', 'passwords', 'keeper', 'exodus', 'disks', 'hyper', 'tabby', 'kitty', 'files', 'finder', 'nemo', 'caja', 'explorer', 'dolphin']);
 for (const g of DENIED_APPS) for (const n of [...g.names, ...g.ids]) {
   // "Command Prompt (cmd)" → also "command prompt"
   for (const v of [normApp(n), normApp(n.replace(/\s*\(.*\)$/, ''))]) {
@@ -72,7 +77,7 @@ for (const g of DENIED_APPS) for (const n of [...g.names, ...g.ids]) {
 
 /**
  * @typedef {{ app?: string, bundle?: string, pid?: number|null, windowId?: string|null, title?: string, passwordField?: boolean|null }} Active
- * @typedef {{ keepApps: string[], keepFolders: string[], projectFolders?: string[], terminal: boolean }} OwnerGuard
+ * @typedef {{ keepApps: string[], keepFolders: string[], projectFolders?: string[], writeApps?: string[], terminal: boolean }} OwnerGuard
  */
 
 /** Which refused group an app (or the window in front) belongs to, or null. @param {Active} a */
@@ -475,7 +480,8 @@ function scriptHash(a) {
 function parseOwnerGuard(raw) {
   const list = (/** @type {unknown} */ v) => (Array.isArray(v) ? v : []).filter((x) => typeof x === 'string').map((x) => x.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200)).filter(Boolean).slice(0, 50);
   // Commands are on by default on the owner's own computer (owner decision); only an explicit `false` turns them off.
-  return { keepApps: list(raw && raw.keepApps), keepFolders: list(raw && raw.keepFolders), projectFolders: list(raw && raw.projectFolders), terminal: !(raw && raw.terminal === false) };
+  // Platform item 11 (relay-plus.js): `writeApps`, the browsers, code editors and file managers the owner lets the bot act in.
+  return { keepApps: list(raw && raw.keepApps), keepFolders: list(raw && raw.keepFolders), projectFolders: list(raw && raw.projectFolders), writeApps: list(raw && raw.writeApps), terminal: !(raw && raw.terminal === false) };
 }
 
 module.exports = {

@@ -1,0 +1,6 @@
+/* SkillTry.tsx: a skill's example (« Essayer ») and prerequisites, in its row. */
+.skill-try { flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; margin-top: 6px; min-width: 0; }
+.skill-try-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.skill-try-edit { display: flex; flex-direction: column; gap: 6px; }
+.skill-try-missing { margin: 0; color: var(--text-2); display: flex; gap: 6px; align-items: flex-start; overflow-wrap: anywhere; }
+.room-usage p { margin: 2px 0; }

@@ -18,9 +18,11 @@ import "./Incidents.css";
 
 type FailureCard = Extract<Card, { type: "failure" }>;
 
+/** The provider's request id written into a failure's detail (server llm/types.ts withRequestId). */
+const requestIdIn = (detail: string | undefined) => (detail ? /\[request id: ([A-Za-z0-9_.-]{1,80})\]/.exec(detail)?.[1] ?? null : null);
 const CLASS_ICON: Record<FailureClass, IconName> = {
   provider_down: "globe", rate_limited: "clock", subscription_limit: "clock", auth_expired: "key", out_of_budget: "chart",
-  tool_error: "wrench", computer_down: "monitor", timeout: "clock", loop_detected: "refresh", bad_input: "info", server_fault: "alert", unknown: "alert",
+  tool_error: "wrench", computer_down: "monitor", timeout: "clock", loop_detected: "refresh", bad_input: "info", content_filtered: "shield", server_fault: "alert", unknown: "alert",
 };
 const REMEDY_ICON: Record<FailureRemedy, IconName> = {
   retry: "refresh", continue_without: "play", reconnect: "key", connect_account: "plug", restart_computer: "monitor", switch_model: "brain", handoff: "users",
@@ -72,6 +74,7 @@ export function FailureCardView({ card, botId }: { card: FailureCard; botId: str
       </div>
       <p className="card-reason">{t(`failure.explain.${card.cls}` as Key, { tool: card.tool ?? "", brand })}</p>
       {card.detail && <pre className="card-detail">{card.detail}</pre>}
+      {requestIdIn(card.detail) && <p className="card-note small">{t("failure.requestId", { id: requestIdIn(card.detail)! })}</p>}
       {card.tried.length > 0 && (
         <div className="failure-tried">
           <p className="small muted">{t("failure.triedTitle")}</p>

@@ -1,0 +1,12 @@
+/* A page's safety notices and signed addresses (PageSafety.tsx). */
+.page-safety { display: flex; flex-direction: column; gap: 6px; }
+.page-safety:empty { display: none; }
+.page-safety-text { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.page-safety-text .btn, .page-safety-link .btn, .page-safety-links > .btn { min-height: 36px; }
+.page-safety-toggle { align-self: flex-start; min-height: 36px; display: inline-flex; align-items: center; gap: 4px; }
+.page-safety-links { display: flex; flex-direction: column; gap: 6px; }
+.page-safety-links p { margin: 0; }
+.page-safety-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.page-safety-link { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
+.page-safety-link-text { min-width: 0; color: var(--text); font-size: 13px; }
+.artifact-content .page-safety { padding: 0 16px; }

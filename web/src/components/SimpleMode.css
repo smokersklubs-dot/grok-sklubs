@@ -2,3 +2,5 @@
 .app-settings-nav .settings-simple { width: auto; flex: none; gap: 8px; padding: 6px 8px; font-size: 13.5px; color: var(--text); cursor: pointer; }
 .app-settings-nav .settings-simple input { margin: 0; }
 @media (max-width: 720px) { .app-settings-nav .settings-simple { padding: 4px 6px; font-size: 13px; white-space: nowrap; } }
+/* « Mode Simple » for the whole interface (lib/simplemode.ts): the advanced bits marked .adv-only step aside. */
+html[data-simple="1"] .adv-only { display: none !important; }

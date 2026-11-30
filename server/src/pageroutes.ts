@@ -2,11 +2,16 @@ import type { Context, Hono } from "hono"; import { tr } from "./i18n.js";
 import { getCookie } from "hono/cookie";
 import { SESSION_COOKIE, userForToken } from "./auth.js";
 import { emit } from "./bus.js";
-import { computerKind, readLibraryFile, saveFile } from "./computer.js";
+import { computerKind, saveFile } from "./computer.js";
 import { config } from "./config.js";
 import { RateWindow } from "./hardening.js";
-import { cleanFileName, contentTypeOf, pageFiles, pageHeaders, pageVersions, signPage, verifySigned } from "./pagefiles.js";
+import { cleanFileName, contentTypeOf, pageFiles, pageHeaders, pageLinks, pageVersions, signPage, verifySigned } from "./pagefiles.js";
+import { currentHtml, libraryChanged, makeVersionFromLibrary } from "./pagestore.js";
+import { legacyPages } from "./pagelegacy.js";
+import { onPagesHost, pageFrameAncestors, pageFrameOptions, pagesBase, pagesOrigin, toAppHost, toPagesHost } from "./pagesorigin.js";
+import { registerRuntimeLibs } from "./runtimelibs.js";
 import { registerVideoStudio } from "./videostudio.js";
+import { registerReactArtifactRoutes } from "./reactartifact-routes.js";
 import { exportArtifact } from "./artifact-export.js";
 import { audit, pages, randomToken, type UserRecord } from "./store.js";
 import { q } from "./db.js";
@@ -18,12 +23,19 @@ import { PAGE_COMMENT_PARAM, withCommentLayer } from "./clientshared/pagecomment
  * Public side (no /api, no session needed except for a private page's owner):
  *   GET /p/:token                  the page; with files, a redirect to /p/:token/ (link) or to its signed address (private)
  *   GET /p/:token/<file>           a file of a "link" page
- *   GET /p/:token/s/:sig/[<file>]  a private page and its files under a signed address (12 hours)
+ *   GET /p/:token/s/:sig/[<file>]  a private page and its files under a signed address (2 hours, pagefiles.ts)
+ *   GET /p/:token/v/:id/:sig/…     a version's preview under a signed address (2 hours)
+ *   GET /runtime/<lib>@<v>/<file>  Sklubot's own libraries for pages (runtimelibs.ts)
+ * With PAGES_ORIGIN (pagesorigin.ts) these are served on the pages host only; on the app's host they redirect there.
+ * The HTML served is the latest stored version (pagestore.ts), never the bot's library copy.
  * Owner side (signed in; only their own pages):
- *   GET  /pages/:token/versions               the history
+ *   GET  /pages/:token/versions               the history (and whether the library copy differs, legacy policy)
  *   GET  /pages/:token/versions/:id/view      a version's HTML, under the same sandbox (preview)
  *   POST /pages/:token/versions/:id/restore   puts that version back (a new version is kept)
  *   POST /pages/:token/rotate                 a new address: the old link stops working at once
+ *   POST /pages/:token/library-version        the library copy, changed outside the workshop, becomes a new version (S1)
+ *   POST /pages/:token/strict                 a legacy page gets the strict policy (S3, pagelegacy.ts)
+ *   GET  /pages/:token/links                  its signed addresses still valid; POST …/links/:id/revoke revokes one (S4)
  */
 type PageRow = NonNullable<ReturnType<typeof pages.byToken>>;
 const NOT_SHARED = "This page is no longer shared.";
@@ -39,45 +51,52 @@ export function revisionTarget(userId: string, botId: string, token: string) {
   const name = artifactName(page);
   const instruction = /^artifact-video-[a-f0-9-]{36}$/.test(name)
     ? `Edit video project ${name} from version ${version.id}. Read studio.json and use video_studio_update. For an advanced render consult production.md.`
-    : `Revise the open artifact ${name}. Read its saved source and update the same files and address.`;
+    : pageFiles.get(page.botId, page.path, "artifact-project.json") !== null
+      ? `Revise React artifact ${name} from version ${version.id}. Read its files with artifact_react_source, then compile the complete updated project with artifact_react_update and expectedVersionId. Preserve its existing address and unchanged source files.`
+      : `Revise the open artifact ${name} from version ${version.id}. Read its saved source (page_source), then change only the files concerned in one artifact_update call with version ${version.id}; files you do not list stay as they are, at the same address.`;
   return { version: version.id, instruction };
 }
 function documentHeaders(page: PageRow, directory: string) {
-  if (!isArtifact(page)) return pageHeaders();
-  const assets = new URL(directory, config.publicUrl).href;
+  if (!isArtifact(page)) return pageHeaders({}, { legacy: !!legacyPages.get(page.botId, page.path) });
+  const assets = new URL(directory, pagesBase()).href;
+  const runtime = `${pagesBase()}/runtime/`; // Sklubot's own libraries (runtimelibs.ts), never a CDN
   return pageHeaders({ "content-security-policy": [
-    "sandbox allow-scripts allow-forms", "default-src 'none'", `script-src 'unsafe-inline' ${assets}`,
+    "sandbox allow-scripts allow-forms", "default-src 'none'", `script-src 'unsafe-inline' ${assets} ${runtime}`,
     `style-src 'unsafe-inline' ${assets}`, `img-src data: blob: ${assets}`,
     `font-src data: ${assets}`, `connect-src ${assets}`, `media-src data: blob: ${assets}`,
-    "form-action 'none'", "base-uri 'none'", "frame-ancestors 'self'",
+    "form-action 'none'", "base-uri 'none'", `frame-ancestors ${pageFrameAncestors()}`,
   ].join("; ") });
 }
 // L140: the chat's preview asks for the comment layer (clientshared/pagecomment.ts); the page keeps its sandbox and CSP.
 const commenting = (c: Context) => c.req.query(PAGE_COMMENT_PARAM) === "1";
 const html = (c: Context, page: PageRow, raw: string, body = withWebglFallback(raw, pageFiles.list(page.botId, page.path))) => // L157: visitors without WebGL get a clear message (pagewebgl.ts)
-  c.body(commenting(c) ? withCommentLayer(body) : body, 200, { ...documentHeaders(page, c.req.path.endsWith("/") ? c.req.path : `${c.req.path}/`), "content-type": "text/html; charset=utf-8", "x-frame-options": "SAMEORIGIN", "cache-control": page.visibility === "private" ? "private, no-store" : "no-cache" });
+  c.body(commenting(c) ? withCommentLayer(body) : body, 200, { ...documentHeaders(page, c.req.path.endsWith("/") ? c.req.path : `${c.req.path}/`), "content-type": "text/html; charset=utf-8", ...pageFrameOptions(), "cache-control": page.visibility === "private" ? "private, no-store" : "no-cache" });
 
-function readHtml(page: PageRow): string | null {
-  // Read through the library guard: a page file the bot replaced with a link is refused, never served.
-  try { return readLibraryFile(page.botId, page.path).toString("utf8"); } catch { return null; }
-}
+// S1: the stored version, never the library copy a program of the bot's computer could rewrite (pagestore.ts).
+const readHtml = (page: PageRow): string | null => currentHtml(page);
 function serveFile(c: Context, page: PageRow, rest: string) {
   const file = cleanFileName(rest);
   const content = file ? pageFiles.get(page.botId, page.path, file) : null;
   if (content === null) return c.text("Not found.", 404, pageHeaders());
   // CORS *: the page's own fetch() comes from its opaque (sandboxed) origin; these files are as visible as the page.
-  return c.body(content, 200, { ...documentHeaders(page, c.req.path.slice(0, -rest.length)), "content-type": contentTypeOf(file!), "access-control-allow-origin": "*", "x-frame-options": "SAMEORIGIN", "cache-control": page.visibility === "private" ? "private, no-store" : "no-cache" });
+  return c.body(content, 200, { ...documentHeaders(page, c.req.path.slice(0, -rest.length)), "content-type": contentTypeOf(file!), "access-control-allow-origin": "*", ...pageFrameOptions(), "cache-control": page.visibility === "private" ? "private, no-store" : "no-cache" });
 }
 
 export function registerPageSite(site: Hono<any>) {
+  registerRuntimeLibs(site);
+  // S2: with PAGES_ORIGIN, pages live on the pages host; the app's host only sends visitors there.
+  const away = (c: Context) => !!pagesOrigin() && !onPagesHost(c);
   const top = (c: Context, slash: boolean) => {
     const page = pages.byToken(c.req.param("token")!, config.publicUrl);
     if (!page) return c.text(NOT_SHARED, 404, pageHeaders());
+    // The pages host never sees the session cookie: a private page's owner is recognised on the app's host.
+    if (page.visibility === "private" && onPagesHost(c)) return c.redirect(toAppHost(c), 302);
+    if (away(c) && page.visibility !== "private") return c.redirect(toPagesHost(c), 302);
     // A private page is only for its owner, signed in to this Sklubot (the session cookie); anyone else gets a 404.
     if (page.visibility === "private" && !owns(c, page)) return c.text("This page is private. Sign in to Sklubot as its owner to open it.", 404, { "cache-control": "no-store", "x-robots-tag": "noindex" });
     const hasFiles = pageFiles.names(page.botId, page.path).length > 0;
     const keep = commenting(c) ? `?${PAGE_COMMENT_PARAM}=1` : "";
-    if (hasFiles && page.visibility === "private") return c.redirect(`/p/${page.token}/s/${signPage(page.token)}/${keep}`, 302);
+    if ((hasFiles || away(c)) && page.visibility === "private") return c.redirect(`${away(c) ? pagesOrigin() : ""}/p/${page.token}/s/${signPage(page.token, undefined, page.userId)}/${keep}`, 302);
     if (hasFiles && !slash) return c.redirect(`/p/${page.token}/${keep}`, 302);
     const body = readHtml(page);
     return body === null ? c.text(NOT_SHARED, 404, pageHeaders()) : html(c, page, body);
@@ -85,6 +104,7 @@ export function registerPageSite(site: Hono<any>) {
   site.get("/p/:token", (c) => top(c, false));
   site.get("/p/:token/", (c) => top(c, true));
   site.get("/p/:token/v/:id/:sig/*", (c) => {
+    if (away(c)) return c.redirect(toPagesHost(c), 302);
     const { token, id, sig } = c.req.param();
     const page = pages.byToken(token, config.publicUrl);
     if (!page || !verifySigned(`version:${token}:${id}`, sig)) return c.text(NOT_SHARED, 404, pageHeaders());
@@ -96,10 +116,11 @@ export function registerPageSite(site: Hono<any>) {
     if (rest && !file) return c.text("Not found.", 404, pageHeaders());
     return c.body(file ? file.content : snapshot.html, 200, {
       ...documentHeaders(page, dir), "content-type": file ? contentTypeOf(file.file) : "text/html; charset=utf-8",
-      "x-frame-options": "SAMEORIGIN", "cache-control": "private, no-store", ...(file ? { "access-control-allow-origin": "*" } : {}),
+      ...pageFrameOptions(), "cache-control": "private, no-store", ...(file ? { "access-control-allow-origin": "*" } : {}),
     });
   });
   site.get("/p/:token/s/:sig/*", (c) => {
+    if (away(c)) return c.redirect(toPagesHost(c), 302);
     const page = pages.byToken(c.req.param("token")!, config.publicUrl);
     if (!page || !verifySigned(page.token, c.req.param("sig")!)) return c.text("This address has expired. Open the page again from Sklubot.", 404, pageHeaders());
     const rest = decodeURIComponent(c.req.path.split("/").slice(5).join("/"));
@@ -107,6 +128,7 @@ export function registerPageSite(site: Hono<any>) {
     return serveFile(c, page, rest);
   });
   site.get("/p/:token/*", (c) => {
+    if (away(c)) return c.redirect(toPagesHost(c), 302);
     const page = pages.byToken(c.req.param("token")!, config.publicUrl);
     if (!page || page.visibility === "private") return c.text("Not found.", 404, pageHeaders());
     let rest = "";
@@ -118,6 +140,7 @@ export function registerPageSite(site: Hono<any>) {
 const restores = new RateWindow(30, 60_000);
 export function registerPageApi(api: Hono<any>) {
   registerVideoStudio(api);
+  registerReactArtifactRoutes(api);
   const mine = (c: Context): PageRow | null => {
     const user = c.get("user") as UserRecord;
     const page = pages.byToken(c.req.param("token")!, config.publicUrl);
@@ -126,7 +149,7 @@ export function registerPageApi(api: Hono<any>) {
   const loc = (c: Context) => (c.get("user") as UserRecord).locale;
   const gone = (c: Context) => c.json({ error: tr(loc(c), "That page does not exist.") }, 404);
 
-  const versionUrl = (token: string, id: number) => `/p/${token}/v/${id}/${signPage(`version:${token}:${id}`)}/`;
+  const versionUrl = (page: PageRow, id: number) => `${pagesOrigin()}/p/${page.token}/v/${id}/${signPage(`version:${page.token}:${id}`, undefined, page.userId)}/`;
   api.get("/pages/:token/export", (c) => {
     const page = mine(c);
     if (!page) return gone(c);
@@ -134,21 +157,23 @@ export function registerPageApi(api: Hono<any>) {
     const snapshot = id === undefined ? { html: readHtml(page), files: pageFiles.list(page.botId, page.path) }
       : pageVersions.get(page.botId, page.path, Number(id));
     if (snapshot?.html == null) return gone(c);
-    return exportArtifact(artifactName(page).replace(/[^\w-]/g, "-"), snapshot.html, snapshot.files);
+    return exportArtifact(artifactName(page).replace(/[^\w-]/g, "-"), snapshot.html, snapshot.files, c.req.query("format") === "zip" ? "zip" : "tar");
   });
   api.get("/pages/:token/versions", (c) => {
     const page = mine(c);
     if (!page) return gone(c);
-    const versions = pageVersions.list(page.botId, page.path).map((v) => ({ ...v, preview: versionUrl(page.token, v.id) }));
+    currentHtml(page); // a page from before versions gets its first one (pagestore.ts)
+    const versions = pageVersions.list(page.botId, page.path).map((v) => ({ ...v, preview: versionUrl(page, v.id) }));
     c.header("Cache-Control", "private, no-store");
-    return c.json({ name: artifactName(page), botId: page.botId, title: page.title, studioMp4: computerKind() === "linux", versions, files: pageFiles.names(page.botId, page.path) });
+    return c.json({ name: artifactName(page), botId: page.botId, title: page.title, studioMp4: computerKind() === "linux", versions, files: pageFiles.names(page.botId, page.path),
+      artifact: isArtifact(page), library: libraryChanged(page), legacy: legacyPages.get(page.botId, page.path) });
   });
   api.get("/pages/:token/versions/:id/view", (c) => {
     const page = mine(c);
     const v = page ? pageVersions.get(page.botId, page.path, Number(c.req.param("id"))) : null;
     if (!page || !v) return gone(c);
-    if (v.files.length || isArtifact(page)) return c.redirect(versionUrl(page.token, Number(c.req.param("id"))), 302);
-    return c.body(v.html, 200, pageHeaders({ "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", "x-frame-options": "SAMEORIGIN" }));
+    if (v.files.length || isArtifact(page) || pagesOrigin()) return c.redirect(versionUrl(page, Number(c.req.param("id"))), 302);
+    return c.body(v.html, 200, pageHeaders({ "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", "x-frame-options": "SAMEORIGIN" }, { legacy: !!legacyPages.get(page.botId, page.path) }));
   });
   api.post("/pages/:token/versions/:id/restore", (c) => {
     const user = c.get("user") as UserRecord;
@@ -159,10 +184,47 @@ export function registerPageApi(api: Hono<any>) {
     const n = pageVersions.list(page.botId, page.path).find((x) => x.id === Number(c.req.param("id")))?.n ?? 0;
     saveFile(page.botId, page.path, v.html);
     pageFiles.replace(page.botId, page.path, v.files);
-    pageVersions.record(user.id, page.botId, page.path, v.html, `restored version ${n}`);
+    pageVersions.record(user.id, page.botId, page.path, v.html, `restored version ${n}`, "owner");
     audit(user.id, "account", `Page ${page.title}: version ${n} restored`, page.botId);
     emit(user.id, { type: "pages", token: page.token });
     return c.json({ ok: true });
+  });
+  // S1: the library copy, changed by a program of the bot's computer, becomes a version only by the owner's gesture.
+  api.post("/pages/:token/library-version", (c) => {
+    const user = c.get("user") as UserRecord;
+    const page = mine(c);
+    if (!page) return gone(c);
+    if (!makeVersionFromLibrary(page)) return c.json({ error: tr(loc(c), "The copy in the bot's files is the same as the page, or it is gone.") }, 409);
+    audit(user.id, "account", `Page ${page.title}: the copy changed in the bot's files became a new version`, page.botId);
+    emit(user.id, { type: "pages", token: page.token });
+    return c.json({ ok: true });
+  });
+  // S3: a legacy page (outside scripts or pictures) gets the strict policy, once its owner says so.
+  api.post("/pages/:token/strict", (c) => {
+    const user = c.get("user") as UserRecord;
+    const page = mine(c);
+    if (!page) return gone(c);
+    if (legacyPages.clear(page.botId, page.path)) audit(user.id, "account", `Page ${page.title}: strict rules applied (no outside scripts or pictures)`, page.botId);
+    emit(user.id, { type: "pages", token: page.token });
+    return c.json({ ok: true });
+  });
+  // S4: the signed addresses handed out for this page, each revocable on its own ("all" revokes every one).
+  api.get("/pages/:token/links", (c) => {
+    const page = mine(c);
+    if (!page) return gone(c);
+    c.header("Cache-Control", "private, no-store");
+    return c.json({ links: pageLinks.active(page.token) });
+  });
+  api.post("/pages/:token/links/:id/revoke", (c) => {
+    const user = c.get("user") as UserRecord;
+    const page = mine(c);
+    const id = c.req.param("id") ?? "";
+    if (!page || !/^([a-f0-9]{32}|all)$/.test(id)) return gone(c);
+    const n = pageLinks.revoke(page.token, id);
+    if (!n && id !== "all") return c.json({ error: tr(loc(c), "That address does not exist or no longer works.") }, 404);
+    audit(user.id, "account", `Page ${page.title}: ${n} signed address${n > 1 ? "es" : ""} revoked`, page.botId);
+    emit(user.id, { type: "pages", token: page.token });
+    return c.json({ ok: true, revoked: n });
   });
   api.post("/pages/:token/rotate", (c) => {
     const user = c.get("user") as UserRecord;

@@ -68,7 +68,7 @@ export const researchTool: BuiltinTool = {
   spec: {
     name: "deep_research_start",
     description:
-      "Start a durable evidence report only when the user asks for an in-depth investigation. Plan precise distinct questions; use direct primary source URLs when known. Set window when the user asks about a period (\"ce mois-ci\" = month): older sources are set aside. Add free sources when they fit: hn (tech, startups), polymarket (forecasts, elections, events: shown as bettors' odds, never facts), reddit and youtube (what people say; read-only through Agent Reach), openalex (scholarly works of every field) and pubmed (medicine and life sciences). Progress and final evidence are saved in this conversation and Research panel.",
+      "Start a durable evidence report only when the user asks for an in-depth investigation. Plan precise distinct questions; use direct primary source URLs when known. Set window when the user asks about a period (\"ce mois-ci\" = month): older sources are set aside. Add free sources when they fit: hn (tech, startups), polymarket (forecasts, elections, events: shown as bettors' odds, never facts), reddit and youtube (what people say: the top comments of the best threads and the transcripts of the best videos are read; read-only), openalex (scholarly works of every field) and pubmed (medicine and life sciences). Progress and final evidence are saved in this conversation and Research panel.",
     inputSchema: {
       type: "object",
       properties: {
@@ -77,6 +77,7 @@ export const researchTool: BuiltinTool = {
         seeds: { type: "array", items: { type: "string" } },
         window: { type: "string", enum: ["any", "week", "month", "year"], description: "Only sources published in this period" },
         sources: { type: "array", items: { type: "string", enum: ["hn", "polymarket", "reddit", "youtube", "openalex", "pubmed"] } },
+        mode: { type: "string", enum: ["normal", "trending"], description: "trending: « what is rising right now » about the subject — the past week by default, ranked by how fast people pick it up (Hacker News, Reddit and YouTube when no source is given)" },
       },
       required: ["subject", "plan"],
     },
@@ -95,7 +96,7 @@ export const researchTool: BuiltinTool = {
       );
       if (!message) throw Error("Demande de recherche introuvable dans la discussion.");
       const key = createHash("sha256")
-        .update(JSON.stringify([c.thread ?? 0, message.seq, a.subject, a.plan, a.seeds ?? [], ...(a.window || a.sources ? [a.window ?? null, a.sources ?? []] : [])]))
+        .update(JSON.stringify([c.thread ?? 0, message.seq, a.subject, a.plan, a.seeds ?? [], ...(a.window || a.sources ? [a.window ?? null, a.sources ?? []] : []), ...(a.mode === "trending" ? ["trending"] : [])]))
         .digest("hex");
       const job = createReport(
         c.bot,
@@ -104,7 +105,7 @@ export const researchTool: BuiltinTool = {
           plan: a.plan,
           seeds: a.seeds,
           window: a.window,
-          extras: a.sources,
+          extras: a.sources, mode: a.mode === "trending" ? "trending" : undefined,
           discover: true,
           model: true,
           locale: c.user.locale,

@@ -49,7 +49,7 @@ Le bot peut montrer dans la discussion des chiffres clés, un tableau, un graphi
 
 ## Une boîte mail existante (IMAP)
 
-Serveur IMAP (port 993, connexion chiffrée), identifiant, mot de passe (un **mot de passe d'application** si ton fournisseur en propose). Le bot relève la boîte toutes les quelques minutes, **en lecture seule** : rien n'est marqué comme lu, déplacé ni supprimé. Il commence au dernier message : l'historique n'est jamais relu.
+Choisis ton **fournisseur** (Gmail, Outlook.com, iCloud, Yahoo, Free, GMX, Fastmail, Zoho) : le serveur et le port se remplissent seuls, d'après la page d'aide officielle de chacun (lien sous la liste) — ou choisis « Autre » et tape-les. Serveur IMAP (port 993, connexion chiffrée), identifiant, mot de passe (un **mot de passe d'application** si ton fournisseur en propose). Le bot relève la boîte toutes les quelques minutes, **en lecture seule** : rien n'est marqué comme lu, déplacé ni supprimé. Il commence au dernier message : l'historique n'est jamais relu.
 
 - Les e-mails des **expéditeurs autorisés** arrivent dans la discussion du bot (une carte), comme sur l'adresse du bot.
 - Les autres sont **retenus** : « Accepter cet expéditeur » l'ajoute à la liste et relâche ses e-mails.
@@ -63,3 +63,14 @@ Les jetons et le mot de passe sont gardés chiffrés (clé de données du serveu
 ## Telegram : envoi vérifié et lien vers la carte (23/11/2026)
 
 Chaque message envoyé sur Telegram est vérifié. Si Telegram demande d'attendre ou ne répond pas, Sklubot réessaie (3 essais). Si ça échoue quand même (par exemple si tu as bloqué le bot), un avis apparaît dans la discussion web : rien n'est perdu, la réponse y est. Quand le bot attend ta réponse, le message Telegram finit par « Ouvrir la carte : … » pour aller tout de suite à la bonne discussion dans l'appli.
+
+## Mise en forme, réponse en direct, signes d'état, « Renvoyer » (29/11/2026)
+
+- **Mise en forme** : une réponse écrite en Markdown arrive mise en forme. Sur Telegram, le gras, l'italique, les titres, les listes, les liens, le code et les citations passent en HTML (`parse_mode` « HTML » de l'API Bot) ; si Telegram refuse la mise en forme, le même texte part en clair, sans les `**` ni les `#` : la réponse n'est jamais perdue. Sur Slack, le Markdown devient le format de Slack (*gras*, _italique_, `<lien|texte>`). Discord lit déjà le Markdown tel quel.
+- **Images** : une image écrite dans la réponse (`![légende](https://…)`) part comme une vraie image (photo sur Telegram, bloc image sur Slack, image intégrée sur Discord). Seules les adresses publiques sont envoyées ainsi ; une image de la bibliothèque du bot reste une pièce jointe.
+- **Réponse en direct sur Telegram** : quand tu écris au bot depuis Telegram, sa réponse s'affiche pendant qu'il l'écrit, dans un seul message mis à jour au plus toutes les 1,5 seconde, puis ce message devient la réponse finale mise en forme. Une réponse courte arrive d'un bloc, comme avant.
+- **Sujets de forum** : dans un super-groupe Telegram en mode forum, le bot répond dans le sujet où on l'a appelé.
+- **Contacts et positions** : un contact ou une position partagés sur Telegram arrivent au bot comme un message (« 📇 Contact partagé : … », « 📍 Position partagée : … » avec un lien vers la carte).
+- **Signes d'état** sur ton message (Telegram, Slack, Discord) : 👀 dès qu'il est reçu, puis 👌 / ✅ fini, 💔 / ❌ raté, 😴 / ⏹ arrêté. Une question ou un accord en attente laisse 👀.
+- **« Renvoyer »** : si une réponse ne part pas (après les essais automatiques), un avis dans la discussion de l'appli garde les morceaux non livrés avec le bouton « Renvoyer » ; il renvoie exactement ceux-là, dans la même conversation. Un deuxième échec vers la même conversation s'ajoute au même avis.
+- **Slack « Tester la connexion »** (Réglages du bot → Canaux → Slack) : vérifie les deux jetons et dit en clair quelle autorisation manque (par exemple `reactions:write`, pour les signes d'état) et où l'ajouter.

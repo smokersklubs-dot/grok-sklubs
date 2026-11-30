@@ -382,6 +382,7 @@ test("subscription tools: only for their own account — never started by a work
   const inv = (await owner("POST", `/workspaces/${ws}/invites`, { email: "free@example.com", role: "member" })).json.invite;
   assert.equal((await free("POST", "/invites/accept", { token: new URL(inv.link).searchParams.get("invite") })).status, 200);
   assert.equal((await owner("PUT", `/bots/${ob}/share`, { workspaceId: ws, access: "all" })).status, 200);
+  assert.equal((await owner("PUT", `/bots/${ob}/member-chats`, { mode: "shared" })).status, 200); // one shared thread, so the owner reads the notice
   const before = (await rowsOf(owner, ob)).length;
   assert.equal((await free("POST", `/bots/${ob}/messages`, { text: "use your subscription" })).status, 200);
   const rows = await until(async () => { const all = await rowsOf(owner, ob); return planNotice(all.slice(before)) ? all.slice(before) : null; }, "the engines notice");

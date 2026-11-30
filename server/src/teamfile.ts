@@ -17,6 +17,7 @@ import {
 } from "./shared.js";
 import { withScan } from "./skillscan.js";
 import { audit, bots, cleanCharacter, clip, now, rows, sections, settings, skills, type BotRecord, type UserRecord } from "./store.js";
+import { IMPORTED_BOT_AUTONOMY } from "./botdefaults.js";
 import { q } from "./db.js";
 
 /**
@@ -594,7 +595,7 @@ export function commitTeamFile(user: UserRecord, previewId: string, choices: Tea
       // Careful autonomy, the account's default model (""), the default tools: nothing in a file hands out trust,
       // a model or a permission. The look is only a look.
       const bot = bots.create(user.id, {
-        name, description: b.role, instructions, autonomy: "careful", model: "", mode: "teammate",
+        name, description: b.role, instructions, autonomy: IMPORTED_BOT_AUTONOMY, model: "", mode: "teammate",
         ...(b.look.shape ? { shape: b.look.shape } : {}), ...(b.look.color ? { color: b.look.color } : {}), character: b.look.character,
       });
       if (report.section) bots.patch(bot.id, { sectionId: report.section.id });

@@ -30,7 +30,7 @@ export const TOOL_SEARCH_MIN = 30;
 export const CORE_TOOLS = new Set([
   TOOL_SEARCH, RUN_STEPS, "web_fetch", "search_web", "shell_run", "file_save", "file_send", "file_change", "memory_save", "memory_search",
   "skill_read", "guide_read", "ask_user", "message_react", "progress_update", "bot_message", "routine_create", "task_add", "conversation_search",
-  "connector_request", "stay_quiet", "browser_open", "screen_view", "screen_click", "screen_type", "screen_key", "screen_scroll", "artifact_create",
+  "connector_request", "stay_quiet", "browser_open", "screen_view", "screen_click", "screen_type", "screen_key", "screen_scroll", "artifact_create", "artifact_react_create",
 ]);
 
 const off = () => /^(0|off|false|no)$/i.test(process.env.TOOL_SEARCH ?? "");

@@ -38,6 +38,7 @@ import { db, q } from "./db.js";
 import { guardedFetch } from "./net.js";
 import type { Locale } from "./shared.js";
 import { audit, bots, now, sha256, users, type UserRecord } from "./store.js";
+import { NEW_BOT_AUTONOMY } from "./botdefaults.js";
 import { invites } from "./workspaces.js";
 import type { SecondStep } from "./twofactor.js";
 import { accountOpened, markVerified, publicSignupChecks } from "./publicsignup.js";
@@ -320,7 +321,7 @@ function resolveAccount(c: Context, deps: GoogleDeps, flow: Flow, claims: Google
   accountOpened(user, { first: firstAccount, verified: true });
   const first = deps.firstBotIdentity(flow.locale);
   bots.create(user.id, {
-    name: first.name, label: first.label, primary: true, shape: "pebble", color: "indigo",
+    name: first.name, label: first.label, primary: true, shape: "pebble", color: "indigo", autonomy: NEW_BOT_AUTONOMY,
     description: tr(flow.locale, "Your main point of contact. Keeps track of what is open, checks in when something needs you, and coordinates the other bots."),
   });
   linkIdentity(user.id, claims);

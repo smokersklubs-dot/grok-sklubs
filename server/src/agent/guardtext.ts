@@ -15,6 +15,7 @@ export const GUARD_FR: Record<string, string> = {
   "Routine “{name}”": "Routine « {name} »",
   "Routine “{name}”: running…": "Routine « {name} » : en cours…",
   "Routine “{name}”: {result}": "Routine « {name} » : {result}",
+  "Routine “{name}”: done — the result is kept in its thread, not posted.": "Routine « {name} » : faite — le résultat est gardé dans son fil, pas publié.",
   "Routine “{name}”: waiting for your approval — open the thread.": "Routine « {name} » : attend ton accord — ouvre le fil.",
   "Routine “{name}”: done, nothing to report.": "Routine « {name} » : faite, rien à signaler.",
   "Routine “{name}”: nothing new.": "Routine « {name} » : rien de neuf.",

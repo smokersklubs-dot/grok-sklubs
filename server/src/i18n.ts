@@ -1,10 +1,57 @@
-import type { Locale } from "./shared.js"; import { localizeVars, pickLocale } from "./lang/index.js"; import { SECURITY_FR } from "./securityi18n.js"; import { COMFORT_FR } from "./comforti18n.js"; import { TURN_FR } from "./turni18n.js"; import { COMFORT7_FR } from "./comfort7i18n.js"; import { WAVE7_FR } from "./wave7i18n.js"; import { LOOPPLUS_FR } from "./loopplusi18n.js"; import { MEDIA_FR } from "./mediai18n.js"; import { BOTCARE_FR } from "./botcarei18n.js"; import { FINISH_FR } from "./finishi18n.js"; import { MODELVOICE_FR } from "./modelvoicei18n.js"; import { COMPUTERSHARE_FR } from "./computersharei18n.js"; import { ANDROIDUSB_FR } from "./androidusbi18n.js"; import { PACE_FR } from "./pacei18n.js"; import { MEETINGBOT_FR } from "./meetingbot/i18n.js"; import { INLINE_FR } from "./inlinei18n.js";
+import type { Locale } from "./shared.js"; import { localizeVars, pickLocale } from "./lang/index.js"; import { SECURITY_FR } from "./securityi18n.js"; import { COMFORT_FR } from "./comforti18n.js"; import { BEHAVIOUR_FR } from "./behaviouri18n.js"; import { TURN_FR } from "./turni18n.js"; import { COMFORT7_FR } from "./comfort7i18n.js"; import { WAVE7_FR } from "./wave7i18n.js"; import { LOOPPLUS_FR } from "./loopplusi18n.js"; import { MEDIA_FR } from "./mediai18n.js"; import { BOTCARE_FR } from "./botcarei18n.js"; import { FINISH_FR } from "./finishi18n.js"; import { MODELVOICE_FR } from "./modelvoicei18n.js"; import { COMPUTERSHARE_FR } from "./computersharei18n.js"; import { ANDROIDUSB_FR } from "./androidusbi18n.js"; import { PACE_FR } from "./pacei18n.js"; import { MEETINGBOT_FR } from "./meetingbot/i18n.js"; import { INLINE_FR } from "./inlinei18n.js"; import { CHANNELS_FR } from "./channelsi18n.js"; import { CHATUI_FR } from "./chatuii18n.js"; import { MEMRESEARCH_FR } from "./memresearchi18n.js"; import { DESKTOP_FR } from "./desktopi18n.js"; import { PAGESAFETY_FR } from "./pagesi18n.js";
 
 /**
  * Texts the server itself writes into a chat (notices, event lines, step labels, approval titles).
  * English is the key; French is looked up here. Anything missing falls back to English.
  */
 const FR: Record<string, string> = {
+  "Private conversation of {name}": "Conversation privée de {name}",
+  "In hosted mode the operator updates the server.": "En mode hébergé, c'est l'opérateur qui met le serveur à jour.",
+  "Automatic updates are not set up on this server yet: see the instructions.": "Les mises à jour automatiques ne sont pas encore installées sur ce serveur : vois les instructions.",
+  "An update was already asked for: it starts within 2 minutes.": "Une mise à jour est déjà demandée : elle commence dans les 2 minutes.",
+  "Give the file's path in the bot's files.": "Indique le chemin du fichier dans les fichiers du bot.",
+  "That path is not allowed.": "Ce chemin n'est pas autorisé.",
+  "This file is too big to edit here (more than 1 MB). Download it instead.": "Ce fichier est trop gros pour être modifié ici (plus de 1 Mo). Télécharge-le plutôt.",
+  "This is not a text file: it can only be downloaded.": "Ce n'est pas un fichier texte : on peut seulement le télécharger.",
+  "This text is too long to save here (more than 1 MB).": "Ce texte est trop long pour être enregistré ici (plus de 1 Mo).",
+  "That name is a folder.": "Ce nom est un dossier.",
+  "This file changed since you opened it (the bot may have written to it). Reopen it to see the new version.": "Ce fichier a changé depuis que tu l'as ouvert (le bot a peut-être écrit dedans). Rouvre-le pour voir la nouvelle version.",
+  "That folder does not exist.": "Ce dossier n'existe pas.",
+  "That version does not exist.": "Cette version n'existe pas.",
+  "A folder cannot go inside itself.": "Un dossier ne peut pas aller dans lui-même.",
+  "Something already has that name there.": "Quelque chose porte déjà ce nom à cet endroit.",
+  "This folder is not empty: delete or move what is inside first.": "Ce dossier n'est pas vide : supprime ou déplace d'abord ce qu'il contient.",
+  "Only .zip, .tar, .tar.gz and .tgz archives can be extracted here.": "Seules les archives .zip, .tar, .tar.gz et .tgz peuvent être extraites ici.",
+  "This archive puts files outside its folder (« .. »): refused, nothing was extracted.": "Cette archive place des fichiers hors de son dossier (« .. ») : refusée, rien n'a été extrait.",
+  "This archive holds a link or a special file: refused, nothing was extracted.": "Cette archive contient un lien ou un fichier spécial : refusée, rien n'a été extrait.",
+  "This archive is protected by a password: it cannot be extracted here.": "Cette archive est protégée par un mot de passe : elle ne peut pas être extraite ici.",
+  "This zip file is damaged, or an entry is bigger than it says.": "Ce fichier zip est abîmé, ou un élément est plus gros qu'annoncé.",
+  "Confirm first.": "Confirme d'abord.",
+  "{app} asks you a question": "{app} te pose une question",
+  "That question does not exist.": "Cette question n'existe pas.",
+  "This question was already answered, or it expired.": "Cette question a déjà reçu une réponse, ou elle a expiré.",
+  "This app asks for a password or a secret: Sklubot does not send that. Refuse, then sign in to the app in Settings → Apps.": "Cette appli demande un mot de passe ou un secret : Sklubot n'envoie pas ça. Refuse, puis connecte l'appli dans Réglages → Applis.",
+  "Check the field « {field} ».": "Vérifie le champ « {field} ».",
+  "{bot} wants to write to {to}": "{bot} veut écrire à {to}",
+  "{bot} is a private bot: each message it sends to another bot waits for your yes.": "{bot} est un bot privé : chaque message qu'il envoie à un autre bot attend ton accord.",
+  "{to} is a private bot: each message another bot sends it waits for your yes.": "{to} est un bot privé : chaque message qu'un autre bot lui envoie attend ton accord.",
+  "Private bot": "Bot privé",
+  "Message: {message}": "Message : {message}",
+  "Round table: it is your turn ({n} of {total}). Read what the members before you said in the group, then give your own view in one room_post. Do not repeat them.": "Tour de table : c'est ton tour ({n} sur {total}). Lis ce que les membres avant toi ont dit dans le groupe, puis donne ton propre avis en un seul room_post. Ne les répète pas.",
+  "This QR code has expired or was already used. Show a new one in Sklubot (Settings → Security).": "Ce code QR a expiré ou a déjà servi. Affiches-en un nouveau dans Sklubot (Réglages → Sécurité).",
+  "That phone does not exist.": "Ce téléphone n'existe pas.",
+  "This is the device you are using now.": "C'est l'appareil que tu utilises en ce moment.",
+  "QR code": "code QR",
+  "Your Sklubot code: {code}": "Ton code Sklubot : {code}",
+  "It is to {what}. It works once, for 10 minutes.": "Il sert à {what}. Il marche une fois, pendant 10 minutes.",
+  "turn off the second factor before sensitive approvals": "couper la double vérification avant les approbations sensibles",
+  "approve an action of your bot that cannot be undone": "approuver une action de ton bot qu'on ne peut pas annuler",
+  "If you did not ask for it, do not give it to anyone, and change your password.": "Si tu ne l'as pas demandé, ne le donne à personne et change ton mot de passe.",
+  "E-mail codes are not on for this account (Settings → Security), or this server cannot send e-mails.": "Les codes par e-mail ne sont pas activés pour ce compte (Réglages → Sécurité), ou ce serveur ne peut pas envoyer d'e-mails.",
+  "This server cannot send e-mails yet (no SMTP account).": "Ce serveur ne peut pas encore envoyer d'e-mails (pas de compte SMTP).",
+  "Confirm your e-mail address first.": "Confirme d'abord ton adresse e-mail.",
+  "This is your only second factor for sensitive approvals. Turn that rule off first.": "C'est ta seule double vérification pour les approbations sensibles. Coupe d'abord cette règle.",
+  "Refused by the provider's filter": "Refusé par le filtre du fournisseur",
   // « Coordinateur d'échecs » (agent/failures.ts).
   "The AI service is not answering": "Le service d'IA ne répond pas", "Too many requests for now": "Trop de demandes pour l'instant",
   "The subscription is at its limit": "L'abonnement est à sa limite", "The account needs signing in again": "Le compte doit être reconnecté",
@@ -653,7 +700,7 @@ const FR: Record<string, string> = {
   "That request no longer exists.": "Cette demande n'existe plus.", // L91 codeboxroutes.ts
 };
 
-Object.assign(FR, { ...INLINE_FR, ...FR }, SECURITY_FR, COMFORT_FR, TURN_FR, COMFORT7_FR, WAVE7_FR, LOOPPLUS_FR, MEDIA_FR, FINISH_FR, BOTCARE_FR, MODELVOICE_FR, COMPUTERSHARE_FR, PACE_FR, MEETINGBOT_FR, ANDROIDUSB_FR); // Lot 1 security texts (securityi18n.ts); comfort batch (comforti18n.ts); turn control (turni18n.ts)
+Object.assign(FR, { ...INLINE_FR, ...FR }, BEHAVIOUR_FR, SECURITY_FR, COMFORT_FR, TURN_FR, COMFORT7_FR, WAVE7_FR, LOOPPLUS_FR, MEDIA_FR, FINISH_FR, BOTCARE_FR, MODELVOICE_FR, COMPUTERSHARE_FR, PACE_FR, MEETINGBOT_FR, ANDROIDUSB_FR, CHANNELS_FR, CHATUI_FR, DESKTOP_FR, MEMRESEARCH_FR, PAGESAFETY_FR); // Lot 1 security texts (securityi18n.ts); comfort batch (comforti18n.ts); turn control (turni18n.ts)
 export function tr(locale: Locale | string | undefined | null, english: string, vars: Record<string, string | number> = {}): string {
   return localizeVars(locale, english, FR, vars); // other languages: lang/<code>.ts (docs/LANGUES.md)
 }

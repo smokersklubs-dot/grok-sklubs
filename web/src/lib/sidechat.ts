@@ -13,7 +13,13 @@ export const SIDE_MIN_WIDTH = 1100;
 export const GRID_MIN_WIDTH = 1400;
 /** At most this many chats beside the main one (a 2×2 grid). */
 export const MAX_SIDE = 3;
-const ID = /^[\w-]{1,80}$/;
+/**
+ * A bot's id, or « botId~seq »: a second conversation of the same bot beside the first — the thread under message
+ * `seq`, which runs in its own lane (server agent/lanes.ts, convshareroutes.ts) — or « botId~new » before its first message.
+ */
+const ID = /^[\w-]{1,80}(?:~(?:\d{1,9}|new))?$/;
+export const parallelOf = (id: string): { botId: string; seq: number | null } | null => { const m = /^([\w-]{1,80})~(\d{1,9}|new)$/.exec(id); return m ? { botId: m[1], seq: m[2] === "new" ? null : Number(m[2]) } : null; };
+export const baseBotId = (id: string) => parallelOf(id)?.botId ?? id;
 
 /** What this device kept: a list of ids (an older version kept one id as a plain string). Anything else: none. */
 export function parseSaved(v: string | null): string[] {
@@ -60,7 +66,7 @@ export function sideBotId(side: string | null, mainId: string | null, exists: (i
 /** The bots shown beside now: still there, not the main one, one only under 1 400 px, none under 1 100 px. */
 export function sideBotIds(ids: string[], mainId: string | null, exists: (id: string) => boolean, width: number): string[] {
   if (width < SIDE_MIN_WIDTH) return [];
-  const list = ids.filter((id) => id !== mainId && exists(id));
+  const list = ids.filter((id) => id !== mainId && exists(baseBotId(id)));
   return list.slice(0, width < GRID_MIN_WIDTH ? 1 : MAX_SIDE);
 }
 

@@ -148,6 +148,8 @@ def frame_act(r, page, info):
             out({"info": i, "url": i["url"]})
         if props(me).get("disabled") not in (None, False, "false"):
             out({"error": "that element is disabled"})
+        if what == "click" and on(backend, UNSAFE_LINK):
+            out({"unsafeLink": on(backend, UNSAFE_LINK)})
         expect = r.get("expect")
         T[0] = page
         if what == "click" and isinstance(expect, dict):

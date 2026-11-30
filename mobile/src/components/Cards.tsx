@@ -535,6 +535,30 @@ function Mail({ card, bot }: { card: Of<"mail">; bot: Bot }) {
   );
 }
 
+/** MCP elicitation: an app asks the owner. A question without fields is answered here; a form is filled in the web app. */
+function Elicit({ card, bot }: { card: Of<"elicit">; bot: Bot }) {
+  const { c } = useTheme();
+  const t = useT();
+  const { busy, error, run } = useBusy();
+  const pending = card.status === "pending" && !bot.access;
+  return (
+    <Shell accent={pending ? c.warn : undefined}>
+      <Head icon="plug" title={t("elicit.title", { app: card.app })} sub={t(`elicit.status.${card.status}` as Key)} />
+      <Text style={{ color: c.text, fontSize: 15, lineHeight: 21 }}>{card.message}</Text>
+      {card.sensitive ? <Text style={{ color: c.danger, fontSize: 13 }}>{t("elicit.sensitive")}</Text> : card.fields.length > 0 && pending ? <Text style={{ color: c.text3, fontSize: 13 }}>{t("elicit.onWeb")}</Text> : null}
+      {pending ? (
+        <View style={styles.actions}>
+          <Button small variant="ghost" label={t("elicit.later")} busy={busy === "c"} disabled={!!busy} onPress={() => void run("c", () => post(cardReq.elicit(bot.id, card.elicitId, "cancel")))} />
+          <Spacer />
+          <Button small variant="ghost" label={t("elicit.decline")} busy={busy === "d"} disabled={!!busy} onPress={() => void run("d", () => post(cardReq.elicit(bot.id, card.elicitId, "decline")))} />
+          {!card.sensitive && card.fields.length === 0 ? <Button small label={t("elicit.send")} busy={busy === "a"} disabled={!!busy} onPress={() => void run("a", () => post(cardReq.elicit(bot.id, card.elicitId, "accept", {})))} /> : null}
+        </View>
+      ) : null}
+      <ErrorNote>{error}</ErrorNote>
+    </Shell>
+  );
+}
+
 /** DS-Bot item 8: a view card (chart, table, form…) as the plain text the server keeps for the phone; a form is answered in the web app. */
 function ViewText({ card, bot, seq }: { card: Of<"view">; bot: Bot; seq: number }) {
   const { c } = useTheme();
@@ -582,6 +606,7 @@ export function CardView({ card, bot, seq }: { card: Card; bot: Bot; seq: number
     case "view": return <ViewText card={card} bot={bot} seq={seq} />; // L184: « Épingler »
     case "trajectory": return <TrajectoryText card={card} />; // L158
     case "poll": return <PollCard card={card} />; // L184
+    case "elicit": return <Elicit card={card} bot={bot} />; // MCP elicitation
     default: return null;
   }
 }

@@ -7,6 +7,9 @@ import { readsImages, setReaderSource, withImageReading } from "./imagetext.js";
 
 export * from "./types.js";
 
+/** The provider id of « Mon service » (monservice.ts): model references "monservice:<model>". */
+export const MON_SERVICE = "monservice";
+
 const list = (env: string | undefined, fallback: string[]) =>
   env ? env.split(",").map((s) => s.trim()).filter(Boolean) : fallback;
 
@@ -19,6 +22,13 @@ const providers: LlmProvider[] = [
   new OpenAiCompatProvider({
     id: "openai", label: "OpenAI-compatible", baseUrl: process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1", apiKeyEnv: "OPENAI_API_KEY",
     models: list(process.env.OPENAI_MODELS, ["gpt-5"]), sendsEffort: false,
+  }),
+  // « Mon service » (monservice.ts): the owner's own OpenAI-compatible service, server-wide from .env. Off (and listed
+  // nowhere) unless MONSERVICE_BASE_URL, MONSERVICE_API_KEY and MONSERVICE_MODELS are all set.
+  new OpenAiCompatProvider({
+    id: MON_SERVICE, label: "Mon service", baseUrl: (process.env.MONSERVICE_BASE_URL ?? "").trim().replace(/\/+$/, ""), apiKeyEnv: "MONSERVICE_API_KEY",
+    models: list(process.env.MONSERVICE_MODELS, []), sendsEffort: false,
+    apiKey: () => { const k = process.env.MONSERVICE_API_KEY?.trim(); return k && /^https?:\/\//.test(process.env.MONSERVICE_BASE_URL ?? "") && list(process.env.MONSERVICE_MODELS, []).length ? k : null; },
   }),
   new DemoProvider(),
 ].map((p) => withTimeouts(p)); // every model call is cut when the provider goes silent (timeouts.ts)
@@ -40,8 +50,23 @@ let userProviderSource: (userId: string) => LlmProvider[] = () => [];
 export const setUserProviderSource = (fn: (userId: string) => LlmProvider[]) => { userProviderSource = fn; };
 export const userProvidersOf = (userId: string | null | undefined): LlmProvider[] => (userId ? userProviderSource(userId) : []);
 export const isUserProviderRef = (ref: string | null | undefined) => !!ref && ref.startsWith("up-");
+/**
+ * « Mon service » set up by the account itself (Settings → Models; monservice.ts): it answers "monservice:…" for that
+ * account before the server's own (.env), and is never looked up for another account.
+ */
+let monServiceSource: (userId: string) => LlmProvider | null = () => null;
+export const setMonServiceSource = (fn: (userId: string) => LlmProvider | null) => { monServiceSource = fn; };
+const ownMonService = (userId: string | null | undefined): LlmProvider | null => { const p = userId ? monServiceSource(userId) : null; return p?.available() && p.models.length ? p : null; };
+/** The server's providers as this account sees them in its pickers: its own « Mon service » in place of the server's. */
+export function providersFor(userId: string | null | undefined): LlmProvider[] {
+  const own = ownMonService(userId);
+  if (!own) return providers;
+  const view: LlmProvider = { id: MON_SERVICE, label: own.label, models: own.models, available: () => own.available(), runTurn: (r) => own.runTurn(r) };
+  return providers.map((p) => (p.id === MON_SERVICE ? view : p));
+}
 /** A user's own provider named by a reference ("up-…:model"), when it belongs to that user and is usable. */
 function userProviderFor(ref: string, userId: string | null | undefined): LlmProvider | null {
+  if (ref.startsWith(`${MON_SERVICE}:`)) return ownMonService(userId);
   const sep = ref.indexOf(":");
   if (sep <= 0 || !isUserProviderRef(ref)) return null;
   const p = userProvidersOf(userId).find((x) => x.id === ref.slice(0, sep));
@@ -116,6 +141,7 @@ export function defaultModelRef(): string {
 /** Whether a reference names a model of a provider that is set up here (unlike resolveModel, never falls back). */
 export function modelAvailable(ref: string, userId?: string | null): boolean {
   if (isUserProviderRef(ref)) return !!userProviderFor(ref, userId);
+  if (userProviderFor(ref, userId)) return true; // the account's own « Mon service »
   const sep = ref.indexOf(":");
   if (sep > 0) {
     const p = providers.find((x) => x.id === ref.slice(0, sep));

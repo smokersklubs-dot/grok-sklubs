@@ -9,6 +9,8 @@ import { useEffect, useMemo } from "react";
 import { Alert, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Icon } from "./src/components/Icon";
+import { ErrorBoundary } from "./src/components/ErrorBoundary";
+import { parseSignInLink } from "./src/lib/qrSignIn";
 import { t, useT } from "./src/i18n";
 import { ensurePermission, setBackgroundCheck } from "./src/notify";
 import { useLive } from "./src/live";
@@ -46,7 +48,7 @@ function MainTabs() {
   const openTasks = useStore((s) => s.tasks?.filter((x) => x.state === "needs_input").length ?? 0);
   const inbox = useInbox().items?.length ?? 0; // « À toi » (L139 on the phone)
   return (
-    <Tabs.Navigator screenOptions={{ headerShown: false, tabBarActiveTintColor: c.text, tabBarInactiveTintColor: c.text3, tabBarStyle: { backgroundColor: c.surface, borderTopColor: c.border }, tabBarLabelStyle: { fontSize: 12, fontWeight: "600" } }}>
+    <Tabs.Navigator screenLayout={({ children, route }) => <ErrorBoundary area={route.name}>{children}</ErrorBoundary>} screenOptions={{ headerShown: false, tabBarActiveTintColor: c.text, tabBarInactiveTintColor: c.text3, tabBarStyle: { backgroundColor: c.surface, borderTopColor: c.border }, tabBarLabelStyle: { fontSize: 12, fontWeight: "600" } }}>
       <Tabs.Screen name="Bots" component={BotsScreen} options={{ title: t("tabs.bots"), tabBarIcon: ({ color }) => <Icon name="bots" color={color} />, tabBarBadge: waiting || undefined, tabBarBadgeStyle: { backgroundColor: c.brand } }} />
       <Tabs.Screen name="Inbox" component={InboxScreen} options={{ title: t("tabs.inbox"), tabBarIcon: ({ color }) => <Icon name="hand" color={color} />, tabBarBadge: inbox || undefined, tabBarBadgeStyle: { backgroundColor: c.warn } }} />
       <Tabs.Screen name="Tasks" component={TasksScreen} options={{ title: t("tabs.tasks"), tabBarIcon: ({ color }) => <Icon name="tasks" color={color} />, tabBarBadge: openTasks || undefined, tabBarBadgeStyle: { backgroundColor: c.warn } }} />
@@ -61,11 +63,21 @@ function handleUrl(url: string | null) {
   const parsed = Linking.parse(url);
   if (parsed.scheme !== "sklubot") return;
   if (parsed.hostname === "relay") { openRelay(); return; }
+  // Platform item 2: the web app's « Connecter mon téléphone » QR code — asks before signing in to that server.
+  const qr = parseSignInLink(url);
+  if (qr) { askQrSignIn(qr.server, qr.code); return; }
   // L177: « Stop » on the iPhone Live Activity — opens the chat and asks before stopping (never stops on the tap alone).
   const stop = parseStopUrl(url);
   if (stop) { askStop(stop.botId, stop.thread); return; }
   const id = parsed.hostname === "bot" ? parsed.path?.split("/")[0] : null;
   if (id && navRef.isReady() && useStore.getState().bots[id]) navRef.navigate("Chat", { botId: id });
+}
+
+function askQrSignIn(server: string, code: string) {
+  Alert.alert(t("qr.askTitle"), t("qr.askBody", { server }), [
+    { text: t("common.cancel"), style: "cancel" },
+    { text: t("qr.askYes"), onPress: () => void useStore.getState().qrSignIn(server, code).then((r) => { if (!r.ok) Alert.alert(t("qr.failed"), t(r.reason === "expired" ? "qr.expired" : "qr.unreachable")); }) },
+  ]);
 }
 
 function askStop(botId: string, thread: number) {
@@ -141,10 +153,10 @@ export default function App() {
 
   if (boot === "loading") return <View style={{ flex: 1, backgroundColor: c.bg }} />;
   return (
-    <SafeAreaProvider>
+    <SafeAreaProvider><ErrorBoundary area="app">
       <StatusBar style={dark ? "light" : "dark"} />
       <NavigationContainer ref={navRef} theme={navTheme}>
-        <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: "slide_from_right" }}>
+        <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: "slide_from_right" }} screenLayout={({ children, route }) => <ErrorBoundary area={route.name}>{children}</ErrorBoundary>}>
           {boot === "server" ? <Stack.Screen name="Server" component={ServerScreen} /> :
             boot === "signedOut" ? <Stack.Screen name="SignIn" component={SignInScreen} /> : (
               <>
@@ -158,6 +170,6 @@ export default function App() {
             )}
         </Stack.Navigator>
       </NavigationContainer>
-    </SafeAreaProvider>
+    </ErrorBoundary></SafeAreaProvider>
   );
 }

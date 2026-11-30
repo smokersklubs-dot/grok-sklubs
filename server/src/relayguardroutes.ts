@@ -10,7 +10,7 @@ import { fileAccess } from "./fileaccess.js";
  * « Règles de sécurité » of one linked computer (Settings → Computers), registered after the session check:
  *   GET /relay/devices/:id/guard   the owner's rules (keep-out apps and folders, terminals allowed or not) and the
  *                                  built-in lists (apps always refused, protected shortcuts), read-only
- *   PUT /relay/devices/:id/guard   { keepApps?, keepFolders?, projectFolders?, allowTerminal?, commandTimeout?, filesOn? } — saved, then sent to the computer
+ *   PUT /relay/devices/:id/guard   { keepApps?, keepFolders?, projectFolders?, writeApps?, allowTerminal?, commandTimeout?, filesOn? } — saved, then sent to the computer
  * Only the account the computer is linked to; a phone has its own rules on the phone (404 here).
  */
 export function registerRelayGuardRoutes(api: Hono<any>) {
@@ -36,7 +36,7 @@ export function registerRelayGuardRoutes(api: Hono<any>) {
   api.put("/relay/devices/:id/guard", async (c) => {
     const { user, row } = device(c);
     const b = await body(c);
-    for (const k of ["keepApps", "keepFolders", "projectFolders"] as const) {
+    for (const k of ["keepApps", "keepFolders", "projectFolders", "writeApps"] as const) {
       if (b[k] !== undefined && (!Array.isArray(b[k]) || b[k].length > GUARD_LIMIT)) fail(400, tr(user.locale, "At most {n} entries.", { n: GUARD_LIMIT }));
     }
     if (b.allowTerminal !== undefined && typeof b.allowTerminal !== "boolean") fail(400, "allowTerminal must be true or false.");
@@ -47,7 +47,7 @@ export function registerRelayGuardRoutes(api: Hono<any>) {
       audit(user.id, "computer", tr(user.locale, b.filesOn ? "Access to your files on {device} turned on" : "Access to your files on {device} turned off", { device: labelOf(row) }));
     }
     const before = guards.get(user.id, row.id);
-    const after = guards.set(user.id, row.id, { keepApps: b.keepApps, keepFolders: b.keepFolders, projectFolders: b.projectFolders, allowTerminal: b.allowTerminal, commandTimeout: b.commandTimeout });
+    const after = guards.set(user.id, row.id, { keepApps: b.keepApps, keepFolders: b.keepFolders, projectFolders: b.projectFolders, writeApps: b.writeApps, allowTerminal: b.allowTerminal, commandTimeout: b.commandTimeout });
     const label = labelOf(row);
     if (before.allowTerminal !== after.allowTerminal) audit(user.id, "computer", tr(user.locale, after.allowTerminal ? "Commands allowed on {device}" : "Commands turned off on {device}", { device: label }));
     if (JSON.stringify([before.projectFolders, before.commandTimeout]) !== JSON.stringify([after.projectFolders, after.commandTimeout])) audit(user.id, "computer", tr(user.locale, "Project folders or command time changed on {device}", { device: label }));

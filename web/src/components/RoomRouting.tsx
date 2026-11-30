@@ -13,7 +13,7 @@ import { Menu, MenuItem, Toggle } from "./ui";
 import "./RoomRouting.css";
 
 /** The automatic mode first: it is the recommended one. */
-export const ROOM_RULE_IDS: RoomRule[] = ["auto", "lead", "mentions", "everyone"];
+export const ROOM_RULE_IDS: RoomRule[] = ["auto", "lead", "mentions", "everyone", "roundtable"];
 
 /** « Qui répond » (the rule, saved with the form) and the two switches (saved at once). */
 export function RoomWhoAnswers({ room, value, onChange }: { room: Bot; value: RoomRule; onChange: (v: RoomRule) => void }) {

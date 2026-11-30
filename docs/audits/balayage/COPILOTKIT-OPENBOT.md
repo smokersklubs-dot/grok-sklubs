@@ -127,6 +127,7 @@ Points des listes « Écarts » / « À faire » sans ligne de tableau :
 - « Qui peut demander à qui » entre bots → `agent/askrules.ts`, `web/src/components/TeamAskPolicy.tsx`
 - Voix temps réel en option (éteinte) → `voice/realtime.ts`, `realtimecall.ts` (test `voice-realtime`)
 - Essais ratés discrets (« nouvel essai n/N ») → `modelhealth.ts`, `agent/reliability.ts`
+- 29/11 chat et interface — l.210 « Demander au journal » : une question en mots, réponse tirée des lignes du journal seulement, citées par numéro, lecture seule (`server/src/journalask.ts`, `web/src/components/JournalWhy.tsx`). Test : `server/test/chat-interface.test.ts`.
 
 ## 4. Doutes
 
@@ -140,3 +141,10 @@ Points des listes « Écarts » / « À faire » sans ligne de tableau :
 - l.285 : l'appli mobile n'a pas été comparée écran par écran.
 - l.140 : pas de test dédié repéré pour `llm/toolsearch.ts`.
 - Les numéros de ligne cités peuvent bouger de quelques lignes.
+
+## Fait depuis ce balayage (29/11/2026, comportement et médias)
+
+- l.56 provenance d'un graphique → `show_view` champ `source`, sinon « de mémoire » (`agent/viewcard.ts`).
+- l.76 phrase « une demande adressée à X, c'est pour toi » en groupe → `agent/prompt.ts`.
+- l.121–122 proposition de compétence en tâche de fond et « Apprendre maintenant » (`/apprendre`) → `agent/skillpass.ts`.
+- l.146, l.308, l.309, l.312 consignes (connecter l'appli, « tous », « Peux-tu… ? », tableur) → bloc « Méthode » (`agent/conversationrules.ts`). Tests : `server/test/bot-behaviour.test.ts`.

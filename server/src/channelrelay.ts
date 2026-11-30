@@ -88,7 +88,7 @@ export function groupSaid(bot: BotRecord, channel: ContactChannel, m: GroupMessa
 }
 
 /** The owner's own message from a channel: their words, as in the app; the replies come back through `sink`. */
-export function ownerMessage(bot: BotRecord, channel: "slack" | "discord", raw: string, attachments: Attachment[], sink: Sink): { paused: boolean } {
+export function ownerMessage(bot: BotRecord, channel: "slack" | "discord", raw: string, attachments: Attachment[], sink: Sink): { paused: boolean; seq?: number } {
   const loc = users.localeOf(bot.userId);
   // A pasted secret is masked before it is stored or sent to a model; the card to save it waits in the web chat.
   const screened = screenSecrets(raw.trim(), loc);
@@ -99,7 +99,7 @@ export function ownerMessage(bot: BotRecord, channel: "slack" | "discord", raw: 
   ownerSaid(bot, channel, sink, row.seq);
   relayToHelpers(bot, text, runningThreads, isPaused); // L25: the owner's words from Slack / Discord reach a helper at work too (helperrelay.ts)
   submitUserMessage(bot, text, false, attachments);
-  return { paused: isPaused(bot) };
+  return { paused: isPaused(bot), seq: row.seq }; // seq: the row a channel's status signs follow (channelstatus.ts)
 }
 
 /**

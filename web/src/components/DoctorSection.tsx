@@ -33,6 +33,9 @@ export function DoctorSection() {
     } catch (e) { setError(errText(e)); } finally { setBusy(false); }
   };
   useEffect(() => { void run(); }, []);
+  // « Corriger »: only the safe, reversible fixes the server lists (doctorfix.ts); every other line keeps its step card.
+  const [safe, setSafe] = useState<string[]>([]);
+  useEffect(() => { api<{ safe: string[] }>("GET", "/doctor/fixes").then((r) => setSafe(r.safe), () => setSafe([])); }, []);
   const problems = report?.findings.filter((f) => f.severity !== "ok").length ?? 0;
   const copy = async () => {
     if (!report) return;
@@ -60,6 +63,7 @@ export function DoctorSection() {
                   <span className="doctor-title">{label(f.title)}</span>
                   {f.detail && <span className="doctor-detail">{label(f.detail)}</span>}
                   {f.remediation && <code className="doctor-fix">{f.remediation}</code>}
+                  {f.severity !== "ok" && safe.includes(f.checkId) && <FixButton checkId={f.checkId} onDone={() => void run()} />}
                   {f.severity !== "ok" && <GuideButton checkId={f.checkId} />}
                 </span>
                 <span className="doctor-scope muted">{t(f.scope === "install" ? "doctor.scope.install" : "doctor.scope.account")}</span>
@@ -86,4 +90,19 @@ function GuideButton({ checkId }: { checkId: string }) {
     } catch (e) { useStore.getState().showToast(errText(e)); } finally { setBusy(false); }
   };
   return <button type="button" className="btn btn-small doctor-guide" disabled={busy} onClick={() => void go()}><Icon name="tasks" size={13} /> {t(busy ? "common.working" : "guide.stepByStep")}</button>;
+}
+
+/** « Corriger » on a safe line (server doctorfix.ts): done at once, « Annuler » in the toast puts the old setting back. */
+function FixButton({ checkId, onDone }: { checkId: string; onDone: () => void }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    try {
+      const r = await api<{ before: number }>("POST", "/doctor/fix", { checkId });
+      onDone();
+      useStore.getState().showToast(t("doctorx.fixed"), { label: t("common.undo"), run: async () => { try { await api("POST", "/doctor/fix/undo", { checkId, before: r.before }); useStore.getState().showToast(t("doctorx.undone")); } catch (e) { useStore.getState().showToast(errText(e)); } onDone(); } });
+    } catch (e) { useStore.getState().showToast(errText(e)); } finally { setBusy(false); }
+  };
+  return <button type="button" className="btn btn-small btn-accent doctor-autofix" disabled={busy} title={t("doctorx.fixHint")} onClick={() => void go()}><Icon name="wrench" size={13} /> {t(busy ? "common.working" : "doctorx.fix")}</button>;
 }

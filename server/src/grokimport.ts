@@ -11,6 +11,7 @@ import {
 } from "./shared.js";
 import { withScan } from "./skillscan.js";
 import { audit, bots, clip, memories, now, rows, settings, skills, TeamFullError, type UserRecord } from "./store.js";
+import { IMPORTED_BOT_AUTONOMY } from "./botdefaults.js";
 import { q } from "./db.js";
 
 /**
@@ -406,7 +407,7 @@ export function commitGrokImport(user: UserRecord, previewId: string, choices: G
       const instructions = [src.instructions, src.personality ? tr(locale, "Personality and tone: {text}", { text: src.personality }) : ""].filter(Boolean).join("\n\n");
       // Careful autonomy, the account's default model (""), the default tools and character: nothing in a pasted text
       // can hand out trust, a model or a permission.
-      const bot = bots.create(user.id, { name, description: src.role, instructions, autonomy: "careful", model: "", mode: "personal" });
+      const bot = bots.create(user.id, { name, description: src.role, instructions, autonomy: IMPORTED_BOT_AUTONOMY, model: "", mode: "personal" });
       report.bots.push({ id: bot.id, name: bot.name });
 
       const skillNames = new Set<string>();

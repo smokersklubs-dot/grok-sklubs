@@ -15,7 +15,7 @@ import { continueAfterStepLimit, decideApproval, enqueue, inQueue, interrupt, is
 import { cleanProfile, fetchSkillMarkdown, saveImportedSkill, undoRevision } from "./agent/tools-team.js";
 import { xSearchProvider } from "./xsearch.js";
 import { registerResearch } from "./researchroutes.js";
-import { cleanModelList, laneKey, TeamFullError } from "./store.js"; import { newBotAutonomy } from "./botdefaults.js";
+import { cleanModelList, laneKey, TeamFullError } from "./store.js"; import { IMPORTED_BOT_AUTONOMY, NEW_BOT_AUTONOMY, newBotAutonomy } from "./botdefaults.js";
 import { localTools } from "./localtools.js";
 import { RELIABILITY_LIMITS, SKILL_EXTRA_KEYS, type RowBody, type SkillExtras } from "./shared.js";
 import { ask, compactIfNeeded, consolidate, memoryStatus } from "./agent/memory.js";
@@ -24,7 +24,7 @@ import { EngineRestartRefused, engineLogin, engineLogout, engineModelsFor, engin
 import { handleMcp } from "./agent/mcp.js";
 import { RESPONSE_ALREADY_SENT } from "@hono/node-server/utils/response";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { createRoom, dispatchToRoom, validMembers } from "./agent/team.js";
+import { createRoom, dispatchToRoom, validMembers } from "./agent/team.js"; import { skillPlus } from "./skillplus.js";
 import { retireBot } from "./agent/tools.js";
 import { dropSession, hashPassword, originAllowed, seal, SESSION_COOKIE, setupCodeMatches, setupCodeRequired, signupOpen, userForToken, verifyPassword } from "./auth.js";
 import { emit, getLive, subscribe } from "./bus.js";
@@ -37,7 +37,7 @@ import { config } from "./config.js";
 import { connectors, NeedsClientIdError, oauthRedirectUri } from "./connectors.js";
 import { isValidTimezone } from "./cron.js";
 import { pickLocale, tr } from "./i18n.js";
-import { defaultModelRef, listProviders, modelAvailable } from "./llm/index.js";
+import { defaultModelRef, listProviders, modelAvailable, providersFor } from "./llm/index.js";
 import { publicRoutine, routines, runs } from "./routines.js"; import { registerRoutinePlusRoutes, runNowGuard } from "./routineplusroutes.js"; import { privateOption, registerConnectorPlusRoutes } from "./connectorplusroutes.js";
 import { fireCheckin, fireRoutine, schedule, unschedule } from "./scheduler.js";
 import { REACTIONS, type CheckinSettings, type ReactionEmoji, type ServerEvent, type VideoStatus } from "./shared.js";
@@ -51,8 +51,8 @@ import { controlRequest, finishTakeover, holdControl, releaseControl } from "./t
 import { deskRun, deskShot, startDeskTest } from "./desktest.js";
 import { notePresence, push, pushSettings, savePushSettings, sendPush } from "./push.js";
 import { parseTotp } from "./totp.js";
-import { registerEmailLinkPublic } from "./emaillink.js"; import { registerRoutineIcalPublic } from "./routineical.js";
-import { registerTwoFactorPrivate, registerTwoFactorPublic, startSessionOrChallenge } from "./twofactor.js"; import { registerPasskeyPrivate, registerPasskeyPublic } from "./passkeys.js"; import { registerNewDevicePrivate, registerNewDevicePublic } from "./newdevice.js"; // L44
+import { registerEmailLinkPublic } from "./emaillink.js"; import { registerRoutineIcalPublic } from "./routineical.js"; import { registerConvSharePublic } from "./convshareroutes.js";
+import { registerTwoFactorPrivate, registerTwoFactorPublic, startSessionOrChallenge } from "./twofactor.js"; import { registerPasskeyPrivate, registerPasskeyPublic } from "./passkeys.js"; import { registerNewDevicePrivate, registerNewDevicePublic } from "./newdevice.js"; import { registerPlatformPrivate, registerPlatformPublic } from "./platformroutes.js"; import { memberRows, memberThread, privateViewOf } from "./memberchats.js"; // L44
 import { registerDataKeyRoutes } from "./datakeyrotate.js";
 import { detectMapping, loginsFrom, parseCsv, type Mapping } from "./vault-import.js";
 import { PUSH_KINDS, VAULT_KINDS, type VaultKind } from "./shared.js";
@@ -71,7 +71,7 @@ import type { RuleTrigger } from "./shared.js";
 import { executions, grants } from "./agent/executions.js";
 import { bgTasks, publicTask, replyToTask, stopTask } from "./agent/bgtasks.js";
 import { actOnNudge, nudges, nudgeStats, preparationPass } from "./agent/nudges.js";
-import { exportMemories, importCandidates, importMemories, learnStyle } from "./agent/memory.js";
+import { exportMemories, importCandidates, importMemories, learnStyle } from "./agent/memory.js"; import { cleanInvisible } from "./agent/memorysave.js";
 import { sentMail } from "./native/access.js";
 import { handleEgress, disableRelay } from "./egress.js";
 import { publicLinks, servePublicLink, DEFAULT_LINK_MIN } from "./publiclinks.js";
@@ -127,14 +127,14 @@ import { registerSkillsLibraryRoutes } from "./skillsroutes.js";
 import { registerOpenRouterRoutes } from "./openrouterroutes.js"; import { refuseCreditless } from "./modelplusroutes.js"; import { registerExtensionRoutes, registerPhonePublic } from "./extroutes.js"; import { registerMeetingBotRoutes } from "./meetingbot/routes.js"; // wave 7: L172 L174 L177 L178 L179
 import { registerSubscriptionConnectRoutes } from "./subscriptionconnect.js";
 import { registerStudioMp4 } from "./studiomp4.js";
-import { registerPageApi, registerPageSite, revisionTarget } from "./pageroutes.js";
+import { registerPageApi, registerPageSite, revisionTarget } from "./pageroutes.js"; import { crossSiteNavigation, crossSiteRefused } from "./navguard.js"; import { pagesOrigin } from "./pagesorigin.js";
 import { canWatch as sentinelWatcher } from "./sentinel/view.js";
 import { noteSignal } from "./sentinel/signals.js";
 import { accountFlags, accountOpened, assertEmailSignupPossible, PublicSignupError, emailGateAllows, emailGateBlocks, emailGateBody, publicSignupGate, publicSignupInfo, registerPublicSignupPrivate, registerPublicSignupPublic, setAccountRemover } from "./publicsignup.js";
 import { answerCapCard, amountText, CapError, capName, caps as usageCaps, capsView, cleanCapInput, cm } from "./usagecaps.js";
 
 import { MAX_ATTACHMENTS } from "./uploadlimits.js";
-import { registerUploadRoutes } from "./uploads.js"; import { noteBrowserTimezone } from "./agent/turnstamp.js"; import { registerTurnControl, typedControl } from "./turncontrolroutes.js"; import { registerMessageActions } from "./messageactionroutes.js"; import { registerInbox } from "./inboxroutes.js"; import { grantAuto } from "./agent/autocontinue.js"; import { applyDraftEdit } from "./agent/draftedit.js";
+import { registerUploadRoutes } from "./uploads.js"; import { noteBrowserTimezone } from "./agent/turnstamp.js"; import { registerTurnControl, typedControl } from "./turncontrolroutes.js"; import { registerMessageActions } from "./messageactionroutes.js"; import { registerInbox } from "./inboxroutes.js"; import { grantAuto } from "./agent/autocontinue.js"; import { applyDraftEdit } from "./agent/draftedit.js"; import { thumbsGo } from "./agent/thumbsgo.js";
 import { personalResponses } from "./personalresponses.js"; import { checkFloorApproval } from "./floorapproval.js"; import { registerSecurityRoutes } from "./securityroutes.js"; // Lot 1 security
 type Env = { Variables: { user: UserRecord } };
 export const api = new Hono<Env>();
@@ -260,14 +260,14 @@ api.get("/health", async (c) => {
 api.get("/downloads", (c) => c.json(appDownloads(undefined, releasedDesktopFiles()))); registerMetricsRoute(api); // L184 Prometheus, METRICS_TOKEN (chatplusroutes.ts)
 
 api.get("/me", (c) => {
-  const user = userForToken(getCookie(c, SESSION_COOKIE));
+  const user = crossSiteNavigation(c) ? null : userForToken(getCookie(c, SESSION_COOKIE)); // S4: a page's popup is not the signed-in app (navguard.ts)
   const video: VideoStatus = { provider: videoService()?.id ?? null, higgsfield: !!user && !!higgsfieldFor(user.id) };
   const locale = user?.locale ?? pickLocale(c.req.query("locale"), c.req.header("accept-language"));
   // Hosted mode only (no field at all otherwise): the public pages to link and, signed in, whether this is an operator.
   const hosted = hostedMode() ? { operator: !!user && isOperator(user.id), creditsForSale: hostedSettings.get().creditsForSale, links: locale === "fr" ? { pricing: "/tarifs", terms: "/cgu", legal: "/mentions-legales", privacy: "/confidentialite" } : { pricing: "/pricing", terms: "/terms", legal: "/legal-notice", privacy: "/privacy" } } : undefined;
   // `sentinel`: the signed-in person watches this server (the owner, or a hosted operator): the Surveillance page is theirs.
   const sentinel = !!user && sentinelWatcher(user.id);
-  return c.json({ user: user ? publicUser(user) : null, signupOpen: signupOpen(), setupCodeRequired: setupCodeRequired(), imageGeneration: !!imageServiceFor(user?.id), video, firstBot: firstBotIdentity(locale), ...(hosted ? { hosted } : {}), ...(sentinel ? { sentinel } : {}), ...publicSignupInfo() });
+  return c.json({ ...(pagesOrigin() ? { pagesOrigin: pagesOrigin() } : {}), user: user ? publicUser(user) : null, signupOpen: signupOpen(), setupCodeRequired: setupCodeRequired(), imageGeneration: !!imageServiceFor(user?.id), video, firstBot: firstBotIdentity(locale), ...(hosted ? { hosted } : {}), ...(sentinel ? { sentinel } : {}), ...publicSignupInfo() });
 });
 
 // Slows down password guessing: a handful of attempts per account, and a few dozen per client address,
@@ -343,7 +343,7 @@ api.post("/auth/signup", async (c) => {
   // An account that must confirm its address first gets it only once the address is proven (publicsignup.ts markVerified).
   const first = firstBotIdentity(locale, b.botName, b.botLabel);
   if (!accountOpened(user, { first: firstAccount, verified: false, firstBot: first })) bots.create(user.id, {
-    name: first.name, label: first.label, primary: true, shape: "pebble", color: "indigo",
+    name: first.name, label: first.label, primary: true, shape: "pebble", color: "indigo", autonomy: NEW_BOT_AUTONOMY,
     description: tr(locale, "Your main point of contact. Keeps track of what is open, checks in when something needs you, and coordinates the other bots."),
   });
   if (invited) { try { invites.accept(String(b.invite), user.id); invalidateAudience(); } catch { /* used or expired meanwhile: the account stays */ } }
@@ -396,7 +396,7 @@ api.post("/auth/logout", (c) => {
   return c.json({ ok: true });
 });
 
-registerHookRoutes(api, clientIp); registerRoutineIcalPublic(api); /* L143 routines calendar feed */ registerTeamGuestPublic(api, clientIp); registerPhonePublic(api); /* L177 « Partager ma position » page (extroutes.ts) */ // L171 team memory guest links (workroutes.ts) ; Webhooks: POST /hooks/:token — signature, repeats, bursts, refusals (hookroutes.ts, L20)
+registerHookRoutes(api, clientIp); registerRoutineIcalPublic(api); registerConvSharePublic(api); /* L143 routines calendar feed; a shared conversation, read-only (convshareroutes.ts) */ registerTeamGuestPublic(api, clientIp); registerPhonePublic(api); /* L177 « Partager ma position » page (extroutes.ts) */ // L171 team memory guest links (workroutes.ts) ; Webhooks: POST /hooks/:token — signature, repeats, bursts, refusals (hookroutes.ts, L20)
 
 /**
  * "Accès API" (botapi.ts, docs/API-BOT.md): the Bot API and its MCP control server, under /api/v1, authenticated by a
@@ -477,7 +477,7 @@ registerPublicSignupPublic(api, googleDeps);
 // "Recevoir un lien de connexion par e-mail" (emaillink.ts): passwordless sign-in and sign-up, through the same 2FA gate.
 registerEmailLinkPublic(api, googleDeps);
 // The second step of a sign-in with two-factor on (twofactor.ts).
-registerTwoFactorPublic(api, googleDeps); registerPasskeyPublic(api, googleDeps); registerNewDevicePublic(api, site, googleDeps); // L44 passkeys, « Ce n'est pas moi »
+registerTwoFactorPublic(api, googleDeps); registerPasskeyPublic(api, googleDeps); registerNewDevicePublic(api, site, googleDeps); registerPlatformPublic(api, googleDeps); // L44 passkeys, « Ce n'est pas moi »; QR sign-in (platformroutes.ts)
 
 // ── Everything below needs a session ─────────────────────────────────────────
 api.use("*", async (c, next) => {
@@ -485,7 +485,7 @@ api.use("*", async (c, next) => {
   if (!user) return c.json({ error: "Please sign in." }, 401);
   // State-changing requests must come from our own pages, not from another site using the visitor's cookie.
   // An Origin that is not a URL of this site ("null" from a sandboxed page, garbage) is refused too.
-  if (c.req.method !== "GET" && !originAllowed(c.req.header("origin"), c.req.header("host"))) return c.json({ error: "Cross-site request refused." }, 403);
+  if (c.req.method !== "GET" && !originAllowed(c.req.header("origin"), c.req.header("host"))) return c.json({ error: "Cross-site request refused." }, 403); if (crossSiteNavigation(c)) return crossSiteRefused(c, user.locale); // S4 (navguard.ts)
   // Hosted mode: a suspended account is read-only — it can still look, export, sign out, change its own sign-in details
   // and delete itself; nothing else that changes something.
   if (c.req.method !== "GET" && c.req.method !== "HEAD" && suspended(user.id) && !/^(\/api)?\/(account(\/|$)|prefs$|push\/|auth\/|announcements\/|bots\/[^/]+\/read$)/.test(c.req.path))
@@ -502,7 +502,7 @@ registerGithubActivity(api,throttle);
 registerGithubIssueRoutes(api,throttle);
 registerWorkContext(api); registerFinishRoutes(api); // L161 bot themes, global recap, notes archive (finishroutes.ts)
 registerPublicSignupPrivate(api);
-registerTwoFactorPrivate(api, googleDeps); registerPasskeyPrivate(api, googleDeps); registerNewDevicePrivate(api); // L44
+registerTwoFactorPrivate(api, googleDeps); registerPasskeyPrivate(api, googleDeps); registerNewDevicePrivate(api); registerPlatformPrivate(api); // L44; platformroutes.ts
 registerDataKeyRoutes(api);
 
 api.get("/events", (c) =>
@@ -534,9 +534,9 @@ api.put("/prefs", async (c) => {
 // `bot`: the bot whose settings are open; the subscription tools' real model list is read on its computer first (if on).
 const availableModels = async (userId: string, botId?: string) => [
     // Hosted mode: the server's own models only for plans that use the operator's keys (never "bring your own key").
-    ...listProviders().filter((p) => p.available() && modelAvailable(`${p.id}:${p.models[0] ?? ""}`, userId)).flatMap((p) => p.models.map((m) => ({ ref: `${p.id}:${m}`, provider: p.label, model: m, kind: "api" as const }))),
+    ...providersFor(userId).filter((p) => p.available() && modelAvailable(`${p.id}:${p.models[0] ?? ""}`, userId)).flatMap((p) => p.models.map((m) => ({ ref: `${p.id}:${m}`, provider: p.label, model: m, kind: "api" as const }))),
     // The user's own providers (Settings → Models): theirs only.
-    ...apiProviders.list(userId).filter((p) => p.hasKey).flatMap((p) => p.models.map((m) => ({ ref: `${p.id}:${m.id}`, provider: p.name, model: m.id, kind: "api" as const }))),
+    ...apiProviders.list(userId).filter((p) => p.hasKey && p.preset !== "monservice").flatMap((p) => p.models.map((m) => ({ ref: `${p.id}:${m.id}`, provider: p.name, model: m.id, kind: "api" as const }))),
     // Hosted mode: an operator's providers lent to this account's plan (by name and models only).
     ...(lentProviderIds(userId).length ? apiProviders.lentTo(userId).flatMap((p) => p.models.map((m) => ({ ref: `${p.id}:${m}`, provider: p.name, model: m, kind: "api" as const }))) : []),
     ...(subscriptionEnginesFor(userId) ? await engineModelsFor(userId, botId) : []),
@@ -739,7 +739,7 @@ api.post("/pauses/all", async (c) => {
 
 // ── Conversation ─────────────────────────────────────────────────────────────
 api.get("/bots/:id/rows", (c) => {
-  const bot = accessBot(c, "view").bot;
+  const access = accessBot(c, "view"), bot = access.bot, own = privateViewOf(bot, c.get("user").id, access.owner); if (own !== null) return c.json({ generation: bot.generation, thread: 0, rows: memberRows(bot, own, Number(c.req.query("limit")) || 200, Number(c.req.query("before")) || undefined) }); // EQU07 (memberchats.ts)
   const before = Number(c.req.query("before")) || undefined;
   // ?thread=<seq>: the replies of the thread on that message instead of the main chat.
   const thread = Math.max(0, Number(c.req.query("thread")) || 0);
@@ -758,7 +758,7 @@ async function memberMessage(c: Context<Env>, access: BotAccess, b: Record<strin
   if (!text) fail(400, "Write a message first.");
   if (text.length > 20_000) fail(413, "That message is too long.");
   throttle(`member-msg:${user.id}:${bot.id}`, 60);
-  const thread = threadParent(bot, b.thread);
+  const thread = privateViewOf(bot, user.id, false) !== null ? memberThread(bot, user) : threadParent(bot, b.thread); // EQU07: their own conversation (memberchats.ts)
   const voice = b.origin === "voice";
   const row = rows.append(bot, { kind: "message", role: "user", text, origin: { kind: "member", id: user.id, name: user.name } }, thread);
   submitMemberMessage(bot, text, { id: user.id, name: user.name, role: access.role!, workspace: access.share!.workspaceName }, voice, thread);
@@ -793,7 +793,7 @@ api.post("/bots/:id/rows/:seq/reactions", async (c) => {
     const note = `The user reacted ${emoji} to your message${where} "${clip(b.text.replace(/\s+/g, " ").trim() || "(a file)", 100)}".`;
     // In a group chat the member hears about it in its own chat; in the bot's own chat, in the thread the message belongs to.
     const thread = bot.kind === "room" ? 0 : row.thread ?? 0;
-    if (on) feedback.add(author.id, author.generation, thread, bot.kind === "room" ? -row.seq : row.seq, emoji, note);
+    if (on) { feedback.add(author.id, author.generation, thread, bot.kind === "room" ? -row.seq : row.seq, emoji, note); if (emoji === "👍" && bot.kind === "agent") thumbsGo(bot, row); } // 👍 on a proposal = « oui, vas-y » (agent/thumbsgo.ts), never an approval
     else feedback.drop(author.id, author.generation, bot.kind === "room" ? -row.seq : row.seq, emoji);
   }
   return c.json({ reactions: list });
@@ -952,7 +952,7 @@ api.post("/approvals/:approvalId", async (c) => {
     wsAudit(a!.share!.workspaceId, user.id, "approval", `${a!.bot.name}: ${approval.tool} — ${decision === "deny" ? "refused" : "allowed once"}`);
     return c.json({ ok: true });
   }
-  if (b.draft !== undefined && decision !== "deny") { const why = applyDraftEdit(user.id, c.req.param("approvalId"), b.draft); if (why) fail(409, why); } // L83: the words corrected on the card (agent/draftedit.ts)
+  if (decision !== "deny") { const why = applyDraftEdit(user.id, c.req.param("approvalId"), b.draft, decision); if (why) fail(409, why); } // L83: the words (and To / Cc) corrected on the card (agent/draftedit.ts)
   if (!(decision === "conversation" ? decideForConversation(user.id, c.req.param("approvalId")) : decision === "allbots" ? decideForAllBots(user, c.req.param("approvalId")) : decideApproval(user.id, c.req.param("approvalId"), decision))) fail(404, "That request no longer exists.");
   return c.json({ ok: true });
 });
@@ -1136,7 +1136,7 @@ api.delete("/skills/:id", (c) => {
 });
 api.post("/bots/:id/memories", async (c) => {
   const bot = ownAgent(c);
-  const text = clip(String((await body(c)).text ?? "").trim(), 500);
+  const text = clip(cleanInvisible(String((await body(c)).text ?? "")), 500);
   if (!text) fail(400, "Write what to remember.");
   const memory = memories.add(bot.id, text, "chat");
   emit(bot.userId, { type: "memories", botId: bot.id });
@@ -1261,7 +1261,7 @@ api.put("/bots/:id/telegram", async (c) => {
 api.delete("/bots/:id/telegram", (c) => { telegram.disconnect(ownAgent(c)); return c.json({ ok: true }); });
 
 // ── Shared pages ─────────────────────────────────────────────────────────────
-api.get("/pages", (c) => c.json({ pages: pages.list(c.get("user").id, config.publicUrl).map(({ userId, path: _p, ...rest }) => rest) }));
+api.get("/pages", (c) => c.json({ pages: pages.list(c.get("user").id, config.publicUrl).map(({ userId, path: _p, ...rest }) => ({ ...rest, artifact: _p.startsWith("artifacts/") })) }));
 api.patch("/pages/:token", async (c) => {
   const user = c.get("user");
   const page = pages.byToken(c.req.param("token"), config.publicUrl);
@@ -1370,7 +1370,7 @@ api.post("/import/team", async (c) => {
   for (const t of b.bots.slice(0, 30)) {
     if (!t || typeof t.name !== "string" || !t.name.trim()) continue;
     // Imported bots start careful, whatever the file says: a shared file must not hand out trust.
-    const bot = bots.create(user.id, { name: t.name, label: t.label, description: t.description, instructions: t.instructions, shape: t.shape, color: t.color, mode: t.mode, effort: t.effort, autonomy: "careful" });
+    const bot = bots.create(user.id, { name: t.name, label: t.label, description: t.description, instructions: t.instructions, shape: t.shape, color: t.color, mode: t.mode, effort: t.effort, autonomy: IMPORTED_BOT_AUTONOMY });
     if (Array.isArray(t.disabledTools)) bots.patch(bot.id, { disabledTools: t.disabledTools });
     if (t.character) bots.patch(bot.id, { character: t.character });
     for (const s of Array.isArray(t.skills) ? t.skills.slice(0, 50) : [])
@@ -1772,7 +1772,7 @@ api.get("/bots/:id/files/view", (c) => {
   const f = libraryFileFor(bot.id, c.req.query("path") ?? "");
   const mime = mimeOf(f.full);
   // Videos (and, L154, voice notes) play in the chat's player; nothing else that could run as a page is ever served inline.
-  const inline = isInlineImage(mime) || isInlineVideo(mime) || isInlineAudio(mime);
+  const inline = isInlineImage(mime) || /^image\/hei[cf]$/.test(mime) || isInlineVideo(mime) || isInlineAudio(mime); // HEIC: shown where the browser reads it (Safari), never a page
   // Players ask for byte ranges to seek in a video (RFC 9110 §14): one range is served, anything else gets the whole file.
   const range = isInlineVideo(mime) ? /^bytes=(\d*)-(\d*)$/.exec(c.req.header("range") ?? "") : null;
   if (range && (range[1] || range[2]) && f.size > 0) {
@@ -2506,7 +2506,7 @@ api.post("/bots/:id/cards/:seq/skill", async (c) => {
   const existing = skills.list(bot.id).find((k) => k.name.toLowerCase() === name.toLowerCase());
   if (existing) fail(409, "A skill with this name already exists.");
   // Kept as outside content when the task had read outside content: it then never authorises anything.
-  const saved = skills.create(bot.id, name, when, steps, false, { learned: true, outside: card.outside });
+  const saved = skills.create(bot.id, name, when, steps, false, { learned: true, outside: card.outside }); if (card.example) skillPlus.set(saved.id, { example: card.example }); // « Essayer » (skillplus.ts)
   rows.updateCard(bot, row!.generation, row!.seq, (k) => (k.type === "skill" ? { ...k, name, when, steps, status: "saved" } : k));
   audit(c.get("user").id, "account", `${bot.name}: learned skill saved — ${name}${card.outside ? " (outside content)" : ""}`, bot.id);
   emit(c.get("user").id, { type: "memories", botId: bot.id });

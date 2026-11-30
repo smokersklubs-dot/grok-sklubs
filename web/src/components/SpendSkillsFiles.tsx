@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import { OFFICE_FILE, OfficeView, SheetTable } from "./OfficeView";
-import { JournalWhy, WhyButton } from "./JournalWhy"; // L137
+import { JournalAsk, JournalWhy, WhyButton } from "./JournalWhy"; // L137
 import { create } from "zustand";
 import { api, enc, errText } from "../api";
 import { useT, type Key } from "../i18n";
@@ -224,6 +224,7 @@ export function JournalView() {
         </select>
         <a className="btn btn-small" href={`/api/journal.csv?${query}`} download><Icon name="download" size={13} /> {t("journal.csv")}</a>
       </div>
+      <JournalAsk />{/* « Demander au journal » (JournalWhy.tsx, server journalask.ts) */}
       <ErrorNote>{error}</ErrorNote>
       {!data && !error && <Loading />}
       {data && (

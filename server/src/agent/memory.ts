@@ -1,4 +1,5 @@
 import { emit, getLive } from "../bus.js"; import { tr } from "../i18n.js";
+import { noteLearnedLine } from "./memorylearnedline.js"; import { askedBefore, CONTEXT_RULE } from "./learncontext.js"; import { learnFailed, learnWorked } from "./learnfail.js";
 import { memoryKeep } from "./memorykeep.js";
 import { config } from "../config.js";
 import { q } from "../db.js";
@@ -264,12 +265,12 @@ async function learnBatch(bot: BotRecord): Promise<{ added: string[]; considered
   const before = memories.list(bot.id, 200);
   let confirmed = 0;
   for (const m of before) {
-    if (m.confidence === "confirmed" || m.status === "archived" || !m.quote.trim()) continue;
-    const later = own.filter((r) => r.createdAt > m.createdAt).map((r) => ({ seq: r.seq, text: r.body.kind === "message" ? r.body.text : "", at: r.createdAt }));
+    if (m.status === "archived" || !m.quote.trim()) continue; // an already confirmed note is dated again (store.ts confirm keeps the first date)
+    const later = own.filter((r) => r.createdAt > (m.confirmedAt ?? m.createdAt)).map((r) => ({ seq: r.seq, text: r.body.kind === "message" ? r.body.text : "", at: r.createdAt }));
     if (later.length && findQuote(m.quote, later)) { memories.confirm(m.id); confirmed++; }
   }
 
-  const transcript = own.map((r) => `- [${isoDay(r.createdAt)}] ${r.body.kind === "message" ? clip(r.body.text, 2000) : ""}`).join("\n").slice(-24_000);
+  const transcript = own.map((r) => `${askedBefore(recent, r)}- [${isoDay(r.createdAt)}] ${r.body.kind === "message" ? clip(r.body.text, 2000) : ""}`).join("\n").slice(-24_000); // learncontext.ts: the bot's question, as context only
   // L67: the model sees the notes closest to what it reads (memorysave.ts); the checks below use every note.
   const existing = nearbyNotes(bot.id, transcript), all = memories.list(bot.id, 5000).filter((m) => m.status !== "archived");
   const answer = await ask(bot,
@@ -277,7 +278,7 @@ async function learnBatch(bot: BotRecord): Promise<{ added: string[]; considered
     `Keep: facts about the user (role, company, team, timezone, key people, accounts and tools), their preferences and standing instructions, lasting facts about ongoing projects.\n` +
     `Skip: one-off requests, small talk, passing states, secrets of any kind, health, religion, politics, sexuality, origin, precise addresses, account or card numbers, and anything the existing memories already cover even in other words.\n` +
     `Write each fact as one short stand-alone sentence in the third person, under 200 characters, and give with it an excerpt copied word for word from the user message it comes from. At most 8. If nothing qualifies, return an empty list.\n` +
-    `Each message starts with the day it was written, in brackets. Today is ${isoDay(now())}. Never keep a relative date or time in a fact ("tomorrow", "next week", "lundi prochain", "dans 3 jours", "cet été"): turn it into a real date counted from the day of the message it comes from (for example "on 2026-11-24", "the week of 2026-11-30", "in summer 2027"). The excerpt stays word for word, without the day in brackets.\n` +
+    `${CONTEXT_RULE}Each message starts with the day it was written, in brackets. Today is ${isoDay(now())}. Never keep a relative date or time in a fact ("tomorrow", "next week", "lundi prochain", "dans 3 jours", "cet été"): turn it into a real date counted from the day of the message it comes from (for example "on 2026-11-24", "the week of 2026-11-30", "in summer 2027"). The excerpt stays word for word, without the day in brackets.\n` +
     `When the user restates a fact an existing memory already holds, list it again with its new excerpt (it confirms it). When the user says something that contradicts an existing memory, add the new fact with "contradicts" set to that memory, word for word.\n` +
     `When the user says a fact holds only until a date ("jusqu'à fin mars", "until Friday"), give that last day as "until" (YYYY-MM-DD, counted from the day of the message).\n${focusPrompt(bot.id)}` +
     `Answer with JSON only, in the form {"facts": [{"text": "…", "quote": "…", "contradicts": "…(optional)", "until": "YYYY-MM-DD (optional)"}]}.\n\nExisting memories:\n${existing.map((m) => `- ${m.text}`).join("\n") || "(none)"}\n\nThe user's messages:\n${transcript}`);
@@ -287,7 +288,7 @@ async function learnBatch(bot: BotRecord): Promise<{ added: string[]; considered
     // model keeps failing on them, then they are let go (each pass costs a model call).
     const n = (unreadable.get(bot.id) ?? 0) + 1;
     if (n < LEARN_UNREADABLE_LIMIT) { unreadable.set(bot.id, n); return null; }
-    console.error(`[consolidation] ${bot.id}: ${n} unreadable answers in a row; these messages are skipped`);
+    console.error(`[consolidation] ${bot.id}: ${n} unreadable answers in a row; these messages are skipped`); learnFailed(bot, "unreadable");
   }
   unreadable.delete(bot.id);
   const words = own.map((r) => ({ seq: r.seq, text: r.body.kind === "message" ? r.body.text : "", at: r.createdAt }));
@@ -308,7 +309,7 @@ async function learnBatch(bot: BotRecord): Promise<{ added: string[]; considered
     const same = all.find((m) => similar(m.text, t));
     if (same) {
       const src = findQuote(fact.quote, words);
-      if (src && src.at > same.createdAt && same.confidence !== "confirmed") { memories.confirm(same.id); confirmed++; }
+      if (src && src.at > (same.confirmedAt ?? same.createdAt)) { memories.confirm(same.id); confirmed++; }
       continue;
     }
     if (added.some((a) => similar(a, t)) || memoryKeep.buried(bot.id, t)) continue; // L66: a fact the owner removed is never learned again by itself
@@ -323,7 +324,7 @@ async function learnBatch(bot: BotRecord): Promise<{ added: string[]; considered
     if (until) setMarks(bot.userId, note, { until }, "bot"); // audit DS-Bot #82: a dated note leaves the prompt after its day
     added.push(t);
   }
-  setMark(bot.id, newest);
+  setMark(bot.id, newest); noteLearnedLine(bot, added); // a NEW note learned: one line in the chat (memorylearnedline.ts)
   return { added, considered: recent.length, confirmed, more };
 }
 
@@ -363,7 +364,7 @@ export function importCandidates(bot: BotRecord, raw: string): ImportCandidate[]
   const existing = memories.list(bot.id, 2000).map((m) => m.text);
   const seen: string[] = [];
   return texts.slice(0, 300).map((t) => {
-    const text = clip(t.replace(/\s+/g, " ").trim(), 500);
+    const text = clip(cleanInvisible(t).replace(/\s+/g, " ").trim(), 500); // invisible characters never enter memory (memorysave.ts)
     if (!text) return { text, skip: "empty" as const, category: null };
     if (looksSecret(text)) return { text, skip: "secret" as const, category: null };
     if ([...existing, ...seen].some((e) => similar(e, text))) return { text, skip: "duplicate" as const, category: null };
@@ -423,7 +424,7 @@ export async function learnStyle(userId: string, bot: BotRecord, sentMail: strin
   if (samples.length < 3) {
     source = "chat";
     samples = q.all<{ body: string }>(
-      `SELECT r.body FROM rows r JOIN bots b ON b.id = r.bot_id WHERE b.user_id = ? AND r.kind = 'message' AND json_extract(r.body, '$.role') = 'user' AND json_extract(r.body, '$.origin') IS NULL ORDER BY r.created_at DESC LIMIT 60`, userId)
+      `SELECT r.body FROM rows r JOIN bots b ON b.id = r.bot_id WHERE b.user_id = ? AND r.kind = 'message' AND json_extract(r.body, '$.role') = 'user' AND json_extract(r.body, '$.origin') IS NULL AND NOT EXISTS (SELECT 1 FROM memory_skip_rows s WHERE s.bot_id = r.bot_id AND s.generation = r.generation AND s.seq = r.seq) ORDER BY r.created_at DESC LIMIT 60`, userId)
       .map((r) => String(JSON.parse(r.body).text ?? "")).filter((t) => t.length >= 20 && !looksSecret(t)).slice(0, 30);
   }
   if (!samples.length) throw new Error("There is nothing written by you to learn from yet.");
@@ -473,7 +474,7 @@ export async function consolidationSweep() {
   for (const { id } of learningDue()) {
     const bot = bots.byId(id);
     if (!bot || isBusy(id) || getLive(id).running || paused.get(id) || hostedHoldsBot(bot) || isPaused(bot) || capHolds(bot)) continue;
-    await consolidate(bot).catch((err) => console.error("[consolidation]", err?.message ?? err));
+    await consolidate(bot).then(() => learnWorked(bot.id), (err) => { console.error("[consolidation]", err?.message ?? err); learnFailed(bot, err); }); // learnfail.ts: a quiet notice after repeated failures
   }
   // Audit DS-Bot #84: then at most one daily tidy (memorytidy.ts), never for a bot that is working or held.
   await tidySweep((b) => !!(isBusy(b.id) || getLive(b.id).running || hostedHoldsBot(b) || isPaused(b) || capHolds(b)));

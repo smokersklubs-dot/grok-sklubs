@@ -17,3 +17,6 @@
 .doctor-scope { font-size: 12px; white-space: nowrap; }
 @media (max-width: 560px) { .doctor-row { grid-template-columns: auto 1fr; } .doctor-scope { grid-column: 2; } }
 .doctor-guide { align-self: flex-start; margin-top: 4px; min-height: 32px; }
+/* « Corriger » (doctorfix.ts safe lines) beside « Pas à pas »: both their own width, not the whole line (it is a grid). */
+.doctor-autofix, .doctor-guide { justify-self: start; }
+.doctor-autofix { margin-top: 4px; min-height: 32px; }

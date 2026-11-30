@@ -5,6 +5,7 @@ import { runs } from "../routines.js";
 import type { Card, SpendScope } from "../shared.js";
 import { audit, bots, clip, newId, now, rows, settings, users, type BotRecord } from "../store.js";
 import { LaneMap } from "./lanemap.js";
+import { noteRoomSpend } from "../roomusage.js";
 
 /**
  * Spend checkpoints (spec 07 A5). Each piece of work a bot does is a "scope": a chat (or one thread) since the user's
@@ -40,6 +41,7 @@ export const activeScope = (botId: string) => active.get(botId) ?? null;
 
 /** Called for every model call billed to a bot (usage.record): adds to its active scope, and to the routine run it serves. */
 export function addSpend(botId: string, usd: number) {
+  noteRoomSpend(botId, usd); // what a group chat costs (roomusage.ts)
   const key = active.get(botId);
   if (!key || !(usd > 0)) return;
   q.run("INSERT INTO spend_scopes (worker_id, scope_key, spent_usd, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(worker_id, scope_key) DO UPDATE SET spent_usd = spent_usd + excluded.spent_usd, updated_at = excluded.updated_at", botId, key, usd, now());

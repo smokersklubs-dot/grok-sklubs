@@ -6,7 +6,7 @@ import { attachmentAt, botPathOf, isInlineImage, readLibraryFile, storeBytes } f
 import { connectors, slug } from "../connectors.js";
 import { operatorBlock, toolRefusal, unitEstimate } from "../hosted.js";
 import { tr } from "../i18n.js";
-import { generateImage } from "../images.js";
+import { generateImage } from "../images.js"; import { countImage, imageCapRefusal } from "../imagecap.js";
 import type { ToolSpec } from "../llm/types.js";
 import { alwaysAllowed, costNote, imageCost, refundNotice, videoCost } from "../mediacost.js";
 import { follow, keepResult, mediaJobs, pct, resumeJob } from "../mediajobs.js";
@@ -17,7 +17,7 @@ import { netGate } from "../netpolicy.js";
 import type { Connector } from "../shared.js";
 import { bots, clip, rows } from "../store.js";
 import { idemKeyOf, release, reserve, settle } from "../thirdparty.js";
-import { generateVideo } from "../video.js";
+import { generateVideo } from "../video.js"; import { isVideoResolution, VIDEO_RESOLUTIONS } from "../videorefs.js";
 import { buildWan2gpSettings, DEFAULT_IMAGE_MODEL, DEFAULT_VIDEO_MODEL, getModelById, WAN2GP_CATALOG, type Wan2gpModel } from "../wan2gp.js";
 import { RELAY_MAX_BODY, wan2gpClient, wan2gpReachable, wan2gpTarget, type Wan2gpTarget } from "../wan2gptarget.js";
 import type { BuiltinTool, ToolContext, ToolOutput } from "./tools.js";
@@ -174,6 +174,7 @@ export const imageTool: BuiltinTool = tool("image_generate", "Create a picture f
       return runWan2gp(c, plan.target, "image", model, { prompt: String(a.prompt), aspect: "1:1", filename: name });
     }
     const svc = imageServiceFor(c.user.id)!;
+    const capped = imageCapRefusal(c.user.id); if (capped) return { content: capped, isError: true, summary: tr(c.user.locale, "daily limit") }; // imagecap.ts
     // Hosted mode: a picture on the server's key — the plan must let it pay (reserve checks the budget too).
     if (!svc.ownKey) { const held = operatorBlock(c.user.id); if (held) return { content: toolRefusal(held), isError: true }; }
     const cost = imageCost();
@@ -184,6 +185,7 @@ export const imageTool: BuiltinTool = tool("image_generate", "Create a picture f
     let img: { bytes: Buffer; mime: string };
     try { img = await generateImage(String(a.prompt), c.signal, svc); }
     catch (err) { release(r.id); if (c.signal.aborted) throw err; return { content: refundNotice(`The picture service could not make it: ${clip(String((err as Error)?.message ?? err), 200)}.`, { reservedUsd: r.reservedUsd }), isError: true, summary: tr(c.user.locale, "nothing charged") }; }
+    countImage(c.user.id);
     const ext = img.mime === "image/jpeg" ? "jpg" : img.mime === "image/webp" ? "webp" : "png";
     const att = storeBytes(c.bot.id, "images", `${name}.${ext}`, img.bytes);
     rows.append(c.bot, { kind: "message", role: "assistant", text: "", attachments: [att] });
@@ -202,6 +204,8 @@ export const videoTools: BuiltinTool[] = [
       duration_seconds: int("Length in seconds (usually 3 to 15; default about 8)"),
       aspect_ratio: { type: "string", enum: ["16:9", "9:16", "1:1"], description: "16:9 landscape (default), 9:16 portrait, 1:1 square" },
       reference_image: str("Optional: path of a picture in your library to start from"),
+      resolution: { type: "string", enum: [...VIDEO_RESOLUTIONS], description: "Optional (xAI): 480p, 720p or 1080p (with reference_images: up to 720p). The price per second is the same" },
+      reference_images: { type: "array", items: { type: "string" }, description: "Optional (xAI, Gemini): paths of style or content reference pictures in your library, referred to as <IMAGE_0>, <IMAGE_1>… in the prompt (after the start picture when there is one; at most 14 on grok-imagine-video-1.5, 7 on grok-imagine-video)" },
       real_person: bool("True when the start picture shows a real person's face (the owner must confirm consent)"),
       camera_move: { type: "string", enum: CAMERA_MOVE_IDS, description: "Optional camera movement (dolly_in, pan_left, orbit, crane_up, handheld…)" },
       camera: { type: "string", enum: CAMERA_IDS, description: "Optional camera look (film_16mm, modular_8k…)" },
@@ -237,6 +241,9 @@ export const videoTools: BuiltinTool[] = [
       }
       const pic = startImage(c, a.reference_image);
       if (typeof pic === "string") return { content: pic, isError: true };
+      const refs: { mime: string; data: Buffer; name: string }[] = []; // MED09 (videorefs.ts)
+      for (const p of Array.isArray(a.reference_images) ? a.reference_images.slice(0, 15) : []) { const got = startImage(c, p); if (typeof got === "string" || !got) return { content: got || "A reference picture path is empty.", isError: true }; refs.push(got); }
+      const resolution = isVideoResolution(a.resolution) ? a.resolution : undefined;
       const prompt = cameraPrompt(String(a.prompt), a);
       const aspect = a.aspect_ratio === "9:16" || a.aspect_ratio === "1:1" ? a.aspect_ratio : a.aspect_ratio === "16:9" ? "16:9" : undefined;
       const filename = String(a.filename ?? "video").trim() || "video";
@@ -254,7 +261,7 @@ export const videoTools: BuiltinTool[] = [
       // Spec 08 A3/A4: the video APIs in order; each paid call reserves its most first (never 0: mediacost.ts) and settles
       // the real cost after (no double charge for the same request sent again); a provider error moves on to the next
       // one, but a job that may still finish is never doubled with another paid provider.
-      const reqArgs = { prompt, duration: Number(a.duration_seconds) || null, aspect: aspect ?? null, image: a.reference_image ?? null };
+      const reqArgs = { prompt, duration: Number(a.duration_seconds) || null, aspect: aspect ?? null, image: a.reference_image ?? null, ...(resolution ? { resolution } : {}), ...(refs.length ? { refs: a.reference_images } : {}) };
       const tried: string[] = [];
       for (const svc of services) {
         const cost = videoCost(svc.id, Number(a.duration_seconds) || null);
@@ -263,7 +270,7 @@ export const videoTools: BuiltinTool[] = [
         if (r.kind === "busy") return { content: "This same video is still being made. Wait for it; do not start another.", isError: true, summary: tr(c.user.locale, "in progress") };
         if (r.kind === "replay") return { content: `${r.result}\n(This is the same request as a moment ago: it was not made or charged again.)`, summary: tr(c.user.locale, "same request, not charged again") };
         let v: Awaited<ReturnType<typeof generateVideo>>;
-        try { v = await generateVideo({ prompt, duration: Number(a.duration_seconds) || undefined, aspect, image: pic, signal: c.signal, onProgress: show }, svc); }
+        try { v = await generateVideo({ prompt, duration: Number(a.duration_seconds) || undefined, aspect, image: pic, resolution, references: refs.length ? refs : undefined, signal: c.signal, onProgress: show }, svc); }
         catch (err) {
           release(r.id);
           if (c.signal.aborted || /timed out|took too long/i.test(String((err as Error)?.message))) throw err;

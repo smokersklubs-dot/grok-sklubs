@@ -142,14 +142,15 @@ test("L83: the words of a mail card can be corrected; the approval re-binds to e
   const card = rows.append(rec, { kind: "card", card: { type: "approval", approvalId: "apr_draft1", title: "Send?", detail: "", tool: "gmail", source: "Gmail", status: "pending", draft: draftOf(call0) } });
   approvals.create(rec.id, rec.userId, rec.generation, card.seq, "gmail", "apr_draft1", actionHash(call0.name, call0.input));
   paused.set(laneKey(bot.id, 0), { system: "", tools: [], modelRef: "script:script-1", pending: [call0], results: [], stepSeq: {}, generation: rec.generation, approvalId: "apr_draft1", depth: 0, endTurn: false });
-  // Recipients are not words: refused through the route, nothing changes.
-  const refused = await call("POST", "/approvals/apr_draft1", { decision: "allow", draft: { to: "eve@example.org" } });
+  // Sweep reports: To / Cc are editable now (agent/draftrecipients.ts, tested in chat-interface.test.ts); something that is
+  // not an address is refused through the route, and nothing changes.
+  const refused = await call("POST", "/approvals/apr_draft1", { decision: "allow", draft: { to: "eve at example" } });
   assert.equal(refused.status, 409);
   assert.equal(approvals.byId("apr_draft1")!.status, "pending");
   assert.equal(applyDraftEdit(rec.userId, "apr_draft1", { body: "Bonjour Ana, voici le devis." }), null);
   const state = paused.get<{ pending: { input: Record<string, string> }[] }>(laneKey(bot.id, 0))!;
   assert.equal(state.pending[0].input.body, "Bonjour Ana, voici le devis.");
-  assert.equal(state.pending[0].input.to, "ana@example.org", "the recipient never changes");
+  assert.equal(state.pending[0].input.to, "ana@example.org", "the recipient did not change (the refused edit left it)");
   const shown = rows.get(bot.id, rec.generation, card.seq)!;
   assert.ok(shown.body.kind === "card" && shown.body.card.type === "approval" && shown.body.card.edited === true && /voici le devis\./.test(shown.body.card.detail));
   // The single-use exact-action check holds for the edited text only.

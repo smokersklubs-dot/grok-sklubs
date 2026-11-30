@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { screenStatusOf } from "./screenproblem";
 
-export type ScreenStatus = "loading" | "none" | "ok" | "error";
+export type ScreenStatus = "loading" | "none" | "ok" | "error" | "expired"; // "expired": the session ended (lib/screenproblem.ts)
 
 /**
  * Poll a bot's desktop screenshot (JPEG; 204 means no desktop is open yet).
@@ -37,7 +38,7 @@ export function useScreen(botId: string | null, intervalMs: number, active: bool
           swap(URL.createObjectURL(blob));
           setStatus("ok");
         } else {
-          setStatus("error");
+          setStatus(screenStatusOf(res.status) === "expired" ? "expired" : "error");
         }
       } catch {
         if (!dead) setStatus("error");

@@ -288,5 +288,6 @@ test("mandatory e-mail verification (publicsignup.ts), open server without SMTP:
     const freshUser = users.byEmail("fresh@example.org")!;
     assert.equal(ps.emailGateBlocks(freshUser.id), false);
     assert.ok(bots.primary(freshUser.id));
+    assert.equal(bots.primary(freshUser.id)!.autonomy, "balanced", "owner decision 22/11: the first bot is balanced");
   } finally { cfg.openSignup = was; }
 });

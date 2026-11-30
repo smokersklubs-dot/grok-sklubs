@@ -138,3 +138,18 @@ Réglages du bot → Sécurité → « Accès à Internet » : **Partout** (par 
   démarrer sans lui »). Même chose pour une image pas encore reconstruite ou des ordinateurs encore sur l'ancienne image.
 - Reste à savoir : le navigateur propre d'Agent Reach (port 9333) et les scripts que le bot lance lui-même ne sont pas
   concernés ; sous gVisor (`runsc`), le profil seccomp n'est pas celui de Docker (vérifier avec le test d'ordinateur).
+
+## Conversations privées avec un bot partagé (29/11/2026)
+
+Quand tu partages un bot avec un espace de travail, **chaque personne a sa propre conversation avec lui** (réglage « Conversations des personnes de l'espace », privées par défaut) :
+
+- un membre, un lecteur **et un administrateur de l'espace** ne voient que leur propre conversation : ni la tienne, ni celle des autres — ni dans le chat, ni en direct, ni dans l'aperçu de la liste, ni dans l'export de l'espace ;
+- **toi, propriétaire du bot**, tu vois toutes les conversations (chacune s'ouvre depuis « Conversation privée de … » dans ton chat) : le bot, sa mémoire, son budget et ses accords sont à toi. Les personnes de l'espace le lisent sur le bot (« … propriétaire du bot, peut le lire ») ;
+- « Communes » (ton choix) : tout le monde lit la même conversation, comme avant.
+
+Limites : un appel vocal d'un membre s'écrit encore dans le chat principal ; ce qu'un membre demande au bot de retenir va dans la mémoire du bot. Code : `server/src/memberchats.ts` ; test : `server/test/member-private-chats.test.ts`.
+
+## Code QR du téléphone, code par e-mail (29/11/2026)
+
+- **Connecter mon téléphone** (Réglages → Sécurité) : un code QR à usage unique, valable 2 minutes, jamais le mot de passe ; l'appli demande « Se connecter à <adresse> ? » avant de s'en servir ; l'alerte « nouvel appareil » part comme pour toute connexion ; chaque téléphone connecté ainsi est listé et peut être déconnecté.
+- **Code par e-mail pour les actions sensibles** : une troisième façon (avec l'appli de double vérification et les clés d'accès) de prouver que c'est toi avant une approbation du plancher. Éteint par défaut, moins sûr (qui lit ta boîte mail peut approuver) : 6 chiffres, pour UNE carte, 10 minutes, 5 essais.

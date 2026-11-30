@@ -178,3 +178,7 @@ Voir [API.md](API.md#server-mediated-voice-serversrcvoice) : `GET /voice/bots`, 
 ## Choix du micro (23/11/2026)
 
 Pendant un appel, si ton ordinateur a plusieurs micros, un menu « Micro de l'appel » apparaît dans la barre d'appel. Ton choix est gardé dans ce navigateur. Si le micro se débranche, l'appel reprend tout seul avec le micro par défaut et te le dit.
+
+## Étiquette « généré par IA » sur les voix de synthèse (29/11/2026)
+
+Une note vocale du bot (`voice_note_send`) et une prise VoiceStudio portent la mention « généré par IA » dans leurs métadonnées (WAV : blocs `_PMX` et `LIST/INFO` ; MP3 : étiquette ID3) et, dans le chat, la ligne « 🔊 Voix générée par IA » sous le lecteur. Une étiquette déjà présente n'est jamais effacée (`server/src/aiaudio.ts`).

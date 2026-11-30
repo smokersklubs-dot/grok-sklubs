@@ -1,0 +1,108 @@
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+
+// Platform item 9 (EQU07): two members of a workspace using the same shared bot never see each other's messages;
+// workspace admins follow the documented policy (only their own conversation); the owner sees every conversation.
+process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-memberchats-"));
+process.env.SESSION_SECRET = "test-secret-test-secret-test-secret";
+process.env.NO_SCHEDULER = "1";
+process.env.COMPUTER = "browser";
+process.env.PUBLIC_URL = "https://sklubot.example";
+delete process.env.OPEN_SIGNUP;
+delete process.env.AUX_MODEL;
+
+const { registerProvider } = await import("../src/llm/index.js");
+const { api } = await import("../src/routes.js");
+const { users } = await import("../src/store.js");
+const { createSession, hashPassword, SESSION_COOKIE } = await import("../src/auth.js");
+const { subscribe } = await import("../src/bus.js");
+import type { Block, TurnRequest, TurnResult } from "../src/llm/types.js";
+import type { Row, ServerEvent } from "../src/shared.js";
+
+registerProvider({
+  id: "script", label: "Scripted", models: ["script-1"], available: () => true,
+  async runTurn(req: TurnRequest): Promise<TurnResult> {
+    const last = req.messages[req.messages.length - 1];
+    const said = last.content.filter((b) => b.type === "text").map((b) => (b as { text: string }).text).join("\n");
+    const m = /(SECRET-\w+)/.exec(said);
+    return { content: [{ type: "text", text: `Reply to ${m?.[1] ?? "?"}` }] as Block[], stopReason: "end", model: "script-1", usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 } };
+  },
+});
+
+let alice = "";
+async function call(method: string, url: string, body?: unknown, as = alice) {
+  const res = await api.request(url, { method, headers: { "content-type": "application/json", cookie: as, origin: "https://sklubot.example", host: "sklubot.example" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const set = res.headers.get("set-cookie");
+  const text = await res.text();
+  let json: any = null; try { json = JSON.parse(text); } catch { /* not JSON */ }
+  return { status: res.status, json, text, cookie: set ? set.split(";")[0] : "" };
+}
+const person = (email: string, name: string) => { const u = users.create(email, name, hashPassword("password123"), "en"); return { id: u.id, cookie: `${SESSION_COOKIE}=${createSession(u.id).token}` }; };
+async function until<T>(probe: () => Promise<T | undefined | false | null>, label: string): Promise<T> {
+  for (let i = 0; i < 800; i++) { const v = await probe(); if (v) return v; await new Promise((r) => setTimeout(r, 25)); }
+  throw new Error(`timed out waiting for ${label}`);
+}
+const texts = (rows: Row[]) => rows.filter((r) => r.body.kind === "message").map((r) => (r.body as { text: string }).text).join(" | ");
+let botId = "", wsId = "";
+let bob = { id: "", cookie: "" }, carl = { id: "", cookie: "" }, dave = { id: "", cookie: "" };
+const bobEvents: ServerEvent[] = [];
+
+test("setup: Alice shares her bot with Bob and Carl (members) and Dave (admin)", async () => {
+  const r = await call("POST", "/auth/signup", { email: "alice@example.com", name: "Alice", password: "password123" });
+  alice = r.cookie;
+  botId = (await call("GET", "/bots")).json.bots[0].id;
+  await call("PATCH", `/bots/${botId}`, { model: "script:script-1", autonomy: "trusted" });
+  bob = person("bob@example.com", "Bob"); carl = person("carl@example.com", "Carl"); dave = person("dave@example.com", "Dave");
+  wsId = (await call("POST", "/workspaces", { name: "Studio" })).json.workspace.id;
+  for (const [p, role] of [[bob, "member"], [carl, "member"], [dave, "admin"]] as const) {
+    const inv = (await call("POST", `/workspaces/${wsId}/invites`, { email: users.byId(p.id)!.email, role })).json.invite;
+    assert.equal((await call("POST", "/invites/accept", { token: new URL(inv.link).searchParams.get("invite") }, p.cookie)).status, 200);
+  }
+  assert.equal((await call("PUT", `/bots/${botId}/share`, { workspaceId: wsId, access: "all" })).status, 200);
+  assert.equal((await call("GET", `/bots/${botId}/member-chats`)).json.mode, "private", "private by default");
+  await call("POST", `/bots/${botId}/messages`, { text: "SECRET-alice owner chat" });
+  await until(async () => texts((await call("GET", `/bots/${botId}/rows`)).json.rows).includes("Reply to SECRET-alice"), "alice reply");
+  subscribe(bob.id, (e) => bobEvents.push(e));
+});
+
+test("Bob and Carl write to the same bot: each sees only their own messages and its replies to them", async () => {
+  assert.equal((await call("POST", `/bots/${botId}/messages`, { text: "SECRET-bob mon salaire" }, bob.cookie)).status, 200);
+  assert.equal((await call("POST", `/bots/${botId}/messages`, { text: "SECRET-carl mon dossier" }, carl.cookie)).status, 200);
+  const bobRows = await until(async () => { const t = texts((await call("GET", `/bots/${botId}/rows`, undefined, bob.cookie)).json.rows); return t.includes("Reply to SECRET-bob") && t; }, "bob reply");
+  const carlRows = await until(async () => { const t = texts((await call("GET", `/bots/${botId}/rows`, undefined, carl.cookie)).json.rows); return t.includes("Reply to SECRET-carl") && t; }, "carl reply");
+  assert.ok(bobRows.includes("SECRET-bob") && !bobRows.includes("SECRET-carl") && !bobRows.includes("SECRET-alice"), bobRows);
+  assert.ok(carlRows.includes("SECRET-carl") && !carlRows.includes("SECRET-bob") && !carlRows.includes("SECRET-alice"), carlRows);
+});
+
+test("no way around it: another thread number, live events, the bot list preview, the admin, the export", async () => {
+  const main = (await call("GET", `/bots/${botId}/rows`)).json.rows as Row[];
+  const carlAnchor = main.find((r) => r.body.kind === "message" && (r.body as any).origin?.id === carl.id)!;
+  assert.ok(carlAnchor, "the owner sees each member's conversation in the main chat");
+  assert.ok(!texts((await call("GET", `/bots/${botId}/rows?thread=${carlAnchor.seq}`, undefined, bob.cookie)).json.rows).includes("SECRET-carl"));
+  assert.equal((await call("POST", `/bots/${botId}/messages`, { text: "x", thread: carlAnchor.seq }, bob.cookie)).status, 200, "a thread number is ignored for a member");
+  assert.ok(!texts((await call("GET", `/bots/${botId}/rows?thread=${carlAnchor.seq}`)).json.rows).includes("x |"), "nothing landed in Carl's conversation");
+  const leaked = bobEvents.filter((e) => e.type === "rows").flatMap((e) => (e as any).rows as Row[]).filter((r) => /SECRET-(carl|alice)/.test(JSON.stringify(r.body)));
+  assert.equal(leaked.length, 0, JSON.stringify(leaked.slice(0, 1)));
+  assert.ok(bobEvents.some((e) => e.type === "rows" && JSON.stringify(e).includes("SECRET-bob")), "Bob's own rows reach him live");
+  const list = JSON.stringify((await call("GET", "/bots", undefined, bob.cookie)).json);
+  assert.ok(!/SECRET-(carl|alice)/.test(list), "no preview of others' messages");
+  const adminRows = texts((await call("GET", `/bots/${botId}/rows`, undefined, dave.cookie)).json.rows);
+  assert.ok(!/SECRET-(bob|carl|alice)/.test(adminRows), "an admin sees only their own conversation");
+  const exp = await call("GET", `/workspaces/${wsId}/export`, undefined, dave.cookie);
+  assert.equal(exp.status, 200, exp.text);
+  assert.ok(!/SECRET-(bob|carl)/.test(exp.text), "the admin export holds no private conversation");
+  // The owner reads each member's conversation (documented: the bot, its budget and its approvals are the owner's).
+  assert.ok(texts((await call("GET", `/bots/${botId}/rows?thread=${carlAnchor.seq}`)).json.rows).includes("SECRET-carl"));
+});
+
+test("the policy is the owner's: « shared » lets the workspace read the bot's conversation as before; only the owner sets it", async () => {
+  assert.equal((await call("PUT", `/bots/${botId}/member-chats`, { mode: "shared" }, dave.cookie)).status, 404);
+  assert.equal((await call("PUT", `/bots/${botId}/member-chats`, { mode: "nope" })).status, 400);
+  assert.equal((await call("PUT", `/bots/${botId}/member-chats`, { mode: "shared" })).json.mode, "shared");
+  assert.ok(texts((await call("GET", `/bots/${botId}/rows`, undefined, bob.cookie)).json.rows).includes("SECRET-alice"));
+  await call("PUT", `/bots/${botId}/member-chats`, { mode: "private" });
+  assert.ok(!texts((await call("GET", `/bots/${botId}/rows`, undefined, bob.cookie)).json.rows).includes("SECRET-alice"));
+});

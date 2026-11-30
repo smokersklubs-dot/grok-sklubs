@@ -31,7 +31,7 @@ export const normApp = (s: unknown): string => {
   return v.replace(/[^\p{L}\p{N}]+/gu, "");
 };
 
-export type AppGroup = "terminal" | "scripts" | "settings" | "passwords" | "self";
+export type AppGroup = "terminal" | "scripts" | "settings" | "passwords" | "files" | "self";
 export const DENIED_APPS: ReadonlyArray<{ group: AppGroup; names: string[]; ids: string[] }> = [
   {
     group: "terminal",
@@ -53,12 +53,17 @@ export const DENIED_APPS: ReadonlyArray<{ group: AppGroup; names: string[]; ids:
     names: ["1Password", "Bitwarden", "KeePass", "KeePassXC", "LastPass", "Dashlane", "Enpass", "NordPass", "Proton Pass", "Keeper", "RoboForm", "Passwords (macOS)", "Keychain Access", "Seahorse (Passwords and Keys)", "KWalletManager", "Ledger Live", "Exodus", "Electrum", "Trezor Suite", "Atomic Wallet"],
     ids: ["1password7", "com.1password.1password", "com.bitwarden.desktop", "keepassx", "org.keepassxc.KeePassXC", "com.apple.Passwords", "com.apple.keychainaccess", "org.gnome.seahorse.Application", "kwalletmanager5"],
   },
+  {
+    group: "files",
+    names: ["Finder", "File Explorer", "Windows Explorer", "GNOME Files (Nautilus)", "Dolphin", "Thunar", "Nemo", "Caja", "PCManFM", "Total Commander", "Directory Opus", "Path Finder", "ForkLift", "Double Commander", "Commander One"],
+    ids: ["com.apple.finder", "explorer", "nautilus", "org.gnome.Nautilus", "org.kde.dolphin", "thunar", "nemo", "caja", "pcmanfm", "pcmanfm-qt", "totalcmd", "totalcmd64", "dopus", "com.cocoatech.PathFinder", "com.binarynights.ForkLift-3", "doublecmd", "com.eltima.cmd1"],
+  },
   { group: "self", names: ["Sklubot"], ids: ["Sklubot Relais", "fr.sklubot.desktop", "sklubot-desktop"] },
 ];
 
 const DENIED_INDEX = new Map<string, AppGroup>();
 const WORD_INDEX = new Map<string, AppGroup>();
-const GENERIC_WORDS = new Set(["shortcuts", "passwords", "keeper", "exodus", "disks", "hyper", "tabby", "kitty"]);
+const GENERIC_WORDS = new Set(["shortcuts", "passwords", "keeper", "exodus", "disks", "hyper", "tabby", "kitty", "files", "finder", "nemo", "caja", "explorer", "dolphin"]);
 for (const g of DENIED_APPS) for (const n of [...g.names, ...g.ids]) {
   for (const v of [normApp(n), normApp(n.replace(/\s*\(.*\)$/, ""))]) {
     DENIED_INDEX.set(v, g.group);
@@ -67,7 +72,7 @@ for (const g of DENIED_APPS) for (const n of [...g.names, ...g.ids]) {
 }
 
 export interface Active { app?: string; bundle?: string; pid?: number | null; windowId?: string | null; title?: string; passwordField?: boolean | null; url?: string | null }
-export interface OwnerGuard { keepApps: string[]; keepFolders: string[]; projectFolders: string[]; allowTerminal: boolean; commandTimeout: number }
+export interface OwnerGuard { keepApps: string[]; keepFolders: string[]; projectFolders: string[]; allowTerminal: boolean; commandTimeout: number; /** Browsers, code editors and file managers the bot may act in (else read-only / refused, companion relay-plus.js). */ writeApps?: string[] }
 
 export function deniedGroup(a: Active): AppGroup | null {
   for (const v of [a.app, a.bundle]) { const g = DENIED_INDEX.get(normApp(v)); if (v && g) return g; }
@@ -335,7 +340,7 @@ q.run(`CREATE TABLE IF NOT EXISTS relay_guards (
   keep_apps TEXT NOT NULL DEFAULT '[]', keep_folders TEXT NOT NULL DEFAULT '[]', allow_terminal INTEGER NOT NULL DEFAULT 1,
   project_folders TEXT NOT NULL DEFAULT '[]', command_timeout INTEGER NOT NULL DEFAULT 120, updated_at INTEGER NOT NULL)`);
 // A table made by a build of this change before the owner's decision (commands on by default, project folders).
-for (const col of ["project_folders TEXT NOT NULL DEFAULT '[]'", "command_timeout INTEGER NOT NULL DEFAULT 120"]) { try { q.run(`ALTER TABLE relay_guards ADD COLUMN ${col}`); } catch { /* already there */ } }
+for (const col of ["project_folders TEXT NOT NULL DEFAULT '[]'", "command_timeout INTEGER NOT NULL DEFAULT 120", "write_apps TEXT NOT NULL DEFAULT '[]'"]) { /* write_apps: platform item 11 (companion relay-plus.js) */ try { q.run(`ALTER TABLE relay_guards ADD COLUMN ${col}`); } catch { /* already there */ } }
 
 export const GUARD_LIMIT = 50;
 /** Default time a command may run (seconds), and the bounds of the owner's setting. */
@@ -347,17 +352,18 @@ const parseList = (s: string) => { try { return cleanList(JSON.parse(s)); } catc
 export const guards = {
   /** Commands are ON by default on the owner's own computer (owner decision); the owner can turn them off. */
   get(userId: string, deviceId: string): OwnerGuard & { updatedAt: number | null } {
-    const r = q.get<{ keep_apps: string; keep_folders: string; project_folders: string; allow_terminal: number; command_timeout: number; updated_at: number }>("SELECT * FROM relay_guards WHERE device_id = ? AND user_id = ?", deviceId, userId);
-    return r ? { keepApps: parseList(r.keep_apps), keepFolders: parseList(r.keep_folders), projectFolders: parseList(r.project_folders), allowTerminal: r.allow_terminal === 1, commandTimeout: timeoutOf(r.command_timeout, TIMEOUT_DEFAULT), updatedAt: r.updated_at }
-      : { keepApps: [], keepFolders: [], projectFolders: [], allowTerminal: true, commandTimeout: TIMEOUT_DEFAULT, updatedAt: null };
+    const r = q.get<{ keep_apps: string; keep_folders: string; project_folders: string; allow_terminal: number; command_timeout: number; updated_at: number; write_apps?: string }>("SELECT * FROM relay_guards WHERE device_id = ? AND user_id = ?", deviceId, userId);
+    return r ? { keepApps: parseList(r.keep_apps), keepFolders: parseList(r.keep_folders), projectFolders: parseList(r.project_folders), writeApps: parseList(r.write_apps ?? "[]"), allowTerminal: r.allow_terminal === 1, commandTimeout: timeoutOf(r.command_timeout, TIMEOUT_DEFAULT), updatedAt: r.updated_at }
+      : { keepApps: [], keepFolders: [], projectFolders: [], writeApps: [], allowTerminal: true, commandTimeout: TIMEOUT_DEFAULT, updatedAt: null };
   },
-  set(userId: string, deviceId: string, patch: { keepApps?: unknown; keepFolders?: unknown; projectFolders?: unknown; allowTerminal?: unknown; commandTimeout?: unknown }): OwnerGuard & { updatedAt: number | null } {
+  set(userId: string, deviceId: string, patch: { keepApps?: unknown; keepFolders?: unknown; projectFolders?: unknown; writeApps?: unknown; allowTerminal?: unknown; commandTimeout?: unknown }): OwnerGuard & { updatedAt: number | null } {
     const cur = guards.get(userId, deviceId);
     const list = (v: unknown, c: string[]) => (v === undefined ? c : cleanList(v));
-    const next = { keepApps: list(patch.keepApps, cur.keepApps), keepFolders: list(patch.keepFolders, cur.keepFolders), projectFolders: list(patch.projectFolders, cur.projectFolders), allowTerminal: patch.allowTerminal === undefined ? cur.allowTerminal : patch.allowTerminal === true, commandTimeout: timeoutOf(patch.commandTimeout, cur.commandTimeout) };
+    const next = { keepApps: list(patch.keepApps, cur.keepApps), keepFolders: list(patch.keepFolders, cur.keepFolders), projectFolders: list(patch.projectFolders, cur.projectFolders), writeApps: list(patch.writeApps, cur.writeApps ?? []), allowTerminal: patch.allowTerminal === undefined ? cur.allowTerminal : patch.allowTerminal === true, commandTimeout: timeoutOf(patch.commandTimeout, cur.commandTimeout) };
     q.run(`INSERT INTO relay_guards (device_id, user_id, keep_apps, keep_folders, project_folders, allow_terminal, command_timeout, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(device_id) DO UPDATE SET keep_apps = excluded.keep_apps, keep_folders = excluded.keep_folders, project_folders = excluded.project_folders, allow_terminal = excluded.allow_terminal, command_timeout = excluded.command_timeout, updated_at = excluded.updated_at`,
       deviceId, userId, JSON.stringify(next.keepApps), JSON.stringify(next.keepFolders), JSON.stringify(next.projectFolders), next.allowTerminal ? 1 : 0, next.commandTimeout, now());
+    q.run("UPDATE relay_guards SET write_apps = ? WHERE device_id = ?", JSON.stringify(next.writeApps), deviceId);
     return guards.get(userId, deviceId);
   },
 };
@@ -365,7 +371,7 @@ export const guards = {
 /** Sends the owner's rules to the computer (guard.set, §14): they only add refusals there. Old relays ignore it. */
 export function pushGuard(userId: string, deviceId: string): Promise<RelayResult> {
   const g = guards.get(userId, deviceId);
-  return relayRequest(deviceId, SYSTEM_BOT, "guard.set", { keepApps: g.keepApps, keepFolders: g.keepFolders, projectFolders: g.projectFolders, terminal: g.allowTerminal }, { timeoutMs: 10_000 });
+  return relayRequest(deviceId, SYSTEM_BOT, "guard.set", { keepApps: g.keepApps, keepFolders: g.keepFolders, projectFolders: g.projectFolders, writeApps: g.writeApps ?? [], terminal: g.allowTerminal }, { timeoutMs: 10_000 });
 }
 export const SYSTEM_BOT = { id: "sklubot", name: "Sklubot" };
 whenOnline((userId, deviceId, capabilities) => { if (capabilities.includes("guard.set")) void pushGuard(userId, deviceId); });
@@ -411,12 +417,12 @@ export async function noteSeen(c: ToolContext, userId: string, deviceId: string)
 }
 
 // ── Refusals ─────────────────────────────────────────────────────────────────
-const GROUP_LABEL: Record<AppGroup, string> = { terminal: "a terminal", scripts: "a script tool", settings: "system settings or a system tool", passwords: "a password manager or wallet", self: "Sklubot itself" };
+const GROUP_LABEL: Record<AppGroup, string> = { terminal: "a terminal", scripts: "a script tool", settings: "system settings or a system tool", passwords: "a password manager or wallet", files: "a file manager", self: "Sklubot itself" };
 const WHY_LABEL: Record<ShortcutWhy, string> = { close: "it closes an app", lock: "it locks the session or logs out", system: "it opens a system screen or switches console", launcher: "it opens a launcher that can start any program", switch: "it switches app or desktop out of sight", delete: "it deletes for good" };
 
 /** Refusals decided by the safety rules (here or on the computer, same codes): told to the bot, never retried. */
 export const GUARD_REFUSALS: Record<string, { model: string; user?: string; summary: string }> = {
-  blocked_app: { model: "That app or window is refused on the user's computer by Sklubot's safety rules (terminal windows and script tools, system settings and system tools, password managers and wallets, Sklubot itself). Nothing was done. For a terminal, use my_command instead (each command is shown to the user). Otherwise do not try another way to reach it: ask the user to do that part themselves.", user: "{bot} was stopped on {device}: {what} is off-limits.", summary: "app off-limits" },
+  blocked_app: { model: "That app or window is refused on the user's computer by Sklubot's safety rules (terminal windows and script tools, system settings and system tools, password managers and wallets, file managers, Sklubot itself; web browsers and code editors are read-only: look, scroll, but no click or typing unless the owner allowed that app). Nothing was done. For a terminal, use my_command instead (each command is shown to the user). Otherwise do not try another way to reach it: ask the user to do that part themselves.", user: "{bot} was stopped on {device}: {what} is off-limits.", summary: "app off-limits" },
   terminal_off: { model: "Commands are off on this computer (the owner turned them off in Sklubot: Settings → Computers → Safety rules). Nothing was done. Do not try another way: tell the user what you wanted to do; they can turn commands back on there if they wish.", user: "{bot} wanted to run a command on {device}: commands are off for this computer.", summary: "commands off" },
   host_mismatch: { model: "The saved login is for another site than the page in front: nothing was typed. Open the item's own site and click its field first; never enter it anywhere else.", user: "{bot} did not type a saved login on {device}: the page is not its site.", summary: "wrong site" },
   host_unknown: { model: "The address of the page in front could not be read on the user's computer (this browser does not tell it), so no saved login was typed. Ask the user to type it themselves.", summary: "address unknown" },

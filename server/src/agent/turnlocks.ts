@@ -15,9 +15,9 @@
 import { laneKey } from "../store.js";
 
 /** The bot's own screen and browser: looking at it counts too (another task's page would be misleading). */
-export const SCREEN_TOOLS = new Set(["screen_view", "screen_click", "screen_type", "screen_key", "screen_scroll", "screen_drag", "browser_open", "browser_tabs", "browser_tab", "browser_dialog", "page_read", "element_snapshot", "element_click", "element_type", "element_select", "element_fill", "element_hover", "element_upload", "browser_wait", "browser_back", "code_request", "browser_console", "browser_network", "vault_type", "card_fill", "email_code_type", "totp_code", "design_reference_layout", "app_windows", "app_tree", "app_act"]);
+export const SCREEN_TOOLS = new Set(["screen_view", "screen_click", "screen_type", "screen_key", "screen_scroll", "screen_drag", "browser_open", "browser_tabs", "browser_tab", "browser_dialog", "page_read", "element_snapshot", "element_click", "element_type", "element_select", "element_fill", "element_hover", "element_upload", "browser_wait", "browser_back", "code_request", "browser_console", "browser_network", "vault_type", "card_fill", "email_code_type", "totp_code", "design_reference_layout", "app_windows", "app_tree", "app_act", "browser_screenshot", "browser_pdf", "page_version", "browser_signout", "element_scroll", "element_drag", "element_right_click", "element_batch", "screen_clipboard"]);
 /** Control of the owner's computer screen (mycomputer.ts). */
-export const MY_SCREEN_TOOLS = new Set(["my_screen", "my_point", "my_click", "my_drag", "my_scroll", "my_type", "my_key", "my_open", "my_window_focus", "my_vault_fill", "my_ui_tree", "my_ui_act"]);
+export const MY_SCREEN_TOOLS = new Set(["my_screen", "my_point", "my_click", "my_drag", "my_scroll", "my_type", "my_key", "my_open", "my_window_focus", "my_vault_fill", "my_ui_tree", "my_ui_act", "my_window_move", "my_app_close", "my_clipboard", "my_click_other"]);
 
 /** An Android phone plugged by USB into the owner's computer (phoneusb.ts). */
 const PHONE_USB_TOOLS = new Set(["phone_screen", "phone_ui_tree", "phone_tap", "phone_swipe", "phone_type", "phone_key", "phone_open", "phone_vault_fill"]);
@@ -30,7 +30,7 @@ export function resourcesOf(name: string, input: Record<string, unknown>): strin
   if (PHONE_USB_TOOLS.has(name)) return [`phone:${norm(input.device)}:${norm(input.phone)}`]; // L177 Android by USB: one task at a time on a phone
   switch (name) {
     case "file_save": return [`file:${norm(input.filename)}`];
-    case "page_publish": case "page_edit": return [`page:${norm(input.name)}`];
+    case "page_publish": case "page_edit": case "artifact_update": return [`page:${norm(input.name)}`];
     case "my_file_write": case "my_file_trash": return [`my-file:${norm(input.device)}:${norm(input.folder)}:${norm(input.path)}`];
     case "skill_save": return [`skill:${norm(input.name)}`];
     default: return [];

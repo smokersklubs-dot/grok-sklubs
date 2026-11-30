@@ -4,7 +4,7 @@ import { unseal } from "../auth.js";
 import { emit, getLive, setLive } from "../bus.js";
 import { attachmentAt, botPathOf, browserAvailable, computerKind, isInlineImage, lastKnownUrl, readLibraryFile, readsTeamFolder, runShell, saveFile, screen, shellAvailable, storeBytes, teamEnabledFor, type Shot } from "../computer.js";
 import { noteDiskTrouble } from "../disk.js";
-import { imageTool, videoTools } from "./tools-media.js"; import { imageServiceFor } from "../mediakeys.js"; import { wan2gpTarget } from "../wan2gptarget.js";
+import { imageTool, videoTools } from "./tools-media.js"; import { imageEditTools } from "./tools-imageedit.js"; import { secondOpinionTools } from "./secondopinion.js"; import { formatInstruction, HELPER_FORMAT_PROP, parseHelperFormat, rememberHelperFormat, rememberQueuedFormat } from "./helperformat.js"; import { imageServiceFor } from "../mediakeys.js"; import { wan2gpTarget } from "../wan2gptarget.js";
 import { connectors, slug } from "../connectors.js";
 import { config } from "../config.js";
 import { isValidTimezone, parseCron } from "../cron.js"; import { belowFloor, floorRefusalForBot, ROUTINE_FLOOR_MIN } from "../routinefloor.js";
@@ -29,7 +29,7 @@ import { DRIVING, releaseControl, takeoverTimeoutMs, userDriving, waitForUser } 
 import { pushLater } from "../push.js";
 import { generatePassword, parseTotp, totpNow } from "../totp.js";
 import { seal } from "../auth.js";
-import { askAndWait, createRoom, deliverBotMessage, dispatchToRoom, MAX_HELPERS, MAX_HOPS, startHelper, waitsOn } from "./team.js";
+import { askAndWait, createRoom, deliverBotMessage, dispatchToRoom, MAX_HELPERS, MAX_HOPS, startHelper, waitsOn } from "./team.js"; import { privateMessageGate } from "./privatebots.js";
 import { addressesNoBot, BREAKER_LINE, dmChannel, postBudget, roomChannel, type Verdict } from "./roombudget.js";
 import { myComputerTools } from "./mycomputer.js"; import { myUiTools } from "./myui.js"; import { liveDocTools } from "./livedoctools.js"; import { phoneTools } from "./phonetools.js"; import { phoneUsbTools } from "./phoneusb.js"; import { voiceNoteTools } from "../voice/voicenote.js"; import { reminderCallTools } from "../voice/remindercall.js"; import { remoteAgentTools } from "./remoteagenttools.js"; // wave 7: L164 L178 L177 L172 L174
 import { botTools, profileTools, progressTools, skillImportTools, xSearchAvailable, xTools } from "./tools-team.js"; import { roomTools } from "./tools-room.js";
@@ -38,7 +38,7 @@ import { findCode, mailAccounts } from "../native/access.js";
 import { hideForAWhile } from "../store.js";
 import { explicitRemember, memoryVerdict } from "./sensitive.js";
 import { committingKind, probe, seenOf, seenTarget } from "./bind.js"; import { boundClick, browserDownloadTools, browserTabTools, shot, tabLine, typeSecret } from "./tools-browser.js";
-import { elementTools, openInWords } from "./tools-elements.js"; import { noteShots, sameScreen } from "./screendedup.js"; import { traceClicks } from "./clicktrail.js"; import { appTreeTools } from "./tools-apptree.js"; import { pageAuditTools } from "./tools-pageaudit.js"; // L65/L74/L75/L81: element tools, in words; L65 same screen skipped; L164 app reader; L115 page_audit
+import { elementTools, openInWords } from "./tools-elements.js"; import { browserPlusTools, shrinkShot } from "./tools-browserplus.js"; import { noteShots, sameScreen } from "./screendedup.js"; import { traceClicks } from "./clicktrail.js"; import { appTreeTools } from "./tools-apptree.js"; import { pageAuditTools } from "./tools-pageaudit.js"; // L65/L74/L75/L81: element tools, in words; L65 same screen skipped; L164 app reader; L115 page_audit
 import { cardLabel, cardTools } from "./payments.js";
 import { guideIndex, guideTools } from "./guides.js"; import { careTools } from "./caretools.js"; // L161 capability_gap, shortcut_note, docs_read
 import { anonymise } from "./anonymise.js"; import { evidenceFields, evidenceNote, proposalEvidence } from "../skillevidence.js";
@@ -47,7 +47,7 @@ import { botMailTools } from "../botmail.js"; import { guardVault } from "../vau
 import { ruleTools } from "./ruletools.js";
 import { botNote } from "../skillscan.js"; import { extractSeoTags, seoTagsReport } from "../seotags.js"; import { guideSearchTools } from "./guidesearch.js"; import { contactSheetTools } from "../contactsheet.js"; import { afterSave, saveRefusal, skillFeedbackTools, skillReadOutput, skillSectionParam } from "./skilltools.js";
 import { pageTools } from "./pagetools.js";
-import { pastReportsTool, researchTool } from "../researchroutes.js"; import { scholarTool } from "../researchscholar.js"; import { placeTools, withSiteNotes } from "./memoryplaces.js"; import { myComputerPlusTools } from "./mycomputerplus.js";
+import { pastReportsTool, researchTool } from "../researchroutes.js"; import { scholarTool } from "../researchscholar.js"; import { placeTools, withSiteNotes } from "./memoryplaces.js"; import { myComputerPlusTools } from "./mycomputerplus.js"; import { myWindowTools } from "./mywindows.js"; import { reactArtifactTools } from "./reactartifact-tools.js"; import { portableArchiveTools } from "./portablearchivetools.js";
 import { craftReady } from "./creative-tools.js"; import { craftCommandRefusal } from "./craft-run.js";
 import { openmanWorkspace } from "./openman-tool.js";
 import { meetingTranscribe } from "../meetings.js"; import { meetingBotTools } from "../meetingbot/tools.js"; // L177 bot in a meeting
@@ -68,10 +68,10 @@ import { JobLimitError, jobLine, jobOutput, jobs, runCommand, stopJob } from "..
 import { officeAvailable, officeTools } from "../office.js";
 import { mediaAvailable, mediaTools } from "../media.js";
 import { goalTools } from "./goals.js";
-import { memoryPrefs } from "./memoryprefs.js"; import { searchNotesSmart } from "./semantic.js";
+import { memoryPrefs } from "./memoryprefs.js"; import { searchNotesSmart } from "./semantic.js"; import { capLines, noteFilter } from "./memoryfilter.js";
 import { forgetNotes } from "./memorybook.js"; import { cleanInvisible, duplicateOf } from "./memorysave.js"; import { similar } from "./memory.js"; import { memoryKeep } from "./memorykeep.js"; import { recordable } from "./flowrecord.js"; // L66 ; L165 recorded flows
 import { recruitTools } from "./recruit.js"; import { guideTools as stepGuideTools } from "../stepguide.js"; import { boardPlanTools } from "../boardplan.js"; // L153/L145 « pas à pas », L163 plan → tableau
-import { teamMdTools } from "./teamexport.js"; import { teamFolderTools } from "./tools-teamfolder.js"; import { themeTools } from "./tools-theme.js"; import { recapTools } from "./tools-recap.js"; import { shellLockRefusal } from "../teamlock.js"; /* L161 team-folder write lock */ import { stepTools } from "./tools-steps.js"; import { waitTools } from "./waitlater.js"; import { offerUndo, undoText } from "./undoable.js"; import { planTools, questionCard, QUESTION_PROPS } from "./richquestion.js"; import { viewTools } from "./viewcard.js"; import { creationTools } from "./creations.js"; import { deleteCheckAnswer } from "./deletecheck.js"; // L97 wait_until, L98 « Annuler », L79, DS-Bot item 8 show_view
+import { teamMdTools } from "./teamexport.js"; import { teamFolderTools } from "./tools-teamfolder.js"; import { themeTools } from "./tools-theme.js"; import { recapTools } from "./tools-recap.js"; import { shellLockRefusal } from "../teamlock.js"; /* L161 team-folder write lock */ import { stepTools } from "./tools-steps.js"; import { waitTools } from "./waitlater.js"; import { offerUndo, undoText } from "./undoable.js"; import { planTools, questionCard, QUESTION_PROPS } from "./richquestion.js"; import { viewTools } from "./viewcard.js"; import { creationTools } from "./creations.js"; import { deleteCheckAnswer } from "./deletecheck.js"; import { unsafeClick } from "./unsafelink.js"; // L97 wait_until, L98 « Annuler », L79, DS-Bot item 8 show_view; S2 unsafe links
 import { botPath, spillPath, spillPreview } from "./context.js"; import { condenseResult } from "./sidemodel.js"; import { codeHost, toolCodeTools } from "./toolcode.js"; import { routineFrameTools } from "./routineframe.js"; import { routineOptionTools } from "../routineoptions.js"; import { askRefusal, requestHelper, startQueuedHelpers } from "./askrules.js"; import { lt } from "./looptext.js";
 
 export interface ToolContext {
@@ -138,9 +138,9 @@ const tool = (name: string, description: string, schema: ToolSpec["inputSchema"]
   ({ spec: { name, description, inputSchema: schema }, ...rest });
 
 const screenTools: BuiltinTool[] = [
-  tool("screen_view", "Take a screenshot of your screen to see what is on it right now. If nothing changed since your last screenshot in this task, you are told so instead of getting the same picture again (fresh: true always sends it).", obj({ fresh: { type: "boolean", description: "Send the picture even if it is the same as your last one (default false)" } }), {
+  tool("screen_view", "Take a screenshot of your screen to see what is on it right now. If nothing changed since your last screenshot in this task, you are told so instead of getting the same picture again (fresh: true always sends it). size: \"small\" sends a reduced picture, cheaper, for looking only.", obj({ fresh: { type: "boolean", description: "Send the picture even if it is the same as your last one (default false)" }, size: { type: "string", enum: ["normal", "small"], description: "small: a reduced picture (about half as wide), for looking only" } }), {
     activity: "computer", label: "Looking at the screen",
-    run: async (a, c) => sameScreen(c, a, shot(await screen.view(c.bot.id, c.user.id), "Current screen.")), // L65 (screendedup.ts)
+    run: async (a, c) => shrinkShot(sameScreen(c, a, shot(await screen.view(c.bot.id, c.user.id), "Current screen.")), a.size), // L65 (screendedup.ts); sweep: size small (tools-browserplus.ts)
   }),
   tool("browser_open", "Open a web address in your browser (in the tab in front, or in a new tab with new_tab). Once it has loaded, answers with the page's headings and its controls by reference, in words; screenshot: true adds a picture (one also comes when words are not enough).", obj({ url: str("Address to open, e.g. https://example.com"), new_tab: { type: "boolean", description: "Open it in a new tab (default false)" }, screenshot: { type: "boolean", description: "Also return a screenshot (default false)" } }, ["url"]), {
     activity: "browsing", label: "Opening a page", detail: (a) => hostOf(a.url), outside: true,
@@ -167,7 +167,7 @@ const screenTools: BuiltinTool[] = [
     run: async (a, c) => {
       // A click that commits something was judged (and maybe approved) for one control on one site (bind.ts): if the
       // page changed since, nothing is clicked.
-      const seen = seenTarget(a), before = hostBeforeClick(c.bot.id); const check = deleteCheckAnswer(a); if (check) return check; // L33; DS-Bot item 10: a delete click is checked first (deletecheck.ts): a click to another site after outside content is reported (clickhosts.ts)
+      const seen = seenTarget(a), before = hostBeforeClick(c.bot.id); const check = unsafeClick(a) ?? deleteCheckAnswer(a); if (check) return check; // L33; DS-Bot item 10: a delete click is checked first (deletecheck.ts): a click to another site after outside content is reported (clickhosts.ts)
       if (seen && committingKind(seen.label)) return afterClick(c, before, await boundClick(c, a, seen));
       return afterClick(c, before, shot(await screen.click(c.bot.id, c.user.id, +a.x, +a.y, a.button ?? "left", !!a.double), `Clicked at (${a.x}, ${a.y}).`));
     },
@@ -191,7 +191,7 @@ const screenTools: BuiltinTool[] = [
 ];
 
 /** Screen actions (not looking) wait while the user drives the screen: the server refuses them, whatever the bot says. */
-const ACTS_ON_SCREEN = new Set(["browser_open", "browser_back", "code_request", "screen_click", "screen_type", "screen_key", "screen_scroll", "screen_drag", "vault_type", "card_fill", "element_click", "element_type", "element_select", "element_fill", "element_hover", "element_upload", "browser_tab", "browser_dialog", "app_act"]);
+const ACTS_ON_SCREEN = new Set(["browser_open", "browser_back", "code_request", "screen_click", "screen_type", "screen_key", "screen_scroll", "screen_drag", "vault_type", "card_fill", "element_click", "element_type", "element_select", "element_fill", "element_hover", "element_upload", "browser_tab", "browser_dialog", "app_act", "element_scroll", "element_drag", "element_right_click", "element_batch", "browser_signout", "screen_clipboard"]);
 function respectDriver(t: BuiltinTool): BuiltinTool {
   if (!ACTS_ON_SCREEN.has(t.spec.name)) return t;
   return { ...t, run: async (a, c) => (userDriving(c.bot.id) ? { content: DRIVING, isError: true, summary: "the user is driving" } : t.run(a, c)) };
@@ -685,13 +685,13 @@ const memoryTools: BuiltinTool[] = [
     activity: "remembering", label: "Forgetting a note",
     run: async (a, c) => forgetNotes(c.bot, c.user, String(a.query ?? ""), { origin: c.origin, thread: c.thread }),
   }),
-  tool("memory_search", "Search everything you have remembered, by keywords (French or English; no synonyms). Returns the best matches first.", obj({ query: str("Words to look for") }, ["query"]), {
+  tool("memory_search", "Search everything you have remembered, by keywords (French or English; no synonyms). Returns the best matches first. Optional filters: since / until (YYYY-MM-DD, the day the note was written, e.g. « what I told you this month »), status (active or contested), source (chat: asked to remember, learned: learned by itself, import).", obj({ query: str("Words to look for"), since: str("Optional first day, YYYY-MM-DD"), until: str("Optional last day, YYYY-MM-DD"), status: { type: "string", enum: ["active", "contested"] }, source: { type: "string", enum: ["chat", "learned", "import"] } }, ["query"]), {
     activity: "remembering", label: "Checking notes",
     run: async (a, c) => {
       // Ranked by keywords, recency and confidence (recall.ts); archived notes are never returned.
-      const found = await searchNotesSmart(c.bot, String(a.query ?? "")); // L71: fused with meaning when the owner switched it on (semantic.ts)
+      const found = await searchNotesSmart(c.bot, String(a.query ?? ""), undefined, noteFilter(a, ["active", "contested"])); // L71 meaning (semantic.ts); filters (memoryfilter.ts)
       memories.touch(found.ids);
-      return { content: found.content || "No matching memories.", summary: `${found.count} found` };
+      return { content: capLines(found.content ? found.content.split("\n") : ["No matching memories."]).content, summary: `${found.count} found` };
     },
   }),
 ];
@@ -896,7 +896,7 @@ function loopRefusal(v: Extract<Verdict, { allow: false }>, where: BotRecord, c:
 const teamTools: BuiltinTool[] = [
   tool("bot_message", `Send a message to another bot on the team. Their answer arrives later as a message to you — or, with wait: true, you wait for it (up to wait_seconds, default ${config.botWaitDefaultSec}, at most ${config.botWaitMaxSec}) and get it right here, in this turn. Wait only when you need the answer to go on; if it takes longer, it still arrives later as a message.`,
     obj({ bot: str("The bot's name"), message: str("What you need, with all the context they need"), wait: { type: "boolean", description: "Wait for their answer and get it as this tool's result" }, wait_seconds: int(`How long to wait at most, in seconds (default ${config.botWaitDefaultSec}, at most ${config.botWaitMaxSec})`) }, ["bot", "message"]), {
-    activity: "messaging", label: "Messaging a teammate", audited: true, detail: (a) => String(a.bot ?? ""),
+    activity: "messaging", label: "Messaging a teammate", audited: true, detail: (a) => String(a.bot ?? ""), gate: (a, ctx) => privateMessageGate(a, ctx), // « Bot privé » (privatebots.ts)
     run: async (a, c) => {
       const target = bots.byName(c.user.id, String(a.bot));
       const names = bots.list(c.user.id).filter((b) => b.kind === "agent" && b.id !== c.bot.id).map((b) => b.name);
@@ -933,13 +933,14 @@ const teamTools: BuiltinTool[] = [
       }
     },
   }),
-  tool("helper_start", "Start a temporary helper that works on a self-contained goal in parallel and reports back when done.", obj({ goal: str("Everything the helper needs to know: the goal, the context, what to report"), label: str("A few words naming the job") }, ["goal"]), {
+  tool("helper_start", "Start a temporary helper that works on a self-contained goal in parallel and reports back when done.", obj({ goal: str("Everything the helper needs to know: the goal, the context, what to report"), label: str("A few words naming the job"), format: HELPER_FORMAT_PROP }, ["goal"]), {
     activity: "messaging", label: "Starting a helper",
     run: async (a, c) => {
       if (c.bot.parentId || c.depth >= 2) return { content: "Helpers cannot start further helpers.", isError: true };
       // L96 (askrules.ts): beyond MAX_HELPERS at work the request waits in a queue instead of being refused.
-      const got = requestHelper(c.bot, String(a.goal), a.label ? String(a.label) : undefined, c.depth, !!c.tainted);
-      if ("refused" in got) return { content: got.refused, isError: true };
+      const fmt = parseHelperFormat(a.format); if (fmt && "error" in fmt) return { content: `${fmt.error} No helper was started.`, isError: true }; // HERMES l.161 (helperformat.ts)
+      const got = requestHelper(c.bot, fmt ? `${String(a.goal)}\n\n${formatInstruction(fmt.fields)}` : String(a.goal), a.label ? String(a.label) : undefined, c.depth, !!c.tainted);
+      if ("refused" in got) return { content: got.refused, isError: true }; if (fmt) { if ("queued" in got) rememberQueuedFormat(c.bot.id, fmt.fields); else rememberHelperFormat(got.started.id, fmt.fields); }
       if ("queued" in got) return { content: `Queued (number ${got.queued}): ${MAX_HELPERS} helpers are already at work. It starts on its own when one of them finishes, and reports back to you like the others.`, summary: lt(c.user.locale, "Helper queued: {label} (starts when one of the {max} running helpers finishes)", { label: String(a.label ?? a.goal).slice(0, 40), max: MAX_HELPERS }) };
       const h = got.started;
       return { content: JSON.stringify({ id: h.id, name: h.name, note: "It will report back when finished." }), summary: h.name };
@@ -1177,7 +1178,7 @@ export function builtinTools(opts: { owner?: string; nativeSearch?: boolean; /**
 function assemble(opts: { owner?: string; nativeSearch?: boolean; modelSearch?: boolean; video?: "connector" | "api" | null; bgTasks?: boolean }): BuiltinTool[] {
   return [
     ...(browserAvailable() ? inGroup("computer", screenTools).map(respectDriver).map(noteShots).map(traceClicks).map(recordable) : []),
-    ...(computerKind() === "linux" ? inGroup("computer", [...elementTools, ...browserTabTools, ...browserDownloadTools, ...appTreeTools]).map(respectDriver).map(noteShots).map(recordable) : []), ...(computerKind() === "linux" ? inGroup("computer", pageAuditTools) : []),
+    ...(computerKind() === "linux" ? inGroup("computer", [...elementTools, ...browserTabTools, ...browserDownloadTools, ...appTreeTools, ...browserPlusTools]).map(respectDriver).map(noteShots).map(recordable) : []), ...(computerKind() === "linux" ? inGroup("computer", pageAuditTools) : []),
     // On its own Linux computer a bot's commands are contained, so they do not need a permission card.
     // Background jobs and office documents: on the bots' own Linux computers only (shell_run starts the jobs).
     ...(computerKind() === "linux" && shellAvailable() ? [...inGroup("shell", jobTools), craftReady, openmanWorkspace] : []),
@@ -1191,9 +1192,9 @@ function assemble(opts: { owner?: string; nativeSearch?: boolean; modelSearch?: 
     ...(reachAvailable() ? inGroup("reach", reachTools) : []),
     ...(computerKind() === "linux" || reachAvailable() ? transcribeTools : []),
     githubSearch, githubRead, videoWorkflowTool, videoStudioTool, updateVideoStudio, ...(computerKind() === "linux" ? [studioMp4Tool] : []), ...publicLinkTools,
-    ...knowledgeTools, ...guideTools, ...careTools, ...guideSearchTools, ...(browserAvailable() ? contactSheetTools : []), ...ruleTools, ...pageTools, ...progressTools, ...profileTools, ...skillImportTools, ...botTools, ...recruitTools, ...stepGuideTools, ...boardPlanTools, ...inGroup("team", teamMdTools),
-    researchTool, scholarTool, pastReportsTool, ...(xSearchAvailable(opts.owner) ? xTools : []), ...stepTools,
-    ...shareTools.map((t): BuiltinTool => ({ ...t, group: "files" })), ...(imageServiceFor(opts.owner) || (opts.owner && wan2gpTarget(opts.owner)) ? [{ ...imageTool, group: "images" as const }] : []),
+    ...knowledgeTools, ...guideTools, ...careTools, ...guideSearchTools, ...(browserAvailable() ? contactSheetTools : []), ...ruleTools, ...pageTools, ...reactArtifactTools, ...progressTools, ...profileTools, ...skillImportTools, ...botTools, ...recruitTools, ...stepGuideTools, ...boardPlanTools, ...inGroup("team", teamMdTools),
+    researchTool, scholarTool, pastReportsTool, ...(xSearchAvailable(opts.owner) ? xTools : []), ...stepTools, ...secondOpinionTools, // secondopinion.ts
+    ...shareTools.map((t): BuiltinTool => ({ ...t, group: "files" })), ...(imageServiceFor(opts.owner) || (opts.owner && wan2gpTarget(opts.owner)) ? [{ ...imageTool, group: "images" as const }] : []), ...imageEditTools(opts.owner),
     ...inGroup("vault", vaultTools),
     ...(browserAvailable() ? inGroup("vault", screenVaultTools).map(respectDriver).map(recordable) : []),
     ...(browserAvailable() ? inGroup("vault", cardTools).map(respectDriver).map(recordable) : []), ...contactTools, ...pollTools, // L159 vaultcontacts.ts, L184 polls.ts
@@ -1204,7 +1205,7 @@ function assemble(opts: { owner?: string; nativeSearch?: boolean; modelSearch?: 
     ...localServerTools,
     ...(opts.video ? inGroup("video", videoTools) : []),
     // The user's own computers (Sklubot Relais): offered by newTurn only to users who linked one.
-    ...myComputerTools, ...myComputerPlusTools, ...myUiTools, ...phoneTools, ...phoneUsbTools, ...liveDocTools, ...remoteAgentTools, ...voiceNoteTools, ...reminderCallTools, // L154
-    ...inGroup("memory", [...memoryTools, ...roomMemoryTools, ...skillFeedbackTools]), ...inGroup("routines", [...routineTools, ...routineFrameTools, ...routineOptionTools]), ...inGroup("tasks", taskTools), ...(opts.bgTasks === false ? [] : inGroup("tasks", [...bgTaskTools, ...batchTools])), ...goalTools, ...themeTools, ...recapTools, ...waitTools, ...planTools, ...viewTools, ...creationTools, ...inGroup("team", [...teamTools, ...roomTools]), ...userTools.filter((t) => t.spec.name !== "ask_takeover" || browserAvailable()), ...(computerKind() === "linux" ? [...codeTools, ...teamFolderTools] : []), ...(codeHost.available() ? toolCodeTools : []), ...reactTools,
+    ...myComputerTools, ...myComputerPlusTools, ...myWindowTools, ...myUiTools, ...phoneTools, ...phoneUsbTools, ...liveDocTools, ...remoteAgentTools, ...voiceNoteTools, ...reminderCallTools, // L154
+    ...inGroup("memory", [...memoryTools, ...roomMemoryTools, ...skillFeedbackTools, ...portableArchiveTools]), ...inGroup("routines", [...routineTools, ...routineFrameTools, ...routineOptionTools]), ...inGroup("tasks", taskTools), ...(opts.bgTasks === false ? [] : inGroup("tasks", [...bgTaskTools, ...batchTools])), ...goalTools, ...themeTools, ...recapTools, ...waitTools, ...planTools, ...viewTools, ...creationTools, ...inGroup("team", [...teamTools, ...roomTools]), ...userTools.filter((t) => t.spec.name !== "ask_takeover" || browserAvailable()), ...(computerKind() === "linux" ? [...codeTools, ...teamFolderTools] : []), ...(codeHost.available() ? toolCodeTools : []), ...reactTools,
   ];
 }

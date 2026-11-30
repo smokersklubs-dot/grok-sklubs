@@ -4,6 +4,7 @@ import { FRAME_OPS_PY } from "./screen-frames.js";
 import { HISTORY_OPS_PY } from "./browser-history.js";
 import { DEVTOOLS_PY } from "./browser-devtools.js";
 import { DOWNLOADS_OPS_PY, DOWNLOADS_WATCH_PY } from "./browser-downloads.js";
+import { BROWSER_EXTRA_PY } from "./browser-extra.js";
 
 /**
  * The browser helper of a bot's Linux computer: one Python program, passed with `python3 -c` (so computers made from an
@@ -842,6 +843,7 @@ OPS = {"read": op_read, "where": op_read, "target": op_target, "open": op_open, 
        "click": op_click, "keys": op_keys, "snapshot": op_snapshot, "layout": op_layout, "sheet": op_sheet,
        "fill": op_fill, "wait": op_wait, "console": op_console, "network": op_network, "body": op_body, "pagecheck": op_pagecheck,
        "downloads": op_downloads, "download": op_download, "history": op_history, "annotate": op_annotate}
+OPS.update(EXTRA_OPS)
 req = json.loads(sys.stdin.read() or "{}")
 try:
     OPS.get(req.get("op"), act)(req)
@@ -855,7 +857,7 @@ except Exception as e:
     out({"error": "the browser could not be reached: %s" % (str(e)[:200] or type(e).__name__)})
 `;
 
-export const BROWSER_PY = `${CORE_PY}\nWATCH = r"""${WATCH_PY}"""\n${ELEMENT_OPS_PY}${FRAME_OPS_PY}${HISTORY_OPS_PY}${OPS_PY}${SHEET_PY}${DEVTOOLS_PY}${DOWNLOADS_OPS_PY}${DISPATCH_PY}`;
+export const BROWSER_PY = `${CORE_PY}\nWATCH = r"""${WATCH_PY}"""\n${ELEMENT_OPS_PY}${FRAME_OPS_PY}${HISTORY_OPS_PY}${OPS_PY}${SHEET_PY}${DEVTOOLS_PY}${DOWNLOADS_OPS_PY}${BROWSER_EXTRA_PY}${DISPATCH_PY}`;
 
 /** One line of browser_tabs: a short stable id (the start of Chrome's target id), what it shows, and its state. */
 export interface TabLine { tab: string; title: string; url: string; active: boolean; dialog: string | null }

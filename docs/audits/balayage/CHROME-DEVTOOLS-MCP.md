@@ -73,3 +73,8 @@ Points en plus : bug des deux navigateurs (« À faire » n° 1) → `browser-cd
 - Programme `chrome-devtools` : le fichier de verrouillage le déclare, mais je n'ai pas vérifié qu'il est bien dans le `PATH` de l'image.
 - Lien `javascript:` cliqué dans une page : je n'ai rien trouvé qui le bloque ; je ne l'ai pas essayé.
 - Aucun test lancé : preuves par lecture du code et des noms de tests.
+
+## Fait depuis ce balayage (29/11/2026)
+
+- Lien `javascript:` / `data:` / `vbscript:` dans une page : refusé par `element_click` et `screen_click` (`agent/unsafelink.ts`, test réel `browser-unsafe-links.test.ts`).
+- Glisser par référence (`element_drag`), Tab / Échap en fin de saisie (`element_type` `then`), capture d'un élément et pleine page (`browser_screenshot`), capture réduite (`screen_view` `size: "small"`), mode sombre et taille téléphone pour une image (`browser_screenshot` `dark` / `phone`, l'onglet revient à la normale). Test réel `server/test/browser-extra.test.ts`.

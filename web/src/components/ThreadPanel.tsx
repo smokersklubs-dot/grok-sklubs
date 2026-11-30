@@ -8,6 +8,7 @@ import { Icon } from "./Icon";
 import { ActivityLine, buildItems, RowItems } from "./Transcript";
 import { IconButton } from "./ui";
 import { sendKeysFor } from "../../../mobile/shared/sendKey";
+import { SIDE_MIN_WIDTH, useSideChat } from "../lib/sidechat"; // « Ouvrir à côté »: this thread as a second conversation beside the chat
 
 const EMPTY: Row[] = [];
 
@@ -82,6 +83,7 @@ export function ThreadPanel({ botId, seq }: { botId: string; seq: number }) {
           <strong>{t("thread.heading")}</strong>
           <span className="thread-sub truncate">{bot.name}</span>
         </span>
+        {window.innerWidth >= SIDE_MIN_WIDTH && !bot.access && bot.kind === "agent" && <IconButton icon="panel" label={t("parallel.besideThread")} onClick={() => { useSideChat.getState().add(`${botId}~${seq}`); closeThread(); }} />}
         <IconButton icon="close" label={t("thread.close")} onClick={closeThread} />
       </div>
       <div className="thread-body" ref={scroller}>

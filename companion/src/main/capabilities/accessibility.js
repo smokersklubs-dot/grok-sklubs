@@ -192,8 +192,18 @@ class SnapshotStore {
 }
 
 // ── Platform scripts (only on a real Mac / PC) ───────────────────────────────────────────────────────────────────
-/** JXA: reads the app named (or the one in front) as a RawTree on stdout. argv[0] is a JSON of options. */
-const MAC_TREE = `function run(argv){var o=JSON.parse(argv[0]);var se=Application('System Events');
+/**
+ * S1: the options (and the text of set_value) reach osascript on its standard input, never as an argument, so they are
+ * not visible in the process list (\`ps\`) to other programs of the computer — as on Windows. JXA reads it through the
+ * Objective-C bridge: ObjC.import / ObjC.unwrap (Apple, "JavaScript for Automation Release Notes", OS X 10.10) and
+ * Foundation's NSFileHandle.fileHandleWithStandardInput + readDataToEndOfFile, NSString initWithData:encoding:
+ * (https://developer.apple.com/documentation/foundation/nsfilehandle). osascript only reads its script from standard
+ * input when no -e and no file are given (man osascript), so with -e the input is free for the options.
+ */
+const MAC_STDIN = `ObjC.import('Foundation');function readIn(){var d=$.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile;return JSON.parse(ObjC.unwrap($.NSString.alloc.initWithDataEncoding(d,$.NSUTF8StringEncoding))||'{}')}`;
+/** JXA: reads the app named (or the one in front) as a RawTree on stdout. The options come on standard input. */
+const MAC_TREE = `${MAC_STDIN}
+function run(){var o=readIn();var se=Application('System Events');
 var ps=o.app?se.processes.whose({name:o.app}):se.processes.whose({frontmost:true});if(!ps.length)return JSON.stringify({error:'not_found'});
 var p=ps[0];var count=0,max=o.maxNodes||600,trunc=false;
 function g(f){try{var v=f();return v===null||v===undefined?undefined:v}catch(e){return undefined}}
@@ -204,8 +214,13 @@ if(d<o.maxDepth){var kids=g(function(){return el.uiElements()})||[];n.c=[];for(v
 var ws=g(function(){return p.windows()})||[];var out=[];for(var i=0;i<ws.length&&i<4;i++){var w=walk(ws[i],0);if(w)out.push(w)}
 return JSON.stringify({app:g(function(){return p.name()}),bundle:g(function(){return p.bundleIdentifier()}),pid:g(function(){return p.unixId()}),frontmost:g(function(){return p.frontmost()}),windows:out,truncated:trunc})}`;
 
-/** JXA: finds the element at a path, checks it is still the same (role, name), then acts. */
-const MAC_ACT = `function run(argv){var o=JSON.parse(argv[0]);var se=Application('System Events');
+/**
+ * JXA: finds the element at a path, checks it is still the same (role, name), then acts, waits 0.25 s
+ * (NSThread sleepForTimeInterval) and reads the control again ("after": value, focus, selection, AXExpanded; "gone"
+ * when it is no longer there), so the Relais can say whether the action took. Options on standard input (S1).
+ */
+const MAC_ACT = `${MAC_STDIN}
+function run(){var o=readIn();var se=Application('System Events');
 var ps=se.processes.whose({unixId:o.pid});if(!ps.length)return JSON.stringify({error:'stale_ref'});var p=ps[0];
 function g(f){try{return f()}catch(e){return undefined}}
 var idx=o.path.split('.').map(Number);var el=g(function(){return p.windows()[idx[0]]});
@@ -217,7 +232,10 @@ if(o.action==='set_value'){if(s==='AXSecureTextField')return JSON.stringify({err
 else if(o.action==='focus'){el.focused=true}
 else{var a=o.action==='expand'?'AXShowMenu':'AXPress';var acts=g(function(){return el.actions().map(function(x){return x.name()})})||[];
 if(acts.indexOf(a)<0)a=acts.indexOf('AXPress')>=0?'AXPress':acts[0];if(!a)return JSON.stringify({error:'unsupported'});el.actions.byName(a).perform()}
-return JSON.stringify({done:true})}`;
+$.NSThread.sleepForTimeInterval(0.25);var r2=g(function(){return el.role()});if(r2===undefined)return JSON.stringify({done:true,after:{gone:true}});
+var af={f:g(function(){return el.focused()}),sel:g(function(){return el.selected()}),ex:g(function(){return el.attributes.byName('AXExpanded').value()})};
+if(s!=='AXSecureTextField'){var v=g(function(){return el.value()});if(v!==undefined&&v!==null&&typeof v!=='object')af.v=String(v).slice(0,200)}
+return JSON.stringify({done:true,after:af})}`;
 
 /** PowerShell: reads the app (process name) or the window in front as a RawTree. $o is the options object. */
 const WIN_COMMON = `Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes;$A=[System.Windows.Automation.AutomationElement];
@@ -245,7 +263,13 @@ $P=[System.Windows.Automation.InvokePattern];try{switch($o.action){
 'toggle'{$e.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()}
 'select'{$e.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()}
 'expand'{$e.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()}
-default{$e.GetCurrentPattern($P::Pattern).Invoke()}}}catch{'{"error":"unsupported"}';exit};'{"done":true}'`;
+default{$e.GetCurrentPattern($P::Pattern).Invoke()}}}catch{'{"error":"unsupported"}';exit}
+Start-Sleep -Milliseconds 250;$af=[ordered]@{};try{$c=$e.Current;$af.f=$c.HasKeyboardFocus;$pt=@(Pats $e)}catch{'{"done":true,"after":{"gone":true}}';exit}
+if(-not $c.IsPassword -and $pt -contains 'Value'){try{$af.v=[string]$e.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value}catch{}}
+if($pt -contains 'Toggle'){try{$af.t=[string]$e.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState}catch{}}
+if($pt -contains 'SelectionItem'){try{$af.sel=$e.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected}catch{}}
+if($pt -contains 'ExpandCollapse'){try{$af.ex=([string]$e.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Current.ExpandCollapseState) -ne 'Collapsed'}catch{}}
+[ordered]@{done=$true;after=$af}|ConvertTo-Json -Depth 4 -Compress`;
 
 /** @param {string} file @param {string[]} args @param {string} [input] @returns {Promise<string>} */
 function runScript(file, args, input) {
@@ -279,7 +303,7 @@ function createAccessibilityCaps(o = {}) {
   /** @param {{ app?: string|null, interactiveOnly?: boolean }} a */
   async function readRaw(a) {
     const opts = { app: a.app || null, maxNodes: MAX_NODES, maxDepth: MAX_DEPTH };
-    const out = platform === 'darwin' ? await run('osascript', ['-l', 'JavaScript', '-e', MAC_TREE, JSON.stringify(opts)]) : await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WIN_TREE], JSON.stringify(opts));
+    const out = platform === 'darwin' ? await run('osascript', ['-l', 'JavaScript', '-e', MAC_TREE], JSON.stringify(opts)) : await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WIN_TREE], JSON.stringify(opts));
     return /** @type {RawTree} */ (parseOutput(out));
   }
   return {
@@ -293,8 +317,8 @@ function createAccessibilityCaps(o = {}) {
       check();
       const nat = nativeRoleOf(a.snap, a.el);
       const opts = { pid: a.snap.pid, path: a.el.path, role: nat.r, name: nat.name, action: a.action, text: a.text ?? '' };
-      // The text goes on standard input on Windows (never in the process arguments); osascript only takes arguments.
-      const out = platform === 'darwin' ? await run('osascript', ['-l', 'JavaScript', '-e', MAC_ACT, JSON.stringify(opts)]) : await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WIN_ACT], JSON.stringify(opts));
+      // S1: the text goes on standard input, on macOS as on Windows: never in the process arguments (visible in `ps`).
+      const out = platform === 'darwin' ? await run('osascript', ['-l', 'JavaScript', '-e', MAC_ACT], JSON.stringify(opts)) : await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WIN_ACT], JSON.stringify(opts));
       return parseOutput(out);
     },
   };
@@ -310,6 +334,33 @@ function rememberNative(snap, raw) {
   const walk = (/** @type {RawNode} */ x, /** @type {string} */ p) => { m.set(p, { r: String(x.r || ''), name: String(x.n || x.t || x.d || '').replace(/\s+/g, ' ').trim().slice(0, 120) }); (x.c || []).forEach((c, i) => walk(c, `${p}.${i}`)); };
   (raw.windows || []).forEach((w, i) => walk(w, String(i)));
   nativeRoles.set(snap, m);
+}
+
+/**
+ * Whether an action took, from the control read again right after it (the act scripts' "after"): true, false, or null
+ * when it cannot be told (a press, or nothing readable). `now` is what the control shows now (never a secure value).
+ * @param {string} action @param {string} text @param {Element} el @param {any} after
+ * @returns {{ took: boolean|null, gone?: boolean, now: { value?: string, focused?: boolean, selected?: boolean, expanded?: boolean } }}
+ */
+function tookOf(action, text, el, after) {
+  if (!after || typeof after !== 'object') return { took: null, now: {} };
+  if (after.gone === true) return { took: null, gone: true, now: {} };
+  /** @type {{ value?: string, focused?: boolean, selected?: boolean, expanded?: boolean }} */
+  const now = {};
+  const v = after.v !== undefined && after.v !== null ? clean(after.v, 200) : after.t !== undefined && after.t !== null ? clean(after.t, 40) : undefined;
+  if (v !== undefined && !el.secure) now.value = v;
+  if (typeof after.f === 'boolean') now.focused = after.f;
+  if (typeof after.sel === 'boolean') now.selected = after.sel;
+  if (typeof after.ex === 'boolean') now.expanded = after.ex;
+  const norm = (/** @type {unknown} */ x) => String(x ?? '').replace(/\s+/g, ' ').trim();
+  /** @type {boolean|null} */
+  let took = null;
+  if (action === 'set_value') took = now.value === undefined ? null : norm(now.value) === norm(text);
+  else if (action === 'toggle') took = now.value === undefined || el.value === undefined ? null : norm(now.value) !== norm(el.value);
+  else if (action === 'focus') took = now.focused === undefined ? null : now.focused;
+  else if (action === 'select') took = now.selected === undefined ? null : now.selected;
+  else if (action === 'expand') took = now.expanded === undefined ? null : now.expanded;
+  return { took, now };
 }
 
 /** The snapshot as lines for the model (role, name, value, reference), dialogs first. @param {Snapshot} s */
@@ -331,5 +382,5 @@ function renderSnapshot(s) {
 
 module.exports = {
   INTERACTIVE_ROLES, DIALOG_ROLES, ACTIONS, macRole, winRole, buildSnapshot, resolveRef, actionFits, renderSnapshot, SnapshotStore, AxError,
-  createAccessibilityCaps, rememberNative, parseOutput, MAC_TREE, MAC_ACT, WIN_TREE, WIN_ACT, MAX_NODES,
+  createAccessibilityCaps, rememberNative, parseOutput, tookOf, MAC_TREE, MAC_ACT, WIN_TREE, WIN_ACT, MAX_NODES,
 };

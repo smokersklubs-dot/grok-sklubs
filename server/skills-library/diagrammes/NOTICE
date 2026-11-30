@@ -5,4 +5,5 @@ Sources (each pinned to one commit):
 Licence: Apache-2.0 — the upstream licence texts are in LICENSE.txt, unchanged.
 
 Modified for Sklubot (2026-11-22): the Python harness and the third-party online services it relied on removed; no online renderer (mermaid.ink would receive the content); diagrams drawn in Sklubot pages with a pinned library or rendered on the bot's computer with Mermaid's own CLI (installed only with the owner's agreement); draw.io files written directly; translated into French.
+Modified for Sklubot (2026-11-29): in pages and artifacts Mermaid is loaded from Sklubot's own pinned copy (/runtime/mermaid@12.3.0/), never from a CDN.
 Only text is included; no script, picture or other file of the original folders is bundled. Names of other products are not used as titles.

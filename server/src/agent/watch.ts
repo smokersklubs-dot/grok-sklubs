@@ -36,7 +36,8 @@ import { noteSignal } from "../sentinel/signals.js";
  */
 
 /** Why the watch stopped a turn: the user chose "Stop and resume" under the stall notice. */
-export class TurnStalled extends Error { constructor(readonly minutes: number) { super(`no progress for ${minutes} min`); this.name = "TurnStalled"; } }
+/** `final`: stopped without picking the work back up (an unattended turn stuck a second time, or over its time budget). */
+export class TurnStalled extends Error { constructor(readonly minutes: number, readonly final = false) { super(`no progress for ${minutes} min`); this.name = "TurnStalled"; } }
 /** Why the watch stopped a subscription turn: its process is gone from the bot's computer. */
 export class EngineGone extends Error { constructor() { super("the subscription tool's process ended"); this.name = "EngineGone"; } }
 /** Why one model call (or the engine's run) was stopped: the user moved this message to the next model. */
@@ -65,8 +66,11 @@ interface Watch {
   quietSince: number;
   /** The AI has sent something in this turn. */
   output: boolean;
-  /** Tool calls running now (by call id). */
-  tools: Set<string>;
+  /** Tool calls running now (by call id → when each started). */
+  tools: Map<string, number>;
+  /** Nobody watches this turn (a routine run, a background task): a stall is handled without a click (unattendedstall.ts). */
+  unattended: boolean;
+  startedAt: number;
   /** Waits the turn declared itself (a computer starting, compaction). */
   waits: number;
   rescue: { seq: number; next?: string } | null;
@@ -103,6 +107,7 @@ export interface WatchStart {
   thread: number;
   /** The turn ended on something only the user can answer (a question card, a connect card). */
   waitsUser?: () => boolean;
+  unattended?: boolean;
 }
 
 /** How often a watch looks: a quarter of its shortest delay, between 20 ms and 1 s. */
@@ -119,7 +124,7 @@ export function watchTurn(o: WatchStart): WatchHandle {
   const now = Date.now();
   const w: Watch = {
     bot: o.bot, locale: o.locale, thread: o.thread, generation: o.bot.generation, controller: o.controller, kind: o.kind, engine: o.engine ?? null,
-    quietSince: now, output: false, tools: new Set(), waits: 0, rescue: null, rescueDone: false, stall: null, stallDone: false,
+    quietSince: now, output: false, tools: new Map(), unattended: !!o.unattended, startedAt: now, waits: 0, rescue: null, rescueDone: false, stall: null, stallDone: false,
     timer: setInterval(() => { try { tick(w); } catch (err) { console.error(`[watch ${o.bot.id}]`, err); } }, tickMs()),
     execing: false, nextSample: 0, sampling: false, cpuMs: null, goneLooks: 0, callCtl: null, switchTo: null,
     nextModel: () => undefined, waitsUser: o.waitsUser ?? (() => false), key,
@@ -168,7 +173,7 @@ function progress(w: Watch) {
 export function watchTool(botId: string, callId: string, running: boolean) {
   const w = current(botId);
   if (!w) return;
-  if (running) w.tools.add(callId); else w.tools.delete(callId);
+  if (running) w.tools.set(callId, Date.now()); else w.tools.delete(callId);
   progress(w);
 }
 /** Every tool call of the turn is over (the engine's run ended). */
@@ -237,7 +242,7 @@ export function takeSwitch(botId: string): string | null {
 
 /** Whether nothing the turn waits on is the AI's own silence. */
 function legitimateWait(w: Watch): boolean {
-  if (w.waits > 0 || w.tools.size > 0) return true;
+  if (w.waits > 0 || runningTools(w)) return true;
   const id = w.bot.id;
   const live = getLive(id);
   // An approval, the user's hand on the screen, an answer on one of their devices, another bot asked and waited for.
@@ -255,6 +260,7 @@ function tick(w: Watch) {
   const quiet = now - w.quietSince;
   if (!w.output && !w.rescueDone && config.firstReplyRescueMs > 0 && quiet >= config.firstReplyRescueMs) postRescue(w);
   if (!w.stallDone && config.stallNoticeMs > 0 && quiet >= config.stallNoticeMs) postStall(w);
+  if (w.kind === "api" && !w.controller.signal.aborted && overBudgetMidStep(w, now)) budgetStop(w);
   if (w.kind === "engine" && w.execing && sampler && !w.sampling && now >= w.nextSample) sample(w);
 }
 
@@ -315,6 +321,8 @@ function postStall(w: Watch) {
   const row = rows.append(w.bot, { kind: "notice", tone: "warn", text: noticeText(w, "stalled", "pending", { minutes }), action: { kind: "watch", watch: "stalled", status: "pending", minutes } }, w.thread);
   w.stall = { seq: row.seq, minutes };
   audit(w.bot.userId, "system", `${w.bot.name}: no progress for ${minutes} min in the running turn`, w.bot.id);
+  // Nobody is watching: no button to wait for. Stopped and resumed once by itself; stuck again → stopped and reported.
+  if (w.unattended) autoStall(w, minutes);
 }
 
 /** The notice's action, when it still asks something (pending, or "waiting" for the user who chose to wait). */
@@ -392,6 +400,63 @@ export function closeLeftOpenWatchNotices(): number {
     n++;
   }
   return n;
+}
+
+// ── Unattended turns (OpenClaw A12 / E7, CopilotKit l. 50) ─────────────────────────────────────────────────────────
+/**
+ * A tool call still running counts as work only up to TOOL_HANG_MINUTES (default 30, env TOOL_HANG_MINUTES, 0 = never):
+ * past that, a tool that hangs (a command that never returns, a page that never loads) counts as silence, so the stall
+ * notice — and for an unattended turn its automatic stop — comes STALL_NOTICE_MIN later.
+ */
+export const toolHangMs = (): number => { const n = Number(process.env.TOOL_HANG_MINUTES); return (Number.isFinite(n) && n >= 0 ? n : 30) * 60_000; };
+function runningTools(w: Watch): boolean {
+  if (!w.tools.size) return false;
+  const hang = toolHangMs();
+  if (!hang) return true;
+  const now = Date.now();
+  return [...w.tools.values()].some((at) => now - at < hang);
+}
+
+/** Unattended stalls per lane: the first is resumed, a second one within STALL_MEMORY_MS is reported instead. */
+const STALL_MEMORY_MS = 3 * 3600_000;
+const autoStalls = new Map<string, number>();
+function autoStall(w: Watch, minutes: number) {
+  const key = `${w.bot.id}:${w.thread}`;
+  const before = autoStalls.get(key);
+  const again = !!before && Date.now() - before < STALL_MEMORY_MS;
+  autoStalls.set(key, Date.now());
+  if (autoStalls.size > 2000) autoStalls.delete(autoStalls.keys().next().value!);
+  setNotice(w, "stalled", w.stall!.seq, "stopped");
+  if (again) {
+    autoStalls.delete(key);
+    rows.append(w.bot, { kind: "notice", tone: "warn", text: tr(w.locale, "{bot} got stuck again on this unattended work, after being restarted once: stopped. What it did so far is kept. Press Continue, or tell it to continue, once you have looked.", { bot: w.bot.name }), action: { kind: "continue", status: "pending", reason: "timeout" } }, w.thread);
+    audit(w.bot.userId, "system", `${w.bot.name}: unattended turn stuck a second time after ${minutes} min; stopped and reported`, w.bot.id);
+    w.controller.abort(new TurnStalled(minutes, true));
+    return;
+  }
+  audit(w.bot.userId, "system", `${w.bot.name}: unattended turn stuck ${minutes} min; stopped and resumed automatically`, w.bot.id);
+  w.controller.abort(new TurnStalled(minutes));
+}
+/** For tests: forget the unattended stalls seen. */
+export const resetAutoStalls = () => autoStalls.clear();
+
+/**
+ * The turn's time budget (agent/turnbudget.ts, 60 min by default) is checked between two steps; a single step that runs
+ * past it (a long tool, a model call that never ends) is stopped here, BUDGET_GRACE_MS after the budget: unattended work
+ * is resumed in a new turn (as after a stall), a turn someone watches stops with « Continuer ». (The grace is a quarter
+ * of the budget when that is shorter.)
+ */
+const BUDGET_GRACE_MS = 2 * 60_000;
+function overBudgetMidStep(w: Watch, now: number): boolean {
+  const n = Number(process.env.TURN_TIME_BUDGET_MINUTES);
+  const budget = (Number.isFinite(n) && n >= 0 ? n : 60) * 60_000;
+  return budget > 0 && now - w.startedAt > budget + Math.min(BUDGET_GRACE_MS, budget / 4) && !legitimateWait(w);
+}
+function budgetStop(w: Watch) {
+  const minutes = minutesOf(Date.now() - w.startedAt);
+  audit(w.bot.userId, "system", `${w.bot.name}: one step ran past the turn's time budget (${minutes} min); stopped`, w.bot.id);
+  if (!w.unattended) rows.append(w.bot, { kind: "notice", tone: "warn", text: tr(w.locale, "I stopped this turn after {min} minutes: one step went on past the time budget for one turn. What I did so far is kept. Press Continue, or just tell me to continue, to pick it back up.", { min: minutes }), action: { kind: "continue", status: "pending", reason: "timeout" } }, w.thread);
+  w.controller.abort(new TurnStalled(minutes, !w.unattended));
 }
 
 /** For tests: whether a bot's turn is being watched. */

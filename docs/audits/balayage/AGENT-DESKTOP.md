@@ -74,3 +74,12 @@ Points en plus : « À faire » n° 2 (intégrer agent-desktop au Relais) → fa
 - Contrôle « masqué » sur le bureau : je n'ai pas trouvé de test de ce genre dans `MAC_ACT` / `WIN_ACT`, mais ces scripts sont denses ; à confirmer.
 - Ligne « valeur modifiable jamais utilisée comme identité » (FAIT esprit, hors balayage) : le nom accessible d'un champ peut encore contenir sa valeur sur certains sites ; le correctif récent des champs secrets (`screen-elements.ts`, test `browser-secret-fields.test.ts`) masque les valeurs secrètes mais je n'ai pas vérifié ce cas précis.
 - Aucun test lancé : preuves par lecture du code et des noms de tests.
+
+## Fait depuis ce balayage (29/11/2026, Relais 1.10)
+
+- Sur Mac, le texte de `set_value` passe par l'entrée standard d'`osascript` (plus dans la liste des processus).
+- Vérification après action : `my_ui_act` relit le contrôle et dit si ça a pris (`took`).
+- `disposition.retry` : chaque erreur du Relais porte `retrySafe`, dit au bot en mots.
+- `close-app` → `my_app_close` (carte + question sur l'ordinateur) ; fenêtres par id → `my_window_focus`, `my_window_wait` (`id`, `gone`) ; déplacer / redimensionner → `my_window_move` ; clic sur le 2ᵉ écran → `my_click_other` ; presse-papiers de l'ordinateur de l'utilisateur → `my_clipboard` (carte à chaque fois ici et question à chaque fois sur l'ordinateur ; décision « à décider » prise ainsi : demandé chaque fois).
+- Nom accessible qui contient la valeur d'un champ secret : remplacé par « (hidden) » côté navigateur du bot (`screen-elements.ts` `ax_name`).
+- Code : `companion/src/main/desk-extra.js`, `capabilities/windows-extra.js`, `server/src/agent/mywindows.ts` ; tests `companion/test/unit/desk-extra.test.js`, `server/test/my-windows.test.ts`. Scripts Mac / Windows **non lancés sur une vraie machine**.

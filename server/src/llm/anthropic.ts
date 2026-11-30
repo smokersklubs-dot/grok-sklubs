@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { cacheLayout, messageBreakpoints } from "./cachelayout.js";
 import { isDeferred, namesIn, TOOL_SEARCH, toolSearchActive, withCatalog } from "./toolsearch.js";
-import { alternate, isContextTooLong, isTransientStatus, ProviderError, retryAfterOf, type Block, type ChatMessage, type LlmProvider, type StopReason, type TurnRequest, type TurnResult } from "./types.js";
+import { alternate, isContentFiltered, isContextTooLong, isTransientStatus, ProviderError, retryAfterOf, withRequestId, type Block, type ChatMessage, type LlmProvider, type StopReason, type TurnRequest, type TurnResult } from "./types.js";
 
 type BetaParams = Anthropic.Beta.Messages.MessageCreateParamsStreaming;
 type BetaContentParam = Anthropic.Beta.Messages.BetaContentBlockParam;
@@ -164,7 +164,10 @@ export class AnthropicProvider implements LlmProvider {
       if (err instanceof Anthropic.APIError) {
         // An overloaded_error can also arrive inside the stream, after a 200: it carries no status but says so.
         const status = err.status ?? (/overloaded/i.test(err.message) ? 529 : undefined);
-        throw new ProviderError(`Anthropic API error ${status ?? ""}: ${err.message}`, { status, transient: isTransientStatus(status), retryAfterMs: retryAfterOf(err.headers as Headers | undefined) });
+        // The SDK keeps the `request-id` header as err.requestID (@anthropic-ai/sdk core/error.d.ts).
+        const rid = typeof err.requestID === "string" && /^[A-Za-z0-9_.-]{1,80}$/.test(err.requestID) ? err.requestID : null;
+        const filtered = isContentFiltered(status, err.message);
+        throw new ProviderError(`Anthropic API error ${status ?? ""}${withRequestId(rid)}: ${err.message}`, { status, transient: !filtered && isTransientStatus(status), retryAfterMs: retryAfterOf(err.headers as Headers | undefined), requestId: rid, ...(filtered ? { code: "content_filter" as const } : {}) });
       }
       throw err;
     }

@@ -1,5 +1,5 @@
 import { MAX_UPLOAD_BYTES, MAX_ATTACHMENTS } from "../../server/src/uploadlimits";
-import { changeTab, handleArtifactRows, type ArtifactTab } from "./lib/artifactTabs";
+import { changeTab, handleArtifactRows, type ArtifactTab } from "./lib/artifactTabs"; import { setPagesOrigin } from "./lib/pagesOrigin"; import { mayLeaveAllArtifacts } from "./lib/reactArtifact";
 import { create } from "zustand";
 import { api, apiUpload, errText, setUnauthorizedHandler, type Upload } from "./api";
 import { getLocale, isLocale, setLocale as applyLocale, t } from "./i18n";
@@ -379,7 +379,7 @@ export const useStore = create<Store>((set, get) => ({
       if (get().boot === "ready") set({ boot: "signedOut", user: null });
     });
     try {
-      const me = await api<{ user: User | null; signupOpen: boolean; setupCodeRequired?: boolean; imageGeneration?: boolean; video?: VideoStatus; firstBot?: { name: string; label: string }; hosted?: HostedInfo; sentinel?: boolean; landing?: boolean; turnstileSiteKey?: string }>("GET", `/me?locale=${get().locale}`);
+      const me = await api<{ user: User | null; signupOpen: boolean; setupCodeRequired?: boolean; imageGeneration?: boolean; video?: VideoStatus; firstBot?: { name: string; label: string }; hosted?: HostedInfo; sentinel?: boolean; landing?: boolean; turnstileSiteKey?: string; pagesOrigin?: string }>("GET", `/me?locale=${get().locale}`); setPagesOrigin(me.pagesOrigin); // S2 (lib/pagesOrigin.ts)
       set({ publicSignup: { landing: me.landing === true, turnstileSiteKey: me.turnstileSiteKey ?? null }, imageGeneration: me.imageGeneration === true, video: me.video ?? { provider: null, higgsfield: false }, hosted: me.hosted ?? null, sentinel: me.sentinel === true, ...(me.firstBot ? { firstBot: me.firstBot } : {}) });
       if (me.user) {
         set({ signupOpen: me.signupOpen });
@@ -454,6 +454,7 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   async logout() {
+    if (!mayLeaveAllArtifacts()) return;
     set({artifact:null,artifactTabs:[]});
     try {
       await api("POST", "/auth/logout");
@@ -486,6 +487,7 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   selectBot(id) {
+    if (get().selectedId !== id && !mayLeaveAllArtifacts()) return;
     if (get().selectedId !== id) set({artifact:[...get().artifactTabs].reverse().find(t=>t.botId===id)??null});
     const bot = get().bots[id];
     if (!bot) return;
@@ -947,6 +949,7 @@ export const useStore = create<Store>((set, get) => ({
     set({ theme });
   },
   setView(view) {
+    if (get().view === "chat" && view !== "chat" && !mayLeaveAllArtifacts()) return;
     set({ view, mobileNav: false });
     const s = get();
     if (view === "tasks") void s.loadTasks();

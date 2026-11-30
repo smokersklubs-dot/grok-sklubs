@@ -72,6 +72,52 @@ Sklubot écoute alors sur le port 3000 du conteneur ; place un proxy HTTPS (Cadd
   aussi par « Mot de passe oublié ? ». Sans e-mails du serveur, seule la commande reste : Coolify → service `sklubot`
   → *Terminal* → `node server/dist/reset-password.js ton@email.fr`. Il n'y a volontairement pas d'autre porte de secours.
 
+### « Mon service » : ton propre service d'IA (facultatif)
+
+Un emplacement pour brancher ton propre service d'IA, s'il parle le format compatible OpenAI (`POST {adresse}/chat/completions`,
+et si possible `GET {adresse}/models` pour la liste des modèles).
+
+- **Pour ton compte** : Réglages → Modèles → « Mon service ». Tu tapes l'adresse (https), la clé et le nom des modèles
+  (ou « Récupérer la liste des modèles »), puis « Tester la connexion », qui dit « La connexion fonctionne » ou l'erreur
+  exacte du service. La clé est chiffrée sur le serveur et n'est jamais renvoyée au navigateur. Une adresse sur un réseau
+  privé ou local est refusée (sauf `ALLOW_PRIVATE_FETCH=1`, pour des essais sur la même machine).
+- **Pour tous les comptes du serveur** : `MONSERVICE_BASE_URL`, `MONSERVICE_API_KEY` et `MONSERVICE_MODELS` (liste
+  séparée par des virgules) dans les variables d'environnement, puis redéploie. Un compte qui a réglé son propre
+  « Mon service » utilise le sien.
+- Tant que rien n'est réglé, « Mon service » n'apparaît nulle part et aucun bot ne peut s'en servir. Une fois réglé, ses
+  modèles s'appellent `monservice:<modèle>` (par exemple dans `DEFAULT_MODEL`) et apparaissent dans le choix du modèle
+  de chaque bot. Code : `server/src/monservice.ts`, `server/src/monserviceroutes.ts`.
+
+### Pages des bots sur leur propre adresse (facultatif, recommandé)
+
+Les pages et les créations de l'atelier que les bots publient (`/p/…`) sont du code écrit par un bot. Elles tournent
+déjà dans un bac à sable (sans cookie, sans stockage, sans accès à l'appli). Sur **une autre adresse** que l'appli, une
+page ne peut plus rien toucher de l'appli même si un proxy retirait cette protection, et une page publique ne peut plus
+imiter l'écran de connexion sous l'adresse de Sklubot. Le cookie de connexion n'y est jamais envoyé (il est lié à
+l'adresse exacte de l'appli).
+
+1. Choisis un second nom, par exemple `pages.exemple.fr`, et fais-le pointer vers le même serveur (DNS : même
+   enregistrement que `bots.exemple.fr`).
+2. Ajoute la variable `SKLUBOT_PAGES_ORIGIN=https://pages.exemple.fr` (Coolify : variables d'environnement ; sans
+   Coolify : le fichier `.env`). Elle doit être une adresse sans chemin, différente de `SKLUBOT_PUBLIC_URL` ; sinon
+   Sklubot refuse de démarrer et dit pourquoi.
+3. Sers ce second nom par le même service :
+   - **Coolify** : dans le service `sklubot`, champ *Domains*, mets les deux adresses séparées par une virgule :
+     `https://bots.exemple.fr,https://pages.exemple.fr` (port 3000). Coolify fait le HTTPS des deux.
+   - **Caddy** (`docker-compose.vps.yml`, `deploy/Caddyfile`) : `SKLUBOT_SITE_ADDRESS="bots.exemple.fr, pages.exemple.fr"`.
+     Un même bloc Caddy accepte plusieurs adresses ([adresses de site](https://caddyserver.com/docs/caddyfile/concepts#addresses)) ;
+     Caddy garde l'en-tête `Host`, c'est lui qui dit à Sklubot laquelle des deux on visite.
+4. Redéploie.
+
+Ce qui change : les liens des pages commencent par `https://pages.exemple.fr/p/…` ; un ancien lien
+`https://bots.exemple.fr/p/…` redirige tout seul ; une page privée passe d'abord par l'appli (pour reconnaître son
+propriétaire), qui l'envoie à son adresse signée sur `pages.exemple.fr`. Sur `pages.exemple.fr` il n'y a que les pages
+et les bibliothèques de Sklubot (`/runtime/…`) : ni l'appli, ni `/api`. Sans la variable, tout reste comme avant.
+
+**Adresses signées** (pages privées, aperçus de versions) : elles durent maintenant **2 heures** (au plus 2 h 15 ;
+avant : 12 h). Chacune se révoque à part dans Réglages → Pages → *Adresses signées* ; « Nouveau lien » les arrête
+toutes.
+
 ### Clé de données (facultative, recommandée) et rotation
 
 Les secrets que Sklubot garde dans sa base (coffre, jetons des connexions et des applis, clés de la sauvegarde
@@ -203,6 +249,8 @@ Pour un Sklubot installé chez toi (VPS) seulement. `deploy/auto-update.sh` ne f
 3. Installe le minuteur : `sudo bash deploy/auto-update.sh install` (essai toutes les heures, rien hors du créneau). `bash deploy/auto-update.sh status` dit ce qui s'est passé ; `sudo bash deploy/auto-update.sh remove` l'enlève.
 
 À chaque essai : la plus récente étiquette `v*` **signée par un signataire autorisé** (`git verify-tag`) et plus récente que la version qui tourne (jamais de retour en arrière par ce chemin) → **sauvegarde complète d'abord** (`deploy/backup.sh` ; si elle échoue, rien ne change) → passage à cette version, reconstruction → vérification de santé (`/api/health`, 6 essais sur 3 minutes) → si la santé ne répond pas : **retour automatique** à la version d'avant ; si elle ne répond toujours pas, la sauvegarde faite juste avant est remise (`deploy/restore.sh`). Journal : `/var/log/sklubot-auto-update.log`, état : `auto-update-status.json`.
+
+**Depuis l'interface** (29/11/2026) : Réglages → Compte → « Mise à jour du serveur » (propriétaire seulement) montre la version en service, la branche `main` et le dernier essai (le script copie son état dans le dossier de données de l'appli). Quand le script est installé et allumé, « Mettre à jour maintenant » dépose une demande ; un petit minuteur (`sklubot-update-request.timer`, toutes les 2 minutes, installé par `auto-update.sh install`) la voit et fait **un** essai tout de suite, hors du créneau, avec les mêmes garanties (version signée, sauvegarde, santé, retour arrière). Sinon la page affiche les commandes. En mode hébergé, c'est l'opérateur qui met à jour.
 
 **Mode hébergé** (`SKLUBOT_HOSTED_MODE=1`) : jamais de mise à jour sans l'opérateur. Le script dit seulement « version disponible » ; l'opérateur l'applique lui-même avec `deploy/update.sh`. Sous Coolify, les mises à jour restent celles de Coolify (ce script ne s'en occupe pas).
 

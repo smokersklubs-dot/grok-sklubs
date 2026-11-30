@@ -5,6 +5,7 @@
  *  - Settings → Account: the account's e-mail address, and the owner's "E-mails du serveur" (SMTP) block.
  * Tokens are read from the address once, then removed from it (history.replaceState) so they do not stay in history.
  */
+import { MailPresetPicker } from "./MailPresetPicker"; import type { MailPreset } from "../../../server/src/clientshared/mailpresets";
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { api, ApiError, errText } from "../api";
 import { intlLocale, useT } from "../i18n";
@@ -296,6 +297,7 @@ export function ServerMailSettings() {
   const [view, setView] = useState<SmtpView | null>(null);
   const [form, setForm] = useState({ host: "", port: "587", tlsMode: "starttls" as TlsMode, username: "", password: "", from: "" });
   const [busy, setBusy] = useState(false);
+  const [preset, setPreset] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fill = (v: SmtpView) => { setView(v); setForm({ host: v.host, port: String(v.port), tlsMode: v.tlsMode, username: v.username, password: "", from: v.from }); };
@@ -303,6 +305,7 @@ export function ServerMailSettings() {
   if (!view) return null;
   const fromEnv = view.source === "env";
   const set = (k: keyof typeof form, v: string) => { setForm((f) => ({ ...f, [k]: v })); setNote(null); };
+  const pickPreset = (p: MailPreset | null) => { setPreset(p?.id ?? ""); if (p) { setForm((f) => ({ ...f, host: p.smtp.host, port: String(p.smtp.port), tlsMode: p.smtp.tlsMode })); setNote(null); } }; // platform item 3
   const setMode = (m: TlsMode) => setForm((f) => ({ ...f, tlsMode: m, port: m === "tls" && f.port === "587" ? "465" : m === "starttls" && f.port === "465" ? "587" : f.port }));
 
   const save = async (e: FormEvent) => {
@@ -367,6 +370,7 @@ export function ServerMailSettings() {
         )}
         {!fromEnv && (
           <form className="google-form" onSubmit={save}>
+            <MailPresetPicker value={preset} onPick={pickPreset} />
             <div className="form-cols is-even">
               <div className="field">
                 <label className="field-label" htmlFor={`${uid}h`}>{t("smtp.host")}</label>

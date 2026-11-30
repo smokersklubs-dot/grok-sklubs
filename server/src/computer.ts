@@ -153,7 +153,7 @@ const settle = (page: any, ms = 600) => page.waitForLoadState("domcontentloaded"
 export interface Shot { data: string; mediaType: "image/jpeg"; url: string; title: string; /** A line for the bot (a dialog the action opened, a new tab…). */ notice?: string }
 
 /** What a click would hit on the page in front: the control's own words (label, text, value), what it is, and its form. */
-export interface ClickTarget { label: string; tag: string; role: string; type: string; formAction: string; formMethod: string; url: string }
+export interface ClickTarget { label: string; tag: string; role: string; type: string; formAction: string; formMethod: string; url: string; /** S2: the link under the point is a javascript:, data: or vbscript: address. */ unsafeLink?: string }
 
 /**
  * The script that reads the control under a point (document.elementFromPoint, then the closest clickable ancestor).
@@ -166,9 +166,11 @@ export function targetScript(x: number, y: number, fromScreen: boolean): string 
 ${fromScreen ? "const side = Math.max(0, (window.outerWidth - window.innerWidth) / 2); x -= window.screenX + side; y -= window.screenY + Math.max(0, window.outerHeight - window.innerHeight - side);" : ""}
 const el = document.elementFromPoint(x, y); if (!el) return null;
 const c = el.closest('button, a[href], input, select, textarea, summary, label, [role="button"], [role="link"], [role="menuitem"], [role="option"], [role="checkbox"], [role="tab"], [onclick]') || el;
-const words = (c.getAttribute('aria-label') || (c.tagName === 'INPUT' ? (c.value || c.getAttribute('placeholder') || '') : '') || c.innerText || c.getAttribute('title') || c.getAttribute('alt') || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+const btn = c.tagName === 'INPUT' && ['button', 'submit', 'reset', 'image'].includes(String(c.type || '').toLowerCase());
+const words = (c.getAttribute('aria-label') || (c.tagName === 'INPUT' ? ((btn ? c.value : '') || c.getAttribute('placeholder') || '') : '') || c.innerText || c.getAttribute('title') || c.getAttribute('alt') || '').replace(/\\s+/g, ' ').trim().slice(0, 120);
 const form = c.form || c.closest('form');
-return { label: words, tag: c.tagName.toLowerCase(), role: c.getAttribute('role') || '', type: (c.getAttribute('type') || '').toLowerCase(), formAction: form ? String(form.action || '') : '', formMethod: form ? String(form.method || 'get') : '', url: location.href };
+const a = el.closest('a[href], area[href]'); const scheme = a ? String(a.getAttribute('href') || '').replace(/[\\u0000-\\u0020]/g, '').toLowerCase().split(':')[0] : '';
+return { label: words, tag: c.tagName.toLowerCase(), role: c.getAttribute('role') || '', type: (c.getAttribute('type') || '').toLowerCase(), formAction: form ? String(form.action || '') : '', formMethod: form ? String(form.method || 'get') : '', url: location.href, ...(['javascript', 'data', 'vbscript'].includes(scheme) ? { unsafeLink: scheme } : {}) };
 })()`;
 }
 async function capture(d: Desktop): Promise<Shot> {
@@ -532,7 +534,7 @@ export function saveFile(botId: string, name: string, content: string): string {
 }
 
 const MIME: Record<string, string> = {
-  png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml", pdf: "application/pdf",
+  png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml", pdf: "application/pdf", heic: "image/heic", heif: "image/heif", rar: "application/vnd.rar", "7z": "application/x-7z-compressed",
   txt: "text/plain", md: "text/markdown", csv: "text/csv", json: "application/json", html: "text/html", zip: "application/zip",
   doc: "application/msword", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   xls: "application/vnd.ms-excel", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

@@ -22,6 +22,7 @@ q.run(`CREATE TABLE IF NOT EXISTS conv_meta (
   updated_at INTEGER NOT NULL, PRIMARY KEY (bot_id, generation)
 )`);
 try { q.run("ALTER TABLE conv_meta ADD COLUMN effort TEXT NOT NULL DEFAULT ''"); } catch { /* already there */ }
+try { q.run("ALTER TABLE conv_meta ADD COLUMN archived INTEGER NOT NULL DEFAULT 0"); } catch { /* already there */ } // « Archiver » (convshare.ts)
 q.run(`CREATE TABLE IF NOT EXISTS history_retention (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, days INTEGER NOT NULL, updated_at INTEGER NOT NULL)`);
 
 export const AUTO_ORIGINS = ["routine", "webhook", "email", "api", "nudge", "bot"] as const;
@@ -33,7 +34,7 @@ export const CONV_EFFORTS = ["low", "medium", "high", "xhigh"] as const;
 
 export interface Conversation {
   generation: number; title: string; autoTitle: boolean; pinned: boolean; folder: string; model: string; effort: string;
-  automatic: boolean; messages: number; startedAt: number; lastAt: number; current: boolean;
+  automatic: boolean; messages: number; startedAt: number; lastAt: number; current: boolean; archived: boolean;
 }
 
 /** The first words of a text, on one line: the automatic title. */
@@ -45,10 +46,11 @@ export function autoTitle(text: string): string {
   return `${cut}…`;
 }
 
-interface MetaRow { generation: number; title: string | null; pinned: number; folder: string; model: string; effort?: string }
+interface MetaRow { generation: number; title: string | null; pinned: number; folder: string; model: string; effort?: string; archived?: number }
 const metaOf = (botId: string, generation: number) => q.get<MetaRow>("SELECT * FROM conv_meta WHERE bot_id = ? AND generation = ?", botId, generation);
 
-export function listConversations(bot: BotRecord, filter: { automatic?: boolean; folder?: string; q?: string } = {}): Conversation[] {
+/** `archived`: true lists only the archived ones; otherwise they are left out (convshare.ts « Archiver »). */
+export function listConversations(bot: BotRecord, filter: { automatic?: boolean; folder?: string; q?: string; archived?: boolean } = {}): Conversation[] {
   const gens = q.all<{ generation: number; n: number; first: number; last: number }>(
     "SELECT generation, SUM(kind = 'message') AS n, MIN(created_at) AS first, MAX(created_at) AS last FROM rows WHERE bot_id = ? GROUP BY generation", bot.id,
   );
@@ -62,11 +64,12 @@ export function listConversations(bot: BotRecord, filter: { automatic?: boolean;
     const auto = autoTitle(body?.text ?? "") || (body?.origin?.name ? clip(body.origin.name, 60) : "");
     return {
       generation: g.generation, title: m?.title || auto, autoTitle: !m?.title, pinned: !!m?.pinned, folder: m?.folder ?? "", model: m?.model ?? "", effort: m?.effort ?? "",
-      automatic, messages: g.n ?? 0, startedAt: g.first, lastAt: g.last, current: g.generation === bot.generation,
+      automatic, messages: g.n ?? 0, startedAt: g.first, lastAt: g.last, current: g.generation === bot.generation, archived: !!m?.archived && g.generation !== bot.generation,
     };
   });
   const needle = filter.q?.trim().toLowerCase();
   return out
+    .filter((c) => c.archived === !!filter.archived)
     .filter((c) => filter.automatic === undefined || c.automatic === filter.automatic)
     .filter((c) => filter.folder === undefined || c.folder === filter.folder)
     .filter((c) => !needle || c.title.toLowerCase().includes(needle))

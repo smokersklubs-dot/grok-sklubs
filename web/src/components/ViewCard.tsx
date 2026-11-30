@@ -69,6 +69,7 @@ function Block({ block, card, botId, seq }: { block: ViewBlock; card: ViewCardDa
 }
 
 function Chart({ block }: { block: Extract<ViewBlock, { kind: "chart" }> }) {
+  const t = useT();
   const W = 320, H = 150, P = { l: 36, r: 8, t: 10, b: 24 };
   const all = block.series.flatMap((s) => s.values);
   const max = Math.max(0, ...all), min = Math.min(0, ...all);
@@ -100,6 +101,8 @@ function Chart({ block }: { block: Extract<ViewBlock, { kind: "chart" }> }) {
           {block.unit && <span className="muted">({block.unit})</span>}
         </figcaption>
       ) : null}
+      {/* Where the numbers come from (server agent/viewcard.ts): a source, or « de mémoire » when none was given. */}
+      {block.source ? <p className="view-source muted small">{t("view.source", { source: block.source })}</p> : block.fromMemory ? <p className="view-source view-source-memory small">{t("view.fromMemory")}</p> : null}
     </figure>
   );
 }

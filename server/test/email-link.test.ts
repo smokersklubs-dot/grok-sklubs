@@ -121,6 +121,7 @@ test("a new address: the link asks for the profile first (not used up), then cre
   assert.equal(r.json.user.onboarding, true);
   assert.equal(hosted.subscriptions.get(u.id)?.planId, "free", "everyone starts on the free plan");
   assert.equal((await call("GET", "/bots", { cookie: r.cookie })).json.bots.filter((b: any) => b.primary).length, 1);
+  assert.equal((await call("GET", "/bots", { cookie: r.cookie })).json.bots.find((b: any) => b.primary).autonomy, "balanced", "owner decision 22/11: the first bot is balanced");
   assert.equal((await call("POST", "/auth/email-link/use", { body: { token, profile: true, acceptTerms: true } })).status, 400, "single use");
 });
 

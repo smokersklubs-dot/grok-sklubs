@@ -33,16 +33,23 @@ export function CardCountdown({ until, parks }: { until?: number; parks?: boolea
   );
 }
 
-/** The editable words of a mail or message, in its approval card (the recipients are shown, never editable here). */
+/**
+ * The editable words of a mail or message, in its approval card; for an e-mail its recipients too (To, Cc). A NEW
+ * recipient is checked again by the server's floor (server agent/draftrecipients.ts): the card may ask to be approved again.
+ */
+const FIELD_ORDER = ["to", "cc", "subject", "body", "text"];
 export function DraftEditor({ value, onChange, disabled }: { value: Record<string, string>; onChange: (next: Record<string, string>) => void; disabled?: boolean }) {
   const t = useT();
+  const fields = Object.entries(value).sort(([a], [b]) => FIELD_ORDER.indexOf(a) - FIELD_ORDER.indexOf(b));
   return (
     <div className="draft-editor">
-      <p className="card-note"><Icon name="edit" size={13} /> {t("draft.hint")}</p>
-      {Object.entries(value).map(([field, text]) => (
+      <p className="card-note"><Icon name="edit" size={13} /> {t("to" in value ? "draft.hintMail" : "draft.hint")}</p>
+      {fields.map(([field, text]) => (
         <label key={field} className="draft-field">
-          <span className="draft-label">{t(field === "subject" ? "draft.subject" : "draft.text")}</span>
-          {field === "subject"
+          <span className="draft-label">{t(field === "subject" ? "draft.subject" : field === "to" ? "draft.to" : field === "cc" ? "draft.cc" : "draft.text")}</span>
+          {field === "to" || field === "cc"
+            ? <input className="input" type="text" inputMode="email" autoComplete="off" spellCheck={false} value={text} disabled={disabled} placeholder={t("draft.addressesHint")} onChange={(e) => onChange({ ...value, [field]: e.target.value })} />
+            : field === "subject"
             ? <input className="input" value={text} disabled={disabled} onChange={(e) => onChange({ ...value, [field]: e.target.value })} />
             : <textarea className="input" rows={Math.min(12, Math.max(3, text.split("\n").length + 1))} value={text} disabled={disabled} onChange={(e) => onChange({ ...value, [field]: e.target.value })} />}
         </label>
@@ -177,6 +184,10 @@ export function TurnNoticeActions({ action, botId, seq, readOnly }: { action: No
     button = action.status === "pending"
       ? <button type="button" className="btn btn-small notice-action" disabled={busy} onClick={() => void run("POST", `/bots/${botId}/notes/${action.noteId}/send-again`, { seq })}><Icon name="send" size={13} /> {t("notice.resumeNote")}</button>
       : <em className="notice-done">{t("notice.noteResumed")}</em>;
+  else if (action.kind === "resend") // DS-Bot row 127 (server channelresend.ts)
+    button = action.status === "pending"
+      ? <button type="button" className="btn btn-small notice-action" disabled={busy} onClick={() => void run("POST", `/bots/${botId}/resend/${action.resendId}`)}><Icon name="send" size={13} /> {t("notice.resend")}</button>
+      : <em className="notice-done">{t("notice.resent")}</em>;
   else if (action.kind === "undo")
     button = action.status === "pending" && action.expiresAt > now
       ? <button type="button" className="btn btn-small notice-action" disabled={busy} onClick={() => void run("POST", `/bots/${botId}/undo/${action.undoId}`, { seq })}><Icon name="history" size={13} /> {t("notice.undo")}</button>

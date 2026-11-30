@@ -34,8 +34,9 @@ before(async () => {
 after(async () => { await browser?.close(); await server?.close(); });
 
 /** The chat page at 390 × 844 (a phone), the store ready, the transcript drawn. */
-async function openChat(query = "") {
+async function openChat(query = "", init = null) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "fr-FR" });
+  if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -113,8 +114,22 @@ test("streaming: the reply grows in place, once, and the view follows", { skip }
   await ctx.close();
 });
 
-test("sending: an idempotency key per message, the same key when a lost send is retried; Enter sends, Shift+Enter does not", { skip }, async () => {
+test("a touch keyboard: Enter makes a new line by default (lib/enterkey.ts); the round button sends", { skip }, async () => {
   const { page, ctx } = await openChat();
+  await page.evaluate(() => { const inner = window.fetch; window.__sends = []; window.fetch = (input, init) => { const url = typeof input === "string" ? input : input.url; if (/\/api\/bots\/[^/]+\/messages$/.test(url) && (init?.method ?? "GET") === "POST") window.__sends.push(JSON.parse(String(init.body))); return inner(input, init); }; });
+  const box = page.locator("textarea.composer-input");
+  await box.fill("Une ligne");
+  await box.press("Enter");
+  assert.equal(await box.inputValue(), "Une ligne\n", "Enter is a new line on a phone");
+  assert.equal(await page.evaluate(() => window.__sends.length), 0);
+  await box.press("Control+Enter");
+  await page.waitForFunction(() => window.__sends.length === 1);
+  await ctx.close();
+});
+
+test("sending: an idempotency key per message, the same key when a lost send is retried; Enter sends, Shift+Enter does not", { skip }, async () => {
+  // « Entrée envoie » chosen in Settings → Raccourcis (on a phone the default is a new line, test above).
+  const { page, ctx } = await openChat("", () => { try { localStorage.setItem("sklubot.enterKey", "enter"); } catch { /* a sandboxed frame */ } });
   // Record every send, and lose the first one on the way (the network fails before any answer).
   await page.evaluate(() => {
     const inner = window.fetch;
@@ -151,6 +166,79 @@ test("sending: an idempotency key per message, the same key when a lost send is 
   assert.equal(sends[1].text, "Prépare le devis");
   assert.notEqual(sends[2].clientKey, sends[0].clientKey, "the next message has its own key, even with the same words");
   await page.waitForFunction(() => [...document.querySelectorAll(".transcript .msg")].filter((m) => m.textContent.includes("Prépare le devis")).length >= 2);
+  await ctx.close();
+});
+
+test("a draft survives a reload and goes once sent; « / » lists the built-in commands", { skip }, async () => {
+  const { page, ctx, errors } = await openChat();
+  const box = page.locator("textarea.composer-input");
+  await box.fill("Un brouillon pas fini");
+  await page.waitForTimeout(400);
+  await page.reload({ waitUntil: "networkidle" });
+  await page.waitForFunction(() => !!document.querySelector(".transcript [data-seq]"));
+  await page.waitForFunction(() => document.querySelector("textarea.composer-input")?.value === "Un brouillon pas fini", null, { timeout: 5000 });
+  await page.getByText("Brouillon retrouvé sur cet appareil.").waitFor();
+  await page.getByRole("button", { name: "Effacer le brouillon" }).click();
+  assert.equal(await box.inputValue(), "");
+  await page.reload({ waitUntil: "networkidle" });
+  await page.waitForFunction(() => !!document.querySelector(".transcript [data-seq]"));
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator("textarea.composer-input").inputValue(), "", "cleared: nothing comes back");
+  await page.locator("textarea.composer-input").fill("/");
+  const list = page.locator(".slash-picker");
+  await list.waitFor();
+  for (const name of ["/compact", "/objectif", "/modele", "/reessayer"]) assert.ok(await list.getByText(name, { exact: true }).count(), name);
+  await page.locator("textarea.composer-input").fill("/obj");
+  await page.locator("textarea.composer-input").press("Enter");
+  assert.equal(await page.locator("textarea.composer-input").inputValue(), "/objectif ", "picking a server command puts its word in the box, nothing is sent");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("loading older messages keeps the message being read in place, even when something above grows (lib/scrollanchor.ts)", { skip }, async () => {
+  const { page, ctx, errors } = await openChat("&long=1");
+  // Without the browser's own scroll anchoring (Safari before 18, some WebViews): the app must hold the place itself.
+  await page.addStyleTag({ content: ".transcript, .transcript * { overflow-anchor: none !important; }" });
+  const first = await page.evaluate((bot) => window.__galleryStore.getState().threads[bot].rows[0].seq, BOT);
+  // Older rows, numbered below the first one (fractions are fine for the store's sort), served by the "before" request.
+  await page.evaluate(([bot, first]) => {
+    const s = window.__galleryStore;
+    const gen = s.getState().threads[bot].generation;
+    s.setState((st) => ({ threads: { ...st.threads, [bot]: { ...st.threads[bot], hasMore: true } } }));
+    const older = Array.from({ length: 8 }, (_, i) => ({ botId: bot, generation: gen, seq: first - 8 + i - 0.5, rev: 1, createdAt: Date.now() - 1e7, body: { kind: "message", role: i % 2 ? "assistant" : "user", text: `Ancien message ${i + 1}\n\n` + "Des mots pour remplir une ligne entière. ".repeat(6) } }));
+    const inner = window.fetch;
+    window.fetch = async (input, init) => {
+      const url = typeof input === "string" ? input : input.url;
+      if (/\/rows\?limit=\d+&before=/.test(url)) { await new Promise((r) => setTimeout(r, 300)); return new Response(JSON.stringify({ generation: gen, rows: older }), { status: 200, headers: { "content-type": "application/json" } }); }
+      return inner(input, init);
+    };
+  }, [BOT, first]);
+  await page.evaluate(() => { const el = document.querySelector(".transcript"); el.scrollTop = 0; el.dispatchEvent(new Event("scroll")); });
+  await frame(page);
+  const where = (seq) => page.evaluate((seq) => { const sc = document.querySelector(".transcript"); const el = sc.querySelector(`[data-seq="${seq}"]`); return el ? el.getBoundingClientRect().top - sc.getBoundingClientRect().top : null; }, seq);
+  const anchored = await page.evaluate(() => { const sc = document.querySelector(".transcript"); const top = sc.getBoundingClientRect().top; return Number([...sc.querySelectorAll("[data-seq]")].find((e) => e.getBoundingClientRect().bottom > top + 1).getAttribute("data-seq")); });
+  const before = await where(anchored);
+  await page.getByRole("button", { name: "Charger les messages précédents" }).click();
+  await page.waitForFunction((n) => document.querySelectorAll(".transcript [data-seq]").length > n, await page.locator(".transcript [data-seq]").count());
+  await frame(page);
+  assert.ok(Math.abs((await where(anchored)) - before) <= 2, `the same message stays at the same place (${before} → ${await where(anchored)})`);
+  // A picture above finishes loading: it grows by 400 px; the place is still held.
+  await page.evaluate(() => { const el = document.querySelector(".transcript [data-seq]"); const pad = document.createElement("div"); pad.style.height = "400px"; el.appendChild(pad); });
+  await page.waitForTimeout(150);
+  assert.ok(Math.abs((await where(anchored)) - before) <= 2, "held while something above grows");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("a display error stays where it happened (ErrorBoundary.tsx): a card with « Réessayer », the rest of the page works", { skip }, async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "fr-FR" });
+  const page = await ctx.newPage();
+  await page.goto(`${base}?dev=gallery&embed=1&section=chatui&view=error&lang=fr`, { waitUntil: "networkidle" });
+  await page.waitForSelector(".display-error");
+  assert.equal(await page.locator(".display-error").count(), 2);
+  assert.ok(await page.getByRole("button", { name: "OK" }).isVisible(), "the rest of the page is still drawn");
+  assert.ok(await page.getByRole("button", { name: "Réessayer" }).first().isVisible());
+  assert.ok(await page.getByRole("button", { name: "Recharger la page" }).isVisible());
   await ctx.close();
 });
 

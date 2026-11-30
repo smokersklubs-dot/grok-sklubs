@@ -20,6 +20,7 @@ import { body, fail } from "./routeinput.js";
 import { routines } from "./routines.js";
 import { audit, type UserRecord } from "./store.js";
 import type { BuiltinTool } from "./agent/tools.js";
+import { registerRoutineStateRoutes } from "./routinestate.js"; import { registerRoutineDeliveryRoutes } from "./routinedelivery.js"; import { registerChecklistRoutes } from "./agent/routinechecklist.js"; import { registerNewWorkRoutes } from "./newwork.js";
 
 q.run("CREATE TABLE IF NOT EXISTS routine_options (routine_id TEXT PRIMARY KEY, announce TEXT NOT NULL DEFAULT 'thread', condition TEXT NOT NULL DEFAULT '', heavy INTEGER NOT NULL DEFAULT 0)");
 
@@ -56,6 +57,7 @@ type Env = { Variables: { user: UserRecord } };
 export function registerRoutineOptionRoutes(api: Hono<Env>) {
   const own = (c: Context<Env>) => routines.owned(c.get("user").id, c.req.param("id") ?? "") ?? fail(404, tr(c.get("user").locale, "That routine does not exist."));
   api.get("/routines/:id/options", (c) => c.json(routineOptions(own(c).id)));
+  registerRoutineDeliveryRoutes(api); registerChecklistRoutes(api); registerNewWorkRoutes(api); registerRoutineStateRoutes(api); // result destination, « lire et préparer seulement », checklist
   api.put("/routines/:id/options", async (c) => {
     const r = own(c);
     const b = await body(c);

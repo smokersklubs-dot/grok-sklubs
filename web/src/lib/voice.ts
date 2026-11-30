@@ -166,13 +166,14 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
       setLines((lines) => lines.map((l, i) => (i === lines.length - 1 && l.role === "assistant" ? { ...l, cut: true } : l)));
       patch({ bargedAt: Date.now() });
     } else if (m.type === "error") useStore.getState().showToast(String(m.message));
+    else if (m.type === "notice" && m.key === "call.silenceWarn") useStore.getState().showToast(t("call.silenceWarn")); // server voice/callwatch.ts
   };
   ws.onclose = (e) => {
     if (c.closed) return;
     teardown(c);
     if (e.code === 1000) return;
     if (!ready && onEarlyFail?.()) return;
-    patch({ status: "error", error: e.code === 4409 || e.code === 1006 ? t("call.serverUnavailable") : t("call.ended"), listening: false, speaking: false });
+    patch({ status: "error", error: e.code === 4409 || e.code === 1006 ? t("call.serverUnavailable") : e.code === 4010 ? t("call.silenceEnded") : e.code === 4011 ? t("call.noAudio") : t("call.ended"), listening: false, speaking: false });
   };
   return true;
 }

@@ -10,6 +10,7 @@ import { Gloss } from "./Gloss";
 import { Icon } from "./Icon";
 import { Menu, MenuItem } from "./ui";
 import "./Comfort7.css";
+import { OPEN_MODEL_MENU } from "../lib/slashbuiltins";
 import { ComposerReasoning } from "./ComposerReasoning"; // L150 reasoning per conversation
 
 /**
@@ -45,6 +46,8 @@ export function ComposerMeta({ bot, live }: { bot: Bot; live: Live }) {
     setMenu((v) => !v);
     if (!models) api<{ models: ModelOption[] }>("GET", `/models?bot=${enc(bot.id)}`).then((r) => setModels(r.models.filter((m) => !m.ref.startsWith("demo:"))), () => setModels([]));
   };
+  // « /modele » typed in the box opens this menu (lib/slashbuiltins.ts).
+  useEffect(() => { const on = (e: Event) => { if ((e as CustomEvent).detail === bot.id) { setMenu(false); openMenu(); } }; window.addEventListener(OPEN_MODEL_MENU, on); return () => window.removeEventListener(OPEN_MODEL_MENU, on); });
   const pick = async (ref: string) => {
     setMenu(false);
     try {
