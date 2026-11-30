@@ -1,11 +1,13 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { StudioEditor } from "./StudioEditor";
+import { ReactArtifactEditor } from "./ReactArtifactEditor";
+import { mayLeaveArtifact } from "../lib/reactArtifact";
 import { Icon } from "./Icon";
 import { api, errText } from "../api";
 import { useT } from "../i18n";
 import { useStore } from "../store";
 import type { Row } from "../types";
-import { ErrorNote, Loading } from "./ui";
+import { ConfirmButton, ErrorNote, Loading } from "./ui";
 import { PageSafety } from "./PageSafety";
 
 interface Version {
@@ -22,19 +24,25 @@ interface Project {
   files: string[];
 }
 
-export function ArtifactPanel({
-  token,
-  title,
-  botId,
-  thread,
-  readOnly,
-}: {
+interface ArtifactPanelProps {
   token: string;
   title: string;
   botId?: string;
   thread?: number;
   readOnly?: boolean;
-}) {
+}
+
+export function ArtifactPanel(props: ArtifactPanelProps) {
+  return <ArtifactPanelContent key={props.token} {...props} />;
+}
+
+function ArtifactPanelContent({
+  token,
+  title,
+  botId,
+  thread,
+  readOnly,
+}: ArtifactPanelProps) {
   const t = useT();
   const revision = useStore((s) => s.pageChanges[token] ?? 0);
   const live = useStore((s) => (botId ? s.live[botId] : undefined));
@@ -45,7 +53,11 @@ export function ArtifactPanel({
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [retry, setRetry] = useState(0);
-  const base = `/pages/${token}`;
+  const [mode, setMode] = useState<"preview" | "code">("preview");
+  const [editorDirty, setEditorDirty] = useState(false);
+  const [heldVersion, setHeldVersion] = useState<Version | null>(null);
+  const tabsId = useId();
+  const base = `/pages/${encodeURIComponent(token)}`;
   useEffect(() => {
     let active = true;
     setLoadError("");
@@ -56,7 +68,6 @@ export function ArtifactPanel({
       (e) => {
         if (active) {
           setLoadError(errText(e));
-          setProject(null);
         }
       },
     );
@@ -65,11 +76,25 @@ export function ArtifactPanel({
     };
   }, [base, revision, retry]);
   const current = project?.versions[0];
-  const version = project?.versions.find((v) => v.id === selected) ?? current;
+  // A bot may save a new version while its owner edits. Keep the source version visible until the owner decides.
+  const version = heldVersion ?? project?.versions.find((v) => v.id === selected) ?? current;
   const canEdit = !readOnly && botId && botId === project?.botId && version?.id === current?.id;
+  const canReadSource = !readOnly && botId && botId === project?.botId && (project?.files.includes("artifact-project.json") || editorDirty);
+  const chooseVersion = (id: number) => {
+    if (id === version?.id || !mayLeaveArtifact(token)) return;
+    setHeldVersion(null); setEditorDirty(false);
+    setSelected(id === current?.id ? 0 : id);
+  };
+  const currentVersion = () => { setHeldVersion(null); setEditorDirty(false); setSelected(0); setRetry((n) => n + 1); };
+  const restore = async () => {
+    if (!version || !mayLeaveArtifact(token)) return;
+    setError("");
+    try { await api("POST", `${base}/versions/${version.id}/restore`); currentVersion(); }
+    catch (e) { setError(errText(e)); }
+  };
   const send = async (event: FormEvent) => {
     event.preventDefault();
-    if (!canEdit || !project || !request.trim() || busy) return;
+    if (!canEdit || !project || !request.trim() || busy || editorDirty) return;
     setBusy(true);
     setError("");
     try {
@@ -90,15 +115,16 @@ export function ArtifactPanel({
         <Icon name="panel" size={18} />
         <strong>{project?.title || title}</strong>
       </header>
-      {loadError ? (
+      {loadError && (
         <div className="artifact-tools">
           <ErrorNote>{loadError}</ErrorNote>
           <button className="btn" onClick={() => setRetry(retry + 1)}>
             {t("localTools.retry")}
           </button>
         </div>
-      ) : !project ? (
-        <Loading />
+      )}
+      {!project ? (
+        loadError ? null : <Loading />
       ) : (
         <>
           <div className="artifact-tools">
@@ -108,8 +134,9 @@ export function ArtifactPanel({
                 <select
                   className="input"
                   value={version.id}
-                  onChange={(e) => setSelected(Number(e.target.value) === current?.id ? 0 : Number(e.target.value))}
+                  onChange={(e) => chooseVersion(Number(e.target.value))}
                 >
+                  {!project.versions.some((v) => v.id === version.id) && <option value={version.id}>{t("pages.versionN", { n: version.n })}</option>}
                   {project.versions.map((v) => (
                     <option key={v.id} value={v.id}>
                       {t("pages.versionN", { n: v.n })}
@@ -125,9 +152,30 @@ export function ArtifactPanel({
             >
               {t("artifact.export")}
             </a>
+            {canReadSource && version && version.id !== current?.id && <ConfirmButton className="btn btn-small" label={t("pages.restore")} confirmLabel={t("pages.restoreConfirm")} busyLabel="…" onConfirm={restore} />}
           </div>
           <PageSafety token={token} links={false} />
-          {version && /^artifact-video-[a-f0-9-]{36}$/.test(project.name) && project.files.includes("studio.json") ? (
+          {canReadSource && version ? (
+            <>
+              <div className="react-artifact-tabs" role="tablist" aria-label={t("reactArtifact.views")}>
+                {(["preview", "code"] as const).map((tab) => <button type="button" className="btn btn-small" key={tab} role="tab" id={`${tabsId}-${tab}`} aria-controls={`${tabsId}-${tab}-panel`} aria-selected={mode === tab} tabIndex={mode === tab ? 0 : -1} onClick={() => setMode(tab)} onKeyDown={(e) => {
+                  if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) {
+                    e.preventDefault();
+                    const next = e.key === "Home" ? "preview" : e.key === "End" ? "code" : mode === "preview" ? "code" : "preview";
+                    setMode(next); document.getElementById(`${tabsId}-${next}`)?.focus();
+                  }
+                }}>{t(tab === "preview" ? "reactArtifact.preview" : "reactArtifact.code")}{tab === "code" && editorDirty ? " *" : ""}</button>)}
+              </div>
+              <div className="react-artifact-pane" role="tabpanel" id={`${tabsId}-preview-panel`} aria-labelledby={`${tabsId}-preview`} hidden={mode !== "preview"}>
+                <iframe className="artifact-canvas" src={version.preview} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" title={project.title} />
+              </div>
+              <div className="react-artifact-pane" role="tabpanel" id={`${tabsId}-code-panel`} aria-labelledby={`${tabsId}-code`} hidden={mode !== "code"}>
+                <ReactArtifactEditor token={token} versionId={version.id} editable={!!canEdit} newerVersion={version.id !== current?.id && editorDirty} onDirtyChange={(dirty) => {
+                  setEditorDirty(dirty); setHeldVersion(dirty ? version : null);
+                }} onCurrent={currentVersion} onSaved={() => { currentVersion(); setMode("preview"); }} />
+              </div>
+            </>
+          ) : version && /^artifact-video-[a-f0-9-]{36}$/.test(project.name) && project.files.includes("studio.json") ? (
             <StudioEditor
               bot={project.botId}
               name={project.name}
@@ -157,11 +205,12 @@ export function ArtifactPanel({
                 value={request}
                 onChange={(e) => setRequest(e.target.value)}
               />
-              <button className="btn btn-primary" disabled={busy || !request.trim()}>
+              <button className="btn btn-primary" disabled={busy || !request.trim() || editorDirty}>
                 {t("thread.send")}
               </button>
             </form>
           )}
+          {editorDirty && <p className="artifact-state" role="status">{t("reactArtifact.unsavedHint")}</p>}
           {live?.running && (
             <p className="artifact-state" role="status">
               {t("artifact.botWorking")}

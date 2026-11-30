@@ -39,6 +39,7 @@ const publish = tool("page_publish", `Publish a web page (a report, a dashboard,
   activity: "saving", label: "Publishing a page", group: "pages", audited: true, detail: (a) => String(a.title ?? ""),
   // L56: once saved, the page is checked (phone and computer pictures, console, rules) and the report goes back to the bot.
   run: async (a, c) => {
+    if (pageFiles.get(c.bot.id, pathOf(c.bot.id, a.name), "artifact-project.json") !== null) return { isError: true, content: "This is a compiled React artifact. Use artifact_react_source and artifact_react_update to preserve its sources, version and preview." };
     // L157: the credits of its Wikimedia Commons photos are kept at the end of the page (commonsphotos.ts).
     const credits = await withCommonsCredits(c.bot, String(a.html ?? ""), (Array.isArray(a.files) ? a.files : []).filter((f) => /\.css$/i.test(String(f?.path ?? ""))).map((f) => String(f?.content ?? "")).join("\n"));
     const r = publishPage({ ...a, html: credits.html }, c);
@@ -151,6 +152,7 @@ export const pageTools: BuiltinTool[] = [
       const rel = pathOf(c.bot.id, a.name);
       const page = pages.forPath(c.bot.id, rel, appConfig.publicUrl);
       if (!page) return { content: `You have no published page called "${a.name}". Publish it first with page_publish.`, isError: true };
+      if (pageFiles.get(c.bot.id, rel, "artifact-project.json") !== null) return { isError: true, content: "This is a compiled React artifact. Use artifact_react_source and artifact_react_update; editing compiled files would detach the preview from its source." };
       let html = currentHtml(page) as string; // S1: the stored version, not the library copy
       if (html === null) return { content: "That page's file is gone. Publish it again with page_publish.", isError: true };
       const file = a.file ? cleanFileName(a.file) : null; const before = { html, files: pageFiles.list(c.bot.id, rel) }; // L157 « rien de perdu »

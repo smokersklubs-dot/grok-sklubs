@@ -81,6 +81,18 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
     const upload = await A("POST", `/bots/${bot}/uploads/start`, { name: "ALPHASECRET.mp4", size: 4096 });
     assert.equal(upload.status, 200, upload.text);
     ids[`upload_${b}`] = upload.json.id;
+    // Real private archives and still-live previews: a missing resource must not hide an ownership failure.
+    const preview = await A("POST", `/bots/${bot}/portable-import/preview`, { files: [{ name: "ALPHASECRET.json", text: JSON.stringify({
+      format: "sklubot-portable-notes", version: 1, notes: [{ id: `a_note_${b}`, title: "ALPHASECRET archive", role: "user", text: "ALPHASECRET portable archive" }],
+    }) }] });
+    assert.equal(preview.status, 200, preview.text);
+    assert.equal(preview.json.records.length, 1);
+    ids[`preview_${b}`] = preview.json.previewId;
+    ids[`record_${b}`] = preview.json.records[0].id;
+    const imported = await A("POST", `/bots/${bot}/portable-import/commit`, { previewId: ids[`preview_${b}`], selected: [ids[`record_${b}`]] });
+    assert.equal(imported.status, 200, imported.text);
+    assert.equal(imported.json.imported, 1);
+    ids[`archive_${b}`] = imported.json.ids[0];
     ins("INSERT INTO memories (id, bot_id, text, created_at) VALUES (?, ?, 'ALPHASECRET memory', ?)", ids[`mem_${b}`] = `a_mem_${b}`, bot, t);
     ins("INSERT INTO skills (id, bot_id, name, body, created_at, updated_at) VALUES (?, ?, 'alphasecret-skill', 'ALPHASECRET body', ?, ?)", ids[`skill_${b}`] = `a_skill_${b}`, bot, t, t);
     ins("INSERT INTO tasks (id, bot_id, title, created_at, updated_at) VALUES (?, ?, 'ALPHASECRET task', ?, ?)", `a_task_${b}`, bot, t, t);
@@ -167,6 +179,7 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "research:report": "alpha-report",
     "studio-mp4:job": "7f72c1e2-97d1-440a-accc-2f672603972a",
     "uploads:uploadId": ids[`upload_${b}`],
+    "previews:previewId": ids[`preview_${b}`], ":previewId:recordId": ids[`record_${b}`], "portable-archives:archiveId": ids[`archive_${b}`],
     "bots:id": ids[b], "rows:seq": "1", "cards:seq": "1", "goals:goalId": ids[`goal_${b}`], "jobs:jobId": ids[`job_${b}`],
     "takeover:takeoverId": "tk_alpha", "approvals:approvalId": ids[`approval_${b}`], "skills:id": ids[`skill_${b}`],
     "memories:id": ids[`mem_${b}`], "routines:id": ids[`routine_${b}`], "calls:callId": "call_alpha", "history:generation": "1",
@@ -560,6 +573,15 @@ test("Bot API keys (botapi.ts): A's key of bot1 reaches bot1 only; B's key reach
 
 test("A's things are all still there (nothing B or V tried changed them)", async () => {
   const n = (sql: string, ...p: string[]) => q.get<{ n: number }>(sql, ...p)!.n;
+  assert.equal(n("SELECT COUNT(*) AS n FROM portable_archives WHERE user_id = ?", userA), 2);
+  for (const b of ["bot1", "bot2"] as const) {
+    const root = `/bots/${ids[b]}`;
+    for (const url of [`${root}/portable-import/previews/${ids[`preview_${b}`]}/${ids[`record_${b}`]}`, `${root}/portable-archives/${ids[`archive_${b}`]}`, `${root}/portable-archives/${ids[`archive_${b}`]}/download`]) {
+      const mine = await A("GET", url);
+      assert.equal(mine.status, 200, `${url}: ${mine.text}`);
+      assert.equal(mine.json.record.nodes[0].message.text, "ALPHASECRET portable archive", "B and V left A's preview and archive intact");
+    }
+  }
   assert.equal(n("SELECT COUNT(*) AS n FROM bots WHERE user_id = ? AND kind = 'agent' AND name LIKE 'ALPHASECRET%'", userA), 2);
   assert.equal(n("SELECT COUNT(*) AS n FROM vault WHERE user_id = ?", userA), 1);
   assert.equal(n("SELECT COUNT(*) AS n FROM connectors WHERE user_id = ?", userA), 1);

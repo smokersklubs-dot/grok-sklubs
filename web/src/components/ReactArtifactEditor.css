@@ -1,0 +1,23 @@
+.react-artifact-tabs { display: flex; gap: 6px; padding: 0 16px 10px; border-bottom: 1px solid var(--border); }
+.react-artifact-tabs .btn { min-height: 44px; }
+.react-artifact-tabs [aria-selected="true"], .react-artifact-files [aria-pressed="true"] { color: var(--text); border-color: var(--text); background: var(--surface-2); }
+.react-artifact-pane { display: flex; flex: 1; min-height: 0; flex-direction: column; }
+.react-artifact-pane[hidden] { display: none; }
+.react-artifact-editor { display: flex; flex: 1; min-height: 280px; flex-direction: column; gap: 10px; padding: 12px 16px; overflow: auto; }
+.react-artifact-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.react-artifact-actions .btn, .react-artifact-files .btn, .react-artifact-conflict .btn { min-height: 44px; }
+.react-artifact-status { flex: 1 1 180px; font-size: 13px; color: var(--text-2); }
+.react-artifact-files { display: flex; flex-wrap: wrap; gap: 6px; }
+.react-artifact-files .btn { font-family: var(--mono); overflow-wrap: anywhere; text-align: left; }
+.react-artifact-label { font-size: 13px; color: var(--text); }
+.react-artifact-source { flex: 1; min-height: 260px; width: 100%; resize: vertical; white-space: pre; overflow: auto; tab-size: 2; font: 13px/1.65 var(--mono); }
+.react-artifact-source[readonly] { opacity: 1; }
+.react-artifact-conflict { padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-md); }
+.react-artifact-conflict p { margin: 0 0 8px; font-size: 13px; }
+.react-artifact-diagnostics { margin: 0; padding-left: 22px; overflow-wrap: anywhere; font-size: 13px; }
+.react-artifact-note { margin: 0; font-size: 13px; color: var(--text-2); }
+@media (max-width: 520px) {
+  .react-artifact-editor { padding: 10px; }
+  .react-artifact-source { font-size: 16px; }
+  .react-artifact-tabs { padding-inline: 10px; }
+}

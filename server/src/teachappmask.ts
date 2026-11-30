@@ -57,7 +57,30 @@ export function secretWordBoxes(tsv: string, ox: number, oy: number): Box[] {
   for (const row of tsv.split("\n").slice(1)) {
     const c = row.split("\t");
     if (c.length < 12 || c[0] !== "5" || !c[11]?.trim()) continue;
-    words.push({ line: `${c[2]}.${c[3]}.${c[4]}`, left: Number(c[6]), top: Number(c[7]), width: Number(c[8]), height: Number(c[9]), text: c[11].trim() });
+    words.push({ line: `${c[1]}.${c[2]}.${c[3]}.${c[4]}`, left: Number(c[6]), top: Number(c[7]), width: Number(c[8]), height: Number(c[9]), text: c[11].trim() });
+  }
+  // Tesseract can split one key into "sk-" + "fake-for-tests-0000000", or split off its last digits.
+  // Match adjoining OCR fragments together, then hide every word touched by the match. Keep page/line and wide
+  // horizontal gaps as boundaries so a key cannot be assembled from unrelated columns or separate lines.
+  const runs: (typeof words)[] = [];
+  for (const w of words) {
+    const run = runs.at(-1), prev = run?.at(-1);
+    const gap = prev ? w.left - (prev.left + prev.width) : Infinity;
+    if (!prev || prev.line !== w.line || gap > Math.max(prev.height, w.height) * 0.75) runs.push([w]);
+    else run!.push(w);
+  }
+  const keyWords = new Set<(typeof words)[number]>();
+  for (const run of runs) {
+    if (run.length < 2) continue;
+    const text = run.map((w) => w.text).join("");
+    for (const match of text.matchAll(new RegExp(KEY_WORD.source, "g"))) {
+      let offset = 0;
+      for (const w of run) {
+        const end = offset + w.text.length;
+        if (offset < match.index! + match[0].length && end > match.index!) keyWords.add(w);
+        offset = end;
+      }
+    }
   }
   const out: Box[] = [];
   const add = (w: (typeof words)[number]) => out.push([w.left + ox - 3, w.top + oy - 3, w.width + 6, w.height + 6]);
@@ -69,7 +92,7 @@ export function secretWordBoxes(tsv: string, ox: number, oy: number): Box[] {
     // « mot de passe : » is three words: the label is its last word.
     const label = LABEL.test(bare) || (/^passe[:=]?$/i.test(bare) && /^de$/i.test(words[i - 1]?.text ?? ""));
     if (hideLine) { add(w); continue; }
-    if (KEY_WORD.test(bare) || /^(?:\d[ -]?){13,19}$/.test(bare)) add(w);
+    if (keyWords.has(w) || KEY_WORD.test(bare) || /^(?:\d[ -]?){13,19}$/.test(bare)) add(w);
     else if (KEY_START.test(bare)) { add(w); hideLine = w.line; continue; }
     // "password:" (or "password" then ":") hides the rest of the line; "password=hunter2" hides the word itself.
     if (label) hideLine = w.line;

@@ -1,6 +1,7 @@
 import { ModelHealthLine } from "./ModelHealth";
 import { MemoryCounter, useMemorySelection } from "./MemoryBulk";
 import { tabInSimple, useSimpleMode } from "../lib/simplemode";
+import { PortableImport } from "./PortableImport";
 import { MemoryFocusField } from "./MemoryFocus"; import { MemoryPlaces } from "./MemoryPlaces";
 import { ShortRepliesField } from "./ShortReplies"; import { ModelModesField } from "./ModelModes";
 import { BotDangerZone } from "./BotLifecycle"; import { BotStyleField } from "./BotStyle"; import { BotCareFields } from "./BotCare";
@@ -639,6 +640,7 @@ function Memories({ bot, bundle }: { bot: Bot; bundle: BotBundle | undefined }) 
           {t(busy === "consolidate" ? "memory.reviewing" : "memory.review")}
         </button>
       </div>
+      <PortableImport key={bot.id} botId={bot.id} />
       {memories && memories.length > 0 && (
         <div className="memory-filter" role="group" aria-label={t("memory.filterLabel")}>
           {(["all", "active", "contested", "archived"] as const).map((f) => (
