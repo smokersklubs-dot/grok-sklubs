@@ -1,69 +1,94 @@
-/* Animated bot characters (see components/Character.tsx). Transforms and opacity only. */
+/* Animated bot characters (see components/Character.tsx). Every moving part is an HTML layer (components/character/
+   Layer.tsx) animated with transform and opacity only, so the compositor runs the motion without the main thread:
+   nothing here animates inside an SVG, a filter, a path or a colour. Lengths: --vu = one unit of the 100×100 drawing,
+   --fu = one face unit (both in CSS pixels, set per character). Springs: --chr-pose / --chr-bouncy / --chr-saccade,
+   CSS linear() curves generated in components/character/abstract.tsx from lib/characterMotion.ts. */
 
-.chr { --amp: 0.6; --fx: 0; --fy: 0; --dil: 1; /* Euphoria is always big, even on calm characters. */ --eu: max(0.75, var(--amp)); }
-.chr svg { overflow: visible; }
+.chr { --amp: 0.6; --vu: 0.4px; --fu: 0.4px; --dil: 1; --per: 3.6s; --acc: 1.5; /* Euphoria is always big, even on calm characters. */ --eu: max(0.75, var(--amp)); }
+.chr .chr-l { position: absolute; inset: 0; display: block; pointer-events: none; }
+.chr .chr-l > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
 .chr.is-ring::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; box-shadow: 0 0 0 2px var(--text); pointer-events: none; }
+/* Large characters keep their moving layers ready on the compositor (small ones barely move: no extra layers). */
+.chr:not(.is-small) :is(.chr-carry, .chr-squash, .chr-face, .chr-lid, .chr-pupil, .chr-mouth-open, .mu-level, .dt-w) { will-change: transform; }
+.chr:not(.is-small) .mu-glow { will-change: opacity; }
 
-/* Pivots: the body moves around its feet; eyes, mouth and decorations around their own centre. */
-.chr .chr-motion, .chr .chr-jelly, .chr .chr-squash { transform-box: view-box; transform-origin: 50px 94px; }
-.chr.type-dots .chr-jelly { transform-origin: 50px 76px; }
-.chr.type-muse .chr-jelly { transform-origin: 50px 82px; }
-.chr .chr-mouth, .chr .chr-star-eye, .chr .chr-ray, .chr .chr-flash, .chr .chr-eye, .chr .chr-eyes, .chr .chr-mouth-open, .chr .chr-halo, .chr .chr-tip, .chr .chr-tip-glow, .chr .chr-ask, .chr .chr-spark, .chr .chr-z { transform-box: fill-box; transform-origin: center; }
-.chr .chr-mouth-open { transform-origin: 50% 15%; }
+/* Pivots: the body moves around its feet (the hand-over layer works in plain pixels). */
+.chr .chr-carry { transform-origin: 0 0; }
+.chr .chr-accent, .chr .chr-motion, .chr .chr-jelly, .chr .chr-squash { transform-origin: 50% 94%; }
+.chr.type-dots .chr-jelly, .chr.type-dots .chr-accent { transform-origin: 50% 76%; }
+.chr.type-muse .chr-jelly, .chr.type-muse .chr-accent { transform-origin: 50% 82%; }
 
-/* Pupils: pointer offset (set from JS as --fx/--fy on the face) inside a state-driven gaze. */
-.chr .chr-pupil { transform: translate(calc(var(--fx) * 1px), calc(var(--fy) * 1px)); transition: transform 0.14s cubic-bezier(0.3, 0.8, 0.4, 1); }
-/* Mascot pupils (one per eye) dilate a little when the character is happy or listening. */
-.chr .chr-eye .chr-pupil { transform: translate(calc(var(--fx) * 1px), calc(var(--fy) * 1px)) scale(var(--dil)); }
+/* Pupils: the pointer or a glance moves them (transforms written on these layers by life.ts: the pupils dart, the head
+   — the whole face on the body — follows a third as far, later and slower) inside a state-driven gaze (.chr-gaze).
+   Mascot pupils dilate a little when the character is happy or listening. */
+.chr.type-mascot .chr-pupil { transform: scale(var(--dil)); transition: transform 0.3s ease; }
 .chr.st-listening, .chr.st-happy { --dil: 1.2; }
-.chr .chr-eye { transition: transform 70ms ease-out; }
-.chr.is-blink .chr-eye { transform: scaleY(0.08); }
-.chr .chr-eyes { transition: transform 0.25s ease; }
+.chr .chr-eyes { transition: transform var(--chr-bouncy-d, 0.45s) var(--chr-bouncy, ease); }
+.chr.st-listening .chr-eyes { transform: scale(1.12); }
+
+/* Accessories follow the body a little later (secondary motion), at the expression's own pace (--per) and swing (--acc). */
+.chr.st-idle.idle-breathe { --per: 3.6s; --acc: 1.5; } .chr.st-idle.idle-float { --per: 3.4s; --acc: 2; }
+.chr.st-idle.idle-sway { --per: 4.2s; --acc: 3; } .chr.st-idle.idle-bounce { --per: 1.9s; --acc: 4; }
+.chr.st-thinking { --per: 3.2s; --acc: 2; } .chr.st-working { --per: 0.46s; --acc: 2.5; } .chr.st-waiting { --per: 2.8s; --acc: 4; }
+.chr.st-listening { --per: 2.6s; --acc: 2; } .chr.st-speaking { --per: 0.9s; --acc: 2; } .chr.st-happy { --per: 0.72s; --acc: 6; }
+.chr.st-sleeping { --per: 4.6s; --acc: 1; } .chr.st-euphoric { --per: 0.62s; --acc: 7; }
+@keyframes chr-follow { 0%, 100% { transform: rotate(calc(var(--amp) * var(--acc) * -1deg)); } 50% { transform: rotate(calc(var(--amp) * var(--acc) * 1deg)); } }
+.chr .chr-follow:not(.chr-halo) { animation: chr-follow var(--per) ease-in-out infinite; animation-delay: calc(var(--per) * -0.78); }
+.chr.st-idle.idle-still .chr-follow { animation: none; }
 
 /* ---------- Idle motions ---------- */
 @keyframes chr-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(calc(1 + 0.014 * var(--amp)), calc(1 + 0.04 * var(--amp))); } }
-@keyframes chr-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(calc(var(--amp) * -4px)); } }
+@keyframes chr-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(calc(var(--amp) * -4 * var(--vu))); } }
 @keyframes chr-sway { 0%, 100% { transform: rotate(calc(var(--amp) * -4deg)); } 50% { transform: rotate(calc(var(--amp) * 4deg)); } }
 @keyframes chr-bounce {
   0%, 55%, 100% { transform: translateY(0) scale(1, 1); }
   10% { transform: translateY(0) scale(calc(1 + 0.05 * var(--amp)), calc(1 - 0.06 * var(--amp))); }
-  28% { transform: translateY(calc(var(--amp) * -8px)) scale(calc(1 - 0.03 * var(--amp)), calc(1 + 0.05 * var(--amp))); }
+  28% { transform: translateY(calc(var(--amp) * -8 * var(--vu))) scale(calc(1 - 0.03 * var(--amp)), calc(1 + 0.05 * var(--amp))); }
   45% { transform: translateY(0) scale(calc(1 + 0.04 * var(--amp)), calc(1 - 0.05 * var(--amp))); }
 }
 .chr.st-idle.idle-breathe .chr-motion { animation: chr-breathe 3.6s ease-in-out infinite; }
 .chr.st-idle.idle-float .chr-motion { animation: chr-float 3.4s ease-in-out infinite; }
 .chr.st-idle.idle-sway .chr-motion { animation: chr-sway 4.2s ease-in-out infinite; }
 .chr.st-idle.idle-bounce .chr-motion { animation: chr-bounce 1.9s ease-in-out infinite; }
+/* The floor shadow answers the body: smaller and lighter when it rises (same timing as the body's loop). */
+.chr .chr-floor { transform-origin: 50% 96%; }
+@keyframes chr-floor-float { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(calc(1 - 0.12 * var(--amp))); opacity: 0.72; } }
+@keyframes chr-floor-bounce { 0%, 55%, 100% { transform: scale(1); opacity: 1; } 10% { transform: scale(calc(1 + 0.05 * var(--amp))); } 28% { transform: scale(calc(1 - 0.22 * var(--amp))); opacity: 0.6; } 45% { transform: scale(calc(1 + 0.04 * var(--amp))); opacity: 1; } }
+@keyframes chr-floor-hop { 0%, 85%, 100% { transform: scale(1); opacity: 1; } 15% { transform: scale(calc(1 + 0.06 * var(--amp))); } 40% { transform: scale(calc(1 - 0.28 * var(--amp))); opacity: 0.55; } 65% { transform: scale(calc(1 + 0.05 * var(--amp))); opacity: 1; } }
+@keyframes chr-floor-eu { 0%, 100% { transform: scale(1.12); opacity: 1; } 45%, 58% { transform: scale(0.6); opacity: 0.4; } 86% { transform: scale(0.95); opacity: 0.9; } }
+.chr.st-idle.idle-float .chr-floor { animation: chr-floor-float 3.4s ease-in-out infinite; }
+.chr.st-idle.idle-bounce .chr-floor { animation: chr-floor-bounce 1.9s ease-in-out infinite; }
+.chr.st-happy .chr-floor { animation: chr-floor-hop 0.72s ease-out 2; }
+.chr.st-euphoric .chr-floor { animation: chr-floor-eu 0.62s cubic-bezier(0.3, 0.6, 0.4, 1) infinite; }
 
 /* ---------- States ---------- */
-@keyframes chr-ponder { 0%, 100% { transform: rotate(calc(var(--amp) * -6deg)); } 50% { transform: rotate(calc(var(--amp) * -2deg)) translateY(calc(var(--amp) * -1.5px)); } }
-@keyframes chr-look-up { 0%, 100% { transform: translate(calc(var(--tx) * 0.75px), calc(var(--ty) * -0.85px)); } 50% { transform: translate(calc(var(--tx) * 0.3px), calc(var(--ty) * -1px)); } }
+@keyframes chr-ponder { 0%, 100% { transform: rotate(calc(var(--amp) * -6deg)); } 50% { transform: rotate(calc(var(--amp) * -2deg)) translateY(calc(var(--amp) * -1.5 * var(--vu))); } }
+@keyframes chr-look-up { 0%, 100% { transform: translate(calc(var(--tx) * 0.75 * var(--fu)), calc(var(--ty) * -0.85 * var(--fu))); } 50% { transform: translate(calc(var(--tx) * 0.3 * var(--fu)), calc(var(--ty) * -1 * var(--fu))); } }
 .chr.st-thinking .chr-motion { animation: chr-ponder 3.2s ease-in-out infinite; }
-.chr.st-thinking .chr-gaze { animation: chr-look-up 3.2s ease-in-out infinite; transform: translate(calc(var(--tx) * 0.6px), calc(var(--ty) * -0.9px)); }
+.chr.st-thinking .chr-gaze { animation: chr-look-up 3.2s ease-in-out infinite; transform: translate(calc(var(--tx) * 0.6 * var(--fu)), calc(var(--ty) * -0.9 * var(--fu))); }
 
-@keyframes chr-busy { 0%, 100% { transform: translateY(0) scale(1, 1); } 50% { transform: translateY(calc(var(--amp) * -3px)) scale(calc(1 - 0.015 * var(--amp)), calc(1 + 0.025 * var(--amp))); } }
-@keyframes chr-look-down { 0%, 100% { transform: translate(calc(var(--tx) * -0.3px), calc(var(--ty) * 0.8px)); } 50% { transform: translate(calc(var(--tx) * 0.3px), calc(var(--ty) * 0.8px)); } }
+@keyframes chr-busy { 0%, 100% { transform: translateY(0) scale(1, 1); } 50% { transform: translateY(calc(var(--amp) * -3 * var(--vu))) scale(calc(1 - 0.015 * var(--amp)), calc(1 + 0.025 * var(--amp))); } }
+@keyframes chr-look-down { 0%, 100% { transform: translate(calc(var(--tx) * -0.3 * var(--fu)), calc(var(--ty) * 0.8 * var(--fu))); } 50% { transform: translate(calc(var(--tx) * 0.3 * var(--fu)), calc(var(--ty) * 0.8 * var(--fu))); } }
 @keyframes chr-flicker { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
 .chr.st-working .chr-motion { animation: chr-busy 0.46s ease-in-out infinite; }
-.chr.st-working .chr-gaze { animation: chr-look-down 1.4s ease-in-out infinite; transform: translate(0, calc(var(--ty) * 0.8px)); }
+.chr.st-working .chr-gaze { animation: chr-look-down 1.4s ease-in-out infinite; transform: translate(0, calc(var(--ty) * 0.8 * var(--fu))); }
 .chr .chr-line-a { animation: chr-flicker 0.46s linear infinite; }
 .chr .chr-line-b { animation: chr-flicker 0.46s linear infinite; animation-delay: -0.23s; }
 
 @keyframes chr-lean { 0%, 100% { transform: rotate(calc(var(--amp) * -6deg)); } 50% { transform: rotate(calc(var(--amp) * 6deg)); } }
-@keyframes chr-look-side { 0%, 100% { transform: translate(calc(var(--tx) * -0.6px), calc(var(--ty) * -0.2px)); } 50% { transform: translate(calc(var(--tx) * 0.6px), calc(var(--ty) * -0.2px)); } }
-@keyframes chr-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@keyframes chr-look-side { 0%, 100% { transform: translate(calc(var(--tx) * -0.6 * var(--fu)), calc(var(--ty) * -0.2 * var(--fu))); } 50% { transform: translate(calc(var(--tx) * 0.6 * var(--fu)), calc(var(--ty) * -0.2 * var(--fu))); } }
+@keyframes chr-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(calc(-2 * var(--vu))); } }
 .chr.st-waiting .chr-motion { animation: chr-lean 2.8s ease-in-out infinite; }
 .chr.st-waiting .chr-gaze { animation: chr-look-side 2.8s ease-in-out infinite; }
 .chr .chr-ask { animation: chr-bob 1.8s ease-in-out infinite; }
 
-@keyframes chr-lean-in { 0%, 100% { transform: translateY(1px) rotate(calc(var(--amp) * 4deg)) scale(1.03); } 50% { transform: translateY(0) rotate(calc(var(--amp) * 2.5deg)) scale(1.045); } }
+@keyframes chr-lean-in { 0%, 100% { transform: translateY(var(--vu)) rotate(calc(var(--amp) * 4deg)) scale(1.03); } 50% { transform: translateY(0) rotate(calc(var(--amp) * 2.5deg)) scale(1.045); } }
 .chr.st-listening .chr-motion { animation: chr-lean-in 2.6s ease-in-out infinite; transform: rotate(calc(var(--amp) * 4deg)) scale(1.03); }
-.chr.st-listening .chr-eyes { transform: scale(1.12); }
 
 @keyframes chr-hop {
   0% { transform: translateY(0) scale(1, 1); }
   15% { transform: translateY(0) scale(calc(1 + 0.06 * var(--amp)), calc(1 - 0.08 * var(--amp))); }
-  40% { transform: translateY(calc(var(--amp) * -11px)) scale(calc(1 - 0.04 * var(--amp)), calc(1 + 0.06 * var(--amp))); }
+  40% { transform: translateY(calc(var(--amp) * -11 * var(--vu))) scale(calc(1 - 0.04 * var(--amp)), calc(1 + 0.06 * var(--amp))); }
   65% { transform: translateY(0) scale(calc(1 + 0.05 * var(--amp)), calc(1 - 0.06 * var(--amp))); }
   85%, 100% { transform: translateY(0) scale(1, 1); }
 }
@@ -73,44 +98,44 @@
 .chr .chr-spark-1 { animation-delay: 0.18s; }
 
 @keyframes chr-sleep { 0%, 100% { transform: rotate(-3deg) scale(1, 1); } 50% { transform: rotate(-3deg) scale(calc(1 + 0.01 * var(--amp)), calc(1 + 0.035 * var(--amp))); } }
-@keyframes chr-z { 0% { transform: translate(0, 0) scale(0.6); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(8px, -14px) scale(1.1); opacity: 0; } }
+@keyframes chr-z { 0% { transform: translate(0, 0) scale(0.6); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(calc(8 * var(--vu)), calc(-14 * var(--vu))) scale(1.1); opacity: 0; } }
 .chr.st-sleeping .chr-motion { animation: chr-sleep 4.6s ease-in-out infinite; transform: rotate(-3deg); }
 .chr .chr-z { animation: chr-z 3s ease-out infinite; }
 .chr .chr-z-1 { animation-delay: -1.5s; }
 
 /* Thinking dots orbit above the head (an ellipse seen slightly from above). */
 @keyframes chr-orbit {
-  0% { transform: translate(10px, 0) scale(0.9); }
-  12.5% { transform: translate(7px, 2.8px) scale(1.05); }
-  25% { transform: translate(0, 4px) scale(1.2); }
-  37.5% { transform: translate(-7px, 2.8px) scale(1.05); }
-  50% { transform: translate(-10px, 0) scale(0.9); }
-  62.5% { transform: translate(-7px, -2.8px) scale(0.75); }
-  75% { transform: translate(0, -4px) scale(0.65); }
-  87.5% { transform: translate(7px, -2.8px) scale(0.75); }
-  100% { transform: translate(10px, 0) scale(0.9); }
+  0% { transform: translate(calc(10 * var(--vu)), 0) scale(0.9); }
+  12.5% { transform: translate(calc(7 * var(--vu)), calc(2.8 * var(--vu))) scale(1.05); }
+  25% { transform: translate(0, calc(4 * var(--vu))) scale(1.2); }
+  37.5% { transform: translate(calc(-7 * var(--vu)), calc(2.8 * var(--vu))) scale(1.05); }
+  50% { transform: translate(calc(-10 * var(--vu)), 0) scale(0.9); }
+  62.5% { transform: translate(calc(-7 * var(--vu)), calc(-2.8 * var(--vu))) scale(0.75); }
+  75% { transform: translate(0, calc(-4 * var(--vu))) scale(0.65); }
+  87.5% { transform: translate(calc(7 * var(--vu)), calc(-2.8 * var(--vu))) scale(0.75); }
+  100% { transform: translate(calc(10 * var(--vu)), 0) scale(0.9); }
 }
 .chr .chr-dot { animation: chr-orbit 1.8s linear infinite; }
-.chr .chr-dot-0 { transform: translate(10px, 0); }
-.chr .chr-dot-1 { animation-delay: -0.6s; transform: translate(-5px, 3.5px); }
-.chr .chr-dot-2 { animation-delay: -1.2s; transform: translate(-5px, -3.5px); }
+.chr .chr-dot-0 { transform: translate(calc(10 * var(--vu)), 0); }
+.chr .chr-dot-1 { animation-delay: -0.6s; transform: translate(calc(-5 * var(--vu)), calc(3.5 * var(--vu))); }
+.chr .chr-dot-2 { animation-delay: -1.2s; transform: translate(calc(-5 * var(--vu)), calc(-3.5 * var(--vu))); }
 
 /* Accessories that move on their own. */
 @keyframes chr-tip { 0%, 72%, 100% { opacity: 1; } 80% { opacity: 0.35; } }
 @keyframes chr-glow { 0%, 100% { opacity: 0.15; transform: scale(0.8); } 50% { opacity: 0.45; transform: scale(1.15); } }
-@keyframes chr-halo { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
-@keyframes chr-sweep { 0%, 35% { transform: translateX(-34px) skewX(-18deg); } 75%, 100% { transform: translateX(34px) skewX(-18deg); } }
+@keyframes chr-halo { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(calc(-2 * var(--vu))); } }
+@keyframes chr-sweep { 0%, 35% { transform: translateX(calc(-34 * var(--fu))); } 75%, 100% { transform: translateX(calc(34 * var(--fu))); } }
 .chr .chr-tip { animation: chr-tip 2.6s ease-in-out infinite; }
 .chr .chr-tip-glow { animation: chr-glow 2.6s ease-in-out infinite; }
 .chr .chr-halo { animation: chr-halo 3s ease-in-out infinite; }
 .chr .chr-sweep { animation: chr-sweep 3.2s ease-in-out infinite; }
 .chr.st-working .chr-tip { animation-duration: 0.9s; }
-.chr.st-happy .chr-cheeks { opacity: 0.85; }
 .chr .chr-cheeks { opacity: 0.55; transition: opacity 0.3s; }
+.chr.st-happy .chr-cheeks { opacity: 0.85; }
 
-
-/* ---------- Signs of life: jelly distortion, mouth micro-movements, eye squeezes ---------- */
-/* The body deforms on its own layer (.chr-jelly): skew + uneven scale around the feet, springy. */
+/* ---------- Signs of life: jelly distortion, mouth micro-movements ---------- */
+/* The body deforms on its own layer (.chr-jelly): skew + uneven scale around the feet, springy. One-off jiggles, eye
+   squeezes and blinks are Web Animations (components/character/life.ts). */
 @keyframes chr-jelly-idle {
   0%, 100% { transform: skewX(0deg) scale(1, 1); }
   22% { transform: skewX(calc(var(--amp) * 1.8deg)) scale(calc(1 + 0.018 * var(--amp)), calc(1 - 0.016 * var(--amp))); }
@@ -132,16 +157,6 @@
 }
 @keyframes chr-jelly-melt { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(calc(1 + 0.03 * var(--amp)), calc(1 - 0.025 * var(--amp))) skewX(calc(var(--amp) * -1deg)); } }
 @keyframes chr-jelly-talk { 0%, 100% { transform: skewX(calc(var(--amp) * 1.4deg)); } 50% { transform: skewX(calc(var(--amp) * -1.4deg)); } }
-/* A random jiggle (JS adds .is-jiggle for a moment): a squash, then a springy, damped settle. */
-@keyframes chr-jiggle {
-  0% { transform: scale(1, 1) skewX(0deg); }
-  12% { transform: scale(calc(1 + 0.145 * var(--amp)), calc(1 - 0.16 * var(--amp))) skewX(calc(var(--amp) * -8.7deg)); }
-  27% { transform: scale(calc(1 - 0.102 * var(--amp)), calc(1 + 0.131 * var(--amp))) skewX(calc(var(--amp) * 7.25deg)); }
-  43% { transform: scale(calc(1 + 0.0653 * var(--amp)), calc(1 - 0.0725 * var(--amp))) skewX(calc(var(--amp) * -4.35deg)); }
-  60% { transform: scale(calc(1 - 0.0362 * var(--amp)), calc(1 + 0.0435 * var(--amp))) skewX(calc(var(--amp) * 2.32deg)); }
-  78% { transform: scale(calc(1 + 0.0145 * var(--amp)), calc(1 - 0.0174 * var(--amp))) skewX(calc(var(--amp) * -0.87deg)); }
-  100% { transform: scale(1, 1) skewX(0deg); }
-}
 .chr.st-idle .chr-jelly { animation: chr-jelly-idle 3.8s ease-in-out infinite; }
 .chr.st-idle.idle-still .chr-jelly { animation: none; }
 .chr.st-listening .chr-jelly { animation: chr-jelly-idle 2.9s ease-in-out infinite; }
@@ -151,29 +166,24 @@
 .chr.st-happy .chr-jelly { animation: chr-jelly-happy 0.72s ease-out 2; }
 .chr.st-sleeping .chr-jelly { animation: chr-jelly-melt 4.6s ease-in-out infinite; }
 .chr.st-speaking .chr-jelly { animation: chr-jelly-talk 0.9s ease-in-out infinite; }
-.chr.is-jiggle .chr-jelly { animation: chr-jiggle 0.85s cubic-bezier(0.2, 0.6, 0.3, 1); }
 
 /* Mouth: tiny smile changes at rest, muttering while working, pursed and shifting while thinking. */
 @keyframes chr-mouth-idle {
   0%, 56%, 100% { transform: none; }
   61% { transform: scale(1.14, 1.32); }
   68% { transform: scale(1.05, 1.1); }
-  78% { transform: translateX(0.6px) scale(0.9, 1.12); }
+  78% { transform: translateX(calc(0.6 * var(--fu))) scale(0.9, 1.12); }
   86% { transform: none; }
 }
-@keyframes chr-chew { 0%, 100% { transform: translateX(-0.5px) scale(1.12, 0.7); } 50% { transform: translateX(0.5px) scale(0.8, 1.9); } }
-@keyframes chr-purse { 0%, 100% { transform: translateX(-1.2px) scale(1, 1); } 50% { transform: translateX(1.4px) scale(0.85, 1.15); } }
+@keyframes chr-chew { 0%, 100% { transform: translateX(calc(-0.5 * var(--fu))) scale(1.12, 0.7); } 50% { transform: translateX(calc(0.5 * var(--fu))) scale(0.8, 1.9); } }
+@keyframes chr-purse { 0%, 100% { transform: translateX(calc(-1.2 * var(--fu))) scale(1, 1); } 50% { transform: translateX(calc(1.4 * var(--fu))) scale(0.85, 1.15); } }
 .chr.st-idle .chr-mouth { animation: chr-mouth-idle 6.5s ease-in-out infinite; }
 .chr.st-listening .chr-mouth { animation: chr-mouth-idle 4.6s ease-in-out infinite; animation-delay: -2s; }
 .chr.st-working .chr-mouth { animation: chr-chew 0.36s ease-in-out infinite; }
 .chr.st-thinking .chr-mouth { animation: chr-purse 3.2s ease-in-out infinite; }
-.chr.type-dots.st-idle .dt-m { --wv: calc(0.9 * var(--amp)); animation: dt-wave 3.6s ease-in-out infinite; }
-
-/* A quick eye squeeze (JS adds .is-squeeze). */
-.chr.is-squeeze .chr-eye, .chr.type-dots.is-squeeze .dt-eye, .chr.type-muse.is-squeeze .mu-eye { transform: scale(1.12, 0.45); }
 
 /* ---------- Euphoric: it found a gem ---------- */
-/* A spinning rainbow aura behind every type (works on grey, black and white bodies too). */
+/* A spinning rainbow aura behind every type (works on grey, black and white bodies too): a still blur, turned. */
 .chr.st-euphoric { isolation: isolate; }
 .chr.st-euphoric::before {
   content: ""; position: absolute; inset: -16%; z-index: -1; border-radius: 50%; pointer-events: none;
@@ -183,36 +193,36 @@
 }
 @keyframes chr-aura-spin { to { rotate: 360deg; } }
 @keyframes chr-aura-pulse { 0%, 100% { scale: 0.92; opacity: 0.7; } 50% { scale: 1.12; opacity: 0.95; } }
-/* Everything cycles through the hues, with a warm glow. */
-@keyframes chr-hue {
-  from { filter: hue-rotate(0deg) drop-shadow(0 0 calc(var(--chr-size, 40px) * 0.035) rgba(255, 238, 160, 0.95)); }
-  to { filter: hue-rotate(360deg) drop-shadow(0 0 calc(var(--chr-size, 40px) * 0.035) rgba(255, 238, 160, 0.95)); }
-}
-.chr.st-euphoric > svg { animation: chr-hue 1.5s linear infinite; }
-/* A moving rainbow inside the body (mascot), behind the face (dots) or in the light (muse). */
-@keyframes chr-rainbow-slide { from { transform: translateX(0); } to { transform: translateX(-60px); } }
-.chr .chr-rainbow { animation: chr-rainbow-slide 0.8s linear infinite; opacity: 0.9; }
+/* A warm glow around the body (was an animated drop-shadow filter): a soft light drawn once, pulsing with the hops. */
+@keyframes chr-eu-glow { 0%, 100% { opacity: 0.55; transform: scale(0.96); } 50% { opacity: 0.95; transform: scale(1.05); } }
+.chr .chr-eu-glow { inset: -7%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 238, 160, 0.9) 62%, rgba(255, 238, 160, 0.35) 80%, rgba(255, 238, 160, 0) 100%); animation: chr-eu-glow 0.62s ease-in-out infinite; }
+/* The rainbow flows by cross-fading three phases of it (was a hue-rotate filter and a sliding fill, both repainted
+   every frame): the first stays, the other two come and go over it. */
+@keyframes chr-rb-fade { 0%, 100% { opacity: 0; } 50% { opacity: 0.9; } }
+.chr .chr-rb { opacity: 0.9; }
+.chr .chr-rb-1, .chr .chr-rb-2 { opacity: 0; animation: chr-rb-fade 0.8s ease-in-out infinite; }
+.chr .chr-rb-2 { animation-delay: -0.4s; }
 .chr .dt-rainbow { opacity: 0.6; }
 .chr.type-dots.st-euphoric { --chr-dot: #ffffff; }
-.chr.type-dots.st-euphoric .dt-m { stroke: rgba(40, 18, 64, 0.55); stroke-width: 1; }
+.chr.type-dots.st-euphoric .dt-dot { stroke: rgba(40, 18, 64, 0.55); stroke-width: 1; }
 .chr.type-muse .mu-rainbow { opacity: 0.8; }
 .chr.type-muse.st-euphoric { --flow: 1.4s; }
 .chr.type-muse.st-euphoric .mu-halo-size { transform: scale(1.22); }
 /* Big bouncy hops with strong squash and stretch, and a fast excited shake on top. */
 @keyframes chr-eu-hop {
   0% { transform: translateY(0) scale(calc(1 + 0.2 * var(--eu)), calc(1 - 0.22 * var(--eu))); }
-  14% { transform: translateY(calc(var(--eu) * -6px)) scale(calc(1 - 0.12 * var(--eu)), calc(1 + 0.2 * var(--eu))); }
-  45% { transform: translateY(calc(var(--eu) * -26px)) scale(calc(1 - 0.05 * var(--eu)), calc(1 + 0.08 * var(--eu))); }
-  58% { transform: translateY(calc(var(--eu) * -27px)) scale(calc(1 + 0.03 * var(--eu)), calc(1 - 0.02 * var(--eu))); }
-  86% { transform: translateY(calc(var(--eu) * -5px)) scale(calc(1 - 0.12 * var(--eu)), calc(1 + 0.18 * var(--eu))); }
+  14% { transform: translateY(calc(var(--eu) * -6 * var(--vu))) scale(calc(1 - 0.12 * var(--eu)), calc(1 + 0.2 * var(--eu))); }
+  45% { transform: translateY(calc(var(--eu) * -26 * var(--vu))) scale(calc(1 - 0.05 * var(--eu)), calc(1 + 0.08 * var(--eu))); }
+  58% { transform: translateY(calc(var(--eu) * -27 * var(--vu))) scale(calc(1 + 0.03 * var(--eu)), calc(1 - 0.02 * var(--eu))); }
+  86% { transform: translateY(calc(var(--eu) * -5 * var(--vu))) scale(calc(1 - 0.12 * var(--eu)), calc(1 + 0.18 * var(--eu))); }
   100% { transform: translateY(0) scale(calc(1 + 0.2 * var(--eu)), calc(1 - 0.22 * var(--eu))); }
 }
 @keyframes chr-eu-shake {
   0%, 100% { transform: rotate(0deg) skewX(0deg); }
-  20% { transform: rotate(calc(var(--eu) * -8deg)) skewX(calc(var(--eu) * 7deg)) translateX(-1.5px); }
-  40% { transform: rotate(calc(var(--eu) * 6deg)) skewX(calc(var(--eu) * -6deg)) translateX(1.5px); }
-  60% { transform: rotate(calc(var(--eu) * -5deg)) skewX(calc(var(--eu) * 5deg)) translateX(-1px); }
-  80% { transform: rotate(calc(var(--eu) * 7deg)) skewX(calc(var(--eu) * -7deg)) translateX(1px); }
+  20% { transform: rotate(calc(var(--eu) * -8deg)) skewX(calc(var(--eu) * 7deg)) translateX(calc(-1.5 * var(--vu))); }
+  40% { transform: rotate(calc(var(--eu) * 6deg)) skewX(calc(var(--eu) * -6deg)) translateX(calc(1.5 * var(--vu))); }
+  60% { transform: rotate(calc(var(--eu) * -5deg)) skewX(calc(var(--eu) * 5deg)) translateX(calc(-1 * var(--vu))); }
+  80% { transform: rotate(calc(var(--eu) * 7deg)) skewX(calc(var(--eu) * -7deg)) translateX(var(--vu)); }
 }
 .chr.st-euphoric .chr-motion { animation: chr-eu-hop 0.62s cubic-bezier(0.3, 0.6, 0.4, 1) infinite; }
 .chr.st-euphoric .chr-jelly { animation: chr-eu-shake 0.28s linear infinite; }
@@ -221,14 +231,14 @@
 .chr .chr-star-eye { animation: chr-twinkle 0.36s ease-in-out infinite alternate; }
 .chr .chr-star-eye-1 { animation-delay: -0.18s; }
 @keyframes chr-shout { from { transform: scale(0.94, 0.72); } to { transform: scale(1.1, 1.14); } }
-.chr .chr-shout { transform-box: fill-box; transform-origin: 50% 8%; animation: chr-shout 0.24s ease-in-out infinite alternate; }
-.chr.type-dots.st-euphoric .dt-m { --wv: calc(4 * var(--eu)); animation: dt-wave 0.3s ease-in-out infinite; }
+.chr .chr-shout { animation: chr-shout 0.24s ease-in-out infinite alternate; }
+.chr.type-dots.st-euphoric .dt-w { --wv: calc(4 * var(--eu)); animation: dt-wave 0.3s ease-in-out infinite; }
 /* Stars and confetti bursting out, and a ring of light. */
 @keyframes chr-ray {
-  0% { transform: translateY(-20px) scale(0.2) rotate(0deg); opacity: 0; }
+  0% { transform: translateY(calc(-20 * var(--vu))) scale(0.2) rotate(0deg); opacity: 0; }
   15% { opacity: 1; }
   70% { opacity: 1; }
-  100% { transform: translateY(-66px) scale(1.15) rotate(170deg); opacity: 0; }
+  100% { transform: translateY(calc(-66 * var(--vu))) scale(1.15) rotate(170deg); opacity: 0; }
 }
 @keyframes chr-flash { 0% { transform: scale(0.55); opacity: 0.9; } 100% { transform: scale(1.45); opacity: 0; } }
 .chr .chr-ray { opacity: 0; animation: chr-ray 1.05s cubic-bezier(0.2, 0.7, 0.4, 1) infinite; }
@@ -237,34 +247,39 @@
 
 /* Small avatars (lists): calm and cheap — only a slow breathe, nothing else moves. */
 .chr.is-small .chr-motion { animation: chr-breathe 5s ease-in-out infinite !important; transform: none; }
-.chr.is-small *:not(.chr-motion) { animation: none !important; }
-/* …except euphoria, which must show even in a list: a fast shake, the sliding rainbow, the hue cycle. */
+.chr.is-small .chr-l:not(.chr-motion) { animation: none !important; transition: none !important; }
+/* …except euphoria, which must show even in a list: a fast shake and the flowing rainbow. */
 @keyframes chr-eu-shake-s {
   0%, 100% { transform: rotate(0deg) translateY(0) scale(1.06, 0.94); }
-  25% { transform: rotate(-11deg) translateY(-6px) scale(0.95, 1.07); }
+  25% { transform: rotate(-11deg) translateY(calc(-6 * var(--vu))) scale(0.95, 1.07); }
   50% { transform: rotate(0deg) translateY(0) scale(1.06, 0.94); }
-  75% { transform: rotate(11deg) translateY(-6px) scale(0.95, 1.07); }
+  75% { transform: rotate(11deg) translateY(calc(-6 * var(--vu))) scale(0.95, 1.07); }
 }
 .chr.is-small.st-euphoric .chr-motion { animation: chr-eu-shake-s 0.4s linear infinite !important; }
-.chr.is-small.st-euphoric .chr-rainbow { animation: chr-rainbow-slide 0.8s linear infinite !important; }
-.chr.is-small.st-euphoric > svg { animation: chr-hue 1.5s linear infinite !important; }
+.chr.is-small.st-euphoric .chr-rb-1, .chr.is-small.st-euphoric .chr-rb-2 { animation: chr-rb-fade 0.8s ease-in-out infinite !important; }
+.chr.is-small.st-euphoric .chr-rb-2 { animation-delay: -0.4s !important; }
 
 /* Off screen (lib/onScreen.ts): every animation pauses where it is, and resumes there. Same specificity as the above. */
-.chr[data-away], .chr[data-away] *, .chr[data-away]::before,
+.chr[data-away] .chr-l, .chr[data-away]::before,
 .chr.is-small[data-away] .chr-motion,
 .chr.is-small.st-euphoric[data-away] .chr-motion,
-.chr.is-small.st-euphoric[data-away] .chr-rainbow,
-.chr.is-small.st-euphoric[data-away] > svg { animation-play-state: paused !important; }
+.chr.is-small.st-euphoric[data-away] .chr-rb-1,
+.chr.is-small.st-euphoric[data-away] .chr-rb-2 { animation-play-state: paused !important; }
+
+/* The animations above are written here but run as Web Animations (components/character/drive.ts): once read, the CSS
+   ones are switched off. Doubled selectors: above every rule here. */
+.chr.chr[data-driven] .chr-l.chr-l, .chr.chr[data-driven]::before { animation-name: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
-  /* Match the small-avatar exceptions' specificity as well as their !important priority. */
+  /* Match the small-avatar exceptions' specificity as well as their !important priority. Changes of expression fade
+     softly instead (life.ts). */
   .chr, .chr *, .chr::before,
   .chr.is-small .chr-motion,
   .chr.is-small.st-euphoric .chr-motion,
-  .chr.is-small.st-euphoric .chr-rainbow,
-  .chr.is-small.st-euphoric > svg { animation: none !important; transition: none !important; }
+  .chr.is-small.st-euphoric .chr-rb-1,
+  .chr.is-small.st-euphoric .chr-rb-2 { animation: none !important; transition: none !important; }
   /* Euphoria stays visible, frozen: the rainbow, star eyes, open mouth and a still ring of stars. */
-  .chr .chr-ray { opacity: 1; transform: translateY(-46px); }
+  .chr .chr-ray { opacity: 1; transform: translateY(calc(-46 * var(--vu))); }
   .chr .chr-sweep { opacity: 0; }
 }
 
@@ -298,42 +313,49 @@
 /* ---------- Type "dots" ---------- */
 .chr { --chr-dot: var(--chr-dot-l); }
 :root[data-theme="dark"] .chr { --chr-dot: var(--chr-dot-d); }
-@property --x { syntax: "<number>"; inherits: false; initial-value: 0; }
-@property --y { syntax: "<number>"; inherits: false; initial-value: 0; }
-@property --s { syntax: "<number>"; inherits: false; initial-value: 1; }
 .chr .dt-back { fill: color-mix(in srgb, var(--chr-body) 14%, var(--surface)); stroke: color-mix(in srgb, var(--chr-body) 22%, transparent); stroke-width: 1; }
-.chr .dt-level { transform-box: view-box; transform-origin: 50px 55px; }
-.chr .dt-m { transform: translate(calc(var(--x) * 1px), calc(var(--y) * 1px)) scale(var(--s)); transition: --x 0.45s cubic-bezier(0.3, 1.4, 0.5, 1), --y 0.45s cubic-bezier(0.3, 1.4, 0.5, 1), --s 0.45s ease; }
+.chr .dt-level { transform-origin: 50% 55%; }
+/* Each mouth dot: its layer moves to the expression's arrangement with a spring (generated rules, abstract.tsx). */
+.chr .dt-m { transition: transform var(--chr-bouncy-d, 0.45s) var(--chr-bouncy, cubic-bezier(0.3, 1.4, 0.5, 1)); }
+.chr .dt-w { transform-origin: 50% 67%; }
 .chr.type-dots .chr-eye { transition: transform 0.18s ease-out; }
-.chr.type-dots.st-sleeping .dt-eye { transform: scaleY(0.2); }
-.chr.type-dots.st-happy .dt-eye { transform: translateY(-1px) scaleY(0.5); }
-.chr.type-dots.st-listening .dt-eye { transform: scale(1.15); }
-.chr.type-dots.st-waiting .dt-eye { transform: scaleY(0.82); }
-.chr.type-dots.is-blink .dt-eye { transform: scaleY(0.16); }
-@keyframes dt-wave { 0%, 100% { transform: translate(calc(var(--x) * 1px), calc(var(--y) * 1px)) scale(var(--s)); } 50% { transform: translate(calc(var(--x) * 1px), calc((var(--y) - var(--wv)) * 1px)) scale(var(--s)); } }
-@keyframes dt-pulse { 0%, 100% { transform: translate(calc(var(--x) * 1px), calc(var(--y) * 1px)) scale(var(--s)); } 50% { transform: translate(calc(var(--x) * 1px), calc(var(--y) * 1px)) scale(calc(var(--s) * 1.3)); } }
+.chr.type-dots.st-sleeping .chr-eye { transform: scaleY(0.2); }
+.chr.type-dots.st-happy .chr-eye { transform: translateY(calc(-1 * var(--vu))) scaleY(0.5); }
+.chr.type-dots.st-listening .chr-eye { transform: scale(1.15); }
+.chr.type-dots.st-waiting .chr-eye { transform: scaleY(0.82); }
+@keyframes dt-wave { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(calc(var(--wv) * -1 * var(--vu))); } }
+@keyframes dt-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.3); } }
 @keyframes dt-orbit {
-  0%, 100% { transform: translate(8px, 0) scale(var(--s)); }
-  25% { transform: translate(0, 4px) scale(calc(var(--s) * 1.2)); }
-  50% { transform: translate(-8px, 0) scale(var(--s)); }
-  75% { transform: translate(0, -4px) scale(calc(var(--s) * 0.75)); }
+  0%, 100% { transform: translate(calc(8 * var(--vu)), 0) scale(1); }
+  25% { transform: translate(0, calc(4 * var(--vu))) scale(1.2); }
+  50% { transform: translate(calc(-8 * var(--vu)), 0) scale(1); }
+  75% { transform: translate(0, calc(-4 * var(--vu))) scale(0.75); }
 }
-@keyframes dt-drift { 0% { transform: translate(calc(var(--x) * 1px), calc(var(--y) * 1px)) scale(var(--s)); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(calc(var(--x) * 1px + 12px), calc(var(--y) * 1px - 16px)) scale(calc(var(--s) * 1.4)); opacity: 0; } }
-.chr.type-dots.st-speaking .dt-m { --wv: calc(1 + var(--lv, 0.5) * 7 * var(--amp)); animation: dt-wave 0.42s ease-in-out infinite; }
-.chr.type-dots.st-working .dt-m { --wv: calc(2.5 * var(--amp)); animation: dt-wave 0.6s ease-in-out infinite; }
-.chr.type-dots .dt-m1 { animation-delay: -0.08s; } .chr.type-dots .dt-m2 { animation-delay: -0.16s; }
-.chr.type-dots .dt-m3 { animation-delay: -0.24s; } .chr.type-dots .dt-m4 { animation-delay: -0.32s; }
-.chr.type-dots.st-listening .dt-m { animation: dt-pulse 2.2s ease-in-out infinite; }
-.chr.type-dots.st-thinking .dt-m0, .chr.type-dots.st-thinking .dt-m1, .chr.type-dots.st-thinking .dt-m2 { animation: dt-orbit 1.6s linear infinite; }
-.chr.type-dots.st-thinking .dt-m1 { animation-delay: -0.53s; } .chr.type-dots.st-thinking .dt-m2 { animation-delay: -1.07s; }
-.chr.type-dots.st-sleeping .dt-m2, .chr.type-dots.st-sleeping .dt-m3, .chr.type-dots.st-sleeping .dt-m4 { animation: dt-drift 3.6s ease-out infinite; }
-.chr.type-dots.st-sleeping .dt-m3 { animation-delay: -1.2s; } .chr.type-dots.st-sleeping .dt-m4 { animation-delay: -2.4s; }
+@keyframes dt-drift { 0% { transform: translate(0, 0); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(calc(12 * var(--vu)), calc(-16 * var(--vu))); opacity: 0; } }
+@keyframes dt-drift-grow { from { transform: scale(1); } to { transform: scale(1.4); } }
+.chr.type-dots.st-idle .dt-w { --wv: calc(0.9 * var(--amp)); animation: dt-wave 3.6s ease-in-out infinite; }
+.chr.type-dots.st-speaking .dt-w { --wv: calc(1 + var(--lv, 0.5) * 7 * var(--amp)); animation: dt-wave 0.42s ease-in-out infinite; }
+.chr.type-dots.st-working .dt-w { --wv: calc(2.5 * var(--amp)); animation: dt-wave 0.6s ease-in-out infinite; }
+.chr.type-dots .dt-w1 { animation-delay: -0.08s; } .chr.type-dots .dt-w2 { animation-delay: -0.16s; }
+.chr.type-dots .dt-w3 { animation-delay: -0.24s; } .chr.type-dots .dt-w4 { animation-delay: -0.32s; }
+.chr.type-dots.st-listening .dt-p { animation: dt-pulse 2.2s ease-in-out infinite; }
+.chr.type-dots.st-thinking .dt-w0, .chr.type-dots.st-thinking .dt-w1, .chr.type-dots.st-thinking .dt-w2 { animation: dt-orbit 1.6s linear infinite; }
+.chr.type-dots.st-thinking .dt-w1 { animation-delay: -0.53s; } .chr.type-dots.st-thinking .dt-w2 { animation-delay: -1.07s; }
+.chr.type-dots.st-sleeping .dt-w2, .chr.type-dots.st-sleeping .dt-w3, .chr.type-dots.st-sleeping .dt-w4 { animation: dt-drift 3.6s ease-out infinite; }
+.chr.type-dots.st-sleeping .dt-w2 .dt-p, .chr.type-dots.st-sleeping .dt-w3 .dt-p, .chr.type-dots.st-sleeping .dt-w4 .dt-p { animation: dt-drift-grow 3.6s ease-out infinite; }
+.chr.type-dots.st-sleeping .dt-w3, .chr.type-dots.st-sleeping .dt-w3 .dt-p { animation-delay: -1.2s; } .chr.type-dots.st-sleeping .dt-w4, .chr.type-dots.st-sleeping .dt-w4 .dt-p { animation-delay: -2.4s; }
 
 /* ---------- Type "muse" ---------- */
-.chr .mu-halo-size, .chr .mu-halo-breathe, .chr .mu-level, .chr .mu-swirl, .chr .mu-ripple { transform-box: view-box; transform-origin: 50px 52px; }
-.chr .mu-halo-size { transition: transform 0.6s ease; }
-.chr .mu-blob { animation: chr-mu-flow var(--flow, 9s) ease-in-out infinite; }
-.chr .mu-warm, .chr .mu-cool, .chr .mu-glow { opacity: 0; transition: opacity 0.6s ease; }
+.chr .mu-halo-size, .chr .mu-halo-breathe, .chr .mu-level, .chr .mu-swirl, .chr .mu-ripple { transform-origin: 50% 52%; }
+.chr .mu-halo-size { transition: transform 0.6s var(--chr-pose, ease); }
+/* The light flows between Muse's three outlines by cross-fading them (it used to morph the path: repainted every frame). */
+@keyframes mu-flow-1 { 0%, 66%, 100% { opacity: 0; } 33% { opacity: 1; } }
+@keyframes mu-flow-2 { 0%, 33%, 100% { opacity: 0; } 66% { opacity: 1; } }
+.chr .mu-shape-1 { opacity: 0; animation: mu-flow-1 var(--flow, 9s) ease-in-out infinite; }
+.chr .mu-shape-2 { opacity: 0; animation: mu-flow-2 var(--flow, 9s) ease-in-out infinite; }
+.chr .mu-warm, .chr .mu-cool { opacity: 0; transition: opacity 0.6s ease; }
+.chr .mu-glow { opacity: 0; }
+.chr:not(.st-speaking) .mu-glow { transition: opacity 0.6s ease; }
 .chr .mu-core { transition: opacity 0.6s ease; }
 @keyframes mu-breathe { 0%, 100% { transform: scale(1); opacity: 0.85; } 50% { transform: scale(calc(1 + 0.09 * var(--amp))); opacity: 1; } }
 @keyframes mu-ripple { 0% { transform: scale(0.85); opacity: 0.7; } 100% { transform: scale(1.6); opacity: 0; } }
@@ -341,16 +363,15 @@
 .chr .mu-halo-breathe { animation: mu-breathe 4.5s ease-in-out infinite; }
 .chr .mu-ripple { opacity: 0; animation: mu-ripple 1.1s ease-out 2; }
 .chr .mu-ripple-2 { animation-delay: 0.35s; }
-.chr.type-muse .chr-eye { transition: transform 0.2s ease-out; }
+.chr.type-muse .chr-eye { transition: transform 0.2s ease-out, opacity 0.2s ease-out; }
 .chr.type-muse.st-thinking { --flow: 4s; } .chr.type-muse.st-thinking .mu-swirl { animation: mu-spin 7s linear infinite; } .chr.type-muse.st-thinking .mu-cool { opacity: 0.22; }
 .chr.type-muse.st-working { --flow: 3s; } .chr.type-muse.st-working .mu-warm { opacity: 0.16; }
 .chr.type-muse.st-speaking { --flow: 2.2s; } .chr.type-muse.st-speaking .mu-halo-size { transform: scale(1.08); } .chr.type-muse.st-speaking .mu-warm { opacity: 0.12; }
-.chr.type-muse.st-listening { --flow: 6s; } .chr.type-muse.st-listening .mu-halo-size { transform: scale(1.12); } .chr.type-muse.st-listening .mu-eye { transform: scaleY(1.15); }
-.chr.type-muse.st-happy { --flow: 3s; } .chr.type-muse.st-happy .mu-halo-size { transform: scale(1.14); } .chr.type-muse.st-happy .mu-warm { opacity: 0.2; } .chr.type-muse.st-happy .mu-eye { transform: translateY(-1px) scaleY(0.45); }
+.chr.type-muse.st-listening { --flow: 6s; } .chr.type-muse.st-listening .mu-halo-size { transform: scale(1.12); } .chr.type-muse.st-listening .chr-eye { transform: scaleY(1.15); }
+.chr.type-muse.st-happy { --flow: 3s; } .chr.type-muse.st-happy .mu-halo-size { transform: scale(1.14); } .chr.type-muse.st-happy .mu-warm { opacity: 0.2; } .chr.type-muse.st-happy .chr-eye { transform: translateY(calc(-1 * var(--vu))) scaleY(0.45); }
 .chr.type-muse.st-waiting { --flow: 7s; } .chr.type-muse.st-waiting .mu-halo-size { transform: scale(0.95); }
 .chr.type-muse.st-sleeping { --flow: 16s; } .chr.type-muse.st-sleeping .mu-halo-size { transform: scale(0.84); } .chr.type-muse.st-sleeping .mu-halo-breathe { animation-duration: 7.5s; }
-.chr.type-muse.st-sleeping .mu-core { opacity: 0.72; } .chr.type-muse.st-sleeping .mu-cool { opacity: 0.26; } .chr.type-muse.st-sleeping .mu-eye { transform: scaleY(0.22); opacity: 0.7; }
-.chr.type-muse.is-blink .mu-eye { transform: scaleY(0.15); }
+.chr.type-muse.st-sleeping .mu-core { opacity: 0.72; } .chr.type-muse.st-sleeping .mu-cool { opacity: 0.26; } .chr.type-muse.st-sleeping .chr-eye { transform: scaleY(0.22); opacity: 0.7; }
 /* Muse bodies don't hop like mascots; they glide. */
 .chr.type-muse.st-working .chr-motion { animation-duration: 0.9s; }
 

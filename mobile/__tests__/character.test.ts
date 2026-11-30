@@ -1,4 +1,4 @@
-import { BLOBS, familyOf, intensityOf, motionFor, stateOf } from "../src/components/character/model";
+import { BLOBS, blinkPlan, familyOf, intensityOf, motionFor, stateOf } from "../src/components/character/model";
 
 describe("the same bot on a phone", () => {
   it("keeps an explicitly selected family and defaults older bots to mascot", () => {
@@ -46,5 +46,20 @@ describe("the same bot on a phone", () => {
     expect(new Set(commands).size).toBe(1);
     expect(new Set(BLOBS).size).toBe(3);
     expect(BLOBS.every((d) => !/NaN|Infinity/.test(d))).toBe(true);
+  });
+
+  it("blinks like a person: irregular intervals, sometimes twice, never a metronome", () => {
+    let seed = 11;
+    const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const plans = Array.from({ length: 2000 }, () => blinkPlan(rand));
+    const delays = plans.map((p) => p.delay);
+    expect(Math.min(...delays)).toBeGreaterThanOrEqual(1200);
+    expect(Math.max(...delays)).toBeLessThanOrEqual(9000);
+    const mean = delays.reduce((a, b) => a + b, 0) / delays.length;
+    expect(mean).toBeGreaterThan(3000);
+    expect(mean).toBeLessThan(4800);
+    const doubles = plans.filter((p) => p.double).length / plans.length;
+    expect(doubles).toBeGreaterThan(0.08);
+    expect(doubles).toBeLessThan(0.25);
   });
 });

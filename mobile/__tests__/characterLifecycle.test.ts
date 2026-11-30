@@ -29,6 +29,12 @@ jest.spyOn(Animated, "loop").mockImplementation(((...a: Parameters<typeof Animat
   return { ...inner, start: (cb?: Parameters<typeof inner.start>[0]) => { if (!on) { on = true; loops++; } inner.start(cb); }, stop: () => { if (on) { on = false; loops--; } inner.stop(); } };
 }) as never);
 const running = () => pending.size + loops;
+// Which thread runs each animation the character starts: the native driver (UI thread) or JavaScript, frame by frame.
+const drivers: { kind: string; native: boolean }[] = [];
+for (const kind of ["timing", "spring"] as const) {
+  const real = Animated[kind] as (...a: never[]) => Animated.CompositeAnimation;
+  jest.spyOn(Animated, kind).mockImplementation(((value: never, config: { useNativeDriver?: boolean }) => { drivers.push({ kind, native: !!config.useNativeDriver }); return real(value, config as never); }) as never);
+}
 beforeEach(() => {
   jest.useFakeTimers();
   pending = new Set();
@@ -77,6 +83,27 @@ it("stops everything in the background and when reduce motion is turned on durin
   expect(running()).toBeGreaterThan(0);
   await act(async () => root.unmount());
   expect(running()).toBe(0);
+});
+
+it("every motion runs on the native driver: nothing animates frame by frame on the JavaScript thread", async () => {
+  for (const type of ["mascot", "dots", "muse"]) {
+    for (const state of [...STATES, "happy", "euphoric"] as CharacterState[]) {
+      drivers.length = 0;
+      const root = await mount(type, state);
+      expect({ type, state, js: drivers.filter((d) => !d.native).length }).toEqual({ type, state, js: 0 });
+      await act(async () => root.unmount());
+    }
+  }
+}, 30_000);
+
+it("a change of expression glides: the motion's amplitude springs to the new one instead of snapping", async () => {
+  const root = createRoot();
+  await act(async () => { root.render(createElement(Character, { bot: bot("mascot"), size: 88, state: "working" })); });
+  await act(async () => { await Promise.resolve(); jest.advanceTimersByTime(300); });
+  drivers.length = 0;
+  await act(async () => { root.render(createElement(Character, { bot: bot("mascot"), size: 88, state: "waiting" })); });
+  expect(drivers.filter((d) => d.kind === "spring" && d.native).length).toBeGreaterThan(0);
+  await act(async () => root.unmount());
 });
 
 it("small list avatars stay still and schedule nothing", async () => {

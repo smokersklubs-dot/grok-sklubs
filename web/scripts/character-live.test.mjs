@@ -6,7 +6,9 @@
 // - the system's « reduce motion » preference turned on DURING the session stops the CSS animations, the timers and the
 //   speaking loop at once, and turned off brings them back;
 // - while speaking, the mouth follows the level of the audio actually played (a real Web Audio graph): open on sound,
-//   closed on the signal's silences.
+//   closed on the signal's silences; every speaking character shares one frame loop;
+// - continuous motion runs on HTML layers the compositor can move on its own (transform and opacity only, no animation
+//   inside an SVG, no animated filter), and a change of expression never makes the body jump.
 //
 //   npm test -w web        (skipped, with a note, when Playwright or its Chromium is not installed)
 import { after, before, test } from "node:test";
@@ -50,7 +52,8 @@ function instrument() {
   };
   w.clearTimeout = (id) => { live.delete(id); ct(id); };
   const raf = w.requestAnimationFrame.bind(w);
-  w.requestAnimationFrame = (fn) => raf((t) => { w.__probe.frames++; fn(t); });
+  w.__probe.times = new Set();
+  w.requestAnimationFrame = (fn) => raf((t) => { w.__probe.frames++; w.__probe.times.add(t); fn(t); });
   const IO = w.IntersectionObserver;
   w.IntersectionObserver = class extends IO {
     constructor(...a) { super(...a); w.__probe.observers++; this.__on = true; }
@@ -85,8 +88,8 @@ async function openReview(viewport = { width: 1280, height: 900 }) {
   return { page, ctx, errors };
 }
 
-/** Timers started from Character.tsx that are still pending. */
-const characterTimers = (page) => page.evaluate(() => [...window.__probe.live.values()].filter((s) => s.includes("/components/Character.tsx")).length);
+/** Timers started from Character.tsx (or its modules in components/character/) that are still pending. */
+const characterTimers = (page) => page.evaluate(() => [...window.__probe.live.values()].filter((s) => /\/components\/(Character\.tsx|character\/)/.test(s)).length);
 const framesDuring = async (page, ms) => {
   const before = await page.evaluate(() => window.__probe.frames);
   await page.waitForTimeout(ms);
@@ -199,8 +202,9 @@ test("characters scrolled out of view pause their animations, and resume when ba
   const { page, ctx, errors } = await openReview();
   await setState(page, "working");
   const inGrid = () => page.evaluate(() => {
-    // CSS animations only: a state's short CSS transitions finish on their own.
-    const anims = document.getAnimations().filter((a) => a instanceof CSSAnimation && a.effect?.target?.closest?.(".character-review-grid .chr"));
+    // The endless motion (CSS-authored, run as Web Animations: components/character/drive.ts); short transitions and
+    // one-off blinks finish on their own.
+    const anims = document.getAnimations().filter((a) => !(a instanceof CSSTransition) && a.effect?.getTiming().iterations === Infinity && a.effect?.target?.closest?.(".character-review-grid .chr"));
     return { running: anims.filter((a) => a.playState === "running").length, paused: anims.filter((a) => a.playState === "paused").length };
   });
   await page.waitForTimeout(200);
@@ -220,6 +224,84 @@ test("characters scrolled out of view pause their animations, and resume when ba
   await setState(page, "thinking");
   await page.waitForTimeout(300);
   assert.equal((await inGrid()).running, 0, "still paused after a re-render");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("continuous motion runs on compositor-friendly HTML layers: transform and opacity only, nothing animated inside an SVG, no animated filter", { skip }, async () => {
+  const { page, ctx, errors } = await openReview();
+  const seen = [];
+  for (const [state, celebrate] of [["idle", false], ["listening", false], ["thinking", false], ["working", false], ["waiting", false], ["sleeping", false], ["idle", true]]) {
+    await setState(page, state);
+    await page.getByLabel("Célébration simultanée").setChecked(celebrate);
+    await page.waitForTimeout(700); // past the short hand-over between expressions
+    seen.push(...await page.evaluate((label) => document.getAnimations()
+      .filter((a) => a.playState === "running" && a.effect?.target?.closest?.(".character-review-grid .chr"))
+      .map((a) => {
+        const el = a.effect.target;
+        const props = [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k).filter((p) => !["offset", "computedOffset", "easing", "composite"].includes(p))))];
+        return { label, svg: el instanceof SVGElement, css: a instanceof CSSAnimation, props, name: a.animationName ?? a.transitionProperty ?? "waapi", cls: String(el.className?.baseVal ?? el.className) };
+      }), celebrate ? "euphoric" : state));
+  }
+  assert.ok(seen.length > 40, `the characters do move (${seen.length} animations seen)`);
+  const insideSvg = seen.filter((a) => a.svg);
+  assert.deepEqual(insideSvg.slice(0, 5), [], `no animation inside an SVG (${insideSvg.length}: Chromium recomputes and repaints those on the main thread every frame)`);
+  // React DOM listens to `animationiteration` on its root: Chromium then ticks every CSS animation of the page on the
+  // main thread, every frame (style recalculation included). The motion is written in CSS but runs as Web Animations.
+  const css = seen.filter((a) => a.css);
+  assert.deepEqual(css.slice(0, 5), [], `no endless motion left as a CSS animation (${css.length})`);
+  const allowed = new Set(["transform", "opacity", "rotate", "scale", "translate"]);
+  const other = seen.filter((a) => a.props.some((p) => !allowed.has(p)));
+  assert.deepEqual(other.slice(0, 5), [], "transform and opacity only (no filter, colour, path or layout animation)");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("a change of expression never makes the body jump: the old motion hands over to the new one", { skip }, async () => {
+  const { page, ctx, errors } = await openReview();
+  await page.getByLabel("Célébration simultanée").setChecked(true);
+  await page.waitForTimeout(900);
+  // Record the large mascot's body every frame; leave the celebration while it is high up in a hop.
+  const jumps = await page.evaluate(() => new Promise((done) => {
+    const body = document.querySelector(".character-review-large .chr.type-mascot .chr-squash");
+    const box = document.querySelector("input[type=checkbox]:checked"); // « Célébration simultanée »
+    const ys = [];
+    let switchedAt = -1, start = performance.now();
+    const loop = () => {
+      const r = body.getBoundingClientRect();
+      ys.push(r.top + r.height / 2);
+      const t = performance.now() - start;
+      if (switchedAt < 0 && t > 700) {
+        const high = Math.min(...ys.slice(-40));
+        if (ys.at(-1) <= high + 2) { switchedAt = ys.length; box.click(); }
+      }
+      if (switchedAt > 0 && ys.length > switchedAt + 30) {
+        const d = ys.slice(1).map((y, i) => Math.abs(y - ys[i]));
+        done({ before: Math.max(...d.slice(0, switchedAt - 2)), at: Math.max(...d.slice(switchedAt - 1, switchedAt + 3)), after: Math.max(...d.slice(switchedAt + 3)) });
+        return;
+      }
+      if (t > 6000) return done({ before: 0, at: 999, after: 0 });
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }));
+  // The hops themselves move fast (`before`); what must not happen is a jump of the whole hop height in one frame.
+  assert.ok(jumps.at <= 8, `no snap when the celebration ends (${JSON.stringify(jumps)} px per frame, 144 px character)`);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("every speaking character shares one frame loop", { skip }, async () => {
+  const { page, ctx, errors } = await openReview();
+  await page.getByRole("button", { name: "Jouer le signal de contrôle" }).click();
+  await page.waitForFunction(() => document.querySelectorAll(".chr.st-speaking").length >= 9);
+  await page.mouse.move(2, 2); // the pointer rests: the editor's eyes stop following it
+  await page.waitForTimeout(600);
+  await page.evaluate(() => window.__probe.times.clear());
+  const callbacks = await framesDuring(page, 1000);
+  const frames = await page.evaluate(() => window.__probe.times.size);
+  assert.ok(frames > 20, `the speaking loop runs (${frames} frames)`);
+  assert.ok(callbacks / frames < 1.5, `one callback per frame for all of them (${callbacks} callbacks in ${frames} frames)`);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
