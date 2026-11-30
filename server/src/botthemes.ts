@@ -39,7 +39,7 @@ export const PAIRS: [string, string, Level][] = [
   ["--text", "--ok-soft", "text"], ["--text", "--bg", "text"], ["--text", "--surface", "text"], ["--text", "--surface-2", "text"], ["--text", "--surface-3", "text"],
   ["--text-2", "--bg", "text"], ["--text-2", "--surface", "text"], ["--text-2", "--surface-2", "text"], ["--text-2", "--surface-3", "text"], ["--text-3", "--bg", "text"],
   ["--text-3", "--surface", "text"], ["--text-3", "--surface-2", "text"], ["--ink-fg", "--ink", "text"], ["--accent-fg", "--accent", "text"], ["--on-strong", "--danger", "text"],
-  ["--on-strong", "--info", "text"], ["--on-strong", "--warn", "text"], ["--danger", "--surface", "text"], ["--danger", "--bg", "text"], ["--danger", "--danger-soft", "text"],
+  ["--on-strong", "--info", "text"], ["--on-strong", "--warn", "text"], ["--on-strong", "--brand", "text"], ["--danger", "--surface", "text"], ["--danger", "--bg", "text"], ["--danger", "--danger-soft", "text"],
   ["--warn", "--warn-soft", "text"], ["--warn", "--surface", "text"], ["--ok", "--ok-soft", "text"], ["--ok", "--surface", "text"], ["--info", "--info-soft", "text"],
   ["--info", "--surface", "text"], ["--text", "--warn-soft", "text"], ["--text", "--danger-soft", "text"], ["--text", "--info-soft", "text"], ["--text-2", "--warn-soft", "text"],
   ["--focus", "--bg", "ui"], ["--focus", "--surface", "ui"], ["--accent", "--surface", "ui"], ["--danger", "--surface", "ui"], ["--warn", "--surface", "ui"],

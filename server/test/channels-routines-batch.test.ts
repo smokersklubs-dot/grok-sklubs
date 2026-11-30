@@ -141,7 +141,8 @@ test("Telegram: a Markdown reply goes with parse_mode HTML; refused formatting f
   const { send } = await import("../src/telegram.js");
   sent.length = 0;
   await send(bot(), "**Bonjour** ![chat](https://img.example.com/c.png)");
-  const m = sent.find((s) => s.method === "sendMessage")!;
+  // Find this reply by its words: a message still going out from an earlier test may land in `sent` too.
+  const m = sent.find((s) => s.method === "sendMessage" && /Bonjour/.test(String(s.body.text)))!;
   assert.equal(m.body.parse_mode, "HTML");
   assert.equal(m.body.text, "<b>Bonjour</b> [chat]");
   assert.deepEqual(sent.filter((s) => s.method === "sendPhoto").map((s) => s.body.photo), ["https://img.example.com/c.png"]);
@@ -149,14 +150,15 @@ test("Telegram: a Markdown reply goes with parse_mode HTML; refused formatting f
   plan = [{ status: 400, body: { ok: false, error_code: 400, description: "Bad Request: can't parse entities: unexpected end tag" } }];
   const ids = await send(bot(), "**Bonjour** toi");
   assert.equal(ids.length, 1, "delivered");
-  const tries = sent.filter((s) => s.method === "sendMessage");
+  const tries = sent.filter((s) => s.method === "sendMessage" && /Bonjour/.test(String(s.body.text)));
   assert.equal(tries.length, 2);
   assert.equal(tries[1].body.parse_mode, undefined);
   assert.equal(tries[1].body.text, "Bonjour toi");
   sent.length = 0;
   await send(bot(), "Pas de mise en forme ici.");
-  assert.equal(sent[0].body.parse_mode, undefined, "plain words go as before");
-  assert.equal(sent[0].body.text, "Pas de mise en forme ici.");
+  const plain = sent.find((s) => s.method === "sendMessage" && s.body.text === "Pas de mise en forme ici.");
+  assert.ok(plain, "sent");
+  assert.equal(plain!.body.parse_mode, undefined, "plain words go as before");
 });
 
 test("Telegram: shared contacts and locations become a message for the bot", async () => {
