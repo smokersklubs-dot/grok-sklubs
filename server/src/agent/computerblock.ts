@@ -2,6 +2,8 @@ import { tr } from "../i18n.js";
 import type { Locale } from "../shared.js";
 import { rows, type BotRecord } from "../store.js";
 import type { ToolOutput } from "./tools.js";
+import { accountBusyCard, resumeWhenFree } from "../accountcomputers.js";
+import type { AccountComputerBusyError } from "../linux.js";
 
 /**
  * Load fix 7 (docs/CAPACITE.md, problème 7): a tool that could not get a computer — every computer busy
@@ -16,10 +18,25 @@ export const isComputerBlocked = (err: unknown): boolean => BLOCKED.has(String((
 export const BUSY_CARD = "All the computers of this server are busy with other work right now, so mine could not start. Nothing was stopped. Tell me to continue in a few minutes.";
 export const DISK_CARD = "The server's disk is almost full ({mb} MB free), so I could not get a computer to work on. Nothing was lost. Free some space on the server (or ask its owner to), then press Continue.";
 
+/** D-23 (accountcomputers.ts): the account's own computer is busy with another of its bots (not the whole server). */
+const accountBusy = (err: unknown): err is AccountComputerBusyError => (err as { account?: unknown })?.account === true;
+
 /** The short words next to the failed step. */
 export function blockedSummary(locale: Locale, err: unknown): string | null {
   if (!isComputerBlocked(err)) return null;
+  if (accountBusy(err)) return tr(locale, "the account's computer is busy");
   return (err as Error).name === "ComputersBusyError" ? tr(locale, "all computers are busy") : tr(locale, "the server's disk is almost full");
+}
+
+/**
+ * The card for a computer that could not start because every one was busy (agent/loop.ts, for a whole turn, and
+ * blockedToolOutput, for a tool): the server's, or — D-23 — the account's own, which names the bot using it and goes on
+ * by itself once it is free (accountcomputers.ts resumeWhenFree); Continue is there too.
+ */
+export function postBusyNotice(bot: BotRecord, locale: Locale, err: unknown, thread?: number) {
+  const text = accountBusy(err) ? accountBusyCard(locale, err.holders) : tr(locale, BUSY_CARD);
+  const row = rows.append(bot, { kind: "notice", tone: "warn", text, action: { kind: "continue", status: "pending", reason: "busy" } }, thread || undefined);
+  if (accountBusy(err)) resumeWhenFree(bot, row.seq);
 }
 
 /** Cards already posted, per turn (one card per turn, however many calls hit it). */
@@ -32,7 +49,7 @@ export function blockedToolOutput(turn: { bot: BotRecord; user: { locale: Locale
   const loc = turn.user.locale;
   if (!posted.has(turn)) {
     posted.add(turn);
-    if (e.name === "ComputersBusyError") rows.append(turn.bot, { kind: "notice", tone: "warn", text: tr(loc, BUSY_CARD), action: { kind: "continue", status: "pending", reason: "busy" } }, turn.thread || undefined);
+    if (e.name === "ComputersBusyError") postBusyNotice(turn.bot, loc, err, turn.thread);
     else rows.append(turn.bot, { kind: "notice", tone: "warn", text: tr(loc, DISK_CARD, { mb: e.freeMb ?? 0 }), action: { kind: "continue", status: "pending" } }, turn.thread || undefined);
   }
   return {

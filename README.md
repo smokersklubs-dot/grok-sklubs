@@ -98,6 +98,13 @@ s'endort ; il se réveille tout seul. Quatre ordinateurs peuvent être éveillé
 avec 2 Go de mémoire et 2 processeurs chacun (`DESKTOP_MEMORY`, `DESKTOP_CPUS`). Pour en réveiller un autre, Sklubot
 endort le moins récent des ordinateurs **inactifs** ; un ordinateur occupé (une commande, un tour Claude Code ou Codex)
 n'est jamais endormi : s'ils le sont tous, il attend qu'un se libère (`COMPUTER_WAIT_SEC`, 90 s), puis le dit clairement.
+**Un ordinateur éveillé par compte** (`MAX_DESKTOPS_PER_ACCOUNT`, 1 par défaut, en plus de `MAX_DESKTOPS` pour tout le
+serveur) : quand un autre bot du même compte en a besoin, l'ordinateur du compte s'endort s'il est inactif (son dossier
+personnel est gardé) ; s'il travaille, le bot attend son tour (dans l'ordre d'arrivée) et dit lequel s'en sert, puis une
+carte propose d'attendre (il repart tout seul dès que c'est libre), d'arrêter l'autre tâche ou de continuer plus tard.
+Les bots qui partagent un ordinateur comptent pour un. Le compte propriétaire (et les opérateurs) en est exempté par
+défaut (`MAX_DESKTOPS_PER_ACCOUNT_OPERATOR`, = `MAX_DESKTOPS`) ; `MAX_DESKTOPS_PER_ACCOUNT_OPERATOR=1` le traite comme
+les autres. En mode hébergé, la limite de l'offre s'applique aussi : la plus stricte l'emporte.
 Un tour Claude Code ou Codex dure au plus `ENGINE_TURN_TIMEOUT_MINUTES` (60 min, 0 = sans limite) : au-delà il est
 arrêté, ce qui a été fait est gardé et un bouton « Continuer » le reprend. Un tour (abonnement ou modèle API) dont l'IA
 ne dit encore rien au bout de `FIRST_REPLY_RESCUE_SEC` (20 s) reçoit une ligne « … ne répond pas encore » (Attendre,

@@ -267,6 +267,20 @@ Claude / ChatGPT. Un seul bot à la fois s'en sert ; un autre attend qu'il se li
 Chaque bot garde sa bibliothèque à `~/files` (toutes celles des bots partageant l'ordinateur y sont montées sous
 `~/libraries/`, donc lisibles entre eux). Un ordinateur partagé n'appartient qu'à un compte.
 
+### Un ordinateur éveillé par compte
+
+| Variable | Défaut | Effet |
+|---|---|---|
+| `SKLUBOT_MAX_DESKTOPS` | 4 | ordinateurs de bots éveillés en même temps sur tout le serveur |
+| `SKLUBOT_MAX_DESKTOPS_PER_ACCOUNT` | 1 | ordinateurs éveillés en même temps par compte, en plus de la limite du serveur ; des bots qui partagent un ordinateur comptent pour un |
+| `SKLUBOT_MAX_DESKTOPS_PER_ACCOUNT_OPERATOR` | = `SKLUBOT_MAX_DESKTOPS` | la même chose pour le compte propriétaire et les opérateurs (exemptés par défaut ; `1` pour les traiter comme les autres) |
+
+Quand un deuxième bot d'un compte a besoin d'un ordinateur : celui du compte s'endort s'il est inactif (dossier
+personnel gardé) ; s'il travaille, le bot attend son tour (`COMPUTER_WAIT_SEC`), dit lequel s'en sert, puis affiche une
+carte (attendre : il repart tout seul dès que c'est libre ; arrêter l'autre tâche ; continuer plus tard). En mode
+hébergé, la limite « ordinateurs éveillés » de l'offre s'applique aussi : la plus stricte des deux l'emporte (une offre
+qui en permet 3 n'en donne donc qu'un tant que `SKLUBOT_MAX_DESKTOPS_PER_ACCOUNT=1`).
+
 ## Métriques pour un outil de surveillance (L184)
 
 `GET /api/metrics` donne les chiffres du serveur au format Prometheus (bots, groupes, applis, messages, jetons, coût

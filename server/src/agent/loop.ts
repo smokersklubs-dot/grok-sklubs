@@ -53,7 +53,7 @@ import { emailUnverified, unverifiedText } from "../publicsignup.js";
 import { blockingCap, capCard, caps as usageCaps, clearTurn, cm, markTurn, noteAttended, noteSkip, skipText, turnAttended } from "../usagecaps.js";
 import type { CapStateView } from "../shared.js";
 import { noteTurnFailure } from "../sentinel/signals.js";
-import { handleFailure, noteFallback, noteTurnOk } from "./failures.js"; import { blockedSummary, blockedToolOutput } from "./computerblock.js";
+import { handleFailure, noteFallback, noteTurnOk } from "./failures.js"; import { blockedSummary, blockedToolOutput, postBusyNotice } from "./computerblock.js";
 import { attendedTrigger } from "./attended.js"; import { prepareMeaningRecall } from "./semanticrecall.js"; // usage caps: moved out of this file; recall by meaning (option)
 export { attendedTrigger };
 import { holdForLimit, limitNote, noteLimitFallback, subLimitFor, waitForSubscription } from "./sublimit.js"; import { holdNoBrain } from "./heldfirst.js"; import { planGate } from "./planmode.js"; import { noteStopped } from "./stoprecap.js"; import { turnNotes } from "./turnnotes.js"; import { afterEngineTimeout } from "./timeoutresume.js"; // L59 L79 L63 L72
@@ -744,7 +744,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       } else if (isPlanLimit(err)) {
         postStopNotice(bot, "limit", { limit: err });
       } else if ((err as Error)?.name === "ComputersBusyError") {
-        rows.append(bot, { kind: "notice", tone: "warn", text: tr(user.locale, "All the computers of this server are busy with other work right now, so mine could not start. Nothing was stopped. Tell me to continue in a few minutes."), action: { kind: "continue", status: "pending", reason: "busy" } });
+        postBusyNotice(bot, user.locale, err); // D-23: the account's own computer busy → its card names who uses it
         handleFailure({ bot, trigger, thread, since: turnSince, err, existingRemedy: true });
       } else if (pausedStop(controller.signal)) {
         // "Pause": stopped at a safe point. What it did so far is kept; the work goes on once the bot is resumed (the

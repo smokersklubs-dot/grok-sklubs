@@ -71,6 +71,14 @@ export const config = {
    * sleep). A busy computer is never put to sleep; past this wait the wake fails with a clear message instead.
    */
   computerWaitMs: Math.max(0, num("COMPUTER_WAIT_SEC", 90)) * 1000,
+  /**
+   * D-23 (owner's decision « 1 ordinateur par compte »): how many bot computers one account may keep awake at once, on top
+   * of MAX_DESKTOPS for the whole server. Bots that share a computer count once. Another bot of the account takes the
+   * computer when it is idle (put to sleep, home kept), else waits its turn (accountcomputers.ts).
+   */
+  maxDesktopsPerAccount: Math.max(1, Math.floor(num("MAX_DESKTOPS_PER_ACCOUNT", 1))),
+  /** The same for the server's owner and its operators (hosted.ts isOperator). Default: MAX_DESKTOPS (exempt); 1 to treat them like everyone. */
+  maxDesktopsPerAccountOperator: Math.max(1, Math.floor(num("MAX_DESKTOPS_PER_ACCOUNT_OPERATOR", num("MAX_DESKTOPS", 4)))),
   desktopIdleMin: num("DESKTOP_IDLE_MIN", 20),
   /** "linux" = a container per bot, "browser" = a browser on this server, "auto" = linux when available. */
   computer: (process.env.COMPUTER ?? "auto") as "auto" | "linux" | "browser",

@@ -378,6 +378,96 @@ export class ComputersBusyError extends Error {
   }
 }
 
+// ── D-23: each account's share of the server's computers ────────────────────
+/** How many computers the account may keep awake (accountcomputers.ts: MAX_DESKTOPS_PER_ACCOUNT, operators apart); null: no share. */
+let accountCapOf: (userId: string) => number | null = () => null;
+export const setAccountCap = (fn: typeof accountCapOf) => { accountCapOf = fn; };
+/** Whether a bot has a task running (agent/loop.ts isRunning, wired in index.ts): its computer is busy for its account then. */
+let taskRunning: (botId: string) => boolean = () => false;
+export const setTaskRunning = (fn: typeof taskRunning) => { taskRunning = fn; };
+/** The line in the waiting bot's chat (accountcomputers.ts): who uses the account's computer, who is ahead in line. */
+export interface AccountWait { waiting(holders: string[], ahead: string[]): void; got(): void; gaveUp(): void }
+let accountWaitOf: (botIds: string[], userId: string) => AccountWait | null = () => null;
+export const setAccountWaitNotice = (fn: typeof accountWaitOf) => { accountWaitOf = fn; };
+/** Per account, the computers waiting for the account's share, in the order they came (first come, first served). */
+const accountLines = new Map<string, string[]>();
+/** For tests: how often a waiting computer looks again. */
+export const accountTiming = { stepMs: 250 };
+
+/** The account's computers are all busy with its other tasks: `holders`, the bots using them. Nothing was evicted. */
+export class AccountComputerBusyError extends ComputersBusyError {
+  readonly account = true;
+  constructor(max: number, readonly userId: string, readonly holders: string[]) {
+    super(max);
+    this.message = `This account may keep ${max} computer(s) awake at once on this server, and ${max === 1 ? "its computer is" : "they are all"} busy with another task of the account; a busy computer is never put to sleep. The user can wait for that task to end, stop it, or continue later.`;
+  }
+}
+
+/** The account's share now: the stricter of its own (MAX_DESKTOPS_PER_ACCOUNT, under MAX_DESKTOPS) and its plan's (hosted mode). */
+function accountShare(userId: string): { max: number; plan: { max: number; error: () => Error } | null } | null {
+  const plan = awakeLimitOf(userId);
+  const own = accountCapOf(userId);
+  const mine = own !== null && own < config.maxDesktops ? own : null;
+  if (!plan && mine === null) return null;
+  return plan && (mine === null || plan.max <= mine) ? { max: plan.max, plan } : { max: mine!, plan: null };
+}
+const accountAwake = (userId: string, key: string) => [
+  ...[...machines.values()].filter((m) => m.userId === userId && m.power === "running" && !stopping.has(m.key) && m.key !== key),
+  ...[...accountReserved].filter(([id, u]) => u === userId && id !== key).map(([id]) => ({ key: id, busy: 1, lastUsedAt: 0 })),
+];
+/** Busy for its account: a call or a hold in it, or a task running for one of the bots it serves (other than `except`). */
+const accountBusy = (m: { key: string; busy: number }, except: string[]) => m.busy > 0 || allocator.members(m.key).some((b) => !except.includes(b) && taskRunning(b));
+/** The bots using a computer: the one driving a shared computer, else the bots it serves. */
+const usersOf = (key: string) => { const m = machines.get(key); return allocator.isShared(key) && m?.filesFor ? [m.filesFor] : allocator.members(key); };
+/** The bots using the account's busy computers now. */
+export const accountHolders = (userId: string): string[] => [...new Set(accountAwake(userId, "").filter((m) => accountBusy(m, [])).flatMap((m) => usersOf(m.key)))];
+/** Whether one more computer of the account could wake now (no share, or fewer busy ones than its share). */
+export function accountHasRoom(userId: string): boolean {
+  const share = accountShare(userId);
+  return !share || accountAwake(userId, "").filter((m) => accountBusy(m, [])).length < share.max;
+}
+/** For tests: the computers waiting for the account's share, first in line first. */
+export const accountLine = (userId: string): string[] => [...(accountLines.get(userId) ?? [])];
+
+/**
+ * D-23 (owner's decision « 1 ordinateur par compte »): an account keeps at most its share of computers awake. Its
+ * computers waiting for the share take it in the order they came. An idle one of the account goes to sleep for the next
+ * (its home volume is kept); a busy one (a call, a whole Claude Code / Codex turn, a task running) never does: the next
+ * waits, its chat says who uses the account's computer, and past COMPUTER_WAIT_SEC it gets AccountComputerBusyError (a
+ * card with remedies, accountcomputers.ts) — or, when the plan's limit is the stricter one, the plan's error. Bots that
+ * share one computer count once (one key). Other accounts are not held up: each has its own share.
+ */
+async function accountRoom(key: string, userId: string) {
+  const share = accountShare(userId);
+  if (!share) return;
+  const mine = allocator.members(key);
+  const line = accountLines.get(userId) ?? [];
+  accountLines.set(userId, line);
+  if (!line.includes(key)) line.push(key);
+  const notice = share.plan ? null : accountWaitOf(mine, userId);
+  try {
+    await makeRoom({
+      max: share.max, waitMs: config.computerWaitMs, stepMs: accountTiming.stepMs,
+      awake: () => accountAwake(userId, key),
+      myTurn: () => line[0] === key,
+      isBusy: (m) => accountBusy(m, mine),
+      take: () => { accountReserved.set(key, userId); },
+      pick: (m) => { stopping.add(m.key); },
+      free: (m) => sleepMachine(m.key),
+      onWait: (awake) => notice?.waiting([...new Set(awake.filter((m) => accountBusy(m, mine)).flatMap((m) => usersOf(m.key)))], line.slice(0, Math.max(0, line.indexOf(key))).flatMap(usersOf)),
+    });
+    notice?.got();
+  } catch (err) {
+    if (!(err instanceof ComputersBusyError)) throw err;
+    notice?.gaveUp();
+    throw share.plan ? share.plan.error() : new AccountComputerBusyError(share.max, userId, accountHolders(userId).filter((b) => !mine.includes(b)));
+  } finally {
+    const i = line.indexOf(key);
+    if (i !== -1) line.splice(i, 1);
+    if (!line.length) accountLines.delete(userId);
+  }
+}
+
 /**
  * Makes room for one more awake computer (or browser) without ever stopping one that is busy (a tool call, a command,
  * or a whole Claude Code / Codex turn in it). Under the limit: the slot is taken at once (`take`, synchronous, so two
@@ -390,14 +480,22 @@ export class ComputersBusyError extends Error {
  */
 export async function makeRoom<T extends { busy: number; lastUsedAt: number }>(o: {
   max: number; awake: () => T[]; take: () => void; pick: (victim: T) => void; free: (victim: T) => Promise<void>; waitMs: number; stepMs?: number;
+  /** D-23: a caller in a line waits while it is not its turn (never takes or evicts before the ones ahead of it). */
+  myTurn?: () => boolean;
+  /** D-23: what counts as busy (default: `busy > 0`); a busy one is never put to sleep. */
+  isBusy?: (m: T) => boolean;
+  /** D-23: told at each look while the caller waits (the awake ones). */
+  onWait?: (awake: T[]) => void;
 }): Promise<void> {
   const deadline = Date.now() + o.waitMs;
   for (;;) {
     const awake = o.awake();
-    if (awake.length < o.max) { o.take(); return; }
-    const victim = [...awake].sort((a, b) => a.lastUsedAt - b.lastUsedAt).find((m) => m.busy === 0);
+    const turn = o.myTurn?.() ?? true;
+    if (turn && awake.length < o.max) { o.take(); return; }
+    const victim = turn ? [...awake].sort((a, b) => a.lastUsedAt - b.lastUsedAt).find((m) => !(o.isBusy ? o.isBusy(m) : m.busy > 0)) : undefined;
     if (victim) { o.pick(victim); o.take(); await o.free(victim); return; }
     if (Date.now() >= deadline) throw new ComputersBusyError(o.max);
+    o.onWait?.(awake);
     await new Promise((r) => setTimeout(r, Math.min(o.stepMs ?? 1000, Math.max(1, deadline - Date.now()))));
   }
 }
@@ -507,21 +605,8 @@ async function wake(key: string, userId: string, workspace?: string): Promise<Ma
         if (power === "absent" && (await docker(["volume", "inspect", "--format", "{{.Name}}", volumeOf(key)], { timeoutMs: 8000 })).code !== 0) assertDiskRoomForComputer();
         const refused = wakeGate(userId);
         if (refused) throw refused;
-        // Hosted mode: the account's plan may allow fewer computers awake at once than the server (its own idle one goes
-        // to sleep first, like below; all of them busy → a plan-limit error with the way forward).
-        const account = awakeLimitOf(userId);
-        if (account) {
-          await makeRoom({
-            max: account.max, waitMs: config.computerWaitMs,
-            awake: () => [
-              ...[...machines.values()].filter((m) => m.userId === userId && m.power === "running" && !stopping.has(m.key) && m.key !== key),
-              ...[...accountReserved].filter(([id, u]) => u === userId && id !== key).map(([id]) => ({ key: id, busy: 1, lastUsedAt: 0 })),
-            ],
-            take: () => { accountReserved.set(key, userId); },
-            pick: (m) => { stopping.add(m.key); },
-            free: (m) => sleepMachine(m.key),
-          }).catch((err) => { throw err instanceof ComputersBusyError ? account.error() : err; });
-        }
+        // The account's own share first (D-23, see accountRoom), then the server's limit.
+        await accountRoom(key, userId);
         // Awake: running and not being put to sleep, plus the others already allowed to start (counted as busy).
         await makeRoom({
           max: config.maxDesktops, waitMs: config.computerWaitMs,

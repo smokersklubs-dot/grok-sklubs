@@ -2671,4 +2671,11 @@ export const zh: Record<string, string> = {
   "The server's disk is almost full ({mb} MB free), so I could not get a computer to work on. Nothing was lost. Free some space on the server (or ask its owner to), then press Continue.": "服务器磁盘快满了（剩余 {mb} MB），所以我没能拿到一台电脑来工作。没有丢失任何东西。请在服务器上腾出一些空间（或请服务器的所有者来做），然后点“继续”。",
   "all computers are busy": "所有电脑都在忙",
   "the server's disk is almost full": "服务器磁盘快满了",
+  "another bot of this account": "此账户的另一个机器人",
+  "This account's computer is being used by {holders} (this server gives each account its own share of computers). I am waiting for my turn (next in line). I will go on by myself as soon as it is free.": "此账户的电脑正被 {holders} 使用（本服务器给每个账户分配各自的电脑份额）。我在排队等候（下一个就是我）。它一空出来我就会自己继续。",
+  "This account's computer is being used by {holders} (this server gives each account its own share of computers). I am waiting for my turn: number {position} in line, behind {ahead}. I will go on by myself as soon as it is free.": "此账户的电脑正被 {holders} 使用（本服务器给每个账户分配各自的电脑份额）。我在排队等候：排第 {position} 位，在 {ahead} 后面。它一空出来我就会自己继续。",
+  "I waited {time} for this account's computer; it is my turn now, I am going on.": "我等了 {time} 才轮到此账户的电脑；现在轮到我了，我继续。",
+  "This account's computer was still in use after {time}: I stopped waiting.": "{time} 后此账户的电脑仍在使用中：我不再等待。",
+  "{holders} is using this account's computer for a task right now (this server gives each account its own share of computers), so mine could not start. Nothing was stopped and nothing is lost. You can wait: I will go on by myself as soon as it is free. You can also stop the task of {holders} (open it and press Stop), or press Continue later.": "{holders} 正在用此账户的电脑执行任务（本服务器给每个账户分配各自的电脑份额），所以我的电脑无法启动。没有停止任何东西，也没有丢失任何内容。你可以等待：它一空出来我就会自己继续。你也可以停止 {holders} 的任务（打开它并按“停止”），或者稍后按“继续”。",
+  "the account's computer is busy": "账户的电脑正忙",
 };

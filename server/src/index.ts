@@ -7,7 +7,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { closeAllDesktops, computerKind, initComputer } from "./computer.js";
 import { startFreeComputers } from "./freecomputers.js";
-import { setLookSource } from "./linux.js";
+import { setLookSource, setTaskRunning } from "./linux.js"; import { setAccountResume } from "./accountcomputers.js";
 import { bots, users } from "./store.js";
 import { assertConfig, config } from "./config.js";
 import { checkDataKeys } from "./datakey.js";
@@ -32,7 +32,9 @@ import { attachLiveScreens } from "./vnc.js";
 import { relayUpgrade } from "./relay.js";
 import { registerWebBotAuthDirectory } from "./botrouteroutes.js"; import "./botforward.js"; // L169: key directory, browser tunnel
 import { closeLeftOpenWatchNotices } from "./agent/watch.js";
-import { expireOrphanApprovals, interrupt, recoverInterruptedTurns, startJobWatch } from "./agent/loop.js";
+import { continueAfterStepLimit, expireOrphanApprovals, interrupt, isRunning, recoverInterruptedTurns, startJobWatch } from "./agent/loop.js";
+// D-23 (accountcomputers.ts): a bot with a task running keeps its account's computer; a card goes on by itself once it is free.
+setTaskRunning(isRunning); setAccountResume(continueAfterStepLimit);
 import { startMediaJobs } from "./mediajobs.js";
 import { gracefulStop } from "./agent/restartguard.js";
 import { crashedTurn, TurnCrashed } from "./agent/crashguard.js";
