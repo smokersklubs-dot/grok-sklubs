@@ -3,6 +3,7 @@ import { useStore } from "../store";
 import { useBotState, type CharacterState } from "../lib/botState";
 import { getVoiceLevel } from "../lib/voiceLevel";
 import { Character } from "./Character";
+import { useT } from "../i18n";
 
 export interface AvatarProps {
   shape: string;
@@ -37,8 +38,11 @@ type AvatarBot = Pick<Bot, "shape" | "color" | "name" | "primary"> & { id?: stri
 /**
  * A bot's live character: its state comes from the store (working, waiting, in a call, asleep…).
  * Large placements pass `interactive` so the eyes may follow the pointer.
+ * Screen readers: alone, the avatar says « <name>, <state> »; `named` (the name is written right next to it) says only
+ * the live state (« au travail »), so the name is not read twice and the state is not lost.
  */
-export function BotAvatar({ bot, size, badge = false, className, interactive = false, selected }: { bot: AvatarBot; size?: number; badge?: boolean; className?: string; interactive?: boolean; selected?: boolean }) {
+export function BotAvatar({ bot, size, badge = false, className, interactive = false, selected, named = false }: { bot: AvatarBot; size?: number; badge?: boolean; className?: string; interactive?: boolean; selected?: boolean; named?: boolean }) {
+  const t = useT();
   const state = useBotState(bot.id);
   const inCall = useStore((s) => !!bot.id && s.call?.botId === bot.id);
   return (
@@ -51,6 +55,7 @@ export function BotAvatar({ bot, size, badge = false, className, interactive = f
       ring={selected}
       className={className}
       interactive={interactive}
+      label={named ? t(`character.state.${state}`) : undefined}
     />
   );
 }

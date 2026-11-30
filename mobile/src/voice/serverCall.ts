@@ -55,6 +55,8 @@ const OPEN = 1;
 export class ServerCall {
   private ws: WsLike | null = null;
   private expect: { id: number; text: string } | null = null;
+  /** Interruptions sent and not yet confirmed by `barge_in`: sentences the server sent before reading them are stale. */
+  private unconfirmed = 0;
   private playing = new Set<number>();
   private loud = 0;
   private quiet = 0;
@@ -81,6 +83,7 @@ export class ServerCall {
     const ws = this.d.connect();
     ws.binaryType = "arraybuffer";
     this.ws = ws;
+    this.unconfirmed = 0; // a new connection: the old one's interruptions will never be confirmed
     this.lastError = undefined;
     ws.onopen = () => ws.send(JSON.stringify({ type: "hello", sampleRate: 16000, lang: this.d.lang }));
     ws.onmessage = (e) => { if (this.ws === ws) this.onMessage(e.data); };
@@ -112,7 +115,8 @@ export class ServerCall {
     if (typeof data !== "string") {
       const head = this.expect;
       this.expect = null;
-      if (!head || !(data instanceof ArrayBuffer)) return;
+      // Stale (sent before the server read the Interrupt button): neither heard nor shown as speech.
+      if (!head || this.unconfirmed || !(data instanceof ArrayBuffer)) return;
       this.playing.add(head.id);
       this.d.audio.play(head.id, toBase64(new Uint8Array(data)));
       this.d.patch({ speaking: true });
@@ -131,9 +135,10 @@ export class ServerCall {
       case "final": this.d.lines((l) => withFinal(l, "user", String(m.text))); break;
       case "audio":
         this.expect = { id: Number(m.id), text: String(m.text) };
-        this.d.lines((l) => withAssistantSentence(l, String(m.text)));
+        if (!this.unconfirmed) this.d.lines((l) => withAssistantSentence(l, String(m.text))); // a stale sentence is not captioned
         break;
       case "barge_in":
+        if (this.unconfirmed) this.unconfirmed--;
         this.stopAll();
         this.d.lines(cutLast);
         this.d.patch({ bargedAt: Date.now() });
@@ -170,7 +175,7 @@ export class ServerCall {
   bargeIn() {
     this.stopAll();
     const ws = this.ws;
-    if (ws && ws.readyState === OPEN) ws.send(JSON.stringify({ type: "interrupt" }));
+    if (ws && ws.readyState === OPEN) { this.unconfirmed++; ws.send(JSON.stringify({ type: "interrupt" })); }
   }
 
   mute(on: boolean) {

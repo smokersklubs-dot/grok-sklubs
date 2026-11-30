@@ -104,6 +104,57 @@ describe("server voice call (same protocol as the web)", () => {
     expect(ws.json().some((m) => m.type === "interrupt")).toBe(true);
   });
 
+  it("does not play nor show speech for a sentence sent before the server read the Interrupt button, once per interruption", () => {
+    const s = serverSetup();
+    s.call.start();
+    const ws = s.sockets[0];
+    ws.open();
+    ws.msg({ type: "ready", stt: "a", tts: "b" });
+    ws.msg({ type: "audio", id: 1, text: "Long", mime: "audio/wav", ms: 900 });
+    ws.msg(new Uint8Array([1]).buffer);
+    s.call.bargeIn();
+    s.call.bargeIn();
+    expect(s.state.speaking).toBe(false);
+    // Already on its way when the server read the first « interrupt »: stale.
+    ws.msg({ type: "audio", id: 2, text: "Suite", mime: "audio/wav", ms: 900 });
+    ws.msg(new Uint8Array([2]).buffer);
+    expect(s.audio.played.map(([id]) => id)).toEqual([1]);
+    expect(s.state.speaking).toBe(false);
+    ws.msg({ type: "barge_in" });
+    ws.msg({ type: "audio", id: 3, text: "Encore", mime: "audio/wav", ms: 900 });
+    ws.msg(new Uint8Array([3]).buffer);
+    expect(s.audio.played.map(([id]) => id)).toEqual([1]);
+    ws.msg({ type: "barge_in" });
+    // Both interruptions confirmed: the next reply plays.
+    ws.msg({ type: "audio", id: 4, text: "Réponse", mime: "audio/wav", ms: 900 });
+    ws.msg(new Uint8Array([4]).buffer);
+    expect(s.audio.played.map(([id]) => id)).toEqual([1, 4]);
+    expect(s.getLines().map((l) => l.text).join(" ")).not.toMatch(/Suite|Encore/);
+    expect(s.state.speaking).toBe(true);
+    // A cut by the user's voice (no « interrupt » sent) does not hold back the next reply.
+    ws.msg({ type: "barge_in" });
+    ws.msg({ type: "audio", id: 5, text: "Oui", mime: "audio/wav", ms: 900 });
+    ws.msg(new Uint8Array([5]).buffer);
+    expect(s.audio.played.map(([id]) => id)).toEqual([1, 4, 5]);
+  });
+
+  it("a reconnected call is not held back by an interruption the old connection never confirmed", () => {
+    const s = serverSetup();
+    s.call.start();
+    s.sockets[0].open();
+    s.sockets[0].msg({ type: "ready", stt: "a", tts: "b" });
+    s.call.bargeIn();
+    s.sockets[0].drop(1006);
+    s.timers.shift()!();
+    const ws = s.sockets[1];
+    ws.open();
+    ws.msg({ type: "ready", stt: "a", tts: "b" });
+    ws.msg({ type: "audio", id: 1, text: "Salut", mime: "audio/wav", ms: 500 });
+    ws.msg(new Uint8Array([7]).buffer);
+    expect(s.audio.played.map(([id]) => id)).toEqual([1]);
+    expect(s.state.speaking).toBe(true);
+  });
+
   it("sends nothing while muted, and tells the server", () => {
     const s = serverSetup();
     s.call.start();

@@ -68,7 +68,7 @@ export function TasksView() {
                       <span className="task-meta">
                         {bot ? (
                           <>
-                            <BotAvatar bot={bot} size={16} /> {bot.name}
+                            <BotAvatar bot={bot} size={16} named /> {bot.name}
                           </>
                         ) : (
                           t("common.removedBot")

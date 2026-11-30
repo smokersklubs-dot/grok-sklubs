@@ -23,6 +23,8 @@ function CharacterReview() {
   const [dark, setDark] = useState(false);
   const [audio, setAudio] = useState(false);
   const [error, setError] = useState("");
+  // Unmounting every character (and the editor) lets the browser tests check that nothing keeps running afterwards.
+  const [shown, setShown] = useState(true);
   const context = useRef<AudioContext | null>(null);
   const meter = useRef<HTMLOutputElement>(null);
   const reduced = useReducedMotion();
@@ -106,9 +108,10 @@ function CharacterReview() {
       </select></label>
       <label><input type="checkbox" checked={celebration} onChange={(e) => setCelebration(e.target.checked)} /> Célébration simultanée</label>
       <label><input type="checkbox" checked={dark} onChange={(e) => setDark(e.target.checked)} /> Thème sombre</label>
+      <label><input type="checkbox" checked={shown} onChange={(e) => { if (!e.target.checked) { stopAudio(); setBase("idle"); } setShown(e.target.checked); }} /> Afficher les personnages</label>
       <p role="status">Expression : <strong>{t(`character.state.${state}`)}</strong> · Mouvement réduit du système : <strong>{reduced ? "actif" : "inactif"}</strong></p>
     </section>
-    <section className="character-review-grid" aria-label="Les trois familles existantes">
+    {shown && <><section className="character-review-grid" aria-label="Les trois familles existantes">
       {FAMILIES.map(([type, name]) => {
         const bot = { name, shape, color, character: { ...look, type } };
         return <article key={type}>
@@ -127,7 +130,7 @@ function CharacterReview() {
     <section className="character-review-editor" aria-label="Éditeur existant">
       <h2>Réglages du personnage</h2>
       <CharacterEditor name="Aperçu" shape={shape} color={color} character={look} onShape={setShape} onColor={setColor} onCharacter={setLook} />
-    </section>
+    </section></>}
   </main>;
 }
 

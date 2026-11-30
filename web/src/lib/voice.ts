@@ -9,6 +9,7 @@ import { t } from "../i18n";
 import { useStore, type CallLine, type CallState } from "../store";
 import { voiceAudioStarted, voiceStopped } from "./voiceLevel";
 import { createAudioLevelSource } from "./audioLevel";
+import { createReplyGate, type ReplyGate } from "./replyGate";
 import { micConstraints, setPreferredMic, watchMic } from "./micchoice"; // L154 choice of microphone, reconnection
 
 interface Conn {
@@ -21,6 +22,8 @@ interface Conn {
   outputMeter: AnalyserNode;
   outputLevel: () => number;
   sources: Map<number, AudioBufferSourceNode>;
+  /** Stale replies (sent before an interruption was confirmed, or cut while decoding) are never played. */
+  gate: ReplyGate;
   /** The next audio header waiting for its binary WAV. */
   expect: { id: number; text: string } | null;
   playAt: number;
@@ -70,6 +73,7 @@ function stopAll(c: Conn): void {
     try { s.stop(); } catch { /* already ended */ }
   }
   c.sources.clear();
+  c.gate.stopped();
   c.playAt = 0;
   c.gain.gain.setValueAtTime(1, c.ctx.currentTime);
   c.ducked = false;
@@ -125,7 +129,7 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
   sink.gain.value = 0;
   node.connect(sink);
   sink.connect(ctx.destination);
-  const c: Conn = { botId, ws, ctx, stream, node, gain, outputMeter, outputLevel: createAudioLevelSource(outputMeter), sources: new Map(), expect: null, playAt: 0, loudFrames: 0, quietFrames: 0, ducked: false, closed: false, source, input: lp1 };
+  const c: Conn = { botId, ws, ctx, stream, node, gain, outputMeter, outputLevel: createAudioLevelSource(outputMeter), sources: new Map(), gate: createReplyGate(), expect: null, playAt: 0, loudFrames: 0, quietFrames: 0, ducked: false, closed: false, source, input: lp1 };
   conn = c;
   c.unwatch = watchMic(stream, () => void switchMic(c, "", true));
   patch({ pipeline: "server" });
@@ -150,7 +154,8 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
     if (typeof e.data !== "string") {
       const head = c.expect;
       c.expect = null;
-      if (head) void play(c, head.id, e.data as ArrayBuffer);
+      const ticket = head ? c.gate.ticket() : null;
+      if (head && ticket !== null) void play(c, head.id, e.data as ArrayBuffer, ticket);
       return;
     }
     const m = JSON.parse(e.data) as Record<string, any>;
@@ -160,7 +165,7 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
     else if (m.type === "final") setLines((lines) => [...lines.filter((l) => l.final), { id: ++lineId, role: "user", text: String(m.text), final: true }]);
     else if (m.type === "audio") {
       c.expect = { id: Number(m.id), text: String(m.text) };
-      setLines((lines) => {
+      if (c.gate.ticket() !== null) setLines((lines) => { // a stale sentence is not captioned either
         const finals = lines.filter((l) => l.final);
         const last = finals[finals.length - 1];
         // Sentences of the same reply join one caption line.
@@ -168,6 +173,7 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
         return [...finals, { id: ++lineId, role: "assistant", text: String(m.text), final: true }];
       });
     } else if (m.type === "barge_in") {
+      c.gate.confirmed();
       stopAll(c);
       setLines((lines) => lines.map((l, i) => (i === lines.length - 1 && l.role === "assistant" ? { ...l, cut: true } : l)));
       patch({ bargedAt: Date.now() });
@@ -184,7 +190,7 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
   return true;
 }
 
-async function play(c: Conn, id: number, data: ArrayBuffer): Promise<void> {
+async function play(c: Conn, id: number, data: ArrayBuffer, ticket: number): Promise<void> {
   let buf: AudioBuffer;
   try {
     buf = await c.ctx.decodeAudioData(data);
@@ -192,7 +198,7 @@ async function play(c: Conn, id: number, data: ArrayBuffer): Promise<void> {
     if (!c.closed && c.ws.readyState === WebSocket.OPEN) c.ws.send(JSON.stringify({ type: "played", id }));
     return;
   }
-  if (c.closed || conn !== c) return;
+  if (c.closed || conn !== c || !c.gate.valid(ticket)) return;
   const src = c.ctx.createBufferSource();
   src.buffer = buf;
   src.connect(c.gain);
@@ -216,7 +222,7 @@ export function serverBargeIn(): void {
   const c = conn;
   if (!c || c.closed) return;
   stopAll(c);
-  if (c.ws.readyState === WebSocket.OPEN) c.ws.send(JSON.stringify({ type: "interrupt" }));
+  if (c.ws.readyState === WebSocket.OPEN) { c.gate.interrupted(); c.ws.send(JSON.stringify({ type: "interrupt" })); }
 }
 
 export function serverMute(on: boolean): void {

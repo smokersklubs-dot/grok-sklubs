@@ -64,7 +64,7 @@ export function ChatView() {
         <IconButton icon="menu" label={t("common.openMenu")} className="only-mobile" onClick={() => setMobileNav(true)} />
         <div className="menu-wrap chat-head-center">
           <button type="button" className="bot-pill" onClick={() => (menu ? close() : setMenu(true))} aria-haspopup="menu" aria-expanded={menu}>
-            <BotAvatar bot={bot} size={24} badge />
+            <BotAvatar bot={bot} size={24} badge named />
             <span className="truncate">{botTitle(bot)}</span>
             <PausedBadge bot={bot} />
             <Icon name="chevronDown" size={14} />
