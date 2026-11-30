@@ -90,8 +90,12 @@
       "why": "plan names are typed by the operator in French and English only (nameFr / nameEn)"
     },
     "web/src/components/Landing.tsx": {
+      "max": 3,
+      "why": "the plans' names and descriptions come from the server in French and English only (nameFr/nameEn, descriptionFr/descriptionEn), and the French or English privacy page path"
+    },
+    "web/src/components/LandingFilm.tsx": {
       "max": 1,
-      "why": "French or English address of the privacy page"
+      "why": "the promo film exists as a French cut (MP4 + WebM) and an English-captioned cut (MP4): a path, not a text"
     },
     "web/src/components/StudioEditor.tsx": {
       "max": 1,

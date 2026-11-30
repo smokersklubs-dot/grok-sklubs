@@ -54,6 +54,7 @@ const PAGES = [
   "section=cards&type=batch&long=1", "section=cards&type=batch&theme=dark&lang=en", // L99 lots en parallèle (BatchCard.tsx)
   "section=routines&long=1", "section=chat&math=1&theme=dark&lang=en", "section=chat&retired=1", // L142 L143 L156 (GalleryRoutines.tsx), L136 L147 L150 (GalleryChat.tsx)
   "section=today",
+  "section=landing", "section=landing&theme=dark&lang=en", "section=landing&empty=1", // the public launch page (Landing.tsx)
   "section=memoire&long=1",
   "section=lignes23&long=1",
   "section=lignes23&long=1&theme=dark&lang=en",
