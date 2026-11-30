@@ -22,7 +22,8 @@
     "i18n:report": "node scripts/i18n/check-languages.mjs",
     "check:size:update": "node scripts/file-size-ratchet.test.mjs --update",
     "computer:build": "docker build -t sklubot-desktop docker/desktop",
-    "desk:test": "npm run desk:test -w server --"
+    "desk:test": "npm run desk:test -w server --",
+    "load": "node scripts/load/run.mjs"
   },
   "engines": {
     "node": ">=22.13"
