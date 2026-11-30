@@ -1,6 +1,6 @@
 import { botStyle, setBotStyle, BOT_STYLES } from "./botstyle.js";
-import { AVATAR_COLORS, AVATAR_SHAPES } from "./shared.js";
-import { bots, memories, skills, type BotRecord } from "./store.js";
+import { AVATAR_COLORS, AVATAR_SHAPES, type Character } from "./shared.js";
+import { bots, cleanCharacter, memories, skills, type BotRecord } from "./store.js";
 import { IMPORTED_BOT_AUTONOMY } from "./botdefaults.js";
 
 /**
@@ -16,7 +16,8 @@ export class BotFileError extends Error {}
 
 export interface BotFile {
   format: typeof BOT_FILE_FORMAT; version: number; exportedAt: string;
-  bot: { name: string; label: string; description: string; instructions: string; shape: string; color: string; mode: string; effort: string; style: string };
+  // Additive v1 field: older exports have no character and still receive the normal defaults.
+  bot: { name: string; label: string; description: string; instructions: string; shape: string; color: string; character?: Partial<Character>; mode: string; effort: string; style: string };
   memories: { text: string }[];
   skills: { name: string; description: string; body: string }[];
 }
@@ -24,7 +25,7 @@ export interface BotFile {
 export function exportBot(bot: BotRecord): BotFile {
   return {
     format: BOT_FILE_FORMAT, version: BOT_FILE_VERSION, exportedAt: new Date().toISOString(),
-    bot: { name: bot.name, label: bot.label, description: bot.description, instructions: bot.instructions, shape: bot.shape, color: bot.color, mode: bot.mode, effort: bot.effort, style: botStyle(bot.id) },
+    bot: { name: bot.name, label: bot.label, description: bot.description, instructions: bot.instructions, shape: bot.shape, color: bot.color, character: cleanCharacter(bot.character), mode: bot.mode, effort: bot.effort, style: botStyle(bot.id) },
     memories: memories.list(bot.id, BOT_FILE_LIMITS.memories).filter((m) => m.status !== "archived").map((m) => ({ text: m.text })),
     skills: skills.list(bot.id).filter((s) => s.botId === bot.id).slice(0, BOT_FILE_LIMITS.skills).map((s) => ({ name: s.name, description: s.description, body: s.body })),
   };
@@ -45,6 +46,7 @@ export function importBot(userId: string, raw: unknown): BotRecord {
     name: taken ? `${name.slice(0, 54)} (2)` : name, label: str(b.label, 60), description: str(b.description, 500), instructions: str(b.instructions, BOT_FILE_LIMITS.text),
     shape: (AVATAR_SHAPES as readonly string[]).includes(b.shape ?? "") ? (b.shape as BotRecord["shape"]) : undefined,
     color: (AVATAR_COLORS as readonly string[]).includes(b.color ?? "") ? (b.color as BotRecord["color"]) : undefined,
+    character: cleanCharacter(b.character),
     mode: b.mode === "teammate" ? "teammate" : "personal", effort: str(b.effort, 10) as BotRecord["effort"],
     autonomy: IMPORTED_BOT_AUTONOMY, // a file hands out no trust (botdefaults.ts)
   });

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Bot, FileEntry, Routine } from "../api/types";
-import { Character, stateOf } from "../components/Character";
+import { Character, useCharacterState } from "../components/Character";
 import { Icon } from "../components/Icon";
 import { Card, Chip, Empty, ErrorNote, Loading, Row, Segmented, SectionTitle, tap } from "../components/ui";
 import { errText, useT } from "../i18n";
@@ -182,7 +182,7 @@ export function DetailsScreen() {
   const nav = useNavigation();
   const { botId } = useRoute<RouteProp<RootStack, "Details">>().params;
   const bot = useStore((s) => s.bots[botId]);
-  const live = useStore((s) => s.live[botId]);
+  const characterState = useCharacterState(botId);
   const [tab, setTab] = useState<Tab>("activity");
   const [refreshing, setRefreshing] = useState(false);
   useEffect(() => { void useStore.getState().loadBundle(botId); }, [botId]);
@@ -197,7 +197,7 @@ export function DetailsScreen() {
       </View>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 24 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[c.brand]} tintColor={c.text2} />}>
         <View style={styles.hero}>
-          <Character bot={bot} size={84} state={stateOf(live)} />
+          <Character bot={bot} size={84} state={characterState} />
           <Text accessibilityRole="header" style={{ color: c.text, fontSize: 22, fontWeight: "700" }}>{bot.name}</Text>
           {bot.label ? <Text style={{ color: c.text2, fontSize: 15 }}>{bot.label}</Text> : null}
           {bot.description ? <Text style={{ color: c.text3, fontSize: 14, textAlign: "center", lineHeight: 20 }}>{bot.description}</Text> : null}

@@ -7,7 +7,8 @@
  */
 import { t } from "../i18n";
 import { useStore, type CallLine, type CallState } from "../store";
-import { voiceStarted, voiceStopped } from "./voiceLevel";
+import { voiceAudioStarted, voiceStopped } from "./voiceLevel";
+import { createAudioLevelSource } from "./audioLevel";
 import { micConstraints, setPreferredMic, watchMic } from "./micchoice"; // L154 choice of microphone, reconnection
 
 interface Conn {
@@ -17,6 +18,8 @@ interface Conn {
   stream: MediaStream;
   node: AudioWorkletNode;
   gain: GainNode;
+  outputMeter: AnalyserNode;
+  outputLevel: () => number;
   sources: Map<number, AudioBufferSourceNode>;
   /** The next audio header waiting for its binary WAV. */
   expect: { id: number; text: string } | null;
@@ -70,8 +73,7 @@ function stopAll(c: Conn): void {
   c.playAt = 0;
   c.gain.gain.setValueAtTime(1, c.ctx.currentTime);
   c.ducked = false;
-  voiceStopped();
-  patch({ speaking: false });
+  if (conn === c) { voiceStopped(); patch({ speaking: false }); }
 }
 
 /**
@@ -106,6 +108,10 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
   const node = new AudioWorkletNode(ctx, "sklubot-capture");
   const gain = ctx.createGain();
   gain.connect(ctx.destination);
+  const outputMeter = ctx.createAnalyser();
+  outputMeter.fftSize = 1024;
+  // A parallel analysis branch preserves the playback path and measures the ducked output too.
+  gain.connect(outputMeter);
   // Anti-aliasing before the worklet brings the microphone down to 16 kHz: two 7 kHz low-pass filters (24 dB/octave),
   // so the voice reaches speech-to-text clean instead of with folded-back hiss. BiquadFilterNode: Web Audio API.
   const lp1 = ctx.createBiquadFilter();
@@ -119,7 +125,7 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
   sink.gain.value = 0;
   node.connect(sink);
   sink.connect(ctx.destination);
-  const c: Conn = { botId, ws, ctx, stream, node, gain, sources: new Map(), expect: null, playAt: 0, loudFrames: 0, quietFrames: 0, ducked: false, closed: false, source, input: lp1 };
+  const c: Conn = { botId, ws, ctx, stream, node, gain, outputMeter, outputLevel: createAudioLevelSource(outputMeter), sources: new Map(), expect: null, playAt: 0, loudFrames: 0, quietFrames: 0, ducked: false, closed: false, source, input: lp1 };
   conn = c;
   c.unwatch = watchMic(stream, () => void switchMic(c, "", true));
   patch({ pipeline: "server" });
@@ -183,10 +189,10 @@ async function play(c: Conn, id: number, data: ArrayBuffer): Promise<void> {
   try {
     buf = await c.ctx.decodeAudioData(data);
   } catch {
-    c.ws.send(JSON.stringify({ type: "played", id }));
+    if (!c.closed && c.ws.readyState === WebSocket.OPEN) c.ws.send(JSON.stringify({ type: "played", id }));
     return;
   }
-  if (c.closed) return;
+  if (c.closed || conn !== c) return;
   const src = c.ctx.createBufferSource();
   src.buffer = buf;
   src.connect(c.gain);
@@ -194,12 +200,14 @@ async function play(c: Conn, id: number, data: ArrayBuffer): Promise<void> {
   c.playAt = at + buf.duration;
   c.sources.set(id, src);
   src.onended = () => {
+    src.disconnect();
     c.sources.delete(id);
+    if (c.closed || conn !== c) return;
     if (c.ws.readyState === WebSocket.OPEN) c.ws.send(JSON.stringify({ type: "played", id }));
     if (!c.sources.size) { voiceStopped(); patch({ speaking: false }); }
   };
   src.start(at);
-  voiceStarted();
+  voiceAudioStarted(c.outputLevel);
   patch({ speaking: true });
 }
 
@@ -253,6 +261,8 @@ function teardown(c: Conn): void {
   stopAll(c);
   c.node.port.onmessage = null;
   try { c.node.disconnect(); } catch { /* */ }
+  c.gain.disconnect();
+  c.outputMeter.disconnect();
   c.stream.getTracks().forEach((tr) => tr.stop());
   void c.ctx.close().catch(() => undefined);
   if (conn === c) conn = null;
