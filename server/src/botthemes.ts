@@ -36,7 +36,7 @@ export const BASE: Record<"light" | "dark", Record<string, string>> = {
 /** The pairs of web/scripts/check-contrast.mjs PAIRS (foreground, background, level), in the same order. */
 export const PAIRS: [string, string, Level][] = [
   ["--brand", "--bg", "large"], ["--brand", "--surface", "text"], ["--brand", "--brand-soft", "text"], ["--brand", "--bg", "text"], ["--text", "--brand-soft", "text"],
-  ["--text", "--ok-soft", "text"], ["--text", "--bg", "text"], ["--text", "--surface", "text"], ["--text", "--surface-2", "text"], ["--text", "--surface-3", "text"],
+  ["--text", "--ok-soft", "text"], ["--brand", "--surface-2", "text"], ["--text-2", "--surface-2", "text"], ["--text", "--bg", "text"], ["--text", "--surface", "text"], ["--text", "--surface-2", "text"], ["--text", "--surface-3", "text"],
   ["--text-2", "--bg", "text"], ["--text-2", "--surface", "text"], ["--text-2", "--surface-2", "text"], ["--text-2", "--surface-3", "text"], ["--text-3", "--bg", "text"],
   ["--text-3", "--surface", "text"], ["--text-3", "--surface-2", "text"], ["--ink-fg", "--ink", "text"], ["--accent-fg", "--accent", "text"], ["--on-strong", "--danger", "text"],
   ["--on-strong", "--info", "text"], ["--on-strong", "--warn", "text"], ["--on-strong", "--brand", "text"], ["--danger", "--surface", "text"], ["--danger", "--bg", "text"], ["--danger", "--danger-soft", "text"],
