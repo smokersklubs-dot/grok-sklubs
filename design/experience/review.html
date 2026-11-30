@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZOUVANE - revue des formats</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px 24px 24px; background: #dedbd4; color: #23262b; font: 14px/1.4 system-ui, sans-serif; width: max-content; min-width: 100%; }
+  header { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; min-height: 52px; margin-bottom: 16px; }
+  label { display: flex; gap: 8px; align-items: center; }
+  select, button { font: inherit; padding: 10px 12px; min-height: 44px; border: 1px solid #aea99f; background: #fff; color: #23262b; border-radius: 8px; }
+  button { cursor: pointer; }
+  iframe { display: block; border: 0; background: #fff; box-shadow: 0 4px 24px #23262b15; }
+  :focus-visible { outline: 3px solid #2a6fb8; outline-offset: 3px; }
+</style>
+<header>
+  <strong>ZOUVANE · Revue des formats</strong>
+  <label>Format <select id="size"><option value="1440,900">Bureau · 1440 × 900</option><option value="768,1024">Tablette · 768 × 1024</option><option value="390,844">Mobile · 390 × 844</option><option value="1440,1600">Planche · 1440 × 1600</option></select></label>
+  <label>Écran <select id="view"><option value="accueil">Accueil</option><option value="conversations">Conversations</option><option value="missions">Missions</option><option value="creations">Créations</option><option value="connaissances">Connaissances</option><option value="agents">Agents</option><option value="applications">Applications</option></select></label>
+  <label>Thème <select id="theme"><option value="light">Clair</option><option value="dark">Sombre</option></select></label>
+  <button id="reset">Recharger l’exemple</button>
+</header>
+<iframe id="preview" title="Prototype ZOUVANE" width="1440" height="900"></iframe>
+<script>
+  const params = new URLSearchParams(location.search);
+  const size = document.querySelector('#size');
+  const view = document.querySelector('#view');
+  const theme = document.querySelector('#theme');
+  const frame = document.querySelector('#preview');
+  for (const [element, key] of [[size, 'size'], [view, 'view'], [theme, 'theme']]) {
+    const value = params.get(key);
+    if ([...element.options].some(option => option.value === value)) element.value = value;
+  }
+  function loadExample() {
+    const [width, height] = size.value.split(',').map(Number);
+    frame.width = width;
+    frame.height = height;
+    frame.src = 'index.html?theme=' + theme.value + '#' + view.value;
+    history.replaceState(null, '', '?size=' + encodeURIComponent(size.value) + '&view=' + view.value + '&theme=' + theme.value);
+  }
+  [size, view, theme].forEach(element => element.addEventListener('change', loadExample));
+  document.querySelector('#reset').addEventListener('click', loadExample);
+  loadExample();
+</script>
+</html>

@@ -49,6 +49,7 @@ export const PAIRS = [
   ["--on-strong", "--danger", "text", "red button (.btn-danger, armed confirm)"],
   ["--on-strong", "--info", "text", "count badge (.count-badge)"],
   ["--on-strong", "--warn", "text", "count badge needing attention (.count-badge.is-attention)"],
+  ["--on-strong", "--brand", "text", "creation trajectory: current step number (.traj-dot)"],
   ["--danger", "--surface", "text", "danger link and menu item, error text"],
   ["--danger", "--bg", "text", "error text on the page"],
   // Status colours on their soft backgrounds (notices, chips, callouts, banners).
