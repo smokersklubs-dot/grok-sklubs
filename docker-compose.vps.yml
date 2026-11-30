@@ -16,6 +16,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.production
+      # Le commit construit, affiché par /api/health et `npm run release:check` (docs/RECETTE.md) ; deploy/update.sh le donne.
+      args:
+        SOURCE_COMMIT: "${SOURCE_COMMIT:-unknown}"
     image: sklubot-server
     restart: unless-stopped
     # L95 : plafond de mémoire du serveur (les ordinateurs des bots ont le leur : DESKTOP_MEMORY). Assez large pour ne

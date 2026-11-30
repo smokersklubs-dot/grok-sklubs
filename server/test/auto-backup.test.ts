@@ -7,6 +7,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { after, test } from "node:test";
+import { mustRun } from "./require-env.js";
 
 // The in-app automatic off-server backup (autobackup.ts): owner-only settings, connection test, a real run streamed to
 // a local fake S3 (multipart), the archive opened by the standard `age` tool and the system's tar, retention, failure
@@ -104,7 +105,7 @@ test("the browser's key pair (web/src/lib/agekey.ts, WebCrypto X25519) is a vali
     }
   }
 });
-test("age interoperability: our files open with the age tool, and age's files open here", { skip: hasAge ? false : "the age tool is not installed" }, async () => {
+test("age interoperability: our files open with the age tool, and age's files open here", { skip: mustRun("tools", !hasAge && "the age tool is not installed") }, async () => {
   const dir = mkdtempSync(path.join(tmpdir(), "sklubot-age-"));
   writeFileSync(path.join(dir, "key.txt"), key.file);
   assert.equal(spawnSync("age-keygen", ["-y", path.join(dir, "key.txt")], { encoding: "utf8" }).stdout.trim(), key.recipient);
@@ -201,7 +202,7 @@ test("Sauvegarder maintenant: a streamed, encrypted, multipart backup; status fo
   assert.deepEqual(remote.json.backups.map((b: any) => b.name), [firstName]);
 });
 
-test("the archive opens with age and tar: what is in it, and what is left out", { skip: hasAge ? false : "the age tool is not installed" }, () => {
+test("the archive opens with age and tar: what is in it, and what is left out", { skip: mustRun("tools", !hasAge && "the age tool is not installed") }, () => {
   const dir = mkdtempSync(path.join(tmpdir(), "sklubot-ab-open-"));
   writeFileSync(path.join(dir, "key.txt"), key.file);
   writeFileSync(path.join(dir, "a.age"), fake.objects.get(`prod/sklubot/${firstName}`)!);
@@ -262,7 +263,7 @@ const docker = (...a: string[]) => spawnSync("docker", a, { encoding: "utf8", ti
 const dockerSkip = docker("info").status !== 0 ? "Docker is not available"
   : docker("image", "inspect", IMG).status !== 0 ? `no Sklubot server image (${IMG})`
   : docker("run", "--rm", "--network", "none", IMG, "grep", "-q", "restore-from-s3", "/app/server/dist/backupcheck.js").status !== 0 ? `the ${IMG} image predates the automatic backup: rebuild it` : false;
-test("deploy/restore-drill.sh accepts an archive of the automatic backup (isolated copy, health, counts, sealed value)", { skip: dockerSkip, timeout: 600_000 }, () => {
+test("deploy/restore-drill.sh accepts an archive of the automatic backup (isolated copy, health, counts, sealed value)", { skip: mustRun("docker", dockerSkip), timeout: 600_000 }, () => {
   const repo = path.resolve(import.meta.dirname, "..", "..");
   const dir = mkdtempSync(path.join(tmpdir(), "sklubot-ab-drill-"));
   writeFileSync(path.join(dir, firstName), fake.objects.get(`prod/sklubot/${firstName}`)!);

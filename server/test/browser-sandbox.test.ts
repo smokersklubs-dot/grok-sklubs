@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
+import { mustRun } from "./require-env.js";
 
 // L48 — Chromium's own sandbox in the bots' computers: the browser runs as the user "browser", the computer is created
 // with Sklubot's seccomp profile (Docker's default plus user namespaces), and --no-sandbox never comes back on the
@@ -116,7 +117,7 @@ test("the owner's notice: state of the sandbox, and open-browser.sh's state line
 const image = process.env.DESKTOP_IMAGE ?? "sklubot-desktop";
 const label = await docker(["image", "inspect", image, "--format", `{{index .Config.Labels "${sb.SANDBOX_LABEL}"}}`], { timeoutMs: 8000 }).catch(() => null);
 const real = label?.code === 0 && label.stdout.toString().trim() === "1";
-const skip = !real && `no Docker or no desktop image with the browser sandbox here (${image}; build it, or set SKLUBOT_TEST_DESKTOP_IMAGE)`;
+const skip = mustRun("docker", !real && `no Docker or no desktop image with the browser sandbox here (${image}; build it, or set SKLUBOT_TEST_DESKTOP_IMAGE)`);
 const B = "bot_sandbox_real", USER = "usr_sb";
 after(async () => { await linuxScreen.destroy(B).catch(() => {}); });
 

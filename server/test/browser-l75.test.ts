@@ -4,6 +4,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
+import { mustRun } from "./require-env.js";
 
 // L75 (rest): repair of malformed tool arguments, web_fetch in Markdown / llms.txt / .md copy, browser_back and the
 // capture with reference numbers (the last two on a real bot computer, when Docker runs).
@@ -89,7 +90,7 @@ test("L75: web_fetch with llms: true reads the site's llms.txt first; markdown_c
 // On a real bot computer.
 const { docker } = await import("../src/linux.js");
 const dockerUp = (await docker(["info"], { timeoutMs: 8000 }).catch(() => ({ code: 1 }))).code === 0;
-test("L75: browser_back goes back and forward in the tab; the annotated picture shows the reference numbers", { skip: !dockerUp && "Docker is not running" }, async () => {
+test("L75: browser_back goes back and forward in the tab; the annotated picture shows the reference numbers", { skip: mustRun("docker", !dockerUp && "Docker is not running") }, async () => {
   process.env.COMPUTER = "linux";
   process.env.MAX_DESKTOPS = "4";
   const { initComputer, screen, workspaceOf } = await import("../src/computer.js");

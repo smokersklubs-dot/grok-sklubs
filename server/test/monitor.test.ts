@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -25,26 +25,34 @@ async function call(who: "a" | "b" | "none", method: string, url: string, body?:
   if (set && who !== "none") jars[who] = set.split(";")[0];
   return { status: res.status, json: await res.json().catch(() => null) as any };
 }
+/** The health state without the build fields (checked on their own above). */
+const state = (j: any) => ({ ok: j.ok, status: j.status, code: j.code });
 const statusFile = path.join(process.env.DATA_DIR!, BACKUP_STATUS_FILE);
 
 test("the public health check is short: ok/degraded and a code, nothing else", async () => {
   const r = await call("none", "GET", "/health");
   assert.equal(r.status, 200);
-  assert.deepEqual(r.json, { ok: true, status: "ok", code: "ok" });
+  // Plus which build answers (buildinfo.ts): the package version, the commit and the build date — "unknown" when not known.
+  const pkg = JSON.parse(readFileSync(path.join(import.meta.dirname, "..", "..", "package.json"), "utf8"));
+  assert.deepEqual(Object.keys(r.json).sort(), ["builtAt", "code", "commit", "ok", "status", "version"]);
+  assert.deepEqual(state(r.json), { ok: true, status: "ok", code: "ok" });
+  assert.equal(r.json.version, pkg.version);
+  assert.match(r.json.commit, /^([0-9a-f]{7,40}|unknown)$/);
+  assert.ok(r.json.builtAt === "unknown" || !Number.isNaN(Date.parse(r.json.builtAt)), r.json.builtAt);
 });
 
 test("an old or failed backup makes it degraded (still 200 and ok: true for the apps and the healthcheck)", async () => {
   writeFileSync(statusFile, JSON.stringify({ at: Date.now() - 30 * 3_600_000, archive: "x.tar", ok: true }));
   resetHealthCache();
-  assert.deepEqual((await call("none", "GET", "/health")).json, { ok: true, status: "degraded", code: "backup_old" });
+  assert.deepEqual(state((await call("none", "GET", "/health")).json), { ok: true, status: "degraded", code: "backup_old" });
   writeFileSync(statusFile, JSON.stringify({ at: Date.now(), ok: false }));
   resetHealthCache();
   const r = await call("none", "GET", "/health");
   assert.equal(r.status, 200);
-  assert.deepEqual(r.json, { ok: true, status: "degraded", code: "backup_failed" });
+  assert.deepEqual(state(r.json), { ok: true, status: "degraded", code: "backup_failed" });
   writeFileSync(statusFile, JSON.stringify({ at: Date.now() - 3_600_000, archive: "sklubot-sauvegarde-1.tar", ok: true, secrets: "age" }));
   resetHealthCache();
-  assert.deepEqual((await call("none", "GET", "/health")).json, { ok: true, status: "ok", code: "ok" });
+  assert.deepEqual(state((await call("none", "GET", "/health")).json), { ok: true, status: "ok", code: "ok" });
 });
 
 test("the detail is for the owner only", async () => {

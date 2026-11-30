@@ -38,7 +38,7 @@ Sklubot propose des [artefacts React/TypeScript modifiables](docs/ARTEFACTS-REAC
 | **Ordinateur (application)** | **Application Sklubot pour Windows, macOS et Linux** : ton Sklubot dans sa propre fenêtre, notifications, icône dans la barre avec les non-lus, et le **Relais intégré** pour que tes bots pilotent ton ordinateur avec ton accord — voir [companion/LISEZMOI.md](companion/LISEZMOI.md) |
 | **Artefacts web** | Créer un prototype privé dans le chat, le modifier, consulter ses versions et télécharger ses fichiers. [Guide des artefacts](docs/ARTEFACTS.md) |
 | **Méthodes de travail** | Claude Code, Codex et Grok disposent de 60 procédures françaises consultables par titre avec `guide_read` et d’un index de 169 ressources OpenDesign. [Manuel portable](server/templates/methodes/manuel.md) · [Répertoire OpenDesign](server/templates/methodes/opendesign.md) |
-| **Mise en ligne** | **Installation sur un VPS en une commande** (Docker, HTTPS automatique, mises à jour, sauvegarde) — voir [docs/INSTALLATION-VPS.md](docs/INSTALLATION-VPS.md) ; ou Coolify — voir [docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md) |
+| **Mise en ligne** | **Installation sur un VPS en une commande** (Docker, HTTPS automatique, mises à jour, sauvegarde) — voir [docs/INSTALLATION-VPS.md](docs/INSTALLATION-VPS.md) ; ou Coolify — voir [docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md) ; **recette de chaque version** (quelle version tourne, `npm run release:check`, essais à la main) — voir [docs/RECETTE.md](docs/RECETTE.md) |
 | **Mémoire** | Souvenirs enregistrés par le bot, **apprentissage automatique** après les conversations (avec dédoublonnage), sélection des souvenirs pertinents à chaque tour, **recherche classée et rappel automatique par mots-clés** (sans modèle, [docs/MEMOIRE.md](docs/MEMOIRE.md)), **résumé automatique** des longues conversations |
 | **Compétences** | Procédures rédigées par toi, injectées dans le bot |
 | **Automatisation** | Routines créées en discutant : planifiées (cron + fuseau), ponctuelles, ou **déclenchées par webhook** ; chaque exécution travaille **dans son propre fil** (le chat principal ne reçoit que le résultat) ; **un modèle au choix par routine** (ou pour toutes les routines, pour le travail de fond) ; points réguliers proactifs du bot principal |
@@ -255,6 +255,7 @@ server/test/           tests de bout en bout
 web/src/               interface React (web/src/dev/ : galerie des états, jamais livrée)
 docs/API.md            référence de l'API
 docs/DESIGN.md         règles d'interface
+docs/RECETTE.md        recette d'une version (vérifier ce qui est en ligne)
 docs/cleanroom/        cahiers des charges fonctionnels issus de l'étude
 ```
 

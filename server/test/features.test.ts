@@ -38,6 +38,7 @@ const { closeAllDesktops, initComputer, browserAvailable } = await import("../sr
 await initComputer();
 import type { Block, LlmProvider, TurnRequest, TurnResult } from "../src/llm/types.js";
 import type { Bot, Row } from "../src/shared.js";
+import { mustRun } from "./require-env.js";
 
 const requests: TurnRequest[] = [];
 const scripted: LlmProvider = {
@@ -138,7 +139,7 @@ test("a bot can send a file and create a picture", async () => {
   assert.equal((await call("GET", "/me")).json.imageGeneration, true);
 });
 
-test("the vault lets a bot type a password it never sees", { skip: !browserAvailable() && "no browser engine installed" }, async () => {
+test("the vault lets a bot type a password it never sees", { skip: mustRun("browser", !browserAvailable() && "no browser engine installed") }, async () => {
   const SECRET = "Tr0ub4dor&3-very-secret";
   assert.equal((await call("POST", "/vault", { name: "", password: "x" })).status, 400);
   const made = await call("POST", "/vault", { name: "Banque", site: "http://127.0.0.1/login", username: "lea", password: SECRET });

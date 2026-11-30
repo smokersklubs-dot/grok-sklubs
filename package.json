@@ -16,6 +16,8 @@
     "test": "npm run check:size && npm run check:i18n && npm run test -w web && npm run test -w server",
     "check:size": "node --test scripts/file-size-ratchet.test.mjs",
     "check:docs": "node scripts/check-docs-links.mjs",
+    "release:check": "node scripts/release-check.mjs",
+    "test:release": "node --test scripts/release-check.test.mjs",
     "check:i18n": "node --test scripts/i18n/check-languages.test.mjs",
     "i18n:report": "node scripts/i18n/check-languages.mjs",
     "check:size:update": "node scripts/file-size-ratchet.test.mjs --update",

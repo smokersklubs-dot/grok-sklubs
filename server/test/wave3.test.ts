@@ -46,7 +46,7 @@ const { api } = await import("../src/routes.js");
 const { screen, initComputer, browserAvailable } = await import("../src/computer.js");
 await initComputer();
 /** Screen tools exist only where bots have a screen (a browser engine here; the screen itself is stubbed below). */
-const noScreen = !browserAvailable() && "no browser engine installed";
+const noScreen = mustRun("browser", !browserAvailable() && "no browser engine installed");
 const { vault, policies, bots, users } = await import("../src/store.js");
 const { buildSystemPrompt } = await import("../src/agent/prompt.js");
 const { unseal } = await import("../src/auth.js");
@@ -56,6 +56,7 @@ const { hotp, parseTotp, totpNow, base32Decode, generatePassword } = await impor
 const { parseCsv, detectMapping } = await import("../src/vault-import.js");
 import type { Block, LlmProvider, TurnRequest, TurnResult } from "../src/llm/types.js";
 import type { Bot, Row } from "../src/shared.js";
+import { mustRun } from "./require-env.js";
 
 /** Scripted model, as in the other suites: "call T {json}" → one tool; "chain A {…} >> B {…}" → tools in turn; else echoes. */
 const requests: TurnRequest[] = [];

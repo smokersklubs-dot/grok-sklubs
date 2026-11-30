@@ -20,3 +20,6 @@
 /* « Corriger » (doctorfix.ts safe lines) beside « Pas à pas »: both their own width, not the whole line (it is a grid). */
 .doctor-autofix, .doctor-guide { justify-self: start; }
 .doctor-autofix { margin-top: 4px; min-height: 32px; }
+.doctor-build { margin: 12px 0 4px; }
+.doctor-build h3 { font-size: 14px; margin: 0 0 2px; }
+.doctor-build p { margin: 0; overflow-wrap: anywhere; }

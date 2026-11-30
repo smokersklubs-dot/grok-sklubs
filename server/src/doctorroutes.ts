@@ -1,5 +1,6 @@
 import { lstatSync, statfsSync } from "node:fs";
 import path from "node:path";
+import { buildInfo } from "./buildinfo.js";
 import type { Hono } from "hono";
 import { config, ROOT } from "./config.js";
 import { q } from "./db.js";
@@ -67,6 +68,6 @@ export function registerDoctorRoutes(api: Hono<any>) {
     const user = c.get("user") as UserRecord;
     const facts = doctorFacts(user);
     const findings = doctorFindings(facts);
-    return c.json({ findings, summary: doctorSummary(findings), install: !!facts.install, node: facts.install ? process.version : null });
+    return c.json({ findings, summary: doctorSummary(findings), install: !!facts.install, node: facts.install ? process.version : null, build: buildInfo() }); // build: the same as /api/health
   });
 }

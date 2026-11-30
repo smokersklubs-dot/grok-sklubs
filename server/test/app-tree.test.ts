@@ -15,6 +15,7 @@ const T = await import("../src/agent/tools-apptree.js");
 const { resourcesOf } = await import("../src/agent/turnlocks.js");
 import type { AppTreeAnswer } from "../src/apptree.js";
 import type { ToolContext } from "../src/agent/tools.js";
+import { mustRun } from "./require-env.js";
 
 const tool = (name: string) => T.appTreeTools.find((t) => t.spec.name === name)!;
 const ctx = { bot: { id: "bot-a", name: "Zoé" }, user: { id: "user-a", locale: "fr" }, depth: 0, signal: new AbortController().signal } as unknown as ToolContext;
@@ -123,7 +124,7 @@ test("the app tools take the screen like the other screen tools", () => {
   for (const n of ["app_windows", "app_tree", "app_act"]) assert.deepEqual(resourcesOf(n, {}), ["screen"], n);
 });
 
-test("the helper is valid Python", { skip: spawnSync("python3", ["--version"]).status !== 0 && "no python3 here" }, () => {
+test("the helper is valid Python", { skip: mustRun("tools", spawnSync("python3", ["--version"]).status !== 0 && "no python3 here") }, () => {
   const r = spawnSync("python3", ["-c", "import ast, sys; ast.parse(sys.stdin.read())"], { input: APP_TREE_PY, encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
 });

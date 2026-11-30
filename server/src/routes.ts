@@ -1,5 +1,5 @@
 import { body, fail, HttpError } from "./routeinput.js"; import { isLocale } from "./clientshared/locales.js"; import type { Locale } from "./shared.js";
-import { registerSectionRoutes } from "./sectionroutes.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js";
+import { registerSectionRoutes } from "./sectionroutes.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js";
 import { createHash } from "node:crypto";
 import { closeSync, createReadStream } from "node:fs";
 import path from "node:path";
@@ -251,10 +251,10 @@ site.on(["GET", "HEAD"], "/l/:token", (c) => servePublicLink(c));
 // Monitoring (monitor.ts): fast and public, so it says only ok / degraded / down and the first problem's short code.
 // `ok: true` means "a Sklubot answers here" (the apps and the companion check it) — also when degraded. HTTP 200 unless
 // the database cannot be written or the disk is full ("down": 503), so Docker's / Coolify's healthcheck (curl -f) only
-// fails when the server really cannot work. The detail is for the server's owner: GET /api/health/deep.
+// fails when the server really cannot work. The detail is for the server's owner: GET /api/health/deep. Plus the build (buildinfo.ts).
 api.get("/health", async (c) => {
   const r = await healthReport();
-  return c.json({ ok: r.status !== "down", status: r.status, code: r.code }, r.status === "down" ? 503 : 200, { "cache-control": "no-store" });
+  return c.json({ ok: r.status !== "down", status: r.status, code: r.code, ...buildInfo() }, r.status === "down" ? 503 : 200, { "cache-control": "no-store" });
 });
 // The download page (/telecharger) is public: it is linked from the sign-in page.
 api.get("/downloads", (c) => c.json(appDownloads(undefined, releasedDesktopFiles()))); registerMetricsRoute(api); // L184 Prometheus, METRICS_TOKEN (chatplusroutes.ts)

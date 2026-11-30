@@ -237,6 +237,7 @@ export const fr = {
   "settings.phoneOpen": "Ouvrir le contrôle du téléphone",
   "settings.about": "À propos",
   "settings.version": "Version {v}",
+  "settings.serverVersion": "Serveur {v}",
   "settings.privacy": "Politique de confidentialité",
   "settings.signOut": "Se déconnecter",
   "settings.signOutConfirm": "Se déconnecter de ce serveur ?",

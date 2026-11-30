@@ -25,6 +25,8 @@ if [ -f .env ] && ! grep -q '^WHISPER_MODEL=' .env && [ "$(awk '/MemTotal/ {prin
   printf 'WHISPER_MODEL=base\nWHISPER_MEM_LIMIT=1g\n' >> .env
   echo "Reconnaissance vocale : modèle « base » gardé (moins de 3,5 Go de mémoire)."
 fi
+# Le commit construit, lu par /api/health (Dockerfile.production, server/src/buildinfo.ts).
+SOURCE_COMMIT="$(git rev-parse HEAD 2>/dev/null || echo unknown)"; export SOURCE_COMMIT
 docker compose -f docker-compose.vps.yml up -d --build
 docker image prune -f >/dev/null
 echo "Sklubot est à jour."

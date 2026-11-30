@@ -3,6 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
+import { mustRun } from "./require-env.js";
 
 // L40 (second part): secrets in the windows of apps are blacked out of the « Montre-moi » pictures, and every box is
 // scaled to the picture (960 px wide) instead of being drawn at screen size.
@@ -114,7 +115,7 @@ test("L40: a window that cannot be read is hidden whole; a secret store's window
 // On a real bot computer (Docker and the desktop image), when available.
 const { docker } = await import("../src/linux.js");
 const dockerUp = (await docker(["info"], { timeoutMs: 8000 }).catch(() => ({ code: 1 }))).code === 0;
-test("L40: on the bot's computer, a terminal showing a password and a key gets them hidden", { skip: !dockerUp && "Docker is not running", timeout: 480_000 }, async () => {
+test("L40: on the bot's computer, a terminal showing a password and a key gets them hidden", { skip: mustRun("docker", !dockerUp && "Docker is not running"), timeout: 480_000 }, async () => {
   process.env.COMPUTER = "linux";
   const { initComputer, screen } = await import("../src/computer.js");
   const { linuxScreen, containerName } = await import("../src/linux.js");

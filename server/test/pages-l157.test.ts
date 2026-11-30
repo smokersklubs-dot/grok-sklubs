@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { mustRun } from "./require-env.js";
 
 // L157 « Pages » — the parts still missing on 23/11: « rien de perdu » à la refonte, journal de design par compte,
 // photothèque Wikimedia Commons avec crédit automatique, WebGL vérifié. Contracts first, one test each.
@@ -225,7 +226,7 @@ test("L157 WebGL: detected in the page or its scripts; the visitors' fallback is
 const require = createRequire(import.meta.url);
 let chromium: { launch(o: Record<string, unknown>): Promise<any> } | null = null;
 try { chromium = (require("playwright") as { chromium: typeof chromium }).chromium; } catch { /* no browser */ }
-test("L157 WebGL: rendered in headless Chromium — drawn, empty, and no WebGL at all (the fallback message shows)", { skip: !chromium && "Playwright is not installed" }, async () => {
+test("L157 WebGL: rendered in headless Chromium — drawn, empty, and no WebGL at all (the fallback message shows)", { skip: mustRun("browser", !chromium && "Playwright is not installed") }, async () => {
   const check = async (html: string, args: string[] = []) => {
     const browser = await chromium!.launch({ headless: true, args: ["--disable-dev-shm-usage", ...args] });
     try {

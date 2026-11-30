@@ -1,6 +1,7 @@
 # Checks every push and pull request: types, the server's tests (with the bots' Linux computer image, so the
-# container tests run too), the web build, and the mobile app's tests. A red run must block merging into main
-# (Settings → Branches → branch protection on main → "Require status checks": ci / server, ci / mobile).
+# container tests run too), the web build and its browser tests, and the mobile app's tests. A red run must block merging
+# into main (Settings → Branches → branch protection on main → "Require status checks": ci / server, ci / mobile,
+# ci / web-browser). What CI does not cover (real services, real phones): docs/RECETTE.md.
 name: ci
 
 on:
@@ -29,34 +30,78 @@ jobs:
       - run: npm ci
       - name: Types
         run: npm run typecheck
-      # docs/DESIGN.md: text contrast of the tokens (light and dark), 44 px touch targets, file-size ratchet.
-      - name: Design checks
+      # docs/DESIGN.md: text contrast of the tokens (light and dark), file-size ratchet; the 7 languages; links of the docs.
+      - name: Design, language and docs checks
         run: |
           npm run check:contrast -w web
-          npm run test -w web
           npm run check:size
-      - name: Web build
-        run: npm run build -w web
+          npm run check:i18n
+          npm run check:docs
+      # Built before the web tests: build-paths.test.mjs reads web/dist and server/dist (SKLUBOT_REQUIRE_BUILD below).
+      - name: Web and server build
+        run: |
+          npm run build -w web
+          npm run build -w server
       - name: No dev gallery in the production build
         run: npm run check:bundle -w web
-      # The "browser" computer kind (screen, vault and card tools) needs a browser engine; Sklubot loads Playwright
-      # if it is installed (server/src/computer.ts loadEngine), it is not a dependency. Same version as the dev setup.
+      # The "browser" computer kind (screen, vault and card tools) and the web's browser tests need a browser engine;
+      # Sklubot loads Playwright if it is installed (server/src/computer.ts loadEngine), it is not a dependency.
+      # Same version as the dev setup. https://playwright.dev/docs/browsers#install-system-dependencies (--with-deps)
       - name: Browser engine for the tests
         run: |
           npm install --no-save playwright@1.56.1
           npx playwright install --with-deps chromium
-      # The bots' computer image: the Linux, desk, jobs and office tests use it (they skip without it).
+      # After the build and the browser: the chat's browser tests (sending, streaming, scroll, drafts, touch keyboard,
+      # cards, connect flow) and the build checks run here. A skip is a failure (web/scripts/require-env.mjs).
+      - name: Web tests (browser and build required)
+        env:
+          SKLUBOT_REQUIRE_BROWSER: '1'
+          SKLUBOT_REQUIRE_BUILD: '1'
+        run: npm run test -w web
+      - name: Release check tool
+        run: npm run test:release
+      # The bots' computer image: the Linux, desk, jobs and office tests use it (SKLUBOT_REQUIRE_DOCKER below).
       - name: Bots' computer image
         run: npm run computer:build
-      - name: Backup and restore prerequisites
+      # The server image is built with this commit (Dockerfile.production SOURCE_COMMIT → GET /api/health "commit").
+      # github.sha: https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#github-context
+      - name: Backup, restore and media prerequisites
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y age
-          docker build -t sklubot-server -f Dockerfile.production .
+          sudo apt-get install -y age ffmpeg
+          docker build --build-arg SOURCE_COMMIT=${{ github.sha }} -t sklubot-server -f Dockerfile.production .
           docker run --rm --network none --entrypoint test sklubot-server -f /app/server/dist/backupcheck.js
+          docker run --rm --network none --entrypoint cat sklubot-server /app/build-info.json | grep -q '"commit":"${{ github.sha }}"'
           age --version
+      # Every prerequisite above is required: a test that would skip for want of one fails instead
+      # (server/test/require-env.ts). Only SKLUBOT_A11Y_IMAGE (app-tree.test.ts, live AT-SPI run) stays opt-in.
       - name: Server tests
+        env:
+          SKLUBOT_REQUIRE_BROWSER: '1'
+          SKLUBOT_REQUIRE_DOCKER: '1'
+          SKLUBOT_REQUIRE_TOOLS: '1'
         run: npm run test -w server
+
+  # The whole dev gallery in Chromium at 4 widths (no page wider than the screen, every end reachable) and the
+  # accessibility audit of each page. Its own job: it takes several minutes and needs only the web app.
+  web-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Browser engine
+        run: |
+          npm install --no-save playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Responsive check (360, 390, 768, 1440 px)
+        run: npm run check:responsive -w web
+      - name: Accessibility check
+        run: npm run check:a11y -w web
 
   mobile:
     runs-on: ubuntu-24.04

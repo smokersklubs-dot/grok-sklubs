@@ -3,6 +3,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
+import { mustRun } from "./require-env.js";
 
 // S2: a javascript:, data: or vbscript: link is never clicked by the bot in its own browser — by reference
 // (element_click) or at a point (screen_click, the link under the point bound before the click). A normal link still is.
@@ -39,7 +40,7 @@ const PAGE = `<!doctype html><html lang="en"><head><title>Links</title></head><b
 <p><a id="ok" href="#fine" onclick="document.title='fine'">Fine links list</a></p>
 </body></html>`;
 
-if (!dockerUp) test("unsafe links in the real browser (needs Docker)", { skip: "Docker is not running" }, () => {});
+if (!dockerUp) test("unsafe links in the real browser (needs Docker)", { skip: mustRun("docker", "Docker is not running") }, () => {});
 else {
   const { initComputer, screen, workspaceOf } = await import("../src/computer.js");
   const { containerName, linuxScreen } = await import("../src/linux.js");

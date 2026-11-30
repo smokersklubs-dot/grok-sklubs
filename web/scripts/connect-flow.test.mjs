@@ -5,12 +5,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { mustRun } from "./require-env.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 let chromium = null;
 try { ({ chromium } = await import("playwright")); } catch { /* not installed */ }
 
-test("Connecter des applis: a connect screen comes before anything is added", { skip: !chromium && "Playwright is not installed", timeout: 120_000 }, async () => {
+test("Connecter des applis: a connect screen comes before anything is added", { skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed"), timeout: 120_000 }, async () => {
   const { createServer } = await import("vite");
   const server = await createServer({ root: ROOT, logLevel: "error", server: { port: 0, strictPort: false } });
   await server.listen();

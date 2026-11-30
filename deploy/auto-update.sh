@@ -82,7 +82,7 @@ healthy() {
   done
   return 1
 }
-rebuild() { docker compose -f "$COMPOSE" up -d --build; }
+rebuild() { SOURCE_COMMIT="$(git rev-parse HEAD 2>/dev/null || echo unknown)" docker compose -f "$COMPOSE" up -d --build; } # commit → /api/health
 
 run() {
   [ "$(envval SKLUBOT_AUTO_UPDATE)" = "1" ] || { state off "Mises à jour automatiques éteintes (SKLUBOT_AUTO_UPDATE=1 dans .env pour les allumer)."; return 0; }

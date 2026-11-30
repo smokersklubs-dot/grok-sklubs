@@ -3,6 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { mustRun } from "./require-env.js";
 
 // L56 in browser mode (no Linux computer: the server's own Chromium through Playwright, when installed): page_publish
 // renders the saved page from memory at 390 and 1280 px, with its console errors and the in-page rules.
@@ -18,7 +19,7 @@ const { users, bots } = await import("../src/store.js");
 
 test("L56: page_publish checks the page in the server's browser (browser mode)", async (t) => {
   await initComputer();
-  if (!browserAvailable()) { t.skip("no browser engine installed"); return; }
+  if (!browserAvailable()) { t.skip(mustRun("browser", "no browser engine installed") as string); return; }
   try {
     const user = users.create("pcb@example.com", "PCB", "x", "fr");
     const bot = bots.create(user.id, { name: "Paule" });

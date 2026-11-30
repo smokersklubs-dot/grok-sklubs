@@ -13,6 +13,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { mustRun } from "./require-env.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 let chromium = null;
@@ -21,7 +22,7 @@ let browser = null, server = null, base = "", why = chromium ? "" : "Playwright 
 if (chromium) {
   try { browser = await chromium.launch(); } catch (e) { why = `Chromium did not start (${String(e.message).split("\n")[0]})`; }
 }
-const skip = browser ? false : why;
+const skip = browser ? false : mustRun("SKLUBOT_REQUIRE_BROWSER", why); // CI: a skip is a failure (require-env.mjs)
 const BOT = "bot_gallery";
 
 before(async () => {

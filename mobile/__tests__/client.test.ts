@@ -1,4 +1,4 @@
-import { ApiClient, ApiError, checkHealth, multipartBody, type FetchLike } from "../src/api/client";
+import { ApiClient, ApiError, checkHealth, multipartBody, serverBuildLabel, type FetchLike } from "../src/api/client";
 
 it("sends large files in server-sized reads and closes the native handle", async () => {
   const bytes = new Uint8Array([1, 2, 3, 4, 5]);
@@ -85,6 +85,14 @@ describe("ApiClient", () => {
     expect(await checkHealth("https://x.fr", fakeFetch({ body: { ok: true, model: "demo" } }))).toEqual({ ok: true });
     expect(await checkHealth("https://x.fr", fakeFetch({ body: "<html>" }))).toEqual({ ok: false, reason: "notSklubot" });
     expect(await checkHealth("https://x.fr", async () => { throw new Error("down"); })).toEqual({ ok: false, reason: "unreachable" });
+  });
+  it("checkHealth reads which build answers, for Settings « À propos »", async () => {
+    const r = await checkHealth("https://x.fr", fakeFetch({ body: { ok: true, status: "ok", code: "ok", version: "0.1.0", commit: "40b4f2a9c1d2e3f4", builtAt: "2026-11-30T07:24:00.000Z" } }));
+    expect(r).toEqual({ ok: true, build: { version: "0.1.0", commit: "40b4f2a9c1d2e3f4", builtAt: "2026-11-30T07:24:00.000Z" } });
+    expect(r.ok && r.build && serverBuildLabel(r.build)).toBe("0.1.0 · 40b4f2a");
+    expect(serverBuildLabel({ version: "0.1.0", commit: "unknown", builtAt: "unknown" })).toBe("0.1.0");
+    const odd = await checkHealth("https://x.fr", fakeFetch({ body: { ok: true, version: "0.1.0", commit: "<script>" } }));
+    expect(odd.ok && odd.build).toEqual({ version: "0.1.0", commit: "unknown", builtAt: "unknown" });
   });
 });
 

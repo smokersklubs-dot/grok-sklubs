@@ -23,13 +23,14 @@ delete process.env.MAX_BOTS;
 const { computerKind, initComputer, screen, workspaceOf } = await import("../src/computer.js");
 await initComputer();
 const linux = computerKind() === "linux";
-const skip = !linux && "no container runtime or desktop image here (npm run computer:build)";
+const skip = mustRun("docker", !linux && "no container runtime or desktop image here (npm run computer:build)");
 const { api } = await import("../src/routes.js");
 const { bots, users } = await import("../src/store.js");
 const { runCommand, jobs, jobOutput, stopJob, pollJobs, setJobWaker, setJobBlocked, parseRead, JobLimitError } = await import("../src/jobs.js");
 const { officeTools, officeArgs, parseOfficeOutput } = await import("../src/office.js");
 const { linuxExec } = await import("../src/linux.js");
 import type { BotRecord } from "../src/store.js";
+import { mustRun } from "./require-env.js";
 
 test("office arguments: a known format, a spreadsheet to recalculate, a page number; nothing goes through a shell", () => {
   const a = officeArgs("convert", { input: "~/files/a b.docx", format: "PDF" });
@@ -137,7 +138,7 @@ test("job_stop stops the whole job; a bot runs at most JOBS_PER_BOT; a reset com
 
 test("office: convert, recalculate a stale spreadsheet, render a page to a picture", { skip }, async (t) => {
   const has = await linuxExec(bot.id, bot.userId, ws(), ["sh", "-c", "command -v soffice && command -v pdftoppm"], 30);
-  if (has.code !== 0) { t.skip("this desktop image has no LibreOffice yet (rebuild it)"); return; }
+  if (has.code !== 0) { t.skip(mustRun("docker", "this desktop image has no LibreOffice yet (rebuild it)") as string); return; }
   // A sheet whose formula's stored value is stale (99 instead of 40), written in the computer.
   const make = String.raw`mkdir -p ~/files && cd ~/files && cat > t.fods <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>

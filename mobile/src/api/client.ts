@@ -210,8 +210,18 @@ export function multipartBody(field: string, file: { name: string; type: string;
   return { body, contentType: `multipart/form-data; boundary=${boundary}` };
 }
 
-/** GET /api/health without a session: is there a Sklubot server at this address? */
-export async function checkHealth(origin: string, fetchImpl?: FetchLike, timeoutMs = 10_000): Promise<{ ok: true } | { ok: false; reason: "unreachable" | "notSklubot" }> {
+/** Which build of the server answers (server/src/buildinfo.ts, in GET /api/health): shown next to the app's own version. */
+export interface ServerBuild { version: string; commit: string; builtAt: string }
+const word = (v: unknown) => (typeof v === "string" && /^[\w.:+-]{1,64}$/.test(v) ? v : "unknown");
+export function serverBuildOf(data: unknown): ServerBuild | undefined {
+  const d = data as Partial<Record<keyof ServerBuild, unknown>> | null;
+  return d && typeof d === "object" && typeof d.version === "string" ? { version: word(d.version), commit: word(d.commit), builtAt: word(d.builtAt) } : undefined;
+}
+/** « 0.1.0 · 40b4f2a »: the server's version and short commit, for the Settings « À propos » card. */
+export const serverBuildLabel = (b: ServerBuild) => (b.commit === "unknown" ? b.version : `${b.version} · ${b.commit.slice(0, 7)}`);
+
+/** GET /api/health without a session: is there a Sklubot server at this address? (and which build, when it says) */
+export async function checkHealth(origin: string, fetchImpl?: FetchLike, timeoutMs = 10_000): Promise<{ ok: true; build?: ServerBuild } | { ok: false; reason: "unreachable" | "notSklubot" }> {
   const f = fetchImpl ?? ((url, init) => (globalThis.fetch as unknown as FetchLike)(url, init));
   const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
   const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
@@ -219,7 +229,8 @@ export async function checkHealth(origin: string, fetchImpl?: FetchLike, timeout
     const res = await f(`${origin}/api/health`, { method: "GET", headers: { Accept: "application/json" }, credentials: "omit", signal: ctrl?.signal });
     const text = await res.text();
     const data = JSON.parse(text) as { ok?: unknown };
-    return res.ok && data && data.ok === true ? { ok: true } : { ok: false, reason: "notSklubot" };
+    const build = serverBuildOf(data);
+    return res.ok && data && data.ok === true ? { ok: true, ...(build ? { build } : {}) } : { ok: false, reason: "notSklubot" };
   } catch (e) {
     return { ok: false, reason: e instanceof SyntaxError ? "notSklubot" : "unreachable" };
   } finally {

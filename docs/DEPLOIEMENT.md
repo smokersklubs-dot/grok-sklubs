@@ -48,12 +48,16 @@ Sklubot écoute alors sur le port 3000 du conteneur ; place un proxy HTTPS (Cadd
   ordinateur. **Sauvegarde** : `deploy/backup.sh` en SSH sur le serveur (copie en ligne, secrets chiffrés, rotation,
   copie distante), exercice de restauration `deploy/restore-drill.sh`, et une tâche planifiée Coolify en complément :
   voir [SAUVEGARDE.md](SAUVEGARDE.md#coolify).
-- Surveillance : `/api/health` (public, rapide) répond `{"ok":true,"status":"ok"|"degraded","code":"…"}` — `degraded`
+- Surveillance : `/api/health` (public, rapide) répond `{"ok":true,"status":"ok"|"degraded","code":"…","version":"…","commit":"…","builtAt":"…"}` — `degraded`
   avec un code court (`disk_low`, `docker_unreachable`, `scheduler_stalled`, `queue_stuck`, `backup_old`…) reste en
   HTTP 200 pour que le healthcheck de Coolify ne relance pas le conteneur pour rien ; seuls une base qui n'accepte plus
   d'écriture ou un disque plein donnent `down` (HTTP 503). Le détail (place libre, âge de la dernière sauvegarde et du
   dernier exercice…) est réservé au propriétaire du serveur, connecté : `GET /api/health/deep`. Un moniteur externe
   (Uptime Kuma, etc.) peut surveiller `/api/health` et alerter si `status` n'est pas `ok`.
+- **Quelle version tourne** : `version`, `commit` et `builtAt` de `/api/health` (aussi dans Réglages → Docteur). Pour que
+  Coolify y mette le commit : *Advanced → Build → Source commit availability* → « Available during build » (sinon
+  `"commit":"unknown"`). Vérifier une mise en ligne : `npm run release:check -- https://ton-adresse` et la
+  [recette](RECETTE.md).
 - Le HTTPS est nécessaire pour le micro (dictée, appel vocal) et pour l'installation sur iPhone.
 - **Voix du serveur, active par défaut** : les services `whisper` (voix → texte, whisper.cpp, modèle `base`) et `piper`
   (texte → voix, voix françaises et anglaise gratuites, licences CC BY / CC BY-SA, une voix différente par bot :
@@ -310,6 +314,9 @@ côté serveur : elle passe par la même adresse que le navigateur. Installation
 3. Sklubot apparaît comme une application et s'ouvre en plein écran.
 
 ## 3. Android
+
+Le test automatique sur téléphone virtuel (`.github/workflows/android.yml`) tourne en mode démo, sans son et avec la
+clé de débogage : micro, voix, notifications et l'APK signé se vérifient à la main ([RECETTE.md](RECETTE.md#limites-du-test-android-githubworkflowsandroidyml)).
 
 1. Sur le téléphone, ouvre Sklubot dans le navigateur → **Réglages → Général → Sur ton téléphone →
    Télécharger l'APK** (ou directement `https://ton-adresse/download/sklubot.apk`).

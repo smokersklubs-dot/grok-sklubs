@@ -140,7 +140,7 @@ function render(s) {
   // settings
   $('autostart').checked = s.autostart;
   $('hotkey').textContent = s.hotkeyOk ? t('settings.hotkey', { key: s.hotkey }) : t('settings.hotkeyFailed', { key: s.hotkey });
-  $('version').textContent = 'v' + s.version + ' · protocole ' + s.protocol;
+  $('version').textContent = 'v' + s.version + ' · protocole ' + s.protocol + (s.serverBuild ? ' · ' + t('settings.serverBuild', { v: s.serverBuild }) : '');
 }
 
 async function main() {

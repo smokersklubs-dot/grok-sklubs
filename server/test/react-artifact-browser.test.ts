@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { mustRun } from "./require-env.js";
 
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-react-browser-"));
 process.env.SESSION_SECRET = "react-browser-test-secret-12345678";
@@ -20,7 +21,7 @@ let chromium: any;
 try { chromium = require("playwright").chromium; } catch { /* optional locally; installed by CI */ }
 const available = chromium && existsSync(chromium.executablePath());
 
-test("compiled React is interactive inside the real native artifact sandbox", { skip: !available && "Chromium is not installed; CI installs Playwright and Chromium" }, async () => {
+test("compiled React is interactive inside the real native artifact sandbox", { skip: mustRun("browser", !available && "Chromium is not installed; CI installs Playwright and Chromium") }, async () => {
   const { api, site } = await import("../src/routes.js");
   const { users, bots, pages } = await import("../src/store.js");
   const { pageVersions, signPage } = await import("../src/pagefiles.js");

@@ -14,6 +14,15 @@ COPY server server
 COPY web web
 COPY mobile/shared mobile/shared
 RUN npm run build && npm prune --omit=dev
+# Which build this is (server/src/buildinfo.ts → GET /api/health, the doctor, `npm run release:check`). Declared after
+# the build so a new commit only re-runs this one small step. SOURCE_COMMIT is Coolify's predefined variable for the
+# deployed Git commit, passed as a build argument once « Advanced > Build > Source commit availability » is « Available
+# during build » (https://coolify.io/docs/knowledge-base/environment-variables). By hand or in CI:
+#   docker build --build-arg SOURCE_COMMIT=$(git rev-parse HEAD) -f Dockerfile.production .
+# Missing: "unknown". SKLUBOT_BUILT_AT (ISO date) is optional: the date of this step otherwise.
+ARG SOURCE_COMMIT=unknown
+ARG SKLUBOT_BUILT_AT=
+RUN node -e 'const c=process.env.SOURCE_COMMIT||"unknown",b=process.env.SKLUBOT_BUILT_AT||new Date().toISOString();require("fs").writeFileSync("build-info.json",JSON.stringify({commit:/^[0-9a-f]{7,40}$/i.test(c)?c:"unknown",builtAt:b})+"\n")'
 
 FROM ${NODE_IMAGE}
 # The Docker command-line client only: the engine is the host's, reached through its socket.
@@ -22,7 +31,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf 
 WORKDIR /app
 ENV NODE_ENV=production DATA_DIR=/data PORT=3000
 COPY --from=build /app/node_modules node_modules
-COPY --from=build /app/package.json ./
+COPY --from=build /app/package.json /app/build-info.json ./
 COPY --from=build /app/server/package.json server/
 COPY --from=build /app/server/dist server/dist
 # The built-in team templates (server/src/teamfile.ts) are read from server/templates, next to dist.
