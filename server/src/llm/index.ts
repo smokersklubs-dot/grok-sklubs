@@ -57,12 +57,26 @@ export const isUserProviderRef = (ref: string | null | undefined) => !!ref && re
 let monServiceSource: (userId: string) => LlmProvider | null = () => null;
 export const setMonServiceSource = (fn: (userId: string) => LlmProvider | null) => { monServiceSource = fn; };
 const ownMonService = (userId: string | null | undefined): LlmProvider | null => { const p = userId ? monServiceSource(userId) : null; return p?.available() && p.models.length ? p : null; };
+/**
+ * The free models (freemodels.ts): OpenRouter's Free Models Router for an account that may use it — the server's shared
+ * key on the free plan, or the account's own OpenRouter. `replaces`: a provider this account may not pay for right now
+ * (hosted mode: the operator's keys with no budget) gives way to the free one, so a free account's default model is
+ * free. References "orfree:<model>"; never another account's key.
+ */
+export interface FreeRoute { id: string; provider(userId: string): LlmProvider | null; replaces(userId: string, p: LlmProvider): boolean }
+let freeRoute: FreeRoute | null = null;
+export const setFreeRoute = (r: FreeRoute | null) => { freeRoute = r; };
+const freeFor = (userId: string | null | undefined): LlmProvider | null => (freeRoute && userId ? freeRoute.provider(userId) : null);
+const isFreeRef = (ref: string | null | undefined) => !!freeRoute && !!ref && ref.startsWith(`${freeRoute.id}:`);
+
 /** The server's providers as this account sees them in its pickers: its own « Mon service » in place of the server's. */
 export function providersFor(userId: string | null | undefined): LlmProvider[] {
   const own = ownMonService(userId);
-  if (!own) return providers;
+  const free = freeFor(userId);
+  const list = free ? [...providers, free] : providers;
+  if (!own) return list;
   const view: LlmProvider = { id: MON_SERVICE, label: own.label, models: own.models, available: () => own.available(), runTurn: (r) => own.runTurn(r) };
-  return providers.map((p) => (p.id === MON_SERVICE ? view : p));
+  return list.map((p) => (p.id === MON_SERVICE ? view : p));
 }
 /** A user's own provider named by a reference ("up-…:model"), when it belongs to that user and is usable. */
 function userProviderFor(ref: string, userId: string | null | undefined): LlmProvider | null {
@@ -107,6 +121,13 @@ export function resolveModel(ref: string | null | undefined, userId?: string | n
   return handOut(userId, resolveRaw(ref, userId));
 }
 function resolveRaw(ref: string | null | undefined, userId?: string | null): { provider: LlmProvider; model: string } {
+  const free = freeFor(userId);
+  if (free && isFreeRef(ref)) return { provider: free, model: ref!.slice(ref!.indexOf(":") + 1) };
+  let base: { provider: LlmProvider; model: string };
+  try { base = resolveBase(ref, userId); } catch (err) { if (free) return { provider: free, model: free.models[0] }; throw err; }
+  return free && userId && freeRoute!.replaces(userId, base.provider) ? { provider: free, model: free.models[0] } : base;
+}
+function resolveBase(ref: string | null | undefined, userId?: string | null): { provider: LlmProvider; model: string } {
   const usable = providers.filter((p) => p.available() && permitted(userId, p));
   if (ref) {
     const own = userProviderFor(ref, userId);
@@ -128,7 +149,7 @@ function resolveRaw(ref: string | null | undefined, userId?: string | null): { p
 
 /** How a model reference reads in the chat: a user's own provider by its name ("DeepSeek deepseek-flash"), else as is. */
 export function modelLabel(ref: string, userId?: string | null): string {
-  const p = isUserProviderRef(ref) ? userProvidersOf(userId).find((x) => x.id === ref.slice(0, ref.indexOf(":"))) : null;
+  const p = isUserProviderRef(ref) ? userProvidersOf(userId).find((x) => x.id === ref.slice(0, ref.indexOf(":"))) : isFreeRef(ref) ? freeFor(userId) : null;
   return p ? `${p.label} ${ref.slice(ref.indexOf(":") + 1)}` : ref;
 }
 
@@ -140,6 +161,7 @@ export function defaultModelRef(): string {
 
 /** Whether a reference names a model of a provider that is set up here (unlike resolveModel, never falls back). */
 export function modelAvailable(ref: string, userId?: string | null): boolean {
+  if (isFreeRef(ref)) return !!freeFor(userId);
   if (isUserProviderRef(ref)) return !!userProviderFor(ref, userId);
   if (userProviderFor(ref, userId)) return true; // the account's own « Mon service »
   const sep = ref.indexOf(":");

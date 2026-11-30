@@ -2,7 +2,7 @@ import { tr } from "../i18n.js";
 import type { Locale } from "../shared.js";
 import { rows, type BotRecord } from "../store.js";
 import type { ToolOutput } from "./tools.js";
-import { accountBusyCard, resumeWhenFree } from "../accountcomputers.js";
+import { accountBusyCard, lendCard, lendWhenFree, resumeWhenFree } from "../accountcomputers.js";
 import type { AccountComputerBusyError } from "../linux.js";
 
 /**
@@ -34,9 +34,12 @@ export function blockedSummary(locale: Locale, err: unknown): string | null {
  * by itself once it is free (accountcomputers.ts resumeWhenFree); Continue is there too.
  */
 export function postBusyNotice(bot: BotRecord, locale: Locale, err: unknown, thread?: number) {
-  const text = accountBusy(err) ? accountBusyCard(locale, err.holders) : tr(locale, BUSY_CARD);
+  // A customer held up by the operator's extra computers (linux.ts LendPendingError): one is lent to it once its task ends.
+  const lend = (err as { lendSoon?: unknown })?.lendSoon === true;
+  const text = accountBusy(err) ? accountBusyCard(locale, err.holders) : lend ? lendCard(locale) : tr(locale, BUSY_CARD);
   const row = rows.append(bot, { kind: "notice", tone: "warn", text, action: { kind: "continue", status: "pending", reason: "busy" } }, thread || undefined);
   if (accountBusy(err)) resumeWhenFree(bot, row.seq);
+  else if (lend) lendWhenFree(bot, row.seq);
 }
 
 /** Cards already posted, per turn (one card per turn, however many calls hit it). */

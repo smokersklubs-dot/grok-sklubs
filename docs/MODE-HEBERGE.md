@@ -50,7 +50,7 @@ gratuits de l'offre « Gratuit », première prise en main), voir [OUVERTURE-PUB
 | Type | Clés d'IA | Budget | Défaut |
 |---|---|---|---|
 | `free` (Gratuit) | celles du service (`.env` du serveur, ou tes fournisseurs prêtés) | petit budget mensuel en € | 2 €, 2 bots, ordinateurs gratuits jetables (voir OUVERTURE-PUBLIQUE.md), 1 Go, 3 routines |
-| `included` (Tout inclus) | celles du service | budget mensuel en € | 39 €/mois, 20 € d'IA, 10 bots, 2 ordinateurs, 10 Go, 30 routines |
+| `included` (Tout inclus) | celles du service | budget mensuel en € | 39 €/mois, 20 € d'IA, 10 bots, 1 ordinateur allumé à la fois, 10 Go, 30 routines |
 | `byok` (J'apporte ma clé) | **uniquement celles du client** (Réglages → Modèles) — jamais celles du service | aucun | 15 €/mois, mêmes limites |
 
 Les prix par défaut sont des **exemples à remplacer**.
@@ -125,7 +125,8 @@ d'équipe d'un autre compte ne peut pas le faire travailler (carte « engines »
 complètement aux clients d'utiliser leur propre abonnement (Réglages → case dédiée).
 
 ### Limites (appliquées côté serveur)
-Bots, routines actives, ordinateurs allumés en même temps (l'ordinateur inactif du compte se met en veille d'abord) et
+Bots, routines actives, ordinateurs allumés en même temps (**1 par client quelle que soit l'offre**, décision « 1 pour
+tous » : le champ de l'offre est plafonné à 1, 0 = sans ordinateur ; l'ordinateur inactif du compte se met en veille d'abord) et
 stockage (bibliothèques des bots et dossier d'équipe sur le serveur). Au-delà : refus clair en français ou en anglais
 (`code: "plan_limit"`, `limit`), avec la façon d'avancer (supprimer, mettre en pause, changer d'offre).
 

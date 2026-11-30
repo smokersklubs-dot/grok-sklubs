@@ -4,7 +4,7 @@ import path from "node:path";
 import { emit } from "./bus.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
-import { setProviderGate, type LlmProvider, type TurnResult } from "./llm/index.js";
+import { setProviderGate, type LlmProvider, type TurnResult } from "./llm/index.js"; import { FREE_ID, freeStopNotice } from "./freemodels.js";
 import type {
   AdminAuditEntry, AdminCustomer, HostedAccountView, HostedEstimates, HostedLegal, HostedNoticeAction, HostedPlan, HostedSettings,
   HostedStopReason, Locale, PlanInviteView, PlanKind, PlanLimitKind, RowBody, SubscriptionStatus,
@@ -188,10 +188,16 @@ export function isOperator(userId: string): boolean {
 }
 
 // ── Plans ────────────────────────────────────────────────────────────────────────────────────────────────────────
+/**
+ * Owner's decision « 1 pour tous » (docs/release/RECETTE.md D-23): every customer has 1 computer awake at a time, whatever
+ * the plan. The plan's "computers awake" (plans.max_awake_computers) is kept in the database, untouched (an older server
+ * still reads it), but it never gives more than 1: no limit or more → 1; 0 (no computer) stays 0.
+ */
+export const oneAwake = (n: number | null | undefined): number => (n === 0 ? 0 : 1);
 const toPlan = (r: any): HostedPlan => ({
   id: r.id, kind: (["free", "included", "byok"].includes(r.kind) ? r.kind : "included") as PlanKind, nameFr: r.name_fr, nameEn: r.name_en,
   descriptionFr: r.description_fr, descriptionEn: r.description_en, priceEur: r.price_eur, aiBudgetEur: r.ai_budget_eur,
-  maxBots: r.max_bots ?? null, maxAwakeComputers: r.max_awake_computers ?? null, storageGb: r.storage_gb ?? null, maxRoutines: r.max_routines ?? null,
+  maxBots: r.max_bots ?? null, maxAwakeComputers: oneAwake(r.max_awake_computers), storageGb: r.storage_gb ?? null, maxRoutines: r.max_routines ?? null,
   public: !!r.public, position: r.position, archived: !!r.archived,
 });
 const limitOrNull = (v: unknown, max: number, integer: boolean): number | null => {
@@ -218,7 +224,7 @@ export const plans = {
       nameFr: pick("nameFr", (v) => text(v, 60), ""), nameEn: pick("nameEn", (v) => text(v, 60), ""),
       descriptionFr: pick("descriptionFr", (v) => text(v, 400), ""), descriptionEn: pick("descriptionEn", (v) => text(v, 400), ""),
       priceEur: pick("priceEur", (v) => num(v, 0, 100_000, 0), 0), aiBudgetEur: pick("aiBudgetEur", (v) => num(v, 0, 100_000, 0), 0),
-      maxBots: pick("maxBots", (v) => limitOrNull(v, 10_000, true), null), maxAwakeComputers: pick("maxAwakeComputers", (v) => limitOrNull(v, 1000, true), null),
+      maxBots: pick("maxBots", (v) => limitOrNull(v, 10_000, true), null), maxAwakeComputers: oneAwake(pick("maxAwakeComputers", (v) => limitOrNull(v, 1000, true), null)),
       storageGb: pick("storageGb", (v) => limitOrNull(v, 100_000, false), null), maxRoutines: pick("maxRoutines", (v) => limitOrNull(v, 100_000, true), null),
       public: pick("public", (v) => !!v, true), position: pick("position", (v) => Math.round(num(v, 0, 1000, 0)), 0), archived: pick("archived", (v) => !!v, false),
     };
@@ -485,7 +491,7 @@ export function operatorBlock(userId: string, extraUsd = 0): "budget" | "suspend
 // ── Model providers: who pays, and the gate ──────────────────────────────────────────────────────────────────────
 const providerOwner = (id: string) => q.get<{ user_id: string }>("SELECT user_id FROM user_providers WHERE id = ?", id)?.user_id ?? null;
 /** A provider the operator pays for, as seen by `userId`: the server's own, or someone else's provider lent to hosted accounts. */
-export const operatorPaid = (userId: string, providerId: string) => !providerId.startsWith("up-") || providerOwner(providerId) !== userId;
+export const operatorPaid = (userId: string, providerId: string) => providerId !== FREE_ID && (!providerId.startsWith("up-") || providerOwner(providerId) !== userId); // FREE_ID: free models only, never billed (freemodels.ts)
 
 setProviderGate({
   allowed: (userId) => operatorKeysAllowed(userId),
@@ -586,7 +592,7 @@ function stopEnglish(reason: HostedStopReason, userId: string): { text: string; 
 /** The notice (with its way forward) for work the plan stopped, in the account's language. */
 export function stopNotice(userId: string, reason: HostedStopReason, opts: { member?: boolean; limit?: PlanLimitError } = {}): RowBody {
   const loc = users.localeOf(userId);
-  const contactUrl = hostedSettings.get().contactUrl || undefined;
+  const contactUrl = hostedSettings.get().contactUrl || undefined; if (reason === "free") return freeStopNotice(userId); // the free models' share (freemodels.ts)
   if (reason === "limit" && opts.limit) return { kind: "notice", tone: "warn", text: opts.limit.text(loc), action: { kind: "plan", reason: "limit", limit: opts.limit.kind, contactUrl } };
   const resetAt = monthBounds().end;
   let body: string;

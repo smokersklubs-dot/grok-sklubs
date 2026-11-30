@@ -2678,4 +2678,6 @@ export const zh: Record<string, string> = {
   "This account's computer was still in use after {time}: I stopped waiting.": "{time} 后此账户的电脑仍在使用中：我不再等待。",
   "{holders} is using this account's computer for a task right now (this server gives each account its own share of computers), so mine could not start. Nothing was stopped and nothing is lost. You can wait: I will go on by myself as soon as it is free. You can also stop the task of {holders} (open it and press Stop), or press Continue later.": "{holders} 正在用此账户的电脑执行任务（本服务器给每个账户分配各自的电脑份额），所以我的电脑无法启动。没有停止任何东西，也没有丢失任何内容。你可以等待：它一空出来我就会自己继续。你也可以停止 {holders} 的任务（打开它并按“停止”），或者稍后按“继续”。",
   "the account's computer is busy": "账户的电脑正忙",
+  "One of your computers was lent to a customer who needed it: it was idle, so it went to sleep (its files are kept). It wakes again by itself when you need it.": "你的一台电脑借给了一位需要它的客户：它当时空闲，所以进入了休眠（文件都保留着）。你需要时它会自动重新唤醒。",
+  "All the computers of this server are busy right now, so mine could not start. Nothing was stopped and nothing is lost. One of them will be lent to me as soon as its current task ends: I will go on by myself then. You can also press Continue later.": "这台服务器的所有电脑现在都在忙，所以我的电脑没能启动。没有停止任何东西，也没有丢失任何东西。其中一台在完成当前任务后会借给我：到时我会自动继续。你也可以稍后按「继续」。",
 };

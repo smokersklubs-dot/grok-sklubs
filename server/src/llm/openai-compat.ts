@@ -82,6 +82,8 @@ export interface OpenAiCompatOptions {
   headers?: Record<string, string>;
   /** The endpoint reports each call's cost in `usage.cost` (OpenRouter): it is recorded instead of our price list. */
   reportsCost?: boolean;
+  /** Extra fields of the request body (freemodels.ts: OpenRouter's `models` list of free models only, `provider` privacy). */
+  extraBody?: (req: TurnRequest, hasTools: boolean) => Record<string, unknown> | undefined;
   /** A provider's own reading of a failed call (OpenRouter's 402: out of credit); null leaves the generic error. */
   httpError?: (status: number, detail: string, retryAfterMs: number | null) => ProviderError | null;
 }
@@ -158,6 +160,7 @@ export class OpenAiCompatProvider implements LlmProvider {
     };
     if (tools.length)
       body.tools = tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.inputSchema } }));
+    Object.assign(body, this.opts.extraBody?.(req, tools.length > 0) ?? {});
     if (this.opts.sendsEffort) body.reasoning_effort = req.effort === "low" ? "low" : req.effort === "medium" ? "medium" : "high";
 
     let res: Response;
@@ -211,6 +214,9 @@ export class OpenAiCompatProvider implements LlmProvider {
           // OpenRouter: `usage.cost`, "Cost of the completion" in USD (openrouter.ai/docs/api/api-reference/chat/create-a-chat-completion).
           if (this.opts.reportsCost && typeof evt.usage.cost === "number" && Number.isFinite(evt.usage.cost) && evt.usage.cost >= 0) usage.costUsd = evt.usage.cost;
         }
+        // An error after the stream started (OpenRouter: `error` with `finish_reason: "error"`, e.g. a 429 mid-stream —
+        // https://openrouter.ai/docs/api-reference/limits.md#mid-stream-rate-limits): a failed call, not an empty answer.
+        if (evt.error && typeof evt.error === "object") { const st = Number(evt.error.code); throw new ProviderError(`${this.label} API error ${Number.isFinite(st) ? st : "?"}: ${String(evt.error.message ?? "").slice(0, 300)}`, { status: Number.isFinite(st) ? st : undefined, transient: Number.isFinite(st) ? isTransientStatus(st) : true }); }
         const choice = evt.choices?.[0];
         if (!choice) continue;
         if (choice.finish_reason) finish = choice.finish_reason;

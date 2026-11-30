@@ -56,7 +56,7 @@ export function checkModel(user: UserRecord, ref: string): Promise<ModelHealth> 
     const started = Date.now();
     try {
       const { provider, model } = resolveModel(ref, user.id);
-      await provider.runTurn({ model, system: "Health check. Reply with the single word OK.", tools: [], effort: "low", maxTokens: 32, messages: [{ role: "user", content: [{ type: "text", text: "ping" }] }], signal: AbortSignal.timeout(CHECK_TIMEOUT) });
+      await provider.runTurn({ model, system: "Health check. Reply with the single word OK.", tools: [], effort: "low", maxTokens: 32, probe: true, messages: [{ role: "user", content: [{ type: "text", text: "ping" }] }], signal: AbortSignal.timeout(CHECK_TIMEOUT) });
       return { ...base, status: "ok", reason: null, ms: Date.now() - started, fix: null };
     } catch (err) {
       return { ...base, ...classify(err, user.locale), ms: null };

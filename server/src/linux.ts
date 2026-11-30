@@ -409,7 +409,8 @@ function accountShare(userId: string): { max: number; plan: { max: number; error
   const own = accountCapOf(userId);
   const mine = own !== null && own < config.maxDesktops ? own : null;
   if (!plan && mine === null) return null;
-  return plan && (mine === null || plan.max <= mine) ? { max: plan.max, plan } : { max: mine!, plan: null };
+  // A tie goes to the account's own share: its card names who uses the computer and goes on by itself (accountcomputers.ts).
+  return plan && (mine === null || plan.max < mine) ? { max: plan.max, plan } : { max: mine!, plan: null };
 }
 const accountAwake = (userId: string, key: string) => [
   ...[...machines.values()].filter((m) => m.userId === userId && m.power === "running" && !stopping.has(m.key) && m.key !== key),
@@ -468,6 +469,81 @@ async function accountRoom(key: string, userId: string) {
   }
 }
 
+// ── Owner's decision « Je garde les 4, mais si un client a besoin, je partage » ───────────────────────────────────────
+/** Whether an account is the server's owner or an operator (accountcomputers.ts isServerOperator); the others are customers. */
+let operatorOf: (userId: string) => boolean = () => false;
+export const setOperatorCheck = (fn: typeof operatorOf) => { operatorOf = fn; };
+/** Told when an idle computer of an operator was put to sleep for a customer (accountcomputers.ts: a line for the operator). */
+let lentNotice: (botIds: string[], operatorId: string) => void = () => {};
+export const setLentNotice = (fn: typeof lentNotice) => { lentNotice = fn; };
+/** Computers asked by a customer (or as an operator's only one) waiting for a place: an operator's extra one waits behind. */
+const firstWaiting = new Set<string>();
+/** Customers whose card says a computer will be lent to them (accountcomputers.ts lendWhenFree): their place ahead of the operators' extra computers, until `until`. */
+const claims = new Map<string, { userId: string; until: number }>();
+export const claimPlace = (id: string, userId: string, until = Infinity) => { claims.set(id, { userId, until }); };
+export const dropClaim = (id: string) => { claims.delete(id); };
+const claimed = () => { for (const [id, c] of claims) if (c.until < Date.now()) claims.delete(id); return claims.size > 0; };
+/** For tests: how often a computer waiting for a place on the server looks again. */
+export const serverTiming = { stepMs: 1000 };
+
+type Awake = { key: string; busy: number; lastUsedAt: number; userId?: string };
+const serverAwake = (key: string): Awake[] => [
+  ...[...machines.values()].filter((m) => m.power === "running" && !stopping.has(m.key) && m.key !== key),
+  ...[...reserved].filter((id) => id !== key).map((id) => ({ key: id, busy: 1, lastUsedAt: 0 })),
+];
+const operatorPc = (m: Awake) => !!m.userId && operatorOf(m.userId);
+/** Busy for the server: a call or a hold in it, or a task running for one of the bots it serves (never interrupted, even between two calls). */
+const serverBusy = (m: Awake) => m.busy > 0 || allocator.members(m.key).some((b) => taskRunning(b));
+const countOf = (userId: string, list: Awake[]) => list.filter((m) => m.userId === userId).length;
+/** What a customer (or an operator's only computer) may put to sleep: idle ones, an operator's extra first, never an operator's last. */
+const lendable = (list: Awake[]) => list
+  .filter((m) => !serverBusy(m) && !(operatorPc(m) && countOf(m.userId!, list) <= 1))
+  .sort((x, y) => Number(operatorPc(y)) - Number(operatorPc(x)) || x.lastUsedAt - y.lastUsedAt);
+/** Whether a computer of this customer could get a place on the server now (accountcomputers.ts: its card goes on by itself). */
+export const serverHasRoomFor = (_userId: string) => { const list = serverAwake(""); return list.length < config.maxDesktops || lendable(list).length > 0; };
+
+/** Every computer is busy, an operator's extra one among them: it is lent to this customer as soon as its task ends. */
+export class LendPendingError extends ComputersBusyError {
+  readonly lendSoon = true;
+  constructor(max: number, readonly userId: string) {
+    super(max);
+    this.message = `All ${max} computers are busy right now; a busy computer is never put to sleep. One of the server operator's extra computers will be lent to this account as soon as its current task ends; the bot goes on by itself then, or the user can continue later.`;
+  }
+}
+
+/**
+ * The server's limit (MAX_DESKTOPS). The operator may keep up to MAX_DESKTOPS_PER_ACCOUNT_OPERATOR computers, but a
+ * customer goes first: an idle computer of the operator is put to sleep for it at once (home volume kept; the operator
+ * gets a line, accountcomputers.ts); a busy one (a call, a hold, a task running: anyone's) is never interrupted — the customer
+ * waits first in line, and an operator's extra request waits behind it, so the operator's 2nd..Nth computer goes to the
+ * customer as soon as its task ends. The operator always keeps one. Past the wait, a customer gets LendPendingError when
+ * an operator's extra computer is what holds it up (its card keeps its place and goes on by itself), else the usual one.
+ */
+async function serverRoom(key: string, userId: string) {
+  const customer = !operatorOf(userId);
+  const first = customer || countOf(userId, serverAwake(key)) === 0;
+  if (first) firstWaiting.add(key);
+  try {
+    await makeRoom<Awake>({
+      max: config.maxDesktops, waitMs: config.computerWaitMs, stepMs: serverTiming.stepMs,
+      awake: () => serverAwake(key),
+      myTurn: () => first || (firstWaiting.size === 0 && !claimed()),
+      isBusy: serverBusy,
+      victims: first ? lendable : undefined,
+      take: () => { reserved.add(key); if (customer) for (const [id, c] of claims) if (c.userId === userId) claims.delete(id); },
+      pick: (m) => {
+        stopping.add(m.key);
+        if (customer && operatorPc(m)) { try { lentNotice(allocator.members(m.key), m.userId!); } catch (err) { console.error("[computer lent]", err); } }
+      },
+      free: (m) => sleepMachine(m.key),
+    });
+  } catch (err) {
+    const list = serverAwake(key);
+    if (err instanceof ComputersBusyError && customer && list.some((m) => operatorPc(m) && countOf(m.userId!, list) > 1)) throw new LendPendingError(config.maxDesktops, userId);
+    throw err;
+  } finally { firstWaiting.delete(key); }
+}
+
 /**
  * Makes room for one more awake computer (or browser) without ever stopping one that is busy (a tool call, a command,
  * or a whole Claude Code / Codex turn in it). Under the limit: the slot is taken at once (`take`, synchronous, so two
@@ -486,13 +562,15 @@ export async function makeRoom<T extends { busy: number; lastUsedAt: number }>(o
   isBusy?: (m: T) => boolean;
   /** D-23: told at each look while the caller waits (the awake ones). */
   onWait?: (awake: T[]) => void;
+  /** The ones that may be put to sleep, best first (default: the idle ones, least recently used first). */
+  victims?: (awake: T[]) => T[];
 }): Promise<void> {
   const deadline = Date.now() + o.waitMs;
   for (;;) {
     const awake = o.awake();
     const turn = o.myTurn?.() ?? true;
     if (turn && awake.length < o.max) { o.take(); return; }
-    const victim = turn ? [...awake].sort((a, b) => a.lastUsedAt - b.lastUsedAt).find((m) => !(o.isBusy ? o.isBusy(m) : m.busy > 0)) : undefined;
+    const victim = !turn ? undefined : o.victims ? o.victims(awake)[0] : [...awake].sort((a, b) => a.lastUsedAt - b.lastUsedAt).find((m) => !(o.isBusy ? o.isBusy(m) : m.busy > 0));
     if (victim) { o.pick(victim); o.take(); await o.free(victim); return; }
     if (Date.now() >= deadline) throw new ComputersBusyError(o.max);
     o.onWait?.(awake);
@@ -607,17 +685,8 @@ async function wake(key: string, userId: string, workspace?: string): Promise<Ma
         if (refused) throw refused;
         // The account's own share first (D-23, see accountRoom), then the server's limit.
         await accountRoom(key, userId);
-        // Awake: running and not being put to sleep, plus the others already allowed to start (counted as busy).
-        await makeRoom({
-          max: config.maxDesktops, waitMs: config.computerWaitMs,
-          awake: () => [
-            ...[...machines.values()].filter((m) => m.power === "running" && !stopping.has(m.key) && m.key !== key),
-            ...[...reserved].filter((id) => id !== key).map((id) => ({ key: id, busy: 1, lastUsedAt: 0 })),
-          ],
-          take: () => { reserved.add(key); },
-          pick: (m) => { stopping.add(m.key); },
-          free: (m) => sleepMachine(m.key),
-        });
+        // The server's limit (awake: running and not being put to sleep, plus the others already allowed to start), customers first (serverRoom).
+        await serverRoom(key, userId);
       }
       if (power === "asleep") {
         const r = await docker(["start", nameOf(key)], { timeoutMs: 60_000 });

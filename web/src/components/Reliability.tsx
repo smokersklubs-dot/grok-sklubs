@@ -5,7 +5,7 @@ import type { ModelOption, ReliabilitySettings } from "../types";
 import { Icon } from "./Icon";
 import { ErrorNote, IconButton, Loading, Toggle } from "./ui";
 import { ApiProvidersSection, ServerModelPricesSection } from "./SecretsFilesProviders";
-import { AiAccountCards } from "./AiAccounts";
+import { AiAccountCards } from "./AiAccounts"; import { OpenRouterFreePanel } from "./OpenRouterConnect";
 import { TeamModels } from "./TeamModels";
 import { ClaudeTeamAccess } from "./ClaudeTeamAccess";
 import { MonServiceSection } from "./MonService";
@@ -93,6 +93,7 @@ export function ModelsSection() {
   return (
     <>
       <h2>{t("settings.section.models")}</h2>
+      <OpenRouterFreePanel onChanged={() => setReload((n) => n + 1)} />{/* « Se connecter avec OpenRouter », free models (OpenRouterConnect.tsx) */}
       <AiAccountCards subscriptionsOnly />
       <TeamModels />
       <ClaudeTeamAccess />

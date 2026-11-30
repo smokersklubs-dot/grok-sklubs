@@ -91,7 +91,7 @@ d'abord. Aucun bot n'est jamais supprimé à ta place.
 |---|---|---|
 | `SKLUBOT_MAX_DESKTOPS` | 4 (choisi selon la mémoire à l'installation) | ordinateurs de bots éveillés en même temps sur tout le serveur ; compter ~1 Go chacun |
 | `SKLUBOT_MAX_DESKTOPS_PER_ACCOUNT` | 1 | ordinateurs éveillés en même temps **par compte** : un compte dont les bots travaillent ne fait plus attendre les autres comptes. Un autre bot du même compte prend l'ordinateur s'il est inactif (le dossier personnel est gardé), sinon il attend son tour avec une carte claire |
-| `SKLUBOT_MAX_DESKTOPS_PER_ACCOUNT_OPERATOR` | = `SKLUBOT_MAX_DESKTOPS` | la même chose pour ton compte (le premier créé) et les opérateurs : **exemptés par défaut** ; mets `1` pour les traiter comme les autres |
+| `SKLUBOT_MAX_DESKTOPS_PER_ACCOUNT_OPERATOR` | = `SKLUBOT_MAX_DESKTOPS` | la même chose pour ton compte (le premier créé) et les opérateurs : **exemptés par défaut** ; mets `1` pour les traiter comme les autres. Quand un client a besoin d'un ordinateur et que tout est pris, ton ordinateur inactif lui est prêté tout de suite (ou celui qui travaille, dès la fin de sa tâche) ; tu en gardes toujours un |
 
 Conseil : `SKLUBOT_MAX_DESKTOPS` = le nombre de comptes qui travaillent en même temps, dans la limite de la mémoire
 ([CAPACITE.md](CAPACITE.md)).

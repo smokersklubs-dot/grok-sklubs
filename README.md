@@ -79,6 +79,13 @@ des mots-clés permet de parcourir toute l'application : outils, approbations, c
 
 **Sans aucune clé** : choisis « Mes abonnements » dans le Cerveau d'un bot, puis connecte-toi sur son écran.
 
+**Comptes gratuits (modèles gratuits d'OpenRouter)** : avec `OPENROUTER_API_KEY` (la clé de ton compte OpenRouter),
+les comptes de l'offre gratuite réfléchissent avec `openrouter/free`, sans rien payer, chacun avec sa part du jour
+(une seule réserve partagée : 50 requêtes par jour, 1 000 après 10 crédits achetés une fois). Chacun peut aussi
+« Se connecter avec OpenRouter » (Réglages → Modèles) pour utiliser son propre compte, ses requêtes gratuites et son
+crédit. Les modèles gratuits sont partagés, limités et pas garantis pour toujours. Détails :
+[docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md#lancement-avec-des-comptes-gratuits--modèles-gratuits-dopenrouter).
+
 Le premier compte créé est le tien ; les inscriptions se ferment ensuite (sauf `OPEN_SIGNUP=1`). Sur un serveur
 public, mets un code dans `SETUP_CODE` (l'installeur VPS le fait seul) : il sera demandé pour créer ce premier compte.
 
@@ -104,7 +111,12 @@ personnel est gardé) ; s'il travaille, le bot attend son tour (dans l'ordre d'a
 carte propose d'attendre (il repart tout seul dès que c'est libre), d'arrêter l'autre tâche ou de continuer plus tard.
 Les bots qui partagent un ordinateur comptent pour un. Le compte propriétaire (et les opérateurs) en est exempté par
 défaut (`MAX_DESKTOPS_PER_ACCOUNT_OPERATOR`, = `MAX_DESKTOPS`) ; `MAX_DESKTOPS_PER_ACCOUNT_OPERATOR=1` le traite comme
-les autres. En mode hébergé, la limite de l'offre s'applique aussi : la plus stricte l'emporte.
+les autres. En mode hébergé, la limite de l'offre s'applique aussi : la plus stricte l'emporte ; **chaque client a 1
+ordinateur allumé à la fois, quelle que soit l'offre**. **Les clients d'abord** : quand les `MAX_DESKTOPS` places sont
+prises et qu'un client en a besoin, un ordinateur inactif du propriétaire (ou d'un opérateur) s'endort tout de suite
+pour lui (dossier personnel gardé) ; s'ils travaillent tous, rien n'est interrompu : le client passe premier dans la
+file et reçoit le 2ᵉ, 3ᵉ… ordinateur du propriétaire dès la fin de sa tâche. Le propriétaire en garde toujours au moins
+un, et voit une ligne courte « prêté à un client » (rien sur le client).
 Un tour Claude Code ou Codex dure au plus `ENGINE_TURN_TIMEOUT_MINUTES` (60 min, 0 = sans limite) : au-delà il est
 arrêté, ce qui a été fait est gardé et un bouton « Continuer » le reprend. Un tour (abonnement ou modèle API) dont l'IA
 ne dit encore rien au bout de `FIRST_REPLY_RESCUE_SEC` (20 s) reçoit une ligne « … ne répond pas encore » (Attendre,
@@ -272,6 +284,8 @@ docs/cleanroom/        cahiers des charges fonctionnels issus de l'étude
 
 - Le fournisseur Claude est écrit d'après la documentation officielle du SDK et compile, mais **n'a pas pu être
   essayé avec une vraie clé** dans l'environnement de construction ; les tests utilisent un modèle simulé.
+- Les modèles gratuits d'OpenRouter et « Se connecter avec OpenRouter » sont testés contre un faux OpenRouter ;
+  l'essai réel (`scripts/release/openrouter-free-check.mjs`) reste à faire avec une vraie clé.
 - Voir aussi la section « Écarts » de [docs/CLEANROOM.md](docs/CLEANROOM.md).
 
 ## Licence

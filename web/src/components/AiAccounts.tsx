@@ -8,6 +8,7 @@
  * Passwords are typed on the provider's page only, never in Sklubot; keys are write-only (never shown again).
  */
 import { CreditAlertField } from "./CreditAlertField"; // L150 OpenRouter credit alert
+import { OpenRouterFreePanel } from "./OpenRouterConnect"; // « Se connecter avec OpenRouter » (OAuth on the server)
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, enc, errText } from "../api";
 import { useStore } from "../store"; import { intlLocale, sideText } from "../i18n";
@@ -148,7 +149,7 @@ export function OpenRouterModels({ chosen, onSaved, onClose }: { chosen: string[
 }
 
 /** « Mon compte OpenRouter »: the three steps, the key (write-only), Test, and the model picker once connected. */
-export function OpenRouterCard({ onChanged }: { onChanged?: () => void }) {
+export function OpenRouterCard({ onChanged, signIn = true }: { onChanged?: () => void; /** false where the sign-in panel is already on the page (Settings → Models) */ signIn?: boolean }) {
   const a = useA();
   const primary = usePrimary();
   const [st, setSt] = useState<OrState | null>(null);
@@ -195,6 +196,7 @@ export function OpenRouterCard({ onChanged }: { onChanged?: () => void }) {
         {connected && <span className="ai-account-ok"><Icon name="check" size={13} /> {a("orConnected")}</span>}
       </div>
       <p className="muted small">{a("orText")}</p>
+      {signIn && <OpenRouterFreePanel key={connected ? "on" : "off"} onChanged={() => { void load(); onChanged?.(); }} />}
       {!connected && (
         <ol className="ai-steps">
           <li>{a("orStep1")} <a href={st.links.signup} target="_blank" rel="noopener noreferrer">openrouter.ai</a></li>

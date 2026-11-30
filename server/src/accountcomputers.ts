@@ -1,7 +1,7 @@
 import { config } from "./config.js";
 import { q } from "./db.js";
 import { tr } from "./i18n.js"; import { intlOf } from "./lang/index.js";
-import { accountHasRoom, setAccountCap, setAccountWaitNotice, type AccountWait } from "./linux.js";
+import { accountHasRoom, claimPlace, dropClaim, serverHasRoomFor, setAccountCap, setAccountWaitNotice, setLentNotice, setOperatorCheck, type AccountWait } from "./linux.js";
 import type { Locale } from "./shared.js";
 import { bots, rows, users, type BotRecord } from "./store.js";
 
@@ -35,6 +35,7 @@ export const accountCap = (userId: string): number | null => {
   return isServerOperator(userId) ? config.maxDesktopsPerAccountOperator : config.maxDesktopsPerAccount;
 };
 setAccountCap(accountCap);
+setOperatorCheck(isServerOperator);
 
 const nameOf = (id: string, locale: Locale) => bots.byId(id)?.name ?? tr(locale, "another bot of this account");
 const listOf = (ids: string[], locale: Locale) => {
@@ -94,23 +95,49 @@ export const setAccountResume = (fn: typeof resume) => { resume = fn; };
 export const resumeTiming = { stepMs: 3_000, maxMs: 12 * 3_600_000 };
 const watching = new Map<string, ReturnType<typeof setInterval>>();
 
-/** After the card (row `seq`): the bot's work goes on by itself once its account has room, unless Continue was pressed. */
-export function resumeWhenFree(bot: BotRecord, seq: number) {
+/**
+ * After the card (row `seq`): the bot's work goes on by itself once `ready` (by default: its account has room), unless
+ * Continue was pressed. `ended` is told once, with whether the work went on. False when this card is already watched.
+ */
+export function resumeWhenFree(bot: BotRecord, seq: number, ready = () => accountHasRoom(bot.userId), ended?: (resumed: boolean) => void): boolean {
   const id = `${bot.id}:${seq}`;
-  if (watching.has(id)) return;
+  if (watching.has(id)) return false;
   const until = Date.now() + resumeTiming.maxMs;
   const timer = setInterval(() => {
     try {
-      if (Date.now() > until || !bots.byId(bot.id)) { stop(); return; }
-      if (!accountHasRoom(bot.userId)) return;
-      stop();
+      if (Date.now() > until || !bots.byId(bot.id)) { stop(false); return; }
+      if (!ready()) return;
       const live = bots.byId(bot.id);
-      if (live) resume(live, seq);
-    } catch (err) { stop(); console.error("[account computer]", err); }
+      stop(!!live && resume(live, seq));
+    } catch (err) { stop(false); console.error("[account computer]", err); }
   }, resumeTiming.stepMs);
   timer.unref?.();
   watching.set(id, timer);
-  function stop() { clearInterval(timer); watching.delete(id); }
+  return true;
+  function stop(resumed: boolean) { clearInterval(timer); watching.delete(id); ended?.(resumed); }
 }
 /** For tests: the cards still waiting to go on by themselves. */
 export const resumeWatches = () => watching.size;
+
+// ── Owner's decision « Je garde les 4, mais si un client a besoin, je partage » (linux.ts serverRoom) ─────────────────
+/** The operator's line when one of its idle computers was put to sleep for a customer: nothing about that customer. */
+export const LENT_LINE = "One of your computers was lent to a customer who needed it: it was idle, so it went to sleep (its files are kept). It wakes again by itself when you need it.";
+setLentNotice((botIds) => {
+  const bot = botIds.map((id) => bots.byId(id)).find((b): b is BotRecord => !!b);
+  if (!bot) return;
+  try { rows.append(bot, { kind: "notice", tone: "info", text: tr(users.localeOf(bot.userId), LENT_LINE) }); } catch { /* the bot was deleted */ }
+});
+
+/** A customer's card when every computer is busy and an operator's extra one will be lent to it once its task ends. */
+export const LEND_CARD = "All the computers of this server are busy right now, so mine could not start. Nothing was stopped and nothing is lost. One of them will be lent to me as soon as its current task ends: I will go on by myself then. You can also press Continue later.";
+export const lendCard = (locale: Locale) => tr(locale, LEND_CARD);
+/** For tests: how long the customer keeps its place ahead of the operator once its work went on (until its computer wakes). */
+export const lendTiming = { graceMs: 120_000 };
+/** After that card: the customer keeps its place ahead of the operator's extra computers and goes on by itself once one is free. */
+export function lendWhenFree(bot: BotRecord, seq: number) {
+  const id = `lend:${bot.id}:${seq}`;
+  claimPlace(id, bot.userId);
+  const started = resumeWhenFree(bot, seq, () => accountHasRoom(bot.userId) && serverHasRoomFor(bot.userId),
+    (resumed) => (resumed ? claimPlace(id, bot.userId, Date.now() + lendTiming.graceMs) : dropClaim(id)));
+  if (!started) dropClaim(id);
+}

@@ -1,0 +1,16 @@
+/* « Se connecter avec OpenRouter » (OpenRouterConnect.tsx): the sign-in, what the connected account has left. Tokens only. */
+.orc { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 100%; min-width: 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--border); }
+.orc > * { max-width: 100%; margin: 0; }
+.orc .btn { min-height: 40px; }
+.orc-signin { white-space: normal; text-align: left; }
+.orc-ok { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--ok); }
+.orc-facts { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.orc-bad { color: var(--danger); }
+.orc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.orc-confirm { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--warn-soft); }
+.orc-confirm p { margin: 0; }
+.orc-share { display: flex; gap: 6px; align-items: flex-start; color: var(--text-2); }
+.orc-share.is-out { color: var(--warn); }
+.orc-revoke a { overflow-wrap: anywhere; }
+.orc-honest { font-size: 12px; }
+.hosted-notice-actions .orc-signin { min-height: 32px; }
