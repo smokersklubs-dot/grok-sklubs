@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CallPanel } from "../components/CallPanel";
 import { CardView } from "../components/Cards";
 import { ActivityLine, DayDivider, EventRow, MessageBubble, NoticeRow, StepGroup } from "../components/Chat";
-import { Character, stateOf } from "../components/Character";
+import { Character, useCharacterState } from "../components/Character";
 import { Composer } from "../components/Composer";
 import { ModelHealthBanner } from "../components/ModelHealthBanner";
 import { TaskLanes } from "../components/TaskLanes";
@@ -27,6 +27,7 @@ export function ChatScreen() {
   const { botId } = useRoute<RouteProp<RootStack, "Chat">>().params;
   const bot = useStore((s) => s.bots[botId]);
   const live = useStore((s) => s.live[botId]);
+  const characterState = useCharacterState(botId);
   const thread = useStore((s) => s.threads[botId]);
   const user = useStore((s) => s.user);
   const inCall = useCall((s) => s.call?.botId === botId);
@@ -67,7 +68,7 @@ export function ChatScreen() {
           <Icon name="back" size={24} color={c.text} />
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={`${bot.name}, ${t("chat.details")}`} onPress={() => { tap(); nav.navigate("Details", { botId }); }} style={styles.headerMain}>
-          <Character bot={bot} size={36} state={stateOf(live)} />
+          <Character bot={bot} size={36} state={characterState} />
           <View style={{ flex: 1 }}>
             <Text numberOfLines={1} style={{ color: c.text, fontSize: 17, fontWeight: "600" }}>{bot.name}</Text>
             <Text numberOfLines={1} style={{ color: live?.awaiting ? c.warn : c.text3, fontSize: 13 }}>{live?.awaiting ? t("bots.status.attention") : live?.running ? t("bots.status.working") : bot.label}</Text>
@@ -88,7 +89,7 @@ export function ChatScreen() {
         ) : !thread?.loaded ? <View style={{ flex: 1 }}><Loading /></View> : items.length === 0 ? (
           <View style={{ flex: 1, justifyContent: "center" }}>
             <View style={{ alignItems: "center", padding: 24, gap: 12 }}>
-              <Character bot={bot} size={88} state={stateOf(live)} />
+              <Character bot={bot} size={88} state={characterState} />
               <Text style={{ color: c.text, fontSize: 20, fontWeight: "700" }}>{bot.name}</Text>
               <Text style={{ color: c.text2, textAlign: "center", lineHeight: 21, fontSize: 15 }}>{bot.description || t(bot.kind === "room" ? "chat.emptyRoom" : "chat.empty")}</Text>
             </View>

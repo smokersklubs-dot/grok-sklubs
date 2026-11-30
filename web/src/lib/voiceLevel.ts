@@ -1,15 +1,22 @@
 /**
- * An approximate "how loud is the bot right now" level (0–1) for the speaking animation.
- * Speech synthesis gives no audio samples, so the call code reports word boundaries; between them
- * (or with voices that report none) a gentle pseudo-random wobble keeps the mouth moving.
+ * The bot's output level (0–1) for the speaking animation. Server calls supply measured audio.
+ * Browser speech synthesis exposes no samples: only that fallback uses word-boundary estimates.
  */
 
 let speaking = false;
 let lastWord = 0;
+let audioSource: (() => number) | null = null;
 
 export function voiceStarted(): void {
+  audioSource = null;
   speaking = true;
   lastWord = performance.now();
+}
+
+/** Kept separate from voiceStarted, which is also a SpeechSynthesis event handler. */
+export function voiceAudioStarted(source: () => number): void {
+  audioSource = source;
+  speaking = true;
 }
 
 export function voiceWord(): void {
@@ -18,10 +25,15 @@ export function voiceWord(): void {
 
 export function voiceStopped(): void {
   speaking = false;
+  audioSource = null;
 }
 
 export function getVoiceLevel(): number {
   if (!speaking) return 0;
+  if (audioSource) {
+    const level = audioSource();
+    return Number.isFinite(level) ? Math.max(0, Math.min(1, level)) : 0;
+  }
   const now = performance.now();
   const sinceWord = now - lastWord;
   // A syllable-ish wobble (3–6 Hz) under an envelope that peaks just after each word starts.

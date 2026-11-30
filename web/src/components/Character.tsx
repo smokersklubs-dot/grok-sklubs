@@ -9,7 +9,8 @@ import { memo, useEffect, useId, useRef, type ReactNode } from "react";
 import { DEFAULT_CHARACTER } from "../types";
 import type { AvatarShape, Character as CharacterLook } from "../types";
 import { colorOf } from "../lib/colors";
-import { followPointer, pointerMovedAt, reducedMotion } from "../lib/pointer";
+import { followPointer, pointerMovedAt } from "../lib/pointer";
+import { useReducedMotion } from "../lib/useReducedMotion";
 import type { CharacterState } from "../lib/botState";
 import { useT } from "../i18n";
 import { Icon } from "./Icon"; import { withPhoto } from "./BotPhoto";
@@ -821,6 +822,7 @@ const OVERLAY_MIN = 44;
 
 function CharacterView({ bot, size = 36, state = "idle", level, levelSource, interactive = false, badge = false, ring = false, className, label }: CharacterProps) {
   const t = useT();
+  const calmSystem = useReducedMotion();
   const look: CharacterLook = { ...DEFAULT_CHARACTER, ...(bot.character ?? {}) };
   const shape = SHAPES[bot.shape as AvatarShape] ?? SHAPES.circle;
   const eyes = EYES[look.eyes] ? look.eyes : "round";
@@ -838,7 +840,7 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
   // Blinking: random 2.5–6 s, sometimes twice.
   const canBlink = look.blink && !small && state !== "sleeping" && state !== "happy" && state !== "euphoric";
   useEffect(() => {
-    if (!canBlink || reducedMotion()) return;
+    if (!canBlink || calmSystem) return;
     const el = root.current;
     if (!el) return;
     let timer = 0;
@@ -862,7 +864,7 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
       window.clearTimeout(timer);
       el.classList.remove("is-blink");
     };
-  }, [canBlink]);
+  }, [canBlink, calmSystem]);
 
   // Eyes follow the pointer: one shared listener for the whole app.
   const canFollow = interactive && look.followCursor && !small && FOLLOW_STATES.includes(state);
@@ -872,7 +874,7 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
   useEffect(() => {
     const g = follow.current;
     const el = root.current;
-    if (!canFollow || !g || !el || reducedMotion()) return;
+    if (!canFollow || !g || !el || calmSystem) return;
     let cx = 0;
     let cy = 0;
     let gx = 0;
@@ -904,7 +906,7 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
       g.style.removeProperty("--fx");
       g.style.removeProperty("--fy");
     };
-  }, [canFollow, tx, ty]);
+  }, [canFollow, tx, ty, calmSystem]);
 
   // Signs of life: every 1.4–4 s a glance (pupils dart somewhere, then come back), an eye squeeze or a
   // jelly jiggle. One timer per avatar large enough to see it, paused while off screen or hidden.
@@ -913,7 +915,7 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
   useEffect(() => {
     const el = root.current;
     const face = follow.current;
-    if (!glances || !el || !face || reducedMotion()) return;
+    if (!glances || !el || !face || calmSystem) return;
     let timer = 0;
     let classTimer = 0;
     let onScreen = true;
@@ -968,7 +970,7 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
       el.classList.remove("is-jiggle", "is-squeeze");
       if (away) back();
     };
-  }, [glances, jiggles, canFollow, tx, ty]);
+  }, [glances, jiggles, canFollow, tx, ty, calmSystem]);
 
   // Speaking: mouth and squash follow the level.
   const speaking = state === "speaking";
@@ -994,9 +996,10 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
       if (m) {
         m.style.removeProperty("--lv");
         m.style.opacity = "";
+        m.style.transform = "";
       }
     };
-    if (!levelSource || small || reducedMotion()) {
+    if (!levelSource || small || calmSystem) {
       apply(level ?? 0.55);
       return clear;
     }
@@ -1008,7 +1011,7 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
       cancelAnimationFrame(frame);
       clear();
     };
-  }, [speaking, level, levelSource, small, amp, type]);
+  }, [speaking, level, levelSource, small, amp, type, calmSystem]);
 
   const name = bot.name?.trim() || "";
   const aria = label === null ? undefined : label ?? (name ? t("character.aria", { name, state: t(`character.state.${state}`) }) : t(`character.state.${state}`));

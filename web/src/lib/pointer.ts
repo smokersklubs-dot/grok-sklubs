@@ -63,7 +63,31 @@ export function followPointer(f: PointerFollower): () => void {
   };
 }
 
+const MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+let motionQuery: MediaQueryList | null = null;
+const motionSubscribers = new Set<() => void>();
+const motionChanged = () => { for (const notify of motionSubscribers) notify(); };
+
 /** Whether the user asked the system for less motion (read live). */
 export function reducedMotion(): boolean {
-  return typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return motionQuery?.matches ?? (typeof window !== "undefined" && !!window.matchMedia && window.matchMedia(MOTION_QUERY).matches);
+}
+
+/** One media-query listener for every character, detached when none remain mounted. */
+export function subscribeReducedMotion(notify: () => void): () => void {
+  if (typeof window === "undefined" || !window.matchMedia) return () => {};
+  motionSubscribers.add(notify);
+  if (!motionQuery) {
+    motionQuery = window.matchMedia(MOTION_QUERY);
+    if (motionQuery.addEventListener) motionQuery.addEventListener("change", motionChanged);
+    else motionQuery.addListener(motionChanged);
+  }
+  return () => {
+    motionSubscribers.delete(notify);
+    if (motionSubscribers.size === 0 && motionQuery) {
+      if (motionQuery.removeEventListener) motionQuery.removeEventListener("change", motionChanged);
+      else motionQuery.removeListener(motionChanged);
+      motionQuery = null;
+    }
+  };
 }

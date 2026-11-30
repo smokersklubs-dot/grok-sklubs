@@ -5,14 +5,14 @@ import { ACCESSORIES, AVATAR_COLORS, AVATAR_SHAPES, CHARACTER_TYPES, EYE_STYLES,
 import { colorOf } from "../lib/colors";
 import type { AvatarColor, AvatarShape, Character as CharacterLook } from "../types";
 import type { CharacterState } from "../lib/botState";
-import { reducedMotion } from "../lib/pointer";
+import { useReducedMotion } from "../lib/useReducedMotion";
 import { EUPHORIA_MS, playShout } from "../lib/cheer";
 import { useStore } from "../store";
 import { Character, validHex } from "./Character";
 import { Toggle } from "./ui";
 
 /** States offered on the preview, in the order shown. */
-const TRY_STATES: CharacterState[] = ["idle", "thinking", "working", "waiting", "speaking", "happy", "euphoric", "sleeping"];
+const TRY_STATES: CharacterState[] = ["idle", "thinking", "working", "waiting", "listening", "speaking", "happy", "euphoric", "sleeping"];
 
 /** A pretend voice for the preview: syllables with pauses between words. */
 function simulatedLevel(): number {
@@ -228,7 +228,7 @@ export function CharacterEditor({
 }) {
   const t = useT();
   const set = <K extends keyof CharacterLook>(k: K, v: CharacterLook[K]) => onCharacter({ ...character, [k]: v });
-  const [calmSystem] = useState(reducedMotion);
+  const calmSystem = useReducedMotion();
   const mascot = character.type === "mascot";
   return (
     <div className="chr-editor">
