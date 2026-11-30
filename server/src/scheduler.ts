@@ -202,24 +202,41 @@ function floorSkipped(r: RoutineRecord) {
  * Load fix 6: scheduled routines that fall due together start ROUTINE_START_GAP_MS apart instead of all in the same
  * instant, so the server keeps answering everyone during a burst. Each one still claims its slot when it starts (never
  * twice); one still waiting when the server stops is made up by the catch-up at the next start (never lost).
+ * Mission § 7 (fairness): the waiting starts are kept per account and taken one account at a time, in turn, so an
+ * account with hundreds of routines at 9:00 does not push another account's 9:00 routine to the back of one line.
  */
-const starts: (() => void)[] = [];
+const starts = new Map<string, (() => void)[]>();
+let accountsInTurn: string[] = [];
 let startTimer: NodeJS.Timeout | null = null;
-function startSoon(job: () => void) {
-  starts.push(job);
+function startSoon(account: string, job: () => void) {
+  let line = starts.get(account);
+  if (!line) { starts.set(account, (line = [])); accountsInTurn.push(account); }
+  line.push(job);
   if (startTimer) return;
   const step = () => {
-    const next = starts.shift();
-    if (!next) { startTimer = null; return; }
+    const who = accountsInTurn.shift();
+    if (who === undefined) { startTimer = null; return; }
+    const mine = starts.get(who)!;
+    const next = mine.shift()!;
+    if (mine.length) accountsInTurn.push(who); else starts.delete(who);
     try { next(); } catch (e) { console.error("[routine]", e); }
-    startTimer = starts.length ? setTimeout(step, config.routineStartGapMs) : null;
+    startTimer = accountsInTurn.length ? setTimeout(step, config.routineStartGapMs) : null;
     startTimer?.unref?.();
   };
   startTimer = setTimeout(step, 0);
   startTimer.unref?.();
 }
+/** Items taken one account at a time, in turn (each account's own order kept): the order starts are made in. */
+export function interleaveByAccount<T>(items: T[], account: (t: T) => string): T[] {
+  const lines = new Map<string, T[]>();
+  for (const it of items) { const k = account(it); const l = lines.get(k); if (l) l.push(it); else lines.set(k, [it]); }
+  const out: T[] = [];
+  for (let i = 0; out.length < items.length; i++) for (const l of lines.values()) if (i < l.length) out.push(l[i]);
+  return out;
+}
+const accountOfRoutine = (r: RoutineRecord) => bots.byId(r.botId)?.userId ?? r.botId;
 /** Tests: routines waiting for their staggered start. */
-export const startsWaiting = () => starts.length;
+export const startsWaiting = () => [...starts.values()].reduce((n, l) => n + l.length, 0);
 
 export function tickRoutines(t = now()) {
   // L62 new tries of failed runs, L183 heavy runs whose quota window opened (routinepacing.ts).
@@ -241,7 +258,7 @@ export function tickRoutines(t = now()) {
     if (isNativeTrigger(r.trigger)) { void checkNative(r).catch((e) => console.error("[app trigger]", e?.message ?? e)).finally(() => schedule(id)); continue; }
     if (r.trigger === "watch") { void checkWatch(r).catch((e) => console.error("[watch]", e?.message ?? e)).finally(() => schedule(id)); continue; }
     if (r.trigger === "cron" && floorSkips.get(id) === at) { floorSkips.delete(id); floorSkipped(r); schedule(id, at); continue; } // load fix 8
-    if (r.trigger === "cron") { startSoon(() => { const cur = routines.byId(id); if (!cur?.enabled) { schedule(id); return; } void dueRoutine(cur, at).catch((e) => console.error("[routine]", e?.message ?? e)).finally(() => schedule(id)); }); continue; } // load fix 6
+    if (r.trigger === "cron") { startSoon(accountOfRoutine(r), () => { const cur = routines.byId(id); if (!cur?.enabled) { schedule(id); return; } void dueRoutine(cur, at).catch((e) => console.error("[routine]", e?.message ?? e)).finally(() => schedule(id)); }); continue; } // load fix 6
     fireRoutine(r);
   }
 }
@@ -273,7 +290,7 @@ export async function checkWatch(r: RoutineRecord): Promise<boolean> {
 /** Runs that fell due while the server was off are made up once at start, not once per missed slot. */
 function catchUp() {
   let made = 0; // L62: runs made up after a restart start CATCHUP_STAGGER_MS apart, not all at once
-  for (const r of routines.allEnabled()) {
+  for (const r of interleaveByAccount(routines.allEnabled(), accountOfRoutine)) { // mission § 7: accounts in turn
     // One-off routines that fell due are picked up by the normal timer; only repeating ones need this.
     if (r.trigger === "cron") {
       const since = r.lastRunAt ?? r.createdAt;

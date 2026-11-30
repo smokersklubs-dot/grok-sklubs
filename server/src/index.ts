@@ -39,7 +39,7 @@ import { crashedTurn, TurnCrashed } from "./agent/crashguard.js";
 import { rowScope } from "./store.js";
 import { startLimitWatch } from "./agent/sublimit.js";
 import { startResearchWorker } from "./researchreports.js";
-import { sweepUncertain } from "./agent/executions.js";
+import { sweepUncertain } from "./agent/executions.js"; import { sweepUnknownSpend } from "./thirdparty.js";
 import { telegram } from "./telegram.js"; import { channels } from "./channelroutes.js";
 import { closeSlackSockets } from "./native/triggers.js";
 import { receiving, startMailReceiver, stopMailReceiver } from "./botmail.js";
@@ -115,6 +115,7 @@ if (lapsed) console.log(`${lapsed} approval(s) left from before the restart coul
 closeLeftOpenWatchNotices();
 const uncertain = sweepUncertain();
 if (uncertain) console.log(`${uncertain} action(s) cut off by the restart are marked uncertain.`);
+sweepUnknownSpend(); // paid calls cut off by the stop: counted, outcome unknown, retryable (thirdparty.ts, mission § 7)
 startScheduler();
 // Expired sessions, pending two-factor sign-ins and one-time links are deleted (twofactor.ts), now and every hour.
 startSessionSweep();

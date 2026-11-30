@@ -133,11 +133,11 @@ import { noteSignal } from "./sentinel/signals.js";
 import { accountFlags, accountOpened, assertEmailSignupPossible, PublicSignupError, emailGateAllows, emailGateBlocks, emailGateBody, publicSignupGate, publicSignupInfo, registerPublicSignupPrivate, registerPublicSignupPublic, setAccountRemover } from "./publicsignup.js";
 import { answerCapCard, amountText, CapError, capName, caps as usageCaps, capsView, cleanCapInput, cm } from "./usagecaps.js";
 
-import { MAX_ATTACHMENTS } from "./uploadlimits.js";
+import { MAX_ATTACHMENTS } from "./uploadlimits.js"; import { limitJsonDepth } from "./hardening.js";
 import { registerUploadRoutes } from "./uploads.js"; import { noteBrowserTimezone } from "./agent/turnstamp.js"; import { registerTurnControl, typedControl } from "./turncontrolroutes.js"; import { registerMessageActions } from "./messageactionroutes.js"; import { registerInbox } from "./inboxroutes.js"; import { grantAuto } from "./agent/autocontinue.js"; import { applyDraftEdit } from "./agent/draftedit.js"; import { thumbsGo } from "./agent/thumbsgo.js";
 import { personalResponses } from "./personalresponses.js"; import { checkFloorApproval } from "./floorapproval.js"; import { registerSecurityRoutes } from "./securityroutes.js"; // Lot 1 security
 type Env = { Variables: { user: UserRecord } };
-export const api = new Hono<Env>();
+export const api = new Hono<Env>(); api.use("*", limitJsonDepth); // mission § 7: a JSON body nested too deeply is a 400 (hardening.ts)
 
 
 api.onError((err, c) => {
@@ -161,7 +161,7 @@ api.onError((err, c) => {
     return c.json({ error: tr(loc, "The team is full: this installation holds at most {n} bots. Remove one to create another.", { n: err.max }) }, 409);
   }
   console.error("[api]", err);
-  return c.json({ error: "Something went wrong on the server." }, 500);
+  return c.json({ error: "Something went wrong on the server.", code: "server_error" }, 500); // mission § 7: never confused with a refusal (which has its own code)
 });
 
 // accountFlags (publicsignup.ts): `emailUnverified` / `onboarding`, only present when true.

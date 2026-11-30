@@ -16,7 +16,7 @@ import { noteHost } from "../netjournal.js";
 import { netGate } from "../netpolicy.js";
 import type { Connector } from "../shared.js";
 import { bots, clip, rows } from "../store.js";
-import { idemKeyOf, release, reserve, settle } from "../thirdparty.js";
+import { idemKeyOf, release, reserve, settle, unknownSpend } from "../thirdparty.js";
 import { generateVideo } from "../video.js"; import { isVideoResolution, VIDEO_RESOLUTIONS } from "../videorefs.js";
 import { buildWan2gpSettings, DEFAULT_IMAGE_MODEL, DEFAULT_VIDEO_MODEL, getModelById, WAN2GP_CATALOG, type Wan2gpModel } from "../wan2gp.js";
 import { RELAY_MAX_BODY, wan2gpClient, wan2gpReachable, wan2gpTarget, type Wan2gpTarget } from "../wan2gptarget.js";
@@ -184,7 +184,7 @@ export const imageTool: BuiltinTool = tool("image_generate", "Create a picture f
     if (r.kind === "replay") return { content: `${r.result}\n(This is the same request as a moment ago: it was not made or charged again.)`, summary: tr(c.user.locale, "same request, not charged again") };
     let img: { bytes: Buffer; mime: string };
     try { img = await generateImage(String(a.prompt), c.signal, svc); }
-    catch (err) { release(r.id); if (c.signal.aborted) throw err; return { content: refundNotice(`The picture service could not make it: ${clip(String((err as Error)?.message ?? err), 200)}.`, { reservedUsd: r.reservedUsd }), isError: true, summary: tr(c.user.locale, "nothing charged") }; }
+    catch (err) { if (unknownSpend(r.id, err, c.signal.aborted)) throw err; release(r.id); return { content: refundNotice(`The picture service could not make it: ${clip(String((err as Error)?.message ?? err), 200)}.`, { reservedUsd: r.reservedUsd }), isError: true, summary: tr(c.user.locale, "nothing charged") }; }
     countImage(c.user.id);
     const ext = img.mime === "image/jpeg" ? "jpg" : img.mime === "image/webp" ? "webp" : "png";
     const att = storeBytes(c.bot.id, "images", `${name}.${ext}`, img.bytes);
@@ -272,8 +272,10 @@ export const videoTools: BuiltinTool[] = [
         let v: Awaited<ReturnType<typeof generateVideo>>;
         try { v = await generateVideo({ prompt, duration: Number(a.duration_seconds) || undefined, aspect, image: pic, resolution, references: refs.length ? refs : undefined, signal: c.signal, onProgress: show }, svc); }
         catch (err) {
+          // Mission § 7: a call that may have reached the service (cut connection, timeout, Stop) is never sent to the next
+          // paid provider nor said "not charged": it stays counted and ends as an unknown outcome (a card, executions.ts).
+          if (unknownSpend(r.id, err, c.signal.aborted)) throw err;
           release(r.id);
-          if (c.signal.aborted || /timed out|took too long/i.test(String((err as Error)?.message))) throw err;
           tried.push(refundNotice(`${svc.label}: ${clip(String((err as Error)?.message ?? err), 120)}.`, { reservedUsd: r.reservedUsd }));
           continue;
         }
