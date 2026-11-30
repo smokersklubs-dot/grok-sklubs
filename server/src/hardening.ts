@@ -93,7 +93,10 @@ export function appCsp(scriptHashes: string[] = [], o: { turnstile?: boolean; pa
  * Adds the security headers to every response that has not set its own (published pages, the privacy page and the
  * sign-in pages keep their stricter or different policies).
  */
-export function securityHeaders(csp: string): MiddlewareHandler {
+export function securityHeaders(csp: string, publicUrl = process.env.PUBLIC_URL ?? ""): MiddlewareHandler {
+  // HSTS only when the install is served over HTTPS (PUBLIC_URL). One year, no includeSubDomains (other names under the
+  // same domain may not all be HTTPS) and no preload (a choice for the owner). RFC 6797 §6.1; browsers ignore it over HTTP.
+  const hsts = /^https:\/\//i.test(publicUrl) && !LOCAL.test(publicUrl.replace(/\/$/, "")) ? "max-age=31536000" : null;
   return async (c, next) => {
     await next();
     const h = c.res.headers;
@@ -101,6 +104,7 @@ export function securityHeaders(csp: string): MiddlewareHandler {
     if (!h.has("x-content-type-options")) h.set("x-content-type-options", "nosniff");
     if (!h.has("referrer-policy")) h.set("referrer-policy", "same-origin");
     if (!h.has("x-frame-options")) h.set("x-frame-options", "DENY");
+    if (hsts && !h.has("strict-transport-security")) h.set("strict-transport-security", hsts);
   };
 }
 
