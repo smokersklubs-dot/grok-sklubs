@@ -3,7 +3,7 @@
 .ln { min-height: 100vh; background: var(--bg); color: var(--text); overflow-x: clip; }
 .ln-skip { position: absolute; left: 12px; top: -60px; z-index: 100; padding: 8px 14px; border-radius: var(--r-md); background: var(--ink); color: var(--ink-fg); }
 .ln-skip:focus { top: 12px; }
-.ln h1, .ln h2, .ln h3, .ln p { margin: 0; }
+:where(.ln) :where(h1, h2, h3, p) { margin: 0; } /* no specificity: the page's own classes set their margins */
 .ln-in { max-width: 1180px; margin: 0 auto; padding: 0 16px; }
 .ln-small { font-size: 13px; color: var(--text-3); }
 .ln-center { text-align: center; margin-top: 28px; }
