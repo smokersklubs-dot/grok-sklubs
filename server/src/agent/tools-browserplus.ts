@@ -136,6 +136,7 @@ export const browserPlusTools: BuiltinTool[] = [
         req = { ...req, ...found.req, mode: "element" };
       }
       const rel = keep ? `screenshots/${slug(a.name ?? "", "page")}-${stamp()}.png` : `.sklubot-tmp/${randomBytes(6).toString("hex")}.png`;
+      mkdirSync(path.dirname(path.join(workspaceOf(c.bot.id), rel)), { recursive: true }); // made by the server, so a non-root server can remove what the computer writes in it
       const r = await helper.op<ElementAnswer & { path?: string; bytes?: number; width?: number; height?: number; cut?: boolean; title?: string; url?: string }>(c, { ...req, path: rel }, 90_000);
       if (!r.ok || !r.path) return answerError(c, r, "picture");
       const file = hostPath(c, r.path);
@@ -166,10 +167,10 @@ export const browserPlusTools: BuiltinTool[] = [
       const dir = versionDir(c, name), rel = `page-versions/${slug(name, "version")}`;
       const compare = a.action === "compare";
       if (compare && !existsSync(path.join(dir, "page.json"))) return { content: `No saved version is called “${clip(name, 60)}”. Save one first with page_version (action "save").`, isError: true };
+      mkdirSync(dir, { recursive: true }); // before the computer writes its picture: the folder stays the server's to write page.json in
       const r = await helper.op<ElementAnswer & Partial<PageState>>(c, { op: "page_state", path: `${rel}/${compare ? "now" : "shot"}.png` }, 90_000);
       if (!r.ok || !r.shot) return answerError(c, r, "reading");
       const state: PageState = { url: String(r.url ?? ""), title: String(r.title ?? ""), text: maskSecrets(redactSecrets(c.user.id, String(r.text ?? "")), "[secret]").text, controls: (Array.isArray(r.controls) ? r.controls : []).slice(0, 300).map((x) => [String(x?.[0] ?? ""), String(x?.[1] ?? "")] as [string, string]), shot: "" };
-      mkdirSync(dir, { recursive: true });
       if (!compare) {
         writeFileSync(path.join(dir, "page.json"), JSON.stringify({ ...state, savedAt: new Date().toISOString() }));
         return { content: `Saved the version “${clip(name, 60)}” of ${clip(state.title || state.url, 100)}: ${state.text.split("\n").filter(Boolean).length} lines of text, ${state.controls.length} controls, and a picture (in your files: ${rel}). Compare later with page_version (action "compare").`, summary: clip(name, 40) };
