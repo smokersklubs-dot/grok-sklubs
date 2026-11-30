@@ -1,16 +1,16 @@
 /**
  * What a bot's character is doing right now, derived from the live store:
- * euphoric (it just found a gem, see cheer.ts) > waiting > speaking (voice call) > working/thinking > listening (voice call) > happy (just replied)
- * > sleeping (its Linux computer is asleep) > idle.
+ * waiting > euphoric (it just found a gem, see cheer.ts) > speaking (voice call) > working/thinking > happy (just replied)
+ * > listening (voice call) > sleeping (its Linux computer is asleep) > idle.
  */
 import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { useStore } from "../store";
 import { useCheer } from "./cheer";
+import { resolveCharacterState, type CharacterState } from "./characterState";
 import type { Row } from "../types";
 
-export const CHARACTER_STATES = ["idle", "thinking", "working", "waiting", "speaking", "happy", "sleeping", "listening", "euphoric"] as const;
-export type CharacterState = (typeof CHARACTER_STATES)[number];
+export { CHARACTER_STATES, type CharacterState } from "./characterState";
 
 const HAPPY_MS = 1500;
 
@@ -92,8 +92,5 @@ export function useBotState(botId: string | undefined): CharacterState {
     const timer = window.setTimeout(() => setNow(Date.now()), Math.min(...ends) - Date.now() + 10);
     return () => window.clearTimeout(timer);
   }, [happy, happyUntil, euphoric, cheerUntil]);
-  // Euphoria wins over everything while it lasts.
-  if (euphoric) return "euphoric";
-  if (happy && (base === "idle" || base === "sleeping" || base === "listening")) return "happy";
-  return base;
+  return resolveCharacterState(base, happy, euphoric);
 }

@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Bot } from "../api/types";
-import { Character, stateOf } from "../components/Character";
+import { Character, useCharacterState } from "../components/Character";
 import { Icon } from "../components/Icon";
 import { RelayOffBanner } from "../components/RelayOffBanner";
 import { PhoneRequestCard } from "../components/PhoneRequestCard";
@@ -20,13 +20,14 @@ function BotRow({ bot, onPress }: { bot: Bot; onPress: () => void }) {
   const { c } = useTheme();
   const t = useT();
   const live = useStore((s) => s.live[bot.id]);
+  const characterState = useCharacterState(bot.id);
   const waiting = !!live?.awaiting;
   const working = !!live?.running;
   const preview = waiting ? `${t("bots.status.attention")} · ${live!.awaiting!.reason}` : working ? t("bots.status.working") : bot.preview ? firstWords(bot.preview, 90) : t("bots.noMessages");
   const label = [bot.name, bot.label, bot.unread ? t.n("bots.unread", bot.unread) : "", waiting ? t("bots.status.attention") : working ? t("bots.status.working") : "", preview].filter(Boolean).join(", ");
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => { tap(); onPress(); }} style={({ pressed }) => [styles.row, { backgroundColor: pressed ? c.surface2 : c.surface }]}>
-      <Character bot={bot} size={46} state={stateOf(live)} />
+      <Character bot={bot} size={46} state={characterState} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={styles.rowTop}>
           <Text numberOfLines={1} style={[styles.name, { color: c.text }]}>{bot.name}</Text>

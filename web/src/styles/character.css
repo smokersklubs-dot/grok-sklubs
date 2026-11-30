@@ -236,7 +236,7 @@
 .chr .chr-flash { opacity: 0; animation: chr-flash 0.62s ease-out infinite; }
 
 /* Small avatars (lists): calm and cheap — only a slow breathe, nothing else moves. */
-.chr.is-small .chr-motion { animation: chr-breathe 5s ease-in-out infinite !important; transform: none !important; }
+.chr.is-small .chr-motion { animation: chr-breathe 5s ease-in-out infinite !important; transform: none; }
 .chr.is-small *:not(.chr-motion) { animation: none !important; }
 /* …except euphoria, which must show even in a list: a fast shake, the sliding rainbow, the hue cycle. */
 @keyframes chr-eu-shake-s {
@@ -250,7 +250,12 @@
 .chr.is-small.st-euphoric > svg { animation: chr-hue 1.5s linear infinite !important; }
 
 @media (prefers-reduced-motion: reduce) {
-  .chr, .chr *, .chr::before { animation: none !important; transition: none !important; }
+  /* Match the small-avatar exceptions' specificity as well as their !important priority. */
+  .chr, .chr *, .chr::before,
+  .chr.is-small .chr-motion,
+  .chr.is-small.st-euphoric .chr-motion,
+  .chr.is-small.st-euphoric .chr-rainbow,
+  .chr.is-small.st-euphoric > svg { animation: none !important; transition: none !important; }
   /* Euphoria stays visible, frozen: the rainbow, star eyes, open mouth and a still ring of stars. */
   .chr .chr-ray { opacity: 1; transform: translateY(-46px); }
   .chr .chr-sweep { opacity: 0; }

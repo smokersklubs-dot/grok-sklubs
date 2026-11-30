@@ -24,7 +24,9 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
 const root = document.getElementById("root");
 // Development only: the state gallery (?dev=gallery, web/src/dev/Gallery.tsx). `import.meta.env.DEV` is false in a
 // production build, so this branch and the gallery's code are left out of it (npm run check:bundle -w web checks).
-if (root && import.meta.env.DEV && new URLSearchParams(location.search).get("dev") === "gallery") {
+if (root && import.meta.env.DEV && new URLSearchParams(location.search).get("dev") === "characters") {
+  void import("./dev/CharacterReview").then((m) => m.mountCharacterReview(root));
+} else if (root && import.meta.env.DEV && new URLSearchParams(location.search).get("dev") === "gallery") {
   void import("./dev/Gallery").then((m) => m.mountGallery(root));
 } else if (root) {
   // A language other than French or English is its own file: wait for its texts before the first render (i18n/index.ts).
