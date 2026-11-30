@@ -2853,6 +2853,7 @@ export const en = {
   "dl.file.appimage": "AppImage",
   "dl.file.deb": ".deb package",
   "dl.file.apk": "App (.apk)",
+  "dl.apk.legacy": "Older “Android web app”: it shows Sklubot in a window, without dictation or voice calls. The new Android app is not published yet; Sklubot also works in your phone's browser.",
   "dl.releases": "Download on GitHub",
   "dl.allVersions": "All versions",
   "dl.foot": "On first launch the app asks for your Sklubot server address. It tells you when a new version is available.",

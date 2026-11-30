@@ -2855,6 +2855,7 @@ export const fr: Dict = {
   "dl.file.appimage": "AppImage",
   "dl.file.deb": "Paquet .deb",
   "dl.file.apk": "Application (.apk)",
+  "dl.apk.legacy": "Ancienne « appli web Android » : elle affiche Sklubot dans une fenêtre, sans dictée ni appel vocal. La nouvelle appli Android n'est pas encore publiée ; Sklubot marche aussi dans le navigateur du téléphone.",
   "dl.releases": "Télécharger sur GitHub",
   "dl.allVersions": "Toutes les versions",
   "dl.foot": "Au premier lancement, l'application te demande l'adresse de ton serveur Sklubot. Elle te prévient quand une nouvelle version est disponible.",

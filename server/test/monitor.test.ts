@@ -72,6 +72,38 @@ test("the detail is for the owner only", async () => {
   rmSync(statusFile);
 });
 
+// D-12 (docs/release/RECETTE.md): a production server that has NEVER been backed up must not look healthy. Backups are
+// expected in production (NODE_ENV=production, as in Dockerfile.production) unless BACKUP_EXPECTED=0, or anywhere with
+// BACKUP_EXPECTED=1. A new install gets 26 h (the backup age limit) after its first account before it counts.
+test("no backup at all: degraded in production once the install is older than a day, not counted otherwise", async () => {
+  const { q } = await import("../src/db.js");
+  const health = async () => { resetHealthCache(); return (await call("none", "GET", "/health")); };
+  const keep = { NODE_ENV: process.env.NODE_ENV, BACKUP_EXPECTED: process.env.BACKUP_EXPECTED };
+  try {
+    rmSync(statusFile, { force: true });
+    delete process.env.NODE_ENV; delete process.env.BACKUP_EXPECTED;
+    assert.deepEqual(state((await health()).json), { ok: true, status: "ok", code: "ok" }, "outside production: not counted (backups may live elsewhere)");
+    process.env.NODE_ENV = "production";
+    assert.deepEqual(state((await health()).json), { ok: true, status: "ok", code: "ok" }, "a new install has a day to make its first backup");
+    resetHealthCache();
+    assert.equal((await call("a", "GET", "/health/deep")).json.checks.backup.code, "no_backup_yet");
+    q.run("UPDATE users SET created_at = ?", Date.now() - 30 * 3_600_000);
+    const r = await health();
+    assert.equal(r.status, 200, "degraded stays HTTP 200: Docker's healthcheck only fails on down");
+    assert.deepEqual(state(r.json), { ok: true, status: "degraded", code: "no_backup" });
+    process.env.BACKUP_EXPECTED = "0";
+    assert.deepEqual(state((await health()).json), { ok: true, status: "ok", code: "ok" }, "BACKUP_EXPECTED=0: backups are made elsewhere");
+    delete process.env.NODE_ENV; process.env.BACKUP_EXPECTED = "1";
+    assert.deepEqual(state((await health()).json), { ok: true, status: "degraded", code: "no_backup" }, "BACKUP_EXPECTED=1 outside production");
+    writeFileSync(statusFile, JSON.stringify({ at: Date.now() - 3_600_000, ok: true }));
+    assert.deepEqual(state((await health()).json), { ok: true, status: "ok", code: "ok" }, "a recent backup: ok");
+  } finally {
+    rmSync(statusFile, { force: true });
+    for (const [k, v] of Object.entries(keep)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    resetHealthCache();
+  }
+});
+
 test("Docker reachability: a proxy that answers OK, one that is down", async () => {
   const srv = createServer((req, res) => { res.end(req.url === "/_ping" ? "OK" : "no"); });
   await new Promise<void>((r) => srv.listen(0, "127.0.0.1", () => r()));

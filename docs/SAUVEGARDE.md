@@ -74,7 +74,8 @@ Réglages (variables d'environnement ou `.env`) :
 | `SKLUBOT_BACKUP_KEEP_WEEKLY` | 4 | en plus, la plus récente de chacune des N semaines précédentes |
 | `SKLUBOT_BACKUP_REMOTE` | (vide) | copie hors du serveur : `rclone:<remote>:<chemin>` ou `rsync:<user@hôte:/chemin>` |
 | `SKLUBOT_BACKUP_AGE_RECIPIENT` / `SKLUBOT_BACKUP_PASSPHRASE_FILE` | (vide) | chiffrement des secrets (ci-dessus) |
-| `SKLUBOT_DATA_VOLUME` | `sklubot_data` | volume des données |
+| `SKLUBOT_DATA_VOLUME` | `sklubot_data` | volume des données (le même pour `restore.sh`) |
+| `SKLUBOT_HOME_PREFIX` | `sklubot-home-` | début du nom des volumes des ordinateurs (le même pour `restore.sh`) |
 | `SKLUBOT_APP_IMAGE` | image du conteneur Sklubot | image utilisée pour la copie (contient Node) |
 
 Options : `--keep-daily N`, `--keep-weekly N`, `--remote CIBLE`, `--no-homes` (sans les ordinateurs).
@@ -87,6 +88,11 @@ copie distante se règle chez elle (cycle de vie du bucket, ou un `rclone delete
 
 Chaque sauvegarde écrit aussi son résultat dans le volume (`backup-status.json`) : `/api/health` passe en
 « degraded » (`backup_old`) si la dernière sauvegarde réussie a plus de 26 h, ou (`backup_failed`) si elle a échoué.
+**Aucune sauvegarde du tout** : en production (`NODE_ENV=production`, le cas de l'image Docker), `/api/health` passe en
+« degraded » (`no_backup`) dès que l'installation a plus de 26 h (comptées depuis le premier compte) ; avant, le détail
+dit `no_backup_yet`. Si tes sauvegardes se font ailleurs (copie du disque par l'hébergeur…), mets `BACKUP_EXPECTED=0` ;
+`BACKUP_EXPECTED=1` l'exige aussi hors production. « degraded » garde le code HTTP 200 : le contrôle de santé de Docker
+ne relance pas le conteneur, mais un moniteur qui lit le champ `status` te prévient.
 
 **Automatique, chaque nuit** (`crontab -e` en root sur le VPS) :
 ```
@@ -120,7 +126,15 @@ devant pas rester sur le serveur, l'exercice hebdomadaire se fait à la main, ou
 ```bash
 bash deploy/restore.sh /opt/sklubot-sauvegardes/sklubot-sauvegarde-….tar
 ```
-Vérifie les empreintes, puis remplace toutes les données actuelles (le script demande de taper `OUI`) et relance
+Vérifie les empreintes, puis **montre la liste de ce qu'il va remplacer** et demande de taper `OUI` (sans terminal :
+`SKLUBOT_RESTORE_YES=OUI`). Il ne touche qu'aux volumes de **cette** installation : le volume de données
+(`SKLUBOT_DATA_VOLUME`) et les ordinateurs **présents dans l'archive** (noms en `SKLUBOT_HOME_PREFIX`, sinon il refuse).
+Les autres volumes de la machine (un autre Sklubot, d'autres logiciels) ne sont ni lus ni effacés ; les ordinateurs de
+cette installation absents de l'archive sont laissés tels quels. **Rien n'est effacé** : avant de remplacer, l'ancien
+contenu est copié dans des volumes `avant-restauration-<date>-<nom>` (s'il manque de place pour cette copie, rien n'est
+remplacé). Quand tout marche, efface-les avec la commande que le script affiche (`docker volume rm …`). Pour revenir à
+l'ancien contenu d'un volume : `docker run --rm -v avant-restauration-<date>-<nom>:/de:ro -v <nom>:/vers <image de Sklubot>
+sh -c 'find /vers -mindepth 1 -delete && cp -a /de/. /vers/'` (Sklubot arrêté). Le script relance ensuite
 Sklubot (VPS). Remets ensuite le `SKLUBOT_SESSION_SECRET` de la sauvegarde dans `.env` (le script affiche la commande pour
 relire les secrets chiffrés : `tar xOf <archive> ./secrets.env.age | age -d -i <clé>`). Les archives de l'ancien format
 (base dans `data.tar.gz`) se restaurent aussi.

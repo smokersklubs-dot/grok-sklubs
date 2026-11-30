@@ -2716,6 +2716,7 @@ export const zh: PartialDict = {
   "dl.file.appimage": "AppImage",
   "dl.file.deb": ".deb 安装包",
   "dl.file.apk": "应用（.apk）",
+  "dl.apk.legacy": "旧版「Android 网页应用」：在窗口中显示 Sklubot，没有语音输入，也没有语音通话。新的 Android 应用尚未发布；Sklubot 也可以在手机浏览器中使用。",
   "dl.releases": "在 GitHub 下载",
   "dl.allVersions": "所有版本",
   "dl.foot": "首次启动时，应用会询问你的 Sklubot 服务器地址。有新版本时会提醒你。",

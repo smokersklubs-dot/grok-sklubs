@@ -8,7 +8,7 @@ import { useStore, type AppSection, type Theme } from "../store";
 import type { AuditEntry, CheckinSettings, ComputerState, DeskTestRun, Locale, Policy, SharedPage, SubscriptionUsage, UsageSummary } from "../types";
 import { ENGINE_BRAND, ENGINE_TOOL } from "../lib/engines";
 import { clockTime, compactNumber, dateTime, dayLabel, initials, money, relTime, shortDate, toolWords } from "../lib/format";
-import { connectorError } from "../lib/connectorError";
+import { connectorError } from "../lib/connectorError"; import { DOWNLOAD_PATH } from "../lib/platform";
 import { BotAvatar } from "./Avatar";
 import { Icon, type IconName } from "./Icon";
 import { ConfirmButton, CopyButton, Empty, ErrorNote, IconButton, Loading, Toggle, useDialogFocus, useEscape, useTick } from "./ui";
@@ -110,7 +110,7 @@ function GeneralSection() {
                 <span className="list-row-title">{t("general.phone.android")}</span>
                 <span className="list-row-sub">{t("general.phone.androidHint")}</span>
               </div>
-              <a className="btn btn-small" href="/download/sklubot.apk" download="sklubot.apk">{t("general.phone.androidGet")}</a>
+              <a className="btn btn-small" href={DOWNLOAD_PATH}>{t("general.phone.androidGet")}</a>
             </li>
             <li className="list-row is-card">
               <div className="list-row-text">

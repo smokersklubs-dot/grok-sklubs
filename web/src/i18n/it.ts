@@ -2733,6 +2733,7 @@ export const it: PartialDict = {
   "dl.file.appimage": "AppImage",
   "dl.file.deb": "Pacchetto .deb",
   "dl.file.apk": "App (.apk)",
+  "dl.apk.legacy": "Vecchia «app web Android»: mostra Sklubot in una finestra, senza dettatura né chiamate vocali. La nuova app Android non è ancora pubblicata; Sklubot funziona anche nel browser del telefono.",
   "dl.releases": "Scarica da GitHub",
   "dl.allVersions": "Tutte le versioni",
   "dl.foot": "Al primo avvio l'app chiede l'indirizzo del tuo server Sklubot. Ti avvisa quando è disponibile una nuova versione.",

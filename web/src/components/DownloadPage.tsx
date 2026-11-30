@@ -141,6 +141,7 @@ export default function DownloadPage() {
                 </div>
                 {mine && <p className="dlp-meta">{mine.name} · {mine.version ? t("lp.dl.meta", { v: mine.version, mb: mbOf(mine.size) }) : t("lp.dl.size", { mb: mbOf(mine.size) })}</p>}
                 {!mine && data !== undefined && os && <p className="dlp-meta">{t("dl.noFile", { os: osName })}</p>}
+                {mine && os === "android" && data?.android?.legacy && <p className="dlp-meta">{t("dl.apk.legacy")}</p>}
                 {mine && <p className="dlp-meta">{t("dl.onlineHint")}</p>}
               </div>
             )}
@@ -163,6 +164,7 @@ export default function DownloadPage() {
                     {s.os === os && <span className="lp-chip">{t("dl.yours")}</span>}
                   </div>
                   <p className="lp-app-text">{t(s.hint)}</p>
+                  {s.os === "android" && data?.android?.legacy && <p className="lp-app-text">{t("dl.apk.legacy")}</p>}
                   <div className="dlp-files">{files(s.os)}</div>
                 </li>
               ))}

@@ -5,19 +5,16 @@
 #   2. données synthétiques (scripts/release/drill-data.mjs) : 3 comptes, 9 bots, messages, souvenirs, compétences,
 #      fichiers envoyés, coffre, 2 pages publiques ; plus 2 « ordinateurs de bot » (volumes relq-home-*) remplis ;
 #   3. sauvegarde avec deploy/backup.sh tel quel, serveur EN MARCHE (secrets chiffrés pour une clé age jetable) ;
-#   4. perte simulée (serveur arrêté), puis restauration dans une installation VIDE avec deploy/restore.sh — une copie
-#      dont seuls les NOMS de volumes sont changés (voir plus bas, « pourquoi une copie ») ;
+#   4. perte simulée (serveur arrêté), puis restauration dans une installation VIDE avec deploy/restore.sh TEL QUEL,
+#      réglé sur les noms de l'essai (SKLUBOT_DATA_VOLUME, SKLUBOT_HOME_PREFIX, comme backup.sh) ;
 #   5. démarrage du code actuel sur les données restaurées avec le SESSION_SECRET relu dans l'archive, et contrôles :
 #      nombre de lignes de chaque table, empreinte de chaque fichier, connexion de chaque compte (et refus d'un mauvais
 #      mot de passe), pages publiques, valeurs du coffre déchiffrées, ordinateurs des bots identiques ;
-#   6. essais négatifs : archive abîmée (un octet changé) refusée sans rien toucher ; mauvaise clé age refusée.
+#   6. essais négatifs : archive abîmée (un octet changé) refusée sans rien toucher ; mauvaise clé age refusée ;
+#   7. restauration PAR-DESSUS une installation en place : l'ancien contenu est gardé de côté (volumes
+#      « avant-restauration-… »), identique à ce qu'il était ; les volumes sklubot-home-* de la machine ne bougent pas.
 # Tout est créé sous RELQ_WORK (dossier jetable) et effacé à la fin (sauf le rapport). Ne touche à AUCUN volume
 # « sklubot_data » ni « sklubot-home-* » : seulement relq_* et relq-home-*.
-#
-# Pourquoi une copie de deploy/restore.sh : le script réel a ses noms en dur (volume « sklubot_data », préfixe
-# « sklubot-home- », conteneurs « sklubot-bot_ ») et EFFACE tous les volumes sklubot-home-* de la machine. Sur une
-# machine partagée (celle de l'essai), il effacerait des données qui ne sont pas les siennes. La copie remplace ces
-# trois noms et rien d'autre (sed ci-dessous) ; tout le reste du script tourne tel quel.
 #
 # Utilisation : scripts/release/restore-drill-local.sh [commit]    (HEAD par défaut)
 # Réglages : RELQ_WORK (dossier de travail), RELQ_PORT (18787), RELQ_TOOL_IMAGE (image avec Node, par défaut
@@ -37,7 +34,7 @@ ms() { date +%s%3N; }
 
 cleanup() {
   [ -n "$SRV_PID" ] && kill "$SRV_PID" 2>/dev/null || true
-  for v in relq_src_data relq_dst_data relq_neg_data $(docker volume ls -q --filter name=^relq-home-); do docker volume rm -f "$v" >/dev/null 2>&1 || true; done
+  for v in relq_src_data relq_dst_data relq_neg_data $(docker volume ls -q --filter name=^relq-home-) $(docker volume ls -q --filter 'name=^avant-restauration-.*-relq'); do docker volume rm -f "$v" >/dev/null 2>&1 || true; done
   # Les fichiers écrits par les conteneurs (root) : effacés par un conteneur, puis le dossier.
   docker run --rm -v "$W":/w "$TOOL" sh -c 'rm -rf /w/src /w/dst /w/neg /w/backups /w/code /w/deploy /w/tmp*' >/dev/null 2>&1 || true
   find "$W" -mindepth 1 -maxdepth 1 ! -name 'rapport.txt' ! -name '*.json' -exec rm -rf {} + 2>/dev/null || true
@@ -104,16 +101,17 @@ grep -q '"ok":true' "$W/src/backup-status.json" && say "  backup-status.json : o
 stop_server
 
 # ── 4. Perte simulée, restauration dans une installation vide ────────────────────────────────────────────────────
-mkdir -p "$W/deploy"
-sed -e 's/sklubot_data/relq_dst_data/g' -e 's/\^sklubot-home-/^relq-home-/g' -e 's/name=\^sklubot-bot_/name=^relq-nothing-bot_/g' \
-  "$ROOT/deploy/restore.sh" > "$W/deploy/restore.sh"
-diff <(sed 's/sklubot_data/X/g;s/\^sklubot-home-/X/g;s/name=\^sklubot-bot_/X/g' "$ROOT/deploy/restore.sh") \
-     <(sed 's/relq_dst_data/X/g;s/\^relq-home-/X/g;s/name=\^relq-nothing-bot_/X/g' "$W/deploy/restore.sh") >/dev/null \
-  && say "Copie de deploy/restore.sh : seuls les noms de volumes changent (vérifié par diff)"
+# deploy/restore.sh tel quel, réglé comme backup.sh sur les noms de l'essai (aucune copie modifiée du script).
+restore() { # $1 volume de données, $2 archive
+  SKLUBOT_ENV_FILE="$W/app.env" SKLUBOT_DATA_VOLUME="$1" SKLUBOT_HOME_PREFIX=relq-home- SKLUBOT_TOOL_IMAGE="$TOOL" \
+    SKLUBOT_APP_IMAGE="$TOOL" SKLUBOT_RESTORE_YES=OUI bash "$ROOT/deploy/restore.sh" "$2"
+}
+MACHINE_HOMES="$(docker volume ls -q --filter name=^sklubot-home- | sort | sha256sum | cut -c1-16) ($(docker volume ls -q --filter name=^sklubot-home- | wc -l) volumes)"
+say "Script : deploy/restore.sh tel quel (SKLUBOT_DATA_VOLUME=relq_dst_data, SKLUBOT_HOME_PREFIX=relq-home-)"
 for v in "${!HOMES[@]}"; do docker volume rm -f "$v" >/dev/null; done   # perte des ordinateurs aussi
 bind_volume relq_dst_data "$W/dst"
 t2=$(ms)
-SKLUBOT_RESTORE_YES=OUI SKLUBOT_TOOL_IMAGE="$TOOL" bash "$W/deploy/restore.sh" "$ARCH" >"$W/restore.log" 2>&1 || { cat "$W/restore.log" >&2; exit 1; }
+restore relq_dst_data "$ARCH" >"$W/restore.log" 2>&1 || { cat "$W/restore.log" >&2; exit 1; }
 t3=$(ms)
 RSECRET="$(tar xOf "$ARCH" ./secrets.env.age | age -d -i "$W/cle-age.txt" | sed -n 's/^SESSION_SECRET=//p' | tail -n1)"
 [ "$RSECRET" = "$SECRET" ] && say "Secrets : SESSION_SECRET relu dans l'archive (age) = celui d'origine"
@@ -137,8 +135,7 @@ cp "$ARCH" "$W/abimee.tar"
 SIZE=$(stat -c %s "$W/abimee.tar"); OFF=$(( SIZE / 2 ))
 printf '\x00' | dd of="$W/abimee.tar" bs=1 seek="$OFF" conv=notrunc 2>/dev/null
 bind_volume relq_neg_data "$W/neg"; echo témoin > "$W/neg/temoin.txt"
-sed -e 's/relq_dst_data/relq_neg_data/g' "$W/deploy/restore.sh" > "$W/deploy/restore-neg.sh"
-if SKLUBOT_RESTORE_YES=OUI SKLUBOT_TOOL_IMAGE="$TOOL" bash "$W/deploy/restore-neg.sh" "$W/abimee.tar" >"$W/neg.log" 2>&1; then
+if restore relq_neg_data "$W/abimee.tar" >"$W/neg.log" 2>&1; then
   say "ÉCHEC : l'archive abîmée a été acceptée"
 else
   [ "$(cat "$W/neg/temoin.txt" 2>/dev/null)" = "témoin" ] && say "Archive abîmée (1 octet) : refusée, données en place intactes — « $(tail -n1 "$W/neg.log") »"
@@ -146,6 +143,22 @@ fi
 age-keygen -o "$W/autre-cle.txt" 2>/dev/null
 if tar xOf "$ARCH" ./secrets.env.age | age -d -i "$W/autre-cle.txt" >/dev/null 2>&1; then say "ÉCHEC : une autre clé age ouvre les secrets"
 else say "Mauvaise clé age : les secrets ne s'ouvrent pas (attendu)"; fi
+
+# ── 7. Restauration par-dessus une installation en place : l'ancien contenu est gardé de côté ───────────────────────
+before="$(home_hash relq_dst_data)"
+declare -A HB=(); for v in "${!HOMES[@]}"; do HB[$v]="$(home_hash "$v")"; done
+if restore relq_dst_data "$ARCH" >"$W/restore2.log" 2>&1; then
+  ok7=1
+  aside="$(docker volume ls -q --filter 'name=^avant-restauration-.*-relq_dst_data$' | head -n1)"
+  [ -n "$aside" ] && [ "$(home_hash "$aside")" = "$before" ] && say "Par-dessus une installation en place : ancien contenu des données gardé dans $aside, identique ($before)" || { ok7=0; say "ÉCART : ancien contenu des données non gardé ($aside)"; }
+  for v in "${!HOMES[@]}"; do
+    a="$(docker volume ls -q --filter "name=^avant-restauration-.*-$v\$" | head -n1)"
+    [ -n "$a" ] && [ "$(home_hash "$a")" = "${HB[$v]}" ] || { ok7=0; say "ÉCART : ancien contenu de $v non gardé"; }
+  done
+  [ "$ok7" = 1 ] && say "  ordinateurs : ${#HOMES[@]}/${#HOMES[@]} anciens contenus gardés de côté, identiques ; message : « $(tail -n1 "$W/restore2.log") »"
+else say "ÉCHEC : restauration par-dessus une installation en place — $(tail -n3 "$W/restore2.log" | tr '\n' ' ')"; fi
+NOW_HOMES="$(docker volume ls -q --filter name=^sklubot-home- | sort | sha256sum | cut -c1-16) ($(docker volume ls -q --filter name=^sklubot-home- | wc -l) volumes)"
+[ "$NOW_HOMES" = "$MACHINE_HOMES" ] && say "Volumes sklubot-home-* de la machine (autres travaux) : inchangés, $NOW_HOMES" || say "ÉCART : volumes sklubot-home-* de la machine changés : $MACHINE_HOMES → $NOW_HOMES"
 
 say "RPO (perte possible) : celle de l'intervalle entre deux sauvegardes — 24 h avec la tâche cron conseillée (docs/SAUVEGARDE.md) ;"
 say "  /api/health ne signale « backup_old » qu'après 26 h."

@@ -47,6 +47,7 @@ import { voiceUpgrade } from "./voice/session.js";
 import { turnstileKeys } from "./publicsignup.js";
 import { appCsp, inlineScriptHashes, limitBodies, openSetupProblem, securityHeaders } from "./hardening.js";
 import { pagesHostGuard, pagesOrigin, pagesOriginProblem } from "./pagesorigin.js";
+import { apkRedirect } from "./apkdownload.js";
 
 // The Sentinelle's error counter (sentinel/signals.ts): from here on, every console.error line counts.
 installErrorCounter();
@@ -72,6 +73,8 @@ app.route("/", site);
 // In production the server also serves the built web app; unknown paths fall back to its index page.
 if (builtIndex) {
   const index = builtIndex;
+  // The older « appli web Android » link leads to the native app as soon as a release carries it (apkdownload.ts).
+  app.get("/download/sklubot.apk", apkRedirect());
   // Phones only offer to install the Android app when the file is announced as one.
   app.use("/download/*", async (c, next) => { await next(); if (c.req.path.endsWith(".apk")) c.header("content-type", "application/vnd.android.package-archive"); });
   // Video captions (web/public/media/*.vtt, the landing and download pages): a <track> needs text/vtt (nosniff is on).
