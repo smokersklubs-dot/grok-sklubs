@@ -87,7 +87,7 @@ export function useComposerMentions(bot: Bot, draft: string, area: RefObject<HTM
     {open && <div id={listId} className="skill-picker mention-picker" role="listbox" aria-label={t("mention.title")}>
       {matches.map((c, i) => <button type="button" key={c.id} role="option" id={listId + i} aria-selected={i === active}
         className={"skill-picker-item" + (i === active ? " is-active" : "")} ref={i === active ? current : undefined}
-        onMouseDown={e => e.preventDefault()} onMouseEnter={() => setActive(i)} onClick={c.pick}>
+        onMouseDown={e => e.preventDefault()} onMouseMove={(e) => { if (e.movementX || e.movementY) setActive(i); }} onClick={c.pick}>
         <Icon name={c.icon} size={16} /><strong>{c.label}</strong><small>{c.detail}</small>
       </button>)}
     </div>}

@@ -185,6 +185,10 @@ test("a draft survives a reload and goes once sent; « / » lists the built-in c
   await page.waitForFunction(() => !!document.querySelector(".transcript [data-seq]"));
   await page.waitForTimeout(300);
   assert.equal(await page.locator("textarea.composer-input").inputValue(), "", "cleared: nothing comes back");
+  // The pointer rests where the list will open (as after a click just above the box): a list appearing under a still
+  // pointer must not take the highlight from the first item — only a pointer that really moves does.
+  const boxAt = await page.locator("textarea.composer-input").boundingBox();
+  await page.mouse.move(boxAt.x + 40, boxAt.y - 30);
   await page.locator("textarea.composer-input").fill("/");
   const list = page.locator(".slash-picker");
   await list.waitFor();

@@ -77,7 +77,7 @@ export function useSlashCommands(bot: Bot, draft: string, put: (text: string) =>
       {matches.length === 0 && !builtins.length && <div className="skill-picker-empty">{t(list?.length ? "slash.none" : "slash.empty")}</div>}
       {matches.map((c, i) => (
         <button key={c.name} ref={i === at ? current : undefined} type="button" role="option" aria-selected={i === at} className={`skill-picker-item ${i === at ? "is-active" : ""}`}
-          onMouseEnter={() => setActive(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => put(c.text)}>
+          onMouseMove={(e) => { if (e.movementX || e.movementY) setActive(i); }} onMouseDown={(e) => e.preventDefault()} onClick={() => put(c.text)}>
           <span className="skill-picker-name">/{c.name}</span>
           <span className="skill-picker-desc">{c.text}</span>
         </button>
@@ -85,13 +85,13 @@ export function useSlashCommands(bot: Bot, draft: string, put: (text: string) =>
       {builtins.length > 0 && <div className="skill-picker-head slash-builtin-head"><Icon name="command" size={13} /> {t("slashb.title")}</div>}
       {builtins.map((b, j) => { const i = matches.length + j; return (
         <button key={b.name} ref={i === at ? current : undefined} type="button" role="option" aria-selected={i === at} className={`skill-picker-item slash-builtin ${i === at ? "is-active" : ""}`}
-          onMouseEnter={() => setActive(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => pickBuiltin(b)}>
+          onMouseMove={(e) => { if (e.movementX || e.movementY) setActive(i); }} onMouseDown={(e) => e.preventDefault()} onClick={() => pickBuiltin(b)}>
           <span className="skill-picker-name">/{b.name}</span>
           <span className="skill-picker-desc">{t(b.hint)}</span>
         </button>
       ); })}
       <button ref={at === items.length - 1 ? current : undefined} type="button" role="option" aria-selected={at === items.length - 1} className={`skill-picker-item slash-manage ${at === items.length - 1 ? "is-active" : ""}`}
-        onMouseEnter={() => setActive(items.length - 1)} onMouseDown={(e) => e.preventDefault()} onClick={items[items.length - 1].pick}>
+        onMouseMove={(e) => { if (e.movementX || e.movementY) setActive(items.length - 1); }} onMouseDown={(e) => e.preventDefault()} onClick={items[items.length - 1].pick}>
         <Icon name="settings" size={13} /> {t("slash.manage")}
       </button>
     </div>
