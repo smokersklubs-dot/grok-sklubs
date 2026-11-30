@@ -3,7 +3,8 @@
 //   SKLUBOT_REQUIRE_BROWSER=1  Playwright and its Chromium are installed (the "browser" computer kind, page checks)
 //   SKLUBOT_REQUIRE_DOCKER=1   Docker runs, with the bots' computer image (npm run computer:build) and the server image
 //   SKLUBOT_REQUIRE_TOOLS=1    age, gpg, ffmpeg, python3 are installed
-// Left out on purpose (opt-in, never required): SKLUBOT_A11Y_IMAGE (app-tree.test.ts, a long live AT-SPI run).
+// SKLUBOT_A11Y_IMAGE (app-tree.test.ts, live AT-SPI run on Mousepad) names the desktop image; with SKLUBOT_REQUIRE_DOCKER=1
+// it is required too (CI passes the image it built, sklubot-desktop).
 //
 //   { skip: mustRun("docker", !dockerUp && "Docker is not running") }
 //

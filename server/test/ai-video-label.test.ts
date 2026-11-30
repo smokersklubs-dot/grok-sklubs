@@ -20,11 +20,17 @@ const { AI_SOURCE_TYPE } = await import("../src/aimedia.js");
 
 const dir = mkdtempSync(path.join(tmpdir(), "aivideo-clip-"));
 let clip: Buffer | null = null;
+// Only "ffmpeg is not installed" (ENOENT) may turn the playback test into a skip. Any other failure (ffmpeg present but
+// the clip cannot be made) is kept and makes that test fail with ffmpeg's own message, never a silent skip.
+let clipError: Error | null = null;
 try {
   const out = path.join(dir, "c.mp4");
-  execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=12:duration=1", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-y", out]);
+  execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=12:duration=1", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-y", out], { stdio: ["ignore", "pipe", "pipe"] });
   clip = readFileSync(out);
-} catch { clip = null; }
+} catch (e) {
+  const err = e as NodeJS.ErrnoException & { stderr?: Buffer };
+  if (err.code !== "ENOENT") clipError = new Error(`ffmpeg is installed but could not make the test clip: ${err.stderr?.toString().trim() || err.message}`);
+}
 
 /** A tiny hand-made MP4 (ftyp + free) when ffmpeg is absent: enough for the box logic. */
 function box(type: string, body: Buffer) { const h = Buffer.alloc(8); h.writeUInt32BE(8 + body.length); h.write(type, 4, "latin1"); return Buffer.concat([h, body]); }
@@ -44,7 +50,8 @@ test("an MP4 gets one XMP box with the IPTC trainedAlgorithmicMedia type, append
   assert.ok(labelAiVideo(out, "video/mp4").equals(out), "a second pass adds nothing");
 });
 
-test("the labelled MP4 still plays (ffprobe reads its video stream and duration)", { skip: mustRun("tools", !clip && "ffmpeg not installed") }, () => {
+test("the labelled MP4 still plays (ffprobe reads its video stream and duration)", { skip: mustRun("tools", !clip && !clipError && "ffmpeg not installed") }, () => {
+  if (clipError) throw clipError;
   const file = path.join(dir, "l.mp4");
   writeFileSync(file, labelAiVideo(clip!, "video/mp4"));
   const probe = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_type:format=duration", "-of", "json", file]).toString();

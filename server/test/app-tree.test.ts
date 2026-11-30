@@ -132,7 +132,9 @@ test("the helper is valid Python", { skip: mustRun("tools", spawnSync("python3",
 // ── Live: a real GTK app in the desktop image ─────────────────────────────────────────────────────────────────────
 const IMAGE = process.env.SKLUBOT_A11Y_IMAGE;
 const docker = (args: string[], input?: string) => spawnSync("docker", args, { input, encoding: "utf8", timeout: 60_000 });
-test("live: Mousepad in the desktop image is read and used by reference through AT-SPI", { skip: !IMAGE && "set SKLUBOT_A11Y_IMAGE to a desktop image built from docker/desktop", timeout: 120_000 }, async () => {
+// CI sets SKLUBOT_A11Y_IMAGE=sklubot-desktop (the image `npm run computer:build` just made) with SKLUBOT_REQUIRE_DOCKER=1:
+// there, a missing image name is a failure, not a skip.
+test("live: Mousepad in the desktop image is read and used by reference through AT-SPI", { skip: mustRun("docker", !IMAGE && "set SKLUBOT_A11Y_IMAGE to a desktop image built from docker/desktop"), timeout: 120_000 }, async () => {
   const name = `sklubot-apptree-${process.pid}`;
   assert.equal(docker(["run", "-d", "--name", name, IMAGE!]).status, 0);
   try {

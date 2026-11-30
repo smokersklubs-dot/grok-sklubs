@@ -1,7 +1,7 @@
 # Checks every push and pull request: types, the server's tests (with the bots' Linux computer image, so the
 # container tests run too), the web build and its browser tests, and the mobile app's tests. A red run must block merging
-# into main (Settings → Branches → branch protection on main → "Require status checks": ci / server, ci / mobile,
-# ci / web-browser). What CI does not cover (real services, real phones): docs/RECETTE.md.
+# into main (Settings → Branches → branch protection on main → "Require status checks": server, mobile,
+# web-browser; not set on 2026-11-30, exact steps: docs/DEPLOIEMENT.md). What CI does not cover: docs/RECETTE.md.
 name: ci
 
 on:
@@ -74,12 +74,14 @@ jobs:
           docker run --rm --network none --entrypoint cat sklubot-server /app/build-info.json | grep -q '"commit":"${{ github.sha }}"'
           age --version
       # Every prerequisite above is required: a test that would skip for want of one fails instead
-      # (server/test/require-env.ts). Only SKLUBOT_A11Y_IMAGE (app-tree.test.ts, live AT-SPI run) stays opt-in.
+      # (server/test/require-env.ts). SKLUBOT_A11Y_IMAGE: the live AT-SPI test (app-tree.test.ts, Mousepad read and used
+      # through the accessibility bus) runs in the image built above ("sklubot-desktop", npm run computer:build).
       - name: Server tests
         env:
           SKLUBOT_REQUIRE_BROWSER: '1'
           SKLUBOT_REQUIRE_DOCKER: '1'
           SKLUBOT_REQUIRE_TOOLS: '1'
+          SKLUBOT_A11Y_IMAGE: sklubot-desktop
         run: npm run test -w server
 
   # The whole dev gallery in Chromium at 4 widths (no page wider than the screen, every end reachable) and the

@@ -5,16 +5,31 @@
 # A screenshot at every step; screenshots, logcat and the tested APK are uploaded as artifacts.
 #
 # The tested APK is signed with the debug key (mobile/plugins/withReleaseSigning.js falls back to it when
-# mobile/keystore.properties is absent — the real key never reaches CI). It is for checking, not for distribution.
+# mobile/keystore.properties is absent). It is for checking, not for distribution.
+#
+# Release build (job "release", only on a tag "android-vX.Y.Z" or a manual run with "release" ticked): after the
+# emulator test passes, builds the APK "complet" and the AAB "store" signed with the owner's release key, read from the
+# repository secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+# (docs/DEPLOIEMENT.md, "Publier l'appli Android depuis GitHub"). Without them the job FAILS with an error naming the
+# missing secrets: it never falls back to the debug key and never skips silently.
 name: android
 
 on:
   push:
     branches: [main, 'claude/**']
+    # Path filters are not evaluated for tag pushes, so a tag android-v* always runs:
+    # https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#onpushpull_requestpull_request_targetpathspaths-ignore
+    tags: ['android-v*']
     paths: ['mobile/**', 'server/**', '.github/workflows/android.yml']
   pull_request:
     paths: ['mobile/**', 'server/**', '.github/workflows/android.yml']
   workflow_dispatch:
+    # https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#onworkflow_dispatchinputs
+    inputs:
+      release:
+        description: "Also build the signed release APK and AAB (needs the ANDROID_KEY* secrets)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -198,3 +213,109 @@ jobs:
           path: mobile/e2e-out/sklubot-complet-test.apk
           if-no-files-found: ignore
           retention-days: 14
+
+  # Signed release build. Runs only on a tag android-v* or a manual run with "release" ticked, after the emulator test.
+  release:
+    needs: emulator
+    if: ${{ startsWith(github.ref, 'refs/tags/android-v') || inputs.release }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      # Loud failure, never a skip: a release run without the key must not look green.
+      - name: Release key secrets are set
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=""
+          for v in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            [ -n "${!v}" ] || missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Release build asked but these repository secrets are not set:$missing (docs/DEPLOIEMENT.md, Publier l'appli Android depuis GitHub)"
+            exit 1
+          fi
+
+      - name: The tag matches VERSION in mobile/app.config.ts
+        if: startsWith(github.ref, 'refs/tags/android-v')
+        run: |
+          want="${GITHUB_REF_NAME#android-v}"
+          grep -q "^const VERSION = \"$want\";" mobile/app.config.ts || { echo "::error::Tag $GITHUB_REF_NAME but mobile/app.config.ts has $(grep '^const VERSION =' mobile/app.config.ts)"; exit 1; }
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Mobile dependencies
+        working-directory: mobile
+        run: npm ci
+
+      # The keystore is stored base64-encoded in a secret:
+      # https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions#storing-base64-binary-blobs-as-secrets
+      # mobile/keystore.properties is the file mobile/plugins/withReleaseSigning.js reads (format: mobile/README.md).
+      - name: Release key (temporary files, removed at the end)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/sklubot-release.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/sklubot-release.jks"
+            echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
+            echo "keyAlias=$ANDROID_KEY_ALIAS"
+            echo "keyPassword=$ANDROID_KEY_PASSWORD"
+          } > mobile/keystore.properties
+
+      - name: Build the signed APK (complet) and AAB (store)
+        working-directory: mobile
+        run: |
+          mkdir -p release-out
+          npx expo prebuild -p android --clean --no-install
+          (cd android && ./gradlew :app:assembleRelease --no-daemon --stacktrace)
+          cp android/app/build/outputs/apk/release/app-release.apk release-out/sklubot-complet.apk
+          SKLUBOT_VARIANT=store npx expo prebuild -p android --clean --no-install
+          (cd android && ./gradlew :app:bundleRelease --no-daemon --stacktrace)
+          cp android/app/build/outputs/bundle/release/app-release.aab release-out/sklubot-store.aab
+          ls -la release-out
+
+      # Signed with the release key, not the debug key the build falls back to without keystore.properties.
+      - name: Check the signatures
+        working-directory: mobile/release-out
+        run: |
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
+          "$BT/apksigner" verify --verbose --print-certs sklubot-complet.apk | tee apksigner.txt
+          grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" apksigner.txt || { echo "::error::APK: signature v2 absente"; exit 1; }
+          if grep -q "CN=Android Debug" apksigner.txt; then echo "::error::APK signé avec la clé de débogage"; exit 1; fi
+          # An AAB is signed with JAR signing; jarsigner ships with the JDK (https://docs.oracle.com/en/java/javase/17/docs/specs/man/jarsigner.html).
+          jarsigner -verify -verbose -certs sklubot-store.aab > jarsigner.txt
+          grep -q "jar verified" jarsigner.txt || { tail -n 20 jarsigner.txt; echo "::error::AAB non signé"; exit 1; }
+          if grep -q "CN=Android Debug" jarsigner.txt; then echo "::error::AAB signé avec la clé de débogage"; exit 1; fi
+          sha256sum sklubot-complet.apk sklubot-store.aab | tee SHA256SUMS.txt
+
+      - name: Remove the release key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sklubot-release.jks" mobile/keystore.properties
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-release
+          path: |
+            mobile/release-out/sklubot-complet.apk
+            mobile/release-out/sklubot-store.aab
+            mobile/release-out/SHA256SUMS.txt
+            mobile/release-out/apksigner.txt
+          if-no-files-found: error
+          retention-days: 30

@@ -82,9 +82,10 @@ rouge.** Vérifie sur la page *Actions* du dépôt que le dernier passage sur le
 
 **Aucun test ne peut « sauter » en silence dans la CI** : quand un outil manque (Chromium, Docker, l'image de
 l'ordinateur des bots, age…), le test échoue au lieu de passer pour vrai (`SKLUBOT_REQUIRE_BROWSER`,
-`SKLUBOT_REQUIRE_BUILD`, `SKLUBOT_REQUIRE_DOCKER`, `SKLUBOT_REQUIRE_TOOLS`). Seule exception volontaire : l'essai long
-de lecture d'une appli de bureau par accessibilité (`SKLUBOT_A11Y_IMAGE`, `server/test/app-tree.test.ts`), à lancer à la
-main.
+`SKLUBOT_REQUIRE_BUILD`, `SKLUBOT_REQUIRE_DOCKER`, `SKLUBOT_REQUIRE_TOOLS`). L'essai réel de lecture d'une appli de
+bureau par accessibilité (Mousepad dans l'image de l'ordinateur des bots, `server/test/app-tree.test.ts`) tourne aussi
+dans `ci / server`, sur l'image construite juste avant (`SKLUBOT_A11Y_IMAGE=sklubot-desktop`). Sur ta machine, il ne
+tourne que si tu donnes ce nom d'image.
 
 Sur ta machine, les mêmes contrôles : `npm run typecheck`, `npm run check:size`, `npm run check:i18n`,
 `npm run check:docs`, `npm run build -w web`, `npm test -w web`, `npm test -w server`, `cd mobile && npm run qa`,
