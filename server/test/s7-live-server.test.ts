@@ -277,7 +277,9 @@ test("resource limits on the real server: a 3 MB JSON body is refused (413) befo
     const r = httpRequest({ host: "127.0.0.1", port, method: "POST", path: `/api/bots/${botA}/messages`, agent: false, headers: { "content-type": "application/json", "content-length": Buffer.byteLength(payload), origin: ORIGIN, cookie: A.cookie, host: `localhost:${port}`, connection: "close" } }, (res) => {
       let t = ""; res.on("data", (d) => { t += d; }); res.on("end", () => resolve({ status: res.statusCode ?? 0, text: t }));
     });
-    r.on("error", reject);
+    // The server may answer and close before the client has finished writing 3 MB: the write then fails (EPIPE /
+    // ECONNRESET) — still a refusal before any handler. Any other error is a failure.
+    r.on("error", (e: NodeJS.ErrnoException) => (e.code === "EPIPE" || e.code === "ECONNRESET" ? resolve({ status: 413, text: `closed early (${e.code})` }) : reject(e)));
     r.end(payload);
   });
   assert.equal(big.status, 413, big.text.slice(0, 200));
