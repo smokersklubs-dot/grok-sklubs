@@ -7,9 +7,10 @@ import { Gloss } from "./Gloss";
 import { Icon } from "./Icon";
 import { ErrorNote, IconButton, Loading, Modal } from "./ui";
 import "./Comfort7.css";
+import { ConversationActions } from "./ConversationActions"; // delete / archive / share one conversation (server convshare.ts)
 
 /** Server convs.ts Conversation. */
-export interface ConversationItem { generation: number; title: string; autoTitle: boolean; pinned: boolean; folder: string; model: string; automatic: boolean; messages: number; startedAt: number; lastAt: number; current: boolean }
+export interface ConversationItem { generation: number; title: string; autoTitle: boolean; pinned: boolean; folder: string; model: string; automatic: boolean; messages: number; startedAt: number; lastAt: number; current: boolean; archived?: boolean }
 type Filter = "all" | "mine" | "auto";
 
 /**
@@ -26,9 +27,10 @@ export function ConversationsModal({ bot, onClose }: { bot: Bot; onClose: () => 
   const [editing, setEditing] = useState<{ gen: number; title: string; folder: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [archived, setArchived] = useState(false); const [more, setMore] = useState<number | null>(null);
   const base = `/bots/${enc(bot.id)}/conversations`;
-  const load = () => api<{ conversations: ConversationItem[]; folders: string[] }>("GET", base).then((r) => { setList(r.conversations); setFolders(r.folders); }, (e) => { setError(errText(e)); setList([]); });
-  useEffect(() => { void load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [bot.id, bot.generation]);
+  const load = () => api<{ conversations: ConversationItem[]; folders: string[] }>("GET", archived ? `${base}?archived=1` : base).then((r) => { setList(r.conversations); setFolders(r.folders); }, (e) => { setError(errText(e)); setList([]); });
+  useEffect(() => { void load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [bot.id, bot.generation, archived]);
   const shown = useMemo(() => (list ?? [])
     .filter((c) => filter === "all" || (filter === "auto" ? c.automatic : !c.automatic))
     .filter((c) => folder === null || c.folder === folder)
@@ -57,6 +59,7 @@ export function ConversationsModal({ bot, onClose }: { bot: Bot; onClose: () => 
               <button key={f} type="button" role="radio" aria-checked={filter === f} className={`seg-btn${filter === f ? " is-on" : ""}`} onClick={() => setFilter(f)}>{t(`c7.conv.f.${f}`)}</button>
             ))}
           </div>
+          <label className="check-row convs-archived"><input type="checkbox" checked={archived} onChange={(e) => { setArchived(e.target.checked); setMore(null); }} /> <span>{t("convx.archived")}</span></label>
           <input className="input convs-search" type="search" value={needle} onChange={(e) => setNeedle(e.target.value)} placeholder={t("c7.conv.search")} aria-label={t("c7.conv.search")} />
         </div>
         <p className="muted small"><Gloss term="automatic" />{" · "}{t("c7.conv.hint")}</p>
@@ -92,6 +95,8 @@ export function ConversationsModal({ bot, onClose }: { bot: Bot; onClose: () => 
                   </button>
                   <IconButton icon="pin" label={t(c.pinned ? "c7.conv.unpin" : "c7.conv.pin")} className={c.pinned ? "is-on" : ""} onClick={() => void patch(c.generation, { pinned: !c.pinned })} />
                   <IconButton icon="edit" label={t("c7.conv.rename")} onClick={() => setEditing({ gen: c.generation, title: c.autoTitle ? "" : c.title, folder: c.folder })} />
+                  <IconButton icon="more" label={t("convx.more")} className={more === c.generation ? "is-on" : ""} onClick={() => setMore(more === c.generation ? null : c.generation)} />
+                  {more === c.generation && <ConversationActions bot={bot} generation={c.generation} current={c.current} archived={archived} onChanged={() => { setMore(null); void load(); }} />}
                 </>
               )}
             </li>

@@ -13,6 +13,8 @@ export interface ResearchBrief {
   window?: ResearchWindow;
   /** L87: free sources besides the web (Hacker News, Polymarket, Reddit and YouTube through Agent Reach). */
   extras?: ResearchExtra[];
+  /** « Ce qui monte en ce moment » (researchstories.ts trendScore): ranked by what people do with it per day. */
+  mode?: "trending";
 }
 export interface ResearchSource {
   url: string;
@@ -24,6 +26,9 @@ export interface ResearchSource {
   origin?: SourceName;
   /** Rank boost (relevance, freshness, engagement) used to order excerpts. */
   boost?: number;
+  /** A YouTube transcript, a Reddit thread's top comments were read (researchcommunity.ts). */
+  transcript?: boolean;
+  comments?: boolean;
 }
 export interface ResearchFinding {
   claim: string;
@@ -46,6 +51,8 @@ export interface ResearchSection {
   offTopic?: number;
   outOfWindow?: number;
   undated?: number;
+  /** R5: the sources grouped into stories (researchstories.ts), biggest first. */
+  stories?: { title: string; url: string; count: number; origins: string[] }[];
 }
 export function publicAddress(value: unknown) {
   try {
@@ -86,8 +93,9 @@ export function briefFrom(value: Partial<ResearchBrief>) {
     includeX: value.includeX === true,
     model: value.model === true,
     locale: isLocale(value.locale) ? value.locale : "fr",
-    window,
-    extras,
+    window: value.mode === "trending" && window === "any" ? "week" : window,
+    extras: value.mode === "trending" && !extras.length && !seeds.length ? (["hn", "reddit", "youtube"] as ResearchExtra[]) : extras,
+    ...(value.mode === "trending" ? { mode: "trending" as const } : {}),
   } satisfies ResearchBrief;
 }
 const compact = (value: string) => value.replace(/\s+/g, " ").trim();

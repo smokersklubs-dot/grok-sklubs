@@ -1,7 +1,7 @@
 import { fail } from "./routeinput.js";
 import { securitySettings } from "./securitysettings.js";
 import { rows, type ApprovalRecord } from "./store.js";
-import { checkSecondFactor, twoFactorOn } from "./twofactor.js"; import { consumeProof, hasPasskey } from "./passkeys.js";
+import { checkSecondFactor, twoFactorOn } from "./twofactor.js"; import { consumeProof, hasPasskey } from "./passkeys.js"; import { consumeEmailCode, emailFloorOn } from "./flooremail.js";
 import type { Card } from "./shared.js";
 
 /**
@@ -17,12 +17,16 @@ import type { Card } from "./shared.js";
  * L44 (25/11): a passkey also does (passkeys.ts): its answer, checked with user verification required — possession plus
  * PIN or biometrics, two factors on their own (W3C WebAuthn L3 §6.2.3, https://www.w3.org/TR/webauthn-3/#sctn-authenticator-uv) —
  * becomes a one-time proof "pk:…" bound to THIS approval, sent in place of the code.
+ * Platform item 2 (29/11): a 6-digit code sent by e-mail to the approver's own confirmed address, opt-in (flooremail.ts),
+ * sent as "em:123456"; bound to the same purpose, used once.
  */
 /** Whether this account can answer a floor card: a two-factor app or at least one passkey. */
-export const hasFloorFactor = (userId: string) => twoFactorOn(userId) || hasPasskey(userId);
+export const hasFloorFactor = (userId: string) => twoFactorOn(userId) || hasPasskey(userId) || emailFloorOn(userId);
 /** A two-factor code, or a passkey proof made for `purpose` ("floor:<approval id>", "floor-off"). Used once either way. */
 export const checkFloorFactor = (userId: string, code: unknown, purpose: string): boolean =>
-  String(code ?? "").startsWith("pk:") ? consumeProof(userId, purpose, code) : twoFactorOn(userId) && !!checkSecondFactor(userId, String(code ?? ""));
+  String(code ?? "").startsWith("pk:") ? consumeProof(userId, purpose, code)
+    : String(code ?? "").startsWith("em:") ? emailFloorOn(userId) && consumeEmailCode(userId, purpose, String(code).slice(3))
+    : twoFactorOn(userId) && !!checkSecondFactor(userId, String(code ?? ""));
 export const needsFloorCode = (card: Pick<Extract<Card, { type: "approval" }>, "irreversible" | "once" | "why"> | null | undefined) => !!card && (!!card.irreversible || (!!card.once && !!card.why));
 
 export function checkFloorApproval(ownerId: string, approverId: string, approval: ApprovalRecord | null, decision: string, code: unknown): void {

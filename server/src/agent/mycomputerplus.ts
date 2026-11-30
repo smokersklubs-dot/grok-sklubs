@@ -6,6 +6,7 @@ export const relayCalls = { act: (...a: Parameters<typeof act>) => act(...a), fa
 const gate: typeof controlGate = (a, ctx) => controlGate(a, ctx); // read when called: no import-order trap
 import type { BuiltinTool, ToolContext } from "./tools.js";
 import { guards, keepOutHit } from "../relayguard.js";
+import { afterOtherShot, titleOfWindow, windowIdArg } from "./mywindows.js";
 
 /**
  * L159, the rest for Sklubot Relais (Sklubot's own code; ideas from the agent-desktop audit):
@@ -39,6 +40,7 @@ export const myComputerPlusTools: BuiltinTool[] = [
       const res = r.result as { format?: string; width?: number; height?: number; data?: string; displayIndex?: number; displays?: number };
       if (typeof res.data !== "string" || !res.data) return { content: "The computer sent an empty picture.", isError: true };
       const old = n > 1 && res.displayIndex === undefined;
+      if (!old) await afterOtherShot(c, t, n, res as Record<string, unknown>); // my_click_other's scale, and the window in front (mywindows.ts)
       const text = old
         ? `This Sklubot Relais is too old to show another screen: this is the MAIN screen of ${t.label}. Ask the user to update Sklubot Relais.`
         : `Screen ${n}${res.displays ? ` of ${res.displays}` : ""} of ${t.label}: ${res.width}×${res.height} pixels. For looking only: clicks and keys use the main screen (my_screen).`;
@@ -46,25 +48,28 @@ export const myComputerPlusTools: BuiltinTool[] = [
     }),
   },
   {
-    spec: { name: "my_window_wait", description: "Wait until a window whose title contains these words is open on the user's computer (after starting an app or a download), at most 60 seconds. Clicks nothing.", inputSchema: { type: "object", properties: { title: { type: "string", description: "Words of the window title" }, seconds: { type: "integer", description: "How long to wait at most (default 20, at most 60)" }, device: DEVICE }, required: ["title"] } },
+    spec: { name: "my_window_wait", description: "Wait until a window whose title contains these words is open on the user's computer (after starting an app or a download), or, with id and gone: true, until that window (its id from my_windows) has closed; at most 60 seconds. Clicks nothing.", inputSchema: { type: "object", properties: { title: { type: "string", description: "Words of the window title" }, id: { type: "string", description: "A window's id from my_windows (with gone: true, wait for it to close; else wait for its title to contain the words)" }, gone: { type: "boolean", description: "With id: wait until that window has closed" }, seconds: { type: "integer", description: "How long to wait at most (default 20, at most 60)" }, device: DEVICE }, required: [] } },
     group: "mycomputer", activity: "computer", label: "Waiting for a window on your computer", outside: true, gate,
     run: async (a, c: ToolContext) => relayCalls.inSession(c, a, "control", "", async (t) => {
       if (t.kind === "phone") return { content: "A phone has no windows: use my_windows to read its screen.", isError: true };
-      const want = fold(String(a.title ?? "").trim()).slice(0, 200);
-      if (!want) return { content: "Give words of the window title.", isError: true };
+      const want = fold(String(a.title ?? "").trim()).slice(0, 200), id = windowIdArg(a.id), gone = a.gone === true && !!id;
+      if (!want && !gone) return { content: id ? "Give words of the title to wait for, or gone: true to wait until that window closes." : "Give words of the window title.", isError: true };
       const seconds = Math.max(1, Math.min(WAIT_MAX_S, Number.isFinite(Number(a.seconds)) ? Math.round(Number(a.seconds)) : 20));
       const owner = guards.get(c.user.id, t.id);
       for (let i = 0; i <= seconds; i++) {
         if (c.signal?.aborted) return { content: "Stopped.", isError: true };
         const r = await relayCalls.act(c, t, "window.list", {});
         if (!r.ok) return relayCalls.failed(c, t, r);
-        const hit = titles(r.result).find((x) => fold(x).includes(want));
+        // By id (sweep of agent-desktop): that very window, not any window with similar words.
+        const mine = id ? (Array.isArray(r.result.windows) ? (r.result.windows as { id?: unknown; title?: unknown }[]) : []).find((w) => w?.id === id) : undefined;
+        if (gone && !mine) return { content: `The window ${id}${titleOfWindow(c.user.id, t.id, id) ? ` (“${clip(titleOfWindow(c.user.id, t.id, id), 120)}”)` : ""} has closed (after ${i} s).`, summary: "closed" };
+        const hit = gone ? undefined : id ? (mine && fold(String(mine.title ?? "")).includes(want) ? String(mine.title) : undefined) : titles(r.result).find((x) => fold(x).includes(want));
         if (hit) return keepOutHit({ title: hit }, owner)
           ? { content: "A window matching that is open, but it is on the user's keep-out list.", summary: "keep-out" }
           : { content: `The window "${clip(hit, 200)}" is open (after ${i} s).`, summary: clip(hit, 40) };
         if (i < seconds) await sleep(1000);
       }
-      return { content: `No window with "${clip(String(a.title), 100)}" in its title appeared within ${seconds} s.`, summary: "not yet" };
+      return { content: gone ? `The window ${id} is still open after ${seconds} s.` : `No window with "${clip(String(a.title), 100)}" in its title appeared within ${seconds} s.`, summary: "not yet" };
     }),
   },
 ];

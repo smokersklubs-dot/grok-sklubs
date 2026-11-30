@@ -15,6 +15,8 @@ import { onApproved } from "./channelaccess.js"; import { chText } from "./chann
 import { groupSaid, registerContactSink, strangerMessage } from "./channelrelay.js";
 import { registerGroupSink } from "./channelgroups.js";
 import { retryDelay } from "./channelretry.js";
+import { armLive, inTopic, markdownImages, noteTopic, sendImages, sendPart, sharedText, takeLive, topicOf, type TgShared } from "./telegramout.js";
+import { stopAllWork, TELEGRAM_SIGNS, trackWork } from "./channelstatus.js"; import { phonesWanted } from "./routinedelivery.js"; import { registerResender } from "./channelresend.js";
 import { approvals, audit, bots, clip, feedback, memories, now, randomToken, rows, tasks, users, type BotRecord } from "./store.js";
 
 /**
@@ -39,7 +41,7 @@ import { approvals, audit, bots, clip, feedback, memories, now, randomToken, row
  * getFile, sendPhoto, sendVoice, sendAudio, sendDocument, sendChatAction. Telegram documents message_reaction updates as sent to bots
  * that are administrators of a chat; in a private chat with the bot they are delivered to the bot as well.
  */
-async function call<T>(token: string, method: string, body?: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
+export async function call<T>(token: string, method: string, body?: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
   const res = await fetch(`${config.telegramApi}/bot${token}/${method}`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}),
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(40_000)]) : AbortSignal.timeout(40_000),
@@ -63,18 +65,30 @@ function meaningOf(botId: string, messageId: number): Meaning | null {
   return { kind: "reply", generation: g, seq: s };
 }
 
-export async function send(bot: BotRecord, text: string, meaning?: Meaning): Promise<number[]> {
+export async function send(bot: BotRecord, text: string, meaning?: Meaning, live?: number | null): Promise<number[]> {
   const token = tokenOf(bot);
   if (!token || !bot.telegramChatId) return [];
+  const chatId = bot.telegramChatId;
   const ids: number[] = [];
-  // Telegram refuses messages over 4096 characters: split at paragraphs / lines, code blocks kept readable (telegramplus.ts).
-  const parts = splitTelegram(text);
+  // Images written in Markdown go as photos after the text (telegramout.ts); the text keeps their alt words.
+  const { text: words, images } = markdownImages(text);
+  // Telegram refuses messages over 4096 characters: split at paragraphs / lines, code blocks kept readable (telegramplus.ts),
+  // with room left for the HTML tags of the formatting (telegramout.ts sendPart: plain text when the formatting is refused).
+  const parts = splitTelegram(words, 3500);
   for (const [i, part] of parts.entries()) {
     // nod item 5: an approval question carries ✅ / ❌ buttons (on its last part), in the user's language.
     const markup = meaning?.kind === "approval" && i === parts.length - 1 ? { reply_markup: approvalKeyboard(meaning.approvalId, users.localeOf(bot.userId)) } : {};
-    const m = await withRetry(() => call<{ message_id: number }>(token, "sendMessage", { chat_id: bot.telegramChatId, text: part, ...markup })).catch((err) => { console.error("[telegram send]", err.message); failedNotice(bot, err); return null; }); // L76 checked, retried, notice
+    // A reply shown live while it was written (telegramout.ts): its first part replaces the live message.
+    const edit = i === 0 && live ? await sendPart<unknown>(call, token, "editMessageText", { chat_id: chatId, message_id: live, ...markup }, part).then(() => ({ message_id: live }), () => null) : null;
+    const m = edit ?? await withRetry(() => sendPart<{ message_id: number }>(call, token, "sendMessage", { chat_id: chatId, ...markup }, part)).catch((err) => {
+      console.error("[telegram send]", err.message);
+      failedNotice(bot, err, Date.now(), { target: { chat: chatId }, text: parts.slice(i).join("\n\n") }); // L76 checked, retried, notice; DS-Bot 127: « Renvoyer »
+      return undefined;
+    });
+    if (m === undefined) return ids; // the parts after a failed one are kept for « Renvoyer », not sent out of order
     if (m?.message_id) { ids.push(m.message_id); if (meaning) remember(bot.id, m.message_id, meaning); }
   }
+  if (images.length) await sendImages(call, token, chatId, images);
   return ids;
 }
 
@@ -85,7 +99,7 @@ const polls = new Map<string, AbortController>();
 
 interface Update {
   update_id: number;
-  message?: { message_id: number; text?: string; caption?: string; chat: { id: number; type: string; title?: string }; from?: TgFrom; reply_to_message?: { message_id: number; from?: TgFrom & { is_bot?: boolean } }; entities?: { type: string; offset: number; length: number; user?: { id: number } }[] } & TgMessageFiles;
+  message?: { message_id: number; text?: string; caption?: string; message_thread_id?: number; is_topic_message?: boolean; chat: { id: number; type: string; title?: string }; from?: TgFrom; reply_to_message?: { message_id: number; from?: TgFrom & { is_bot?: boolean } }; entities?: { type: string; offset: number; length: number; user?: { id: number } }[] } & TgMessageFiles & TgShared;
   callback_query?: { id: string; data?: string; from: { id: number }; message?: { message_id: number; chat: { id: number; type: string } } };
   message_reaction?: { chat: { id: number; type: string }; message_id: number; new_reaction?: { type: string; emoji?: string }[]; old_reaction?: { type: string; emoji?: string }[] };
 }
@@ -108,6 +122,7 @@ function startPolling(botId: string) {
           if (u.message && (u.message.chat.type === "group" || u.message.chat.type === "supergroup")) await receiveGroup(botId, u.message, token);
           else if (u.message?.text && u.message.chat.type === "private") await receive(botId, String(u.message.chat.id), u.message.text.trim(), token, u.message.message_id, u.message.from);
           else if (u.message && u.message.chat.type === "private" && incomingFile(u.message)) await receiveFile(botId, String(u.message.chat.id), u.message, token);
+          else if (u.message && u.message.chat.type === "private" && sharedText(u.message, undefined)) await receive(botId, String(u.message.chat.id), sharedText(u.message, users.localeOf(bots.byId(botId)?.userId ?? ""))!, token, u.message.message_id, u.message.from);
           else if (u.callback_query) await pressed(botId, u.callback_query, token);
           else if (u.message_reaction && u.message_reaction.chat.type === "private") await reacted(botId, String(u.message_reaction.chat.id), u.message_reaction, token);
         }
@@ -150,12 +165,13 @@ async function receive(botId: string, chatId: string, text: string, token: strin
   if (chatId !== bot.telegramChatId) { await strangerMessage(bot, "telegram", { id: chatId, name: nameOf(from, chatId), replyTo: chatId }, text.replace(/^\/start\b\s*/, ""), false, reply); return; }
   if (text.startsWith("/start")) return;
   const cmd = /^\/([\p{L}]+)(?:@\w+)?\s*$/u.exec(text)?.[1]?.toLowerCase();
-  if (cmd && COMMANDS[cmd]) { await reply(commandAnswer(bot, COMMANDS[cmd])); audit(bot.userId, "channel", `${bot.name}: Telegram /${cmd}`, bot.id); return; }
-  // Received while the bot works: 👀, so the user knows it was seen and will be folded into the work.
-  if (messageId && getLive(bot.id).running) void call(token, "setMessageReaction", { chat_id: chatId, message_id: messageId, reaction: [{ type: "emoji", emoji: "👀" }] }).catch(() => {});
+  if (cmd && COMMANDS[cmd]) { if (COMMANDS[cmd] === "stop") stopAllWork(bot.id); await reply(commandAnswer(bot, COMMANDS[cmd])); audit(bot.userId, "channel", `${bot.name}: Telegram /${cmd}`, bot.id); return; }
   // A pasted secret is masked before it is stored or sent to a model; the card to save it waits in the web chat.
   const screened = screenSecrets(text, users.localeOf(bot.userId));
-  rows.append(bot, { kind: "message", role: "user", text: screened.text }); noteChannel(bot.id, "telegram"); // L132 (shortreplies.ts)
+  const own = rows.append(bot, { kind: "message", role: "user", text: screened.text }); noteChannel(bot.id, "telegram"); // L132 (shortreplies.ts)
+  // Nightly l. 179: 👀 now, then 👌 done / 💔 failed / 😴 stopped on the message (channelstatus.ts); the reply shows live (telegramout.ts).
+  if (messageId) trackWork(bot, own.seq, users.localeOf(bot.userId), (st) => void call(token, "setMessageReaction", { chat_id: chatId, message_id: messageId, reaction: [{ type: "emoji", emoji: TELEGRAM_SIGNS[st] }] }).catch(() => {}));
+  armLive(bot, call, token, chatId);
   if (screened.secrets.length) holdAndOffer(bot, bot.userId, screened.secrets);
   // "Pause": the message is kept and waits in the bot's queue; the sender hears it now, not when it is resumed.
   if (isPaused(bot)) await reply(tr(users.localeOf(bot.userId), "⏸ {bot} is paused: your message is kept and will be handled when it is resumed.", { bot: bot.name }));
@@ -184,11 +200,12 @@ async function receiveGroup(botId: string, m: NonNullable<Update["message"]>, to
     || (!!m.reply_to_message?.from?.is_bot && (m.reply_to_message.from.username ?? "").toLowerCase() === me));
   const text = me ? raw.replace(new RegExp(`@${me.replace(/[^\w]/g, "")}\\b`, "gi"), "").trim() : raw.trim();
   const chatId = String(m.chat.id);
+  const topic = m.is_topic_message ? m.message_thread_id : undefined; // a forum topic: the answer goes back into it
   const said = await groupSaid(bot, "telegram", {
     chatId, chatName: m.chat.title ?? "", sender: { id: String(m.from.id), name: nameOf(m.from, String(m.from.id)) },
     isOwner: !!bot.telegramChatId && String(m.from.id) === bot.telegramChatId, text, addressed, hasFile: !!incomingFile(m),
-  }, (t) => call(token, "sendMessage", { chat_id: chatId, text: t, reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true } }).catch(() => {}));
-  if (said === "taken") { lastCall.set(`${bot.id}:${chatId}`, m.message_id); keepTyping(bot.id, token, chatId); }
+  }, (t) => call(token, "sendMessage", { chat_id: chatId, text: t, ...inTopic(topic), reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true } }).catch(() => {}));
+  if (said === "taken") { lastCall.set(`${bot.id}:${chatId}`, m.message_id); noteTopic(bot.id, chatId, m); keepTyping(bot.id, token, chatId, topic); }
 }
 
 /**
@@ -216,7 +233,8 @@ async function receiveFile(botId: string, chatId: string, m: NonNullable<Update[
   const heard = spoken ? screenSecrets(tgText(loc, "🎤 Voice message (written out): {text}", { text: spoken }), loc) : null;
   if (heard?.secrets.length) holdAndOffer(bot, bot.userId, heard.secrets);
   const text = [caption.text, heard?.text].filter(Boolean).join("\n\n") || tgText(loc, f.voice ? "(voice message: {name})" : "(file: {name})", { name: file.name });
-  rows.append(bot, { kind: "message", role: "user", text, attachments: [attachment] }); noteChannel(bot.id, "telegram");
+  const own = rows.append(bot, { kind: "message", role: "user", text, attachments: [attachment] }); noteChannel(bot.id, "telegram");
+  trackWork(bot, own.seq, loc, (st) => void call(token, "setMessageReaction", { chat_id: chatId, message_id: m.message_id, reaction: [{ type: "emoji", emoji: TELEGRAM_SIGNS[st] }] }).catch(() => {}));
   if (caption.secrets.length) holdAndOffer(bot, bot.userId, caption.secrets);
   audit(bot.userId, "channel", `${bot.name}: Telegram ${f.voice ? "voice message" : "file"} received (${file.name})`, bot.id);
   relayToHelpers(bot, text, runningThreads, isPaused); // L25 (helperrelay.ts)
@@ -225,12 +243,12 @@ async function receiveFile(botId: string, chatId: string, m: NonNullable<Update[
 }
 
 /** "typing…" in the Telegram chat while the bot works on a message from it (shown 5 s per call), at most 10 minutes. */
-function keepTyping(botId: string, token: string, chatId: string) {
+function keepTyping(botId: string, token: string, chatId: string, topic?: number) {
   const started = Date.now();
   const tick = () => {
     // Stops once the bot is idle again (after a short grace for the turn to start), or after 10 minutes.
     if (Date.now() - started > 10 * 60_000 || (Date.now() - started > 8000 && !getLive(botId).running)) return;
-    void call(token, "sendChatAction", { chat_id: chatId, action: "typing" }).catch(() => {});
+    void call(token, "sendChatAction", { chat_id: chatId, action: "typing", ...inTopic(topic) }).catch(() => {});
     setTimeout(tick, 4500).unref();
   };
   tick();
@@ -376,17 +394,30 @@ export const telegram = {
     registerGroupSink("telegram", (bot, g) => {
       const token = tokenOf(bots.byId(bot.id) ?? bot);
       if (!token) return null;
-      return { text: async (t) => { const at = lastCall.get(`${bot.id}:${g.chatId}`); for (const [i, part] of splitTelegram(t).entries()) await call(token, "sendMessage", { chat_id: g.chatId, text: part, ...(at && i === 0 ? { reply_parameters: { message_id: at, allow_sending_without_reply: true } } : {}) }).catch(() => {}); } };
+      return { text: async (t) => {
+        const at = lastCall.get(`${bot.id}:${g.chatId}`);
+        const topic = topicOf(bot.id, g.chatId);
+        const { text: words, images } = markdownImages(t);
+        for (const [i, part] of splitTelegram(words, 3500).entries()) await sendPart(call, token, "sendMessage", { chat_id: g.chatId, ...inTopic(topic), ...(at && i === 0 ? { reply_parameters: { message_id: at, allow_sending_without_reply: true } } : {}) }, part).catch(() => {});
+        await sendImages(call, token, g.chatId, images, topic);
+      } };
     });
     // L162: an approved person's replies go to their own private chat with the Telegram bot.
     registerContactSink("telegram", (bot, c) => {
       const token = tokenOf(bots.byId(bot.id) ?? bot);
       if (!token || !c.replyTo) return null;
-      return { text: async (t) => { for (const part of splitTelegram(t)) await call(token, "sendMessage", { chat_id: c.replyTo, text: part }).catch(() => {}); }, file: async (a, bytes) => (await sendFile(token, c.replyTo!, a, bytes)) !== null };
+      return { text: async (t) => { const { text: words, images } = markdownImages(t); for (const part of splitTelegram(words, 3500)) await sendPart(call, token, "sendMessage", { chat_id: c.replyTo }, part).catch(() => {}); await sendImages(call, token, c.replyTo!, images); }, file: async (a, bytes) => (await sendFile(token, c.replyTo!, a, bytes)) !== null };
+    });
+    // DS-Bot row 127: « Renvoyer » sends the kept parts again to the same chat (throws while Telegram still refuses).
+    registerResender("telegram", async (bot, target, t) => {
+      const token = tokenOf(bots.byId(bot.id) ?? bot);
+      if (!token) throw new Error("Telegram is not connected");
+      for (const part of splitTelegram(t, 3500)) await withRetry(() => sendPart(call, token, "sendMessage", { chat_id: target.chat, ...(target.thread ? { message_thread_id: Number(target.thread) } : {}) }, part));
     });
     onApproved("telegram", (bot, c) => { const token = tokenOf(bot); if (token && c.replyTo) void call(token, "sendMessage", { chat_id: c.replyTo, text: chText(users.localeOf(bot.userId), "✅ The owner approved you: you can now write to {bot}.", { bot: bot.name }) }).catch(() => {}); });
     // What a bot says on its own initiative, and what it is waiting for, reaches the user's phone.
     onTurnEvent((e) => {
+      if (e.type === "reply" && !phonesWanted(e.runId)) return; // the routine's result goes where its owner chose (routinedelivery.ts)
       const own = bots.byId(e.bot.id);
       const target = own?.telegramChatId ? own : bots.primary(e.bot.userId);
       if (!target?.telegramChatId) return;
@@ -399,7 +430,8 @@ export const telegram = {
         return;
       }
       const at = own?.telegramChatId ? lastReplyRow(own) : null;
-      void send(target, `${prefix}${e.text}`, at ? { kind: "reply", ...at } : undefined).then(() => (own ? forwardFiles(own, target) : undefined));
+      void (target.id === e.bot.id ? takeLive(e.bot.id, target.telegramChatId) : Promise.resolve(null))
+        .then((live) => send(target, `${prefix}${e.text}`, at ? { kind: "reply", ...at } : undefined, live)).then(() => (own ? forwardFiles(own, target) : undefined));
     });
   },
   stopAll() { for (const id of [...polls.keys()]) stopPolling(id); },

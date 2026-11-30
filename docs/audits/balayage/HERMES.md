@@ -107,6 +107,7 @@ Points en plus (liste « À faire », § 3, § 4) :
 - § 3.12 appel d'essai au modèle pendant l'accueil → `web/src/components/Onboarding.tsx:211`
 - § 4 guide pour installer avec une IA → `docs/INSTALLER-AVEC-UN-AGENT.md` ; guide des canaux → `docs/CANAUX.md`
 - § 4 « Chrome meurt en root » → `docker/desktop/Dockerfile:130`, `docker/desktop/headless-chromium`
+- 29/11 chat et interface — Ligne 20 garder sa place (repère sur le message lu, `web/src/lib/scrollanchor.ts`) ; Ligne 40 commandes `/` intégrées + `/modele`, `/reessayer` (`web/src/lib/slashbuiltins.ts`) ; Ligne 54 brouillon gardé (`web/src/lib/draftkeep.ts`) ; Ligne 56 pastilles de source avec icône servie par le serveur (`server/src/favicon.ts`, `web/src/components/SourcePills.tsx`) ; Ligne 74 messages d'écran distincts (`web/src/lib/screenproblem.ts`) ; Ligne 142 À / Cc modifiables sur la carte, revérifiés par le plancher (`server/src/agent/draftrecipients.ts`). Tests : `server/test/chat-interface.test.ts`, `web/scripts/chat-input.test.mjs`, `web/scripts/chat-ui.test.mjs`.
 
 ## 4. Surprises : dit « fait » dans A-FAIRE.md, mais pas entièrement dans le code
 
@@ -128,3 +129,7 @@ Points en plus (liste « À faire », § 3, § 4) :
 - Ligne 152 : la bascule de clé vaut pour les fournisseurs API ajoutés par le compte, jamais pour les abonnements (voulu, écrit dans `providerkeys.ts`).
 - Ligne 33 : recherche du mot « diff » dans `StepDetail.tsx` et `lib/stepview.ts` seulement.
 - Ligne 32 : recherche rapide ; un réglage peut exister sous un autre nom.
+
+## Fait depuis ce balayage (29/11/2026, comportement et médias)
+
+- Ligne 161 résultat d'une aide au format imposé → `helper_start` `format`, rapport incomplet signalé (`agent/helperformat.ts`, test `bot-behaviour.test.ts`).

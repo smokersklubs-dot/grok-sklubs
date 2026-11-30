@@ -1,6 +1,7 @@
 import { q } from "../db.js";
 import { tr } from "../i18n.js";
 import { defaultModelRef, modelAvailable, ProviderError } from "../llm/index.js";
+import { isContentFiltered } from "../llm/types.js"; import { isPrivateBot } from "./privatebots.js";
 import { isHostedStop } from "../hosted.js";
 import { pushLater, type PushMessage } from "../push.js";
 import { maskSecrets, type Card, type Engine, type FailureAuto, type FailureClass, type FailureRemedy, type FailureStatus, type FailureSummary, type FailureTry, type FailureView, type Locale } from "../shared.js";
@@ -53,6 +54,8 @@ const TASK_LEVEL: ReadonlySet<FailureClass> = new Set(["tool_error", "loop_detec
 // ── 1. Classification ───────────────────────────────────────────────────────────────────────────────────────────
 export interface FailureInput { err?: unknown; text?: string; status?: number | null; code?: string | null; loopStop?: LoopStop | null; tool?: string;
   /** The class read from structured fields (engine-failure.ts): it wins over every guess from words. */ cls?: FailureClass | null }
+/** The provider's request id kept in an error's words (llm/types.ts withRequestId), for the owner to give its support. */
+export const requestIdOf = (text: string): string | null => /\[request id: ([A-Za-z0-9_.-]{1,80})\]/.exec(text)?.[1] ?? null;
 export interface Classified { cls: FailureClass; tool: string; status: number | null }
 
 /** Claude Code / Codex / the turn's own words for "sign in again" (engine.ts signInHint, both languages). */
@@ -94,6 +97,8 @@ export function classifyFailure(i: FailureInput): Classified {
   if (isHostedStop(e)) return out("out_of_budget");
   if (SUB_LIMIT.test(text) || claudeLimitFromText(text) || CODEX_LIMIT_TEXT.test(text)) return out("subscription_limit");
   if (code === "out_of_credit" || status === 402 || OUT_OF_BUDGET.test(text)) return out("out_of_budget");
+  // The provider's filter refused the content: before "auth", which reads every 403 as a refused key (DS-BOT line 22).
+  if (code === "content_filter" || isContentFiltered(status ?? undefined, text)) return out("content_filtered");
   const fc = failureCode(text, status, code);
   if (fc === "auth" || SIGN_IN.test(text)) return out("auth_expired");
   if (fc === "context") return out("bad_input");
@@ -143,6 +148,8 @@ export function remediesFor(cls: FailureClass, o: { engine?: Engine | null; team
     out_of_budget: ["connect_account", "switch_model"],
     tool_error: ["retry", "continue_without"], loop_detected: ["continue_without", "retry"],
     computer_down: ["restart_computer", "retry"], bad_input: ["retry", "switch_model"], unknown: ["retry", "switch_model"],
+    // Refused by the provider's filter: another model (another provider's rules), or a new try once the request is reworded.
+    content_filtered: ["switch_model", "retry"],
     // Sklubot itself failed (its tools did not join the engine, the server is out of memory…): fixed on this side, never retried on its own.
     server_fault: ["retry", "switch_model"],
   };
@@ -290,7 +297,8 @@ const brainOf = (model: string) => {
 export function findTeammate(bot: BotRecord, failingBrain = brainOf(bot.model)): BotRecord | null {
   if (!settings.reliability(bot.userId).mutualAid) return null;
   const t = now();
-  const mates = bots.list(bot.userId).filter((b) => b.id !== bot.id && b.kind === "agent" && !b.hidden && !b.parentId && b.userId === bot.userId);
+  if (isPrivateBot(bot.id)) return null; // « Bot privé »: its tasks are never handed to a teammate, nor others' to it
+  const mates = bots.list(bot.userId).filter((b) => b.id !== bot.id && b.kind === "agent" && !b.hidden && !b.parentId && b.userId === bot.userId && !isPrivateBot(b.id));
   mates.sort((a, b) => Number(b.primary) - Number(a.primary));
   for (const m of mates) {
     const brain = brainOf(m.model);
@@ -315,7 +323,7 @@ export const CLASS_TITLES: Record<FailureClass, string> = {
   provider_down: "The AI service is not answering", rate_limited: "Too many requests for now", subscription_limit: "The subscription is at its limit",
   auth_expired: "The account needs signing in again", out_of_budget: "No credit left for the AI", tool_error: "A step failed",
   computer_down: "The computer is not working", timeout: "It took too long", loop_detected: "It was going round in circles",
-  bad_input: "The AI could not take this request", server_fault: "Sklubot itself had a problem", unknown: "Something went wrong",
+  bad_input: "The AI could not take this request", content_filtered: "Refused by the provider's filter", server_fault: "Sklubot itself had a problem", unknown: "Something went wrong",
 };
 
 // ── 3. The coordinator ──────────────────────────────────────────────────────────────────────────────────────────

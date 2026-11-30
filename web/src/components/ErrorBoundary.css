@@ -1,0 +1,7 @@
+/* ErrorBoundary.tsx: the card shown in place of a part of the window that could not be drawn. */
+.display-error { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; margin: 16px; padding: 12px 14px; border-radius: var(--r-md); background: var(--danger-soft); color: var(--danger); font-size: 14px; min-width: 0; }
+.display-error > .icon { margin-top: 2px; flex: none; }
+.display-error-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.display-error-text .muted { color: var(--text-2); font-size: 13px; }
+.display-error-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.display-error.is-compact { margin: 4px 0; padding: 8px 10px; font-size: 13px; }

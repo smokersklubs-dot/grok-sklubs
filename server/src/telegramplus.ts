@@ -35,6 +35,10 @@ const FR: Record<string, string> = {
   "(file: {name})": "(fichier : {name})",
   "🎤 Voice message (written out): {text}": "🎤 Message vocal (transcrit) : {text}",
   "“{name}” is over 50 MB: Telegram refuses it. It is in the app.": "« {name} » dépasse 50 Mo : Telegram le refuse. Il est dans l'appli.",
+  "📇 Contact shared: {name}, {phone}": "📇 Contact partagé : {name}, {phone}",
+  "📍 Place shared: {title}, {address} ({lat}, {lon}) {map}": "📍 Lieu partagé : {title}, {address} ({lat}, {lon}) {map}",
+  "📍 Live location shared: {lat}, {lon} {map}": "📍 Position en direct partagée : {lat}, {lon} {map}",
+  "📍 Location shared: {lat}, {lon} {map}": "📍 Position partagée : {lat}, {lon} {map}",
 };
 export const tgText = (locale: Locale | undefined, en: string, vars: Record<string, string | number> = {}) =>
   localize(locale, en, FR).replace(/\{(\w+)\}/g, (_m, k) => String(vars[k] ?? ""));

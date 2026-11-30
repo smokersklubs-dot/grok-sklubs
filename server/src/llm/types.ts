@@ -113,7 +113,8 @@ export function alternate(messages: ChatMessage[]): ChatMessage[] {
  */
 export class ProviderError extends Error {
   /** `code` "context_length": the request is longer than the model's context window (the turn compacts and tries once more); "timeout": cut on our side after too long a silence (llm/timeouts.ts). */
-  constructor(message: string, readonly opts: { status?: number; transient: boolean; retryAfterMs?: number | null; code?: "context_length" | "out_of_credit" | "timeout" } = { transient: false }) {
+  /** "content_filter": the provider's own filter refused the request (failures.ts content_filtered). `requestId`: the provider's id for this call, for its support. */
+  constructor(message: string, readonly opts: { status?: number; transient: boolean; retryAfterMs?: number | null; code?: "context_length" | "out_of_credit" | "timeout" | "content_filter"; requestId?: string | null } = { transient: false }) {
     super(message);
     this.name = "ProviderError";
   }
@@ -121,6 +122,7 @@ export class ProviderError extends Error {
   get transient() { return this.opts.transient; }
   get retryAfterMs() { return this.opts.retryAfterMs ?? null; }
   get code() { return this.opts.code ?? null; }
+  get requestId() { return this.opts.requestId ?? null; }
 }
 
 /**
@@ -141,6 +143,28 @@ export const isTransientStatus = (status: number | undefined) => status === 408 
  * Retry-After as milliseconds (RFC 9110 §10.2.3: either a number of seconds or an HTTP date). Null when absent or
  * unreadable. Also understands the `retry-after-ms` header some providers send.
  */
+/**
+ * The provider's own content filter refused the request (not the key). Seen as HTTP 403 with words about the content
+ * ("Content violates usage guidelines", "moderation", "safety"), and as the Azure OpenAI / OpenAI error code
+ * "content_filter" (https://learn.microsoft.com/azure/ai-services/openai/concepts/content-filter: `"code": "content_filter"`)
+ * or "content_policy_violation" (OpenAI image errors). A 403 that talks about the key stays a key problem.
+ */
+const CONTENT_FILTER = /content[_ ]?(filter|policy|management policy|moderation)|content_policy_violation|violates (our |the )?(usage|content) (guidelines|polic)|moderation|safety[_ ](check|system|filter)|flagged (as|by|for)|SAFETY_CHECK/i;
+const KEY_WORDS = /api.?key|credential|unauthori[sz]ed|authenticat|token (is )?(invalid|expired)|no (such )?key/i;
+export const isContentFiltered = (status: number | undefined, text: string) =>
+  /"code"\s*:\s*"content_(filter|policy_violation)"/.test(text) || ((status === 403 || status === 400 || status === undefined) && CONTENT_FILTER.test(text) && !KEY_WORDS.test(text));
+/**
+ * The provider's id for one call, for its support: OpenAI and the OpenAI-style APIs send `x-request-id`
+ * (https://platform.openai.com/docs/api-reference/debugging-requests), Anthropic `request-id`
+ * (https://docs.anthropic.com/en/api/errors#request-id). Only letters, digits, "-", "_" and ".", at most 80 characters.
+ */
+export function requestIdOf(headers: { get(name: string): string | null } | null | undefined): string | null {
+  const v = headers?.get("x-request-id") ?? headers?.get("request-id") ?? null;
+  return v && /^[A-Za-z0-9_.-]{1,80}$/.test(v) ? v : null;
+}
+/** " [request id: …]" after the status, so a clipped detail still shows it. */
+export const withRequestId = (id: string | null | undefined) => (id ? ` [request id: ${id}]` : "");
+
 export function retryAfterOf(headers: { get(name: string): string | null } | null | undefined, now = Date.now()): number | null {
   if (!headers) return null;
   const ms = Number(headers.get("retry-after-ms"));

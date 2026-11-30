@@ -13,7 +13,7 @@ import "./Comfort.css";
  * computer at once; the server refuses first, the computer again (backlog L19 / L32).
  */
 interface GuardView {
-  guard: { keepApps: string[]; keepFolders: string[]; projectFolders: string[]; allowTerminal: boolean; commandTimeout: number; updatedAt: number | null };
+  guard: { keepApps: string[]; keepFolders: string[]; projectFolders: string[]; writeApps?: string[]; allowTerminal: boolean; commandTimeout: number; updatedAt: number | null };
   /** nod 9: « Accès à mes fichiers » — also switchable from the chat. */
   filesOn?: boolean;
   limit: number;
@@ -33,11 +33,12 @@ export function RelayGuardPanel({ deviceId }: { deviceId: string }) {
   const [apps, setApps] = useState("");
   const [folders, setFolders] = useState("");
   const [projects, setProjects] = useState("");
+  const [writeApps, setWriteApps] = useState(""); // platform item 11: browsers, code editors, file managers the bot may act in
   const [timeout, setTimeoutValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const show = (v: GuardView) => { setView(v); setApps(v.guard.keepApps.join("\n")); setFolders(v.guard.keepFolders.join("\n")); setProjects(v.guard.projectFolders.join("\n")); setTimeoutValue(String(v.guard.commandTimeout)); };
+  const show = (v: GuardView) => { setView(v); setApps(v.guard.keepApps.join("\n")); setFolders(v.guard.keepFolders.join("\n")); setProjects(v.guard.projectFolders.join("\n")); setWriteApps((v.guard.writeApps ?? []).join("\n")); setTimeoutValue(String(v.guard.commandTimeout)); };
   useEffect(() => {
     let dead = false;
     api<GuardView>("GET", `/relay/devices/${enc(deviceId)}/guard`).then((v) => { if (!dead) show(v); }).catch((e) => { if (!dead) setError(errText(e)); });
@@ -59,7 +60,7 @@ export function RelayGuardPanel({ deviceId }: { deviceId: string }) {
   if (!view) return error ? <ErrorNote>{error}</ErrorNote> : null;
   const g = view.guard;
   const secs = Number(timeout);
-  const dirty = apps !== g.keepApps.join("\n") || folders !== g.keepFolders.join("\n") || projects !== g.projectFolders.join("\n") || secs !== g.commandTimeout;
+  const dirty = apps !== g.keepApps.join("\n") || folders !== g.keepFolders.join("\n") || projects !== g.projectFolders.join("\n") || writeApps !== (g.writeApps ?? []).join("\n") || secs !== g.commandTimeout;
   const over = lines(apps).length > view.limit || lines(folders).length > view.limit || lines(projects).length > view.limit || !Number.isFinite(secs) || secs < view.timeout.min || secs > view.timeout.max;
   return (
     <div className="relay-guard">
@@ -88,6 +89,9 @@ export function RelayGuardPanel({ deviceId }: { deviceId: string }) {
       )}
 
       <div className="relay-guard-keep">
+        <label className="field-label" htmlFor={`write-apps-${deviceId}`}>{t("relay.guard.writeApps")}</label>
+        <textarea id={`write-apps-${deviceId}`} className="input" rows={2} value={writeApps} onChange={(e) => { setWriteApps(e.target.value); setSaved(false); }} placeholder="Google Chrome" />
+        <p className="field-hint">{t("relay.guard.writeAppsHint")}</p>
         <label className="field-label" htmlFor={`projects-${deviceId}`}>{t("relay.guard.projects")}</label>
         <textarea id={`projects-${deviceId}`} className="input mono" rows={2} value={projects} onChange={(e) => { setProjects(e.target.value); setSaved(false); }} placeholder={t("relay.guard.projectsPh")} />
         <p className="field-hint">{t("relay.guard.projectsHint")}</p>
@@ -101,7 +105,7 @@ export function RelayGuardPanel({ deviceId }: { deviceId: string }) {
         <p className="field-hint">{t("relay.guard.keepHint", { n: view.limit })}</p>
         <div className="relay-guard-actions">
           {saved && !dirty && <span className="small relay-guard-saved" role="status"><Icon name="check" size={13} /> {t("relay.guard.saved")}</span>}
-          <button type="button" className="btn btn-small btn-primary" disabled={busy || !dirty || over} onClick={() => void save({ keepApps: lines(apps), keepFolders: lines(folders), projectFolders: lines(projects), commandTimeout: secs })}>
+          <button type="button" className="btn btn-small btn-primary" disabled={busy || !dirty || over} onClick={() => void save({ keepApps: lines(apps), keepFolders: lines(folders), projectFolders: lines(projects), writeApps: lines(writeApps), commandTimeout: secs })}>
             {t("relay.guard.save")}
           </button>
         </div>

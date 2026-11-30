@@ -53,7 +53,7 @@ export const probe = {
   },
 };
 
-export interface SeenTarget { label: string; host: string; form: string }
+export interface SeenTarget { label: string; host: string; form: string; /** S2: a javascript:, data: or vbscript: link (unsafelink.ts). */ unsafeLink?: string }
 
 export const hostOf = (url: unknown): string => {
   try { return new URL(String(url ?? "")).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; }
@@ -95,6 +95,7 @@ export async function bindCall(turn: Turn, call: ToolUseBlock): Promise<void> {
 export const seenOf = (t: ClickTarget): SeenTarget => ({
   label: t.label.slice(0, 120), host: hostOf(t.url),
   form: t.formAction ? `${(t.formMethod || "get").toUpperCase()} ${t.formAction.slice(0, 200)}` : "",
+  ...(t.unsafeLink ? { unsafeLink: String(t.unsafeLink).slice(0, 20) } : {}),
 });
 
 // ── Committing words ────────────────────────────────────────────────────────

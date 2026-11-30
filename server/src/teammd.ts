@@ -389,7 +389,7 @@ export function writeTeamMd(input: TeamMdInput, locale: Locale = "fr"): string {
 const md = (s: string) => s.replace(/([\\`*_[\]<>|#])/g, "\\$1");
 const RULE_TEXT: Record<RoomRule, [string, string]> = {
   lead: ["le meneur répond d'abord", "the lead answers first"], everyone: ["tout le monde répond", "everyone answers"],
-  mentions: ["seul le bot mentionné répond", "only the bot that is mentioned answers"], auto: ["Sklubot choisit qui répond", "Sklubot picks who answers"],
+  mentions: ["seul le bot mentionné répond", "only the bot that is mentioned answers"], auto: ["Sklubot choisit qui répond", "Sklubot picks who answers"], roundtable: ["chacun répond à son tour", "each answers in turn"],
 };
 
 function playbookOf(input: TeamMdInput, locale: Locale): string {

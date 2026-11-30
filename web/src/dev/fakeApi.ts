@@ -3,10 +3,11 @@
  * Surveillance) render without a server. Buttons answer after a short delay (to show their busy state), or fail with
  * a sample error when the gallery's "fail" switch is on. Development only.
  */
+import { channelsRoutinesGet, channelsRoutinesPost } from "./channelsRoutinesFixtures";
 import { landingData, sampleDownloads } from "./landingFixtures";
 import { announcementsAdmin, announcementsState, conversationGrantFixtures, memoryHistoryFixture, sentinelOverview, todayReport, type FixtureOptions } from "./fixtures";
 import { promptViewFixture, semanticFixture, summaryFixture } from "./GalleryMemory";
-import { githubPreviewFixture, libraryFixture, scanReportFixture, versionsFixture } from "./skillsFixtures"; import { benchFixture, catalogFixture, skillHealthFixture, versionsListFixture } from "./skillHealthFixtures";
+import { githubPreviewFixture, libraryFixture, pageLinksFixture, scanReportFixture, versionsFixture } from "./skillsFixtures"; import { benchFixture, catalogFixture, skillHealthFixture, versionsListFixture } from "./skillHealthFixtures";
 import { incidentsFixture } from "./incidentsFixtures"; import { batchCostGet } from "./batchFixtures"; import { rows23Get } from "./GalleryRows23";
 import { commandFixture, fakeScreen } from "./commandFixtures";
 import { teamMdExportFixture, teamMdPreviewFixture, teamMdReportFixture } from "./teamMdFixtures";
@@ -14,7 +15,7 @@ import { hookSignedFixture, hookTestFixture, reportsFixture } from "./trustFixtu
 import { relayGuardFixture } from "./relayGuardFixtures";
 import { routineExtrasFixture, routinePreviewFixture, researchFixture, routineRunsFixture, usageDailyFixture } from "./routineFixtures";
 import { botSecurityFixture, browserFixture, passkeysFixture, recipientsFixture, securitySettingsFixture, signInsFixture, vaultAccessFixture } from "./securityFixtures";
-import { careGet, careSend } from "./GalleryCare"; import { channelsFixture } from "./GalleryChannels"; import { comfort6Get } from "./GalleryComfort6"; import { comfort7Get, officeFixture } from "./GalleryComfort7"; import { comfort9Get } from "./GalleryComfort9"; import { comfort10Get } from "./GalleryComfort10"; import { inboxFixture } from "./turnFixtures"; import { extensionsGet } from "./GalleryExtensions";
+import { careGet, careSend } from "./GalleryCare"; import { channelsFixture } from "./GalleryChannels"; import { comfort6Get } from "./GalleryComfort6"; import { comfort7Get, officeFixture } from "./GalleryComfort7"; import { comfort9Get } from "./GalleryComfort9"; import { comfort10Get } from "./GalleryComfort10"; import { chatUiGet, chatUiPost } from "./GalleryChatUi"; import { inboxFixture } from "./turnFixtures"; import { extensionsGet } from "./GalleryExtensions";
 
 export interface FakeApiState extends FixtureOptions { empty: boolean; fail: boolean }
 
@@ -56,9 +57,11 @@ export function installFakeApi(get: () => FakeApiState): void {
       if (/^\/bots\/[^/]+\/telegram\/voice-text$/.test(path) && !s.fail) { await wait(150); return json(200, { enabled: JSON.parse(String(init?.body ?? "{}")).enabled === true, provider: "whisper-cpp", cost: "local", maxSeconds: 120 }); }
       if (/^\/bots\/[^/]+\/mute$/.test(path) && !s.fail) { await wait(100); const m = JSON.parse(String(init?.body ?? "{}")).mute; return json(200, { muted: m !== "off", until: m === "8h" ? Date.now() + 8 * 3_600_000 : null }); }
       if (/^\/bots\/[^/]+\/messages$/.test(path) && method === "POST" && !s.fail) { await wait(100); const b = JSON.parse(String(init?.body ?? "{}")); return json(200, { row: { seq: 90_000 + Math.floor(Math.random() * 1000), botId: path.split("/")[2], generation: 1, thread: 0, createdAt: Date.now(), body: { kind: "message", role: "user", text: String(b.text ?? "") } } }); }
+      { const cr = s.fail ? undefined : channelsRoutinesPost(path, s); if (cr !== undefined) { await wait(150); return json(200, cr); } } // channels and routines batch
       // L162 « Canaux » (GalleryChannels.tsx): every change answers with the same view.
       if (/^\/bots\/[^/]+\/(channels|contacts)(\/|$)/.test(path) && !s.fail) { await wait(150); return json(200, channelsFixture(s, s.empty)); }
       if (/^\/bots\/[^/]+\/commands\/[^/]+\/stop$/.test(path) && !s.fail) { await wait(150); return json(200, { stopped: true }); }
+      { const cu = s.fail ? undefined : chatUiPost(path, s); if (cu !== undefined) { await wait(150); return json(200, cu); } } // chat and interface batch (GalleryChatUi.tsx)
       if (path === "/team-md/preview" && !s.fail) { await wait(150); return json(200, teamMdPreviewFixture(s)); }
       if (path === "/team-md/commit" && !s.fail) { await wait(150); return json(200, { report: teamMdReportFixture() }); }
       if (path === "/team-md/export" && !s.fail) { await wait(100); return json(200, teamMdExportFixture(s)); }
@@ -77,6 +80,7 @@ export function installFakeApi(get: () => FakeApiState): void {
     { const care = careGet(path, s); if (care !== undefined) return json(200, care); } // L161 bot care (GalleryCare.tsx)
     { const w9 = comfort9Get(path, s); if (w9 !== undefined) return json(200, w9); } // wave 9 web rows (GalleryComfort9.tsx)
     { const w10 = comfort10Get(path, s); if (w10 !== undefined) return json(200, w10); } // wave 10 rows (GalleryComfort10.tsx)
+    { const cu = chatUiGet(path, s); if (cu !== undefined) return json(200, cu); } // chat and interface batch (GalleryChatUi.tsx)
     { const r23 = rows23Get(path, s); if (r23 !== undefined) return json(200, r23); } // 23/11 rows (GalleryRows23.tsx)
     { const bc = batchCostGet(path); if (bc !== undefined) return json(200, bc); } // L99 (batchFixtures.ts)
     { const w6 = comfort6Get(path, s); if (w6 !== undefined) return json(200, w6); } // wave 6 comfort (GalleryComfort6.tsx)
@@ -84,6 +88,7 @@ export function installFakeApi(get: () => FakeApiState): void {
     { const w7 = path.endsWith("/files/office-preview") ? officeFixture(url.searchParams.get("path") ?? "", s) : comfort7Get(path, s); if (w7 !== undefined) return json(200, w7); } // wave 7 comfort (GalleryComfort7.tsx)
     if (path === "/today") return json(200, todayReport(s, s.empty));
     if (path === "/inbox") return json(200, inboxFixture(s)); // L139 « À toi »
+    { const cr = channelsRoutinesGet(path, s); if (cr !== undefined) return json(200, cr); } // channels and routines batch (channelsRoutinesFixtures.ts)
     if (/^\/routines\/[^/]+\/extras$/.test(path)) return json(200, routineExtrasFixture(s, s.empty));
     if (/^\/routines\/[^/]+\/runs$/.test(path)) return json(200, routineRunsFixture(s, s.empty)); if (path === "/usage/daily") return json(200, usageDailyFixture(s.empty)); // L142
     if (/^\/bots\/[^/]+\/research$/.test(path)) return json(200, researchFixture(s, s.empty)); if (path === "/research/x-account") return json(200, { provider: null, personal: false }); // L156
@@ -142,6 +147,7 @@ export function installFakeApi(get: () => FakeApiState): void {
     if (path === "/skills-catalog") return json(200, { catalog: catalogFixture(s, s.empty) });
     if (/^\/skills\/[^/]+\/versions$/.test(path)) return json(200, { versions: s.empty ? [] : versionsListFixture(s) });
     if (/^\/pages\/[^/]+\/versions$/.test(path)) return json(200, versionsFixture());
+    if (/^\/pages\/[^/]+\/links$/.test(path)) return json(200, pageLinksFixture());
     // « Incidents » (Activité tab): the bot's failure log.
     if (/^\/bots\/[^/]+\/failures$/.test(path)) return json(200, { failures: incidentsFixture(s.empty) });
     // The chat page (GalleryChat.tsx): the call button asks for the bot's voice.

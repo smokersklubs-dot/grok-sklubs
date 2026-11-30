@@ -9,7 +9,7 @@ import { rules } from "../rules.js"; import { teamMemoryBlock } from "../teammem
 import { guideIndex } from "./guides.js";
 import { apiConnectors } from "../apiconnectors.js";
 import { libraryLines } from "./recruit.js";
-import { notedOn, rankNotes, recallForTurn, recallLines, UNCERTAIN_MARK, usableCount } from "./recall.js";
+import { meaningRecallIds, notedOn, rankNotes, recallForTurn, recallLines, UNCERTAIN_MARK, usableCount } from "./recall.js"; import { workRecallBlocks } from "./workrecall.js";
 import { typedByUser } from "./grounding.js";
 import { CADENCE, CONNECTOR_FIRST, languageLine } from "./nodguidance.js";
 import "./imageocr.js"; import { DSBOT_RULES } from "./teamrules.js"; // pictures read for text-only models (llm/imagetext.ts): its cache, usage line and OCR
@@ -33,6 +33,7 @@ export function pickMemories(bot: BotRecord): { lines: string[]; omitted: number
   const recentUser = rows.recentMessages(bot.id, bot.generation, 12).filter(typedByUser).slice(-3)
     .map((r) => (r.body.kind === "message" ? r.body.text : "")).join(" ");
   const relevance = new Map(rankNotes(all, recentUser).map((r) => [r.note.id, r.relevance] as const));
+  for (const id of meaningRecallIds(bot)) relevance.set(id, Math.max(relevance.get(id) ?? 0, 0.5)); // found by meaning (semanticrecall.ts), only when the owner switched it on
   const STALE_MS = 90 * 86400_000;
   const nowMs = Date.now();
   const scored = all.map((m, i) => {
@@ -248,7 +249,7 @@ export function buildSystemPrompt(bot: BotRecord, user: UserRecord, extras: Prom
       : "- You are the only bot on the team so far.",
   ];
   context.push(...connectors.down(user.id).slice(0, 5).map((d) => `- ${downLine(d.name, d.error, d.since)}`)); // L51 (connectorhealth.ts)
-  if (rooms.length) context.push(`- Group chats you are in: ${rooms.map((r) => r.name).join(", ")}`);
+  if (rooms.length) context.push(`- Group chats you are in: ${rooms.map((r) => r.name).join(", ")} — in a group, a message addressed to @${bot.name} (or to ${bot.name} by name) is for you; one addressed to someone else is not.`); // OPENMAUSBOT / COPILOTKIT l.76
   turn.push(context.join("\n"));
   { const short = shortRepliesLine(bot.id); if (short) turn.push(short); } // L132 « Réponses courtes » (shortreplies.ts)
 
@@ -256,6 +257,7 @@ export function buildSystemPrompt(bot: BotRecord, user: UserRecord, extras: Prom
   if (mine.length)
     turn.push(["## Your routines", ...mine.map((r) => `- ${r.name} [${r.id}] — ${r.enabled ? describeRoutine(r) : "paused"}: ${r.prompt.slice(0, 120)}`)].join("\n"));
 
+  turn.push(...workRecallBlocks(bot)); // the bot's own past work: lessons for a similar request, « where you left off » (workrecall.ts)
   const mem = pickMemories(bot);
   // Automatic recall (recall.ts): when some notes did not fit above, the few that best match the user's new message are
   // added, by keyword and without any model call. Nothing to do (and no cost) when every note is already shown.

@@ -289,14 +289,16 @@ export function ApiProvidersSection({ onChanged }: { onChanged: () => void }) {
   };
   if (!state) return error ? <ErrorNote>{error}</ErrorNote> : <Loading />;
   const ds = state.presets.deepseek;
+  /** « Mon service » has its own panel (MonService.tsx). */
+  const listed = state.providers.filter((p) => p.preset !== "monservice");
   return (
     <>
       <h3 className="pane-heading">{t("providers.heading")}</h3>
       <p className="muted small">{t("providers.intro")}</p>
       <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
-      {state.providers.length > 0 && (
+      {listed.length > 0 && (
         <ul className="list provider-list">
-          {state.providers.map((p) => (
+          {listed.map((p) => (
             <li key={p.id} className="list-row is-card">
               <Icon name="brain" size={16} />
               <span className="list-row-text">

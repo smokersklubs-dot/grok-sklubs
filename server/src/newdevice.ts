@@ -54,7 +54,7 @@ const FR: Record<string, string> = {
   "{browser} on {os}": "{browser} sur {os}",
   "an unknown browser": "un navigateur inconnu", "an unknown system": "un système inconnu", "the Sklubot app": "l'appli Sklubot",
   "password": "mot de passe", "Google": "Google", "Google (app)": "Google (appli)", "passkey": "clé d'accès", "e-mail link": "lien par e-mail",
-  "password reset": "mot de passe oublié", "one-time link": "lien à usage unique", "sign-in": "connexion",
+  "password reset": "mot de passe oublié", "one-time link": "lien à usage unique", "QR code": "code QR", "sign-in": "connexion",
   "Someone just signed in to your Sklubot account ({email}) from a device we did not know.": "Quelqu'un vient de se connecter à ton compte Sklubot ({email}) depuis un appareil que nous ne connaissions pas.",
   "When: {when}": "Quand : {when}", "Browser and system: {family}": "Navigateur et système : {family}", "How: {via}": "Comment : {via}",
   "If it was you, there is nothing to do.": "Si c'est toi, tu n'as rien à faire.",

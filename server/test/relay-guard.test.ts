@@ -228,7 +228,7 @@ test("setup: account, bot, a linked computer that receives the owner's rules whe
   await until(() => relay.deviceId && relay.msgs.some((m) => m.type === "welcome"), "welcome");
   deviceId = relay.deviceId;
   const pushed = await relay.waitReq("guard.set");
-  assert.deepEqual(pushed.args, { keepApps: [], keepFolders: [], projectFolders: [], terminal: true }, "commands on by default (owner decision), sent on connection");
+  assert.deepEqual(pushed.args, { keepApps: [], keepFolders: [], projectFolders: [], writeApps: [], terminal: true }, "commands on by default (owner decision), sent on connection");
 });
 
 test("settings: the owner sees the built-in lists, edits the keep-out list and the terminal switch; the computer gets them", async () => {
@@ -245,7 +245,7 @@ test("settings: the owner sees the built-in lists, edits the keep-out list and t
   const put = await call("PUT", `/relay/devices/${deviceId}/guard`, { keepApps: [" Banque Populaire ", "Banque Populaire", "Signal"], keepFolders: ["/home/lea/Impots"] });
   assert.deepEqual(put.json.guard.keepApps, ["Banque Populaire", "Signal"], "trimmed, no duplicates");
   const sent = await relay.waitReq("guard.set", from);
-  assert.deepEqual(sent.args, { keepApps: ["Banque Populaire", "Signal"], keepFolders: ["/home/lea/Impots"], projectFolders: [], terminal: true });
+  assert.deepEqual(sent.args, { keepApps: ["Banque Populaire", "Signal"], keepFolders: ["/home/lea/Impots"], projectFolders: [], writeApps: [], terminal: true });
   assert.equal((await call("GET", "/relay/devices/dev_nope/guard")).status, 404);
   const audit = (await call("GET", "/audit")).json.entries.map((e: any) => e.text).join("\n");
   assert.match(audit, /garder à l'écart/);

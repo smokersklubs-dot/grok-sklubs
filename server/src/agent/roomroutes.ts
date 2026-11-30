@@ -4,6 +4,7 @@ import type { Locale } from "../shared.js";
 import { audit, bots, type BotRecord, type UserRecord } from "../store.js";
 import { archiveTask, offerReaction, reroute, RerouteRefused, roomRouting, routingModelRef } from "./roomrouting.js";
 import { MAX_LIMIT_MINUTES, MIN_LIMIT_MINUTES, parseLimit, roomHolds, roomLimits } from "./roomholds.js";
+import { registerRoomUsageRoutes } from "../roomusage.js";
 
 /**
  * « Qui répond » in a group chat (agent/roomrouting.ts). Behind the session; /bots/:id is the caller's own group chat or a
@@ -40,6 +41,7 @@ const ownRoom = (c: Context<Env>): BotRecord | "missing" | "agent" => {
 const view = (room: BotRecord) => { const ref = routingModelRef(room.userId); return { routing: roomRouting.get(room.id), model: ref ? modelLabel(ref, room.userId) : null }; };
 
 export function registerRoomRoutingRoutes(api: Hono<Env>) {
+  registerRoomUsageRoutes(api); // GET /rooms/:id/usage (roomusage.ts)
   api.get("/bots/:id/routing", (c) => {
     const room = ownRoom(c);
     if (room === "missing") return err(c, 404, "That group chat does not exist.");

@@ -19,9 +19,9 @@ Repères : « n° 31 » = ligne du tableau de l'audit ; « T28 » = exigence du 
 
 | Repère | Ce que c'est (mots simples) | Ce qui existe déjà | Ce qui manque exactement | Utile pour un non-développeur ? | Taille |
 |---|---|---|---|---|---|
-| n° 33, T28 (fin) | Corriger toi-même un fichier du bot dans l'appli | Voir et télécharger les fichiers (`server/src/routes.ts:1659-1770`), aperçus (`officepreview.ts`, `OfficeView.tsx`) | Tout : pas d'éditeur, pas de bouton Enregistrer. **MANQUE** | oui | M |
+| n° 33, T28 (fin) | Corriger toi-même un fichier du bot dans l'appli | Voir et télécharger les fichiers (`server/src/routes.ts:1659-1770`), aperçus (`officepreview.ts`, `OfficeView.tsx`) | **Fait 29/11/2026 (lot plateforme, voir docs/COUVERTURE.md)** — avant : Tout : pas d'éditeur, pas de bouton Enregistrer. **MANQUE** | oui | M |
 | n° 31, T128 | Ranger les fichiers du bot (créer, renommer, déplacer, supprimer) | Liste, téléchargement, aperçu ; dossier d'équipe en lecture (`routes.ts:1678-1684`) | Aucune route pour renommer, déplacer, créer ou supprimer un fichier du bot depuis l'appli ; pas de « Copier le chemin » | oui | M |
-| n° 30, T28 | Galerie ← → dans un dossier | Aperçu Word, Excel, PowerPoint, CSV entier (`officepreview.ts`, test `comfort-wave7.test.ts`) | Pas de passage au fichier suivant / précédent dans l'aperçu | peu | S |
+| n° 30, T28 | Galerie ← → dans un dossier | Aperçu Word, Excel, PowerPoint, CSV entier (`officepreview.ts`, test `comfort-wave7.test.ts`) | **Fait 29/11/2026 (lot plateforme, voir docs/COUVERTURE.md)** — avant : Pas de passage au fichier suivant / précédent dans l'aperçu | peu | S |
 | n° 120, T42 | Jauge « il te reste X % de ton abonnement » | Limite d'abonnement affichée une fois atteinte (`sublimitview.ts`, `SubLimit.tsx`), quota revérifié toutes les 2 min (`agent/quotaprobe.ts`), crédit restant OpenRouter avec « inconnu » distinct de zéro (`providercredit.ts`) | Aucune lecture du quota restant d'un abonnement Claude ou ChatGPT avant qu'il soit épuisé ; pas de jauge par compte | oui | M |
 | T122 | Brouillon gardé | Brouillon par bot dans la page (`web/src/store.ts`, `Composer.tsx`) | Perdu si la page est rechargée ; un seul brouillon par bot (pas par conversation) ; fichiers déposés en attente non gardés | oui | S |
 | n° 1, T17 | Choisir au clavier « maintenant » ou « après » | Entrée = note lue à l'étape suivante, avec accusé « Noté » (`agent/steering.ts`, `fr.ts` `composer.noted`) ; « /apres » tapé = après le tour (`agent/sidequestion.ts`) ; file visible avec « Envoyer maintenant / Retirer » (`QueuedNotes.tsx`) | Pas de raccourci Ctrl+Entrée (`Composer.tsx:435` ne connaît qu'Entrée), pas de réglage d'inversion, pas de rappel des deux gestes dans la zone de saisie | peu | S |
@@ -152,6 +152,7 @@ Les lignes NON REPRIS de l'audit (n° 42, 43, 44, 49, 79, 145, 146, 149) n'étai
 - T106 → `agent/askrules.ts` (mode hiérarchie par section) · T107 → `agent/delegatedask.ts` · T108 → `agent/richquestion.ts`
 - T120 → `convsearch.ts` (période et bot) · T121 → `web/src/store.ts:537` (chargement par pages) · T124 → `agent/session-rebuild.ts` · T126 → `announcements.ts` · T130 → `sectionroutes.ts`, `askrules.ts` · T131 → `computer.ts`, `linux.ts`
 - T135 → `routines.ts`, `routinepacing.ts`, `scheduler.ts` · T138 → `agent/memorysave.ts` · T139 → `skillfiles.ts`, `skillscan.ts`, `skillsgithub.ts` · T141 → `RealtimeVoice.tsx`, `voice/` · T142 → `backuparchive.ts`, `autobackup.ts`
+- 29/11 chat et interface (idées seulement, code à nous) — T122 brouillon gardé (`web/src/lib/draftkeep.ts`) ; n° 28 / T29 deux conversations du même bot côte à côte, chacune dans sa voie (`web/src/components/ParallelChat.tsx`, `POST /bots/:id/parallel` dans `server/src/convshareroutes.ts`) ; supprimer / archiver / partager une conversation à la main (`server/src/convshare.ts`).
 
 ## 4. Doutes
 

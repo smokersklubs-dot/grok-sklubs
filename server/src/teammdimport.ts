@@ -11,6 +11,7 @@ import { routines } from "./routines.js";
 import { maskSecrets, type Locale, type RoomRule } from "./shared.js";
 import { libraryEntries } from "./skillslibrary.js";
 import { audit, bots, clip, now, rows, sections, settings, skills, type BotRecord, type UserRecord } from "./store.js";
+import { IMPORTED_BOT_AUTONOMY } from "./botdefaults.js";
 import { createRoom } from "./agent/team.js";
 import { parseTeamMd, TEAM_MD_LIMITS, TeamMdError, writeTeamMd, type ParsedTeamMd, type TeamMdInput } from "./teammd.js";
 import {
@@ -225,7 +226,7 @@ export function commitTeamMd(user: UserRecord, input: Partial<TeamMdCommitInput>
         const name = freeName(wanted, (n) => used.has(lower(n)) || !!bots.byName(user.id, n));
         // Careful autonomy and the default tools whatever the file says: a file hands out no trust or permission.
         bot = bots.create(user.id, {
-          name, description: b.role, instructions, autonomy: "careful", model: wantModel ? b.model : "", mode: "teammate",
+          name, description: b.role, instructions, autonomy: IMPORTED_BOT_AUTONOMY, model: wantModel ? b.model : "", mode: "teammate",
           ...(b.look.shape ? { shape: b.look.shape } : {}), ...(b.look.color ? { color: b.look.color } : {}), character: b.look.character,
         });
         report.created.push({ id: bot.id, name: bot.name });

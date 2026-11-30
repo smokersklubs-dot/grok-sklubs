@@ -52,8 +52,8 @@ function block(raw: unknown, i: number): ViewBlock | Fail {
         series.push({ name: s(o.name, L.label) || `Series ${series.length + 1}`, values: values as number[] });
       }
       if (!series.length) return { error: `${at} (chart): give 1 to ${L.series} series.` };
-      const unit = s(b.unit, 12);
-      return { kind: "chart", chart, labels, series, ...(unit ? { unit } : {}) };
+      const unit = s(b.unit, 12), source = s(b.source, 120);
+      return { kind: "chart", chart, labels, series, ...(unit ? { unit } : {}), ...(source ? { source } : { fromMemory: true as const }) };
     }
     case "progress": {
       const value = num(b.value), max = num(b.max ?? 100);
@@ -103,7 +103,7 @@ export function fallbackText(title: string, blocks: ViewBlock[], loc: Locale | u
     if (b.kind === "text") out.push(b.text);
     else if (b.kind === "stats") out.push(b.items.map((x) => `• ${x.label} : ${x.value}${x.hint ? ` (${x.hint})` : ""}`).join("\n"));
     else if (b.kind === "table") out.push([b.columns.join(" | "), ...b.rows.slice(0, 20).map((r) => r.join(" | ")), ...(b.rows.length > 20 ? [tr(loc, "… {n} more rows in the app", { n: b.rows.length - 20 })] : [])].join("\n"));
-    else if (b.kind === "chart") out.push(b.series.map((x) => `${x.name} : ${b.labels.map((l, i) => `${l} ${numText(x.values[i])}${b.unit ?? ""}`).join(", ")}`).join("\n"));
+    else if (b.kind === "chart") out.push([...b.series.map((x) => `${x.name} : ${b.labels.map((l, i) => `${l} ${numText(x.values[i])}${b.unit ?? ""}`).join(", ")}`), b.source ? tr(loc, "Source: {source}", { source: b.source }) : tr(loc, "Source: from memory (not checked)")].join("\n"));
     else if (b.kind === "progress") out.push(`${b.label ? `${b.label} : ` : ""}${numText(b.value)} / ${numText(b.max)} (${Math.round((b.value / b.max) * 100)} %)`);
     else if (b.kind === "form") out.push(tr(loc, "📝 Form ({fields}): answer in the app, or write your answer.", { fields: b.fields.map((f) => f.label).join(", ") || tr(loc, "confirmation") }));
   }
@@ -149,6 +149,7 @@ const BLOCK_SCHEMA = {
     labels: { type: "array", items: { type: "string" }, description: "chart: the x axis labels" },
     series: { type: "array", items: { type: "object", properties: { name: { type: "string" }, values: { type: "array", items: { type: "number" } } } }, description: "chart: 1 to 4 series, one number per label" },
     unit: { type: "string", description: "chart: unit shown after numbers (€, %, h…)" },
+    source: { type: "string", description: "chart: where the numbers come from (an app, a file, a page with its date). Leave it out only when they come from your memory: the chart then says « de mémoire »." },
     label: { type: "string" }, value: { type: "number" }, max: { type: "number" },
     fields: { type: "array", items: { type: "object", properties: { id: { type: "string" }, label: { type: "string" }, type: { type: "string", enum: ["text", "number", "choice", "checkbox"] }, options: { type: "array", items: { type: "string" } }, required: { type: "boolean" }, placeholder: { type: "string" } } }, description: "form: up to 8 fields (none = a simple confirmation button)" },
     submit: { type: "string", description: "form: the button's words" },
@@ -173,7 +174,8 @@ export const viewTools: BuiltinTool[] = [{
     if ("error" in checked) return { content: `${checked.error} Nothing was shown.`, isError: true, summary: "not shown" };
     const card: ViewCard = { type: "view", title: checked.title, blocks: checked.blocks, fallback: fallbackText(checked.title, checked.blocks, c.user.locale), status: checked.interactive ? "pending" : "shown" };
     postView(c.bot, card, c.thread);
-    if (!checked.interactive) return { content: "The view is on screen. Do not repeat its numbers in your reply; say only what they mean, in a sentence or two.", summary: clip(checked.title, 60) };
+    const unsourced = checked.blocks.some((b) => b.kind === "chart" && b.fromMemory) ? "A chart without a source is marked « de mémoire » (from memory): give its source next time when you have one. " : "";
+    if (!checked.interactive) return { content: unsourced + "The view is on screen. Do not repeat its numbers in your reply; say only what they mean, in a sentence or two.", summary: clip(checked.title, 60) };
     return { content: "The form is in front of the user. Stop here: their answer arrives as their next message.", summary: clip(checked.title, 60), endTurn: true };
   },
 }];

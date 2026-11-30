@@ -33,6 +33,7 @@ import { pickLocale, tr } from "./i18n.js";
 import { accountOpened, checkTurnstile, disposableEmail, markVerified, PublicSignupError } from "./publicsignup.js";
 import type { Locale } from "./shared.js";
 import { audit, bots, now, randomToken, sha256, users } from "./store.js";
+import { NEW_BOT_AUTONOMY } from "./botdefaults.js";
 
 export const EMAIL_LINK_MS = 15 * 60_000;
 const EMAIL_RE = /^[^@\s<>"'(),;:\\]+@[^@\s<>"'(),;:\\]+\.[^@\s<>"'(),;:\\]+$/;
@@ -142,7 +143,7 @@ export function registerEmailLinkPublic(api: Hono<any>, deps: GoogleDeps) {
       accountOpened(user, { first: firstAccount, verified: true });
       const first = deps.firstBotIdentity(loc);
       bots.create(user.id, {
-        name: first.name, label: first.label, primary: true, shape: "pebble", color: "indigo",
+        name: first.name, label: first.label, primary: true, shape: "pebble", color: "indigo", autonomy: NEW_BOT_AUTONOMY,
         description: tr(loc, "Your main point of contact. Keeps track of what is open, checks in when something needs you, and coordinates the other bots."),
       });
       audit(user.id, "account", "Account created with an e-mail link");

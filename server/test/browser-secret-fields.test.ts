@@ -22,6 +22,9 @@ const skip = !dockerUp && "Docker is not running";
 const SECRETS: Record<string, string> = {
   pw: "Zq1-plain-password", eye: "Zq2-eye-after-look", eyeNamed: "Zq3-eye-before-look", cur: "Zq4-current-pw", fresh: "Zq5-new-pw",
   otp: "Zq6-481516", card: "4111111111111111", csc: "9137", masked: "Zq9-css-masked", framed: "Zq10-in-a-frame", crossSite: "Zq11-other-site",
+  // S3: a field whose accessible NAME carries its own value (aria-labelledby pointing at itself), and a box whose label
+  // embeds a secret field (the accessible-name rules put an embedded text field's value into the box's name).
+  selfNamed: "Zq12-self-named", inLabel: "Zq13-in-a-label",
 };
 const TYPED = { pw: "Zt1-typed-password", eye: "Zt2-typed-shown", card: "5500005555555559", fill: "Zt4-filled-pw" };
 const PAGE = `<!doctype html><html lang="en"><head><title>Sign in</title></head><body><h1>Sign in</h1><form>
@@ -36,6 +39,9 @@ const PAGE = `<!doctype html><html lang="en"><head><title>Sign in</title></head>
 <label>Card <input id="f7" type="text" autocomplete="cc-number" value="${SECRETS.card}"></label>
 <label>Cryptogram <input id="f8" type="tel" autocomplete="cc-csc" value="${SECRETS.csc}"></label>
 <label>Dots <input id="f9" type="text" style="-webkit-text-security: disc" value="${SECRETS.masked}"></label>
+<span id="sn">PIN for</span> <input id="f10" type="password" aria-labelledby="sn f10" value="${SECRETS.selfNamed}">
+<span id="sn2">Code again</span> <input id="f11" type="text" autocomplete="one-time-code" aria-labelledby="sn2 f11" value="${SECRETS.selfNamed}">
+<label><input id="keep" type="checkbox"> Keep code <input id="f12" type="text" autocomplete="one-time-code" value="${SECRETS.inLabel}"></label>
 <label>City <input id="city" value="Lyon"></label>
 <label>Name on card <input id="holder" autocomplete="cc-name" value="Lea Martin"></label>
 <label>Note <textarea id="note">Ring twice</textarea></label>
@@ -94,6 +100,9 @@ else {
     assert.match(lineOf(s, "Password"), /value="\(secret, hidden: 18 characters\)"/, s);
     for (const n of ["Second password", "Third one", "Old one", "New one", "Code by SMS", "Card", "Cryptogram", "Dots", "Frame password", "Other site code"]) assert.match(lineOf(s, n), /value="\(secret, hidden: \d+ characters\)"/, `${n}:\n${s}`);
     assert.match(lineOf(s, "Card"), /hidden: 16 characters/);
+    // S3: the name keeps its words, the secret in it is replaced (and the reference still works below).
+    assert.match(s, /"PIN for (\(hidden\)|•+)"/, s);
+    assert.match(s, /"Code again (\(hidden\)|•+)"/, s);
     assert.match(lineOf(s, "Other site code"), /in frame: localhost.*another site/, "read through the other site's own frame target");
     assert.match(lineOf(s, "Email"), /value="lea@example\.com"/, "an ordinary field is unchanged");
     assert.match(lineOf(s, "City"), /value="Lyon"/);
@@ -134,5 +143,21 @@ else {
     clean(filled, "element_fill");
     clean(await tool("element_snapshot").run({}, ctx()), "element_snapshot after typing");
     clean(await tool("browser_wait").run({ text: "Sign in", timeout: 2 }, ctx()), "browser_wait");
+  });
+
+  test("S3: a field named by its own value keeps a working reference, and typing into it shows no secret", async () => {
+    const s = String((await tool("element_snapshot").run({}, ctx())).content);
+    const ref = /\[([0-9a-f]{4}\.\d+)\] \w+ "PIN for /.exec(s)?.[1] ?? "";
+    assert.ok(ref, s);
+    typedSoFar.push("Zt5-self-named-typed");
+    const out = await tool("element_type").run({ ref, text: "Zt5-self-named-typed", clear: true }, ctx());
+    assert.ok(!out.isError, whole(out));
+    assert.doesNotMatch(whole(out), /stale|no longer on the page|that element changed/i, whole(out));
+    clean(out, "element_type into a self-named field");
+    const box = /\[([0-9a-f]{4}\.\d+)\] checkbox "([^"]*)"/.exec(s);
+    assert.ok(box && box[2].includes("Keep code"), s);
+    const ticked = await tool("element_click").run({ ref: box![1] }, ctx());
+    assert.ok(!ticked.isError, whole(ticked));
+    clean(ticked, "a click on a box whose label embeds a secret");
   });
 }

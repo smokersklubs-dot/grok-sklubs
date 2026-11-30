@@ -91,3 +91,7 @@ Points en plus (liste « À faire », écarts, skills) : références stables (l
 - Je n'ai lancé aucun test : les preuves viennent de la lecture du code et des noms de tests.
 - « Test du bureau » (`desktest.ts`) : je n'ai pas vérifié s'il couvre le disque ; je n'ai pas trouvé de contrôle du son.
 - Le serveur tiers `chrome-devtools-mcp` donne des traces de performance à un bot si le propriétaire l'ajoute ; je ne l'ai pas vérifié en marche.
+
+## Fait depuis ce balayage (29/11/2026)
+
+- Clic droit par référence → `element_right_click` ; défilement gauche/droite d'une zone → `element_scroll` ; glisser par référence → `element_drag` (glisser souris ; le glisser-déposer HTML5 natif n'est pas garanti) ; presse-papiers → `screen_clipboard` ; suite d'actions en un appel → `element_batch` (sans clic engageant) ; captures plus petites → `screen_view` `size: "small"` ; pleine page / un élément → `browser_screenshot` ; PDF d'une page → `browser_pdf` ; « qu'est-ce qui a changé » → `page_version` ; se déconnecter d'un seul site → `browser_signout` ; taille téléphone et mode sombre → `browser_screenshot` `phone` / `dark` (pour une image, remis après). Liens `javascript:` / `data:` / `vbscript:` jamais cliqués. Code : `server/src/browser-extra.ts`, `server/src/agent/tools-browserplus.ts`, `server/src/agent/unsafelink.ts` ; tests réels `server/test/browser-extra.test.ts`, `browser-unsafe-links.test.ts`.

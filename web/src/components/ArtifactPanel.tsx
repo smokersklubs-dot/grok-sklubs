@@ -6,6 +6,7 @@ import { useT } from "../i18n";
 import { useStore } from "../store";
 import type { Row } from "../types";
 import { ErrorNote, Loading } from "./ui";
+import { PageSafety } from "./PageSafety";
 
 interface Version {
   id: number;
@@ -119,12 +120,13 @@ export function ArtifactPanel({
             )}
             <a
               className="btn btn-small"
-              href={`/api${base}/export${version ? "?version=" + version.id : ""}`}
+              href={`/api${base}/export?format=zip${version ? "&version=" + version.id : ""}`}
               download
             >
               {t("artifact.export")}
             </a>
           </div>
+          <PageSafety token={token} links={false} />
           {version && /^artifact-video-[a-f0-9-]{36}$/.test(project.name) && project.files.includes("studio.json") ? (
             <StudioEditor
               bot={project.botId}

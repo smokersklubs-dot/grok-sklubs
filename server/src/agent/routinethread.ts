@@ -3,7 +3,7 @@ import { bots, clip, rows, users, type BotRecord } from "../store.js";
 import { gt } from "./guardtext.js";
 import type { Trigger } from "./turn-request.js";
 import { saysNothingNew } from "./routineframe.js";
-import { announceOfRun } from "../routineoptions.js";
+import { announceOfRun } from "../routineoptions.js"; import { noteRunResult, postedNowhere } from "../routinedelivery.js";
 
 /**
  * Owner decision (22/11/2026): a routine runs in its OWN thread. When a routine run starts, one message is put in the
@@ -68,6 +68,13 @@ export function closeRoutineThread(bot: BotRecord | null | undefined, thread: nu
   if (!p || p.body.kind !== "message" || p.body.origin?.kind !== "routine") return;
   const loc = users.localeOf(bot.userId);
   const name = p.body.origin.name;
+  noteRunResult(p.body.origin.id, o.said); // routinedelivery.ts: the full result for its destination and the run_ok event
+  // Destination « nowhere »: one quiet line in the chat; the result stays in the thread and the run log.
+  if (!o.waiting && !o.failed && postedNowhere(p.body.origin.id)) {
+    q.run("UPDATE rows SET kind = 'event' WHERE bot_id = ? AND generation = ? AND seq = ?", bot.id, p.generation, p.seq);
+    rows.rewrite(bot, p.generation, p.seq, { kind: "event", event: "routine", text: gt(loc, "Routine “{name}”: done — the result is kept in its thread, not posted.", { name }) });
+    return;
+  }
   // L54: nothing new (stay_quiet, no words, or only "nothing new"): nothing is posted — the placeholder becomes a quiet
   // event line (no unread count, no push), and the thread with the run's steps stays reachable from the run log.
   if (!o.waiting && !o.failed && (!o.said || saysNothingNew(o.said)) && !threadNeedsOwner(bot, p.generation, thread)) {

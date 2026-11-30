@@ -58,7 +58,7 @@ export function TurnDebugAction({ row }: { row: Row }) {
   const bot = useStore((s) => s.bots[row.botId]);
   if (mode !== "main" || !bot || bot.access || row.body.kind !== "message" || row.body.role !== "assistant" || row.body.streaming) return null;
   return (
-    <button type="button" className="msg-action" aria-label={t("export.debug")} title={t("export.debug")} onClick={() => {
+    <button type="button" className="msg-action adv-only" aria-label={t("export.debug")} title={t("export.debug")} onClick={() => {
       const rows = useStore.getState().threads[row.botId]?.rows ?? [];
       const report = { app: "Sklubot", bot: bot.name, model: bot.model || "default", exportedAt: new Date().toISOString(), note: t("export.debugNote"), ...turnDebug(rows, row.seq, finder) };
       save(exportFileName(`${bot.name}-tour-${row.seq}`, Date.now(), "json"), JSON.stringify(report, null, 2), "application/json");

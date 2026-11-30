@@ -20,8 +20,9 @@ Answer in the chat when it is short (an answer, a few lines, a quick list), when
 
 A Sklubot page is served apart, in a sandbox: its JavaScript runs, but as a stranger to the site, with no cookie and no access to the account or to Sklubot's API. In practice:
 - **Files**: one main HTML file, plus up to 20 text files next to it (`files` of page_publish: .css, .js, .mjs, .json, .csv, .svg, .txt, .md). Refer to them by a relative path (`style.css`, `data/sales.json`). Size: 2 MB for the HTML, 1 MB per file, 5 MB in all (less on a free plan: the server tells you).
-- **Scripts and styles**: inline in the HTML, in your files, or from these CDNs only: `https://cdnjs.cloudflare.com`, `https://cdn.jsdelivr.net`, `https://unpkg.com`. Always pin an exact version (e.g. `chart.js@4.4.1`), never "latest".
-- **Fonts**: Google Fonts (`fonts.googleapis.com` / `fonts.gstatic.com`), the CDNs above, or system fonts.
+- **Scripts and styles**: inline in the HTML, in your files, or from Sklubot's own libraries (`/runtime/mermaid@12.3.0/mermaid.min.js`), or from `https://cdnjs.cloudflare.com` only (jsDelivr, unpkg and other sites are blocked). Always pin an exact version (e.g. `chart.js/4.4.1`), never "latest".
+- **Fonts**: Google Fonts (`fonts.googleapis.com` / `fonts.gstatic.com`), cdnjs, or system fonts.
+- **Pictures**: your own files, `data:` URLs or Wikimedia Commons (photo_search); a picture from any other site is blocked.
 - **Pictures, sound, video**: https, `data:` or `blob:` addresses. Only use pictures you have the right to (your own, image_generate, or a licence you checked).
 - **Data**: `fetch()` only reaches the page's own files. A page cannot call an outside API: get the data beforehand (search_web, web_fetch, your computer) and put it in the page or in a `.json` file of the page.
 - **Blocked by the sandbox**: cookies, localStorage/sessionStorage (they throw: wrap them in try/catch or keep state in memory), forms posted to a server, `alert()`/`confirm()`/`prompt()`, frames (iframe) of other sites. Links that open a new tab (`target="_blank"`) work.
@@ -36,7 +37,7 @@ A Sklubot page is served apart, in a sandbox: its JavaScript runs, but as a stra
 - **Responsive from 360 to 1440 px**: fluid layout (grid/flex, `max-width`, `clamp()`), no fixed widths, no sideways scrolling; wide tables scroll inside their own box. Tap targets of at least 44 px on phones.
 - **Light and dark**: define colours as CSS variables on `:root` and redefine them in `@media (prefers-color-scheme: dark)`; always give `body` an explicit background.
 - **Accessibility**: contrast of at least 4.5:1 for text (3:1 for large headings and icons), visible keyboard focus, `alt` on pictures, real `<button>`s (not clickable `div`s), labels on fields, `prefers-reduced-motion` respected.
-- **Charts**: a library from an allowed CDN, pinned, or hand-made SVG; axes and legends readable in both themes.
+- **Charts**: a library from cdnjs, pinned, or hand-made SVG; axes and legends readable in both themes.
 - **Style**: a real direction chosen for the subject rather than a generic template (see the "Frontend design" skill if you have it, and "Brand design" for the account's colours).
 
 ## 4. Publish, check, share

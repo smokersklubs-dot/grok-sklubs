@@ -3,7 +3,7 @@ import { RateWindow } from "./hardening.js";
 import type { Locale } from "./shared.js";
 import { commitGithub, githubImportAllowed, GithubError, previewGithub } from "./skillsgithub.js";
 import { registerSkillScanRoutes } from "./skillscanroutes.js";
-import { registerSkillHealthRoutes } from "./skillhealthroutes.js";
+import { registerSkillHealthRoutes } from "./skillhealthroutes.js"; import { registerSkillPlusRoutes } from "./skillplus.js"; import { registerSkillPassRoutes } from "./agent/skillpass.js";
 import { addFromLibrary, LibraryError, libraryFor } from "./skillslibrary.js";
 import type { UserRecord } from "./store.js";
 
@@ -44,6 +44,7 @@ const writes = new RateWindow(60, 60_000);
 export function registerSkillsLibraryRoutes(api: Hono<any>) {
   registerSkillScanRoutes(api); // « Contrôle de sécurité des compétences » (skillscanroutes.ts)
   registerSkillHealthRoutes(api); // « Santé des compétences », « Catalogue de l'équipe », banc d'essai (skillhealthroutes.ts)
+  registerSkillPlusRoutes(api); registerSkillPassRoutes(api); // prerequisites, example (skillplus.ts); « Apprendre maintenant » (agent/skillpass.ts)
   const handle = (fn: (c: Context, user: UserRecord, b: Record<string, any>) => Promise<Response> | Response) => async (c: Context) => {
     const user = c.get("user") as UserRecord;
     try {

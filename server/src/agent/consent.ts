@@ -1,7 +1,7 @@
 import { tr } from "../i18n.js";
 import type { ToolUseBlock } from "../llm/index.js";
 import type { Ask, Decision } from "./authorize.js";
-import type { Turn } from "./loop.js";
+import type { Turn } from "./loop.js"; import { clonesByCapability } from "./clonecapability.js";
 
 /**
  * L30 — no clone of a voice or a face without consent (guide « jumeau numérique », claude-seo audit).
@@ -31,9 +31,11 @@ export const isCloneAction = (actionName: string) => CLONE_ACTION.test(`_${actio
  * path (api_send to …/lipsync, …/face-swap), and our own media tools when the bot says the start picture shows a real
  * person (video_generate's `real_person`, with a reference picture: a real person's face put into a video).
  */
-export function cloneTarget(turn: Pick<Turn, "remote">, call: Pick<ToolUseBlock, "name" | "input">): string | null {
+export function cloneTarget(turn: Pick<Turn, "remote"> & Partial<Pick<Turn, "tools">>, call: Pick<ToolUseBlock, "name" | "input">): string | null {
   const action = cloneActionName(turn, call.name);
   if (isCloneAction(action)) return action;
+  const spec = turn.tools?.find((t) => t.name === call.name); // what the provider says the action does (capability.ts)
+  if (spec && !READ_ONLY.test(action) && clonesByCapability(spec)) return action;
   const input = (call.input ?? {}) as Record<string, unknown>;
   if (call.name === "api_send" && typeof input.path === "string") {
     const hit = input.path.split(/[/?#&=]+/).map((p) => p.replace(/-/g, "_")).find((p) => p && isCloneAction(p));

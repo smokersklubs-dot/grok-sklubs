@@ -27,8 +27,12 @@ const PROTOCOL_VERSION = 1;
  * asked here first, never to the home network (capabilities/netexit.js). Older servers never send it.
  * 1.9 (L177): android.* — Android phones plugged into this computer by USB, driven with the owner's own adb
  * (capabilities/adb.js, rules in phone-usb.js). Listed in capabilities only when present; older servers never send it.
+ * 1.10 (sweep of agent-desktop): window.focus by `id` (from window.list), window.move, app.close (asked here), the
+ * clipboard (clipboard.read / clipboard.write, asked here every time), `display` on mouse.click (a secondary screen),
+ * ax.act answers whether the action took (`took`, `now`), and every error says whether trying again is safe
+ * (`retrySafe`). The macOS accessibility scripts get their options (and typed text) on standard input (S1).
  */
-const PROTOCOL_REVISION = '1.9';
+const PROTOCOL_REVISION = '1.10';
 const CONNECT_PATH = '/api/relay/connect';
 
 /** Size limits (bytes). Server → client messages above MAX_INBOUND are rejected by `ws` (close 1009). */
@@ -84,6 +88,11 @@ const OPS = Object.freeze({
   'url.open': { session: true, input: true },
   'window.list': { session: true, input: false },
   'window.focus': { session: true, input: true },
+  // 1.10: move / resize a window, ask an app to close (asked here), the clipboard (asked here every time).
+  'window.move': { session: true, input: true },
+  'app.close': { session: true, input: true },
+  'clipboard.read': { session: true, input: false },
+  'clipboard.write': { session: true, input: true },
   'shell.run': { session: true, input: true },
   // Files (1.1): only inside folders the user shared in this app; no control session (no mouse, no keyboard).
   'fs.roots': { session: false, input: false },
@@ -318,6 +327,8 @@ function validateArgs(op, rawArgs) {
         quality: optNum(args.quality, 70, 10, 95),
         // L159: which screen (0 = the main one, 1… = the others, left to right); only sent when asked.
         ...(args.display === undefined ? {} : { display: optNum(args.display, 0, 0, 15) }),
+        // Platform item 11: only the window in front (relay-core.js checks it is not refused first).
+        ...(args.window === true ? { window: true } : {}),
       };
     }
     case 'view.start':
@@ -338,6 +349,8 @@ function validateArgs(op, rawArgs) {
         button: btn(args.button),
         double: args.double === true,
         expect: parseExpect(args.expect),
+        // 1.10: a secondary screen (0 = the main one, 1… = the others left to right, as screen.capture `display`).
+        ...(args.display === undefined ? {} : { display: optNum(args.display, 0, 0, 15) }),
       };
     }
     case 'mouse.drag':
@@ -375,10 +388,33 @@ function validateArgs(op, rawArgs) {
       return { name };
     }
     case 'window.focus': {
-      const title = str(args.title, 'title', 200);
-      if (!title.trim()) throw new ProtocolError(ERR.INVALID_ARGS, 'title required');
-      return { title };
+      // 1.10: by its id from window.list (the title is then only a fallback); a title alone as before.
+      const wid = parseWindowId(args.id);
+      const title = args.title === undefined && wid ? '' : str(args.title, 'title', 200);
+      if (!wid && !title.trim()) throw new ProtocolError(ERR.INVALID_ARGS, 'title required');
+      return wid ? { id: wid, title } : { title };
     }
+    case 'window.move': {
+      const wid = parseWindowId(args.id);
+      const title = args.title === undefined ? '' : str(args.title, 'title', 200);
+      if (!wid && !title.trim()) throw new ProtocolError(ERR.INVALID_ARGS, 'id or title required');
+      const pos = args.x !== undefined || args.y !== undefined, size = args.width !== undefined || args.height !== undefined;
+      if (!pos && !size) throw new ProtocolError(ERR.INVALID_ARGS, 'x and y, or width and height, required');
+      return {
+        id: wid, title,
+        x: pos ? num(args.x, 'x', { min: -20000, max: 20000 }) : null, y: pos ? num(args.y, 'y', { min: -20000, max: 20000 }) : null,
+        width: size ? num(args.width, 'width', { min: 100, max: 10000 }) : null, height: size ? num(args.height, 'height', { min: 100, max: 10000 }) : null,
+      };
+    }
+    case 'app.close': {
+      const name = str(args.name, 'name', 100).trim();
+      if (!/^[\p{L}\p{N} ._+-]{1,100}$/u.test(name) || name.startsWith('-')) throw new ProtocolError(ERR.INVALID_ARGS, 'invalid application name');
+      return { name };
+    }
+    case 'clipboard.read':
+      return {};
+    case 'clipboard.write':
+      return { text: str(args.text, 'text', 80_000).slice(0, 20_000) };
     case 'shell.run':
     case 'shell.start': {
       const command = str(args.command, 'command', LIMITS.MAX_COMMAND_BYTES);
@@ -409,7 +445,7 @@ function validateArgs(op, rawArgs) {
     case 'script.peek':
       return { path: str(args.path, 'path', LIMITS.MAX_PATH), cwd: args.cwd === undefined || args.cwd === null ? null : str(args.cwd, 'cwd', 1024) };
     case 'guard.set':
-      return { keepApps: parseStrList(args.keepApps, 'keepApps'), keepFolders: parseStrList(args.keepFolders, 'keepFolders'), projectFolders: parseStrList(args.projectFolders, 'projectFolders'), terminal: args.terminal !== false };
+      return { keepApps: parseStrList(args.keepApps, 'keepApps'), keepFolders: parseStrList(args.keepFolders, 'keepFolders'), projectFolders: parseStrList(args.projectFolders, 'projectFolders'), writeApps: parseStrList(args.writeApps, 'writeApps'), terminal: args.terminal !== false };
     case 'ax.tree': {
       const app = args.app === undefined || args.app === null ? null : str(args.app, 'app', 100).trim();
       if (app !== null && (!/^[\p{L}\p{N} ._+-]{1,100}$/u.test(app) || app.startsWith('-'))) throw new ProtocolError(ERR.INVALID_ARGS, 'invalid application name');
@@ -427,7 +463,7 @@ function validateArgs(op, rawArgs) {
     case 'fs.list':
       return { root: str(args.root, 'root', 200), path: args.path === undefined ? '' : str(args.path, 'path', LIMITS.MAX_PATH) };
     case 'fs.read':
-      return { root: str(args.root, 'root', 200), path: str(args.path, 'path', LIMITS.MAX_PATH), maxBytes: optNum(args.maxBytes, LIMITS.DEFAULT_READ_BYTES, 1, LIMITS.MAX_READ_BYTES) };
+      return { root: str(args.root, 'root', 200), path: str(args.path, 'path', LIMITS.MAX_PATH), maxBytes: optNum(args.maxBytes, LIMITS.DEFAULT_READ_BYTES, 1, LIMITS.MAX_READ_BYTES), ...(args.media === true ? { media: true } : {}) };
     case 'fs.write': {
       const mode = args.mode === undefined ? 'create' : str(args.mode, 'mode', 10);
       if (mode !== 'create' && mode !== 'replace') throw new ProtocolError(ERR.INVALID_ARGS, 'mode must be create or replace');
@@ -445,6 +481,14 @@ function validateArgs(op, rawArgs) {
     default:
       throw new ProtocolError(ERR.UNKNOWN_OP, `unknown op ${op}`);
   }
+}
+
+/** A window id as window.list gives it (Electron desktopCapturer: "window:<native id>:<n>"), or null. @param {unknown} v */
+function parseWindowId(v) {
+  if (v === undefined || v === null || v === '') return null;
+  const id = str(v, 'id', 64);
+  if (!/^window:\d{1,20}:\d{1,6}$/.test(id)) throw new ProtocolError(ERR.INVALID_ARGS, 'id must be a window id from window.list');
+  return id;
 }
 
 /** `scripts` on shell.run (1.3): the scripts the owner saw on Sklubot's card, by SHA-256. @param {unknown} v */

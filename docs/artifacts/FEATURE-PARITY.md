@@ -33,8 +33,8 @@ Légende : **FAIT** = marche aujourd'hui et un test le prouve · **PARTIEL** = u
 - **Pages et artefacts** : un artefact est une « page » rangée sous `artifacts/<nom>.html` dans la bibliothèque du bot.
   - Outils du modèle : `artifact_create`, `artifact_from_file`, `page_publish`, `page_edit`, `page_source` — `server/src/agent/pagetools.ts`.
   - Fichiers à côté du HTML (css, js, mjs, json, csv, svg, txt, md), noms et tailles vérifiés, quotas par forfait — `server/src/pagefiles.ts` (`checkFiles`, `cleanFileName`, `pageLimits`).
-  - Stockage : le HTML dans la bibliothèque du bot (disque), les fichiers et les versions dans SQLite (`page_files`, `page_versions`, `server/src/migrations/017-page-versions.ts`).
-  - Service des pages : `/p/:token`, adresse signée 12 h pour une page privée, aperçu signé d'une version — `server/src/pageroutes.ts`.
+  - Stockage : le HTML servi est la dernière version en base depuis le 29/11 (une copie reste dans la bibliothèque du bot), les fichiers et les versions dans SQLite (`page_files`, `page_versions`, `server/src/migrations/017-page-versions.ts`).
+  - Service des pages : `/p/:token`, adresse signée de 2 h (12 h avant le 29/11) pour une page privée, aperçu signé d'une version — `server/src/pageroutes.ts`.
 - **Bac à sable** : en-tête CSP avec `sandbox` sans `allow-same-origin`, donc une origine opaque (pas de cookie, pas de stockage, pas d'accès à `/api` avec la session). Les artefacts ont une CSP plus stricte : ressources du projet seulement, aucun CDN, `connect-src` limité au dossier de l'artefact (`documentHeaders` dans `pageroutes.ts`). Les iframes de l'appli ajoutent leur propre `sandbox` (`web/src/components/PagePreview.tsx`, `ArtifactPanel.tsx`).
 - **« Rien de perdu »** à la refonte : `server/src/pagekeep.ts`, routes `pagekeeproutes.ts`, carte `web/src/components/PageKeep.tsx`.
 - **Comparer, copie autonome, fiche A4, capture** : `server/src/pageextras.ts`, routes dans `server/src/chatcomfortroutes.ts` (`/pages/:token/diff`, `/standalone`, `/a4`, `/capture`), écran `web/src/components/PageExtras.tsx`.
@@ -122,7 +122,7 @@ Légende : **FAIT** = marche aujourd'hui et un test le prouve · **PARTIEL** = u
 | Format | État | Preuve / manque |
 |---|---|---|
 | HTML | FAIT | `artifact-export.ts`, copie autonome `pageextras.ts` (`standaloneHtml`) |
-| ZIP | PARTIEL | l'artefact sort en **TAR** ; un écrivain ZIP existe déjà (`zipwrite.ts`, utilisé par `notesarchive.ts`) |
+| ZIP | **FAIT** (29/11) | `?format=zip` par `zipwrite.ts` (`artifact-export.ts`) : bouton de l'atelier et Réglages → Pages ; le TAR reste pour les anciens liens ; test `artifacts-security.test.ts` (P0-6) |
 | PDF | PARTIEL | fiche A4 + impression du navigateur (`/pages/:token/a4`) ; pas de fichier PDF fabriqué par le serveur |
 | PNG | PARTIEL | capture par Chromium du serveur, mode navigateur seulement (`/pages/:token/capture`) |
 | SVG | MANQUE | `mmdc` peut faire du SVG sur l'ordinateur du bot, mais pas d'export SVG d'un artefact |
@@ -139,9 +139,28 @@ Légende : **FAIT** = marche aujourd'hui et un test le prouve · **PARTIEL** = u
 | Critère | Aujourd'hui | Preuve |
 |---|---|---|
 | L'utilisateur demande une appli, le modèle appelle un outil de création | **PASSE** (HTML/JS) | `artifact_create`, `pagetools.ts` |
-| Le serveur valide et enregistre | **PASSE en partie** : noms, tailles, quotas vérifiés ; pas de JSON Schema général | `checkFiles`, `pages-artifacts.test.ts` |
-| Elle s'affiche dans le panneau latéral, interactions qui marchent | **PASSE** (scripts autorisés dans le bac à sable) ; pas de test web | `ArtifactPanel.tsx`, `artifactTabs.ts` |
-| Une modification ne touche que les fichiers concernés | **PASSE en partie** : `page_edit` remplace des passages exacts dans un fichier ; plusieurs fichiers = plusieurs versions ; le modèle peut aussi tout republier | `page_edit`, test « all or nothing » |
+| Le serveur valide et enregistre | **PASSE** (29/11) : schéma JSON strict d'`artifact_create` et d'`artifact_update`, vérifié avant tout, erreurs claires, rien d'enregistré si faux | `server/src/artifacts/schema.ts`, `schemas.ts` ; test P0-2 de `artifacts-security.test.ts` |
+| Elle s'affiche dans le panneau latéral, interactions qui marchent | **PASSE** (29/11) : prouvé dans Chromium (clic → compteur à 1) dans le même bac à sable que le panneau | `artifacts-p0.test.ts` |
+| Une modification ne touche que les fichiers concernés | **PASSE** (29/11) : `artifact_update` change plusieurs fichiers en **une** version, les autres restent identiques à l'octet près ; tout ou rien ; version périmée refusée | `server/src/artifacts/update.ts` ; tests P0-3 et P0-1 |
 | Une nouvelle version est gardée, l'ancienne se restaure | **PASSE** | `pageVersions`, route `restore`, test |
 | La création reste joignable après la conversation | **PASSE** : la page est liée au bot, pas à la conversation ; Réglages → Pages ; `/?artifact=` | `store.ts` `pages`, `App.tsx` |
-| Le code généré ne peut pas atteindre les secrets de la plateforme | **PASSE côté navigateur** (origine opaque, CSP stricte, en-têtes testés) ; **trou** : le HTML servi peut être réécrit depuis l'ordinateur du bot ; aucun test dans un vrai navigateur qui essaie de lire cookie, `/api`, `parent` | `pageroutes.ts`, `pages-artifacts.test.ts` |
+| Le code généré ne peut pas atteindre les secrets de la plateforme | **PASSE** (29/11) : HTML servi depuis la base (S1), origine des pages à part en option (S2), CSP stricte des pages et de la fiche A4 (S3), adresses signées révocables de 2 h et aucune navigation d'un autre site vers `/api` connecté (S4), preuve dans Chromium (S5) | voir « Sécurité P0 » ci-dessous |
+
+
+## Sécurité P0 et socle P0 — fait le 29/11/2026
+
+| Ticket | Avant | Après | Preuve |
+|---|---|---|---|
+| S1 (P0-4) HTML servi depuis la base | `/p/…` lisait la copie de la bibliothèque, inscriptible par l'ordinateur du bot | la dernière version de `page_versions` est servie, relue par `page_source`, base de `page_edit`, export, comparaison ; la copie changée hors de l'atelier est signalée (« En faire une nouvelle version », geste du propriétaire) ; chaque version dit qui l'a faite (bot, toi, Sklubot) | `pagestore.ts` ; tests S1 |
+| S2 (P0-7) origine à part | tout sur le domaine de l'appli | `PAGES_ORIGIN` facultatif : pages servies seulement sur cet hôte, l'appli y redirige, rien d'autre n'y est servi, `frame-ancestors` = l'appli ; sans réglage, comme avant | `pagesorigin.ts`, [DEPLOIEMENT.md](../DEPLOIEMENT.md#pages-des-bots-sur-leur-propre-adresse-facultatif-recommandé) ; tests S2 et S5 |
+| S3 CSP des pages classiques et de la fiche A4 | jsDelivr, unpkg, images `https:` de partout | cdnjs seulement, images : fichiers, `data:`, Wikimedia Commons ; Mermaid servi par Sklubot (`/runtime/mermaid@12.3.0/`) ; une ancienne page qui s'en servait garde ses règles et le dit dans Réglages → Pages | `pagefiles.ts`, `pagelegacy.ts`, `pagea4.ts`, `runtimelibs.ts` ; tests S3 |
+| S4 liens signés | 12 h, révocables seulement tous ensemble (nouvelle adresse) | 2 h (au plus 2 h 15), chacun révocable ; une navigation venue d'un autre site (fenêtre ouverte par une page) vers une route `/api` connectée est refusée, et `/api/me` y répond comme à un visiteur | `pagefiles.ts` (`page_links`), `navguard.ts` ; tests S4 (toutes les routes GET passées en revue) |
+| S5 (P0-5) test Chromium | aucun | l'artefact ne lit ni cookie, ni stockage, ni `parent`, n'appelle pas `/api`, ne charge ni CDN ni image extérieure ; le cookie ne part avec aucune de ses requêtes ; limite connue écrite : `location = …` reste possible, donc aucune donnée du compte n'est jamais mise dans un artefact | `artifact-sandbox-browser.test.ts` |
+| P0-1 recette | — | parcours complet par un vrai tour de bot | `artifacts-p0.test.ts` |
+| P0-2 | — | voir le tableau ci-dessus | |
+| P0-3 | — | `artifact_update` | |
+| P0-6 | — | « Ouvrir dans l'atelier » et ZIP dans Réglages → Pages | `PageWorkshop.tsx` |
+
+Reste : la passerelle IA, React construit par esbuild (une autre branche apporte un compilateur React : à réconcilier),
+l'onglet Code, `artifact_test`. `artifact_update` refuse un artefact partagé par lien (il passe par `page_edit` et ses
+règles d'accord) et un artefact React (il passe par son propre outil).

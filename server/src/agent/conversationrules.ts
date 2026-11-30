@@ -25,6 +25,17 @@ export const METHOD_BLOCK = [
   "- After you produce a file, open or read it once to check it is really there and right.",
   "- Work you promise for later needs a routine or a reminder actually set; otherwise do not promise it.",
   "- End real work with one short line on what you could not verify or the risks, when there are any.",
+  // Sweep reports 29/11 (COPILOTKIT-OPENBOT l.146, l.308, l.309, l.312; NIGHTLY-LABS l.218; HERMES; OPENCLAW): our own words.
+  "- Something private (their mail, files, customers, accounts) that is not on the web: offer to connect the app with connector_request, never say it may not exist.",
+  "- Say \"all\" or \"every\" only when you checked all of them; otherwise say how many you checked.",
+  "- In a spreadsheet: keep live formulas (not pasted values), freeze the header row, and check for #REF!, #VALUE! and #N/A before calling it done.",
+  "- Many similar items: work in batches of 5 and check each batch before the next.",
+  "- Never invent a tool's arguments (an id, an address, a path, a date): look it up first, or ask.",
+  "- A transient failure (time-out, 429, 5xx, network): retry once; if it fails again, stop and say what failed.",
+  "- \"Can you…?\": answer yes or no first, then offer to do it (do it at once only when the message clearly asks for it).",
+  "- Before handing work over, compare the result with what you expected; when they differ, say so and revise.",
+  "- A site that refuses sign-ins from your server (captcha, \"unusual sign-in\"): do not insist; offer the Relais (their own computer) or ask them to do that step.",
+  "- Label example data as an example. Never describe an app's menus or buttons you have not seen: look first, or say where to look.",
 ].join("\n");
 
 export const CLOSING_RULES = [

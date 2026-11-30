@@ -1,4 +1,11 @@
 /**
+ * « Mode Simple » for the whole interface (sweep reports: one switch, per device), first only in Settings (L145).
+ * One switch (« Mode simple », at the top of the Settings navigation) hides the advanced parts everywhere: in Settings the
+ * advanced sections, in a bot's settings the advanced tabs (SIMPLE_BOT_TABS), in the chat's « + » menu the studio /
+ * web workspace / online meeting / work-site entries (simpleComposer), in the sidebar the command centre, and the
+ * « déboguer ce tour » message action (CSS, `html[data-simple="1"] .adv-only`). Nothing is switched off and nothing is
+ * deleted: the search (Ctrl+K, and the Settings filter) still finds everything, an open tab or section stays shown.
+ *
  * L145 « mode Simple » (pure part tested in scripts/simplemode.test.mjs): Settings shows only the everyday sections;
  * the advanced ones (computer, devices, vault, rules, permissions, keys…) step aside. Nothing is switched off: a search
  * in Settings still finds every section, and the section open now always stays listed. Remembered on this device.
@@ -14,9 +21,28 @@ export function listedInSimple(id: string, simple: boolean, searching: boolean, 
   return !simple || searching || id === current || SIMPLE_SECTIONS.has(id);
 }
 
+/** A bot's settings tabs kept in Simple mode (the others: local tools, reach, channels, API keys, security). */
+export const SIMPLE_BOT_TABS = new Set(["general", "skills", "memories", "routines", "telegram", "email", "sharing"]);
+export function tabInSimple(id: string, simple: boolean, current: string): boolean {
+  return !simple || id === current || SIMPLE_BOT_TABS.has(id);
+}
+
+/** The chat « + » menu entries kept in Simple mode: attach, a meeting recording, goal mode, a new conversation, apps. */
+export const SIMPLE_COMPOSER = new Set(["attach", "meeting", "goal", "new", "connectors", "poll"]);
+export const composerInSimple = (entry: string, simple: boolean) => !simple || SIMPLE_COMPOSER.has(entry);
+
+/** The page's mark that the CSS reads (`html[data-simple="1"] .adv-only { display: none }`). */
+export function markDocument(on: boolean) {
+  try { if (on) document.documentElement.dataset.simple = "1"; else delete document.documentElement.dataset.simple; } catch { /* no page (tests) */ }
+}
+
 const KEY = "sklubot.simpleMode";
 const read = () => { try { return localStorage.getItem(KEY) === "1"; } catch { return false; } };
-export const useSimpleMode = create<{ simple: boolean; set: (on: boolean) => void }>((set) => ({
-  simple: typeof localStorage === "undefined" ? false : read(),
-  set: (on) => { try { if (on) localStorage.setItem(KEY, "1"); else localStorage.removeItem(KEY); } catch { /* not kept */ } set({ simple: on }); },
-}));
+export const useSimpleMode = create<{ simple: boolean; set: (on: boolean) => void }>((set) => {
+  const first = typeof localStorage === "undefined" ? false : read();
+  markDocument(first);
+  return {
+    simple: first,
+    set: (on) => { try { if (on) localStorage.setItem(KEY, "1"); else localStorage.removeItem(KEY); } catch { /* not kept */ } markDocument(on); set({ simple: on }); },
+  };
+});

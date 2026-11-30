@@ -6,6 +6,7 @@ import { CopyButton } from "./ui";
 import { PageComment } from "./PageComment";
 import { PAGE_COMMENT_PARAM } from "../../../server/src/clientshared/pagecomment";
 import "./PagePreview.css";
+import { isPagesOrigin } from "../lib/pagesOrigin";
 
 /* The chat's preview of a page a bot published (server/src/pagefiles.ts): the page itself in an
    <iframe sandbox="allow-scripts allow-popups"> — its scripts run without this app's origin, cookies or storage, as the
@@ -25,7 +26,7 @@ export function pageLinkIn(text: string): { title: string; url: string } | null 
   if (!m) return null;
   try {
     const url = new URL(m[2]);
-    if (url.origin !== ownOrigin() || url.pathname !== "/p/" + m[3] || url.username || url.password || url.search || url.hash) return null;
+    if (!isPagesOrigin(url.origin, ownOrigin()) || url.pathname !== "/p/" + m[3] || url.username || url.password || url.search || url.hash) return null;
   } catch { return null; }
   return { title: m[1], url: m[2] };
 }

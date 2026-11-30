@@ -19,6 +19,7 @@ const { RelayCore } = require('./relay-core');
 const { RelayConnection } = require('./connection');
 const { normalizeServer, OPS, LIMITS, PROTOCOL_REVISION } = require('./protocol');
 const { createDesktopCaps } = require('./capabilities/desktop');
+const { createWindowExtraCaps } = require('./capabilities/windows-extra');
 const { createBotPointer } = require('./bot-pointer');
 const { runShell } = require('./capabilities/shell');
 const { createFileCaps, shareProblem } = require('./capabilities/files');
@@ -74,6 +75,7 @@ if (!app.requestSingleInstanceLock()) {
 /** @type {RelayConnection | null} */ let conn = null;
 /** @type {Electron.BrowserWindow | null} */ let mainWin = null;
 /** @type {Electron.BrowserWindow | null} */ let bannerWin = null;
+/** Platform item 11: the app the bot last acted in during this session (the banner names it). */ let currentApp = '';
 /** @type {ReturnType<typeof createBotPointer>} */ let pointer;
 /** @type {Electron.Tray | null} */ let tray = null;
 /** @type {AppSettings} */ let appSettings;
@@ -85,7 +87,7 @@ let quitting = false;
 /** @type {Record<string,string>} */ let dict = i18n.fr;
 let lang = /** @type {'fr'|'en'} */ ('fr');
 /** @type {{ code: string, expiresAt: string|null } | null} */ let pairing = null;
-/** @type {Map<string, { kind: 'session'|'command'|'terminal'|'shortcut'|'gpu'|'net'|'phone'|'phone_password', bot: { id: string, name: string }, data: any, resolve: (v: any) => void, win: Electron.BrowserWindow, shownAt: number, deadline: number }>} */
+/** @type {Map<string, { kind: 'session'|'command'|'terminal'|'shortcut'|'gpu'|'net'|'phone'|'phone_password'|'close'|'clipboard', bot: { id: string, name: string }, data: any, resolve: (v: any) => void, win: Electron.BrowserWindow, shownAt: number, deadline: number }>} */
 const prompts = new Map();
 /** @type {string | null} */ let setupError = null;
 /** @type {string | null} */ let folderError = null;
@@ -126,7 +128,9 @@ async function boot() {
   core = new RelayCore({
     send: (msg) => (conn ? conn.send(msg) : false),
     // Files: only in the folders the user shares below; the previous version of a file goes to the OS trash.
-    caps: { ...desktop, ...axCaps(), runShell: awake.during(runShell), ...createFileCaps({ getFolders: () => store.folders(), trash: (p) => shell.trashItem(p) }), ...createGpuHttp(), ...createNetExit(), ...androidCaps() },
+    // idleMs: the owner's own mouse and keyboard (relay-plus.js waits while they are in use). powerMonitor.getSystemIdleTime()
+    // gives the system idle time in seconds (https://www.electronjs.org/docs/latest/api/power-monitor#powermonitorgetsystemidletime).
+    caps: { idleMs: () => { try { return electron.powerMonitor.getSystemIdleTime() * 1000; } catch { return null; } }, ...desktop, ...createWindowExtraCaps(electron), ...axCaps(), runShell: awake.during(runShell), ...createFileCaps({ getFolders: () => store.folders(), trash: (p) => shell.trashItem(p) }), ...createGpuHttp(), ...createNetExit(), ...androidCaps() },
     ui: consentUI,
     store,
     log,
@@ -285,7 +289,7 @@ const consentUI = {
     return openPrompt('command', p.promptId, p.bot, { command: p.command, cwd: p.cwd, scripts: p.scripts || [], floor: p.floor || null }, p.timeoutMs);
   },
   /** A terminal for this session, or a protected shortcut (guard.js): asked here, on this computer. */
-  /** @param {{ promptId: string, bot: { id: string, name: string }, kind: 'terminal'|'shortcut'|'gpu'|'net'|'phone'|'phone_password', detail: string, timeoutMs: number }} p */
+  /** @param {{ promptId: string, bot: { id: string, name: string }, kind: 'terminal'|'shortcut'|'gpu'|'net'|'phone'|'phone_password'|'close'|'clipboard', detail: string, timeoutMs: number }} p */
   askGuard(p) {
     return openPrompt(p.kind, p.promptId, p.bot, { detail: p.detail }, p.timeoutMs);
   },
@@ -300,10 +304,17 @@ const consentUI = {
   },
   /** @param {any} session */
   onSession(session) {
+    currentApp = '';
     if (session) { showBanner(session.botName); pointer.start(session.botName); }
     else { pointer.close(); if (!core.android.uses.size) hideBanner(); }
     awake.session(!!session);
     updateTray();
+    pushState();
+  },
+  /** Platform item 11: the app the bot is acting in, named on the banner (relay-plus.js). @param {string} name */
+  onApp(name) {
+    if (currentApp === name) return;
+    currentApp = name;
     pushState();
   },
   /** Android phones in use by a bot (1.9): the red banner says so too. @param {{ serial: string, model: string, botName: string }[]} uses */
@@ -322,7 +333,7 @@ const consentUI = {
 };
 
 /**
- * @param {'session'|'command'|'terminal'|'shortcut'|'gpu'|'net'|'phone'|'phone_password'} kind @param {string} promptId @param {{ id: string, name: string }} bot
+ * @param {'session'|'command'|'terminal'|'shortcut'|'gpu'|'net'|'phone'|'phone_password'|'close'|'clipboard'} kind @param {string} promptId @param {{ id: string, name: string }} bot
  * @param {any} data @param {number} timeoutMs
  */
 function openPrompt(kind, promptId, bot, data, timeoutMs) {
@@ -553,6 +564,7 @@ function uiState() {
   if (!s.server) view = 'setup';
   else if (!store.getAuth() && (!conn || ['connecting', 'pairing', 'waiting'].includes(conn.status))) view = 'pairing';
   return {
+    app: currentApp, // platform item 11: the banner names the app in use
     view,
     lang,
     setupError,
@@ -604,7 +616,7 @@ function registerIpc() {
     return { kind: pr.kind, bot: pr.bot, data: pr.data, deadline: pr.deadline, testMode: TEST_AUTOCONFIRM };
   });
   ipcMain.handle('prompt:answer', (ev, id, decision, extra) => answerPrompt(ev, id, decision, extra));
-  ipcMain.handle('banner:get', () => ({ botName: core.session ? core.session.botName : '', phones: core.android.state(), testMode: TEST_AUTOCONFIRM }));
+  ipcMain.handle('banner:get', () => ({ botName: core.session ? core.session.botName : '', app: currentApp, phones: core.android.state(), testMode: TEST_AUTOCONFIRM }));
   // Stop is always allowed, from any of our windows.
   ipcMain.handle('session:stop', () => { core.stop('user'); return true; });
 

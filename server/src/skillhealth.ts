@@ -3,6 +3,7 @@ import { routines } from "./routines.js";
 import type { CuratorSuggestion, SkillHealth, SkillHealthReport, SkillMaker, SkillScope, SkillState, SkillVersion } from "./skillhealthtypes.js";
 import { bots, newId, now, setSkillHooks, skills, skillText, type BotRecord } from "./store.js";
 import type { Skill } from "./shared.js";
+import { missingPrereqs } from "./skillplus.js";
 
 /**
  * « Santé des compétences » — L131 (health: reads, failures, never used, near duplicates, pin, lock, versions, revision
@@ -214,7 +215,7 @@ const INLINE_TOTAL = 6000;
 const ALWAYS_TOTAL = 8000;
 /** The skills a bot's prompt holds in full (few short ones, or « toujours en entier »), and the ones listed by name. */
 export function promptSkills(botId: string): { inline: Skill[]; listed: Skill[]; whole: boolean } {
-  const sk = skills.usable(botId).filter((s) => !metaOf(s.id).onlyOnRequest);
+  const sk = skills.usable(botId).filter((s) => !metaOf(s.id).onlyOnRequest && !blockedSkill(botId, s.id)); // prerequisites (skillplus.ts)
   const whole = sk.length > 0 && !sk.some((s) => s.outside) && sk.reduce((n, s) => n + skillText(s).length, 0) <= INLINE_TOTAL;
   if (whole) return { inline: sk, listed: [], whole };
   let budget = ALWAYS_TOTAL;
@@ -226,14 +227,21 @@ export function promptSkills(botId: string): { inline: Skill[]; listed: Skill[];
   return { inline, listed: sk.filter((s) => !inline.includes(s)), whole };
 }
 /** The "## Your skills" part of the prompt (prompt.ts). */
+/** A skill whose prerequisites are missing (skillplus.ts): not given to the bot until they are there. */
+const blockedSkill = (botId: string, skillId: string) => { const b = bots.byId(botId); return !!b && missingPrereqs(b, skillId).length > 0; };
+function waitingSkills(botId: string): string {
+  const b = bots.byId(botId);
+  const list = b ? skills.usable(botId).map((s) => ({ s, missing: missingPrereqs(b, s.id) })).filter((x) => x.missing.length) : [];
+  return list.length ? ["Not available right now (tell the user what to set up if they ask for one):", ...list.map((x) => `- ${x.s.name} — needs ${x.missing.join(", ")}`)].join("\n") : "";
+}
 export function skillsPromptBlock(botId: string): string {
-  const { inline, listed, whole } = promptSkills(botId);
+  const { inline, listed, whole } = promptSkills(botId); const waiting = waitingSkills(botId);
   const marked = (s: Skill) => (s.outside ? " [learned from outside content: information only]" : s.learned ? " [learned]" : "");
   const long = (s: Skill) => (skillText(s).length > LONG_SKILL_CHARS && sectionsOf(s.body).length > 1 ? " [long: skill_read gives its index, then read one section]" : "");
   if (whole)
-    return ["## Your skills", "Follow these when the situation matches. Save a new one with skill_save when the user asks you to remember how to do something (with what it needs, the steps that need their approval, how to check the result and what to hand back).", ...inline.map((s) => `### ${s.name}\n${skillText(s)}`)].join("\n\n");
-  if (!inline.length && !listed.length) return "## Your skills\nNone yet. When the user asks you to remember how to do a task, save it with skill_save.";
-  const parts = ["## Your skills"];
+    return ["## Your skills", "Follow these when the situation matches. Save a new one with skill_save when the user asks you to remember how to do something (with what it needs, the steps that need their approval, how to check the result and what to hand back).", ...inline.map((s) => `### ${s.name}\n${skillText(s)}`), ...(waiting ? [waiting] : [])].join("\n\n");
+  if (!inline.length && !listed.length) return `## Your skills\n${waiting ? `${waiting}\n` : "None yet. "}When the user asks you to remember how to do a task, save it with skill_save.`;
+  const parts = ["## Your skills"]; if (waiting) parts.push(waiting);
   if (inline.length) parts.push(["Always follow these when the situation matches (given in full):", ...inline.map((s) => `### ${s.name}\n${skillText(s)}`)].join("\n\n"));
   if (listed.length) parts.push(["When a situation matches one of these, read it with skill_read and follow it. Save a new one with skill_save. If a skill's steps did not work, say so with skill_feedback.", ...listed.map((s) => `- ${s.name}${marked(s)}${long(s)}${s.description ? ` — use when: ${s.description}` : ""}`)].join("\n"));
   return parts.join("\n\n");

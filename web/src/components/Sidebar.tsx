@@ -347,7 +347,7 @@ export function Sidebar() {
         {/* « Centre de commandement » (CommandView.tsx): the whole team, live. */}
         <button
           type="button"
-          className={`nav-row ${view === "command" ? "is-active" : ""}`}
+          className={`nav-row ${view === "command" ? "is-active" : "adv-only"}`}
           onClick={() => setView(view === "command" ? "chat" : "command")}
           aria-pressed={view === "command"}
           title={collapsed ? t("sidebar.command") : undefined}

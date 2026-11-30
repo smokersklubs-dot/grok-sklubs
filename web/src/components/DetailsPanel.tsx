@@ -1,4 +1,5 @@
 import { GithubActivity } from "./GithubActivity";
+import { LibraryList } from "./LibraryFiles"; import { MemberChatsNote } from "./MemberChats";
 import { AppEventsSection } from "./ChatPlus";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { IncidentsSection } from "./Incidents";
@@ -533,13 +534,6 @@ function LibraryTab({ bot }: { bot: Bot }) {
   }, [bot.id, path, tick]);
 
   const parts = path ? path.split("/") : [];
-  const join = (name: string) => (path ? `${path}/${name}` : name);
-  const download = useCallback(
-    (name: string) => {
-      window.location.assign(`/api/bots/${bot.id}/files/download?path=${enc(path ? `${path}/${name}` : name)}`);
-    },
-    [bot.id, path],
-  );
 
   return (
     <section className="section">
@@ -566,22 +560,7 @@ function LibraryTab({ bot }: { bot: Bot }) {
           {path ? t("library.emptyFolder") : t("library.emptyRoot", { name: bot.name })}
         </Empty>
       )}
-      {!error && entries && entries.length > 0 && (
-        <ul className="list">
-          {entries.map((f) => (
-            <li key={f.name} className="file-row">
-              <button type="button" className="list-row list-row-btn" onClick={() => (f.dir ? setPath(join(f.name)) : download(f.name))} title={f.dir ? t("library.open", { name: f.name }) : t("attach.downloadName", { name: f.name })}>
-                <Icon name={f.dir ? "folder" : "file"} size={18} />
-                <span className="list-row-text">
-                  <span className="list-row-title truncate">{f.name}</span>
-                  <span className="list-row-sub">{f.dir ? t("library.folder") : fileSize(f.size)} · {relTime(f.modifiedAt)}</span>
-                </span>
-                {!f.dir && <Icon name="download" size={15} className="file-dl" />}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      {!error && entries && entries.length > 0 && <LibraryList bot={bot} path={path} entries={entries} onOpenDir={setPath} reload={() => setTick((n) => n + 1)} />}{/* platform item 7 (LibraryFiles.tsx) */}
       <TeamFolderSection />
     </section>
   );
@@ -628,6 +607,7 @@ export function DetailsPanel() {
         <section className="section">
           <p className="small"><Icon name="users" size={13} /> {t("ws.sharedTitle", { owner: a.ownerName, ws: a.workspaceName })}</p>
           <p className="muted small">{t("ws.summaryRole", { role: t(`ws.role.${a.role}`) })} — {t(`ws.perm.${a.role}`)}</p>
+          {a.privateChats && <MemberChatsNote ownerName={a.ownerName} />}
           {a.canTalk && (
             <button type="button" className="btn btn-block btn-accent" onClick={() => startCall(bot.id)}>
               <Icon name="wave" size={16} /> {t("composer.startCall")}

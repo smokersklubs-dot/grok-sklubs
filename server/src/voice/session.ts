@@ -13,6 +13,7 @@ import { sttFor, ttsFor, voiceSettings, voiceStatus, type Stt, type Tts } from "
 import { emailGateBlocks } from "../publicsignup.js";
 import { realtimeStatus } from "./realtime.js"; import { startRealtimeCall, type RealtimeCall } from "./realtimecall.js"; // L167
 import { ACK_AFTER_MS, callPhrases, clearYesNo, voiceApprovable, shortUtterance, SPOKEN_CHARS, SPOKEN_SENTENCES, STILL_WORKING_MS, type CallPhrases } from "./callflow.js";
+import { CallWatch, CLOSE_NO_AUDIO, CLOSE_SILENCE } from "./callwatch.js";
 
 /**
  * Server-mediated voice calls (wave 6). The browser streams the microphone as 16 kHz 16-bit mono PCM (from an
@@ -255,6 +256,8 @@ export class VoiceSession {
   }
 
   private say(text: string) { this.said++; this.lastSpokeAt = Date.now(); this.speak(text); }
+  /** Item 5: a sentence the call says by itself (« Tu es toujours là ? », voice/callwatch.ts). */
+  announce(text: string) { this.say(text); }
 
   /** A bot reply row was written or grew. Complete sentences go to speech as they appear. */
   botText(seq: number, text: string, streaming: boolean) {
@@ -382,11 +385,17 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, member: { role
         continue;
       }
       if (r.seq <= startSeq || r.body.kind !== "message" || r.body.role !== "assistant") continue;
+      watch.botActive(); // item 5: the bot answering counts as activity
       session.botText(r.seq, r.body.text, !!r.body.streaming);
     }
   });
   const limit = setTimeout(() => ws.close(4000, "call too long"), MAX_CALL_MS);
-  const ticker = setInterval(() => { session?.tick(); if (callId) callProgress(callId, session?.transcript ?? rt?.bridge.transcript ?? []); }, 400); // L154: kept across a restart (calls.ts)
+  // Item 5 (voice/callwatch.ts): hang up after a long silence (warned first) or when the audio never connects.
+  const watch = new CallWatch({
+    warn: () => { send(JSON.stringify({ type: "notice", key: "call.silenceWarn" })); if (session) session.announce(callPhrases(user.locale).say("stillThere")); else rt?.bridge.tell("The line has been silent for a long time. Ask the user, in one short sentence, whether they are still there, and say the call ends in 30 seconds otherwise."); },
+    hangUp: (why) => ws.close(why === "silence" ? CLOSE_SILENCE : CLOSE_NO_AUDIO, why),
+  });
+  const ticker = setInterval(() => { if (getLive(bot.id).running || session?.speaking) watch.botActive(); watch.tick(); session?.tick(); if (callId) callProgress(callId, session?.transcript ?? rt?.bridge.transcript ?? []); }, 400); // L154: kept across a restart (calls.ts)
   const finish = () => {
     clearTimeout(limit);
     clearInterval(ticker);
@@ -409,11 +418,13 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, member: { role
       const buf = data as Buffer;
       if (buf.length % 2 || buf.length > 32 * 1024) return;
       const pcm = new Int16Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length));
+      watch.audio(pcm);
       if (rt) { if (!rtMuted) rt.bridge.onAudio(pcm); } else session!.onAudio(pcm);
       return;
     }
     let msg: Record<string, unknown>;
     try { msg = JSON.parse(String(data)); } catch { ws.close(4400, "bad message"); return; }
+    if (msg.type === "interrupt" || msg.type === "mute" || msg.type === "played") watch.botActive();
     // The words the caller said, posted in the bot's chat as their voice message (classic call and real-time delegation).
     const post = (said: string): number => {
       const b = bots.byId(bot.id);

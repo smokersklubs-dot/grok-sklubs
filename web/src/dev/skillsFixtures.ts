@@ -66,11 +66,21 @@ export const versionsFixture = () => {
   const now = Date.now();
   return {
     versions: [
-      { id: 4, n: 4, note: "edited css/site.css", createdAt: now - 60_000, bytes: 4200, files: 3, current: true },
-      { id: 3, n: 3, note: "edited", createdAt: now - 3_600_000, bytes: 4100, files: 3, current: false },
+      { id: 4, n: 4, note: "edited css/site.css", createdAt: now - 60_000, bytes: 4200, files: 3, current: true, author: "bot" },
+      { id: 3, n: 3, note: "copied from the library", createdAt: now - 3_600_000, bytes: 4100, files: 3, current: false, author: "owner" },
       { id: 2, n: 2, note: "published again", createdAt: now - 86_400_000, bytes: 3900, files: 2, current: false },
       { id: 1, n: 1, note: "published", createdAt: now - 2 * 86_400_000, bytes: 3000, files: 0, current: false },
     ],
     files: ["app.js", "css/site.css", "data/ventes.json"],
+    // Atelier S1/S3 (PageSafety.tsx): the library copy changed outside the workshop; a legacy page with outside files.
+    library: "changed", legacy: ["cdn.jsdelivr.net", "images.exemple-de-site-tres-long.fr"],
   };
+};
+/** Atelier S4: the signed addresses of a page (PageSafety.tsx). */
+export const pageLinksFixture = () => {
+  const now = Date.now();
+  return { links: [
+    { id: "a".repeat(32), kind: "page", versionId: null, createdAt: now - 600_000, expiresAt: now + 6_600_000 },
+    { id: "b".repeat(32), kind: "version", versionId: 3, createdAt: now - 300_000, expiresAt: now + 6_900_000 },
+  ] };
 };

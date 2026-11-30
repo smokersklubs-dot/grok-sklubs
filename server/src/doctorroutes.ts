@@ -12,12 +12,13 @@ import { backupView } from "./autobackup.js";
 import { bots, type UserRecord } from "./store.js";
 import { doctorFindings, doctorSummary, type DoctorFacts, type PathPerms } from "./doctor.js";
 import { registerStepGuideRoutes } from "./stepguide.js";
+import { registerDoctorFixRoutes } from "./doctorfix.js";
 
 /**
  * L153 « Docteur », registered after the session check (routes.ts):
  *   GET /doctor   { findings, summary, install: boolean, node } — read-only. The installation lines (secret, https,
  *   permissions, disk, backups) are only for the instance owner or an operator; everyone gets their own account's lines.
- * Nothing is written, fixed or sent anywhere.
+ * Nothing is written, fixed or sent anywhere — except by « Corriger » on a safe line (doctorfix.ts, its own routes).
  */
 function perms(p: string): PathPerms {
   try { const s = lstatSync(p); return { exists: true, isSymlink: s.isSymbolicLink(), mode: s.mode & 0o777 }; } catch { return { exists: false, isSymlink: false, mode: 0 }; }
@@ -61,6 +62,7 @@ export function doctorFacts(user: UserRecord, now = Date.now()): DoctorFacts {
 
 export function registerDoctorRoutes(api: Hono<any>) {
   registerStepGuideRoutes(api); // L153 / L145 « pas à pas » and « ce qui reste à installer » (stepguide.ts)
+  registerDoctorFixRoutes(api); // « Corriger »: the safe, reversible fixes only (doctorfix.ts)
   api.get("/doctor", (c) => {
     const user = c.get("user") as UserRecord;
     const facts = doctorFacts(user);

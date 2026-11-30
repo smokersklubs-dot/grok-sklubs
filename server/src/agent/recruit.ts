@@ -10,6 +10,7 @@ import { routines } from "../routines.js";
 import type { RecruitCard, RecruitLimit, RecruitRoutine, RecruitSkill } from "../recruittypes.js";
 import { addFromLibrary, libraryEntries } from "../skillslibrary.js";
 import { audit, bots, clip, newId, publicBot, rows, settings, TeamFullError, type BotRecord, type UserRecord } from "../store.js";
+import { childBotAutonomy } from "../botdefaults.js";
 import { enqueue, isPaused } from "./loop.js";
 import type { BuiltinTool } from "./tools.js"; import { roles as boardRoles } from "../workboardroles.js"; import { gt } from "../guidei18n.js"; // L163 a bot for a board role (boardplan.ts)
 
@@ -18,7 +19,7 @@ import type { BuiltinTool } from "./tools.js"; import { roles as boardRoles } fr
  * teammate's role. bot_propose only shows a card (recruittypes.ts): name, role, why, its instructions, skills of the
  * Bibliothèque, suggested routines (paused), its brain and the request it would take over. The card is the approval:
  * nothing is created until the owner presses « Créer ». Then (POST /bots/:id/cards/:seq/recruit) the bot is created on
- * the existing path (bots.create: the installation's and the hosted plan's limits apply), careful, in the main bot's
+ * the existing path (bots.create: the installation's and the hosted plan's limits apply), never freer than the main bot and balanced at most (botdefaults.ts), in the main bot's
  * section, with the skills added as reviewed skills and the routines paused; the request is handed to it with an answer
  * route back to the main bot (the teammate reply flow of team.ts settleAsk), so its result comes back to the main bot,
  * which tells the owner. « Non merci » leaves nothing behind. The new bot gets no secret, grant or setting the account
@@ -107,7 +108,7 @@ export const recruitTools: BuiltinTool[] = [
       const lim = recruitLimit(c.user.id);
       const card: RecruitCard = {
         type: "recruit", name, role, why, instructions, skills: pickSkills(a.skills, loc), routines: routinesPicked,
-        brain, brainLabel: brainLabel(brain, me, c.user.id), task, status: "pending", ...(lim ? { limit: lim.limit, limitN: lim.n } : {}),
+        brain, brainLabel: brainLabel(brain, me, c.user.id), task, status: "pending", ...(lim ? { limit: lim.limit, limitN: lim.n } : {}), ...(c.tainted ? { tainted: true } : {}),
       };
       rows.append(c.bot, { kind: "card", card });
       if (lim) return { content: `The proposal card is shown, but ${name} cannot be created right now (${lim.limit === "plan" ? "the user's plan bot limit" : lim.limit === "daily" ? "bots created by bots today" : "the team is full"}); the card shows the user what to do. Help with the request yourself in the meantime, and end your turn.`, summary: name, endTurn: true };
@@ -137,7 +138,7 @@ export function createRecruit(primary: BotRecord, user: UserRecord, seq: number,
   if (lim) return blocked(lim.limit, lim.n);
   let created: BotRecord;
   try {
-    created = bots.create(user.id, { name, label: role, instructions, model: brainRef(card.brain, primary), autonomy: "careful", createdBy: primary.id });
+    created = bots.create(user.id, { name, label: role, instructions, model: brainRef(card.brain, primary), autonomy: childBotAutonomy(primary, { tainted: card.tainted }), createdBy: primary.id });
   } catch (e) {
     if (isPlanLimit(e)) return blocked("plan", Number(e.vars.n) || 0);
     if (e instanceof TeamFullError) return blocked("team", e.max);

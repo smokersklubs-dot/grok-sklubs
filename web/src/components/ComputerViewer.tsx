@@ -4,6 +4,7 @@ import { useT } from "../i18n";
 import { useStore } from "../store";
 import { useScreen } from "../lib/screen";
 import { BotAvatar } from "./Avatar";
+import { ScreenProblemView } from "./ScreenProblemView"; import { screenProblem } from "../lib/screenproblem";
 import { LiveScreen } from "./LiveScreen";
 import { ClickTrail } from "./ClickTrail";
 import { ShowOnScreen } from "./ShowOnScreen";
@@ -206,6 +207,9 @@ export function ComputerViewer({ botId }: { botId: string }) {
   const [liveFailedFor, setLiveFailedFor] = useState<string | null>(null);
   const [liveUp, setLiveUp] = useState(false);
   const live = linux && !!desktop?.open && liveFailedFor !== liveKey;
+  // The screen's password refused (noVNC « securityfailure »): its own message, no endless reconnecting (lib/screenproblem.ts).
+  const [authRefused, setAuthRefused] = useState<string | null>(null);
+  const problem = screenProblem({ status, liveAuth: authRefused === liveKey ? "refused" : null, linux, asleep: linux && desktop?.open === false });
 
   // Leaving control mode ("Hand back", closing the viewer while in control) tells the server once,
   // so the bot looks at its screen again before relying on what it saw earlier.
@@ -473,8 +477,9 @@ export function ComputerViewer({ botId }: { botId: string }) {
             <ScreenFrame bot={bot} variant="stage" live={liveUp} control={control} hint={takeover ? t("takeover.bar", { name: bot.name }) : null}
               onTakeControl={() => setControl(true)} onHandBack={leaveControl} onReset={resetScreen}>
               <LiveScreen key={recon.key} botId={botId} control={control} label={t("viewer.screenAlt", { name: bot.name })} onClient={setClient}
-                onConnect={() => { setLiveUp(true); recon.connected(); }} onClose={() => { setLiveUp(false); recon.dropped(); }} />
-              {!liveUp && <LiveWait name={bot.name} waiting={recon.waiting} gaveUp={recon.gaveUp} onRetry={recon.retryNow} />}
+                onConnect={() => { setLiveUp(true); recon.connected(); }} onClose={() => { setLiveUp(false); if (authRefused !== liveKey) recon.dropped(); }} onAuthRefused={() => setAuthRefused(liveKey)} />
+              {!liveUp && problem === "password" && <ScreenProblemView problem="password" name={bot.name} onRetry={() => { setAuthRefused(null); recon.retryNow(); }} />}
+              {!liveUp && problem !== "password" && <LiveWait name={bot.name} waiting={recon.waiting} gaveUp={recon.gaveUp} onRetry={recon.retryNow} />}
               {liveUp && <ClickTrail botId={botId} />}
               {liveUp && !control && botDriving && <div className="viewer-bot-driving" role="status"><span className="dot-inline dot-pulse" /> {t("viewer.botDriving", { name: bot.name })}</div>}
             </ScreenFrame>
@@ -494,19 +499,13 @@ export function ComputerViewer({ botId }: { botId: string }) {
               stage.current?.focus();
             }}
           />
+        ) : problem ? (
+          <ScreenProblemView problem={problem} name={bot.name} waking={waking} onWake={wakeUp} onRetry={refresh} />
         ) : status === "none" ? (
           <div className="viewer-empty">
             <Icon name="monitor" size={40} />
-            <h3>{linux ? t("viewer.asleepTitle", { name: bot.name }) : t("viewer.noDesktopTitle")}</h3>
-            <p>{linux ? t("viewer.asleepText") : `${t("viewer.noDesktopText", { name: bot.name })} ${t(control ? "viewer.hintControl" : "viewer.hintWatch")}`}</p>
-            {linux && <button type="button" className="btn btn-primary" disabled={waking} onClick={wakeUp}>{t(waking ? "viewer.waking" : "viewer.wake")}</button>}
-          </div>
-        ) : status === "error" ? (
-          <div className="viewer-empty">
-            <Icon name="alert" size={40} />
-            <h3>{t("details.unreachable")}</h3>
-            <p>{t("viewer.unreachableText")}</p>
-            <button type="button" className="btn" onClick={refresh}>{t("viewer.retry")}</button>
+            <h3>{t("viewer.noDesktopTitle")}</h3>
+            <p>{`${t("viewer.noDesktopText", { name: bot.name })} ${t(control ? "viewer.hintControl" : "viewer.hintWatch")}`}</p>
           </div>
         ) : (
           <div className="viewer-empty">

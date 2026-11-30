@@ -24,4 +24,6 @@ export interface RecruitCard {
   botId?: string; botName?: string;
   /** L163 (boardplan.ts): proposed for this role of the work board, which it holds once created (no request handed over). */
   boardRole?: import("./workboardtypes.js").TaskKind;
+  /** The proposing turn had read outside content: the bot it creates starts careful (botdefaults.ts childBotAutonomy). */
+  tainted?: boolean;
 }

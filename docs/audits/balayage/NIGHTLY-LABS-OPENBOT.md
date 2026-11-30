@@ -10,7 +10,7 @@ Repère : « l. 40 » = ligne 40 du fichier d'audit. Chemins depuis la racine du
 
 | Repère dans l'audit | Ce que c'est (mots simples) | Ce qui existe déjà | Ce qui manque exactement | Utile pour un non-développeur ? | Taille |
 |---|---|---|---|---|---|
-| l. 185 | Connecter le téléphone en scannant un QR code | L'appli mobile se connecte en tapant l'adresse du serveur et ses identifiants. Le seul QR du produit sert à la double authentification (`web/src/lib/qr.ts`, `TwoFactor.tsx`) | Un QR affiché dans l'appli web, que le téléphone scanne pour se connecter sans rien taper | oui | S |
+| l. 185 | Connecter le téléphone en scannant un QR code | L'appli mobile se connecte en tapant l'adresse du serveur et ses identifiants. Le seul QR du produit sert à la double authentification (`web/src/lib/qr.ts`, `TwoFactor.tsx`) | **Fait 29/11/2026 (lot plateforme, voir docs/COUVERTURE.md)** — avant : Un QR affiché dans l'appli web, que le téléphone scanne pour se connecter sans rien taper | oui | S |
 | l. 184 | Vraies notifications sur Android (même appli fermée) | Notifications locales + vérification en tâche de fond toutes les 15 min environ (`mobile/src/notify/index.ts`, `enableRemoteNotifications: false` dans `mobile/app.config.ts`) ; push web côté serveur (`server/src/push.ts`) | Le push natif (FCM) : il demande un compte Firebase du propriétaire. Aujourd'hui une alerte peut arriver avec jusqu'à 15 min de retard | oui | M |
 | l. 183 | Live Activity iPhone (suivi du travail sur l'écran verrouillé) | Écrite et éteinte par défaut (`server/src/liveactivity.ts`, `mobile/src/liveActivity.ts`, `mobile/targets/sklubot-live`, test `liveactivity.test.ts`) | Jamais essayée sur un vrai iPhone (compte Apple nécessaire) ; à allumer et valider | oui | M |
 | l. 67 | Contrôle de fin indépendant (un autre modèle vérifie que tout est fini, relance 3 fois au plus) | Fait pour les routines et les tâches de fond, quand le rapport a l'air partiel ou donne un lien à tester (`server/src/agent/endcheck.ts`, `livecheck.ts`, test `turn-control.test.ts`). Dans ta discussion, « je continue ? » est déjà relancé (`agent/promises.ts`) | Pas de contrôle de fin dans ta propre discussion (un « voilà les 3 premiers sur 10 » dit sans promesse passe encore). Le juge lit la demande et le rapport, pas le détail des étapes | oui | M |
@@ -131,3 +131,8 @@ Lignes « à vérifier » de l'audit, vues au passage
 - l. 74 (SVG montré en image mais donné au bot en texte) et l. 181 (notification « le tour n'a pas démarré ») : restent non vérifiés.
 - l. 183 : la Live Activity n'a jamais tourné sur un iPhone ; A-FAIRE (L177) la compte comme faite.
 - Écarts entre A-FAIRE et le code : L172 est noté « FAIT » mais un agent ACP n'est qu'un outil, pas le moteur d'un bot (l. 40) ; L177 « autres langues » est noté fait avec 7 langues et sans droite-à-gauche (l. 76) ; L20 est noté fait sans les filtres de contenu (l. 129) ; L84 est fait pour les routines et tâches de fond seulement (l. 67).
+
+## Fait depuis ce balayage (29/11/2026, comportement et médias)
+
+- l.112 « Essayer la compétence » (exemple + bouton) → `skillplus.ts`, `web/src/components/SkillTry.tsx`.
+- l.218 étiqueter les exemples, ne jamais inventer un menu d'appli → bloc « Méthode » (`agent/conversationrules.ts`).

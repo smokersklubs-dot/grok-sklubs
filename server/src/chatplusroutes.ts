@@ -18,11 +18,13 @@ import { dispatchToRoom } from "./agent/team.js";
 import { appEventsFor } from "./appevents.js";
 import { dashboard } from "./dashboardpins.js";
 import { linkPreview } from "./linkpreview.js";
+import { favicon, faviconHost } from "./favicon.js";
 import { metricsAllowed, prometheusText, usageMetrics } from "./metrics.js";
 import { pollText, polls } from "./polls.js";
 import { body, fail } from "./routeinput.js";
 import type { BotRecord, UserRecord } from "./store.js";
 
+const iconHits = new Map<string, number[]>();
 const previewHits = new Map<string, number[]>();
 
 export function registerMetricsRoute(api: Hono<any>) {
@@ -76,6 +78,16 @@ export function registerChatPlusRoutes(api: Hono<any>, ownBot: (c: Context) => B
     if (hits.length >= 60) return c.json({ preview: null, problem: "too many previews this minute" }, 429);
     hits.push(t); previewHits.set(u.id, hits);
     return c.json(await linkPreview(String(c.req.query("url") ?? "")));
+  });
+  // Source pills (favicon.ts): a site's icon read by the server, never by the browser; 120 a minute per account.
+  api.get("/favicon", async (c) => {
+    const u = user(c), t = Date.now(), host = faviconHost(c.req.query("host"));
+    const hits = (iconHits.get(u.id) ?? []).filter((x) => t - x < 60_000);
+    if (!host || hits.length >= 120) return c.body(null, host ? 429 : 400);
+    hits.push(t); iconHits.set(u.id, hits);
+    const icon = await favicon(host);
+    if (!icon) return c.body(null, 204, { "cache-control": "private, max-age=21600" });
+    return c.body(icon.bytes as unknown as ArrayBuffer, 200, { "content-type": icon.type, "cache-control": "private, max-age=86400", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'" });
   });
   api.get("/bots/:id/app-events", (c) => { const bot = ownBot(c); return c.json({ events: appEventsFor(user(c).id, bot.id) }); });
   api.get("/usage-metrics", (c) => c.json({ metrics: usageMetrics(user(c).id) }));

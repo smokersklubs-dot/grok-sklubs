@@ -1,4 +1,6 @@
 import { ModelHealthLine } from "./ModelHealth";
+import { MemoryCounter, useMemorySelection } from "./MemoryBulk";
+import { tabInSimple, useSimpleMode } from "../lib/simplemode";
 import { MemoryFocusField } from "./MemoryFocus"; import { MemoryPlaces } from "./MemoryPlaces";
 import { ShortRepliesField } from "./ShortReplies"; import { ModelModesField } from "./ModelModes";
 import { BotDangerZone } from "./BotLifecycle"; import { BotStyleField } from "./BotStyle"; import { BotCareFields } from "./BotCare";
@@ -14,7 +16,7 @@ import { useStore, type BotSettingsTab } from "../store";
 import { BotEmailTab, BotSharingTab } from "./WorkspacesMailVoice"; import { BotSecurityTab } from "./SecurityLot1";
 import { DEFAULT_CHARACTER, TOOL_GROUPS } from "../types";
 import { BotSpendField, ConfidenceBadge, RoutineExtras } from "./SpendSkillsFiles";
-import { RoomWhoAnswers } from "./RoomRouting"; import { RoomNotes } from "./RoomNotes"; import { RoomLimits } from "./RoomLimits";
+import { RoomWhoAnswers } from "./RoomRouting"; import { RoomNotes } from "./RoomNotes"; import { RoomLimits } from "./RoomLimits"; import { RoomUsage } from "./RoomUsage"; import { SkillTry } from "./SkillTry";
 import type { Autonomy, AvatarColor, AvatarShape, Bot, BotBundle, Character as CharacterLook, BotMode, Effort, Memory, MemoryStatus, ModelOption, NativeTrigger, RoomRule, Routine, RoutineRun, Skill, SkillExtras, SkillRef, TelegramStatus, ToolGroup } from "../types";
 import { useNative } from "./NativeApps";
 import { dateTime, money, nextRunLabel, relTime, shortDate, workDuration } from "../lib/format";
@@ -33,7 +35,7 @@ import { NoLearnRow, PromptInspector, SummaryView, ToProfileButton } from "./Mem
 import { runNote } from "./Pause";
 import { BotVoicePicker } from "./VoicePicker";
 import { HookSecurity } from "./HookSecurity";
-import { RoutineMore, WorkModels } from "./RoutineEditor"; import { RoutineCalendarFeed } from "./RoutineParams";
+import { RoutineMore, WorkModels } from "./RoutineEditor"; import { NewWork } from "./NewWork"; import { RoutineCalendarFeed } from "./RoutineParams";
 import { MemoryEdit } from "./MemoryEdit";
 import { TelegramVoiceText } from "./TelegramVoiceText"; import { BotChannelsTab } from "./BotChannels";
 
@@ -264,7 +266,7 @@ function General({ bot, onClose }: { bot: Bot; onClose: () => void }) {
         </>
       )}
 
-      {isRoom && <RoomWhoAnswers room={bot} value={form.roomRule} onChange={(v) => set("roomRule", v)} />}{isRoom && <RoomNotes room={bot} />}{isRoom && <RoomLimits room={bot} />}
+      {isRoom && <RoomWhoAnswers room={bot} value={form.roomRule} onChange={(v) => set("roomRule", v)} />}{isRoom && <RoomNotes room={bot} />}{isRoom && <RoomLimits room={bot} />}{isRoom && <RoomUsage room={bot} />}
 
       <div className={`save-bar ${dirty || note ? "is-visible" : ""}`}>
         <span className={`save-note ${note?.tone === "error" ? "is-error" : ""}`} role="status">{note ? note.text : dirty ? t("bot.unsaved") : ""}</span>
@@ -547,7 +549,7 @@ function Skills({ bot, bundle }: { bot: Bot; bundle: BotBundle | undefined }) {
                     }
                   }}
                 />
-                <SkillParts skill={s} /><SkillHealthPanel h={healthOf(s.id)} skill={s} onChanged={healthChanged} />
+                <SkillParts skill={s} /><SkillTry skill={s} botId={bot.id} /><SkillHealthPanel h={healthOf(s.id)} skill={s} onChanged={healthChanged} />
               </li>
             ),
           )}
@@ -573,7 +575,7 @@ function Memories({ bot, bundle }: { bot: Bot; bundle: BotBundle | undefined }) 
   const memories = bundle?.memories;
   const status = bundle?.memoryStatus;
   const needle = q.trim().toLowerCase();
-  const shown = memories?.filter((m) => (!needle || m.text.toLowerCase().includes(needle)) && (filter === "all" || m.status === filter));
+  const shown = memories?.filter((m) => (!needle || m.text.toLowerCase().includes(needle)) && (filter === "all" || m.status === filter)); const sel = useMemorySelection(bot, shown ?? []); // several notes at once (MemoryBulk.tsx)
   const setStatus = async (m: Memory, next: MemoryStatus) => {
     setError(null);
     mutateBundle(bot.id, (b) => ({ ...b, memories: b.memories.map((x) => (x.id === m.id ? { ...x, status: next } : x)) }));
@@ -654,7 +656,7 @@ function Memories({ bot, bundle }: { bot: Bot; bundle: BotBundle | undefined }) 
           <input className="search-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("memory.search")} aria-label={t("memory.searchLabel")} />
         </div>
       )}
-      <ErrorNote>{error}</ErrorNote>
+      <ErrorNote>{error}</ErrorNote>{memories && memories.length > 0 && <MemoryCounter bot={bot} total={memories.length} />}{sel.bar}
       {note && <p className="muted small" role="status">{note}</p>}
       {!memories && <Loading />}
       {memories && memories.length === 0 && <Empty icon="brain" title={t("memory.emptyTitle")}>{t("memory.emptyText")}</Empty>}
@@ -662,7 +664,7 @@ function Memories({ bot, bundle }: { bot: Bot; bundle: BotBundle | undefined }) 
       {shown && shown.length > 0 && (
         <ul className="list">
           {shown.map((m) => (
-            <li key={m.id} className="list-row is-card">
+            <li key={m.id} className="list-row is-card">{sel.box(m)}
               {editing === m.id ? <div className="list-row-text"><MemoryEdit memory={m} onCancel={() => setEditing(null)} onSaved={(x) => { mutateBundle(bot.id, (b) => ({ ...b, memories: b.memories.map((y) => (y.id === x.id ? x : y)) })); setEditing(null); }} /></div> : <div className="list-row-text">
                 <span className={`memory-text ${m.status !== "active" ? `is-${m.status}` : ""}`}>{m.text}</span>
                 {m.quote && <span className="memory-quote">« {m.quote} »</span>}
@@ -1010,6 +1012,7 @@ function Routines({ bot, bundle }: { bot: Bot; bundle: BotBundle | undefined }) 
         <p className="muted">{t("routine.intro", { name: bot.name })}</p>
         {note && <span className="chip state-ready" role="status">{note}</span>}
       </div>
+      <NewWork bot={bot} onDone={setNote} />
       <div className="disclosure">
         <button type="button" className="disclosure-toggle" aria-expanded={adding} onClick={() => setAdding((v) => !v)}>
           <Icon name="chevronRight" size={14} className={adding ? "is-rotated" : ""} /> {t("routine.appTrigger")}
@@ -1268,7 +1271,7 @@ export function BotSettings({ botId, tab }: { botId: string; tab: BotSettingsTab
   const bot = useStore((s) => s.bots[botId]);
   const bundle = useStore((s) => s.bundles[botId]);
   const { closeBotSettings, openBotSettings, loadBundle } = useStore.getState();
-  const t = useT();
+  const t = useT(); const simple = useSimpleMode((s) => s.simple);
 
   useEffect(() => {
     void loadBundle(botId);
@@ -1295,7 +1298,7 @@ export function BotSettings({ botId, tab }: { botId: string; tab: BotSettingsTab
         // "Accès API" (BotApi.tsx): the owner's keys of this bot (a shared bot's members do not see the tab).
         ...(bot.access ? [] : [{ id: "api" as const, label: t("botSettings.tab.api"), icon: "key" as const }, { id: "security" as const, label: t("botSettings.tab.security"), icon: "shield" as const }]),
       ];
-  const active = tabs.some((x) => x.id === tab) ? tab : "general";
+  const active = tabs.some((x) => x.id === tab) ? tab : "general"; const listed = tabs.filter((x) => tabInSimple(x.id, simple, active)); // « Mode Simple » (lib/simplemode.ts)
 
   return (
     <Modal
@@ -1318,7 +1321,7 @@ export function BotSettings({ botId, tab }: { botId: string; tab: BotSettingsTab
     >
       <div className="settings-layout">
         <div className="settings-nav" role="tablist" aria-label={t("botSettings.aria")} aria-orientation="vertical">
-          {tabs.map((x) => (
+          {listed.map((x) => (
             <button key={x.id} type="button" role="tab" aria-selected={active === x.id} className={`settings-nav-item ${active === x.id ? "is-active" : ""}`} onClick={() => openBotSettings(bot.id, x.id)}>
               <Icon name={x.icon} size={16} />
               <span className="grow">{x.label}</span>

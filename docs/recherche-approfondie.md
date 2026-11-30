@@ -44,3 +44,9 @@ Pas encore fait : veille « ce qui a changé depuis le dernier rapport », reche
 - **Mes rapports passés** : recherche par mots dans tes rapports terminés (le bot le peut aussi).
 - **Flux Atom** : une adresse secrète pour lire tes rapports dans un lecteur de flux ; en créer une nouvelle coupe l'ancienne.
 - **OpenAlex et PubMed** : articles scientifiques gratuits, sans clé.
+
+## Ajouts du 29/11/2026
+
+- **Histoires** : les sources qui parlent de la même chose sont regroupées ; une ligne « N histoires : … » le dit, et les premières places sont partagées entre plusieurs sites et plusieurs histoires (`server/src/researchstories.ts`).
+- **Ce que les gens disent vraiment** : la transcription des meilleures vidéos YouTube (par Agent Reach, sur l'ordinateur du bot ; l'API officielle de YouTube ne donne les sous-titres qu'au propriétaire de la vidéo) et les meilleurs commentaires des meilleurs fils Reddit (API officielle de Reddit si le serveur a une application déclarée, `RESEARCH_REDDIT_CLIENT_ID` / `RESEARCH_REDDIT_CLIENT_SECRET` ; sinon Agent Reach) (`server/src/researchcommunity.ts`).
+- **Ce qui monte en ce moment** : `deep_research_start` avec `mode: "trending"` — la semaine passée par défaut, classement par ce que les gens en font chaque jour, Hacker News, Reddit et YouTube quand aucune source n'est donnée.

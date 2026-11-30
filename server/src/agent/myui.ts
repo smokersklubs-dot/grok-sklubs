@@ -71,6 +71,17 @@ const actGate: NonNullable<BuiltinTool["gate"]> = (a, ctx) => {
   };
 };
 
+/** The words for the control read again after an action (Relais 1.10), or null (an older Relais: nothing read). Exported for tests. */
+export function tookWords(r: Record<string, unknown>, action: string): string | null {
+  if (!("took" in r) && r.gone !== true) return null;
+  const now = (r.now && typeof r.now === "object" ? r.now : {}) as { value?: unknown };
+  const value = typeof now.value === "string" ? ` it now reads “${clip(now.value, 120)}”.` : "";
+  if (r.gone === true) return "The control is gone now (a window or a dialog may have closed or opened): read the app again with my_ui_tree before going on.";
+  if (r.took === true) return `It took (the control was read again):${value || " done."}`;
+  if (r.took === false) return `It did NOT take: the control was read again and${value || " shows no change."} Nothing else was done: look with my_ui_tree, then try another way (my_click on it) if needed.`;
+  return `${action === "press" ? "A press cannot be checked on the control itself" : "The control could not be read back"}: read the app again with my_ui_tree to check the result (a dialog may have opened).`;
+}
+
 const unsupported = (c: ToolContext, label: string): ToolOutput => ({
   content: `${label} does not offer the accessibility tree: it needs Sklubot Relais 1.5 or later on macOS or Windows (on Linux, use my_screen and my_click). Tell the user, or use my_screen / my_click instead.`,
   isError: true, summary: tr(c.user.locale, "not available"),
@@ -107,7 +118,9 @@ export const myUiTools: BuiltinTool[] = [
       if (!r.ok) return r.code === "stale_ref" ? STALE : failed(c, t, r);
       const how = a.background === true ? " (in the background)" : "";
       const did = action === "set_value" ? `Filled ${el.role} “${el.name}”` : `${action[0].toUpperCase()}${action.slice(1)} on ${el.role} “${el.name}”`;
-      return { content: `${did}${how}. Read the app again with my_ui_tree to check the result (a dialog may have opened).`, summary: clip(el.name, 40) };
+      // Relais 1.10: the control was read again right after the action (companion accessibility.js tookOf).
+      const after = tookWords(r.result, action);
+      return { content: `${did}${how}. ${after ?? "Read the app again with my_ui_tree to check the result (a dialog may have opened)."}`, summary: `${clip(el.name, 40)}${r.result.took === true ? " ✓" : r.result.took === false ? " ≠" : ""}` };
     }),
   },
 ];

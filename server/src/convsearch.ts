@@ -87,10 +87,19 @@ function createIndex(): boolean {
   }
 }
 const hasIndex = createIndex();
+// « Ne retiens pas ce message » (agent/memorykeep.ts, sweep CLAUDE-MEM « Capture, l. 52 »): the same table, created here
+// too (identical statement) so this module does not load the memory code. The bot's own search never returns a marked
+// message, nor shows its words around another hit; the owner's search box still finds it (it is their own text).
+q.run(`CREATE TABLE IF NOT EXISTS memory_skip_rows (
+  bot_id TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE, generation INTEGER NOT NULL, seq INTEGER NOT NULL, at INTEGER NOT NULL,
+  PRIMARY KEY (bot_id, generation, seq))`);
+const NOT_MARKED = "AND NOT EXISTS (SELECT 1 FROM memory_skip_rows s WHERE s.bot_id = r.bot_id AND s.generation = r.generation AND s.seq = r.seq)";
+export const MARKED_TEXT = "(the user asked not to keep this message: its words are not shown)";
+const isMarked = (botId: string, generation: number, seq: number) => !!q.get("SELECT 1 FROM memory_skip_rows WHERE bot_id = ? AND generation = ? AND seq = ?", botId, generation, seq);
 /** Whether the full-text index is in use (false: SQLite without FTS5, the plain scan is used). */
 export const fullTextIndex = () => hasIndex;
 
-export interface SearchOptions { botId?: string; limit?: number; /** ms, included */ since?: number; /** ms, excluded */ until?: number }
+export interface SearchOptions { botId?: string; limit?: number; /** ms, included */ since?: number; /** ms, excluded */ until?: number; /** The bot's own search: messages marked « ne retiens pas » are left out. */ skipMarked?: boolean }
 
 /** The query as an FTS5 expression: each word a quoted prefix, any of them (`"reunion"* OR "budget"*`). */
 export const ftsQuery = (terms: string[]) => terms.map((t) => `"${t.replace(/"/g, "")}"*`).join(" OR ");
@@ -102,7 +111,7 @@ export function searchMessages(userId: string, query: string, opts: SearchOption
   if (!terms.length) terms = [...new Set(fold(query).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1))].slice(0, SEARCH_TERMS);
   if (!terms.length) return [];
   const limit = Math.min(opts.limit ?? 40, 40);
-  const filters = `b.user_id = ? AND b.hidden = 0 ${opts.botId ? "AND b.id = ?" : ""} ${opts.since != null ? "AND r.created_at >= ?" : ""} ${opts.until != null ? "AND r.created_at < ?" : ""} AND r.kind = 'message'`;
+  const filters = `b.user_id = ? AND b.hidden = 0 ${opts.botId ? "AND b.id = ?" : ""} ${opts.since != null ? "AND r.created_at >= ?" : ""} ${opts.until != null ? "AND r.created_at < ?" : ""} AND r.kind = 'message' ${opts.skipMarked ? NOT_MARKED : ""}`;
   const params = [userId, ...(opts.botId ? [opts.botId] : []), ...(opts.since != null ? [opts.since] : []), ...(opts.until != null ? [opts.until] : [])];
   const cols = "r.bot_id, r.generation, r.seq, r.thread, r.created_at, r.body, b.name, b.generation AS cur";
   let found: any[] = [];
@@ -145,7 +154,7 @@ export function searchMessages(userId: string, query: string, opts: SearchOption
  * « Messages autour »: the `n` messages before and after one message, in the same conversation (generation) and the same
  * thread, oldest first. Only a bot of this user (never a hidden one); null when there is no such message.
  */
-export function messagesAround(userId: string, botId: string, generation: number, seq: number, n = 3): AroundMessage[] | null {
+export function messagesAround(userId: string, botId: string, generation: number, seq: number, n = 3, skipMarked = false): AroundMessage[] | null {
   const k = Math.max(1, Math.min(AROUND_MAX, Math.floor(n) || 3));
   const own = q.get<{ id: string }>("SELECT id FROM bots WHERE id = ? AND user_id = ? AND hidden = 0", botId, userId);
   const hit = own ? q.get<{ thread: number | null }>("SELECT thread FROM rows WHERE bot_id = ? AND generation = ? AND seq = ? AND kind = 'message'", botId, generation, seq) : undefined;
@@ -157,7 +166,7 @@ export function messagesAround(userId: string, botId: string, generation: number
   const self = q.get<{ seq: number; created_at: number; body: string }>("SELECT seq, created_at, body FROM rows WHERE bot_id = ? AND generation = ? AND seq = ?", botId, generation, seq)!;
   return [...pick("<").reverse(), self, ...pick(">")].map((r) => {
     const body = JSON.parse(r.body);
-    return { seq: r.seq, at: r.created_at, role: body.role === "user" ? "user" : "assistant", text: String(body.text ?? ""), hit: r.seq === seq };
+    return { seq: r.seq, at: r.created_at, role: body.role === "user" ? "user" : "assistant", text: skipMarked && isMarked(botId, generation, r.seq) ? MARKED_TEXT : String(body.text ?? ""), hit: r.seq === seq };
   });
 }
 
@@ -173,12 +182,12 @@ export function conversationSearchAnswer(userId: string, botId: string, a: Recor
   if (a.around_seq != null) {
     const bot = q.get<{ generation: number }>("SELECT generation FROM bots WHERE id = ? AND user_id = ?", botId, userId);
     const gen = a.generation != null ? Number(a.generation) : bot?.generation ?? 0;
-    const list = messagesAround(userId, botId, gen, Number(a.around_seq), Number(a.count ?? 3));
+    const list = messagesAround(userId, botId, gen, Number(a.around_seq), Number(a.count ?? 3), true);
     if (!list) return { content: "No message with that number in this conversation.", summary: "0" };
     return { content: list.map((m) => `${m.hit ? "→ " : ""}[#${m.seq} · ${new Date(m.at).toISOString().slice(0, 16)} · ${m.role}] ${m.text.slice(0, 1200)}`).join("\n"), summary: `${list.length}` };
   }
   const everyone = a.scope === "everyone";
-  const hits = searchMessages(userId, String(a.query ?? ""), { botId: everyone ? undefined : botId, limit: 12, since: dayBound(a.since), until: dayBound(a.until, true) });
+  const hits = searchMessages(userId, String(a.query ?? ""), { botId: everyone ? undefined : botId, limit: 12, since: dayBound(a.since), until: dayBound(a.until, true), skipMarked: true });
   if (!hits.length) return { content: "Nothing matching was said.", summary: "0" };
   return { content: hits.map((h) => `[#${h.seq}${h.current ? "" : ` (conversation ${h.generation})`} · ${new Date(h.at).toISOString().slice(0, 16)} · ${h.role === "user" ? "user" : h.botName}${h.current ? "" : " · earlier conversation"}${everyone ? ` · in ${h.botName}'s chat` : ""}] ${h.snippet}`).join("\n"), summary: `${hits.length}` };
 }

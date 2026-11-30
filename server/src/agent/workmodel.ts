@@ -5,7 +5,7 @@ import { engineOf, isEngineRef } from "./engine.js";
 import type { Trigger } from "./turn-request.js";
 import { conversationEffort, conversationModel } from "../convs.js";
 import { projectPreset } from "../projectpresets.js";
-import { modeModelFor } from "./modelmodes.js";
+import { modeModelFor } from "./modelmodes.js"; import { messageEffort } from "./messageeffort.js";
 import { boardModelForGoal } from "../workboardroles.js";
 
 /**
@@ -55,6 +55,7 @@ export function withWorkModel(bot: BotRecord | null | undefined, trigger: Trigge
  */
 export function conversationEffortFor(bot: BotRecord, trigger: Trigger): BotRecord["effort"] {
   if (trigger.kind === "routine" || workKindOf(trigger)) return bot.effort;
+  const said = trigger.kind === "user" ? messageEffort(trigger.text) : null; if (said) return said as BotRecord["effort"]; // « réfléchis bien / réponds vite » (messageeffort.ts)
   const chosen = conversationEffort(bot.id, bot.generation) || projectPreset(bot.userId, bot.sectionId).effort;
   return (chosen || bot.effort) as BotRecord["effort"];
 }

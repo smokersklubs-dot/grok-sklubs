@@ -28,6 +28,7 @@ const PHRASES = {
     giveUp: "Je laisse la demande à l'écran : réponds-y quand tu veux.",
     yes: "C'est noté, j'y vais.",
     no: "D'accord, je ne le fais pas.",
+    stillThere: "Tu es toujours là ? Sans réponse, je raccroche dans 30 secondes.",
   },
   en: {
     ack: ["Okay, I'm looking.", "Got it, I'm on it.", "Okay, one moment."],
@@ -39,6 +40,7 @@ const PHRASES = {
     giveUp: "I'll leave the request on the screen: answer it whenever you like.",
     yes: "Noted, I'm doing it.",
     no: "Okay, I won't do it.",
+    stillThere: "Are you still there? If not, I'll hang up in 30 seconds.",
   },
 } as const;
 export type PhraseKey = Exclude<keyof (typeof PHRASES)["fr"], "ack" | "waiting">;

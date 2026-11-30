@@ -567,3 +567,33 @@ WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEM
 COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
+
+## mermaid-js/mermaid 12.3.0 — MIT (served to pages by Sklubot, `server/runtime/mermaid@12.3.0/`)
+
+- Source: the package published on npm, https://registry.npmjs.org/mermaid/-/mermaid-12.3.0.tgz (integrity
+  `sha512-4113TdXeLAsMruJ79OpFL5O8+LTFXhQqZ260rF3tgUmiNAtRm4Uume04I+65PRN6yZ69J4f8rVYWW8zRk65UYw==`, the same version as
+  the bot computer's `docker/desktop/web-tools`). Copied unchanged: `dist/mermaid.min.js` and `LICENSE` (Copyright (c)
+  2014 - 2022 Knut Sveidqvist, MIT). Not modified; Sklubot serves it at `/runtime/mermaid@12.3.0/mermaid.min.js` and
+  checks its fingerprint against `server/runtime/manifest.json` before serving (`server/src/runtimelibs.ts`).
+- The file bundles mermaid's own dependencies, under their licences: DOMPurify (Apache-2.0 or MPL-2.0, its notice is
+  kept inside the file), d3 and d3-sankey (ISC), dagre-d3-es, cytoscape and its layouts, elkjs (EPL-2.0), KaTeX,
+  marked, roughjs, stylis, khroma, dayjs, chevrotain (Apache-2.0), es-toolkit, @braintree/sanitize-url,
+  @iconify/utils, @upsetjs/venn.js, ts-dedent and @mermaid-js/parser (MIT unless said otherwise). Their texts ship with
+  the npm packages named above.
+
+## QR Code generator library (Project Nayuki) — MIT
+
+`server/src/qrcodegen.ts` is adapted from https://github.com/nayuki/QR-Code-generator (typescript-javascript/qrcodegen.ts,
+commit 9a217d443937f60cc56c1458c39a211d7f2d3af5). Modified for Sklubot: namespaces exported as an ES module, blank lines
+compacted, an SVG helper (`qrSvg`) added. The upstream copyright and MIT permission notice are kept at the top of the file:
+
+Copyright (c) Project Nayuki. (MIT License) https://www.nayuki.io/page/qr-code-generator-library
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation
+files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use,
+copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice
+shall be included in all copies or substantial portions of the Software. The Software is provided "as is", without
+warranty of any kind, express or implied, including but not limited to the warranties of merchantability, fitness for a
+particular purpose and noninfringement. In no event shall the authors or copyright holders be liable for any claim,
+damages or other liability, whether in an action of contract, tort or otherwise, arising from, out of or in connection
+with the Software or the use or other dealings in the Software.

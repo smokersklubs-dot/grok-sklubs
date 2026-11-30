@@ -75,3 +75,6 @@ export interface BotChannels {
   /** DS-Bot item 4: the group chats (Slack channels, Discord server channels, Telegram groups) where the bot was called. */
   groups: ChannelGroup[];
 }
+
+/** A notice of a reply that could not be sent to a messaging service, with « Renvoyer » (channelresend.ts). */
+export interface ResendNoticeAction { kind: "resend"; resendId: string; status: "pending" | "done" }

@@ -65,7 +65,7 @@ export function inlineScriptHashes(html: string): string[] {
  * Connections: this server (EventSource, fetch) and wss: (live screens, voice). PDF previews are shown from a blob: in an
  * iframe. Nothing may frame the app, no plugin content, no <base>.
  */
-export function appCsp(scriptHashes: string[] = [], o: { turnstile?: boolean } = {}): string {
+export function appCsp(scriptHashes: string[] = [], o: { turnstile?: boolean; pages?: string } = {}): string {
   // Cloudflare Turnstile on the sign-up form (publicsignup.ts), only when it is configured: its script and its frame come
   // from https://challenges.cloudflare.com (https://developers.cloudflare.com/turnstile/reference/content-security-policy/).
   const cf = o.turnstile ? " https://challenges.cloudflare.com" : "";
@@ -78,7 +78,7 @@ export function appCsp(scriptHashes: string[] = [], o: { turnstile?: boolean } =
     "font-src 'self' data:",
     "connect-src 'self' wss:",
     "worker-src 'self' blob:",
-    `frame-src 'self' blob:${cf}`,
+    `frame-src 'self' blob:${cf}${o.pages ? ` ${o.pages}` : ""}`, // S2: the pages' own origin (PAGES_ORIGIN, pagesorigin.ts)
     "manifest-src 'self'",
     "object-src 'none'",
     "base-uri 'none'",

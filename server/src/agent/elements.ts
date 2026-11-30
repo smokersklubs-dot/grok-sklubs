@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { unsafeLinkWords } from "./unsafelink.js";
 import { clip } from "../store.js";
 import type { ElementAnswer, ElementRequest, ElementSnapshot, PageElement } from "../screen-elements.js";
 import { dialogWords, tabNote } from "../browser-cdp.js"; import { noteSnapshot } from "../siteregistry.js"; // L159 verified sites
@@ -192,6 +193,7 @@ export function refusal(botId: string, a: ElementAnswer, what = "action"): strin
     return `That reference is stale: ${a.stale}. Nothing was done, so it is safe to try again with a reference from a new element_snapshot.`;
   }
   if (a.dialog) return dialogWords(a.dialog);
+  if (a.unsafeLink) return unsafeLinkWords(a.unsafeLink); // S2 (unsafelink.ts)
   // L74: sent, not confirmed — it may have happened; repeating it could do it twice.
   if (a.sent) return `The ${what} was sent, but the page did not confirm it: ${a.error ?? "no answer"}. It may already have happened: do not repeat it blindly. Look first (element_snapshot, page_read or screen_view), then decide.`;
   // The click point was checked (document.elementFromPoint): something else would have received the click.

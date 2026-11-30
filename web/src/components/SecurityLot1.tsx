@@ -8,7 +8,7 @@ import { Icon } from "./Icon";
 import { ErrorNote, Loading, Toggle } from "./ui";
 import { BotNetworkBlock, BotProviderKeysBlock } from "./OpenAccess";
 import { BotEgressBlock } from "./BotEgress";
-import { PasskeyProofButton, PasskeySettings, SignInAlerts, useHasPasskey } from "./Passkeys";
+import { PasskeyProofButton, PasskeySettings, SignInAlerts, useHasPasskey } from "./Passkeys"; import { FloorEmailButton, FloorEmailSetting, PhoneQrSignIn } from "./PhoneSignIn"; import { BotPrivateToggle } from "./PrivateBot";
 import "./SecurityLot1.css";
 
 /* Lot 1 security (docs/SECURITE.md): the account's switches (L44, L39), a bot's network journal and the hosts it may
@@ -45,15 +45,17 @@ export function useFloorCode(card: Extract<Card, { type: "approval" }>): boolean
 export function FloorCodeField({ value, onChange, purpose }: { value: string; onChange: (v: string) => void; purpose?: string }) {
   const t = useT();
   const passkey = useHasPasskey(!!purpose);
+  const [byMail, setByMail] = useState(false); // platform item 2: the code typed is the one sent by e-mail (PhoneSignIn.tsx)
   if (value.startsWith("pk:")) return (
     <p className="floor-passkey" role="status"><span className="chip state-working"><Icon name="check" size={13} /> {t("pk.verified")}</span>
       <button type="button" className="link" onClick={() => onChange("")}>{t("pk.useCode")}</button></p>
   );
   return (<>
     {passkey && purpose && <div className="floor-passkey"><PasskeyProofButton purpose={purpose} onProof={onChange} /></div>}
+    {purpose && <FloorEmailButton purpose={purpose} onCode={(sent) => { setByMail(sent); onChange(""); }} />}
     <label className="field floor-code">
       <span className="field-label"><Icon name="shield" size={13} /> {t("security.floorCode")}</span>
-      <input className="input mono" inputMode="numeric" autoComplete="one-time-code" maxLength={14} value={value} onChange={(e) => onChange(e.target.value)} placeholder="123 456" />
+      <input className="input mono" inputMode="numeric" autoComplete="one-time-code" maxLength={14} value={value.startsWith("em:") ? value.slice(3) : value} onChange={(e) => onChange(byMail && e.target.value ? `em:${e.target.value.replace(/\s+/g, "")}` : e.target.value)} placeholder="123 456" />
     </label>
   </>);
 }
@@ -61,7 +63,7 @@ export function FloorCodeField({ value, onChange, purpose }: { value: string; on
 /** Settings → Permissions → « Sécurité » : the two switches; the server's owner also sees the bots' browser freshness. */
 export function SecuritySettingsBlock() {
   const t = useT();
-  const [data, setData] = useState<{ settings: SecuritySettings; twoFactor: boolean; passkey?: boolean } | null>(null);
+  const [data, setData] = useState<{ settings: SecuritySettings; twoFactor: boolean; passkey?: boolean; emailCode?: boolean } | null>(null);
   const [code, setCode] = useState("");
   const [askCode, setAskCode] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,12 +76,12 @@ export function SecuritySettingsBlock() {
     setError(null);
     try {
       const r = await api<{ settings: SecuritySettings; twoFactor: boolean; passkey?: boolean }>("PUT", "/security/settings", patch);
-      setData(r); settingsOnce = null; setAskCode(false); setCode("");
+      setData((d) => ({ ...r, emailCode: d?.emailCode })); settingsOnce = null; setAskCode(false); setCode("");
     } catch (e) { setError(errText(e)); }
   };
   if (!data) return error ? <ErrorNote>{error}</ErrorNote> : <Loading />;
   const s = data.settings;
-  const factor = data.twoFactor || !!data.passkey; // L44: a two-factor app or a passkey
+  const factor = data.twoFactor || !!data.passkey || !!data.emailCode; // L44: a two-factor app or a passkey; platform item 2: an e-mail code
   return (
     <section className="security-block" aria-labelledby="security-title">
       <h3 className="pane-heading" id="security-title"><Icon name="shield" size={15} /> {t("security.title")}</h3>
@@ -111,7 +113,8 @@ export function SecuritySettingsBlock() {
           {t(sandboxKey(browser.sandbox)!, { n: String(browser.sandbox.unsandboxed > 0 ? browser.sandbox.unsandboxed : browser.sandbox.oldComputers) })}
         </p>
       )}
-      <PasskeySettings onChange={(has) => setData((d) => (d ? { ...d, passkey: has } : d))} /><SignInAlerts />{/* L44 (Passkeys.tsx) */}
+      <FloorEmailSetting onChange={(on) => setData((d) => (d ? { ...d, emailCode: on } : d))} />
+      <PasskeySettings onChange={(has) => setData((d) => (d ? { ...d, passkey: has } : d))} /><PhoneQrSignIn /><SignInAlerts />{/* L44 (Passkeys.tsx); QR sign-in (PhoneSignIn.tsx) */}
       <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
     </section>
   );
@@ -136,7 +139,7 @@ export function BotSecurityTab({ bot }: { bot: Bot }) {
   if (!data) return error ? <ErrorNote>{error}</ErrorNote> : <Loading />;
   return (
     <div className="settings-pane">
-      <BotNetworkBlock bot={bot} /><BotEgressBlock bot={bot} /><BotProviderKeysBlock bot={bot} />{/* L169 (OpenAccess.tsx, BotEgress.tsx), L82 */}
+      <BotPrivateToggle bot={bot} /><BotNetworkBlock bot={bot} /><BotEgressBlock bot={bot} /><BotProviderKeysBlock bot={bot} />{/* « Bot privé » (PrivateBot.tsx); L169 (OpenAccess.tsx, BotEgress.tsx), L82 */}
       <h3 className="pane-heading">{t("security.netJournal")}</h3>
       <p className="muted small">{t("security.netJournalHint", { name: bot.name })}</p>
       {data.hosts.length === 0 ? <p className="muted small">{t("security.netEmpty")}</p> : (

@@ -7,6 +7,7 @@ import "./budgetstore.js"; // L53: the anti-loop state survives a restart
 import { gt } from "./guardtext.js"; import { scrubHandoff } from "./handoffscrub.js"; // L46
 import { answerOffer, noteBotPost, roomRouting, routeAuto } from "./roomrouting.js"; import { roomNotesText } from "./roommemory.js";
 import { applyHolds, roomHolds, watchMemberTurn } from "./roomholds.js"; // L155
+import { awakeMembers, isPrivateBot } from "./privatebots.js"; import { roundTable } from "./roundtable.js"; import { duplicateName, mentionsIn } from "./roommentions.js"; import { expectRoomTurn } from "../roomusage.js"; import { fail } from "../routeinput.js";
 
 export const MAX_HOPS = 3;
 export const MAX_HELPERS = 4;
@@ -144,9 +145,7 @@ export function startHelper(parent: BotRecord, goal: string, label: string | und
 
 /** Names mentioned with "@" in a room message. "@everyone" / "@all" address the whole room. */
 function mentioned(text: string, members: BotRecord[]): BotRecord[] {
-  if (/@(everyone|all)\b/i.test(text)) return members;
-  const lower = text.toLowerCase();
-  return members.filter((m) => lower.includes("@" + m.name.toLowerCase()));
+  return mentionsIn(text, members).targets; // an @name two members share wakes nobody (roommentions.ts)
 }
 
 /**
@@ -167,12 +166,13 @@ export function dispatchToRoom(room: BotRecord, user: UserRecord, text: string, 
   // "Pause": a paused member is skipped and the room goes on with the others. One that was called by name says so in the
   // room (once per message), so whoever wrote knows not to wait for it.
   // L155: « stop @Léa » / « reprends @Léa » (roomholds.ts): a member on hold in this group is woken by none of its messages.
-  let members = all.filter((m) => !isPaused(m));
+  let members = awakeMembers(all.filter((m) => !isPaused(m))); // never a private bot (privatebots.ts)
   if (!fromBot) {
     const h = applyHolds(room, text, members, mentioned(text, all).map((m) => m.id), thread);
     if (h.consumed) return;
     members = h.awake;
   } else { const held = new Set(roomHolds.list(room.id)); members = members.filter((m) => !held.has(m.id)); }
+  const unclear = mentionsIn(text, all).ambiguous; if (unclear.length && !fromBot) rows.append(room, { kind: "notice", tone: "warn", text: tr(users.localeOf(room.userId), "Two members of this group are called {name}: rename one of them so @{name} is clear. Nobody was woken by that name.", { name: unclear[0] }) });
   const asleep = mentioned(text, all).filter((m) => m.id !== fromBot?.id && isPaused(m));
   if (asleep.length && depth < MAX_HOPS) {
     const loc = users.localeOf(room.userId);
@@ -188,6 +188,8 @@ export function dispatchToRoom(room: BotRecord, user: UserRecord, text: string, 
   }
   // A yes (or a no) to a member's offer to take a task goes to that member, without anything else (roomrouting.ts).
   if (!targets.length && !fromBot && depth < MAX_HOPS && answerOffer(room, user, text, members, thread)) return;
+  // « Tour de table » (roundtable.ts): the members answer one after another, once each.
+  if (!targets.length && room.roomRule === "roundtable") { roundTable(room, user, text, fromBot, depth, tainted, thread, members); return; }
   // "auto": the choice takes a moment (at most ~1.5 s); the chosen member is woken from there, through wakeInRoom.
   if (!targets.length && !fromBot && room.roomRule === "auto") { if (depth < MAX_HOPS) void routeAuto(room, user, text, members, thread); return; }
   // Nobody mentioned: the room's rule decides. "lead" = the first member; "everyone" = all of them; "mentions" = nobody.
@@ -203,7 +205,7 @@ export function dispatchToRoom(room: BotRecord, user: UserRecord, text: string, 
  */
 export function wakeInRoom(room: BotRecord, user: UserRecord, text: string, fromBot: BotRecord | null, depth: number, tainted: boolean, thread: number, targets: BotRecord[], notes?: Map<string, string>) {
   if (depth >= MAX_HOPS || !targets.length) return;
-  const members = room.memberIds.map((id) => bots.byId(id)).filter((b): b is BotRecord => !!b && b.kind === "agent" && b.userId === room.userId && !isPaused(b));
+  const members = awakeMembers(room.memberIds.map((id) => bots.byId(id)).filter((b): b is BotRecord => !!b && b.kind === "agent" && b.userId === room.userId && !isPaused(b)));
   const parent = thread ? rows.get(room.id, room.generation, thread) : null;
   const roster = members.map((m) => m.name).join(", ");
   const about = parent && parent.body.kind === "message"
@@ -213,7 +215,7 @@ export function wakeInRoom(room: BotRecord, user: UserRecord, text: string, from
     ? "\nThis group is set to discreet: answer only what you were asked or what is clearly for you; never add unprompted remarks. When the message is not for you, call stay_quiet." : "";
   for (const target of targets) {
     if (target.userId !== room.userId || target.kind !== "agent" || roomHolds.held(room.id, target.id)) continue;
-    watchMemberTurn(room, target, thread); // L155: its time limit in this group, if it has one
+    watchMemberTurn(room, target, thread); expectRoomTurn(target.id, room.id); // L155: its time limit in this group, if it has one; its cost counts for the group (roomusage.ts)
     const note = notes?.get(target.id);
     enqueue(target.id, {
       kind: "system", depth: depth + 1, tainted: !!fromBot && tainted, unattended: !!fromBot || undefined,
@@ -235,7 +237,9 @@ export function validMembers(userId: string, ids: unknown): string[] {
   const seen = new Set<string>();
   for (const id of ids) {
     const b = typeof id === "string" ? bots.owned(userId, id) : null;
-    if (b && b.kind === "agent" && !b.hidden) seen.add(b.id);
+    if (b && b.kind === "agent" && !b.hidden && !isPrivateBot(b.id)) seen.add(b.id); // a private bot is never a group member
   }
+  const twice = duplicateName([...seen].map((id) => bots.byId(id)!)); // refused, never guessed (roommentions.ts)
+  if (twice) fail(400, tr(users.localeOf(userId), "Two of these bots are called {name}: rename one of them first, so @{name} names only one.", { name: twice }));
   return [...seen];
 }

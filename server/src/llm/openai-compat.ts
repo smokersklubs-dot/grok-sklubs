@@ -1,7 +1,7 @@
 import { cacheLayout } from "./cachelayout.js";
 import { toolsForCall } from "./toolsearch.js";
 import { repairJson } from "./jsonrepair.js";
-import { isContextTooLong, isTransientStatus, ProviderError, retryAfterOf, type Block, type ChatMessage, type LlmProvider, type StopReason, type TurnRequest, type TurnResult } from "./types.js";
+import { isContentFiltered, isContextTooLong, isTransientStatus, ProviderError, requestIdOf, retryAfterOf, withRequestId, type Block, type ChatMessage, type LlmProvider, type StopReason, type TurnRequest, type TurnResult } from "./types.js";
 
 interface WireMessage {
   role: "system" | "user" | "assistant" | "tool";
@@ -179,7 +179,9 @@ export class OpenAiCompatProvider implements LlmProvider {
       const own = this.opts.httpError?.(res.status, detail, retryAfterOf(res.headers));
       if (own) throw own;
       if (isContextTooLong(res.status, detail)) throw new ProviderError(`${this.label}: the request is too long for the model (${detail})`, { status: res.status, transient: false, code: "context_length" });
-      throw new ProviderError(`${this.label} API error ${res.status}: ${detail}`, { status: res.status, transient: isTransientStatus(res.status), retryAfterMs: retryAfterOf(res.headers) });
+      const rid = requestIdOf(res.headers);
+      if (isContentFiltered(res.status, detail)) throw new ProviderError(`${this.label} API error ${res.status}${withRequestId(rid)}: ${detail}`, { status: res.status, transient: false, code: "content_filter", requestId: rid });
+      throw new ProviderError(`${this.label} API error ${res.status}${withRequestId(rid)}: ${detail}`, { status: res.status, transient: isTransientStatus(res.status), retryAfterMs: retryAfterOf(res.headers), requestId: rid });
     }
 
     let text = "";

@@ -3,7 +3,7 @@ export * from "./failuretypes.js"; export type * from "./recruittypes.js"; expor
  * Wire contract between the Sklubot server and web app.
  * Type-only: the web app imports this file with `import type`.
  */
-import type { TodayKind } from "./todayminutes.js"; import type { RecruitCard } from "./recruittypes.js"; import type { RouteNoticeAction } from "./roomroutingtypes.js"; import { EXTRA_SECRET_FORMATS } from "./secretformats.js"; import type { PeerReviewResult } from "./peerreviewtypes.js"; import type { ViewCard } from "./viewtypes.js"; import type { TrajectoryCard } from "./creationtypes.js"; import type { CodeCard } from "./codecardtypes.js"; import type { PollCard } from "./polltypes.js"; import type { BatchCard } from "./batchtypes.js"; import type { PageLossCard } from "./pagekeeptypes.js"; export type * from "./pagekeeptypes.js";
+import type { TodayKind } from "./todayminutes.js"; import type { RecruitCard } from "./recruittypes.js"; import type { RouteNoticeAction } from "./roomroutingtypes.js"; import type { ResendNoticeAction } from "./channeltypes.js"; import { EXTRA_SECRET_FORMATS } from "./secretformats.js"; import type { PeerReviewResult } from "./peerreviewtypes.js"; import type { ViewCard } from "./viewtypes.js"; import type { TrajectoryCard } from "./creationtypes.js"; import type { CodeCard } from "./codecardtypes.js"; import type { PollCard } from "./polltypes.js"; import type { BatchCard } from "./batchtypes.js"; import type { PageLossCard } from "./pagekeeptypes.js"; export type * from "./pagekeeptypes.js";
 
 export const AVATAR_SHAPES = ["pebble", "egg", "mochi", "bean", "cloud", "cat", "bear", "ghost", "circle", "squircle", "hexagon", "diamond", "shield", "drop", "arch", "star", "clover", "pill", "triangle", "octagon"] as const;
 export const AVATAR_COLORS = ["ink", "clay", "ember", "amber", "moss", "teal", "sky", "indigo", "plum", "rose", "slate"] as const;
@@ -14,7 +14,7 @@ export type AvatarColor = (typeof AVATAR_COLORS)[number];
 export const TOOL_GROUPS = ["computer", "shell", "web", "files", "memory", "routines", "tasks", "team", "apps", "vault", "images", "video", "pages", "mycomputer", "reach"] as const;
 export type ToolGroup = (typeof TOOL_GROUPS)[number];
 /** Who answers a message nobody is mentioned in: the first member, every member, nobody, or "auto" (agent/roomrouting.ts). */
-export type RoomRule = "lead" | "everyone" | "mentions" | "auto";
+export type RoomRule = "lead" | "everyone" | "mentions" | "auto" | "roundtable"; // "roundtable": « Tour de table » (agent/roundtable.ts)
 
 /** How a bot's animated character looks and moves. Every field has a default; old bots get them all. */
 export const EYE_STYLES = ["googly", "round", "oval", "wide", "dot", "sleepy", "visor"] as const;
@@ -323,7 +323,7 @@ export type RowBody =
    * pick the work back up; `reason: "gone"`, the subscription tool's process ended without finishing the turn.
    * "watch": the turn watch (agent/watch.ts), see WatchNoticeAction.
    */
-  | { kind: "notice"; tone: "info" | "warn" | "error"; text: string; action?: { kind: "continue"; status: "pending" | "done"; reason?: "timeout" | "busy" | "gone" | "restart"; /** L72: "continue on my own until done" is offered too */ auto?: boolean } | { kind: "settings"; section: string } | HostedNoticeAction | WatchNoticeAction | SubLimitNoticeAction | RouteNoticeAction | /** L94 */ { kind: "note"; noteId: number; status: "pending" | "done" } | /** L98 */ { kind: "undo"; undoId: string; status: "pending" | "done" | "expired"; expiresAt: number } };
+  | { kind: "notice"; tone: "info" | "warn" | "error"; text: string; action?: { kind: "continue"; status: "pending" | "done"; reason?: "timeout" | "busy" | "gone" | "restart"; /** L72: "continue on my own until done" is offered too */ auto?: boolean } | { kind: "settings"; section: string } | HostedNoticeAction | WatchNoticeAction | SubLimitNoticeAction | RouteNoticeAction | ResendNoticeAction | /** L94 */ { kind: "note"; noteId: number; status: "pending" | "done" } | /** L98 */ { kind: "undo"; undoId: string; status: "pending" | "done" | "expired"; expiresAt: number } };
 
 /**
  * The turn watch's notice (agent/watch.ts), at most one of each per turn. `watch`: "silent" — the AI has sent nothing yet
@@ -378,7 +378,7 @@ export type Card =
   /** A nudge from a quiet preparation pass: "Do it", "Later" (snoozed) or "Never for this" (the matter never comes back). */
   | { type: "nudge"; nudgeId: string; title: string; body: string; status: "pending" | "doing" | "later" | "never" }
   | { type: "question"; question: string; options: string[]; status: "pending" | "answered" | "dismissed"; answer?: string; /** L79 rich card (agent/richquestion.ts) */ why?: string; recommended?: string; irreversible?: boolean; multiple?: boolean; images?: string[]; questions?: { question: string; options: string[]; recommended?: string; multiple?: boolean; why?: string }[]; plan?: { steps: string[]; version: number; added?: string[]; removed?: string[] } }
-  | { type: "connect"; name: string; hint: string; reason: string; status: "pending" | "connected" | "skipped" } | /** L99 lots en parallèle (agent/batches.ts) */ BatchCard | /** DS-Bot item 8: data drawn in the chat (agent/viewcard.ts) */ ViewCard | /** L158 « Créations » (agent/creations.ts) */ TrajectoryCard | /** L91 hidden code box (agent/codebox.ts) */ CodeCard | /** L184 polls (polls.ts) */ PollCard | /** L157 « rien de perdu » (pagekeep.ts) */ PageLossCard | /** L153/L145 « pas à pas » (stepguide.ts) */ import("./guidetypes.js").StepGuideCard | /** L163 plan → tableau (boardplan.ts) */ import("./boardplantypes.js").BoardPlanCard
+  | { type: "connect"; name: string; hint: string; reason: string; status: "pending" | "connected" | "skipped" } | /** L99 lots en parallèle (agent/batches.ts) */ BatchCard | /** DS-Bot item 8: data drawn in the chat (agent/viewcard.ts) */ ViewCard | /** L158 « Créations » (agent/creations.ts) */ TrajectoryCard | /** L91 hidden code box (agent/codebox.ts) */ CodeCard | /** L184 polls (polls.ts) */ PollCard | /** L157 « rien de perdu » (pagekeep.ts) */ PageLossCard | /** L153/L145 « pas à pas » (stepguide.ts) */ import("./guidetypes.js").StepGuideCard | /** L163 plan → tableau (boardplan.ts) */ import("./boardplantypes.js").BoardPlanCard | /** MCP elicitation (mcpelicit.ts) */ import("./elicittypes.js").ElicitCard
   /** The bot needs the user on its screen (CAPTCHA, 2FA code, login, payment…) and waits until they hand it back, or `expiresAt`. */
   | { type: "takeover"; takeoverId: string; reason: TakeoverReason; detail: string; status: "pending" | "done" | "timeout" | "cancelled"; expiresAt: number }
   /**
@@ -396,7 +396,7 @@ export type Card =
    * A procedure the bot learned from a task it just did (skill_propose), anonymised, for the user to review before it
    * is saved. `outside`: the task read outside content, so the skill is kept as outside content (it never authorises).
    */
-  | { type: "skill"; name: string; when: string; steps: string; outside: boolean; status: "pending" | "saved" | "dismissed"; /** L131: earlier requests seen in other conversations */ evidence?: { at: number; where: string; quote: string }[] }
+  | { type: "skill"; name: string; when: string; steps: string; outside: boolean; status: "pending" | "saved" | "dismissed"; /** L131: earlier requests seen in other conversations */ evidence?: { at: number; where: string; quote: string }[]; /** An example request for « Essayer » (agent/skillpass.ts) */ example?: string }
   /** An API connector the bot proposed (api_connector_propose): the user reviews it, gives the token if needed, and approves. */
   /** The user said something that contradicts a note (wave 5b): which is right? "old" keeps the note, "new" replaces it. */
   | { type: "memory"; memoryId: string; oldText: string; newText: string; quote: string; status: "pending" | "kept" | "replaced" }
@@ -474,7 +474,7 @@ export type MemoryStatus = "active" | "archived" | "contested";
  * quote of their own words) or confirmed it. Confirmed notes come first in the prompt; a "once" note neither confirmed
  * nor used for 90 days drops in priority (never deleted). `lastUsedAt`: last time it was found relevant.
  */
-export interface Memory { id: string; botId: string; text: string; source: "chat" | "learned" | "import"; createdAt: number; status: MemoryStatus; quote: string; category: SensitiveCategory | null; confidence: "once" | "confirmed"; confirmedAt: number | null; lastUsedAt: number | null; /** Audit DS-Bot #81/#82: never touched by the automatic passes; last day it holds (YYYY-MM-DD). */ pinned?: boolean; until?: string | null }
+export interface Memory { id: string; botId: string; text: string; source: "chat" | "learned" | "import"; createdAt: number; status: MemoryStatus; quote: string; category: SensitiveCategory | null; confidence: "once" | "confirmed"; confirmedAt: number | null; /** First confirmation (confirmedAt is the latest). */ firstConfirmedAt?: number | null; lastUsedAt: number | null; /** Audit DS-Bot #81/#82: never touched by the automatic passes; last day it holds (YYYY-MM-DD). */ pinned?: boolean; until?: string | null }
 /** `shared`: every bot of the user can read and follow it (it shows in their skill index). */
 /**
  * `learned`: proposed by the bot after a task and approved by the user (spec 07 A9). `outside`: it came from a turn that
@@ -553,7 +553,7 @@ export interface TelegramStatus { connected: boolean; username: string | null; l
 
 /** A page a bot published at a public address. */
 /** `visibility`: "link" — anyone with the address; "private" — only the owner, signed in to this Sklubot. */
-export interface SharedPage { token: string; botId: string; title: string; url: string; createdAt: number; visibility: "link" | "private" }
+export interface SharedPage { token: string; botId: string; title: string; url: string; createdAt: number; visibility: "link" | "private"; /** Made in the workshop (artifacts/…): it opens there. */ artifact?: boolean }
 
 export interface SearchHit { botId: string; botName: string; generation: number; current: boolean; seq: number; at: number; role: "user" | "assistant"; snippet: string; /** A thread reply: the seq of the message the thread hangs on. */ thread?: number }
 
@@ -878,7 +878,7 @@ export type ApprovalRule = "owner" | "owner_or_admins";
 /** One of your bots shared to a workspace. access "all": every member; "list": only `memberIds` (admins always). */
 export interface BotShare { workspaceId: string; workspaceName: string; access: "all" | "list"; memberIds: string[]; approvals: ApprovalRule }
 /** What you may do with a bot someone shared with you. */
-export interface SharedAccess { workspaceId: string; workspaceName: string; ownerName: string; role: WorkspaceRole; canTalk: boolean; canManage: boolean; canApprove: boolean }
+export interface SharedAccess { workspaceId: string; workspaceName: string; ownerName: string; role: WorkspaceRole; canTalk: boolean; canManage: boolean; canApprove: boolean; /** EQU07 (memberchats.ts): their conversation is their own. */ privateChats?: boolean }
 export interface WorkspaceResource { kind: "vault" | "connector"; id: string; name: string; sharedBy: string; sharedByName: string; createdAt: number }
 export interface WorkspaceAuditEntry { id: number; at: number; actorId: string; actorName: string; kind: string; text: string }
 export interface MemberUsage { userId: string; name: string; role: WorkspaceRole; messages: number; costUsd: number; approvals: number; lastActiveAt: number | null }

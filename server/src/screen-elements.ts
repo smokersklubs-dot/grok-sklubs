@@ -85,7 +85,7 @@ def collect(nodes, frame, size, found, seen):
             continue
         if w <= 0 or h <= 0:
             continue
-        e = {"node": backend, "role": role, "name": " ".join(val(n, "name").split())[:120],
+        e = {"node": backend, "role": role, "name": ax_name(n),
              "visible": 0 <= x < size[0] and 0 <= y < size[1], "y": round(y), "x": round(x)}
         if frame:
             e["frame"] = frame
@@ -102,6 +102,7 @@ def collect(nodes, frame, size, found, seen):
             return
 
 def snapshot(limit, info):
+    HIDE.clear()
     size = call("Runtime.evaluate", expression="[innerWidth, innerHeight]", returnByValue=True)["result"]["value"]
     tree = call("Page.getFrameTree")["frameTree"]
     found, seen = [], set()
@@ -301,6 +302,38 @@ def shown_value(backend, v):
         return "(secret, hidden: %d characters)" % int(s.get("length") or len(v))
     return v[:80]
 
+# S3 — an accessible name can carry a field's value: a field labelled by itself (aria-labelledby naming its own id), or a
+# box whose label embeds a text field (the accessible-name rules put the embedded field's value into the box's name,
+# https://www.w3.org/TR/accname-1.2/#comp_embedded_control). The values of the page's secret fields (SECRET_OF, also in
+# its same-site frames) are taken out of every name read, before it is shown, compared or used to find a control again.
+SECRET_VALUES = """(() => { const of = """ + SECRET_OF + """; const out = [];
+  const walk = (doc, depth) => {
+    for (const el of doc.querySelectorAll('input, textarea')) { try { if (of.call(el).secret && typeof el.value === 'string' && el.value.trim().length >= 3) out.push(el.value); } catch (e) { /* skip */ } }
+    if (depth < 3) for (const f of doc.querySelectorAll('iframe, frame')) { let d = null; try { d = f.contentDocument; } catch (e) { d = null; } if (d) walk(d, depth + 1); }
+  };
+  walk(document, 0); return out.slice(0, 50);
+})()"""
+HIDE = {}
+
+def hidden_values():
+    k = id(T[0])
+    if k not in HIDE:
+        try:
+            v = call("Runtime.evaluate", expression=SECRET_VALUES, returnByValue=True)["result"].get("value") or []
+        except Fail:
+            v = []
+        HIDE[k] = sorted(set(" ".join(str(x).split()) for x in v if len(str(x).strip()) >= 3), key=len, reverse=True)
+    return HIDE[k]
+
+def ax_name(n):
+    """A node's accessible name as the bot sees it: spaces folded, any secret field's value replaced by "(hidden)"."""
+    name = " ".join(val(n, "name").split())
+    if name:
+        for secret in hidden_values():
+            if secret in name:
+                name = name.replace(secret, "(hidden)")
+    return name[:120]
+
 # L74 — what a field holds after typing, read back from the page (a secret field's value is never sent back, only
 # whether it matches); whether a box is checked.
 READ_VALUE = """function () {
@@ -309,6 +342,14 @@ READ_VALUE = """function () {
 }"""
 CHECKED = """function () {
   return { tag: (this.tagName || '').toLowerCase(), checked: ('checked' in this && (this.type === 'checkbox' || this.type === 'radio')) ? !!this.checked : this.getAttribute('aria-checked') === 'true' };
+}"""
+# S2 — a link whose address runs code or raw content (javascript:, data:, vbscript:) is never clicked: the control or the
+# link around it, its scheme read as the browser reads it (spaces and control characters stripped, unsafelink.ts).
+UNSAFE_LINK = """function () {
+  const a = this.closest ? this.closest('a[href], area[href]') : null;
+  const h = a ? String(a.getAttribute('href') || '').replace(/[\u0000-\u0020]/g, '').toLowerCase() : '';
+  const s = h.indexOf(':') > 0 ? h.slice(0, h.indexOf(':')) : '';
+  return ['javascript', 'data', 'vbscript'].includes(s) ? s : '';
 }"""
 # L75 — the file field a control stands for: itself, the field of its <label>, one inside or near it, or the page's only one.
 FILE_INPUT = """function () {
@@ -365,7 +406,7 @@ def find_again(role, name):
     for n in call("Accessibility.getFullAXTree").get("nodes", []):
         if n.get("ignored") or not n.get("backendDOMNodeId"):
             continue
-        if val(n, "role") == role and " ".join(val(n, "name").split())[:120] == name:
+        if val(n, "role") == role and ax_name(n) == name:
             hits.append(n)
             if len(hits) > 1:
                 break
@@ -377,6 +418,7 @@ def check_node(r, relocate):
     relocates."""
     backend = int(r.get("node", 0))
     me, why = None, None
+    HIDE.clear()
     try:
         part = call("Accessibility.getPartialAXTree", backendNodeId=backend, fetchRelatives=False).get("nodes", [])
         me = next((n for n in part if n.get("backendDOMNodeId") == backend), part[0] if part else None)
@@ -386,7 +428,7 @@ def check_node(r, relocate):
     if not me:
         why = "that element is no longer on the page"
     else:
-        name = " ".join(val(me, "name").split())[:120]
+        name = ax_name(me)
         if val(me, "role") != r.get("role") or name != r.get("name"):
             why = "that element changed (now %s \"%s\")" % (val(me, "role"), name)
     if why is None:
@@ -487,6 +529,10 @@ def act(r):
             x, y, _, _ = center(backend)
             call("Input.dispatchMouseEvent", type="mouseMoved", x=x, y=y)
             finish(dict(base, ok=True, waited=smart(t, cap=2.0, quiet=0.2)), r)
+        if what == "click":
+            unsafe = on(backend, UNSAFE_LINK)
+            if unsafe:
+                out({"unsafeLink": unsafe})
         try:
             covered = press(backend, bool(r.get("double")))
             if covered:
@@ -515,6 +561,10 @@ def act(r):
             if text:
                 call("Input.insertText", _wait=10, text=text)
             typed = typed_of(on(backend, READ_VALUE), text, bool(r.get("clear")))
+            if r.get("then") == "tab":
+                key("Tab", "Tab", 9)
+            elif r.get("then") == "escape":
+                key("Escape", "Escape", 27)
             if r.get("submit"):
                 key("Enter", "Enter", 13, "\r")
             waited = smart(t, cap=8.0 if r.get("submit") else 2.0, quiet=0.5 if r.get("submit") else 0.2)
@@ -670,7 +720,7 @@ export interface PageElement { node: number; role: string; name: string; visible
 export interface PageOutline { headings?: { level: number; text: string }[]; lines?: string[]; textLength?: number; media?: number }
 export interface ElementSnapshot { url: string; title: string; target: string; loader: string; elements: PageElement[]; more: number; frames?: PageFrame[]; ctx?: TabContext; outline?: PageOutline }
 /** What an action asks for: the element as the snapshot saw it, and where. `expect`: an approved committing click. `after`: send a fresh snapshot back (L65). */
-export interface ElementRequest { action: "click" | "type" | "select" | "info" | "hover" | "upload"; node: number; role: string; name: string; target: string; loader: string; text?: string; clear?: boolean; submit?: boolean; value?: string; expect?: { label: string; host: string }; after?: boolean; double?: boolean; path?: string; limit?: number; /** L14: the control is in this frame of another site. */ frameTarget?: string }
+export interface ElementRequest { action: "click" | "type" | "select" | "info" | "hover" | "upload"; node: number; role: string; name: string; target: string; loader: string; text?: string; clear?: boolean; submit?: boolean; /** Sweep: a key pressed after the typing (read back first). */ then?: "tab" | "escape"; value?: string; expect?: { label: string; host: string }; after?: boolean; double?: boolean; path?: string; limit?: number; /** L14: the control is in this frame of another site. */ frameTarget?: string }
 /** L74: what a field holds after typing (no value for a password), and whether it is what was typed. */
 export interface Typed { verified: boolean | null; value?: string }
 /** One field of element_fill, as the helper did it. */
@@ -683,6 +733,7 @@ export interface ElementAnswer {
   typed?: Typed; verified?: boolean | null; uploaded?: string[]; results?: FillResult[];
   /** L65: the page once the action was done. */ after?: ElementSnapshot;
   /** L149: where a click landed on the whole screen (pixels), for the trail on the screen view. */ at?: [number, number];
+  /** S2: the link is a javascript:, data: or vbscript: address; nothing was clicked. */ unsafeLink?: string;
   /** L75 browser_wait: still not there. */ timeout?: boolean; textSeen?: boolean; goneSeen?: boolean; state?: string;
 }
 /** A JavaScript dialog a page shows (alert, confirm, prompt, beforeunload), as the browser reported it. */

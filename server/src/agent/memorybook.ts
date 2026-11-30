@@ -6,7 +6,7 @@ import { audit, clip, memories, now, rows, settings, type BotRecord, type UserRe
 import { rankNotes, RECALL_POOL } from "./recall.js";
 import { explicitForget, looksSecret, sensitiveCategory } from "./sensitive.js";
 import { cleanDay, setMarks } from "./memorymarks.js";
-import { memoryKeep, proposeFreshConversation } from "./memorykeep.js";
+import { memoryKeep, proposeFreshConversation } from "./memorykeep.js"; import { cleanInvisible } from "./memorysave.js";
 
 /**
  * The life of a memory note after it is written (audits mem0 and claude-mem, « Gestion »):
@@ -63,7 +63,7 @@ export function changeNote(user: UserRecord, memoryId: string, change: { text?: 
   if (change.pinned !== undefined || until !== undefined) setMarks(user.id, m, { pinned: change.pinned as boolean | undefined, until }, "owner");
   if (change.status !== undefined && !["active", "archived", "contested"].includes(String(change.status))) throw new NoteError(400, "Unknown status.");
   if (change.text !== undefined) {
-    const text = clip(String(change.text ?? "").replace(/\s+/g, " ").trim(), NOTE_CHARS);
+    const text = clip(cleanInvisible(String(change.text ?? "")).replace(/\s+/g, " ").trim(), NOTE_CHARS); // invisible characters never enter memory (memorysave.ts)
     if (!text) throw new NoteError(400, "Write what to remember.");
     // Secrets never go in memory, even typed by the owner: they belong in the vault (sensitive.ts).
     if (looksSecret(text)) throw new NoteError(400, "This looks like a secret (a password, a key or a card number): it is never kept in memory. Secrets go in the vault.");

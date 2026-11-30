@@ -20,7 +20,7 @@ import { emit } from "./bus.js";
 import { computerKind, runShell } from "./computer.js";
 import { emitInternal, INTERNAL_EVENTS, isInternalEvent, onInternalEvent, type InternalEvent } from "./internalevents.js";
 import { queueAutomationEvent } from "./outwebhooks.js";
-import { onRunEnded, routines, runs, type RoutineRecord } from "./routines.js";
+import { onRunEnded, routines, runs, type RoutineRecord } from "./routines.js"; import { runResult } from "./routinedelivery.js";
 import { flows, startReplay } from "./flows.js";
 import { audit, bots, clip, newId, now, rows, users, type BotRecord } from "./store.js";
 import { wt } from "./worki18n.js";
@@ -149,14 +149,15 @@ async function doAction(bot: BotRecord, mode: RoutineMode | TriggerAction, targe
 // ── Chained routines ─────────────────────────────────────────────────────────────────────────────────────────────
 /** Routines a trigger started: the end of that run is marked as caused by an automation (it feeds no trigger). */
 const triggerStarted = new Map<string, number>();
-onRunEnded((r, status) => {
+onRunEnded((r, status, note, runId) => {
   if (status === "skipped" || status === "running") return;
   const ok = status === "done" || status === "quiet";
   const n = triggerStarted.get(r.id) ?? 0;
   if (n) { if (n > 1) triggerStarted.set(r.id, n - 1); else triggerStarted.delete(r.id); }
   const owner = bots.byId(r.botId)?.userId;
   if (!owner) return;
-  emitInternal({ type: ok ? "routine.run_ok" : "routine.run_failed", userId: owner, botId: r.botId, subjectId: r.id, label: r.name, ...(n ? { cause: "trigger" as const } : {}) });
+  // The event carries the run's result (its full last words when known): « routine réussie → webhook » sends it on.
+  emitInternal({ type: ok ? "routine.run_ok" : "routine.run_failed", userId: owner, botId: r.botId, subjectId: r.id, label: r.name, data: { runId, result: clip(runResult(runId, note), 20_000) }, ...(n ? { cause: "trigger" as const } : {}) });
   // A chain is checked for loops when it is set (chainLoops), so this always ends.
   for (const next of q.all<{ routine_id: string; after_when: string }>("SELECT routine_id, after_when FROM routine_automation WHERE after_routine_id = ?", r.id)) {
     if (next.after_when !== "any" && !ok) continue;

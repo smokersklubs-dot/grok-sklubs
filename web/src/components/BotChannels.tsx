@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { MailPresetPicker } from "./MailPresetPicker"; import { presetById, presetFor, type MailPreset } from "../../../server/src/clientshared/mailpresets";
 import { api, enc, errText } from "../api";
 import { useT, type Key } from "../i18n";
 import { relTime } from "../lib/format";
 import type { Bot, BotChannels, ChannelContact, ContactChannel } from "../types";
 import { Icon } from "./Icon";
-import { ChannelGroups } from "./ChannelGroups";
+import { ChannelGroups } from "./ChannelGroups"; import { SlackTest } from "./SlackTest";
 import { ConfirmButton, CopyButton, ErrorNote, IconButton, Loading, Toggle } from "./ui";
 import "./BotChannels.css";
 
@@ -56,7 +57,7 @@ export function BotChannelsTab({ bot }: { bot: Bot }) {
           <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
           <Contacts contacts={view.contacts} act={act} />
           <ChannelGroups groups={view.groups ?? []} act={act} />
-          <SlackCard view={view} act={act} />
+          <SlackCard view={view} act={act} botId={bot.id} />
           <DiscordCard view={view} act={act} />
           <ImapCard view={view} act={act} />
         </>
@@ -215,7 +216,7 @@ function LinkCode({ code, hint }: { code: string; hint: string }) {
 
 /* ---------- Slack ---------- */
 
-function SlackCard({ view, act }: { view: BotChannels; act: Act }) {
+function SlackCard({ view, act, botId }: { view: BotChannels; act: Act; botId: string }) {
   const t = useT();
   const uid = useId();
   const s = view.slack;
@@ -251,6 +252,7 @@ function SlackCard({ view, act }: { view: BotChannels; act: Act }) {
           <State ok={s.linked && s.online}>{s.linked ? t(s.online ? "channels.slack.linked" : "channels.offline", { team: s.team ?? "" }) : t("channels.slack.waiting", { team: s.team ?? "" })}</State>
           {s.linkCode && <LinkCode code={s.linkCode} hint={t("channels.slack.linkHint", { bot: s.botUser ?? "" })} />}
           {s.error && <p className="small channels-error">{t("channels.lastError", { error: s.error })}</p>}
+          <SlackTest botId={botId} />
           <div className="row-end"><ConfirmButton className="btn btn-small btn-ghost-danger" label={t("channels.disconnect")} confirmLabel={t("channels.disconnectConfirm")} busyLabel={t("telegram.disconnecting")} onConfirm={async () => { await act("DELETE", "/channels/slack"); }} /></div>
         </>
       )}
@@ -318,6 +320,8 @@ function ImapCard({ view, act }: { view: BotChannels; act: Act }) {
   const [every, setEvery] = useState(String(m.everyMinutes));
   const [autoReply, setAutoReply] = useState(m.autoReply);
   const [busy, setBusy] = useState(false);
+  const [preset, setPreset] = useState(() => presetFor(m.username ?? "")?.id ?? ""); // platform item 3 (MailPresetPicker.tsx)
+  const pick = (p: MailPreset | null) => { setPreset(p?.id ?? ""); if (p) { setHost(p.imap.host); setPort(String(p.imap.port)); } };
   const save = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -349,6 +353,7 @@ function ImapCard({ view, act }: { view: BotChannels; act: Act }) {
         </>
       )}
       <form className="editor" onSubmit={save} autoComplete="off">
+        <MailPresetPicker value={preset} onPick={pick} />
         <div className="channels-grid">
           <div className="field">
             <label className="field-label" htmlFor={`${uid}h`}>{t("channels.imap.host")}</label>
@@ -362,7 +367,7 @@ function ImapCard({ view, act }: { view: BotChannels; act: Act }) {
         <div className="channels-grid">
           <div className="field">
             <label className="field-label" htmlFor={`${uid}u`}>{t("channels.imap.username")}</label>
-            <input id={`${uid}u`} className="input" value={username} maxLength={200} onChange={(e) => setUsername(e.target.value)} spellCheck={false} autoCapitalize="off" />
+            <input id={`${uid}u`} className="input" value={username} maxLength={200} onChange={(e) => { setUsername(e.target.value); const p = !host.trim() || presetById(preset) ? presetFor(e.target.value) : null; if (p && p.id !== preset) pick(p); }} spellCheck={false} autoCapitalize="off" />
           </div>
           <Secret id={`${uid}w`} label={t("channels.imap.password")} value={password} onChange={setPassword} placeholder={m.connected ? t("channels.imap.passwordKept") : ""} />
         </div>

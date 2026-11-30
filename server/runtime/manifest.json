@@ -1,0 +1,9 @@
+{
+  "mermaid@12.3.0": {
+    "file": "mermaid.min.js",
+    "integrity": "sha384-HHW54r639fK42Ip0coGF3mz8oSiGn0eEoWNTLs75X7H63pLSDBa0Tqs0RwGmLlXE",
+    "licence": "MIT",
+    "source": "https://registry.npmjs.org/mermaid/-/mermaid-12.3.0.tgz",
+    "sourceIntegrity": "sha512-4113TdXeLAsMruJ79OpFL5O8+LTFXhQqZ260rF3tgUmiNAtRm4Uume04I+65PRN6yZ69J4f8rVYWW8zRk65UYw=="
+  }
+}

@@ -17,8 +17,10 @@
 const { OPS, ERR, LIMITS, ProtocolError, validateArgs, parseBot } = require('./protocol');
 const { ConsentGate } = require('./consent');
 const G = require('./guard');
+const P = require('./relay-plus');
 const AX = require('./capabilities/accessibility');
 const { PhoneUsb } = require('./phone-usb');
+const { handleDeskExtra, retrySafe } = require('./desk-extra');
 
 const IDLE_SESSION_MS = 15 * 60_000;
 /**
@@ -37,7 +39,7 @@ const VIEW_KEEPALIVE_MS = 5_000;
  * @typedef {{
  *   askSession(p: { promptId: string, bot: Bot, reason: string, timeoutMs: number, holder?: Bot }): Promise<'once'|'always'|'all'|'refuse'|'expired'>,
  *   askCommand(p: { promptId: string, bot: Bot, command: string, cwd: string|null, timeoutMs: number, floor?: string, scripts?: { path: string, sha256: string, lines: string[], more: number, binary: boolean }[] }): Promise<{ decision: 'run'|'refuse'|'expired', alwaysForBot?: boolean }>,
- *   askGuard?(p: { promptId: string, bot: Bot, kind: 'terminal'|'shortcut'|'gpu'|'net'|'phone'|'phone_password', detail: string, timeoutMs: number }): Promise<'allow'|'refuse'|'expired'>,
+ *   askGuard?(p: { promptId: string, bot: Bot, kind: 'terminal'|'shortcut'|'gpu'|'net'|'phone'|'phone_password'|'close'|'clipboard', detail: string, timeoutMs: number }): Promise<'allow'|'refuse'|'expired'>,
  *   onPhones?(uses: { serial: string, model: string, botName: string, since: number }[]): void,
  *   cancelPrompt(promptId: string): void,
  *   onSession(session: Session|null): void,
@@ -111,6 +113,7 @@ class RelayCore {
     this.owner = G.parseOwnerGuard({});
     /** Apps the bot opened itself in this session (normalized names): it may close those. */
     this.opened = new Set();
+    /** relay-plus.js */ this.lastInputAt = 0; /** @type {any} */ this.before = null;
     /** The user allowed commands on this computer for this control session (asked with the first one). */
     this.commandsOk = false;
     /** Commands running in the background (dev servers…), by job id: stopped when the session ends. */
@@ -147,7 +150,8 @@ class RelayCore {
 
   /** @param {string} id @param {string} code @param {string} [message] @param {object} [extra] */
   fail(id, code, message = code, extra = {}) {
-    this.d.send({ type: 'res', id, ok: false, error: { code, message, ...extra } });
+    // 1.10: whether trying again is safe (nothing was done) — desk-extra.js retrySafe.
+    this.d.send({ type: 'res', id, ok: false, error: { code, message, retrySafe: retrySafe(code), ...extra } });
   }
 
   /** @param {string} name @param {object} [data] */
@@ -208,6 +212,7 @@ class RelayCore {
         this.d.log({ kind: 'refused', bot, op, why: refused.code, detail: refused.message });
         return this.fail(id, refused.code, refused.message);
       }
+      if (INPUT_OPS.has(op)) this.lastInputAt = this.now(); // relay-plus.js: the bot's own input is not the owner's
       switch (op) {
         case 'session.start': return await this.startSession(id, bot, args.reason);
         case 'session.end':
@@ -234,6 +239,15 @@ class RelayCore {
           if (this.view && (!args.viewId || args.viewId === this.view.id)) this.stopView('requested');
           return this.ok(id, {});
         case 'screen.capture': {
+          if (args.window) { // platform item 11: one window, never a refused or kept-out one
+            const a = typeof this.d.caps.activeWindow === 'function' ? await this.d.caps.activeWindow() : null;
+            if (!a || !a.title) return this.fail(id, ERR.FOREGROUND_UNKNOWN, 'cannot tell which window is in front');
+            const no = this.axRefusal(a);
+            if (no) return this.fail(id, no.code, no.message);
+            if (typeof this.d.caps.captureWindow !== 'function') return this.fail(id, ERR.UNSUPPORTED, 'single-window pictures are not offered here');
+            const w = await this.d.caps.captureWindow({ ...args, title: String(a.title) });
+            return this.ok(id, { ...w, data: w.data.toString('base64') });
+          }
           const r = await this.d.caps.capture(args);
           return this.ok(id, { ...r, data: r.data.toString('base64') });
         }
@@ -251,6 +265,8 @@ class RelayCore {
         case 'net.fetch': return await this.netFetch(id, bot, args);
         case 'android.devices': case 'android.screenshot': case 'android.ui': case 'android.tap': case 'android.swipe':
         case 'android.type': case 'android.key': case 'android.open': case 'android.release': return await this.android.handle(id, bot, op, args);
+        case 'window.move': case 'app.close': case 'clipboard.read': case 'clipboard.write': return await handleDeskExtra(this, id, bot, op, args);
+        case 'window.focus': if (args.id) return await handleDeskExtra(this, id, bot, op, args); return this.ok(id, (await this.d.caps.focusWindow(args)) || {});
         case 'app.open': {
           const result = await this.d.caps.openApp(args);
           this.opened.add(G.normApp(args.name));
@@ -329,6 +345,7 @@ class RelayCore {
     this.sessionIdValue = `s${t.toString(36)}${++this.sessionSeq}`;
     this.touch();
     this.d.ui.onSession(this.session);
+    void this.rememberBefore();
     this.d.log({ kind: 'session.started', bot, grant, ...(holder ? { from: holder } : {}) });
     this.event('session.started', { bot, grant, sessionId: this.sessionIdValue, ...(holder ? { from: holder } : {}) });
     return this.ok(id, { sessionId: this.sessionIdValue, grant, ...(holder ? { from: holder } : {}) });
@@ -399,6 +416,7 @@ class RelayCore {
 
   /** @param {string} reason @param {{ to?: Bot }} [extra] who takes over, for a hand-over */
   endSession(reason, extra = {}) {
+    if (this.session) void this.restoreAfter(); // relay-plus.js: the owner's window and clipboard come back
     this.stopView('session_ended');
     for (const ac of this.running.values()) ac.abort();
     this.running.clear();
@@ -630,11 +648,16 @@ class RelayCore {
       const front = this.axRefusal(a);
       if (front) return this.fail(id, front.code, front.message);
     }
+    /** @type {any} */
+    let res;
+    const typed = args.text;
     try {
-      await this.d.caps.axAct({ snap, el, action: args.action, text: args.text });
+      res = await this.d.caps.axAct({ snap, el, action: args.action, text: args.text });
     } finally { args.text = ''; }
-    this.d.log({ kind: 'ax.act', bot, op: 'ax.act', role: el.role, name: el.name.slice(0, 80), action: args.action, background: !!args.background });
-    return this.ok(id, { done: true, ref: el.ref, role: el.role, name: el.name, action: args.action, background: !!args.background });
+    // 1.10: the control read again right after the action: whether it took (accessibility.js tookOf).
+    const t = AX.tookOf(args.action, typed, el, res && res.after);
+    this.d.log({ kind: 'ax.act', bot, op: 'ax.act', role: el.role, name: el.name.slice(0, 80), action: args.action, background: !!args.background, took: t.took });
+    return this.ok(id, { done: true, ref: el.ref, role: el.role, name: el.name, action: args.action, background: !!args.background, took: t.took, ...(t.gone ? { gone: true } : {}), now: t.now });
   }
 
   // ───────────────────────── safety rules (guard.js) ─────────────────────────
@@ -644,13 +667,33 @@ class RelayCore {
     try { if (typeof this.d.caps.releaseAll === 'function') void Promise.resolve(this.d.caps.releaseAll()).catch(() => {}); } catch { /* nothing held */ }
   }
 
+  /** relay-plus.js: the window in front and the clipboard when the session starts (to put back after). */
+  async rememberBefore() {
+    this.before = { window: null, clipboard: null, botClipboard: null };
+    try { const a = typeof this.d.caps.activeWindow === 'function' ? await this.d.caps.activeWindow() : null; if (a && a.windowId && !G.deniedGroup(a)) this.before.window = a.windowId; } catch { /* none */ }
+    try { const c = typeof this.d.caps.clipboardRead === 'function' ? await this.d.caps.clipboardRead() : null; if (c && typeof c.text === 'string') this.before.clipboard = c.text; } catch { /* none */ }
+  }
+  /** The bot wrote to the clipboard (desk-extra.js): what it wrote, to know whether the owner changed it since. @param {string} text */
+  noteClipboardWrite(text) { if (this.before) this.before.botClipboard = text; }
+  async restoreAfter() {
+    const b = this.before; this.before = null;
+    if (!b) return;
+    try {
+      if (b.botClipboard !== null && b.clipboard !== null && typeof this.d.caps.clipboardRead === 'function') {
+        const now = await this.d.caps.clipboardRead();
+        if (now && now.text === b.botClipboard) await this.d.caps.clipboardWrite({ text: b.clipboard });
+      }
+    } catch { /* best effort */ }
+    try { if (b.window && typeof this.d.caps.focusWindow === 'function') await this.d.caps.focusWindow({ id: b.window }); } catch { /* best effort */ }
+  }
+
   /**
    * The local safety rules for one request. Returns null when it may go ahead, else the refusal.
    * @param {Bot} bot @param {string} op @param {Record<string, any>} args
    * @returns {Promise<{ code: string, message: string } | null>}
    */
   async guardCheck(bot, op, args) {
-    if (op === 'app.open' || op === 'window.focus') {
+    if (op === 'app.open' || (op === 'window.focus' && !args.id)) {
       const name = op === 'app.open' ? args.name : args.title;
       const group = G.deniedName(name);
       // A terminal window too: the bot runs commands with shell.run (each one asked), never keystrokes into a terminal.
@@ -660,13 +703,18 @@ class RelayCore {
       return null;
     }
     if (!INPUT_OPS.has(op) || typeof this.d.caps.activeWindow !== 'function') return null;
+    // Platform item 11 (relay-plus.js): the owner is using the mouse or keyboard — wait until they stop, else nothing.
+    if (typeof this.d.caps.idleMs === 'function' && !(await P.waitQuiet(() => this.d.caps.idleMs(), () => this.now() - this.lastInputAt, (ms) => new Promise((r) => setTimeout(r, ms)))))
+      return { code: ERR.BUSY, message: 'the owner is using the mouse or keyboard right now: nothing was done, try again in a moment' };
     // Re-read the window in front right before acting.
     const a = await this.d.caps.activeWindow();
     if (!a || !a.app) return { code: ERR.FOREGROUND_UNKNOWN, message: 'cannot tell which window is in front: nothing was done' };
     if (args.expect && !G.sameWindow(args.expect, a)) return { code: ERR.WINDOW_CHANGED, message: 'another window came to the front: nothing was done' };
     const group = G.deniedGroup(a);
-    if (group) return { code: ERR.BLOCKED_APP, message: `${group}: refused on this computer` };
+    if (group && !(group === 'files' && P.ownerAllows(a, this.owner.writeApps || []))) return { code: ERR.BLOCKED_APP, message: `${group}: refused on this computer` };
     if (G.keepOutHit(a, this.owner)) return { code: ERR.KEEP_OUT, message: 'the owner keeps this window out of reach' };
+    // The banner says which app the bot is acting in (renderer/banner.js).
+    if (typeof this.d.ui.onApp === 'function') this.d.ui.onApp(String(a.app).slice(0, 80));
     if (op === 'keyboard.type' || (op === 'keyboard.press' && !(NAV_KEYS.has(args.key) && !args.modifiers.some((/** @type {string} */ m) => m !== 'shift')))) {
       const risk = G.passwordRisk(a);
       if (risk) return { code: ERR.PASSWORD_FIELD, message: risk === 'password_field' ? 'a password field has the focus: the user types passwords themselves' : 'this looks like a sign-in window and the system cannot say whether a password field has focus' };
@@ -681,6 +729,9 @@ class RelayCore {
         }
       }
     }
+    // Platform item 11: browsers and code editors are read-only unless the owner allowed that app (relay-plus.js).
+    const ro = P.readOnlyVerdict(a, this.owner, op, args, NAV_KEYS);
+    if (ro) return { code: ERR.BLOCKED_APP, message: ro };
     return null;
   }
 
@@ -718,7 +769,7 @@ class RelayCore {
     return this.ok(id, await this.d.caps.netFetch(args));
   }
 
-  /** @param {Bot} bot @param {'terminal'|'shortcut'|'gpu'|'net'|'phone'|'phone_password'} kind @param {string} detail @returns {Promise<string>} */
+  /** @param {Bot} bot @param {'terminal'|'shortcut'|'gpu'|'net'|'phone'|'phone_password'|'close'|'clipboard'} kind @param {string} detail @returns {Promise<string>} */
   async askGuard(bot, kind, detail) {
     const ask = this.d.ui.askGuard;
     if (typeof ask !== 'function') return 'refuse';
@@ -817,6 +868,8 @@ function summarize(op, args) {
   if (op === 'shell.run' || op === 'shell.start') return { command: args.command.slice(0, 1000), timeoutMs: args.timeoutMs, cwd: args.cwd, scripts: (args.scripts || []).length };
   // A saved login: where and which field, never the text.
   if (op === 'vault.type') return { field: args.field, site: args.site, length: args.text.length };
+  // The clipboard (1.10): its length only.
+  if (op === 'clipboard.write') return { length: args.text.length };
   // A value filled by reference: its length only (it may be personal).
   if (op === 'ax.act') return { ref: args.ref, action: args.action, background: args.background, length: args.text.length };
   // A file written by a bot: where and how much, never its content.

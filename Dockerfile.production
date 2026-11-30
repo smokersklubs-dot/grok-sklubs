@@ -27,6 +27,8 @@ COPY --from=build /app/server/package.json server/
 COPY --from=build /app/server/dist server/dist
 # The built-in team templates (server/src/teamfile.ts) are read from server/templates, next to dist.
 COPY --from=build /app/server/templates server/templates
+# S3: the JavaScript libraries Sklubot serves to pages itself, instead of a CDN (server/src/runtimelibs.ts, manifest.json).
+COPY --from=build /app/server/runtime server/runtime
 COPY docker/desktop/install-craft.sh docker/desktop/install-craft.sh
 # L48: the seccomp profile the bots' computers are created with (Chromium's own sandbox), read by the server and by
 # its Docker proxy, which lets only this exact profile through (server/src/browsersandbox.ts, dockerproxy.ts).

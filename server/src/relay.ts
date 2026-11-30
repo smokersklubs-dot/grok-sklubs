@@ -87,7 +87,7 @@ export interface RelayBot { id: string; name: string }
 /** Protocol 1.2 (§13): the Android app says `device.kind: "phone"`; everything else is a computer. */
 export type DeviceKind = "computer" | "phone";
 const kindOf = (v: unknown): DeviceKind => (v === "phone" ? "phone" : "computer");
-export type RelayResult = { ok: true; result: Json } | { ok: false; code: string; message: string; retryAfterMs?: number };
+export type RelayResult = { ok: true; result: Json } | { ok: false; code: string; message: string; retryAfterMs?: number; /** 1.10: nothing was done, trying again is safe (agent/mywindows.ts retryLine). */ retrySafe?: boolean };
 interface Pending { op: string; bot: RelayBot; finish: (r: RelayResult) => void }
 /** `activeAt`: the last request of the bot holding the session, sent or answered (hand-over, agent/computerqueue.ts). */
 interface Session { botId: string; botName: string; grant: "once" | "always" | "test"; since: number; sessionId: string; activeAt?: number }
@@ -414,7 +414,7 @@ function onRes(conn: Conn, msg: Json) {
   const retry = num(e.retryAfterMs, 0, 24 * 3600_000);
   if (code === "locked" && !conn.locked) { conn.locked = true; announce(conn.userId); }
   if (code === "no_session" && conn.session?.botId === p.bot.id) setSession(conn, null);
-  p.finish({ ok: false, code, message: str(e.message, 500) || code, ...(retry !== null ? { retryAfterMs: retry } : {}) });
+  p.finish({ ok: false, code, message: str(e.message, 500) || code, ...(retry !== null ? { retryAfterMs: retry } : {}), ...(typeof e.retrySafe === "boolean" ? { retrySafe: e.retrySafe } : {}) });
 }
 
 // Protocol 1.7: "account" (« all my bots » on that computer) reads as "always" here; the chat line says which.

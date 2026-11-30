@@ -3,7 +3,7 @@
  * run track, the editor open with the preview of the next runs, the « Approuver toute la consigne » form; then the
  * models for routines, background tasks and other background work. `empty=1`: a routine that never ran and has no approval.
  */
-import { RoutineMore, WorkModels } from "../components/RoutineEditor";
+import { RoutineMore, WorkModels } from "../components/RoutineEditor"; import { NewWork } from "../components/NewWork";
 import { RoutineCalendarFeed, RoutineRunForm } from "../components/RoutineParams";
 import { RoutineHistory } from "../components/BotSettings";
 import { UsageChart } from "../components/UsageChart";
@@ -31,6 +31,7 @@ export function GalleryRoutines({ o, empty }: { o: FixtureOptions; empty: boolea
       <section className="gallery-section" aria-label="Routines">
         <h2>{fr ? "Routine : en cours, piste, modifier, approuver toute la consigne" : "Routine: running, track, edit, approve the whole instruction"}</h2>
         <div className="gallery-page is-auto">
+          <NewWork bot={fakeBot(o)} startOpen={!empty} startWhat={empty ? undefined : fr ? "Chaque lundi, fais le point sur mes ventes de la semaine" : "Every Monday, review my week's sales"} onDone={() => undefined} />
           <ul className="list"><li className="routine"><div className="list-row-text"><span className="list-row-title">{r.name}</span><span className="list-row-sub">{r.describe}</span></div><p className="routine-prompt">{r.prompt}</p><RoutineMore r={r} open onNote={() => undefined} onError={() => undefined} /></li></ul>
           <WorkModels bot={fakeBot(o)} />
         </div>

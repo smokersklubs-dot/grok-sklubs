@@ -1,5 +1,5 @@
 import { q } from "./db.js";
-import { setAudience } from "./bus.js";
+import { setAudience } from "./bus.js"; import { isPrivateMemberText, memberChatMode, memberEventView } from "./memberchats.js";
 import { config } from "./config.js";
 import { bots, newId, now, publicBot, randomToken, rows, sha256, users, type BotRecord } from "./store.js";
 import { ROLE_PERMISSIONS, WORKSPACE_ROLES, type ApprovalRule, type Bot, type BotShare, type MemberUsage, type SharedAccess, type Workspace, type WorkspaceAdmin, type WorkspaceAuditEntry, type WorkspaceInvite, type WorkspaceMember, type WorkspaceResource, type WorkspaceRole } from "./shared.js";
@@ -292,7 +292,7 @@ export function botAccess(userId: string, botId: string): BotAccess | null {
 }
 
 export function sharedAccessOf(a: BotAccess): SharedAccess {
-  return { workspaceId: a.share!.workspaceId, workspaceName: a.share!.workspaceName, ownerName: users.byId(a.bot.userId)?.name || "?", role: a.role!, canTalk: a.canTalk, canManage: a.canManage, canApprove: a.canApprove };
+  return { workspaceId: a.share!.workspaceId, workspaceName: a.share!.workspaceName, ownerName: users.byId(a.bot.userId)?.name || "?", role: a.role!, canTalk: a.canTalk, canManage: a.canManage, canApprove: a.canApprove, privateChats: memberChatMode(a.bot.id) === "private" };
 }
 
 /**
@@ -301,7 +301,7 @@ export function sharedAccessOf(a: BotAccess): SharedAccess {
  */
 export function sharedBotView(a: BotAccess): Bot {
   const b = publicBot(a.bot);
-  return { ...b, primary: false, telegram: null, fallbackModels: null, spendCheckpointUsd: null, pinned: false, sectionId: null, listHidden: false, nudges: { ...b.nudges, enabled: false }, sharing: null, access: sharedAccessOf(a), pause: b.pause ? { ...b.pause, sectionId: null } : null };
+  return { ...b, ...(memberChatMode(a.bot.id) === "private" ? { preview: "" } : {}), primary: false, telegram: null, fallbackModels: null, spendCheckpointUsd: null, pinned: false, sectionId: null, listHidden: false, nudges: { ...b.nudges, enabled: false }, sharing: null, access: sharedAccessOf(a), pause: b.pause ? { ...b.pause, sectionId: null } : null };
 }
 
 /** Every bot someone else shares with this user (through any of their workspaces). */
@@ -395,7 +395,7 @@ export function adminView(workspaceId: string, userId: string): WorkspaceAdmin {
 export function exportWorkspace(workspaceId: string, userId: string) {
   const { ws } = requireRole(workspaceId, userId, (p) => p.export);
   const view = adminView(ws.id, userId);
-  const messages = view.bots.flatMap((b) => q.all<{ generation: number; seq: number; body: string; created_at: number }>("SELECT generation, seq, body, created_at FROM rows WHERE bot_id = ? AND kind = 'message' AND json_extract(body, '$.origin.kind') = 'member'", b.id)
+  const messages = view.bots.filter((b) => !isPrivateMemberText(b.id, userId)).flatMap((b) => q.all<{ generation: number; seq: number; body: string; created_at: number }>("SELECT generation, seq, body, created_at FROM rows WHERE bot_id = ? AND kind = 'message' AND json_extract(body, '$.origin.kind') = 'member'", b.id)
     .map((r) => { const body = JSON.parse(r.body); return { botId: b.id, botName: b.name, at: r.created_at, memberId: body.origin.id, memberName: body.origin.name, text: body.text }; }));
   wsAudit(ws.id, userId, "export", "Workspace data exported");
   return { exportedAt: now(), workspace: view.workspace, members: view.members, invites: view.invites, bots: view.bots, resources: view.resources, usage: view.usage, audit: q.all<any>("SELECT * FROM workspace_audit WHERE workspace_id = ? ORDER BY id", ws.id), messages };
@@ -406,6 +406,7 @@ export const SHARED_SETTINGS = ["name", "label", "description", "instructions", 
 
 // Live events of a shared bot reach the people of its workspace, each seeing it as their role allows.
 setAudience(audienceOf, (userId, event) => {
+  if (event.type === "rows") return memberEventView(userId, event); // EQU07: only their own conversation (memberchats.ts)
   if (event.type !== "bot") return event;
   const a = botAccess(userId, event.bot.id);
   return a && !a.owner ? { type: "bot", bot: sharedBotView(a) } : null;

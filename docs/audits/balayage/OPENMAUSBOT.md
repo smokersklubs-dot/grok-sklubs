@@ -10,7 +10,7 @@ Chemins relatifs à `server/src/` sauf indication.
 
 | Repère dans l'audit | Ce que c'est (mots simples) | Ce qui existe déjà | Ce qui manque exactement | Utile pour un non-développeur ? | Taille |
 |---|---|---|---|---|---|
-| **P1** — À faire n° 5, écart 3.1 (hors tableau) | Tout nouveau bot « équilibré » par défaut (décision du 22/11) | Le formulaire « Nouveau bot » : `botdefaults.ts`, `routes.ts:633`, `web/src/components/Modals.tsx:34` | Le **premier bot du compte** (`routes.ts:345`, `publicsignup.ts:310`, `googlelogin.ts:322`, `emaillink.ts:144`) et un bot créé par un bot (`agent/tools-team.ts:231`) passent sans réglage : `store.ts:219` les met en « careful ». Les modèles d'équipe (`routes.ts:1373`) et le recrutement (`agent/recruit.ts:140`) écrivent « careful » exprès | oui | S |
+| **P1** — À faire n° 5, écart 3.1 (hors tableau) | Tout nouveau bot « équilibré » par défaut (décision du 22/11) | Le formulaire « Nouveau bot » : `botdefaults.ts`, `routes.ts:633`, `web/src/components/Modals.tsx:34` | Le **premier bot du compte** (`routes.ts:345`, `publicsignup.ts:310`, `googlelogin.ts:322`, `emaillink.ts:144`) et un bot créé par un bot (`agent/tools-team.ts:231`) passent sans réglage : `store.ts:219` les met en « careful ». Les modèles d'équipe (`routes.ts:1373`) et le recrutement (`agent/recruit.ts:140`) écrivent « careful » exprès | oui | S — **Fait (29/11)** : une seule source, `botdefaults.ts` ; premier bot (inscription, Google, lien e-mail) « équilibré » ; bot créé par un bot ou par le recruteur : jamais plus libre que lui, « équilibré » au plus, « prudent » après contenu extérieur ; fichiers et modèles restent « prudents » exprès ; test `server/test/bot-defaults.test.ts` |
 | Discussion — règles d'écriture communes | Les règles de ton données à tous les bots | `agent/conversationrules.ts` (regarder avant de demander, quand demander, dire ce qui n'est pas vérifié), `agent/prompt.ts:192-198` (ne pas raconter les outils) | La règle « une seule question à la fois » (présente seulement dans le style « Me contredire », `botstyle.ts`) | peu | S |
 | Discussion — plusieurs fils indépendants | Avoir plusieurs discussions avec le même bot | Liste des conversations, titre automatique, renommer, épingler, dossier, rouvrir (`convs.ts`, `web/src/components/Conversations.tsx`, test `comfort-wave7.test.ts`) ; fil sous un message, « Brancher » (`messageactionroutes.ts`) | Une seule conversation ouverte à la fois : il faut « Rouvrir » une ancienne, et seulement quand le bot est au repos. Pas de bouton « Nouveau fil » libre qui travaille en même temps que la discussion | oui | M |
 | Discussion — 👍 / 👎 = réponse | Répondre d'un pouce | 👍 / 👎 sur une carte d'accord dans la boîte « À toi » (`inboxroutes.ts`, `web/src/components/InboxView.tsx`) ; réaction notée pour le bot (`routes.ts:779`) | Un 👍 sur un message du bot ne le relance pas : il le lit seulement à son prochain tour | oui | S |
@@ -107,6 +107,7 @@ Aucune des 135 lignes relues n'est écartée. Rappel des lignes « NON REPRIS »
 - Accords et sécurité : carte sans expiration, message tapé qui n'annule rien → `agent/approval-wait.ts` (`core-reliability.test.ts`, `core-engine.test.ts`) ; niveau hérité par les assistants → `agent/bgtasks.ts:72`, `agent/team.ts:138` ; secret déjà enregistré → `vault_list`, `secret_use` (`agent/tools.ts:410`) ; 1Password / Bitwarden → `vaultlive.ts`.
 - Fiabilité : secours vérifié → `agent/backupmodels.ts` ; session reconstruite → `agent/session-rebuild.ts`, `agent/engine-failure.ts` ; reprise bornée par le progrès → `agent/autocontinue.ts`, `agent/timeoutresume.ts` ; accords gardés au redémarrage → table `parked_approvals` ; erreur non attrapée → `agent/crashguard.ts` ; faute du serveur → `agent/failures.ts:91` ; cache → `llm/cachelayout.ts` ; verrou « un seul serveur » → `datalock.ts` (`data-lock.test.ts`).
 - Réglages et accueil : premier bot installateur → `setup_status`, `guide_show` (`guide-plan-warmup.test.ts`) ; boîte « À toi » → `inboxroutes.ts`, `InboxView.tsx` ; petit modèle d'aide → `agent/roomrouting.ts:136`, `agent/sidemodel.ts`.
+- 29/11 chat et interface — 👍 / 👎 = réponse : un 👍 sur le dernier message du bot qui propose quelque chose le relance (« oui, vas-y »), jamais une approbation (`server/src/agent/thumbsgo.ts`) ; mode Simple / Avancé pour toute l'interface (`web/src/lib/simplemode.ts`) ; diagnostic qui répare : « Corriger » du Docteur (`server/src/doctorfix.ts`). Tests : `server/test/chat-interface.test.ts`, `web/scripts/simplemode.test.mjs`.
 
 ## 4. Doutes
 
@@ -119,3 +120,10 @@ Aucune des 135 lignes relues n'est écartée. Rappel des lignes « NON REPRIS »
 - Santé des comptes intégrés (Google, Microsoft, Slack) : seul `connectorhealth.ts` (applis MCP) a été relu.
 - « Une seule exécution orpheline », « abandon après 1 h », « taille de la liste Toujours » : cherchés par mots, peut-être présents sous un autre nom.
 - Applis mobile et de bureau : fichiers repérés, code peu relu.
+
+## Fait depuis ce balayage (29/11/2026, comportement et médias)
+
+- Deuxième avis → `agent/secondopinion.ts` (test `model-extras.test.ts`).
+- @nom porté par deux membres : refusé à la création, personne réveillé sinon → `agent/roommentions.ts` ; consommation par groupe → `roomusage.ts`, `RoomUsage.tsx`.
+- Raccrocher après un long silence (avertissement avant) et quand le son n'arrive jamais → `voice/callwatch.ts` (test `voice-callwatch.test.ts`).
+- Images à modifier (masque, références) → `imageedit.ts`, outil `image_edit` (test `media-edit.test.ts`).

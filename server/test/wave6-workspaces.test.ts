@@ -154,6 +154,9 @@ test("a bot shared to a list: only the people on it (and admins) see it; viewers
 test("a member's words never authorise the owner's bot; the owner's do; the approval goes to the owner (admins only by rule)", async () => {
   const events: ServerEvent[] = [];
   const off = subscribe(bob.id, (e) => events.push(e));
+  // EQU07 (memberchats.ts): conversations are private per person by default; this flow reads the bot's one conversation,
+  // the owner's explicit choice (member-private-chats.test.ts covers the private mode).
+  assert.equal((await call("PUT", `/bots/${bot.id}/member-chats`, { mode: "shared" })).status, 200);
   // Alice asks herself: grounded in her words, it runs without a card (trusted bot, quote found).
   await call("POST", `/bots/${bot.id}/messages`, { text: 'mets à jour mon entreprise call profile_update {"company":"Acme","user_quote":"mets à jour mon entreprise"}' });
   await until(async () => { const l = (await call("GET", "/bots")).json.live[bot.id]; return !l?.running && !l?.awaiting && (await call("GET", `/bots/${bot.id}/rows`)).json.rows.some((r: Row) => r.body.kind === "step" && r.body.tool === "profile_update"); }, "alice's step");

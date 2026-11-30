@@ -19,6 +19,8 @@
 .view-tick { fill: var(--text-2); font-size: 10px; font-family: var(--font); }
 .view-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--text-2); margin-top: 4px; }
 .view-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.view-source { margin: 4px 0 0; font-size: 12px; overflow-wrap: anywhere; }
+.view-source-memory { color: var(--text-2); font-style: italic; }
 .view-progress-top { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--text-2); flex-wrap: wrap; }
 .view-progress-bar { height: 8px; margin-top: 5px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
 .view-progress-bar span { display: block; height: 100%; background: var(--brand); border-radius: inherit; }

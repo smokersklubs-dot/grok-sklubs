@@ -32,3 +32,9 @@
 .chat-layouts-row { display: flex; gap: 6px; }
 .chat-layouts-row .input { flex: 1; min-width: 0; }
 .chat-layouts-item .btn, .chat-layouts-row .btn { min-height: 36px; }
+/* A second conversation of the same bot (ParallelChat.tsx). */
+.parallel-title { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.parallel-chat .parallel-body { height: 100%; overflow-y: auto; margin: 0; padding: 8px 12px; }
+.parallel-chat .thread-parent { margin: 0; }
+.parallel-empty { padding: 16px; }
+.parallel-input { resize: none; min-height: 40px; max-height: 160px; }

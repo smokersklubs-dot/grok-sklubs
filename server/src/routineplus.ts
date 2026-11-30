@@ -200,14 +200,21 @@ export function lateLine(dueAt: number, startedAt: number, missed: number, timez
 }
 
 // ── Live activity (item 8) ──────────────────────────────────────────────────────────────────────────────────────────
-export interface RoutineLive { routineId: string; running: boolean; steps: number; caption: string | null; activity: string | null; since: number | null; awaiting: string | null }
+export interface RoutineLive { routineId: string; running: boolean; steps: number; caption: string | null; activity: string | null; since: number | null; awaiting: string | null; /** nod row 43: the run's own thread, so « attend » opens its waiting card */ thread: number | null }
+/** The thread of a routine's latest run (the message it hangs on, routinethread.ts), or null (a run in the main chat). */
+function runThread(botId: string, routineId: string): number | null {
+  const run = q.get<{ id: string }>("SELECT id FROM routine_runs WHERE routine_id = ? AND status = 'running' ORDER BY at DESC LIMIT 1", routineId);
+  if (!run) return null;
+  const row = q.get<{ seq: number }>("SELECT r.seq FROM rows r JOIN bots b ON b.id = r.bot_id AND b.generation = r.generation WHERE r.bot_id = ? AND COALESCE(r.thread, 0) = 0 AND r.kind = 'message' AND json_valid(r.body) AND json_extract(r.body, '$.origin.id') = ? ORDER BY r.seq DESC LIMIT 1", botId, run.id);
+  return row?.seq ?? null;
+}
 /** What each running routine of a bot is doing now: the bot's live state while one of its runs is under way. */
 export function liveRoutines(botId: string): RoutineLive[] {
   const live = getLive(botId);
   return routines.forBot(botId).filter((r) => r.running).map((r) => ({
     routineId: r.id, running: live.running, steps: live.steps ?? 0, caption: live.caption ?? null,
     activity: live.activity ? `${live.activity.kind}${live.activity.detail ? `: ${live.activity.detail}` : ""}` : null,
-    since: live.startedAt, awaiting: live.awaiting?.reason ?? null,
+    since: live.startedAt, awaiting: live.awaiting?.reason ?? null, thread: runThread(botId, r.id),
   }));
 }
 

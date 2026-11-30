@@ -39,6 +39,9 @@ const EXTERNAL_ROOTS = ['/volumes/', '/media/', '/mnt/', '/run/media/'];
 const lower = (/** @type {string} */ p) => p.replace(/\\/g, '/').toLowerCase();
 
 /** Whether a name is hidden or looks like it holds secrets. @param {string} name */
+/** Platform item 11: pictures and PDFs fs.read may return whole (with `media: true`). */
+const MEDIA_MIME = Object.freeze({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', pdf: 'application/pdf' });
+const MEDIA_MAX_BYTES = 3 * 1024 * 1024;
 function refusedName(name) {
   return name.startsWith('.') || SECRET_NAMES.some((r) => r.test(name.toLowerCase()));
 }
@@ -133,12 +136,18 @@ function createFileCaps(deps) {
       entries.sort((x, y) => (x.dir === y.dir ? x.name.localeCompare(y.name) : x.dir ? -1 : 1));
       return { entries, truncated };
     },
-    /** @param {{ root: string, path: string, maxBytes: number }} a */
+    /** @param {{ root: string, path: string, maxBytes: number, media?: boolean }} a */
     async fsRead(a) {
       const { full } = resolve(a.root, a.path);
       let st;
       try { st = fs.statSync(full); } catch { throw new FileError(ERR.NOT_FOUND, 'no such file'); }
       if (!st.isFile()) throw new FileError(ERR.NOT_FOUND, 'not a file');
+      // Platform item 11: a picture or a PDF, whole, as base64 (MEDIA_MAX_BYTES: under the relay's 5 MB message limit).
+      const mime = MEDIA_MIME[path.extname(full).slice(1).toLowerCase()];
+      if (a.media && mime) {
+        if (st.size > MEDIA_MAX_BYTES) throw new FileError(ERR.TOO_LARGE, `too large (${Math.round(MEDIA_MAX_BYTES / 1024 / 1024)} MB at most for a picture or a PDF)`);
+        return { media: { mime, data: fs.readFileSync(full).toString('base64') }, size: st.size, truncated: false };
+      }
       const max = Math.min(a.maxBytes || LIMITS.DEFAULT_READ_BYTES, LIMITS.MAX_READ_BYTES);
       const fd = fs.openSync(full, 'r');
       try {

@@ -160,6 +160,9 @@ export async function reachWebSearch(bot: BotRecord, query: string, signal?: Abo
 export const reachChannelSearch = (bot: BotRecord, channel: string, query: string, limit: number, signal?: AbortSignal) =>
   run(bot, [channel, "search", query.replace(/^-+/, "").slice(0, 400), "--limit", String(limit)], 90, signal);
 
+/** One address read with Agent Reach (read-only), as its envelope: the deep research reads Reddit threads with it (researchcommunity.ts). */
+export const reachRead = (bot: BotRecord, url: string, signal?: AbortSignal) => run(bot, ["read", url], 150, signal);
+
 /** YouTube subtitles through Agent Reach, for the transcription chain. */
 export async function reachSubtitles(bot: BotRecord, target: string, lang: string | undefined, signal?: AbortSignal): Promise<{ text: string; blocked?: boolean }> {
   const env = await run(bot, ["youtube", "subtitle", target, ...(lang ? ["--lang", lang] : [])], 120, signal);

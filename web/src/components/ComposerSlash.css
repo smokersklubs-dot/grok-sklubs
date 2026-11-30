@@ -9,3 +9,7 @@
 .pc-text { min-height: 40px; resize: vertical; }
 .pc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 @media (max-width: 560px) { .pc-row { grid-template-columns: 1fr auto; } .pc-text { grid-column: 1 / -1; grid-row: 2; } }
+/* Built-in « / » commands (lib/slashbuiltins.ts) under the owner's own; the kept draft's line (lib/draftkeep.ts). */
+.slash-builtin-head { border-top: 1px solid var(--border); }
+.draft-kept { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 4px 10px; font-size: 13px; color: var(--text-2); }
+.draft-kept > span { flex: 1 1 auto; min-width: 0; }

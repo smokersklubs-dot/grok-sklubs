@@ -1,5 +1,7 @@
 # Protocole Sklubot Relais — version 1 (révision 1.2)
 
+> **Révision 1.10 (compatible, 29/11/2026)** : `window.focus` par `id` (celui de `window.list`, le titre en secours), `window.move`, `app.close` (demandé sur l'ordinateur), `clipboard.read` / `clipboard.write` (demandés sur l'ordinateur **à chaque fois**), `display` sur `mouse.click` (un écran secondaire), `ax.act` dit si l'action a pris (`took`, `now`, `gone`), et chaque erreur porte `retrySafe` (rien n'a été fait : réessayer est sans risque). Sur Mac, les options et le texte des scripts d'accessibilité passent par l'entrée standard, plus jamais dans les arguments (§21). `hello.protocol` vaut `"1.10"`.
+
 > **Révision 1.9 (compatible, 25/11/2026)** : `android.*` — un **téléphone Android branché en USB** sur cet ordinateur, piloté avec `adb` (§20). Annoncé dans `capabilities` ; un serveur plus ancien ne l'envoie jamais, un Relais plus ancien répond `unknown_op`. `hello.protocol` vaut `"1.9"`.
 
 > **Révision 1.8 (compatible, 25/11/2026)** : `net.fetch` — une demande web d'un bot du propriétaire part de la connexion de cet ordinateur (« sortir par la maison », §19). Annoncée dans `capabilities` ; un serveur plus ancien ne l'envoie jamais, un Relais plus ancien répond `unknown_op` (Sklubot dit alors « mets Sklubot à jour »). `hello.v` reste `1`, `hello.protocol` vaut `"1.8"`.
@@ -134,7 +136,7 @@ Coordonnées logiques de l'**écran principal** (points/DIP), origine en haut à
 | `session.start` | non | `{ reason?: string ≤ 300 }` | `{ sessionId, grant: "once" \| "always" \| "account" \| "test", already?, from? }` (`account`, `from` : révision 1.7, §18) |
 | `session.end` | non | `{ reason?: "handover" }` (1.7, ignoré avant) | `{}` |
 | `screen.info` | non | `{}` | `{ width, height, scaleFactor, displayId, displays, platform, session }` (`session` : `x11`/`wayland` sous Linux) |
-| `screen.capture` | oui | `{ format?: "jpeg"\|"png" (jpeg), maxWidth?: 64–2560 (1280), quality?: 10–95 (70) }` | `{ format, width, height, screenWidth, screenHeight, data: base64 }` |
+| `screen.capture` | oui | `{ format?: "jpeg"\|"png" (jpeg), maxWidth?: 64–2560 (1280), quality?: 10–95 (70), window?: true }` — `window: true` (29/11) : seulement la fenêtre au premier plan, refusée si son appli est refusée ou hors de portée | `{ format, width, height, screenWidth, screenHeight, data: base64 }` (avec `window` : `{ format, width, height, data, window }`) |
 | `view.start` | oui | `{ maxFps?: 1–5 (3), maxWidth?: 64–1600 (1280), quality?: 10–90 (60) }` | `{ viewId, maxFps }` |
 | `view.stop` | non | `{ viewId? }` | `{}` |
 | `mouse.move` | oui | `{ x, y }` | `{}` |
@@ -296,7 +298,7 @@ Le Relais peut donner accès à des **dossiers que l'utilisateur a choisis lui-m
 |---|---|---|---|
 | `fs.roots` | non | `{}` | `{ roots: [{ id, name, path, write }] }` (`path` affiché avec `~`) |
 | `fs.list` | non | `{ root, path? }` | `{ entries: [{ name, dir, size, modifiedAt }], truncated }` (500 entrées max) |
-| `fs.read` | non | `{ root, path, maxBytes?: 1–262144 (65536) }` | `{ text, size, truncated }` |
+| `fs.read` | non | `{ root, path, maxBytes?: 1–262144 (65536), media?: true }` — `media` (29/11) : une image (png, jpg, gif, webp) ou un PDF entier, 3 Mo au plus | `{ text, size, truncated }` ou `{ media: { mime, data: base64 }, size, truncated: false }` |
 | `fs.write` | non | `{ root, path, text (≤ 200 Kio), mode?: "create" \| "replace" ("create") }` | `{ written, previous: "trashed" \| null }` |
 | `fs.trash` | non | `{ root, path }` | `{ trashed: true }` |
 
@@ -366,7 +368,7 @@ Un Relais 1.3 annonce `window.active`, `script.peek` et `guard.set` dans `capabi
 |---|---|---|---|
 | `window.active` | oui | `{}` | `{ active: { app, bundle?, pid?, windowId?, title, passwordField: true \| false \| null } \| null }` |
 | `script.peek` | oui | `{ path ≤ 1024, cwd? }` — lit, n'exécute jamais | `{ sha256, size, lines: [≤ 40 lignes de ≤ 200 car.], more, binary }` |
-| `guard.set` | non | `{ keepApps: [≤ 50], keepFolders: [≤ 50], terminal: bool }` — envoyé par le serveur à chaque connexion et à chaque changement (bot `sklubot`) ; n'ajoute que des refus | `{ keepApps, keepFolders, terminal }` (nombres) |
+| `guard.set` | non | `{ keepApps: [≤ 50], keepFolders: [≤ 50], writeApps: [≤ 50], terminal: bool }` (`writeApps`, 29/11 : navigateurs, éditeurs de code et gestionnaires de fichiers où le bot peut agir ; sinon lecture seule ou refus, `companion/src/main/relay-plus.js`) — envoyé par le serveur à chaque connexion et à chaque changement (bot `sklubot`) ; n'ajoute que des refus | `{ keepApps, keepFolders, terminal }` (nombres) |
 
 Nouveaux arguments : `expect: { app, pid?, windowId? }` sur `mouse.move/click/drag/scroll` et `keyboard.type/press`
 (la fenêtre vue par le serveur ; le Relais refuse si une autre est devant) ; `force: bool` sur `keyboard.press`
@@ -631,3 +633,36 @@ jamais dans la carte, la discussion, les étapes ou le journal. Réglages → Or
 qui répond avec le code du Relais et le faux `adb`).
 **Non vérifié** avec un vrai téléphone ni un vrai `adb` : les formats de sortie (`adb devices -l`, `uiautomator dump`,
 `dumpsys window`) viennent de la documentation et sont joués par un faux programme.
+
+## 21. Fenêtres, presse-papiers, écran secondaire (révision 1.10, 29/11/2026)
+
+Balayage d'agent-desktop (`docs/audits/balayage/AGENT-DESKTOP.md`). Code : `companion/src/main/desk-extra.js` (règles),
+`capabilities/windows-extra.js` (système), `capabilities/accessibility.js` (relecture), côté serveur
+`server/src/agent/mywindows.ts`.
+
+| Opération | Arguments | Règles du Relais |
+|---|---|---|
+| `window.focus` | `id` (`window:<n>:<n>`) et/ou `title` | Avec `id` : la fenêtre doit être dans `window.list` maintenant ; son titre passe par les refus et « garder à l'écart ». Windows : `SetForegroundWindow` ; Linux : `wmctrl -i -a` ; macOS : par le titre (dit dans `note`) |
+| `window.move` | `id` ou `title`, `x`+`y` et/ou `width`+`height` (100 à 10 000) | Mêmes règles. Windows : `MoveWindow` ; Linux : `wmctrl -i -r … -e` ; macOS : `position` / `size` de System Events |
+| `app.close` | `name` | Applis refusées et « garder à l'écart » jamais fermées ; question sur l'ordinateur (`close`) sauf pour une appli ouverte par le bot dans la session. Demande polie (comme Quitter) : l'appli peut demander d'enregistrer |
+| `clipboard.read` | — | Question sur l'ordinateur à chaque fois (`clipboard`) ; 20 000 caractères au plus |
+| `clipboard.write` | `text` | Question à chaque fois, qui montre le début du texte ; le journal ne garde que la longueur |
+| `mouse.click` | `display` (0 = principal, 1… = les autres de gauche à droite) | Coordonnées de cet écran-là ; fenêtre de devant relue comme pour tout clic |
+
+`ax.act` répond aussi `took` (`true`, `false` ou `null` quand on ne peut pas savoir, par exemple un appui), `now`
+(valeur relue, focus, sélection, ouvert ; jamais la valeur d'un champ sécurisé) et `gone` (le contrôle a disparu).
+Toute erreur porte `retrySafe` : `true` pour un code où rien n'a été fait (refus, référence périmée, fenêtre changée…),
+`false` pour `internal` (peut-être fait à moitié). Le serveur le dit au bot (« regarde avant de recommencer »).
+
+**S1 (sécurité)** : sur Mac, `osascript` reçoit ses options (et le texte de `set_value`) sur l'entrée standard, lue par
+le pont Objective-C de JXA (`NSFileHandle.fileHandleWithStandardInput`) : le texte n'apparaît plus dans la liste des
+processus (`ps`). Test : `companion/test/unit/desk-extra.test.js`. **Non lancé sur un vrai Mac ni un vrai PC Windows.**
+
+
+## Plateforme (29/11/2026) : ce que le Relais décide en plus (`companion/src/main/relay-plus.js`)
+
+- **Lecture seule par défaut** pour les navigateurs et les éditeurs de code : captures, arbre d'accessibilité, défilement et touches de déplacement sans modificateur passent ; un clic, un glisser, une frappe ou un raccourci répondent `blocked_app` (« read_only: … »), sauf si l'appli est dans `writeApps`. Le remplissage du coffre (`vault.type`) n'est pas concerné (ses propres contrôles).
+- **Gestionnaires de fichiers refusés** (groupe `files` de `DENIED_APPS`, le même dans `server/src/relayguard.ts`) ; `writeApps` lève ce refus pour l'appli nommée.
+- **Le propriétaire tape** : avant un clic ou une touche, le Relais attend 1,5 s sans souris ni clavier du propriétaire (temps d'inactivité du système, `powerMonitor.getSystemIdleTime()`, moins la dernière action du bot), 8 s au plus, sinon `busy`, rien fait.
+- **Fin de session** : la fenêtre qui était devant revient au premier plan, et le presse-papiers est remis s'il contient encore ce que le bot y avait écrit.
+- **Bandeau** : « Sklubot contrôle ton ordinateur (Léa) — dans Firefox ».

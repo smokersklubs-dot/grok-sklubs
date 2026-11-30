@@ -7,6 +7,7 @@ import { checkKeyCredit, checkOpenRouterCredit, creditAlertView, creditKindOf, s
 import { PresetError, projectPreset, setProjectPreset } from "./projectpresets.js";
 import { fail } from "./routeinput.js";
 import { sections, type UserRecord } from "./store.js";
+import { registerMonServiceRoutes } from "./monserviceroutes.js";
 import { placeReminderCall, reminderView, ReminderError, removeReminderSettings, saveReminderSettings } from "./voice/remindercall.js";
 
 /**
@@ -19,6 +20,7 @@ import { placeReminderCall, reminderView, ReminderError, removeReminderSettings,
  * L154 reminder calls to the owner's own phone (voice/remindercall.ts):
  *   GET /reminder-call · PUT /reminder-call { accountSid, username?, secret?, from, to, enabled? } · DELETE /reminder-call
  *   POST /reminder-call/test   rings the owner's number now (the owner pressed « Essayer »)
+ * « Mon service » (GET/PUT/DELETE /monservice, POST /monservice/test, /monservice/models): monserviceroutes.ts.
  * The conversation's own reasoning level goes through PATCH /bots/:id/conversations/:gen { effort } (chatcomfortroutes.ts).
  */
 type E = { Variables: { user: UserRecord } };
@@ -68,4 +70,5 @@ export function registerModelPlusRoutes(api: Hono<E>) {
     const r = await checkOpenRouterCredit(u.id);
     return c.json({ ...creditAlertView(u.id), alerted: r.alerted });
   });
+  registerMonServiceRoutes(api); // « Mon service » (monserviceroutes.ts)
 }

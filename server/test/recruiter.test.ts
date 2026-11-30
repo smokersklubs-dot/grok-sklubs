@@ -5,7 +5,7 @@ import path from "node:path";
 import { test } from "node:test";
 
 // « Bot recruteur » (agent/recruit.ts): the main bot proposes ONE new specialist on a card, which is the approval;
-// « Créer » sets it up (careful, skills, paused routines, its section) and hands it the request, whose answer comes back
+// « Créer » sets it up (balanced at most, never freer than the main bot; skills, paused routines, its section) and hands it the request, whose answer comes back
 // to the main bot; « Non merci » leaves nothing; the limits hold; only the main bot proposes; no account sees another's.
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-recruit-"));
 process.env.SESSION_SECRET = "test-secret-test-secret-test-secret";
@@ -138,13 +138,13 @@ test("proposal card: name, role, why, instructions, known Bibliothèque skills, 
   await idle(primary.id);
 });
 
-test("« Créer »: the bot exists (careful, same brain, primary's section), skills added, routines paused, task handed, follow-up", async () => {
+test("« Créer »: the bot exists (balanced like its balanced maker, same brain, primary's section), skills added, routines paused, task handed, follow-up", async () => {
   const row = recruitRows(await rowsOf(primary.id))[0];
   const r = await call("POST", `/bots/${primary.id}/cards/${row.seq}/recruit`, { action: "create", name: "Lina", role: "Comptabilité", instructions: "Range les factures (modifié)." });
   assert.equal(r.status, 200, r.text);
   const lina = bots.byName(userId, "Lina")!;
   assert.ok(lina);
-  assert.equal(lina.autonomy, "careful");
+  assert.equal(lina.autonomy, "balanced", "never freer than the main bot, balanced at most (botdefaults.ts childBotAutonomy)");
   assert.equal(lina.model, "script:script-1");
   assert.equal(lina.instructions, "Range les factures (modifié).");
   assert.equal(lina.sectionId, bots.byId(primary.id)!.sectionId);

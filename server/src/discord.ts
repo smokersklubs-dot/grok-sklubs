@@ -43,6 +43,8 @@ import { storeBytes } from "./computer.js";
 import { commandAnswer, privateApproval } from "./telegram.js";
 import { audit, bots, users, type BotRecord } from "./store.js";
 import type { Attachment } from "./shared.js";
+import { markdownImages } from "./chatformat.js"; import { DISCORD_SIGNS, stopAllWork, trackWork, type WorkState } from "./channelstatus.js";
+import { failedSend, registerResender } from "./channelresend.js"; import { phonesWanted } from "./routinedelivery.js";
 
 interface Secret { token: string }
 interface Info { botUserId: string; botUser: string; appId: string; ownerId: string | null; ownerDm: string | null; linkCode: string | null; error: string | null }
@@ -83,15 +85,39 @@ const load = (botId: string) => channelStore.get<Secret, Info>(botId, "discord")
 const patch = (botId: string, change: (i: Info) => Info) => channelStore.patch<Info>(botId, "discord", change);
 
 // ── Sending ──────────────────────────────────────────────────────────────────────────────────────────────────────
-async function post(token: string, channel: string, text: string, components?: unknown[], replyTo?: string): Promise<string | null> {
+/**
+ * Sends a reply (Discord reads Markdown itself), split under 2,000 characters; images written in Markdown go as embeds
+ * (embed.image.url, https://discord.com/developers/docs/resources/message#embed-object-embed-image-structure, at most 10
+ * per message). With `botId`, the parts that could not go out are kept with « Renvoyer » (channelresend.ts).
+ */
+async function post(token: string, channel: string, text: string, components?: unknown[], replyTo?: string, botId?: string): Promise<string | null> {
   let last: string | null = null;
-  const parts = splitMessage(text, MAX_TEXT);
+  const { text: words, images } = markdownImages(text);
+  const parts = splitMessage(words, MAX_TEXT);
+  if (!parts.length && images.length) parts.push("");
   for (const [i, part] of parts.entries()) {
-    const extra = { ...(components && i === parts.length - 1 ? { components } : {}), ...(replyTo && i === 0 ? { message_reference: { message_id: replyTo, fail_if_not_exists: false } } : {}) };
+    const lastOne = i === parts.length - 1;
+    const extra = { ...(components && lastOne ? { components } : {}), ...(images.length && lastOne ? { embeds: images.slice(0, 10).map((im) => ({ ...(im.alt ? { title: im.alt.slice(0, 256) } : {}), image: { url: im.url } })) } : {}), ...(replyTo && i === 0 ? { message_reference: { message_id: replyTo, fail_if_not_exists: false } } : {}) };
     const m = await rest<{ id?: string }>(token, "POST", `/channels/${encodeURIComponent(channel)}/messages`, { content: part, allowed_mentions: { parse: [] }, ...extra }).catch((err) => { console.error("[discord send]", (err as Error).message); return null; });
+    if (!m) { const bot = botId ? bots.byId(botId) : null; if (bot) failedSend(bot, "discord", { chat: channel }, parts.slice(i).join("\n\n")); return last; }
     last = m?.id ?? last;
   }
   return last;
+}
+
+/** Sets one status sign on a message, removing the previous one this bot put there (channelstatus.ts). */
+function signOn(token: string, channel: string, messageId: string): (st: WorkState) => void {
+  let prev: string | null = null;
+  const path = (e: string) => `/channels/${encodeURIComponent(channel)}/messages/${encodeURIComponent(messageId)}/reactions/${encodeURIComponent(e)}/@me`;
+  return (st) => {
+    const e = DISCORD_SIGNS[st];
+    const old = prev;
+    prev = e;
+    void (async () => {
+      if (old && old !== e) await rest(token, "DELETE", path(old)).catch(() => {});
+      await rest(token, "PUT", path(e)).catch(() => {});
+    })();
+  };
 }
 
 async function upload(token: string, channel: string, a: Pick<Attachment, "name" | "mime">, bytes: Buffer): Promise<boolean> {
@@ -106,7 +132,7 @@ async function upload(token: string, channel: string, a: Pick<Attachment, "name"
 function sinkTo(botId: string, channel: string): Sink | null {
   const s = load(botId);
   if (!s) return null;
-  return { text: async (t) => { await post(s.secret.token, channel, t); }, file: (a, bytes) => upload(s.secret.token, channel, a, bytes) };
+  return { text: async (t) => { await post(s.secret.token, channel, t, undefined, undefined, botId); }, file: (a, bytes) => upload(s.secret.token, channel, a, bytes) };
 }
 
 async function ownerDm(botId: string): Promise<string | null> {
@@ -198,7 +224,7 @@ export async function handleMessage(botId: string, m: MessageCreate) {
     return;
   }
   const cmd = /^[!/]([\p{L}]+)\s*$/u.exec(text)?.[1]?.toLowerCase();
-  if (cmd && COMMANDS[cmd]) { await reply(commandAnswer(bot, COMMANDS[cmd])); audit(bot.userId, "channel", `${bot.name}: Discord !${cmd}`, bot.id); return; }
+  if (cmd && COMMANDS[cmd]) { if (COMMANDS[cmd] === "stop") stopAllWork(bot.id); await reply(commandAnswer(bot, COMMANDS[cmd])); audit(bot.userId, "channel", `${bot.name}: Discord !${cmd}`, bot.id); return; }
   const attachments: Attachment[] = [];
   for (const f of m.attachments ?? []) {
     try {
@@ -214,6 +240,7 @@ export async function handleMessage(botId: string, m: MessageCreate) {
   if (!sink) return;
   if (s.info.ownerDm !== m.channel_id) patch(botId, (i) => ({ ...i, ownerDm: m.channel_id }));
   const out = ownerMessage(bot, "discord", text, attachments, sink);
+  if (out.seq !== undefined) trackWork(bot, out.seq, loc, signOn(token, m.channel_id, m.id)); // Nightly l. 179 (channelstatus.ts)
   if (out.paused) await reply(chText(loc, "⏸ {bot} is paused: your message is kept and will be handled when it is resumed.", { bot: bot.name }));
   else keepTyping(bot.id, token, m.channel_id);
 }
@@ -347,6 +374,7 @@ export const discord = {
       const s = load(e.bot.id);
       if (!s?.info.ownerId) return;
       if (e.type === "reply" && ownerWindowOf(e.bot.id) === "discord") return;
+      if (e.type === "reply" && !phonesWanted(e.runId)) return; // a routine's result goes where its owner chose (routinedelivery.ts)
       void (async () => {
         const dm = await ownerDm(e.bot.id);
         if (!dm) return;
@@ -357,19 +385,32 @@ export const discord = {
             { type: 2, style: 3, label: `✅ ${chText(loc, "Yes")}`, custom_id: `ap:${e.approvalId}:y`.slice(0, 100) },
             { type: 2, style: 4, label: `❌ ${chText(loc, "No")}`, custom_id: `ap:${e.approvalId}:n`.slice(0, 100) },
           ] }] : undefined;
-          await post(s.secret.token, dm, `⏳ ${e.text}${e.approvalId && !answerable ? `\n${chText(loc, "🔒 Answer in the app.")}` : ""}`, components);
+          await post(s.secret.token, dm, `⏳ ${e.text}${e.approvalId && !answerable ? `\n${chText(loc, "🔒 Answer in the app.")}` : ""}`, components, undefined, e.bot.id);
           return;
         }
-        await post(s.secret.token, dm, e.text);
+        await post(s.secret.token, dm, e.text, undefined, undefined, e.bot.id);
       })().catch((err) => console.error("[discord notify]", (err as Error).message));
     });
   },
   stopAll() { for (const id of [...sockets.keys()]) stopSocket(id); },
+  /** The owner's direct message with the bot, for a routine's result (routinedelivery.ts); false when not linked. */
+  async toOwner(bot: BotRecord, text: string): Promise<boolean> {
+    const s = load(bot.id);
+    const dm = s?.info.ownerId ? await ownerDm(bot.id) : null;
+    if (!s || !dm) return false;
+    return (await post(s.secret.token, dm, text, undefined, undefined, bot.id)) !== null;
+  },
 };
 
 // A group's replies go back to its channel, as an answer to the message that called the bot; a change of trigger
 // reconnects (to ask for message content, or stop asking).
-registerGroupSink("discord", (bot, g) => { const s = load(bot.id); return s ? { text: async (t) => { await post(s.secret.token, g.chatId, t, undefined, lastCall.get(`${bot.id}:${g.chatId}`)); } } : null; });
+registerGroupSink("discord", (bot, g) => { const s = load(bot.id); return s ? { text: async (t) => { await post(s.secret.token, g.chatId, t, undefined, lastCall.get(`${bot.id}:${g.chatId}`), bot.id); } } : null; });
+// DS-Bot row 127: « Renvoyer » sends the kept text again to the same channel; throws while Discord refuses.
+registerResender("discord", async (bot, target, text) => {
+  const s = load(bot.id);
+  if (!s) throw new DiscordError("Discord is not connected");
+  for (const part of splitMessage(markdownImages(text).text, MAX_TEXT)) await rest(s.secret.token, "POST", `/channels/${encodeURIComponent(target.chat)}/messages`, { content: part, allowed_mentions: { parse: [] } });
+});
 onGroupsChanged("discord", (botId) => { const sock = sockets.get(botId); if (sock && !!sock.content !== groups.wantsAll(botId, "discord")) startSocket(botId); });
 // An approved person's replies go to their direct message with the bot; they hear when the owner approves them.
 registerContactSink("discord", (bot, c: ContactRecord) => (c.replyTo ? sinkTo(bot.id, c.replyTo) : null));

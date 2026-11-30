@@ -8,6 +8,7 @@ import { modelAvailable, type ToolSpec } from "../llm/index.js";
 import { fetchProblem, guardedFetch } from "../net.js";
 import { ACCESSORIES, AVATAR_COLORS, AVATAR_SHAPES, CHARACTER_TYPES, EYE_STYLES, IDLE_MOTIONS, TOOL_GROUPS, type ToolGroup } from "../shared.js";
 import { audit, bots, clip, publicBot, revisions, rows, settings, skills, type BotRecord } from "../store.js";
+import { childBotAutonomy } from "../botdefaults.js";
 import { formatXResult, xSearch, xSearchProvider } from "../xsearch.js";
 import { engineModelsFor, isEngineRef } from "./engine.js";
 import { botNote } from "../skillscan.js";
@@ -205,7 +206,7 @@ export function selfPatch(bot: BotRecord, a: Record<string, unknown>): { patch: 
 export const selfSnapshot = (b: BotRecord) => ({ instructions: b.instructions, shape: b.shape, color: b.color, character: b.character, disabledTools: b.disabledTools });
 
 export const botTools: BuiltinTool[] = [
-  tool("bot_create", "Create a new bot on the user's team, with its own name, role, standing instructions, look and model. Only when the user asked for a new teammate (or clearly agreed). The user is asked first, and only a few bots can be created this way each day. The new bot starts careful (it asks before acting).",
+  tool("bot_create", "Create a new bot on the user's team, with its own name, role, standing instructions, look and model. Only when the user asked for a new teammate (or clearly agreed). The user is asked first, and only a few bots can be created this way each day. The new bot never gets more freedom than you have, and balanced at most (it does safe things alone and asks for the rest); it starts careful (it asks before acting) when you are careful or have read outside content.",
     obj({
       name: str("Its name (unique on the team)"), role: str("Its role in a few words, e.g. \"SEO analyst\""),
       instructions: str("Its standing instructions: what it does, how, for whom"),
@@ -232,6 +233,7 @@ export const botTools: BuiltinTool[] = [
         name, label: clip(String(a.role ?? "").trim(), 60), instructions: String(a.instructions ?? "").slice(0, 8000), model: model || undefined,
         shape: look.shape as BotRecord["shape"] | undefined, color: look.color as BotRecord["color"] | undefined,
         character: look.character as BotRecord["character"] | undefined, createdBy: c.bot.id,
+        autonomy: childBotAutonomy(c.bot, { tainted: c.tainted }), // never more than its maker, balanced at most (botdefaults.ts)
       });
       const loc = c.user.locale;
       rows.append(created, { kind: "event", event: "bot", text: tr(loc, "{bot} created this bot.", { bot: c.bot.name }) }, 0);

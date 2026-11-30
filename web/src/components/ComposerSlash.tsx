@@ -6,6 +6,7 @@ import { useStore } from "../store";
 import type { Bot, FileEntry } from "../types";
 import type { PersonalCommand } from "../../../server/src/personalcommands";
 import { Icon } from "./Icon";
+import { matchBuiltins, type Builtin } from "../lib/slashbuiltins";
 import "./ComposerSlash.css";
 
 /**
@@ -34,7 +35,7 @@ export function slashQuery(draft: string): string | null {
   return m[1].toLowerCase();
 }
 
-export function useSlashCommands(bot: Bot, draft: string, put: (text: string) => void, disabled: boolean) {
+export function useSlashCommands(bot: Bot, draft: string, put: (text: string) => void, disabled: boolean, runBuiltin?: (b: Builtin) => void) {
   const t = useT();
   const query = disabled || bot.access ? null : slashQuery(draft);
   const list = usePersonalCommands((s) => s.list);
@@ -46,8 +47,11 @@ export function useSlashCommands(bot: Bot, draft: string, put: (text: string) =>
   // The skill picker owns `/s`, `/sk`… `/skill`: personal commands step aside for those prefixes unless one matches.
   const matches = query === null ? [] : (list ?? []).filter((c) => c.name.startsWith(query) || c.name.includes(query)).slice(0, 8);
   const skillPrefix = query !== null && "skill".startsWith(query) && query.length > 0;
-  const open = query !== null && dismissed !== draft && (matches.length > 0 || (!skillPrefix && list !== null));
-  const items = [...matches.map((c) => ({ id: c.name, pick: () => put(c.text) })), { id: "__manage", pick: () => { put(""); useStore.getState().openAppSettings("shortcuts"); } }];
+  // Sweep reports: the commands built into Sklubot are listed too, after the owner's own (lib/slashbuiltins.ts).
+  const builtins = query === null || bot.kind !== "agent" || skillPrefix ? [] : matchBuiltins(query).filter((b) => !matches.some((c) => c.name === b.name)).slice(0, 9);
+  const pickBuiltin = (b: Builtin) => (b.action === "insert" ? put(`/${b.name} `) : runBuiltin ? runBuiltin(b) : put(`/${b.name}`));
+  const open = query !== null && dismissed !== draft && (matches.length > 0 || builtins.length > 0 || (!skillPrefix && list !== null));
+  const items = [...matches.map((c) => ({ id: c.name, pick: () => put(c.text) })), ...builtins.map((b) => ({ id: `__b:${b.name}`, pick: () => pickBuiltin(b) })), { id: "__manage", pick: () => { put(""); useStore.getState().openAppSettings("shortcuts"); } }];
   const at = Math.min(active, items.length - 1);
   useLayoutEffect(() => { if (open) current.current?.scrollIntoView({ block: "nearest" }); }, [at, open]);
   const keyDown = (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
@@ -60,7 +64,7 @@ export function useSlashCommands(bot: Bot, draft: string, put: (text: string) =>
   const view = open ? (
     <div className="skill-picker slash-picker" role="listbox" aria-label={t("slash.title")}>
       <div className="skill-picker-head"><Icon name="bolt" size={13} /> {t("slash.title")}</div>
-      {matches.length === 0 && <div className="skill-picker-empty">{t(list?.length ? "slash.none" : "slash.empty")}</div>}
+      {matches.length === 0 && !builtins.length && <div className="skill-picker-empty">{t(list?.length ? "slash.none" : "slash.empty")}</div>}
       {matches.map((c, i) => (
         <button key={c.name} ref={i === at ? current : undefined} type="button" role="option" aria-selected={i === at} className={`skill-picker-item ${i === at ? "is-active" : ""}`}
           onMouseEnter={() => setActive(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => put(c.text)}>
@@ -68,6 +72,14 @@ export function useSlashCommands(bot: Bot, draft: string, put: (text: string) =>
           <span className="skill-picker-desc">{c.text}</span>
         </button>
       ))}
+      {builtins.length > 0 && <div className="skill-picker-head slash-builtin-head"><Icon name="command" size={13} /> {t("slashb.title")}</div>}
+      {builtins.map((b, j) => { const i = matches.length + j; return (
+        <button key={b.name} ref={i === at ? current : undefined} type="button" role="option" aria-selected={i === at} className={`skill-picker-item slash-builtin ${i === at ? "is-active" : ""}`}
+          onMouseEnter={() => setActive(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => pickBuiltin(b)}>
+          <span className="skill-picker-name">/{b.name}</span>
+          <span className="skill-picker-desc">{t(b.hint)}</span>
+        </button>
+      ); })}
       <button ref={at === items.length - 1 ? current : undefined} type="button" role="option" aria-selected={at === items.length - 1} className={`skill-picker-item slash-manage ${at === items.length - 1 ? "is-active" : ""}`}
         onMouseEnter={() => setActive(items.length - 1)} onMouseDown={(e) => e.preventDefault()} onClick={items[items.length - 1].pick}>
         <Icon name="settings" size={13} /> {t("slash.manage")}

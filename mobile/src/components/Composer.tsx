@@ -20,6 +20,8 @@ import { ChatSources } from "./ChatSources";
 import { QueuedNotes } from "./QueuedNotes";
 import { mentionAt, replaceMention } from "../../../server/src/clientshared/chatmentions";
 import { sendKeysFor } from "../../shared/sendKey";
+import { isOfflineError } from "../lib/offlineDrafts";
+import { offline } from "../lib/offlineStorage";
 import { draftWithQuote, useQuote } from "./ChatPlus";
 
 export const MAX_UPLOAD_BYTES = 1_000_000_000;
@@ -49,6 +51,26 @@ export function Composer({ bot, live }: { bot: Bot; live: Live | undefined }) {
     const q = useQuote.getState().take(bot.id);
     if (q) { setText((cur) => draftWithQuote(q, cur)); input.current?.focus(); }
   }, [quoted, bot.id]);
+  // Platform item 10 (lib/offlineDrafts.ts): the draft is kept on the phone; messages written offline go out on their own.
+  const [waiting, setWaiting] = useState(0);
+  const loaded = useRef(false);
+  useEffect(() => {
+    loaded.current = false;
+    void offline.draft(bot.id).then((d) => { if (d) setText((cur) => cur || d); loaded.current = true; });
+    void offline.pending(bot.id).then((p) => setWaiting(p.length));
+  }, [bot.id]);
+  useEffect(() => { if (!loaded.current) return; const h = setTimeout(() => void offline.setDraft(bot.id, text), 400); return () => clearTimeout(h); }, [text, bot.id]);
+  useEffect(() => {
+    if (!waiting) return;
+    const flush = () => void offline.flush(bot.id, (m) => useStore.getState().send(bot.id, m.text, [], m.key)).then((r) => {
+      setWaiting(r.left);
+      for (const f of r.failed) Alert.alert(t("offline.refused"), `${f.error}\n\n${f.text.slice(0, 300)}`);
+      if (r.failed.length || !r.left) void offline.draft(bot.id).then((d) => { if (d) setText((cur) => cur || d); });
+    });
+    flush();
+    const id = setInterval(flush, 15_000);
+    return () => clearInterval(id);
+  }, [waiting, bot.id]);
 
   const upload = async (files: Picked[]) => {
     const room = MAX_ATTACHMENTS - uploads.length;
@@ -105,10 +127,17 @@ export function Composer({ bot, live }: { bot: Bot; live: Live | undefined }) {
       const keys = sendKeysFor(bot.id);
       await useStore.getState().send(bot.id, body, ready, keys.keyFor(JSON.stringify([body, ready.map((a) => a.path)])));
       keys.done();
-      setText("");
+      setText(""); void offline.setDraft(bot.id, "");
       setUploads([]);
     } catch (e) {
-      Alert.alert("", errText(e));
+      // No network (and only words): kept with its send key, sent by itself when the network is back (never twice).
+      if (isOfflineError(e) && !ready.length && body) {
+        const keys = sendKeysFor(bot.id);
+        await offline.queue({ botId: bot.id, text: body, key: keys.keyFor(JSON.stringify([body, []])) });
+        keys.done();
+        setText(""); void offline.setDraft(bot.id, "");
+        setWaiting((n) => n + 1);
+      } else Alert.alert("", errText(e));
     } finally {
       setSending(false);
     }
@@ -157,6 +186,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live | undefined }) {
       ) : null}
       {live?.queued ? <Text style={{ color: c.text3, fontSize: 12, marginLeft: 16, marginBottom: 4 }}>{t.n("composer.queued", live.queued)}</Text> : null}
       {live?.queued ? <QueuedNotes botId={bot.id} queued={live.queued} /> : null}
+      {waiting ? <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 4 }} accessibilityRole="text"><Icon name="clock" size={14} color={c.warn} /><Text style={{ color: c.text2, fontSize: 13, flex: 1 }}>{t("offline.waiting", { n: waiting })}</Text></View> : null}
       {mention && <ChatSources botId={bot.id} query={mention.query} insert={value => {
         const next = replaceMention(text, mention, value);
         setText(next.text); setCaret(next.caret);

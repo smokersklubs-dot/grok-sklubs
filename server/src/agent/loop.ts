@@ -18,8 +18,8 @@ import { botEmail } from "../botmail.js";
 import { compactIfNeeded } from "./memory.js";
 import { turnEnded, turnStarted } from "../snapshots.js";
 import { EngineTimeout, engineOf, engineTurnOf, isEngineRef, isEngineTimeout, runEngineTurn, type EngineOutcome } from "./engine.js";
-import { buildSystemPrompt } from "./prompt.js"; import { stampLine } from "./turnstamp.js"; import { takeRoutineFailure } from "./routineframe.js"; import { noteToolForReceipt, postReceipt } from "./receipt.js"; import { nativeRoute } from "../nativesearch.js"; import { compactAtTokens } from "./compactlines.js"; import { capParts, overTimeBudget, shrinkImages } from "./turnbudget.js"; import { appEnvelope, coerceForApp } from "./appenvelope.js"; import { helperFinished } from "./askrules.js";
-import { hostOf, hostsIn, userLinkHint } from "./links.js"; export { hostOf, hostsIn }; import { drainSteering, recoverNotes, steer } from "./steering.js"; import { isCancelledJob, reportedStop } from "./stopcommand.js"; import { endAuto, ensureUnattended, markAtLimit, takeAuto, wasAtLimit } from "./autocontinue.js"; import { maybeEndCheck } from "./endcheck.js"; import { draftField } from "./draftedit.js"; import { branchContext } from "./editmessage.js"; import { linkNudge, noteOpened } from "./linknudge.js";
+import { buildSystemPrompt } from "./prompt.js"; import { checkHelperReport } from "./helperformat.js"; import { noteRoomTurn } from "../roomusage.js"; import { maybeProposeSkill } from "./skillpass.js"; import { stampLine } from "./turnstamp.js"; import { takeRoutineFailure } from "./routineframe.js"; import { noteToolForReceipt, postReceipt } from "./receipt.js"; import { nativeRoute } from "../nativesearch.js"; import { compactAtTokens } from "./compactlines.js"; import { capParts, overTimeBudget, shrinkImages } from "./turnbudget.js"; import { appEnvelope, coerceForApp } from "./appenvelope.js"; import { helperFinished } from "./askrules.js";
+import { hostOf, hostsIn, userLinkHint } from "./links.js"; export { hostOf, hostsIn }; import { drainSteering, recoverNotes, steer } from "./steering.js"; import { isCancelledJob, reportedStop } from "./stopcommand.js"; import { endAuto, ensureUnattended, markAtLimit, takeAuto, wasAtLimit } from "./autocontinue.js"; import { maybeEndCheck } from "./endcheck.js"; import { maybeChecklist } from "./routinechecklist.js"; import { holdForBurst } from "./chatburst.js"; import { draftField } from "./draftedit.js"; import { branchContext } from "./editmessage.js"; import { linkNudge, noteOpened } from "./linknudge.js";
 import { deliverCounted as deliverBotMessage, settleAsk, type AskRoute } from "./team.js"; // L53: a helper's report counts against the bot-to-bot breaker
 import { noteDiskTrouble } from "../disk.js";
 import { builtinTools, higgsfieldFor, videoRoute, type BuiltinTool, type ToolOutput } from "./tools.js";
@@ -54,7 +54,7 @@ import { blockingCap, capCard, caps as usageCaps, clearTurn, cm, markTurn, noteA
 import type { CapStateView } from "../shared.js";
 import { noteTurnFailure } from "../sentinel/signals.js";
 import { handleFailure, noteFallback, noteTurnOk } from "./failures.js";
-import { attendedTrigger } from "./attended.js"; // usage caps: moved out of this file
+import { attendedTrigger } from "./attended.js"; import { prepareMeaningRecall } from "./semanticrecall.js"; // usage caps: moved out of this file; recall by meaning (option)
 export { attendedTrigger };
 import { holdForLimit, limitNote, noteLimitFallback, subLimitFor, waitForSubscription } from "./sublimit.js"; import { holdNoBrain } from "./heldfirst.js"; import { planGate } from "./planmode.js"; import { noteStopped } from "./stoprecap.js"; import { turnNotes } from "./turnnotes.js"; import { afterEngineTimeout } from "./timeoutresume.js"; // L59 L79 L63 L72
 import { callSignal, EngineGone, endWatch, isWatchStop, takeSwitch, TurnStalled, watchKind, watchNextModel, watchOutput, watchTool, watchTurn, watchWait, type WatchHandle } from "./watch.js";
@@ -171,7 +171,7 @@ export interface Turn {
 
 /** Things other parts of the server want to hear about (e.g. to pass them on to a phone). */
 /** `approvalId`/`tool`: the approval a "waiting" event is about (a phone channel may answer it, except payments and file writes). */
-export type TurnEvent = { type: "reply"; bot: BotRecord; text: string } | { type: "waiting"; bot: BotRecord; text: string; approvalId?: string; tool?: string };
+export type TurnEvent = { type: "reply"; bot: BotRecord; text: string; /** a routine run's result (routinedelivery.ts phonesWanted) */ runId?: string } | { type: "waiting"; bot: BotRecord; text: string; approvalId?: string; tool?: string };
 const listeners: ((e: TurnEvent) => void)[] = [];
 export const onTurnEvent = (fn: (e: TurnEvent) => void) => { listeners.push(fn); };
 export const tell = (e: TurnEvent) => { for (const fn of listeners) { try { fn(e); } catch (err) { console.error("[turn event]", err); } } };
@@ -350,7 +350,7 @@ export function submitUserMessage(bot: BotRecord, text: string, voice = false, a
     steer(bot, lane, thread, text, attachments, async () => { const blocks = await userBlocks(bot.id, text, attachments); if (skill) blocks.push({ type: "text", text: forcedSkillNote(skill) }); return blocks; }); // L94: kept on disk (steering.ts)
     return;
   }
-  enqueue(bot.id, { kind: "user", text, voice, attachments, channel, thread: thread || undefined, skill, ...(goal ? { goal } : {}) });
+  holdForBurst(bot.id, { kind: "user", text, voice, attachments, channel, thread: thread || undefined, skill, ...(goal ? { goal } : {}) }, enqueue); // OpenClaw A6 (chatburst.ts)
 }
 
 /** Bots whose screen the user drove since their last turn: the next turn is told to look again first. */
@@ -381,8 +381,8 @@ function finishEngineTurn(bot: BotRecord, user: UserRecord, trigger: Trigger, tu
     if (parent) deliverBotMessage(bot, parent, turn.lastText, turn.depth, turn.tainted);
   }
   if (trigger.kind === "system" && bot.primary) noteCheckinOutcome(user.id, turn.spoke);
-  if (turn.lastText && (trigger.kind === "routine" || trigger.kind === "system" || (trigger.kind === "user" && trigger.channel === "telegram"))) tell({ type: "reply", bot, text: turn.lastText });
-  pushOutcome(bot, user, trigger, turn.lastText);
+  if (turn.lastText && (trigger.kind === "routine" || trigger.kind === "system" || (trigger.kind === "user" && trigger.channel === "telegram"))) tell({ type: "reply", bot, text: turn.lastText, runId: trigger.kind === "routine" ? trigger.runId : undefined });
+  pushOutcome(bot, user, trigger, turn.lastText); maybeChecklist(bot, trigger, turn, { taskHelper: bgTaskHooks.isTaskHelper(bot.id), asked: !!paused.get(bot.id) }, enqueue); // routinechecklist.ts
 }
 
 /** A turn that was cut off can leave tool calls without results; close them so the transcript stays valid. */
@@ -405,7 +405,7 @@ export async function newTurn(bot: BotRecord, user: UserRecord, depth: number, s
   const remoteTools = appsOff ? [] : [...await connectors.toolsFor(user.id).catch(() => []), ...localTools.toolsFor(bot.id)];
   // Built-in app accounts (Gmail, Outlook, Slack…): one set of tools per signed-in account.
   const nativeTools = appsOff ? [] : nativeToolsFor(user.id).map((t) => ({ spec: t.spec, connectorId: "", connectorName: t.accountName, remoteName: t.action, readOnly: t.risk === "read", native: { accountId: t.accountId, risk: t.risk, label: t.label } }));
-  const nativeAll = appsOff ? [] : nativeAccounts.list(user.id);
+  const nativeAll = appsOff ? [] : nativeAccounts.list(user.id); await prepareMeaningRecall(bot); // only when « Mémoire par le sens » is on
   // A subscription tool has its own shell, file and web tools; ours would only duplicate them.
   // Videos go through the user's Higgsfield app when it is connected (and apps are on for this bot), else a video API.
   const video = bot.disabledTools.includes("video") ? null : bot.disabledTools.includes("apps") ? (videoService() ? "api" : null) : videoRoute(user.id);
@@ -468,7 +468,7 @@ async function engineFallback(bot: BotRecord, user: UserRecord, trigger: Exclude
   turn.origin = originOf(trigger);
   if (trigger.kind === "user" && trigger.channel) turn.channel = trigger.channel;
   turn.spendKey = spendKeyOf(bot, trigger, thread);
-  beginScope(bot.id, turn.spendKey);
+  beginScope(bot.id, turn.spendKey); noteRoomTurn(bot.id, trigger.kind === "system" ? trigger.text : undefined); // roomusage.ts
   turn.ruleScope = ruleScopeOf(turn.spendKey);
   const done = o.steps.map((seq) => rows.get(bot.id, bot.generation, seq)).flatMap((r) => {
     if (r?.body.kind !== "step") return [];
@@ -563,7 +563,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
   /** The turn watch (watch.ts): started once the AI itself is asked, ended with the turn. */
   let watch: WatchHandle | null = null;
   const startWatch = (kind: "engine" | "api") => {
-    watch ??= watchTurn({ bot, locale: user.locale, controller, kind, engine: kind === "engine" ? engineOf(bot.model) : null, thread, waitsUser: () => !!turn?.waitsUser });
+    watch ??= watchTurn({ bot, locale: user.locale, controller, kind, engine: kind === "engine" ? engineOf(bot.model) : null, thread, waitsUser: () => !!turn?.waitsUser, unattended: trigger.kind === "routine" || turn?.origin === "routine" || bgTaskHooks.isTaskHelper(botId) });
   };
   activeTurns.begin(botId); clearUnprotected(botId);
   bgTaskHooks.started(bot);
@@ -674,7 +674,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       turn.origin = originOf(trigger);
       if (trigger.kind === "user" && trigger.channel) turn.channel = trigger.channel;
       turn.spendKey = spendKeyOf(bot, trigger, thread);
-      beginScope(botId, turn.spendKey);
+      beginScope(botId, turn.spendKey); noteRoomTurn(botId, trigger.kind === "system" ? trigger.text : undefined); // roomusage.ts
       turn.ruleScope = ruleScopeOf(turn.spendKey);
       const scoped = turn.ruleScope.routineId ? rules.scopedFor(user.id, bot.id, turn.ruleScope) : [];
       if (trigger.kind === "user") for (const h of hostsIn(trigger.text)) turn.hosts.add(h);
@@ -701,12 +701,12 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
     if (bot.parentId && turn.lastText && !paused.get(botId) && !bgTaskHooks.isTaskHelper(botId)) {
       const parent = bots.byId(bot.parentId);
       // The hop count travels with the report, so a bot and its helper cannot ping-pong forever.
-      if (parent) { deliverBotMessage(bot, parent, turn.lastText, turn.depth, turn.tainted); helperFinished(parent.id); } // L96: queued helpers move (askrules.ts)
+      if (parent) { deliverBotMessage(bot, parent, checkHelperReport(bot.id, turn.lastText), turn.depth, turn.tainted); helperFinished(parent.id); } // L96: queued helpers move (askrules.ts)
     }
     if (trigger.kind === "system" && bot.primary) noteCheckinOutcome(user.id, turn.spoke);
     // Replies to messages that came from a phone, and anything the bot says on its own initiative, go back out there.
-    if (turn.lastText && !paused.get(botId) && (trigger.kind === "routine" || trigger.kind === "system" || turn.channel === "telegram")) tell({ type: "reply", bot, text: turn.lastText });
-    pushOutcome(bot, user, trigger, turn.lastText); postReceipt(turn); turnOk = true; maybeEndCheck(bot, trigger, turn, { taskHelper: bgTaskHooks.isTaskHelper(botId), asked: !!paused.get(botId) }, enqueue); // L84 (endcheck.ts)
+    if (turn.lastText && !paused.get(botId) && (trigger.kind === "routine" || trigger.kind === "system" || turn.channel === "telegram")) tell({ type: "reply", bot, text: turn.lastText, runId: trigger.kind === "routine" ? trigger.runId : undefined });
+    pushOutcome(bot, user, trigger, turn.lastText); postReceipt(turn); turnOk = true; maybeEndCheck(bot, trigger, turn, { taskHelper: bgTaskHooks.isTaskHelper(botId), asked: !!paused.get(botId) }, enqueue); maybeChecklist(bot, trigger, turn, { taskHelper: bgTaskHooks.isTaskHelper(botId), asked: !!paused.get(botId) }, enqueue); if (!paused.get(botId)) maybeProposeSkill(bot, trigger, turn); // L84 (endcheck.ts), routinechecklist.ts
   } catch (caught) {
     const err = crashOf(controller.signal) ?? caught; // an uncaught error raised from this turn stopped it (crashguard.ts)
     if (err instanceof EngineDone) {
@@ -737,7 +737,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       } else if (watchStop instanceof TurnStalled) {
         // "Stop and resume" under the stall notice (watch.ts; the notice says so): the work goes on in a new turn, as with
         // Continue after the time limit. A goal round needs none: the goal's next round picks it up.
-        if (!(trigger.kind === "system" && trigger.goalRound))
+        if (!(trigger.kind === "system" && trigger.goalRound) && !watchStop.final) // final: stuck again unattended (watch.ts) — reported, not resumed
           enqueue(botId, { kind: "system", text: STALL_CONTINUE_TEXT, resumeOf: "steps", thread: thread || undefined, tainted: turn?.tainted || undefined, depth: turn?.depth, origin: turn?.origin ?? (trigger.kind === "resume" ? "resume" : originOf(trigger)), spendScope: turn?.spendKey });
       } else if (isHostedStop(err)) {
         postStopNotice(bot, err.reason, { background: trigger.kind !== "user" && trigger.kind !== "resume" });

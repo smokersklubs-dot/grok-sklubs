@@ -7,3 +7,8 @@
 .mem-places-main { min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
 .mem-places-form { display: grid; gap: 6px; }
 .mem-places-form .btn { justify-self: start; }
+/* Memory panel (MemoryBulk.tsx): the counter, the bulk bar, the tick box of each note. */
+.memory-counter { display: flex; align-items: center; gap: 6px; margin: 4px 0; font-size: 13px; color: var(--text-2); flex-wrap: wrap; }
+.memory-bulk { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 2px 0 6px; }
+.memory-bulk-all { width: auto; flex: none; gap: 6px; font-size: 13px; }
+.memory-pick { flex: none; margin: 4px 4px 0 0; align-self: flex-start; width: 18px; height: 18px; }

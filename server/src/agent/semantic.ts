@@ -6,6 +6,7 @@ import type { Memory } from "../shared.js";
 import { memories, type BotRecord } from "../store.js";
 import { record } from "../usage.js";
 import { memoryPrefs } from "./memoryprefs.js";
+import { applyNoteFilter, type NoteFilter } from "./memoryfilter.js";
 import { fuseRankings, rankNotes, RECALL_POOL, SEARCH_LIMIT, SEMANTIC_MIN_SIMILARITY, searchNotes, UNCERTAIN_MARK } from "./recall.js";
 
 /**
@@ -89,10 +90,10 @@ export async function semanticRank(bot: BotRecord, query: string, notes: Memory[
  * memory_search with the option: keyword ranking fused with the meaning-based one (recall.ts fuseRankings). Without the
  * option, without a provider, or when the provider fails: exactly the keyword search (searchNotes).
  */
-export async function searchNotesSmart(bot: BotRecord, query: string, limit = SEARCH_LIMIT): Promise<{ content: string; count: number; ids: string[]; semantic: boolean }> {
-  const plain = () => ({ ...searchNotes(bot.id, query, limit), semantic: false });
+export async function searchNotesSmart(bot: BotRecord, query: string, limit = SEARCH_LIMIT, filter: NoteFilter = {}): Promise<{ content: string; count: number; ids: string[]; semantic: boolean }> {
+  const plain = () => ({ ...searchNotes(bot.id, query, limit, filter), semantic: false });
   if (!memoryPrefs.semantic(bot.userId)) return plain();
-  const all = memories.usable(bot.id, RECALL_POOL);
+  const all = applyNoteFilter(memories.usable(bot.id, RECALL_POOL), filter);
   let close: { id: string; similarity: number }[] = [];
   try { close = await semanticRank(bot, query, all); } catch (err) { console.error("[semantic]", (err as Error).message); return plain(); }
   if (!close.length) return plain();

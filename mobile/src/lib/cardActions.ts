@@ -27,4 +27,6 @@ export const cardReq = {
   apiDismiss: (botId: string, seq: number): Req => ({ path: `/bots/${enc(botId)}/cards/${seq}/apiconnector`, body: { action: "dismiss" } }),
   memory: (botId: string, seq: number, choice: "old" | "new"): Req => ({ path: `/bots/${enc(botId)}/cards/${seq}/memory`, body: { choice } }),
   mailRelease: (botId: string, mailId: string): Req => ({ path: `/bots/${enc(botId)}/mail/${enc(mailId)}/release` }),
+  /** MCP elicitation (server mcpelicit.ts): refuse or leave for later; a form is filled in the web app. */
+  elicit: (botId: string, elicitId: string, action: "decline" | "cancel" | "accept", content?: Record<string, unknown>): Req => ({ path: `/bots/${enc(botId)}/elicitations/${enc(elicitId)}`, body: content ? { action, content } : { action } }),
 };

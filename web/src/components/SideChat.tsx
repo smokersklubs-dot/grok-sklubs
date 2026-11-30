@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useT } from "../i18n";
 import { IDLE_LIVE, useStore } from "../store";
 import { quickSend } from "../lib/quicksend";
-import { GRID_MIN_WIDTH, MAX_SIDE, SIDE_MIN_WIDTH, sideBotIds, sideCandidates, useSideChat } from "../lib/sidechat";
+import { GRID_MIN_WIDTH, MAX_SIDE, parallelOf, SIDE_MIN_WIDTH, sideBotIds, sideCandidates, useSideChat } from "../lib/sidechat";
+import { ParallelChat } from "./ParallelChat";
 import { openChatLayouts } from "./ChatLayouts";
 import { BotAvatar } from "./Avatar";
 import { Icon } from "./Icon";
@@ -30,7 +31,13 @@ export function useSideBots(): string[] {
   return sideBotIds(ids, mainId, (id) => !!bots[id], useWidth());
 }
 
+/** A column beside the main chat: another bot's chat, or a second conversation of a bot (« botId~seq », ParallelChat.tsx). */
 export function SideChat({ botId }: { botId: string }) {
+  const p = parallelOf(botId);
+  return p ? <ParallelChat id={botId} botId={p.botId} seq={p.seq} /> : <BotSideChat botId={botId} />;
+}
+
+function BotSideChat({ botId }: { botId: string }) {
   const t = useT();
   const bot = useStore((s) => s.bots[botId]);
   const thread = useStore((s) => s.threads[botId]);
@@ -85,12 +92,14 @@ export function SideChatMenuItem({ onDone }: { onDone: () => void }) {
   const width = useWidth();
   const shown = useSideBots();
   const free = sideCandidates(Object.values(all), mainId).filter((b) => !shown.includes(b.id));
-  if (width < SIDE_MIN_WIDTH || (!free.length && !shown.length)) return null;
+  const main = mainId ? all[mainId] : undefined; // « Nouvelle conversation à côté »: the same bot, a second conversation (ParallelChat.tsx)
+  if (width < SIDE_MIN_WIDTH || (!free.length && !shown.length && main?.kind !== "agent")) return null;
   const s = useSideChat.getState();
   return (
     <>
       <MenuItem icon="panel" onClick={() => { onDone(); if (shown.length) s.close(); else if (free[0]) s.open(free[0].id); }}>{t(shown.length ? (shown.length > 1 ? "grid.closeAll" : "side.closeMenu") : "side.open")}</MenuItem>
       {width >= GRID_MIN_WIDTH && shown.length >= 1 && shown.length < MAX_SIDE && free[0] && <MenuItem icon="plus" onClick={() => { onDone(); s.set([...shown, free[0].id]); }}>{t("grid.add")}</MenuItem>}
+      {main?.kind === "agent" && !main.access && (shown.length === 0 || (width >= GRID_MIN_WIDTH && shown.length < MAX_SIDE)) && !shown.includes(`${main.id}~new`) && <MenuItem icon="chat" onClick={() => { onDone(); s.set([...shown, `${main.id}~new`]); }}>{t("parallel.open")}</MenuItem>}
       <MenuItem icon="folder" onClick={() => { onDone(); openChatLayouts(); }}>{t("grid.layouts")}</MenuItem>
     </>
   );
