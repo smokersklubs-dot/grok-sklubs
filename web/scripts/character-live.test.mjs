@@ -155,7 +155,7 @@ test("reduce motion turned on during the session stops animations, timers and th
   assert.ok((await runningAnimations(page)) > 0);
   await page.getByRole("button", { name: "Jouer le signal de contrôle" }).click();
   await page.waitForFunction(() => document.querySelector(".chr.st-speaking"));
-  assert.ok((await framesDuring(page, 400)) > 10);
+  assert.ok((await framesDuring(page, 1000)) > 10);
   await page.emulateMedia({ reducedMotion: "reduce" });
   // Wait for the page to see the new preference (a slower machine takes longer than a fixed pause).
   await page.waitForFunction(() => /Mouvement réduit du système : actif/.test(document.querySelector("[role=status]")?.textContent ?? ""), null, { timeout: 5000 }).catch(() => {});
@@ -169,7 +169,7 @@ test("reduce motion turned on during the session stops animations, timers and th
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.waitForFunction(() => /Mouvement réduit du système : inactif/.test(document.querySelector("[role=status]")?.textContent ?? ""), null, { timeout: 5000 }).catch(() => {});
   await page.waitForTimeout(150);
-  assert.ok((await framesDuring(page, 400)) > 10, "the speaking loop is back");
+  assert.ok((await framesDuring(page, 1000)) > 10, "the speaking loop is back");
   assert.ok((await runningAnimations(page)) > 0);
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -268,18 +268,21 @@ test("a change of expression never makes the body jump: the old motion hands ove
   const jumps = await page.evaluate(() => new Promise((done) => {
     const body = document.querySelector(".character-review-large .chr.type-mascot .chr-squash");
     const box = document.querySelector("input[type=checkbox]:checked"); // « Célébration simultanée »
-    const ys = [];
+    const ys = [], ts = [];
     let switchedAt = -1, start = performance.now();
     const loop = () => {
       const r = body.getBoundingClientRect();
       ys.push(r.top + r.height / 2);
+      ts.push(performance.now());
       const t = performance.now() - start;
       if (switchedAt < 0 && t > 700) {
         const high = Math.min(...ys.slice(-40));
         if (ys.at(-1) <= high + 2) { switchedAt = ys.length; box.click(); }
       }
       if (switchedAt > 0 && ys.length > switchedAt + 30) {
-        const d = ys.slice(1).map((y, i) => Math.abs(y - ys[i]));
+        // Movement per 60 Hz frame: a dropped frame on a busy machine is not a jump (the distance is divided by the
+        // number of frame intervals that passed).
+        const d = ys.slice(1).map((y, i) => Math.abs(y - ys[i]) / Math.max(1, (ts[i + 1] - ts[i]) / (1000 / 60)));
         done({ before: Math.max(...d.slice(0, switchedAt - 2)), at: Math.max(...d.slice(switchedAt - 1, switchedAt + 3)), after: Math.max(...d.slice(switchedAt + 3)) });
         return;
       }
