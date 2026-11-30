@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { crc32 } from "node:zlib";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { test } from "node:test";
+
+process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-archivelist-"));
 
 // Platform item 6: RAR and 7z attachments are listed safely (headers only, nothing unpacked) or refused clearly.
 const { listArchive, archiveNote } = await import("../src/archivelist.js");

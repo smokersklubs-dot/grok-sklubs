@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { test } from "node:test";
+
+process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-mailpresets-"));
 
 // Platform item 3: mail provider presets (IMAP/SMTP), each from its provider's official help page.
 const { MAIL_PRESETS, presetFor } = await import("../src/clientshared/mailpresets.js");
