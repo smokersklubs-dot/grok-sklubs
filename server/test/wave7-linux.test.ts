@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 import { serve } from "@hono/node-server";
+import { mustRun } from "./require-env.js";
 
 // Wave 7 on a real bot computer (the desktop image): Agent Reach is installed and answers, and a program calls an API
 // through the credential relay without the key ever entering the computer.
@@ -39,7 +40,7 @@ const { config } = await import("../src/config.js");
 const { computerKind, initComputer, runShell, screen } = await import("../src/computer.js");
 await initComputer();
 const linux = computerKind() === "linux";
-const skip = !linux && "no container runtime or desktop image here (npm run computer:build)";
+const skip = mustRun("docker", !linux && "no container runtime or desktop image here (npm run computer:build)");
 const { users, bots, vault, policies } = await import("../src/store.js");
 const { seal } = await import("../src/auth.js");
 const { reachState } = await import("../src/reach.js");

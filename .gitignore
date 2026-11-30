@@ -9,3 +9,6 @@ data/
 # Desktop builds (100-160 MB each): GitHub refuses files over 100 MB. Attach them to a GitHub Release instead
 # (companion/.github-workflow-example.yml) or copy them onto the server (docs/DEPLOIEMENT.md).
 web/public/download/Sklubot-*
+
+# Written by Dockerfile.production at build time (server/src/buildinfo.ts); never committed.
+build-info.json

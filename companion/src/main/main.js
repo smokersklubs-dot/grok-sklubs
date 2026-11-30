@@ -18,6 +18,7 @@ const { ActionLog } = require('./action-log');
 const { RelayCore } = require('./relay-core');
 const { RelayConnection } = require('./connection');
 const { normalizeServer, OPS, LIMITS, PROTOCOL_REVISION } = require('./protocol');
+const { fetchServerBuild } = require('./server-build');
 const { createDesktopCaps } = require('./capabilities/desktop');
 const { createWindowExtraCaps } = require('./capabilities/windows-extra');
 const { createBotPointer } = require('./bot-pointer');
@@ -230,7 +231,11 @@ function startConnection() {
   });
   conn.on('status', () => { if (conn && conn.status !== 'pairing') pairing = null; pushState(); });
   conn.on('pairing', (p) => { pairing = p; pushState(); showMain(); });
-  conn.on('online', () => { core.event('relay.state', { locked: store.isLocked(), session: null }); pushState(); });
+  conn.on('online', () => {
+    core.event('relay.state', { locked: store.isLocked(), session: null }); pushState();
+    // Which server build answers (GET /api/health), shown next to the Relais version (server-build.js).
+    void fetchServerBuild(store.settings.server || '', /** @type {any} */ ((u, i) => electron.net.fetch(u, i))).then((b) => { serverBuild = b; pushState(); });
+  });
   conn.start();
 }
 
@@ -532,6 +537,9 @@ function applyAutostart(on) {
 
 // ───────────────────────── UI state + IPC ─────────────────────────
 
+/** The server's version and short commit, once the connection is online (server-build.js). @type {string | null} */
+let serverBuild = null;
+
 function statusText() {
   if (!conn) return tr('status.idle');
   const server = store.settings.serverName || (store.settings.server || '').replace(/^https?:\/\//, '');
@@ -590,6 +598,7 @@ function uiState() {
     logPath: actionLog.file,
     version: app.getVersion(),
     protocol: PROTOCOL_REVISION,
+    serverBuild,
     phones: core ? core.android.state() : [],
     adbFound: !!findAdb(),
   };

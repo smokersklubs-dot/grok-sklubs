@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { mustRun } from "./require-env.js";
 
 // Page checks for the bots: L117 web_fetch « tags » (seotags.ts), L109 guide_search (agent/guidesearch.ts), L114 the
 // contact sheet (contactsheet.ts, browser mode with a real Chromium when Playwright is installed), L116 the template
@@ -84,7 +85,7 @@ test("L114: widths are cleaned; the sheet puts the shots side by side, labelled,
 
 test("L114: page_contact_sheet photographs a real page at 3 widths (browser mode)", async (t) => {
   await initComputer();
-  if (!browserAvailable()) { t.skip("no browser engine installed"); return; }
+  if (!browserAvailable()) { t.skip(mustRun("browser", "no browser engine installed") as string); return; }
   const server = createServer((_q, res) => { res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); res.end(PAGE); });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
@@ -119,7 +120,7 @@ test("L114: moments are cleaned (0-10 000 ms, at most 6, in order) and labelled 
 
 test("L114: page_contact_sheet with moments photographs one page at N moments (browser mode)", async (t) => {
   await initComputer();
-  if (!browserAvailable()) { t.skip("no browser engine installed"); return; }
+  if (!browserAvailable()) { t.skip(mustRun("browser", "no browser engine installed") as string); return; }
   const ANIM = "<!doctype html><html><body style='margin:0;background:#ffffff'><script>setTimeout(()=>{document.body.style.background='#000000'},700)</script><p>Hello</p></body></html>";
   const server = createServer((_q, res) => { res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); res.end(ANIM); });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));

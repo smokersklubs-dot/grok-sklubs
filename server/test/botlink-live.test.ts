@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
+import { mustRun } from "./require-env.js";
 
 // H2 and Part B on real computers (Docker and the desktop image): the bots' own network (no traffic between computers),
 // each computer's own socket to this server (only its bots' routes), and shared computers (one container per account,
@@ -19,7 +20,7 @@ delete process.env.DATA_VOLUME;
 
 const { docker, linuxReady } = await import("../src/linux.js");
 const ready = await linuxReady();
-const skip = ready.ok ? false : `no Docker computers here: ${ready.reason}`;
+const skip = mustRun("docker", !ready.ok && `no Docker computers here: ${ready.reason}`);
 
 const { initComputer, runShell, screen, workspaceOf } = await import("../src/computer.js");
 const { botLinkRoutes } = await import("../src/routes.js");

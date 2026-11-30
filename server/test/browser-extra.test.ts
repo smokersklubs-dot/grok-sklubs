@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
+import { mustRun } from "./require-env.js";
 
 // Sweep of agent-browser / chrome-devtools-mcp (agent/tools-browserplus.ts, browser-extra.ts): full-page and element
 // pictures, dark mode and phone size for one look, PDF into the library, a page compared with a saved version, signing
@@ -56,7 +57,7 @@ k.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
 addEventListener('pointerup', (e) => { if (down) { k.style.left = (20 + e.clientX - down[0]) + 'px'; k.setAttribute('aria-valuenow', String(Math.round(e.clientX - down[0]))); document.title = 'dragged ' + Math.round(e.clientX - down[0]); down = null; } });
 </script><div id="tall">Long part</div><p>The end</p></body></html>`;
 
-if (!dockerUp) test("browser extras on the real browser (needs Docker)", { skip: "Docker is not running" }, () => {});
+if (!dockerUp) test("browser extras on the real browser (needs Docker)", { skip: mustRun("docker", "Docker is not running") }, () => {});
 else {
   const { initComputer, screen, workspaceOf } = await import("../src/computer.js");
   const { containerName, linuxScreen } = await import("../src/linux.js");

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, errText } from "../api";
-import { t as tt, useT, type Key } from "../i18n";
+import { intlLocale, t as tt, useT, type Key } from "../i18n";
 import type { DoctorFinding, DoctorSeverity } from "../../../server/src/doctor";
 import { pasteText } from "../../../server/src/doctor";
 import { Icon } from "./Icon";
@@ -12,7 +12,10 @@ import "./DoctorSection.css";
  * « À corriger » with what to do, the installation lines for the instance owner only. The models line comes from
  * GET /models (what the composer can use). « Copier le résumé » copies a text without any path, address, e-mail or secret.
  */
-interface Report { findings: DoctorFinding[]; install: boolean; node: string | null }
+interface Build { version: string; commit: string; builtAt: string }
+interface Report { findings: DoctorFinding[]; install: boolean; node: string | null; build?: Build }
+/** « Cette version »: which build answers (server buildinfo.ts, the same as GET /api/health; docs/RECETTE.md). */
+const short = (commit: string) => (commit === "unknown" ? "" : commit.slice(0, 7));
 
 const label = (k: string) => tt(k as Key);
 
@@ -39,7 +42,7 @@ export function DoctorSection() {
   const problems = report?.findings.filter((f) => f.severity !== "ok").length ?? 0;
   const copy = async () => {
     if (!report) return;
-    try { await navigator.clipboard.writeText(pasteText(report.findings, { app: "Sklubot", node: report.node ?? undefined, words: label })); setCopied(true); setTimeout(() => setCopied(false), 1600); } catch { setError(t("msg.copyFailed")); }
+    try { await navigator.clipboard.writeText(pasteText(report.findings, { app: report.build ? `Sklubot ${report.build.version} ${short(report.build.commit)}`.trim() : "Sklubot", node: report.node ?? undefined, words: label })); setCopied(true); setTimeout(() => setCopied(false), 1600); } catch { setError(t("msg.copyFailed")); }
   };
   return (
     <div className="doctor">
@@ -70,6 +73,7 @@ export function DoctorSection() {
               </li>
             ))}
           </ul>
+          {report.build && <BuildLine build={report.build} />}
           <p className="muted small">{t("doctor.readOnly")}</p>
         </>
       )}
@@ -105,4 +109,16 @@ function FixButton({ checkId, onDone }: { checkId: string; onDone: () => void })
     } catch (e) { useStore.getState().showToast(errText(e)); } finally { setBusy(false); }
   };
   return <button type="button" className="btn btn-small btn-accent doctor-autofix" disabled={busy} title={t("doctorx.fixHint")} onClick={() => void go()}><Icon name="wrench" size={13} /> {t(busy ? "common.working" : "doctorx.fix")}</button>;
+}
+
+function BuildLine({ build }: { build: Build }) {
+  const t = useT();
+  const unknown = t("doctor.build.unknown");
+  const date = build.builtAt === "unknown" ? unknown : new Date(build.builtAt).toLocaleString(intlLocale(), { dateStyle: "medium", timeStyle: "short" });
+  return (
+    <div className="doctor-build">
+      <h3>{t("doctor.build.title")}</h3>
+      <p className="muted small" data-testid="doctor-build">{t("doctor.build.line", { version: build.version, commit: short(build.commit) || unknown, date })}</p>
+    </div>
+  );
 }

@@ -229,6 +229,7 @@ export const pt: Partial<Record<Key, string>> = {
   "settings.phoneOpen": "Abrir o controle do celular",
   "settings.about": "Sobre",
   "settings.version": "Versão {v}",
+  "settings.serverVersion": "Servidor {v}",
   "settings.privacy": "Política de privacidade",
   "settings.signOut": "Sair",
   "settings.signOutConfirm": "Sair deste servidor?",

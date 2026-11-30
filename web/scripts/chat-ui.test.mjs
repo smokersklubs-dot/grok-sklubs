@@ -13,6 +13,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { mustRun } from "./require-env.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 let chromium = null;
@@ -21,7 +22,7 @@ let browser = null, server = null, base = "", why = chromium ? "" : "Playwright 
 if (chromium) {
   try { browser = await chromium.launch(); } catch (e) { why = `Chromium did not start (${String(e.message).split("\n")[0]})`; }
 }
-const skip = browser ? false : why;
+const skip = browser ? false : mustRun("SKLUBOT_REQUIRE_BROWSER", why); // CI: a skip is a failure (require-env.mjs)
 const BOT = "bot_gallery";
 
 before(async () => {
@@ -184,13 +185,24 @@ test("a draft survives a reload and goes once sent; « / » lists the built-in c
   await page.waitForFunction(() => !!document.querySelector(".transcript [data-seq]"));
   await page.waitForTimeout(300);
   assert.equal(await page.locator("textarea.composer-input").inputValue(), "", "cleared: nothing comes back");
+  // The pointer rests where the list will open (as after a click just above the box): a list appearing under a still
+  // pointer must not take the highlight from the first item — only a pointer that really moves does.
+  const boxAt = await page.locator("textarea.composer-input").boundingBox();
+  await page.mouse.move(boxAt.x + 40, boxAt.y - 30);
   await page.locator("textarea.composer-input").fill("/");
   const list = page.locator(".slash-picker");
   await list.waitFor();
   for (const name of ["/compact", "/objectif", "/modele", "/reessayer"]) assert.ok(await list.getByText(name, { exact: true }).count(), name);
   await page.locator("textarea.composer-input").fill("/obj");
   await page.locator("textarea.composer-input").press("Enter");
-  assert.equal(await page.locator("textarea.composer-input").inputValue(), "/objectif ", "picking a server command puts its word in the box, nothing is sent");
+  const boxNow = await page.locator("textarea.composer-input").inputValue();
+  // When it fails, say what happened: was the list shown, and did something go out as a message?
+  const seen = boxNow === "/objectif " ? "" : await page.evaluate((bot) => {
+    const s = window.__galleryStore.getState();
+    const last = s.threads[bot].rows.filter((r) => r.body?.kind === "message" && r.body.role === "user").at(-1);
+    return JSON.stringify({ picker: !!document.querySelector(".slash-picker"), items: [...document.querySelectorAll(".slash-picker .skill-picker-name")].map((e) => e.textContent), lastUser: last?.body?.text ?? null, draft: s.drafts[bot] ?? null, modal: !!document.querySelector("[role=dialog]") });
+  }, BOT);
+  assert.equal(boxNow, "/objectif ", `picking a server command puts its word in the box, nothing is sent ${seen}`);
   assert.deepEqual(errors, []);
   await ctx.close();
 });

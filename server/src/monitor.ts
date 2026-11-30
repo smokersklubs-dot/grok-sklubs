@@ -16,7 +16,9 @@ import { hostedMode, hostedOverBudget, subscriptions } from "./hosted.js";
  *  - scheduler: its routine tick (every 15 s) ran in the last 2 minutes, unless the scheduler is switched off;
  *  - backup: age of the last backup deploy/backup.sh or the in-app backup (autobackup.ts, "source": "app") recorded in
  *    the data folder (backup-status.json), when there is one:
- *    older than 26 h is "degraded"; no record at all is reported, not counted (backups may live elsewhere);
+ *    older than 26 h is "degraded". No record at all: "degraded" (no_backup) when backups are expected — in production
+ *    (NODE_ENV=production, as in the image) unless BACKUP_EXPECTED=0, or anywhere with BACKUP_EXPECTED=1 — once the
+ *    install is older than 26 h (its first account); before that, or when not expected, reported but not counted;
  *  - queue: the oldest work waiting in a bot's queue (pending for more than 2 h is "degraded").
  * The public route returns only ok / degraded / down and the first problem's code; the detail is for the server's owner.
  */
@@ -107,9 +109,17 @@ function lastDrill(): { at: string; ok: boolean; archive?: string } | null {
     return Number.isFinite(Number(v?.at)) ? { at: new Date(Number(v.at)).toISOString(), ok: v.ok === true, archive: typeof v.archive === "string" ? v.archive.slice(0, 200) : undefined } : null;
   } catch { return null; }
 }
+/** Whether this server should have a backup record (D-12): production, unless BACKUP_EXPECTED=0; or BACKUP_EXPECTED=1. */
+const backupExpected = () => process.env.BACKUP_EXPECTED === "1" || (process.env.BACKUP_EXPECTED !== "0" && process.env.NODE_ENV === "production");
 function checkBackup(): Check {
   const b = backupStatus();
-  if (!b) return { state: "unknown", code: "no_backup_record", detail: { lastDrill: lastDrill() } };
+  if (!b) {
+    if (!backupExpected()) return { state: "unknown", code: "no_backup_record", detail: { lastDrill: lastDrill() } };
+    // A new install has the same 26 h as a running one to make its first backup, counted from its first account.
+    const first = q.get<{ at: number | null }>("SELECT MIN(created_at) AS at FROM users")?.at ?? null;
+    const detail = { expected: true, installedAt: first ? new Date(first).toISOString() : null, lastDrill: lastDrill() };
+    return first && Date.now() - first > BACKUP_MAX_AGE_MS ? { state: "degraded", code: "no_backup", detail } : { state: "unknown", code: "no_backup_yet", detail };
+  }
   const ageH = Math.round(((Date.now() - b.at) / 3_600_000) * 10) / 10;
   const detail = { lastAt: new Date(b.at).toISOString(), ageHours: ageH, archive: b.archive, secrets: b.secrets, source: b.source, lastDrill: lastDrill() };
   if (b.ok === false) return { state: "degraded", code: "backup_failed", detail };

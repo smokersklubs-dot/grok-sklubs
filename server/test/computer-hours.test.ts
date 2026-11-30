@@ -3,6 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { mustRun } from "./require-env.js";
 
 // L95: a separate cap on computer hours per account and month, and computers no bot owns stopped (never removed).
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-chours-"));
@@ -94,7 +95,7 @@ test("L95: running computers no bot owns are stopped (never removed), after an h
 
 const { docker } = await import("../src/linux.js");
 const dockerUp = (await docker(["info"], { timeoutMs: 8000 }).catch(() => ({ code: 1 }))).code === 0;
-test("L95: on a Linux computer, a bot past its account's hours gets the error instead of a computer (nothing made)", { skip: !dockerUp && "Docker is not running" }, async () => {
+test("L95: on a Linux computer, a bot past its account's hours gets the error instead of a computer (nothing made)", { skip: mustRun("docker", !dockerUp && "Docker is not running") }, async () => {
   process.env.COMPUTER = "linux";
   const { initComputer, screen } = await import("../src/computer.js");
   const { containerName } = await import("../src/linux.js");

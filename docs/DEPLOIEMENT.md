@@ -48,12 +48,16 @@ Sklubot écoute alors sur le port 3000 du conteneur ; place un proxy HTTPS (Cadd
   ordinateur. **Sauvegarde** : `deploy/backup.sh` en SSH sur le serveur (copie en ligne, secrets chiffrés, rotation,
   copie distante), exercice de restauration `deploy/restore-drill.sh`, et une tâche planifiée Coolify en complément :
   voir [SAUVEGARDE.md](SAUVEGARDE.md#coolify).
-- Surveillance : `/api/health` (public, rapide) répond `{"ok":true,"status":"ok"|"degraded","code":"…"}` — `degraded`
+- Surveillance : `/api/health` (public, rapide) répond `{"ok":true,"status":"ok"|"degraded","code":"…","version":"…","commit":"…","builtAt":"…"}` — `degraded`
   avec un code court (`disk_low`, `docker_unreachable`, `scheduler_stalled`, `queue_stuck`, `backup_old`…) reste en
   HTTP 200 pour que le healthcheck de Coolify ne relance pas le conteneur pour rien ; seuls une base qui n'accepte plus
   d'écriture ou un disque plein donnent `down` (HTTP 503). Le détail (place libre, âge de la dernière sauvegarde et du
   dernier exercice…) est réservé au propriétaire du serveur, connecté : `GET /api/health/deep`. Un moniteur externe
   (Uptime Kuma, etc.) peut surveiller `/api/health` et alerter si `status` n'est pas `ok`.
+- **Quelle version tourne** : `version`, `commit` et `builtAt` de `/api/health` (aussi dans Réglages → Docteur). Pour que
+  Coolify y mette le commit : *Advanced → Build → Source commit availability* → « Available during build » (sinon
+  `"commit":"unknown"`). Vérifier une mise en ligne : `npm run release:check -- https://ton-adresse` et la
+  [recette](RECETTE.md).
 - Le HTTPS est nécessaire pour le micro (dictée, appel vocal) et pour l'installation sur iPhone.
 - **Voix du serveur, active par défaut** : les services `whisper` (voix → texte, whisper.cpp, modèle `base`) et `piper`
   (texte → voix, voix françaises et anglaise gratuites, licences CC BY / CC BY-SA, une voix différente par bot :
@@ -276,7 +280,10 @@ Ton serveur a une page publique **Télécharger Sklubot** : `https://ton-adresse
 connexion et dans **Réglages › Général › Applications Sklubot**). Elle repère le système du visiteur pour mettre le bon
 bouton en avant et liste :
 
-- l'**application Android** (`/download/sklubot.apk`, si le fichier est sur le serveur) ;
+- l'**application Android** : l'appli native (`mobile/`, `sklubot-complet-<version>.apk`) dès qu'une version GitHub
+  la contient ; sinon l'ancienne « appli web Android » (`android/`, fichier `web/public/download/sklubot.apk`), avec
+  une phrase qui dit ses limites (pas de dictée ni d'appel vocal). L'ancien lien `/download/sklubot.apk` renvoie
+  (redirection 302) vers l'appli native quand elle existe, sinon il sert l'ancien fichier (`server/src/apkdownload.ts`) ;
 - l'**application pour ordinateur** Windows, macOS, Linux (avec le Relais intégré) : les fichiers déposés dans
   `web/public/download/` sous le nom `Sklubot-<version>-<os>.<ext>` (par exemple `Sklubot-1.0.0-linux.AppImage`,
   `Sklubot-1.0.0-win.exe`, `Sklubot-1.0.0-mac.dmg`), la version la plus récente de chaque type ; à défaut, un lien vers la
@@ -289,7 +296,7 @@ proposés dans **Réglages › Ordinateurs** pour installer le Relais.
 Les fichiers pour ordinateur pèsent 100 à 160 Mo : GitHub refuse tout fichier de plus de 100 Mo dans un dépôt, donc
 **ne les commite pas** (`.gitignore` les exclut). Deux façons de les servir :
 
-1. les attacher à une Release GitHub (workflow `companion/.github-workflow-example.yml`, tag `desktop-vX.Y.Z`) : la page
+1. les attacher à une Release GitHub (workflow `.github/workflows/desktop.yml`, tag `desktop-vX.Y.Z`) : la page
    `/telecharger` renvoie alors vers GitHub ;
 2. les copier sur le serveur, dans le dossier servi : avec Docker, `docker cp Sklubot-1.0.0-linux.AppImage
    <conteneur>:/app/web/dist/download/` (dossier `web/dist/download/` de l'image ; à refaire après chaque mise à jour de
@@ -303,6 +310,38 @@ avec ton accord). Au premier lancement, elle demande l'adresse du serveur (`http
 côté serveur : elle passe par la même adresse que le navigateur. Installation, premier lancement sous Windows
 (SmartScreen) et macOS (Gatekeeper) : [`companion/LISEZMOI.md`](../companion/LISEZMOI.md).
 
+### Ce que la CI construit et vérifie (`.github/workflows/desktop.yml`)
+
+Déclenché par un tag `desktop-vX.Y.Z` (qui doit être égal à `version` dans `companion/package.json`) ou à la main.
+
+| Étape | Bloquante ? | Ce qu'elle prouve |
+|---|---|---|
+| `test-linux` : types, tests unitaires, bout en bout sous écran virtuel (Xvfb) en mode dev **et** sur l'appli empaquetée | oui | le Relais, l'appairage, les accords, les fichiers et la fenêtre marchent sous Linux |
+| `build` Linux (`.AppImage`, `.deb`), Windows (`.exe` NSIS, `.zip`), macOS (`.dmg`, `.zip`, universel Intel + Apple Silicon) | oui, les 3 | chaque paquet se construit sur son propre système |
+| Essai de démarrage de l'appli empaquetée sur chaque système (`companion/test/smoke-start.js`) | oui, les 3 | l'exécutable se lance, Chromium prépare son profil, l'appli tourne encore 15 s plus tard sans plantage de page (sous Linux, lancée avec `--no-sandbox` comme les tests de bout en bout : le dossier non installé n'a pas l'aide `chrome-sandbox` que le `.deb` installe) |
+| `release` : Release GitHub avec les fichiers et `SHA256SUMS.txt` | — | n'a lieu **que si les 3 constructions et leurs essais réussissent** : jamais de version publiée avec un système manquant |
+
+Ce que la CI ne prouve pas sous Windows et macOS : l'appairage, le Relais et l'aspect de la fenêtre (ils ne sont testés
+de bout en bout que sous Linux) ; à vérifier à la main ([RECETTE.md](RECETTE.md)).
+
+**Signature : les fichiers publiés ne sont pas signés** tant que les secrets ci-dessous ne sont pas créés (état au
+30/11/2026, aucun n'existe). Conséquence : SmartScreen (Windows) et Gatekeeper (macOS) avertissent au premier lancement
+([`companion/LISEZMOI.md`](../companion/LISEZMOI.md) explique quoi faire) ; sous macOS, l'appli n'est pas notarisée
+(electron-builder saute la notarisation sans identifiants Apple, sans échouer).
+
+**Mises à jour : pas d'installation automatique.** L'appli regarde, 15 s après son démarrage puis via le menu, s'il
+existe une version plus récente parmi les Releases `desktop-v*` de GitHub et propose un lien de téléchargement ;
+l'utilisateur installe lui-même la nouvelle version. (Pas d'electron-updater, `"publish": []` dans
+`companion/package.json`.)
+
+**Action du propriétaire pour signer** (facultatif ; secrets du dépôt, Settings → Secrets and variables → Actions) :
+
+- macOS : `CSC_LINK` (certificat « Developer ID Application » `.p12` en base64), `CSC_KEY_PASSWORD`, et pour la
+  notarisation `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`
+  ([electron-builder](https://www.electron.build/docs/notarization)) ;
+- Windows : `WIN_CSC_LINK` (certificat `.pfx` en base64), `WIN_CSC_KEY_PASSWORD`
+  ([electron-builder](https://www.electron.build/docs/code-signing)).
+
 ## 2. iPhone et iPad
 
 1. Ouvre l'adresse de ton Sklubot dans **Safari**.
@@ -311,13 +350,23 @@ côté serveur : elle passe par la même adresse que le navigateur. Installation
 
 ## 3. Android
 
+Le test automatique sur téléphone virtuel (`.github/workflows/android.yml`) tourne en mode démo, sans son et avec la
+clé de débogage : micro, voix, notifications et l'APK signé se vérifient à la main ([RECETTE.md](RECETTE.md#limites-du-test-android-githubworkflowsandroidyml)).
+
+Deux applis Android existent. **L'appli native** (`mobile/`, celle que la CI teste : dictée, appel vocal, contrôle du
+téléphone) est proposée dès qu'une version GitHub contient `sklubot-complet-<version>.apk` (aujourd'hui la 1.1.0 du
+16/11/2026). Sinon, c'est **l'ancienne « appli web Android »** (`android/`, version 1.3.0 du 16/11/2026), décrite
+ci-dessous. Elles ont deux noms de paquet différents (`fr.sklubot.app.complet` et `fr.sklubot.android`) : la nouvelle
+s'installe **à côté** de l'ancienne, qu'on peut ensuite désinstaller.
+
 1. Sur le téléphone, ouvre Sklubot dans le navigateur → **Réglages → Général → Sur ton téléphone →
-   Télécharger l'APK** (ou directement `https://ton-adresse/download/sklubot.apk`).
+   Télécharger l'APK** : la page `https://ton-adresse/telecharger` s'ouvre et propose le bon fichier (l'ancien lien
+   `https://ton-adresse/download/sklubot.apk` marche toujours).
 2. Ouvre le fichier et autorise l'installation depuis cette source.
 3. Au premier lancement, saisis l'adresse de ton Sklubot. Pour en changer plus tard : appui long sur
    l'icône de l'application → **Changer de serveur**.
 
-L'application Android affiche ton Sklubot en plein écran et gère l'envoi de fichiers, les téléchargements
+L'ancienne appli web Android affiche ton Sklubot en plein écran et gère l'envoi de fichiers, les téléchargements
 et le bouton retour. La dictée et l'appel vocal n'y fonctionnent pas (la reconnaissance vocale du
 navigateur n'existe pas dans ce type d'application) : utilise Chrome pour cela.
 
@@ -382,6 +431,87 @@ keyPassword=…
 
 **Garde précieusement le fichier de clé et son mot de passe** : une mise à jour de l'application ne
 s'installe par-dessus l'ancienne que si elle est signée avec la même clé.
+
+### Publier l'appli Android depuis GitHub (action du propriétaire)
+
+Le workflow `.github/workflows/android.yml` a deux tâches :
+
+- `emulator` (à chaque changement de `mobile/` ou `server/`) : APK signé avec la **clé de débogage**, installé sur un
+  téléphone virtuel, en mode démo. Il sert à vérifier, **pas à distribuer**.
+- `release` : APK « complet » et AAB « store » **signés avec ta vraie clé**, après que `emulator` a réussi. Il ne tourne
+  que sur un tag `android-vX.Y.Z` (égal à `VERSION` dans `mobile/app.config.ts`) ou à la main (Actions → android → Run
+  workflow → cocher « release »). **Sans les secrets, il échoue avec un message qui les nomme** : il ne retombe jamais
+  sur la clé de débogage et ne saute jamais en silence. Les fichiers signés sont dans l'artefact `android-release`.
+
+Aujourd'hui (30/11/2026) ces secrets n'existent pas : aucune version signée n'est produite par GitHub. Pour l'activer :
+
+1. **Reprends la clé existante** `sklubot-release.jks` (celle de `mobile/keystore.properties` sur ta machine) : c'est
+   elle qui permet aux téléphones déjà équipés de recevoir la mise à jour. N'en crée une nouvelle que si l'appli n'a
+   jamais été distribuée ; par exemple
+   `keytool -genkeypair -v -storetype PKCS12 -keystore sklubot-release.jks -alias sklubot -keyalg RSA -keysize 2048 -validity 10000`
+   ([React Native, « Generating an upload key »](https://reactnative.dev/docs/signed-apk-android#generating-an-upload-key)).
+2. Crée les 4 secrets du dépôt (Settings → Secrets and variables → Actions → New repository secret), par exemple avec
+   `gh` ([gh secret set](https://cli.github.com/manual/gh_secret_set)) :
+
+   ```bash
+   base64 -w0 sklubot-release.jks | gh secret set ANDROID_KEYSTORE_BASE64   # macOS : base64 -i sklubot-release.jks | …
+   gh secret set ANDROID_KEYSTORE_PASSWORD     # demande la valeur (storePassword)
+   gh secret set ANDROID_KEY_ALIAS             # keyAlias, par exemple sklubot
+   gh secret set ANDROID_KEY_PASSWORD          # keyPassword
+   ```
+
+   (Fichier binaire en base64 : [documentation GitHub](https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions#storing-base64-binary-blobs-as-secrets).)
+3. Lance un essai à la main (Run workflow, « release » coché), puis vérifie l'empreinte du certificat dans
+   `apksigner.txt` de l'artefact : elle doit être celle de ta clé.
+4. Pour une version : augmente `VERSION` et `VERSION_CODE` dans `mobile/app.config.ts`, commite, puis
+   `git tag android-v1.2.0 && git push --tags`.
+
+Autre voie possible, non branchée ici : les profils EAS de `mobile/eas.json` (construction sur les serveurs d'Expo,
+compte Expo et `EXPO_TOKEN` nécessaires, voir [BOUTIQUES.md](BOUTIQUES.md)).
+
+## Protection de la branche main (action du propriétaire)
+
+État lu le 30/11/2026 (`gh api repos/smokersklubs-dot/grok-sklubs/branches/main/protection`) : **« Branch not
+protected »**, aucune règle (ruleset) non plus. Une CI rouge n'empêche donc pas aujourd'hui de fusionner dans `main`.
+
+À régler dans Settings → Branches → Add branch protection rule → `main` :
+
+- **Require a pull request before merging** ;
+- **Require status checks to pass before merging**, avec **Require branches to be up to date before merging**, et ces
+  vérifications obligatoires (nom de la tâche, affiché « workflow / tâche » dans GitHub) :
+
+  | Vérification à exiger | Workflow | Ce qu'elle couvre |
+  |---|---|---|
+  | `server` | `ci` | types, contrôles des docs et des langues, constructions, tests web avec navigateur, tests serveur avec Docker |
+  | `web-browser` | `ci` | galerie à 4 largeurs et audit d'accessibilité |
+  | `mobile` | `ci` | types et tests de l'appli mobile |
+
+- **Ne mets pas `emulator` (workflow `android`) en vérification obligatoire** tant qu'il garde son filtre `paths` : une
+  PR qui ne touche ni `mobile/` ni `server/` ne le lance pas, et une vérification obligatoire non lancée reste « en
+  attente » et bloque la fusion ([documentation GitHub](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/troubleshooting-required-status-checks#handling-skipped-but-required-checks)).
+  Il reste visible et rouge sur les PR concernées. Les tâches `release` (android) et `test-linux`, `build`, `release`
+  (desktop) ne tournent que sur un tag ou à la main : elles ne doivent pas être obligatoires non plus.
+
+La même règle en une commande, par l'API REST
+([Update branch protection](https://docs.github.com/en/rest/branches/branch-protection#update-branch-protection) ;
+`app_id` omis : GitHub retient l'appli qui a fourni ces vérifications, ici GitHub Actions) :
+
+```bash
+gh api -X PUT repos/smokersklubs-dot/grok-sklubs/branches/main/protection --input - <<'JSON'
+{
+  "required_status_checks": {
+    "strict": true,
+    "checks": [{ "context": "server" }, { "context": "web-browser" }, { "context": "mobile" }]
+  },
+  "enforce_admins": false,
+  "required_pull_request_reviews": { "required_approving_review_count": 0 },
+  "restrictions": null
+}
+JSON
+```
+
+`"enforce_admins": true` applique aussi la règle à toi (administrateur) : plus sûr, mais tu ne pourras plus pousser
+directement sur `main`.
 
 ## Un abonnement ChatGPT pour les bots du propriétaire
 

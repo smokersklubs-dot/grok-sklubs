@@ -20,7 +20,8 @@
 #   SKLUBOT_BACKUP_KEEP_DAILY (7)    archives les plus récentes gardées
 #   SKLUBOT_BACKUP_KEEP_WEEKLY (4)   en plus : la plus récente de chacune des N semaines précédentes
 #   SKLUBOT_BACKUP_REMOTE            copie hors du serveur : « rclone:<remote>:<chemin> » ou « rsync:<user@hôte:/chemin> »
-#   SKLUBOT_DATA_VOLUME (sklubot_data) · SKLUBOT_ENV_FILE (.env à la racine) · SKLUBOT_APP_IMAGE (image de Sklubot)
+#   SKLUBOT_DATA_VOLUME (sklubot_data) · SKLUBOT_HOME_PREFIX (sklubot-home-) · SKLUBOT_ENV_FILE (.env à la racine)
+#   SKLUBOT_APP_IMAGE (image de Sklubot)
 # Restaurer : deploy/restore.sh <archive>. Vérifier qu'une archive se restaure : deploy/restore-drill.sh.
 set -euo pipefail
 umask 077
@@ -42,7 +43,7 @@ while [ $# -gt 0 ]; do
     --keep-weekly) KEEP_WEEKLY="$2"; shift 2 ;;
     --remote) REMOTE="$2"; shift 2 ;;
     --no-homes) HOMES=0; shift ;;
-    -h|--help) sed -n '2,26p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
     *) DEST_ARG="$1"; shift ;;
   esac
 done
@@ -50,7 +51,7 @@ KEEP_DAILY="${KEEP_DAILY:-7}"; KEEP_WEEKLY="${KEEP_WEEKLY:-4}"
 DEST="${DEST_ARG:-$(setting SKLUBOT_BACKUP_DIR)}"; DEST="${DEST:-$ROOT/sauvegardes}"
 mkdir -p "$DEST"; DEST="$(cd "$DEST" && pwd)"
 VOL="$(setting SKLUBOT_DATA_VOLUME)"; VOL="${VOL:-sklubot_data}"
-HOME_PREFIX="${SKLUBOT_HOME_PREFIX:-sklubot-home-}" # volumes des ordinateurs (bots et partagés : server/src/linux.ts volumeOf)
+HOME_PREFIX="$(setting SKLUBOT_HOME_PREFIX)"; HOME_PREFIX="${HOME_PREFIX:-sklubot-home-}" # volumes des ordinateurs (bots et partagés : server/src/linux.ts volumeOf)
 AGE_RCPT="$(setting SKLUBOT_BACKUP_AGE_RECIPIENT)"; PASSFILE="$(setting SKLUBOT_BACKUP_PASSPHRASE_FILE)"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 NAME="sklubot-sauvegarde-$STAMP.tar"

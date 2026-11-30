@@ -34,6 +34,7 @@ const { rows, bots } = await import("../src/store.js");
 const { config } = await import("../src/config.js");
 import type { Block, TurnRequest, TurnResult } from "../src/llm/types.js";
 import type { Bot, Row, WatchNoticeAction } from "../src/shared.js";
+import { mustRun } from "./require-env.js";
 
 const usage = { inputTokens: 1, outputTokens: 1, cachedTokens: 0 };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -343,7 +344,7 @@ test("a paused bot's held work and a restart leave no live buttons behind", asyn
   assert.equal((await choose(lone.id, row.seq, "wait")).status, 409);
 });
 
-test("ENGINE_SAMPLE in the desktop image: a live process tree's CPU, then gone", { skip: !dockerImage() && "no Docker or no sklubot-desktop image" }, () => {
+test("ENGINE_SAMPLE in the desktop image: a live process tree's CPU, then gone", { skip: mustRun("docker", !dockerImage() && "no Docker or no sklubot-desktop image") }, () => {
   const script = `sh -c 'echo $$ > /tmp/sklubot-engine.pid; exec sh -c "yes > /dev/null & sleep 2; kill %1; sleep 1"' & sleep 1.5; ${ENGINE_SAMPLE}; sleep 2.5; ${ENGINE_SAMPLE}`;
   const out = execFileSync("docker", ["run", "--rm", "--network", "none", "--entrypoint", "sh", config.desktopImage, "-c", script], { encoding: "utf8", timeout: 60_000 }).trim().split("\n");
   const alive = parseEngineSample(out[0]);

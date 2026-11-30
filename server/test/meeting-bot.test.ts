@@ -34,6 +34,7 @@ const { bots, rows } = await import("../src/store.js");
 const { readLibraryFile } = await import("../src/computer.js");
 import type { MeetingHands } from "../src/meetingbot/helper.js";
 import type { PageLook } from "../src/meetingbot/driver.js";
+import { mustRun } from "./require-env.js";
 
 setMediaTestHooks({ linux: true });
 after(() => { setMediaTestHooks(null); setMeetingDeps(null); });
@@ -139,7 +140,7 @@ function pageHands(page: any, recorded: { seconds: number[] }): MeetingHands {
   };
 }
 
-test("fake meeting in headless Chromium: joins as a named guest, announces, hears the tab, leaves on a refusal, posts notes", { skip: !chromium && "Playwright is not installed" }, async () => {
+test("fake meeting in headless Chromium: joins as a named guest, announces, hears the tab, leaves on a refusal, posts notes", { skip: mustRun("browser", !chromium && "Playwright is not installed") }, async () => {
   const browser = await chromium!.launch({ headless: true, args: ["--disable-dev-shm-usage", "--autoplay-policy=no-user-gesture-required"] });
   try {
     const page = await (await browser.newContext()).newPage();
@@ -179,7 +180,7 @@ test("fake meeting in headless Chromium: joins as a named guest, announces, hear
   } finally { await browser.close(); setMeetingDeps(null); }
 });
 
-test("fake meeting in headless Chromium: a login wall is never passed; a meeting without a chat is left at once", { skip: !chromium && "Playwright is not installed" }, async () => {
+test("fake meeting in headless Chromium: a login wall is never passed; a meeting without a chat is left at once", { skip: mustRun("browser", !chromium && "Playwright is not installed") }, async () => {
   const browser = await chromium!.launch({ headless: true, args: ["--disable-dev-shm-usage"] });
   try {
     const page = await (await browser.newContext()).newPage();

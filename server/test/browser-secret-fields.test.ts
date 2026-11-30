@@ -3,6 +3,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
+import { mustRun } from "./require-env.js";
 
 // A secret typed in a page (a password, also once an "eye" shows it; a one-time code; a payment card) is never sent to
 // the model: not in the element snapshot, the page read in words, "what changed" after an action, nor the read-back of
@@ -16,7 +17,7 @@ process.env.DEFAULT_MODEL = "demo:demo";
 
 const { docker } = await import("../src/linux.js");
 const dockerUp = (await docker(["info"], { timeoutMs: 8000 }).catch(() => ({ code: 1 }))).code === 0;
-const skip = !dockerUp && "Docker is not running";
+const skip = mustRun("docker", !dockerUp && "Docker is not running");
 
 // Every secret is a distinct word, so a leak names its field.
 const SECRETS: Record<string, string> = {

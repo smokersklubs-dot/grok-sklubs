@@ -239,6 +239,7 @@ export const en: Record<Key, string> = {
   "settings.phoneOpen": "Open phone control",
   "settings.about": "About",
   "settings.version": "Version {v}",
+  "settings.serverVersion": "Server {v}",
   "settings.privacy": "Privacy policy",
   "settings.signOut": "Sign out",
   "settings.signOutConfirm": "Sign out of this server?",

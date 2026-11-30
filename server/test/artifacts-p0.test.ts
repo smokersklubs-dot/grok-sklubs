@@ -30,6 +30,7 @@ const { bots, pages } = await import("../src/store.js");
 const { isBusy } = await import("../src/agent/loop.js");
 const pf = await import("../src/pagefiles.js");
 import type { TurnRequest, TurnResult, ContentBlock } from "../src/llm/types.js";
+import { mustRun } from "./require-env.js";
 
 const HTML = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Compteur</title><link rel="stylesheet" href="style.css"></head><body><h1>Compteur</h1><button id="plus" type="button">+1</button> <output id="n">0</output><script src="app.js"></script></body></html>`;
 const FILES = [{ path: "style.css", content: "body{font:16px system-ui}button:focus-visible{outline:2px solid}" }, { path: "app.js", content: "let n=0;document.getElementById('plus').onclick=()=>{n+=1;document.getElementById('n').textContent=String(n)};" }];
@@ -91,6 +92,7 @@ test("P0-1: the owner's whole flow, end to end", async () => {
   assert.match(rowsText, new RegExp(`"page":\\{"token":"${page.token}","title":"Compteur","open":true\\}`), "the chat row opens the panel");
   // 3. Its interactions work, in Chromium, inside the panel's sandbox.
   const v1 = (await A.api("GET", `/pages/${page.token}/versions`)).json.versions[0];
+  if (!chromium) mustRun("browser", "Playwright is not installed"); // CI: the Chromium part must run (require-env.ts)
   if (chromium) {
     const browser = await chromium.launch({ headless: true, args: ["--disable-dev-shm-usage"] });
     try {

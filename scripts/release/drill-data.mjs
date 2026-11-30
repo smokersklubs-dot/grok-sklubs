@@ -1,0 +1,196 @@
+// Données d'essai et contrôles de l'exercice de restauration (scripts/release/restore-drill-local.sh).
+// Tout est synthétique : adresses en @relq.exemple.fr, mots de passe tirés au hasard, fichiers d'octets aléatoires.
+// Jamais de vraie donnée, jamais de clé de service.
+//
+//   node drill-data.mjs seed <url> <seed.json> [--accounts 3] [--light]   crée comptes, bots, messages, souvenirs,
+//                                                                          compétences, fichiers, coffre (par l'API)
+//   node drill-data.mjs pages <code> <seed.json>                           publie 2 pages par le code du serveur
+//                                                                          (serveur ARRÊTÉ ; DATA_DIR et SESSION_SECRET
+//                                                                          dans l'environnement)
+//   node drill-data.mjs snapshot <code|-> <seed.json> <out.json> [--url U] état mesurable : nombre de lignes de chaque
+//                                                                          table, user_version, intégrité, empreinte de
+//                                                                          chaque fichier de DATA_DIR ; avec --url :
+//                                                                          connexions et pages publiques ; avec <code> :
+//                                                                          valeurs du coffre déchiffrées
+//   node drill-data.mjs compare <avant.json> <après.json> [--allow t1,t2]  écarts ; code 1 s'il y en a
+import { createHash, randomBytes } from "node:crypto";
+import { readFileSync, writeFileSync, readdirSync, statSync, existsSync, copyFileSync, mkdtempSync, rmSync } from "node:fs";
+import { join, relative } from "node:path";
+import { tmpdir } from "node:os";
+import { DatabaseSync } from "node:sqlite";
+
+const sha = (buf) => createHash("sha256").update(buf).digest("hex");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : def; };
+
+async function call(base, cookie, method, path, body, headers = {}) {
+  const h = { ...headers };
+  if (cookie) h.cookie = cookie;
+  let payload = body;
+  if (body !== undefined && !(body instanceof Uint8Array)) { h["content-type"] = "application/json"; payload = JSON.stringify(body); }
+  const res = await fetch(base + path, { method, headers: h, body: payload, redirect: "manual" });
+  const set = res.headers.getSetCookie?.() ?? [];
+  const session = set.map((c) => c.split(";")[0]).find((c) => c.startsWith("sklubot_session="));
+  const text = await res.text();
+  let json = null; try { json = JSON.parse(text); } catch { /* not JSON */ }
+  return { status: res.status, json, text, cookie: session ?? null };
+}
+
+async function seed(base, out, nAccounts, light) {
+  const data = { base, at: new Date().toISOString(), accounts: [], files: [], vault: [], warnings: [] };
+  for (let a = 0; a < nAccounts; a++) {
+    const email = `compte${a + 1}@relq.exemple.fr`, password = randomBytes(12).toString("base64url");
+    const s = await call(base, null, "POST", "/api/auth/signup", { email, name: `Compte ${a + 1}`, password, locale: "fr" });
+    if (s.status !== 200 || !s.cookie) throw new Error(`signup ${email}: ${s.status} ${s.text.slice(0, 200)}`);
+    const cookie = s.cookie;
+    const acc = { email, password, bots: [] };
+    data.accounts.push(acc);
+    for (const name of ["Rédactrice", "Analyste"]) {
+      const r = await call(base, cookie, "POST", "/api/bots", { name: `${name} ${a + 1}`, label: name, description: "Bot d'essai (exercice de restauration)" });
+      if (r.status !== 200) data.warnings.push(`bot ${name}: ${r.status} ${r.text.slice(0, 120)}`);
+    }
+    const list = await call(base, cookie, "GET", "/api/bots");
+    const bots = list.json?.bots ?? [];
+    for (const bot of bots) {
+      acc.bots.push({ id: bot.id, name: bot.name });
+      const msgs = light ? ["Bonjour, premier message d'essai."] : ["Bonjour, premier message d'essai.", "Peux-tu résumer la semaine ?", "Merci, c'est noté."];
+      for (const text of msgs) {
+        const r = await call(base, cookie, "POST", `/api/bots/${bot.id}/messages`, { text });
+        if (r.status !== 200) data.warnings.push(`message ${bot.id}: ${r.status} ${r.text.slice(0, 120)}`);
+        await waitIdle(base, cookie, bot.id);
+      }
+      for (const text of [`Le client préféré du ${bot.name} est la boulangerie Martin.`, "Les rapports partent le lundi matin."]) {
+        const r = await call(base, cookie, "POST", `/api/bots/${bot.id}/memories`, { text });
+        if (r.status !== 200) data.warnings.push(`memory ${bot.id}: ${r.status} ${r.text.slice(0, 120)}`);
+      }
+      const sk = await call(base, cookie, "POST", `/api/bots/${bot.id}/skills`, { name: `Rapport hebdo ${bot.id.slice(-4)}`, description: "Procédure d'essai", body: "1. Lire les chiffres.\n2. Écrire trois lignes.\n" });
+      if (sk.status !== 200) data.warnings.push(`skill ${bot.id}: ${sk.status} ${sk.text.slice(0, 120)}`);
+      for (const size of light ? [64 * 1024] : [64 * 1024, 1536 * 1024]) {
+        const bytes = randomBytes(size), name = `essai-${size}-${bot.id.slice(-6)}.bin`;
+        const r = await call(base, cookie, "POST", `/api/bots/${bot.id}/uploads`, new Uint8Array(bytes), { "x-sklubot-filename": encodeURIComponent(name), "content-type": "application/octet-stream" });
+        if (r.status !== 200) data.warnings.push(`upload ${name}: ${r.status} ${r.text.slice(0, 120)}`);
+        else data.files.push({ email, bot: bot.id, name, size, sha256: sha(bytes), path: r.json?.attachment?.path ?? null });
+      }
+    }
+    for (let v = 0; v < 2; v++) {
+      const name = `Portail essai ${a + 1}-${v + 1}`, secret = randomBytes(16).toString("base64url");
+      const r = await call(base, cookie, "POST", "/api/vault", { kind: "login", name, site: "portail.exemple.fr", username: email, password: secret });
+      if (r.status !== 200) data.warnings.push(`vault ${name}: ${r.status} ${r.text.slice(0, 120)}`);
+      else data.vault.push({ email, name, secret });
+    }
+  }
+  writeFileSync(out, JSON.stringify(data, null, 2), { mode: 0o600 });
+  console.log(JSON.stringify({ accounts: data.accounts.length, bots: data.accounts.reduce((n, a) => n + a.bots.length, 0), files: data.files.length, vault: data.vault.length, warnings: data.warnings }));
+}
+
+/** Waits until the bot's last row is an assistant reply (the demo model answers in a second or two), at most 20 s. */
+async function waitIdle(base, cookie, botId) {
+  for (let i = 0; i < 40; i++) {
+    await sleep(500);
+    const r = await call(base, cookie, "GET", `/api/bots/${botId}/rows?limit=5`);
+    const rows = r.json?.rows ?? [];
+    const last = rows[rows.length - 1]?.body;
+    const live = (await call(base, cookie, "GET", "/api/bots")).json?.live?.[botId];
+    if (last && last.role === "assistant" && (!live || !live.running)) return;
+  }
+}
+
+async function pages(code, seedFile) {
+  const data = JSON.parse(readFileSync(seedFile, "utf8"));
+  const store = await import(join(code, "server/dist/store.js"));
+  const { publishPage } = await import(join(code, "server/dist/agent/pagetools.js"));
+  data.pages = [];
+  for (const acc of data.accounts.slice(0, 2)) {
+    const user = store.users.byEmail(acc.email), bot = store.bots.primary(user.id);
+    const marker = randomBytes(24).toString("hex");
+    const html = `<!doctype html><meta charset="utf-8"><title>Rapport ${acc.email}</title><h1>Rapport d'essai</h1><p>${marker}</p>`;
+    const r = publishPage({ title: `Rapport ${acc.email}`, name: `rapport-essai`, html }, { bot, user, thread: undefined });
+    const url = /Published at (\S+)/.exec(r.content)?.[1];
+    if (r.isError || !url) throw new Error(`page: ${r.content}`);
+    data.pages.push({ email: acc.email, url: new URL(url).pathname, marker });
+  }
+  writeFileSync(seedFile, JSON.stringify(data, null, 2), { mode: 0o600 });
+  console.log(JSON.stringify({ pages: data.pages.length }));
+  process.exit(0); // the server modules keep timers alive
+}
+
+const SKIP_FILE = /(^|\/)(sklubot\.db(-wal|-shm)?|sklubot\.db\.pre-v.*\.bak|backup-status\.json|restore-drill-status\.json|\.backup-tmp|db-snapshots|\.backup-app-tmp|\.lock|server\.lock)(\/|$)/;
+function hashTree(dir) {
+  const out = {};
+  const walk = (d) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const p = join(d, e.name), rel = relative(dir, p);
+      if (SKIP_FILE.test(rel)) continue;
+      if (e.isDirectory()) walk(p);
+      else if (e.isFile()) out[rel] = sha(readFileSync(p));
+    }
+  };
+  walk(dir);
+  return out;
+}
+
+async function snapshot(code, seedFile, out, url) {
+  const dataDir = process.env.DATA_DIR, dbPath = process.env.DB_PATH ?? join(dataDir, "sklubot.db");
+  const data = JSON.parse(readFileSync(seedFile, "utf8"));
+  // A copy of the database (with its WAL) so the live file is never opened for writing by this check.
+  const tmp = mkdtempSync(join(process.env.RELQ_TMP ?? tmpdir(), "relq-snap-"));
+  for (const s of ["", "-wal"]) if (existsSync(dbPath + s)) copyFileSync(dbPath + s, join(tmp, "db" + s));
+  const db = new DatabaseSync(join(tmp, "db"));
+  const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map((r) => r.name);
+  const counts = {};
+  for (const t of tables) counts[t] = db.prepare(`SELECT COUNT(*) AS n FROM "${t}"`).get().n;
+  const snap = { at: new Date().toISOString(), userVersion: db.prepare("PRAGMA user_version").get().user_version, integrity: db.prepare("PRAGMA integrity_check").get().integrity_check, counts, files: hashTree(dataDir) };
+  if (code !== "-") {
+    const { unsealValue } = await import(join(code, "server/dist/datakey.js"));
+    snap.vault = data.vault.map((v) => {
+      const row = db.prepare("SELECT password_enc FROM vault WHERE name = ?").get(v.name);
+      return { name: v.name, found: !!row, opens: !!row && unsealValue(row.password_enc) === v.secret };
+    });
+  }
+  db.close(); rmSync(tmp, { recursive: true, force: true });
+  snap.uploads = data.files.map((f) => ({ name: f.name, found: Object.entries(snap.files).some(([p, h]) => p.endsWith(f.name) && h === f.sha256) }));
+  if (url) {
+    snap.logins = [];
+    for (const acc of data.accounts) {
+      const r = await call(url, null, "POST", "/api/auth/login", { email: acc.email, password: acc.password });
+      const b = r.cookie ? await call(url, r.cookie, "GET", "/api/bots") : null;
+      const bad = await call(url, null, "POST", "/api/auth/login", { email: acc.email, password: acc.password + "x" });
+      snap.logins.push({ email: acc.email, status: r.status, bots: b?.json?.bots?.length ?? null, wrongPasswordStatus: bad.status });
+    }
+    snap.pages = [];
+    for (const p of data.pages ?? []) {
+      const r = await fetch(url + p.url);
+      const body = await r.text();
+      snap.pages.push({ url: p.url, status: r.status, sameHtml: r.status === 200 && body.includes(p.marker) });
+    }
+  }
+  writeFileSync(out, JSON.stringify(snap, null, 2));
+  console.log(JSON.stringify({ userVersion: snap.userVersion, integrity: snap.integrity, tables: tables.length, rows: Object.values(counts).reduce((a, b) => a + b, 0), files: Object.keys(snap.files).length, vault: snap.vault?.filter((v) => v.opens).length, logins: snap.logins?.filter((l) => l.status === 200).length }));
+}
+
+function compare(aFile, bFile, allow) {
+  const a = JSON.parse(readFileSync(aFile, "utf8")), b = JSON.parse(readFileSync(bFile, "utf8"));
+  const diffs = [], allowed = new Set(allow);
+  for (const [t, n] of Object.entries(a.counts)) {
+    if (!(t in b.counts)) diffs.push(`table ${t} absente après`);
+    else if (b.counts[t] !== n) (allowed.has(t) ? console.log : (m) => diffs.push(m))(`table ${t} : ${n} avant, ${b.counts[t]} après${allowed.has(t) ? " (attendu : les 3 connexions de contrôle écrivent session, journal, appareil, alerte)" : ""}`);
+  }
+  let same = 0;
+  for (const [f, h] of Object.entries(a.files)) { if (b.files[f] === h) same++; else diffs.push(`fichier ${f} : ${b.files[f] ? "contenu différent" : "absent"}`); }
+  for (const v of b.vault ?? []) if (!v.opens) diffs.push(`coffre ${v.name} : ne se déchiffre pas`);
+  for (const u of b.uploads ?? []) if (!u.found) diffs.push(`fichier envoyé ${u.name} : introuvable ou différent`);
+  for (const l of b.logins ?? []) if (l.status !== 200 || l.wrongPasswordStatus !== 401) diffs.push(`connexion ${l.email} : ${l.status} (mauvais mot de passe : ${l.wrongPasswordStatus})`);
+  for (const p of b.pages ?? []) if (!p.sameHtml) diffs.push(`page ${p.url} : ${p.status}`);
+  if (b.integrity !== "ok") diffs.push(`intégrité : ${b.integrity}`);
+  console.log(`Fichiers identiques : ${same}/${Object.keys(a.files).length} ; tables comparées : ${Object.keys(a.counts).length}`);
+  for (const d of diffs) console.log(`ÉCART : ${d}`);
+  console.log(diffs.length ? `RÉSULTAT : ${diffs.length} écart(s)` : "RÉSULTAT : identique");
+  process.exit(diffs.length ? 1 : 0);
+}
+
+const [cmd, ...rest] = process.argv.slice(2);
+if (cmd === "seed") await seed(rest[0], rest[1], Number(arg("accounts", 3)), process.argv.includes("--light"));
+else if (cmd === "pages") await pages(rest[0], rest[1]);
+else if (cmd === "snapshot") await snapshot(rest[0], rest[1], rest[2], arg("url"));
+else if (cmd === "compare") compare(rest[0], rest[1], (arg("allow", "") || "").split(",").filter(Boolean));
+else { console.error("usage: drill-data.mjs seed|pages|snapshot|compare …"); process.exit(2); }

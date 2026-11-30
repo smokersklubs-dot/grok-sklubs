@@ -225,6 +225,7 @@ export const zh: Partial<Record<Key, string>> = {
   "settings.phoneOpen": "打开手机控制",
   "settings.about": "关于",
   "settings.version": "版本 {v}",
+  "settings.serverVersion": "服务器 {v}",
   "settings.privacy": "隐私政策",
   "settings.signOut": "退出登录",
   "settings.signOutConfirm": "退出这台服务器？",

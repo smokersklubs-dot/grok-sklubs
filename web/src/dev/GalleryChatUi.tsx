@@ -105,7 +105,7 @@ export function chatUiGet(path: string, o: FixtureOptions): unknown {
     { checkId: "auth.session_secret", severity: "critical", title: "doctor.secret", detail: "doctor.secret.detail", remediation: "openssl rand -hex 32", scope: "install" },
     { checkId: "fs.data_dir.perms_readable", severity: "warn", title: "doctor.fs.dataReadable", detail: "doctor.fs.dataReadable.detail", remediation: "chmod 700 <data>", scope: "install" },
     { checkId: "account.two_factor", severity: "ok", title: "doctor.twoFactor.ok", detail: "", scope: "account" },
-  ] };
+  ], build: { version: "0.1.0", commit: "40b4f2a9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6", builtAt: "2026-11-30T07:24:00.000Z" } };
   return undefined;
 }
 export function chatUiPost(path: string, o: FixtureOptions): unknown {

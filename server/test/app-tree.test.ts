@@ -15,6 +15,7 @@ const T = await import("../src/agent/tools-apptree.js");
 const { resourcesOf } = await import("../src/agent/turnlocks.js");
 import type { AppTreeAnswer } from "../src/apptree.js";
 import type { ToolContext } from "../src/agent/tools.js";
+import { mustRun } from "./require-env.js";
 
 const tool = (name: string) => T.appTreeTools.find((t) => t.spec.name === name)!;
 const ctx = { bot: { id: "bot-a", name: "Zoé" }, user: { id: "user-a", locale: "fr" }, depth: 0, signal: new AbortController().signal } as unknown as ToolContext;
@@ -123,7 +124,7 @@ test("the app tools take the screen like the other screen tools", () => {
   for (const n of ["app_windows", "app_tree", "app_act"]) assert.deepEqual(resourcesOf(n, {}), ["screen"], n);
 });
 
-test("the helper is valid Python", { skip: spawnSync("python3", ["--version"]).status !== 0 && "no python3 here" }, () => {
+test("the helper is valid Python", { skip: mustRun("tools", spawnSync("python3", ["--version"]).status !== 0 && "no python3 here") }, () => {
   const r = spawnSync("python3", ["-c", "import ast, sys; ast.parse(sys.stdin.read())"], { input: APP_TREE_PY, encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
 });
@@ -131,7 +132,9 @@ test("the helper is valid Python", { skip: spawnSync("python3", ["--version"]).s
 // ── Live: a real GTK app in the desktop image ─────────────────────────────────────────────────────────────────────
 const IMAGE = process.env.SKLUBOT_A11Y_IMAGE;
 const docker = (args: string[], input?: string) => spawnSync("docker", args, { input, encoding: "utf8", timeout: 60_000 });
-test("live: Mousepad in the desktop image is read and used by reference through AT-SPI", { skip: !IMAGE && "set SKLUBOT_A11Y_IMAGE to a desktop image built from docker/desktop", timeout: 120_000 }, async () => {
+// CI sets SKLUBOT_A11Y_IMAGE=sklubot-desktop (the image `npm run computer:build` just made) with SKLUBOT_REQUIRE_DOCKER=1:
+// there, a missing image name is a failure, not a skip.
+test("live: Mousepad in the desktop image is read and used by reference through AT-SPI", { skip: mustRun("docker", !IMAGE && "set SKLUBOT_A11Y_IMAGE to a desktop image built from docker/desktop"), timeout: 120_000 }, async () => {
   const name = `sklubot-apptree-${process.pid}`;
   assert.equal(docker(["run", "-d", "--name", name, IMAGE!]).status, 0);
   try {

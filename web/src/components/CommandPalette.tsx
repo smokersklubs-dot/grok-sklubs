@@ -193,7 +193,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           return (
             <li key={`${it.kind}:${i}`} role="presentation">
               {heading && <div className="search-group" role="presentation">{t(`palette.group.${heading}`)}</div>}
-              <div id={optionId(i)} role="option" aria-selected={i === index} className={cls} onMouseEnter={() => setIndex(i)} onClick={() => activate(it)}>
+              <div id={optionId(i)} role="option" aria-selected={i === index} className={cls} onMouseMove={(e) => { if (e.movementX || e.movementY) setIndex(i); }} onClick={() => activate(it)}>
                 {inner}
               </div>
             </li>

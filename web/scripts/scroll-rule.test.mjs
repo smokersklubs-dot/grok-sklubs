@@ -2,12 +2,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { scrollTrap } from "./scroll-rule.mjs";
+import { mustRun } from "./require-env.mjs";
 
 let chromium = null;
 try { ({ chromium } = await import("playwright")); } catch { /* not installed */ }
 const LONG = Array.from({ length: 80 }, (_, i) => `<p>Message ${i + 1}</p>`).join("");
 
-test("scroll rule: a page or a column that scrolls passes; content trapped behind overflow hidden fails", { skip: !chromium && "Playwright is not installed" }, async () => {
+test("scroll rule: a page or a column that scrolls passes; content trapped behind overflow hidden fails", { skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed") }, async () => {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ viewport: { width: 360, height: 640 } });

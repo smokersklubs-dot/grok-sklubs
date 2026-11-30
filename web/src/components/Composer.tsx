@@ -370,7 +370,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
           {!skillCmd.loading && skillCmd.matches.length === 0 && <div className="skill-picker-empty">{t("composer.noSkills")}</div>}
           {skillCmd.matches.map((k, i) => (
             <button key={k.id} type="button" role="option" aria-selected={i === skillCmd.active} className={`skill-picker-item ${i === skillCmd.active ? "is-active" : ""}`}
-              onMouseEnter={() => skillCmd.setActive(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => pickSkill(k.name)}>
+              onMouseMove={(e) => { if (e.movementX || e.movementY) skillCmd.setActive(i); }} onMouseDown={(e) => e.preventDefault()} onClick={() => pickSkill(k.name)}>
               <span className="skill-picker-name">{k.name}</span>
               {!k.own && <span className="pill is-shared">{t("skill.sharedBy", { name: k.botName })}</span>}
               {k.description && <span className="skill-picker-desc">{k.description}</span>}

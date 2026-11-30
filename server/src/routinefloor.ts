@@ -53,7 +53,7 @@ export const floorNote = (expr: string, locale?: Locale): string => (belowFloor(
 export const watchEvery = (everyMin: number): number => Math.max(ROUTINE_FLOOR_MIN, Math.round(Number(everyMin) || 30));
 
 /** The scheduled slot that fired last (cron routines), else the last run's start; 0 when it never ran. */
-function lastScheduled(routineId: string, lastRunAt: number | null): number {
+export function lastScheduled(routineId: string, lastRunAt: number | null): number {
   const slot = Number(q.get<{ s: string | null }>("SELECT last_slot AS s FROM routines WHERE id = ?", routineId)?.s ?? "");
   return Number.isFinite(slot) && slot > 0 ? slot : lastRunAt ?? 0;
 }

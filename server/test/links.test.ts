@@ -29,6 +29,7 @@ const { callSummaryText } = await import("../src/calls.js");
 const { bots, users } = await import("../src/store.js");
 import type { Block, TurnRequest, TurnResult } from "../src/llm/types.js";
 import type { Bot, Row } from "../src/shared.js";
+import { mustRun } from "./require-env.js";
 
 const HINT = /contains a link .*open it in your own computer's browser with browser_open first/;
 const usage = { inputTokens: 1, outputTokens: 1, cachedTokens: 0 };
@@ -122,7 +123,7 @@ test("the prompt tells every brain to open links in its own browser first (API m
   assert.doesNotMatch(buildSystemPrompt(b, u, { connectorNames: [], browser: false, shell: true }), /open it first in your own browser/, "no browser: no such advice");
 });
 
-test("API model: a user's link leads to browser_open, offered and called, with the hint in that turn only", { skip: !browserAvailable() && "no browser engine on this machine" }, async () => {
+test("API model: a user's link leads to browser_open, offered and called, with the hint in that turn only", { skip: mustRun("browser", !browserAvailable() && "no browser engine on this machine") }, async () => {
   const bot = (await call("POST", "/bots", { name: "Linky" })).json.bot as Bot;
   const before = requests.length;
   await call("POST", `/bots/${bot.id}/messages`, { text: "Regarde ça : https://youtu.be/N5IFpCacXxw?si=x" });
@@ -150,7 +151,7 @@ test("API model: a user's link leads to browser_open, offered and called, with t
   assert.doesNotMatch(said, HINT);
 });
 
-test("Codex engine: the hint reaches the tool with the user's message, the guidance reaches AGENTS.md", { skip: !browserAvailable() && "no browser engine on this machine" }, async () => {
+test("Codex engine: the hint reaches the tool with the user's message, the guidance reaches AGENTS.md", { skip: mustRun("browser", !browserAvailable() && "no browser engine on this machine") }, async () => {
   const files = new Map<string, string>();
   const inputs: string[] = [];
   setEngineHost({

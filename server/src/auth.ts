@@ -1,4 +1,4 @@
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, scrypt, scryptSync, timingSafeEqual } from "node:crypto";
 import { sealValue, unsealValue } from "./datakey.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
@@ -18,6 +18,25 @@ export function verifyPassword(password: string, stored: string): boolean {
   const expected = Buffer.from(hash, "base64");
   const actual = scryptSync(password, Buffer.from(salt, "base64"), expected.length);
   return timingSafeEqual(expected, actual);
+}
+
+/**
+ * Load fix 5 (docs/CAPACITE.md): the same scrypt (same defaults, 64-byte key, 16-byte salt, same stored form) run on
+ * libuv's thread pool instead of the main thread: `crypto.scrypt(password, salt, keylen, callback)`,
+ * https://nodejs.org/api/crypto.html#cryptoscryptpassword-salt-keylen-options-callback. The sync forms above stay for
+ * scripts and tests; every request path uses these.
+ */
+const scryptAsync = (password: string, salt: Buffer, keylen: number) =>
+  new Promise<Buffer>((resolve, reject) => scrypt(password, salt, keylen, (err, key) => (err ? reject(err) : resolve(key))));
+export async function hashPasswordAsync(password: string): Promise<string> {
+  const salt = randomBytes(16);
+  return `scrypt$${salt.toString("base64")}$${(await scryptAsync(password, salt, 64)).toString("base64")}`;
+}
+export async function verifyPasswordAsync(password: string, stored: string): Promise<boolean> {
+  const [scheme, salt, hash] = stored.split("$");
+  if (scheme !== "scrypt" || !salt || !hash) return false;
+  const expected = Buffer.from(hash, "base64");
+  return timingSafeEqual(expected, await scryptAsync(password, Buffer.from(salt, "base64"), expected.length));
 }
 
 /** Only a hash of the session token is stored, so a database leak does not hand out live sessions. */

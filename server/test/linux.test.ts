@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { networkInterfaces, tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
+import { mustRun } from "./require-env.js";
 
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-linux-"));
 process.env.SESSION_SECRET = "test-secret-test-secret-test-secret";
@@ -14,7 +15,7 @@ process.env.MAX_DESKTOPS = "1";
 const { attachmentAt, computerKind, computerState, initComputer, listFiles, readLibraryFile, runShell, saveFile, screen, storeBytes, workspaceOf } = await import("../src/computer.js");
 await initComputer();
 const linux = computerKind() === "linux";
-const skip = !linux && "no container runtime or desktop image here (npm run computer:build)";
+const skip = mustRun("docker", !linux && "no container runtime or desktop image here (npm run computer:build)");
 
 const A = "bot_linux_a", B = "bot_linux_b", USER = "usr_1";
 test("a silent meeting on the bot's desktop saves the exact end of its own upload", { skip }, async () => {

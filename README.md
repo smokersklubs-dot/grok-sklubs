@@ -18,14 +18,14 @@ Sklubot propose des [artefacts React/TypeScript modifiables](docs/ARTEFACTS-REAC
 
 | Domaine | Fonctions |
 |---|---|
-| **Bots** | Nom, rôle, description, consignes permanentes, avatar (12 formes × 11 couleurs), mode assistant personnel ou coéquipier, bot principal, niveau de réflexion, **modèle au choix par bot**, niveau d'autonomie |
+| **Bots** | Nom, rôle, description, consignes permanentes, avatar (12 formes × 11 couleurs), mode assistant personnel ou coéquipier, bot principal, niveau de réflexion, **modèle au choix par bot** (Claude, OpenAI ou xAI par clé d'API, ou **« Mon service »** : ton propre service d'IA compatible OpenAI, Réglages → Modèles, voir [docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md)), niveau d'autonomie |
 | **Tes abonnements** | Un bot peut travailler sur **ton abonnement Claude (Pro/Max) ou ChatGPT (Plus/Pro)** au lieu d'une clé d'API : Claude Code et Codex, les outils officiels d'Anthropic et d'OpenAI, tournent dans l'ordinateur du bot ; tu t'y connectes une fois **sur l'écran du bot** (réglages du bot → Cerveau → Se connecter). Les outils de Sklubot leur sont branchés (mémoire, routines, applications, coffre, équipe, écran) et les approbations restent en place. Suivi des fenêtres d'utilisation de 5 h et 7 jours |
 | **Discussion** | Réponses en direct, résumé « a travaillé 2 min · 7 étapes » dépliable, ligne de réflexion en direct, étapes d'outils repliables, sources web, cartes d'approbation / de question / de connexion, envoi pendant que le bot travaille (le message rejoint le tour en cours), arrêt, nouvelle conversation |
 | **Ordinateur** | **Un ordinateur Linux par bot, gratuit, sur ton serveur** (aucun service payant type Orgo) : **écran en direct** (flux VNC dans le navigateur, observation en lecture seule ou prise de main, puis « rendre la main »), **bureau habillé aux couleurs du bot** (fond d'écran, dock Navigateur/Terminal/Fichiers, page d'accueil avec horloge, nom, rôle et recherche), bouton **« ranger l'écran »** (ferme les fenêtres, garde les connexions), navigateur réparé automatiquement s'il ne répond plus ; conteneur isolé : bureau graphique, navigateur Chromium, terminal, gestionnaire de fichiers, shell root, installation de logiciels ; tout est conservé entre les conversations ; **mise en veille automatique et réveil à la demande** ; capture, clic, saisie, touches, défilement, glisser ; bibliothèque de fichiers téléchargeables ; **vue en direct et prise de contrôle** depuis l'interface |
 | **Applications** | **Catalogue d'applications à ajouter en une étape** (GitHub, Stripe, Hugging Face, documentation technique…), dont les **données de l'activité** pour la chasse aux pépites : HubSpot, Klaviyo, Intercom, Amplitude, Mixpanel, Semrush, Ahrefs, Supermetrics, Windsor.ai (GA4, Search Console, publicités…), Notion. **Connexion OAuth** dans une fenêtre du fournisseur (« Se connecter »), renouvelée automatiquement. Et tout serveur d'outils au standard ouvert MCP (URL + jeton, ou connexion OAuth détectée toute seule). Lectures automatiques, écritures soumises à approbation, « toujours autoriser » mémorisé et révocable |
 | **Coffre** | Identifiants enregistrés et chiffrés ; le bot les saisit sur son ordinateur **sans jamais voir le mot de passe**, après ton accord ; tout ce qui revient vers le modèle est nettoyé |
 | **Fichiers et images** | Pièces jointes dans la discussion (le bot voit les images, les autres fichiers arrivent sur son ordinateur), envoi de fichiers par le bot, **génération d'images** |
-| **Canaux** | **Telegram** par bot : écris à ton bot depuis ton téléphone, il te répond et te prévient quand il a besoin de toi |
+| **Canaux** | **Telegram** par bot : écris à ton bot depuis ton téléphone, il te répond et te prévient quand il a besoin de toi ; **Slack** et **Discord** ; une **adresse e-mail propre au bot** (réception) |
 | **Recherche** | Dans tous les messages, y compris les conversations d'avant une remise à zéro ; recherche web pour tous les modèles (Claude nativement, les autres via Brave ou SearXNG) |
 | **Surveillance** | Routines déclenchées seulement quand une page web ou un fichier change (gratuit tant que rien ne bouge) ; historique des exécutions ; rattrapage des routines manquées |
 | **Pages** | Les bots publient rapports et tableaux de bord à une adresse publique, révocable |
@@ -33,12 +33,12 @@ Sklubot propose des [artefacts React/TypeScript modifiables](docs/ARTEFACTS-REAC
 | **Prudence** | Le contenu venu de l'extérieur (pages, recherches, applications) est signalé au modèle comme simple information ; après en avoir lu, même un bot « de confiance » redemande avant de modifier une application |
 | **Équipe** | Export et import d'une équipe de bots ; choix des familles d'outils par bot ; règles de réponse dans les groupes |
 | **Compte** | Lien de connexion à usage unique (`node server/dist/sign-in-link.js email`), liste d'adresses autorisées (`ALLOWED_EMAILS` — un filtre, pas une authentification : l'adresse n'est pas vérifiée, voir `.env.example`), changement de mot de passe, export de toutes tes données, suppression du compte |
-| **Langue** | Interface, textes du serveur et réponses des bots en **français ou en anglais** |
-| **Téléphone** | Version mobile installable sur l'écran d'accueil (iPhone, iPad) et **application Android (APK)** à télécharger depuis ton serveur |
+| **Langue** | Interface, textes du serveur et réponses des bots en **français, anglais, espagnol, allemand et italien** ; portugais et chinois en partie (le reste s'affiche en anglais, [docs/LANGUES.md](docs/LANGUES.md)) |
+| **Téléphone** | Version mobile installable sur l'écran d'accueil (iPhone, iPad, Android). Appli Android : voir « Télécharger les applications » plus bas |
 | **Ordinateur (application)** | **Application Sklubot pour Windows, macOS et Linux** : ton Sklubot dans sa propre fenêtre, notifications, icône dans la barre avec les non-lus, et le **Relais intégré** pour que tes bots pilotent ton ordinateur avec ton accord — voir [companion/LISEZMOI.md](companion/LISEZMOI.md) |
 | **Artefacts web** | Créer un prototype privé dans le chat, le modifier, consulter ses versions et télécharger ses fichiers. [Guide des artefacts](docs/ARTEFACTS.md) |
-| **Méthodes de travail** | Claude Code, Codex et Grok disposent de 60 procédures françaises consultables par titre avec `guide_read` et d’un index de 169 ressources OpenDesign. [Manuel portable](server/templates/methodes/manuel.md) · [Répertoire OpenDesign](server/templates/methodes/opendesign.md) |
-| **Mise en ligne** | **Installation sur un VPS en une commande** (Docker, HTTPS automatique, mises à jour, sauvegarde) — voir [docs/INSTALLATION-VPS.md](docs/INSTALLATION-VPS.md) ; ou Coolify — voir [docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md) |
+| **Méthodes de travail** | Tous les bots (modèle par API, Claude Code ou Codex) disposent de 60 procédures françaises consultables par titre avec `guide_read` et d’un index de 169 ressources OpenDesign. [Manuel portable](server/templates/methodes/manuel.md) · [Répertoire OpenDesign](server/templates/methodes/opendesign.md) |
+| **Mise en ligne** | **Installation sur un VPS en une commande** (Docker, HTTPS automatique, mises à jour, sauvegarde) — voir [docs/INSTALLATION-VPS.md](docs/INSTALLATION-VPS.md) ; ou Coolify — voir [docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md) ; **recette de chaque version** (quelle version tourne, `npm run release:check`, essais à la main) — voir [docs/RECETTE.md](docs/RECETTE.md) ; **qualification de la version** (état, matrice fonction par fonction, exploitation, verdict) — voir [docs/release/RAPPORT-FINAL.md](docs/release/RAPPORT-FINAL.md) |
 | **Mémoire** | Souvenirs enregistrés par le bot, **apprentissage automatique** après les conversations (avec dédoublonnage), sélection des souvenirs pertinents à chaque tour, **recherche classée et rappel automatique par mots-clés** (sans modèle, [docs/MEMOIRE.md](docs/MEMOIRE.md)), **résumé automatique** des longues conversations |
 | **Compétences** | Procédures rédigées par toi, injectées dans le bot |
 | **Automatisation** | Routines créées en discutant : planifiées (cron + fuseau), ponctuelles, ou **déclenchées par webhook** ; chaque exécution travaille **dans son propre fil** (le chat principal ne reçoit que le résultat) ; **un modèle au choix par routine** (ou pour toutes les routines, pour le travail de fond) ; points réguliers proactifs du bot principal |
@@ -57,8 +57,8 @@ bon fichier pour l'appareil du visiteur :
 | Windows 10/11 | Application Sklubot (installateur `.exe` ou `.zip` sans installation), Relais intégré | `/telecharger`, ou les [versions GitHub](https://github.com/smokersklubs-dot/grok-sklubs/releases) (`desktop-v…`) |
 | macOS 11+ (Intel et Apple Silicon) | Application Sklubot (`.dmg`), Relais intégré | idem |
 | Linux | Application Sklubot (`.deb` ou `.AppImage`), Relais intégré | idem |
-| Android | Application Sklubot (`.apk`) | `/download/sklubot.apk` |
-| iPhone, iPad | Pas d'application native : Safari › Partager › « Sur l'écran d'accueil » | — |
+| Android | L'appli Sklubot native (`mobile/`, celle que la CI teste) dès qu'une version GitHub la contient (`sklubot-complet-<version>.apk` ; aujourd'hui la 1.1.0 du 16/11/2026, version `desktop-v1.0.0`) ; sinon l'**ancienne « appli web Android »** (`android/`, une fenêtre sur Sklubot, sans dictée ni appel vocal), signalée comme telle sur `/telecharger` | `/telecharger` (l'ancien lien `/download/sklubot.apk` mène au même fichier) |
+| iPhone, iPad | Pas d'application native publiée : Safari › Partager › « Sur l'écran d'accueil » | — |
 
 Applications non signées pour l'instant : premier lancement sous Windows (SmartScreen) et macOS (Gatekeeper) expliqué
 dans [companion/LISEZMOI.md](companion/LISEZMOI.md). Publier une version : [docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md).
@@ -197,7 +197,8 @@ docker compose -f docker-compose.vps.yml exec sklubot node server/dist/reset-pas
 
 ### Génération d'images
 
-Elle s'active dès qu'une clé `OPENAI_API_KEY` ou `XAI_API_KEY` est présente, ou avec `IMAGE_API_KEY` /
+Elle s'active dès qu'une clé `OPENAI_API_KEY` ou `XAI_API_KEY` est présente (xAI reste un fournisseur de modèles et
+d'images par clé d'API ; la voix temps réel xAI et l'« équipe Grok » ont été retirées le 30/11/2026), ou avec `IMAGE_API_KEY` /
 `IMAGE_BASE_URL` / `IMAGE_MODEL` pour tout service compatible. Les noms de modèles par défaut
 (`gpt-image-1`, `grok-2-image`) n'ont pas pu être essayés ici : ajuste `IMAGE_MODEL` si ton fournisseur en attend un autre.
 
@@ -248,13 +249,15 @@ server/src/llm/        fournisseurs de modèles (Claude, compatible OpenAI/xAI)
 server/src/agent/      boucle d'agent, outils, mémoire, équipe, prompt
 server/src/            base, routes HTTP, ordinateur, connecteurs, planificateur, usage
 docker/desktop/        image de l'ordinateur Linux des bots
-android/               application Android
+android/               ancienne « appli web Android » (WebView, servie en /download/sklubot.apk)
+mobile/                appli native Expo pour Android et iPhone (celle que la CI teste)
 companion/             application Sklubot pour ordinateur (Electron) avec le Relais intégré
 Dockerfile.production, docker-compose.coolify.yml   mise en ligne
 server/test/           tests de bout en bout
 web/src/               interface React (web/src/dev/ : galerie des états, jamais livrée)
 docs/API.md            référence de l'API
 docs/DESIGN.md         règles d'interface
+docs/RECETTE.md        recette d'une version (vérifier ce qui est en ligne)
 docs/cleanroom/        cahiers des charges fonctionnels issus de l'étude
 ```
 

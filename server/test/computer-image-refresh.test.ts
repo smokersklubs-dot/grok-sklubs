@@ -3,6 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
+import { mustRun } from "./require-env.js";
 
 // A deploy rebuilds the bots' computer image (docker-compose.coolify.yml desktop-image). A computer made from the older
 // image is made again from the new one at its next wake, when nothing runs in it: its home volume (/root) is kept.
@@ -19,7 +20,7 @@ const { docker, containerName, linuxScreen, forgetImageId } = await import("../s
 const dockerUp = (await docker(["info"], { timeoutMs: 8000 }).catch(() => ({ code: 1 }))).code === 0;
 const baseThere = dockerUp && (await docker(["image", "inspect", BASE, "--format", "{{.Id}}"], { timeoutMs: 8000 })).code === 0;
 
-test("a computer made from an older image is made again from the new one, its home folder kept", { skip: !baseThere && "Docker or the desktop image is not here", timeout: 480_000 }, async () => {
+test("a computer made from an older image is made again from the new one, its home folder kept", { skip: mustRun("docker", !baseThere && "Docker or the desktop image is not here"), timeout: 480_000 }, async () => {
   const { initComputer, screen } = await import("../src/computer.js");
   const { bots, users } = await import("../src/store.js");
   assert.equal((await docker(["tag", BASE, TAG])).code, 0);

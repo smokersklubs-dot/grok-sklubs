@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -25,26 +25,34 @@ async function call(who: "a" | "b" | "none", method: string, url: string, body?:
   if (set && who !== "none") jars[who] = set.split(";")[0];
   return { status: res.status, json: await res.json().catch(() => null) as any };
 }
+/** The health state without the build fields (checked on their own above). */
+const state = (j: any) => ({ ok: j.ok, status: j.status, code: j.code });
 const statusFile = path.join(process.env.DATA_DIR!, BACKUP_STATUS_FILE);
 
 test("the public health check is short: ok/degraded and a code, nothing else", async () => {
   const r = await call("none", "GET", "/health");
   assert.equal(r.status, 200);
-  assert.deepEqual(r.json, { ok: true, status: "ok", code: "ok" });
+  // Plus which build answers (buildinfo.ts): the package version, the commit and the build date — "unknown" when not known.
+  const pkg = JSON.parse(readFileSync(path.join(import.meta.dirname, "..", "..", "package.json"), "utf8"));
+  assert.deepEqual(Object.keys(r.json).sort(), ["builtAt", "code", "commit", "ok", "status", "version"]);
+  assert.deepEqual(state(r.json), { ok: true, status: "ok", code: "ok" });
+  assert.equal(r.json.version, pkg.version);
+  assert.match(r.json.commit, /^([0-9a-f]{7,40}|unknown)$/);
+  assert.ok(r.json.builtAt === "unknown" || !Number.isNaN(Date.parse(r.json.builtAt)), r.json.builtAt);
 });
 
 test("an old or failed backup makes it degraded (still 200 and ok: true for the apps and the healthcheck)", async () => {
   writeFileSync(statusFile, JSON.stringify({ at: Date.now() - 30 * 3_600_000, archive: "x.tar", ok: true }));
   resetHealthCache();
-  assert.deepEqual((await call("none", "GET", "/health")).json, { ok: true, status: "degraded", code: "backup_old" });
+  assert.deepEqual(state((await call("none", "GET", "/health")).json), { ok: true, status: "degraded", code: "backup_old" });
   writeFileSync(statusFile, JSON.stringify({ at: Date.now(), ok: false }));
   resetHealthCache();
   const r = await call("none", "GET", "/health");
   assert.equal(r.status, 200);
-  assert.deepEqual(r.json, { ok: true, status: "degraded", code: "backup_failed" });
+  assert.deepEqual(state(r.json), { ok: true, status: "degraded", code: "backup_failed" });
   writeFileSync(statusFile, JSON.stringify({ at: Date.now() - 3_600_000, archive: "sklubot-sauvegarde-1.tar", ok: true, secrets: "age" }));
   resetHealthCache();
-  assert.deepEqual((await call("none", "GET", "/health")).json, { ok: true, status: "ok", code: "ok" });
+  assert.deepEqual(state((await call("none", "GET", "/health")).json), { ok: true, status: "ok", code: "ok" });
 });
 
 test("the detail is for the owner only", async () => {
@@ -62,6 +70,38 @@ test("the detail is for the owner only", async () => {
   assert.ok(r.json.checks.disk.detail.freeMb > 0);
   assert.equal(r.json.checks.backup.detail.secrets, "age");
   rmSync(statusFile);
+});
+
+// D-12 (docs/release/RECETTE.md): a production server that has NEVER been backed up must not look healthy. Backups are
+// expected in production (NODE_ENV=production, as in Dockerfile.production) unless BACKUP_EXPECTED=0, or anywhere with
+// BACKUP_EXPECTED=1. A new install gets 26 h (the backup age limit) after its first account before it counts.
+test("no backup at all: degraded in production once the install is older than a day, not counted otherwise", async () => {
+  const { q } = await import("../src/db.js");
+  const health = async () => { resetHealthCache(); return (await call("none", "GET", "/health")); };
+  const keep = { NODE_ENV: process.env.NODE_ENV, BACKUP_EXPECTED: process.env.BACKUP_EXPECTED };
+  try {
+    rmSync(statusFile, { force: true });
+    delete process.env.NODE_ENV; delete process.env.BACKUP_EXPECTED;
+    assert.deepEqual(state((await health()).json), { ok: true, status: "ok", code: "ok" }, "outside production: not counted (backups may live elsewhere)");
+    process.env.NODE_ENV = "production";
+    assert.deepEqual(state((await health()).json), { ok: true, status: "ok", code: "ok" }, "a new install has a day to make its first backup");
+    resetHealthCache();
+    assert.equal((await call("a", "GET", "/health/deep")).json.checks.backup.code, "no_backup_yet");
+    q.run("UPDATE users SET created_at = ?", Date.now() - 30 * 3_600_000);
+    const r = await health();
+    assert.equal(r.status, 200, "degraded stays HTTP 200: Docker's healthcheck only fails on down");
+    assert.deepEqual(state(r.json), { ok: true, status: "degraded", code: "no_backup" });
+    process.env.BACKUP_EXPECTED = "0";
+    assert.deepEqual(state((await health()).json), { ok: true, status: "ok", code: "ok" }, "BACKUP_EXPECTED=0: backups are made elsewhere");
+    delete process.env.NODE_ENV; process.env.BACKUP_EXPECTED = "1";
+    assert.deepEqual(state((await health()).json), { ok: true, status: "degraded", code: "no_backup" }, "BACKUP_EXPECTED=1 outside production");
+    writeFileSync(statusFile, JSON.stringify({ at: Date.now() - 3_600_000, ok: true }));
+    assert.deepEqual(state((await health()).json), { ok: true, status: "ok", code: "ok" }, "a recent backup: ok");
+  } finally {
+    rmSync(statusFile, { force: true });
+    for (const [k, v] of Object.entries(keep)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    resetHealthCache();
+  }
 });
 
 test("Docker reachability: a proxy that answers OK, one that is down", async () => {

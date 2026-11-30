@@ -18,6 +18,7 @@ const { users, bots } = await import("../src/store.js");
 const { hardenCommand, classifyTool, IMAGE_CHROMIUM } = await import("../src/thirdpartymcp.js");
 import type { PageAuditAnswer } from "../src/pageaudit.js";
 import type { ToolContext } from "../src/agent/tools.js";
+import { mustRun } from "./require-env.js";
 
 const user = users.create("audit@example.com", "Audit", "x", "fr");
 const bot = bots.create(user.id, { name: "Suzanne" });
@@ -98,7 +99,7 @@ test("the summary says when a tool could not run, and the library path drops /ro
   assert.equal(libraryPath("/root/files/audits/a-1"), "audits/a-1");
 });
 
-test("the in-computer script is valid JavaScript and answers no_tools where the tools are missing", { skip: spawnSync("node", ["--version"]).status !== 0 && "no node" }, () => {
+test("the in-computer script is valid JavaScript and answers no_tools where the tools are missing", { skip: mustRun("tools", spawnSync("node", ["--version"]).status !== 0 && "no node") }, () => {
   const file = path.join(process.env.DATA_DIR!, "audit.js");
   writeFileSync(file, PAGE_AUDIT_JS);
   assert.equal(spawnSync("node", ["--check", file]).status, 0);
@@ -126,7 +127,7 @@ const liveSkip = (() => {
   if (docker(["run", "--rm", "--entrypoint", "test", IMAGE, "-x", "/opt/sklubot/sklubot-axe"]).status !== 0) return `${IMAGE} has no audit tools (built before L115): set SKLUBOT_AUDIT_IMAGE`;
   return false;
 })();
-test("live: Lighthouse and axe audit a small page inside the desktop image, reports saved, summary short", { skip: liveSkip, timeout: 300_000 }, () => {
+test("live: Lighthouse and axe audit a small page inside the desktop image, reports saved, summary short", { skip: mustRun("docker", liveSkip), timeout: 300_000 }, () => {
   const name = `sklubot-audit-test-${process.pid}`;
   assert.equal(docker(["run", "-d", "--init", "--name", name, "--entrypoint", "sleep", IMAGE, "infinity"]).status, 0);
   try {

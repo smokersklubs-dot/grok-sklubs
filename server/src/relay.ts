@@ -902,7 +902,8 @@ export function appDownloads(dir = path.join(config.webDist, "download"), releas
   }
   const desktop = [...best.values()].map(({ rank: _rank, ...f }) => f).sort((a, b) => a.name.localeCompare(b.name));
   let android: AppDownloads["android"] = null;
-  // The native app attached to a release (newest version) replaces the older WebView app this server may serve.
+  // The native app attached to a release (newest version) replaces the older WebView app this server may serve
+  // (web/public/download/sklubot.apk, built from android/ — docs/DEPLOIEMENT.md), which is flagged « legacy ».
   let apkRank = -1;
   for (const e of released) {
     const m = ANDROID_FILE.exec(e.name);
@@ -910,7 +911,7 @@ export function appDownloads(dir = path.join(config.webDist, "download"), releas
     const rank = Number(m[1]) * 1e8 + Number(m[2]) * 1e4 + Number(m[3]);
     if (rank > apkRank) { apkRank = rank; android = { url: e.url, size: e.size, version: `${m[1]}.${m[2]}.${m[3]}`, name: e.name }; }
   }
-  if (!android) try { const st = statSync(path.join(dir, "sklubot.apk")); if (st.isFile()) android = { url: "/download/sklubot.apk", size: st.size }; } catch { /* not on this server */ }
+  if (!android) try { const st = statSync(path.join(dir, "sklubot.apk")); if (st.isFile()) android = { url: "/download/sklubot.apk", size: st.size, legacy: true }; } catch { /* not on this server */ }
   return { android, desktop, releasesUrl: RELEASES_URL };
 }
 

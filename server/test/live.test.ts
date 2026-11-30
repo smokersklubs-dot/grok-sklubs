@@ -6,6 +6,7 @@ import path from "node:path";
 import { after, test } from "node:test";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { mustRun } from "./require-env.js";
 
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-live-"));
 process.env.SESSION_SECRET = "test-secret-test-secret-test-secret";
@@ -45,7 +46,7 @@ after(async () => {
   for (const s of [site, toolServer]) { s.closeAllConnections(); s.close(); }
 });
 
-test("a bot can open a page, read it, type and click", { skip: !browserAvailable() && "no browser engine installed" }, async () => {
+test("a bot can open a page, read it, type and click", { skip: mustRun("browser", !browserAvailable() && "no browser engine installed") }, async () => {
   const shot = await screen.open("bot_a", "usr_1", `http://127.0.0.1:${sitePort}/`);
   assert.equal(shot.title, "Test page");
   assert.ok(shot.data.length > 1000, "screenshot has content");

@@ -1,8 +1,8 @@
-import { statfsSync } from "node:fs";
+import { freeBytesOf } from "./computerguard.js";
 import { computerKind } from "./computer.js";
 import { config } from "./config.js";
 import { tr } from "./i18n.js";
-import { isSharedMachine, machineMembers, sleepBiggestIdle } from "./linux.js";
+import { isSharedMachine, machineMembers, pruneLongAsleep, sleepBiggestIdle } from "./linux.js";
 import { membersOf } from "./sharedcomputers.js";
 import { bots, rows, users } from "./store.js";
 
@@ -14,10 +14,8 @@ import { bots, rows, users } from "./store.js";
  */
 export const watchState = { lastActionAt: 0, everyMs: 60_000, gapMs: 5 * 60_000 };
 
-/** Free bytes on the disk of `dir` (statfs: blocks available to unprivileged users × block size). */
-export function freeBytes(dir: string): number | null {
-  try { const s = statfsSync(dir); return Number(s.bavail) * Number(s.bsize); } catch { return null; }
-}
+/** Free bytes on the disk of `dir` (computerguard.ts). */
+export const freeBytes = freeBytesOf;
 
 /** One check (exported for tests): what it did, if anything. */
 export async function diskCheck(o: { free?: number | null; at?: number } = {}): Promise<{ key: string; bytes: number } | null> {
@@ -26,7 +24,12 @@ export async function diskCheck(o: { free?: number | null; at?: number } = {}): 
   const at = o.at ?? Date.now();
   if (free === null || free >= config.diskFreeMinMb * 1024 * 1024 || at - watchState.lastActionAt < watchState.gapMs) return null;
   const slept = await sleepBiggestIdle();
-  if (!slept) return null;
+  if (!slept) {
+    // Load fix 3: nothing awake to stop; computers asleep for days give back their container's own layer (never a volume).
+    const pruned = await pruneLongAsleep(config.diskPruneAsleepDays);
+    if (pruned.length) { watchState.lastActionAt = at; console.log(`[disk] ${Math.round(free / 1024 / 1024)} MB free on the server: removed the stopped container of ${pruned.length} computer(s) asleep for ${config.diskPruneAsleepDays}+ days (${pruned.map((p) => p.key).join(", ")}); their home volumes and libraries are kept.`); }
+    return null;
+  }
   watchState.lastActionAt = at;
   const loc = users.localeOf(slept.userId);
   const freeMb = Math.round(free / 1024 / 1024);

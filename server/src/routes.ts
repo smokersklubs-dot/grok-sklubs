@@ -1,5 +1,5 @@
 import { body, fail, HttpError } from "./routeinput.js"; import { isLocale } from "./clientshared/locales.js"; import type { Locale } from "./shared.js";
-import { registerSectionRoutes } from "./sectionroutes.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js";
+import { registerSectionRoutes } from "./sectionroutes.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js";
 import { createHash } from "node:crypto";
 import { closeSync, createReadStream } from "node:fs";
 import path from "node:path";
@@ -26,7 +26,7 @@ import { RESPONSE_ALREADY_SENT } from "@hono/node-server/utils/response";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createRoom, dispatchToRoom, validMembers } from "./agent/team.js"; import { skillPlus } from "./skillplus.js";
 import { retireBot } from "./agent/tools.js";
-import { dropSession, hashPassword, originAllowed, seal, SESSION_COOKIE, setupCodeMatches, setupCodeRequired, signupOpen, userForToken, verifyPassword } from "./auth.js";
+import { dropSession, hashPasswordAsync, originAllowed, seal, SESSION_COOKIE, setupCodeMatches, setupCodeRequired, signupOpen, userForToken, verifyPasswordAsync } from "./auth.js"; // load fix 5: scrypt off the main thread
 import { emit, getLive, subscribe } from "./bus.js";
 import { workspaceOf } from "./computer.js";
 import { attachmentAt, computerKind, computerState, isInlineAudio, isInlineImage, isInlineVideo, listFiles, listTeamFiles, mimeOf, openLibraryFile, openTeamFile, readLibraryFile, removeTeamFolder, removeWorkspace, resolveInTeam, resolveInWorkspace, screen, storeBytes, teamFolderState } from "./computer.js";
@@ -251,10 +251,10 @@ site.on(["GET", "HEAD"], "/l/:token", (c) => servePublicLink(c));
 // Monitoring (monitor.ts): fast and public, so it says only ok / degraded / down and the first problem's short code.
 // `ok: true` means "a Sklubot answers here" (the apps and the companion check it) — also when degraded. HTTP 200 unless
 // the database cannot be written or the disk is full ("down": 503), so Docker's / Coolify's healthcheck (curl -f) only
-// fails when the server really cannot work. The detail is for the server's owner: GET /api/health/deep.
+// fails when the server really cannot work. The detail is for the server's owner: GET /api/health/deep. Plus the build (buildinfo.ts).
 api.get("/health", async (c) => {
   const r = await healthReport();
-  return c.json({ ok: r.status !== "down", status: r.status, code: r.code }, r.status === "down" ? 503 : 200, { "cache-control": "no-store" });
+  return c.json({ ok: r.status !== "down", status: r.status, code: r.code, ...buildInfo() }, r.status === "down" ? 503 : 200, { "cache-control": "no-store" });
 });
 // The download page (/telecharger) is public: it is linked from the sign-in page.
 api.get("/downloads", (c) => c.json(appDownloads(undefined, releasedDesktopFiles()))); registerMetricsRoute(api); // L184 Prometheus, METRICS_TOKEN (chatplusroutes.ts)
@@ -298,7 +298,7 @@ function clientIp(c: Context): string {
 
 // Checked against when the email is unknown, so a wrong address takes as long as a wrong password.
 let dummyHash: string | null = null;
-const dummyCheck = (password: string) => { dummyHash ??= hashPassword("not-a-real-password"); verifyPassword(password, dummyHash); };
+const dummyCheck = async (password: string) => { dummyHash ??= await hashPasswordAsync("not-a-real-password"); await verifyPasswordAsync(password, dummyHash); };
 
 /** The first bot's name and role: chosen at sign-up, else the server's settings, else "Juno" / "Chief of staff". */
 export function firstBotIdentity(locale: Locale, name?: unknown, label?: unknown): { name: string; label: string } {
@@ -336,7 +336,7 @@ api.post("/auth/signup", async (c) => {
   const choice: SignupChoice | null = signupChoice({ plan: b.plan, planInvite: b.planInvite, acceptTerms: b.acceptTerms, email, first: users.count() === 0 });
   // The account's first bot needs a place in the team (MAX_BOTS): checked before anything is created.
   bots.assertRoom();
-  const user = users.create(email, String(b.name ?? ""), hashPassword(password), locale);
+  const passHash = await hashPasswordAsync(password); if (users.byEmail(email)) fail(409, "An account with this email already exists."); const user = users.create(email, String(b.name ?? ""), passHash, locale); // hashed off the main thread, then checked again
   accountCreated(user.id, choice);
   // Every account starts with one main bot so there is someone to talk to straight away. Its name and role: what the
   // person chose on the sign-up form, else the server's settings (FIRST_BOT_NAME / FIRST_BOT_LABEL), else the defaults.
@@ -365,8 +365,8 @@ api.post("/auth/login", async (c) => {
   const user = users.byEmail(email);
   const password = String(b.password ?? "");
   // Each refused password counts for the Sentinelle (a burst of them may be someone trying passwords): the address only.
-  if (!user) { dummyCheck(password); noteSignal("login_failure", clientIp(c)); fail(401, "Wrong email or password."); }
-  if (!verifyPassword(password, user!.passHash)) { noteSignal("login_failure", clientIp(c)); fail(401, "Wrong email or password."); }
+  if (!user) { await dummyCheck(password); noteSignal("login_failure", clientIp(c)); fail(401, "Wrong email or password."); }
+  if (!(await verifyPasswordAsync(password, user!.passHash))) { noteSignal("login_failure", clientIp(c)); fail(401, "Wrong email or password."); }
   attempts.delete(`login:${email}`);
   const second = startSession(c, user!.id, "password");
   if (second) return c.json(second);
@@ -1301,9 +1301,9 @@ api.put("/account/password", async (c) => {
   const user = c.get("user");
   const b = await body(c);
   throttle(`pw:${user.id}`);
-  if (!verifyPassword(String(b.current ?? ""), user.passHash)) fail(401, "The current password is wrong.");
+  if (!(await verifyPasswordAsync(String(b.current ?? ""), user.passHash))) fail(401, "The current password is wrong.");
   if (String(b.next ?? "").length < 8) fail(400, "Choose a password of at least 8 characters.");
-  account.setPassword(user.id, hashPassword(String(b.next)));
+  account.setPassword(user.id, await hashPasswordAsync(String(b.next)));
   // Every other device is signed out; this one stays in.
   account.dropOtherSessions(user.id, sha256(getCookie(c, SESSION_COOKIE) ?? ""));
   dropResetLinks(user.id);
@@ -1324,7 +1324,7 @@ setAccountRemover(removeAccountData);
 api.delete("/account", async (c) => {
   const user = c.get("user");
   throttle(`pw:${user.id}`);
-  if (!verifyPassword(String((await body(c)).password ?? ""), user.passHash)) fail(401, "The password is wrong.");
+  if (!(await verifyPasswordAsync(String((await body(c)).password ?? ""), user.passHash))) fail(401, "The password is wrong.");
   await removeAccountData(user.id);
   deleteCookie(c, SESSION_COOKIE, { path: "/" });
   return c.json({ ok: true });

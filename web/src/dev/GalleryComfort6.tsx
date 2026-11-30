@@ -89,7 +89,7 @@ export function comfort6Get(path: string, o: FixtureOptions & { empty: boolean }
           f("runtime.node", "ok", "doctor.node.ok", "install"), f("auth.session_secret", "ok", "doctor.secret.ok", "install"), f("net.https", "ok", "doctor.https.ok", "install"),
           f("disk.free", "ok", "doctor.disk.ok", "install"), f("vault.health", "ok", "doctor.vault.ok", "account"),
         ];
-    return { findings, summary: {}, install: true, node: "v22.13.0" };
+    return { findings, summary: {}, install: true, node: "v22.13.0", build: { version: "0.1.0", commit: "40b4f2a9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6", builtAt: "2026-11-30T07:24:00.000Z" } };
   }
   return undefined;
 }

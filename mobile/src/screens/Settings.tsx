@@ -5,6 +5,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, KeyboardAvoidingView, Linking, Modal, ScrollView, Switch, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { checkHealth, serverBuildLabel } from "../api/client";
 import { Logo } from "../components/Character";
 import { LanguageChoice } from "../components/LanguageChoice";
 import { Icon } from "../components/Icon";
@@ -88,6 +89,9 @@ export function SettingsScreen() {
     await setBackgroundCheck(false);
   };
   const version = `${Application.nativeApplicationVersion ?? "1.0.0"} (${Application.nativeBuildVersion ?? "1"})`;
+  // The server's own version and commit next to the app's (GET /api/health, server/src/buildinfo.ts; docs/RECETTE.md).
+  const [serverBuild, setServerBuild] = useState<string | null>(null);
+  useEffect(() => { if (origin) void checkHealth(origin).then((r) => setServerBuild(r.ok && r.build ? serverBuildLabel(r.build) : null)); }, [origin]);
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 10, paddingHorizontal: 16, paddingBottom: 32 }}>
@@ -147,6 +151,7 @@ export function SettingsScreen() {
           <View>
             <Text style={{ color: c.text, fontSize: 16, fontWeight: "600" }}>Sklubot</Text>
             <Text style={{ color: c.text3, fontSize: 13 }}>{t("settings.version", { v: version })}</Text>
+            {serverBuild && <Text style={{ color: c.text3, fontSize: 13 }}>{t("settings.serverVersion", { v: serverBuild })}</Text>}
           </View>
         </View>
         <Row icon="info" title={t("settings.privacy")} onPress={() => origin && void WebBrowser.openBrowserAsync(`${origin}/confidentialite`)} />

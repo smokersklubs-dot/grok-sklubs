@@ -7,6 +7,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { userInfo } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { mustRun } from "./require-env.mjs";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const OUTPUTS = ["web/dist", "server/dist"];
@@ -43,7 +44,7 @@ test("the path check finds a builder's folders and spares the documented example
 
 for (const out of OUTPUTS) {
   const dir = join(REPO, out);
-  test(`${out} holds no builder path nor user name`, { skip: !existsSync(dir) && `${out} is not built here` }, () => {
+  test(`${out} holds no builder path nor user name`, { skip: mustRun("SKLUBOT_REQUIRE_BUILD", !existsSync(dir) && `${out} is not built here`) }, () => {
     const bad = [];
     for (const f of files(dir)) for (const l of leaks(readFileSync(f, "utf8"), userInfo().username)) bad.push(`${relative(REPO, f)}: ${l}`);
     assert.deepEqual([...new Set(bad)].slice(0, 20), []);

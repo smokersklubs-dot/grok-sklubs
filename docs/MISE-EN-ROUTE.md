@@ -30,7 +30,7 @@ Panneau du bot → **Pépites** → **Lancer la chasse aux pépites** (chaque jo
 
 ## 6. Téléphones
 - **iPhone** : Safari → ton adresse → Partager → **Sur l'écran d'accueil**.
-- **Android** : ouvre `https://ton-domaine/download/sklubot.apk` et installe.
+- **Android** : ouvre `https://ton-domaine/telecharger` et installe le fichier proposé (l'appli native si une version GitHub la contient, sinon l'ancienne « appli web Android », sans dictée ni appel vocal).
   - « Application non installée » : désinstalle d'abord toute ancienne Sklubot (Paramètres → Applications → Sklubot → Désinstaller), supprime les anciens `sklubot*.apk` dans Mes fichiers → Téléchargements, retélécharge, puis réessaie. Sur Samsung, vérifie aussi Paramètres → Sécurité et confidentialité → **Blocage automatique** (à désactiver le temps de l'installation) et Play Store → Play Protect.
 - [ ] Discussion, personnages et pépites s'affichent bien ; le micro marche.
 

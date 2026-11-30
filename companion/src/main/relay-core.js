@@ -41,6 +41,7 @@ const VIEW_KEEPALIVE_MS = 5_000;
  *   askCommand(p: { promptId: string, bot: Bot, command: string, cwd: string|null, timeoutMs: number, floor?: string, scripts?: { path: string, sha256: string, lines: string[], more: number, binary: boolean }[] }): Promise<{ decision: 'run'|'refuse'|'expired', alwaysForBot?: boolean }>,
  *   askGuard?(p: { promptId: string, bot: Bot, kind: 'terminal'|'shortcut'|'gpu'|'net'|'phone'|'phone_password'|'close'|'clipboard', detail: string, timeoutMs: number }): Promise<'allow'|'refuse'|'expired'>,
  *   onPhones?(uses: { serial: string, model: string, botName: string, since: number }[]): void,
+ *   onApp?(app: string): void,
  *   cancelPrompt(promptId: string): void,
  *   onSession(session: Session|null): void,
  *   onLocked(locked: boolean): void,

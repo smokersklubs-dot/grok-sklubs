@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, test } from "node:test";
+import { mustRun } from "./require-env.js";
 
 // SK-P0-04 with the real Docker of this machine: deploy/backup.sh (online database copy, a computer's home, secrets
 // encrypted with a passphrase, manifest, rotation) then deploy/restore-drill.sh (isolated project without network,
@@ -57,7 +58,7 @@ fs.mkdirSync("/data/workspaces/b1", { recursive: true });
 fs.writeFileSync("/data/workspaces/b1/rapport.txt", "contenu de la bibliothèque");
 `;
 
-test("backup then restore drill, with the real Docker", { skip }, () => {
+test("backup then restore drill, with the real Docker", { skip: mustRun("docker", skip) }, () => {
   writeFileSync(pass, "une phrase de passe d'essai\n");
   assert.equal(docker("volume", "create", VOL).status, 0);
   const seeded = docker("run", "--rm", "-v", `${VOL}:/data`, "-e", "DATA_DIR=/data", "-e", `SESSION_SECRET=${SECRET}`, IMG, "node", "--no-warnings", "--input-type=module", "-e", SEED);

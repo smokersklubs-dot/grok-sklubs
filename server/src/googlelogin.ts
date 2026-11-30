@@ -31,7 +31,7 @@
 import { createHash, createPublicKey, randomBytes, timingSafeEqual, verify as verifySignature, type KeyObject } from "node:crypto"; import { localize, pickLocale } from "./lang/index.js"; import { tr } from "./i18n.js";
 import type { Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import { hashPassword, originAllowed, seal, SESSION_COOKIE, setupCodeMatches, setupCodeRequired, signupOpen, unseal } from "./auth.js";
+import { hashPasswordAsync, originAllowed, seal, SESSION_COOKIE, setupCodeMatches, setupCodeRequired, signupOpen, unseal } from "./auth.js";
 import { invalidateAudience } from "./bus.js";
 import { config } from "./config.js";
 import { db, q } from "./db.js";
@@ -560,7 +560,7 @@ export function registerGooglePrivate(api: Hono<any>, deps: GoogleDeps) {
     const b = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
     const next = String(b.next ?? "");
     if (next.length < 8) throw new GoogleError(400, "Choose a password of at least 8 characters.");
-    q.run("UPDATE users SET pass_hash = ? WHERE id = ?", hashPassword(next), user.id);
+    q.run("UPDATE users SET pass_hash = ? WHERE id = ?", await hashPasswordAsync(next), user.id); // load fix 5: off the main thread
     // Like a password change: every other device is signed out, this one stays in.
     q.run("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?", user.id, sha256(getCookie(c, SESSION_COOKIE) ?? ""));
     q.run("DELETE FROM password_resets WHERE user_id = ?", user.id); // older "forgot password" links stop working

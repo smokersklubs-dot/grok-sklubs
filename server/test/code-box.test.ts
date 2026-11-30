@@ -3,6 +3,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
+import { mustRun } from "./require-env.js";
 
 // L91: « case masquée » (a one-time code typed by the user into a hidden box goes straight into the page's field; the bot
 // never sees it) and « fais-le toi-même » (ask_takeover reason password). Also the routes of L95 (computer hours) and
@@ -60,7 +61,7 @@ test("L95 / L83 routes: computer hours and a mail signature, only for their own 
 });
 
 const dockerUp = (await docker(["info"], { timeoutMs: 8000 }).catch(() => ({ code: 1 }))).code === 0;
-test("L91: the code goes from the hidden box into the page's field; the bot never sees it", { skip: !dockerUp && "Docker is not running" }, async () => {
+test("L91: the code goes from the hidden box into the page's field; the bot never sees it", { skip: mustRun("docker", !dockerUp && "Docker is not running") }, async () => {
   const { initComputer, screen, workspaceOf } = await import("../src/computer.js");
   const { containerName, linuxScreen } = await import("../src/linux.js");
   await initComputer();
