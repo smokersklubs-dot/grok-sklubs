@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="ZOUVANE — Vos idées prennent forme. Votre équipe IA, dans un seul espace. Prototype local avec données d’exemple et personnages originaux.">
+  <title>ZOUVANE — Vos idées prennent forme.</title>
+  <link id="experience-styles" rel="stylesheet" href="styles.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#page">Aller au contenu</a>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Navigation principale">
+      <a class="wordmark" href="#accueil" aria-label="ZOUVANE, accueil"><span class="brand-symbol" aria-hidden="true"><svg viewBox="0 0 32 36" fill="none"><path d="M4 5h23L14 18l13 13H4l12-13Z" fill="currentColor"/><path d="m4 5 12 13L4 31" fill="none" stroke="var(--bg)" stroke-width="2"/></svg></span><span class="wordmark-text">ZOUVANE</span></a>
+      <div class="workspace"><span class="workspace-monogram">Z</span><span><strong>Mon espace</strong><small>Personnel</small></span><span class="workspace-arrow" aria-hidden="true">⌄</span></div>
+      <p class="nav-caption">VOTRE ESPACE DE TRAVAIL</p>
+      <nav id="desktop-nav" class="main-nav"></nav>
+      <div class="sidebar-team">
+        <div class="sidebar-label"><span>VOTRE ÉQUIPE</span><button class="icon-btn" data-nav="agents" aria-label="Voir tous les agents" title="Voir tous les agents" data-icon="agents"></button></div>
+        <div id="team-mini"></div>
+      </div>
+      <div class="sidebar-bottom">
+        <div class="local-note"><span class="local-dot"></span><span>Prototype interactif<small>Exemples locaux, sans connexion IA</small></span></div>
+        <button class="utility" data-action="settings"><span data-icon="settings"></span>Réglages<span class="shortcut">⌘ ,</span></button>
+        <button class="utility" data-action="about"><span data-icon="info"></span>À propos du prototype</button>
+        <div class="profile"><span class="profile-avatar">Z</span><span><strong>Votre espace personnel</strong><small>Identité originale · concept v1</small></span></div>
+      </div>
+    </aside>
+    <div class="main-shell">
+      <header class="topbar">
+        <a class="mobile-brand" href="#accueil" aria-label="ZOUVANE, accueil"><span class="brand-symbol" aria-hidden="true"><svg viewBox="0 0 32 36" fill="none"><path d="M4 5h23L14 18l13 13H4l12-13Z" fill="currentColor"/><path d="m4 5 12 13L4 31" fill="none" stroke="var(--bg)" stroke-width="2"/></svg></span></a>
+        <div class="breadcrumb"><span>Mon espace</span><span class="slash">/</span><strong id="crumb">Accueil</strong></div>
+        <div class="topbar-actions"><span class="demo-chip"><span></span>Prototype · données d’exemple</span><button class="icon-btn theme-control" data-action="theme" aria-label="Activer le thème sombre" title="Changer de thème" data-icon="moon"></button><button class="icon-btn" data-action="search" aria-label="Rechercher dans le prototype" title="Rechercher" data-icon="search"></button></div>
+      </header>
+      <main id="page" tabindex="-1"></main>
+    </div>
+  </div>
+  <nav id="mobile-nav" class="mobile-nav" aria-label="Navigation mobile"></nav>
+  <dialog id="dialog" aria-labelledby="dialog-title"><div id="dialog-content"></div></dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <noscript><p>Ce prototype a besoin de JavaScript pour ses interactions locales. Aucun service d’IA n’est contacté.</p></noscript>
+</body>
+</html>
