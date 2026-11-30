@@ -1,3 +1,5 @@
+> **Statut des explorations — 30 novembre 2026.** L’utilisateur a rejeté la V1 céramique et a jugé la V2 trop basique et peu expressive, puis a précisé que la planche V3 de créatures sortait du contexte. La direction demandée est une **forme abstraite colorée qui se déforme et ondule, avec des yeux expressifs**, sans anatomie de créature. La réalisation proposée se trouve dans [bots-fluid](../bots-fluid/README.md), avec son [handoff](../../docs/experience/BOTS-FLUIDES.md). Elle reste à évaluer ; aucune marque ou réalisation graphique n’est encore approuvée. Les contenus ci-dessous sont conservés comme historique et audits.
+
 # Zouvane — proposition d’expérience
 
 **Vos idées prennent forme.**  

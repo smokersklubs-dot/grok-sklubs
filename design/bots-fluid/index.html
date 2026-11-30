@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="description" content="Un atelier de formes vivantes : silhouettes souples, regards expressifs et mouvements interactifs.">
+  <title>Des formes qui prennent vie — Atelier des bots</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#atelier">Aller à l’atelier</a>
+  <header class="topbar">
+    <a class="wordmark" href="#atelier" aria-label="Atelier des bots, aller à l’atelier">
+      <span class="brand-eyes" aria-hidden="true"><i></i><i></i></span>
+      <span>Atelier des bots</span>
+    </a>
+    <div class="topbar-actions">
+      <span class="edition">Exploration interactive</span>
+      <button class="theme-button" id="theme-toggle" type="button" aria-label="Activer le thème clair" aria-pressed="false"></button>
+    </div>
+  </header>
+
+  <main id="atelier" class="studio" tabindex="-1">
+    <header class="intro">
+      <p class="eyebrow">FORME · REGARD · MOUVEMENT</p>
+      <h1>Des formes <br>qui prennent vie<span>.</span></h1>
+      <p class="intro-copy">Le caractère se dessine dans le mouvement.</p>
+    </header>
+
+    <div class="studio-layout">
+      <section class="scene" aria-labelledby="scene-title">
+        <div class="scene-heading">
+          <h2 id="scene-title" class="sr-only">Choisir une forme et la faire bouger</h2>
+          <div class="bot-options" id="bot-options" role="radiogroup" aria-label="Choisir une forme"></div>
+        </div>
+
+        <div class="stage" id="stage">
+          <span class="stage-halo" aria-hidden="true"></span>
+          <div class="hero-avatar" id="hero-avatar"></div>
+          <div class="stage-caption" aria-hidden="true">
+            <span class="caption-dot"></span><span id="stage-status">Une présence tranquille</span>
+          </div>
+        </div>
+
+        <p class="touch-hint" id="touch-hint">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 3 14 10-7 1-3 7Z"/></svg>
+          <span>Approchez le pointeur. Appuyez, puis relâchez.</span>
+        </p>
+      </section>
+
+      <aside class="controls" aria-label="Personnaliser le mouvement">
+        <div class="identity">
+          <p class="eyebrow">VOTRE FORME</p>
+          <div class="identity-heading"><h2 id="bot-name"></h2></div>
+          <p id="bot-description" class="identity-description"></p>
+          <div class="quick-actions">
+            <button id="replay" class="quiet-button" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10a9 9 0 1 1 1 7M3 4v6h6"/></svg><span>Relancer</span></button>
+            <button id="export-svg" class="quiet-button" type="button" aria-label="Télécharger une image SVG de la forme actuelle"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></svg><span>SVG</span></button>
+          </div>
+        </div>
+
+        <section class="control-section" aria-labelledby="mood-title">
+          <div class="section-heading"><h3 id="mood-title">Une attitude</h3><span class="section-meta">À vous de jouer</span></div>
+          <div class="mood-options" id="mood-options" role="radiogroup" aria-labelledby="mood-title"></div>
+          <p id="mood-description" class="mood-description"></p>
+        </section>
+
+        <section class="control-section intensity-section" aria-labelledby="intensity-title">
+          <div class="section-heading"><label id="intensity-title" for="intensity">Ondulation</label><output id="intensity-value" for="intensity">65 %</output></div>
+          <input id="intensity" class="intensity-range" type="range" min="0" max="100" value="65" step="5" aria-describedby="intensity-note">
+          <div class="range-labels" id="intensity-note"><span>Discrète</span><span>Expressive</span></div>
+        </section>
+
+        <div class="motion-control">
+          <label class="switch-label" for="motion-toggle">
+            <span class="motion-copy"><strong>Mouvement</strong><span id="motion-status">En mouvement</span></span>
+            <span class="switch"><input id="motion-toggle" type="checkbox" checked><span class="switch-track" aria-hidden="true"></span></span>
+          </label>
+          <p id="motion-note" class="motion-note"></p>
+        </div>
+
+        <a class="source-link" href="./exports/bots-fluid.zip" download>
+          <span>Emporter cet atelier</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></svg>
+        </a>
+      </aside>
+    </div>
+
+    <section class="context" aria-labelledby="context-title">
+      <div class="context-heading"><div><p class="eyebrow">DANS VOTRE ESPACE</p><h2 id="context-title">La même présence, en petit.</h2></div><span class="context-scale">32 px · taille réelle</span></div>
+      <div class="agent-list" id="agent-list"></div>
+    </section>
+
+    <footer class="footer"><span>Une étude de formes et de mouvements.</span><span>Réactions locales de démonstration.</span></footer>
+  </main>
+  <div class="sr-only" id="announcement" role="status" aria-live="polite"></div>
+  <noscript><p class="noscript">Activez JavaScript pour voir les formes bouger et interagir avec elles.</p></noscript>
+</body>
+</html>
