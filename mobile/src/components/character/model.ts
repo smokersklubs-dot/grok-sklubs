@@ -82,3 +82,15 @@ function blobPath(wobble: number[]): string {
   return `${d} Z`;
 }
 export const BLOBS = [blobPath([0.02, -0.04, 0.05, -0.02, 0.04, -0.05, 0.03, -0.03]), blobPath([-0.05, 0.04, -0.02, 0.06, -0.04, 0.03, -0.05, 0.04]), blobPath([0.05, 0.01, -0.05, 0.02, 0.06, -0.02, -0.03, 0.05])];
+
+/** Human-like blinking, as on the web (web/src/lib/characterMotion.ts): log-normal intervals, sometimes twice. */
+export function blinkPlan(rand: () => number = Math.random): { delay: number; duration: number; double: boolean } {
+  const u = Math.max(1e-6, rand()), w = rand();
+  const normal = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * w);
+  const delay = Math.min(9000, Math.max(1200, Math.exp(Math.log(3400) + 0.38 * normal)));
+  return { delay: Math.round(delay), duration: Math.round(110 + rand() * 50), double: rand() < 0.15 };
+}
+
+/** A sine sampled for native interpolation: phase 0→1 to a smooth 0→1→0 swing (no corner at the turns). */
+export const SWING_IN = Array.from({ length: 13 }, (_, i) => i / 12);
+export const SWING_OUT = SWING_IN.map((p) => 0.5 - 0.5 * Math.cos(2 * Math.PI * p));

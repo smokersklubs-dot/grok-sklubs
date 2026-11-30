@@ -12,6 +12,8 @@ import { setLocale, useT } from "../i18n";
 import "./character-review.css";
 
 const FAMILIES = [["mascot", "Mascotte"], ["dots", "Points"], ["muse", "Muse"]] as const;
+/** `&only=one` (the 144 px Mascotte alone) or `&only=grid` (the 12 characters, no editor): web/scripts/perf-character.mjs. */
+const ONLY = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("only");
 
 function CharacterReview() {
   const t = useT();
@@ -112,12 +114,12 @@ function CharacterReview() {
       <p role="status">Expression : <strong>{t(`character.state.${state}`)}</strong> · Mouvement réduit du système : <strong>{reduced ? "actif" : "inactif"}</strong></p>
     </section>
     {shown && <><section className="character-review-grid" aria-label="Les trois familles existantes">
-      {FAMILIES.map(([type, name]) => {
+      {FAMILIES.slice(0, ONLY === "one" ? 1 : 3).map(([type, name]) => {
         const bot = { name, shape, color, character: { ...look, type } };
         return <article key={type}>
           <h2>{name}</h2>
           <div className="character-review-large"><Character bot={bot} size={144} state={state} interactive levelSource={audio ? levelSource : undefined} /></div>
-          <div className="character-review-sizes">{[24, 40, 80].map((size) => <div key={size}><Character bot={bot} size={size} state={state} interactive levelSource={audio ? levelSource : undefined} /><span>{size} px</span></div>)}</div>
+          {ONLY !== "one" && <div className="character-review-sizes">{[24, 40, 80].map((size) => <div key={size}><Character bot={bot} size={size} state={state} interactive levelSource={audio ? levelSource : undefined} /><span>{size} px</span></div>)}</div>}
         </article>;
       })}
     </section>
@@ -127,10 +129,10 @@ function CharacterReview() {
       <div><button className="btn" onClick={() => void playAudio()} disabled={audio}>Jouer le signal de contrôle</button> <button className="btn" onClick={() => { stopAudio(); setBase("idle"); }} disabled={!audio}>Arrêter le son</button> <span>Niveau mesuré : <output ref={meter}>0 %</output></span></div>
       {error ? <p role="alert">{error}</p> : null}
     </section>
-    <section className="character-review-editor" aria-label="Éditeur existant">
+    {!ONLY && <section className="character-review-editor" aria-label="Éditeur existant">
       <h2>Réglages du personnage</h2>
       <CharacterEditor name="Aperçu" shape={shape} color={color} character={look} onShape={setShape} onColor={setColor} onCharacter={setLook} />
-    </section></>}
+    </section>}</>}
   </main>;
 }
 

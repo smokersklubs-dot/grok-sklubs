@@ -23,7 +23,9 @@
     "check:size:update": "node scripts/file-size-ratchet.test.mjs --update",
     "computer:build": "docker build -t sklubot-desktop docker/desktop",
     "desk:test": "npm run desk:test -w server --",
-    "load": "node scripts/load/run.mjs"
+    "load": "node scripts/load/run.mjs",
+    "promo:shots": "cd web && node ../scripts/promo/shots.mjs",
+    "promo:render": "cd web && node ../scripts/promo/render.mjs"
   },
   "engines": {
     "node": ">=22.13"

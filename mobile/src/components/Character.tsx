@@ -5,7 +5,7 @@ import Svg, { Defs, Ellipse, G, Mask, Path, RadialGradient, Rect, Stop, Text as 
 import type { Bot } from "../api/types";
 import { botColor, useTheme, type Colors } from "../theme";
 import { AccessoryArt } from "./character/accessories";
-import { DotsArt, MuseArt } from "./character/abstract";
+import { DotsArt, MuseArt, VIEWBOX } from "./character/abstract";
 import { EYE_DX, Eyes, Mouth } from "./character/face";
 import { ACCENT, familyOf, luminance, mix, type CharacterState } from "./character/model";
 import { useMotionAllowed } from "./character/motionPreferences";
@@ -40,11 +40,16 @@ function CharacterImpl({ bot, size = 40, state = "idle" }: Props) {
   const eyes = look.eyes && EYE_DX[look.eyes] ? look.eyes : "googly";
   const accessory = look.accessory ?? "none";
   const shared = { state, body, closed, uid, look, animate: allowed && size >= 32 };
+  const bubble = state === "waiting" && size >= 28 ? <G x="88" y="4">
+    <Path d="M-10 -9 H10 A5 5 0 0 1 15 -4 V5 A5 5 0 0 1 10 10 H-3 L-8 15 L-7 10 H-10 A5 5 0 0 1 -15 5 V-4 A5 5 0 0 1 -10 -9 Z" fill={c.surface} stroke={c.borderStrong} strokeWidth={1.4} />
+    <SvgText x="0" y="6" textAnchor="middle" fontSize="15" fontWeight="800" fill={c.text}>?</SvgText>
+  </G> : null;
   return (
     <View style={{ width: size, height: size }} accessible={false} importantForAccessibility="no-hide-descendants">
-      <Animated.View style={motion}>
-        <Svg width={size} height={size} viewBox="-8 -14 116 116" color={body}>
-          {family === "dots" ? <DotsArt {...shared} surface={c.surface} dark={dark} backdrop={size >= 20} /> : family === "muse" ? <MuseArt {...shared} /> : <>
+      <Animated.View style={[{ width: size, height: size }, motion]}>
+        {family === "dots" ? <DotsArt {...shared} size={size} overlay={bubble} surface={c.surface} dark={dark} backdrop={size >= 20} /> : family === "muse" ? <MuseArt {...shared} size={size} overlay={bubble} /> : (
+        <Svg width={size} height={size} viewBox={VIEWBOX} color={body}>
+          <>
             <Defs>
               <RadialGradient id={`${uid}h`} cx="34" cy="24" r="46" gradientUnits="userSpaceOnUse">
                 <Stop offset="0" stopColor="#fff" stopOpacity={0.42} /><Stop offset="0.45" stopColor="#fff" stopOpacity={0.1} /><Stop offset="1" stopColor="#fff" stopOpacity={0} />
@@ -71,12 +76,9 @@ function CharacterImpl({ bot, size = 40, state = "idle" }: Props) {
               {look.mouth !== false && <G y={eyes === "googly" ? 2.6 : 0}><Mouth state={state} feat={feat} /></G>}
             </G>}
             {showFace && <AccessoryArt kind={accessory} shape={shape} front accent={accent} shade={shade} />}
-          </>}
-          {state === "waiting" && size >= 28 && <G x="88" y="4">
-            <Path d="M-10 -9 H10 A5 5 0 0 1 15 -4 V5 A5 5 0 0 1 10 10 H-3 L-8 15 L-7 10 H-10 A5 5 0 0 1 -15 5 V-4 A5 5 0 0 1 -10 -9 Z" fill={c.surface} stroke={c.borderStrong} strokeWidth={1.4} />
-            <SvgText x="0" y="6" textAnchor="middle" fontSize="15" fontWeight="800" fill={c.text}>?</SvgText>
-          </G>}
-        </Svg>
+          </>
+          {bubble}
+        </Svg>)}
       </Animated.View>
     </View>
   );

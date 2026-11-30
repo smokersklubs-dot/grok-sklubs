@@ -1,21 +1,26 @@
 /**
  * The public landing page (OPEN_SIGNUP=1, server publicsignup.ts): what a signed-out visitor sees at "/" on a server open
- * to sign-ups. Loaded lazily (App.tsx), so the app's own bundle does not carry its code (its texts are in i18n, "lp.*").
- * Everything shown is real: the template gallery and the plans come from GET /api/public/landing, the downloads from
- * GET /api/downloads (LandingApps.tsx), the characters are Sklubot's own (Character.tsx), and no number, logo or
- * testimonial is made up; illustrations say « Exemple ». French first, English second; light and dark; 390 px first.
+ * to sign-ups. Loaded lazily (App.tsx), so the app's own bundle does not carry its code (texts in i18n, "ln.*" / "lp.*").
+ *
+ * A launch page: the promise and the film in the hero (LandingFilm.tsx, made in code: web/src/dev/promo/), then what the
+ * bots do with real screenshots of the app (scripts/promo/shots.mjs, sample data, said so), the free start and its
+ * limits, the characters (Character.tsx), safety, the downloads (LandingDownloads.tsx, from GET /api/downloads), the
+ * plans (GET /api/public/landing), questions. Nothing is invented: no number, logo or testimonial is made up.
+ * French first; light and dark; 390 px first; nothing heavy (no library, the video loads on click).
  */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "../api";
-import { LOCALES, euros, tn, useLocale, useT, type Key, type Locale } from "../i18n";
+import { LOCALES, euros, tn, useLocale, useT, type Key } from "../i18n";
 import { useStore } from "../store";
 import type { HostedPlan, TeamFileLook } from "../types";
-import { Avatar } from "./Avatar";
 import { Icon, type IconName } from "./Icon";
-import { AppsGrid, HeroDownload, useDownloads, visitorOs } from "./LandingApps";
-import { MediaVideo } from "./MediaVideo";
-import { AskCard, Bot, CallCard, ComputerScene, FALLBACK, JobsScene, MemoryScene, TeamWindow, type DeskBot } from "./LandingVisuals";
+import { useDownloads, visitorOs } from "./LandingApps";
+import { LandingDownloads } from "./LandingDownloads";
+import { LandingFilm } from "./LandingFilm";
+import { AskCard, Bot, FALLBACK, type DeskBot } from "./LandingVisuals";
+import type { CharacterState } from "./Character";
 import "../styles/landing.css";
+import "../styles/launch.css";
 
 export interface LandingTemplate { id: string; title: string; description: string; icon: string; category: string; bots: { name: string; role: string; look: TeamFileLook }[] }
 export interface LandingData {
@@ -26,255 +31,296 @@ export interface LandingData {
 }
 type OnAuth = (mode: "login" | "signup", opts?: { plan?: string }) => void;
 
-const TRUST_ICONS: IconName[] = ["users", "lock", "globe", "pause"];
-const TPL_ICONS = new Set<string>(["sun", "star", "target", "image", "calendar", "search", "chat", "chart", "book", "users", "mail", "bolt"]);
-const MORE: Key[] = ["lp.more.routines", "lp.more.goals", "lp.more.group", "lp.more.apps", "lp.more.pause"];
-const FAQ: [Key, Key][] = [["lp.faq.q1", "lp.faq.a1"], ["lp.faq.q2", "lp.faq.a2"], ["lp.faq.q3", "lp.faq.a3"], ["lp.faq.q4", "lp.faq.a4"], ["lp.faq.q5", "lp.faq.a5"], ["lp.faq.q6", "lp.faq.a6"], ["lp.faq.q7", "lp.faq.a7"], ["lp.faq.q8", "lp.faq.a8"]];
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Real screenshots of the app (dev gallery, sample data), one per theme. */
+const SHOTS: { id: string; w: number; h: number; title: Key; text: Key; icon: IconName }[] = [
+  { id: "chat", w: 1600, h: 1000, title: "ln.f.chat.t", text: "ln.f.chat", icon: "chat" },
+  { id: "command", w: 1600, h: 1052, title: "ln.f.team.t", text: "ln.f.team", icon: "users" },
+  { id: "board", w: 1600, h: 1044, title: "ln.f.board.t", text: "ln.f.board", icon: "tasks" },
+  { id: "routine", w: 1600, h: 832, title: "ln.f.routine.t", text: "ln.f.routine", icon: "clock" },
+  { id: "meeting", w: 960, h: 1280, title: "ln.f.meet.t", text: "ln.f.meet", icon: "calendar" },
+  { id: "today", w: 1600, h: 996, title: "ln.f.today.t", text: "ln.f.today", icon: "sun" },
+];
+const CAPS: { icon: IconName; title: Key; text: Key }[] = [
+  { icon: "monitor", title: "ln.cap.pcT", text: "ln.cap.pc" },
+  { icon: "globe", title: "ln.cap.webT", text: "ln.cap.web" },
+  { icon: "file", title: "ln.cap.buildT", text: "ln.cap.build" },
+  { icon: "phone", title: "ln.cap.callT", text: "ln.cap.call" },
+  { icon: "clock", title: "ln.cap.routineT", text: "ln.cap.routine" },
+  { icon: "brain", title: "ln.cap.memoryT", text: "ln.cap.memory" },
+];
+const FREE: { icon: IconName; title: Key; text: Key }[] = [
+  { icon: "user", title: "ln.free.i1t", text: "ln.free.i1" },
+  { icon: "star", title: "ln.free.i2t", text: "ln.free.i2" },
+  { icon: "key", title: "ln.free.i3t", text: "ln.free.i3" },
+];
+const SAFE: { icon: IconName; title: Key; text: Key }[] = [
+  { icon: "hand", title: "ln.safe.i1t", text: "ln.safe.i1" },
+  { icon: "lock", title: "ln.safe.i2t", text: "ln.safe.i2" },
+  { icon: "shield", title: "ln.safe.i3t", text: "ln.safe.i3" },
+  { icon: "check", title: "ln.safe.i4t", text: "ln.safe.i4" },
+];
+const FAQ: [Key, Key][] = [["ln.faq.q1", "ln.faq.a1"], ["ln.faq.q2", "ln.faq.a2"], ["ln.faq.q3", "ln.faq.a3"], ["ln.faq.q4", "ln.faq.a4"], ["lp.faq.q3", "lp.faq.a3"], ["ln.faq.q5", "ln.faq.a5"], ["lp.faq.q7", "lp.faq.a7"], ["lp.faq.q5", "lp.faq.a5"]];
+const FAMILIES: { type: "mascot" | "dots" | "muse"; title: Key; text: Key }[] = [
+  { type: "mascot", title: "ln.chars.mascot", text: "ln.chars.mascotD" },
+  { type: "dots", title: "ln.chars.dots", text: "ln.chars.dotsD" },
+  { type: "muse", title: "ln.chars.muse", text: "ln.chars.museD" },
+];
+const MOODS: { state: CharacterState; label: Key }[] = [
+  { state: "listening", label: "ln.state.listening" }, { state: "thinking", label: "lp.state.thinking" }, { state: "working", label: "lp.state.working" },
+  { state: "speaking", label: "lp.state.speaking" }, { state: "happy", label: "lp.state.happy" },
+];
 
 /** Sections fade in as they scroll into view (at once under reduced motion or without IntersectionObserver). */
 function useReveal(): void {
   useEffect(() => {
-    const els = [...document.querySelectorAll<HTMLElement>(".lp-reveal:not(.is-in)")];
+    const els = [...document.querySelectorAll<HTMLElement>(".ln-reveal:not(.is-in)")];
     if (!("IntersectionObserver" in window) || reducedMotion()) { for (const e of els) e.classList.add("is-in"); return; }
-    const io = new IntersectionObserver((entries) => { for (const e of entries) if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); } }, { rootMargin: "0px 0px -8% 0px" });
+    const io = new IntersectionObserver((entries) => { for (const e of entries) if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); } }, { rootMargin: "0px 0px -6% 0px" });
     for (const e of els) io.observe(e);
     return () => io.disconnect();
   });
 }
 
-function Section({ id, kicker, title, sub, children, className = "" }: { id: string; kicker: string; title: string; sub?: string; children: ReactNode; className?: string }) {
+/** The app icon's "S" mark (web/public/icon.svg). */
+export function BrandMark({ size }: { size: number }) {
   return (
-    <section id={id} className={`lp-section ${className}`} aria-labelledby={`${id}-title`}>
-      <div className="lp-section-in">
-        <div className="lp-section-head lp-reveal">
-          <p className="lp-kicker">{kicker}</p>
-          <h2 id={`${id}-title`} className="lp-h2">{title}</h2>
-          {sub && <p className="lp-lead">{sub}</p>}
-        </div>
+    <svg width={size} height={size} viewBox="0 0 512 512" aria-hidden="true" className="ln-mark">
+      <rect x="24" y="24" width="464" height="464" rx="132" fill="#e2552d" />
+      <path fill="none" stroke="#fff" strokeWidth="46" strokeLinecap="round" strokeLinejoin="round" d="M330 186c-14-30-40-46-76-46-46 0-78 24-78 58 0 36 30 48 80 58 52 10 84 24 84 62 0 36-34 62-84 62-40 0-70-18-84-50" />
+    </svg>
+  );
+}
+
+function Section({ id, kicker, title, sub, children, band = false }: { id: string; kicker: string; title: string; sub?: string; children: ReactNode; band?: boolean }) {
+  return (
+    <section id={id} className={`ln-section ${band ? "is-band" : ""}`} aria-labelledby={`${id}-title`}>
+      <div className="ln-in">
+        <header className="ln-head ln-reveal">
+          <p className="ln-kicker">{kicker}</p>
+          <h2 id={`${id}-title`} className="ln-h2">{title}</h2>
+          {sub && <p className="ln-lead">{sub}</p>}
+        </header>
         {children}
       </div>
     </section>
   );
 }
 
-function Tile({ title, text, children, className = "", delay = 0 }: { title: string; text: string; children: ReactNode; className?: string; delay?: number }) {
+/** A real screenshot of the app, light or dark like the page. */
+function Shot({ id, w, h, alt }: { id: string; w: number; h: number; alt: string }) {
   return (
-    <article className={`lp-tile lp-reveal ${className}`} style={{ transitionDelay: `${delay}ms` }}>
-      <div className="lp-tile-art">{children}</div>
-      <h3>{title}</h3>
-      <p>{text}</p>
-    </article>
+    <span className="ln-shot">
+      <img className="ln-shot-light" src={`/promo/shots/${id}-light.webp`} width={w} height={h} alt={alt} loading="lazy" decoding="async" />
+      <img className="ln-shot-dark" src={`/promo/shots/${id}-dark.webp`} width={w} height={h} alt={alt} loading="lazy" decoding="async" />
+    </span>
   );
 }
 
-function Ways({ packs, forSale, loc, onStart }: { packs: { amountEur: number }[]; forSale: boolean; loc: Locale; onStart: () => void }) {
+function PlanCard({ p, loc, onPick }: { p: HostedPlan; loc: string; onPick: () => void }) {
   const t = useT();
-  const from = packs.length ? Math.min(...packs.map((p) => p.amountEur)) : null;
-  // No Sklubot credits for sale (the default): free, on the person's own OpenRouter, ChatGPT or Claude account.
-  const items: { icon: "star" | "brain" | "key" | "bolt" | "globe"; title: Key; text: Key; featured?: boolean }[] = !forSale ? [
-    { icon: "star", title: "lp.ways.freeOwnT", text: "lp.ways.freeOwn", featured: true },
-    { icon: "globe", title: "lp.ways.orT", text: "lp.ways.or" },
-    { icon: "brain", title: "lp.ways.subT", text: "lp.ways.sub" },
-  ] : [
-    { icon: "star", title: "lp.ways.freeT", text: "lp.ways.free", featured: true },
-    { icon: "brain", title: "lp.ways.subT", text: "lp.ways.sub" },
-    { icon: "key", title: "lp.ways.keyT", text: "lp.ways.key" },
-    { icon: "bolt", title: "lp.ways.creditsT", text: "lp.ways.credits" },
+  const fr = loc === "fr";
+  const free = p.priceEur === 0;
+  const lines: string[] = [
+    p.kind === "byok" ? t("lp.price.ownKeys") : p.aiBudgetEur > 0 ? t("lp.price.budget", { n: p.aiBudgetEur }) : t("ln.plan.freeModel"),
+    p.maxBots === null ? t("ln.plan.botsAny") : tn("lp.price.bots", p.maxBots),
+    tn("ln.plan.pcAt", p.maxAwakeComputers ?? 1),
+    ...(p.maxRoutines !== null ? [t("lp.price.routines", { n: p.maxRoutines })] : []),
+    ...(p.storageGb !== null ? [t("lp.price.storage", { n: p.storageGb })] : []),
   ];
   return (
-    <>
-      <div className="lp-ways">
-        {items.map((w, i) => (
-          <article key={w.title} className={`lp-way lp-reveal ${w.featured ? "is-featured" : ""}`} style={{ transitionDelay: `${i * 60}ms` }}>
-            <span className="lp-way-icon" aria-hidden="true"><Icon name={w.icon} size={18} /></span>
-            <h3>{t(w.title)}</h3>
-            <p>{t(w.text)}</p>
-            {w.icon === "bolt" && from !== null && <p className="lp-chip">{t("lp.ways.from", { n: euros(from, loc) })}</p>}
-          </article>
-        ))}
+    <article className={`ln-plan ln-reveal ${free ? "is-free" : ""}`}>
+      <div className="ln-plan-top">
+        <h3>{fr ? p.nameFr : p.nameEn}</h3>
+        {free && <span className="ln-pill is-brand">{t("ln.plan.start")}</span>}
       </div>
-      <div className="lp-center lp-reveal"><button type="button" className="btn btn-primary lp-big" onClick={onStart}>{t("lp.price.chooseFree")}</button></div>
-    </>
+      <p className="ln-plan-price"><b>{euros(p.priceEur, loc, p.priceEur % 1 ? 2 : 0)}</b> <span>{t("lp.price.perMonth")}</span></p>
+      <p className="ln-plan-desc">{fr ? p.descriptionFr : p.descriptionEn}</p>
+      <ul>{lines.map((l) => <li key={l}><Icon name="check" size={15} />{l}</li>)}</ul>
+      <button type="button" className={`btn btn-block ${free ? "btn-primary" : ""}`} onClick={onPick}>{t(free ? "lp.price.chooseFree" : "lp.price.choose")}</button>
+    </article>
   );
 }
 
 export default function Landing({ onAuth }: { onAuth: OnAuth }) {
   const t = useT();
-  const locale = useLocale();
-  const loc = locale;
+  const loc = useLocale();
   const setLocale = useStore((s) => s.setLocale);
   const [data, setData] = useState<LandingData | null>(null);
   const [menu, setMenu] = useState(false);
+  const [mood, setMood] = useState<CharacterState>("listening");
   const downloads = useDownloads();
   const os = useMemo(visitorOs, []);
   useEffect(() => { api<LandingData>("GET", `/public/landing?locale=${loc}`).then(setData, () => setData(null)); }, [loc]);
   useEffect(() => {
-    document.title = t("lp.title");
+    document.title = t("ln.title");
     return () => { document.title = "Sklubot"; };
   }, [t]);
   useReveal();
 
-  const plans = data?.hosted?.plans ?? [];
-  const freeOffered = !data?.hosted || plans.some((p) => p.kind === "free" && p.priceEur === 0);
-  const signUpLabel = t(freeOffered ? "lp.signUpFree" : "lp.signUp");
+  const plans = [...(data?.hosted?.plans ?? [])].sort((a, b) => a.priceEur - b.priceEur || a.position - b.position);
+  // The characters: the first bot of each real template (the server's gallery), else the built-in four.
   const team: DeskBot[] = useMemo(() => {
     const real = (data?.templates ?? []).filter((tp) => tp.bots[0]).map((tp) => ({ name: tp.bots[0].name, job: tp.title, look: tp.bots[0].look }));
-    return real.length >= 4 ? real.slice(0, 4) : FALLBACK.map((b) => ({ name: b.name, job: t(b.job), look: b.look }));
+    return real.length >= 4 ? real : FALLBACK.map((b) => ({ name: b.name, job: t(b.job), look: b.look }));
   }, [data, t]);
-  const jobs = data?.templates.length ? data.templates.map((tp) => tp.title) : FALLBACK.map((b) => t(b.job));
-  const pool = data?.hosted?.freeComputers === "pool" && plans.some((p) => p.kind === "free");
+  const byFamily = (type: string) => team.filter((b) => (b.look.character?.type ?? "mascot") === type);
   const links = data?.hosted?.links ?? ({ privacy: loc === "fr" ? "/confidentialite" : "/privacy" } as Partial<NonNullable<LandingData["hosted"]>["links"]>);
   const go = (id: string) => { setMenu(false); document.getElementById(id)?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" }); };
-  const nav: [string, string][] = [["what", t("lp.nav.what")], ["how", t("lp.nav.how")], ...(data?.templates.length ? [["templates", t("lp.nav.templates")] as [string, string]] : []), ["apps", t("lp.nav.apps")], ...(plans.length ? [["pricing", t("lp.nav.pricing")] as [string, string]] : []), ["faq", t("lp.nav.faq")]];
-  const navLinks = nav.map(([id, label]) => <a key={id} href={`#${id}`} onClick={(e) => { e.preventDefault(); go(id); }}>{label}</a>);
+  const nav: [string, Key][] = [["what", "ln.nav.what"], ["free", "ln.nav.free"], ["safety", "ln.nav.safety"], ["download", "ln.nav.download"], ...(plans.length ? [["plans", "ln.nav.plans"] as [string, Key]] : []), ["faq", "ln.nav.faq"]];
+  const navLinks = nav.map(([id, key]) => <a key={id} href={`#${id}`} onClick={(e) => { e.preventDefault(); go(id); }}>{t(key)}</a>);
   const online = () => onAuth("login");
-  const hasFile = !!downloads && (os === "windows" || os === "linux" || os === "android") && (os === "android" ? !!downloads.android : downloads.desktop.some((f) => f.os === os));
-  const showsDownload = downloads === undefined ? os === "windows" || os === "linux" || os === "android" : hasFile;
+  const hero = [team[0], team[1] ?? team[0], team[2] ?? team[0]];
 
   return (
-    <div className="lp">
-      <a className="lp-skip" href="#main">{t("lp.skip")}</a>
-      <header className={`lp-nav ${menu ? "is-open" : ""}`}>
-        <div className="lp-nav-inner">
-          <a className="lp-brand" href="/" aria-label="Sklubot"><Avatar shape="squircle" color="ember" name="S" size={32} /><span>Sklubot</span></a>
-          <nav className="lp-nav-links" aria-label={t("lp.menu")}>{navLinks}</nav>
-          <div className="lp-nav-actions">
-            <div className="segmented lp-lang" role="radiogroup" aria-label={t("lp.language")}>
-              {LOCALES.map((l) => <button key={l.id} type="button" role="radio" aria-checked={locale === l.id} lang={l.id} className={locale === l.id ? "is-active" : ""} onClick={() => void setLocale(l.id)}>{l.id.toUpperCase()}</button>)}
-            </div>
-            <button type="button" className="btn btn-ghost lp-signin" onClick={() => onAuth("login")}>{t("lp.signIn")}</button>
-            <button type="button" className="btn btn-primary lp-nav-cta" onClick={() => onAuth("signup")}>{t("lp.signUp")}</button>
-            <button type="button" className="icon-btn lp-burger" aria-expanded={menu} aria-label={t("lp.menu")} onClick={() => setMenu((v) => !v)}><Icon name={menu ? "close" : "menu"} size={18} /></button>
+    <div className="ln">
+      <a className="ln-skip" href="#main">{t("lp.skip")}</a>
+      <header className={`ln-nav ${menu ? "is-open" : ""}`}>
+        <div className="ln-nav-in">
+          <a className="ln-brand" href="/" aria-label="Sklubot"><BrandMark size={30} /><span>Sklubot</span></a>
+          <nav className="ln-nav-links" aria-label={t("lp.menu")}>{navLinks}</nav>
+          <div className="ln-nav-end">
+            <label className="ln-lang">
+              <span className="sr-only">{t("lp.language")}</span>
+              <Icon name="globe" size={15} />
+              <select value={loc} onChange={(e) => void setLocale(e.target.value as typeof loc)} aria-label={t("lp.language")}>
+                {LOCALES.map((l) => <option key={l.id} value={l.id} lang={l.id}>{l.label}</option>)}
+              </select>
+            </label>
+            <button type="button" className="btn btn-ghost ln-signin" onClick={() => onAuth("login")}>{t("lp.signIn")}</button>
+            <button type="button" className="btn btn-primary ln-nav-cta" onClick={() => onAuth("signup")}>{t("ln.cta.start")}</button>
+            <button type="button" className="icon-btn ln-burger" aria-expanded={menu} aria-label={t("lp.menu")} onClick={() => setMenu((v) => !v)}><Icon name={menu ? "close" : "menu"} size={18} /></button>
           </div>
         </div>
         {menu && (
-          <nav className="lp-drawer" aria-label={t("lp.menu")}>
+          <nav className="ln-drawer" aria-label={t("lp.menu")}>
             {navLinks}
-            <div className="lp-drawer-actions">
+            <div className="ln-drawer-actions">
               <button type="button" className="btn btn-block" onClick={() => onAuth("login")}>{t("lp.signIn")}</button>
-              <button type="button" className="btn btn-primary btn-block" onClick={() => onAuth("signup")}>{signUpLabel}</button>
+              <button type="button" className="btn btn-primary btn-block" onClick={() => onAuth("signup")}>{t("lp.signUpFree")}</button>
             </div>
           </nav>
         )}
       </header>
 
       <main id="main">
-        <section className="lp-hero" aria-labelledby="lp-h1">
-          <div className="lp-hero-bg" aria-hidden="true" />
-          <div className="lp-hero-copy">
-            <p className="lp-eyebrow lp-in"><span className="lp-dot" aria-hidden="true" />{t("lp.eyebrow")}</p>
-            <h1 id="lp-h1" className="lp-h1 lp-in" style={{ animationDelay: "80ms" }}>
-              <span className="lp-h1-a">{t("lp.h1a")}</span> <span className="lp-h1-b">{t("lp.h1b")}<em>{t("lp.h1em")}</em></span>
-            </h1>
-            <p className="lp-sub lp-in" style={{ animationDelay: "180ms" }}>{t("lp.sub")}</p>
-            <div className="lp-cta lp-in" style={{ animationDelay: "260ms" }}>
-              <button type="button" className="btn btn-primary lp-cta-main" onClick={() => onAuth("signup")}>{signUpLabel}<span aria-hidden="true">→</span></button>
-              <HeroDownload data={downloads} os={os} onOnline={online} />
+        <section className="ln-hero" aria-labelledby="ln-h1">
+          <div className="ln-hero-glow" aria-hidden="true" />
+          <div className="ln-hero-copy">
+            <p className="ln-badge ln-up"><span className="ln-badge-new">{t("ln.badge.new")}</span>{t("ln.badge")}</p>
+            <h1 id="ln-h1" className="ln-h1 ln-up" style={{ animationDelay: "60ms" }}>{t("ln.h1")} <em>{t("ln.h1em")}</em></h1>
+            <p className="ln-sub ln-up" style={{ animationDelay: "140ms" }}>{t("ln.sub")}</p>
+            <div className="ln-cta ln-up" style={{ animationDelay: "220ms" }}>
+              <button type="button" className="btn btn-primary ln-cta-main" onClick={() => onAuth("signup")}>{t("lp.signUpFree")}<span aria-hidden="true">→</span></button>
+              <a className="btn ln-cta-alt" href="#download" onClick={(e) => { e.preventDefault(); go("download"); }}><Icon name="download" size={16} />{t("ln.cta.download")}</a>
             </div>
-            <div className="lp-hero-notes lp-in" style={{ animationDelay: "340ms" }}>
-              {showsDownload ? (
-                <p>{t("lp.hero.online")} <span className="lp-nowrap">{t("lp.hero.haveAccount")} <button type="button" className="link" onClick={() => onAuth("login")}>{t("lp.signIn")}</button></span></p>
-              ) : (
-                <p>{t("lp.hero.haveAccount")} <button type="button" className="link" onClick={() => onAuth("login")}>{t("lp.signIn")}</button> · <a href="/telecharger">{t("lp.dl.all")}</a></p>
-              )}
-              {os === "windows" && showsDownload && <p className="lp-hero-warn"><Icon name="shield" size={14} /><span>{t("lp.smartscreen")}</span></p>}
-            </div>
+            <p className="ln-hero-note ln-up" style={{ animationDelay: "280ms" }}><Icon name="star" size={14} />{t("ln.hero.note")} <span className="ln-nowrap">{t("lp.hero.haveAccount")} <button type="button" className="link" onClick={() => onAuth("login")}>{t("lp.signIn")}</button></span></p>
           </div>
-          <div className="lp-hero-art lp-in" style={{ animationDelay: "300ms" }}>
-            <TeamWindow bots={team} />
+          <div className="ln-hero-film ln-up" style={{ animationDelay: "320ms" }}>
+            <div className="ln-perch" aria-hidden="true">
+              <Bot b={hero[0]} size={62} state="happy" />
+              <Bot b={hero[1]} size={74} state="listening" />
+              <Bot b={hero[2]} size={62} state="thinking" />
+            </div>
+            <LandingFilm />
           </div>
         </section>
 
-        <section className="lp-cinema" aria-labelledby="film-title">
-          <div className="lp-cinema-in">
-            <div className="lp-section-head lp-reveal">
-              <p className="lp-kicker">{t("lp.film.kicker")}</p>
-              <h2 id="film-title" className="lp-h2">{t("lp.film.title")}</h2>
-              <p className="lp-lead">{t("lp.film.sub")}</p>
-            </div>
-            <div className="lp-reveal"><MediaVideo kind="film" /></div>
-          </div>
-        </section>
-
-        <Section id="what" kicker={t("lp.what.kicker")} title={t("lp.what.title")} sub={t("lp.what.sub")}>
-          <div className="lp-bento">
-            <Tile className="is-job" title={t("lp.f.job.t")} text={t("lp.f.job")}><JobsScene jobs={jobs} /></Tile>
-            <Tile className="is-memory" title={t("lp.f.memory.t")} text={t("lp.f.memory")} delay={60}><MemoryScene /></Tile>
-            <Tile className="is-voice" title={t("lp.f.voice.t")} text={t("lp.f.voice")} delay={120}><div className="lp-scene lp-voice" aria-hidden="true"><CallCard b={team[2] ?? team[0]} /></div></Tile>
-            <Tile className="is-pc" title={t("lp.f.pc.t")} text={pool ? `${t("lp.f.pc")} ${t("lp.f.pc.pool")}` : t("lp.f.pc")}><ComputerScene b={team[3] ?? team[0]} /></Tile>
-            <Tile className="is-ok" title={t("lp.f.ok.t")} text={t("lp.f.ok")} delay={60}><div className="lp-scene lp-okscene" aria-hidden="true"><span className="lp-okbot"><Bot b={team[0]} size={56} state="waiting" /></span><AskCard name={team[0].name} /></div></Tile>
-          </div>
-          <div className="lp-more lp-reveal">
-            <span className="lp-more-label">{t("lp.more")}</span>
-            <ul aria-label={t("lp.more")}>{MORE.map((k) => <li key={k}>{t(k)}</li>)}</ul>
-          </div>
-        </Section>
-
-        <Section id="how" kicker={t("lp.usage.kicker")} title={t("lp.usage.title")} sub={t("lp.usage.sub")} className="is-band">
-          <div className="lp-usage lp-reveal">
-            <MediaVideo kind="usage" />
-            <p className="lp-video-note">{t("lp.usage.note")}</p>
-          </div>
-          <ol className="lp-steps">
-            {([["lp.how.s1t", data?.verification ? "lp.how.s1v" : "lp.how.s1"], ["lp.how.s2t", "lp.how.s2"], ["lp.how.s3t", "lp.how.s3"]] as [Key, Key][]).map(([title, text], i) => (
-              <li key={title} className="lp-step lp-reveal" style={{ transitionDelay: `${i * 80}ms` }}>
-                <span className="lp-step-n" aria-hidden="true">{i + 1}</span>
-                <h3>{t(title)}</h3>
-                <p>{t(text)}</p>
+        <Section id="what" kicker={t("ln.what.kicker")} title={t("ln.what.title")} sub={t("ln.what.sub")}>
+          <ul className="ln-caps">
+            {CAPS.map((c, i) => (
+              <li key={c.title} className="ln-cap ln-reveal" style={{ transitionDelay: `${(i % 3) * 50}ms` }}>
+                <span className="ln-cap-icon" aria-hidden="true"><Icon name={c.icon} size={18} /></span>
+                <div><h3>{t(c.title)}</h3><p>{t(c.text)}</p></div>
               </li>
             ))}
-          </ol>
-        </Section>
-
-        {data && data.templates.length > 0 && (
-          <Section id="templates" kicker={t("lp.tpl.kicker")} title={t("lp.tpl.title")} sub={t("lp.tpl.sub")}>
-            <div className="lp-templates">
-              {data.templates.map((tp, i) => (
-                <article key={tp.id} className="lp-tpl lp-reveal" style={{ transitionDelay: `${(i % 3) * 60}ms` }}>
-                  <div className="lp-tpl-cast" aria-hidden="true">
-                    {tp.bots.slice(0, 3).map((b, j) => <Bot key={j} b={{ name: b.name, job: "", look: b.look }} size={48} />)}
-                  </div>
-                  <div className="lp-tpl-head">
-                    <span className="lp-tpl-icon" aria-hidden="true"><Icon name={(TPL_ICONS.has(tp.icon) ? tp.icon : "star") as IconName} size={15} /></span>
-                    <h3>{tp.title}</h3>
-                  </div>
-                  <p className="lp-tpl-desc">{tp.description}</p>
-                  <p className="lp-tpl-names">{tp.bots.map((b) => b.name).join(" · ")} <span>({tn("lp.tpl.bots", tp.bots.length)})</span></p>
-                </article>
-              ))}
-            </div>
-            <div className="lp-center lp-reveal"><button type="button" className="btn btn-primary lp-big" onClick={() => onAuth("signup")}>{signUpLabel}</button></div>
-          </Section>
-        )}
-
-        <Section id="apps" kicker={t("lp.apps.kicker")} title={t("lp.apps.title")} sub={t("lp.apps.sub")} className="is-band">
-          <AppsGrid data={downloads} os={os} onOnline={online} />
-        </Section>
-
-        {plans.length > 0 && data?.hosted && (
-          <Section id="pricing" kicker={t("lp.price.kicker")} title={t("lp.ways.title")} sub={t(data.hosted.credits?.forSale ? "lp.ways.sub2" : "lp.ways.sub2Own")}>
-            {/* Hosted mode: every account is free; the bots run on the person's subscription, their key, or credits. */}
-            <Ways packs={data.hosted.credits?.packs ?? []} forSale={data.hosted.credits?.forSale === true} loc={loc} onStart={() => onAuth("signup")} />
-            <p className="lp-center lp-small"><a href={data.hosted.links.pricing}>{t("lp.price.all")}</a></p>
-          </Section>
-        )}
-
-        <Section id="trust" kicker={t("lp.trust.kicker")} title={t("lp.trust.title")} className={plans.length ? "is-band" : ""}>
-          <div className="lp-trust">
-            {([1, 2, 3, 4] as const).map((n, i) => (
-              <div key={n} className="lp-trust-item lp-reveal" style={{ transitionDelay: `${i * 60}ms` }}>
-                <span className="lp-trust-icon" aria-hidden="true"><Icon name={TRUST_ICONS[i]} size={18} /></span>
-                <div><h3>{t(`lp.trust.t${n}t` as Key)}</h3><p>{t(`lp.trust.t${n}` as Key)}</p></div>
-              </div>
+          </ul>
+          <div className="ln-features">
+            {SHOTS.map((s, i) => (
+              <article key={s.id} className={`ln-feature ln-reveal ${i < 2 ? "is-wide" : ""} ${i === 1 ? "is-flip" : ""} ${s.id === "meeting" ? "is-tall" : ""}`}>
+                <div className="ln-feature-copy">
+                  <span className="ln-feature-icon" aria-hidden="true"><Icon name={s.icon} size={18} /></span>
+                  <h3>{t(s.title)}</h3>
+                  <p>{t(s.text)}</p>
+                </div>
+                <div className="ln-feature-art"><Shot id={s.id} w={s.w} h={s.h} alt={t("ln.shotAlt", { what: t(s.title) })} /></div>
+              </article>
             ))}
+          </div>
+          <p className="ln-small ln-center">{t("ln.what.note")}</p>
+        </Section>
+
+        <Section id="free" kicker={t("ln.free.kicker")} title={t("ln.free.title")} sub={t("ln.free.sub")} band>
+          <div className="ln-free">
+            {FREE.map((f, i) => (
+              <article key={f.title} className="ln-card ln-reveal" style={{ transitionDelay: `${i * 60}ms` }}>
+                <span className="ln-card-icon" aria-hidden="true"><Icon name={f.icon} size={18} /></span>
+                <h3>{t(f.title)}</h3>
+                <p>{t(f.text)}</p>
+              </article>
+            ))}
+          </div>
+          <aside className="ln-honest ln-reveal" aria-labelledby="ln-honest-title">
+            <Icon name="info" size={18} />
+            <div><h3 id="ln-honest-title">{t("ln.free.limitsT")}</h3><p>{t("ln.free.limits")}</p></div>
+          </aside>
+          <div className="ln-center ln-reveal"><button type="button" className="btn btn-primary ln-big" onClick={() => onAuth("signup")}>{t("lp.signUpFree")}</button></div>
+        </Section>
+
+        <Section id="characters" kicker={t("ln.chars.kicker")} title={t("ln.chars.title")} sub={t("ln.chars.sub")}>
+          <div className="ln-moods ln-reveal" role="radiogroup" aria-label={t("ln.chars.moods")}>
+            {MOODS.map((m) => <button key={m.state} type="button" role="radio" aria-checked={mood === m.state} className={mood === m.state ? "is-on" : ""} onClick={() => setMood(m.state)}>{t(m.label)}</button>)}
+          </div>
+          <div className="ln-families">
+            {FAMILIES.map((f, i) => {
+              const cast = byFamily(f.type).slice(0, 3);
+              const shown = cast.length ? cast : team.slice(i, i + 1);
+              return (
+                <article key={f.type} className="ln-family ln-reveal" style={{ transitionDelay: `${i * 60}ms` }}>
+                  <div className="ln-family-cast" aria-hidden="true">{shown.map((b, j) => <Bot key={b.name} b={b} size={j === 0 ? 96 : 70} state={mood} />)}</div>
+                  <h3>{t(f.title)}</h3>
+                  <p>{t(f.text)}</p>
+                  <p className="ln-family-names">{shown.map((b) => b.name).join(" · ")}</p>
+                </article>
+              );
+            })}
           </div>
         </Section>
 
-        <Section id="faq" kicker={t("lp.faq.kicker")} title={t("lp.faq.title")} className={plans.length ? "" : "is-band"}>
-          <div className="lp-faq lp-reveal">
+        <Section id="safety" kicker={t("ln.safe.kicker")} title={t("ln.safe.title")} sub={t("ln.safe.sub")} band>
+          <div className="ln-safe">
+            <div className="ln-safe-art ln-reveal" role="img" aria-label={t("ln.safe.artLabel")}>
+              <span className="ln-pill">{t("lp.example")}</span>
+              <div className="ln-safe-bot" aria-hidden="true"><Bot b={team[0]} size={64} state="waiting" /></div>
+              <div aria-hidden="true"><AskCard name={team[0].name} /></div>
+            </div>
+            <ul className="ln-safe-list">
+              {SAFE.map((s, i) => (
+                <li key={s.title} className="ln-reveal" style={{ transitionDelay: `${i * 60}ms` }}>
+                  <span className="ln-card-icon" aria-hidden="true"><Icon name={s.icon} size={18} /></span>
+                  <div><h3>{t(s.title)}</h3><p>{t(s.text)}</p></div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Section>
+
+        <Section id="download" kicker={t("ln.dl.kicker")} title={t("ln.dl.title")} sub={t("ln.dl.sub")}>
+          <LandingDownloads data={downloads} os={os} onOnline={online} />
+        </Section>
+
+        {plans.length > 0 && (
+          <Section id="plans" kicker={t("ln.plans.kicker")} title={t("ln.plans.title")} sub={plans.every((p) => (p.maxAwakeComputers ?? 1) <= 1) ? t("ln.plans.sub") : undefined} band>
+            <div className="ln-plans">{plans.map((p) => <PlanCard key={p.id} p={p} loc={loc} onPick={() => onAuth("signup", { plan: p.id })} />)}</div>
+            {links.pricing && <p className="ln-small ln-center"><a href={links.pricing}>{t("lp.price.all")}</a></p>}
+          </Section>
+        )}
+
+        <Section id="faq" kicker={t("ln.faq.kicker")} title={t("ln.faq.title")} band={!plans.length}>
+          <div className="ln-faq ln-reveal">
             {FAQ.map(([q, a]) => (
-              <details key={q} className="lp-faq-item">
+              <details key={q} className="ln-faq-item">
                 <summary><span>{t(q)}</span><Icon name="plus" size={16} /></summary>
                 <p>{t(a)}</p>
               </details>
@@ -282,26 +328,27 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
           </div>
         </Section>
 
-        <section className="lp-final" aria-labelledby="lp-final-title">
-          <div className="lp-final-card lp-reveal">
-            <div className="lp-final-cast" aria-hidden="true">{team.slice(0, 4).map((b, i) => <Bot key={i} b={b} size={i === 1 || i === 2 ? 64 : 52} state="happy" />)}</div>
-            <h2 id="lp-final-title" className="lp-h2">{t("lp.final.title")}</h2>
-            <p className="lp-lead">{t("lp.final.sub")}</p>
-            <div className="lp-cta is-center">
-              <button type="button" className="btn btn-primary lp-cta-main" onClick={() => onAuth("signup")}>{signUpLabel}<span aria-hidden="true">→</span></button>
-              <HeroDownload data={downloads} os={os} onOnline={online} />
+        <section className="ln-final" aria-labelledby="ln-final-title">
+          <div className="ln-final-card ln-reveal">
+            <div className="ln-final-cast" aria-hidden="true">{team.slice(0, 5).map((b, i) => <Bot key={b.name} b={b} size={i === 2 ? 72 : 56} state="happy" />)}</div>
+            <h2 id="ln-final-title" className="ln-h2">{t("ln.final.title")}</h2>
+            <p className="ln-lead">{t("ln.final.sub")}</p>
+            <div className="ln-cta is-center">
+              <button type="button" className="btn btn-primary ln-cta-main" onClick={() => onAuth("signup")}>{t("lp.signUpFree")}<span aria-hidden="true">→</span></button>
+              <button type="button" className="btn ln-cta-alt" onClick={online}><Icon name="globe" size={16} />{t("lp.dl.online")}</button>
             </div>
           </div>
         </section>
       </main>
 
-      <footer className="lp-foot">
-        <div className="lp-foot-inner">
-          <div className="lp-foot-brand">
-            <span className="lp-brand"><Avatar shape="squircle" color="ember" name="S" size={28} /><span>Sklubot</span></span>
+      <footer className="ln-foot">
+        <div className="ln-foot-in">
+          <div className="ln-foot-brand">
+            <span className="ln-brand"><BrandMark size={26} /><span>Sklubot</span></span>
             <p>{t("lp.foot.tag")}</p>
+            <p className="ln-small">{t("ln.foot.indep")}</p>
           </div>
-          <nav className="lp-foot-links" aria-label={t("lp.links")}>
+          <nav className="ln-foot-links" aria-label={t("lp.links")}>
             {links.pricing && <a href={links.pricing}>{t("lp.foot.pricing")}</a>}
             <a href="/telecharger">{t("lp.foot.apps")}</a>
             {links.terms && <a href={links.terms}>{t("lp.foot.terms")}</a>}

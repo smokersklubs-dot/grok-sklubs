@@ -26,6 +26,9 @@ const root = document.getElementById("root");
 // production build, so this branch and the gallery's code are left out of it (npm run check:bundle -w web checks).
 if (root && import.meta.env.DEV && new URLSearchParams(location.search).get("dev") === "characters") {
   void import("./dev/CharacterReview").then((m) => m.mountCharacterReview(root));
+} else if (root && import.meta.env.DEV && new URLSearchParams(location.search).get("dev") === "promo") {
+  // The promo film, made in code (web/src/dev/promo/, rendered by scripts/promo/render.mjs).
+  void import("./dev/promo/PromoFilm").then((m) => m.mountPromo(root));
 } else if (root && import.meta.env.DEV && new URLSearchParams(location.search).get("dev") === "gallery") {
   void import("./dev/Gallery").then((m) => m.mountGallery(root));
 } else if (root) {

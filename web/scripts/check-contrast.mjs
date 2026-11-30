@@ -31,6 +31,8 @@ export const PAIRS = [
   ["--brand", "--bg", "text", "landing eyebrow text on the page"],
   ["--text", "--brand-soft", "text", "landing text on the brand fill"],
   ["--text", "--ok-soft", "text", "landing: the Windows warning note on the apps card"],
+  ["--brand", "--surface-2", "text", "launch page (launch.css): kickers on the tinted bands"],
+  ["--text-2", "--surface-2", "text", "launch page: lead text on the tinted bands"],
   // Body text and secondary text on every surface.
   ["--text", "--bg", "text", "page text"],
   ["--text", "--surface", "text", "text in cards, panels, modals"],

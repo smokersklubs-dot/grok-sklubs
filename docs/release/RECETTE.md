@@ -222,28 +222,58 @@ un vrai appel** : la dernière colonne dit ce qu'il reste à faire sur un appare
 | PER-8 | Bouche : appels par le serveur → elle suit le son **réellement joué** (analyseur Web Audio après le gain de sortie, silences et atténuation compris). Voix du navigateur et appli mobile → **estimation** (événements de mots ; sur mobile une pulsation régulière pendant la lecture, le lecteur natif ne donne pas de niveau). Jamais une synchronisation labiale phonétique | web, mobile | `web/src/lib/voice.ts`, `audioLevel.ts`, `voiceLevel.ts`, `mobile/src/components/character/model.ts` | `voice-level.test.mjs` ; `character-live` (signal de contrôle : son → bouche ouverte, silence → 0 % et bouche fermée, son plus fort → plus ouverte) | Un vrai appel serveur avec une vraie voix : la bouche se ferme dans les pauses ; sur téléphone, noter que c'est une pulsation |
 | PER-9 | Appels : un ancien appel raccroché ne touche pas le suivant ; plusieurs interruptions de suite ; une réponse déjà en route au moment d'« Interrompre » n'est ni jouée, ni sous-titrée, ni « parlée » par le personnage | web, mobile | `web/src/lib/replyGate.ts`, `voice.ts`, `mobile/src/voice/serverCall.ts` | `voice-call-live` 4/4 (3 **vus en échec avant**) ; `mobile/__tests__/voice.test.ts` (+2, **vu en échec avant**) | Vrai appel sur téléphone en https : interrompre deux fois de suite pendant une longue réponse, puis poser une autre question. Voix temps réel : voir D-PER-3 |
 | PER-10 | Lecteur d'écran : seul, l'avatar dit « nom, état » ; à côté du nom écrit (en-tête de conversation, liste, appel, tâches, membres), seulement l'état ; sur mobile il est décoratif (l'état est dans le libellé de la ligne) | web, mobile | `web/src/components/Avatar.tsx` (`named`) | `character-live` (nom lu une fois dans l'en-tête : **vu en échec avant**) ; `check:a11y` | TalkBack et VoiceOver sur la liste des bots et l'en-tête d'une conversation |
-| PER-11 | Fluidité | web | — | `node web/scripts/perf-character.mjs` (2 min, 4×) : voir ci-dessous | Mesurer sur un vrai téléphone (Chrome distant → Performance) la liste des bots et une conversation |
+| PER-11 | Fluidité | web | `web/src/components/character/` (calques HTML, `drive.ts`, `life.ts`), `web/src/lib/characterMotion.ts` | `node web/scripts/perf-character.mjs` (60 s par session, 4×) : voir ci-dessous ; `character-live` (aucune animation dans un SVG, aucun filtre animé, aucune animation CSS sans fin, une seule boucle d'images pour tous les personnages qui parlent, pas de saut au changement d'expression : **vus en échec avant**) | Mesurer sur un vrai téléphone (Chrome distant → Performance) la liste des bots et une conversation |
+| PER-12 | Animations « haut de gamme », même identité : courbes à ressort (`linear()`), anticipation et dépassement à chaque changement d'expression (le corps repart de là où il était), accessoires qui suivent le corps avec un léger retard, yeux qui partent avant la tête (regards, souris), clignements irréguliers (parfois doubles), nouveaux yeux qui s'ouvrent sur l'expression, bouche qui suit le son avec attaque rapide et relâchement plus doux ; mouvement réduit : fondu doux à la place | web, mobile | `web/src/lib/characterMotion.ts`, `web/src/components/character/life.ts`, `mobile/src/components/character/useCharacterMotion.ts`, `abstract.tsx` | `web/scripts/character-motion.test.mjs` (5) ; mobile : `characterLifecycle` (tout sur le pilote natif, amplitude au ressort : **vus en échec avant**), `character.test.ts` (clignements) ; images fixes comparées avant/après, 3 familles × 24/40/80/144 px, clair et sombre, 9 états + tout l'éditeur : seuls les contours anti-crénelés diffèrent (0,1 à 0,4 % des pixels, `docs/screenshots/personnage/`) | Regarder un bot passer repos → écoute → réflexion → travail → parole pendant un vrai appel, sur un téléphone d'entrée de gamme : pas d'à-coup, bouche calée sur la voix |
 
 Mesures du 30/11/2026, `web/scripts/perf-character.mjs`, Chromium sans écran, serveur Vite de développement (React en
-mode développement), processeur ralenti **4×**, 2 min par session (repos, écoute, réflexion, travail, parole avec le
-signal de contrôle, attente, euphorie ; le pointeur bouge), page `?dev=characters` :
+mode développement), processeur ralenti **4×**, 60 s par session (repos, écoute, réflexion, travail, parole avec le
+signal de contrôle, attente, euphorie ; le pointeur bouge sans arrêt), page `?dev=characters` ; **avant** = le code de
+`a9c775c` mesuré par le même script (`--root`), sur la même machine, juste avant. « Fil principal » = part du temps où
+il est occupé ; la page sans personnage coûte 5 à 11,5 %.
 
-| Page | Largeur | Images/s | Images > 25 ms | Tâches longues (max) | Fil principal occupé | dont style / mise en page / script | Tas JS début → fin |
-|---|---|---|---|---|---|---|---|
-| sans personnage (référence) | 390 | 59,9 | 0,1 % | 0 | 8 % | 0,6 / 0 / 1,4 % | 20,3 → 20,4 Mo |
-| sans personnage (référence) | 1440 | 60,0 | 0 % | 0 | 4,5 % | 0,2 / 0 / 0,8 % | 20,2 → 20,4 Mo |
-| 12 personnages (3 familles × 4 tailles) | 390 | 52,8 | 7,2 % | 72 (555 ms) | 68 % | 23 / 4,7 / 6,6 % | 22,3 → 28,8 Mo |
-| 12 personnages | 1440 | 45,9 | 20,3 % | 78 (591 ms) | 84 % | 32 / 6,1 / 7 % | 22,3 → 28,7 Mo |
-| 12 personnages + éditeur (~50 aperçus) | 390 | 37,6 | 32,4 % | 235 (529 ms) | 89 % | 23 / 4,6 / 7,5 % | 22,3 → 28,9 Mo |
-| 12 personnages + éditeur | 1440 | 27,9 | 66,1 % | 364 (489 ms) | 97 % | 30 / 6,2 / 7,6 % | 22,3 → 28,8 Mo |
+| Page | Largeur | Images/s avant → après | Images > 25 ms | Tâches longues (max ms) | Fil principal | dont style |
+|---|---|---|---|---|---|---|
+| 1 personnage (144 px) | 390 | 58,3 → 59,1 | 1,6 → 0,4 % | 3 (412) → 11 (199) | 52,7 → 15,5 % | 9,5 → 3,3 % |
+| 1 personnage | 1440 | 57,2 → 59,1 | 3,6 → 0,4 % | 4 (212) → 9 (178) | 50,9 → 17,1 % | 9,6 → 3,8 % |
+| 12 personnages (3 familles × 4 tailles) | 390 | 42,9 → 55,1 | 27,1 → 1,6 % | 58 (317) → 14 (604) | 88,2 → 45,3 % | 27,4 → 11,9 % |
+| 12 personnages | 1440 | 38,6 → 50,9 | 36,2 → 7,7 % | 80 (290) → 21 (804) | 94,5 → 65,2 % | 34 → 21,7 % |
+| 12 + éditeur (~60 personnages) | 390 | 35,8 → 40,4 | 39,4 → 16,7 % | 72 (542) → 82 (1443) | 92,8 → 77,6 % | 22,4 → 11,6 % |
+| 12 + éditeur | 1440 | 20,3 → 30,5 | 88,5 → 39,9 % | 314 (518) → 143 (1357) | 96,2 → 91,3 % | 29,5 → 18,7 % |
+| 12 euphoriques ensemble | 390 | 46,9 → 58,4 | 22,9 → 1,2 % | 8 (296) → 2 (765) | 81,6 → 49,6 % | 13,8 → 13,9 % |
+| 12 euphoriques ensemble | 1440 | 19,2 → 32,0 | 99 → 73,6 % | 99 (260) → 9 (653) | 72,9 → 67,7 % | 21,9 → 28,8 % |
 
-Lecture : chaque personnage animé coûte du fil principal (Chromium recalcule le style, la mise en page et le dessin du
-SVG à chaque image, quel que soit le calque animé : retirer le grain, le masque ou l'état « gelée » ne change rien de
-mesurable). Les tâches longues viennent des changements d'état (rendu React en mode développement). Le tas grandit de
-~6 Mo pendant les 20 premières secondes puis se stabilise (+0,7 Mo en 100 s) ; nœuds et écouteurs stables. Euphorie
-de 12 personnages à la fois : 13 à 16 images/s (filtre `hue-rotate` + `drop-shadow` animé sur le SVG) ; dans l'appli,
-un seul bot est euphorique 6 s. Ce qui est corrigé : pause hors écran et en arrière-plan. Ce qui ne l'est pas : le coût
-d'un personnage visible (D-PER-5).
+Le compteur d'images du script (`requestAnimationFrame`) oblige le navigateur à refaire une image du fil principal à
+chaque image, ce que l'appli ne fait pas d'elle-même. Mesure sans ce compteur (`--no-counter` : images comptées dans
+une trace du compositeur) :
+
+| Page | Largeur | Images/s avant → après | Fil principal avant → après (page vide : 3,5 à 5,8 %) |
+|---|---|---|---|
+| 1 personnage | 390 | 60 → 60,1 | 27 → 19,6 % |
+| 1 personnage | 1440 | 58,5 → 60,1 | 33,3 → 15,1 % |
+| 12 personnages | 390 | 60 → 60,1 | 63,9 → 42,8 % |
+| 12 personnages | 1440 | 56,7 → 58,4 | 85,3 → 55,9 % |
+| 12 euphoriques | 390 | 59,1 → 60,1 | 75,7 → 24,3 % |
+| 12 euphoriques | 1440 | 24,7 → 46,8 | 78,5 → 34,4 % |
+
+Lecture. (1) Tout mouvement continu est maintenant une animation de `transform`/`opacity` d'un calque HTML (avant :
+des groupes SVG, recalculés et repeints à chaque image ; le filtre `hue-rotate` + `drop-shadow` animé de l'euphorie est
+remplacé par une lueur dessinée une fois et trois phases de l'arc-en-ciel en fondu ; le contour de Muse ne se déforme
+plus, ses trois contours se fondent l'un dans l'autre). (2) Découverte : React DOM écoute `animationiteration` à sa
+racine, et Chromium fait alors avancer **toutes** les animations CSS de la page sur le fil principal, à chaque image,
+recalcul de style compris (un personnage au travail : ~20 % du fil principal avec cet écouteur, 0,2 % sans) ; le
+mouvement reste écrit dans `character.css` mais il est rejoué en Web Animations (`components/character/drive.ts`), qui
+ne déclenchent pas cet événement ; un test le garde. (3) Ce qui coûte encore pour un personnage : suivre le pointeur
+(écritures limitées à ~11 par seconde, le compositeur glisse entre elles : +6 % quand la souris bouge sans arrêt, contre
++64 % avant ce changement), la bouche qui suit le son (une seule boucle partagée, écriture seulement si la valeur
+change), le changement d'expression (React en mode développement), et, quand le fil principal refait une image, la
+lecture de chaque animation en cours (~0,3 à 0,8 % par animation à 4×). **Objectifs non atteints** : 1 personnage ≤ 1 %
+du fil principal (après : +10 à +14 % avec le compteur, +12 à +14 % sans) ; 12 personnages ≥ 58 images/s (après :
+51 à 55 avec le compteur, 58,4 à 60,1 sans). Les tâches longues sont plus rares mais certaines plus longues
+(changement d'expression : ~50 % de nœuds DOM en plus par personnage, et la première lecture d'une expression ; mise
+en cache ensuite). Tas : plus haut (calques), stable (39,5 Mo après 60 s et après 180 s avec ~60 personnages). Mobile :
+plus aucune animation sur le fil JavaScript (avant : le contour de Muse et la bouche de Points image par image), tout sur
+le pilote natif ; aucune dépendance ajoutée (pas de Reanimated). Rien de cela ne remplace la mesure sur un vrai
+téléphone (D-PER-5).
 
 ## Défauts connus
 
@@ -279,4 +309,4 @@ Gravité : **critique** = perte de données, faille, ou fonction principale inut
 | D-PER-2 | mineur | Web : les personnages continuaient à programmer clignements et coups d'œil page cachée, et leurs animations CSS tournaient hors de l'écran au même coût qu'à l'écran (68 % du fil principal pour 12 personnages hors écran, processeur ralenti 4×) | `character-live.test.mjs` (vus en échec : 43 minuteries page cachée ; animations actives hors écran) | corrigé le 30/11/2026 : `usePageVisible.ts`, `onScreen.ts` (un seul observateur, attribut `data-away`), 3 % hors écran |
 | D-PER-3 | majeur | Voix temps réel (`server/src/voice/realtime.ts`) : après `barge_in` et `response.cancel`, les morceaux audio de la réponse annulée encore en route depuis le fournisseur sont mis en tampon puis envoyés comme une nouvelle phrase : le navigateur ne peut pas les distinguer et les joue (bouche comprise) | lecture du code (`onUpstream`, `response.output_audio.delta` sans contrôle de `response_id`) | **ouvert** (code serveur, hors de ce lot) : ignorer les deltas dont `response_id` est celui de la réponse annulée |
 | D-PER-4 | mineur | Compagnon de bureau : la fenêtre de consentement montre l'initiale du bot (`companion/src/renderer/consent.js`), la pastille du pointeur son nom seulement : le personnage n'y est pas reconnaissable (la fenêtre principale charge l'appli web : là il l'est) | lecture du code ; le message du relais ne transporte que le nom | **ouvert** : il faudrait que le serveur envoie forme, couleur et réglages, et un rendu du personnage dans le compagnon |
-| D-PER-5 | mineur | Coût d'un personnage **visible** : ~5 à 7 % du fil principal chacun avec le processeur ralenti 4× (12 personnages : 46 à 53 images/s ; avec l'éditeur et ses ~50 aperçus animés : 28 à 38 images/s) ; euphorie : 13 à 16 images/s quand 12 sont euphoriques ensemble | `web/scripts/perf-character.mjs` | **ouvert** : le réduire demande de déplacer les animations du corps sur des calques composités (hors SVG), un chantier à part à vérifier visuellement ; à mesurer d'abord sur un vrai téléphone |
+| D-PER-5 | mineur | Coût d'un personnage **visible** (processeur ralenti 4×, React en mode développement) : réduit (1 personnage : ~41 → ~10–14 % du fil principal au-dessus de la page vide ; 12 personnages : 39–43 → 51–55 images/s, 58–60 sans le compteur d'images du script ; 12 euphoriques : 19–47 → 32–58) mais toujours au-dessus des objectifs (≤ 1 %, ≥ 58 images/s) ; changement d'expression avec ~60 personnages : tâches longues jusqu'à 1,4 s | `web/scripts/perf-character.mjs` (avec et sans `--no-counter`) | **ouvert** : restent le suivi du pointeur, la bouche en direct, le rendu React d'un changement d'expression ; à mesurer d'abord sur un vrai téléphone en build de production |

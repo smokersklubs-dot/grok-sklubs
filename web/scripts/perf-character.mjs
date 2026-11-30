@@ -6,8 +6,14 @@
 // ("dropped"), long tasks (> 50 ms) and long animation frames, main-thread busy time (CDP TaskDuration / wall time), JS
 // heap and DOM nodes at the start and the end. The same session without the characters gives the page's own cost.
 //
-//   node web/scripts/perf-character.mjs [seconds=120] [widths=390,1440] [--throttle=4] [--baseline] [--grid-only]
+//   node web/scripts/perf-character.mjs [seconds=120] [widths=390,1440] [--throttle=4] [--baseline] [--grid-only] [--one]
+//                                       [--state=euphoric] [--root=<another checkout's web/ folder>]
 // --grid-only: the 12 characters of the families grid alone (the editor's ~50 previews and choices removed).
+// --one: a single large character (the 144 px Mascotte), everything else removed.
+// --state=<state>: hold one expression for the whole session instead of going through them (euphoric = celebration).
+// --root: measure another copy of the web app (an older commit unpacked elsewhere), for before/after comparisons.
+// --no-counter: no requestAnimationFrame counter on the page (that counter makes every frame a main-thread frame, which
+//   the app does not do on its own); frames are then counted from a trace of the compositor (frames drawn and swapped).
 //
 // A headless desktop Chromium is not a phone: these numbers compare versions of the code and find jank, they do not
 // validate a real device (docs/release/RECETTE.md lists what to check on one).
@@ -15,36 +21,43 @@ import { createServer } from "vite";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
+const ROOT = args.find((a) => a.startsWith("--root="))?.slice(7) ?? join(dirname(fileURLToPath(import.meta.url)), "..");
 const seconds = Number(args.find((a) => /^\d+$/.test(a)) ?? 120);
 const widths = (args.find((a) => /^\d+(,\d+)*$/.test(a) && a.includes(",")) ?? "390,1440").split(",").map(Number);
 const throttle = Number(args.find((a) => a.startsWith("--throttle="))?.split("=")[1] ?? 4);
 const withBaseline = args.includes("--baseline");
-const gridOnly = args.includes("--grid-only");
+const one = args.includes("--one");
+const gridOnly = one || args.includes("--grid-only");
+const noCounter = args.includes("--no-counter");
+const held = args.find((a) => a.startsWith("--state="))?.slice(8);
 const { chromium } = await import("playwright");
 
-const STATES = ["idle", "listening", "thinking", "working", "speaking", "waiting", "euphoric"];
+const STATES = held ? [held] : ["idle", "listening", "thinking", "working", "speaking", "waiting", "euphoric"];
 
 async function session(browser, base, width, shown) {
   const height = width < 600 ? 844 : 900;
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, locale: "fr-FR", isMobile: width < 600, hasTouch: width < 600 });
   const page = await ctx.newPage();
-  await page.goto(`${base}?dev=characters`, { waitUntil: "networkidle" });
+  await page.goto(`${base}?dev=characters${one ? "&only=one" : gridOnly ? "&only=grid" : ""}`, { waitUntil: "networkidle" });
   if (!shown) await page.getByLabel("Afficher les personnages").uncheck();
-  else if (gridOnly) await page.evaluate(() => document.querySelector(".character-review-editor")?.remove());
   const cdp = await ctx.newCDPSession(page);
   await cdp.send("Performance.enable");
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: throttle });
-  await page.evaluate(() => {
+  let drawn = 0;
+  if (noCounter) {
+    cdp.on("Tracing.dataCollected", (e) => { for (const x of e.value) if (x.name === "Graphics.Pipeline.DrawAndSwap" && x.ph === "b") drawn++; });
+    await cdp.send("Tracing.start", { categories: "cc,viz", transferMode: "ReportEvents" });
+  }
+  await page.evaluate((noCounter) => {
     const w = window;
     w.__perf = { frames: [], long: [], loaf: [] };
     let last = performance.now();
     const tick = (t) => { w.__perf.frames.push(t - last); last = t; requestAnimationFrame(tick); };
-    requestAnimationFrame(tick);
+    if (!noCounter) requestAnimationFrame(tick);
     new PerformanceObserver((l) => { for (const e of l.getEntries()) w.__perf.long.push(e.duration); }).observe({ type: "longtask", buffered: false });
     try { new PerformanceObserver((l) => { for (const e of l.getEntries()) w.__perf.loaf.push(e.duration); }).observe({ type: "long-animation-frame", buffered: false }); } catch { /* not supported */ }
-  });
+  }, noCounter);
   const metrics = async () => Object.fromEntries((await cdp.send("Performance.getMetrics")).metrics.map((m) => [m.name, m.value]));
   await cdp.send("HeapProfiler.collectGarbage").catch(() => undefined);
   const m0 = await metrics();
@@ -73,17 +86,21 @@ async function session(browser, base, width, shown) {
   const wall = (Date.now() - t0) / 1000;
   const m1 = await metrics();
   const p = await page.evaluate(() => window.__perf);
+  if (noCounter) { const done = new Promise((r) => cdp.once("Tracing.tracingComplete", r)); await cdp.send("Tracing.end"); await done; }
   await cdp.send("HeapProfiler.collectGarbage").catch(() => undefined);
   const m2 = await metrics();
   await ctx.close();
-  const frames = p.frames.slice(5);
+  // Without the counter, frames drawn by the compositor in place of rAF intervals (dropped: those short of 60 per s).
+  const frames = noCounter ? [] : p.frames.slice(5);
   const frameMs = 1000 / 60;
   const dropped = frames.filter((d) => d > frameMs * 1.5).length;
   const sorted = [...frames].sort((a, b) => a - b);
   const pct = (q) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0;
   return {
-    width, characters: shown ? (gridOnly ? "grid" : "all") : "none", seconds: Math.round(wall),
-    frames: frames.length, fps: +(frames.length / wall).toFixed(1), dropped, droppedPct: +((dropped / Math.max(1, frames.length)) * 100).toFixed(1),
+    width, characters: (shown ? (one ? "one" : gridOnly ? "grid" : "all") + (held ? `:${held}` : "") : "none") + (noCounter ? " (no counter)" : ""), seconds: Math.round(wall),
+    ...(noCounter
+      ? { frames: drawn, fps: +(drawn / wall).toFixed(1), dropped: Math.max(0, Math.round(60 * wall - drawn)), droppedPct: +((Math.max(0, 60 * wall - drawn) / (60 * wall)) * 100).toFixed(1) }
+      : { frames: frames.length, fps: +(frames.length / wall).toFixed(1), dropped, droppedPct: +((dropped / Math.max(1, frames.length)) * 100).toFixed(1) }),
     p50: +pct(0.5).toFixed(1), p95: +pct(0.95).toFixed(1), p99: +pct(0.99).toFixed(1), worst: +(sorted[sorted.length - 1] ?? 0).toFixed(0),
     longTasks: p.long.length, longTaskMax: Math.round(Math.max(0, ...p.long)), loaf: p.loaf.length,
     busyPct: +(((m1.TaskDuration - m0.TaskDuration) / wall) * 100).toFixed(1),
