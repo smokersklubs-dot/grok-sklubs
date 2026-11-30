@@ -116,14 +116,16 @@ test("password sign-in: no session until the code; a wrong code costs an attempt
   assert.equal(q.get<{ n: number }>("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?", alice.id)!.n, 1, "only the sign-up session exists");
   const bad = await call("POST", "/auth/2fa", { body: { token: first.json.twoFactor.token, code: "123456" } });
   assert.equal(bad.status, 400); assert.equal(bad.json.attemptsLeft, 4); assert.equal(bad.session, null);
-  const good = await call("POST", "/auth/2fa", { body: { token: first.json.twoFactor.token, code: codeAt(secret) } });
+  // One code for the whole check: computed again later, it could fall in the next 30 s step and be a new, valid code.
+  const used = codeAt(secret);
+  const good = await call("POST", "/auth/2fa", { body: { token: first.json.twoFactor.token, code: used } });
   assert.equal(good.status, 200, good.text);
   assert.equal(good.json.user.id, alice.id);
   assert.ok(good.session && userForToken(good.session.split("=")[1])?.id === alice.id);
   // The challenge is single use; the same code is not accepted twice (RFC 6238 §5.2).
-  assert.equal((await call("POST", "/auth/2fa", { body: { token: first.json.twoFactor.token, code: codeAt(secret) } })).status, 410);
+  assert.equal((await call("POST", "/auth/2fa", { body: { token: first.json.twoFactor.token, code: used } })).status, 410);
   const again = await call("POST", "/auth/login", { body: { email: "alice@example.test", password: "alice-password-1" } });
-  const replay = await call("POST", "/auth/2fa", { body: { token: again.json.twoFactor.token, code: codeAt(secret) } });
+  const replay = await call("POST", "/auth/2fa", { body: { token: again.json.twoFactor.token, code: used } });
   assert.equal(replay.status, 400, "a code already used is refused");
   // The browser form: the token from the cookie, from our own pages only.
   forgetSteps(alice.id);
