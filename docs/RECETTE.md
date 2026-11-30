@@ -11,6 +11,11 @@ questions, dans l'ordre :
 Imprime-la ou copie-la : chaque tableau a une colonne « Résultat / date » vide à remplir (✅, ❌ ou une note courte,
 et la date). Une ligne ❌ ne bloque pas forcément la mise en ligne, mais elle doit être écrite quelque part.
 
+La **qualification complète** d'une version (chaque fonction annoncée dans six états séparés, défauts connus,
+blocages, exercice de restauration chiffré, verdict) est dans [release/](release/RAPPORT-FINAL.md) :
+[état](release/ETAT.md), [matrice de recette](release/RECETTE.md), [exploitation](release/EXPLOITATION.md),
+[rapport final](release/RAPPORT-FINAL.md).
+
 ## 1. Identifier la version
 
 Le serveur dit lui-même quelle version il est. `GET /api/health` (public, sans compte) répond par exemple :
