@@ -124,7 +124,7 @@ import { registerBotClients, registerBotClientSettings } from "./botaccessroutes
 import { registerSentinelRoutes } from "./sentinel/routes.js"; import { registerHookRoutes, registerHookSettingsRoutes } from "./hookroutes.js"; import { registerReportRoutes } from "./reports.js";
 import { registerAnnouncementRoutes } from "./announceroutes.js"; import { registerModelHealthRoutes } from "./modelhealth.js"; import { registerEngineWarmupRoutes } from "./enginewarmup.js";
 import { registerSkillsLibraryRoutes } from "./skillsroutes.js";
-import { registerOpenRouterRoutes } from "./openrouterroutes.js"; import { refuseCreditless } from "./modelplusroutes.js"; import { registerExtensionRoutes, registerPhonePublic } from "./extroutes.js"; import { registerMeetingBotRoutes } from "./meetingbot/routes.js"; // wave 7: L172 L174 L177 L178 L179
+import { registerOpenRouterRoutes } from "./openrouterroutes.js"; import { registerOpenRouterOAuthPublic, registerOpenRouterOAuthRoutes } from "./openrouteroauth.js"; import { refuseCreditless } from "./modelplusroutes.js"; import { registerExtensionRoutes, registerPhonePublic } from "./extroutes.js"; import { registerMeetingBotRoutes } from "./meetingbot/routes.js"; // wave 7: L172 L174 L177 L178 L179
 import { registerSubscriptionConnectRoutes } from "./subscriptionconnect.js";
 import { registerStudioMp4 } from "./studiomp4.js";
 import { registerPageApi, registerPageSite, revisionTarget } from "./pageroutes.js"; import { crossSiteNavigation, crossSiteRefused } from "./navguard.js"; import { pagesOrigin } from "./pagesorigin.js";
@@ -133,11 +133,11 @@ import { noteSignal } from "./sentinel/signals.js";
 import { accountFlags, accountOpened, assertEmailSignupPossible, PublicSignupError, emailGateAllows, emailGateBlocks, emailGateBody, publicSignupGate, publicSignupInfo, registerPublicSignupPrivate, registerPublicSignupPublic, setAccountRemover } from "./publicsignup.js";
 import { answerCapCard, amountText, CapError, capName, caps as usageCaps, capsView, cleanCapInput, cm } from "./usagecaps.js";
 
-import { MAX_ATTACHMENTS } from "./uploadlimits.js";
+import { MAX_ATTACHMENTS } from "./uploadlimits.js"; import { limitJsonDepth } from "./hardening.js";
 import { registerUploadRoutes } from "./uploads.js"; import { noteBrowserTimezone } from "./agent/turnstamp.js"; import { registerTurnControl, typedControl } from "./turncontrolroutes.js"; import { registerMessageActions } from "./messageactionroutes.js"; import { registerInbox } from "./inboxroutes.js"; import { grantAuto } from "./agent/autocontinue.js"; import { applyDraftEdit } from "./agent/draftedit.js"; import { thumbsGo } from "./agent/thumbsgo.js";
 import { personalResponses } from "./personalresponses.js"; import { checkFloorApproval } from "./floorapproval.js"; import { registerSecurityRoutes } from "./securityroutes.js"; // Lot 1 security
 type Env = { Variables: { user: UserRecord } };
-export const api = new Hono<Env>();
+export const api = new Hono<Env>(); api.use("*", limitJsonDepth); // mission § 7: a JSON body nested too deeply is a 400 (hardening.ts)
 
 
 api.onError((err, c) => {
@@ -161,7 +161,7 @@ api.onError((err, c) => {
     return c.json({ error: tr(loc, "The team is full: this installation holds at most {n} bots. Remove one to create another.", { n: err.max }) }, 409);
   }
   console.error("[api]", err);
-  return c.json({ error: "Something went wrong on the server." }, 500);
+  return c.json({ error: "Something went wrong on the server.", code: "server_error" }, 500); // mission § 7: never confused with a refusal (which has its own code)
 });
 
 // accountFlags (publicsignup.ts): `emailUnverified` / `onboarding`, only present when true.
@@ -464,7 +464,7 @@ api.get("/native/:vendor/callback", async (c) => {
 });
 
 // Hosted mode's public routes (plans, plan invitations, payment webhooks) and pages (/tarifs, /cgu…): hostedroutes.ts.
-registerHostedPublic(api);
+registerHostedPublic(api); registerOpenRouterOAuthPublic(api); // « Se connecter avec OpenRouter »: OpenRouter sends the browser back here (openrouteroauth.ts)
 registerHostedPages(site);
 
 // "Continuer avec Google" (googlelogin.ts): same sessions, throttling and sign-up rules as the password routes.
@@ -1296,7 +1296,7 @@ registerRecruitRoutes(api); registerHookSettingsRoutes(api); registerReportRoute
 registerTeamMdRoutes(api); registerRoutinePlusRoutes(api); registerConnectorPlusRoutes(api); // « Équipe Sklubot (.md) » (teammdroutes.ts): import with review, share ; routines nod 2/8/13 (routineplusroutes.ts)
 registerCommandRoutes(api); registerRelayGuardRoutes(api); registerComfortRoutes(api); registerBotCareRoutes(api); registerChantierRoutes(api); registerWorkRoutes(api); // « Chantier » (chantierroutes.ts) ; wave 7 board, flows, automations, team memory (workroutes.ts) ; « Centre de commandement » (command.ts); « Règles de sécurité » of a linked computer (relayguardroutes.ts)
 registerSkillsLibraryRoutes(api); registerSecurityRoutes(api); registerMediaRoutes(api); // « Bibliothèque de compétences » (skillsroutes.ts) ; Lot 1 security (securityroutes.ts)
-registerOpenRouterRoutes(api); registerSubscriptionConnectRoutes(api); registerExtensionRoutes(api); registerMeetingBotRoutes(api); /* wave 7 (extroutes.ts); L177 meeting bot (meetingbot/routes.ts) */ // OpenRouter, « Connecter mon compte ChatGPT / Claude »
+registerOpenRouterRoutes(api); registerOpenRouterOAuthRoutes(api); registerSubscriptionConnectRoutes(api); registerExtensionRoutes(api); registerMeetingBotRoutes(api); /* wave 7 (extroutes.ts); L177 meeting bot (meetingbot/routes.ts) */ // OpenRouter, « Connecter mon compte ChatGPT / Claude »
 api.put("/account/password", async (c) => {
   const user = c.get("user");
   const b = await body(c);

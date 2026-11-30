@@ -85,6 +85,17 @@ Le nom reste modifiable ensuite dans les réglages du bot.
 (les salons de groupe ne comptent pas). Au-delà, la création est refusée avec un message clair : retire un bot
 d'abord. Aucun bot n'est jamais supprimé à ta place.
 
+**Ordinateurs des bots.** Réglages dans `.env` (puis `docker compose -f docker-compose.vps.yml up -d`) :
+
+| Réglage | Défaut | Effet |
+|---|---|---|
+| `SKLUBOT_MAX_DESKTOPS` | 4 (choisi selon la mémoire à l'installation) | ordinateurs de bots éveillés en même temps sur tout le serveur ; compter ~1 Go chacun |
+| `SKLUBOT_MAX_DESKTOPS_PER_ACCOUNT` | 1 | ordinateurs éveillés en même temps **par compte** : un compte dont les bots travaillent ne fait plus attendre les autres comptes. Un autre bot du même compte prend l'ordinateur s'il est inactif (le dossier personnel est gardé), sinon il attend son tour avec une carte claire |
+| `SKLUBOT_MAX_DESKTOPS_PER_ACCOUNT_OPERATOR` | = `SKLUBOT_MAX_DESKTOPS` | la même chose pour ton compte (le premier créé) et les opérateurs : **exemptés par défaut** ; mets `1` pour les traiter comme les autres. Quand un client a besoin d'un ordinateur et que tout est pris, ton ordinateur inactif lui est prêté tout de suite (ou celui qui travaille, dès la fin de sa tâche) ; tu en gardes toujours un |
+
+Conseil : `SKLUBOT_MAX_DESKTOPS` = le nombre de comptes qui travaillent en même temps, dans la limite de la mémoire
+([CAPACITE.md](CAPACITE.md)).
+
 ## Voix du serveur (active par défaut, gratuite)
 
 La dictée (le micro de la zone de saisie) et les appels vocaux passent par deux services auto-hébergés, **lancés par

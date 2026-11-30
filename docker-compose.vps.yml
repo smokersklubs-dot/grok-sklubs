@@ -49,6 +49,10 @@ services:
       MONSERVICE_BASE_URL: "${MONSERVICE_BASE_URL:-}"
       MONSERVICE_API_KEY: "${MONSERVICE_API_KEY:-}"
       MONSERVICE_MODELS: "${MONSERVICE_MODELS:-}"
+      # Comptes gratuits (docs/DEPLOIEMENT.md) : clé OpenRouter du serveur, utilisée seulement avec des modèles gratuits.
+      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
+      FREE_MODELS: "${SKLUBOT_FREE_MODELS:-}"
+      FREE_DAILY_REQUESTS_PER_ACCOUNT: "${SKLUBOT_FREE_DAILY_REQUESTS_PER_ACCOUNT:-}"
       DEFAULT_MODEL: "${SKLUBOT_DEFAULT_MODEL:-}"
       DEMO_MODE: "${SKLUBOT_DEMO_MODE:-0}"
       FALLBACK_MODEL: "${SKLUBOT_FALLBACK_MODEL:-}"
@@ -96,6 +100,9 @@ services:
       DESKTOP_NETWORK: "sklubot_net"
       ENGINE_BASE_URL: "http://sklubot:3000"
       MAX_DESKTOPS: "${SKLUBOT_MAX_DESKTOPS:-4}"
+      # Ordinateurs éveillés en même temps par compte (D-23) ; le compte propriétaire et les opérateurs : MAX_DESKTOPS (exemptés).
+      MAX_DESKTOPS_PER_ACCOUNT: "${SKLUBOT_MAX_DESKTOPS_PER_ACCOUNT:-1}"
+      MAX_DESKTOPS_PER_ACCOUNT_OPERATOR: "${SKLUBOT_MAX_DESKTOPS_PER_ACCOUNT_OPERATOR:-${SKLUBOT_MAX_DESKTOPS:-4}}"
       # Durée max d'un tour Claude Code / Codex, en minutes (0 = sans limite).
       ENGINE_TURN_TIMEOUT_MINUTES: "${SKLUBOT_ENGINE_TURN_TIMEOUT_MINUTES:-60}"
       # bot_message avec attente : attente par défaut et maximale de la réponse d'un autre bot (secondes) ; disque d'un

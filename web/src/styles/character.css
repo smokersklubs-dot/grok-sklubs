@@ -249,6 +249,13 @@
 .chr.is-small.st-euphoric .chr-rainbow { animation: chr-rainbow-slide 0.8s linear infinite !important; }
 .chr.is-small.st-euphoric > svg { animation: chr-hue 1.5s linear infinite !important; }
 
+/* Off screen (lib/onScreen.ts): every animation pauses where it is, and resumes there. Same specificity as the above. */
+.chr[data-away], .chr[data-away] *, .chr[data-away]::before,
+.chr.is-small[data-away] .chr-motion,
+.chr.is-small.st-euphoric[data-away] .chr-motion,
+.chr.is-small.st-euphoric[data-away] .chr-rainbow,
+.chr.is-small.st-euphoric[data-away] > svg { animation-play-state: paused !important; }
+
 @media (prefers-reduced-motion: reduce) {
   /* Match the small-avatar exceptions' specificity as well as their !important priority. */
   .chr, .chr *, .chr::before,

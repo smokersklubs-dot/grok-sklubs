@@ -110,7 +110,7 @@ function BotRow({ bot, live, active, collapsed }: { bot: Bot; live: Live; active
         aria-label={collapsed ? `${title}${bot.pause ? ` — ${t("pause.badge")}` : ""}${status ? ` — ${statusLabel(status)}` : ""}` : undefined}
       >
         <span className={`bot-row-avatar ${bot.pause ? "is-paused" : ""}`}>
-          <BotAvatar bot={bot} size={38} />
+          <BotAvatar bot={bot} size={38} named={!collapsed} />
           {status && <span className={`dot dot-${status}`} title={statusLabel(status)} />}
           {collapsed && <PausedBadge bot={bot} compact />}
         </span>

@@ -118,7 +118,11 @@ export function readZip(buf: Buffer, limits: ZipLimits = {}): { path: string; da
     if (local + 30 > buf.length || buf.readUInt32LE(local) !== 0x04034b50) continue;
     const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
     const raw = buf.subarray(start, start + csize);
-    const data = method === 0 ? Buffer.from(raw) : method === 8 ? inflateRawSync(raw, { maxOutputLength: maxFile }) : null;
+    // Mission § 7 (zip bomb): what an entry really inflates to counts, not the size it declares.
+    const tooLarge = () => new Error(`The skills folder is too large (${Math.round(maxFile / 1e6)} MB per file, ${Math.round(maxTotal / 1e6)} MB in all).`);
+    let data: Buffer | null;
+    try { data = method === 0 ? Buffer.from(raw) : method === 8 ? inflateRawSync(raw, { maxOutputLength: maxFile }) : null; } catch (err) { if ((err as { code?: string }).code === "ERR_BUFFER_TOO_LARGE" || err instanceof RangeError) throw tooLarge(); throw err; }
+    if (data && data.length > usize && (total += data.length - usize) > maxTotal) throw tooLarge();
     if (data) out.push({ path: name, data });
   }
   return out;

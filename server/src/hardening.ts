@@ -53,6 +53,53 @@ export const limitBodies: MiddlewareHandler = async (c, next) => {
   return limiter(max)(c, next);
 };
 
+// ── Mission § 7: JSON nested too deeply ──────────────────────────────────────
+/**
+ * JSON.parse reads a body like `[[[[…]]]]` 200,000 deep, but the first handler that walks it (String(), a copy, a
+ * check) runs out of stack: a 500 and a huge stack trace in the log. No request of the app nests more than a few
+ * levels, so a JSON body deeper than MAX_JSON_DEPTH is refused with a clear 400 before any handler reads it.
+ */
+export const MAX_JSON_DEPTH = 100;
+/** True when the JSON text nests objects or arrays deeper than `limit` (brackets inside strings do not count). */
+export function jsonTooDeep(text: string, limit = MAX_JSON_DEPTH): boolean {
+  let depth = 0;
+  let inString = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charCodeAt(i);
+    if (inString) { if (ch === 92) i++; else if (ch === 34) inString = false; continue; }
+    if (ch === 34) inString = true;
+    else if (ch === 91 || ch === 123) { if (++depth > limit) return true; }
+    else if (ch === 93 || ch === 125) depth--;
+  }
+  return false;
+}
+/** The whole body as text when it is at most `max` bytes, else null (never more than `max` bytes are held). */
+async function headOf(req: Request, max: number): Promise<string | null> {
+  const reader = req.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > max) { void reader.cancel().catch(() => {}); return null; }
+      chunks.push(value);
+    }
+  } catch { return null; }
+  return Buffer.concat(chunks).toString("utf8");
+}
+/** Hono middleware (on the API, before every route): a JSON body nested too deeply is a 400. Bodies up to the default limit are read from a copy, so a route that streams its own body still can. */
+export const limitJsonDepth: MiddlewareHandler = async (c, next) => {
+  if (c.req.method === "GET" || c.req.method === "HEAD" || !/json/i.test(c.req.header("content-type") ?? "")) return next();
+  const length = Number(c.req.header("content-length"));
+  if (Number.isFinite(length) && length > DEFAULT_BODY_LIMIT) return next();
+  const text = await headOf(c.req.raw.clone(), DEFAULT_BODY_LIMIT);
+  if (text !== null && jsonTooDeep(text)) return c.json({ error: `This request is nested too deeply (${MAX_JSON_DEPTH} levels at most).`, code: "bad_request" }, 400);
+  return next();
+};
+
 // ── M3: security headers ─────────────────────────────────────────────────────
 /** sha256 hashes of the inline <script> blocks of the built index page (the theme and language set before the app loads). */
 export function inlineScriptHashes(html: string): string[] {
@@ -93,7 +140,10 @@ export function appCsp(scriptHashes: string[] = [], o: { turnstile?: boolean; pa
  * Adds the security headers to every response that has not set its own (published pages, the privacy page and the
  * sign-in pages keep their stricter or different policies).
  */
-export function securityHeaders(csp: string): MiddlewareHandler {
+export function securityHeaders(csp: string, publicUrl = process.env.PUBLIC_URL ?? ""): MiddlewareHandler {
+  // HSTS only when the install is served over HTTPS (PUBLIC_URL). One year, no includeSubDomains (other names under the
+  // same domain may not all be HTTPS) and no preload (a choice for the owner). RFC 6797 §6.1; browsers ignore it over HTTP.
+  const hsts = /^https:\/\//i.test(publicUrl) && !LOCAL.test(publicUrl.replace(/\/$/, "")) ? "max-age=31536000" : null;
   return async (c, next) => {
     await next();
     const h = c.res.headers;
@@ -101,6 +151,7 @@ export function securityHeaders(csp: string): MiddlewareHandler {
     if (!h.has("x-content-type-options")) h.set("x-content-type-options", "nosniff");
     if (!h.has("referrer-policy")) h.set("referrer-policy", "same-origin");
     if (!h.has("x-frame-options")) h.set("x-frame-options", "DENY");
+    if (hsts && !h.has("strict-transport-security")) h.set("strict-transport-security", hsts);
   };
 }
 

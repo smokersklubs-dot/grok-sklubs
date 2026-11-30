@@ -30,6 +30,8 @@ export function motionFor(state: CharacterState, look: Look, size: number, allow
   if (state === "working") motion = { duration: familyOf(look) === "muse" ? 900 : 550, y: -5, angle: 0, stretch: 0.035 };
   else if (state === "thinking") motion = { duration: 1500, y: -2, angle: -5, stretch: 0.015 };
   else if (state === "waiting") motion = { duration: 2100, y: 0, angle: 4, stretch: 0 };
+  // Speaking on the phone is an ESTIMATE: a steady talking pulse while the reply plays (call.speaking). The native player
+  // (modules/sklubot-voice) reports no output level, so neither mouth nor body follows the sound itself; never lip-sync.
   else if (state === "speaking") motion = { duration: 240, y: -1, angle: 0, stretch: 0.045 };
   else if (state === "happy" || state === "euphoric") motion = { duration: 400, y: -5, angle: 3, stretch: 0.04 };
   else if (state === "sleeping") motion = { duration: 3600, y: 0, angle: 0, stretch: 0.012 };

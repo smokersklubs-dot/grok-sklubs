@@ -30,7 +30,11 @@ mémoire), **la réponse est maintenant « oui », routines fréquentes comprise
 
 **Taille de serveur conseillée pour 20 personnes** : **4 processeurs (vCPU), 8 Go de mémoire, disque SSD avec au moins
 40 Go libres**, `MAX_DESKTOPS=4` (jusqu'à 6 si les bots utilisent peu leur navigateur). Avec 16 Go de mémoire, on peut
-monter à `MAX_DESKTOPS=8`. Le serveur lui-même reste petit (~300 Mo, un seul processeur utilisé) : la mémoire et le
+monter à `MAX_DESKTOPS=8`. **Depuis D-23, chaque compte a un seul ordinateur éveillé à la fois**
+(`MAX_DESKTOPS_PER_ACCOUNT=1`, le compte propriétaire et les opérateurs exemptés par défaut) : la recommandation est donc
+**`MAX_DESKTOPS` = le nombre de comptes qui travaillent en même temps, dans la limite de la mémoire** (~1 Go par
+ordinateur, plus 2 à 3 Go pour le système et le serveur ; prévoir 1 ou 2 de plus si le propriétaire fait travailler
+plusieurs bots à la fois). Le serveur lui-même reste petit (~300 Mo, un seul processeur utilisé) : la mémoire et le
 disque servent surtout aux ordinateurs des bots (~200 Mo de disque par bot qui a eu un ordinateur).
 
 ## La machine de test
@@ -244,6 +248,30 @@ chaque ordinateur garde un volume « maison » de **140 à 250 Mo** (plus ce que
 - le serveur continue de tourner normalement ; un ordinateur libre mais allumé est mis en veille pour faire de la
   place (le moins récemment utilisé).
 
+**Une part par compte (D-23, corrigé le 30/11/2026).** Avant, ces places étaient communes à tous les comptes : un compte
+dont les 4 bots travaillaient faisait attendre l'ordinateur d'un autre compte jusqu'à 90 s, puis « tous les ordinateurs
+sont occupés ». Maintenant un compte garde au plus `MAX_DESKTOPS_PER_ACCOUNT` ordinateurs éveillés (1 par défaut ; les
+bots qui partagent un ordinateur comptent pour un) ; un autre compte a donc le sien tout de suite tant que
+`MAX_DESKTOPS` couvre les comptes actifs. Dans un même compte, le 2ᵉ bot prend l'ordinateur s'il est inactif (mis en
+veille, dossier personnel gardé) ; s'il travaille (une commande, un tour Claude Code ou Codex, une tâche en cours), le
+bot attend son tour dans l'ordre d'arrivée, dit dans sa discussion lequel s'en sert, puis, après `COMPUTER_WAIT_SEC`,
+affiche une carte dans la langue de la personne (attendre : il repart tout seul dès que c'est libre ; arrêter l'autre
+tâche ; Continuer plus tard). Le compte propriétaire et les opérateurs : `MAX_DESKTOPS_PER_ACCOUNT_OPERATOR`
+(= `MAX_DESKTOPS`, exemptés par défaut ; 1 pour les traiter comme les autres). En mode hébergé, la limite de l'offre
+s'applique aussi et la plus stricte l'emporte. Preuves : `server/test/account-computers.test.ts` (faux Docker, 10
+tests) et `server/test/account-computers-docker.test.ts` (vrai Docker).
+
+**Les clients d'abord (30/11/2026, décisions du propriétaire « Je garde les 4, mais si un client a besoin, je partage »
+et « 1 pour tous »).** Exempté, le propriétaire peut occuper les 4 places. Quand elles sont prises et qu'un client a
+besoin d'un ordinateur : un ordinateur inactif du propriétaire s'endort tout de suite pour lui ; s'ils travaillent
+tous (une commande, une tâche en cours même entre deux appels), rien n'est interrompu : le client passe premier dans la
+file et prend le 2ᵉ…Nᵉ ordinateur du propriétaire dès la fin de sa tâche, avant la demande suivante du propriétaire ;
+le propriétaire en garde toujours au moins un. Plus généralement, un ordinateur dont un bot a une tâche en cours n'est
+plus jamais endormi pour faire de la place. En mode hébergé, chaque client a 1 ordinateur allumé à la fois quelle que
+soit l'offre. Le calcul de capacité ne change pas : `MAX_DESKTOPS` = les comptes clients actifs en même temps + 1 pour
+le propriétaire. Preuves : `server/test/computer-lending.test.ts` (5 tests) et `server/test/plans-one-computer.test.ts`
+(3 tests).
+
 ### Endurance (soak)
 
 **Le test « lancement » : 20 personnes actives en même temps** (une action toutes les 3 à 8 s : discuter, fichiers,
@@ -383,7 +411,9 @@ processus écrit.
 
 | Réglage | Valeur conseillée | Pourquoi |
 |---|---|---|
-| `MAX_DESKTOPS` | 4 pour 8 Go de mémoire ; 8 pour 16 Go | compter ~1 Go par ordinateur allumé (500 Mo en usage, marge jusqu'à 2 Go) et 2 à 3 Go pour le système et le serveur |
+| `MAX_DESKTOPS` | le nombre de comptes qui travaillent en même temps, dans la limite de la mémoire : au plus 4 pour 8 Go, 8 pour 16 Go | compter ~1 Go par ordinateur allumé (500 Mo en usage, marge jusqu'à 2 Go) et 2 à 3 Go pour le système et le serveur ; depuis D-23 chaque compte n'en éveille qu'un à la fois |
+| `MAX_DESKTOPS_PER_ACCOUNT` | 1 (défaut, décision du propriétaire) | ordinateurs éveillés en même temps par compte ; un compte ne peut plus prendre toutes les places |
+| `MAX_DESKTOPS_PER_ACCOUNT_OPERATOR` | = `MAX_DESKTOPS` (défaut : exemptés) ou 1 | la même limite pour le compte propriétaire et les opérateurs ; leurs ordinateurs en plus du 1er sont prêtés à un client qui en a besoin (inactif : tout de suite ; occupé : à la fin de sa tâche) |
 | `DESKTOP_MEMORY` | `2g` (défaut) ; `1g` si beaucoup d'ordinateurs sur peu de mémoire | limite haute de chaque ordinateur |
 | `COMPUTER_WAIT_SEC` | 90 (défaut) | assez pour qu'une commande courte libère une place ; plus long = la personne attend plus avant le message |
 | `DESKTOP_IDLE_MIN` | 20 (défaut), 10 si les places manquent | un ordinateur inutilisé s'endort plus vite et libère sa place |

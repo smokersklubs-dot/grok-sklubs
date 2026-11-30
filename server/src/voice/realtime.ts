@@ -172,6 +172,8 @@ export class RealtimeBridge {
   private caption = "";
   private responding = false;
   private unplayed = new Set<number>();
+  private currentResponse: string | null = null;
+  private cancelled = new Set<string>(); // answers cut off by barge-in: their late audio is not played
   delegations = 0;
   closed = false;
 
@@ -220,6 +222,10 @@ export class RealtimeBridge {
     this.caption = "";
     this.unplayed.clear();
     this.json({ type: "barge_in" });
+    // Audio of the cut-off answer may still be on its way: it carries that answer's response_id and is dropped
+    // (server events response.output_audio.delta / _transcript.delta carry response_id:
+    // https://platform.openai.com/docs/api-reference/realtime-server-events).
+    if (this.currentResponse) this.cancelled.add(this.currentResponse);
     if (this.responding) { this.up_({ type: "response.cancel" }); this.responding = false; }
   }
 
@@ -249,6 +255,7 @@ export class RealtimeBridge {
     if (this.closed) return;
     let e: any;
     try { e = JSON.parse(raw); } catch { return; }
+    if (typeof e?.response_id === "string" && this.cancelled.has(e.response_id) && e.type !== "response.done") return;
     switch (e?.type) {
       case "input_audio_buffer.speech_started":
         this.json({ type: "vad", speaking: true });
@@ -259,6 +266,7 @@ export class RealtimeBridge {
         break;
       case "response.created":
         this.responding = true;
+        this.currentResponse = typeof e.response?.id === "string" ? e.response.id : null;
         break;
       case "response.output_audio.delta": {
         if (typeof e.delta !== "string") break;

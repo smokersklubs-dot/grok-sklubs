@@ -10,7 +10,7 @@ import { assertPublicUrl } from "./net.js";
 import { emit } from "./bus.js";
 import { bots, now, settings } from "./store.js";
 import { adoptMachines, containerName, ensureBotsNetwork, holdComputer, isSharedMachine, linuxMachines, linuxReady, linuxScreen, linuxShell, makeRoom, onMachinesChanged, setTeamFolderSource, setWorkspaceSource, sweepIdleMachines, teamLabels } from "./linux.js";
-import { onSharedChanged, sharedOwners, sharedView } from "./sharedcomputers.js";
+import { onSharedChanged, sharedOwners, sharedView } from "./sharedcomputers.js"; import "./accountcomputers.js"; // D-23: each account's share of the computers
 import type { Attachment, ComputerState, FileEntry, TeamFolderState } from "./shared.js";
 import type { ElementRequest } from "./screen-elements.js";
 import type { PageCheckAnswer, PageCheckRequest } from "./pagecheck.js"; import { browserPageCheck } from "./pagecheck-browser.js";

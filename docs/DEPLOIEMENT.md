@@ -76,6 +76,65 @@ Sklubot écoute alors sur le port 3000 du conteneur ; place un proxy HTTPS (Cadd
   aussi par « Mot de passe oublié ? ». Sans e-mails du serveur, seule la commande reste : Coolify → service `sklubot`
   → *Terminal* → `node server/dist/reset-password.js ton@email.fr`. Il n'y a volontairement pas d'autre porte de secours.
 
+### Lancement avec des comptes gratuits : modèles gratuits d'OpenRouter
+
+Décision du propriétaire (30/11/2026) : on lance avec des **comptes gratuits**. Une nouvelle personne commence sur
+l'offre « Gratuit » ; ses bots réfléchissent avec les **modèles gratuits d'OpenRouter**, sans rien payer. Pour aller
+plus loin, elle se connecte avec son propre compte OpenRouter (gratuit) et, si elle veut, y achète du crédit elle-même.
+
+**1. La clé du serveur.** Dans les variables d'environnement du service `sklubot` (Coolify → *Environment Variables*,
+ou `.env`) : `OPENROUTER_API_KEY=sk-or-…`, une clé du compte OpenRouter **de l'opérateur**
+(https://openrouter.ai/settings/keys), puis redéploie. Elle ne sert **qu'aux modèles gratuits** : le routeur
+`openrouter/free` (qui « ne se replie que sur d'autres modèles gratuits »), ou la liste `FREE_MODELS` si tu en mets
+une (uniquement des noms en `:free`, par exemple `google/gemma-4-31b-it:free,nvidia/nemotron-3-ultra-550b-a55b:free` ;
+tout autre nom est ignoré). Jamais un modèle payant, même en secours. Elle ne sert qu'aux comptes de l'offre gratuite
+qui n'ont pas connecté leur propre OpenRouter (en auto-hébergé sans mode hébergé : à tous les comptes, quand ils n'ont
+pas d'autre modèle). Elle n'est jamais montrée ni écrite dans un journal. Code : `server/src/freemodels.ts`.
+
+**2. Une seule réserve pour tout le monde.** OpenRouter compte les requêtes gratuites **par compte OpenRouter**, pas par
+clé (« créer d'autres comptes ou clés ne change pas les limites ») : tous les comptes Sklubot qui passent par la clé du
+serveur se partagent **une seule réserve** : 20 requêtes par minute, et **50 par jour** tant que le compte OpenRouter de
+l'opérateur n'a pas acheté 10 crédits, **1 000 par jour** ensuite
+(https://openrouter.ai/docs/api-reference/limits). **Achète au moins 10 crédits une fois** sur ce compte
+(https://openrouter.ai/settings/credits) : la réserve passe de 50 à 1 000 requêtes par jour (les crédits ne sont pas
+dépensés par les modèles gratuits). Pour que ce soit juste :
+- chaque compte a **sa part du jour** : `FREE_DAILY_REQUESTS_PER_ACCOUNT` (30 appels au modèle par défaut ; un message
+  avec des outils en fait souvent plusieurs ; `0` coupe les modèles gratuits du serveur) ;
+- le serveur lit ce qui reste dans la réserve (`GET /api/v1/key`, champ `free_model_daily_requests`) toutes les
+  10 minutes (`FREE_POOL_REFRESH_MS`) et s'arrête avant qu'OpenRouter ne refuse ;
+- une réponse 429 (trop de requêtes) est réessayée deux fois en attendant de plus en plus (`FREE_RETRIES`,
+  `FREE_BACKOFF_MS`).
+Quand la part ou la réserve est utilisée, le bot affiche une carte claire : « Ta part gratuite du jour est utilisée.
+Reviens demain, ou connecte ton propre compte OpenRouter (gratuit) pour continuer », avec le bouton
+« Se connecter avec OpenRouter ». Jamais d'impasse, jamais de modèle payant à la place.
+
+**3. « Se connecter avec OpenRouter ».** Réglages → Modèles (et « Mes comptes IA », l'accueil, la carte de la part
+gratuite) : un bouton ouvre la page d'OpenRouter (OAuth PKCE, https://openrouter.ai/docs/guides/overview/auth/oauth) ;
+la personne s'y connecte, et OpenRouter donne au serveur une clé **de son propre compte** (étiquette « Sklubot »),
+chiffrée sur le serveur, jamais envoyée au navigateur. Ses bots utilisent alors **ses** requêtes gratuites à elle, et
+**son** crédit pour les modèles payants si elle en achète. Il faut une adresse **https** dans `PUBLIC_URL` (le retour
+se fait sur `PUBLIC_URL/api/openrouter/oauth/callback`). « Se déconnecter » oublie la clé ici et donne le lien de la clé
+sur openrouter.ai pour l'annuler aussi là-bas. Code : `server/src/openrouteroauth.ts`.
+
+**4. Confidentialité.** Sur le compte OpenRouter de l'opérateur, Réglages → *Privacy*
+(https://openrouter.ai/settings/privacy) : choisis si les fournisseurs qui peuvent garder les données (et entraîner
+dessus) sont permis, **séparément pour les modèles gratuits et payants**. Beaucoup de points d'accès gratuits demandent
+de l'autoriser : si tu l'interdis, une partie des modèles gratuits peut ne plus répondre. On peut aussi l'imposer par
+requête : `FREE_DATA_COLLECTION=deny` (ou `allow`) et `FREE_ZDR=1` (conservation zéro) ajoutent les champs documentés
+`provider.data_collection` / `provider.zdr` aux requêtes faites avec la clé du serveur
+(https://openrouter.ai/docs/guides/routing/provider-selection.md). Ne l'active qu'après l'essai réel ci-dessous, qui
+dit si ça marche. Dis-le dans ta politique de confidentialité : les messages envoyés aux modèles gratuits passent par
+OpenRouter et ses fournisseurs.
+
+**5. L'essai réel (à faire une fois la clé posée).** `OPENROUTER_API_KEY=sk-or-… node scripts/release/openrouter-free-check.mjs`
+liste les modèles gratuits qui savent utiliser des outils, fait un petit tour de bot avec un outil sur `openrouter/free`
+et sur 3 modèles `:free`, et écrit PASS/FAIL, la durée et le modèle qui a répondu. Sans clé, il écrit « NO KEY — NOT
+RUN » et ne compte **pas** comme réussi.
+
+**Honnêtement** : les modèles gratuits ne sont pas garantis pour toujours (OpenRouter peut les changer ou les retirer),
+ils sont partagés et limités, et leur qualité varie (certains se trompent dans l'usage des outils : le serveur répare
+les arguments mal formés, et n'envoie pas un tour avec outils à un modèle gratuit qui ne sait pas s'en servir).
+
 ### « Mon service » : ton propre service d'IA (facultatif)
 
 Un emplacement pour brancher ton propre service d'IA, s'il parle le format compatible OpenAI (`POST {adresse}/chat/completions`,
@@ -266,6 +325,31 @@ Dans les réglages d'un bot (section Ordinateur), « Ordinateur : le sien / part
 Claude / ChatGPT. Un seul bot à la fois s'en sert ; un autre attend qu'il se libère (puis un message clair « occupé »).
 Chaque bot garde sa bibliothèque à `~/files` (toutes celles des bots partageant l'ordinateur y sont montées sous
 `~/libraries/`, donc lisibles entre eux). Un ordinateur partagé n'appartient qu'à un compte.
+
+### Un ordinateur éveillé par compte
+
+| Variable | Défaut | Effet |
+|---|---|---|
+| `SKLUBOT_MAX_DESKTOPS` | 4 | ordinateurs de bots éveillés en même temps sur tout le serveur |
+| `SKLUBOT_MAX_DESKTOPS_PER_ACCOUNT` | 1 | ordinateurs éveillés en même temps par compte, en plus de la limite du serveur ; des bots qui partagent un ordinateur comptent pour un |
+| `SKLUBOT_MAX_DESKTOPS_PER_ACCOUNT_OPERATOR` | = `SKLUBOT_MAX_DESKTOPS` | la même chose pour le compte propriétaire et les opérateurs (exemptés par défaut ; `1` pour les traiter comme les autres) |
+
+Quand un deuxième bot d'un compte a besoin d'un ordinateur : celui du compte s'endort s'il est inactif (dossier
+personnel gardé) ; s'il travaille, le bot attend son tour (`COMPUTER_WAIT_SEC`), dit lequel s'en sert, puis affiche une
+carte (attendre : il repart tout seul dès que c'est libre ; arrêter l'autre tâche ; continuer plus tard). En mode
+hébergé, la limite « ordinateurs éveillés » de l'offre s'applique aussi : la plus stricte des deux l'emporte (une offre
+qui en permet 3 n'en donne donc qu'un tant que `SKLUBOT_MAX_DESKTOPS_PER_ACCOUNT=1`). Décision « 1 pour tous » : une
+offre ne donne de toute façon jamais plus d'**1 ordinateur allumé à la fois** à un client (le champ de l'offre est
+plafonné à 1 ; 0 = sans ordinateur).
+
+**Les clients d'abord sur les ordinateurs en plus du propriétaire.** Le propriétaire et les opérateurs peuvent garder
+jusqu'à `SKLUBOT_MAX_DESKTOPS_PER_ACCOUNT_OPERATOR` ordinateurs, mais quand `SKLUBOT_MAX_DESKTOPS` est atteint et qu'un
+client a besoin du sien : un ordinateur **inactif** du propriétaire s'endort tout de suite pour lui (dossier personnel
+gardé) ; s'ils **travaillent** tous, rien n'est interrompu : le client passe premier dans la file (avant la demande
+suivante du propriétaire) et reçoit le 2ᵉ…Nᵉ ordinateur du propriétaire dès que sa tâche se termine ; passé
+`COMPUTER_WAIT_SEC`, sa carte dit qu'un ordinateur lui sera prêté et repart toute seule. Le propriétaire garde toujours
+au moins un ordinateur et voit dans la discussion du bot concerné une ligne courte « Un de tes ordinateurs a été prêté
+à un client… » (aucune donnée du client).
 
 ## Métriques pour un outil de surveillance (L184)
 

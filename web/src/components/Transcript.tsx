@@ -845,7 +845,7 @@ export function ActivityLine({ bot, live, rows, stepsShownAbove = false }: { bot
     <div className={`thinking ${waiting ? "is-waiting" : ""}`} role="status" aria-live="polite" style={style}>
       <div className="thinking-badge">
         <span className="thinking-avatar">
-          <BotAvatar bot={bot} size={36} />
+          <BotAvatar bot={bot} size={36} named />
           {waiting ? <span className="thinking-alert" aria-hidden="true" /> : <span className="thinking-bulb" aria-hidden="true"><Icon name="bulb" size={13} /></span>}
         </span>
         <span className="thinking-pill">
@@ -1008,7 +1008,7 @@ export function Transcript({ bot, thread, live }: { bot: Bot; thread: Thread | u
           <RowItems items={items} bot={bot} openSteps={openSteps} />
           {loaded && inThread && live.thread && (
             <button type="button" className="activity is-elsewhere" onClick={() => useStore.getState().openThreadPanel(bot.id, live.thread!)}>
-              <BotAvatar bot={bot} size={22} />
+              <BotAvatar bot={bot} size={22} named />
               <span className="activity-text">{t("thread.working", { name: bot.name })}</span>
             </button>
           )}

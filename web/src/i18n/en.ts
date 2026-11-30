@@ -6910,6 +6910,26 @@ export const en = {
   "room.usageMonth": "{month} this month ({today} today)",
   "room.usageNone": "Nothing spent in this group this month.",
   "room.usageHint": "An estimate: the model calls of members answering in this group. Work a member does elsewhere at the same moment may be counted here.",
+  // « Se connecter avec OpenRouter », free models (OpenRouterConnect.tsx)
+  "orFree.title": "Free models with OpenRouter",
+  "orFree.signIn": "Sign in with OpenRouter",
+  "orFree.waiting": "Waiting for OpenRouter…",
+  "orFree.why": "Free: use your own OpenRouter account (create one if needed). Your bots then use your own free requests, and your own credit for paid models if you buy some. Your password stays on OpenRouter.",
+  "orFree.share": "For now your bots use the service's free models: {used} of {cap} requests used today (shared by everyone).",
+  "orFree.shareOut": "Your free share for today is used up. Come back tomorrow, or sign in with OpenRouter to keep going.",
+  "orFree.connected": "Connected with OpenRouter",
+  "orFree.connectedKey": "Your OpenRouter key is saved",
+  "orFree.ownFree": "{left} free requests left today (out of {limit})",
+  "orFree.ownFreeUnknown": "OpenRouter did not say how many free requests you have left.",
+  "orFree.credit": "Credit left on this key: ${usd}",
+  "orFree.refused": "OpenRouter refuses this key now. Sign in again.",
+  "orFree.buy": "Buy credit on OpenRouter",
+  "orFree.disconnect": "Disconnect",
+  "orFree.disconnectWhat": "Sklubot forgets the key. To cancel it completely, delete it on openrouter.ai too (you get the link).",
+  "orFree.disconnectYes": "Forget the key",
+  "orFree.cancel": "Cancel",
+  "orFree.revoke": "Key forgotten here. To cancel it on OpenRouter too, open its page:",
+  "orFree.honest": "Free models are shared and limited (a few requests a minute, a cap each day), and OpenRouter may change them: they are not guaranteed forever.",
 } as const;
 
 export type Dict = Record<keyof typeof en, string>;

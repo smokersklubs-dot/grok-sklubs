@@ -6,6 +6,7 @@
 import { AdminCapsEditor } from "./UsageCaps";
 import { CreditsSection } from "./Credits";
 import { AdminRevokeSessions } from "./TwoFactor";
+import { OpenRouterSignInButton } from "./OpenRouterConnect"; // the « part gratuite » card
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { api, enc, errText } from "../api";
 import { useStore } from "../store"; import { colon, euros, sideText, intlTag, t as tr, type Locale } from "../i18n";
@@ -378,8 +379,10 @@ export function PlanNoticeActions({ action }: { action: HostedNoticeAction }) {
   return (
     <div className="hosted-notice-actions">
       {action.reason === "budget" && action.credits && action.forSale === false && (
-        <button type="button" className="btn btn-small notice-action" onClick={() => openAppSettings("subscription")}><Icon name="brain" size={13} /> {h("nConnectOwn")}</button>
+        <><OpenRouterSignInButton small /><button type="button" className="btn btn-small notice-action" onClick={() => openAppSettings("subscription")}><Icon name="brain" size={13} /> {h("nConnectOwn")}</button></>
       )}
+      {action.reason === "free" && !action.own && <OpenRouterSignInButton small />}
+      {action.reason === "free" && action.own && <a className="btn btn-small notice-action" href="https://openrouter.ai/settings/credits" target="_blank" rel="noopener noreferrer"><Icon name="bolt" size={13} /> {tr("orFree.buy")}</a>}
       {action.reason === "budget" && action.credits && action.forSale !== false && (
         <>
           <button type="button" className="btn btn-small notice-action" onClick={() => openAppSettings("subscription")}><Icon name="bolt" size={13} /> {h("nBuyCredits")}</button>

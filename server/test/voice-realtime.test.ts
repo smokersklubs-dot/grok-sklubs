@@ -115,6 +115,30 @@ test("the bridge: barge-in cancels the response, captions ride with the audio, a
   assert.equal(b.delegations, 0, "only ask_bot reaches the bot");
 });
 
+test("after a barge-in, audio still arriving for the cut-off answer is dropped; the next answer plays", () => {
+  const toBrowser: (string | Buffer)[] = [];
+  const handlers: Record<string, (d: any) => void> = {};
+  const upstream = { send: () => {}, close: () => {}, on: (ev: string, fn: (d: any) => void) => { handlers[ev] = fn; } };
+  const b = new RealtimeBridge({ upstream: upstream as never, send: (d) => toBrowser.push(d), delegate: async () => "x", model: "gpt-realtime-mini", voice: "marin", botName: "Nova", locale: "fr" });
+  b.start();
+  const ev = (o: unknown) => handlers.message(JSON.stringify(o));
+  const half = Buffer.alloc(24000).toString("base64");
+  const audios = () => toBrowser.map((d) => (typeof d === "string" ? JSON.parse(d) : null)).filter((m) => m?.type === "audio");
+  ev({ type: "response.created", response: { id: "resp_old" } });
+  ev({ type: "response.output_audio.delta", response_id: "resp_old", delta: half });
+  assert.equal(audios().length, 1);
+  ev({ type: "input_audio_buffer.speech_started" });
+  ev({ type: "response.output_audio_transcript.delta", response_id: "resp_old", delta: "phrase périmée" });
+  ev({ type: "response.output_audio.delta", response_id: "resp_old", delta: half });
+  ev({ type: "response.output_audio.done", response_id: "resp_old" });
+  assert.equal(audios().length, 1, "the cut-off answer's late audio is not sent");
+  ev({ type: "response.created", response: { id: "resp_new" } });
+  ev({ type: "response.output_audio_transcript.delta", response_id: "resp_new", delta: "Oui ?" });
+  ev({ type: "response.output_audio.delta", response_id: "resp_new", delta: half });
+  assert.equal(audios().length, 2);
+  assert.equal(audios()[1].text, "Oui ?", "no stale caption carried over");
+});
+
 // ── The real call over the real WebSocket ──
 const http = createServer((_req, res) => { res.statusCode = 404; res.end(); });
 http.on("upgrade", (req, socket, head) => { socket.on("error", () => {}); if (!voiceUpgrade(req, socket, head)) socket.destroy(); });

@@ -188,7 +188,7 @@ function Members({ room }: { room: Bot }) {
         <ul className="list">
           {members.map((m) => (
             <li key={m.id} className="list-row">
-              <BotAvatar bot={m} size={28} />
+              <BotAvatar bot={m} size={28} named />
               <div className="list-row-text">
                 <span className="list-row-title truncate">{m.name}</span>
                 {m.label && <span className="list-row-sub truncate">{m.label}</span>}

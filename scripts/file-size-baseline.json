@@ -5,7 +5,6 @@
   "server/src/shared.ts": 1332,
   "web/src/components/AppSettings.tsx": 1295,
   "web/src/components/BotSettings.tsx": 1376,
-  "web/src/components/Character.tsx": 1131,
   "web/src/components/Transcript.tsx": 1032,
   "web/src/store.ts": 1043
 }

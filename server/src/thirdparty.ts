@@ -5,6 +5,7 @@ import { bots, newId, now, settings } from "./store.js";
 import { record as recordUsage, recordServiceCost, spentThisMonth } from "./usage.js";
 import { hostedMode, operatorBlock, toolRefusal } from "./hosted.js";
 import { capName, moneyLeft, turnAttended } from "./usagecaps.js";
+import { outcomeUnknown } from "./agent/executions.js";
 
 /**
  * Wave 7 (spec 08) — what paid third-party tools cost (A4) and a cache for read-only data calls (A5).
@@ -39,10 +40,10 @@ const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 
 /** Third-party money committed by a bot today (settled at its real cost, plus what is reserved right now). */
 function committedToday(botId: string): number {
-  return q.get<{ s: number | null }>("SELECT SUM(CASE WHEN status = 'settled' THEN actual_micros WHEN status = 'reserved' THEN reserved_micros ELSE 0 END) AS s FROM tool_spend WHERE bot_id = ? AND created_at >= ?", botId, dayStart())?.s ?? 0;
+  return q.get<{ s: number | null }>("SELECT SUM(CASE WHEN status = 'settled' THEN actual_micros WHEN status IN ('reserved', 'uncertain') THEN reserved_micros ELSE 0 END) AS s FROM tool_spend WHERE bot_id = ? AND created_at >= ?", botId, dayStart())?.s ?? 0;
 }
 function reservedForUser(userId: string): number {
-  return q.get<{ s: number | null }>("SELECT SUM(reserved_micros) AS s FROM tool_spend WHERE user_id = ? AND status = 'reserved' AND created_at >= ?", userId, monthStart())?.s ?? 0;
+  return q.get<{ s: number | null }>("SELECT SUM(reserved_micros) AS s FROM tool_spend WHERE user_id = ? AND status IN ('reserved', 'uncertain') AND created_at >= ?", userId, monthStart())?.s ?? 0;
 }
 function monthUsage(userId: string): number {
   // Model calls whose price is unknown count at their conservative estimate, like the monthly budget (usage.ts).
@@ -115,6 +116,22 @@ export function settle(id: string, actualUsd: number, result: string, model?: st
 }
 
 /** The call failed and the provider does not bill failures: nothing is spent. */
+/**
+ * Mission § 7: a paid call whose outcome is unknown (the request may have reached the service: a cut connection, a
+ * timeout, the turn stopped meanwhile — executions.ts outcomeUnknown). Its reservation is kept as "uncertain": still
+ * counted in the budgets (the service may have billed it), but no longer "in progress", so the user's « Retry » can make
+ * it again. Returns whether the outcome was unknown (the caller then throws, and the turn shows the card).
+ */
+export function unknownSpend(id: string, err: unknown, aborted: boolean): boolean {
+  if (!outcomeUnknown(err, aborted)) return false;
+  q.run("UPDATE tool_spend SET status = 'uncertain', settled_at = ? WHERE id = ? AND status = 'reserved'", now(), id);
+  return true;
+}
+/** At start-up: a paid call still "in progress" was cut off by the stop; its outcome is unknown (see unknownSpend). */
+export function sweepUnknownSpend(): number {
+  return Number(q.run("UPDATE tool_spend SET status = 'uncertain', settled_at = ? WHERE status = 'reserved'", now()).changes);
+}
+
 export function release(id: string) {
   q.run("UPDATE tool_spend SET status = 'released', settled_at = ? WHERE id = ? AND status = 'reserved'", now(), id);
 }
@@ -124,7 +141,7 @@ export function thirdPartySummary(userId: string, botId?: string): ThirdPartySpe
   const who = botId ?? userId;
   const sum = (since: number) => q.get<{ s: number | null }>(`SELECT SUM(actual_micros) AS s FROM tool_spend WHERE ${where} AND status = 'settled' AND created_at >= ?`, who, since)?.s ?? 0;
   const recent = q.all<{ created_at: number; bot_id: string; tool: string; provider: string; actual_micros: number; reserved_micros: number; status: string }>(`SELECT created_at, bot_id, tool, provider, actual_micros, reserved_micros, status FROM tool_spend WHERE ${where} ORDER BY created_at DESC LIMIT 20`, who)
-    .map((r) => ({ at: r.created_at, botId: r.bot_id, tool: r.tool, provider: r.provider, usd: fromMicros(r.status === "reserved" ? r.reserved_micros : r.actual_micros), status: r.status }));
+    .map((r) => ({ at: r.created_at, botId: r.bot_id, tool: r.tool, provider: r.provider, usd: fromMicros(r.status === "reserved" || r.status === "uncertain" ? r.reserved_micros : r.actual_micros), status: r.status }));
   return { todayUsd: fromMicros(sum(dayStart())), capUsd: botId ? bots.byId(botId)?.thirdPartyDailyCapUsd ?? null : null, monthUsd: fromMicros(sum(monthStart())), recent };
 }
 

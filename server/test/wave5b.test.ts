@@ -591,7 +591,8 @@ test("telegram: /taches /etat /usage /memoire /stop answered by the server; 👍
   await until(() => sentRaw.length === before + 1, "mail sent after 👍");
   await idle(b);
   // A reaction on a reply becomes feedback for the bot.
-  const answer = await until(() => [...tgSent].reverse().find((m) => m.text.startsWith("Sent (id") || m.text.startsWith("Tool said")), "reply on telegram");
+  // The reply's link to its row is written just after Telegram accepts it: wait for that link, not only for the send.
+  const answer = await until(() => [...tgSent].reverse().find((m) => (m.text.startsWith("Sent (id") || m.text.startsWith("Tool said")) && q.get("SELECT 1 FROM telegram_messages WHERE bot_id = ? AND message_id = ?", b.id, m.message_id)), "reply on telegram");
   push({ message_reaction: { chat: { id: 42, type: "private" }, message_id: answer.message_id, new_reaction: [{ type: "emoji", emoji: "❤️" }], old_reaction: [] } });
   await until(() => q.get("SELECT 1 FROM feedback WHERE bot_id = ? AND emoji = '❤️'", b.id), "feedback from telegram");
   // A payment approval is never answered from Telegram.

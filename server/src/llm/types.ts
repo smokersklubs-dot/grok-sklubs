@@ -55,6 +55,8 @@ export interface TurnRequest {
   tools: ToolSpec[];
   effort: Effort;
   maxTokens?: number;
+  /** A health check (modelhealth.ts): a provider whose calls are rationed may answer it without spending one (freemodels.ts). */
+  probe?: boolean;
   /** Let the provider search the web itself, where it can. */
   webSearch?: boolean;
   signal?: AbortSignal;

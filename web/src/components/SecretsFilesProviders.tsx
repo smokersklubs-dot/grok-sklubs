@@ -313,7 +313,7 @@ export function ApiProvidersSection({ onChanged }: { onChanged: () => void }) {
       )}
       {orOpen && (
         <div className="provider-or">
-          <OpenRouterCard onChanged={() => { void load(); onChanged(); }} />
+          <OpenRouterCard signIn={false} onChanged={() => { void load(); onChanged(); }} />
           <button type="button" className="btn btn-ghost btn-small" onClick={() => setOrOpen(false)}>{t("common.close")}</button>
         </div>
       )}

@@ -7,7 +7,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { closeAllDesktops, computerKind, initComputer } from "./computer.js";
 import { startFreeComputers } from "./freecomputers.js";
-import { setLookSource } from "./linux.js";
+import { setLookSource, setTaskRunning } from "./linux.js"; import { setAccountResume } from "./accountcomputers.js";
 import { bots, users } from "./store.js";
 import { assertConfig, config } from "./config.js";
 import { checkDataKeys } from "./datakey.js";
@@ -32,14 +32,16 @@ import { attachLiveScreens } from "./vnc.js";
 import { relayUpgrade } from "./relay.js";
 import { registerWebBotAuthDirectory } from "./botrouteroutes.js"; import "./botforward.js"; // L169: key directory, browser tunnel
 import { closeLeftOpenWatchNotices } from "./agent/watch.js";
-import { expireOrphanApprovals, interrupt, recoverInterruptedTurns, startJobWatch } from "./agent/loop.js";
+import { continueAfterStepLimit, expireOrphanApprovals, interrupt, isRunning, recoverInterruptedTurns, startJobWatch } from "./agent/loop.js";
+// D-23 (accountcomputers.ts): a bot with a task running keeps its account's computer; a card goes on by itself once it is free.
+setTaskRunning(isRunning); setAccountResume(continueAfterStepLimit);
 import { startMediaJobs } from "./mediajobs.js";
 import { gracefulStop } from "./agent/restartguard.js";
 import { crashedTurn, TurnCrashed } from "./agent/crashguard.js";
 import { rowScope } from "./store.js";
 import { startLimitWatch } from "./agent/sublimit.js";
 import { startResearchWorker } from "./researchreports.js";
-import { sweepUncertain } from "./agent/executions.js";
+import { sweepUncertain } from "./agent/executions.js"; import { sweepUnknownSpend } from "./thirdparty.js";
 import { telegram } from "./telegram.js"; import { channels } from "./channelroutes.js";
 import { closeSlackSockets } from "./native/triggers.js";
 import { receiving, startMailReceiver, stopMailReceiver } from "./botmail.js";
@@ -115,6 +117,7 @@ if (lapsed) console.log(`${lapsed} approval(s) left from before the restart coul
 closeLeftOpenWatchNotices();
 const uncertain = sweepUncertain();
 if (uncertain) console.log(`${uncertain} action(s) cut off by the restart are marked uncertain.`);
+sweepUnknownSpend(); // paid calls cut off by the stop: counted, outcome unknown, retryable (thirdparty.ts, mission § 7)
 startScheduler();
 // Expired sessions, pending two-factor sign-ins and one-time links are deleted (twofactor.ts), now and every hour.
 startSessionSweep();

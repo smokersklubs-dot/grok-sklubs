@@ -10,7 +10,7 @@ import { DEFAULT_CHARACTER } from "../types";
 import type { AvatarShape, Character as CharacterLook } from "../types";
 import { colorOf } from "../lib/colors";
 import { followPointer, pointerMovedAt } from "../lib/pointer";
-import { useReducedMotion } from "../lib/useReducedMotion";
+import { useReducedMotion } from "../lib/useReducedMotion"; import { usePageVisible } from "../lib/usePageVisible"; import { isAway, watchOnScreen } from "../lib/onScreen";
 import type { CharacterState } from "../lib/botState";
 import { useT } from "../i18n";
 import { Icon } from "./Icon"; import { withPhoto } from "./BotPhoto";
@@ -823,6 +823,7 @@ const OVERLAY_MIN = 44;
 function CharacterView({ bot, size = 36, state = "idle", level, levelSource, interactive = false, badge = false, ring = false, className, label }: CharacterProps) {
   const t = useT();
   const calmSystem = useReducedMotion();
+  const inFront = usePageVisible(); // in the background: no blink, glance or speaking loop at all
   const look: CharacterLook = { ...DEFAULT_CHARACTER, ...(bot.character ?? {}) };
   const shape = SHAPES[bot.shape as AvatarShape] ?? SHAPES.circle;
   const eyes = EYES[look.eyes] ? look.eyes : "round";
@@ -837,14 +838,18 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
   const mouth = useRef<SVGGElement>(null);
   const squash = useRef<SVGGElement>(null);
 
+  // Off screen, its CSS animations pause (lib/onScreen.ts).
+  useEffect(() => (root.current ? watchOnScreen(root.current) : undefined), []);
+
   // Blinking: random 2.5–6 s, sometimes twice.
   const canBlink = look.blink && !small && state !== "sleeping" && state !== "happy" && state !== "euphoric";
   useEffect(() => {
-    if (!canBlink || calmSystem) return;
+    if (!canBlink || calmSystem || !inFront) return;
     const el = root.current;
     if (!el) return;
     let timer = 0;
     const blinkOnce = (then: () => void) => {
+      if (isAway(el)) return then();
       el.classList.add("is-blink");
       timer = window.setTimeout(() => {
         el.classList.remove("is-blink");
@@ -864,7 +869,7 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
       window.clearTimeout(timer);
       el.classList.remove("is-blink");
     };
-  }, [canBlink, calmSystem]);
+  }, [canBlink, calmSystem, inFront]);
 
   // Eyes follow the pointer: one shared listener for the whole app.
   const canFollow = interactive && look.followCursor && !small && FOLLOW_STATES.includes(state);
@@ -915,13 +920,10 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
   useEffect(() => {
     const el = root.current;
     const face = follow.current;
-    if (!glances || !el || !face || calmSystem) return;
+    if (!glances || !el || !face || calmSystem || !inFront) return;
     let timer = 0;
     let classTimer = 0;
-    let onScreen = true;
     let away = false;
-    const io = typeof IntersectionObserver !== "undefined" ? new IntersectionObserver((entries) => { onScreen = entries[entries.length - 1]?.isIntersecting ?? true; }) : null;
-    io?.observe(el);
     const flash = (cls: string, ms: number) => {
       el.classList.add(cls);
       window.clearTimeout(classTimer);
@@ -940,7 +942,7 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
     };
     const step = () => {
       let next = 1400 + Math.random() * 2600;
-      if (onScreen && document.visibilityState === "visible") {
+      if (!isAway(el)) {
         // The pointer leads while it moves; glances only when it rests (or the eyes don't follow it).
         const pointerBusy = canFollow && Date.now() - pointerMovedAt() < 2200;
         const r = Math.random();
@@ -966,11 +968,10 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
     return () => {
       window.clearTimeout(timer);
       window.clearTimeout(classTimer);
-      io?.disconnect();
       el.classList.remove("is-jiggle", "is-squeeze");
       if (away) back();
     };
-  }, [glances, jiggles, canFollow, tx, ty, calmSystem]);
+  }, [glances, jiggles, canFollow, tx, ty, calmSystem, inFront]);
 
   // Speaking: mouth and squash follow the level.
   const speaking = state === "speaking";
@@ -999,7 +1000,7 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
         m.style.transform = "";
       }
     };
-    if (!levelSource || small || calmSystem) {
+    if (!levelSource || small || calmSystem || !inFront) {
       apply(level ?? 0.55);
       return clear;
     }
@@ -1011,7 +1012,7 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
       cancelAnimationFrame(frame);
       clear();
     };
-  }, [speaking, level, levelSource, small, amp, type, calmSystem]);
+  }, [speaking, level, levelSource, small, amp, type, calmSystem, inFront]);
 
   const name = bot.name?.trim() || "";
   const aria = label === null ? undefined : label ?? (name ? t("character.aria", { name, state: t(`character.state.${state}`) }) : t(`character.state.${state}`));

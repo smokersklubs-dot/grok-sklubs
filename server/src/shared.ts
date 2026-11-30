@@ -349,7 +349,7 @@ export interface WatchNoticeAction { kind: "watch"; watch: "silent" | "stalled";
  * subscription bot that this person may not run; "limit": a plan limit (`limit` says which); "payment": the trial or the
  * paid period is over (grace period before suspension).
  */
-export interface HostedNoticeAction { kind: "plan"; reason: HostedStopReason; limit?: PlanLimitKind; resetAt?: number; contactUrl?: string; /** budget: the plan has no budget of its own (credits only) */ credits?: boolean; /** credits: false when the owner sells no credits (connect an own account instead) */ forSale?: boolean }
+export interface HostedNoticeAction { kind: "plan"; reason: HostedStopReason; limit?: PlanLimitKind; resetAt?: number; contactUrl?: string; /** budget: the plan has no budget of its own (credits only) */ credits?: boolean; /** credits: false when the owner sells no credits (connect an own account instead) */ forSale?: boolean; /** free: the account's own OpenRouter limit (not the shared share) */ own?: boolean }
 
 /** One file a turn changed (see the "files" card). */
 export interface FileChange { path: string; change: "added" | "modified" | "deleted"; added: number | null; removed: number | null; binary: boolean; oldSize: number | null; newSize: number | null }
@@ -1224,7 +1224,7 @@ export function maskSecrets(text: string, placeholder: string): { text: string; 
 // ── Hosted mode (hosted.ts; only when HOSTED_MODE=1) ─────────────────────────────────────────────────────────────────
 export type PlanKind = "free" | "included" | "byok";
 export type SubscriptionStatus = "trial" | "active" | "past_due" | "suspended";
-export type HostedStopReason = "budget" | "suspended" | "byok" | "engines" | "limit" | "payment";
+export type HostedStopReason = "budget" | "suspended" | "byok" | "engines" | "limit" | "payment" | /** the free models' daily share (freemodels.ts) */ "free";
 export type PlanLimitKind = "bots" | "routines" | "computers" | "storage";
 /** A plan as the instance owner edits it. Limits: null = no limit. Prices and budgets in euros, per month. */
 export interface HostedPlan {

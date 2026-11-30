@@ -191,3 +191,16 @@ test("Info: the Codex tool's MCP token goes through a private file read by the w
   assert.doesNotMatch(src, /host\.exec\(bot, args, \{ SKLUBOT_MCP_TOKEN/);
   assert.match(src, /writeFile\(bot\.id, SECRET_ENV_FILE, secretEnvFile\(\{ SKLUBOT_MCP_TOKEN: token \}\)\)/);
 });
+
+test("HSTS: sent only when the install is served over HTTPS (PUBLIC_URL), never for a local or plain-HTTP address", async () => {
+  const headersFor = async (publicUrl: string) => {
+    const app = new Hono();
+    app.use("*", securityHeaders(appCsp(), publicUrl));
+    app.get("/x", (c) => c.text("ok"));
+    return (await app.request("/x")).headers.get("strict-transport-security");
+  };
+  assert.equal(await headersFor("https://sklubot.example.com"), "max-age=31536000");
+  assert.equal(await headersFor("http://sklubot.example.com"), null);
+  assert.equal(await headersFor("https://localhost:8787"), null);
+  assert.equal(await headersFor(""), null);
+});

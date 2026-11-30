@@ -234,7 +234,7 @@ function NeedRow({ need, now, hasBot }: { need: TodayNeed; now: number; hasBot: 
           {need.detail && need.kind !== "cap" && <span className="today-row-detail">{need.detail}</span>}
           <span className="today-row-meta">
             <span className="today-kind">{kindLabel}</span>
-            {bot && (<><span aria-hidden="true">·</span><BotAvatar bot={bot} size={14} /> {bot.name}</>)}
+            {bot && (<><span aria-hidden="true">·</span><BotAvatar bot={bot} size={14} named /> {bot.name}</>)}
             {!bot && need.botName && (<><span aria-hidden="true">·</span>{need.botName}</>)}
             {need.shared && <span className="chip">{t("today.shared")}</span>}
             <span aria-hidden="true">·</span>
