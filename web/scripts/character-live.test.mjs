@@ -157,7 +157,9 @@ test("reduce motion turned on during the session stops animations, timers and th
   await page.waitForFunction(() => document.querySelector(".chr.st-speaking"));
   assert.ok((await framesDuring(page, 400)) > 10);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.waitForTimeout(250);
+  // Wait for the page to see the new preference (a slower machine takes longer than a fixed pause).
+  await page.waitForFunction(() => /Mouvement réduit du système : actif/.test(document.querySelector("[role=status]")?.textContent ?? ""), null, { timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(150);
   assert.match(await page.locator("[role=status]").innerText(), /Mouvement réduit du système : actif/);
   assert.equal(await runningAnimations(page), 0, "no CSS animation left on a character");
   assert.equal(await characterTimers(page), 0, "no blink or glance timer");
@@ -165,7 +167,8 @@ test("reduce motion turned on during the session stops animations, timers and th
   // Speech stays visible, without motion: an open mouth.
   assert.equal(await page.locator(".chr.st-speaking").count() > 0, true);
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.waitForTimeout(250);
+  await page.waitForFunction(() => /Mouvement réduit du système : inactif/.test(document.querySelector("[role=status]")?.textContent ?? ""), null, { timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(150);
   assert.ok((await framesDuring(page, 400)) > 10, "the speaking loop is back");
   assert.ok((await runningAnimations(page)) > 0);
   assert.deepEqual(errors, []);
