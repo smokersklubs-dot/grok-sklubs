@@ -9,6 +9,7 @@ import type { ElementAnswer, ElementRequest, ElementSnapshot } from "./screen-el
 import type { HeldDownload } from "./browser-downloads.js";
 import { BROWSER_PY, browserTrouble, dialogWords, tabNote, type BrowserAnswer, type GuardedClick } from "./browser-cdp.js";
 import { refreshImageSandbox, sandboxRunArgs, sandboxSpec } from "./browsersandbox.js";
+import { assertDiskRoomForComputer } from "./computerguard.js";
 
 /**
  * A real Linux computer per bot: one container each, with a graphical desktop, a browser, a terminal
@@ -312,7 +313,27 @@ const powerOfKey = async (key: string): Promise<Power> => {
 /** Whether the computer the bot uses (its own, or the shared one it works on) is on. */
 export const powerOf = (botId: string): Promise<Power> => powerOfKey(allocator.current(botId));
 
+/** Load fix 4: this server run has listed the computers that exist (adoptMachines): one it does not know does not exist. */
+let adopted = false;
+/** Load fix 4: what Docker last said of each computer, for a few seconds (forgotten whenever its state changes here). */
+const powerSeen = new Map<string, { at: number; power: Power }>();
+export const POWER_SEEN_MS = 5000;
+/**
+ * The cheap form of powerOf, for what runs at every chat turn (file snapshots, page checks): a bot that has no computer
+ * (none listed at start, none made since) gets "absent" without asking Docker, and Docker's answer is kept POWER_SEEN_MS.
+ */
+export async function powerOfQuick(botId: string): Promise<Power> {
+  const key = allocator.current(botId);
+  if (adopted && !machines.has(key) && !starting.has(key) && !reserved.has(key)) return "absent";
+  const seen = powerSeen.get(key);
+  if (seen && now() - seen.at < POWER_SEEN_MS && now() >= seen.at) return seen.power;
+  const power = await powerOfKey(key);
+  powerSeen.set(key, { at: now(), power });
+  return power;
+}
+
 function note(key: string, userId: string, power: Power): Machine {
+  powerSeen.delete(key);
   let m = machines.get(key);
   if (!m) machines.set(key, (m = { key, userId, lastUsedAt: now(), busy: 0, power }));
   if (m.power !== power) { m.power = power; changed(userId); }
@@ -482,6 +503,8 @@ async function wake(key: string, userId: string, workspace?: string): Promise<Ma
         if (power !== "absent") madeWith.set(key, labels[SPEC_LABEL] ?? "");
       }
       if (power !== "running") {
+        // Load fix 3: a NEW computer (no container, no home volume yet) is not made when the disk is nearly full.
+        if (power === "absent" && (await docker(["volume", "inspect", "--format", "{{.Name}}", volumeOf(key)], { timeoutMs: 8000 })).code !== 0) assertDiskRoomForComputer();
         const refused = wakeGate(userId);
         if (refused) throw refused;
         // Hosted mode: the account's plan may allow fewer computers awake at once than the server (its own idle one goes
@@ -934,6 +957,7 @@ async function destroyKey(key: string) {
   await docker(["rm", "-f", nameOf(key)], { timeoutMs: 30_000 });
   await docker(["volume", "rm", "-f", volumeOf(key)], { timeoutMs: 30_000 });
   machines.delete(key);
+  powerSeen.delete(key);
   dressedWith.delete(key);
   if (m) changed(m.userId);
 }
@@ -1018,6 +1042,7 @@ export async function adoptMachines(owners: Map<string, string>) {
     note(key, owners.get(key)!, state === "running" ? "running" : "asleep");
     if (state === "running") await ensureLink(key).catch((err) => console.error(`[bot link ${key}]`, (err as Error).message));
   }
+  if (r.code === 0) adopted = true; // load fix 4: from now on, a computer this server does not know does not exist
 }
 
 export function sweepIdleMachines() {
@@ -1037,6 +1062,34 @@ export function parseDockerSize(text: string): number {
   const mult: Record<string, number> = { "": 1, k: 1e3, K: 1e3, M: 1e6, G: 1e9, T: 1e12 };
   return Number(m[1]) * (mult[m[2]] ?? 1);
 }
+/**
+ * Load fix 3: with the disk low and no idle computer left to put to sleep, the disk watchdog removes the stopped
+ * CONTAINER of computers asleep for at least `days` days, oldest first, at most `max` per check. Never their home volume
+ * (/root: files, logins, settings) nor their library: the computer is made again from the image the next time it is
+ * used (what was installed outside /root is not kept, as when its settings change). Shared or busy computers are left.
+ */
+export async function pruneLongAsleep(days: number, max = 3): Promise<{ key: string; userId: string }[]> {
+  if (!days) return [];
+  const asleep = [...machines.values()].filter((m) => m.power === "asleep" && m.busy === 0 && !allocator.isShared(m.key) && !stopping.has(m.key) && !starting.has(m.key));
+  const aged: { m: Machine; at: number }[] = [];
+  for (const m of asleep) {
+    const r = await docker(["inspect", "--format", "{{.State.Running}}\t{{.State.FinishedAt}}", nameOf(m.key)], { timeoutMs: 8000 });
+    const [running, finished] = r.stdout.toString().trim().split("\t");
+    const at = Date.parse(finished ?? "");
+    if (r.code === 0 && running === "false" && Number.isFinite(at) && at > 0 && now() - at >= days * 86400_000) aged.push({ m, at });
+  }
+  const out: { key: string; userId: string }[] = [];
+  for (const { m } of aged.sort((a, b) => a.at - b.at).slice(0, max)) {
+    if (m.busy > 0 || starting.has(m.key)) continue;
+    const rm = await docker(["rm", nameOf(m.key)], { timeoutMs: 30_000 }); // no -f, no -v: a running one is refused, volumes stay
+    if (rm.code !== 0) continue;
+    dressedWith.delete(m.key);
+    note(m.key, m.userId, "absent");
+    out.push({ key: m.key, userId: m.userId });
+  }
+  return out;
+}
+
 export async function sleepBiggestIdle(): Promise<{ key: string; userId: string; bytes: number } | null> {
   const r = await docker(["ps", "--size", "--filter", "label=sklubot=desktop", "--format", "{{.Names}}\t{{.Size}}"], { timeoutMs: 60_000 });
   if (r.code !== 0) return null;

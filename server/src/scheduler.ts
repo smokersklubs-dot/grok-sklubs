@@ -2,7 +2,7 @@ import { remindStuck } from "./agent/stuck.js";
 import { emit } from "./bus.js";
 import { computerKind, sweepIdleDesktops } from "./computer.js";
 import { config } from "./config.js";
-import { isValidTimezone, localParts, nextRun } from "./cron.js"; import { nextFlooredRun, tooSoon, watchEvery } from "./routinefloor.js";
+import { isValidTimezone, localParts, nextRun } from "./cron.js"; import { belowFloor, lastScheduled, nextFlooredRun, tooSoon, watchEvery } from "./routinefloor.js";
 import { q } from "./db.js";
 import { enqueue, hostedHoldsBot, isPaused } from "./agent/loop.js";
 import { hostedTick, postStopNotice } from "./hosted.js";
@@ -35,14 +35,27 @@ import { stopOrphanComputers, tickComputerHours } from "./computerhours.js";
 
 /** Next due time per routine. One timer walks this map; nothing is scheduled twice. */
 const due = new Map<string, number>();
+/**
+ * Load fix 8: a scheduled slot the 15-minute floor leaves out (it comes less than 15 minutes after the last run: a
+ * schedule changed just after a run…). It is still a due time, only to write « skipped » in the routine's history.
+ * Not for an older, more frequent schedule kept as it is (its description already says « at most every 15 minutes »).
+ */
+const floorSkips = new Map<string, number>();
+export const FLOOR_SKIP_NOTE = "Skipped: less than 15 minutes after the previous scheduled run (routines run at most once every 15 minutes).";
+/** Tests: the due time the scheduler holds for a routine. */
+export const dueAt = (routineId: string) => due.get(routineId);
 
-export function schedule(routineId: string) {
+export function schedule(routineId: string, after = now()) {
   const r = routines.byId(routineId);
+  const from = Math.max(now(), after); // after a left-out slot: strictly after it
   due.delete(routineId);
+  floorSkips.delete(routineId);
   if (!r || !r.enabled || config.schedulerOff) return;
   if (r.trigger === "cron") {
-    const next = nextFlooredRun(r, now()); // L143: at least 15 minutes after the last scheduled run (routinefloor.ts)
-    if (next) due.set(r.id, next);
+    const next = nextFlooredRun(r, from); // L143: at least 15 minutes after the last scheduled run (routinefloor.ts)
+    const plain = belowFloor(r.schedule) ? null : nextRun(r.schedule, r.timezone, Math.max(from, lastScheduled(r.id, null))); // never the slot that already fired
+    if (next && plain && plain < next) { due.set(r.id, plain); floorSkips.set(r.id, plain); } // load fix 8: said in its history
+    else if (next) due.set(r.id, next);
   } else if (r.trigger === "once" && r.runAt && !r.lastRunAt) due.set(r.id, r.runAt);
   else if (r.trigger === "watch" && r.watch) due.set(r.id, (r.watch.lastCheckedAt ?? 0) + watchEvery(r.watch.everyMin) * 60_000);
   else if (isNativeTrigger(r.trigger) && r.native) due.set(r.id, (r.native.lastCheckedAt ?? 0) + r.native.everyMin * 60_000);
@@ -145,7 +158,7 @@ export async function inputsFingerprint(r: RoutineRecord): Promise<string | null
  * failure always happen. Running more than 10 minutes late is said in the instruction.
  */
 export async function dueRoutine(r: RoutineRecord, slot: number): Promise<"fired" | "skipped" | "busy" | "claimed" | "paused" | "capped"> {
-  if (tooSoon(r, slot)) return "skipped"; // L143: the 15-minute floor (a made-up run after a restart, an old frequent schedule)
+  if (tooSoon(r, slot)) { floorSkipped(r); return "skipped"; } // L143: the 15-minute floor (a made-up run after a restart, an old frequent schedule)
   if (!routines.claimSlot(r.id, String(slot))) return "claimed";
   // L62: a routine that keeps failing is spaced out instead of paused: a due time too soon after its last failure is skipped.
   const spaced = spacedUntil(r.id, r.failures, ROUTINE_FAIL_PAUSE);
@@ -177,8 +190,38 @@ export async function dueRoutine(r: RoutineRecord, slot: number): Promise<"fired
   return stateGate(r) ? fireRoutine(routines.byId(r.id) ?? r, undefined, { note, dueAt: slot, missed }) : "skipped"; // a condition over time, no model call (routinestate.ts)
 }
 
-function tickRoutines() {
-  const t = now();
+/** Load fix 8: a slot the floor left out goes into the routine's history as skipped (not for an old frequent schedule). */
+function floorSkipped(r: RoutineRecord) {
+  if (belowFloor(r.schedule)) return;
+  runs.skipped(r.id, FLOOR_SKIP_NOTE);
+  const b = bots.byId(r.botId);
+  if (b) emit(b.userId, { type: "routines", botId: b.id });
+}
+
+/**
+ * Load fix 6: scheduled routines that fall due together start ROUTINE_START_GAP_MS apart instead of all in the same
+ * instant, so the server keeps answering everyone during a burst. Each one still claims its slot when it starts (never
+ * twice); one still waiting when the server stops is made up by the catch-up at the next start (never lost).
+ */
+const starts: (() => void)[] = [];
+let startTimer: NodeJS.Timeout | null = null;
+function startSoon(job: () => void) {
+  starts.push(job);
+  if (startTimer) return;
+  const step = () => {
+    const next = starts.shift();
+    if (!next) { startTimer = null; return; }
+    try { next(); } catch (e) { console.error("[routine]", e); }
+    startTimer = starts.length ? setTimeout(step, config.routineStartGapMs) : null;
+    startTimer?.unref?.();
+  };
+  startTimer = setTimeout(step, 0);
+  startTimer.unref?.();
+}
+/** Tests: routines waiting for their staggered start. */
+export const startsWaiting = () => starts.length;
+
+export function tickRoutines(t = now()) {
   // L62 new tries of failed runs, L183 heavy runs whose quota window opened (routinepacing.ts).
   for (const d of takeDue(t)) {
     const r = routines.byId(d.routineId);
@@ -197,7 +240,8 @@ function tickRoutines() {
     if (!r || !r.enabled) continue;
     if (isNativeTrigger(r.trigger)) { void checkNative(r).catch((e) => console.error("[app trigger]", e?.message ?? e)).finally(() => schedule(id)); continue; }
     if (r.trigger === "watch") { void checkWatch(r).catch((e) => console.error("[watch]", e?.message ?? e)).finally(() => schedule(id)); continue; }
-    if (r.trigger === "cron") { void dueRoutine(r, at).catch((e) => console.error("[routine]", e?.message ?? e)).finally(() => schedule(id)); continue; }
+    if (r.trigger === "cron" && floorSkips.get(id) === at) { floorSkips.delete(id); floorSkipped(r); schedule(id, at); continue; } // load fix 8
+    if (r.trigger === "cron") { startSoon(() => { const cur = routines.byId(id); if (!cur?.enabled) { schedule(id); return; } void dueRoutine(cur, at).catch((e) => console.error("[routine]", e?.message ?? e)).finally(() => schedule(id)); }); continue; } // load fix 6
     fireRoutine(r);
   }
 }
@@ -340,7 +384,7 @@ export function startScheduler() {
   lastBeat = Date.now();
   syncSlackSockets();
   catchUp();
-  for (const r of routines.allEnabled()) schedule(r.id);
+  for (const id of routines.enabledIds()) schedule(id);
   const guard = (fn: () => unknown) => () => { try { void Promise.resolve(fn()).catch((e) => console.error("[scheduler]", e)); } catch (e) { console.error("[scheduler]", e); } };
   setInterval(guard(() => { lastBeat = Date.now(); return tickRoutines(); }), 15_000).unref();
   setInterval(guard(tickCheckins), 60_000).unref();

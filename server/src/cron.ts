@@ -32,12 +32,13 @@ export function parseCron(expr: string): Fields {
   };
 }
 
-export function isValidTimezone(tz: string): boolean {
-  try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); return true; } catch { return false; }
-}
-
 const WEEKDAYS: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
 const formatters = new Map<string, Intl.DateTimeFormat>();
+
+export function isValidTimezone(tz: string): boolean {
+  if (formatters.has(tz)) return true;
+  try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); return true; } catch { return false; }
+}
 
 /** Wall-clock parts of an instant in a timezone. */
 export function localParts(at: number, tz: string) {
@@ -51,30 +52,73 @@ export function localParts(at: number, tz: string) {
   return { year: +p.year, month: +p.month, day: +p.day, hour: +p.hour, minute: +p.minute, dow: WEEKDAYS[p.weekday] };
 }
 
-function matches(f: Fields, at: number, tz: string): boolean {
+/**
+ * The same wall-clock parts, cheaper (load fix 1): the timezone's offset is read once per hour of UTC time (at its first
+ * and last minute) and kept; inside an hour whose two ends agree the parts are plain arithmetic. An hour with a clock
+ * change inside it (offsets differ) is read minute by minute with localParts, like before. Bounded cache.
+ */
+const hourOffsets = new Map<string, number>();
+function offsetOf(at: number, tz: string): number {
   const p = localParts(at, tz);
-  if (!f.minute.has(p.minute) || !f.hour.has(p.hour) || !f.month.has(p.month)) return false;
-  const dom = f.dom.has(p.day), dow = f.dow.has(p.dow);
-  // Standard rule: when both day fields are restricted, either one matching is enough.
-  return f.domStar || f.dowStar ? dom && dow : dom || dow;
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - Math.floor(at / 60000) * 60000;
+}
+function fastParts(at: number, tz: string) {
+  const hour = Math.floor(at / 3600_000) * 3600_000, key = `${tz}\u0000${hour}`;
+  let off = hourOffsets.get(key);
+  if (off === undefined) {
+    const a = offsetOf(hour, tz), b = offsetOf(hour + 3600_000 - 60_000, tz);
+    off = a === b ? a : NaN;
+    if (hourOffsets.size > 50_000) hourOffsets.clear();
+    hourOffsets.set(key, off);
+  }
+  if (Number.isNaN(off)) return localParts(at, tz);
+  const d = new Date(Math.floor(at / 60000) * 60000 + off);
+  return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate(), hour: d.getUTCHours(), minute: d.getUTCMinutes(), dow: d.getUTCDay() };
 }
 
-/** First matching minute strictly after `after`, or null if none within about a year. */
+/**
+ * Parsed schedules, kept: a routine's schedule is read again at every look (load fix 1, docs/CAPACITE.md). Null for a
+ * schedule that cannot be read. Bounded: cleared when it grows past a few thousand different schedules.
+ */
+const parsed = new Map<string, (Fields & { minutes: number[] }) | null>();
+function parsedCron(expr: string) {
+  let f = parsed.get(expr);
+  if (f === undefined) {
+    try { const p = parseCron(expr); f = { ...p, minutes: [...p.minute].sort((a, b) => a - b) }; } catch { f = null; }
+    if (parsed.size > 5000) parsed.clear();
+    parsed.set(expr, f);
+  }
+  return f;
+}
+
+/**
+ * First matching minute strictly after `after`, or null if none within about a year.
+ * Walks the local calendar: a day that does not match jumps to the next local midnight, an hour that does not match to
+ * the next hour, and inside a matching hour it jumps straight to the next matching minute (load fix 1: it used to try
+ * them one by one). A jump is kept only when it lands on the wall-clock minute it aimed at; when a daylight-saving change
+ * falls inside it, the walk goes on minute by minute as before, so the answer is always the old one (cron-fast.test.ts).
+ */
 export function nextRun(expr: string, tz: string, after: number): number | null {
-  let f: Fields;
-  try { f = parseCron(expr); } catch { return null; }
-  if (!isValidTimezone(tz)) return null;
+  const f = parsedCron(expr);
+  if (!f || !isValidTimezone(tz)) return null;
   let t = Math.floor(after / 60000) * 60000 + 60000;
   const limit = t + 366 * 24 * 3600 * 1000;
+  let aim = -1; // the local hour*60+minute the last jump aimed at; -1: no jump to check
+  let from = 0; // where that jump started
   while (t < limit) {
-    const p = localParts(t, tz);
+    const p = fastParts(t, tz);
+    if (aim >= 0 && p.hour * 60 + p.minute !== aim % 1440) { t = from + 60000; aim = -1; continue; } // a clock change inside the jump: minute by minute
+    aim = -1;
     if (!f.month.has(p.month) || !(f.domStar || f.dowStar ? f.dom.has(p.day) && f.dow.has(p.dow) : f.dom.has(p.day) || f.dow.has(p.dow))) {
       t += (60 - p.minute + (23 - p.hour) * 60) * 60000; // jump to the next local midnight
       continue;
     }
     if (!f.hour.has(p.hour)) { t += (60 - p.minute) * 60000; continue; }
-    if (matches(f, t, tz)) return t;
-    t += 60000;
+    if (f.minute.has(p.minute)) return t;
+    const m = f.minutes.find((x) => x > p.minute);
+    // Inside a matching hour: to the next matching minute, or to the end of the hour (both checked on arrival).
+    const to = m ?? 60;
+    from = t; aim = p.hour * 60 + to; t += (to - p.minute) * 60000;
   }
   return null;
 }

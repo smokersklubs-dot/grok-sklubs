@@ -13,7 +13,8 @@
  * Sklubot: one function returning plain findings, phone width 390 instead of 375, no gradients, at most 5 contrast
  * findings, plain-word messages; static rules on the page's own HTML and CSS files. See THIRD_PARTY_NOTICES.md.
  */
-import { browserAvailable, screen } from "./computer.js";
+import { browserAvailable, computerKind, screen } from "./computer.js";
+import { PAGE_CHECK_MAX_WAITING, pageCheckQueue } from "./computerguard.js"; import { powerOfQuick } from "./linux.js";
 import { composeSheet } from "./contactsheet.js";
 import { pageHeaders } from "./pagefiles.js"; import { rulesFor, usesWebgl, webglLine, withWebglFallback } from "./pagewebgl.js";
 import { clip } from "./store.js";
@@ -151,14 +152,22 @@ export function formatReport(stat: StaticFinding[], rendered: PageCheckAnswer | 
 /** Runs the check of a page just saved and returns what to add to the tool's answer (the report, and the picture when rendered). */
 export async function pageCheckBlocks(c: { bot: BotRecord; user: UserRecord }, html: string, files: CheckFile[]): Promise<{ text: string; image: ImageBlock | null }> {
   const stat = staticFindings(html, files); const gl = usesWebgl(html, files); // L157 « WebGL vérifié » (pagewebgl.ts)
-  let why: string | null = null, rendered: PageCheckAnswer | null = null;
+  let why: string | null = null, rendered: PageCheckAnswer | null = null, power = "running";
   if (!browserAvailable()) why = "there is no browser on this server";
   else if ((c.bot.disabledTools ?? []).includes("computer")) why = "this bot's computer is switched off";
   else if (userDriving(c.bot.id)) why = "the user is using the bot's computer right now";
   else {
+    // Load fix 3 (docs/CAPACITE.md): a check never makes a computer (a container and its disk) for a bot that has none, and
+    // the checks that must wake a sleeping one go through a small queue (PAGE_CHECK_CONCURRENCY at a time).
+    if (computerKind() === "linux") power = await powerOfQuick(c.bot.id).catch(() => "absent");
+    if (power === "absent") why = "this bot has no computer yet, and none is made just for a check (open the page with browser_open to see it rendered: that starts your computer)";
+    else if (power !== "running" && pageCheckQueue.waiting >= PAGE_CHECK_MAX_WAITING) why = "too many page checks are waiting for a computer right now";
+  }
+  if (!why) {
     try {
       const req: PageCheckRequest = { html: withWebglFallback(html, files), files, headers: pageHeaders(), sizes: CHECK_SIZES, rules: rulesFor(PAGE_RULES_JS, gl) };
-      rendered = await Promise.race([screen.pageCheck(c.bot.id, c.user.id, req), new Promise<PageCheckAnswer>((_, no) => setTimeout(() => no(new Error("it took longer than 2 minutes")), 120_000).unref())]);
+      const check = () => Promise.race([screen.pageCheck(c.bot.id, c.user.id, req), new Promise<PageCheckAnswer>((_, no) => setTimeout(() => no(new Error("it took longer than 2 minutes")), 120_000).unref())]);
+      rendered = power !== "running" ? await pageCheckQueue.run(check) : await check();
       if (!rendered.ok) { why = (rendered.error ?? "the browser did not render it").replace(/\.$/, ""); rendered = null; }
     } catch (err) { why = `the browser could not render it (${clip((err as Error).message, 160)})`; rendered = null; }
   }

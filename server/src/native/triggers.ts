@@ -244,9 +244,8 @@ function connectSocket(accountId: string, s: Socket) {
 /** Keeps one Socket Mode connection per Slack account that has an app-level token and enabled Slack routines. */
 export function syncSlackSockets() {
   const wanted = new Set<string>();
-  for (const r of routines.allEnabled()) {
-    if (r.trigger !== "slack" || !r.native?.accountId) continue;
-    const acc = accounts.byId(r.native.accountId);
+  for (const accountId of routines.slackAccountIds()) { // load fix 1: no routine is converted (docs/CAPACITE.md)
+    const acc = accounts.byId(accountId);
     if (acc?.status === "ready" && clients.get(acc.userId, "slack")?.appToken) wanted.add(acc.id);
   }
   for (const [id, s] of sockets) if (!wanted.has(id)) { s.stopped = true; clearTimeout(s.timer); s.ws?.close(); sockets.delete(id); }

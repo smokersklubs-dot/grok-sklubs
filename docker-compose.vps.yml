@@ -115,6 +115,8 @@ services:
       DESKTOP_RUNTIME: "${SKLUBOT_DESKTOP_RUNTIME:-}"
       # Sous cet espace libre (Mo) sur le disque des données, l'ordinateur inactif qui a le plus écrit est mis en veille.
       DISK_FREE_MIN_MB: "${SKLUBOT_DISK_FREE_MIN_MB:-2048}"
+      # Sous cet espace libre (Mo), aucun NOUVEL ordinateur de bot n'est créé (une carte le dit ; 0 = jamais).
+      COMPUTER_DISK_MIN_MB: "${SKLUBOT_COMPUTER_DISK_MIN_MB:-3072}"
       # Ordinateurs partagés entre les bots d'un compte : au plus ce nombre par compte.
       MAX_SHARED_COMPUTERS: "${SKLUBOT_MAX_SHARED_COMPUTERS:-3}"
       DESKTOP_CPUS: "${SKLUBOT_DESKTOP_CPUS:-2}"

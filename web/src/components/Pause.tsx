@@ -113,9 +113,10 @@ export function PauseAllNotice({ collapsed }: { collapsed: boolean }) {
   );
 }
 
-/** A routine run's note, in the user's language when it is one "Pause" wrote. */
+/** A routine run's note, in the user's language when it is one "Pause" (or the 15-minute floor) wrote. */
 export function runNote(note: string): string {
   if (note === "The bot is paused: skipped.") return t("pause.runSkipped");
   if (note === "The bot was paused: stopped.") return t("pause.runStopped");
+  if (note === "Skipped: less than 15 minutes after the previous scheduled run (routines run at most once every 15 minutes).") return t("pause.runFloorSkipped"); // load fix 8 (scheduler.ts)
   return note;
 }

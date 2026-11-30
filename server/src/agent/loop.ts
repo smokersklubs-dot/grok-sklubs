@@ -53,7 +53,7 @@ import { emailUnverified, unverifiedText } from "../publicsignup.js";
 import { blockingCap, capCard, caps as usageCaps, clearTurn, cm, markTurn, noteAttended, noteSkip, skipText, turnAttended } from "../usagecaps.js";
 import type { CapStateView } from "../shared.js";
 import { noteTurnFailure } from "../sentinel/signals.js";
-import { handleFailure, noteFallback, noteTurnOk } from "./failures.js";
+import { handleFailure, noteFallback, noteTurnOk } from "./failures.js"; import { blockedSummary, blockedToolOutput } from "./computerblock.js";
 import { attendedTrigger } from "./attended.js"; import { prepareMeaningRecall } from "./semanticrecall.js"; // usage caps: moved out of this file; recall by meaning (option)
 export { attendedTrigger };
 import { holdForLimit, limitNote, noteLimitFallback, subLimitFor, waitForSubscription } from "./sublimit.js"; import { holdNoBrain } from "./heldfirst.js"; import { planGate } from "./planmode.js"; import { noteStopped } from "./stoprecap.js"; import { turnNotes } from "./turnnotes.js"; import { afterEngineTimeout } from "./timeoutresume.js"; // L59 L79 L63 L72
@@ -1578,8 +1578,8 @@ export async function runReserved(turn: Turn, call: ToolUseBlock, grant: Grant |
     if (approvalId) noteOutcome(bot, approvalId, unknown ? "uncertain" : "failed");
     out = unknown
       ? { content: `Tool error: ${message}. The outcome is UNKNOWN: it may or may not have gone through. Do not try it again; the user was asked to check.`, isError: true }
-      : { content: `Tool error: ${message}`, isError: true };
-    onStatus("error", clip(unknown ? tr(loc, "outcome unknown") : message, 200));
+      : blockedToolOutput(turn, err) ?? { content: `Tool error: ${message}`, isError: true }; // load fix 7: no computer to be had → one card, translated, with Continue
+    onStatus("error", clip(unknown ? tr(loc, "outcome unknown") : blockedSummary(loc, err) ?? message, 200));
     addJournal({ userId: user.id, botId: bot.id, tool: call.name, label, decision, quote: grant?.quote, reason: clip(grant?.grantId ? `${grant.grantId} — ${message}` : message, 200), status: unknown ? "uncertain" : "failed", origin: turn.origin ?? "" });
   } finally { watchTool(bot.id, call.id, false); endUnprotected(bot.id, call.id); }
   turn.toolsRun = (turn.toolsRun ?? 0) + 1;

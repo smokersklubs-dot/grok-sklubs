@@ -3109,6 +3109,7 @@ export const zh: PartialDict = {
   "pause.sectionPaused": "分组已暂停",
   "pause.preview": "已暂停",
   "pause.runSkipped": "机器人已暂停：已跳过。",
+  "pause.runFloorSkipped": "已跳过：距上一次计划运行不到 15 分钟（例行任务最多每 15 分钟运行一次）。",
   "pause.runStopped": "机器人已被暂停：已停止。",
   "pause.composerPlaceholder": "照样写：会留到它恢复时处理",
   "caps.heading": "用量上限",

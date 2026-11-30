@@ -3258,6 +3258,7 @@ export const fr: Dict = {
   "pause.sectionPaused": "Section en pause",
   "pause.preview": "En pause",
   "pause.runSkipped": "Bot en pause : sautée.",
+  "pause.runFloorSkipped": "Sautée : moins de 15 minutes après l'exécution prévue précédente (une routine tourne au plus une fois toutes les 15 minutes).",
   "pause.runStopped": "Bot mis en pause : arrêtée.",
   "pause.composerPlaceholder": "Écris quand même : gardé pour la reprise",
   "caps.heading": "Plafonds d'usage",

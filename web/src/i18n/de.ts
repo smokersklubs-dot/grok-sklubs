@@ -3130,6 +3130,7 @@ export const de: PartialDict = {
   "pause.sectionPaused": "Bereich pausiert",
   "pause.preview": "Pausiert",
   "pause.runSkipped": "Der Bot ist pausiert: übersprungen.",
+  "pause.runFloorSkipped": "Übersprungen: weniger als 15 Minuten nach dem vorherigen geplanten Lauf (Routinen laufen höchstens alle 15 Minuten).",
   "pause.runStopped": "Der Bot wurde pausiert: gestoppt.",
   "pause.composerPlaceholder": "Trotzdem schreiben: wird für später aufbewahrt",
   "caps.heading": "Verbrauchsgrenzen",

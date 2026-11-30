@@ -71,17 +71,31 @@ function inputLabel(i: RoutineInput): string {
 
 /** How many times a routine fires in 30 days at its schedule (cron, once), or as seen over the last 30 days (other kinds). */
 function runsPerMonth(r: any): number | null {
-  if (r.trigger === "cron") {
-    let n = 0;
-    let t = now();
-    const end = t + 30 * 86400_000;
-    // Counted one by one, up to a cap; a very frequent schedule is extrapolated from the cap.
-    while (n < 3000) { const next = nextRun(r.schedule, r.timezone, belowFloor(r.schedule) ? t + 14 * 60_000 : t); if (!next || next > end) break; n++; t = next; } // L143 floor
-    return n >= 3000 ? Math.round((n * (end - now())) / Math.max(1, t - now())) : n;
-  }
+  if (r.trigger === "cron") return cronRunsPerMonth(r.schedule, r.timezone);
+
   if (r.trigger === "once") return r.last_run_at ? 0 : 1;
   const seen = q.get<{ n: number }>("SELECT COUNT(*) AS n FROM routine_runs WHERE routine_id = ? AND at >= ? AND status != 'skipped'", r.id, now() - 30 * 86400_000)?.n ?? 0;
   return seen || null;
+}
+/**
+ * Load fix 1 (docs/CAPACITE.md): a schedule's count over the next 30 days, kept for an hour per schedule and timezone —
+ * it was counted again each time any routine was read (~0.9 s for an every-15-minutes one). Bounded cache.
+ */
+const monthCounts = new Map<string, { at: number; n: number }>();
+function cronRunsPerMonth(schedule: string, timezone: string): number {
+  const key = `${schedule}\u0000${timezone}`, start = now();
+  const hit = monthCounts.get(key);
+  if (hit && start - hit.at < 3600_000 && start >= hit.at) return hit.n;
+  let n = 0;
+  let t = start;
+  const end = t + 30 * 86400_000;
+  const floored = belowFloor(schedule);
+  // Counted one by one, up to a cap; a very frequent schedule is extrapolated from the cap.
+  while (n < 3000) { const next = nextRun(schedule, timezone, floored ? t + 14 * 60_000 : t); if (!next || next > end) break; n++; t = next; } // L143 floor
+  const count = n >= 3000 ? Math.round((n * (end - start)) / Math.max(1, t - start)) : n;
+  if (monthCounts.size > 2000) monthCounts.clear();
+  monthCounts.set(key, { at: start, n: count });
+  return count;
 }
 /** What one run of a bot costs, by default: a typical turn (8 000 tokens in, 600 out) at its model's price. */
 export function typicalRunUsd(modelRef: string, userId?: string): number {
@@ -134,6 +148,10 @@ export const routines = {
   },
   byHook: (token: string) => { const r = q.get("SELECT * FROM routines WHERE hook_token = ?", token); return r ? toRoutine(r) : null; },
   allEnabled: () => q.all("SELECT * FROM routines WHERE enabled = 1").map(toRoutine),
+  /** Load fix 1: the ids alone (no projection, no next run worked out), for loops that read each routine later anyway. */
+  enabledIds: () => q.all<{ id: string }>("SELECT id FROM routines WHERE enabled = 1").map((r) => r.id),
+  /** The app accounts that enabled Slack routines listen on (the Slack sync, every minute): read directly, nothing computed. */
+  slackAccountIds: () => q.all<{ a: string }>("SELECT DISTINCT native_account_id AS a FROM routines WHERE enabled = 1 AND trigger = 'slack' AND COALESCE(native_account_id, '') != ''").map((r) => r.a),
   ranSince: (userId: string, since: number) =>
     q.all("SELECT r.* FROM routines r JOIN bots b ON b.id = r.bot_id WHERE b.user_id = ? AND r.last_run_at >= ?", userId, since).map(toRoutine),
   /** An enabled routine of this bot that does exactly the same thing at the same time (spec 07 A7: no duplicates). */

@@ -2668,4 +2668,7 @@ export const zh: Record<string, string> = {
   "The service answered {status}: {message}": "服务返回 {status}：{message}",
   "The service answered {status}.": "服务返回 {status}。",
   "The service sent no model list: type the model names.": "该服务没有发送模型列表：请输入模型名称。",
+  "The server's disk is almost full ({mb} MB free), so I could not get a computer to work on. Nothing was lost. Free some space on the server (or ask its owner to), then press Continue.": "服务器磁盘快满了（剩余 {mb} MB），所以我没能拿到一台电脑来工作。没有丢失任何东西。请在服务器上腾出一些空间（或请服务器的所有者来做），然后点“继续”。",
+  "all computers are busy": "所有电脑都在忙",
+  "the server's disk is almost full": "服务器磁盘快满了",
 };

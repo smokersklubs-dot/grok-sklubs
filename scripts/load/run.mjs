@@ -12,6 +12,7 @@
 //   npm run load -- --scenario soak --minutes 720 --routines daily # the 12 h endurance (leak check)
 //
 // Common options: --port 39xx, --out <folder> (results.json + summary.md), --keep (keep the server's data folder),
+// --server-env "K=V,K2=V2" (extra settings for the test server),
 // --node-args "--cpu-prof --cpu-prof-dir=/tmp/prof" (extra Node options for the server, e.g. a CPU profile).
 // Model: --model demo (default) | fake [--ttft 800 --tps 40 --tokens 120].
 // See docs/CAPACITE.md for what each scenario measures and the numbers measured.
@@ -47,6 +48,8 @@ const ctx = {
     if (freeGb < num("min-free-gb", 2)) throw new Error(`Only ${freeGb.toFixed(1)} GB free on the disk: free some space first (or --min-free-gb).`);
     const model = opt("model", "demo");
     const extra = { ...env };
+    // --server-env "K=V,K2=V2": extra settings for the test server (e.g. COMPUTER_DISK_MIN_MB=1500 on a small disk).
+    for (const kv of String(opt("server-env", "")).split(",").filter(Boolean)) { const i = kv.indexOf("="); if (i > 0) extra[kv.slice(0, i).trim()] = kv.slice(i + 1).trim(); }
     if (model === "fake") {
       const fm = await startFakeModel({ port: port + 100, ttftMs: num("ttft", 800), tps: num("tps", 40), tokens: num("tokens", 120) });
       ctx.fake = fm;

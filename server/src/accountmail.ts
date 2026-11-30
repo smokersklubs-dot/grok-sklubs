@@ -30,7 +30,7 @@
 import net from "node:net"; import { localize, pickLocale } from "./lang/index.js"; import { byLocale } from "./lang/index.js";
 import type { Context, Hono } from "hono";
 import nodemailer from "nodemailer";
-import { hashPassword, originAllowed, seal, unseal, verifyPassword } from "./auth.js";
+import { hashPasswordAsync, originAllowed, seal, unseal, verifyPassword } from "./auth.js";
 import { relayAddress } from "./botmail.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
@@ -295,7 +295,7 @@ export function registerAccountMailPublic(api: Hono<any>, deps: AccountMailDeps)
     return c.json({ valid: !!peekReset(String(b.token ?? "")) });
   }));
 
-  api.post("/auth/password/reset", handle(publicLoc, (c, _locale, b) => {
+  api.post("/auth/password/reset", handle(publicLoc, async (c, _locale, b) => {
     sameSite(c);
     deps.throttle(`reset-ip:${deps.clientIp(c)}`, 30);
     const password = String(b.password ?? "");
@@ -304,8 +304,9 @@ export function registerAccountMailPublic(api: Hono<any>, deps: AccountMailDeps)
     const userId = takeReset(String(b.token ?? ""));
     const user = userId ? users.byId(userId) : null;
     if (!user) throw new AccountMailError(400, "This link has expired or was already used. Ask for a new one.");
+    const passHash = await hashPasswordAsync(password); // load fix 5: hashed off the main thread
     q.tx(() => {
-      q.run("UPDATE users SET pass_hash = ? WHERE id = ?", hashPassword(password), user.id);
+      q.run("UPDATE users SET pass_hash = ? WHERE id = ?", passHash, user.id);
       // Every device is signed out, and every other way in that was handed out is withdrawn.
       q.run("DELETE FROM sessions WHERE user_id = ?", user.id);
       q.run("DELETE FROM password_resets WHERE user_id = ?", user.id);

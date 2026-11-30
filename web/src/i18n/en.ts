@@ -3256,6 +3256,7 @@ export const en = {
   "pause.sectionPaused": "Section paused",
   "pause.preview": "Paused",
   "pause.runSkipped": "The bot is paused: skipped.",
+  "pause.runFloorSkipped": "Skipped: less than 15 minutes after the previous scheduled run (routines run at most once every 15 minutes).",
   "pause.runStopped": "The bot was paused: stopped.",
   "pause.composerPlaceholder": "Write anyway: kept for when it resumes",
   "caps.heading": "Usage caps",

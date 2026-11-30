@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { config } from "./config.js";
 import { computerKind, workspaceOf } from "./computer.js";
-import { containerName, diskScript, docker, onComputerWoken, powerOf } from "./linux.js";
+import { containerName, diskScript, docker, onComputerWoken, powerOfQuick } from "./linux.js";
 import type { Card, FileChange } from "./shared.js";
 import { bots, rows, type BotRecord } from "./store.js";
 
@@ -145,7 +145,7 @@ echo "UNKNOWN"
 export const snapRunner = {
   /** Tests only: snapshots on without a Linux computer (the runner below is replaced too). */
   forceEnabled: false,
-  running: async (botId: string) => (await powerOf(botId)) === "running",
+  running: async (botId: string) => (await powerOfQuick(botId)) === "running", // load fix 4: no docker call for a bot without a computer
   exec: (botId: string, args: string[], timeoutS: number) =>
     docker(["exec", "-w", "/root", containerName(botId), "timeout", "-k", "3", String(timeoutS), "sh", "-c", SNAP_SCRIPT, "sh", ...args], { timeoutMs: (timeoutS + 8) * 1000, maxBytes: 4_000_000 })
       .then((r) => ({ code: r.code, stdout: r.stdout, stderr: r.stderr })),

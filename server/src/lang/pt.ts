@@ -2668,4 +2668,7 @@ export const pt: Record<string, string> = {
   "The service answered {status}: {message}": "O serviço respondeu {status}: {message}",
   "The service answered {status}.": "O serviço respondeu {status}.",
   "The service sent no model list: type the model names.": "O serviço não enviou uma lista de modelos: digite o nome dos modelos.",
+  "The server's disk is almost full ({mb} MB free), so I could not get a computer to work on. Nothing was lost. Free some space on the server (or ask its owner to), then press Continue.": "O disco do servidor está quase cheio ({mb} MB livres), então não consegui um computador para trabalhar. Nada foi perdido. Libere espaço no servidor (ou peça ao dono dele), depois toque em Continuar.",
+  "all computers are busy": "todos os computadores estão ocupados",
+  "the server's disk is almost full": "o disco do servidor está quase cheio",
 };

@@ -10,6 +10,11 @@ refuseRepoDbInTests(config.dbPath); // « doit marcher »: tests never touch dat
 mkdirSync(path.dirname(config.dbPath), { recursive: true });
 export const db = new DatabaseSync(config.dbPath);
 db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
+// Load fix 2 (docs/CAPACITE.md, problème 2): with WAL, synchronous = NORMAL syncs the disk at checkpoints instead of at
+// every commit, so the server no longer waits on the disk at each write. https://www.sqlite.org/pragma.html#pragma_synchronous:
+// "WAL mode is safe from corruption with synchronous=NORMAL"; only the last transactions before a power loss or an OS
+// crash may roll back (https://www.sqlite.org/wal.html#performance_considerations). A process crash loses nothing.
+db.exec("PRAGMA synchronous = NORMAL;");
 
 // Versioned migrations (migrations/index.ts): the schema up to commit b8096fa is migration 1 (idempotent, so a database
 // made by an older Sklubot is brought up to date and stamped); every later change is a numbered step that runs once, in a

@@ -100,6 +100,14 @@ export const config = {
   desktopRuntime: /^[a-zA-Z0-9_.-]{1,40}$/.test(process.env.DESKTOP_RUNTIME ?? "") ? process.env.DESKTOP_RUNTIME! : "",
   /** Free space (MB) under which the disk watchdog puts the most space-hungry idle computer to sleep (M2). 0 = off. */
   diskFreeMinMb: Math.max(0, num("DISK_FREE_MIN_MB", 2048)),
+  /** Load fix 3: free space (MB) under which no NEW bot computer (container + home volume, ~150-250 MB) is made: a card says so. 0 = off. */
+  computerDiskMinMb: Math.max(0, num("COMPUTER_DISK_MIN_MB", 3072)),
+  /** Load fix 3: page checks that must start a sleeping computer run this many at a time, the others wait their turn. */
+  /** Load fix 6: scheduled routines due at the same moment start this many ms apart (never twice, never lost). */
+  routineStartGapMs: Math.max(0, num("ROUTINE_START_GAP_MS", 150)),
+  pageCheckConcurrency: Math.max(1, Math.floor(num("PAGE_CHECK_CONCURRENCY", 2))),
+  /** Load fix 3: with the disk low, the disk watchdog removes the stopped container of a computer asleep this many days (its home volume and library are kept). 0 = never. */
+  diskPruneAsleepDays: Math.max(0, num("DISK_PRUNE_ASLEEP_DAYS", 7)),
   /** Shared computers (Part B): the most one account may have. */
   maxSharedComputers: Math.max(1, Math.floor(num("MAX_SHARED_COMPUTERS", 3))),
   /** How a bot's computer reaches this server's tool endpoint (for bots running on a subscription). */

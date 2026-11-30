@@ -5,40 +5,33 @@ serveur Sklubot de test lancé sur la machine elle-même** (adresse 127.0.0.1, d
 fin), jamais sur le serveur de production. Aucun modèle payant : le modèle de démonstration (`DEFAULT_MODEL=demo:demo`),
 ou un faux modèle local qui imite un vrai (lenteur, réponse mot par mot).
 
+**Mise à jour du même jour, après corrections.** Les huit défauts trouvés ([Problèmes trouvés](#problèmes-trouvés-sous-charge))
+ont été corrigés, puis la suite a été relancée sur la même machine (endurance de 15 min avec une routine toutes les
+15 minutes par personne, échelle jusqu'à 200 personnes, rafales de 50 et 200 routines) : voir
+[Après les corrections](#après-les-corrections). Les tableaux plus bas, sans mention, sont les mesures **d'avant**.
+
 ## En bref
 
 **Objectif de lancement : 20 personnes en même temps.** Sur une machine comme celle-ci (4 processeurs, 16 Go de
-mémoire), **la réponse est « oui, sauf un défaut à corriger avant »** :
+mémoire), **la réponse est maintenant « oui », routines fréquentes comprises** :
 
-- **Oui pour la discussion, les fichiers et les ordinateurs** : 20 à 25 personnes qui discutent en même temps, le bot
-  commence à écrire en 1,6 s et finit en 2,1 s (95 % des réponses), comme avec 10 personnes ; le serveur utilise ~10 %
-  d'un processeur et 250 Mo de mémoire. 4 ordinateurs de bots allumés (le défaut `MAX_DESKTOPS=4`) : 4 à 6 s pour les
-  allumer la première fois, 1 s ensuite, 250 à 500 Mo de mémoire chacun avec le navigateur ouvert.
-- **Non, pour l'instant, si ces personnes ont des routines fréquentes** (toutes les 15 minutes, toutes les heures) :
-  chaque routine de ce genre coûte ~0,75 s de calcul **chaque minute**, pendant lesquelles le serveur ne répond à
-  personne ([problème 1](#problèmes-trouvés-sous-charge)). Mesuré pendant 45 minutes avec 20 personnes, 4 ordinateurs
-  allumés et une routine toutes les 15 minutes par personne : **le serveur à 85-92 % d'un processeur en continu, des
-  blocages de 18 à 62 s, une réponse complète en 10 à 27 s (p50) et 32 à 158 s (p95)** au lieu de 2 s. Avec des
-  routines quotidiennes, ce coût est ~30 fois plus petit et **le même test passe** : réponse complète en 2,1 s (p50)
-  et 2,3 s (p95), aucune erreur, serveur à 16 % d'un processeur, 4 ordinateurs allumés qui prennent 1,3 Go ensemble
-  (voir [Endurance](#endurance-soak)).
-- Les routines elles-mêmes sont fiables : 200 routines prévues à la même minute partent toutes, aucune deux fois, en
-  10 à 18 s.
+- **20 personnes actives, 4 ordinateurs de bots allumés, une routine toutes les 15 minutes par personne** (le pire cas
+  autorisé) : réponse complète en **1,9 s (p50) et 2,1 s (p95)**, aucune erreur, serveur à **6-7 % d'un processeur**,
+  boucle du serveur jamais bloquée plus de **0,2 s**, 20 routines parties à l'heure. Avant les corrections, le même
+  test donnait 85-92 % de processeur, des blocages de 18 à 62 s et des réponses en 10 à 27 s (p50).
+- **Jusqu'à 200 personnes qui discutent en même temps** sans ralentissement visible : réponse complète en 2,0 s pour
+  95 % des messages à 200 personnes (7,4 s avant), serveur à 45 % d'un processeur en moyenne, boucle bloquée au plus
+  0,1 s. Le coude n'est plus atteint à 200.
+- **4 ordinateurs de bots allumés** (le défaut `MAX_DESKTOPS=4`) : 4 à 6 s pour les allumer la première fois, 1 s
+  ensuite, 250 à 500 Mo de mémoire chacun avec le navigateur ouvert. Un nouvel ordinateur n'est plus créé quand le
+  disque est presque plein (`COMPUTER_DISK_MIN_MB`, 3 Go par défaut) et publier une page n'en crée plus.
+- Les routines sont fiables : 200 routines prévues à la même minute partent toutes, aucune deux fois ; elles partent
+  maintenant **espacées de 0,15 s** (en 30 s pour 200) et la boucle du serveur reste libre (0,1 s au plus, 16,9 s avant).
 
-**Taille de serveur conseillée pour 20 personnes** (une fois le problème 1 corrigé) : **4 processeurs (vCPU), 8 Go de
-mémoire, disque SSD avec au moins 40 Go libres**, `MAX_DESKTOPS=4` (jusqu'à 6 si les bots utilisent peu leur
-navigateur). Avec 16 Go de mémoire, on peut monter à `MAX_DESKTOPS=8`. Ce qui compte ensuite, c'est un **disque rapide et
-pas partagé** (voir [Ce qui limite en premier](#ce-qui-limite-en-premier)). **Avant la correction**, aucune taille de
-serveur ne suffit vraiment (le calcul bloque un seul processeur, celui du serveur) : il faut demander aux personnes de
-garder des routines quotidiennes ou hebdomadaires, ou rester sous ~5 routines fréquentes sur tout le serveur
-(~4 s de blocage par minute).
-
-**Sur une machine comme celle-ci, sans routine fréquente : jusqu'à 100 personnes qui discutent en même temps** sans
-ralentissement visible (réponse complète en 2,5 s pour 95 % des messages), **150 avec un petit ralentissement** (3,3 s),
-et **4 ordinateurs de bots actifs** (8 si on monte `MAX_DESKTOPS` et qu'il reste 8 Go de mémoire pour eux). **Au-delà de
-150 personnes**, les réponses ralentissent nettement (7 s à 200 personnes) : il faut un disque plus rapide, ou les
-corrections listées dans [Problèmes trouvés](#problèmes-trouvés-sous-charge) (le serveur n'utilise qu'un processeur :
-en ajouter n'aide pas lui-même).
+**Taille de serveur conseillée pour 20 personnes** : **4 processeurs (vCPU), 8 Go de mémoire, disque SSD avec au moins
+40 Go libres**, `MAX_DESKTOPS=4` (jusqu'à 6 si les bots utilisent peu leur navigateur). Avec 16 Go de mémoire, on peut
+monter à `MAX_DESKTOPS=8`. Le serveur lui-même reste petit (~300 Mo, un seul processeur utilisé) : la mémoire et le
+disque servent surtout aux ordinateurs des bots (~200 Mo de disque par bot qui a eu un ordinateur).
 
 ## La machine de test
 
@@ -288,7 +281,7 @@ processeur, 4 ordinateurs allumés qui prennent 1,3 Go ensemble, 20 routines par
 | 40 | 107 | 26 740 | 122 928 | 55 182 | 5 | 92 | 258 | 54 | 6,7 | 62 344 |
 | 45 | 168 | 16 279 | 32 547 | 25 196 | 12 | 86 | 259 | 66 | 7,2 | 18 371 |
 
-**Résultat : inutilisable**, à cause du [problème 1](#problèmes-trouvés-sous-charge) : le serveur passe ~15 s par
+**Résultat (avant les corrections) : inutilisable**, à cause du [problème 1](#problèmes-trouvés-sous-charge) : le serveur passe ~15 s par
 minute à recalculer le coût prévu des 20 routines. Les erreurs sont des connexions coupées pendant ces blocages (envois
 de fichiers surtout). Une réponse n'est jamais arrivée en 3 minutes.
 
@@ -306,26 +299,82 @@ Pas de fuite de fichiers ouverts. La mémoire monte un peu (+4 % en 30 min) : tr
 feuille de route est ± 10 % sur 12 h). La base grossit de ~13 Mo par heure avec 20 personnes actives (≈ 300 Mo par
 jour d'activité continue) ; le WAL reste à 4 Mo. **L'endurance de 12 heures reste à faire** :
 `npm run load -- --scenario soak --minutes 720 --routines daily` (environ 12 h 05 ; compter ~150 Mo de disque pour la
-base, et 4 ordinateurs de bots). Sans `--routines daily`, elle mesurera surtout le problème 1.
+base, et 4 ordinateurs de bots). Depuis la correction du problème 1, elle peut aussi tourner avec
+`--routines every15` (le pire cas autorisé).
+
+## Après les corrections
+
+Mêmes commandes, même machine (toujours partagée avec un autre travail), code de cette branche construit comme en
+production. Le disque n'avait que ~3,5 Go libres : l'endurance a tourné avec `--server-env COMPUTER_DISK_MIN_MB=1500`
+pour que ses 4 ordinateurs puissent être créés (avec le défaut de 3 Go, le garde-fou les aurait refusés, comme prévu).
+
+**Endurance, une routine toutes les 15 minutes par personne** (20 personnes, 4 ordinateurs, 15 min) —
+`npm run load -- --scenario soak --minutes 15 --routines every15` :
+
+| minute | réponses | chatDone p50 | chatDone p95 | firstText p95 | tour « ouvrir une page » p95 | erreurs | ordinateurs allumés | leur mémoire (Mo) | CPU moy. % | mémoire serveur (Mo) | fichiers ouverts | base (Mo) | WAL (Mo) | retard boucle max |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 5 | 467 | 1913 | 2117 | 1715 | 13 457 | 0 | 4 | 1 300 | 7 | 300 | 46 | 4,4 | 4,0 | 97 |
+| 10 | 463 | 1910 | 2111 | 1705 | 8 316 | 0 | 4 | 1 304 | 6 | 299 | 46 | 5,6 | 4,0 | 44 |
+| 15 | 482 | 1914 | 2137 | 1734 | 8 393 | 0 | 4 | 1 350 | 7 | 322 | 48 | 6,7 | 4,0 | 193 |
+
+20 routines sur 20 parties, aucune erreur, SQLite jamais occupé. Avant / après sur le même test (essai B plus haut) :
+
+| | avant | après |
+|---|---|---|
+| CPU du serveur (moyenne) | 85-92 % | 6-7 % |
+| retard de la boucle, max par tranche | 17,7 à 62,3 s | 0,04 à 0,19 s |
+| réponse complète p50 / p95 | 10,3-26,7 s / 31,8-158 s | 1,9 s / 2,1 s |
+| erreurs par tranche de 5 min | 5 à 27 | 0 |
+| réponses par tranche de 5 min | 92 à 205 | 463 à 482 |
+
+**Échelle** (modèle de démonstration, 60 s par marche) — `npm run load -- --scenario ladder` :
+
+| personnes | réponses | chatDone p50 | chatDone p95 | chatDone p99 | envoi fichier p95 | téléchargement p95 | erreurs % | CPU moy. % | mémoire max (Mo) | retard boucle max | avant : chatDone p95 / retard max |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 10 | 49 | 1905 | 1922 | 1961 | 13 | 30 | 0 | 6 | 300 | 50 | 2066 / 100 |
+| 25 | 129 | 1909 | 1940 | 1964 | 17 | 32 | 0 | 10 | 291 | 71 | 2136 / 309 |
+| 50 | 236 | 1907 | 1935 | 1952 | 14 | 19 | 0 | 14 | 297 | 50 | 2377 / 1271 |
+| 100 | 468 | 1920 | 1951 | 2001 | 10 | 24 | 0 | 27 | 308 | 110 | 2526 / 308 |
+| 200 | 961 | 1948 | 2001 | 2020 | 19 | 39 | 0 | 45 | 338 | 92 | 7354 / 613 |
+
+Le coude n'est plus atteint à 200 personnes (961 réponses en 60 s, contre 739 avant). Création des 200 comptes :
+inscription p50 96 ms / p95 163 ms (281 / 879 avant), connexion p50 98 ms / p95 143 ms (236 / 475 avant) — le mot de
+passe est maintenant vérifié hors du fil principal.
+
+**Rafales de routines** (une par bot, toutes à la même minute) — `npm run load -- --scenario routines --burst 50,200` :
+
+| routines | ont tourné | manquées | lancées 2 fois | départ après l'heure p50 | p95 | max | CPU moy. % | CPU max % | retard boucle max | avant : retard max |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 50 | 50 | 0 | 0 | 11,9 s | 15,5 s | 15,8 s | 8 | 27 | 0,04 s | 3,4 s |
+| 200 | 200 | 0 | 0 | 23,6 s | 37,4 s | 38,9 s | 16 | 54 | 0,10 s | 16,9 s |
+
+Les départs d'une même minute sont maintenant espacés de 0,15 s (`ROUTINE_START_GAP_MS`) : la dernière des 200 part
+~39 s après l'heure (18 s avant), mais personne n'attend le serveur pendant ce temps. Avec 0 ms, on retrouve les
+départs groupés d'avant.
+
+**Écritures SQLite** (faux modèle qui écrit mot par mot, 25 personnes, 60 s, compteur branché sur `node:sqlite`) :
+~3 600 écritures hors transaction et ~1 260 transactions pour 108 réponses et la mise en place des comptes. Le texte
+d'une réponse en cours est déjà regroupé (une mise à jour toutes les 120 ms au plus, ~6 par réponse, pas une par mot) :
+ce qui coûtait, c'était la confirmation disque (fsync) de **chaque** écriture. Avec `synchronous = NORMAL`, SQLite ne
+confirme plus qu'aux points de contrôle du WAL.
 
 ## Ce qui limite en premier
 
-1. **Le calcul des routines fréquentes (un défaut, pas une limite de la machine).** Toutes les 60 s, et à chaque
-   lecture d'une routine, le serveur recalcule le coût prévu sur un mois de chaque routine en essayant les minutes une
-   par une. Pour une routine toutes les 15 minutes ou toutes les heures : ~0,75 à 0,9 s de calcul, sur le seul fil du
-   serveur. 20 routines de ce genre suffisent à bloquer le serveur 15 s par minute
-   ([problème 1](#problèmes-trouvés-sous-charge)).
-2. **Le disque (écritures SQLite).** Le serveur écrit dans sa base à chaque morceau de réponse et attend que le disque
-   confirme (fsync), sur son fil principal. Mesuré à 50 personnes : **~60 confirmations par seconde**. Sur un disque
-   libre, chacune prend 0,05 ms ; quand le disque est occupé par autre chose, jusqu'à **0,7 s**, et tout le serveur
-   attend. C'est ce qui a causé les blocages de 2 à 5 s avec un processeur presque au repos.
-3. **Le processeur**, au-delà de ~150 personnes actives : 46 % en moyenne, des pointes à 80-90 %, et la boucle du
-   serveur qui prend du retard (0,6 s). Le serveur n'utilise qu'**un seul processeur** pour tout (un seul processus
-   Node) : avoir 8 processeurs au lieu de 4 n'aide que pour les ordinateurs des bots et le reste de la machine.
-4. **La mémoire des ordinateurs de bots** : 250 à 500 Mo chacun en usage normal, jusqu'à 2 Go chacun au maximum. Le
-   serveur lui-même reste petit : 230 à 330 Mo, même à 200 personnes ou 1 000 onglets.
-5. **Le disque des ordinateurs de bots** : 140 à 250 Mo par bot qui a eu un ordinateur un jour (et publier une page en
-   crée un). Rien n'empêche d'en créer quand le disque est presque plein ([problème 3](#problèmes-trouvés-sous-charge)).
+Après les corrections :
+
+1. **Le processeur**, au-delà de ~200 personnes actives : 45 % en moyenne à 200, sans retard notable. Le serveur
+   n'utilise qu'**un seul processeur** pour tout (un seul processus Node) : avoir 8 processeurs au lieu de 4 n'aide que
+   pour les ordinateurs des bots et le reste de la machine.
+2. **La mémoire des ordinateurs de bots** : 250 à 500 Mo chacun en usage normal, jusqu'à 2 Go chacun au maximum. Le
+   serveur lui-même reste petit : 230 à 340 Mo, même à 200 personnes ou 1 000 onglets.
+3. **Le disque des ordinateurs de bots** : 140 à 250 Mo par bot qui a eu un ordinateur un jour. Publier une page n'en
+   crée plus, et aucun nouvel ordinateur n'est créé sous `COMPUTER_DISK_MIN_MB` (3 Go) : le bot montre une carte.
+4. **Le disque (écritures SQLite)**, sur un disque lent ou partagé : moins sensible depuis `synchronous = NORMAL`
+   (plus de confirmation disque à chaque écriture), mais un disque rapide et pas partagé reste conseillé.
+
+Avant les corrections, dans l'ordre : le calcul du coût prévu des routines fréquentes (~0,9 s par routine toutes les
+15 minutes, chaque minute — [problème 1](#problèmes-trouvés-sous-charge)), puis les confirmations disque (6 120 fsync
+en 100 s à 50 personnes, jusqu'à 0,7 s chacune — problème 2), puis le processeur au-delà de ~150 personnes.
 
 La base SQLite elle-même n'a jamais été « occupée » (`database is locked` : 0 fois dans tous les tests) : un seul
 processus écrit.
@@ -338,15 +387,18 @@ processus écrit.
 | `DESKTOP_MEMORY` | `2g` (défaut) ; `1g` si beaucoup d'ordinateurs sur peu de mémoire | limite haute de chaque ordinateur |
 | `COMPUTER_WAIT_SEC` | 90 (défaut) | assez pour qu'une commande courte libère une place ; plus long = la personne attend plus avant le message |
 | `DESKTOP_IDLE_MIN` | 20 (défaut), 10 si les places manquent | un ordinateur inutilisé s'endort plus vite et libère sa place |
-| `DISK_FREE_MIN_MB` | au moins 5 000 avec des ordinateurs de bots | l'alerte disque arrive plus tôt (mais voir problème 3 : elle n'empêche pas de créer un ordinateur) |
+| `DISK_FREE_MIN_MB` | au moins 5 000 avec des ordinateurs de bots | l'alerte disque arrive plus tôt : un ordinateur inactif est mis en veille, puis le conteneur arrêté d'un ordinateur endormi depuis `DISK_PRUNE_ASLEEP_DAYS` jours (7) est retiré — jamais son volume maison ni sa bibliothèque |
+| `COMPUTER_DISK_MIN_MB` | 3072 (défaut) | sous cet espace libre, aucun **nouvel** ordinateur n'est créé (carte « disque presque plein » avec Continuer) ; un ordinateur existant se rallume |
+| `PAGE_CHECK_CONCURRENCY` | 2 (défaut) | vérifications de page qui doivent réveiller un ordinateur endormi, en même temps ; les autres attendent leur tour (au-delà de 20 en attente : vérification du code seul) |
+| `ROUTINE_START_GAP_MS` | 150 (défaut) | écart entre les départs de routines prévues à la même minute ; 0 = toutes en même temps |
 | Disque | SSD local, pas partagé, sauvegardes hors des heures de pointe | les écritures de la base sont le premier frein |
 | Limite de fichiers ouverts (`ulimit -n`) | au moins 10 000 | 1 fichier par onglet ouvert |
-| Routines | quotidiennes ou hebdomadaires tant que le problème 1 n'est pas corrigé | une routine toutes les 15 min ou toutes les heures coûte ~0,8 s de serveur bloqué par minute |
 | `CHAT_BURST_MS` | 1500 (défaut) | 1,5 s d'attente voulue avant chaque réponse ; 500 rend le bot plus vif, au prix de moins de messages regroupés |
 
 ## Problèmes trouvés sous charge
 
-Rien n'a été corrigé dans le code du produit : ces points sont signalés pour être traités à part.
+Tous ces points ont été **corrigés** le même jour (voir [Après les corrections](#après-les-corrections)) ; chaque point dit
+d'abord ce qui a été mesuré, puis la correction.
 
 1. **Les routines fréquentes bloquent tout le serveur, chaque minute.** `routines.allEnabled()`
    (`server/src/routines.ts:136`) transforme chaque routine avec `toRoutine`, qui calcule `projectedMonthlyUsd`
@@ -361,6 +413,11 @@ Rien n'a été corrigé dans le code du produit : ces points sont signalés pour
    processeur du serveur à 85-92 % en continu, blocages de 18 à 62 s, réponses en 10 à 27 s au lieu de 2 s. Pistes :
    ne pas calculer le coût prévu dans `toRoutine` (seulement pour l'écran qui l'affiche), le garder en cache par
    horaire, ou compter les exécutions par la formule de l'horaire au lieu de les essayer une par une.
+   **Corrigé** : `nextRun` saute directement à la minute suivante qui convient (et lit le décalage horaire une fois par
+   heure), avec exactement les mêmes réponses qu'avant, changements d'heure compris (`server/test/cron-fast.test.ts`
+   compare l'ancien et le nouveau calcul sur plus de 8 000 cas) ; le compte sur 30 jours est gardé une heure par
+   horaire et fuseau ; la synchronisation Slack lit seulement les comptes des routines Slack, sans rien calculer.
+   `*/15 * * * *` sur un mois : 905 ms → 3 à 6 ms (premier calcul de l'heure), puis lu en mémoire.
 2. **Le serveur attend le disque sur son fil principal, à chaque écriture.** `server/src/db.ts:12` met la base en mode
    WAL sans changer `synchronous` (donc `FULL` : une confirmation disque, fsync, à chaque écriture validée). Mesure
    (`strace -T` sur le fil principal, 50 personnes, ~100 s) : **6 120 fsync, 20 s d'attente cumulée (20 % du temps),
@@ -369,6 +426,8 @@ Rien n'a été corrigé dans le code du produit : ces points sont signalés pour
    WAL contre la corruption, peut perdre les dernières écritures en cas de coupure de courant : sqlite.org/pragma.html
    et sqlite.org/wal.html), et moins d'écritures par réponse (aujourd'hui une mise à jour de la ligne à chaque morceau de
    texte reçu).
+   **Corrigé** : `PRAGMA synchronous = NORMAL` (`server/src/db.ts`). Le texte en cours était déjà regroupé toutes les
+   120 ms (~6 mises à jour par réponse) : ce rythme est gardé.
 3. **Publier une page crée un ordinateur Linux pour le bot, et rien ne vérifie la place disque avant d'en créer un.**
    La vérification de page (`server/src/pagecheck.ts:161`, `screen.pageCheck`) tourne dans l'ordinateur du bot. Pendant
    la marche « 100 personnes, faux modèle » d'un premier essai, chaque personne publiait une page : **33 ordinateurs
@@ -377,25 +436,43 @@ Rien n'a été corrigé dans le code du produit : ces points sont signalés pour
    ordinateur inutilisé, ce qui ne libère pas de disque, et la création d'un ordinateur (`server/src/linux.ts`, `wake`)
    ne regarde pas la place libre. Les publications attendent aussi une place parmi `MAX_DESKTOPS` (20 s pour 4 en même
    temps). La suite de test supprime maintenant les ordinateurs qu'elle a créés.
+   **Corrigé** : (a) aucun nouvel ordinateur (conteneur + volume) sous `COMPUTER_DISK_MIN_MB` (3 Go) : le bot montre une
+   carte traduite avec Continuer (`server/src/computerguard.ts`) ; (b) la vérification d'une page ne crée jamais
+   d'ordinateur pour un bot qui n'en a pas (le code de la page est vérifié, le rapport dit pourquoi il n'y a pas d'image),
+   et celles qui doivent réveiller un ordinateur endormi passent par une file de 2 à la fois ; (c) la surveillance du
+   disque, quand il n'y a plus d'ordinateur inactif à endormir, retire le conteneur arrêté des ordinateurs endormis
+   depuis 7 jours (jamais leur volume maison ni leur bibliothèque).
 4. **Deux programmes `docker` lancés à chaque tour de discussion, même pour un bot qui n'a jamais eu d'ordinateur.**
    Les instantanés de début et de fin de tour (`server/src/snapshots.ts:148` et `:202`) demandent à Docker si
    l'ordinateur tourne (`docker inspect`, `server/src/linux.ts:309`). Vu pendant l'échelle : des dizaines de
    `docker inspect` en même temps, sur des bots sans ordinateur. À 200 personnes, ~15 lancements par seconde. Piste :
    répondre « éteint » sans lancer Docker quand le serveur ne connaît aucun ordinateur pour ce bot.
+   **Corrigé** : après la liste des ordinateurs faite au démarrage, un bot sans ordinateur est « éteint » sans appeler
+   Docker ; pour les autres, la réponse de Docker est gardée 5 s (`powerOfQuick`, `server/src/linux.ts`).
 5. **Inscription et connexion bloquent tout le serveur ~50 ms chacune.** Le mot de passe est vérifié avec `scryptSync`
    (`server/src/auth.ts:12` et `:19`) sur le fil principal : 48,5 ms par appel sur cette machine. 20 connexions par
    seconde suffisent à occuper le serveur entier. Piste : `crypto.scrypt` (version asynchrone).
+   **Corrigé** : inscription, connexion, changement et réinitialisation du mot de passe utilisent `crypto.scrypt`
+   (mêmes paramètres, mêmes empreintes : les anciens mots de passe restent valides).
 6. **Une rafale de routines bloque le serveur plusieurs secondes.** 200 routines quotidiennes à la même minute : boucle
    bloquée jusqu'à 16,9 s (11,6 s pour 150, 3,4 s pour 50). Toutes les routines ont tourné et aucune deux fois, mais
    tout le monde attend pendant ce temps. Une partie vient du problème 1 (chaque départ relit la routine), le reste des
    tours lancés ensemble. Piste : étaler les départs d'une même minute (comme le rattrapage après redémarrage, déjà
    espacé de 30 s).
+   **Corrigé** : avec le problème 1 réglé, les départs d'une même minute sont espacés de 0,15 s (`ROUTINE_START_GAP_MS`) ;
+   chaque routine réserve toujours son horaire au départ (jamais deux fois) et une routine encore en attente à l'arrêt du
+   serveur est rattrapée au redémarrage (jamais perdue). 200 à la même minute : boucle bloquée au plus 0,1 s.
 7. **Message « plus de place » en anglais dans une réponse en français**, et sans bouton pour réessayer. Pour un
    compte en français, la personne lit « Ça n'a pas marché : Tool error: All 4 computers are busy right now… ». La carte
    avec un bouton « continuer » (`reason: "busy"`) n'apparaît pas dans ce cas (outil `shell_run`).
+   **Corrigé** : quand un outil ne peut pas avoir d'ordinateur (tous occupés, ou disque presque plein), le tour s'arrête
+   et la personne voit une seule carte dans sa langue (7 langues) avec Continuer (`server/src/agent/computerblock.ts`) ;
+   la ligne de l'étape le dit aussi en quelques mots traduits.
 8. **Une routine due moins de 15 minutes après sa dernière exécution est sautée sans trace** dans son historique (vu en
    test : une routine reprogrammée 4 minutes après avoir tourné). C'est voulu (`routinefloor.ts`), mais la personne ne
    voit rien dans « exécutions ».
+   **Corrigé** : l'horaire laissé de côté est inscrit « sautée : moins de 15 minutes après l'exécution prévue
+   précédente » dans l'historique (traduit dans les 7 langues), sans appel au modèle.
 9. **Connexions réutilisées coupées** : 1 requête sur ~3 000 à 200 personnes (`ECONNRESET` / `socket hang up`) quand
    le client réutilise une connexion que le serveur ferme (délai de 5 s de Node). Sans effet derrière Caddy ou Traefik ;
    la suite réessaie maintenant ces requêtes.

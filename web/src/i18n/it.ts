@@ -3130,6 +3130,7 @@ export const it: PartialDict = {
   "pause.sectionPaused": "Sezione in pausa",
   "pause.preview": "In pausa",
   "pause.runSkipped": "Il bot è in pausa: saltata.",
+  "pause.runFloorSkipped": "Saltata: meno di 15 minuti dopo l'esecuzione programmata precedente (le routine girano al massimo una volta ogni 15 minuti).",
   "pause.runStopped": "Il bot è stato messo in pausa: fermata.",
   "pause.composerPlaceholder": "Scrivi comunque: conservato per quando riprende",
   "caps.heading": "Limiti di consumo",
