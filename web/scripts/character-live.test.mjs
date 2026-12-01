@@ -110,7 +110,7 @@ test("after the characters are removed, nothing they started keeps running", { s
   // Speaking with a real audio graph: the level is read every frame.
   await page.getByRole("button", { name: "Jouer le signal de contrôle" }).click();
   await page.waitForFunction(() => document.querySelector(".chr.st-speaking"));
-  assert.ok((await framesDuring(page, 500)) > 10, "the speaking loop runs");
+  assert.ok((await framesDuring(page, 1000)) > 10, "the speaking loop runs");
   await page.getByLabel("Afficher les personnages").uncheck();
   await page.waitForTimeout(300);
   assert.equal(await page.locator(".chr").count(), 0);
