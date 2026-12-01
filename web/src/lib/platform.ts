@@ -20,6 +20,11 @@ export function detectOs(ua: string, platform: string, touchPoints: number): Os 
 /** The visitor's system: Client Hints when the browser has them (Chromium), else the user-agent string. */
 export function visitorOs(): Os | null {
   if (typeof navigator === "undefined") return null;
+  // Dev gallery only (?dev=gallery&os=android): the Android cards without an Android phone. Left out of production builds.
+  if (import.meta.env.DEV) {
+    const forced = new URLSearchParams(window.location.search).get("os");
+    if (forced === "windows" || forced === "mac" || forced === "linux" || forced === "android" || forced === "ios") return forced;
+  }
   const hints = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData;
   const p = hints?.platform ?? "";
   if (/^Android$/i.test(p)) return "android";

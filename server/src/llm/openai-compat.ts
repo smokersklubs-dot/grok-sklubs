@@ -1,5 +1,6 @@
 import { cacheLayout } from "./cachelayout.js";
 import { toolsForCall } from "./toolsearch.js";
+import { ThinkSplitter } from "./thinktags.js";
 import { repairJson } from "./jsonrepair.js";
 import { isContentFiltered, isContextTooLong, isTransientStatus, ProviderError, requestIdOf, retryAfterOf, withRequestId, type Block, type ChatMessage, type LlmProvider, type StopReason, type TurnRequest, type TurnResult } from "./types.js";
 
@@ -187,8 +188,9 @@ export class OpenAiCompatProvider implements LlmProvider {
       throw new ProviderError(`${this.label} API error ${res.status}${withRequestId(rid)}: ${detail}`, { status: res.status, transient: isTransientStatus(res.status), retryAfterMs: retryAfterOf(res.headers), requestId: rid });
     }
 
-    let text = "";
     let reasoning = "";
+    // Reasoning written inline as <think>…</think> by open models goes to the reasoning view, never to the reply (thinktags.ts).
+    const split = new ThinkSplitter(req.onText, (d) => { reasoning += d; req.onReasoning?.(d); });
     let finish = "";
     const calls = new Map<number, { id: string; name: string; args: string }>();
     const usage: TurnResult["usage"] = { inputTokens: 0, outputTokens: 0, cachedTokens: 0 };
@@ -222,10 +224,7 @@ export class OpenAiCompatProvider implements LlmProvider {
         if (choice.finish_reason) finish = choice.finish_reason;
         const delta = choice.delta ?? {};
         if (typeof delta.reasoning_content === "string" && delta.reasoning_content) { reasoning += delta.reasoning_content; req.onReasoning?.(delta.reasoning_content); }
-        if (typeof delta.content === "string" && delta.content) {
-          text += delta.content;
-          req.onText?.(delta.content);
-        }
+        if (typeof delta.content === "string" && delta.content) split.push(delta.content);
         for (const tc of delta.tool_calls ?? []) {
           const idx = tc.index ?? 0;
           let cur = calls.get(idx);
@@ -244,6 +243,8 @@ export class OpenAiCompatProvider implements LlmProvider {
       }
     }
 
+    split.end();
+    const text = split.text;
     const content: Block[] = [];
     if (this.opts.echoReasoning) content.push({ type: "opaque", provider: this.id, raw: { reasoning_content: reasoning } });
     if (text) content.push({ type: "text", text });

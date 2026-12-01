@@ -60,3 +60,24 @@ describe("ApiClient.bytes", () => {
     expect(lost).toBe(1);
   });
 });
+
+describe("zoom and pan of the bot's screen", () => {
+  const { FIT, clampView, zoomAt, maxZoom, realView, toZoomedPoint } = require("../src/lib/screen") as typeof import("../src/lib/screen");
+  it("a tap through the zoom lands on the screenshot pixel under the finger", () => {
+    const v = zoomAt(FIT, 2, 200, 200); // 1280×800 in 400×400, ×2 around the middle
+    expect(toZoomedPoint(200, 200, v, 400, 400, 1280, 800)).toEqual({ x: 640, y: 400 });
+    expect(toZoomedPoint(100, 200, v, 400, 400, 1280, 800)).toEqual({ x: 480, y: 400 });
+    expect(toZoomedPoint(200, 200, FIT, 400, 400, 1280, 800)).toEqual(toScreenPoint(200, 200, 400, 400, 1280, 800));
+  });
+  it("the view never goes under ×1 nor leaves the picture's edges", () => {
+    expect(clampView({ z: 0.4, tx: 30, ty: 30 }, 400, 400, 1280, 800, 4)).toEqual(FIT);
+    expect(clampView({ z: 2, tx: 300, ty: 0 }, 400, 400, 1280, 800, 4).tx).toBe(0);
+    expect(clampView({ z: 2, tx: -3000, ty: 0 }, 400, 400, 1280, 800, 4).tx).toBe(400 - 800);
+    expect(clampView({ z: 9, tx: 0, ty: 0 }, 400, 400, 1280, 800, maxZoom(400, 400, 1280, 800)).z).toBeCloseTo(6.4);
+  });
+  it("« Taille réelle » shows one screenshot pixel per point, centred", () => {
+    const v = realView(400, 400, 1280, 800);
+    expect(v.z).toBeCloseTo(3.2);
+    expect(toZoomedPoint(200, 200, v, 400, 400, 1280, 800)).toEqual({ x: 640, y: 400 });
+  });
+});

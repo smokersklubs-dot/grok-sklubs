@@ -36,3 +36,5 @@ export type { ResearchWindow, ResearchExtra, SourceState } from "../../server/sr
 /** L161 « thèmes créés par le bot » and « récapitulatif global » (botthemes.ts, globalrecap.ts). */
 export type * from "../../server/src/botthemetypes";
 export type * from "../../server/src/globalrecaptypes";
+/** Named model groups, the quota gauge per key, the usage by key (modelgroups.ts, keyquota.ts, usagekeys.ts). */
+export type * from "../../server/src/modelgrouptypes";

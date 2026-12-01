@@ -153,10 +153,12 @@ export function withKeyRing(provider: LlmProvider & { runTurn(req: TurnRequest):
   const inner = provider.runTurn.bind(provider);
   provider.runTurn = async (req: TurnRequest) => {
     const keys = keyOrder(p);
-    if (keys.length <= 1) return keys[0] ? current.run(keys[0].value, () => inner(req)) : inner(req);
+    // The usage page's « Clé utilisée » (usagekeys.ts): the key's name, never its value.
+    const named = (k: RingKey) => async () => { const res = await inner(req); return { ...res, usage: { ...res.usage, key: k.name } }; };
+    if (keys.length <= 1) return keys[0] ? current.run(keys[0].value, named(keys[0])) : inner(req);
     let last: unknown = null;
     for (const [i, k] of keys.entries()) {
-      try { return await current.run(k.value, () => inner(req)); } catch (err) {
+      try { return await current.run(k.value, named(k)); } catch (err) {
         const f = keyFailure(err);
         if (!f || req.signal?.aborted) throw err;
         rests.set(`${p.id}|${k.id}`, { until: Date.now() + Math.max(1000, f.restMs), why: f.why });

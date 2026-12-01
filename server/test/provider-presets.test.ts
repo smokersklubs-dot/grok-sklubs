@@ -1,0 +1,97 @@
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { after, test } from "node:test";
+
+// Magpie audit item 2 (docs/audits/AUDIT-MAGPIE.md line 1): ready-made API-key providers, each from the vendor's official
+// documentation, with a « Créer une clé » link and « Tester ». Item 6: xAI's own price fields read from its model list.
+process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-presets-"));
+process.env.SESSION_SECRET = "test-secret-test-secret-test-secret";
+process.env.NO_SCHEDULER = "1";
+process.env.COMPUTER = "browser";
+delete process.env.ALLOW_PRIVATE_FETCH;
+
+const { api } = await import("../src/routes.js");
+const { PRESETS } = await import("../src/apimodels.js");
+
+let cookie = "";
+async function call(method: string, url: string, body?: unknown) {
+  const res = await api.request(url, { method, headers: { "content-type": "application/json", cookie }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const set = res.headers.get("set-cookie");
+  if (set) cookie = set.split(";")[0];
+  return { status: res.status, json: (await res.json().catch(() => null)) as any };
+}
+assert.equal((await call("POST", "/auth/signup", { email: "pia@example.com", name: "Pia", password: "motdepasse1" })).status, 200);
+
+// A fake provider: /models answers 404 (like providers without a list), or the xAI list with its documented price fields.
+let mode: "nolist" | "xai" = "nolist";
+const http: Server = createServer((req, res) => {
+  if (req.url === "/v1/models" && mode === "xai") {
+    res.writeHead(200, { "content-type": "application/json" });
+    // https://docs.x.ai/developers/rest-api-reference/inference/models: prices in USD cents per 100 million tokens.
+    res.end(JSON.stringify({ data: [{ id: "grok-test", context_length: 256000, prompt_text_token_price: 20000, cached_prompt_text_token_price: 2000, completion_text_token_price: 80000 }] }));
+    return;
+  }
+  if (req.url === "/v1/chat/completions") { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ choices: [{ message: { role: "assistant", content: "." } }] })); return; }
+  res.writeHead(404); res.end();
+});
+await new Promise<void>((r) => http.listen(0, "127.0.0.1", () => r()));
+const BASE = `http://127.0.0.1:${(http.address() as { port: number }).port}/v1`;
+after(() => http.close());
+
+const IDS = ["deepseek", "openrouter", "openai", "xai", "mistral", "groq", "together", "fireworks", "gemini", "cerebras", "moonshot", "zai", "ollama", "lmstudio"];
+
+test("ten or more verified presets: an official address, a key page, a cited source and date, no invented model or price", () => {
+  assert.deepEqual(Object.keys(PRESETS).sort(), [...IDS].sort());
+  for (const id of IDS) {
+    if (id === "deepseek" || id === "openrouter") continue;
+    const p = (PRESETS as Record<string, any>)[id];
+    assert.equal(p.preset, id);
+    assert.match(p.keysUrl, /^https:\/\//, `${id}: « Créer une clé »`);
+    assert.match(p.source, /^https:\/\//, `${id}: the official page it was read on`);
+    assert.equal(p.checkedOn, "2026-11-30");
+    assert.deepEqual(p.models, [], `${id}: models come from the provider's own list, never written here`);
+    assert.equal(typeof p.listsModels, "boolean");
+    if (!p.listsModels) assert.match(p.modelsUrl, /^https:\/\//, `${id}: where to read the model names`);
+    if (p.local) assert.match(p.baseUrl, /^http:\/\/localhost:\d+\/v1$/);
+    else assert.match(p.baseUrl, /^https:\/\/[a-z0-9.-]+\//);
+  }
+});
+
+test("the list sent to the browser: local programs only when the server may reach private addresses", async () => {
+  const hosted = (await call("GET", "/api-providers")).json.presets;
+  assert.ok(hosted.groq && hosted.mistral && hosted.gemini);
+  assert.equal(hosted.ollama, undefined, "no local program on a server that does not reach private addresses");
+  process.env.ALLOW_PRIVATE_FETCH = "1";
+  try {
+    const own = (await call("GET", "/api-providers")).json.presets;
+    assert.equal(own.ollama.baseUrl, "http://localhost:11434/v1");
+  } finally { delete process.env.ALLOW_PRIVATE_FETCH; }
+});
+
+test("a preset is saved with its id; « Tester » on a provider without a model list asks for one model name", async () => {
+  process.env.ALLOW_PRIVATE_FETCH = "1";
+  try {
+    const made = await call("POST", "/api-providers", { name: "Groq", baseUrl: BASE, key: "gsk-test", preset: "groq", models: [] });
+    assert.equal(made.status, 200);
+    assert.equal(made.json.provider.preset, "groq");
+    assert.equal(made.json.provider.images, false);
+    mode = "nolist";
+    const noModel = (await call("POST", "/api-providers/test", { baseUrl: BASE, key: "k" })).json;
+    assert.equal(noModel.ok, false);
+    assert.match(noModel.detail, /model name/, "says what to do, not just « answered 404 »");
+    assert.equal((await call("POST", "/api-providers/test", { baseUrl: BASE, key: "k", model: "glm-test" })).json.ok, true, "one-token call on the typed model");
+  } finally { delete process.env.ALLOW_PRIVATE_FETCH; }
+});
+
+test("item 6: xAI's model list carries its prices; they are read in USD per million tokens", async () => {
+  process.env.ALLOW_PRIVATE_FETCH = "1";
+  try {
+    mode = "xai";
+    const listed = (await call("POST", "/api-providers/models", { baseUrl: BASE, key: "k" })).json;
+    assert.equal(listed.ok, true);
+    assert.deepEqual(listed.models[0], { id: "grok-test", contextWindow: 256000, input: 2, output: 8, cached: 0.2 });
+  } finally { delete process.env.ALLOW_PRIVATE_FETCH; }
+});

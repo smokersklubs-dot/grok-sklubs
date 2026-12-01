@@ -4,6 +4,7 @@ import { OpenAiCompatProvider } from "./openai-compat.js";
 import type { LlmProvider } from "./types.js";
 import { withTimeouts } from "./timeouts.js";
 import { readsImages, setReaderSource, withImageReading } from "./imagetext.js";
+import { withMasking } from "../secretmask.js";
 
 export * from "./types.js";
 
@@ -68,12 +69,21 @@ let freeRoute: FreeRoute | null = null;
 export const setFreeRoute = (r: FreeRoute | null) => { freeRoute = r; };
 const freeFor = (userId: string | null | undefined): LlmProvider | null => (freeRoute && userId ? freeRoute.provider(userId) : null);
 const isFreeRef = (ref: string | null | undefined) => !!freeRoute && !!ref && ref.startsWith(`${freeRoute.id}:`);
+/**
+ * Named model groups (modelgroups.ts): "group:<name>" is answered by the account's group provider, which resolves each
+ * member for that same account. `freeDefault`: the group that answers where the account would fall back to the free models.
+ */
+export interface GroupRoute { id: string; provider(userId: string): LlmProvider | null; has(userId: string, name: string): boolean; freeDefault(userId: string): string | null }
+let groupRoute: GroupRoute | null = null;
+export const setGroupRoute = (r: GroupRoute | null) => { groupRoute = r; };
+const isGroupRef = (ref: string | null | undefined) => !!groupRoute && !!ref && ref.startsWith(`${groupRoute.id}:`);
 
 /** The server's providers as this account sees them in its pickers: its own « Mon service » in place of the server's. */
 export function providersFor(userId: string | null | undefined): LlmProvider[] {
   const own = ownMonService(userId);
   const free = freeFor(userId);
-  const list = free ? [...providers, free] : providers;
+  const group = groupRoute && userId ? groupRoute.provider(userId) : null;
+  const list = [...providers, ...(free ? [free] : []), ...(group ? [group] : [])];
   if (!own) return list;
   const view: LlmProvider = { id: MON_SERVICE, label: own.label, models: own.models, available: () => own.available(), runTurn: (r) => own.runTurn(r) };
   return list.map((p) => (p.id === MON_SERVICE ? view : p));
@@ -101,7 +111,8 @@ const handOut = (userId: string | null | undefined, r: { provider: LlmProvider; 
   withTimeouts(r.provider);
   const p = gate && userId ? gate.wrap(userId, r.provider) : r.provider;
   // A model that does not read images gets each picture read for it by a model of this account (imagetext.ts).
-  return { provider: withImageReading(p, r.model, userId, r.provider), model: r.model };
+  // Magpie audit item 4 (secretmask.ts): secrets are masked just before every call and put back in what comes back.
+  return { provider: withMasking(withImageReading(p, r.model, userId, r.provider), userId), model: r.model };
 };
 
 /** The models of this account that read images, best first (imagetext.ts): a chosen reader, the same provider, its own, the server's. */
@@ -118,7 +129,12 @@ setReaderSource({
 
 /** Model references are "provider:model". A bare model name resolves to whichever provider lists it. */
 export function resolveModel(ref: string | null | undefined, userId?: string | null): { provider: LlmProvider; model: string } {
-  return handOut(userId, resolveRaw(ref, userId));
+  // A group is never wrapped (metering, image reading): each of its members is, when the group resolves it.
+  const group = groupRoute && userId ? groupRoute.provider(userId) : null;
+  if (group && isGroupRef(ref) && groupRoute!.has(userId!, ref!.slice(ref!.indexOf(":") + 1))) return { provider: group, model: ref!.slice(ref!.indexOf(":") + 1) };
+  const raw = resolveRaw(ref, userId);
+  const dflt = group && freeRoute && raw.provider.id === freeRoute.id && !isFreeRef(ref) ? groupRoute!.freeDefault(userId!) : null;
+  return dflt ? { provider: group!, model: dflt } : handOut(userId, raw);
 }
 function resolveRaw(ref: string | null | undefined, userId?: string | null): { provider: LlmProvider; model: string } {
   const free = freeFor(userId);
@@ -149,7 +165,7 @@ function resolveBase(ref: string | null | undefined, userId?: string | null): { 
 
 /** How a model reference reads in the chat: a user's own provider by its name ("DeepSeek deepseek-flash"), else as is. */
 export function modelLabel(ref: string, userId?: string | null): string {
-  const p = isUserProviderRef(ref) ? userProvidersOf(userId).find((x) => x.id === ref.slice(0, ref.indexOf(":"))) : isFreeRef(ref) ? freeFor(userId) : null;
+  const p = isUserProviderRef(ref) ? userProvidersOf(userId).find((x) => x.id === ref.slice(0, ref.indexOf(":"))) : isFreeRef(ref) ? freeFor(userId) : isGroupRef(ref) && userId ? groupRoute!.provider(userId) : null;
   return p ? `${p.label} ${ref.slice(ref.indexOf(":") + 1)}` : ref;
 }
 
@@ -162,6 +178,7 @@ export function defaultModelRef(): string {
 /** Whether a reference names a model of a provider that is set up here (unlike resolveModel, never falls back). */
 export function modelAvailable(ref: string, userId?: string | null): boolean {
   if (isFreeRef(ref)) return !!freeFor(userId);
+  if (isGroupRef(ref)) return !!userId && groupRoute!.has(userId, ref.slice(ref.indexOf(":") + 1));
   if (isUserProviderRef(ref)) return !!userProviderFor(ref, userId);
   if (userProviderFor(ref, userId)) return true; // the account's own « Mon service »
   const sep = ref.indexOf(":");

@@ -1,0 +1,130 @@
+import type { ApiProviderModel } from "./shared.js";
+
+/**
+ * Magpie audit item 2 (docs/audits/AUDIT-MAGPIE.md line 1): ready-made model providers with an API key and an
+ * OpenAI-compatible chat endpoint. The customer picks one, follows « Créer une clé », pastes the key, presses « Tester »
+ * and « Lire la liste » (the provider's own model list, GET {base}/models, when it has one).
+ *
+ * Every address and link below was read on the vendor's OFFICIAL documentation on 2026-11-30 (page cited per entry).
+ * No model id and no price is written here: they come from the provider's own list, and a model without a price counts
+ * at the cautious estimate (usage.ts UNKNOWN_ESTIMATE) until a price is typed. Consumer-subscription logins are not
+ * offered (audit § 2, « NON REPRIS »). Providers that were looked at and left out, and why:
+ *  - Alibaba Model Studio (DashScope): its OpenAI-compatible address carries a per-customer workspace id
+ *    (https://www.alibabacloud.com/help/en/model-studio/compatibility-of-openai-with-dashscope) — no single preset address.
+ *  - NVIDIA API catalog, Perplexity: the pages read did not give both an OpenAI-compatible base address and the page where
+ *    a key is created (https://docs.api.nvidia.com/nim/reference/llm-apis, https://docs.perplexity.ai/guides/chat-completions-guide).
+ */
+export interface ModelPreset {
+  preset: string;
+  name: string;
+  baseUrl: string;
+  images: boolean;
+  models: ApiProviderModel[];
+  /** Where the customer creates a key (« Créer une clé »). */
+  keysUrl: string;
+  /** The official page the address was read on. */
+  source: string;
+  checkedOn: string;
+  /** GET {base}/models is documented: « Lire la liste » fills the models. Otherwise one model name is typed by hand. */
+  listsModels: boolean;
+  /** Where to read the model names when they are typed by hand. */
+  modelsUrl?: string;
+  /** A program on the owner's own machine (http://localhost): offered only on a self-hosted server that allows private addresses. */
+  local?: boolean;
+}
+
+const CHECKED = "2026-11-30";
+
+export const MODEL_PRESETS: ModelPreset[] = [
+  {
+    // https://developers.openai.com/api/docs/quickstart — "Create an API Key" → https://platform.openai.com/api-keys; requests
+    // to https://api.openai.com/v1/…; GET /v1/models lists the models (https://developers.openai.com/api/reference/resources/models/methods/list).
+    preset: "openai", name: "OpenAI", baseUrl: "https://api.openai.com/v1", images: false, models: [],
+    keysUrl: "https://platform.openai.com/api-keys", source: "https://developers.openai.com/api/docs/quickstart", checkedOn: CHECKED, listsModels: true,
+  },
+  {
+    // xAI, the same official address as the server's own xAI provider (llm/index.ts): https://docs.x.ai/docs/tutorial (now
+    // served at docs.grok.com) — base_url "https://api.x.ai/v1", keys at https://console.x.ai/team/default/api-keys; GET /v1/models
+    // "List all models available to the authenticating API key, including … pricing"
+    // (https://docs.x.ai/developers/rest-api-reference/inference/models).
+    preset: "xai", name: "xAI (Grok)", baseUrl: "https://api.x.ai/v1", images: false, models: [],
+    keysUrl: "https://console.x.ai/team/default/api-keys", source: "https://docs.x.ai/docs/tutorial", checkedOn: CHECKED, listsModels: true,
+  },
+  {
+    // https://docs.mistral.ai/inference/quickstarts/send-your-first-request — POST https://api.mistral.ai/v1/chat/completions,
+    // "Authorization: Bearer"; keys: https://console.mistral.ai/api-keys
+    // (https://docs.mistral.ai/getting-started/quickstarts/studio/activate-and-generate-api-key); GET /v1/models
+    // (https://docs.mistral.ai/api/endpoint/models).
+    preset: "mistral", name: "Mistral AI", baseUrl: "https://api.mistral.ai/v1", images: false, models: [],
+    keysUrl: "https://console.mistral.ai/api-keys", source: "https://docs.mistral.ai/inference/quickstarts/send-your-first-request", checkedOn: CHECKED, listsModels: true,
+  },
+  {
+    // https://console.groq.com/docs/openai — base_url "https://api.groq.com/openai/v1"; keys at /keys of the console
+    // (https://console.groq.com/docs/quickstart); models listed at https://api.groq.com/openai/v1/models (https://console.groq.com/docs/models).
+    preset: "groq", name: "Groq", baseUrl: "https://api.groq.com/openai/v1", images: false, models: [],
+    keysUrl: "https://console.groq.com/keys", source: "https://console.groq.com/docs/openai", checkedOn: CHECKED, listsModels: true,
+  },
+  {
+    // https://docs.together.ai/docs/openai-api-compatibility — base_url "https://api.together.ai/v1"; keys at
+    // https://api.together.ai/settings/projects/~current/api-keys. No model-list endpoint confirmed on the pages read.
+    preset: "together", name: "Together AI", baseUrl: "https://api.together.ai/v1", images: false, models: [],
+    keysUrl: "https://api.together.ai/settings/projects/~current/api-keys", source: "https://docs.together.ai/docs/openai-api-compatibility", checkedOn: CHECKED,
+    // Model names: the official « Available models » page (https://docs.together.ai/docs/serverless-models).
+    listsModels: false, modelsUrl: "https://docs.together.ai/docs/serverless-models",
+  },
+  {
+    // https://docs.fireworks.ai/tools-sdks/openai-compatibility — "https://api.fireworks.ai/inference/v1"; keys at
+    // https://app.fireworks.ai/settings/users/api-keys (https://docs.fireworks.ai/getting-started/quickstart). Its model list
+    // is an account-scoped API (https://docs.fireworks.ai/api-reference/list-models), not GET {base}/models: names typed by hand.
+    preset: "fireworks", name: "Fireworks AI", baseUrl: "https://api.fireworks.ai/inference/v1", images: false, models: [],
+    keysUrl: "https://app.fireworks.ai/settings/users/api-keys", source: "https://docs.fireworks.ai/tools-sdks/openai-compatibility", checkedOn: CHECKED,
+    listsModels: false, modelsUrl: "https://fireworks.ai/models",
+  },
+  {
+    // https://ai.google.dev/gemini-api/docs/openai (now https://aistudio.google.com/docs/openai) — base_url
+    // "https://generativelanguage.googleapis.com/v1beta/openai/", key at https://aistudio.google.com/apikey, and "List models"
+    // through the same address (…/v1beta/openai/models).
+    preset: "gemini", name: "Google Gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", images: false, models: [],
+    keysUrl: "https://aistudio.google.com/apikey", source: "https://ai.google.dev/gemini-api/docs/openai", checkedOn: CHECKED, listsModels: true,
+  },
+  {
+    // https://inference-docs.cerebras.ai/resources/openai — base_url "https://api.cerebras.ai/v1"; key from the Cloud Console's
+    // « API Keys » (https://cloud.cerebras.ai, https://inference-docs.cerebras.ai/quickstart); GET https://api.cerebras.ai/v1/models
+    // (https://inference-docs.cerebras.ai/api-reference/models).
+    preset: "cerebras", name: "Cerebras", baseUrl: "https://api.cerebras.ai/v1", images: false, models: [],
+    keysUrl: "https://cloud.cerebras.ai", source: "https://inference-docs.cerebras.ai/resources/openai", checkedOn: CHECKED, listsModels: true,
+  },
+  {
+    // Kimi (Moonshot AI): https://platform.moonshot.ai/docs/guide/start-using-kimi-api (now platform.kimi.ai) — base_url
+    // "https://api.moonshot.ai/v1", keys at https://platform.kimi.ai/console/api-keys; GET https://api.moonshot.ai/v1/models
+    // (https://platform.kimi.ai/docs/api/list-models).
+    preset: "moonshot", name: "Kimi (Moonshot AI)", baseUrl: "https://api.moonshot.ai/v1", images: false, models: [],
+    keysUrl: "https://platform.kimi.ai/console/api-keys", source: "https://platform.kimi.ai/docs/guide/start-using-kimi-api", checkedOn: CHECKED, listsModels: true,
+  },
+  {
+    // Z.AI (GLM): https://docs.z.ai/guides/develop/openai/python — base_url "https://api.z.ai/api/paas/v4/", keys at
+    // https://z.ai/manage-apikey/apikey-list; "Authorization: Bearer" (https://docs.z.ai/api-reference/introduction). No model
+    // list endpoint documented there: names typed by hand.
+    preset: "zai", name: "Z.AI (GLM)", baseUrl: "https://api.z.ai/api/paas/v4", images: false, models: [],
+    keysUrl: "https://z.ai/manage-apikey/apikey-list", source: "https://docs.z.ai/guides/develop/openai/python", checkedOn: CHECKED,
+    listsModels: false, modelsUrl: "https://docs.z.ai/api-reference/introduction",
+  },
+  {
+    // Ollama on the owner's machine: https://docs.ollama.com/api/openai-compatibility — base_url "http://localhost:11434/v1/";
+    // "The client requires an API key value, but Ollama ignores it"; /v1/models supported.
+    preset: "ollama", name: "Ollama (local)", baseUrl: "http://localhost:11434/v1", images: false, models: [],
+    keysUrl: "https://docs.ollama.com/api/openai-compatibility", source: "https://docs.ollama.com/api/openai-compatibility", checkedOn: CHECKED, listsModels: true, local: true,
+  },
+  {
+    // LM Studio on the owner's machine: https://lmstudio.ai/docs/app/api/endpoints/openai — base_url "http://localhost:1234/v1",
+    // GET /v1/models and POST /v1/chat/completions listed; its examples send no key (any value is typed here).
+    preset: "lmstudio", name: "LM Studio (local)", baseUrl: "http://localhost:1234/v1", images: false, models: [],
+    keysUrl: "https://lmstudio.ai/docs/app/api/endpoints/openai", source: "https://lmstudio.ai/docs/app/api/endpoints/openai", checkedOn: CHECKED, listsModels: true, local: true,
+  },
+];
+
+/** xAI's GET /v1/models prices: "USD cents per 100 million tokens" (docs above) → USD per million tokens. */
+export const xaiPerMillion = (v: unknown): number | null => {
+  const n = Number(v);
+  return v === null || v === undefined || v === "" || !Number.isFinite(n) || n < 0 ? null : Math.round((n / 10_000) * 1e6) / 1e6;
+};

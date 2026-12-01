@@ -44,5 +44,6 @@ Chaque dépôt donné par le propriétaire a été audité en entier : une ligne
 | Fei2411/DS-Bot | Apache-2.0 (+ MIT pour certains fichiers) | [AUDIT-DS-BOT.md](AUDIT-DS-BOT.md) |
 | Anil-matcha/Open-Generative-AI | MIT (passe par MuAPI, service payant) | [AUDIT-OPEN-GENERATIVE-AI.md](AUDIT-OPEN-GENERATIVE-AI.md) |
 | nilbuild/stick-scene | MIT | [AUDIT-STICK-SCENE.md](AUDIT-STICK-SCENE.md) |
+| yetone/magpie | MIT (abonnements grand public non repris : conditions d'utilisation) | [AUDIT-MAGPIE.md](AUDIT-MAGPIE.md) |
 
 Ajouté ensuite au catalogue : Scribiz (connecteur, https://scribiz.com/mcp). Étudié sans intégration : le « Code Mode » de Claude Code (expérimental, terminal seulement).

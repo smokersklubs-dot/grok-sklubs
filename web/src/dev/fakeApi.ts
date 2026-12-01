@@ -15,7 +15,7 @@ import { hookSignedFixture, hookTestFixture, reportsFixture } from "./trustFixtu
 import { relayGuardFixture } from "./relayGuardFixtures";
 import { routineExtrasFixture, routinePreviewFixture, researchFixture, routineRunsFixture, usageDailyFixture } from "./routineFixtures";
 import { botSecurityFixture, browserFixture, passkeysFixture, recipientsFixture, securitySettingsFixture, signInsFixture, vaultAccessFixture } from "./securityFixtures";
-import { careGet, careSend } from "./GalleryCare"; import { channelsFixture } from "./GalleryChannels"; import { comfort6Get } from "./GalleryComfort6"; import { comfort7Get, officeFixture } from "./GalleryComfort7"; import { comfort9Get } from "./GalleryComfort9"; import { comfort10Get } from "./GalleryComfort10"; import { chatUiGet, chatUiPost } from "./GalleryChatUi"; import { inboxFixture } from "./turnFixtures"; import { extensionsGet } from "./GalleryExtensions";
+import { maskingGet, maskingPost } from "./GalleryMasking"; import { careGet, careSend } from "./GalleryCare"; import { channelsFixture } from "./GalleryChannels"; import { comfort6Get } from "./GalleryComfort6"; import { comfort7Get, officeFixture } from "./GalleryComfort7"; import { comfort9Get } from "./GalleryComfort9"; import { comfort10Get } from "./GalleryComfort10"; import { chatUiGet, chatUiPost } from "./GalleryChatUi"; import { inboxFixture } from "./turnFixtures"; import { extensionsGet } from "./GalleryExtensions";
 
 export interface FakeApiState extends FixtureOptions { empty: boolean; fail: boolean }
 
@@ -74,9 +74,11 @@ export function installFakeApi(get: () => FakeApiState): void {
       // L79 (GalleryLoopPlus.tsx): « Relire mon plan contre ma demande ».
       if (/^\/bots\/[^/]+\/rows\/\d+\/plan-review$/.test(path) && !s.fail) { await wait(300); const fr = s.lang === "fr"; return json(200, { review: { verdict: "gaps", missing: [fr ? (s.long ? "le formulaire de contact avec l'envoi d'une copie au client et la protection contre les robots" : "le formulaire de contact") : "the contact form"], extra: [fr ? "la page À propos" : "the About page"], note: "" } }); }
       if (!s.fail) { const care = careSend(method, path, typeof init?.body === "string" ? JSON.parse(init.body) : {}, s); if (care !== undefined) { await wait(150); return json(200, care); } } // L161 (GalleryCare.tsx)
+      if (!s.fail) { const mk = maskingPost(path, typeof init?.body === "string" ? JSON.parse(init.body) : {}, s); if (mk !== undefined) { await wait(150); return json(200, mk); } } // magpie items 2 and 5 (GalleryMasking.tsx)
       await wait(600);
       return s.fail ? json(500, { error: s.lang === "fr" ? "Exemple d'erreur : le serveur n'a pas pu le faire." : "Sample error: the server could not do it." }) : json(200, {});
     }
+    { const mk = maskingGet(path, s); if (mk !== undefined) return json(200, mk); } // magpie items 2 and 5 (GalleryMasking.tsx)
     { const care = careGet(path, s); if (care !== undefined) return json(200, care); } // L161 bot care (GalleryCare.tsx)
     { const w9 = comfort9Get(path, s); if (w9 !== undefined) return json(200, w9); } // wave 9 web rows (GalleryComfort9.tsx)
     { const w10 = comfort10Get(path, s); if (w10 !== undefined) return json(200, w10); } // wave 10 rows (GalleryComfort10.tsx)

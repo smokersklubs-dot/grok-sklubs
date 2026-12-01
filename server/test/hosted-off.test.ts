@@ -20,6 +20,7 @@ delete process.env.HOSTED_MODE;
 for (const k of ["AUX_MODEL", "FALLBACK_MODEL", "FALLBACK_MODELS", "SETUP_CODE", "SKLUBOT_SETUP_CODE"]) delete process.env[k];
 
 const { registerProvider, resolveModel } = await import("../src/llm/index.js");
+const { maskedBase } = await import("../src/secretmask.js");
 const { api, site } = await import("../src/routes.js");
 const { q } = await import("../src/db.js");
 const hosted = await import("../src/hosted.js");
@@ -83,7 +84,11 @@ test("off: no limit, no metering — the provider is handed out as is and usage 
   for (let i = 0; i < 6; i++) routines.create(bot, { name: `r${i}`, prompt: "x", trigger: "webhook" });
   storeBytes(bot, "", "big.bin", Buffer.alloc(2_000_000));
   assert.equal(hosted.awakeLimitFor(uid), null);
-  assert.equal(resolveModel("offscript:off-1", uid).provider, provider, "not wrapped");
+  // Hosted mode off: no metering or budget wrapper. The only layer is the secret masking every call goes through
+  // (secretmask.ts, magpie audit item 4), directly around the provider itself.
+  const handed = resolveModel("offscript:off-1", uid).provider as typeof provider & { masked?: boolean };
+  assert.equal(handed.masked, true, "masked before every call");
+  assert.equal(maskedBase(handed), provider, "not wrapped by hosted mode");
   assert.equal(hosted.operatorBlock(uid), null);
   await call("POST", `/bots/${bot}/messages`, { text: "hi" });
   for (let i = 0; i < 400 && !q.get("SELECT 1 FROM usage WHERE user_id = ?", uid); i++) await new Promise((r) => setTimeout(r, 25));

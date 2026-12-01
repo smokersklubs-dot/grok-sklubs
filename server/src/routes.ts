@@ -10,7 +10,7 @@ import { streamSSE } from "hono/streaming";
 import { registerNoticeRoutes } from "./agent/noticeroutes.js"; import { registerRoomRoutingRoutes, roomReaction } from "./agent/roomroutes.js";
 import { registerFailureRoutes } from "./agent/failureroutes.js"; import { decideForConversation, registerConversationGrantRoutes } from "./agent/conversationgrantroutes.js"; import { decideForAllBots, registerComputerShareRoutes } from "./computershareroutes.js"; import { registerAndroidUsbRoutes } from "./androidusbroutes.js"; import { phoneUserSpoke } from "./androidusb.js";
 import { registerRecruitRoutes } from "./agent/recruit.js"; import { routeAnswer } from "./agent/lateanswer.js"; import { registerTeamMdRoutes } from "./teammdroutes.js";
-import { registerCommandRoutes } from "./command.js"; import { registerRelayGuardRoutes } from "./relayguardroutes.js"; import { registerComfortRoutes } from "./comfortroutes.js"; import { registerBotCareRoutes } from "./botcareroutes.js"; import { registerChantierRoutes } from "./chantierroutes.js"; import { registerTeamGuestPublic, registerWorkRoutes } from "./workroutes.js";
+import { registerCommandRoutes } from "./command.js"; import { registerRelayGuardRoutes } from "./relayguardroutes.js"; import { registerComfortRoutes } from "./comfortroutes.js"; import { registerBotCareRoutes } from "./botcareroutes.js"; import { registerSecretMaskRoutes } from "./secretmaskroutes.js"; import { priceFreshness, staleDays, startPriceRefresh } from "./pricerefresh.js"; import { registerChantierRoutes } from "./chantierroutes.js"; import { registerTeamGuestPublic, registerWorkRoutes } from "./workroutes.js";
 import { continueAfterStepLimit, decideApproval, enqueue, inQueue, interrupt, isPaused, noteHandBack, runningThreads, submitUserMessage, type ForcedSkill } from "./agent/loop.js"; import { sendOnce } from "./sendkeys.js"; import { relayToHelpers } from "./agent/helperrelay.js"; import { registerTurnPlus } from "./turnplusroutes.js";
 import { cleanProfile, fetchSkillMarkdown, saveImportedSkill, undoRevision } from "./agent/tools-team.js";
 import { xSearchProvider } from "./xsearch.js";
@@ -102,7 +102,7 @@ import { registerPeerReview } from "./peerreviewroutes.js";
 import { listedPathOk, undoFiles } from "./snapshots.js";
 import { forgetHeld, holdAndOffer, screen as screenSecrets, takeHeld } from "./pastedsecrets.js";
 import { assertPublicUrl, BlockedAddressError, clientAddress } from "./net.js";
-import { apiProviders, cleanBaseUrl, cleanModels, fetchModels, PRESETS, testProvider } from "./apimodels.js";
+import { apiProviders, cleanBaseUrl, cleanModels, fetchModels, PRESETS, testProvider, visiblePresets } from "./apimodels.js";
 import { botEmail, mailFor, MailError, receiving as mailReceiving, relays, releaseMail } from "./botmail.js";
 import { onTurnEvent, submitMemberMessage } from "./agent/loop.js";
 import { privacyPage } from "./privacy.js";
@@ -566,15 +566,15 @@ async function publicProviderUrl(base: string | undefined) {
   if (!base) return;
   try { await assertPublicUrl(base); } catch (err) { if (err instanceof BlockedAddressError) fail(400, "That address is on a private or local network, which this server does not reach."); }
 }
-api.get("/api-providers", (c) => c.json({ providers: apiProviders.list(c.get("user").id), presets: PRESETS }));
+api.get("/api-providers", (c) => c.json({ providers: apiProviders.list(c.get("user").id), presets: visiblePresets() }));
 api.post("/api-providers", async (c) => {
   const user = c.get("user");
   const b = await body(c);
-  const preset = typeof b.preset === "string" && b.preset in PRESETS ? b.preset : "";
+  const preset = typeof b.preset === "string" && Object.hasOwn(PRESETS, b.preset) ? b.preset : "";
   const f = providerFields(b, false);
   await publicProviderUrl(f.baseUrl); await refuseCreditless(c, f.baseUrl, providerKey(b.key), preset); // L150 a key with no credit is refused (modelplusroutes.ts)
   try {
-    const p = apiProviders.create(user.id, { name: f.name!, baseUrl: f.baseUrl!, key: providerKey(b.key) ?? null, models: f.models!, preset, images: f.images ?? (preset ? PRESETS[preset as keyof typeof PRESETS].images : true) });
+    const p = apiProviders.create(user.id, { name: f.name!, baseUrl: f.baseUrl!, key: providerKey(b.key) ?? null, models: f.models!, preset, images: f.images ?? (preset ? PRESETS[preset].images : true) });
     audit(user.id, "apps", `Model provider added: ${p.name} (${p.baseUrl})`);
     return c.json({ provider: p });
   } catch (err) { return fail(400, (err as Error).message); }
@@ -1294,7 +1294,7 @@ registerNoticeRoutes(api); registerRoomRoutingRoutes(api); // « Qui répond » 
 registerFailureRoutes(api); registerConversationGrantRoutes(api); registerComputerShareRoutes(api); registerAndroidUsbRoutes(api); // « Coordinateur d'échecs » (agent/failures.ts) ; « Autoriser pour cette conversation »
 registerRecruitRoutes(api); registerHookSettingsRoutes(api); registerReportRoutes(api); // « Bot recruteur » ; webhook settings (L20) ; « Signaler cette réponse » (L31)
 registerTeamMdRoutes(api); registerRoutinePlusRoutes(api); registerConnectorPlusRoutes(api); // « Équipe Sklubot (.md) » (teammdroutes.ts): import with review, share ; routines nod 2/8/13 (routineplusroutes.ts)
-registerCommandRoutes(api); registerRelayGuardRoutes(api); registerComfortRoutes(api); registerBotCareRoutes(api); registerChantierRoutes(api); registerWorkRoutes(api); // « Chantier » (chantierroutes.ts) ; wave 7 board, flows, automations, team memory (workroutes.ts) ; « Centre de commandement » (command.ts); « Règles de sécurité » of a linked computer (relayguardroutes.ts)
+registerCommandRoutes(api); registerRelayGuardRoutes(api); registerComfortRoutes(api); registerBotCareRoutes(api); registerSecretMaskRoutes(api); startPriceRefresh(); registerChantierRoutes(api); registerWorkRoutes(api); // « Chantier » (chantierroutes.ts) ; wave 7 board, flows, automations, team memory (workroutes.ts) ; « Centre de commandement » (command.ts); « Règles de sécurité » of a linked computer (relayguardroutes.ts)
 registerSkillsLibraryRoutes(api); registerSecurityRoutes(api); registerMediaRoutes(api); // « Bibliothèque de compétences » (skillsroutes.ts) ; Lot 1 security (securityroutes.ts)
 registerOpenRouterRoutes(api); registerOpenRouterOAuthRoutes(api); registerSubscriptionConnectRoutes(api); registerExtensionRoutes(api); registerMeetingBotRoutes(api); /* wave 7 (extroutes.ts); L177 meeting bot (meetingbot/routes.ts) */ // OpenRouter, « Connecter mon compte ChatGPT / Claude »
 api.put("/account/password", async (c) => {
@@ -2353,10 +2353,10 @@ function serverModelPrices(userId: string) {
   return {
     owner: ownerId() === userId,
     unknownEstimate: { input: UNKNOWN_ESTIMATE[0], output: UNKNOWN_ESTIMATE[1], cached: UNKNOWN_ESTIMATE[2] },
-    checkedOn: PRICE_SOURCES.checkedOn,
+    checkedOn: PRICE_SOURCES.checkedOn, staleDays: staleDays(), // magpie item 6 (pricerefresh.ts): read date, too-old flag, the built-in price a refresh replaced
     models: [...models].sort().map((model) => {
       const info = priceInfo(model);
-      return { model, origin: info?.origin ?? null, source: info?.source ?? null, input: info?.prices[0] ?? null, output: info?.prices[1] ?? null, cached: info?.prices[2] ?? null, note: notes.get(model) ?? "" };
+      return { model, origin: info?.origin ?? null, source: info?.source ?? null, input: info?.prices[0] ?? null, output: info?.prices[1] ?? null, cached: info?.prices[2] ?? null, note: notes.get(model) ?? "", ...(info?.origin === "owner" ? {} : priceFreshness(model)) };
     }),
   };
 }

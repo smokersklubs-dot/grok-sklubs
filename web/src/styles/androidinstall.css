@@ -1,0 +1,52 @@
+/* « Installer Sklubot sur ton téléphone » (AndroidInstall.tsx): the web app's install, its drawn steps, and the APK folded
+   under « Fichier APK (avancé) ». App tokens only (tokens.css), light and dark; 390 px first. */
+.pwi { display: grid; gap: 10px; text-align: left; }
+.pwi > .btn-primary { min-height: 48px; }
+.pwi-meta { margin: 0; font-size: 12px; line-height: 1.45; color: var(--text-3); text-align: center; }
+.pwi-ok { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--ok-soft); color: var(--text); font-size: 14px; line-height: 1.45; }
+.pwi-ok svg { flex: none; margin-top: 2px; color: var(--ok); }
+.pwi-how { display: grid; gap: 10px; }
+.pwi-how-title { margin: 0; font-size: 14px; font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
+.pwi-pick { display: flex; flex-wrap: wrap; max-width: 100%; }
+.pwi-pick button { flex: 1 1 auto; min-height: 40px; height: auto; padding: 6px 10px; }
+.pwi-steps { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pwi-steps li { display: grid; grid-template-columns: 26px minmax(0, 1fr); grid-template-areas: "n text" "n art"; gap: 6px 10px; align-items: start; padding: 10px 12px; border-radius: var(--r-md); background: var(--surface-2); }
+.pwi-n { grid-area: n; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: var(--ink-fg); font-size: 13px; font-weight: 800; }
+.pwi-step-text { grid-area: text; font-size: 14px; line-height: 1.45; color: var(--text); overflow-wrap: anywhere; }
+
+/* The drawings: a strip of phone screen with the thing to touch outlined. */
+.pwi-art { grid-area: art; display: flex; align-items: center; gap: 6px; min-height: 34px; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); }
+.pwi-art.is-bar.is-bottom { border-bottom-width: 3px; }
+.pwi-art.is-bar.is-top { border-top-width: 3px; }
+.pwi-art-url { flex: 1; height: 10px; border-radius: 5px; background: var(--surface-3); }
+.pwi-art-key { display: grid; place-items: center; min-width: 30px; height: 26px; border-radius: 8px; border: 2px solid var(--brand); color: var(--text); font-size: 16px; line-height: 1; }
+.pwi-art.is-menu { flex-direction: column; align-items: stretch; gap: 4px; }
+.pwi-art-line { display: block; height: 8px; width: 70%; border-radius: 4px; background: var(--surface-3); }
+.pwi-art-pick { padding: 4px 8px; border-radius: 7px; border: 2px solid var(--brand); color: var(--text); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.pwi-art.is-dialog { justify-content: flex-end; }
+.pwi-art.is-dialog .pwi-art-pick { background: var(--ink); color: var(--ink-fg); border-color: var(--ink); }
+
+.pwi-what { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-2); }
+
+/* The APK, folded. */
+.pwi-apk { border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); text-align: left; }
+.pwi-apk summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px; cursor: pointer; font-size: 14px; font-weight: 700; color: var(--text); list-style: none; }
+.pwi-apk summary::-webkit-details-marker { display: none; }
+.pwi-apk summary svg { flex: none; transition: transform 0.15s ease; }
+.pwi-apk[open] summary svg { transform: rotate(90deg); }
+.pwi-apk summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-md); }
+.pwi-apk-body { display: grid; gap: 10px; padding: 0 12px 12px; font-size: 13px; line-height: 1.5; color: var(--text-2); }
+.pwi-apk-body p { margin: 0; overflow-wrap: anywhere; }
+.pwi-apk-body .btn { min-height: 44px; }
+.pwi-apk-body .pwi-apk-warn { display: flex; gap: 8px; padding: 10px 12px; border-radius: var(--r-md); background: var(--warn-soft); color: var(--text); }
+.pwi-apk-warn svg { flex: none; margin-top: 2px; color: var(--warn); }
+.pwi-play { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; font-size: 12px; color: var(--text-3); }
+.pwi-play svg { flex: none; }
+@media (prefers-reduced-motion: reduce) { .pwi-apk summary svg { transition: none; } }
+
+/* /telecharger (DownloadPage.tsx): the Android visitor's card at the top, and the Android line of the list. */
+.dlp-pick.dlp-android { display: grid; gap: 12px; max-width: 480px; margin: 26px auto 0; padding: 18px; border-radius: var(--r-xl); background: var(--surface); border: 1px solid var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); text-align: left; }
+.dlp-android-title { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; color: var(--text); }
+.dlp-pick.dlp-android .lp-cta-alt { justify-content: center; min-height: 44px; }
+.dlp-pick.dlp-android .dlp-meta { margin: 0; text-align: center; }
+.dlp-files .dlp-android { display: grid; gap: 10px; width: 100%; }

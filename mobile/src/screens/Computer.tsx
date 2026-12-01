@@ -8,19 +8,25 @@
  * The web also offers a live stream of Linux screens (noVNC over the /api/bots/:id/vnc WebSocket, RFB protocol). There
  * is no maintained React Native RFB client; the screenshot mode works for both computer kinds (linux and browser) and is
  * what the web itself falls back to, so the app uses it (1 frame per second, refreshed right after each input).
+ *
+ * With a finger (the same gestures as the web's touch layer, web/src/components/TouchScreen.tsx): a tap clicks where the
+ * finger is (a ring shows where), a pinch zooms the picture and two fingers move it, one finger moves it while zoomed and
+ * scrolls the bot's page while fitted, a double tap while watching zooms on that spot and back; « Ajuster / Taille réelle »
+ * and a full view (the bars hidden, the status bar too) in the header. The app stays upright (app.config.ts orientation).
  */
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Image } from "expo-image";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, AppState, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type GestureResponderEvent, type LayoutChangeEvent } from "react-native";
+import { StatusBar } from "expo-status-bar";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, AppState, KeyboardAvoidingView, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type LayoutChangeEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Card } from "../api/types";
 import { Character } from "../components/Character";
 import { Icon } from "../components/Icon";
 import { Button, ErrorNote } from "../components/ui";
 import { errText, useT, type Key } from "../i18n";
-import { jpegSize, normalizeAddress, toBase64, toScreenPoint } from "../lib/screen";
+import { FIT, clampView, jpegSize, maxZoom, normalizeAddress, realView, toBase64, toZoomedPoint, zoomAt, type View as ZoomView } from "../lib/screen";
 import { useStore } from "../state/store";
 import { radius, useTheme } from "../theme";
 import type { RootStack } from "./types";
@@ -78,6 +84,11 @@ export function ComputerScreen() {
   const [linux, setLinux] = useState(false);
   const [waking, setWaking] = useState(false);
   const { frame, status, refresh } = useScreenshot(botId, 1000);
+  const [view, setView] = useState<ZoomView>(FIT);
+  const [full, setFull] = useState(false);
+  const [ring, setRing] = useState<{ x: number; y: number; key: number } | null>(null);
+  const stageRef = useRef<React.ComponentRef<typeof View>>(null);
+  const stagePage = useRef({ x: 0, y: 0 });
   const chain = useRef<Promise<void>>(Promise.resolve());
   const refreshTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const controlling = useRef(false);
@@ -120,12 +131,87 @@ export function ComputerScreen() {
       .then(() => useStore.getState().call("POST", `/bots/${enc(botId)}/screen/input`, input))
       .then(() => { setError(null); clearTimeout(refreshTimer.current); refreshTimer.current = setTimeout(refresh, 250); }, (e: unknown) => setError(errText(e)));
   }, [botId, refresh]);
+  const sendRef = useRef(send);
+  sendRef.current = send;
 
-  const onTap = (e: GestureResponderEvent) => {
-    if (!control || !frame) return;
-    const p = toScreenPoint(e.nativeEvent.locationX, e.nativeEvent.locationY, box.w, box.h, frame.w, frame.h);
-    if (p) send({ type: "click", ...p });
+  // Gestures on the screen (PanResponder, https://reactnative.dev/docs/panresponder): the latest values through a ref, so
+  // the responder is made once.
+  const live = useRef({ control, frame, box, view });
+  live.current = { control, frame, box, view };
+  const clamp = (v: ZoomView) => {
+    const { frame: f, box: b } = live.current;
+    return f ? clampView(v, b.w, b.h, f.w, f.h, maxZoom(b.w, b.h, f.w, f.h)) : FIT;
   };
+  const ringTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(ringTimer.current), []);
+  const responder = useMemo(() => {
+    const g = { x: 0, y: 0, t0: 0, moved: false, two: false, lastDx: 0, lastDy: 0, d: 0, mx: 0, my: 0, scroll: 0, lastTap: { x: -99, y: -99, t: 0 } };
+    let scrollTimer: ReturnType<typeof setTimeout> | undefined;
+    const local = (t: { pageX: number; pageY: number }) => ({ x: t.pageX - stagePage.current.x, y: t.pageY - stagePage.current.y });
+    const flushScroll = () => {
+      scrollTimer = undefined;
+      const { frame: f, box: b, view: v } = live.current;
+      const dy = Math.round(g.scroll);
+      g.scroll = 0;
+      const p = f ? toZoomedPoint(g.x, g.y, v, b.w, b.h, f.w, f.h) : null;
+      if (dy && p) sendRef.current({ type: "scroll", x: p.x, y: p.y, dy });
+    };
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: (e) => {
+        const p = local(e.nativeEvent);
+        Object.assign(g, { x: p.x, y: p.y, t0: Date.now(), moved: false, two: false, lastDx: 0, lastDy: 0, d: 0 });
+      },
+      onPanResponderMove: (e, gs) => {
+        const ts = e.nativeEvent.touches;
+        if (ts.length >= 2) {
+          const a = local(ts[0]), b = local(ts[1]);
+          const d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+          if (g.d > 0) {
+            const k = d / g.d, px = mx - g.mx, py = my - g.my;
+            setView((v) => { const z = zoomAt(v, k, mx, my); return clamp({ ...z, tx: z.tx + px, ty: z.ty + py }); });
+          }
+          Object.assign(g, { d, mx, my, two: true, moved: true });
+          return;
+        }
+        g.d = 0;
+        if (g.two) return; // a finger left over after a pinch
+        if (!g.moved && Math.hypot(gs.dx, gs.dy) < 10) return;
+        g.moved = true;
+        const ddx = gs.dx - g.lastDx, ddy = gs.dy - g.lastDy;
+        g.lastDx = gs.dx; g.lastDy = gs.dy;
+        if (live.current.view.z > 1.05) setView((v) => clamp({ ...v, tx: v.tx + ddx, ty: v.ty + ddy }));
+        else if (live.current.control) {
+          g.scroll += -ddy * 2.5; // the page follows the finger
+          if (!scrollTimer) scrollTimer = setTimeout(flushScroll, 150);
+        }
+      },
+      onPanResponderRelease: () => {
+        if (scrollTimer) { clearTimeout(scrollTimer); flushScroll(); }
+        if (g.moved || g.two || Date.now() - g.t0 > 600) return;
+        const { control: ctrl, frame: f, box: b, view: v } = live.current;
+        const now = Date.now();
+        const double = now - g.lastTap.t < 320 && Math.hypot(g.x - g.lastTap.x, g.y - g.lastTap.y) < 36;
+        g.lastTap = double ? { x: -99, y: -99, t: 0 } : { x: g.x, y: g.y, t: now };
+        if (!f) return;
+        if (!ctrl) {
+          if (!double) return;
+          if (v.z > 1.05) { setView(FIT); return; }
+          setView(clamp(zoomAt(FIT, 2.5, g.x, g.y)));
+          return;
+        }
+        const p = toZoomedPoint(g.x, g.y, v, b.w, b.h, f.w, f.h);
+        if (!p) return;
+        sendRef.current({ type: "click", ...p });
+        clearTimeout(ringTimer.current);
+        setRing({ x: g.x, y: g.y, key: now });
+        ringTimer.current = setTimeout(() => setRing(null), 700);
+      },
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const scroll = (dy: number) => { if (frame) send({ type: "scroll", x: Math.round(frame.w / 2), y: Math.round(frame.h / 2), dy }); };
   const leave = () => { setControl(false); handBack(); };
   const finish = async () => {
@@ -148,7 +234,8 @@ export function ComputerScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: "#0e0f11" }}>
-      <View style={[styles.bar, { paddingTop: insets.top + 6, backgroundColor: c.surface, borderColor: c.border }]}>
+      {full ? <StatusBar hidden /> : null}
+      {full ? null : <View style={[styles.bar, { paddingTop: insets.top + 6, backgroundColor: c.surface, borderColor: c.border }]}>
         <Pressable accessibilityRole="button" accessibilityLabel={t("common.back")} onPress={() => nav.goBack()} hitSlop={8} style={styles.barBtn}><Icon name="back" size={24} color={c.text} /></Pressable>
         <Character bot={bot} size={30} />
         <View style={{ flex: 1 }}>
@@ -156,17 +243,18 @@ export function ComputerScreen() {
           <Text numberOfLines={1} style={{ color: control && status === "ok" ? c.danger : c.text3, fontSize: 13 }}>{statusText}</Text>
         </View>
         {control ? <Button small variant="ghost" label={t("viewer.handBack")} onPress={leave} /> : <Button small variant="primary" icon="cursor" label={t("viewer.take")} onPress={() => setControl(true)} />}
-      </View>
-      {control || takeover ? (
+      </View>}
+      {!full && (control || takeover) ? (
         <View style={[styles.banner, { backgroundColor: takeover ? c.warnSoft : c.dangerSoft }]}>
           <Icon name="hand" size={15} color={takeover ? c.warn : c.danger} />
           <Text style={{ color: takeover ? c.warn : c.danger, fontSize: 13, flex: 1 }}>{takeover ? t("takeover.bar", { name: bot.name }) : t("viewer.controlHint")}</Text>
         </View>
       ) : null}
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-        <Pressable accessibilityRole="image" accessibilityLabel={t("viewer.screenAlt", { name: bot.name })} disabled={!control} onPress={onTap} onLayout={(e: LayoutChangeEvent) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })} style={styles.stage}>
+        <View ref={stageRef} accessibilityRole="image" accessibilityLabel={t("viewer.screenAlt", { name: bot.name })} {...(frame ? responder.panHandlers : {})}
+          onLayout={(e: LayoutChangeEvent) => { setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height }); stageRef.current?.measureInWindow((x: number, y: number) => { stagePage.current = { x, y }; }); }} style={[styles.stage, { overflow: "hidden" }]}>
           {frame ? (
-            <Image source={{ uri: frame.uri }} style={StyleSheet.absoluteFill} contentFit="contain" transition={0} cachePolicy="none" />
+            <Image source={{ uri: frame.uri }} style={[StyleSheet.absoluteFill, { transformOrigin: "0 0", transform: [{ translateX: view.tx }, { translateY: view.ty }, { scale: view.z }] }]} contentFit="contain" transition={0} cachePolicy="none" />
           ) : status === "none" ? (
             <View style={styles.empty}>
               <Icon name="monitor" size={40} color="#9aa0a8" />
@@ -182,8 +270,24 @@ export function ComputerScreen() {
               <Button variant="ghost" label={t("viewer.retry")} onPress={refresh} color="#fff" />
             </View>
           ) : <ActivityIndicator color="#fff" />}
-        </Pressable>
-        <View style={[styles.foot, { backgroundColor: c.surface, borderColor: c.border, paddingBottom: insets.bottom + 8 }]}>
+          {ring ? <View key={ring.key} pointerEvents="none" style={[styles.ring, { left: ring.x - 16, top: ring.y - 16 }]} /> : null}
+          {frame ? (
+            <View style={[styles.zoomBar, { top: full ? insets.top + 8 : 8 }]}>
+              <Pressable accessibilityRole="button" accessibilityLabel={t(view.z > 1.05 ? "viewer.fit" : "viewer.real")} onPress={() => setView(view.z > 1.05 ? FIT : frame ? realView(box.w, box.h, frame.w, frame.h) : FIT)} style={styles.zoomBtn}>
+                <Text style={styles.zoomText}>{t(view.z > 1.05 ? "viewer.fit" : "viewer.real")}</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel={t(full ? "viewer.exitFull" : "viewer.full")} onPress={() => { setFull((f) => !f); setView(FIT); }} style={styles.zoomBtn}>
+                <Text style={styles.zoomText}>{t(full ? "viewer.exitFull" : "viewer.full")}</Text>
+              </Pressable>
+              {full && control ? (
+                <Pressable accessibilityRole="button" accessibilityLabel={t("viewer.handBack")} onPress={() => { setFull(false); leave(); }} style={[styles.zoomBtn, { backgroundColor: c.brand }]}>
+                  <Text style={[styles.zoomText, { color: "#fff" }]}>{t("viewer.handBack")}</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+        {full ? null : <View style={[styles.foot, { backgroundColor: c.surface, borderColor: c.border, paddingBottom: insets.bottom + 8 }]}>
           <ErrorNote>{error}</ErrorNote>
           {control ? (
             <>
@@ -208,7 +312,7 @@ export function ComputerScreen() {
             </>
           ) : <Text style={{ color: c.text3, fontSize: 13 }}>{t("viewer.watchingHint", { name: bot.name })}</Text>}
           {takeover ? <Button variant="accent" icon="check" label={t("takeover.done")} onPress={() => void finish()} /> : null}
-        </View>
+        </View>}
       </KeyboardAvoidingView>
     </View>
   );
@@ -225,5 +329,9 @@ const styles = StyleSheet.create({
   foot: { gap: 8, padding: 10, borderTopWidth: StyleSheet.hairlineWidth },
   rowLine: { flexDirection: "row", gap: 8, alignItems: "center" },
   input: { flex: 1, minHeight: 40, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: 12, fontSize: 15 },
+  ring: { position: "absolute", width: 32, height: 32, borderRadius: 16, borderWidth: 3, borderColor: "#5b8def", backgroundColor: "rgba(91,141,239,0.25)" },
+  zoomBar: { position: "absolute", right: 8, flexDirection: "row", gap: 8 },
+  zoomBtn: { minHeight: 44, minWidth: 44, paddingHorizontal: 12, borderRadius: 22, backgroundColor: "rgba(15,18,24,0.82)", alignItems: "center", justifyContent: "center" },
+  zoomText: { color: "#f2f4f7", fontSize: 13, fontWeight: "600" },
   key: { minWidth: 44, height: 36, borderWidth: 1, borderRadius: radius.sm, alignItems: "center", justifyContent: "center", paddingHorizontal: 10, flexDirection: "row" },
 });

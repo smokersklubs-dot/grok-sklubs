@@ -2680,4 +2680,10 @@ export const zh: Record<string, string> = {
   "the account's computer is busy": "账户的电脑正忙",
   "One of your computers was lent to a customer who needed it: it was idle, so it went to sleep (its files are kept). It wakes again by itself when you need it.": "你的一台电脑借给了一位需要它的客户：它当时空闲，所以进入了休眠（文件都保留着）。你需要时它会自动重新唤醒。",
   "All the computers of this server are busy right now, so mine could not start. Nothing was stopped and nothing is lost. One of them will be lent to me as soon as its current task ends: I will go on by myself then. You can also press Continue later.": "这台服务器的所有电脑现在都在忙，所以我的电脑没能启动。没有停止任何东西，也没有丢失任何东西。其中一台在完成当前任务后会借给我：到时我会自动继续。你也可以稍后按「继续」。",
+  "This message was not sent to the model: it contains a secret you chose to block ({kinds}). Nothing left the server. Remove it, or change the rule in Settings → Secret masking.": "这条消息没有发送给模型：其中含有你选择阻止的密钥（{kinds}）。没有任何内容离开服务器。请删除它，或在 设置 → 密钥遮盖 中修改规则。",
+  "The secret-masking step failed, so nothing was sent to the model (fail closed). Try again; if it keeps failing, tell the owner of this server.": "密钥遮盖步骤失败，因此没有向模型发送任何内容（失败即关闭）。请重试；如果仍然失败，请告诉此服务器的所有者。",
+  "That rule does not exist.": "该规则不存在。",
+  "A vault value is always masked.": "保险库中的值总是会被遮盖。",
+  "Type a text to try (at most 20,000 characters).": "输入一段要试的文字（最多 20,000 个字符）。",
+  "Unknown rule.": "未知规则。",
 };

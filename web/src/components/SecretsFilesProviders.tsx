@@ -9,7 +9,7 @@ import type { ApiProvider, ApiProviderModel, Card, FileChange } from "../types";
 import { OpenRouterCard } from "./AiAccounts";
 import { Icon } from "./Icon";
 import { ErrorNote, IconButton, Loading } from "./ui";
-import { ProviderKeysBlock } from "./OpenAccess";
+import { ProviderKeysBlock } from "./OpenAccess"; import { PresetHints, PresetTiles, type PresetInfo, type Presets } from "./ProviderPresets";
 
 /* ---------- A secret pasted in a message: masked, then saved to the vault or forgotten ---------- */
 
@@ -177,13 +177,12 @@ export function FilesCardView({ card, botId, seq }: { card: FilesCard; botId: st
 
 /* ---------- Settings → Models: the user's own API providers (DeepSeek preset) ---------- */
 
-interface Presets { deepseek: { name: string; baseUrl: string; images: boolean; models: ApiProviderModel[] } }
 interface Draft { id: string | null; name: string; baseUrl: string; key: string; hasKey: boolean; models: ApiProviderModel[]; images: boolean; preset: string }
 
 const blankModel = (id = ""): ApiProviderModel => ({ id, contextWindow: null, input: null, output: null, cached: null });
 const num = (v: string): number | null => (v.trim() === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 
-function ProviderForm({ start, onDone, onCancel }: { start: Draft; onDone: () => void; onCancel: () => void }) {
+function ProviderForm({ start, preset, onDone, onCancel }: { start: Draft; preset?: PresetInfo; onDone: () => void; onCancel: () => void }) {
   const t = useT();
   const [d, setD] = useState<Draft>(start);
   const [busy, setBusy] = useState<string | null>(null);
@@ -225,6 +224,7 @@ function ProviderForm({ start, onDone, onCancel }: { start: Draft; onDone: () =>
           <input className="input" value={d.baseUrl} onChange={(e) => set({ baseUrl: e.target.value })} placeholder="https://api.example.com/v1" spellCheck={false} autoCapitalize="off" required />
         </label>
       </div>
+      <PresetHints p={preset} />{/* magpie item 2: « Créer une clé », model names, source (ProviderPresets.tsx) */}
       <label className="field">
         <span className="field-label">{t("providers.key")}</span>
         <input className="input" type="password" value={d.key} onChange={(e) => set({ key: e.target.value })} placeholder={d.hasKey ? t("providers.keySaved") : t("providers.keyPlaceholder")}
@@ -318,7 +318,7 @@ export function ApiProvidersSection({ onChanged }: { onChanged: () => void }) {
         </div>
       )}
       {editing ? (
-        <ProviderForm start={editing} onDone={done} onCancel={() => setEditing(null)} />
+        <ProviderForm start={editing} preset={editing.preset ? state.presets[editing.preset] : undefined} onDone={done} onCancel={() => setEditing(null)} />
       ) : (
         <div className="provider-actions">
           {!orOpen && !state.providers.some((p) => p.preset === "openrouter") && (
@@ -334,14 +334,17 @@ export function ApiProvidersSection({ onChanged }: { onChanged: () => void }) {
           </button>
         </div>
       )}
+      {!editing && <PresetTiles presets={state.presets} taken={new Set(listed.map((p) => p.preset ?? ""))} onPick={(p) => setEditing({ id: null, name: p.name, baseUrl: p.baseUrl, key: "", hasKey: false, models: p.models.length ? p.models : [blankModel()], images: p.images, preset: p.preset })} />}
     </>
   );
 }
 
 /* ---------- Prices of the server's own models (SK-P0-06): built-in from official pages, set by the owner, or unknown ---------- */
 
-interface ServerModelPrice { model: string; origin: "owner" | "builtin" | "user" | null; source: string | null; input: number | null; output: number | null; cached: number | null; note: string }
-interface ServerPrices { owner: boolean; unknownEstimate: { input: number; output: number; cached: number }; checkedOn: string; models: ServerModelPrice[] }
+interface ServerModelPrice { model: string; origin: "owner" | "live" | "builtin" | "user" | null; source: string | null; input: number | null; output: number | null; cached: number | null; note: string;
+  /** Magpie item 6 (pricerefresh.ts): when the price was read, whether that is older than staleDays, the built-in price a refresh replaced. */
+  checkedOn?: string | null; stale?: boolean; changedFrom?: [number, number, number] | null }
+interface ServerPrices { owner: boolean; unknownEstimate: { input: number; output: number; cached: number }; checkedOn: string; staleDays?: number; models: ServerModelPrice[] }
 
 function PriceRow({ m, owner, onSaved }: { m: ServerModelPrice; owner: boolean; onSaved: (p: ServerPrices) => void }) {
   const t = useT();
@@ -358,12 +361,14 @@ function PriceRow({ m, owner, onSaved }: { m: ServerModelPrice; owner: boolean; 
       onSaved(await api<ServerPrices>("PUT", `/model-prices/${enc(m.model)}`, body));
     } catch (e) { setError(errText(e)); } finally { setBusy(false); }
   };
-  const status = m.origin === "builtin" ? t("prices.builtin") : m.origin === "owner" ? t("prices.owner") : t("prices.unknown");
+  const status = m.origin === "live" ? t("prices.live") : m.origin === "builtin" ? t("prices.builtin") : m.origin === "owner" ? t("prices.owner") : t("prices.unknown");
+  const read = m.checkedOn ? ` · ${t("prices.checked", { date: m.checkedOn })}` : "";
   return (
     <>
       <div className="provider-model">
         <span className="provider-model-name" title={m.source ?? undefined}>
-          {m.model} <span className={`muted small ${m.origin === null ? "is-warn" : ""}`}>· {status}</span>
+          {m.model} <span className={`muted small ${m.origin === null || m.stale ? "is-warn" : ""}`}>· {status}{read}{m.stale ? ` · ${t("prices.stale")}` : ""}</span>
+          {m.changedFrom && <span className="muted small is-warn"> · {t("prices.changed", { input: m.changedFrom[0], output: m.changedFrom[1] })}</span>}
         </span>
         {(["input", "output", "cached"] as const).map((k) => owner ? (
           <input key={k} className="input input-small" inputMode="decimal" value={d[k]} onChange={(e) => setD({ ...d, [k]: e.target.value })} aria-label={`${m.model} — ${t(`providers.${k}`)}`} placeholder={m.origin === null ? "?" : ""} />

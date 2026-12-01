@@ -56,13 +56,15 @@ export function freeModelIds(): string[] {
   const kept = [...new Set(raw.filter((id) => id === FREE_ROUTER || ID.test(id)))];
   return kept.length ? kept : [FREE_ROUTER];
 }
-const isFreeId = (id: string) => id === FREE_ROUTER || ID.test(id);
+export const isFreeId = (id: string) => id === FREE_ROUTER || ID.test(id);
 
 // ── Which free ":free" models can use tools (the live catalog) ───────────────────────────────────────────────────
 let toolFree: Set<string> | null = null;
+/** The ":free" models the catalog shows reading images (`architecture.input_modalities` has "image", openrouter.ts). */
+let visionFree: Set<string> | null = null;
 let toolFreeAt = 0;
 export async function refreshFreeToolModels(): Promise<void> {
-  try { const cat = await openRouterCatalog(); toolFree = new Set(cat.models.filter((m) => m.free && ID.test(m.id)).map((m) => m.id)); toolFreeAt = Date.now(); }
+  try { const cat = await openRouterCatalog(); toolFree = new Set(cat.models.filter((m) => m.free && ID.test(m.id)).map((m) => m.id)); visionFree = new Set(cat.models.filter((m) => m.free && m.images && ID.test(m.id)).map((m) => m.id)); toolFreeAt = Date.now(); }
   catch { /* not reachable: tool turns use the router meanwhile */ }
 }
 const toolCapable = (id: string) => id === FREE_ROUTER || !!toolFree?.has(id);
@@ -158,6 +160,11 @@ class FreeProvider implements LlmProvider {
   }
   get models() { return freeModelIds(); }
   available() { return !!(this.own ? ownKey(this.userId) : serverKey()); }
+  /**
+   * A listed ":free" model reads images only when the catalog says so (unknown: no), so a text-only one gets each picture
+   * read for it (llm/imagetext.ts) instead of an error. The router itself picks a model for the request's needs.
+   */
+  readsImages(model: string) { if (model === FREE_ROUTER) return true; if (!visionFree) void refreshFreeToolModels(); return !!visionFree?.has(model); }
   private probe(model: string) { return probeFree(this.userId, this.own, model); }
   async runTurn(req: TurnRequest): Promise<TurnResult> {
     if (hostedMode() && suspended(this.userId)) throw new HostedStopError("suspended", this.userId);
@@ -167,7 +174,7 @@ class FreeProvider implements LlmProvider {
     const call: TurnRequest = { ...req, model, onText: (d) => { started = true; req.onText?.(d); }, onToolStart: (id, name) => { started = true; req.onToolStart?.(id, name); } };
     for (let attempt = 0; ; attempt++) {
       if (!this.own) await takeShared(this.userId);
-      try { const res = await this.inner.runTurn(call); return { ...res, usage: { ...res.usage, costUsd: res.usage.costUsd ?? 0 } }; } // free: 0 $ even when not reported
+      try { const res = await this.inner.runTurn(call); return { ...res, usage: { ...res.usage, costUsd: res.usage.costUsd ?? 0, key: this.own ? "@own-openrouter" : "@server-free" } }; } // free: 0 $ even when not reported
       catch (err) {
         if (!(err instanceof ProviderError) || err.status !== 429 || req.signal?.aborted) throw err;
         if (started || attempt >= retries()) { if (!this.own) pool.checkedAt = 0; throw new FreeQuotaError(this.userId, this.own); }

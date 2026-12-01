@@ -877,6 +877,8 @@ export function hideForAWhile(userId: string, value: string, ms = 30 * 60_000) {
   list.push({ value, until: now() + ms });
   transient.set(userId, list);
 }
+/** Vault values and short-lived secrets of this user, longest first: what the last-moment masking hides (secretmask.ts). */
+export const hiddenValuesOf = (userId: string): string[] => [...secretsOf(userId), ...(transient.get(userId) ?? []).filter((e) => e.until > now()).map((e) => e.value)].sort((a, b) => b.length - a.length);
 export function redactSecrets(userId: string, text: string): string {
   if (!text) return text;
   let out = text;

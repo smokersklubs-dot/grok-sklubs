@@ -27,7 +27,7 @@
 
 /* ── Hero ── */
 .lp-hero { position: relative; isolation: isolate; display: grid; gap: 36px; max-width: 1200px; margin: 0 auto; padding: 36px 16px 56px; }
-.lp-hero-bg { position: absolute; z-index: -1; inset: -80px -40vw 0; pointer-events: none; overflow: hidden; }
+.lp-hero-bg { position: absolute; z-index: -1; inset: -80px calc(50% - 50vw) 0; /* exactly the screen width: wider was clipped by .lp anyway, and check:responsive measures it */ pointer-events: none; overflow: hidden; }
 .lp-hero-bg::before, .lp-hero-bg::after { content: ""; position: absolute; border-radius: 50%; filter: blur(60px); }
 .lp-hero-bg::before { width: 620px; height: 520px; left: calc(50% - 520px); top: 20px; background: color-mix(in srgb, var(--brand) 26%, transparent); animation: lp-drift 18s ease-in-out infinite alternate; }
 .lp-hero-bg::after { width: 560px; height: 480px; left: calc(50% - 40px); top: 120px; background: color-mix(in srgb, var(--info) 20%, transparent); animation: lp-drift 22s ease-in-out -6s infinite alternate-reverse; }

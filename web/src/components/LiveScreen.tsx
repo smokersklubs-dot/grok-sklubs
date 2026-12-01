@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import RFBExport from "@novnc/novnc/lib/rfb.js";
 import type { ScreenClient } from "../lib/reconnect";
 
@@ -8,8 +8,30 @@ const RFB: typeof RFBExport = (RFBExport as unknown as { default?: typeof RFBExp
 /**
  * A bot's Linux screen, streamed live (remote-screen protocol over a WebSocket). In watch mode the
  * server only opens a view-only stream, so nothing typed or clicked here can reach the computer.
+ *
+ * A tab left in the background for PAUSE_MS closes the stream (no frames are downloaded for nobody) and opens it again
+ * when the tab comes back (Page Visibility API, https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API);
+ * that pause is quiet: it is not reported as a dropped stream.
  */
-export function LiveScreen({ botId, control, label, onConnect, onClose, onClient, onAuthRefused }: {
+const PAUSE_MS = 5000;
+
+/** True once the page has been hidden for `ms` (false again as soon as it shows). */
+function useHiddenFor(ms: number): boolean {
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    let timer: number | undefined;
+    const on = () => {
+      window.clearTimeout(timer);
+      if (document.visibilityState === "hidden") timer = window.setTimeout(() => setHidden(true), ms);
+      else setHidden(false);
+    };
+    document.addEventListener("visibilitychange", on);
+    return () => { window.clearTimeout(timer); document.removeEventListener("visibilitychange", on); };
+  }, [ms]);
+  return hidden;
+}
+
+export function LiveScreen({ botId, control, label, onConnect, onClose, onClient, onAuthRefused, channel }: {
   botId: string;
   control: boolean;
   label: string;
@@ -19,18 +41,22 @@ export function LiveScreen({ botId, control, label, onConnect, onClose, onClient
   onClient?: (client: ScreenClient | null) => void;
   /** The screen's password was refused (noVNC docs/API.md: « securityfailure », « credentialsrequired »): lib/screenproblem.ts. */
   onAuthRefused?: () => void;
+  /** Development only (the gallery's fake screen, dev/fakeVnc.ts): a raw channel instead of the server's WebSocket. */
+  channel?: () => object;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const handlers = useRef({ onConnect, onClose, onClient, onAuthRefused });
   handlers.current = { onConnect, onClose, onClient, onAuthRefused };
+  const makeChannel = useRef(channel);
+  const paused = useHiddenFor(PAUSE_MS);
 
   useEffect(() => {
-    if (!box.current) return;
+    if (!box.current || paused) return;
     const scheme = location.protocol === "https:" ? "wss" : "ws";
     const url = `${scheme}://${location.host}/api/bots/${encodeURIComponent(botId)}/vnc?mode=${control ? "control" : "watch"}`;
     let rfb: RFBExport;
     try {
-      rfb = new RFB(box.current, url, { wsProtocols: ["binary"], shared: true });
+      rfb = new RFB(box.current, makeChannel.current?.() ?? url, { wsProtocols: ["binary"], shared: true });
     } catch (err) {
       console.error("live screen", err);
       handlers.current.onClose?.();
@@ -44,9 +70,13 @@ export function LiveScreen({ botId, control, label, onConnect, onClose, onClient
     rfb.addEventListener("connect", () => { handlers.current.onClient?.(rfb); handlers.current.onConnect?.(); if (control) rfb.focus(); });
     rfb.addEventListener("securityfailure", () => handlers.current.onAuthRefused?.());
     rfb.addEventListener("credentialsrequired", () => { handlers.current.onAuthRefused?.(); try { rfb.disconnect(); } catch { /* closed */ } });
-    rfb.addEventListener("disconnect", () => { handlers.current.onClient?.(null); handlers.current.onClose?.(); });
-    return () => { handlers.current.onClient?.(null); try { rfb.disconnect(); } catch { /* already closed */ } };
-  }, [botId, control]);
+    // A stream this effect closes itself (the view closed, watch ↔ control, the background pause) is not a drop: noVNC
+    // reports its "disconnect" later, when the parent already waits for the next stream, which would then count as one
+    // that never opened and fall back to screenshots (seen when taking control from watching, touch-screen.test.mjs).
+    let quiet = false;
+    rfb.addEventListener("disconnect", () => { if (quiet) return; handlers.current.onClient?.(null); handlers.current.onClose?.(); });
+    return () => { quiet = true; handlers.current.onClient?.(null); try { rfb.disconnect(); } catch { /* already closed */ } };
+  }, [botId, control, paused]);
 
   return <div className={`live-screen ${control ? "is-control" : ""}`} ref={box} role="img" aria-label={label} />;
 }

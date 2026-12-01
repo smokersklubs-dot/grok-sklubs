@@ -491,7 +491,7 @@ export function operatorBlock(userId: string, extraUsd = 0): "budget" | "suspend
 // ── Model providers: who pays, and the gate ──────────────────────────────────────────────────────────────────────
 const providerOwner = (id: string) => q.get<{ user_id: string }>("SELECT user_id FROM user_providers WHERE id = ?", id)?.user_id ?? null;
 /** A provider the operator pays for, as seen by `userId`: the server's own, or someone else's provider lent to hosted accounts. */
-export const operatorPaid = (userId: string, providerId: string) => providerId !== FREE_ID && (!providerId.startsWith("up-") || providerOwner(providerId) !== userId); // FREE_ID: free models only, never billed (freemodels.ts)
+export const operatorPaid = (userId: string, providerId: string) => providerId !== FREE_ID && providerId !== "group" && (!providerId.startsWith("up-") || providerOwner(providerId) !== userId); // FREE_ID: free models only, never billed (freemodels.ts); "group": a model group, whose members are metered one by one (modelgroups.ts)
 
 setProviderGate({
   allowed: (userId) => operatorKeysAllowed(userId),

@@ -25,7 +25,7 @@ et Android plus stricte (`a78dd62`).
 [../DEPLOIEMENT.md](../DEPLOIEMENT.md), [../SAUVEGARDE.md](../SAUVEGARDE.md)) : comptes, bots et mémoire,
 conversation, voix, travail des agents (ordinateurs, outils, approbations, routines, plafonds), fichiers et artefacts
 (dont React), applications connectées, offres et paiements, distribution (web, web mobile, Android, iOS, bureau
-Electron, Relais), exploitation. Les 85 lignes de [RECETTE.md](RECETTE.md#matrice) le couvrent.
+Electron, Relais), exploitation. Les 87 lignes de [RECETTE.md](RECETTE.md#matrice) le couvrent.
 
 **Objectif de lancement : 20 personnes en même temps**, sur un seul serveur (décision du propriétaire).
 
@@ -78,6 +78,40 @@ Chaque blocage : l'action exacte, puis le contrôle qui prouve qu'il est levé.
 | B-09 | `main` non protégée et CI rouge | Settings → Branches → règle sur `main` (PR obligatoire, contrôles `server`, `web-browser`, `mobile`, `emulator` obligatoires) ([../DEPLOIEMENT.md](../DEPLOIEMENT.md#protection-de-la-branche-main-action-du-propriétaire)) | `gh api repos/smokersklubs-dot/grok-sklubs/branches/main/protection` ne dit plus « Branch not protected » ; CI de `main` verte |
 | B-10 | Ouverture au public pas prête | SMTP réel, clés Turnstile, CGU / mentions / confidentialité relues par un professionnel ([../OUVERTURE-PUBLIQUE.md](../OUVERTURE-PUBLIQUE.md#à-vérifier-avant-douvrir)) | la liste « À vérifier avant d'ouvrir » est entièrement cochée, avec la date |
 | B-11 | Applis de bureau non signées | Certificats de signature (Windows : Authenticode ; macOS : Developer ID + notarisation) | une installation neuve ne montre plus l'avertissement SmartScreen / Gatekeeper |
+| B-12 | L'APK Android est bloqué sur les téléphones Samsung (Bloqueur automatique, puis Google Play Protect), vu le 30/11/2026 ([RECETTE.md](RECETTE.md#distribution) DIS-10) | **Publier sur Google Play** : étapes ci-dessous | l'appli `fr.sklubot.app` s'installe depuis Google Play sur le Samsung du propriétaire, sans aucun avertissement ; puis `/telecharger` peut remplacer « Bientôt sur Google Play » par le lien de la fiche |
+
+## Publier sur Google Play (action du propriétaire)
+
+Pourquoi : l'APK installé depuis un fichier est bloqué sur Samsung (B-12). La variante **store** (`fr.sklubot.app`, sans
+relais téléphone ni service d'accessibilité, [../../mobile/README.md](../../mobile/README.md)) est faite pour Google Play.
+En attendant, les pages proposent d'abord l'appli web (DIS-11). Ce qui existe déjà : le job `release` de
+[`.github/workflows/android.yml`](../../.github/workflows/android.yml) construit l'APK « complet » **et** l'AAB « store »
+signés (artefact `android-release`) ; la fiche (textes en 7 langues, captures, sécurité des données) est prête dans
+[../../mobile/STORE.md](../../mobile/STORE.md) et `mobile/store/`.
+
+1. **Compte développeur Google Play** (25 $, une fois) : <https://play.google.com/console/signup>. Google vérifie ton
+   identité (quelques jours). Un compte **personnel** récent doit faire un **test fermé avec au moins 12 testeurs pendant
+   14 jours** avant de publier pour tout le monde ([../BOUTIQUES.md](../BOUTIQUES.md#ce-quil-te-faut-à-créer-une-seule-fois)).
+2. **Les 4 secrets de signature** dans GitHub (Settings → Secrets and variables → Actions), avec la clé **existante**
+   `sklubot-release.jks` : `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
+   `ANDROID_KEY_PASSWORD` — commandes exactes dans
+   [../DEPLOIEMENT.md](../DEPLOIEMENT.md#publier-lappli-android-depuis-github-action-du-propriétaire) (lève aussi B-04).
+3. **Construire** : Actions → android → Run workflow → cocher « release » (ou pousser un tag `android-vX.Y.Z` égal à
+   `VERSION` de `mobile/app.config.ts`). Le job échoue en nommant les secrets manquants s'il en manque un.
+   Télécharger l'artefact `android-release` : `sklubot-store.aab`, `SHA256SUMS.txt`, `apksigner.txt`.
+4. **Créer l'appli dans la Play Console** : nom du paquet `fr.sklubot.app` ; accepter **Play App Signing** (Google
+   garde la clé de diffusion, ta clé devient la clé d'importation).
+5. **Remplir la fiche et le contenu de l'appli** en copiant [../../mobile/STORE.md](../../mobile/STORE.md) et
+   `mobile/store/listing.json` (confidentialité `https://sklubot.sklubs.fr/confidentialite`, compte de démonstration pour
+   l'examen, classification, public 18+, sécurité des données, service de premier plan « micro ») : pas à pas dans
+   [../BOUTIQUES.md](../BOUTIQUES.md#google-play-console).
+6. **Tests → Test fermé** : envoyer `sklubot-store.aab`, inviter 12 testeurs, attendre 14 jours (compte personnel
+   récent) ; puis **Production → Créer une version → Envoyer pour examen**.
+7. **Après la mise en ligne** : remplacer « Bientôt sur Google Play » (clé `ai.play`, `web/src/i18n/*.ts`) par le lien
+   de la fiche, et repasser DIS-10 / D-24 de [RECETTE.md](RECETTE.md#distribution).
+
+Contrôle : sur le Samsung du propriétaire, l'appli s'installe depuis Google Play sans « Bloqueur automatique » ni Play
+Protect, se connecte à `https://sklubot.sklubs.fr` et discute avec un bot.
 
 ## Travaux en cours (30/11/2026)
 
