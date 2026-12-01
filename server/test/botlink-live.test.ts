@@ -86,7 +86,8 @@ test("Part B: bots of one account share one computer, each with its own library 
   assert.notEqual(containerName(c.id), containerName(a.id));
   assert.equal(await sh(c.id, u2.id, "cat ~/.shared-proof 2>/dev/null || echo none"), "none");
   // The shared computer's socket answers its own bots, not the other account's.
-  const code = (url: string) => sh(a.id, u1.id, `curl -s -o /dev/null -w '%{http_code}' -X POST -m 5 ${url}`);
+  // As in part A: the forwarder may need a moment (000 = not listening yet), so retry a few times.
+  const code = (url: string) => sh(a.id, u1.id, `for i in 1 2 3 4 5 6 7 8 9 10; do o=$(curl -s -o /dev/null -w '%{http_code}' -X POST -m 5 ${url}) && [ "$o" != 000 ] && break; sleep 0.5; done; echo $o`);
   assert.equal(await code(`http://127.0.0.1:39100/mcp/${b.id}`), "401");
   assert.equal(await code(`http://127.0.0.1:39100/mcp/${c.id}`), "404");
 });
@@ -97,7 +98,8 @@ test("H2: computers cannot reach each other on the bots' network", { skip }, asy
   assert.match(other, /^\d+\.\d+\.\d+\.\d+$/);
   // A web server in one computer: unreachable from another one, while the computer itself reaches it.
   await sh(c.id, u2.id, "(setsid python3 -m http.server 8099 --bind 0.0.0.0 >/dev/null 2>&1 &) ; sleep 1; echo started");
-  assert.equal(await sh(c.id, u2.id, "curl -s -o /dev/null -w '%{http_code}' -m 3 http://127.0.0.1:8099/"), "200");
+  // The little web server may take more than a second to listen: wait for it before testing from the other computer.
+  assert.equal(await sh(c.id, u2.id, "for i in 1 2 3 4 5 6 7 8 9 10; do o=$(curl -s -o /dev/null -w '%{http_code}' -m 3 http://127.0.0.1:8099/) && [ \"$o\" = 200 ] && break; sleep 0.5; done; echo $o"), "200");
   const out = await sh(x.id, u1.id, `curl -s -o /dev/null -w '%{http_code}' -m 3 http://${other}:8099/ || true`);
   assert.equal(out.replace(/\D/g, "") || "000", "000");
 });
