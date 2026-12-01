@@ -19,7 +19,7 @@ const groups: { title: Key; entries: Entry[] }[] = [
   { title: "settings.group.tools", entries: [
     ["models", "brain", "chatgpt codex claude abonnement subscription cerveau llm api"],
     ["computer", "monitor", "ordinateur linux cloud navigateur browser"], ["devices", "cursor", "ordinateur pc windows mac relais relay"],
-    ["connectors", "plug", "plugins extensions integrations"], ["vault", "key", "mots de passe passwords"],
+    ["connectors", "plug", "plugins extensions integrations"], ["vault", "key", "mots de passe passwords"], ["masking", "shield", "masquage secrets cles keys mask redact"],
     ["permissions", "shield"], ["rules", "book"], ["keys", "shield"], ["email", "mail"],
   ] },
   { title: "settings.group.owner", entries: [

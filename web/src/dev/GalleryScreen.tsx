@@ -2,7 +2,8 @@
  * The gallery's « écran et appels » section (section=ecran): L149 states of the large screen view — the bot using its
  * screen, a dropped stream retrying, given up with « Reconnecter », the tools while driving — and L167 « Modèle vocal temps
  * réel » (off, on without a key, on and ready); L149 « où le bot a cliqué » (two marks, drawn still); L83 the signature of a
- * mail account (open, filled or empty). Development only, fake data.
+ * mail account (open, filled or empty); with &viewer=live|shot, the real large view on a phone (GalleryTouch.tsx).
+ * Development only, fake data.
  */
 import { LiveWait, ViewerTools } from "../components/ComputerViewer";
 import { RealtimeVoice } from "../components/RealtimeVoice";
@@ -10,6 +11,7 @@ import { ClickMarks } from "../components/ClickTrail";
 import { MailSignature } from "../components/MailSignature";
 import { GalleryModelVoice } from "./GalleryModelVoice"; // L150, L154
 import "../components/ComputerViewer.css";
+import { GalleryTouch } from "./GalleryTouch";
 import type { FixtureOptions } from "./fixtures";
 
 const MODELS = ["gpt-realtime-2.1-mini", "gpt-realtime-2.1", "gpt-realtime-mini", "gpt-realtime"];
@@ -25,6 +27,9 @@ function Stage({ children, foot }: { children: React.ReactNode; foot?: React.Rea
 }
 
 export function GalleryScreen({ o }: { o: FixtureOptions }) {
+  // &viewer=live|shot: the real large view on a fake remote computer, for a phone (GalleryTouch.tsx).
+  const viewer = new URLSearchParams(location.search).get("viewer");
+  if (viewer === "live" || viewer === "shot") return <GalleryTouch o={o} mode={viewer} />;
   const name = o.long ? "Léa › Comptabilité et relances clients" : "Léa";
   const L = (fr: string, en: string) => (o.lang === "fr" ? fr : en);
   return (

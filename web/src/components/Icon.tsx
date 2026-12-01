@@ -76,6 +76,10 @@ const PATHS = {
   tidy: <><path d="M14.5 3.5l-4 8M7 11.5h7.5l1.5 9H5.5z" /><path d="M9 15.5l-.5 5M12.5 15.5l.3 5M18.5 4.5v3M17 6h3M19.5 11v2M18.5 12h2" /></>,
   expand: <path d="M14 4.5h5.5V10M10 19.5H4.5V14M19.5 4.5L13.5 10.5M4.5 19.5l6-6" />,
   fullscreen: <path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15" />,
+  keyboard: <><rect x="3" y="6.5" width="18" height="11" rx="2" /><path d="M7 10h.01M10.3 10h.01M13.7 10h.01M17 10h.01M7.5 14h9" /></>, // TouchScreen.tsx
+  zoomIn: <><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5M8.5 11h5M11 8.5v5" /></>,
+  zoomOut: <><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5M8.5 11h5" /></>,
+  trackpad: <><rect x="4" y="4.5" width="16" height="15" rx="2.5" /><path d="M4 15h16M12 15v4.5" /></>,
   fullscreenExit: <path d="M9 4.5V9H4.5M19.5 9H15V4.5M15 19.5V15h4.5M4.5 15H9v4.5" />,
   bulb: <><path d="M9 17.5h6M10 20.5h4M12 3.5a5.5 5.5 0 00-3.3 9.9c.8.6 1.3 1.5 1.3 2.5v.1h4v-.1c0-1 .5-1.9 1.3-2.5A5.5 5.5 0 0012 3.5z" /></>,
   mail: <><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="M4.5 7.5l7.5 5.5 7.5-5.5" /></>,

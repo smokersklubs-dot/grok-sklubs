@@ -66,13 +66,29 @@ export const PRICE_SOURCES = {
   openai: "https://developers.openai.com/api/docs/pricing",
   checkedOn: "2026-11-16",
 } as const;
+/**
+ * Magpie audit item 6: which built-in prices have an official machine-readable source (checked 2026-11-30).
+ * - xAI: GET https://api.x.ai/v1/models lists the models "including … pricing" (pricerefresh.ts refreshes them).
+ * - Anthropic: GET /v1/models has no price field (https://platform.claude.com/docs/en/api/models/list) — built-in only.
+ * - OpenAI: GET /v1/models gives "basic information" only, no price
+ *   (https://developers.openai.com/api/reference/resources/models/methods/list) — built-in only.
+ * OpenRouter's prices come from its own catalog (openrouter.ts). Built-in prices older than PRICE_STALE_DAYS are flagged
+ * in Settings → Models (pricerefresh.ts priceFreshness).
+ */
+export const builtinModels = (): string[] => Object.keys(BUILTIN);
+export const builtinPrice = (model: string): { provider: BuiltinPrice["provider"]; prices: Prices; over?: { atPrompt: number; prices: Prices } } | null => BUILTIN[model] ?? null;
+
+/** Prices read from a provider's official list (pricerefresh.ts), for the server's own providers at their official address. */
+export interface LivePrice { provider: BuiltinPrice["provider"]; prices: Prices; over?: { atPrompt: number; prices: Prices }; source: string; fetchedAt: number }
+let liveSource: (model: string) => LivePrice | null = () => null;
+export const setLivePriceSource = (fn: (model: string) => LivePrice | null) => { liveSource = fn; };
 
 const OFFICIAL: Record<BuiltinPrice["provider"], [string, string]> = {
   anthropic: ["ANTHROPIC_BASE_URL", "api.anthropic.com"],
   xai: ["XAI_BASE_URL", "api.x.ai"],
   openai: ["OPENAI_BASE_URL", "api.openai.com"],
 };
-function officialEndpoint(provider: BuiltinPrice["provider"]): boolean {
+export function officialEndpoint(provider: BuiltinPrice["provider"]): boolean {
   const [env, host] = OFFICIAL[provider];
   const v = process.env[env];
   if (!v) return true;
@@ -91,6 +107,8 @@ export const UNKNOWN_ESTIMATE: Prices = (() => {
   const all = Object.values(BUILTIN).flatMap((b) => [b.prices, ...(b.over ? [b.over.prices] : [])]);
   return [0, 1, 2].map((i) => Math.max(...all.map((p) => p[i]))) as Prices;
 })();
+/** A refreshed price above the estimate raises it (never lowers it): an unknown model never counts below a known one. */
+export function raiseUnknownEstimate(p: Prices) { for (const i of [0, 1, 2]) if (p[i] > UNKNOWN_ESTIMATE[i]) UNKNOWN_ESTIMATE[i] = p[i]; }
 
 /** Prices the instance owner set (model_prices); they win over the built-in table. */
 export const ownerPrices = {
@@ -111,13 +129,15 @@ export const ownerPrices = {
 let priceSource: (userId: string, model: string) => Prices | null = () => null;
 export const setPriceSource = (fn: (userId: string, model: string) => Prices | null) => { priceSource = fn; };
 
-export type PriceOrigin = "owner" | "builtin" | "user";
+export type PriceOrigin = "owner" | "live" | "builtin" | "user";
 export interface PriceInfo { prices: Prices; over?: { atPrompt: number; prices: Prices }; origin: PriceOrigin; source?: string }
 
-/** Where `model`'s price comes from: the owner's prices, then the built-in table (official address only), then the user's own providers. */
+/** Where `model`'s price comes from: the owner's prices, then the provider's own refreshed list, then the built-in table (official address only for both), then the user's own providers. */
 export function priceInfo(model: string, userId?: string): PriceInfo | null {
   const own = ownerPrices.get(model);
   if (own) return { prices: own, origin: "owner" };
+  const live = liveSource(model);
+  if (live && officialEndpoint(live.provider)) return { prices: live.prices, over: live.over, origin: "live", source: live.source };
   const b = BUILTIN[model];
   if (b && officialEndpoint(b.provider)) return { prices: b.prices, over: b.over, origin: "builtin", source: PRICE_SOURCES[b.provider] };
   const u = userId ? priceSource(userId, model) : null;
@@ -167,6 +187,10 @@ export const setActorHook = (fn: (botId: string) => string | null) => { actorHoo
 let payerHook: (userId: string, model: string, u: TurnUsage, status: string) => string = () => "";
 export const setPayerHook = (fn: typeof payerHook) => { payerHook = fn; };
 
+/** Writes the name of the key that paid on the line just inserted (usagekeys.ts). */
+let keyHook: (model: string, u: TurnUsage) => void = () => {};
+export const setUsageKeyHook = (fn: typeof keyHook) => { keyHook = fn; };
+
 /** Usage caps (usagecaps.ts) hear of every usage line, for their warning and their "reached" card; never fails the line. */
 const told = (userId: string, botId: string) => { try { afterUsage(userId, botId); } catch (err) { console.error("[usage caps]", err); } };
 
@@ -181,6 +205,7 @@ export function record(userId: string, botId: string, model: string, u: TurnUsag
     userId, botId, now(), model, u.inputTokens, u.outputTokens, u.cachedTokens, e.cost, actorHook(botId), e.status, e.estimate, payer);
   else q.run("INSERT INTO usage (user_id, bot_id, at, model, input_tokens, output_tokens, cached_tokens, cost_usd, actor_id, price_status, est_cost_usd) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     userId, botId, now(), model, u.inputTokens, u.outputTokens, u.cachedTokens, e.cost, actorHook(botId), e.status, e.estimate);
+  try { keyHook(model, u); } catch (err) { console.error("[usage key]", err); } // « Clé utilisée » (usagekeys.ts)
   // The task's spend checkpoint (A5) counts the same money — for an unknown price, the conservative estimate, so a
   // checkpoint still stops the work. The journal's per-action cost (A14) only ever shows real, known costs.
   addSpend(botId, e.cost + e.estimate);

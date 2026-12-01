@@ -4,9 +4,7 @@ import { accentStyle } from "../lib/colors";
 import type { Bot } from "../types";
 import { BotAvatar } from "./Avatar";
 import { Icon } from "./Icon";
-
-/** The browser lets an element go full screen (some phones and embedded views do not). */
-const canFullscreen = () => typeof document !== "undefined" && !!document.fullscreenEnabled && typeof HTMLElement.prototype.requestFullscreen === "function";
+import { useFullView, type FullView } from "../lib/fullView";
 
 /**
  * A bot's live screen in its frame (B-8): the control pill over the picture and, while the user drives, the "you're
@@ -17,14 +15,17 @@ const canFullscreen = () => typeof document !== "undefined" && !!document.fullsc
  * Watch / Take control switch, then full screen (when the browser allows it) and Reset, which turns the pill into
  * "close every window?" (cancelled by itself after 6 s; notes go after 4 s).
  *
- * Full screen applies to the frame itself, not the page, and follows the browser's own full-screen state.
+ * Full screen applies to the frame itself, not the page, and follows the browser's own full-screen state; where the
+ * browser has no element full screen (Safari on iPhone) the frame is pinned over the whole window instead (lib/fullView.ts).
+ * The large view passes its own `fullView` and `ownToolbar`: in full screen its touch layer (TouchScreen.tsx) shows a
+ * floating toolbar, so the pill and the driving bar step aside.
  * In the small panel, "take control" opens the large view in control mode (`onTakeControl` decides); in the panel's own
  * full screen the user can drive there, and leaving full screen hands back.
  *
  * Driving bar (52 px, the bot's colour): a pulsing dot, the hint (or "you're driving"), full screen, and "hand back to
  * <bot>" with its avatar. The frame gets a 2 px ring of the same colour. Animations stop under reduced motion.
  */
-export function ScreenFrame({ bot, variant, live, control, hint, children, onTakeControl, onHandBack, onReset, className = "" }: {
+export function ScreenFrame({ bot, variant, live, control, hint, children, onTakeControl, onHandBack, onReset, className = "", fullView, ownToolbar = false }: {
   bot: Bot;
   variant: "panel" | "stage";
   /** The picture is streaming (the pill's controls only show then). */
@@ -38,21 +39,20 @@ export function ScreenFrame({ bot, variant, live, control, hint, children, onTak
   onHandBack: () => void;
   onReset?: () => Promise<void>;
   className?: string;
+  /** Full screen owned by the caller (the large view, whose touch layer and toolbar use it too). */
+  fullView?: FullView;
+  /** In full screen the caller's own floating toolbar replaces the pill and the driving bar. */
+  ownToolbar?: boolean;
 }) {
   const t = useT();
-  const frame = useRef<HTMLDivElement>(null);
-  const [full, setFull] = useState(false);
+  const ownFull = useFullView();
+  const fv = fullView ?? ownFull;
+  const full = fv.full;
   const [asking, setAsking] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
 
-  // Full screen follows the browser's own event (Escape, the system's gesture…).
-  useEffect(() => {
-    const on = () => setFull(document.fullscreenElement === frame.current && !!frame.current);
-    document.addEventListener("fullscreenchange", on);
-    return () => document.removeEventListener("fullscreenchange", on);
-  }, []);
   // Leaving the panel's full screen while driving there hands back (the panel is too small to drive).
   const wasFull = useRef(false);
   useEffect(() => {
@@ -69,12 +69,7 @@ export function ScreenFrame({ bot, variant, live, control, hint, children, onTak
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   const toggleFull = async () => {
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else await frame.current!.requestFullscreen();
-    } catch {
-      flash(t("frame.noFullscreen"));
-    }
+    try { await fv.toggle(); } catch { flash(t("frame.noFullscreen")); }
   };
   const ask = () => {
     window.clearTimeout(timer.current);
@@ -101,9 +96,9 @@ export function ScreenFrame({ bot, variant, live, control, hint, children, onTak
   const style = accentStyle(bot.color, bot.character.customColor);
   return (
     <div className={`screen-frame-wrap is-${variant} ${control ? "is-driving" : ""} ${className}`} style={style}>
-      <div ref={frame} className={`screen-frame ${full ? "is-full" : ""}`}>
+      <div ref={fv.ref} className={`screen-frame ${full ? "is-full" : ""} ${fv.pseudo ? "is-pseudo-full" : ""}`}>
         {children}
-        {(live || pinned) && (
+        {(pinned || (live && !control)) && !(full && ownToolbar) && ( // never an empty pill (it showed as a dot while driving)
           <div className={`screen-pill ${pinned ? "is-pinned" : ""}`} role="toolbar" aria-label={t("frame.controls", { name: bot.name })}>
             {asking ? (
               <>
@@ -124,11 +119,9 @@ export function ScreenFrame({ bot, variant, live, control, hint, children, onTak
                   </button>
                 </div>
                 <span className="screen-pill-div" aria-hidden="true" />
-                {canFullscreen() && (
-                  <button type="button" className="screen-pill-icon" aria-label={t(full ? "frame.exitFullscreen" : "frame.fullscreen")} title={t(full ? "frame.exitFullscreen" : "frame.fullscreen")} onClick={() => void toggleFull()}>
-                    <Icon name={full ? "fullscreenExit" : "fullscreen"} size={15} />
-                  </button>
-                )}
+                <button type="button" className="screen-pill-icon" aria-label={t(full ? "frame.exitFullscreen" : "frame.fullscreen")} title={t(full ? "frame.exitFullscreen" : "frame.fullscreen")} onClick={() => void toggleFull()}>
+                  <Icon name={full ? "fullscreenExit" : "fullscreen"} size={15} />
+                </button>
                 {onReset && (
                   <button type="button" className="screen-pill-icon" aria-label={t("frame.reset")} title={t("frame.reset")} onClick={ask}>
                     <Icon name="refresh" size={15} />
@@ -138,7 +131,7 @@ export function ScreenFrame({ bot, variant, live, control, hint, children, onTak
             ) : null}
           </div>
         )}
-        {control && full && <DriveBar bot={bot} hint={hint} full={full} onFull={() => void toggleFull()} onHandBack={onHandBack} />}
+        {control && full && !ownToolbar && <DriveBar bot={bot} hint={hint} full={full} onFull={() => void toggleFull()} onHandBack={onHandBack} />}
       </div>
       {control && !full && <DriveBar bot={bot} hint={hint} full={full} onFull={() => void toggleFull()} onHandBack={onHandBack} />}
     </div>
@@ -151,11 +144,9 @@ function DriveBar({ bot, hint, full, onFull, onHandBack }: { bot: Bot; hint?: st
     <div className="drive-bar" role="status">
       <span className="drive-ping" aria-hidden="true" />
       <span className="drive-text truncate">{hint || t("frame.driving")}</span>
-      {canFullscreen() && (
-        <button type="button" className="drive-icon" aria-label={t(full ? "frame.exitFullscreen" : "frame.fullscreen")} title={t(full ? "frame.exitFullscreen" : "frame.fullscreen")} onClick={onFull}>
-          <Icon name={full ? "fullscreenExit" : "fullscreen"} size={16} />
-        </button>
-      )}
+      <button type="button" className="drive-icon" aria-label={t(full ? "frame.exitFullscreen" : "frame.fullscreen")} title={t(full ? "frame.exitFullscreen" : "frame.fullscreen")} onClick={onFull}>
+        <Icon name={full ? "fullscreenExit" : "fullscreen"} size={16} />
+      </button>
       <button type="button" className="drive-back" onClick={onHandBack}>
         <BotAvatar bot={bot} size={22} />
         <span>{t("frame.handBack", { name: bot.name })}</span>

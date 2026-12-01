@@ -2680,4 +2680,10 @@ export const pt: Record<string, string> = {
   "the account's computer is busy": "o computador da conta está ocupado",
   "One of your computers was lent to a customer who needed it: it was idle, so it went to sleep (its files are kept). It wakes again by itself when you need it.": "Um dos teus computadores foi emprestado a um cliente que precisava dele: não estava a ser usado, por isso entrou em repouso (os seus ficheiros são mantidos). Volta a ligar-se sozinho quando precisares dele.",
   "All the computers of this server are busy right now, so mine could not start. Nothing was stopped and nothing is lost. One of them will be lent to me as soon as its current task ends: I will go on by myself then. You can also press Continue later.": "Todos os computadores deste servidor estão ocupados neste momento, por isso o meu não conseguiu arrancar. Nada foi parado e nada se perdeu. Um deles ser-me-á emprestado assim que a sua tarefa atual terminar: nessa altura continuo sozinho. Também podes carregar em Continuar mais tarde.",
+  "This message was not sent to the model: it contains a secret you chose to block ({kinds}). Nothing left the server. Remove it, or change the rule in Settings → Secret masking.": "Esta mensagem não foi enviada ao modelo: contém um segredo que escolheste bloquear ({kinds}). Nada saiu do servidor. Retira-o ou muda a regra em Definições → Ocultação de segredos.",
+  "The secret-masking step failed, so nothing was sent to the model (fail closed). Try again; if it keeps failing, tell the owner of this server.": "O passo de ocultação de segredos falhou, por isso nada foi enviado ao modelo (falha fechada). Tenta outra vez; se continuar a falhar, avisa o dono deste servidor.",
+  "That rule does not exist.": "Essa regra não existe.",
+  "A vault value is always masked.": "Um valor do cofre é sempre ocultado.",
+  "Type a text to try (at most 20,000 characters).": "Escreve um texto para experimentar (no máximo 20 000 caracteres).",
+  "Unknown rule.": "Regra desconhecida.",
 };

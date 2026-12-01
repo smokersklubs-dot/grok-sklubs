@@ -81,3 +81,49 @@ export function normalizeAddress(s: string): string | null {
   if (!v) return null;
   return /^[a-z][a-z0-9+.-]*:/i.test(v) ? v : `https://${v}`;
 }
+
+/**
+ * Zoom and pan of the screenshot (screens/Computer.tsx), the same model as the web's touch layer
+ * (web/src/lib/touchView.ts): the picture is drawn with translate(tx, ty) scale(z) from the box's top-left corner.
+ */
+export type View = { z: number; tx: number; ty: number };
+export const FIT: View = { z: 1, tx: 0, ty: 0 };
+
+function axis(t: number, boxLen: number, start: number, len: number, z: number): number {
+  const scaled = len * z;
+  if (scaled <= boxLen) return (boxLen - scaled) / 2 - start * z;
+  return Math.min(-start * z, Math.max(boxLen - (start + len) * z, t));
+}
+
+/** The view kept valid: zoom between 1 and `zMax`, the picture never pulled away from the box's edges. */
+export function clampView(v: View, viewW: number, viewH: number, imgW: number, imgH: number, zMax: number): View {
+  const z = Math.min(Math.max(1, zMax), Math.max(1, v.z));
+  if (z === 1) return { ...FIT };
+  const r = fitRect(viewW, viewH, imgW, imgH);
+  return { z, tx: axis(v.tx, viewW, r.x, r.w, z) + 0, ty: axis(v.ty, viewH, r.y, r.h, z) + 0 };
+}
+
+/** Zoom by `factor` keeping the box point (cx, cy) under the fingers. */
+export function zoomAt(v: View, factor: number, cx: number, cy: number): View {
+  const z = v.z * factor, k = z / v.z;
+  return { z, tx: cx - (cx - v.tx) * k, ty: cy - (cy - v.ty) * k };
+}
+
+/** The largest zoom: four times, or twice the real size (one screenshot pixel per point) on a big screen. */
+export function maxZoom(viewW: number, viewH: number, imgW: number, imgH: number): number {
+  const r = fitRect(viewW, viewH, imgW, imgH);
+  return r.w > 0 ? Math.max(4, (2 * imgW) / r.w) : 4;
+}
+
+/** « Taille réelle »: one screenshot pixel per point, centred on the middle of the screen. */
+export function realView(viewW: number, viewH: number, imgW: number, imgH: number): View {
+  const r = fitRect(viewW, viewH, imgW, imgH);
+  if (r.w === 0) return { ...FIT };
+  const z = Math.max(1.5, imgW / r.w);
+  return clampView({ z, tx: viewW / 2 - (r.x + r.w / 2) * z, ty: viewH / 2 - (r.y + r.h / 2) * z }, viewW, viewH, imgW, imgH, maxZoom(viewW, viewH, imgW, imgH));
+}
+
+/** A tap in the box, through the zoom, in screenshot pixels (null outside the picture). */
+export function toZoomedPoint(tapX: number, tapY: number, v: View, viewW: number, viewH: number, imgW: number, imgH: number): { x: number; y: number } | null {
+  return toScreenPoint((tapX - v.tx) / v.z, (tapY - v.ty) / v.z, viewW, viewH, imgW, imgH);
+}

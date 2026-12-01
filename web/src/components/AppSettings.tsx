@@ -1,19 +1,19 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react"; import { BotTrash } from "./BotLifecycle"; import { TeamCare } from "./TeamCare"; import { HistoryRetention } from "./HistoryRetention"; import { BotThemes } from "./BotThemes";
 import { ServerUpdateSettings } from "./ServerUpdate";
 import { PersonalCommandsSection } from "./ComposerSlash"; import { DoctorSection } from "./DoctorSection"; // L152, L153
-import { UsageCapsBlock } from "./UsageCaps"; import { UsageMetricsPanel } from "./ChatPlus"; import { UsageChart } from "./UsageChart"; import { ComputerHoursBlock } from "./ComputerHours"; // L142 30 days ; L95 computer hours
+import { UsageCapsBlock } from "./UsageCaps"; import { UsageKeysBlock } from "./UsageKeys"; import { UsageMetricsPanel } from "./ChatPlus"; import { UsageChart } from "./UsageChart"; import { ComputerHoursBlock } from "./ComputerHours"; // L142 30 days ; L95 computer hours
 import { api, ApiError, enc, errText } from "../api";
 import { LOCALES, tn, useT, type Key } from "../i18n";
 import { useStore, type AppSection, type Theme } from "../store";
 import type { AuditEntry, CheckinSettings, ComputerState, DeskTestRun, Locale, Policy, SharedPage, SubscriptionUsage, UsageSummary } from "../types";
 import { ENGINE_BRAND, ENGINE_TOOL } from "../lib/engines";
 import { clockTime, compactNumber, dateTime, dayLabel, initials, money, relTime, shortDate, toolWords } from "../lib/format";
-import { connectorError } from "../lib/connectorError"; import { DOWNLOAD_PATH } from "../lib/platform";
+import { connectorError } from "../lib/connectorError"; import { DOWNLOAD_PATH, visitorOs } from "../lib/platform"; import { PhoneInstallRow } from "./AndroidInstall"; // web app first on Android
 import { BotAvatar } from "./Avatar";
 import { Icon, type IconName } from "./Icon";
 import { ConfirmButton, CopyButton, Empty, ErrorNote, IconButton, Loading, Toggle, useDialogFocus, useEscape, useTick } from "./ui";
 import { useNative } from "./NativeApps";
-import { VaultSection } from "./VaultSection";
+import { VaultSection } from "./VaultSection"; import { SecretMaskingSection } from "./SecretMasking";
 import { DevicesSection } from "./MyComputer";
 import { NotificationsSection } from "./NotificationsSection";
 import { ModelsSection } from "./Reliability";
@@ -105,13 +105,7 @@ function GeneralSection() {
         <>
           <h3 className="pane-heading">{t("general.phone")}</h3>
           <ul className="list">
-            <li className="list-row is-card">
-              <div className="list-row-text">
-                <span className="list-row-title">{t("general.phone.android")}</span>
-                <span className="list-row-sub">{t("general.phone.androidHint")}</span>
-              </div>
-              <a className="btn btn-small" href={DOWNLOAD_PATH}>{t("general.phone.androidGet")}</a>
-            </li>
+            <PhoneInstallRow os={visitorOs()} href={DOWNLOAD_PATH} />
             <li className="list-row is-card">
               <div className="list-row-text">
                 <span className="list-row-title">{t("general.phone.iphone")}</span>
@@ -623,6 +617,7 @@ function UsageSection() {
               </table>
             </div>
           )}
+          <UsageKeysBlock />{/* « Clé utilisée », model switches (UsageKeys.tsx) */}
           <h3 className="pane-heading">{t("spend.heading")}</h3>
           <SpendSettingsBlock />
           <h3 className="pane-heading">{t("usage.monthly")}</h3>
@@ -1248,6 +1243,7 @@ export function AppSettings({ section }: { section: AppSection }) {
           {section === "skills" && <SkillsLibrarySection />}
           {section === "connectors" && <ConnectorsSection />}
           {section === "vault" && <VaultSection />}
+          {section === "masking" && <SecretMaskingSection />}{/* magpie audit item 5 (SecretMasking.tsx) */}
           {section === "keys" && <KeysSection />}
           {section === "pages" && <PagesSection />}
           {section === "activity" && <ActivitySection />}

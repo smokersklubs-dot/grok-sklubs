@@ -1,7 +1,8 @@
 /**
  * The public "Télécharger Sklubot" page, at /telecharger (linked from the landing page, the sign-in page and Settings).
  * Its own chunk (App.tsx), in the landing page's look (landing.css): the visitor's system first with its file from
- * GET /api/downloads, what to do when Windows SmartScreen warns about the unsigned app, every file of every system with
+ * GET /api/downloads (on Android: the web app's install first, the APK folded as « avancé », AndroidInstall.tsx), what to
+ * do when Windows SmartScreen warns about the unsigned app, every file of every system with
  * its size, the usage video, and the way to an account. Nothing is invented: a system without a file says so.
  */
 import { useEffect, useMemo, useState } from "react";
@@ -11,6 +12,7 @@ import { applyTheme, useStore } from "../store";
 import type { AppDownloads, DesktopDownload } from "../types";
 import { desktopApp } from "../lib/desktop";
 import { visitorOs, type Os } from "../lib/platform";
+import { ApkAdvanced, PlaySoon, PwaInstall } from "./AndroidInstall";
 import { Avatar } from "./Avatar";
 import { Icon, type IconName } from "./Icon";
 import { DL_LABEL, mbOf, pickFile } from "./LandingApps";
@@ -71,8 +73,8 @@ export default function DownloadPage() {
   const files = (target: Os) => {
     if (target === "ios") return null;
     if (target === "android") {
-      if (!data?.android) return <a className="btn btn-small" href={releases} target="_blank" rel="noopener noreferrer"><Icon name="external" size={14} /> {t("dl.releases")}</a>;
-      return <a className={`btn ${os === "android" ? "btn-primary" : ""}`} href={data.android.url} download={data.android.name ?? "sklubot.apk"}><Icon name="download" size={15} /> {t("dl.file.apk")}{data.android.version ? ` ${data.android.version}` : ""} · {t("dl.mb", { n: mbOf(data.android.size) })}</a>;
+      // An Android visitor already has the web app's install at the top: here, only the APK (folded) and Google Play.
+      return <div className="dlp-android">{os !== "android" && <PwaInstall os={os} />}<ApkAdvanced data={data} /><PlaySoon /></div>;
     }
     const list = (data?.desktop ?? []).filter((f) => f.os === target);
     return (
@@ -129,8 +131,17 @@ export default function DownloadPage() {
             {inDesktopApp && <p className="lp-apps-note" role="status">{t("dl.inApp")}</p>}
             {data === null && <p className="lp-apps-note" role="status">{t("dl.failed")}</p>}
             {!inDesktopApp && (
+              os === "android" ? (
+                <div className="dlp-pick dlp-android lp-in" id="android-install">
+                  <p className="dlp-pick-for"><Icon name="smartphone" size={15} />{t("dl.forYou")} · <b>{osName}</b></p>
+                  <h2 className="dlp-android-title">{t("ai.title")}</h2>
+                  <PwaInstall os={os} />
+                  <a className="btn lp-cta-alt" href="/?auth=login"><Icon name="globe" size={16} />{t("lp.dl.online")}</a>
+                  <p className="dlp-meta"><a href="#all">{t("ai.apk.where")}</a></p>
+                </div>
+              ) : (
               <div className="dlp-pick lp-in">
-                {os && <p className="dlp-pick-for"><Icon name={os === "android" || os === "ios" ? "smartphone" : "monitor"} size={15} />{t("dl.forYou")} · <b>{osName}</b></p>}
+                {os && <p className="dlp-pick-for"><Icon name={os === "ios" ? "smartphone" : "monitor"} size={15} />{t("dl.forYou")} · <b>{osName}</b></p>}
                 <div className="lp-cta">
                   {mine && myLabel ? (
                     <a className="btn btn-primary lp-cta-main" href={mine.url} download={mine.name}><Icon name="download" size={17} />{t(myLabel)}</a>
@@ -141,9 +152,9 @@ export default function DownloadPage() {
                 </div>
                 {mine && <p className="dlp-meta">{mine.name} · {mine.version ? t("lp.dl.meta", { v: mine.version, mb: mbOf(mine.size) }) : t("lp.dl.size", { mb: mbOf(mine.size) })}</p>}
                 {!mine && data !== undefined && os && <p className="dlp-meta">{t("dl.noFile", { os: osName })}</p>}
-                {mine && os === "android" && data?.android?.legacy && <p className="dlp-meta">{t("dl.apk.legacy")}</p>}
                 {mine && <p className="dlp-meta">{t("dl.onlineHint")}</p>}
               </div>
+              )
             )}
           </div>
         </section>
@@ -164,7 +175,6 @@ export default function DownloadPage() {
                     {s.os === os && <span className="lp-chip">{t("dl.yours")}</span>}
                   </div>
                   <p className="lp-app-text">{t(s.hint)}</p>
-                  {s.os === "android" && data?.android?.legacy && <p className="lp-app-text">{t("dl.apk.legacy")}</p>}
                   <div className="dlp-files">{files(s.os)}</div>
                 </li>
               ))}

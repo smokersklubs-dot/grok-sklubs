@@ -7,7 +7,7 @@ import { checkKeyCredit, checkOpenRouterCredit, creditAlertView, creditKindOf, s
 import { PresetError, projectPreset, setProjectPreset } from "./projectpresets.js";
 import { fail } from "./routeinput.js";
 import { sections, type UserRecord } from "./store.js";
-import { registerMonServiceRoutes } from "./monserviceroutes.js";
+import { registerMonServiceRoutes } from "./monserviceroutes.js"; import { registerModelGroupRoutes } from "./modelgrouproutes.js";
 import { placeReminderCall, reminderView, ReminderError, removeReminderSettings, saveReminderSettings } from "./voice/remindercall.js";
 
 /**
@@ -71,4 +71,5 @@ export function registerModelPlusRoutes(api: Hono<E>) {
     return c.json({ ...creditAlertView(u.id), alerted: r.alerted });
   });
   registerMonServiceRoutes(api); // « Mon service » (monserviceroutes.ts)
+  registerModelGroupRoutes(api); // model groups, quota per key, usage by key (modelgrouproutes.ts)
 }

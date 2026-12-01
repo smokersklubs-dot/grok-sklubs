@@ -15,6 +15,10 @@ import type { Recording } from "../types";
 import { useLiveReconnect } from "../lib/liveReconnect";
 import { captureBlob, captureName, pasteInto, reconnectView, type ScreenClient } from "../lib/reconnect";
 import { createControlLease, type LeaseAnswer } from "../lib/controlLease";
+import { TouchBar, TouchScreen, useTouchCtl } from "./TouchScreen";
+import { shotInput, vncInput } from "../lib/remoteInput";
+import { useFullView, useKeyboardInset } from "../lib/fullView";
+import { useLatency } from "../lib/latency";
 import "./ComputerViewer.css";
 
 const clock = (ms: number) => `${String(Math.floor(ms / 60_000)).padStart(2, "0")}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
@@ -182,7 +186,6 @@ export function ComputerViewer({ botId }: { botId: string }) {
     setWaking(false);
     refresh();
   };
-  const { url, status, refresh } = useScreen(botId, 1000, engine);
   const rec = useStore((s) => s.recordings[botId] ?? null);
   const [note, setNote] = useState("");
   const [teachError, setTeachError] = useState<string | null>(null);
@@ -207,6 +210,9 @@ export function ComputerViewer({ botId }: { botId: string }) {
   const [liveFailedFor, setLiveFailedFor] = useState<string | null>(null);
   const [liveUp, setLiveUp] = useState(false);
   const live = linux && !!desktop?.open && liveFailedFor !== liveKey;
+  // While the live stream shows the screen, the screenshot behind it (status only) is fetched every 15 s, not every second:
+  // a phone on mobile data downloads one picture instead of two.
+  const { url, status, refresh } = useScreen(botId, live && liveUp ? 15_000 : 1000, engine);
   // The screen's password refused (noVNC « securityfailure »): its own message, no endless reconnecting (lib/screenproblem.ts).
   const [authRefused, setAuthRefused] = useState<string | null>(null);
   const problem = screenProblem({ status, liveAuth: authRefused === liveKey ? "refused" : null, linux, asleep: linux && desktop?.open === false });
@@ -364,6 +370,17 @@ export function ComputerViewer({ botId }: { botId: string }) {
     send({ type: "type", text });
   }, [send]);
 
+  // The touch layer (TouchScreen.tsx): zoom, taps, the phone keyboard, the toolbar, full screen.
+  const touch = useTouchCtl();
+  const fullView = useFullView();
+  const kbInset = useKeyboardInset();
+  const vnc = useMemo(() => (client && stage.current ? vncInput(client, stage.current) : null), [client]);
+  const shot = useMemo(() => shotInput((c) => { if (c.type !== "type") flushTyped(); send(c); }, () => img.current), [send, flushTyped]);
+  const latency = useLatency(control && status === "ok");
+  // Development only: the gallery's fake remote screen (dev/fakeVnc.ts) instead of the server's stream.
+  const fake = import.meta.env.DEV ? (window as Window & { __sklubotFakeScreen?: () => object }).__sklubotFakeScreen : undefined;
+  const devChannel = fake ? () => fake() : undefined;
+
   const point = (clientX: number, clientY: number): { x: number; y: number } | null => {
     const el = img.current;
     if (!el || !el.naturalWidth) return null;
@@ -431,6 +448,8 @@ export function ComputerViewer({ botId }: { botId: string }) {
     <div
       className="viewer"
       ref={root}
+      // The phone keyboard covers the bottom of the window: the view ends above it (VisualViewport, lib/fullView.ts).
+      style={kbInset ? { bottom: kbInset } : undefined}
       role="dialog"
       aria-modal="true"
       aria-label={t("viewer.title", { name: bot.name })}
@@ -475,9 +494,12 @@ export function ComputerViewer({ botId }: { botId: string }) {
         ) : live ? (
           <>
             <ScreenFrame bot={bot} variant="stage" live={liveUp} control={control} hint={takeover ? t("takeover.bar", { name: bot.name }) : null}
-              onTakeControl={() => setControl(true)} onHandBack={leaveControl} onReset={resetScreen}>
-              <LiveScreen key={recon.key} botId={botId} control={control} label={t("viewer.screenAlt", { name: bot.name })} onClient={setClient}
-                onConnect={() => { setLiveUp(true); recon.connected(); }} onClose={() => { setLiveUp(false); if (authRefused !== liveKey) recon.dropped(); }} onAuthRefused={() => setAuthRefused(liveKey)} />
+              onTakeControl={() => setControl(true)} onHandBack={leaveControl} onReset={resetScreen} fullView={fullView} ownToolbar>
+              <TouchScreen ctl={touch} input={control ? vnc : null} control={control} fullView={fullView} kbInset={kbInset} name={bot.name} latency={latency}
+                onHandBack={leaveControl} onTakeControl={() => { setShowing(false); setControl(true); }} handBackLabel={t("frame.handBack", { name: bot.name })}>
+                <LiveScreen key={recon.key} botId={botId} control={control} label={t("viewer.screenAlt", { name: bot.name })} onClient={setClient} channel={devChannel}
+                  onConnect={() => { setLiveUp(true); recon.connected(); }} onClose={() => { setLiveUp(false); if (authRefused !== liveKey) recon.dropped(); }} onAuthRefused={() => setAuthRefused(liveKey)} />
+              </TouchScreen>
               {!liveUp && problem === "password" && <ScreenProblemView problem="password" name={bot.name} onRetry={() => { setAuthRefused(null); recon.retryNow(); }} />}
               {!liveUp && problem !== "password" && <LiveWait name={bot.name} waiting={recon.waiting} gaveUp={recon.gaveUp} onRetry={recon.retryNow} />}
               {liveUp && <ClickTrail botId={botId} />}
@@ -485,20 +507,25 @@ export function ComputerViewer({ botId }: { botId: string }) {
             </ScreenFrame>
           </>
         ) : url ? (
-          <img
-            ref={img}
-            src={url}
-            alt={t("viewer.screenAlt", { name: bot.name })}
-            draggable={false}
-            onClick={(e) => {
-              if (!control) return;
-              const p = point(e.clientX, e.clientY);
-              if (!p) return;
-              flushTyped();
-              send({ type: "click", ...p });
-              stage.current?.focus();
-            }}
-          />
+          <div className={`viewer-shot screen-frame ${fullView.full ? "is-full" : ""} ${fullView.pseudo ? "is-pseudo-full" : ""}`} ref={fullView.ref}>
+            <TouchScreen ctl={touch} input={control ? shot : null} control={control} fullView={fullView} kbInset={kbInset} name={bot.name} latency={latency}
+              onHandBack={leaveControl} onTakeControl={() => { setShowing(false); setControl(true); }} handBackLabel={t("frame.handBack", { name: bot.name })}>
+              <img
+                ref={img}
+                src={url}
+                alt={t("viewer.screenAlt", { name: bot.name })}
+                draggable={false}
+                onClick={(e) => {
+                  if (!control) return;
+                  const p = point(e.clientX, e.clientY);
+                  if (!p) return;
+                  flushTyped();
+                  send({ type: "click", ...p });
+                  stage.current?.focus();
+                }}
+              />
+            </TouchScreen>
+          </div>
         ) : problem ? (
           <ScreenProblemView problem={problem} name={bot.name} waking={waking} onWake={wakeUp} onRetry={refresh} />
         ) : status === "none" ? (
@@ -568,6 +595,9 @@ export function ComputerViewer({ botId }: { botId: string }) {
           {live && liveUp && client && <ViewerTools control={control} note={toolNote} onPaste={() => void paste()} onCtrlAltDel={ctrlAltDel} onCapture={() => void capture()} />}
           {error && <span className="viewer-error" role="alert">{error}</span>}
         </footer>
+      )}
+      {engine && (live ? liveUp : !!url) && !fullView.full && (
+        <div className="viewer-touch"><TouchBar ctl={touch} input={control ? (live ? vnc : shot) : null} control={control} fullView={fullView} latency={latency} /></div>
       )}
       {engine && control && !live && (
         <div className="viewer-control-bar" role="status">

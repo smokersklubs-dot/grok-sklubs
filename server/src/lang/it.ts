@@ -2680,4 +2680,10 @@ export const it: Record<string, string> = {
   "the account's computer is busy": "il computer dell'account è occupato",
   "One of your computers was lent to a customer who needed it: it was idle, so it went to sleep (its files are kept). It wakes again by itself when you need it.": "Uno dei tuoi computer è stato prestato a un cliente che ne aveva bisogno: non era in uso, quindi è andato in sospensione (i suoi file sono conservati). Si riaccende da solo quando ti serve.",
   "All the computers of this server are busy right now, so mine could not start. Nothing was stopped and nothing is lost. One of them will be lent to me as soon as its current task ends: I will go on by myself then. You can also press Continue later.": "Tutti i computer di questo server sono occupati in questo momento, quindi il mio non è potuto partire. Non è stato fermato nulla e non si è perso nulla. Uno di loro mi verrà prestato appena finisce il suo compito in corso: allora continuerò da solo. Puoi anche premere Continua più tardi.",
+  "This message was not sent to the model: it contains a secret you chose to block ({kinds}). Nothing left the server. Remove it, or change the rule in Settings → Secret masking.": "Questo messaggio non è stato inviato al modello: contiene un segreto che hai scelto di bloccare ({kinds}). Niente è uscito dal server. Toglilo o cambia la regola in Impostazioni → Mascheramento dei segreti.",
+  "The secret-masking step failed, so nothing was sent to the model (fail closed). Try again; if it keeps failing, tell the owner of this server.": "Il passaggio di mascheramento dei segreti non è riuscito, quindi non è stato inviato nulla al modello (fallimento chiuso). Riprova; se continua a non riuscire, avvisa il proprietario di questo server.",
+  "That rule does not exist.": "Questa regola non esiste.",
+  "A vault value is always masked.": "Un valore della cassaforte viene sempre mascherato.",
+  "Type a text to try (at most 20,000 characters).": "Scrivi un testo da provare (al massimo 20.000 caratteri).",
+  "Unknown rule.": "Regola sconosciuta.",
 };

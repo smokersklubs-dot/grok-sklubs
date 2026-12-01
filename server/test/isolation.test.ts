@@ -114,6 +114,8 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   q.run("UPDATE pages SET visibility = 'private' WHERE token = ?", ids.page_bot2);
   // Usage caps (usagecaps.ts): a cap of A's on bot1, and the card of a reached cap with work set aside on it.
   ins("INSERT INTO usage_caps (user_id, bot_id, period, unit, limit_value, updated_at) VALUES (?, ?, 'day', 'usd', 7, ?)", userA, ids.bot1, t);
+  ins("INSERT INTO secret_mask_rules (id, user_id, hash, action, kind, hint, created_at) VALUES ('a_maskrule', ?, ?, 'block', 'key', 'ALPHASECRET', ?)", userA, "a".repeat(32), t);
+  ins("INSERT INTO secret_mask_events (user_id, bot_id, kind, action, count, at) VALUES (?, ?, 'key', 'masked', 1, ?)", userA, ids.bot1, t);
   ins("INSERT INTO usage_cap_stops (id, user_id, card_bot_id, cap_key, period_key, generation, held, created_at) VALUES ('a_capstop', ?, ?, 'self:account:day:usd', '2026-01-01@7', 1, ?, ?)", userA, ids.bot1, JSON.stringify([{ botId: ids.bot1, trigger: { kind: "user", text: "ALPHASECRET held" } }]), t);
   // "Accès API": a key of A's on each bot (read, write, tasks), made through the owner's route.
   for (const b of ["bot1", "bot2"]) {
@@ -197,6 +199,8 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "plan-invites:token": "not-a-real-invite", "webhook:provider": "stripe",
     // Usage caps: the card of a reached cap.
     "stops:stopId": "a_capstop",
+    // « Masquage des secrets » (secretmaskroutes.ts): a rule of A's.
+    "rules:maskRuleId": "a_maskrule",
     // Wave 6 (accountnetroutes.ts): an extra key of a provider, an outgoing webhook (none of A's: 404 for everyone else).
     "keys:keyId": "pk_alpha", "webhooks:hookId": "owh_alpha",
     // "Accès API" (botapi.ts): A's key of the bot, a message of A's conversation, a goal of A's bot.
@@ -251,6 +255,8 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "links:id": "0".repeat(32), "runtime:lib": "not-a-real-lib@0.0.0", ":lib:file": "not-a-real.js",
     // Platform batch (platformroutes.ts): a phone A signed in by QR code (signing it out is A's alone); a question an app asked A (mcpelicit.ts).
     "qr-sign-ins:qrId": "qr_alpha", "elicitations:eid": "eli_alpha",
+    // Model groups (modelgrouproutes.ts): a group name (changing or removing one is the operator's alone).
+    "model-groups:name": "alpha-group",
   };
   if (param === "action" && prev2 === "reach") return "login";
   if (param === "rid" && prev2 === "resources") return "a_conn";
@@ -603,6 +609,7 @@ test("A's things are all still there (nothing B or V tried changed them)", async
   // Usage caps: A's cap and A's card are untouched.
   assert.equal(q.get<{ limit_value: number }>("SELECT limit_value FROM usage_caps WHERE user_id = ? AND bot_id = ?", userA, ids.bot1)?.limit_value, 7);
   assert.equal(q.get<{ status: string }>("SELECT status FROM usage_cap_stops WHERE id = 'a_capstop'")?.status, "pending");
+  assert.equal(n("SELECT COUNT(*) AS n FROM secret_mask_rules WHERE id = 'a_maskrule' AND user_id = ?", userA), 1, "B and V could not remove A's masking rule");
 });
 
 test("usage caps: B can neither read nor set A's caps (nor cap A's bot), nor answer A's cap card", async () => {

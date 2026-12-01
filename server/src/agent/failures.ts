@@ -11,7 +11,7 @@ import { enqueue, isPaused, type Trigger } from "./loop.js";
 import { backoffDelay, type LoopStop } from "./reliability.js";
 import { failureCode } from "../sentinel/signals.js";
 import { CODEX_LIMIT_TEXT, claudeLimitFromText, subLimitFor } from "./sublimit.js";
-import { deliverBotMessage } from "./team.js";
+import { deliverBotMessage } from "./team.js"; import { noteModelSwitch, switchReasonOf } from "../modelswitches.js";
 
 /**
  * « Coordinateur d'échecs » — what happens when a bot's work fails, built ON TOP of what already handles failures:
@@ -429,6 +429,7 @@ export function noteFallback(bot: BotRecord, err: unknown, from: string, to: str
   if (bot.hidden || bot.kind !== "agent") return;
   try {
     const c = classifyFailure({ err, text: typeof err === "string" ? err : undefined });
+    noteModelSwitch(bot.id, from, to, switchReasonOf(c.cls) ?? "down"); // the usage page's « Réponse de X (Y …) » (modelswitches.ts)
     const t = now();
     const prev = sameOpen(bot.id, c.cls, c.tool, t, brainOf(from), thread) ?? q.get<FailureRow>("SELECT * FROM bot_failures WHERE bot_id = ? AND class = ? AND provider = ? AND thread = ? AND status = 'resolved' AND resolved_by = 'auto' AND last_at > ? ORDER BY last_at DESC LIMIT 1", bot.id, c.cls, brainOf(from), thread, t - DEDUPE_MS) ?? null;
     const r: FailureRow = prev ? { ...prev, count: prev.count + 1, last_at: t } : { id: newId("fail"), user_id: bot.userId, bot_id: bot.id, class: c.cls, tool: "", provider: brainOf(from), detail: clip(redactSecrets(bot.userId, String((err as Error)?.message ?? err)), 400), tried: "[]", status: "resolved", resolved_by: "auto", count: 1, retries: 0, generation: null, seq: null, thread, first_at: t, last_at: t, resolved_at: t };

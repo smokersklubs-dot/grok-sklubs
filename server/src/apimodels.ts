@@ -10,6 +10,7 @@ import { setPriceSource } from "./usage.js";
 import { lentProviderIds } from "./hosted.js";
 import { OPENROUTER_HEADERS, OPENROUTER_PRESET, openRouterError } from "./openrouter.js";
 import { currentKey, keyOrder, providerKeys, withKeyRing } from "./providerkeys.js";
+import { MODEL_PRESETS, xaiPerMillion, type ModelPreset } from "./modelpresets.js";
 
 /**
  * Model providers a user sets up in Settings → Models: any endpoint speaking the OpenAI chat-completions format, with
@@ -33,13 +34,23 @@ export const DEEPSEEK_PRESET = {
   name: "DeepSeek",
   baseUrl: "https://api.deepseek.com",
   images: false,
+  /** « Créer une clé »: "apply for an API key" links https://platform.deepseek.com/api_keys (https://api-docs.deepseek.com/, read 2026-11-30). */
+  keysUrl: "https://platform.deepseek.com/api_keys",
+  listsModels: true,
   models: [
     { id: "deepseek-flash", contextWindow: 1_000_000, input: 0.3, output: 1.2, cached: 0.006 },
     { id: "deepseek-v4-pro", contextWindow: 1_000_000, input: 1.32, output: 3.96, cached: 0.044 },
   ] as ApiProviderModel[],
 };
-/** OpenRouter: see openrouter.ts (its models come from the live catalog, chosen in its own picker). */
-export const PRESETS = { deepseek: DEEPSEEK_PRESET, openrouter: OPENROUTER_PRESET } as const;
+/**
+ * OpenRouter: see openrouter.ts (its models come from the live catalog, chosen in its own picker). The other ready-made
+ * providers (magpie audit item 2), each read on the vendor's official documentation: modelpresets.ts.
+ */
+type Preset = { preset: string; name: string; baseUrl: string; images: boolean; models: ApiProviderModel[]; keysUrl?: string; local?: boolean } & Partial<ModelPreset>;
+export const PRESETS: Record<string, Preset> = { deepseek: DEEPSEEK_PRESET, openrouter: OPENROUTER_PRESET, ...Object.fromEntries(MODEL_PRESETS.map((p) => [p.preset, p])) };
+const privateFetch = () => process.env.ALLOW_PRIVATE_FETCH === "1" || process.env.ALLOW_PRIVATE_FETCH === "true";
+/** The presets offered in Settings → Models: programs on the owner's own machine only where private addresses are reachable. */
+export const visiblePresets = (): Record<string, Preset> => Object.fromEntries(Object.entries(PRESETS).filter(([, p]) => !p.local || privateFetch()));
 
 interface Row { id: string; user_id: string; name: string; base_url: string; key_enc: string | null; models: string; preset: string; images: number; created_at: number; updated_at: number; shared_hosted?: number }
 
@@ -198,10 +209,15 @@ export async function fetchModels(userId: string, baseUrl: string, id: string | 
     await assertPublicUrl(baseUrl);
     const res = await guardedFetch(`${baseUrl}/models`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15_000) });
     if (!res.ok) { await res.body?.cancel().catch(() => {}); return { ok: false, error: res.status === 401 || res.status === 403 ? "The provider refused this key." : `The provider answered ${res.status}.` }; }
-    const j = (await res.json().catch(() => null)) as { data?: { id?: unknown; context_window?: unknown }[] } | null;
+    const j = (await res.json().catch(() => null)) as { data?: Record<string, unknown>[] } | null;
     const list = Array.isArray(j?.data) ? j!.data : null;
     if (!list) return { ok: false, error: "The provider did not send a model list." };
-    return { ok: true, models: cleanModels(list.map((m) => ({ id: m?.id, contextWindow: m?.context_window }))) };
+    // xAI's list carries its context length and prices ("USD cents per 100 million tokens",
+    // https://docs.x.ai/developers/rest-api-reference/inference/models, read 2026-11-30): magpie audit item 6.
+    return { ok: true, models: cleanModels(list.map((m) => ({
+      id: m?.id, contextWindow: m?.context_window ?? m?.context_length,
+      ...("prompt_text_token_price" in (m ?? {}) ? { input: xaiPerMillion(m.prompt_text_token_price), output: xaiPerMillion(m.completion_text_token_price), cached: xaiPerMillion(m.cached_prompt_text_token_price) } : {}),
+    }))) };
   } catch (err) {
     return { ok: false, error: fetchProblem(err) ?? short(String((err as Error)?.message ?? err)) };
   }
@@ -231,6 +247,8 @@ export async function testProvider(userId: string, baseUrl: string, id: string |
       if (r.ok) return { ok: true, detail: "The key works." };
       return { ok: false, detail: r.status === 401 || r.status === 403 ? "The provider refused this key." : `The provider answered ${r.status}.` };
     }
+    // A provider without a model list (modelpresets.ts listsModels: false): the one-token check needs a model name.
+    if (res.status === 404 || res.status === 405) return { ok: false, detail: "This provider does not list its models: type one model name, then test again." };
     return { ok: false, detail: `The provider answered ${res.status}.` };
   } catch (err) {
     return { ok: false, detail: fetchProblem(err) ?? short(String((err as Error)?.message ?? err)) };

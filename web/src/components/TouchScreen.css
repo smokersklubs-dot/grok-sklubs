@@ -1,0 +1,119 @@
+/* TouchScreen.tsx — the bot's screen with a finger: zoomed picture, touch marks, magnifier, phone keyboard field, toolbar,
+   full screen. The viewer is always dark. */
+
+/* The browser never scrolls, zooms, bounces or refreshes the page under a finger on the screen
+   (https://developer.mozilla.org/en-US/docs/Web/CSS/touch-action, …/CSS/overscroll-behavior). */
+.viewer { overscroll-behavior: none; }
+.ts { position: absolute; inset: 0; display: flex; flex-direction: column; overscroll-behavior: contain; }
+.ts-viewport { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; overscroll-behavior: contain;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.ts-content { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+/* The zoom, on the picture itself (TouchScreen.tsx explains why not on its container). */
+.ts-content canvas, .ts-content > img { transform-origin: 0 0; transform: translate(var(--ts-x, 0px), var(--ts-y, 0px)) scale(var(--ts-z, 1)); }
+.ts-content .live-screen > div { overflow: hidden !important; }
+.ts-content > img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; background: #000; user-select: none; -webkit-user-drag: none; }
+.ts-viewport[data-zoom]:not([data-zoom="1.00"]) .live-screen canvas { border-radius: 0; box-shadow: none; }
+
+/* Where the finger is (while it is down), where the click landed (a ring that fades), the magnifier, the trackpad pointer. */
+.ts-marker, .ts-ring, .ts-loupe, .ts-cursor { position: absolute; z-index: 3; pointer-events: none; }
+.ts-marker { width: 38px; height: 38px; margin: -19px 0 0 -19px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45), inset 0 0 0 2px rgba(0, 0, 0, 0.35); }
+.ts-marker::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6); }
+.ts-ring { width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; border: 3px solid #5b8def; background: rgba(91, 141, 239, 0.25); animation: ts-ring 0.7s ease-out both; }
+.ts-ring.is-right { border-color: #f5a524; background: rgba(245, 165, 36, 0.25); }
+.ts-ring span { position: absolute; left: 50%; top: -30px; transform: translateX(-50%); padding: 3px 8px; border-radius: 8px; background: rgba(15, 18, 24, 0.88); color: #fff; font-size: 12px; white-space: nowrap; }
+@keyframes ts-ring { from { transform: scale(0.5); opacity: 1; } 70% { opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+.ts-loupe { width: 128px; height: 128px; border-radius: 50%; overflow: hidden; border: 3px solid #fff; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55); transform: translate(-50%, calc(-100% - 34px)); background: #000; }
+.ts-loupe.is-below { transform: translate(-50%, 34px); }
+.ts-loupe canvas { display: block; width: 100%; height: 100%; }
+.ts-loupe::before, .ts-loupe::after { content: ""; position: absolute; left: 50%; top: 50%; background: #ff3b5c; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7); }
+.ts-loupe::before { width: 18px; height: 2px; margin: -1px 0 0 -9px; }
+.ts-loupe::after { width: 2px; height: 18px; margin: -9px 0 0 -1px; }
+.ts-cursor { width: 22px; height: 22px; margin: -3px 0 0 -5px; color: #fff; filter: drop-shadow(0 0 1.5px #000) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6)); }
+.ts-cursor svg { fill: #fff; }
+
+/* The field the phone keyboard types into: focusable, never seen (16 px so iOS does not zoom the page on focus). */
+.ts-field { position: absolute; left: 0; top: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; font-size: 16px; resize: none; pointer-events: none; caret-color: transparent; }
+
+/* The toolbar: big buttons in one row, thumb-reachable under the screen; the special keys above it. */
+.ts-bar-wrap { display: flex; flex-direction: column; gap: 6px; width: 100%; min-width: 0; }
+.ts-bar, .ts-keys { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px; justify-content: safe center; }
+.ts-bar::-webkit-scrollbar, .ts-keys::-webkit-scrollbar { display: none; }
+.ts-btn { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 60px; min-height: 52px; padding: 4px 8px;
+  border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.08); color: #eceef1; font-size: 11.5px; font-weight: 550; line-height: 1.2; }
+.ts-btn span { max-width: 92px; text-align: center; }
+.ts-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); }
+.ts-btn.is-on { background: #fff; border-color: #fff; color: #17181b; }
+.ts-btn:disabled { opacity: 0.55; }
+/* The phone keyboard and the trackpad mode are for touch screens; a mouse and a real keyboard drive the screen directly. */
+@media not (any-pointer: coarse) { .ts-touch-only { display: none; } }
+.ts-btn-main { background: var(--accent, #5b8def); border-color: transparent; color: var(--accent-fg, #fff); font-weight: 650; }
+.ts-btn-main:hover:not(:disabled) { background: var(--accent, #5b8def); filter: brightness(1.08); }
+.ts-key { flex: none; min-width: 48px; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.1); color: #fff; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.ts-key:active { background: rgba(255, 255, 255, 0.28); }
+.ts-latency { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; align-self: center; flex: none; min-width: 44px; padding: 0 2px; font-size: 11.5px; color: #c9ced6; white-space: nowrap; }
+.ts-bar-wrap.is-floating .ts-latency { flex-direction: row; gap: 6px; }
+.ts-latency-dot { width: 8px; height: 8px; border-radius: 50%; background: #3ecf8e; }
+.ts-latency.is-ok .ts-latency-dot { background: #f5a524; }
+.ts-latency.is-slow .ts-latency-dot { background: #f05252; }
+
+/* Full screen: the frame fills the device (Fullscreen API, or pinned with CSS where there is none — lib/fullView.ts),
+   clear of the notch and the system bars (safe-area insets); a floating toolbar at the top hides itself and comes back
+   with a tap on the handle at the top edge. */
+.screen-frame.is-full { aspect-ratio: auto !important; }
+.screen-frame.is-pseudo-full { position: fixed; inset: 0; z-index: 1000; width: auto; height: auto; border-radius: 0; background: #000; }
+.screen-frame.is-full .ts { inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.ts-float { position: absolute; top: 0; left: 0; right: 0; z-index: 6; padding: 8px 8px 10px; background: linear-gradient(rgba(10, 11, 13, 0.92), rgba(10, 11, 13, 0.72));
+  transform: translateY(-105%); transition: transform 0.18s ease; }
+.ts-float.is-shown { transform: none; }
+/* Floating: the way out, the delay and « Rendre la main » first (top row), the tools under them; one row when sideways. */
+.ts-bar-wrap.is-floating { flex-direction: column-reverse; }
+.ts-bar-top { display: flex; align-items: center; gap: 8px; }
+.ts-bar-top .ts-btn { flex-direction: row; gap: 6px; min-height: 48px; padding: 4px 12px; }
+.ts-bar-top .ts-btn-icon { width: 52px; min-width: 52px; padding: 0; }
+.ts-bar-top .ts-btn-main { margin-left: auto; min-width: 0; flex: 0 1 auto; }
+.ts-bar-top .ts-btn span { max-width: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (orientation: landscape) {
+  .ts-bar-wrap.is-floating { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .ts-bar-wrap.is-floating .ts-bar { order: 1; flex: 1 1 auto; justify-content: flex-start; }
+  .ts-bar-wrap.is-floating .ts-bar-top { order: 2; }
+  .ts-bar-wrap.is-floating .ts-keys { order: 3; flex-basis: 100%; }
+}
+.ts-edge { position: absolute; top: 0; left: 50%; z-index: 5; width: 112px; height: 40px; margin-left: -56px; border-radius: 0 0 14px 14px; background: transparent; }
+.ts-edge::after { content: ""; position: absolute; left: 50%; top: 8px; width: 44px; height: 5px; margin-left: -22px; border-radius: 3px; background: rgba(255, 255, 255, 0.7); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4); }
+.ts-rotate { position: absolute; left: 50%; bottom: 24px; z-index: 6; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 8px; max-width: calc(100% - 32px); padding: 10px 14px;
+  border-radius: 14px; background: rgba(15, 18, 24, 0.9); color: #fff; font-size: 14px; pointer-events: none; }
+.viewer-shot { position: relative; width: 100%; height: 100%; }
+
+.viewer-touch { flex: none; padding: 0 8px 10px; }
+
+/* A phone: the screen takes the whole width and the height left (room to zoom); the viewer's other buttons fit in one
+   row that scrolls sideways (the one that ends a takeover first), the touch toolbar under it for the thumb. */
+@media (pointer: coarse) and (max-width: 760px), (pointer: coarse) and (max-height: 500px) {
+  .viewer .viewer-stage { padding: 0; }
+  .viewer .screen-frame-wrap.is-stage { width: 100%; height: 100%; border-radius: 0; }
+  .viewer .screen-frame-wrap.is-stage .screen-frame { aspect-ratio: auto; flex: 1 1 auto; border-radius: 0; }
+  .viewer .screen-frame-wrap.is-stage .drive-bar { border-radius: 0; }
+  .viewer .viewer-foot { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; gap: 8px; padding: 8px 8px 6px; }
+  .viewer .viewer-foot > * { flex: none; }
+  .viewer .viewer-foot .viewer-tools { flex-wrap: nowrap; }
+  .viewer .viewer-foot .btn-accent { order: -1; }
+  .viewer .viewer-foot .viewer-error { max-width: 85vw; white-space: normal; }
+  .viewer .viewer-foot .viewer-hint { display: none; }
+  .ts-bar > .ts-btn { flex: 1 1 0; min-width: 0; max-width: 96px; padding: 4px 4px; }
+  .ts-btn span { max-width: 100%; }
+}
+/* A phone held sideways: the header shrinks so the screen gets the height. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .viewer .viewer-bar { padding: 4px 10px; }
+  .viewer .viewer-foot { padding: 4px 8px; }
+  .viewer-touch { padding-bottom: 4px; }
+  .ts-btn { min-height: 44px; flex-direction: row; gap: 6px; }
+  .ts-bar > .ts-btn { max-width: 150px; }
+  .screen-frame-wrap.is-stage.is-driving { --bar: 44px; }
+  .screen-frame-wrap.is-stage .drive-bar { height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .ts-ring { animation: none; opacity: 0.8; } .ts-float { transition: none; } }
+/* noVNC draws the remote cursor on touch screens as a fixed canvas on <body> where the last mouse event was (its
+   lib/util/cursor.js "fallback", z-index 65535); the touch layer sends exact pointer messages instead, so that canvas would
+   stay at a stale place: hidden while this view is open (the touch layer shows its own marks and trackpad pointer). */
+body:has(.ts) > canvas[style*="65535"] { display: none !important; }

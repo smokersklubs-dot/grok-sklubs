@@ -2680,4 +2680,10 @@ export const de: Record<string, string> = {
   "the account's computer is busy": "der Computer des Kontos ist belegt",
   "One of your computers was lent to a customer who needed it: it was idle, so it went to sleep (its files are kept). It wakes again by itself when you need it.": "Einer deiner Computer wurde einem Kunden geliehen, der ihn brauchte: Er wurde nicht benutzt und ist deshalb in den Ruhezustand gegangen (seine Dateien bleiben erhalten). Er wacht von selbst wieder auf, wenn du ihn brauchst.",
   "All the computers of this server are busy right now, so mine could not start. Nothing was stopped and nothing is lost. One of them will be lent to me as soon as its current task ends: I will go on by myself then. You can also press Continue later.": "Alle Computer dieses Servers sind gerade belegt, deshalb konnte meiner nicht starten. Es wurde nichts gestoppt und nichts ist verloren. Einer von ihnen wird mir geliehen, sobald seine aktuelle Aufgabe fertig ist: Dann mache ich von selbst weiter. Du kannst auch später auf Weiter drücken.",
+  "This message was not sent to the model: it contains a secret you chose to block ({kinds}). Nothing left the server. Remove it, or change the rule in Settings → Secret masking.": "Diese Nachricht wurde nicht an das Modell gesendet: Sie enthält ein Geheimnis, das du blockieren wolltest ({kinds}). Nichts hat den Server verlassen. Entferne es oder ändere die Regel unter Einstellungen → Geheimnisse maskieren.",
+  "The secret-masking step failed, so nothing was sent to the model (fail closed). Try again; if it keeps failing, tell the owner of this server.": "Der Schritt zum Maskieren der Geheimnisse ist fehlgeschlagen, deshalb wurde nichts an das Modell gesendet (geschlossenes Scheitern). Versuch es noch einmal; wenn es weiter scheitert, sag dem Eigentümer dieses Servers Bescheid.",
+  "That rule does not exist.": "Diese Regel gibt es nicht.",
+  "A vault value is always masked.": "Ein Tresorwert wird immer maskiert.",
+  "Type a text to try (at most 20,000 characters).": "Gib einen Text zum Ausprobieren ein (höchstens 20.000 Zeichen).",
+  "Unknown rule.": "Unbekannte Regel.",
 };

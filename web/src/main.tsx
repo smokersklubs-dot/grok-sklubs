@@ -10,9 +10,13 @@ import "./styles/panels.css";
 import "./styles/today.css";
 import { startCustomTheme } from "./lib/customtheme";
 import { localeReady } from "./i18n";
+import { listenForInstallPrompt } from "./lib/installprompt";
 
 // L161: the colour theme the owner applied from a bot's proposal (lib/customtheme.ts).
 startCustomTheme();
+
+// The browser's offer to install the web app, kept for the « Installer Sklubot sur ton téléphone » button (AndroidInstall.tsx).
+listenForInstallPrompt();
 
 // The service worker only makes the app shell launch offline; it never touches /api/ requests.
 if (import.meta.env.PROD && "serviceWorker" in navigator) {

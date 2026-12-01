@@ -2680,4 +2680,10 @@ export const es: Record<string, string> = {
   "the account's computer is busy": "el ordenador de la cuenta está ocupado",
   "One of your computers was lent to a customer who needed it: it was idle, so it went to sleep (its files are kept). It wakes again by itself when you need it.": "Uno de tus ordenadores se prestó a un cliente que lo necesitaba: no se estaba usando, así que se puso en reposo (sus archivos se conservan). Se vuelve a encender solo cuando lo necesites.",
   "All the computers of this server are busy right now, so mine could not start. Nothing was stopped and nothing is lost. One of them will be lent to me as soon as its current task ends: I will go on by myself then. You can also press Continue later.": "Todos los ordenadores de este servidor están ocupados ahora mismo, así que el mío no ha podido arrancar. No se ha detenido nada y no se ha perdido nada. Uno de ellos me será prestado en cuanto termine su tarea actual: entonces seguiré solo. También puedes pulsar Continuar más tarde.",
+  "This message was not sent to the model: it contains a secret you chose to block ({kinds}). Nothing left the server. Remove it, or change the rule in Settings → Secret masking.": "Este mensaje no se ha enviado al modelo: contiene un secreto que elegiste bloquear ({kinds}). Nada ha salido del servidor. Quítalo o cambia la regla en Ajustes → Ocultación de secretos.",
+  "The secret-masking step failed, so nothing was sent to the model (fail closed). Try again; if it keeps failing, tell the owner of this server.": "El paso de ocultación de secretos ha fallado, así que no se ha enviado nada al modelo (fallo cerrado). Inténtalo de nuevo; si sigue fallando, avisa al propietario de este servidor.",
+  "That rule does not exist.": "Esa regla no existe.",
+  "A vault value is always masked.": "Un valor de la caja fuerte siempre se oculta.",
+  "Type a text to try (at most 20,000 characters).": "Escribe un texto para probar (20.000 caracteres como máximo).",
+  "Unknown rule.": "Regla desconocida.",
 };

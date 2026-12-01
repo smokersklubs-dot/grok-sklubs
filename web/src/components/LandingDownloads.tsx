@@ -1,8 +1,10 @@
 /**
  * « Télécharger » on the landing page (Landing.tsx): four honest cards from GET /api/downloads (LandingApps.tsx).
  *  - Web: opens the app (sign-in), nothing to install;
- *  - Android: the file this server offers (or the newest one attached to a GitHub release); the older WebView build is
- *    said to be one (`legacy`); none → the download page;
+ *  - Android: first the web app's install (AndroidInstall.tsx: the browser's own dialog, else the steps for the browser
+ *    in use), because the APK is blocked by Samsung's Auto Blocker and Google Play Protect on many phones; the APK
+ *    (this server's file, or the newest one of a GitHub release; the older WebView build said to be one) folded under
+ *    « Fichier APK (avancé) »;
  *  - Ordinateur (with the Relais built in): the visitor's system first, else every desktop build there is; none → « Bientôt »
  *    and the releases page; Mac without a build → « bientôt »;
  *  - iPhone / iPad: « Bientôt », the web app meanwhile.
@@ -12,6 +14,7 @@ import { useT, type Key } from "../i18n";
 import { desktopApp } from "../lib/desktop";
 import { DOWNLOAD_PATH, type Os } from "../lib/platform";
 import type { AppDownloads, DesktopDownload } from "../types";
+import { ApkAdvanced, PlaySoon, PwaInstall } from "./AndroidInstall";
 import { Icon, type IconName } from "./Icon";
 import { mbOf } from "./LandingApps";
 
@@ -43,7 +46,6 @@ export function LandingDownloads({ data, os, onOnline }: { data: AppDownloads | 
   // One button per system: its preferred build (installer before archive).
   const best = files.filter((f, i) => files.findIndex((g) => g.os === f.os) === i);
   const releases = data?.releasesUrl ?? "https://github.com/smokersklubs-dot/grok-sklubs/releases";
-  const apk = data?.android ?? null;
   const loading = data === undefined;
   return (
     <>
@@ -54,18 +56,10 @@ export function LandingDownloads({ data, os, onOnline }: { data: AppDownloads | 
           <p className="ln-dl-meta">{t("lp.apps.web.meta")}</p>
         </Card>
 
-        <Card icon="smartphone" title={t("ln.dl.android.t")} text={t(apk?.legacy ? "ln.dl.android.legacy" : "ln.dl.android")} mine={os === "android"}>
-          {apk ? (
-            <>
-              <a className={`btn btn-block ${os === "android" ? "btn-primary" : ""}`} href={apk.url} download={apk.name ?? "sklubot.apk"}><Icon name="download" size={15} />{t("lp.dl.android")}</a>
-              <p className="ln-dl-meta">{apk.version ? t("lp.dl.meta", { v: apk.version, mb: mbOf(apk.size) }) : t("lp.dl.size", { mb: mbOf(apk.size) })}</p>
-            </>
-          ) : (
-            <>
-              <a className="btn btn-block" href={DOWNLOAD_PATH}>{t("lp.apps.see")}</a>
-              {!loading && <p className="ln-dl-meta">{t("lp.apps.none")}</p>}
-            </>
-          )}
+        <Card icon="smartphone" title={t("ln.dl.android.t")} text={t("ln.dl.android")} mine={os === "android"}>
+          <PwaInstall os={os} />
+          <ApkAdvanced data={data} />
+          <PlaySoon />
         </Card>
 
         <Card icon="monitor" title={t("ln.dl.desktop.t")} text={t("ln.dl.desktop")} mine={!!desktopOs} soon={!loading && best.length === 0}>
