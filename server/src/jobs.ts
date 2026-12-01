@@ -45,7 +45,9 @@ export const READ_SCRIPT = `d=${JOBS_DIR}; if [ -f "$d/$1.exit" ]; then cat "$d/
 export const KILL_SCRIPT = `d=${JOBS_DIR}; p=$(cat "$d/$1.pid" 2>/dev/null) || exit 0; kill -TERM -"$p" 2>/dev/null; sleep 2; kill -KILL -"$p" 2>/dev/null; true`;
 
 /** For each id given: "<id> exit <code>", "<id> run" (its process is alive) or "<id> gone". */
-export const STATUS_SCRIPT = `d=${JOBS_DIR}; for id in "$@"; do if [ -f "$d/$id.exit" ]; then echo "$id exit $(cat "$d/$id.exit")"; elif [ -f "$d/$id.pid" ] && kill -0 "$(cat "$d/$id.pid")" 2>/dev/null; then echo "$id run"; else echo "$id gone"; fi; done`;
+// A job that ends between the two looks (no exit file yet, then its process already gone) has written its exit file by
+// then: look for it once more before calling the job gone.
+export const STATUS_SCRIPT = `d=${JOBS_DIR}; for id in "$@"; do if [ -f "$d/$id.exit" ]; then echo "$id exit $(cat "$d/$id.exit")"; elif [ -f "$d/$id.pid" ] && kill -0 "$(cat "$d/$id.pid")" 2>/dev/null; then echo "$id run"; elif [ -f "$d/$id.exit" ]; then echo "$id exit $(cat "$d/$id.exit")"; else echo "$id gone"; fi; done`;
 
 /** Moves a finished job's log to ~/.sklubot/outputs/<id>.txt (kept: the full output) and removes its other files. */
 const KEEP_SCRIPT = `d=${JOBS_DIR}; mkdir -p ${OUT_DIR} && mv "$d/$1.log" "${OUT_DIR}/$1.txt"; rm -f "$d/$1.pid" "$d/$1.exit"`;
