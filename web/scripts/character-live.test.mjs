@@ -185,14 +185,19 @@ test("the speaking mouth follows the audio actually played, and closes on its si
     const meter = document.querySelector(".character-review output")?.textContent ?? "";
     return { transform: m?.style.transform ?? "", level: parseInt(meter, 10) };
   });
-  await page.waitForTimeout(1000);
-  const sound = await sample();
-  await page.waitForTimeout(2000);
-  const silence = await sample();
-  await page.waitForTimeout(2000);
-  const louder = await sample();
-  assert.ok(sound.level > 5, `sound measured (${sound.level} %)`);
-  assert.equal(silence.level, 0, "silence measured as silence, not an invented syllable");
+  // Sample every 100 ms over the whole signal, so a playback that starts late on a busy machine does not shift
+  // fixed-time samples into the wrong segment: find the sound, then the silence after it, then the louder part.
+  const samples = [];
+  for (let i = 0; i < 75; i++) { samples.push(await sample()); await page.waitForTimeout(100); }
+  const firstSound = samples.findIndex((x) => x.level > 5);
+  assert.ok(firstSound >= 0, `sound measured (${samples.map((x) => x.level).join(",")})`);
+  let silenceAt = -1;
+  for (let i = firstSound; i + 4 < samples.length; i++) if (samples.slice(i, i + 5).every((x) => x.level === 0)) { silenceAt = i + 2; break; }
+  assert.ok(silenceAt > 0, `silence measured as silence, not an invented syllable (${samples.map((x) => x.level).join(",")})`);
+  const sounds = samples.slice(firstSound, silenceAt).filter((x) => x.level > 5);
+  const sound = sounds[Math.floor(sounds.length / 2)];
+  const silence = samples[silenceAt];
+  const louder = samples.slice(silenceAt).reduce((a, b) => (b.level > a.level ? b : a), silence);
   assert.ok(louder.level > sound.level, `louder sound, wider mouth (${louder.level} % > ${sound.level} %)`);
   const open = (tr) => Number(/scale\([\d.]+, ([\d.]+)\)/.exec(tr)?.[1] ?? NaN);
   assert.ok(open(silence.transform) < 0.2, `closed on silence (${silence.transform})`);
