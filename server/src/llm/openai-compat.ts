@@ -1,4 +1,5 @@
 import { cacheLayout } from "./cachelayout.js";
+import { coarenaErgoToolSchema, isCoarenaErgo } from "./coarena-ergo.js";
 import { toolsForCall } from "./toolsearch.js";
 import { ThinkSplitter } from "./thinktags.js";
 import { repairJson } from "./jsonrepair.js";
@@ -159,8 +160,12 @@ export class OpenAiCompatProvider implements LlmProvider {
       stream_options: { include_usage: true },
       messages: toWire(laid.system, laid.messages, { providerId: this.id, echoReasoning: !!this.opts.echoReasoning, images: this.opts.imagesFor?.(req.model) ?? this.opts.images !== false }),
     };
-    if (tools.length)
-      body.tools = tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.inputSchema } }));
+    if (tools.length) {
+      const adaptSchema = isCoarenaErgo(this.opts.baseUrl, req.model);
+      body.tools = tools.map((t) => ({ type: "function", function: {
+        name: t.name, description: t.description, parameters: adaptSchema ? coarenaErgoToolSchema(t.inputSchema) : t.inputSchema,
+      } }));
+    }
     Object.assign(body, this.opts.extraBody?.(req, tools.length > 0) ?? {});
     if (this.opts.sendsEffort) body.reasoning_effort = req.effort === "low" ? "low" : req.effort === "medium" ? "medium" : "high";
 
