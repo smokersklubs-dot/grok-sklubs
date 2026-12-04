@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -10,7 +10,7 @@ test("the private FreeLLMAPI socket sends an authenticated chat through the isol
   await chmod(root, 0o755);
   const dist = join(root, "server", "dist");
   await mkdir(dist, { recursive: true });
-  await writeFile(join(root, "node"), `#!${process.execPath}\nrequire('./server/dist/index.js');\n`, { mode: 0o755 });
+  await symlink(process.execPath, join(root, "node"));
   await writeFile(join(dist, "index.js"), `
 const {createServer} = require('node:http');
 const {admin} = JSON.parse(process.env.FREEAPI_CONFIG_JSON);
