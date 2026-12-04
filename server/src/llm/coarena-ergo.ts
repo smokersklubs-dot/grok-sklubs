@@ -1,0 +1,24 @@
+export function isCoarenaErgo(baseUrl: string, model: string): boolean {
+  return baseUrl.replace(/\/+$/, "") === "https://coarena.ai/api/v1" && /^(?:amazon\/)?ergo-1-0$/.test(model);
+}
+
+const schemaMaps = new Set(["properties", "patternProperties", "$defs", "definitions", "dependentSchemas"]);
+const childSchemas = new Set([
+  "items", "additionalItems", "prefixItems", "contains", "additionalProperties", "unevaluatedItems", "unevaluatedProperties",
+  "propertyNames", "allOf", "anyOf", "oneOf", "not", "if", "then", "else",
+]);
+
+/** Coarena's Ergo accepts maxLength 1,000,000 but rejects the 2,000,000 used by our artifact tools even on a text turn.
+ * Omit larger bounds from the wire schema only. The tool handler still validates with the original schema. */
+export function coarenaErgoToolSchema(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(coarenaErgoToolSchema);
+  if (!schema || typeof schema !== "object") return schema;
+
+  return Object.fromEntries(Object.entries(schema).flatMap(([keyword, value]) => {
+    if (keyword === "maxLength" && typeof value === "number" && value > 1_000_000) return [];
+    if (schemaMaps.has(keyword) && value && typeof value === "object" && !Array.isArray(value)) {
+      return [[keyword, Object.fromEntries(Object.entries(value).map(([name, child]) => [name, coarenaErgoToolSchema(child)]))]];
+    }
+    return [[keyword, childSchemas.has(keyword) ? coarenaErgoToolSchema(value) : value]];
+  }));
+}
