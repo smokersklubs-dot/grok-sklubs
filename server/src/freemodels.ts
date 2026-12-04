@@ -101,9 +101,9 @@ export function resetFreeUsage() { q.run("DELETE FROM free_requests"); pool.rema
 
 /** One model call on the shared pool: counted, or refused with the card. */
 async function takeShared(userId: string): Promise<void> {
-  if (usedToday(userId) >= dailyCap()) throw new FreeQuotaError(userId, false);
+  if (usedToday(userId) >= dailyCap()) throw new FreeQuotaError(userId, false, 86_400_000 - Date.now() % 86_400_000);
   if (Date.now() - pool.checkedAt > poolEveryMs()) await refreshFreePool();
-  if (pool.remaining !== null && pool.remaining <= 0) throw new FreeQuotaError(userId, false);
+  if (pool.remaining !== null && pool.remaining <= 0) throw new FreeQuotaError(userId, false, 86_400_000 - Date.now() % 86_400_000);
   q.run("INSERT INTO free_requests (user_id, day, n) VALUES (?, ?, 1) ON CONFLICT (user_id, day) DO UPDATE SET n = n + 1", userId, today());
   if (pool.remaining !== null) pool.remaining--;
 }
@@ -113,7 +113,7 @@ export class FreeQuotaError extends Error {
   // isHostedStop() reads the name: the turn ends with hosted.ts stopNotice(…, "free"), never with a backup model.
   override readonly name = "HostedStopError";
   readonly reason = "free" as const;
-  constructor(readonly userId: string, readonly own: boolean) { super(own ? "OpenRouter's free limit of this account is reached for now." : "This account's free share of today is used up."); }
+  constructor(readonly userId: string, readonly own: boolean, readonly retryAfterMs?: number | null) { super(own ? "OpenRouter's free limit of this account is reached for now." : "This account's free share of today is used up."); }
 }
 
 // ── Who may use it ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -177,7 +177,7 @@ class FreeProvider implements LlmProvider {
       try { const res = await this.inner.runTurn(call); return { ...res, usage: { ...res.usage, costUsd: res.usage.costUsd ?? 0, key: this.own ? "@own-openrouter" : "@server-free" } }; } // free: 0 $ even when not reported
       catch (err) {
         if (!(err instanceof ProviderError) || err.status !== 429 || req.signal?.aborted) throw err;
-        if (started || attempt >= retries()) { if (!this.own) pool.checkedAt = 0; throw new FreeQuotaError(this.userId, this.own); }
+        if (req.freeRelay || started || attempt >= retries()) { if (!this.own) pool.checkedAt = 0; throw new FreeQuotaError(this.userId, this.own, err.retryAfterMs); }
         await sleep(Math.min(20_000, Math.max(backoffMs() * 3 ** attempt, err.retryAfterMs ?? 0)), req.signal);
       }
     }

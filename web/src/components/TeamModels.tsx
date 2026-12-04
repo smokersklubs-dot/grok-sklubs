@@ -4,6 +4,7 @@ import { useT } from "../i18n";
 import { ENGINE_BRAND, engineOfRef, prettyModel } from "../lib/engines";
 import { useStore } from "../store";
 import type { Bot, ModelOption } from "../types";
+import { GroupedModelOptions } from "./ModelOptions";
 import { ErrorNote } from "./ui";
 import { applySubscriptionModel, ConnectFlow } from "./AiAccounts";
 
@@ -51,7 +52,7 @@ function ModelRow({ bot, models, main, personal }: { bot: Bot; models: ModelOpti
     <select className="input" id={`team-model-${bot.id}`} disabled={busy} value={bot.model} onChange={(e) => void save(e.target.value)}>
       <option value="">{t("bot.serverDefault")}</option>
       {bot.model && !choices.some((m) => m.ref === bot.model) && <option value={bot.model}>{bot.model}</option>}
-      {choices.map((m) => <option key={m.ref} value={m.ref}>{modelName(m)}</option>)}
+      <GroupedModelOptions models={choices} label={modelName} />
     </select>
     {engine && <div className="team-model-connection">
       {connection !== "unchecked" && <span role="status">{t(connection === "shared" ? "teamModels.shared" : connection === "connected" ? "teamModels.connected" : "teamModels.missing")}</span>}

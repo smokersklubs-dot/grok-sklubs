@@ -1376,6 +1376,7 @@ export const es: Record<string, string> = {
   "The model did not answer in time.": "El modelo no ha respondido a tiempo.",
   "The model is not answering: {detail}": "El modelo no responde: {detail}",
   "My model {model} is not answering ({detail}). I am carrying on with the backup model {next}.": "Mi modelo {model} no responde ({detail}). Sigo con el modelo de reserva {next}.",
+  "The quota for {model} is used up. I am continuing with {next}.": "Se alcanzó la cuota de {model}. Continúo con {next}.",
   "The model stopped after a step without giving a final report. Completion is unconfirmed. Ask me to check the result and report what remains.": "El modelo se ha detenido tras un paso sin dar un informe final. No está confirmado que se haya terminado. Pídeme que compruebe el resultado e informe de lo que queda.",
   "Interrupted while resuming. Check the last action and tell me what to continue.": "Interrumpido al reanudar. Comprueba la última acción y dime qué debo continuar.",
   "The model sent back an empty reply, twice. Try asking again, maybe in other words.": "El modelo ha devuelto una respuesta vacía, dos veces. Vuelve a pedirlo, quizá con otras palabras.",

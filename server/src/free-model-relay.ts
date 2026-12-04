@@ -1,0 +1,82 @@
+import { apiProviders } from "./apimodels.js";
+import { newBotErgoRef } from "./coarena.js";
+import { FREE_ID, FREE_ROUTER, isFreeId } from "./freemodels.js";
+import { isHostedStop } from "./hosted.js";
+import { tr } from "./i18n.js";
+import { isCoarenaErgo } from "./llm/coarena-ergo.js";
+import { NATIVE_FREE_LLM_ID } from "./llm/freellmapi-models.js";
+import { MON_SERVICE, modelAvailable, modelLabel, resolveModel } from "./llm/index.js";
+import { ProviderError } from "./llm/types.js";
+import { monServiceView } from "./monservice.js";
+import { isOpenRouterUrl } from "./openrouter.js";
+import { rows, type BotRecord } from "./store.js";
+import type { Locale } from "./shared.js";
+
+export const KILO_FREE_REF = `${NATIVE_FREE_LLM_ID}:kilo-auto/free`;
+
+type FreeFamily = "ergo" | "kilo" | "openrouter";
+export function freeModelFamily(ref: string, userId: string): FreeFamily | null {
+  const sep = ref.indexOf(":");
+  if (sep < 0) return null;
+  const providerId = ref.slice(0, sep), model = ref.slice(sep + 1);
+  if (providerId === FREE_ID && isFreeId(model)) return "openrouter";
+  if (ref === KILO_FREE_REF) return "kilo";
+  if (providerId === NATIVE_FREE_LLM_ID && model === FREE_ROUTER) return "openrouter";
+  const own = providerId === MON_SERVICE ? monServiceView(userId) : providerId.startsWith("up-") ? apiProviders.get(userId, providerId) : null;
+  const base = own?.hasKey ? own.baseUrl : providerId === MON_SERVICE ? process.env.MONSERVICE_BASE_URL ?? "" : "";
+  if (isCoarenaErgo(base, model)) return "ergo";
+  return isOpenRouterUrl(base) && isFreeId(model) ? "openrouter" : null;
+}
+
+function resolvedFamily(ref: string, userId: string): FreeFamily | null {
+  const direct = freeModelFamily(ref, userId);
+  if (direct) return direct;
+  try {
+    const { provider, model } = resolveModel(ref, userId);
+    return freeModelFamily(`${provider.id}:${model}`, userId);
+  } catch { return null; }
+}
+
+/** Prefer the selected free route, then offer each other upstream once. */
+export function automaticFreeBackups(ref: string, userId: string): string[] | null {
+  const family = resolvedFamily(ref, userId);
+  if (!family) return null;
+  return [KILO_FREE_REF, `${FREE_ID}:${FREE_ROUTER}`, newBotErgoRef(userId)].filter((next): next is string => !!next && freeModelFamily(next, userId) !== family && modelAvailable(next, userId));
+}
+
+const cooldowns = new Map<string, number>();
+const quotaKey = (userId: string, family: FreeFamily) => `${userId}:${family}`;
+
+export function pauseFreeRoute(ref: string, userId: string, ms: number | null | undefined, now = Date.now()) {
+  const family = resolvedFamily(ref, userId);
+  if (!family) return;
+  const key = quotaKey(userId, family);
+  const until = now + Math.max(1000, Math.min(86_400_000, ms ?? 60_000));
+  cooldowns.set(key, Math.max(until, cooldowns.get(key) ?? 0));
+  if (cooldowns.size > 5000) {
+    for (const [id, end] of cooldowns) if (end <= now) cooldowns.delete(id);
+    while (cooldowns.size > 5000) cooldowns.delete(cooldowns.keys().next().value!);
+  }
+}
+
+export function freeRouteCooling(ref: string, userId: string, now = Date.now()): boolean {
+  const family = resolvedFamily(ref, userId);
+  if (!family) return false;
+  const key = quotaKey(userId, family), until = cooldowns.get(key);
+  if (!until) return false;
+  if (until > now) return true;
+  cooldowns.delete(key);
+  return false;
+}
+
+export function freeQuotaDelay(err: unknown): number | null {
+  if (isHostedStop(err) && err.reason === "free") return (err as { retryAfterMs?: number }).retryAfterMs ?? 60_000;
+  if (err instanceof ProviderError && (err.code === "out_of_credit" || err.status === 429)) return err.retryAfterMs ?? 60_000;
+  return null;
+}
+
+export function freeRelayNotice(bot: BotRecord, thread: number, locale: Locale, from: string, next: string) {
+  rows.append(bot, { kind: "notice", tone: "info", text: tr(locale, "The quota for {model} is used up. I am continuing with {next}.", {
+    model: modelLabel(from, bot.userId), next: modelLabel(next, bot.userId),
+  }) }, thread);
+}

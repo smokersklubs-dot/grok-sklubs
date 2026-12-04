@@ -1416,6 +1416,9 @@ export const en = {
   "brain.defaultText": "Uses {ref}",
   "brain.defaultTextNone": "Whatever this server is set to use",
   "brain.subscriptions": "My subscriptions",
+  "brain.free": "Free models",
+  "brain.otherApi": "Other API models",
+  "brain.freeRelay": "Ergo switches to FreeLLMAPI and then OpenRouter Free when limits are reached. If OpenRouter Free reaches its limit, FreeLLMAPI takes over.",
   "brain.subscriptionText": "My subscription · via {tool}",
   "brain.subscriptionNote": "Subscriptions run through the official tools of Anthropic (Claude Code) and OpenAI (Codex) on {name}'s own computer. They use your plan's limits and are for your personal use only.",
   "brain.api": "API models (this server's keys and yours)",
@@ -4412,6 +4415,7 @@ export const en = {
   "listen.muted": "Voices muted",
   // « Coordinateur d'échecs » (Incidents.tsx).
   "models.mutualAid": "Help between bots",
+  "models.freeRelay": "Automatic relay between free models",
   "models.mutualAidHint": "When a bot's brain fails (account signed out, no credit, service down), it hands its task to another of your bots whose brain works. Only the task goes, never its secrets.",
   "today.need.failure": "A problem waits for you",
   "failure.class.provider_down": "The AI service is not answering",

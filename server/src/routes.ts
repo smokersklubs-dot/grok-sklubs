@@ -3,6 +3,7 @@ import { registerSectionRoutes } from "./sectionroutes.js"; import { registerCha
 import { createHash } from "node:crypto";
 import { newBotErgoRef, registerCoarenaRoutes } from "./coarena.js";
 import { freeLlmProviderFor, freeLlmRef, registerFreeLlmRoutes } from "./freellmapi.js";
+import { freeModelFamily } from "./free-model-relay.js";
 import { closeSync, createReadStream } from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
@@ -543,7 +544,7 @@ const availableModels = async (userId: string, botId?: string) => [
     // Hosted mode: an operator's providers lent to this account's plan (by name and models only).
     ...(lentProviderIds(userId).length ? apiProviders.lentTo(userId).flatMap((p) => p.models.map((m) => ({ ref: `${p.id}:${m}`, provider: p.name, model: m, kind: "api" as const }))) : []),
     ...(subscriptionEnginesFor(userId) ? await engineModelsFor(userId, botId) : []),
-  ];
+  ].map((model) => ({ ...model, free: model.kind === "api" && !!freeModelFamily(model.ref, userId) }));
 api.get("/models", async (c) => c.json({ models: await availableModels(c.get("user").id, c.req.query("bot")), defaultRef: defaultModelRef(), newBotDefaultRef: newBotErgoRef(c.get("user").id) }));
 registerCoarenaRoutes(api);
 registerFreeLlmRoutes(api);
@@ -913,6 +914,7 @@ api.put("/reliability", async (c) => {
     ...(b.maxRetries !== undefined ? { maxRetries: int(b.maxRetries, RELIABILITY_LIMITS.maxRetries) } : {}),
     ...(b.maxContinuations !== undefined ? { maxContinuations: int(b.maxContinuations, RELIABILITY_LIMITS.maxContinuations) } : {}),
     ...(b.mutualAid !== undefined ? { mutualAid: typeof b.mutualAid === "boolean" ? b.mutualAid : fail(400, "mutualAid must be true or false.") } : {}),
+    ...(b.freeRelay !== undefined ? { freeRelay: typeof b.freeRelay === "boolean" ? b.freeRelay : fail(400, "freeRelay must be true or false.") } : {}),
   });
   return c.json(reliabilityOf(c.get("user").id));
 });

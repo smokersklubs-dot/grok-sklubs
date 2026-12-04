@@ -29,8 +29,9 @@ const freeEndpoint = () => ({
 function useAnonymousCall(userId: string) {
   const day = new Date().toISOString().slice(0, 10);
   const row = q.get<{ requests: number }>("SELECT requests FROM freellmapi_usage WHERE user_id = ? AND day = ?", userId, day);
-  if ((row?.requests ?? 0) >= DAILY_FREE_CALLS || anonymousPool.over("kilo")) {
-    throw new ProviderError("FreeLLMAPI's free limit has been reached. Try again later or connect your own API key.", { status: 429, transient: false });
+  const dailyLimit = (row?.requests ?? 0) >= DAILY_FREE_CALLS;
+  if (dailyLimit || anonymousPool.over("kilo")) {
+    throw new ProviderError("FreeLLMAPI's free limit has been reached. Try again later or connect your own API key.", { status: 429, transient: false, retryAfterMs: dailyLimit ? 86_400_000 - Date.now() % 86_400_000 : 60_000 });
   }
   q.run("INSERT INTO freellmapi_usage (user_id, day, requests) VALUES (?, ?, 1) ON CONFLICT (user_id, day) DO UPDATE SET requests = requests + 1", userId, day);
 }

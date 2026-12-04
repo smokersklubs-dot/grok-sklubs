@@ -88,12 +88,20 @@ export function ModelsSection() {
       setSaved(true);
       window.setTimeout(() => setSaved(false), 1500);
     } catch (e) {
+      if (patch.freeRelay !== undefined) setState((current) => current && { ...current, freeRelay: state.freeRelay });
       setError(errText(e));
     }
   };
   return (
     <>
       <h2>{t("settings.section.models")}</h2>
+      {state && <div className="action-row">
+        <div>
+          <p className="action-title">{t("models.freeRelay")}</p>
+          <p className="muted small">{t("brain.freeRelay")}</p>
+        </div>
+        <Toggle checked={state.freeRelay !== false} label={t("models.freeRelay")} onChange={(freeRelay) => void save({ freeRelay })} />
+      </div>}
       <OpenRouterFreePanel onChanged={() => setReload((n) => n + 1)} />{/* « Se connecter avec OpenRouter », free models (OpenRouterConnect.tsx) */}
       <AiAccountCards hideOpenRouter onChanged={() => setReload((n) => n + 1)} />
       <TeamModels key={reload} />

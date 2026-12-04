@@ -6,7 +6,8 @@ export type { Trigger } from "./turn-request.js";
 import { type Trigger, interruptedTrigger, threadOf, startsTainted, triggerMessage, needsWorkReport, missingReportText, noteMissingReport } from "./turn-request.js";
 import { setRelayAsker } from "../egress.js";
 import { connectors } from "../connectors.js";
-import { defaultModelRef, modelLabel, ProviderError, resolveModel, validateToolInput, type TurnResult, type Block, type ChatMessage, type Effort, type TextBlock, type ToolResultBlock, type ToolSpec, type ToolUseBlock } from "../llm/index.js";
+import { defaultModelRef, modelAvailable, modelLabel, ProviderError, resolveModel, validateToolInput, type TurnResult, type Block, type ChatMessage, type Effort, type TextBlock, type ToolResultBlock, type ToolSpec, type ToolUseBlock } from "../llm/index.js";
+import { automaticFreeBackups, freeQuotaDelay, freeRelayNotice, freeRouteCooling, pauseFreeRoute } from "../free-model-relay.js";
 import { tr } from "../i18n.js";
 import { imageServiceFor } from "../mediakeys.js"; // audit OGAI: the account's own picture key counts too
 import type { ActivityKind, Attachment, Row } from "../shared.js";
@@ -891,12 +892,16 @@ function spendKeyOf(bot: BotRecord, trigger: Exclude<Trigger, { kind: "resume" }
 async function modelLoop(turn: Turn) {
   const { bot } = turn;
   const loc = turn.user.locale;
-  // The bot's model, then its backups in order (see modelChain). A resumed turn starts on the model it paused on.
   const chain = modelChain({ ...bot, model: turn.modelRef });
+  const freeRelay = chain.length > 1 && automaticFreeBackups(chain[0], turn.user.id) !== null;
   let at = 0;
-  let { provider, model } = resolveModel(chain[0], turn.user.id);
-  // "Switch AI" under the first-reply notice (watch.ts): the next model of this chain.
-  watchNextModel(bot.id, () => chain[at + 1]);
+  const nextFree = () => chain.findIndex((ref, index) => index > at && modelAvailable(ref, turn.user.id) && !freeRouteCooling(ref, turn.user.id));
+  if (freeRelay && freeRouteCooling(chain[0], turn.user.id)) {
+    const ready = nextFree();
+    if (ready >= 0) { at = ready; turn.modelRef = chain[at]; freeRelayNotice(bot, turn.thread, loc, chain[0], chain[at]); }
+  }
+  let { provider, model } = resolveModel(chain[at], turn.user.id);
+  watchNextModel(bot.id, () => chain[freeRelay ? nextFree() : at + 1]);
   const rel = settings.reliability(turn.user.id);
   const caption = new Caption(turn);
   /** A reply cut off by the output limit: its row stays open and the continuation is written into it. */
@@ -925,6 +930,7 @@ async function modelLoop(turn: Turn) {
     const call = () => provider.runTurn({
       // The turn's stop, and "Switch AI" for this call only (watch.ts).
       model, system: turn.system, tools: requestingReport ? [] : turn.tools, effort: bot.effort as Effort, webSearch: !requestingReport && !bot.disabledTools.includes("web"), signal: callSignal(bot.id, turn.signal),
+      freeRelay: freeRelay && nextFree() >= 0,
       // Old pictures dropped (only the latest screenshots of this turn are sent again), old long tool results pruned.
       messages: prepareMessages(history.load(bot.id, turn.generation, turn.thread)),
       onText: (delta) => { if (!stream.started) activity(turn, "writing"); stream.push(delta); },
@@ -944,18 +950,37 @@ async function modelLoop(turn: Turn) {
         if (to) {
           stream.rollback(tr(loc, "The reply was interrupted. Trying again…"));
           const i = chain.indexOf(to, at + 1);
-          at = i > at ? i : at + 1;
+          const target = freeRelay ? nextFree() : at + 1;
+          if (target < 0) { stream.finish(); throw err; }
+          at = i > at && (!freeRelay || modelAvailable(chain[i], turn.user.id)) ? i : target;
           attempt = 0;
           ({ provider, model } = resolveModel(chain[at], turn.user.id));
           turn.modelRef = chain[at];
           continue;
         }
+        const quotaDelay = freeRelay ? freeQuotaDelay(err) : null;
+        if (quotaDelay !== null) pauseFreeRoute(chain[at], turn.user.id, quotaDelay);
+        const freeIndex = freeRelay ? nextFree() : -1;
+        if (quotaDelay !== null && freeIndex >= 0) {
+          stream.rollback(tr(loc, "The reply was interrupted. Trying again…"));
+          const from = chain[at], next = chain[freeIndex];
+          at = freeIndex;
+          attempt = 0;
+          overflowRetried = false;
+          ({ provider, model } = resolveModel(next, turn.user.id));
+          turn.modelRef = next;
+          freeRelayNotice(bot, turn.thread, loc, from, next);
+          audit(turn.user.id, "system", `${bot.name}: quota of ${from} used up, switched to ${next}`, bot.id);
+          noteFallback(bot, err, from, next, turn.thread);
+          continue;
+        }
         // Hosted mode: the plan stopped this model (budget spent on the operator's keys, own keys only, suspended). The next
         // model of the chain may be the account's own key: tried at once, without a retry or a "not answering" notice.
         if (isHostedStop(err)) {
-          const next = chain[at + 1];
+          const index = freeRelay ? freeIndex : at + 1;
+          const next = chain[index];
           if (!next || err.reason === "suspended") { stream.finish(); throw err; }
-          at++;
+          at = index;
           attempt = 0;
           ({ provider, model } = resolveModel(next, turn.user.id));
           turn.modelRef = next;
@@ -975,7 +1000,7 @@ async function modelLoop(turn: Turn) {
             .catch((e) => { console.error(`[compaction ${bot.name}]`, (e as Error)?.message ?? e); return false; }).finally(waited);
           if (done) continue;
         }
-        const wait = retryWait(err, attempt, rel.maxRetries); if (attempt === 0) warmBackups(turn.user, chain.slice(at + 1)); // L60: a rate limit gets a longer budget; the backups are checked meanwhile (backupmodels.ts)
+        const wait = retryWait(err, attempt, rel.maxRetries); if (attempt === 0) warmBackups(turn.user, chain.slice(at + 1).filter((ref) => !freeRelay || modelAvailable(ref, turn.user.id))); // L60: backups are checked meanwhile (backupmodels.ts)
         if (wait !== null) {
           attempt++;
           setLive(turn.user.id, bot.id, { caption: tr(loc, "{model} failed ({detail}). New try {n}/{max} in {s} s…", { model: modelLabel(turn.modelRef, turn.user.id), detail: errorDetail(err), n: attempt, max: retryBudget(err, rel.maxRetries), s: Math.max(1, Math.round(wait / 1000)) }) }); // nod item 3
@@ -983,7 +1008,7 @@ async function modelLoop(turn: Turn) {
           continue;
         }
         // Out of tries, or an error another try would not fix: on to the next model in the chain, if any.
-        const ni = nextBackupIndex(chain, at, turn.user.id, turnHasImages(turn)), next = chain[ni]; // L60: a backup known broken is skipped; one that reads pictures first
+        const ni = freeRelay ? freeIndex : nextBackupIndex(chain, at, turn.user.id, turnHasImages(turn)), next = chain[ni];
         if (!next) { stream.finish(); throw err; }
         at = ni;
         attempt = 0;

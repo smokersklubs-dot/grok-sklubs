@@ -1,0 +1,104 @@
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { test } from "node:test";
+import type { LlmProvider, TurnRequest } from "../src/llm/types.js";
+import type { Row } from "../src/shared.js";
+
+process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "sklubot-model-relay-"));
+process.env.SESSION_SECRET = "free-relay-test-secret-free-relay-test-secret";
+process.env.COMPUTER = "browser";
+process.env.OPEN_SIGNUP = "1";
+process.env.EMAIL_VERIFICATION = "0";
+process.env.NO_SCHEDULER = "1";
+delete process.env.HOSTED_MODE;
+
+const { api } = await import("../src/routes.js");
+const { apiProviders } = await import("../src/apimodels.js");
+const { modelChain } = await import("../src/agent/reliability.js");
+const { isBusy } = await import("../src/agent/loop.js");
+const { registerProvider, setFreeRoute, setUserProviderSource, ProviderError } = await import("../src/llm/index.js");
+const { isCoarenaQuotaError } = await import("../src/llm/coarena-ergo.js");
+const { FreeQuotaError } = await import("../src/freemodels.js");
+const { freeRouteCooling } = await import("../src/free-model-relay.js");
+
+test("Coarena distinguishes a spent Ergo quota from a short traffic limit", () => {
+  const base = "https://coarena.ai/api/v1";
+  assert.ok(isCoarenaQuotaError(base, "ergo-1-0", 429, '{"error":{"code":"insufficient_quota"}}'));
+  assert.ok(isCoarenaQuotaError(base, "amazon/ergo-1-0", 429, "Today's free usage is used up"));
+  assert.equal(isCoarenaQuotaError(base, "ergo-1-0", 429, "too many requests"), false);
+  assert.equal(isCoarenaQuotaError("https://example.com/v1", "ergo-1-0", 429, "insufficient_quota"), false);
+});
+
+test("Ergo and OpenRouter relay in order, keep tool results, and leave the bot's model selected", async () => {
+  let cookie = "";
+  async function call(method: string, url: string, body?: unknown) {
+    const res = await api.request(url, { method, headers: { cookie, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const set = res.headers.get("set-cookie");
+    if (set?.startsWith("sklubot_session=")) cookie = set.split(";")[0];
+    const value = await res.json() as any;
+    assert.ok(res.ok, JSON.stringify(value));
+    return value;
+  }
+  const { user } = await call("POST", "/auth/signup", { email: "relay@example.com", password: "relay-password-1", locale: "fr" });
+  assert.equal((await call("GET", "/reliability")).freeRelay, true);
+  const connection = apiProviders.create(user.id, { name: "Coarena", baseUrl: "https://coarena.ai/api/v1", key: "fake", preset: "coarena", images: false,
+    models: [{ id: "ergo-1-0", contextWindow: null, input: null, output: null, cached: null }] });
+  const ergoRef = `${connection.id}:ergo-1-0`, kiloRef = "up-freellmapi:kilo-auto/free", routerRef = "orfree:openrouter/free";
+  let failKilo = false, failRouter = false;
+  const calls: string[] = [];
+  const usage = { inputTokens: 1, outputTokens: 1, cachedTokens: 0 };
+  const scripted = (id: string, name: string, model: string, limit: () => Error | null): LlmProvider => ({
+    id, label: name, models: [model], available: () => true,
+    async runTurn(req: TurnRequest) {
+      assert.equal(req.model, model);
+      calls.push(name);
+      const error = limit();
+      if (error) throw error;
+      if (req.messages.at(-1)?.content.some((part) => part.type === "tool_result" && part.toolUseId === "tested-tool" && !part.isError)) {
+        return { model, usage, stopReason: "end", content: [{ type: "text", text: `OUTIL_OK ${name}` }] };
+      }
+      assert.ok(req.tools.some((tool) => tool.name === "routine_list"));
+      return { model, usage, stopReason: "tool_use", content: [{ type: "tool_use", id: "tested-tool", name: "routine_list", input: {} }] };
+    },
+  });
+  const ergo = scripted(connection.id, "Ergo", "ergo-1-0", () => new ProviderError("Quota exhausted", { status: 429, transient: false, code: "out_of_credit" }));
+  const kilo = scripted("up-freellmapi", "FreeLLMAPI", "kilo-auto/free", () => failKilo ? new ProviderError("Limit", { status: 429, transient: true }) : null);
+  const router = scripted("orfree", "OpenRouter", "openrouter/free", () => failRouter ? new FreeQuotaError(user.id, false) : null);
+  const paid = "separately-paid:paid";
+  registerProvider(scripted("separately-paid", "Paid", "paid", () => new Error("A paid model must never run as a free backup")));
+  setUserProviderSource((id) => id === user.id ? [ergo, kilo] : []);
+  setFreeRoute({ id: "orfree", provider: (id) => id === user.id ? router : null, replaces: () => false });
+
+  assert.deepEqual(modelChain({ model: ergoRef, fallbackModels: [paid], userId: user.id }), [ergoRef, kiloRef, routerRef]);
+  assert.deepEqual(modelChain({ model: routerRef, fallbackModels: [paid], userId: user.id }), [routerRef, kiloRef, ergoRef]);
+  assert.deepEqual(modelChain({ model: kiloRef, fallbackModels: [paid], userId: user.id }), [kiloRef, routerRef, ergoRef]);
+  assert.equal((await call("PUT", "/reliability", { freeRelay: false })).freeRelay, false);
+  assert.deepEqual(modelChain({ model: ergoRef, fallbackModels: [paid], userId: user.id }), [ergoRef]);
+  await call("PUT", "/reliability", { freeRelay: true });
+
+  let recipe = 0;
+  async function check(ref: string, expected: string[]) {
+    calls.length = 0;
+    const { bot } = await call("POST", "/bots", { name: `Recette ${++recipe}`, model: ref });
+    await call("POST", `/bots/${bot.id}/messages`, { text: "Appelle l’outil de test." });
+    for (let i = 0; i < 250 && isBusy(bot.id); i++) await delay(20);
+    const { rows } = await call("GET", `/bots/${bot.id}/rows`);
+    const result = expected.at(-1)!;
+    assert.ok(rows.some((row: Row) => row.body.kind === "message" && row.body.role === "assistant" && row.body.text === `OUTIL_OK ${result}`), JSON.stringify(rows));
+    assert.ok(rows.some((row: Row) => row.body.kind === "notice" && row.body.text.includes("Le quota")));
+    assert.deepEqual(calls, expected);
+    const listed = (await call("GET", "/bots")).bots.find((b: { id: string }) => b.id === bot.id);
+    assert.equal(listed.model, ref);
+  }
+  await check(ergoRef, ["Ergo", "FreeLLMAPI", "FreeLLMAPI"]);
+  await check(ergoRef, ["FreeLLMAPI", "FreeLLMAPI"]);
+  assert.equal(freeRouteCooling(ergoRef, user.id, Date.now() + 61_000), false);
+  failKilo = true;
+  await check(ergoRef, ["Ergo", "FreeLLMAPI", "OpenRouter", "OpenRouter"]);
+  assert.equal(freeRouteCooling(kiloRef, user.id, Date.now() + 61_000), false);
+  failKilo = false; failRouter = true;
+  await check(routerRef, ["OpenRouter", "FreeLLMAPI", "FreeLLMAPI"]);
+});

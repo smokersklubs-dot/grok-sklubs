@@ -1418,6 +1418,9 @@ export const fr: Dict = {
   "brain.defaultText": "Utilise {ref}",
   "brain.defaultTextNone": "Ce que le serveur utilise par défaut",
   "brain.subscriptions": "Mes abonnements",
+  "brain.free": "Modèles gratuits",
+  "brain.otherApi": "Autres modèles par API",
+  "brain.freeRelay": "Ergo passe à FreeLLMAPI puis à OpenRouter gratuit selon les quotas. Si OpenRouter gratuit atteint sa limite, FreeLLMAPI prend le relais.",
   "brain.subscriptionText": "Mon abonnement · via {tool}",
   "brain.subscriptionNote": "Les abonnements passent par les outils officiels d’Anthropic (Claude Code) et d’OpenAI (Codex), sur l’ordinateur de {name}. Ils utilisent les limites de ton forfait et sont réservés à ton usage personnel.",
   "brain.api": "Modèles par API (clés du serveur et les tiennes)",
@@ -4414,6 +4417,7 @@ export const fr: Dict = {
   "listen.muted": "Voix coupées",
   // « Coordinateur d'échecs » (Incidents.tsx).
   "models.mutualAid": "Entraide entre bots",
+  "models.freeRelay": "Relais automatique entre modèles gratuits",
   "models.mutualAidHint": "Quand le cerveau d'un bot lâche (compte déconnecté, plus de crédit, service en panne), il confie sa tâche à un autre de tes bots dont le cerveau marche. Seule la tâche passe, jamais ses secrets.",
   "today.need.failure": "Un souci t'attend",
   "failure.class.provider_down": "Le service d'IA ne répond pas",
