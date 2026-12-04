@@ -10,8 +10,8 @@
 import { CreditAlertField } from "./CreditAlertField"; // L150 OpenRouter credit alert
 import { OpenRouterFreePanel } from "./OpenRouterConnect"; // « Se connecter avec OpenRouter » (OAuth on the server)
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, enc, errText } from "../api";
-import { useStore } from "../store"; import { intlLocale, sideText } from "../i18n";
+import { api, ApiError, enc, errText } from "../api";
+import { useStore } from "../store"; import { intlLocale, sideText, useT } from "../i18n";
 import type { ApiProvider, Engine } from "../types";
 import { Icon } from "./Icon";
 import { LiveScreen } from "./LiveScreen";
@@ -32,8 +32,8 @@ const TEXT = {
     pkSearch: "Chercher un modèle", pkRecommended: "Recommandés", pkAll: "Tous les modèles ({n})", pkPrice: "{in} $ / {out} $ par million de tokens (entrée / sortie)",
     pkFree: "gratuit, limité", pkCtx: "{n} de contexte", pkImages: "lit les images", pkNone: "Aucun modèle ne correspond.", pkSave: "Garder ces {n} modèles", pkMax: "30 modèles au plus.",
     pkTools: "Seuls les modèles qui savent utiliser des outils sont proposés (tes bots en ont besoin). Prix d'OpenRouter, relus toutes les 6 heures.", pkClose: "Fermer",
-    gptTitle: "Mon compte ChatGPT", gptText: "Choisis le bot qui utilisera Codex avec ton abonnement ChatGPT.", gptBtn: "Connecter mon compte ChatGPT",
-    clTitle: "Mon compte Claude", clText: "Ouvre Claude Code sur le bureau du bot et connecte ton abonnement Claude.", clBtn: "Connecter mon compte Claude",
+    gptTitle: "ChatGPT / Codex", gptText: "Connecte ton abonnement ChatGPT pour utiliser Codex avec le bot choisi.", gptBtn: "Connecter ChatGPT / Codex",
+    clTitle: "Claude Code", clText: "Lance la connexion officielle à ton abonnement Claude sur le bureau du bot choisi.", clBtn: "Connecter Claude Code",
     own: "Ton abonnement reste à toi : seuls tes bots l'utilisent.", otherKey: "Une autre clé d'API (DeepSeek, OpenAI…)",
     sharedTitle: "ChatGPT pour mes bots", sharedHint: "Autorise Sklubot une fois sur ton installation personnelle. Chaque bot utilise ensuite ce compte avec son propre modèle, son bureau et ses fichiers.",
     sharedButton: "Continuer avec ChatGPT", sharedDone: "Ton abonnement ChatGPT est connecté pour tes bots.", disconnect: "Déconnecter l’abonnement partagé",
@@ -58,8 +58,8 @@ const TEXT = {
     pkSearch: "Search a model", pkRecommended: "Recommended", pkAll: "All models ({n})", pkPrice: "${in} / ${out} per million tokens (input / output)",
     pkFree: "free, rate-limited", pkCtx: "{n} context", pkImages: "reads images", pkNone: "No model matches.", pkSave: "Keep these {n} models", pkMax: "30 models at most.",
     pkTools: "Only models that can use tools are offered (your bots need them). OpenRouter's prices, read again every 6 hours.", pkClose: "Close",
-    gptTitle: "My ChatGPT account", gptText: "Choose the bot that will use Codex with your ChatGPT subscription.", gptBtn: "Connect my ChatGPT account",
-    clTitle: "My Claude account", clText: "Open Claude Code on the bot’s desktop and sign in with your Claude subscription.", clBtn: "Connect my Claude account",
+    gptTitle: "ChatGPT / Codex", gptText: "Connect your ChatGPT subscription to use Codex with the selected bot.", gptBtn: "Connect ChatGPT / Codex",
+    clTitle: "Claude Code", clText: "Open the official sign-in for your Claude subscription on the selected bot’s desktop.", clBtn: "Connect Claude Code",
     own: "Your subscription stays yours: only your bots use it.", otherKey: "Another API key (DeepSeek, OpenAI…)",
     sharedTitle: "ChatGPT for my bots", sharedHint: "Authorize Sklubot once on your personal installation. Each bot then uses this account with its own model, desktop and files.",
     sharedButton: "Continue with ChatGPT", sharedDone: "Your ChatGPT plan is connected for your bots.", disconnect: "Disconnect the shared plan",
@@ -149,7 +149,7 @@ export function OpenRouterModels({ chosen, onSaved, onClose }: { chosen: string[
 }
 
 /** « Mon compte OpenRouter »: the three steps, the key (write-only), Test, and the model picker once connected. */
-export function OpenRouterCard({ onChanged, signIn = true }: { onChanged?: () => void; /** false where the sign-in panel is already on the page (Settings → Models) */ signIn?: boolean }) {
+export function OpenRouterCard({ onChanged, onUseShared, signIn = true }: { onChanged?: () => void; onUseShared?: () => void; /** false where the sign-in panel is already on the page (Settings → Models) */ signIn?: boolean }) {
   const a = useA();
   const primary = usePrimary();
   const [st, setSt] = useState<OrState | null>(null);
@@ -196,8 +196,8 @@ export function OpenRouterCard({ onChanged, signIn = true }: { onChanged?: () =>
         {connected && <span className="ai-account-ok"><Icon name="check" size={13} /> {a("orConnected")}</span>}
       </div>
       <p className="muted small">{a("orText")}</p>
-      {signIn && <OpenRouterFreePanel key={connected ? "on" : "off"} onChanged={() => { void load(); onChanged?.(); }} />}
-      {!connected && (
+      {signIn && <OpenRouterFreePanel key={connected ? "on" : "off"} onUseShared={onUseShared} onChanged={() => { void load(); onChanged?.(); }} />}
+      {!connected && !onUseShared && (
         <ol className="ai-steps">
           <li>{a("orStep1")} <a href={st.links.signup} target="_blank" rel="noopener noreferrer">openrouter.ai</a></li>
           <li>{a("orStep2")}</li>
@@ -242,26 +242,30 @@ export async function applySubscriptionModel(botId: string, engine: Engine, mode
   const saved = await api<{ model: string }>("POST", "/connect-subscription/use", { botId, engine, model });
   const state = useStore.getState();
   if (state.bots[botId]) state.upsertBot({ ...state.bots[botId], model: saved.model });
+  return saved.model;
 }
 
-/** The sign-in flow: pick the bot (if several), open the provider's page on its screen, show it live, poll, then switch its brain. */
-export function ConnectFlow({ engine, info, model, onClose }: { engine: Engine; info: ConnectInfo; model?: string; onClose: () => void }) {
+/** Open the provider's sign-in on the chosen bot, poll for success, then let the user apply the model. */
+export function ConnectFlow({ engine, info, model, targetBotId, onApplied, onClose }: {
+  engine: Engine; info: ConnectInfo; model?: string; targetBotId: string; onApplied?: (ref: string) => void; onClose: () => void;
+}) {
   const a = useA();
   const provider = BRAND[engine];
   const shared = engine === "codex" && !!info.personalChatGPT;
   const [expanded, setExpanded] = useState(false);
-  const selectedId = useStore.getState().selectedId;
-  const [botId, setBotId] = useState(info.bots.find((b) => b.id === selectedId)?.id ?? info.mainBotId ?? info.bots[0]?.id ?? "");
+  const botId = targetBotId;
   const [screenId, setScreenId] = useState("");
   const screenName = useStore((s) => s.bots[screenId]?.name);
-  const [stage, setStage] = useState<"pick" | "starting" | "screen" | "done">("pick");
+  const [stage, setStage] = useState<"retry" | "starting" | "screen" | "done">("starting");
   const [since, setSince] = useState(0);
   const [stopped, setStopped] = useState(false);
   const [account, setAccount] = useState<string | null>(null);
   const [useBrain, setUseBrain] = useState(true);
+  const [applying, setApplying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const alive = useRef(true);
   const checking = useRef(false);
+  const autoStarted = useRef(false);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const bot = info.bots.find((b) => b.id === botId);
   const check = async () => {
@@ -269,7 +273,7 @@ export function ConnectFlow({ engine, info, model, onClose }: { engine: Engine; 
     checking.current = true;
     try {
       const r = await api<{ signedIn: boolean; account: string | null }>("GET", `/connect-subscription/status?bot=${enc(botId)}&engine=${engine}${shared ? "&personal=1&poll=1" : ""}`);
-      if (alive.current && r.signedIn) { setAccount(r.account); setStage("done"); }
+      if (alive.current && r.signedIn) { setError(null); setAccount(r.account); setStage("done"); }
     } catch (e) { if (alive.current) setError(errText(e)); }
     finally { checking.current = false; }
   };
@@ -288,37 +292,45 @@ export function ConnectFlow({ engine, info, model, onClose }: { engine: Engine; 
   const start = async () => {
     setStage("starting"); setError(null); setStopped(false);
     try {
-      const status = await api<{ signedIn: boolean; account: string | null }>("GET", `/connect-subscription/status?bot=${enc(botId)}&engine=${engine}${shared ? "&personal=1" : ""}`);
+      const status = await api<{ signedIn: boolean; account: string | null }>("GET", `/connect-subscription/status?bot=${enc(botId)}&engine=${engine}${shared ? "&personal=1" : ""}`).catch((e) => {
+        // A failed status check need not prevent opening the provider's own sign-in.
+        if (e instanceof ApiError && e.status === 502) return null;
+        throw e;
+      });
       if (!alive.current) return;
-      if (status.signedIn) { setAccount(status.account); setStage("done"); return; }
+      if (status?.signedIn) { setAccount(status.account); setStage("done"); return; }
       const flow = await api<{botId: string}>("POST", "/connect-subscription/start", { engine, botId, personal: shared });
       if (!alive.current) return;
       setScreenId(flow.botId);
       setSince(Date.now());
       setStage("screen");
-    } catch (e) { if (alive.current) { setError(errText(e)); setStage("pick"); } }
+    } catch (e) { if (alive.current) { setError(errText(e)); setStage("retry"); } }
   };
+  useEffect(() => {
+    if (!targetBotId || autoStarted.current) return;
+    autoStarted.current = true;
+    void start();
+  }, [targetBotId]); // eslint-disable-line react-hooks/exhaustive-deps
   const finish = async () => {
+    if (applying) return;
     if (stage === "done" && useBrain) {
-      try { await applySubscriptionModel(botId, engine, model); } catch (e) { setError(errText(e)); return; }
+      setApplying(true);
+      try {
+        const ref = await applySubscriptionModel(botId, engine, model);
+        onApplied?.(ref);
+      } catch (e) { setError(errText(e)); setApplying(false); return; }
     }
     onClose();
   };
   return (
     <Modal title={a("flowTitle", { provider })} onClose={onClose} size="lg" className={expanded && stage === "screen" ? "ai-flow ai-flow-expanded" : "ai-flow"}>
       <div className="modal-body ai-flow-body">
-        {stage === "pick" || stage === "starting" ? (
+        {stage === "retry" || stage === "starting" ? (
           <>
-            {info.bots.length === 1 && <strong>{a("target", { bot: bot?.name ?? "" })}</strong>}
+            <strong>{a("target", { bot: bot?.name ?? "" })}</strong>
             <p>{a("instr")}</p>
             <p className="muted small">{a("instr2", { provider })}</p>
             {model && bot && <p className="muted small">{a("currentUntilDone", { bot: bot.name })}</p>}
-            {info.bots.length > 1 && (
-              <label className="field">
-                <span className="field-label">{a("whichBot")}</span>
-                <select className="input" disabled={stage === "starting"} value={botId} onChange={(e) => setBotId(e.target.value)}>{info.bots.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
-              </label>
-            )}
             <div className="ai-actions">
               <button type="button" className="btn btn-primary" disabled={stage === "starting" || !botId} onClick={() => void start()}><Icon name="key" size={15} /> {stage === "starting" ? a("starting") : a("start")}</button>
             </div>
@@ -343,12 +355,12 @@ export function ConnectFlow({ engine, info, model, onClose }: { engine: Engine; 
         <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
         <p className="muted small">{a("own")}</p>
       </div>
-      {stage === "done" && <div className="modal-foot"><button type="button" className="btn btn-primary" onClick={() => void finish()}>{a("finish")}</button></div>}
+      {stage === "done" && <div className="modal-foot"><button type="button" className="btn btn-primary" disabled={applying} onClick={() => void finish()}>{a("finish")}</button></div>}
     </Modal>
   );
 }
 
-function SubscriptionCard({ engine, info, reload }: { engine: Engine; info: ConnectInfo | null; reload: () => void }) {
+function SubscriptionCard({ engine, info, botId, reload }: { engine: Engine; info: ConnectInfo | null; botId: string; reload: () => void }) {
   const a = useA();
   const [open, setOpen] = useState(false);
   const gpt = engine === "codex";
@@ -366,22 +378,27 @@ function SubscriptionCard({ engine, info, reload }: { engine: Engine; info: Conn
       </div>
       <p className="muted small">{a(personal ? "sharedHint" : gpt ? "gptText" : "clText")}</p>
       {info && !info.allowed && <p className="muted small ai-blocked"><Icon name="info" size={13} /> {info.whyText}</p>}
-      <button type="button" className="btn btn-small btn-primary" disabled={!info || !info.allowed || !info.bots.length} onClick={() => setOpen(true)}>{a(personal ? "sharedButton" : gpt ? "gptBtn" : "clBtn")}</button>
+      <button type="button" className="btn btn-small btn-primary" disabled={!info?.allowed || !botId} onClick={() => setOpen(true)}>{a(personal ? "sharedButton" : gpt ? "gptBtn" : "clBtn")}</button>
       {personal && info?.personalConnected && <button type="button" className="btn btn-ghost btn-small" onClick={() => void disconnect()}>{a("disconnect")}</button>}
       {disconnectError && <ErrorNote>{disconnectError}</ErrorNote>}
       <p className="muted small ai-own">{a("own")}</p>
-      {open && info && <ConnectFlow engine={engine} info={info} onClose={() => { setOpen(false); reload(); }} />}
+      {open && info && <ConnectFlow engine={engine} info={info} targetBotId={botId} onClose={() => { setOpen(false); reload(); }} />}
     </article>
   );
 }
 
 /** The three own-account cards, and "another API key" as a small link to Settings → Models. */
-export function AiAccountCards({ onOtherKey, subscriptionsOnly = false }: { onOtherKey?: () => void; subscriptionsOnly?: boolean }) {
+export function AiAccountCards({ onOtherKey, onChanged, onUseShared, hideOpenRouter = false }: {
+  onOtherKey?: () => void; onChanged?: () => void; onUseShared?: () => void; hideOpenRouter?: boolean;
+}) {
   const a = useA();
   const openAppSettings = useStore((s) => s.openAppSettings);
   const [info, setInfo] = useState<ConnectInfo | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const selectedId = useStore((s) => s.selectedId);
+  const [selectedBot, setSelectedBot] = useState("");
+  const targetBotId = info?.bots.find((b) => b.id === (selectedBot || selectedId))?.id ?? info?.mainBotId ?? info?.bots[0]?.id ?? "";
   useEffect(() => {
     let active = true;
     api<ConnectInfo>("GET", "/connect-subscription").then((r) => { if (active) setInfo(r); }, (e) => { if (active) setError(errText(e)); });
@@ -390,12 +407,83 @@ export function AiAccountCards({ onOtherKey, subscriptionsOnly = false }: { onOt
   return (
     <div className="ai-accounts">
       {error && <><ErrorNote>{error}</ErrorNote><button type="button" className="btn btn-small" onClick={() => { setError(""); setAttempt((n) => n + 1); }}>{a("check")}</button></>}
+      {info?.allowed && info.bots.length > 1 && <label className="field">
+        <span className="field-label">{a("whichBot")}</span>
+        <select className="input" value={targetBotId} onChange={(e) => setSelectedBot(e.target.value)}>{info.bots.map((bot) => <option key={bot.id} value={bot.id}>{bot.name}</option>)}</select>
+      </label>}
       <div className="ai-account-grid">
-        <SubscriptionCard engine="codex" info={info} reload={() => setAttempt((n) => n + 1)} />
-        <SubscriptionCard engine="claude-code" info={info} reload={() => setAttempt((n) => n + 1)} />
-        {!subscriptionsOnly && <OpenRouterCard />}
+        {onUseShared && !hideOpenRouter && <OpenRouterCard onUseShared={onUseShared} />}
+        <SubscriptionCard engine="codex" info={info} botId={targetBotId} reload={() => setAttempt((n) => n + 1)} />
+        <SubscriptionCard engine="claude-code" info={info} botId={targetBotId} reload={() => setAttempt((n) => n + 1)} />
+        <CoarenaCard onChanged={onChanged} />
+        {!onUseShared && !hideOpenRouter && <OpenRouterCard />}
       </div>
-      {!subscriptionsOnly && <button type="button" className="btn btn-ghost btn-small ai-other" onClick={onOtherKey ?? (() => openAppSettings("models"))}><Icon name="key" size={13} /> {a("otherKey")}</button>}
+      {!hideOpenRouter && <button type="button" className="btn btn-ghost btn-small ai-other" onClick={onOtherKey ?? (() => openAppSettings("models"))}><Icon name="key" size={13} /> {a("otherKey")}</button>}
     </div>
   );
+}
+
+export function SubscriptionLaunchButtons({ botId, onApplied }: { botId: string; onApplied: (ref: string) => void }) {
+  const a = useA();
+  const [flow, setFlow] = useState<{ engine: Engine; info: ConnectInfo } | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  async function launch(engine: Engine) {
+    setLoading(true); setError("");
+    try {
+      const info = await api<ConnectInfo>("GET", "/connect-subscription");
+      if (!info.allowed) { setError(info.whyText ?? a("stopped")); return; }
+      setFlow({ engine, info });
+    } catch (e) { setError(errText(e)); }
+    finally { setLoading(false); }
+  }
+  return <>
+    <div className="ai-actions">
+      <button type="button" className="btn btn-small" disabled={loading} onClick={() => void launch("claude-code")}>{a("clBtn")}</button>
+      <button type="button" className="btn btn-small" disabled={loading} onClick={() => void launch("codex")}>{a("gptBtn")}</button>
+    </div>
+    {error && <ErrorNote>{error}</ErrorNote>}
+    {flow && <ConnectFlow engine={flow.engine} info={flow.info} targetBotId={botId} onApplied={onApplied} onClose={() => setFlow(null)} />}
+  </>;
+}
+
+function CoarenaCard({ onChanged }: { onChanged?: () => void }) {
+  const t = useT();
+  const [connected, setConnected] = useState<boolean | null>(null);
+  const [replace, setReplace] = useState(false);
+  const [key, setKey] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    api<{ ref: string | null }>("GET", "/coarena").then((r) => { if (active) setConnected(!!r.ref); }, (e) => { if (active) setError(errText(e)); });
+    return () => { active = false; };
+  }, []);
+  async function connect() {
+    setBusy(true); setError("");
+    try {
+      await api("PUT", "/coarena", { key: key.trim() });
+      setKey(""); setReplace(false); setConnected(true); onChanged?.();
+    } catch (e) { setError(errText(e)); }
+    finally { setBusy(false); }
+  }
+  return <article className="ai-account">
+    <div className="ai-account-head">
+      <span className="ai-account-icon" aria-hidden="true"><Icon name="brain" size={18} /></span>
+      <h4>Amazon Ergo 1.0</h4>
+      {connected && <span className="ai-account-ok" role="status">{t("coarena.connected")}</span>}
+    </div>
+    <p className="muted small">{t("coarena.hint")}</p>
+    <p className="muted small">{t("coarena.data")}</p>
+    {connected === null && !error && <Loading />}
+    {(connected === false || replace) && <form className="ai-key" onSubmit={(e) => { e.preventDefault(); if (!busy && key.trim()) void connect(); }}>
+      <a href="https://coarena.ai/account/api/keys" target="_blank" rel="noopener noreferrer">{t("presets.createKeyAt", { name: "Coarena" })}</a>
+      <label className="field"><span className="field-label">{t("providers.key")}</span>
+        <input className="input" type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="coa_…" autoComplete="off" spellCheck={false} required />
+      </label>
+      <button type="submit" className="btn btn-small btn-primary" disabled={busy || !key.trim()}>{t(busy ? "common.working" : "coarena.connect")}</button>
+    </form>}
+    {connected && !replace && <button type="button" className="btn btn-small btn-ghost" onClick={() => setReplace(true)}>{t("coarena.replace")}</button>}
+    {error && <ErrorNote>{error}</ErrorNote>}
+  </article>;
 }

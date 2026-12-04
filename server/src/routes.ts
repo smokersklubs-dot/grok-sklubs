@@ -1,6 +1,7 @@
 import { body, fail, HttpError } from "./routeinput.js"; import { isLocale } from "./clientshared/locales.js"; import type { Locale } from "./shared.js";
 import { registerSectionRoutes } from "./sectionroutes.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js";
 import { createHash } from "node:crypto";
+import { newBotErgoRef, registerCoarenaRoutes } from "./coarena.js";
 import { closeSync, createReadStream } from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
@@ -541,7 +542,8 @@ const availableModels = async (userId: string, botId?: string) => [
     ...(lentProviderIds(userId).length ? apiProviders.lentTo(userId).flatMap((p) => p.models.map((m) => ({ ref: `${p.id}:${m}`, provider: p.name, model: m, kind: "api" as const }))) : []),
     ...(subscriptionEnginesFor(userId) ? await engineModelsFor(userId, botId) : []),
   ];
-api.get("/models", async (c) => c.json({ models: await availableModels(c.get("user").id, c.req.query("bot")), defaultRef: defaultModelRef() }));
+api.get("/models", async (c) => c.json({ models: await availableModels(c.get("user").id, c.req.query("bot")), defaultRef: defaultModelRef(), newBotDefaultRef: newBotErgoRef(c.get("user").id) }));
+registerCoarenaRoutes(api);
 
 // ── The user's own model providers (Settings → Models → API providers) ────────
 // The key is accepted here and sealed; no answer ever carries it back (hasKey only).
@@ -630,7 +632,7 @@ api.post("/bots", async (c) => {
   if (!String(b.name ?? "").trim()) fail(400, "Give the bot a name.");
   const userId = c.get("user").id;
   if (b.model !== undefined && (typeof b.model !== "string" || (b.model && !(await availableModels(userId)).some((m) => m.ref === b.model)))) fail(400, tr(c.get("user").locale, "Choose an available model."));
-  const bot = bots.create(userId, { model: b.model, name: b.name, label: b.label, description: b.description, instructions: b.instructions, shape: b.shape, color: b.color, mode: b.mode, primary: !!b.primary, character: b.character, autonomy: newBotAutonomy(b.autonomy) });
+  const bot = bots.create(userId, { model: b.model ?? newBotErgoRef(userId) ?? undefined, name: b.name, label: b.label, description: b.description, instructions: b.instructions, shape: b.shape, color: b.color, mode: b.mode, primary: !!b.primary, character: b.character, autonomy: newBotAutonomy(b.autonomy) });
   emit(bot.userId, { type: "roster" });
   return c.json({ bot: publicBot(bot) });
 });

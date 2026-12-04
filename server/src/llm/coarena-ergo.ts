@@ -1,5 +1,8 @@
+export const COARENA_BASE_URL = "https://coarena.ai/api/v1";
+export const ERGO_MODEL = "ergo-1-0";
+
 export function isCoarenaErgo(baseUrl: string, model: string): boolean {
-  return baseUrl.replace(/\/+$/, "") === "https://coarena.ai/api/v1" && /^(?:amazon\/)?ergo-1-0$/.test(model);
+  return baseUrl.replace(/\/+$/, "") === COARENA_BASE_URL && (model === ERGO_MODEL || model === `amazon/${ERGO_MODEL}`);
 }
 
 const schemaMaps = new Set(["properties", "patternProperties", "$defs", "definitions", "dependentSchemas"]);

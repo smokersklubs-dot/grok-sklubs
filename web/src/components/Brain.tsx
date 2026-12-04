@@ -6,6 +6,7 @@ import { useStore } from "../store";
 import type { Bot, Engine, EngineRuntime, EngineStatus, ModelOption } from "../types";
 import { Icon } from "./Icon";
 import { ConfirmButton, ErrorNote } from "./ui";
+import { SubscriptionLaunchButtons } from "./AiAccounts";
 
 /** How often the status is re-checked while the user signs in, and for how long. */
 const POLL_MS = 5000;
@@ -72,6 +73,7 @@ export function BrainPicker({ bot, value, onChange, models }: {
       {subCards.length > 0 && (
         <>
           <span className="brain-group">{t("brain.subscriptions")}</span>
+          {subs.length > 0 && <SubscriptionLaunchButtons botId={bot.id} onApplied={onChange} />}
           <Cards label={t("brain.subscriptions")} value={value} cards={subCards} onChange={onChange} />
           <p className="field-hint">{t("brain.subscriptionNote", { name: bot.name })}</p>
           {engine && <EngineStatusBox key={engine} bot={bot} engine={engine} />}
