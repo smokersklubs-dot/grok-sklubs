@@ -34,10 +34,13 @@ export function CreateBotModal({ onClose }: { onClose: () => void }) {
   const [autonomy, setAutonomy] = useState<Autonomy>("balanced");
   const [model, setModel] = useState("");
   const [models, setModels] = useState<ModelOption[]>([]);
+  const [newBotDefault, setNewBotDefault] = useState<string | null>(null);
   const main = useStore((s) => Object.values(s.bots).find((b) => b.primary && !b.access));
   useEffect(() => {
     let active = true;
-    api<{ models: ModelOption[] }>("GET", "/models").then((r) => { if (active) setModels(r.models); }, (e) => { if (active) setError(errText(e)); });
+    api<{ models: ModelOption[]; newBotDefaultRef?: string | null }>("GET", "/models").then((r) => {
+      if (active) { setModels(r.models); setNewBotDefault(r.newBotDefaultRef ?? null); }
+    }, (e) => { if (active) setError(errText(e)); });
     return () => { active = false; };
   }, []);
   const [busy, setBusy] = useState(false);
@@ -74,8 +77,8 @@ export function CreateBotModal({ onClose }: { onClose: () => void }) {
         <label className="field">
           <span className="field-label">{t("createBot.model")}</span>
           <select className="input" value={model} onChange={(e) => setModel(e.target.value)}>
-            <option value="">{t("createBot.inherit")}{main?.model ? ` · ${main.model}` : ""}</option>
-            {models.map((m) => <option key={m.ref} value={m.ref}>{m.provider} · {m.model}</option>)}
+            <option value="">{newBotDefault ? t("createBot.ergoDefault") : t("createBot.inherit") + (main?.model ? ` · ${main.model}` : "")}</option>
+            {models.filter((m) => m.ref !== newBotDefault).map((m) => <option key={m.ref} value={m.ref}>{m.provider} · {m.model}</option>)}
           </select>
         </label>
         <div className="field">

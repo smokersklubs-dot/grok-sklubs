@@ -54,7 +54,7 @@ export function OpenRouterSignInButton({ small = false, primary = true, onDone }
 }
 
 /** Settings → Models, onboarding, « Mes comptes IA »: the sign-in, or what the connected account has left; disconnect. */
-export function OpenRouterFreePanel({ onChanged }: { onChanged?: () => void }) {
+export function OpenRouterFreePanel({ onChanged, onUseShared }: { onChanged?: () => void; onUseShared?: () => void }) {
   const t = useT();
   const [st, setSt] = useState<Status | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -95,7 +95,10 @@ export function OpenRouterFreePanel({ onChanged }: { onChanged?: () => void }) {
         </>
       ) : (
         <>
-          <OpenRouterSignInButton onDone={done} />
+          <div className="orc-actions">
+            {st.shared.available && onUseShared && <button type="button" className="btn btn-primary" onClick={onUseShared}>{t("orFree.startWithoutKey")}</button>}
+            <OpenRouterSignInButton onDone={done} primary={!(st.shared.available && onUseShared)} />
+          </div>
           <p className="muted small">{t("orFree.why")}</p>
           {st.shared.eligible && (
             <p className={`small orc-share ${st.shared.available ? "" : "is-out"}`}>

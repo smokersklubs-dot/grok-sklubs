@@ -144,7 +144,7 @@ export function Onboarding() {
           <>
             <h3 className="onb-title">{t("onb.howTitle")}</h3>
             <p className="muted">{t("onb.howHint")}</p>
-            <AiAccountCards onOtherKey={() => { setWay("key"); next(); }} />
+            <AiAccountCards onUseShared={!primary?.model || primary.model.startsWith("orfree:") ? next : undefined} onOtherKey={() => { setWay("key"); next(); }} />
             {ways.length > 0 && <div className="onb-ways" role="radiogroup" aria-label={t("onb.howTitle")}>
               {ways.map((w) => (
                 <button key={w.id} type="button" role="radio" aria-checked={way === w.id} disabled={w.off} className={`onb-way ${way === w.id ? "is-selected" : ""}`} onClick={() => setWay(w.id)}>

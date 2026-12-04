@@ -58,7 +58,7 @@ function ModelRow({ bot, models, main, personal }: { bot: Bot; models: ModelOpti
       {connection === "missing" ? <button type="button" className="link" disabled={busy} onClick={() => setConnecting(bot.model)}>{t("teamModels.connect", { brand: ENGINE_BRAND[engine] })}</button> :
         <button type="button" className="link" disabled={busy} onClick={() => void checkConnection()}>{t("teamModels.check")}</button>}
     </div>}
-    {requestedEngine && <ConnectFlow engine={requestedEngine} model={connecting} info={{ allowed: true, why: null, whyText: null, personalChatGPT: personal, bots: [bot], mainBotId: bot.id }}
+    {requestedEngine && <ConnectFlow engine={requestedEngine} model={connecting} targetBotId={bot.id} info={{ allowed: true, why: null, whyText: null, personalChatGPT: personal, bots: [bot], mainBotId: bot.id }}
       onClose={() => { setConnecting(""); if (connecting === bot.model) void checkConnection(); }} />}
     {main?.model && main.id !== bot.id && main.model !== bot.model && choices.some((m) => m.ref === main.model) &&
       <button type="button" disabled={busy} className="link" onClick={() => void save(main.model)}>{t("teamModels.copy", { name: main.name })}</button>}

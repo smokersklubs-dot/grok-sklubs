@@ -279,6 +279,6 @@ function MainApp() {
   if (boot === "signedOut") return landing ? <SignIn key={entry} initialMode={entry === "signup" ? "signup" : "login"} onBack={goHome} /> : <SignIn />;
   if (unverified) return <VerifyEmailGate />;
   return <><Shell />{target?.kind === "agent" && !target.access &&
-    <ConnectFlow engine="claude-code" info={{ allowed: true, why: null, whyText: null, bots: [target], mainBotId: target.id }} onClose={() => setConnectBot(null)} />}
+    <ConnectFlow engine="claude-code" targetBotId={target.id} info={{ allowed: true, why: null, whyText: null, bots: [target], mainBotId: target.id }} onClose={() => setConnectBot(null)} />}
   </>;
 }

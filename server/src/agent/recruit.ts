@@ -11,6 +11,7 @@ import type { RecruitCard, RecruitLimit, RecruitRoutine, RecruitSkill } from "..
 import { addFromLibrary, libraryEntries } from "../skillslibrary.js";
 import { audit, bots, clip, newId, publicBot, rows, settings, TeamFullError, type BotRecord, type UserRecord } from "../store.js";
 import { childBotAutonomy } from "../botdefaults.js";
+import { newBotErgoRef } from "../coarena.js";
 import { enqueue, isPaused } from "./loop.js";
 import type { BuiltinTool } from "./tools.js"; import { roles as boardRoles } from "../workboardroles.js"; import { gt } from "../guidei18n.js"; // L163 a bot for a board role (boardplan.ts)
 
@@ -48,7 +49,7 @@ export function recruitLimit(userId: string): { limit: RecruitLimit; n: number }
   return null;
 }
 
-const brainRef = (brain: RecruitCard["brain"], primary: BotRecord) => (brain === "same" ? primary.model : "");
+const brainRef = (brain: RecruitCard["brain"], primary: BotRecord) => (brain === "same" ? primary.model : newBotErgoRef(primary.userId) ?? "");
 const brainLabel = (brain: RecruitCard["brain"], primary: BotRecord, userId: string) => modelLabel(brainRef(brain, primary) || defaultModelRef(), userId);
 
 function pickSkills(raw: unknown, locale: UserRecord["locale"]): RecruitSkill[] {
@@ -85,7 +86,7 @@ export const recruitTools: BuiltinTool[] = [
         instructions: str("Its standing instructions, in the user's language: what it does, how, for whom"),
         skills: { type: "array", items: { type: "string" }, description: `Ids of Bibliothèque skills that fit its job (at most ${MAX_SKILLS}), from the list in your instructions` },
         routines: { type: "array", description: `Routines it could run (at most ${MAX_ROUTINES}); they are created paused`, items: { type: "object", properties: { name: str("Routine name"), schedule: str("Five-field cron, e.g. \"0 9 * * 1\""), prompt: str("What it does each time") }, required: ["name", "schedule", "prompt"] } },
-        brain: { type: "string", enum: ["same", "default"], description: "\"same\": your own model (default); \"default\": the account's default model" },
+        brain: { type: "string", enum: ["same", "default"], description: "\"same\": your own model; \"default\": the account's model for new bots (Ergo if connected)" },
         task: str("The user's request to hand over, with all the context it needs"),
         user_asked: { type: "boolean", description: "True only when the user themselves asked for a new teammate in this conversation" },
       }, ["name", "role", "why", "instructions", "task"]),
@@ -104,7 +105,7 @@ export const recruitTools: BuiltinTool[] = [
       if (a.user_asked !== true && proposalsToday(me) >= PROPOSALS_PER_DAY) return { content: "You already proposed a new teammate in this conversation today. Do not propose another unless the user asks: do the work yourself or hand it to a teammate.", isError: true };
       const routinesPicked = pickRoutines(a.routines, loc);
       if (typeof routinesPicked === "string") return { content: routinesPicked, isError: true };
-      const brain: RecruitCard["brain"] = a.brain === "default" ? "default" : "same";
+      const brain: RecruitCard["brain"] = a.brain === "default" || (a.brain !== "same" && newBotErgoRef(c.user.id)) ? "default" : "same";
       const lim = recruitLimit(c.user.id);
       const card: RecruitCard = {
         type: "recruit", name, role, why, instructions, skills: pickSkills(a.skills, loc), routines: routinesPicked,

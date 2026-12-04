@@ -9,6 +9,7 @@ import { fetchProblem, guardedFetch } from "../net.js";
 import { ACCESSORIES, AVATAR_COLORS, AVATAR_SHAPES, CHARACTER_TYPES, EYE_STYLES, IDLE_MOTIONS, TOOL_GROUPS, type ToolGroup } from "../shared.js";
 import { audit, bots, clip, publicBot, revisions, rows, settings, skills, type BotRecord } from "../store.js";
 import { childBotAutonomy } from "../botdefaults.js";
+import { newBotErgoRef } from "../coarena.js";
 import { formatXResult, xSearch, xSearchProvider } from "../xsearch.js";
 import { engineModelsFor, isEngineRef } from "./engine.js";
 import { botNote } from "../skillscan.js";
@@ -210,15 +211,20 @@ export const botTools: BuiltinTool[] = [
     obj({
       name: str("Its name (unique on the team)"), role: str("Its role in a few words, e.g. \"SEO analyst\""),
       instructions: str("Its standing instructions: what it does, how, for whom"),
-      look: LOOK_SCHEMA, model: str("An optional model from Settings. Omit to use your own model."),
+      look: LOOK_SCHEMA, model: str("An optional model from Settings. Omit to use the account's model for new bots, or your model if none is set."),
     }, ["name", "role", "instructions"]), {
     activity: "messaging", label: "Creating a bot", group: "team", audited: true, detail: (a) => String(a.name ?? ""),
-    gate: (a, ctx) => ({
-      key: "bot_create", strict: ctx.tainted,
-      title: ctx.tainted ? "{bot} has read outside content. Allow it to create a new bot, {name}?" : "Allow {bot} to create a new bot, {name}?",
-      reason: "create a bot", source: "Team", vars: { name: clip(String(a.name ?? "").trim(), 60) || "?", role: clip(String(a.role ?? ""), 80), model: String(a.model ?? "").trim() || bots.byId(ctx.botId)?.model || "default", n: String(config.botCreatePerDay) },
-      note: "Role: {role} · Model: {model}. A bot can create at most {n} bots a day; you can delete it at any time.",
-    }),
+    gate: (a, ctx) => {
+      const creator = bots.byId(ctx.botId);
+      const defaultModel = creator && (newBotErgoRef(creator.userId) ?? creator.model);
+      return {
+        key: "bot_create", strict: ctx.tainted,
+        title: ctx.tainted ? "{bot} has read outside content. Allow it to create a new bot, {name}?" : "Allow {bot} to create a new bot, {name}?",
+        reason: "create a bot", source: "Team",
+        vars: { name: clip(String(a.name ?? "").trim(), 60) || "?", role: clip(String(a.role ?? ""), 80), model: String(a.model ?? "").trim() || defaultModel || "default", n: String(config.botCreatePerDay) },
+        note: "Role: {role} · Model: {model}. A bot can create at most {n} bots a day; you can delete it at any time.",
+      };
+    },
     run: async (a, c) => {
       if (c.bot.parentId) return { content: "Helpers cannot create bots.", isError: true };
       const name = clip(String(a.name ?? "").trim(), 60);
@@ -227,10 +233,10 @@ export const botTools: BuiltinTool[] = [
       const used = bots.createdByBotsSince(c.user.id, Date.now() - 86_400_000);
       if (used >= config.botCreatePerDay) return { content: `Not created: bots already created ${used} bots in the last 24 hours (the limit is ${config.botCreatePerDay}). Tell the user they can create one in the sidebar.`, isError: true };
       const model = String(a.model ?? "").trim();
-      if (!await modelAllowed(model, c.user.id)) return { content: `"${model}" is not a model set up for this account. Leave model empty to use your own model.`, isError: true };
+      if (!await modelAllowed(model, c.user.id)) return { content: `"${model}" is not a model set up for this account. Leave model empty to use the account's default for new bots.`, isError: true };
       const look = lookPatch(a.look);
       const created = bots.create(c.user.id, {
-        name, label: clip(String(a.role ?? "").trim(), 60), instructions: String(a.instructions ?? "").slice(0, 8000), model: model || undefined,
+        name, label: clip(String(a.role ?? "").trim(), 60), instructions: String(a.instructions ?? "").slice(0, 8000), model: model || newBotErgoRef(c.user.id) || undefined,
         shape: look.shape as BotRecord["shape"] | undefined, color: look.color as BotRecord["color"] | undefined,
         character: look.character as BotRecord["character"] | undefined, createdBy: c.bot.id,
         autonomy: childBotAutonomy(c.bot, { tainted: c.tainted }), // never more than its maker, balanced at most (botdefaults.ts)

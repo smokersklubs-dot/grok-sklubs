@@ -95,8 +95,8 @@ export function ModelsSection() {
     <>
       <h2>{t("settings.section.models")}</h2>
       <OpenRouterFreePanel onChanged={() => setReload((n) => n + 1)} />{/* « Se connecter avec OpenRouter », free models (OpenRouterConnect.tsx) */}
-      <AiAccountCards subscriptionsOnly />
-      <TeamModels />
+      <AiAccountCards hideOpenRouter onChanged={() => setReload((n) => n + 1)} />
+      <TeamModels key={reload} />
       <ClaudeTeamAccess />
       <MonServiceSection onChanged={() => setReload((n) => n + 1)} />{/* « Mon service » (MonService.tsx) */}
       <KeyQuotaPanel />{/* quota per key (KeyQuota.tsx) */}
