@@ -5,6 +5,7 @@ import { emit } from "./bus.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
 import { setProviderGate, type LlmProvider, type TurnResult } from "./llm/index.js"; import { FREE_ID, freeStopNotice } from "./freemodels.js";
+import { NATIVE_FREE_LLM_ID } from "./llm/freellmapi-models.js";
 import type {
   AdminAuditEntry, AdminCustomer, HostedAccountView, HostedEstimates, HostedLegal, HostedNoticeAction, HostedPlan, HostedSettings,
   HostedStopReason, Locale, PlanInviteView, PlanKind, PlanLimitKind, RowBody, SubscriptionStatus,
@@ -491,7 +492,7 @@ export function operatorBlock(userId: string, extraUsd = 0): "budget" | "suspend
 // ── Model providers: who pays, and the gate ──────────────────────────────────────────────────────────────────────
 const providerOwner = (id: string) => q.get<{ user_id: string }>("SELECT user_id FROM user_providers WHERE id = ?", id)?.user_id ?? null;
 /** A provider the operator pays for, as seen by `userId`: the server's own, or someone else's provider lent to hosted accounts. */
-export const operatorPaid = (userId: string, providerId: string) => providerId !== FREE_ID && providerId !== "group" && (!providerId.startsWith("up-") || providerOwner(providerId) !== userId); // FREE_ID: free models only, never billed (freemodels.ts); "group": a model group, whose members are metered one by one (modelgroups.ts)
+export const operatorPaid = (userId: string, providerId: string) => providerId !== FREE_ID && providerId !== NATIVE_FREE_LLM_ID && providerId !== "group" && (!providerId.startsWith("up-") || providerOwner(providerId) !== userId);
 
 setProviderGate({
   allowed: (userId) => operatorKeysAllowed(userId),

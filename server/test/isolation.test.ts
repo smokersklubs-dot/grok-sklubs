@@ -150,6 +150,7 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   ins("INSERT INTO user_providers (id, user_id, name, base_url, key_enc, created_at, updated_at) VALUES ('up-alpha', ?, 'ALPHASECRET provider', 'https://llm.example.com', ?, ?, ?)", userA, seal("ALPHASECRET key"), t, t);
   // OpenRouter (openrouterroutes.ts): A's own, with its key; B's /openrouter, /openrouter/test and /connect-subscription see nothing of it.
   ins("INSERT INTO user_providers (id, user_id, name, base_url, key_enc, models, preset, created_at, updated_at) VALUES ('up-alphaor', ?, 'ALPHASECRET OpenRouter', 'https://openrouter.ai/api/v1', ?, '[]', 'openrouter', ?, ?)", userA, seal("ALPHASECRET orkey"), t, t);
+  ins("INSERT INTO freellmapi_keys (user_id, provider, key_enc) VALUES (?, 'openrouter', ?)", userA, seal("ALPHASECRET FreeLLMAPI key"));
   ins("INSERT INTO shared_computers (id, user_id, name, created_at) VALUES ('a_shared', ?, 'ALPHASECRET shared', ?)", userA, t);
   ins("INSERT INTO policies (user_id, tool, mode) VALUES (?, 'web_fetch', 'ask')", userA);
   // « Autoriser pour cette conversation » (agent/conversationgrants.ts): A's active grant, in bot1's current conversation.
@@ -257,6 +258,8 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "qr-sign-ins:qrId": "qr_alpha", "elicitations:eid": "eli_alpha",
     // Model groups (modelgrouproutes.ts): a group name (changing or removing one is the operator's alone).
     "model-groups:name": "alpha-group",
+    // The provider name is public. The key to that provider belongs to the caller's account.
+    "freellmapi:provider": "openrouter",
   };
   if (param === "action" && prev2 === "reach") return "login";
   if (param === "rid" && prev2 === "resources") return "a_conn";
@@ -298,6 +301,8 @@ const BOT_CHANNEL = new Set(["POST /mcp/:botId", "GET /mcp/:botId", "DELETE /mcp
  * any lookup, or scoped to the caller. Each with why; the body must match, and A's thing must still be there (last test).
  */
 const NOT_REVEALING: Record<string, { status: number; body?: RegExp; why: string }> = {
+  "PUT /freellmapi/:provider": { status: 400, why: "a missing key is rejected before looking up any account connection" },
+  "DELETE /freellmapi/:provider": { status: 200, body: /"id":"openrouter"[^}]+"connected":false/, why: "removes only the caller's key, and returns their connection status" },
   "GET /relay/devices/:id/last": { status: 204, why: "no picture: the same for a device that is not the caller's (listDevices(user) first)" },
   "POST /relay/devices/:id/stop": { status: 409, body: /not connected/, why: "stopSession(user, id) only finds the caller's own devices" },
   "POST /computer/shared/:sid/sleep": { status: 409, body: /need the bots' Linux computers/, why: "linuxOnly() before any lookup (this test runs without Docker); with Linux, ownShared() answers 404" },
@@ -580,6 +585,9 @@ test("Bot API keys (botapi.ts): A's key of bot1 reaches bot1 only; B's key reach
 });
 
 test("A's things are all still there (nothing B or V tried changed them)", async () => {
+  const freeLlm = await A("GET", "/freellmapi");
+  assert.equal(freeLlm.json.providers.find((item: { id: string }) => item.id === "openrouter").connected, true);
+  assert.doesNotMatch(freeLlm.text, /ALPHASECRET FreeLLMAPI key/);
   const n = (sql: string, ...p: string[]) => q.get<{ n: number }>(sql, ...p)!.n;
   assert.equal(n("SELECT COUNT(*) AS n FROM portable_archives WHERE user_id = ?", userA), 2);
   for (const b of ["bot1", "bot2"] as const) {

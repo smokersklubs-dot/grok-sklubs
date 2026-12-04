@@ -36,6 +36,7 @@ export const KNOWN_SEALED: Record<string, string> = {
   "mail_relays.dkim_key_enc": "DKIM private key",
   "instance_smtp.pass_enc": "server e-mail (SMTP) password",
   "user_providers.key_enc": "model provider API key",
+  "freellmapi_keys.key_enc": "FreeLLMAPI provider API key",
   "instance_backup.access_key_enc": "backup bucket access key",
   "instance_backup.secret_key_enc": "backup bucket secret key",
   "google_login.secret_enc": "\"Continuer avec Google\" client secret",

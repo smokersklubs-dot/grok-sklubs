@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
@@ -9,11 +11,20 @@ const entry = "/ai-accounts-test.mjs";
 let chromium;
 try { ({ chromium } = await import("playwright")); } catch { /* optional browser test outside CI */ }
 
-test("one click starts Claude or Codex for the selected bot; switching waits for sign-in", {
+test("subscription shortcuts and FreeLLMAPI keys use the selected account controls", {
   skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed"), timeout: 90_000,
-}, async () => {
+}, async (testContext) => {
   const { createServer } = await import("vite");
-  const vite = await createServer({ root, logLevel: "error", server: { port: 0 }, plugins: [{
+  // The other browser suites start Vite at the same time. Give this virtual entry its own optimized dependencies.
+  const cacheDir = await mkdtemp(join(tmpdir(), "sklubot-ai-accounts-vite-"));
+  let vite;
+  let browser;
+  testContext.after(async () => {
+    await browser?.close();
+    await vite?.close();
+    await rm(cacheDir, { recursive: true, force: true, maxRetries: 3 });
+  });
+  vite = await createServer({ root, cacheDir, logLevel: "error", server: { port: 0 }, plugins: [{
     name: "ai-accounts-test",
     enforce: "pre",
     resolveId(id, importer) {
@@ -41,51 +52,62 @@ test("one click starts Claude or Codex for the selected bot; switching waits for
     },
   }] });
   await vite.listen();
-  const browser = await chromium.launch({ executablePath: process.env.SKLUBOT_CHROMIUM_EXECUTABLE });
-  try {
-    const page = await browser.newPage({ viewport: { width: 390, height: 900 }, locale: "fr-FR" });
-    const starts = [], uses = [];
-    let signedIn = false;
-    await page.route("**/api/**", async (route) => {
-      const { pathname } = new URL(route.request().url());
-      if (pathname === "/api/connect-subscription") return route.fulfill({ json: {
-        allowed: true, personalChatGPT: false, mainBotId: "bot-one",
-        bots: [{ id: "bot-one", name: "Premier", primary: true, model: "" }, { id: "bot-two", name: "Deuxième", primary: false, model: "" }],
-      } });
-      if (pathname === "/api/coarena") return route.fulfill({ json: { ref: null } });
-      if (pathname === "/api/connect-subscription/status") return route.fulfill({ json: { signedIn } });
-      if (pathname === "/api/connect-subscription/start") {
-        const body = route.request().postDataJSON();
-        starts.push(body);
-        return route.fulfill({ json: { botId: body.botId } });
-      }
-      if (pathname === "/api/connect-subscription/use") {
-        uses.push(route.request().postDataJSON());
-        return route.fulfill({ json: { model: "codex:default" } });
-      }
-      return route.fulfill({ status: 404, json: {} });
-    });
-    await page.goto(`${vite.resolvedUrls.local[0]}__test_ai_accounts`);
-    await page.getByLabel("Sur l'ordinateur de quel bot ?").selectOption("bot-two");
-    for (const [label, engine] of [["Connecter Claude Code", "claude-code"], ["Connecter ChatGPT / Codex", "codex"]]) {
-      const started = page.waitForRequest((req) => req.url().endsWith("/api/connect-subscription/start"));
-      await page.getByRole("button", { name: label, exact: true }).click();
-      await started;
-      const flow = page.getByRole("dialog", { name: /^Connexion à/ });
-      await flow.getByRole("button", { name: "Vérifier", exact: true }).waitFor();
-      assert.deepEqual(starts.at(-1), { botId: "bot-two", engine, personal: false });
-      assert.equal(uses.length, 0);
-      if (engine === "claude-code") {
-        await flow.press("Escape");
-        await flow.waitFor({ state: "hidden" });
-      } else {
-        signedIn = true;
-        await flow.getByRole("button", { name: "Vérifier", exact: true }).click();
-        await flow.getByRole("button", { name: "Terminer", exact: true }).click();
-        await flow.waitFor({ state: "hidden" });
-      }
+  browser = await chromium.launch({ executablePath: process.env.SKLUBOT_CHROMIUM_EXECUTABLE });
+  const page = await browser.newPage({ viewport: { width: 390, height: 900 }, locale: "fr-FR" });
+  const starts = [], uses = [];
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  let signedIn = false;
+  await page.route("**/api/**", async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/api/connect-subscription") return route.fulfill({ json: {
+      allowed: true, personalChatGPT: false, mainBotId: "bot-one",
+      bots: [{ id: "bot-one", name: "Premier", primary: true, model: "" }, { id: "bot-two", name: "Deuxième", primary: false, model: "" }],
+    } });
+    if (pathname === "/api/coarena") return route.fulfill({ json: { ref: null } });
+    if (pathname === "/api/freellmapi") return route.fulfill({ json: {
+      available: true, freeRef: "up-freellmapi:kilo-auto/free", dailyLimit: 30,
+      providers: [{ id: "openrouter", name: "OpenRouter", link: "https://openrouter.ai/keys", ref: "up-freellmapi:openrouter/free", connected: false }],
+    } });
+    if (pathname === "/api/freellmapi/openrouter") return route.fulfill({ status: 400, json: { error: "Le fournisseur a refusé la clé." } });
+    if (pathname === "/api/connect-subscription/status") return route.fulfill({ json: { signedIn } });
+    if (pathname === "/api/connect-subscription/start") {
+      const body = route.request().postDataJSON();
+      starts.push(body);
+      return route.fulfill({ json: { botId: body.botId } });
     }
-    assert.equal(starts.length, 2, "React StrictMode does not start twice");
-    assert.deepEqual(uses, [{ botId: "bot-two", engine: "codex" }]);
-  } finally { await browser.close(); await vite.close(); }
+    if (pathname === "/api/connect-subscription/use") {
+      uses.push(route.request().postDataJSON());
+      return route.fulfill({ json: { model: "codex:default" } });
+    }
+    return route.fulfill({ status: 404, json: {} });
+  });
+  await page.goto(`${vite.resolvedUrls.local[0]}__test_ai_accounts`);
+  try { await page.getByLabel("Sur l'ordinateur de quel bot ?").selectOption("bot-two"); }
+  catch (error) { throw new Error(`Account controls did not load. Browser errors: ${errors.join(" | ") || "none"}`, { cause: error }); }
+  for (const [label, engine] of [["Connecter Claude Code", "claude-code"], ["Connecter ChatGPT / Codex", "codex"]]) {
+    const started = page.waitForRequest((req) => req.url().endsWith("/api/connect-subscription/start"));
+    await page.getByRole("button", { name: label, exact: true }).click();
+    await started;
+    const flow = page.getByRole("dialog", { name: /^Connexion à/ });
+    await flow.getByRole("button", { name: "Vérifier", exact: true }).waitFor();
+    assert.deepEqual(starts.at(-1), { botId: "bot-two", engine, personal: false });
+    assert.equal(uses.length, 0);
+    if (engine === "claude-code") {
+      await flow.press("Escape");
+      await flow.waitFor({ state: "hidden" });
+    } else {
+      signedIn = true;
+      await flow.getByRole("button", { name: "Vérifier", exact: true }).click();
+      await flow.getByRole("button", { name: "Terminer", exact: true }).click();
+      await flow.waitFor({ state: "hidden" });
+    }
+  }
+  assert.equal(starts.length, 2, "React StrictMode does not start twice");
+  assert.deepEqual(uses, [{ botId: "bot-two", engine: "codex" }]);
+  const card = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "FreeLLMAPI", exact: true }) });
+  await card.getByPlaceholder("Colle la clé").fill("synthetic-invalid-key");
+  await card.getByRole("button", { name: "Tester et enregistrer la clé", exact: true }).click();
+  await card.getByText("Le fournisseur a refusé la clé.", { exact: true }).waitFor();
+  assert.deepEqual(errors, []);
 });
