@@ -30,6 +30,7 @@ import { teamMcp } from "./027-team-mcp.js";
 import { sectionInstructions } from "./028-section-instructions.js";
 import { uploadSessions } from "./023-upload-sessions.js";
 import { portableArchives } from "./029-portable-archives.js";
+import { freeLlmApi } from "./030-freellmapi.js";
 
 /**
  * Versioned migrations (SK-P0-05). The database's version is SQLite's own `PRAGMA user_version` (0 on a database made
@@ -72,6 +73,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 27, name: "team-mcp", up: teamMcp },
   { version: 28, name: "section-instructions", up: sectionInstructions },
   { version: 29, name: "portable-archives", up: portableArchives },
+  { version: 30, name: "freellmapi", up: freeLlmApi },
 ];
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 

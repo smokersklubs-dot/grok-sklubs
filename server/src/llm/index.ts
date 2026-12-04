@@ -5,6 +5,7 @@ import type { LlmProvider } from "./types.js";
 import { withTimeouts } from "./timeouts.js";
 import { readsImages, setReaderSource, withImageReading } from "./imagetext.js";
 import { withMasking } from "../secretmask.js";
+import { NATIVE_FREE_LLM_ID } from "./freellmapi-models.js";
 
 export * from "./types.js";
 
@@ -179,7 +180,10 @@ export function defaultModelRef(): string {
 export function modelAvailable(ref: string, userId?: string | null): boolean {
   if (isFreeRef(ref)) return !!freeFor(userId);
   if (isGroupRef(ref)) return !!userId && groupRoute!.has(userId, ref.slice(ref.indexOf(":") + 1));
-  if (isUserProviderRef(ref)) return !!userProviderFor(ref, userId);
+  if (isUserProviderRef(ref)) {
+    const own = userProviderFor(ref, userId);
+    return !!own && (own.id !== NATIVE_FREE_LLM_ID || own.models.includes(ref.slice(ref.indexOf(":") + 1)));
+  }
   if (userProviderFor(ref, userId)) return true; // the account's own « Mon service »
   const sep = ref.indexOf(":");
   if (sep > 0) {

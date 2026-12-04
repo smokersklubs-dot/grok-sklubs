@@ -3,6 +3,7 @@ import { seal, unseal } from "./auth.js";
 import { q } from "./db.js";
 import { OpenAiCompatProvider } from "./llm/openai-compat.js";
 import { setUserProviderSource, type LlmProvider } from "./llm/index.js";
+import { freeLlmProviderFor } from "./freellmapi.js";
 import { assertPublicUrl, fetchProblem, guardedFetch } from "./net.js";
 import type { ApiProvider, ApiProviderModel } from "./shared.js";
 import { now } from "./store.js";
@@ -185,7 +186,10 @@ export const apiProviders = {
   },
 };
 
-setUserProviderSource((userId) => apiProviders.providersOf(userId));
+setUserProviderSource((userId) => {
+  const native = freeLlmProviderFor(userId);
+  return [...apiProviders.providersOf(userId), ...(native ? [native] : [])];
+});
 setPriceSource((userId, model) => apiProviders.priceOf(userId, model));
 
 /** The key to try: the one typed now, else the saved one. Never returned anywhere. */

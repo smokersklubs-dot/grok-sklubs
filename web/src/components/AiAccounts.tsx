@@ -9,6 +9,7 @@
  */
 import { CreditAlertField } from "./CreditAlertField"; // L150 OpenRouter credit alert
 import { OpenRouterFreePanel } from "./OpenRouterConnect"; // « Se connecter avec OpenRouter » (OAuth on the server)
+import { FreeLlmApiCard } from "./FreeLlmApiCard";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError, enc, errText } from "../api";
 import { useStore } from "../store"; import { intlLocale, sideText, useT } from "../i18n";
@@ -407,7 +408,7 @@ export function AiAccountCards({ onOtherKey, onChanged, onUseShared, hideOpenRou
   return (
     <div className="ai-accounts">
       {error && <><ErrorNote>{error}</ErrorNote><button type="button" className="btn btn-small" onClick={() => { setError(""); setAttempt((n) => n + 1); }}>{a("check")}</button></>}
-      {info?.allowed && info.bots.length > 1 && <label className="field">
+      {info && info.bots.length > 1 && <label className="field">
         <span className="field-label">{a("whichBot")}</span>
         <select className="input" value={targetBotId} onChange={(e) => setSelectedBot(e.target.value)}>{info.bots.map((bot) => <option key={bot.id} value={bot.id}>{bot.name}</option>)}</select>
       </label>}
@@ -416,6 +417,7 @@ export function AiAccountCards({ onOtherKey, onChanged, onUseShared, hideOpenRou
         <SubscriptionCard engine="codex" info={info} botId={targetBotId} reload={() => setAttempt((n) => n + 1)} />
         <SubscriptionCard engine="claude-code" info={info} botId={targetBotId} reload={() => setAttempt((n) => n + 1)} />
         <CoarenaCard onChanged={onChanged} />
+        <FreeLlmApiCard botId={targetBotId} onChanged={onChanged} />
         {!onUseShared && !hideOpenRouter && <OpenRouterCard />}
       </div>
       {!hideOpenRouter && <button type="button" className="btn btn-ghost btn-small ai-other" onClick={onOtherKey ?? (() => openAppSettings("models"))}><Icon name="key" size={13} /> {a("otherKey")}</button>}
