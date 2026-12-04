@@ -34,6 +34,7 @@ ENV NODE_ENV=production DATA_DIR=/data PORT=3000
 # FreeLLMAPI has its own Node ABI and dependencies. Its account processes bind only to loopback.
 COPY --from=freellmapi /usr/local/bin/node /opt/freellmapi/node
 COPY --from=freellmapi /app/ /opt/freellmapi/
+COPY docker/freellmapi-LICENSE.txt /opt/freellmapi/LICENSE
 COPY --from=build /app/node_modules node_modules
 COPY --from=build /app/package.json /app/build-info.json ./
 COPY --from=build /app/server/package.json server/
