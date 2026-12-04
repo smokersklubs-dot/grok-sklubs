@@ -504,7 +504,7 @@ export interface Profile { name: string; timezone: string; company: string; pref
  * the next model. `maxContinuations`: automatic continuations of a reply cut off by the output limit.
  * `envFallbacks`: backups set by the server's admin (FALLBACK_MODELS), used when the account sets none. `mutualAid`: « Entraide entre bots » (agent/failures.ts, on by default).
  */
-export interface ReliabilitySettings { fallbackModels: string[]; maxRetries: number; maxContinuations: number; envFallbacks: string[]; mutualAid: boolean }
+export interface ReliabilitySettings { fallbackModels: string[]; maxRetries: number; maxContinuations: number; envFallbacks: string[]; mutualAid: boolean; freeRelay: boolean }
 export const RELIABILITY_LIMITS = { maxRetries: 6, maxContinuations: 5, fallbackModels: 5 } as const;
 
 /** Which official API x_search uses: the X API v2 recent search (X_BEARER_TOKEN), xAI's x_search tool (XAI_API_KEY), or none. */
@@ -712,7 +712,7 @@ export interface CheckinSettings { enabled: boolean; times: string[]; timezone: 
  * "subscription": runs through the official command-line tool of the provider inside the bot's own
  * computer, signed in with the user's personal subscription (Claude Pro/Max, ChatGPT Plus/Pro).
  */
-export interface ModelOption { ref: string; provider: string; model: string; kind: "api" | "subscription"; engine?: Engine }
+export interface ModelOption { ref: string; provider: string; model: string; kind: "api" | "subscription"; engine?: Engine; free?: boolean }
 
 /**
  * A model of a provider the user set up (Settings → Models → API providers). `contextWindow` in tokens; prices in $ per

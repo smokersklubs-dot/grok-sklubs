@@ -9,6 +9,7 @@ import type { PromptView } from "../types";
 import { Gloss } from "./Gloss";
 import { Icon } from "./Icon";
 import { Menu, MenuItem } from "./ui";
+import { modelOptionGroups } from "./ModelOptions";
 import "./Comfort7.css";
 import { OPEN_MODEL_MENU } from "../lib/slashbuiltins";
 import { ComposerReasoning } from "./ComposerReasoning"; // L150 reasoning per conversation
@@ -70,10 +71,13 @@ export function ComposerMeta({ bot, live }: { bot: Bot; live: Live }) {
         <Menu open={menu} onClose={() => setMenu(false)} side="top" label={t("c7.model.title")}>
           <MenuItem icon={chosen ? "refresh" : "check"} onClick={() => void pick("")}>{t("c7.model.botDefault", { model: bot.model ? label(bot.model) : t("c7.model.default") })}</MenuItem>
           {models === null && <MenuItem icon="clock" onClick={() => {}}>{t("common.loading")}</MenuItem>}
-          {models && orderModels(models, favs).map((m) => (
-            <div key={m.ref} className="model-row">
-              <MenuItem icon={m.ref === chosen ? "check" : "brain"} hint={m.provider} onClick={() => void pick(m.ref)}>{prettyModel(m.model)}</MenuItem>
-              <button type="button" className={`icon-btn model-fav${favs.includes(m.ref) ? " is-on" : ""}`} aria-pressed={favs.includes(m.ref)} aria-label={t(favs.includes(m.ref) ? "c7.model.unstar" : "c7.model.star", { model: prettyModel(m.model) })} title={t(favs.includes(m.ref) ? "c7.model.unstar" : "c7.model.star", { model: prettyModel(m.model) })} onClick={() => star(m.ref)}><Icon name="star" size={14} /></button>
+          {models && modelOptionGroups(orderModels(models, favs)).filter((group) => group.models.length).map((group) => (
+            <div key={group.label} role="group" aria-label={t(group.label)}>
+              <div className="model-group-label" aria-hidden="true">{t(group.label)}</div>
+              {group.models.map((m) => <div key={m.ref} className="model-row">
+                <MenuItem icon={m.ref === chosen ? "check" : "brain"} hint={m.provider} onClick={() => void pick(m.ref)}>{prettyModel(m.model)}</MenuItem>
+                <button type="button" className={`icon-btn model-fav${favs.includes(m.ref) ? " is-on" : ""}`} aria-pressed={favs.includes(m.ref)} aria-label={t(favs.includes(m.ref) ? "c7.model.unstar" : "c7.model.star", { model: prettyModel(m.model) })} title={t(favs.includes(m.ref) ? "c7.model.unstar" : "c7.model.star", { model: prettyModel(m.model) })} onClick={() => star(m.ref)}><Icon name="star" size={14} /></button>
+              </div>)}
             </div>
           ))}
           {retiredRefs(models, [chosen, bot.model]).map((ref) => (

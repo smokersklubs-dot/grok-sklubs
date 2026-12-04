@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { config } from "../config.js";
 import { defaultModelRef, modelAvailable, ProviderError, type ToolUseBlock } from "../llm/index.js";
 import { settings, type BotRecord } from "../store.js";
+import { automaticFreeBackups } from "../free-model-relay.js";
 import { isEngineRef } from "./engine.js";
 import type { ToolOutput } from "./tools.js";
 
@@ -17,7 +18,10 @@ import type { ToolOutput } from "./tools.js";
  */
 export function modelChain(bot: Pick<BotRecord, "model" | "fallbackModels" | "userId">): string[] {
   const own = bot.model || defaultModelRef();
-  const account = settings.reliability(bot.userId).fallbackModels;
+  const reliability = settings.reliability(bot.userId);
+  const free = isEngineRef(own) ? null : automaticFreeBackups(own, bot.userId);
+  if (free) return reliability.freeRelay ? [own, ...free] : [own];
+  const account = reliability.fallbackModels;
   const backups = bot.fallbackModels ?? (account.length ? account : config.fallbackModels);
   const out = [own];
   for (const ref of backups) if (!out.includes(ref) && !isEngineRef(ref) && modelAvailable(ref, bot.userId)) out.push(ref);

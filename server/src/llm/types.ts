@@ -59,6 +59,8 @@ export interface TurnRequest {
   maxTokens?: number;
   /** A health check (modelhealth.ts): a provider whose calls are rationed may answer it without spending one (freemodels.ts). */
   probe?: boolean;
+  /** A ready free fallback can handle a rate-limited call instead of waiting on the same upstream. */
+  freeRelay?: boolean;
   /** Let the provider search the web itself, where it can. */
   webSearch?: boolean;
   signal?: AbortSignal;

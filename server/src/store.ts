@@ -710,7 +710,7 @@ export const settings = {
   reliability(userId: string): Omit<ReliabilitySettings, "envFallbacks"> {
     const raw = (safeJson(q.get<{ reliability: string }>("SELECT reliability FROM settings WHERE user_id = ?", userId)?.reliability ?? "{}") ?? {}) as Record<string, unknown>;
     const int = (v: unknown, max: number, fallback: number) => (Number.isInteger(v) ? Math.min(max, Math.max(0, v as number)) : fallback);
-    return { fallbackModels: cleanModelList(raw.fallbackModels), maxRetries: int(raw.maxRetries, RELIABILITY_LIMITS.maxRetries, 3), maxContinuations: int(raw.maxContinuations, RELIABILITY_LIMITS.maxContinuations, 3), mutualAid: raw.mutualAid !== false };
+    return { fallbackModels: cleanModelList(raw.fallbackModels), maxRetries: int(raw.maxRetries, RELIABILITY_LIMITS.maxRetries, 3), maxContinuations: int(raw.maxContinuations, RELIABILITY_LIMITS.maxContinuations, 3), mutualAid: raw.mutualAid !== false, freeRelay: raw.freeRelay !== false };
   },
   saveReliability(userId: string, f: Partial<Omit<ReliabilitySettings, "envFallbacks">>) {
     const cur = settings.reliability(userId);

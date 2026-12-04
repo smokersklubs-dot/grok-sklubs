@@ -52,7 +52,9 @@ export function BrainPicker({ bot, value, onChange, models }: {
     return { ref: m.ref, title: `${ENGINE_BRAND[engine]} — ${prettyModel(name)}`, text: t("brain.subscriptionText", { tool: ENGINE_TOOL[engine] }) };
   };
   const subCards = subs.map(subCard);
-  const apiCards: Card[] = apis.map((m) => ({ ref: m.ref, title: m.model, text: m.provider || t("brain.apiText") }));
+  const apiCard = (m: ModelOption): Card => ({ ref: m.ref, title: m.model, text: m.provider || t("brain.apiText") });
+  const freeCards = apis.filter((m) => m.free).map(apiCard);
+  const apiCards = apis.filter((m) => !m.free).map(apiCard);
   if (orphan) {
     if (orphanEngine) subCards.unshift({ ...subCard({ ref: orphan, model: "", engine: orphanEngine }), text: t("brain.current") });
     else apiCards.unshift({ ref: orphan, title: orphan, text: t("brain.current") });
@@ -70,6 +72,12 @@ export function BrainPicker({ bot, value, onChange, models }: {
       <p className="field-hint">{t("brain.intro", { name: bot.name })}</p>
       <Cards label={t("bot.serverDefault")} value={value} cards={[defaultCard]} onChange={onChange} />
 
+      {freeCards.length > 0 && <>
+        <span className="brain-group">{t("brain.free")}</span>
+        <Cards label={t("brain.free")} value={value} cards={freeCards} onChange={onChange} />
+        <p className="field-hint">{t("brain.freeRelay")}</p>
+      </>}
+
       {subCards.length > 0 && (
         <>
           <span className="brain-group">{t("brain.subscriptions")}</span>
@@ -82,8 +90,8 @@ export function BrainPicker({ bot, value, onChange, models }: {
 
       {apiCards.length > 0 && (
         <>
-          <span className="brain-group">{t("brain.api")}</span>
-          <Cards label={t("brain.api")} value={value} cards={apiCards} onChange={onChange} />
+          <span className="brain-group">{t("brain.otherApi")}</span>
+          <Cards label={t("brain.otherApi")} value={value} cards={apiCards} onChange={onChange} />
         </>
       )}
     </div>

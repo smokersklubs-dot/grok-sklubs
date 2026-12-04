@@ -5,6 +5,10 @@ export function isCoarenaErgo(baseUrl: string, model: string): boolean {
   return baseUrl.replace(/\/+$/, "") === COARENA_BASE_URL && (model === ERGO_MODEL || model === `amazon/${ERGO_MODEL}`);
 }
 
+export function isCoarenaQuotaError(baseUrl: string, model: string, status: number, detail: string): boolean {
+  return isCoarenaErgo(baseUrl, model) && (status === 402 || (status === 429 && /insufficient_quota|free usage is used up/i.test(detail)));
+}
+
 const schemaMaps = new Set(["properties", "patternProperties", "$defs", "definitions", "dependentSchemas"]);
 const childSchemas = new Set([
   "items", "additionalItems", "prefixItems", "contains", "additionalProperties", "unevaluatedItems", "unevaluatedProperties",

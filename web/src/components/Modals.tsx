@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { ConnectedSites, ConnectorBots } from "./AccessPanels";
 import { api, enc, errText } from "../api";
+import { GroupedModelOptions } from "./ModelOptions";
 import { tn, useT } from "../i18n";
 import { sortedBots, useStore } from "../store";
 import { DEFAULT_CHARACTER } from "../types";
@@ -78,7 +79,7 @@ export function CreateBotModal({ onClose }: { onClose: () => void }) {
           <span className="field-label">{t("createBot.model")}</span>
           <select className="input" value={model} onChange={(e) => setModel(e.target.value)}>
             <option value="">{newBotDefault ? t("createBot.ergoDefault") : t("createBot.inherit") + (main?.model ? ` · ${main.model}` : "")}</option>
-            {models.filter((m) => m.ref !== newBotDefault).map((m) => <option key={m.ref} value={m.ref}>{m.provider} · {m.model}</option>)}
+            <GroupedModelOptions models={models.filter((m) => m.ref !== newBotDefault)} label={(m) => `${m.provider} · ${m.model}`} />
           </select>
         </label>
         <div className="field">

@@ -557,6 +557,7 @@ const FR: Record<string, string> = {
   "The model did not answer in time.": "Le modèle n'a pas répondu à temps.",
   "The model is not answering: {detail}": "Le modèle ne répond pas : {detail}",
   "My model {model} is not answering ({detail}). I am carrying on with the backup model {next}.": "Mon modèle {model} ne répond pas ({detail}). Je continue avec le modèle de secours {next}.",
+  "The quota for {model} is used up. I am continuing with {next}.": "Le quota de {model} est atteint. Je continue avec {next}.",
   "The model stopped after a step without giving a final report. Completion is unconfirmed. Ask me to check the result and report what remains.": "Le modèle s’est arrêté après une étape sans rendre son bilan. La fin du travail reste à vérifier. Demande-moi de vérifier le résultat et de te dire ce qui reste à faire.",
   "Interrupted while resuming. Check the last action and tell me what to continue.": "La reprise a été interrompue. Vérifie la dernière action et indique-moi où reprendre.",
   "The model sent back an empty reply, twice. Try asking again, maybe in other words.": "Le modèle a renvoyé une réponse vide, deux fois. Redemande-moi, peut-être autrement.",
