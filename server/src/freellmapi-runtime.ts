@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { chown, mkdtemp, rm } from "node:fs/promises";
@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { ProviderError } from "./llm/types.js";
 
-type Endpoint = {
+export type FreeLlmEndpoint = {
   baseUrl: string; apiKey?: string; label: string;
   models: Array<{ model: string; displayName: string; supportsTools: boolean; supportsVision: boolean }>;
 };
@@ -25,7 +25,7 @@ const slots = new Set<number>();
 const MAX_WORKERS = 6;
 const IDLE_MS = 60_000;
 const ADMIN_EMAIL = "runtime@sklubot.internal";
-const unavailable = () => new ProviderError("FreeLLMAPI is unavailable. Try again shortly.", { status: 503, transient: true });
+export const freeLlmUnavailable = () => new ProviderError("FreeLLMAPI is unavailable. Try again shortly.", { status: 503, transient: true });
 
 async function localPort(): Promise<number> {
   const listener = createServer();
@@ -34,7 +34,7 @@ async function localPort(): Promise<number> {
     listener.listen({ host: "127.0.0.1", port: 0 }, () => {
       const address = listener.address();
       if (address && typeof address !== "string") resolve(address.port);
-      else reject(unavailable());
+      else reject(freeLlmUnavailable());
     });
   });
   await new Promise<void>((resolve) => listener.close(() => resolve()));
@@ -49,13 +49,24 @@ async function readJson(origin: string, path: string, init?: RequestInit): Promi
   } catch { return null; }
 }
 
-async function start(worker: Worker, endpoints: Endpoint[], finished: () => void): Promise<Runtime> {
-  const path = await mkdtemp(join(tmpdir(), "sklubot-freellmapi-"));
+async function start(worker: Worker, endpoints: FreeLlmEndpoint[], finished: () => void): Promise<Runtime> {
+  let path: string | undefined;
+  let ownedByWorker = false;
   const separateUser = process.platform === "linux" && process.getuid?.() === 0;
-  const cleanup = () => { finished(); void rm(path, { recursive: true, force: true }).catch(() => {}); };
+  const cleanup = () => {
+    if (!path) { finished(); return; }
+    if (ownedByWorker) {
+      // The service has no DAC_OVERRIDE; clean up as the owner of the private worker directory.
+      execFile("/bin/rm", ["-rf", "--", path], { uid: worker.uid, gid: worker.uid, env: {} }, (error) => {
+        if (error) console.warn("[freellmapi] worker cleanup failed:", error.code);
+        finished();
+      });
+    } else void rm(path, { recursive: true, force: true }).catch(() => {}).finally(finished);
+  };
   const password = randomBytes(32).toString("base64url");
   try {
-    if (separateUser) await chown(path, worker.uid, worker.uid);
+    path = await mkdtemp(join(tmpdir(), "sklubot-freellmapi-"));
+    if (separateUser) { await chown(path, worker.uid, worker.uid); ownedByWorker = true; }
     const port = await localPort();
     const origin = `http://127.0.0.1:${port}`;
     const cwd = home();
@@ -70,24 +81,27 @@ async function start(worker: Worker, endpoints: Endpoint[], finished: () => void
     });
     worker.child = child;
     let exited = false;
-    child.once("close", () => { exited = true; cleanup(); });
-    child.once("error", () => { exited = true; });
-    for (let attempt = 0; attempt < 30 && !exited; attempt++) {
+    let exitReason = "startup deadline";
+    child.once("close", (code, signal) => { exited = true; exitReason = `exit ${code ?? signal}`; cleanup(); });
+    child.once("error", (error: NodeJS.ErrnoException) => { exited = true; exitReason = error.code ?? "spawn failed"; });
+    const deadline = Date.now() + 15_000;
+    while (!exited && Date.now() < deadline) {
       const session = await readJson(origin, "/api/auth/login", {
         method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: ADMIN_EMAIL, password }),
       });
       if (typeof session?.token === "string") {
         const api = await readJson(origin, "/api/settings/api-key", { headers: { authorization: `Bearer ${session.token}` } });
         if (typeof api?.apiKey === "string" && api.apiKey) return { origin, key: api.apiKey };
-        break;
       }
       await delay(180);
     }
-    throw unavailable();
-  } catch {
+    throw new Error(exitReason);
+  } catch (error) {
+    const cause = error as NodeJS.ErrnoException;
+    console.warn("[freellmapi] worker startup failed:", cause.code ?? cause.message);
     if (worker.child) worker.child.kill("SIGKILL");
     else cleanup();
-    throw unavailable();
+    throw freeLlmUnavailable();
   }
 }
 
@@ -99,11 +113,11 @@ export function retireFreeLlmRuntimes(userId: string) {
   }
 }
 
-function acquire(userId: string, version: string, endpoints: Endpoint[]): Worker {
+function acquire(userId: string, version: string, endpoints: FreeLlmEndpoint[]): Worker {
   const id = `${userId}:${version}`;
   let worker = workers.get(id);
   if (!worker || worker.obsolete) {
-    if (!freeLlmRuntimeAvailable()) throw unavailable();
+    if (!freeLlmRuntimeAvailable()) throw freeLlmUnavailable();
     let index = 0;
     while (slots.has(index) && index < MAX_WORKERS) index++;
     if (index >= MAX_WORKERS) {
@@ -126,7 +140,7 @@ function acquire(userId: string, version: string, endpoints: Endpoint[]): Worker
   return worker;
 }
 
-export async function withFreeLlmRuntime<T>(userId: string, version: string, endpoints: Endpoint[], run: (runtime: Runtime) => Promise<T>): Promise<T> {
+export async function withFreeLlmRuntime<T>(userId: string, version: string, endpoints: FreeLlmEndpoint[], run: (runtime: Runtime) => Promise<T>): Promise<T> {
   const worker = acquire(userId, version, endpoints);
   try { return await run(await worker.runtime); }
   finally {

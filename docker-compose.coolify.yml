@@ -13,8 +13,11 @@ services:
         condition: service_completed_successfully
       docker-proxy:
         condition: service_started
+      freellmapi:
+        condition: service_started
     environment:
       PORT: "3000"
+      FREELLMAPI_SOCKET: "/run/freellmapi/service.sock"
       PUBLIC_URL: "${SKLUBOT_PUBLIC_URL}"
       # Facultatif : une autre adresse pour les pages des bots (par ex. https://pages.exemple.fr), docs/DEPLOIEMENT.md.
       PAGES_ORIGIN: "${SKLUBOT_PAGES_ORIGIN:-}"
@@ -133,6 +136,7 @@ services:
       WORKSPACE_MAX_SEATS: "${SKLUBOT_WORKSPACE_MAX_SEATS:-50}"
     volumes:
       - sklubot_data:/data
+      - freellmapi_socket:/run/freellmapi:ro
     # Aucun privilège Linux, système de fichiers en lecture seule (seules /data et /tmp s'écrivent).
     read_only: true
     tmpfs:
@@ -184,6 +188,26 @@ services:
       - "no-new-privileges:true"
     networks:
       - docker
+
+  # This is the only service that needs to assign and stop FreeLLMAPI's per-account Linux users.
+  # Only the app can reach its private Unix socket. It has neither the app's data nor the Docker proxy.
+  freellmapi:
+    build:
+      context: .
+      dockerfile: Dockerfile.production
+    command: ["node", "server/dist/freellmapi-service.js"]
+    restart: unless-stopped
+    mem_limit: "${SKLUBOT_FREELLMAPI_MEM_LIMIT:-1536m}"
+    environment:
+      FREELLMAPI_SOCKET: "/run/freellmapi/service.sock"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, KILL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - freellmapi_socket:/run/freellmapi
+    networks: [model_egress]
 
   desktop-image:
     build:
@@ -308,6 +332,7 @@ services:
       - voice
 
 networks:
+  model_egress:
   default:
     name: sklubot_net
   # Interne : l'application et le proxy Docker seulement (pas les ordinateurs des bots, pas Internet).
@@ -321,6 +346,7 @@ networks:
     internal: true
 
 volumes:
+  freellmapi_socket:
   sklubot_data:
     name: sklubot_data
   whisper_models:
