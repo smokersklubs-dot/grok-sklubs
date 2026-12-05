@@ -1017,7 +1017,7 @@ async function modelLoop(turn: Turn) {
           if (done) continue;
         }
         const wait = freeIndex >= 0 && outage !== null ? null : retryWait(err, attempt, rel.maxRetries);
-        if (attempt === 0 && wait !== null) warmBackups(turn.user, chain.slice(at + 1).filter((ref) => !freeRelay || modelAvailable(ref, turn.user.id)));
+        if (attempt === 0 && wait !== null && !freeRelay) warmBackups(turn.user, chain.slice(at + 1));
         if (wait !== null) {
           attempt++;
           setLive(turn.user.id, bot.id, { caption: tr(loc, "{model} failed ({detail}). New try {n}/{max} in {s} s…", { model: modelLabel(turn.modelRef, turn.user.id), detail: errorDetail(err), n: attempt, max: retryBudget(err, rel.maxRetries), s: Math.max(1, Math.round(wait / 1000)) }) }); // nod item 3
