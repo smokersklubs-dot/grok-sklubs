@@ -47,7 +47,7 @@ test("privacy manifest: property list written, reasons read back; the committed 
   const r = declaredReasons(xml);
   assert.deepEqual([...r.get("NSPrivacyAccessedAPICategoryUserDefaults")], ["CA92.1"]);
   assert.deepEqual([...r.get("NSPrivacyAccessedAPICategoryFileTimestamp")].sort(), ["0A2A.1", "3B52.1", "C617.1"]);
-  assert.equal(readFileSync(join(ROOT, "store/PrivacyInfo.xcprivacy"), "utf8"), xml);
+  assert.equal(readFileSync(join(ROOT, "store/PrivacyInfo.xcprivacy"), "utf8").replace(/\r\n/g, "\n"), xml);
   assert.ok(!m.NSPrivacyCollectedDataTypes.some((d) => d.NSPrivacyCollectedDataType.endsWith("AudioData")), "no audio on iOS (no voice calls there)");
 });
 
@@ -69,9 +69,10 @@ test("the whole check: this app passes; a broken copy fails on each problem", ()
   const copy = mkdtempSync(join(tmpdir(), "store-check-"));
   for (const d of ["assets", "store", "src", "plugins", "shared"]) cpSync(join(ROOT, d), join(copy, d), { recursive: true });
   for (const f of ["app.config.ts", "App.tsx", "index.ts", "package.json", "STORE.md"]) cpSync(join(ROOT, f), join(copy, f));
-  symlinkSync(join(ROOT, "node_modules"), join(copy, "node_modules"));
+  symlinkSync(join(ROOT, "node_modules"), join(copy, "node_modules"), process.platform === "win32" ? "junction" : "dir");
   const cfg = readFileSync(join(copy, "app.config.ts"), "utf8");
-  writeFileSync(join(copy, "app.config.ts"), cfg.replace('const VERSION_CODE = 2;', "const VERSION_CODE = 3;").replace(/photosPermission: "[^"]*"/, 'photosPermission: "Photos"'));
+  const nextVersionCode = Number(/const VERSION_CODE = (\d+);/.exec(cfg)[1]) + 1;
+  writeFileSync(join(copy, "app.config.ts"), cfg.replace(/const VERSION_CODE = \d+;/, `const VERSION_CODE = ${nextVersionCode};`).replace(/photosPermission: "[^"]*"/, 'photosPermission: "Photos"'));
   writeFileSync(join(copy, "assets/icon.png"), png(1024, 1024, 0));
   writeFileSync(join(copy, "src/leak.ts"), `export const KEY = "sk-ant-api03-${"x".repeat(32)}";`);
   const m = JSON.parse(readFileSync(join(copy, "store/privacy-manifest.json"), "utf8"));
@@ -79,7 +80,7 @@ test("the whole check: this app passes; a broken copy fails on each problem", ()
   writeFileSync(join(copy, "store/privacy-manifest.json"), JSON.stringify(m));
   writeFileSync(join(copy, "src/components/Chat.tsx"), "export const nothing = 1;\n");
   const fails = runChecks(copy).filter((r) => r.level === "ÉCHEC").map((r) => r.what).join("\n");
-  assert.match(fails, /STORE\.md ne cite pas sklubot-store-1\.1\.0\.aab et versionCode 3/);
+  assert.ok(fails.split("\n").some((failure) => failure.startsWith("version : STORE.md ne cite pas ") && failure.endsWith(`versionCode ${nextVersionCode}`)));
   assert.match(fails, /assets\/icon\.png a des pixels transparents/);
   assert.match(fails, /permission photos : texte absent ou sans raison/);
   assert.match(fails, /PrivacyInfo\.xcprivacy diffère/);

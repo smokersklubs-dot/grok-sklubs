@@ -216,7 +216,7 @@ export function runChecks(root = ROOT, opts = {}) {
     const want = toPlist(manifest);
     if (opts.write) { writeFileSync(xmlPath, want); ok("store/PrivacyInfo.xcprivacy réécrit"); }
     if (!existsSync(xmlPath)) fail("manifeste : store/PrivacyInfo.xcprivacy manquant (npm run store:check -- --write)");
-    else if (readFileSync(xmlPath, "utf8") !== want) fail("manifeste : store/PrivacyInfo.xcprivacy diffère de store/privacy-manifest.json (npm run store:check -- --write)");
+    else if (readFileSync(xmlPath, "utf8").replace(/\r\n/g, "\n") !== want) fail("manifeste : store/PrivacyInfo.xcprivacy diffère de store/privacy-manifest.json (npm run store:check -- --write)");
     if (manifest.NSPrivacyTracking !== false || (manifest.NSPrivacyTrackingDomains ?? []).length) fail("manifeste : l'appli ne fait aucun pistage ; NSPrivacyTracking doit être false, sans domaine");
     const unknown = (manifest.NSPrivacyCollectedDataTypes ?? []).filter((d) => !KNOWN_DATA_TYPES.has(d.NSPrivacyCollectedDataType) || d.NSPrivacyCollectedDataTypeTracking !== false || !(d.NSPrivacyCollectedDataTypePurposes ?? []).length);
     if (unknown.length) fail(`manifeste : types de données inconnus ou incomplets (${unknown.map((d) => d.NSPrivacyCollectedDataType).join(", ")})`);
