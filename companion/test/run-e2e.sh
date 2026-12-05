@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."
 MODE="${1:-dev}"
 command -v Xvfb >/dev/null || { echo "Xvfb is required (apt-get install xvfb)"; exit 1; }
 command -v import >/dev/null || { echo "ImageMagick is required for screenshots (apt-get install imagemagick)"; exit 1; }
+command -v xprop >/dev/null || { echo "xprop is required to verify the foreground window (apt-get install x11-utils)"; exit 1; }
 DISPLAY_NUM="${RELAIS_DISPLAY:-:99}"
 Xvfb "$DISPLAY_NUM" -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 &
 XVFB_PID=$!

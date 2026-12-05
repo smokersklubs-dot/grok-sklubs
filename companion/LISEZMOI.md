@@ -111,6 +111,7 @@ Le panneau du Relais indique si elles sont accordées et propose un bouton « Ou
 
 - **Session X11 (Xorg) : tout fonctionne.**
 - **Session Wayland : soyons honnêtes, le Relais n'y marche presque pas.** Wayland interdit volontairement à une application de voir tout l'écran ou de simuler la souris et le clavier dans les autres fenêtres. Sklubot tourne en mode X11 (XWayland) : le Relais ne voit et ne pilote au mieux que les applications X11, et la capture d'écran peut demander ton accord à chaque fois ou rester noire. Le raccourci Stop global peut aussi ne pas être disponible (utilise le bouton Stop du bandeau). **Solution :** à l'écran de connexion, choisis une session « Xorg » (sur Ubuntu : roue dentée › « Ubuntu sur Xorg »). La fenêtre Sklubot elle‑même fonctionne sous Wayland comme sous X11.
+- Le Relais utilise `xprop` pour vérifier la fenêtre active avant d’agir. Le paquet `.deb` installe `x11-utils`. Avec l’AppImage, installer le paquet qui fournit `xprop` si la commande manque.
 - `window.focus` (mettre une fenêtre au premier plan) a besoin du petit outil `wmctrl` : `sudo apt install wmctrl`.
 - Sur certaines distributions récentes, l'AppImage peut refuser de démarrer (FUSE ou bac à sable Chromium). Dans ce cas, utilise le paquet `.deb`.
 - L'icône dans la barre du haut demande, sous GNOME, l'extension « AppIndicator ». Sans elle, la fenêtre, le bandeau Stop et le panneau du Relais fonctionnent quand même (relance l'application pour retrouver la fenêtre).
@@ -145,7 +146,7 @@ npm start                      # lance Sklubot (mode développement)
 node test/fake-server.js 8787  # faux serveur Sklubot local pour le Relais ; adresse : http://127.0.0.1:8787
 npm test                       # tests unitaires (Node)
 npm run typecheck
-npm run test:e2e               # bout en bout sous Xvfb (Linux) : Xvfb, ImageMagick, openbox, wmctrl, xdotool
+npm run test:e2e               # bout en bout sous Xvfb (Linux) : Xvfb, ImageMagick, openbox, wmctrl, xdotool, xprop
 npm run test:e2e:server        # le vrai Relais face au vrai serveur Sklubot (../server, lancé avec tsx, modèle démo)
 npm run dist:linux             # AppImage + .deb dans dist/
 npm run dist:linux:dir && npm run test:packaged   # bout en bout sur la version empaquetée
