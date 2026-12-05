@@ -70,7 +70,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - name: System packages for the end-to-end tests (virtual screen, window manager, screenshots, typing)
-        run: sudo apt-get update && sudo apt-get install -y xvfb openbox wmctrl xdotool imagemagick libxtst6 dbus
+        run: sudo apt-get update && sudo apt-get install -y xvfb openbox wmctrl xdotool x11-utils imagemagick libxtst6 dbus
       # End-to-end under Xvfb, dev then packaged: blocking (a failure here stops the builds and the release).
       - run: npm run test:e2e
       - run: npm run dist:linux:dir
