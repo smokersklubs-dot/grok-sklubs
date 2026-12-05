@@ -18,7 +18,6 @@ jobs:
     timeout-minutes: 60
     env:
       SKLUBOT_VARIANT: store
-      MAESTRO_VERSION: '2.12.1'
       APP_ID: fr.sklubot.app
     steps:
       - uses: actions/checkout@v4
@@ -27,10 +26,6 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: mobile/package-lock.json
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
       - name: Build Sklubot for the iOS simulator
         working-directory: mobile
         run: |
@@ -49,26 +44,58 @@ jobs:
           test "$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")" = "$APP_ID"
           ditto -c -k --sequesterRsrc --keepParent "$APP" "$RUNNER_TEMP/Sklubot-iOS-Simulator.zip"
           echo "IOS_APP=$APP" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator
+          path: ${{ runner.temp }}/Sklubot-iOS-Simulator.zip
+          if-no-files-found: error
+          retention-days: 30
       - name: Boot an iPhone, install the app and check the first screen
-        working-directory: mobile
+        timeout-minutes: 8
         run: |
-          DEVICE="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for _, ds in sorted(json.load(sys.stdin)["devices"].items(), reverse=True) for d in ds if d["name"].startswith("iPhone")))' )"
+          DEVICE="$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          runtimes = json.load(sys.stdin)["devices"]
+          print(next(device["udid"] for runtime in sorted(runtimes, reverse=True)
+                     if runtime.startswith("com.apple.CoreSimulator.SimRuntime.iOS-26")
+                     for device in runtimes[runtime] if device["name"].startswith("iPhone")))
+          ')"
           xcrun simctl boot "$DEVICE"
           xcrun simctl bootstatus "$DEVICE" -b
           mkdir -p "$RUNNER_TEMP/ios-test"
           xcrun simctl install "$DEVICE" "$IOS_APP"
-          xcrun simctl launch "$DEVICE" "$APP_ID"
-          curl -fsSL "https://get.maestro.mobile.dev" | bash
-          "$HOME/.maestro/bin/maestro" --device "$DEVICE" test e2e/flows/01-ouverture.yaml \
-            -e APP_ID="$APP_ID" --test-output-dir "$RUNNER_TEMP/ios-test" \
-            --debug-output "$RUNNER_TEMP/ios-test/debug" --flatten-debug-output
-          xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/ios-test/sklubot-iphone.png"
+          LAUNCHED="$(xcrun simctl launch "$DEVICE" "$APP_ID")"
+          echo "$LAUNCHED"
+          PID="${LAUNCHED##*: }"
+          SCREEN="$RUNNER_TEMP/ios-test/sklubot-iphone.png"
+          cat >"$RUNNER_TEMP/confirm-screen.swift" <<'SWIFT'
+          import Foundation
+          import Vision
+
+          let screenshot = URL(fileURLWithPath: CommandLine.arguments[1])
+          let request = VNRecognizeTextRequest()
+          request.recognitionLanguages = ["en-US", "fr-FR"]
+          try VNImageRequestHandler(url: screenshot).perform([request])
+          let screen = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+          print(screen)
+          let hasTitle = screen.localizedCaseInsensitiveContains("Sklubot")
+          let hasSetup = screen.localizedCaseInsensitiveContains("server") || screen.localizedCaseInsensitiveContains("serveur")
+          exit(hasTitle && hasSetup ? 0 : 1)
+          SWIFT
+          swiftc "$RUNNER_TEMP/confirm-screen.swift" -o "$RUNNER_TEMP/confirm-screen"
+          for attempt in 1 2 3; do
+            sleep 7
+            kill -0 "$PID"
+            xcrun simctl io "$DEVICE" screenshot "$SCREEN"
+            if "$RUNNER_TEMP/confirm-screen" "$SCREEN"; then exit 0; fi
+          done
+          echo "::error::The Sklubot setup screen did not appear"
+          exit 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ios-simulator
+          name: ios-simulator-check
           path: |
-            ${{ runner.temp }}/Sklubot-iOS-Simulator.zip
             ${{ runner.temp }}/ios-test/
             ${{ runner.temp }}/xcode.log
           if-no-files-found: warn
