@@ -23,6 +23,7 @@ import { localTools } from "./localtools.js";
 import { RELIABILITY_LIMITS, SKILL_EXTRA_KEYS, type RowBody, type SkillExtras } from "./shared.js";
 import { CLOUDFLARE_FREE_MODEL, CLOUDFLARE_FREE_PRESET, CLOUDFLARE_WORKERS_URL } from "./cloudflare-config.js";
 import { isNvidiaFreeConnection, NVIDIA_FREE_PRESET } from "./nvidia-build-config.js";
+import { PUBLIC_MODEL_RATES, PUBLIC_MODEL_RATES_DATE } from "./public-model-rates.js";
 import { ask, compactIfNeeded, consolidate, memoryStatus } from "./agent/memory.js";
 import { telegram } from "./telegram.js";
 import { EngineRestartRefused, engineLogin, engineLogout, engineModelsFor, engineRuntime, engineStatus, restartEngine } from "./agent/engine.js";
@@ -2389,6 +2390,7 @@ function serverModelPrices(userId: string) {
   const notes = new Map(ownerPrices.list().map((r) => [r.model, r.note]));
   return {
     owner: ownerId() === userId,
+    publicRates: { checkedOn: PUBLIC_MODEL_RATES_DATE, models: PUBLIC_MODEL_RATES },
     unknownEstimate: { input: UNKNOWN_ESTIMATE[0], output: UNKNOWN_ESTIMATE[1], cached: UNKNOWN_ESTIMATE[2] },
     checkedOn: PRICE_SOURCES.checkedOn, staleDays: staleDays(), // magpie item 6 (pricerefresh.ts): read date, too-old flag, the built-in price a refresh replaced
     models: [...models].sort().map((model) => {

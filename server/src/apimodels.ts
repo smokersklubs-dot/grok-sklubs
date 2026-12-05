@@ -7,7 +7,7 @@ import { setUserProviderSource, type LlmProvider } from "./llm/index.js";
 import { freeLlmProviderFor } from "./freellmapi.js";
 import { assertPublicUrl, fetchProblem, guardedFetch } from "./net.js";
 import { CLOUDFLARE_FREE_MODEL, CLOUDFLARE_FREE_PRESET, CLOUDFLARE_WORKERS_URL } from "./cloudflare-config.js";
-import { isNvidiaFreeConnection, NVIDIA_FREE_PRESET } from "./nvidia-build-config.js";
+import { isNvidiaFreeConnection, NVIDIA_BUILD_URL, NVIDIA_FREE_MODELS, NVIDIA_FREE_PRESET } from "./nvidia-build-config.js";
 import type { ApiProvider, ApiProviderModel } from "./shared.js";
 import { now } from "./store.js";
 import { setPriceSource } from "./usage.js";
@@ -133,6 +133,7 @@ function instanceOf(r: Row): OpenAiCompatProvider {
     fetch: (url, init) => guardedFetch(url, init),
     echoReasoning: r.preset === "deepseek" || /(^|\.)deepseek\.com$/i.test(hostOf(r.base_url)),
     images: !!r.images,
+    freeTrialModels: r.preset === NVIDIA_FREE_PRESET && r.base_url === NVIDIA_BUILD_URL ? NVIDIA_FREE_MODELS : undefined,
     // OpenRouter (openrouter.ts): attribution headers, the reported cost of each call, which model reads images, and its 402.
     ...(openRouter ? {
       headers: OPENROUTER_HEADERS, reportsCost: true,

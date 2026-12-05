@@ -728,6 +728,7 @@ a.btn { text-decoration: none; }
 .price-grid .provider-model { grid-template-columns: minmax(160px, 2fr) repeat(3, minmax(64px, 1fr)) minmax(72px, auto); }
 .price-grid .provider-model-name { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
 .price-grid .is-warn { color: var(--warn, #b45309); }
+.public-model-rates tbody th { white-space: normal; overflow-wrap: anywhere; }
 .provider-model .input { min-width: 0; width: 100%; max-width: none; font-family: var(--mono); font-size: 12px; }
 .provider-add-model { align-self: flex-start; margin-top: 6px; }
 @media (max-width: 640px) {

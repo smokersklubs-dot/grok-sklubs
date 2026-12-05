@@ -36,6 +36,8 @@ export type StopReason = "end" | "tool_use" | "max_tokens" | "refusal" | "pause"
 export interface TurnUsage { inputTokens: number; outputTokens: number; cachedTokens: number; via?: string;
   /** The call's cost in USD as the provider itself reported it (OpenRouter `usage.cost`), used instead of our price list. */
   costUsd?: number;
+  /** This call used an endpoint whose published trial has no token charge. */
+  freeTrial?: boolean;
   /** The NAME of the key that paid for the call (providerkeys.ts key ring, freemodels.ts), never its value: the usage page's « Clé utilisée ». */
   key?: string }
 

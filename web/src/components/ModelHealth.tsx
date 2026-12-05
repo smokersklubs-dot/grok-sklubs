@@ -63,7 +63,10 @@ export function ModelHealthBanner({ bot }: { bot: Bot }) {
 /** The banner itself (also shown by the gallery with made-up results). */
 export function ModelHealthBannerView({ health, botId, checking, onRetry }: { health: ModelHealth | null; botId: string; checking: boolean; onRetry: () => void }) {
   const t = useT();
+  const [dismissed, setDismissed] = useState<string | null>(null);
   if (!health || !BAD.includes(health.status)) return null;
+  const alert = JSON.stringify([health.ref, health.status, health.reason]);
+  if (dismissed === alert) return null;
   return (
     <div className={`model-health-banner is-${health.status}`} role="alert">
       <Icon name="alert" size={16} />
@@ -74,6 +77,7 @@ export function ModelHealthBannerView({ health, botId, checking, onRetry }: { he
       <span className="model-health-actions">
         <FixButton health={health} botId={botId} />
         <button type="button" className="btn btn-small" onClick={onRetry} disabled={checking}><Icon name="refresh" size={14} />{t(checking ? "modelHealth.checking" : "modelHealth.retry")}</button>
+        <button type="button" className="icon-btn" aria-label={t("common.dismiss")} title={t("common.dismiss")} onClick={() => setDismissed(alert)}><Icon name="close" size={16} /></button>
       </span>
     </div>
   );

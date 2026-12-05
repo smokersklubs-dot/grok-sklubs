@@ -98,6 +98,11 @@ export function freeQuotaDelay(err: unknown): number | null {
   return null;
 }
 
+/** A connected free backup can answer while Coarena recovers from a 503. */
+export function ergoServiceUnavailable(err: unknown, ref: string, userId: string): boolean {
+  return err instanceof ProviderError && err.status === 503 && freeModelFamily(ref, userId) === "ergo";
+}
+
 export function freeRelayNotice(bot: BotRecord, thread: number, locale: Locale, from: string, next: string) {
   rows.append(bot, { kind: "notice", tone: "info", text: tr(locale, "The quota for {model} is used up. I am continuing with {next}.", {
     model: modelLabel(from, bot.userId), next: modelLabel(next, bot.userId),
