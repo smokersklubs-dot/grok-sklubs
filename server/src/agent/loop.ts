@@ -7,7 +7,8 @@ import { type Trigger, interruptedTrigger, threadOf, startsTainted, triggerMessa
 import { setRelayAsker } from "../egress.js";
 import { connectors } from "../connectors.js";
 import { defaultModelRef, modelAvailable, modelLabel, ProviderError, resolveModel, validateToolInput, type TurnResult, type Block, type ChatMessage, type Effort, type TextBlock, type ToolResultBlock, type ToolSpec, type ToolUseBlock } from "../llm/index.js";
-import { automaticFreeBackups, ergoServiceUnavailable, freeQuotaDelay, freeRelayNotice, freeRouteCooling, pauseFreeRoute } from "../free-model-relay.js";
+import { automaticFreeBackups, freeQuotaDelay, freeRelayNotice, freeRouteCooldown, freeUnavailableDelay, pauseFreeRoute } from "../free-model-relay.js";
+import { noteModelSwitch } from "../modelswitches.js";
 import { tr } from "../i18n.js";
 import { imageServiceFor } from "../mediakeys.js"; // audit OGAI: the account's own picture key counts too
 import type { ActivityKind, Attachment, Row } from "../shared.js";
@@ -32,7 +33,7 @@ import { pushLater, pushReplyIfAway } from "../push.js";
 import { onlyPhones, devices as relayDevices } from "../relay.js";
 /** "My computer" tools a phone cannot serve (relay protocol 1.2): hidden when every linked device is a phone. */
 const PHONE_LESS = new Set(["my_command", "my_command_output", "my_command_stop", "my_vault_fill", "my_window_focus", "my_files", "my_file_read", "my_file_write", "my_file_trash"]);
-import { errorDetail, LoopGuard, loopStopText, modelChain, repeatLimit, retryBudget, retryWait, sleep, type LoopStop } from "./reliability.js"; import { nextBackupIndex, turnHasImages, warmBackups } from "./backupmodels.js"; // L60
+import { errorDetail, LoopGuard, loopStopText, modelChain, repeatLimit, retryBudget, retryWait, sleep, type LoopStop } from "./reliability.js"; import { backupVerdict, nextBackupIndex, nextFreeBackupIndex, promoteBackup, rememberToolMismatch, turnHasImages, warmBackups } from "./backupmodels.js"; // L60
 import { forgetCall, isParked, noteMessageBehindApproval, parkApproval, parkedOf, parkedResume, rememberCall } from "./approval-wait.js"; import { crashOf, guardTurn } from "./crashguard.js";
 import { authorize, external, groundable, withoutQuote, type Decision } from "./authorize.js";
 import { actionHash, executions, markUncertain, outcomeUnknown } from "./executions.js"; import { rememberAction, repeatedAction } from "./sameaction.js"; import { promiseNudge } from "./promises.js"; import { gt } from "./guardtext.js"; import { withWorkModel } from "./workmodel.js"; import { closeRoutineThread, openRoutineThread } from "./routinethread.js"; import { beginUnprotected, clearUnprotected, clearUnprotectedMarkers, endUnprotected, holdAfterRestart, RESTART_CHECK_TEXT, safePoint } from "./restartguard.js";
@@ -46,7 +47,7 @@ import { rules, type RuleScope } from "../rules.js";
 import { q } from "../db.js";
 import { createGoal, goalAfterTurn, goalCommand, goalNote, goals, startRound, type GoalRecord } from "./goals.js";
 import { checkpoints } from "./spend.js";
-import { balancedCut, compactHistory, contextWindowOf, estimateTokens, prepareMessages } from "./context.js";
+import { compactHistory, compactIfLong, contextWindowOf, prepareMessages, turnContextTokens } from "./context.js";
 import { jobs, setJobBlocked, setJobWaker, startJobWatch } from "../jobs.js";
 import { engineBlock, hostedMode, isHostedStop, isPlanLimit, operatorBlock, operatorPaid, postStopNotice } from "../hosted.js";
 import { pauses } from "../pauses.js";
@@ -894,13 +895,24 @@ async function modelLoop(turn: Turn) {
   const loc = turn.user.locale;
   const chain = modelChain({ ...bot, model: turn.modelRef });
   const freeRelay = chain.length > 1 && automaticFreeBackups(chain[0], turn.user.id) !== null;
-  let at = 0;
-  const nextFree = () => chain.findIndex((ref, index) => index > at && modelAvailable(ref, turn.user.id) && !freeRouteCooling(ref, turn.user.id));
-  if (freeRelay && freeRouteCooling(chain[0], turn.user.id)) {
+  let at = 0, requestingReport = false;
+  const room = () => compactAtTokens(contextWindowOf(turn.user.id, turn.modelRef));
+  const nextFree = (fitOnly = false, minTokens = 0) => nextFreeBackupIndex(chain, at, turn.user.id, { tokens: Math.max(minTokens, turnContextTokens(turn)), tools: !requestingReport && turn.tools.length > 0, images: turnHasImages(turn) }, fitOnly);
+  const cooldown = freeRelay ? freeRouteCooldown(chain[0], turn.user.id) : null;
+  if (cooldown || (freeRelay && turn.tools.length && backupVerdict(turn.user.id, chain[0])?.tools === false)) {
     const ready = nextFree();
-    if (ready >= 0) { at = ready; turn.modelRef = chain[at]; freeRelayNotice(bot, turn.thread, loc, chain[0], chain[at]); }
+    if (ready >= 0) {
+      at = promoteBackup(chain, at, ready); turn.modelRef = chain[at];
+      if (cooldown === "quota") freeRelayNotice(bot, turn.thread, loc, chain[0], chain[at]);
+      else rows.append(bot, { kind: "notice", tone: "info", text: tr(loc, "{model} is temporarily unavailable. I am continuing with {next}.", { model: modelLabel(chain[0], turn.user.id), next: modelLabel(chain[at], turn.user.id) }) }, turn.thread);
+    }
   }
   let { provider, model } = resolveModel(chain[at], turn.user.id);
+  const takeBackup = (index: number) => {
+    at = freeRelay ? promoteBackup(chain, at, index) : index;
+    ({ provider, model } = resolveModel(chain[at], turn.user.id));
+    turn.modelRef = chain[at]; turn.compactFailed = false;
+  };
   watchNextModel(bot.id, () => chain[freeRelay ? nextFree() : at + 1]);
   const rel = settings.reliability(turn.user.id);
   const caption = new Caption(turn);
@@ -908,7 +920,6 @@ async function modelLoop(turn: Turn) {
   let carry: StreamingRow | null = null;
   let continuations = 0;
   let nudged = false;
-  let requestingReport = false;
   for (let step = 0; step < config.maxSteps; step++) {
     if (turn.signal.aborted) throw new Error("aborted"); await safePoint(bot.id); if (step > 0 && !carry && overTimeBudget(turn)) return; // L18: a graceful stop parks the turn here, between two steps; L90 time budget (turnbudget.ts)
     // A usage cap (usagecaps.ts), at the same safe point: the turn stops before its next step; what it did is kept and a
@@ -923,8 +934,14 @@ async function modelLoop(turn: Turn) {
       tell({ type: "waiting", bot, text: tr(loc, "Spend checkpoint: {spent} $ spent on this work. Continue?", { spent: over.spent.toFixed(2) }) });
       return;
     }
-    // A long turn nearing the model's context window summarises its older steps first (context.ts).
-    if (!carry) { const done = watchWait(bot.id); try { await compactIfLong(turn, provider, model); } finally { done(); } }
+    const wider = freeRelay && !carry && turnContextTokens(turn) >= room() ? nextFree(true) : -1;
+    if (wider >= 0) {
+      const from = turn.modelRef;
+      takeBackup(wider);
+      rows.append(bot, { kind: "notice", tone: "info", text: tr(loc, "There is little context left in {model}. I am continuing with {next} to keep the conversation.", { model: modelLabel(from, turn.user.id), next: modelLabel(turn.modelRef, turn.user.id) }) }, turn.thread);
+      noteModelSwitch(bot.id, from, turn.modelRef, "limit");
+    }
+    const finishingReply = !!carry;
     const stream: StreamingRow = carry ?? new StreamingRow(turn);
     carry = null;
     const call = () => provider.runTurn({
@@ -941,6 +958,7 @@ async function modelLoop(turn: Turn) {
     let result: TurnResult | null = null;
     let overflowRetried = false;
     for (let attempt = 0; !result;) {
+      if (attempt === 0 && !finishingReply) { const done = watchWait(bot.id); try { await compactIfLong(turn, provider, model); } finally { done(); } }
       try {
         result = await call();
       } catch (err) {
@@ -952,23 +970,22 @@ async function modelLoop(turn: Turn) {
           const i = chain.indexOf(to, at + 1);
           const target = freeRelay ? nextFree() : at + 1;
           if (target < 0) { stream.finish(); throw err; }
-          at = i > at && (!freeRelay || modelAvailable(chain[i], turn.user.id)) ? i : target;
+          takeBackup(i > at && (!freeRelay || modelAvailable(chain[i], turn.user.id)) ? i : target);
           attempt = 0;
-          ({ provider, model } = resolveModel(chain[at], turn.user.id));
-          turn.modelRef = chain[at];
           continue;
         }
         const quotaDelay = freeRelay ? freeQuotaDelay(err) : null;
+        const outage = freeRelay && quotaDelay === null ? freeUnavailableDelay(err) : null;
+        if (freeRelay && !requestingReport && turn.tools.length) rememberToolMismatch(turn.user.id, chain[at], err);
         if (quotaDelay !== null) pauseFreeRoute(chain[at], turn.user.id, quotaDelay);
+        if (outage !== null) pauseFreeRoute(chain[at], turn.user.id, outage, Date.now(), "unavailable");
         const freeIndex = freeRelay ? nextFree() : -1;
         if (quotaDelay !== null && freeIndex >= 0) {
           stream.rollback(tr(loc, "The reply was interrupted. Trying again…"));
           const from = chain[at], next = chain[freeIndex];
-          at = freeIndex;
+          takeBackup(freeIndex);
           attempt = 0;
           overflowRetried = false;
-          ({ provider, model } = resolveModel(next, turn.user.id));
-          turn.modelRef = next;
           freeRelayNotice(bot, turn.thread, loc, from, next);
           audit(turn.user.id, "system", `${bot.name}: quota of ${from} used up, switched to ${next}`, bot.id);
           noteFallback(bot, err, from, next, turn.thread);
@@ -980,10 +997,8 @@ async function modelLoop(turn: Turn) {
           const index = freeRelay ? freeIndex : at + 1;
           const next = chain[index];
           if (!next || err.reason === "suspended") { stream.finish(); throw err; }
-          at = index;
+          takeBackup(index);
           attempt = 0;
-          ({ provider, model } = resolveModel(next, turn.user.id));
-          turn.modelRef = next;
           continue;
         }
         // The Sentinelle counts each failed model call by provider and error class (never the message itself).
@@ -992,7 +1007,8 @@ async function modelLoop(turn: Turn) {
         stream.rollback(tr(loc, "The reply was interrupted. Trying again…"));
         // Too long for the model: summarise the older steps (keeping less than usual) and try the same model once more,
         // before moving on to the next one.
-        if (err instanceof ProviderError && err.code === "context_length" && !overflowRetried) {
+        const largerAfterOverflow = freeRelay && err instanceof ProviderError && err.code === "context_length" ? nextFree(true, room()) : -1;
+        if (err instanceof ProviderError && err.code === "context_length" && !overflowRetried && largerAfterOverflow < 0) {
           overflowRetried = true;
           const window = contextWindowOf(turn.user.id, turn.modelRef);
           const waited = watchWait(bot.id);
@@ -1000,7 +1016,7 @@ async function modelLoop(turn: Turn) {
             .catch((e) => { console.error(`[compaction ${bot.name}]`, (e as Error)?.message ?? e); return false; }).finally(waited);
           if (done) continue;
         }
-        const wait = freeIndex >= 0 && ergoServiceUnavailable(err, chain[at], turn.user.id) ? null : retryWait(err, attempt, rel.maxRetries);
+        const wait = freeIndex >= 0 && outage !== null ? null : retryWait(err, attempt, rel.maxRetries);
         if (attempt === 0 && wait !== null) warmBackups(turn.user, chain.slice(at + 1).filter((ref) => !freeRelay || modelAvailable(ref, turn.user.id)));
         if (wait !== null) {
           attempt++;
@@ -1009,13 +1025,11 @@ async function modelLoop(turn: Turn) {
           continue;
         }
         // Out of tries, or an error another try would not fix: on to the next model in the chain, if any.
-        const ni = freeRelay ? freeIndex : nextBackupIndex(chain, at, turn.user.id, turnHasImages(turn)), next = chain[ni];
+        const ni = freeRelay ? (largerAfterOverflow >= 0 ? largerAfterOverflow : freeIndex) : nextBackupIndex(chain, at, turn.user.id, turnHasImages(turn)), next = chain[ni];
         if (!next) { stream.finish(); throw err; }
-        at = ni;
-        attempt = 0;
-        ({ provider, model } = resolveModel(next, turn.user.id));
         const from = turn.modelRef;
-        turn.modelRef = next;
+        takeBackup(ni);
+        attempt = 0; overflowRetried = false;
         rows.append(bot, { kind: "notice", tone: "info", text: tr(loc, "My model {model} is not answering ({detail}). I am carrying on with the backup model {next}.", { model: modelLabel(from, turn.user.id), detail: errorDetail(err), next: modelLabel(next, turn.user.id) }) }, turn.thread);
         audit(turn.user.id, "system", `${bot.name}: ${from} failed (${errorDetail(err)}), switched to ${next}`, bot.id);
         noteFallback(bot, err, from, next, turn.thread);
@@ -1110,25 +1124,6 @@ async function modelLoop(turn: Turn) {
     activity(turn, "thinking");
   }
   stepLimitReached(turn);
-}
-
-/**
- * Before a model step: when the request would pass COMPACT_RATIO (80 %) of the model's context window, the older steps of
- * the turn are summarised and the last stretch (about 16 % of the window) kept as it is (context.ts compactHistory). A
- * failed summary is not retried at every step of the same turn.
- */
-async function compactIfLong(turn: Turn, provider: import("../llm/index.js").LlmProvider, model: string) {
-  if (turn.compactFailed) return;
-  const window = contextWindowOf(turn.user.id, turn.modelRef);
-  const messages = prepareMessages(history.load(turn.bot.id, turn.generation, turn.thread));
-  if (estimateTokens(turn.system, turn.tools, messages) < compactAtTokens(window)) return; // audit DS-Bot #72: capped (compactlines.ts)
-  // Retain about 16 % of the window, in characters (~4 per token).
-  const retain = Math.round(window * 0.16 * 4);
-  if (balancedCut(history.load(turn.bot.id, turn.generation, turn.thread), retain) === null) return;
-  setLive(turn.user.id, turn.bot.id, { caption: tr(turn.user.locale, "Summarising the earlier steps to make room…") });
-  const ok = await compactHistory({ bot: turn.bot, generation: turn.generation, thread: turn.thread, system: turn.system, tools: turn.tools, provider, model, signal: turn.signal, locale: turn.user.locale }, retain)
-    .catch((err) => { if (turn.signal.aborted) throw err; console.error(`[compaction ${turn.bot.name}]`, (err as Error)?.message ?? err); return false; });
-  if (!ok) turn.compactFailed = true;
 }
 
 /**

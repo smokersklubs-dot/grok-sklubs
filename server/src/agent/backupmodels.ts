@@ -1,7 +1,10 @@
 import { history, type UserRecord } from "../store.js";
-import { resolveModel, type ToolSpec } from "../llm/index.js";
+import { modelAvailable, ProviderError, resolveModel, type ToolSpec } from "../llm/index.js";
 import { imagesIn, readsImages } from "../llm/imagetext.js";
 import { cachedHealth } from "../modelhealth.js";
+import { freeRouteCooling } from "../free-model-relay.js";
+import { compactAtTokens } from "./compactlines.js";
+import { contextWindowOf } from "./context.js";
 
 /**
  * L60 — « modèle de secours vérifié (outils, images) » (backlog A-FAIRE L60; nod, OpenClaw and Timon T43/T44 audits; our
@@ -55,6 +58,13 @@ export function backupVerdict(userId: string, ref: string, now = Date.now()): Ve
 /** For tests. */
 export const resetBackupChecks = () => { verdicts.clear(); flying.clear(); };
 
+/** Reuse a tool incompatibility from an actual reply attempt when selecting the next model. */
+export function rememberToolMismatch(userId: string, ref: string, err: unknown): void {
+  if (err instanceof ProviderError && (err.status === 400 || err.status === 422) && NO_TOOLS.test(err.message)) {
+    verdicts.set(keyOf(userId, ref), { ok: false, tools: false, at: Date.now() });
+  }
+}
+
 /** At the first failure of a turn's model: the backups not checked lately are checked in the background. */
 export function warmBackups(user: Pick<UserRecord, "id">, refs: string[]): void {
   for (const ref of refs) if (!backupVerdict(user.id, ref) && !flying.has(keyOf(user.id, ref))) void verifyBackup(user, ref).catch(() => undefined);
@@ -84,6 +94,33 @@ export function nextBackupIndex(chain: string[], at: number, userId: string, nee
   if (!good.length) return rest[0].i;
   if (needsImages) { const seeing = good.find((x) => seesImages(userId, x.ref)); if (seeing) return seeing.i; }
   return good[0].i;
+}
+
+interface FreeBackupNeeds { tokens: number; tools: boolean; images: boolean }
+
+/** Search the user's free candidates by recent health, capabilities and room for the current conversation. */
+export function nextFreeBackupIndex(chain: string[], at: number, userId: string, needs: FreeBackupNeeds, fitOnly = false): number {
+  const rest = chain.flatMap((ref, index) => {
+    if (index <= at || !modelAvailable(ref, userId) || freeRouteCooling(ref, userId)) return [];
+    if (needs.tools && backupVerdict(userId, ref)?.tools === false) return [];
+    return [{ ref, index, room: compactAtTokens(contextWindowOf(userId, ref)) }];
+  });
+  const healthy = rest.filter(({ ref }) => !knownBroken(userId, ref) && cachedHealth(userId, ref)?.status !== "down");
+  const eligible = fitOnly || healthy.length ? healthy : rest;
+  const fitting = eligible.filter(({ room }) => needs.tokens < room);
+  if (fitOnly && !fitting.length) return -1;
+  const pool = fitting.length ? fitting : eligible;
+  const seeing = needs.images ? pool.filter(({ ref }) => seesImages(userId, ref)) : [];
+  const preferred = seeing.length ? seeing : pool;
+  if (fitting.length) return preferred[0]?.index ?? -1;
+  return preferred.reduce((largest, candidate) => candidate.room > largest.room ? candidate : largest, { room: 0, index: -1 }).index;
+}
+
+/** Keep candidates passed over available if the request gets smaller later in the turn. */
+export function promoteBackup(chain: string[], at: number, index: number): number {
+  const [backup] = chain.splice(index, 1);
+  chain.splice(at + 1, 0, backup);
+  return at + 1;
 }
 
 /** Whether the conversation the turn works in carries pictures (its model history). */
