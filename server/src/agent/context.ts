@@ -1,10 +1,13 @@
 import { apiProviders } from "../apimodels.js"; import type { Locale } from "../shared.js";
 import { config } from "../config.js";
+import { setLive } from "../bus.js";
 import { tr } from "../i18n.js";
 import type { Block, ChatMessage, LlmProvider, TextBlock, ToolSpec } from "../llm/index.js";
 import { clip, history, newId, rows, type BotRecord } from "../store.js";
 import { record } from "../usage.js";
-import { userWordsBlock } from "./compactlines.js";
+import { compactAtTokens, userWordsBlock } from "./compactlines.js";
+import { freeModelFamily } from "../free-model-relay.js";
+import { NVIDIA_FREE_MODEL_SPECS } from "../nvidia-build-config.js";
 
 /**
  * Keeping long API turns inside the model's context window (Sklubot's own loop only; Claude Code and Codex manage their
@@ -106,9 +109,44 @@ function blockChars(b: Block): number {
   return 0; // provider-private reasoning: not resent as text
 }
 
-/** The context window of a model: what the user gave for a model of their own provider, else CONTEXT_WINDOW_TOKENS. */
+/** The context window of the configured connection, bounded by the published limit for curated free models. */
 export function contextWindowOf(userId: string, modelRef: string): number {
-  return apiProviders.contextOf(userId, modelRef) ?? config.contextWindowTokens;
+  const configured = apiProviders.contextOf(userId, modelRef);
+  const family = freeModelFamily(modelRef, userId);
+  const model = modelRef.slice(modelRef.indexOf(":") + 1);
+  const published = family === "nvidia" ? NVIDIA_FREE_MODEL_SPECS.find(({ id }) => id === model)?.contextWindow
+    : family === "ergo" ? 1_000_000 : family === "cloudflare" ? 131_072 : undefined;
+  return published === undefined ? configured ?? config.contextWindowTokens : Math.min(configured ?? published, published);
+}
+
+interface TurnContext {
+  bot: BotRecord;
+  user: { id: string; locale: Locale };
+  generation: number;
+  thread: number;
+  system: string;
+  tools: ToolSpec[];
+  modelRef: string;
+  signal: AbortSignal;
+  compactFailed?: boolean;
+}
+
+export function turnContextTokens(turn: Pick<TurnContext, "bot" | "generation" | "thread" | "system" | "tools">): number {
+  return estimateTokens(turn.system, turn.tools, prepareMessages(history.load(turn.bot.id, turn.generation, turn.thread)));
+}
+
+/** Before a model step, condense older history when the model approaches its context limit. */
+export async function compactIfLong(turn: TurnContext, provider: LlmProvider, model: string) {
+  if (turn.compactFailed) return;
+  const window = contextWindowOf(turn.user.id, turn.modelRef);
+  const messages = history.load(turn.bot.id, turn.generation, turn.thread);
+  if (estimateTokens(turn.system, turn.tools, prepareMessages(messages)) < compactAtTokens(window)) return;
+  const retain = Math.round(window * 0.16 * 4);
+  if (balancedCut(messages, retain) === null) return;
+  setLive(turn.user.id, turn.bot.id, { caption: tr(turn.user.locale, "Summarising the earlier steps to make room…") });
+  const ok = await compactHistory({ bot: turn.bot, generation: turn.generation, thread: turn.thread, system: turn.system, tools: turn.tools, provider, model, signal: turn.signal, locale: turn.user.locale }, retain)
+    .catch((err) => { if (turn.signal.aborted) throw err; console.error(`[compaction ${turn.bot.name}]`, (err as Error)?.message ?? err); return false; });
+  if (!ok) turn.compactFailed = true;
 }
 
 // ── Where history can be cut ──

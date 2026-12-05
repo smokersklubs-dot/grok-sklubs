@@ -24,9 +24,16 @@ const { isCoarenaQuotaError } = await import("../src/llm/coarena-ergo.js");
 const { cloudflareFreeQuotaError } = await import("../src/llm/cloudflare-workers-ai.js");
 const { CLOUDFLARE_FREE_MODEL, CLOUDFLARE_FREE_PRESET } = await import("../src/cloudflare-config.js");
 const { FreeQuotaError } = await import("../src/freemodels.js");
-const { freeRouteCooling } = await import("../src/free-model-relay.js");
+const { freeRouteCooldown, freeRouteCooling, freeUnavailableDelay } = await import("../src/free-model-relay.js");
 const { NVIDIA_BUILD_URL, NVIDIA_FREE_MODELS, NVIDIA_FREE_PRESET } = await import("../src/nvidia-build-config.js");
 const { costEstimate } = await import("../src/usage.js");
+const { bots, history, rows: chatRows } = await import("../src/store.js");
+
+test("only service failures put a free model temporarily aside", () => {
+  assert.equal(freeUnavailableDelay(new ProviderError("overload", { status: 503, transient: true, retryAfterMs: 2000 })), 2000);
+  assert.equal(freeUnavailableDelay(new ProviderError("timeout", { status: 408, transient: true })), 30_000);
+  assert.equal(freeUnavailableDelay(new ProviderError("long prompt", { status: 400, transient: false, code: "context_length" })), null);
+});
 
 test("the NVIDIA trial has no token charge and the public rate does not price other connections", () => {
   const model = "minimaxai/minimax-m3.1-flash";
@@ -120,7 +127,7 @@ test("Ergo, FreeLLMAPI, OpenRouter and Workers Free relay in order and execute t
   await call("PUT", "/reliability", { freeRelay: true });
 
   let recipe = 0;
-  async function check(ref: string, expected: string[]) {
+  async function check(ref: string, expected: string[], notice = "Le quota") {
     calls.length = 0;
     const { bot } = await call("POST", "/bots", { name: `Recette ${++recipe}`, model: ref });
     await call("POST", `/bots/${bot.id}/messages`, { text: "Appelle l’outil de test." });
@@ -129,7 +136,7 @@ test("Ergo, FreeLLMAPI, OpenRouter and Workers Free relay in order and execute t
     const result = expected.at(-1)!;
     assert.ok(rows.some((row: Row) => row.body.kind === "message" && row.body.role === "assistant" && row.body.text === `OUTIL_OK ${result}`), JSON.stringify(rows));
     assert.ok(rows.some((row: Row) => row.body.kind === "step" && row.body.tool === "routine_list" && row.body.status === "done"));
-    assert.ok(rows.some((row: Row) => row.body.kind === "notice" && row.body.text.includes("Le quota")));
+    assert.ok(rows.some((row: Row) => row.body.kind === "notice" && row.body.text.includes(notice)));
     if (ergoOverloaded) assert.ok(rows.some((row: Row) => row.body.kind === "notice" && row.body.text.includes("ne répond pas")));
     assert.deepEqual(calls, expected);
     const listed = (await call("GET", "/bots")).bots.find((b: { id: string }) => b.id === bot.id);
@@ -168,9 +175,10 @@ test("Ergo, FreeLLMAPI, OpenRouter and Workers Free relay in order and execute t
   });
   assert.equal(noKeyNvidia.status, 400);
 
-  let limitNemotron = true, limitBolt = false;
+  let limitNemotron = true, limitBolt = false, nemotronOutage = false;
   const runners = new Map([
-    [nemotronModel, scripted(nvidia.id, "Nemotron", nemotronModel, () => limitNemotron ? new ProviderError("Rate limit", { status: 429, transient: true }) : null)],
+    [nemotronModel, scripted(nvidia.id, "Nemotron", nemotronModel, () => limitNemotron ? new ProviderError("Rate limit", { status: 429, transient: true })
+      : nemotronOutage ? new ProviderError("Server error", { status: 503, transient: true }) : null)],
     [boltModel, scripted(nvidia.id, "Bolt", boltModel, () => limitBolt ? new ProviderError("Rate limit", { status: 429, transient: true }) : null)],
     [minimaxModel, scripted(nvidia.id, "MiniMax", minimaxModel, () => new ProviderError("Rate limit", { status: 429, transient: true }))],
     [glmModel, scripted(nvidia.id, "GLM", glmModel, () => null)],
@@ -202,6 +210,9 @@ test("Ergo, FreeLLMAPI, OpenRouter and Workers Free relay in order and execute t
   ergoOverloaded = true;
   await check(ergoRef, ["Ergo", "Nemotron", "Bolt", "Bolt"]);
   ergoOverloaded = false;
+  assert.equal(freeRouteCooldown(ergoRef, user.id), "unavailable");
+  await check(ergoRef, ["Bolt", "Bolt"], "est temporairement indisponible");
+  assert.equal(freeRouteCooling(ergoRef, user.id, Date.now() + 2100), false);
   limitNemotron = false;
   limitBolt = true;
   await check(ergoRef, ["Ergo", "Bolt", "MiniMax", "GLM", "GLM"]);
@@ -210,6 +221,27 @@ test("Ergo, FreeLLMAPI, OpenRouter and Workers Free relay in order and execute t
   assert.equal(freeRouteCooling(nvidiaRef(nemotronModel), user.id, Date.now() + 61_000), false);
   limitNemotron = false;
   await check(ergoRef, ["Nemotron", "Nemotron"]);
+
+  // Keep the full thread when a small model would cross its window, and execute the real tool with the chosen backup.
+  calls.length = 0;
+  assert.equal(freeRouteCooling(nvidiaRef(boltModel), user.id, Date.now() + 61_000), false);
+  const { bot: longBot } = await call("POST", "/bots", { name: "Long context", model: nvidiaRef(boltModel) });
+  const record = bots.byId(longBot.id)!;
+  const parent = chatRows.append(record, { kind: "message", role: "user", text: "Root of the long thread" });
+  history.append(record.id, record.generation, { role: "user", content: [{ type: "text", text: "Contexte antérieur du projet. ".repeat(10000) }] }, parent.seq);
+  history.append(record.id, record.generation, { role: "assistant", content: [{ type: "text", text: "Je garde les décisions." }] }, parent.seq);
+  await call("POST", `/bots/${longBot.id}/messages`, { text: "Appelle l’outil de test.", thread: parent.seq });
+  for (let i = 0; i < 250 && isBusy(longBot.id); i++) await delay(20);
+  const lane = chatRows.list(record.id, record.generation, 30, undefined, parent.seq).map((row) => row.body);
+  assert.ok(lane.some((row) => row.kind === "notice" && row.text.includes("peu de place") && row.text.includes(nemotronModel)), JSON.stringify(lane));
+  assert.ok(lane.some((row) => row.kind === "step" && row.tool === "routine_list" && row.status === "done"));
+  assert.deepEqual(calls, ["Nemotron", "Nemotron"]);
+
+  limitBolt = false;
+  nemotronOutage = true;
+  await check(nvidiaRef(nemotronModel), ["Nemotron", "Bolt", "Bolt"], "ne répond pas");
+  assert.equal(freeRouteCooldown(nvidiaRef(nemotronModel), user.id), "unavailable");
+  await check(nvidiaRef(nemotronModel), ["Bolt", "Bolt"], "est temporairement indisponible");
 
   await call("PATCH", `/api-providers/${nvidia.id}`, { nvidiaFree: false });
   assert.deepEqual(modelChain({ model: ergoRef, fallbackModels: [paid], userId: user.id }), [ergoRef, kiloRef, routerRef]);

@@ -64,33 +64,36 @@ export function automaticFreeBackups(ref: string, userId: string): string[] | nu
   return [...nvidiaBackups, ...otherBackups];
 }
 
-const cooldowns = new Map<string, number>();
+type FreeCooldown = { until: number; cause: "quota" | "unavailable" };
+const cooldowns = new Map<string, FreeCooldown>();
 function quotaKey(userId: string, family: FreeFamily, ref: string): string {
   if (family !== "nvidia") return `${userId}:${family}`;
   return `${userId}:nvidia:${resolveModel(ref, userId).model}`;
 }
 
-export function pauseFreeRoute(ref: string, userId: string, ms: number | null | undefined, now = Date.now()) {
+export function pauseFreeRoute(ref: string, userId: string, ms: number | null | undefined, now = Date.now(), cause: FreeCooldown["cause"] = "quota") {
   const family = resolvedFamily(ref, userId);
   if (!family) return;
   const key = quotaKey(userId, family, ref);
   const until = now + Math.max(1000, Math.min(86_400_000, ms ?? 60_000));
-  cooldowns.set(key, Math.max(until, cooldowns.get(key) ?? 0));
+  if ((cooldowns.get(key)?.until ?? 0) <= until) cooldowns.set(key, { until, cause });
   if (cooldowns.size > 5000) {
-    for (const [id, end] of cooldowns) if (end <= now) cooldowns.delete(id);
+    for (const [id, wait] of cooldowns) if (wait.until <= now) cooldowns.delete(id);
     while (cooldowns.size > 5000) cooldowns.delete(cooldowns.keys().next().value!);
   }
 }
 
-export function freeRouteCooling(ref: string, userId: string, now = Date.now()): boolean {
+export function freeRouteCooldown(ref: string, userId: string, now = Date.now()): FreeCooldown["cause"] | null {
   const family = resolvedFamily(ref, userId);
-  if (!family) return false;
-  const key = quotaKey(userId, family, ref), until = cooldowns.get(key);
-  if (!until) return false;
-  if (until > now) return true;
+  if (!family) return null;
+  const key = quotaKey(userId, family, ref), wait = cooldowns.get(key);
+  if (!wait) return null;
+  if (wait.until > now) return wait.cause;
   cooldowns.delete(key);
-  return false;
+  return null;
 }
+
+export const freeRouteCooling = (ref: string, userId: string, now = Date.now()) => freeRouteCooldown(ref, userId, now) !== null;
 
 export function freeQuotaDelay(err: unknown): number | null {
   if (isHostedStop(err) && err.reason === "free") return (err as { retryAfterMs?: number }).retryAfterMs ?? 60_000;
@@ -98,9 +101,12 @@ export function freeQuotaDelay(err: unknown): number | null {
   return null;
 }
 
-/** A connected free backup can answer while Coarena recovers from a 503. */
-export function ergoServiceUnavailable(err: unknown, ref: string, userId: string): boolean {
-  return err instanceof ProviderError && err.status === 503 && freeModelFamily(ref, userId) === "ergo";
+/** A live failure shared by turns on this route, rather than a problem specific to the current prompt. */
+export function freeUnavailableDelay(err: unknown): number | null {
+  if (!(err instanceof ProviderError) || err.code === "content_filter" || err.code === "context_length") return null;
+  if (err.status === 401 || err.status === 403 || err.status === 404) return 120_000;
+  if (err.code === "timeout" || err.status === 408 || (err.status ?? 0) >= 500 || (err.transient && err.status == null)) return err.retryAfterMs ?? 30_000;
+  return null;
 }
 
 export function freeRelayNotice(bot: BotRecord, thread: number, locale: Locale, from: string, next: string) {
