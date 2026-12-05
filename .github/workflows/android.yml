@@ -34,9 +34,9 @@ on:
 permissions:
   contents: read
 
-# The push and pull_request runs of the same branch share one group: only the latest one runs.
+# Ordinary CI can replace a pending check without interrupting the signed release run.
 concurrency:
-  group: android-${{ github.head_ref || github.ref_name }}
+  group: android-${{ github.head_ref || github.ref_name }}-${{ (startsWith(github.ref, 'refs/tags/android-v') || inputs.release) && 'release' || 'checks' }}
   cancel-in-progress: true
 
 env:
