@@ -1455,6 +1455,8 @@ export const fr: Dict = {
   "usage.unknownCostHint": "Certains appels de ce bot ont utilisé un modèle sans prix connu : leurs tokens sont comptés, pas leur coût.",
   "usage.subTokens": "Ce mois-ci : {turns} tours, {input} tokens en entrée, {output} en sortie.",
   "prices.heading": "Prix des modèles du serveur",
+  "prices.publicHeading": "Tarifs publics des modèles",
+  "prices.publicIntro": "En USD par million de tokens. Le cache correspond aux lectures. Le coût dépend de ta connexion et de ton forfait.",
   "prices.intro": "Coût par million de tokens des modèles fournis par ce serveur. Les prix intégrés viennent des pages officielles des fournisseurs (vérifiées le {date}). Un modèle marqué « coût inconnu » est compté en tokens ; le budget le compte au prix connu le plus élevé. Seul le propriétaire du serveur peut fixer les prix.",
   "prices.introOwner": "Coût par million de tokens des modèles fournis par ce serveur. Les prix intégrés viennent des pages officielles des fournisseurs (vérifiées le {date}). Tu es le propriétaire du serveur : indique le prix d'un modèle marqué « coût inconnu » (ou remplace un prix intégré) d'après la page de tarifs de ton fournisseur.",
   "prices.builtin": "prix officiel",

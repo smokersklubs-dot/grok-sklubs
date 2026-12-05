@@ -1344,6 +1344,8 @@ export const pt: PartialDict = {
   "usage.unknownCostHint": "Algumas chamadas deste bot usaram um modelo sem preço conhecido: os tokens são contados, não o custo.",
   "usage.subTokens": "Este mês: {turns} turnos, {input} tokens de entrada, {output} de saída.",
   "prices.heading": "Preços dos modelos do servidor",
+  "prices.publicHeading": "Preços públicos dos modelos",
+  "prices.publicIntro": "USD por milhão de tokens, com leituras de cache quando indicadas. O custo depende da ligação e do plano.",
   "prices.intro": "Custo por milhão de tokens dos modelos que este servidor oferece. Os preços integrados vêm das páginas oficiais dos provedores (verificados em {date}). Um modelo mostrado como “custo desconhecido” é contado em tokens; os orçamentos o contam pelo maior preço conhecido. Só o dono do servidor pode definir preços.",
   "prices.introOwner": "Custo por milhão de tokens dos modelos que este servidor oferece. Os preços integrados vêm das páginas oficiais dos provedores (verificados em {date}). Você é o dono do servidor: defina o preço de um modelo mostrado como “custo desconhecido” (ou substitua um preço integrado) a partir da página de preços do seu provedor.",
   "prices.builtin": "preço oficial",

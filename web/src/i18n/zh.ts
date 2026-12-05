@@ -1328,6 +1328,8 @@ export const zh: PartialDict = {
   "usage.unknownCostHint": "这个机器人的部分调用使用了没有已知价格的模型：只统计 token，不统计费用。",
   "usage.subTokens": "本月：{turns} 轮，输入 {input} 个 token，输出 {output} 个。",
   "prices.heading": "服务器模型价格",
+  "prices.publicHeading": "公开模型价格",
+  "prices.publicIntro": "每百万令牌的美元价格。缓存列表示读取价格。实际费用取决于所用连接和套餐。",
   "prices.intro": "这台服务器提供的模型每百万 token 的费用。内置价格来自各服务商的官方页面（核对于 {date}）。显示为“费用未知”的模型按 token 统计；预算按已知最高价计算。只有服务器所有者能设置价格。",
   "prices.introOwner": "这台服务器提供的模型每百万 token 的费用。内置价格来自各服务商的官方页面（核对于 {date}）。你是服务器所有者：可以根据服务商的价格页面，为显示“费用未知”的模型设置价格（或替换内置价格）。",
   "prices.builtin": "官方价格",

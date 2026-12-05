@@ -1453,6 +1453,8 @@ export const en = {
   "usage.unknownCostHint": "Some of this bot's calls used a model without a known price: their tokens are counted, not their cost.",
   "usage.subTokens": "This month: {turns} turns, {input} tokens in, {output} out.",
   "prices.heading": "Prices of the server's models",
+  "prices.publicHeading": "Public model rates",
+  "prices.publicIntro": "USD per million tokens, with cache reads where listed. Billing depends on the connection and plan you use.",
   "prices.intro": "Cost per million tokens of the models this server provides. Built-in prices come from the providers' official pages (checked {date}). A model shown as “unknown cost” is counted in tokens; budgets count it at the highest known price. Only the server's owner can set prices.",
   "prices.introOwner": "Cost per million tokens of the models this server provides. Built-in prices come from the providers' official pages (checked {date}). You are the server's owner: set the price of a model shown as “unknown cost” (or replace a built-in price) from your provider's pricing page.",
   "prices.builtin": "official price",

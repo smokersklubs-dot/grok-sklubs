@@ -26,6 +26,14 @@ const { CLOUDFLARE_FREE_MODEL, CLOUDFLARE_FREE_PRESET } = await import("../src/c
 const { FreeQuotaError } = await import("../src/freemodels.js");
 const { freeRouteCooling } = await import("../src/free-model-relay.js");
 const { NVIDIA_BUILD_URL, NVIDIA_FREE_MODELS, NVIDIA_FREE_PRESET } = await import("../src/nvidia-build-config.js");
+const { costEstimate } = await import("../src/usage.js");
+
+test("the NVIDIA trial has no token charge and the public rate does not price other connections", () => {
+  const model = "minimaxai/minimax-m3.1-flash";
+  const usage = { inputTokens: 10, outputTokens: 10, cachedTokens: 0 };
+  assert.deepEqual(costEstimate(model, { ...usage, freeTrial: true }), { cost: 0, status: "priced", estimate: 0 });
+  assert.equal(costEstimate(model, usage).status, "unknown");
+});
 
 test("Coarena distinguishes a spent Ergo quota from a short traffic limit", () => {
   const base = "https://coarena.ai/api/v1";
@@ -54,6 +62,10 @@ test("Ergo, FreeLLMAPI, OpenRouter and Workers Free relay in order and execute t
   }
   const { user } = await call("POST", "/auth/signup", { email: "relay@example.com", password: "relay-password-1", locale: "fr" });
   assert.equal((await call("GET", "/reliability")).freeRelay, true);
+  const { publicRates } = await call("GET", "/model-prices");
+  assert.deepEqual(publicRates.models.filter((rate: { model: string }) => rate.model === "minimaxai/minimax-m3.1-flash")
+    .map(({ provider, input, output, cached }: { provider: string; input: number; output: number; cached: number }) => [provider, input, output, cached]),
+    [["NVIDIA Build", 0, 0, 0], ["MiniMax", 0.15, 0.6, 0.015]]);
   const connection = apiProviders.create(user.id, { name: "Coarena", baseUrl: "https://coarena.ai/api/v1", key: "fake", preset: "coarena", images: false,
     models: [{ id: "ergo-1-0", contextWindow: null, input: null, output: null, cached: null }] });
   const ergoRef = `${connection.id}:ergo-1-0`, kiloRef = "up-freellmapi:kilo-auto/free", routerRef = "orfree:openrouter/free";
@@ -63,7 +75,7 @@ test("Ergo, FreeLLMAPI, OpenRouter and Workers Free relay in order and execute t
     models: [CLOUDFLARE_FREE_MODEL, "@cf/zai-org/glm-5.2"].map((id) => ({ id, contextWindow: null, input: null, output: null, cached: null })),
   });
   const cloudflareRef = `${cloudflare.id}:${CLOUDFLARE_FREE_MODEL}`;
-  let failKilo = false, failRouter = false;
+  let failKilo = false, failRouter = false, ergoOverloaded = false;
   const calls: string[] = [];
   const usage = { inputTokens: 1, outputTokens: 1, cachedTokens: 0 };
   const scripted = (id: string, name: string, model: string, limit: () => Error | null): LlmProvider => ({
@@ -80,7 +92,9 @@ test("Ergo, FreeLLMAPI, OpenRouter and Workers Free relay in order and execute t
       return { model, usage, stopReason: "tool_use", content: [{ type: "tool_use", id: "tested-tool", name: "routine_list", input: {} }] };
     },
   });
-  const ergo = scripted(connection.id, "Ergo", "ergo-1-0", () => new ProviderError("Quota exhausted", { status: 429, transient: false, code: "out_of_credit" }));
+  const ergo = scripted(connection.id, "Ergo", "ergo-1-0", () => ergoOverloaded
+    ? new ProviderError("Provider at capacity", { status: 503, transient: true, retryAfterMs: 120_000 })
+    : new ProviderError("Quota exhausted", { status: 429, transient: false, code: "out_of_credit" }));
   const kilo = scripted("up-freellmapi", "FreeLLMAPI", "kilo-auto/free", () => failKilo ? new ProviderError("Limit", { status: 429, transient: true }) : null);
   const router = scripted("orfree", "OpenRouter", "openrouter/free", () => failRouter ? new FreeQuotaError(user.id, false) : null);
   const workers = scripted(cloudflare.id, "Cloudflare", CLOUDFLARE_FREE_MODEL, () => null);
@@ -116,6 +130,7 @@ test("Ergo, FreeLLMAPI, OpenRouter and Workers Free relay in order and execute t
     assert.ok(rows.some((row: Row) => row.body.kind === "message" && row.body.role === "assistant" && row.body.text === `OUTIL_OK ${result}`), JSON.stringify(rows));
     assert.ok(rows.some((row: Row) => row.body.kind === "step" && row.body.tool === "routine_list" && row.body.status === "done"));
     assert.ok(rows.some((row: Row) => row.body.kind === "notice" && row.body.text.includes("Le quota")));
+    if (ergoOverloaded) assert.ok(rows.some((row: Row) => row.body.kind === "notice" && row.body.text.includes("ne répond pas")));
     assert.deepEqual(calls, expected);
     const listed = (await call("GET", "/bots")).bots.find((b: { id: string }) => b.id === bot.id);
     assert.equal(listed.model, ref);
@@ -153,10 +168,10 @@ test("Ergo, FreeLLMAPI, OpenRouter and Workers Free relay in order and execute t
   });
   assert.equal(noKeyNvidia.status, 400);
 
-  let limitNemotron = true;
+  let limitNemotron = true, limitBolt = false;
   const runners = new Map([
     [nemotronModel, scripted(nvidia.id, "Nemotron", nemotronModel, () => limitNemotron ? new ProviderError("Rate limit", { status: 429, transient: true }) : null)],
-    [boltModel, scripted(nvidia.id, "Bolt", boltModel, () => new ProviderError("Rate limit", { status: 429, transient: true }))],
+    [boltModel, scripted(nvidia.id, "Bolt", boltModel, () => limitBolt ? new ProviderError("Rate limit", { status: 429, transient: true }) : null)],
     [minimaxModel, scripted(nvidia.id, "MiniMax", minimaxModel, () => new ProviderError("Rate limit", { status: 429, transient: true }))],
     [glmModel, scripted(nvidia.id, "GLM", glmModel, () => null)],
     [kimiModel, scripted(nvidia.id, "Kimi", kimiModel, () => null)],
@@ -184,7 +199,12 @@ test("Ergo, FreeLLMAPI, OpenRouter and Workers Free relay in order and execute t
     [nvidiaRef(glmModel), nvidiaRef(nemotronModel), nvidiaRef(boltModel), nvidiaRef(minimaxModel), nvidiaRef(kimiModel), kiloRef, routerRef, ergoRef]);
 
   assert.equal(freeRouteCooling(ergoRef, user.id, Date.now() + 61_000), false);
-  await check(ergoRef, ["Ergo", "Nemotron", "Bolt", "MiniMax", "GLM", "GLM"]);
+  ergoOverloaded = true;
+  await check(ergoRef, ["Ergo", "Nemotron", "Bolt", "Bolt"]);
+  ergoOverloaded = false;
+  limitNemotron = false;
+  limitBolt = true;
+  await check(ergoRef, ["Ergo", "Bolt", "MiniMax", "GLM", "GLM"]);
   assert.equal(freeRouteCooling(nvidiaRef(nemotronModel), user.id), true);
   assert.equal(freeRouteCooling(nvidiaRef(glmModel), user.id), false);
   assert.equal(freeRouteCooling(nvidiaRef(nemotronModel), user.id, Date.now() + 61_000), false);

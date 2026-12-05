@@ -84,6 +84,8 @@ export interface OpenAiCompatOptions {
   headers?: Record<string, string>;
   /** The endpoint reports each call's cost in `usage.cost` (OpenRouter): it is recorded instead of our price list. */
   reportsCost?: boolean;
+  /** Models included at no token charge on this connection. */
+  freeTrialModels?: readonly string[];
   /** Extra fields of the request body (freemodels.ts: OpenRouter's `models` list of free models only, `provider` privacy). */
   extraBody?: (req: TurnRequest, hasTools: boolean) => Record<string, unknown> | undefined;
   /** A provider's own reading of a failed call (OpenRouter's 402: out of credit); null leaves the generic error. */
@@ -263,6 +265,7 @@ export class OpenAiCompatProvider implements LlmProvider {
       content.push({ type: "tool_use", id: c.id, name: c.name, input });
     }
     const stopReason: StopReason = calls.size ? "tool_use" : finish === "length" ? "max_tokens" : finish === "content_filter" ? "refusal" : "end";
+    if (this.opts.freeTrialModels?.includes(req.model)) usage.freeTrial = true;
     return { content, stopReason, usage, model: req.model, detail: stopReason === "refusal" ? "The model declined this request." : undefined };
   }
 }

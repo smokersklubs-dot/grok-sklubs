@@ -167,6 +167,7 @@ export function costOf(model: string, u: TurnUsage, userId?: string): number {
 
 /** How a call is priced: its cost, the status written to `usage`, and the conservative estimate for an unknown price. */
 export function costEstimate(model: string, u: TurnUsage, userId?: string): { cost: number; status: "priced" | "unknown" | "subscription"; estimate: number } {
+  if (u.freeTrial) return { cost: 0, status: "priced", estimate: 0 };
   if (isSubscriptionModel(model)) return { cost: 0, status: "subscription", estimate: 0 };
   if (model === "demo") return { cost: 0, status: "priced", estimate: 0 }; // the built-in demonstration model is free
   if (priceInfo(model, userId)) return { cost: costOf(model, u, userId), status: "priced", estimate: 0 };

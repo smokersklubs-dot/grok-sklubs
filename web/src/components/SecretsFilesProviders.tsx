@@ -358,7 +358,39 @@ export function ApiProvidersSection({ onChanged }: { onChanged: () => void }) {
 interface ServerModelPrice { model: string; origin: "owner" | "live" | "builtin" | "user" | null; source: string | null; input: number | null; output: number | null; cached: number | null; note: string;
   /** Magpie item 6 (pricerefresh.ts): when the price was read, whether that is older than staleDays, the built-in price a refresh replaced. */
   checkedOn?: string | null; stale?: boolean; changedFrom?: [number, number, number] | null }
-interface ServerPrices { owner: boolean; unknownEstimate: { input: number; output: number; cached: number }; checkedOn: string; staleDays?: number; models: ServerModelPrice[] }
+interface PublicRate { model: string; provider: string; source: string; input: number; output: number; cached: number | null }
+interface PublicRates { checkedOn: string; models: PublicRate[] }
+interface ServerPrices { owner: boolean; unknownEstimate: { input: number; output: number; cached: number }; checkedOn: string; staleDays?: number; models: ServerModelPrice[]; publicRates?: PublicRates }
+
+function PublicModelRates({ rates }: { rates: PublicRates }) {
+  const t = useT();
+  return (
+    <>
+      <h3 className="pane-heading" id="public-model-rates">{t("prices.publicHeading")}</h3>
+      <p className="muted small">{t("prices.publicIntro")} · {t("prices.checked", { date: rates.checkedOn })}</p>
+      <div className="table-wrap">
+        <table className="table public-model-rates" aria-labelledby="public-model-rates">
+          <thead><tr>
+            <th scope="col">{t("providers.model")}</th>
+            <th scope="col">{t("providers.input")}</th>
+            <th scope="col">{t("providers.output")}</th>
+            <th scope="col">{t("providers.cached")}</th>
+          </tr></thead>
+          <tbody>{rates.models.map((model) => (
+            <tr key={model.provider + ":" + model.model}>
+              <th scope="row"><span className="provider-model-name">{model.model}</span><br />
+                <a href={model.source} target="_blank" rel="noreferrer">{model.provider}</a>
+              </th>
+              <td className="num">{model.input}</td>
+              <td className="num">{model.output}</td>
+              <td className="num">{model.cached ?? "—"}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+    </>
+  );
+}
 
 function PriceRow({ m, owner, onSaved }: { m: ServerModelPrice; owner: boolean; onSaved: (p: ServerPrices) => void }) {
   const t = useT();
@@ -406,7 +438,7 @@ export function ServerModelPricesSection() {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { api<ServerPrices>("GET", "/model-prices").then(setState, (e) => setError(errText(e))); }, [tick]);
   if (!state) return error ? <ErrorNote>{error}</ErrorNote> : <Loading />;
-  if (!state.models.length) return null;
+  if (!state.models.length) return state.publicRates ? <PublicModelRates rates={state.publicRates} /> : null;
   const unknown = state.models.filter((m) => m.origin === null).length;
   return (
     <>
@@ -424,6 +456,7 @@ export function ServerModelPricesSection() {
         </div>
         {state.models.map((m) => <PriceRow key={m.model} m={m} owner={state.owner} onSaved={setState} />)}
       </div>
+      {state.publicRates && <PublicModelRates rates={state.publicRates} />}
     </>
   );
 }
