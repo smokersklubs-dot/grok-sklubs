@@ -25,6 +25,7 @@ const { cloudflareFreeQuotaError } = await import("../src/llm/cloudflare-workers
 const { CLOUDFLARE_FREE_MODEL, CLOUDFLARE_FREE_PRESET } = await import("../src/cloudflare-config.js");
 const { FreeQuotaError } = await import("../src/freemodels.js");
 const { freeRouteCooling } = await import("../src/free-model-relay.js");
+const { NVIDIA_BUILD_URL, NVIDIA_FREE_MODELS, NVIDIA_FREE_PRESET } = await import("../src/nvidia-build-config.js");
 
 test("Coarena distinguishes a spent Ergo quota from a short traffic limit", () => {
   const base = "https://coarena.ai/api/v1";
@@ -133,4 +134,65 @@ test("Ergo, FreeLLMAPI, OpenRouter and Workers Free relay in order and execute t
   await check(ergoRef, ["Ergo", "FreeLLMAPI", "OpenRouter", "Cloudflare", "Cloudflare"]);
   await call("PATCH", `/api-providers/${cloudflare.id}`, { cloudflareFree: false });
   assert.deepEqual(modelChain({ model: ergoRef, fallbackModels: [paid], userId: user.id }), [ergoRef, kiloRef, routerRef]);
+
+  const [nemotronModel, glmModel, kimiModel] = NVIDIA_FREE_MODELS;
+  const nvidiaModels = [...NVIDIA_FREE_MODELS, "different/paid-model"].map((id) => ({
+    id, contextWindow: null, input: null, output: null, cached: null,
+  }));
+  const nvidia = apiProviders.create(user.id, { name: "NVIDIA Build", baseUrl: NVIDIA_BUILD_URL, key: "fake",
+    preset: "", images: false, models: nvidiaModels });
+  const nvidiaRef = (model: string) => `${nvidia.id}:${model}`;
+  const badNvidia = await api.request(`/api-providers/${nvidia.id}`, {
+    method: "PATCH", headers: { cookie, "content-type": "application/json" },
+    body: JSON.stringify({ nvidiaFree: true, baseUrl: "https://integrate.api.nvidia.com.example.org/v1" }),
+  });
+  assert.equal(badNvidia.status, 400);
+  const noKeyNvidia = await api.request(`/api-providers/${nvidia.id}`, {
+    method: "PATCH", headers: { cookie, "content-type": "application/json" },
+    body: JSON.stringify({ nvidiaFree: true, key: null }),
+  });
+  assert.equal(noKeyNvidia.status, 400);
+
+  let limitNemotron = true;
+  const runners = new Map([
+    [nemotronModel, scripted(nvidia.id, "Nemotron", nemotronModel, () => limitNemotron ? new ProviderError("Rate limit", { status: 429, transient: true }) : null)],
+    [glmModel, scripted(nvidia.id, "GLM", glmModel, () => null)],
+    [kimiModel, scripted(nvidia.id, "Kimi", kimiModel, () => null)],
+  ]);
+  const nvidiaRunner: LlmProvider = {
+    id: nvidia.id, label: "NVIDIA Build", models: nvidiaModels.map(({ id }) => id), available: () => true,
+    async runTurn(req) {
+      const runner = runners.get(req.model);
+      assert.ok(runner, "Only the allowlisted NVIDIA endpoints can be tried");
+      return runner.runTurn(req);
+    },
+  };
+  setUserProviderSource((id) => id === user.id ? [ergo, kilo, workers, nvidiaRunner] : []);
+  assert.deepEqual(modelChain({ model: ergoRef, fallbackModels: [paid], userId: user.id }), [ergoRef, kiloRef, routerRef]);
+  const enabled = await call("PATCH", `/api-providers/${nvidia.id}`, { nvidiaFree: true });
+  assert.equal(enabled.provider.preset, NVIDIA_FREE_PRESET);
+  assert.equal(enabled.provider.hasKey, true);
+  assert.equal(enabled.provider.key, undefined);
+  const listedNvidia = (await call("GET", "/models")).models.filter(({ ref }: { ref: string }) => ref.startsWith(`${nvidia.id}:`));
+  assert.deepEqual(listedNvidia.filter(({ free }: { free: boolean }) => free).map(({ ref }: { ref: string }) => ref).sort(),
+    NVIDIA_FREE_MODELS.map(nvidiaRef).sort());
+  assert.deepEqual(modelChain({ model: ergoRef, fallbackModels: [paid], userId: user.id }),
+    [ergoRef, nvidiaRef(nemotronModel), nvidiaRef(glmModel), nvidiaRef(kimiModel), kiloRef, routerRef]);
+  assert.deepEqual(modelChain({ model: nvidiaRef(glmModel), fallbackModels: [paid], userId: user.id }),
+    [nvidiaRef(glmModel), nvidiaRef(nemotronModel), nvidiaRef(kimiModel), kiloRef, routerRef, ergoRef]);
+
+  assert.equal(freeRouteCooling(ergoRef, user.id, Date.now() + 61_000), false);
+  await check(ergoRef, ["Ergo", "Nemotron", "GLM", "GLM"]);
+  assert.equal(freeRouteCooling(nvidiaRef(nemotronModel), user.id), true);
+  assert.equal(freeRouteCooling(nvidiaRef(glmModel), user.id), false);
+  assert.equal(freeRouteCooling(nvidiaRef(nemotronModel), user.id, Date.now() + 61_000), false);
+  limitNemotron = false;
+  await check(ergoRef, ["Nemotron", "Nemotron"]);
+
+  await call("PATCH", `/api-providers/${nvidia.id}`, { nvidiaFree: false });
+  assert.deepEqual(modelChain({ model: ergoRef, fallbackModels: [paid], userId: user.id }), [ergoRef, kiloRef, routerRef]);
+  await call("PATCH", `/api-providers/${nvidia.id}`, { nvidiaFree: true });
+  const removedKey = await call("PATCH", `/api-providers/${nvidia.id}`, { key: null });
+  assert.equal(removedKey.provider.preset, null);
+  assert.equal(removedKey.provider.hasKey, false);
 });

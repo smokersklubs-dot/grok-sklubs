@@ -11,11 +11,12 @@ import { monServiceView } from "./monservice.js";
 import { isOpenRouterUrl } from "./openrouter.js";
 import { rows, type BotRecord } from "./store.js";
 import { CLOUDFLARE_FREE_MODEL, CLOUDFLARE_FREE_PRESET, CLOUDFLARE_WORKERS_URL } from "./cloudflare-config.js";
+import { NVIDIA_BUILD_URL, NVIDIA_FREE_MODELS, NVIDIA_FREE_PRESET } from "./nvidia-build-config.js";
 import type { Locale } from "./shared.js";
 
 export const KILO_FREE_REF = `${NATIVE_FREE_LLM_ID}:kilo-auto/free`;
 
-type FreeFamily = "ergo" | "kilo" | "openrouter" | "cloudflare";
+type FreeFamily = "ergo" | "kilo" | "openrouter" | "cloudflare" | "nvidia";
 export function freeModelFamily(ref: string, userId: string): FreeFamily | null {
   const sep = ref.indexOf(":");
   if (sep < 0) return null;
@@ -28,6 +29,8 @@ export function freeModelFamily(ref: string, userId: string): FreeFamily | null 
   if (isCoarenaErgo(base, model)) return "ergo";
   if (own && "preset" in own && own.preset === CLOUDFLARE_FREE_PRESET && CLOUDFLARE_WORKERS_URL.test(base)
     && model === CLOUDFLARE_FREE_MODEL && own.models.some((m) => m.id === model)) return "cloudflare";
+  if (own && "preset" in own && own.preset === NVIDIA_FREE_PRESET && base === NVIDIA_BUILD_URL
+    && NVIDIA_FREE_MODELS.includes(model) && own.models.some((m) => m.id === model)) return "nvidia";
   return isOpenRouterUrl(base) && isFreeId(model) ? "openrouter" : null;
 }
 
@@ -40,24 +43,37 @@ function resolvedFamily(ref: string, userId: string): FreeFamily | null {
   } catch { return null; }
 }
 
-/** Prefer the selected free route, then offer each other upstream once. */
+/** Try the connected NVIDIA trial models, then the existing free providers. NVIDIA sets limits per model. */
 export function automaticFreeBackups(ref: string, userId: string): string[] | null {
   const family = resolvedFamily(ref, userId);
   if (!family) return null;
-  const cloudflare = family === "cloudflare" ? undefined : apiProviders.list(userId)
+  const providers = apiProviders.list(userId);
+  const cloudflare = family === "cloudflare" ? undefined : providers
     .filter((provider) => provider.preset === CLOUDFLARE_FREE_PRESET)
     .map((provider) => `${provider.id}:${CLOUDFLARE_FREE_MODEL}`)
     .find((next) => freeModelFamily(next, userId) === "cloudflare" && modelAvailable(next, userId));
-  return [KILO_FREE_REF, `${FREE_ID}:${FREE_ROUTER}`, newBotErgoRef(userId), cloudflare].filter((next): next is string => !!next && freeModelFamily(next, userId) !== family && modelAvailable(next, userId));
+  const nvidia = providers.filter((provider) => provider.preset === NVIDIA_FREE_PRESET && provider.hasKey && provider.baseUrl === NVIDIA_BUILD_URL);
+  const selectedNvidiaModel = family === "nvidia" ? resolveModel(ref, userId).model : undefined;
+  const nvidiaBackups = NVIDIA_FREE_MODELS.filter((model) => model !== selectedNvidiaModel).flatMap((model) => {
+    const next = nvidia.map((provider) => `${provider.id}:${model}`)
+      .find((candidate) => freeModelFamily(candidate, userId) === "nvidia" && modelAvailable(candidate, userId));
+    return next ? [next] : [];
+  });
+  const otherBackups = [KILO_FREE_REF, `${FREE_ID}:${FREE_ROUTER}`, newBotErgoRef(userId), cloudflare]
+    .filter((next): next is string => !!next && freeModelFamily(next, userId) !== family && modelAvailable(next, userId));
+  return [...nvidiaBackups, ...otherBackups];
 }
 
 const cooldowns = new Map<string, number>();
-const quotaKey = (userId: string, family: FreeFamily) => `${userId}:${family}`;
+function quotaKey(userId: string, family: FreeFamily, ref: string): string {
+  if (family !== "nvidia") return `${userId}:${family}`;
+  return `${userId}:nvidia:${resolveModel(ref, userId).model}`;
+}
 
 export function pauseFreeRoute(ref: string, userId: string, ms: number | null | undefined, now = Date.now()) {
   const family = resolvedFamily(ref, userId);
   if (!family) return;
-  const key = quotaKey(userId, family);
+  const key = quotaKey(userId, family, ref);
   const until = now + Math.max(1000, Math.min(86_400_000, ms ?? 60_000));
   cooldowns.set(key, Math.max(until, cooldowns.get(key) ?? 0));
   if (cooldowns.size > 5000) {
@@ -69,7 +85,7 @@ export function pauseFreeRoute(ref: string, userId: string, ms: number | null | 
 export function freeRouteCooling(ref: string, userId: string, now = Date.now()): boolean {
   const family = resolvedFamily(ref, userId);
   if (!family) return false;
-  const key = quotaKey(userId, family), until = cooldowns.get(key);
+  const key = quotaKey(userId, family, ref), until = cooldowns.get(key);
   if (!until) return false;
   if (until > now) return true;
   cooldowns.delete(key);

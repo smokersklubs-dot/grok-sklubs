@@ -22,6 +22,7 @@ import { cleanModelList, laneKey, TeamFullError } from "./store.js"; import { IM
 import { localTools } from "./localtools.js";
 import { RELIABILITY_LIMITS, SKILL_EXTRA_KEYS, type RowBody, type SkillExtras } from "./shared.js";
 import { CLOUDFLARE_FREE_MODEL, CLOUDFLARE_FREE_PRESET, CLOUDFLARE_WORKERS_URL } from "./cloudflare-config.js";
+import { isNvidiaFreeConnection, NVIDIA_FREE_PRESET } from "./nvidia-build-config.js";
 import { ask, compactIfNeeded, consolidate, memoryStatus } from "./agent/memory.js";
 import { telegram } from "./telegram.js";
 import { EngineRestartRefused, engineLogin, engineLogout, engineModelsFor, engineRuntime, engineStatus, restartEngine } from "./agent/engine.js";
@@ -581,6 +582,14 @@ function cloudflareFreeFlag(value: unknown, baseUrl: string, models: ReturnType<
   }
   return value;
 }
+function nvidiaFreeFlag(value: unknown, baseUrl: string, models: ReturnType<typeof cleanModels>, hasKey: boolean): boolean | undefined {
+  if (value === undefined) return;
+  if (typeof value !== "boolean") return fail(400, "nvidiaFree must be true or false.");
+  if (value && (!hasKey || !isNvidiaFreeConnection(baseUrl, models))) {
+    fail(400, "The NVIDIA free relay requires your NVIDIA Build key, its official API address, and at least one supported free model.");
+  }
+  return value;
+}
 api.get("/api-providers", (c) => c.json({ providers: apiProviders.list(c.get("user").id), presets: visiblePresets() }));
 api.post("/api-providers", async (c) => {
   const user = c.get("user");
@@ -588,10 +597,13 @@ api.post("/api-providers", async (c) => {
   const f = providerFields(b, false);
   const free = cloudflareFreeFlag(b.cloudflareFree, f.baseUrl!, f.models!);
   const requested = typeof b.preset === "string" && Object.hasOwn(PRESETS, b.preset) ? b.preset : "";
-  const preset = free ? CLOUDFLARE_FREE_PRESET : requested === CLOUDFLARE_FREE_PRESET ? "" : requested;
-  await publicProviderUrl(f.baseUrl); await refuseCreditless(c, f.baseUrl, providerKey(b.key), preset); // L150 a key with no credit is refused (modelplusroutes.ts)
+  const key = providerKey(b.key);
+  const nvidiaFree = nvidiaFreeFlag(b.nvidiaFree, f.baseUrl!, f.models!, !!key);
+  const preset = free ? CLOUDFLARE_FREE_PRESET : nvidiaFree ? NVIDIA_FREE_PRESET
+    : [CLOUDFLARE_FREE_PRESET, NVIDIA_FREE_PRESET].includes(requested) ? "" : requested;
+  await publicProviderUrl(f.baseUrl); await refuseCreditless(c, f.baseUrl, key, preset); // L150 a key with no credit is refused (modelplusroutes.ts)
   try {
-    const p = apiProviders.create(user.id, { name: f.name!, baseUrl: f.baseUrl!, key: providerKey(b.key) ?? null, models: f.models!, preset, images: f.images ?? (preset ? PRESETS[preset].images : true) });
+    const p = apiProviders.create(user.id, { name: f.name!, baseUrl: f.baseUrl!, key: key ?? null, models: f.models!, preset, images: f.images ?? (preset ? PRESETS[preset].images : true) });
     audit(user.id, "apps", `Model provider added: ${p.name} (${p.baseUrl})`);
     return c.json({ provider: p });
   } catch (err) { return fail(400, (err as Error).message); }
@@ -604,8 +616,11 @@ api.patch("/api-providers/:id", async (c) => {
   const cur = apiProviders.get(user.id, id) ?? fail(404, "That provider does not exist.");
   const cloudflareFree = cloudflareFreeFlag(b.cloudflareFree, f.baseUrl ?? cur.baseUrl, f.models ?? cur.models);
   const key = providerKey(b.key);
-  await publicProviderUrl(f.baseUrl); if (key) await refuseCreditless(c, f.baseUrl ?? cur.baseUrl, key, cur.preset ?? undefined); // L150
-  const p = apiProviders.update(user.id, id, { ...f, key, cloudflareFree }) ?? fail(404, "That provider does not exist.");
+  const baseUrl = f.baseUrl ?? cur.baseUrl;
+  const nvidiaFree = nvidiaFreeFlag(b.nvidiaFree, baseUrl, f.models ?? cur.models,
+    key === undefined ? cur.hasKey && baseUrl === cur.baseUrl : !!key);
+  await publicProviderUrl(f.baseUrl); if (key) await refuseCreditless(c, baseUrl, key, cur.preset ?? undefined); // L150
+  const p = apiProviders.update(user.id, id, { ...f, key, cloudflareFree, nvidiaFree }) ?? fail(404, "That provider does not exist.");
   audit(user.id, "apps", `Model provider changed: ${p.name}`);
   return c.json({ provider: p });
 });

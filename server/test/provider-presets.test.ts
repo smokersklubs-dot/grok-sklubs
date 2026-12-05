@@ -42,10 +42,12 @@ await new Promise<void>((r) => http.listen(0, "127.0.0.1", () => r()));
 const BASE = `http://127.0.0.1:${(http.address() as { port: number }).port}/v1`;
 after(() => http.close());
 
+const { NVIDIA_BUILD_URL, NVIDIA_FREE_MODELS, NVIDIA_FREE_PRESET } = await import("../src/nvidia-build-config.js");
+
 const IDS = ["deepseek", "openrouter", "openai", "xai", "mistral", "groq", "together", "fireworks", "gemini", "cerebras", "moonshot", "zai", "ollama", "lmstudio"];
 
 test("ten or more verified presets: an official address, a key page, a cited source and date, no invented model or price", () => {
-  assert.deepEqual(Object.keys(PRESETS).sort(), [...IDS, CLOUDFLARE_FREE_PRESET].sort());
+  assert.deepEqual(Object.keys(PRESETS).sort(), [...IDS, CLOUDFLARE_FREE_PRESET, NVIDIA_FREE_PRESET].sort());
   for (const id of IDS) {
     if (id === "deepseek" || id === "openrouter") continue;
     const p = (PRESETS as Record<string, any>)[id];
@@ -66,6 +68,10 @@ test("ten or more verified presets: an official address, a key page, a cited sou
   assert.match(cloudflare.source ?? "", /^https:\/\/developers\.cloudflare\.com\/workers-ai\//);
   assert.match(cloudflare.checkedOn ?? "", /^\d{4}-\d{2}-\d{2}$/);
   assert.deepEqual(cloudflare.models, [{ id: CLOUDFLARE_FREE_MODEL, contextWindow: 131072, input: null, output: null, cached: null }]);
+  const nvidia = PRESETS[NVIDIA_FREE_PRESET];
+  assert.equal(nvidia.baseUrl, NVIDIA_BUILD_URL);
+  assert.equal(nvidia.keysUrl, "https://build.nvidia.com/settings/api-keys");
+  assert.deepEqual(nvidia.models.map(({ id }) => id), NVIDIA_FREE_MODELS);
 });
 
 test("the list sent to the browser: local programs only when the server may reach private addresses", async () => {
