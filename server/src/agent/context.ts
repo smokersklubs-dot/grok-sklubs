@@ -3,6 +3,7 @@ import { config } from "../config.js";
 import { setLive } from "../bus.js";
 import { tr } from "../i18n.js";
 import type { Block, ChatMessage, LlmProvider, TextBlock, ToolSpec } from "../llm/index.js";
+import { toolsForCall } from "../llm/toolsearch.js";
 import { clip, history, newId, rows, type BotRecord } from "../store.js";
 import { record } from "../usage.js";
 import { compactAtTokens, userWordsBlock } from "./compactlines.js";
@@ -132,7 +133,9 @@ interface TurnContext {
 }
 
 export function turnContextTokens(turn: Pick<TurnContext, "bot" | "generation" | "thread" | "system" | "tools">): number {
-  return estimateTokens(turn.system, turn.tools, prepareMessages(history.load(turn.bot.id, turn.generation, turn.thread)));
+  const messages = prepareMessages(history.load(turn.bot.id, turn.generation, turn.thread));
+  // The free relay uses OpenAI-compatible endpoints, which send only the core and loaded tool schemas.
+  return estimateTokens(turn.system, toolsForCall(turn.tools, messages), messages);
 }
 
 /** Before a model step, condense older history when the model approaches its context limit. */

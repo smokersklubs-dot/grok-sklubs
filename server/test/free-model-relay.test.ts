@@ -28,6 +28,7 @@ const { freeRouteCooldown, freeRouteCooling, freeUnavailableDelay } = await impo
 const { NVIDIA_BUILD_URL, NVIDIA_FREE_MODELS, NVIDIA_FREE_PRESET } = await import("../src/nvidia-build-config.js");
 const { costEstimate } = await import("../src/usage.js");
 const { bots, history, rows: chatRows } = await import("../src/store.js");
+const { estimateTokens, turnContextTokens } = await import("../src/agent/context.js");
 
 test("only service failures put a free model temporarily aside", () => {
   assert.equal(freeUnavailableDelay(new ProviderError("overload", { status: 503, transient: true, retryAfterMs: 2000 })), 2000);
@@ -228,6 +229,13 @@ test("Ergo, FreeLLMAPI, OpenRouter and Workers Free relay in order and execute t
   const { bot: longBot } = await call("POST", "/bots", { name: "Long context", model: nvidiaRef(boltModel) });
   const record = bots.byId(longBot.id)!;
   const parent = chatRows.append(record, { kind: "message", role: "user", text: "Root of the long thread" });
+  const deferredTools = Array.from({ length: 40 }, (_, i) => ({
+    name: `deferred_example_${i}`, description: "Deferred example. " + "Full schema documentation. ".repeat(600),
+    inputSchema: { type: "object" as const, properties: {} },
+  }));
+  const allTools = [{ name: "tool_search", description: "Find a tool.", inputSchema: { type: "object" as const, properties: {} } }, ...deferredTools];
+  assert.ok(estimateTokens("", allTools, []) > 65_000);
+  assert.ok(turnContextTokens({ bot: record, generation: record.generation, thread: parent.seq, system: "", tools: allTools }) < 2_000);
   history.append(record.id, record.generation, { role: "user", content: [{ type: "text", text: "Contexte antérieur du projet. ".repeat(10000) }] }, parent.seq);
   history.append(record.id, record.generation, { role: "assistant", content: [{ type: "text", text: "Je garde les décisions." }] }, parent.seq);
   await call("POST", `/bots/${longBot.id}/messages`, { text: "Appelle l’outil de test.", thread: parent.seq });
