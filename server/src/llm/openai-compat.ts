@@ -18,6 +18,18 @@ interface WireOpts { providerId: string; echoReasoning: boolean; images: boolean
 
 const NO_IMAGE = "[An image was here; this model does not read images.]";
 
+/**
+ * Cloudflare Quick Tunnels do not support Server-Sent Events. A Kaggle/Ollama
+ * endpoint exposed through trycloudflare.com must use JSON responses instead.
+ * Other OpenAI-compatible providers keep their existing streaming behavior.
+ */
+export function isCloudflareQuickTunnel(baseUrl: string): boolean {
+  try {
+    const url = new URL(baseUrl);
+    return url.protocol === "https:" && /^[a-z0-9-]+\.trycloudflare\.com$/i.test(url.hostname);
+  } catch { return false; }
+}
+
 function toWire(system: string, messages: ChatMessage[], o: WireOpts = { providerId: "", echoReasoning: false, images: true }): WireMessage[] {
   const out: WireMessage[] = [{ role: "system", content: system }];
   for (const m of messages) {
@@ -156,10 +168,11 @@ export class OpenAiCompatProvider implements LlmProvider {
     // the core tools plus those loaded this turn (llm/toolsearch.ts; no documented deferred loading on this API).
     const laid = cacheLayout(req.system, req.messages);
     const tools = toolsForCall(req.tools, req.messages);
+    const quickTunnel = isCloudflareQuickTunnel(this.opts.baseUrl);
     const body: Record<string, unknown> = {
       model: req.model,
-      stream: true,
-      stream_options: { include_usage: true },
+      stream: !quickTunnel,
+      ...(!quickTunnel ? { stream_options: { include_usage: true } } : {}),
       messages: toWire(laid.system, laid.messages, { providerId: this.id, echoReasoning: !!this.opts.echoReasoning, images: this.opts.imagesFor?.(req.model) ?? this.opts.images !== false }),
     };
     if (tools.length) {
@@ -199,6 +212,32 @@ export class OpenAiCompatProvider implements LlmProvider {
       throw new ProviderError(`${this.label} API error ${res.status}${withRequestId(rid)}: ${detail}`, { status: res.status, transient: isTransientStatus(res.status), retryAfterMs: retryAfterOf(res.headers), requestId: rid });
     }
 
+    // A Quick Tunnel can forward a JSON response, but cannot pass an SSE stream.
+    // Normalize the complete reply into one in-memory event so all existing
+    // parsing, tool-call handling, reasoning and usage accounting stay shared.
+    let answerStream = res.body;
+    if (quickTunnel) {
+      let full: any;
+      try { full = await res.json(); }
+      catch { throw new ProviderError(`${this.label}: invalid JSON response from temporary tunnel`, { transient: true }); }
+      const choice = full?.choices?.[0];
+      const message = choice?.message;
+      if (!message || typeof message !== "object") {
+        throw new ProviderError(`${this.label}: invalid chat completion from temporary tunnel`, { transient: true });
+      }
+      const delta = {
+        ...(typeof message.content === "string" ? { content: message.content } : {}),
+        ...(typeof message.reasoning_content === "string" ? { reasoning_content: message.reasoning_content } : {}),
+        ...(Array.isArray(message.tool_calls) ? {
+          tool_calls: message.tool_calls.map((tc: any, index: number) => ({
+            index, id: tc.id, function: tc.function,
+          })),
+        } : {}),
+      };
+      const event = { choices: [{ delta, finish_reason: choice.finish_reason ?? "stop" }], usage: full.usage };
+      answerStream = new Response(`data: ${JSON.stringify(event)}\n\ndata: [DONE]\n\n`).body!;
+    }
+
     let reasoning = "";
     // Reasoning written inline as <think>…</think> by open models goes to the reasoning view, never to the reply (thinktags.ts).
     const split = new ThinkSplitter(req.onText, (d) => { reasoning += d; req.onReasoning?.(d); });
@@ -207,7 +246,7 @@ export class OpenAiCompatProvider implements LlmProvider {
     const usage: TurnResult["usage"] = { inputTokens: 0, outputTokens: 0, cachedTokens: 0 };
     const decoder = new TextDecoder();
     let buffer = "";
-    for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
+    for await (const chunk of answerStream as unknown as AsyncIterable<Uint8Array>) {
       req.onActivity?.();
       buffer += decoder.decode(chunk, { stream: true });
       let nl: number;
