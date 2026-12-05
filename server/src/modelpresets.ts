@@ -1,5 +1,5 @@
 import type { ApiProviderModel } from "./shared.js";
-import { NVIDIA_BUILD_URL, NVIDIA_FREE_MODELS, NVIDIA_FREE_PRESET } from "./nvidia-build-config.js";
+import { NVIDIA_BUILD_URL, NVIDIA_FREE_MODEL_SPECS, NVIDIA_FREE_PRESET } from "./nvidia-build-config.js";
 
 /**
  * Magpie audit item 2 (docs/audits/AUDIT-MAGPIE.md line 1): ready-made model providers with an API key and an
@@ -41,7 +41,7 @@ export const MODEL_PRESETS: ModelPreset[] = [
     preset: NVIDIA_FREE_PRESET, name: "NVIDIA Build", baseUrl: NVIDIA_BUILD_URL, images: false,
     keysUrl: "https://build.nvidia.com/settings/api-keys", source: "https://docs.api.nvidia.com/nim/reference/llm-apis",
     checkedOn: "2026-12-05", listsModels: true,
-    models: NVIDIA_FREE_MODELS.map((id) => ({ id, contextWindow: 1_000_000, input: null, output: null, cached: null })),
+    models: NVIDIA_FREE_MODEL_SPECS.map((model) => ({ ...model, input: null, output: null, cached: null })),
   },
   {
     // https://developers.openai.com/api/docs/quickstart — "Create an API Key" → https://platform.openai.com/api-keys; requests

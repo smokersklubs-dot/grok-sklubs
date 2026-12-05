@@ -135,8 +135,8 @@ test("Ergo, FreeLLMAPI, OpenRouter and Workers Free relay in order and execute t
   await call("PATCH", `/api-providers/${cloudflare.id}`, { cloudflareFree: false });
   assert.deepEqual(modelChain({ model: ergoRef, fallbackModels: [paid], userId: user.id }), [ergoRef, kiloRef, routerRef]);
 
-  const [nemotronModel, glmModel, kimiModel] = NVIDIA_FREE_MODELS;
-  const nvidiaModels = [...NVIDIA_FREE_MODELS, "different/paid-model"].map((id) => ({
+  const [nemotronModel, boltModel, minimaxModel, glmModel, kimiModel] = NVIDIA_FREE_MODELS;
+  const nvidiaModels = [...NVIDIA_FREE_MODELS, "nvidia/nemotron-3.5-embed-8b", "nvidia/nemotron-3.5-rerank-1b", "different/paid-model"].map((id) => ({
     id, contextWindow: null, input: null, output: null, cached: null,
   }));
   const nvidia = apiProviders.create(user.id, { name: "NVIDIA Build", baseUrl: NVIDIA_BUILD_URL, key: "fake",
@@ -156,6 +156,8 @@ test("Ergo, FreeLLMAPI, OpenRouter and Workers Free relay in order and execute t
   let limitNemotron = true;
   const runners = new Map([
     [nemotronModel, scripted(nvidia.id, "Nemotron", nemotronModel, () => limitNemotron ? new ProviderError("Rate limit", { status: 429, transient: true }) : null)],
+    [boltModel, scripted(nvidia.id, "Bolt", boltModel, () => new ProviderError("Rate limit", { status: 429, transient: true }))],
+    [minimaxModel, scripted(nvidia.id, "MiniMax", minimaxModel, () => new ProviderError("Rate limit", { status: 429, transient: true }))],
     [glmModel, scripted(nvidia.id, "GLM", glmModel, () => null)],
     [kimiModel, scripted(nvidia.id, "Kimi", kimiModel, () => null)],
   ]);
@@ -177,12 +179,12 @@ test("Ergo, FreeLLMAPI, OpenRouter and Workers Free relay in order and execute t
   assert.deepEqual(listedNvidia.filter(({ free }: { free: boolean }) => free).map(({ ref }: { ref: string }) => ref).sort(),
     NVIDIA_FREE_MODELS.map(nvidiaRef).sort());
   assert.deepEqual(modelChain({ model: ergoRef, fallbackModels: [paid], userId: user.id }),
-    [ergoRef, nvidiaRef(nemotronModel), nvidiaRef(glmModel), nvidiaRef(kimiModel), kiloRef, routerRef]);
+    [ergoRef, nvidiaRef(nemotronModel), nvidiaRef(boltModel), nvidiaRef(minimaxModel), nvidiaRef(glmModel), nvidiaRef(kimiModel), kiloRef, routerRef]);
   assert.deepEqual(modelChain({ model: nvidiaRef(glmModel), fallbackModels: [paid], userId: user.id }),
-    [nvidiaRef(glmModel), nvidiaRef(nemotronModel), nvidiaRef(kimiModel), kiloRef, routerRef, ergoRef]);
+    [nvidiaRef(glmModel), nvidiaRef(nemotronModel), nvidiaRef(boltModel), nvidiaRef(minimaxModel), nvidiaRef(kimiModel), kiloRef, routerRef, ergoRef]);
 
   assert.equal(freeRouteCooling(ergoRef, user.id, Date.now() + 61_000), false);
-  await check(ergoRef, ["Ergo", "Nemotron", "GLM", "GLM"]);
+  await check(ergoRef, ["Ergo", "Nemotron", "Bolt", "MiniMax", "GLM", "GLM"]);
   assert.equal(freeRouteCooling(nvidiaRef(nemotronModel), user.id), true);
   assert.equal(freeRouteCooling(nvidiaRef(glmModel), user.id), false);
   assert.equal(freeRouteCooling(nvidiaRef(nemotronModel), user.id, Date.now() + 61_000), false);
