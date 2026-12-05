@@ -21,6 +21,8 @@ const { modelChain } = await import("../src/agent/reliability.js");
 const { isBusy } = await import("../src/agent/loop.js");
 const { registerProvider, setFreeRoute, setUserProviderSource, ProviderError } = await import("../src/llm/index.js");
 const { isCoarenaQuotaError } = await import("../src/llm/coarena-ergo.js");
+const { cloudflareFreeQuotaError } = await import("../src/llm/cloudflare-workers-ai.js");
+const { CLOUDFLARE_FREE_MODEL, CLOUDFLARE_FREE_PRESET } = await import("../src/cloudflare-config.js");
 const { FreeQuotaError } = await import("../src/freemodels.js");
 const { freeRouteCooling } = await import("../src/free-model-relay.js");
 
@@ -32,7 +34,14 @@ test("Coarena distinguishes a spent Ergo quota from a short traffic limit", () =
   assert.equal(isCoarenaQuotaError("https://example.com/v1", "ergo-1-0", 429, "insufficient_quota"), false);
 });
 
-test("Ergo and OpenRouter relay in order, keep tool results, and leave the bot's model selected", async () => {
+test("Cloudflare's daily limit waits for midnight UTC, while temporary capacity errors keep their short retry", () => {
+  const now = Date.parse("2026-12-05T23:59:30Z");
+  assert.equal(cloudflareFreeQuotaError(429, '{"errors":[{"code":3036}]}', now)?.code, "out_of_credit");
+  assert.equal(cloudflareFreeQuotaError(429, '{"error":{"code":"3036"}}', now)?.retryAfterMs, 30_000);
+  assert.equal(cloudflareFreeQuotaError(429, '{"errors":[{"code":3040}]}', now), null);
+});
+
+test("Ergo, FreeLLMAPI, OpenRouter and Workers Free relay in order and execute tools", async () => {
   let cookie = "";
   async function call(method: string, url: string, body?: unknown) {
     const res = await api.request(url, { method, headers: { cookie, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -47,6 +56,12 @@ test("Ergo and OpenRouter relay in order, keep tool results, and leave the bot's
   const connection = apiProviders.create(user.id, { name: "Coarena", baseUrl: "https://coarena.ai/api/v1", key: "fake", preset: "coarena", images: false,
     models: [{ id: "ergo-1-0", contextWindow: null, input: null, output: null, cached: null }] });
   const ergoRef = `${connection.id}:ergo-1-0`, kiloRef = "up-freellmapi:kilo-auto/free", routerRef = "orfree:openrouter/free";
+  const cloudflare = apiProviders.create(user.id, {
+    name: "Cloudflare Workers AI", baseUrl: `https://api.cloudflare.com/client/v4/accounts/${"a".repeat(32)}/ai/v1`,
+    key: "fake", preset: "", images: false,
+    models: [CLOUDFLARE_FREE_MODEL, "@cf/zai-org/glm-5.2"].map((id) => ({ id, contextWindow: null, input: null, output: null, cached: null })),
+  });
+  const cloudflareRef = `${cloudflare.id}:${CLOUDFLARE_FREE_MODEL}`;
   let failKilo = false, failRouter = false;
   const calls: string[] = [];
   const usage = { inputTokens: 1, outputTokens: 1, cachedTokens: 0 };
@@ -67,14 +82,24 @@ test("Ergo and OpenRouter relay in order, keep tool results, and leave the bot's
   const ergo = scripted(connection.id, "Ergo", "ergo-1-0", () => new ProviderError("Quota exhausted", { status: 429, transient: false, code: "out_of_credit" }));
   const kilo = scripted("up-freellmapi", "FreeLLMAPI", "kilo-auto/free", () => failKilo ? new ProviderError("Limit", { status: 429, transient: true }) : null);
   const router = scripted("orfree", "OpenRouter", "openrouter/free", () => failRouter ? new FreeQuotaError(user.id, false) : null);
+  const workers = scripted(cloudflare.id, "Cloudflare", CLOUDFLARE_FREE_MODEL, () => null);
   const paid = "separately-paid:paid";
   registerProvider(scripted("separately-paid", "Paid", "paid", () => new Error("A paid model must never run as a free backup")));
-  setUserProviderSource((id) => id === user.id ? [ergo, kilo] : []);
+  setUserProviderSource((id) => id === user.id ? [ergo, kilo, workers] : []);
   setFreeRoute({ id: "orfree", provider: (id) => id === user.id ? router : null, replaces: () => false });
 
   assert.deepEqual(modelChain({ model: ergoRef, fallbackModels: [paid], userId: user.id }), [ergoRef, kiloRef, routerRef]);
   assert.deepEqual(modelChain({ model: routerRef, fallbackModels: [paid], userId: user.id }), [routerRef, kiloRef, ergoRef]);
   assert.deepEqual(modelChain({ model: kiloRef, fallbackModels: [paid], userId: user.id }), [kiloRef, routerRef, ergoRef]);
+  const { provider } = await call("PATCH", `/api-providers/${cloudflare.id}`, { cloudflareFree: true });
+  assert.equal(provider.preset, CLOUDFLARE_FREE_PRESET);
+  assert.equal(provider.hasKey, true);
+  assert.equal(provider.key, undefined);
+  assert.deepEqual(modelChain({ model: ergoRef, fallbackModels: [paid], userId: user.id }), [ergoRef, kiloRef, routerRef, cloudflareRef]);
+  assert.deepEqual(modelChain({ model: cloudflareRef, fallbackModels: [paid], userId: user.id }), [cloudflareRef, kiloRef, routerRef, ergoRef]);
+  const { models } = await call("GET", "/models");
+  assert.equal(models.find((m: { ref: string }) => m.ref === cloudflareRef).free, true);
+  assert.equal(models.find((m: { ref: string }) => m.ref === `${cloudflare.id}:@cf/zai-org/glm-5.2`).free, false);
   assert.equal((await call("PUT", "/reliability", { freeRelay: false })).freeRelay, false);
   assert.deepEqual(modelChain({ model: ergoRef, fallbackModels: [paid], userId: user.id }), [ergoRef]);
   await call("PUT", "/reliability", { freeRelay: true });
@@ -88,6 +113,7 @@ test("Ergo and OpenRouter relay in order, keep tool results, and leave the bot's
     const { rows } = await call("GET", `/bots/${bot.id}/rows`);
     const result = expected.at(-1)!;
     assert.ok(rows.some((row: Row) => row.body.kind === "message" && row.body.role === "assistant" && row.body.text === `OUTIL_OK ${result}`), JSON.stringify(rows));
+    assert.ok(rows.some((row: Row) => row.body.kind === "step" && row.body.tool === "routine_list" && row.body.status === "done"));
     assert.ok(rows.some((row: Row) => row.body.kind === "notice" && row.body.text.includes("Le quota")));
     assert.deepEqual(calls, expected);
     const listed = (await call("GET", "/bots")).bots.find((b: { id: string }) => b.id === bot.id);
@@ -101,4 +127,10 @@ test("Ergo and OpenRouter relay in order, keep tool results, and leave the bot's
   assert.equal(freeRouteCooling(kiloRef, user.id, Date.now() + 61_000), false);
   failKilo = false; failRouter = true;
   await check(routerRef, ["OpenRouter", "FreeLLMAPI", "FreeLLMAPI"]);
+  failKilo = true;
+  assert.equal(freeRouteCooling(ergoRef, user.id, Date.now() + 61_000), false);
+  assert.equal(freeRouteCooling(routerRef, user.id, Date.now() + 61_000), false);
+  await check(ergoRef, ["Ergo", "FreeLLMAPI", "OpenRouter", "Cloudflare", "Cloudflare"]);
+  await call("PATCH", `/api-providers/${cloudflare.id}`, { cloudflareFree: false });
+  assert.deepEqual(modelChain({ model: ergoRef, fallbackModels: [paid], userId: user.id }), [ergoRef, kiloRef, routerRef]);
 });

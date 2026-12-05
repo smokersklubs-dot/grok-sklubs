@@ -2,9 +2,11 @@ import { randomUUID } from "node:crypto";
 import { seal, unseal } from "./auth.js";
 import { q } from "./db.js";
 import { OpenAiCompatProvider } from "./llm/openai-compat.js";
+import { cloudflareFreeQuotaError } from "./llm/cloudflare-workers-ai.js";
 import { setUserProviderSource, type LlmProvider } from "./llm/index.js";
 import { freeLlmProviderFor } from "./freellmapi.js";
 import { assertPublicUrl, fetchProblem, guardedFetch } from "./net.js";
+import { CLOUDFLARE_FREE_MODEL, CLOUDFLARE_FREE_PRESET, CLOUDFLARE_WORKERS_URL } from "./cloudflare-config.js";
 import type { ApiProvider, ApiProviderModel } from "./shared.js";
 import { now } from "./store.js";
 import { setPriceSource } from "./usage.js";
@@ -48,7 +50,16 @@ export const DEEPSEEK_PRESET = {
  * providers (magpie audit item 2), each read on the vendor's official documentation: modelpresets.ts.
  */
 type Preset = { preset: string; name: string; baseUrl: string; images: boolean; models: ApiProviderModel[]; keysUrl?: string; local?: boolean } & Partial<ModelPreset>;
-export const PRESETS: Record<string, Preset> = { deepseek: DEEPSEEK_PRESET, openrouter: OPENROUTER_PRESET, ...Object.fromEntries(MODEL_PRESETS.map((p) => [p.preset, p])) };
+export const PRESETS: Record<string, Preset> = {
+  deepseek: DEEPSEEK_PRESET, openrouter: OPENROUTER_PRESET,
+  ...Object.fromEntries(MODEL_PRESETS.map((p) => [p.preset, p])),
+  [CLOUDFLARE_FREE_PRESET]: {
+    preset: CLOUDFLARE_FREE_PRESET, name: "Cloudflare Workers AI", images: false,
+    baseUrl: "https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1",
+    keysUrl: "https://dash.cloudflare.com/profile/api-tokens",
+    models: [{ id: CLOUDFLARE_FREE_MODEL, contextWindow: 131072, input: null, output: null, cached: null }],
+  },
+};
 const privateFetch = () => process.env.ALLOW_PRIVATE_FETCH === "1" || process.env.ALLOW_PRIVATE_FETCH === "true";
 /** The presets offered in Settings → Models: programs on the owner's own machine only where private addresses are reachable. */
 export const visiblePresets = (): Record<string, Preset> => Object.fromEntries(Object.entries(PRESETS).filter(([, p]) => !p.local || privateFetch()));
@@ -111,6 +122,7 @@ function instanceOf(r: Row): OpenAiCompatProvider {
   const keyEnc = r.key_enc;
   const models = cleanModels(safe(r.models));
   const openRouter = r.preset === "openrouter";
+  const cloudflare = r.preset === CLOUDFLARE_FREE_PRESET && CLOUDFLARE_WORKERS_URL.test(r.base_url);
   const ring = { id: r.id, userId: r.user_id, mainKeyEnc: keyEnc };
   const provider = new OpenAiCompatProvider({
     id: r.id, label: r.name, baseUrl: r.base_url, apiKeyEnv: "", models: cleanModels(safe(r.models)).map((m) => m.id),
@@ -124,6 +136,9 @@ function instanceOf(r: Row): OpenAiCompatProvider {
       headers: OPENROUTER_HEADERS, reportsCost: true,
       imagesFor: (model: string) => models.find((m) => m.id === model)?.images,
       httpError: (status: number, detail: string, retryAfterMs: number | null) => openRouterError(r.user_id, status, detail, retryAfterMs),
+    } : cloudflare ? {
+      imagesFor: (model: string) => model === CLOUDFLARE_FREE_MODEL ? false : undefined,
+      httpError: (status: number, detail: string) => cloudflareFreeQuotaError(status, detail),
     } : {}),
   });
   withKeyRing(provider, ring);
@@ -153,15 +168,17 @@ export const apiProviders = {
     return apiProviders.get(userId, id)!;
   },
   /** `key`: a new key (sealed), `null` removes it, undefined keeps the saved one. */
-  update(userId: string, id: string, f: Partial<{ name: string; baseUrl: string; key: string | null; models: ApiProviderModel[]; images: boolean }>): ApiProvider | null {
+  update(userId: string, id: string, f: Partial<{ name: string; baseUrl: string; key: string | null; models: ApiProviderModel[]; images: boolean; cloudflareFree: boolean }>): ApiProvider | null {
     const cur = rowOf(userId, id);
     if (!cur) return null;
     // A new address never inherits the old key: the key was given for the old address.
     const moved = f.baseUrl !== undefined && f.baseUrl !== cur.base_url;
     const keyEnc = f.key === undefined ? (moved ? null : cur.key_enc) : f.key === null ? null : seal(f.key);
+    const preset = f.cloudflareFree ? CLOUDFLARE_FREE_PRESET
+      : cur.preset === CLOUDFLARE_FREE_PRESET && (moved || f.cloudflareFree === false) ? "" : cur.preset;
     if (moved) providerKeys.forget(userId, id); // L82: the extra keys were given for the old address too
-    q.run("UPDATE user_providers SET name = ?, base_url = ?, key_enc = ?, models = ?, images = ?, updated_at = ? WHERE id = ? AND user_id = ?",
-      f.name ?? cur.name, f.baseUrl ?? cur.base_url, keyEnc, f.models ? JSON.stringify(f.models) : cur.models, f.images === undefined ? cur.images : f.images ? 1 : 0,
+    q.run("UPDATE user_providers SET name = ?, base_url = ?, key_enc = ?, models = ?, images = ?, preset = ?, updated_at = ? WHERE id = ? AND user_id = ?",
+      f.name ?? cur.name, f.baseUrl ?? cur.base_url, keyEnc, f.models ? JSON.stringify(f.models) : cur.models, f.images === undefined ? cur.images : f.images ? 1 : 0, preset,
       Math.max(now(), cur.updated_at + 1), id, userId);
     return apiProviders.get(userId, id);
   },
