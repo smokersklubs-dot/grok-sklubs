@@ -69,7 +69,7 @@ test("other OpenAI-compatible providers keep their existing SSE transport", asyn
     apiKeyEnv: "", apiKey: () => "secret", models: ["qwen3:14b"],
     fetch: async (_url, init) => {
       sent = JSON.parse(String(init.body));
-      return new Response('data: {"choices":[{"delta":{"content":"stream works"},"finish_reason":"stop"}]}\\n\\ndata: [DONE]\\n\\n'.replaceAll("\\\\n", "\\n"), {
+      return new Response(["data: {\"choices\":[{\"delta\":{\"content\":\"stream works\"},\"finish_reason\":\"stop\"}]}", "", "data: [DONE]", "", ""].join("\n"), {
         headers: { "content-type": "text/event-stream" },
       });
     },
