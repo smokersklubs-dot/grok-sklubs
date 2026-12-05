@@ -872,7 +872,7 @@ export function relayDownloads(dir = path.join(config.webDist, "download"), rele
 const DESKTOP_FILE = /^Sklubot-(\d+)\.(\d+)\.(\d+)-(win|mac|linux)\.(exe|zip|dmg|AppImage|deb)$/;
 const OS_OF = { win: "windows", mac: "mac", linux: "linux" } as const;
 /** The native Android app, complete edition (mobile/: sklubot-complet-<version>.apk), attached to a GitHub release. */
-const ANDROID_FILE = /^sklubot-complet-(\d+)\.(\d+)\.(\d+)\.apk$/;
+const ANDROID_FILE = /^sklubot-android-(\d+)\.(\d+)\.(\d+)\.apk$/;
 /** Release tags whose files the download page offers: the desktop workflow's, or one made by hand for the phone app. */
 const RELEASE_TAG = /^(desktop|android|app)-v/;
 
@@ -902,8 +902,7 @@ export function appDownloads(dir = path.join(config.webDist, "download"), releas
   }
   const desktop = [...best.values()].map(({ rank: _rank, ...f }) => f).sort((a, b) => a.name.localeCompare(b.name));
   let android: AppDownloads["android"] = null;
-  // The native app attached to a release (newest version) replaces the older WebView app this server may serve
-  // (web/public/download/sklubot.apk, built from android/ — docs/DEPLOIEMENT.md), which is flagged « legacy ».
+  // Only the standard app, which uses no Accessibility service, is offered as the public Android download.
   let apkRank = -1;
   for (const e of released) {
     const m = ANDROID_FILE.exec(e.name);
@@ -911,7 +910,6 @@ export function appDownloads(dir = path.join(config.webDist, "download"), releas
     const rank = Number(m[1]) * 1e8 + Number(m[2]) * 1e4 + Number(m[3]);
     if (rank > apkRank) { apkRank = rank; android = { url: e.url, size: e.size, version: `${m[1]}.${m[2]}.${m[3]}`, name: e.name }; }
   }
-  if (!android) try { const st = statSync(path.join(dir, "sklubot.apk")); if (st.isFile()) android = { url: "/download/sklubot.apk", size: st.size, legacy: true }; } catch { /* not on this server */ }
   return { android, desktop, releasesUrl: RELEASES_URL };
 }
 

@@ -97,7 +97,7 @@ export function PwaInstall({ os }: { os: Os | null }) {
   );
 }
 
-/** The APK, second and folded: what may block it, how to go on only if you trust it, and what it adds. */
+/** The standard APK and the web installation option when the device blocks downloads. */
 export function ApkAdvanced({ data }: { data: AppDownloads | null | undefined }) {
   const t = useT();
   const apk = data?.android ?? null;
@@ -106,8 +106,7 @@ export function ApkAdvanced({ data }: { data: AppDownloads | null | undefined })
       <summary><Icon name="chevronRight" size={14} />{t("ai.apk.summary")}</summary>
       <div className="pwi-apk-body">
         <p className="pwi-apk-warn"><Icon name="shield" size={14} /><span>{t("ai.apk.warn")}</span></p>
-        <p>{t("ai.apk.samsung")}</p>
-        <p>{t(apk?.legacy ? "ln.dl.android.legacy" : "ai.apk.adds")}</p>
+        <p>{t("ai.apk.adds")}</p>
         {apk ? (
           <>
             <a className="btn btn-block" href={apk.url} download={apk.name ?? "sklubot.apk"}><Icon name="download" size={15} />{t("ai.apk.btn")}</a>

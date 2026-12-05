@@ -1,0 +1,75 @@
+name: ios
+
+on:
+  pull_request:
+    paths: ['mobile/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      SKLUBOT_VARIANT: store
+      MAESTRO_VERSION: '2.12.1'
+      APP_ID: fr.sklubot.app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Build Sklubot for the iOS simulator
+        working-directory: mobile
+        run: |
+          xcodebuild -version
+          npm ci
+          npm run store:check
+          npx expo prebuild -p ios --clean --no-install
+          pod install --project-directory=ios
+          xcodebuild -workspace ios/Sklubot.xcworkspace -scheme Sklubot -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/sklubot-build" CODE_SIGNING_ALLOWED=NO >"$RUNNER_TEMP/xcode.log" 2>&1 || {
+              tail -n 120 "$RUNNER_TEMP/xcode.log"
+              exit 1
+            }
+          APP="$RUNNER_TEMP/sklubot-build/Build/Products/Release-iphonesimulator/Sklubot.app"
+          test "$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")" = "$APP_ID"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "$RUNNER_TEMP/Sklubot-iOS-Simulator.zip"
+          echo "IOS_APP=$APP" >> "$GITHUB_ENV"
+      - name: Boot an iPhone, install the app and check the first screen
+        working-directory: mobile
+        run: |
+          DEVICE="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for _, ds in sorted(json.load(sys.stdin)["devices"].items(), reverse=True) for d in ds if d["name"].startswith("iPhone")))' )"
+          xcrun simctl boot "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b
+          mkdir -p "$RUNNER_TEMP/ios-test"
+          xcrun simctl install "$DEVICE" "$IOS_APP"
+          xcrun simctl launch "$DEVICE" "$APP_ID"
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          "$HOME/.maestro/bin/maestro" --device "$DEVICE" test e2e/flows/01-ouverture.yaml \
+            -e APP_ID="$APP_ID" --test-output-dir "$RUNNER_TEMP/ios-test" \
+            --debug-output "$RUNNER_TEMP/ios-test/debug" --flatten-debug-output
+          xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/ios-test/sklubot-iphone.png"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-simulator
+          path: |
+            ${{ runner.temp }}/Sklubot-iOS-Simulator.zip
+            ${{ runner.temp }}/ios-test/
+            ${{ runner.temp }}/xcode.log
+          if-no-files-found: warn
+          retention-days: 30
