@@ -57,6 +57,7 @@ export const PRESETS: Record<string, Preset> = {
     preset: CLOUDFLARE_FREE_PRESET, name: "Cloudflare Workers AI", images: false,
     baseUrl: "https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1",
     keysUrl: "https://dash.cloudflare.com/profile/api-tokens",
+    source: "https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/", checkedOn: "2026-12-05",
     models: [{ id: CLOUDFLARE_FREE_MODEL, contextWindow: 131072, input: null, output: null, cached: null }],
   },
 };
