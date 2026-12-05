@@ -871,7 +871,7 @@ export function relayDownloads(dir = path.join(config.webDist, "download"), rele
 /** Sklubot-1.2.0-win.exe, Sklubot-1.2.0-mac.dmg, Sklubot-1.2.0-linux.AppImage… (companion/package.json artifactName). */
 const DESKTOP_FILE = /^Sklubot-(\d+)\.(\d+)\.(\d+)-(win|mac|linux)\.(exe|zip|dmg|AppImage|deb)$/;
 const OS_OF = { win: "windows", mac: "mac", linux: "linux" } as const;
-/** The native Android app, complete edition (mobile/: sklubot-complet-<version>.apk), attached to a GitHub release. */
+/** The standard native app attached to a GitHub release. */
 const ANDROID_FILE = /^sklubot-android-(\d+)\.(\d+)\.(\d+)\.apk$/;
 /** Release tags whose files the download page offers: the desktop workflow's, or one made by hand for the phone app. */
 const RELEASE_TAG = /^(desktop|android|app)-v/;
