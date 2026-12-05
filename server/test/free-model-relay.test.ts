@@ -93,7 +93,7 @@ test("Ergo, FreeLLMAPI, OpenRouter and Workers Free relay in order and execute t
     },
   });
   const ergo = scripted(connection.id, "Ergo", "ergo-1-0", () => ergoOverloaded
-    ? new ProviderError("Provider at capacity", { status: 503, transient: true, retryAfterMs: 120_000 })
+    ? new ProviderError("Provider at capacity", { status: 503, transient: true, retryAfterMs: 2_000 })
     : new ProviderError("Quota exhausted", { status: 429, transient: false, code: "out_of_credit" }));
   const kilo = scripted("up-freellmapi", "FreeLLMAPI", "kilo-auto/free", () => failKilo ? new ProviderError("Limit", { status: 429, transient: true }) : null);
   const router = scripted("orfree", "OpenRouter", "openrouter/free", () => failRouter ? new FreeQuotaError(user.id, false) : null);

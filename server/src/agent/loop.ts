@@ -7,7 +7,7 @@ import { type Trigger, interruptedTrigger, threadOf, startsTainted, triggerMessa
 import { setRelayAsker } from "../egress.js";
 import { connectors } from "../connectors.js";
 import { defaultModelRef, modelAvailable, modelLabel, ProviderError, resolveModel, validateToolInput, type TurnResult, type Block, type ChatMessage, type Effort, type TextBlock, type ToolResultBlock, type ToolSpec, type ToolUseBlock } from "../llm/index.js";
-import { automaticFreeBackups, freeModelFamily, freeQuotaDelay, freeRelayNotice, freeRouteCooling, pauseFreeRoute } from "../free-model-relay.js";
+import { automaticFreeBackups, ergoServiceUnavailable, freeQuotaDelay, freeRelayNotice, freeRouteCooling, pauseFreeRoute } from "../free-model-relay.js";
 import { tr } from "../i18n.js";
 import { imageServiceFor } from "../mediakeys.js"; // audit OGAI: the account's own picture key counts too
 import type { ActivityKind, Attachment, Row } from "../shared.js";
@@ -1000,11 +1000,8 @@ async function modelLoop(turn: Turn) {
             .catch((e) => { console.error(`[compaction ${bot.name}]`, (e as Error)?.message ?? e); return false; }).finally(waited);
           if (done) continue;
         }
-        // When Coarena is overloaded, a connected free backup can answer while Ergo recovers.
-        const ergoUnavailable = freeIndex >= 0 && err instanceof ProviderError && err.status === 503
-          && freeModelFamily(chain[at], turn.user.id) === "ergo";
-        const wait = ergoUnavailable ? null : retryWait(err, attempt, rel.maxRetries);
-        if (attempt === 0 && !ergoUnavailable) warmBackups(turn.user, chain.slice(at + 1).filter((ref) => !freeRelay || modelAvailable(ref, turn.user.id)));
+        const wait = freeIndex >= 0 && ergoServiceUnavailable(err, chain[at], turn.user.id) ? null : retryWait(err, attempt, rel.maxRetries);
+        if (attempt === 0 && wait !== null) warmBackups(turn.user, chain.slice(at + 1).filter((ref) => !freeRelay || modelAvailable(ref, turn.user.id)));
         if (wait !== null) {
           attempt++;
           setLive(turn.user.id, bot.id, { caption: tr(loc, "{model} failed ({detail}). New try {n}/{max} in {s} s…", { model: modelLabel(turn.modelRef, turn.user.id), detail: errorDetail(err), n: attempt, max: retryBudget(err, rel.maxRetries), s: Math.max(1, Math.round(wait / 1000)) }) }); // nod item 3
