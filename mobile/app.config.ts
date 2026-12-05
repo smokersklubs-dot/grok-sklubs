@@ -37,8 +37,8 @@ if (LIVE_ACTIVITY) {
   try { require.resolve("@bacons/apple-targets/app.plugin"); }
   catch { throw new Error("SKLUBOT_LIVE_ACTIVITY=1 demande le module @bacons/apple-targets : lance « npx expo install @bacons/apple-targets@5.0.0 » dans mobile/ (docs/BOUTIQUES.md)."); }
 }
-const VERSION = "1.1.0";
-const VERSION_CODE = 2;
+const VERSION = "1.2.0";
+const VERSION_CODE = 3;
 /** Launcher badge permissions that expo-notifications' badge library declares; the app sets no badge count. */
 const BADGE_PERMISSIONS = [
   "com.sec.android.provider.badge.permission.READ", "com.sec.android.provider.badge.permission.WRITE",
