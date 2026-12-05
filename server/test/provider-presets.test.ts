@@ -15,6 +15,7 @@ delete process.env.ALLOW_PRIVATE_FETCH;
 
 const { api } = await import("../src/routes.js");
 const { PRESETS } = await import("../src/apimodels.js");
+const { CLOUDFLARE_FREE_MODEL, CLOUDFLARE_FREE_PRESET, CLOUDFLARE_WORKERS_URL } = await import("../src/cloudflare-config.js");
 
 let cookie = "";
 async function call(method: string, url: string, body?: unknown) {
@@ -44,7 +45,7 @@ after(() => http.close());
 const IDS = ["deepseek", "openrouter", "openai", "xai", "mistral", "groq", "together", "fireworks", "gemini", "cerebras", "moonshot", "zai", "ollama", "lmstudio"];
 
 test("ten or more verified presets: an official address, a key page, a cited source and date, no invented model or price", () => {
-  assert.deepEqual(Object.keys(PRESETS).sort(), [...IDS].sort());
+  assert.deepEqual(Object.keys(PRESETS).sort(), [...IDS, CLOUDFLARE_FREE_PRESET].sort());
   for (const id of IDS) {
     if (id === "deepseek" || id === "openrouter") continue;
     const p = (PRESETS as Record<string, any>)[id];
@@ -58,6 +59,13 @@ test("ten or more verified presets: an official address, a key page, a cited sou
     if (p.local) assert.match(p.baseUrl, /^http:\/\/localhost:\d+\/v1$/);
     else assert.match(p.baseUrl, /^https:\/\/[a-z0-9.-]+\//);
   }
+  // The one model eligible for Cloudflare's free relay is prefilled from its official model card.
+  const cloudflare = PRESETS[CLOUDFLARE_FREE_PRESET];
+  assert.ok(CLOUDFLARE_WORKERS_URL.test(cloudflare.baseUrl.replace("ACCOUNT_ID", "a".repeat(32))));
+  assert.match(cloudflare.keysUrl ?? "", /^https:\/\/dash\.cloudflare\.com\//);
+  assert.match(cloudflare.source ?? "", /^https:\/\/developers\.cloudflare\.com\/workers-ai\//);
+  assert.match(cloudflare.checkedOn ?? "", /^\d{4}-\d{2}-\d{2}$/);
+  assert.deepEqual(cloudflare.models, [{ id: CLOUDFLARE_FREE_MODEL, contextWindow: 131072, input: null, output: null, cached: null }]);
 });
 
 test("the list sent to the browser: local programs only when the server may reach private addresses", async () => {

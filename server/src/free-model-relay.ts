@@ -10,11 +10,12 @@ import { ProviderError } from "./llm/types.js";
 import { monServiceView } from "./monservice.js";
 import { isOpenRouterUrl } from "./openrouter.js";
 import { rows, type BotRecord } from "./store.js";
+import { CLOUDFLARE_FREE_MODEL, CLOUDFLARE_FREE_PRESET, CLOUDFLARE_WORKERS_URL } from "./cloudflare-config.js";
 import type { Locale } from "./shared.js";
 
 export const KILO_FREE_REF = `${NATIVE_FREE_LLM_ID}:kilo-auto/free`;
 
-type FreeFamily = "ergo" | "kilo" | "openrouter";
+type FreeFamily = "ergo" | "kilo" | "openrouter" | "cloudflare";
 export function freeModelFamily(ref: string, userId: string): FreeFamily | null {
   const sep = ref.indexOf(":");
   if (sep < 0) return null;
@@ -25,6 +26,8 @@ export function freeModelFamily(ref: string, userId: string): FreeFamily | null 
   const own = providerId === MON_SERVICE ? monServiceView(userId) : providerId.startsWith("up-") ? apiProviders.get(userId, providerId) : null;
   const base = own?.hasKey ? own.baseUrl : providerId === MON_SERVICE ? process.env.MONSERVICE_BASE_URL ?? "" : "";
   if (isCoarenaErgo(base, model)) return "ergo";
+  if (own && "preset" in own && own.preset === CLOUDFLARE_FREE_PRESET && CLOUDFLARE_WORKERS_URL.test(base)
+    && model === CLOUDFLARE_FREE_MODEL && own.models.some((m) => m.id === model)) return "cloudflare";
   return isOpenRouterUrl(base) && isFreeId(model) ? "openrouter" : null;
 }
 
@@ -41,7 +44,11 @@ function resolvedFamily(ref: string, userId: string): FreeFamily | null {
 export function automaticFreeBackups(ref: string, userId: string): string[] | null {
   const family = resolvedFamily(ref, userId);
   if (!family) return null;
-  return [KILO_FREE_REF, `${FREE_ID}:${FREE_ROUTER}`, newBotErgoRef(userId)].filter((next): next is string => !!next && freeModelFamily(next, userId) !== family && modelAvailable(next, userId));
+  const cloudflare = family === "cloudflare" ? undefined : apiProviders.list(userId)
+    .filter((provider) => provider.preset === CLOUDFLARE_FREE_PRESET)
+    .map((provider) => `${provider.id}:${CLOUDFLARE_FREE_MODEL}`)
+    .find((next) => freeModelFamily(next, userId) === "cloudflare" && modelAvailable(next, userId));
+  return [KILO_FREE_REF, `${FREE_ID}:${FREE_ROUTER}`, newBotErgoRef(userId), cloudflare].filter((next): next is string => !!next && freeModelFamily(next, userId) !== family && modelAvailable(next, userId));
 }
 
 const cooldowns = new Map<string, number>();

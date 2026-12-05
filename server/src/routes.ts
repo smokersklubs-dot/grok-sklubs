@@ -21,6 +21,7 @@ import { registerResearch } from "./researchroutes.js";
 import { cleanModelList, laneKey, TeamFullError } from "./store.js"; import { IMPORTED_BOT_AUTONOMY, NEW_BOT_AUTONOMY, newBotAutonomy } from "./botdefaults.js";
 import { localTools } from "./localtools.js";
 import { RELIABILITY_LIMITS, SKILL_EXTRA_KEYS, type RowBody, type SkillExtras } from "./shared.js";
+import { CLOUDFLARE_FREE_MODEL, CLOUDFLARE_FREE_PRESET, CLOUDFLARE_WORKERS_URL } from "./cloudflare-config.js";
 import { ask, compactIfNeeded, consolidate, memoryStatus } from "./agent/memory.js";
 import { telegram } from "./telegram.js";
 import { EngineRestartRefused, engineLogin, engineLogout, engineModelsFor, engineRuntime, engineStatus, restartEngine } from "./agent/engine.js";
@@ -572,12 +573,22 @@ async function publicProviderUrl(base: string | undefined) {
   if (!base) return;
   try { await assertPublicUrl(base); } catch (err) { if (err instanceof BlockedAddressError) fail(400, "That address is on a private or local network, which this server does not reach."); }
 }
+function cloudflareFreeFlag(value: unknown, baseUrl: string, models: ReturnType<typeof cleanModels>): boolean | undefined {
+  if (value === undefined) return;
+  if (typeof value !== "boolean") return fail(400, "cloudflareFree must be true or false.");
+  if (value && (!CLOUDFLARE_WORKERS_URL.test(baseUrl) || !models.some((m) => m.id === CLOUDFLARE_FREE_MODEL))) {
+    fail(400, "The free relay requires a Cloudflare Workers AI account URL and the GLM 4.7 Flash model.");
+  }
+  return value;
+}
 api.get("/api-providers", (c) => c.json({ providers: apiProviders.list(c.get("user").id), presets: visiblePresets() }));
 api.post("/api-providers", async (c) => {
   const user = c.get("user");
   const b = await body(c);
-  const preset = typeof b.preset === "string" && Object.hasOwn(PRESETS, b.preset) ? b.preset : "";
   const f = providerFields(b, false);
+  const free = cloudflareFreeFlag(b.cloudflareFree, f.baseUrl!, f.models!);
+  const requested = typeof b.preset === "string" && Object.hasOwn(PRESETS, b.preset) ? b.preset : "";
+  const preset = free ? CLOUDFLARE_FREE_PRESET : requested === CLOUDFLARE_FREE_PRESET ? "" : requested;
   await publicProviderUrl(f.baseUrl); await refuseCreditless(c, f.baseUrl, providerKey(b.key), preset); // L150 a key with no credit is refused (modelplusroutes.ts)
   try {
     const p = apiProviders.create(user.id, { name: f.name!, baseUrl: f.baseUrl!, key: providerKey(b.key) ?? null, models: f.models!, preset, images: f.images ?? (preset ? PRESETS[preset].images : true) });
@@ -589,8 +600,12 @@ api.patch("/api-providers/:id", async (c) => {
   const user = c.get("user");
   const b = await body(c);
   const f = providerFields(b, true);
-  await publicProviderUrl(f.baseUrl); if (providerKey(b.key)) { const cur = apiProviders.get(user.id, c.req.param("id")); if (cur) await refuseCreditless(c, f.baseUrl ?? cur.baseUrl, providerKey(b.key), cur.preset ?? undefined); } // L150
-  const p = apiProviders.update(user.id, c.req.param("id"), { ...f, key: providerKey(b.key) }) ?? fail(404, "That provider does not exist.");
+  const id = c.req.param("id");
+  const cur = apiProviders.get(user.id, id) ?? fail(404, "That provider does not exist.");
+  const cloudflareFree = cloudflareFreeFlag(b.cloudflareFree, f.baseUrl ?? cur.baseUrl, f.models ?? cur.models);
+  const key = providerKey(b.key);
+  await publicProviderUrl(f.baseUrl); if (key) await refuseCreditless(c, f.baseUrl ?? cur.baseUrl, key, cur.preset ?? undefined); // L150
+  const p = apiProviders.update(user.id, id, { ...f, key, cloudflareFree }) ?? fail(404, "That provider does not exist.");
   audit(user.id, "apps", `Model provider changed: ${p.name}`);
   return c.json({ provider: p });
 });

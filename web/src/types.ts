@@ -1,5 +1,6 @@
 /** Wire types shared with the server (type-only, plus the avatar and tool-group constant lists). */
 export type * from "../../server/src/shared";
+export { CLOUDFLARE_FREE_MODEL, CLOUDFLARE_FREE_PRESET, CLOUDFLARE_WORKERS_URL } from "../../server/src/cloudflare-config";
 /** « Bibliothèque de compétences »: the bundled skills and the GitHub import. */
 export type * from "../../server/src/skillstypes";
 /** « Équipe Sklubot (.md) »: a whole team in one Markdown file (import with review, share). */
