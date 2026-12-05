@@ -12,7 +12,7 @@ Le notebook Kaggle installe Ollama, télécharge un modèle et expose **un proxy
 ## Démarrage
 
 1. Crée un notebook Kaggle, active **T4 x2** et **Internet**, sous réserve des options proposées à ton compte.
-2. Exécute le notebook `Kaggle_Ollama_API_protegee.ipynb` fourni avec l'intégration. Il crée un token aléatoire et un proxy limité aux endpoints OpenAI. Il ne faut **jamais** exposer directement le port Ollama 11434 sur Internet.
+2. Exécute le notebook [`notebooks/SKLUBOT_Kaggle_Ollama.ipynb`](../notebooks/SKLUBOT_Kaggle_Ollama.ipynb). Il crée un token aléatoire et un proxy limité aux endpoints OpenAI. Il ne faut **jamais** exposer directement le port Ollama 11434 sur Internet.
 3. Commence avec `qwen3:14b` pour valider la connexion, puis teste un modèle 27B adapté à la mémoire disponible si souhaité.
 4. Le notebook affiche trois informations :
    - **API Base URL** — par exemple `https://abc-def.trycloudflare.com/v1`
