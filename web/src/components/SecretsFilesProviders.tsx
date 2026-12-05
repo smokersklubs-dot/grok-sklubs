@@ -5,7 +5,7 @@ import { api, enc, errText } from "../api";
 import { tn, useT } from "../i18n";
 import { fileSize } from "../lib/format";
 import { useStore } from "../store";
-import { CLOUDFLARE_FREE_MODEL, CLOUDFLARE_FREE_PRESET, CLOUDFLARE_WORKERS_URL, type ApiProvider, type ApiProviderModel, type Card, type FileChange } from "../types";
+import { CLOUDFLARE_FREE_MODEL, CLOUDFLARE_FREE_PRESET, CLOUDFLARE_WORKERS_URL, isNvidiaFreeConnection, NVIDIA_BUILD_URL, NVIDIA_FREE_PRESET, type ApiProvider, type ApiProviderModel, type Card, type FileChange } from "../types";
 import { OpenRouterCard } from "./AiAccounts";
 import { Icon } from "./Icon";
 import { ErrorNote, IconButton, Loading } from "./ui";
@@ -177,7 +177,7 @@ export function FilesCardView({ card, botId, seq }: { card: FilesCard; botId: st
 
 /* ---------- Settings → Models: the user's own API providers (DeepSeek preset) ---------- */
 
-interface Draft { id: string | null; name: string; baseUrl: string; key: string; hasKey: boolean; models: ApiProviderModel[]; images: boolean; preset: string; cloudflareFree?: boolean }
+interface Draft { id: string | null; name: string; baseUrl: string; key: string; hasKey: boolean; models: ApiProviderModel[]; images: boolean; preset: string; cloudflareFree?: boolean; nvidiaFree?: boolean }
 
 const blankModel = (id = ""): ApiProviderModel => ({ id, contextWindow: null, input: null, output: null, cached: null });
 const num = (v: string): number | null => (v.trim() === "" || !Number.isFinite(Number(v)) ? null : Number(v));
@@ -193,6 +193,9 @@ function ProviderForm({ start, preset, onDone, onCancel }: { start: Draft; prese
   const keyBody = () => (d.key.trim() ? { key: d.key.trim() } : {});
   const cloudflareReady = CLOUDFLARE_WORKERS_URL.test(d.baseUrl.trim().replace(/\/+$/, "")) && d.models.some((m) => m.id === CLOUDFLARE_FREE_MODEL);
   const cloudflare = d.preset === CLOUDFLARE_FREE_PRESET || cloudflareReady;
+  const base = d.baseUrl.trim().replace(/\/+$/, "");
+  const nvidiaReady = isNvidiaFreeConnection(base, d.models) && (!!d.key.trim() || d.hasKey);
+  const nvidia = d.preset === NVIDIA_FREE_PRESET || base === NVIDIA_BUILD_URL;
   const run = async (what: string, fn: () => Promise<void>) => {
     setBusy(what); setError(null);
     try { await fn(); } catch (e) { setError(errText(e)); } finally { setBusy(null); }
@@ -210,7 +213,7 @@ function ProviderForm({ start, preset, onDone, onCancel }: { start: Draft; prese
     setCheck({ ok: true, text: t("providers.listed", { n: r.models.length }) });
   });
   const save = () => run("save", async () => {
-    const payload = { name: d.name, baseUrl: d.baseUrl, models: d.models.filter((m) => m.id.trim()), images: d.images, cloudflareFree: cloudflareReady && !!d.cloudflareFree, ...keyBody(), ...(d.id ? {} : { preset: d.preset || undefined }) };
+    const payload = { name: d.name, baseUrl: d.baseUrl, models: d.models.filter((m) => m.id.trim()), images: d.images, cloudflareFree: cloudflareReady && !!d.cloudflareFree, nvidiaFree: nvidiaReady && !!d.nvidiaFree, ...keyBody(), ...(d.id ? {} : { preset: d.preset || undefined }) };
     if (d.id) await api("PATCH", `/api-providers/${enc(d.id)}`, payload); else await api("POST", "/api-providers", payload);
     onDone();
   });
@@ -223,7 +226,7 @@ function ProviderForm({ start, preset, onDone, onCancel }: { start: Draft; prese
         </label>
         <label className="field">
           <span className="field-label">{t("providers.baseUrl")}</span>
-          <input className="input" value={d.baseUrl} onChange={(e) => set({ baseUrl: e.target.value, cloudflareFree: false })} placeholder="https://api.example.com/v1" spellCheck={false} autoCapitalize="off" required />
+          <input className="input" value={d.baseUrl} onChange={(e) => set({ baseUrl: e.target.value, cloudflareFree: false, nvidiaFree: false })} placeholder="https://api.example.com/v1" spellCheck={false} autoCapitalize="off" required />
           {d.preset === CLOUDFLARE_FREE_PRESET && !cloudflareReady && <span className="field-hint">{t("providers.cloudflareAccount")}</span>}
         </label>
       </div>
@@ -264,6 +267,10 @@ function ProviderForm({ start, preset, onDone, onCancel }: { start: Draft; prese
       {cloudflare && <label className="check-row">
         <input type="checkbox" checked={cloudflareReady && !!d.cloudflareFree} disabled={!cloudflareReady} onChange={(e) => set({ cloudflareFree: e.target.checked })} />
         <span>{t("providers.cloudflareFree")}</span>
+      </label>}
+      {nvidia && <label className="check-row">
+        <input type="checkbox" checked={nvidiaReady && !!d.nvidiaFree} disabled={!nvidiaReady} onChange={(e) => set({ nvidiaFree: e.target.checked })} />
+        <span>{t("providers.nvidiaFree")}</span>
       </label>}
       <label className="check-row">
         <input type="checkbox" checked={d.images} onChange={(e) => set({ images: e.target.checked })} />
@@ -312,7 +319,7 @@ export function ApiProvidersSection({ onChanged }: { onChanged: () => void }) {
                 <span className="list-row-title">{p.name}</span>
                 <span className="list-row-sub">{p.baseUrl} · {p.models.map((m) => m.id).join(", ") || t("providers.noModels")}{p.hasKey ? "" : ` · ${t("providers.noKey")}`}</span>
               </span>
-              <button type="button" className="btn btn-small btn-ghost" onClick={() => (p.preset === "openrouter" ? setOrOpen(true) : setEditing({ id: p.id, name: p.name, baseUrl: p.baseUrl, key: "", hasKey: p.hasKey, models: p.models, images: p.images, preset: p.preset ?? "", cloudflareFree: p.preset === CLOUDFLARE_FREE_PRESET }))}>{t("providers.edit")}</button>
+              <button type="button" className="btn btn-small btn-ghost" onClick={() => (p.preset === "openrouter" ? setOrOpen(true) : setEditing({ id: p.id, name: p.name, baseUrl: p.baseUrl, key: "", hasKey: p.hasKey, models: p.models, images: p.images, preset: p.preset ?? "", cloudflareFree: p.preset === CLOUDFLARE_FREE_PRESET, nvidiaFree: p.preset === NVIDIA_FREE_PRESET }))}>{t("providers.edit")}</button>
               <button type="button" className={`btn btn-small ${confirmDel === p.id ? "btn-danger" : "btn-ghost"}`} onClick={() => void remove(p)}>{t(confirmDel === p.id ? "common.confirmDelete" : "common.delete")}</button>
             </li>
           ))}

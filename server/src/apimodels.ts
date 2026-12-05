@@ -7,6 +7,7 @@ import { setUserProviderSource, type LlmProvider } from "./llm/index.js";
 import { freeLlmProviderFor } from "./freellmapi.js";
 import { assertPublicUrl, fetchProblem, guardedFetch } from "./net.js";
 import { CLOUDFLARE_FREE_MODEL, CLOUDFLARE_FREE_PRESET, CLOUDFLARE_WORKERS_URL } from "./cloudflare-config.js";
+import { isNvidiaFreeConnection, NVIDIA_FREE_PRESET } from "./nvidia-build-config.js";
 import type { ApiProvider, ApiProviderModel } from "./shared.js";
 import { now } from "./store.js";
 import { setPriceSource } from "./usage.js";
@@ -169,13 +170,15 @@ export const apiProviders = {
     return apiProviders.get(userId, id)!;
   },
   /** `key`: a new key (sealed), `null` removes it, undefined keeps the saved one. */
-  update(userId: string, id: string, f: Partial<{ name: string; baseUrl: string; key: string | null; models: ApiProviderModel[]; images: boolean; cloudflareFree: boolean }>): ApiProvider | null {
+  update(userId: string, id: string, f: Partial<{ name: string; baseUrl: string; key: string | null; models: ApiProviderModel[]; images: boolean; cloudflareFree: boolean; nvidiaFree: boolean }>): ApiProvider | null {
     const cur = rowOf(userId, id);
     if (!cur) return null;
     // A new address never inherits the old key: the key was given for the old address.
     const moved = f.baseUrl !== undefined && f.baseUrl !== cur.base_url;
     const keyEnc = f.key === undefined ? (moved ? null : cur.key_enc) : f.key === null ? null : seal(f.key);
-    const preset = f.cloudflareFree ? CLOUDFLARE_FREE_PRESET
+    const keepNvidia = keyEnc && isNvidiaFreeConnection(f.baseUrl ?? cur.base_url, f.models ?? cleanModels(safe(cur.models)));
+    const preset = f.cloudflareFree ? CLOUDFLARE_FREE_PRESET : f.nvidiaFree ? NVIDIA_FREE_PRESET
+      : cur.preset === NVIDIA_FREE_PRESET && (!keepNvidia || f.nvidiaFree === false) ? ""
       : cur.preset === CLOUDFLARE_FREE_PRESET && (moved || f.cloudflareFree === false) ? "" : cur.preset;
     if (moved) providerKeys.forget(userId, id); // L82: the extra keys were given for the old address too
     q.run("UPDATE user_providers SET name = ?, base_url = ?, key_enc = ?, models = ?, images = ?, preset = ?, updated_at = ? WHERE id = ? AND user_id = ?",

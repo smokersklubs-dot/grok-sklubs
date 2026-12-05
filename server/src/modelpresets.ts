@@ -1,18 +1,19 @@
 import type { ApiProviderModel } from "./shared.js";
+import { NVIDIA_BUILD_URL, NVIDIA_FREE_MODELS, NVIDIA_FREE_PRESET } from "./nvidia-build-config.js";
 
 /**
  * Magpie audit item 2 (docs/audits/AUDIT-MAGPIE.md line 1): ready-made model providers with an API key and an
  * OpenAI-compatible chat endpoint. The customer picks one, follows « Créer une clé », pastes the key, presses « Tester »
  * and « Lire la liste » (the provider's own model list, GET {base}/models, when it has one).
  *
- * Every address and link below was read on the vendor's OFFICIAL documentation on 2026-11-30 (page cited per entry).
- * No model id and no price is written here: they come from the provider's own list, and a model without a price counts
+ * Every address and link below was checked against official vendor documentation (page and date cited per entry).
+ * Models usually come from the provider's own list. A model without a price counts
  * at the cautious estimate (usage.ts UNKNOWN_ESTIMATE) until a price is typed. Consumer-subscription logins are not
  * offered (audit § 2, « NON REPRIS »). Providers that were looked at and left out, and why:
  *  - Alibaba Model Studio (DashScope): its OpenAI-compatible address carries a per-customer workspace id
  *    (https://www.alibabacloud.com/help/en/model-studio/compatibility-of-openai-with-dashscope) — no single preset address.
- *  - NVIDIA API catalog, Perplexity: the pages read did not give both an OpenAI-compatible base address and the page where
- *    a key is created (https://docs.api.nvidia.com/nim/reference/llm-apis, https://docs.perplexity.ai/guides/chat-completions-guide).
+ *  - Perplexity: the pages read did not give both an OpenAI-compatible base address and the page where a key is created
+ *    (https://docs.perplexity.ai/guides/chat-completions-guide).
  */
 export interface ModelPreset {
   preset: string;
@@ -36,6 +37,12 @@ export interface ModelPreset {
 const CHECKED = "2026-11-30";
 
 export const MODEL_PRESETS: ModelPreset[] = [
+  {
+    preset: NVIDIA_FREE_PRESET, name: "NVIDIA Build", baseUrl: NVIDIA_BUILD_URL, images: false,
+    keysUrl: "https://build.nvidia.com/settings/api-keys", source: "https://docs.api.nvidia.com/nim/reference/llm-apis",
+    checkedOn: "2026-12-05", listsModels: true,
+    models: NVIDIA_FREE_MODELS.map((id) => ({ id, contextWindow: 1_000_000, input: null, output: null, cached: null })),
+  },
   {
     // https://developers.openai.com/api/docs/quickstart — "Create an API Key" → https://platform.openai.com/api-keys; requests
     // to https://api.openai.com/v1/…; GET /v1/models lists the models (https://developers.openai.com/api/reference/resources/models/methods/list).
