@@ -128,7 +128,7 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
         <>
           {!small && (
             <Layer className="chr-floor">
-              <Layer box={[15, 90, 70, 12]} draw><ellipse cx="50" cy="96" rx="33" ry="3.6" fill="#000" opacity="0.16" /></Layer>
+              <Layer box={[10, 90, 80, 12]} draw><ellipse cx="50" cy="96" rx="38" ry="4.6" fill="#000" opacity="0.07" /><ellipse cx="50" cy="96" rx="27" ry="2.8" fill="#000" opacity="0.16" /></Layer>
             </Layer>
           )}
           <Stack refs={stack}>
@@ -140,9 +140,20 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
                   <stop offset="0.45" stopColor="#fff" stopOpacity="0.1" />
                   <stop offset="1" stopColor="#fff" stopOpacity="0" />
                 </radialGradient>
+                {/* Shade in a deep tone of the body itself (not grey), so colours stay rich at the edges. */}
                 <radialGradient id={`${uid}d`} cx="44" cy="40" r="62" gradientUnits="userSpaceOnUse">
-                  <stop offset="0.55" stopColor="#000" stopOpacity="0" />
-                  <stop offset="1" stopColor="#000" stopOpacity="0.3" />
+                  <stop offset="0.5" style={{ stopColor: "var(--chr-deep)" }} stopOpacity="0" />
+                  <stop offset="1" style={{ stopColor: "var(--chr-deep)" }} stopOpacity="0.62" />
+                </radialGradient>
+                {/* Bounce light from the floor, bottom right: the body reads round, not flat. */}
+                <radialGradient id={`${uid}b`} cx="72" cy="96" r="34" gradientUnits="userSpaceOnUse">
+                  <stop offset="0" stopColor="#fff4e8" stopOpacity="0.26" />
+                  <stop offset="1" stopColor="#fff4e8" stopOpacity="0" />
+                </radialGradient>
+                {/* A small soft specular glint under the key light. */}
+                <radialGradient id={`${uid}s`} cx="0.5" cy="0.5" r="0.5">
+                  <stop offset="0" stopColor="#fff" stopOpacity="0.55" />
+                  <stop offset="1" stopColor="#fff" stopOpacity="0" />
                 </radialGradient>
                 {!small && (
                   <filter id={`${uid}g`} x="0" y="0" width="100%" height="100%">
@@ -213,12 +224,15 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
   );
 }
 
-/** The clay material over the body: shade, key light and (large avatars) a fine grain, inside the silhouette. */
+/** The clay material over the body: a shade in the body's own deep tone, a bounce light from the floor, the key light,
+ * and (large avatars) a soft glint and a fine grain, inside the silhouette. */
 function Shading({ uid, small }: { uid: string; small: boolean }) {
   return (
     <g mask={`url(#${uid}m)`}>
       <rect x="-5" y="-5" width="110" height="110" fill={`url(#${uid}d)`} />
+      <rect x="-5" y="-5" width="110" height="110" fill={`url(#${uid}b)`} />
       <rect x="-5" y="-5" width="110" height="110" fill={`url(#${uid}h)`} />
+      {!small && <ellipse cx="31" cy="21" rx="10" ry="5.5" transform="rotate(-28 31 21)" fill={`url(#${uid}s)`} />}
       {!small && <rect x="-5" y="-5" width="110" height="110" filter={`url(#${uid}g)`} />}
     </g>
   );
