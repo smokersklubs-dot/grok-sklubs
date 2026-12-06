@@ -125,7 +125,7 @@ async function encode(
       if (/VIDEO_TOO_LARGE/.test(rendered.stderr))
         throw Error(message(locale, "The MP4 exceeds 1 GB. Shorten the timeline."));
       if (/HYPERFRAMES_UNAVAILABLE/.test(rendered.stderr))
-        throw Error(message(locale, "HyperFrames is unavailable on the bot desktop. Restart its desktop and retry."));
+        throw Error(message(locale, "The animated strip of the video could not be prepared. Restart the bot's computer, then create the video again."));
       if (/STUDIO_STORAGE_FULL|ENOSPC/.test(rendered.stderr))
         throw Error(message(locale, "The server needs more storage to save the MP4."));
       const long = /VOICE_TOO_LONG:(\d+)/.exec(rendered.stderr);

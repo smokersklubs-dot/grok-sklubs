@@ -1702,6 +1702,7 @@ export const zh: Record<string, string> = {
   "This export changes nothing in Sklubot. To correct a note: edit it in the app (bot settings → Memory), or paste the corrected text into Memory → Import, which shows you every line before adding it.": "这次导出不会改动 Sklubot 里的任何内容。要修改笔记：在应用里编辑（机器人设置 → 记忆），或把改好的文字粘贴到“记忆 → 导入”，它会在添加前逐行给你看。",
   "The MP4 exceeds 1 GB. Shorten the timeline.": "MP4 超过 1 GB。请缩短剪辑。",
   "The server needs more storage to save the MP4.": "服务器空间不足，无法保存 MP4。",
+  "The animated strip of the video could not be prepared. Restart the bot's computer, then create the video again.": "视频的动画条未能准备好。请重启机器人的电脑，然后重新生成视频。",
   "Give shot {n} more time for its narration.": "请延长镜头 {n}，让旁白有时间读完。",
   "MP4 rendering requires a Linux bot desktop.": "生成 MP4 需要机器人的 Linux 桌面。",
   "Timeline not found.": "找不到剪辑。",

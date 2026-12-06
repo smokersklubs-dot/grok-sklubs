@@ -1702,6 +1702,7 @@ export const es: Record<string, string> = {
   "This export changes nothing in Sklubot. To correct a note: edit it in the app (bot settings → Memory), or paste the corrected text into Memory → Import, which shows you every line before adding it.": "Esta exportación no cambia nada en Sklubot. Para corregir una nota: edítala en la app (Ajustes del bot → Memoria), o pega el texto corregido en Memoria → Importar, que te muestra cada línea antes de añadirla.",
   "The MP4 exceeds 1 GB. Shorten the timeline.": "El MP4 supera 1 GB. Acorta el montaje.",
   "The server needs more storage to save the MP4.": "Al servidor le falta espacio para guardar el MP4.",
+  "The animated strip of the video could not be prepared. Restart the bot's computer, then create the video again.": "No se pudo preparar la franja animada del vídeo. Reinicia el ordenador del bot y vuelve a crear el vídeo.",
   "Give shot {n} more time for its narration.": "Alarga el plano {n} para dar tiempo a la voz a leerlo.",
   "MP4 rendering requires a Linux bot desktop.": "El renderizado MP4 necesita el escritorio Linux del bot.",
   "Timeline not found.": "Montaje no encontrado.",
