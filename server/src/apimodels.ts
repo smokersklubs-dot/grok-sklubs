@@ -214,12 +214,16 @@ setUserProviderSource((userId) => {
 });
 setPriceSource((userId, model) => apiProviders.priceOf(userId, model));
 
-/** The key to try: the one typed now, else the saved one. Never returned anywhere. */
-function keyFor(userId: string, id: string | null, typed: string | null): string | null {
-  if (typed) return typed;
-  if (!id) return null;
+/** Read the primary key server-side for a provider owned by this user. */
+export function savedProviderKey(userId: string, id: string): string | null {
   const r = rowOf(userId, id);
   return r?.key_enc ? unseal(r.key_enc) : null;
+}
+
+/** The key to try: the one typed now, else the saved one. Never returned to the client. */
+function keyFor(userId: string, id: string | null, typed: string | null): string | null {
+  if (typed) return typed;
+  return id ? savedProviderKey(userId, id) : null;
 }
 
 const short = (s: string) => s.replace(/\s+/g, " ").trim().slice(0, 200);

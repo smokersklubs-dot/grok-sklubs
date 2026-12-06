@@ -70,14 +70,20 @@ test("new bots choose their owner's Ergo connection without changing existing or
   const fixture = new Hono<{ Variables: { user: UserRecord } }>();
   fixture.use("*", async (c, next) => { c.set("user", users.byId(memberId)!); await next(); });
   let status = 401;
+  let upstreamKey: string | null = null;
+  const reset = Date.UTC(2026, 11, 7);
+  let plan = "free";
   registerCoarenaRoutes(fixture, async (url, init) => {
     assert.equal(url, "https://coarena.ai/api/v1/limits");
-    assert.match(new Headers(init?.headers).get("authorization")!, /^Bearer coa_fake_/);
-    return new Response(null, { status });
+    upstreamKey = new Headers(init?.headers).get("authorization");
+    assert.match(upstreamKey!, /^Bearer coa_fake_/);
+    return Response.json({ data: { plan, usd_per_day: 1, today: { left_usd: 0.603093, resets_at: reset }, requests_per_minute_key: 10, private: "excluded" } }, { status });
   });
   const connect = (key: string) => fixture.request("/coarena", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ key }) });
   assert.equal((await connect("coa_fake_rejected123")).status, 400);
   assert.equal(apiProviders.list(memberId).length, 1);
+  assert.deepEqual(await (await fixture.request("/coarena/quota")).json(), { quota: null });
+  assert.equal(upstreamKey, "Bearer coa_fake_rejected123");
   status = 200;
   const saved = await connect("coa_fake_accept12345");
   const connected = await saved.json() as { ref: string };
@@ -90,4 +96,12 @@ test("new bots choose their owner's Ergo connection without changing existing or
   assert.equal((await connect("coa_fake_replace1234")).status, 200);
   assert.equal(apiProviders.list(memberId).length, 2);
   assert.equal((await me("GET", "/models")).data.newBotDefaultRef, "monservice:ergo-1-0");
+  const quota = await fixture.request("/coarena/quota");
+  assert.equal(quota.headers.get("cache-control"), "no-store");
+  assert.deepEqual(await quota.json(), { quota: { requestsPerMinute: 10, free: { dailyUsd: 1, leftUsd: 0.603093, resetsAt: reset } } });
+  assert.equal(upstreamKey, "Bearer coa_fake_replace1234");
+  plan = "credits";
+  assert.deepEqual(await (await fixture.request("/coarena/quota")).json(), { quota: { requestsPerMinute: 10, free: null } });
+  status = 503;
+  assert.deepEqual(await (await fixture.request("/coarena/quota")).json(), { quota: null });
 });
