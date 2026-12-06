@@ -151,7 +151,7 @@ export default function DownloadPage() {
                   <a className={mine || (data === undefined && myLabel) ? "btn lp-cta-alt" : "btn btn-primary lp-cta-main"} href="/?auth=login"><Icon name="globe" size={16} />{t("lp.dl.online")}</a>
                 </div>
                 {mine && <p className="dlp-meta">{mine.name} · {mine.version ? t("lp.dl.meta", { v: mine.version, mb: mbOf(mine.size) }) : t("lp.dl.size", { mb: mbOf(mine.size) })}</p>}
-                {!mine && data !== undefined && os && <p className="dlp-meta">{t("dl.noFile", { os: osName })}</p>}
+                {!mine && data !== undefined && os && <p className="dlp-meta">{t(os === "ios" ? "dl.ios.hint" : "dl.noFile", { os: osName })}</p>}
                 {mine && <p className="dlp-meta">{t("dl.onlineHint")}</p>}
               </div>
               )
