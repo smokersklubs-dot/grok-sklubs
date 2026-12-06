@@ -23,7 +23,9 @@ import { bots, pages, type BotRecord, type UserRecord } from "./store.js";
 import { piperTts } from "./voice/piper.js";
 import type { BuiltinTool } from "./agent/tools.js";
 import { storyFor, type StudioStory } from "./videostudio.js";
-import { playable } from "./studioclips.js";
+import { clipLength, playable } from "./studioclips.js";
+import { platformSpecs } from "./studioplatforms.js";
+import { duckBreakpoints, speechSpans } from "./studioducking.js";
 import type { Hono } from "hono";
 
 const namePattern = /^artifact-video-[a-f0-9-]{36}$/;
@@ -82,17 +84,21 @@ async function encode(
     voices.push(wav.toString("base64"));
   }
   const javascript = studioCanvasSource();
+  const seconds = Math.max(story.scenes.reduce((sum, shot) => sum + shot.seconds, 0),
+    ...(story.clips ?? []).map(c => c.start + clipLength(c)));
   const input = JSON.stringify({
     bot: bot.id,
     story,
     voices,
     javascript,
     ...(story.motion ? { motionHtml: timelineComposition(story.motion, story.aspect) } : {}),
+    // Export preset (size, bitrate, loudness) and the music ducking curve: the same tables and maths as the preview.
+    ...(story.platform ? { platform: platformSpecs[story.platform] } : {}),
+    ...(story.ducking?.tracks.length ? { ducking: { tracks: story.ducking.tracks,
+      points: duckBreakpoints(speechSpans(story, story.ducking.tracks), story.ducking.db, seconds) } } : {}),
     "frames.py": template("frames.py"),
     "video_project.py": template("video_project.py"),
   });
-  const seconds = Math.max(story.scenes.reduce((sum, shot) => sum + shot.seconds, 0),
-    ...(story.clips ?? []).map(c => c.start + (c.outPoint - c.inPoint)));
   await mkdir(staging, {recursive:true, mode:0o700});
   const staged = path.join(staging, randomUUID());
   const file = await open(staged, "wx+", 0o600);
@@ -103,7 +109,7 @@ async function encode(
       bot.userId,
       workspaceOf(bot.id),
       ["python3", "-I", "-B", "-c", template("render.py")],
-      Math.max(900, Math.ceil(seconds * 15)),
+      Math.max(900, Math.ceil(seconds * (story.platform ? 30 : 15))),
       { input, binary: true, maxBytes: MAX_UPLOAD_BYTES, output: async chunk => {
         if (untilDiskCheck < chunk.length) {
           const disk = await statfs(staging);
