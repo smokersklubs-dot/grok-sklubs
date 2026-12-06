@@ -19,6 +19,7 @@ import { applyLook, compositeTransition, drawCamera, drawKineticTitle, ease, exi
 import type { StudioCaptionStyle, StudioMix } from "../../../server/src/studioproductionsettings";
 
 import type { RoughReview } from "../../../server/src/studioroughcut";
+import type { StudioPlan } from "../../../server/src/studioplan";
 
 export type Style = "editorial" | "draw" | "diagram" | "type" | "capture";
 export interface SpeechTake { speaker: string; text: string; voice: string; path: string }
@@ -57,6 +58,8 @@ export interface Story {
   brand?: StudioBrand;
   /** Looks on the whole film. */
   effects?: StudioEffect[];
+  /** The plan a draft was built from, with its storyboard review (server/src/studioplan.ts). */
+  plan?: StudioPlan;
   title: string;
   scenes: Scene[];
   aspect: "wide" | "vertical" | "square";
@@ -236,6 +239,12 @@ export function drawFrame(canvas: HTMLCanvasElement, story: Story, assets: Map<s
     target.save();
     if (!own) target.globalAlpha = pose.opacity;
     const zoom = c.zoom ? zoomAt(c.zoom, at) : null;
+    if (c.shape === "circle") {
+      // A round layer: the largest circle in its rectangle (the picture keeps its size and is cut around).
+      target.beginPath();
+      target.arc(dx + dw / 2, dy + dh / 2, Math.min(dw, dh) / 2, 0, Math.PI * 2);
+      target.clip();
+    }
     if (zoom && zoom.scale > 1.0001) {
       // A punch-in stays inside the layer's own rectangle and keeps its centre point where it was.
       const vx = Math.max(0, dx), vy = Math.max(0, dy);

@@ -14,6 +14,8 @@ export interface StudioClip {
   opacity?: number;
   volume?: number;
   fit?: "contain" | "cover";
+  /** A round picture layer (a presenter in a corner): the largest circle in the layer's rectangle. */
+  shape?: "circle";
   /** Switched off on the timeline: kept in the montage but neither seen nor heard (preview and export). */
   off?: true;
   /** Animation steps of a picture layer, at source times (seconds of the file): the editor glides between them. */
@@ -73,6 +75,7 @@ export function validClips(input: unknown): input is StudioClip[] | undefined {
         !between(c.scale ?? 0.5, 0.02, 1) || !between(c.opacity ?? 1, 0, 1) ||
         !between(c.volume ?? 1, 0, 1) ||
         (c.fit !== undefined && (c.kind !== "visual" || !["contain", "cover"].includes(c.fit))) ||
+        (c.shape !== undefined && (c.kind !== "visual" || c.shape !== "circle")) ||
         (c.off !== undefined && c.off !== true) || !validKeys(c) || !validZoom(c) || !validClean(c)) return false;
     ids.add(c.id);
   }

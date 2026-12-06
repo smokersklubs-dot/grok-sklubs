@@ -31,6 +31,7 @@ import { StudioKeyframes } from "./StudioKeyframes";
 import { StudioWordCaptions } from "./StudioWordCaptions";
 import { StudioClipTools } from "./StudioClipTools";
 import { StudioGraphics } from "./StudioGraphics";
+import { StudioPlanBoard } from "./StudioPlanBoard";
 import { checkMontage } from "../lib/studioQuality";
 import "./StudioFeatures.css";
 import { StudioSplitter } from "./StudioSplitter";
@@ -43,8 +44,8 @@ import "./StudioWorkspace.css";
 import "./StudioRoom.css";
 import "./StudioControls.css";
 
-type Tab = "media" | "cuts" | "shot" | "text" | "layers" | "graphics" | "film";
-const tabKey = { media: "studio.panel.media", cuts: "studio.panel.cuts", shot: "studio.panel.shot", text: "studio.panel.text", layers: "studio.panel.layers", graphics: "studio.panel.graphics", film: "studio.panel.film" } as const;
+type Tab = "plan" | "media" | "cuts" | "shot" | "text" | "layers" | "graphics" | "film";
+const tabKey = { plan: "studio.panel.plan", media: "studio.panel.media", cuts: "studio.panel.cuts", shot: "studio.panel.shot", text: "studio.panel.text", layers: "studio.panel.layers", graphics: "studio.panel.graphics", film: "studio.panel.film" } as const;
 const AUDIO = ".mp3,.wav,.m4a,.aac,.ogg,.flac,.opus", PICTURES = ".png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.mov";
 const stored = (key: string, fallback: boolean) => { try { const v = localStorage.getItem(key); return v === null ? fallback : v === "1"; } catch { return fallback; } };
 const keep = (key: string, on: boolean) => { try { localStorage.setItem(key, on ? "1" : "0"); } catch { /* private mode */ } };
@@ -119,6 +120,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
           throw Error(tr("studio.invalidProject"));
         if (!active) return;
         loaded.current = true; setStory(s);
+        if (s.plan && !previous) setTab("plan"); // a draft made from a plan opens on its storyboard
         // Another version arrived (the bot edited the montage): « Annuler » brings back the one that was on screen.
         if (previous && JSON.stringify(previous) !== JSON.stringify(s)) setHistory(record(emptyHistory(), previous));
         setTime(t => Math.min(duration(s), t));
@@ -350,6 +352,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
     }} />;
   const side = layout === "wide", phone = layout === "phone";
   const tabs: Tab[] = [...(side ? [] : ["media" as const]), ...(rough && !side ? ["cuts" as const] : []), "shot", "text", "layers", "graphics", "film"];
+  if (model.plan) tabs.unshift("plan");
   const shownTab: Tab = phone ? sheet ?? "shot" : tabs.includes(tab) ? tab : "shot";
   const pane = <div className="studio-pane" role={phone ? undefined : "tabpanel"} id={"studio-pane-" + shownTab} aria-labelledby={phone ? undefined : "studio-tab-" + shownTab}>
     {shownTab === "media" && bin}
@@ -391,6 +394,11 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
       {current?.kind === "clip" && <StudioKeyframes story={model} id={current.id} time={time} editable={editable && !busy}
         onChange={(next, tag) => update(next, tag)} onSeek={previewAt} />}
     </div>}
+    {shownTab === "plan" && model.plan && <StudioPlanBoard bot={bot} name={name} story={model} version={baseVersion} dirty={dirty || busy}
+      editable={editable} thread={thread} onSeek={previewAt} onApplied={(next, v) => {
+        // A board action is saved by the server as a new version: show it as the saved montage.
+        ownSaves.current.add(v); setSavedVersion(v); setBaseVersion(v); setStory(next); setDirty(false); onSaved?.();
+      }} />}
     {shownTab === "graphics" && <StudioGraphics story={model} time={time} editable={editable} busy={busy}
       clipId={current?.kind === "clip" ? current.id : undefined} onChange={update} onSeek={previewAt} />}
     {shownTab === "film" && <StudioFilmPanel bot={bot} story={model} fr={fr} editable={editable} busy={busy} solo={solo} onSolo={setSolo}
@@ -456,6 +464,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
     { id: "sound", icon: "wave", label: tr("studio.add.sound"), run: () => quickAdd("sound") },
     { id: "captions", icon: "captions", label: tr("studio.phone.captions"), run: open("text") },
     { id: "graphics", icon: "sparkle", label: tr("studio.panel.graphics"), run: open("graphics") },
+    ...(model.plan ? [{ id: "plan", icon: "tasks" as const, label: tr("studio.panel.plan"), run: open("plan") }] : []),
     { id: "format", icon: "aspect", label: tr("studio.phone.format"), run: open("film") },
     ...(rough ? [{ id: "cuts", icon: "scissors" as const, label: tr(tabKey.cuts), run: open("cuts") }] : []),
   ] : [

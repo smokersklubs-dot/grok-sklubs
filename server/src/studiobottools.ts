@@ -26,7 +26,7 @@ import { latestExport, exportStatus } from "./studioqueue.js";
 const projectName = /^artifact-video-[a-f0-9-]{36}$/;
 const template = (name: string) => readFileSync(new URL("../templates/moneyprinter/" + name, import.meta.url), "utf8");
 
-function load(c: ToolContext, name: unknown, version?: unknown): { name: string; story: StudioStory; head: number } | { error: string } {
+export function load(c: ToolContext, name: unknown, version?: unknown): { name: string; story: StudioStory; head: number } | { error: string } {
   if (c.origin && c.origin !== "user" || c.bot.userId !== c.user.id) return { error: "The video project can only be changed at its owner’s request." };
   if (typeof name !== "string" || !projectName.test(name)) return { error: "Unknown video project: pass the artifact-video-… name." };
   const path = "artifacts/" + name + ".html", head = pageVersions.list(c.bot.id, path)[0];

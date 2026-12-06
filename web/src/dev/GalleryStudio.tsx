@@ -1,7 +1,7 @@
 /**
  * Dev gallery: the video editor (StudioEditor) on a sample 9:16 film using every premium preset, with pictures drawn
  * here (no bot files, no server). `section=studio`, with `long=1` (long titles), `lang=en`, `theme=dark`,
- * `tab=shot|text|layers|graphics|film` (inspector tab), `motion=1` (animated templates and looks on the film). Development only.
+ * `tab=shot|text|layers|graphics|film` (inspector tab), `motion=1` (animated templates and looks on the film), `plan=1` (a draft made from a plan, with storyboard cards). Development only.
  */
 import { wordsFromCaptions } from "../../../server/src/studiowords";
 import { useEffect, useState } from "react";
@@ -11,6 +11,7 @@ import type { FixtureOptions } from "./fixtures";
 import { buildPreset } from "../../../server/src/studiomotionpresets";
 import { newEffect } from "../../../server/src/studioeffects";
 import { safeAreaOf } from "../../../server/src/studioplatforms";
+import { makePlan, storyFromPlan } from "../../../server/src/studioplan";
 
 type Paint = (c: CanvasRenderingContext2D, w: number, h: number) => void;
 function picture(w: number, h: number, paint: Paint) {
@@ -88,6 +89,26 @@ export function motionFilm(film: Story, lang: "fr" | "en"): Story {
   return { ...film, layers, brand: { colors: ["#e8473c", "#ffd23f", "#ffffff"] }, effects: [newEffect("grain", 11), newEffect("vignette", 12)] };
 }
 
+/** A draft built from a plan (F18), with a note on one card and an earlier option on another (F11). */
+export function planFilm(lang: "fr" | "en"): Story {
+  const fr = lang === "fr";
+  const plan = makePlan({ hook: fr ? "Un été au bord de l’eau, en 20 secondes" : "A summer by the water, in 20 seconds", target: 20, presenter: "voice", music: true,
+    assumptions: [fr ? "Voix de synthèse, ton chaleureux" : "Synthetic voice, warm tone"],
+    shots: [
+      { narration: fr ? "On est partis tôt, juste avant le lever du soleil." : "We left early, just before sunrise.", visual: fr ? "Coucher de soleil sur l’eau" : "Sunset over the water", source: "user", media: "uploads/coucher.jpg" },
+      { narration: fr ? "Trois jours, deux cents kilomètres." : "Three days, two hundred kilometres.", visual: fr ? "Compteur de kilomètres" : "Kilometre counter", source: "graphic", preset: "data-counter", values: { value: 200, suffix: " km", label: fr ? "parcourus" : "travelled" } },
+      { narration: fr ? "Les falaises au matin." : "The cliffs in the morning.", visual: fr ? "Falaises en plan large" : "Wide shot of the cliffs", source: "user", media: "uploads/falaise.jpg" },
+      { narration: fr ? "Un dîner sur le port." : "Dinner at the harbour.", visual: fr ? "Port de nuit, lumières" : "Harbour at night, lights", source: "ai" },
+      { narration: fr ? "Abonne-toi pour la suite !" : "Follow for more!", visual: fr ? "Appel à s’abonner" : "Follow call", source: "graphic", preset: "cta-follow" },
+    ],
+  }, { picture: { usd: 0.25, known: false } }, fr ? "Trois jours, 200 kilomètres" : "Three days, 200 kilometres");
+  if ("error" in plan) throw Error(plan.error);
+  plan.shots[2] = { ...plan.shots[2], option: 2, options: [{ n: 1, narration: fr ? "Puis la falaise." : "Then the cliff.", visual: fr ? "Falaise" : "Cliff", source: "user", media: "uploads/falaise.jpg" }] };
+  plan.shots[3] = { ...plan.shots[3], review: { state: "revise", note: fr ? "Plutôt une photo de groupe" : "A group photo instead" } };
+  plan.shots[0] = { ...plan.shots[0], review: { state: "accepted" } };
+  return storyFromPlan(plan, { title: fr ? "Escapade d’été" : "Summer getaway", aspect: "vertical", platform: "tiktok", music: "uploads/soleil-ete.wav" }) as unknown as Story;
+}
+
 export function sampleFilm(lang: "fr" | "en", long: boolean): Story {
   const film = baseFilm(lang, long);
   // Word-by-word captions from the subtitles, one word marked as important, made for TikTok, music lowered under speech.
@@ -127,12 +148,13 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
   const [ready, setReady] = useState(false);
   const [tab] = useState(() => new URLSearchParams(location.search).get("tab")); // read before the gallery rewrites the address
   const [motion] = useState(() => new URLSearchParams(location.search).get("motion") === "1");
+  const [planned] = useState(() => new URLSearchParams(location.search).get("plan") === "1");
   useEffect(() => {
     ensureMedia();
     setMediaSource((_bot, file) => media[file] ?? "");
     const real = window.fetch;
     const plain = sampleFilm(o.lang === "en" ? "en" : "fr", o.long);
-    const film = motion ? motionFilm(plain, o.lang === "en" ? "en" : "fr") : plain;
+    const film: Story = planned ? planFilm(o.lang === "en" ? "en" : "fr") : motion ? motionFilm(plain, o.lang === "en" ? "en" : "fr") : plain;
     // The editor autosaves: the gallery answers like the server (a new version each time) and keeps what was sent,
     // so web/scripts/studio-phone.test.mjs can check the drafts.
     let version = 1;
@@ -142,6 +164,15 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
     window.fetch = (input, init) => {
       const url = String(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
       if (url.includes("/gallery-studio/studio.json")) return json(film);
+      if (url.includes("/api/bots/gallery-bot/video-studio/plan") && init?.method === "POST" && film.plan) {
+        // The storyboard actions, answered like the server (approve, review a card).
+        const body = JSON.parse(String(init.body));
+        const plan = film.plan;
+        if (body.action === "approve") film.plan = { ...plan, status: "approved", approvedAt: Date.now() };
+        if (body.action === "review") film.plan = { ...plan, shots: plan.shots.map((x, i) => i !== body.shot - 1 ? x
+          : body.state ? { ...x, review: { state: body.state, ...(body.note ? { note: body.note } : {}) } } : (({ review: _r, ...rest }) => ({ ...rest }))(x)) };
+        return json({ version: ++version, story: film });
+      }
       if (url.includes("/api/bots/gallery-bot/video-studio") && init?.method === "POST") {
         saves.push(JSON.parse(String(init.body)));
         return json({ version: ++version, token: "gallery", title: film.title, botId: "gallery-bot" });
@@ -150,7 +181,7 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
     };
     setReady(true);
     return () => { window.fetch = real; setMediaSource(null); };
-  }, [o.lang, o.long, motion]);
+  }, [o.lang, o.long, motion, planned]);
   useEffect(() => {
     if (!ready || !tab) return;
     // Optional inspector tab from the address, for screenshots: wait for the editor, then open it.

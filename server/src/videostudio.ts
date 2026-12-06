@@ -22,6 +22,7 @@ import { cleanWords, cleanWordStyle, validWords, validWordStyle, type StudioWord
 import { validDucking, type StudioDucking } from "./studioducking.js";
 import { cleanLayers, validBrand, validLayers, type StudioBrand, type StudioLayer } from "./studiolayers.js";
 import { cleanEffects, validEffects, type StudioEffect } from "./studioeffects.js";
+import { validPlan, type StudioPlan } from "./studioplan.js";
 
 interface Scene extends StudioShotPresets {
   technique?: StudioTechnique;
@@ -55,6 +56,8 @@ export interface StudioStory {
   brand?: StudioBrand;
   /** Looks on the whole film (studioeffects.ts). */
   effects?: StudioEffect[];
+  /** The plan this draft was built from, with its storyboard review (studioplan.ts); approved by the owner only. */
+  plan?: StudioPlan;
   title: string;
   aspect: string;
   scenes: Scene[];
@@ -138,6 +141,7 @@ export function storyFor(botId: string, input: any): StudioStory | null {
     !validLayers(input.layers, duration, validEffects) ||
     !validBrand(input.brand) ||
     !validEffects(input.effects) ||
+    !validPlan(input.plan, Array.isArray(input.scenes) ? input.scenes.length : 0) ||
     (input.clips ?? []).some((c: StudioClip) => c.effects !== undefined && (c.kind !== "visual" || !validEffects(c.effects)))
   )
     return null;
@@ -164,7 +168,7 @@ export function storyFor(botId: string, input: any): StudioStory | null {
     ...(input.captions ? { captions: input.captions.map(({ start, end, text }: StudioCaption) => ({ start, end, text: text.trim() })) } : {}),
     ...(input.clips?.length ? { clips: input.clips.map((c: StudioClip) => ({
       id: c.id, kind: c.kind, name: c.name.trim(), path: c.path, start: c.start, inPoint: c.inPoint, outPoint: c.outPoint,
-      ...(c.kind === "audio" ? {volume: c.volume ?? 1} : {x: c.x ?? .5, y: c.y ?? .5, scale: c.scale ?? .5, opacity: c.opacity ?? 1, ...(c.fit ? { fit: c.fit } : {}),
+      ...(c.kind === "audio" ? {volume: c.volume ?? 1} : {x: c.x ?? .5, y: c.y ?? .5, scale: c.scale ?? .5, opacity: c.opacity ?? 1, ...(c.fit ? { fit: c.fit } : {}), ...(c.shape ? { shape: c.shape } : {}),
         ...(c.keys ? { keys: c.keys.map(({ t, x, y, scale, opacity }) => ({ t, ...(x !== undefined ? { x } : {}), ...(y !== undefined ? { y } : {}),
           ...(scale !== undefined ? { scale } : {}), ...(opacity !== undefined ? { opacity } : {}) })) } : {})}),
       ...(c.off ? { off: true as const } : {}),
@@ -177,6 +181,7 @@ export function storyFor(botId: string, input: any): StudioStory | null {
     ...(input.layers ? { layers: cleanLayers(input.layers, cleanEffects) } : {}),
     ...(input.brand ? { brand: { colors: [input.brand.colors[0], input.brand.colors[1], input.brand.colors[2]] as [string, string, string] } } : {}),
     ...(input.effects ? { effects: cleanEffects(input.effects) } : {}),
+    ...(input.plan ? { plan: JSON.parse(JSON.stringify(input.plan)) as StudioPlan } : {}),
     scenes,
     aspect: input.aspect,
     audio: input.audio,
@@ -242,6 +247,12 @@ export function saveProject(name: string, story: StudioStory, ctx: Parameters<ty
     ctx,
     true,
   );
+}
+
+/** The project as stored for a page path (checked), or null. */
+export function storedStory(botId: string, path: string): StudioStory | null {
+  const file = pageFiles.get(botId, path, "studio.json");
+  try { return file ? storyFor(botId, JSON.parse(file)) : null; } catch { return null; }
 }
 
 export function registerVideoStudio(api: Hono<any>) {
@@ -311,6 +322,9 @@ export function registerVideoStudio(api: Hono<any>) {
       const alreadyCreated = pages.forPath(bot.id, path, config.publicUrl);
       if (alreadyCreated) return c.json(result(alreadyCreated));
     }
+    // The plan and its approval are changed by the plan route and the bot's plan tool only: a save keeps the stored one.
+    const storedPlan = prior ? storedStory(bot.id, path)?.plan : undefined;
+    if (storedPlan) story.plan = storedPlan; else delete story.plan;
     const before = prior ? pageVersions.list(bot.id, path)[0] : undefined;
     const published = saveProject(name, story, { bot, user });
     if (published.isError) return c.json({ error: published.content }, 400);
