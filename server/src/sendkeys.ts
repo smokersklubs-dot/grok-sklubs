@@ -33,7 +33,7 @@ export const sendKeys = {
 };
 
 /** The key of a request, when it carries a usable one. */
-async function keyOf(c: Context): Promise<string> {
+export async function messageSendKey(c: Context): Promise<string> {
   const fromBody = await c.req.json().then((b) => (b && typeof b === "object" ? (b as Record<string, unknown>).clientKey : undefined), () => undefined);
   const raw = typeof fromBody === "string" ? fromBody : c.req.header("idempotency-key") ?? "";
   return KEY_SHAPE.test(raw) ? raw : "";
@@ -47,7 +47,7 @@ const underWay = new Map<string, Promise<{ generation: number; seq: number } | n
  * was already checked to have access to. A repeat answers `{ row, duplicate: true }` with the stored row.
  */
 export async function sendOnce(c: Context, botId: string, send: () => Promise<Response>): Promise<Response> {
-  const key = await keyOf(c);
+  const key = await messageSendKey(c);
   if (!key) return send();
   const userId = (c.get("user") as { id: string }).id;
   const slot = `${userId}\n${botId}\n${key}`;

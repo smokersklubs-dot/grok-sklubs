@@ -134,6 +134,7 @@ import { registerSkillsLibraryRoutes } from "./skillsroutes.js";
 import { registerOpenRouterRoutes } from "./openrouterroutes.js"; import { registerOpenRouterOAuthPublic, registerOpenRouterOAuthRoutes } from "./openrouteroauth.js"; import { refuseCreditless } from "./modelplusroutes.js"; import { registerExtensionRoutes, registerPhonePublic } from "./extroutes.js"; import { registerMeetingBotRoutes } from "./meetingbot/routes.js"; // wave 7: L172 L174 L177 L178 L179
 import { registerSubscriptionConnectRoutes } from "./subscriptionconnect.js";
 import { registerStudioMp4 } from "./studiomp4.js";
+import { registerSklubsCrmRoutes } from "./sklubs-crm.js"; import { executePrivateCrmCommand, isCrmCommand } from "./sklubs-crm-command.js";
 import { registerPageApi, registerPageSite, revisionTarget } from "./pageroutes.js"; import { crossSiteNavigation, crossSiteRefused } from "./navguard.js"; import { pagesOrigin } from "./pagesorigin.js";
 import { canWatch as sentinelWatcher } from "./sentinel/view.js";
 import { noteSignal } from "./sentinel/signals.js";
@@ -513,6 +514,7 @@ registerWorkContext(api); registerFinishRoutes(api); // L161 bot themes, global 
 registerPublicSignupPrivate(api);
 registerTwoFactorPrivate(api, googleDeps); registerPasskeyPrivate(api, googleDeps); registerNewDevicePrivate(api); registerPlatformPrivate(api); // L44; platformroutes.ts
 registerDataKeyRoutes(api);
+registerSklubsCrmRoutes(api);
 
 api.get("/events", (c) =>
   streamSSE(c, async (stream) => {
@@ -846,6 +848,9 @@ api.post("/bots/:id/rows/:seq/reactions", async (c) => {
 api.post("/bots/:id/messages", (c) => sendOnce(c, accessBot(c, "talk").bot.id, async () => { // one message per send key (sendkeys.ts)
   const access = accessBot(c, "talk");
   const b = await body(c); noteBrowserTimezone(c.get("user").id, c.req.header("x-time-zone")); // L92 (agent/turnstamp.ts)
+  if (typeof b.text === "string" && isCrmCommand(b.text)) {
+    return c.json({ row: await executePrivateCrmCommand(c, access.bot.id, b.text, () => threadParent(access.bot, b.thread)) });
+  }
   if (!access.owner) return memberMessage(c, access, b);
   const bot = access.bot;
   // A pasted secret (a key, a token, a password) is masked before anything is stored or sent to a model; the owner

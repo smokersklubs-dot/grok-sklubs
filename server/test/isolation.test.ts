@@ -180,6 +180,8 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
   const b = bot;
   const table: Record<string, string> = {
     "research:report": "alpha-report",
+    "clients:id": "b51b76be-8f66-44fb-b464-de31c5c090b5",
+    "lookups:key": "bf3d162c-d44b-47d7-87a3-e0533388b53c",
     "studio-mp4:job": "7f72c1e2-97d1-440a-accc-2f672603972a",
     "uploads:uploadId": ids[`upload_${b}`],
     "previews:previewId": ids[`preview_${b}`], ":previewId:recordId": ids[`record_${b}`], "portable-archives:archiveId": ids[`archive_${b}`],
