@@ -63,8 +63,8 @@ export function StudioShotPanel({ bot, story, index, time = 0, fr, version, busy
           </div>
           <div className="studio-focus-side">
             <p className="studio-picker-hint">{tr("studio.preset.focusHint")}</p>
-            <button type="button" className="btn btn-small" aria-pressed={!s.focus && !s.camera}
-              onClick={() => onPatch({ focus: undefined, camera: undefined })}>{tr("studio.preset.focusOff")}</button>
+            <button type="button" className="btn btn-small" aria-pressed={!s.focus && !s.camera && !s.track}
+              onClick={() => onPatch({ focus: undefined, camera: undefined, track: undefined })}>{tr("studio.preset.focusOff")}</button>
           </div>
         </div>
       </div>
