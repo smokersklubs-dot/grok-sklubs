@@ -29,8 +29,9 @@ export function slideshowScore(s: Story): number {
   const longStatic = s.scenes.filter(c => c.seconds > 4 && !moving(c)).length / Math.max(1, s.scenes.length);
   let repeated = 0;
   for (let i = 1; i < s.scenes.length; i++) if (s.scenes[i].style === s.scenes[i - 1].style && !s.scenes[i].media && !s.scenes[i - 1].media) repeated++;
-  const score = 35 * stillShare + (animated ? 0 : 15) + 15 * Math.min(1, textShare * 1.5) + (sameTransition ? 10 : 0) +
-    15 * longStatic + 10 * Math.min(1, repeated / Math.max(1, s.scenes.length - 1));
+  // Still pictures without any movement weigh most: a film of photos only is past the warning line (60) on its own.
+  const score = 45 * stillShare + (animated ? 0 : 20) + 10 * Math.min(1, textShare * 1.5) + (sameTransition ? 10 : 0) +
+    10 * longStatic + 5 * Math.min(1, repeated / Math.max(1, s.scenes.length - 1));
   return Math.round(Math.max(0, Math.min(100, score)));
 }
 

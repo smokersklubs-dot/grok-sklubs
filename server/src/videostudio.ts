@@ -144,7 +144,9 @@ export function storyFor(botId: string, input: any): StudioStory | null {
     ...(input.platform ? { platform: input.platform } : {}),
     ...(input.words ? { words: cleanWords(input.words) } : {}),
     ...(input.wordStyle ? { wordStyle: cleanWordStyle(input.wordStyle) } : {}),
-    ...(input.ducking ? { ducking: { db: input.ducking.db, tracks: [...input.ducking.tracks] } } : {}),
+    // A deleted clip may stay in the list: it is dropped here rather than refusing the save.
+    ...(input.ducking ? { ducking: { db: input.ducking.db, tracks: input.ducking.tracks.filter((id: string) =>
+      id === "music" || (input.clips ?? []).some((c: { id: string }) => c.id === id)) } } : {}),
     ...(input.roughCut && source ? { roughCut: input.roughCut } : {}),
     ...(input.mix ? { mix: { gainDb: input.mix.gainDb, fadeIn: input.mix.fadeIn, fadeOut: input.mix.fadeOut } } : {}),
     ...(input.captions ? { captions: input.captions.map(({ start, end, text }: StudioCaption) => ({ start, end, text: text.trim() })) } : {}),

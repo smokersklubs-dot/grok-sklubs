@@ -125,14 +125,15 @@ export function mixColor(from: string, to: string, p: number): string {
 
 /** The largest font size (from `max` down to `min`) at which `text` fits `width`, measured with `measure`. */
 export function fitText(measure: (size: number) => number, width: number, max: number, min: number): number {
-  let low = min, high = max;
+  // Whole sizes only: the same text gets the same size on every machine.
+  let low = Math.ceil(min), high = Math.floor(max);
   if (measure(high) <= width) return high;
   if (measure(low) > width) return low;
-  while (high - low > 0.5) {
-    const mid = (low + high) / 2;
+  while (high - low > 1) {
+    const mid = Math.floor((low + high) / 2);
     if (measure(mid) <= width) low = mid; else high = mid;
   }
-  return Math.floor(low);
+  return low;
 }
 
 /** A typed input of a composition template, with its default and limits. */

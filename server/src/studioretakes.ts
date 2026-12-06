@@ -68,7 +68,9 @@ export function phrases(words: readonly StudioWord[]): number[][] {
  */
 export function retakeWords(words: readonly StudioWord[]): Map<number, { reason: CutReason; confidence: number }> {
   const marked = new Map<number, { reason: CutReason; confidence: number }>();
-  const list = phrases(words);
+  // Filler words are left out of the comparison: « euh » between two attempts does not separate them.
+  const all = phrases(words).map(p => p.filter(i => !FILLERS.has(normal(words[i].text))));
+  const list = all.filter(p => p.length);
   const tokens = list.map(p => p.map(i => normal(words[i].text)).filter(Boolean));
   let i = 0;
   while (i < list.length) {

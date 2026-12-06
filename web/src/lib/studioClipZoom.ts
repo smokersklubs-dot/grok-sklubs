@@ -10,9 +10,11 @@ import type { StudioZoomKey } from "../../../server/src/studioclips";
 import type { StudioWord } from "../../../server/src/studiowords";
 
 export function zoomAt(keys: readonly StudioZoomKey[], t: number): { scale: number; x: number; y: number } {
+  if (!keys.length) return { scale: 1, x: 0.5, y: 0.5 };
   const after = keys.findIndex(k => k.t > t);
-  if (after === 0) return keys[0];
-  if (after < 0) return keys[keys.length - 1];
+  const only = (k: StudioZoomKey) => ({ scale: Math.max(1, k.scale), x: k.x, y: k.y });
+  if (after === 0) return only(keys[0]);
+  if (after < 0) return only(keys[keys.length - 1]);
   const a = keys[after - 1], b = keys[after], u = (t - a.t) / (b.t - a.t);
   const e = b.ease === "linear" ? u : b.ease === "bounce" ? easings.backOut(u) : easings.cubicInOut(u);
   return { scale: Math.max(1, a.scale + (b.scale - a.scale) * e), x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e };
