@@ -94,7 +94,10 @@ export function validStory(s: Story): boolean {
     validBeatList(s.beats)
   );
 }
-export const mediaUrl = (bot: string, file: string) =>
+let mediaSource: ((bot: string, file: string) => string) | null = null;
+/** The dev gallery shows the studio with sample pictures instead of a bot's files (web/src/dev/GalleryStudio.tsx). */
+export const setMediaSource = (source: ((bot: string, file: string) => string) | null) => { mediaSource = source; };
+export const mediaUrl = (bot: string, file: string) => mediaSource ? mediaSource(bot, file) :
   "/api/bots/" + encodeURIComponent(bot) + "/files/view?path=" + encodeURIComponent(file);
 export function locate(s: Story, time: number) {
   let start = 0;

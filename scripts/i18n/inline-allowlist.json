@@ -97,7 +97,7 @@
       "max": 1,
       "why": "the promo film exists as a French cut (MP4 + WebM) and an English-captioned cut (MP4): a path, not a text"
     },
-    "web/src/components/StudioEditor.tsx": {
+    "web/src/components/StudioFilmPanel.tsx": {
       "max": 1,
       "why": "the « AI-generated » video label exists in French and English (server accepts fr/en)"
     },

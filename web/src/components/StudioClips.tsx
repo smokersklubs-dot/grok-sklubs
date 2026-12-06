@@ -6,7 +6,9 @@ import { duration, mediaUrl, type Story } from "../lib/studioStory";
 import type { Attachment } from "../types";
 
 type Props = { bot: string; story: Story; time: number; fr: boolean; editable: boolean; busy: boolean;
-  onSeek: (time: number) => void; onChange: (clips: StudioClip[]) => void; onBusy: (busy: boolean) => void };
+  onSeek: (time: number) => void; onChange: (clips: StudioClip[]) => void; onBusy: (busy: boolean) => void;
+  /** The layer chosen on the timeline (StudioTimeline): this panel shows its settings. */
+  selected?: string; onSelect?: (id: string) => void };
 const rounded = (n: number) => Math.round(n * 1000) / 1000;
 async function sourceSeconds(bot: string, path: string): Promise<number> {
   if (/\.(png|jpe?g|webp|gif)$/i.test(path)) return 4;
@@ -21,8 +23,10 @@ async function sourceSeconds(bot: string, path: string): Promise<number> {
   } finally { el.onloadedmetadata=null; el.onerror=null; el.removeAttribute("src"); el.load(); }
 }
 
-export function StudioClips({ bot, story, time, fr, editable, busy, onSeek, onChange, onBusy }: Props) {
-  const [selected, select] = useState(""), [error, setError] = useState("");
+export function StudioClips({ bot, story, time, editable, busy, onSeek, onChange, onBusy, selected: chosen, onSelect }: Props) {
+  const [own, setOwn] = useState(""), [error, setError] = useState("");
+  const selected = chosen ?? own;
+  const select = (id: string) => { setOwn(id); onSelect?.(id); };
   const clips = story.clips ?? [], current = clips.find(c => c.id === selected), total = duration(story);
   const sources = [...new Set([...story.scenes.flatMap(s => [s.media, s.speech?.path]), story.audio, ...clips.map(c => c.path)].filter((p): p is string => !!p))];
   const apply = (next: StudioClip[]) => {
@@ -76,17 +80,22 @@ export function StudioClips({ bot, story, time, fr, editable, busy, onSeek, onCh
         if (!edit(patch)) field.value = String(value);
       }} onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }} /></label>;
   };
+  /** A 0–1 setting as a slider showing a percentage (position, size, opacity, volume). */
+  const slider = (key: "volume" | "opacity" | "scale" | "x" | "y", label: string, fallback: number, min = 0) => {
+    if (!current) return null;
+    const value = current[key] ?? fallback;
+    return <label key={key} className="studio-slider">{label}
+      <span><input type="range" min={min} max={1} step=".01" value={value} aria-valuetext={Math.round(value * 100) + " %"}
+        onChange={e => edit({ [key]: e.target.valueAsNumber })} /><output>{Math.round(value * 100)} %</output></span></label>;
+  };
   if (!editable && !clips.length) return null;
   return <section className="studio-free-clips" aria-label={tr("studio.independentTracks")}>
     <h4>{tr("studio.independentTracks")}</h4>
-    {clips.map(c => <div className="studio-track" key={c.id}>
-      <span title={c.name}>{c.kind === "audio" ? "♫" : "▣"} {c.name}</span>
-      <div className="studio-layer-lane">
-        <button type="button" title={c.name} aria-label={c.name} aria-pressed={selected === c.id}
-          style={{left: 100*c.start/total + "%", width: 100*(c.outPoint-c.inPoint)/total + "%"}}
-          onClick={() => { select(c.id); onSeek(c.start); }}>{c.name}</button>
-      </div>
-    </div>)}
+    {!!clips.length && !current && <div className="studio-layer-list">
+      <p className="studio-picker-hint">{tr("studio.layer.pick")}</p>
+      {clips.map(c => <button type="button" key={c.id} className="btn btn-small" onClick={() => { select(c.id); onSeek(Math.min(c.start, total)); }}>
+        {c.kind === "audio" ? "♫" : "▣"} {c.name}</button>)}
+    </div>}
     {editable && <fieldset disabled={busy} className="studio-free-fields">
       <div className="studio-layer-actions">
         <label className="btn btn-small">{tr("studio.importClip")}
@@ -103,11 +112,11 @@ export function StudioClips({ bot, story, time, fr, editable, busy, onSeek, onCh
           {number("start", tr("studio.timelineStartS"), 0, MAX_PROJECT_SECONDS)}
           {number("inPoint", tr("studio.sourceS"), 0, 86400)}
           {number("outPoint", tr("studio.sourceOutS"), 4, 86400)}
-          {current.kind === "audio" ? number("volume", tr("studio.volume"), 1, 1) : <>
-            {number("x", tr("studio.xPosition"), .5, 1)}
-            {number("y", tr("studio.yPosition"), .5, 1)}
-            {number("scale", tr("studio.scale"), .5, 1, .02)}
-            {number("opacity", tr("studio.opacity"), 1, 1)}</>}
+          {current.kind === "audio" ? slider("volume", tr("studio.layer.volume"), 1) : <>
+            {slider("x", tr("studio.layer.horizontal"), .5)}
+            {slider("y", tr("studio.layer.vertical"), .5)}
+            {slider("scale", tr("studio.layer.size"), .5, .02)}
+            {slider("opacity", tr("studio.layer.opacity"), 1)}</>}
         </div>
         <div className="studio-layer-actions">
           <button type="button" className="btn btn-small" disabled={clips.length >= MAX_CLIPS || time - current.start < .04 || current.start + current.outPoint - current.inPoint - time < .04}
