@@ -8,7 +8,7 @@ import { wavOf } from "./voice/vad.js";
 import type { BotRecord } from "./store.js";
 import type { StudioStory } from "./videostudio.js";
 import { validStudioMotion } from "./studiomotion.js";
-import { MAX_ROUGH_SECONDS, roughSource } from "./studioroughcut.js";
+import { MAX_ROUGH_SECONDS, roughSource, type RoughReview } from "./studioroughcut.js";
 import { reviewRush } from "./studioroughanalysis.js";
 
 const MAX_RUSH_SECONDS = MAX_ROUGH_SECONDS;
@@ -30,7 +30,7 @@ export async function storyFromRush(bot: BotRecord, args: Record<string, unknown
   if (aspect !== undefined && aspect !== "wide" && aspect !== "vertical" && aspect !== "square") throw new Error("Format vidéo invalide.");
   const language = args.language ?? "auto";
   if (typeof language !== "string" || !/^(?:auto|[a-z]{2})$/.test(language)) throw new Error("Indique le code langue du rush, ou laisse la détection automatique.");
-  const { info, pcm } = await decodeRush(bot, file, start, length, signal);
+  const { info, pcm } = await decodeRush(bot, file, start, length, signal, args.rough_cut === true);
   const motion = args.motion;
   if (!validStudioMotion(motion, info.seconds)) {
     throw new Error("Indique un titre, 2 à 4 étapes et une frise comprise dans le clip (0,5 à 30 secondes).");
@@ -48,7 +48,7 @@ export async function storyFromRush(bot: BotRecord, args: Record<string, unknown
       ...(info.hasAudio && pcm.length ? [{ ...source, id: "rush-audio", kind: "audio" as const, volume: 1 }] : []),
     ],
     ...(motion ? { motion: { ...motion, design: motion.design ?? "editorial" } } : {}),
-    ...(args.rough_cut === true ? { roughCut: reviewRush(pcm, info.seconds, captions) } : {}),
+    ...(args.rough_cut === true ? { roughCut: pcm.length ? reviewRush(pcm, info.seconds, captions) : visualReview(info.visualMarks) } : {}),
     captions, captionStyle: "editorial", audio: "", offset: 0, muted: false,
   };
 }
@@ -56,19 +56,22 @@ export async function storyFromRush(bot: BotRecord, args: Record<string, unknown
 export async function analyzeStudioRush(bot: BotRecord, story: StudioStory, signal: AbortSignal) {
   const source = roughSource(story);
   if (!source) throw new Error("Ouvre un montage avec un seul rush continu de 60 secondes maximum.");
-  const { pcm } = await decodeRush(bot, source.visual.path, source.visual.inPoint, source.duration, signal);
-  if (!pcm.length) return { cuts: [], highlights: [] };
-  return reviewRush(pcm, source.duration, story.captions ?? []);
+  const { info, pcm } = await decodeRush(bot, source.visual.path, source.visual.inPoint, source.duration, signal, true);
+  return pcm.length ? reviewRush(pcm, source.duration, story.captions ?? []) : visualReview(info.visualMarks);
 }
 
-async function decodeRush(bot: BotRecord, file: string, start: number, length: number, signal: AbortSignal) {
+function visualReview(points: number[]): RoughReview {
+  return { cuts: [], highlights: points.map(time => ({ time, visual: true })) };
+}
+
+async function decodeRush(bot: BotRecord, file: string, start: number, length: number, signal: AbortSignal, visualAnalysis: boolean) {
   if (computerKind() !== "linux") throw new Error("Ce montage nécessite un bureau Linux pour le bot.");
   // Validate in the bot's own library before allowing the renderer to open its shared copy.
   try { closeSync(openLibraryFile(bot.id, file).fd); }
   catch { throw new Error("Ce rush est introuvable dans les fichiers de ce bot."); }
   const filename = file.slice("uploads/".length);
   const decoded = await linuxExec(bot.id, bot.userId, workspaceOf(bot.id), ["python3", "-I", "-B", "-c", template()], 60, {
-    input: JSON.stringify({ bot: bot.id, filename, start, length }), binary: true, maxBytes: RATE * 2 * MAX_RUSH_SECONDS + 2048, signal,
+    input: JSON.stringify({ bot: bot.id, filename, start, length, visual_analysis: visualAnalysis }), binary: true, maxBytes: RATE * 2 * MAX_RUSH_SECONDS + 2048, signal,
   });
   if (decoded.code !== 0) {
     if (decoded.stderr.includes("RUSH_TIMING")) throw new Error("Le passage demandé est trop court ou se trouve après la fin du rush.");
@@ -77,7 +80,7 @@ async function decodeRush(bot: BotRecord, file: string, start: number, length: n
   }
   const split = decoded.raw.indexOf(10);
   if (split < 1 || split > 2048) throw new Error("Le studio n’a reçu aucune information vidéo.");
-  const info = JSON.parse(decoded.raw.subarray(0, split).toString("utf8")) as { width: number; height: number; seconds: number; hasAudio: boolean };
+  const info = JSON.parse(decoded.raw.subarray(0, split).toString("utf8")) as { width: number; height: number; seconds: number; hasAudio: boolean; visualMarks: number[] };
   if (!Number.isFinite(info.width) || info.width <= 0 || !Number.isFinite(info.height) || info.height <= 0 ||
     !Number.isFinite(info.seconds) || info.seconds < 0.5 || info.seconds > MAX_RUSH_SECONDS) throw new Error("Durée ou dimensions du rush invalides.");
   const pcm = decoded.raw.subarray(split + 1);

@@ -3,7 +3,7 @@ import type { StudioClip } from "./studioclips.js";
 
 export type CutReason = "silence" | "filler" | "restart";
 export interface RoughProposal { start: number; end: number; reason: CutReason }
-export interface RoughHighlight { time: number; excerpt: string }
+export type RoughHighlight = { time: number; excerpt: string } | { time: number; visual: true };
 export interface RoughReview {
   cuts: RoughProposal[];
   highlights: RoughHighlight[];
@@ -42,7 +42,8 @@ export function validRoughReview(value: unknown, length: number): value is Rough
     previous = cut.end;
   }
   return highlights.every(highlight => highlight && Number.isFinite(highlight.time) && highlight.time >= 0
-    && highlight.time < length && typeof highlight.excerpt === "string" && !!highlight.excerpt.trim() && highlight.excerpt.length <= 110);
+    && highlight.time < length && ("visual" in highlight ? highlight.visual === true :
+      typeof highlight.excerpt === "string" && !!highlight.excerpt.trim() && highlight.excerpt.length <= 110));
 }
 
 export const roughRound = (value: number) => Math.round(value * 1000) / 1000;

@@ -79,7 +79,7 @@ export function StudioRoughCut({ story, bot, project, version, busy, dirty, onSe
           <button type="button" className="btn btn-small studio-rough-listen"
             aria-label={tr("studio.roughListen", { time: format(highlight.time) })}
             onClick={() => onSeek(highlight.time)}><Icon name="play" size={15} /></button>
-          <span>{highlight.excerpt}</span>
+          <span>{"visual" in highlight ? tr("studio.roughVisual") : highlight.excerpt}</span>
         </li>)}
       </ol>
     </details>}

@@ -10,6 +10,36 @@ import subprocess
 import sys
 
 
+def visual_marks(source, limited, start, duration):
+    width, height, fps = 96, 54, 4
+    frame_size = width * height
+    filters = (f"fps={fps},scale={width}:{height}:force_original_aspect_ratio=decrease,"
+               f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,format=gray")
+    frames = subprocess.check_output(
+        ["ffmpeg", "-nostdin", "-v", "error", "-threads", "1", "-filter_threads", "1",
+         *limited, "-ss", str(start), "-i", f"/proc/self/fd/{source}", "-map", "0:v:0",
+         "-an", "-t", str(duration), "-vf", filters, "-f", "rawvideo", "pipe:1"],
+        pass_fds=(source,), timeout=35)
+    scores = []
+    for frame in range(1, len(frames) // frame_size):
+        time = frame / fps
+        if time >= duration:
+            break
+        offset = frame * frame_size
+        before = frames[offset-frame_size:offset]
+        after = frames[offset:offset+frame_size]
+        score = sum(abs(a - b) for a, b in zip(before, after)) / frame_size
+        if score >= 7:
+            scores.append((score, time))
+    selected = []
+    for _, time in sorted(scores, reverse=True):
+        if all(abs(time - prior) >= .75 for prior in selected):
+            selected.append(time)
+            if len(selected) == 4:
+                break
+    return sorted(selected)
+
+
 def main(job):
     bot, filename = job["bot"], job["filename"]
     if not re.fullmatch(r"[\w-]+", bot) or not re.fullmatch(r"[^/\\\x00-\x1f]{1,180}\.(?i:mp4|mov|webm)", filename):
@@ -55,7 +85,8 @@ def main(job):
                 ["ffmpeg", "-nostdin", "-v", "error", "-threads", "1", *limited, "-ss", str(start),
                  "-i", input_path, "-map", "0:a:0", "-vn", "-t", str(duration), "-ac", "1", "-ar",
                  "16000", "-f", "s16le", "pipe:1"], pass_fds=(source,), timeout=35)
-        info = {"width": width, "height": height, "seconds": duration, "hasAudio": has_audio}
+        marks = visual_marks(source, limited, start, duration) if job.get("visual_analysis") and not pcm else []
+        info = {"width": width, "height": height, "seconds": duration, "hasAudio": has_audio, "visualMarks": marks}
         sys.stdout.buffer.write(json.dumps(info).encode() + b"\n" + pcm)
     finally:
         os.close(source)

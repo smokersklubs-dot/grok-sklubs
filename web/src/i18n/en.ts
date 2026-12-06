@@ -6694,6 +6694,7 @@ export const en = {
   "studio.roughFiller": "Filler word",
   "studio.roughRestart": "Repeated opening",
   "studio.roughHighlights": "Highlights to review",
+  "studio.roughVisual": "Visual change",
   "studio.roughMarkCut": "Cut {start}–{end} s",
   "studio.roughListen": "Go to {time} s",
   "studio.roughApply": "Apply cuts",

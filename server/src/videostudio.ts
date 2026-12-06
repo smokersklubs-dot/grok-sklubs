@@ -281,7 +281,7 @@ export const videoRushTool: BuiltinTool = {
       const out = saveProject(name, story, c);
       if (out.isError) return out;
       const review = story.roughCut
-        ? ` ${story.roughCut.cuts.length} coupe(s) à vérifier et ${story.roughCut.highlights.length} passage(s) à écouter dans le Studio.`
+        ? ` ${story.roughCut.cuts.length} coupe(s) à vérifier et ${story.roughCut.highlights.length} passage(s) à revoir dans le Studio.`
         : "";
       return { summary: story.title, content: `Montage privé ${name}. ${story.captions?.length ?? 0} sous-titre(s) détecté(s).${review} ${out.content}` };
     } catch (error) { return { isError: true, content: (error as Error).message }; }
