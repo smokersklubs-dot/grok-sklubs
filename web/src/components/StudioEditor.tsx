@@ -141,26 +141,27 @@ export function StudioEditor({
   const labels = (["editorial", "product", "drawing", "diagram", "kinetic"] as const).map((k) => tr(`studio.style.${k}`));
   return (
     <section className="studio-editor studio-workspace" aria-label={tr("studio.workspaceLabel")}>
-      <header className="studio-workspace-head">
-        <h2>{model.title}</h2>
-        {editable && <button className="btn btn-primary" type="button" disabled={!dirty || busy} onClick={() => void save()}>
-          {tr("studio.saveVersion")}
+      <StudioPlayback solo={speakers.includes(solo) ? solo : ""} story={story} bot={bot} time={time} onTime={setTime} browserExport={!mp4} />
+      {(editable || mp4) && <div className="studio-workspace-actions">
+        {editable && <button className={dirty ? "btn btn-primary" : "btn"} type="button"
+          disabled={!dirty || busy} onClick={() => void save()}>
+          {tr("studio.saveShort")}
         </button>}
-      </header>
-      <StudioPlayback solo={speakers.includes(solo) ? solo : ""} story={story} bot={bot} time={time} onTime={setTime} fr={fr} />
+        {mp4 && <StudioMp4 key={name + "/" + savedVersion} bot={bot} name={name} version={savedVersion}
+          dirty={dirty || busy} canNarrate={model.scenes.some(scene => scene.text.trim())} thread={thread} />}
+      </div>}
       <StudioTimeline story={model} time={time} activeShot={shot.index} onSeek={setTime} />
       <div className="studio-workspace-tools">
         <StudioSubtitles story={story} onSeek={setTime}
           onStyle={editable && !busy ? captionStyle => update({ ...model, captionStyle }) : undefined}
           onEdit={editable && !busy ? captions => update({ ...model, captions }) : undefined} />
-        {speakers.length > 0 && <div className="studio-voice-solo">
+        {speakers.length > 1 && <div className="studio-voice-solo">
           {speakers.map(speaker => <button type="button" className="btn btn-small" key={speaker}
             aria-pressed={solo === speaker} title={tr("studio.soloVoice")}
             onClick={() => setSolo(solo === speaker ? "" : speaker)}>{speaker} · Solo</button>)}
         </div>}
       {mp4 && <StudioMotionEditor motion={story.motion} length={total} time={time} onSeek={setTime}
         onEdit={editable && !busy ? motion => update({ ...model, motion }) : undefined} />}
-      {mp4 && <StudioMp4 key={name + "/" + savedVersion} bot={bot} name={name} version={savedVersion} dirty={dirty || busy} fr={fr} thread={thread} />}
       </div>
       <StudioClips bot={bot} story={model} time={time} fr={fr} editable={editable} busy={busy}
         onBusy={setBusy} onSeek={setTime} onChange={clips => update({...model, clips})} />

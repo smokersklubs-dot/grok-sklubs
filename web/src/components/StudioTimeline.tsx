@@ -29,7 +29,12 @@ export function StudioTimeline({ story, time, activeShot, onSeek }: {
     if (scene.speech) voices.push({ start, end, text: scene.speech.speaker });
     start = end;
   });
-  const lanes: Lane[] = [{ key: "shots", label: tr("studio.timelineShots"), tone: "picture", segments: shots }];
+  const hasVisual = story.clips?.some(clip => clip.kind === "visual");
+  const isEmptyPlan = story.scenes.length === 1 && story.scenes[0].style === "capture" &&
+    !story.scenes[0].media && !story.scenes[0].text && !story.scenes[0].technique && !story.scenes[0].speech;
+  const lanes: Lane[] = [];
+  if (!hasVisual || !isEmptyPlan)
+    lanes.push({ key: "shots", label: tr("studio.timelineShots"), tone: "picture", segments: shots });
   for (const [i, clip] of (story.clips ?? []).entries()) {
     const sound = clip.kind === "audio";
     lanes.push({
@@ -41,7 +46,7 @@ export function StudioTimeline({ story, time, activeShot, onSeek }: {
   }
   if (titles.length) lanes.push({ key: "titles", label: tr("studio.titles"), tone: "type", segments: titles });
   if (story.captions?.length) lanes.push({ key: "captions", label: tr("studio.timelineCaptions"), tone: "type", segments: story.captions });
-  if (story.motion) lanes.push({ key: "motion", label: "HyperFrames", tone: "type", segments: [{ ...story.motion, text: story.motion.title }] });
+  if (story.motion) lanes.push({ key: "motion", label: tr("studio.timelineMotion"), tone: "type", segments: [{ ...story.motion, text: story.motion.title }] });
   if (voices.length) lanes.push({ key: "voice", label: tr("studio.timelineVoice"), tone: "audio", segments: voices });
   if (story.audio && story.offset < total) lanes.push({
     key: "music", label: tr("studio.timelineMusic"), tone: "audio",

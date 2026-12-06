@@ -55,6 +55,8 @@ import { videoRushTool, videoStudioTool, updateVideoStudio } from "../videostudi
 import { studioMp4Tool } from "../studiomp4.js";
 import { studioRhythmTool } from "../studiorhythm.js";
 import { videoWorkflowTool } from "../videoworkflows.js";
+import { findProductionSkill } from "../videoproduction.js";
+import { readLibrarySkill } from "../skillslibrary.js";
 import { githubRead, githubSearch } from "../githubsearch.js";
 import { reachAvailable, reachTools, youtubeBlockedGuide } from "../reach.js";
 import { attemptsText, DEFAULT_MAX_COST_USD, paidConsents, paidGate, runChain, searchChainAvailable, searchProviders, servedLine, transcribeProviders } from "../providers.js";
@@ -557,9 +559,12 @@ const knowledgeTools: BuiltinTool[] = [
     activity: "remembering", label: "Reading a skill", group: "memory",
     run: async (a, c) => {
       const s = skills.find(c.bot.id, String(a.name));
-      if (!s) return { content: `You have no skill called "${a.name}", and no teammate shared one by that name.`, isError: true };
-      // Counted, long ones by index then section, outside content kept as such (skilltools.ts, L131-L132).
-      return skillReadOutput(s, a.section, a.file);
+      if (s) return skillReadOutput(s, a.section, a.file);
+      const id = findProductionSkill(a.name);
+      const entry = id && readLibrarySkill(id, c.user.locale);
+      if (entry && a.file === undefined && a.section === undefined)
+        return { summary: entry.title, content: entry.body };
+      return { content: `You have no skill called "${a.name}", and no teammate shared one by that name.`, isError: true };
     },
   }),
   tool("skill_save", "Save a way of doing something as a skill, so you do it the same way next time. Use it when the user says to remember how to do a task, or after working out a procedure worth keeping. Fill in, whenever you know them: what the task needs first (accounts, access, files), which steps need the user's approval (sending, paying, deleting, publishing, confirming a form…), how to check that it worked, and what to hand back at the end. Saving under an existing name replaces that skill (a part you leave out keeps its current text).",

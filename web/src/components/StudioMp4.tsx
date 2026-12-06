@@ -17,21 +17,21 @@ export function StudioMp4({
   bot,
   name,
   version,
-  fr,
+  canNarrate,
   dirty,
   thread,
 }: {
   bot: string;
   name: string;
   version: number;
-  fr: boolean;
+  canNarrate: boolean;
   dirty: boolean;
   thread?: number;
 }) {
   const [choice, setVoice] = useState<boolean | null>(null);
   const [requesting, setRequesting] = useState(false);
   const [job, setJob] = useState<Export | null>(null);
-  const voice = choice ?? job?.narration ?? false;
+  const voice = canNarrate && (choice ?? job?.narration ?? false);
   const [error, setError] = useState("");
   const base = "/bots/" + encodeURIComponent(bot) + "/studio-mp4";
   useEffect(() => {
@@ -88,8 +88,9 @@ export function StudioMp4({
   const busy = requesting || job?.state === "working" || job?.state === "queued";
   return (
     <div className="studio-mp4">
-      <label>
-        <input
+      {canNarrate && <details className="studio-export-options">
+        <summary>{tr("studio.exportOptions")}</summary>
+        <label><input
           type="checkbox"
           checked={voice}
           disabled={busy}
@@ -100,10 +101,11 @@ export function StudioMp4({
           }}
         />{" "}
         {tr("studio.narrateCaptions")}
-      </label>
+        </label>
+      </details>}
       {job?.file && !dirty ? (
         <a
-          className="btn btn-small"
+          className="btn btn-small btn-primary"
           href={
             "/api/bots/" + encodeURIComponent(bot) + "/files/download?path=" + encodeURIComponent(job.file.path)
           }
@@ -112,7 +114,9 @@ export function StudioMp4({
           {tr("studio.downloadMp")}
         </a>
       ) : (
-        <button type="button" className="btn btn-small" disabled={dirty || busy} onClick={start}>
+        <button type="button" className={dirty ? "btn btn-small" : "btn btn-small btn-primary"}
+          title={dirty ? tr("studio.saveTimelineExportVersion") : undefined}
+          disabled={dirty || busy} onClick={start}>
           {job?.state === "queued"
             ? tr("studio.queued")
             : busy
@@ -121,11 +125,6 @@ export function StudioMp4({
                 ? tr("studio.retryMp")
                 : tr("studio.createMp")}
         </button>
-      )}
-      {dirty && (
-        <small>
-          {tr("studio.saveTimelineExportVersion")}
-        </small>
       )}
       {(error || job?.error) && <ErrorNote>{error || job?.error}</ErrorNote>}
     </div>
