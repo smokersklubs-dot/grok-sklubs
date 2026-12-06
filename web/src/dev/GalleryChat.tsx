@@ -59,6 +59,8 @@ export function GalleryChat({ o }: { o: FixtureOptions }) {
       { thread: 9999, running: true, activity: { kind: "waiting" as const, detail: o.lang === "fr" ? "Attend l'autre tâche" : "Waits for the other task", since: NOW - 5_000 }, awaiting: null, startedAt: NOW - 120_000 },
     ];
     useStore.setState({
+      // Drafts and sends belong to the signed-in account (lib/draftkeep.ts): the gallery is signed in as one person.
+      user: { id: "gallery-user", email: "lea@example.com", name: "Léa", locale: "fr" },
       bots: { [bot.id]: bot }, selectedId: bot.id, view: "chat", detailsOpen: false, boot: "ready",
       mobileNav: p.get("nav") === "1",
       threads: { [bot.id]: { generation: 1, rows, loaded: true, loading: false, loadingEarlier: false, hasMore: false, error: null } },
