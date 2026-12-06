@@ -11,7 +11,7 @@ const entry = "/ai-accounts-test.mjs";
 let chromium;
 try { ({ chromium } = await import("playwright")); } catch { /* optional browser test outside CI */ }
 
-test("subscription shortcuts and FreeLLMAPI keys use the selected account controls", {
+test("AI account controls show the saved Coarena quota and use the selected bot", {
   skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed"), timeout: 90_000,
 }, async (testContext) => {
   const { createServer } = await import("vite");
@@ -58,13 +58,21 @@ test("subscription shortcuts and FreeLLMAPI keys use the selected account contro
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   let signedIn = false;
+  let quotaReads = 0;
   await page.route("**/api/**", async (route) => {
     const { pathname } = new URL(route.request().url());
     if (pathname === "/api/connect-subscription") return route.fulfill({ json: {
       allowed: true, personalChatGPT: false, mainBotId: "bot-one",
       bots: [{ id: "bot-one", name: "Premier", primary: true, model: "" }, { id: "bot-two", name: "Deuxième", primary: false, model: "" }],
     } });
-    if (pathname === "/api/coarena") return route.fulfill({ json: { ref: null } });
+    if (pathname === "/api/coarena") return route.fulfill({ json: { ref: "monservice:ergo-1-0" } });
+    if (pathname === "/api/coarena/quota") {
+      quotaReads++;
+      return route.fulfill({ json: { quota: {
+        free: { dailyUsd: 1, leftUsd: quotaReads === 1 ? 0.6 : 0.5, resetsAt: Date.UTC(2026, 11, 7) },
+        requestsPerMinute: 10,
+      } } });
+    }
     if (pathname === "/api/freellmapi") return route.fulfill({ json: {
       available: true, freeRef: "up-freellmapi:kilo-auto/free", dailyLimit: 30,
       providers: [{ id: "openrouter", name: "OpenRouter", link: "https://openrouter.ai/keys", ref: "up-freellmapi:openrouter/free", connected: false }],
@@ -105,6 +113,12 @@ test("subscription shortcuts and FreeLLMAPI keys use the selected account contro
   }
   assert.equal(starts.length, 2, "React StrictMode does not start twice");
   assert.deepEqual(uses, [{ botId: "bot-two", engine: "codex" }]);
+  const ergo = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Amazon Ergo 1.0", exact: true }) });
+  await ergo.getByText(/Crédit gratuit du jour.*0,60/).waitFor();
+  await ergo.getByText(/Renouvellement/).waitFor();
+  await ergo.getByText(/10 requêtes par minute/).waitFor();
+  await ergo.getByRole("button", { name: "Actualiser le quota" }).click();
+  await ergo.getByText(/Crédit gratuit du jour.*0,50/).waitFor();
   const card = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "FreeLLMAPI", exact: true }) });
   await card.getByPlaceholder("Colle la clé").fill("synthetic-invalid-key");
   await card.getByRole("button", { name: "Tester et enregistrer la clé", exact: true }).click();
