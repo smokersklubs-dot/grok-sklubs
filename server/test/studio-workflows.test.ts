@@ -17,6 +17,7 @@ const { claimExport, enqueueExport, drainExports, ownedExport } = await import("
 const { storeBytes } = await import("../src/computer.js");
 const { storyFor, videoStudioTool, updateVideoStudio } = await import("../src/videostudio.js");
 const { studioTechniques } = await import("../src/studiotechniques.js");
+const { timelineComposition } = await import("../src/studiomotion.js");
 const { pageFiles, pageVersions } = await import("../src/pagefiles.js");
 const { reviewChanges, parseReview } = await import("../src/peerreview.js");
 const { registerProvider } = await import("../src/llm/index.js");
@@ -131,6 +132,31 @@ test("the agent can create and revise a private project with a different animati
   assert.equal(storyFor(bot.id, { ...story, scenes: [{ ...scenes[0], technique: "unknown" }] }), null);
   assert.deepEqual(storyFor(bot.id, story)?.scenes, story.scenes);
 });
+test("HyperFrames motion is editable and isolated for each owner", async () => {
+  const otherBot = bots.create(other.id, { name: "Second author", model: "workflow-test:review" });
+  const motion = { type: "timeline", start: 0.1, end: 0.8, title: '<script>bad()</script>', steps: ["One", "Two"] };
+  for (const [user, author] of [[owner, bot], [other, otherBot]] as const) {
+    const context = { bot: author, user, depth: 0, signal: new AbortController().signal, origin: "user" };
+    const made = await videoStudioTool.run({ ...story, motion }, context);
+    assert.ok(typeof made.content === "string");
+    const name = made.content.match(/artifact-video-[a-f0-9-]{36}/)?.[0];
+    assert.ok(name);
+    const path = "artifacts/" + name + ".html";
+    assert.deepEqual(JSON.parse(pageFiles.get(author.id, path, "studio.json")!).motion, motion);
+    const ownVersion = pageVersions.list(author.id, path)[0].id;
+    const updated = { ...motion, start: 0.3, end: 1, title: "Revised" };
+    assert.equal((await updateVideoStudio.run({ name, version: ownVersion, motion: updated }, context)).isError, undefined);
+    assert.deepEqual(JSON.parse(pageFiles.get(author.id, path, "studio.json")!).motion, updated);
+    assert.equal(pageFiles.get(author.id === bot.id ? otherBot.id : bot.id, path, "studio.json"), null);
+  }
+  assert.equal(storyFor(bot.id, { ...story, motion: { ...motion, end: 1.1 } }), null);
+  assert.equal(storyFor(bot.id, { ...story, motion: { ...motion, steps: ["One"] } }), null);
+  const html = timelineComposition({ ...motion, type: "timeline" }, "wide");
+  assert.match(html, /data-duration="0.7"/);
+  assert.match(html, /&lt;script&gt;bad\(\)&lt;\/script&gt;/);
+  assert.doesNotMatch(html, /<script>/);
+});
+
 test("an independent bot sees a bounded diff and test evidence, with a verdict on the source card", async (t) => {
   const card: Extract<Card, { type: "files" }> = {
     type: "files",

@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { t as tr } from "../i18n";
 import { drawFrame, duration, visualSources, visualTimes, mediaUrl, type Story, type Visual } from "../lib/studioStory";
 import { timelineAudio } from "../lib/studioAudio";
 import { ErrorNote } from "./ui";
+import { timelineMarkup, timelineStyle } from "../../../server/src/studiomotion";
 
 export function StudioPlayback({
   story,
@@ -217,9 +218,17 @@ export function StudioPlayback({
       }
     }
   }
+  const motion = story.motion;
+  const showMotion = motion && time >= motion.start && time < motion.end;
   return (
     <div className="studio-player">
-      <canvas ref={canvas} width={width} height={height} aria-label={story.title} />
+      <div className="studio-stage" style={{ "--studio-aspect": width / height } as CSSProperties}>
+        <canvas ref={canvas} width={width} height={height} aria-label={story.title} />
+        {motion && <style>{timelineStyle}</style>}
+        {showMotion && <div className="hf-stage hf-seek" aria-hidden="true"
+          style={{ "--offset": `${-(time - motion.start)}s` } as CSSProperties}
+          dangerouslySetInnerHTML={{ __html: timelineMarkup(motion) }} />}
+      </div>
       <div className="studio-transport">
         <button
           className="btn btn-small"
@@ -244,7 +253,7 @@ export function StudioPlayback({
         <output>
           {time.toFixed(1)} / {total.toFixed(1)} s
         </output>
-        <button
+        {!motion && <button
           className="btn btn-primary btn-small"
           disabled={!ready || mode === "play"}
           onClick={() => (mode === "export" ? stop.current() : void start(true))}
@@ -252,7 +261,7 @@ export function StudioPlayback({
           {mode === "export"
             ? tr("studio.cancelExport")
             : tr("studio.exportVideo")}
-        </button>
+        </button>}
       </div>
       <ErrorNote>{error}</ErrorNote>
     </div>

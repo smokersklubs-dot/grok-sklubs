@@ -60,13 +60,19 @@
   border-radius: var(--r-md);
   overflow: hidden;
 }
-.studio-player canvas {
+.studio-stage {
+  position: relative;
+  width: min(100%, calc(36vh * var(--studio-aspect)));
+  margin-inline: auto;
+}
+.studio-stage canvas {
   display: block;
   width: 100%;
   height: auto;
-  max-height: 36vh;
-  object-fit: contain;
   background: #191b22;
+}
+.studio-add-timeline {
+  margin-block: 6px;
 }
 .studio-transport,
 .studio-actions {

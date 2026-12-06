@@ -6,6 +6,7 @@ import { publishStagedFile } from "./stagedfile.js";
 import { COMPOSITE_SOURCE_TYPE, labelAiVideoFile } from "./aivideo.js";
 import { MAX_UPLOAD_BYTES } from "./uploadlimits.js";
 import { studioCanvasSource } from "./studiocanvassource.js";
+import { timelineComposition } from "./studiomotion.js";
 import {
   drainExports,
   enqueueExport,
@@ -85,6 +86,7 @@ async function encode(
     story,
     voices,
     javascript,
+    ...(story.motion ? { motionHtml: timelineComposition(story.motion, story.aspect) } : {}),
     "frames.py": template("frames.py"),
     "video_project.py": template("video_project.py"),
   });
@@ -122,6 +124,8 @@ async function encode(
     ) {
       if (/VIDEO_TOO_LARGE/.test(rendered.stderr))
         throw Error(message(locale, "The MP4 exceeds 1 GB. Shorten the timeline."));
+      if (/HYPERFRAMES_UNAVAILABLE/.test(rendered.stderr))
+        throw Error(message(locale, "HyperFrames is unavailable on the bot desktop. Restart its desktop and retry."));
       if (/STUDIO_STORAGE_FULL|ENOSPC/.test(rendered.stderr))
         throw Error(message(locale, "The server needs more storage to save the MP4."));
       const long = /VOICE_TOO_LONG:(\d+)/.exec(rendered.stderr);

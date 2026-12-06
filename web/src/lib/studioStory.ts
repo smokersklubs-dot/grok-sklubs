@@ -1,6 +1,7 @@
 import type { StudioClip } from "../../../server/src/studioclips";
 import type { StudioTechnique } from "../../../server/src/studiotechniques";
 import type { StudioCaption } from "../../../server/src/studiocaptions";
+import type { StudioMotion } from "../../../server/src/studiomotion";
 import { drawTechnique, kineticTitle, techniqueColors, techniqueLabels } from "./studioTechniques.ts";
 
 export type Style = "editorial" | "draw" | "diagram" | "type" | "capture";
@@ -16,6 +17,7 @@ export interface Scene {
 export interface Story {
   clips?: StudioClip[];
   captions?: StudioCaption[];
+  motion?: StudioMotion;
   title: string;
   scenes: Scene[];
   aspect: "wide" | "vertical" | "square";

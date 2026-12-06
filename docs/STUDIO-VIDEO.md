@@ -20,9 +20,19 @@ Dépose un MP4, MOV H.264 ou WebM dans la conversation de Jiren et demande par e
 
 Dans **Sous-titres**, corrige le texte ou ses repères. Le bouton de chaque ligne place la lecture au début du sous-titre. **Enregistrer** crée une version, puis **Créer le MP4** exporte cette version avec les sous-titres incrustés et le son du rush. Le même volet permet aussi de télécharger les fichiers SRT et VTT. Un rush sans paroles détectées ouvre un montage dont la piste de sous-titres est vide.
 
+### Frise animée HyperFrames
+
+Demande à ton bot « Ajoute une frise de la 2e à la 7e seconde, avec les étapes Rush, Correction et Export ». L’outil video_studio_from_rush crée le clip avec son audio, ses sous-titres et une frise modifiable. Sur un projet déjà ouvert, utilise **Ajouter une frise animée**, ou demande à ton bot de mettre à jour le montage. La frise accepte un titre, deux à quatre étapes et une durée de 0,5 à 30 secondes comprise dans la vidéo.
+
+Modifie le titre, les étapes et les repères dans **Frise animée HyperFrames**. **Voir la frise dans l’aperçu** positionne la lecture au début du calque. Enregistre une version puis utilise **Créer le MP4**. Le bureau Linux de chaque bot utilise la version locale épinglée de HyperFrames pour rendre le calque, puis l’incruste dans le MP4 en conservant la piste audio et les sous-titres. Le rush et le projet restent dans la bibliothèque privée du bot.
+
 « Fais-moi un Reel de quinze secondes sur la germination avec une voix off en français » demande au bot d’écrire le script, de créer les plans verticaux dans le studio, puis de livrer le film dans le chat. Pour modifier le film, corriger le montage et exporter sa nouvelle version. Depuis le studio, **Créer le MP4** exporte la version enregistrée et **Lire les titres en voix off** ajoute une narration.
 
 Sur les bureaux Linux, le rendu utilise le moteur local de MoneyPrinterTurbo. Chromium dessine les images avec le même code que l’aperçu. Le moteur assemble les plans en H.264 avec une piste AAC. Il reprend les fichiers du bot, les légendes, la durée, le décalage et la sourdine de la bande-son. La voix française ou anglaise est synthétisée par le service Piper local quand il est disponible. Le film est livré dans la bibliothèque du bot et dans sa conversation. La publication sur les réseaux sociaux est une action distincte. [Source du moteur et licence MIT](https://github.com/harry0703/MoneyPrinterTurbo/tree/92e0f9a55b91e353565015aab74b7c50cc28f148)
+
+## Outils vidéo avancés
+
+Chaque bot peut demander le catalogue avec video_workflow. Le catalogue indique quels outils sont installés sur les bureaux Linux, quels dépôts peuvent être préparés dans la bibliothèque du bot et quels projets se consultent en référence. Le checkout incrémental utilise la révision indiquée et prépare les sources. Les moteurs, les poids et les clés externes suivent leurs propres prérequis.
 
 ## Techniques d’animation et guides des auteurs
 

@@ -11,6 +11,7 @@ import { MAX_CLIPS, MAX_PROJECT_SECONDS, MAX_SHOTS, validClips, type StudioClip 
 import { isStudioTechnique, studioTechniques, type StudioTechnique } from "./studiotechniques.js";
 import { validCaptions, type StudioCaption } from "./studiocaptions.js";
 import { storyFromRush } from "./studiorush.js";
+import { studioMotionSchema, validStudioMotion, type StudioMotion } from "./studiomotion.js";
 
 interface Scene {
   technique?: StudioTechnique;
@@ -23,6 +24,7 @@ interface Scene {
 export interface StudioStory {
   clips?: StudioClip[];
   captions?: StudioCaption[];
+  motion?: StudioMotion;
   title: string;
   aspect: string;
   scenes: Scene[];
@@ -76,6 +78,9 @@ export function storyFor(botId: string, input: any): StudioStory | null {
       text: s.text.trim(), seconds: s.seconds, style: s.style, media: s.media,
     });
   }
+  const motion: unknown = input.motion;
+  const duration = Math.max(scenes.reduce((sum, scene) => sum + scene.seconds, 0),
+    ...(input.clips ?? []).map((clip: StudioClip) => clip.start + (clip.outPoint - clip.inPoint)));
   if (
     !title ||
     !["wide", "vertical", "square"].includes(input.aspect) ||
@@ -84,12 +89,16 @@ export function storyFor(botId: string, input: any): StudioStory | null {
     !Number.isFinite(input.offset) ||
     input.offset < 0 ||
     input.offset > MAX_PROJECT_SECONDS ||
-    !validCaptions(input.captions, Math.max(scenes.reduce((sum, scene) => sum + scene.seconds, 0),
-      ...(input.clips ?? []).map((clip: StudioClip) => clip.start + (clip.outPoint - clip.inPoint))))
+    !validCaptions(input.captions, duration) ||
+    !validStudioMotion(motion, duration)
   )
     return null;
   return {
     title,
+    ...(motion ? { motion: {
+      type: motion.type, start: motion.start, end: motion.end,
+      title: motion.title.trim(), steps: motion.steps.map(step => step.trim()),
+    } } : {}),
     ...(input.captions ? { captions: input.captions.map(({ start, end, text }: StudioCaption) => ({ start, end, text: text.trim() })) } : {}),
     ...(input.clips?.length ? { clips: input.clips.map((c: StudioClip) => ({
       id: c.id, kind: c.kind, name: c.name.trim(), path: c.path, start: c.start, inPoint: c.inPoint, outPoint: c.outPoint,
@@ -203,7 +212,7 @@ export function registerVideoStudio(api: Hono<any>) {
 export const videoRushTool: BuiltinTool = {
   spec: {
     name: "video_studio_from_rush",
-    description: "Turn a video uploaded to this bot into one private editable clip with its original sound and automatic timed subtitles. Use this for a clip, Reel or Short based on an uploaded rush, instead of creating simulated captions or generating replacement footage. The user can correct the preview and export MP4.",
+    description: "Turn a video uploaded to this bot into one private editable clip with its original sound and automatic timed subtitles. When requested, add one editable animated HyperFrames timeline using motion. Use this for a clip, Reel or Short based on an uploaded rush, instead of creating simulated captions or generating replacement footage. The user can correct the preview and export MP4.",
     inputSchema: {
       type: "object",
       properties: {
@@ -213,6 +222,7 @@ export const videoRushTool: BuiltinTool = {
         duration_seconds: { type: "number", minimum: 0.5, maximum: 60, description: "Defaults to up to 30 seconds from the selected start." },
         aspect: { type: "string", enum: ["wide", "vertical", "square"], description: "Omit to match the source orientation." },
         language: { type: "string", description: "Language of the original speech, such as fr, en or auto." },
+        motion: studioMotionSchema,
       },
       required: ["file"],
     },
@@ -244,6 +254,7 @@ export const videoStudioTool: BuiltinTool = {
         title: { type: "string" },
         aspect: { type: "string", enum: ["wide", "vertical", "square"] },
         audio: { type: "string", description: "Soundtrack from this bot's uploads/ or audio/ library, including a WAV returned by VoiceStudio generate_speech." },
+        motion: studioMotionSchema,
         captions: {type:"array", description:"Optional independent subtitles, in seconds from timeline start. Preserve their precise timing unless asked to change it.", items:{
           type:"object", properties:{start:{type:"number"}, end:{type:"number"}, text:{type:"string",maxLength:180}}, required:["start","end","text"]}},
         aiLabel: { type: "boolean", description: "Show a small « Généré par IA » / « AI-generated » mention on the video and mark the exported MP4 as AI-made in its metadata. Set it when the montage contains generated images or clips, or when the user asks." },
@@ -283,6 +294,7 @@ export const videoStudioTool: BuiltinTool = {
       scenes: raw,
       clips: a.clips,
       captions: a.captions,
+      motion: a.motion,
       aspect: a.aspect || "wide",
       audio: a.audio ?? "",
       offset: 0,
@@ -328,6 +340,8 @@ export const updateVideoStudio: BuiltinTool = {
     },
   },
   run: async (a, c) => {
+    if (c.origin && c.origin !== "user" || c.bot.userId !== c.user.id)
+      return { content: "The video project can only be changed at its owner’s request.", isError: true };
     if (typeof a.name !== "string" || !/^artifact-video-[a-f0-9-]{36}$/.test(a.name))
       return { content: "Unknown video project.", isError: true };
     const path = "artifacts/" + a.name + ".html";

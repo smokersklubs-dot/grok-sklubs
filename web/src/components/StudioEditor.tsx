@@ -14,6 +14,8 @@ import { MAX_PROJECT_SECONDS, MAX_SHOTS, validClips } from "../../../server/src/
 import { validCaptions } from "../../../server/src/studiocaptions";
 import { StudioLibraryAudio } from "./StudioLibraryAudio";
 import { StudioSubtitles } from "./StudioSubtitles";
+import { StudioMotionEditor } from "./StudioMotionEditor";
+import { validStudioMotion } from "../../../server/src/studiomotion";
 import { ErrorNote, Loading } from "./ui";
 import "./VideoStudio.css";
 import "./Comfort.css";
@@ -52,7 +54,7 @@ export function StudioEditor({
       .then(async (r) => {
         if (!r.ok) throw Error("Studio " + r.status);
         const s = await r.json();
-        if (!validClips(s?.clips) || !validStory(s) || !validCaptions(s.captions, duration(s))) throw Error(tr("studio.invalidProject"));
+        if (!validClips(s?.clips) || !validStory(s) || !validCaptions(s.captions, duration(s)) || !validStudioMotion(s.motion, duration(s))) throw Error(tr("studio.invalidProject"));
         if (active) setStory(s);
       })
       .catch((e) => {
@@ -98,6 +100,11 @@ export function StudioEditor({
         "Check the subtitle text and timing. Cues must be in order and must not overlap.");
       return;
     }
+    if (!validStudioMotion(model.motion, total)) {
+      setError(fr ? "Vérifie le titre, les étapes et les repères de la frise. Elle doit durer entre 0,5 et 30 secondes et tenir dans la vidéo." :
+        "Check the timeline title, steps and timing. It must last 0.5 to 30 seconds and fit within the video.");
+      return;
+    }
     setError("");
     setBusy(true);
     try {
@@ -133,6 +140,8 @@ export function StudioEditor({
     <section className="studio-editor">
       <StudioPlayback solo={speakers.includes(solo) ? solo : ""} story={story} bot={bot} time={time} onTime={setTime} fr={fr} />
       <StudioSubtitles story={story} fr={fr} onSeek={setTime} onEdit={editable && !busy ? captions => update({ ...model, captions }) : undefined} />
+      {mp4 && <StudioMotionEditor motion={story.motion} length={total} time={time} fr={fr} onSeek={setTime}
+        onEdit={editable && !busy ? motion => update({ ...model, motion }) : undefined} />}
       {mp4 && <StudioMp4 key={name + "/" + savedVersion} bot={bot} name={name} version={savedVersion} dirty={dirty || busy} fr={fr} thread={thread} />}
       <div className="studio-tracks" aria-label={tr("studio.timelineTracks")}>
         {(["Image", tr("studio.titles"), "Audio"] as const).map((label, i) => (

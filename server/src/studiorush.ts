@@ -7,6 +7,7 @@ import { captionsFromSpeech } from "./studiocaptions.js";
 import { wavOf } from "./voice/vad.js";
 import type { BotRecord } from "./store.js";
 import type { StudioStory } from "./videostudio.js";
+import { validStudioMotion } from "./studiomotion.js";
 
 const MAX_RUSH_SECONDS = 60;
 const RATE = 16_000;
@@ -45,6 +46,10 @@ export async function storyFromRush(bot: BotRecord, args: Record<string, unknown
   const info = JSON.parse(decoded.raw.subarray(0, split).toString("utf8")) as { width: number; height: number; seconds: number; hasAudio: boolean };
   if (!Number.isFinite(info.width) || info.width <= 0 || !Number.isFinite(info.height) || info.height <= 0 ||
     !Number.isFinite(info.seconds) || info.seconds < 0.5 || info.seconds > MAX_RUSH_SECONDS) throw new Error("Durée ou dimensions du rush invalides.");
+  const motion = args.motion;
+  if (!validStudioMotion(motion, info.seconds)) {
+    throw new Error("Indique un titre, 2 à 4 étapes et une frise comprise dans le clip (0,5 à 30 secondes).");
+  }
   const pcm = decoded.raw.subarray(split + 1);
   if (pcm.length % 2 !== 0) throw new Error("La bande-son du rush est illisible.");
   const captions = pcm.length ? await recognize(pcm, info.seconds, language, signal) : [];
@@ -58,6 +63,7 @@ export async function storyFromRush(bot: BotRecord, args: Record<string, unknown
       { ...source, id: "rush-video", kind: "visual", scale: 1, fit: aspect ? "cover" : "contain" },
       ...(info.hasAudio && pcm.length ? [{ ...source, id: "rush-audio", kind: "audio" as const, volume: 1 }] : []),
     ],
+    ...(motion ? { motion } : {}),
     captions, audio: "", offset: 0, muted: false,
   };
 }

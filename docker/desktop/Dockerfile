@@ -112,6 +112,11 @@ RUN cd /opt/sklubot/web-tools && npm ci --ignore-scripts --omit=dev --no-audit -
     && ln -sf /opt/sklubot/sklubot-axe /usr/local/bin/sklubot-axe \
     && lighthouse --version && mmdc --version && chrome-devtools-mcp --version
 
+# HyperFrames renders typed Studio overlays on the bot desktop using its existing Chromium and FFmpeg.
+COPY video-tools/package.json video-tools/package-lock.json /opt/sklubot/video-tools/
+RUN cd /opt/sklubot/video-tools && npm ci --ignore-scripts --omit=dev --no-audit --no-fund --no-update-notifier \
+    && node_modules/.bin/hyperframes --version && npm cache clean --force
+
 # Clients of the sound card find it here (docker/desktop/sound.sh). What the bot installs in its home folder stays (the
 # home is a volume): ~/.local/bin comes last on the PATH, so it never hides the computer's own programs.
 ENV PULSE_SERVER=unix:/tmp/pulse/native PATH=$PATH:/root/.local/bin
