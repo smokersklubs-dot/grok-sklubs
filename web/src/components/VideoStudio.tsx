@@ -66,7 +66,7 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
         );
       const result = await api<{ token: string; title: string }>("POST", "/bots/" + bot + "/video-studio", {
         key: key.current,
-        ...(story ? { story } : { rush: { file: paths[0], title: title.trim(), aspect } }),
+        ...(story ? { story } : { rush: { file: paths[0], title: title.trim(), aspect, rough_cut: true } }),
       });
       const s = useStore.getState();
       s.selectBot(bot);

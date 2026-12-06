@@ -8,8 +8,10 @@ import { wavOf } from "./voice/vad.js";
 import type { BotRecord } from "./store.js";
 import type { StudioStory } from "./videostudio.js";
 import { validStudioMotion } from "./studiomotion.js";
+import { MAX_ROUGH_SECONDS, roughSource, type RoughReview } from "./studioroughcut.js";
+import { reviewRush } from "./studioroughanalysis.js";
 
-const MAX_RUSH_SECONDS = 60;
+const MAX_RUSH_SECONDS = MAX_ROUGH_SECONDS;
 const RATE = 16_000;
 const template = () => readFileSync(new URL("../templates/moneyprinter/rush.py", import.meta.url), "utf8");
 
@@ -28,32 +30,14 @@ export async function storyFromRush(bot: BotRecord, args: Record<string, unknown
   if (aspect !== undefined && aspect !== "wide" && aspect !== "vertical" && aspect !== "square") throw new Error("Format vidéo invalide.");
   const language = args.language ?? "auto";
   if (typeof language !== "string" || !/^(?:auto|[a-z]{2})$/.test(language)) throw new Error("Indique le code langue du rush, ou laisse la détection automatique.");
-  if (computerKind() !== "linux") throw new Error("Ce montage nécessite un bureau Linux pour le bot.");
-  // Validate in the bot's own library before allowing the renderer to open its shared copy.
-  try { closeSync(openLibraryFile(bot.id, file).fd); }
-  catch { throw new Error("Ce rush est introuvable dans les fichiers de ce bot."); }
-  const filename = file.slice("uploads/".length);
-  const decoded = await linuxExec(bot.id, bot.userId, workspaceOf(bot.id), ["python3", "-I", "-B", "-c", template()], 60, {
-    input: JSON.stringify({ bot: bot.id, filename, start, length }), binary: true, maxBytes: RATE * 2 * MAX_RUSH_SECONDS + 2048, signal,
-  });
-  if (decoded.code !== 0) {
-    if (decoded.stderr.includes("RUSH_TIMING")) throw new Error("Le passage demandé est trop court ou se trouve après la fin du rush.");
-    if (decoded.stderr.includes("RUSH_CODEC")) throw new Error("Ce format vidéo ne se lit pas dans le studio : exporte le rush en MP4 depuis ton téléphone ou ton logiciel, puis envoie-le à nouveau.");
-    throw new Error("Le studio n’a pas pu lire ce rush. Vérifie le fichier vidéo.");
-  }
-  const split = decoded.raw.indexOf(10);
-  if (split < 1 || split > 2048) throw new Error("Le studio n’a reçu aucune information vidéo.");
-  const info = JSON.parse(decoded.raw.subarray(0, split).toString("utf8")) as { width: number; height: number; seconds: number; hasAudio: boolean };
-  if (!Number.isFinite(info.width) || info.width <= 0 || !Number.isFinite(info.height) || info.height <= 0 ||
-    !Number.isFinite(info.seconds) || info.seconds < 0.5 || info.seconds > MAX_RUSH_SECONDS) throw new Error("Durée ou dimensions du rush invalides.");
+  const { info, pcm } = await decodeRush(bot, file, start, length, signal, args.rough_cut === true);
   const motion = args.motion;
   if (!validStudioMotion(motion, info.seconds)) {
     throw new Error("Indique un titre, 2 à 4 étapes et une frise comprise dans le clip (0,5 à 30 secondes).");
   }
-  const pcm = decoded.raw.subarray(split + 1);
-  if (pcm.length % 2 !== 0) throw new Error("La bande-son du rush est illisible.");
   const captions = pcm.length ? await recognize(pcm, info.seconds, language, signal) : [];
   signal.throwIfAborted();
+  const filename = file.slice("uploads/".length);
   const source = { path: file, name: filename.slice(0, 100), start: 0, inPoint: start, outPoint: start + info.seconds };
   return {
     title: typeof args.title === "string" && args.title.trim() ? args.title.trim().slice(0, 110) : filename.replace(/\.[^.]+$/, "").slice(0, 110),
@@ -64,8 +48,44 @@ export async function storyFromRush(bot: BotRecord, args: Record<string, unknown
       ...(info.hasAudio && pcm.length ? [{ ...source, id: "rush-audio", kind: "audio" as const, volume: 1 }] : []),
     ],
     ...(motion ? { motion: { ...motion, design: motion.design ?? "editorial" } } : {}),
+    ...(args.rough_cut === true ? { roughCut: pcm.length ? reviewRush(pcm, info.seconds, captions) : visualReview(info.visualMarks) } : {}),
     captions, captionStyle: "editorial", audio: "", offset: 0, muted: false,
   };
+}
+
+export async function analyzeStudioRush(bot: BotRecord, story: StudioStory, signal: AbortSignal) {
+  const source = roughSource(story);
+  if (!source) throw new Error("Ouvre un montage avec un seul rush continu de 60 secondes maximum.");
+  const { info, pcm } = await decodeRush(bot, source.visual.path, source.visual.inPoint, source.duration, signal, true);
+  return pcm.length ? reviewRush(pcm, source.duration, story.captions ?? []) : visualReview(info.visualMarks);
+}
+
+function visualReview(points: number[]): RoughReview {
+  return { cuts: [], highlights: points.map(time => ({ time, visual: true })) };
+}
+
+async function decodeRush(bot: BotRecord, file: string, start: number, length: number, signal: AbortSignal, visualAnalysis: boolean) {
+  if (computerKind() !== "linux") throw new Error("Ce montage nécessite un bureau Linux pour le bot.");
+  // Validate in the bot's own library before allowing the renderer to open its shared copy.
+  try { closeSync(openLibraryFile(bot.id, file).fd); }
+  catch { throw new Error("Ce rush est introuvable dans les fichiers de ce bot."); }
+  const filename = file.slice("uploads/".length);
+  const decoded = await linuxExec(bot.id, bot.userId, workspaceOf(bot.id), ["python3", "-I", "-B", "-c", template()], 60, {
+    input: JSON.stringify({ bot: bot.id, filename, start, length, visual_analysis: visualAnalysis }), binary: true, maxBytes: RATE * 2 * MAX_RUSH_SECONDS + 2048, signal,
+  });
+  if (decoded.code !== 0) {
+    if (decoded.stderr.includes("RUSH_TIMING")) throw new Error("Le passage demandé est trop court ou se trouve après la fin du rush.");
+    if (decoded.stderr.includes("RUSH_CODEC")) throw new Error("Ce format vidéo ne se lit pas dans le studio : exporte le rush en MP4 depuis ton téléphone ou ton logiciel, puis envoie-le à nouveau.");
+    throw new Error("Le studio n’a pas pu lire ce rush. Vérifie le fichier vidéo.");
+  }
+  const split = decoded.raw.indexOf(10);
+  if (split < 1 || split > 2048) throw new Error("Le studio n’a reçu aucune information vidéo.");
+  const info = JSON.parse(decoded.raw.subarray(0, split).toString("utf8")) as { width: number; height: number; seconds: number; hasAudio: boolean; visualMarks: number[] };
+  if (!Number.isFinite(info.width) || info.width <= 0 || !Number.isFinite(info.height) || info.height <= 0 ||
+    !Number.isFinite(info.seconds) || info.seconds < 0.5 || info.seconds > MAX_RUSH_SECONDS) throw new Error("Durée ou dimensions du rush invalides.");
+  const pcm = decoded.raw.subarray(split + 1);
+  if (pcm.length % 2 !== 0) throw new Error("La bande-son du rush est illisible.");
+  return { info, pcm };
 }
 
 async function recognize(pcm: Buffer, seconds: number, language: string, signal: AbortSignal) {

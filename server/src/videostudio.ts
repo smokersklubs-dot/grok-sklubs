@@ -11,7 +11,8 @@ import { MAX_CLIPS, MAX_PROJECT_SECONDS, MAX_SHOTS, validClips, type StudioClip 
 import { isStudioTechnique, studioTechniques, type StudioTechnique } from "./studiotechniques.js";
 import { validCaptions, type StudioCaption } from "./studiocaptions.js";
 import { studioCaptionStyles, studioMixSchema, validStudioMix, validCaptionStyle, type StudioMix, type StudioCaptionStyle } from "./studioproductionsettings.js";
-import { storyFromRush } from "./studiorush.js";
+import { analyzeStudioRush, storyFromRush } from "./studiorush.js";
+import { roughSource, validRoughReview, type RoughReview } from "./studioroughcut.js";
 import { studioMotionSchema, validStudioMotion, type StudioMotion } from "./studiomotion.js";
 import { shotPresets, validBeats, validLook, validShotPresets, type StudioLook, type StudioShotPresets } from "./studiopresets.js";
 import { montageArgs, montageProperties, montageSceneProperties } from "./studiomontage.js";
@@ -29,6 +30,7 @@ export interface StudioStory {
   captions?: StudioCaption[];
   captionStyle?: StudioCaptionStyle;
   mix?: StudioMix;
+  roughCut?: RoughReview;
   motion?: StudioMotion;
   look?: StudioLook;
   beats?: number[];
@@ -90,6 +92,7 @@ export function storyFor(botId: string, input: any): StudioStory | null {
   const motion: unknown = input.motion;
   const duration = Math.max(scenes.reduce((sum, scene) => sum + scene.seconds, 0),
     ...(input.clips ?? []).map((clip: StudioClip) => clip.start + (clip.outPoint - clip.inPoint)));
+  const source = roughSource({ scenes, clips: input.clips, audio: input.audio });
   if (
     !title ||
     !["wide", "vertical", "square"].includes(input.aspect) ||
@@ -101,6 +104,7 @@ export function storyFor(botId: string, input: any): StudioStory | null {
     !validCaptions(input.captions, duration) ||
     !validCaptionStyle(input.captionStyle) ||
     !validStudioMix(input.mix) ||
+    (input.roughCut !== undefined && source && !validRoughReview(input.roughCut, duration)) ||
     !validStudioMotion(motion, duration) ||
     !validLook(input.look) ||
     !validBeats(input.beats)
@@ -111,11 +115,13 @@ export function storyFor(botId: string, input: any): StudioStory | null {
     ...(motion ? { motion: {
       type: motion.type, start: motion.start, end: motion.end,
       ...(motion.design ? { design: motion.design } : {}),
+      ...(motion.placement ? { placement: motion.placement } : {}),
       title: motion.title.trim(), steps: motion.steps.map(step => step.trim()),
     } } : {}),
     ...(input.captionStyle ? { captionStyle: input.captionStyle } : {}),
     ...(input.look ? { look: input.look } : {}),
     ...(input.beats?.length ? { beats: [...input.beats] } : {}),
+    ...(input.roughCut && source ? { roughCut: input.roughCut } : {}),
     ...(input.mix ? { mix: { gainDb: input.mix.gainDb, fadeIn: input.mix.fadeIn, fadeOut: input.mix.fadeOut } } : {}),
     ...(input.captions ? { captions: input.captions.map(({ start, end, text }: StudioCaption) => ({ start, end, text: text.trim() })) } : {}),
     ...(input.clips?.length ? { clips: input.clips.map((c: StudioClip) => ({
@@ -187,6 +193,33 @@ export function saveProject(name: string, story: StudioStory, ctx: Parameters<ty
 }
 
 export function registerVideoStudio(api: Hono<any>) {
+  const analyzing = new Set<string>();
+  api.post("/bots/:id/video-studio/rough-cut", async c => {
+    const user = c.get("user");
+    const bot = bots.owned(user.id, c.req.param("id") ?? "");
+    if (!bot || bot.kind !== "agent" || bot.hidden) return c.notFound();
+    const body = await c.req.json().catch(() => null);
+    if (!body || typeof body.key !== "string" || !/^[a-f0-9-]{36}$/.test(body.key) ||
+      !Number.isSafeInteger(body.version)) return c.json({ error: "Projet invalide." }, 400);
+    const path = "artifacts/artifact-video-" + body.key + ".html";
+    const page = pages.forPath(bot.id, path, config.publicUrl);
+    const version = pageVersions.list(bot.id, path)[0];
+    if (!page || page.userId !== user.id || page.visibility !== "private" || !version) return c.notFound();
+    if (version.id !== body.version) return c.json({ error: "Une autre version a été enregistrée. Rouvre le montage." }, 409);
+    const file = pageFiles.get(bot.id, path, "studio.json");
+    const story = file && storyFor(bot.id, JSON.parse(file));
+    if (!story || !roughSource(story)) return c.json({ error: "Le dérushage nécessite un seul rush continu." }, 400);
+    if (analyzing.has(user.id)) return c.json({ error: "Une analyse est déjà en cours." }, 409);
+    if (story.roughCut) return c.json(story.roughCut);
+    analyzing.add(user.id);
+    try {
+      return c.json(await analyzeStudioRush(bot, story, c.req.raw.signal));
+    } catch (error) {
+      return c.json({ error: (error as Error).message }, 400);
+    } finally {
+      analyzing.delete(user.id);
+    }
+  });
   api.post("/bots/:id/video-studio", async (c) => {
     const user = c.get("user");
     const bot = bots.owned(user.id, c.req.param("id") ?? "");
@@ -231,7 +264,7 @@ export function registerVideoStudio(api: Hono<any>) {
 export const videoRushTool: BuiltinTool = {
   spec: {
     name: "video_studio_from_rush",
-    description: "Turn a video uploaded to this bot into one private editable clip with its original sound and automatic timed subtitles. When requested, add one editable animated timeline (« frise animée ») using motion. Use this for a clip, Reel or Short based on an uploaded rush, instead of creating simulated captions or generating replacement footage. The user can correct the preview and export MP4.",
+    description: "Turn a video uploaded to this bot into one private editable clip with its original sound and automatic timed subtitles. Set rough_cut to suggest editable cuts and highlights for the owner to review. Acceptance is manual and the source stays intact. When requested, add one editable animated timeline (« frise animée ») using motion. Use this for a clip, Reel or Short based on an uploaded rush, instead of creating simulated captions or generating replacement footage. The user can correct the preview and export MP4.",
     inputSchema: {
       type: "object",
       properties: {
@@ -241,6 +274,7 @@ export const videoRushTool: BuiltinTool = {
         duration_seconds: { type: "number", minimum: 0.5, maximum: 60, description: "Defaults to up to 30 seconds from the selected start." },
         aspect: { type: "string", enum: ["wide", "vertical", "square"], description: "Omit to match the source orientation." },
         language: { type: "string", description: "Language of the original speech, such as fr, en or auto." },
+        rough_cut: { type: "boolean", description: "Analyze this rush and offer individually selectable cuts and highlights in the Studio." },
         motion: studioMotionSchema,
       },
       required: ["file"],
@@ -257,7 +291,10 @@ export const videoRushTool: BuiltinTool = {
       const name = "artifact-video-" + randomUUID();
       const out = saveProject(name, story, c);
       if (out.isError) return out;
-      return { summary: story.title, content: `Montage privé ${name}. ${story.captions?.length ?? 0} sous-titre(s) détecté(s). ${out.content}` };
+      const review = story.roughCut
+        ? ` ${story.roughCut.cuts.length} coupe(s) à vérifier et ${story.roughCut.highlights.length} passage(s) à revoir dans le Studio.`
+        : "";
+      return { summary: story.title, content: `Montage privé ${name}. ${story.captions?.length ?? 0} sous-titre(s) détecté(s).${review} ${out.content}` };
     } catch (error) { return { isError: true, content: (error as Error).message }; }
   },
 };

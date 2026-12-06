@@ -8,6 +8,8 @@ import { applyLook, compositeTransition, drawCamera, drawKineticTitle, ease, exi
 
 import type { StudioCaptionStyle, StudioMix } from "../../../server/src/studioproductionsettings";
 
+import type { RoughReview } from "../../../server/src/studioroughcut";
+
 export type Style = "editorial" | "draw" | "diagram" | "type" | "capture";
 export interface SpeechTake { speaker: string; text: string; voice: string; path: string }
 export interface Scene extends StudioShotPresets {
@@ -23,6 +25,7 @@ export interface Story {
   captions?: StudioCaption[];
   captionStyle?: StudioCaptionStyle;
   mix?: StudioMix;
+  roughCut?: RoughReview;
   motion?: StudioMotion;
   /** Colour look of the whole film (absent: the original colours). */
   look?: StudioLook;

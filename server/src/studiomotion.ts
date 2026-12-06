@@ -1,6 +1,7 @@
 export interface StudioMotion {
   type: "timeline";
   design?: "classic" | "editorial";
+  placement?: "top" | "lower";
   start: number;
   end: number;
   title: string;
@@ -13,6 +14,7 @@ export function validStudioMotion(value: unknown, duration: number): value is St
   const motion = value as StudioMotion;
   return motion.type === "timeline" &&
     (motion.design === undefined || motion.design === "classic" || motion.design === "editorial") &&
+    (motion.placement === undefined || motion.placement === "top" || motion.placement === "lower") &&
     Number.isFinite(motion.start) && Number.isFinite(motion.end) && motion.start >= 0 &&
     motion.end - motion.start >= 0.499999 && motion.end - motion.start <= 30.000001 && motion.end <= duration + 0.000001 &&
     typeof motion.title === "string" && !!motion.title.trim() && motion.title.length <= 64 &&
@@ -27,6 +29,7 @@ export const studioMotionSchema = {
   properties: {
     type: { type: "string", enum: ["timeline"] },
     design: { type: "string", enum: ["classic", "editorial"] },
+    placement: { type: "string", enum: ["top", "lower"], description: "Move the timeline below the center to keep a title at the top visible." },
     start: { type: "number", minimum: 0 },
     end: { type: "number", description: "End in seconds, up to 30 seconds after start and within the video." },
     title: { type: "string", maxLength: 64 },
@@ -40,7 +43,8 @@ const escapeMarkup = (text: string) => text.replace(/[&<>"']/g, char =>
 
 export function timelineMarkup(motion: StudioMotion): string {
   const editorial = motion.design === "editorial";
-  return '<div class="hf-track' + (editorial ? ' hf-editorial' : '') + '"><span class="hf-title">' + escapeMarkup(motion.title) +
+  const placement = motion.placement === "lower" ? " hf-lower" : "";
+  return '<div class="hf-track' + (editorial ? ' hf-editorial' : '') + placement + '"><span class="hf-title">' + escapeMarkup(motion.title) +
     '</span><ol>' + motion.steps.map((step, index) =>
       '<li style="--step:' + index + '"><span class="hf-dot"></span><span>' + escapeMarkup(step) + '</span></li>',
     ).join("") + '</ol></div>';
@@ -64,6 +68,7 @@ export const timelineStyle = [
   '.hf-editorial ol{margin-top:2.15cqw;gap:1cqw}',
   '.hf-editorial li{border-color:#697483;font-size:2.16cqw;line-height:1.25}',
   '.hf-editorial .hf-dot{top:-.53cqw;width:.84cqw;height:.84cqw;background:#ffca85}',
+  '.hf-track.hf-lower{top:auto;bottom:27%}',
   '.hf-seek .hf-track,.hf-seek li{animation-play-state:paused}',
   '.hf-seek .hf-track{animation-delay:var(--offset)}',
   '.hf-seek li{animation-delay:calc(var(--offset) + .10s + var(--step)*.12s)}',

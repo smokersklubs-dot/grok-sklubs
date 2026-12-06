@@ -17,6 +17,7 @@ export function StudioPlayback({
   bot,
   time,
   onTime,
+  seekRevision,
   browserExport,
   solo = "",
   control,
@@ -25,6 +26,7 @@ export function StudioPlayback({
   bot: string;
   time: number;
   onTime: (n: number) => void;
+  seekRevision: number;
   browserExport: boolean;
   solo?: string;
   /** Lets the editor's keyboard shortcuts play, pause and stop the preview. */
@@ -120,10 +122,11 @@ export function StudioPlayback({
   refreshed.current = () => {
     if (!playing.current && canvas.current) drawFrame(canvas.current, story, assets.current, time);
   };
+  useEffect(() => () => stop.current(), []);
+  useEffect(() => { stop.current(); }, [seekRevision]);
   useEffect(() => {
     if (ready && !playing.current) paint(time, false);
-  }, [time, story, ready]);
-  useEffect(() => () => stop.current(), []);
+  }, [time, story, ready, seekRevision]);
   useEffect(() => {
     stop.current();
   }, [story, solo]);
