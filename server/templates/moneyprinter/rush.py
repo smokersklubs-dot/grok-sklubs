@@ -84,7 +84,7 @@ def main(job):
             pcm = subprocess.check_output(
                 ["ffmpeg", "-nostdin", "-v", "error", "-threads", "1", *limited, "-ss", str(start),
                  "-i", input_path, "-map", "0:a:0", "-vn", "-t", str(duration), "-ac", "1", "-ar",
-                 "16000", "-f", "s16le", "pipe:1"], pass_fds=(source,), timeout=35)
+                 "16000", "-f", "s16le", "pipe:1"], pass_fds=(source,), timeout=120)
         marks = visual_marks(source, limited, start, duration) if job.get("visual_analysis") and not pcm else []
         info = {"width": width, "height": height, "seconds": duration, "hasAudio": has_audio, "visualMarks": marks}
         sys.stdout.buffer.write(json.dumps(info).encode() + b"\n" + pcm)
