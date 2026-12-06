@@ -10,7 +10,7 @@ Le montage conserve un titre, un format, des plans ordonnés, un style et une du
 
 Dans **Réplique de ce plan**, indique l’intervenant et son texte. Tu peux produire une prise avec une voix Piper disponible, importer un enregistrement ou le choisir dans le dossier audio de ce bot. Le montage regroupe les prises par intervenant. **Solo** isole sa piste à l’écoute. L’export mixe toutes les prises avec la bande-son. Une prise commence au début du plan et se termine au plus tard à sa fin. Pour corriger une phrase, refais sa prise et enregistre la version.
 
-Dans **Pistes libres**, importe un clip ou réutilise un média du projet. Le début du clip règle sa position sur le montage. L’entrée et la sortie choisissent le passage du fichier source. Place plusieurs voix au même instant pour les mixer. Les couches visuelles ont chacune une position, une échelle, une opacité et un ordre de superposition. **Scinder à la tête de lecture** coupe une piste en deux segments modifiables. Si une piste dépasse le dernier plan, son image reste à l’écran jusqu’à la fin du montage.
+Dans **Calques et sons**, importe un clip ou réutilise un média du projet. Le début du clip règle sa position sur le montage. L’entrée et la sortie choisissent le passage du fichier source. Place plusieurs voix au même instant pour les mixer. Les couches visuelles ont chacune une position, une échelle, une opacité et un ordre de superposition. **Scinder à la tête de lecture** coupe une piste en deux segments modifiables. Si une piste dépasse le dernier plan, son image reste à l’écran jusqu’à la fin du montage.
 
 Un montage accepte 60 plans, 48 clips indépendants et 5 minutes. Chaque import et chaque MP4 serveur peut atteindre 1 Go sous réserve du stockage disponible. Les exports MP4 demandés au bureau Linux entrent dans une file persistante. Tu peux fermer le panneau et retrouver le rendu en rouvrant la même version. Après un redémarrage du serveur, un travail interrompu recommence depuis le début avec cette version. Le fichier terminé arrive dans la conversation d’origine. Un export en échec peut être relancé depuis le Studio.
 
@@ -76,6 +76,19 @@ Le bot crée une vidéo avec `video_generate` et une image avec `image_generate`
 
 Exclu, par choix : les outils qui enlèvent un filigrane, les modèles « sans filtre », les modèles sans API officielle, et MuAPI (décision du propriétaire en attente).
 
+## Timeline, préréglages et montage par le bot
+
+L’éditeur montre l’aperçu, une timeline à pistes (Vidéo, Calques, Texte, Sous-titres, Voix, Sons, Musique) et un panneau à quatre onglets : **Plan**, **Textes**, **Calques et sons**, **Film**. Sur la timeline : clic ou glisser sur la règle pour se déplacer, glisser un élément pour le déplacer, tirer un bord pour le raccourcir, ciseaux pour couper à la tête de lecture, corbeille pour supprimer. L’aimant aligne les bords sur les coupes, la tête de lecture et les temps forts de la musique. Ctrl + molette ou les loupes zooment. Raccourcis : Espace (lecture), ← → (une image, Maj : une seconde), Ctrl+Z / Ctrl+Maj+Z (annuler, rétablir), Suppr, S (couper). Au doigt, toucher un élément le sélectionne avant de pouvoir le glisser ; toutes les cibles font au moins 44 px.
+
+Les préréglages sont des champs facultatifs du montage, dessinés par le même code dans l’aperçu et dans l’export (fonction pure du temps, sans filtre propre à un navigateur) :
+
+- par plan : `transition` (`fade`, `fade-black`, `slide`, `zoom`, `blur`), `camera` (`ken-burns`, `push-in`, `parallax`), `textStyle` (`words`, `mask`, `letters`, `lower-third`), `focus` (sujet à garder dans le cadre quand le format change), `mediaIn` (début dans un rush vidéo) ;
+- pour le film : `look` (`neutral`, `warm`, `cine`, `soft-bw`) et `beats` (temps forts de la musique, en secondes).
+
+Un ancien montage n’a aucun de ces champs : il s’ouvre et s’exporte à l’identique (comparaison image par image dans les tests). L’outil `video_studio_create` accepte aussi `direction` (`calm`, `dynamic`, `documentary`) et `cut_on_beats` : le bot complète alors seulement les préréglages absents (`server/src/studiomontage.ts`) et cale les coupes sur le temps fort le plus proche (`snapCutsToBeats`, `server/src/studiopresets.ts`).
+
+Les licences des outils utilisés par le studio sont dans **Film → Crédits**.
+
 ## Naviguer pendant le montage
 
 Dans le chat, **+ → Naviguer sur le web** ouvre un onglet indépendant du bureau. Saisir des mots lance une recherche avec les fournisseurs déjà disponibles pour le bot. Une adresse ouvre directement le lecteur. Un clic sur une source citée dans le chat ouvre cette source dans un nouvel onglet du panneau. Les flèches permettent de retrouver les résultats ou une page lue.
@@ -85,7 +98,7 @@ Dans le chat, **+ → Naviguer sur le web** ouvre un onglet indépendant du bure
 ## Points d’entrée pour la suite
 
 - `server/src/videostudio.ts` valide la propriété des médias, les scènes et la version, puis écrit un artefact. Le point d’entrée du bot et celui de l’interface utilisent le même enregistrement.
-- `web/src/lib/studioStory.ts` décrit les scènes, les repères LRC, les styles et le dessin des images. `StudioEditor.tsx` gère les pistes et les révisions. `StudioPlayback.tsx` synchronise l’image et la musique et encode le fichier.
+- `web/src/lib/studioStory.ts` décrit les scènes, les repères LRC, les styles et le dessin des images ; `studioPresets.ts` dessine transitions, caméras, titres animés et étalonnages ; `studioTimelineOps.ts` contient les opérations de la timeline (déplacer, rogner, couper, supprimer, annuler). `StudioEditor.tsx` gère l’état et les révisions, `StudioTimeline.tsx` les pistes. Galerie : `?dev=gallery&section=studio`. `StudioPlayback.tsx` synchronise l’image et la musique et encode le fichier.
 - `WorkspaceDock.tsx` conserve les panneaux montés pendant le changement d’onglet. La lecture de pages publiques passe par `webreading.ts`. La connexion interactive à un site reprend le navigateur isolé du bot.
 - `server/src/videoworkflows.ts` propose neuf techniques natives et conserve les huit ateliers spécialisés historiques pour les bureaux Linux. `server/src/animationreferences.ts` associe chaque technique à la révision, au guide et à la licence de son auteur.
 - `scripts/test-studio-export.py` vérifie le résultat du rendu sur des pixels et des fréquences connus. Il s’exécute depuis la racine dans un conteneur jetable de l’image `sklubot-desktop`.

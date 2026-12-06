@@ -1,10 +1,15 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { getLocale, t as tr } from "../i18n";
+import { getLocale, intlLocale, t as tr } from "../i18n";
 import { api, apiUpload, errText } from "../api";
 import { mediaUrl, type Scene, type SpeechTake } from "../lib/studioStory";
 import type { Attachment, PiperVoiceInfo } from "../types";
 import { StudioLibraryAudio } from "./StudioLibraryAudio";
 import { ErrorNote } from "./ui";
+
+/** "fr" → "français" in the interface language; the raw code if the browser cannot name it. */
+function languageName(code: string) {
+  try { return new Intl.DisplayNames([intlLocale()], { type: "language" }).of(code) ?? code; } catch { return code; }
+}
 
 export function StudioSpeech({
   bot,
@@ -99,7 +104,7 @@ export function StudioSpeech({
             <select className="input" value={selected} onChange={(e) => setVoice(e.target.value)}>
               {voices.map((v) => (
                 <option key={v.id} value={v.id}>
-                  {v.name} · {v.language}
+                  {v.name} · {languageName(v.language)}
                 </option>
               ))}
             </select>

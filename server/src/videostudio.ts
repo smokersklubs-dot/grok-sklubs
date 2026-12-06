@@ -14,8 +14,10 @@ import { studioCaptionStyles, studioMixSchema, validStudioMix, validCaptionStyle
 import { analyzeStudioRush, storyFromRush } from "./studiorush.js";
 import { roughSource, validRoughReview, type RoughReview } from "./studioroughcut.js";
 import { studioMotionSchema, validStudioMotion, type StudioMotion } from "./studiomotion.js";
+import { shotPresets, validBeats, validLook, validShotPresets, type StudioLook, type StudioShotPresets } from "./studiopresets.js";
+import { montageArgs, montageProperties, montageSceneProperties } from "./studiomontage.js";
 
-interface Scene {
+interface Scene extends StudioShotPresets {
   technique?: StudioTechnique;
   speech?: { speaker: string; text: string; voice: string; path: string };
   text: string;
@@ -30,6 +32,8 @@ export interface StudioStory {
   mix?: StudioMix;
   roughCut?: RoughReview;
   motion?: StudioMotion;
+  look?: StudioLook;
+  beats?: number[];
   title: string;
   aspect: string;
   scenes: Scene[];
@@ -70,6 +74,7 @@ export function storyFor(botId: string, input: any): StudioStory | null {
       s.seconds > 60 ||
       !styles.has(s.style) ||
       (s.technique !== undefined && !isStudioTechnique(s.technique)) ||
+      !validShotPresets(s) ||
       (s.media !== "" && !asset(s.media, visual, /^uploads\/[^/\\]+$/))
     )
       return null;
@@ -81,6 +86,7 @@ export function storyFor(botId: string, input: any): StudioStory | null {
       ...(take ? { speech: { speaker: take.speaker.trim(), text: take.text, voice: take.voice, path: take.path } } : {}),
       ...(s.technique ? { technique: s.technique } : {}),
       text: s.text.trim(), seconds: s.seconds, style: s.style, media: s.media,
+      ...shotPresets(s),
     });
   }
   const motion: unknown = input.motion;
@@ -99,7 +105,9 @@ export function storyFor(botId: string, input: any): StudioStory | null {
     !validCaptionStyle(input.captionStyle) ||
     !validStudioMix(input.mix) ||
     (input.roughCut !== undefined && source && !validRoughReview(input.roughCut, duration)) ||
-    !validStudioMotion(motion, duration)
+    !validStudioMotion(motion, duration) ||
+    !validLook(input.look) ||
+    !validBeats(input.beats)
   )
     return null;
   return {
@@ -111,6 +119,8 @@ export function storyFor(botId: string, input: any): StudioStory | null {
       title: motion.title.trim(), steps: motion.steps.map(step => step.trim()),
     } } : {}),
     ...(input.captionStyle ? { captionStyle: input.captionStyle } : {}),
+    ...(input.look ? { look: input.look } : {}),
+    ...(input.beats?.length ? { beats: [...input.beats] } : {}),
     ...(input.roughCut && source ? { roughCut: input.roughCut } : {}),
     ...(input.mix ? { mix: { gainDb: input.mix.gainDb, fadeIn: input.mix.fadeIn, fadeOut: input.mix.fadeOut } } : {}),
     ...(input.captions ? { captions: input.captions.map(({ start, end, text }: StudioCaption) => ({ start, end, text: text.trim() })) } : {}),
@@ -254,7 +264,7 @@ export function registerVideoStudio(api: Hono<any>) {
 export const videoRushTool: BuiltinTool = {
   spec: {
     name: "video_studio_from_rush",
-    description: "Turn a video uploaded to this bot into one private editable clip with its original sound and automatic timed subtitles. Set rough_cut to suggest editable cuts and highlights for the owner to review. Acceptance is manual and the source stays intact. When requested, add an editable animated HyperFrames timeline using motion. Use this for a clip, Reel or Short based on an uploaded rush, instead of creating simulated captions or generating replacement footage. The user can correct the preview and export MP4.",
+    description: "Turn a video uploaded to this bot into one private editable clip with its original sound and automatic timed subtitles. Set rough_cut to suggest editable cuts and highlights for the owner to review. Acceptance is manual and the source stays intact. When requested, add one editable animated timeline (« frise animée ») using motion. Use this for a clip, Reel or Short based on an uploaded rush, instead of creating simulated captions or generating replacement footage. The user can correct the preview and export MP4.",
     inputSchema: {
       type: "object",
       properties: {
@@ -293,7 +303,7 @@ export const videoStudioTool: BuiltinTool = {
   spec: {
     name: "video_studio_create",
     description:
-      "Create one private editable multitrack video artifact in the current chat only when the user asks to create a video or montage. For questions about a video, answer normally. Plan a narrative with short captions, timed lyrics if provided, real user screenshots or clips, diagrams, drawing reveals and kinetic type. Do not invent images. The user can preview, edit and export the rendered movie in the studio. For advanced source templates use video_workflow.",
+      "Create one private editable multitrack video artifact in the current chat only when the user asks to create a video or montage. For questions about a video, answer normally. Plan a narrative with short captions, timed lyrics if provided, real user screenshots or clips, diagrams, drawing reveals and kinetic type. Do not invent images. The user can preview, edit and export the rendered movie in the studio. Make it look hand-crafted: per shot choose a transition (or a straight cut), a camera move for stills, a title style, and one look for the film — or set direction. To cut user rushes on the music: call video_studio_audio_rhythm on the soundtrack, then pass its beats with cut_on_beats, the rushes as scene media and mediaIn for each in-point. When talking to the user, name presets in plain words (fondu, Ken Burns, titre mot à mot), never field names. For advanced source templates use video_workflow.",
     inputSchema: {
       type: "object",
       properties: {
@@ -302,6 +312,7 @@ export const videoStudioTool: BuiltinTool = {
         audio: { type: "string", description: "Soundtrack from this bot's uploads/ or audio/ library, including a WAV returned by VoiceStudio generate_speech." },
         motion: studioMotionSchema,
         captionStyle: { type: "string", enum: [...studioCaptionStyles], description: "Visual preset for timed subtitles, applied to preview and MP4." },
+        ...montageProperties,
         mix: studioMixSchema,
         captions: {type:"array", description:"Optional independent subtitles, in seconds from timeline start. Preserve their precise timing unless asked to change it.", items:{
           type:"object", properties:{start:{type:"number"}, end:{type:"number"}, text:{type:"string",maxLength:180}}, required:["start","end","text"]}},
@@ -322,6 +333,7 @@ export const videoStudioTool: BuiltinTool = {
               technique: { type: "string", enum: [...studioTechniques], description: "Optional animation for this shot. The Studio renders it locally with the same timing in preview and export. Preserve it when revising other fields." },
               speech: { type:"object", description:"A recorded line on the named speaker's own track, starting at the shot boundary.", properties:{speaker:{type:"string"}, text:{type:"string"}, voice:{type:"string"}, path:{type:"string",description:"Existing audio/ or uploads/ clip in this bot's library."}}, required:["speaker","text","voice","path"] },
               media: { type: "string", description: "Optional existing uploads/ image or clip." },
+              ...montageSceneProperties,
             },
             required: ["text", "seconds", "style"],
           },
@@ -336,10 +348,12 @@ export const videoStudioTool: BuiltinTool = {
   run: async (a, c) => {
     if (c.origin && c.origin !== "user")
       return { content: "Open the video studio in response to a user's creation request.", isError: true };
-    const raw = Array.isArray(a.scenes) ? a.scenes.map((s) => ({ ...s, media: s?.media ?? "" })) : null;
+    const montage = montageArgs(a, Array.isArray(a.scenes) ? a.scenes.map((s) => ({ ...s, media: s?.media ?? "" })) : null);
     const story = storyFor(c.bot.id, {
       title: a.title,
-      scenes: raw,
+      scenes: montage.scenes,
+      look: montage.look,
+      beats: a.beats,
       clips: a.clips,
       captions: a.captions,
       captionStyle: a.captionStyle ?? "editorial",
@@ -404,11 +418,15 @@ export const updateVideoStudio: BuiltinTool = {
         isError: true,
       };
     const original = JSON.parse(source);
+    const { cut_on_beats: _cut, direction: _direction, ...fields } = a;
+    const montage = montageArgs({ ...a, beats: a.beats ?? original.beats, look: a.look ?? original.look },
+      Array.isArray(a.scenes) ? a.scenes.map((s) => ({ ...s, media: s?.media ?? "" })) : original.scenes, a.offset ?? original.offset);
     const story = storyFor(c.bot.id, {
       ...original,
-      ...a,
+      ...fields,
+      look: montage.look,
       aiLabel: a.aiLabel === undefined ? original.aiLabel : aiLabelFor(a.aiLabel, c.user.locale),
-      scenes: Array.isArray(a.scenes) ? a.scenes.map((s) => ({ ...s, media: s?.media ?? "" })) : original.scenes,
+      scenes: montage.scenes,
     });
     if (!story) return { content: "Invalid scenes or media.", isError: true };
     return saveProject(a.name, story, c);

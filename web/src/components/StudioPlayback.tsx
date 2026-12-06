@@ -7,6 +7,11 @@ import { ErrorNote } from "./ui";
 import { Icon } from "./Icon";
 import { timelineMarkup, timelineStyle } from "../../../server/src/studiomotion";
 
+const clock = (s: number) => {
+  const tenths = Math.round(Math.max(0, s) * 10);
+  return Math.floor(tenths / 600) + ":" + String(Math.floor(tenths / 10) % 60).padStart(2, "0") + "." + (tenths % 10);
+};
+
 export function StudioPlayback({
   story,
   bot,
@@ -15,6 +20,7 @@ export function StudioPlayback({
   seekRevision,
   browserExport,
   solo = "",
+  control,
 }: {
   story: Story;
   bot: string;
@@ -23,6 +29,8 @@ export function StudioPlayback({
   seekRevision: number;
   browserExport: boolean;
   solo?: string;
+  /** Lets the editor's keyboard shortcuts play, pause and stop the preview. */
+  control?: { current: { toggle: () => void; stop: () => void } | null };
 }) {
   const locale = useStore(s => s.locale);
   const player = useRef<HTMLDivElement>(null);
@@ -241,6 +249,7 @@ export function StudioPlayback({
     }
   }
 
+  if (control) control.current = { toggle: () => (mode ? stop.current() : void start(false)), stop: () => stop.current() };
   const motion = story.motion;
   const showMotion = motion && time >= motion.start && time < motion.end;
   return (
@@ -277,7 +286,7 @@ export function StudioPlayback({
           disabled={mode === "export"}
         />
         <output>
-          {time.toFixed(1)} / {total.toFixed(1)} s
+          {clock(time)} / {clock(total)}
         </output>
         {document.fullscreenEnabled && <button type="button" className="studio-player-key"
           aria-label={tr(full ? "frame.exitFullscreen" : "frame.fullscreen")}

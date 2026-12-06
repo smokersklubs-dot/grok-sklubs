@@ -107,8 +107,9 @@ const PAGES = [
   "section=creation", "section=creation&long=1&theme=dark&lang=en", "section=creation&empty=1", // audit OGAI: Settings → Keys → Création (GalleryMedia.tsx)
   "section=acces&long=1", "section=acces&theme=dark&lang=en", "section=acces&empty=1", "section=plus&long=1", "section=plus&theme=dark&lang=en", "section=plus&empty=1", // wave 9 L159 L184 (GalleryWave9.tsx)
   "section=ecran&long=1", "section=ecran&theme=dark&lang=en", "section=salons&long=1", // L149, L155, L167 (GalleryScreen.tsx, GalleryRooms.tsx)
+  "section=studio", "section=studio&tab=film&long=1&theme=dark&lang=en", "section=studio&tab=text", "section=studio&tab=layers", // video editor (GalleryStudio.tsx)
 ];
-const SCROLLERS = "pre, .md-table, .card-detail, .segmented, .tabs, .gallery-bar, .cmd-states, .sheet-wrap, .traj-strip"; // .traj-strip: the renders of a creation scroll sideways on purpose (L158)
+const SCROLLERS = "pre, .md-table, .card-detail, .segmented, .tabs, .gallery-bar, .cmd-states, .sheet-wrap, .traj-strip, .studio-timeline-scroll, .studio-tabs"; // .traj-strip: the renders of a creation scroll sideways on purpose (L158)
 
 const server = await createServer({ root: ROOT, logLevel: "error", server: { port: 0, strictPort: false } });
 await server.listen();

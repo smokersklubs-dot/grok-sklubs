@@ -55,7 +55,7 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
       const story: Story | undefined = usingRush ? undefined : {
         title: title.trim(),
         aspect,
-        scenes: scenesFrom(lines, paths, title.trim()),
+        scenes: (() => { try { return scenesFrom(lines, paths, title.trim()); } catch { throw Error(tr("studio.timedLines")); } })(),
         audio: song ? await upload(song) : libraryAudio,
         offset: 0,
         muted: false,
@@ -118,11 +118,11 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
             </select>
           </label>
           <label>
-            Format
+            {tr("studio.fileFormat")}
             <select className="input" value={aspect} onChange={(e) => setAspect(e.target.value as Story["aspect"])}>
-              <option value="wide">16:9</option>
-              <option value="vertical">9:16</option>
-              <option value="square">1:1</option>
+              <option value="wide">{tr("studio.format.wide")}</option>
+              <option value="vertical">{tr("studio.format.vertical")}</option>
+              <option value="square">{tr("studio.format.square")}</option>
             </select>
           </label>
         </div>

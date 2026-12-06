@@ -53,7 +53,7 @@ export function StudioSubtitles({ story, onSeek, onEdit, onStyle }: {
     {open && links && validCaptions(captions, total) && <div className="studio-actions">
       {(["srt", "vtt"] as const).map(format => <a className="btn btn-small" key={format}
         href={links[format]} download={name + "." + format}>
-        {tr("studio.downloadFormat", { format: format.toUpperCase() })}
+        {tr(`studio.subtitlesFile.${format}`)}
       </a>)}
     </div>}
   </details>;

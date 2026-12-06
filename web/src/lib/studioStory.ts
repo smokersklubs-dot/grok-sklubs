@@ -2,7 +2,9 @@ import type { StudioClip } from "../../../server/src/studioclips";
 import type { StudioTechnique } from "../../../server/src/studiotechniques";
 import type { StudioCaption } from "../../../server/src/studiocaptions";
 import type { StudioMotion } from "../../../server/src/studiomotion";
+import type { StudioShotPresets, StudioLook } from "../../../server/src/studiopresets";
 import { drawTechnique, kineticTitle, techniqueColors, techniqueLabels } from "./studioTechniques.ts";
+import { applyLook, compositeTransition, drawCamera, drawKineticTitle, ease, exitAlpha, scrim, seedOf, surface, transitionAt, validBeatList, validLookId, validPresets } from "./studioPresets.ts";
 
 import type { StudioCaptionStyle, StudioMix } from "../../../server/src/studioproductionsettings";
 
@@ -10,7 +12,7 @@ import type { RoughReview } from "../../../server/src/studioroughcut";
 
 export type Style = "editorial" | "draw" | "diagram" | "type" | "capture";
 export interface SpeechTake { speaker: string; text: string; voice: string; path: string }
-export interface Scene {
+export interface Scene extends StudioShotPresets {
   technique?: StudioTechnique;
   speech?: SpeechTake;
   text: string;
@@ -25,6 +27,10 @@ export interface Story {
   mix?: StudioMix;
   roughCut?: RoughReview;
   motion?: StudioMotion;
+  /** Colour look of the whole film (absent: the original colours). */
+  look?: StudioLook;
+  /** Beat positions in seconds of the soundtrack file (shown on the timeline at offset + beat; cuts snap to them). */
+  beats?: number[];
   title: string;
   scenes: Scene[];
   aspect: "wide" | "vertical" | "square";
@@ -43,9 +49,13 @@ export function visualSources(s: Story): [string, string][] {
     ...(s.clips ?? []).filter(c => c.kind === "visual").map((c): [string, string] => ["clip:" + c.id, c.path])];
 }
 export function visualTimes(s: Story, time: number) {
-  const { scene, local } = locate(s, time);
+  const { scene, local, index } = locate(s, time);
   const times = new Map<string, number>();
-  if (scene.media) times.set(scene.media, Math.min(local, scene.seconds));
+  if (scene.media) times.set(scene.media, (scene.mediaIn ?? 0) + Math.min(local, scene.seconds));
+  // During a transition the outgoing clip keeps running under the incoming shot.
+  const before = s.scenes[index - 1];
+  if (before?.media && transitionAt(s.scenes, index, local) && !times.has(before.media))
+    times.set(before.media, (before.mediaIn ?? 0) + before.seconds + local);
   for (const c of s.clips ?? [])
     if (c.kind === "visual" && time >= c.start && time < c.start + (c.outPoint - c.inPoint))
       times.set("clip:" + c.id, c.inPoint + time - c.start);
@@ -70,6 +80,7 @@ export function validStory(s: Story): boolean {
         c.seconds <= 60 &&
         ["editorial", "draw", "diagram", "type", "capture"].includes(c.style) &&
         (c.technique === undefined || Object.hasOwn(techniqueLabels, c.technique)) &&
+        validPresets(c) &&
         (c.media === "" || validUpload(c.media)) &&
         (c.speech === undefined || (!!c.speech && typeof c.speech.speaker === "string" && !!c.speech.speaker.trim() && c.speech.speaker.length <= 64 &&
           typeof c.speech.text === "string" && c.speech.text.length <= 300 && typeof c.speech.voice === "string" && c.speech.voice.length <= 120 &&
@@ -81,10 +92,15 @@ export function validStory(s: Story): boolean {
     Number.isFinite(s.offset) &&
     s.offset >= 0 &&
     s.offset <= 300 &&
-    (s.aiLabel === undefined || s.aiLabel === "fr" || s.aiLabel === "en")
+    (s.aiLabel === undefined || s.aiLabel === "fr" || s.aiLabel === "en") &&
+    validLookId(s.look) &&
+    validBeatList(s.beats)
   );
 }
-export const mediaUrl = (bot: string, file: string) =>
+let mediaSource: ((bot: string, file: string) => string) | null = null;
+/** The dev gallery shows the studio with sample pictures instead of a bot's files (web/src/dev/GalleryStudio.tsx). */
+export const setMediaSource = (source: ((bot: string, file: string) => string) | null) => { mediaSource = source; };
+export const mediaUrl = (bot: string, file: string) => mediaSource ? mediaSource(bot, file) :
   "/api/bots/" + encodeURIComponent(bot) + "/files/view?path=" + encodeURIComponent(file);
 export function locate(s: Story, time: number) {
   let start = 0;
@@ -139,7 +155,51 @@ export function drawFrame(canvas: HTMLCanvasElement, story: Story, assets: Map<s
   const { scene, local, index } = locate(story, time),
     w = canvas.width,
     h = canvas.height;
-  const [bg, fg, accent] = scene.technique ? techniqueColors(scene.technique) : tones[scene.style],
+  const [, , accent] = scene.technique ? techniqueColors(scene.technique) : tones[scene.style],
+    p = Math.min(1, local / scene.seconds),
+    pad = Math.round(w * 0.065);
+  // A transition starts at the cut: the outgoing shot keeps playing under it, then the incoming one takes over.
+  const crossing = transitionAt(story.scenes, index, local);
+  const previous = story.scenes[index - 1];
+  if (crossing) {
+    const from = surface("from", w, h), to = surface("to", w, h);
+    drawPicture(from.ctx, story, assets, index - 1, previous.seconds + local, w, h);
+    drawPicture(to.ctx, story, assets, index, local, w, h);
+    compositeTransition(ctx, crossing.kind, crossing.p, from.canvas, to.canvas, w, h);
+  } else drawPicture(ctx, story, assets, index, local, w, h);
+  applyLook(ctx, story.look, w, h);
+  for (const c of story.clips ?? []) {
+    if (c.kind !== "visual" || time < c.start || time >= c.start + (c.outPoint - c.inPoint)) continue;
+    const el = assets.get("clip:" + c.id);
+    if (!el) continue;
+    const iw = el instanceof HTMLVideoElement ? el.videoWidth : el.naturalWidth;
+    const ih = el instanceof HTMLVideoElement ? el.videoHeight : el.naturalHeight;
+    if (!iw || !ih) continue;
+    const fit = (c.fit === "cover" ? Math.max(w / iw, h / ih) : Math.min(w / iw, h / ih)) * (c.scale ?? .5);
+    const dw = iw * fit, dh = ih * fit;
+    ctx.save();
+    ctx.globalAlpha = c.opacity ?? 1;
+    ctx.drawImage(el, (w - dw) * (c.x ?? .5), (h - dh) * (c.y ?? .5), dw, dh);
+    ctx.restore();
+  }
+  if (crossing) drawTitle(ctx, story, assets, index - 1, previous.seconds + local, w, h, 1 - ease.inOutCubic(crossing.p * 1.6));
+  drawTitle(ctx, story, assets, index, local, w, h, 1);
+  if (story.captions === undefined) {
+    ctx.fillStyle = accent;
+    ctx.fillRect(pad, h * 0.95, ((w - 2 * pad) * (index + p)) / story.scenes.length, Math.max(2, h * 0.005));
+  }
+  const subtitle = story.captions?.find(cue => cue.start <= time && time < cue.end);
+  if (subtitle) drawSubtitle(ctx, subtitle.text, w, h, story.captionStyle);
+  if (story.aiLabel) drawAiLabel(ctx, story.aiLabel, w, h);
+}
+
+/** A photo or clip filling the whole frame (a camera move or a chosen subject), instead of the framed layout. */
+const fullBleed = (scene: Scene, image: Visual | undefined) => !!image && !scene.technique && !!(scene.camera || scene.focus);
+
+/** The picture of shot `index` at `local` seconds: its background, then its animation, media or drawing. */
+function drawPicture(ctx: CanvasRenderingContext2D, story: Story, assets: Map<string, Visual>, index: number, local: number, w: number, h: number) {
+  const scene = story.scenes[index];
+  const [bg, , accent] = scene.technique ? techniqueColors(scene.technique) : tones[scene.style],
     p = Math.min(1, local / scene.seconds),
     pad = Math.round(w * 0.065);
   ctx.fillStyle = bg;
@@ -147,6 +207,8 @@ export function drawFrame(canvas: HTMLCanvasElement, story: Story, assets: Map<s
   const image = assets.get(scene.media);
   if (scene.technique) {
     drawTechnique(ctx, scene.technique, w, h, p, story.title + "/" + index + "/" + scene.text, image, !!scene.text);
+  } else if (image && fullBleed(scene, image)) {
+    drawCamera(ctx, image, w, h, scene.camera, local, scene.seconds, scene.focus, seedOf(story.title + "/" + index));
   } else if (image) {
     const iw = image instanceof HTMLVideoElement ? image.videoWidth : image.naturalWidth,
       ih = image instanceof HTMLVideoElement ? image.videoHeight : image.naturalHeight;
@@ -191,21 +253,24 @@ export function drawFrame(canvas: HTMLCanvasElement, story: Story, assets: Map<s
       ctx.restore();
     }
   }
-  for (const c of story.clips ?? []) {
-    if (c.kind !== "visual" || time < c.start || time >= c.start + (c.outPoint - c.inPoint)) continue;
-    const el = assets.get("clip:" + c.id);
-    if (!el) continue;
-    const iw = el instanceof HTMLVideoElement ? el.videoWidth : el.naturalWidth;
-    const ih = el instanceof HTMLVideoElement ? el.videoHeight : el.naturalHeight;
-    if (!iw || !ih) continue;
-    const fit = (c.fit === "cover" ? Math.max(w / iw, h / ih) : Math.min(w / iw, h / ih)) * (c.scale ?? .5);
-    const dw = iw * fit, dh = ih * fit;
-    ctx.save();
-    ctx.globalAlpha = c.opacity ?? 1;
-    ctx.drawImage(el, (w - dw) * (c.x ?? .5), (h - dh) * (c.y ?? .5), dw, dh);
-    ctx.restore();
-  }
+}
+
+/** The title of shot `index`: the original fade-in, or the shot's kinetic style; `fade` dims an outgoing title. */
+function drawTitle(ctx: CanvasRenderingContext2D, story: Story, assets: Map<string, Visual>, index: number, local: number, w: number, h: number, fade: number) {
+  if (fade <= 0) return;
+  const scene = story.scenes[index];
+  const [, ink, accent] = scene.technique ? techniqueColors(scene.technique) : tones[scene.style],
+    p = Math.min(1, local / scene.seconds),
+    pad = Math.round(w * 0.065);
   const font = Math.floor(Math.min(w * 0.07, h * 0.098));
+  const photo = fullBleed(scene, assets.get(scene.media));
+  if (photo && scene.text.trim() && scene.textStyle !== "lower-third") scrim(ctx, w, h, fade * exitAlpha(local, scene.seconds), story.captions?.length ? 0.35 : 0.5);
+  if (scene.textStyle) {
+    drawKineticTitle(ctx, scene.textStyle, scene.text, local, scene.seconds,
+      { w, h, pad, font, raised: !!story.captions?.length }, ink, accent, photo, fade);
+    return;
+  }
+  const fg = photo ? "#ffffff" : ink;
   ctx.fillStyle = fg;
   ctx.font = "700 " + font + "px system-ui, sans-serif";
   ctx.textBaseline = "top";
@@ -224,16 +289,9 @@ export function drawFrame(canvas: HTMLCanvasElement, story: Story, assets: Map<s
   const shown = lines.slice(0, 3);
   if (lines.length > 3) shown[2] += "…";
   const yText = h - shown.length * (font * 1.12) - h * 0.09;
-  ctx.globalAlpha = Math.min(1, 0.4 + local * 3);
+  ctx.globalAlpha = Math.min(1, 0.4 + local * 3) * fade;
   shown.forEach((s, i) => ctx.fillText(s, pad, yText + i * font * 1.12, w - pad * 2));
   ctx.globalAlpha = 1;
-  if (story.captions === undefined) {
-    ctx.fillStyle = accent;
-    ctx.fillRect(pad, h * 0.95, ((w - 2 * pad) * (index + p)) / story.scenes.length, Math.max(2, h * 0.005));
-  }
-  const subtitle = story.captions?.find(cue => cue.start <= time && time < cue.end);
-  if (subtitle) drawSubtitle(ctx, subtitle.text, w, h, story.captionStyle);
-  if (story.aiLabel) drawAiLabel(ctx, story.aiLabel, w, h);
 }
 
 const subtitleAppearance = {

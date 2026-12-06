@@ -75,7 +75,7 @@ async function decodeRush(bot: BotRecord, file: string, start: number, length: n
   });
   if (decoded.code !== 0) {
     if (decoded.stderr.includes("RUSH_TIMING")) throw new Error("Le passage demandé est trop court ou se trouve après la fin du rush.");
-    if (decoded.stderr.includes("RUSH_CODEC")) throw new Error("Convertis le rush en MP4 H.264 pour le lire dans le studio.");
+    if (decoded.stderr.includes("RUSH_CODEC")) throw new Error("Ce format vidéo ne se lit pas dans le studio : exporte le rush en MP4 depuis ton téléphone ou ton logiciel, puis envoie-le à nouveau.");
     throw new Error("Le studio n’a pas pu lire ce rush. Vérifie le fichier vidéo.");
   }
   const split = decoded.raw.indexOf(10);
@@ -91,7 +91,7 @@ async function decodeRush(bot: BotRecord, file: string, start: number, length: n
 async function recognize(pcm: Buffer, seconds: number, language: string, signal: AbortSignal) {
   // Timed transcription stays on the operator's internal Whisper service.
   if (config.voiceSttProvider !== "whisper-cpp" || config.voiceSttUrl !== LOCAL_STT_URL) {
-    throw new Error("La transcription horodatée requiert le service Whisper local de Sklubot.");
+    throw new Error("La transcription automatique n’est pas disponible sur ce serveur pour l’instant : ajoute les sous-titres à la main ou réessaie plus tard.");
   }
   const waveform = wavOf(new Int16Array(Uint8Array.from(pcm).buffer), RATE);
   const form = new FormData();
@@ -113,6 +113,6 @@ async function recognize(pcm: Buffer, seconds: number, language: string, signal:
     if (!raw) throw new Error("Réponse vide");
     return captionsFromSpeech(JSON.parse(raw), seconds);
   } catch {
-    throw new Error("Whisper n’a pas pu produire les sous-titres du rush. Réessaie.");
+    throw new Error("La transcription automatique n’a pas abouti pour ce rush. Réessaie dans un instant.");
   }
 }

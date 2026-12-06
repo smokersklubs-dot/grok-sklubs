@@ -1,0 +1,124 @@
+/**
+ * Dev gallery: the video editor (StudioEditor) on a sample 9:16 film using every premium preset, with pictures drawn
+ * here (no bot files, no server). `section=studio`, with `long=1` (long titles), `lang=en`, `theme=dark`,
+ * `tab=shot|text|layers|film` (inspector tab). Development only.
+ */
+import { useEffect, useState } from "react";
+import { setMediaSource, type Story } from "../lib/studioStory";
+import { StudioEditor } from "../components/StudioEditor";
+import type { FixtureOptions } from "./fixtures";
+
+type Paint = (c: CanvasRenderingContext2D, w: number, h: number) => void;
+function picture(w: number, h: number, paint: Paint) {
+  const canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  paint(canvas.getContext("2d")!, w, h);
+  return canvas.toDataURL("image/jpeg", 0.9);
+}
+const ridge = (c: CanvasRenderingContext2D, w: number, h: number, base: number, amp: number, seed: number, color: string) => {
+  c.fillStyle = color; c.beginPath(); c.moveTo(0, h);
+  for (let x = 0; x <= w; x += 4) c.lineTo(x, base + Math.sin(x / w * 7 + seed) * amp * 0.6 + Math.sin(x / w * 19 + seed * 3) * amp * 0.25);
+  c.lineTo(w, h); c.closePath(); c.fill();
+};
+const sunset: Paint = (c, w, h) => {
+  const sky = c.createLinearGradient(0, 0, 0, h * 0.62);
+  sky.addColorStop(0, "#1d2b59"); sky.addColorStop(0.45, "#c45c6a"); sky.addColorStop(1, "#ffc27a");
+  c.fillStyle = sky; c.fillRect(0, 0, w, h);
+  const glow = c.createRadialGradient(w * 0.62, h * 0.56, 0, w * 0.62, h * 0.56, h * 0.5);
+  glow.addColorStop(0, "rgba(255,236,190,1)"); glow.addColorStop(0.12, "rgba(255,214,150,.9)"); glow.addColorStop(1, "rgba(255,180,120,0)");
+  c.fillStyle = glow; c.fillRect(0, 0, w, h);
+  ridge(c, w, h, h * 0.55, h * 0.06, 1, "#6a3f5c");
+  const sea = c.createLinearGradient(0, h * 0.6, 0, h);
+  sea.addColorStop(0, "#e59a72"); sea.addColorStop(1, "#23305a");
+  c.fillStyle = sea; c.fillRect(0, h * 0.6, w, h * 0.4);
+  for (let i = 0; i < 60; i++) { c.fillStyle = `rgba(255,226,180,${0.5 - i / 140})`; c.fillRect(w * 0.62 - (30 - i % 7 * 6) * w / 640, h * (0.61 + i * 0.006), (60 - i % 5 * 9) * w / 640, h * 0.002); }
+  ridge(c, w, h, h * 0.86, h * 0.03, 4, "#1a1630");
+};
+const cliff: Paint = (c, w, h) => {
+  const sky = c.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, "#8fc6e8"); sky.addColorStop(0.55, "#e6f1f4"); sky.addColorStop(0.56, "#2f7f9a"); sky.addColorStop(1, "#0f3d55");
+  c.fillStyle = sky; c.fillRect(0, 0, w, h);
+  c.fillStyle = "#f4f1e8"; c.beginPath(); c.moveTo(0, h * 0.2); c.lineTo(w * 0.42, h * 0.28); c.lineTo(w * 0.5, h * 0.62); c.lineTo(w * 0.36, h); c.lineTo(0, h); c.fill();
+  c.fillStyle = "#5f8f4a"; c.beginPath(); c.moveTo(0, h * 0.17); c.lineTo(w * 0.44, h * 0.26); c.lineTo(w * 0.42, h * 0.3); c.lineTo(0, h * 0.24); c.fill();
+  for (let i = 0; i < 40; i++) { c.fillStyle = "rgba(255,255,255,.35)"; c.fillRect(w * (0.5 + (i * 37 % 50) / 100), h * (0.6 + (i * 13 % 40) / 100), w * 0.06, 2); }
+  c.fillStyle = "#fff"; c.beginPath(); c.moveTo(w * 0.7, h * 0.52); c.lineTo(w * 0.78, h * 0.52); c.lineTo(w * 0.74, h * 0.4); c.fill();
+};
+const night: Paint = (c, w, h) => {
+  const sky = c.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, "#090d1f"); sky.addColorStop(1, "#2a2350");
+  c.fillStyle = sky; c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 26; i++) {
+    const bw = w * (0.05 + (i * 7 % 5) / 60), bx = (i * 0.041 % 1) * w, bh = h * (0.25 + (i * 11 % 9) / 20);
+    c.fillStyle = i % 2 ? "#141a33" : "#1b2142"; c.fillRect(bx, h - bh, bw, bh);
+    for (let y = h - bh + 8; y < h - 6; y += 14) for (let x = bx + 5; x < bx + bw - 5; x += 10)
+      if ((x * 3 + y * 7 + i) % 5 < 2) { c.fillStyle = (x + y) % 3 ? "#ffcf7a" : "#9fd3ff"; c.fillRect(x, y, 4, 6); }
+  }
+  c.fillStyle = "#f6f0d8"; c.beginPath(); c.arc(w * 0.8, h * 0.18, h * 0.06, 0, Math.PI * 2); c.fill();
+};
+const media: Record<string, string> = {};
+function ensureMedia() {
+  if (media["uploads/coucher.jpg"]) return;
+  media["uploads/coucher.jpg"] = picture(1280, 720, sunset);
+  media["uploads/falaise.jpg"] = picture(720, 1080, cliff);
+  media["uploads/ville.jpg"] = picture(1280, 853, night);
+  media["uploads/appli.jpg"] = "/promo/poster.jpg";
+  // One second of silence stands in for the music.
+  const wav = new Uint8Array(44 + 16000); const v = new DataView(wav.buffer);
+  [..."RIFF"].forEach((ch, i) => v.setUint8(i, ch.charCodeAt(0))); v.setUint32(4, 36 + 16000, true); [..."WAVEfmt "].forEach((ch, i) => v.setUint8(8 + i, ch.charCodeAt(0)));
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  [..."data"].forEach((ch, i) => v.setUint8(36 + i, ch.charCodeAt(0))); v.setUint32(40, 16000, true);
+  media["uploads/soleil-ete.wav"] = URL.createObjectURL(new Blob([wav], { type: "audio/wav" }));
+}
+
+export function sampleFilm(lang: "fr" | "en", long: boolean): Story {
+  const fr = lang === "fr";
+  const say = (a: string, b: string) => (fr ? a : b) + (long ? (fr ? " — une très longue phrase pour vérifier que le titre passe à la ligne proprement" : " — a very long sentence to check that the title wraps cleanly") : "");
+  return {
+    title: fr ? "Escapade d’été" : "Summer getaway", aspect: "vertical", audio: "uploads/soleil-ete.wav", offset: 0, muted: false,
+    look: "warm", captionStyle: "editorial", beats: Array.from({ length: 24 }, (_, i) => 0.5 + i * 0.5),
+    scenes: [
+      { text: say("Un été au bord de l’eau", "A summer by the water"), seconds: 3, style: "capture", media: "uploads/coucher.jpg", camera: "ken-burns", textStyle: "words", focus: { x: 0.62, y: 0.55 } },
+      { text: say("Partir tôt", "Leave early"), seconds: 2.5, style: "capture", media: "uploads/falaise.jpg", transition: "fade", camera: "push-in", textStyle: "mask" },
+      { text: say("Préparé avec Sklubot", "Made with Sklubot"), seconds: 3, style: "capture", media: "uploads/appli.jpg", transition: "slide", camera: "parallax", textStyle: "lower-third" },
+      { text: say("Le soir tombe", "Night falls"), seconds: 2.5, style: "capture", media: "uploads/ville.jpg", transition: "blur", camera: "ken-burns", textStyle: "letters" },
+      { text: say("À bientôt", "See you soon"), seconds: 2, style: "editorial", media: "", transition: "fade-black", textStyle: "words" },
+    ],
+    captions: [
+      { start: 0.4, end: 2.9, text: fr ? "On a tout filmé au téléphone." : "We shot everything on a phone." },
+      { start: 3.2, end: 5.4, text: fr ? "Le montage s’est fait tout seul." : "The edit almost made itself." },
+      { start: 8.6, end: 10.8, text: fr ? "Et la musique donne le rythme." : "And the music sets the pace." },
+    ],
+    clips: [{ id: "logo", kind: "visual", name: "Logo", path: "uploads/appli.jpg", start: 11, inPoint: 0, outPoint: 2, x: 0.5, y: 0.2, scale: 0.35, opacity: 0.9 }],
+  };
+}
+
+export function GalleryStudio({ o }: { o: FixtureOptions }) {
+  const [ready, setReady] = useState(false);
+  const [tab] = useState(() => new URLSearchParams(location.search).get("tab")); // read before the gallery rewrites the address
+  useEffect(() => {
+    ensureMedia();
+    setMediaSource((_bot, file) => media[file] ?? "");
+    const real = window.fetch;
+    const film = sampleFilm(o.lang === "en" ? "en" : "fr", o.long);
+    window.fetch = (input, init) => String(typeof input === "string" ? input : input instanceof URL ? input.href : input.url).includes("/gallery-studio/studio.json")
+      ? Promise.resolve(new Response(JSON.stringify(film), { headers: { "Content-Type": "application/json" } }))
+      : real(input, init);
+    setReady(true);
+    return () => { window.fetch = real; setMediaSource(null); };
+  }, [o.lang, o.long]);
+  useEffect(() => {
+    if (!ready || !tab) return;
+    // Optional inspector tab from the address, for screenshots: wait for the editor, then open it.
+    const timer = setInterval(() => {
+      const button = document.querySelector<HTMLButtonElement>("#studio-tab-" + tab);
+      if (!button || !document.querySelector(".studio-timeline-content")) return;
+      clearInterval(timer);
+      button.click();
+    }, 100);
+    return () => clearInterval(timer);
+  }, [ready, tab]);
+  if (!ready) return null;
+  return <div className="gallery-studio">
+    <StudioEditor bot="gallery-bot" name="artifact-video-00000000-0000-4000-8000-000000000000" preview="/gallery-studio/" version={1} editable mp4 />
+  </div>;
+}
