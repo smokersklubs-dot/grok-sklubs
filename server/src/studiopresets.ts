@@ -4,7 +4,7 @@
  * Every field is optional: a project saved without them renders exactly as before.
  * The drawing itself is in web/src/lib/studioPresets.ts (the same code runs in the preview and in the export).
  */
-export const studioTransitions = ["fade", "fade-black", "slide", "zoom", "blur"] as const;
+export const studioTransitions = ["fade", "fade-black", "slide", "zoom", "blur", "fade-white", "slide-right", "slide-up", "slide-down", "zoom-out", "blur-dissolve"] as const;
 export const studioCameras = ["ken-burns", "push-in", "parallax"] as const;
 export const studioTextStyles = ["words", "mask", "letters", "lower-third"] as const;
 export const studioLooks = ["neutral", "warm", "cine", "soft-bw"] as const;
@@ -90,7 +90,7 @@ export function snapCutsToBeats<T extends { seconds: number }>(scenes: T[], beat
 const described = <T extends string>(list: readonly T[], description: string) => ({ type: "string", enum: [...list], description });
 /** Extra per-shot properties of the bot tools (video_studio_create / video_studio_update). */
 export const studioShotPresetSchema = {
-  transition: described(studioTransitions, "How this shot enters from the previous one: fade (cross-dissolve), fade-black (dip to black), slide (glide in), zoom (scale through), blur (fast whip with light motion blur). Omit for a straight cut. Use cuts for fast rhythm, fades for calm moments."),
+  transition: described(studioTransitions, "How this shot enters from the previous one: fade (cross-dissolve), fade-black (dip to black), fade-white (dip to white), slide (push from the right), slide-right / slide-up / slide-down (push in that direction), zoom (scale through), zoom-out (pull back), blur (fast whip with light motion blur), blur-dissolve (soft dissolve through a blur). Omit for a straight cut. Use cuts for fast rhythm, fades for calm moments."),
   camera: described(studioCameras, "Camera move on a still image: ken-burns (slow pan and zoom), push-in (gentle move towards the subject), parallax (sharp picture floating over a soft backdrop — best when the image orientation differs from the video format)."),
   textStyle: described(studioTextStyles, "Animation of the shot title: words (word by word), mask (lines rise from behind a mask), letters (staggered letters), lower-third (elegant name/caption bar near the bottom)."),
   focus: {

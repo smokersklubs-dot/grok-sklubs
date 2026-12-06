@@ -7,15 +7,19 @@ import { publishPage } from "./agent/pagetools.js";
 import { videoWorkflows } from "./videoworkflows.js";
 import { pageFiles, pageVersions } from "./pagefiles.js";
 import { bots, pages } from "./store.js";
-import { MAX_CLIPS, MAX_PROJECT_SECONDS, MAX_SHOTS, validClips, validMarkers, type StudioClip } from "./studioclips.js";
+import { clipLength, MAX_CLIPS, MAX_PROJECT_SECONDS, MAX_SHOTS, validClips, validMarkers, type StudioClip } from "./studioclips.js";
 import { isStudioTechnique, studioTechniques, type StudioTechnique } from "./studiotechniques.js";
 import { validCaptions, type StudioCaption } from "./studiocaptions.js";
 import { studioCaptionStyles, studioMixSchema, validStudioMix, validCaptionStyle, type StudioMix, type StudioCaptionStyle } from "./studioproductionsettings.js";
 import { analyzeStudioRush, storyFromRush } from "./studiorush.js";
+import { roughStrengths } from "./studioretakes.js";
 import { roughSource, validRoughReview, type RoughReview } from "./studioroughcut.js";
 import { studioMotionSchema, validStudioMotion, type StudioMotion } from "./studiomotion.js";
 import { shotPresets, validBeats, validLook, validShotPresets, type StudioLook, type StudioShotPresets } from "./studiopresets.js";
 import { montageArgs, montageProperties, montageSceneProperties } from "./studiomontage.js";
+import { platformSpecs, validPlatform, type StudioPlatform } from "./studioplatforms.js";
+import { cleanWords, cleanWordStyle, validWords, validWordStyle, type StudioWord, type StudioWordStyle } from "./studiowords.js";
+import { validDucking, type StudioDucking } from "./studioducking.js";
 
 interface Scene extends StudioShotPresets {
   technique?: StudioTechnique;
@@ -35,6 +39,14 @@ export interface StudioStory {
   look?: StudioLook;
   beats?: number[];
   markers?: number[];
+  /** Export preset of a platform: size, bitrate, loudness and covered zones (studioplatforms.ts). */
+  platform?: StudioPlatform;
+  /** Word timings of the speech, in seconds of the film (studiowords.ts). */
+  words?: StudioWord[];
+  /** Word-by-word animated captions drawn from `words`, instead of the classic subtitles. */
+  wordStyle?: StudioWordStyle;
+  /** Music ducking under speech (studioducking.ts). */
+  ducking?: StudioDucking;
   title: string;
   aspect: string;
   scenes: Scene[];
@@ -56,7 +68,8 @@ const aiLabelFor = (v: unknown, locale: string | undefined) => (v === true ? (St
 
 export function storyFor(botId: string, input: any): StudioStory | null {
   if (!input || !Array.isArray(input.scenes) || !input.scenes.length || input.scenes.length > MAX_SHOTS ||
-      !validClips(input.clips) || input.clips?.some((clip: StudioClip) => !attachmentAt(botId, clip.path))) return null;
+      !validClips(input.clips) || input.clips?.some((clip: StudioClip) => !attachmentAt(botId, clip.path) ||
+        (clip.cleanOf !== undefined && !attachmentAt(botId, clip.cleanOf)))) return null;
   const title = clean(input.title, 110);
   const asset = (value: unknown, ext: RegExp, location: RegExp) =>
     typeof value === "string" &&
@@ -92,7 +105,7 @@ export function storyFor(botId: string, input: any): StudioStory | null {
   }
   const motion: unknown = input.motion;
   const duration = Math.max(scenes.reduce((sum, scene) => sum + scene.seconds, 0),
-    ...(input.clips ?? []).map((clip: StudioClip) => clip.start + (clip.outPoint - clip.inPoint)));
+    ...(input.clips ?? []).map((clip: StudioClip) => clip.start + clipLength(clip)));
   const source = roughSource({ scenes, clips: input.clips, audio: input.audio });
   if (
     !title ||
@@ -109,7 +122,11 @@ export function storyFor(botId: string, input: any): StudioStory | null {
     !validStudioMotion(motion, duration) ||
     !validLook(input.look) ||
     !validBeats(input.beats) ||
-    !validMarkers(input.markers, duration)
+    !validMarkers(input.markers, duration) ||
+    !validPlatform(input.platform) || (input.platform && platformSpecs[input.platform as StudioPlatform].aspect !== input.aspect) ||
+    !validWords(input.words, duration) ||
+    !validWordStyle(input.wordStyle) ||
+    !validDucking(input.ducking)
   )
     return null;
   return {
@@ -124,6 +141,10 @@ export function storyFor(botId: string, input: any): StudioStory | null {
     ...(input.look ? { look: input.look } : {}),
     ...(input.beats?.length ? { beats: [...input.beats] } : {}),
     ...(input.markers?.length ? { markers: [...input.markers] } : {}),
+    ...(input.platform ? { platform: input.platform } : {}),
+    ...(input.words ? { words: cleanWords(input.words) } : {}),
+    ...(input.wordStyle ? { wordStyle: cleanWordStyle(input.wordStyle) } : {}),
+    ...(input.ducking ? { ducking: { db: input.ducking.db, tracks: [...input.ducking.tracks] } } : {}),
     ...(input.roughCut && source ? { roughCut: input.roughCut } : {}),
     ...(input.mix ? { mix: { gainDb: input.mix.gainDb, fadeIn: input.mix.fadeIn, fadeOut: input.mix.fadeOut } } : {}),
     ...(input.captions ? { captions: input.captions.map(({ start, end, text }: StudioCaption) => ({ start, end, text: text.trim() })) } : {}),
@@ -133,6 +154,10 @@ export function storyFor(botId: string, input: any): StudioStory | null {
         ...(c.keys ? { keys: c.keys.map(({ t, x, y, scale, opacity }) => ({ t, ...(x !== undefined ? { x } : {}), ...(y !== undefined ? { y } : {}),
           ...(scale !== undefined ? { scale } : {}), ...(opacity !== undefined ? { opacity } : {}) })) } : {})}),
       ...(c.off ? { off: true as const } : {}),
+      ...(c.speed !== undefined ? { speed: c.speed } : {}),
+      ...(c.pitch ? { pitch: true as const } : {}),
+      ...(c.zoom ? { zoom: c.zoom.map(({ t, scale, x, y, ease }) => ({ t, scale, x, y, ...(ease ? { ease } : {}) })) } : {}),
+      ...(c.clean ? { clean: c.clean, cleanOf: c.cleanOf } : {}),
     })) } : {}),
     scenes,
     aspect: input.aspect,
@@ -219,10 +244,14 @@ export function registerVideoStudio(api: Hono<any>) {
     const story = file && storyFor(bot.id, JSON.parse(file));
     if (!story || !roughSource(story)) return c.json({ error: "Le dérushage nécessite un seul rush continu." }, 400);
     if (analyzing.has(user.id)) return c.json({ error: "Une analyse est déjà en cours." }, 409);
-    if (story.roughCut) return c.json(story.roughCut);
+    const strength = body.strength === undefined ? undefined : roughStrengths.find(s => s === body.strength);
+    const redo = Array.isArray(body.redo) && body.redo.length <= 50 && body.redo.every((r: any) => r && Number.isFinite(r.start) && Number.isFinite(r.end) && r.end > r.start)
+      ? body.redo.map((r: any) => ({ start: r.start, end: r.end })) : body.redo === undefined ? [] : null;
+    if ((body.strength !== undefined && !strength) || !redo) return c.json({ error: "Réglage invalide." }, 400);
+    if (story.roughCut && !strength && !redo.length) return c.json(story.roughCut);
     analyzing.add(user.id);
     try {
-      return c.json(await analyzeStudioRush(bot, story, c.req.raw.signal));
+      return c.json(await analyzeStudioRush(bot, story, c.req.raw.signal, strength, redo));
     } catch (error) {
       return c.json({ error: (error as Error).message }, 400);
     } finally {
@@ -289,7 +318,7 @@ export const videoRushTool: BuiltinTool = {
         file: { type: "string", description: "Exact uploads/ path of the rush from the chat attachment." },
         title: { type: "string" },
         start_seconds: { type: "number", minimum: 0 },
-        duration_seconds: { type: "number", minimum: 0.5, maximum: 60, description: "Defaults to up to 30 seconds from the selected start." },
+        duration_seconds: { type: "number", minimum: 0.5, maximum: 300, description: "Defaults to up to 30 seconds from the selected start." },
         aspect: { type: "string", enum: ["wide", "vertical", "square"], description: "Omit to match the source orientation." },
         language: { type: "string", description: "Language of the original speech, such as fr, en or auto." },
         rough_cut: { type: "boolean", description: "Analyze this rush and offer individually selectable cuts and highlights in the Studio." },
