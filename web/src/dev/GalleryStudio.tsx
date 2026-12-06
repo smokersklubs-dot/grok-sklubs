@@ -3,6 +3,7 @@
  * here (no bot files, no server). `section=studio`, with `long=1` (long titles), `lang=en`, `theme=dark`,
  * `tab=shot|text|layers|film` (inspector tab). Development only.
  */
+import { wordsFromCaptions } from "../../../server/src/studiowords";
 import { useEffect, useState } from "react";
 import { setMediaSource, type Story } from "../lib/studioStory";
 import { StudioEditor } from "../components/StudioEditor";
@@ -76,6 +77,14 @@ function ensureMedia() {
 }
 
 export function sampleFilm(lang: "fr" | "en", long: boolean): Story {
+  const film = baseFilm(lang, long);
+  // Word-by-word captions from the subtitles, one word marked as important, made for TikTok, music lowered under speech.
+  const words = wordsFromCaptions(film.captions ?? []).map((w, i) => i === 3 ? { ...w, em: true as const } : w);
+  return { ...film, platform: "tiktok", words, wordStyle: { look: "highlight", perLine: 3, place: "bottom", ink: "#ffffff", accent: "#ffd23f" },
+    ducking: { db: 12, tracks: ["music"] } };
+}
+
+function baseFilm(lang: "fr" | "en", long: boolean): Story {
   const fr = lang === "fr";
   const say = (a: string, b: string) => (fr ? a : b) + (long ? (fr ? " — une très longue phrase pour vérifier que le titre passe à la ligne proprement" : " — a very long sentence to check that the title wraps cleanly") : "");
   return {

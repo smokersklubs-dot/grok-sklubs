@@ -42,6 +42,7 @@ export function StudioQualityCheck({ story, player, editable, onSeek, onChange }
     setProblems(list => list?.filter(x => x !== p) ?? null);
   };
   return <section className="studio-panel-group studio-quality" aria-label={tr("studio.quality.title")}>
+    <span className="studio-picker-label">{tr("studio.quality.title")}</span>
     <div className="studio-feature-row">
       <button type="button" className="btn btn-small" disabled={progress !== null} onClick={() => void run()}>
         {progress !== null ? tr("studio.quality.running", { percent: progress }) : tr("studio.quality.run")}</button>

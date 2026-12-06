@@ -50,7 +50,8 @@ interface Placed { text: string; word: StudioWord; x: number; y: number; width: 
 
 /** The words of the line laid out in rows that fit `width` at `size` (right to left for Hebrew or Arabic). */
 function layout(ctx: Ctx, items: { text: string; word: StudioWord }[], size: number, width: number) {
-  const space = ctx.measureText(" ").width;
+  // A little more than a space: the outline of each word takes room on both sides.
+  const space = ctx.measureText(" ").width + size * 0.14;
   const rows: { text: string; word: StudioWord; width: number }[][] = [[]];
   let used = 0;
   for (const item of items) {

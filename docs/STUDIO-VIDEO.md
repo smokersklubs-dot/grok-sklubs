@@ -16,7 +16,7 @@ Un montage accepte 60 plans, 48 clips indépendants et 5 minutes. Chaque import 
 
 ## Créer un Reel depuis la conversation
 
-Dépose un MP4, MOV H.264 ou WebM dans la conversation de Jiren et demande par exemple « Découpe de 3 à 16 secondes, garde le son du rush et sous-titre ce que je dis ». Le studio analyse les paroles avec Whisper local et conserve le passage d’origine. La coupe automatique à la demande accepte jusqu’à 60 secondes. Sans durée indiquée, elle prend jusqu’à 30 secondes.
+Dépose un MP4, MOV H.264 ou WebM dans la conversation de Jiren et demande par exemple « Découpe de 3 à 16 secondes, garde le son du rush et sous-titre ce que je dis ». Le studio analyse les paroles avec Whisper local et conserve le passage d’origine. La coupe automatique à la demande accepte jusqu’à 5 minutes. Sans durée indiquée, elle prend jusqu’à 30 secondes. Whisper relève aussi le moment de chaque mot : il sert au dérushage, aux sous-titres mot à mot et aux zooms automatiques.
 
 Dans **Sous-titres**, corrige le texte ou ses repères. Le bouton de chaque ligne place la lecture au début du sous-titre. Le montage s’enregistre tout seul, puis **Créer le MP4** exporte la dernière version avec les sous-titres incrustés et le son du rush. Le même volet permet aussi de télécharger les fichiers SRT et VTT. Un rush sans paroles détectées ouvre un montage dont la piste de sous-titres est vide.
 
@@ -86,12 +86,29 @@ Sur un téléphone, l’aperçu prend environ 40 % de la hauteur et la timeline 
 
 Les préréglages sont des champs facultatifs du montage, dessinés par le même code dans l’aperçu et dans l’export (fonction pure du temps, sans filtre propre à un navigateur) :
 
-- par plan : `transition` (`fade`, `fade-black`, `slide`, `zoom`, `blur`), `camera` (`ken-burns`, `push-in`, `parallax`), `textStyle` (`words`, `mask`, `letters`, `lower-third`), `focus` (sujet à garder dans le cadre quand le format change), `mediaIn` (début dans un rush vidéo) ;
-- pour le film : `look` (`neutral`, `warm`, `cine`, `soft-bw`) et `beats` (temps forts de la musique, en secondes).
+- par plan : `transition` (`fade`, `fade-black`, `slide`, `zoom`, `blur`, `fade-white`, `slide-right`, `slide-up`, `slide-down`, `zoom-out`, `blur-dissolve`), `camera` (`ken-burns`, `push-in`, `parallax`), `textStyle` (`words`, `mask`, `letters`, `lower-third`), `focus` (sujet à garder dans le cadre quand le format change), `mediaIn` (début dans un rush vidéo) ;
+- pour le film : `look` (`neutral`, `warm`, `cine`, `soft-bw`), `beats` (temps forts de la musique, en secondes), `platform`, `words` et `wordStyle`, `ducking` ;
+- par calque : `speed` et `pitch`, `zoom` (étapes de zoom en secondes du fichier), `clean` et `cleanOf` (fichier nettoyé et son original).
 
-Un ancien montage n’a aucun de ces champs : il s’ouvre et s’exporte à l’identique (comparaison image par image dans les tests). L’outil `video_studio_create` accepte aussi `direction` (`calm`, `dynamic`, `documentary`) et `cut_on_beats` : le bot complète alors seulement les préréglages absents (`server/src/studiomontage.ts`) et cale les coupes sur le temps fort le plus proche (`snapCutsToBeats`, `server/src/studiopresets.ts`).
+Un ancien montage n’a aucun de ces champs (tous facultatifs, vérifiés par le serveur) : il s’ouvre et s’exporte à l’identique (comparaison image par image dans les tests). L’outil `video_studio_create` accepte aussi `direction` (`calm`, `dynamic`, `documentary`) et `cut_on_beats` : le bot complète alors seulement les préréglages absents (`server/src/studiomontage.ts`) et cale les coupes sur le temps fort le plus proche (`snapCutsToBeats`, `server/src/studiopresets.ts`).
 
 Les licences des outils utilisés par le studio sont dans **Film → Crédits**.
+
+## Dérushage, plateformes et finitions
+
+**Dérushage** (onglet du même nom, sur un rush parlé de 0,5 seconde à 5 minutes) : choisis des coupes **Légères**, **Normales** ou **Serrées**, puis **Repérer les coupes**. Le studio propose de retirer le silence du début et de la fin, les pauses trop longues, les hésitations (« euh »), les mots répétés et les prises refaites : quand une phrase est recommencée, la dernière version complète est gardée. Chaque coupe a sa couleur, sa raison et les mots qu’elle retire, barrés. Décoche ce qu’il faut garder, ou touche des mots du texte du rush pour les retirer aussi. **Appliquer les coupes** est une seule étape d’annulation ; les sous-titres, les mots et la frise suivent l’image. Les bords des coupes se posent sur le point le plus calme à 60 ms près, et un passage visuel fort sans paroles n’est pas coupé (`server/src/studioretakes.ts`).
+
+**Pour quelle plateforme ?** (onglet **Film**) : TikTok, Reels Instagram, YouTube Shorts (1080 × 1920), YouTube (1920 × 1080) ou Carré (1080 × 1080). Le choix règle le format, la taille de l’export, 30 images par seconde, le débit, le son à −14 LUFS (crête −1 dB) et les zones à garder libres, montrées par les repères de cadrage. Une durée au-delà de l’habitude de la plateforme est un avertissement, jamais un blocage. **Image de couverture** télécharge l’image sous la tête de lecture en JPEG, à la taille de l’export (`server/src/studioplatforms.ts`).
+
+**Sous-titres mot à mot** (onglet **Textes**) : six styles (Surligné, Qui saute, Karaoké, Encadré, Un mot à la fois, Machine à écrire), 1 à 4 mots par ligne, position, couleurs, majuscules et émojis automatiques. Une ligne change à la fin d’une phrase ou après une pause d’une demi-seconde. Corrige les mots de la ligne affichée sans toucher à leur moment, commence une nouvelle ligne à un mot ou marque-le **Important**. Sans rush analysé, **Créer depuis les sous-titres** estime le moment de chaque mot. Les mots animés remplacent les sous-titres classiques à l’image (`web/src/lib/studioWordCaptions.ts`).
+
+**Baisser la musique quand on parle** (onglet **Film**) : la musique de fond et les sons choisis baissent de 3 à 30 dB pendant la parole (montée 0,15 s, retour 0,4 s, deux paroles à moins de 0,6 s restent liées). La courbe montrée est celle de l’export (`server/src/studioducking.ts`).
+
+Dans **Calques et sons**, le calque sélectionné a sa **Vitesse** (×0,25 à ×4, la voix garde sa hauteur sauf si on le demande ; « Garder la même durée à l’écran » ne déplace pas la suite), ses **Zooms** (un zoom à la tête de lecture, avec grossissement, centre et mouvement, ou **Zooms sur les mots forts** sur les mots marqués importants) et, pour un son, **Nettoyer la voix** (léger, moyen ou fort, avec écoute avant / après de 5 secondes). Le nettoyage tourne sur le bureau Linux avec les filtres de ffmpeg et crée un nouveau fichier ; l’original est gardé (`server/src/studioclean.ts`, `server/templates/moneyprinter/clean.py`).
+
+**Vérifier avant d’exporter** (onglet **Film**) relit le film : image noire ou figée, texte sous les boutons de la plateforme, plus de deux secondes sans voix, première seconde vide, aspect de diaporama, durée trop longue, plateforme non choisie. Chaque carte a **Voir ce moment** et, si le studio peut le faire seul, une correction. **Créer le MP4** rappelle les points à revoir et permet d’exporter quand même.
+
+Six transitions s’ajoutent : fondu au blanc, poussé à droite, en haut ou en bas, zoom arrière et fondu flou. Leur durée suit la plateforme (0,3 s, ou 0,6 s pour YouTube).
 
 ## Naviguer pendant le montage
 
@@ -105,6 +122,7 @@ Dans le chat, **+ → Naviguer sur le web** ouvre un onglet indépendant du bure
 - `web/src/lib/studioStory.ts` décrit les scènes, les repères LRC, les styles et le dessin des images ; `studioPresets.ts` dessine transitions, caméras, titres animés et étalonnages ; `studioTimelineOps.ts` contient les opérations de la timeline (déplacer, rogner, couper, supprimer, annuler). `StudioEditor.tsx` gère l’état et les révisions, `StudioTimeline.tsx` les pistes. Galerie : `?dev=gallery&section=studio`. `StudioPlayback.tsx` synchronise l’image et la musique et encode le fichier.
 - `WorkspaceDock.tsx` conserve les panneaux montés pendant le changement d’onglet. La lecture de pages publiques passe par `webreading.ts`. La connexion interactive à un site reprend le navigateur isolé du bot.
 - `server/src/videoworkflows.ts` propose neuf techniques natives et conserve les huit ateliers spécialisés historiques pour les bureaux Linux. `server/src/animationreferences.ts` associe chaque technique à la révision, au guide et à la licence de son auteur.
+- `web/src/lib/studioMotionMath.ts` regroupe les outils de mouvement (courbes, interpolation, ressort, couleurs, taille de texte, valeurs d’un modèle) pour les futurs modèles de composition. Tests des nouveaux outils : `server/test/studio-features.test.ts`, `web/scripts/studio-features.test.mjs`.
 - `scripts/test-studio-export.py` vérifie le résultat du rendu sur des pixels et des fréquences connus. Il s’exécute depuis la racine dans un conteneur jetable de l’image `sklubot-desktop`.
 - Avant de livrer une modification, essayer deux comptes neufs, l’ouverture depuis le chat, deux onglets avec une modification en cours, la sauvegarde et la relecture d’une ancienne version. Exporter un montage avec audio et vérifier les flux et leur durée avec ffprobe.
 - Création : `server/src/agent/tools-media.ts` (outils), `mediacost.ts` (prix et plafonds), `mediakeys.ts` (clés du compte), `wan2gp.ts` / `wan2gptarget.ts` / `mediajobs.ts` (Wan2GP, Relais, reprise), `aiprovenance.ts` (étiquette de `media_save`), `web/src/components/MediaKeys.tsx` (écran). Tests : `server/test/media-open-gen.test.ts`, `companion/test/unit/gpu.test.js`. Captures : `node web/scripts/shots-media.mjs`.
