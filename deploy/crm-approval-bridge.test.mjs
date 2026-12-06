@@ -83,3 +83,21 @@ test("requires explicit confirmation and a fresh preview, and keeps composite re
   assert.equal((await request("POST", { id, version: composite.version, confirmed: true })).status, 403);
   assert.equal(calls.filter(call => call.method === "POST").length, 0);
 });
+
+test("the private transport preserves the public Host validated by the CRM", async (t) => {
+  let upstreamHost;
+  const crm = createServer((req, res) => {
+    upstreamHost = req.headers.host;
+    res.writeHead(401, { "Content-Type": "application/json" });
+    res.end("{}");
+  });
+  await new Promise(resolve => crm.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise(resolve => crm.close(resolve)));
+  const bridge = createServer(approvalHandler({ ownerId: owner, upstream: "http://127.0.0.1:" + crm.address().port }));
+  await new Promise(resolve => bridge.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise(resolve => bridge.close(resolve)));
+  const url = "http://127.0.0.1:" + bridge.address().port + "/api/integrations/sklubot/approvals";
+  const result = await fetch(url, { headers: { origin, cookie: session } });
+  assert.equal(result.status, 401);
+  assert.equal(upstreamHost, "os.sklubs.fr");
+});

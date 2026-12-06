@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { createServer } from "node:http";
+import { createServer, request } from "node:http";
+import { Readable } from "node:stream";
 import { pathToFileURL } from "node:url";
 
 const path = "/api/integrations/sklubot/approvals";
@@ -60,7 +61,18 @@ async function submittedDecision(req) {
   return body;
 }
 
-export function approvalHandler({ ownerId, upstream = "http://app:4192", fetchCrm = fetch }) {
+function requestCrm(url, { method, headers, body, signal }) {
+  // The backend verifies the public Host even when reached over the private Docker network.
+  return new Promise((resolve, reject) => {
+    const outgoing = request(url, { method, headers, signal }, incoming => {
+      resolve(new Response(Readable.toWeb(incoming), { status: incoming.statusCode }));
+    });
+    outgoing.on("error", reject);
+    outgoing.end(body);
+  });
+}
+
+export function approvalHandler({ ownerId, upstream = "http://app:4192", fetchCrm = requestCrm }) {
   if (!/^[\w-]{6,80}$/.test(ownerId ?? "")) throw new Error("A CRM owner must be configured");
   return async (req, res) => {
     res.setHeader("Cache-Control", "private, no-store");
@@ -88,7 +100,7 @@ export function approvalHandler({ ownerId, upstream = "http://app:4192", fetchCr
       if (body) Object.assign(headers, { origin: crmOrigin, "content-type": "application/json" });
       const response = await fetchCrm(new URL(endpoint, upstream), {
         headers, method: body ? "POST" : "GET", body: body ? JSON.stringify(body) : undefined,
-        redirect: "error", signal: AbortSignal.timeout(body ? 18000 : 8000),
+        signal: AbortSignal.timeout(body ? 18000 : 8000),
       });
       if (!response.ok) {
         void response.body?.cancel().catch(() => undefined);
