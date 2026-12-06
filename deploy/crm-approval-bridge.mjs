@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { createServer, request } from "node:http";
 import { Readable } from "node:stream";
 import { pathToFileURL } from "node:url";
+import { readFileSync } from "node:fs";
+import { createDeviceSessions, showDeviceLink } from "./crm-approval-device.mjs";
 
 const path = "/api/integrations/sklubot/approvals";
 const crmOrigin = "https://os.sklubs.fr";
@@ -44,7 +46,7 @@ function visibleProposal(proposal, brand) {
   };
 }
 
-async function submittedDecision(req) {
+async function readJson(req) {
   if (!/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"] ?? "")) throw new BridgeError(415, "json_required");
   let length = 0;
   const chunks = [];
@@ -53,9 +55,12 @@ async function submittedDecision(req) {
     if (length > 1024) throw new BridgeError(413, "body_too_large");
     chunks.push(chunk);
   }
-  let body;
-  try { body = JSON.parse(Buffer.concat(chunks).toString("utf8")); }
+  try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); }
   catch { throw new BridgeError(400, "invalid_decision"); }
+}
+
+async function submittedDecision(req) {
+  const body = await readJson(req);
   if (!body || Object.keys(body).length !== 3 || !uuid.test(String(body.id)) ||
     !/^[a-zA-Z0-9_-]{43}$/.test(String(body.version)) || body.confirmed !== true) throw new BridgeError(400, "invalid_decision");
   return body;
@@ -72,8 +77,9 @@ function requestCrm(url, { method, headers, body, signal }) {
   });
 }
 
-export function approvalHandler({ ownerId, upstream = "http://app:4192", fetchCrm = requestCrm }) {
+export function approvalHandler({ ownerId, deviceSecret, upstream = "http://app:4192", fetchCrm = requestCrm }) {
   if (!/^[\w-]{6,80}$/.test(ownerId ?? "")) throw new Error("A CRM owner must be configured");
+  const devices = createDeviceSessions(deviceSecret);
   return async (req, res) => {
     res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("Vary", "Origin, Cookie");
@@ -83,20 +89,38 @@ export function approvalHandler({ ownerId, upstream = "http://app:4192", fetchCr
     };
     const url = new URL(crmOrigin + (req.url ?? "/"));
     if (url.pathname !== path) return reply(404, { code: "not_found" });
-    if (req.headers.origin !== allowedOrigin) return reply(403, { code: "origin_refused" });
-    res.setHeader("Access-Control-Allow-Origin", allowedOrigin);
-    res.setHeader("Access-Control-Allow-Credentials", "true");
-    if (req.method === "OPTIONS") {
-      res.writeHead(204, { "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" });
-      return res.end();
+    const mode = url.searchParams.get("mode");
+    const brokerCall = mode === "start" || mode === "device";
+    let binding;
+    if (brokerCall) {
+      binding = devices?.authenticate(req);
+      if (!binding) return reply(403, { code: "origin_refused" });
+      if (mode === "start") {
+        if (req.method !== "POST") return reply(405, { code: "method_refused" });
+        const code = devices.start(binding);
+        return code ? reply(200, { code }) : reply(429, { code: "pairing_busy" });
+      }
+    } else if (mode === "link") {
+      if (!devices) return reply(404, { code: "not_found" });
+      if (req.method === "GET") return showDeviceLink(res);
+      if (req.method !== "POST" || req.headers.origin !== crmOrigin) return reply(403, { code: "origin_refused" });
+    } else {
+      if (mode || req.headers.origin !== allowedOrigin) return reply(403, { code: "origin_refused" });
+      res.setHeader("Access-Control-Allow-Origin", allowedOrigin);
+      res.setHeader("Access-Control-Allow-Credentials", "true");
+      if (req.method === "OPTIONS") {
+        res.writeHead(204, { "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" });
+        return res.end();
+      }
     }
     if (!["GET", "POST"].includes(req.method)) return reply(405, { code: "method_refused" });
     const pageParam = url.searchParams.get("page") ?? "1";
     if (!/^[1-9][0-9]{0,2}$/.test(pageParam)) return reply(400, { code: "invalid_page" });
     const cookies = String(req.headers.cookie ?? "").split(/;\s*/).filter(value => value.startsWith("sklubs_local_session="));
-    if (cookies.length !== 1 || !/^sklubs_local_session=[a-f0-9]{64}$/.test(cookies[0])) return reply(401, { code: "crm_sign_in" });
+    const session = binding ? devices.get(binding) : cookies.length === 1 ? cookies[0] : "";
+    if (!/^sklubs_local_session=[a-f0-9]{64}$/.test(session ?? "")) return reply(401, { code: "crm_sign_in" });
     const crm = async (endpoint, body) => {
-      const headers = { host: "os.sklubs.fr", "x-forwarded-proto": "https", cookie: cookies[0], accept: "application/json" };
+      const headers = { host: "os.sklubs.fr", "x-forwarded-proto": "https", cookie: session, accept: "application/json" };
       if (body) Object.assign(headers, { origin: crmOrigin, "content-type": "application/json" });
       const response = await fetchCrm(new URL(endpoint, upstream), {
         headers, method: body ? "POST" : "GET", body: body ? JSON.stringify(body) : undefined,
@@ -115,6 +139,11 @@ export function approvalHandler({ ownerId, upstream = "http://app:4192", fetchCr
     try {
       const { user, account } = await crm("/api/session");
       if (user?.id !== ownerId || account?.mustChangePassword) return reply(403, { code: "crm_account_refused" });
+      if (mode === "link") {
+        const body = await readJson(req);
+        if (!body || typeof body.code !== "string" || !/^[a-f0-9]{64}$/.test(body.code)) return reply(400, { code: "invalid_code" });
+        return devices.link(body.code, session) ? reply(200, { status: "linked" }) : reply(409, { code: "expired_code" });
+      }
       const decision = req.method === "POST" ? await submittedDecision(req) : null;
       const { proposals } = await crm("/api/ai-access");
       if (!Array.isArray(proposals)) throw new BridgeError(502, "crm_unavailable");
@@ -152,13 +181,18 @@ export function approvalHandler({ ownerId, upstream = "http://app:4192", fetchCr
       if (result?.id !== proposal.id || !["accepted", "partial"].includes(result.status)) throw new BridgeError(502, "crm_unavailable");
       return reply(200, { status: result.status });
     } catch (error) {
-      if (error instanceof BridgeError) return reply(error.status, { code: error.code });
+      if (error instanceof BridgeError) {
+        if (binding && error.status === 401) devices.clear(binding);
+        return reply(error.status, { code: error.code });
+      }
       if (!res.headersSent) return reply(502, { code: "crm_unavailable" });
     }
   };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const handler = approvalHandler({ ownerId: process.env.CRM_APPROVAL_OWNER_ID });
+  const secretPath = process.env.CRM_DEVICE_SECRET_FILE;
+  const deviceSecret = secretPath ? readFileSync(secretPath, "utf8").trim() : undefined;
+  const handler = approvalHandler({ ownerId: process.env.CRM_APPROVAL_OWNER_ID, deviceSecret });
   createServer(handler).listen(3080, "0.0.0.0");
 }

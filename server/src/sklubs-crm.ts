@@ -6,6 +6,7 @@ import { readBodyWithinLimit } from "./hardening.js";
 import { tr } from "./i18n.js";
 import { guardedFetch } from "./net.js";
 import { crmApprovalsPage } from "./sklubs-crm-approvals-page.js";
+import { registerCrmApprovalDeviceRoutes } from "./sklubs-crm-approvals-device.js";
 import type { UserRecord } from "./store.js";
 
 type Env = { Variables: { user: UserRecord } };
@@ -79,6 +80,12 @@ export function createSklubsCrm(env = process.env, fetchCrm = guardedFetch) {
       : null;
     if (!account) throw new CrmError(403, "crm_forbidden");
     return { origin: crm.origin, token: account.token };
+  };
+  const approvalDevice = (user: UserRecord) => {
+    const config = configuredCrm(credentials);
+    const secret = credentials.SKLUBOT_CRM_DEVICE_SECRET;
+    return config?.owner.id === user.id && user.email.toLowerCase() !== config.charleyEmail &&
+      /^[a-f0-9]{64}$/.test(secret ?? "") ? { origin: config.origin, secret: secret! } : null;
   };
 
   const findClient = async (user: UserRecord, name: string, signal: AbortSignal): Promise<string> => {
@@ -211,6 +218,7 @@ export function createSklubsCrm(env = process.env, fetchCrm = guardedFetch) {
       links.set(key, { ownerId: user.id, clientId, expiresAt: Date.now() + linkTtl, proposal });
       return `/api/crm/lookups/${key}`;
     },
+    approvalDevice,
     async open(user: UserRecord, key: string, signal: AbortSignal) {
       const entry = links.get(key);
       if (entry && entry.expiresAt <= Date.now()) links.delete(key);
@@ -224,11 +232,12 @@ export const sklubsCrm = createSklubsCrm();
 
 /** Mount behind Sklubot's session middleware. CRM data stays outside shared bot conversations. */
 export function registerSklubsCrmRoutes(api: Hono<Env>, crm = sklubsCrm) {
+  registerCrmApprovalDeviceRoutes(api, crm.approvalDevice);
   api.get("/crm/approvals", (c) => {
     const user = c.get("user");
     if (!user) return c.json({ code: "unauthenticated" }, 401, noCache);
     try {
-      const page = crmApprovalsPage(crm.approvalsOrigin(user));
+      const page = crmApprovalsPage(crm.approvalsOrigin(user), !!crm.approvalDevice(user));
       return c.html(page.body, 200, { ...noCache, "content-security-policy": page.csp, "referrer-policy": "no-referrer" });
     } catch (error) {
       if (error instanceof CrmError) return c.json({ code: error.code }, error.status, noCache);

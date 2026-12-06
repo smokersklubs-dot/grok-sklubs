@@ -11,3 +11,7 @@ reverse_proxy /api/integrations/sklubot/approvals sklubot-crm-approvals:3080
 Le navigateur envoie la session CRM depuis Sklubot. La passerelle vérifie la session, l’identité du propriétaire et la version de la proposition avant de remettre la décision au CRM. Le serveur Sklubot réserve le lien et la page à son compte propriétaire autorisé.
 
 Contrôler le prévol CORS depuis Sklubot, le refus depuis une autre origine et le retour 401 sans session. Exécuter également `node --test deploy/crm-approval-bridge.test.mjs`.
+
+Pour Sklubot PC, livrer aussi `crm-approval-device.mjs` à côté de la passerelle. Fournir le même secret aléatoire de 32 octets encodé en hexadécimal via `CRM_DEVICE_SECRET_FILE` dans la passerelle et `SKLUBOT_CRM_DEVICE_SECRET` dans le fichier privé du connecteur Sklubot. Le secret reste côté serveur. Les trois modes de liaison utilisent la route Caddy existante.
+
+Le navigateur ouvre uniquement la page de liaison du CRM. Elle réutilise la session propriétaire existante. Le code expire au bout de cinq minutes et sert une fois. La passerelle garde la session du CRM en mémoire pendant quatre heures au plus et la vérifie auprès du CRM à chaque opération. La liaison correspond à une seule session Sklubot.

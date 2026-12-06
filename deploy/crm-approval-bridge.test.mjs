@@ -6,6 +6,8 @@ import { approvalHandler } from "./crm-approval-bridge.mjs";
 const owner = "user-fixture-owner";
 const origin = "https://sklubot.sklubs.fr";
 const session = "sklubs_local_session=" + "a".repeat(64);
+const deviceSecret = "c".repeat(64);
+const binding = "d".repeat(64);
 const id = "11b84dea-a104-4e50-8df0-60721dc72971";
 const brand = "1114a693-45e3-4f20-a2ec-5acdfae29d90";
 
@@ -15,12 +17,15 @@ async function setup(t, options = {}) {
     payload: { brandId: brand, channel: "autre", requestType: "autre", summary: "Demande fictive", ...options.payload } };
   const server = createServer(approvalHandler({
     ownerId: owner,
+    deviceSecret,
     async fetchCrm(url, config) {
       const endpoint = url.pathname;
       calls.push({ endpoint, ...config });
       assert.equal(config.headers.cookie, session);
       assert.equal(config.headers.host, "os.sklubs.fr");
-      if (endpoint === "/api/session") return Response.json({ user: { id: options.user ?? owner } });
+      if (endpoint === "/api/session") {
+        return options.revoked ? Response.json({}, { status: 401 }) : Response.json({ user: { id: options.user ?? owner } });
+      }
       if (endpoint === "/api/records/brands/" + brand) return Response.json({ id: brand, name: "Client fictif" });
       assert.equal(endpoint, "/api/ai-access");
       if (config.method === "GET") return Response.json({ proposals: [
@@ -35,7 +40,7 @@ async function setup(t, options = {}) {
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   t.after(() => new Promise(resolve => server.close(resolve)));
   const url = "http://127.0.0.1:" + server.address().port + "/api/integrations/sklubot/approvals";
-  const request = (method, body, headers = { origin, cookie: session }) => fetch(url, {
+  const request = (method, body, headers = { origin, cookie: session }, query = "") => fetch(url + query, {
     method, headers: body ? { ...headers, "Content-Type": "application/json" } : headers,
     body: body ? JSON.stringify(body) : undefined,
   });
@@ -100,4 +105,32 @@ test("the private transport preserves the public Host validated by the CRM", asy
   const result = await fetch(url, { headers: { origin, cookie: session } });
   assert.equal(result.status, 401);
   assert.equal(upstreamHost, "os.sklubs.fr");
+});
+
+test("pairs an existing CRM session with exactly one authenticated Sklubot session", async (t) => {
+  const options = {};
+  const { request, calls } = await setup(t, options);
+  const service = { authorization: "Bearer " + deviceSecret, "x-sklubot-session-binding": binding };
+  assert.equal((await request("POST", null, { origin }, "?mode=start")).status, 403);
+  assert.equal((await request("GET", null, service, "?mode=device")).status, 401);
+  const start = await request("POST", null, service, "?mode=start");
+  const { code } = await start.json();
+  assert.match(code, /^[a-f0-9]{64}$/);
+  const pairPage = await request("GET", null, {}, "?mode=link");
+  assert.equal(pairPage.status, 200);
+  assert.match(await pairPage.text(), /Session CRM pour Sklubot/);
+  assert.equal((await request("POST", { code }, { origin, cookie: session }, "?mode=link")).status, 403);
+  assert.equal((await request("POST", { code }, { origin: "https://os.sklubs.fr", cookie: session }, "?mode=link")).status, 200);
+  assert.equal((await request("POST", { code }, { origin: "https://os.sklubs.fr", cookie: session }, "?mode=link")).status, 409);
+  assert.equal((await request("GET", null, { ...service, "x-sklubot-session-binding": "e".repeat(64) }, "?mode=device")).status, 401);
+  const before = await request("GET", null, service, "?mode=device");
+  const [item] = (await before.json()).items;
+  assert.equal(item.canApprove, true);
+  const approved = await request("POST", { id, version: item.version, confirmed: true }, service, "?mode=device");
+  assert.deepEqual(await approved.json(), { status: "accepted" });
+  assert.equal(calls.filter(call => call.method === "POST").length, 1);
+  options.revoked = true;
+  assert.equal((await request("GET", null, service, "?mode=device")).status, 401);
+  options.revoked = false;
+  assert.equal((await request("GET", null, service, "?mode=device")).status, 401);
 });

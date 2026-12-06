@@ -4,9 +4,13 @@ import { html, raw } from "hono/html";
 const script = () => {
   const panel = document.querySelector<HTMLElement>("main")!;
   const endpoint = panel.dataset.endpoint!;
+  const deviceEnabled = panel.dataset.device === "true";
+  const deviceEndpoint = "/api/crm/approvals/device";
   const status = document.querySelector<HTMLElement>("#status")!;
   const list = document.querySelector<HTMLElement>("#pending")!;
   const signIn = document.querySelector<HTMLAnchorElement>("#sign-in")!;
+  const connection = document.querySelector<HTMLElement>("#connection")!;
+  const copy = document.querySelector<HTMLButtonElement>("#copy-link")!;
   const dialog = document.querySelector<HTMLDialogElement>("#confirmation")!;
   const preview = document.querySelector<HTMLElement>("#preview")!;
   const confirm = document.querySelector<HTMLButtonElement>("#confirm")!;
@@ -18,23 +22,52 @@ const script = () => {
   const pageNumber = document.querySelector<HTMLElement>("#page-number")!;
   let selected: { id: string; version: string } | null = null;
   let page = 1;
+  let useDevice = false;
+  let issuedAt = 0;
+  let busy = false;
+  let waitingUntil = 0;
 
-  async function crm(body?: object) {
-    const url = new URL(endpoint);
+  async function pairingLink() {
+    if (Date.now() - issuedAt < 240_000) return;
+    const response = await fetch(deviceEndpoint + "/start", { method: "POST", cache: "no-store" });
+    if (!response.ok) throw new Error("Impossible de préparer la connexion au CRM. Actualise pour réessayer.");
+    const { link } = await response.json() as { link: string };
+    signIn.href = link;
+    issuedAt = Date.now();
+  }
+
+  function request(address: string, body?: object) {
+    const url = new URL(address, location.origin);
     if (!body) url.searchParams.set("page", String(page));
-    const response = await fetch(url, {
+    return fetch(url, {
       method: body ? "POST" : "GET",
       credentials: "include",
       headers: body ? { "Content-Type": "application/json" } : undefined,
       body: body ? JSON.stringify(body) : undefined,
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(body ? 26000 : 16000),
+      signal: AbortSignal.timeout(body ? 27000 : 25000),
     });
-    signIn.hidden = response.status !== 401;
+  }
+
+  async function crm(body?: object) {
+    let response = await request(useDevice ? deviceEndpoint : endpoint, body);
+    if (!body && deviceEnabled && !useDevice && [401, 403].includes(response.status)) {
+      useDevice = true;
+      response = await request(deviceEndpoint);
+    }
+    connection.hidden = true;
     const data = await response.json();
     if (!response.ok) {
-      if (response.status === 401) throw new Error("Connecte-toi au CRM, puis actualise cette liste.");
+      if (response.status === 401 && useDevice) {
+        await pairingLink();
+        connection.hidden = false;
+        throw new Error("Relie la session CRM déjà ouverte dans ton navigateur.");
+      }
+      if (response.status === 401) {
+        connection.hidden = false;
+        throw new Error("Connecte-toi au CRM, puis actualise cette liste.");
+      }
       if (response.status === 403) throw new Error("Utilise ta session propriétaire du CRM pour accéder aux validations.");
       if (response.status === 409) throw new Error("Cette proposition a changé ou a déjà été traitée. Actualise la liste.");
       throw new Error("Le CRM est indisponible. Actualise la liste avant de réessayer.");
@@ -79,12 +112,15 @@ const script = () => {
   }
 
   async function load(notice = "") {
+    if (busy) return;
+    busy = true;
     refresh.disabled = true;
     pagination.hidden = true;
     list.replaceChildren();
     status.textContent = notice || "Chargement des demandes…";
     try {
       const data: { items: Item[]; total: number; page: number; pageCount: number } = await crm();
+      waitingUntil = 0;
       page = data.page;
       for (const item of data.items) list.append(showItem(item));
       const count = data.total === 0 ? "Aucune demande client en attente." :
@@ -98,12 +134,24 @@ const script = () => {
       const message = error instanceof Error ? error.message : "Le CRM est indisponible.";
       status.textContent = notice ? notice + " " + message : message;
     } finally {
+      busy = false;
       refresh.disabled = false;
     }
   }
 
   dialog.addEventListener("close", () => { selected = null; });
   cancel.addEventListener("click", () => dialog.close());
+  signIn.addEventListener("click", () => { if (deviceEnabled) waitingUntil = Date.now() + 90_000; });
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(signIn.href);
+      status.textContent = "Lien copié. Ouvre-le dans le navigateur où ta session CRM est active.";
+      waitingUntil = Date.now() + 90_000;
+    } catch { status.textContent = "Fais un clic droit sur le lien pour copier son adresse."; }
+  });
+  window.setInterval(() => {
+    if (waitingUntil > Date.now() && !document.hidden && !confirm.disabled) void load();
+  }, 3000);
   refresh.addEventListener("click", () => void load());
   previous.addEventListener("click", () => { page -= 1; void load(); });
   next.addEventListener("click", () => { page += 1; void load(); });
@@ -133,10 +181,10 @@ const script = () => {
 const browserScript = "(" + script.toString() + ")();";
 const scriptHash = createHash("sha256").update(browserScript).digest("base64");
 
-export function crmApprovalsPage(origin: string) {
+export function crmApprovalsPage(origin: string, deviceEnabled = false) {
   const endpoint = new URL("/api/integrations/sklubot/approvals", origin).href;
   return {
-    csp: "default-src 'none'; script-src 'sha256-" + scriptHash + "'; style-src 'unsafe-inline'; connect-src " + origin + "; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    csp: "default-src 'none'; script-src 'sha256-" + scriptHash + "'; style-src 'unsafe-inline'; connect-src 'self' " + origin + "; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     body: html`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Demandes CRM en attente · Sklubot</title>
 <style>
@@ -148,12 +196,15 @@ article{border:1px solid GrayText;border-radius:.8rem;margin:1rem 0;padding:1rem
 [hidden]{display:none!important}
 dialog menu{display:flex;gap:.6rem;flex-wrap:wrap;padding:0;justify-content:flex-end}button:focus-visible,a:focus-visible{outline:2px solid Highlight;outline-offset:3px}
 </style></head><body>
-<main data-endpoint="${endpoint}">
+<main data-endpoint="${endpoint}" data-device="${String(deviceEnabled)}">
 <a href="/">Retour à Sklubot</a>
 <h1>Demandes CRM en attente</h1>
 <p>La validation crée la demande client dans le CRM avec ta session propriétaire.</p>
-<div class="toolbar"><button id="refresh" type="button">Actualiser</button>
-<a id="sign-in" href="${origin}" target="_blank" rel="noopener noreferrer" hidden>Se connecter au CRM</a></div>
+<div class="toolbar"><button id="refresh" type="button">Actualiser</button></div>
+<div id="connection" class="toolbar" hidden>
+<a id="sign-in" href="${origin}" target="_blank" rel="noopener noreferrer">${deviceEnabled ? "Relier ma session CRM" : "Se connecter au CRM"}</a>
+<button id="copy-link" type="button" ${deviceEnabled ? "" : "hidden"}>Copier le lien</button>
+</div>
 <p id="status" role="status" aria-live="polite">Chargement des demandes…</p>
 <section id="pending" aria-label="Demandes en attente"></section>
 <nav id="pagination" class="toolbar" aria-label="Pages de demandes" hidden><button type="button" id="previous">Précédente</button><span id="page-number"></span><button type="button" id="next">Suivante</button></nav>
