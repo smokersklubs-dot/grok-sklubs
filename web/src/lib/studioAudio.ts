@@ -1,8 +1,12 @@
 import { masterLevel } from "../../../server/src/studioproductionsettings";
+import { clipLength } from "../../../server/src/studioclips";
+import { duckGain, speechSpans } from "../../../server/src/studioducking";
 import { duration, mediaUrl, type Story } from "./studioStory";
 
+type Scheduled = { path: string; start: number; end: number; volume: number; inPoint?: number; rate?: number; pitch?: boolean; duck?: boolean };
 export function audioSchedule(story: Story, solo = "") {
-  const clips: { path: string; start: number; end: number; volume: number; inPoint?: number }[] = [];
+  const clips: Scheduled[] = [];
+  const ducked = story.ducking?.tracks ?? [];
   let start = 0;
   for (const scene of story.scenes) {
     const end = start + scene.seconds;
@@ -12,10 +16,11 @@ export function audioSchedule(story: Story, solo = "") {
   }
   const total = duration(story);
   if (story.audio && !story.muted && !solo && story.offset < total)
-    clips.push({ path: story.audio, start: story.offset, end: total, volume: clips.length ? 0.18 : 1 });
+    clips.push({ path: story.audio, start: story.offset, end: total, volume: clips.length ? 0.18 : 1, ...(story.ducking && ducked.includes("music") ? { duck: true } : {}) });
   for (const c of story.clips ?? [])
     if (c.kind === "audio" && !c.off && (!solo || c.name === solo))
-      clips.push({ path: c.path, start: c.start, end: c.start + (c.outPoint - c.inPoint), inPoint: c.inPoint, volume: c.volume ?? 1 });
+      clips.push({ path: c.path, start: c.start, end: c.start + clipLength(c), inPoint: c.inPoint, volume: c.volume ?? 1,
+        ...(c.speed ? { rate: c.speed, pitch: !!c.pitch } : {}), ...(story.ducking && ducked.includes(c.id) ? { duck: true } : {}) });
   return clips;
 }
 
@@ -29,7 +34,8 @@ export async function timelineAudio(
 ) {
   const clips = audioSchedule(story, solo);
   const total = duration(story);
-  const context = clips.length && (stream || story.mix?.gainDb || story.mix?.fadeIn || story.mix?.fadeOut)
+  const ducking = story.ducking && clips.some(c => c.duck) ? { db: story.ducking.db, spans: speechSpans(story, story.ducking.tracks) } : null;
+  const context = clips.length && (stream || ducking || story.mix?.gainDb || story.mix?.fadeIn || story.mix?.fadeOut)
     ? new AudioContext() : null;
   const destination = stream ? context?.createMediaStreamDestination() : undefined;
   const master = context?.createGain();
@@ -37,13 +43,16 @@ export async function timelineAudio(
   const players = clips.map((c) => {
     const el = new Audio(mediaUrl(bot, c.path));
     el.preload = "auto";
+    // Clip speed: the browser keeps the pitch unless the clip asks for the voice to change too (the export matches).
+    if (c.rate) { el.playbackRate = c.rate; el.preservesPitch = !c.pitch; }
+    let gain: GainNode | undefined;
     if (context && master) {
-      const src = context.createMediaElementSource(el),
-        gain = context.createGain();
+      const src = context.createMediaElementSource(el);
+      gain = context.createGain();
       gain.gain.value = c.volume;
       src.connect(gain).connect(master);
     } else el.volume = c.volume;
-    return { ...c, el, active: false };
+    return { ...c, el, gain, active: false };
   });
   let closed = false;
   function close() {
@@ -93,12 +102,13 @@ export async function timelineAudio(
     tick(t: number) {
       if (master) master.gain.value = masterLevel(story.mix, total, t);
       for (const p of players) {
+        if (ducking && p.duck && p.gain) p.gain.gain.value = p.volume * duckGain(ducking.spans, ducking.db, t);
         const inside = t >= p.start && t < p.end;
         if (inside === p.active) continue;
         p.active = inside;
         if (!inside) p.el.pause();
         else {
-          p.el.currentTime = (p.inPoint ?? 0) + t - p.start;
+          p.el.currentTime = (p.inPoint ?? 0) + (t - p.start) * (p.rate ?? 1);
           void p.el.play().catch(() => {
             if (!closed && p.active) failed();
           });

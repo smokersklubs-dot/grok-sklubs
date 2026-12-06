@@ -122,7 +122,7 @@ export function pasteItems(s: Story, board: Board, at: number): { story: Story; 
     const taken = new Set((next.clips ?? []).map(c => c.id));
     const added: StudioClip[] = [];
     for (const c of board.clips) {
-      const length = c.outPoint - c.inPoint, start = round(t + c.start);
+      const length = (c.outPoint - c.inPoint) / (c.speed ?? 1), start = round(t + c.start);
       if ((next.clips?.length ?? 0) + added.length >= MAX_CLIPS || start + length > MAX_TOTAL + 1e-6) continue;
       added.push({ ...structuredClone(c), id: freshId(taken, c.id), start });
     }
@@ -197,7 +197,7 @@ export function setClipOff(s: Story, id: string, off: boolean): Story {
 
 type Pose = Omit<StudioClipKey, "t">;
 /** The source time of a layer at timeline time `time` (animation steps follow the footage when the layer is trimmed). */
-export const sourceTime = (c: StudioClip, time: number) => round(c.inPoint + time - c.start);
+export const sourceTime = (c: StudioClip, time: number) => round(c.inPoint + (time - c.start) * (c.speed ?? 1));
 /**
  * Add or change the animation step of a layer at timeline time `time`, with the given position, size or opacity.
  * The first step also records the layer's current values, so nothing jumps.

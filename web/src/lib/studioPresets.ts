@@ -22,15 +22,17 @@ export const ease = {
 };
 
 /** Length of each transition, in seconds, before it is shortened to fit short shots. */
-export const TRANSITION_SECONDS: Record<string, number> = { fade: 0.6, "fade-black": 0.8, slide: 0.55, zoom: 0.6, blur: 0.45 };
-export function transitionLength(kind: string, before: number, after: number) {
-  return Math.min(TRANSITION_SECONDS[kind] ?? 0.6, before * 0.45, after * 0.45);
+export const TRANSITION_SECONDS: Record<string, number> = { fade: 0.6, "fade-black": 0.8, slide: 0.55, zoom: 0.6, blur: 0.45,
+  "fade-white": 0.8, "slide-right": 0.55, "slide-up": 0.55, "slide-down": 0.55, "zoom-out": 0.6, "blur-dissolve": 0.6 };
+/** `preferred`: the platform's length (export presets); without it, each transition keeps its own length. */
+export function transitionLength(kind: string, before: number, after: number, preferred?: number) {
+  return Math.min(preferred ?? TRANSITION_SECONDS[kind] ?? 0.6, before * 0.45, after * 0.45);
 }
 /** The transition running at `local` seconds into shot `index`, or null (a transition starts at the cut). */
-export function transitionAt(scenes: { seconds: number; transition?: string }[], index: number, local: number) {
+export function transitionAt(scenes: { seconds: number; transition?: string }[], index: number, local: number, preferred?: number) {
   const kind = scenes[index]?.transition;
   if (!kind || index < 1) return null;
-  const length = transitionLength(kind, scenes[index - 1].seconds, scenes[index].seconds);
+  const length = transitionLength(kind, scenes[index - 1].seconds, scenes[index].seconds, preferred);
   return local < length ? { kind, p: local / length } : null;
 }
 
@@ -176,9 +178,30 @@ export function compositeTransition(ctx: Ctx, kind: string, p: number, from: Sur
   ctx.save();
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, w, h);
-  if (kind === "fade-black") {
+  if (kind === "fade-black" || kind === "fade-white") {
+    if (kind === "fade-white") { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h); }
     if (p < 0.5) scaled(ctx, from, w, h, 1, 1 - ease.inOutCubic(p * 2));
     else scaled(ctx, to, w, h, 1, ease.inOutCubic((p - 0.5) * 2));
+  } else if (kind === "slide-right" || kind === "slide-up" || kind === "slide-down") {
+    // A push: both pictures move together in the chosen direction.
+    const e = ease.inOutCubic(p), dx = kind === "slide-right" ? 1 : 0, dy = kind === "slide-up" ? -1 : kind === "slide-down" ? 1 : 0;
+    ctx.drawImage(from, dx * e * w, dy * e * h, w, h);
+    ctx.drawImage(to, dx * (e - 1) * w, dy * (e - 1) * h, w, h);
+  } else if (kind === "zoom-out") {
+    const e = ease.inOutCubic(p);
+    scaled(ctx, to, w, h, 1.25 - 0.25 * e, 1);
+    scaled(ctx, from, w, h, 1 - 0.3 * e, 1 - e);
+  } else if (kind === "blur-dissolve") {
+    // Both pictures go soft (drawn small, then stretched back) while one dissolves into the other.
+    const soft = Math.round(Math.sin(Math.PI * p) * 8) / 8, small = surface("dissolve", Math.max(8, Math.round(w / (1 + 15 * soft))), Math.max(8, Math.round(h / (1 + 15 * soft))));
+    small.ctx.imageSmoothingEnabled = true;
+    small.ctx.drawImage(from, 0, 0, small.canvas.width, small.canvas.height);
+    small.ctx.globalAlpha = ease.inOutCubic(p);
+    small.ctx.drawImage(to, 0, 0, small.canvas.width, small.canvas.height);
+    small.ctx.globalAlpha = 1;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(small.canvas, 0, 0, w, h);
   } else if (kind === "slide") {
     const e = ease.inOutCubic(p);
     ctx.drawImage(from, -e * w * 0.3, 0, w, h);
@@ -310,7 +333,7 @@ export function seedOf(text: string) {
 
 /** The preset names, mirrored from server/src/studiopresets.ts (studio-presets.test.mjs checks they match). */
 export const presetIds = {
-  transition: ["fade", "fade-black", "slide", "zoom", "blur"],
+  transition: ["fade", "fade-black", "slide", "zoom", "blur", "fade-white", "slide-right", "slide-up", "slide-down", "zoom-out", "blur-dissolve"],
   camera: ["ken-burns", "push-in", "parallax"],
   textStyle: ["words", "mask", "letters", "lower-third"],
   look: ["neutral", "warm", "cine", "soft-bw"],
