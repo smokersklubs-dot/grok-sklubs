@@ -9,26 +9,34 @@ import type { Attachment } from "../types";
 import { StudioMp4 } from "./StudioMp4";
 import { StudioSpeech } from "./StudioSpeech";
 import { StudioPlayback } from "./StudioPlayback";
+import { StudioTimeline } from "./StudioTimeline";
+import { StudioSoundSettings } from "./StudioSoundSettings";
+import { validCaptionStyle, validStudioMix } from "../../../server/src/studioproductionsettings";
 import { StudioClips } from "./StudioClips";
 import { MAX_PROJECT_SECONDS, MAX_SHOTS, validClips } from "../../../server/src/studioclips";
+import { validCaptions } from "../../../server/src/studiocaptions";
 import { StudioLibraryAudio } from "./StudioLibraryAudio";
 import { StudioSubtitles } from "./StudioSubtitles";
+import { StudioMotionEditor } from "./StudioMotionEditor";
+import { validStudioMotion } from "../../../server/src/studiomotion";
 import { ErrorNote, Loading } from "./ui";
 import "./VideoStudio.css";
 import "./Comfort.css";
+import "./StudioWorkspace.css";
 
 export function StudioEditor({
   bot,
   name,
   preview,
   version,
-  editable, mp4, thread,
+  editable, mp4, thread, onSaved,
 }: {
   bot: string;
   name: string;
   preview: string;
   version: number;
   editable: boolean; mp4?: boolean; thread?: number;
+  onSaved?: () => void;
 }) {
   const fr = useStore((s) => s.locale === "fr");
   const [solo,setSolo]=useState("");
@@ -36,6 +44,7 @@ export function StudioEditor({
     [time, setTime] = useState(0),
     [dirty, setDirty] = useState(false),
     [busy, setBusy] = useState(false),
+    [savedVersion, setSavedVersion] = useState(version),
     [error, setError] = useState("");
   useEffect(() => {
     let active = true;
@@ -44,11 +53,14 @@ export function StudioEditor({
     setDirty(false);
     setTime(0);
     setStory(null);
+    setSavedVersion(version);
     fetch(preview + "studio.json", { credentials: "same-origin", signal: abort.signal })
       .then(async (r) => {
         if (!r.ok) throw Error("Studio " + r.status);
         const s = await r.json();
-        if (!validClips(s?.clips) || !validStory(s)) throw Error(tr("studio.invalidProject"));
+        if (!validClips(s?.clips) || !validStory(s) || !validCaptions(s.captions, duration(s)) ||
+          !validStudioMotion(s.motion, duration(s)) || !validStudioMix(s.mix) || !validCaptionStyle(s.captionStyle))
+          throw Error(tr("studio.invalidProject"));
         if (active) setStory(s);
       })
       .catch((e) => {
@@ -74,7 +86,6 @@ export function StudioEditor({
   };
   const patch = (patch: Partial<Scene>) =>
     update({ ...model, scenes: model.scenes.map((v, i) => (i === shot.index ? { ...v, ...patch } : v)) });
-  const seek = (i: number) => setTime(model.scenes.slice(0, i).reduce((n, c) => n + c.seconds, 0));
   const move = (delta: number) => {
     const list = [...model.scenes],
       i = shot.index,
@@ -89,15 +100,25 @@ export function StudioEditor({
       setError(tr("studio.checkShotsTimings"));
       return;
     }
+    if (!validCaptions(model.captions, total)) {
+      setError(tr("studio.subtitleInvalid"));
+      return;
+    }
+    if (!validStudioMotion(model.motion, total)) {
+      setError(tr("studio.motionInvalid"));
+      return;
+    }
     setError("");
     setBusy(true);
     try {
-      await api("POST", "/bots/" + bot + "/video-studio", {
+      const saved = await api<{ version: number }>("POST", "/bots/" + bot + "/video-studio", {
         key: name.slice("artifact-video-".length),
-        version,
+        version: savedVersion,
         story: model,
       });
+      setSavedVersion(saved.version);
       setDirty(false);
+      onSaved?.();
     } catch (e) {
       setError(errText(e));
     } finally {
@@ -119,48 +140,32 @@ export function StudioEditor({
   }
   const labels = (["editorial", "product", "drawing", "diagram", "kinetic"] as const).map((k) => tr(`studio.style.${k}`));
   return (
-    <section className="studio-editor">
-      <StudioPlayback solo={speakers.includes(solo) ? solo : ""} story={story} bot={bot} time={time} onTime={setTime} fr={fr} />
-      <StudioSubtitles story={story} fr={fr} />
-      {mp4 && <StudioMp4 key={name + "/" + version} bot={bot} name={name} version={version} dirty={dirty || busy} fr={fr} thread={thread} />}
-      <div className="studio-tracks" aria-label={tr("studio.timelineTracks")}>
-        {(["Image", tr("studio.titles"), "Audio"] as const).map((label, i) => (
-          <div className="studio-track" key={label}>
-            <strong>{label}</strong>
-            <div className={"studio-clips track-" + i}>
-              {i < 2 ? (
-                model.scenes.map((c, j) => (
-                  <button
-                    key={j}
-                    type="button"
-                    style={{ flex: c.seconds }}
-                    aria-pressed={j === shot.index}
-                    title={i === 0 ? c.media || labels[styles.indexOf(c.style)] : c.text}
-                    onClick={() => seek(j)}
-                  >
-                    {i === 0 ? c.media.split("/").pop() || labels[styles.indexOf(c.style)] : c.text || "—"}
-                  </button>
-                ))
-              ) : (
-                <span style={{ marginLeft: Math.min(85, (100 * model.offset) / total) + "%" }}>
-                  {model.audio
-                    ? (model.muted ? "◦ " : "♫ ") + model.audio.split("/").pop()
-                    : tr("studio.noSoundtrack")}
-                </span>
-              )}
-              {i < 2 && total > baseSeconds && <span aria-hidden="true" style={{flex: total-baseSeconds,visibility:"hidden"}} />}
-            </div>
-          </div>
-        ))}
-        {speakers.map(speaker=><div className="studio-track" key={speaker}>
-          <button type="button" className="btn btn-small" aria-pressed={solo===speaker} title={tr("studio.soloVoice")} onClick={()=>setSolo(solo===speaker?"":speaker)}>{speaker} · Solo</button>
-          <div className="studio-clips track-1">{model.scenes.map((c,i)=>c.speech?.speaker===speaker ?
-            <button type="button" key={i} style={{flex:c.seconds}} onClick={()=>seek(i)}>{c.speech.text || speaker}</button> :
-            <span key={i} aria-hidden="true" style={{flex:c.seconds,visibility:"hidden"}}/>)}
-            {total > baseSeconds && <span aria-hidden="true" style={{flex: total-baseSeconds,visibility:"hidden"}} />}</div></div>)}
+    <section className="studio-editor studio-workspace" aria-label={tr("studio.workspaceLabel")}>
+      <StudioPlayback solo={speakers.includes(solo) ? solo : ""} story={story} bot={bot} time={time} onTime={setTime} browserExport={!mp4} />
+      {(editable || mp4) && <div className="studio-workspace-actions">
+        {editable && <button className={dirty ? "btn btn-primary" : "btn"} type="button"
+          disabled={!dirty || busy} onClick={() => void save()}>
+          {tr("studio.saveShort")}
+        </button>}
+        {mp4 && <StudioMp4 key={name + "/" + savedVersion} bot={bot} name={name} version={savedVersion}
+          dirty={dirty || busy} canNarrate={model.scenes.some(scene => scene.text.trim())} thread={thread} />}
+      </div>}
+      <StudioTimeline story={model} time={time} activeShot={shot.index} onSeek={setTime} />
+      <div className="studio-workspace-tools">
+        <StudioSubtitles story={story} onSeek={setTime}
+          onStyle={editable && !busy ? captionStyle => update({ ...model, captionStyle }) : undefined}
+          onEdit={editable && !busy ? captions => update({ ...model, captions }) : undefined} />
+        {speakers.length > 1 && <div className="studio-voice-solo">
+          {speakers.map(speaker => <button type="button" className="btn btn-small" key={speaker}
+            aria-pressed={solo === speaker} title={tr("studio.soloVoice")}
+            onClick={() => setSolo(solo === speaker ? "" : speaker)}>{speaker} · Solo</button>)}
+        </div>}
+      {mp4 && <StudioMotionEditor motion={story.motion} length={total} time={time} onSeek={setTime}
+        onEdit={editable && !busy ? motion => update({ ...model, motion }) : undefined} />}
       </div>
       <StudioClips bot={bot} story={model} time={time} fr={fr} editable={editable} busy={busy}
         onBusy={setBusy} onSeek={setTime} onChange={clips => update({...model, clips})} />
+      {editable && <StudioSoundSettings mix={model.mix} disabled={busy} onChange={mix => update({ ...model, mix })} />}
       {editable && (
         <fieldset className="studio-controls" disabled={busy}>
           <legend>
@@ -315,9 +320,6 @@ export function StudioEditor({
               </label>
             </div>
           )}
-          <button className="btn btn-primary" disabled={!dirty} onClick={() => void save()}>
-            {tr("studio.saveVersion")}
-          </button>
         </fieldset>
       )}
       <ErrorNote>{error}</ErrorNote>

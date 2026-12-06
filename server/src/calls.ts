@@ -1,8 +1,36 @@
+import type { Context, Hono } from "hono";
 import { ask } from "./agent/memory.js"; import { languageName } from "./clientshared/locales.js";
 import { q } from "./db.js";
 import { tr } from "./i18n.js";
-import { bots, clip, rows, users, type BotRecord } from "./store.js";
+import { privateViewOf } from "./memberchats.js";
+import { body, fail } from "./routeinput.js";
+import { bots, clip, rows, users, type BotRecord, type UserRecord } from "./store.js";
 import type { Locale } from "./shared.js";
+
+type CallEnv = { Variables: { user: UserRecord } };
+
+export function registerBrowserCallRoutes(api: Hono<CallEnv>, access: (c: Context<CallEnv>) => { bot: BotRecord; owner: boolean }) {
+  const recordableBot = (c: Context<CallEnv>) => {
+    const { bot, owner } = access(c);
+    if (privateViewOf(bot, c.get("user").id, owner) !== null) fail(403, "This call cannot be recorded in the shared chat.");
+    return bot;
+  };
+  api.post("/bots/:id/calls", (c) => {
+    const bot = recordableBot(c);
+    if (bot.kind !== "agent") fail(400, "A group chat cannot do that.");
+    return c.json({ callId: callStarted(bot, c.get("user").locale) });
+  });
+  api.post("/bots/:id/calls/:callId/end", async (c) => {
+    const bot = recordableBot(c);
+    const user = c.get("user");
+    const payload = await body(c);
+    if (payload.expectedAccount !== undefined && payload.expectedAccount !== user.id) {
+      return c.json({ error: "The active account changed.", code: "account_changed" }, 409);
+    }
+    const done = callEnded(bot, c.req.param("callId"), payload.transcript, user.locale);
+    return c.json(done ? { ok: true } : { ok: true, duplicate: true });
+  });
+}
 
 /**
  * The record of a voice call in the chat: a "call started" row, then a "call ended" row with the duration, the

@@ -27,7 +27,7 @@ let lineId = 0;
 
 /* ---------- Call trace: the server keeps a "call started / call ended" record with the captions ---------- */
 
-interface Trace { botId: string; callId: string | null; ended: boolean; lines: { role: "user" | "assistant"; text: string }[] | null }
+interface Trace { userId: string; botId: string; callId: string | null; ended: boolean; lines: { role: "user" | "assistant"; text: string }[] | null }
 let trace: Trace | null = null;
 const MAX_TRACE_LINES = 200;
 
@@ -38,9 +38,11 @@ function captionLines(): { role: "user" | "assistant"; text: string }[] {
 }
 
 function beginTrace(botId: string): void {
-  const mine: Trace = { botId, callId: null, ended: false, lines: null };
+  const userId = useStore.getState().user?.id;
+  if (!userId) return;
+  const mine: Trace = { userId, botId, callId: null, ended: false, lines: null };
   trace = mine;
-  api<{ callId: string }>("POST", `/bots/${botId}/calls`).then(
+  api<{ callId: string }>("POST", `/bots/${botId}/calls`, undefined, undefined, userId).then(
     (r) => {
       mine.callId = r.callId;
       // The call ended before the server answered: close the record now.
@@ -52,36 +54,58 @@ function beginTrace(botId: string): void {
 
 /* ---------- L154 outbox: nothing said in a call is lost when the network drops (calloutbox.ts) ---------- */
 
-const outbox = createOutbox({
-  storage: () => (typeof window !== "undefined" ? window.localStorage : null),
-  send: async (item: OutboxItem) => {
-    try {
-      const r = await api<{ row?: Row }>("POST", item.path, item.body);
-      if (item.kind === "utterance" && r?.row) utteranceSaved(item.path.split("/")[2] ?? "", r.row);
-      return "ok";
-    } catch (e) {
-      return resultOf(e instanceof ApiError ? e.status : 0);
-    }
-  },
-});
+const outboxes = new Map<string, ReturnType<typeof createOutbox>>();
+function accountOutbox(userId: string) {
+  const existing = outboxes.get(userId);
+  if (existing) return existing;
+  const outbox = createOutbox({
+    userId,
+    storage: () => (typeof window !== "undefined" ? window.localStorage : null),
+    send: async (item: OutboxItem) => {
+      if (useStore.getState().user?.id !== userId) return "retry";
+      try {
+        const r = await api<{ row?: Row }>("POST", item.path, item.body, undefined, userId);
+        if (item.kind === "utterance" && r?.row && useStore.getState().user?.id === userId) {
+          utteranceSaved(item.path.split("/")[2] ?? "", r.row);
+        }
+        return "ok";
+      } catch (e) {
+        if (e instanceof ApiError && (e.status === 401 || e.code === "account_changed")) return "retry";
+        return resultOf(e instanceof ApiError ? e.status : 0);
+      }
+    },
+  });
+  outboxes.set(userId, outbox);
+  return outbox;
+}
 let outboxTimer: number | undefined;
 function flushOutbox(): void {
+  const userId = useStore.getState().user?.id;
+  if (!userId) return;
+  const outbox = accountOutbox(userId);
   void outbox.flush().then(() => {
+    if (useStore.getState().user?.id !== userId) return;
     window.clearTimeout(outboxTimer);
     if (outbox.pending().length) outboxTimer = window.setTimeout(flushOutbox, 15_000);
   });
 }
 if (typeof window !== "undefined") {
   window.addEventListener("online", flushOutbox);
-  window.setTimeout(flushOutbox, 3000); // what an earlier page could not send
+  useStore.subscribe((state, previous) => {
+    if (state.user?.id !== previous.user?.id) {
+      if (state.user) flushLater();
+      else window.clearTimeout(outboxTimer);
+    }
+  });
 }
 const newKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `k${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`);
 
 function sendEnd(tr: Trace, beacon: boolean): void {
   if (!tr.callId) return;
   const path = `/bots/${tr.botId}/calls/${tr.callId}/end`;
-  const body = { transcript: tr.lines ?? [] };
+  const body = { transcript: tr.lines ?? [], expectedAccount: tr.userId };
   const item = { id: `end:${tr.callId}`, path, body, kind: "end" as const };
+  const outbox = accountOutbox(tr.userId);
   if (beacon) {
     // The page is going away: kept in the outbox too (sent again at the next load; the server answers « duplicate »).
     outbox.queue(item);
@@ -155,7 +179,8 @@ function utteranceSaved(botId: string, row: Row): void {
   if (getCall()?.botId === botId && spokenUpTo === null) spokenUpTo = row.seq;
 }
 
-async function sendUtterance(botId: string, text: string): Promise<void> {
+async function sendUtterance(userId: string, botId: string, text: string): Promise<void> {
+  const outbox = accountOutbox(userId);
   const key = newKey();
   const item = { id: `say:${key}`, path: `/bots/${botId}/messages`, body: { text, origin: "voice", clientKey: key }, kind: "utterance" as const };
   // Something said earlier still waits: this one goes after it, in order.
@@ -167,9 +192,10 @@ async function sendUtterance(botId: string, text: string): Promise<void> {
 
 function onFinal(text: string): void {
   const c = getCall();
-  if (!c || !text) return;
+  const userId = trace?.userId;
+  if (!c || !text || !userId || useStore.getState().user?.id !== userId) return;
   setLines((lines) => [...lines.filter((l) => l.final), { id: ++lineId, role: "user", text, final: true }]);
-  void sendUtterance(c.botId, text);
+  void sendUtterance(userId, c.botId, text);
 }
 
 function onPartial(text: string): void {

@@ -619,11 +619,29 @@ export function ConnectorsModal({ onClose, prefill, catalogId }: { catalogId?: s
   const [formOpen, setFormOpen] = useState(!!prefill);
   const ids = { name: useId(), url: useId(), token: useId(), form: useId() };
   const nativeAccounts = useNative()?.accounts ?? [];
+  const [crmAvailable, setCrmAvailable] = useState(false);
+  const crmConnected = connectors?.some(c => c.url === new URL("/api/v1/sklubs-crm/mcp", location.origin).href);
 
   useEffect(() => {
     void loadConnectors();
     return onSignInDone(() => void loadConnectors());
   }, [loadConnectors]);
+  useEffect(() => {
+    let active = true;
+    void api<{ available: boolean }>("GET", "/crm/mcp/status").then(r => { if (active) setCrmAvailable(r.available); }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
+  const connectCrm = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api("POST", "/crm/mcp/connect", {});
+      await loadConnectors();
+    } catch (err) { setError(errText(err)); }
+    finally { setBusy(false); }
+  };
 
   const valid = name.trim().length > 0 && /^https?:\/\/\S+$/i.test(url.trim());
 
@@ -661,6 +679,8 @@ export function ConnectorsModal({ onClose, prefill, catalogId }: { catalogId?: s
     <Modal title={prefill ? t("connect.title", { name: prefill.name }) : t("connectors.title")} onClose={onClose} size="lg">
       <div className="modal-body connectors">
         <p className="muted">{t("connectors.intro")}</p>
+        {crmAvailable && !crmConnected && <button className="btn btn-primary" type="button" disabled={busy} onClick={() => void connectCrm()}>Connecter SKLUBS CRM</button>}
+        {crmAvailable && !formOpen && error && <ErrorNote>{error}</ErrorNote>}
 
         {connectors === null && !loadError && <Loading label={t("connectors.loading")} />}
         {loadError && connectors === null && <ErrorNote>{loadError}</ErrorNote>}

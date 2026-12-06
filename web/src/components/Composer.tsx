@@ -79,6 +79,7 @@ function useSkillCommand(botId: string, draft: string, enabled: boolean) {
 }
 
 export function Composer({ bot, live }: { bot: Bot; live: Live }) {
+  const userId = useStore((s) => s.user?.id);
   const draft = useStore((s) => s.drafts[bot.id] ?? "");
   const uploads = useStore((s) => s.uploads[bot.id]) ?? NO_UPLOADS;
   const focusTick = useStore((s) => s.focusTick);
@@ -146,17 +147,19 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
     setRestored(false);
     const st = useStore.getState();
     if ((st.drafts[bot.id] ?? "").trim() || (st.uploads[bot.id]?.length ?? 0) > 0) return;
-    const kept = loadDraft(bot.id, bot.generation);
+    const kept = loadDraft(userId, bot.id, bot.generation);
     if (!kept) return;
     setDraft(bot.id, kept.text);
     if (kept.files.length) useStore.setState((x) => ({ uploads: { ...x.uploads, [bot.id]: [...(x.uploads[bot.id] ?? []), ...restoredUploads(kept.files, x.uploads[bot.id] ?? [], 10 - (x.uploads[bot.id]?.length ?? 0))] } }));
     setRestored(true);
-  }, [bot.id, bot.generation]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [userId, bot.id, bot.generation]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const files = uploads.filter((u) => u.status === "ready" && u.attachment).map((u) => u.attachment!);
-    const timer = setTimeout(() => saveDraft(bot.id, bot.generation, draft, files), 250);
+    const timer = setTimeout(() => {
+      if (useStore.getState().user?.id === userId) saveDraft(userId, bot.id, bot.generation, draft, files);
+    }, 250);
     return () => clearTimeout(timer);
-  }, [draft, uploads, bot.id, bot.generation]);
+  }, [userId, draft, uploads, bot.id, bot.generation]);
   const pickSkill = (name: string) => {
     setDraft(bot.id, `/skill ${name} `);
     requestAnimationFrame(() => { const el = area.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } });
@@ -198,6 +201,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
   const addFiles = (files: File[], note?: string) => {
     if (files.length === 0) return;
     void prepareFiles(files).then((p) => {
+      if (useStore.getState().user?.id !== userId) return;
       const problem = attachFiles(bot.id, p.files);
       setError(problem);
       const arch = p.files.map(archiveKind).find(Boolean);
@@ -220,12 +224,13 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
       const paths = sent.map((u) => u.attachment?.path).filter((p): p is string => !!p);
       // One key per message, the same again if this send is retried after a lost reply: never two messages (sendKey.ts).
       const keys = sendKeysFor(bot.id);
-      const r = await api<{ row: Row }>("POST", `/bots/${bot.id}/messages`, { text, ...(paths.length ? { attachments: paths } : {}), ...(goalMode ? { goal: true } : {}), clientKey: keys.keyFor(JSON.stringify([text, paths, goalMode])) });
+      const r = await api<{ row: Row }>("POST", `/bots/${bot.id}/messages`, { text, ...(paths.length ? { attachments: paths } : {}), ...(goalMode ? { goal: true } : {}), clientKey: keys.keyFor(JSON.stringify([text, paths, goalMode])) }, undefined, userId);
       keys.done();
+      if (useStore.getState().user?.id !== userId) return;
       setGoalMode(false);
       addRows(bot.id, [r.row]);
       clearUploads(bot.id, sent.map((u) => u.id));
-      if ((useStore.getState().drafts[bot.id] ?? "").trim() === text) { setDraft(bot.id, ""); clearDraft(bot.id, bot.generation); }
+      if ((useStore.getState().drafts[bot.id] ?? "").trim() === text) { setDraft(bot.id, ""); clearDraft(userId, bot.id, bot.generation); }
       setRestored(false);
       if (busy) { setNoted(true); setTimeout(() => setNoted(false), 5000); }
     } catch (e) {
@@ -351,7 +356,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
       {restored && (draft.trim() || uploads.length > 0) && (
         <div className="draft-kept" role="status">
           <Icon name="history" size={14} /> <span>{t("draft.restored")}</span>
-          <button type="button" className="btn btn-small btn-ghost" onClick={() => { setDraft(bot.id, ""); clearUploads(bot.id, uploads.map((u) => u.id)); clearDraft(bot.id, bot.generation); setRestored(false); }}>{t("draft.discard")}</button>
+          <button type="button" className="btn btn-small btn-ghost" onClick={() => { setDraft(bot.id, ""); clearUploads(bot.id, uploads.map((u) => u.id)); clearDraft(userId, bot.id, bot.generation); setRestored(false); }}>{t("draft.discard")}</button>
         </div>
       )}
       {attachNote && uploads.length > 0 && <p className="muted small attach-note" role="status">{attachNote}</p>}

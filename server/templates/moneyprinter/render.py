@@ -18,6 +18,25 @@ def ffmpeg(*args):
     return ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-filter_threads", "1", *map(str, args)]
 
 
+def apply_master_mix(source, mix, seconds, temp):
+    if not mix or not any(mix.values()):
+        return source
+    gain, fade_in, fade_out = (mix[key] for key in ("gainDb", "fadeIn", "fadeOut"))
+    scale = min(1, seconds / (fade_in + fade_out)) if fade_in + fade_out else 1
+    fade_in, fade_out = fade_in * scale, fade_out * scale
+    filters = []
+    if gain:
+        filters.append(f"volume={gain}dB")
+    if fade_in:
+        filters.append(f"afade=t=in:st=0:d={fade_in:.6f}")
+    if fade_out:
+        filters.append(f"afade=t=out:st={seconds-fade_out:.6f}:d={fade_out:.6f}")
+    output = temp / "master.mp4"
+    subprocess.run(ffmpeg("-i", source, "-map", "0", "-c", "copy", "-c:a", "aac",
+                          "-b:a", "192k", "-af", ",".join(filters), "-movflags", "+faststart", output), check=True)
+    return output
+
+
 def asset_files(bot, paths, temp, stack):
     if not re.fullmatch(r"[\w-]+", bot):
         raise ValueError("invalid bot")
@@ -78,6 +97,37 @@ def mix_tracks(clips, inputs, total, temp):
     subprocess.run(ffmpeg(*args, "-filter_complex_threads", 1, "-filter_complex", ";".join(chains),
                           "-map", "[mixed]", "-t", total, "-ar", 48000, "-ac", 2, result), check=True)
     return str(result)
+
+
+def add_hyperframes_overlay(source, composition, motion, fps, temp):
+    folder = temp / "hyperframes"
+    folder.mkdir()
+    (folder / "index.html").write_text(composition, encoding="utf-8")
+    overlay = temp / "timeline.mov"
+    environment = dict(os.environ, HYPERFRAMES_BROWSER_PATH="/usr/bin/chromium",
+                       HYPERFRAMES_NO_TELEMETRY="1", DO_NOT_TRACK="1")
+    cli = "/opt/sklubot/video-tools/node_modules/.bin/hyperframes"
+    if not os.access(cli, os.X_OK):
+        raise RuntimeError("HYPERFRAMES_UNAVAILABLE")
+    check = subprocess.run(
+        [cli, "render", str(folder), "--output", str(overlay), "--format", "mov", "--fps", str(fps),
+         "--workers", "1", "--no-browser-gpu", "--no-best-effort"],
+        env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=360,
+    )
+    if check.returncode:
+        print(check.stdout[-2500:], file=sys.stderr)
+        raise RuntimeError("HYPERFRAMES_RENDER_FAILED")
+    start = float(motion["start"])
+    end = float(motion["end"])
+    output = temp / "with-timeline.mp4"
+    filters = (f"[1:v]setpts=PTS-STARTPTS+{start:.6f}/TB[frise];"
+               f"[0:v][frise]overlay=eof_action=pass:repeatlast=0:"
+               f"enable='gte(t,{start:.6f})*lt(t,{end:.6f})'[picture]")
+    subprocess.run(ffmpeg("-i", source, "-i", overlay, "-filter_complex_threads", 1,
+                          "-filter_complex", filters, "-map", "[picture]", "-map", "0:a:0",
+                          "-c:v", "libx264", "-threads", 2, "-preset", "veryfast", "-crf", 18,
+                          "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", output), check=True)
+    return output
 
 
 def render(job, temp):
@@ -152,6 +202,9 @@ def render(job, temp):
     revision = project.create_revision(manifest)
     result = project.render(revision["revision_id"])
     output = Path(result["export"]["path"])
+    if job.get("motionHtml"):
+        output = add_hyperframes_overlay(output, job["motionHtml"], story["motion"], fps, temp)
+    output = apply_master_mix(output, story.get("mix"), total, temp)
     metadata = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_streams",
                            "-show_format", "-of", "json", str(output)]))
     video = next(s for s in metadata["streams"] if s["codec_type"] == "video")

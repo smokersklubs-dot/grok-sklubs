@@ -8,6 +8,7 @@ const MAX_SIDE = 3;
 
 export interface ChatLayout { id: string; name: string; main: string; side: string[]; savedAt: number }
 export const LAYOUTS_KEY = "sklubot.chatLayouts";
+const layoutKey = (userId: string) => `${LAYOUTS_KEY}:${encodeURIComponent(userId)}`;
 export const MAX_LAYOUTS = 8;
 const ID = /^[\w-]{1,80}$/;
 
@@ -46,9 +47,9 @@ export function applyLayout(l: ChatLayout, exists: (id: string) => boolean): { m
   return { main: left[0] ?? null, side: left.slice(1), skipped: all.length - left.length };
 }
 
-export function loadLayouts(): ChatLayout[] {
-  try { return parseLayouts(localStorage.getItem(LAYOUTS_KEY)); } catch { return []; }
+export function loadLayouts(userId: string, storage?: Pick<Storage, "getItem">): ChatLayout[] {
+  try { return parseLayouts((storage ?? localStorage).getItem(layoutKey(userId))); } catch { return []; }
 }
-export function storeLayouts(list: ChatLayout[]): boolean {
-  try { localStorage.setItem(LAYOUTS_KEY, JSON.stringify(list)); return true; } catch { return false; }
+export function storeLayouts(userId: string, list: ChatLayout[], storage?: Pick<Storage, "setItem">): boolean {
+  try { (storage ?? localStorage).setItem(layoutKey(userId), JSON.stringify(list)); return true; } catch { return false; }
 }

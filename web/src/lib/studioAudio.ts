@@ -1,3 +1,4 @@
+import { masterLevel } from "../../../server/src/studioproductionsettings";
 import { duration, mediaUrl, type Story } from "./studioStory";
 
 export function audioSchedule(story: Story, solo = "") {
@@ -27,16 +28,20 @@ export async function timelineAudio(
   signal: AbortSignal,
 ) {
   const clips = audioSchedule(story, solo);
-  const context = stream && clips.length ? new AudioContext() : null;
-  const destination = context?.createMediaStreamDestination();
+  const total = duration(story);
+  const context = clips.length && (stream || story.mix?.gainDb || story.mix?.fadeIn || story.mix?.fadeOut)
+    ? new AudioContext() : null;
+  const destination = stream ? context?.createMediaStreamDestination() : undefined;
+  const master = context?.createGain();
+  if (context && master) master.connect(destination ?? context.destination);
   const players = clips.map((c) => {
     const el = new Audio(mediaUrl(bot, c.path));
     el.preload = "auto";
-    if (context && destination) {
+    if (context && master) {
       const src = context.createMediaElementSource(el),
         gain = context.createGain();
       gain.gain.value = c.volume;
-      src.connect(gain).connect(destination);
+      src.connect(gain).connect(master);
     } else el.volume = c.volume;
     return { ...c, el, active: false };
   });
@@ -86,6 +91,7 @@ export async function timelineAudio(
   return {
     close,
     tick(t: number) {
+      if (master) master.gain.value = masterLevel(story.mix, total, t);
       for (const p of players) {
         const inside = t >= p.start && t < p.end;
         if (inside === p.active) continue;

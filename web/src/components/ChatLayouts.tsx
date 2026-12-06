@@ -19,19 +19,20 @@ export const openChatLayouts = () => useDialog.setState({ open: true });
 /** Rendered once by App.tsx: the dialog, when « Dispositions… » was chosen in the chat menu. */
 export function ChatLayoutsHost() {
   const open = useDialog((s) => s.open);
-  return open ? <ChatLayoutsDialog onClose={() => useDialog.setState({ open: false })} /> : null;
+  const userId = useStore((s) => s.user?.id);
+  return open && userId ? <ChatLayoutsDialog key={userId} userId={userId} onClose={() => useDialog.setState({ open: false })} /> : null;
 }
 
-export function ChatLayoutsDialog({ onClose }: { onClose: () => void }) {
+export function ChatLayoutsDialog({ userId, onClose }: { userId: string; onClose: () => void }) {
   const t = useT();
   const bots = useStore((s) => s.bots);
   const mainId = useStore((s) => s.selectedId);
   const shown = useSideBots();
-  const [list, setList] = useState<ChatLayout[]>(() => loadLayouts());
+  const [list, setList] = useState<ChatLayout[]>(() => loadLayouts(userId));
   const [name, setName] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const nameOf = (id: string) => bots[id]?.name ?? t("grid.gone");
-  const keep = (next: ChatLayout[]) => { setList(next); if (!storeLayouts(next)) setNote(t("grid.notKept")); };
+  const keep = (next: ChatLayout[]) => { setList(next); if (!storeLayouts(userId, next)) setNote(t("grid.notKept")); };
   const save = () => {
     const next = addLayout(list, name, mainId, shown);
     if (!next) { setNote(t(list.length >= MAX_LAYOUTS ? "grid.full" : "grid.needSide", { n: MAX_LAYOUTS })); return; }

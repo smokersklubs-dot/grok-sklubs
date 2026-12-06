@@ -18,15 +18,28 @@ const file = { name: "devis.pdf", path: "uploads/abc/devis.pdf", mime: "applicat
 
 test("draft: kept per bot and conversation, words and the files already sent; cleared when empty", () => {
   const s = memoryStorage();
-  saveDraft("bot_a", 3, "Bonjour, peux-tu", [file], s);
-  assert.deepEqual(loadDraft("bot_a", 3, s)?.text, "Bonjour, peux-tu");
-  assert.deepEqual(loadDraft("bot_a", 3, s)?.files, [file]);
-  assert.equal(loadDraft("bot_a", 4, s), null, "another conversation of the same bot has its own draft");
-  assert.equal(loadDraft("bot_b", 3, s), null);
-  saveDraft("bot_a", 3, "   ", [], s);
-  assert.equal(s.getItem(draftKey("bot_a", 3)), null, "an emptied box removes the draft");
-  saveDraft("bot_a", 3, "x", [], s); clearDraft("bot_a", 3, s);
-  assert.equal(loadDraft("bot_a", 3, s), null, "sent: cleared");
+  saveDraft("alice", "bot_a", 3, "Bonjour, peux-tu", [file], s);
+  assert.deepEqual(loadDraft("alice", "bot_a", 3, s)?.text, "Bonjour, peux-tu");
+  assert.deepEqual(loadDraft("alice", "bot_a", 3, s)?.files, [file]);
+  assert.equal(loadDraft("alice", "bot_a", 4, s), null, "another conversation of the same bot has its own draft");
+  assert.equal(loadDraft("alice", "bot_b", 3, s), null);
+  saveDraft("alice", "bot_a", 3, "   ", [], s);
+  assert.equal(s.getItem(draftKey("alice", "bot_a", 3)), null, "an emptied box removes the draft");
+  saveDraft("alice", "bot_a", 3, "x", [], s); clearDraft("alice", "bot_a", 3, s);
+  assert.equal(loadDraft("alice", "bot_a", 3, s), null, "sent: cleared");
+});
+
+test("drafts and their attachments are isolated on the same browser even when two accounts use the same bot", () => {
+  const s = memoryStorage();
+  s.setItem("sklubot.draft.bot_a:3", serializeDraft("Unscoped", [file]));
+  assert.equal(loadDraft("bob", "bot_a", 3, s), null);
+  saveDraft("alice", "bot_a", 3, "Alice's draft", [file], s);
+  assert.equal(loadDraft("bob", "bot_a", 3, s), null);
+  assert.equal(loadDraft(undefined, "bot_a", 3, s), null);
+  saveDraft("bob", "bot_a", 3, "Bob's draft", [], s);
+  assert.equal(loadDraft("bob", "bot_a", 3, s)?.text, "Bob's draft");
+  clearDraft("bob", "bot_a", 3, s);
+  assert.deepEqual(loadDraft("alice", "bot_a", 3, s)?.files, [file]);
 });
 
 test("draft: only uploads/ paths are kept, never a path that climbs out; broken or old values are dropped", () => {

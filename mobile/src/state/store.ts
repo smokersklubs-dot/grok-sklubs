@@ -91,8 +91,8 @@ async function sessionLost() {
   if (s.boot !== "ready") return;
   stopStream();
   liveDisable();
-  if (s.origin) await saveToken(s.origin, null);
   s.client?.setToken(null);
+  if (s.origin) await saveToken(s.origin, null);
   useStore.setState({ boot: "signedOut", user: null, bots: {}, live: {}, threads: {}, bundles: {}, tasks: null });
   void s.refreshMe();
 }
@@ -196,6 +196,7 @@ export const useStore = create<State>((set, get) => ({
       await saveOrigin(origin);
       relaySetServer(origin);
       const client = makeClient(origin, await loadToken(origin));
+      get().client?.setToken(null);
       set({ origin, client, user: null, me: null, bots: {}, live: {}, threads: {}, bundles: {}, tasks: null });
     }
     await get().refreshMe();
@@ -208,8 +209,9 @@ export const useStore = create<State>((set, get) => ({
   async forgetServer() {
     stopStream();
     liveDisable();
+    get().client?.setToken(null);
     await saveOrigin(null);
-    set({ boot: "server", user: null, me: null, bots: {}, live: {}, threads: {}, bundles: {}, tasks: null });
+    set({ boot: "server", origin: null, client: null, user: null, me: null, bots: {}, live: {}, threads: {}, bundles: {}, tasks: null, openBotId: null });
   },
 
   async refreshMe() {

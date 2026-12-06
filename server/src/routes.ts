@@ -95,7 +95,7 @@ import { payments, sealCard } from "./agent/payments.js";
 import { apiConnectors, approveConnector } from "./apiconnectors.js";
 import { firstTaskIdeas } from "./ideas.js";
 import { guideIndex } from "./agent/guides.js";
-import { callEnded, callStarted } from "./calls.js";
+import { registerBrowserCallRoutes } from "./calls.js";
 import { saveVoiceSettings, sttFor, ttsFor, voiceSettings, voiceStatus } from "./voice/providers.js";
 import { registerVoiceRoutes } from "./voice/routes.js";
 import { registerTranscribeRoute } from "./voice/transcribe.js";
@@ -134,6 +134,8 @@ import { registerSkillsLibraryRoutes } from "./skillsroutes.js";
 import { registerOpenRouterRoutes } from "./openrouterroutes.js"; import { registerOpenRouterOAuthPublic, registerOpenRouterOAuthRoutes } from "./openrouteroauth.js"; import { refuseCreditless } from "./modelplusroutes.js"; import { registerExtensionRoutes, registerPhonePublic } from "./extroutes.js"; import { registerMeetingBotRoutes } from "./meetingbot/routes.js"; // wave 7: L172 L174 L177 L178 L179
 import { registerSubscriptionConnectRoutes } from "./subscriptionconnect.js";
 import { registerStudioMp4 } from "./studiomp4.js";
+import { registerSklubsCrmRoutes } from "./sklubs-crm.js"; import { executePrivateCrmCommand, isCrmCommand } from "./sklubs-crm-command.js";
+import { registerCrmMcpConnect, registerCrmMcpPublic } from "./sklubs-crm-mcp.js";
 import { registerPageApi, registerPageSite, revisionTarget } from "./pageroutes.js"; import { crossSiteNavigation, crossSiteRefused } from "./navguard.js"; import { pagesOrigin } from "./pagesorigin.js";
 import { canWatch as sentinelWatcher } from "./sentinel/view.js";
 import { noteSignal } from "./sentinel/signals.js";
@@ -487,9 +489,12 @@ registerEmailLinkPublic(api, googleDeps);
 registerTwoFactorPublic(api, googleDeps); registerPasskeyPublic(api, googleDeps); registerNewDevicePublic(api, site, googleDeps); registerPlatformPublic(api, googleDeps); // L44 passkeys, « Ce n'est pas moi »; QR sign-in (platformroutes.ts)
 
 // ── Everything below needs a session ─────────────────────────────────────────
+registerCrmMcpPublic(api);
 api.use("*", async (c, next) => {
   const user = userForToken(getCookie(c, SESSION_COOKIE));
   if (!user) return c.json({ error: "Please sign in." }, 401);
+  const expectedAccount = c.req.header("x-sklubot-account");
+  if (expectedAccount && expectedAccount !== user.id) return c.json({ error: "The active account changed.", code: "account_changed" }, 409);
   // State-changing requests must come from our own pages, not from another site using the visitor's cookie.
   // An Origin that is not a URL of this site ("null" from a sandboxed page, garbage) is refused too.
   if (c.req.method !== "GET" && !originAllowed(c.req.header("origin"), c.req.header("host"))) return c.json({ error: "Cross-site request refused." }, 403); if (crossSiteNavigation(c)) return crossSiteRefused(c, user.locale); // S4 (navguard.ts)
@@ -511,6 +516,8 @@ registerWorkContext(api); registerFinishRoutes(api); // L161 bot themes, global 
 registerPublicSignupPrivate(api);
 registerTwoFactorPrivate(api, googleDeps); registerPasskeyPrivate(api, googleDeps); registerNewDevicePrivate(api); registerPlatformPrivate(api); // L44; platformroutes.ts
 registerDataKeyRoutes(api);
+registerSklubsCrmRoutes(api);
+registerCrmMcpConnect(api);
 
 api.get("/events", (c) =>
   streamSSE(c, async (stream) => {
@@ -844,6 +851,9 @@ api.post("/bots/:id/rows/:seq/reactions", async (c) => {
 api.post("/bots/:id/messages", (c) => sendOnce(c, accessBot(c, "talk").bot.id, async () => { // one message per send key (sendkeys.ts)
   const access = accessBot(c, "talk");
   const b = await body(c); noteBrowserTimezone(c.get("user").id, c.req.header("x-time-zone")); // L92 (agent/turnstamp.ts)
+  if (typeof b.text === "string" && isCrmCommand(b.text)) {
+    return c.json({ row: await executePrivateCrmCommand(c, access.bot.id, b.text, () => threadParent(access.bot, b.thread)) });
+  }
   if (!access.owner) return memberMessage(c, access, b);
   const bot = access.bot;
   // A pasted secret (a key, a token, a password) is masked before anything is stored or sent to a model; the owner
@@ -1268,16 +1278,7 @@ api.put("/today/settings", async (c) => {
 api.get("/bots/:id/tasks", (c) => c.json({ tasks: tasks.forBot(ownBot(c).id) }));
 
 // ── Voice calls, search, earlier conversations ───────────────────────────────
-api.post("/bots/:id/calls", (c) => {
-  const bot = accessBot(c, "talk").bot;
-  if (bot.kind !== "agent") fail(400, "A group chat cannot do that.");
-  return c.json({ callId: callStarted(bot, c.get("user").locale) });
-});
-api.post("/bots/:id/calls/:callId/end", async (c) => {
-  const bot = accessBot(c, "talk").bot;
-  const done = callEnded(bot, c.req.param("callId"), (await body(c)).transcript, c.get("user").locale);
-  return c.json(done ? { ok: true } : { ok: true, duplicate: true });
-});
+registerBrowserCallRoutes(api, (c) => accessBot(c, "talk"));
 
 api.get("/search", (c) => {
   const query = (c.req.query("q") ?? "").trim();

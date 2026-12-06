@@ -26,6 +26,9 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
     pending = useRef(false),
     uploaded = useRef(new WeakMap<File, { bot: string; path: string }>());
   const [libraryAudio, setLibraryAudio] = useState("");
+  const [subtitleRush, setSubtitleRush] = useState(false);
+  const singleRush = files.length === 1 && /\.(mp4|mov|webm)$/i.test(files[0].name);
+  const usingRush = singleRush && subtitleRush;
   const songInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!bot && choices[0]) setBot(choices[0].id);
@@ -49,7 +52,7 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
         throw Error(tr("studio.upShotsGbPer"));
       const paths: string[] = [];
       for (const f of files) paths.push(await upload(f));
-      const story: Story = {
+      const story: Story | undefined = usingRush ? undefined : {
         title: title.trim(),
         aspect,
         scenes: scenesFrom(lines, paths, title.trim()),
@@ -57,13 +60,13 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
         offset: 0,
         muted: false,
       };
-      if (!validStory(story))
+      if (story && !validStory(story))
         throw Error(
           tr("studio.checkTimingsUseSeconds"),
         );
       const result = await api<{ token: string; title: string }>("POST", "/bots/" + bot + "/video-studio", {
         key: key.current,
-        story,
+        ...(story ? { story } : { rush: { file: paths[0], title: title.trim(), aspect } }),
       });
       const s = useStore.getState();
       s.selectBot(bot);
@@ -123,7 +126,7 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
             </select>
           </label>
         </div>
-        <label>
+        {!usingRush && <label>
           {tr("studio.shotCaptions")}
           <textarea
             className="input"
@@ -135,7 +138,7 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
               tr("studio.oneLinePerShot")
             }
           />
-        </label>
+        </label>}
         <div className="studio-pair">
           <label>
             {tr("studio.imagesClips")}
@@ -146,7 +149,7 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
               onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
             />
           </label>
-          <label>
+          {!usingRush && <label>
             {tr("studio.soundtrack")}
             <input
               type="file"
@@ -154,11 +157,13 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
               ref={songInput}
               onChange={(e) => { const file = e.target.files?.[0]; if (file) { setSong(file); setLibraryAudio(""); } }}
             />
-          </label>
+          </label>}
         </div>
-        <StudioLibraryAudio key={bot} bot={bot} value={libraryAudio} fr={fr} onPick={path => {
+        {singleRush && <label className="studio-rush-option"><input type="checkbox" checked={subtitleRush}
+          onChange={event => setSubtitleRush(event.target.checked)} /> {tr("studio.rushSubtitle")}</label>}
+        {!usingRush && <StudioLibraryAudio key={bot} bot={bot} value={libraryAudio} fr={fr} onPick={path => {
           setLibraryAudio(path); setSong(null); if (songInput.current) songInput.current.value = "";
-        }} />
+        }} />}
         <ErrorNote>{error}</ErrorNote>
         <button className="btn btn-primary" disabled={busy || !title.trim() || !bot}>
           {busy ? progress || (tr("studio.preparing")) : tr("studio.openTimeline")}

@@ -1,6 +1,6 @@
 /**
  * A message being typed survives a page reload (sweep reports, Hermes / OpenClaw / Agent Zero « brouillon gardé »).
- * Kept on THIS device only (localStorage), one draft per bot and conversation (its generation): the words, and the files
+ * Kept on THIS device only (localStorage), one draft per account, bot and conversation (its generation): the words, and the files
  * already sent to the bot's uploads (name, size, type and their path on the server — never the file itself). Brought
  * back when that chat opens again with an empty box; cleared when the message is sent or the box is emptied. Old drafts
  * go after 30 days, and at most 30 are kept (the oldest go first). Our own code.
@@ -14,7 +14,8 @@ const MAX_TEXT = 100_000;
 
 export interface KeptDraft { text: string; files: Attachment[]; at: number }
 
-export const draftKey = (botId: string, generation: number) => `${DRAFT_PREFIX}${botId}:${generation}`;
+const accountPrefix = (userId: string) => `${DRAFT_PREFIX}v2:${encodeURIComponent(userId)}:`;
+export const draftKey = (userId: string, botId: string, generation: number) => `${accountPrefix(userId)}${botId}:${generation}`;
 
 /** A file kept with a draft: only what the server gave back for one of the bot's uploads. */
 function cleanFile(f: unknown): Attachment | null {
@@ -54,27 +55,31 @@ export function draftsToPrune(entries: { key: string; at: number }[], at = Date.
 type Storage = Pick<globalThis.Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
 const store = (): Storage | null => { try { return typeof localStorage === "undefined" ? null : localStorage; } catch { return null; } };
 
-export function loadDraft(botId: string, generation: number, s: Storage | null = store()): KeptDraft | null {
-  try { return parseDraft(s?.getItem(draftKey(botId, generation)) ?? null); } catch { return null; }
+export function loadDraft(userId: string | undefined, botId: string, generation: number, s: Storage | null = store()): KeptDraft | null {
+  if (!userId) return null;
+  try { return parseDraft(s?.getItem(draftKey(userId, botId, generation)) ?? null); } catch { return null; }
 }
 
-export function saveDraft(botId: string, generation: number, text: string, files: Attachment[], s: Storage | null = store()) {
-  if (!s) return;
+export function saveDraft(userId: string | undefined, botId: string, generation: number, text: string, files: Attachment[], s: Storage | null = store()) {
+  if (!userId || !s) return;
   try {
+    const key = draftKey(userId, botId, generation);
+    const prefix = accountPrefix(userId);
     const v = serializeDraft(text, files);
-    if (v === null) { s.removeItem(draftKey(botId, generation)); return; }
-    s.setItem(draftKey(botId, generation), v);
+    if (v === null) { s.removeItem(key); return; }
+    s.setItem(key, v);
     const entries: { key: string; at: number }[] = [];
     for (let i = 0; i < s.length; i++) {
       const k = s.key(i);
-      if (k?.startsWith(DRAFT_PREFIX)) { let when = 0; try { when = Number(JSON.parse(s.getItem(k) ?? "{}").at) || 0; } catch { /* broken: pruned */ } entries.push({ key: k, at: when }); }
+      if (k?.startsWith(prefix)) { let when = 0; try { when = Number(JSON.parse(s.getItem(k) ?? "{}").at) || 0; } catch { /* broken: pruned */ } entries.push({ key: k, at: when }); }
     }
     for (const k of draftsToPrune(entries)) s.removeItem(k);
   } catch { /* the browser keeps nothing: the draft lives as long as the page */ }
 }
 
-export function clearDraft(botId: string, generation: number, s: Storage | null = store()) {
-  try { s?.removeItem(draftKey(botId, generation)); } catch { /* nothing kept */ }
+export function clearDraft(userId: string | undefined, botId: string, generation: number, s: Storage | null = store()) {
+  if (!userId) return;
+  try { s?.removeItem(draftKey(userId, botId, generation)); } catch { /* nothing kept */ }
 }
 
 /** A kept draft's files (already on the server) back in the box as ready attachments; files already there are skipped. */

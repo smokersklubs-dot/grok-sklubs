@@ -1,24 +1,30 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { t as tr } from "../i18n";
+import { useStore } from "../store";
 import { drawFrame, duration, visualSources, visualTimes, mediaUrl, type Story, type Visual } from "../lib/studioStory";
 import { timelineAudio } from "../lib/studioAudio";
 import { ErrorNote } from "./ui";
+import { Icon } from "./Icon";
+import { timelineMarkup, timelineStyle } from "../../../server/src/studiomotion";
 
 export function StudioPlayback({
   story,
   bot,
   time,
   onTime,
-  fr,
+  browserExport,
   solo = "",
 }: {
   story: Story;
   bot: string;
   time: number;
   onTime: (n: number) => void;
-  fr: boolean;
+  browserExport: boolean;
   solo?: string;
 }) {
+  const locale = useStore(s => s.locale);
+  const player = useRef<HTMLDivElement>(null);
+  const [full, setFull] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null),
     assets = useRef(new Map<string, Visual>()),
     audio = useRef<HTMLAudioElement | null>(null);
@@ -85,7 +91,7 @@ export function StudioPlayback({
         }
       audio.current = null;
     };
-  }, [sources, story.audio, bot, fr]);
+  }, [sources, story.audio, bot, locale]);
   function paint(t: number, running: boolean) {
     if (!canvas.current) return;
     const target = visualTimes(story, t);
@@ -217,16 +223,42 @@ export function StudioPlayback({
       }
     }
   }
+  useEffect(() => {
+    const changed = () => setFull(document.fullscreenElement === player.current);
+    document.addEventListener("fullscreenchange", changed);
+    return () => document.removeEventListener("fullscreenchange", changed);
+  }, []);
+
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement === player.current) await document.exitFullscreen();
+      else await player.current?.requestFullscreen();
+    } catch {
+      setError(tr("studio.fullscreenUnavailable"));
+    }
+  }
+
+  const motion = story.motion;
+  const showMotion = motion && time >= motion.start && time < motion.end;
   return (
-    <div className="studio-player">
-      <canvas ref={canvas} width={width} height={height} aria-label={story.title} />
+    <div className="studio-player" ref={player}>
+      <div className="studio-stage" style={{ "--studio-aspect": width / height } as CSSProperties}>
+        <canvas ref={canvas} width={width} height={height} aria-label={story.title} />
+        {motion && <style>{timelineStyle}</style>}
+        {showMotion && <div className="hf-stage hf-seek" aria-hidden="true"
+          style={{ "--offset": `${-(time - motion.start)}s` } as CSSProperties}
+          dangerouslySetInnerHTML={{ __html: timelineMarkup(motion) }} />}
+      </div>
       <div className="studio-transport">
         <button
-          className="btn btn-small"
+          type="button"
+          className="studio-player-key studio-player-play"
+          aria-label={mode === "play" ? tr("goal.pause") : tr("studio.play")}
+          title={mode === "play" ? tr("goal.pause") : tr("studio.play")}
           disabled={!ready || mode === "export"}
           onClick={() => (mode ? stop.current() : void start(false))}
         >
-          {mode === "play" ? (tr("goal.pause")) : tr("studio.play")}
+          <Icon name={mode === "play" ? "pause" : "play"} size={19} />
         </button>
         <input
           type="range"
@@ -244,7 +276,13 @@ export function StudioPlayback({
         <output>
           {time.toFixed(1)} / {total.toFixed(1)} s
         </output>
-        <button
+        {document.fullscreenEnabled && <button type="button" className="studio-player-key"
+          aria-label={tr(full ? "frame.exitFullscreen" : "frame.fullscreen")}
+          title={tr(full ? "frame.exitFullscreen" : "frame.fullscreen")}
+          onClick={() => void toggleFullscreen()}>
+          <Icon name={full ? "fullscreenExit" : "fullscreen"} size={19} />
+        </button>}
+        {browserExport && !motion && <button
           className="btn btn-primary btn-small"
           disabled={!ready || mode === "play"}
           onClick={() => (mode === "export" ? stop.current() : void start(true))}
@@ -252,7 +290,7 @@ export function StudioPlayback({
           {mode === "export"
             ? tr("studio.cancelExport")
             : tr("studio.exportVideo")}
-        </button>
+        </button>}
       </div>
       <ErrorNote>{error}</ErrorNote>
     </div>

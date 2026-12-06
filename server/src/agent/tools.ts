@@ -51,9 +51,12 @@ import { pastReportsTool, researchTool } from "../researchroutes.js"; import { s
 import { craftReady } from "./creative-tools.js"; import { craftCommandRefusal } from "./craft-run.js";
 import { openmanWorkspace } from "./openman-tool.js";
 import { meetingTranscribe } from "../meetings.js"; import { meetingBotTools } from "../meetingbot/tools.js"; // L177 bot in a meeting
-import { videoStudioTool, updateVideoStudio } from "../videostudio.js";
+import { videoRushTool, videoStudioTool, updateVideoStudio } from "../videostudio.js";
 import { studioMp4Tool } from "../studiomp4.js";
+import { studioRhythmTool } from "../studiorhythm.js";
 import { videoWorkflowTool } from "../videoworkflows.js";
+import { findProductionSkill } from "../videoproduction.js";
+import { readLibrarySkill } from "../skillslibrary.js";
 import { githubRead, githubSearch } from "../githubsearch.js";
 import { reachAvailable, reachTools, youtubeBlockedGuide } from "../reach.js";
 import { attemptsText, DEFAULT_MAX_COST_USD, paidConsents, paidGate, runChain, searchChainAvailable, searchProviders, servedLine, transcribeProviders } from "../providers.js";
@@ -556,9 +559,12 @@ const knowledgeTools: BuiltinTool[] = [
     activity: "remembering", label: "Reading a skill", group: "memory",
     run: async (a, c) => {
       const s = skills.find(c.bot.id, String(a.name));
-      if (!s) return { content: `You have no skill called "${a.name}", and no teammate shared one by that name.`, isError: true };
-      // Counted, long ones by index then section, outside content kept as such (skilltools.ts, L131-L132).
-      return skillReadOutput(s, a.section, a.file);
+      if (s) return skillReadOutput(s, a.section, a.file);
+      const id = findProductionSkill(a.name);
+      const entry = id && readLibrarySkill(id, c.user.locale);
+      if (entry && a.file === undefined && a.section === undefined)
+        return { summary: entry.title, content: entry.body };
+      return { content: `You have no skill called "${a.name}", and no teammate shared one by that name.`, isError: true };
     },
   }),
   tool("skill_save", "Save a way of doing something as a skill, so you do it the same way next time. Use it when the user says to remember how to do a task, or after working out a procedure worth keeping. Fill in, whenever you know them: what the task needs first (accounts, access, files), which steps need the user's approval (sending, paying, deleting, publishing, confirming a form…), how to check that it worked, and what to hand back at the end. Saving under an existing name replaces that skill (a part you leave out keeps its current text).",
@@ -1191,7 +1197,7 @@ function assemble(opts: { owner?: string; nativeSearch?: boolean; modelSearch?: 
     // Wave 7: Agent Reach (read-only) on the bot's Linux computer, transcription, temporary public links.
     ...(reachAvailable() ? inGroup("reach", reachTools) : []),
     ...(computerKind() === "linux" || reachAvailable() ? transcribeTools : []),
-    githubSearch, githubRead, videoWorkflowTool, videoStudioTool, updateVideoStudio, ...(computerKind() === "linux" ? [studioMp4Tool] : []), ...publicLinkTools,
+    githubSearch, githubRead, videoWorkflowTool, videoStudioTool, updateVideoStudio, ...(computerKind() === "linux" ? [videoRushTool, studioMp4Tool, studioRhythmTool] : []), ...publicLinkTools,
     ...knowledgeTools, ...guideTools, ...careTools, ...guideSearchTools, ...(browserAvailable() ? contactSheetTools : []), ...ruleTools, ...pageTools, ...reactArtifactTools, ...progressTools, ...profileTools, ...skillImportTools, ...botTools, ...recruitTools, ...stepGuideTools, ...boardPlanTools, ...inGroup("team", teamMdTools),
     researchTool, scholarTool, pastReportsTool, ...(xSearchAvailable(opts.owner) ? xTools : []), ...stepTools, ...secondOpinionTools, // secondopinion.ts
     ...shareTools.map((t): BuiltinTool => ({ ...t, group: "files" })), ...(imageServiceFor(opts.owner) || (opts.owner && wan2gpTarget(opts.owner)) ? [{ ...imageTool, group: "images" as const }] : []), ...imageEditTools(opts.owner),

@@ -29,6 +29,12 @@ export const PUBLIC_ROUTES: PublicRoute[] = [
   { method: "POST", path: "/v1/team/mcp", summary: "Team MCP server (a team key sk-team-…, teammcp.ts)", scopes: ["team"] },
   { method: "GET", path: "/v1/team/mcp", summary: "Not allowed (405): POST only", scopes: [] },
   { method: "DELETE", path: "/v1/team/mcp", summary: "Not allowed (405): POST only", scopes: [] },
+  // SKLUBS CRM MCP server (sklubs-crm-mcp.ts): authenticated by the CRM connector token (sks_…) of the owner's or Charley's
+  // CRM account, not by a bot key; a browser Origin other than Sklubot's is refused (403). GET and DELETE are checked for
+  // the credential first, then answered 405 (stateless Streamable HTTP, https://modelcontextprotocol.io/specification/2025-06-18/basic/transports).
+  { method: "POST", path: "/v1/sklubs-crm/mcp", summary: "SKLUBS CRM MCP server (Streamable HTTP, stateless; CRM connector token sks_…)", scopes: [] },
+  { method: "GET", path: "/v1/sklubs-crm/mcp", summary: "Not allowed (405) once the CRM token is valid: POST only", scopes: [] },
+  { method: "DELETE", path: "/v1/sklubs-crm/mcp", summary: "Not allowed (405) once the CRM token is valid: POST only", scopes: [] },
   { method: "GET", path: "/v1/models", summary: "OpenAI-compatible: the one model, this bot", scopes: [] },
   { method: "POST", path: "/v1/chat/completions", summary: "OpenAI-compatible chat completion (last user message only)", scopes: ["read", "write"], body: { type: "object", properties: { model: { type: "string" }, messages: { type: "array" }, stream: { type: "boolean" } }, required: ["messages"] } },
 ];
@@ -49,7 +55,7 @@ export function openApiDocument(routes: PublicRoute[] = PUBLIC_ROUTES) {
       summary: r.summary,
       operationId: `${r.method.toLowerCase()}${r.path.replace(/\{(\w+)\}/g, "By_$1").replace(/[^A-Za-z0-9]+(.)?/g, (_m, ch: string | undefined) => (ch ? ch.toUpperCase() : ""))}`,
       ...(r.scopes.length ? { description: `Permissions of the key: ${r.scopes.join(", ")}.` } : {}),
-      security: r.path === "/v1/openapi.json" ? [] : r.path.startsWith("/v1/team/") ? [{ teamKey: [] }] : [{ botKey: [] }],
+      security: r.path === "/v1/openapi.json" ? [] : r.path.startsWith("/v1/team/") ? [{ teamKey: [] }] : r.path.startsWith("/v1/sklubs-crm/") ? [{ crmKey: [] }] : [{ botKey: [] }],
       ...(params.length ? { parameters: params } : {}),
       ...(r.body ? { requestBody: { required: true, content: { "application/json": { schema: r.body } } } } : {}),
       responses: { "200": { description: "OK" }, "401": { description: "Missing, wrong or revoked key" }, "403": { description: "Permission missing" }, "429": { description: "Too many requests" } },
@@ -61,7 +67,7 @@ export function openApiDocument(routes: PublicRoute[] = PUBLIC_ROUTES) {
     openapi: "3.1.0",
     info: { title: "Sklubot Bot API", version: "1", description: "One bot per key. Guide: docs/API-BOT.md and docs/API.md. Deprecated routes carry Deprecation and Sunset headers." },
     servers: [{ url: "/api" }],
-    components: { securitySchemes: { botKey: { type: "http", scheme: "bearer", description: "A bot API key (sk_bot_…), made in the bot's settings → Accès API." }, teamKey: { type: "http", scheme: "bearer", description: "A team MCP key (sk-team-…), docs/API-BOT.md." } } },
+    components: { securitySchemes: { botKey: { type: "http", scheme: "bearer", description: "A bot API key (sk_bot_…), made in the bot's settings → Accès API." }, teamKey: { type: "http", scheme: "bearer", description: "A team MCP key (sk-team-…), docs/API-BOT.md." }, crmKey: { type: "http", scheme: "bearer", description: "A SKLUBS CRM connector token (sks_…), added by Sklubot when the owner connects the CRM MCP." } } },
     paths,
   };
 }

@@ -18,8 +18,8 @@ import { audit, bots, rows, users, type BotRecord, type UserRecord } from "./sto
  *  - The bot's OWNER sees every conversation (each marker message in the main chat opens it): the bot, its memory, its
  *    budget and its approvals are theirs, and the members are told so on the bot.
  *  - Mode "shared" (the owner's explicit choice, as before this change): everyone allowed reads the bot's one conversation.
- * Not covered: a member's voice call (voice/session.ts) still writes into the main chat; what a member asks the bot to
- * remember goes into the bot's memory, which is the owner's.
+ * Members in private mode can use browser speech to send messages to their thread. The call recording and server
+ * voice pipeline use the main chat and are available only to the owner or in shared mode. The bot's memory is the owner's.
  */
 q.run("CREATE TABLE IF NOT EXISTS member_chat_mode (bot_id TEXT PRIMARY KEY, mode TEXT NOT NULL)");
 q.run("CREATE TABLE IF NOT EXISTS member_threads (bot_id TEXT NOT NULL, generation INTEGER NOT NULL, user_id TEXT NOT NULL, seq INTEGER NOT NULL, PRIMARY KEY (bot_id, generation, user_id))");

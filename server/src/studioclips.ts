@@ -11,13 +11,14 @@ export interface StudioClip {
   scale?: number;
   opacity?: number;
   volume?: number;
+  fit?: "contain" | "cover";
 }
 
 export const MAX_PROJECT_SECONDS = 300;
 export const MAX_SHOTS = 60;
 export const MAX_CLIPS = 48;
 const visual = /^uploads\/[^/\\]{1,180}\.(?:png|jpe?g|webp|gif|mp4|webm|mov)$/i;
-const audio = /^(?:uploads|audio)\/[^/\\]{1,180}\.(?:mp3|wav|m4a|aac|ogg|flac|opus)$/i;
+const audio = /^(?:(?:uploads|audio)\/[^/\\]{1,180}\.(?:mp3|wav|m4a|aac|ogg|flac|opus)|uploads\/[^/\\]{1,180}\.(?:mp4|webm|mov))$/i;
 const between = (n: unknown, low: number, high: number): n is number =>
   typeof n === "number" && Number.isFinite(n) && n >= low && n <= high;
 
@@ -35,7 +36,8 @@ export function validClips(input: unknown): input is StudioClip[] | undefined {
         c.start + (c.outPoint - c.inPoint) > MAX_PROJECT_SECONDS + 0.000001 ||
         !between(c.x ?? 0.5, 0, 1) || !between(c.y ?? 0.5, 0, 1) ||
         !between(c.scale ?? 0.5, 0.02, 1) || !between(c.opacity ?? 1, 0, 1) ||
-        !between(c.volume ?? 1, 0, 1)) return false;
+        !between(c.volume ?? 1, 0, 1) ||
+        (c.fit !== undefined && (c.kind !== "visual" || !["contain", "cover"].includes(c.fit)))) return false;
     ids.add(c.id);
   }
   return true;

@@ -14,6 +14,7 @@ export type SendResult = "ok" | "retry" | "drop";
 export interface OutboxStorage { getItem(k: string): string | null; setItem(k: string, v: string): void }
 
 export const OUTBOX_KEY = "sklubot.callOutbox";
+export const outboxKey = (userId: string) => `${OUTBOX_KEY}:${encodeURIComponent(userId)}`;
 export const OUTBOX_MAX = 200;
 export const OUTBOX_MAX_AGE_MS = 7 * 86_400_000;
 
@@ -24,17 +25,18 @@ export function resultOf(status: number): SendResult {
   return "drop";
 }
 
-export function createOutbox(o: { storage: () => OutboxStorage | null; send: (item: OutboxItem) => Promise<SendResult>; now?: () => number; onChange?: (n: number) => void }) {
+export function createOutbox(o: { userId: string; storage: () => OutboxStorage | null; send: (item: OutboxItem) => Promise<SendResult>; now?: () => number; onChange?: (n: number) => void }) {
   const now = o.now ?? (() => Date.now());
+  const key = outboxKey(o.userId);
   const read = (): OutboxItem[] => {
     try {
-      const raw = o.storage()?.getItem(OUTBOX_KEY);
+      const raw = o.storage()?.getItem(key);
       const list = raw ? (JSON.parse(raw) as OutboxItem[]) : [];
       return Array.isArray(list) ? list.filter((i) => i && typeof i.path === "string" && now() - (i.at ?? 0) < OUTBOX_MAX_AGE_MS) : [];
     } catch { return []; }
   };
   const write = (list: OutboxItem[]) => {
-    try { o.storage()?.setItem(OUTBOX_KEY, JSON.stringify(list.slice(-OUTBOX_MAX))); } catch { /* blocked storage */ }
+    try { o.storage()?.setItem(key, JSON.stringify(list.slice(-OUTBOX_MAX))); } catch { /* blocked storage */ }
     o.onChange?.(list.length);
   };
   let flushing: Promise<number> | null = null;
@@ -52,7 +54,7 @@ export function createOutbox(o: { storage: () => OutboxStorage | null; send: (it
     queue(item: Omit<OutboxItem, "tries" | "at">) { write([...read().filter((i) => i.id !== item.id), { ...item, tries: 0, at: now() }]); },
     /** Sends what waits, oldest first; stops at the first one that still cannot go (order kept). Returns how many went. */
     flush(): Promise<number> {
-      flushing ??= (async () => {
+      flushing ??= Promise.resolve().then(async () => {
         let sent = 0;
         try {
           for (const item of read()) {
@@ -64,7 +66,7 @@ export function createOutbox(o: { storage: () => OutboxStorage | null; send: (it
           }
         } finally { flushing = null; }
         return sent;
-      })();
+      });
       return flushing;
     },
   };

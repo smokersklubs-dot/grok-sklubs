@@ -74,7 +74,7 @@ export function jsonTooDeep(text: string, limit = MAX_JSON_DEPTH): boolean {
   return false;
 }
 /** The whole body as text when it is at most `max` bytes, else null (never more than `max` bytes are held). */
-async function headOf(req: Request, max: number): Promise<string | null> {
+export async function readBodyWithinLimit(req: Pick<Request, "body">, max: number): Promise<string | null> {
   const reader = req.body?.getReader();
   if (!reader) return "";
   const chunks: Uint8Array[] = [];
@@ -95,7 +95,7 @@ export const limitJsonDepth: MiddlewareHandler = async (c, next) => {
   if (c.req.method === "GET" || c.req.method === "HEAD" || !/json/i.test(c.req.header("content-type") ?? "")) return next();
   const length = Number(c.req.header("content-length"));
   if (Number.isFinite(length) && length > DEFAULT_BODY_LIMIT) return next();
-  const text = await headOf(c.req.raw.clone(), DEFAULT_BODY_LIMIT);
+  const text = await readBodyWithinLimit(c.req.raw.clone(), DEFAULT_BODY_LIMIT);
   if (text !== null && jsonTooDeep(text)) return c.json({ error: `This request is nested too deeply (${MAX_JSON_DEPTH} levels at most).`, code: "bad_request" }, 400);
   return next();
 };
