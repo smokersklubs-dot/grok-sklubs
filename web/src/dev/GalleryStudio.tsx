@@ -110,9 +110,21 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
     setMediaSource((_bot, file) => media[file] ?? "");
     const real = window.fetch;
     const film = sampleFilm(o.lang === "en" ? "en" : "fr", o.long);
-    window.fetch = (input, init) => String(typeof input === "string" ? input : input instanceof URL ? input.href : input.url).includes("/gallery-studio/studio.json")
-      ? Promise.resolve(new Response(JSON.stringify(film), { headers: { "Content-Type": "application/json" } }))
-      : real(input, init);
+    // The editor autosaves: the gallery answers like the server (a new version each time) and keeps what was sent,
+    // so web/scripts/studio-phone.test.mjs can check the drafts.
+    let version = 1;
+    const saves: unknown[] = [];
+    (window as unknown as { __studioSaves: unknown[] }).__studioSaves = saves;
+    const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } }));
+    window.fetch = (input, init) => {
+      const url = String(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+      if (url.includes("/gallery-studio/studio.json")) return json(film);
+      if (url.includes("/api/bots/gallery-bot/video-studio") && init?.method === "POST") {
+        saves.push(JSON.parse(String(init.body)));
+        return json({ version: ++version, token: "gallery", title: film.title, botId: "gallery-bot" });
+      }
+      return real(input, init);
+    };
     setReady(true);
     return () => { window.fetch = real; setMediaSource(null); };
   }, [o.lang, o.long]);

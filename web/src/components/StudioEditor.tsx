@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { t as tr } from "../i18n";
-import { api, apiUpload, errText } from "../api";
+import { apiUpload, errText } from "../api";
 import { duration, locate, validStory, type Scene, type Story } from "../lib/studioStory";
 import { emptyHistory, FRAME, record, redo, splitAt, undo, type History, type Selection } from "../lib/studioTimelineOps";
 import { copyItems, duplicateItems, laneOf, nextStop, pasteItems, removeMany, setClipOff, toggleMarker, allItems, type Board } from "../lib/studioTimelineEdit";
@@ -10,7 +10,14 @@ import { StudioMp4 } from "./StudioMp4";
 import { StudioPlayback, type PlayerControl } from "./StudioPlayback";
 import { StudioRoughCut } from "./StudioRoughCut";
 import { roughSource, validRoughReview } from "../../../server/src/studioroughcut";
-import { StudioTimeline, type Tool } from "./StudioTimeline";
+import { StudioTimeline, type QuickAdd, type Tool } from "./StudioTimeline";
+import { StudioTopBar } from "./StudioTopBar";
+import { StudioShortcuts } from "./StudioShortcuts";
+import { StudioKeepVersion } from "./StudioKeepVersion";
+import { StudioPhoneBar, StudioSheet, type BarAction } from "./StudioPhoneBar";
+import { useStudioAutosave } from "./useStudioAutosave";
+import { captionAt } from "../lib/studioQuickAdd";
+import type { MenuItem } from "./StudioMenu";
 import { validCaptionStyle, validStudioMix } from "../../../server/src/studioproductionsettings";
 import { sourceSeconds, StudioClips } from "./StudioClips";
 import { MAX_CLIPS, MAX_PROJECT_SECONDS, MAX_SHOTS, validClips, type StudioClip } from "../../../server/src/studioclips";
@@ -24,16 +31,16 @@ import { StudioKeyframes } from "./StudioKeyframes";
 import { StudioSplitter } from "./StudioSplitter";
 import { useStudioLayout } from "./useStudioLayout";
 import { validStudioMotion } from "../../../server/src/studiomotion";
-import { Icon, type IconName } from "./Icon";
 import { ErrorNote, Loading } from "./ui";
 import "./VideoStudio.css";
 import "./Comfort.css";
 import "./StudioWorkspace.css";
 import "./StudioRoom.css";
+import "./StudioControls.css";
 
 type Tab = "media" | "cuts" | "shot" | "text" | "layers" | "film";
 const tabKey = { media: "studio.panel.media", cuts: "studio.panel.cuts", shot: "studio.panel.shot", text: "studio.panel.text", layers: "studio.panel.layers", film: "studio.panel.film" } as const;
-const tabIcon: Record<Tab, IconName> = { media: "folder", cuts: "scissors", shot: "image", text: "edit", layers: "layers", film: "settings" };
+const AUDIO = ".mp3,.wav,.m4a,.aac,.ogg,.flac,.opus", PICTURES = ".png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.mov";
 const stored = (key: string, fallback: boolean) => { try { const v = localStorage.getItem(key); return v === null ? fallback : v === "1"; } catch { return fallback; } };
 const keep = (key: string, on: boolean) => { try { localStorage.setItem(key, on ? "1" : "0"); } catch { /* private mode */ } };
 const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
@@ -45,7 +52,7 @@ let clipboard: Board | null = null;
  * The video editor of a studio project, laid out like a desktop editing room: media bin (left), viewer (centre),
  * inspector (right) and a full-width multi-track timeline below, with bars to resize them; on a phone, the viewer,
  * the timeline and a bottom bar of tools. Undo/redo, keyboard shortcuts, markers and layer animation included.
- * Saving writes a new version of the same project format, so the preview and the export stay identical.
+ * It saves by itself (useStudioAutosave.ts) in the same project format, so the preview and the export stay identical.
  */
 export function StudioEditor({ bot, name, preview, version, editable, mp4, thread, onSaved }: {
   bot: string; name: string; preview: string; version: number;
@@ -53,13 +60,17 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
 }) {
   const fr = useStore((s) => s.locale === "fr");
   const [solo, setSolo] = useState("");
-  const [beforeCut, setBeforeCut] = useState<{ story: Story; dirty: boolean } | null>(null);
+  const [beforeCut, setBeforeCut] = useState<Story | null>(null);
   const [seekRevision, setSeekRevision] = useState(0);
   const [story, setStory] = useState<Story | null>(null),
     [time, setTime] = useState(0),
     [dirty, setDirty] = useState(false),
     [busy, setBusy] = useState(false),
     [savedVersion, setSavedVersion] = useState(version),
+    [baseVersion, setBaseVersion] = useState(version),
+    [help, setHelp] = useState(false),
+    [keeping, setKeeping] = useState(false),
+    [sheet, setSheet] = useState<Tab | null>(null),
     [error, setError] = useState(""),
     [selection, setSelection] = useState<Selection[]>([]),
     [history, setHistory] = useState<History>(emptyHistory),
@@ -76,11 +87,19 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
   const player = useRef<PlayerControl | null>(null);
   const lastEdit = useRef({ tag: "", at: 0 });
   const shuttle = useRef<{ rate: number; frame: number; last: number } | null>(null);
+  const picker = useRef<HTMLInputElement>(null), picking = useRef<QuickAdd>("media");
+  /** Versions this editor saved itself: when the page hands one back, the montage on screen is already it. */
+  const ownSaves = useRef(new Set<number>());
+  const loaded = useRef(false), unsaved = useRef(false);
   const { mode: layout, sizes: layoutSizes, resize, style: sizesStyle } = useStudioLayout(root);
   useEffect(() => {
+    // Our own save coming back, or another version arriving while edits are not written yet: keep the montage on
+    // screen (never drop work; its autosave then says that another version was saved, with a way to retry).
+    if (loaded.current && (ownSaves.current.has(version) || unsaved.current)) return;
     let active = true;
     const abort = new AbortController();
-    setError(""); setDirty(false); setBeforeCut(null); setTime(0); setStory(null); setSelection([]); setHistory(emptyHistory()); setSavedVersion(version);
+    loaded.current = false;
+    setError(""); setDirty(false); setBeforeCut(null); setTime(0); setStory(null); setSelection([]); setHistory(emptyHistory()); setSavedVersion(version); setBaseVersion(version);
     fetch(preview + "studio.json", { credentials: "same-origin", signal: abort.signal })
       .then(async (r) => {
         if (!r.ok) throw Error(tr("studio.invalidProject"));
@@ -89,13 +108,14 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
           (s.roughCut !== undefined && !validRoughReview(s.roughCut, duration(s))) ||
           !validStudioMotion(s.motion, duration(s)) || !validStudioMix(s.mix) || !validCaptionStyle(s.captionStyle))
           throw Error(tr("studio.invalidProject"));
-        if (active) setStory(s);
+        if (active) { loaded.current = true; setStory(s); }
       })
       .catch((e) => { if (active && e?.name !== "AbortError") setError(e instanceof TypeError ? tr("studio.invalidProject") : errText(e)); });
     return () => { active = false; abort.abort(); };
   }, [preview, version, fr]);
   useEffect(() => () => { if (shuttle.current) cancelAnimationFrame(shuttle.current.frame); }, []);
 
+  unsaved.current = dirty;
   const model = story;
   const total = model ? duration(model) : 0;
   const shot = model ? locate(model, time) : null;
@@ -164,6 +184,14 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
     const next: Tab = sel.kind === "shot" ? "shot" : sel.kind === "clip" ? "layers" : sel.kind === "music" ? "film" : "text";
     if (layout !== "phone" || tab !== "media") setTab(next);
   };
+  const autosave = useStudioAutosave({
+    bot, name, story: model, dirty, editable, version: baseVersion,
+    check: s => !validClips(s.clips) || !validStory(s) ? tr("studio.checkShotsTimings")
+      : !validCaptions(s.captions, duration(s)) ? tr("studio.subtitleInvalid")
+        : !validStudioMotion(s.motion, duration(s)) ? tr("studio.motionInvalid") : "",
+    onSaved: v => { ownSaves.current.add(v); setSavedVersion(v); onSaved?.(); },
+    onClean: () => setDirty(false),
+  });
   const split = (sel: Selection | null = current, at = time) => {
     if (!model || !sel || locked.includes(laneOf(sel))) return;
     const r = splitAt(model, sel, at);
@@ -227,14 +255,16 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
   // Only while the focus is in the editor (or nowhere), and never while typing in a field.
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e) => {
-    if (!model || typing(e.target)) return;
+    if (!model || e.defaultPrevented || typing(e.target)) return;
     const active = document.activeElement;
     if (active && active !== document.body && !root.current?.contains(active)) return;
     if (active?.getAttribute("role") === "separator") return; // its arrows, Home and End resize the panels
     const mod = e.ctrlKey || e.metaKey, key = e.key.toLowerCase();
     const take = () => e.preventDefault();
     if (e.key === "Escape" && maximized) { take(); setMaximized(false); return; }
+    if (e.key === "?" && !mod) { take(); setHelp(h => !h); return; }
     if (mod && !e.altKey) {
+      if (key === "s" && editable) { take(); void autosave.flush(); return; }
       if (key === "z" && editable) { take(); step(e.shiftKey ? redo : undo); }
       else if (key === "y" && editable) { take(); step(redo); }
       else if (key === "c" && selection.length) { take(); copy(); }
@@ -282,18 +312,6 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
     });
     update({ ...model, scenes }, tag && tag + ":" + shot.index);
   };
-  const save = async () => {
-    if (!validClips(model.clips) || !validStory(model)) { setError(tr("studio.checkShotsTimings")); return; }
-    if (!validCaptions(model.captions, total)) { setError(tr("studio.subtitleInvalid")); return; }
-    if (!validStudioMotion(model.motion, total)) { setError(tr("studio.motionInvalid")); return; }
-    setError(""); setBusy(true);
-    try {
-      const saved = await api<{ version: number }>("POST", "/bots/" + bot + "/video-studio", {
-        key: name.slice("artifact-video-".length), version: savedVersion, story: model,
-      });
-      setSavedVersion(saved.version); setBeforeCut(null); setDirty(false); onSaved?.();
-    } catch (e) { setError(errText(e)); } finally { setBusy(false); }
-  };
   const moveShot = (delta: number) => {
     const list = [...model.scenes], i = shot.index, j = i + delta;
     if (j < 0 || j >= list.length) return;
@@ -314,12 +332,12 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
     story={model} bot={bot} project={name.slice("artifact-video-".length)} version={savedVersion}
     busy={busy} dirty={dirty} onSeek={previewAt} onApply={next => {
       // Applying the selected cuts is one undo step; « Annuler les coupes » stays available until the next change.
-      commit(next, model); setSelection([]); setBeforeCut({ story: model, dirty }); previewAt(0);
+      commit(next, model); setSelection([]); setBeforeCut(model); previewAt(0);
     }} />;
-  const side = layout === "wide";
+  const side = layout === "wide", phone = layout === "phone";
   const tabs: Tab[] = [...(side ? [] : ["media" as const]), ...(rough && !side ? ["cuts" as const] : []), "shot", "text", "layers", "film"];
-  const shownTab: Tab = tabs.includes(tab) ? tab : "shot";
-  const pane = <div className="studio-pane" role="tabpanel" id={"studio-pane-" + shownTab} aria-labelledby={"studio-tab-" + shownTab}>
+  const shownTab: Tab = phone ? sheet ?? "shot" : tabs.includes(tab) ? tab : "shot";
+  const pane = <div className="studio-pane" role={phone ? undefined : "tabpanel"} id={"studio-pane-" + shownTab} aria-labelledby={phone ? undefined : "studio-tab-" + shownTab}>
     {shownTab === "media" && bin}
     {shownTab === "cuts" && cuts}
     {shownTab === "shot" && (editable
@@ -356,53 +374,97 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
     {shownTab === "film" && <StudioFilmPanel bot={bot} story={model} fr={fr} editable={editable} busy={busy} solo={solo} onSolo={setSolo}
       onChange={next => update(changeFraming(next), "film")} onMusicFile={f => void upload(f, audio => update({ ...model, audio }))} />}
   </div>;
-  const tabBar = <div className={layout === "phone" ? "studio-tabs studio-dock" : "studio-tabs"} role="tablist" aria-label={tr("studio.panel.tabs")}>
+  /** The quick « + » buttons: a picture or video becomes a shot after the current one, a sound a new track at the playhead. */
+  const quickAdd = (what: QuickAdd) => {
+    if (what === "text") {
+      const r = captionAt(model, time, tr("studio.add.newText"));
+      if (!r) { setError(tr("studio.add.noRoomText")); return; }
+      commit(r.story, model); setSelection([{ kind: "caption", index: r.index }]);
+      if (phone) setSheet("text"); else setTab("text");
+      return;
+    }
+    if (what === "media" && phone) { setSheet("media"); return; }
+    picking.current = what;
+    if (picker.current) { picker.current.accept = what === "media" ? PICTURES : AUDIO; picker.current.click(); }
+  };
+  const picked = (file: File) => {
+    const what = picking.current;
+    void upload(file, path => {
+      setImported(list => [path, ...list.filter(p => p !== path)]);
+      if (what === "music") update({ ...model, audio: path });
+      else void place(path, what === "sound" ? "clip" : "shot", what === "sound" ? time : shot.start + shot.scene.seconds);
+    });
+  };
+  const tabBar = <div className="studio-tabs" role="tablist" aria-label={tr("studio.panel.tabs")}>
     {tabs.map(id => <button key={id} type="button" role="tab" id={"studio-tab-" + id} aria-selected={shownTab === id}
-      aria-controls={"studio-pane-" + id} onClick={() => setTab(id)}>
-      {layout === "phone" && <Icon name={tabIcon[id]} size={20} />}<span>{tr(tabKey[id])}</span></button>)}
+      aria-controls={"studio-pane-" + id} onClick={() => setTab(id)}><span>{tr(tabKey[id])}</span></button>)}
   </div>;
   const viewer = <div className="studio-viewer">
     <StudioPlayback solo={model.scenes.some(c => c.speech?.speaker === solo) ? solo : ""} story={model} bot={bot} time={time} onTime={setTime}
       seekRevision={seekRevision} browserExport={!mp4} control={player} onPlaying={setPlaying} />
   </div>;
   const timeline = <StudioTimeline story={model} bot={bot} time={time} selection={chosen} editable={editable && !busy} playing={playing}
-    canUndo={history.past.length > 0} canRedo={history.future.length > 0} snapOn={snapOn} ripple={ripple} tool={tool} locked={locked}
+    snapOn={snapOn} ripple={ripple} tool={tool} locked={locked} phone={phone}
     onSeek={previewAt} onSelect={select}
     onPreview={next => { setStory(next); setDirty(true); }} onCommit={commit}
-    onUndo={() => step(undo)} onRedo={() => step(redo)} onSplit={(sel, at) => split(sel ?? current, at ?? time)} onDelete={() => remove()}
+    onSplit={(sel, at) => split(sel ?? current, at ?? time)} onDelete={() => remove()}
     onSnap={on => { setSnapOn(on); keep("studio.snap", on); }} onRipple={on => { setRipple(on); keep("studio.ripple", on); }}
     onTool={setTool} onMarker={() => update(toggleMarker(model, time))}
     onLock={lane => setLocked(list => list.includes(lane) ? list.filter(l => l !== lane) : [...list, lane])}
-    onToggleTrack={toggleTrack}
+    onToggleTrack={toggleTrack} onAdd={editable ? quickAdd : undefined}
     onDropMedia={(path, tone, at) => void place(path, kindOf(path) !== "sound" && (tone === "picture" || tone === "") ? "shot" : "clip", at)} />;
+  const menu: MenuItem[] = [
+    ...(editable ? [{ label: tr("studio.version.title"), icon: "bookmark" as const, onSelect: () => setKeeping(true) }] : []),
+    { label: tr("studio.help.title"), icon: "keyboard", hint: "?", onSelect: () => setHelp(true) },
+    ...(!phone ? [{ label: tr(maximized ? "studio.room.restore" : "studio.room.maximize"), icon: maximized ? "fullscreenExit" as const : "expand" as const, onSelect: () => setMaximized(m => !m) }] : []),
+  ];
+  // The phone's bottom bar: what can be done to the selected item, or what can be added.
+  const sel = chosen.length === 1 ? chosen[0] : null;
+  const clip = sel?.kind === "clip" ? model.clips?.find(c => c.id === sel.id) : undefined;
+  const open = (to: Tab, focusText = false) => () => {
+    setSheet(to);
+    if (focusText) requestAnimationFrame(() => document.querySelector<HTMLElement>(".studio-sheet-body input[type=text], .studio-sheet-body textarea, .studio-sheet-body input:not([type])")?.focus());
+  };
+  const canSplit = !!sel && !locked.includes(laneOf(sel)) && !!splitAt(model, sel, time);
+  const barActions: BarAction[] = !editable ? [] : chosen.length === 0 ? [
+    { id: "media", icon: "image", label: tr("studio.add.media"), run: () => quickAdd("media") },
+    { id: "text", icon: "text", label: tr("studio.add.text"), run: () => quickAdd("text") },
+    { id: "music", icon: "music", label: tr("studio.add.music"), run: () => quickAdd("music") },
+    { id: "sound", icon: "wave", label: tr("studio.add.sound"), run: () => quickAdd("sound") },
+    { id: "captions", icon: "captions", label: tr("studio.phone.captions"), run: open("text") },
+    { id: "format", icon: "aspect", label: tr("studio.phone.format"), run: open("film") },
+    ...(rough ? [{ id: "cuts", icon: "scissors" as const, label: tr(tabKey.cuts), run: open("cuts") }] : []),
+  ] : [
+    ...(sel && sel.kind !== "music" && sel.kind !== "motion" ? [{ id: "split", icon: "scissors" as const, label: tr("studio.phone.split"), run: () => split(sel, time), disabled: !canSplit }] : []),
+    ...(sel?.kind === "shot" ? [
+      { id: "edit-text", icon: "text" as const, label: tr("studio.phone.editText"), run: open("shot", true) },
+      { id: "animation", icon: "sparkle" as const, label: tr("studio.phone.animation"), run: open("shot") },
+    ] : []),
+    ...(sel?.kind === "caption" || sel?.kind === "motion" ? [{ id: "edit-text", icon: "text" as const, label: tr("studio.phone.editText"), run: open("text", sel.kind === "caption") }] : []),
+    ...(clip?.kind === "visual" ? [{ id: "animation", icon: "sparkle" as const, label: tr("studio.phone.animation"), run: open("layers") }] : []),
+    ...(clip?.kind === "audio" || sel?.kind === "music" ? [{ id: "volume", icon: "volume" as const, label: tr("studio.phone.volume"), run: open(clip ? "layers" : "film") }] : []),
+    ...(sel?.kind !== "music" ? [{ id: "duplicate", icon: "copy" as const, label: tr("studio.phone.duplicate"), run: duplicate }] : []),
+    { id: "delete", icon: "trash", label: tr("studio.phone.delete"), run: () => remove(), danger: true, disabled: !free(chosen).length },
+  ];
+  const selName = chosen.length > 1 ? tr("studio.tl.selectedMany", { count: chosen.length }) : tr("studio.phone.selected");
   return (
     <section className={"studio-editor studio-workspace studio-room is-" + layout + (maximized ? " is-max" : "")}
-      aria-label={tr("studio.workspaceLabel")} ref={root} style={layout === "phone" ? undefined : sizesStyle}>
-      <header className="studio-topbar">
-        <h2 className="studio-topbar-title" title={model.title}>{model.title}</h2>
-        {editable && <span className={"studio-save-state" + (dirty ? " is-dirty" : "")} role="status">{tr(dirty ? "studio.unsaved" : "studio.saved")}</span>}
-        <div className="studio-workspace-actions">
-          {beforeCut && <button className="btn btn-small" type="button" disabled={busy} onClick={() => {
-            const { story: restored, dirty: wasDirty } = beforeCut;
-            commit(restored, model); setDirty(wasDirty); previewAt(0);
-          }}>{tr("studio.roughUndo")}</button>}
-          {editable && <button className={dirty ? "btn btn-primary" : "btn"} type="button" disabled={!dirty || busy} onClick={() => void save()}
-            title={tr("studio.saveShort") + " (Ctrl+S)"}>
-            {tr("studio.saveShort")}
-          </button>}
-          {mp4 && <StudioMp4 key={name + "/" + savedVersion} bot={bot} name={name} version={savedVersion}
-            dirty={dirty || busy} canNarrate={model.scenes.some(scene => scene.text.trim())} thread={thread} />}
-          {layout !== "phone" && <button type="button" className="studio-tool" aria-pressed={maximized} onClick={() => setMaximized(m => !m)}
-            aria-label={tr(maximized ? "studio.room.restore" : "studio.room.maximize")} title={tr(maximized ? "studio.room.restore" : "studio.room.maximize") + (maximized ? " (Échap)" : "")}>
-            <Icon name={maximized ? "fullscreenExit" : "expand"} size={18} /></button>}
-        </div>
-      </header>
-      <ErrorNote>{error}</ErrorNote>
-      {layout === "phone" ? <>
+      aria-label={tr("studio.workspaceLabel")} ref={root} style={phone ? undefined : sizesStyle}>
+      <StudioTopBar title={model.title} editable={editable} save={autosave.state} saveError={autosave.error}
+        canUndo={history.past.length > 0} canRedo={history.future.length > 0}
+        onRename={title => update({ ...model, title })} onUndo={() => step(undo)} onRedo={() => step(redo)} onRetry={autosave.retry} menu={menu}>
+        {beforeCut && <button className="btn btn-small" type="button" disabled={busy} onClick={() => { commit(beforeCut, model); previewAt(0); }}>{tr("studio.roughUndo")}</button>}
+        {mp4 && <StudioMp4 key={name + "/" + savedVersion} bot={bot} name={name} version={savedVersion}
+          dirty={dirty || busy} canNarrate={model.scenes.some(scene => scene.text.trim())} thread={thread} />}
+      </StudioTopBar>
+      {editable && <input ref={picker} type="file" hidden tabIndex={-1} aria-hidden="true" onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (file) picked(file); }} />}
+      <ErrorNote>{error || (autosave.state === "error" ? autosave.error : "")}</ErrorNote>
+      {phone ? <>
         {viewer}
         {timeline}
-        <div className="studio-inspector">{pane}</div>
-        {tabBar}
+        {editable && <StudioPhoneBar label={chosen.length ? selName : tr("studio.phone.add")} actions={barActions}
+          onDone={chosen.length ? () => setSelection([]) : undefined} />}
+        {sheet && <StudioSheet title={tr(tabKey[sheet])} onClose={() => setSheet(null)}>{sheet === "media" ? bin : pane}</StudioSheet>}
       </> : <div className="studio-room-grid">
         {side && <aside className="studio-bin-col" aria-label={tr("studio.bin.title")}>
           {rough && <div className="studio-tabs studio-bin-tabs" role="tablist" aria-label={tr("studio.bin.title")}>
@@ -419,6 +481,8 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
         <StudioSplitter orientation="horizontal" value={layoutSizes.timeline} min={170} max={640} invert area="s3" label={tr("studio.room.resizeTimeline")} onChange={v => resize("timeline", v)} />
         {timeline}
       </div>}
+      {help && <StudioShortcuts onClose={() => setHelp(false)} />}
+      {keeping && <StudioKeepVersion onKeep={autosave.keep} onClose={() => setKeeping(false)} />}
     </section>
   );
 }

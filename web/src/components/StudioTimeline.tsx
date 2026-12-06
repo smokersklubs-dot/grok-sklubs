@@ -3,9 +3,11 @@ import { t as tr } from "../i18n";
 import { duration, mediaUrl, type Story } from "../lib/studioStory";
 import { beatTimes, moveItem, moveShot, shotStarts, snap, snapTargets, span, trimItem, type Edge, type Selection } from "../lib/studioTimelineOps";
 import { hasSel, itemsIn, laneOf, selKey, toggleSel } from "../lib/studioTimelineEdit";
+import { clock } from "../lib/studioClock";
 import { timecode } from "../lib/studioTimecode";
 import { StudioStrip, StudioWave } from "./StudioClipArt";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
+import { usePhoneScroll } from "./useStudioPhoneTimeline";
 
 /**
  * The studio's multi-track timeline: one track per kind of material (picture, layers, text, subtitles, voices, sounds,
@@ -19,12 +21,16 @@ import { Icon } from "./Icon";
 type Tone = "picture" | "layer" | "type" | "caption" | "voice" | "audio";
 type Art = { kind: "wave" | "strip"; path: string; from: number; to: number };
 type Segment = { sel: Selection; start: number; end: number; text: string; thumb?: string; art?: Art; mark?: boolean; drag?: boolean; keys?: number[]; off?: boolean };
-type Lane = { key: string; label: string; tone: Tone; segments: Segment[]; toggle?: { on: boolean; kind: "eye" | "sound"; id?: string } };
+type Lane = { key: string; label: string; tone: Tone; icon: IconName; segments: Segment[]; toggle?: { on: boolean; kind: "eye" | "sound"; id?: string } };
 type Drag = {
   id: number; mode: "scrub" | "move" | "trim" | "box"; sel?: Selection; edge?: Edge; x: number; y: number; base: Story;
   from?: { start: number; end: number }; moved: boolean; touch: boolean; preview?: Story; additive?: boolean;
 };
 export type Tool = "select" | "razor";
+/** The quick « + » buttons of the timeline (and of the phone's bottom bar). */
+export type QuickAdd = "media" | "text" | "music" | "sound";
+/** « Superposition », « Superposition 2 »…: the first of a kind needs no number. */
+const nth = (label: string, i: number) => i ? label + " " + (i + 1) : label;
 export const MEDIA_TYPE = "application/x-sklubot-studio-media";
 
 const fileName = (path: string) => (path.split("/").pop() || path).replace(/\.[a-z0-9]{2,4}$/i, "");
@@ -47,25 +53,25 @@ function lanesOf(story: Story, bot: string): Lane[] {
     if (scene.text.trim()) titles.push({ sel, start, end, text: scene.text });
     if (scene.speech) voices.push({ sel, start, end, text: scene.speech.speaker, art: { kind: "wave", path: scene.speech.path, from: 0, to: scene.seconds } });
   });
-  const lanes: Lane[] = [{ key: "shots", label: tr("studio.tl.video"), tone: "picture", segments: shots }];
+  const lanes: Lane[] = [{ key: "shots", label: tr("studio.tl.video"), tone: "picture", icon: "film", segments: shots }];
   const clips = story.clips ?? [];
-  clips.filter(c => c.kind === "visual").forEach((c, i) => lanes.push({ key: c.id, label: tr("studio.tl.layer") + " " + (i + 1), tone: "layer",
+  clips.filter(c => c.kind === "visual").forEach((c, i) => lanes.push({ key: c.id, label: nth(tr("studio.tl.overlay"), i), tone: "layer", icon: "layers",
     toggle: { on: !c.off, kind: "eye", id: c.id },
     segments: [{ sel: { kind: "clip", id: c.id }, start: c.start, end: c.start + c.outPoint - c.inPoint, text: c.name, drag: true, off: !!c.off,
       thumb: isImage(c.path) ? mediaUrl(bot, c.path) : undefined,
       art: isVideo(c.path) ? { kind: "strip", path: c.path, from: c.inPoint, to: c.outPoint } : undefined,
       keys: c.keys?.map(k => c.start + k.t - c.inPoint) }] }));
-  if (titles.length || story.motion) lanes.push({ key: "titles", label: tr("studio.tl.text"), tone: "type", segments: [...titles,
+  if (titles.length || story.motion) lanes.push({ key: "titles", label: tr("studio.tl.text"), tone: "type", icon: "text", segments: [...titles,
     ...(story.motion ? [{ sel: { kind: "motion" } as const, start: story.motion.start, end: story.motion.end, drag: true, text: tr("studio.timelineMotion") + " · " + story.motion.title }] : [])] });
-  if (story.captions?.length) lanes.push({ key: "captions", label: tr("studio.timelineCaptions"), tone: "caption",
+  if (story.captions?.length) lanes.push({ key: "captions", label: tr("studio.timelineCaptions"), tone: "caption", icon: "captions",
     segments: story.captions.map((c, index) => ({ sel: { kind: "caption", index }, start: c.start, end: c.end, text: c.text, drag: true })) });
-  if (voices.length) lanes.push({ key: "voice", label: tr("studio.timelineVoice"), tone: "voice", segments: voices });
-  clips.filter(c => c.kind === "audio").forEach((c, i) => lanes.push({ key: c.id, label: tr("studio.tl.sound") + " " + (i + 1), tone: "audio",
+  if (voices.length) lanes.push({ key: "voice", label: tr("studio.timelineVoice"), tone: "voice", icon: "mic", segments: voices });
+  clips.filter(c => c.kind === "audio").forEach((c, i) => lanes.push({ key: c.id, label: nth(tr("studio.tl.sound"), i), tone: "audio", icon: "wave",
     toggle: { on: !c.off, kind: "sound", id: c.id },
     segments: [{ sel: { kind: "clip", id: c.id }, start: c.start, end: c.start + c.outPoint - c.inPoint, text: c.name, drag: true, off: !!c.off,
       art: { kind: "wave", path: c.path, from: c.inPoint, to: c.outPoint } }] }));
   const total = duration(story);
-  if (story.audio && story.offset < total) lanes.push({ key: "music", label: tr("studio.timelineMusic"), tone: "audio",
+  if (story.audio && story.offset < total) lanes.push({ key: "music", label: tr("studio.timelineMusic"), tone: "audio", icon: "music",
     toggle: { on: !story.muted, kind: "sound" }, segments: [{
       sel: { kind: "music" }, start: story.offset, end: total, drag: true, off: story.muted, text: fileName(story.audio),
       art: { kind: "wave", path: story.audio, from: 0, to: total - story.offset } }] });
@@ -74,18 +80,22 @@ function lanesOf(story: Story, bot: string): Lane[] {
 
 export interface TimelineProps {
   story: Story; bot: string; time: number; selection: Selection[]; editable: boolean; playing: boolean;
-  canUndo: boolean; canRedo: boolean; snapOn: boolean; ripple: boolean; tool: Tool; locked: string[];
+  snapOn: boolean; ripple: boolean; tool: Tool; locked: string[];
+  /** The phone layout: the playhead stays in the middle and the tracks scroll under it; no tools, a tap selects. */
+  phone?: boolean;
   onSeek: (time: number) => void; onSelect: (list: Selection[]) => void;
   onPreview: (story: Story) => void; onCommit: (story: Story, before: Story) => void;
-  onUndo: () => void; onRedo: () => void; onSplit: (sel?: Selection, time?: number) => void; onDelete: () => void;
+  onSplit: (sel?: Selection, time?: number) => void; onDelete: () => void;
   onSnap: (on: boolean) => void; onRipple: (on: boolean) => void; onTool: (tool: Tool) => void; onMarker: () => void;
   onLock: (lane: string) => void; onToggleTrack: (lane: string, id?: string) => void;
   onDropMedia: (path: string, tone: Tone | "", time: number) => void;
+  onAdd?: (what: QuickAdd) => void;
 }
 
 export function StudioTimeline(p: TimelineProps) {
-  const { story, bot, time, selection, editable, snapOn, tool, locked } = p;
-  const [zoom, setZoom] = useState(1);
+  const { story, bot, time, selection, editable, snapOn, locked, phone = false } = p;
+  const tool: Tool = phone ? "select" : p.tool;
+  const [zoom, setZoom] = useState(phone ? 3 : 1);
   const [guide, setGuide] = useState<number | null>(null);
   const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const content = useRef<HTMLDivElement>(null), scroller = useRef<HTMLDivElement>(null), heads = useRef<HTMLDivElement>(null), drag = useRef<Drag | null>(null);
@@ -97,13 +107,18 @@ export function StudioTimeline(p: TimelineProps) {
   const isLocked = (sel: Selection) => locked.includes(laneOf(sel));
   // One time label per ~80px of track, whatever the screen width and zoom.
   const [width, setWidth] = useState(660);
+  const [labelW, setLabelW] = useState(0);
   useEffect(() => {
     const el = scroller.current;
     if (!el || typeof ResizeObserver === "undefined") return;
-    const watch = new ResizeObserver(() => setWidth(Math.max(120, (el.clientWidth || 800) - (heads.current?.offsetWidth ?? 140) - 12)));
+    const watch = new ResizeObserver(() => {
+      const labels = heads.current?.offsetWidth ?? 140;
+      setLabelW(labels);
+      setWidth(Math.max(120, (el.clientWidth || 800) - labels - (phone ? 0 : 12)));
+    });
     watch.observe(el);
     return () => watch.disconnect();
-  }, []);
+  }, [phone]);
   const trackPx = width * zoom;
   const pxOf = (seconds: number) => seconds / total * trackPx;
   const labels = Math.max(2, Math.floor(trackPx / 84));
@@ -112,7 +127,7 @@ export function StudioTimeline(p: TimelineProps) {
   // Keep the playhead in view while it plays (or steps) through a zoomed-in timeline.
   useEffect(() => {
     const boxEl = scroller.current, inner = content.current;
-    if (!boxEl || !inner || zoom === 1 || drag.current) return;
+    if (!boxEl || !inner || zoom === 1 || drag.current || phone) return;
     const x = inner.offsetLeft + inner.offsetWidth * time / total;
     if (x < boxEl.scrollLeft + 80 || x > boxEl.scrollLeft + boxEl.clientWidth - 40)
       boxEl.scrollLeft = Math.max(0, x - boxEl.clientWidth * (p.playing ? 0.15 : 0.4));
@@ -121,7 +136,8 @@ export function StudioTimeline(p: TimelineProps) {
   const zoomTo = (next: number, clientX?: number) => {
     const boxEl = scroller.current, inner = content.current;
     const z = clampZoom(next);
-    if (!boxEl || !inner) { setZoom(z); return; }
+    // On a phone the playhead stays in the middle: the scroll follows the new width (usePhoneScroll).
+    if (!boxEl || !inner || phone) { setZoom(z); return; }
     const r = inner.getBoundingClientRect();
     const anchorX = clientX ?? (r.left + r.width * time / total);
     const at = (anchorX - r.left) / r.width, screenX = anchorX - boxEl.getBoundingClientRect().left;
@@ -178,7 +194,10 @@ export function StudioTimeline(p: TimelineProps) {
     const touch = event.pointerType === "touch";
     const base = { id: event.pointerId, x: event.clientX, y: event.clientY, base: story, moved: false, touch };
     if (!seg) {
-      if (target.closest(".studio-ruler")) {
+      if (phone) {
+        // A tap on an empty spot lets go of the selection; dragging scrolls the film under the playhead.
+        if (target.closest("[data-scrub]")) drag.current = { ...base, mode: "box" };
+      } else if (target.closest(".studio-ruler")) {
         drag.current = { ...base, mode: "scrub" };
         event.currentTarget.setPointerCapture(event.pointerId);
         p.onSeek(snapped(timeAt(event.clientX)));
@@ -250,7 +269,10 @@ export function StudioTimeline(p: TimelineProps) {
     if (d.mode === "box") {
       setBox(null);
       if (cancelled) return;
-      if (!d.moved) { p.onSeek(snapped(timeAt(event.clientX))); if (!d.additive) p.onSelect([]); return; }
+      if (!d.moved) {
+        if (phone) { if (Math.hypot(event.clientX - d.x, event.clientY - d.y) < 8) p.onSelect([]); return; }
+        p.onSeek(snapped(timeAt(event.clientX))); if (!d.additive) p.onSelect([]); return;
+      }
       const top = Math.min(d.y, event.clientY), bottom = Math.max(d.y, event.clientY);
       const rows = [...content.current!.querySelectorAll<HTMLElement>(".studio-lane")].filter(el => {
         const b = el.getBoundingClientRect(); return b.bottom > top && b.top < bottom;
@@ -273,8 +295,12 @@ export function StudioTimeline(p: TimelineProps) {
     }
     if (d.sel && !d.moved) {
       if (d.additive) { p.onSelect(toggleSel(selection, d.sel)); return; }
+      if (phone && Math.hypot(event.clientX - d.x, event.clientY - d.y) >= 8) return; // it was a scroll, not a tap
       p.onSelect([d.sel]);
       const at = timeAt(event.clientX), where = span(story, d.sel);
+      // On a phone the playhead stays where it is (the timeline does not jump under the finger), unless a shot is tapped
+      // away from it: the shot settings follow the playhead, so the film then scrolls to the start of that shot.
+      if (phone) { if (where && d.sel.kind === "shot" && (time < where.start || time >= where.end)) p.onSeek(where.start); return; }
       if (where) p.onSeek(at >= where.start && at < where.end ? at : where.start);
     }
   }
@@ -289,72 +315,75 @@ export function StudioTimeline(p: TimelineProps) {
   const zoomSlider = Math.log(zoom) / Math.log(MAX_ZOOM) * 100;
   const selectedText = primary && lanes.flatMap(l => l.segments).find(s => selKey(s.sel) === selKey(primary))?.text;
   const keys = (label: string, key: string) => label + " (" + key + ")";
-  return <section className={"studio-timeline" + (tool === "razor" ? " is-razor" : "")} aria-label={tr("studio.timelineTracks")}>
-    <div className="studio-timeline-bar" role="toolbar" aria-label={tr("studio.tl.tools")}>
+  const scrolled = usePhoneScroll(scroller, phone, time, total, trackPx, p.onSeek);
+  const half = phone ? width / 2 : 0;
+  const quick: { id: QuickAdd; icon: IconName }[] = [{ id: "media", icon: "image" }, { id: "text", icon: "text" }, { id: "music", icon: "music" }, { id: "sound", icon: "wave" }];
+  return <section className={"studio-timeline" + (tool === "razor" ? " is-razor" : "") + (phone ? " is-phone-timeline" : "")} aria-label={tr("studio.timelineTracks")}>
+    {!phone && <div className="studio-timeline-bar" role="toolbar" aria-label={tr("studio.tl.tools")}>
+      {editable && p.onAdd && <div className="studio-tool-group studio-quick-add">
+        {quick.map(q => <button key={q.id} type="button" className="studio-add-btn" onClick={() => p.onAdd!(q.id)}
+          title={tr(`studio.add.${q.id}Hint`)}><Icon name="plus" size={15} /><span>{tr(`studio.add.${q.id}`)}</span></button>)}
+      </div>}
       {editable && <>
+        <span className="studio-tool-sep" aria-hidden="true" />
         <div className="studio-tool-group" role="radiogroup" aria-label={tr("studio.tl.toolMode")}>
           <button type="button" className="studio-tool" role="radio" aria-checked={tool === "select"} onClick={() => p.onTool("select")}
             aria-label={tr("studio.tl.selectTool")} title={keys(tr("studio.tl.selectTool"), "V")}><Icon name="cursor" size={18} /></button>
           <button type="button" className="studio-tool" role="radio" aria-checked={tool === "razor"} onClick={() => p.onTool("razor")}
             aria-label={tr("studio.tl.razorTool")} title={keys(tr("studio.tl.razorTool"), "C")}><Icon name="razor" size={18} /></button>
         </div>
-        <span className="studio-tool-sep" aria-hidden="true" />
-        <div className="studio-tool-group">
-          <button type="button" className="studio-tool" onClick={p.onUndo} disabled={!p.canUndo} aria-label={tr("studio.tl.undo")} title={keys(tr("studio.tl.undo"), "Ctrl+Z")}><Icon name="undo" size={18} /></button>
-          <button type="button" className="studio-tool" onClick={p.onRedo} disabled={!p.canRedo} aria-label={tr("studio.tl.redo")} title={keys(tr("studio.tl.redo"), "Ctrl+Shift+Z")}><Icon name="redo" size={18} /></button>
-        </div>
-        <span className="studio-tool-sep" aria-hidden="true" />
         <div className="studio-tool-group">
           <button type="button" className="studio-tool" onClick={() => p.onSplit()} disabled={!primary} aria-label={tr("studio.tl.split")} title={keys(tr("studio.tl.split"), "S")}><Icon name="scissors" size={18} /></button>
           <button type="button" className="studio-tool" onClick={p.onDelete} disabled={!selection.length} aria-label={tr("studio.tl.delete")} title={keys(tr("studio.tl.delete"), tr("studio.key.delete"))}><Icon name="trash" size={18} /></button>
-          <button type="button" className="studio-tool" aria-pressed={p.ripple} onClick={() => p.onRipple(!p.ripple)} aria-label={tr("studio.tl.ripple")} title={tr("studio.tl.rippleHint")}><Icon name="ripple" size={18} /></button>
         </div>
-        <span className="studio-tool-sep" aria-hidden="true" />
         <div className="studio-tool-group">
+          <button type="button" className="studio-tool" aria-pressed={p.ripple} onClick={() => p.onRipple(!p.ripple)} aria-label={tr("studio.tl.ripple")} title={tr("studio.tl.rippleHint")}><Icon name="ripple" size={18} /></button>
           <button type="button" className="studio-tool" aria-pressed={snapOn} onClick={() => p.onSnap(!snapOn)} aria-label={tr("studio.tl.snap")} title={keys(tr("studio.tl.snap"), "N")}><Icon name="magnet" size={18} /></button>
           <button type="button" className="studio-tool" onClick={p.onMarker} aria-label={tr("studio.tl.marker")} title={keys(tr("studio.tl.marker"), "M")}><Icon name="marker" size={18} /></button>
         </div>
       </>}
-      <span className="studio-timeline-clock" aria-live="off">{timecode(time)} <span>/ {timecode(total)}</span></span>
       <div className="studio-tool-group studio-zoom">
-        <button type="button" className="studio-tool" onClick={() => zoomTo(zoom / 1.5)} disabled={zoom <= MIN_ZOOM} aria-label={tr("studio.tl.zoomOut")} title={keys(tr("studio.tl.zoomOut"), "−")}><Icon name="zoomOut" size={18} /></button>
+        <button type="button" className="studio-tool" onClick={() => zoomTo(zoom / 1.5)} disabled={zoom <= MIN_ZOOM} aria-label={tr("studio.tl.zoomOut")} title={tr("studio.tl.zoomOut")}><Icon name="zoomOut" size={18} /></button>
         <input type="range" className="studio-zoom-range" min="0" max="100" step="1" value={Math.round(zoomSlider)} aria-label={tr("studio.tl.zoom")}
           aria-valuetext={Math.round(zoom * 100) + " %"} onChange={e => zoomTo(Math.pow(MAX_ZOOM, e.target.valueAsNumber / 100))} />
-        <button type="button" className="studio-tool" onClick={() => zoomTo(zoom * 1.5)} disabled={zoom >= MAX_ZOOM} aria-label={tr("studio.tl.zoomIn")} title={keys(tr("studio.tl.zoomIn"), "+")}><Icon name="zoomIn" size={18} /></button>
-        <button type="button" className="studio-tool" onClick={() => zoomTo(1)} disabled={zoom === 1} aria-label={tr("studio.tl.fit")} title={keys(tr("studio.tl.fit"), "Shift+Z")}><Icon name="fit" size={18} /></button>
+        <button type="button" className="studio-tool" onClick={() => zoomTo(zoom * 1.5)} disabled={zoom >= MAX_ZOOM} aria-label={tr("studio.tl.zoomIn")} title={tr("studio.tl.zoomIn")}><Icon name="zoomIn" size={18} /></button>
+        <button type="button" className="studio-tool" onClick={() => zoomTo(1)} disabled={zoom === 1} aria-label={tr("studio.tl.fit")} title={tr("studio.tl.fit")}><Icon name="fit" size={18} /></button>
       </div>
-    </div>
-    <div className="studio-timeline-scroll" ref={scroller}>
-      <div className="studio-timeline-grid">
+    </div>}
+    <div className="studio-timeline-body">
+    <div className="studio-timeline-scroll" ref={scroller} onScroll={phone ? scrolled : undefined}>
+      <div className="studio-timeline-grid" style={phone ? { gridTemplateColumns: `auto ${half}px ${trackPx}px ${half}px` } : undefined}>
         <div className="studio-lane-labels" ref={heads}>
           <span className="studio-ruler-label" />
           {lanes.map(lane => {
             const lockedLane = locked.includes(lane.key);
-            return <div key={lane.key} className={"studio-lane-label studio-tone-" + lane.tone + (lockedLane ? " is-locked" : "")}>
-              <span className="studio-lane-name" title={lane.label}>{lane.label}</span>
-              {editable && <span className="studio-track-btns">
+            return <div key={lane.key} className={"studio-lane-label studio-tone-" + lane.tone + (lockedLane ? " is-locked" : "")} title={lane.label}>
+              <Icon name={lane.icon} size={phone ? 18 : 15} />
+              <span className="studio-lane-name">{lane.label}</span>
+              {editable && !phone && <span className="studio-track-btns">
                 {lane.toggle && <button type="button" className="studio-track-btn" aria-pressed={!lane.toggle.on} disabled={lockedLane}
                   aria-label={tr(lane.toggle.kind === "eye" ? "studio.tl.hideTrack" : "studio.tl.muteTrack", { name: lane.label })}
                   title={tr(lane.toggle.kind === "eye" ? "studio.tl.hideTrackShort" : "studio.tl.muteTrackShort")}
                   onClick={() => p.onToggleTrack(lane.key, lane.toggle!.id)}>
                   <Icon name={lane.toggle.kind === "eye" ? (lane.toggle.on ? "eye" : "eyeOff") : (lane.toggle.on ? "volume" : "volumeOff")} size={15} />
                 </button>}
-                <button type="button" className="studio-track-btn" aria-pressed={lockedLane}
+                <button type="button" className="studio-track-btn studio-track-lock" aria-pressed={lockedLane}
                   aria-label={tr("studio.tl.lockTrack", { name: lane.label })} title={tr("studio.tl.lockTrackShort")}
                   onClick={() => p.onLock(lane.key)}><Icon name={lockedLane ? "lock" : "unlock"} size={15} /></button>
               </span>}
             </div>;
           })}
         </div>
+        {phone && <span className="studio-phone-pad" aria-hidden="true" />}
         <div className="studio-timeline-content" ref={content} style={{ width: trackPx + "px" }}
           onPointerDown={down} onPointerMove={move} onPointerUp={e => up(e)} onPointerCancel={e => up(e, true)}
           onPointerLeave={() => setGuide(null)}
           onDragOver={e => { if (editable && e.dataTransfer.types.includes(MEDIA_TYPE)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } }}
           onDrop={drop}>
           <div className="studio-ruler">
-            {ruler.map(s => <span key={s} className="studio-tick" style={{ left: percent(s) }}>{timecode(s, step < 1, true)}</span>)}
+            {ruler.map(s => <span key={s} className="studio-tick" style={{ left: percent(s) }}>{clock(s, step < 1)}</span>)}
             {beats.map(b => <i key={b} className="studio-beat" style={{ left: percent(b) }} />)}
-            {(story.markers ?? []).map(m => <i key={"m" + m} className="studio-marker" style={{ left: percent(m) }} title={tr("studio.tl.markerAt", { time: timecode(m) })} />)}
+            {(story.markers ?? []).map(m => <i key={"m" + m} className="studio-marker" style={{ left: percent(m) }} title={tr("studio.tl.markerAt", { time: clock(m, true) })} />)}
           </div>
           {lanes.map(lane => <div key={lane.key} className={"studio-lane studio-tone-" + lane.tone + (locked.includes(lane.key) ? " is-locked" : "")}
             role="group" aria-label={lane.label} data-scrub="1" data-lane={lane.key} data-tone={lane.tone}
@@ -366,7 +395,7 @@ export function StudioTimeline(p: TimelineProps) {
                 data-seg={JSON.stringify(seg.sel)} data-drag={seg.drag ? "1" : "0"}
                 style={{ left: percent(seg.start), width: percent(seg.end - seg.start), ...(seg.thumb ? { "--thumb": `url("${seg.thumb}")` } : {}) } as CSSProperties}>
                 <button type="button" className="studio-seg-body" aria-pressed={chosen}
-                  aria-label={seg.text + " · " + timecode(seg.start) + " – " + timecode(seg.end)}
+                  aria-label={seg.text + " · " + clock(seg.start, true) + " – " + clock(seg.end, true)} title={timecode(seg.start) + " – " + timecode(seg.end)}
                   onKeyDown={event => {
                     if (event.key !== "Enter" && event.key !== " ") return;
                     event.preventDefault(); event.stopPropagation();
@@ -384,19 +413,22 @@ export function StudioTimeline(p: TimelineProps) {
               </div>;
             })}
           </div>)}
-          {!lanes.some(l => l.tone === "audio") && editable && <div className="studio-lane studio-lane-drop studio-tone-audio" data-scrub="1" data-lane="" data-tone="audio">
+          {!lanes.some(l => l.tone === "audio") && editable && !phone && <div className="studio-lane studio-lane-drop studio-tone-audio" data-scrub="1" data-lane="" data-tone="audio">
             <span>{tr("studio.tl.dropSound")}</span>
           </div>}
           {box && <div className="studio-box" style={{ left: box.x, top: box.y, width: box.w, height: box.h }} aria-hidden="true" />}
           {guide !== null && tool === "razor" && <div className="studio-razor-guide" aria-hidden="true" style={{ left: percent(guide) }} />}
-          <div className="studio-playhead" aria-hidden="true" style={{ left: percent(Math.min(time, total)) }} />
+          {!phone && <div className="studio-playhead" aria-hidden="true" style={{ left: percent(Math.min(time, total)) }} />}
         </div>
+        {phone && <span className="studio-phone-pad" aria-hidden="true" />}
       </div>
     </div>
-    <p className="studio-timeline-foot">
+    {phone && <div className="studio-playhead studio-playhead-fixed" aria-hidden="true"
+      style={{ left: labelW + half + "px" }} />}
+    </div>
+    {!phone && selection.length > 0 && <p className="studio-timeline-foot" role="status">
       {selection.length > 1 ? <span className="studio-timeline-sel">{tr("studio.tl.selectedMany", { count: selection.length })}</span>
         : selectedText ? <span className="studio-timeline-sel">{tr("studio.tl.selected", { name: selectedText })}</span> : null}
-      <span className="studio-timeline-keys">{tr("studio.tl.keys")}</span>
-    </p>
+    </p>}
   </section>;
 }

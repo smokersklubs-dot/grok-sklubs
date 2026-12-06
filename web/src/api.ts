@@ -80,6 +80,11 @@ export function api<T = unknown>(method: string, path: string, body?: unknown, s
   });
 }
 
+/** A JSON request that may outlive the page (fetch keepalive, for a save while leaving it): keep the body under 64 KB. */
+export function apiKeepalive<T = unknown>(method: string, path: string, body: unknown): Promise<T> {
+  return request<T>(path, { method, keepalive: true, headers: { "Content-Type": "application/json", "X-Time-Zone": browserZone() }, body: JSON.stringify(body) });
+}
+
 /** POST one file as multipart form data (field `file`). The browser sets the multipart boundary itself. */
 export async function apiUpload<T = unknown>(path: string, file: File, progress?: (percent: number) => void, signal?: AbortSignal): Promise<T> {
   if (/^\/bots\/[^/]+\/uploads$/.test(path)) {

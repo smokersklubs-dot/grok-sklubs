@@ -6,14 +6,32 @@ import { videoFrame } from "../lib/studioMediaPeaks";
 import type { FileEntry } from "../types";
 import { MEDIA_TYPE } from "./StudioTimeline";
 import { Icon } from "./Icon";
+import { sourceSeconds } from "./StudioClips";
+import { clock } from "../lib/studioClock";
 
 export type MediaKind = "image" | "video" | "sound";
 export const kindOf = (path: string): MediaKind | null =>
   /\.(png|jpe?g|webp|gif)$/i.test(path) ? "image" : /\.(mp4|webm|mov)$/i.test(path) ? "video" : /\.(mp3|wav|m4a|aac|ogg|flac|opus)$/i.test(path) ? "sound" : null;
 const nameOf = (path: string) => path.split("/").pop() || path;
+/** The name people gave the file, without its extension (« plage », not « plage.jpg »). */
+const titleOf = (path: string) => nameOf(path).replace(/\.[a-z0-9]{2,4}$/i, "") || nameOf(path);
+/** Lengths of the videos and sounds already read, for the whole page (reading one costs a small request). */
+const lengths = new Map<string, Promise<number | null>>();
+function useLength(bot: string, path: string, kind: MediaKind) {
+  const [seconds, setSeconds] = useState<number | null>(null);
+  useEffect(() => {
+    if (kind === "image") return;
+    let active = true;
+    const key = bot + "\n" + path;
+    if (!lengths.has(key)) lengths.set(key, sourceSeconds(bot, path).catch(() => null));
+    void lengths.get(key)!.then(n => { if (active) setSeconds(n); });
+    return () => { active = false; };
+  }, [bot, path, kind]);
+  return seconds;
+}
 type Filter = "all" | MediaKind;
 
-function Thumb({ bot, path, kind }: { bot: string; path: string; kind: MediaKind }) {
+function Thumb({ bot, path, kind, seconds }: { bot: string; path: string; kind: MediaKind; seconds: number | null }) {
   const [src, setSrc] = useState(kind === "image" ? mediaUrl(bot, path) : "");
   useEffect(() => {
     if (kind !== "video") return;
@@ -21,11 +39,30 @@ function Thumb({ bot, path, kind }: { bot: string; path: string; kind: MediaKind
     void videoFrame(bot, path, 0.5).then(s => { if (active && s) setSrc(s); });
     return () => { active = false; };
   }, [bot, path, kind]);
-  if (kind === "sound") return <span className="studio-bin-thumb is-sound" aria-hidden="true"><Icon name="wave" size={22} /></span>;
+  const length = seconds !== null && seconds > 0 && <i className="studio-bin-length">{clock(seconds)}</i>;
+  if (kind === "sound") return <span className="studio-bin-thumb is-sound" aria-hidden="true"><Icon name="wave" size={22} />{length}</span>;
   return <span className="studio-bin-thumb" aria-hidden="true">
     {src ? <img src={src} alt="" loading="lazy" draggable={false} /> : <Icon name={kind === "video" ? "play" : "image"} size={20} />}
     {kind === "video" && <i className="studio-bin-badge"><Icon name="play" size={10} /></i>}
+    {length}
   </span>;
+}
+
+function Item({ bot, path, kind, used, editable, busy, onAdd, onDrag }: {
+  bot: string; path: string; kind: MediaKind; used: boolean; editable: boolean; busy: boolean;
+  onAdd: () => void; onDrag: (event: DragEvent<HTMLElement>) => void;
+}) {
+  const seconds = useLength(bot, path, kind);
+  const title = titleOf(path);
+  return <li className={"studio-bin-item" + (used ? " is-used" : "")} draggable={editable}
+    onDragStart={onDrag} title={[title, seconds ? clock(seconds) : "", editable ? tr("studio.bin.dragHint") : ""].filter(Boolean).join(" · ")}>
+    <Thumb bot={bot} path={path} kind={kind} seconds={seconds} />
+    {used && <span className="studio-bin-used" title={tr("studio.bin.used")}><Icon name="check" size={11} /><span className="sr-only">{tr("studio.bin.used")}</span></span>}
+    <span className="studio-bin-name">{title}</span>
+    {editable && <button type="button" className="studio-bin-add" disabled={busy}
+      aria-label={tr("studio.bin.add", { name: title })} title={tr(kind === "sound" ? "studio.bin.addSound" : "studio.bin.addShot")}
+      onClick={onAdd}><Icon name="plus" size={16} /></button>}
+  </li>;
 }
 
 /**
@@ -51,7 +88,7 @@ export function StudioMediaBin({ bot, story, editable, busy, imported, onImport,
   const shown = items.filter(p => filter === "all" || kindOf(p) === filter);
   const start = (event: DragEvent<HTMLElement>, path: string) => {
     event.dataTransfer.setData(MEDIA_TYPE, path);
-    event.dataTransfer.setData("text/plain", nameOf(path));
+    event.dataTransfer.setData("text/plain", titleOf(path));
     event.dataTransfer.effectAllowed = "copy";
   };
   const filters: Filter[] = ["all", "video", "image", "sound"];
@@ -69,18 +106,8 @@ export function StudioMediaBin({ bot, story, editable, busy, imported, onImport,
     </div>
     {shown.length === 0 ? <p className="studio-bin-empty">{tr(items.length ? "studio.bin.noneOfKind" : "studio.bin.empty")}</p> :
       <ul className="studio-bin-grid">
-        {shown.map(path => {
-          const kind = kindOf(path)!;
-          return <li key={path} className={"studio-bin-item" + (used.has(path) ? " is-used" : "")} draggable={editable}
-            onDragStart={e => start(e, path)} title={editable ? tr("studio.bin.dragHint") : nameOf(path)}>
-            <Thumb bot={bot} path={path} kind={kind} />
-            <span className="studio-bin-name">{nameOf(path)}</span>
-            {used.has(path) && <span className="studio-bin-used">{tr("studio.bin.used")}</span>}
-            {editable && <button type="button" className="studio-bin-add" disabled={busy}
-              aria-label={tr("studio.bin.add", { name: nameOf(path) })} title={tr(kind === "sound" ? "studio.bin.addSound" : "studio.bin.addShot")}
-              onClick={() => onAdd(path)}><Icon name="plus" size={16} /></button>}
-          </li>;
-        })}
+        {shown.map(path => <Item key={path} bot={bot} path={path} kind={kindOf(path)!} used={used.has(path)} editable={editable} busy={busy}
+          onAdd={() => onAdd(path)} onDrag={e => start(e, path)} />)}
       </ul>}
   </section>;
 }

@@ -106,6 +106,16 @@ const PATHS = {
   safeArea: <><rect x="3.5" y="5" width="17" height="14" rx="2" /><rect x="7" y="8" width="10" height="8" rx="1" strokeDasharray="2 2" /></>,
   keyframe: <path d="M12 4.5l7.5 7.5-7.5 7.5L4.5 12z" />,
   layers: <><path d="M12 4.5l8 4-8 4-8-4z" /><path d="M4 12.5l8 4 8-4M4 16.5l8 4 8-4" /></>,
+  music: <><path d="M9.5 17.5V6l9-2v11.5" /><circle cx="7" cy="17.5" r="2.5" /><circle cx="16" cy="15.5" r="2.5" /></>,
+  text: <path d="M5.5 6.5V5h13v1.5M12 5v14M9 19h6" />,
+  captions: <><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="M10.5 10.2a2.2 2.2 0 100 3.6M16.5 10.2a2.2 2.2 0 100 3.6" /></>,
+  back5: <><path d="M4.5 12a7.5 7.5 0 107.5-7.5H8.5" /><path d="M10.5 2l-2.5 2.5L10.5 7" /><path d="M13.5 9.5h-2.6l-.4 2.6c.4-.3.9-.4 1.4-.4a1.6 1.6 0 010 3.3c-.6 0-1.1-.2-1.5-.6" /></>,
+  forward5: <><path d="M19.5 12A7.5 7.5 0 1112 4.5h3.5" /><path d="M13.5 2l2.5 2.5L13.5 7" /><path d="M13.5 9.5h-2.6l-.4 2.6c.4-.3.9-.4 1.4-.4a1.6 1.6 0 010 3.3c-.6 0-1.1-.2-1.5-.6" /></>,
+  aspect: <><rect x="7" y="3.5" width="10" height="17" rx="2" /><path d="M3.5 9v6M20.5 9v6" /></>,
+  sparkle: <path d="M12 3.5l1.8 5 5 1.8-5 1.8-1.8 5-1.8-5-5-1.8 5-1.8zM18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" />,
+  help: <><circle cx="12" cy="12" r="8.5" /><path d="M9.7 9.5a2.4 2.4 0 014.6.9c0 1.6-2.3 2-2.3 3.4" /><path d="M12 16.8h.01" strokeWidth="2.6" /></>,
+  bookmark: <path d="M7 4.5h10v15l-5-3.5-5 3.5z" />,
+  film: <><rect x="3.5" y="5.5" width="17" height="13" rx="2" /><path d="M7.5 5.5v13M16.5 5.5v13M3.5 9.5h4M3.5 14.5h4M16.5 9.5h4M16.5 14.5h4" /></>,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;

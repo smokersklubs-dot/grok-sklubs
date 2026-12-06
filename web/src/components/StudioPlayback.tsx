@@ -4,10 +4,9 @@ import { useStore } from "../store";
 import { drawFrame, duration, visualSources, visualTimes, mediaUrl, type Story, type Visual } from "../lib/studioStory";
 import { timelineAudio } from "../lib/studioAudio";
 import { ErrorNote } from "./ui";
-import { Icon } from "./Icon";
 import { timelineMarkup, timelineStyle } from "../../../server/src/studiomotion";
 
-import { FPS, timecode } from "../lib/studioTimecode";
+import { StudioTransport } from "./StudioTransport";
 
 /** What the editor's keyboard shortcuts can do with the preview. */
 export interface PlayerControl { toggle: () => void; stop: () => void }
@@ -279,66 +278,15 @@ export function StudioPlayback({
         {!ready && !error && <div className="studio-stage-wait" role="status">{tr("common.loading")}</div>}
       </div>
       </div>
-      <div className="studio-transport">
-        <div className="studio-transport-keys">
-          <button type="button" className="studio-player-key" aria-label={tr("studio.view.start")} title={tr("studio.view.start") + " (Home)"}
-            disabled={mode === "export"} onClick={() => { stop.current(); onTime(0); }}><Icon name="skipStart" size={18} /></button>
-          <button type="button" className="studio-player-key" aria-label={tr("studio.view.frameBack")} title={tr("studio.view.frameBack") + " (←)"}
-            disabled={mode === "export"} onClick={() => { stop.current(); onTime(Math.max(0, (Math.round(time * FPS) - 1) / FPS)); }}><Icon name="frameBack" size={18} /></button>
-          <button
-            type="button"
-            className="studio-player-key studio-player-play"
-            aria-label={mode === "play" ? tr("goal.pause") : tr("studio.play")}
-            title={(mode === "play" ? tr("goal.pause") : tr("studio.play")) + " (" + tr("studio.key.space") + ")"}
-            disabled={!ready || mode === "export"}
-            onClick={() => (mode ? stop.current() : void start(false))}
-          >
-            <Icon name={mode === "play" ? "pause" : "play"} size={19} />
-          </button>
-          <button type="button" className="studio-player-key" aria-label={tr("studio.view.frameForward")} title={tr("studio.view.frameForward") + " (→)"}
-            disabled={mode === "export"} onClick={() => { stop.current(); onTime(Math.min(total, (Math.round(time * FPS) + 1) / FPS)); }}><Icon name="frameForward" size={18} /></button>
-          <button type="button" className="studio-player-key" aria-label={tr("studio.view.end")} title={tr("studio.view.end") + " (End)"}
-            disabled={mode === "export"} onClick={() => { stop.current(); onTime(total); }}><Icon name="skipEnd" size={18} /></button>
-        </div>
-        <output className="studio-timecode" aria-label={tr("studio.playhead")}>
-          {timecode(time)} <span>/ {timecode(total)}</span>
-        </output>
-        <input
-          type="range"
-          min="0"
-          max={total}
-          step="any"
-          value={Math.min(time, total)}
-          aria-label={tr("studio.playhead")}
-          aria-valuetext={timecode(time)}
-          onChange={(e) => {
-            stop.current();
-            onTime(+e.target.value);
-          }}
-          onKeyDown={(e) => {
-            // Free dragging, but the arrows move by one frame (one second with Shift), like the editor's own keys.
-            const d = e.key === "ArrowRight" || e.key === "ArrowUp" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowDown" ? -1 : 0;
-            if (!d) return;
-            e.preventDefault();
-            e.stopPropagation();
-            stop.current();
-            onTime(Math.max(0, Math.min(total, (Math.round(time * FPS) + d * (e.shiftKey ? FPS : 1)) / FPS)));
-          }}
-          disabled={mode === "export"}
-        />
-        <div className="studio-transport-keys">
-          <button type="button" className="studio-player-key" aria-pressed={loop} aria-label={tr("studio.view.loop")} title={tr("studio.view.loop")}
-            onClick={() => { setLoop(!loop); keep("studio.loop", !loop); }}><Icon name="loop" size={18} /></button>
-          <button type="button" className="studio-player-key" aria-pressed={guides} aria-label={tr("studio.view.guides")} title={tr("studio.view.guidesHint")}
-            onClick={() => { setGuides(!guides); keep("studio.guides", !guides); }}><Icon name="safeArea" size={18} /></button>
-          {document.fullscreenEnabled && <button type="button" className="studio-player-key"
-            aria-label={tr(full ? "frame.exitFullscreen" : "frame.fullscreen")}
-            title={tr(full ? "frame.exitFullscreen" : "frame.fullscreen")}
-            onClick={() => void toggleFullscreen()}>
-            <Icon name={full ? "fullscreenExit" : "fullscreen"} size={19} />
-          </button>}
-        </div>
-        {browserExport && !motion && <button
+      <StudioTransport time={time} total={total} playing={mode === "play"} ready={ready} locked={mode === "export"}
+        loop={loop} guides={guides} fullscreen={document.fullscreenEnabled} full={full}
+        onToggle={() => (mode ? stop.current() : void start(false))}
+        onSeek={(seconds) => { stop.current(); onTime(seconds); }}
+        onLoop={() => { setLoop(!loop); keep("studio.loop", !loop); }}
+        onGuides={() => { setGuides(!guides); keep("studio.guides", !guides); }}
+        onFullscreen={() => void toggleFullscreen()} />
+      {browserExport && !motion && <div className="studio-browser-export">
+        <button
           className="btn btn-primary btn-small"
           disabled={!ready || mode === "play"}
           onClick={() => (mode === "export" ? stop.current() : void start(true))}
@@ -346,8 +294,7 @@ export function StudioPlayback({
           {mode === "export"
             ? tr("studio.cancelExport")
             : tr("studio.exportVideo")}
-        </button>}
-      </div>
+        </button></div>}
       <ErrorNote>{error}</ErrorNote>
     </div>
   );

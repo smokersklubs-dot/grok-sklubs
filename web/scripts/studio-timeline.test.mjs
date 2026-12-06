@@ -147,7 +147,8 @@ test("in the editor, S splits the selected shot, Ctrl+Z / Ctrl+Shift+Z undo and 
   const shots = page.locator('.studio-lane[aria-label="Vidéo"] [data-seg]');
   await shots.first().waitFor({ timeout: 30_000 });
   assert.equal(await shots.count(), 5);
-  const clock = page.locator(".studio-timeline-clock strong, .studio-timeline-clock").first();
+  // The friendly time is shown once, under the preview; the frame-accurate timecode is its tooltip.
+  const exact = () => page.locator(".studio-timecode").getAttribute("title");
   // Seek to 1.5 s with the playhead slider, select the first shot, split it with S.
   await page.locator(".studio-transport input[type=range]").fill("1.5");
   await shots.first().click();
@@ -160,10 +161,11 @@ test("in the editor, S splits the selected shot, Ctrl+Z / Ctrl+Shift+Z undo and 
   await page.waitForFunction(() => document.querySelectorAll('.studio-lane[aria-label="Vidéo"] [data-seg]').length === 6);
   await page.keyboard.press("Control+z");
   // The right arrow steps one frame (1/25 s).
-  const before = await clock.textContent();
+  const before = await exact();
   await page.keyboard.press("ArrowRight"); await page.keyboard.press("ArrowRight"); await page.keyboard.press("ArrowRight");
-  await page.waitForFunction(b => document.querySelector(".studio-timeline-clock")?.textContent !== b, before);
-  assert.match(await clock.textContent(), /00:00:01:(15|16)/);
+  await page.waitForFunction(b => document.querySelector(".studio-timecode")?.getAttribute("title") !== b, before);
+  assert.match(await exact(), /^00:00:01:(15|16) \//);
+  assert.match(await page.locator(".studio-timecode b").textContent(), /^0:01\.[56]$/, "paused between two seconds: tenths");
   // The delete button removes the selected subtitle; undo brings it back.
   const captions = page.locator('.studio-lane[aria-label="Sous-titres"] [data-seg]');
   assert.equal(await captions.count(), 3);
@@ -173,18 +175,20 @@ test("in the editor, S splits the selected shot, Ctrl+Z / Ctrl+Shift+Z undo and 
   await page.getByRole("button", { name: "Annuler", exact: true }).first().click();
   await page.waitForFunction(() => document.querySelectorAll('.studio-lane[aria-label="Sous-titres"] [data-seg]').length === 3);
   await ctx.close();
-  // On a phone, every timeline control is at least 44 px and a tap selects a shot (and opens its settings).
+  // On a phone, every control is at least 44 px; a tap selects a shot, and its bottom bar opens its settings.
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const mobile = await phone.newPage();
   mobile.on("pageerror", e => errors.push(e.message));
   await mobile.goto(`${base}?dev=gallery&embed=1&section=studio&lang=fr`);
   const tiles = mobile.locator('.studio-lane[aria-label="Vidéo"] [data-seg]');
   await tiles.first().waitFor({ timeout: 30_000 });
-  const small = await mobile.evaluate(() => [...document.querySelectorAll(".studio-tool, .studio-player-key, .studio-tabs button")]
+  const small = await mobile.evaluate(() => [...document.querySelectorAll(".studio-tool, .studio-player-key, .studio-tabs button, .studio-phone-bar button")]
     .map(b => b.getBoundingClientRect()).filter(r => r.width && (r.width < 44 || r.height < 44)).length);
   assert.equal(small, 0, "touch targets under 44 px");
-  await tiles.nth(2).tap();
-  await mobile.waitForFunction(() => /Plan 3/.test(document.querySelector(".studio-inspector")?.textContent ?? ""));
+  await tiles.nth(2).locator(".studio-seg-body").tap();
+  await mobile.locator('.studio-lane[aria-label="Vidéo"] .studio-seg.is-selected').waitFor();
+  await mobile.locator('.studio-phone-bar [data-action="animation"]').tap();
+  await mobile.waitForFunction(() => /Plan 3/.test(document.querySelector(".studio-sheet")?.textContent ?? ""));
   await phone.close();
   assert.deepEqual(errors, []);
 });

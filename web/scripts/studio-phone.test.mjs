@@ -1,0 +1,154 @@
+// The video editor on a phone and its autosave, in a real browser (dev gallery, section=studio, GalleryStudio.tsx):
+// the preview leaves room for the tracks, the film scrolls under a fixed playhead, a tap selects a clip and the bottom
+// bar then offers big labelled actions (cut, duplicate, delete…); with nothing selected it offers what to add.
+// Every edit is saved by itself as a draft, without a « Save » button.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { mustRun } from "./require-env.mjs";
+
+let playwright;
+try { playwright = await import("playwright"); } catch { /* optional outside CI */ }
+
+async function open(t, options) {
+  const { createServer } = await import("vite");
+  const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+  const server = await createServer({ root, logLevel: "error", server: { port: 0, strictPort: false } });
+  await server.listen();
+  const browser = await playwright.chromium.launch({ executablePath: process.env.SKLUBOT_CHROMIUM_EXECUTABLE });
+  t.after(async () => { await browser.close(); await server.close(); });
+  const base = server.resolvedUrls?.local?.[0] ?? `http://localhost:${server.config.server.port}/`;
+  const ctx = await browser.newContext(options);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  await page.goto(`${base}?dev=gallery&embed=1&section=studio&lang=fr`);
+  await page.locator(".studio-timeline-content [data-seg]").first().waitFor({ timeout: 30_000 });
+  return { page, errors };
+}
+const skip = mustRun("SKLUBOT_REQUIRE_BROWSER", !playwright && "Playwright is not installed");
+
+test("phone: tracks visible under the preview, centre playhead, contextual bottom bar", { skip, timeout: 120_000 }, async (t) => {
+  const { page, errors } = await open(t, { ...playwright.devices["iPhone 13"] });
+  await page.locator(".studio-room.is-phone").waitFor();
+  const vh = await page.evaluate(() => innerHeight);
+  // The preview takes about 40 % of the height; the video, text and sound tracks are on screen below it.
+  const viewer = await page.locator(".studio-viewer").boundingBox();
+  assert.ok(viewer.height > vh * 0.3 && viewer.height < vh * 0.5, `preview ${viewer.height}px of ${vh}px`);
+  const bar = await page.locator(".studio-phone-bar").boundingBox();
+  for (const name of ["Vidéo", "Texte", "Sous-titres", "Son"]) {
+    const lane = await page.locator(`.studio-lane[aria-label="${name}"]`).boundingBox();
+    assert.ok(lane && lane.y > viewer.y + viewer.height - 1 && lane.y + lane.height <= bar.y + 1, `${name} track visible`);
+  }
+  assert.equal(await page.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight + 1), true, "the editor fits the screen");
+  // No pro tool modes on a phone; undo and redo stay in the top bar.
+  assert.equal(await page.locator(".studio-timeline-bar").count(), 0);
+  await page.locator(".studio-topbar").getByRole("button", { name: "Annuler" }).waitFor();
+  // Nothing selected: the bar offers what to add, with big labelled buttons.
+  const actions = () => page.locator(".studio-phone-bar [data-action]").evaluateAll(list => list.map(b => b.dataset.action));
+  assert.deepEqual(await actions(), ["media", "text", "music", "sound", "captions", "format"]);
+  for (const size of await page.locator(".studio-phone-bar button").evaluateAll(list => list.map(b => b.getBoundingClientRect())))
+    assert.ok(size.width >= 44 && size.height >= 44, "touch target at least 44 px");
+  // Scrolling the tracks moves the playhead (it stays in the middle): 1.5 s into the first shot.
+  const code = () => page.locator(".studio-timecode b").textContent();
+  assert.equal(await code(), "0:00");
+  await page.locator(".studio-timeline-scroll").evaluate(el => {
+    const track = el.querySelector(".studio-timeline-content").getBoundingClientRect().width;
+    el.scrollLeft = track * 1.5 / 13;
+  });
+  await page.waitForFunction(() => /^0:01/.test(document.querySelector(".studio-timecode b")?.textContent ?? ""));
+  // A tap on the first shot selects it: cut, edit the text, animation, duplicate, delete, and « ✓ » to finish.
+  const shots = page.locator('.studio-lane[aria-label="Vidéo"] [data-seg]');
+  const before = await shots.count();
+  const first = await shots.first().boundingBox();
+  await page.touchscreen.tap(first.x + first.width - 8, first.y + first.height / 2);
+  await page.locator(".studio-phone-bar.is-context").waitFor();
+  assert.deepEqual(await actions(), ["split", "edit-text", "animation", "duplicate", "delete"]);
+  assert.match(await code(), /^0:01/, "selecting does not move the playhead");
+  await page.locator('[data-action="split"]').tap();
+  await page.waitForFunction(n => document.querySelectorAll('.studio-lane[aria-label="Vidéo"] [data-seg]').length === n + 1, before);
+  await page.locator('[data-action="duplicate"]').tap();
+  await page.waitForFunction(n => document.querySelectorAll('.studio-lane[aria-label="Vidéo"] [data-seg]').length === n + 2, before);
+  await page.locator('[data-action="delete"]').tap();
+  await page.waitForFunction(n => document.querySelectorAll('.studio-lane[aria-label="Vidéo"] [data-seg]').length === n + 1, before);
+  // Undo from the top bar.
+  await page.locator(".studio-topbar").getByRole("button", { name: "Annuler" }).tap();
+  await page.waitForFunction(n => document.querySelectorAll('.studio-lane[aria-label="Vidéo"] [data-seg]').length === n + 2, before);
+  // « Modifier le texte » opens the shot's panel over the timeline; closing it comes back.
+  await shots.first().locator(".studio-seg-body").tap();
+  await page.locator('[data-action="edit-text"]').tap();
+  await page.getByRole("dialog", { name: "Plan" }).waitFor();
+  await page.getByRole("button", { name: "Fermer le panneau" }).tap();
+  await page.locator(".studio-sheet").waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "Terminer" }).tap();
+  await page.waitForFunction(() => !document.querySelector(".studio-phone-bar.is-context"));
+  // A shot tapped away from the playhead brings its start under it (its settings follow the playhead).
+  // Scroll so the playhead (centre of the screen) sits 60 px before the next shot, then tap that shot.
+  const next = page.locator('.studio-lane[aria-label="Vidéo"] [data-seg] .studio-seg-body').nth(3);
+  const centre = await page.locator(".studio-playhead-fixed").evaluate(el => el.getBoundingClientRect().x);
+  const nextX = await next.evaluate(el => el.getBoundingClientRect().x);
+  await page.locator(".studio-timeline-scroll").evaluate((el, dx) => { el.scrollLeft += dx; }, nextX - centre - 60);
+  const before3 = await code();
+  const box = await next.boundingBox();
+  assert.ok(box.x > centre && box.x + 20 < 390, "the next shot is on screen, after the playhead");
+  await page.touchscreen.tap(box.x + 20, box.y + box.height / 2);
+  await page.waitForFunction(was => document.querySelector(".studio-timecode b")?.textContent !== was, before3);
+  assert.equal(await page.locator('.studio-lane[aria-label="Vidéo"] .studio-seg.is-selected').count(), 1);
+  await page.getByRole("button", { name: "Terminer" }).tap();
+  // « + Texte » adds a text at the playhead and opens the texts panel.
+  const cues = () => page.locator('.studio-lane[aria-label="Sous-titres"] [data-seg]').count();
+  const n = await cues();
+  await page.locator('[data-action="text"]').tap();
+  await page.getByRole("dialog", { name: "Textes" }).waitFor();
+  assert.equal(await cues(), n + 1);
+  // Everything above was saved by itself, as drafts, and the status says so.
+  await page.waitForFunction(() => document.querySelector(".studio-save-state")?.classList.contains("is-saved"));
+  const saves = await page.evaluate(() => window.__studioSaves);
+  assert.ok(saves.length >= 1 && saves.every(s => s.draft === true), "autosaved drafts");
+  assert.ok(saves.at(-1).story.captions.some(c => c.text === "Ton texte"), "the last draft holds the new text");
+  assert.deepEqual(errors, []);
+});
+
+test("desktop: friendly time shown once, slim transport, shortcuts help, autosave without a save button", { skip, timeout: 120_000 }, async (t) => {
+  const { page, errors } = await open(t, { viewport: { width: 1440, height: 900 } });
+  // The time reads like a phone video app, once (the timeline has no second clock), with the exact timecode on hover.
+  assert.equal(await page.locator(".studio-timecode").count(), 1);
+  assert.equal((await page.locator(".studio-timecode").textContent()).trim(), "0:00 / 0:13");
+  assert.equal(await page.locator(".studio-timecode").getAttribute("title"), "00:00:00:00 / 00:00:13:00");
+  // Play, 5 s back and forward, full screen; loop, guides and frame steps are in the « ⋯ » menu.
+  assert.equal(await page.locator(".studio-transport .studio-player-key").count(), 4);
+  await page.getByRole("button", { name: "Avancer de 5 secondes" }).click();
+  assert.equal((await page.locator(".studio-timecode b").textContent()), "0:05");
+  await page.getByRole("button", { name: "Options de lecture" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Lire en boucle" }).waitFor();
+  await page.keyboard.press("Escape");
+  // No shortcut text strip; « ? » opens the shortcuts.
+  assert.equal(await page.locator(".studio-timeline-keys").count(), 0);
+  await page.keyboard.press("?");
+  await page.getByRole("dialog", { name: "Raccourcis clavier" }).waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog", { name: "Raccourcis clavier" }).waitFor({ state: "detached" });
+  // No grey « Enregistrer »: an edit is written by itself, then « Enregistré ».
+  assert.equal(await page.getByRole("button", { name: "Enregistrer", exact: true }).count(), 0);
+  await page.locator(".studio-topbar-title").click();
+  await page.locator(".studio-title-input").fill("Vacances");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__studioSaves?.some(s => s.story.title === "Vacances" && s.draft === true));
+  await page.waitForFunction(() => document.querySelector(".studio-save-state")?.textContent?.includes("Enregistré"));
+  // « + Texte » in the timeline bar adds a text at the playhead.
+  const cues = await page.locator('.studio-lane[aria-label="Sous-titres"] [data-seg]').count();
+  await page.locator(".studio-quick-add").getByRole("button", { name: "Texte" }).click();
+  await page.waitForFunction(n => document.querySelectorAll('.studio-lane[aria-label="Sous-titres"] [data-seg]').length === n + 1, cues);
+  // A named version from the « ⋯ » menu is sent as such (not a draft).
+  await page.getByRole("button", { name: "Plus d’options" }).click();
+  await page.getByRole("menuitem", { name: "Créer une version" }).click();
+  await page.getByLabel("Nom de la version (facultatif)").fill("Avant la musique");
+  await page.getByRole("button", { name: "Créer la version" }).click();
+  await page.waitForFunction(() => window.__studioSaves?.some(s => s.note === "Avant la musique" && !s.draft));
+  // The media bin shows names without extensions and a small tick on what is used.
+  const names = await page.locator(".studio-bin-name").allTextContents();
+  assert.ok(names.length && names.every(n => !/\.(jpe?g|png|wav|mp4)$/i.test(n)), names.join(", "));
+  assert.ok(await page.locator(".studio-bin-used svg").count() > 0);
+  assert.deepEqual(errors, []);
+});

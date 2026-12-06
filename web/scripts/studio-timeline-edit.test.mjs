@@ -217,17 +217,17 @@ test("in the editing room: media bin, track headers, cutter, Shift-click, copy/p
   await page.waitForTimeout(200);
   assert.equal((await counts())["Sous-titres"], 3);
   // Hiding the layer switches it off (striped), and is one undo step.
-  await page.getByRole("button", { name: "Masquer Calque 1" }).click();
-  await page.locator('.studio-lane[aria-label="Calque 1"] .studio-seg.is-off').waitFor();
+  await page.getByRole("button", { name: "Masquer Superposition" }).click();
+  await page.locator('.studio-lane[aria-label="Superposition"] .studio-seg.is-off').waitFor();
   await page.keyboard.press("Control+z");
-  await page.waitForFunction(() => !document.querySelector('.studio-lane[aria-label="Calque 1"] .studio-seg.is-off'));
+  await page.waitForFunction(() => !document.querySelector('.studio-lane[aria-label="Superposition"] .studio-seg.is-off'));
   // L plays (then fast-forwards), K stops, J goes backwards: the timecode moves each way.
   const code = () => page.locator(".studio-timecode").textContent();
   await page.keyboard.press("End");
   await page.keyboard.press("j");
   await page.waitForTimeout(400);
   await page.keyboard.press("k");
-  assert.notEqual(await code(), "00:00:13:00 / 00:00:13:00");
+  assert.notEqual(await code(), "0:13 / 0:13");
   // The waveform of the music is drawn, and the timeline zoom slider zooms.
   await page.locator('.studio-lane[aria-label="Musique"] canvas.studio-wave').waitFor({ timeout: 15_000 });
   const width = async () => page.locator(".studio-timeline-content").evaluate(el => el.getBoundingClientRect().width);
@@ -243,4 +243,22 @@ test("in the editing room: media bin, track headers, cutter, Shift-click, copy/p
   assert.ok(await page.locator(".studio-timeline").evaluate(el => el.getBoundingClientRect().height) > h1 + 20);
   await ctx.close();
   assert.deepEqual(errors, []);
+});
+
+test("« + Texte » puts a text at the playhead, else in the next free moment, and keeps the subtitles valid", async () => {
+  const { captionAt } = await import("../src/lib/studioQuickAdd.ts");
+  const { validCaptions } = await import("../../server/src/studiocaptions.ts");
+  const { duration } = await import("../src/lib/studioStory.ts");
+  const film = { title: "T", aspect: "vertical", audio: "", offset: 0, muted: false,
+    scenes: [{ text: "", seconds: 10, style: "capture", media: "" }],
+    captions: [{ start: 1, end: 3, text: "A" }, { start: 3.2, end: 5, text: "B" }, { start: 8, end: 9, text: "C" }] };
+  const at = (t) => captionAt(film, t, "Ton texte");
+  assert.deepEqual(at(0).story.captions[0], { start: 0, end: 1, text: "Ton texte" }, "up to the next text");
+  assert.equal(at(0).index, 0);
+  assert.deepEqual(at(2).story.captions[2], { start: 5, end: 7, text: "Ton texte" }, "no room at 2 s: the next free moment");
+  assert.deepEqual(at(6).story.captions[2], { start: 6, end: 8, text: "Ton texte" });
+  assert.deepEqual(at(9.8).story.captions[3], { start: 9, end: 10, text: "Ton texte" }, "near the end: the last free moment");
+  for (const t of [0, 2, 6, 9.8]) assert.ok(validCaptions(at(t).story.captions, duration(film)));
+  assert.equal(captionAt({ ...film, captions: [{ start: 0, end: 10, text: "Plein" }] }, 2, "x"), null);
+  assert.deepEqual(captionAt({ ...film, captions: undefined }, 4, "x").story.captions, [{ start: 4, end: 6, text: "x" }]);
 });
