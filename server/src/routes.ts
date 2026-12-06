@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { newBotErgoRef, registerCoarenaRoutes } from "./coarena.js";
 import { freeLlmProviderFor, freeLlmRef, registerFreeLlmRoutes } from "./freellmapi.js";
 import { freeModelFamily } from "./free-model-relay.js";
+import { refreshFreePickerModels } from "./freemodels.js";
 import { closeSync, createReadStream } from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
@@ -548,7 +549,11 @@ const availableModels = async (userId: string, botId?: string) => [
     ...(lentProviderIds(userId).length ? apiProviders.lentTo(userId).flatMap((p) => p.models.map((m) => ({ ref: `${p.id}:${m}`, provider: p.name, model: m, kind: "api" as const }))) : []),
     ...(subscriptionEnginesFor(userId) ? await engineModelsFor(userId, botId) : []),
   ].map((model) => ({ ...model, free: model.kind === "api" && !!freeModelFamily(model.ref, userId) }));
-api.get("/models", async (c) => c.json({ models: await availableModels(c.get("user").id, c.req.query("bot")), defaultRef: defaultModelRef(), newBotDefaultRef: newBotErgoRef(c.get("user").id) }));
+api.get("/models", async (c) => {
+  const userId = c.get("user").id;
+  await refreshFreePickerModels(userId);
+  return c.json({ models: await availableModels(userId, c.req.query("bot")), defaultRef: defaultModelRef(), newBotDefaultRef: newBotErgoRef(userId) });
+});
 registerCoarenaRoutes(api);
 registerFreeLlmRoutes(api);
 

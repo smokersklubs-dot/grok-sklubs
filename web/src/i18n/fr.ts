@@ -5584,6 +5584,8 @@ export const fr: Dict = {
   "c7.ctx.unknown": "inconnu",
   "c7.ctx.open": "Voir le résumé et compacter",
   "c7.model.title": "Modèle de cette conversation",
+  "c7.model.search": "Rechercher un modèle ou un fournisseur",
+  "c7.model.empty": "Aucun modèle correspondant.",
   "c7.model.aria": "Modèle : {model}. Changer pour cette conversation",
   "c7.model.default": "modèle par défaut",
   "c7.model.thisChat": "cette discussion",

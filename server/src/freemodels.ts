@@ -50,11 +50,14 @@ const retries = () => intEnv("FREE_RETRIES", 2, 0, 5);
 const backoffMs = () => intEnv("FREE_BACKOFF_MS", 2000, 0, 60_000);
 const poolEveryMs = () => intEnv("FREE_POOL_REFRESH_MS", 600_000, 10_000, 86_400_000);
 
-/** The free model ids this server may use: `openrouter/free` and ":free" ids only (anything else in FREE_MODELS is dropped). */
-export function freeModelIds(): string[] {
+/** An explicit operator list takes precedence over catalog discovery. */
+function configuredFreeIds(): string[] {
   const raw = (process.env.FREE_MODELS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-  const kept = [...new Set(raw.filter((id) => id === FREE_ROUTER || ID.test(id)))];
-  return kept.length ? kept : [FREE_ROUTER];
+  return [...new Set(raw.filter((id) => id === FREE_ROUTER || ID.test(id)))];
+}
+export function freeModelIds(): string[] {
+  const configured = configuredFreeIds();
+  return configured.length ? configured : [FREE_ROUTER];
 }
 export const isFreeId = (id: string) => id === FREE_ROUTER || ID.test(id);
 
@@ -63,15 +66,32 @@ let toolFree: Set<string> | null = null;
 /** The ":free" models the catalog shows reading images (`architecture.input_modalities` has "image", openrouter.ts). */
 let visionFree: Set<string> | null = null;
 let toolFreeAt = 0;
+let pickerRefresh: Promise<void> | null = null;
+let pickerAttemptAt = 0;
 export async function refreshFreeToolModels(): Promise<void> {
   try { const cat = await openRouterCatalog(); toolFree = new Set(cat.models.filter((m) => m.free && ID.test(m.id)).map((m) => m.id)); visionFree = new Set(cat.models.filter((m) => m.free && m.images && ID.test(m.id)).map((m) => m.id)); toolFreeAt = Date.now(); }
   catch { /* not reachable: tool turns use the router meanwhile */ }
 }
 const toolCapable = (id: string) => id === FREE_ROUTER || !!toolFree?.has(id);
+function pickerFreeIds(): string[] {
+  const configured = configuredFreeIds();
+  return configured.length ? configured : [FREE_ROUTER, ...(toolFree ?? [])];
+}
+
+/** Use the existing public catalog cache. Accounts without a free connection need no catalog request. */
+export async function refreshFreePickerModels(userId: string): Promise<void> {
+  if (configuredFreeIds().length || (!ownRow(userId) && !sharedAllowed(userId))) return;
+  if (pickerRefresh) return pickerRefresh;
+  const now = Date.now();
+  if (now - toolFreeAt < 3_600_000 || now - pickerAttemptAt < 60_000) return;
+  pickerAttemptAt = now;
+  pickerRefresh = refreshFreeToolModels().finally(() => { pickerRefresh = null; });
+  return pickerRefresh;
+}
 
 /** The model a call goes out with: always free; for a tool turn, one known to use tools (else the router). */
 export function pickFreeModel(asked: string, tools: boolean): string {
-  const list = freeModelIds();
+  const list = pickerFreeIds();
   const m = list.includes(asked) ? asked : list[0];
   if (!tools || toolCapable(m)) return m;
   if (Date.now() - toolFreeAt > 3_600_000) void refreshFreeToolModels();
@@ -158,7 +178,7 @@ class FreeProvider implements LlmProvider {
       ...(own ? { httpError: (status: number, detail: string, retryAfterMs: number | null) => openRouterError(userId, status, detail, retryAfterMs) } : {}),
     });
   }
-  get models() { return freeModelIds(); }
+  get models() { return pickerFreeIds(); }
   available() { return !!(this.own ? ownKey(this.userId) : serverKey()); }
   /**
    * A listed ":free" model reads images only when the catalog says so (unknown: no), so a text-only one gets each picture
@@ -169,6 +189,7 @@ class FreeProvider implements LlmProvider {
   async runTurn(req: TurnRequest): Promise<TurnResult> {
     if (hostedMode() && suspended(this.userId)) throw new HostedStopError("suspended", this.userId);
     if (req.probe) return this.probe(req.model);
+    if (ID.test(req.model)) await refreshFreePickerModels(this.userId);
     const model = pickFreeModel(req.model, req.tools.length > 0);
     let started = false;
     const call: TurnRequest = { ...req, model, onText: (d) => { started = true; req.onText?.(d); }, onToolStart: (id, name) => { started = true; req.onToolStart?.(id, name); } };

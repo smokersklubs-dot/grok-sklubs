@@ -140,6 +140,16 @@
 .model-fav { flex: none; color: var(--text-3); opacity: 0.55; }
 .model-fav.is-on { color: var(--warn); opacity: 1; }
 .model-fav:hover, .model-fav:focus-visible { opacity: 1; }
+.conversation-model-overlay > .backdrop { bottom: var(--model-keyboard-inset); }
+.conversation-model-picker { height: min(660px, 100%); }
+.conversation-model-search { flex: none; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.conversation-model-search .input { width: 100%; font-size: 16px; }
+.conversation-model-list { flex: 1; min-height: 0; gap: 8px; padding: 8px 10px 14px; overscroll-behavior: contain; }
+.conversation-model-list .menu-item { min-height: 44px; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.conversation-model-list .menu-item > svg { flex: none; }
+.conversation-model-name { display: grid; min-width: 0; gap: 2px; }
+.conversation-model-name small { color: var(--text-2); }
+.conversation-model-list .model-fav { width: 44px; height: 44px; }
 /* One conversation by hand (ConversationActions.tsx): share / archive / delete, below its row. */
 .conv { flex-wrap: wrap; }
 .conv-actions { flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; padding: 8px; border-top: 1px solid var(--border); min-width: 0; }
