@@ -376,7 +376,7 @@ export const useStore = create<Store>((set, get) => ({
     if (started) return;
     started = true;
     setUnauthorizedHandler(() => {
-      if (get().boot === "ready") set({ boot: "signedOut", user: null });
+      if (get().boot === "ready") window.location.reload();
     });
     try {
       const me = await api<{ user: User | null; signupOpen: boolean; setupCodeRequired?: boolean; imageGeneration?: boolean; video?: VideoStatus; firstBot?: { name: string; label: string }; hosted?: HostedInfo; sentinel?: boolean; landing?: boolean; turnstileSiteKey?: string; pagesOrigin?: string }>("GET", `/me?locale=${get().locale}`); setPagesOrigin(me.pagesOrigin); // S2 (lib/pagesOrigin.ts)

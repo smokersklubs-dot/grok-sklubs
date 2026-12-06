@@ -2,6 +2,7 @@ import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
 import { originAllowed, parseCookies, SESSION_COOKIE, userForToken } from "../auth.js";
+import { privateViewOf } from "../memberchats.js";
 import { getLive, subscribe } from "../bus.js";
 import { callEnded, callProgress, callStarted } from "../calls.js";
 import { decideApproval, interrupt, isPaused, runningThreads, submitMemberMessage, submitUserMessage } from "../agent/loop.js"; import { relayToHelpers } from "../agent/helperrelay.js";
@@ -355,6 +356,7 @@ export function voiceUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer)
   // The owner, or someone of the workspace whose role lets them talk to this bot (wave 6).
   const access = botAccess(user.id, m[1]);
   if (!access || !access.canTalk || access.bot.kind !== "agent") { refuse(socket, 404, "Not Found"); return true; }
+  if (privateViewOf(access.bot, user.id, access.owner) !== null) { refuse(socket, 403, "Forbidden"); return true; }
   if (voiceStatus(access.bot.userId, access.bot.id).mode !== "server") { refuse(socket, 409, "Conflict"); return true; }
   wss.handleUpgrade(req, socket, head, (ws) => runCall(ws, access.bot, user, access.owner ? null : { role: access.role!, workspace: access.share!.workspaceName }));
   return true;

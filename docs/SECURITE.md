@@ -147,7 +147,7 @@ Quand tu partages un bot avec un espace de travail, **chaque personne a sa propr
 - **toi, propriétaire du bot**, tu vois toutes les conversations (chacune s'ouvre depuis « Conversation privée de … » dans ton chat) : le bot, sa mémoire, son budget et ses accords sont à toi. Les personnes de l'espace le lisent sur le bot (« … propriétaire du bot, peut le lire ») ;
 - « Communes » (ton choix) : tout le monde lit la même conversation, comme avant.
 
-Limites : un appel vocal d'un membre s'écrit encore dans le chat principal ; ce qu'un membre demande au bot de retenir va dans la mémoire du bot. Code : `server/src/memberchats.ts` ; test : `server/test/member-private-chats.test.ts`.
+En mode privé, le membre peut envoyer des messages par la reconnaissance vocale du navigateur dans sa propre conversation. L’enregistrement d’appel et la voix gérée par le serveur utilisent le chat principal. Ils sont réservés au propriétaire en mode privé. Ce qu’un membre demande au bot de retenir va dans la mémoire du bot. Voir `server/src/memberchats.ts` et `server/test/member-private-chats.test.ts`.
 
 ## Code QR du téléphone, code par e-mail (29/11/2026)
 

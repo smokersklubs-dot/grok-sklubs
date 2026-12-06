@@ -21,7 +21,7 @@ import { ChatLayoutsDialog } from "../components/ChatLayouts";
 import { ChatView } from "../components/ChatView";
 import { Sidebar } from "../components/Sidebar";
 import { SideChat, useSideBots } from "../components/SideChat";
-import { LAYOUTS_KEY } from "../lib/chatlayouts";
+import { storeLayouts } from "../lib/chatlayouts";
 import { layoutClass, useSideChat } from "../lib/sidechat";
 import { chatRows, GALLERY_BOT_ID, NOW, type FixtureOptions } from "./fixtures";
 import { chatBot } from "./GalleryChat";
@@ -75,10 +75,10 @@ export function GalleryComfort10({ o }: { o: FixtureOptions }) {
   // Seeded before the first render: the dialog reads this device's layouts when it opens.
   useState(() => {
     if (view === "layouts") {
-      try { localStorage.setItem(LAYOUTS_KEY, JSON.stringify([
+      storeLayouts("gallery", [
         { id: "lay_1", name: fr(o) ? "Matin" : "Morning", main: GALLERY_BOT_ID, side: [SIDE[0], SIDE[1]], savedAt: NOW },
         { id: "lay_2", name: o.long ? (fr(o) ? "Revue de fin de semaine avec toute l'équipe" : "End-of-week review with the whole team") : (fr(o) ? "Soir" : "Evening"), main: SIDE[2], side: [GALLERY_BOT_ID, "bot_deleted"], savedAt: NOW },
-      ])); } catch { /* the gallery shows the empty list */ }
+      ]);
       useSideChat.getState().set([SIDE[0]]);
     }
     return true;
@@ -102,7 +102,7 @@ export function GalleryComfort10({ o }: { o: FixtureOptions }) {
   if (!bot) return null;
   const pane = (children: React.ReactNode) => <div className="gallery-page is-auto" style={{ maxWidth: 760, margin: "0 auto", padding: 16, display: "flex", flexDirection: "column", gap: 16 }}>{children}</div>;
   if (view === "grid") return <GridView />;
-  if (view === "layouts") return <div className="shell gallery-app"><ChatLayoutsDialog onClose={() => undefined} /></div>;
+  if (view === "layouts") return <div className="shell gallery-app"><ChatLayoutsDialog userId="gallery" onClose={() => undefined} /></div>;
   if (view === "plan") return pane(<>
     <BoardPlanCardView card={planCard(o, "pending")} botId={bot.id} seq={51} />
     <BoardPlanCardView card={planCard(o, "created")} botId={bot.id} seq={52} />

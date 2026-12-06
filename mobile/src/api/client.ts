@@ -48,6 +48,7 @@ const enc = encodeURIComponent;
 export class ApiClient {
   readonly origin: string;
   private token: string | null;
+  private sessionVersion = 0;
   private readonly doFetch: FetchLike;
   private readonly opts: ClientOptions;
 
@@ -63,7 +64,12 @@ export class ApiClient {
   }
 
   setToken(token: string | null) {
+    if (this.token !== token) this.sessionVersion++;
     this.token = token;
+  }
+
+  private requireCurrentSession(version: number) {
+    if (version !== this.sessionVersion) throw new ApiError("session changed", 0);
   }
 
   /** Headers that authenticate a request to the server (also used for images and downloads). */
@@ -81,6 +87,7 @@ export class ApiClient {
   }
 
   async request<T>(method: string, path: string, body?: unknown, extra?: { raw?: { body: Uint8Array | Blob; contentType: string; filename?: string }; timeoutMs?: number }): Promise<T> {
+    const version = this.sessionVersion;
     const headers: Record<string, string> = { Accept: "application/json", ...this.authHeaders() };
     let payload: unknown;
     if (extra?.raw) {
@@ -104,13 +111,14 @@ export class ApiClient {
     } finally {
       if (timer) clearTimeout(timer);
     }
+    const text = await res.text().catch(() => "");
+    this.requireCurrentSession(version);
     const list = res.headers.getSetCookie?.();
     const fresh = sessionFromSetCookie(list && list.length ? list : res.headers.get("set-cookie"));
     if (fresh !== null) {
-      this.token = fresh || null;
+      this.setToken(fresh || null);
       this.opts.onToken?.(this.token);
     }
-    const text = await res.text().catch(() => "");
     let data: unknown = null;
     if (text) {
       try { data = JSON.parse(text); } catch { data = null; }
@@ -129,6 +137,7 @@ export class ApiClient {
    * same 401 handling as JSON requests.
    */
   async bytes(path: string, timeoutMs = 15_000): Promise<{ status: number; bytes: Uint8Array | null }> {
+    const version = this.sessionVersion;
     const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
     let res: Awaited<ReturnType<FetchLike>>;
@@ -139,10 +148,13 @@ export class ApiClient {
     } finally {
       if (timer) clearTimeout(timer);
     }
+    this.requireCurrentSession(version);
     if (res.status === 401) this.opts.onUnauthorized?.();
     if (!res.ok) throw new ApiError(`HTTP ${res.status}`, res.status);
     if (res.status === 204 || !res.arrayBuffer) return { status: res.status, bytes: null };
-    return { status: res.status, bytes: new Uint8Array(await res.arrayBuffer()) };
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    this.requireCurrentSession(version);
+    return { status: res.status, bytes };
   }
 
   /**
@@ -150,6 +162,7 @@ export class ApiClient {
    * status with the server's JSON error, no bytes.
    */
   async postBytes(path: string, body: unknown, timeoutMs = 40_000): Promise<{ status: number; bytes: Uint8Array | null; header(name: string): string | null; error: string | null }> {
+    const version = this.sessionVersion;
     const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
     let res: Awaited<ReturnType<FetchLike>>;
@@ -160,6 +173,7 @@ export class ApiClient {
     } finally {
       if (timer) clearTimeout(timer);
     }
+    this.requireCurrentSession(version);
     if (res.status === 401) this.opts.onUnauthorized?.();
     const header = (name: string) => res.headers.get(name);
     if (!res.ok) {
@@ -167,18 +181,26 @@ export class ApiClient {
       try { const j = JSON.parse(await res.text()) as { error?: unknown }; if (typeof j.error === "string") error = j.error; } catch { /* not JSON */ }
       return { status: res.status, bytes: null, header, error };
     }
-    return { status: res.status, bytes: res.arrayBuffer ? new Uint8Array(await res.arrayBuffer()) : null, header, error: null };
+    const bytes = res.arrayBuffer ? new Uint8Array(await res.arrayBuffer()) : null;
+    this.requireCurrentSession(version);
+    return { status: res.status, bytes, header, error: null };
   }
 
   async uploadLargeFile<T>(path: string, name: string, file: { size: number; open(): { offset: number | null; readBytes(count: number): Promise<Uint8Array>; close(): void } }, progress?: (value: number) => void) {
+    const version = this.sessionVersion;
     const handle = file.open();
     try {
       const size = file.size;
       const session = await this.post<{ id: string; partBytes: number }>(path + "/start", { name, size });
       return await sendFileParts<T, Uint8Array>(size, session, {
         read: (start, end) => { handle.offset = start; return handle.readBytes(end - start); },
-        send: (id, offset, bytes) => this.request("POST", path + "/" + enc(id) + "?offset=" + offset, undefined, { raw: { body: bytes, contentType: "application/octet-stream" }, timeoutMs: 600_000 }),
-        cancel: id => this.request("DELETE", path + "/" + enc(id)),
+        send: async (id, offset, bytes) => {
+          this.requireCurrentSession(version);
+          return this.request("POST", path + "/" + enc(id) + "?offset=" + offset, undefined, { raw: { body: bytes, contentType: "application/octet-stream" }, timeoutMs: 600_000 });
+        },
+        cancel: async id => {
+          if (version === this.sessionVersion) await this.request("DELETE", path + "/" + enc(id));
+        },
         progress,
       });
     } finally { handle.close(); }

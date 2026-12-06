@@ -4,7 +4,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GRID_MIN_WIDTH, layoutClass, MAX_SIDE, parseSaved, SIDE_MIN_WIDTH, sideBotIds } from "../src/lib/sidechat.ts";
-import { addLayout, applyLayout, MAX_LAYOUTS, parseLayouts, removeLayout } from "../src/lib/chatlayouts.ts";
+import { addLayout, applyLayout, LAYOUTS_KEY, loadLayouts, MAX_LAYOUTS, parseLayouts, removeLayout, storeLayouts } from "../src/lib/chatlayouts.ts";
+
+test("saved layouts belong to one account on a shared browser", () => {
+  const map = new Map();
+  const storage = { getItem: (key) => map.get(key) ?? null, setItem: (key, value) => map.set(key, value) };
+  const list = addLayout([], "Alice's project", "main", ["side"]);
+  storage.setItem(LAYOUTS_KEY, JSON.stringify(list));
+  assert.deepEqual(loadLayouts("bob", storage), []);
+  assert.equal(storeLayouts("alice", list, storage), true);
+  assert.deepEqual(loadLayouts("bob", storage), []);
+  storeLayouts("bob", addLayout([], "Bob's project", "main", ["side"]), storage);
+  assert.equal(loadLayouts("alice", storage)[0].name, "Alice's project");
+  assert.equal(loadLayouts("bob", storage)[0].name, "Bob's project");
+});
 
 const exists = (id) => id !== "gone";
 

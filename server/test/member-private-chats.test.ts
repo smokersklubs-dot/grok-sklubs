@@ -33,8 +33,8 @@ registerProvider({
 });
 
 let alice = "";
-async function call(method: string, url: string, body?: unknown, as = alice) {
-  const res = await api.request(url, { method, headers: { "content-type": "application/json", cookie: as, origin: "https://sklubot.example", host: "sklubot.example" }, body: body === undefined ? undefined : JSON.stringify(body) });
+async function call(method: string, url: string, body?: unknown, as = alice, expectedAccount?: string) {
+  const res = await api.request(url, { method, headers: { "content-type": "application/json", cookie: as, origin: "https://sklubot.example", host: "sklubot.example", ...(expectedAccount ? { "x-sklubot-account": expectedAccount } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
   const set = res.headers.get("set-cookie");
   const text = await res.text();
   let json: any = null; try { json = JSON.parse(text); } catch { /* not JSON */ }
@@ -66,6 +66,22 @@ test("setup: Alice shares her bot with Bob and Carl (members) and Dave (admin)",
   await call("POST", `/bots/${botId}/messages`, { text: "SECRET-alice owner chat" });
   await until(async () => texts((await call("GET", `/bots/${botId}/rows`)).json.rows).includes("Reply to SECRET-alice"), "alice reply");
   subscribe(bob.id, (e) => bobEvents.push(e));
+});
+
+test("a private member cannot record to the main chat, or replay a request with another account's session", async () => {
+  const callPath = `/bots/${botId}/calls`;
+  const opened = await call("POST", callPath);
+  assert.equal(opened.status, 200);
+  const end = `${callPath}/${opened.json.callId}/end`;
+  assert.equal((await call("POST", callPath, {}, bob.cookie)).status, 403);
+  assert.equal((await call("POST", end, { transcript: [] }, bob.cookie)).status, 403);
+  const wrongBeacon = await call("POST", end, { transcript: [], expectedAccount: bob.id });
+  assert.equal(wrongBeacon.json.code, "account_changed");
+  assert.equal(wrongBeacon.status, 409);
+  const replay = await call("POST", `/bots/${botId}/messages`, { text: "voice from Bob" }, carl.cookie, bob.id);
+  assert.equal(replay.status, 409);
+  assert.equal(replay.json.code, "account_changed");
+  assert.deepEqual((await call("POST", end, { transcript: [] })).json, { ok: true });
 });
 
 test("Bob and Carl write to the same bot: each sees only their own messages and its replies to them", async () => {

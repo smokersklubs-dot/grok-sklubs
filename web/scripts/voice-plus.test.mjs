@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-const { createOutbox, resultOf, OUTBOX_KEY, OUTBOX_MAX_AGE_MS } = await import("../src/lib/calloutbox.ts");
+const { createOutbox, resultOf, outboxKey, OUTBOX_KEY, OUTBOX_MAX_AGE_MS } = await import("../src/lib/calloutbox.ts");
 const { heardWake, wakePhrases, localStatus, installLocal, loose } = await import("../src/lib/wakeword.ts");
 
 const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), m }; };
@@ -25,12 +25,12 @@ test("network down: the sentence is kept (with its send key); back online: sent 
   const store = memory();
   let online = false;
   const sent = [];
-  const box = createOutbox({ storage: () => store, send: async (item) => { if (!online) return "retry"; sent.push(item.body.text); return "ok"; } });
+  const box = createOutbox({ userId: "alice", storage: () => store, send: async (item) => { if (!online) return "retry"; sent.push(item.body.text); return "ok"; } });
   assert.equal(await box.send({ id: "say:a", path: "/bots/b1/messages", body: { text: "un", clientKey: "k-aaaaaaaa" }, kind: "utterance" }), "retry");
   box.queue({ id: "say:b", path: "/bots/b1/messages", body: { text: "deux", clientKey: "k-bbbbbbbb" }, kind: "utterance" });
   box.queue({ id: "end:c1", path: "/bots/b1/calls/c1/end", body: { transcript: [] }, kind: "end" });
   assert.equal(box.pending().length, 3);
-  assert.equal(JSON.parse(store.m.get(OUTBOX_KEY))[0].body.clientKey, "k-aaaaaaaa", "the same key goes again: the server writes it once");
+  assert.equal(JSON.parse(store.m.get(outboxKey("alice")))[0].body.clientKey, "k-aaaaaaaa", "the same key goes again: the server writes it once");
   assert.equal(await box.flush(), 0, "still offline: nothing lost");
   assert.equal(box.pending().length, 3);
   online = true;
@@ -42,7 +42,7 @@ test("network down: the sentence is kept (with its send key); back online: sent 
 test("a refusal is dropped (not retried forever); a flush stops at the first item that still cannot go (order kept)", async () => {
   const store = memory();
   const answers = { a: "drop", b: "retry", c: "ok" };
-  const box = createOutbox({ storage: () => store, send: async (item) => answers[item.id] });
+  const box = createOutbox({ userId: "alice", storage: () => store, send: async (item) => answers[item.id] });
   for (const id of ["a", "b", "c"]) box.queue({ id, path: "/x", body: {}, kind: "utterance" });
   assert.equal(await box.flush(), 0);
   assert.deepEqual(box.pending().map((i) => i.id), ["b", "c"], "a dropped, b kept and c waits behind it");
@@ -52,14 +52,31 @@ test("a refusal is dropped (not retried forever); a flush stops at the first ite
 test("old items expire after 7 days; a blocked storage never throws (only the outbox is lost)", async () => {
   const store = memory();
   let t = 1_000_000;
-  const box = createOutbox({ storage: () => store, now: () => t, send: async () => "retry" });
+  const box = createOutbox({ userId: "alice", storage: () => store, now: () => t, send: async () => "retry" });
   box.queue({ id: "old", path: "/x", body: {}, kind: "end" });
   t += OUTBOX_MAX_AGE_MS + 1;
   assert.equal(box.pending().length, 0);
   const blocked = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
-  const box2 = createOutbox({ storage: () => blocked, send: async () => "retry" });
+  const box2 = createOutbox({ userId: "alice", storage: () => blocked, send: async () => "retry" });
   assert.equal(await box2.send({ id: "x", path: "/x", body: {}, kind: "end" }), "retry");
   assert.deepEqual(box2.pending(), []);
+});
+
+test("an empty or different account's flush cannot deliver old or unscoped voice messages", async () => {
+  const storage = memory();
+  const sent = [];
+  const box = (userId) => createOutbox({ userId, storage: () => storage, send: async (item) => { sent.push([userId, item.body.text]); return "ok"; } });
+  const alice = box("alice");
+  const bob = box("bob");
+  const item = { id: "voice", path: "/bots/shared/messages", body: { text: "Alice's recording" }, kind: "utterance" };
+  storage.setItem(OUTBOX_KEY, JSON.stringify([{ ...item, at: Date.now() }]));
+  alice.queue(item);
+  assert.equal(await bob.flush(), 0);
+  assert.deepEqual(sent, []);
+  bob.queue({ ...item, body: { text: "Bob's recording" } });
+  assert.equal(await bob.flush(), 1);
+  assert.equal(await alice.flush(), 1);
+  assert.deepEqual(sent, [["bob", "Bob's recording"], ["alice", "Alice's recording"]]);
 });
 
 test("wake word: a greeting with the bot's name or « Ok Sklubot », as whole words; nothing else", () => {

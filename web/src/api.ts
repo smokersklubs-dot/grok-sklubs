@@ -67,12 +67,15 @@ export function browserZone(): string {
   try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { return ""; }
 }
 
-export function api<T = unknown>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+export function api<T = unknown>(method: string, path: string, body?: unknown, signal?: AbortSignal, expectedAccount?: string): Promise<T> {
   return request<T>(path, {
     method,
     signal,
     // L92: the browser's time zone rides along, so "tomorrow" means tomorrow where the user is (agent/turnstamp.ts).
-    headers: body !== undefined ? { "Content-Type": "application/json", "X-Time-Zone": browserZone() } : undefined,
+    headers: {
+      ...(body !== undefined ? { "Content-Type": "application/json", "X-Time-Zone": browserZone() } : {}),
+      ...(expectedAccount ? { "X-Sklubot-Account": expectedAccount } : {}),
+    },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 }

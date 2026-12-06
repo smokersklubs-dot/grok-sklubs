@@ -41,6 +41,26 @@ function fakeFetch(answer: { status?: number; body?: unknown; setCookie?: string
 }
 
 describe("ApiClient", () => {
+  it("discards a response from the previous account after the session changes", async () => {
+    let release!: () => void;
+    const bodyPending = new Promise<void>((resolve) => { release = resolve; });
+    const onToken = jest.fn();
+    const client = new ApiClient({ origin: "https://x.fr", token: "alice", onToken, fetch: async () => ({
+      ok: true, status: 200,
+      headers: { get: () => "sklubot_session=alice; Path=/; HttpOnly" },
+      text: async () => {
+        await bodyPending;
+        return '{"rows":["Alice private history"]}';
+      },
+    }) });
+    const rows = client.get("/bots/shared/rows");
+    client.setToken(null);
+    client.setToken("bob");
+    release();
+    await expect(rows).rejects.toThrow("session changed");
+    expect(client.authHeaders().Cookie).toBe("sklubot_session=bob");
+    expect(onToken).not.toHaveBeenCalled();
+  });
   it("sends JSON to the configured origin with the session cookie and no cookie jar", async () => {
     const calls: { url: string; init: Record<string, unknown> }[] = [];
     const c = new ApiClient({ origin: "https://x.fr", token: "tok", fetch: fakeFetch({ body: { ok: true } }, calls) });

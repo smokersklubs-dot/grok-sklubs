@@ -95,7 +95,7 @@ import { payments, sealCard } from "./agent/payments.js";
 import { apiConnectors, approveConnector } from "./apiconnectors.js";
 import { firstTaskIdeas } from "./ideas.js";
 import { guideIndex } from "./agent/guides.js";
-import { callEnded, callStarted } from "./calls.js";
+import { registerBrowserCallRoutes } from "./calls.js";
 import { saveVoiceSettings, sttFor, ttsFor, voiceSettings, voiceStatus } from "./voice/providers.js";
 import { registerVoiceRoutes } from "./voice/routes.js";
 import { registerTranscribeRoute } from "./voice/transcribe.js";
@@ -490,6 +490,8 @@ registerTwoFactorPublic(api, googleDeps); registerPasskeyPublic(api, googleDeps)
 api.use("*", async (c, next) => {
   const user = userForToken(getCookie(c, SESSION_COOKIE));
   if (!user) return c.json({ error: "Please sign in." }, 401);
+  const expectedAccount = c.req.header("x-sklubot-account");
+  if (expectedAccount && expectedAccount !== user.id) return c.json({ error: "The active account changed.", code: "account_changed" }, 409);
   // State-changing requests must come from our own pages, not from another site using the visitor's cookie.
   // An Origin that is not a URL of this site ("null" from a sandboxed page, garbage) is refused too.
   if (c.req.method !== "GET" && !originAllowed(c.req.header("origin"), c.req.header("host"))) return c.json({ error: "Cross-site request refused." }, 403); if (crossSiteNavigation(c)) return crossSiteRefused(c, user.locale); // S4 (navguard.ts)
@@ -1268,16 +1270,7 @@ api.put("/today/settings", async (c) => {
 api.get("/bots/:id/tasks", (c) => c.json({ tasks: tasks.forBot(ownBot(c).id) }));
 
 // ── Voice calls, search, earlier conversations ───────────────────────────────
-api.post("/bots/:id/calls", (c) => {
-  const bot = accessBot(c, "talk").bot;
-  if (bot.kind !== "agent") fail(400, "A group chat cannot do that.");
-  return c.json({ callId: callStarted(bot, c.get("user").locale) });
-});
-api.post("/bots/:id/calls/:callId/end", async (c) => {
-  const bot = accessBot(c, "talk").bot;
-  const done = callEnded(bot, c.req.param("callId"), (await body(c)).transcript, c.get("user").locale);
-  return c.json(done ? { ok: true } : { ok: true, duplicate: true });
-});
+registerBrowserCallRoutes(api, (c) => accessBot(c, "talk"));
 
 api.get("/search", (c) => {
   const query = (c.req.query("q") ?? "").trim();
