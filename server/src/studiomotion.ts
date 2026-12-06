@@ -22,7 +22,7 @@ export function validStudioMotion(value: unknown, duration: number): value is St
 
 export const studioMotionSchema = {
   type: "object",
-  description: "An optional editable animated HyperFrames timeline over the video. Only add it when requested. Seconds are relative to the edited clip, not to the full rush.",
+  description: "An optional editable animated timeline (« frise animée ») over the video. Only add it when requested. Seconds are relative to the edited clip, not to the full rush.",
   additionalProperties: false,
   properties: {
     type: { type: "string", enum: ["timeline"] },
