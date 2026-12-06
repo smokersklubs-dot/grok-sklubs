@@ -262,6 +262,7 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "model-groups:name": "alpha-group",
     // The provider name is public. The key to that provider belongs to the caller's account.
     "freellmapi:provider": "openrouter",
+    "review:id": "00000000-0000-4000-8000-000000000001",
   };
   if (param === "action" && prev2 === "reach") return "login";
   if (param === "rid" && prev2 === "resources") return "a_conn";
@@ -564,7 +565,7 @@ test("Pause (agent/pause.ts): owner only — B and V get 404 on A's bots and sec
 test("Bot API keys (botapi.ts): A's key of bot1 reaches bot1 only; B's key reaches nothing of A; every /v1 route is covered", async () => {
   // "ALL /v1/*": the Deprecation / Sunset header middleware (botopenai.ts, L170), not a route.
   const v1 = discover().filter((r) => r.app === api && r.path.startsWith("/v1/") && r.method !== "ALL");
-  assert.deepEqual(v1.map((r) => r.key).sort(), ["DELETE /v1/mcp", "DELETE /v1/team/mcp", "GET /v1/bot", "GET /v1/bot/memories", "GET /v1/bot/messages", "GET /v1/bot/messages/:seq/wait", "GET /v1/bot/tasks/:taskId", "GET /v1/mcp", "GET /v1/models", "GET /v1/openapi.json", "GET /v1/team/mcp", "POST /v1/bot/messages", "POST /v1/bot/tasks", "POST /v1/chat/completions", "POST /v1/mcp", "POST /v1/team/mcp"], "a new /v1 route must be added to this test");
+  assert.deepEqual(v1.map((r) => r.key).sort(), ["DELETE /v1/mcp", "DELETE /v1/sklubs-crm/mcp", "DELETE /v1/team/mcp", "GET /v1/bot", "GET /v1/bot/memories", "GET /v1/bot/messages", "GET /v1/bot/messages/:seq/wait", "GET /v1/bot/tasks/:taskId", "GET /v1/mcp", "GET /v1/models", "GET /v1/openapi.json", "GET /v1/sklubs-crm/mcp", "GET /v1/team/mcp", "POST /v1/bot/messages", "POST /v1/bot/tasks", "POST /v1/chat/completions", "POST /v1/mcp", "POST /v1/sklubs-crm/mcp", "POST /v1/team/mcp"], "a new /v1 route must be added to this test");
   const withKey = (secret: string, method: string, url: string, body?: unknown) =>
     api.request(url, { method, headers: { "content-type": "application/json", authorization: `Bearer ${secret}`, accept: "application/json, text/event-stream" }, body: body === undefined || method === "GET" ? undefined : JSON.stringify(body) }).then(async (r) => ({ status: r.status, text: await r.text() }));
   // B makes a key of B's own bot.
@@ -577,6 +578,10 @@ test("Bot API keys (botapi.ts): A's key of bot1 reaches bot1 only; B's key reach
     const b = await withKey(bKey, methodOf(r.method), url, body);
     if (leakIn(b.text) || b.text.includes(ids.bot1) || b.text.includes(ids.bot2)) problems.push(`B's key: ${r.key} → ${b.status} LEAKS ${b.text.slice(0, 160)}`);
     const a = await withKey(ids.apisecret_bot1, methodOf(r.method), url, body);
+    if (r.path === "/v1/sklubs-crm/mcp") {
+      assert.equal(a.status, 401, "a bot key cannot reach the CRM MCP");
+      assert.equal(b.status, 401, "another bot key cannot reach the CRM MCP");
+    }
     if (a.text.includes(ids.bot2) || /ALPHASECRET Two/.test(a.text)) problems.push(`A's bot1 key: ${r.key} → ${a.status} reaches bot2 ${a.text.slice(0, 160)}`);
     if (a.status >= 500) problems.push(`A's bot1 key: ${r.key} → ${a.status}`);
   }
