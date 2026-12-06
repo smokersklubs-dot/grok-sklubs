@@ -7503,6 +7503,17 @@ export const zh: PartialDict = {
   "studio.quality.beforeExport": "导出前：有 {count} 处需要检查。",
   "studio.quality.review": "查看",
   "studio.quality.exportAnyway": "仍然导出",
+  "studio.preset.transition.wipe-circle": "圆形展开",
+  "studio.preset.transition.wipe-diamond": "菱形展开",
+  "studio.preset.transition.wipe-bars": "斜条擦除",
+  "studio.preset.transition.dissolve-noise": "液态溶解",
+  "studio.preset.transition.glitch": "故障",
+  "studio.preset.transition.flash": "闪白",
+  "studio.preset.transition.fold": "翻页",
+  "studio.preset.transition.zoom-through": "穿越缩放",
+  "studio.preset.transition.pixelate": "像素化",
+  "studio.preset.transition.ripple": "波纹",
+  "studio.preset.transition.strips": "百叶条",
 };
 
 /** The component-local tables (web/src/i18n/sides.ts). */

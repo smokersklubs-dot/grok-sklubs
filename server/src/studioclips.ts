@@ -1,3 +1,5 @@
+import type { StudioEffect } from "./studioeffects.js";
+
 export interface StudioClip {
   id: string;
   kind: "visual" | "audio";
@@ -25,6 +27,8 @@ export interface StudioClip {
   /** Voice cleaning of a sound: `path` is then the cleaned copy (in audio/), `cleanOf` the untouched original. */
   clean?: StudioCleanLevel;
   cleanOf?: string;
+  /** Looks on a picture layer (studioeffects.ts), checked by the project validators. */
+  effects?: StudioEffect[];
 }
 export interface StudioClipKey { t: number; x?: number; y?: number; scale?: number; opacity?: number }
 export const studioZoomEases = ["linear", "smooth", "bounce"] as const;

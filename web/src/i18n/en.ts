@@ -7699,6 +7699,17 @@ export const en = {
   "studio.quality.beforeExport": "Before exporting: {count} thing(s) to check.",
   "studio.quality.review": "Review",
   "studio.quality.exportAnyway": "Export anyway",
+  "studio.preset.transition.wipe-circle": "Opening circle",
+  "studio.preset.transition.wipe-diamond": "Diamond",
+  "studio.preset.transition.wipe-bars": "Slanted bars",
+  "studio.preset.transition.dissolve-noise": "Liquid dissolve",
+  "studio.preset.transition.glitch": "Glitch",
+  "studio.preset.transition.flash": "Flash",
+  "studio.preset.transition.fold": "Page turn",
+  "studio.preset.transition.zoom-through": "Zoom through",
+  "studio.preset.transition.pixelate": "Pixelate",
+  "studio.preset.transition.ripple": "Ripple",
+  "studio.preset.transition.strips": "Sliding strips",
 } as const;
 
 export type Dict = Record<keyof typeof en, string>;

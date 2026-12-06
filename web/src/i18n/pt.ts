@@ -7552,6 +7552,17 @@ export const pt: PartialDict = {
   "studio.quality.beforeExport": "Antes de exportar: {count} ponto(s) a revisar.",
   "studio.quality.review": "Revisar",
   "studio.quality.exportAnyway": "Exportar mesmo assim",
+  "studio.preset.transition.wipe-circle": "Círculo que abre",
+  "studio.preset.transition.wipe-diamond": "Losango",
+  "studio.preset.transition.wipe-bars": "Faixas inclinadas",
+  "studio.preset.transition.dissolve-noise": "Dissolvência líquida",
+  "studio.preset.transition.glitch": "Falha",
+  "studio.preset.transition.flash": "Clarão",
+  "studio.preset.transition.fold": "Página virada",
+  "studio.preset.transition.zoom-through": "Zoom atravessando",
+  "studio.preset.transition.pixelate": "Pixels",
+  "studio.preset.transition.ripple": "Ondulação",
+  "studio.preset.transition.strips": "Tiras",
 };
 
 /** The component-local tables (web/src/i18n/sides.ts). */

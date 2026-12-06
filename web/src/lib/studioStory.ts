@@ -2,6 +2,11 @@ import { clipLength, sourceAt, type StudioClip } from "../../../server/src/studi
 import { platformSpecs, validPlatform, type StudioPlatform } from "../../../server/src/studioplatforms.ts";
 import { validWords, validWordStyle, type StudioWord, type StudioWordStyle } from "../../../server/src/studiowords.ts";
 import { validDucking, type StudioDucking } from "../../../server/src/studioducking.ts";
+import { validBrand, validLayers, type StudioBrand, type StudioLayer } from "../../../server/src/studiolayers.ts";
+import { validEffects, type StudioEffect } from "../../../server/src/studioeffects.ts";
+import { drawLayers } from "./studioLayers.ts";
+import { applyEffects } from "./studioEffects.ts";
+import { compositeStylized, isStylized } from "./studioStylized.ts";
 import { drawWordCaptions } from "./studioWordCaptions.ts";
 import { zoomAt } from "./studioClipZoom.ts";
 import type { StudioTechnique } from "../../../server/src/studiotechniques";
@@ -46,6 +51,12 @@ export interface Story {
   wordStyle?: StudioWordStyle;
   /** Music ducking under speech. */
   ducking?: StudioDucking;
+  /** Motion layers (text, shapes, backgrounds, adjustment layers, preset groups), drawn over the picture. */
+  layers?: StudioLayer[];
+  /** The three brand colours used by layers and presets (@1, @2, @3). */
+  brand?: StudioBrand;
+  /** Looks on the whole film. */
+  effects?: StudioEffect[];
   title: string;
   scenes: Scene[];
   aspect: "wide" | "vertical" | "square";
@@ -121,6 +132,8 @@ export function validStory(s: Story): boolean {
     validWords(s.words, duration(s)) &&
     validWordStyle(s.wordStyle) &&
     validDucking(s.ducking) &&
+    validLayers(s.layers, duration(s), validEffects) && validBrand(s.brand) && validEffects(s.effects) &&
+    (s.clips ?? []).every(c => c.effects === undefined || (c.kind === "visual" && validEffects(c.effects))) &&
     validBeatList(s.beats) &&
     (s.markers === undefined || Array.isArray(s.markers) && s.markers.length <= 200 && s.markers.every((m, i) => Number.isFinite(m) && m >= 0 && m <= 300 && (i === 0 || m > s.markers![i - 1])))
   );
@@ -202,7 +215,8 @@ export function drawFrame(canvas: HTMLCanvasElement, story: Story, assets: Map<s
     const from = surface("from", w, h), to = surface("to", w, h);
     drawPicture(from.ctx, story, assets, index - 1, previous.seconds + local, w, h);
     drawPicture(to.ctx, story, assets, index, local, w, h);
-    compositeTransition(ctx, crossing.kind, crossing.p, from.canvas, to.canvas, w, h);
+    if (isStylized(crossing.kind)) compositeStylized(ctx, crossing.kind, crossing.p, from.canvas, to.canvas, w, h, seedOf(story.title + "/" + index));
+    else compositeTransition(ctx, crossing.kind, crossing.p, from.canvas, to.canvas, w, h);
   } else drawPicture(ctx, story, assets, index, local, w, h);
   applyLook(ctx, story.look, w, h);
   for (const c of story.clips ?? []) {
@@ -216,21 +230,33 @@ export function drawFrame(canvas: HTMLCanvasElement, story: Story, assets: Map<s
     const pose = clipPose(c, at);
     const fit = (c.fit === "cover" ? Math.max(w / iw, h / ih) : Math.min(w / iw, h / ih)) * pose.scale;
     const dw = iw * fit, dh = ih * fit, dx = (w - dw) * pose.x, dy = (h - dh) * pose.y;
-    ctx.save();
-    ctx.globalAlpha = pose.opacity;
+    // A layer with looks is drawn on its own surface first, then changed, then laid on the picture.
+    const own = c.effects?.length ? surface("clip-fx", w, h) : null;
+    const target = own ? own.ctx : ctx;
+    target.save();
+    if (!own) target.globalAlpha = pose.opacity;
     const zoom = c.zoom ? zoomAt(c.zoom, at) : null;
     if (zoom && zoom.scale > 1.0001) {
       // A punch-in stays inside the layer's own rectangle and keeps its centre point where it was.
       const vx = Math.max(0, dx), vy = Math.max(0, dy);
-      ctx.beginPath();
-      ctx.rect(vx, vy, Math.min(w, dx + dw) - vx, Math.min(h, dy + dh) - vy);
-      ctx.clip();
-      ctx.drawImage(el, dx + dw * zoom.x * (1 - zoom.scale), dy + dh * zoom.y * (1 - zoom.scale), dw * zoom.scale, dh * zoom.scale);
-    } else ctx.drawImage(el, dx, dy, dw, dh);
-    ctx.restore();
+      target.beginPath();
+      target.rect(vx, vy, Math.min(w, dx + dw) - vx, Math.min(h, dy + dh) - vy);
+      target.clip();
+      target.drawImage(el, dx + dw * zoom.x * (1 - zoom.scale), dy + dh * zoom.y * (1 - zoom.scale), dw * zoom.scale, dh * zoom.scale);
+    } else target.drawImage(el, dx, dy, dw, dh);
+    target.restore();
+    if (own) {
+      applyEffects(own.ctx, c.effects, w, h, time);
+      ctx.save();
+      ctx.globalAlpha = pose.opacity;
+      ctx.drawImage(own.canvas, 0, 0);
+      ctx.restore();
+    }
   }
   if (crossing) drawTitle(ctx, story, assets, index - 1, previous.seconds + local, w, h, 1 - ease.inOutCubic(crossing.p * 1.6));
   drawTitle(ctx, story, assets, index, local, w, h, 1);
+  if (story.layers) drawLayers(ctx, story.layers, { brand: story.brand, beats: story.beats, offset: story.offset, time }, w, h);
+  if (story.effects) applyEffects(ctx, story.effects, w, h, time);
   if (story.captions === undefined) {
     ctx.fillStyle = accent;
     ctx.fillRect(pad, h * 0.95, ((w - 2 * pad) * (index + p)) / story.scenes.length, Math.max(2, h * 0.005));

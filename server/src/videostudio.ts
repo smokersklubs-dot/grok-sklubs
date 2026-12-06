@@ -20,6 +20,8 @@ import { montageArgs, montageProperties, montageSceneProperties } from "./studio
 import { platformSpecs, validPlatform, type StudioPlatform } from "./studioplatforms.js";
 import { cleanWords, cleanWordStyle, validWords, validWordStyle, type StudioWord, type StudioWordStyle } from "./studiowords.js";
 import { validDucking, type StudioDucking } from "./studioducking.js";
+import { cleanLayers, validBrand, validLayers, type StudioBrand, type StudioLayer } from "./studiolayers.js";
+import { cleanEffects, validEffects, type StudioEffect } from "./studioeffects.js";
 
 interface Scene extends StudioShotPresets {
   technique?: StudioTechnique;
@@ -47,6 +49,12 @@ export interface StudioStory {
   wordStyle?: StudioWordStyle;
   /** Music ducking under speech (studioducking.ts). */
   ducking?: StudioDucking;
+  /** Motion layers: text, shapes, backgrounds, adjustment layers and preset groups (studiolayers.ts). */
+  layers?: StudioLayer[];
+  /** The project's three brand colours (@1, @2, @3 in layers and presets). */
+  brand?: StudioBrand;
+  /** Looks on the whole film (studioeffects.ts). */
+  effects?: StudioEffect[];
   title: string;
   aspect: string;
   scenes: Scene[];
@@ -126,7 +134,11 @@ export function storyFor(botId: string, input: any): StudioStory | null {
     !validPlatform(input.platform) || (input.platform && platformSpecs[input.platform as StudioPlatform].aspect !== input.aspect) ||
     !validWords(input.words, duration) ||
     !validWordStyle(input.wordStyle) ||
-    !validDucking(input.ducking)
+    !validDucking(input.ducking) ||
+    !validLayers(input.layers, duration, validEffects) ||
+    !validBrand(input.brand) ||
+    !validEffects(input.effects) ||
+    (input.clips ?? []).some((c: StudioClip) => c.effects !== undefined && (c.kind !== "visual" || !validEffects(c.effects)))
   )
     return null;
   return {
@@ -160,7 +172,11 @@ export function storyFor(botId: string, input: any): StudioStory | null {
       ...(c.pitch ? { pitch: true as const } : {}),
       ...(c.zoom ? { zoom: c.zoom.map(({ t, scale, x, y, ease }) => ({ t, scale, x, y, ...(ease ? { ease } : {}) })) } : {}),
       ...(c.clean ? { clean: c.clean, cleanOf: c.cleanOf } : {}),
+      ...(c.effects ? { effects: cleanEffects(c.effects) } : {}),
     })) } : {}),
+    ...(input.layers ? { layers: cleanLayers(input.layers, cleanEffects) } : {}),
+    ...(input.brand ? { brand: { colors: [input.brand.colors[0], input.brand.colors[1], input.brand.colors[2]] as [string, string, string] } } : {}),
+    ...(input.effects ? { effects: cleanEffects(input.effects) } : {}),
     scenes,
     aspect: input.aspect,
     audio: input.audio,
