@@ -107,6 +107,7 @@ export function storyFor(botId: string, input: any): StudioStory | null {
     ...(motion ? { motion: {
       type: motion.type, start: motion.start, end: motion.end,
       ...(motion.design ? { design: motion.design } : {}),
+      ...(motion.placement ? { placement: motion.placement } : {}),
       title: motion.title.trim(), steps: motion.steps.map(step => step.trim()),
     } } : {}),
     ...(input.captionStyle ? { captionStyle: input.captionStyle } : {}),

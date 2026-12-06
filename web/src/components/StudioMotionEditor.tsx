@@ -38,6 +38,13 @@ export function StudioMotionEditor({ motion, length, time, onSeek, onEdit }: {
               <option value="editorial">{tr("studio.subtitleStyle.editorial")}</option>
             </select>
           </label>
+          <label>{tr("studio.motionPlacement")}
+            <select className="input" value={motion.placement ?? "top"}
+              onChange={event => update({ placement: event.target.value === "lower" ? "lower" : "top" })}>
+              <option value="top">{tr("studio.motionTop")}</option>
+              <option value="lower">{tr("studio.motionLower")}</option>
+            </select>
+          </label>
           <label>{tr("studio.motionTitle")}
             <input className="input" type="text" maxLength={64} value={motion.title}
               onChange={event => update({ title: event.target.value })} />

@@ -4,7 +4,7 @@ import { reviewRush } from "../src/studioroughanalysis.js";
 import { applyRoughCuts, roughSource, validRoughReview, type RoughReview } from "../src/studioroughcut.js";
 import { validClips } from "../src/studioclips.js";
 import { validCaptions } from "../src/studiocaptions.js";
-import { validStudioMotion } from "../src/studiomotion.js";
+import { timelineComposition, validStudioMotion } from "../src/studiomotion.js";
 import type { StudioStory } from "../src/videostudio.js";
 
 const clip = { name: "Rush", path: "uploads/rush.mp4", start: 0, inPoint: 10, outPoint: 20 };
@@ -13,7 +13,7 @@ const story: StudioStory = {
   scenes: [{ text: "", media: "", seconds: 10, style: "capture" }],
   clips: [{ ...clip, id: "rush-video", kind: "visual", fit: "cover" }, { ...clip, id: "rush-audio", kind: "audio" }],
   captions: [{ start: .5, end: 4, text: "Premier passage." }, { start: 6.1, end: 8.6, text: "Deuxième passage." }],
-  motion: { type: "timeline", start: 4.5, end: 7.5, title: "Étapes", steps: ["Un", "Deux"] },
+  motion: { type: "timeline", placement: "lower", start: 4.5, end: 7.5, title: "Étapes", steps: ["Un", "Deux"] },
 };
 const review: RoughReview = {
   cuts: [{ start: 2, end: 3, reason: "silence" }, { start: 4, end: 6, reason: "filler" }], highlights: [],
@@ -49,6 +49,8 @@ test("applies only the accepted cut, keeping both tracks and timed overlays sync
   assert.equal(validCaptions(result.captions, 8), true);
   assert.equal(validStudioMotion(result.motion, 8), true);
   assert.equal(result.captions[1].start, 4.1);
+  assert.equal(result.motion.placement, "lower");
+  assert.match(timelineComposition(result.motion, "vertical"), /class="hf-track hf-lower"/);
   assert.equal(result.motion.start, 4);
   assert.equal(result.motion.end, 5.5);
   assert.equal(story.clips?.[0].outPoint, 20);
