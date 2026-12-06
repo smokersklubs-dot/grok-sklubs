@@ -160,7 +160,7 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
           </label>}
         </div>
         {singleRush && <label className="studio-rush-option"><input type="checkbox" checked={subtitleRush}
-          onChange={event => setSubtitleRush(event.target.checked)} /> {fr ? "Sous-titrer le son d’origine (30 premières secondes)" : "Subtitle the original audio (first 30 seconds)"}</label>}
+          onChange={event => setSubtitleRush(event.target.checked)} /> {tr("studio.rushSubtitle")}</label>}
         {!usingRush && <StudioLibraryAudio key={bot} bot={bot} value={libraryAudio} fr={fr} onPick={path => {
           setLibraryAudio(path); setSong(null); if (songInput.current) songInput.current.value = "";
         }} />}

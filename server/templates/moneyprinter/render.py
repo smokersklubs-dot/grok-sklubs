@@ -18,6 +18,25 @@ def ffmpeg(*args):
     return ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-filter_threads", "1", *map(str, args)]
 
 
+def apply_master_mix(source, mix, seconds, temp):
+    if not mix or not any(mix.values()):
+        return source
+    gain, fade_in, fade_out = (mix[key] for key in ("gainDb", "fadeIn", "fadeOut"))
+    scale = min(1, seconds / (fade_in + fade_out)) if fade_in + fade_out else 1
+    fade_in, fade_out = fade_in * scale, fade_out * scale
+    filters = []
+    if gain:
+        filters.append(f"volume={gain}dB")
+    if fade_in:
+        filters.append(f"afade=t=in:st=0:d={fade_in:.6f}")
+    if fade_out:
+        filters.append(f"afade=t=out:st={seconds-fade_out:.6f}:d={fade_out:.6f}")
+    output = temp / "master.mp4"
+    subprocess.run(ffmpeg("-i", source, "-map", "0", "-c", "copy", "-c:a", "aac",
+                          "-b:a", "192k", "-af", ",".join(filters), "-movflags", "+faststart", output), check=True)
+    return output
+
+
 def asset_files(bot, paths, temp, stack):
     if not re.fullmatch(r"[\w-]+", bot):
         raise ValueError("invalid bot")
@@ -185,6 +204,7 @@ def render(job, temp):
     output = Path(result["export"]["path"])
     if job.get("motionHtml"):
         output = add_hyperframes_overlay(output, job["motionHtml"], story["motion"], fps, temp)
+    output = apply_master_mix(output, story.get("mix"), total, temp)
     metadata = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_streams",
                            "-show_format", "-of", "json", str(output)]))
     video = next(s for s in metadata["streams"] if s["codec_type"] == "video")

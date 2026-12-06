@@ -18,6 +18,9 @@ const { storeBytes } = await import("../src/computer.js");
 const { storyFor, videoStudioTool, updateVideoStudio } = await import("../src/videostudio.js");
 const { studioTechniques } = await import("../src/studiotechniques.js");
 const { timelineComposition } = await import("../src/studiomotion.js");
+const { videoWorkflowTool } = await import("../src/videoworkflows.js");
+const { productionPhases } = await import("../src/videoproduction.js");
+const { masterLevel } = await import("../src/studioproductionsettings.js");
 const { pageFiles, pageVersions } = await import("../src/pagefiles.js");
 const { reviewChanges, parseReview } = await import("../src/peerreview.js");
 const { registerProvider } = await import("../src/llm/index.js");
@@ -54,6 +57,44 @@ registerProvider({
       usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 },
     };
   },
+});
+
+test("all supplied production skills open in two accounts without installing them into individual bots", async () => {
+  const unrelated = bots.create(other.id, { name: "Video user", model: "workflow-test:review" });
+  const ids = [...Object.values(productionPhases).flatMap(phase => phase.skills)];
+  assert.equal(new Set(ids).size, 23);
+  for (const [user, accountBot] of [[owner, bot], [other, unrelated]] as const) {
+    const context = { bot: accountBot, user, depth: 0, signal: new AbortController().signal };
+    const catalog = await videoWorkflowTool.run({}, context);
+    assert.match(catalog.content, /direction, montage, validation, livraison, integration/);
+    for (const phase of Object.keys(productionPhases)) {
+      const guide = await videoWorkflowTool.run({ phase }, context);
+      assert.equal(guide.isError, undefined);
+      assert.ok(guide.content.length > 200);
+    }
+    for (const skill_id of [...ids, "guidelines-composants-web", "lessons-mon-travail"]) {
+      const skill = await videoWorkflowTool.run({ skill_id }, context);
+      assert.equal(skill.isError, undefined, skill_id);
+      assert.ok(skill.content.length > 300, skill_id);
+    }
+    assert.equal((await videoWorkflowTool.run({ skill_id: "../secret" }, context)).isError, true);
+  }
+});
+
+test("studio preserves valid render treatments and accepts old projects", () => {
+  const mix = { gainDb: -6, fadeIn: .5, fadeOut: .5 };
+  assert.equal(storyFor(bot.id, story)?.mix, undefined);
+  const updated = storyFor(bot.id, { ...story, captionStyle: "contrast", mix });
+  assert.equal(updated?.captionStyle, "contrast");
+  assert.deepEqual(updated?.mix, mix);
+  assert.equal(storyFor(bot.id, { ...story, mix: { ...mix, gainDb: 7 } }), null);
+  assert.equal(storyFor(bot.id, { ...story, captionStyle: "unknown" }), null);
+  assert.equal(masterLevel(mix, 1, 0), 0);
+  assert.equal(masterLevel(mix, 1, .5), Math.pow(10, -6 / 20));
+  assert.equal(masterLevel(mix, 1, 1), 0);
+  assert.equal(masterLevel({ ...mix, fadeIn: 4, fadeOut: 4 }, 1, .5), Math.pow(10, -6 / 20));
+  const composition = timelineComposition({ type: "timeline", design: "editorial", start: 0, end: 1, title: "Test", steps: ["One", "Two"] }, "wide");
+  assert.match(composition, /class="hf-track hf-editorial"/);
 });
 
 test("interrupted exports are reclaimed, deduplicated and delivered once", async () => {

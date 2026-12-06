@@ -128,6 +128,14 @@ export const libraryVersion = (id: string): string | null => {
 };
 
 const textFor = (e: Entry, loc: Locale) => (e.text[loc] ? { ...e.text[loc]!, language: loc } : { ...e.text.en!, language: "en" as const });
+/** Read a shipped skill without copying it into any bot or writing to account state. */
+export function readLibrarySkill(id: string, locale: Locale) {
+  const entry = libraryEntries().find(item => item.id === id);
+  if (!entry) return undefined;
+  const text = textFor(entry, locale);
+  return { title: byLocale(locale, entry.title), body: text.body, licence: entry.licence, notice: entry.notice };
+}
+
 const agentsOf = (userId: string) => bots.list(userId).filter((b) => b.kind === "agent");
 const hasIt = (botId: string, e: Entry) => {
   const names = new Set(Object.values(e.title).filter((n): n is string => !!n).map((n) => n.toLowerCase()));

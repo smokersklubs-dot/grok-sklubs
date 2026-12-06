@@ -10,6 +10,7 @@ import { bots, pages } from "./store.js";
 import { MAX_CLIPS, MAX_PROJECT_SECONDS, MAX_SHOTS, validClips, type StudioClip } from "./studioclips.js";
 import { isStudioTechnique, studioTechniques, type StudioTechnique } from "./studiotechniques.js";
 import { validCaptions, type StudioCaption } from "./studiocaptions.js";
+import { studioCaptionStyles, studioMixSchema, validStudioMix, validCaptionStyle, type StudioMix, type StudioCaptionStyle } from "./studioproductionsettings.js";
 import { storyFromRush } from "./studiorush.js";
 import { studioMotionSchema, validStudioMotion, type StudioMotion } from "./studiomotion.js";
 
@@ -24,6 +25,8 @@ interface Scene {
 export interface StudioStory {
   clips?: StudioClip[];
   captions?: StudioCaption[];
+  captionStyle?: StudioCaptionStyle;
+  mix?: StudioMix;
   motion?: StudioMotion;
   title: string;
   aspect: string;
@@ -90,6 +93,8 @@ export function storyFor(botId: string, input: any): StudioStory | null {
     input.offset < 0 ||
     input.offset > MAX_PROJECT_SECONDS ||
     !validCaptions(input.captions, duration) ||
+    !validCaptionStyle(input.captionStyle) ||
+    !validStudioMix(input.mix) ||
     !validStudioMotion(motion, duration)
   )
     return null;
@@ -97,8 +102,11 @@ export function storyFor(botId: string, input: any): StudioStory | null {
     title,
     ...(motion ? { motion: {
       type: motion.type, start: motion.start, end: motion.end,
+      ...(motion.design ? { design: motion.design } : {}),
       title: motion.title.trim(), steps: motion.steps.map(step => step.trim()),
     } } : {}),
+    ...(input.captionStyle ? { captionStyle: input.captionStyle } : {}),
+    ...(input.mix ? { mix: { gainDb: input.mix.gainDb, fadeIn: input.mix.fadeIn, fadeOut: input.mix.fadeOut } } : {}),
     ...(input.captions ? { captions: input.captions.map(({ start, end, text }: StudioCaption) => ({ start, end, text: text.trim() })) } : {}),
     ...(input.clips?.length ? { clips: input.clips.map((c: StudioClip) => ({
       id: c.id, kind: c.kind, name: c.name.trim(), path: c.path, start: c.start, inPoint: c.inPoint, outPoint: c.outPoint,
@@ -135,6 +143,7 @@ function productionNotes(story: StudioStory): string {
   return [
     "# Production du montage",
     "Lis studio.json et conserve les médias et les repères de cette version. Identifie les prérequis avant un rendu spécialisé. Le rendu natif du Studio reste disponible pour chaque compte.",
+    "Guide partagé pour tous les bots via video_workflow : phase direction pour la charte et le storyboard, montage pour le rythme et le rendu, validation pour la recette, livraison pour la page et la diffusion autorisée, integration pour les outils externes. Utilise skill_id pour lire la compétence pertinente sans l’ajouter au bot.",
     ...Array.from(animationTechniques, id => "- Animation du plan · " + id + ". Référence disponible avec video_workflow(" + id + ")."),
     ...videoWorkflows
       .filter((w) => selected.has(w.id))
@@ -255,6 +264,8 @@ export const videoStudioTool: BuiltinTool = {
         aspect: { type: "string", enum: ["wide", "vertical", "square"] },
         audio: { type: "string", description: "Soundtrack from this bot's uploads/ or audio/ library, including a WAV returned by VoiceStudio generate_speech." },
         motion: studioMotionSchema,
+        captionStyle: { type: "string", enum: [...studioCaptionStyles], description: "Visual preset for timed subtitles, applied to preview and MP4." },
+        mix: studioMixSchema,
         captions: {type:"array", description:"Optional independent subtitles, in seconds from timeline start. Preserve their precise timing unless asked to change it.", items:{
           type:"object", properties:{start:{type:"number"}, end:{type:"number"}, text:{type:"string",maxLength:180}}, required:["start","end","text"]}},
         aiLabel: { type: "boolean", description: "Show a small « Généré par IA » / « AI-generated » mention on the video and mark the exported MP4 as AI-made in its metadata. Set it when the montage contains generated images or clips, or when the user asks." },
@@ -294,6 +305,8 @@ export const videoStudioTool: BuiltinTool = {
       scenes: raw,
       clips: a.clips,
       captions: a.captions,
+      captionStyle: a.captionStyle ?? "editorial",
+      mix: a.mix,
       motion: a.motion,
       aspect: a.aspect || "wide",
       audio: a.audio ?? "",

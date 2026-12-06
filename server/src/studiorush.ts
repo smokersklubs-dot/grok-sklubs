@@ -63,8 +63,8 @@ export async function storyFromRush(bot: BotRecord, args: Record<string, unknown
       { ...source, id: "rush-video", kind: "visual", scale: 1, fit: aspect ? "cover" : "contain" },
       ...(info.hasAudio && pcm.length ? [{ ...source, id: "rush-audio", kind: "audio" as const, volume: 1 }] : []),
     ],
-    ...(motion ? { motion } : {}),
-    captions, audio: "", offset: 0, muted: false,
+    ...(motion ? { motion: { ...motion, design: motion.design ?? "editorial" } } : {}),
+    captions, captionStyle: "editorial", audio: "", offset: 0, muted: false,
   };
 }
 

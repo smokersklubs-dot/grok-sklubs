@@ -1,5 +1,6 @@
 export interface StudioMotion {
   type: "timeline";
+  design?: "classic" | "editorial";
   start: number;
   end: number;
   title: string;
@@ -11,6 +12,7 @@ export function validStudioMotion(value: unknown, duration: number): value is St
   if (!value || typeof value !== "object") return false;
   const motion = value as StudioMotion;
   return motion.type === "timeline" &&
+    (motion.design === undefined || motion.design === "classic" || motion.design === "editorial") &&
     Number.isFinite(motion.start) && Number.isFinite(motion.end) && motion.start >= 0 &&
     motion.end - motion.start >= 0.499999 && motion.end - motion.start <= 30.000001 && motion.end <= duration + 0.000001 &&
     typeof motion.title === "string" && !!motion.title.trim() && motion.title.length <= 64 &&
@@ -24,6 +26,7 @@ export const studioMotionSchema = {
   additionalProperties: false,
   properties: {
     type: { type: "string", enum: ["timeline"] },
+    design: { type: "string", enum: ["classic", "editorial"] },
     start: { type: "number", minimum: 0 },
     end: { type: "number", description: "End in seconds, up to 30 seconds after start and within the video." },
     title: { type: "string", maxLength: 64 },
@@ -36,7 +39,8 @@ const escapeMarkup = (text: string) => text.replace(/[&<>"']/g, char =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char] ?? char));
 
 export function timelineMarkup(motion: StudioMotion): string {
-  return '<div class="hf-track"><span class="hf-title">' + escapeMarkup(motion.title) +
+  const editorial = motion.design === "editorial";
+  return '<div class="hf-track' + (editorial ? ' hf-editorial' : '') + '"><span class="hf-title">' + escapeMarkup(motion.title) +
     '</span><ol>' + motion.steps.map((step, index) =>
       '<li style="--step:' + index + '"><span class="hf-dot"></span><span>' + escapeMarkup(step) + '</span></li>',
     ).join("") + '</ol></div>';
@@ -53,6 +57,13 @@ export const timelineStyle = [
   '.hf-track li{min-width:0;position:relative;padding:1.3cqw 1cqw 0 0;border-top:.22cqw solid #d89963;',
   'overflow-wrap:anywhere;font-size:2cqw;animation:hf-enter .24s ease-out both;animation-delay:calc(.10s + var(--step)*.12s)}',
   '.hf-dot{position:absolute;left:0;top:-.48cqw;width:.75cqw;height:.75cqw;border-radius:50%;background:#ffbc7b}',
+  '.hf-track.hf-editorial{top:6%;left:5.5%;right:auto;width:min(78cqw,100%);padding:2.5cqw 3cqw 2.8cqw;',
+  'background:#141a22;color:#e5e9ef;border:0;border-left:.38cqw solid #ffca85;border-radius:.65cqw;',
+  'box-shadow:0 1.1cqw 3cqw rgba(0,0,0,.35)}',
+  '.hf-editorial .hf-title{color:#fff3dd;font-size:3.75cqw;letter-spacing:-.07cqw;line-height:1.04}',
+  '.hf-editorial ol{margin-top:2.15cqw;gap:1cqw}',
+  '.hf-editorial li{border-color:#697483;font-size:2.16cqw;line-height:1.25}',
+  '.hf-editorial .hf-dot{top:-.53cqw;width:.84cqw;height:.84cqw;background:#ffca85}',
   '.hf-seek .hf-track,.hf-seek li{animation-play-state:paused}',
   '.hf-seek .hf-track{animation-delay:var(--offset)}',
   '.hf-seek li{animation-delay:calc(var(--offset) + .10s + var(--step)*.12s)}',

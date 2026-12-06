@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { computerKind, workspaceOf } from "./computer.js";
 import { linuxExec } from "./linux.js";
 import type { BuiltinTool } from "./agent/tools.js";
+import { readLibrarySkill } from "./skillslibrary.js";
+import { findProductionSkill, productionGuidance, productionPhases } from "./videoproduction.js";
 import { animationSources, describeAnimationSource, readAnimationGuide } from "./animationreferences.js";
 
 export const videoWorkflows = [
@@ -47,14 +49,27 @@ const checkout = readFileSync(new URL("../templates/video-workflow.py", import.m
 export const videoWorkflowTool: BuiltinTool = {
   spec: {
     name: "video_workflow",
-    description: "List native Studio animation techniques, specialist workflows, and requirements for user-supplied video tools. A technique id returns its Studio usage. A source workflow can prepare pinned sources on the bot's Linux desktop. A reference documents external, platform-specific or separately licensed tools.",
+    description: "List native Studio animation techniques, specialist workflows, and requirements for user-supplied video tools. A technique id returns its Studio usage. A source workflow can prepare pinned sources on the bot's Linux desktop. A reference documents external, platform-specific or separately licensed tools. Use phase to plan premium production with the shared skill library; use skill_id to read one of those skills without installing it on the bot.",
     inputSchema: { type: "object", properties: {
       id: { type: "string", enum: [...animationSources.map(s => s.id), ...videoWorkflows.map(w => w.id), ...studioSourceCatalog.map(w => w.id)] },
+      phase: { type: "string", enum: Object.keys(productionPhases), description: "Show production guidance and the relevant shared skills." },
+      skill_id: { type: "string", description: "Read a skill ID listed in the production guide." },
       source_page: { type: "integer", minimum: 1, description: "Page of a native technique's upstream guide. Omit to show the summary." },
     } },
   },
   activity: "filming", label: "Video workflows", group: "computer", outside: true,
   run: async (a, c) => {
+    if (a.skill_id !== undefined) {
+      const id = findProductionSkill(a.skill_id);
+      const entry = id && readLibrarySkill(id, c.user.locale);
+      if (!entry) return { content: "Choose a shared skill ID from the video production guide.", isError: true };
+      return { summary: entry.title, content: [entry.title, entry.licence, entry.notice, entry.body].join("\n\n") };
+    }
+    if (a.phase !== undefined) {
+      const guidance = productionGuidance(a.phase, c.user.locale);
+      return guidance ? { content: guidance, summary: "Plan de production vidéo" } :
+        { content: "Choose a production phase from the guide.", isError: true };
+    }
     if (a.source_page !== undefined) {
       try {
         return { content: await readAnimationGuide(a.id, a.source_page) };
@@ -64,6 +79,9 @@ export const videoWorkflowTool: BuiltinTool = {
     }
     if (!a.id) return {
       content: [
+        "Premium video production · phase: " + Object.keys(productionPhases).join(", "),
+        "Use skill_id for a full shared skill. Phase guidance describes when to use each skill.",
+        "",
         "Studio animation techniques · apply per scene in the video Studio",
         ...animationSources.map(s => `${s.id}: ${s.use}`),
         "",
