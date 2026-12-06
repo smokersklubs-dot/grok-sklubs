@@ -184,6 +184,7 @@ function ArtifactPanelContent({
               thread={thread}
               mp4={project.studioMp4 && !readOnly}
               editable={!!canEdit}
+              onSaved={currentVersion}
             />
           ) : (
             <iframe

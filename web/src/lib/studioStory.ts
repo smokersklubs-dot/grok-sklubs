@@ -1,5 +1,6 @@
 import type { StudioClip } from "../../../server/src/studioclips";
 import type { StudioTechnique } from "../../../server/src/studiotechniques";
+import type { StudioCaption } from "../../../server/src/studiocaptions";
 import { drawTechnique, kineticTitle, techniqueColors, techniqueLabels } from "./studioTechniques.ts";
 
 export type Style = "editorial" | "draw" | "diagram" | "type" | "capture";
@@ -14,6 +15,7 @@ export interface Scene {
 }
 export interface Story {
   clips?: StudioClip[];
+  captions?: StudioCaption[];
   title: string;
   scenes: Scene[];
   aspect: "wide" | "vertical" | "square";
@@ -145,7 +147,7 @@ export function drawFrame(canvas: HTMLCanvasElement, story: Story, assets: Map<s
         dh = ih * scale;
       ctx.drawImage(image, (w - dw) / 2, (h * (scene.text ? 0.73 : 1) - dh) / 2, dw, dh);
     }
-  } else {
+  } else if (story.captions === undefined || scene.text) {
     ctx.strokeStyle = accent;
     ctx.lineWidth = Math.max(3, w * 0.008);
     ctx.lineCap = "round";
@@ -187,7 +189,7 @@ export function drawFrame(canvas: HTMLCanvasElement, story: Story, assets: Map<s
     const iw = el instanceof HTMLVideoElement ? el.videoWidth : el.naturalWidth;
     const ih = el instanceof HTMLVideoElement ? el.videoHeight : el.naturalHeight;
     if (!iw || !ih) continue;
-    const fit = Math.min(w / iw, h / ih) * (c.scale ?? .5);
+    const fit = (c.fit === "cover" ? Math.max(w / iw, h / ih) : Math.min(w / iw, h / ih)) * (c.scale ?? .5);
     const dw = iw * fit, dh = ih * fit;
     ctx.save();
     ctx.globalAlpha = c.opacity ?? 1;
@@ -216,9 +218,41 @@ export function drawFrame(canvas: HTMLCanvasElement, story: Story, assets: Map<s
   ctx.globalAlpha = Math.min(1, 0.4 + local * 3);
   shown.forEach((s, i) => ctx.fillText(s, pad, yText + i * font * 1.12, w - pad * 2));
   ctx.globalAlpha = 1;
-  ctx.fillStyle = accent;
-  ctx.fillRect(pad, h * 0.95, ((w - 2 * pad) * (index + p)) / story.scenes.length, Math.max(2, h * 0.005));
+  if (story.captions === undefined) {
+    ctx.fillStyle = accent;
+    ctx.fillRect(pad, h * 0.95, ((w - 2 * pad) * (index + p)) / story.scenes.length, Math.max(2, h * 0.005));
+  }
+  const subtitle = story.captions?.find(cue => cue.start <= time && time < cue.end);
+  if (subtitle) drawSubtitle(ctx, subtitle.text, w, h);
   if (story.aiLabel) drawAiLabel(ctx, story.aiLabel, w, h);
+}
+
+function drawSubtitle(ctx: CanvasRenderingContext2D, text: string, w: number, h: number) {
+  const size = Math.round(Math.min(w, h) * .052);
+  const limit = w * .84;
+  const leading = size * 1.24;
+  const lines: string[] = [];
+  let line = "";
+  ctx.save();
+  ctx.font = "700 " + size + "px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (const word of text.split(/\s+/)) {
+    const next = line ? line + " " + word : word;
+    if (line && ctx.measureText(next).width > limit) { lines.push(line); line = word; }
+    else line = next;
+  }
+  if (line) lines.push(line);
+  let y = h * .9 - lines.length * leading;
+  for (const value of lines) {
+    const box = Math.min(limit, ctx.measureText(value).width) + size * .72;
+    ctx.fillStyle = "rgba(10,12,16,.88)";
+    ctx.fillRect((w - box) / 2, y, box, leading);
+    ctx.fillStyle = "#fff";
+    ctx.fillText(value, w / 2, y + leading / 2, limit);
+    y += leading;
+  }
+  ctx.restore();
 }
 
 /** The visible « Généré par IA » mention: a small dark pill in the top-right corner, readable on any picture. */

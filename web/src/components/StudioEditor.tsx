@@ -11,6 +11,7 @@ import { StudioSpeech } from "./StudioSpeech";
 import { StudioPlayback } from "./StudioPlayback";
 import { StudioClips } from "./StudioClips";
 import { MAX_PROJECT_SECONDS, MAX_SHOTS, validClips } from "../../../server/src/studioclips";
+import { validCaptions } from "../../../server/src/studiocaptions";
 import { StudioLibraryAudio } from "./StudioLibraryAudio";
 import { StudioSubtitles } from "./StudioSubtitles";
 import { ErrorNote, Loading } from "./ui";
@@ -22,13 +23,14 @@ export function StudioEditor({
   name,
   preview,
   version,
-  editable, mp4, thread,
+  editable, mp4, thread, onSaved,
 }: {
   bot: string;
   name: string;
   preview: string;
   version: number;
   editable: boolean; mp4?: boolean; thread?: number;
+  onSaved?: () => void;
 }) {
   const fr = useStore((s) => s.locale === "fr");
   const [solo,setSolo]=useState("");
@@ -36,6 +38,7 @@ export function StudioEditor({
     [time, setTime] = useState(0),
     [dirty, setDirty] = useState(false),
     [busy, setBusy] = useState(false),
+    [savedVersion, setSavedVersion] = useState(version),
     [error, setError] = useState("");
   useEffect(() => {
     let active = true;
@@ -44,11 +47,12 @@ export function StudioEditor({
     setDirty(false);
     setTime(0);
     setStory(null);
+    setSavedVersion(version);
     fetch(preview + "studio.json", { credentials: "same-origin", signal: abort.signal })
       .then(async (r) => {
         if (!r.ok) throw Error("Studio " + r.status);
         const s = await r.json();
-        if (!validClips(s?.clips) || !validStory(s)) throw Error(tr("studio.invalidProject"));
+        if (!validClips(s?.clips) || !validStory(s) || !validCaptions(s.captions, duration(s))) throw Error(tr("studio.invalidProject"));
         if (active) setStory(s);
       })
       .catch((e) => {
@@ -89,15 +93,22 @@ export function StudioEditor({
       setError(tr("studio.checkShotsTimings"));
       return;
     }
+    if (!validCaptions(model.captions, total)) {
+      setError(fr ? "Vérifie le texte et les repères des sous-titres. Ils doivent suivre l’ordre du montage sans se chevaucher." :
+        "Check the subtitle text and timing. Cues must be in order and must not overlap.");
+      return;
+    }
     setError("");
     setBusy(true);
     try {
-      await api("POST", "/bots/" + bot + "/video-studio", {
+      const saved = await api<{ version: number }>("POST", "/bots/" + bot + "/video-studio", {
         key: name.slice("artifact-video-".length),
-        version,
+        version: savedVersion,
         story: model,
       });
+      setSavedVersion(saved.version);
       setDirty(false);
+      onSaved?.();
     } catch (e) {
       setError(errText(e));
     } finally {
@@ -121,8 +132,8 @@ export function StudioEditor({
   return (
     <section className="studio-editor">
       <StudioPlayback solo={speakers.includes(solo) ? solo : ""} story={story} bot={bot} time={time} onTime={setTime} fr={fr} />
-      <StudioSubtitles story={story} fr={fr} />
-      {mp4 && <StudioMp4 key={name + "/" + version} bot={bot} name={name} version={version} dirty={dirty || busy} fr={fr} thread={thread} />}
+      <StudioSubtitles story={story} fr={fr} onSeek={setTime} onEdit={editable && !busy ? captions => update({ ...model, captions }) : undefined} />
+      {mp4 && <StudioMp4 key={name + "/" + savedVersion} bot={bot} name={name} version={savedVersion} dirty={dirty || busy} fr={fr} thread={thread} />}
       <div className="studio-tracks" aria-label={tr("studio.timelineTracks")}>
         {(["Image", tr("studio.titles"), "Audio"] as const).map((label, i) => (
           <div className="studio-track" key={label}>

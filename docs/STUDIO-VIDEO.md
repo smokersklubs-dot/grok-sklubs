@@ -16,6 +16,10 @@ Un montage accepte 60 plans, 48 clips indépendants et 5 minutes. Chaque import 
 
 ## Créer un Reel depuis la conversation
 
+Dépose un MP4, MOV H.264 ou WebM dans la conversation de Jiren et demande par exemple « Découpe de 3 à 16 secondes, garde le son du rush et sous-titre ce que je dis ». Le studio analyse les paroles avec Whisper local et conserve le passage d’origine. La coupe automatique à la demande accepte jusqu’à 60 secondes. Sans durée indiquée, elle prend jusqu’à 30 secondes.
+
+Dans **Sous-titres**, corrige le texte ou ses repères. Le bouton de chaque ligne place la lecture au début du sous-titre. **Enregistrer** crée une version, puis **Créer le MP4** exporte cette version avec les sous-titres incrustés et le son du rush. Le même volet permet aussi de télécharger les fichiers SRT et VTT. Un rush sans paroles détectées ouvre un montage dont la piste de sous-titres est vide.
+
 « Fais-moi un Reel de quinze secondes sur la germination avec une voix off en français » demande au bot d’écrire le script, de créer les plans verticaux dans le studio, puis de livrer le film dans le chat. Pour modifier le film, corriger le montage et exporter sa nouvelle version. Depuis le studio, **Créer le MP4** exporte la version enregistrée et **Lire les titres en voix off** ajoute une narration.
 
 Sur les bureaux Linux, le rendu utilise le moteur local de MoneyPrinterTurbo. Chromium dessine les images avec le même code que l’aperçu. Le moteur assemble les plans en H.264 avec une piste AAC. Il reprend les fichiers du bot, les légendes, la durée, le décalage et la sourdine de la bande-son. La voix française ou anglaise est synthétisée par le service Piper local quand il est disponible. Le film est livré dans la bibliothèque du bot et dans sa conversation. La publication sur les réseaux sociaux est une action distincte. [Source du moteur et licence MIT](https://github.com/harry0703/MoneyPrinterTurbo/tree/92e0f9a55b91e353565015aab74b7c50cc28f148)

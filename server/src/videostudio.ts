@@ -9,6 +9,8 @@ import { pageFiles, pageVersions } from "./pagefiles.js";
 import { bots, pages } from "./store.js";
 import { MAX_CLIPS, MAX_PROJECT_SECONDS, MAX_SHOTS, validClips, type StudioClip } from "./studioclips.js";
 import { isStudioTechnique, studioTechniques, type StudioTechnique } from "./studiotechniques.js";
+import { validCaptions, type StudioCaption } from "./studiocaptions.js";
+import { storyFromRush } from "./studiorush.js";
 
 interface Scene {
   technique?: StudioTechnique;
@@ -20,6 +22,7 @@ interface Scene {
 }
 export interface StudioStory {
   clips?: StudioClip[];
+  captions?: StudioCaption[];
   title: string;
   aspect: string;
   scenes: Scene[];
@@ -80,14 +83,17 @@ export function storyFor(botId: string, input: any): StudioStory | null {
     (input.audio !== "" && !asset(input.audio, sound, /^(?:uploads|audio)\/[^/\\]+$/)) ||
     !Number.isFinite(input.offset) ||
     input.offset < 0 ||
-    input.offset > MAX_PROJECT_SECONDS
+    input.offset > MAX_PROJECT_SECONDS ||
+    !validCaptions(input.captions, Math.max(scenes.reduce((sum, scene) => sum + scene.seconds, 0),
+      ...(input.clips ?? []).map((clip: StudioClip) => clip.start + (clip.outPoint - clip.inPoint))))
   )
     return null;
   return {
     title,
+    ...(input.captions ? { captions: input.captions.map(({ start, end, text }: StudioCaption) => ({ start, end, text: text.trim() })) } : {}),
     ...(input.clips?.length ? { clips: input.clips.map((c: StudioClip) => ({
       id: c.id, kind: c.kind, name: c.name.trim(), path: c.path, start: c.start, inPoint: c.inPoint, outPoint: c.outPoint,
-      ...(c.kind === "audio" ? {volume: c.volume ?? 1} : {x: c.x ?? .5, y: c.y ?? .5, scale: c.scale ?? .5, opacity: c.opacity ?? 1}),
+      ...(c.kind === "audio" ? {volume: c.volume ?? 1} : {x: c.x ?? .5, y: c.y ?? .5, scale: c.scale ?? .5, opacity: c.opacity ?? 1, ...(c.fit ? { fit: c.fit } : {})}),
     })) } : {}),
     scenes,
     aspect: input.aspect,
@@ -127,7 +133,7 @@ function productionNotes(story: StudioStory): string {
     "Pour un rendu avancé, travaille dans la bibliothèque du bot. Examine les premières, intermédiaires et dernières images puis vérifie le fichier exporté avec ffprobe.",
   ].join("\n\n");
 }
-function saveProject(name: string, story: StudioStory, ctx: Parameters<typeof publishPage>[1]) {
+export function saveProject(name: string, story: StudioStory, ctx: Parameters<typeof publishPage>[1]) {
   const html =
     '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>' +
     escape(story.title) +
@@ -172,17 +178,60 @@ export function registerVideoStudio(api: Hono<any>) {
     if (prior && b.version == null) return c.json(result(prior));
     if (b.version != null && (!prior || pageVersions.list(bot.id, path)[0]?.id !== b.version))
       return c.json({ error: "Une autre version a été enregistrée. Rouvre le montage." }, 409);
-    const story = storyFor(bot.id, b.story);
+    let story: StudioStory | null;
+    try {
+      const rawStory = b.rush && typeof b.rush === "object" ? await storyFromRush(bot, b.rush, c.req.raw.signal) : b.story;
+      story = storyFor(bot.id, rawStory);
+    } catch (error) {
+      return c.json({ error: (error as Error).message }, 400);
+    }
     if (!story)
       return c.json(
         { error: "Vérifie les médias et les repères. Le montage accepte 60 plans, 48 clips et 5 minutes." },
         400,
       );
+    if (b.rush && b.version == null) {
+      const alreadyCreated = pages.forPath(bot.id, path, config.publicUrl);
+      if (alreadyCreated) return c.json(result(alreadyCreated));
+    }
     const published = saveProject(name, story, { bot, user });
     if (published.isError) return c.json({ error: published.content }, 400);
     return c.json(result(pages.forPath(bot.id, path, config.publicUrl)!));
   });
 }
+
+export const videoRushTool: BuiltinTool = {
+  spec: {
+    name: "video_studio_from_rush",
+    description: "Turn a video uploaded to this bot into one private editable clip with its original sound and automatic timed subtitles. Use this for a clip, Reel or Short based on an uploaded rush, instead of creating simulated captions or generating replacement footage. The user can correct the preview and export MP4.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        file: { type: "string", description: "Exact uploads/ path of the rush from the chat attachment." },
+        title: { type: "string" },
+        start_seconds: { type: "number", minimum: 0 },
+        duration_seconds: { type: "number", minimum: 0.5, maximum: 60, description: "Defaults to up to 30 seconds from the selected start." },
+        aspect: { type: "string", enum: ["wide", "vertical", "square"], description: "Omit to match the source orientation." },
+        language: { type: "string", description: "Language of the original speech, such as fr, en or auto." },
+      },
+      required: ["file"],
+    },
+  },
+  group: "pages",
+  activity: "filming",
+  label: "Sous-titrer le rush",
+  run: async (a, c) => {
+    if (c.origin && c.origin !== "user" || c.bot.userId !== c.user.id) return { isError: true, content: "Le montage est réservé à la demande du propriétaire de ce bot." };
+    try {
+      const story = storyFor(c.bot.id, await storyFromRush(c.bot, a, c.signal));
+      if (!story) return { isError: true, content: "Le montage contient des repères invalides." };
+      const name = "artifact-video-" + randomUUID();
+      const out = saveProject(name, story, c);
+      if (out.isError) return out;
+      return { summary: story.title, content: `Montage privé ${name}. ${story.captions?.length ?? 0} sous-titre(s) détecté(s). ${out.content}` };
+    } catch (error) { return { isError: true, content: (error as Error).message }; }
+  },
+};
 
 export const videoStudioTool: BuiltinTool = {
   spec: {
@@ -195,6 +244,8 @@ export const videoStudioTool: BuiltinTool = {
         title: { type: "string" },
         aspect: { type: "string", enum: ["wide", "vertical", "square"] },
         audio: { type: "string", description: "Soundtrack from this bot's uploads/ or audio/ library, including a WAV returned by VoiceStudio generate_speech." },
+        captions: {type:"array", description:"Optional independent subtitles, in seconds from timeline start. Preserve their precise timing unless asked to change it.", items:{
+          type:"object", properties:{start:{type:"number"}, end:{type:"number"}, text:{type:"string",maxLength:180}}, required:["start","end","text"]}},
         aiLabel: { type: "boolean", description: "Show a small « Généré par IA » / « AI-generated » mention on the video and mark the exported MP4 as AI-made in its metadata. Set it when the montage contains generated images or clips, or when the user asks." },
         clips: {type:"array", maxItems: MAX_CLIPS, description:"Independent overlapping tracks in back-to-front order. Visual clips use images or silent video. Use audio clips for music or overlapping recorded voices.", items:{
           type:"object", properties:{id:{type:"string"},kind:{enum:["visual","audio"]},name:{type:"string"},path:{type:"string"},
@@ -231,6 +282,7 @@ export const videoStudioTool: BuiltinTool = {
       title: a.title,
       scenes: raw,
       clips: a.clips,
+      captions: a.captions,
       aspect: a.aspect || "wide",
       audio: a.audio ?? "",
       offset: 0,

@@ -15,3 +15,12 @@ test("generated workspace audio can play without allowing a different bot's fold
   assert.equal(validStory({ ...story, audio: "uploads/music.mp3" }), true);
   assert.equal(validStory({ ...story, audio: "audio/../other/voice.wav" }), false);
 });
+
+test("the reworded rush subtitle exports with its own start and end", () => {
+  const story = {
+    scenes: [{ text: "Old shot title", seconds: 8 }],
+    captions: [{ start: 0.6, end: 2.45, text: "Bonjour !" }, { start: 4.1, end: 6, text: "Sous-titre corrigé." }],
+  };
+  assert.equal(studioSubtitles(story, "srt"), "1\n00:00:00,600 --> 00:00:02,450\nBonjour !\n\n2\n00:00:04,100 --> 00:00:06,000\nSous-titre corrigé.\n");
+  assert.equal(studioSubtitles({ ...story, captions: [] }, "vtt"), "WEBVTT\n\n\n");
+});
