@@ -79,3 +79,42 @@ test("other OpenAI-compatible providers keep their existing SSE transport", asyn
   assert.deepEqual(sent.stream_options, { include_usage: true });
   assert.deepEqual(result.content, [{ type: "text", text: "stream works" }]);
 });
+
+test("a Quick Tunnel timeout (524) or closed tunnel (530) goes to the backup model, never a new try", async () => {
+  for (const status of [524, 530]) {
+    const provider = new OpenAiCompatProvider({
+      id: "kaggle", label: "Kaggle", baseUrl: "https://example.trycloudflare.com/v1",
+      apiKeyEnv: "", apiKey: () => "secret", models: ["qwen3:14b"],
+      fetch: async () => new Response("error code: " + status, { status }),
+    });
+    await assert.rejects(provider.runTurn(turn()), (err: any) => {
+      assert.equal(err.transient, false);
+      assert.equal(err.status, status);
+      assert.equal(err.code, status === 524 ? "timeout" : null);
+      return true;
+    });
+  }
+});
+
+test("the same 524 from an ordinary provider keeps its usual new tries", async () => {
+  const provider = new OpenAiCompatProvider({
+    id: "other", label: "Other", baseUrl: "https://other.example/v1",
+    apiKeyEnv: "", apiKey: () => "secret", models: ["m"],
+    fetch: async () => new Response("timeout", { status: 524 }),
+  });
+  await assert.rejects(provider.runTurn(turn()), (err: any) => err.transient === true);
+});
+
+test("Ollama's `reasoning` field reaches the reasoning view through a Quick Tunnel", async () => {
+  let thought = "";
+  const provider = new OpenAiCompatProvider({
+    id: "kaggle", label: "Kaggle", baseUrl: "https://example.trycloudflare.com/v1",
+    apiKeyEnv: "", apiKey: () => "secret", models: ["qwen3:14b"],
+    fetch: async () => new Response(JSON.stringify({
+      choices: [{ message: { role: "assistant", content: "Bonjour", reasoning: "Je salue." }, finish_reason: "stop" }],
+    }), { headers: { "content-type": "application/json" } }),
+  });
+  const result = await provider.runTurn(turn({ onReasoning: (d) => { thought += d; } }));
+  assert.equal(thought, "Je salue.");
+  assert.deepEqual(result.content, [{ type: "text", text: "Bonjour" }]);
+});

@@ -30,6 +30,17 @@ export function isCloudflareQuickTunnel(baseUrl: string): boolean {
   } catch { return false; }
 }
 
+/**
+ * Cloudflare's own answers for a Quick Tunnel that cannot help: 524, no response from the origin within its 100 s proxy
+ * read timeout (https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-524/);
+ * 530, the tunnel is no longer connected. Neither is worth a new try of the same call.
+ */
+export function quickTunnelFailure(label: string, status: number): ProviderError {
+  return status === 524
+    ? new ProviderError(`${label}: no answer within Cloudflare's 100 s limit for a temporary tunnel (524). Try a shorter request or a smaller model.`, { status, transient: false, code: "timeout" })
+    : new ProviderError(`${label}: the temporary tunnel is closed (${status}). Restart the Kaggle notebook and update the address in Mon service.`, { status, transient: false });
+}
+
 function toWire(system: string, messages: ChatMessage[], o: WireOpts = { providerId: "", echoReasoning: false, images: true }): WireMessage[] {
   const out: WireMessage[] = [{ role: "system", content: system }];
   for (const m of messages) {
@@ -206,6 +217,10 @@ export class OpenAiCompatProvider implements LlmProvider {
       }
       const own = this.opts.httpError?.(res.status, detail, retryAfterOf(res.headers));
       if (own) throw own;
+      // Quick Tunnel: Cloudflare gives up after 100 s without a response (524), and answers 530 once the tunnel is gone
+      // (the Kaggle session ended). Another try would redo the same long generation, or knock on a closed tunnel:
+      // move straight on to the backup model instead (agent/loop.ts, a non-transient error).
+      if (quickTunnel && (res.status === 524 || res.status === 530)) throw quickTunnelFailure(this.label, res.status);
       if (isContextTooLong(res.status, detail)) throw new ProviderError(`${this.label}: the request is too long for the model (${detail})`, { status: res.status, transient: false, code: "context_length" });
       const rid = requestIdOf(res.headers);
       if (isContentFiltered(res.status, detail)) throw new ProviderError(`${this.label} API error ${res.status}${withRequestId(rid)}: ${detail}`, { status: res.status, transient: false, code: "content_filter", requestId: rid });
@@ -227,7 +242,9 @@ export class OpenAiCompatProvider implements LlmProvider {
       }
       const delta = {
         ...(typeof message.content === "string" ? { content: message.content } : {}),
-        ...(typeof message.reasoning_content === "string" ? { reasoning_content: message.reasoning_content } : {}),
+        // Ollama sends the thinking as `reasoning` (Message in its openai/openai.go), DeepSeek-style APIs as `reasoning_content`.
+        ...(typeof message.reasoning_content === "string" ? { reasoning_content: message.reasoning_content }
+          : typeof message.reasoning === "string" ? { reasoning_content: message.reasoning } : {}),
         ...(Array.isArray(message.tool_calls) ? {
           tool_calls: message.tool_calls.map((tc: any, index: number) => ({
             index, id: tc.id, function: tc.function,
