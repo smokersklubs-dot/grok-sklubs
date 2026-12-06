@@ -58,7 +58,7 @@ export function StudioClips({ bot, story, time, editable, busy, onSeek, onChange
   const edit = (patch: Partial<StudioClip>) => apply(clips.map(c => c.id === selected ? {...c, ...patch} : c));
   const split = () => {
     if (!current) return;
-    const cut = rounded(current.inPoint + time - current.start);
+    const cut = rounded(current.inPoint + (time - current.start) * (current.speed ?? 1));
     const second = { ...current, id: crypto.randomUUID(), inPoint: cut, start: rounded(time) };
     if (apply(clips.flatMap(c => c.id === selected ? [{ ...c, outPoint: cut }, second] : [c]))) select(second.id);
   };
@@ -121,7 +121,7 @@ export function StudioClips({ bot, story, time, editable, busy, onSeek, onChange
             {slider("opacity", tr("studio.layer.opacity"), 1)}</>}
         </div>
         <div className="studio-layer-actions">
-          <button type="button" className="btn btn-small" disabled={clips.length >= MAX_CLIPS || time - current.start < .04 || current.start + current.outPoint - current.inPoint - time < .04}
+          <button type="button" className="btn btn-small" disabled={clips.length >= MAX_CLIPS || time - current.start < .04 || current.start + (current.outPoint - current.inPoint) / (current.speed ?? 1) - time < .04}
             onClick={split}>{tr("studio.splitAtPlayhead")}</button>
           {current.kind === "visual" && <>
             <button type="button" className="btn btn-small" disabled={clips.indexOf(current) === 0} onClick={() => reorder(-1)}>{tr("studio.moveBack")}</button>

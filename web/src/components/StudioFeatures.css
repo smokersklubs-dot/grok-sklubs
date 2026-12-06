@@ -1,0 +1,25 @@
+/* Export presets, animated captions, ducking, speed, zooms, voice cleaning and the quality check (Studio, phase 1). */
+.studio-safe-guides { position: absolute; inset: 0; pointer-events: none; }
+.studio-safe-guides i { position: absolute; background: rgba(255, 70, 90, .22); }
+.studio-safe-guides .is-top { top: 0; left: 0; right: 0; }
+.studio-safe-guides .is-bottom { bottom: 0; left: 0; right: 0; }
+.studio-safe-guides .is-side { right: 0; }
+.studio-safe-guides .is-free { background: transparent; border: 1px dashed rgba(255, 255, 255, .7); border-radius: 2px; }
+.studio-feature { display: grid; gap: .55rem; }
+.studio-feature .studio-slider output { min-width: 3.6rem; }
+.studio-feature-row { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; }
+.studio-feature-row .btn, .studio-feature .studio-check { min-height: 2.75rem; }
+.studio-colour { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.75rem; }
+.studio-colour input[type="color"] { inline-size: 2.75rem; block-size: 2.75rem; padding: 0; border: 1px solid var(--border); border-radius: .4rem; background: none; }
+.studio-word-line { display: flex; flex-wrap: wrap; gap: .35rem; }
+.studio-word-line .input { inline-size: 7.5rem; min-height: 2.75rem; }
+.studio-word-edit { display: grid; gap: .25rem; }
+.studio-word-edit .studio-feature-row .btn { min-height: 2.75rem; padding-inline: .5rem; font-size: .78rem; }
+.studio-duck-curve { inline-size: 100%; block-size: 3.2rem; border: 1px solid var(--border); border-radius: .4rem; background: var(--surface, transparent); }
+.studio-duck-curve path { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.studio-quality { display: grid; gap: .5rem; }
+.studio-quality-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
+.studio-quality-list li { display: grid; gap: .4rem; padding: .55rem .65rem; border: 1px solid var(--border); border-inline-start: .3rem solid #d6a23a; border-radius: .5rem; font-size: .84rem; }
+.studio-quality-list li[data-severity="info"] { border-inline-start-color: #4f8fd6; }
+.studio-quality-list .studio-feature-row .btn { min-height: 2.75rem; }
+.studio-quality-ok { color: var(--muted); font-size: .84rem; }

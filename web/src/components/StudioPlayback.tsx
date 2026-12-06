@@ -1,15 +1,24 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { t as tr } from "../i18n";
 import { useStore } from "../store";
-import { drawFrame, duration, visualSources, visualTimes, mediaUrl, type Story, type Visual } from "../lib/studioStory";
+import { drawFrame, duration, visualRates, visualSources, visualTimes, mediaUrl, type Story, type Visual } from "../lib/studioStory";
 import { timelineAudio } from "../lib/studioAudio";
 import { ErrorNote } from "./ui";
 import { timelineMarkup, timelineStyle } from "../../../server/src/studiomotion";
 
 import { StudioTransport } from "./StudioTransport";
+import { StudioSafeGuides } from "./StudioSafeGuides";
+import type { FrameSample } from "../lib/studioQuality";
 
-/** What the editor's keyboard shortcuts can do with the preview. */
-export interface PlayerControl { toggle: () => void; stop: () => void }
+/** What the editor can do with the preview: play and stop (keyboard), a cover picture, frames for the quality check. */
+export interface PlayerControl {
+  toggle: () => void;
+  stop: () => void;
+  /** The frame at `time` as a JPEG of `width` × `height` (the export size). */
+  cover?: (time: number, width: number, height: number) => Promise<Blob | null>;
+  /** Brightness and change of the frames at these times (drawn small, videos seeked like the export does). */
+  probe?: (times: number[], progress: (done: number) => void, signal: AbortSignal) => Promise<FrameSample[]>;
+}
 const stored = (key: string) => { try { return localStorage.getItem(key) === "1"; } catch { return false; } };
 const keep = (key: string, on: boolean) => { try { localStorage.setItem(key, on ? "1" : "0"); } catch { /* private mode */ } };
 
@@ -113,10 +122,11 @@ export function StudioPlayback({
   }, [sources, story.audio, bot, locale]);
   function paint(t: number, running: boolean) {
     if (!canvas.current) return;
-    const target = visualTimes(story, t);
+    const target = visualTimes(story, t), rates = visualRates(story);
     for (const [path, el] of assets.current)
       if (el instanceof HTMLVideoElement) {
-        const wanted = target.get(path);
+        const wanted = target.get(path), rate = rates.get(path) ?? 1;
+        if (el.playbackRate !== rate) el.playbackRate = rate;
         if (wanted === undefined) {
           if (!el.paused) el.pause();
           continue;
@@ -262,7 +272,55 @@ export function StudioPlayback({
     }
   }
 
-  if (control) control.current = { toggle: () => (mode ? stop.current() : void start(false)), stop: () => stop.current() };
+  /** Seek every video to the export's time for `t` (waiting for the decoded frame), then draw on `target`. */
+  async function drawAt(target: HTMLCanvasElement, t: number) {
+    await Promise.all([...visualTimes(story, t)].map(async ([key, local]) => {
+      const el = assets.current.get(key);
+      if (!(el instanceof HTMLVideoElement)) return;
+      el.pause();
+      const point = Math.min(local, Math.max(0, (el.duration || 0) - 0.04));
+      if (Math.abs(point - el.currentTime) <= 0.005) return;
+      const done = new Promise(resolve => el.addEventListener("seeked", resolve, { once: true }));
+      el.currentTime = point;
+      await Promise.race([done, new Promise(resolve => setTimeout(resolve, 3000))]);
+    }));
+    drawFrame(target, story, assets.current, t);
+  }
+  if (control) control.current = {
+    toggle: () => (mode ? stop.current() : void start(false)), stop: () => stop.current(),
+    cover: async (t, w, h) => {
+      if (!ready) return null;
+      stop.current();
+      const target = Object.assign(document.createElement("canvas"), { width: w, height: h });
+      await drawAt(target, t);
+      return new Promise(resolve => target.toBlob(resolve, "image/jpeg", 0.92));
+    },
+    probe: async (times, progress, signal) => {
+      if (!ready) return [];
+      stop.current();
+      const target = Object.assign(document.createElement("canvas"), { width: 64, height: Math.max(36, Math.round(64 * height / width)) });
+      const ctx = target.getContext("2d", { willReadFrequently: true })!;
+      const out: FrameSample[] = [];
+      let before: Uint8ClampedArray | null = null;
+      for (const [i, t] of times.entries()) {
+        if (signal.aborted) break;
+        await drawAt(target, t);
+        const data = ctx.getImageData(0, 0, target.width, target.height).data;
+        let luma = 0, change = 0;
+        for (let p = 0; p < data.length; p += 4) {
+          luma += 0.2126 * data[p] + 0.7152 * data[p + 1] + 0.0722 * data[p + 2];
+          if (before) change += Math.abs(data[p] - before[p]) + Math.abs(data[p + 1] - before[p + 1]) + Math.abs(data[p + 2] - before[p + 2]);
+        }
+        const pixels = data.length / 4;
+        const video = [...visualTimes(story, t).keys()].some(key => assets.current.get(key) instanceof HTMLVideoElement);
+        out.push({ t, luma: luma / pixels, change: before ? change / pixels / 3 : 255, video });
+        before = data;
+        progress(i + 1);
+      }
+      paint(time, false);
+      return out;
+    },
+  };
   const motion = story.motion;
   const showMotion = motion && time >= motion.start && time < motion.end;
   return (
@@ -274,7 +332,8 @@ export function StudioPlayback({
         {showMotion && <div className="hf-stage hf-seek" aria-hidden="true"
           style={{ "--offset": `${-(time - motion.start)}s` } as CSSProperties}
           dangerouslySetInnerHTML={{ __html: timelineMarkup(motion) }} />}
-        {guides && <div className="studio-guides" aria-hidden="true"><i className="is-action" /><i className="is-title" /><i className="is-cross" /></div>}
+        {guides && (story.platform ? <StudioSafeGuides platform={story.platform} />
+          : <div className="studio-guides" aria-hidden="true"><i className="is-action" /><i className="is-title" /><i className="is-cross" /></div>)}
         {!ready && !error && <div className="studio-stage-wait" role="status">{tr("common.loading")}</div>}
       </div>
       </div>

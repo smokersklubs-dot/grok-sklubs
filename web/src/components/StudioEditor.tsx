@@ -28,6 +28,10 @@ import { StudioShotPanel } from "./StudioShotPanel";
 import { StudioFilmPanel } from "./StudioFilmPanel";
 import { StudioMediaBin, kindOf } from "./StudioMediaBin";
 import { StudioKeyframes } from "./StudioKeyframes";
+import { StudioWordCaptions } from "./StudioWordCaptions";
+import { StudioClipTools } from "./StudioClipTools";
+import { checkMontage } from "../lib/studioQuality";
+import "./StudioFeatures.css";
 import { StudioSplitter } from "./StudioSplitter";
 import { useStudioLayout } from "./useStudioLayout";
 import { validStudioMotion } from "../../../server/src/studiomotion";
@@ -361,6 +365,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
       <StudioSubtitles story={model} onSeek={previewAt}
         onStyle={editable && !busy ? captionStyle => update({ ...model, captionStyle }) : undefined}
         onEdit={editable && !busy ? captions => update({ ...model, captions }, "captions") : undefined} />
+      <StudioWordCaptions story={model} time={time} editable={editable && !busy} onSeek={previewAt} onChange={(next, tag) => update(next, tag)} />
       {mp4 && <StudioMotionEditor motion={model.motion} length={total} time={time} onSeek={previewAt}
         onEdit={editable && !busy ? motion => update(motion ? { ...model, motion } : (({ motion: _m, ...rest }) => rest)(model), "motion") : undefined} />}
     </div>}
@@ -368,11 +373,17 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
       <StudioClips bot={bot} story={model} time={time} fr={fr} editable={editable} busy={busy}
         selected={current?.kind === "clip" ? current.id : ""} onSelect={id => setSelection(id ? [{ kind: "clip", id }] : [])}
         onBusy={setBusy} onSeek={previewAt} onChange={clips => update(clips.length ? { ...model, clips } : (({ clips: _c, ...rest }) => rest)(model), "clips")} />
+      {current?.kind === "clip" && editable && (() => {
+        const selectedClip = model.clips?.find(c => c.id === current.id);
+        return selectedClip && <StudioClipTools key={selectedClip.id} bot={bot} story={model} clip={selectedClip} time={time}
+          onChange={(next, tag) => update(next, tag)} onSeek={previewAt} onBusy={setBusy} />;
+      })()}
       {current?.kind === "clip" && <StudioKeyframes story={model} id={current.id} time={time} editable={editable && !busy}
         onChange={(next, tag) => update(next, tag)} onSeek={previewAt} />}
     </div>}
     {shownTab === "film" && <StudioFilmPanel bot={bot} story={model} fr={fr} editable={editable} busy={busy} solo={solo} onSolo={setSolo}
-      onChange={next => update(changeFraming(next), "film")} onMusicFile={f => void upload(f, audio => update({ ...model, audio }))} />}
+      onChange={next => update(changeFraming(next), "film")} onMusicFile={f => void upload(f, audio => update({ ...model, audio }))}
+      player={player} time={time} onSeek={previewAt} />}
   </div>;
   /** The quick « + » buttons: a picture or video becomes a shot after the current one, a sound a new track at the playhead. */
   const quickAdd = (what: QuickAdd) => {
@@ -455,7 +466,9 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
         onRename={title => update({ ...model, title })} onUndo={() => step(undo)} onRedo={() => step(redo)} onRetry={autosave.retry} menu={menu}>
         {beforeCut && <button className="btn btn-small" type="button" disabled={busy} onClick={() => { commit(beforeCut, model); previewAt(0); }}>{tr("studio.roughUndo")}</button>}
         {mp4 && <StudioMp4 key={name + "/" + savedVersion} bot={bot} name={name} version={savedVersion}
-          dirty={dirty || busy} canNarrate={model.scenes.some(scene => scene.text.trim())} thread={thread} />}
+          dirty={dirty || busy} canNarrate={model.scenes.some(scene => scene.text.trim())} thread={thread}
+          warnings={() => checkMontage(model).filter(p => p.severity === "warning").length}
+          onReview={() => { if (phone) setSheet("film"); else setTab("film"); }} />}
       </StudioTopBar>
       {editable && <input ref={picker} type="file" hidden tabIndex={-1} aria-hidden="true" onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (file) picked(file); }} />}
       <ErrorNote>{error || (autosave.state === "error" ? autosave.error : "")}</ErrorNote>

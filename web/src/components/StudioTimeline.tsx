@@ -57,10 +57,10 @@ function lanesOf(story: Story, bot: string): Lane[] {
   const clips = story.clips ?? [];
   clips.filter(c => c.kind === "visual").forEach((c, i) => lanes.push({ key: c.id, label: nth(tr("studio.tl.overlay"), i), tone: "layer", icon: "layers",
     toggle: { on: !c.off, kind: "eye", id: c.id },
-    segments: [{ sel: { kind: "clip", id: c.id }, start: c.start, end: c.start + c.outPoint - c.inPoint, text: c.name, drag: true, off: !!c.off,
+    segments: [{ sel: { kind: "clip", id: c.id }, start: c.start, end: c.start + (c.outPoint - c.inPoint) / (c.speed ?? 1), text: c.name, drag: true, off: !!c.off,
       thumb: isImage(c.path) ? mediaUrl(bot, c.path) : undefined,
       art: isVideo(c.path) ? { kind: "strip", path: c.path, from: c.inPoint, to: c.outPoint } : undefined,
-      keys: c.keys?.map(k => c.start + k.t - c.inPoint) }] }));
+      keys: c.keys?.map(k => c.start + (k.t - c.inPoint) / (c.speed ?? 1)) }] }));
   if (titles.length || story.motion) lanes.push({ key: "titles", label: tr("studio.tl.text"), tone: "type", icon: "text", segments: [...titles,
     ...(story.motion ? [{ sel: { kind: "motion" } as const, start: story.motion.start, end: story.motion.end, drag: true, text: tr("studio.timelineMotion") + " · " + story.motion.title }] : [])] });
   if (story.captions?.length) lanes.push({ key: "captions", label: tr("studio.timelineCaptions"), tone: "caption", icon: "captions",
@@ -68,7 +68,7 @@ function lanesOf(story: Story, bot: string): Lane[] {
   if (voices.length) lanes.push({ key: "voice", label: tr("studio.timelineVoice"), tone: "voice", icon: "mic", segments: voices });
   clips.filter(c => c.kind === "audio").forEach((c, i) => lanes.push({ key: c.id, label: nth(tr("studio.tl.sound"), i), tone: "audio", icon: "wave",
     toggle: { on: !c.off, kind: "sound", id: c.id },
-    segments: [{ sel: { kind: "clip", id: c.id }, start: c.start, end: c.start + c.outPoint - c.inPoint, text: c.name, drag: true, off: !!c.off,
+    segments: [{ sel: { kind: "clip", id: c.id }, start: c.start, end: c.start + (c.outPoint - c.inPoint) / (c.speed ?? 1), text: c.name, drag: true, off: !!c.off,
       art: { kind: "wave", path: c.path, from: c.inPoint, to: c.outPoint } }] }));
   const total = duration(story);
   if (story.audio && story.offset < total) lanes.push({ key: "music", label: tr("studio.timelineMusic"), tone: "audio", icon: "music",

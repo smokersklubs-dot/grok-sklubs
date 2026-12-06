@@ -6,20 +6,40 @@ import { StudioPresetPicker } from "./StudioPresetPicker";
 import { StudioLibraryAudio } from "./StudioLibraryAudio";
 import { StudioSoundSettings } from "./StudioSoundSettings";
 import { StudioCredits } from "./StudioCredits";
+import { platformSpecs } from "../../../server/src/studioplatforms";
+import { StudioExportPreset } from "./StudioExportPreset";
+import { StudioDucking } from "./StudioDucking";
+import { StudioQualityCheck } from "./StudioQualityCheck";
+import type { PlayerControl } from "./StudioPlayback";
 
 const formats = ["vertical", "square", "wide"] as const;
 
 /** Settings of the whole film: format, colour look, music, sound, the « Généré par IA » mention and the credits. */
-export function StudioFilmPanel({ bot, story, fr, editable, busy, solo, onSolo, onChange, onMusicFile }: {
+export function StudioFilmPanel({ bot, story, fr, editable, busy, solo, onSolo, onChange, onMusicFile, player, time, onSeek }: {
   bot: string; story: Story; fr: boolean; editable: boolean; busy: boolean; solo: string;
   onSolo: (speaker: string) => void; onChange: (story: Story) => void; onMusicFile: (file: File) => void;
+  player: { current: PlayerControl | null }; time: number; onSeek: (time: number) => void;
 }) {
+  const cover = async (width: number, height: number) => {
+    const blob = await player.current?.cover?.(time, width, height);
+    if (!blob) throw Error("cover");
+    const url = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = url;
+    a.download = (story.title.replace(/[^\p{L}\p{N} _-]/gu, "").slice(0, 72) || "montage") + " - cover.jpg";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  };
   const total = duration(story);
   const speakers = Array.from(new Set(story.scenes.flatMap(c => c.speech ? [c.speech.speaker] : [])));
   return <div className="studio-panel studio-film-panel">
+    <StudioExportPreset story={story} editable={editable && !busy} onChange={onChange} onCover={cover} />
     {editable && <fieldset className="studio-panel-group" disabled={busy}>
       <StudioPresetPicker group="format" label={tr("studio.preset.format")} value={story.aspect} options={formats}
-        labelOf={id => tr(`studio.format.${id}`)} onChange={aspect => aspect && onChange({ ...story, aspect })} />
+        labelOf={id => tr(`studio.format.${id}`)} onChange={aspect => {
+          if (!aspect) return;
+          const { platform, ...rest } = story;
+          onChange(platform && platformSpecs[platform].aspect !== aspect ? { ...rest, aspect } : { ...story, aspect });
+        }} />
       <StudioPresetPicker group="look" label={tr("studio.preset.look")} value={story.look ?? "neutral"} options={studioLooks}
         labelOf={id => tr(`studio.preset.look.${id}`)}
         onChange={look => { const { look: _old, ...rest } = story; onChange(look && look !== "neutral" ? { ...rest, look } : rest); }} />
@@ -48,7 +68,9 @@ export function StudioFilmPanel({ bot, story, fr, editable, busy, solo, onSolo, 
         </label>
       </div>}
     </fieldset>
+    {editable && <StudioDucking story={story} onChange={onChange} />}
     {editable && <StudioSoundSettings mix={story.mix} disabled={busy} onChange={mix => onChange({ ...story, mix })} />}
+    <StudioQualityCheck story={story} player={player} editable={editable && !busy} onSeek={onSeek} onChange={onChange} />
     {speakers.length > 1 && <div className="studio-voice-solo">
       {speakers.map(speaker => <button type="button" className="btn btn-small" key={speaker} aria-pressed={solo === speaker}
         title={tr("studio.soloVoice")} onClick={() => onSolo(solo === speaker ? "" : speaker)}>{tr("studio.soloShort", { name: speaker })}</button>)}

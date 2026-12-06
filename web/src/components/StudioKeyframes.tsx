@@ -23,13 +23,13 @@ export function StudioKeyframes({ story, id, time, editable, onChange, onSeek }:
 }) {
   const clip = story.clips?.find(c => c.id === id);
   if (!clip || clip.kind !== "visual") return null;
-  const end = clip.start + clip.outPoint - clip.inPoint;
+  const end = clip.start + (clip.outPoint - clip.inPoint) / (clip.speed ?? 1);
   const inside = time >= clip.start - 1e-6 && time <= end + 1e-6;
   const keys = clip.keys ?? [];
   const t = sourceTime(clip, time);
   const here = keys.find(k => Math.abs(k.t - t) < 0.02);
   const pose = clipPose(clip, Math.max(clip.inPoint, Math.min(clip.outPoint, t)));
-  const at = (k: { t: number }) => clip.start + k.t - clip.inPoint;
+  const at = (k: { t: number }) => clip.start + (k.t - clip.inPoint) / (clip.speed ?? 1);
   const prev = [...keys].reverse().find(k => at(k) < time - 1e-3), next = keys.find(k => at(k) > time + 1e-3);
   return <fieldset className="studio-panel-group studio-keys" disabled={!editable}>
     <legend>{tr("studio.keys.title")}</legend>

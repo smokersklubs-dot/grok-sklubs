@@ -20,6 +20,8 @@ export function StudioMp4({
   canNarrate,
   dirty,
   thread,
+  warnings,
+  onReview,
 }: {
   bot: string;
   name: string;
@@ -27,7 +29,11 @@ export function StudioMp4({
   canNarrate: boolean;
   dirty: boolean;
   thread?: number;
+  /** The quality check before export: how many warnings the montage has (export stays possible). */
+  warnings?: () => number;
+  onReview?: () => void;
 }) {
+  const [pending, setPending] = useState(0);
   const [choice, setVoice] = useState<boolean | null>(null);
   const [requesting, setRequesting] = useState(false);
   const [job, setJob] = useState<Export | null>(null);
@@ -72,7 +78,10 @@ export function StudioMp4({
       clearTimeout(timer);
     };
   }, [job?.id, job?.state, base]);
-  const start = async () => {
+  const start = async (checked = false) => {
+    const count = checked ? 0 : warnings?.() ?? 0;
+    setPending(count);
+    if (count) return;
     setError("");
     setRequesting(true);
     try {
@@ -116,7 +125,7 @@ export function StudioMp4({
       ) : (
         <button type="button" className={dirty ? "btn btn-small" : "btn btn-small btn-primary"}
           title={dirty ? tr("studio.saveTimelineExportVersion") : undefined}
-          disabled={dirty || busy} onClick={start}>
+          disabled={dirty || busy} onClick={() => void start()}>
           {job?.state === "queued"
             ? tr("studio.queued")
             : busy
@@ -126,6 +135,11 @@ export function StudioMp4({
                 : tr("studio.createMp")}
         </button>
       )}
+      {pending > 0 && !busy && <div className="studio-export-check" role="status">
+        <span>{tr("studio.quality.beforeExport", { count: pending })}</span>
+        <button type="button" className="btn btn-small" onClick={() => { setPending(0); onReview?.(); }}>{tr("studio.quality.review")}</button>
+        <button type="button" className="btn btn-small btn-primary" onClick={() => void start(true)}>{tr("studio.quality.exportAnyway")}</button>
+      </div>}
       {(error || job?.error) && <ErrorNote>{error || job?.error}</ErrorNote>}
     </div>
   );
