@@ -23,6 +23,7 @@ import { bots, pages, type BotRecord, type UserRecord } from "./store.js";
 import { piperTts } from "./voice/piper.js";
 import type { BuiltinTool } from "./agent/tools.js";
 import { storyFor, type StudioStory } from "./videostudio.js";
+import { playable } from "./studioclips.js";
 import type { Hono } from "hono";
 
 const namePattern = /^artifact-video-[a-f0-9-]{36}$/;
@@ -178,7 +179,8 @@ function start(
   const source = pageVersions.get(bot.id, path, id)?.files.find((f) => f.file === "studio.json")?.content;
   const story = source && storyFor(bot.id, JSON.parse(source));
   if (!story) throw Error(say("Version or media not found."));
-  const job = enqueueExport(bot, name, id, thread ?? 0, voice, language, user.locale, story);
+  // Layers switched off on the timeline are not exported, exactly as the preview leaves them out.
+  const job = enqueueExport(bot, name, id, thread ?? 0, voice, language, user.locale, playable(story));
   drainExports(encode);
   return job;
 }

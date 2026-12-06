@@ -14,7 +14,7 @@ export function audioSchedule(story: Story, solo = "") {
   if (story.audio && !story.muted && !solo && story.offset < total)
     clips.push({ path: story.audio, start: story.offset, end: total, volume: clips.length ? 0.18 : 1 });
   for (const c of story.clips ?? [])
-    if (c.kind === "audio" && (!solo || c.name === solo))
+    if (c.kind === "audio" && !c.off && (!solo || c.name === solo))
       clips.push({ path: c.path, start: c.start, end: c.start + (c.outPoint - c.inPoint), inPoint: c.inPoint, volume: c.volume ?? 1 });
   return clips;
 }

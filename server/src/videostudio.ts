@@ -7,7 +7,7 @@ import { publishPage } from "./agent/pagetools.js";
 import { videoWorkflows } from "./videoworkflows.js";
 import { pageFiles, pageVersions } from "./pagefiles.js";
 import { bots, pages } from "./store.js";
-import { MAX_CLIPS, MAX_PROJECT_SECONDS, MAX_SHOTS, validClips, type StudioClip } from "./studioclips.js";
+import { MAX_CLIPS, MAX_PROJECT_SECONDS, MAX_SHOTS, validClips, validMarkers, type StudioClip } from "./studioclips.js";
 import { isStudioTechnique, studioTechniques, type StudioTechnique } from "./studiotechniques.js";
 import { validCaptions, type StudioCaption } from "./studiocaptions.js";
 import { studioCaptionStyles, studioMixSchema, validStudioMix, validCaptionStyle, type StudioMix, type StudioCaptionStyle } from "./studioproductionsettings.js";
@@ -34,6 +34,7 @@ export interface StudioStory {
   motion?: StudioMotion;
   look?: StudioLook;
   beats?: number[];
+  markers?: number[];
   title: string;
   aspect: string;
   scenes: Scene[];
@@ -107,7 +108,8 @@ export function storyFor(botId: string, input: any): StudioStory | null {
     (input.roughCut !== undefined && source && !validRoughReview(input.roughCut, duration)) ||
     !validStudioMotion(motion, duration) ||
     !validLook(input.look) ||
-    !validBeats(input.beats)
+    !validBeats(input.beats) ||
+    !validMarkers(input.markers, duration)
   )
     return null;
   return {
@@ -121,12 +123,16 @@ export function storyFor(botId: string, input: any): StudioStory | null {
     ...(input.captionStyle ? { captionStyle: input.captionStyle } : {}),
     ...(input.look ? { look: input.look } : {}),
     ...(input.beats?.length ? { beats: [...input.beats] } : {}),
+    ...(input.markers?.length ? { markers: [...input.markers] } : {}),
     ...(input.roughCut && source ? { roughCut: input.roughCut } : {}),
     ...(input.mix ? { mix: { gainDb: input.mix.gainDb, fadeIn: input.mix.fadeIn, fadeOut: input.mix.fadeOut } } : {}),
     ...(input.captions ? { captions: input.captions.map(({ start, end, text }: StudioCaption) => ({ start, end, text: text.trim() })) } : {}),
     ...(input.clips?.length ? { clips: input.clips.map((c: StudioClip) => ({
       id: c.id, kind: c.kind, name: c.name.trim(), path: c.path, start: c.start, inPoint: c.inPoint, outPoint: c.outPoint,
-      ...(c.kind === "audio" ? {volume: c.volume ?? 1} : {x: c.x ?? .5, y: c.y ?? .5, scale: c.scale ?? .5, opacity: c.opacity ?? 1, ...(c.fit ? { fit: c.fit } : {})}),
+      ...(c.kind === "audio" ? {volume: c.volume ?? 1} : {x: c.x ?? .5, y: c.y ?? .5, scale: c.scale ?? .5, opacity: c.opacity ?? 1, ...(c.fit ? { fit: c.fit } : {}),
+        ...(c.keys ? { keys: c.keys.map(({ t, x, y, scale, opacity }) => ({ t, ...(x !== undefined ? { x } : {}), ...(y !== undefined ? { y } : {}),
+          ...(scale !== undefined ? { scale } : {}), ...(opacity !== undefined ? { opacity } : {}) })) } : {})}),
+      ...(c.off ? { off: true as const } : {}),
     })) } : {}),
     scenes,
     aspect: input.aspect,

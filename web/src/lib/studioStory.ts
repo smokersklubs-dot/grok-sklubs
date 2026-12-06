@@ -31,6 +31,8 @@ export interface Story {
   look?: StudioLook;
   /** Beat positions in seconds of the soundtrack file (shown on the timeline at offset + beat; cuts snap to them). */
   beats?: number[];
+  /** Markers put on the timeline (M), in seconds of the film. */
+  markers?: number[];
   title: string;
   scenes: Scene[];
   aspect: "wide" | "vertical" | "square";
@@ -94,7 +96,8 @@ export function validStory(s: Story): boolean {
     s.offset <= 300 &&
     (s.aiLabel === undefined || s.aiLabel === "fr" || s.aiLabel === "en") &&
     validLookId(s.look) &&
-    validBeatList(s.beats)
+    validBeatList(s.beats) &&
+    (s.markers === undefined || Array.isArray(s.markers) && s.markers.length <= 200 && s.markers.every((m, i) => Number.isFinite(m) && m >= 0 && m <= 300 && (i === 0 || m > s.markers![i - 1])))
   );
 }
 let mediaSource: ((bot: string, file: string) => string) | null = null;
@@ -169,17 +172,18 @@ export function drawFrame(canvas: HTMLCanvasElement, story: Story, assets: Map<s
   } else drawPicture(ctx, story, assets, index, local, w, h);
   applyLook(ctx, story.look, w, h);
   for (const c of story.clips ?? []) {
-    if (c.kind !== "visual" || time < c.start || time >= c.start + (c.outPoint - c.inPoint)) continue;
+    if (c.kind !== "visual" || c.off || time < c.start || time >= c.start + (c.outPoint - c.inPoint)) continue;
     const el = assets.get("clip:" + c.id);
     if (!el) continue;
     const iw = el instanceof HTMLVideoElement ? el.videoWidth : el.naturalWidth;
     const ih = el instanceof HTMLVideoElement ? el.videoHeight : el.naturalHeight;
     if (!iw || !ih) continue;
-    const fit = (c.fit === "cover" ? Math.max(w / iw, h / ih) : Math.min(w / iw, h / ih)) * (c.scale ?? .5);
+    const pose = clipPose(c, c.inPoint + time - c.start);
+    const fit = (c.fit === "cover" ? Math.max(w / iw, h / ih) : Math.min(w / iw, h / ih)) * pose.scale;
     const dw = iw * fit, dh = ih * fit;
     ctx.save();
-    ctx.globalAlpha = c.opacity ?? 1;
-    ctx.drawImage(el, (w - dw) * (c.x ?? .5), (h - dh) * (c.y ?? .5), dw, dh);
+    ctx.globalAlpha = pose.opacity;
+    ctx.drawImage(el, (w - dw) * pose.x, (h - dh) * pose.y, dw, dh);
     ctx.restore();
   }
   if (crossing) drawTitle(ctx, story, assets, index - 1, previous.seconds + local, w, h, 1 - ease.inOutCubic(crossing.p * 1.6));
@@ -191,6 +195,27 @@ export function drawFrame(canvas: HTMLCanvasElement, story: Story, assets: Map<s
   const subtitle = story.captions?.find(cue => cue.start <= time && time < cue.end);
   if (subtitle) drawSubtitle(ctx, subtitle.text, w, h, story.captionStyle);
   if (story.aiLabel) drawAiLabel(ctx, story.aiLabel, w, h);
+}
+
+/**
+ * Position, size and opacity of a picture layer at `t` seconds of its source: its own values, or, when it has
+ * animation steps, a smooth glide between the steps around `t` (before the first and after the last, they hold).
+ */
+export function clipPose(c: StudioClip, t: number) {
+  const pose = { x: c.x ?? .5, y: c.y ?? .5, scale: c.scale ?? .5, opacity: c.opacity ?? 1 };
+  if (!c.keys?.length) return pose;
+  for (const p of ["x", "y", "scale", "opacity"] as const) {
+    const keys = c.keys.filter(k => k[p] !== undefined);
+    if (!keys.length) continue;
+    const after = keys.findIndex(k => k.t > t);
+    if (after === 0) pose[p] = keys[0][p]!;
+    else if (after < 0) pose[p] = keys[keys.length - 1][p]!;
+    else {
+      const a = keys[after - 1], b = keys[after], u = (t - a.t) / (b.t - a.t), eased = u * u * (3 - 2 * u);
+      pose[p] = a[p]! + (b[p]! - a[p]!) * eased;
+    }
+  }
+  return pose;
 }
 
 /** A photo or clip filling the whole frame (a camera move or a chosen subject), instead of the framed layout. */
