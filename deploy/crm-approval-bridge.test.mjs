@@ -17,6 +17,7 @@ async function setup(t, options = {}) {
     payload: { brandId: brand, channel: "autre", requestType: "autre", summary: "Demande fictive", ...options.payload } };
   const server = createServer(approvalHandler({
     ownerId: owner,
+    charleyId: "user-fixture-charley",
     deviceSecret,
     async fetchCrm(url, config) {
       const endpoint = url.pathname;
@@ -27,6 +28,11 @@ async function setup(t, options = {}) {
         return options.revoked ? Response.json({}, { status: 401 }) : Response.json({ user: { id: options.user ?? owner } });
       }
       if (endpoint === "/api/records/brands/" + brand) return Response.json({ id: brand, name: "Client fictif" });
+      if (endpoint === "/api/money/movements") {
+        assert.equal(config.headers["idempotency-key"], id);
+        assert.equal(config.headers.origin, "https://os.sklubs.fr");
+        return Response.json({ id: brand });
+      }
       assert.equal(endpoint, "/api/ai-access");
       if (config.method === "GET") return Response.json({ proposals: [
         proposal, { ...proposal, id: "99984dea-a104-4e50-8df0-60721dc72971", action: "price_quote" },
@@ -133,4 +139,24 @@ test("pairs an existing CRM session with exactly one authenticated Sklubot sessi
   assert.equal((await request("GET", null, service, "?mode=device")).status, 401);
   options.revoked = false;
   assert.equal((await request("GET", null, service, "?mode=device")).status, 401);
+});
+
+test("the two CRM identities cannot take over one another's pairing; only the paired operation can record", async (t) => {
+  const options = {};
+  const { request, calls } = await setup(t, options);
+  const service = { authorization: "Bearer " + deviceSecret, "x-sklubot-session-binding": binding };
+  const charley = { ...service, "x-sklubot-crm-account": "charley" };
+  const { code } = await (await request("POST", null, charley, "?mode=start")).json();
+  const browser = { origin: "https://os.sklubs.fr", cookie: session };
+  assert.equal((await request("POST", { code }, browser, "?mode=link")).status, 403);
+  options.user = "user-fixture-charley";
+  assert.equal((await request("POST", { code }, browser, "?mode=link")).status, 200);
+  assert.equal((await request("GET", null, service, "?mode=device")).status, 401);
+  assert.equal((await request("GET", null, charley, "?mode=device")).status, 200);
+  const draft = { kind: "money_record", payload: { amount: "12.50" }, key: id, confirmed: true };
+  assert.equal((await request("POST", draft, browser, "?view=operation")).status, 403);
+  assert.equal((await request("POST", { ...draft, confirmed: false }, charley, "?mode=device&view=operation")).status, 400);
+  assert.equal(calls.filter(call => call.method === "POST").length, 0);
+  assert.deepEqual(await (await request("POST", draft, charley, "?mode=device&view=operation")).json(), { status: "saved" });
+  assert.equal(calls.filter(call => call.endpoint === "/api/money/movements").length, 1);
 });

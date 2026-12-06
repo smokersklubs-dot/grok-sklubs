@@ -135,6 +135,7 @@ import { registerOpenRouterRoutes } from "./openrouterroutes.js"; import { regis
 import { registerSubscriptionConnectRoutes } from "./subscriptionconnect.js";
 import { registerStudioMp4 } from "./studiomp4.js";
 import { registerSklubsCrmRoutes } from "./sklubs-crm.js"; import { executePrivateCrmCommand, isCrmCommand } from "./sklubs-crm-command.js";
+import { registerCrmMcpConnect, registerCrmMcpPublic } from "./sklubs-crm-mcp.js";
 import { registerPageApi, registerPageSite, revisionTarget } from "./pageroutes.js"; import { crossSiteNavigation, crossSiteRefused } from "./navguard.js"; import { pagesOrigin } from "./pagesorigin.js";
 import { canWatch as sentinelWatcher } from "./sentinel/view.js";
 import { noteSignal } from "./sentinel/signals.js";
@@ -488,6 +489,7 @@ registerEmailLinkPublic(api, googleDeps);
 registerTwoFactorPublic(api, googleDeps); registerPasskeyPublic(api, googleDeps); registerNewDevicePublic(api, site, googleDeps); registerPlatformPublic(api, googleDeps); // L44 passkeys, « Ce n'est pas moi »; QR sign-in (platformroutes.ts)
 
 // ── Everything below needs a session ─────────────────────────────────────────
+registerCrmMcpPublic(api);
 api.use("*", async (c, next) => {
   const user = userForToken(getCookie(c, SESSION_COOKIE));
   if (!user) return c.json({ error: "Please sign in." }, 401);
@@ -515,6 +517,7 @@ registerPublicSignupPrivate(api);
 registerTwoFactorPrivate(api, googleDeps); registerPasskeyPrivate(api, googleDeps); registerNewDevicePrivate(api); registerPlatformPrivate(api); // L44; platformroutes.ts
 registerDataKeyRoutes(api);
 registerSklubsCrmRoutes(api);
+registerCrmMcpConnect(api);
 
 api.get("/events", (c) =>
   streamSSE(c, async (stream) => {

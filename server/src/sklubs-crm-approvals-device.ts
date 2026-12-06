@@ -8,7 +8,7 @@ import { guardedFetch } from "./net.js";
 import type { UserRecord } from "./store.js";
 
 type Env = { Variables: { user: UserRecord } };
-type Config = { origin: string; secret: string };
+type Config = { origin: string; secret: string; account: "owner" | "charley" };
 const noCache = { "cache-control": "private, no-store", vary: "Cookie" };
 const hexKey = /^[a-f0-9]{64}$/;
 
@@ -31,6 +31,7 @@ export function registerCrmApprovalDeviceRoutes(
     const headers: Record<string, string> = {
       authorization: `Bearer ${config.secret}`,
       "x-sklubot-session-binding": createHash("sha256").update(session).digest("hex"),
+      "x-sklubot-crm-account": config.account,
       accept: "application/json",
     };
     let body;

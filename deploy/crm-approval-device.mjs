@@ -35,11 +35,17 @@ export function createDeviceSessions(secret) {
   };
   return {
     authenticate(req) {
-      const provided = req.headers.authorization?.replace(/^Bearer /, "");
+      const provided = /^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization ?? "")?.[1];
       const binding = req.headers["x-sklubot-session-binding"];
       if (!hexKey.test(provided ?? "") || !timingSafeEqual(Buffer.from(provided), Buffer.from(secret)) ||
         typeof binding !== "string" || !hexKey.test(binding)) return null;
-      return binding;
+      const account = req.headers["x-sklubot-crm-account"] ?? "owner";
+      if (account !== "owner" && account !== "charley") return null;
+      return account + ":" + binding;
+    },
+    accountForCode(code) {
+      prune(pending, Date.now());
+      return pending.get(code)?.binding.split(":", 1)[0];
     },
     start(binding) {
       const now = Date.now();

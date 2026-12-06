@@ -4,7 +4,7 @@ import { html, raw } from "hono/html";
 const script = () => {
   const panel = document.querySelector<HTMLElement>("main")!;
   const endpoint = panel.dataset.endpoint!;
-  const deviceEnabled = panel.dataset.device === "true";
+  const deviceEnabled = !!panel.dataset.device;
   const deviceEndpoint = "/api/crm/approvals/device";
   const status = document.querySelector<HTMLElement>("#status")!;
   const list = document.querySelector<HTMLElement>("#pending")!;
@@ -22,7 +22,7 @@ const script = () => {
   const pageNumber = document.querySelector<HTMLElement>("#page-number")!;
   let selected: { id: string; version: string } | null = null;
   let page = 1;
-  let useDevice = false;
+  let useDevice = panel.dataset.device === "charley" || (deviceEnabled && new URLSearchParams(location.search).has("link"));
   let issuedAt = 0;
   let busy = false;
   let waitingUntil = 0;
@@ -181,7 +181,7 @@ const script = () => {
 const browserScript = "(" + script.toString() + ")();";
 const scriptHash = createHash("sha256").update(browserScript).digest("base64");
 
-export function crmApprovalsPage(origin: string, deviceEnabled = false) {
+export function crmApprovalsPage(origin: string, deviceAccount: "owner" | "charley" | undefined = undefined) {
   const endpoint = new URL("/api/integrations/sklubot/approvals", origin).href;
   return {
     csp: "default-src 'none'; script-src 'sha256-" + scriptHash + "'; style-src 'unsafe-inline'; connect-src 'self' " + origin + "; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
@@ -196,14 +196,14 @@ article{border:1px solid GrayText;border-radius:.8rem;margin:1rem 0;padding:1rem
 [hidden]{display:none!important}
 dialog menu{display:flex;gap:.6rem;flex-wrap:wrap;padding:0;justify-content:flex-end}button:focus-visible,a:focus-visible{outline:2px solid Highlight;outline-offset:3px}
 </style></head><body>
-<main data-endpoint="${endpoint}" data-device="${String(deviceEnabled)}">
+<main data-endpoint="${endpoint}" data-device="${deviceAccount ?? ""}">
 <a href="/">Retour à Sklubot</a>
 <h1>Demandes CRM en attente</h1>
 <p>La validation crée la demande client dans le CRM avec ta session propriétaire.</p>
 <div class="toolbar"><button id="refresh" type="button">Actualiser</button></div>
 <div id="connection" class="toolbar" hidden>
-<a id="sign-in" href="${origin}" target="_blank" rel="noopener noreferrer">${deviceEnabled ? "Relier ma session CRM" : "Se connecter au CRM"}</a>
-<button id="copy-link" type="button" ${deviceEnabled ? "" : "hidden"}>Copier le lien</button>
+<a id="sign-in" href="${origin}" target="_blank" rel="noopener noreferrer">${deviceAccount ? "Relier ma session CRM" : "Se connecter au CRM"}</a>
+<button id="copy-link" type="button" ${deviceAccount ? "" : "hidden"}>Copier le lien</button>
 </div>
 <p id="status" role="status" aria-live="polite">Chargement des demandes…</p>
 <section id="pending" aria-label="Demandes en attente"></section>

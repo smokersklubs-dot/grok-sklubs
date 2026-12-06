@@ -15,3 +15,7 @@ Contrôler le prévol CORS depuis Sklubot, le refus depuis une autre origine et 
 Pour Sklubot PC, livrer aussi `crm-approval-device.mjs` à côté de la passerelle. Fournir le même secret aléatoire de 32 octets encodé en hexadécimal via `CRM_DEVICE_SECRET_FILE` dans la passerelle et `SKLUBOT_CRM_DEVICE_SECRET` dans le fichier privé du connecteur Sklubot. Le secret reste côté serveur. Les trois modes de liaison utilisent la route Caddy existante.
 
 Le navigateur ouvre uniquement la page de liaison du CRM. Elle réutilise la session propriétaire existante. Le code expire au bout de cinq minutes et sert une fois. La passerelle garde la session du CRM en mémoire pendant quatre heures au plus et la vérifie auprès du CRM à chaque opération. La liaison correspond à une seule session Sklubot.
+
+Pour le deuxième compte, renseigner `CRM_APPROVAL_CHARLEY_ID` avec son identifiant CRM actif. Chaque lien doit être ouvert dans le profil qui possède la session CRM de la même personne. Le CRM vérifie ensuite ses permissions sur chaque dossier.
+
+Le parcours d’installation du MCP est disponible via `/api/integrations/sklubot/approvals?mode=setup` sur le CRM. Cette page ouvre le panneau des applications de Sklubot. L’activation réutilise le jeton CRM personnel déjà configuré côté serveur. Les aperçus privés restent dans Sklubot et la confirmation transmet les écritures aux contrats standards du CRM avec une clé d’idempotence. Les mouvements inscrivent une déclaration dans le grand livre du CRM.

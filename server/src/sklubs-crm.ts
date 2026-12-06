@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { Hono } from "hono";
 import { html } from "hono/html";
@@ -7,7 +7,8 @@ import { tr } from "./i18n.js";
 import { guardedFetch } from "./net.js";
 import { crmApprovalsPage } from "./sklubs-crm-approvals-page.js";
 import { registerCrmApprovalDeviceRoutes } from "./sklubs-crm-approvals-device.js";
-import type { UserRecord } from "./store.js";
+import { registerCrmOperationRoutes } from "./sklubs-crm-operations.js";
+import { users, type UserRecord } from "./store.js";
 
 type Env = { Variables: { user: UserRecord } };
 const userId = /^usr_[a-f0-9]{20}$/;
@@ -84,8 +85,27 @@ export function createSklubsCrm(env = process.env, fetchCrm = guardedFetch) {
   const approvalDevice = (user: UserRecord) => {
     const config = configuredCrm(credentials);
     const secret = credentials.SKLUBOT_CRM_DEVICE_SECRET;
-    return config?.owner.id === user.id && user.email.toLowerCase() !== config.charleyEmail &&
-      /^[a-f0-9]{64}$/.test(secret ?? "") ? { origin: config.origin, secret: secret! } : null;
+    if (!config || !secret || !/^[a-f0-9]{64}$/.test(secret)) return null;
+    const email = user.email.trim().toLowerCase();
+    if (user.id === config.owner.id && email !== config.charleyEmail) return { origin: config.origin, secret, account: "owner" as const };
+    if (user.id === config.charley?.id && email === config.charleyEmail) return { origin: config.origin, secret, account: "charley" as const };
+    return null;
+  };
+  const mcpRequest = async (user: UserRecord, path: string, signal: AbortSignal, body?: object): Promise<unknown> => {
+    const { origin, token } = access(user);
+    const endpoint = new URL("/api/ai/" + path, origin);
+    const response = await fetchCrm(endpoint, {
+      method: body ? "POST" : "GET",
+      headers: { authorization: `Bearer ${token}`, accept: "application/json", ...(body ? { "content-type": "application/json" } : {}) },
+      body: body && JSON.stringify(body), redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
+    });
+    if (!response.ok) {
+      void response.body?.cancel().catch(() => undefined);
+      throw new CrmError(response.status === 401 || response.status === 403 ? 403 : response.status === 404 ? 404 : response.status === 422 ? 400 : 502, "crm_mcp_request_refused");
+    }
+    const raw = await readBodyWithinLimit(response, 4 * 1024 * 1024);
+    if (raw === null) throw new CrmError(502, "crm_mcp_response_too_large");
+    return JSON.parse(raw);
   };
 
   const findClient = async (user: UserRecord, name: string, signal: AbortSignal): Promise<string> => {
@@ -205,8 +225,20 @@ export function createSklubsCrm(env = process.env, fetchCrm = guardedFetch) {
     checkAccess(user: UserRecord) { access(user); },
     approvalsOrigin(user: UserRecord): string {
       const { origin } = access(user);
-      if (configuredCrm(credentials)?.owner.id !== user.id) throw new CrmError(403, "crm_approval_forbidden");
+      if (configuredCrm(credentials)?.owner.id !== user.id && approvalDevice(user)?.account !== "charley") throw new CrmError(403, "crm_approval_forbidden");
       return origin;
+    },
+    connectorToken(user: UserRecord): string { return access(user).token; },
+    mcpRequest,
+    connectorUser(authorization: string | undefined) {
+      const token = /^Bearer (sks_[a-f0-9]{64})$/.exec(authorization ?? "")?.[1];
+      const config = configuredCrm(credentials);
+      if (!config || !token || !crmToken.test(token)) return null;
+      const selected = [config.owner, config.charley].find(account => account && timingSafeEqual(Buffer.from(account.token), Buffer.from(token)));
+      const user = selected && users.byId(selected.id);
+      if (!user || !selected) return null;
+      try { return access(user).token === selected.token ? user : null; }
+      catch { return null; }
     },
     findClient,
     read,
@@ -233,11 +265,12 @@ export const sklubsCrm = createSklubsCrm();
 /** Mount behind Sklubot's session middleware. CRM data stays outside shared bot conversations. */
 export function registerSklubsCrmRoutes(api: Hono<Env>, crm = sklubsCrm) {
   registerCrmApprovalDeviceRoutes(api, crm.approvalDevice);
+  registerCrmOperationRoutes(api, crm.approvalDevice);
   api.get("/crm/approvals", (c) => {
     const user = c.get("user");
     if (!user) return c.json({ code: "unauthenticated" }, 401, noCache);
     try {
-      const page = crmApprovalsPage(crm.approvalsOrigin(user), !!crm.approvalDevice(user));
+      const page = crmApprovalsPage(crm.approvalsOrigin(user), crm.approvalDevice(user)?.account);
       return c.html(page.body, 200, { ...noCache, "content-security-policy": page.csp, "referrer-policy": "no-referrer" });
     } catch (error) {
       if (error instanceof CrmError) return c.json({ code: error.code }, error.status, noCache);

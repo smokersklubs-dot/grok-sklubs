@@ -46,7 +46,7 @@ function entryFromUrl(): Entry {
   const auth = p.get("auth");
   if (auth === "login" || auth === "signup") return auth;
   if (p.has("artifact") || p.get("studio") === "video") return "login";
-  if (p.get("connect") === "github") return "login";
+  if (p.get("connect") === "github" || p.get("connect") === "sklubs-crm") return "login";
   if (p.get("connect") === "claude" && p.get("bot")) return "login";
   if (p.get("invite") || p.get("plan_invite")) return "signup";
   // ?second=1: back from Google, a sign-in link or a reset with two-factor on (the code is asked on the sign-in page).
@@ -145,6 +145,13 @@ function Shell() {
   const sideBots = useSideBots(); const showSide = !activeArtifact && view === "chat" && hasBot && sideBots.length > 0; // L146 chats beside, a 2×2 grid from 1 400 px (SideChat.tsx)
   const showThread = !activeArtifact && !showSide && view === "chat" && hasBot && !!openThread;
   const showDetails = !activeArtifact && !showSide && view === "chat" && hasBot && detailsOpen && !showThread;
+  useEffect(() => {
+    const url = new URL(location.href);
+    if (url.searchParams.get("connect") !== "sklubs-crm") return;
+    openModal({ kind: "connectors" });
+    url.searchParams.delete("connect");
+    window.history.replaceState(window.history.state, "", url);
+  }, [openModal]);
 
   return (
     <div className={`shell ${activeArtifact ? "has-artifact" : ""} ${showDetails || showThread ? "has-details" : ""} ${showSide ? layoutClass(sideBots.length) : ""} ${siteBanner ? "has-site-banner" : ""}`}>
