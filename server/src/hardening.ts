@@ -186,3 +186,19 @@ export class RateWindow {
 }
 /** Webhooks (/api/hooks/:token): per client address (guessing tokens), and per hook (each call starts a bot turn). */
 export const hookLimits = { perAddress: new RateWindow(60, 60_000), perHook: new RateWindow(20, 60_000) };
+
+/**
+ * The app's HTML pages: `no-cache` (each visit checks for a new version) and `no-transform`, so a proxy in front of the
+ * install does not rewrite them. Cloudflare honours it and then does not inject its analytics beacon, which our CSP
+ * would block (a console error on every page): https://developers.cloudflare.com/web-analytics/get-started/ ("If you
+ * have a Cache-Control header set to public, no-transform, Cloudflare proxy will not be able to modify the original
+ * payload") and RFC 9111 §5.2.2.6 (no-transform). A route that already chose its own Cache-Control keeps it.
+ */
+export function htmlNoTransform(): MiddlewareHandler {
+  return async (c, next) => {
+    await next();
+    if (/^text\/html\b/i.test(c.res.headers.get("content-type") ?? "") && !c.res.headers.has("cache-control")) {
+      c.header("cache-control", "no-cache, no-transform");
+    }
+  };
+}

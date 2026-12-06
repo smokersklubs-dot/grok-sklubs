@@ -47,7 +47,7 @@ import { closeSlackSockets } from "./native/triggers.js";
 import { receiving, startMailReceiver, stopMailReceiver } from "./botmail.js";
 import { voiceUpgrade } from "./voice/session.js";
 import { turnstileKeys } from "./publicsignup.js";
-import { appCsp, inlineScriptHashes, limitBodies, openSetupProblem, securityHeaders } from "./hardening.js";
+import { appCsp, htmlNoTransform, inlineScriptHashes, limitBodies, openSetupProblem, securityHeaders } from "./hardening.js";
 import { pagesHostGuard, pagesOrigin, pagesOriginProblem } from "./pagesorigin.js";
 import { apkRedirect } from "./apkdownload.js";
 
@@ -81,6 +81,7 @@ if (builtIndex) {
   app.use("/download/*", async (c, next) => { await next(); if (c.req.path.endsWith(".apk")) c.header("content-type", "application/vnd.android.package-archive"); });
   // Video captions (web/public/media/*.vtt, the landing and download pages): a <track> needs text/vtt (nosniff is on).
   app.use("/media/*", async (c, next) => { await next(); if (c.req.path.endsWith(".vtt") && c.res.ok) c.header("content-type", "text/vtt; charset=utf-8"); });
+  app.use("*", htmlNoTransform());
   app.use("*", serveStatic({ root: path.relative(process.cwd(), config.webDist) || "." }));
   app.get("*", (c) => c.html(index));
 }
