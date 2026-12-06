@@ -156,7 +156,7 @@ function productionNotes(story: StudioStory): string {
       {
         editorial: "vox",
         draw: "hand-drawn",
-        diagram: "anything2explainer",
+        diagram: "remotion",
         type: "bang-motion",
         capture: "shotcraft",
       }[scene.style as "editorial" | "draw" | "diagram" | "type" | "capture"],

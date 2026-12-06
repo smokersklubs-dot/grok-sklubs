@@ -36,7 +36,7 @@ Chaque bot peut demander le catalogue avec video_workflow. Le catalogue indique 
 
 Demande à ton bot « Analyse le rythme de cette piste pour caler les coupes ». L’outil video_studio_audio_rhythm utilise librosa sur une piste audio ou le son d’un rush, sur un passage de 3 à 60 secondes. Il indique le tempo estimé, les temps de la pulsation et les attaques sonores. Les repères sont exprimés en secondes dans le fichier source. Le bot peut s’en servir pour proposer ou appliquer les coupes demandées dans le montage privé.
 
-Le catalogue propose aussi les sources d’OpenMontage, Spark, React Three Rapier et React Postprocessing. Shotcraft et le guide de Claude Animation Base restent accessibles depuis le même outil.
+Le catalogue propose aussi les sources de Spark, React Three Rapier et React Postprocessing. Shotcraft et le guide de Claude Animation Base restent accessibles depuis le même outil.
 
 ## Techniques d’animation et guides des auteurs
 
