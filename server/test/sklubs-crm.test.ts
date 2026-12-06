@@ -18,6 +18,7 @@ const { createSession, dropSession, SESSION_COOKIE, userForToken } = await impor
 const { bots, rows, users } = await import("../src/store.js");
 const { createSklubsCrm, registerSklubsCrmRoutes } = await import("../src/sklubs-crm.js");
 const { executePrivateCrmCommand } = await import("../src/sklubs-crm-command.js");
+const { crmIntent } = await import("../src/sklubs-crm-intent.js");
 const { sendOnce } = await import("../src/sendkeys.js");
 const { HttpError } = await import("../src/routeinput.js");
 const { invites, shares, workspaces } = await import("../src/workspaces.js");
@@ -41,11 +42,23 @@ const route = `/crm/clients/${id}`;
 const fixture = { id, name: "Client fictif", status: "active", email: "private@example.test" };
 const summary = "Le client fictif demande un nouvel échantillon.";
 
-function setup(config: NodeJS.ProcessEnv = env, record = fixture, loseReply = false) {
+function setup(config: NodeJS.ProcessEnv = env, record = fixture, loseReply = false, pages = [[record]]) {
   const api = new Hono<{ Variables: { user: UserRecord } }>();
   const calls: Request[] = [];
   const proposals: { id: string; bearer: string; summary: string; action: "client_request"; status: "pending" }[] = [];
   const crm = new Hono();
+  crm.get("/api/ai/read/records/brands", (c) => {
+    const bearer = c.req.header("authorization");
+    if (bearer !== `Bearer ${ownerToken}` && bearer !== `Bearer ${charleyToken}`) return c.json({}, 401);
+    let offset = 0;
+    for (const [index, items] of pages.entries()) {
+      if (String(offset) === c.req.query("offset")) {
+        return c.json({ items, nextOffset: index + 1 < pages.length ? offset + items.length : null });
+      }
+      offset += items.length;
+    }
+    return c.json({}, 400);
+  });
   crm.get(`/api/ai/read/records/brands/${id}`, (c) => {
     const bearer = c.req.header("authorization");
     if (bearer !== `Bearer ${ownerToken}` && bearer !== `Bearer ${charleyToken}`) return c.json({}, 401);
@@ -248,5 +261,51 @@ test("a revoked session and a shared viewer cannot read or write with the comman
     assert.equal((await requestCommand(api, sharedBot, secondSession.token, command)).status, 403);
   }
   assert.deepEqual(calls, []);
+});
+
+test("recognizes CRM requests in French without interpreting discussion or negated instructions as writes", () => {
+  const expected = { kind: "write", name: "Éclat Studio", summary };
+  assert.deepEqual(crmIntent(`Jiren, retrouve le client « Éclat Studio » et crée une demande à valider dans le CRM : ${summary}`), expected);
+  assert.deepEqual(crmIntent(`Peux-tu créer une demande CRM pour le client Éclat Studio : ${summary}`), expected);
+  assert.deepEqual(crmIntent(`Cherche dans le CRM le client Éclat Studio.`), { kind: "read", name: "Éclat Studio" });
+  assert.deepEqual(crmIntent(`Crée une demande dans le CRM pour le client Éclat Studio`), { kind: "usage", mode: "write", slash: false });
+  for (const text of [
+    "Comment créer une demande dans le CRM ?",
+    `Ne crée pas de demande dans le CRM pour le client Éclat Studio : ${summary}`,
+    `Résume le texte « crée une demande dans le CRM pour Éclat Studio : ${summary} »`,
+  ]) assert.equal(crmIntent(text), null);
+});
+
+test("looks up the exact normalized name across pages and submits one private proposal", async () => {
+  const record = { ...fixture, name: "Éclat Studio" };
+  const { api, calls, proposals } = setup(env, record, false, [[{ ...record, id: randomUUID(), name: "Éclat Studio Europe" }], [record]]);
+  const bot = bots.create(owner.id, { name: "Jiren CRM", model: "missing:model" });
+  const token = createSession(owner.id).token;
+  const key = randomUUID();
+  const text = `Jiren, retrouve le client ECLAT STUDIO et crée une demande à valider dans le CRM : ${summary}`;
+  assert.equal((await requestCommand(api, bot, token, text, key)).status, 200);
+  assert.equal((await requestCommand(api, bot, token, text, key)).status, 200);
+  assert.equal(proposals.length, 1);
+  assert.deepEqual(calls.map(request => request.method), ["GET", "GET", "POST"]);
+  const chat = JSON.stringify(rows.all(bot.id, bot.generation));
+  assert.ok(!chat.includes("Éclat Studio") && !chat.includes("ECLAT STUDIO") && !chat.includes(summary));
+  const receipt = await api.request(receiptPath(chat), { headers: { cookie: cookie(token) } });
+  assert.match(await receipt.text(), /Éclat Studio/);
+});
+
+test("ambiguity, a missing client and a third account do not submit any proposal", async () => {
+  const mike = { ...fixture, name: "Éclat Studio Paris" };
+  const { api, calls, proposals } = setup(env, mike, false, [[mike, { ...mike, id: randomUUID(), name: "Éclat Studio Lyon" }]]);
+  const bot = bots.create(owner.id, { name: "Recherche CRM" });
+  const token = createSession(owner.id).token;
+  assert.equal((await requestCommand(api, bot, token, `Crée une demande CRM pour Éclat Studio : ${summary}`)).status, 200);
+  assert.equal((await requestCommand(api, bot, token, `Crée une demande CRM pour Client absent : ${summary}`)).status, 200);
+  const chat = JSON.stringify(rows.all(bot.id, bot.generation));
+  assert.match(chat, /Several CRM records match/);
+  assert.match(chat, /No CRM client matches/);
+  const third = bots.create(outsider.id, { name: "Troisième bot CRM" });
+  assert.equal((await requestCommand(api, third, createSession(outsider.id).token, `Crée une demande CRM pour Éclat Studio : ${summary}`)).status, 403);
+  assert.deepEqual(calls.map(request => request.method), ["GET", "GET"]);
+  assert.deepEqual(proposals, []);
 });
 

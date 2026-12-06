@@ -15,8 +15,14 @@ const noCache = { "cache-control": "private, no-store", vary: "Cookie" };
 const crmAgent = "Sklubot CRM";
 const linkTtl = 15 * 60_000;
 const linkLimit = 200;
+const brandPageSize = 100;
+const brandPageLimit = 25;
 type ProposalReceipt = { id: string; submittedAt: string };
 type PrivateLink = { ownerId: string; clientId: string; expiresAt: number; proposal?: ProposalReceipt };
+
+function normalizedName(name: string) {
+  return name.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
 
 export class CrmError extends Error {
   constructor(readonly status: 400 | 403 | 404 | 502, readonly code: string) { super(code); }
@@ -72,6 +78,54 @@ export function createSklubsCrm(env = process.env, fetchCrm = guardedFetch) {
       : null;
     if (!account) throw new CrmError(403, "crm_forbidden");
     return { origin: crm.origin, token: account.token };
+  };
+
+  const findClient = async (user: UserRecord, name: string, signal: AbortSignal): Promise<string> => {
+    const { origin, token } = access(user);
+    const needle = normalizedName(name);
+    if (needle.length < 2 || needle.length > 160) throw new CrmError(400, "invalid_client_name");
+    const exact = new Set<string>();
+    const partial = new Set<string>();
+    const deadline = AbortSignal.any([signal, AbortSignal.timeout(10_000)]);
+    let offset = 0;
+    try {
+      for (let page = 0; page < brandPageLimit; page++) {
+        const url = new URL("/api/ai/read/records/brands", origin);
+        url.searchParams.set("limit", String(brandPageSize));
+        url.searchParams.set("offset", String(offset));
+        const response = await fetchCrm(url, {
+          headers: { authorization: `Bearer ${token}`, accept: "application/json", "user-agent": crmAgent },
+          redirect: "error", signal: deadline,
+        });
+        if (!response.ok) {
+          void response.body?.cancel().catch(() => undefined);
+          throw new Error("CRM lookup failed");
+        }
+        const raw = await readBodyWithinLimit(response, 512 * 1024);
+        const result = raw === null ? null : JSON.parse(raw) as { items?: unknown; nextOffset?: unknown } | null;
+        if (!Array.isArray(result?.items) || result.items.length > brandPageSize) throw new Error("Invalid CRM list");
+        for (const item of result.items) {
+          if (typeof item?.id !== "string" || !recordId.test(item.id) || typeof item.name !== "string") throw new Error("Invalid CRM record");
+          const label = normalizedName(item.name);
+          const id = item.id.toLowerCase();
+          if (label === needle) exact.add(id);
+          else if (needle.length >= 3 && ` ${label} `.includes(` ${needle}`)) partial.add(id);
+        }
+        if (result.nextOffset === null) {
+          const found = exact.size ? exact : partial;
+          if (found.size > 1) throw new CrmError(400, "crm_client_ambiguous");
+          const reference = found.values().next().value;
+          if (!reference) throw new CrmError(404, "crm_client_not_found");
+          return reference;
+        }
+        if (result.items.length === 0 || result.nextOffset !== offset + result.items.length) throw new Error("Invalid CRM pagination");
+        offset += result.items.length;
+      }
+      throw new CrmError(502, "crm_search_incomplete");
+    } catch (error) {
+      if (error instanceof CrmError) throw error;
+      throw new CrmError(502, "crm_upstream_error");
+    }
   };
 
   const read = async (user: UserRecord, reference: string, signal: AbortSignal) => {
@@ -141,6 +195,7 @@ export function createSklubsCrm(env = process.env, fetchCrm = guardedFetch) {
 
   return {
     checkAccess(user: UserRecord) { access(user); },
+    findClient,
     read,
     propose,
     linkToVerifiedClient(user: UserRecord, clientId: string, proposal?: ProposalReceipt): string {
