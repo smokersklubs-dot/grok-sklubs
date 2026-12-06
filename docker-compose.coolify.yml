@@ -135,8 +135,9 @@ services:
       WORKSPACE_SEATS: "${SKLUBOT_WORKSPACE_SEATS:-10}"
       WORKSPACE_MAX_SEATS: "${SKLUBOT_WORKSPACE_MAX_SEATS:-50}"
       # Connecteur CRM (facultatif) : fichier JSON privé lu dans le volume sklubot_crm ci-dessous, qui survit aux
-      # redéploiements et reste hors des sauvegardes de /data. Vide = connecteur éteint. Voir deploy/crm-approvals.md.
-      SKLUBOT_CRM_CONFIG_FILE: "${SKLUBOT_CRM_CONFIG_FILE:-}"
+      # redéploiements et reste hors des sauvegardes de /data. Sans access.json dans ce volume, le connecteur reste
+      # éteint. Voir deploy/crm-approvals.md.
+      SKLUBOT_CRM_CONFIG_FILE: "${SKLUBOT_CRM_CONFIG_FILE:-/run/sklubot-crm/access.json}"
     volumes:
       - sklubot_data:/data
       - freellmapi_socket:/run/freellmapi:ro

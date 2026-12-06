@@ -25,5 +25,5 @@ Le parcours d’installation du MCP est disponible via `/api/integrations/sklubo
 Les fichiers compose montent le volume `sklubot_crm` en lecture seule sur `/run/sklubot-crm`. Ce volume survit aux redéploiements et reste hors du volume `/data` et de ses sauvegardes.
 
 1. Écrire `access.json` dans ce volume : un objet JSON dont les clés sont les variables `SKLUBOT_CRM_*` (`SKLUBOT_CRM_ORIGIN`, `SKLUBOT_CRM_OWNER_ID`, `SKLUBOT_CRM_OWNER_TOKEN`, puis les trois variables `SKLUBOT_CRM_CHARLEY_*` et `SKLUBOT_CRM_DEVICE_SECRET` au besoin). Le fichier doit être lisible par l’utilisateur du conteneur et par lui seul.
-2. Définir `SKLUBOT_CRM_CONFIG_FILE=/run/sklubot-crm/access.json` dans les variables du déploiement, puis redéployer.
+2. Redéployer. Le service lit `/run/sklubot-crm/access.json` par défaut ; `SKLUBOT_CRM_CONFIG_FILE` permet de choisir un autre chemin.
 3. Contrôler avec la session propriétaire : `/api/crm/approvals` renvoie la page des demandes. Une réponse `404 crm_unavailable` indique que le fichier est absent, illisible ou incomplet.
