@@ -52,3 +52,19 @@ export const validPlatform = (value: unknown): value is StudioPlatform | undefin
 /** The covered zones of a project's platform, or the default margins. */
 export const safeAreaOf = (platform: StudioPlatform | undefined): StudioSafeArea =>
   platform ? platformSpecs[platform].safe : defaultSafeArea;
+
+/** The platforms' own names, for the chat message and the file name of a multi-platform export. */
+export const platformNames: Record<StudioPlatform, string> = {
+  tiktok: "TikTok", reels: "Instagram Reels", shorts: "YouTube Shorts", youtube: "YouTube", square: "Carré 1×1",
+};
+
+/**
+ * How a project fits a platform of another picture format: the same format, reframed on the centre (the edges are
+ * cut), or strongly reframed (between vertical and wide, more than half of the picture is cut).
+ */
+export type StudioFraming = "same" | "reframe" | "strong";
+export function framingFor(aspect: string, platform: StudioPlatform): StudioFraming {
+  const target = platformSpecs[platform].aspect;
+  if (aspect === target) return "same";
+  return (aspect === "vertical" && target === "wide") || (aspect === "wide" && target === "vertical") ? "strong" : "reframe";
+}

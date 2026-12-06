@@ -30,6 +30,8 @@ export const BODY_LIMITS: { test: RegExp; max: number }[] = [
   { test: /^\/api\/board\/(tasks|ideas)\/[^/]+\/files$/, max: 16 * MB }, // L163 board attachments (15 MB each, checked again in workboard.ts)
   // The Bot API (botapi.ts): a message or an objective (20,000 characters), an MCP request.
   { test: /^\/api\/v1\//, max: 256 * 1024 },
+  // The video studio's cover image of an export (studiomultiexport.ts checks 8 MB again).
+  { test: /^\/api\/bots\/[^/]+\/studio-mp4\/[0-9a-f-]{36}\/cover$/, max: 8 * MB },
 ];
 export const DEFAULT_BODY_LIMIT = 1 * MB;
 export const bodyLimitFor = (path: string) => BODY_LIMITS.find((l) => l.test.test(path))?.max ?? DEFAULT_BODY_LIMIT;

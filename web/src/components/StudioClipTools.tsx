@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { t as tr } from "../i18n";
-import { api, errText } from "../api";
 import { mediaUrl, type Story } from "../lib/studioStory";
 import { setClipSpeed, snapSpeed, SPEED_PRESETS } from "../lib/studioSpeed";
 import { punchIns, zoomAt } from "../lib/studioClipZoom";
 import { clipLength, sourceAt, studioCleanLevels, studioZoomEases, MAX_ZOOM_KEYS, type StudioCleanLevel, type StudioClip, type StudioZoomKey } from "../../../server/src/studioclips";
 import { StudioPresetPicker } from "./StudioPresetPicker";
 import { ErrorNote } from "./ui";
+import { errText } from "../api";
+import { jobActive, useStudioJob } from "../lib/studioJobs";
+import { StudioJobProgress } from "./StudioJobProgress";
 
 const round = (n: number) => Math.round(n * 1000) / 1000;
 const speedLabels = SPEED_PRESETS.map(String) as readonly string[];
@@ -15,12 +17,11 @@ const speedLabels = SPEED_PRESETS.map(String) as readonly string[];
  * Tools of the selected layer: its speed (×0.25 to ×4, the voice keeps its pitch unless asked), its zooms (a zoom at
  * the playhead, or automatic punch-ins on emphasised words) and, for a sound, voice cleaning with a before/after.
  */
-export function StudioClipTools({ bot, story, clip, time, onChange, onSeek, onBusy }: {
+export function StudioClipTools({ bot, story, clip, time, onChange, onSeek }: {
   bot: string; story: Story; clip: StudioClip; time: number;
   onChange: (story: Story, tag?: string) => void; onSeek: (time: number) => void; onBusy: (busy: boolean) => void;
 }) {
   const [keepLength, setKeepLength] = useState(false);
-  const [cleaning, setCleaning] = useState(false);
   const [error, setError] = useState("");
   const speed = clip.speed ?? 1;
   const inside = time >= clip.start - 1e-6 && time <= clip.start + clipLength(clip) + 1e-6;
@@ -92,24 +93,37 @@ export function StudioClipTools({ bot, story, clip, time, onChange, onSeek, onBu
           onClick={() => setClip({ zoom: zooms.length > 1 ? zooms.filter(k => k !== here) : undefined }, "")}>{tr("studio.zoom.remove")}</button></div>
       </>}
     </fieldset>}
-    {clip.kind === "audio" && <StudioVoiceClean bot={bot} clip={clip} time={time} busy={cleaning}
-      onClean={async level => {
-        const original = clip.cleanOf ?? clip.path;
-        if (!level) { setClip({ path: original, clean: undefined, cleanOf: undefined }, ""); return; }
-        setCleaning(true); onBusy(true); setError("");
-        try {
-          const { path } = await api<{ path: string }>("POST", "/bots/" + encodeURIComponent(bot) + "/video-studio/clean", { path: original, level });
-          setClip({ path, clean: level, cleanOf: original }, "");
-        } catch (e) { setError(errText(e)); } finally { setCleaning(false); onBusy(false); }
-      }} onSeek={onSeek} />}
+    {clip.kind === "audio" && <StudioVoiceClean bot={bot} clip={clip} time={time}
+      onApply={(path, level) => setClip(level ? { path, clean: level, cleanOf: clip.cleanOf ?? clip.path } : { path, clean: undefined, cleanOf: undefined }, "")}
+      onSeek={onSeek} />}
     <ErrorNote>{error}</ErrorNote>
   </div>;
 }
 
-/** « Nettoyer la voix »: a level (or none), « Nettoyage… » while the desktop works, and a 5-second before/after. */
-function StudioVoiceClean({ bot, clip, time, busy, onClean }: {
-  bot: string; clip: StudioClip; time: number; busy: boolean; onClean: (level: StudioCleanLevel | undefined) => Promise<void>; onSeek: (t: number) => void;
+type Cleaned = { path: string; level: StudioCleanLevel; of: string };
+
+/**
+ * « Nettoyer la voix »: a level (or none) and a 5-second before/after. Cleaning is a background job of the bot's
+ * desktop (server/src/studioclean.ts): its progress shows here, it can be cancelled, and it goes on when the editor is
+ * closed. A result that arrives while the clip is open is applied; one found finished on coming back is offered.
+ */
+function StudioVoiceClean({ bot, clip, time, onApply }: {
+  bot: string; clip: StudioClip; time: number; onApply: (path: string, level: StudioCleanLevel | undefined) => void; onSeek: (t: number) => void;
 }) {
+  const original = clip.cleanOf ?? clip.path;
+  const fits = (r: Cleaned | undefined): r is Cleaned => !!r && r.of === original;
+  const { job, error, setError, start, cancel, forget } = useStudioJob<Cleaned>(bot, "clean", original, done => {
+    if (!fits(done.result)) return true;
+    onApply(done.result.path, done.result.level);
+    return true;
+  });
+  const busy = jobActive(job);
+  const clean = async (level: StudioCleanLevel | undefined) => {
+    if (!level) { onApply(original, undefined); return; }
+    try { await start("/bots/" + encodeURIComponent(bot) + "/video-studio/clean", { path: original, level }); }
+    catch (e) { setError(errText(e)); }
+  };
+  const waiting = job?.state === "ready" && fits(job.result) && job.result.path !== clip.path ? job.result : null;
   const player = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState<"" | "before" | "after">("");
   useEffect(() => () => { player.current?.pause(); }, []);
@@ -130,12 +144,24 @@ function StudioVoiceClean({ bot, clip, time, busy, onClean }: {
     }
     setPlaying("");
   };
-  return <fieldset className="studio-panel-group studio-feature" disabled={busy}>
+  return <fieldset className="studio-panel-group studio-feature">
     <legend>{tr("studio.clean.title")}</legend>
     {short ? <p className="studio-picker-hint">{tr("studio.clean.short")}</p> : <>
-      <StudioPresetPicker group="clean" label={tr("studio.clean.level")} value={clip.clean} options={studioCleanLevels}
-        noneLabel={tr("studio.clean.none")} labelOf={id => tr(`studio.clean.${id}`)} onChange={level => void onClean(level)} />
-      <p className="studio-picker-hint" role="status">{busy ? tr("studio.clean.working") : tr("studio.clean.hint")}</p>
+      <StudioPresetPicker group="clean" label={tr("studio.clean.level")} value={clip.clean} options={studioCleanLevels} disabled={busy}
+        noneLabel={tr("studio.clean.none")} labelOf={id => tr(`studio.clean.${id}`)} onChange={level => void clean(level)} />
+      {job && job.state !== "ready" ? <StudioJobProgress job={job} title={tr("studio.clean.jobTitle", { level: tr(`studio.clean.${(job.input.level as StudioCleanLevel) ?? "medium"}`) })}
+        onCancel={busy ? () => void cancel() : undefined}
+        onRetry={busy ? undefined : () => { const level = job.input.level as StudioCleanLevel; forget(); void clean(level); }}
+        onDismiss={busy ? undefined : forget} />
+        : <p className="studio-picker-hint">{tr("studio.clean.hint")}</p>}
+      {waiting && <div className="studio-job" role="status">
+        <p className="studio-job-text">{tr("studio.clean.readyBack", { level: tr(`studio.clean.${waiting.level}`) })}</p>
+        <div className="studio-job-actions">
+          <button type="button" className="btn btn-small btn-primary" onClick={() => { onApply(waiting.path, waiting.level); forget(); }}>{tr("studio.job.apply")}</button>
+          <button type="button" className="btn btn-small" onClick={forget}>{tr("studio.job.ignore")}</button>
+        </div>
+      </div>}
+      <ErrorNote>{error}</ErrorNote>
       {clip.cleanOf && <div className="studio-feature-row">
         <button type="button" className="btn btn-small" disabled={!!playing} onClick={() => void listen()}>
           {playing === "before" ? tr("studio.clean.before") : playing === "after" ? tr("studio.clean.after") : tr("studio.clean.compare")}</button>

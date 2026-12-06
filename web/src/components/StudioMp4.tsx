@@ -6,7 +6,7 @@ import { ErrorNote } from "./ui";
 
 type Export = {
   id: string;
-  state: "queued" | "working" | "ready" | "failed";
+  state: "queued" | "working" | "ready" | "failed" | "cancelled";
   file?: Attachment;
   error?: string;
   narration: boolean;
@@ -95,6 +95,10 @@ export function StudioMp4({
     }
   };
   const busy = requesting || job?.state === "working" || job?.state === "queued";
+  const cancel = async () => {
+    if (!job) return;
+    try { setJob(await api<Export>("POST", base + "/" + encodeURIComponent(job.id) + "/cancel")); } catch (e) { setError(errText(e)); }
+  };
   return (
     <div className="studio-mp4">
       {canNarrate && <details className="studio-export-options">
@@ -135,6 +139,8 @@ export function StudioMp4({
                 : tr("studio.createMp")}
         </button>
       )}
+      {job && (job.state === "working" || job.state === "queued") && <button type="button" className="btn btn-small studio-mp4-cancel" onClick={() => void cancel()}>
+        {tr("studio.job.cancel")}</button>}
       {pending > 0 && !busy && <div className="studio-export-check" role="status">
         <span>{tr("studio.quality.beforeExport", { count: pending })}</span>
         <button type="button" className="btn btn-small" onClick={() => { setPending(0); onReview?.(); }}>{tr("studio.quality.review")}</button>
