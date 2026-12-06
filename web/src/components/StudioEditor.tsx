@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { t as tr } from "../i18n";
 import { apiUpload, errText } from "../api";
-import { duration, locate, validStory, type Scene, type Story } from "../lib/studioStory";
+import { duration, fitWords, locate, validStory, type Scene, type Story } from "../lib/studioStory";
 import { emptyHistory, FRAME, record, redo, splitAt, undo, type History, type Selection } from "../lib/studioTimelineOps";
 import { copyItems, duplicateItems, laneOf, nextStop, pasteItems, removeMany, setClipOff, toggleMarker, allItems, type Board } from "../lib/studioTimelineEdit";
 import { useStore } from "../store";
@@ -136,12 +136,12 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
     const now = Date.now();
     if (!tag || tag !== lastEdit.current.tag || now - lastEdit.current.at > 1000) setHistory(h => record(h, model));
     lastEdit.current = { tag, at: now };
-    setBeforeCut(null); setStory(next); setDirty(true);
+    setBeforeCut(null); setStory(fitWords(next)); setDirty(true);
     setTime(t => Math.min(duration(next), t));
   };
   const commit = (next: Story, before: Story) => {
     setHistory(h => record(h, before)); lastEdit.current = { tag: "", at: 0 };
-    setBeforeCut(null); setStory(next); setDirty(true); setTime(t => Math.min(duration(next), t));
+    setBeforeCut(null); setStory(fitWords(next)); setDirty(true); setTime(t => Math.min(duration(next), t));
   };
   const step = (fn: typeof undo) => {
     if (!model) return;

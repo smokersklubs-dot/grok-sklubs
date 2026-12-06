@@ -177,6 +177,15 @@ const tones: Record<Style, [string, string, string]> = {
   type: ["#4d37a4", "#ffffff", "#edc45e"],
   capture: ["#17191e", "#f9fafb", "#bcabfa"],
 };
+/** After the film got shorter: words past its end are dropped and the last one is cut at the end (else the save is refused). */
+export function fitWords(s: Story): Story {
+  const total = duration(s);
+  if (!s.words?.some(w => w.end > total)) return s;
+  const words = s.words.filter(w => w.start < total - 0.01).map(w => w.end > total ? { ...w, end: total } : w);
+  const { words: _old, ...rest } = s;
+  return words.length ? { ...rest, words } : rest;
+}
+
 export function drawFrame(canvas: HTMLCanvasElement, story: Story, assets: Map<string, Visual>, time: number) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;

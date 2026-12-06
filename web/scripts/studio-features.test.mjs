@@ -7,7 +7,7 @@ import { easings, frameAt, interpolate, series, spring, mixColor, fitText, templ
 import { punchIns, zoomAt, PUNCH_GAP } from "../src/lib/studioClipZoom.ts";
 import { setClipSpeed, snapSpeed } from "../src/lib/studioSpeed.ts";
 import { checkFrames, checkMontage, slideshowScore, addCameraMoves } from "../src/lib/studioQuality.ts";
-import { duration, validStory } from "../src/lib/studioStory.ts";
+import { duration, fitWords, validStory } from "../src/lib/studioStory.ts";
 import { transitionLength } from "../src/lib/studioPresets.ts";
 import { studioCanvasSource } from "../../server/src/studiocanvassource.ts";
 import { mustRun } from "./require-env.mjs";
@@ -92,6 +92,12 @@ test("new fields: the platform must match the format, and transitions follow the
   assert.equal(validStory({ ...film, ducking: { db: 50, tracks: ["music"] } }), false);
   assert.ok(validStory({ ...film, words: [{ start: 0, end: 1, text: "un" }], wordStyle: { look: "karaoke", perLine: 2, place: "top", ink: "#ffffff", accent: "#ff0000" } }));
   assert.ok(transitionLength("fade", 3, 3, 0.6) > transitionLength("fade", 3, 3, 0.3));
+  // A shorter film keeps its words valid: past the end they go, the last one stops at the end.
+  const words = [{ start: 1, end: 2, text: "un" }, { start: 4.5, end: 5.5, text: "deux" }, { start: 6, end: 7, text: "trois" }];
+  const short = fitWords({ ...film, scenes: [{ ...film.scenes[0], seconds: 5 }], words });
+  assert.deepEqual(short.words, [words[0], { ...words[1], end: 5 }]);
+  assert.ok(validStory(short));
+  assert.equal(fitWords({ ...film, words }).words, words, "unchanged when it fits");
 });
 
 test("in Chromium, word captions, clip zooms and new transitions draw the same frame for the same instant", { skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed") }, async () => {
