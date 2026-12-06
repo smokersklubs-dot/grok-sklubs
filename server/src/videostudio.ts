@@ -173,6 +173,9 @@ function productionNotes(story: StudioStory): string {
     "Pour un rendu avancé, travaille dans la bibliothèque du bot. Examine les premières, intermédiaires et dernières images puis vérifie le fichier exporté avec ffprobe.",
   ].join("\n\n");
 }
+/** The note of the video studio's autosaved draft version (shown as « Brouillon enregistré automatiquement »). */
+export const STUDIO_DRAFT = "studio draft";
+
 export function saveProject(name: string, story: StudioStory, ctx: Parameters<typeof publishPage>[1]) {
   const html =
     '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>' +
@@ -261,8 +264,17 @@ export function registerVideoStudio(api: Hono<any>) {
       const alreadyCreated = pages.forPath(bot.id, path, config.publicUrl);
       if (alreadyCreated) return c.json(result(alreadyCreated));
     }
+    const before = prior ? pageVersions.list(bot.id, path)[0] : undefined;
     const published = saveProject(name, story, { bot, user });
     if (published.isError) return c.json({ error: published.content }, 400);
+    // The editor autosaves (draft) and can keep a named version (note). Either replaces the previous autosaved draft,
+    // so the history holds at most one draft on top of the real versions; a save without either stays as it was.
+    const label = b.draft === true ? STUDIO_DRAFT : typeof b.note === "string" ? b.note.replace(/\s+/g, " ").trim().slice(0, 60) : "";
+    const head = pageVersions.list(bot.id, path)[0];
+    if (label && head && before && head.id !== before.id) {
+      pageVersions.label(bot.id, path, head.id, label, "owner");
+      if (before.note === STUDIO_DRAFT && before.author === "owner") pageVersions.drop(bot.id, path, before.id);
+    }
     return c.json(result(pages.forPath(bot.id, path, config.publicUrl)!));
   });
 }
