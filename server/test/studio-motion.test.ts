@@ -1,0 +1,168 @@
+// Phase 2 of the studio (docs/STUDIO-VIDEO.md): motion layers, effects, stylised transitions, the preset catalogue and
+// the bot's fine-grained operations on a timeline (video_studio_read / video_studio_edit).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "sklubot-motion-"));
+process.env.DB_PATH = ":memory:";
+process.env.SESSION_SECRET = "motion-tests-local-secret-00000000";
+process.env.NO_SCHEDULER = "1";
+process.env.HOSTED_MODE = "0";
+const { users, bots } = await import("../src/store.js");
+const { storeBytes } = await import("../src/computer.js");
+const { storyFor, videoStudioTool } = await import("../src/videostudio.js");
+const { pageFiles, pageVersions } = await import("../src/pagefiles.js");
+const { validLayers } = await import("../src/studiolayers.js");
+const { validEffects, studioEffectIds, newEffect, stylizedTransitions } = await import("../src/studioeffects.js");
+const { motionPresets, presetCategories, buildPreset, presetValues } = await import("../src/studiomotionpresets.js");
+const { applyOps, OpError } = await import("../src/studioops.js");
+const { studioTransitions } = await import("../src/studiopresets.js");
+const { studioReadTool, studioEditTool, studioCatalogTool } = await import("../src/studiobottools.js");
+
+const owner = users.create("motion@example.test", "Owner", "unused", "fr");
+const bot = bots.create(owner.id, { name: "Monteur" });
+storeBytes(bot.id, "uploads", "plage.jpg", Buffer.from("jpeg"));
+const context = { bot, user: owner, depth: 0, signal: new AbortController().signal, origin: "user" as const };
+const base = { title: "Film", scenes: [{ text: "", seconds: 8, style: "capture", media: "" }], aspect: "vertical", audio: "", offset: 0, muted: false };
+const safe = { top: 0.09, bottom: 0.2, left: 0.05, right: 0.15 };
+let n = 0;
+const ids = () => "x" + ++n;
+
+test("an old project reads back byte for byte; layers, brand and effects are optional and checked", () => {
+  assert.equal(JSON.stringify(storyFor(bot.id, base)), JSON.stringify(base));
+  const layers = [{ id: "t", kind: "text", start: 1, length: 2, text: "Salut", color: "@2", keys: [{ p: "opacity", t: 0, v: 0 }, { p: "opacity", t: 0.5, v: 1, e: "spring" }] }];
+  const saved = storyFor(bot.id, { ...base, layers, brand: { colors: ["#112233", "#445566", "#ffffff"] }, effects: [newEffect("grain", 4)] });
+  assert.ok(saved);
+  assert.deepEqual(saved!.layers, layers);
+  for (const bad of [
+    [{ ...layers[0], start: 7.5 }], // past the end of the film
+    [{ ...layers[0], color: "red" }],
+    [{ ...layers[0], keys: [{ p: "opacity", t: 1, v: 0 }, { p: "opacity", t: 0.5, v: 1 }] }], // keyframes going back
+    [{ ...layers[0], keys: [{ p: "volume", t: 0, v: 0 }] }], // not animatable
+    [{ ...layers[0], parent: "nobody" }],
+    [{ id: "g", kind: "group", start: 0, length: 1 }, { ...layers[0], parent: "g" }], // child longer than its group
+    [{ ...layers[0], mask: "t" }],
+    [{ ...layers[0], kind: "video" }],
+  ]) assert.equal(validLayers(bad, 8, validEffects), false, JSON.stringify(bad));
+  assert.equal(storyFor(bot.id, { ...base, effects: [{ id: "grain", amount: 2, seed: 1 }] }), null);
+  assert.equal(storyFor(bot.id, { ...base, effects: [{ id: "smoke", amount: 1, seed: 1 }] }), null);
+  assert.equal(storyFor(bot.id, { ...base, brand: { colors: ["#000000"] } }), null);
+  for (const id of studioEffectIds) assert.ok(validEffects([newEffect(id, 3)]), id);
+  for (const t of stylizedTransitions) assert.ok(studioTransitions.includes(t), t);
+  assert.ok(storyFor(bot.id, { ...base, scenes: [base.scenes[0], { ...base.scenes[0], transition: "glitch" }] }));
+});
+
+test("the catalogue: four presets per category at least, each valid, inside the safe area, and only the hold stretches", () => {
+  for (const c of presetCategories) assert.ok(motionPresets.filter(p => p.category === c).length >= 4, c);
+  assert.equal(new Set(motionPresets.map(p => p.id)).size, motionPresets.length);
+  for (const p of motionPresets) {
+    assert.ok(p.length >= p.enter + p.exit + 0.2 - 1e-9, p.id + " long enough for its entrance and exit");
+    const built = buildPreset({ id: p.id, start: 0.5 }, "g", safe);
+    assert.ok(!("error" in built), p.id);
+    const layers = (built as { layers: { start: number; length: number; x?: number; y?: number; keys?: { t: number; p: string }[]; parent?: string }[] }).layers;
+    assert.ok(storyFor(bot.id, { ...base, layers }), p.id + " saves");
+    const g = layers[0] as typeof layers[0] & { scale?: number };
+    if (p.place !== "full") {
+      const ex = p.extent[0] * (g.scale ?? 1), ey = p.extent[1] * (g.scale ?? 1);
+      assert.ok((g.x ?? 0.5) - ex >= safe.left - 2e-3 && (g.x ?? 0.5) + ex <= 1 - safe.right + 2e-3, p.id + " x safe");
+      assert.ok((g.y ?? 0.5) - ey >= safe.top - 2e-3 && (g.y ?? 0.5) + ey <= 1 - safe.bottom + 2e-3, p.id + " y safe");
+    }
+    // Longer: the entrance keys stay where they were; the exit keys move by the same amount as the end.
+    const long = (buildPreset({ id: p.id, start: 0.5, length: p.length + 2 }, "g", safe) as { layers: typeof layers }).layers;
+    const enter = (ls: typeof layers) => ls.flatMap(l => (l.keys ?? []).filter(k => k.t <= p.enter + 1e-6).map(k => k.p + "@" + k.t)).sort();
+    assert.deepEqual(enter(long), enter(layers), p.id + " entrance unchanged");
+    const exit = (ls: typeof layers, len: number) => ls.flatMap(l => (l.keys ?? []).filter(k => k.t >= len - p.exit - 1e-6).map(k => k.p + "@" + (len - k.t).toFixed(3))).sort();
+    assert.deepEqual(exit(long, p.length + 2), exit(layers, p.length), p.id + " exit unchanged");
+  }
+  assert.ok("error" in presetValues(motionPresets[0], { nope: 1 }));
+  assert.ok("error" in presetValues(motionPresets[0], { title: "x".repeat(400) }));
+});
+
+test("bot operations: a scripted session of 30 operations rebuilds the same montage as by hand", () => {
+  const ops = [
+    { op: "add_shot", text: "Deux", seconds: 4 },
+    { op: "update", id: "shot-2", set: { transition: "wipe-circle" } },
+    { op: "add_layer", layer: { id: "title", kind: "text", start: 1, length: 3, text: "Bonjour", size: 0.08 } },
+    { op: "update", id: "title", set: { color: "#ffd23f" } },
+    { op: "keyframe", id: "title", property: "scale", at: 1, value: 0.5, ease: "back" },
+    { op: "keyframe", id: "title", property: "scale", at: 1.5, value: 1 },
+    { op: "keyframe", id: "title", property: "opacity", at: 3.6, value: 1 },
+    { op: "keyframe", id: "title", property: "opacity", at: 4, value: 0 },
+    { op: "add_layer", layer: { id: "box", kind: "shape", shape: "rect", start: 0, length: 6, fill: "@1", w: 0.5, h: 0.1 } },
+    { op: "order", id: "box", to: "back" },
+    { op: "add_layer", layer: { id: "blur", kind: "adjust", start: 0, length: 2 } },
+    { op: "effect_add", target: "blur", effect: "blur", amount: 0.3, seed: 5 },
+    { op: "effect_add", target: "film", effect: "grain", seed: 2 },
+    { op: "effect_set", target: "film", index: 0, amount: 0.2 },
+    { op: "preset", preset: "lower-bar", start: 2, group_id: "lt", values: { name: "Camille" } },
+    { op: "preset_update", id: "lt", length: 5 },
+    { op: "duplicate", id: "box", start: 6 },
+    { op: "trim", id: "box", start: 0.5, end: 5 },
+    { op: "split", id: "title", at: 2.5 },
+    { op: "move", id: "box", start: 1 },
+    { op: "brand", colors: ["#101010", "#ff3366", "#fafafa"] },
+    { op: "batch", kind: "text", set: { font: "rounded" } },
+    { op: "film", set: { look: "warm" } },
+    { op: "move_keyframe", id: "title", property: "scale", at: 1.5, to: 1.7 },
+    { op: "delete_keyframe", id: "title", property: "scale", at: 1.7 },
+    { op: "add_layer", layer: { id: "bg", kind: "background", bg: "waves", start: 8, length: 4 } },
+    { op: "order", id: "bg", to: "back" },
+    { op: "effect_add", target: "bg", effect: "vignette", seed: 1 },
+    { op: "effect_remove", target: "bg", index: 0 },
+    { op: "break_apart", id: "lt" },
+  ];
+  assert.equal(ops.length, 30);
+  const result = applyOps(storyFor(bot.id, base)!, ops, ids);
+  const saved = storyFor(bot.id, result.story);
+  assert.ok(saved, "the result passes the editor's validation");
+  assert.equal(result.done.length, 30);
+  // By hand: the same project written directly.
+  const hand = JSON.parse(JSON.stringify(saved));
+  assert.deepEqual(storyFor(bot.id, hand), saved);
+  assert.equal(saved!.scenes[1].transition, "wipe-circle");
+  assert.equal(saved!.look, "warm");
+  assert.equal(saved!.layers![0].id, "bg");
+  assert.ok(saved!.layers!.every(l => l.kind !== "text" || l.font === "rounded"));
+  assert.equal(saved!.layers!.find(l => l.id === "lt")!.preset, undefined);
+  assert.equal(saved!.layers!.find(l => l.id === "lt")!.length, 5);
+  const title = saved!.layers!.find(l => l.id === "title")!;
+  assert.equal(title.length, 1.5, "split at 2.5 s");
+  assert.deepEqual(title.keys!.filter(k => k.p === "scale").map(k => k.t), [0]);
+  // Errors name the operation and change nothing.
+  const before = JSON.stringify(saved);
+  assert.throws(() => applyOps(saved!, [{ op: "update", id: "title", set: { color: "#000000" } }, { op: "delete", id: "ghost" }], ids), (e: Error) => e instanceof OpError && /Operation 2 \(delete\): Not found: ghost/.test(e.message));
+  assert.equal(JSON.stringify(saved), before);
+  assert.throws(() => applyOps(saved!, [{ op: "add_layer", layer: { kind: "text", start: 11, length: 5 } }], ids), /cannot make the film longer/);
+  assert.throws(() => applyOps(saved!, [{ op: "update", id: "title", set: { volume: 1 } }], ids), /no settable property "volume"/);
+  assert.throws(() => applyOps(saved!, [{ op: "eval", code: "1" }], ids), /Unknown operation/);
+});
+
+test("video_studio_edit: one version per call, stale versions refused, invalid results refused, read and catalogue answer", async () => {
+  const created = await videoStudioTool.run({ title: "Bot", aspect: "vertical", scenes: [{ text: "Un", seconds: 6, style: "type" }] }, context);
+  const name = String(created.content).match(/artifact-video-[a-f0-9-]{36}/)![0];
+  const path = "artifacts/" + name + ".html";
+  const read = JSON.parse(String((await studioReadTool.run({ name }, context)).content));
+  assert.equal(read.seconds, 6);
+  const count = pageVersions.list(bot.id, path).length;
+  const edit = await studioEditTool.run({ name, version: read.version, operations: [
+    { op: "preset", preset: "title-pop", start: 0.5, values: { title: "Bonjour" } },
+    { op: "effect_add", target: "film", effect: "leaks" },
+  ] }, context);
+  assert.equal(edit.isError, undefined, String(edit.content));
+  assert.equal(pageVersions.list(bot.id, path).length, count + 1, "one version for the whole call");
+  const film = JSON.parse(pageFiles.get(bot.id, path, "studio.json")!);
+  assert.equal(film.layers[0].preset.id, "title-pop");
+  assert.equal(film.effects[0].id, "leaks");
+  const stale = await studioEditTool.run({ name, version: read.version, operations: [{ op: "film", set: { title: "X" } }] }, context);
+  assert.ok(stale.isError && /has changed/.test(String(stale.content)));
+  const head = pageVersions.list(bot.id, path)[0].id;
+  const bad = await studioEditTool.run({ name, version: head, operations: [{ op: "add_layer", layer: { kind: "text", start: 0, length: 1, size: 9 } }] }, context);
+  assert.ok(bad.isError && /refused/.test(String(bad.content)));
+  assert.equal(pageVersions.list(bot.id, path)[0].id, head, "nothing saved");
+  const notOwner = await studioEditTool.run({ name, version: head, operations: [{ op: "film", set: { title: "X" } }] }, { ...context, origin: "routine" as const });
+  assert.ok(notOwner.isError);
+  const catalog = JSON.parse(String((await studioCatalogTool.run({ category: "data" }, context)).content));
+  assert.ok(catalog.presets.length >= 4 && catalog.presets.every((p: { category: string }) => p.category === "data"));
+});

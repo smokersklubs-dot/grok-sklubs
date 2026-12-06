@@ -364,19 +364,19 @@ const social: MotionPreset[] = [
 ];
 
 const wipes: MotionPreset[] = [
-  { id: "wipe-panels", category: "wipes", enter: 0.45, exit: 0.45, length: 1, place: "full", extent: [0.5, 0.5],
+  { id: "wipe-panels", category: "wipes", enter: 0.45, exit: 0.45, length: 1.1, place: "full", extent: [0.5, 0.5],
     inputs: { first: col("@1"), second: col("@2") },
     build: b => [
       shape(b, { shape: "rect", y: 0.5, w: 1.02, h: 1.02, fill: s(b, "second") }, inOut("x", -0.6, 0.5, 1.6, b, 0, "ease")),
       shape(b, { shape: "rect", y: 0.5, w: 1.02, h: 1.02, fill: s(b, "first") }, inOut("x", -0.6, 0.5, 1.6, b, 0.08, "ease")),
     ] },
-  { id: "wipe-dots", category: "wipes", enter: 0.5, exit: 0.4, length: 1, place: "full", extent: [0.5, 0.5],
+  { id: "wipe-dots", category: "wipes", enter: 0.5, exit: 0.4, length: 1.1, place: "full", extent: [0.5, 0.5],
     inputs: { first: col("@1"), second: col("@2") },
     build: b => [
       shape(b, { shape: "ellipse", w: 2.4, h: 2.4 * 0.5625, fill: s(b, "second") }, inOut("scale", 0, 1, 1, b, 0, "out").concat(inOut("opacity", 1, 1, 0, b))),
       shape(b, { shape: "ellipse", w: 2.4, h: 2.4 * 0.5625, fill: s(b, "first") }, inOut("scale", 0, 1, 1, b, 0.1, "out").concat(inOut("opacity", 1, 1, 0, b))),
     ] },
-  { id: "wipe-stripes", category: "wipes", enter: 0.5, exit: 0.45, length: 1.1, place: "full", extent: [0.5, 0.5],
+  { id: "wipe-stripes", category: "wipes", enter: 0.5, exit: 0.45, length: 1.2, place: "full", extent: [0.5, 0.5],
     inputs: { first: col("@1"), second: col("@2") },
     build: b => [0, 1, 2, 3, 4].map(i => shape(b, { shape: "rect", y: 0.1 + i * 0.2, w: 1.6, h: 0.205, rotation: -12, fill: i % 2 ? s(b, "second") : s(b, "first") },
       inOut("x", i % 2 ? 1.8 : -0.8, 0.5, i % 2 ? -0.8 : 1.8, b, i * 0.04, "ease"))) },
@@ -448,17 +448,19 @@ export function buildPreset(p: PresetPlacement, gid: string, safe: SafeMargins):
   const b: Build = { v: checked.values, len, enter: preset.enter, exit: preset.exit, hold: len - preset.enter - preset.exit, gid, seed: (p.seed ?? 1) % 100000 };
   counter = 0;
   const children = preset.build(b).map(c => ({ ...c, parent: gid })) as StudioLayer[];
-  const [ex, ey] = preset.extent;
-  let x = 0.5, y = 0.5;
+  let x = 0.5, y = 0.5, scale = 1;
   if (preset.place !== "full") {
+    // A design wider or taller than the safe area is shrunk around its centre (the group's scale) so it fits.
+    const roomX = (1 - safe.left - safe.right) / 2, roomY = (1 - safe.top - safe.bottom) / 2;
+    scale = Math.floor(Math.min(1, roomX / preset.extent[0], roomY / preset.extent[1]) * 1000) / 1000;
+    const ex = preset.extent[0] * scale, ey = preset.extent[1] * scale;
     const [gx, gy] = gridXY[p.place ?? preset.place];
     x = Math.min(1 - safe.right - ex, Math.max(safe.left + ex, gx));
     y = Math.min(1 - safe.bottom - ey, Math.max(safe.top + ey, gy));
-    if (safe.left + ex > 1 - safe.right - ex) x = 0.5;
-    if (safe.top + ey > 1 - safe.bottom - ey) y = 0.5;
   }
-  const group: StudioLayer = { id: gid, kind: "group", name: preset.id, start: Math.round(p.start * 1000) / 1000, length: len,
-    ...(x !== 0.5 ? { x: Math.round(x * 1000) / 1000 } : {}), ...(y !== 0.5 ? { y: Math.round(y * 1000) / 1000 } : {}),
+  const round = (v: number) => Math.round(v * 1000) / 1000;
+  const group: StudioLayer = { id: gid, kind: "group", name: preset.id, start: round(p.start), length: len,
+    ...(round(x) !== 0.5 ? { x: round(x) } : {}), ...(round(y) !== 0.5 ? { y: round(y) } : {}), ...(scale < 1 ? { scale } : {}),
     preset: { id: preset.id, values: { ...checked.values, ...(p.place ? { place: p.place } : {}), ...(p.backdrop ? { backdrop: 1 } : {}) } } };
   // An opaque backdrop behind the design when it is not laid over footage.
   const backdrop: StudioLayer[] = p.backdrop && preset.place !== "full"

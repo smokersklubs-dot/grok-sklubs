@@ -1,0 +1,168 @@
+/**
+ * The bot's fine-grained control of an open studio timeline (F19): read the project, apply a list of operations as
+ * one version (one undo step for the owner), look at a still of any frame, browse the catalogue of presets, effects
+ * and transitions, and follow an export. Each change goes through the same validation as a save from the editor
+ * (storyFor), never half-applied; a stale version is refused so that the bot reads again. The operations themselves
+ * are in studioops.ts.
+ */
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import type { BuiltinTool, ToolContext } from "./agent/tools.js";
+import { pageFiles, pageVersions } from "./pagefiles.js";
+import { saveProject, storyFor, type StudioStory } from "./videostudio.js";
+import { applyOps, describeStory, OpError, type StudioOp } from "./studioops.js";
+import { motionPresets, presetCategories, gridPlaces } from "./studiomotionpresets.js";
+import { effectControls, studioEffectIds } from "./studioeffects.js";
+import { studioTransitions } from "./studiopresets.js";
+import { layerBackgrounds, layerEases, layerKinds, layerShapes, numericProps, colorProps, validLayers } from "./studiolayers.js";
+import { validEffects } from "./studioeffects.js";
+import { validClips, playable, clipLength } from "./studioclips.js";
+import { platformSpecs } from "./studioplatforms.js";
+import { studioCanvasSource } from "./studiocanvassource.js";
+import { computerKind, workspaceOf } from "./computer.js";
+import { linuxExec } from "./linux.js";
+import { latestExport, exportStatus } from "./studioqueue.js";
+
+const projectName = /^artifact-video-[a-f0-9-]{36}$/;
+const template = (name: string) => readFileSync(new URL("../templates/moneyprinter/" + name, import.meta.url), "utf8");
+
+function load(c: ToolContext, name: unknown, version?: unknown): { name: string; story: StudioStory; head: number } | { error: string } {
+  if (c.origin && c.origin !== "user" || c.bot.userId !== c.user.id) return { error: "The video project can only be changed at its owner’s request." };
+  if (typeof name !== "string" || !projectName.test(name)) return { error: "Unknown video project: pass the artifact-video-… name." };
+  const path = "artifacts/" + name + ".html", head = pageVersions.list(c.bot.id, path)[0];
+  const source = version === undefined ? pageFiles.get(c.bot.id, path, "studio.json")
+    : pageVersions.get(c.bot.id, path, Number(version))?.files.find(f => f.file === "studio.json")?.content;
+  const story = source ? storyFor(c.bot.id, JSON.parse(source)) : null;
+  if (!head || !story) return { error: "Unknown video project or version." };
+  return { name, story, head: head.id };
+}
+
+/** Which part of a refused montage is wrong, in words the bot can act on. */
+function whyInvalid(s: StudioStory): string {
+  const total = Math.max(s.scenes.reduce((n, c) => n + c.seconds, 0), ...(s.clips ?? []).map(c => c.start + clipLength(c)));
+  if (s.scenes.some(c => !(c.seconds >= 0.5 && c.seconds <= 60))) return "Each shot lasts 0.5 to 60 seconds.";
+  if (total > 300.0005) return "A film lasts 5 minutes at most.";
+  if (!validClips(s.clips)) return "A picture or sound layer is invalid (path from this bot's uploads/ or audio/ library, times inside the file, x/y/opacity 0–1, scale 0.02–1, speed 0.25–4).";
+  if (!validLayers(s.layers, total, validEffects)) return "A motion layer is invalid (see video_studio_catalog for kinds and properties; positions and sizes are shares of the frame, colours #rrggbb or @1–@3, children inside their group, the film is not lengthened by a layer, keyframe times inside the layer and rising).";
+  if (!validEffects(s.effects) || s.clips?.some(c => c.effects && !validEffects(c.effects))) return "An effect is invalid (amount 0–1, speed 0–3, colours #rrggbb, 6 effects per item at most).";
+  return "A value is out of range (check media paths, shot styles and transitions).";
+}
+
+export const studioReadTool: BuiltinTool = {
+  spec: {
+    name: "video_studio_read",
+    description: "Read an open video studio project before changing it: format, length, frame rate, limits, shots, picture/sound layers and motion layers with their ids and times (seconds of the film). Pass item to get one item in full detail (a shot-N, clip or layer id). Then change it with video_studio_edit.",
+    inputSchema: { type: "object", properties: { name: { type: "string", description: "The artifact-video-… project name." }, item: { type: "string" } }, required: ["name"] },
+  },
+  group: "pages", activity: "filming", label: "Lire le montage", parallel: true,
+  run: async (a, c) => {
+    const p = load(c, a.name);
+    if ("error" in p) return { isError: true, content: p.error };
+    if (typeof a.item === "string") {
+      const shot = /^shot-(\d+)$/.exec(a.item);
+      const item = shot ? p.story.scenes[Number(shot[1]) - 1] : p.story.clips?.find(x => x.id === a.item) ?? p.story.layers?.find(x => x.id === a.item);
+      return item ? { content: JSON.stringify(item) } : { isError: true, content: `Not found: ${a.item}.` };
+    }
+    return { content: JSON.stringify(describeStory(p.story, p.head)) };
+  },
+};
+
+const opSchema = {
+  type: "object",
+  description: "One operation. op: add_layer {layer}, add_clip {clip}, add_shot {index?, text, seconds}, update {id, set}, delete {id}, duplicate {id, start?}, move {id, start | index for shots}, trim {id, start?, end? | seconds for shots}, split {id, at}, order {id, to: front|back|forward|backward}, keyframe {id, property, at, value, ease?}, delete_keyframe {id, property, at}, move_keyframe {id, property, at, to}, preset {preset, start, length?, place?, values?, backdrop?}, preset_update {id, values?, length?, place?}, break_apart {id}, effect_add {target: id|\"film\", effect, amount?, color?, color2?, speed?}, effect_set {target, index, amount?...}, effect_remove {target, index}, batch {ids? | kind?, match?, set}, captions {set: {look, ink, accent, place, perLine, upper, emoji}}, brand {colors: [3 colours]}, film {set: {title, look}}. Times are seconds of the film (at, start, end); set null to remove a property.",
+  properties: { op: { type: "string" } },
+  required: ["op"],
+  additionalProperties: true,
+};
+
+export const studioEditTool: BuiltinTool = {
+  spec: {
+    name: "video_studio_edit",
+    description: "Change an open video studio project with fine-grained operations, all applied as ONE version that the owner sees live and can undo in one step. Read it first with video_studio_read and pass its version. Put every change the user asked for in one message into one call. Only the declared operations exist (no scripts). A wrong argument returns an error naming the operation; nothing is half-applied. If the version is stale, read again and retry once, then ask the user. Tell the user in one short sentence what changed, in plain words.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string" },
+        version: { type: "integer", description: "The version returned by video_studio_read (or by the previous edit)." },
+        operations: { type: "array", minItems: 1, maxItems: 60, items: opSchema },
+      },
+      required: ["name", "version", "operations"],
+    },
+  },
+  group: "pages", activity: "filming", label: "Modifier le montage",
+  run: async (a, c) => {
+    const p = load(c, a.name);
+    if ("error" in p) return { isError: true, content: p.error };
+    if (a.version !== p.head) return { isError: true, content: `The timeline has changed (current version ${p.head}). Read it again with video_studio_read, then retry once; if it changes again, ask the user.` };
+    let result: { story: StudioStory; done: string[] };
+    try { result = applyOps(p.story, a.operations as StudioOp[], () => "b" + randomUUID().slice(0, 8)); }
+    catch (e) { return { isError: true, content: e instanceof OpError ? e.message : "The operations could not be applied. Nothing was changed." }; }
+    const checked = storyFor(c.bot.id, result.story);
+    if (!checked) return { isError: true, content: "The result was refused: " + whyInvalid(result.story) + " Nothing was changed." };
+    const out = saveProject(p.name, checked, c);
+    if (out.isError) return out;
+    const head = pageVersions.list(c.bot.id, "artifacts/" + p.name + ".html")[0]?.id;
+    return { summary: result.done.length === 1 ? result.done[0] : `${result.done.length} changes`, content: `Saved as version ${head}. ${result.done.join(" ")}` };
+  },
+};
+
+export const studioCatalogTool: BuiltinTool = {
+  spec: {
+    name: "video_studio_catalog",
+    description: "The studio's own catalogue for video_studio_edit: motion-graphic presets by category (with their inputs and defaults), effects (looks, light), transitions, layer kinds, shapes, backgrounds, animatable properties and easings. Name presets and effects to the user in plain words, never by id.",
+    inputSchema: { type: "object", properties: { category: { type: "string", enum: [...presetCategories], description: "Only the presets of this category." } } },
+  },
+  group: "pages", activity: "filming", label: "Catalogue du studio", parallel: true,
+  run: async a => ({ content: JSON.stringify({
+    presets: motionPresets.filter(p => !a.category || p.category === a.category).map(p => ({ id: p.id, category: p.category, length: p.length, place: p.place,
+      inputs: Object.fromEntries(Object.entries(p.inputs).map(([k, i]) => [k, i.kind === "number" ? `${i.kind} ${i.min}–${i.max} (default ${i.default})` : `${i.kind} (default ${JSON.stringify(i.default)})`])) })),
+    places: gridPlaces, effects: studioEffectIds.map(id => ({ id, controls: effectControls[id] })), transitions: studioTransitions,
+    layers: { kinds: layerKinds, shapes: layerShapes, backgrounds: layerBackgrounds, animatable: [...numericProps, ...colorProps], eases: layerEases,
+      notes: "x, y: anchor position (0–1 of the frame); w, h: box size (share of frame width / height); size: text height (share of frame height); colours #rrggbb or @1 @2 @3 (brand); progress 0–1 with reveal letters|words|rise|wipe; trim 0–1 draws an outline; children of a group use its clock (start relative to the group)." },
+  }) }),
+};
+
+export const studioStillTool: BuiltinTool = {
+  spec: {
+    name: "video_studio_still",
+    description: "Look at one frame of a studio project (a JPEG drawn by the same code as the preview and the MP4) to check your own work visually.",
+    inputSchema: { type: "object", properties: { name: { type: "string" }, time: { type: "number", minimum: 0, description: "Seconds of the film." }, version: { type: "integer" } }, required: ["name", "time"] },
+  },
+  group: "computer", activity: "filming", label: "Image du montage",
+  run: async (a, c) => {
+    if (computerKind() !== "linux") return { isError: true, content: "Stills need the bot's Linux computer." };
+    const p = load(c, a.name, a.version);
+    if ("error" in p) return { isError: true, content: p.error };
+    const story = playable(p.story), total = Math.max(story.scenes.reduce((n, s) => n + s.seconds, 0), ...(story.clips ?? []).map(x => x.start + clipLength(x)));
+    const time = Math.max(0, Math.min(total - 1 / 30, Number(a.time) || 0));
+    const spec = story.platform ? platformSpecs[story.platform] : null;
+    // A still at a reduced size: enough to judge the frame, and quick to send.
+    const [width, height] = spec ? [spec.width / 2, spec.height / 2] : story.aspect === "wide" ? [960, 540] : story.aspect === "square" ? [720, 720] : [540, 960];
+    const input = JSON.stringify({ bot: c.bot.id, story, time, width, height, javascript: studioCanvasSource(), "frames.py": template("frames.py"), "render.py": template("render.py") });
+    const out = await linuxExec(c.bot.id, c.bot.userId, workspaceOf(c.bot.id), ["python3", "-I", "-B", "-c", template("still.py")], 120,
+      { input, binary: true, maxBytes: 8_000_000, signal: c.signal });
+    const data = Buffer.isBuffer(out.raw) ? out.raw : Buffer.alloc(0);
+    if (out.code !== 0 || data.length < 100) return { isError: true, content: "The still could not be drawn. Check the project's media, then retry." };
+    return { summary: `Image à ${time.toFixed(1)} s`, content: [{ type: "text", text: `Frame at ${time.toFixed(2)} s of version ${a.version ?? p.head}.` }, { type: "image", mediaType: "image/jpeg", data: data.toString("base64") }] };
+  },
+};
+
+export const studioRenderStatusTool: BuiltinTool = {
+  spec: {
+    name: "video_studio_render_status",
+    description: "Follow an MP4 export started with video_studio_render: queued, rendering, ready (with the file) or failed (with the reason).",
+    inputSchema: { type: "object", properties: { name: { type: "string" }, version: { type: "integer" } }, required: ["name"] },
+  },
+  group: "pages", activity: "filming", label: "Suivre l’export", parallel: true,
+  run: async (a, c) => {
+    const p = load(c, a.name, a.version);
+    if ("error" in p) return { isError: true, content: p.error };
+    const job = latestExport(c.bot, p.name, typeof a.version === "number" ? a.version : p.head, c.thread ?? 0);
+    if (!job) return { content: "No export of this version yet. Start one with video_studio_render." };
+    const st = exportStatus(job);
+    return { content: JSON.stringify({ state: st.state, file: st.file?.path, error: st.error }) };
+  },
+};
+
+export const studioBotTools: BuiltinTool[] = [studioReadTool, studioEditTool, studioCatalogTool];
+export const studioLinuxTools: BuiltinTool[] = [studioStillTool, studioRenderStatusTool];
