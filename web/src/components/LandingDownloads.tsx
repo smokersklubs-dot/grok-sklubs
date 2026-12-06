@@ -25,12 +25,12 @@ const ORDER = { exe: 0, dmg: 0, deb: 0, AppImage: 1, zip: 1 } as const;
 function Card({ icon, title, text, children, mine, soon }: { icon: IconName; title: string; text: string; children: ReactNode; mine?: boolean; soon?: boolean }) {
   const t = useT();
   return (
-    <article className={`ln-dl ln-reveal ${mine ? "is-mine" : ""}`}>
+    <article className={`ln-dl pub-glow ln-reveal ${mine ? "is-mine" : ""}`}>
       <div className="ln-dl-head">
         <span className="ln-dl-icon" aria-hidden="true"><Icon name={icon} size={20} /></span>
         <h3>{title}</h3>
-        {mine && <span className="ln-pill is-brand">{t("lp.apps.yours")}</span>}
-        {soon && <span className="ln-pill">{t("ln.soon")}</span>}
+        {mine && <span className="pub-pill is-brand">{t("lp.apps.yours")}</span>}
+        {soon && <span className="pub-pill">{t("ln.soon")}</span>}
       </div>
       <p className="ln-dl-text">{text}</p>
       <div className="ln-dl-action">{children}</div>
