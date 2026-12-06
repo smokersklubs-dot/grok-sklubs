@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { approvalHandler } from "./crm-approval-bridge.mjs";
+import { createDeviceSessions } from "./crm-approval-device.mjs";
 
 const owner = "user-fixture-owner";
 const origin = "https://sklubot.sklubs.fr";
@@ -159,4 +163,26 @@ test("the two CRM identities cannot take over one another's pairing; only the pa
   assert.equal(calls.filter(call => call.method === "POST").length, 0);
   assert.deepEqual(await (await request("POST", draft, charley, "?mode=device&view=operation")).json(), { status: "saved" });
   assert.equal(calls.filter(call => call.endpoint === "/api/money/movements").length, 1);
+});
+
+test("a paired CRM session survives a restart for thirty days, sealed on disk", (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "crm-pairing-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const state = join(folder, "paired.bin");
+  t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 11, 6) });
+  const key = "owner:" + binding;
+  const first = createDeviceSessions(deviceSecret, state);
+  assert.equal(first.link(first.start(key), session), true);
+  assert.equal(readFileSync(state).includes(session.slice(-64)), false);
+  assert.equal(createDeviceSessions(deviceSecret, state).get(key), session);
+  assert.equal(createDeviceSessions("e".repeat(64), state).get(key), undefined);
+  t.mock.timers.tick(29 * 24 * 60 * 60_000);
+  assert.equal(createDeviceSessions(deviceSecret, state).get(key), session);
+  t.mock.timers.tick(24 * 60 * 60_000 + 1);
+  assert.equal(createDeviceSessions(deviceSecret, state).get(key), undefined);
+  t.mock.timers.reset();
+  const second = createDeviceSessions(deviceSecret, state);
+  assert.equal(second.link(second.start(key), session), true);
+  second.clear(key);
+  assert.equal(createDeviceSessions(deviceSecret, state).get(key), undefined);
 });
