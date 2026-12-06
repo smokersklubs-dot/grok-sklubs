@@ -1,8 +1,8 @@
 import { closeSync, readFileSync } from "node:fs";
-import { computerKind, openLibraryFile, workspaceOf } from "./computer.js";
+import { openLibraryFile, workspaceOf } from "./computer.js";
 import { config, LOCAL_STT_URL } from "./config.js";
 import { readBodyWithinLimit } from "./hardening.js";
-import { linuxExec } from "./linux.js";
+import { studioDesktopReady, studioExec } from "./studioexec.js";
 import { captionsFromSpeech, validCaptions } from "./studiocaptions.js";
 import { captionsFromWords, wordsFromSpeech } from "./studiowords.js";
 import { energyOf, proposeRetakes, type RoughStrength } from "./studioretakes.js";
@@ -19,7 +19,10 @@ type StudioWord = ReturnType<typeof wordsFromSpeech>[number];
 const RATE = 16_000;
 const template = () => readFileSync(new URL("../templates/moneyprinter/rush.py", import.meta.url), "utf8");
 
-export async function storyFromRush(bot: BotRecord, args: Record<string, unknown>, signal: AbortSignal): Promise<StudioStory> {
+/** The step a long rush job is at, for its progress bar (studio.job.stage.*). */
+export type RushStage = (stage: "reading" | "listening" | "cutting") => void;
+
+export async function storyFromRush(bot: BotRecord, args: Record<string, unknown>, signal: AbortSignal, onStage: RushStage = () => {}): Promise<StudioStory> {
   const file = typeof args.file === "string" ? args.file.replace(/^(?:~|\/root)\/files\//, "") : "";
   if (!/^uploads\/[^/\\\x00-\x1f]{1,180}\.(mp4|mov|webm)$/i.test(file)) {
     throw new Error("Choisis un rush MP4, MOV ou WebM dans les fichiers envoyés à ce bot.");
@@ -34,13 +37,16 @@ export async function storyFromRush(bot: BotRecord, args: Record<string, unknown
   if (aspect !== undefined && aspect !== "wide" && aspect !== "vertical" && aspect !== "square") throw new Error("Format vidéo invalide.");
   const language = args.language ?? "auto";
   if (typeof language !== "string" || !/^(?:auto|[a-z]{2})$/.test(language)) throw new Error("Indique le code langue du rush, ou laisse la détection automatique.");
+  onStage("reading");
   const { info, pcm } = await decodeRush(bot, file, start, length, signal, args.rough_cut === true);
   const motion = args.motion;
   if (!validStudioMotion(motion, info.seconds)) {
     throw new Error("Indique un titre, 2 à 4 étapes et une frise comprise dans le clip (0,5 à 30 secondes).");
   }
+  onStage("listening");
   const { captions, words } = pcm.length ? await recognize(pcm, info.seconds, language, signal) : { captions: [], words: [] };
   signal.throwIfAborted();
+  if (args.rough_cut === true) onStage("cutting");
   const filename = file.slice("uploads/".length);
   const source = { path: file, name: filename.slice(0, 100), start: 0, inPoint: start, outPoint: start + info.seconds };
   return {
@@ -59,10 +65,12 @@ export async function storyFromRush(bot: BotRecord, args: Record<string, unknown
 }
 
 export async function analyzeStudioRush(bot: BotRecord, story: StudioStory, signal: AbortSignal, strength: RoughStrength = "normal",
-  redo: { start: number; end: number }[] = []) {
+  redo: { start: number; end: number }[] = [], onStage: RushStage = () => {}) {
   const source = roughSource(story);
   if (!source) throw new Error("Ouvre un montage avec un seul rush continu de 5 minutes maximum.");
+  onStage("reading");
   const { info, pcm } = await decodeRush(bot, source.visual.path, source.visual.inPoint, source.duration, signal, true);
+  onStage("cutting");
   return review(pcm, { ...info, seconds: source.duration }, story.captions ?? [], story.words ?? [], strength, redo);
 }
 
@@ -86,12 +94,12 @@ function visualReview(points: number[]): RoughReview {
 }
 
 async function decodeRush(bot: BotRecord, file: string, start: number, length: number, signal: AbortSignal, visualAnalysis: boolean) {
-  if (computerKind() !== "linux") throw new Error("Ce montage nécessite un bureau Linux pour le bot.");
+  if (!studioDesktopReady()) throw new Error("Ce montage nécessite un bureau Linux pour le bot.");
   // Validate in the bot's own library before allowing the renderer to open its shared copy.
   try { closeSync(openLibraryFile(bot.id, file).fd); }
   catch { throw new Error("Ce rush est introuvable dans les fichiers de ce bot."); }
   const filename = file.slice("uploads/".length);
-  const decoded = await linuxExec(bot.id, bot.userId, workspaceOf(bot.id), ["python3", "-I", "-B", "-c", template()], 180, {
+  const decoded = await studioExec(bot.id, bot.userId, workspaceOf(bot.id), ["python3", "-I", "-B", "-c", template()], 180, {
     input: JSON.stringify({ bot: bot.id, filename, start, length, visual_analysis: visualAnalysis }), binary: true, maxBytes: RATE * 2 * MAX_RUSH_SECONDS + 2048, signal,
   });
   if (decoded.code !== 0) {

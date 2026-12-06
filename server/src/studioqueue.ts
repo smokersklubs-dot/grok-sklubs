@@ -4,8 +4,9 @@ import { attachmentAt } from "./computer.js";
 import { bots, rows, type BotRecord } from "./store.js";
 import type { Attachment } from "./shared.js";
 import type { StudioStory } from "./videostudio.js";
+import { platformNames, type StudioPlatform } from "./studioplatforms.js";
 
-type State = "queued" | "working" | "failed" | "ready";
+type State = "queued" | "working" | "failed" | "ready" | "cancelled";
 interface RenderJob {
   id: string;
   bot: string;
@@ -22,6 +23,11 @@ interface RenderJob {
   attempts: number;
   file: string | null;
   error: string | null;
+  /** '' for the project's own format, else the platform of a multi-platform export (studiomultiexport.ts). */
+  variant: string;
+  batch: string | null;
+  started: number;
+  cover: string | null;
 }
 type Encoder = (
   bot: BotRecord,
@@ -30,10 +36,28 @@ type Encoder = (
   locale: string,
   language: string,
   stillOwned: () => boolean,
+  job: { variant: string; signal: AbortSignal },
 ) => Promise<Attachment>;
 const leaseMs = 90_000;
-const active = new Set<string>();
+const active = new Map<string, AbortController>();
 const get = (id: string) => q.get<RenderJob>("SELECT * FROM studio_exports WHERE id=?", id);
+/** A rough length of the render for the progress bar (seconds): measured on the end-to-end test, about 4× the film. */
+const estimateOf = (item: RenderJob) => {
+  try {
+    const story = JSON.parse(item.story) as StudioStory;
+    return Math.round(30 + story.scenes.reduce((sum, scene) => sum + scene.seconds, 0) * (story.platform ? 4 : 2));
+  } catch { return 60; }
+};
+const progressOf = (item: RenderJob) => ({
+  variant: item.variant ?? "",
+  batch: item.batch ?? undefined,
+  estimate: estimateOf(item),
+  elapsed: item.state === "working" && item.started ? Math.max(0, Date.now() - item.started) / 1000 : 0,
+});
+const coverOf = (item: RenderJob) => {
+  const cover = item.cover ? (JSON.parse(item.cover) as Attachment) : undefined;
+  return cover && attachmentAt(item.bot, cover.path) ? cover : undefined;
+};
 export function exportStatus(item: RenderJob) {
   const file = item.file ? (JSON.parse(item.file) as Attachment) : undefined;
   if (item.state === "ready" && file && !attachmentAt(item.bot, file.path)) {
@@ -43,8 +67,10 @@ export function exportStatus(item: RenderJob) {
       language: item.language,
       state: "failed" as const,
       file: undefined,
+      cover: undefined,
       error:
         tr(item.locale, "The file was removed. You can render it again."),
+      ...progressOf(item),
     };
   }
   return {
@@ -53,12 +79,14 @@ export function exportStatus(item: RenderJob) {
     language: item.language,
     state: item.state,
     file,
+    cover: item.state === "ready" ? coverOf(item) : undefined,
     error: item.error,
+    ...progressOf(item),
   };
 }
 export function latestExport(bot: BotRecord, project: string, version: number, thread: number) {
   return q.get<RenderJob>(
-    "SELECT * FROM studio_exports WHERE bot=? AND generation=? AND project=? AND version=? AND thread=? ORDER BY updated DESC,rowid DESC LIMIT 1",
+    "SELECT * FROM studio_exports WHERE bot=? AND generation=? AND project=? AND version=? AND thread=? AND variant='' ORDER BY updated DESC,rowid DESC LIMIT 1",
     bot.id,
     bot.generation,
     project,
@@ -73,9 +101,10 @@ export function findExport(
   thread: number,
   voice: boolean,
   language: string,
+  variant = "",
 ) {
   return q.get<RenderJob>(
-    `SELECT * FROM studio_exports WHERE bot=? AND generation=? AND project=? AND version=? AND thread=? AND narration=? AND language=?`,
+    `SELECT * FROM studio_exports WHERE bot=? AND generation=? AND project=? AND version=? AND thread=? AND narration=? AND language=? AND variant=?`,
     bot.id,
     bot.generation,
     project,
@@ -83,6 +112,7 @@ export function findExport(
     thread,
     Number(voice),
     language,
+    variant,
   );
 }
 export function enqueueExport(
@@ -94,9 +124,11 @@ export function enqueueExport(
   language: string,
   locale: string,
   story: StudioStory,
+  more: { variant?: string; batch?: string; queued?: number } = {},
 ) {
+  const variant = more.variant ?? "";
   return q.tx(() => {
-    const old = findExport(bot, project, version, thread, voice, language);
+    const old = findExport(bot, project, version, thread, voice, language, variant);
     if (
       old &&
       (old.state === "queued" ||
@@ -108,20 +140,22 @@ export function enqueueExport(
       "SELECT count(*) n FROM studio_exports WHERE bot=? AND state IN ('working','queued')",
       bot.id,
     )!.n;
-    if (count >= 8)
+    if (count + (more.queued ?? 0) >= 8)
       throw Error(
         tr(locale, "Eight renders are already waiting on this desktop."),
       );
     const id = old?.id ?? randomUUID();
     if (old)
       q.run(
-        "UPDATE studio_exports SET state='queued', lease=NULL, expires=0, attempts=0, file=NULL, error=NULL, updated=? WHERE id=?",
+        "UPDATE studio_exports SET state='queued', lease=NULL, expires=0, attempts=0, file=NULL, error=NULL, cover=NULL, started=0, story=?, batch=?, updated=? WHERE id=?",
+        JSON.stringify(story),
+        more.batch ?? null,
         Date.now(),
         id,
       );
     else
       q.run(
-        `INSERT INTO studio_exports(id,bot,generation,project,version,thread,narration,language,locale,story,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
+        `INSERT INTO studio_exports(id,bot,generation,project,version,thread,narration,language,locale,story,updated,variant,batch) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         id,
         bot.id,
         bot.generation,
@@ -133,13 +167,41 @@ export function enqueueExport(
         locale,
         JSON.stringify(story),
         Date.now(),
+        variant,
+        more.batch ?? null,
       );
     return exportStatus(get(id)!);
   });
 }
 export function ownedExport(bot: BotRecord, id: string) {
+  const job = ownedExportRow(bot, id);
+  return job ? exportStatus(job) : null;
+}
+/** The raw row of one of this bot's exports (another account's id reads as not found). */
+export function ownedExportRow(bot: BotRecord, id: string) {
   const job = get(id);
-  return job?.bot === bot.id && job.generation === bot.generation ? exportStatus(job) : null;
+  return job?.bot === bot.id && job.generation === bot.generation ? job : null;
+}
+/** Every export of one version of a project (its own format and each platform), newest first. */
+export function versionExports(bot: BotRecord, project: string, version: number, thread: number) {
+  return q.all<RenderJob>(
+    "SELECT * FROM studio_exports WHERE bot=? AND generation=? AND project=? AND version=? AND thread=? ORDER BY updated DESC, rowid DESC LIMIT 24",
+    bot.id, bot.generation, project, version, thread,
+  ).map(exportStatus);
+}
+/** Stops a queued or working export: its lease is cleared (a late file is never delivered) and the desktop command aborted. */
+export function cancelExport(job: RenderJob) {
+  const changed = q.run(
+    "UPDATE studio_exports SET state='cancelled', lease=NULL, expires=0, updated=? WHERE id=? AND state IN ('queued','working')",
+    Date.now(), job.id,
+  ).changes;
+  if (changed) active.get(job.id)?.abort();
+  return exportStatus(get(job.id)!);
+}
+/** Links a cover image (already saved in the library) to a finished export. */
+export function setExportCover(job: RenderJob, cover: Attachment) {
+  q.run("UPDATE studio_exports SET cover=? WHERE id=? AND state='ready'", JSON.stringify(cover), job.id);
+  return exportStatus(get(job.id)!);
 }
 export function claimExport(now = Date.now()) {
   return q.tx(() => {
@@ -152,9 +214,10 @@ export function claimExport(now = Date.now()) {
     if (!next) return;
     const lease = randomUUID();
     q.run(
-      "UPDATE studio_exports SET state='working',attempts=attempts+1,lease=?,expires=? WHERE id=?",
+      "UPDATE studio_exports SET state='working',attempts=attempts+1,lease=?,expires=?,started=? WHERE id=?",
       lease,
       now + leaseMs,
+      now,
       next.id,
     );
     return get(next.id)!;
@@ -182,7 +245,7 @@ function settle(job: RenderJob, file: Attachment | null, error: string | null) {
       {
         kind: "message",
         role: "assistant",
-        text: file ? title : title + " — " + error,
+        text: (job.variant ? title + " — " + platformNames[job.variant as StudioPlatform] : title) + (file ? "" : " — " + error),
         ...(file ? { attachments: [file] } : {}),
       },
       job.thread,
@@ -195,7 +258,8 @@ export function drainExports(encode: Encoder) {
   while (active.size < 4) {
     const job = claimExport();
     if (!job) return;
-    active.add(job.id);
+    const abort = new AbortController();
+    active.set(job.id, abort);
     const timer = setInterval(
       () =>
         q.run(
@@ -222,6 +286,7 @@ export function drainExports(encode: Encoder) {
         job.locale,
         job.language,
         () => get(job.id)?.lease === job.lease && bots.byId(job.bot)?.generation === job.generation,
+        { variant: job.variant ?? "", signal: abort.signal },
       );
     })()
       .then(

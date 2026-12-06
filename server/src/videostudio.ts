@@ -11,7 +11,9 @@ import { clipLength, MAX_CLIPS, MAX_PROJECT_SECONDS, MAX_SHOTS, validClips, vali
 import { isStudioTechnique, studioTechniques, type StudioTechnique } from "./studiotechniques.js";
 import { validCaptions, type StudioCaption } from "./studiocaptions.js";
 import { studioCaptionStyles, studioMixSchema, validStudioMix, validCaptionStyle, type StudioMix, type StudioCaptionStyle } from "./studioproductionsettings.js";
-import { analyzeStudioRush, storyFromRush } from "./studiorush.js";
+import { storyFromRush } from "./studiorush.js";
+import { enqueueRoughCut, enqueueRushProject } from "./studiorushtasks.js";
+import { studioDesktopReady } from "./studioexec.js";
 import { roughStrengths } from "./studioretakes.js";
 import { roughSource, validRoughReview, type RoughReview } from "./studioroughcut.js";
 import { studioMotionSchema, validStudioMotion, type StudioMotion } from "./studiomotion.js";
@@ -229,7 +231,6 @@ export function saveProject(name: string, story: StudioStory, ctx: Parameters<ty
 }
 
 export function registerVideoStudio(api: Hono<any>) {
-  const analyzing = new Set<string>();
   api.post("/bots/:id/video-studio/rough-cut", async c => {
     const user = c.get("user");
     const bot = bots.owned(user.id, c.req.param("id") ?? "");
@@ -245,19 +246,17 @@ export function registerVideoStudio(api: Hono<any>) {
     const file = pageFiles.get(bot.id, path, "studio.json");
     const story = file && storyFor(bot.id, JSON.parse(file));
     if (!story || !roughSource(story)) return c.json({ error: "Le dérushage nécessite un seul rush continu." }, 400);
-    if (analyzing.has(user.id)) return c.json({ error: "Une analyse est déjà en cours." }, 409);
     const strength = body.strength === undefined ? undefined : roughStrengths.find(s => s === body.strength);
     const redo = Array.isArray(body.redo) && body.redo.length <= 50 && body.redo.every((r: any) => r && Number.isFinite(r.start) && Number.isFinite(r.end) && r.end > r.start)
       ? body.redo.map((r: any) => ({ start: r.start, end: r.end })) : body.redo === undefined ? [] : null;
     if ((body.strength !== undefined && !strength) || !redo) return c.json({ error: "Réglage invalide." }, 400);
     if (story.roughCut && !strength && !redo.length) return c.json(story.roughCut);
-    analyzing.add(user.id);
+    if (!studioDesktopReady()) return c.json({ error: "Ce montage nécessite un bureau Linux pour le bot.", code: "desktop" }, 400);
+    // A background job (studiorushtasks.ts): the editor follows it, can be left and reopened, and can cancel it.
     try {
-      return c.json(await analyzeStudioRush(bot, story, c.req.raw.signal, strength, redo));
+      return c.json({ job: enqueueRoughCut(bot, user, body.key, body.version, roughSource(story)!.duration, strength, redo) }, 202);
     } catch (error) {
-      return c.json({ error: (error as Error).message }, 400);
-    } finally {
-      analyzing.delete(user.id);
+      return c.json({ error: (error as Error).message, code: "busy" }, 409);
     }
   });
   api.post("/bots/:id/video-studio", async (c) => {
@@ -279,22 +278,24 @@ export function registerVideoStudio(api: Hono<any>) {
     if (prior && b.version == null) return c.json(result(prior));
     if (b.version != null && (!prior || pageVersions.list(bot.id, path)[0]?.id !== b.version))
       return c.json({ error: "Une autre version a été enregistrée. Rouvre le montage." }, 409);
-    let story: StudioStory | null;
-    try {
-      const rawStory = b.rush && typeof b.rush === "object" ? await storyFromRush(bot, b.rush, c.req.raw.signal) : b.story;
-      story = storyFor(bot.id, rawStory);
-    } catch (error) {
-      return c.json({ error: (error as Error).message }, 400);
+    if (b.rush && typeof b.rush === "object") {
+      // A rush is read by Whisper (up to 5 minutes of speech): a background job whose result is the project to open.
+      if (prior) return c.json(result(prior));
+      if (!studioDesktopReady()) return c.json({ error: "Ce montage nécessite un bureau Linux pour le bot.", code: "desktop" }, 400);
+      if (typeof b.rush.file !== "string" || !/^uploads\/[^/\\\x00-\x1f]{1,180}\.(mp4|mov|webm)$/i.test(b.rush.file) || !attachmentAt(bot.id, b.rush.file))
+        return c.json({ error: "Choisis un rush MP4, MOV ou WebM dans les fichiers envoyés à ce bot." }, 400);
+      try {
+        return c.json({ job: enqueueRushProject(bot, user, b.key, b.rush) }, 202);
+      } catch (error) {
+        return c.json({ error: (error as Error).message, code: "busy" }, 409);
+      }
     }
+    const story: StudioStory | null = storyFor(bot.id, b.story);
     if (!story)
       return c.json(
         { error: "Vérifie les médias et les repères. Le montage accepte 60 plans, 48 clips et 5 minutes." },
         400,
       );
-    if (b.rush && b.version == null) {
-      const alreadyCreated = pages.forPath(bot.id, path, config.publicUrl);
-      if (alreadyCreated) return c.json(result(alreadyCreated));
-    }
     const before = prior ? pageVersions.list(bot.id, path)[0] : undefined;
     const published = saveProject(name, story, { bot, user });
     if (published.isError) return c.json({ error: published.content }, 400);
