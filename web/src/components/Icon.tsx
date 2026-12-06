@@ -92,6 +92,20 @@ const PATHS = {
   magnet: <><path d="M6 4.5h4V12a2 2 0 004 0V4.5h4V12a6 6 0 01-12 0z" /><path d="M6 8.5h4M14 8.5h4" /></>,
   terminal: <><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><path d="M7.5 9.5l3 2.5-3 2.5M12.5 15h4" /></>,
   image: <><rect x="3.5" y="4.5" width="17" height="15" rx="3" /><circle cx="9" cy="10" r="1.7" /><path d="M4.5 17l4.5-4.2 3.5 3.2 2.5-2.2 4.5 4" /></>,
+  // Video editor (StudioTimeline, StudioPlayback): drawn for Sklubot on the same 24×24 grid.
+  razor: <><path d="M12 3.5v4M12 16.5v4" /><path d="M8 9.5l4-2 4 2v5l-4 2-4-2z" /><path d="M12 7.5v9" /></>,
+  ripple: <><path d="M4 7.5h6M14 7.5h6" /><path d="M4 16.5h16" /><path d="M10 12h4M12.5 10.5L14 12l-1.5 1.5" /></>,
+  marker: <><path d="M7 20.5V4.5" /><path d="M7 5h10l-2.5 3.5L17 12H7" /></>,
+  fit: <><path d="M4.5 9V5.5a1 1 0 011-1H9M15 4.5h3.5a1 1 0 011 1V9M19.5 15v3.5a1 1 0 01-1 1H15M9 19.5H5.5a1 1 0 01-1-1V15" /><path d="M8.5 12h7" /></>,
+  unlock: <><rect x="5.5" y="10.5" width="13" height="9.5" rx="2.5" /><path d="M8.5 10.5V8a3.5 3.5 0 016.7-1.4" /></>,
+  skipStart: <><path d="M6.5 5.5v13" /><path d="M18 6l-8.5 6 8.5 6z" /></>,
+  skipEnd: <><path d="M17.5 5.5v13" /><path d="M6 6l8.5 6L6 18z" /></>,
+  frameBack: <><path d="M15.5 6.5L9.5 12l6 5.5" /><path d="M6.5 6.5v11" /></>,
+  frameForward: <><path d="M8.5 6.5l6 5.5-6 5.5" /><path d="M17.5 6.5v11" /></>,
+  loop: <><path d="M5 11V9.5a3 3 0 013-3h10.5M16 4l2.5 2.5L16 9" /><path d="M19 13v1.5a3 3 0 01-3 3H5.5M8 20l-2.5-2.5L8 15" /></>,
+  safeArea: <><rect x="3.5" y="5" width="17" height="14" rx="2" /><rect x="7" y="8" width="10" height="8" rx="1" strokeDasharray="2 2" /></>,
+  keyframe: <path d="M12 4.5l7.5 7.5-7.5 7.5L4.5 12z" />,
+  layers: <><path d="M12 4.5l8 4-8 4-8-4z" /><path d="M4 12.5l8 4 8-4M4 16.5l8 4 8-4" /></>,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;

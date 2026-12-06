@@ -10,7 +10,8 @@ type Props = { bot: string; story: Story; time: number; fr: boolean; editable: b
   /** The layer chosen on the timeline (StudioTimeline): this panel shows its settings. */
   selected?: string; onSelect?: (id: string) => void };
 const rounded = (n: number) => Math.round(n * 1000) / 1000;
-async function sourceSeconds(bot: string, path: string): Promise<number> {
+/** How long a picture (4 s), a video or a sound lasts, read from the file itself. */
+export async function sourceSeconds(bot: string, path: string): Promise<number> {
   if (/\.(png|jpe?g|webp|gif)$/i.test(path)) return 4;
   const el = document.createElement(/\.(mp4|webm|mov)$/i.test(path) ? "video" : "audio");
   try {
@@ -112,7 +113,8 @@ export function StudioClips({ bot, story, time, editable, busy, onSeek, onChange
           {number("start", tr("studio.timelineStartS"), 0, MAX_PROJECT_SECONDS)}
           {number("inPoint", tr("studio.sourceS"), 0, 86400)}
           {number("outPoint", tr("studio.sourceOutS"), 4, 86400)}
-          {current.kind === "audio" ? slider("volume", tr("studio.layer.volume"), 1) : <>
+          {current.kind === "audio" ? slider("volume", tr("studio.layer.volume"), 1) : current.keys?.length
+            ? <p className="studio-picker-hint">{tr("studio.keys.inSteps")}</p> : <>
             {slider("x", tr("studio.layer.horizontal"), .5)}
             {slider("y", tr("studio.layer.vertical"), .5)}
             {slider("scale", tr("studio.layer.size"), .5, .02)}
