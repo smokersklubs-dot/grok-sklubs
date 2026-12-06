@@ -5582,6 +5582,8 @@ export const en = {
   "c7.ctx.unknown": "unknown",
   "c7.ctx.open": "See the summary and compact",
   "c7.model.title": "Model for this conversation",
+  "c7.model.search": "Search by model or provider",
+  "c7.model.empty": "No matching model.",
   "c7.model.aria": "Model: {model}. Change for this conversation",
   "c7.model.default": "default model",
   "c7.model.thisChat": "this chat",

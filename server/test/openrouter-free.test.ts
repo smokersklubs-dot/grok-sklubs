@@ -51,6 +51,8 @@ const codes = new Map<string, { challenge: string; expired?: boolean }>();
 const catalog = { data: [
   { id: "google/gemma-4-31b-it:free", name: "Gemma (free)", created: 3, context_length: 128000, pricing: { prompt: "0", completion: "0" }, supported_parameters: ["tools"] },
   { id: "nvidia/nemotron-3-ultra-550b-a55b:free", name: "Nemotron (free)", created: 2, context_length: 128000, pricing: { prompt: "0", completion: "0" }, supported_parameters: ["tools"] },
+  { id: "notools/tiny:free", name: "No tools", pricing: { prompt: "0", completion: "0" }, supported_parameters: [] },
+  { id: "bad/price:free", name: "Priced", pricing: { prompt: "0.000003", completion: "0" }, supported_parameters: ["tools"] },
   { id: "anthropic/claude-sonnet-5.5", name: "Claude", created: 1, context_length: 1000000, pricing: { prompt: "0.000003", completion: "0.000015" }, supported_parameters: ["tools"] },
 ] };
 const sse = (res: http.ServerResponse, events: unknown[]) => {
@@ -185,8 +187,9 @@ test("a free account's bot thinks on openrouter/free with the server's key (tool
     assert.equal(c.body.models, undefined, "the router alone: no fallback list");
   }
   assert.ok(chats.some((c) => Array.isArray(c.body.tools) && c.body.tools.length > 0), "bots keep their tools on the free router");
-  // The model picker offers it, and the bot's model reads as the free model.
-  assert.ok((await alice("GET", "/models")).json.models.some((m: any) => m.ref === "orfree:openrouter/free"));
+  const refs = (await alice("GET", "/models")).json.models.filter((m: any) => m.ref.startsWith("orfree:"));
+  assert.deepEqual(refs.map((m: any) => m.ref), ["orfree:openrouter/free", "orfree:google/gemma-4-31b-it:free", "orfree:nvidia/nemotron-3-ultra-550b-a55b:free"]);
+  assert.ok(refs.every((m: any) => m.free));
 });
 
 test("never a paid model: a paid id asked for, or slipped into FREE_MODELS, is replaced; tool-less free models skip tool turns", async () => {
@@ -199,6 +202,10 @@ test("never a paid model: a paid id asked for, or slipped into FREE_MODELS, is r
   chats.length = 0;
   await turn("orfree:anthropic/claude-sonnet-5.5");
   assert.equal(chats.at(-1)!.body.model, "openrouter/free", "a paid id becomes the free router");
+  await turn("orfree:nvidia/nemotron-3-ultra-550b-a55b:free");
+  assert.equal(chats.at(-1)!.body.model, "nvidia/nemotron-3-ultra-550b-a55b:free");
+  assert.equal(chats.at(-1)!.body.models, undefined);
+  free.resetFreeUsage();
   process.env.FREE_MODELS = "google/gemma-4-31b-it:free, anthropic/claude-sonnet-5.5, notools/tiny:free, nvidia/nemotron-3-ultra-550b-a55b:free";
   try {
     assert.deepEqual(free.freeModelIds(), ["google/gemma-4-31b-it:free", "notools/tiny:free", "nvidia/nemotron-3-ultra-550b-a55b:free"], "only ':free' ids are kept");

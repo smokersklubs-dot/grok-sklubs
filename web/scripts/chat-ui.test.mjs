@@ -20,7 +20,7 @@ let chromium = null;
 try { ({ chromium } = await import("playwright")); } catch { /* not installed */ }
 let browser = null, server = null, base = "", why = chromium ? "" : "Playwright is not installed";
 if (chromium) {
-  try { browser = await chromium.launch(); } catch (e) { why = `Chromium did not start (${String(e.message).split("\n")[0]})`; }
+  try { browser = await chromium.launch({ executablePath: process.env.SKLUBOT_CHROMIUM_EXECUTABLE }); } catch (e) { why = `Chromium did not start (${String(e.message).split("\n")[0]})`; }
 }
 const skip = browser ? false : mustRun("SKLUBOT_REQUIRE_BROWSER", why); // CI: a skip is a failure (require-env.mjs)
 const BOT = "bot_gallery";
@@ -55,6 +55,46 @@ const lastSeq = (page) => page.evaluate((bot) => Math.max(...window.__gallerySto
 const frame = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 const gap = (page) => page.evaluate(() => { const el = document.querySelector(".transcript"); return el.scrollHeight - el.scrollTop - el.clientHeight; });
 const long = (n) => Array.from({ length: n }, (_, i) => `Ligne ${i + 1} de la réponse, avec assez de mots pour remplir l'écran d'un téléphone.`).join("\n\n");
+
+test("the conversation model picker fits a phone, scrolls and searches the full catalog", { skip }, async () => {
+  const { page, ctx } = await openChat();
+  try {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.evaluate(() => {
+      const original = window.fetch;
+      const models = [
+        { ref: "monservice:ergo-1-0", model: "ergo-1-0", provider: "Coarena", kind: "api", free: true },
+        { ref: "codex:gpt-6", model: "gpt-6", provider: "ChatGPT / Codex", kind: "subscription" },
+        ...Array.from({ length: 36 }, (_, i) => ({ ref: `up-saved:example/test-${i}`, model: `example/test-${i}`, provider: "OpenRouter", kind: "api" })),
+        { ref: "up-nvidia:nvidia/nemotron-3.5-bolt-e4b", model: "nvidia/nemotron-3.5-bolt-e4b", provider: "NVIDIA Build (essai gratuit)", kind: "api", free: true },
+      ];
+      window.fetch = (input, init) => {
+        const path = new URL(typeof input === "string" ? input : input.url, location.href).pathname;
+        if (path === "/api/models") return Promise.resolve(Response.json({ models }));
+        if (path.includes("/conversations/") && init?.method === "PATCH") {
+          window.__pickedModel = JSON.parse(String(init.body)).model;
+          return Promise.resolve(Response.json({ ok: true }));
+        }
+        return original(input, init);
+      };
+    });
+    await page.getByRole("button", { name: /^Modèle :/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Modèle de cette conversation" });
+    await dialog.getByRole("button", { name: /^example\/test-35/ }).waitFor();
+    const bounds = await dialog.boundingBox();
+    assert.ok(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= 360 && bounds.y + bounds.height <= 640);
+    const list = dialog.locator(".conversation-model-list");
+    const box = await list.evaluate((el) => ({ scrollHeight: el.scrollHeight, clientHeight: el.clientHeight, scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
+    assert.ok(box.scrollHeight > box.clientHeight && box.scrollWidth <= box.clientWidth);
+    await dialog.getByRole("button", { name: /^example\/test-35/ }).scrollIntoViewIfNeeded();
+    assert.ok(await list.evaluate((el) => el.scrollTop > 0));
+    const search = dialog.getByRole("searchbox");
+    await search.fill("nvidia bolt");
+    await dialog.getByRole("button", { name: /^nvidia\/nemotron-3.5-bolt-e4b/i }).click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.equal(await page.evaluate(() => window.__pickedModel), "up-nvidia:nvidia/nemotron-3.5-bolt-e4b");
+  } finally { await ctx.close(); }
+});
 
 test("opens at the bottom and follows new rows", { skip }, async () => {
   const { page, ctx, errors } = await openChat();
