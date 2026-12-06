@@ -231,6 +231,7 @@ export default function DownloadPage() {
                     {mine && <p className="dlp-meta">{mine.name} · {mine.version ? t("lp.dl.meta", { v: mine.version, mb: mbOf(mine.size) }) : t("lp.dl.size", { mb: mbOf(mine.size) })}</p>}
                     {os === "ios" && <IosSteps />}
                     {!mine && data !== undefined && os && os !== "ios" && <p className="dlp-meta">{t("dl.noFile", { os: osName })}</p>}
+                    {mine && <p className="dlp-meta">{t("dl.appIs")}</p>}
                     {mine && <p className="dlp-meta">{t("dl.onlineHint")}</p>}
                   </div>
                 )

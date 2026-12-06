@@ -2971,6 +2971,7 @@ export const en = {
   "dl.h1em": "on your computer.",
   "dl.forYou": "Recommended for your device",
   "dl.onlineHint": "Nothing to install: Sklubot also works in your browser, with the same account.",
+  "dl.appIs": "A real app: it installs on your computer with its own icon, notifications and the Relay, which lets your bots work on your machine if you allow it. Your account and bots are the same everywhere; an internet connection is needed.",
   "dl.noFile": "No file for {os} on this server yet: use Sklubot online, it is the same account.",
   "dl.os.windows": "Windows",
   "dl.os.mac": "Mac",

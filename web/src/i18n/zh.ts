@@ -2828,6 +2828,7 @@ export const zh: PartialDict = {
   "dl.h1em": "装进你的电脑。",
   "dl.forYou": "为你的设备推荐",
   "dl.onlineHint": "无需安装：Sklubot 也能在浏览器里用，账号相同。",
+  "dl.appIs": "真正的应用：它安装在你的电脑上，带有自己的图标、通知和中继功能，经你允许后，你的机器人可以在你的电脑上工作。你的账户和机器人在各处都相同；需要联网。",
   "dl.noFile": "这台服务器上还没有 {os} 的文件：请使用在线版 Sklubot，账号相同。",
   "dl.os.windows": "Windows",
   "dl.os.mac": "Mac",

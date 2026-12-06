@@ -2973,6 +2973,7 @@ export const fr: Dict = {
   "dl.h1em": "sur ton ordinateur.",
   "dl.forYou": "Recommandé pour ton appareil",
   "dl.onlineHint": "Rien à installer : Sklubot marche aussi dans ton navigateur, avec le même compte.",
+  "dl.appIs": "Un vrai logiciel : il s’installe sur ton ordinateur avec son icône, ses notifications et le Relais, qui laisse tes bots travailler sur ta machine si tu l’acceptes. Ton compte et tes bots restent les mêmes partout ; une connexion Internet est nécessaire.",
   "dl.noFile": "Pas encore de fichier pour {os} sur ce serveur : utilise Sklubot en ligne, c'est le même compte.",
   "dl.os.windows": "Windows",
   "dl.os.mac": "Mac",

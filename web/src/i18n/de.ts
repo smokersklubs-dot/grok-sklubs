@@ -2845,6 +2845,7 @@ export const de: PartialDict = {
   "dl.h1em": "auf deinem Computer.",
   "dl.forYou": "Empfohlen für dein Gerät",
   "dl.onlineHint": "Nichts zu installieren: Sklubot funktioniert auch in deinem Browser, mit demselben Konto.",
+  "dl.appIs": "Eine echte App: Sie wird mit eigenem Symbol, Benachrichtigungen und dem Relais auf deinem Computer installiert, damit deine Bots mit deiner Erlaubnis auf deinem Rechner arbeiten können. Konto und Bots sind überall dieselben; eine Internetverbindung ist nötig.",
   "dl.noFile": "Auf diesem Server gibt es noch keine Datei für {os}: Nutze Sklubot online, es ist dasselbe Konto.",
   "dl.os.windows": "Windows",
   "dl.os.mac": "Mac",
