@@ -5,6 +5,7 @@ import { html } from "hono/html";
 import { readBodyWithinLimit } from "./hardening.js";
 import { tr } from "./i18n.js";
 import { guardedFetch } from "./net.js";
+import { crmApprovalsPage } from "./sklubs-crm-approvals-page.js";
 import type { UserRecord } from "./store.js";
 
 type Env = { Variables: { user: UserRecord } };
@@ -195,6 +196,11 @@ export function createSklubsCrm(env = process.env, fetchCrm = guardedFetch) {
 
   return {
     checkAccess(user: UserRecord) { access(user); },
+    approvalsOrigin(user: UserRecord): string {
+      const { origin } = access(user);
+      if (configuredCrm(credentials)?.owner.id !== user.id) throw new CrmError(403, "crm_approval_forbidden");
+      return origin;
+    },
     findClient,
     read,
     propose,
@@ -218,6 +224,17 @@ export const sklubsCrm = createSklubsCrm();
 
 /** Mount behind Sklubot's session middleware. CRM data stays outside shared bot conversations. */
 export function registerSklubsCrmRoutes(api: Hono<Env>, crm = sklubsCrm) {
+  api.get("/crm/approvals", (c) => {
+    const user = c.get("user");
+    if (!user) return c.json({ code: "unauthenticated" }, 401, noCache);
+    try {
+      const page = crmApprovalsPage(crm.approvalsOrigin(user));
+      return c.html(page.body, 200, { ...noCache, "content-security-policy": page.csp, "referrer-policy": "no-referrer" });
+    } catch (error) {
+      if (error instanceof CrmError) return c.json({ code: error.code }, error.status, noCache);
+      throw error;
+    }
+  });
   api.get("/crm/clients/:id", async (c) => {
     const user = c.get("user");
     if (!user) return c.json({ code: "unauthenticated" }, 401, noCache);

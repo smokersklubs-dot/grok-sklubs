@@ -1,6 +1,7 @@
 export type CrmIntent =
   | { kind: "read"; reference?: string; name?: string }
   | { kind: "write"; reference?: string; name?: string; summary: string }
+  | { kind: "approvals" }
   | { kind: "usage"; mode: "read" | "write"; slash: boolean };
 
 const slash = /^\/crm(?:\s|$)/i;
@@ -23,6 +24,7 @@ const findPattern = new RegExp(String.raw`${opening}${find}\s+${client}(.{1,160}
 const findClientPattern = new RegExp(String.raw`${opening}${find}\s+${requiredClient}(.{1,160}?)[.!?]?$`, "iu");
 const startsWrite = new RegExp(String.raw`${opening}${create}`, "iu");
 const startsFind = new RegExp(String.raw`${opening}${find}\s+`, "iu");
+const approvals = /^(?:jiren[,:]?\s+)?(?:(?:peux-tu|tu peux)\s+)?(?:montre(?:r|-moi)?|affiche(?:r|-moi)?|liste(?:r|-moi)?|ouvre|quelles sont)\s+(?:les\s+)?(?:demandes|propositions)(?:\s+clients?)?(?:\s+crm)?\s+(?:en attente(?: de validation)?|à valider)(?:\s+(?:dans|sur)\s+(?:le\s+)?crm)?\s*[.!?]?$/iu;
 
 function cleanName(value: string) {
   return value.trim().replace(/^(?:[«“"]\s*)|(?:\s*[»”"])$/gu, "").trim();
@@ -38,6 +40,7 @@ function writeIntent(target: { reference?: string; name?: string }, summary: str
 /** Recognize explicit requests without passing client names or proposal contents to the bot's model. */
 export function crmIntent(input: string): CrmIntent | null {
   const text = input.trim();
+  if ((/\bcrm\b/iu.test(text) && approvals.test(text)) || /^\/crm\s+(?:validations|demandes)$/i.test(text)) return { kind: "approvals" };
   if (slash.test(text)) {
     const write = slashWrite.test(text);
     const match = (write ? slashWritePattern : slashReadPattern).exec(text);

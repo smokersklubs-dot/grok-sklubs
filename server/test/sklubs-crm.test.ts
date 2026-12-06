@@ -276,6 +276,26 @@ test("recognizes CRM requests in French without interpreting discussion or negat
   ]) assert.equal(crmIntent(text), null);
 });
 
+test("the owner gets a private approvals page, and the message never attempts a decision", async () => {
+  const { api, calls } = setup();
+  const bot = bots.create(owner.id, { name: "Jiren" });
+  const token = createSession(owner.id).token;
+  assert.deepEqual(crmIntent("Jiren, montre-moi les demandes CRM en attente"), { kind: "approvals" });
+  const reply = await requestCommand(api, bot, token, "Jiren, montre-moi les demandes CRM en attente");
+  assert.equal(reply.status, 200);
+  assert.match(JSON.stringify(rows.all(bot.id, bot.generation)), /\/api\/crm\/approvals/);
+  assert.deepEqual(calls, []);
+  const headers = { cookie: cookie(token) };
+  const page = await api.request("/crm/approvals", { headers });
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get("content-security-policy") ?? "", /connect-src https:\/\/crm.example.test/);
+  assert.match(await page.text(), /Confirmer la validation/);
+  assert.equal((await api.request("/crm/approvals", { method: "POST", headers })).status, 404);
+  for (const other of [charley, outsider]) {
+    assert.equal((await api.request("/crm/approvals", { headers: { cookie: cookie(createSession(other.id).token) } })).status, 403);
+  }
+});
+
 test("looks up the exact normalized name across pages and submits one private proposal", async () => {
   const record = { ...fixture, name: "Éclat Studio" };
   const { api, calls, proposals } = setup(env, record, false, [[{ ...record, id: randomUUID(), name: "Éclat Studio Europe" }], [record]]);

@@ -28,7 +28,10 @@ export async function executePrivateCrmCommand(
   const user = userForToken(token);
   const access = user && botAccess(user.id, botId);
   if (!user || !access?.canTalk || access.bot.kind !== "agent") return fail(403, tr(user?.locale, "CRM access is unavailable for this session."));
-  try { crm.checkAccess(user); }
+  try {
+    if (intent?.kind === "approvals") crm.approvalsOrigin(user);
+    else crm.checkAccess(user);
+  }
   catch (error) {
     if (error instanceof CrmError) return fail(error.status, tr(user.locale, "CRM access is unavailable for this session."));
     throw error;
@@ -44,8 +47,9 @@ export async function executePrivateCrmCommand(
   const { bot } = access;
   const thread = privateViewOf(bot, user.id, access.owner) === null ? conversation() : memberThread(bot, user);
   const remember = write && key ? (seq: number) => sendKeys.remember(user.id, bot.id, key, bot.generation, seq) : undefined;
+  const prompt = intent.kind === "approvals" ? "Show pending CRM requests." : write ? "Submit a private CRM customer request." : "Check a private CRM record.";
   const row = rows.append(bot, {
-    kind: "message", role: "user", text: tr(user.locale, write ? "Submit a private CRM customer request." : "Check a private CRM record."),
+    kind: "message", role: "user", text: tr(user.locale, prompt),
     ...(!access.owner ? { origin: { kind: "member", id: user.id, name: user.name } } : {}),
   }, thread, remember);
 
@@ -54,6 +58,11 @@ export async function executePrivateCrmCommand(
     const current = botAccess(user.id, bot.id);
     return userForToken(token)?.id === user.id && current?.canTalk && current.bot.generation === bot.generation;
   };
+  if (intent.kind === "approvals") {
+    const url = new URL("/api/crm/approvals", config.publicUrl).href;
+    if (authorized()) rows.append(bot, { kind: "message", role: "assistant", text: `[${tr(user.locale, "Open pending CRM requests")}](<${url}>)` }, thread);
+    return row;
+  }
   let response: string;
   let confirmed = false;
   try {

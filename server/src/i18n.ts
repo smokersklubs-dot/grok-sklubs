@@ -9,6 +9,8 @@ const FR: Record<string, string> = {
   "Enter /crm followed by the client reference.": "Saisis /crm suivi de la référence du client.",
   "Check a private CRM record.": "Vérifie une fiche CRM privée.",
   "Checking a CRM record": "Vérification d’une fiche CRM",
+  "Show pending CRM requests.": "Afficher les demandes CRM en attente.",
+  "Open pending CRM requests": "Ouvrir les demandes CRM en attente",
   "Enter /crm demande followed by the client reference and a request of 3 to 2,000 characters.": "Saisis /crm demande suivi de la référence du client et d’une demande de 3 à 2 000 caractères.",
   "Submit a private CRM customer request.": "Propose une demande client privée dans le CRM.",
   "Submitting a CRM proposal": "Envoi d’une proposition au CRM",
