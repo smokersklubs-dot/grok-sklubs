@@ -9,6 +9,8 @@ import type { Attachment } from "../types";
 import { StudioMp4 } from "./StudioMp4";
 import { StudioSpeech } from "./StudioSpeech";
 import { StudioPlayback } from "./StudioPlayback";
+import { StudioRoughCut } from "./StudioRoughCut";
+import { roughSource, validRoughReview } from "../../../server/src/studioroughcut";
 import { StudioTimeline } from "./StudioTimeline";
 import { StudioSoundSettings } from "./StudioSoundSettings";
 import { validCaptionStyle, validStudioMix } from "../../../server/src/studioproductionsettings";
@@ -40,6 +42,8 @@ export function StudioEditor({
 }) {
   const fr = useStore((s) => s.locale === "fr");
   const [solo,setSolo]=useState("");
+  const [beforeCut, setBeforeCut] = useState<{ story: Story; dirty: boolean } | null>(null);
+  const [seekRevision, setSeekRevision] = useState(0);
   const [story, setStory] = useState<Story | null>(null),
     [time, setTime] = useState(0),
     [dirty, setDirty] = useState(false),
@@ -51,6 +55,7 @@ export function StudioEditor({
     const abort = new AbortController();
     setError("");
     setDirty(false);
+    setBeforeCut(null);
     setTime(0);
     setStory(null);
     setSavedVersion(version);
@@ -59,6 +64,7 @@ export function StudioEditor({
         if (!r.ok) throw Error("Studio " + r.status);
         const s = await r.json();
         if (!validClips(s?.clips) || !validStory(s) || !validCaptions(s.captions, duration(s)) ||
+          (s.roughCut !== undefined && !validRoughReview(s.roughCut, duration(s))) ||
           !validStudioMotion(s.motion, duration(s)) || !validStudioMix(s.mix) || !validCaptionStyle(s.captionStyle))
           throw Error(tr("studio.invalidProject"));
         if (active) setStory(s);
@@ -80,10 +86,20 @@ export function StudioEditor({
   const cast=model.scenes.flatMap(c=>c.speech ? [c.speech] : []);
   const speakers=Array.from(new Set(cast.map(c=>c.speaker)));
   const update = (next: Story) => {
+    setBeforeCut(null);
     setStory(next);
     setDirty(true);
     setTime((t) => Math.min(duration(next), t));
   };
+  const previewAt = (seconds: number) => {
+    setSeekRevision(revision => revision + 1);
+    setTime(seconds);
+  };
+  const changeFraming = (aspect: Story["aspect"]) => update({
+    ...model, aspect,
+    clips: model.clips?.map(clip => clip.kind === "visual" && /^(?:rush-video|rough-visual-\d+)$/.test(clip.id)
+      ? { ...clip, fit: "cover" } : clip),
+  });
   const patch = (patch: Partial<Scene>) =>
     update({ ...model, scenes: model.scenes.map((v, i) => (i === shot.index ? { ...v, ...patch } : v)) });
   const move = (delta: number) => {
@@ -117,6 +133,7 @@ export function StudioEditor({
         story: model,
       });
       setSavedVersion(saved.version);
+      setBeforeCut(null);
       setDirty(false);
       onSaved?.();
     } catch (e) {
@@ -141,16 +158,29 @@ export function StudioEditor({
   const labels = (["editorial", "product", "drawing", "diagram", "kinetic"] as const).map((k) => tr(`studio.style.${k}`));
   return (
     <section className="studio-editor studio-workspace" aria-label={tr("studio.workspaceLabel")}>
-      <StudioPlayback solo={speakers.includes(solo) ? solo : ""} story={story} bot={bot} time={time} onTime={setTime} browserExport={!mp4} />
+      <StudioPlayback solo={speakers.includes(solo) ? solo : ""} story={story} bot={bot} time={time} onTime={setTime} seekRevision={seekRevision} browserExport={!mp4} />
       {(editable || mp4) && <div className="studio-workspace-actions">
         {editable && <button className={dirty ? "btn btn-primary" : "btn"} type="button"
           disabled={!dirty || busy} onClick={() => void save()}>
           {tr("studio.saveShort")}
         </button>}
+        {beforeCut && <button className="btn btn-small" type="button" disabled={busy} onClick={() => {
+          setStory(beforeCut.story);
+          setDirty(beforeCut.dirty);
+          setBeforeCut(null);
+          previewAt(0);
+        }}>{tr("studio.roughUndo")}</button>}
         {mp4 && <StudioMp4 key={name + "/" + savedVersion} bot={bot} name={name} version={savedVersion}
           dirty={dirty || busy} canNarrate={model.scenes.some(scene => scene.text.trim())} thread={thread} />}
       </div>}
-      <StudioTimeline story={model} time={time} activeShot={shot.index} onSeek={setTime} />
+      <StudioTimeline story={model} time={time} activeShot={shot.index} onSeek={previewAt} />
+      {editable && mp4 && roughSource(model) && <StudioRoughCut key={name+"/"+savedVersion}
+        story={model} bot={bot} project={name.slice("artifact-video-".length)} version={savedVersion}
+        busy={busy} dirty={dirty} onSeek={previewAt} onApply={next => {
+          update(next);
+          setBeforeCut({story: model, dirty});
+          previewAt(0);
+        }} />}
       <div className="studio-workspace-tools">
         <StudioSubtitles story={story} onSeek={setTime}
           onStyle={editable && !busy ? captionStyle => update({ ...model, captionStyle }) : undefined}
@@ -181,10 +211,18 @@ export function StudioEditor({
             />
           </label>
           <StudioSpeech key={bot+"/"+shot.index+"/"+version+"/"+(s.speech?.path ?? "")} bot={bot} fr={fr} scene={s} cast={cast} onChange={speech=>{
+            setBeforeCut(null);
             setStory(current=>current && ({...current,scenes:current.scenes.map((scene,i)=>i===shot.index?{...scene,speech}:scene)}));
             setDirty(true);
           }}/>
           <div className="studio-pair">
+            <label>{tr("studio.outputFormat")}
+              <select className="input" value={model.aspect} onChange={event => changeFraming(event.target.value as Story["aspect"])}>
+                <option value="wide">16:9</option>
+                <option value="vertical">9:16</option>
+                <option value="square">1:1</option>
+              </select>
+            </label>
             <label>
               {tr("studio.durationS")}
               <input

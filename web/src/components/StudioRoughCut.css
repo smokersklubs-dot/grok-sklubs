@@ -1,0 +1,45 @@
+.studio-rough {
+  min-width: 0;
+  padding: .65rem .75rem;
+  border: 1px solid var(--border);
+  border-radius: .65rem;
+}
+.studio-rough > header, .studio-rough-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .45rem;
+}
+.studio-rough h3 { margin: 0; font-size: .92rem; }
+.studio-rough p { margin: .55rem 0 0; font-size: .82rem; }
+.studio-rough-list { list-style: none; margin: .4rem 0; padding: 0; display: grid; }
+.studio-rough-list li {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: .45rem;
+  border-bottom: 1px solid var(--border);
+  font-size: .82rem;
+}
+.studio-rough-list label {
+  min-height: inherit;
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  align-items: center;
+  cursor: pointer;
+}
+.studio-rough-list label time {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font: .73rem ui-monospace, monospace;
+  white-space: nowrap;
+}
+.studio-rough-list input { accent-color: var(--accent); inline-size: 1.05rem; block-size: 1.05rem; }
+.studio-rough .studio-rough-listen { min-inline-size: 2.75rem; min-block-size: 2.5rem; justify-content: center; }
+.studio-rough-actions { justify-content: flex-end; }
+.studio-rough-actions output { color: var(--muted); font: .75rem ui-monospace, monospace; }
+.studio-rough details { margin-top: .55rem; }
+.studio-rough summary { cursor: pointer; font-size: .84rem; }

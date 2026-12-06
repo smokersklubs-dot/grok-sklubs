@@ -8,8 +8,10 @@ import { wavOf } from "./voice/vad.js";
 import type { BotRecord } from "./store.js";
 import type { StudioStory } from "./videostudio.js";
 import { validStudioMotion } from "./studiomotion.js";
+import { MAX_ROUGH_SECONDS, roughSource } from "./studioroughcut.js";
+import { reviewRush } from "./studioroughanalysis.js";
 
-const MAX_RUSH_SECONDS = 60;
+const MAX_RUSH_SECONDS = MAX_ROUGH_SECONDS;
 const RATE = 16_000;
 const template = () => readFileSync(new URL("../templates/moneyprinter/rush.py", import.meta.url), "utf8");
 
@@ -28,6 +30,38 @@ export async function storyFromRush(bot: BotRecord, args: Record<string, unknown
   if (aspect !== undefined && aspect !== "wide" && aspect !== "vertical" && aspect !== "square") throw new Error("Format vidéo invalide.");
   const language = args.language ?? "auto";
   if (typeof language !== "string" || !/^(?:auto|[a-z]{2})$/.test(language)) throw new Error("Indique le code langue du rush, ou laisse la détection automatique.");
+  const { info, pcm } = await decodeRush(bot, file, start, length, signal);
+  const motion = args.motion;
+  if (!validStudioMotion(motion, info.seconds)) {
+    throw new Error("Indique un titre, 2 à 4 étapes et une frise comprise dans le clip (0,5 à 30 secondes).");
+  }
+  const captions = pcm.length ? await recognize(pcm, info.seconds, language, signal) : [];
+  signal.throwIfAborted();
+  const filename = file.slice("uploads/".length);
+  const source = { path: file, name: filename.slice(0, 100), start: 0, inPoint: start, outPoint: start + info.seconds };
+  return {
+    title: typeof args.title === "string" && args.title.trim() ? args.title.trim().slice(0, 110) : filename.replace(/\.[^.]+$/, "").slice(0, 110),
+    aspect: aspect ?? (info.height > info.width ? "vertical" : info.width === info.height ? "square" : "wide"),
+    scenes: [{ text: "", media: "", seconds: info.seconds, style: "capture" }],
+    clips: [
+      { ...source, id: "rush-video", kind: "visual", scale: 1, fit: aspect ? "cover" : "contain" },
+      ...(info.hasAudio && pcm.length ? [{ ...source, id: "rush-audio", kind: "audio" as const, volume: 1 }] : []),
+    ],
+    ...(motion ? { motion: { ...motion, design: motion.design ?? "editorial" } } : {}),
+    ...(args.rough_cut === true ? { roughCut: reviewRush(pcm, info.seconds, captions) } : {}),
+    captions, captionStyle: "editorial", audio: "", offset: 0, muted: false,
+  };
+}
+
+export async function analyzeStudioRush(bot: BotRecord, story: StudioStory, signal: AbortSignal) {
+  const source = roughSource(story);
+  if (!source) throw new Error("Ouvre un montage avec un seul rush continu de 60 secondes maximum.");
+  const { pcm } = await decodeRush(bot, source.visual.path, source.visual.inPoint, source.duration, signal);
+  if (!pcm.length) return { cuts: [], highlights: [] };
+  return reviewRush(pcm, source.duration, story.captions ?? []);
+}
+
+async function decodeRush(bot: BotRecord, file: string, start: number, length: number, signal: AbortSignal) {
   if (computerKind() !== "linux") throw new Error("Ce montage nécessite un bureau Linux pour le bot.");
   // Validate in the bot's own library before allowing the renderer to open its shared copy.
   try { closeSync(openLibraryFile(bot.id, file).fd); }
@@ -46,26 +80,9 @@ export async function storyFromRush(bot: BotRecord, args: Record<string, unknown
   const info = JSON.parse(decoded.raw.subarray(0, split).toString("utf8")) as { width: number; height: number; seconds: number; hasAudio: boolean };
   if (!Number.isFinite(info.width) || info.width <= 0 || !Number.isFinite(info.height) || info.height <= 0 ||
     !Number.isFinite(info.seconds) || info.seconds < 0.5 || info.seconds > MAX_RUSH_SECONDS) throw new Error("Durée ou dimensions du rush invalides.");
-  const motion = args.motion;
-  if (!validStudioMotion(motion, info.seconds)) {
-    throw new Error("Indique un titre, 2 à 4 étapes et une frise comprise dans le clip (0,5 à 30 secondes).");
-  }
   const pcm = decoded.raw.subarray(split + 1);
   if (pcm.length % 2 !== 0) throw new Error("La bande-son du rush est illisible.");
-  const captions = pcm.length ? await recognize(pcm, info.seconds, language, signal) : [];
-  signal.throwIfAborted();
-  const source = { path: file, name: filename.slice(0, 100), start: 0, inPoint: start, outPoint: start + info.seconds };
-  return {
-    title: typeof args.title === "string" && args.title.trim() ? args.title.trim().slice(0, 110) : filename.replace(/\.[^.]+$/, "").slice(0, 110),
-    aspect: aspect ?? (info.height > info.width ? "vertical" : info.width === info.height ? "square" : "wide"),
-    scenes: [{ text: "", media: "", seconds: info.seconds, style: "capture" }],
-    clips: [
-      { ...source, id: "rush-video", kind: "visual", scale: 1, fit: aspect ? "cover" : "contain" },
-      ...(info.hasAudio && pcm.length ? [{ ...source, id: "rush-audio", kind: "audio" as const, volume: 1 }] : []),
-    ],
-    ...(motion ? { motion: { ...motion, design: motion.design ?? "editorial" } } : {}),
-    captions, captionStyle: "editorial", audio: "", offset: 0, muted: false,
-  };
+  return { info, pcm };
 }
 
 async function recognize(pcm: Buffer, seconds: number, language: string, signal: AbortSignal) {

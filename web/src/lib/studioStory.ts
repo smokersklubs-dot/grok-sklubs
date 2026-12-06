@@ -6,6 +6,8 @@ import { drawTechnique, kineticTitle, techniqueColors, techniqueLabels } from ".
 
 import type { StudioCaptionStyle, StudioMix } from "../../../server/src/studioproductionsettings";
 
+import type { RoughReview } from "../../../server/src/studioroughcut";
+
 export type Style = "editorial" | "draw" | "diagram" | "type" | "capture";
 export interface SpeechTake { speaker: string; text: string; voice: string; path: string }
 export interface Scene {
@@ -21,6 +23,7 @@ export interface Story {
   captions?: StudioCaption[];
   captionStyle?: StudioCaptionStyle;
   mix?: StudioMix;
+  roughCut?: RoughReview;
   motion?: StudioMotion;
   title: string;
   scenes: Scene[];
