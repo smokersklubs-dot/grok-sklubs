@@ -121,7 +121,7 @@ test("analysis: a skin-toned face that moves across a 16:9 rush is found on each
     "-filter_complex", "[1]format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lt(pow((X-35)/35,2)+pow((Y-45)/45,2),1),255,0)'[f];[0][f]overlay=x='if(lt(t,3),120,470)':y=90",
     "-c:v", "libx264", "-pix_fmt", "yuv420p", file]);
   const script = new URL("../templates/moneyprinter/reframe.py", import.meta.url).pathname;
-  const out = execFileSync("python3", ["-I", "-c", `import sys,json,importlib.util as u;s=u.spec_from_file_location("r",sys.argv[1]);m=u.module_from_spec(s);s.loader.exec_module(m);f,h=m.decode(sys.argv[2],0,6);print(json.dumps(m.report(f,h,0)))`, script, file], { encoding: "utf8" });
+  const out = execFileSync("python3", ["-I", "-B", "-c", `import sys,json,importlib.util as u;s=u.spec_from_file_location("r",sys.argv[1]);m=u.module_from_spec(s);s.loader.exec_module(m);f,h=m.decode(sys.argv[2],0,6);print(json.dumps(m.report(f,h,0)))`, script, file], { encoding: "utf8" });
   const report = JSON.parse(out) as { aspect: number; seen: [number, number, number][] };
   assert.ok(Math.abs(report.aspect - 16 / 9) < 0.01);
   assert.ok(report.seen.length >= 34);
