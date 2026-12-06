@@ -34,6 +34,10 @@ Sur les bureaux Linux, le rendu utilise le moteur local de MoneyPrinterTurbo. Ch
 
 Chaque bot peut demander le catalogue avec video_workflow. Le catalogue indique quels outils sont installés sur les bureaux Linux, quels dépôts peuvent être préparés dans la bibliothèque du bot et quels projets se consultent en référence. Le checkout incrémental utilise la révision indiquée et prépare les sources. Les moteurs, les poids et les clés externes suivent leurs propres prérequis.
 
+Demande à ton bot « Analyse le rythme de cette piste pour caler les coupes ». L’outil video_studio_audio_rhythm utilise librosa sur une piste audio ou le son d’un rush, sur un passage de 3 à 60 secondes. Il indique le tempo estimé, les temps de la pulsation et les attaques sonores. Les repères sont exprimés en secondes dans le fichier source. Le bot peut s’en servir pour proposer ou appliquer les coupes demandées dans le montage privé.
+
+Le catalogue propose aussi les sources d’OpenMontage, Spark, React Three Rapier et React Postprocessing. Shotcraft et le guide de Claude Animation Base restent accessibles depuis le même outil.
+
 ## Techniques d’animation et guides des auteurs
 
 Demande par exemple « Crée une vidéo de 15 secondes, ouvre sur un collage rétro et termine par un dessin au trait ». Le bot peut choisir une technique par plan. Dans le Studio, la technique est enregistrée avec le montage. Les effets utilisent le moteur de Sklubot et se règlent dans le même projet que les médias et les pistes audio.
