@@ -14,7 +14,7 @@ import type { StudioCaption } from "../../../server/src/studiocaptions";
 import type { StudioMotion } from "../../../server/src/studiomotion";
 import type { StudioShotPresets, StudioLook } from "../../../server/src/studiopresets";
 import { drawTechnique, kineticTitle, techniqueColors, techniqueLabels } from "./studioTechniques.ts";
-import { applyLook, compositeTransition, drawCamera, drawKineticTitle, ease, exitAlpha, scrim, seedOf, surface, transitionAt, validBeatList, validLookId, validPresets } from "./studioPresets.ts";
+import { applyLook, compositeTransition, drawCamera, drawKineticTitle, ease, exitAlpha, scrim, seedOf, surface, trackAt, transitionAt, validBeatList, validLookId, validPresets } from "./studioPresets.ts";
 
 import type { StudioCaptionStyle, StudioMix } from "../../../server/src/studioproductionsettings";
 
@@ -300,7 +300,9 @@ export function clipPose(c: StudioClip, t: number) {
 }
 
 /** A photo or clip filling the whole frame (a camera move or a chosen subject), instead of the framed layout. */
-const fullBleed = (scene: Scene, image: Visual | undefined) => !!image && !scene.technique && !!(scene.camera || scene.focus);
+const fullBleed = (scene: Scene, image: Visual | undefined) => !!image && !scene.technique && !!(scene.camera || scene.focus || followed(scene));
+/** A shot whose subject is followed (F4): its track was made for this very rush. */
+const followed = (scene: Scene) => !!scene.track?.path.length && scene.track.of === scene.media;
 
 /** The picture of shot `index` at `local` seconds: its background, then its animation, media or drawing. */
 function drawPicture(ctx: CanvasRenderingContext2D, story: Story, assets: Map<string, Visual>, index: number, local: number, w: number, h: number) {
@@ -314,7 +316,8 @@ function drawPicture(ctx: CanvasRenderingContext2D, story: Story, assets: Map<st
   if (scene.technique) {
     drawTechnique(ctx, scene.technique, w, h, p, story.title + "/" + index + "/" + scene.text, image, !!scene.text);
   } else if (image && fullBleed(scene, image)) {
-    drawCamera(ctx, image, w, h, scene.camera, local, scene.seconds, scene.focus, seedOf(story.title + "/" + index));
+    const focus = followed(scene) ? trackAt(scene.track!.path, (scene.mediaIn ?? 0) + Math.min(local, scene.seconds)) : scene.focus;
+    drawCamera(ctx, image, w, h, scene.camera, local, scene.seconds, focus, seedOf(story.title + "/" + index));
   } else if (image) {
     const iw = image instanceof HTMLVideoElement ? image.videoWidth : image.naturalWidth,
       ih = image instanceof HTMLVideoElement ? image.videoHeight : image.naturalHeight;

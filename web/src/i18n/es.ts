@@ -7764,6 +7764,21 @@ export const es: PartialDict = {
   "studio.plan.source.stock": "Banco de imágenes",
   "studio.plan.source.graphic": "Gráfico animado",
   "studio.plan.source.ai": "Imagen generada",
+  "studio.follow.title": "Seguir la cara",
+  "studio.follow.hint": "Cuando el vídeo no tiene el mismo formato que la película, el encuadre sigue a la persona solo, como un cámara tranquilo.",
+  "studio.follow.start": "Seguir automáticamente",
+  "studio.follow.busy": "Analizando el vídeo…",
+  "studio.follow.box": "Encuadre de la película (flechas para moverlo)",
+  "studio.follow.dragHint": "¿El encuadre no está bien? Arrástralo: el seguimiento pasará por tu marca.",
+  "studio.follow.modes": "Cuando la persona cambia de sitio",
+  "studio.follow.mode.auto": "Automático",
+  "studio.follow.mode.glide": "Deslizar siempre",
+  "studio.follow.mode.cut": "Cortar siempre",
+  "studio.follow.stats": "Persona encontrada en el {found} % de las imágenes · movimientos de cámara: {moves} · tus marcas: {marks}",
+  "studio.follow.fewFound": "Pocas caras encontradas: el encuadre se queda sobre todo en el punto elegido arriba. Arrástralo para ayudar.",
+  "studio.follow.clearMarks": "Borrar mis marcas",
+  "studio.follow.again": "Volver a analizar",
+  "studio.follow.stop": "Dejar de seguir",
 };
 
 /** The component-local tables (web/src/i18n/sides.ts). */

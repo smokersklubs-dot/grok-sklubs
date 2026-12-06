@@ -7911,6 +7911,21 @@ export const en = {
   "studio.plan.source.stock": "Stock",
   "studio.plan.source.graphic": "Animated graphic",
   "studio.plan.source.ai": "Generated picture",
+  "studio.follow.title": "Follow the face",
+  "studio.follow.hint": "When the video’s shape differs from the film’s, the frame follows the person by itself, like a calm camera operator.",
+  "studio.follow.start": "Follow automatically",
+  "studio.follow.busy": "Looking at the video…",
+  "studio.follow.box": "Film frame (arrow keys move it)",
+  "studio.follow.dragHint": "Frame in the wrong place? Drag it: the following will go through your mark.",
+  "studio.follow.modes": "When the person moves",
+  "studio.follow.mode.auto": "Automatic",
+  "studio.follow.mode.glide": "Always glide",
+  "studio.follow.mode.cut": "Always cut",
+  "studio.follow.stats": "Person found on {found} % of frames · camera moves: {moves} · your marks: {marks}",
+  "studio.follow.fewFound": "Few faces found: the frame mostly stays on the point chosen above. Drag it to help.",
+  "studio.follow.clearMarks": "Clear my marks",
+  "studio.follow.again": "Analyse again",
+  "studio.follow.stop": "Stop following",
 } as const;
 
 export type Dict = Record<keyof typeof en, string>;

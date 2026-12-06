@@ -7715,6 +7715,21 @@ export const zh: PartialDict = {
   "studio.plan.source.stock": "图库",
   "studio.plan.source.graphic": "动画图形",
   "studio.plan.source.ai": "生成图片",
+  "studio.follow.title": "跟随人脸",
+  "studio.follow.hint": "当视频与成片画幅不同时，画面会像沉稳的摄影师一样自动跟随人物。",
+  "studio.follow.start": "自动跟随",
+  "studio.follow.busy": "正在分析视频…",
+  "studio.follow.box": "成片画框（用方向键移动）",
+  "studio.follow.dragHint": "画框位置不对？拖动它：跟随会经过你的标记。",
+  "studio.follow.modes": "人物移动时",
+  "studio.follow.mode.auto": "自动",
+  "studio.follow.mode.glide": "始终平移",
+  "studio.follow.mode.cut": "始终切换",
+  "studio.follow.stats": "在 {found}% 的画面中找到人物 · 镜头移动：{moves} · 你的标记：{marks}",
+  "studio.follow.fewFound": "找到的人脸很少：画框主要停在上面选的位置。拖动它来帮忙。",
+  "studio.follow.clearMarks": "清除我的标记",
+  "studio.follow.again": "重新分析",
+  "studio.follow.stop": "停止跟随",
 };
 
 /** The component-local tables (web/src/i18n/sides.ts). */

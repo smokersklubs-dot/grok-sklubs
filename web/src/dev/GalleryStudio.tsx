@@ -1,7 +1,8 @@
 /**
  * Dev gallery: the video editor (StudioEditor) on a sample 9:16 film using every premium preset, with pictures drawn
  * here (no bot files, no server). `section=studio`, with `long=1` (long titles), `lang=en`, `theme=dark`,
- * `tab=shot|text|layers|graphics|film` (inspector tab), `motion=1` (animated templates and looks on the film), `plan=1` (a draft made from a plan, with storyboard cards). Development only.
+ * `tab=shot|text|layers|graphics|film` (inspector tab), `motion=1` (animated templates and looks on the film), `plan=1` (a draft made from a plan, with storyboard cards), `follow=1` (a 16:9 interview rush whose frame follows the
+ * speaker; the rush is served at /gallery-media/interview.mp4 by the test that opens it). Development only.
  */
 import { wordsFromCaptions } from "../../../server/src/studiowords";
 import { useEffect, useState } from "react";
@@ -12,6 +13,7 @@ import { buildPreset } from "../../../server/src/studiomotionpresets";
 import { newEffect } from "../../../server/src/studioeffects";
 import { safeAreaOf } from "../../../server/src/studioplatforms";
 import { makePlan, storyFromPlan } from "../../../server/src/studioplan";
+import { cropOf, trackPath, type StudioTrack, type StudioTrackMode } from "../../../server/src/studioreframe";
 
 type Paint = (c: CanvasRenderingContext2D, w: number, h: number) => void;
 function picture(w: number, h: number, paint: Paint) {
@@ -67,6 +69,7 @@ function ensureMedia() {
   media["uploads/falaise.jpg"] = picture(720, 1080, cliff);
   media["uploads/ville.jpg"] = picture(1280, 853, night);
   media["uploads/appli.jpg"] = "/promo/poster.jpg";
+  media["uploads/interview.mp4"] = "/gallery-media/interview.mp4";
   // A soft drum-like pulse stands in for the music (and a murmur for the ambient sound), so the waveforms show.
   const song = (seconds: number, beat: (t: number) => number) => {
     const rate = 8000, n = rate * seconds, wav = new Uint8Array(44 + n * 2), v = new DataView(wav.buffer);
@@ -109,6 +112,19 @@ export function planFilm(lang: "fr" | "en"): Story {
   return storyFromPlan(plan, { title: fr ? "Escapade d’été" : "Summer getaway", aspect: "vertical", platform: "tiktok", music: "uploads/soleil-ete.wav" }) as unknown as Story;
 }
 
+/** What the analysis would find in the interview rush: the speaker on the left, then on the right after 1.5 s (F4). */
+export function interviewTrack(mode: StudioTrackMode = "auto"): StudioTrack {
+  const seen = Array.from({ length: 18 }, (_, i) => [Math.round(i / 6 * 1000) / 1000, i < 9 ? 0.24 : 0.79, 0.375] as [number, number, number]);
+  const crop = cropOf(16, 9, 9, 16);
+  return { of: "uploads/interview.mp4", mode, crop, seen, path: trackPath(seen, undefined, mode, crop) };
+}
+/** The sample film whose first shot is a 16:9 interview rush followed in the 9:16 frame. */
+export function followFilm(film: Story): Story {
+  const [first, ...rest] = film.scenes;
+  const { camera: _c, focus: _f, textStyle: _t, ...plain } = first;
+  return { ...film, scenes: [{ ...plain, text: "", media: "uploads/interview.mp4", seconds: 3, track: interviewTrack() }, ...rest] };
+}
+
 export function sampleFilm(lang: "fr" | "en", long: boolean): Story {
   const film = baseFilm(lang, long);
   // Word-by-word captions from the subtitles, one word marked as important, made for TikTok, music lowered under speech.
@@ -149,12 +165,13 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
   const [tab] = useState(() => new URLSearchParams(location.search).get("tab")); // read before the gallery rewrites the address
   const [motion] = useState(() => new URLSearchParams(location.search).get("motion") === "1");
   const [planned] = useState(() => new URLSearchParams(location.search).get("plan") === "1");
+  const [follow] = useState(() => new URLSearchParams(location.search).get("follow") === "1");
   useEffect(() => {
     ensureMedia();
     setMediaSource((_bot, file) => media[file] ?? "");
     const real = window.fetch;
     const plain = sampleFilm(o.lang === "en" ? "en" : "fr", o.long);
-    const film: Story = planned ? planFilm(o.lang === "en" ? "en" : "fr") : motion ? motionFilm(plain, o.lang === "en" ? "en" : "fr") : plain;
+    const film: Story = planned ? planFilm(o.lang === "en" ? "en" : "fr") : motion ? motionFilm(plain, o.lang === "en" ? "en" : "fr") : follow ? followFilm(plain) : plain;
     // The editor autosaves: the gallery answers like the server (a new version each time) and keeps what was sent,
     // so web/scripts/studio-phone.test.mjs can check the drafts.
     let version = 1;
@@ -173,6 +190,8 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
           : body.state ? { ...x, review: { state: body.state, ...(body.note ? { note: body.note } : {}) } } : (({ review: _r, ...rest }) => ({ ...rest }))(x)) };
         return json({ version: ++version, story: film });
       }
+      if (url.includes("/api/bots/gallery-bot/video-studio/reframe") && init?.method === "POST")
+        return json({ track: interviewTrack(JSON.parse(String(init.body)).mode ?? "auto") });
       if (url.includes("/api/bots/gallery-bot/video-studio") && init?.method === "POST") {
         saves.push(JSON.parse(String(init.body)));
         return json({ version: ++version, token: "gallery", title: film.title, botId: "gallery-bot" });
@@ -181,7 +200,7 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
     };
     setReady(true);
     return () => { window.fetch = real; setMediaSource(null); };
-  }, [o.lang, o.long, motion, planned]);
+  }, [o.lang, o.long, motion, planned, follow]);
   useEffect(() => {
     if (!ready || !tab) return;
     // Optional inspector tab from the address, for screenshots: wait for the editor, then open it.

@@ -4,6 +4,8 @@
  * Every field is optional: a project saved without them renders exactly as before.
  * The drawing itself is in web/src/lib/studioPresets.ts (the same code runs in the preview and in the export).
  */
+import type { StudioTrack } from "./studioreframe.js";
+
 export const studioTransitions = ["fade", "fade-black", "slide", "zoom", "blur", "fade-white", "slide-right", "slide-up", "slide-down", "zoom-out", "blur-dissolve",
   // Stylised transitions (studioeffects.ts stylizedTransitions, drawn by web/src/lib/studioStylized.ts).
   "wipe-circle", "wipe-diamond", "wipe-bars", "dissolve-noise", "glitch", "flash", "fold", "zoom-through", "pixelate", "ripple", "strips"] as const;
@@ -25,6 +27,8 @@ export interface StudioShotPresets {
   focus?: StudioFocus;
   /** Seconds skipped at the start of a video shot (trimmed from its left edge, or the second half of a split). */
   mediaIn?: number;
+  /** Subject following of a video shot (studioreframe.ts), checked and copied by videostudio.ts storyFor. */
+  track?: StudioTrack;
 }
 
 export const MAX_BEATS = 600;

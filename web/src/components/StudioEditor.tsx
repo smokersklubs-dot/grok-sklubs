@@ -358,8 +358,8 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
     {shownTab === "media" && bin}
     {shownTab === "cuts" && cuts}
     {shownTab === "shot" && (editable
-      ? <StudioShotPanel bot={bot} story={model} index={shot.index} fr={fr} version={version} busy={busy}
-        onPatch={p => patch(p, Object.keys(p).join(","))} onReplace={f => void upload(f, media => patch({ media }))}
+      ? <StudioShotPanel bot={bot} story={model} index={shot.index} time={time} fr={fr} version={version} busy={busy}
+        onPatch={p => patch(p, Object.keys(p).join(","))} onReplace={f => void upload(f, media => patch({ media, track: undefined }))}
         onSpeech={speech => {
           // A take arrives after its recording: apply it to the montage as it is now, not as it was.
           const index = shot.index;

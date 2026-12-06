@@ -1,0 +1,117 @@
+/**
+ * F4 — follow the subject when a rush is shown in another format. The analysis runs on the bot's Linux desktop
+ * (templates/moneyprinter/reframe.py: FFmpeg + NumPy, no model), then studioreframe.ts makes the calm camera path.
+ *
+ *  - POST /bots/:id/video-studio/reframe (owner only): analyses a passage of one of the bot's uploaded videos and
+ *    returns the track; the editor puts it on the shot as an ordinary change (undo, save, same checks as any save).
+ *  - video_studio_reframe (bot tool, asked by the owner): the same on a shot of a project, saved as one version.
+ */
+import { closeSync, readFileSync } from "node:fs";
+import type { Hono } from "hono";
+import type { BuiltinTool } from "./agent/tools.js";
+import { bots } from "./store.js";
+import { computerKind, openLibraryFile, workspaceOf } from "./computer.js";
+import { linuxExec } from "./linux.js";
+import { pageVersions } from "./pagefiles.js";
+import { saveProject, storyFor, type StudioStory } from "./videostudio.js";
+import { load } from "./studiobottools.js";
+import { platformSpecs } from "./studioplatforms.js";
+import { cropOf, studioTrackModes, trackPath, type StudioTrack, type StudioTrackMode } from "./studioreframe.js";
+
+const python = "/opt/sklubot/audio-tools/bin/python";
+const script = readFileSync(new URL("../templates/moneyprinter/reframe.py", import.meta.url), "utf8");
+const rush = /^uploads\/([^/\\\x00-\x1f]{1,180}\.(?:mp4|mov|webm))$/i;
+
+/** Width / height of the film: its platform preset, or its format. */
+export function filmRatio(story: Pick<StudioStory, "aspect" | "platform">): number {
+  const spec = story.platform ? platformSpecs[story.platform] : undefined;
+  if (spec) return spec.width / spec.height;
+  return story.aspect === "vertical" ? 9 / 16 : story.aspect === "square" ? 1 : 16 / 9;
+}
+
+/** Analyse `length` seconds of the rush from `start` and make its track (or a reason in French). */
+export async function analyseRush(botId: string, userId: string, media: string, start: number, length: number, ratio: number,
+  mode: StudioTrackMode, fallback: { x: number; y: number } | undefined, signal?: AbortSignal): Promise<StudioTrack | { error: string }> {
+  if (computerKind() !== "linux") return { error: "Le suivi du visage a besoin du bureau Linux du bot." };
+  const match = rush.exec(media);
+  if (!match || !Number.isFinite(start) || start < 0 || start >= 86_400 || !Number.isFinite(length) || length < 0.5 || length > 60 ||
+    !Number.isFinite(ratio) || ratio < 0.3 || ratio > 3.5) return { error: "Choisis un plan vidéo de ce bot (60 secondes au plus)." };
+  try { closeSync(openLibraryFile(botId, media).fd); } catch { return { error: "Cette vidéo est introuvable dans la bibliothèque du bot." }; }
+  const result = await linuxExec(botId, userId, workspaceOf(botId), [python, "-I", "-B", "-c", script], 140, {
+    input: JSON.stringify({ bot: botId, folder: "uploads", filename: match[1], start, length }), signal, maxBytes: 65_536,
+  });
+  if (result.code !== 0) return { error: /numpy|audio-tools/.test(result.stderr) ? "Le moteur d’analyse est indisponible sur ce bureau Linux." : "Le studio n’a pas pu lire les images de ce passage." };
+  const report = JSON.parse(result.stdout) as { aspect: number; seen: [number, number, number][] };
+  const crop = cropOf(report.aspect, 1, ratio, 1);
+  const seen = report.seen.slice(0, 1200);
+  return { of: media, mode, crop, seen, path: trackPath(seen, undefined, mode, crop, fallback) };
+}
+
+export const studioReframeTool: BuiltinTool = {
+  spec: {
+    name: "video_studio_reframe",
+    description: "Follow the subject of a video shot shown in another format (a 16:9 rush in a 9:16 film, 1:1, 4:5): the rush is analysed on the bot's Linux desktop and the frame glides (or cuts, for big jumps) to keep the person in view, like a calm camera operator. Saves one version. Use it when the user asks to reframe, follow the face, or keep the speaker in frame. The analysis estimates where people are from skin tones and movement (no face model): tell the user they can drag the frame in the Plan tab to correct it.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string" },
+        version: { type: "integer", description: "The version returned by video_studio_read." },
+        shot: { type: "integer", minimum: 1, description: "Shot number (1 = first)." },
+        mode: { type: "string", enum: [...studioTrackModes], description: "auto (default: glide for small moves, cut for big jumps), glide, or cut." },
+        remove: { type: "boolean", description: "Stop following (the shot goes back to its fixed framing)." },
+      },
+      required: ["name", "version", "shot"],
+    },
+  },
+  group: "pages", activity: "filming", label: "Suivre le visage",
+  run: async (a, c) => {
+    if ((c.origin && c.origin !== "user") || c.bot.userId !== c.user.id)
+      return { isError: true, content: "Le suivi doit être demandé par le propriétaire du bot." };
+    const p = load(c, a.name);
+    if ("error" in p) return { isError: true, content: p.error };
+    if (a.version !== p.head) return { isError: true, content: `The timeline has changed (current version ${p.head}). Read it again with video_studio_read, then retry once.` };
+    const index = Number(a.shot) - 1, scene = p.story.scenes[index];
+    if (!scene) return { isError: true, content: `There is no shot ${a.shot}.` };
+    const mode = studioTrackModes.find(m => m === a.mode) ?? "auto";
+    let track: StudioTrack | undefined;
+    if (!a.remove) {
+      if (!rush.test(scene.media)) return { isError: true, content: `Shot ${a.shot} has no video rush to follow.` };
+      const made = await analyseRush(c.bot.id, c.user.id, scene.media, scene.mediaIn ?? 0, scene.seconds, filmRatio(p.story), mode, scene.focus, c.signal);
+      if ("error" in made) return { isError: true, content: made.error };
+      track = made;
+    }
+    const scenes = p.story.scenes.map((s, i) => {
+      if (i !== index) return s;
+      const { track: _old, ...rest } = s;
+      return track ? { ...rest, track } : rest;
+    });
+    const checked = storyFor(c.bot.id, { ...p.story, scenes });
+    if (!checked) return { isError: true, content: "The result was refused. Nothing was changed." };
+    const out = saveProject(p.name, checked, c);
+    if (out.isError) return out;
+    const head = pageVersions.list(c.bot.id, "artifacts/" + p.name + ".html")[0]?.id;
+    if (!track) return { summary: "Suivi retiré", content: `Saved as version ${head}. Shot ${a.shot} keeps a fixed framing.` };
+    const found = track.seen.filter(s => s[1] >= 0).length, moves = checked.scenes[index].track?.path.length ?? 1;
+    return {
+      summary: "Cadre qui suit le sujet",
+      content: `Saved as version ${head}. Shot ${a.shot}: subject found on ${found} of ${track.seen.length} analysed frames; ${moves - 1} camera move(s).` +
+        (found ? "" : " Nobody was found: the shot keeps its fixed focus point."),
+    };
+  },
+};
+
+export function registerStudioReframe(api: Hono<any>) {
+  api.post("/bots/:id/video-studio/reframe", async c => {
+    const user = c.get("user");
+    const bot = bots.owned(user.id, c.req.param("id") ?? "");
+    if (!bot || bot.kind !== "agent" || bot.hidden) return c.json({ error: "Bot introuvable." }, 404);
+    const b = await c.req.json().catch(() => null);
+    const focus = b?.focus && typeof b.focus.x === "number" && typeof b.focus.y === "number" &&
+      b.focus.x >= 0 && b.focus.x <= 1 && b.focus.y >= 0 && b.focus.y <= 1 ? { x: b.focus.x, y: b.focus.y } : undefined;
+    if (!b || typeof b.media !== "string" || typeof b.start !== "number" || typeof b.length !== "number" || typeof b.ratio !== "number" ||
+      (b.mode !== undefined && !studioTrackModes.includes(b.mode))) return c.json({ error: "Demande invalide." }, 400);
+    const made = await analyseRush(bot.id, user.id, b.media, b.start, b.length, b.ratio, b.mode ?? "auto", focus, c.req.raw.signal);
+    if ("error" in made) return c.json({ error: made.error }, 400);
+    return c.json({ track: made });
+  });
+}

@@ -117,6 +117,21 @@ export function drawCamera(ctx: Ctx, media: Media, w: number, h: number, camera:
   } else drawCover(ctx, media, w, h, focus);
 }
 
+/**
+ * Where the subject is at `t` seconds of the rush on a followed shot (server/src/studioreframe.ts makes the path): it
+ * holds before the first point and after the last, glides with an ease between two points, and jumps on a cut.
+ */
+export function trackAt(path: readonly { t: number; x: number; y: number; cut?: true }[], t: number): Focus {
+  const after = path.findIndex(k => k.t > t);
+  if (after === 0) return { x: path[0].x, y: path[0].y };
+  const a = path[after < 0 ? path.length - 1 : after - 1];
+  if (after < 0) return { x: a.x, y: a.y };
+  const b = path[after];
+  if (b.cut) return { x: a.x, y: a.y };
+  const e = ease.inOutSine((t - a.t) / (b.t - a.t));
+  return { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e };
+}
+
 const vignette = (ctx: Ctx, w: number, h: number, strength: number) => {
   const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.32, w / 2, h / 2, Math.hypot(w, h) * 0.56);
   g.addColorStop(0, "rgba(0,0,0,0)");
@@ -345,10 +360,14 @@ export const presetIds = {
 const one = (list: readonly string[], v: unknown) => v === undefined || (typeof v === "string" && list.includes(v));
 const unit = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1;
 /** The editor's own check of a shot's preset fields (the server checks them again on save). */
-export function validPresets(c: { transition?: unknown; camera?: unknown; textStyle?: unknown; focus?: unknown; mediaIn?: unknown }) {
+export function validPresets(c: { transition?: unknown; camera?: unknown; textStyle?: unknown; focus?: unknown; mediaIn?: unknown; track?: unknown }) {
   const f = c.focus as { x?: unknown; y?: unknown } | undefined;
+  const track = c.track as { of?: unknown; path?: unknown } | undefined;
   return one(presetIds.transition, c.transition) && one(presetIds.camera, c.camera) && one(presetIds.textStyle, c.textStyle) &&
     (f === undefined || (!!f && unit(f.x) && unit(f.y))) &&
+    // The follow path (F4): fully checked and recomputed by the server, here only its shape for the drawing.
+    (track === undefined || (!!track && typeof track.of === "string" && Array.isArray(track.path) && track.path.length <= 400 &&
+      track.path.every((k: { t?: unknown; x?: unknown; y?: unknown }) => !!k && typeof k.t === "number" && Number.isFinite(k.t) && unit(k.x) && unit(k.y)))) &&
     (c.mediaIn === undefined || (typeof c.mediaIn === "number" && Number.isFinite(c.mediaIn) && c.mediaIn >= 0 && c.mediaIn <= 86400));
 }
 export const validLookId = (v: unknown) => one(presetIds.look, v);

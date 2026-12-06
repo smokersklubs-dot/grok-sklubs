@@ -15,6 +15,7 @@ import { analyzeStudioRush, storyFromRush } from "./studiorush.js";
 import { roughStrengths } from "./studioretakes.js";
 import { roughSource, validRoughReview, type RoughReview } from "./studioroughcut.js";
 import { studioMotionSchema, validStudioMotion, type StudioMotion } from "./studiomotion.js";
+import { validTrack } from "./studioreframe.js";
 import { shotPresets, validBeats, validLook, validShotPresets, type StudioLook, type StudioShotPresets } from "./studiopresets.js";
 import { montageArgs, montageProperties, montageSceneProperties } from "./studiomontage.js";
 import { platformSpecs, validPlatform, type StudioPlatform } from "./studioplatforms.js";
@@ -103,6 +104,10 @@ export function storyFor(botId: string, input: any): StudioStory | null {
       (s.media !== "" && !asset(s.media, visual, /^uploads\/[^/\\]+$/))
     )
       return null;
+    // Subject following (F4): only on a video shot; its path is recomputed from what was seen and the user's frames, and
+    // a track made for another rush (the media was replaced) is dropped.
+    const track = s.track === undefined ? undefined : validTrack(s.track, s.media, s.focus);
+    if (track === null || (track && !/\.(?:mp4|webm|mov)$/i.test(s.media))) return null;
     const take = s.speech;
     if (take !== undefined && (!take || typeof take.speaker !== "string" || !take.speaker.trim() || take.speaker.length > 64 ||
         typeof take.text !== "string" || take.text.length > 300 || typeof take.voice !== "string" || take.voice.length > 120 ||
@@ -112,6 +117,7 @@ export function storyFor(botId: string, input: any): StudioStory | null {
       ...(s.technique ? { technique: s.technique } : {}),
       text: s.text.trim(), seconds: s.seconds, style: s.style, media: s.media,
       ...shotPresets(s),
+      ...(track ? { track } : {}),
     });
   }
   const motion: unknown = input.motion;
