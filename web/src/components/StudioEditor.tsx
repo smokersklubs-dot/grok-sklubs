@@ -383,7 +383,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
     </div>}
     {shownTab === "film" && <StudioFilmPanel bot={bot} story={model} fr={fr} editable={editable} busy={busy} solo={solo} onSolo={setSolo}
       onChange={next => update(changeFraming(next), "film")} onMusicFile={f => void upload(f, audio => update({ ...model, audio }))}
-      player={player} time={time} onSeek={previewAt} />}
+      player={player} time={time} onSeek={previewAt} exportTo={mp4 ? { name, version: savedVersion, thread, dirty: dirty || busy } : undefined} />}
   </div>;
   /** The quick « + » buttons: a picture or video becomes a shot after the current one, a sound a new track at the playhead. */
   const quickAdd = (what: QuickAdd) => {

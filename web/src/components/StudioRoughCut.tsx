@@ -1,6 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { t as tr } from "../i18n";
-import { api, errText } from "../api";
+import { errText } from "../api";
+import { jobActive, useStudioJob } from "../lib/studioJobs";
+import { StudioJobProgress } from "./StudioJobProgress";
 import type { Story } from "../lib/studioStory";
 import { applyRoughCuts, roughSource, type CutReason, type RoughReview } from "../../../server/src/studioroughcut";
 import { roughStrengths, wordCuts, type RoughStrength } from "../../../server/src/studioretakes";
@@ -28,8 +30,20 @@ export function StudioRoughCut({ story, bot, project, version, busy, dirty, onSe
   const [strength, setStrength] = useState<RoughStrength>("normal");
   const [kept, setKept] = useState<Set<number>>(() => new Set());
   const [deleted, setDeleted] = useState<Set<number>>(() => new Set());
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  // Finding the cuts reads the whole rush on the bot's desktop: a background job (server/src/studiorushtasks.ts).
+  const found = (next: RoughReview) => { setReview(next); setKept(new Set()); };
+  const rough = useStudioJob<RoughReview>(bot, "rough", project, done => {
+    if (done.input.version === version && done.result) found(done.result);
+    return true;
+  });
+  const loading = jobActive(rough.job);
+  useEffect(() => {
+    // Coming back after the job finished: its proposal is shown if it was made on this version.
+    if (rough.job?.state !== "ready") return;
+    if (rough.job.input.version === version && rough.job.result) found(rough.job.result);
+    rough.forget();
+  }, [rough.job?.state]); // eslint-disable-line react-hooks/exhaustive-deps
   const words = story.words ?? [];
   const length = roughSource(story)?.duration ?? 0;
   const selected = useMemo(() => new Set((review?.cuts ?? []).map((_, i) => i).filter(i => !kept.has(i))), [review, kept]);
@@ -40,15 +54,12 @@ export function StudioRoughCut({ story, bot, project, version, busy, dirty, onSe
     + manual.reduce((n, c) => n + c.end - c.start, 0);
 
   async function findCuts(level: RoughStrength) {
-    setLoading(true);
     setError("");
     try {
-      setReview(await api<RoughReview>("POST", "/bots/" + encodeURIComponent(bot) + "/video-studio/rough-cut", { key: project, version, strength: level }));
-      setKept(new Set());
+      const now = await rough.start<RoughReview>("/bots/" + encodeURIComponent(bot) + "/video-studio/rough-cut", { key: project, version, strength: level });
+      if (now) found(now);
     } catch (e) {
       setError(errText(e));
-    } finally {
-      setLoading(false);
     }
   }
   const apply = () => {
@@ -76,6 +87,9 @@ export function StudioRoughCut({ story, bot, project, version, busy, dirty, onSe
         {tr(loading ? "studio.roughAnalyzing" : review ? "studio.rough.again" : "studio.roughAnalyze")}
       </button>
     </div>
+    {rough.job && rough.job.state !== "ready" && <StudioJobProgress job={rough.job} title={tr("studio.rough.jobTitle")}
+      onCancel={loading ? () => void rough.cancel() : undefined}
+      onRetry={loading ? undefined : () => { rough.forget(); void findCuts(strength); }} onDismiss={loading ? undefined : rough.forget} />}
     {review && !review.cuts.length && !manual.length && <p>{tr(words.length ? "studio.roughNoCuts" : "studio.rough.noSpeech")}</p>}
     {!!review?.cuts.length && <>
       <div className="studio-rough-strip" aria-hidden="true">
@@ -122,6 +136,6 @@ export function StudioRoughCut({ story, bot, project, version, busy, dirty, onSe
         </li>)}
       </ol>
     </details>}
-    {error && <ErrorNote>{error}</ErrorNote>}
+    {(error || rough.error) && <ErrorNote>{error || rough.error}</ErrorNote>}
   </section>;
 }
