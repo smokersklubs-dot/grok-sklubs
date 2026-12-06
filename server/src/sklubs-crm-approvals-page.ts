@@ -183,8 +183,11 @@ const scriptHash = createHash("sha256").update(browserScript).digest("base64");
 
 export function crmApprovalsPage(origin: string, deviceAccount: "owner" | "charley" | undefined = undefined) {
   const endpoint = new URL("/api/integrations/sklubot/approvals", origin).href;
+  // Least privilege (CSP3 connect-src, https://www.w3.org/TR/CSP3/#directive-connect-src): the page reaches
+  // Sklubot itself only through the /api/crm/approvals/device bridge, so 'self' is granted only when that bridge is configured.
+  const connect = (deviceAccount ? "'self' " : "") + origin;
   return {
-    csp: "default-src 'none'; script-src 'sha256-" + scriptHash + "'; style-src 'unsafe-inline'; connect-src 'self' " + origin + "; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    csp: "default-src 'none'; script-src 'sha256-" + scriptHash + "'; style-src 'unsafe-inline'; connect-src " + connect + "; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     body: html`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Demandes CRM en attente · Sklubot</title>
 <style>

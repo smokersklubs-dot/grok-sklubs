@@ -261,6 +261,12 @@ test("without a backup model, a failed subscription turn stops as before", async
   assert.ok(rows.some((r) => r.body.kind === "notice" && r.body.text.includes("stream disconnected")));
   assert.ok(!rows.some((r) => r.body.kind === "notice" && r.body.text.includes("modèle de secours")));
   assert.equal(scriptedSeen.length, 0);
+  // « Entraide entre bots » (agent/failures.ts, on by default) hands the failed request to Deep, the teammate on the
+  // DeepSeek provider. That hand-off runs on its own after this turn: wait for it to end here, so its request to the fake
+  // API never lands among the next test's requests (under load it did, and was read as the backup model's request).
+  await until(() => apiSeen.some((s) => s.path === "/chat/completions" && JSON.stringify(s.body.messages).includes("Cx n'a pas pu finir ce travail")), "hand-off to a teammate");
+  const deep = ((await call("GET", "/bots")).json.bots as Bot[]).find((b) => b.name === "Deep")!;
+  await idle(deep.id);
 });
 
 test("with a backup model, the turn carries on there, told what was already done", async () => {
@@ -274,7 +280,8 @@ test("with a backup model, the turn carries on there, told what was already done
   const notice = rows.find((r) => r.body.kind === "notice" && r.body.text.includes("modèle de secours"));
   assert.ok(notice && notice.body.kind === "notice" && notice.body.text.includes("Codex a échoué") && notice.body.text.includes("DeepSeek deepseek-flash"), JSON.stringify(rows.map((r) => r.body)));
   assert.ok(rows.some((r) => r.body.kind === "message" && r.body.role === "assistant" && r.body.text.includes("Hello from DeepSeek")));
-  const sent = JSON.stringify(apiSeen.find((s) => s.path === "/chat/completions")!.body.messages);
+  // Cx2's own request (its system prompt names it), not another bot's that happened to call the same fake API.
+  const sent = JSON.stringify(apiSeen.find((s) => s.path === "/chat/completions" && String(s.body.messages[0]?.content).startsWith("You are Cx2,"))!.body.messages);
   assert.match(sent, /do NOT do any of it again/);
   assert.match(sent, /touch report\.md/);
   assert.match(sent, /Fais le rapport/);

@@ -41,6 +41,8 @@ export function GalleryChatUi({ o }: { o: FixtureOptions }) {
       { botId: bot.id, generation: 1, seq: PARENT + 1, thread: PARENT, rev: 1, createdAt: NOW - 500_000, body: { kind: "message", role: "assistant", text: F(o, "Je commence par les ventes de septembre. Je te montre un premier tableau dans quelques minutes.", "I start with September's sales. I will show you a first table in a few minutes.") } },
     ] as Row[] : [];
     useStore.setState({
+      // Drafts and sends belong to the signed-in account (lib/draftkeep.ts): the gallery is signed in as one person.
+      user: { id: "gallery-user", email: "lea@example.com", name: "Léa", locale: "fr" },
       bots: { [bot.id]: bot }, selectedId: bot.id, view: "chat", detailsOpen: false, boot: "ready",
       threads: { [bot.id]: { generation: 1, rows: [...base, ...extra], loaded: true, loading: false, loadingEarlier: false, hasMore: false, error: null } },
       live: { [bot.id]: view === "parallel" ? { running: true, activity: { kind: "thinking", since: NOW - 30_000 }, awaiting: null, startedAt: NOW - 30_000, queued: 0, thread: PARENT, tasks: [{ thread: 0, running: false, activity: null, awaiting: null, startedAt: null }, { thread: PARENT, running: true, activity: { kind: "browsing", since: NOW - 30_000 }, awaiting: null, startedAt: NOW - 30_000 }] } : { running: false, activity: null, awaiting: null, startedAt: null, queued: 0 } },
