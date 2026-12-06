@@ -163,14 +163,14 @@ test("in the editor, S splits the selected shot, Ctrl+Z / Ctrl+Shift+Z undo and 
   const before = await clock.textContent();
   await page.keyboard.press("ArrowRight"); await page.keyboard.press("ArrowRight"); await page.keyboard.press("ArrowRight");
   await page.waitForFunction(b => document.querySelector(".studio-timeline-clock")?.textContent !== b, before);
-  assert.match(await clock.textContent(), /0:01\.6/);
+  assert.match(await clock.textContent(), /00:00:01:(15|16)/);
   // The delete button removes the selected subtitle; undo brings it back.
   const captions = page.locator('.studio-lane[aria-label="Sous-titres"] [data-seg]');
   assert.equal(await captions.count(), 3);
   await captions.nth(1).click();
-  await page.getByRole("button", { name: "Supprimer" }).first().click();
+  await page.getByRole("button", { name: "Supprimer", exact: true }).first().click();
   await page.waitForFunction(() => document.querySelectorAll('.studio-lane[aria-label="Sous-titres"] [data-seg]').length === 2);
-  await page.getByRole("button", { name: "Annuler" }).first().click();
+  await page.getByRole("button", { name: "Annuler", exact: true }).first().click();
   await page.waitForFunction(() => document.querySelectorAll('.studio-lane[aria-label="Sous-titres"] [data-seg]').length === 3);
   await ctx.close();
   // On a phone, every timeline control is at least 44 px and a tap selects a shot (and opens its settings).

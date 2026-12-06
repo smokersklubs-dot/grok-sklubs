@@ -62,12 +62,17 @@ function ensureMedia() {
   media["uploads/falaise.jpg"] = picture(720, 1080, cliff);
   media["uploads/ville.jpg"] = picture(1280, 853, night);
   media["uploads/appli.jpg"] = "/promo/poster.jpg";
-  // One second of silence stands in for the music.
-  const wav = new Uint8Array(44 + 16000); const v = new DataView(wav.buffer);
-  [..."RIFF"].forEach((ch, i) => v.setUint8(i, ch.charCodeAt(0))); v.setUint32(4, 36 + 16000, true); [..."WAVEfmt "].forEach((ch, i) => v.setUint8(8 + i, ch.charCodeAt(0)));
-  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
-  [..."data"].forEach((ch, i) => v.setUint8(36 + i, ch.charCodeAt(0))); v.setUint32(40, 16000, true);
-  media["uploads/soleil-ete.wav"] = URL.createObjectURL(new Blob([wav], { type: "audio/wav" }));
+  // A soft drum-like pulse stands in for the music (and a murmur for the ambient sound), so the waveforms show.
+  const song = (seconds: number, beat: (t: number) => number) => {
+    const rate = 8000, n = rate * seconds, wav = new Uint8Array(44 + n * 2), v = new DataView(wav.buffer);
+    [..."RIFF"].forEach((ch, i) => v.setUint8(i, ch.charCodeAt(0))); v.setUint32(4, 36 + n * 2, true); [..."WAVEfmt "].forEach((ch, i) => v.setUint8(8 + i, ch.charCodeAt(0)));
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    [..."data"].forEach((ch, i) => v.setUint8(36 + i, ch.charCodeAt(0))); v.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round(beat(i / rate) * 12000), true);
+    return URL.createObjectURL(new Blob([wav], { type: "audio/wav" }));
+  };
+  media["uploads/soleil-ete.wav"] = song(14, t => Math.sin(t * 2 * Math.PI * 110) * Math.exp(-((t % 0.5) * 9)) * (0.55 + 0.45 * Math.sin(t / 2)));
+  media["uploads/vagues.wav"] = song(6, t => Math.sin(t * 2 * Math.PI * 180 + Math.sin(t * 7) * 3) * (0.25 + 0.2 * Math.sin(t * 1.7) ** 2));
 }
 
 export function sampleFilm(lang: "fr" | "en", long: boolean): Story {
@@ -88,7 +93,12 @@ export function sampleFilm(lang: "fr" | "en", long: boolean): Story {
       { start: 3.2, end: 5.4, text: fr ? "Le montage s’est fait tout seul." : "The edit almost made itself." },
       { start: 8.6, end: 10.8, text: fr ? "Et la musique donne le rythme." : "And the music sets the pace." },
     ],
-    clips: [{ id: "logo", kind: "visual", name: "Logo", path: "uploads/appli.jpg", start: 11, inPoint: 0, outPoint: 2, x: 0.5, y: 0.2, scale: 0.35, opacity: 0.9 }],
+    markers: [3, 8],
+    clips: [
+      { id: "logo", kind: "visual", name: "Logo", path: "uploads/appli.jpg", start: 11, inPoint: 0, outPoint: 2, x: 0.5, y: 0.2, scale: 0.35, opacity: 0.9,
+        keys: [{ t: 0, scale: 0.2, opacity: 0 }, { t: 0.8, scale: 0.35, opacity: 0.9 }] },
+      { id: "vagues", kind: "audio", name: fr ? "Vagues" : "Waves", path: "uploads/vagues.wav", start: 0.5, inPoint: 0, outPoint: 5, volume: 0.6 },
+    ],
   };
 }
 
@@ -118,7 +128,7 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
     return () => clearInterval(timer);
   }, [ready, tab]);
   if (!ready) return null;
-  return <div className="gallery-studio">
+  return <div className="gallery-studio" style={{ height: "100dvh", display: "flex", flexDirection: "column" }}>
     <StudioEditor bot="gallery-bot" name="artifact-video-00000000-0000-4000-8000-000000000000" preview="/gallery-studio/" version={1} editable mp4 />
   </div>;
 }
