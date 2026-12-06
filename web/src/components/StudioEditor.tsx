@@ -30,6 +30,7 @@ import { StudioMediaBin, kindOf } from "./StudioMediaBin";
 import { StudioKeyframes } from "./StudioKeyframes";
 import { StudioWordCaptions } from "./StudioWordCaptions";
 import { StudioClipTools } from "./StudioClipTools";
+import { StudioGraphics } from "./StudioGraphics";
 import { checkMontage } from "../lib/studioQuality";
 import "./StudioFeatures.css";
 import { StudioSplitter } from "./StudioSplitter";
@@ -42,8 +43,8 @@ import "./StudioWorkspace.css";
 import "./StudioRoom.css";
 import "./StudioControls.css";
 
-type Tab = "media" | "cuts" | "shot" | "text" | "layers" | "film";
-const tabKey = { media: "studio.panel.media", cuts: "studio.panel.cuts", shot: "studio.panel.shot", text: "studio.panel.text", layers: "studio.panel.layers", film: "studio.panel.film" } as const;
+type Tab = "media" | "cuts" | "shot" | "text" | "layers" | "graphics" | "film";
+const tabKey = { media: "studio.panel.media", cuts: "studio.panel.cuts", shot: "studio.panel.shot", text: "studio.panel.text", layers: "studio.panel.layers", graphics: "studio.panel.graphics", film: "studio.panel.film" } as const;
 const AUDIO = ".mp3,.wav,.m4a,.aac,.ogg,.flac,.opus", PICTURES = ".png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.mov";
 const stored = (key: string, fallback: boolean) => { try { const v = localStorage.getItem(key); return v === null ? fallback : v === "1"; } catch { return fallback; } };
 const keep = (key: string, on: boolean) => { try { localStorage.setItem(key, on ? "1" : "0"); } catch { /* private mode */ } };
@@ -95,6 +96,8 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
   /** Versions this editor saved itself: when the page hands one back, the montage on screen is already it. */
   const ownSaves = useRef(new Set<number>());
   const loaded = useRef(false), unsaved = useRef(false);
+  /** The montage on screen, kept in the undo history when another version (the bot's) replaces it. */
+  const shown = useRef<{ at: string; story: Story } | null>(null);
   const { mode: layout, sizes: layoutSizes, resize, style: sizesStyle } = useStudioLayout(root);
   useEffect(() => {
     // Our own save coming back, or another version arriving while edits are not written yet: keep the montage on
@@ -103,7 +106,9 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
     let active = true;
     const abort = new AbortController();
     loaded.current = false;
-    setError(""); setDirty(false); setBeforeCut(null); setTime(0); setStory(null); setSelection([]); setHistory(emptyHistory()); setSavedVersion(version); setBaseVersion(version);
+    const previous = shown.current?.at === preview ? shown.current.story : null;
+    setError(""); setDirty(false); setBeforeCut(null); setStory(null); setSelection([]); setHistory(emptyHistory()); setSavedVersion(version); setBaseVersion(version);
+    if (!previous) setTime(0);
     fetch(preview + "studio.json", { credentials: "same-origin", signal: abort.signal })
       .then(async (r) => {
         if (!r.ok) throw Error(tr("studio.invalidProject"));
@@ -112,7 +117,11 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
           (s.roughCut !== undefined && !validRoughReview(s.roughCut, duration(s))) ||
           !validStudioMotion(s.motion, duration(s)) || !validStudioMix(s.mix) || !validCaptionStyle(s.captionStyle))
           throw Error(tr("studio.invalidProject"));
-        if (active) { loaded.current = true; setStory(s); }
+        if (!active) return;
+        loaded.current = true; setStory(s);
+        // Another version arrived (the bot edited the montage): « Annuler » brings back the one that was on screen.
+        if (previous && JSON.stringify(previous) !== JSON.stringify(s)) setHistory(record(emptyHistory(), previous));
+        setTime(t => Math.min(duration(s), t));
       })
       .catch((e) => { if (active && e?.name !== "AbortError") setError(e instanceof TypeError ? tr("studio.invalidProject") : errText(e)); });
     return () => { active = false; abort.abort(); };
@@ -120,6 +129,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
   useEffect(() => () => { if (shuttle.current) cancelAnimationFrame(shuttle.current.frame); }, []);
 
   unsaved.current = dirty;
+  if (story) shown.current = { at: preview, story };
   const model = story;
   const total = model ? duration(model) : 0;
   const shot = model ? locate(model, time) : null;
@@ -339,7 +349,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
       commit(next, model); setSelection([]); setBeforeCut(model); previewAt(0);
     }} />;
   const side = layout === "wide", phone = layout === "phone";
-  const tabs: Tab[] = [...(side ? [] : ["media" as const]), ...(rough && !side ? ["cuts" as const] : []), "shot", "text", "layers", "film"];
+  const tabs: Tab[] = [...(side ? [] : ["media" as const]), ...(rough && !side ? ["cuts" as const] : []), "shot", "text", "layers", "graphics", "film"];
   const shownTab: Tab = phone ? sheet ?? "shot" : tabs.includes(tab) ? tab : "shot";
   const pane = <div className="studio-pane" role={phone ? undefined : "tabpanel"} id={"studio-pane-" + shownTab} aria-labelledby={phone ? undefined : "studio-tab-" + shownTab}>
     {shownTab === "media" && bin}
@@ -381,6 +391,8 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
       {current?.kind === "clip" && <StudioKeyframes story={model} id={current.id} time={time} editable={editable && !busy}
         onChange={(next, tag) => update(next, tag)} onSeek={previewAt} />}
     </div>}
+    {shownTab === "graphics" && <StudioGraphics story={model} time={time} editable={editable} busy={busy}
+      clipId={current?.kind === "clip" ? current.id : undefined} onChange={update} onSeek={previewAt} />}
     {shownTab === "film" && <StudioFilmPanel bot={bot} story={model} fr={fr} editable={editable} busy={busy} solo={solo} onSolo={setSolo}
       onChange={next => update(changeFraming(next), "film")} onMusicFile={f => void upload(f, audio => update({ ...model, audio }))}
       player={player} time={time} onSeek={previewAt} />}
@@ -443,6 +455,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
     { id: "music", icon: "music", label: tr("studio.add.music"), run: () => quickAdd("music") },
     { id: "sound", icon: "wave", label: tr("studio.add.sound"), run: () => quickAdd("sound") },
     { id: "captions", icon: "captions", label: tr("studio.phone.captions"), run: open("text") },
+    { id: "graphics", icon: "sparkle", label: tr("studio.panel.graphics"), run: open("graphics") },
     { id: "format", icon: "aspect", label: tr("studio.phone.format"), run: open("film") },
     ...(rough ? [{ id: "cuts", icon: "scissors" as const, label: tr(tabKey.cuts), run: open("cuts") }] : []),
   ] : [

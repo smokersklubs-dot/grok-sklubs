@@ -47,7 +47,7 @@ test("phone: tracks visible under the preview, centre playhead, contextual botto
   await page.locator(".studio-topbar").getByRole("button", { name: "Annuler" }).waitFor();
   // Nothing selected: the bar offers what to add, with big labelled buttons.
   const actions = () => page.locator(".studio-phone-bar [data-action]").evaluateAll(list => list.map(b => b.dataset.action));
-  assert.deepEqual(await actions(), ["media", "text", "music", "sound", "captions", "format"]);
+  assert.deepEqual(await actions(), ["media", "text", "music", "sound", "captions", "graphics", "format"]);
   for (const size of await page.locator(".studio-phone-bar button").evaluateAll(list => list.map(b => b.getBoundingClientRect())))
     assert.ok(size.width >= 44 && size.height >= 44, "touch target at least 44 px");
   // Scrolling the tracks moves the playhead (it stays in the middle): 1.5 s into the first shot.

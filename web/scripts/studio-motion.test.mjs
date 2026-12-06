@@ -8,6 +8,8 @@ import { valueAt } from "../src/lib/studioLayers.ts";
 import { studioCanvasSource } from "../../server/src/studiocanvassource.ts";
 import { motionPresets, buildPreset } from "../../server/src/studiomotionpresets.ts";
 import { studioEffectIds, stylizedTransitions, newEffect } from "../../server/src/studioeffects.ts";
+import { readFileSync } from "node:fs";
+import { motionPresets as catalogue, presetCategories, gridPlaces } from "../../server/src/studiomotionpresets.ts";
 import { mustRun } from "./require-env.mjs";
 
 let chromium = null;
@@ -38,6 +40,18 @@ test("every preset and effect is accepted by the editor's checker", () => {
   assert.ok(validStory({ ...film, effects: studioEffectIds.slice(0, 6).map((id, i) => newEffect(id, i + 1)) }));
   assert.ok(!validStory({ ...film, effects: [{ id: "smoke", amount: 1, seed: 1 }] }));
   assert.ok(validStory({ ...film, scenes: [shot({}), ...stylizedTransitions.map(transition => shot({ transition }))] }));
+});
+
+test("the Graphismes panel has a name for every template, input, family, place and effect in all seven languages", () => {
+  const keys = [
+    ...catalogue.map(p => "studio.gfx.preset." + p.id), ...catalogue.flatMap(p => Object.keys(p.inputs).map(k => "studio.gfx.input." + k)),
+    ...presetCategories.map(c => "studio.gfx.category." + c), ...gridPlaces.map(p => "studio.gfx.place." + p),
+    ...studioEffectIds.map(id => "studio.gfx.effect." + id), ...stylizedTransitions.map(id => "studio.preset.transition." + id),
+  ];
+  for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh"]) {
+    const text = readFileSync(new URL(`../src/i18n/${lang}.ts`, import.meta.url), "utf8");
+    for (const key of new Set(keys)) assert.ok(text.includes(`"${key}":`), lang + " " + key);
+  }
 });
 
 test("in Chromium, layers, presets, effects and stylised transitions draw the same frame for the same instant", { skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed") }, async () => {
@@ -108,4 +122,47 @@ test("in Chromium, layers, presets, effects and stylised transitions draw the sa
     }
     assert.ok(result.emptySame, "a project without the new fields draws exactly as before");
   } finally { await browser.close(); }
+});
+
+// The « Graphismes » panel in the real editor (dev gallery): a tap adds a template at the playhead, its text rebuilds
+// it, « Séparer en calques » keeps the layers, a film look is added, Ctrl+Z goes back, and every step is autosaved.
+test("in the editor, the Graphismes panel adds, edits and breaks apart a template, adds a look, and undo goes back", {
+  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed"), timeout: 120_000,
+}, async (t) => {
+  const { createServer } = await import("vite");
+  const { dirname, join } = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const server = await createServer({ root: join(dirname(fileURLToPath(import.meta.url)), ".."), logLevel: "error", server: { port: 0, strictPort: false } });
+  await server.listen();
+  const browser = await chromium.launch({ executablePath: process.env.SKLUBOT_CHROMIUM_EXECUTABLE });
+  t.after(async () => { await browser.close(); await server.close(); });
+  const base = server.resolvedUrls?.local?.[0] ?? `http://localhost:${server.config.server.port}/`;
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  await page.goto(`${base}?dev=gallery&embed=1&section=studio&lang=fr&tab=graphics`);
+  await page.locator(".studio-gfx-grid").waitFor({ timeout: 30_000 });
+  const lastStory = async () => {
+    await page.waitForFunction(() => document.querySelector(".studio-save-state")?.classList.contains("is-saved"));
+    return (await page.evaluate(() => window.__studioSaves)).at(-1)?.story;
+  };
+  await page.getByRole("radio", { name: "Bandeaux" }).click();
+  await page.getByRole("button", { name: "Ajouter « Bandeau carte » au film" }).click();
+  await page.getByRole("textbox", { name: "Nom" }).fill("Alex");
+  await page.waitForFunction(() => window.__studioSaves.at(-1)?.story.layers?.[0]?.preset?.values.name === "Alex", null, { timeout: 15_000 });
+  let story = await lastStory();
+  assert.equal(story.layers[0].preset.id, "lower-card");
+  assert.ok(story.layers.some(l => l.parent === story.layers[0].id && l.text === "Alex"), "the template is rebuilt with the new name");
+  await page.getByRole("button", { name: "Séparer en calques" }).click();
+  await page.waitForFunction(() => { const l = window.__studioSaves.at(-1)?.story.layers; return l?.length && !l[0].preset; }, null, { timeout: 15_000 });
+  const effects = page.locator(".studio-gfx-effects").last();
+  await effects.getByRole("button", { name: "Ajouter un effet" }).click();
+  await effects.getByRole("button", { name: "Noir et blanc" }).click();
+  await page.waitForFunction(() => window.__studioSaves.at(-1)?.story.effects?.[0]?.id === "mono", null, { timeout: 15_000 });
+  await page.locator(".studio-gfx").click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press("Control+z");
+  await page.waitForFunction(() => { const s = window.__studioSaves.at(-1)?.story; return s && !s.effects; }, null, { timeout: 15_000 });
+  story = await lastStory();
+  assert.ok(story.layers.length > 1 && !story.layers[0].preset, "undo removed the look only");
+  assert.deepEqual(errors, []);
 });

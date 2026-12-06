@@ -1,13 +1,16 @@
 /**
  * Dev gallery: the video editor (StudioEditor) on a sample 9:16 film using every premium preset, with pictures drawn
  * here (no bot files, no server). `section=studio`, with `long=1` (long titles), `lang=en`, `theme=dark`,
- * `tab=shot|text|layers|film` (inspector tab). Development only.
+ * `tab=shot|text|layers|graphics|film` (inspector tab), `motion=1` (animated templates and looks on the film). Development only.
  */
 import { wordsFromCaptions } from "../../../server/src/studiowords";
 import { useEffect, useState } from "react";
 import { setMediaSource, type Story } from "../lib/studioStory";
 import { StudioEditor } from "../components/StudioEditor";
 import type { FixtureOptions } from "./fixtures";
+import { buildPreset } from "../../../server/src/studiomotionpresets";
+import { newEffect } from "../../../server/src/studioeffects";
+import { safeAreaOf } from "../../../server/src/studioplatforms";
 
 type Paint = (c: CanvasRenderingContext2D, w: number, h: number) => void;
 function picture(w: number, h: number, paint: Paint) {
@@ -76,6 +79,15 @@ function ensureMedia() {
   media["uploads/vagues.wav"] = song(6, t => Math.sin(t * 2 * Math.PI * 180 + Math.sin(t * 7) * 3) * (0.25 + 0.2 * Math.sin(t * 1.7) ** 2));
 }
 
+/** The sample film with two animated templates, brand colours and a look (phase 2 of the studio). */
+export function motionFilm(film: Story, lang: "fr" | "en"): Story {
+  const safe = safeAreaOf(film.platform);
+  const title = buildPreset({ id: "title-pop", start: 0.3, values: { title: lang === "fr" ? "Été 2026" : "Summer 2026" } }, "g1", safe);
+  const lower = buildPreset({ id: "lower-card", start: 5.6, values: { name: "Camille", role: lang === "fr" ? "Voyageuse" : "Traveller" } }, "g2", safe);
+  const layers = [title, lower].flatMap(b => "error" in b ? [] : b.layers);
+  return { ...film, layers, brand: { colors: ["#e8473c", "#ffd23f", "#ffffff"] }, effects: [newEffect("grain", 11), newEffect("vignette", 12)] };
+}
+
 export function sampleFilm(lang: "fr" | "en", long: boolean): Story {
   const film = baseFilm(lang, long);
   // Word-by-word captions from the subtitles, one word marked as important, made for TikTok, music lowered under speech.
@@ -114,11 +126,13 @@ function baseFilm(lang: "fr" | "en", long: boolean): Story {
 export function GalleryStudio({ o }: { o: FixtureOptions }) {
   const [ready, setReady] = useState(false);
   const [tab] = useState(() => new URLSearchParams(location.search).get("tab")); // read before the gallery rewrites the address
+  const [motion] = useState(() => new URLSearchParams(location.search).get("motion") === "1");
   useEffect(() => {
     ensureMedia();
     setMediaSource((_bot, file) => media[file] ?? "");
     const real = window.fetch;
-    const film = sampleFilm(o.lang === "en" ? "en" : "fr", o.long);
+    const plain = sampleFilm(o.lang === "en" ? "en" : "fr", o.long);
+    const film = motion ? motionFilm(plain, o.lang === "en" ? "en" : "fr") : plain;
     // The editor autosaves: the gallery answers like the server (a new version each time) and keeps what was sent,
     // so web/scripts/studio-phone.test.mjs can check the drafts.
     let version = 1;
@@ -136,7 +150,7 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
     };
     setReady(true);
     return () => { window.fetch = real; setMediaSource(null); };
-  }, [o.lang, o.long]);
+  }, [o.lang, o.long, motion]);
   useEffect(() => {
     if (!ready || !tab) return;
     // Optional inspector tab from the address, for screenshots: wait for the editor, then open it.

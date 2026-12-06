@@ -84,10 +84,10 @@ const titles: MotionPreset[] = [
       shape(b, { shape: "rect", y: 0.56, w: 0.2, h: 0.012, fill: s(b, "accent"), radius: 0.5 }, inOut("w", 0, 0.2, 0, b, 0.2, "back")),
     ] },
   { id: "title-pop", category: "titles", enter: 0.55, exit: 0.4, length: 3, place: "mc", extent: [0.42, 0.12],
-    inputs: { title: txt("Grosse annonce", 50), accent: col("@2"), ink: col("@3") },
+    inputs: { title: txt("Grosse annonce", 50), accent: col("@2"), ink: col("#141414") },
     build: b => [
       shape(b, { shape: "rect", y: 0.5, w: 0.86, h: 0.14, fill: s(b, "accent"), radius: 0.25, rotation: -2 }, inOut("scale", 0, 1, 0, b, 0, "back")),
-      text(b, s(b, "title"), { y: 0.5, w: 0.78, h: 0.12, size: 0.075, weight: 900, color: "#141414", upper: true }, inOut("scale", 0.6, 1, 0.8, b, 0.08, "spring").concat(fade(b, 0.08))),
+      text(b, s(b, "title"), { y: 0.5, w: 0.78, h: 0.12, size: 0.075, weight: 900, color: s(b, "ink"), upper: true }, inOut("scale", 0.6, 1, 0.8, b, 0.08, "spring").concat(fade(b, 0.08))),
     ] },
   { id: "title-type", category: "titles", enter: 1.1, exit: 0.35, length: 3.5, place: "mc", extent: [0.42, 0.1],
     inputs: { title: txt("Ce que personne ne dit", 60), ink: col("@3"), accent: col("@2") },
