@@ -159,9 +159,13 @@ services:
       # Places des espaces d'équipe (par défaut, et maximum qu'un propriétaire peut choisir).
       WORKSPACE_SEATS: "${SKLUBOT_WORKSPACE_SEATS:-10}"
       WORKSPACE_MAX_SEATS: "${SKLUBOT_WORKSPACE_MAX_SEATS:-50}"
+      # Connecteur CRM (facultatif) : fichier JSON privé lu dans le volume sklubot_crm ci-dessous, qui survit aux
+      # redéploiements et reste hors des sauvegardes de /data. Vide = connecteur éteint. Voir deploy/crm-approvals.md.
+      SKLUBOT_CRM_CONFIG_FILE: "${SKLUBOT_CRM_CONFIG_FILE:-}"
     volumes:
       - sklubot_data:/data
       - freellmapi_socket:/run/freellmapi:ro
+      - sklubot_crm:/run/sklubot-crm:ro
     read_only: true
     tmpfs:
       - /tmp
@@ -390,6 +394,8 @@ volumes:
   freellmapi_socket:
   sklubot_data:
     name: sklubot_data
+  sklubot_crm:
+    name: sklubot_crm
   caddy_data:
   caddy_config:
   whisper_models:
