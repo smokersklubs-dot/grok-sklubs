@@ -1,0 +1,120 @@
+{
+  "sourceCommit": "9cd431f3caa761e3c2ac502d2e96b27e53ad480e",
+  "workflowRun": 47860136149,
+  "job": 146771686762,
+  "artifact": 16078780590,
+  "artifactName": "qualification-evidence",
+  "artifactSha256": "ee0e7c101c94a3300d1c820849cf4021f79654213daccd5636d85d2bc7f98dc7",
+  "capturedAt": "2026-12-07T15:58:30Z",
+  "qualificationResult": "success",
+  "modelResponses": "scripted",
+  "apiResponses": "fixtures",
+  "screenshotsUnmodified": true,
+  "files": [
+    {
+      "file": "chat-mobile-390-dark.png",
+      "sha256": "55622ea15855d5216cd744b5733417d448fe64706db4f1448db018de37527523",
+      "bytes": 34179,
+      "imageWidth": 390,
+      "imageHeight": 900
+    },
+    {
+      "file": "chat-mobile-390-light.png",
+      "sha256": "69e21d693057022c1577f89d1395450c630f688960798bd72d0ae9b424445f33",
+      "bytes": 33920,
+      "imageWidth": 390,
+      "imageHeight": 900
+    },
+    {
+      "file": "chat-parallel-draft-1440-dark.png",
+      "sha256": "30a865dfb5f0423ec3dddd164a085e36ae59ed5f9d4d28ea0a313925adcc0854",
+      "bytes": 129504,
+      "imageWidth": 1440,
+      "imageHeight": 900
+    },
+    {
+      "file": "chat-parallel-draft-1440-light.png",
+      "sha256": "182a8b92e6f45484842e22708aaaec096540b609ff1cec7e93a09907f670cde8",
+      "bytes": 130396,
+      "imageWidth": 1440,
+      "imageHeight": 900
+    },
+    {
+      "file": "settings-email-2fa-error-1440-dark.png",
+      "sha256": "5bf6d604095128eccd548e859c3cab89f95480ada2dda2791ab3c13be50543ab",
+      "bytes": 40475,
+      "imageWidth": 1440,
+      "imageHeight": 900
+    },
+    {
+      "file": "settings-email-2fa-error-1440-light.png",
+      "sha256": "c49030648634991dfcef3d2318314ff0aa09743cd1b8421018e0cbd360445958",
+      "bytes": 40540,
+      "imageWidth": 1440,
+      "imageHeight": 900
+    },
+    {
+      "file": "settings-email-2fa-error-390-dark.png",
+      "sha256": "943e5c874bd722f9d728ca42eb2558ff9cc0f966cda63a08533863aa41d931c5",
+      "bytes": 37852,
+      "imageWidth": 390,
+      "imageHeight": 900
+    },
+    {
+      "file": "settings-email-2fa-error-390-light.png",
+      "sha256": "5bd353c8d9ab7e1e4b226923f0f817e858277099b932f35bcfab32461aa22dcf",
+      "bytes": 37891,
+      "imageWidth": 390,
+      "imageHeight": 900
+    },
+    {
+      "file": "settings-email-load-error-1440-dark.png",
+      "sha256": "4c2cbe6f07c40ada48a0a28b0173e24b577bd27b9d6c0a770fa2b7bc287dbdde",
+      "bytes": 16086,
+      "imageWidth": 1440,
+      "imageHeight": 900
+    },
+    {
+      "file": "settings-email-load-error-1440-light.png",
+      "sha256": "ac0a9636b4197da66b753744b91b6466b980f66711b35c6a377c55619ee7057d",
+      "bytes": 16005,
+      "imageWidth": 1440,
+      "imageHeight": 900
+    },
+    {
+      "file": "settings-email-load-error-390-dark.png",
+      "sha256": "7bd78d37806bcada0221126c3e2a1578a16a9fdb4a2c0e382198c637f25c7bda",
+      "bytes": 12919,
+      "imageWidth": 390,
+      "imageHeight": 900
+    },
+    {
+      "file": "settings-email-load-error-390-light.png",
+      "sha256": "c9583b1fd0f9ea88f36f1f4f48b345ede9c4b45b8d891b1d8e2f43452b5a79ca",
+      "bytes": 12846,
+      "imageWidth": 390,
+      "imageHeight": 900
+    },
+    {
+      "file": "settings-forgot-390-light.png",
+      "sha256": "ddec7763cd0ea30eb7720532b6f068e1fb3a92c225a86b944c151afefe1da52c",
+      "bytes": 27302,
+      "imageWidth": 390,
+      "imageHeight": 934
+    },
+    {
+      "file": "settings-reset-390-light.png",
+      "sha256": "786024dd2a09f00520c5b7c2f46134ee2e03da52da37640725df87ee6d89119c",
+      "bytes": 43576,
+      "imageWidth": 390,
+      "imageHeight": 934
+    },
+    {
+      "file": "settings-smtp-390-light.png",
+      "sha256": "a982ef1ee435315ee615416b3222105b59723917faa88f0dafb2d3e7ab7325f9",
+      "bytes": 120074,
+      "imageWidth": 390,
+      "imageHeight": 1450
+    }
+  ]
+}

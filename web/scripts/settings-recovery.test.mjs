@@ -181,7 +181,8 @@ test("settings forms retain their errors, recover, and keep asynchronous control
       if (path === "/api/auth/password/reset/check") return route.fulfill({ json: { valid: true } });
       return route.fulfill({ status: 404, json: {} });
     });
-    for (const view of ["smtp", "forgot", "reset"]) {
+    for (const width of [360, 390]) for (const view of ["smtp", "forgot", "reset"]) {
+      await page.setViewportSize({ width, height: 900 });
       failed = true;
       await open(page, view);
       await page.getByRole("alert").filter({ hasText: "Service momentanément indisponible." }).waitFor();
@@ -194,13 +195,15 @@ test("settings forms retain their errors, recover, and keep asynchronous control
         await page.getByLabel("Serveur SMTP", { exact: true }).fill("smtp.example.invalid");
         await page.getByLabel("Port", { exact: true }).fill("99999");
         assert.equal(await page.getByRole("button", { name: "Enregistrer", exact: true }).isDisabled(), true);
+        const relayButton = page.getByRole("button", { name: "Reprendre les réglages du relais des bots (onglet E-mail)", exact: true });
+        assert.equal(await relayButton.evaluate((element) => element.scrollWidth <= element.clientWidth + 1 && element.scrollHeight <= element.clientHeight + 1), true, "the relay button label must remain fully visible");
       } else if (view === "forgot") {
         await page.getByRole("alert").waitFor({ state: "hidden" });
         assert.equal(await page.getByRole("button", { name: "Envoyer le lien", exact: true }).isEnabled(), true);
       } else {
         await page.getByLabel("Nouveau mot de passe", { exact: true }).waitFor();
       }
-      await photo(page, `settings-${view}-390-light.png`);
+      await photo(page, `settings-${view}-${width}-light.png`);
       await fits(page);
     }
     assert.deepEqual(errors, []);

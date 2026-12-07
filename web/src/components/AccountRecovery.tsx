@@ -416,7 +416,7 @@ export function ServerMailSettings() {
 
         {!fromEnv && !view.configured && (
           <div className="row-end">
-            <button type="button" className="btn btn-small" disabled={busy} onClick={async () => {
+            <button type="button" className="btn btn-small smtp-from-relay" disabled={busy} onClick={async () => {
               setBusy(true); setError(null);
               try { fill(await api<SmtpView>("POST", "/settings/smtp/from-relay")); setNote(t("smtp.fromRelayDone")); } catch (err) { setError(errText(err)); }
               setBusy(false);

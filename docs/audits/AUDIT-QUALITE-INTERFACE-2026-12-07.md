@@ -39,6 +39,7 @@ Sources : [actions de conversation](../../server/src/convshareroutes.ts), [confo
 | La préparation de la double authentification pouvait créer deux secrets sous React StrictMode. | Le composant partage une seule demande de préparation et ignore les réponses après son démontage. |
 | Activer ou désactiver la double authentification laissait le formulaire e-mail avec l'ancien statut. | Le champ de code et son caractère obligatoire sont immédiatement actualisés, sans perdre la saisie. |
 | Le rejeu des effets sous React StrictMode révoquait le lien de téléchargement des codes de secours. | Chaque montage de l'effet crée son propre lien et nettoie ce lien ; le test contrôle le téléchargement et le contenu du fichier. |
+| Le long bouton de reprise des réglages SMTP ne pouvait pas revenir à la ligne sur un écran étroit. | Il s'adapte à la largeur disponible et à son texte ; la régression SMTP/récupération couvre 360 et 390 px sans masquer les débordements. |
 
 Sources : [interface du compte](../../web/src/components/AccountRecovery.tsx), [double authentification](../../web/src/components/TwoFactor.tsx), [réglages](../../web/src/components/AppSettings.tsx), [route e-mail](../../server/src/accountmail.ts), [test serveur du compte](../../server/test/account-mail.test.ts).
 
@@ -93,6 +94,8 @@ Sources : [navigation](../../web/src/components/Sidebar.tsx), [état de navigati
 - [Contrôles communs](../../web/scripts/ui-controls.test.mjs) : copie refusée, confirmation échouée puis réussie, champs cachés, clavier et retour de focus.
 
 Les captures de ces tests montrent des composants réels avec des données de test. Elles ne constituent pas une preuve d'exécution de l'application de production avec un modèle réel.
+
+Les [quinze captures originales du job réussi](runs/2026-12-07/ui/README.md) sont conservées avec leur provenance et leurs empreintes. Au commit `9cd431f`, ce job a réussi ses 25 tests, sans échec, annulation ni test ignoré. Les captures ont été examinées visuellement ; les états montrés à 390 et 1440 px restent lisibles. Le résultat du correctif et de la régression supplémentaires à 360 px est suivi dans la CI de leur propre commit et dans la PR ; cette archive ne remplace pas leur validation.
 
 ### Affichage et accessibilité
 
