@@ -5,7 +5,7 @@ async function open(page){
  await page.goto(path,{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>!!window.__galleryStore&&!!document.querySelector('.bot-pill'),null,{timeout:45000});
 }
-async function toggle(page){await page.locator('.bot-pill').click();await page.getByRole('menuitem',{name:'Afficher le compagnon 3D'}).click();}
+async function toggle(page){await page.locator('.bot-pill').click();await page.getByRole('menuitem',{name:'Afficher le compagnon'}).click();}
 const canvasState=(page,state)=>expect(page.locator('.companion-canvas')).toHaveAttribute('data-companion-state',state,{timeout:20000});
 async function activity(page,kind){await page.evaluate(kind=>{
  const s=window.__galleryStore.getState(),id=s.selectedId;
