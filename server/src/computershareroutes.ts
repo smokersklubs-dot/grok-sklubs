@@ -12,7 +12,7 @@ import { approvals, audit, bots, type UserRecord } from "./store.js";
  *
  *  GET    /bots/:id/computer   « Ordinateur de ce bot »: the choice (null = « Celui qui est connecté ») and the linked devices
  *  PUT    /bots/:id/computer   { deviceId: string | null }
- *  GET    /relay/all-bots      { on }: may every bot take control without a new card (Settings → Computers)
+ *  GET    /relay/all-bots      { on }: may every bot take control without a new card (Settings → My linked devices)
  *  DELETE /relay/all-bots      « Retirer »: each bot is asked again (its own "Always" still counts)
  *
  * The yes itself comes through POST /approvals/:approvalId { decision: "allbots" } (routes.ts) → decideForAllBots.

@@ -20,7 +20,7 @@ import { botEmail } from "../botmail.js";
 import { compactIfNeeded } from "./memory.js";
 import { turnEnded, turnStarted } from "../snapshots.js";
 import { EngineTimeout, engineOf, engineTurnOf, isEngineRef, isEngineTimeout, runEngineTurn, type EngineOutcome } from "./engine.js";
-import { buildSystemPrompt } from "./prompt.js"; import { checkHelperReport } from "./helperformat.js"; import { noteRoomTurn } from "../roomusage.js"; import { maybeProposeSkill } from "./skillpass.js"; import { stampLine } from "./turnstamp.js"; import { takeRoutineFailure } from "./routineframe.js"; import { noteToolForReceipt, postReceipt } from "./receipt.js"; import { nativeRoute } from "../nativesearch.js"; import { compactAtTokens } from "./compactlines.js"; import { capParts, overTimeBudget, shrinkImages } from "./turnbudget.js"; import { appEnvelope, coerceForApp } from "./appenvelope.js"; import { helperFinished } from "./askrules.js";
+import { buildSystemPrompt } from "./prompt.js"; import { checkHelperReport } from "./helperformat.js"; import { noteRoomTurn } from "../roomusage.js"; import { maybeProposeSkill } from "./skillpass.js"; import { stampLine } from "./turnstamp.js"; import { reportLanguageFor, takeRoutineFailure } from "./routineframe.js"; import { noteToolForReceipt, postReceipt } from "./receipt.js"; import { nativeRoute } from "../nativesearch.js"; import { compactAtTokens } from "./compactlines.js"; import { capParts, overTimeBudget, shrinkImages } from "./turnbudget.js"; import { appEnvelope, coerceForApp } from "./appenvelope.js"; import { helperFinished } from "./askrules.js";
 import { hostOf, hostsIn, userLinkHint } from "./links.js"; export { hostOf, hostsIn }; import { drainSteering, recoverNotes, steer } from "./steering.js"; import { isCancelledJob, reportedStop } from "./stopcommand.js"; import { endAuto, ensureUnattended, markAtLimit, takeAuto, wasAtLimit } from "./autocontinue.js"; import { maybeEndCheck } from "./endcheck.js"; import { maybeChecklist } from "./routinechecklist.js"; import { holdForBurst } from "./chatburst.js"; import { draftField } from "./draftedit.js"; import { branchContext } from "./editmessage.js"; import { linkNudge, noteOpened } from "./linknudge.js";
 import { deliverCounted as deliverBotMessage, settleAsk, type AskRoute } from "./team.js"; // L53: a helper's report counts against the bot-to-bot breaker
 import { noteDiskTrouble } from "../disk.js";
@@ -618,7 +618,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
         turn.tainted = true;
         if (trigger.kind === "user") for (const h of hostsIn(trigger.text)) turn.hosts.add(h);
         const extra = await drainSteering(bot, turn);
-        const words = `${stampLine(user.id)}\n${triggerMessage(trigger)}`; // L92 (turnstamp.ts)
+        const words = `${stampLine(user.id)}\n${triggerMessage(trigger, reportLanguageFor(trigger.kind, bot, user.locale))}`; // L92 (turnstamp.ts)
         const note = handedBack.delete(botId) ? "[The user took control of your computer since your last turn and has handed it back. Look at the screen before relying on what you saw earlier.]\n" : "";
         const heard = turnNotes(feedbackNote(bot, thread), bot, thread, trigger); // L63 stop recap, L79 plan mode (turnnotes.ts)
         // A subscription tool keeps one session of its own: a thread reply carries the message it hangs on every time.
@@ -686,7 +686,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       const extra = await drainSteering(bot, turn);
       // The time travels with each message instead of sitting in the system prompt, so that prompt stays identical and cached.
       const ruleNote = scoped.length ? `[Rules ${user.name} set for this routine (their own words — follow them; a rule that says to ask first wins):\n${scoped.map((r) => `- ${r.text}`).join("\n")}]\n` : "";
-      const stamped = `${stampLine(user.id)}\n${ruleNote}${goalLine}${triggerMessage(trigger)}`;
+      const stamped = `${stampLine(user.id)}\n${ruleNote}${goalLine}${triggerMessage(trigger, reportLanguageFor(trigger.kind, bot, user.locale))}`;
       const first = trigger.kind === "user" ? await userBlocks(botId, stamped, trigger.attachments) : [text(stamped)];
       const linkNote = userLinkHint(turn, trigger);
       if (linkNote) first.push(text(linkNote));

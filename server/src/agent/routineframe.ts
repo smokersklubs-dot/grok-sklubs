@@ -12,6 +12,10 @@
  */
 import type { BuiltinTool } from "./tools.js";
 import { LaneMap } from "./lanemap.js";
+import { conversationLanguageOf } from "./nodguidance.js";
+import { noteOwnReason } from "./stopreason.js";
+import { languageName } from "../clientshared/locales.js";
+import type { BotRecord } from "../store.js";
 
 export const ROUTINE_FRAME = [
   "Nobody is watching this run: never stop to ask a question. If you need the user, write the question in your report and finish everything else you can.",
@@ -19,10 +23,25 @@ export const ROUTINE_FRAME = [
   "End with a short report and, when there is any, a line \"Not confirmed:\" with what you could not check.",
   "If there is nothing new and nothing for the user, call stay_quiet: nothing is posted. A report that only says nothing changed since the last check counts as nothing new: do not write it, call stay_quiet.",
   "If the routine cannot be carried out, call routine_fail with the reason: the run then counts as failed, not done.",
+  // R1: a tool listed only by name (tool_search's catalog) is loaded first, never looked for as a file on the computer.
+  "A tool listed only by name must be loaded with tool_search first; never search the computer's files for a tool.",
 ].join(" ");
 
-/** The opening of a routine run's first message (turn-request.ts). */
-export const routineOpening = (name: string) => `[Your routine "${name}" is running now. ${ROUTINE_FRAME} Carry it out:]`;
+/**
+ * The opening of a routine run's first message (turn-request.ts). R3: it ends with the language of the report — the
+ * conversation's language (the user's latest clear message), else the account language — so a routine does not answer
+ * in English because its instruction or the frame is in English.
+ */
+export const routineOpening = (name: string, language?: string) =>
+  `[Your routine "${name}" is running now. ${ROUTINE_FRAME} Carry it out:]${language ? ` Write your report in ${language}.` : ""}`;
+
+/** The language a routine's report is written in (English name, for the model): the conversation's, else the account's. */
+export const routineLanguage = (bot: Pick<BotRecord, "id" | "generation">, accountLocale: string): string =>
+  languageName(conversationLanguageOf(bot) ?? accountLocale);
+
+/** For triggerMessage's call sites (loop.ts): the report language of a routine trigger, nothing for any other trigger. */
+export const reportLanguageFor = (kind: string, bot: Pick<BotRecord, "id" | "generation">, accountLocale: string): string | undefined =>
+  (kind === "routine" ? routineLanguage(bot, accountLocale) : undefined);
 
 /** Phrases of a report that says nothing changed (fr, en, de, es, it, pt, zh). */
 const NO_CHANGE = /(aucun changement|pas de changement|aucune modification|rien de neuf|rien de nouveau|rien à signaler|rien a signaler|inchangée?s?(?!\p{L})|rien d'autres? à faire|no changes?(?!\p{L})|nothing new|nothing to report|nothing (?:else )?to do|unchanged|no news|keine (?:änderung|veränderung|neuigkeiten)|nichts neues|unverändert|sin cambios|ningún cambio|nada nuevo|nada que (?:informar|reportar)|nessun cambiamento|nessuna modifica|niente di nuovo|nulla di nuovo|invariat[oaie]|nulla da segnalare|sem (?:alterações|mudanças|novidades)|nenhuma (?:alteração|mudança)|nada de novo|nada a relatar|没有变化|无变化|暂无变化|没有新|无新)/u;
@@ -62,7 +81,7 @@ export const routineFrameTools: BuiltinTool[] = [{
     if (c.origin !== "routine") return { content: "routine_fail is only for a routine run. Say plainly what went wrong instead.", isError: true };
     const reason = String(a.reason ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
     if (!reason) return { content: "Give the reason.", isError: true };
-    failures.set(c.bot.id, reason);
+    failures.set(c.bot.id, reason); noteOwnReason(reason); // shown as the bot wrote it (stopreason.ts)
     return { content: "Noted: this run will be recorded as failed with that reason. Finish with a short report of what was done and what was not.", summary: reason.slice(0, 80) };
   },
 }];

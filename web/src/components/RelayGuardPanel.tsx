@@ -7,7 +7,7 @@ import "./RelayGuardPanel.css";
 import "./Comfort.css";
 
 /**
- * « Règles de sécurité » of one linked computer (Settings → Computers), server relayguardroutes.ts: the apps always
+ * « Règles de sécurité » of one linked computer (Settings → My linked devices), server relayguardroutes.ts: the apps always
  * refused and the protected shortcuts (read-only, so the owner knows), the owner's keep-out list of apps and folders,
  * and the switch that allows terminals and commands (off by default, with a warning). Saved rules are sent to the
  * computer at once; the server refuses first, the computer again (backlog L19 / L32).

@@ -8,7 +8,7 @@ import { audit, bots, clip, rows, users } from "./store.js";
  * (companion/src/main/capabilities/adb.js, rules in companion/src/main/phone-usb.js). Here:
  *  - which phones each computer sees (`android.devices`, asked by Sklubot itself: bot "sklubot", never a bot's id);
  *  - who uses which phone, from the Relais' own events (`phone.started` / `phone.ended`), for « utilisé par … »;
- *  - « Arrêter » in Settings → Computers: `android.release` by Sklubot (the Relais forgets every yes for that phone)
+ *  - « Arrêter » in Settings → My linked devices: `android.release` by Sklubot (the Relais forgets every yes for that phone)
  *    and the bot is held back 10 minutes (it may not take the phone again on its own).
  * Only devices of the caller's own account: every entry point checks `devices.owned` / `liveDevice(userId, …)`.
  */
@@ -66,7 +66,7 @@ export async function listPhones(userId: string, deviceId: string, opts: { fresh
   return listing;
 }
 
-/** The view for Settings → Computers (also the phones in use, by whom). */
+/** The view for Settings → My linked devices (also the phones in use, by whom). */
 export function phonesView(deviceId: string, listing: PhoneListing) {
   const using = uses.get(deviceId) ?? new Map<string, PhoneUse>();
   return { adb: listing.adb, devices: listing.devices.map((d) => ({ ...d, inUse: using.get(d.serial) ? { botId: using.get(d.serial)!.botId, botName: using.get(d.serial)!.botName, since: using.get(d.serial)!.since } : null })), checkedAt: listing.at };

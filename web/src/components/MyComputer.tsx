@@ -15,7 +15,7 @@ import { RelayGuardPanel } from "./RelayGuardPanel"; import { AndroidUsbPanel } 
 
 /**
  * The user's own computers, linked with the Sklubot Relais app (docs/RELAIS-PROTOCOLE.md): their state, the live
- * view while a bot controls one, a Stop button, and the pairing screen in Settings → Computers.
+ * view while a bot controls one, a Stop button, and the pairing screen in Settings → My linked devices.
  */
 
 type ViewState = "connecting" | "idle" | "starting" | "live" | "stopped" | "offline";

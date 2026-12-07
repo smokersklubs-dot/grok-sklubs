@@ -1,7 +1,7 @@
 import { createContext, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { browserShowsHeic, isHeicFile } from "../lib/attachplus";
 import { QueuedNotes } from "./QueuedNotes";
-import { RelayEventRow } from "./RelayEventRow";
+import { RelayEventRow } from "./RelayEventRow"; import { ownWordsOf } from "../../../server/src/clientshared/newworkwords";
 import { api, enc, errText } from "../api";
 import { t, tn, useT, type Key } from "../i18n";
 import { useStore, type AppSection, type Thread } from "../store";
@@ -407,7 +407,7 @@ function MessageGroup({ item }: { item: Extract<Item, { t: "msgs" }> }) {
             {b.attachments && b.attachments.length > 0 && <Attachments botId={row.botId} files={b.attachments} />}
             {b.deleted ? <p className="msg-deleted muted small">{t("c7.msg.deleted")}</p> : (b.text.trim() || b.streaming) && (
               <div className={`bubble ${b.streaming ? "is-streaming" : ""}`}>
-                {item.mine ? <p className="plain">{b.text}</p> : <Markdown text={b.streaming ? stableMarkdown(b.text) : b.text} />}
+                {item.mine ? <p className="plain">{ownWordsOf(b.text)}</p> : <Markdown text={b.streaming ? stableMarkdown(b.text) : b.text} />}
                 {b.streaming && <span className="stream-dots" aria-label={t("msg.stillWriting")}><i /><i /><i /></span>}
               </div>
             )}

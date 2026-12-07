@@ -1,4 +1,4 @@
-import { body, fail, HttpError } from "./routeinput.js"; import { isLocale } from "./clientshared/locales.js"; import type { Locale } from "./shared.js";
+import { body, fail, HttpError } from "./routeinput.js"; import { knownErrorResponse, refusalText, serverErrorText } from "./apierrors.js"; import { GEM_HUNT, gemHuntCreatedText, gemHuntPrompt } from "./gemhunt.js"; import { isGemHuntPrompt } from "./clientshared/gemhunt.js"; import { effectiveDefaultLabel, labelModels } from "./modellabels.js"; import { ComputerDiskFullError } from "./computerguard.js"; import { isLocale } from "./clientshared/locales.js"; import type { Locale } from "./shared.js";
 import { registerSectionRoutes } from "./sectionroutes.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { registerBrandKitRoutes } from "./brandkitroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js";
 import { createHash } from "node:crypto";
 import { freeLlmProviderFor, freeLlmRef, registerFreeLlmRoutes } from "./freellmapi.js";
@@ -150,7 +150,8 @@ export const api = new Hono<Env>(); api.use("*", limitJsonDepth); // mission § 
 
 
 api.onError((err, c) => {
-  if (err instanceof HttpError) return c.json({ error: err.message }, err.status);
+  if (err instanceof HttpError) return c.json({ error: refusalText(c, err.message) }, err.status); // audit 3: in the caller's language (apierrors.ts)
+  const known = knownErrorResponse(c, err); if (known) return known; // audit 5: a full disk, said clearly
   if (err instanceof WorkspaceError) return c.json({ error: err.message }, err.status);
   if (err instanceof MailError) return c.json({ error: err.message }, 400);
   // Hosted mode: a plan limit or a refusal of the account's plan, in the caller's language, with what to do next.
@@ -170,7 +171,7 @@ api.onError((err, c) => {
     return c.json({ error: tr(loc, "The team is full: this installation holds at most {n} bots. Remove one to create another.", { n: err.max }) }, 409);
   }
   console.error("[api]", err);
-  return c.json({ error: "Something went wrong on the server.", code: "server_error" }, 500); // mission § 7: never confused with a refusal (which has its own code)
+  return c.json({ error: serverErrorText(c), code: "server_error" }, 500); // mission § 7: never confused with a refusal (which has its own code)
 });
 
 // accountFlags (publicsignup.ts): `emailUnverified` / `onboarding`, only present when true.
@@ -345,7 +346,7 @@ api.post("/auth/signup", async (c) => {
   const choice: SignupChoice | null = signupChoice({ plan: b.plan, planInvite: b.planInvite, acceptTerms: b.acceptTerms, email, first: users.count() === 0 });
   // The account's first bot needs a place in the team (MAX_BOTS): checked before anything is created.
   bots.assertRoom();
-  const passHash = await hashPasswordAsync(password); if (users.byEmail(email)) fail(409, "An account with this email already exists."); const user = users.create(email, String(b.name ?? ""), passHash, locale); // hashed off the main thread, then checked again
+  const passHash = await hashPasswordAsync(password); if (users.byEmail(email)) fail(409, "An account with this email already exists."); const user = users.create(email, String(b.name ?? ""), passHash, locale); if (String(b.name ?? "").trim()) settings.saveProfile(user.id, { name: String(b.name).replace(/\s+/g, " ").trim().slice(0, 80) }); // P11: the first name typed at sign-up is the profile's name too // hashed off the main thread, then checked again
   accountCreated(user.id, choice);
   // Every account starts with one main bot so there is someone to talk to straight away. Its name and role: what the
   // person chose on the sign-up form, else the server's settings (FIRST_BOT_NAME / FIRST_BOT_LABEL), else the defaults.
@@ -363,7 +364,7 @@ api.post("/auth/signup", async (c) => {
 /** What an invitation link is for, shown before signing in or up (no session needed; nothing is revealed for a bad link). */
 api.get("/invites/:token", (c) => {
   const info = invites.peek(c.req.param("token"));
-  return info ? c.json({ invite: info }) : c.json({ error: "This invitation has expired or was already used. Ask for a new one." }, 404);
+  return info ? c.json({ invite: info }) : c.json({ error: refusalText(c, "This invitation has expired or was already used. Ask for a new one.") }, 404);
 });
 
 api.post("/auth/login", async (c) => {
@@ -492,7 +493,7 @@ registerTwoFactorPublic(api, googleDeps); registerPasskeyPublic(api, googleDeps)
 registerCrmMcpPublic(api);
 api.use("*", async (c, next) => {
   const user = userForToken(getCookie(c, SESSION_COOKIE));
-  if (!user) return c.json({ error: "Please sign in." }, 401);
+  if (!user) return c.json({ error: refusalText(c, "Please sign in.") }, 401);
   const expectedAccount = c.req.header("x-sklubot-account");
   if (expectedAccount && expectedAccount !== user.id) return c.json({ error: "The active account changed.", code: "account_changed" }, 409);
   // State-changing requests must come from our own pages, not from another site using the visitor's cookie.
@@ -559,7 +560,7 @@ const availableModels = async (userId: string, botId?: string) => [
 api.get("/models", async (c) => {
   const userId = c.get("user").id;
   await refreshFreePickerModels(userId);
-  return c.json({ models: await availableModels(userId, c.req.query("bot")), defaultRef: defaultModelRef() });
+  return c.json({ models: labelModels(await availableModels(userId, c.req.query("bot")), userId, c.get("user").locale), defaultRef: defaultModelRef(), defaultLabel: effectiveDefaultLabel(userId, c.get("user").locale) }); // P7, P8 (modellabels.ts)
 });
 registerFreeLlmRoutes(api);
 
@@ -968,7 +969,7 @@ api.put("/profile", async (c) => {
   const r = cleanProfile(await body(c));
   if ("error" in r) fail(400, r.error);
   const user = c.get("user");
-  const profile = settings.saveProfile(user.id, "fields" in r ? r.fields : {});
+  const profile = settings.saveProfile(user.id, "fields" in r ? r.fields : {}); if ("fields" in r && r.fields.name?.trim()) users.setPrefs(user.id, { name: r.fields.name }); // P11: the sidebar's name follows
   audit(user.id, "account", "Shared profile updated");
   emit(user.id, { type: "profile" });
   return c.json({ profile });
@@ -1205,15 +1206,6 @@ api.post("/bots/:id/compact", async (c) => {
   try { return c.json(await inQueue(bot.id, () => compactIfNeeded(bots.byId(bot.id)!, true))); } catch (err) { return fail(502, `Could not reach the model: ${(err as Error).message}`); }
 });
 
-// Gem hunt: a daily routine where the bot goes through the business data it can reach and celebrates only real gems.
-const GEM_HUNT = "Gem hunt";
-const GEM_HUNT_PROMPT = [
-  "Gem hunt. Go through the business data you can reach: connected apps (analytics, search console, CRM, sales, ads, mailbox, shop), the user's sites and pages you know, files in your library, and what you remember about the business.",
-  "Look for rare, high-value opportunities: a qualified lead ready to buy, a search query or page with large traffic upside and weak competition, a sharp change in a key metric, a deal or saving far above normal, an untapped market signal.",
-  "Compare with what you noted after earlier hunts (memory_search \"gem hunt\") so you judge what is really unusual for this business.",
-  "If you find a gem, call celebrate with the numbers, then explain it and suggest the next step. Save one short memory with today's key figures for the next hunt.",
-  "If nothing stands out, do not invent anything: end with stay_quiet.",
-].join("\n");
 api.get("/gems", (c) => {
   const list = q.all<{ bot_id: string; name: string; body: string; created_at: number }>(
     "SELECT r.bot_id, b.name, r.body, r.created_at FROM rows r JOIN bots b ON b.id = r.bot_id WHERE b.user_id = ? AND r.kind = 'event' AND r.body LIKE '%\"event\":\"cheer\"%' ORDER BY r.created_at DESC LIMIT 100",
@@ -1223,13 +1215,14 @@ api.get("/gems", (c) => {
 api.post("/bots/:id/gem-hunt", async (c) => {
   const bot = ownAgent(c);
   const b = await body(c);
-  const existing = routines.forBot(bot.id).find((r) => r.prompt.startsWith("Gem hunt."));
+  const existing = routines.forBot(bot.id).find((r) => isGemHuntPrompt(r.prompt));
   if (existing) return c.json({ routine: publicRoutine(existing, c.get("user").locale), created: false });
   const tz = typeof b.timezone === "string" && isValidTimezone(b.timezone) ? b.timezone : "UTC";
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(b.time ?? "08:40"));
   const hh = m ? Math.min(23, Number(m[1])) : 8, mm = m ? Math.min(59, Number(m[2])) : 40;
-  const r = routines.create(bot.id, { name: tr(c.get("user").locale, GEM_HUNT), prompt: GEM_HUNT_PROMPT, trigger: "cron", schedule: `${mm} ${hh} * * *`, timezone: tz });
-  schedule(r.id);
+  const loc = c.get("user").locale; // audit 37/38: the instruction in the owner's language, and the chat says what was created (gemhunt.ts)
+  const r = routines.create(bot.id, { name: tr(loc, GEM_HUNT), prompt: gemHuntPrompt(loc), trigger: "cron", schedule: `${mm} ${hh} * * *`, timezone: tz });
+  schedule(r.id); rows.append(bot, { kind: "event", event: "routine", text: gemHuntCreatedText(loc, r.name, publicRoutine(r, loc).describe) });
   emit(c.get("user").id, { type: "routines", botId: bot.id });
   audit(c.get("user").id, "routine", `${bot.name}: gem hunt turned on`, bot.id);
   return c.json({ routine: publicRoutine(r, c.get("user").locale), created: true });
@@ -1565,7 +1558,7 @@ api.post("/bots/:id/screen/input", async (c) => {
 
 api.post("/bots/:id/desktop/wake", async (c) => {
   const bot = ownAgent(c);
-  try { await screen.wake(bot.id, bot.userId); } catch (err) { return fail(502, (err as Error).message); }
+  try { await screen.wake(bot.id, bot.userId); } catch (err) { if (err instanceof ComputerDiskFullError) throw err; return fail(502, (err as Error).message); } // audit 30: a full disk → its own message (apierrors.ts)
   return c.json({ ok: true });
 });
 api.post("/bots/:id/desktop/tidy", async (c) => {
@@ -1645,8 +1638,8 @@ const inUse = (c: Context, err: unknown): never => {
 api.post("/bots/:id/desktop/sleep", async (c) => { await screen.sleep(ownBot(c).id).catch((err) => inUse(c, err)); return c.json({ ok: true }); });
 api.post("/bots/:id/desktop/reset", async (c) => {
   const bot = ownBot(c);
-  // A bot on a shared computer: wiping it would wipe the other bots' files and sign-ins too (Settings → Computers does that).
-  if (bot.computerMode === "shared" && computerKind() === "linux") fail(409, tr(c.get("user").locale, "This bot uses a shared computer. To start it afresh, reset the shared computer in Settings → Computers (it affects every bot that uses it)."));
+  // A bot on a shared computer: wiping it would wipe the other bots' files and sign-ins too (Settings → Bot desktops does that).
+  if (bot.computerMode === "shared" && computerKind() === "linux") fail(409, tr(c.get("user").locale, "This bot uses a shared computer. To start it afresh, reset the shared computer in Settings → Bot desktops (it affects every bot that uses it)."));
   await screen.reset(bot.id);
   return c.json({ ok: true });
 });

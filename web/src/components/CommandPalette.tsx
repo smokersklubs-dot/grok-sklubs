@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { plainPreview } from "../../../server/src/clientshared/plaintext";
 import { api, enc, errText } from "../api";
 import { useT } from "../i18n";
 import { sortedBots, useStore } from "../store";
@@ -185,7 +186,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
                     <span className="search-hit-meta">{h.role === "user" ? t("common.you") : t("search.roleBot")} · {relTime(h.at, now)}</span>
                     {!h.current && <span className="chip">{t("search.earlier")}</span>}
                   </span>
-                  <Snippet text={h.snippet} query={needle} />
+                  <Snippet text={plainPreview(h.snippet)} query={needle} />
                 </span>
               </>
             );
