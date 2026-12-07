@@ -42,14 +42,14 @@ function planText(plan: StudioPlan, story: StudioStory): string {
 const shotSchema = {
   type: "object",
   properties: {
-    narration: { type: "string", description: `The spoken line (or caption) of this shot. About ${WORDS_PER_SECOND} words per second; longer lines are split into several shots.` },
-    visual: { type: "string", description: "What is seen, in plain words (200 characters at most)." },
-    source: { type: "string", enum: [...planSources], description: "user: the user's own picture or video (media); stock: a stock video (placeholder for now); graphic: a drawn animated template (preset, free); ai: a generated picture (paid, made only after approval)." },
-    media: { type: "string", description: "With source user: an existing uploads/ picture or video." },
-    preset: { type: "string", description: "With source graphic: a template id from video_studio_catalog (titles, lists, data, quotes…)." },
-    values: { type: "object", description: "The template's inputs (texts, colours, numbers, lists)." },
-    quote: { type: "string", description: "The passage of the document this line comes from (400 characters at most)." },
-    seconds: { type: "number", description: "Optional wished length; never shorter than the line needs." },
+    narration: { type: "string", description: `Spoken line or caption, about ${WORDS_PER_SECOND} words/s.` },
+    visual: { type: "string", description: "What is seen (200 chars max)." },
+    source: { type: "string", enum: [...planSources], description: "user: own media; stock: placeholder; graphic: free template; ai: paid picture, after approval." },
+    media: { type: "string", description: "source user: uploads/ file." },
+    preset: { type: "string", description: "source graphic: template id from video_studio_catalog." },
+    values: { type: "object", description: "Template inputs." },
+    quote: { type: "string", description: "Document passage (400 chars max)." },
+    seconds: { type: "number", description: "Wished length." },
   },
   required: ["narration", "visual", "source"],
 };
@@ -57,24 +57,24 @@ const shotSchema = {
 export const studioPlanTool: BuiltinTool = {
   spec: {
     name: "video_studio_plan",
-    description: "Turn a brief or a document into a video: first ask at most 3 questions only if they matter (who presents, what is shown behind the voice, the call to action) and assume sensible defaults otherwise. Then pass the plan here: a hook, shots with their narration line, visual idea and source. It builds at once a first draft in the studio with free steps only (the user's media, drawn templates, word captions, transitions, music lowered under speech, presenter layout) and shows the owner storyboard cards with the cost. Shots needing footage or a paid picture stay placeholders. NEVER generate a paid picture before video_studio_plan_status says the plan is approved. For a document, pass its text as source_text (numbers not found in it are flagged) and the quote of each line.",
+    description: "Brief or document → video plan (ask at most 3 key questions, else assume). Builds a free first draft in the studio and shows the owner storyboard cards with the cost; paid shots stay placeholders. NEVER generate a paid picture before video_studio_plan_status says approved. For a document pass source_text and each line's quote.",
     inputSchema: {
       type: "object",
       properties: {
         title: { type: "string" },
         aspect: { type: "string", enum: ["vertical", "square", "wide"] },
-        platform: { type: "string", enum: Object.keys(platformSpecs), description: "Optional export preset (must match the aspect)." },
+        platform: { type: "string", enum: Object.keys(platformSpecs), description: "Export preset matching the aspect." },
         target_seconds: { type: "number", minimum: 15, maximum: 300 },
-        hook: { type: "string", description: "The first line that makes people stay (200 characters at most)." },
-        presenter: { type: "string", enum: [...planPresenters], description: "own: the user's own video (presenter_media); voice: a synthetic voice; none: captions only." },
-        presenter_media: { type: "string", description: "With presenter own: the uploads/ video of the user talking (its sound is the narration)." },
+        hook: { type: "string", description: "Opening line (200 chars max)." },
+        presenter: { type: "string", enum: [...planPresenters], description: "own: presenter_media; voice: synthetic voice; none: captions only." },
+        presenter_media: { type: "string", description: "uploads/ video of the user talking." },
         music: { type: "boolean" },
-        music_file: { type: "string", description: "Optional soundtrack from uploads/ or audio/." },
+        music_file: { type: "string", description: "uploads/ or audio/ file." },
         cta: { type: "string" },
         tone: { type: "string" },
-        assumptions: { type: "array", items: { type: "string" }, description: "Choices you made because the brief did not say (shown to the owner)." },
-        left: { type: "string", description: "For a long document: what you left out." },
-        source_text: { type: "string", description: "The document's text (60 000 characters at most), to check the numbers." },
+        assumptions: { type: "array", items: { type: "string" }, description: "Defaults you assumed." },
+        left: { type: "string", description: "What you left out." },
+        source_text: { type: "string", description: "Document text (60 000 chars max)." },
         shots: { type: "array", minItems: 1, maxItems: 40, items: shotSchema },
       },
       required: ["title", "aspect", "target_seconds", "hook", "presenter", "music", "shots"],
@@ -106,7 +106,7 @@ export const studioPlanTool: BuiltinTool = {
 export const studioPlanStatusTool: BuiltinTool = {
   spec: {
     name: "video_studio_plan_status",
-    description: "Read a video plan: whether the owner approved it, their notes on each storyboard card (accepted, revise with a note, new idea), and what is still missing. To apply the notes, call video_studio_plan_revise once per card that has one.",
+    description: "Read a video plan: approval, the owner's note per card, what is missing. Apply each note with video_studio_plan_revise.",
     inputSchema: { type: "object", properties: { name: { type: "string" } }, required: ["name"] },
   },
   group: "pages", activity: "filming", label: "Lire le plan", parallel: true,
@@ -121,7 +121,7 @@ export const studioPlanStatusTool: BuiltinTool = {
 export const studioPlanReviseTool: BuiltinTool = {
   spec: {
     name: "video_studio_plan_revise",
-    description: "Change ONE storyboard card of a video plan (a note from the owner, or a request like « change shot 4 to a chart »): its narration, visual idea, source, media or template. Only that shot's part of the timeline changes; the card keeps its earlier option in its history. « New idea » means a really different concept, not a restyle. Pass the version from video_studio_plan_status.",
+    description: "Change ONE storyboard card (narration, visual, source, media or template); only that shot changes. Pass the version from video_studio_plan_status.",
     inputSchema: {
       type: "object",
       properties: {
