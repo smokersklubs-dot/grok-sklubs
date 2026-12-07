@@ -65,6 +65,17 @@ Utilise cette compétence **après** avoir écrit, ou quand on te donne un texte
 - **Affirmations vagues** (« Les raisons sont structurelles ») : nomme la raison.
 - **Faux absolus** (« toujours », « jamais », « tout le monde ») qui ne sont pas vrais : précise.
 
+## Dans les autres langues
+
+La même grille vaut dans toutes les langues : écris et relis **dans la langue du texte**, jamais en traduisant depuis l'anglais. Mots et tics typiques à traquer :
+
+- **Espagnol** : *crucial, fundamental, sumergirse en, en el panorama actual, potenciar, sin lugar a dudas, cabe destacar que, en definitiva*.
+- **Allemand** : *entscheidend, maßgeblich, eintauchen, nahtlos, im Zeitalter von, es ist wichtig zu beachten, nicht nur … sondern auch* en série, *spannend* partout.
+- **Italien** : *cruciale, fondamentale, immergersi, nel panorama attuale, valorizzare, è importante sottolineare che, in definitiva*.
+- **Portugais** : *crucial, fundamental, mergulhar em, no cenário atual, potencializar, vale ressaltar que, em suma*.
+- **Chinois** : 至关重要、赋能、深入探讨、在当今时代、不仅……而且……、总而言之、值得注意的是，et les listes de quatre expressions à quatre caractères (成语) à la suite.
+- **Toutes langues** : la ponctuation et les guillemets de la langue (« » en français, „ " en allemand, « » ou " " en espagnol et en italien, “ ” en portugais, 「」ou “ ” en chinois) ; pas de majuscule à chaque mot d'un titre hors anglais.
+
 ## Quand ne pas toucher
 
 - Une citation exacte, un texte légal, un nom de produit, un slogan validé par le patron.

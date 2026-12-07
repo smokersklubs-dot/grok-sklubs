@@ -65,6 +65,17 @@ Use this skill **after** writing, or when you are given a text to clean up. To w
 - **Vague declaratives** ("The reasons are structural"): name the reason.
 - **False absolutes** ("always", "never", "everyone") that are not true: be precise.
 
+## In other languages
+
+The same grid applies in every language: write and review **in the text's own language**, never by translating from English. Typical words and tics to hunt:
+
+- **Spanish**: *crucial, fundamental, sumergirse en, en el panorama actual, potenciar, sin lugar a dudas, cabe destacar que, en definitiva*.
+- **German**: *entscheidend, maßgeblich, eintauchen, nahtlos, im Zeitalter von, es ist wichtig zu beachten, nicht nur … sondern auch* in a row, *spannend* everywhere.
+- **Italian**: *cruciale, fondamentale, immergersi, nel panorama attuale, valorizzare, è importante sottolineare che, in definitiva*.
+- **Portuguese**: *crucial, fundamental, mergulhar em, no cenário atual, potencializar, vale ressaltar que, em suma*.
+- **Chinese**: 至关重要、赋能、深入探讨、在当今时代、不仅……而且……、总而言之、值得注意的是, and runs of four-character idioms (成语) in a row.
+- **Every language**: the language's own punctuation and quotation marks (« » in French, „ " in German, « » or " " in Spanish and Italian, “ ” in Portuguese, 「」or “ ” in Chinese); no Title Case outside English.
+
 ## When not to act
 
 - An exact quote, a legal text, a product name, a slogan the owner approved.

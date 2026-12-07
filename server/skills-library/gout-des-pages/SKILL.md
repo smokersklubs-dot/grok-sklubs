@@ -56,6 +56,7 @@ Open the page in the browser and check, at 1440, 768, 390 and 320 px:
 - **Motion**: everything clickable answers, nothing tilts, nothing fades in on scroll, everything rests under reduced motion, a pause button for anything moving past 5 s.
 - **Keyboard**: every control named, every image has alt text, headings in order, focus visible.
 - **One system**: one button pair, one card style, one radius scale, one link style, one heading scale.
+- **Language**: all text in the client's language (or one version per language), a correct `lang` attribute, local formats for dates, prices and numbers, no sentence that reads machine-translated; allow for German running longer and for Chinese or Arabic changing the layout.
 - **Copy**: headings name things, buttons have a verb and an object, at most two hero actions, no empty words (run "Remove the signs of AI" on the texts).
 - **Mobile**: one column at 390, full-width buttons, 44px targets, nothing overlapping at 320.
 - **Fast**: light images, no layout shift.

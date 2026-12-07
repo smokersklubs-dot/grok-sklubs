@@ -56,6 +56,7 @@ Ouvre la page dans le navigateur et vérifie, à 1440, 768, 390 et 320 px :
 - **Mouvement** : tout ce qui est cliquable réagit, rien ne s'incline, rien n'apparaît en fondu au défilement, tout se fige si l'utilisateur a demandé moins d'animations, un bouton pause pour ce qui bouge plus de 5 s.
 - **Clavier** : chaque contrôle a un nom, chaque image un texte alternatif, les titres se suivent, le focus se voit.
 - **Un seul système** : une paire de boutons, un style de carte, une échelle d'arrondis, un style de lien, une échelle de titres.
+- **Langue** : tout le texte dans la langue du client (ou une version par langue), attribut `lang` juste, dates, prix et numéros au format local, aucune phrase qui sent la traduction automatique ; prévois que l'allemand est plus long et que le chinois ou l'arabe changent la mise en page.
 - **Texte** : les titres nomment des choses, les boutons ont un verbe et un objet, deux actions au plus en haut de page, aucun mot creux (passe « Chasser les signes d'IA » sur les textes).
 - **Mobile** : une colonne à 390, boutons pleine largeur, cibles de 44 px, rien qui se chevauche à 320.
 - **Rapide** : images légères, pas de décalage de mise en page.
