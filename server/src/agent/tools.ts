@@ -2,7 +2,7 @@ import { htmlToMarkdown, isMarkdown, MARKDOWN_ACCEPT, markdownExtras } from "./w
 import { routeQuestion } from "./delegatedask.js";
 import { unseal } from "../auth.js";
 import { emit, getLive, setLive } from "../bus.js";
-import { attachmentAt, botPathOf, browserAvailable, computerKind, isInlineImage, lastKnownUrl, readLibraryFile, readsTeamFolder, runShell, saveFile, screen, shellAvailable, storeBytes, teamEnabledFor, type Shot } from "../computer.js";
+import { attachmentAt, botPathOf, browserAvailable, computerKind, isInlineImage, lastKnownUrl, readLibraryFile, readsTeamFolder, resolveInWorkspace, runShell, saveFile, screen, shellAvailable, storeBytes, teamEnabledFor, type Shot } from "../computer.js";
 import { noteDiskTrouble } from "../disk.js";
 import { imageTool, videoTools } from "./tools-media.js"; import { imageEditTools } from "./tools-imageedit.js"; import { secondOpinionTools } from "./secondopinion.js"; import { formatInstruction, HELPER_FORMAT_PROP, parseHelperFormat, rememberHelperFormat, rememberQueuedFormat } from "./helperformat.js"; import { imageServiceFor } from "../mediakeys.js"; import { wan2gpTarget } from "../wan2gptarget.js";
 import { connectors, slug } from "../connectors.js";
@@ -714,7 +714,7 @@ function checkSchedule(scheduleExpr: string, tz: string, floor = true): string |
 
 const routineTools: BuiltinTool[] = [
   tool("routine_create",
-    "Create a routine: an instruction you will carry out later without being asked. Kinds — 'cron' repeats on a schedule (use it for 'every N minutes' too), 'once' runs a single time, 'webhook' runs whenever an outside system calls its web address, 'watch' runs only when a web page or a file changes (checking costs nothing while nothing changes). With a built-in app account: 'email' runs once per new email matching `query`, 'slack' once per new Slack message in `channel` (or '@dm' for direct messages; mentions_only for mentions of the app), 'calendar' a few minutes (`lead_minutes`) before each event.",
+    "Create a routine: an instruction you will carry out later without being asked. Kinds — 'cron' repeats on a schedule (use it for 'every N minutes' too), 'once' runs a single time, 'webhook' runs whenever an outside system calls its web address, 'watch' runs only when a web page, a file or a folder changes (checking costs nothing while nothing changes). With a built-in app account: 'email' runs once per new email matching `query`, 'slack' once per new Slack message in `channel` (or '@dm' for direct messages; mentions_only for mentions of the app), 'calendar' a few minutes (`lead_minutes`) before each event.",
     obj({
       name: str("Short name"), prompt: str("What to do on each run, written as a complete instruction to yourself"),
       kind: { type: "string", enum: ["cron", "once", "webhook", "watch", "email", "slack", "calendar"] },
@@ -725,6 +725,7 @@ const routineTools: BuiltinTool[] = [
       lead_minutes: int("For calendar: minutes before the event (1 to 1440, default 10)"),
       watch_url: str("For watch: a web address to check regularly; the routine runs when its content changes"),
       watch_file: str("For watch: instead of a web address, a file in your library to check"),
+      watch_folder: str("For watch: instead of a web address or a file, a folder of your library (e.g. uploads/). The routine runs when new files arrive there (or a file is replaced), and the run gets their names"),
       every_minutes: int("For watch: minutes between checks (15 to 1440, default 30). For email, slack and calendar: 2 to 1440, default 5"),
       schedule: str("For cron: five fields — minute hour day-of-month month day-of-week, e.g. '0 9 * * 1-5'"),
       only_if_new: { type: "array", items: { type: "string" }, description: "For cron routines that wait for something new (a reply, a new email, a page change): the mail accounts (exact names) or web addresses to check first. When nothing changed since the last run, the run is skipped without calling the model. Not for reminders or summaries, which must run every time." },
@@ -762,7 +763,11 @@ const routineTools: BuiltinTool[] = [
           if (!/^https?:\/\//i.test(String(a.watch_url))) return { content: "watch_url must be an http(s) address.", isError: true };
           watch = { kind: "url", target: String(a.watch_url), everyMin };
         } else if (a.watch_file) watch = { kind: "file", target: libraryPath(String(a.watch_file)), everyMin };
-        else return { content: "A watch needs watch_url or watch_file.", isError: true };
+        else if (a.watch_folder) {
+          const target = libraryPath(String(a.watch_folder)).replace(/\/+$/, "");
+          try { resolveInWorkspace(c.bot.id, target); } catch (err) { return { content: `watch_folder: ${(err as Error).message}.`, isError: true }; }
+          watch = { kind: "folder", target, everyMin };
+        } else return { content: "A watch needs watch_url, watch_file or watch_folder.", isError: true };
       } else if (kind !== "webhook") return { content: "kind must be cron, once, webhook or watch.", isError: true };
       // "Only when something is new": the mail accounts or web addresses the routine waits for (cron routines only).
       const inputs: RoutineInput[] = [];

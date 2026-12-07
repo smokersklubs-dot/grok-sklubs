@@ -1174,6 +1174,8 @@ export const fr: Dict = {
   "routine.watchFile": "Se lance quand le fichier {target} change",
   "routine.watchesPage": "Surveille cette adresse de page",
   "routine.watchesFile": "Surveille ce fichier",
+  "routine.watchFolder": "Se lance quand un nouveau fichier arrive dans {target}",
+  "routine.watchesFolder": "Surveille ce dossier",
   "routine.checkedEvery_one": "vérifié toutes les minutes",
   "routine.checkedEvery_other": "vérifié toutes les {n} min",
   "routine.lastChecked": "dernière vérification : {when}",

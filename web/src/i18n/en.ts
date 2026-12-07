@@ -1172,6 +1172,8 @@ export const en = {
   "routine.watchFile": "Runs when the file {target} changes",
   "routine.watchesPage": "Watches this page address",
   "routine.watchesFile": "Watches this file",
+  "routine.watchFolder": "Runs when a new file arrives in {target}",
+  "routine.watchesFolder": "Watches this folder",
   "routine.checkedEvery_one": "checked every minute",
   "routine.checkedEvery_other": "checked every {n} min",
   "routine.lastChecked": "last checked {when}",

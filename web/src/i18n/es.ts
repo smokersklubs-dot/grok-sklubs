@@ -1064,6 +1064,8 @@ export const es: PartialDict = {
   "routine.watchFile": "Se ejecuta cuando cambia el archivo {target}",
   "routine.watchesPage": "Vigila esta dirección de página",
   "routine.watchesFile": "Vigila este archivo",
+  "routine.watchFolder": "Se ejecuta cuando llega un archivo nuevo a {target}",
+  "routine.watchesFolder": "Vigila esta carpeta",
   "routine.checkedEvery_one": "comprobado cada minuto",
   "routine.checkedEvery_other": "comprobado cada {n} min",
   "routine.lastChecked": "última comprobación: {when}",
