@@ -6274,6 +6274,9 @@ export const fr: Dict = {
   "remarks.fileHead": "À propos du fichier",
   "remarks.fileOpen": "Remarque sur ce fichier",
   "remarks.filePlaceholder": "Que faut-il changer dans {path} ?",
+  "remarks.diffHead": "Sur ta page « {title} », à propos de ces lignes modifiées du fichier",
+  "remarks.diffHint": "Clique sur des lignes ajoutées ou retirées pour les commenter et envoyer ta remarque au bot.",
+  "remarks.diffPlaceholder": "Que faut-il changer sur ces {n} lignes ?",
   // L142 détail d'une étape, coût d'une tâche (StepDetail.tsx)
   "stepDetail.title": "Détail de l'étape",
   "stepDetail.open": "Voir le détail de cette étape",
