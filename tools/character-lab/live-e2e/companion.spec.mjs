@@ -90,3 +90,15 @@ test('active motion follows real Web Audio samples and pointer without microphon
   await page.screenshot({path:info.outputPath('motion-audio-live.png'),timeout:20000});
  }finally{await page.evaluate(async()=>{const t=window.__companionAudioTest;if(t){t.v.voiceStopped();t.osc.stop();await t.ctx.close();delete window.__companionAudioTest;}});}
 });
+
+
+test('signature collection applies a saved NOVA profile in ChatView',async({page},info)=>{
+ await page.setViewportSize({width:1280,height:850});await page.emulateMedia({reducedMotion:'reduce'});await open(page);await toggle(page);
+ const panel=page.getByTestId('live-companion'),host=panel.locator('.companion-canvas');
+ await expect(panel).toHaveAttribute('data-renderer-status','ready',{timeout:30000});
+ await panel.locator('summary').click();await panel.getByLabel('Collection signature').selectOption('nova');await panel.getByRole('button',{name:'Appliquer le personnage'}).click();
+ await expect(host).toHaveAttribute('data-profile-shape','nova');await expect(host).toHaveAttribute('data-profile-material','silicone');
+ await panel.locator('summary').click();await panel.getByRole('button',{name:'Agrandir'}).click();await page.screenshot({path:info.outputPath('nova-in-chat.png'),timeout:20000});
+ await panel.getByRole('button',{name:'Fermer'}).click();await toggle(page);
+ await expect(host).toHaveAttribute('data-profile-shape','nova');
+});
