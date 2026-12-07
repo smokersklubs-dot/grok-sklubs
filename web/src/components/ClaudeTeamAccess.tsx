@@ -4,7 +4,7 @@ import { api, errText } from "../api";
 import { useStore } from "../store";
 import { teamClaudeSetup } from "../lib/teamClaudeSetup";
 
-type Scope = "read" | "write" | "tasks";
+type Scope = "read" | "write" | "tasks" | "teach";
 interface Grant {
   id: string;
   scopes: Scope[];
@@ -30,6 +30,7 @@ export function ClaudeTeamAccess() {
     read: tr("claudeAccess.readMessagesReplies"),
     write: tr("claudeAccess.sendMessages"),
     tasks: tr("claudeAccess.createTasks"),
+    teach: tr("claudeAccess.teachBots"),
   };
   useEffect(() => {
     alive.current = true;
@@ -114,7 +115,7 @@ export function ClaudeTeamAccess() {
           </p>
           <fieldset>
             <legend>{tr("settings.section.permissions")}</legend>
-            {(["read", "write", "tasks"] as Scope[]).map((s) => (
+            {(["read", "write", "tasks", "teach"] as Scope[]).map((s) => (
               <label key={s} style={{ display: "block" }}>
                 <input
                   type="checkbox"

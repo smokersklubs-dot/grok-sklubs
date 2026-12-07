@@ -6831,6 +6831,7 @@ export const en = {
   "claudeAccess.readMessagesReplies": "Read messages and replies",
   "claudeAccess.sendMessages": "Send messages",
   "claudeAccess.createTasks": "Create tasks",
+  "claudeAccess.teachBots": "Propose skills and memory notes (you approve them)",
   "claudeAccess.copied": "Copied.",
   "claudeAccess.selectCopyText": "Select and copy the text.",
   "claudeAccess.controlMyBotsFrom": "Control my bots from Claude Code",

@@ -6595,6 +6595,7 @@ export const it: PartialDict = {
   "claudeAccess.readMessagesReplies": "Leggere i messaggi e le risposte",
   "claudeAccess.sendMessages": "Inviare messaggi",
   "claudeAccess.createTasks": "Creare attività",
+  "claudeAccess.teachBots": "Proporre competenze e note di memoria (le approvi tu)",
   "claudeAccess.copied": "Copiato.",
   "claudeAccess.selectCopyText": "Seleziona il testo e copialo.",
   "claudeAccess.controlMyBotsFrom": "Gestisci i miei bot da Claude Code",
