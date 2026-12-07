@@ -5,7 +5,8 @@ import { audit, bots, clip, type BotRecord, type UserRecord } from "../store.js"
 import type { BotVoiceChoice } from "../shared.js";
 import { botVoices, validBotVoice } from "./botvoice.js";
 import { FishError, fishVoice, fishVoices, validVoiceId } from "./fish.js";
-import { ElevenError, elevenVoices } from "./elevenlabs.js";
+import { ELEVEN_HINTS, ElevenError, elevenVoices } from "./elevenlabs.js";
+import { localize } from "../lang/index.js";
 import { fishBulkProposals } from "./fishbulk.js";
 import { kokoroVoices } from "./kokoro.js";
 import { availablePiperVoices, PIPER_MODELS, piperModelsNow, piperVoice } from "./piper.js";
@@ -36,7 +37,39 @@ import { autoVoices, botVoiceFor, botVoiceRow, elevenKey, fishKey, kokoroEndpoin
  */
 
 type Env = { Variables: { user: UserRecord } };
-const err = (c: Context, status: 400 | 404 | 409 | 502, error: string, code?: string) => c.json({ error, ...(code ? { code } : {}) }, status);
+/** French of the messages below; the other languages are in server/src/lang (key = the English text). */
+const VOICE_FR: Record<string, string> = {
+  "That bot does not exist.": "Ce bot n'existe pas.",
+  "Add your ElevenLabs API key in Settings → Voice first.": "Ajoute d'abord ta clé API ElevenLabs dans Réglages → Voix.",
+  "Choose an ElevenLabs voice in Settings → Voice first.": "Choisis d'abord une voix ElevenLabs dans Réglages → Voix.",
+  "ElevenLabs refused the API key. Check it in Settings → Voice.": "ElevenLabs a refusé la clé API. Vérifie-la dans Réglages → Voix.",
+  "No characters left on your ElevenLabs plan this month.": "Plus de caractères sur ton offre ElevenLabs ce mois-ci.",
+  "Too many requests at once for your ElevenLabs plan. Try again in a moment.": "Trop de demandes en même temps pour ton offre ElevenLabs. Réessaie dans un instant.",
+  "This voice or model was not found on your ElevenLabs account.": "Cette voix ou ce modèle est introuvable sur ton compte ElevenLabs.",
+  "ElevenLabs did not answer. Try again in a moment.": "ElevenLabs n'a pas répondu. Réessaie dans un instant.",
+  "ElevenLabs sent back an empty answer. Try again.": "ElevenLabs a renvoyé une réponse vide. Réessaie.",
+  "This is not a voice id.": "Ce n'est pas un identifiant de voix.",
+  "This is not a Piper voice.": "Ce n'est pas une voix Piper.",
+  "This is not a Kokoro voice.": "Ce n'est pas une voix Kokoro.",
+  "No speech service is configured.": "Aucun service de voix n'est configuré.",
+  "Kokoro is not set up on this server.": "Kokoro n'est pas installé sur ce serveur.",
+  "Kokoro is not set up on this server (see docs/INSTALLATION-VPS.md, profile kokoro).": "Kokoro n'est pas installé sur ce serveur (voir docs/INSTALLATION-VPS.md, profil kokoro).",
+  "The free voices (Piper) are not running on this server.": "Les voix gratuites (Piper) ne tournent pas sur ce serveur.",
+  "Piper is not available on this server.": "Piper n'est pas disponible sur ce serveur.",
+  "Invalid voice or line.": "Voix ou réplique invalide.",
+  "The voice could not be generated.": "La voix n'a pas pu être générée.",
+  "enabled must be true or false.": "enabled doit valoir true ou false.",
+};
+/** An error answer, in the account's language (a text without translation stays as it is). */
+const err = (c: Context, status: 400 | 404 | 409 | 502, error: string, code?: string) => {
+  const locale = (c.get("user") as UserRecord | undefined)?.locale;
+  return c.json({ error: localize(locale, error, VOICE_FR), ...(code ? { code } : {}) }, status);
+};
+/** An ElevenLabs failure: the person gets the short reason in their language, the server's log keeps the details. */
+const elevenProblem = (c: Context, e: ElevenError) => {
+  console.warn(`[voice] ${clip(e.message, 300)}`);
+  return err(c, e.status === 400 ? 400 : 502, e.hint, "elevenlabs");
+};
 const json = async (c: Context): Promise<Record<string, any>> => { const b = await c.req.json().catch(() => ({})); return b && typeof b === "object" ? b : {}; };
 const ownAgent = (c: Context<Env>): BotRecord | null => { const b = bots.owned(c.get("user").id, c.req.param("id") ?? ""); return b && b.kind === "agent" ? b : null; };
 const NOT_FOUND = "That bot does not exist.";
@@ -88,7 +121,7 @@ export function registerVoiceRoutes(api: Hono<Env>) {
     const key = elevenKey(c.get("user").id);
     if (!key) return err(c, 409, "Add your ElevenLabs API key in Settings → Voice first.", "no_key");
     try { return c.json({ voices: await elevenVoices(key, c.get("user").id) }); }
-    catch (e) { return err(c, e instanceof ElevenError && e.status === 400 ? 400 : 502, clip((e as Error).message, 200), "elevenlabs"); }
+    catch (e) { return e instanceof ElevenError ? elevenProblem(c, e) : err(c, 502, ELEVEN_HINTS.down, "elevenlabs"); }
   });
 
   api.get("/voice/fish/voice", async (c) => {
@@ -144,14 +177,14 @@ export function registerVoiceRoutes(api: Hono<Env>) {
     const user = c.get("user"), b = await json(c);
     if (typeof b.text !== "string" || !b.text.trim() || b.text.length > 300 || typeof b.voice !== "string" || !piperVoice(b.voice))
       return err(c, 400, "Invalid voice or line.");
-    if (!piperEndpoint(user.id)) return err(c, 409, "Piper indisponible.");
+    if (!piperEndpoint(user.id)) return err(c, 409, "Piper is not available on this server.");
     const synth = ttsFor(user.id, {botId:bot.id, voiceId:b.voice, provider:"piper"});
-    if (!synth) return err(c, 409, "Piper indisponible.");
+    if (!synth) return err(c, 409, "Piper is not available on this server.");
     try {
       const wav = await synth(b.text.trim(), AbortSignal.timeout(45_000));
       if (!bots.owned(user.id,bot.id)) return err(c,404,NOT_FOUND);
       return c.json({path:storeBytes(bot.id,"audio","studio-"+randomUUID()+".wav",wav).path});
-    } catch { return err(c,502,"La voix n’a pas pu être générée."); }
+    } catch { return err(c, 502, "The voice could not be generated."); }
   });
 
   api.post("/bots/:id/voice/preview", async (c) => {
@@ -172,7 +205,7 @@ export function registerVoiceRoutes(api: Hono<Env>) {
     try {
       const wav = await tts(text);
       return new Response(new Uint8Array(wav), { headers: { "content-type": "audio/wav", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
-    } catch (e) { return e instanceof FishError ? fishProblem(c, e) : err(c, 502, clip((e as Error).message, 200)); }
+    } catch (e) { return e instanceof FishError ? fishProblem(c, e) : e instanceof ElevenError ? elevenProblem(c, e) : err(c, 502, clip((e as Error).message, 200)); }
   });
 
   api.get("/voice/piper/voices", async (c) => {

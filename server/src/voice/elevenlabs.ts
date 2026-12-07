@@ -39,7 +39,24 @@ export const elevenSttModel = (m: string) => ((ELEVEN_STT_MODELS as readonly str
 /** An ElevenLabs voice id as the API shows them (e.g. 21m00Tcm4TlvDq8ikWAM); anything else is refused before any request. */
 export const validElevenVoiceId = (id: string) => /^[A-Za-z0-9]{10,40}$/.test(id);
 
-export class ElevenError extends Error { constructor(public status: number, message: string) { super(message); } }
+/**
+ * What the person is told, in English (the key of the language files: server/src/lang, voice/routes.ts ELEVEN_FR). The
+ * full message (status, ElevenLabs' own detail) stays for the server's log.
+ */
+export const ELEVEN_HINTS = {
+  noVoice: "Choose an ElevenLabs voice in Settings → Voice first.",
+  badKey: "ElevenLabs refused the API key. Check it in Settings → Voice.",
+  noCredit: "No characters left on your ElevenLabs plan this month.",
+  busy: "Too many requests at once for your ElevenLabs plan. Try again in a moment.",
+  notFound: "This voice or model was not found on your ElevenLabs account.",
+  down: "ElevenLabs did not answer. Try again in a moment.",
+  empty: "ElevenLabs sent back an empty answer. Try again.",
+} as const;
+export type ElevenHint = (typeof ELEVEN_HINTS)[keyof typeof ELEVEN_HINTS];
+
+export class ElevenError extends Error {
+  constructor(public status: number, message: string, public hint: ElevenHint = ELEVEN_HINTS.down) { super(message); this.name = "ElevenError"; }
+}
 
 async function failure(res: Response, what: string): Promise<ElevenError> {
   let detail = "";
@@ -49,11 +66,11 @@ async function failure(res: Response, what: string): Promise<ElevenError> {
     detail = typeof d === "string" ? d : Array.isArray(d) ? String(d[0]?.msg ?? "") : typeof d?.message === "string" ? d.message : "";
     detail = detail.slice(0, 200);
   } catch { /* no JSON */ }
-  const why = res.status === 401 ? "the API key was refused"
-    : res.status === 402 || /quota|credits/i.test(detail) ? "no characters left on this ElevenLabs plan this month"
-      : res.status === 429 ? "too many requests at once for this ElevenLabs plan"
-        : res.status === 404 ? "voice or model not found on this account" : `answered ${res.status}`;
-  return new ElevenError(res.status, `ElevenLabs ${what}: ${why}${detail ? ` (${detail})` : ""}`);
+  const [why, hint] = res.status === 401 ? ["the API key was refused", ELEVEN_HINTS.badKey]
+    : res.status === 402 || /quota|credits/i.test(detail) ? ["no characters left on this ElevenLabs plan this month", ELEVEN_HINTS.noCredit]
+      : res.status === 429 ? ["too many requests at once for this ElevenLabs plan", ELEVEN_HINTS.busy]
+        : res.status === 404 ? ["voice or model not found on this account", ELEVEN_HINTS.notFound] : [`answered ${res.status}`, ELEVEN_HINTS.down];
+  return new ElevenError(res.status, `ElevenLabs ${what}: ${why}${detail ? ` (${detail})` : ""}`, hint);
 }
 
 export interface ElevenTtsOptions { text: string; voiceId: string; model?: string; language?: string; speed?: number }
@@ -74,7 +91,7 @@ export function elevenTtsBody(o: ElevenTtsOptions): Record<string, unknown> {
 
 /** Text → WAV (16-bit mono, 24 kHz). Read as it streams in; `signal` stops it (barge-in, hang-up). */
 export async function elevenTts(key: string, o: ElevenTtsOptions, signal?: AbortSignal): Promise<Buffer> {
-  if (!validElevenVoiceId(o.voiceId)) throw new ElevenError(400, "Choose an ElevenLabs voice in Settings → Voice first.");
+  if (!validElevenVoiceId(o.voiceId)) throw new ElevenError(400, ELEVEN_HINTS.noVoice, ELEVEN_HINTS.noVoice);
   const res = await go(`${elevenBase()}/v1/text-to-speech/${encodeURIComponent(o.voiceId)}/stream?output_format=pcm_${ELEVEN_SAMPLE_RATE}`, {
     method: "POST",
     headers: { "xi-api-key": key, "content-type": "application/json" },
@@ -88,7 +105,7 @@ export async function elevenTts(key: string, o: ElevenTtsOptions, signal?: Abort
     for (;;) { const { value, done } = await reader.read(); if (done) break; if (value) chunks.push(Buffer.from(value)); }
   }
   const pcm = Buffer.concat(chunks);
-  if (pcm.length < 2) throw new ElevenError(502, "ElevenLabs text-to-speech: empty answer");
+  if (pcm.length < 2) throw new ElevenError(502, "ElevenLabs text-to-speech: empty answer", ELEVEN_HINTS.empty);
   return completeWav(pcm, ELEVEN_SAMPLE_RATE);
 }
 
