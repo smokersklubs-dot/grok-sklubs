@@ -58,3 +58,35 @@ test('Factory JSON profile is rendered in real chat, persists on reopen, and res
  await panel.getByRole('button',{name:'Fermer'}).click();await toggle(page);await expect(panel).toHaveAttribute('data-custom-profile','yes');await expect(canvas).toHaveAttribute('data-profile-shape','ghost');
  await panel.locator('summary').click();await panel.getByRole('button',{name:'Rétablir l’apparence d’origine'}).click();await expect(panel).toHaveAttribute('data-custom-profile','no');await expect(canvas).toHaveAttribute('data-profile-shape','pebble');
 });
+
+
+test('active motion follows real Web Audio samples and pointer without microphone',async({page},info)=>{
+ await page.setViewportSize({width:1280,height:850});await page.emulateMedia({reducedMotion:'no-preference'});await open(page);await toggle(page);
+ const panel=page.getByTestId('live-companion'),host=panel.locator('.companion-canvas');
+ await expect(panel).toHaveAttribute('data-renderer-status','ready',{timeout:30000});
+ const c=host.locator('canvas');await c.hover({position:{x:105,y:55}});
+ await expect.poll(async()=>Number(await host.getAttribute('data-motion-gaze-x')),{timeout:15000}).toBeGreaterThan(.15);
+ // A real oscillator -> analyser -> silent gain, measured by the same module as server voice.
+ // The store event is simulated; no microphone, speech service, or live LLM is used.
+ await page.evaluate(async()=>{
+  const v=await import('/src/lib/voiceLevel.ts'),a=await import('/src/lib/audioLevel.ts');
+  const ctx=new AudioContext(),osc=ctx.createOscillator(),gain=ctx.createGain(),analyser=ctx.createAnalyser(),mute=ctx.createGain();
+  analyser.fftSize=1024;gain.gain.value=0;mute.gain.value=0;
+  osc.connect(gain);gain.connect(analyser);analyser.connect(mute);mute.connect(ctx.destination);
+  await ctx.resume();osc.start();
+  window.__companionAudioTest={ctx,osc,gain,v};
+  v.voiceAudioStarted(a.createAudioLevelSource(analyser));
+  const s=window.__galleryStore.getState(),id=s.selectedId;
+  window.__galleryStore.setState({call:{botId:id,status:'live',error:null,muted:false,speaking:true,listening:false,startedAt:Date.now(),lines:[],pipeline:'server',bargedAt:null}});
+ });
+ try{
+  await canvasState(page,'speaking');await expect(host).toHaveAttribute('data-voice-signal','measured');
+  await expect.poll(async()=>Number(await host.getAttribute('data-motion-audio')),{timeout:15000}).toBeLessThan(.05);
+  await page.evaluate(()=>{window.__companionAudioTest.gain.gain.value=.45;});
+  await expect.poll(async()=>Number(await host.getAttribute('data-motion-audio')),{timeout:15000}).toBeGreaterThan(.6);
+  await expect.poll(async()=>Number(await host.getAttribute('data-motion-scale-y')),{timeout:15000}).toBeGreaterThan(1.07);
+  await page.evaluate(()=>{window.__companionAudioTest.gain.gain.value=0;});
+  await expect.poll(async()=>Number(await host.getAttribute('data-motion-audio')),{timeout:15000}).toBeLessThan(.05);
+  await page.screenshot({path:info.outputPath('motion-audio-live.png'),timeout:20000});
+ }finally{await page.evaluate(async()=>{const t=window.__companionAudioTest;if(t){t.v.voiceStopped();t.osc.stop();await t.ctx.close();delete window.__companionAudioTest;}});}
+});
