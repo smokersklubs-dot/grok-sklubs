@@ -91,7 +91,7 @@ export function installFakeApi(get: () => FakeApiState): void {
     { const x7 = extensionsGet(path, s); if (x7 !== undefined) return json(200, x7); } // wave 7 extensions (GalleryExtensions.tsx)
     { const w7 = path.endsWith("/files/office-preview") ? officeFixture(url.searchParams.get("path") ?? "", s) : comfort7Get(path, s); if (w7 !== undefined) return json(200, w7); } // wave 7 comfort (GalleryComfort7.tsx)
     if (path === "/today") return json(200, todayReport(s, s.empty));
-    if (path === "/inbox") return json(200, inboxFixture(s)); // L139 « À toi »
+    if (path === "/inbox") return json(200, inboxFixture(s)); // L139 « À valider »
     { const cr = channelsRoutinesGet(path, s); if (cr !== undefined) return json(200, cr); } // channels and routines batch (channelsRoutinesFixtures.ts)
     if (/^\/routines\/[^/]+\/extras$/.test(path)) return json(200, routineExtrasFixture(s, s.empty));
     if (/^\/routines\/[^/]+\/runs$/.test(path)) return json(200, routineRunsFixture(s, s.empty)); if (path === "/usage/daily") return json(200, usageDailyFixture(s.empty)); // L142

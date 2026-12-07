@@ -13,7 +13,7 @@ import { ModelHealthBanner } from "./ModelHealth";
 import { WorkContext } from "./WorkContext";
 import { Icon } from "./Icon";
 import { Transcript } from "./Transcript"; import { SideChatMenuItem } from "./SideChat"; import { EngineWarmupLine } from "./EngineWarmup"; import { SelfCheckHost, SelfCheckMenuItem } from "./BotSelfCheck"; import { PassageBar } from "./PassageComment"; import { ExportMenuItems } from "./ChatExport";
-import { TaskLanes } from "./TaskLanes";
+import { TaskLanes } from "./TaskLanes"; import { InboxHeadButton } from "./InboxView";
 import { FindBar } from "./FindBar";
 import { FilePreviewPanel } from "./SpendSkillsFiles";
 import { PausedBadge, resumeWidest, setPaused } from "./Pause";
@@ -137,6 +137,7 @@ export function ChatView() {
           </Menu>
         </div>
         <span className="chat-head-right">
+          <InboxHeadButton />{/* « À valider » on a phone, while something waits */}
           <SharedBadge bot={bot} />
           {bot.kind === "agent" && !bot.access && <TaskLanes bot={bot} live={live} />}
           <ReadAloudChip bot={bot} />

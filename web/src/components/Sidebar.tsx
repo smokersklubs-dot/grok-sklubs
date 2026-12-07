@@ -391,7 +391,7 @@ export function Sidebar() {
         )}
         {collapsed && <AnnouncementBell row />}
 
-        <InboxNavRow collapsed={collapsed} /><LiveDocsNavRow collapsed={collapsed} />{/* L139 « À toi » (InboxView.tsx) */}
+        <InboxNavRow collapsed={collapsed} /><LiveDocsNavRow collapsed={collapsed} />{/* L139 « À valider » (InboxView.tsx) */}
         <button
           type="button"
           className={`nav-row ${view === "tasks" ? "is-active" : ""}`}

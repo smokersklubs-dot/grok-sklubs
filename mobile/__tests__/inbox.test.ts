@@ -1,4 +1,4 @@
-/** « À toi » on the phone (lib/inbox.ts): tabs, the card's words, which approvals are answered from the list, the request. */
+/** « À valider » on the phone (lib/inbox.ts): tabs, the card's words, which approvals are answered from the list, the request. */
 import type { Card } from "../src/api/types";
 import { countOf, decideRequest, inboxTitle, inTab, quickAnswer, type InboxItem } from "../src/lib/inbox";
 
@@ -32,4 +32,13 @@ test("quick 👍 / 👎 only for a plain pending approval", () => {
 test("the same route as in the chat", () => {
   expect(decideRequest(approval(), "deny")).toEqual({ path: "/approvals/ap%2F1", body: { decision: "deny" } });
   expect(decideRequest(question, "allow")).toBeNull();
+});
+
+test("« À valider »: a background task that waits on an approval is answered from the list too, with the same route", () => {
+  const task = { type: "task", taskId: "t1", helperId: "h1", title: "Ranger les factures", state: "waiting", steps: 3, approval: { approvalId: "ap/9", title: "Supprimer 3 fichiers", detail: "" } } as Card;
+  expect(inboxTitle(task)).toBe("Supprimer 3 fichiers");
+  expect(quickAnswer(task)).toBe(true);
+  expect(decideRequest(task, "allow")).toEqual({ path: "/approvals/ap%2F9", body: { decision: "allow" } });
+  expect(quickAnswer({ ...task, approval: { approvalId: "ap/9", title: "Payer", detail: "", irreversible: "un paiement" } } as Card)).toBe(false);
+  expect(quickAnswer({ ...task, state: "running" } as Card)).toBe(false);
 });
