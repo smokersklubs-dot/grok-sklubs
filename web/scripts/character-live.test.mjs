@@ -43,7 +43,7 @@ after(async () => { await browser?.close(); await server?.close(); });
 function instrument() {
   const live = new Map();
   const w = window;
-  w.__probe = { live, frames: 0, observers: 0, listeners: {}, classFlips: 0 };
+  w.__probe = { live, frames: 0, speakingFrames: 0, observers: 0, listeners: {}, classFlips: 0 };
   const st = w.setTimeout.bind(w), ct = w.clearTimeout.bind(w);
   w.setTimeout = (fn, ms, ...args) => {
     const id = st(() => { live.delete(id); if (typeof fn === "function") fn(...args); }, ms);
@@ -53,7 +53,16 @@ function instrument() {
   w.clearTimeout = (id) => { live.delete(id); ct(id); };
   const raf = w.requestAnimationFrame.bind(w);
   w.__probe.times = new Set();
-  w.requestAnimationFrame = (fn) => raf((t) => { w.__probe.frames++; w.__probe.times.add(t); fn(t); });
+  w.requestAnimationFrame = (fn) => {
+    // Count the application's shared speaking loop separately from pointer motion and test polling.
+    const speaking = /\/lib\/characterMotion\.ts(?:[?:]|$)/.test(new Error().stack ?? "");
+    return raf((t) => {
+      w.__probe.frames++;
+      w.__probe.times.add(t);
+      if (speaking) w.__probe.speakingFrames++;
+      fn(t);
+    });
+  };
   const IO = w.IntersectionObserver;
   w.IntersectionObserver = class extends IO {
     constructor(...a) { super(...a); w.__probe.observers++; this.__on = true; }
@@ -95,6 +104,28 @@ const framesDuring = async (page, ms) => {
   await page.waitForTimeout(ms);
   return (await page.evaluate(() => window.__probe.frames)) - before;
 };
+/** A running loop must make progress, without requiring a particular frame rate from a busy CI browser. */
+const waitForSpeakingLoop = async (page, message) => {
+  const before = await page.evaluate(() => window.__probe.speakingFrames);
+  try {
+    // Numeric polling uses timers: the assertion must not create animation frames to satisfy itself.
+    await page.waitForFunction((start) => window.__probe.speakingFrames - start > 10, before, { polling: 50, timeout: 5000 });
+  } catch {
+    const state = await page.evaluate((start) => {
+      const stop = [...document.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Arrêter le son");
+      return {
+        delta: window.__probe.speakingFrames - start,
+        frames: window.__probe.frames,
+        speakingFrames: window.__probe.speakingFrames,
+        reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+        speaking: document.querySelectorAll(".chr.st-speaking").length,
+        stopEnabled: stop ? !stop.disabled : null,
+        status: document.querySelector("[role=status]")?.textContent ?? "",
+      };
+    }, before);
+    assert.fail(`${message}: expected more than 10 speaking callbacks within 5000 ms (${JSON.stringify(state)})`);
+  }
+};
 const setState = (page, value) => page.getByLabel("Situation").selectOption(value);
 /** Running CSS animations on characters. */
 const runningAnimations = (page) => page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running" && a.effect?.target?.closest?.(".chr")).length);
@@ -110,7 +141,7 @@ test("after the characters are removed, nothing they started keeps running", { s
   // Speaking with a real audio graph: the level is read every frame.
   await page.getByRole("button", { name: "Jouer le signal de contrôle" }).click();
   await page.waitForFunction(() => document.querySelector(".chr.st-speaking"));
-  assert.ok((await framesDuring(page, 1000)) > 10, "the speaking loop runs");
+  await waitForSpeakingLoop(page, "the speaking loop runs");
   await page.getByLabel("Afficher les personnages").uncheck();
   await page.waitForTimeout(300);
   assert.equal(await page.locator(".chr").count(), 0);
@@ -150,34 +181,38 @@ test("in the background the characters schedule nothing and never blink or glanc
 
 test("reduce motion turned on during the session stops animations, timers and the speaking loop; off brings them back", { skip }, async () => {
   const { page, ctx, errors } = await openReview();
-  await setState(page, "working");
-  await page.waitForTimeout(200);
-  assert.ok((await runningAnimations(page)) > 0);
-  await page.getByRole("button", { name: "Jouer le signal de contrôle" }).click();
-  await page.waitForFunction(() => document.querySelector(".chr.st-speaking"));
-  assert.ok((await framesDuring(page, 1000)) > 10);
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  // Wait for the page to see the new preference (a slower machine takes longer than a fixed pause).
-  await page.waitForFunction(() => /Mouvement réduit du système : actif/.test(document.querySelector("[role=status]")?.textContent ?? ""), null, { timeout: 5000 }).catch(() => {});
-  await page.waitForTimeout(150);
-  assert.match(await page.locator("[role=status]").innerText(), /Mouvement réduit du système : actif/);
-  assert.equal(await runningAnimations(page), 0, "no CSS animation left on a character");
-  assert.equal(await characterTimers(page), 0, "no blink or glance timer");
-  assert.equal(await framesDuring(page, 600), 0, "the speaking loop stopped");
-  // Speech stays visible, without motion: an open mouth.
-  assert.equal(await page.locator(".chr.st-speaking").count() > 0, true);
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.waitForFunction(() => /Mouvement réduit du système : inactif/.test(document.querySelector("[role=status]")?.textContent ?? ""), null, { timeout: 5000 }).catch(() => {});
-  await page.waitForTimeout(150);
-  // On a slow machine the control signal may have finished meanwhile: play it again so the loop has speech to follow.
-  if (!(await page.locator(".chr.st-speaking").count())) {
+  try {
+    await setState(page, "working");
+    await page.waitForTimeout(200);
+    assert.ok((await runningAnimations(page)) > 0);
     await page.getByRole("button", { name: "Jouer le signal de contrôle" }).click();
     await page.waitForFunction(() => document.querySelector(".chr.st-speaking"));
+    await waitForSpeakingLoop(page, "the speaking loop starts");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    // Wait for the page to see the new preference (a slower machine takes longer than a fixed pause).
+    await page.waitForFunction(() => /Mouvement réduit du système : actif/.test(document.querySelector("[role=status]")?.textContent ?? ""), null, { polling: 50, timeout: 5000 });
+    await page.waitForTimeout(150);
+    assert.match(await page.locator("[role=status]").innerText(), /Mouvement réduit du système : actif/);
+    assert.equal(await runningAnimations(page), 0, "no CSS animation left on a character");
+    assert.equal(await characterTimers(page), 0, "no blink or glance timer");
+    assert.equal(await framesDuring(page, 600), 0, "the speaking loop stopped");
+    // Speech stays visible, without motion: an open mouth.
+    assert.equal(await page.locator(".chr.st-speaking").count() > 0, true);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.waitForFunction(() => /Mouvement réduit du système : inactif/.test(document.querySelector("[role=status]")?.textContent ?? ""), null, { polling: 50, timeout: 5000 });
+    await page.waitForTimeout(150);
+    assert.match(await page.locator("[role=status]").innerText(), /Mouvement réduit du système : inactif/);
+    // On a slow machine the control signal may have finished meanwhile: play it again so the loop has speech to follow.
+    if (!(await page.locator(".chr.st-speaking").count())) {
+      await page.getByRole("button", { name: "Jouer le signal de contrôle" }).click();
+      await page.waitForFunction(() => document.querySelector(".chr.st-speaking"));
+    }
+    await waitForSpeakingLoop(page, "the speaking loop is back");
+    assert.ok((await runningAnimations(page)) > 0);
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
   }
-  assert.ok((await framesDuring(page, 1000)) > 10, "the speaking loop is back");
-  assert.ok((await runningAnimations(page)) > 0);
-  assert.deepEqual(errors, []);
-  await ctx.close();
 });
 
 test("the speaking mouth follows the audio actually played, and closes on its silences", { skip }, async () => {
