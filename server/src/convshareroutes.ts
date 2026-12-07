@@ -4,6 +4,7 @@ import { emit } from "./bus.js";
 import { ConvError, listConversations } from "./convs.js";
 import { archiveConversation, createShare, deleteConversation, eraseHistory, listShares, revokeShare, sharedConversation, sharedPage } from "./convshare.js";
 import { holdAndOffer, screen as screenSecrets } from "./pastedsecrets.js";
+import { archiveThread, deleteThread, listThreads, renameThread, undeleteThread } from "./threadmeta.js";
 import { fail } from "./routeinput.js";
 import { tr } from "./i18n.js";
 import { pickLocale } from "./lang/index.js";
@@ -30,6 +31,22 @@ export function registerConvShareRoutes(api: Hono<E>, ownBot: (c: Context<E>) =>
     const bot = ownBot(c);
     const gone = guard(c, () => deleteConversation(bot, Number(c.req.param("gen"))));
     return c.json({ deleted: gone, conversations: listConversations(bot) });
+  });
+  /** OBT-076 (threadmeta.ts): the threads of the open conversation; rename, archive, delete (with a short undo) one of them. */
+  api.get("/bots/:id/threads", (c) => { const bot = ownBot(c); return c.json({ threads: listThreads(bot, c.req.query("archived") === "1") }); });
+  api.patch("/bots/:id/threads/:seq", async (c) => {
+    const bot = ownBot(c), b = await json(c), seq = Number(c.req.param("seq"));
+    guard(c, () => { if (typeof b.title === "string") renameThread(bot, seq, b.title); if (typeof b.archived === "boolean") archiveThread(bot, seq, b.archived); });
+    return c.json({ ok: true, threads: listThreads(bot, c.req.query("archived") === "1") });
+  });
+  api.delete("/bots/:id/threads/:seq", (c) => {
+    const bot = ownBot(c), seq = Number(c.req.param("seq"));
+    return c.json({ ok: true, undoUntil: guard(c, () => deleteThread(bot, seq, runningThreads(bot.id).includes(seq))) });
+  });
+  api.post("/bots/:id/threads/:seq/undelete", (c) => {
+    const bot = ownBot(c);
+    if (!undeleteThread(bot, Number(c.req.param("seq")))) return fail(409, "Too late: this thread is already deleted.");
+    return c.json({ ok: true });
   });
   /** « Tout effacer » (OBT-052): every conversation, and the bot's files when asked. `confirm` must be the bot's name. */
   api.post("/bots/:id/erase-history", async (c) => {

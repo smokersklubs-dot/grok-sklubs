@@ -398,3 +398,64 @@ test("OBT-052: « Tout effacer » removes every conversation and share link, the
   // Someone else's bot: not theirs to erase.
   assert.notEqual((await call("POST", `/bots/${b.id}/erase-history`, { confirm: "Ardoise" }, other)).status, 200);
 });
+
+test("OBT-076: a thread is renamed, archived (writing in it reopens it) and deleted with a short undo; the main chat is never one", async () => {
+  const { deleteThread, undeleteThread, purgeDeletedThreads, listThreads, THREAD_UNDO_MS } = await import("../src/threadmeta.js");
+  const b = await fresh("Filou");
+  const bot = () => bots.byId(b.id)!;
+  const parent = rows.append(bot(), { kind: "message", role: "assistant", text: "Voici le plan du site" } as never);
+  rows.append(bot(), { kind: "message", role: "user", text: "détaille le point 2" } as never, parent.seq);
+  rows.append(bot(), { kind: "message", role: "assistant", text: "Point 2 : …" } as never, parent.seq);
+  const list = async (q = "") => (await call("GET", `/bots/${b.id}/threads${q}`)).json.threads as { thread: number; title: string; about: string; replies: number }[];
+  assert.deepEqual((await list()).map((t) => [t.thread, t.title, t.about, t.replies]), [[parent.seq, "", "Voici le plan du site", 2]]);
+  // Rename.
+  assert.equal((await call("PATCH", `/bots/${b.id}/threads/${parent.seq}`, { title: "  Plan   du site  " })).status, 200);
+  assert.equal((await list())[0].title, "Plan du site");
+  // Not a thread: the main chat, a reply, a message without replies.
+  assert.equal((await call("PATCH", `/bots/${b.id}/threads/0`, { title: "x" })).status, 404);
+  assert.equal((await call("DELETE", `/bots/${b.id}/threads/0`)).status, 404);
+  // Archive hides it; « Archivés » shows it; writing in it reopens it.
+  assert.equal((await call("PATCH", `/bots/${b.id}/threads/${parent.seq}`, { archived: true })).status, 200);
+  assert.equal((await list()).length, 0);
+  assert.equal((await list("?archived=1")).length, 1);
+  assert.equal((await call("POST", `/bots/${b.id}/messages`, { text: "encore une question", thread: parent.seq })).status, 200);
+  assert.equal((await list()).length, 1, "reopened by writing in it");
+  // Delete: gone from the list at once, back with « Annuler ».
+  const del = await call("DELETE", `/bots/${b.id}/threads/${parent.seq}`);
+  assert.equal(del.status, 200); assert.ok(del.json.undoUntil > Date.now());
+  assert.equal((await list()).length, 0);
+  assert.equal((await call("POST", `/bots/${b.id}/threads/${parent.seq}/undelete`)).status, 200);
+  assert.equal((await list()).length, 1);
+  assert.equal((await call("POST", `/bots/${b.id}/threads/${parent.seq}/undelete`)).status, 409, "nothing to undo");
+  // A thread whose turn runs is not deleted.
+  assert.throws(() => deleteThread(bot(), parent.seq, true), /working in this thread/);
+  // Deleted for good once the undo time is over: the replies go, the message stays.
+  const at = Date.now() - THREAD_UNDO_MS - 1;
+  deleteThread(bot(), parent.seq, false, at);
+  assert.equal(purgeDeletedThreads(), 1);
+  assert.equal(q.get<{ n: number }>("SELECT COUNT(*) AS n FROM rows WHERE bot_id = ? AND thread = ?", b.id, parent.seq)!.n, 0);
+  const kept = rows.get(b.id, bot().generation, parent.seq)!;
+  assert.equal(kept.body.kind === "message" && kept.body.text, "Voici le plan du site");
+  assert.equal(kept.body.kind === "message" && kept.body.replies?.count, 0);
+  assert.equal(undeleteThread(bot(), parent.seq), false);
+  assert.equal(listThreads(bot()).length, 0);
+});
+
+test("OBT-088: the global search also finds routines and files of the caller's own bots, never someone else's", async () => {
+  const { writeFileSync, mkdirSync } = await import("node:fs");
+  const { workspaceOf } = await import("../src/computer.js");
+  const b = await fresh("Chercheuse");
+  routines.create(b.id, { name: "Relance facture Zébulon", prompt: "Relance le client", trigger: "cron", schedule: "0 9 * * 1", timezone: "Europe/Paris" });
+  mkdirSync(path.join(workspaceOf(b.id), "devis"), { recursive: true });
+  writeFileSync(path.join(workspaceOf(b.id), "devis", "zebulon-2026.pdf"), "x");
+  const r = await call("GET", "/search?q=zébulon");
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.json.routines.map((x: { name: string; botName: string }) => [x.name, x.botName]), [["Relance facture Zébulon", "Chercheuse"]]);
+  assert.deepEqual(r.json.files.map((x: { path: string; dir: boolean }) => [x.path, x.dir]), [["devis/zebulon-2026.pdf", false]]);
+  assert.ok(Array.isArray(r.json.hits));
+  // One letter: nothing is searched. Another account: nothing of this bot.
+  const short = await call("GET", "/search?q=z");
+  assert.deepEqual([short.json.routines, short.json.files], [[], []]);
+  const theirs = await call("GET", "/search?q=zebulon", undefined, other);
+  assert.deepEqual([theirs.json.routines, theirs.json.files], [[], []]);
+});

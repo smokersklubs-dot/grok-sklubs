@@ -24,6 +24,8 @@ q.run("CREATE TABLE IF NOT EXISTS wake_later (id INTEGER PRIMARY KEY AUTOINCREME
 export const MIN_MINUTES = 1;
 export const MAX_MINUTES = 360;
 export const MAX_CHAIN = 6;
+/** OBT-043 (docs/cleanroom/11-openbot.md): at most this many waits open for one bot at a time. */
+export const MAX_OPEN_WAITS = 20;
 /** « Réveille-toi à 9 h » / « demain 14 h 30 »: a wake at a clock time, in the owner's time zone, at most this far ahead. */
 export const MAX_AT_DAYS = 7;
 
@@ -94,6 +96,8 @@ export async function fireDueWakes(now = Date.now()): Promise<number> {
 export const resetWaitChain = (botId: string, thread: number) => { chains.delete(chainKey(botId, thread)); };
 /** Waits planned for this bot (the chat lists them; "Tout arrêter" may drop them). */
 export const plannedWakes = (botId: string) => q.all<{ id: number; thread: number; due_at: number; reason: string }>("SELECT id, thread, due_at, reason FROM wake_later WHERE bot_id = ? ORDER BY due_at", botId);
+/** OBT-043 « Annuler » on one planned wait: it will not wake the bot. False when it already fired or is not this bot's. */
+export const dropWake = (botId: string, id: number) => Number(q.run("DELETE FROM wake_later WHERE id = ? AND bot_id = ?", id, botId).changes) > 0;
 export const dropWakes = (botId: string) => Number(q.run("DELETE FROM wake_later WHERE bot_id = ?", botId).changes);
 
 const obj = (properties: Record<string, unknown>, required: string[] = []): ToolSpec["inputSchema"] => ({ type: "object", properties, required });
@@ -127,6 +131,7 @@ export const waitTools: BuiltinTool[] = [{
     const woken = c.origin !== "user" && chains.get(chainKey(c.bot.id, thread));
     const chain = woken ? woken + 1 : 1;
     if (chain > MAX_CHAIN) return { content: `You already waited ${MAX_CHAIN} times in a row in this conversation. Do not wait again: tell the user where things stand and what you are waiting for.`, isError: true, summary: "too many waits" };
+    if (plannedWakes(c.bot.id).length >= MAX_OPEN_WAITS) return { content: `You already have ${MAX_OPEN_WAITS} waits open. Do not open another: tell the user what you are waiting for.`, isError: true, summary: "too many waits" };
     scheduleWake({ botId: c.bot.id, thread, minutes, reason, origin: c.origin, tainted: c.tainted, depth: c.depth, spend: turn?.spendKey, chain, due }, nowMs);
     const loc = c.user.locale;
     const sameDay = clock(due, "en", tz, true).slice(0, 10) === clock(nowMs, "en", tz, true).slice(0, 10);

@@ -1,5 +1,5 @@
 import { body, fail, HttpError } from "./routeinput.js"; import { knownErrorResponse, refusalText, serverErrorText } from "./apierrors.js"; import { GEM_HUNT, gemHuntCreatedText, gemHuntPrompt } from "./gemhunt.js"; import { isGemHuntPrompt } from "./clientshared/gemhunt.js"; import { effectiveDefaultLabel, labelModels, noAnsweringModel } from "./modellabels.js"; import { ComputerDiskFullError } from "./computerguard.js"; import { isLocale } from "./clientshared/locales.js"; import type { Locale } from "./shared.js";
-import { registerSectionRoutes } from "./sectionroutes.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { registerBrandKitRoutes } from "./brandkitroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js";
+import { registerSectionRoutes } from "./sectionroutes.js"; import { reopenThread } from "./threadmeta.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { registerBrandKitRoutes } from "./brandkitroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js";
 import { createHash } from "node:crypto";
 import { freeLlmProviderFor, freeLlmRef, registerFreeLlmRoutes } from "./freellmapi.js";
 import { freeModelFamily } from "./free-model-relay.js";
@@ -50,7 +50,7 @@ import { REACTIONS, type CheckinSettings, type ReactionEmoji, type ServerEvent, 
 import { videoService } from "./video.js";
 import { higgsfieldFor } from "./agent/tools.js"; import { registerMediaRoutes } from "./mediaroutes.js"; import { imageServiceFor } from "./mediakeys.js"; // audit OGAI: own media keys, Wan2GP
 import { dropRecording, noteInput, recording, retryRecording, saveRecording, startRecording, stopRecording } from "./teach.js";
-import { dayBound, searchMessages } from "./convsearch.js";
+import { dayBound, searchMessages } from "./convsearch.js"; import { searchFiles, searchRoutines } from "./globalsearch.js";
 import { registerMemoryNoteRoutes } from "./memoryroutes.js";
 import { approvals, account, audit, auditList, bots, clip, feedback, history, memories, pages, policies, publicBot, publicVault, rows, sections, settings, sha256, skills, skillText, tasks, users, vault, type BotRecord, type UserRecord, type VaultFields } from "./store.js";
 import { controlRequest, finishTakeover, holdControl, releaseControl } from "./takeover.js";
@@ -875,7 +875,7 @@ api.post("/bots/:id/messages", (c) => sendOnce(c, accessBot(c, "talk").bot.id, a
   if (text.length > 100_000) fail(413, "That message is too long.");
   const voice = b.origin === "voice";
   // `thread`: a reply in the thread on that message of the main chat.
-  const thread = threadParent(bot, b.thread);
+  const thread = threadParent(bot, b.thread); reopenThread(bot, thread); // OBT-076: writing in an archived thread reopens it (threadmeta.ts)
   // Goal mode (see below): the objective is checked before anything is written.
   const objective = bot.kind === "agent" ? (b.goal === true ? goalCommand(text) ?? text : goalCommand(text)) : null;
   if (objective !== null && !objective.trim()) fail(400, "Write the objective after /objectif.");
@@ -1274,7 +1274,7 @@ registerBrowserCallRoutes(api, (c) => accessBot(c, "talk"));
 
 api.get("/search", (c) => {
   const query = (c.req.query("q") ?? "").trim();
-  return c.json({ hits: query.length >= 2 ? searchMessages(c.get("user").id, query, { since: dayBound(c.req.query("since")), until: dayBound(c.req.query("until"), true) }) : [] }); // L73: date filter
+  return c.json({ hits: query.length >= 2 ? searchMessages(c.get("user").id, query, { since: dayBound(c.req.query("since")), until: dayBound(c.req.query("until"), true) }) : [], routines: searchRoutines(c.get("user").id, query), files: searchFiles(c.get("user").id, query) }); // OBT-088: routines and files too (globalsearch.ts) // L73: date filter
 });
 api.get("/bots/:id/history/:generation", (c) => {
   const bot = ownBot(c);
