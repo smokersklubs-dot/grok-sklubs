@@ -7926,6 +7926,7 @@ export const en = {
   "studio.follow.clearMarks": "Clear my marks",
   "studio.follow.again": "Analyse again",
   "studio.follow.stop": "Stop following",
+  "studio.export.stopLong": "Stop the export in progress",
   "studio.clean.jobTitle": "Voice cleaning ({level})",
   "studio.clean.readyBack": "The “{level}” cleaning finished while you were away.",
   "studio.job.apply": "Apply",

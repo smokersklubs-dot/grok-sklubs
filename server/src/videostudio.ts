@@ -11,8 +11,8 @@ import { clipLength, MAX_CLIPS, MAX_PROJECT_SECONDS, MAX_SHOTS, validClips, vali
 import { isStudioTechnique, studioTechniques, type StudioTechnique } from "./studiotechniques.js";
 import { validCaptions, type StudioCaption } from "./studiocaptions.js";
 import { studioCaptionStyles, studioMixSchema, validStudioMix, validCaptionStyle, type StudioMix, type StudioCaptionStyle } from "./studioproductionsettings.js";
-import { storyFromRush } from "./studiorush.js";
 import { enqueueRoughCut, enqueueRushProject } from "./studiorushtasks.js";
+import { rushToolRun } from "./studiorushtool.js";
 import { studioDesktopReady } from "./studioexec.js";
 import { roughStrengths } from "./studioretakes.js";
 import { roughSource, validRoughReview, type RoughReview } from "./studioroughcut.js";
@@ -371,17 +371,7 @@ export const videoRushTool: BuiltinTool = {
   label: "Sous-titrer le rush",
   run: async (a, c) => {
     if (c.origin && c.origin !== "user" || c.bot.userId !== c.user.id) return { isError: true, content: "Le montage est réservé à la demande du propriétaire de ce bot." };
-    try {
-      const story = storyFor(c.bot.id, await storyFromRush(c.bot, a, c.signal));
-      if (!story) return { isError: true, content: "Le montage contient des repères invalides." };
-      const name = "artifact-video-" + randomUUID();
-      const out = saveProject(name, story, c);
-      if (out.isError) return out;
-      const review = story.roughCut
-        ? ` ${story.roughCut.cuts.length} coupe(s) à vérifier et ${story.roughCut.highlights.length} passage(s) à revoir dans le Studio.`
-        : "";
-      return { summary: story.title, content: `Montage privé ${name}. ${story.captions?.length ?? 0} sous-titre(s) détecté(s).${review} ${out.content}` };
-    } catch (error) { return { isError: true, content: (error as Error).message }; }
+    return rushToolRun(c, a);
   },
 };
 

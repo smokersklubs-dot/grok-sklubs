@@ -7730,6 +7730,7 @@ export const zh: PartialDict = {
   "studio.follow.clearMarks": "清除我的标记",
   "studio.follow.again": "重新分析",
   "studio.follow.stop": "停止跟随",
+  "studio.export.stopLong": "停止正在进行的导出",
   "studio.clean.jobTitle": "清理人声（{level}）",
   "studio.clean.readyBack": "你离开期间，「{level}」清理已完成。",
   "studio.job.apply": "应用",

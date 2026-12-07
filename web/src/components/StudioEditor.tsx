@@ -490,7 +490,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
         {mp4 && <StudioMp4 key={name + "/" + savedVersion} bot={bot} name={name} version={savedVersion}
           dirty={dirty || busy} canNarrate={model.scenes.some(scene => scene.text.trim())} thread={thread}
           warnings={() => checkMontage(model).filter(p => p.severity === "warning").length}
-          onReview={() => { if (phone) setSheet("film"); else setTab("film"); }} />}
+          onReview={() => { if (phone) setSheet("film"); else setTab("film"); }} phone={phone} />}
       </StudioTopBar>
       {editable && <input ref={picker} type="file" hidden tabIndex={-1} aria-hidden="true" onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (file) picked(file); }} />}
       <ErrorNote>{error || (autosave.state === "error" ? autosave.error : "")}</ErrorNote>

@@ -7779,6 +7779,7 @@ export const it: PartialDict = {
   "studio.follow.clearMarks": "Cancella i miei segni",
   "studio.follow.again": "Rifai l’analisi",
   "studio.follow.stop": "Smetti di seguire",
+  "studio.export.stopLong": "Interrompi l’esportazione in corso",
   "studio.clean.jobTitle": "Pulizia della voce ({level})",
   "studio.clean.readyBack": "La pulizia «{level}» è finita mentre eri via.",
   "studio.job.apply": "Applica",

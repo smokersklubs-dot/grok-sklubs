@@ -7928,6 +7928,7 @@ export const fr: Dict = {
   "studio.follow.clearMarks": "Effacer mes repères",
   "studio.follow.again": "Relancer l’analyse",
   "studio.follow.stop": "Arrêter le suivi",
+  "studio.export.stopLong": "Arrêter l’export en cours",
   "studio.clean.jobTitle": "Nettoyage de la voix ({level})",
   "studio.clean.readyBack": "Le nettoyage « {level} » s’est terminé pendant ton absence.",
   "studio.job.apply": "Appliquer",
