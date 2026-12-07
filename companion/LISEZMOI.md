@@ -27,7 +27,7 @@ Tant que l'application n'est pas signée et notarisée par Apple, macOS refuse d
 
 ## Ce que fait l'application
 
-1. **Au premier lancement**, elle demande l'adresse de ton serveur Sklubot (pré‑remplie avec `https://sklubot.sklubs.fr`). L'adresse doit commencer par `https://` (sauf pour un serveur sur cet ordinateur : `http://localhost…`). Elle vérifie qu'un Sklubot répond ; sinon, appuie encore sur **Continuer** pour l'utiliser quand même.
+1. **Au premier lancement**, elle ouvre directement Sklubot (`https://sklubot.sklubs.fr`) : aucune adresse à taper. Si cet ordinateur avait déjà un Relais relié à un autre serveur, c'est ce serveur qui s'ouvre. Tu héberges ton propre Sklubot ? Menu **Sklubot › Changer de serveur…** (l'adresse doit commencer par `https://`, sauf pour un serveur sur cet ordinateur : `http://localhost…`).
 2. Ensuite, elle ouvre **ton Sklubot** comme dans le navigateur. Tu restes connecté d'une fois sur l'autre. La taille et la position de la fenêtre sont retenues.
 3. **Menu Sklubot** : Recharger · Changer de serveur… · Ouvrir dans le navigateur · Relais… · Lancer au démarrage · Rechercher une mise à jour · Quitter.
 4. **Notifications** : active‑les dans Sklubot (**Réglages › Notifications**), comme dans un navigateur ; elles s'affichent comme celles du système. Un clic dessus ramène la fenêtre. Les notifications « push » du navigateur (quand Sklubot est fermé) n'existent pas dans l'application : elle affiche les notifications tant qu'elle tourne, même fenêtre fermée si le Relais est allumé.
@@ -62,15 +62,23 @@ Menu **Sklubot › Relais…** (ou l'icône de la barre › **Relais…**) ouvre
 - « Mettre en pause » coupe la connexion : rien n'est envoyé pendant la pause.
 - **Règles de sécurité** (vérifiées par le serveur, puis encore ici) : fenêtres de terminal, réglages du système, gestionnaires de mots de passe et Sklubot lui-même sont refusés aux clics et à la frappe ; jamais de saisie dans un champ mot de passe, sauf un identifiant de ton coffre rempli par Sklubot sur le bon site ; la fenêtre au premier plan est relue juste avant chaque clic ou touche ; raccourcis dangereux refusés ; touches toujours relâchées à la fin. **Commandes** : activées par défaut (désactivables dans Sklubot, Réglages → Ordinateurs → Règles de sécurité) ; chacune est montrée sur une carte dans Sklubot, et ici la première de chaque session ; les commandes sensibles (supprimer, sudo, installer, `curl | sh`…) et celles qui lancent un script (40 premières lignes + empreinte) sont demandées ici à chaque fois. Détails : `docs/ORDINATEUR.md`.
 
-### Relier le Relais à ton serveur Sklubot
+### Relier cet ordinateur (un clic)
 
-1. Ouvre **Relais…**. L'adresse est pré‑remplie avec celle de la fenêtre Sklubot ; **Continuer**.
-2. Un code à 8 caractères s'affiche (par exemple `K7QM-2XPA`).
-3. Dans Sklubot : **Réglages › Ordinateurs › Relier un ordinateur**, tape ce code.
-4. C'est relié. La prochaine fois, le Relais se reconnecte tout seul quand l'application démarre.
+1. Connecte-toi à ton compte dans la fenêtre Sklubot.
+2. L'application te demande, dans **sa propre fenêtre de question** : « **Laisser tes bots utiliser cet ordinateur ?** » — **Oui, relier cet ordinateur** / **Plus tard**.
+3. **Oui** : c'est relié à ton compte, sans adresse ni code à taper. La prochaine fois, le Relais se reconnecte tout seul quand l'application démarre.
+
+- Cette question est posée par l'application elle-même, sur cet ordinateur : la page web ne peut pas y répondre à ta place. Après **Plus tard**, elle ne revient pas toute seule avant une semaine ; le bouton **Oui, relier cet ordinateur** de **Réglages › Mes appareils reliés** la repose quand tu veux. Elle n'est jamais posée pendant qu'un bot a la main sur l'ordinateur.
+- Comment ça marche : après ton « Oui », le Relais se connecte au serveur de la fenêtre et reçoit un code à usage unique (10 minutes) ; la page, connectée à ton compte, le confirme. L'ordinateur est donc relié au compte connecté dans la fenêtre, et à aucun autre. Le jeton d'accès de l'ordinateur ne quitte jamais le Relais.
+- Déjà relié à un autre compte ou à un autre serveur ? **Réglages › Mes appareils reliés** propose **Le relier à mon compte** ; la question de l'application le dit avant que tu répondes.
+
+#### Si ça ne s'est pas relié tout seul : le code
+
+1. Ouvre **Relais…** (menu Sklubot ou icône de la barre). Un code à 8 caractères s'affiche (par exemple `K7QM-2XPA`).
+2. Dans Sklubot : **Réglages › Mes appareils reliés › « Le code ne s'est pas relié tout seul ? Tape-le ici »**, tape ce code.
 
 - **Le code** vaut 10 minutes et ne sert qu'une fois ; s'il expire, le Relais en affiche un nouveau tout seul. Ne tape jamais un code que quelqu'un t'a donné.
-- Une fois relié, l'ordinateur apparaît dans **Réglages › Ordinateurs** (connecté, en pause, verrouillé, bot aux commandes) et dans le panneau de chaque bot, section **Mon ordinateur**. **Retirer** le déconnecte aussitôt : le Relais efface son accès et propose « Relier à nouveau ».
+- Une fois relié, l'ordinateur apparaît dans **Réglages › Mes appareils reliés** (connecté, en pause, verrouillé, bot aux commandes, avec la marche à suivre quand il ne peut pas servir : appli à ouvrir, « Reprendre », « Réautoriser le contrôle », nouvelle version) et dans le panneau de chaque bot, section **Mon ordinateur**. **Retirer** le déconnecte aussitôt : le Relais efface son accès et propose « Relier à nouveau ».
 - Côté Sklubot, un bot doit aussi obtenir **ton accord dans l'appli** (une carte dans la discussion) pour prendre le contrôle et pour chaque commande — en plus de la fenêtre du Relais. Le bouton **Stop** de l'appli termine la session à distance.
 - Tu peux couper les outils « Mon ordinateur » pour un bot dans ses réglages (Outils).
 
@@ -81,7 +89,7 @@ Quand un bot demande la main, une fenêtre s'ouvre : **Autoriser cette fois**, *
 Au premier lancement, Sklubot reprend une fois les réglages de l'ancien Relais (adresse du serveur, autorisations des bots, dossiers partagés, journal) ; l'ancien dossier n'est pas modifié.
 
 - **Windows** : l'accès est repris tel quel, rien à refaire.
-- **macOS et Linux** : l'accès de l'ancien Relais était chiffré par le trousseau du système au nom de « Sklubot Relais » ; la nouvelle application (« Sklubot ») ne peut pas le relire. Le Relais affiche alors un nouveau code : tape‑le dans **Réglages › Ordinateurs** (et retire l'ancien ordinateur de la liste). Les autorisations des bots et les dossiers partagés sont conservés.
+- **macOS et Linux** : l'accès de l'ancien Relais était chiffré par le trousseau du système au nom de « Sklubot Relais » ; la nouvelle application (« Sklubot ») ne peut pas le relire. Réponds « Oui » à « Laisser tes bots utiliser cet ordinateur ? » (ou tape le nouveau code du Relais dans **Réglages › Mes appareils reliés**) (et retire l'ancien ordinateur de la liste). Les autorisations des bots et les dossiers partagés sont conservés.
 - **Désinstalle l'ancien « Sklubot Relais »** ensuite (et décoche son démarrage automatique) : deux Relais avec le même accès se renverraient la connexion.
 
 ### Lire une appli au lieu de viser des pixels (Mac et Windows)
@@ -134,7 +142,7 @@ Choix techniques : **Electron** (fenêtres, icône, raccourci global, capture d'
 
 Organisation :
 
-- `src/main/main.js` : processus principal (Relais + branchement de la fenêtre) ; `app-window.js` : fenêtre Sklubot, écran du premier lancement, menu, badge, recherche de mise à jour ; `desktop-core.js` : règles pures et testées (adresse du serveur, origine autorisée, liens externes, permissions, versions, migration) ; `app-settings.js` : `sklubot.json`.
+- `src/main/main.js` : processus principal (Relais + branchement de la fenêtre) ; `auto-link.js` : « Laisser tes bots utiliser cet ordinateur ? » (accord sur l'ordinateur, puis code remis à la page connectée) ; `app-window.js` : fenêtre Sklubot, écran « Changer de serveur », menu, badge, recherche de mise à jour ; `desktop-core.js` : règles pures et testées (adresse du serveur, origine autorisée, liens externes, permissions, versions, migration) ; `app-settings.js` : `sklubot.json`.
 - `src/preload/web-preload.js` : seul pont donné au site (`window.sklubotDesktop.setBadge(n)`, `.focus()`), accepté uniquement depuis la fenêtre principale affichant l'origine du serveur. Côté web : `web/src/lib/desktop.ts` (sans effet dans un navigateur).
 - Sécurité de la fenêtre : `contextIsolation`, `sandbox`, pas de `nodeIntegration`, partition persistante dédiée `persist:sklubot` (les fenêtres locales du Relais gardent la session par défaut où tout est refusé), navigation limitée à l'origine du serveur (`will-navigate`, `will-redirect`, `setWindowOpenHandler`), permissions accordées à cette origine seulement (`setPermissionRequestHandler` / `setPermissionCheckHandler`). La fenêtre de connexion des applications connectées (`sklubot-oauth`, `web/src/lib/oauth.ts`) peut parcourir les pages `https` du fournisseur, sans pont ni permission.
 - Icônes : `npm run icons` (sous Linux sans écran : `xvfb-run -a npm run icons`) les régénère à partir du logo `web/public/icon.svg` : `build/icon.png`, `build/icons/*.png`, `build/icon.ico`, `build/icon.icns`, `assets/icon.png`, `assets/tray-*.png`, `assets/badge.png`.
@@ -160,6 +168,6 @@ npm run dist:mac               # sur macOS uniquement
 - Protocole du Relais : [`docs/RELAIS-PROTOCOLE.md`](../docs/RELAIS-PROTOCOLE.md) (inchangé ; l'application s'annonce toujours `sklubot-relais` dans le `hello`).
 - Sous Linux en root (conteneurs), Electron exige `--no-sandbox` ; les scripts de test l'ajoutent.
 - `SKLUBOT_RELAIS_TEST_AUTOCONFIRM=1` accepte automatiquement les demandes de consentement **uniquement** en développement (`app.isPackaged === false`) ; une version empaquetée l'ignore. Le serveur ne peut pas le régler.
-- Variables pour les tests : `SKLUBOT_DATA_DIR` (ou `SKLUBOT_RELAIS_DATA_DIR`) : dossier de données ; `SKLUBOT_RELAIS_SERVER` : adresse pré‑remplie du Relais (l'appairage reste obligatoire) ; `SKLUBOT_NO_UPDATE_CHECK=1` : pas de recherche de mise à jour.
+- Variables pour les tests : `SKLUBOT_DATA_DIR` (ou `SKLUBOT_RELAIS_DATA_DIR`) : dossier de données ; `SKLUBOT_RELAIS_SERVER` : adresse pré‑remplie du Relais (l'appairage reste obligatoire) ; `SKLUBOT_DEFAULT_SERVER` : serveur ouvert au premier lancement à la place de `https://sklubot.sklubs.fr` (tests, auto‑hébergement) ; `SKLUBOT_NO_UPDATE_CHECK=1` : pas de recherche de mise à jour.
 - Signature : macOS — `CSC_LINK`/`CSC_KEY_PASSWORD` (certificat « Developer ID Application ») et, pour la notarisation, `APPLE_ID`/`APPLE_APP_SPECIFIC_PASSWORD`/`APPLE_TEAM_ID` (ou `APPLE_API_KEY`/`APPLE_API_KEY_ID`/`APPLE_API_ISSUER`) ([electron-builder](https://www.electron.build/docs/notarization)) ; Windows — `WIN_CSC_LINK`/`WIN_CSC_KEY_PASSWORD`. Sans ces variables, les paquets sont produits non signés.
 - Mise à jour automatique (electron-updater) volontairement absente : sur macOS elle exige une application signée, et sur Windows la vérification de signature de l'installateur n'a de sens qu'avec un certificat ([electron-builder, Auto Update](https://www.electron.build/docs/auto-update)). À reconsidérer une fois les certificats en place.

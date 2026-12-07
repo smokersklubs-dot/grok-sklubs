@@ -1,4 +1,5 @@
 import { emit, getLive } from "../bus.js";
+import { noteTaskStart } from "./unattended.js";
 import { q } from "../db.js";
 import { tr } from "../i18n.js";
 import type { ToolSpec } from "../llm/types.js";
@@ -84,6 +85,7 @@ export function startTask(parent: BotRecord, title: string, goal: string, depth:
   audit(parent.userId, "tool", `${parent.name}: background task started — ${short}`, parent.id);
   const instruction = `${goal}\n\n${batch?.note ?? `[You are working on this as a background task the user follows on a card in ${parent.name}'s chat. Work step by step; when you need a decision only the user can make, use ask_user (they answer on the card). Finish with a clear report: the main conclusion first, then the details.]`}`;
   rows.append(helper, { kind: "message", role: "user", text: goal, origin: { kind: "bot", id: parent.id, name: parent.name } });
+  noteTaskStart(helper.id, parent.id); // L185: the owner's own task, or one a routine started (unattended.ts)
   // Imported lazily: the loop imports this module for its hooks.
   void import("./loop.js").then(({ enqueue }) => enqueue(helper.id, { kind: "bot", fromName: parent.name, text: instruction, depth: depth + 1, tainted }));
   return bgTasks.byId(id)!;

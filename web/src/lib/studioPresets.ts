@@ -362,12 +362,14 @@ const unit = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n >=
 /** The editor's own check of a shot's preset fields (the server checks them again on save). */
 export function validPresets(c: { transition?: unknown; camera?: unknown; textStyle?: unknown; focus?: unknown; mediaIn?: unknown; track?: unknown }) {
   const f = c.focus as { x?: unknown; y?: unknown } | undefined;
-  const track = c.track as { of?: unknown; path?: unknown } | undefined;
+  const track = c.track as { of?: unknown; path?: unknown; split?: { path?: unknown } } | undefined;
+  const pathOk = (path: unknown) => Array.isArray(path) && path.length <= 400 &&
+    path.every((k: { t?: unknown; x?: unknown; y?: unknown }) => !!k && typeof k.t === "number" && Number.isFinite(k.t) && unit(k.x) && unit(k.y));
   return one(presetIds.transition, c.transition) && one(presetIds.camera, c.camera) && one(presetIds.textStyle, c.textStyle) &&
     (f === undefined || (!!f && unit(f.x) && unit(f.y))) &&
     // The follow path (F4): fully checked and recomputed by the server, here only its shape for the drawing.
-    (track === undefined || (!!track && typeof track.of === "string" && Array.isArray(track.path) && track.path.length <= 400 &&
-      track.path.every((k: { t?: unknown; x?: unknown; y?: unknown }) => !!k && typeof k.t === "number" && Number.isFinite(k.t) && unit(k.x) && unit(k.y)))) &&
+    (track === undefined || (!!track && typeof track.of === "string" && pathOk(track.path) &&
+      (track.split === undefined || (!!track.split && pathOk(track.split.path))))) &&
     (c.mediaIn === undefined || (typeof c.mediaIn === "number" && Number.isFinite(c.mediaIn) && c.mediaIn >= 0 && c.mediaIn <= 86400));
 }
 export const validLookId = (v: unknown) => one(presetIds.look, v);

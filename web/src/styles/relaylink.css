@@ -1,0 +1,38 @@
+/* « Relier cet ordinateur » (components/RelayLink.tsx): one big action, short steps, folded fallbacks, remedy lines. */
+.relay-hero { display: flex; gap: 14px; align-items: flex-start; }
+.relay-hero-icon { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 12px; background: var(--surface-2); color: var(--text-2); }
+.relay-hero-body { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; flex: 1; }
+.relay-hero-body p { margin: 0; }
+.relay-hero-title { margin: 0; font-size: 16px; font-weight: 650; line-height: 1.3; }
+.relay-big { min-height: 44px; padding: 10px 18px; font-size: 15px; gap: 8px; }
+.relay-steps { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 0; padding-left: 22px; list-style: decimal; font-size: 14px; }
+.relay-steps li::marker { font-weight: 650; color: var(--text-3); }
+.relay-other > summary, .relay-fallback > summary { cursor: pointer; color: var(--text-2); font-size: 13.5px; font-weight: 550; min-height: 32px; display: list-item; padding: 6px 0; }
+.relay-other > summary:hover, .relay-fallback > summary:hover { color: var(--text); }
+.relay-other[open] > summary { margin-bottom: 6px; }
+.relay-fallback { border-top: 1px solid var(--border); padding-top: 4px; }
+.relay-fallback[open] { display: flex; flex-direction: column; gap: 8px; padding-bottom: 6px; }
+.relay-outcome { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px; background: var(--danger-soft); color: var(--danger); font-size: 13.5px; }
+.relay-outcome.is-soft { background: var(--surface-2); color: var(--text-2); }
+.relay-outcome > span { flex: 1 1 200px; min-width: 0; }
+.relay-fix { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: var(--warn-soft); color: var(--text); font-size: 13px; }
+.relay-fix > .icon { color: var(--warn); flex: none; }
+.relay-fix > span { flex: 1 1 220px; min-width: 0; }
+.relay-this { padding: 4px 0; }
+@media (max-width: 520px) {
+  .relay-hero-icon { display: none; }
+  .relay-big { width: 100%; justify-content: center; }
+}
+/* « Piloter mes bots depuis Claude Code » (components/ClaudeConnectGuide.tsx). */
+.claude-guide { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); }
+.claude-guide h4 { margin: 0; }
+.claude-guide p { margin: 0; }
+.claude-guide select { width: auto; display: inline-block; padding: 2px 8px; min-height: 28px; }
+.claude-steps > li { padding-bottom: 6px; }
+.claude-steps .btn { margin-top: 6px; gap: 6px; }
+.claude-command { margin: 6px 0 0; padding: 8px 10px; max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 var(--mono); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-md); }
+.claude-test { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.claude-test .btn { gap: 6px; }
+.claude-problems { margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; }
+.claude-problems dt { font-weight: 650; }
+.claude-problems dd { margin: 2px 0 0; color: var(--text-2); overflow-wrap: anywhere; }

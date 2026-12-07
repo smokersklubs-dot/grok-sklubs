@@ -28,6 +28,14 @@ const PATTERNS: RegExp[] = [
   /\b(want|would you like)\s+me\s+to\s+(continue|go on|proceed|keep going|do (it|that|this))\b[^.!]*\?/i,
   /\b(let me|give me a (moment|minute|sec))\b(?!\s+know)/i,
   /\b(working on it|on it!|stand by|hang tight|I['’]ll get back to you|I['’]ll report back)\b/i,
+  // Spanish, German, Italian, Portuguese, Chinese (I02: the 7 languages of the app, measured by server/eval)
+  /\b(voy a|vamos a)\s+(revisar|buscar|mirar|comprobar|verificar|preparar|enviar|hacer|ocuparme|encargarme|continuar|empezar|analizar|redactar|averiguar)/i,
+  /(\bme encargo\b|\bme ocupo\b|\bte digo algo\b|\bte aviso\b|\bte mantengo informad[oa]\b|\bdame un momento\b|¿\s*(quieres|quiere|desea)\s+que\s+(contin[uú]e|siga|empiece)|¿\s*(contin[uú]o|sigo)\s*\?)/i,
+  /\bich\s+werde\s+(?:\S+\s+){0,5}(prüfen|suchen|nachsehen|anschauen|erledigen|vorbereiten|senden|schicken|weitermachen|anfangen|analysieren|schreiben|kümmern|melden)\b/i,
+  /\b(ich kümmere mich( darum| drum)?|ich melde mich|einen moment|bin dran|(soll ich|möchtest du,? dass ich|willst du,? dass ich)\s+(?:\S+\s+){0,3}(weitermachen|fortfahren|weiter|anfangen|starten|loslegen))/i,
+  /\b(ti faccio sapere|ti aggiorno|me ne occupo( io)?|un attimo|(vado a|sto per)\s+(controllare|cercare|verificare|preparare|inviare|fare)|(vuoi|desideri)\s+che\s+(continui|proceda|vada avanti|inizi)|(continuo|procedo|vado avanti)\s*\?)/i,
+  /\b((vou|irei)\s+(verificar|procurar|ver|checar|preparar|enviar|fazer|continuar|come[cç]ar|analisar|redigir|cuidar)|j[aá] te digo|te aviso|te mantenho informad[oa]|um momento|um instante|deixa comigo|(quer|queres|deseja)\s+que\s+eu\s+(continue|prossiga|comece|siga)|(continuo|prossigo)\s*\?)/i,
+  /(要我继续|需要我继续|我继续吗|我接着|我这就|我马上去|我稍后|我会去|稍后回复|稍后告诉|稍后给你|稍等|请稍候)/,
 ];
 
 /** Whether the end of this reply is a promise to act (or a "shall I go on?") rather than a result. */

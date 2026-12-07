@@ -72,7 +72,7 @@ export function PageVersions({ page, defaultOpen = false }: { page: SharedPage; 
                 <span className="muted small">{noteText(t, v.note)}{v.author ? ` ${t(`pages.by.${v.author}` as Key)}` : ""} · {when(v.createdAt)}{v.files ? ` · ${t("pages.files" as Key, { n: v.files })}` : ""}</span>
               </span>
               <a className="btn btn-small" href={`/api/pages/${enc}/versions/${v.id}/view`} target="_blank" rel="noopener noreferrer"><Icon name="eye" size={13} /> {t("pages.viewVersion")}</a>
-              {!v.current && <PageDiffButton token={page.token} from={v.id} n={v.n} />}
+              {!v.current && <PageDiffButton token={page.token} from={v.id} n={v.n} botId={page.botId} title={page.title} />}
               {!v.current && <ConfirmButton className="btn btn-small" label={t("pages.restore")} confirmLabel={t("pages.restoreConfirm")} busyLabel="…" onConfirm={() => restore(v)} />}
             </li>
           ))}

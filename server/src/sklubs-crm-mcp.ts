@@ -5,6 +5,7 @@ import { config } from "./config.js";
 import { connectors } from "./connectors.js";
 import { CrmError, sklubsCrm } from "./sklubs-crm.js";
 import { privateCrmDraft } from "./sklubs-crm-operations.js";
+import { collectCrmNews, crmNewsCounts, crmNewsCursor, crmNewsFields } from "./sklubs-crm-events.js";
 import type { UserRecord } from "./store.js";
 
 type Env = { Variables: { user: UserRecord } };
@@ -151,6 +152,21 @@ const tools = [
         if (!matches.length) fields.push(["Client", "Aucun encaissement trouvé sous ce nom exact."]);
       }
       return { lien_privé: privateCrmDraft(user, "Totaux du grand livre CRM", fields) };
+    }),
+  tool("crm_nouvelles_lire", "Lit ce qui s’est passé dans le CRM depuis la dernière lecture : demandes client, propositions acceptées ou refusées, étapes de projet, argent, e-mails reçus, colis, tâches. Donne le nombre par type et un lien privé avec le détail. À utiliser pour un point ou un rapport, ou dans une routine. « relire_depuis » relit à partir d’un numéro sans rien oublier.",
+    z.object({ relire_depuis: z.number().int().min(0).optional() }).strict(), true, async ({ relire_depuis }, { user, signal }) => {
+      const after = relire_depuis ?? crmNewsCursor.get(user.id);
+      let read;
+      try { read = await collectCrmNews(user, after, signal, crm); }
+      catch (error) {
+        if (error instanceof CrmError && error.status === 403) return { statut: "jeton refusé", message: "Le CRM refuse le jeton de ce compte (absent, faux ou révoqué). Rien n’a été lu : préviens Lemexx pour le renouveler." };
+        throw error;
+      }
+      if (!read.events.length) { crmNewsCursor.set(user.id, read.next); return { nombre: 0, statut: "à jour", dernier_numéro: read.next }; }
+      const lien_privé = privateCrmDraft(user, "Nouvelles du CRM", crmNewsFields(read.events, user.locale));
+      crmNewsCursor.set(user.id, read.next); // only once the page exists: a failure above leaves the news unread
+      return { nombre: read.events.length, par_type: crmNewsCounts(read.events), dernier_numéro: read.next, reste_à_lire: read.more,
+        références: read.events.slice(-50).map(e => ({ numéro: e.id, type: e.kind, client: e.brandId ?? undefined, projet: e.projectId ?? undefined })), lien_privé };
     }),
   tool("crm_conversation_fils", "Liste les fils d’une conversation du CRM avant de choisir celui à lire.", z.object({ conversation: uuid }).strict(), true,
     async ({ conversation }, { user, signal }) => {

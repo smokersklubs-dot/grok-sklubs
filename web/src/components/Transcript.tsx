@@ -734,6 +734,7 @@ export function RowItems({ items, bot, readOnly, mode, all, openSteps }: { items
               const card = <CardView key={item.key} card={b.card} botId={bot.id} seq={item.row.seq} />;
               return readOnly ? <div key={item.key} inert>{card}</div> : card;
             }
+            if (b.kind === "event" && b.quiet) return null; // a technical line (routine started, nothing new): never shown in the chat
             if (b.kind === "event") return <EventRow key={item.key} body={b} botName={bot.name} botId={bot.id} seq={item.row.seq} />;
             if (b.kind === "notice") return <NoticeRow key={item.key} body={b} botId={bot.id} seq={item.row.seq} readOnly={!!readOnly} />;
             return null;

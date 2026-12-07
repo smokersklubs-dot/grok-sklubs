@@ -10,7 +10,7 @@ import { bots, users, type BotRecord, type UserRecord } from "./store.js";
  * time, two on the server; a user has at most one job of a kind in progress (the limits the synchronous requests
  * had). Cancelling clears the lease, aborts the desktop command, and the late result is ignored.
  */
-export const studioTaskKinds = ["clean", "rush", "rough"] as const;
+export const studioTaskKinds = ["clean", "rush", "rough", "pacing"] as const;
 export type StudioTaskKind = (typeof studioTaskKinds)[number];
 type State = "queued" | "working" | "ready" | "failed" | "cancelled";
 /** Why a job failed, for the editor's message in the user's language (studio.job.error.*). */

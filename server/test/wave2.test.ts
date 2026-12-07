@@ -200,6 +200,24 @@ test("routines keep a run history; a watch fires only when the page changes", as
   await until(() => requests.slice(seen).some((r) => JSON.stringify(r.messages).includes("Watch page")), "watch turn");
 });
 
+test("a watch on a library folder fires only when a new file arrives, with its name", async () => {
+  const { saveFile } = await import("../src/computer.js");
+  saveFile(bot.id, "uploads/old.txt", "already there");
+  await say(bot, 'call routine_create {"name":"Watch uploads","prompt":"Suggest what to do with the new files.","kind":"watch","watch_folder":"~/files/uploads/","every_minutes":15}');
+  const w = await until(async () => (await call("GET", `/bots/${bot.id}/routines`)).json.routines.find((r: any) => r.name === "Watch uploads"), "folder watch");
+  assert.deepEqual([w.watch.kind, w.watch.target], ["folder", "uploads"]);
+  const seen = requests.length;
+  assert.equal(await checkWatch(routines.byId(w.id)!), false, "first look only records what is there");
+  assert.equal(await checkWatch(routines.byId(w.id)!), false, "nothing new");
+  assert.equal(requests.length, seen, "no model call while nothing arrives");
+  saveFile(bot.id, "uploads/rush/clip-01.mp4", "new");
+  assert.equal(await checkWatch(routines.byId(w.id)!), true);
+  await until(() => requests.slice(seen).some((r) => { const m = JSON.stringify(r.messages); return m.includes("Watch uploads") && m.includes("rush/clip-01.mp4") && !m.includes("old.txt"); }), "folder watch turn");
+  assert.equal(await checkWatch(routines.byId(w.id)!), false, "the same file does not fire twice");
+  await say(bot, 'call routine_create {"name":"Escape","prompt":"x","kind":"watch","watch_folder":"../../etc"}');
+  assert.equal((await call("GET", `/bots/${bot.id}/routines`)).json.routines.some((r: any) => r.name === "Escape"), false);
+});
+
 test("outside content is marked, and makes even a trusted bot ask before changing things in an app", async () => {
   const con = (await call("POST", "/connectors", { name: "Notes", url: `${base}/mcp` })).json.connector;
   assert.equal(con.status, "ready");

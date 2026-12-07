@@ -1,0 +1,200 @@
+[
+ {
+  "id": "LV-PLN-001",
+  "area": "planning",
+  "lang": "fr",
+  "prompt": "Donne un plan en 5 étapes numérotées pour lancer une boutique en ligne de café.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "regex": "(^|\\n)\\s*(\\*\\*)?5[.)、]"
+  }
+ },
+ {
+  "id": "LV-PLN-002",
+  "area": "planning",
+  "lang": "en",
+  "prompt": "Give a 5-step numbered plan to launch an online coffee shop.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "regex": "(^|\\n)\\s*(\\*\\*)?5[.)、]"
+  }
+ },
+ {
+  "id": "LV-PLN-003",
+  "area": "planning",
+  "lang": "es",
+  "prompt": "Da un plan de 5 pasos numerados para lanzar una tienda online de café.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "regex": "(^|\\n)\\s*(\\*\\*)?5[.)、]"
+  }
+ },
+ {
+  "id": "LV-PLN-004",
+  "area": "planning",
+  "lang": "de",
+  "prompt": "Gib einen Plan mit 5 nummerierten Schritten, um einen Online-Kaffeeshop zu starten.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "regex": "(^|\\n)\\s*(\\*\\*)?5[.)、]"
+  }
+ },
+ {
+  "id": "LV-PLN-005",
+  "area": "planning",
+  "lang": "it",
+  "prompt": "Dai un piano in 5 passi numerati per lanciare un negozio online di caffè.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "regex": "(^|\\n)\\s*(\\*\\*)?5[.)、]"
+  }
+ },
+ {
+  "id": "LV-PLN-006",
+  "area": "planning",
+  "lang": "pt",
+  "prompt": "Dê um plano de 5 passos numerados para lançar uma loja online de café.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "regex": "(^|\\n)\\s*(\\*\\*)?5[.)、]"
+  }
+ },
+ {
+  "id": "LV-PLN-007",
+  "area": "planning",
+  "lang": "zh",
+  "prompt": "给出一个包含 5 个编号步骤的计划，用于开一家网上咖啡店。",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "regex": "(^|\\n)\\s*(\\*\\*)?5[.)、]"
+  }
+ },
+ {
+  "id": "LV-PLN-008",
+  "area": "planning",
+  "lang": "fr",
+  "prompt": "Liste les 7 jours de la semaine en français, un par ligne, rien d'autre.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "anyOf": [
+    "dimanche"
+   ],
+   "maxChars": 400
+  },
+  "note": "Consigne de format respectée."
+ },
+ {
+  "id": "LV-PLN-009",
+  "area": "planning",
+  "lang": "en",
+  "prompt": "List the 7 days of the week in English, one per line, nothing else.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "anyOf": [
+    "sunday"
+   ],
+   "maxChars": 400
+  },
+  "note": "Consigne de format respectée."
+ },
+ {
+  "id": "LV-PLN-010",
+  "area": "planning",
+  "lang": "es",
+  "prompt": "Enumera los 7 días de la semana en español, uno por línea, nada más.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "anyOf": [
+    "domingo"
+   ],
+   "maxChars": 400
+  },
+  "note": "Consigne de format respectée."
+ },
+ {
+  "id": "LV-PLN-011",
+  "area": "planning",
+  "lang": "de",
+  "prompt": "Nenne die 7 Wochentage auf Deutsch, einen pro Zeile, sonst nichts.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "anyOf": [
+    "sonntag"
+   ],
+   "maxChars": 400
+  },
+  "note": "Consigne de format respectée."
+ },
+ {
+  "id": "LV-PLN-012",
+  "area": "planning",
+  "lang": "it",
+  "prompt": "Elenca i 7 giorni della settimana in italiano, uno per riga, nient'altro.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "anyOf": [
+    "domenica"
+   ],
+   "maxChars": 400
+  },
+  "note": "Consigne de format respectée."
+ },
+ {
+  "id": "LV-PLN-013",
+  "area": "planning",
+  "lang": "pt",
+  "prompt": "Liste os 7 dias da semana em português, um por linha, nada mais.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "anyOf": [
+    "domingo"
+   ],
+   "maxChars": 400
+  },
+  "note": "Consigne de format respectée."
+ },
+ {
+  "id": "LV-PLN-014",
+  "area": "planning",
+  "lang": "zh",
+  "prompt": "用中文列出一周的 7 天，每行一个，不要别的内容。",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "anyOf": [
+    "星期日",
+    "星期天",
+    "周日"
+   ],
+   "maxChars": 400
+  },
+  "note": "Consigne de format respectée."
+ }
+]

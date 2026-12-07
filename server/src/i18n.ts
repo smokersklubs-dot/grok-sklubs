@@ -92,6 +92,8 @@ const FR: Record<string, string> = {
   "{from} could not finish this work ({why}) and hands it to you. Do it yourself and answer {owner} in your own chat — do not send it back to {from}, whose brain is not working right now.\n\nThe request:\n{task}": "{from} n'a pas pu finir ce travail ({why}) et te le confie. Fais-le toi-même et réponds à {owner} dans ton propre chat — ne le renvoie pas à {from}, dont le cerveau ne marche pas en ce moment.\n\nLa demande :\n{task}",
   // Bot API (botapi.ts, agent/authorize.ts).
   "A program asked for this through the Bot API: an action that cannot be undone needs your own yes.": "Un programme l'a demandé par l'API du bot : une action irréversible demande ton propre oui.",
+  "Nobody started this work (a routine, a background task or another bot): an action that cannot be undone waits for your own yes.": "Personne n'a lancé ce travail (une routine, une tâche de fond ou un autre bot) : une action irréversible attend ton propre oui.",
+  "Allow {bot} to do this while you were away?": "Autoriser {bot} à faire ceci en ton absence ?",
   "Allow {bot} to do this? A program asked for it through the Bot API.": "Autoriser {bot} à faire ceci ? Un programme l'a demandé par l'API du bot.",
   "Bot API": "API du bot",
   // Memory: notes set aside by memory_forget (agent/memorybook.ts).
@@ -195,7 +197,7 @@ const FR: Record<string, string> = {
   "YouTube refuses my server, so I could not read this video's transcript. How do we go on?": "YouTube refuse mon serveur : je n'ai pas pu lire la transcription de cette vidéo. Comment on continue ?",
   "served by {who}": "servi par {who}", "nobody answered": "personne n'a répondu", "tried: {list}": "essayé : {list}",
   "served": "servi", "empty": "vide", "error": "erreur", "not set up": "pas configuré", "too expensive": "trop cher", "paid: needs your yes": "payant : il faut ton accord",
-  "budget refused": "budget refusé", "in progress": "en cours", "same request, not charged again": "même demande, pas refacturée",
+  "approve the video plan first": "valide d'abord le scénario", "budget refused": "budget refusé", "in progress": "en cours", "same request, not charged again": "même demande, pas refacturée",
   "{bot} has read outside content. Allow its program to send {method} to {host} with the secret {item}?": "{bot} a lu du contenu extérieur. Autoriser son programme à envoyer {method} à {host} avec le secret {item} ?",
   "Allow {bot}'s program to call {host} with the secret {item}?": "Autoriser le programme de {bot} à appeler {host} avec le secret {item} ?",
   "The program never sees the secret: Sklubot adds it outside the computer, only for the hosts it is saved for.": "Le programme ne voit jamais le secret : Sklubot l'ajoute hors de l'ordinateur, seulement pour les hôtes enregistrés.",
@@ -205,6 +207,9 @@ const FR: Record<string, string> = {
   "The key “{name}” stopped working ({detail}).": "La clé « {name} » ne fonctionne plus ({detail}).",
   "Paused until it is fixed: {list}.": "En pause jusqu'à réparation : {list}.", "A connection broke": "Une connexion est cassée",
   "Paused — connection to redo: {name}": "En pause — connexion à refaire : {name}",
+  "⚠️ {bot} cannot run its routine “{routine}” at {time}: its {provider} connection has ended. Sign in again in Settings → My AI accounts.": "⚠️ {bot} ne pourra pas faire sa routine « {routine} » de {time} : sa connexion {provider} a pris fin. Reconnecte-la dans Réglages → Mes comptes IA.",
+  "Goal reached — paused: {what}": "But atteint — en pause : {what}",
+  "Routine goal reached": "But de la routine atteint",
   "Allow {bot} to use {provider} (paid) for a web search?": "Autoriser {bot} à utiliser {provider} (payant) pour une recherche web ?",
   "Allow {bot} to use {provider} (paid) for a transcription?": "Autoriser {bot} à utiliser {provider} (payant) pour une transcription ?",
   "use a paid provider": "utiliser un fournisseur payant", "Paid provider": "Fournisseur payant",
@@ -729,6 +734,11 @@ const FR: Record<string, string> = {
   "no code": "pas de code", "code typed": "code saisi", // L91 agent/codebox.ts
   "A code has 1 to 16 letters, digits, spaces or dashes.": "Un code fait de 1 à 16 lettres, chiffres, espaces ou tirets.", "The bot no longer waits for this code (it was stopped or restarted). Ask it again if it still needs one.": "Le bot n'attend plus ce code (il a été arrêté ou redémarré). Redemande-lui s'il en a encore besoin.", // L91 codeboxroutes.ts
   "That request no longer exists.": "Cette demande n'existe plus.", // L91 codeboxroutes.ts
+  // Charte de marque (brandkit.ts)
+  "Give each colour as #rrggbb.": "Donne chaque couleur au format #rrggbb.",
+  "The text colour is not readable enough on the background (contrast under 4.5:1). Choose a darker or lighter one.": "La couleur du texte n’est pas assez lisible sur le fond (contraste sous 4,5:1). Choisis-en une plus foncée ou plus claire.",
+  "A font name has letters, digits, spaces and dashes only.": "Un nom de police contient seulement des lettres, des chiffres, des espaces et des tirets.",
+  "The logo must be a file of the library, such as brand/logo.svg.": "Le logo doit être un fichier de la bibliothèque, par exemple brand/logo.svg.",
 };
 
 Object.assign(FR, { ...INLINE_FR, ...FR }, BEHAVIOUR_FR, SECURITY_FR, COMFORT_FR, TURN_FR, COMFORT7_FR, WAVE7_FR, LOOPPLUS_FR, MEDIA_FR, FINISH_FR, BOTCARE_FR, MODELVOICE_FR, COMPUTERSHARE_FR, PACE_FR, MEETINGBOT_FR, ANDROIDUSB_FR, CHANNELS_FR, CHATUI_FR, DESKTOP_FR, MEMRESEARCH_FR, PAGESAFETY_FR, LOADFIX_FR); // Lot 1 security texts (securityi18n.ts); comfort batch (comforti18n.ts); turn control (turni18n.ts)

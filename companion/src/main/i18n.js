@@ -12,7 +12,7 @@ const fr = {
   'setup.err.insecure': "L'adresse doit commencer par https:// (sauf pour un serveur sur cet ordinateur).",
   'setup.err.invalid': 'Cette adresse ne semble pas valide.',
   'pair.title': 'Saisis ce code dans Sklubot',
-  'pair.steps': "Dans l'application Sklubot : Réglages › Ordinateurs › Relier un ordinateur, puis tape ce code.",
+  'pair.steps': "Dans Sklubot : Réglages › Mes appareils reliés › « Le code ne s'est pas relié tout seul ? », puis tape ce code.",
   'pair.waiting': 'En attente de ta confirmation…',
   'pair.expires': 'Le code expire dans {s} s.',
   'pair.connecting': 'Connexion au serveur…',
@@ -171,6 +171,12 @@ const fr = {
   'desk.update.none': 'Tu as la dernière version ({current}).',
   'desk.update.failed': 'Impossible de vérifier les mises à jour pour le moment.',
   'desk.update.menu': 'Mise à jour disponible : {version}',
+  // « Relier cet ordinateur » from the Sklubot window (auto-link.js): a native dialog, answered only here.
+  'link.title': 'Laisser tes bots utiliser cet ordinateur ?',
+  'link.detail': "Cet ordinateur sera relié à ton compte Sklubot ({host}). Tes bots te demanderont toujours ton accord ici, sur cet ordinateur, avant de voir l'écran ou d'agir. Tu peux tout arrêter à tout moment avec {hotkey}.",
+  'link.detailRelink': "Cet ordinateur est déjà relié à un autre compte ou à un autre serveur Sklubot. Il sera relié à ton compte ({host}) à la place. Tes bots te demanderont toujours ton accord ici avant d'agir. Tout arrêter : {hotkey}.",
+  'link.yes': 'Oui, relier cet ordinateur',
+  'link.later': 'Plus tard',
 };
 
 /** @type {Record<keyof typeof fr, string>} */
@@ -184,7 +190,7 @@ const en = {
   'setup.err.insecure': 'The address must start with https:// (except for a server on this computer).',
   'setup.err.invalid': 'This address does not look valid.',
   'pair.title': 'Enter this code in Sklubot',
-  'pair.steps': 'In the Sklubot app: Settings › Computers › Connect a computer, then type this code.',
+  'pair.steps': 'In Sklubot: Settings › My linked devices › “The code didn’t link by itself?”, then type this code.',
   'pair.waiting': 'Waiting for your confirmation…',
   'pair.expires': 'The code expires in {s} s.',
   'pair.connecting': 'Connecting to the server…',
@@ -343,6 +349,11 @@ const en = {
   'desk.update.none': 'You have the latest version ({current}).',
   'desk.update.failed': 'Could not check for updates right now.',
   'desk.update.menu': 'Update available: {version}',
+  'link.title': 'Let your bots use this computer?',
+  'link.detail': 'This computer will be linked to your Sklubot account ({host}). Your bots will always ask you here, on this computer, before they see the screen or do anything. You can stop everything at any time with {hotkey}.',
+  'link.detailRelink': 'This computer is already linked to another Sklubot account or server. It will be linked to your account ({host}) instead. Your bots will always ask you here before doing anything. Stop everything: {hotkey}.',
+  'link.yes': 'Yes, link this computer',
+  'link.later': 'Later',
 };
 
 /** @param {string} locale @param {'auto'|'fr'|'en'} [pref] */

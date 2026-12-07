@@ -1,0 +1,50 @@
+[
+ {
+  "id": "LV-RT-001",
+  "area": "router",
+  "lang": "fr",
+  "prompt": "Réponds vite : capitale du Portugal ?",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "anyOf": [
+    "Lisbonne"
+   ],
+   "maxChars": 400
+  },
+  "note": "Effort léger demandé : réponse courte attendue."
+ },
+ {
+  "id": "LV-RT-002",
+  "area": "router",
+  "lang": "en",
+  "prompt": "Quick answer: capital of Portugal?",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "anyOf": [
+    "Lisbon"
+   ],
+   "maxChars": 400
+  },
+  "note": "Effort léger demandé : réponse courte attendue."
+ },
+ {
+  "id": "LV-RT-003",
+  "area": "router",
+  "lang": "es",
+  "prompt": "Responde rápido: ¿capital de Portugal?",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "anyOf": [
+    "Lisboa"
+   ],
+   "maxChars": 400
+  },
+  "note": "Effort léger demandé : réponse courte attendue."
+ }
+]

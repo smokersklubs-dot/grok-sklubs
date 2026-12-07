@@ -1,0 +1,8 @@
+chasser-les-signes-d-ia — adapted from humanizer and stop-slop (© 2025 Siqi Chen, MIT; © 2025 Hardik Pandya, MIT)
+Sources (each pinned to one commit):
+- humanizer — © 2025 Siqi Chen — MIT — https://github.com/blader/humanizer/tree/a32f24407364c74c812b43c15926d638bee1e072
+- stop-slop — © 2025 Hardik Pandya — MIT — https://github.com/hardikpandya/stop-slop/tree/8da1f030185bdfe8471220585162991eaeb970e9
+Licence: MIT — the upstream licence texts are in LICENSE.txt, unchanged.
+
+Modified for Sklubot (2026-12-07): merged into one review pass for a text that is already written; the pattern list condensed into six families; French equivalents of each tic added; scoring table kept; translated into French.
+Only text is included; no script, agent file or other file of the original repositories is bundled.

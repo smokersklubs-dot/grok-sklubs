@@ -755,13 +755,18 @@ export const settings = {
     q.run("INSERT INTO settings (user_id, memory) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET memory = excluded.memory", userId, JSON.stringify(next));
     return settings.memory(userId);
   },
-  /** The reviewer of "auto" mode: its model ("" = AUX_MODEL, else the bot's own). */
-  review(userId: string): { model: string } {
+  /**
+   * The reviewer of "auto" mode: its model ("" = AUX_MODEL, else the bot's own). `unattended`: in work no person started
+   * (routines, background tasks, bot-to-bot), an action that cannot be undone always waits for the owner's own yes
+   * ("ask", the default) or follows the usual rules ("rules": trust level, reviewer, "always allow").
+   */
+  review(userId: string): { model: string; unattended: "ask" | "rules" } {
     const raw = (safeJson(q.get<{ review: string }>("SELECT review FROM settings WHERE user_id = ?", userId)?.review ?? "{}") ?? {}) as Record<string, unknown>;
-    return { model: typeof raw.model === "string" && (raw.model === "" || MODEL_REF.test(raw.model)) ? raw.model : "" };
+    return { model: typeof raw.model === "string" && (raw.model === "" || MODEL_REF.test(raw.model)) ? raw.model : "", unattended: raw.unattended === "rules" ? "rules" : "ask" };
   },
-  saveReview(userId: string, f: { model: string }) {
-    q.run("INSERT INTO settings (user_id, review) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET review = excluded.review", userId, JSON.stringify({ model: f.model }));
+  saveReview(userId: string, f: { model?: string; unattended?: "ask" | "rules" }) {
+    const next = { ...settings.review(userId), ...Object.fromEntries(Object.entries(f).filter(([, v]) => v !== undefined)) };
+    q.run("INSERT INTO settings (user_id, review) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET review = excluded.review", userId, JSON.stringify(next));
     return settings.review(userId);
   },
   /** Spend checkpoint of the account (spec 07 A5): USD a task may spend since the user last spoke to it (0: off). */

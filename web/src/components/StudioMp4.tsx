@@ -3,6 +3,7 @@ import { t as tr } from "../i18n";
 import { api, errText } from "../api";
 import type { Attachment } from "../types";
 import { ErrorNote } from "./ui";
+import { Icon } from "./Icon";
 
 type Export = {
   id: string;
@@ -22,6 +23,7 @@ export function StudioMp4({
   thread,
   warnings,
   onReview,
+  phone,
 }: {
   bot: string;
   name: string;
@@ -32,6 +34,8 @@ export function StudioMp4({
   /** The quality check before export: how many warnings the montage has (export stays possible). */
   warnings?: () => number;
   onReview?: () => void;
+  /** On a phone the top bar is narrow: while the film is made, its one button stops the export. */
+  phone?: boolean;
 }) {
   const [pending, setPending] = useState(0);
   const [choice, setVoice] = useState<boolean | null>(null);
@@ -116,7 +120,12 @@ export function StudioMp4({
         {tr("studio.narrateCaptions")}
         </label>
       </details>}
-      {job?.file && !dirty ? (
+      {phone && job && (job.state === "working" || job.state === "queued") ? (
+        <button type="button" className="btn btn-small studio-mp4-cancel is-phone" aria-label={tr("studio.export.stopLong")}
+          title={tr("studio.export.stopLong")} onClick={() => void cancel()}>
+          <Icon name="stop" size={14} /> {tr("studio.job.cancel")}
+        </button>
+      ) : job?.file && !dirty ? (
         <a
           className="btn btn-small btn-primary"
           href={
@@ -139,7 +148,7 @@ export function StudioMp4({
                 : tr("studio.createMp")}
         </button>
       )}
-      {job && (job.state === "working" || job.state === "queued") && <button type="button" className="btn btn-small studio-mp4-cancel" onClick={() => void cancel()}>
+      {!phone && job && (job.state === "working" || job.state === "queued") && <button type="button" className="btn btn-small studio-mp4-cancel" onClick={() => void cancel()}>
         {tr("studio.job.cancel")}</button>}
       {pending > 0 && !busy && <div className="studio-export-check" role="status">
         <span>{tr("studio.quality.beforeExport", { count: pending })}</span>

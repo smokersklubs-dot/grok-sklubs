@@ -60,6 +60,11 @@ const fish = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     return;
   }
   const u = new URL(req.url!, "http://x");
+  if (u.pathname === "/wallet/self/api-credit" && req.method === "GET") {
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify({ _id: "w1", user_id: "u1", credit: "4.5", available_credit: "4.25", balance_status: "normal", has_free_credit: false }));
+    return;
+  }
   if (u.pathname === "/model" && req.method === "GET") {
     const title = u.searchParams.get("title") ?? "";
     const items = LIB.filter((m) => !title || m.title.toLowerCase().includes(title.toLowerCase()));
@@ -149,20 +154,24 @@ const lastFish = (p: string) => [...fishSeen].reverse().find((s) => s.url.starts
 
 test("documented request shapes: TTS body, streamed WAV completed, published prices", () => {
   assert.deepEqual(fishTtsBody({ text: "Salut.", voiceId: "voice0001fr", language: "fr-FR", speed: 1.2 }),
-    { text: "Salut.", reference_id: "voice0001fr", format: "wav", sample_rate: 24000, latency: "balanced", normalize: true, language: "fr-FR", prosody: { speed: 1.2 } });
+    { text: "Salut.", reference_id: "voice0001fr", format: "wav", sample_rate: 44100, latency: "balanced", normalize: true, language: "fr-FR", prosody: { speed: 1.2 } });
   // Speed 1 and "auto" are not sent (the API's own defaults); speed is clamped to the documented 0.5–2.0.
-  assert.deepEqual(fishTtsBody({ text: "x", voiceId: "", language: "auto", speed: 1 }), { text: "x", format: "wav", sample_rate: 24000, latency: "balanced", normalize: true });
+  assert.deepEqual(fishTtsBody({ text: "x", voiceId: "", language: "auto", speed: 1 }), { text: "x", format: "wav", sample_rate: 44100, latency: "balanced", normalize: true });
   assert.deepEqual((fishTtsBody({ text: "x", voiceId: "", speed: 9 }) as any).prosody, { speed: 2 });
   const wav = completeWav(Buffer.concat([streamedWavHeader(), Buffer.alloc(4801)]));
   assert.equal(wav.readUInt32LE(40), 4800);
   assert.equal(wav.readUInt32LE(4), 36 + 4800);
   assert.equal(wavDurationMs(wav), 100);
-  assert.equal(wavDurationMs(completeWav(Buffer.alloc(4800))), 100, "raw PCM is wrapped as 24 kHz 16-bit mono");
-  // $15 per million UTF-8 bytes (s2.1-pro); "é" is two bytes. Free model: 0. drama-3: $10 promo until 2026-12-01 08:00 UTC, then $50.
+  assert.equal(wavDurationMs(completeWav(Buffer.alloc(8820))), 100, "raw PCM is wrapped as 44.1 kHz 16-bit mono");
+  // $15 per million UTF-8 bytes (s2.1-pro); "é" is two bytes. Free model: 0. drama-3: $10 promo until 2026-12-15 08:00 UTC, then $50.
   assert.equal(fishTtsCost("s2.1-pro", "é".repeat(500_000)), 15);
   assert.equal(fishTtsCost("s2.1-pro-free", "abc"), 0);
+  assert.equal(fishTtsCost("s3-pro-free", "abc"), 0);
+  assert.equal(fishTtsCost("s3-pro", "é".repeat(500_000)), 15);
+  assert.equal(fishTtsCost("unknown-model", "é".repeat(500_000)), 15, "an unknown model is billed as the default s3-pro");
+  assert.equal(fishTtsCost("drama-3", "a".repeat(1_000_000), Date.UTC(2026, 11, 7)), 10);
   assert.equal(fishTtsCost("drama-3", "a".repeat(1_000_000), Date.UTC(2026, 10, 20)), 10);
-  assert.equal(fishTtsCost("drama-3", "a".repeat(1_000_000), Date.UTC(2026, 11, 2)), 50);
+  assert.equal(fishTtsCost("drama-3", "a".repeat(1_000_000), Date.UTC(2026, 11, 16)), 50);
   assert.equal(fishAsrCost(3599.2), 0.36, "rounded up to the second, $0.36 per hour");
   // Kokoro ids: language and gender from the documented prefix; weighted mixes accepted, junk refused.
   assert.deepEqual(kokoroVoiceOf("ff_siwis", "B-"), { id: "ff_siwis", name: "Siwis", language: "fr", gender: "female", grade: "B-" });
@@ -208,10 +217,17 @@ test("account settings: the Fish Audio key is sealed, never returned; the test s
   assert.equal(ttsLine.price_status, "reported");
   assert.ok(Math.abs(ttsLine.cost_usd - (Buffer.byteLength("Bonjour, ceci est un test de voix.") / 1e6) * 15) < 1e-12);
   assert.ok(Math.abs(lines.find((l) => l.model === "fish:transcribe-1-pro")!.cost_usd - (2 / 3600) * 0.36) < 1e-12, "1.2 s billed as 2 s");
+  // Checking the key: GET /wallet/self/api-credit with the saved key, nothing synthesized, the key never returned.
+  const chk = await call("GET", "/voice/fish/check");
+  assert.equal(chk.status, 200);
+  assert.deepEqual(chk.json, { ok: true, credit: 4.5, balance: "normal", freeCredit: false });
+  assert.equal(lastFish("/wallet/self/api-credit").headers.authorization, `Bearer ${KEY}`);
+  assert.ok(!JSON.stringify(chk.json).includes(KEY));
   // Removing the key: back to the browser.
   const off = await call("PUT", "/voice", { fishKey: null });
   assert.equal(off.json.settings.fish.hasKey, false);
   assert.equal(off.json.status.mode, "browser");
+  assert.equal((await call("GET", "/voice/fish/check")).status, 409, "no key: nothing to check");
   await call("PUT", "/voice", { fishKey: KEY });
 });
 

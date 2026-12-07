@@ -3,7 +3,7 @@
  * (templates/moneyprinter/reframe.py: FFmpeg + NumPy, no model), then studioreframe.ts makes the calm camera path.
  *
  *  - POST /bots/:id/video-studio/reframe (owner only): analyses a passage of one of the bot's uploaded videos and
- *    returns the track; the editor puts it on the shot as an ordinary change (undo, save, same checks as any save).
+ *    returns the track (`split: true`: two people, two stacked crops); the editor puts it on the shot as an ordinary change (undo, save, same checks as any save).
  *  - video_studio_reframe (bot tool, asked by the owner): the same on a shot of a project, saved as one version.
  */
 import { closeSync, readFileSync } from "node:fs";
@@ -31,20 +31,26 @@ export function filmRatio(story: Pick<StudioStory, "aspect" | "platform">): numb
 
 /** Analyse `length` seconds of the rush from `start` and make its track (or a reason in French). */
 export async function analyseRush(botId: string, userId: string, media: string, start: number, length: number, ratio: number,
-  mode: StudioTrackMode, fallback: { x: number; y: number } | undefined, signal?: AbortSignal): Promise<StudioTrack | { error: string }> {
+  mode: StudioTrackMode, fallback: { x: number; y: number } | undefined, signal?: AbortSignal, split = false): Promise<StudioTrack | { error: string }> {
   if (computerKind() !== "linux") return { error: "Le suivi du visage a besoin du bureau Linux du bot." };
   const match = rush.exec(media);
   if (!match || !Number.isFinite(start) || start < 0 || start >= 86_400 || !Number.isFinite(length) || length < 0.5 || length > 60 ||
     !Number.isFinite(ratio) || ratio < 0.3 || ratio > 3.5) return { error: "Choisis un plan vidéo de ce bot (60 secondes au plus)." };
   try { closeSync(openLibraryFile(botId, media).fd); } catch { return { error: "Cette vidéo est introuvable dans la bibliothèque du bot." }; }
   const result = await linuxExec(botId, userId, workspaceOf(botId), [python, "-I", "-B", "-c", script], 140, {
-    input: JSON.stringify({ bot: botId, folder: "uploads", filename: match[1], start, length }), signal, maxBytes: 65_536,
+    input: JSON.stringify({ bot: botId, folder: "uploads", filename: match[1], start, length, ...(split ? { two: true } : {}) }), signal, maxBytes: 131_072,
   });
   if (result.code !== 0) return { error: /numpy|audio-tools/.test(result.stderr) ? "Le moteur d’analyse est indisponible sur ce bureau Linux." : "Le studio n’a pas pu lire les images de ce passage." };
-  const report = JSON.parse(result.stdout) as { aspect: number; seen: [number, number, number][] };
-  const crop = cropOf(report.aspect, 1, ratio, 1);
+  const report = JSON.parse(result.stdout) as { aspect: number; seen: [number, number, number][]; second?: [number, number, number][] };
+  // Split view: each person fills half of the film's height, so the crop is made for a frame twice as wide.
+  const crop = cropOf(report.aspect, 1, split ? ratio * 2 : ratio, 1);
   const seen = report.seen.slice(0, 1200);
-  return { of: media, mode, crop, seen, path: trackPath(seen, undefined, mode, crop, fallback) };
+  const track: StudioTrack = { of: media, mode, crop, seen, path: trackPath(seen, undefined, mode, crop, fallback) };
+  if (!split) return track;
+  const second = (report.second ?? []).slice(0, 1200);
+  if (second.filter(s => s[1] >= 0).length < Math.max(2, second.length * 0.2))
+    return { error: "Une seule personne a été trouvée : l’écran partagé a besoin de deux personnes à l’image." };
+  return { ...track, split: { seen: second, path: trackPath(second, undefined, mode, crop, fallback) } };
 }
 
 export const studioReframeTool: BuiltinTool = {
@@ -59,6 +65,7 @@ export const studioReframeTool: BuiltinTool = {
         shot: { type: "integer", minimum: 1, description: "Shot number (1 = first)." },
         mode: { type: "string", enum: [...studioTrackModes], description: "auto (default: glide for small moves, cut for big jumps), glide, or cut." },
         remove: { type: "boolean", description: "Stop following (the shot goes back to its fixed framing)." },
+        split: { type: "boolean", description: "Two people: two stacked crops, one per person." },
       },
       required: ["name", "version", "shot"],
     },
@@ -76,7 +83,7 @@ export const studioReframeTool: BuiltinTool = {
     let track: StudioTrack | undefined;
     if (!a.remove) {
       if (!rush.test(scene.media)) return { isError: true, content: `Shot ${a.shot} has no video rush to follow.` };
-      const made = await analyseRush(c.bot.id, c.user.id, scene.media, scene.mediaIn ?? 0, scene.seconds, filmRatio(p.story), mode, scene.focus, c.signal);
+      const made = await analyseRush(c.bot.id, c.user.id, scene.media, scene.mediaIn ?? 0, scene.seconds, filmRatio(p.story), mode, scene.focus, c.signal, a.split === true);
       if ("error" in made) return { isError: true, content: made.error };
       track = made;
     }
@@ -109,8 +116,8 @@ export function registerStudioReframe(api: Hono<any>) {
     const focus = b?.focus && typeof b.focus.x === "number" && typeof b.focus.y === "number" &&
       b.focus.x >= 0 && b.focus.x <= 1 && b.focus.y >= 0 && b.focus.y <= 1 ? { x: b.focus.x, y: b.focus.y } : undefined;
     if (!b || typeof b.media !== "string" || typeof b.start !== "number" || typeof b.length !== "number" || typeof b.ratio !== "number" ||
-      (b.mode !== undefined && !studioTrackModes.includes(b.mode))) return c.json({ error: "Demande invalide." }, 400);
-    const made = await analyseRush(bot.id, user.id, b.media, b.start, b.length, b.ratio, b.mode ?? "auto", focus, c.req.raw.signal);
+      (b.mode !== undefined && !studioTrackModes.includes(b.mode)) || (b.split !== undefined && typeof b.split !== "boolean")) return c.json({ error: "Demande invalide." }, 400);
+    const made = await analyseRush(bot.id, user.id, b.media, b.start, b.length, b.ratio, b.mode ?? "auto", focus, c.req.raw.signal, b.split === true);
     if ("error" in made) return c.json({ error: made.error }, 400);
     return c.json({ track: made });
   });
