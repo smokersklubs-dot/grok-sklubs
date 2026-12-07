@@ -805,7 +805,7 @@ export interface UsageCapsView {
 }
 
 /** How bots can make videos on this server: through the user's Higgsfield app, a video API, both or neither. */
-export interface VideoStatus { provider: "xai" | "gemini" | "demo" | null; higgsfield: boolean }
+export interface VideoStatus { provider: "xai" | "gemini" | "kie" | "openrouter" | "demo" | null; higgsfield: boolean }
 
 /** A step-by-step skill the bot wrote from a demonstration, waiting for the user to check it. */
 export interface SkillDraft { name: string; when: string; steps: string }
