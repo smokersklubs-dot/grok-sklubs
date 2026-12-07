@@ -40,7 +40,7 @@ registerProvider({
   },
 });
 const { q } = await import("../src/db.js");
-const { users, bots, rows } = await import("../src/store.js");
+const { users, bots, rows, skills, memories } = await import("../src/store.js");
 const { registerTeamMcp, registerTeamMcpOwner } = await import("../src/teammcp.js");
 const { findSecrets } = await import("../src/shared.js");
 const { screen, holdAndOffer } = await import("../src/pastedsecrets.js");
@@ -179,6 +179,54 @@ test("an outside writer starts work through the bot API, respects an unattended 
   } finally {
     await api.close();
     await manage("DELETE", { id: issue.grant.id });
+  }
+});
+test("teach: skills arrive as drafts, notes as 'to check', secrets and sensitive topics refused, other bots unreachable", async () => {
+  const issue = (await (await manage("POST", { scopes: ["read", "teach"] })).json()) as any;
+  assert.deepEqual(issue.grant.scopes, ["read", "teach"]);
+  const api = await connect(issue.secret);
+  try {
+    const names = (await api.listTools()).tools.map((t) => t.name);
+    assert.deepEqual(names, ["list_bots", "wait_reply", "read_messages", "propose_skill", "add_note"]);
+    const proposed = unpack(
+      await api.callTool({
+        name: "propose_skill",
+        arguments: { bot_id: agent.id, name: "Devis stickers", description: "Quand un client demande un devis", text: "1. Demande la taille.\n2. Donne le prix." },
+      }),
+    );
+    assert.equal(proposed.status, "draft");
+    const stored = skills.list(agent.id).find((k) => k.id === proposed.skill_id)!;
+    assert.ok(stored.draft && stored.outside);
+    assert.match(stored.body, /Proposed by Claude Code/);
+    assert.ok(!skills.usable(agent.id).some((k) => k.id === proposed.skill_id), "the bot does not get a draft");
+    const again = await api.callTool({ name: "propose_skill", arguments: { bot_id: agent.id, name: "devis STICKERS", description: "x", text: "y" } });
+    assert.equal(again.isError, true);
+    const leaky = await api.callTool({ name: "propose_skill", arguments: { bot_id: agent.id, name: "Clé", description: "x", text: "OPENAI_API_KEY=abcdefghijklmnopqrstuvwxyz123456" } });
+    assert.equal(leaky.isError, true);
+    const note = unpack(await api.callTool({ name: "add_note", arguments: { bot_id: agent.id, text: "Les stickers vinyle sont livrés en 5 jours." } }));
+    assert.equal(note.status, "to_check");
+    const mem = memories.list(agent.id).find((m) => m.id === note.note_id)!;
+    assert.equal(mem.status, "contested");
+    assert.equal(mem.source, "import");
+    assert.equal((await api.callTool({ name: "add_note", arguments: { bot_id: agent.id, text: "Les stickers vinyle sont livrés en 5 jours." } })).isError, true);
+    assert.equal((await api.callTool({ name: "add_note", arguments: { bot_id: agent.id, text: "token ghp_abcdefghijklmnopqrstuvwx" } })).isError, true);
+    assert.equal((await api.callTool({ name: "add_note", arguments: { bot_id: agent.id, text: "Le client Paul est malade en ce moment." } })).isError, true);
+    for (const bot_id of [foreign.id, "missing"]) {
+      assert.equal((await api.callTool({ name: "add_note", arguments: { bot_id, text: "fact" } })).isError, true);
+    }
+    assert.ok(!memories.list(foreign.id).length);
+    assert.equal((await api.callTool({ name: "send_message", arguments: { bot_id: agent.id, text: "hi" } })).isError, true);
+  } finally {
+    await api.close();
+    await manage("DELETE", { id: issue.grant.id });
+  }
+  const plain = (await (await manage("POST", { scopes: ["read"] })).json()) as any;
+  const other = await connect(plain.secret);
+  try {
+    assert.equal((await other.callTool({ name: "add_note", arguments: { bot_id: agent.id, text: "fact" } })).isError, true);
+  } finally {
+    await other.close();
+    await manage("DELETE", { id: plain.grant.id });
   }
 });
 test("installation templates keep Sklubot tokens out of command history and reject external cleartext endpoints", () => {

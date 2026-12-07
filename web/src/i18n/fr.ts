@@ -6922,6 +6922,7 @@ export const fr: Dict = {
   "claudeAccess.readMessagesReplies": "Lire les messages et les réponses",
   "claudeAccess.sendMessages": "Envoyer des messages",
   "claudeAccess.createTasks": "Créer des tâches",
+  "claudeAccess.teachBots": "Proposer des compétences et des notes de mémoire (à valider)",
   "claudeAccess.copied": "Copié.",
   "claudeAccess.selectCopyText": "Sélectionne le texte et copie-le.",
   "claudeAccess.controlMyBotsFrom": "Piloter mes bots depuis Claude Code",

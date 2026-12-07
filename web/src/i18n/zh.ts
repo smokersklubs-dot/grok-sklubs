@@ -6580,6 +6580,7 @@ export const zh: PartialDict = {
   "claudeAccess.readMessagesReplies": "读取消息和回复",
   "claudeAccess.sendMessages": "发送消息",
   "claudeAccess.createTasks": "创建任务",
+  "claudeAccess.teachBots": "提议技能和记忆笔记（由你确认）",
   "claudeAccess.copied": "已复制。",
   "claudeAccess.selectCopyText": "请选中文本并复制。",
   "claudeAccess.controlMyBotsFrom": "从 Claude Code 操作我的机器人",
