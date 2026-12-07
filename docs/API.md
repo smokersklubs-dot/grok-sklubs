@@ -153,6 +153,7 @@ any route. Tokens are refreshed before they expire and on a 401; when the refres
 | PUT | `/checkins` | partial `CheckinSettings` | `CheckinSettings` |
 | POST | `/checkins/now` | – | `{ ok }` |
 | GET | `/usage` | – | `UsageSummary` |
+| GET | `/usage/cache` | – | `{ days: 30, total, byModel[], byBot[] }`, each with `inputTokens`, `cachedTokens`, `rate` (0–1): the share of the prompt the providers served again from their cache over the last 30 days, for the account, per model and per bot (12 rows each at most; `usagecache.ts`) |
 | PUT | `/usage/budget` | `{ budgetUsd: number \| null }` | `UsageSummary` |
 | GET | `/usage/caps` | – | `UsageCapsView` (today / this month per bot and account, caps measured; see docs/PLAFONDS.md) |
 | PUT | `/usage/caps` | `{ botId, period, unit, limit, mode?, warnPercent? }` | `UsageCapsView` |

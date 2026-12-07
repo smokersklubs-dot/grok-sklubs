@@ -41,6 +41,7 @@ export const it: Record<string, string> = {
   "Routine “{name}”: waiting for your approval — open the thread.": "Routine «{name}»: in attesa della tua approvazione, apri il thread.",
   "Routine “{name}”: done, nothing to report.": "Routine «{name}»: fatta, niente da segnalare.",
   "Routine “{name}”: nothing new.": "Routine «{name}»: niente di nuovo.",
+  "Routine “{name}”: test run finished — nothing new to report.": "Routine «{name}»: prova terminata, niente di nuovo da segnalare.",
   "Routine “{name}”: stopped ({why}). Open the thread to see the steps.": "Routine «{name}»: fermata ({why}). Apri il thread per vedere i passaggi.",
   "Loop between bots stopped: {from} kept sending work back and forth with {to}. Write to {to} to get it going again.": "Ciclo tra bot fermato: {from} continuava a rimandare il lavoro avanti e indietro con {to}. Scrivi a {to} per farlo ripartire.",
   "{from} handed back a request {to} had already passed on: stopped, so they do not pass it around in circles.": "{from} ha restituito una richiesta che {to} aveva già passato: fermato, così non se la passano in tondo.",

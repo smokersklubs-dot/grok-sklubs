@@ -6,6 +6,7 @@
 import type { Hono } from "hono";
 import { q } from "./db.js";
 import type { UserRecord } from "./store.js";
+import { cacheReuse } from "./usagecache.js";
 
 export const DAILY_DAYS = 30;
 const DAY = 86_400_000;
@@ -29,4 +30,5 @@ export function usageDaily(userId: string, nowMs = Date.now(), days = DAILY_DAYS
 
 export function registerUsageDaily(api: Hono<{ Variables: { user: UserRecord } }>) {
   api.get("/usage/daily", (c) => c.json(usageDaily(c.get("user").id)));
+  api.get("/usage/cache", (c) => c.json(cacheReuse(c.get("user").id))); // OBT-056 (usagecache.ts)
 }
