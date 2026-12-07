@@ -154,6 +154,12 @@ test("audit 3: a refusal is sent in the caller's language (account, else browser
   assert.doesNotMatch(missing.json.error, /does not exist/);
 });
 
+test("audit 3: the remaining refusals (a bot without a name, an unknown poll) are translated too", async () => {
+  // The account is French: every fail() wording has a French text now (errorsi18n.ts).
+  assert.equal((await call("POST", "/bots", { name: "  " })).json.error, "Donne un nom au bot.");
+  assert.equal((await call("POST", "/polls/nope/close")).json.error, "Ce sondage n'existe pas.");
+});
+
 test("audit 5/30: a computer that cannot start because the disk is full gets a clear message, not « Something went wrong »", async () => {
   const r = await call("GET", "/test-only/disk-full");
   assert.equal(r.status, 507);

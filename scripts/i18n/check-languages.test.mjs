@@ -1,7 +1,7 @@
 // The language check as a test (npm run check:i18n, part of npm test). Rules: scripts/i18n/check-languages.mjs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkAll, checkSurface, compare, countInline, inlineAllowlist, inlineBranches, inlineProblems, requiredKeys, summary } from "./check-languages.mjs";
+import { checkAll, checkSurface, compare, countInline, pluralSlotProblem, inlineAllowlist, inlineBranches, inlineProblems, requiredKeys, summary } from "./check-languages.mjs";
 import { locales, SURFACES } from "./dicts.mjs";
 
 const results = checkAll();
@@ -65,4 +65,14 @@ test("the inline scan catches the forms it should and ignores comments, lookups 
     'const g = localize(locale, "Hello", FR);',
   ].join("\n");
   assert.deepEqual(countInline(src), [1, 2, 3, 4]);
+});
+
+test("plural slots {n|one|other} must count a shown placeholder and give two forms", () => {
+  assert.equal(pluralSlotProblem("{n} {n|appareil|appareils}"), "");
+  assert.equal(pluralSlotProblem("{done} {done|étape faite|étapes faites} sur {n}"), "");
+  assert.match(pluralSlotProblem("{n} {n|appareil}"), /is not \{name\|one\|other\}/);
+  assert.match(pluralSlotProblem("{n} {n|a|b|c}"), /is not/);
+  assert.match(pluralSlotProblem("{m|appareil|appareils}"), /does not show/);
+  const r = compare(new Map([["k", "{n} {n|device|devices}"]]), new Map([["k", "{n} {x|appareil|appareils}"]]), "fr");
+  assert.ok(r.problems.some((p) => p.startsWith("k: plural slot")), r.problems.join("\n"));
 });

@@ -44,9 +44,15 @@ export function ReactArtifactEditor({ token, versionId, editable, newerVersion, 
   const canWrite = editable && draft?.versionId === versionId;
 
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  useEffect(() => registerArtifactChangeGuard(token, () => {
-    const state = leaving.current;
-    return (!state.dirty && !state.busy) || window.confirm(state.t(state.busy ? "reactArtifact.leaveCompiling" : "reactArtifact.discardConfirm"));
+  // Audit 8: the app's own question, not window.confirm (lib/reactArtifact.ts: ask, then retry once released).
+  const released = useRef(false);
+  useEffect(() => registerArtifactChangeGuard(token, {
+    ask: () => {
+      const state = leaving.current;
+      if (released.current) { released.current = false; return null; }
+      return !state.dirty && !state.busy ? null : state.t(state.busy ? "reactArtifact.leaveCompiling" : "reactArtifact.discardConfirm");
+    },
+    release: () => { released.current = true; },
   }), [token]);
   useEffect(() => {
     if (!dirty && !busy) return;
