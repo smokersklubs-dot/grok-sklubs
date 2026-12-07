@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {LivingEngine,STATES,PERSONALITIES,rms} from './engine.mjs';
+import {LivingEngine,STATES,rms} from './engine.mjs';
 import './style.css';
 const $=id=>document.getElementById(id);
 const engine=new LivingEngine(), viewport=$('viewport'), error=$('error'), audio=$('audio');
@@ -22,7 +22,7 @@ async function context(){if(!ctx)ctx=new AudioContext();await ctx.resume();retur
 function connect(input,listen){analyser=ctx.createAnalyser();analyser.fftSize=1024;input.connect(analyser);source=input;if(listen)analyser.connect(ctx.destination);}
 $('file').onchange=()=>{stopAudio();if(url)URL.revokeObjectURL(url);const file=$('file').files?.[0];url=file?URL.createObjectURL(file):null;if(url)audio.src=url;else audio.removeAttribute('src');audio.load();};
 audio.addEventListener('play',async()=>{const token=++audioEpoch;try{disconnectAudio();await context();if(token!==audioEpoch||audio.paused)return;mediaSource??=ctx.createMediaElementSource(audio);connect(mediaSource,true);mode='file';state('speaking');}catch(e){stopAudio();report(e);}});
-audio.addEventListener('pause',()=>{if(mode==='file'||mode===null){audioEpoch++;disconnectAudio();engine.setAudio(0);state('idle');}});
+audio.addEventListener('pause',()=>{if(mode==='file'&&audio.paused){audioEpoch++;disconnectAudio();engine.setAudio(0);state('idle');}});
 audio.addEventListener('ended',()=>{if(mode==='file')stopAudio();});
 $('mic').onclick=async()=>{stopAudio();const token=++audioEpoch;try{if(!navigator.mediaDevices?.getUserMedia)throw Error('Micro indisponible : utiliser localhost ou HTTPS.');const input=await navigator.mediaDevices.getUserMedia({audio:true});if(token!==audioEpoch||stopped){input.getTracks().forEach(t=>t.stop());return;}stream=input;await context();if(token!==audioEpoch||!stream)return;connect(ctx.createMediaStreamSource(stream),false);mode='mic';state('speaking');}catch(e){if(token===audioEpoch){stopAudio();report(e);}}};
 $('stop').onclick=stopAudio;
@@ -38,7 +38,7 @@ function surface(dir,t,wave,shape){
  if(shape==='drop')radius+=.14*y+.06*y*y;
  if(shape==='pebble')radius+=.035*Math.cos(3*angle)*ring;
  radius+=wave*(Math.sin(4*x+2*y+t*2)+.55*Math.cos(5*y-3*z-t*1.3));
- return p.copy(dir).multiplyScalar(radius).multiply(new THREE.Vector3(1,shape==='drop'?1.13:1,.82));
+ return p.set(x*radius,y*radius*(shape==='drop'?1.13:1),z*radius*.82);
 }
 const styles={silicone:{roughness:.43,metalness:0,clearcoat:.22,clearcoatRoughness:.65,sheen:0,transmission:0},velvet:{roughness:.95,metalness:0,clearcoat:0,sheen:1,sheenRoughness:.9,transmission:0},jelly:{roughness:.17,metalness:0,clearcoat:1,clearcoatRoughness:.15,sheen:0,transmission:.22,thickness:.8,ior:1.4},chrome:{roughness:.18,metalness:.95,clearcoat:.5,sheen:0,transmission:0},energy:{roughness:.28,metalness:.18,clearcoat:.6,sheen:0,transmission:0}};
 function material(){mat.color.set($('color').value);Object.assign(mat,styles[$('material').value]);mat.emissive.set($('color').value);mat.emissiveIntensity=$('material').value==='energy'?.35:0;mat.needsUpdate=true;}
