@@ -6152,6 +6152,7 @@ export const fr: Dict = {
   // L146 activity filter of the bot list (BotActivityFilter.tsx)
   "sidebar.activity.label": "Filtrer les bots par activité",
   "sidebar.activity.all": "Tous",
+  "sidebar.activity.unread": "Non lus",
   "sidebar.activity.waiting": "T'attendent",
   "sidebar.activity.working": "Au travail",
   "sidebar.activity.idle": "Au repos",

@@ -6004,6 +6004,7 @@ export const es: PartialDict = {
   "usage.daily.legend": "En gris, encima de las barras: la estimación para los modelos sin precio conocido.",
   "sidebar.activity.label": "Filtrar los bots por actividad",
   "sidebar.activity.all": "Todas",
+  "sidebar.activity.unread": "No leídos",
   "sidebar.activity.waiting": "Te espera",
   "sidebar.activity.working": "Trabajando",
   "sidebar.activity.idle": "En reposo",

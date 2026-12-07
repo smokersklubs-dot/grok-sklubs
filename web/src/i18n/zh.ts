@@ -5958,6 +5958,7 @@ export const zh: PartialDict = {
   "usage.daily.legend": "柱子上方的灰色部分：没有已知价格的模型的估算。",
   "sidebar.activity.label": "按动态筛选机器人",
   "sidebar.activity.all": "全部",
+  "sidebar.activity.unread": "未读",
   "sidebar.activity.waiting": "等你处理",
   "sidebar.activity.working": "工作中",
   "sidebar.activity.idle": "休息中",

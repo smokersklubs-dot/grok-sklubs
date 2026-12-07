@@ -6150,6 +6150,7 @@ export const en = {
   // L146 activity filter of the bot list (BotActivityFilter.tsx)
   "sidebar.activity.label": "Filter bots by activity",
   "sidebar.activity.all": "All",
+  "sidebar.activity.unread": "Unread",
   "sidebar.activity.waiting": "Waiting for you",
   "sidebar.activity.working": "Working",
   "sidebar.activity.idle": "Resting",

@@ -14,7 +14,10 @@ test("activity: waiting for you (a question, an approval, an unread reply) befor
   assert.equal(activityOf(bots[1], undefined), "waiting");
   assert.equal(activityOf(bots[2], live.c), "waiting");
   assert.equal(activityOf(bots[3], undefined), "idle");
-  assert.deepEqual(activityCounts(bots, live), { all: 4, waiting: 2, working: 1, idle: 1 });
+  assert.deepEqual(activityCounts(bots, live), { all: 4, unread: 1, waiting: 2, working: 1, idle: 1 });
+  // « Non lus » (OBT-086): only the bots with a reply not read yet, also counted under « T'attendent ».
+  assert.deepEqual(bots.filter((b) => matches(b, live[b.id], "unread")).map((b) => b.id), ["b"]);
+  assert.equal(parseFilter("unread"), "unread");
   assert.deepEqual(bots.filter((b) => matches(b, live[b.id], "waiting")).map((b) => b.id), ["b", "c"]);
   assert.equal(bots.filter((b) => matches(b, live[b.id], "all")).length, 4);
 });
