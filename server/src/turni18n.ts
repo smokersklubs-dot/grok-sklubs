@@ -1,5 +1,13 @@
 /** French texts of the turn-control batch (L63, L64, L72, L78, L79, L83, L84, L94, L97, L98), merged into i18n.ts FR. */
 export const TURN_FR: Record<string, string> = {
+  // OBT-013 (agent/botdelete.ts)
+  "Deleting bots": "Supprime des bots", "delete bots": "supprimer des bots", "Allow {bot} to delete the bot {names}?": "Autoriser {bot} à supprimer le bot {names} ?", "Allow {bot} to delete {n} bots: {names}?": "Autoriser {bot} à supprimer {n} bots : {names} ?",
+  "Each one goes to the trash with its conversations, memory and routines: you can restore it for {days} days.": "Chacun part à la corbeille avec ses conversations, sa mémoire et ses routines : tu peux le restaurer pendant {days} jours.",
+  "{bot} deleted: {names}. They stay {days} days in the trash.": "{bot} a supprimé : {names}. Ils restent {days} jours dans la corbeille.",
+  // OBT-052 (convshareroutes.ts)
+  "Type the bot's name to confirm.": "Tape le nom du bot pour confirmer.",
+  // OBT-183 (native/sendhold.ts)
+  "Sending the email to {to} in {n} s.": "Envoi de l'e-mail à {to} dans {n} s.", "Sending the email in {n} s.": "Envoi de l'e-mail dans {n} s.", "Too late: this message was already sent.": "Trop tard : ce message est déjà parti.",
   // L94 (agent/steering.ts, turncontrolroutes.ts)
   "The server restarted before I read your note: “{note}”. It is kept — press « Resume my note » to send it again.": "Le serveur a redémarré avant que je lise ta note : « {note} ». Elle est gardée — appuie sur « Reprendre ma note » pour la renvoyer.",
   "This note was already sent again, or is gone.": "Cette note a déjà été renvoyée, ou n'existe plus.",

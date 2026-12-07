@@ -7,6 +7,7 @@ import { Gloss } from "./Gloss";
 import { Icon } from "./Icon";
 import { ErrorNote, IconButton, Loading, Modal } from "./ui";
 import "./Comfort7.css";
+import { EraseHistory } from "./EraseHistory"; // « Tout effacer » (server convshare.ts eraseHistory)
 import { ConversationActions } from "./ConversationActions"; // delete / archive / share one conversation (server convshare.ts)
 
 /** Server convs.ts Conversation. */
@@ -102,6 +103,7 @@ export function ConversationsModal({ bot, onClose }: { bot: Bot; onClose: () => 
             </li>
           ))}
         </ul>
+        <EraseHistory bot={bot} onDone={onClose} />
       </div>
     </Modal>
   );

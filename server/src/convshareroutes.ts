@@ -1,12 +1,13 @@
 import type { Context, Hono } from "hono";
-import { runningThreads, submitUserMessage } from "./agent/loop.js";
+import { interrupt, runningThreads, submitUserMessage } from "./agent/loop.js";
+import { emit } from "./bus.js";
 import { ConvError, listConversations } from "./convs.js";
-import { archiveConversation, createShare, deleteConversation, listShares, revokeShare, sharedConversation, sharedPage } from "./convshare.js";
+import { archiveConversation, createShare, deleteConversation, eraseHistory, listShares, revokeShare, sharedConversation, sharedPage } from "./convshare.js";
 import { holdAndOffer, screen as screenSecrets } from "./pastedsecrets.js";
 import { fail } from "./routeinput.js";
 import { tr } from "./i18n.js";
 import { pickLocale } from "./lang/index.js";
-import { rows, type BotRecord, type UserRecord } from "./store.js";
+import { bots, rows, type BotRecord, type UserRecord } from "./store.js";
 import { MAX_PARALLEL_TASKS, laneCap } from "./agent/lanes.js";
 
 type E = { Variables: { user: UserRecord } };
@@ -29,6 +30,17 @@ export function registerConvShareRoutes(api: Hono<E>, ownBot: (c: Context<E>) =>
     const bot = ownBot(c);
     const gone = guard(c, () => deleteConversation(bot, Number(c.req.param("gen"))));
     return c.json({ deleted: gone, conversations: listConversations(bot) });
+  });
+  /** « Tout effacer » (OBT-052): every conversation, and the bot's files when asked. `confirm` must be the bot's name. */
+  api.post("/bots/:id/erase-history", async (c) => {
+    const bot = ownBot(c), b = await json(c);
+    if (String(b.confirm ?? "").trim().toLowerCase() !== bot.name.trim().toLowerCase()) return fail(400, "Type the bot's name to confirm.");
+    interrupt(bot.id);
+    const erased = eraseHistory(bot, b.files === true);
+    const generation = bots.resetConversation(bot.id);
+    emit(bot.userId, { type: "reset", botId: bot.id, generation });
+    bots.announce(bot);
+    return c.json({ erased, generation });
   });
   api.post("/bots/:id/conversations/:gen/archive", async (c) => {
     const bot = ownBot(c);

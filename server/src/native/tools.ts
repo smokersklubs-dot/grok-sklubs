@@ -4,7 +4,7 @@ import type { ToolSpec } from "../llm/types.js";
 import type { Locale, NativeAppId } from "../shared.js";
 import { bots, clip, users } from "../store.js";
 import { maskIfAccess } from "./access.js";
-import { fetchProblem } from "../net.js";
+import { fetchProblem } from "../net.js"; import { HOLD_CANCELLED, holdSend } from "./sendhold.js";
 import { accounts, apiProblem, callApi, labelKey, type AccountRecord, type ApiAnswer } from "./accounts.js";
 import { vendorUrl } from "./vendors.js"; import { SEARCH_CONSOLE } from "./searchconsole.js"; import { mailFingerprint, proveGmailSent, proveOutlookSent, readRaw, reportProof } from "./mailproof.js"; import { attachmentsOf, extrasLine, mimeMessage, outlookExtras, withSignature } from "./mailextras.js"; // L83 files, Bcc, signature
 
@@ -20,7 +20,7 @@ import { vendorUrl } from "./vendors.js"; import { SEARCH_CONSOLE } from "./sear
 
 export type Risk = "read" | "safe" | "write";
 /** `locale`: the user's language, for the notice that replaces the body of an email that grants account access. */
-interface Ctx { botId: string; locale?: Locale }
+interface Ctx { botId: string; locale?: Locale; thread?: number }
 export interface NativeToolDef {
   action: string; risk: Risk; label: string; description: string; schema: ToolSpec["inputSchema"];
   run(acc: AccountRecord, args: Record<string, any>, ctx: Ctx): Promise<{ text: string; summary: string }>;
@@ -570,7 +570,9 @@ export async function runNativeTool(accountId: string, action: string, args: Rec
   if (!acc) throw new Error("this account was disconnected");
   const def = toolsOfApp(acc.app).find((t) => t.action === action);
   if (!def) throw new Error(`there is no ${action} for ${acc.name}`);
-  const owner = bots.byId(ctx.botId)?.userId;
+  const bot = bots.byId(ctx.botId), owner = bot?.userId;
+  // OBT-183: an approved e-mail waits a few seconds, and the owner may still stop it (sendhold.ts).
+  if (action === "mail_send" && bot && await holdSend(bot, String(args.to ?? "").slice(0, 200), ctx.thread)) return { text: HOLD_CANCELLED, summary: "cancelled" };
   try { return await def.run(acc, args, { ...ctx, locale: ctx.locale ?? (owner ? users.localeOf(owner) : "en") }); }
   // The original error rides along as the cause: whether the request may have reached the vendor matters (executions.ts).
   catch (err) { throw new Error(fetchProblem(err) ?? (err as Error).message, { cause: err }); }
