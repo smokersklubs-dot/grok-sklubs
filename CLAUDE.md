@@ -40,3 +40,34 @@ Priorité : valider l'affichage et les interactions V4, affiner les ancrages/acc
 
 ### Preuve de qualification V4
 Le run GitHub Actions 47914889194 (commit f28c037e65a850f47c3a30d24b5a10fcbd3e6cdd) a réussi npm ci, 16/16 tests Node, compilation Vite et 3/3 tests Chromium, y compris scène Factory et migration V1. Captures dans l'artefact character-lab-browser-evidence 16100808934. La capture fantôme avec halo confirme le rendu, mais l'apparence reste un prototype à affiner. Les commits ultérieurs (optimisation et export Blender) doivent être vérifiés séparément. V5 n'est pas encore intégré : aucune modification des composants de production. Priorité : valider Blender, les ancrages, les matières et le rendu sur appareils réels, puis raccorder le moteur aux vrais événements et à l'audio du bot.
+
+## V5 — Live Intelligence Engine (intégration expérimentale dans le chat)
+La qualification V4 finale a réussi le run 47915535784 (laboratoire). V5 ajoute le panneau optionnel LiveCompanionPanel dans ChatView, dans le menu du bot « Afficher le compagnon 3D ». Désactivé au départ, actif pour le bot choisi pendant la session du chat ; fermer pour libérer le rendu. Les avatars existants ne sont pas remplacés. Aucune migration DB ni permission supplémentaire.
+
+### Architecture V5
+- web/src/components/companion3d/live-state.mjs : adaptateur des états réels (useBotState, live.activity.kind, call), attente d'autorisation prioritaire, erreur d'appel et interruption bornée, recherche/lecture/navigation/commande seulement si l'activité existe réellement. La pose joyeuse d'une réponse n'est jamais une preuve de réussite d'une mission.
+- web/src/components/companion3d/renderer.mjs : rendu WebGL chargé dynamiquement, réutilise LivingEngine, Shape Engine, Eye Engine et Accessory Engine de tools/character-lab/src. Un canvas pour le panneau, cible 30 FPS, pause hors écran/onglet caché, mouvement réduit, libération des ressources et repli 2D si WebGL échoue. Certains anciens designs sont approchés (pas de fidélité artistique complète), silicone par défaut ; le studio V4 et les profils restent séparés.
+- web/src/lib/voiceLevel.ts : readVoiceSample sépare l'amplitude mesurée de la synthèse serveur et l'estimation de rythme de la synthèse navigateur. Le panneau ne lit le niveau que pour l'appel actif du même bot en train de parler. Ne pas ajouter de capture micro, de nouveau service audio ni d'API payante. Les événements réels de l'appel restent gérés par le code vocal actuel.
+- Three.js 0.180.0 épinglé, entrée du lockfile vérifiée depuis le laboratoire. Dockerfile.production inclut les sources partagées. Traductions dans les sept langues web.
+
+### Qualification V5 à reproduire
+Depuis la racine :
+```bash
+npm ci
+npm run typecheck -w web
+npm run build -w web
+npm run check:bundle -w web
+npm run check:i18n
+node --test web/scripts/companion-live.test.mjs
+npm --prefix tools/character-lab ci --workspaces=false
+cd tools/character-lab
+npx playwright install chromium
+npx playwright test -c playwright.live.config.mjs
+```
+Le workflow Live Companion V5 teste les interactions dans le véritable ChatView du dev gallery avec données et sources audio de test, pas avec un vrai modèle connecté. Première qualification : run 47917566727, installation/typecheck/build/check:bundle/tests unitaires réussis ; résultat navigateur et commits ultérieurs à vérifier dans Actions. Le workflow Character Lab 3D reste la qualification du studio.
+
+### Essai utilisateur indispensable
+Démarrer une instance locale de SKLUBOT, se connecter, choisir un bot agent et ouvrir le menu de la conversation. Activer le compagnon 3D. Envoyer un vrai message à un modèle déjà configuré ; contrôler réflexion/recherche/attente et réponse réelle. Lancer l'appel vocal existant, parler, écouter, interrompre et changer de bot ; vérifier l'absence de fuite audio entre bots. Fermer et rouvrir le panneau, tester navigateur sans WebGL et préférence mouvement réduit. Mesurer la fluidité sur PC et smartphone physique, comparer aux références artistiques. Ne pas déclarer la V5 validée en production avant ces preuves.
+
+### Suite
+V5.1 : importer un profil V4 par bot avec persistance contrôlée, améliorer le rendu plein écran, la fidélité des yeux et accessoires, et qualifier la synchronisation vocale réelle. Blender/GLB : exporter et vérifier les assets, toujours non validés en Blender. V6 : collection de compagnons après approbation artistique du MASTER. Ne pas fusionner main ni déployer avant validation. Pas de garantie de produit fini ni d'intégration Android native à ce stade.
