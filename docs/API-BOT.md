@@ -8,9 +8,23 @@ Code : `server/src/botapi.ts` (clés et API REST), `server/src/botmcp.ts` (serve
 
 ## Créer une clé
 
-Pour piloter tous tes bots depuis le **Claude Code installé sur ton ordinateur**, ouvre plutôt **Réglages → Modèles → Piloter mes bots depuis Claude Code**. Choisis les permissions et crée ton accès d’équipe. Copie la commande adaptée à ton terminal, puis colle le jeton Sklubot à l’invite masquée. Dans une nouvelle session Claude Code, ouvre `/mcp` et demande « Liste mes bots Sklubot ». [Connexion HTTP de Claude Code](https://code.claude.com/docs/en/mcp)
+Pour piloter tous tes bots depuis le **Claude Code installé sur ton ordinateur**, ouvre plutôt **Réglages → Modèles → Piloter mes bots depuis Claude Code**. Choisis les permissions et crée ton accès d’équipe. La page te guide : ton système est reconnu (modifiable), un bouton copie la commande exacte, tu colles le jeton Sklubot à l’invite masquée, puis tu demandes « Liste mes bots Sklubot » dans une nouvelle session Claude Code. « **Tester la connexion** » attend la première utilisation de l’accès (jusqu’à 2 minutes) et dit si c’est bon ; la carte « Ça ne marche pas ? » liste les problèmes courants. Le jeton reste demandé à une invite masquée plutôt que glissé dans la commande : il ne finit ainsi ni dans l’historique du terminal ni à l’écran. [Connexion HTTP de Claude Code](https://code.claude.com/docs/en/mcp)
 
 Ce client se connecte à `/api/v1/team/mcp`. Il découvre automatiquement tes nouveaux bots. Chaque lecture, message ou tâche vise le `bot_id` choisi. Les chats Sklubot continuent d’utiliser leur modèle et leur bureau configurés. L’écran Modèles indique la dernière utilisation et permet de révoquer l’accès. Si tu dois remplacer la configuration locale existante, retire son ancienne entrée avec `claude mcp remove --scope user sklubot-team`, puis utilise la nouvelle commande.
+
+### Enseigner à tes bots (permission « Proposer des compétences et des notes de mémoire »)
+
+Cette permission n'existe que pour l'accès d'équipe Claude Code (pas pour les clés d'un bot). Elle ajoute deux outils
+(code : `server/src/teamteach.ts`, tests : `server/test/team-mcp.test.ts`) :
+
+| Outil | Ce qui se passe |
+|---|---|
+| `propose_skill` (`bot_id`, `name`, `description`, `text`) | La compétence arrive **en brouillon**, marquée « venue de l'extérieur », avec en bas « Proposed by Claude Code · équipe ». Le bot ne la reçoit qu'après que tu l'actives dans son onglet Compétences. La vérification de sécurité s'applique comme pour toute compétence. |
+| `add_note` (`bot_id`, `text`, 500 caractères au plus) | La note entre dans la mémoire du bot **« à vérifier »** : le bot s'en sert avec prudence tant que tu ne l'as pas confirmée, corrigée ou oubliée dans l'onglet Mémoire. |
+
+Refusé : un texte qui ressemble à une clé ou un jeton, une note sur un sujet sensible (santé, religion, adresse…),
+un nom de compétence déjà pris, une note déjà présente, et plus de 30 ajouts par heure. Chaque ajout laisse une ligne
+dans le journal d'activité. Ces outils ne répondent à aucune demande d'accord et ne suppriment ni ne modifient rien.
 
 Réglages du bot → **Accès API** → *Nouvelle clé* : un nom (le programme qui va s'en servir) et des permissions.
 

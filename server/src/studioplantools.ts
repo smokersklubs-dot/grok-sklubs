@@ -33,7 +33,7 @@ function planText(plan: StudioPlan, story: StudioStory): string {
     `Plan (${plan.status === "approved" ? "approved by the owner" : "waiting for the owner's approval"}): hook “${plan.hook}”, ${plan.shots.length} shots, ${Math.round(plan.shots.reduce((n, s) => n + s.seconds, 0))} s for a target of ${plan.target} s.`,
     ...lines,
     cost.free ? "Cost: free (everything is drawn or supplied)." : `Cost: ${cost.paidShots ? `${cost.paidShots} generated picture(s), ${cost.ceiling ? "at most " : ""}${money(cost.usd)}` : "no generated picture"}${cost.voice ? "; synthetic voice: price shown by the voice service" : ""}.`,
-    missing.length ? `Missing: ${missing.map(m => `shot ${m.n} (${m.why === "upload" ? "the user's footage" : m.why === "stock" ? "a stock video (the user's own stock key)" : "a paid picture, after approval"}: ${m.visual})`).join("; ")}.` : "Missing: nothing.",
+    missing.length ? `Missing: ${missing.map(m => `shot ${m.n} (${m.why === "upload" ? "the user's footage" : "a paid picture, after approval"}: ${m.visual})`).join("; ")}.` : "Missing: nothing.",
     plan.assumptions?.length ? `Assumed: ${plan.assumptions.join("; ")}.` : "",
     plan.left ? `Left out of the document: ${plan.left}` : "",
   ].filter(Boolean).join("\n");
@@ -44,7 +44,7 @@ const shotSchema = {
   properties: {
     narration: { type: "string", description: `Spoken line or caption, about ${WORDS_PER_SECOND} words/s.` },
     visual: { type: "string", description: "What is seen (200 chars max)." },
-    source: { type: "string", enum: [...planSources], description: "user: own media; stock: placeholder; graphic: free template; ai: paid picture, after approval." },
+    source: { type: "string", enum: [...planSources], description: "user: own media; graphic: free template; ai: paid picture, after approval." },
     media: { type: "string", description: "source user: uploads/ file." },
     preset: { type: "string", description: "source graphic: template id from video_studio_catalog." },
     values: { type: "object", description: "Template inputs." },
@@ -57,7 +57,7 @@ const shotSchema = {
 export const studioPlanTool: BuiltinTool = {
   spec: {
     name: "video_studio_plan",
-    description: "Brief or document → video plan (ask at most 3 key questions, else assume). Builds a free first draft in the studio and shows the owner storyboard cards with the cost; paid shots stay placeholders. NEVER generate a paid picture before video_studio_plan_status says approved. For a document pass source_text and each line's quote.",
+    description: "Brief or document → video plan (ask at most 3 key questions, else assume). Builds a free first draft in the studio and shows the owner storyboard cards with the cost; paid shots stay placeholders. No paid picture before approval (image_generate refuses; pass studio_project). For a document pass source_text and each line's quote.",
     inputSchema: {
       type: "object",
       properties: {

@@ -1,6 +1,8 @@
 """Draw the existing studio canvas in a disposable headless Chromium profile."""
 import base64
 import json
+import os
+import signal
 import subprocess
 import time
 import urllib.request
@@ -16,16 +18,20 @@ class StudioCanvas:
             "chromium", "--headless", "--no-sandbox", "--disable-dev-shm-usage",
             "--disable-background-networking", "--disable-gpu", "--remote-debugging-port=0",
             "--remote-allow-origins=*", "--user-data-dir=" + str(folder), "about:blank",
-        ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         try:
-            port_file = folder / "DevToolsActivePort"
+            # Chromium creates DevToolsActivePort before writing the port into it: wait for a complete first line.
+            port_file, port = folder / "DevToolsActivePort", None
             for _ in range(160):
-                if port_file.is_file():
+                lines = port_file.read_text().splitlines() if port_file.is_file() else []
+                if lines and lines[0].isdigit():
+                    port = int(lines[0])
                     break
                 if self.browser.poll() is not None:
                     raise RuntimeError("Chromium failed to start")
                 time.sleep(.1)
-            port = int(port_file.read_text().splitlines()[0])
+            if port is None:
+                raise RuntimeError("Chromium did not open its debugging port")
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/json", timeout=8) as response:
                 page = next(tab for tab in json.load(response) if tab["type"] == "page")
             self.socket = websocket.create_connection(page["webSocketDebuggerUrl"], suppress_origin=True, timeout=30)
@@ -89,9 +95,25 @@ class StudioCanvas:
     def close(self):
         if self.socket:
             self.socket.close()
-        self.browser.terminate()
+        # Chromium's helper processes can outlive the browser process for a moment and keep writing into the profile
+        # folder, which the caller deletes right after ("Directory not empty"): stop its whole process group, then wait
+        # until none of them is left.
+        self.signal_group(signal.SIGTERM)
         try:
             self.browser.wait(timeout=5)
         except subprocess.TimeoutExpired:
-            self.browser.kill()
+            self.signal_group(signal.SIGKILL)
             self.browser.wait()
+        for _ in range(50):
+            if not self.signal_group(0):
+                return
+            time.sleep(.1)
+        self.signal_group(signal.SIGKILL)
+        time.sleep(.2)
+
+    def signal_group(self, number):
+        try:
+            os.killpg(self.browser.pid, number)
+            return True
+        except (ProcessLookupError, PermissionError):
+            return False

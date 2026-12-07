@@ -47,7 +47,7 @@ export const KNOWN_SEALED: Record<string, string> = {
 };
 /** Sealed values inside JSON columns: table, column, keys of the object that hold sealed strings. */
 export const JSON_FIELDS: { table: string; column: string; keys: string[]; label: string }[] = [
-  { table: "settings", column: "voice", keys: ["sttKeyEnc", "ttsKeyEnc", "fishKeyEnc"], label: "voice provider API keys (speech-to-text, text-to-speech, Fish Audio)" },
+  { table: "settings", column: "voice", keys: ["sttKeyEnc", "ttsKeyEnc", "fishKeyEnc", "elevenKeyEnc"], label: "voice provider API keys (speech-to-text, text-to-speech, Fish Audio, ElevenLabs)" },
 ];
 
 export interface LocationReport { where: string; label: string; total: number; current: number; resealed: number; unreadable: number; byKey: Record<string, number> }

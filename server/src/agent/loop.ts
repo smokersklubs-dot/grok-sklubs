@@ -1,4 +1,5 @@
 import { clearLive, emit, getLive, setLive } from "../bus.js";
+import { ownerAnswered } from "./reviewbreaker.js";
 import { userBlocks } from "../attachmentpreviews.js";
 import { browserAvailable, computerKind, screen, shellAvailable, shellOnHost } from "../computer.js";
 import { config } from "../config.js";
@@ -949,7 +950,7 @@ async function modelLoop(turn: Turn) {
     carry = null;
     const call = () => provider.runTurn({
       // The turn's stop, and "Switch AI" for this call only (watch.ts).
-      model, system: turn.system, tools: requestingReport ? [] : turn.tools, effort: bot.effort as Effort, webSearch: !requestingReport && !bot.disabledTools.includes("web"), signal: callSignal(bot.id, turn.signal),
+      model, system: turn.system, tools: requestingReport ? [] : turn.tools, effort: bot.effort as Effort, conversationKey: `${bot.id}-${turn.thread || 0}`, webSearch: !requestingReport && !bot.disabledTools.includes("web"), signal: callSignal(bot.id, turn.signal),
       freeRelay: freeRelay && nextFree() >= 0,
       // Old pictures dropped (only the latest screenshots of this turn are sent again), old long tool results pruned.
       messages: prepareMessages(history.load(bot.id, turn.generation, turn.thread)),
@@ -1433,7 +1434,7 @@ async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "e
   if (st.approvalId) {
     const status = approvals.byId(st.approvalId)?.status;
     if (status === "pending") return "paused";
-    decided = status === "allowed" || status === "always" ? "allow" : "deny";
+    decided = status === "allowed" || status === "always" ? "allow" : "deny"; ownerAnswered({ bot, user, thread: st.thread ?? turn.thread }, decided === "allow"); // coupe-circuit du relecteur (reviewbreaker.ts)
     answered = st.approvalId;
     st.approvalId = "";
   }

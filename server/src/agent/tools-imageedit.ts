@@ -6,6 +6,7 @@ import { editApiOf, editImage, EditRefused, OPENAI_EDIT_IMAGES_MAX, XAI_EDIT_REF
 import { alwaysAllowed, costNote, imageCost, refundNotice } from "../mediacost.js";
 import { imageServiceFor } from "../mediakeys.js";
 import { bots, clip, rows } from "../store.js";
+import { pendingPlanBlock } from "../studiopaidguard.js";
 import { idemKeyOf, release, reserve, settle } from "../thirdparty.js";
 import type { BuiltinTool, ToolContext } from "./tools.js";
 
@@ -36,20 +37,22 @@ const editTool: BuiltinTool = {
         mask: { type: "string", description: "Optional: path of a PNG mask the same size, transparent where the change goes (OpenAI only)" },
         references: { type: "array", items: { type: "string" }, description: `Optional: paths of reference pictures (at most ${XAI_EDIT_REFS_MAX} with xAI, ${OPENAI_EDIT_IMAGES_MAX - 1} with OpenAI)` },
         filename: { type: "string", description: "Short file name without extension" },
+        studio_project: { type: "string", description: "artifact-video-… name when it is for a studio project" },
       },
       required: ["prompt", "image"],
     },
   },
   activity: "saving", label: "Editing an image", audited: true, group: "images",
-  gate: (_a, ctx) => {
+  gate: (a, ctx) => {
     const owner = bots.byId(ctx.botId);
-    if (!owner || !imageServiceFor(owner.userId)) return null;
+    if (!owner || !imageServiceFor(owner.userId) || pendingPlanBlock(ctx.botId, a.studio_project)) return null; // refused in run, no card
     const cost = imageCost();
     const ok = alwaysAllowed(cost);
     return { key: `image_edit: ${owner.name}`, title: "Allow {bot} to edit a picture? It is billed by the picture service.", reason: "edit a picture", source: "Paid picture", vars: { cost: cost.usd.toFixed(2) }, note: costNote(cost, "picture"), strict: !ok, once: !ok };
   },
   run: async (a, c) => {
     const loc = c.user.locale;
+    const held = pendingPlanBlock(c.bot.id, a.studio_project); if (held) return { content: held.message, isError: true, summary: tr(loc, "approve the video plan first") };
     const svc = imageServiceFor(c.user.id);
     if (!svc) return { content: "No picture service is set up. The user can add their own key in Settings → Keys → Creation.", isError: true };
     if (!editApiOf(svc)) return { content: "The picture service set up here cannot edit pictures (only OpenAI and xAI image keys can). Nothing was sent or charged. Offer to make a new picture with image_generate instead.", isError: true, summary: tr(loc, "no edit") };

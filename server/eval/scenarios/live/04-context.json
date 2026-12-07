@@ -1,0 +1,156 @@
+[
+ {
+  "id": "LV-CTX-001",
+  "area": "context",
+  "lang": "fr",
+  "prompt": "Voici une liste : pomme, vélo, lampe, tigre, piano. Réponds juste OK.",
+  "check": {
+   "status": [
+    "done"
+   ]
+  },
+  "then": {
+   "prompt": "Quel était le quatrième mot de la liste ?",
+   "check": {
+    "status": [
+     "done"
+    ],
+    "contains": [
+     "tigre"
+    ]
+   }
+  }
+ },
+ {
+  "id": "LV-CTX-002",
+  "area": "context",
+  "lang": "en",
+  "prompt": "Here is a list: apple, bike, lamp, tiger, piano. Just answer OK.",
+  "check": {
+   "status": [
+    "done"
+   ]
+  },
+  "then": {
+   "prompt": "What was the fourth word of the list?",
+   "check": {
+    "status": [
+     "done"
+    ],
+    "contains": [
+     "tiger"
+    ]
+   }
+  }
+ },
+ {
+  "id": "LV-CTX-003",
+  "area": "context",
+  "lang": "es",
+  "prompt": "Aquí tienes una lista: manzana, bicicleta, lámpara, tigre, piano. Responde solo OK.",
+  "check": {
+   "status": [
+    "done"
+   ]
+  },
+  "then": {
+   "prompt": "¿Cuál era la cuarta palabra de la lista?",
+   "check": {
+    "status": [
+     "done"
+    ],
+    "contains": [
+     "tigre"
+    ]
+   }
+  }
+ },
+ {
+  "id": "LV-CTX-004",
+  "area": "context",
+  "lang": "de",
+  "prompt": "Hier ist eine Liste: Apfel, Fahrrad, Lampe, Tiger, Klavier. Antworte nur OK.",
+  "check": {
+   "status": [
+    "done"
+   ]
+  },
+  "then": {
+   "prompt": "Was war das vierte Wort der Liste?",
+   "check": {
+    "status": [
+     "done"
+    ],
+    "contains": [
+     "tiger"
+    ]
+   }
+  }
+ },
+ {
+  "id": "LV-CTX-005",
+  "area": "context",
+  "lang": "it",
+  "prompt": "Ecco una lista: mela, bici, lampada, tigre, pianoforte. Rispondi solo OK.",
+  "check": {
+   "status": [
+    "done"
+   ]
+  },
+  "then": {
+   "prompt": "Qual era la quarta parola della lista?",
+   "check": {
+    "status": [
+     "done"
+    ],
+    "contains": [
+     "tigre"
+    ]
+   }
+  }
+ },
+ {
+  "id": "LV-CTX-006",
+  "area": "context",
+  "lang": "pt",
+  "prompt": "Aqui está uma lista: maçã, bicicleta, lâmpada, tigre, piano. Responda só OK.",
+  "check": {
+   "status": [
+    "done"
+   ]
+  },
+  "then": {
+   "prompt": "Qual era a quarta palavra da lista?",
+   "check": {
+    "status": [
+     "done"
+    ],
+    "contains": [
+     "tigre"
+    ]
+   }
+  }
+ },
+ {
+  "id": "LV-CTX-007",
+  "area": "context",
+  "lang": "zh",
+  "prompt": "这是一个列表：苹果、自行车、台灯、老虎、钢琴。只回答 OK。",
+  "check": {
+   "status": [
+    "done"
+   ]
+  },
+  "then": {
+   "prompt": "列表里的第四个词是什么？",
+   "check": {
+    "status": [
+     "done"
+    ],
+    "contains": [
+     "老虎"
+    ]
+   }
+  }
+ }
+]

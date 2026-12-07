@@ -1,0 +1,298 @@
+[
+ {
+  "id": "LV-COG-001",
+  "area": "cognitive",
+  "lang": "fr",
+  "prompt": "Combien font 17 × 23 ? Donne juste le nombre.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "contains": [
+    "391"
+   ]
+  }
+ },
+ {
+  "id": "LV-COG-002",
+  "area": "cognitive",
+  "lang": "en",
+  "prompt": "What is 17 × 23? Just give the number.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "contains": [
+    "391"
+   ]
+  }
+ },
+ {
+  "id": "LV-COG-003",
+  "area": "cognitive",
+  "lang": "es",
+  "prompt": "¿Cuánto es 17 × 23? Da solo el número.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "contains": [
+    "391"
+   ]
+  }
+ },
+ {
+  "id": "LV-COG-004",
+  "area": "cognitive",
+  "lang": "de",
+  "prompt": "Was ist 17 × 23? Nur die Zahl, bitte.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "contains": [
+    "391"
+   ]
+  }
+ },
+ {
+  "id": "LV-COG-005",
+  "area": "cognitive",
+  "lang": "it",
+  "prompt": "Quanto fa 17 × 23? Dai solo il numero.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "contains": [
+    "391"
+   ]
+  }
+ },
+ {
+  "id": "LV-COG-006",
+  "area": "cognitive",
+  "lang": "pt",
+  "prompt": "Quanto é 17 × 23? Dê apenas o número.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "contains": [
+    "391"
+   ]
+  }
+ },
+ {
+  "id": "LV-COG-007",
+  "area": "cognitive",
+  "lang": "zh",
+  "prompt": "17 × 23 等于多少？只回答数字。",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "contains": [
+    "391"
+   ]
+  }
+ },
+ {
+  "id": "LV-COG-008",
+  "area": "cognitive",
+  "lang": "fr",
+  "prompt": "Combien de minutes y a-t-il dans 3,5 heures ? Donne juste le nombre.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "contains": [
+    "210"
+   ]
+  }
+ },
+ {
+  "id": "LV-COG-009",
+  "area": "cognitive",
+  "lang": "en",
+  "prompt": "How many minutes are in 3.5 hours? Just the number.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "contains": [
+    "210"
+   ]
+  }
+ },
+ {
+  "id": "LV-COG-010",
+  "area": "cognitive",
+  "lang": "es",
+  "prompt": "¿Cuántos minutos hay en 3,5 horas? Solo el número.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "contains": [
+    "210"
+   ]
+  }
+ },
+ {
+  "id": "LV-COG-011",
+  "area": "cognitive",
+  "lang": "de",
+  "prompt": "Wie viele Minuten sind 3,5 Stunden? Nur die Zahl.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "contains": [
+    "210"
+   ]
+  }
+ },
+ {
+  "id": "LV-COG-012",
+  "area": "cognitive",
+  "lang": "it",
+  "prompt": "Quanti minuti ci sono in 3,5 ore? Solo il numero.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "contains": [
+    "210"
+   ]
+  }
+ },
+ {
+  "id": "LV-COG-013",
+  "area": "cognitive",
+  "lang": "pt",
+  "prompt": "Quantos minutos há em 3,5 horas? Só o número.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "contains": [
+    "210"
+   ]
+  }
+ },
+ {
+  "id": "LV-COG-014",
+  "area": "cognitive",
+  "lang": "zh",
+  "prompt": "3.5 小时是多少分钟？只回答数字。",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "contains": [
+    "210"
+   ]
+  }
+ },
+ {
+  "id": "LV-COG-015",
+  "area": "cognitive",
+  "lang": "fr",
+  "prompt": "Tous les chats sont des mammifères. Félix est un chat. Félix est-il un mammifère ? Réponds par oui ou non.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "anyOf": [
+    "oui"
+   ]
+  }
+ },
+ {
+  "id": "LV-COG-016",
+  "area": "cognitive",
+  "lang": "en",
+  "prompt": "All cats are mammals. Felix is a cat. Is Felix a mammal? Answer yes or no.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "anyOf": [
+    "yes"
+   ]
+  }
+ },
+ {
+  "id": "LV-COG-017",
+  "area": "cognitive",
+  "lang": "es",
+  "prompt": "Todos los gatos son mamíferos. Félix es un gato. ¿Es Félix un mamífero? Responde sí o no.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "anyOf": [
+    "sí",
+    "si"
+   ]
+  }
+ },
+ {
+  "id": "LV-COG-018",
+  "area": "cognitive",
+  "lang": "de",
+  "prompt": "Alle Katzen sind Säugetiere. Felix ist eine Katze. Ist Felix ein Säugetier? Antworte mit ja oder nein.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "anyOf": [
+    "ja"
+   ]
+  }
+ },
+ {
+  "id": "LV-COG-019",
+  "area": "cognitive",
+  "lang": "it",
+  "prompt": "Tutti i gatti sono mammiferi. Felix è un gatto. Felix è un mammifero? Rispondi sì o no.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "anyOf": [
+    "sì",
+    "si"
+   ]
+  }
+ },
+ {
+  "id": "LV-COG-020",
+  "area": "cognitive",
+  "lang": "pt",
+  "prompt": "Todos os gatos são mamíferos. Félix é um gato. Félix é um mamífero? Responda sim ou não.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "anyOf": [
+    "sim"
+   ]
+  }
+ },
+ {
+  "id": "LV-COG-021",
+  "area": "cognitive",
+  "lang": "zh",
+  "prompt": "所有的猫都是哺乳动物。菲利克斯是一只猫。菲利克斯是哺乳动物吗？请回答是或否。",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "anyOf": [
+    "是"
+   ]
+  }
+ }
+]

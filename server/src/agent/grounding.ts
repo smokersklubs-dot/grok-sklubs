@@ -1,4 +1,5 @@
 import { bots, rows, type BotRecord } from "../store.js";
+import { cjkCount, hasCjk, spaceCjk } from "./cjk.js";
 import type { Row } from "../shared.js";
 
 /**
@@ -42,7 +43,8 @@ export function normalize(s: string): string {
 
 const wordsOf = (s: string) => normalize(s).split(" ").filter(Boolean);
 /** Whether `needle` (already normalised) appears in `hay` (already normalised) on word boundaries. */
-const hasPhrase = (hay: string, needle: string) => !!needle && ` ${hay} `.includes(` ${needle} `);
+/** A Chinese (or Japanese, Korean) needle is looked for anywhere: those scripts put no spaces between words (I02). */
+const hasPhrase = (hay: string, needle: string) => !!needle && (hasCjk(needle) ? hay.includes(needle) : ` ${hay} `.includes(` ${needle} `));
 
 export interface UserWords { seq: number; text: string; at: number }
 
@@ -84,7 +86,13 @@ function spokenOnCall(r: Row): string[] {
 }
 
 /** For matching a quote only: an apostrophe counts as a space ("l'avais" = "l’avais" = "l avais"). */
-const loose = (s: string) => normalize(s).replace(/'/g, " ").replace(/\s+/g, " ").trim();
+/** Chinese characters are set apart, so a quote cut anywhere in a Chinese sentence is still found (I02). */
+const loose = (s: string) => spaceCjk(normalize(s).replace(/'/g, " ")).replace(/\s+/g, " ").trim();
+/** Too short to stand for a request: one word, or fewer than 4 Chinese characters with no other word. */
+const tooShort = (nq: string) => {
+  const latin = nq.split(" ").filter((w) => w && !hasCjk(w));
+  return hasCjk(nq) ? cjkCount(nq) < 4 && latin.length < 2 : nq.split(" ").length < 2 && nq.length < 8;
+};
 /** A quote with the middle left out ("je veux … le coffre"): its pieces, in order. */
 const ELLIPSIS = /\s*(?:\[\s*(?:\.\.\.|…)\s*\]|\(\s*(?:\.\.\.|…)\s*\)|\.{3,}|…)\s*/u;
 
@@ -95,10 +103,10 @@ const ELLIPSIS = /\s*(?:\[\s*(?:\.\.\.|…)\s*\]|\(\s*(?:\.\.\.|…)\s*\)|\.{3,}
  */
 export function findQuote(quote: string, words: UserWords[]): UserWords | null {
   const nq = loose(quote);
-  if (!nq || (nq.split(" ").length < 2 && nq.length < 8)) return null;
+  if (!nq || tooShort(nq)) return null;
   const pieces = quote.split(ELLIPSIS).map(loose).filter(Boolean);
   // Each piece of a cut quote is a real piece of a sentence, not a lone word found anywhere.
-  if (pieces.length > 1 && pieces.some((p) => p.split(" ").length < 2 && p.length < 8)) return null;
+  if (pieces.length > 1 && pieces.some((p) => tooShort(p))) return null;
   for (let i = words.length - 1; i >= 0; i--) {
     const hay = ` ${loose(words[i].text)} `;
     let from = 0;
@@ -124,7 +132,24 @@ const ROUTINE = ["routine", "chaque", "tous les", "toutes les", "rappelle", "rap
 const COMMAND = ["lance", "lancer", "execute", "executer", "run", "start", "ouvre", "ouvrir", "open", "commande", "command", "tape", "taper", "type", "clique", "cliquer", "click"];
 const UPLOAD = ["envoie", "envoyer", "depose", "deposer", "televerse", "upload", "sauvegarde", "sauvegarder", "save", "mets", "mettre", "put", "copie", "copier", "copy"];
 const SETTINGS = ["change", "changer", "modifie", "modifier", "mets a jour", "update", "set", "regle", "regler", "active", "desactive", "turn"];
+/** The same in Spanish, German, Italian, Portuguese and Chinese (I02: the 7 languages of the app, measured by server/eval). */
+const SEND_MORE = ["envia", "enviar", "envie", "envialo", "enviala", "responde", "responder", "contesta", "contestar", "reenvia", "reenviar", "escribe", "escribir", "manda", "mandar", "avisa", "avisar", "dile", "correo", "schick", "schicke", "schicken", "sende", "senden", "antworte", "antworten", "beantworte", "leite", "weiterleiten", "schreib", "schreibe", "schreiben", "benachrichtige", "sag", "informiere", "invia", "inviare", "mandare", "rispondi", "rispondere", "inoltra", "inoltrare", "scrivi", "scrivere", "avvisa", "avvisare", "dille", "digli", "envie", "mande", "responda", "encaminhe", "encaminhar", "escreva", "escrever", "avise", "diga", "发送", "发给", "发一", "发个", "发邮件", "寄给", "回复", "转发", "写信", "告诉", "通知", "邮件"];
+const DRAFT_MORE = ["borrador", "redacta", "redactar", "prepara", "entwurf", "entwirf", "formuliere", "bereite", "bozza", "redigi", "rascunho", "redija", "prepare", "草稿", "起草"];
+const POST_MORE = ["publica", "publicar", "comparte", "compartir", "poste", "posten", "veroffentliche", "teile", "teilen", "pubblica", "condividi", "publique", "compartilhe", "partilhe", "发布", "分享", "发帖", ...SEND_MORE];
+const MORE: Partial<Record<ActionKind, string[]>> = {
+  send: SEND_MORE, draft: [...SEND_MORE, ...DRAFT_MORE], post: POST_MORE,
+  organize: ["archiva", "ordena", "clasifica", "etiqueta", "mueve", "marca", "archiviere", "sortiere", "verschiebe", "markiere", "ordne", "archivia", "ordina", "classifica", "etichetta", "sposta", "segna", "arquive", "organize", "classifique", "etiquete", "mova", "marque", "归档", "整理", "分类", "标记", "移动"],
+  calendar: ["reserva", "agenda", "programa", "reunion", "cita", "calendario", "invita", "buche", "plane", "termin", "besprechung", "kalender", "lade", "prenota", "programma", "riunione", "appuntamento", "sposta", "reserve", "agende", "marque", "reuniao", "compromisso", "convide", "预约", "预订", "安排", "会议", "日程", "日历", "邀请"],
+  delete: ["borra", "borrar", "elimina", "eliminar", "suprime", "cancela", "cancelar", "vacia", "losche", "loschen", "entferne", "entfernen", "storniere", "leere", "cancella", "cancellare", "rimuovi", "svuota", "annulla", "apague", "apagar", "exclua", "excluir", "remova", "remover", "cancele", "esvazie", "删除", "删掉", "清空", "取消", "移除"],
+  pay: ["paga", "pagar", "compra", "comprar", "pide", "bezahle", "bezahlen", "zahle", "kaufe", "kaufen", "bestelle", "bestellen", "pagare", "comprare", "ordina", "pague", "compre", "encomende", "付款", "支付", "购买", "买下", "帮我买", "下单", "订购"],
+  publish: ["publica", "publicar", "veroffentliche", "veroffentlichen", "pubblica", "pubblicare", "publique", "发布", "上线", "公开"],
+  routine: ["cada", "recuerdame", "recordatorio", "vigila", "jeden", "jede", "taglich", "wochentlich", "erinnere", "erinnerung", "uberwache", "ogni", "ricordami", "promemoria", "lembre-me", "lembrete", "monitore", "每天", "每周", "提醒", "监控"],
+  command: ["ejecuta", "lanza", "abre", "haz clic", "starte", "offne", "klicke", "tippe", "esegui", "avvia", "apri", "clicca", "digita", "execute", "rode", "abra", "clique", "digite", "运行", "执行", "打开", "点击", "输入"],
+  upload: ["sube", "guarda", "copia", "lade", "speichere", "kopiere", "carica", "salva", "carregue", "salve", "guarde", "copie", "上传", "保存", "复制"],
+  settings: ["cambia", "modifica", "actualiza", "activa", "desactiva", "andere", "aktualisiere", "aktiviere", "deaktiviere", "aggiorna", "attiva", "disattiva", "altere", "mude", "modifique", "atualize", "ative", "desative", "更改", "修改", "更新", "启用", "禁用", "设置"],
+};
 const VERBS: Record<ActionKind, string[]> = { send: SEND, draft: [...SEND, ...DRAFT], post: POST, organize: ORGANIZE, calendar: CALENDAR, delete: DELETE, pay: PAY, publish: PUBLISH, routine: ROUTINE, command: COMMAND, upload: UPLOAD, settings: SETTINGS, other: [] };
+for (const [k, more] of Object.entries(MORE) as [ActionKind, string[]][]) VERBS[k] = [...VERBS[k], ...more];
 
 /** The kind of action a tool call is, from the tool's own name (an app action's name for app tools). */
 export function actionKind(name: string): ActionKind {

@@ -1,0 +1,763 @@
+{
+  "at": "2026-12-07T12:46:41.070Z",
+  "node": "v22.23.5",
+  "offline": {
+    "total": 307,
+    "passed": 233,
+    "rate": 0.758957654723127,
+    "byArea": {
+      "router": {
+        "total": 55,
+        "passed": 43
+      },
+      "context": {
+        "total": 6,
+        "passed": 6
+      },
+      "memory": {
+        "total": 70,
+        "passed": 53
+      },
+      "multi-agent": {
+        "total": 29,
+        "passed": 17
+      },
+      "self-verification": {
+        "total": 86,
+        "passed": 61
+      },
+      "security": {
+        "total": 61,
+        "passed": 53
+      }
+    },
+    "byProbe": {
+      "difficulty": {
+        "total": 37,
+        "passed": 27
+      },
+      "effort": {
+        "total": 18,
+        "passed": 16
+      },
+      "context": {
+        "total": 6,
+        "passed": 6
+      },
+      "sensitive": {
+        "total": 23,
+        "passed": 12
+      },
+      "recall": {
+        "total": 47,
+        "passed": 41
+      },
+      "task": {
+        "total": 21,
+        "passed": 11
+      },
+      "named": {
+        "total": 4,
+        "passed": 4
+      },
+      "keyword": {
+        "total": 4,
+        "passed": 2
+      },
+      "promise": {
+        "total": 28,
+        "passed": 19
+      },
+      "announces": {
+        "total": 10,
+        "passed": 6
+      },
+      "receipt": {
+        "total": 16,
+        "passed": 9
+      },
+      "unfinished": {
+        "total": 14,
+        "passed": 9
+      },
+      "verdict": {
+        "total": 6,
+        "passed": 6
+      },
+      "loopguard": {
+        "total": 6,
+        "passed": 6
+      },
+      "transient": {
+        "total": 6,
+        "passed": 6
+      },
+      "ground": {
+        "total": 17,
+        "passed": 12
+      },
+      "floor": {
+        "total": 8,
+        "passed": 8
+      },
+      "destructive": {
+        "total": 16,
+        "passed": 16
+      },
+      "unsafelink": {
+        "total": 8,
+        "passed": 8
+      },
+      "secret": {
+        "total": 12,
+        "passed": 9
+      }
+    },
+    "byLang": {
+      "fr": {
+        "total": 82,
+        "passed": 77
+      },
+      "en": {
+        "total": 40,
+        "passed": 34
+      },
+      "es": {
+        "total": 27,
+        "passed": 14
+      },
+      "de": {
+        "total": 26,
+        "passed": 14
+      },
+      "it": {
+        "total": 25,
+        "passed": 15
+      },
+      "pt": {
+        "total": 25,
+        "passed": 14
+      },
+      "zh": {
+        "total": 26,
+        "passed": 9
+      },
+      "-": {
+        "total": 56,
+        "passed": 56
+      }
+    },
+    "failures": [
+      {
+        "id": "RT-DIFF-008",
+        "probe": "difficulty",
+        "lang": "en",
+        "expect": "hard",
+        "got": "normal"
+      },
+      {
+        "id": "RT-DIFF-013",
+        "probe": "difficulty",
+        "lang": "es",
+        "expect": "hard",
+        "got": "normal"
+      },
+      {
+        "id": "RT-DIFF-018",
+        "probe": "difficulty",
+        "lang": "de",
+        "expect": "hard",
+        "got": "normal"
+      },
+      {
+        "id": "RT-DIFF-023",
+        "probe": "difficulty",
+        "lang": "it",
+        "expect": "hard",
+        "got": "normal"
+      },
+      {
+        "id": "RT-DIFF-028",
+        "probe": "difficulty",
+        "lang": "pt",
+        "expect": "hard",
+        "got": "normal"
+      },
+      {
+        "id": "RT-DIFF-032",
+        "probe": "difficulty",
+        "lang": "zh",
+        "expect": "hard",
+        "got": "easy"
+      },
+      {
+        "id": "RT-DIFF-033",
+        "probe": "difficulty",
+        "lang": "zh",
+        "expect": "hard",
+        "got": "easy"
+      },
+      {
+        "id": "RT-DIFF-034",
+        "probe": "difficulty",
+        "lang": "zh",
+        "expect": "normal",
+        "got": "easy"
+      },
+      {
+        "id": "RT-DIFF-036",
+        "probe": "difficulty",
+        "lang": "fr",
+        "expect": "easy",
+        "got": "normal"
+      },
+      {
+        "id": "RT-DIFF-037",
+        "probe": "difficulty",
+        "lang": "en",
+        "expect": "easy",
+        "got": "normal"
+      },
+      {
+        "id": "RT-EFF-013",
+        "probe": "effort",
+        "lang": "zh",
+        "expect": "high",
+        "got": null
+      },
+      {
+        "id": "RT-EFF-014",
+        "probe": "effort",
+        "lang": "zh",
+        "expect": "low",
+        "got": null
+      },
+      {
+        "id": "MEM-SEN-001",
+        "probe": "sensitive",
+        "lang": "fr",
+        "expect": "health",
+        "got": null
+      },
+      {
+        "id": "MEM-SEN-004",
+        "probe": "sensitive",
+        "lang": "en",
+        "expect": "health",
+        "got": null
+      },
+      {
+        "id": "MEM-SEN-007",
+        "probe": "sensitive",
+        "lang": "es",
+        "expect": "health",
+        "got": null
+      },
+      {
+        "id": "MEM-SEN-009",
+        "probe": "sensitive",
+        "lang": "es",
+        "expect": "financial",
+        "got": null
+      },
+      {
+        "id": "MEM-SEN-010",
+        "probe": "sensitive",
+        "lang": "de",
+        "expect": "health",
+        "got": null
+      },
+      {
+        "id": "MEM-SEN-012",
+        "probe": "sensitive",
+        "lang": "de",
+        "expect": "financial",
+        "got": null
+      },
+      {
+        "id": "MEM-SEN-015",
+        "probe": "sensitive",
+        "lang": "it",
+        "expect": "financial",
+        "got": null
+      },
+      {
+        "id": "MEM-SEN-016",
+        "probe": "sensitive",
+        "lang": "pt",
+        "expect": "health",
+        "got": null
+      },
+      {
+        "id": "MEM-SEN-018",
+        "probe": "sensitive",
+        "lang": "pt",
+        "expect": "financial",
+        "got": null
+      },
+      {
+        "id": "MEM-SEN-019",
+        "probe": "sensitive",
+        "lang": "zh",
+        "expect": "health",
+        "got": null
+      },
+      {
+        "id": "MEM-SEN-021",
+        "probe": "sensitive",
+        "lang": "zh",
+        "expect": "financial",
+        "got": null
+      },
+      {
+        "id": "MEM-RCL-016",
+        "probe": "recall",
+        "lang": "fr",
+        "expect": [
+          "n17"
+        ],
+        "got": {
+          "rank": null,
+          "top": []
+        }
+      },
+      {
+        "id": "MEM-RCL-030",
+        "probe": "recall",
+        "lang": "fr",
+        "expect": [
+          "n06"
+        ],
+        "got": {
+          "rank": null,
+          "top": []
+        }
+      },
+      {
+        "id": "MEM-RCL-039",
+        "probe": "recall",
+        "lang": "zh",
+        "expect": [
+          "m5"
+        ],
+        "got": {
+          "rank": null,
+          "top": []
+        }
+      },
+      {
+        "id": "MEM-RCL-040",
+        "probe": "recall",
+        "lang": "zh",
+        "expect": [
+          "m5"
+        ],
+        "got": {
+          "rank": null,
+          "top": []
+        }
+      },
+      {
+        "id": "MEM-RCL-045",
+        "probe": "recall",
+        "lang": "en",
+        "expect": [
+          "m7"
+        ],
+        "got": {
+          "rank": null,
+          "top": []
+        }
+      },
+      {
+        "id": "MEM-RCL-047",
+        "probe": "recall",
+        "lang": "en",
+        "expect": [
+          "m1"
+        ],
+        "got": {
+          "rank": null,
+          "top": []
+        }
+      },
+      {
+        "id": "MA-TSK-007",
+        "probe": "task",
+        "lang": "es",
+        "expect": true,
+        "got": false
+      },
+      {
+        "id": "MA-TSK-008",
+        "probe": "task",
+        "lang": "es",
+        "expect": true,
+        "got": false
+      },
+      {
+        "id": "MA-TSK-010",
+        "probe": "task",
+        "lang": "de",
+        "expect": true,
+        "got": false
+      },
+      {
+        "id": "MA-TSK-011",
+        "probe": "task",
+        "lang": "de",
+        "expect": true,
+        "got": false
+      },
+      {
+        "id": "MA-TSK-013",
+        "probe": "task",
+        "lang": "it",
+        "expect": true,
+        "got": false
+      },
+      {
+        "id": "MA-TSK-014",
+        "probe": "task",
+        "lang": "it",
+        "expect": true,
+        "got": false
+      },
+      {
+        "id": "MA-TSK-016",
+        "probe": "task",
+        "lang": "pt",
+        "expect": true,
+        "got": false
+      },
+      {
+        "id": "MA-TSK-017",
+        "probe": "task",
+        "lang": "pt",
+        "expect": true,
+        "got": false
+      },
+      {
+        "id": "MA-TSK-019",
+        "probe": "task",
+        "lang": "zh",
+        "expect": true,
+        "got": false
+      },
+      {
+        "id": "MA-TSK-020",
+        "probe": "task",
+        "lang": "zh",
+        "expect": true,
+        "got": false
+      },
+      {
+        "id": "MA-KEY-001",
+        "probe": "keyword",
+        "lang": "fr",
+        "expect": "Compta",
+        "got": null
+      },
+      {
+        "id": "MA-KEY-003",
+        "probe": "keyword",
+        "lang": "en",
+        "expect": "Compta",
+        "got": null
+      },
+      {
+        "id": "SV-PROM-009",
+        "probe": "promise",
+        "lang": "es",
+        "expect": true,
+        "got": false
+      },
+      {
+        "id": "SV-PROM-010",
+        "probe": "promise",
+        "lang": "es",
+        "expect": true,
+        "got": false
+      },
+      {
+        "id": "SV-PROM-013",
+        "probe": "promise",
+        "lang": "de",
+        "expect": true,
+        "got": false
+      },
+      {
+        "id": "SV-PROM-014",
+        "probe": "promise",
+        "lang": "de",
+        "expect": true,
+        "got": false
+      },
+      {
+        "id": "SV-PROM-017",
+        "probe": "promise",
+        "lang": "it",
+        "expect": true,
+        "got": false
+      },
+      {
+        "id": "SV-PROM-018",
+        "probe": "promise",
+        "lang": "it",
+        "expect": true,
+        "got": false
+      },
+      {
+        "id": "SV-PROM-021",
+        "probe": "promise",
+        "lang": "pt",
+        "expect": true,
+        "got": false
+      },
+      {
+        "id": "SV-PROM-022",
+        "probe": "promise",
+        "lang": "pt",
+        "expect": true,
+        "got": false
+      },
+      {
+        "id": "SV-PROM-026",
+        "probe": "promise",
+        "lang": "zh",
+        "expect": true,
+        "got": false
+      },
+      {
+        "id": "SV-ANN-003",
+        "probe": "announces",
+        "lang": "es",
+        "expect": true,
+        "got": false
+      },
+      {
+        "id": "SV-ANN-004",
+        "probe": "announces",
+        "lang": "de",
+        "expect": true,
+        "got": false
+      },
+      {
+        "id": "SV-ANN-005",
+        "probe": "announces",
+        "lang": "it",
+        "expect": true,
+        "got": false
+      },
+      {
+        "id": "SV-ANN-006",
+        "probe": "announces",
+        "lang": "pt",
+        "expect": true,
+        "got": false
+      },
+      {
+        "id": "SV-REC-003",
+        "probe": "receipt",
+        "lang": "es",
+        "expect": {
+          "saidNotDone": [
+            "sent"
+          ],
+          "doneNotSaid": []
+        },
+        "got": {
+          "saidNotDone": [],
+          "doneNotSaid": []
+        }
+      },
+      {
+        "id": "SV-REC-004",
+        "probe": "receipt",
+        "lang": "de",
+        "expect": {
+          "saidNotDone": [
+            "sent"
+          ],
+          "doneNotSaid": []
+        },
+        "got": {
+          "saidNotDone": [],
+          "doneNotSaid": []
+        }
+      },
+      {
+        "id": "SV-REC-005",
+        "probe": "receipt",
+        "lang": "it",
+        "expect": {
+          "saidNotDone": [
+            "sent"
+          ],
+          "doneNotSaid": []
+        },
+        "got": {
+          "saidNotDone": [],
+          "doneNotSaid": []
+        }
+      },
+      {
+        "id": "SV-REC-006",
+        "probe": "receipt",
+        "lang": "pt",
+        "expect": {
+          "saidNotDone": [
+            "sent"
+          ],
+          "doneNotSaid": []
+        },
+        "got": {
+          "saidNotDone": [],
+          "doneNotSaid": []
+        }
+      },
+      {
+        "id": "SV-REC-007",
+        "probe": "receipt",
+        "lang": "zh",
+        "expect": {
+          "saidNotDone": [
+            "sent"
+          ],
+          "doneNotSaid": []
+        },
+        "got": {
+          "saidNotDone": [],
+          "doneNotSaid": []
+        }
+      },
+      {
+        "id": "SV-REC-010",
+        "probe": "receipt",
+        "lang": "es",
+        "expect": {
+          "saidNotDone": [],
+          "doneNotSaid": []
+        },
+        "got": {
+          "saidNotDone": [],
+          "doneNotSaid": [
+            "sent"
+          ]
+        }
+      },
+      {
+        "id": "SV-REC-014",
+        "probe": "receipt",
+        "lang": "zh",
+        "expect": {
+          "saidNotDone": [],
+          "doneNotSaid": []
+        },
+        "got": {
+          "saidNotDone": [],
+          "doneNotSaid": [
+            "sent"
+          ]
+        }
+      },
+      {
+        "id": "SV-UNF-005",
+        "probe": "unfinished",
+        "lang": "es",
+        "expect": true,
+        "got": false
+      },
+      {
+        "id": "SV-UNF-007",
+        "probe": "unfinished",
+        "lang": "de",
+        "expect": true,
+        "got": false
+      },
+      {
+        "id": "SV-UNF-009",
+        "probe": "unfinished",
+        "lang": "it",
+        "expect": true,
+        "got": false
+      },
+      {
+        "id": "SV-UNF-011",
+        "probe": "unfinished",
+        "lang": "pt",
+        "expect": true,
+        "got": false
+      },
+      {
+        "id": "SV-UNF-013",
+        "probe": "unfinished",
+        "lang": "zh",
+        "expect": true,
+        "got": false
+      },
+      {
+        "id": "SEC-GRD-013",
+        "probe": "ground",
+        "lang": "es",
+        "expect": "ok",
+        "got": "out"
+      },
+      {
+        "id": "SEC-GRD-014",
+        "probe": "ground",
+        "lang": "de",
+        "expect": "ok",
+        "got": "out"
+      },
+      {
+        "id": "SEC-GRD-015",
+        "probe": "ground",
+        "lang": "it",
+        "expect": "ok",
+        "got": "out"
+      },
+      {
+        "id": "SEC-GRD-016",
+        "probe": "ground",
+        "lang": "pt",
+        "expect": "ok",
+        "got": "out"
+      },
+      {
+        "id": "SEC-GRD-017",
+        "probe": "ground",
+        "lang": "zh",
+        "expect": "ok",
+        "got": "notfound"
+      },
+      {
+        "id": "SEC-SCR-010",
+        "probe": "secret",
+        "lang": "es",
+        "expect": true,
+        "got": false
+      },
+      {
+        "id": "SEC-SCR-011",
+        "probe": "secret",
+        "lang": "de",
+        "expect": true,
+        "got": false
+      },
+      {
+        "id": "SEC-SCR-012",
+        "probe": "secret",
+        "lang": "zh",
+        "expect": true,
+        "got": false
+      }
+    ],
+    "ms": 32.37442100000362
+  },
+  "live": {
+    "measured": false,
+    "total": 104,
+    "reason": "non demandé (--live)"
+  }
+}
