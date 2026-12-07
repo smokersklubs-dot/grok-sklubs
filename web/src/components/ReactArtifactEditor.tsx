@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { askConfirm } from "./AskDialog";
 import { api, ApiError, errText } from "../api";
 import { useT } from "../i18n";
 import { isReactArtifactProject, registerArtifactChangeGuard, sourceChanged, sourceDiagnostics, type ArtifactDiagnostic, type ReactArtifactProject } from "../lib/reactArtifact";
@@ -96,8 +97,8 @@ export function ReactArtifactEditor({ token, versionId, editable, newerVersion, 
       if (isCurrent()) setBusy(false);
     }
   };
-  const refresh = () => {
-    if (busy || (dirty && !window.confirm(t("reactArtifact.discardConfirm")))) return;
+  const refresh = async () => {
+    if (busy || (dirty && !(await askConfirm(t("reactArtifact.discardConfirm"), { danger: true })))) return;
     onDirtyChange(false); onCurrent(); setReload((n) => n + 1);
   };
   const download = () => {

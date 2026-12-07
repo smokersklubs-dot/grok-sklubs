@@ -3,7 +3,7 @@ import { api, enc, errText } from "../api";
 import { useT } from "../i18n";
 import { useStore } from "../store";
 import type { Bot, ModelOption, Routine } from "../types";
-import { dateTime } from "../lib/format";
+import { dateTime, money } from "../lib/format";
 import { Icon, Spinner } from "./Icon";
 import { ErrorNote } from "./ui";
 import { RoutineOptions } from "./RoutineOptions"; import { RoutineChecklist, RoutineDelivery } from "./RoutineDelivery";
@@ -169,7 +169,7 @@ function RoutineEdit({ r, extras, startOpen, onSaved, onNote, onError }: { r: Ro
             <div className="routine-preview" aria-live="polite">
               {preview && (
                 <>
-                  <p className="small"><strong>{preview.describe}</strong>{preview.monthlyUsd !== null ? ` · ${t("routine.projected", { usd: preview.monthlyUsd.toFixed(2) })}` : ""}</p>
+                  <p className="small"><strong>{preview.describe}</strong>{preview.monthlyUsd !== null ? ` · ${t("routine.projected", { usd: money(preview.monthlyUsd) })}` : ""}</p>
                   <p className="small muted">{t("routineEdit.nextRuns")} {preview.next.map((n) => dateTime(n, form.timezone || undefined)).join(" · ")}</p>
                 </>
               )}

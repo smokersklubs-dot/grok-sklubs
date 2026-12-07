@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 import { api, enc, errText } from "../api";
 import { useT, type Key } from "../i18n";
 import { useStore } from "../store";
-import { dateTime, relTime } from "../lib/format";
+import { dateTime, grouped, relTime } from "../lib/format";
 import type { SentinelHealth, SentinelIncidentView, SentinelLink, SentinelOverview, SentinelSettingsView, SentinelSeverity } from "../types";
 import { Icon, type IconName } from "./Icon";
 import { ErrorNote, IconButton, Loading, Toggle, useTick } from "./ui";
@@ -182,7 +182,8 @@ export function Sparkline({ values, severity, label }: { values: number[]; sever
       <line x1="0" x2={w} y1={h - 0.5} y2={h - 0.5} className="surv-spark-base" />
       {values.map((v, i) => {
         const bh = v > 0 ? Math.max(2, (v / max) * (h - 2)) : 0;
-        return bh ? <rect key={i} x={i * bw + 0.5} y={h - bh} width={Math.max(1, bw - 1)} height={bh} rx={1} /> : null;
+        // Audit 73: an hour without the problem keeps a small tick, so the 24 hours read as a chart, not as « a line and two bars ».
+        return <rect key={i} className={bh ? undefined : "surv-spark-zero"} x={i * bw + 0.5} y={h - (bh || 3)} width={Math.max(1, bw - 1)} height={bh || 3} rx={1} />;
       })}
     </svg>
   );
@@ -205,11 +206,11 @@ function IncidentCard({ incident: i, now, onAck, busy }: { incident: SentinelInc
           <h3 className="surv-card-title" id={hid}>{i.title}</h3>
           <p className="surv-card-text">{i.explanation}</p>
           <p className="surv-card-meta">
-            {t("surv.meta", { first: relTime(i.firstAt, now), last: relTime(i.lastAt, now), n: i.count, peak: i.peak })}
+            {t("surv.meta", { first: relTime(i.firstAt, now), last: relTime(i.lastAt, now), n: grouped(i.count), peak: grouped(i.peak) })}
             {i.ackedAt && <> · {t("surv.ackedBy", { who: i.ackedBy ?? "—", when: relTime(i.ackedAt, now) })}</>}
           </p>
         </div>
-        <Sparkline values={i.sparkline} severity={i.severity} label={t("surv.sparkLabel", { peak: Math.max(0, ...i.sparkline) })} />
+        <Sparkline values={i.sparkline} severity={i.severity} label={t("surv.sparkLabel", { peak: grouped(Math.max(0, ...i.sparkline)) })} />
       </div>
       {open ? (
         <div className="surv-fix">
@@ -227,6 +228,9 @@ function IncidentCard({ incident: i, now, onAck, busy }: { incident: SentinelInc
   );
 }
 
+/** Audit 72: the health checks' codes (server/src/monitor.ts) said in words; the raw code stays in the tooltip. */
+const CODES = new Set(["backup_failed", "backup_old", "db_readback", "db_write_failed", "disk_full", "disk_low", "disk_unknown", "docker_not_configured", "docker_timeout", "docker_unhealthy", "docker_unreachable", "no_backup", "no_backup_record", "no_backup_yet", "queue_stuck", "scheduler_not_started", "scheduler_stalled"]);
+
 function HealthBlock({ health }: { health: SentinelHealth | null }) {
   const t = useT();
   if (!health) return <p className="today-note">{t("surv.health.none")}</p>;
@@ -238,7 +242,7 @@ function HealthBlock({ health }: { health: SentinelHealth | null }) {
           <li key={c.name} className={`is-${c.state}`}>
             <span className={`surv-dot is-${c.state}`} aria-hidden="true" />
             <span className="surv-check-name">{t(`surv.check.${c.name}` as Key)}</span>
-            <span className="surv-check-state">{t(`surv.checkState.${c.state}` as Key)}{c.code !== "ok" && c.code !== "off" && c.code !== "not_used" ? ` · ${c.code}` : ""}</span>
+            <span className="surv-check-state" title={CODES.has(c.code) ? c.code : undefined}>{t(`surv.checkState.${c.state}` as Key)}{CODES.has(c.code) ? ` · ${t(`surv.code.${c.code}` as Key)}` : ""}</span>
           </li>
         ))}
       </ul>

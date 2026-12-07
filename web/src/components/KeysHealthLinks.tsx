@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { operatorHints } from "../lib/operator";
 import { create } from "zustand";
 import { api, enc, errText } from "../api";
 import { useT, type Key } from "../i18n";
@@ -331,7 +332,7 @@ function ReadingLogins({ bot }: { bot: Bot }) {
               </li>
             ))}
           </ul>
-          <p className="muted small">{t("reach.channels", { version: state.version ?? "", list: state.channels.map((c) => `${c.channel}${c.status === "ready" ? " ✓" : ""}`).join(", ") })}</p>
+          {operatorHints() && <p className="muted small">{t("reach.channels", { version: state.version ?? "", list: state.channels.map((c) => `${c.channel}${c.status === "ready" ? " ✓" : ""}`).join(", ") })}</p>}
         </>
       )}
       <ErrorNote>{error}</ErrorNote>

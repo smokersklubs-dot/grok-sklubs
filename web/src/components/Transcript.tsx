@@ -97,7 +97,16 @@ function planWork(rows: Row[], running: boolean): { folded: Set<number>; chips: 
     if (steps === 0) return;
     const head = rows[s].body;
     const from = head.kind === "message" && head.role === "user" ? rows[s] : rows[picked[0]];
-    const to = final >= 0 ? rows[final] : rows[picked[picked.length - 1]];
+    // Prod audit P10: the work ends with the first reply after its last step, not with a message the bot sent much later
+    // in the same turn (a studio, a routine…): « A travaillé 31 min 24 s » instead of 1 min 35 s.
+    let lastStep = -1;
+    for (const i of picked) if (rows[i].body.kind === "step") lastStep = i;
+    let end = final >= 0 ? final : picked[picked.length - 1];
+    for (let i = lastStep + 1; final >= 0 && lastStep >= 0 && i < final; i++) {
+      const b = rows[i].body;
+      if (b.kind === "message" && b.role === "assistant" && shown(rows[i], running)) { end = i; break; }
+    }
+    const to = rows[end];
     for (const i of picked) folded.add(i);
     chips.set(final >= 0 ? final : picked[0], { rows: picked.map((i) => rows[i]), ms: to.createdAt - from.createdAt, steps });
   };
@@ -685,11 +694,11 @@ function EventRow({ body, botName, botId, seq }: { body: EventBody; botName: str
     <div className="event is-call" data-seq={seq}>
       <span className="event-line">
         <Icon name="phone" size={13} />
-        <span>{body.text}</span>
+        <span>{ended ? callLine(body.text) : body.text}</span>
         {ended && (
           <span className="event-duration" title={t("event.callDuration")}>
             <span className="sr-only">{t("event.callDuration")} </span>
-            {callClock(call?.durationMs ?? 0)}
+            {callClock(Math.round((call?.durationMs ?? 0) / 1000) * 1000)}
           </span>
         )}
       </span>
@@ -713,6 +722,9 @@ function EventRow({ body, botName, botId, seq }: { body: EventBody; botName: str
     </div>
   );
 }
+
+/** Audit 7: the ended line carries its duration once (the clock beside it), not « … · 35 s 0:34 ». */
+const callLine = (text: string) => text.replace(/ · (\d+ s|\d+:\d\d)(?= |$)/, "");
 
 /** The rows of a conversation, already grouped. `readOnly` is for earlier conversations: cards can't be answered. */
 export function RowItems({ items, bot, readOnly, mode, all, openSteps }: { items: Item[]; bot: Bot; readOnly?: boolean; mode?: "main" | "thread"; all?: Row[]; /** The open steps group of the running turn (the last item), with its live extras. */ openSteps?: { key: string; surplus: number; waiting: boolean } | null }) {

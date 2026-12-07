@@ -286,6 +286,7 @@ function DeskTest() {
   // The desk test is the server owner's (the earliest account): for anyone else the server answers 403, and it is hidden.
   const [allowed, setAllowed] = useState(true);
   useEffect(() => {
+    if (useStore.getState().serverOwner === false) { setAllowed(false); return; } // prod audit P14: owner-only
     api<{ run: DeskTestRun | null }>("GET", "/computer/desk-test").then((r) => setRun(r.run), (e) => { if (e instanceof ApiError && e.status === 403) setAllowed(false); });
   }, []);
   // While it runs, the result is refreshed every 2 s.
