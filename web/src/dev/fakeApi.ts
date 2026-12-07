@@ -10,6 +10,8 @@ import { promptViewFixture, semanticFixture, summaryFixture } from "./GalleryMem
 import { githubPreviewFixture, libraryFixture, pageLinksFixture, scanReportFixture, versionsFixture } from "./skillsFixtures"; import { benchFixture, catalogFixture, skillHealthFixture, versionsListFixture } from "./skillHealthFixtures";
 import { incidentsFixture } from "./incidentsFixtures"; import { batchCostGet } from "./batchFixtures"; import { rows23Get } from "./GalleryRows23";
 import { commandFixture, fakeScreen } from "./commandFixtures";
+import { constellationFixture } from "./constellationFixtures";
+import { galleryConstellationSize } from "./GalleryConstellation";
 import { teamMdExportFixture, teamMdPreviewFixture, teamMdReportFixture } from "./teamMdFixtures";
 import { hookSignedFixture, hookTestFixture, reportsFixture } from "./trustFixtures";
 import { relayGuardFixture } from "./relayGuardFixtures"; import { relayDevicesFixture } from "./relayLinkFixtures";
@@ -115,7 +117,7 @@ export function installFakeApi(get: () => FakeApiState): void {
     // « Qui répond » in a group chat (GalleryRooms.tsx): the room's settings and its quick model.
     if (/^\/bots\/[^/]+\/routing$/.test(path)) return json(200, { routing: { discreet: false, askFirst: true }, model: s.empty ? null : "OpenRouter google/gemini-2.5-flash-lite" });
     // « Centre de commandement »: the team, and a drawn screen for the computers that are on.
-    if (path === "/command") return json(200, commandFixture(s));
+    if (path === "/command") return json(200, new URLSearchParams(location.search).get("section") === "constellation" ? constellationFixture({ ...s, n: galleryConstellationSize() }) : commandFixture(s));
     if (/^\/relay\/devices\/[^/]+\/guard$/.test(path)) return json(200, relayGuardFixture(s.empty));
     if (path === "/team-mcp") return json(200, { grant: s.empty ? null : { id: "team_g", scopes: ["read"], createdAt: Date.now() - 60_000, lastUsedAt: Date.now() } });
     if (path === "/relay/devices") return json(200, { devices: relayDevicesFixture(s.empty, s.lang), downloads: { files: sampleDownloads(s.empty).desktop.map((f) => ({ name: f.name, url: f.url, platform: f.os, size: f.size })), releasesUrl: sampleDownloads(true).releasesUrl } });

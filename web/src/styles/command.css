@@ -223,3 +223,12 @@
   .cmd-collab { padding: 12px; }
   .cmd-legend { margin-left: 0; }
 }
+
+/* Tabs « Cartes » / « Constellation » in the header (ConstellationView.tsx). */
+.cmd-tabs { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--r-pill); background: var(--surface-2); border: 1px solid var(--border); }
+.cmd-tab { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: var(--r-pill); font-size: var(--fs-ui); font-weight: 550; color: var(--text-2); transition: background var(--dur-fast), color var(--dur-fast); }
+.cmd-tab:hover { color: var(--text); }
+.cmd-tab.is-on { background: var(--ink); color: var(--ink-fg); }
+.cmd-tab.is-on .icon { color: var(--accent-hover); }
+.cmd-cst-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+@media (max-width: 720px) { .cmd-tab-text { display: none; } .cmd-tab { padding: 0 9px; } }

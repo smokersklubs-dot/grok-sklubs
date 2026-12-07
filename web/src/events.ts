@@ -13,6 +13,12 @@ let retryTimer: number | undefined;
 let delay = 1000;
 let connectedBefore = false;
 let listening = false;
+/** Views that watch the raw stream (the constellation's travelling dots): called after the store has the event. */
+const watchers = new Set<(ev: ServerEvent) => void>();
+export function onServerEvent(fn: (ev: ServerEvent) => void): () => void {
+  watchers.add(fn);
+  return () => { watchers.delete(fn); };
+}
 
 function open(): void {
   window.clearTimeout(retryTimer);
@@ -37,13 +43,7 @@ function open(): void {
     }
     if (!ev || typeof ev !== "object") return;
     if (ev.type === "hello") delay = 1000;
-    if (ev.type === "hello" || ev.type === "ping") return;
-    // « Annonces »: their own small store (lib/announcements.ts).
-    if (ev.type === "announcements") { void useAnnouncements.getState().load(); return; }
-    if (handleExtensionEvent(ev as { type?: unknown })) return; // wave 7: shared documents (lib/livedocEvents.ts)
-    const before = ev.type === "live" ? useStore.getState().live[ev.botId] : undefined;
-    useStore.getState().applyEvent(ev);
-    if (ev.type === "live") noteLiveForScreen(ev.botId, before, ev.live); // L64: the bot's screen comes into view (lib/autoscreen.ts)
+    dispatchServerEvent(ev);
   };
 
   es.onerror = () => {
@@ -55,6 +55,18 @@ function open(): void {
     retryTimer = window.setTimeout(open, delay);
     delay = Math.min(delay * 2, 15_000);
   };
+}
+
+/** One event from the server into the app: the store, then the views watching the stream (also the dev gallery's tests). */
+export function dispatchServerEvent(ev: ServerEvent): void {
+  if (ev.type === "hello" || ev.type === "ping") return;
+  // « Annonces »: their own small store (lib/announcements.ts).
+  if (ev.type === "announcements") { void useAnnouncements.getState().load(); return; }
+  if (handleExtensionEvent(ev as { type?: unknown })) return; // wave 7: shared documents (lib/livedocEvents.ts)
+  const before = ev.type === "live" ? useStore.getState().live[ev.botId] : undefined;
+  useStore.getState().applyEvent(ev);
+  if (ev.type === "live") noteLiveForScreen(ev.botId, before, ev.live); // L64: the bot's screen comes into view (lib/autoscreen.ts)
+  for (const fn of watchers) { try { fn(ev); } catch { /* a watcher never breaks the stream */ } }
 }
 
 /** « Réessayer » after the connection to the server was lost (audit R4): try again now instead of waiting the backoff. */

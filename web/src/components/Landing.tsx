@@ -19,6 +19,7 @@ import type { HostedPlan, TeamFileLook } from "../types";
 import { Icon, type IconName } from "./Icon";
 import { useDownloads, visitorOs } from "./LandingApps";
 import { LandingDownloads } from "./LandingDownloads";
+import { LandingLive } from "./LandingLive";
 import { Facts, HeroStage, Marquee } from "./LandingStage";
 import { AskCard, Bot, FALLBACK, type DeskBot } from "./LandingVisuals";
 import { HeroArt, HeroLoop, PromoArt, useHeroLoop } from "./PromoArt";
@@ -197,6 +198,8 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
         </section>
 
         <Marquee />
+
+        <LandingLive />
 
         <section className="ln-section is-facts" aria-label={t("ln.facts.label")}>
           <div className="pub-in"><Facts /></div>
