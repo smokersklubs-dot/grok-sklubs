@@ -363,3 +363,38 @@ test("OBT-183: an approved e-mail waits a moment; « Annuler l'envoi » stops it
     assert.equal(await mine, false);
   } finally { setSendHoldMs(0); }
 });
+
+test("OBT-052: « Tout effacer » removes every conversation and share link, the files only when asked; the bot's name confirms; memory and routines stay", async () => {
+  const { writeFileSync, existsSync } = await import("node:fs");
+  const { workspaceOf } = await import("../src/computer.js");
+  const b = await fresh("Ardoise");
+  const bot = () => bots.byId(b.id)!;
+  rows.append(bot(), { kind: "message", role: "user", text: "premier" } as never);
+  assert.equal((await call("POST", `/bots/${b.id}/reset`)).status, 200);
+  rows.append(bot(), { kind: "message", role: "user", text: "second" } as never);
+  memories.add(b.id, "Aime le thé");
+  const share = await call("POST", `/bots/${b.id}/conversations/${bot().generation}/shares`, { days: 1 });
+  assert.equal(share.status, 200);
+  const file = path.join(workspaceOf(b.id), "note.txt"); writeFileSync(file, "x");
+  const count = () => q.get<{ n: number }>("SELECT COUNT(*) AS n FROM rows WHERE bot_id = ?", b.id)!.n;
+  assert.ok(count() >= 2);
+  // The wrong name changes nothing.
+  assert.equal((await call("POST", `/bots/${b.id}/erase-history`, { confirm: "autre" })).status, 400);
+  assert.ok(count() >= 2);
+  // Messages only: the file stays.
+  const before = bot().generation;
+  const r = await call("POST", `/bots/${b.id}/erase-history`, { confirm: " ardoise " });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.erased.messages, 2); assert.equal(r.json.erased.conversations, 2); assert.equal(r.json.erased.files, 0);
+  assert.equal(count(), 0);
+  assert.ok(bot().generation > before, "a fresh conversation is open");
+  assert.equal((await call("GET", `/bots/${b.id}/conversation-shares`)).json.shares.filter((s: { revoked: boolean }) => !s.revoked).length, 0);
+  assert.ok(existsSync(file));
+  assert.ok(memories.list(b.id).some((m) => /thé/.test(m.text)), "memory is kept");
+  // With the files.
+  const r2 = await call("POST", `/bots/${b.id}/erase-history`, { confirm: "Ardoise", files: true });
+  assert.equal(r2.json.erased.files, 1);
+  assert.ok(!existsSync(file));
+  // Someone else's bot: not theirs to erase.
+  assert.notEqual((await call("POST", `/bots/${b.id}/erase-history`, { confirm: "Ardoise" }, other)).status, 200);
+});

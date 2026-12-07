@@ -518,6 +518,8 @@ Rows: `notice.action = { kind: "continue", status: "pending" \| "done" }`; `even
 | GET | `/profile` | – | `{ profile: Profile }` |
 | PUT | `/profile` | any of `name` (80), `timezone` (IANA, checked), `company` (120), `preferences` (2000) | `{ profile }` — emits `{ type: "profile" }` |
 | POST | `/bots/:id/rows/:seq/undo` | – | `{ bot }` — puts back what a `self_update` changed (409 if already undone) |
+| POST | `/bots/:id/send-hold/:holdId/cancel` | – | `{ ok }` — stops an approved e-mail during the 5-second pause before it leaves (409 once it left) |
+| POST | `/bots/:id/erase-history` | `{ confirm, files? }` | `{ erased: { messages, conversations, files }, generation }` — erases every conversation of the bot (and its files with `files: true`); `confirm` is the bot's name; cannot be undone |
 | GET | `/x-search` | – | `{ provider: "x" \| "xai" \| null }` |
 
 Messages starting with `/skill <name>` make the bot follow that skill (its own or a shared one; the longest matching name wins): the chat shows the text as typed and the model gets the skill's steps alongside it. `Bot.createdBy` is the bot that created it with `bot_create`.

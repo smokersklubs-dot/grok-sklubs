@@ -152,6 +152,9 @@
 .conversation-model-list .model-fav { width: 44px; height: 44px; }
 /* One conversation by hand (ConversationActions.tsx): share / archive / delete, below its row. */
 .conv { flex-wrap: wrap; }
+/* « Tout effacer » at the foot of the list (EraseHistory.tsx) */
+.erase-history { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+.erase-history-actions { display: flex; justify-content: flex-end; gap: 6px; margin: 0; }
 .conv-actions { flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; padding: 8px; border-top: 1px solid var(--border); min-width: 0; }
 .conv-share, .conv-actions-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .conv-share-days { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
