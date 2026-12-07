@@ -35,12 +35,11 @@ export function CreateBotModal({ onClose }: { onClose: () => void }) {
   const [autonomy, setAutonomy] = useState<Autonomy>("balanced");
   const [model, setModel] = useState("");
   const [models, setModels] = useState<ModelOption[]>([]);
-  const [newBotDefault, setNewBotDefault] = useState<string | null>(null);
   const main = useStore((s) => Object.values(s.bots).find((b) => b.primary && !b.access));
   useEffect(() => {
     let active = true;
-    api<{ models: ModelOption[]; newBotDefaultRef?: string | null }>("GET", "/models").then((r) => {
-      if (active) { setModels(r.models); setNewBotDefault(r.newBotDefaultRef ?? null); }
+    api<{ models: ModelOption[] }>("GET", "/models").then((r) => {
+      if (active) setModels(r.models);
     }, (e) => { if (active) setError(errText(e)); });
     return () => { active = false; };
   }, []);
@@ -78,8 +77,8 @@ export function CreateBotModal({ onClose }: { onClose: () => void }) {
         <label className="field">
           <span className="field-label">{t("createBot.model")}</span>
           <select className="input" value={model} onChange={(e) => setModel(e.target.value)}>
-            <option value="">{newBotDefault ? t("createBot.ergoDefault") : t("createBot.inherit") + (main?.model ? ` · ${main.model}` : "")}</option>
-            <GroupedModelOptions models={models.filter((m) => m.ref !== newBotDefault)} label={(m) => `${m.provider} · ${m.model}`} />
+            <option value="">{t("createBot.inherit") + (main?.model ? ` · ${main.model}` : "")}</option>
+            <GroupedModelOptions models={models} label={(m) => `${m.provider} · ${m.model}`} />
           </select>
         </label>
         <div className="field">

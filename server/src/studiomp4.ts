@@ -15,14 +15,19 @@ import {
   latestExport,
   ownedExport,
 } from "./studioqueue.js";
-import { computerKind, workspaceOf } from "./computer.js";
+import { workspaceOf } from "./computer.js";
 import { config, LOCAL_TTS_URL } from "./config.js";
-import { linuxExec } from "./linux.js";
+import { studioDesktopReady, studioExec } from "./studioexec.js";
+import { startStudioTasks } from "./studiotasks.js";
+import { registerStudioMultiExport } from "./studiomultiexport.js";
 import { pageVersions } from "./pagefiles.js";
 import { bots, pages, type BotRecord, type UserRecord } from "./store.js";
 import { piperTts } from "./voice/piper.js";
 import type { BuiltinTool } from "./agent/tools.js";
 import { storyFor, type StudioStory } from "./videostudio.js";
+import { clipLength, playable } from "./studioclips.js";
+import { platformNames, platformSpecs, type StudioPlatform } from "./studioplatforms.js";
+import { duckBreakpoints, speechSpans } from "./studioducking.js";
 import type { Hono } from "hono";
 
 const namePattern = /^artifact-video-[a-f0-9-]{36}$/;
@@ -45,6 +50,8 @@ export function startStudioExports() {
   setInterval(() => void sweep(), 6 * 3600_000).unref();
   drainExports(encode);
   setInterval(() => drainExports(encode), 15_000).unref();
+  // The other long studio jobs (voice cleaning, rush reading, cuts) share the same start-up and desktop.
+  startStudioTasks();
 }
 
 async function encode(
@@ -54,6 +61,7 @@ async function encode(
   locale: string,
   language: string,
   stillOwned: () => boolean,
+  job: { variant: string; signal: AbortSignal } = { variant: "", signal: new AbortController().signal },
 ) {
   const voices: (string | null)[] = [];
   for (const scene of story.scenes) {
@@ -81,29 +89,33 @@ async function encode(
     voices.push(wav.toString("base64"));
   }
   const javascript = studioCanvasSource();
+  const seconds = Math.max(story.scenes.reduce((sum, shot) => sum + shot.seconds, 0),
+    ...(story.clips ?? []).map(c => c.start + clipLength(c)));
   const input = JSON.stringify({
     bot: bot.id,
     story,
     voices,
     javascript,
     ...(story.motion ? { motionHtml: timelineComposition(story.motion, story.aspect) } : {}),
+    // Export preset (size, bitrate, loudness) and the music ducking curve: the same tables and maths as the preview.
+    ...(story.platform ? { platform: platformSpecs[story.platform] } : {}),
+    ...(story.ducking?.tracks.length ? { ducking: { tracks: story.ducking.tracks,
+      points: duckBreakpoints(speechSpans(story, story.ducking.tracks), story.ducking.db, seconds) } } : {}),
     "frames.py": template("frames.py"),
     "video_project.py": template("video_project.py"),
   });
-  const seconds = Math.max(story.scenes.reduce((sum, shot) => sum + shot.seconds, 0),
-    ...(story.clips ?? []).map(c => c.start + (c.outPoint - c.inPoint)));
   await mkdir(staging, {recursive:true, mode:0o700});
   const staged = path.join(staging, randomUUID());
   const file = await open(staged, "wx+", 0o600);
   try {
     let untilDiskCheck = 0;
-    const rendered = await linuxExec(
+    const rendered = await studioExec(
       bot.id,
       bot.userId,
       workspaceOf(bot.id),
       ["python3", "-I", "-B", "-c", template("render.py")],
-      Math.max(900, Math.ceil(seconds * 15)),
-      { input, binary: true, maxBytes: MAX_UPLOAD_BYTES, output: async chunk => {
+      Math.max(900, Math.ceil(seconds * (story.platform ? 30 : 15))),
+      { input, binary: true, maxBytes: MAX_UPLOAD_BYTES, signal: job.signal, output: async chunk => {
         if (untilDiskCheck < chunk.length) {
           const disk = await statfs(staging);
           if (disk.bavail * disk.bsize < 256_000_000) throw Error("STUDIO_STORAGE_FULL");
@@ -148,26 +160,22 @@ async function encode(
     const labelled = story.aiLabel ? await labelAiVideoFile(file, size, COMPOSITE_SOURCE_TYPE) : size;
     await file.sync();
     if (!stillOwned()) throw Error("Render interrupted.");
-    return publishStagedFile(bot.id, "exports", staged, story.title + ".mp4", labelled);
+    // A platform's copy of a multi-platform export carries the platform's name (« Mon film - TikTok.mp4 »).
+    const fileName = job.variant ? asciiName(story.title + " - " + platformNames[job.variant as StudioPlatform]) : story.title;
+    return publishStagedFile(bot.id, "exports", staged, fileName + ".mp4", labelled);
   } finally {
     try { await file.close(); } finally { await unlink(staged); }
   }
 }
 
-function start(
-  bot: BotRecord,
-  user: UserRecord,
-  name: string,
-  version: unknown,
-  voice: boolean,
-  thread?: number,
-  language = user.locale,
-) {
+/** Accents dropped rather than replaced by « _ » in the library's file names (« Carré » → « Carre »). */
+const asciiName = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/×/g, "x");
+
+/** The saved version of a private project, checked like an export request (owner, private, version, media). */
+export function exportableStory(bot: BotRecord, user: UserRecord, name: string, version: unknown) {
   const say = (english: string) => message(user.locale, english);
-  if (computerKind() !== "linux")
-    throw Error(
-      say("MP4 rendering requires a Linux bot desktop."),
-    );
+  if (!studioDesktopReady())
+    throw Error(say("MP4 rendering requires a Linux bot desktop."));
   const path = "artifacts/" + name + ".html";
   const page = namePattern.test(name) && pages.forPath(bot.id, path, config.publicUrl);
   if (!page || page.userId !== user.id || page.visibility !== "private")
@@ -178,12 +186,30 @@ function start(
   const source = pageVersions.get(bot.id, path, id)?.files.find((f) => f.file === "studio.json")?.content;
   const story = source && storyFor(bot.id, JSON.parse(source));
   if (!story) throw Error(say("Version or media not found."));
+  return { id, story: playable(story) };
+}
+
+/** Starts the queue after new jobs were added (studiomultiexport.ts). */
+export const drainStudioExports = () => drainExports(encode);
+
+function start(
+  bot: BotRecord,
+  user: UserRecord,
+  name: string,
+  version: unknown,
+  voice: boolean,
+  thread?: number,
+  language = user.locale,
+) {
+  const { id, story } = exportableStory(bot, user, name, version);
+  // Layers switched off on the timeline are not exported, exactly as the preview leaves them out.
   const job = enqueueExport(bot, name, id, thread ?? 0, voice, language, user.locale, story);
   drainExports(encode);
   return job;
 }
 
 export function registerStudioMp4(api: Hono<any>, threadParent: (bot: BotRecord, thread: unknown) => number) {
+  registerStudioMultiExport(api, threadParent);
   api.post("/bots/:id/studio-mp4", async (c) => {
     const user = c.get("user"),
       bot = bots.owned(user.id, c.req.param("id") ?? "");

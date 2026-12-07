@@ -1,14 +1,25 @@
-import type { StudioClip } from "../../../server/src/studioclips";
+import { clipLength, sourceAt, type StudioClip } from "../../../server/src/studioclips.ts";
+import { platformSpecs, validPlatform, type StudioPlatform } from "../../../server/src/studioplatforms.ts";
+import { validWords, validWordStyle, type StudioWord, type StudioWordStyle } from "../../../server/src/studiowords.ts";
+import { validDucking, type StudioDucking } from "../../../server/src/studioducking.ts";
+import { validBrand, validLayers, type StudioBrand, type StudioLayer } from "../../../server/src/studiolayers.ts";
+import { validEffects, type StudioEffect } from "../../../server/src/studioeffects.ts";
+import { drawLayers } from "./studioLayers.ts";
+import { applyEffects } from "./studioEffects.ts";
+import { compositeStylized, isStylized } from "./studioStylized.ts";
+import { drawWordCaptions } from "./studioWordCaptions.ts";
+import { zoomAt } from "./studioClipZoom.ts";
 import type { StudioTechnique } from "../../../server/src/studiotechniques";
 import type { StudioCaption } from "../../../server/src/studiocaptions";
 import type { StudioMotion } from "../../../server/src/studiomotion";
 import type { StudioShotPresets, StudioLook } from "../../../server/src/studiopresets";
 import { drawTechnique, kineticTitle, techniqueColors, techniqueLabels } from "./studioTechniques.ts";
-import { applyLook, compositeTransition, drawCamera, drawKineticTitle, ease, exitAlpha, scrim, seedOf, surface, transitionAt, validBeatList, validLookId, validPresets } from "./studioPresets.ts";
+import { applyLook, compositeTransition, drawCamera, drawKineticTitle, ease, exitAlpha, scrim, seedOf, surface, trackAt, transitionAt, validBeatList, validLookId, validPresets } from "./studioPresets.ts";
 
 import type { StudioCaptionStyle, StudioMix } from "../../../server/src/studioproductionsettings";
 
 import type { RoughReview } from "../../../server/src/studioroughcut";
+import type { StudioPlan } from "../../../server/src/studioplan";
 
 export type Style = "editorial" | "draw" | "diagram" | "type" | "capture";
 export interface SpeechTake { speaker: string; text: string; voice: string; path: string }
@@ -31,6 +42,24 @@ export interface Story {
   look?: StudioLook;
   /** Beat positions in seconds of the soundtrack file (shown on the timeline at offset + beat; cuts snap to them). */
   beats?: number[];
+  /** Markers put on the timeline (M), in seconds of the film. */
+  markers?: number[];
+  /** Export preset of a platform (size, loudness, covered zones). */
+  platform?: StudioPlatform;
+  /** Word timings of the speech, in seconds of the film. */
+  words?: StudioWord[];
+  /** Word-by-word animated captions (instead of the classic subtitles). */
+  wordStyle?: StudioWordStyle;
+  /** Music ducking under speech. */
+  ducking?: StudioDucking;
+  /** Motion layers (text, shapes, backgrounds, adjustment layers, preset groups), drawn over the picture. */
+  layers?: StudioLayer[];
+  /** The three brand colours used by layers and presets (@1, @2, @3). */
+  brand?: StudioBrand;
+  /** Looks on the whole film. */
+  effects?: StudioEffect[];
+  /** The plan a draft was built from, with its storyboard review (server/src/studioplan.ts). */
+  plan?: StudioPlan;
   title: string;
   scenes: Scene[];
   aspect: "wide" | "vertical" | "square";
@@ -42,7 +71,9 @@ export interface Story {
 }
 export type Visual = HTMLImageElement | HTMLVideoElement;
 export const shotDuration = (s: Story) => s.scenes.reduce((n, c) => n + c.seconds, 0);
-export const duration = (s: Story) => Math.max(shotDuration(s), ...(s.clips ?? []).map(c => c.start + (c.outPoint - c.inPoint)));
+export const duration = (s: Story) => Math.max(shotDuration(s), ...(s.clips ?? []).map(c => c.start + clipLength(c)));
+/** Length of a transition when the shot sets none: the platform's (0.3 s for short videos, 0.6 s for YouTube). */
+export const transitionSeconds = (s: Pick<Story, "platform">) => s.platform ? platformSpecs[s.platform].transition : undefined;
 export function visualSources(s: Story): [string, string][] {
   const base = [...new Set(s.scenes.map(c => c.media).filter(Boolean))];
   return [...base.map((path): [string, string] => [path, path]),
@@ -54,12 +85,18 @@ export function visualTimes(s: Story, time: number) {
   if (scene.media) times.set(scene.media, (scene.mediaIn ?? 0) + Math.min(local, scene.seconds));
   // During a transition the outgoing clip keeps running under the incoming shot.
   const before = s.scenes[index - 1];
-  if (before?.media && transitionAt(s.scenes, index, local) && !times.has(before.media))
+  if (before?.media && transitionAt(s.scenes, index, local, transitionSeconds(s)) && !times.has(before.media))
     times.set(before.media, (before.mediaIn ?? 0) + before.seconds + local);
   for (const c of s.clips ?? [])
-    if (c.kind === "visual" && time >= c.start && time < c.start + (c.outPoint - c.inPoint))
-      times.set("clip:" + c.id, c.inPoint + time - c.start);
+    if (c.kind === "visual" && time >= c.start && time < c.start + clipLength(c))
+      times.set("clip:" + c.id, sourceAt(c, time));
   return times;
+}
+/** Playback speed of each visual source that is not at normal speed (the preview plays its video at that rate). */
+export function visualRates(s: Story) {
+  const rates = new Map<string, number>();
+  for (const c of s.clips ?? []) if (c.kind === "visual" && c.speed) rates.set("clip:" + c.id, c.speed);
+  return rates;
 }
 export const validUpload = (s: unknown): s is string => typeof s === "string" && /^uploads\/[^/\\]{1,180}$/.test(s);
 export function validStory(s: Story): boolean {
@@ -94,7 +131,14 @@ export function validStory(s: Story): boolean {
     s.offset <= 300 &&
     (s.aiLabel === undefined || s.aiLabel === "fr" || s.aiLabel === "en") &&
     validLookId(s.look) &&
-    validBeatList(s.beats)
+    validPlatform(s.platform) && (!s.platform || platformSpecs[s.platform].aspect === s.aspect) &&
+    validWords(s.words, duration(s)) &&
+    validWordStyle(s.wordStyle) &&
+    validDucking(s.ducking) &&
+    validLayers(s.layers, duration(s), validEffects) && validBrand(s.brand) && validEffects(s.effects) &&
+    (s.clips ?? []).every(c => c.effects === undefined || (c.kind === "visual" && validEffects(c.effects))) &&
+    validBeatList(s.beats) &&
+    (s.markers === undefined || Array.isArray(s.markers) && s.markers.length <= 200 && s.markers.every((m, i) => Number.isFinite(m) && m >= 0 && m <= 300 && (i === 0 || m > s.markers![i - 1])))
   );
 }
 let mediaSource: ((bot: string, file: string) => string) | null = null;
@@ -149,6 +193,15 @@ const tones: Record<Style, [string, string, string]> = {
   type: ["#4d37a4", "#ffffff", "#edc45e"],
   capture: ["#17191e", "#f9fafb", "#bcabfa"],
 };
+/** After the film got shorter: words past its end are dropped and the last one is cut at the end (else the save is refused). */
+export function fitWords(s: Story): Story {
+  const total = duration(s);
+  if (!s.words?.some(w => w.end > total)) return s;
+  const words = s.words.filter(w => w.start < total - 0.01).map(w => w.end > total ? { ...w, end: total } : w);
+  const { words: _old, ...rest } = s;
+  return words.length ? { ...rest, words } : rest;
+}
+
 export function drawFrame(canvas: HTMLCanvasElement, story: Story, assets: Map<string, Visual>, time: number) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -159,42 +212,97 @@ export function drawFrame(canvas: HTMLCanvasElement, story: Story, assets: Map<s
     p = Math.min(1, local / scene.seconds),
     pad = Math.round(w * 0.065);
   // A transition starts at the cut: the outgoing shot keeps playing under it, then the incoming one takes over.
-  const crossing = transitionAt(story.scenes, index, local);
+  const crossing = transitionAt(story.scenes, index, local, transitionSeconds(story));
   const previous = story.scenes[index - 1];
   if (crossing) {
     const from = surface("from", w, h), to = surface("to", w, h);
     drawPicture(from.ctx, story, assets, index - 1, previous.seconds + local, w, h);
     drawPicture(to.ctx, story, assets, index, local, w, h);
-    compositeTransition(ctx, crossing.kind, crossing.p, from.canvas, to.canvas, w, h);
+    if (isStylized(crossing.kind)) compositeStylized(ctx, crossing.kind, crossing.p, from.canvas, to.canvas, w, h, seedOf(story.title + "/" + index));
+    else compositeTransition(ctx, crossing.kind, crossing.p, from.canvas, to.canvas, w, h);
   } else drawPicture(ctx, story, assets, index, local, w, h);
   applyLook(ctx, story.look, w, h);
   for (const c of story.clips ?? []) {
-    if (c.kind !== "visual" || time < c.start || time >= c.start + (c.outPoint - c.inPoint)) continue;
+    if (c.kind !== "visual" || c.off || time < c.start || time >= c.start + clipLength(c)) continue;
     const el = assets.get("clip:" + c.id);
     if (!el) continue;
     const iw = el instanceof HTMLVideoElement ? el.videoWidth : el.naturalWidth;
     const ih = el instanceof HTMLVideoElement ? el.videoHeight : el.naturalHeight;
     if (!iw || !ih) continue;
-    const fit = (c.fit === "cover" ? Math.max(w / iw, h / ih) : Math.min(w / iw, h / ih)) * (c.scale ?? .5);
-    const dw = iw * fit, dh = ih * fit;
-    ctx.save();
-    ctx.globalAlpha = c.opacity ?? 1;
-    ctx.drawImage(el, (w - dw) * (c.x ?? .5), (h - dh) * (c.y ?? .5), dw, dh);
-    ctx.restore();
+    const at = sourceAt(c, time);
+    const pose = clipPose(c, at);
+    const fit = (c.fit === "cover" ? Math.max(w / iw, h / ih) : Math.min(w / iw, h / ih)) * pose.scale;
+    const dw = iw * fit, dh = ih * fit, dx = (w - dw) * pose.x, dy = (h - dh) * pose.y;
+    // A layer with looks is drawn on its own surface first, then changed, then laid on the picture.
+    const own = c.effects?.length ? surface("clip-fx", w, h) : null;
+    const target = own ? own.ctx : ctx;
+    target.save();
+    if (!own) target.globalAlpha = pose.opacity;
+    const zoom = c.zoom ? zoomAt(c.zoom, at) : null;
+    if (c.shape === "circle") {
+      // A round layer: the largest circle in its rectangle (the picture keeps its size and is cut around).
+      target.beginPath();
+      target.arc(dx + dw / 2, dy + dh / 2, Math.min(dw, dh) / 2, 0, Math.PI * 2);
+      target.clip();
+    }
+    if (zoom && zoom.scale > 1.0001) {
+      // A punch-in stays inside the layer's own rectangle and keeps its centre point where it was.
+      const vx = Math.max(0, dx), vy = Math.max(0, dy);
+      target.beginPath();
+      target.rect(vx, vy, Math.min(w, dx + dw) - vx, Math.min(h, dy + dh) - vy);
+      target.clip();
+      target.drawImage(el, dx + dw * zoom.x * (1 - zoom.scale), dy + dh * zoom.y * (1 - zoom.scale), dw * zoom.scale, dh * zoom.scale);
+    } else target.drawImage(el, dx, dy, dw, dh);
+    target.restore();
+    if (own) {
+      applyEffects(own.ctx, c.effects, w, h, time);
+      ctx.save();
+      ctx.globalAlpha = pose.opacity;
+      ctx.drawImage(own.canvas, 0, 0);
+      ctx.restore();
+    }
   }
   if (crossing) drawTitle(ctx, story, assets, index - 1, previous.seconds + local, w, h, 1 - ease.inOutCubic(crossing.p * 1.6));
   drawTitle(ctx, story, assets, index, local, w, h, 1);
+  if (story.layers) drawLayers(ctx, story.layers, { brand: story.brand, beats: story.beats, offset: story.offset, time }, w, h);
+  if (story.effects) applyEffects(ctx, story.effects, w, h, time);
   if (story.captions === undefined) {
     ctx.fillStyle = accent;
     ctx.fillRect(pad, h * 0.95, ((w - 2 * pad) * (index + p)) / story.scenes.length, Math.max(2, h * 0.005));
   }
-  const subtitle = story.captions?.find(cue => cue.start <= time && time < cue.end);
-  if (subtitle) drawSubtitle(ctx, subtitle.text, w, h, story.captionStyle);
+  if (story.wordStyle && story.words?.length) drawWordCaptions(ctx, story.words, story.wordStyle, story.platform, time, w, h);
+  else {
+    const subtitle = story.captions?.find(cue => cue.start <= time && time < cue.end);
+    if (subtitle) drawSubtitle(ctx, subtitle.text, w, h, story.captionStyle);
+  }
   if (story.aiLabel) drawAiLabel(ctx, story.aiLabel, w, h);
 }
 
+/**
+ * Position, size and opacity of a picture layer at `t` seconds of its source: its own values, or, when it has
+ * animation steps, a smooth glide between the steps around `t` (before the first and after the last, they hold).
+ */
+export function clipPose(c: StudioClip, t: number) {
+  const pose = { x: c.x ?? .5, y: c.y ?? .5, scale: c.scale ?? .5, opacity: c.opacity ?? 1 };
+  if (!c.keys?.length) return pose;
+  for (const p of ["x", "y", "scale", "opacity"] as const) {
+    const keys = c.keys.filter(k => k[p] !== undefined);
+    if (!keys.length) continue;
+    const after = keys.findIndex(k => k.t > t);
+    if (after === 0) pose[p] = keys[0][p]!;
+    else if (after < 0) pose[p] = keys[keys.length - 1][p]!;
+    else {
+      const a = keys[after - 1], b = keys[after], u = (t - a.t) / (b.t - a.t), eased = u * u * (3 - 2 * u);
+      pose[p] = a[p]! + (b[p]! - a[p]!) * eased;
+    }
+  }
+  return pose;
+}
+
 /** A photo or clip filling the whole frame (a camera move or a chosen subject), instead of the framed layout. */
-const fullBleed = (scene: Scene, image: Visual | undefined) => !!image && !scene.technique && !!(scene.camera || scene.focus);
+const fullBleed = (scene: Scene, image: Visual | undefined) => !!image && !scene.technique && !!(scene.camera || scene.focus || followed(scene));
+/** A shot whose subject is followed (F4): its track was made for this very rush. */
+const followed = (scene: Scene) => !!scene.track?.path.length && scene.track.of === scene.media;
 
 /** The picture of shot `index` at `local` seconds: its background, then its animation, media or drawing. */
 function drawPicture(ctx: CanvasRenderingContext2D, story: Story, assets: Map<string, Visual>, index: number, local: number, w: number, h: number) {
@@ -208,7 +316,8 @@ function drawPicture(ctx: CanvasRenderingContext2D, story: Story, assets: Map<st
   if (scene.technique) {
     drawTechnique(ctx, scene.technique, w, h, p, story.title + "/" + index + "/" + scene.text, image, !!scene.text);
   } else if (image && fullBleed(scene, image)) {
-    drawCamera(ctx, image, w, h, scene.camera, local, scene.seconds, scene.focus, seedOf(story.title + "/" + index));
+    const focus = followed(scene) ? trackAt(scene.track!.path, (scene.mediaIn ?? 0) + Math.min(local, scene.seconds)) : scene.focus;
+    drawCamera(ctx, image, w, h, scene.camera, local, scene.seconds, focus, seedOf(story.title + "/" + index));
   } else if (image) {
     const iw = image instanceof HTMLVideoElement ? image.videoWidth : image.naturalWidth,
       ih = image instanceof HTMLVideoElement ? image.videoHeight : image.naturalHeight;

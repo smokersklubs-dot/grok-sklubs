@@ -19,6 +19,7 @@
 import { breakerOpen } from "./agent/failures.js";
 import { automationOf } from "./automations.js";
 import { resolveModel } from "./llm/index.js";
+import { modelChain } from "./agent/reliability.js";
 import { botModelRef, cachedHealth, checkModel } from "./modelhealth.js";
 import { tr } from "./i18n.js";
 import { runs, type RoutineRecord } from "./routines.js";
@@ -46,15 +47,26 @@ export function skipForDemoModel(r: RoutineRecord, bot: BotRecord, byHand: boole
   return true;
 }
 
-/** What is wrong with the bot's model, or null when nothing is known to be wrong. */
-export function failingModel(bot: BotRecord): { label: string; reason: string } | null {
-  const ref = botModelRef(bot);
-  if (/^(claude-code|codex):/.test(ref)) return null;
+function ownFailure(bot: BotRecord, ref: string): { label: string; reason: string } | null {
   const h = cachedHealth(bot.userId, ref);
   if (h && SICK.has(h.status)) return { label: h.label, reason: h.reason ?? "" };
   const provider = ref.includes(":") ? ref.split(":")[0] : "";
   if (provider && breakerOpen(provider)) return { label: ref, reason: tr(users.localeOf(bot.userId), "This model's provider keeps failing for several bots right now.") };
   return null;
+}
+
+/**
+ * What is wrong with the bot's model, or null when nothing is known to be wrong. A run still goes ahead while one of its
+ * backups (the free relay or the account's backup models, agent/reliability.ts modelChain) is not known to be failing:
+ * the turn moves on to it by itself.
+ */
+export function failingModel(bot: BotRecord): { label: string; reason: string } | null {
+  const ref = botModelRef(bot);
+  if (/^(claude-code|codex):/.test(ref)) return null;
+  const sick = ownFailure(bot, ref);
+  if (!sick) return null;
+  const backups = modelChain({ model: ref, fallbackModels: bot.fallbackModels, userId: bot.userId }).slice(1);
+  return backups.some((next) => !ownFailure(bot, next)) ? null : sick;
 }
 
 /** scheduler.ts fireRoutine: true when this due run is skipped because its model is failing. */

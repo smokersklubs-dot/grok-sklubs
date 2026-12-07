@@ -59,3 +59,23 @@ test("render transport drains a large stream, applies backpressure and fails on 
     assert.notEqual(overflow.code,0); assert.match(overflow.stderr,/TOO_LARGE/);
   } finally { process.env.PATH=original; unlinkSync(fake); }
 });
+
+test("markers, animation steps and switched-off layers survive validation; off layers leave the export", async () => {
+  const { playable } = await import("../src/studioclips.js");
+  storeBytes("layers-owner","uploads","logo.png",Buffer.from("fixture"));
+  const logo = {id:"logo",name:"Logo",kind:"visual",path:"uploads/logo.png",start:0,inPoint:0,outPoint:2,
+    keys:[{t:0,x:.2},{t:1.5,scale:.4,opacity:.5}]};
+  const muted = {...clip,id:"quiet",off:true};
+  const edited = {...story,markers:[.5,1.5],clips:[logo,muted]};
+  const kept = storyFor("layers-owner",edited);
+  assert.deepEqual(kept?.markers,[.5,1.5]);
+  assert.deepEqual(kept?.clips?.[0]?.keys,logo.keys);
+  assert.equal(kept?.clips?.[1]?.off,true);
+  assert.deepEqual(playable(kept!).clips?.map(c=>c.id),["logo"]);
+  assert.equal(playable({...story,clips:[muted]}).clips,undefined);
+  for (const bad of [{markers:[1,.5]},{markers:[9]},{markers:[.5,.5]},{markers:"1"}])
+    assert.equal(storyFor("layers-owner",{...edited,...bad}),null);
+  for (const bad of [[{...logo,keys:[]}],[{...logo,keys:[{t:1},{t:.5}]}],[{...logo,keys:[{t:0,scale:0}]}],
+    [{...clip,keys:[{t:1}]}],[{...clip,off:false}],[{...logo,keys:Array.from({length:33},(_,i)=>({t:i/10}))}]])
+    assert.equal(validClips(bad),false);
+});

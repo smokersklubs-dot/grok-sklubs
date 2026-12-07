@@ -1,16 +1,26 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { t as tr } from "../i18n";
 import { useStore } from "../store";
-import { drawFrame, duration, visualSources, visualTimes, mediaUrl, type Story, type Visual } from "../lib/studioStory";
+import { drawFrame, duration, visualRates, visualSources, visualTimes, mediaUrl, type Story, type Visual } from "../lib/studioStory";
 import { timelineAudio } from "../lib/studioAudio";
 import { ErrorNote } from "./ui";
-import { Icon } from "./Icon";
 import { timelineMarkup, timelineStyle } from "../../../server/src/studiomotion";
 
-const clock = (s: number) => {
-  const tenths = Math.round(Math.max(0, s) * 10);
-  return Math.floor(tenths / 600) + ":" + String(Math.floor(tenths / 10) % 60).padStart(2, "0") + "." + (tenths % 10);
-};
+import { StudioTransport } from "./StudioTransport";
+import { StudioSafeGuides } from "./StudioSafeGuides";
+import type { FrameSample } from "../lib/studioQuality";
+
+/** What the editor can do with the preview: play and stop (keyboard), a cover picture, frames for the quality check. */
+export interface PlayerControl {
+  toggle: () => void;
+  stop: () => void;
+  /** The frame at `time` as a JPEG of `width` × `height` (the export size). */
+  cover?: (time: number, width: number, height: number) => Promise<Blob | null>;
+  /** Brightness and change of the frames at these times (drawn small, videos seeked like the export does). */
+  probe?: (times: number[], progress: (done: number) => void, signal: AbortSignal) => Promise<FrameSample[]>;
+}
+const stored = (key: string) => { try { return localStorage.getItem(key) === "1"; } catch { return false; } };
+const keep = (key: string, on: boolean) => { try { localStorage.setItem(key, on ? "1" : "0"); } catch { /* private mode */ } };
 
 export function StudioPlayback({
   story,
@@ -21,6 +31,7 @@ export function StudioPlayback({
   browserExport,
   solo = "",
   control,
+  onPlaying,
 }: {
   story: Story;
   bot: string;
@@ -30,11 +41,18 @@ export function StudioPlayback({
   browserExport: boolean;
   solo?: string;
   /** Lets the editor's keyboard shortcuts play, pause and stop the preview. */
-  control?: { current: { toggle: () => void; stop: () => void } | null };
+  control?: { current: PlayerControl | null };
+  /** Told when the preview starts or stops playing (the timeline then follows the playhead). */
+  onPlaying?: (playing: boolean) => void;
 }) {
   const locale = useStore(s => s.locale);
   const player = useRef<HTMLDivElement>(null);
   const [full, setFull] = useState(false);
+  const [loop, setLoop] = useState(() => stored("studio.loop"));
+  const [guides, setGuides] = useState(() => stored("studio.guides"));
+  const loopRef = useRef(loop);
+  loopRef.current = loop;
+  const startRef = useRef<(exporting: boolean, from?: number) => Promise<void>>(async () => {});
   const canvas = useRef<HTMLCanvasElement>(null),
     assets = useRef(new Map<string, Visual>()),
     audio = useRef<HTMLAudioElement | null>(null);
@@ -104,10 +122,11 @@ export function StudioPlayback({
   }, [sources, story.audio, bot, locale]);
   function paint(t: number, running: boolean) {
     if (!canvas.current) return;
-    const target = visualTimes(story, t);
+    const target = visualTimes(story, t), rates = visualRates(story);
     for (const [path, el] of assets.current)
       if (el instanceof HTMLVideoElement) {
-        const wanted = target.get(path);
+        const wanted = target.get(path), rate = rates.get(path) ?? 1;
+        if (el.playbackRate !== rate) el.playbackRate = rate;
         if (wanted === undefined) {
           if (!el.paused) el.pause();
           continue;
@@ -130,7 +149,9 @@ export function StudioPlayback({
   useEffect(() => {
     stop.current();
   }, [story, solo]);
-  async function start(exporting: boolean) {
+  useEffect(() => { onPlaying?.(mode === "play"); }, [mode]);
+  startRef.current = start;
+  async function start(exporting: boolean, from?: number) {
     if (!ready || !canvas.current || playing.current) return;
     setError("");
     playing.current = true;
@@ -141,7 +162,7 @@ export function StudioPlayback({
     const controller = new AbortController();
     let finished = false,
       keep = false,
-      current = exporting || time >= total - 0.05 ? 0 : time;
+      current = from ?? (exporting || time >= total - 0.05 ? 0 : time);
     const reset = () => {
       finished = true;
       controller.abort();
@@ -224,6 +245,8 @@ export function StudioPlayback({
         if (current >= total) {
           keep = true;
           reset();
+          // Loop: start again from the beginning (never while exporting).
+          if (!exporting && loopRef.current) setTimeout(() => void startRef.current(false, 0), 0);
         } else frame.current = requestAnimationFrame(tick);
       };
       frame.current = requestAnimationFrame(tick);
@@ -249,52 +272,80 @@ export function StudioPlayback({
     }
   }
 
-  if (control) control.current = { toggle: () => (mode ? stop.current() : void start(false)), stop: () => stop.current() };
+  /** Seek every video to the export's time for `t` (waiting for the decoded frame), then draw on `target`. */
+  async function drawAt(target: HTMLCanvasElement, t: number) {
+    await Promise.all([...visualTimes(story, t)].map(async ([key, local]) => {
+      const el = assets.current.get(key);
+      if (!(el instanceof HTMLVideoElement)) return;
+      el.pause();
+      const point = Math.min(local, Math.max(0, (el.duration || 0) - 0.04));
+      if (Math.abs(point - el.currentTime) <= 0.005) return;
+      const done = new Promise(resolve => el.addEventListener("seeked", resolve, { once: true }));
+      el.currentTime = point;
+      await Promise.race([done, new Promise(resolve => setTimeout(resolve, 3000))]);
+    }));
+    drawFrame(target, story, assets.current, t);
+  }
+  if (control) control.current = {
+    toggle: () => (mode ? stop.current() : void start(false)), stop: () => stop.current(),
+    cover: async (t, w, h) => {
+      if (!ready) return null;
+      stop.current();
+      const target = Object.assign(document.createElement("canvas"), { width: w, height: h });
+      await drawAt(target, t);
+      return new Promise(resolve => target.toBlob(resolve, "image/jpeg", 0.92));
+    },
+    probe: async (times, progress, signal) => {
+      if (!ready) return [];
+      stop.current();
+      const target = Object.assign(document.createElement("canvas"), { width: 64, height: Math.max(36, Math.round(64 * height / width)) });
+      const ctx = target.getContext("2d", { willReadFrequently: true })!;
+      const out: FrameSample[] = [];
+      let before: Uint8ClampedArray | null = null;
+      for (const [i, t] of times.entries()) {
+        if (signal.aborted) break;
+        await drawAt(target, t);
+        const data = ctx.getImageData(0, 0, target.width, target.height).data;
+        let luma = 0, change = 0;
+        for (let p = 0; p < data.length; p += 4) {
+          luma += 0.2126 * data[p] + 0.7152 * data[p + 1] + 0.0722 * data[p + 2];
+          if (before) change += Math.abs(data[p] - before[p]) + Math.abs(data[p + 1] - before[p + 1]) + Math.abs(data[p + 2] - before[p + 2]);
+        }
+        const pixels = data.length / 4;
+        const video = [...visualTimes(story, t).keys()].some(key => assets.current.get(key) instanceof HTMLVideoElement);
+        out.push({ t, luma: luma / pixels, change: before ? change / pixels / 3 : 255, video });
+        before = data;
+        progress(i + 1);
+      }
+      paint(time, false);
+      return out;
+    },
+  };
   const motion = story.motion;
   const showMotion = motion && time >= motion.start && time < motion.end;
   return (
     <div className="studio-player" ref={player}>
+      <div className="studio-stage-area">
       <div className="studio-stage" style={{ "--studio-aspect": width / height } as CSSProperties}>
         <canvas ref={canvas} width={width} height={height} aria-label={story.title} />
         {motion && <style>{timelineStyle}</style>}
         {showMotion && <div className="hf-stage hf-seek" aria-hidden="true"
           style={{ "--offset": `${-(time - motion.start)}s` } as CSSProperties}
           dangerouslySetInnerHTML={{ __html: timelineMarkup(motion) }} />}
+        {guides && (story.platform ? <StudioSafeGuides platform={story.platform} />
+          : <div className="studio-guides" aria-hidden="true"><i className="is-action" /><i className="is-title" /><i className="is-cross" /></div>)}
+        {!ready && !error && <div className="studio-stage-wait" role="status">{tr("common.loading")}</div>}
       </div>
-      <div className="studio-transport">
+      </div>
+      <StudioTransport time={time} total={total} playing={mode === "play"} ready={ready} locked={mode === "export"}
+        loop={loop} guides={guides} fullscreen={document.fullscreenEnabled} full={full}
+        onToggle={() => (mode ? stop.current() : void start(false))}
+        onSeek={(seconds) => { stop.current(); onTime(seconds); }}
+        onLoop={() => { setLoop(!loop); keep("studio.loop", !loop); }}
+        onGuides={() => { setGuides(!guides); keep("studio.guides", !guides); }}
+        onFullscreen={() => void toggleFullscreen()} />
+      {browserExport && !motion && <div className="studio-browser-export">
         <button
-          type="button"
-          className="studio-player-key studio-player-play"
-          aria-label={mode === "play" ? tr("goal.pause") : tr("studio.play")}
-          title={mode === "play" ? tr("goal.pause") : tr("studio.play")}
-          disabled={!ready || mode === "export"}
-          onClick={() => (mode ? stop.current() : void start(false))}
-        >
-          <Icon name={mode === "play" ? "pause" : "play"} size={19} />
-        </button>
-        <input
-          type="range"
-          min="0"
-          max={total}
-          step=".05"
-          value={Math.min(time, total)}
-          aria-label={tr("studio.playhead")}
-          onChange={(e) => {
-            stop.current();
-            onTime(+e.target.value);
-          }}
-          disabled={mode === "export"}
-        />
-        <output>
-          {clock(time)} / {clock(total)}
-        </output>
-        {document.fullscreenEnabled && <button type="button" className="studio-player-key"
-          aria-label={tr(full ? "frame.exitFullscreen" : "frame.fullscreen")}
-          title={tr(full ? "frame.exitFullscreen" : "frame.fullscreen")}
-          onClick={() => void toggleFullscreen()}>
-          <Icon name={full ? "fullscreenExit" : "fullscreen"} size={19} />
-        </button>}
-        {browserExport && !motion && <button
           className="btn btn-primary btn-small"
           disabled={!ready || mode === "play"}
           onClick={() => (mode === "export" ? stop.current() : void start(true))}
@@ -302,8 +353,7 @@ export function StudioPlayback({
           {mode === "export"
             ? tr("studio.cancelExport")
             : tr("studio.exportVideo")}
-        </button>}
-      </div>
+        </button></div>}
       <ErrorNote>{error}</ErrorNote>
     </div>
   );

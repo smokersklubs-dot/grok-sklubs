@@ -313,7 +313,7 @@
 /* ---------- Type "dots" ---------- */
 .chr { --chr-dot: var(--chr-dot-l); }
 :root[data-theme="dark"] .chr { --chr-dot: var(--chr-dot-d); }
-.chr .dt-back { fill: color-mix(in srgb, var(--chr-body) 14%, var(--surface)); stroke: color-mix(in srgb, var(--chr-body) 22%, transparent); stroke-width: 1; }
+.chr .dt-back { fill: color-mix(in srgb, var(--chr-body) 20%, var(--surface)); stroke: color-mix(in srgb, var(--chr-body) 34%, transparent); stroke-width: 1.2; }
 .chr .dt-level { transform-origin: 50% 55%; }
 /* Each mouth dot: its layer moves to the expression's arrangement with a spring (generated rules, abstract.tsx). */
 .chr .dt-m { transition: transform var(--chr-bouncy-d, 0.45s) var(--chr-bouncy, cubic-bezier(0.3, 1.4, 0.5, 1)); }

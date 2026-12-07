@@ -82,15 +82,45 @@ def prepare_voice(wav, seconds, index, temp):
     return str(target)
 
 
-def mix_tracks(clips, inputs, total, temp):
+def clip_seconds(clip):
+    return (clip["outPoint"] - clip["inPoint"]) / clip.get("speed", 1)
+
+
+def tempo(clip):
+    """Clip speed: atempo keeps the pitch (steps of 0.5 to 2 each), asetrate changes it, like the preview."""
+    speed = clip.get("speed", 1)
+    if speed == 1:
+        return ""
+    if clip.get("pitch"):
+        return f"asetrate={48000 * speed:.3f},aresample=48000,"
+    steps = []
+    while speed > 2:
+        steps.append(2)
+        speed /= 2
+    while speed < .5:
+        steps.append(.5)
+        speed /= .5
+    steps.append(speed)
+    return "".join(f"atempo={step:.6f}," for step in steps)
+
+
+def duck_commands(index, points, temp):
+    """The ducking curve of studioducking.ts as volume commands at the film times of its breakpoints."""
+    commands = temp / f"duck-{index}.txt"
+    commands.write_text("".join(f"{t:.3f} volume@duck{index} volume {gain:.6f};\n" for t, gain in points), encoding="utf-8")
+    return f",asendcmd=f='{commands}',volume@duck{index}=volume={points[0][1]:.6f}"
+
+
+def mix_tracks(clips, inputs, total, temp, ducking=None):
     args, chains, labels = [], [], []
     for index, clip in enumerate(clips):
         length = clip["outPoint"] - clip["inPoint"]
         args.extend(["-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,mp3,wav,ogg,aac,flac",
                      "-ss", clip["inPoint"], "-t", length, "-i", inputs[clip["path"]]])
         delay = round(clip["start"] * 48000)
+        duck = duck_commands(index, ducking["points"], temp) if ducking and clip.get("duck") in ducking["tracks"] else ""
         chains.append(f"[{index}:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,"
-                      f"asetpts=PTS-STARTPTS,volume={clip.get('volume', 1)},adelay={delay}S:all=1[a{index}]")
+                      f"asetpts=PTS-STARTPTS,{tempo(clip)}volume={clip.get('volume', 1)},adelay={delay}S:all=1{duck}[a{index}]")
         labels.append(f"[a{index}]")
     chains.append("".join(labels) + f"amix=inputs={len(clips)}:normalize=0,apad[mixed]")
     result = temp / "soundtrack.wav"
@@ -130,23 +160,53 @@ def add_hyperframes_overlay(source, composition, motion, fps, temp):
     return output
 
 
+def loudness(source):
+    """Integrated loudness, true peak, range and threshold of the export (first pass of loudnorm), or None when silent."""
+    measured = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(source), "-vn", "-af",
+                               "loudnorm=I=-14:TP=-1:LRA=11:print_format=json", "-f", "null", "-"],
+                              stderr=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True, check=True).stderr
+    values = json.loads(measured[measured.rindex("{"):measured.rindex("}") + 1])
+    if values["input_i"] in ("-inf", "inf") or float(values["input_i"]) < -70:
+        return None
+    return values
+
+
+def finish_for_platform(source, preset, seconds, temp):
+    """Export preset: H.264 High at the platform's bitrate and constant frame rate, AAC 48 kHz stereo, loudness -14 LUFS / -1 dBTP."""
+    output = temp / "platform.mp4"
+    rate = preset["videoKbps"]
+    measured = loudness(source)
+    audio = ["-af", "loudnorm=I={loudness}:TP={truePeak}:LRA=11:measured_I={input_i}:measured_TP={input_tp}:"
+             "measured_LRA={input_lra}:measured_thresh={input_thresh}:offset={target_offset}:linear=true".format(
+                 **preset, **measured)] if measured else []
+    subprocess.run(ffmpeg("-i", source, "-map", "0:v:0", "-map", "0:a:0", "-c:v", "libx264", "-profile:v", "high",
+                          "-preset", "medium", "-b:v", f"{rate}k", "-maxrate", f"{rate * 3 // 2}k", "-bufsize", f"{rate * 2}k",
+                          "-r", preset["fps"], "-fps_mode", "cfr", "-pix_fmt", "yuv420p", *audio, "-c:a", "aac",
+                          "-b:a", f"{preset['audioKbps']}k", "-ar", 48000, "-ac", 2, "-t", f"{seconds:.6f}",
+                          "-movflags", "+faststart", output), check=True)
+    return output
+
+
 def render(job, temp):
     from frames import StudioCanvas
     from video_project import VideoProject
 
     story = job["story"]
+    preset = job.get("platform")
     width, height = {"vertical": (720,1280), "wide": (1280,720), "square": (1280,1280)}[story["aspect"]]
     fps = 25
+    if preset:
+        width, height, fps = preset["width"], preset["height"], preset["fps"]
     clips = story.get("clips", [])
     base_seconds = sum(scene["seconds"] for scene in story["scenes"])
-    total = max([base_seconds] + [c["start"] + (c["outPoint"] - c["inPoint"]) for c in clips])
+    total = max([base_seconds] + [c["start"] + clip_seconds(c) for c in clips])
     visuals = {s["media"]: s["media"] for s in story["scenes"] if s["media"]}
     visuals.update({"clip:" + c["id"]: c["path"] for c in clips if c["kind"] == "visual"})
     audio = story["audio"] if not story["muted"] and story["offset"] < total else ""
     takes = {s["speech"]["path"] for s in story["scenes"] if s.get("speech")}
-    audio_clips = [c for c in clips if c["kind"] == "audio"]
+    audio_clips = [dict(c, duck=c["id"]) for c in clips if c["kind"] == "audio"]
     if audio:
-        audio_clips.append({"path": audio, "start": story["offset"], "inPoint": 0,
+        audio_clips.append({"path": audio, "start": story["offset"], "inPoint": 0, "duck": "music",
                             "outPoint": total-story["offset"], "volume": .18 if takes or any(job["voices"]) else 1})
     manifest = {"project_id": "studio", "settings": {"width": width, "height": height, "fps": fps,
                 "bgm_volume": 1}, "scenes": []}
@@ -197,7 +257,7 @@ def render(job, temp):
             manifest["scenes"].append(item)
             elapsed += seconds
         if audio_clips:
-            manifest["bgm"] = mix_tracks(audio_clips, inputs, total, temp)
+            manifest["bgm"] = mix_tracks(audio_clips, inputs, total, temp, job.get("ducking"))
     project = VideoProject(temp / "project")
     revision = project.create_revision(manifest)
     result = project.render(revision["revision_id"])
@@ -205,6 +265,8 @@ def render(job, temp):
     if job.get("motionHtml"):
         output = add_hyperframes_overlay(output, job["motionHtml"], story["motion"], fps, temp)
     output = apply_master_mix(output, story.get("mix"), total, temp)
+    if preset:
+        output = finish_for_platform(output, preset, total, temp)
     metadata = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_streams",
                            "-show_format", "-of", "json", str(output)]))
     video = next(s for s in metadata["streams"] if s["codec_type"] == "video")

@@ -155,6 +155,22 @@ export const pageVersions = {
       return { id: r.id, n: i + 1, note: r.note, createdAt: r.created_at, bytes: r.bytes, files: r.files, current: i === rows.length - 1, author: (["bot", "owner", "upgrade"].includes(r.author) ? r.author : "") as PageVersion["author"] };
     }).reverse();
   },
+  /** Re-labels a version (its note and who made it), e.g. the video studio's autosaved draft (videostudio.ts). */
+  label(botId: string, path: string, id: number, note: string, author: VersionAuthor) {
+    q.run("UPDATE page_versions SET note = ?, author = ? WHERE bot_id = ? AND path = ? AND id = ?", note.slice(0, 120), author, botId, path, id);
+  },
+  /**
+   * Removes one version, never the only one left, nor one a creation's render points to (agent/creations.ts): the video
+   * studio replaces its previous autosaved draft this way, so autosaving never pushes older versions out of the history.
+   */
+  drop(botId: string, path: string, id: number): boolean {
+    const rest = q.get<{ n: number }>("SELECT COUNT(*) AS n FROM page_versions WHERE bot_id = ? AND path = ?", botId, path)?.n ?? 0;
+    if (rest < 2) return false;
+    try {
+      if (q.get("SELECT 1 FROM creation_renders WHERE page_token IS NOT NULL AND page_version = ? LIMIT 1", id)) return false;
+    } catch { return false; /* no creations table: keep the version */ }
+    return Number(q.run("DELETE FROM page_versions WHERE bot_id = ? AND path = ? AND id = ?", botId, path, id).changes) > 0;
+  },
   /** The latest version's HTML: what is served (pagestore.ts), never the copy in the bot's library. */
   latestHtml: (botId: string, path: string): string | null => q.get<{ html: string }>("SELECT html FROM page_versions WHERE bot_id = ? AND path = ? ORDER BY id DESC LIMIT 1", botId, path)?.html ?? null,
   get(botId: string, path: string, id: number): { html: string; files: PageFile[]; note: string } | null {

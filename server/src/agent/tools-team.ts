@@ -9,7 +9,6 @@ import { fetchProblem, guardedFetch } from "../net.js";
 import { ACCESSORIES, AVATAR_COLORS, AVATAR_SHAPES, CHARACTER_TYPES, EYE_STYLES, IDLE_MOTIONS, TOOL_GROUPS, type ToolGroup } from "../shared.js";
 import { audit, bots, clip, publicBot, revisions, rows, settings, skills, type BotRecord } from "../store.js";
 import { childBotAutonomy } from "../botdefaults.js";
-import { newBotErgoRef } from "../coarena.js";
 import { formatXResult, xSearch, xSearchProvider } from "../xsearch.js";
 import { engineModelsFor, isEngineRef } from "./engine.js";
 import { botNote } from "../skillscan.js";
@@ -216,7 +215,7 @@ export const botTools: BuiltinTool[] = [
     activity: "messaging", label: "Creating a bot", group: "team", audited: true, detail: (a) => String(a.name ?? ""),
     gate: (a, ctx) => {
       const creator = bots.byId(ctx.botId);
-      const defaultModel = creator && (newBotErgoRef(creator.userId) ?? creator.model);
+      const defaultModel = creator?.model;
       return {
         key: "bot_create", strict: ctx.tainted,
         title: ctx.tainted ? "{bot} has read outside content. Allow it to create a new bot, {name}?" : "Allow {bot} to create a new bot, {name}?",
@@ -236,7 +235,7 @@ export const botTools: BuiltinTool[] = [
       if (!await modelAllowed(model, c.user.id)) return { content: `"${model}" is not a model set up for this account. Leave model empty to use the account's default for new bots.`, isError: true };
       const look = lookPatch(a.look);
       const created = bots.create(c.user.id, {
-        name, label: clip(String(a.role ?? "").trim(), 60), instructions: String(a.instructions ?? "").slice(0, 8000), model: model || newBotErgoRef(c.user.id) || undefined,
+        name, label: clip(String(a.role ?? "").trim(), 60), instructions: String(a.instructions ?? "").slice(0, 8000), model: model || undefined,
         shape: look.shape as BotRecord["shape"] | undefined, color: look.color as BotRecord["color"] | undefined,
         character: look.character as BotRecord["character"] | undefined, createdBy: c.bot.id,
         autonomy: childBotAutonomy(c.bot, { tainted: c.tainted }), // never more than its maker, balanced at most (botdefaults.ts)
