@@ -115,6 +115,10 @@ en général que les trois modèles français (≈ 560 Mo). Image : ≈ 290 Mo d
 
 ## Voix Fish Audio pour tous les bots (payant, en un clic)
 
+**Modèles (07/12/2026)** : `s3-pro` est le modèle par défaut (celui que Fish Audio recommande), `s3-pro-free` est le même
+modèle gratuit dans une limite d'usage raisonnable. Les anciens `s2.1-pro`, `s2.1-pro-free`, `s2-pro` et `drama-3`
+restent choisissables. Le son est demandé en WAV 44,1 kHz (au lieu de 24 kHz), pour garder la brillance de la voix.
+
 Avec une clé Fish Audio enregistrée (Réglages → Voix), le bouton **« Donner une voix Fish à tous mes bots »** propose
 une voix différente par bot, populaire, dans sa langue, et du même genre quand c'est possible
 (`server/src/voice/fishbulk.ts`). Proposer ne fait que lire la bibliothèque publique (`GET /model`, gratuit) : **aucun

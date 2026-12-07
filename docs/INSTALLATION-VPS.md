@@ -157,8 +157,8 @@ d'abord pour sa qualité, puis Piper ; détails, licences et mémoire : [VOIX.md
 - **Fish Audio** (payant, facultatif) : chaque compte crée une clé d'API sur
   [fish.audio](https://fish.audio/app/api-keys/) et la colle dans Réglages → Voix (scellée sur le serveur, jamais
   renvoyée au navigateur). Seule l'API officielle est utilisée ; les voix sont désignées par leur identifiant public,
-  rien n'est téléchargé. Le modèle `s2.1-pro-free` est gratuit ; les autres sont facturés par Fish Audio (15 $ par
-  million d'octets de texte pour `s2.1-pro`), et chaque phrase lue apparaît dans Usage.
+  rien n'est téléchargé. Le modèle `s3-pro-free` (et l'ancien `s2.1-pro-free`) est gratuit dans une limite d'usage raisonnable ; les autres sont facturés par Fish Audio (15 $ par
+  million d'octets de texte pour `s3-pro`, le modèle par défaut), et chaque phrase lue apparaît dans Usage.
 - **Réglages → Voix → « Voix des bots »** : chaque bot avec sa voix, **Écouter**, **Changer** ; avec une clé Fish
   Audio, **« Donner une voix Fish à tous mes bots »** propose une voix par bot (rien n'est dépensé avant ta
   confirmation). Dans les réglages d'un bot → **Voix** : voix gratuites, Fish Audio ou Kokoro, **Écouter**, **Choisir**. Respecte les conditions de Fish Audio et les droits de

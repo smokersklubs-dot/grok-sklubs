@@ -399,9 +399,11 @@ export function VoiceSection() {
             <input className="input" value={s.tts.voice} onChange={(e) => set({ tts: { ...s.tts, voice: e.target.value } })} placeholder={s.tts.provider === "openai" ? "marin" : s.tts.provider === "fish" ? vt("fishVoicePh") : s.tts.provider === "kokoro" ? vt("kokoroVoicePh") : "fr_FR-siwis-medium"} aria-label={t("voice.voice")} />
             {s.tts.provider === "openai" && <input className="input" value={s.tts.model} onChange={(e) => set({ tts: { ...s.tts, model: e.target.value } })} placeholder="gpt-4o-mini-tts" aria-label={t("voice.model")} />}
             {s.tts.provider === "fish" && (
-              <select className="input" value={s.tts.model || "s2.1-pro"} onChange={(e) => set({ tts: { ...s.tts, model: e.target.value } })} aria-label={vt("fishModel")}>
+              <select className="input" value={s.tts.model || "s3-pro"} onChange={(e) => set({ tts: { ...s.tts, model: e.target.value } })} aria-label={vt("fishModel")}>
+                <option value="s3-pro">s3-pro</option>
+                <option value="s3-pro-free">{vt("fishModelFree")}</option>
                 <option value="s2.1-pro">s2.1-pro</option>
-                <option value="s2.1-pro-free">{vt("fishModelFree")}</option>
+                <option value="s2.1-pro-free">s2.1-pro-free</option>
                 <option value="s2-pro">s2-pro</option>
                 <option value="drama-3">drama-3</option>
               </select>
