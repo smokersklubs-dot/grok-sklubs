@@ -86,7 +86,7 @@ export function closeRoutineThread(bot: BotRecord | null | undefined, thread: nu
       return;
     }
     q.run("UPDATE rows SET kind = 'event' WHERE bot_id = ? AND generation = ? AND seq = ?", bot.id, p.generation, p.seq);
-    rows.rewrite(bot, p.generation, p.seq, { kind: "event", event: "routine", text: gt(loc, "Routine “{name}”: nothing new.", { name }) });
+    rows.rewrite(bot, p.generation, p.seq, { kind: "event", event: "routine", quiet: true, text: gt(loc, "Routine “{name}”: nothing new.", { name }) });
     return;
   }
   // Waiting for the owner (an approval card in the thread): the main chat says so, so the card is never missed.

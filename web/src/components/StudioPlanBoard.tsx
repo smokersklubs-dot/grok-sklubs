@@ -7,7 +7,7 @@ import "./StudioPlanBoard.css";
 
 type Action = { action: "approve" } | { action: "review"; shot: number; state: PlanReviewState | null; note?: string } | { action: "restore"; shot: number; option: number };
 const money = (usd: number) => usd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " $";
-const sourceKey = { user: "studio.plan.source.user", stock: "studio.plan.source.stock", graphic: "studio.plan.source.graphic", ai: "studio.plan.source.ai" } as const;
+const sourceKey = { user: "studio.plan.source.user", graphic: "studio.plan.source.graphic", ai: "studio.plan.source.ai" } as const;
 const stateKey = { accepted: "studio.plan.accept", revise: "studio.plan.revise", new: "studio.plan.newIdea" } as const;
 
 /** The pictures of the shots (not the videos), loaded once, for the stills of the cards. */
@@ -50,7 +50,7 @@ function Card({ n, shot, start, story, assets, busy, onAct, onSeek }: {
       {shot.narration && <p className="studio-plan-line">« {shot.narration} »</p>}
       <p className="studio-plan-visual">{shot.visual}</p>
       <p className="studio-plan-tags">
-        <span className="studio-plan-tag" data-source={shot.source}>{tr(sourceKey[shot.source])}</span>
+        <span className="studio-plan-tag" data-source={shot.source}>{tr(sourceKey[shot.source] ?? sourceKey.user)}</span>
         <span className="studio-plan-tag">{shot.usd === undefined ? tr("studio.plan.free") : (shot.ceiling ? tr("studio.plan.upTo", { price: money(shot.usd) }) : money(shot.usd))}</span>
         {shot.option > 1 && <span className="studio-plan-tag">{tr("studio.plan.option", { n: shot.option })}</span>}
       </p>
@@ -125,7 +125,7 @@ export function StudioPlanBoard({ bot, name, story, version, dirty, editable, th
       {plan.assumptions?.length ? <div><b>{tr("studio.plan.assumed")}</b><ul>{plan.assumptions.map((a, i) => <li key={i}>{a}</li>)}</ul></div> : null}
       {plan.left && <p><b>{tr("studio.plan.left")}</b> {plan.left}</p>}
       {missing.length ? <div><b>{tr("studio.plan.missing")}</b><ul>{missing.map(m => <li key={m.n}>
-        {tr("studio.plan.missingItem", { n: m.n, what: m.s.visual })} — {tr(m.s.source === "ai" ? "studio.plan.why.paid" : m.s.source === "stock" ? "studio.plan.why.stock" : "studio.plan.why.upload")}
+        {tr("studio.plan.missingItem", { n: m.n, what: m.s.visual })} — {tr(m.s.source === "ai" ? "studio.plan.why.paid" : "studio.plan.why.upload")}
       </li>)}</ul></div> : <p className="studio-picker-hint">{tr("studio.plan.nothingMissing")}</p>}
       {notes > 0 && (thread !== undefined && editable
         ? <button type="button" className="btn btn-small" disabled={busy || sent} onClick={() => void applyNotes()}>{tr(sent ? "studio.plan.notesSent" : "studio.plan.applyNotes", { count: notes })}</button>

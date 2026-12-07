@@ -6,31 +6,38 @@
  *
  * L54 (rest) — "nothing new" posts nothing: a run that stays quiet (stay_quiet, no words) or answers only "nothing new"
  * leaves no message in the chat (routinethread.ts turns its placeholder into a quiet event line).
+ * A short status report that only says nothing changed (« Aucun changement d'état depuis la dernière vérification… Rien
+ * d'autre à faire. »), in any of the 7 languages, counts as "nothing new" too: a watch every 15 minutes must not fill the
+ * chat with it. The report stays in the run's thread and log.
  */
 import type { BuiltinTool } from "./tools.js";
 import { LaneMap } from "./lanemap.js";
-import { q } from "../db.js";
-import { tr } from "../i18n.js";
-import { routines } from "../routines.js";
-import { audit } from "../store.js";
 
 export const ROUTINE_FRAME = [
   "Nobody is watching this run: never stop to ask a question. If you need the user, write the question in your report and finish everything else you can.",
   "If the instruction has several steps, end with one line per step: \"Done:\", \"Blocked:\" (and why) or \"Skipped:\" (and why).",
   "End with a short report and, when there is any, a line \"Not confirmed:\" with what you could not check.",
-  "If there is nothing new and nothing for the user, call stay_quiet: nothing is posted.",
+  "If there is nothing new and nothing for the user, call stay_quiet: nothing is posted. A report that only says nothing changed since the last check counts as nothing new: do not write it, call stay_quiet.",
   "If the routine cannot be carried out, call routine_fail with the reason: the run then counts as failed, not done.",
-  "If running it again would be pointless or harmful (its job is finished for good, its source is gone), call routine_pause with the reason: it stops until the user turns it back on.",
+  "If the routine's purpose is now fulfilled for good (what it was waiting or asking for has happened, as in \"follow up until they answer\") so that running it again would be useless, call routine_goal_reached with what was achieved: the routine is paused and the user can turn it back on.",
+  "If running it again can never work or would do harm (its source is gone for good, the same cause would fail every time), call routine_pause with the reason: it stops until the user turns it back on.",
 ].join(" ");
 
 /** The opening of a routine run's first message (turn-request.ts). */
 export const routineOpening = (name: string) => `[Your routine "${name}" is running now. ${ROUTINE_FRAME} Carry it out:]`;
 
-/** A reply that only says there is nothing new (French or English): treated like stay_quiet. */
+/** Phrases of a report that says nothing changed (fr, en, de, es, it, pt, zh). */
+const NO_CHANGE = /(aucun changement|pas de changement|aucune modification|rien de neuf|rien de nouveau|rien à signaler|rien a signaler|inchangée?s?(?!\p{L})|rien d'autres? à faire|no changes?(?!\p{L})|nothing new|nothing to report|nothing (?:else )?to do|unchanged|no news|keine (?:änderung|veränderung|neuigkeiten)|nichts neues|unverändert|sin cambios|ningún cambio|nada nuevo|nada que (?:informar|reportar)|nessun cambiamento|nessuna modifica|niente di nuovo|nulla di nuovo|invariat[oaie]|nulla da segnalare|sem (?:alterações|mudanças|novidades)|nenhuma (?:alteração|mudança)|nada de novo|nada a relatar|没有变化|无变化|暂无变化|没有新|无新)/u;
+/** Words that mean the report carries something after all: an exception, a problem, a question. */
+const SOMETHING = /(\?|？|(?<!\p{L})(?:sauf|cependant|toutefois|attention|urgent|erreur|échec|bloqué|except|however|warning|error|failed|blocked|außer|jedoch|fehler|excepto|sin embargo|tranne|tuttavia|errore|exceto|porém|erro)(?!\p{L})|除了|错误|失败)/iu;
+const QUIET_REPORT_MAX = 700;
+
+/** A reply that only says there is nothing new, or a short report that nothing changed: treated like stay_quiet. */
 export function saysNothingNew(text: string): boolean {
   const t = text.trim().toLowerCase().replace(/[.!…\s]+$/u, "").replace(/\s+/g, " ");
-  if (!t || t.length > 40) return false;
-  return /^(rien de neuf|rien de nouveau|rien à signaler|rien a signaler|nothing new|nothing to report|no news)( pour l'instant| aujourd'hui| today| for now)?$/.test(t);
+  if (!t) return false;
+  if (t.length <= 40 && /^(rien de neuf|rien de nouveau|rien à signaler|rien a signaler|nothing new|nothing to report|no news)( pour l'instant| aujourd'hui| today| for now)?$/.test(t)) return true;
+  return t.length <= QUIET_REPORT_MAX && NO_CHANGE.test(t) && !SOMETHING.test(t);
 }
 
 /** Reasons given by routine_fail, per running lane ("bot" or "bot~thread"). */
@@ -45,6 +52,9 @@ export function takeRoutineFailure(botId: string): string {
   if (other) { failures.delete(other[0]); return other[2]; }
   return "";
 }
+
+/** L191: the mark that says a routine was paused because its goal was reached (the web shows it as done, not as an error). */
+export const GOAL_REACHED_MARK = "✓ ";
 
 export const routineFrameTools: BuiltinTool[] = [{
   spec: {
@@ -61,28 +71,51 @@ export const routineFrameTools: BuiltinTool[] = [{
     return { content: "Noted: this run will be recorded as failed with that reason. Finish with a short report of what was done and what was not.", summary: reason.slice(0, 80) };
   },
 }, {
-  // OBT-143: a run may pause its own routine; the routine's line then says which run did it and why.
+  // L191 — « relance l'usine jusqu'à sa réponse »: a routine that stops by itself once its goal is reached. (Idea from
+  // Hermes Agent; our own code.) It is paused, not deleted: the owner sees why and can turn it back on.
+  spec: {
+    name: "routine_goal_reached",
+    description: "Only during a routine run: the routine's purpose is fulfilled for good (the answer it was chasing came, the thing it waited for happened), so further runs would be useless. Pauses the routine after this run, with what was achieved; the user can turn it back on. Never use it just because this run found nothing new.",
+    inputSchema: { type: "object", properties: { achieved: { type: "string", description: "What was achieved, in one short sentence in the user's language" } }, required: ["achieved"] },
+  },
+  activity: "planning", label: "Routine goal reached", group: "routines",
+  run: async (a, c) => {
+    const routineId = c.origin === "routine" ? (c.turn as { ruleScope?: { routineId?: string } } | undefined)?.ruleScope?.routineId : undefined;
+    if (!routineId) return { content: "routine_goal_reached is only for a routine run.", isError: true };
+    const achieved = String(a.achieved ?? "").replace(/\s+/g, " ").trim().slice(0, 160);
+    if (!achieved) return { content: "Say what was achieved.", isError: true };
+    const [{ routines }, { unschedule }, { emit }, { audit }, { tr }] = await Promise.all([import("../routines.js"), import("../scheduler.js"), import("../bus.js"), import("../store.js"), import("../i18n.js")]);
+    const r = routines.byId(routineId);
+    if (!r || r.botId !== c.bot.id) return { content: "That routine is gone.", isError: true };
+    if (r.trigger === "once") return { content: "This routine runs only once anyway: no need to stop it.", isError: true };
+    routines.pauseFor(r.id, GOAL_REACHED_MARK + tr(c.user.locale, "Goal reached — paused: {what}", { what: achieved }));
+    unschedule(r.id);
+    audit(c.user.id, "routine", `${c.bot.name}: routine "${r.name}" paused, goal reached — ${achieved}`, c.bot.id);
+    emit(c.user.id, { type: "routines", botId: c.bot.id });
+    return { content: "Done: the routine is paused and will not run again until the user turns it back on. Say in your report, in one line, that its goal is reached and it stopped.", summary: achieved.slice(0, 80) };
+  },
+}, {
+  // OBT-143: a run may pause its own routine when running it again is pointless or harmful (not « goal reached »:
+  // routine_goal_reached above); the routine's line then says which run did it and why.
   spec: {
     name: "routine_pause",
-    description: "Only during a routine run: pause this very routine, with the reason, when running it again would be pointless or harmful (its job is finished for good, its source is gone, the same cause would fail every time). It no longer starts until the user turns it back on. This run still ends normally: finish with your report.",
-    inputSchema: { type: "object", properties: {
-      reason: { type: "string", description: "Why the routine should stop running, in one sentence" },
-      routine: { type: "string", description: "The routine's name; only needed when several of your routines are running at once" },
-    }, required: ["reason"] },
+    description: "Only during a routine run: pause this very routine, with the reason, when running it again can never work or would do harm (its source is gone for good, the same cause would fail every time). When its purpose is fulfilled, use routine_goal_reached instead. It no longer starts until the user turns it back on. This run still ends normally: finish with your report.",
+    inputSchema: { type: "object", properties: { reason: { type: "string", description: "Why the routine should stop running, in one sentence" } }, required: ["reason"] },
   },
   activity: "planning", label: "Routine paused", group: "routines",
   run: async (a, c) => {
-    if (c.origin !== "routine") return { content: "routine_pause is only for a routine run, and only pauses the routine that is running. To pause another routine, the user does it in the bot's settings.", isError: true };
+    const routineId = c.origin === "routine" ? (c.turn as { ruleScope?: { routineId?: string } } | undefined)?.ruleScope?.routineId : undefined;
+    if (!routineId) return { content: "routine_pause is only for a routine run, and only pauses the routine that is running. To pause another routine, the user does it in the bot's settings.", isError: true };
     const reason = String(a.reason ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
     if (!reason) return { content: "Give the reason.", isError: true };
-    const running = q.all<{ id: string; name: string; at: number }>(
-      "SELECT r.id, r.name, MAX(x.at) AS at FROM routine_runs x JOIN routines r ON r.id = x.routine_id WHERE r.bot_id = ? AND x.status = 'running' GROUP BY r.id ORDER BY at DESC", c.bot.id);
-    const wanted = String(a.routine ?? "").trim().toLowerCase();
-    const mine = running.length === 1 ? running[0] : running.find((r) => r.name.toLowerCase() === wanted);
-    if (!mine) return { content: running.length ? `Several of your routines are running: ${running.map((r) => `"${r.name}"`).join(", ")}. Call routine_pause again with "routine" set to the name of the one this run belongs to.` : "No running routine was found for this run: nothing was paused.", isError: true };
-    const date = `${new Date(mine.at).toISOString().slice(0, 16).replace("T", " ")} UTC`;
-    routines.pauseFor(mine.id, tr(c.user.locale, "Paused by its own run of {date}: {reason}", { date, reason }));
-    audit(c.user.id, "routine", `${mine.name}: paused by its own run (${reason})`, c.bot.id);
-    return { content: `Done: the routine "${mine.name}" is paused and will not start again until the user turns it back on. Say so in your report, with the reason.`, summary: reason.slice(0, 80) };
+    const [{ routines }, { unschedule }, { emit }, { audit }, { tr }] = await Promise.all([import("../routines.js"), import("../scheduler.js"), import("../bus.js"), import("../store.js"), import("../i18n.js")]);
+    const r = routines.byId(routineId);
+    if (!r || r.botId !== c.bot.id) return { content: "That routine is gone.", isError: true };
+    const date = `${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC`;
+    routines.pauseFor(r.id, tr(c.user.locale, "Paused by its own run of {date}: {reason}", { date, reason }));
+    unschedule(r.id);
+    audit(c.user.id, "routine", `${r.name}: paused by its own run (${reason})`, c.bot.id);
+    emit(c.user.id, { type: "routines", botId: c.bot.id });
+    return { content: `Done: the routine "${r.name}" is paused and will not start again until the user turns it back on. Say so in your report, with the reason.`, summary: reason.slice(0, 80) };
   },
 }];

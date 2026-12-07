@@ -4,12 +4,13 @@ import type { Context, Hono } from "hono";
 import { audit, bots, clip, type BotRecord, type UserRecord } from "../store.js";
 import type { BotVoiceChoice } from "../shared.js";
 import { botVoices, validBotVoice } from "./botvoice.js";
-import { FishError, fishVoice, fishVoices, validVoiceId } from "./fish.js";
+import { FishError, fishCheckKey, fishVoice, fishVoices, validVoiceId } from "./fish.js";
+import { ElevenError, elevenVoices } from "./elevenlabs.js";
 import { fishBulkProposals } from "./fishbulk.js";
 import { kokoroVoices } from "./kokoro.js";
 import { availablePiperVoices, PIPER_MODELS, piperModelsNow, piperVoice } from "./piper.js";
 import { REALTIME_MODELS, REALTIME_VOICES, realtimeSettings, realtimeStatus } from "./realtime.js";
-import { autoVoices, botVoiceFor, botVoiceRow, fishKey, kokoroEndpoint, piperEndpoint, ttsFor, voiceSettings, voiceStatus } from "./providers.js";
+import { autoVoices, botVoiceFor, botVoiceRow, elevenKey, fishKey, kokoroEndpoint, piperEndpoint, ttsFor, voiceSettings, voiceStatus } from "./providers.js";
 
 /**
  * Routes of the voice per bot and of the voice pickers (Fish Audio's library, the self-hosted Kokoro's voices). All
@@ -18,6 +19,7 @@ import { autoVoices, botVoiceFor, botVoiceRow, fishKey, kokoroEndpoint, piperEnd
  * preview). No route takes an id of someone else's thing other than /bots/:id, which is the caller's own bot or a 404.
  *
  *  GET  /voice/fish/voices?q=&language=&page=&self=1&licensed=1  → { items: FishVoice[], total, hasMore, page }
+ *  GET  /voice/elevenlabs/voices                               → { voices: ElevenVoice[] } (the account's ElevenLabs voices)
  *  GET  /voice/fish/voice?id=                                    → { voice: FishVoice } (checks a pasted id)
  *  GET  /voice/kokoro/voices                                     → { voices: KokoroVoice[] }
  *  GET  /bots/:id/voice/choice                                   → { choice: BotVoiceChoice | null, account, fish, kokoro }
@@ -70,6 +72,13 @@ export function registerVoiceRoutes(api: Hono<Env>) {
     return c.json(realtimeView(user.id));
   });
 
+  // Is the saved Fish Audio key accepted, and how much API credit is left (nothing is synthesized or billed)?
+  api.get("/voice/fish/check", async (c) => {
+    const key = fishKey(c.get("user").id);
+    if (!key) return err(c, 409, "Add your Fish Audio API key in Settings → Voice first.", "no_key");
+    try { return c.json(await fishCheckKey(key)); } catch (e) { return fishProblem(c, e); }
+  });
+
   api.get("/voice/fish/voices", async (c) => {
     const key = fishKey(c.get("user").id);
     if (!key) return err(c, 409, "Add your Fish Audio API key in Settings → Voice first.", "no_key");
@@ -79,6 +88,14 @@ export function registerVoiceRoutes(api: Hono<Env>) {
         self: c.req.query("self") === "1", licensed: c.req.query("licensed") === "1",
       }));
     } catch (e) { return fishProblem(c, e); }
+  });
+
+  // The account's own ElevenLabs voices, for the voice field of Settings → Voice (voice/elevenlabs.ts).
+  api.get("/voice/elevenlabs/voices", async (c) => {
+    const key = elevenKey(c.get("user").id);
+    if (!key) return err(c, 409, "Add your ElevenLabs API key in Settings → Voice first.", "no_key");
+    try { return c.json({ voices: await elevenVoices(key, c.get("user").id) }); }
+    catch (e) { return err(c, e instanceof ElevenError && e.status === 400 ? 400 : 502, clip((e as Error).message, 200), "elevenlabs"); }
   });
 
   api.get("/voice/fish/voice", async (c) => {

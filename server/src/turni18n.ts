@@ -38,8 +38,12 @@ export const TURN_FR: Record<string, string> = {
   "End check: this needs you before it can be finished — {reason}": "Contrôle de fin : il faut ton aide pour finir — {reason}",
   "End check: this work is blocked — {reason}": "Contrôle de fin : ce travail est bloqué — {reason}",
   // L97 (agent/waitlater.ts)
-  "⏰ I will come back to this in {min} min (around {time} UTC): {reason}": "⏰ Je repasse dans {min} min (vers {time} UTC) : {reason}",
+  "⏰ I will come back to this in {min} min (around {time}): {reason}": "⏰ Je repasse dans {min} min (vers {time}) : {reason}",
+  "⏰ I will come back to this on {when}: {reason}": "⏰ Je repasse le {when} : {reason}",
+  "back at {time}": "de retour à {time}",
   "back in {min} min": "de retour dans {min} min", "Coming back later": "Repasse plus tard",
+  "You refused {n} actions in a row: I stop deciding alone here and ask you for each action until your next message.": "Tu as refusé {n} actions de suite : j'arrête de décider seul ici et je te demande chaque action jusqu'à ton prochain message.",
+  "You refused {n} actions in a row in this conversation: I ask you for each one until your next message.": "Tu as refusé {n} actions de suite dans cette discussion : je te demande chacune jusqu'à ton prochain message.",
   // L79 (agent/richquestion.ts)
   "Proposing a plan": "Propose un plan",
   // L98 (agent/undoable.ts)

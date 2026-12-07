@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react"; import { BotTrash } from "./BotLifecycle"; import { TeamCare } from "./TeamCare"; import { HistoryRetention } from "./HistoryRetention"; import { BotThemes } from "./BotThemes";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react"; import { BotTrash } from "./BotLifecycle"; import { TeamCare } from "./TeamCare"; import { HistoryRetention } from "./HistoryRetention"; import { BotThemes } from "./BotThemes"; import { BrandKitSection } from "./BrandKit";
 import { ServerUpdateSettings } from "./ServerUpdate";
 import { PersonalCommandsSection } from "./ComposerSlash"; import { DoctorSection } from "./DoctorSection"; // L152, L153
 import { UsageCapsBlock } from "./UsageCaps"; import { UsageKeysBlock } from "./UsageKeys"; import { UsageMetricsPanel } from "./ChatPlus"; import { UsageChart } from "./UsageChart"; import { CacheReuse } from "./CacheReuse"; import { ComputerHoursBlock } from "./ComputerHours"; // L142 30 days ; L95 computer hours
@@ -1245,7 +1245,7 @@ export function AppSettings({ section }: { section: AppSection }) {
           {section === "vault" && <VaultSection />}
           {section === "masking" && <SecretMaskingSection />}{/* magpie audit item 5 (SecretMasking.tsx) */}
           {section === "keys" && <KeysSection />}
-          {section === "pages" && <PagesSection />}
+          {section === "pages" && <><BrandKitSection /><PagesSection /></>}{/* charte de marque (BrandKit.tsx) */}
           {section === "activity" && <ActivitySection />}
           {section === "team" && <><TeamSection /><BotTrash /><TeamCare /></>}
           {section === "workspaces" && <WorkspacesSection />}

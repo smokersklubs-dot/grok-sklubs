@@ -81,7 +81,7 @@ export type RuleTrigger = (typeof RULE_TRIGGERS)[number];
 /** A change a bot made to the rules from the chat (approved by the user), undoable in one click. */
 export interface RuleChange { id: string; action: "add" | "change" | "remove"; ruleId: string; botId: string | null; text: string; before: string | null; quote: string; createdAt: number; undoneAt: number | null }
 /** Rules and the automatic reviewer. `reviewerModel`: "provider:model", "" = AUX_MODEL, else the bot's own model. */
-export interface RulesState { rules: Rule[]; reviewerModel: string; auxModel: string; changes: RuleChange[] }
+export interface RulesState { rules: Rule[]; reviewerModel: string; /** L185: irreversible actions in work no person started: "ask" (always a card) or "rules". */ unattended: "ask" | "rules"; auxModel: string; changes: RuleChange[] }
 
 /** Topics never learned into memory unless the user turns them on (or explicitly asks to remember one thing). */
 export const SENSITIVE_CATEGORIES = ["health", "religion", "politics", "sexuality", "origin", "location", "financial", "legal"] as const;
@@ -316,7 +316,7 @@ export type RowBody =
    * `progress`: a short interim update the bot posted during long work (progress_update); a light line, not its reply.
    * `selfupdate`: the bot changed its own settings (self_update); `undo` offers to put them back.
    */
-  | { kind: "event"; event: "routine" | "task" | "bot" | "reset" | "computer" | "call" | "members" | "cheer" | "relay" | "progress" | "selfupdate"; text: string; call?: CallRecord; gem?: Gem; tone?: "info" | "warn"; undo?: { revisionId: string; status: "available" | "undone" }; /** A command on the owner's computer: its Stop button while it runs (commandstop.ts). */ cmd?: { ref: string; running: boolean } }
+  | { kind: "event"; event: "routine" | "task" | "bot" | "reset" | "computer" | "call" | "members" | "cheer" | "relay" | "progress" | "selfupdate"; text: string; call?: CallRecord; gem?: Gem; tone?: "info" | "warn"; undo?: { revisionId: string; status: "available" | "undone" }; /** A command on the owner's computer: its Stop button while it runs (commandstop.ts). */ cmd?: { ref: string; running: boolean }; /** A technical line (a routine starting, a routine with nothing new): kept in the routine's history, never shown in the chat. */ quiet?: true }
   /**
    * `action`: a button under the notice. "continue": the bot stopped at its step limit — or, `reason: "timeout"`, a turn on
    * a subscription tool reached its time limit; `reason: "busy"`, its computer could not start, every one being busy — and can
@@ -522,7 +522,7 @@ export interface Routine {
    * "email" / "slack" / "calendar" fire once per new item of a built-in app account (see `native`).
    */
   trigger: "cron" | "webhook" | "once" | "watch" | NativeTrigger | "botmail";
-  watch: { kind: "url" | "file"; target: string; everyMin: number; lastCheckedAt: number | null } | null;
+  watch: { kind: "url" | "file" | "folder"; target: string; everyMin: number; lastCheckedAt: number | null } | null;
   /**
    * Built-in app triggers. email: a new message matching `query`; slack: a new message in `channel` ("@dm" = direct
    * messages to the app), only mentions of the app when `mentionsOnly`; calendar: an event starting in `leadMin` minutes.
@@ -895,8 +895,8 @@ export interface InboundMail { id: string; botId: string; from: string; to: stri
 export interface MailRelay { host: string; port: number; secure: boolean; username: string; hasPassword: boolean; fromDomain: string; dkimSelector: string; hasDkimKey: boolean }
 
 /** Server-mediated voice (wave 6). "browser": the browser's own speech recognition and synthesis (the old mode). */
-export const STT_PROVIDERS = ["whisper-cpp", "openai", "fish"] as const;
-export const TTS_PROVIDERS = ["piper", "openai", "fish", "kokoro"] as const;
+export const STT_PROVIDERS = ["whisper-cpp", "openai", "fish", "elevenlabs"] as const;
+export const TTS_PROVIDERS = ["piper", "openai", "fish", "kokoro", "elevenlabs"] as const;
 export type SttProvider = (typeof STT_PROVIDERS)[number];
 export type TtsProvider = (typeof TTS_PROVIDERS)[number];
 /** `url`: the service's base address ("" = the server's own setting); `hasKey`: an API key is saved (sealed) for it. */
@@ -906,8 +906,8 @@ export interface VoiceSettings {
   tts: { provider: TtsProvider; url: string; model: string; voice: string; hasKey: boolean };
   /** Barge-in sensitivity: how loud (0-1 scale) and how long (ms) the user must speak to cut the bot off. */
   bargeIn: { enabled: boolean; minSpeechMs: number };
-  /** Fish Audio (voice/fish.ts): one key (sealed, never returned) for its speech, transcription and voice library. */
-  fish?: { hasKey: boolean };
+  /** Fish Audio (voice/fish.ts) and ElevenLabs (voice/elevenlabs.ts): one key each (sealed, never returned). */
+  fish?: { hasKey: boolean }; elevenlabs?: { hasKey: boolean };
 }
 /**
  * A bot's own voice (voice/botvoice.ts), chosen in its settings: from Fish Audio's library (`voiceId` = the voice's public

@@ -4,7 +4,7 @@ import { pages, type BotRecord, type UserRecord } from "./store.js";
 import { analyzeStudioRush, storyFromRush } from "./studiorush.js";
 import { roughSource } from "./studioroughcut.js";
 import type { RoughStrength } from "./studioretakes.js";
-import { enqueueStudioTask, registerStudioTaskRunner, StudioTaskError } from "./studiotasks.js";
+import { enqueueStudioTask, ownedStudioTask, registerStudioTaskRunner, studioTaskStatus, StudioTaskError, type StudioTaskStatus } from "./studiotasks.js";
 import { saveProject, storyFor } from "./videostudio.js";
 
 /**
@@ -24,6 +24,27 @@ export function enqueueRushProject(bot: BotRecord, user: UserRecord, key: string
 export function enqueueRoughCut(bot: BotRecord, user: UserRecord, key: string, version: number, seconds: number,
   strength: RoughStrength | undefined, redo: { start: number; end: number }[]) {
   return enqueueStudioTask(bot, user, "rough", key, { key, version, ...(strength ? { strength } : {}), redo }, 10 + seconds * 0.25, busy);
+}
+
+/**
+ * Waits for a studio job the bot started (its own tool call) to finish, checking every `every` ms, at most `maxMs`.
+ * The job keeps running in the queue when the wait ends first (the turn stopped, or the rush is long): it is never
+ * cancelled from here, its result is saved as usual and the owner finds it in the studio.
+ */
+export async function waitStudioTask(bot: BotRecord, id: string, signal: AbortSignal, maxMs = 15 * 60_000, every = 1000): Promise<StudioTaskStatus | null> {
+  const until = Date.now() + maxMs;
+  for (;;) {
+    const row = ownedStudioTask(bot, id);
+    if (!row) return null;
+    const status = studioTaskStatus(row);
+    if (status.state !== "queued" && status.state !== "working") return status;
+    if (signal.aborted || Date.now() >= until) return status;
+    await new Promise<void>(resolve => {
+      const timer = setTimeout(done, every);
+      function done() { clearTimeout(timer); signal.removeEventListener("abort", done); resolve(); }
+      signal.addEventListener("abort", done, { once: true });
+    });
+  }
 }
 
 const projectResult = (bot: BotRecord, path: string) => {

@@ -5,7 +5,7 @@
 //   npm test -w web
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fileRemarkMessage, fractionIn, imageRemarkMessage, pageRemarkMessage, screenPointMessage, where, REMARK_MAX } from "../src/lib/remarks.ts";
+import { diffRemarkMessage, fileRemarkMessage, fractionIn, imageRemarkMessage, pageRemarkMessage, screenPointMessage, where, REMARK_MAX } from "../src/lib/remarks.ts";
 import { parsePagePick, withCommentLayer, PAGE_PICK } from "../../server/src/clientshared/pagecomment.ts";
 
 const pick = { type: PAGE_PICK, v: 1, path: "main > section#tarifs > p:nth-of-type(2)", tag: "P", text: "29 €  par\nmois", selection: "" };
@@ -61,4 +61,26 @@ test("L140: a click maps to fractions of the element; outside it, nothing", () =
   assert.deepEqual(fractionIn(r, 150, 75), { x: 0.25, y: 0.25 });
   assert.equal(fractionIn(r, 99, 75), null);
   assert.equal(fractionIn({ ...r, width: 0 }, 150, 75), null);
+});
+
+test("mode design: the layer's HTML and styles are checked, scripts and odd styles dropped, then quoted for the bot", () => {
+  const p = parsePagePick({ ...pick, html: '<p class="prix">29 €<script>alert(1)</script></p>', styles: "color: rgb(0, 0, 0); font-size: 18px; background-image: url(x); evil: 1; padding: 4px {x}" });
+  assert.equal(p.html, '<p class="prix">29 €</p>');
+  assert.equal(p.styles, "color: rgb(0, 0, 0); font-size: 18px");
+  assert.equal(parsePagePick({ ...pick, html: "x".repeat(5000) }).html, undefined, "not HTML: left out");
+  assert.equal(parsePagePick({ ...pick, html: "<div>" + "x".repeat(5000) }).html.length, 1500);
+  const m = pageRemarkMessage("Tête", p, "Plus gros");
+  assert.ok(m.includes('```html\n<p class="prix">29 €</p>\n```'));
+  assert.ok(m.includes("styles: color: rgb(0, 0, 0); font-size: 18px"));
+  assert.ok(m.endsWith("\n\nPlus gros"));
+  assert.ok(!pageRemarkMessage("Tête", parsePagePick(pick), "ok").includes("```"), "an old layer without HTML: same message as before");
+});
+
+test("relecture: remarks on picked diff lines name the file and each line, then the remark", () => {
+  const m = diffRemarkMessage("Sur ta page « Tarifs », à propos de ces lignes modifiées du fichier", "index.html", [{ op: "del", text: "<p>29 €</p>", line: 12 }, { op: "add", text: "<p>24 €</p>", line: 12 }], " Garde 29 € ");
+  assert.equal(m, "Sur ta page « Tarifs », à propos de ces lignes modifiées du fichier `index.html`\n```diff\n− 12 | <p>29 €</p>\n+ 12 | <p>24 €</p>\n```\n\nGarde 29 €");
+  assert.equal(diffRemarkMessage("Tête", "index.html", [], "x"), "", "no line, nothing to send");
+  assert.equal(diffRemarkMessage("Tête", "index.html", [{ op: "add", text: "a" }], "  "), "", "no remark, nothing to send");
+  const many = diffRemarkMessage("Tête", "a.css", Array.from({ length: 40 }, (_, i) => ({ op: "add", text: "l" + i })), "ok");
+  assert.ok(many.includes("… (+10)"));
 });

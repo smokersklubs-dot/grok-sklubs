@@ -304,7 +304,34 @@ Règle commune : joindre la licence d'origine (`LICENSE.txt` + `NOTICE` pour Apa
 | L183 | Travail de nuit au rythme des quotas | Profiter des abonnements quand ils se remettent à zéro. | MANQUE | 10-timon (T45) | M | SALLE BLANCHE | ✅ FAIT : routines « travail lourd » placées à la remise à zéro du quota, étalées de 10 min (`routinepacing.ts`, `routineoptions.ts`) ; test `wave6-loop.test.ts` L183 |
 | L184 | Le reste, à la demande : musique, sondages, tableaux de bord épinglés, métriques, événements MCP, aperçu de lien, citation, rêve de mémoire | Selon les demandes des clients. | MANQUE | OpenClaw, OMB | M à L | IDÉE | ✅ FAIT : graphiques, rangement de la mémoire, sondages, tableaux de bord épinglés, métriques, événements MCP, aperçu de lien, citation, et ces écrans dans l'appli mobile ; musique écartée pour l'instant par décision du propriétaire (25/11/2026) |
 
-**Nombre d'éléments par lot :** Lot 0 = 14 · Lot 1 = 39 · Lot 2 = 47 · Lot 3 = 35 · Lot 4 = 26 · Lot 5 = 23 · **Total = 184**.
+### Lot 6 — Ajouts du 07/12/2026 (OpenWorker, Dusk Bot, awesome-design-md, ffmpeg-skill, mises à jour agent-browser et Hermes)
+
+Sources : [AUDIT-OPENWORKER.md](AUDIT-OPENWORKER.md), [../cleanroom/12-dusk-bot.md](../cleanroom/12-dusk-bot.md), [AUDIT-AWESOME-DESIGN-MD.md](AUDIT-AWESOME-DESIGN-MD.md), [AUDIT-FFMPEG-SKILL.md](AUDIT-FFMPEG-SKILL.md), sections « Mise à jour du 07/12/2026 » d'[AUDIT-AGENT-BROWSER.md](AUDIT-AGENT-BROWSER.md) et d'[AUDIT-HERMES.md](AUDIT-HERMES.md). Seuls les points les plus utiles sont repris ici ; les autres restent dans chaque étude. Rien n'est encore construit.
+
+| ID | Titre | Ce que tu gagnes | Type | Sources | Taille | Licence | État |
+|---|---|---|---|---|---|---|---|
+| L185 | Routines et tâches de fond : ni le relecteur ni la confiance du bot ne laissent passer une action qui engage ; la carte attend sur le téléphone (réglage, prudent par défaut) | Un bot de nuit n'envoie rien en ton nom sans ton oui. | DIFFÉRENT | OpenWorker | S | REUSE MIT (idée) | à faire |
+| L186 | Paragraphe « travail normal de ce bot », validé par le propriétaire et donné au relecteur | Moins de cartes inutiles. | MANQUE | OpenWorker | S | REUSE MIT | à faire |
+| L187 | Carte « ajouter ce site à la liste du bot » quand sa liste de sites le bloque, réponse du propriétaire seulement | Débloquer un bot sans aller dans les réglages. | MANQUE | OpenWorker | S | IDÉE | à faire |
+| L188 | Valeur qui ressemble à une clé ou un jeton dans ce qui sort (adresse, appel d'API, envoi) : carte réservée au propriétaire, et retirée du journal | Une clé ne fuit pas par une adresse ou un journal. | PARTIEL | OpenWorker | S | REUSE MIT | à faire |
+| L189 | Le docteur avertit si le pare-feu des ordinateurs des bots (`deploy/bots-firewall.sh`) n'est pas en place ; le journal note si le mur réseau était là | Savoir que l'isolement réseau tient vraiment. | MANQUE | OpenWorker | S | IDÉE | à faire |
+| L190 | Alerte avant l'expiration de la connexion Claude / ChatGPT d'un bot | Un bot de nuit ne s'arrête pas en silence. | MANQUE | Hermes (mise à jour 07/12) | S | IDÉE | à faire |
+| L191 | Routine qui s'arrête seule quand son but est atteint (« relance l'usine jusqu'à sa réponse ») | Plus de relances inutiles une fois la réponse reçue. | MANQUE | Hermes | S | IDÉE | à faire |
+| L192 | Une seule boîte « Résultats des routines » pour tous les bots, non lus d'abord | Voir d'un coup ce que l'équipe a fait. | PARTIEL | Hermes | M | IDÉE | à faire |
+| L193 | Rattrapage des messages Slack et Discord après une coupure (Telegram le fait déjà) ; mémoire vive du serveur dans le rapport d'état | Rien de perdu après un redémarrage. | PARTIEL | Hermes | S | IDÉE | à faire |
+| L194 | Partager une photo, un lien ou un texte vers un bot depuis une autre appli du téléphone | Envoyer une photo d'usine au bot en deux gestes. | MANQUE | 12-dusk-bot (DSK-078) | M | SALLE BLANCHE | à faire |
+| L195 | Masquer le texte des notifications sur l'écran verrouillé (aujourd'hui 300 caractères) | Rien de privé visible sur le téléphone posé. | MANQUE | 12-dusk-bot (DSK-077) | S | SALLE BLANCHE | à faire |
+| L196 | Une correction donnée dans la discussion change la routine elle-même ; fusion des routines presque identiques | Une routine s'améliore quand tu la corriges. | PARTIEL | 12-dusk-bot (DSK-049, DSK-050) | S | SALLE BLANCHE | à faire |
+| L197 | Un bot qui règle un autre bot sur demande, avec accord ; surveillance de la journée proposée dès qu'on branche ses apps | Gérer l'équipe par la parole. | PARTIEL | 12-dusk-bot (DSK-035, DSK-055) | M | SALLE BLANCHE | à faire |
+| L198 | Vidéos d'iPhone (HEVC) acceptées dans le Studio, converties en H.264 SDR à l'import, original gardé | Tes vidéos produit filmées à l'iPhone passent directement. | MANQUE | ffmpeg-skill | M | REUSE MIT (idée) | à faire |
+| L199 | Polices chinoises (`fonts-noto-cjk`) dans l'image du bureau ; sous-titres en plusieurs langues (FR / EN / ZH) dans le Studio | Des vidéos sous-titrées pour Charley et les clients chinois. | MANQUE | ffmpeg-skill | S + M | IDÉE | à faire |
+| L200 | Licence de la compilation FFmpeg de l'image à vérifier et à ajouter à `THIRD_PARTY_NOTICES.md` | Être en règle avant de vendre Sklubot. | À VÉRIFIER | ffmpeg-skill (point 12) | S | — | à faire |
+| L201 | Navigateur du bot : listes déroulantes « maison » (ARIA, Radix, Headless UI) dans `element_fill` ; clic stable sans défilement doux ; refus clair des champs en lecture seule, dates / heures / couleurs / curseurs posés directement | Moins de formulaires ratés sur les sites. | PARTIEL | agent-browser (mise à jour 07/12, n° 19 à 22) | S à M | REUSE Apache | à faire |
+| L202 | Charte SKLUBS au format DESIGN.md (depuis ton site et tes sachets) ; une seule charte lue d'office par tous les bots (relier `charte.md` et la charte des réglages, plus surfaces, états, sombre, titres, arrondis, espacements dans `brand.css`) ; une charte par client avec son accord, import / export DESIGN.md | Des pages et visuels à tes couleurs sans le répéter. | PARTIEL | awesome-design-md | M | IDÉE (aucune marque tierce reprise) | à faire |
+
+**À trancher par le propriétaire (07/12/2026)** : palette ⌘K exclue au § 4 alors que `web/src/components/CommandPalette.tsx` existe déjà (DSK-019) ; canaux joignables depuis la Chine sans VPN (Feishu / Lark, DingTalk) à mettre dans la décision n° 13.
+
+**Nombre d'éléments par lot :** Lot 0 = 14 · Lot 1 = 39 · Lot 2 = 47 · Lot 3 = 35 · Lot 4 = 26 · Lot 5 = 23 · Lot 6 = 18 · **Total = 202**.
 
 ---
 

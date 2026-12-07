@@ -21,7 +21,7 @@ export const artifactCreateSchema: Schema = {
     title: { type: "string", minLength: 1, maxLength: 200, description: "Artifact title" },
     html: { type: "string", minLength: 1, maxLength: 2_000_000, description: "Complete HTML document" },
     files: artifactFilesSchema,
-    theme: { type: "string", enum: ["atelier-zero"], description: "Optional OpenDesign stylesheet. Use its CSS variables in the artifact." },
+    theme: { type: "string", enum: ["atelier-zero", "brand"], description: "Optional stylesheet: \"brand\" is the owner's brand kit (CSS variables --brand-primary, --brand-accent, --brand-bg, --brand-text, --brand-font-heading, --brand-font-body), when they wrote one; \"atelier-zero\" is the OpenDesign one. Use its CSS variables in the artifact." },
   },
   required: ["title", "html"],
 };

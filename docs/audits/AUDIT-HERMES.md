@@ -568,3 +568,45 @@ Sklubot a déjà repris trois compétences (`brouillon-email`, `cartes-de-suivi`
 | 38 | Résultat d'aide au format imposé ; `@fichier` ; routage OpenRouter ; filtre d'outils par appli. (lignes 161, 159, 153, 202) | S chacun |
 | 39 | Exécution de code qui appelle les outils ; tableau de tâches à colonnes ; greffons. (lignes 166, 137, 201) | L chacun |
 | 40 | Mot de réveil, personnalités toutes prêtes, photo d'avatar. (lignes 175, 204, 12) | S / M |
+
+---
+
+## Mise à jour du 07/12/2026
+
+Lecture seule de `NousResearch/hermes-agent` (MIT) : dernière publication **v0.23.6** (01/12/2026), branche `main` lue au commit **`fd383f04`** (07/12/2026). Lu : notes des publications v0.23.4, v0.23.5, v0.23.6 (elles renvoient le détail à la v0.24.0, pas encore sortie), titres des ~370 demandes de fusion « feat » depuis le 22/11, historique des pages de documentation du dépôt (`website/docs`, dont `reference/slash-commands.md` et `user-guide/features/cron.md`). Rien n'a été lancé ni installé ; copie partielle supprimée après lecture. Le reste de la période, c'est surtout l'application de bureau, environ 200 nouvelles entrées dans le catalogue de greffons et du rangement interne : rien d'utile pour Sklubot.
+
+| n° | Fonction (Hermes, depuis le 22/11) | Statut | Preuve Sklubot | Ce qui manque | Taille |
+|---|---|---|---|---|---|
+| U1 | **Boîte des résultats de routines** (30/11) : chaque passage d'une routine rangé dans une boîte, non lu, avec une alerte, et on peut y répondre sur place | PARTIEL | Fil propre à chaque passage, résultat dans le chat, compteur de non-lus (`server/src/agent/routinethread.ts:60-91`) ; historique par routine (`web/src/components/BotSettings.tsx:720-729`) ; la boîte « À toi » ne contient que les cartes en attente (`server/src/inboxroutes.ts:17-30`) | Pas de liste unique « résultats de toutes mes routines, non lus d'abord » pour tous les bots. Avec des bots qui travaillent la nuit, le propriétaire doit ouvrir chaque bot pour voir ce qui est arrivé. | M |
+| U2 | **`/mute` par conversation** (28/11) : faire taire un bot dans une conversation (groupe Telegram, etc.) pendant 30 min, 2 h ou 1 jour. Les messages sont ignorés : aucun appel au modèle, aucune réponse, et ça tient après un redémarrage | PARTIEL | « Sourdine » : seulement les notifications, 8 h ou toujours (`server/src/chatmute.ts:13,36`) ; « Pause » : le bot entier, les messages attendent puis sont traités (`server/src/agent/loop.ts:260`) ; un groupe peut être refusé pour toujours (`server/src/channelgrouptypes.ts:7`) | Pas de « tais-toi dans ce groupe pendant 2 h », sans dépense et sans traiter les messages ensuite. Utile quand Lemexx et Charley parlent entre eux dans un groupe où le bot est présent. | S |
+| U3 | **État du cache des instructions** (v0.23.6) : « gardé jusqu'à 14 h 32 » ou « expiré », et le journal dit ce qui a changé dans les instructions quand le cache saute | PARTIEL | Jetons du cache comptés (`server/src/metrics.ts:40`, `server/src/agent/engine.ts:977`) ; ordre des instructions prévu pour le cache (`server/src/llm/cachelayout.ts`) | Rien n'est montré au propriétaire, et rien ne dit pourquoi un tour a coûté plein tarif. | S |
+| U4 | **Prévenir avant qu'une connexion expire** (v0.23.6) : message dans le canal principal avant la fin de la connexion au compte du fournisseur | MANQUANT | On ne le voit qu'**après** l'échec : carte « reconnecte le compte » (`server/src/agent/failures.ts:62,103`). Les jetons des applis se renouvellent seuls (`server/src/native/accounts.ts:297`) | Pas d'alerte « ta connexion Claude / ChatGPT expire dans 3 jours » : un bot de nuit s'arrête et on ne le découvre que le matin. | S |
+| U5 | **Rattraper les messages reçus pendant une coupure** (v0.23.6, Matrix, sur option) | PARTIEL | Telegram reprend où il s'était arrêté (position gardée, `server/src/telegram.ts:118-120`) | Slack et Discord : un message reçu pendant une mise à jour ou une panne du serveur est perdu. Rien n'a été trouvé dans `slack.ts` ni dans `discord.ts`. | M |
+| U6 | **Résumer en fond une conversation restée inactive** (v0.23.5) : quand on revient, le chat est déjà allégé | MANQUANT | Résumé seulement pendant un tour, à 80 % de la fenêtre (`server/src/config.ts:191`) ; bouton Compacter | Le premier message après une longue pause paie toute la conversation. Gain de coût modeste. | S |
+| U7 | **Rapport d'état avec version, mémoire vive et disque** (165531) | PARTIEL | Disque presque plein signalé (`server/src/doctor.ts:90`), version de Node (`server/src/doctor.ts:27`) | Mémoire vive du VPS : rien trouvé dans `doctor.ts`, `health.ts`, `metrics.ts`. | S |
+| U8 | **Clé mise au repos selon le type de limite** (03/12) : limite à la minute ≠ forfait du mois | FAIT | `server/src/providerkeys.ts:142-144` (délai donné par le fournisseur, sinon 429 → 1 min, crédit épuisé → 1 h) | Le repos est gardé en mémoire vive (`providerkeys.ts:45`) et oublié au redémarrage : sans gravité. | — |
+| U9 | **Refuser les écritures sur un dépôt distant dans un tour que personne ne suit** (03/12) | DIFFÉRENT | Toute action irréversible demande un accord, même dans une routine (`server/src/agent/attended.ts:9-19`, `agent/irreversible.ts`) | Rien : Sklubot est déjà plus prudent. | — |
+| U10 | **Mise à jour qui montre le travail en cours et l'attend** (v0.23.x) | FAIT | Créneau calme (`deploy/auto-update.sh:95`), arrêt propre en fin d'étape (`server/src/index.ts:162-164`), reprise après redémarrage | — | — |
+| U11 | **Ajouter ou retirer un bot dans un groupe existant** (application de bureau) | FAIT | `server/src/routes.ts:2320` (`PUT /rooms/:id/members`) | — | — |
+| U12 | **Plusieurs connexions d'abonnement par profil** (161419, greffon abonnement Claude) | NON REPRIS | — | Décision n° 5 de `A-FAIRE.md` § 5 (conditions de Claude et ChatGPT à vérifier), toujours ouverte. | — |
+| U13 | Feishu / Lark, DingTalk, QQ, Weixin sortis du cœur et devenus des greffons (v0.23.6) | NON REPRIS | — | Déjà écartés (`AUDIT-DS-BOT.md` ligne 132 : marché chinois, API WeChat non officielle). Voir la remarque ci-dessous. | — |
+| U14 | Vérification des modifications de code (LSP), forme des corrections, liens GitHub / Linear enrichis, documentations hors ligne | NON REPRIS | — | Public développeur (`A-FAIRE.md` § 4). | — |
+| U15 | ~200 nouveaux greffons au catalogue | NON REPRIS | — | Modules tiers chargés à chaud (`A-FAIRE.md` § 4). | — |
+
+Comptes : 2 FAIT, 5 PARTIEL, 2 MANQUANT, 1 DIFFÉRENT, 4 NON REPRIS (ligne U14 = 4 petites fonctions regroupées) ; 15 lignes en tout.
+
+**Remarque (rien à faire sans ta décision).** Telegram, Slack et Discord sont bloqués en Chine sans VPN. Si Charley doit parler aux bots depuis son téléphone, **Feishu / Lark et DingTalk ont des API de bot officielles**, contrairement à WeChat perso. C'est une question à trancher avec la décision n° 13 (ordre des canaux), pas un ajout proposé ici. Aujourd'hui, il peut passer par l'application web si le VPS est joignable depuis la Chine (non vérifié).
+
+**Hors période, mais manquant.** `/loop … --until <condition>` (arrêt quand la condition est remplie) existe chez Hermes depuis septembre ; l'audit du 22/11 ne l'avait pas relevé. Chez Sklubot, une routine peut s'arrêter à une date (`server/src/routineplus.ts:222-233`), mais pas quand le but est atteint. Pour qu'elle se supprime, il faut ton accord (`routine_delete` est classée irréversible, `server/src/agent/irreversible.ts:95`).
+
+### Nouveaux À faire (du plus utile au moins utile pour le propriétaire)
+
+| Rang | Quoi | Pourquoi pour SKLUBS | Taille |
+|---|---|---|---|
+| 1 | **Alerte avant l'expiration d'une connexion** (abonnement Claude / ChatGPT, clés), par notification et sur Telegram (U4) | Un bot qui travaille la nuit ne doit pas s'arrêter en silence parce qu'une connexion a expiré. | S |
+| 2 | **Routine qui s'arrête seule quand c'est fini** : « surveille ce colis / relance l'usine **jusqu'à** livraison / réponse », la condition étant vérifiée par le petit modèle déjà utilisé dans `routinecondition.ts` (remarque ci-dessus) | Évite des semaines de passages inutiles qui coûtent, sans demander un accord pour arrêter. | S |
+| 3 | **Une seule boîte « Résultats des routines »** pour tous les bots, non lus d'abord, avec réponse sur place (U1) | Le matin, voir en une page ce que tous les bots ont fait pendant la nuit. | M |
+| 4 | **Faire taire un bot dans un groupe pendant 30 min / 2 h / 1 jour**, sans appel au modèle (U2) | Une discussion entre associés dans un groupe sans que le bot réponde ni dépense. | S |
+| 5 | **Rattrapage Slack / Discord** après une coupure ou une mise à jour (U5) | Aucun message de client ou d'associé perdu pendant une mise à jour du VPS. | M |
+| 6 | **« Cache gardé / expiré » et la raison d'un tour au plein tarif**, sur la page Usage (U3) | Comprendre une facture qui monte. | S |
+| 7 | Mémoire vive du VPS dans le docteur (U7) ; résumé en fond des conversations inactives (U6) | Petit confort. | S |

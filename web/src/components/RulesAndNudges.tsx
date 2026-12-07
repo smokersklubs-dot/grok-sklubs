@@ -291,6 +291,14 @@ export function RulesSection() {
             </div>
           ))}
 
+          <div className="action-row">
+            <div>
+              <p className="action-title">{t("rules.unattended")}</p>
+              <p className="muted small">{t("rules.unattendedHint")}</p>
+            </div>
+            <Toggle checked={state.unattended !== "rules"} label={t("rules.unattended")} onChange={(on) => void run("unattended", async () => setState(await api<RulesState>("PUT", "/rules/reviewer", { unattended: on ? "ask" : "rules" })))} />
+          </div>
+
           <h3 className="pane-heading">{t("rules.reviewer")}</h3>
           <p className="muted small">{t("rules.reviewerIntro")}</p>
           <div className="field-inline">

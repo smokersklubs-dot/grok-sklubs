@@ -1,5 +1,5 @@
 import { body, fail, HttpError } from "./routeinput.js"; import { isLocale } from "./clientshared/locales.js"; import type { Locale } from "./shared.js";
-import { registerSectionRoutes } from "./sectionroutes.js"; import { reopenThread } from "./threadmeta.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js";
+import { registerSectionRoutes } from "./sectionroutes.js"; import { reopenThread } from "./threadmeta.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { registerBrandKitRoutes } from "./brandkitroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js";
 import { createHash } from "node:crypto";
 import { freeLlmProviderFor, freeLlmRef, registerFreeLlmRoutes } from "./freellmapi.js";
 import { freeModelFamily } from "./free-model-relay.js";
@@ -756,7 +756,7 @@ api.post("/bots/:id/duplicate", async (c) => {
 });
 
 // ── Sidebar sections ─────────────────────────────────────────────────────────
-registerSectionRoutes(api); registerChatComfortRoutes(api, ownBot, ownAgent); registerStopCauseRoutes(api); registerPersonalCommandRoutes(api); registerDoctorRoutes(api); registerComputerHoursRoutes(api); registerMailSignatureRoutes(api); registerCodeBoxRoutes(api, ownAgent); registerLiveActivityRoutes(api, ownBot); // L177 iPhone Live Activity push (liveactivity.ts) ; L91 hidden code box (codeboxroutes.ts) ; L95 computer hours (computerhoursroutes.ts) ; L83 mail signature (native/mailsignatureroutes.ts) ; L142 stop-cause chips (stopcauseroutes.ts) ; L152 personal / commands ; L153 « Docteur » (doctorroutes.ts)
+registerSectionRoutes(api); registerChatComfortRoutes(api, ownBot, ownAgent); registerBrandKitRoutes(api); registerStopCauseRoutes(api); registerPersonalCommandRoutes(api); registerDoctorRoutes(api); registerComputerHoursRoutes(api); registerMailSignatureRoutes(api); registerCodeBoxRoutes(api, ownAgent); registerLiveActivityRoutes(api, ownBot); // L177 iPhone Live Activity push (liveactivity.ts) ; L91 hidden code box (codeboxroutes.ts) ; L95 computer hours (computerhoursroutes.ts) ; L83 mail signature (native/mailsignatureroutes.ts) ; L142 stop-cause chips (stopcauseroutes.ts) ; L152 personal / commands ; L153 « Docteur » (doctorroutes.ts)
 
 // ── Pause (agent/pause.ts) ───────────────────────────────────────────────────
 // Owner only: pausing decides about the owner's bots, spend and subscriptions. Someone of a workspace a bot is shared
@@ -2456,13 +2456,16 @@ api.delete("/rules/:id", (c) => {
 });
 api.put("/rules/reviewer", async (c) => {
   const user = c.get("user");
-  const model = String((await body(c)).model ?? "").trim();
+  const b = await body(c);
+  const model = b.model === undefined ? undefined : String(b.model ?? "").trim();
   if (model && cleanModelList([model]).length !== 1) fail(400, "That is not a model reference (provider:model).");
-  settings.saveReview(user.id, { model });
+  if (b.unattended !== undefined && b.unattended !== "ask" && b.unattended !== "rules") fail(400, "unattended is \"ask\" or \"rules\".");
+  settings.saveReview(user.id, { model, unattended: b.unattended });
+  if (b.unattended !== undefined) audit(user.id, "account", b.unattended === "ask" ? "Unattended work: irreversible actions always wait for my yes" : "Unattended work: irreversible actions follow the usual rules");
   emit(user.id, { type: "rules" });
   return c.json(rulesState(user.id));
 });
-function rulesState(userId: string) { return { rules: rules.all(userId), reviewerModel: settings.review(userId).model, auxModel: config.auxModel, changes: ruleChanges.list(userId) }; }
+function rulesState(userId: string) { return { rules: rules.all(userId), reviewerModel: settings.review(userId).model, unattended: settings.review(userId).unattended, auxModel: config.auxModel, changes: ruleChanges.list(userId) }; }
 /** A rule's scope from a request: one of the user's routines (then it belongs to that routine's bot), or a trigger kind. */
 function ruleScopeOf(userId: string, b: Record<string, any>): { routineId: string | null; trigger: RuleTrigger | null; routineBot: string | null } {
   if (typeof b.routineId === "string" && b.routineId) {

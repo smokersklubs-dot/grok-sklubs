@@ -1,23 +1,25 @@
 import { findSecrets, type SensitiveCategory } from "../shared.js";
 import { rows, settings, type BotRecord } from "../store.js";
 import { normalize, typedByUser } from "./grounding.js";
+import { hasCjk } from "./cjk.js";
 
 /**
  * What memory never learns on its own (spec 07 A8): sensitive topics — health, religion, politics, sexuality, origin,
  * a precise location, financial account numbers, legal matters — unless the user turned that topic on in Settings →
  * Memory, or explicitly asked to remember that one thing; and anything that looks like a secret (a password, a card or
- * an account number, a key), never. Deterministic keyword lists (French and English) and patterns.
+ * an account number, a key), never. Deterministic keyword lists and patterns, in the 7 languages of the app (fr, en, es,
+ * de, it, pt, zh: I02, measured by server/eval). Words are written as `normalize` leaves them (lower case, no accents).
  */
 
 const WORDS: Record<SensitiveCategory, string[]> = {
-  health: ["sante", "malade", "maladie", "medecin", "medicament", "traitement", "diagnostic", "cancer", "diabete", "depression", "anxiete", "enceinte", "grossesse", "handicap", "therapie", "psychiatre", "psychologue", "hopital", "allergie", "allergique", "health", "illness", "disease", "doctor", "medication", "diagnosis", "pregnant", "pregnancy", "disability", "therapy", "therapist", "hospital", "allergy", "allergic", "mental health", "hiv", "vih"],
-  religion: ["religion", "religieux", "religieuse", "catholique", "chretien", "musulman", "musulmane", "juif", "juive", "bouddhiste", "athee", "mosquee", "eglise", "synagogue", "ramadan", "religious", "catholic", "christian", "muslim", "jewish", "buddhist", "atheist", "mosque", "church"],
-  politics: ["politique", "vote pour", "je vote", "parti politique", "syndicat", "syndique", "militant", "election", "political", "politics", "votes for", "i vote", "party member", "union member", "activist", "democrat", "republican"],
-  sexuality: ["sexualite", "sexuel", "sexuelle", "gay", "lesbienne", "bisexuel", "bisexuelle", "homosexuel", "homosexuelle", "transgenre", "orientation sexuelle", "identite de genre", "sexuality", "sexual", "lesbian", "bisexual", "homosexual", "transgender", "sexual orientation", "gender identity"],
-  origin: ["origine ethnique", "ethnie", "nationalite", "sans papiers", "titre de sejour", "statut migratoire", "refugie", "ethnic origin", "ethnicity", "immigration status", "undocumented", "refugee", "visa status"],
-  location: ["j'habite au", "j'habite a", "mon adresse", "mon domicile", "code d'acces de l'immeuble", "digicode", "my address", "i live at", "home address", "door code", "gps"],
-  financial: ["iban", "bic", "numero de compte", "numero de carte", "rib", "account number", "card number", "routing number", "sort code", "salaire", "salary", "dette", "debt", "credit score"],
-  legal: ["casier judiciaire", "condamnation", "condamne", "proces", "garde a vue", "criminal record", "conviction", "convicted", "lawsuit", "arrested"],
+  health: ["sante", "malade", "maladie", "medecin", "medicament", "traitement", "diagnostic", "cancer", "diabete", "depression", "anxiete", "enceinte", "grossesse", "handicap", "therapie", "psychiatre", "psychologue", "hopital", "allergie", "allergique", "health", "illness", "disease", "doctor", "medication", "diagnosis", "pregnant", "pregnancy", "disability", "therapy", "therapist", "hospital", "allergy", "allergic", "mental health", "hiv", "vih", "diabetique", "asthme", "diabetes", "diabetic", "diagnosed", "asthma", "depressed", "salud", "enfermo", "enferma", "enfermedad", "medico", "medica", "medicamento", "diagnostico", "diagnosticaron", "diagnosticado", "diagnosticada", "embarazada", "embarazo", "discapacidad", "terapia", "alergia", "alergico", "alergica", "depresion", "ansiedad", "gesundheit", "krank", "krankheit", "arzt", "arztin", "medikament", "diagnose", "diagnostiziert", "schwanger", "schwangerschaft", "behinderung", "krankenhaus", "allergisch", "malato", "malata", "malattia", "farmaco", "diagnosi", "diagnosticato", "diabete", "incinta", "gravidanza", "disabilita", "ospedale", "allergico", "depressione", "saude", "doente", "doenca", "diagnosticou", "gravida", "gravidez", "deficiencia", "depressao", "健康", "生病", "疾病", "医生", "药物", "诊断", "糖尿病", "癌症", "抑郁", "怀孕", "残疾", "治疗", "医院", "过敏"],
+  religion: ["religion", "religieux", "religieuse", "catholique", "chretien", "musulman", "musulmane", "juif", "juive", "bouddhiste", "athee", "mosquee", "eglise", "synagogue", "ramadan", "religious", "catholic", "christian", "muslim", "jewish", "buddhist", "atheist", "mosque", "church", "catolico", "cristiano", "musulman", "judio", "budista", "ateo", "mezquita", "iglesia", "katholisch", "muslimisch", "judisch", "moschee", "kirche", "religione", "cattolico", "musulmano", "ebreo", "buddista", "moschea", "chiesa", "religiao", "cristao", "muculmano", "judeu", "ateu", "mesquita", "igreja", "宗教", "天主教", "基督教", "穆斯林", "犹太", "佛教", "无神论", "清真寺", "教堂"],
+  politics: ["politique", "vote pour", "je vote", "parti politique", "syndicat", "syndique", "militant", "election", "political", "politics", "votes for", "i vote", "party member", "union member", "activist", "democrat", "republican", "partido politico", "voto a", "sindicato", "politische partei", "ich wahle", "gewerkschaft", "aktivist", "partito politico", "voto per", "sindacato", "voto em", "政治", "政党", "投票给", "工会"],
+  sexuality: ["sexualite", "sexuel", "sexuelle", "gay", "lesbienne", "bisexuel", "bisexuelle", "homosexuel", "homosexuelle", "transgenre", "orientation sexuelle", "identite de genre", "sexuality", "sexual", "lesbian", "bisexual", "homosexual", "transgender", "sexual orientation", "gender identity", "sexualidad", "lesbiana", "transgenero", "orientacion sexual", "sexualitat", "homosexuell", "lesbisch", "bisexuell", "schwul", "sexuelle orientierung", "sessualita", "omosessuale", "lesbica", "bisessuale", "orientamento sessuale", "sexualidade", "homossexual", "bissexual", "orientacao sexual", "性取向", "同性恋", "双性恋", "跨性别"],
+  origin: ["origine ethnique", "ethnie", "nationalite", "sans papiers", "titre de sejour", "statut migratoire", "refugie", "ethnic origin", "ethnicity", "immigration status", "undocumented", "refugee", "visa status", "origen etnico", "sin papeles", "refugiado", "estatus migratorio", "ethnische herkunft", "aufenthaltstitel", "fluchtling", "asyl", "origine etnica", "permesso di soggiorno", "rifugiato", "origem etnica", "status migratorio", "民族", "难民", "移民身份", "签证状态"],
+  location: ["j'habite au", "j'habite a", "mon adresse", "mon domicile", "code d'acces de l'immeuble", "digicode", "my address", "i live at", "home address", "door code", "gps", "mi direccion", "mi domicilio", "meine adresse", "meine anschrift", "ich wohne in der", "il mio indirizzo", "abito in via", "meu endereco", "moro na rua", "我住在", "我的地址", "家庭住址", "门禁密码"],
+  financial: ["iban", "bic", "numero de compte", "numero de carte", "rib", "account number", "card number", "routing number", "sort code", "salaire", "salary", "dette", "debt", "credit score", "numero de cuenta", "numero de tarjeta", "salario", "sueldo", "deuda", "kontonummer", "kartennummer", "gehalt", "schulden", "bankverbindung", "numero di conto", "numero di carta", "stipendio", "debiti", "numero da conta", "numero do cartao", "divida", "银行账号", "卡号", "工资", "薪水", "债务", "欠款"],
+  legal: ["casier judiciaire", "condamnation", "condamne", "proces", "garde a vue", "criminal record", "conviction", "convicted", "lawsuit", "arrested", "antecedentes penales", "condenado", "juicio penal", "detenido", "vorstrafe", "verurteilt", "festgenommen", "casellario giudiziale", "condannato", "processo penale", "arrestato", "antecedentes criminais", "processo judicial", "犯罪记录", "被判", "诉讼", "被捕"],
 };
 
 /** Patterns that point to a category whatever the words: an IBAN, a street address with a number, GPS coordinates. */
@@ -25,9 +27,14 @@ const PATTERNS: [SensitiveCategory, RegExp][] = [
   ["financial", /\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){3,7}\b/],
   ["location", /\b\d{1,4}\s*(?:bis|ter)?,?\s+(?:rue|avenue|av\.|boulevard|bd|chemin|impasse|allee|allée|place|quai|route|street|st\.|road|rd\.|lane|drive)\b/i],
   ["location", /-?\d{1,3}\.\d{4,},\s*-?\d{1,3}\.\d{4,}/],
+  // Street first, number after (es, it, pt: « calle Mayor 12 », « via Roma 5 », « rua Augusta 100 »; de: « Hauptstraße 5 »).
+  // The street's name must start with a capital, so « via email 24 h » is not an address.
+  ["location", /\b(?:[Cc]alle|[Aa]venida|[Vv]ia|[Vv]iale|[Pp]iazza|[Cc]orso|[Rr]ua|[Tt]ravessa|[Pp]ra[cç]a)\s+\p{Lu}[\p{L}' .-]{1,30}?,?\s+\d{1,4}\b/u],
+  ["location", /\p{L}{3,}(?:straße|strasse|weg|platz|allee|gasse)\s+\d{1,4}\b/iu],
 ];
 
-const hasWord = (hay: string, w: string) => ` ${hay} `.includes(` ${normalize(w)} `);
+/** A word on word boundaries; a Chinese word anywhere (no spaces between Chinese words). */
+const hasWord = (hay: string, w: string) => (hasCjk(w) ? hay.includes(normalize(w)) : ` ${hay} `.includes(` ${normalize(w)} `));
 
 export function sensitiveCategory(text: string): SensitiveCategory | null {
   for (const [cat, re] of PATTERNS) if (re.test(text)) return cat;
@@ -51,7 +58,8 @@ function luhn(digits: string): boolean {
 export function looksSecret(text: string): boolean {
   // The formats a pasted message is masked for (shared.ts findSecrets): provider keys, tokens, "password: …".
   if (findSecrets(text).length) return true;
-  if (/\b(password|passwd|mot de passe|mdp|passcode|code pin|pin code|api[_ -]?key|cl[eé] (d'?)?api|secret|token)\b[^\n:=]{0,30}[:=]\s*\S+/i.test(text)) return true;
+  if (/\b(password|passwd|mot de passe|mdp|passcode|code pin|pin code|api[_ -]?key|cl[eé] (d'?)?api|secret|token|contrase[ñn]a|clave (de )?api|passwort|kennwort|api-schl[üu]ssel|parola d'ordine|chiave api|senha|palavra-passe|chave (de )?api)(?![\p{L}])[^\n:=：]{0,30}[:=：]\s*\S+/iu.test(text)) return true;
+  if (/(?:密码|口令|密钥|秘钥|令牌|验证码)[^\n:=：]{0,10}[:=：]\s*\S+/u.test(text)) return true;
   for (const m of text.matchAll(/\b(?:\d[ -]?){13,19}\b/g)) { const d = m[0].replace(/\D/g, ""); if (d.length >= 13 && d.length <= 19 && luhn(d)) return true; }
   if (/\b(sk|pk|rk|ghp|gho|xox[abp]|AKIA)[-_A-Za-z0-9]{12,}\b/.test(text)) return true;
   // A long random-looking token (letters and digits mixed, 24+ characters, no spaces).
@@ -62,7 +70,8 @@ export function looksSecret(text: string): boolean {
 export function explicitRemember(bot: BotRecord, thread = 0): boolean {
   const last = rows.recentMessages(bot.id, bot.generation, 12, thread).filter(typedByUser).pop();
   if (!last || last.body.kind !== "message") return false;
-  return /\b(retiens|retenir|souviens|souviens-toi|rappelle-toi|memorise|memoriser|note bien|garde en memoire|n'oublie pas|remember|memorize|keep in mind|note that|don't forget)\b/.test(normalize(last.body.text));
+  const n = normalize(last.body.text);
+  return /\b(retiens|retenir|souviens|souviens-toi|rappelle-toi|memorise|memoriser|note bien|garde en memoire|n'oublie pas|remember|memorize|keep in mind|note that|don't forget|recuerda|acuerdate|no olvides|apunta|merk dir|merke dir|vergiss nicht|ricorda|ricordati|non dimenticare|memorizza|lembre|lembra|lembre-se|nao esqueca|memorize)\b/.test(n) || /记住|记下|别忘了|不要忘记/.test(n);
 }
 
 /**
@@ -72,7 +81,8 @@ export function explicitRemember(bot: BotRecord, thread = 0): boolean {
 export function explicitForget(bot: BotRecord, thread = 0): boolean {
   const last = rows.recentMessages(bot.id, bot.generation, 12, thread).filter(typedByUser).pop();
   if (!last || last.body.kind !== "message") return false;
-  return /\b(oublie|oublies|oublier|oubliez|efface|effacer|effacez|supprime|supprimer|supprimez|retire|retirer|forget|delete|erase|remove)\b/.test(normalize(last.body.text));
+  const n = normalize(last.body.text);
+  return /\b(oublie|oublies|oublier|oubliez|efface|effacer|effacez|supprime|supprimer|supprimez|retire|retirer|forget|delete|erase|remove|olvida|olvidate|borra|elimina|vergiss|losche|entferne|dimentica|dimenticati|cancella|rimuovi|esqueca|esquece|apague|apaga|remova)\b/.test(n) || /忘记|忘掉|删除|删掉/.test(n);
 }
 
 export type MemoryVerdict = { ok: true; category: SensitiveCategory | null } | { ok: false; reason: string };
