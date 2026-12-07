@@ -113,6 +113,24 @@ export function moveNote(botId: string, noteId: number, by: -1 | 1): boolean {
   return false;
 }
 
+/**
+ * OBT-030 (docs/cleanroom/11-openbot.md): a waiting note leaves the queue to be worked on elsewhere (its own thread).
+ * Returns what it held — its text, its files, the conversation it waited in — and removes it. "gone": already read;
+ * "joined": other messages were folded into it (the 20-note cap), so its files cannot be told apart.
+ */
+export function detachNote(botId: string, noteId: number): { text: string; attachments: Attachment[]; thread: number } | "gone" | "joined" {
+  for (const [, thread, list] of steering.lanesOf(botId)) {
+    const n = list.find((x) => x.id === noteId);
+    if (!n) continue;
+    if (!n.make) return "joined";
+    let attachments: Attachment[] = [];
+    try { attachments = JSON.parse(q.get<{ attachments: string }>("SELECT attachments FROM steer_notes WHERE id = ?", noteId)?.attachments ?? "[]") as Attachment[]; } catch { /* none */ }
+    const text = n.text;
+    return removeNote(botId, noteId) ? { text, attachments, thread } : "gone";
+  }
+  return "gone";
+}
+
 /** L58 « Retirer »: a waiting note is taken back before the turn reads it (memory and disk). False when already read. */
 export function removeNote(botId: string, noteId: number): boolean {
   for (const [lane, , list] of steering.lanesOf(botId)) {

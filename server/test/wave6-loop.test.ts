@@ -18,7 +18,7 @@ for (const k of ["ALLOWED_EMAILS", "SETUP_CODE", "SKLUBOT_SETUP_CODE", "HOSTED_M
 const { registerProvider } = await import("../src/llm/index.js");
 const { api } = await import("../src/routes.js");
 const { q } = await import("../src/db.js");
-const { bots, rows: rowStore, settings, users } = await import("../src/store.js");
+const { bots, laneKey, rows: rowStore, settings, users } = await import("../src/store.js");
 const { routines, runs, ROUTINE_FAIL_PAUSE } = await import("../src/routines.js");
 const { fireRoutine, dueRoutine, catchUp, MISSED_SKIP_NOTE } = await import("../src/scheduler.js");
 const { buildSystemPrompt } = await import("../src/agent/prompt.js");
@@ -411,4 +411,22 @@ test("OBT-138: a run started by hand with nothing new is never silent — its li
   const line = mainChat.find((x) => x.body.kind === "message" && /Routine « Essai » : essai terminé, rien de neuf à signaler/.test(x.body.text));
   assert.ok(line, "the test run says it ended");
   assert.ok(!mainChat.some((x) => x.body.kind === "event" && /rien de neuf\./.test(x.body.text)), "not turned into a quiet line");
+});
+
+test("OBT-030: a note waiting in the main chat moves to a thread of its own; one in a thread or already read cannot", async () => {
+  const b = bots.byId((await fresh("Fil")).id)!;
+  const made = (w: string) => [{ type: "text" as const, text: w }];
+  rowStore.append(b, { kind: "message", role: "user", text: "cherche le tarif" } as never);
+  for (const w of ["cherche le tarif", "deux"]) steer(b, b.id, 0, w, [], async (words = w) => made(words));
+  steer(b, laneKey(b.id, 7), 7, "dans un fil", [], async (words = "dans un fil") => made(words));
+  const notes = (await call("GET", `/bots/${b.id}/notes`)).json.notes as { id: number; text: string; thread: number }[];
+  const first = notes.find((n) => n.text === "cherche le tarif")!, threaded = notes.find((n) => n.thread === 7)!;
+  assert.equal((await call("POST", `/bots/${b.id}/notes/${threaded.id}/thread`)).status, 409);
+  const r = await call("POST", `/bots/${b.id}/notes/${first.id}/thread`);
+  assert.equal(r.status, 200);
+  assert.ok(Number(r.json.thread) > 0, "a thread of its own");
+  assert.deepEqual(r.json.notes.map((n: { text: string }) => n.text).sort(), ["dans un fil", "deux"]);
+  assert.equal((await call("POST", `/bots/${b.id}/notes/${first.id}/thread`)).status, 404, "only once");
+  assert.equal((await call("POST", `/bots/${b.id}/notes/999999/thread`)).status, 404);
+  await drainSteering(b);
 });

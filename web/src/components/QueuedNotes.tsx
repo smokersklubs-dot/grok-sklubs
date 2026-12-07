@@ -52,6 +52,17 @@ export function QueuedNotes({ botId, queued }: { botId: string; queued: number }
     } catch (e) { useStore.getState().showToast(errText(e)); setNotes((l) => l.filter((n) => n.id !== id)); }
     finally { setBusy(null); }
   };
+  // OBT-030: the message leaves the queue for a thread of its own, worked on at once alongside the current work.
+  const toThread = async (id: number) => {
+    setBusy(id);
+    try {
+      const r = await api<{ thread: number; notes: typeof notes }>("POST", `/bots/${enc(botId)}/notes/${id}/thread`);
+      setNotes(r.notes);
+      useStore.getState().openThreadPanel(botId, r.thread);
+      useStore.getState().showToast(t("notes.movedToThread"));
+    } catch (e) { useStore.getState().showToast(errText(e)); }
+    finally { setBusy(null); }
+  };
   return (
     <div className="queued-notes" role="region" aria-label={t("notes.title")}>
       <p className="queued-notes-title"><Icon name="clock" size={12} /> {t("notes.title")}</p>
@@ -76,6 +87,7 @@ export function QueuedNotes({ botId, queued }: { botId: string; queued: number }
                 <button type="button" className="btn btn-small btn-ghost" disabled={busy !== null || i === notes.length - 1 || notes[i + 1].thread !== n.thread} aria-label={t("notes.down")} title={t("notes.down")} onClick={() => void change(n.id, { move: 1 })}>↓</button>
               </>}
               <button type="button" className="btn btn-small btn-ghost" disabled={busy !== null} onClick={() => setEditing({ id: n.id, text: n.text })}>{t("notes.edit")}</button>
+              {n.thread === 0 && <button type="button" className="btn btn-small btn-ghost" disabled={busy !== null} onClick={() => void toThread(n.id)} title={t("notes.toThreadHint")}>{t("notes.toThread")}</button>}
               <button type="button" className="btn btn-small" disabled={busy !== null} onClick={() => void sendNow(n.id)} title={t("notes.sendNowHint")}>{t("notes.sendNow")}</button>
               <button type="button" className="btn btn-small btn-ghost" disabled={busy !== null} onClick={() => void remove(n.id)}>{t("notes.remove")}</button>
             </span>

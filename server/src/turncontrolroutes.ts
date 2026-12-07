@@ -5,7 +5,7 @@ import { compactIfNeeded } from "./agent/memory.js";
 import { threadLane } from "./agent/lanes.js";
 import { enqueue, inQueue, interrupt, runningThreads, submitUserMessage } from "./agent/loop.js";
 import { answerSide, sideCommand } from "./agent/sidequestion.js";
-import { editNote, moveNote, removeNote, takeNote, waitingNotes } from "./agent/steering.js";
+import { detachNote, editNote, moveNote, removeNote, takeNote, waitingNotes } from "./agent/steering.js"; import { branchAt } from "./agent/editmessage.js";
 import { askMode, setAskMode, setSectionLead } from "./agent/askrules.js";
 import { hasWork, isStopEmoji, stopCommand, stopText, stopWork, type StopReport } from "./agent/stopcommand.js"; import { planTyped } from "./turnplusroutes.js";
 import { dropWake, plannedWakes } from "./agent/waitlater.js";
@@ -107,6 +107,26 @@ export function registerTurnControl<E extends { Variables: { user: UserRecord } 
       if (shown?.body.kind === "message") rows.rewrite(bot, bot.generation, shown.seq, { ...shown.body, text });
     }
     return c.json({ ok: true, notes: waitingNotes(bot.id) });
+  });
+  /**
+   * OBT-030: a note waiting in the main chat leaves the queue for a thread of its own, where the bot works on it at
+   * once, alongside what it is doing. The thread hangs on the message as it shows in the chat and knows the
+   * conversation up to there (a branch, agent/editmessage.ts).
+   */
+  api.post("/bots/:id/notes/:noteId/thread", (c) => {
+    const bot = ownAgent(c), id = Number(c.req.param("noteId")), loc = c.get("user").locale;
+    const waiting = waitingNotes(bot.id).find((n) => n.id === id);
+    if (!waiting) return c.json({ error: tr(loc, "The bot has already read this message.") }, 404);
+    if (waiting.thread !== 0) return c.json({ error: tr(loc, "This message already waits in a thread.") }, 409);
+    const note = detachNote(bot.id, id);
+    if (note === "gone") return c.json({ error: tr(loc, "The bot has already read this message.") }, 404);
+    if (note === "joined") return c.json({ error: tr(loc, "Several messages were joined into this one: it can be removed, not moved.") }, 409);
+    // The message as the chat shows it; when it is no longer among the recent ones, it is shown again and the thread hangs there.
+    const shown = rows.recentMessages(bot.id, bot.generation, 60, 0).filter((m) => m.body.kind === "message" && m.body.role === "user" && m.body.text === note.text).pop()
+      ?? rows.append(bot, { kind: "message", role: "user", text: note.text, attachments: note.attachments.length ? note.attachments : undefined });
+    const thread = branchAt(bot, shown.seq);
+    submitUserMessage(bot, note.text, false, note.attachments, undefined, thread);
+    return c.json({ ok: true, thread, notes: waitingNotes(bot.id) });
   });
   /** « Reprendre ma note » (L94): the note a restart kept is sent again as a new message. */
   api.post("/bots/:id/notes/:noteId/send-again", async (c) => {
