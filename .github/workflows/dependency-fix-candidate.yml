@@ -1,0 +1,77 @@
+name: dependency-fix-candidate
+on:
+  push:
+    branches: [audit/dependency-fix-candidate-2026-12-07]
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Resolve targeted security updates without forced upgrades
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install -w web 'dompurify@^3.5.0' --package-lock-only --ignore-scripts --no-audit
+          npm update cross-spawn --package-lock-only --ignore-scripts --no-audit
+          (cd mobile && npm update cross-spawn terser node-forge --package-lock-only --ignore-scripts --no-audit)
+          git diff --stat
+          node --input-type=module <<'JS'
+          import fs from "node:fs";
+          import {execFileSync} from "node:child_process";
+          import {createHash} from "node:crypto";
+          const files = ["package.json", "web/package.json", "mobile/package.json", "package-lock.json", "mobile/package-lock.json"];
+          for (const file of files) {
+            const old = JSON.parse(execFileSync("git", ["show", "HEAD:" + file], {encoding:"utf8"}));
+            const raw = fs.readFileSync(file, "utf8");
+            const now = JSON.parse(raw);
+            if (JSON.stringify(old) === JSON.stringify(now)) continue;
+            const patch = {};
+            if (file.endsWith("package-lock.json")) {
+              const oldTop = {...old}; delete oldTop.packages;
+              const nowTop = {...now}; delete nowTop.packages;
+              if (JSON.stringify(oldTop) !== JSON.stringify(nowTop)) throw new Error("Unexpected lockfile format change: " + file);
+              const keys = new Set([...Object.keys(old.packages), ...Object.keys(now.packages)]);
+              for (const key of keys) {
+                if (JSON.stringify(old.packages[key]) !== JSON.stringify(now.packages[key])) patch[key] = now.packages[key] ?? null;
+              }
+            } else {
+              Object.assign(patch, now);
+            }
+            console.log("CANDIDATE_PATCH", JSON.stringify({file, sha256:createHash("sha256").update(raw).digest("hex"), patch}));
+          }
+          JS
+          mkdir -p "$RUNNER_TEMP/candidate/mobile" "$RUNNER_TEMP/candidate/web"
+          cp package.json package-lock.json "$RUNNER_TEMP/candidate/"
+          cp web/package.json "$RUNNER_TEMP/candidate/web/"
+          cp mobile/package.json mobile/package-lock.json "$RUNNER_TEMP/candidate/mobile/"
+          git diff --binary > "$RUNNER_TEMP/candidate/changes.patch"
+      - name: Audit proposed versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          for directory in . mobile; do
+            (
+              cd "$directory"
+              name=web-server; if [ "$directory" = mobile ]; then name=mobile; fi
+              code=0
+              npm audit --package-lock-only --omit=dev --json > "$RUNNER_TEMP/candidate/$name-audit.json" || code=$?
+              node -e 'const r=require(process.argv[1]); if (!r.metadata?.vulnerabilities) process.exit(2); console.log("CANDIDATE_TOTALS",process.argv[2],JSON.stringify(r.metadata.vulnerabilities)); console.log("CANDIDATE_REMAINING",process.argv[2],JSON.stringify(Object.keys(r.vulnerabilities))); if(r.metadata.vulnerabilities.high || r.metadata.vulnerabilities.critical) process.exit(1)' "$RUNNER_TEMP/candidate/$name-audit.json" "$name"
+              printf 'npm audit exit: %s\n' "$code"
+            )
+          done
+      - name: Preserve candidate and exact lockfiles
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-fix-candidate
+          path: ${{ runner.temp }}/candidate/
+          if-no-files-found: warn
+          retention-days: 14
