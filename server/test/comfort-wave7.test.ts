@@ -489,3 +489,32 @@ test("OBT-056: the share of the prompt served again from the cache — account, 
   assert.ok(!theirs.json.byBot.some((x: { botId: string }) => x.botId === b.id));
   assert.ok(!theirs.json.byModel.some((m: { model: string }) => m.model.startsWith("cache-model-")));
 });
+
+test("OBT-085: threads are found by their name or by what was said in them, archived ones too, never a deleted one or someone else's", async () => {
+  const b = await fresh("Chercheur de fils");
+  const bot = () => bots.byId(b.id)!;
+  const mk = (about: string, replies: string[]) => {
+    const p = rows.append(bot(), { kind: "message", role: "assistant", text: about } as never);
+    for (const r of replies) rows.append(bot(), { kind: "message", role: "user", text: r } as never, p.seq);
+    return p.seq;
+  };
+  const devis = mk("Voici le devis des étiquettes", ["le client Zébulon veut 5 000 pièces", "ok pour la livraison en janvier"]);
+  const site = mk("Plan du site", ["ajoute une page contact"]);
+  const vieux = mk("Ancien sujet", ["parlons du zébulon d'avant"]);
+  const parti = mk("Fil à supprimer", ["zébulon encore"]);
+  await call("PATCH", `/bots/${b.id}/threads/${site}`, { title: "Refonte Zebulon" });
+  await call("PATCH", `/bots/${b.id}/threads/${vieux}`, { archived: true });
+  await call("DELETE", `/bots/${b.id}/threads/${parti}`);
+  const find = async (q: string, who?: unknown) => ((await call("GET", `/bots/${b.id}/threads?q=${encodeURIComponent(q)}`, undefined, who as never)).json?.threads ?? []) as { thread: number; where: string; snippet: string; archived: boolean }[];
+  const hits = await find("zebulon");
+  // The name first, then the newest matching message; accents ignored; the deleted thread is not there.
+  assert.deepEqual(hits.map((h) => [h.thread, h.where, h.archived]), [[site, "title", false], [vieux, "message", true], [devis, "message", false]]);
+  assert.match(hits[2].snippet, /Zébulon veut 5 000 pièces/);
+  // The message the thread hangs on.
+  assert.deepEqual((await find("DEVIS étiquettes")).map((h) => [h.thread, h.where]), [[devis, "about"]]);
+  // Every word must be in the same place.
+  assert.equal((await find("zébulon janvier")).length, 0);
+  assert.equal((await find("z")).length, 0, "one letter searches nothing");
+  assert.equal((await find("rien de tel")).length, 0);
+  assert.equal((await call("GET", `/bots/${b.id}/threads?q=zebulon`, undefined, other)).status, 404);
+});

@@ -4,7 +4,7 @@ import { emit } from "./bus.js";
 import { ConvError, listConversations } from "./convs.js";
 import { archiveConversation, createShare, deleteConversation, eraseHistory, listShares, revokeShare, sharedConversation, sharedPage } from "./convshare.js";
 import { holdAndOffer, screen as screenSecrets } from "./pastedsecrets.js";
-import { archiveThread, deleteThread, listThreads, renameThread, undeleteThread } from "./threadmeta.js";
+import { archiveThread, deleteThread, listThreads, renameThread, undeleteThread, searchThreads } from "./threadmeta.js";
 import { fail } from "./routeinput.js";
 import { tr } from "./i18n.js";
 import { pickLocale } from "./lang/index.js";
@@ -33,7 +33,7 @@ export function registerConvShareRoutes(api: Hono<E>, ownBot: (c: Context<E>) =>
     return c.json({ deleted: gone, conversations: listConversations(bot) });
   });
   /** OBT-076 (threadmeta.ts): the threads of the open conversation; rename, archive, delete (with a short undo) one of them. */
-  api.get("/bots/:id/threads", (c) => { const bot = ownBot(c); return c.json({ threads: listThreads(bot, c.req.query("archived") === "1") }); });
+  api.get("/bots/:id/threads", (c) => { const bot = ownBot(c), find = c.req.query("q"); return c.json({ threads: find !== undefined ? searchThreads(bot, find) : listThreads(bot, c.req.query("archived") === "1") }); }); // ?q= : OBT-085, by name or content
   api.patch("/bots/:id/threads/:seq", async (c) => {
     const bot = ownBot(c), b = await json(c), seq = Number(c.req.param("seq"));
     guard(c, () => { if (typeof b.title === "string") renameThread(bot, seq, b.title); if (typeof b.archived === "boolean") archiveThread(bot, seq, b.archived); });
