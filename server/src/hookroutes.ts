@@ -3,6 +3,7 @@ import { isPaused } from "./agent/loop.js";
 import { hookLimits } from "./hardening.js";
 import { deliveryKeys, GROUP_CHOICES, GROUP_MAX_CALLS, hookTrust, newSecret, signSample, verifySignature, type HookSettings, type RefusalReason } from "./hooktrust.js";
 import { fail } from "./routeinput.js";
+import { cleanFilters, hookFilters, type HookFilterSettings } from "./hookfilters.js";
 import { routines, type RoutineRecord } from "./routines.js";
 import { fireRoutine } from "./scheduler.js";
 import { audit, bots, clip, type UserRecord } from "./store.js";
@@ -14,9 +15,11 @@ import { audit, bots, clip, type UserRecord } from "./store.js";
  *   POST /hooks/:token                      a call: checked (size, signature, rate, repeat), then runs the routine — or
  *                                           waits for the end of its burst window. Answers:
  *                                           200 { ok } · { ok, duplicate: true } · { ok, grouped: true } ·
- *                                           { ok, skipped: "paused" | "usage_cap" } · 401 signature · 404 · 413 · 429
+ *                                           { ok, skipped: "paused" | "usage_cap" } · { ok, ignored: "filter" } ·
+ *                                           401 signature · 404 · 413 · 429
  * Behind the session (the routine's owner; anyone else 404):
- *   GET    /routines/:id/hook               { signed, secretSetAt, previousUntil, groupSec, refusals, pending }
+ *   GET    /routines/:id/hook               { signed, secretSetAt, previousUntil, groupSec, refusals, pending, eventType, filters }
+ *   PUT    /routines/:id/hook/filters       { eventType, filters: [{ path, equals }] }  OBT-146 (hookfilters.ts)
  *   POST   /routines/:id/hook/secret        { secret? }  a pasted secret, or a new one — returned ONCE in { secret }
  *   DELETE /routines/:id/hook/secret        back to unsigned (the address alone)
  *   PUT    /routines/:id/hook               { groupSec }  0 (off), 10, 30, 60, 300 or 600
@@ -29,6 +32,11 @@ const FR: Record<string, string> = {
   "Only a routine started by a web address has these settings.": "Seule une routine lancée par une adresse web a ces réglages.",
   "A pasted secret must be 8 to 300 characters, without spaces.": "Une clé collée doit faire de 8 à 300 caractères, sans espace.",
   "Choose 0, 10, 30, 60, 300 or 600 seconds.": "Choisis 0, 10, 30, 60, 300 ou 600 secondes.",
+  "The event type is too long (120 characters at most).": "Le type d'événement est trop long (120 caractères au plus).",
+  "The filters must be a list.": "Les filtres doivent être une liste.",
+  "A webhook accepts 128 filters at most.": "Un webhook accepte 128 filtres au plus.",
+  "Each filter needs a field path such as data.object.status (120 characters at most, no spaces).": "Chaque filtre demande le chemin d'un champ, par exemple data.object.status (120 caractères au plus, sans espace).",
+  "Each filter needs the value its field must equal (300 characters at most).": "Chaque filtre demande la valeur que son champ doit avoir (300 caractères au plus).",
 };
 const m = (c: Context<Env>, en: string) => localize(c.get("user").locale, en, FR);
 
@@ -88,6 +96,10 @@ export function registerHookRoutes(api: Hono<Env>, clientIp: (c: Context) => str
       hookTrust.refuse(r.id, "duplicate", keys[0]?.replace(/^(id|sig):/, "").slice(0, 80) ?? "", ip);
       return c.json({ ok: true, duplicate: true });
     }
+    // OBT-146: an event that is not of the awaited type, or whose data does not match the filters, is kept as ignored
+    // with its reason — answered 2xx, so its sender does not retry it.
+    const off = hookFilters.mismatch(r.id, header, payload);
+    if (off) { hookTrust.refuse(r.id, "filtered", off, ip); return c.json({ ok: true, ignored: "filter" }); }
     // Burst grouping: the call waits for its window to close, then one run handles every call of the window.
     const group = hookTrust.settings(r.id).groupSec;
     if (group > 0) { hookTrust.hold(r.id, payload); openWindow(r, group); return c.json({ ok: true, grouped: true }); }
@@ -108,7 +120,7 @@ export function registerHookSettingsRoutes(api: Hono<Env>) {
     if (r.trigger !== "webhook") fail(400, m(c, "Only a routine started by a web address has these settings."));
     return r;
   };
-  const view = (r: RoutineRecord): HookSettings => hookTrust.settings(r.id);
+  const view = (r: RoutineRecord): HookSettings & HookFilterSettings => ({ ...hookTrust.settings(r.id), ...hookFilters.get(r.id) });
 
   api.get("/routines/:id/hook", (c) => c.json(view(own(c)), 200, { "cache-control": "no-store" }));
 
@@ -139,6 +151,15 @@ export function registerHookSettingsRoutes(api: Hono<Env>) {
     hookTrust.setGroup(r.id, sec);
     // Turned off while calls waited: they run now.
     if (sec === 0 && hookTrust.settings(r.id).pending) { const t = windows.get(r.id); if (t) clearTimeout(t); flush(r.id); }
+    return c.json(view(r));
+  });
+
+  api.put("/routines/:id/hook/filters", async (c) => {
+    const r = own(c);
+    const cleaned = cleanFilters(await c.req.json().catch(() => ({})));
+    if (typeof cleaned === "string") return fail(400, m(c, cleaned));
+    hookFilters.set(r.id, cleaned);
+    audit(c.get("user").id, "routine", `${r.name}: webhook filters set (${cleaned.eventType ? "event type, " : ""}${cleaned.filters.length} filter(s))`, r.botId);
     return c.json(view(r));
   });
 

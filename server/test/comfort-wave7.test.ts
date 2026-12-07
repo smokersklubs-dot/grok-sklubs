@@ -459,3 +459,33 @@ test("OBT-088: the global search also finds routines and files of the caller's o
   const theirs = await call("GET", "/search?q=zebulon", undefined, other);
   assert.deepEqual([theirs.json.routines, theirs.json.files], [[], []]);
 });
+
+test("OBT-056: the share of the prompt served again from the cache — account, per model, per bot, own lines only", async () => {
+  const { cacheReuse } = await import("../src/usagecache.js");
+  const b = await fresh("Cacheuse");
+  const t = Date.now();
+  const add = (uid: string, botId: string, model: string, input: number, cached: number, at = t) =>
+    q.run("INSERT INTO usage (user_id, bot_id, at, model, input_tokens, output_tokens, cached_tokens, cost_usd) VALUES (?, ?, ?, ?, ?, 10, ?, 0)", uid, botId, at, model, input, cached);
+  const before = cacheReuse(userId, t);
+  add(userId, b.id, "cache-model-a", 1000, 750);
+  add(userId, b.id, "cache-model-a", 1000, 250);
+  add(userId, b.id, "cache-model-b", 500, 9999); // a provider reporting more cached than sent: capped at the input
+  add(userId, b.id, "cache-model-c", 0, 0); // no input (an image): left out
+  add(userId, b.id, "cache-model-old", 4000, 4000, t - 40 * 86400_000); // older than the window
+  const r = cacheReuse(userId, t);
+  assert.equal(r.days, 30);
+  assert.equal(r.total.inputTokens - before.total.inputTokens, 2500);
+  assert.equal(r.total.cachedTokens - before.total.cachedTokens, 1500);
+  const a = r.byModel.find((m) => m.model === "cache-model-a")!;
+  assert.deepEqual([a.inputTokens, a.cachedTokens, a.rate], [2000, 1000, 0.5]);
+  assert.equal(r.byModel.find((m) => m.model === "cache-model-b")!.rate, 1);
+  assert.ok(!r.byModel.some((m) => m.model === "cache-model-c" || m.model === "cache-model-old"));
+  const mine = r.byBot.find((x) => x.botId === b.id)!;
+  assert.deepEqual([mine.name, mine.inputTokens, mine.cachedTokens, mine.rate], ["Cacheuse", 2500, 1500, 0.6]);
+  const viaApi = await call("GET", "/usage/cache");
+  assert.equal(viaApi.status, 200);
+  assert.ok(viaApi.json.byBot.some((x: { botId: string }) => x.botId === b.id));
+  const theirs = await call("GET", "/usage/cache", undefined, other);
+  assert.ok(!theirs.json.byBot.some((x: { botId: string }) => x.botId === b.id));
+  assert.ok(!theirs.json.byModel.some((m: { model: string }) => m.model.startsWith("cache-model-")));
+});

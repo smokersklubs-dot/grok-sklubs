@@ -3,6 +3,7 @@ import { bots, clip, rows, users, type BotRecord } from "../store.js";
 import { gt } from "./guardtext.js";
 import type { Trigger } from "./turn-request.js";
 import { saysNothingNew } from "./routineframe.js"; import { stopReasonText, technicalLine } from "./stopreason.js";
+import { trackOf } from "../routineplus.js";
 import { announceOfRun } from "../routineoptions.js"; import { noteRunResult, postedNowhere } from "../routinedelivery.js";
 
 /**
@@ -78,6 +79,12 @@ export function closeRoutineThread(bot: BotRecord | null | undefined, thread: nu
   // L54: nothing new (stay_quiet, no words, or only "nothing new"): nothing is posted — the placeholder becomes a quiet
   // event line (no unread count, no push), and the thread with the run's steps stays reachable from the run log.
   if (!o.waiting && !o.failed && (!o.said || saysNothingNew(o.said)) && !threadNeedsOwner(bot, p.generation, thread)) {
+    // OBT-138: a run started by hand (« Lancer maintenant », a test) is never silent — the person is waiting for it.
+    if (trackOf(p.body.origin.id)?.byHand) {
+      rows.rewrite(bot, p.generation, p.seq, { ...p.body, text: gt(loc, "Routine “{name}”: test run finished — nothing new to report.", { name }) });
+      bots.bumpUnread(bot.id);
+      return;
+    }
     q.run("UPDATE rows SET kind = 'event' WHERE bot_id = ? AND generation = ? AND seq = ?", bot.id, p.generation, p.seq);
     rows.rewrite(bot, p.generation, p.seq, { kind: "event", event: "routine", quiet: true, text: gt(loc, "Routine “{name}”: nothing new.", { name }) });
     return;

@@ -212,7 +212,7 @@ test("L54: « rien de neuf » posts nothing; « dans la discussion » keeps the 
   assert.equal(saysNothingNew("L'ordinateur « sklubs » vient de passer en ligne : je peux prendre la main."), false, "a change is posted");
   const b = await fresh("Veilleur");
   const r = routines.create(b.id, { name: "Veille", prompt: "RIEN à faire", trigger: "cron", schedule: "0 8 * * *", timezone: "UTC" });
-  fireRoutine(routines.byId(r.id)!, undefined, { byHand: true });
+  fireRoutine(routines.byId(r.id)!); // on its schedule: a run started by hand is never silent (OBT-138, below)
   await until(() => runs.list(r.id).find((x) => x.status !== "running"), "run ended");
   const mainChat = allRows(b.id).filter((x) => !x.thread);
   assert.equal(mainChat.filter((x) => x.body.kind === "message").length, 0, "no message in the chat");
@@ -380,4 +380,35 @@ test("OBT-144: a routine set to skip a missed run is not made up at restart, and
   catchUp();
   assert.equal(runs.list(r.id).length, before + 1, "the same missed time is noted once");
   q.run("UPDATE routines SET enabled = 0 WHERE id = ?", r.id);
+});
+
+test("OBT-143: a run pauses its own routine; the routine's line says which run did it; outside a run the tool refuses", async () => {
+  const b = await fresh("Pauseur");
+  const r = routines.create(b.id, { name: "Veille salon", prompt: `call routine_pause {"reason":"le salon est terminé"}`, trigger: "cron", schedule: "0 8 * * *", timezone: "UTC" });
+  fireRoutine(routines.byId(r.id)!, undefined, { byHand: true });
+  const run = await until(() => runs.list(r.id).find((x) => x.status !== "running"), "run ended");
+  assert.notEqual(run.status, "error", "pausing is not a failure");
+  const after = routines.byId(r.id)!;
+  assert.equal(after.enabled, false);
+  assert.match(String(after.pausedReason), /^En pause depuis sa propre exécution du \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC : le salon est terminé$/);
+  // Turned back on by the user: the reason goes away.
+  routines.update(r.id, { enabled: true });
+  assert.equal(routines.byId(r.id)!.pausedReason, null);
+  // From a conversation, the tool pauses nothing.
+  const { routineFrameTools } = await import("../src/agent/routineframe.js");
+  const tool = routineFrameTools.find((x) => x.spec.name === "routine_pause")!;
+  const out = await tool.run({ reason: "pour voir" }, { bot: b, user: { id: b.userId, locale: "fr" }, origin: "user" } as never);
+  assert.equal(out.isError, true);
+  assert.equal(routines.byId(r.id)!.enabled, true);
+});
+
+test("OBT-138: a run started by hand with nothing new is never silent — its line stays a message and counts as unread", async () => {
+  const b = await fresh("Essayeur");
+  const r = routines.create(b.id, { name: "Essai", prompt: "RIEN à faire", trigger: "cron", schedule: "0 8 * * *", timezone: "UTC" });
+  fireRoutine(routines.byId(r.id)!, undefined, { byHand: true });
+  await until(() => runs.list(r.id).find((x) => x.status !== "running"), "run ended");
+  const mainChat = allRows(b.id).filter((x) => !x.thread);
+  const line = mainChat.find((x) => x.body.kind === "message" && /Routine « Essai » : essai terminé, rien de neuf à signaler/.test(x.body.text));
+  assert.ok(line, "the test run says it ended");
+  assert.ok(!mainChat.some((x) => x.body.kind === "event" && /rien de neuf\./.test(x.body.text)), "not turned into a quiet line");
 });
