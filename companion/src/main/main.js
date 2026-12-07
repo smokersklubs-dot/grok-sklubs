@@ -33,6 +33,7 @@ const { AppSettings } = require('./app-settings');
 const { createAppShell } = require('./app-window');
 const { migrateRelaisDir } = require('./desktop-core');
 const { createKeepAwake } = require('./keep-awake');
+const { createAutoLink, waitForCode, originOf } = require('./auto-link');
 
 // ───────────────────────── process-level setup (before "ready") ─────────────────────────
 
@@ -88,6 +89,8 @@ let quitting = false;
 /** @type {Record<string,string>} */ let dict = i18n.fr;
 let lang = /** @type {'fr'|'en'} */ ('fr');
 /** @type {{ code: string, expiresAt: string|null } | null} */ let pairing = null;
+/** A pairing started from the Sklubot window (auto-link.js): its code goes to the signed-in page, the relay panel stays closed. */
+let quietPairing = false;
 /** @type {Map<string, { kind: 'session'|'command'|'terminal'|'shortcut'|'gpu'|'net'|'phone'|'phone_password'|'close'|'clipboard', bot: { id: string, name: string }, data: any, resolve: (v: any) => void, win: Electron.BrowserWindow, shownAt: number, deadline: number }>} */
 const prompts = new Map();
 /** @type {string | null} */ let setupError = null;
@@ -162,6 +165,27 @@ async function boot() {
     getAutostart: () => store.settings.autostart,
     setAutostart: (on) => { store.setAutostart(on); applyAutostart(on); pushState(); },
     onBadge: (n) => { unread = n; updateTray(); },
+    // First launch of an app that was a Relais before: its server is the window's too. SKLUBOT_DEFAULT_SERVER (local
+    // environment only, like SKLUBOT_RELAIS_SERVER) is for tests and self-hosted installs; else Sklubot's own server.
+    initialServer: () => store.settings.server || process.env.SKLUBOT_DEFAULT_SERVER || null,
+    autoLink: createAutoLink({
+      appOrigin: () => appSettings.server,
+      relay: {
+        server: () => store.settings.server,
+        hasAuth: () => !!store.getAuth(),
+        deviceId: () => store.settings.deviceId || null,
+        status: () => (conn ? conn.status : 'idle'),
+        pendingCode: () => (conn && conn.status === 'pairing' && pairing ? pairing.code : null),
+        pairWith,
+        waitForCode: (ms) => waitForCode(() => conn, ms),
+      },
+      confirm: confirmLink,
+      controlled: () => !!(core.session || prompts.size),
+      prefs: { laterAt: () => appSettings.s.linkLaterAt || 0, setLaterAt: (t) => appSettings.setLinkLaterAt(t) },
+      version: app.getVersion(),
+      log,
+    }),
+    openRelayPanel: () => showMain(),
     log,
   });
   appShell.show();
@@ -194,6 +218,47 @@ function quit() {
 }
 
 // ───────────────────────── connection ─────────────────────────
+
+/**
+ * « Oui » in the dialog below (auto-link.js): the relay pairs with the server shown in the Sklubot window. A pairing
+ * already under way with that server is reused; an old link (another server, a revoked device) is dropped first.
+ * @param {string} origin
+ */
+function pairWith(origin) {
+  quietPairing = true;
+  const same = originOf(store.settings.server) === origin;
+  if (same && !store.getAuth() && conn && ['pairing', 'connecting', 'waiting'].includes(conn.status)) {
+    if (conn.status === 'waiting') conn.start();
+    return;
+  }
+  if (store.getAuth()) store.clearCredentials();
+  store.setServer(normalizeServer(origin).base);
+  log({ kind: 'autolink.pair', server: origin });
+  startConnection();
+  pushState();
+}
+
+/**
+ * The consent asked on this computer, in a native dialog the web page cannot answer. « Plus tard » is the default of
+ * the automatic offer, so an Enter typed at the wrong moment never links anything.
+ * @param {{ auto: boolean, relink: boolean, host: string }} o
+ */
+async function confirmLink(o) {
+  const parent = appShell && appShell.window && !appShell.window.isDestroyed() ? appShell.window : null;
+  if (parent) { if (parent.isMinimized()) parent.restore(); parent.show(); parent.focus(); }
+  const opts = {
+    type: /** @type {'question'} */ ('question'),
+    buttons: [tr('link.yes'), tr('link.later')],
+    defaultId: o.auto ? 1 : 0,
+    cancelId: 1,
+    noLink: true,
+    title: 'Sklubot',
+    message: tr('link.title'),
+    detail: tr(o.relink ? 'link.detailRelink' : 'link.detail', { host: o.host, hotkey: hotkeyLabel() }),
+  };
+  const r = parent ? await dialog.showMessageBox(parent, opts) : await dialog.showMessageBox(opts);
+  return r.response === 0;
+}
 
 function startConnection() {
   if (conn) { conn.stop(); conn.removeAllListeners(); }
@@ -230,7 +295,7 @@ function startConnection() {
     },
   });
   conn.on('status', () => { if (conn && conn.status !== 'pairing') pairing = null; pushState(); });
-  conn.on('pairing', (p) => { pairing = p; pushState(); showMain(); });
+  conn.on('pairing', (p) => { pairing = p; pushState(); if (!quietPairing) showMain(); });
   conn.on('online', () => {
     core.event('relay.state', { locked: store.isLocked(), session: null }); pushState();
     // Which server build answers (GET /api/health), shown next to the Relais version (server-build.js).
@@ -634,6 +699,7 @@ function registerIpc() {
     try {
       const { base } = normalizeServer(String(input || ''));
       setupError = null;
+      quietPairing = false;
       store.setServer(base);
       startConnection();
     } catch (e) {
@@ -653,6 +719,7 @@ function registerIpc() {
   ipcMain.handle('relay:resume', (ev) => { if (fromMain(ev)) resume(); return true; });
   ipcMain.handle('relay:repair', (ev) => {
     if (!fromMain(ev)) return false;
+    quietPairing = false;
     store.clearCredentials();
     startConnection();
     pushState();

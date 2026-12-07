@@ -67,6 +67,43 @@ test("in Chromium, a followed shot draws the frame of a fixed focus at the path'
   } finally { await browser.close(); }
 });
 
+// The split view (two people, two stacked crops): each half is drawn by the same code with its own person's path, so
+// swapping the two paths swaps the two halves exactly; the preview and the Linux export share this module.
+test("in Chromium, the split view draws one person per half, and swapping them swaps the halves", { skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed") }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.setContent("<!doctype html><body></body>");
+    const module = "data:text/javascript;base64," + Buffer.from(studioCanvasSource()).toString("base64");
+    const result = await page.evaluate(async ({ src }) => {
+      const timeline = await import(src);
+      const c = document.createElement("canvas"); c.width = 320; c.height = 180;
+      const x = c.getContext("2d");
+      const g = x.createLinearGradient(0, 0, 320, 0); g.addColorStop(0, "#1d3557"); g.addColorStop(1, "#e63946");
+      x.fillStyle = g; x.fillRect(0, 0, 320, 180);
+      for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? "#f1faee" : "#457b9d"; x.fillRect(i * 40, 60 + i * 5, 20, 60); }
+      const img = new Image(); img.src = c.toDataURL("image/png"); await img.decode();
+      const assets = new Map([["uploads/r.mp4", img]]);
+      const left = [{ t: 0, x: 0.2, y: 0.5 }], right = [{ t: 0, x: 0.8, y: 0.5 }];
+      const film = (path, split) => ({ title: "Suivi", aspect: "vertical", audio: "", offset: 0, muted: false, captions: [],
+        scenes: [{ text: "", seconds: 3, style: "capture", media: "uploads/r.mp4", track: { of: "uploads/r.mp4", mode: "auto", crop: [0.6, 1], seen: [], path, ...(split ? { split: { seen: [], path: split } } : {}) } }] });
+      const canvas = document.createElement("canvas"); canvas.width = 90; canvas.height = 160;
+      const rows = (s, from, to) => { timeline.drawFrame(canvas, s, assets, 1); return canvas.getContext("2d").getImageData(0, from, 90, to - from).data.join(","); };
+      const ab = film(left, right), ba = film(right, left);
+      return {
+        swapped: rows(ab, 2, 78) === rows(ba, 82, 158) && rows(ab, 82, 158) === rows(ba, 2, 78),
+        differ: rows(ab, 0, 76) !== rows(ab, 80, 156),
+        again: rows(ab, 0, 160) === rows(ab, 0, 160),
+        notSingle: rows(ab, 0, 160) !== rows(film(left), 0, 160),
+      };
+    }, { src: module });
+    assert.ok(result.swapped, "each half is its own person's crop");
+    assert.ok(result.differ, "two different people");
+    assert.ok(result.again, "same instant, same pixels");
+    assert.ok(result.notSingle, "the split view is not the single crop");
+  } finally { await browser.close(); }
+});
+
 const ffmpeg = (() => { try { execFileSync("ffmpeg", ["-version"], { stdio: "ignore" }); return true; } catch { return false; } })();
 // The « Suivre le visage » block of the Plan tab in the real editor (dev gallery `follow=1`, the interview rush made here).
 test("in the editor, the follow frame sits on the speaker and can be dragged by hand, then undone", {
