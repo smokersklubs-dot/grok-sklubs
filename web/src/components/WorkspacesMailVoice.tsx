@@ -337,6 +337,7 @@ export function VoiceSection() {
   const vt = useVT();
   const [error, setError] = useState<string | null>(null);
   const [test, setTest] = useState<string | null>(null);
+  const [fishCheck, setFishCheck] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => { void api<{ settings: VoiceSettings; status: VoiceStatus }>("GET", "/voice").then((r) => { setS(r.settings); setStatus(r.status); }, (e) => setError(errText(e))); }, []);
   const elevenReady = !!s && s.tts.provider === "elevenlabs" && !!s.elevenlabs?.hasKey;
@@ -353,6 +354,14 @@ export function VoiceSection() {
       const r = await api<{ settings: VoiceSettings; status: VoiceStatus }>("PUT", "/voice", { mode: s.mode, stt: { provider: s.stt.provider, url: s.stt.url, model: s.stt.model, language: s.stt.language }, tts: { provider: s.tts.provider, url: s.tts.url, model: s.tts.model, voice: s.tts.voice }, bargeIn: s.bargeIn, ...(sttKey ? { sttKey } : {}), ...(ttsKey ? { ttsKey } : {}), ...(fishKey ? { fishKey } : {}), ...(elevenKey ? { elevenKey } : {}) });
       setS(r.settings); setStatus(r.status); setSttKey(""); setTtsKey(""); setFishKey(""); setElevenKey("");
     } catch (e) { setError(errText(e)); } finally { setBusy(false); }
+  };
+  // Fish Audio: is the saved key accepted, and how much API credit is left (GET /voice/fish/check; nothing is billed).
+  const checkFish = async () => {
+    setFishCheck(t("voice.testing"));
+    try {
+      const r = await api<{ credit: number; balance: string }>("GET", "/voice/fish/check");
+      setFishCheck(r.balance === "normal" || r.balance === "low" ? t("voice.fishCheckOk", { credit: r.credit.toFixed(2) }) : t("voice.fishCheckEmpty"));
+    } catch (e) { setFishCheck(t("voice.fishCheckFail", { error: errText(e) })); }
   };
   const runTest = async () => {
     setTest(t("voice.testing"));
@@ -439,6 +448,7 @@ export function VoiceSection() {
           {s.tts.provider === "openai" && <input className="input" type="password" value={ttsKey} onChange={(e) => setTtsKey(e.target.value)} placeholder={s.tts.hasKey ? t("voice.keySaved") : t("voice.key")} autoComplete="off" aria-label={t("voice.key")} />}
           {s.tts.provider === "elevenlabs" && <input className="input" type="password" value={elevenKey} onChange={(e) => setElevenKey(e.target.value)} placeholder={s.elevenlabs?.hasKey ? vt("elevenKeySaved") : vt("elevenKey")} autoComplete="off" aria-label={vt("elevenKey")} />}
           {s.tts.provider === "fish" && <input className="input" type="password" value={fishKey} onChange={(e) => setFishKey(e.target.value)} placeholder={s.fish?.hasKey ? vt("fishKeySaved") : vt("fishKey")} autoComplete="off" aria-label={vt("fishKey")} />}
+          {s.tts.provider === "fish" && s.fish?.hasKey && <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}><button type="button" className="btn" onClick={() => void checkFish()}>{t("voice.fishCheck")}</button>{fishCheck && <span className="muted small" role="status">{fishCheck}</span>}</div>}
           {s.tts.provider === "elevenlabs" && elevenVoices && elevenVoices.length === 0 && <p className="field-hint">{vt("elevenNoVoices")}</p>}
           <p className="field-hint">{s.tts.provider === "elevenlabs" ? vt("hintEleven") : s.tts.provider === "fish" ? vt("hintFish") : s.tts.provider === "kokoro" ? vt("hintKokoro") : t(s.tts.provider === "openai" ? "voice.hint.openai" : "voice.hint.piper")}</p>
         </div>
