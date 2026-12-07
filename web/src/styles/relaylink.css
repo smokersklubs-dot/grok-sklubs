@@ -19,9 +19,30 @@
 .relay-fix > .icon { color: var(--warn); flex: none; }
 .relay-fix > span { flex: 1 1 220px; min-width: 0; }
 .relay-this { padding: 4px 0; }
+/* One obvious action, the second way under it (lib/linkMode.ts: browser, old app, app). */
+.relay-hero-icon.is-ok { background: var(--ok-soft); color: var(--ok); }
+.relay-hero-icon.is-warn { background: var(--warn-soft); color: var(--warn); }
+.relay-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.relay-second { min-height: 40px; gap: 8px; }
+.relay-progress { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--surface-2); color: var(--text); font-size: 13.5px; }
+.relay-nothing { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 100%; box-sizing: border-box; padding: 12px 14px; border-radius: 12px; background: var(--warn-soft); color: var(--text); font-size: 14px; }
+.relay-done .relay-hero-title { color: var(--ok); }
+p.relay-done { font-size: 15px; }
+/* « Relier avec un code »: three drawn steps, then the code input (RelayLinkCode.tsx). */
+.relay-code-steps { display: flex; flex-direction: column; gap: 14px; width: 100%; margin: 4px 0 0; padding: 0; list-style: none; counter-reset: relay-step; font-size: 14px; }
+.relay-code-steps > li { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding-left: 32px; counter-increment: relay-step; }
+.relay-code-steps > li::before { content: counter(relay-step); position: absolute; left: 0; top: -1px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: var(--ink-fg); font-size: 12.5px; font-weight: 650; }
+.relay-pic { display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); font-size: 12.5px; color: var(--text-2); }
+.relay-pic-menu { flex-direction: column; align-items: flex-start; gap: 4px; }
+.relay-pic-bar b { padding: 2px 8px; border-radius: 6px; background: var(--surface); border: 1px solid var(--border); color: var(--text); }
+.relay-pic-list { display: flex; flex-direction: column; gap: 2px; margin-left: 8px; padding: 4px; min-width: 120px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); }
+.relay-pic-list > span { padding: 0 8px; color: var(--text-3); line-height: 1.2; }
+.relay-pic-list > b, .relay-pic-key { padding: 3px 10px; border-radius: 6px; background: var(--ink); color: var(--ink-fg); font-weight: 650; }
+.relay-pic-code { padding: 3px 10px; border-radius: 6px; background: var(--surface); border: 1px dashed var(--border); color: var(--text); font: 650 13px/1.4 var(--mono); letter-spacing: 0.08em; }
 @media (max-width: 520px) {
   .relay-hero-icon { display: none; }
-  .relay-big { width: 100%; justify-content: center; }
+  .relay-big, .relay-second { width: 100%; justify-content: center; }
+  .relay-actions { width: 100%; }
 }
 /* « Piloter mes bots depuis Claude Code » (components/ClaudeConnectGuide.tsx). */
 .claude-guide { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); }

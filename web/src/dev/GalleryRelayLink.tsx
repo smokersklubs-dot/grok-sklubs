@@ -5,7 +5,9 @@
  *   ?dev=gallery&section=relais&os=windows            a browser on Windows: one download, three steps
  *   …&os=android                                      a phone: where to do it
  *   …&desk=unlinked|other|linked|outdated             inside the desktop app (a fake window.sklubotDesktop.relay)
- *   …&deskanswer=yes|later|unreachable                what the fake app answers to « Oui, relier cet ordinateur »
+ *   …&desk=old                                        inside an older desktop app (1.1.1: window.sklubotDesktop, no relay)
+ *   …&deskanswer=yes|later|unreachable                what the fake app answers to « Relier cet ordinateur »
+ *   …&deskrequest=1                                   the app's menu « Relier cet ordinateur… » was just clicked
  * Development only.
  */
 import { useEffect } from "react";
@@ -13,6 +15,7 @@ import { DevicesSection } from "../components/MyComputer";
 import { RelayOutcome } from "../components/RelayLink";
 import { ClaudeConnectGuide } from "../components/ClaudeConnectGuide";
 import type { DesktopRelayBridge, DesktopRelayStatus } from "../lib/desktopRelay";
+import { requestLinkHere } from "../lib/linkRequest";
 import { useStore } from "../store";
 
 const params = () => new URLSearchParams(window.location.search);
@@ -21,6 +24,11 @@ const params = () => new URLSearchParams(window.location.search);
 function installFakeDesk(): void {
   const desk = params().get("desk");
   if (!desk || (window.sklubotDesktop as unknown as { relay?: unknown })?.relay) return;
+  if (desk === "old") {
+    window.sklubotDesktop = { isDesktop: true, platform: "win32", setBadge: () => undefined, focus: () => undefined };
+    return;
+  }
+  let request = params().get("deskrequest") === "1";
   const answer = params().get("deskanswer") ?? "yes";
   let status: DesktopRelayStatus = {
     linked: desk === "linked" || desk === "other",
@@ -40,13 +48,19 @@ function installFakeDesk(): void {
       return { ok: true, code: "ABCD-EFGH" };
     },
     openPanel: () => undefined,
+    takeLinkRequest: async () => { const r = request; request = false; return r; },
+    onLinkRequest: () => undefined,
   };
   window.sklubotDesktop = { isDesktop: true, platform: "win32", setBadge: () => undefined, focus: () => undefined, relay } as unknown as Window["sklubotDesktop"];
 }
 installFakeDesk();
 
 export function GalleryRelayLink() {
-  useEffect(() => { void useStore.getState().loadRelay(); }, []);
+  useEffect(() => {
+    void useStore.getState().loadRelay();
+    // What lib/desktopRelay.ts does when the app says its menu was clicked (MainApp is not mounted in the gallery).
+    if (params().get("deskrequest") === "1") requestLinkHere();
+  }, []);
   return (
     <div style={{ display: "grid", gap: 16, maxWidth: 760 }}>
       <div className="gallery-page is-auto app-settings-pane"><DevicesSection /></div>
