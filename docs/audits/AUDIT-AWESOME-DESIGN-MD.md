@@ -24,7 +24,14 @@ Lecture rapide : le dépôt n'est **pas un logiciel**, c'est un **recueil** de 1
 
 ## 1. Licence (et la question des marques)
 
-**MIT License**, © 2026 VoltAgent (`LICENSE`). Copie autorisée avec la mention MIT. La spécification `google-labs-code/design.md` est sous **Apache-2.0** (reprise possible avec la mention et le fichier NOTICE, comme pour `fiche-de-charte`).
+**Deux licences, pas une.** Le dépôt lui-même est sous **MIT** (© 2026 VoltAgent, `LICENSE`) : README, liste, outils. Mais **une partie des fiches porte sa propre licence** : 50 des 134 `DESIGN.md` (compté le 07/12/2026 sur les 15 premières lignes de chaque fiche) ont dans leur en-tête la ligne `license: "getdesign.md License — https://getdesign.md/license"`, avec un commentaire qui demande de garder les lignes `analyzedBy`, `source` et `license`. Pour ces fiches, c'est cette licence qui compte, pas la MIT du dépôt.
+
+Ce que dit la licence getdesign.md (page lue le 07/12/2026, mise à jour indiquée au 02/12/2026) :
+- **autorisé** : usage personnel, interne, commercial et pour des clients, y compris livrer un produit fini construit avec la fiche ;
+- **interdit** : redistribuer, revendre ou sous-licencier la fiche (seule, dans une collection, un pack, une place de marché ou un jeu de données) ; la republier publiquement ou la mettre telle quelle dans un dépôt public ; s'en servir pour entraîner ou affiner un modèle ; s'en servir pour un annuaire ou un générateur de DESIGN.md concurrent ; la présenter comme une analyse originale ou comme la charte officielle de la marque ;
+- **à garder** : les lignes d'attribution dans toute copie partagée ou publiée ; marques, logos et polices ne sont pas concédés ; les droits s'arrêtent d'eux-mêmes en cas de violation.
+
+Conséquence pour Sklubot : une fiche de ce recueil **ne peut pas** être embarquée dans Sklubot, ni dans son dépôt (public ou partagé), ni dans un catalogue de thèmes proposé aux utilisateurs, ni servir de base à un générateur de DESIGN.md. La spécification du format, `google-labs-code/design.md`, est elle sous **Apache-2.0** (reprise possible avec la mention et le fichier NOTICE, comme pour `fiche-de-charte`) : c'est elle, et non les fiches, qui sert de référence.
 
 Mais la licence MIT couvre le **texte** des fiches, **pas les marques décrites** : couleurs signature, polices sous licence (la fiche Claude le dit elle-même : polices propriétaires, non publiques), logos, noms. Le dépôt en est conscient (la fiche Stripe s'appelle « Stripi-Inspired »). Pour Sklubot, la règle reste celle de `docs/audits/A-FAIRE.md:320` (« Noms, logos, marques » exclus) et de `server/skills-library/fiche-de-charte/SKILL.fr.md:18` (« Ne décris jamais l'allure d'une autre entreprise pour la copier ») : **aucune des 134 fiches n'est reprise**, ni comme thème, ni comme exemple montré à l'utilisateur. On reprend seulement **la structure du format** (sections, jetons, renvois), qui n'appartient à aucune marque. Le site getdesign.md (demandes payantes, « requêtes privées », sponsors) n'est pas utilisé.
 
@@ -54,7 +61,7 @@ Mais la licence MIT couvre le **texte** des fiches, **pas les marques décrites*
 | 18 | **Une charte par bot, par espace d'équipe ou par client** | PARTIEL | Une charte par compte (`brandkit.ts:11`) ; documents d'identité par bot, jusqu'à 8 (`server/src/botcare.ts:12-13,22`) ; `charte.md` unique par dossier d'équipe | Pas de chartes multiples nommées (SKLUBS + chaque marque cliente) ni de choix « pour ce projet, utilise la charte de tel client » | M |
 | 19 | **Importer / exporter** la charte au format DESIGN.md (pour Claude Code, Codex, Stitch, un graphiste) | MANQUANT | — | Ni import d'un `DESIGN.md` vers la charte des réglages, ni export ; la charte ne quitte pas Sklubot | S |
 | 20 | **Thèmes prêts** comme point de départ | DIFFÉRENT | 10 thèmes **sans marque** (`themes-sans-marque/SKILL.fr.md:14-25`, charte d'abord `:29`) ; Atelier Zero (`docs/ARTEFACTS.md:15`) | La source part de marques réelles ; Sklubot reste sans marque, c'est voulu | — |
-| 21 | **Recueil de 134 chartes de marques connues** à copier | NON REPRIS | Exclu : `A-FAIRE.md:320`, `fiche-de-charte/SKILL.fr.md:18` | — | — |
+| 21 | **Recueil de 134 chartes de marques connues** à copier | NON REPRIS | Exclu : `A-FAIRE.md:320`, `fiche-de-charte/SKILL.fr.md:18` ; 50 fiches sous licence getdesign.md qui interdit de les redistribuer ou de les mettre dans un dépôt public (§ 1) | — | — |
 | 22 | Service getdesign.md (demander une fiche, requête privée, kit de site payant) | NON REPRIS | — | Service tiers et commercial ; enverrait le site à un tiers | — |
 | 23 | Règle **« jamais de code couleur en dur, seulement des jetons »** | FAIT | `docs/DESIGN.md:16` ; `themes-sans-marque/SKILL.fr.md:36` | — | — |
 

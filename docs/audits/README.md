@@ -47,7 +47,7 @@ Chaque dépôt donné par le propriétaire a été audité en entier : une ligne
 | yetone/magpie | MIT (abonnements grand public non repris : conditions d'utilisation) | [AUDIT-MAGPIE.md](AUDIT-MAGPIE.md) |
 | andrewyng/openworker | MIT | [AUDIT-OPENWORKER.md](AUDIT-OPENWORKER.md) (07/12/2026) |
 | DuskBotAI/duskbot (+ dusk.bot/docs, guide « Free Grok Bot ») | PolyForm non commerciale (salle blanche) | fiche [../cleanroom/12-dusk-bot.md](../cleanroom/12-dusk-bot.md) (07/12/2026, 89 points) |
-| VoltAgent/awesome-design-md | MIT (fiches de marques tierces non reprises) | [AUDIT-AWESOME-DESIGN-MD.md](AUDIT-AWESOME-DESIGN-MD.md) (07/12/2026) |
+| VoltAgent/awesome-design-md | MIT pour le dépôt ; 50 fiches sous licence getdesign.md (pas de redistribution) ; aucune fiche reprise | [AUDIT-AWESOME-DESIGN-MD.md](AUDIT-AWESOME-DESIGN-MD.md) (07/12/2026) |
 | kajisho5/ffmpeg-skill | MIT (FFmpeg : licence de la compilation à vérifier) | [AUDIT-FFMPEG-SKILL.md](AUDIT-FFMPEG-SKILL.md) (07/12/2026) |
 
 Ajouté ensuite au catalogue : Scribiz (connecteur, https://scribiz.com/mcp). Étudié sans intégration : le « Code Mode » de Claude Code (expérimental, terminal seulement).
