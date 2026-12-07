@@ -128,11 +128,11 @@ export function AnnouncementBell({ row }: { row?: boolean }) {
     <span className="ann-bell" ref={wrap}>
       {row ? (
         <button type="button" className="nav-row" onClick={toggle} aria-expanded={open} aria-controls={pid} aria-label={label} title={t("ann.bell")}>
-          <span className="nav-row-icon"><Icon name="bell" size={19} />{unread > 0 && <span className="dot dot-attention" />}</span>
+          <span className="nav-row-icon"><Icon name="send" size={19} />{unread > 0 && <span className="dot dot-attention" />}</span>
         </button>
       ) : (
         <button type="button" className={`icon-btn ann-bell-trigger ${open ? "is-active" : ""}`} onClick={toggle} aria-expanded={open} aria-controls={pid} aria-label={label} title={t("ann.bell")}>
-          <Icon name="bell" size={18} />
+          <Icon name="send" size={18} />
           {unread > 0 && <span className="count-badge is-attention ann-bell-count" aria-hidden="true">{unread > 9 ? "9+" : unread}</span>}
         </button>
       )}

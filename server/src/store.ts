@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks"; import { oneLine } from "./displayname.js"; import { isLocale } from "./clientshared/locales.js";
+import { ownWordsOf } from "./clientshared/newworkwords.js"; import { plainPreview } from "./clientshared/plaintext.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { q } from "./db.js"; import { isAssumed } from "./policyassume.js"; import { pagesBase } from "./pagesorigin.js";
 import { pauses } from "./pauses.js"; import { UNNAMED_BOT_AUTONOMY } from "./botdefaults.js";
@@ -45,7 +46,7 @@ export const users = {
 export interface BotRecord extends Bot { userId: string; hidden: boolean; parentId: string | null; nextSeq: number; rev: number; updatedAt: number; telegramTokenEnc: string | null; telegramChatId: string | null; telegramCode: string | null; telegramOffset: number }
 
 function previewOf(body: RowBody, locale: Locale): string {
-  if (body.kind === "message") return body.text || (body.attachments?.length ? `📎 ${body.attachments.map((a) => a.name).join(", ")}` : "");
+  if (body.kind === "message") return plainPreview(body.role === "user" ? ownWordsOf(body.text) : body.text) || (body.attachments?.length ? `📎 ${body.attachments.map((a) => a.name).join(", ")}` : "");
   if (body.kind === "event") return body.text;
   if (body.kind === "card") {
     const c = body.card;

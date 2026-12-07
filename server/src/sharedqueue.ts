@@ -52,6 +52,6 @@ export class QueueNotice {
     try { rows.rewrite(this.bot, this.generation, this.seq, { kind: "notice", tone, text }); } catch { /* gone */ }
   }
   got(t = Date.now()) { this.close(tr(this.locale, "I waited {time} for the shared computer; it is my turn now, I am going on.", { time: waitText(t - this.startedAt, this.locale) }), "info"); }
-  gaveUp(t = Date.now()) { this.close(tr(this.locale, "The shared computer was still in use after {time}: I stopped waiting. Ask me again in a moment, or add a shared computer (Settings → Computers).", { time: waitText(t - this.startedAt, this.locale) }), "warn"); }
+  gaveUp(t = Date.now()) { this.close(tr(this.locale, "The shared computer was still in use after {time}: I stopped waiting. Ask me again in a moment, or add a shared computer (Settings → Bot desktops).", { time: waitText(t - this.startedAt, this.locale) }), "warn"); }
   get announced() { return this.seq !== null; }
 }

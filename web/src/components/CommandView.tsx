@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { askConfirm } from "./AskDialog";
 import { api, errText } from "../api";
 import { intlLocale, tn, useT, type Key } from "../i18n";
 import { useStore } from "../store";
@@ -267,7 +268,7 @@ function BotCard({ card: c, view, now, onIncidents }: { card: CommandCard; view:
   const running = c.live.running || c.missions > 0;
   const act = async (fn: () => Promise<unknown>) => { setBusy(true); try { await fn(); } catch (e) { showToast(errText(e)); } finally { setBusy(false); } };
   const stop = () => act(async () => {
-    if (!window.confirm(t("command.confirmStop", { name: c.name }))) return;
+    if (!(await askConfirm(t("command.confirmStop", { name: c.name }), { danger: true }))) return;
     await api("POST", `/bots/${c.botId}/stop`);
     showToast(t("command.stopped", { name: c.name }));
   });

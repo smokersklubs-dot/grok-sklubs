@@ -51,7 +51,7 @@ export interface Target { id: string; name: string; label: string; kind: DeviceK
 /** The device a call is about: the one named, else the bot's own choice (computershare.ts), else the only one connected. */
 export function pick(userId: string, wanted: unknown, botId?: string): { target?: Target; error?: string } {
   const all = devices.list(userId);
-  if (!all.length) return { error: "The user has no computer or phone linked to Sklubot. They can link one in Settings → Computers (with the Sklubot Relais app, or the Sklubot Android app for a phone)." };
+  if (!all.length) return { error: "The user has no computer or phone linked to Sklubot. They can link one in Settings → My linked devices (with the Sklubot Relais app, or the Sklubot Android app for a phone)." };
   const w = typeof wanted === "string" ? wanted.trim().toLowerCase() : "";
   let row = w ? all.find((d) => d.id.toLowerCase() === w) ?? all.find((d) => d.name.toLowerCase() === w) ?? all.find((d) => d.name.toLowerCase().startsWith(w)) : undefined;
   if (w && !row) return { error: `No linked computer is called "${clip(String(wanted), 60)}". Linked: ${all.map((d) => d.name).join(", ")}.` };
@@ -645,7 +645,7 @@ export const myComputerTools: BuiltinTool[] = guardVault([ // L41 (vaultaccess.t
     activity: "computer", label: "Checking your computers",
     run: async (_a, c) => {
       const list = listDevices(c.user.id);
-      if (!list.length) return { content: "The user has no computer or phone linked. They can link one in Settings → Computers, with the Sklubot Relais app (computer) or the Sklubot Android app (phone).", summary: tr(c.user.locale, "none linked") };
+      if (!list.length) return { content: "The user has no computer or phone linked. They can link one in Settings → My linked devices, with the Sklubot Relais app (computer) or the Sklubot Android app (phone).", summary: tr(c.user.locale, "none linked") };
       const lines = list.map((d) => `- ${d.name} (${d.kind === "phone" ? "phone, " : ""}${d.platform || "?"}): ${d.status}${d.locked ? ", locked by the user (Stop)" : ""}${d.session ? `, controlled by ${d.session.botId === c.bot.id ? "you" : d.session.botName}` : ""}${d.screen ? `, screen ${d.screen.width}×${d.screen.height}` : ""}`);
       return { content: `The user's devices:\n${lines.join("\n")}\nUse my_screen to look at one: that asks the user for control (on the device and here). On a phone there are no commands.`, summary: `${list.length}` };
     },

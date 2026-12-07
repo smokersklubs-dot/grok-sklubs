@@ -362,7 +362,7 @@ export function confirmPairing(user: UserRecord, typed: string): RelayDevice | n
   const label = deviceLabel(found.info.name, found.info.platform);
   const linked = found.info.kind === "phone" ? "Phone linked" : "Computer linked";
   audit(user.id, "computer", `${tr(user.locale, linked)}: ${label}`);
-  pushLater(user.id, { kind: "computer", title: tr(user.locale, linked), body: tr(user.locale, "{device} is now linked to your Sklubot. Remove it in Settings → Computers if it wasn't you.", { device: label }), tag: `relay-${id}` });
+  pushLater(user.id, { kind: "computer", title: tr(user.locale, linked), body: tr(user.locale, "{device} is now linked to your Sklubot. Remove it in Settings → My linked devices if it wasn't you.", { device: label }), tag: `relay-${id}` });
   announce(user.id);
   return listDevices(user.id).find((d) => d.id === id) ?? null;
 }

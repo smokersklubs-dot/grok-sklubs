@@ -1,4 +1,4 @@
-import type { Locale } from "./shared.js"; import { localizeVars, pickLocale } from "./lang/index.js"; import { SECURITY_FR } from "./securityi18n.js"; import { COMFORT_FR } from "./comforti18n.js"; import { BEHAVIOUR_FR } from "./behaviouri18n.js"; import { TURN_FR } from "./turni18n.js"; import { COMFORT7_FR } from "./comfort7i18n.js"; import { WAVE7_FR } from "./wave7i18n.js"; import { LOOPPLUS_FR } from "./loopplusi18n.js"; import { MEDIA_FR } from "./mediai18n.js"; import { BOTCARE_FR } from "./botcarei18n.js"; import { FINISH_FR } from "./finishi18n.js"; import { MODELVOICE_FR } from "./modelvoicei18n.js"; import { COMPUTERSHARE_FR } from "./computersharei18n.js"; import { ANDROIDUSB_FR } from "./androidusbi18n.js"; import { PACE_FR } from "./pacei18n.js"; import { MEETINGBOT_FR } from "./meetingbot/i18n.js"; import { INLINE_FR } from "./inlinei18n.js"; import { CHANNELS_FR } from "./channelsi18n.js"; import { CHATUI_FR } from "./chatuii18n.js"; import { MEMRESEARCH_FR } from "./memresearchi18n.js"; import { DESKTOP_FR } from "./desktopi18n.js"; import { PAGESAFETY_FR } from "./pagesi18n.js"; import { LOADFIX_FR } from "./loadfixi18n.js";
+import type { Locale } from "./shared.js"; import { localize, localizeVars, pickLocale } from "./lang/index.js"; import { SECURITY_FR } from "./securityi18n.js"; import { COMFORT_FR } from "./comforti18n.js"; import { BEHAVIOUR_FR } from "./behaviouri18n.js"; import { TURN_FR } from "./turni18n.js"; import { COMFORT7_FR } from "./comfort7i18n.js"; import { WAVE7_FR } from "./wave7i18n.js"; import { LOOPPLUS_FR } from "./loopplusi18n.js"; import { MEDIA_FR } from "./mediai18n.js"; import { BOTCARE_FR } from "./botcarei18n.js"; import { FINISH_FR } from "./finishi18n.js"; import { MODELVOICE_FR } from "./modelvoicei18n.js"; import { COMPUTERSHARE_FR } from "./computersharei18n.js"; import { ANDROIDUSB_FR } from "./androidusbi18n.js"; import { PACE_FR } from "./pacei18n.js"; import { MEETINGBOT_FR } from "./meetingbot/i18n.js"; import { INLINE_FR } from "./inlinei18n.js"; import { CHANNELS_FR } from "./channelsi18n.js"; import { CHATUI_FR } from "./chatuii18n.js"; import { MEMRESEARCH_FR } from "./memresearchi18n.js"; import { DESKTOP_FR } from "./desktopi18n.js"; import { PAGESAFETY_FR } from "./pagesi18n.js"; import { LOADFIX_FR } from "./loadfixi18n.js"; import { ERRORS_FR } from "./errorsi18n.js";
 
 /**
  * Texts the server itself writes into a chat (notices, event lines, step labels, approval titles).
@@ -439,7 +439,7 @@ const FR: Record<string, string> = {
   "Voice call with {bot} started": "Appel vocal avec {bot} commencé", "Voice call ended · {duration}": "Appel vocal terminé · {duration}",
   "Searching conversations": "Cherche dans les conversations", "Reading a skill": "Lit une compétence", "Learning a skill": "Apprend une compétence", "Searching the web": "Cherche sur le web", "Publishing a page": "Publie une page",
   "Something went wrong: {detail}": "Un problème est survenu : {detail}",
-  "This month's budget is used up, so I'm paused. Raise or clear the budget in Settings → Usage to continue.": "Le budget du mois est épuisé, je suis donc en pause. Augmente ou retire le budget dans Réglages → Usage pour continuer.",
+  "This month's budget is used up, so I'm paused. Raise or clear the budget in Settings → Usage to continue.": "Le budget du mois est épuisé, je suis donc en pause. Augmente ou retire le budget dans Réglages → Consommation pour continuer.",
   "The reply was cut off because it got too long. Ask me to continue.": "La réponse a été coupée car elle devenait trop longue. Demande-moi de continuer.",
   "I stopped after {n} steps to avoid running away with this. Tell me to continue if it is worth it.": "Je me suis arrêté après {n} étapes pour ne pas m'emballer. Dis-moi de continuer si ça en vaut la peine.",
   "The model declined this request.": "Le modèle a refusé cette demande.",
@@ -534,7 +534,7 @@ const FR: Record<string, string> = {
   "{bot} was refused on {device}: the app on screen is blocked there.": "{bot} a été refusé sur {device} : l'appli à l'écran y est bloquée.",
   "{bot} is waiting: {device} is locked.": "{bot} attend : {device} est verrouillé.",
   "{device} needs the Sklubot accessibility service (Android settings → Accessibility).": "{device} a besoin du service d'accessibilité Sklubot (réglages Android → Accessibilité).", "Computer removed": "Ordinateur retiré", "Wrong or expired pairing code": "Code d'appairage faux ou expiré",
-  "{device} is now linked to your Sklubot. Remove it in Settings → Computers if it wasn't you.": "{device} est maintenant relié à ton Sklubot. Retire-le dans Réglages → Ordinateurs si ce n'est pas toi.",
+  "{device} is now linked to your Sklubot. Remove it in Settings → My linked devices if it wasn't you.": "{device} est maintenant relié à ton Sklubot. Retire-le dans Réglages → Mes appareils reliés si ce n'est pas toi.",
   "{bot} asks to run a command: answer on that computer.": "{bot} demande à exécuter une commande : réponds sur cet ordinateur.",
   "{bot} asks to control this computer: answer on that computer.": "{bot} demande à piloter cet ordinateur : réponds sur cet ordinateur.",
   "The command was refused on {device}.": "La commande a été refusée sur {device}.",
@@ -630,7 +630,7 @@ const FR: Record<string, string> = {
   "Only the owner of this server can run the desk test.": "Seule la personne qui gère ce serveur peut lancer le banc d'essai.",
   "Too many requests. Wait a minute and try again.": "Trop de demandes. Attends une minute et réessaie.",
   "This shared computer is being used by another bot right now. Try again when it has finished.": "Un autre bot se sert de cet ordinateur partagé en ce moment. Réessaie quand il aura fini.",
-  "This bot uses a shared computer. To start it afresh, reset the shared computer in Settings → Computers (it affects every bot that uses it).": "Ce bot utilise un ordinateur partagé. Pour repartir de zéro, efface l'ordinateur partagé dans Réglages → Ordinateur (cela touche tous les bots qui s'en servent).",
+  "This bot uses a shared computer. To start it afresh, reset the shared computer in Settings → Bot desktops (it affects every bot that uses it).": "Ce bot utilise un ordinateur partagé. Pour repartir de zéro, efface l'ordinateur partagé dans Réglages → Ordinateur (cela touche tous les bots qui s'en servent).",
   "Shared computers need the bots' Linux computers (Docker and the desktop image) on this server.": "Les ordinateurs partagés ont besoin des ordinateurs Linux des bots (Docker et l'image du bureau) sur ce serveur.",
   "An account can have at most {n} shared computers.": "Un compte peut avoir au plus {n} ordinateurs partagés.",
   "Keep at least one shared computer. Set your bots to their own computer first if you want none.": "Garde au moins un ordinateur partagé. Remets d'abord tes bots sur leur propre ordinateur si tu n'en veux aucun.",
@@ -736,9 +736,14 @@ const FR: Record<string, string> = {
   "The logo must be a file of the library, such as brand/logo.svg.": "Le logo doit être un fichier de la bibliothèque, par exemple brand/logo.svg.",
 };
 
-Object.assign(FR, { ...INLINE_FR, ...FR }, BEHAVIOUR_FR, SECURITY_FR, COMFORT_FR, TURN_FR, COMFORT7_FR, WAVE7_FR, LOOPPLUS_FR, MEDIA_FR, FINISH_FR, BOTCARE_FR, MODELVOICE_FR, COMPUTERSHARE_FR, PACE_FR, MEETINGBOT_FR, ANDROIDUSB_FR, CHANNELS_FR, CHATUI_FR, DESKTOP_FR, MEMRESEARCH_FR, PAGESAFETY_FR, LOADFIX_FR); // Lot 1 security texts (securityi18n.ts); comfort batch (comforti18n.ts); turn control (turni18n.ts)
+Object.assign(FR, { ...INLINE_FR, ...FR }, BEHAVIOUR_FR, SECURITY_FR, COMFORT_FR, TURN_FR, COMFORT7_FR, WAVE7_FR, LOOPPLUS_FR, MEDIA_FR, FINISH_FR, BOTCARE_FR, MODELVOICE_FR, COMPUTERSHARE_FR, PACE_FR, MEETINGBOT_FR, ANDROIDUSB_FR, CHANNELS_FR, CHATUI_FR, DESKTOP_FR, MEMRESEARCH_FR, PAGESAFETY_FR, LOADFIX_FR, ERRORS_FR); // Lot 1 security texts (securityi18n.ts); comfort batch (comforti18n.ts); turn control (turni18n.ts)
 export function tr(locale: Locale | string | undefined | null, english: string, vars: Record<string, string | number> = {}): string {
   return localizeVars(locale, english, FR, vars); // other languages: lang/<code>.ts (docs/LANGUES.md)
+}
+
+/** A whole text in the reader's language, placeholders and braces left as they are (an API error: routes.ts onError). */
+export function trPlain(locale: Locale | string | undefined | null, english: string): string {
+  return localize(locale, english, FR);
 }
 
 export { pickLocale };

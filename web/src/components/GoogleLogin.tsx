@@ -162,6 +162,7 @@ export function GoogleLoginSettings() {
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
+    if (useStore.getState().serverOwner === false) return; // prod audit P14: owner-only
     api<GoogleSettingsView>("GET", "/settings/google-login").then((v) => { setView(v); setClientId(v.clientId); }, () => setView(null));
   }, []);
   if (!view) return null;

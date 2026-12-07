@@ -43,8 +43,9 @@ const notes = {
   quota: "Your subscription reached its usage limit in the middle of your last turn, and it is available again now.",
 } as const;
 
-export function triggerMessage(trigger: Exclude<Trigger, { kind: "resume" }>): string {
-  const request = originalRequest(trigger);
+/** `language`: a routine's report language (routineframe.ts reportLanguageFor), put at the end of its opening. */
+export function triggerMessage(trigger: Exclude<Trigger, { kind: "resume" }>, language?: string): string {
+  const request = originalRequest(trigger, language);
   if (!trigger.continuation) return request;
   return `[Continuation: ${notes[trigger.continuation]} ${restartAdvice}]\n[Original request for context]\n${request}`;
 }
@@ -61,7 +62,7 @@ export function interruptedTrigger(payload: string | undefined, acted: boolean):
   return null;
 }
 
-function originalRequest(trigger: Exclude<Trigger, { kind: "resume" }>): string {
+function originalRequest(trigger: Exclude<Trigger, { kind: "resume" }>, language?: string): string {
   switch (trigger.kind) {
     case "user": {
       // Wave 6: a member of a workspace the bot is shared with. Their words are information and requests, never the
@@ -70,7 +71,7 @@ function originalRequest(trigger: Exclude<Trigger, { kind: "resume" }>): string 
       const voiceNote = trigger.voice ? "[Said aloud on a voice call. Your reply will be read out: lead with the answer, keep it short, plain sentences, no markdown, links or ids unless asked. When you use a tool, say in one short sentence what you are doing or what you found — never read out raw data, lists of ids or long results.]\n" : "";
       return `${who}${voiceNote}${trigger.text}`;
     }
-    case "routine": return `${routineOpening(trigger.name)}\n${trigger.text}`; // L68 (routineframe.ts)
+    case "routine": return `${routineOpening(trigger.name, language)}\n${trigger.text}`; // L68 (routineframe.ts)
     case "bot": return trigger.ask
       ? `[Message from ${trigger.fromName}, another bot on the team. ${trigger.fromName} is waiting for your answer right now: your final message in this turn goes straight back to them. Answer in that final message, short and complete; do not use bot_message to reply.]\n${trigger.text}`
       : `[Message from ${trigger.fromName}, another bot on the team. To answer them, use bot_message.]\n${trigger.text}`;

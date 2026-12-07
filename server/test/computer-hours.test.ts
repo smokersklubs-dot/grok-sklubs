@@ -49,7 +49,7 @@ test("L95: past the cap — wake refused with the way forward, idle computers pu
   await ch.tickComputerHours(now + 32 * 60_000, [machine(bot.id, lea.id, 0), machine("idle2", lea.id, 0)], async (k) => { slept.push(k); });
   assert.deepEqual(slept, [bot.id, "idle2"], "idle ones go to sleep");
   const err = ch.wakeRefusal(lea.id, "fr");
-  assert.match(err?.message ?? "", /^Les heures d'ordinateur du mois sont épuisées \(\d+(\.\d)? h sur 0\.5 h\)\. Relève le plafond \(Réglages → Usage → Heures d'ordinateur\)/);
+  assert.match(err?.message ?? "", /^Les heures d'ordinateur du mois sont épuisées \(\d+(\.\d)? h sur 0\.5 h\)\. Relève le plafond \(Réglages → Consommation → Heures d'ordinateur\)/);
   assert.match(ch.wakeRefusal(lea.id, "en")?.message ?? "", /Raise the cap \(Settings → Usage → Computer hours\) or wait for the 1st of next month/);
   assert.equal(ch.hoursView(lea.id).reached, true);
   await ch.tickComputerHours(now + 33 * 60_000, [machine(bot.id, lea.id, 1)], async () => undefined);

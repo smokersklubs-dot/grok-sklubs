@@ -83,7 +83,9 @@ if (builtIndex) {
   app.use("/media/*", async (c, next) => { await next(); if (c.req.path.endsWith(".vtt") && c.res.ok) c.header("content-type", "text/vtt; charset=utf-8"); });
   app.use("*", htmlNoTransform());
   app.use("*", serveStatic({ root: path.relative(process.cwd(), config.webDist) || "." }));
-  app.get("*", (c) => c.html(index));
+  // Audit 14: an address the app does not have is answered with the app (it shows « page introuvable », web/src/components/
+  // NotFound.tsx) and the 404 status, so links checkers and search engines see it too.
+  app.get("*", (c) => c.html(index, ["", "/index.html", "/telecharger"].includes(c.req.path.replace(/\/+$/, "")) ? 200 : 404));
 }
 
 setLookSource((key) => {

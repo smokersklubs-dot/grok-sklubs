@@ -8,7 +8,7 @@ import "./ComputerShare.css";
 
 /**
  * « Un ordinateur pour tous mes bots » (server computershare.ts):
- *  - Settings → Computers: the account's « pour tous mes bots » answer on a control card, shown while it holds, with
+ *  - Settings → My linked devices: the account's « pour tous mes bots » answer on a control card, shown while it holds, with
  *    « Retirer » (each bot is asked again; commands are always asked as before);
  *  - bot settings: « Ordinateur de ce bot », only when the account has two linked devices or more.
  */

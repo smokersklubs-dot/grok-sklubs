@@ -1,3 +1,4 @@
+import { plainPreview } from "./clientshared/plaintext.js";
 import { q } from "./db.js";
 import { clip, now } from "./store.js";
 
@@ -42,7 +43,7 @@ export function logNotification(userId: string, m: { kind: string; title: string
 export function bell(userId: string, limit = 50): { items: BellItem[]; unread: number } {
   const items = q.all<{ id: number; kind: string; title: string; body: string; bot_id: string | null; sent: number; reason: string; at: number; read_at: number | null }>(
     "SELECT * FROM notify_log WHERE user_id = ? ORDER BY id DESC LIMIT ?", userId, Math.min(KEEP, Math.max(1, limit)),
-  ).map((r) => ({ id: r.id, kind: r.kind, title: r.title, body: r.body, botId: r.bot_id, sent: !!r.sent, reason: r.reason as HeldReason, at: r.at, read: r.read_at !== null }));
+  ).map((r) => ({ id: r.id, kind: r.kind, title: r.title, body: plainPreview(r.body), botId: r.bot_id, sent: !!r.sent, reason: r.reason as HeldReason, at: r.at, read: r.read_at !== null }));
   const unread = q.get<{ n: number }>("SELECT COUNT(*) AS n FROM notify_log WHERE user_id = ? AND read_at IS NULL", userId)!.n;
   return { items, unread };
 }
