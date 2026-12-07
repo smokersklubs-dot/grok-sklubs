@@ -4,7 +4,9 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {LivingEngine,STATES,rms} from './engine.mjs';
 import {DEFAULT_PROFILE,MAX_PROFILE_BYTES,ProfileHistory,parseProfile,serializeProfile} from './profiles.mjs';
 import {SHAPES,SHAPE_LABELS,setSurface} from './shape-engine.mjs';
-import {MATERIALS,materialSettings} from './material-engine.mjs';
+import {MATERIALS} from './material-engine.mjs';
+import {COLLECTION,collectionProfile} from './collection.mjs';
+import {createMicroTexture,applyStudioMaterial,addStudioLights,createEyeAnchor} from './studio-look.mjs';
 import {EYE_LABELS,eyePose} from './eye-engine.mjs';
 import {ACCESSORIES,ACCESSORY_LABELS,makeAccessory,disposeAccessory} from './accessory-engine.mjs';
 import './style.css';
@@ -22,7 +24,7 @@ function state(s){engine.setState(s);$('state').value=s;dirty=true;}
 $('state').onchange=()=>state($('state').value);
 $('personality').onchange=()=>engine.setPersonality($('personality').value);
 $('touch').onclick=()=>engine.impulse();
-let renderer,scene,camera,controls,body,group,eyes,geometry,mat,observer,frameId=0,environment,visibilityObserver,shadowTexture,eyeMat,accessoryGroup,accessoryKind='none';
+let renderer,scene,camera,controls,body,group,eyes,geometry,mat,observer,frameId=0,environment,visibilityObserver,shadowTexture,microTexture,eyeMat,accessoryGroup,accessoryKind='none';
 let dirty=true,visible=true;
 const compact=matchMedia('(max-width: 800px)').matches;
 const invalidate=()=>{dirty=true;};
@@ -45,6 +47,10 @@ const textFields=['shape','material','color','personality','eyeStyle','eyeColor'
 const numberFields=['stiffness','damping','lobes','softness','width','height','depth','eyeSize','eyeSpacing'];
 const readProfile=()=>({schemaVersion:2,...Object.fromEntries(textFields.map(k=>[k,$(k).value])),...Object.fromEntries(numberFields.map(k=>[k,+$(k).value])),energy:+$('energy').value/100,reducedMotion:$('reduced').checked});
 const history=new ProfileHistory(readProfile());
+for(const entry of COLLECTION)$('collection').add(new Option(entry.name,entry.id));
+$('apply-collection').disabled=true;
+$('collection').onchange=()=>{$('apply-collection').disabled=!$('collection').value;};
+$('apply-collection').onclick=()=>{const id=$('collection').value;if(!id)return;commitProfile({...collectionProfile(id),reducedMotion:$('reduced').checked});profileStatus('Personnage appliqué : '+COLLECTION.find(x=>x.id===id).name);};
 function profileStatus(message){$('profile-status').textContent=message;}
 function refreshHistory(){$('undo').disabled=!history.canUndo;$('redo').disabled=!history.canRedo;}
 function applyProfile(p){
@@ -65,11 +71,10 @@ $('load-local').onclick=()=>{try{const data=localStorage.getItem(STORAGE_KEY);if
 $('save').onclick=()=>{try{const href=URL.createObjectURL(new Blob([serializeProfile(readProfile())],{type:'application/json'}));const a=document.createElement('a');a.href=href;a.download='sklubot-character-profile.json';a.click();setTimeout(()=>URL.revokeObjectURL(href),1000);}catch(e){profileStatus('Export impossible : '+e.message);}};
 refreshHistory();
 const sample=new Float32Array(1024);
-const base=new THREE.Vector3(),p=new THREE.Vector3(),eyeDirection=new THREE.Vector3(),front=new THREE.Vector3(0,0,1);
+const base=new THREE.Vector3(),p=new THREE.Vector3(),eyeDirection=new THREE.Vector3(),anchorEye=createEyeAnchor();
 function surface(dir,t,wave,shape,profile){return setSurface(p,dir,t,wave,shape,profile);}
 function material(){
- mat.color.set($('color').value);Object.assign(mat,materialSettings($('material').value,compact));
- mat.sheenColor.copy(mat.color);mat.emissive.copy(mat.color);mat.needsUpdate=true;invalidate();
+ applyStudioMaterial(mat,$('material').value,$('color').value,microTexture,compact);invalidate();
 }
 function updateAccessory(profile,f){
  const kind=profile.accessory;
@@ -102,9 +107,7 @@ function start(){
  scene=new THREE.Scene();scene.background=new THREE.Color('#252735');camera=new THREE.PerspectiveCamera(36,1,.1,80);camera.position.set(0,1.25,5.5);
  controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1.0,0);controls.enableDamping=true;controls.enablePan=false;controls.minDistance=3;controls.maxDistance=9;controls.maxPolarAngle=Math.PI*.62;controls.update();controls.saveState();controls.addEventListener('change',invalidate);$('reset').onclick=()=>{controls.reset();invalidate();};
  const pmrem=new THREE.PMREMGenerator(renderer),room=new RoomEnvironment();environment=pmrem.fromScene(room,.05);scene.environment=environment.texture;scene.environmentIntensity=.65;room.dispose();pmrem.dispose();
- scene.add(new THREE.HemisphereLight('#f0edff','#55516b',.85));
- const key=new THREE.DirectionalLight('#fff4e8',2.3);key.position.set(-3,6,4);scene.add(key);
- const rim=new THREE.DirectionalLight('#abbcff',1.3);rim.position.set(3,3,-4);scene.add(rim);
+ addStudioLights(scene);microTexture=createMicroTexture();
  // Seamless dark studio floor and generated soft contact shadow, no external textures.
  const floor=new THREE.Mesh(new THREE.PlaneGeometry(100,100),new THREE.MeshBasicMaterial({color:'#252735',toneMapped:false}));floor.rotation.x=-Math.PI/2;scene.add(floor);
  const n=64,rgba=new Uint8Array(n*n*4);for(let y=0;y<n;y++)for(let x=0;x<n;x++){const i=(y*n+x)*4,d=Math.hypot((x+.5-n/2)/(n/2),(y+.5-n/2)/(n/2));rgba[i+3]=Math.round(135*Math.pow(Math.max(0,1-d*d),2.6));}
@@ -114,7 +117,7 @@ function start(){
  geometry=new THREE.SphereGeometry(1,compact?40:64,compact?28:40);const positions=geometry.attributes.position;const original=Float32Array.from(positions.array);
  mat=new THREE.MeshPhysicalMaterial();body=new THREE.Mesh(geometry,mat);body.castShadow=true;body.receiveShadow=true;group.add(body);material();
  $('color').oninput=material;$('material').onchange=material;
- eyeMat=new THREE.MeshPhysicalMaterial({color:'#090a0d',roughness:.19,metalness:0,clearcoat:1});
+ eyeMat=new THREE.MeshPhysicalMaterial({color:'#090a0d',roughness:.24,metalness:0,clearcoat:.65,clearcoatRoughness:.16});
  const eyeGeo=new THREE.SphereGeometry(1,compact?20:32,compact?16:24);eyes=[-1,1].map(side=>{const eye=new THREE.Mesh(eyeGeo,eyeMat);group.add(eye);return {eye,side};});
  let down=null;
  renderer.domElement.addEventListener('pointermove',e=>{const b=renderer.domElement.getBoundingClientRect();engine.setGaze((e.clientX-b.left)/b.width*2-1,-((e.clientY-b.top)/b.height*2-1));});
@@ -140,7 +143,7 @@ function start(){
   if(f.wave!==0||previousWave!==0||shapeKey!==previousShape){for(let i=0;i<positions.count;i++){base.fromArray(original,i*3);surface(base,f.time,f.wave,shape,profile);positions.setXYZ(i,p.x,p.y,p.z);}positions.needsUpdate=true;geometry.computeVertexNormals();geometry.computeBoundingSphere();previousShape=shapeKey;previousWave=f.wave;}
   group.scale.set(...f.scale);group.rotation.z=-f.tilt;group.position.y=1.17*f.scale[1]*profile.height;
   eyeMat.color.set(profile.eyeColor);
-  for(const {eye,side} of eyes){const pose=eyePose(side,f,profile);eyeDirection.set(...pose.direction);surface(eyeDirection,f.time,f.wave,shape,profile);eye.position.copy(p).addScaledVector(eyeDirection,.04*profile.eyeSize);eye.quaternion.setFromUnitVectors(front,eyeDirection);eye.scale.set(...pose.scale);}
+  for(const {eye,side} of eyes)anchorEye(eye,eyePose(side,f,profile),f.time,f.wave,shape,profile);
   updateAccessory(profile,f);
   renderer.render(scene,camera);
   viewport.dataset.renderedShape=shape;viewport.dataset.renderedMaterial=profile.material;viewport.dataset.renderedAccessory=accessoryKind;viewport.dataset.renderedEyes=profile.eyeStyle;
@@ -149,4 +152,4 @@ function start(){
  frameId=requestAnimationFrame(frame);
 }
 try{start();}catch(e){report('Rendu 3D indisponible : '+(e instanceof Error?e.message:String(e)));}
-window.addEventListener('pagehide',e=>{stopAudio();if(e.persisted)return;stopped=true;cancelAnimationFrame(frameId);mq.removeEventListener('change',motionChanged);observer?.disconnect();visibilityObserver?.disconnect();document.removeEventListener('visibilitychange',invalidate);for(const type of ['input','change','click'])document.removeEventListener(type,invalidate);controls?.dispose();const materials=new Set(),geometries=new Set();scene?.traverse(o=>{if(o.isMesh){geometries.add(o.geometry);materials.add(o.material);}});for(const g of geometries)g.dispose();for(const m of materials)m.dispose();environment?.dispose();shadowTexture?.dispose();renderer?.dispose();if(url)URL.revokeObjectURL(url);if(ctx&&ctx.state!=='closed')void ctx.close();},{once:false});
+window.addEventListener('pagehide',e=>{stopAudio();if(e.persisted)return;stopped=true;cancelAnimationFrame(frameId);mq.removeEventListener('change',motionChanged);observer?.disconnect();visibilityObserver?.disconnect();document.removeEventListener('visibilitychange',invalidate);for(const type of ['input','change','click'])document.removeEventListener(type,invalidate);controls?.dispose();const materials=new Set(),geometries=new Set();scene?.traverse(o=>{if(o.isMesh){geometries.add(o.geometry);materials.add(o.material);}});for(const g of geometries)g.dispose();for(const m of materials)m.dispose();environment?.dispose();shadowTexture?.dispose();microTexture?.dispose();renderer?.dispose();if(url)URL.revokeObjectURL(url);if(ctx&&ctx.state!=='closed')void ctx.close();},{once:false});
