@@ -27,3 +27,15 @@ Les fichiers compose montent le volume `sklubot_crm` en lecture seule sur `/run/
 1. Écrire `access.json` dans ce volume : un objet JSON dont les clés sont les variables `SKLUBOT_CRM_*` (`SKLUBOT_CRM_ORIGIN`, `SKLUBOT_CRM_OWNER_ID`, `SKLUBOT_CRM_OWNER_TOKEN`, puis les trois variables `SKLUBOT_CRM_CHARLEY_*` et `SKLUBOT_CRM_DEVICE_SECRET` au besoin). Le fichier doit être lisible par l’utilisateur du conteneur et par lui seul.
 2. Redéployer. Le service lit `/run/sklubot-crm/access.json` par défaut ; `SKLUBOT_CRM_CONFIG_FILE` permet de choisir un autre chemin.
 3. Contrôler avec la session propriétaire : `/api/crm/approvals` renvoie la page des demandes. Une réponse `404 crm_unavailable` indique que le fichier est absent, illisible ou incomplet.
+
+## Fil des nouvelles du CRM
+
+Le bot lit ce qui s'est passé dans le CRM avec l'action `crm_nouvelles_lire` (contrat v1 du 7 décembre 2026, `GET /api/ai/events`, en service côté CRM depuis la r106). Code : `server/src/sklubs-crm-events.ts`.
+
+- Sklubot garde, pour chacun des deux comptes autorisés, le dernier numéro lu. Chaque lecture repart de là ; le numéro ne recule jamais.
+- Le bot reçoit le nombre de nouvelles par type et les références. Les titres et détails s'ouvrent dans un lien privé de 15 minutes, comme les autres lectures du CRM.
+- Un type de nouvelle inconnu est ignoré sans erreur. Un numéro manquant n'est pas une erreur.
+- Si le CRM refuse le jeton (401), rien n'est lu et le bot dit de prévenir Lemexx.
+- Une lecture prend au plus 1 000 nouvelles ; s'il en reste, le bot le dit et la lecture suivante continue.
+- Pour une lecture automatique, créer une routine du bot, par exemple : « Chaque matin à 9 h, lis les nouvelles du CRM et fais-moi le point. »
+- Cette action ne fait que lire. Toute écriture reste une proposition validée par une personne.
