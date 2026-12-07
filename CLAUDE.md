@@ -28,3 +28,8 @@ npx playwright install chromium
 npm run test:e2e
 ```
 Le workflow Character Lab 3D effectue la qualification navigateur sur la PR #84. Vérifier son résultat, inspecter les captures et traces, et conserver les résultats. Si Blender manque ou si WebGL échoue, traiter le blocage avant toute intégration. Le studio de profils reste local ; ne pas présenter cette version comme une V3 complète ni un produit déployé.
+
+## V3.1 — qualification mobile et rendu
+La qualification GitHub 47911442552 a réussi installation, 9 tests Node, compilation et scénario desktop. Le scénario mobile a atteint la capture après les actions (caméra, personnalité et sommeil) mais a dépassé le délai total. Trace et captures dans l'artefact character-lab-browser-evidence de ce run. Les images prouvent l'affichage, pas la qualité commerciale ni la fluidité sur téléphone réel.
+Les corrections V3.1 utilisent un rendu à la demande en mouvement réduit, une suspension hors écran, une géométrie plus légère sur mobile, un studio sans horizon contrasté et une ombre de contact diffuse. Les captures Playwright ciblent le viewport, vérifient les contrôles et disposent d'un délai adapté à SwiftShader. Le gel mobile est une approximation sans transmission physique. Vérifier la qualification du commit fc4f2f013e9b099578b10ade37745ffb2fad0c5f (run 47913860628). Ne pas confondre l'émulation Chromium avec un appareil Android/iOS réel.
+Le lockfile généré par npm est dans l'artefact du run 47911442552 : le récupérer, comparer au package.json et le committer dans tools/character-lab/package-lock.json avant npm ci. Ensuite : validation Blender/GLB et qualité artistique, puis intégration progressive derrière une option désactivée par défaut. Ne pas modifier main ni déployer avant validation.
