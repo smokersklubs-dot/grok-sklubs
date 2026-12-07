@@ -1,6 +1,7 @@
 import { ConvError } from "./convs.js";
 import { q } from "./db.js";
 import { audit, clip, now, rows, type BotRecord } from "./store.js";
+import { fold } from "./agent/recall.js";
 
 /**
  * OBT-076 (docs/cleanroom/11-openbot.md) — a thread (the side conversation under one message) by hand: rename it,
@@ -47,6 +48,42 @@ export function listThreads(bot: BotRecord, archived = false): ThreadItem[] {
     out.push({ thread: f.thread, title: m?.title ?? "", about: p?.body.kind === "message" ? clip(p.body.text.replace(/\s+/g, " ").trim(), 120) : "", replies: f.n, lastAt: f.last, archived });
   }
   return out;
+}
+
+/** OBT-085: the most messages read for one thread search (the newest), and the most threads returned. */
+export const THREAD_SEARCH_ROWS = 4000;
+export const THREAD_SEARCH_MAX = 20;
+export interface ThreadHit extends ThreadItem { /** Where the words were found. */ where: "title" | "about" | "message"; snippet: string }
+
+/**
+ * OBT-085: a bot's threads found by their name or by what was said in them — open and archived ones, never a deleted
+ * one. Accents and case are ignored; every word typed must be in the same place (the name, the message the thread hangs
+ * on, or one of its messages). A name match comes first, then the opening message, then the newest matching message.
+ */
+export function searchThreads(bot: BotRecord, query: string): ThreadHit[] {
+  const words = fold(String(query ?? "")).split(/\s+/).filter(Boolean).slice(0, 8);
+  if (words.join("").length < 2) return [];
+  const has = (text: string) => { const f = fold(text); return words.every((w) => f.includes(w)); };
+  const all = [...listThreads(bot, false), ...listThreads(bot, true)];
+  const hits = new Map<number, ThreadHit>();
+  for (const t of all) {
+    if (t.title && has(t.title)) hits.set(t.thread, { ...t, where: "title", snippet: "" });
+    else if (t.about && has(t.about)) hits.set(t.thread, { ...t, where: "about", snippet: "" });
+  }
+  const known = new Map(all.map((t) => [t.thread, t]));
+  const said = q.all<{ thread: number; body: string }>(
+    "SELECT thread, body FROM rows WHERE bot_id = ? AND generation = ? AND thread > 0 AND kind = 'message' ORDER BY seq DESC LIMIT ?", bot.id, bot.generation, THREAD_SEARCH_ROWS);
+  for (const r of said) {
+    const t = known.get(r.thread);
+    if (!t || hits.has(r.thread)) continue;
+    let text = "";
+    try { const b = JSON.parse(r.body) as { text?: unknown }; text = typeof b.text === "string" ? b.text : ""; } catch { continue; }
+    if (!text || !has(text)) continue;
+    const flat = text.replace(/\s+/g, " ").trim(), at = Math.max(0, fold(flat).indexOf(words[0]) - 40);
+    hits.set(r.thread, { ...t, where: "message", snippet: (at > 0 ? "…" : "") + clip(flat.slice(at), 140) });
+  }
+  const rank = { title: 0, about: 1, message: 2 } as const;
+  return [...hits.values()].sort((a, b) => rank[a.where] - rank[b.where] || b.lastAt - a.lastAt).slice(0, THREAD_SEARCH_MAX);
 }
 
 export function renameThread(bot: BotRecord, thread: number, title: string): void {
