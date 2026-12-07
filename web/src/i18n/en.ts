@@ -1576,7 +1576,7 @@ export const en = {
   "threadx.showOpen": "Show open threads",
   "threadx.empty": "No thread here.",
   "threadx.untitled": "Unnamed thread",
-  "threadx.replies": "{n} reply(ies)",
+  "threadx.replies": "{n} {n|reply|replies}",
   "count.reply_one": "{n} reply",
   "count.reply_other": "{n} replies",
   "teach.start": "Show me how",

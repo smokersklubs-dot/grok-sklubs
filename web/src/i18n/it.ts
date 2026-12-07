@@ -1465,7 +1465,7 @@ export const it: PartialDict = {
   "threadx.showOpen": "Mostra thread aperti",
   "threadx.empty": "Nessun thread qui.",
   "threadx.untitled": "Thread senza nome",
-  "threadx.replies": "{n} risposta/e",
+  "threadx.replies": "{n} {n|risposta|risposte}",
   "count.reply_one": "{n} risposta",
   "count.reply_other": "{n} risposte",
   "teach.start": "Mostrami come",

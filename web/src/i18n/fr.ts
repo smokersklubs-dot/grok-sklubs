@@ -1578,7 +1578,7 @@ export const fr: Dict = {
   "threadx.showOpen": "Voir les fils ouverts",
   "threadx.empty": "Aucun fil ici.",
   "threadx.untitled": "Fil sans nom",
-  "threadx.replies": "{n} réponse(s)",
+  "threadx.replies": "{n} {n|réponse|réponses}",
   "count.reply_one": "{n} réponse",
   "count.reply_other": "{n} réponses",
   "teach.start": "Montre-moi",
