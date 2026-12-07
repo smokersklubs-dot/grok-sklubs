@@ -1,0 +1,64 @@
+# Routines économes
+
+Une routine planifiée peut **vérifier d'abord s'il y a quelque chose à faire** avant de réveiller le modèle. S'il n'y a
+rien, le passage est **sauté** : il apparaît dans l'historique de la routine comme « Sautée : rien à faire — … », sans
+aucun appel au modèle, donc **zéro token**. Un compteur sous l'historique dit combien de passages ont été sautés et,
+quand on peut le mesurer, combien de tokens ont été économisés.
+
+Où : réglages du bot → Routines → une routine planifiée → « Avant de réveiller le bot ».
+
+## Les trois choix
+
+| Choix | Ce qui se passe à chaque heure prévue |
+|---|---|
+| **Toujours lancer** (par défaut) | Le bot est réveillé, comme avant. |
+| **Seulement s'il y a du nouveau** | Sans code. Une routine qui lit des boîtes mail ou des pages web (ses sources) n'est lancée que si ce qu'elles montrent a changé. Toute autre routine n'est lancée que si son bot a reçu quelque chose depuis le dernier vrai passage : un e-mail dans sa propre boîte (hors spam), un message venu de l'extérieur (un canal, un membre, un appel web). Le premier passage, et celui qui suit un échec, ont toujours lieu. |
+| **Mon script, sur l'ordinateur du bot** | Un petit script bash que tu écris, lancé **sur l'ordinateur du bot** avant de le réveiller. Il dit s'il y a du travail, selon la convention ci-dessous. |
+
+## La convention du script
+
+- Si la **dernière ligne non vide** affichée par le script est `sklubot: rien`, le passage est sauté.
+  `sklubot: skip` et `sklubot: nothing` marchent aussi ; majuscules et espaces ne comptent pas.
+- **Dans tous les autres cas, le passage a lieu** : une autre dernière ligne (par exemple `sklubot: go`), un code de
+  sortie autre que 0, un dépassement du temps, un ordinateur qui ne répond pas. Dans le doute, le Sklubot travaille.
+- Quand le passage a lieu, ce que le script a affiché (les 4 000 derniers caractères) est donné au bot **comme une
+  information extérieure**, jamais comme un ordre : le tour le traite comme du contenu venu de dehors, avec les mêmes
+  protections qu'une page web.
+
+Exemple : ne réveiller le bot que s'il y a des fichiers dans `~/files/entrants`.
+
+```bash
+if [ -z "$(ls -A ~/files/entrants 2>/dev/null)" ]; then
+  echo "sklubot: rien"
+else
+  ls ~/files/entrants
+fi
+```
+
+« Essayer maintenant » lance la vérification tout de suite et dit si le passage serait sauté ou aurait lieu (avec ce
+que le script a affiché). Rien n'est enregistré et le bot n'est pas réveillé.
+
+## Les garde-fous
+
+- **Seulement l'ordinateur du bot.** Le script tourne dans l'ordinateur Linux du bot (un par bot), jamais sur le
+  serveur. Sur un serveur qui ne donne pas d'ordinateur par bot, le choix « script » n'est pas proposé, et un script
+  déjà enregistré n'est pas lancé : le passage a lieu.
+- **Limité dans le temps.** 30 secondes par défaut, 120 au plus. Au-delà, le script est arrêté et le passage a lieu.
+- **Sortie non fiable.** Ce que le script affiche n'est jamais lu comme une consigne (voir plus haut).
+- **Seul le propriétaire** choisit la vérification et écrit le script. Le bot n'a aucun outil pour le faire : aucun
+  texte venu de dehors ne peut lui faire écrire un script.
+- **Seulement les passages planifiés.** « Lancer maintenant » est ta propre demande : il a toujours lieu. Un bot en
+  pause, ou un compte en attente, garde son comportement habituel (le passage est noté comme sauté pour cette raison).
+
+## Les tokens économisés
+
+À chaque passage sauté, le compteur ajoute ce qu'un passage de cette routine coûte d'habitude : la moyenne des tokens
+(entrée + sortie) utilisés par le bot pendant ses 5 derniers passages terminés. Sans passage terminé, rien ne peut être
+mesuré : seul le nombre de passages sautés est compté.
+
+## Pour les développeurs
+
+- Serveur : `server/src/routineprecheck.ts` (table `routine_prechecks`, routes `GET/PUT /routines/:id/precheck` et
+  `POST /routines/:id/precheck/try`), branché dans `dueRoutine` de `server/src/scheduler.ts`.
+- Interface : `web/src/components/RoutinePrecheck.tsx`.
+- Tests : `server/test/routine-precheck.test.ts`, `web/scripts/routine-precheck.test.mjs`.
