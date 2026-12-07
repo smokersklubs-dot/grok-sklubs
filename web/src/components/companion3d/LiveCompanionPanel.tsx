@@ -27,7 +27,8 @@ export function LiveCompanionPanel({ bot, onClose }: { bot: Bot; onClose: () => 
   const t = useT();
   const baseState = useBotState(bot.id);
   const call = useStore(s => s.call?.botId===bot.id?s.call:null);
-  const awaiting = useStore(s => !!s.live[bot.id]?.awaiting);
+  const live = useStore(s => s.live[bot.id]);
+  const awaiting = !!live?.awaiting;
   const reducedMotion = useReducedMotion();
   const [, tick] = useState(0);
   const [rendererStatus,setRendererStatus] = useState<"loading"|"ready"|"fallback">("loading");
@@ -35,7 +36,7 @@ export function LiveCompanionPanel({ bot, onClose }: { bot: Bot; onClose: () => 
   const host = useRef<HTMLDivElement>(null);
   const latest = useRef({baseState,look:lookOf(bot),reducedMotion});
   latest.current = {baseState,look:lookOf(bot),reducedMotion};
-  const frame = resolveLiveFrame({botId:bot.id,baseState,awaiting,call});
+  const frame = resolveLiveFrame({botId:bot.id,baseState,awaiting,running:live?.running,activityKind:live?.activity?.kind,call});
   useEffect(()=>{
     if(!call?.bargedAt)return;
     const remaining=1200-(Date.now()-call.bargedAt);
@@ -50,13 +51,13 @@ export function LiveCompanionPanel({ bot, onClose }: { bot: Bot; onClose: () => 
       const read=():CompanionInput=>{
         const current=useStore.getState();
         return {...latest.current,frame:resolveLiveFrame({botId:bot.id,baseState:latest.current.baseState,
-          awaiting:!!current.live[bot.id]?.awaiting,call:current.call,readVoice:readVoiceSample})};
+          awaiting:!!current.live[bot.id]?.awaiting,running:current.live[bot.id]?.running,activityKind:current.live[bot.id]?.activity?.kind,call:current.call,readVoice:readVoiceSample})};
       };
       instance=createCompanionRenderer(host.current,{read,onFrame:f=>{if(!cancelled){setRendererStatus("ready");setSignal(f.signal);}},onFailure:fail});
     }).catch(fail);
     return()=>{cancelled=true;instance?.dispose();};
   },[bot.id]);
-  const stateText=frame.state==="error"?t("companion.error"):frame.state==="interrupted"?t("companion.interrupted"):t(`character.state.${frame.state}`);
+  const stateText=frame.state==="error"?t("companion.error"):frame.state==="interrupted"?t("companion.interrupted"):frame.state==="searching"||frame.state==="reading"||frame.state==="browsing"||frame.state==="shell"?t(`activity.${frame.state}`):t(`character.state.${frame.state}`);
   const signalText=frame.state==="speaking"&&rendererStatus==="ready"?(signal==="measured"?t("companion.measured"):signal==="estimated"?t("companion.estimated"):t("companion.noSignal")):null;
   return <section className="companion-panel" aria-label={t("companion.title")} data-testid="live-companion" data-live-state={frame.state} data-renderer-status={rendererStatus}>
     <div className="companion-stage">
