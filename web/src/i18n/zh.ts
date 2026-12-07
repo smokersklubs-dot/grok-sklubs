@@ -3027,6 +3027,8 @@ export const zh: PartialDict = {
   "routineOpt.conditionHintSchedule": "在例行任务对新情况做出反应时检查（关注的网页或文件、邮件、消息、网络调用）。",
   "routineOpt.heavy": "繁重工作：等订阅额度重置",
   "routineOpt.heavyHint": "订阅达到上限时，例行任务会等待重置，而不是用备用模型运行。",
+  "routineOpt.skipMissed": "跳过错过的运行",
+  "routineOpt.skipMissedHint": "如果到点时服务器已关闭，该例程会等到下一次，而不是在重启时补跑。",
   "notes.title": "你待处理的消息",
   "notes.hint": "机器人会在下一步读取，并在工作之余回复它们。",
   "notes.remove": "移除",

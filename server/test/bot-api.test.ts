@@ -246,13 +246,13 @@ test("Pause, usage caps and hosted mode: refused up front with a code, nothing q
   const count = () => q.get<{ n: number }>("SELECT COUNT(*) AS n FROM rows WHERE bot_id = ? AND kind = 'message'", botA)!.n;
   // Pause.
   assert.equal((await call("a", "POST", `/bots/${botA}/pause`)).status, 200);
-  const before = count();
+  const before = await count();
   const p = await key(secret, "POST", "/v1/bot/messages", { text: "hello?" });
   assert.equal(p.status, 409);
   assert.equal(p.json.code, "paused");
   assert.equal((await key(secret, "POST", "/v1/bot/tasks", { objective: "x" })).json.code, "paused");
   assert.equal((await key(secret, "GET", "/v1/bot")).json.bot.paused, true);
-  assert.equal(count(), before, "nothing written");
+  assert.equal(await count(), before, "nothing written");
   assert.equal((await call("a", "POST", `/bots/${botA}/resume`)).status, 200);
   // A usage cap that stops unattended work: API work is unattended, so it is refused (the owner's own messages still run).
   q.run("INSERT INTO usage_caps (user_id, bot_id, period, unit, limit_value, mode, updated_at) VALUES (?, '', 'day', 'usd', 0, 'unattended', ?)", userA, Date.now());
@@ -402,4 +402,32 @@ test("isolation: a key reaches only its own bot of its own account", async () =>
   assert.equal((await key(kb.secret, "GET", `/v1/bot/tasks/${aGoal}`)).status, 404);
   // A's bots never got B's messages.
   assert.equal(q.get<{ n: number }>("SELECT COUNT(*) AS n FROM rows WHERE bot_id IN (?, ?) AND body LIKE '%\"name\":\"B\"%'", botA, botA2)!.n, 0);
+});
+
+test("OBT-157: a retry key delivers a message once; the second call gets the first answer back", async () => {
+  resetLimits();
+  const { secret } = await newKey("a", botA, ["read", "write"], "Rejouable");
+  const send = (text: string, retry?: string) => call(null, "POST", "/v1/bot/messages", { text }, { authorization: `Bearer ${secret}`, ...(retry ? { "idempotency-key": retry } : {}) });
+  const count = async () => { let n = 0, after = 0; for (;;) { const r = (await key(secret, "GET", `/v1/bot/messages?after=${after}&limit=100`)).json; n += r.messages.filter((m: any) => m.from === "api" && m.name === "Rejouable").length; if (!r.messages.length || r.next === after) return n; after = r.next; } };
+  const before = await count();
+  const first = await send("Envoie le rapport", "job-42");
+  assert.equal(first.status, 202);
+  assert.equal(first.json.replayed, undefined);
+  const again = await send("Envoie le rapport", "job-42");
+  assert.equal(again.status, 202);
+  assert.equal(again.json.seq, first.json.seq);
+  assert.equal(again.json.replayed, true);
+  assert.equal(await count(), before + 1, "delivered once");
+  const other = await send("Autre chose", "job-42");
+  assert.equal(other.status, 409);
+  assert.equal(other.json.code, "retry_key_reused");
+  assert.equal((await send("Texte", "clé avec espace")).status, 400);
+  assert.equal(await count(), before + 1, "a refused retry sends nothing");
+  // Without a key, as before: each call is its own message. An old entry no longer answers.
+  await send("Envoie le rapport");
+  assert.equal(await count(), before + 2);
+  q.run("UPDATE botapi_retry SET at = at - ?", 25 * 3600_000);
+  const later = await send("Envoie le rapport", "job-42");
+  assert.equal(later.json.replayed, undefined);
+  assert.equal(await count(), before + 3);
 });

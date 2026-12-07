@@ -3047,6 +3047,8 @@ export const pt: PartialDict = {
   "routineOpt.conditionHintSchedule": "Verificada quando a rotina reage a algo novo (uma página ou arquivo observado, um e-mail, uma mensagem, uma chamada web).",
   "routineOpt.heavy": "Trabalho pesado: esperar a assinatura reiniciar",
   "routineOpt.heavyHint": "Quando a assinatura está no limite, a rotina espera o reinício em vez de rodar no modelo reserva.",
+  "routineOpt.skipMissed": "Pular uma execução perdida",
+  "routineOpt.skipMissedHint": "Se o servidor estava desligado na hora prevista, a rotina espera a próxima vez em vez de recuperar ao reiniciar.",
   "notes.title": "Suas mensagens esperando",
   "notes.hint": "O bot as lê na próxima etapa e responde a elas junto com o trabalho.",
   "notes.remove": "Remover",

@@ -95,6 +95,20 @@ Réponses en JSON ; une erreur est `{ "error": "phrase", "code": "code_stable" }
 - Codes d'erreur : `401 unauthorized`, `403 scope | suspended | plan`, `404 not_found`, `409 paused | too_many_keys`,
   `413 too_long | too_large`, `429 rate_limited | usage_cap | too_many_waits`, `400` pour un corps invalide.
 
+### Clé de réessai
+
+Un programme qui n'est pas sûr que sa demande est arrivée (coupure réseau, délai dépassé) peut la renvoyer sans
+risquer un doublon : il ajoute l'en-tête `Idempotency-Key` (1 à 128 caractères visibles, par exemple un identifiant
+de tâche) à `POST /api/v1/bot/messages` ou `POST /api/v1/bot/tasks`.
+
+- La même clé avec le même corps, dans les 24 heures : le bot ne reçoit rien de plus, et la réponse est celle du
+  premier appel, avec `"replayed": true`.
+- La même clé avec un autre corps : refus `409`, code `retry_key_reused`. Rien n'est envoyé.
+- Une clé mal formée : refus `400`, code `retry_key`.
+- Sans en-tête : comme avant, chaque appel est un nouveau message.
+
+Les réponses gardées le sont par clé d'API : une clé ne voit jamais les réponses d'une autre.
+
 ### Exemples curl
 
 ```sh

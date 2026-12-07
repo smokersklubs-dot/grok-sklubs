@@ -3171,6 +3171,8 @@ export const fr: Dict = {
   "routineOpt.conditionHintSchedule": "Vérifiée quand la routine réagit à une nouveauté (page ou fichier surveillé, e-mail, message, appel web).",
   "routineOpt.heavy": "Travail lourd : attendre la remise à zéro de l'abonnement",
   "routineOpt.heavyHint": "Si l'abonnement est à sa limite, la routine attend qu'il se remette à zéro au lieu de tourner sur le modèle de secours.",
+  "routineOpt.skipMissed": "Sauter une exécution manquée",
+  "routineOpt.skipMissedHint": "Si le serveur était arrêté à l'heure prévue, la routine attend la fois suivante au lieu de se rattraper au redémarrage.",
   "notes.title": "Tes messages en attente",
   "notes.hint": "Le bot les lira à sa prochaine étape et y répondra en plus de son travail.",
   "notes.remove": "Retirer",

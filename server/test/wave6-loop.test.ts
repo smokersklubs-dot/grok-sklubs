@@ -20,7 +20,7 @@ const { api } = await import("../src/routes.js");
 const { q } = await import("../src/db.js");
 const { bots, rows: rowStore, settings, users } = await import("../src/store.js");
 const { routines, runs, ROUTINE_FAIL_PAUSE } = await import("../src/routines.js");
-const { fireRoutine, dueRoutine } = await import("../src/scheduler.js");
+const { fireRoutine, dueRoutine, catchUp, MISSED_SKIP_NOTE } = await import("../src/scheduler.js");
 const { buildSystemPrompt } = await import("../src/agent/prompt.js");
 const { TURN_CONTEXT_HEADING } = await import("../src/llm/cachelayout.js");
 const { CLOSING_RULES, METHOD_BLOCK } = await import("../src/agent/conversationrules.js");
@@ -329,4 +329,23 @@ test("account isolation: another account gets 404 on the new routes with this ac
   assert.equal((await call("PUT", "/sections/a_section/lead", { botId: b.id })).status, 404);
   assert.equal((await call("GET", "/team/ask-policy")).json.mode, "open");
   cookie = mine;
+});
+
+test("OBT-144: a routine set to skip a missed run is not made up at restart, and its history says so", async () => {
+  const b = await fresh("Ponctuel");
+  const r = routines.create(b.id, { name: "Point du matin", prompt: "Fais le point", trigger: "cron", schedule: "0 * * * *", timezone: "UTC" });
+  assert.equal((await call("GET", `/routines/${r.id}/options`)).json.skipMissed, false, "made up by default, as before");
+  assert.equal((await call("PUT", `/routines/${r.id}/options`, { skipMissed: true })).json.skipMissed, true);
+  assert.equal((await call("PUT", `/routines/${r.id}/options`, { heavy: false })).json.skipMissed, true, "another change keeps it");
+  // The routine last ran three hours ago: at least one hourly run fell due while the server was off.
+  q.run("UPDATE routines SET last_run_at = ?, created_at = ? WHERE id = ?", Date.now() - 3 * 3600_000, Date.now() - 5 * 3600_000, r.id);
+  const before = runs.list(r.id).length;
+  catchUp();
+  const after = runs.list(r.id);
+  assert.equal(after.length, before + 1);
+  assert.equal(after[0].status, "skipped");
+  assert.equal(after[0].note, MISSED_SKIP_NOTE);
+  catchUp();
+  assert.equal(runs.list(r.id).length, before + 1, "the same missed time is noted once");
+  q.run("UPDATE routines SET enabled = 0 WHERE id = ?", r.id);
 });

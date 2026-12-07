@@ -3169,6 +3169,8 @@ export const en = {
   "routineOpt.conditionHintSchedule": "Checked when the routine reacts to something new (a watched page or file, an email, a message, a web call).",
   "routineOpt.heavy": "Heavy work: wait for the subscription to reset",
   "routineOpt.heavyHint": "When the subscription is at its limit, the routine waits for the reset instead of running on the backup model.",
+  "routineOpt.skipMissed": "Skip a missed run",
+  "routineOpt.skipMissedHint": "If the server was off at the due time, the routine waits for the next one instead of catching up at restart.",
   "notes.title": "Your messages waiting",
   "notes.hint": "The bot reads them at its next step and answers them on top of its work.",
   "notes.remove": "Remove",

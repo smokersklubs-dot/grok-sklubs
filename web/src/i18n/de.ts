@@ -3047,6 +3047,8 @@ export const de: PartialDict = {
   "routineOpt.conditionHintSchedule": "Geprüft, wenn die Routine auf etwas Neues reagiert (eine beobachtete Seite oder Datei, eine E-Mail, eine Nachricht, ein Web-Aufruf).",
   "routineOpt.heavy": "Schwere Arbeit: auf das Zurücksetzen des Abos warten",
   "routineOpt.heavyHint": "Wenn das Abo am Limit ist, wartet die Routine auf das Zurücksetzen, statt mit dem Ersatzmodell zu laufen.",
+  "routineOpt.skipMissed": "Verpassten Lauf überspringen",
+  "routineOpt.skipMissedHint": "War der Server zur geplanten Zeit aus, wartet die Routine auf den nächsten Termin, statt beim Neustart nachzuholen.",
   "notes.title": "Deine wartenden Nachrichten",
   "notes.hint": "Der Bot liest sie bei seinem nächsten Schritt und beantwortet sie zusätzlich zu seiner Arbeit.",
   "notes.remove": "Entfernen",
