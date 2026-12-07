@@ -64,17 +64,32 @@ Menu **Sklubot › Relais…** (ou l'icône de la barre › **Relais…**) ouvre
 
 ### Relier cet ordinateur (un clic)
 
-1. Connecte-toi à ton compte dans la fenêtre Sklubot.
-2. L'application te demande, dans **sa propre fenêtre de question** : « **Laisser tes bots utiliser cet ordinateur ?** » — **Oui, relier cet ordinateur** / **Plus tard**.
-3. **Oui** : c'est relié à ton compte, sans adresse ni code à taper. La prochaine fois, le Relais se reconnecte tout seul quand l'application démarre.
+Le plus simple, où que tu sois :
 
-- Cette question est posée par l'application elle-même, sur cet ordinateur : la page web ne peut pas y répondre à ta place. Après **Plus tard**, elle ne revient pas toute seule avant une semaine ; le bouton **Oui, relier cet ordinateur** de **Réglages › Mes appareils reliés** la repose quand tu veux. Elle n'est jamais posée pendant qu'un bot a la main sur l'ordinateur.
+- **Dans l'application** : connecte-toi. Elle te demande, dans **sa propre fenêtre de question** : « **Laisser tes bots utiliser cet ordinateur ?** » — **Oui, relier cet ordinateur** / **Plus tard**. Réponds **Oui** : c'est relié, sans adresse ni code à taper.
+- **Dans un navigateur**, sur cet ordinateur : **Réglages › Mes appareils reliés › Ouvrir l'appli Sklubot**. L'application s'ouvre et te pose la même question. Pas encore installée ? Le bouton **Je ne l'ai pas encore : Télécharger** est juste dessous.
+- **Tu as dit « Plus tard » ?** Menu **Sklubot › Relier cet ordinateur…** (ou l'icône près de l'horloge › **Relier cet ordinateur…**) repose la question quand tu veux. Le bouton **Relier cet ordinateur** de **Réglages › Mes appareils reliés** aussi.
+
+La prochaine fois, le Relais se reconnecte tout seul quand l'application démarre.
+
+- Cette question est posée par l'application elle-même, sur cet ordinateur : la page web ne peut pas y répondre à ta place. Après **Plus tard**, elle ne revient pas toute seule avant une semaine (le menu et le bouton la reposent quand tu veux). Elle n'est jamais posée pendant qu'un bot a la main sur l'ordinateur.
 - Comment ça marche : après ton « Oui », le Relais se connecte au serveur de la fenêtre et reçoit un code à usage unique (10 minutes) ; la page, connectée à ton compte, le confirme. L'ordinateur est donc relié au compte connecté dans la fenêtre, et à aucun autre. Le jeton d'accès de l'ordinateur ne quitte jamais le Relais.
+- Le lien `sklubot://relier` (bouton **Ouvrir l'appli Sklubot**) ne transporte rien : ni code, ni compte, ni serveur. L'application ne connaît que cette action ; tout autre lien `sklubot://`, et tout ce qui suit `?` ou `#`, est ignoré et noté dans le journal. Une page malveillante peut au pire faire poser la question à la personne devant l'ordinateur, pour son propre compte.
 - Déjà relié à un autre compte ou à un autre serveur ? **Réglages › Mes appareils reliés** propose **Le relier à mon compte** ; la question de l'application le dit avant que tu répondes.
 
-#### Si ça ne s'est pas relié tout seul : le code
+#### Si ça ne marche pas
 
-1. Ouvre **Relais…** (menu Sklubot ou icône de la barre). Un code à 8 caractères s'affiche (par exemple `K7QM-2XPA`).
+| Ce que tu vois | Que faire |
+|---|---|
+| « Ouvrir l'appli Sklubot » n'ouvre rien (« Rien ne s'est ouvert ? ») | L'application n'est pas installée, ou c'est une version d'avant la 1.2.0 : télécharge-la avec le bouton qui apparaît, installe-la par-dessus (rien n'est perdu), ouvre-la. |
+| Le navigateur demande « Ouvrir Sklubot ? » | Accepte (tu peux cocher « Toujours autoriser »). |
+| Dans l'application, la page dit « Ton appli Sklubot est une ancienne version » | **Installer la nouvelle version** (conseillé), ou **Relier quand même avec un code** : les étapes s'affichent sur la page. |
+| Tu as répondu « Plus tard » | Menu **Sklubot › Relier cet ordinateur…**, ou le bouton **Relier cet ordinateur** de la page. |
+| Une erreur après « Oui » (Internet, code expiré…) | La page dit ce qui s'est passé et propose **Réessayer** ou **Relier avec un code**. |
+
+#### En secours : le code
+
+1. Ouvre **Relais…** (menu Sklubot ou icône de la barre), puis **Continuer** si l'application le demande. Un code à 8 caractères s'affiche (par exemple `K7QM-2XPA`).
 2. Dans Sklubot : **Réglages › Mes appareils reliés › « Le code ne s'est pas relié tout seul ? Tape-le ici »**, tape ce code.
 
 - **Le code** vaut 10 minutes et ne sert qu'une fois ; s'il expire, le Relais en affiche un nouveau tout seul. Ne tape jamais un code que quelqu'un t'a donné.

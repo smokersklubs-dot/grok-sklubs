@@ -187,10 +187,23 @@ sécurité**.
   serveur un code à usage unique (10 minutes) et la page connectée le confirme : l'ordinateur est relié au compte
   connecté, et à aucun autre. Aucune adresse ni aucun code à taper. La page web ne peut pas répondre à cette question à
   ta place, et elle n'est jamais posée pendant qu'un bot a la main.
-- **Depuis un navigateur** : **Réglages → Mes appareils reliés** propose un seul bouton « Télécharger pour … » (le
-  système est reconnu ; les autres sont sous « Autre système »). Installe, ouvre, connecte-toi : il se relie tout seul.
+- **Depuis un navigateur** : **Réglages → Mes appareils reliés** propose un seul grand bouton, « Ouvrir l'appli
+  Sklubot » (lien `sklubot://relier`, qui ne transporte ni code ni compte) : l'appli s'ouvre et pose la même question.
+  Juste dessous, « Je ne l'ai pas encore : Télécharger pour … » (le système est reconnu ; les autres sont sous « Autre
+  système »). Si la page garde la main 2 à 3 secondes après le clic, rien ne s'est ouvert : elle propose le
+  téléchargement en premier. Une fois l'ordinateur relié depuis l'appli, la page du navigateur l'affiche d'elle-même.
+- **Plus tard, ou un essai raté** : menu **Sklubot › Relier cet ordinateur…** (ou l'icône de la barre) repose la
+  question ; le bouton « Relier cet ordinateur » de la page aussi. Chaque échec dit ce qui s'est passé, avec
+  « Réessayer » et « Relier avec un code ».
+- **Dans une appli d'avant la 1.2.0** : la page le reconnaît (pas de pont « Relier », ou l'agent utilisateur
+  `Sklubot/1.x … Electron/…`) et dit « Ton appli Sklubot est une ancienne version. » : « Installer la nouvelle version »
+  (conseillé), ou « Relier quand même avec un code », avec les étapes dessinées (menu Sklubot › Relais… › Continuer) et
+  la case du code sur la page.
 - **En secours** : « Le code ne s'est pas relié tout seul ? Tape-le ici » accepte le code à 8 caractères affiché par le
   Relais.
+- **Si ça ne marche pas** : « Rien ne s'est ouvert ? » → télécharger et installer l'appli par-dessus (rien n'est
+  perdu) ; le navigateur demande « Ouvrir Sklubot ? » → accepter ; « Plus tard » par erreur → menu Sklubot › Relier cet
+  ordinateur… ; appli ancienne → nouvelle version, ou le code. Détails : `companion/LISEZMOI.md`.
 - Chaque appareil relié montre son état en clair (connecté, hors ligne, en pause, verrouillé) avec une seule chose à
   faire ; une appli trop ancienne, un serveur injoignable, un code expiré ou un ordinateur déjà relié à un autre compte
   ont chacun leur carte avec un remède.

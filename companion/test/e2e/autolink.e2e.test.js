@@ -6,8 +6,11 @@
  * web app (the page) and the relay endpoint; server.confirmPairing(code) stands in for the page's
  * POST /api/relay/pairings with its session.
  *
- * Checked: the automatic offer answered « Plus tard » (Escape) gives no code and opens no relay connection; an explicit
- * « Oui » (Enter) links the computer; the page never sees a token; once linked, asking again answers « already ».
+ * Checked: the automatic offer answered « Plus tard » (Escape) gives no code and opens no relay connection; a
+ * sklubot://relier link (a second launch, as Windows and Linux hand it over; the same path as the menu and tray item
+ * « Relier cet ordinateur… ») asks again after that « Plus tard », its query string is ignored and logged, and any
+ * other sklubot:// link does nothing; an explicit « Oui » (Enter) links the computer; the page never sees a token;
+ * once linked, asking again answers « already ».
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -57,6 +60,14 @@ const report = (k, v) => fetch('/report', { method: 'POST', body: JSON.stringify
 const ask = async (k, opts) => { try { report(k, await window.sklubotDesktop.relay.link(opts)); } catch (e) { report(k, 'error ' + e); } };
 const state = async (k) => report(k, await window.sklubotDesktop.relay.status());
 state('before');
+// As the web app does (web/src/lib/desktopRelay.ts): a request from the app's menu / a sklubot://relier link is taken
+// once, then asked through link() like the page's own button.
+let requests = 0;
+window.sklubotDesktop.relay.onLinkRequest(async () => {
+  const yes = await window.sklubotDesktop.relay.takeLinkRequest();
+  report('request' + (++requests), yes);
+  if (yes) ask('deep' + requests, {});
+});
 setInterval(async () => {
   const r = await fetch('/cmd');
   if (r.status !== 200) return;
@@ -91,6 +102,48 @@ setInterval(async () => {
     ask('again', { auto: true });
     await until(() => reports.again, 10000, 'second automatic offer');
     assert.deepEqual(reports.again, { ok: false, reason: 'later' }, 'not asked twice');
+  });
+
+  await t.test('sklubot://relier asks again after « Plus tard »; its parameters are ignored; other links do nothing', async () => {
+    const logFile = path.join(dataDir, 'logs', 'actions.log');
+    const readLog = () => (fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8') : '');
+    // An unknown action, then the real one with a code and an account a web page made up.
+    const other = h.launchRelay({ packaged, dataDir, args: ['sklubot://pair/ABCD-EFGH'] });
+    await until(() => /deeplink\.ignored/.test(readLog()), 15000, 'unknown link logged');
+    await h.stop(other);
+    assert.equal(reports.request1, undefined, 'an unknown link asks nothing');
+    await h.sleep(5200); // the app ignores a new question for 5 s after « Plus tard »
+    const evil = h.launchRelay({ packaged, dataDir, args: ['sklubot://relier?code=ZZZZ-ZZZZ&account=attacker&server=https://evil.example'] });
+    await until(() => reports.request1 !== undefined, 15000, `link request reached the page\n${app.output}`);
+    await h.stop(evil);
+    assert.equal(reports.request1, true);
+    await h.sleep(1500);
+    h.screenshot(`autolink-${MODE}-01b-question-from-link.png`);
+    key('Escape');
+    await until(() => reports.deep1, 10000, 'answer to the question from the link');
+    assert.deepEqual(reports.deep1, { ok: false, reason: 'later' });
+    assert.equal(server.ws, null, 'the relay did not connect');
+    const log = readLog();
+    assert.match(log, /deeplink\.params_ignored/);
+    assert.doesNotMatch(log, /ZZZZ-ZZZZ.*autolink|attacker.*autolink/, 'nothing of the query string was used');
+    assert.ok(!log.includes('evil.example') || /deeplink\.params_ignored[^\n]*evil\.example/.test(log), 'the server in the link is only logged as ignored');
+  });
+
+  await t.test('menu Sklubot › « Relier cet ordinateur… » asks again', async () => {
+    await h.sleep(5200);
+    execFileSync('xdotool', ['mousemove', '30', '33', 'click', '1']);
+    await h.sleep(800);
+    h.screenshot(`autolink-${MODE}-01c-menu.png`);
+    // Recharger, Changer de serveur…, Ouvrir dans le navigateur, then « Relier cet ordinateur… » (the separator is skipped).
+    for (let i = 0; i < 4; i++) { key('Down'); await h.sleep(120); }
+    h.screenshot(`autolink-${MODE}-01d-menu-item.png`);
+    key('Return');
+    await until(() => reports.request2 !== undefined, 15000, 'menu request reached the page');
+    assert.equal(reports.request2, true);
+    await h.sleep(1500);
+    key('Escape');
+    await until(() => reports.deep2, 10000, 'answer to the question from the menu');
+    assert.deepEqual(reports.deep2, { ok: false, reason: 'later' });
   });
 
   await t.test('« Oui, relier cet ordinateur »: the code reaches the page, the page confirms it, linked', async () => {

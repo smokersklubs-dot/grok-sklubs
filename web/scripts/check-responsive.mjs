@@ -61,6 +61,7 @@ const PAGES = [
   "section=lignes23&long=1&theme=dark&lang=en",
   "section=memoire&long=1&theme=dark&lang=en",
   "section=relais",
+  "section=relais&os=windows&desk=old", "section=relais&os=windows&desk=unlinked&theme=dark&lang=de", "section=relais&os=windows&desk=linked&lang=zh", // « Relier cet ordinateur »: older app, app, linked (RelayLink.tsx)
   "section=routines",
   "section=routines&long=1&theme=dark&lang=en",
   "section=routines&empty=1",

@@ -8,7 +8,7 @@ import type { RelayDevice } from "../types";
 import { Icon, Spinner } from "./Icon";
 import { ConfirmButton, Empty, ErrorNote, IconButton, Loading, useDialogFocus, useEscape } from "./ui";
 import { latestDesktopVersion, RelayConnect, RelayFix, useAppDownloads } from "./RelayLink";
-import { desktopRelay, useDesktopRelayStatus } from "../lib/desktopRelay";
+import { useDesktopRelayStatus } from "../lib/desktopRelay";
 import { visitorOs } from "../lib/platform";
 import { pickFile } from "./LandingApps";
 import { RelayGuardPanel } from "./RelayGuardPanel"; import { AndroidUsbPanel } from "./AndroidUsbPanel";
@@ -269,7 +269,7 @@ export function DevicesSection() {
     <>
       <h2>{t("settings.section.devices")}</h2>
       <p className="muted">{t("relay.intro")}</p>
-      <RelayConnect devices={devices} status={here} downloads={downloads} os={os} inApp={!!desktopRelay()} />
+      <RelayConnect devices={devices} status={here} downloads={downloads} os={os} />
       <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
 
       <h3 className="pane-heading">{t("relay.linkedHeading")}</h3>
