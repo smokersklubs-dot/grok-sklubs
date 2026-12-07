@@ -25,6 +25,8 @@ const slots = new Set<number>();
 const MAX_WORKERS = 6;
 const IDLE_MS = 60_000;
 const ADMIN_EMAIL = "runtime@sklubot.internal";
+// A first start on a small shared VPS (database migrations, cold disk) can take well over 15 s.
+const STARTUP_MS = 60_000;
 export const freeLlmUnavailable = () => new ProviderError("FreeLLMAPI is unavailable. Try again shortly.", { status: 503, transient: true });
 
 async function localPort(): Promise<number> {
@@ -71,7 +73,7 @@ async function start(worker: Worker, endpoints: FreeLlmEndpoint[], finished: () 
     const origin = `http://127.0.0.1:${port}`;
     const cwd = home();
     const child = spawn(join(cwd, "node"), ["--max-old-space-size=160", "server/dist/index.js"], {
-      cwd, stdio: "ignore", ...(separateUser ? { uid: worker.uid, gid: worker.uid } : {}),
+      cwd, stdio: ["ignore", "ignore", "pipe"], ...(separateUser ? { uid: worker.uid, gid: worker.uid } : {}),
       env: {
         PATH: "/usr/bin:/bin", NODE_ENV: "production", HOME: path, TMPDIR: path,
         HOST: "127.0.0.1", PORT: String(port), FREEAPI_DB_PATH: join(path, "freeapi.db"),
@@ -80,11 +82,14 @@ async function start(worker: Worker, endpoints: FreeLlmEndpoint[], finished: () 
       },
     });
     worker.child = child;
+    // Keep the end of its error output: a failed start then says why in the service log.
+    let stderr = "";
+    child.stderr?.setEncoding("utf8").on("data", (chunk: string) => { stderr = (stderr + chunk).slice(-1500); });
     let exited = false;
     let exitReason = "startup deadline";
     child.once("close", (code, signal) => { exited = true; exitReason = `exit ${code ?? signal}`; cleanup(); });
     child.once("error", (error: NodeJS.ErrnoException) => { exited = true; exitReason = error.code ?? "spawn failed"; });
-    const deadline = Date.now() + 15_000;
+    const deadline = Date.now() + STARTUP_MS;
     while (!exited && Date.now() < deadline) {
       const session = await readJson(origin, "/api/auth/login", {
         method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: ADMIN_EMAIL, password }),
@@ -95,7 +100,7 @@ async function start(worker: Worker, endpoints: FreeLlmEndpoint[], finished: () 
       }
       await delay(180);
     }
-    throw new Error(exitReason);
+    throw new Error(stderr.trim() ? `${exitReason}: ${stderr.trim().split("\n").slice(-5).join(" | ")}` : exitReason);
   } catch (error) {
     const cause = error as NodeJS.ErrnoException;
     console.warn("[freellmapi] worker startup failed:", cause.code ?? cause.message);

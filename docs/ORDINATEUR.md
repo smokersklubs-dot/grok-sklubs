@@ -180,6 +180,21 @@ accord. Sklubot vérifie d'abord, sur le serveur, avant d'envoyer quoi que ce so
 son côté (au cas où l'appli serait ancienne ou modifiée). Tout se règle dans **Réglages → Ordinateurs → Règles de
 sécurité**.
 
+### Relier cet ordinateur
+
+- **Depuis l'appli pour ordinateur** : connecte-toi dans sa fenêtre. L'appli demande elle-même, dans une fenêtre du
+  système : « Laisser tes bots utiliser cet ordinateur ? » (**Oui** / **Plus tard**). Après « Oui », elle reçoit du
+  serveur un code à usage unique (10 minutes) et la page connectée le confirme : l'ordinateur est relié au compte
+  connecté, et à aucun autre. Aucune adresse ni aucun code à taper. La page web ne peut pas répondre à cette question à
+  ta place, et elle n'est jamais posée pendant qu'un bot a la main.
+- **Depuis un navigateur** : **Réglages → Mes appareils reliés** propose un seul bouton « Télécharger pour … » (le
+  système est reconnu ; les autres sont sous « Autre système »). Installe, ouvre, connecte-toi : il se relie tout seul.
+- **En secours** : « Le code ne s'est pas relié tout seul ? Tape-le ici » accepte le code à 8 caractères affiché par le
+  Relais.
+- Chaque appareil relié montre son état en clair (connecté, hors ligne, en pause, verrouillé) avec une seule chose à
+  faire ; une appli trop ancienne, un serveur injoignable, un code expiré ou un ordinateur déjà relié à un autre compte
+  ont chacun leur carte avec un remède.
+
 ### Un ordinateur pour tous tes bots
 
 Ton ordinateur relié sert à **tous** tes bots, un seul à la fois :

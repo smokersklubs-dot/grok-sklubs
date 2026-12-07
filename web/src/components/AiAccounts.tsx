@@ -14,7 +14,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError, enc, errText } from "../api";
 import { useStore } from "../store"; import { intlLocale, sideText, useT } from "../i18n";
 import type { ApiProvider, Engine } from "../types";
-import type { CoarenaQuota } from "../../../server/src/coarena";
 import { Icon } from "./Icon";
 import { LiveScreen } from "./LiveScreen";
 import { ErrorNote, Loading, Modal } from "./ui";
@@ -417,7 +416,6 @@ export function AiAccountCards({ onOtherKey, onChanged, onUseShared, hideOpenRou
         {onUseShared && !hideOpenRouter && <OpenRouterCard onUseShared={onUseShared} />}
         <SubscriptionCard engine="codex" info={info} botId={targetBotId} reload={() => setAttempt((n) => n + 1)} />
         <SubscriptionCard engine="claude-code" info={info} botId={targetBotId} reload={() => setAttempt((n) => n + 1)} />
-        <CoarenaCard onChanged={onChanged} />
         <FreeLlmApiCard botId={targetBotId} onChanged={onChanged} />
         {!onUseShared && !hideOpenRouter && <OpenRouterCard />}
       </div>
@@ -450,69 +448,3 @@ export function SubscriptionLaunchButtons({ botId, onApplied }: { botId: string;
   </>;
 }
 
-function CoarenaCard({ onChanged }: { onChanged?: () => void }) {
-  const t = useT();
-  const [connected, setConnected] = useState<boolean | null>(null);
-  const [replace, setReplace] = useState(false);
-  const [key, setKey] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [quota, setQuota] = useState<CoarenaQuota | null>(null);
-  const [checkingQuota, setCheckingQuota] = useState(false);
-  const [quotaCheck, setQuotaCheck] = useState(0);
-  useEffect(() => {
-    let active = true;
-    api<{ ref: string | null }>("GET", "/coarena").then((r) => { if (active) setConnected(!!r.ref); }, (e) => { if (active) setError(errText(e)); });
-    return () => { active = false; };
-  }, []);
-  useEffect(() => {
-    if (!connected) return;
-    let active = true;
-    setCheckingQuota(true);
-    api<{ quota: CoarenaQuota | null }>("GET", "/coarena/quota")
-      .then((r) => { if (active) setQuota(r.quota ?? null); }, () => { if (active) setQuota(null); })
-      .finally(() => { if (active) setCheckingQuota(false); });
-    return () => { active = false; };
-  }, [connected, quotaCheck]);
-  async function connect() {
-    setBusy(true); setError("");
-    try {
-      await api("PUT", "/coarena", { key: key.trim() });
-      setKey(""); setReplace(false); setConnected(true); setQuota(null); setQuotaCheck((n) => n + 1); onChanged?.();
-    } catch (e) { setError(errText(e)); }
-    finally { setBusy(false); }
-  }
-  const usd = new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "USD", maximumFractionDigits: 4 });
-  const reset = quota?.free?.resetsAt;
-  return <article className="ai-account">
-    <div className="ai-account-head">
-      <span className="ai-account-icon" aria-hidden="true"><Icon name="brain" size={18} /></span>
-      <h4>Amazon Ergo 1.0</h4>
-      {connected && <span className="ai-account-ok" role="status">{t("coarena.connected")}</span>}
-    </div>
-    <p className="muted small">{t("coarena.hint")}</p>
-    <p className="muted small">{t("coarena.data")}</p>
-    {connected && <div className="ai-account-quota small">
-      <div role="status" aria-busy={checkingQuota}>
-        {quota?.free && <div><strong>{t("coarena.freeQuota", { left: usd.format(quota.free.leftUsd), daily: usd.format(quota.free.dailyUsd) })}</strong></div>}
-        {reset != null && <div>{t("coarena.quotaReset", { at: new Intl.DateTimeFormat(intlLocale(), { dateStyle: "short", timeStyle: "short" }).format(reset) })}</div>}
-        {quota?.requestsPerMinute != null && <div>{t("coarena.quotaRpm", { count: quota.requestsPerMinute.toLocaleString(intlLocale()) })}</div>}
-        {!quota && !checkingQuota && <div>{t("coarena.quotaUnavailable")}</div>}
-      </div>
-      <div className="ai-account-quota-actions">
-        <button type="button" className="btn btn-small" disabled={checkingQuota || busy} onClick={() => setQuotaCheck((n) => n + 1)}>{t("coarena.refreshQuota")}</button>
-        <a href="https://coarena.ai/account/api/requests" target="_blank" rel="noopener noreferrer">{t("coarena.usage")}</a>
-      </div>
-    </div>}
-    {connected === null && !error && <Loading />}
-    {(connected === false || replace) && <form className="ai-key" onSubmit={(e) => { e.preventDefault(); if (!busy && key.trim()) void connect(); }}>
-      <a href="https://coarena.ai/account/api/keys" target="_blank" rel="noopener noreferrer">{t("presets.createKeyAt", { name: "Coarena" })}</a>
-      <label className="field"><span className="field-label">{t("providers.key")}</span>
-        <input className="input" type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="coa_…" autoComplete="off" spellCheck={false} required />
-      </label>
-      <button type="submit" className="btn btn-small btn-primary" disabled={busy || !key.trim()}>{t(busy ? "common.working" : "coarena.connect")}</button>
-    </form>}
-    {connected && !replace && <button type="button" className="btn btn-small btn-ghost" onClick={() => setReplace(true)}>{t("coarena.replace")}</button>}
-    {error && <ErrorNote>{error}</ErrorNote>}
-  </article>;
-}
