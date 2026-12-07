@@ -6,6 +6,7 @@ import { IDLE_LIVE, useStore } from "../store";
 import { accentStyle } from "../lib/colors";
 import { botTitle } from "../lib/format";
 import { BotAvatar } from "./Avatar";
+import { LiveCompanionPanel } from "./companion3d/LiveCompanionPanel";
 import { CallBar } from "./CallBar";
 import { CallHeadButton } from "./CallHeadButton";
 import { Composer } from "./Composer";
@@ -30,6 +31,7 @@ export function ChatView() {
   const { toggleDetails, openViewer, openBotSettings, resetConversation, showToast, setMobileNav, openModal, openFind } = useStore.getState();
   const finding = useStore((s) => !!s.find && s.find.botId === s.selectedId);
   const [menu, setMenu] = useState(false);
+  const [companionId,setCompanionId] = useState<string|null>(null);
   const [confirmNew, setConfirmNew] = useState(false);
   const [convs, setConvs] = useState(false); // L146 « Conversations » (Conversations.tsx)
   const t = useT();
@@ -80,6 +82,7 @@ export function ChatView() {
             >
               {t(detailsOpen ? "chat.hideDetails" : "chat.showDetails")}
             </MenuItem>
+            {bot.kind === "agent" && !bot.access && <MenuItem onClick={() => {close();setCompanionId(companionId===bot.id?null:bot.id);}}>{t(companionId===bot.id?"companion.hide":"companion.show")}</MenuItem>}
             {bot.kind !== "room" && !bot.access && (
               <MenuItem
                 icon="monitor"
@@ -151,6 +154,7 @@ export function ChatView() {
           {!detailsOpen && <IconButton icon="panel" label={t("chat.showDetails")} onClick={() => toggleDetails(true)} />}
         </span>
       </header>
+      {bot.kind === "agent" && !bot.access && companionId===bot.id && <LiveCompanionPanel key={bot.id} bot={bot} onClose={()=>setCompanionId(null)} />}
       {bot.kind === "agent" && !bot.access && <WorkContext key={bot.id + ":" + bot.model} bot={bot} />}
       {finding && <FindBar key={bot.id} botId={bot.id} />}
       <PinnedStrip rows={thread?.rows ?? []} />

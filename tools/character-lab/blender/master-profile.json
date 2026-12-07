@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 2,
+  "shape": "nova",
+  "material": "silicone",
+  "color": "#e8dfd3",
+  "personality": "curious",
+  "energy": 0.5,
+  "stiffness": 75,
+  "damping": 16,
+  "reducedMotion": false,
+  "lobes": 5,
+  "softness": 0.75,
+  "width": 1.05,
+  "height": 0.95,
+  "depth": 1.05,
+  "eyeStyle": "oval",
+  "eyeSize": 1.15,
+  "eyeSpacing": 0.9,
+  "eyeColor": "#090a0d",
+  "accessory": "none"
+}

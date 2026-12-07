@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SKLUBOT — Character Lab</title></head>
+<body><main><header><small>SKLUBOT / R&D / 06</small><h1>Living Character Lab</h1><p>Prototype WebGL 3D isolé. Les états sont des scénarios de test, pas des missions IA réelles.</p></header>
+<section class="layout"><div class="stage"><div id="viewport" aria-label="Personnage 3D interactif"></div>
+<div class="view-tools" aria-label="Revue artistique">
+<label>Point de vue<select id="view-angle"><option value="initial">Vue du studio</option><option value="front">Face</option><option value="quarter">Trois quarts</option><option value="profile">Profil</option><option value="back">Dos</option></select></label>
+<label>Fond<select id="stage-theme"><option value="dark">Ardoise</option><option value="light">Craie</option></select></label>
+<button id="turntable" aria-pressed="false">Rotation 360°</button></div>
+<div class="stagebar"><span id="fps">— FPS</span><span id="meter">Audio : 0 %</span><button id="reset">Caméra initiale</button></div><p id="error" role="alert"></p></div>
+<aside aria-label="Paramètres"><h2>Character Factory — Collection 01</h2>
+<label>Personnage de collection<select id="collection"><option value="">Sélectionner un design</option></select></label><button id="apply-collection">Appliquer le personnage</button><p class="hint">Douze prototypes originaux. Chaque profil reste modifiable et exportable.</p>
+<label>Silhouette<select id="shape"><option value="cloud">Nuage organique</option><option value="pebble">Galet</option><option value="drop">Goutte</option><option value="star">Étoile douce</option></select></label>
+<details open><summary>Shape Studio</summary><label>Nombre de lobes<input id="lobes" type="range" min="3" max="9" value="6"></label><label>Souplesse de la silhouette<input id="softness" type="range" min="0" max="1" step=".05" value=".5"></label><label>Largeur<input id="width" type="range" min=".8" max="1.2" step=".05" value="1"></label><label>Hauteur<input id="height" type="range" min=".8" max="1.2" step=".05" value="1"></label><label>Profondeur<input id="depth" type="range" min=".8" max="1.2" step=".05" value="1"></label></details>
+<details open><summary>Eye & Accessory Studio</summary><label>Forme des yeux<select id="eyeStyle"></select></label><label>Taille des yeux<input id="eyeSize" type="range" min=".7" max="1.3" step=".05" value="1"></label><label>Écartement<input id="eyeSpacing" type="range" min=".75" max="1.25" step=".05" value="1"></label><label>Couleur des yeux<input id="eyeColor" type="color" value="#090a0d"></label><label>Accessoire<select id="accessory"></select></label></details><label>Personnalité<select id="personality"><option value="curious">Curieux</option><option value="calm">Calme</option><option value="energetic">Énergique</option></select></label>
+<label>État de démonstration<select id="state"></select></label>
+<label>Matière<select id="material"><option value="silicone">Silicone</option><option value="velvet">Velours stylisé</option><option value="jelly">Gel stylisé</option><option value="chrome">Métal</option><option value="energy">Lumineux</option></select></label>
+<label>Couleur<input id="color" type="color" value="#e7e5f4"></label>
+<label>Énergie<input id="energy" type="range" min="0" max="100" value="65"></label>
+<label>Rigidité<input id="stiffness" type="range" min="20" max="150" value="80"></label>
+<label>Amortissement<input id="damping" type="range" min="3" max="28" value="12"></label>
+<label class="check"><input id="reduced" type="checkbox"> Mouvement réduit</label>
+<button id="touch">Tester une réaction tactile</button>
+<h2>Audio réel</h2><label>Fichier audio local<input id="file" type="file" accept="audio/*"></label>
+<audio id="audio" controls preload="metadata"></audio><button id="mic">Tester le microphone</button><button id="stop">Arrêter l’audio et le micro</button>
+<p class="hint">Aucun enregistrement ni envoi. Le micro est activé uniquement sur demande. Glisser pour tourner la caméra, toucher pour faire réagir le personnage.</p>
+<h2>Profils de création</h2><label>Importer un profil JSON<input id="import-profile" type="file" accept=".json,application/json"></label><button id="save">Exporter le profil JSON</button><button id="save-local">Sauvegarder sur cet appareil</button><button id="load-local">Restaurer la sauvegarde locale</button><div class="history-controls"><button id="undo">Annuler</button><button id="redo">Rétablir</button></div><button id="reset-profile">Profil initial</button><p id="profile-status" role="status" aria-live="polite"></p>
+</aside></section></main><script type="module" src="/src/main.mjs"></script></body></html>

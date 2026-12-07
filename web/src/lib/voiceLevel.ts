@@ -41,3 +41,9 @@ export function getVoiceLevel(): number {
   const envelope = sinceWord < 900 ? 1 - sinceWord / 1400 : 0.55;
   return Math.max(0, Math.min(1, 0.15 + 0.85 * wobble * envelope));
 }
+
+/** Distinguishes actual analyser samples from browser-synthesis timing estimates. */
+export function readVoiceSample(): { kind: "none" | "measured" | "estimated"; level: number } {
+  if (!speaking) return { kind: "none", level: 0 };
+  return { kind: audioSource ? "measured" : "estimated", level: getVoiceLevel() };
+}
