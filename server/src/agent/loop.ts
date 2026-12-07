@@ -352,7 +352,7 @@ export function submitUserMessage(bot: BotRecord, text: string, voice = false, a
   const needsDesktopFiles = attachments.length > 0 && isEngineRef(bot.model);
   const lane = laneKey(bot.id, thread); // lanes.ts: the turn of this conversation, if one runs
   if (!needsDesktopFiles && controllers.has(lane) && ownTurns.has(lane) && !paused.get(lane) && !isPaused(bot)) {
-    steer(bot, lane, thread, text, attachments, async () => { const blocks = await userBlocks(bot.id, text, attachments); if (skill) blocks.push({ type: "text", text: forcedSkillNote(skill) }); return blocks; }); // L94: kept on disk (steering.ts)
+    steer(bot, lane, thread, text, attachments, async (words = text) => { const blocks = await userBlocks(bot.id, words, attachments); if (skill) blocks.push({ type: "text", text: forcedSkillNote(skill) }); return blocks; }); // L94: kept on disk (steering.ts)
     return;
   }
   holdForBurst(bot.id, { kind: "user", text, voice, attachments, channel, thread: thread || undefined, skill, ...(goal ? { goal } : {}) }, enqueue); // OpenClaw A6 (chatburst.ts)

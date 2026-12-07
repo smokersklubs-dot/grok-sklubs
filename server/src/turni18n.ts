@@ -6,6 +6,8 @@ export const TURN_FR: Record<string, string> = {
   "{bot} deleted: {names}. They stay {days} days in the trash.": "{bot} a supprimé : {names}. Ils restent {days} jours dans la corbeille.",
   // OBT-052 (convshareroutes.ts)
   "Type the bot's name to confirm.": "Tape le nom du bot pour confirmer.",
+  // OBT-025 / OBT-029 (turncontrolroutes.ts)
+  "Write the new text.": "Écris le nouveau texte.", "This message cannot move further, or the bot has already read it.": "Ce message ne peut pas aller plus loin, ou le bot l'a déjà lu.", "Several messages were joined into this one: it can be removed, not edited.": "Plusieurs messages ont été réunis dans celui-ci : tu peux le retirer, pas le modifier.",
   // OBT-183 (native/sendhold.ts)
   "Sending the email to {to} in {n} s.": "Envoi de l'e-mail à {to} dans {n} s.", "Sending the email in {n} s.": "Envoi de l'e-mail dans {n} s.", "Too late: this message was already sent.": "Trop tard : ce message est déjà parti.",
   // L94 (agent/steering.ts, turncontrolroutes.ts)

@@ -5,7 +5,7 @@ import { compactIfNeeded } from "./agent/memory.js";
 import { threadLane } from "./agent/lanes.js";
 import { enqueue, inQueue, interrupt, runningThreads, submitUserMessage } from "./agent/loop.js";
 import { answerSide, sideCommand } from "./agent/sidequestion.js";
-import { removeNote, takeNote, waitingNotes } from "./agent/steering.js";
+import { editNote, moveNote, removeNote, takeNote, waitingNotes } from "./agent/steering.js";
 import { askMode, setAskMode, setSectionLead } from "./agent/askrules.js";
 import { hasWork, isStopEmoji, stopCommand, stopText, stopWork, type StopReport } from "./agent/stopcommand.js"; import { planTyped } from "./turnplusroutes.js";
 import { tr } from "./i18n.js";
@@ -77,6 +77,24 @@ export function registerTurnControl<E extends { Variables: { user: UserRecord } 
   api.delete("/bots/:id/notes/:noteId", (c) => {
     const bot = ownAgent(c);
     if (!removeNote(bot.id, Number(c.req.param("noteId")))) return c.json({ error: tr(c.get("user").locale, "The bot has already read this message.") }, 404);
+    return c.json({ ok: true, notes: waitingNotes(bot.id) });
+  });
+  /** OBT-025 / OBT-029: rewrite a waiting note (`text`) or move it one place (`move`: -1 up, 1 down) before the bot reads it. */
+  api.patch("/bots/:id/notes/:noteId", async (c) => {
+    const bot = ownAgent(c), b = (await c.req.json().catch(() => ({}))) as Record<string, unknown>, id = Number(c.req.param("noteId"));
+    const loc = c.get("user").locale;
+    if (b.move === -1 || b.move === 1) {
+      if (!moveNote(bot.id, id, b.move)) return c.json({ error: tr(loc, "This message cannot move further, or the bot has already read it.") }, 409);
+    } else {
+      const text = String(b.text ?? "").trim();
+      if (!text || text.length > 40_000) return c.json({ error: tr(loc, "Write the new text.") }, 400);
+      const r = editNote(bot.id, id, text);
+      if (r === "gone") return c.json({ error: tr(loc, "The bot has already read this message.") }, 404);
+      if (r === "joined") return c.json({ error: tr(loc, "Several messages were joined into this one: it can be removed, not edited.") }, 409);
+      // The chat shows the message as typed: its copy there follows the new text.
+      const shown = rows.recentMessages(bot.id, bot.generation, 60, r.thread).filter((m) => m.body.kind === "message" && m.body.role === "user" && m.body.text === r.old).pop();
+      if (shown?.body.kind === "message") rows.rewrite(bot, bot.generation, shown.seq, { ...shown.body, text });
+    }
     return c.json({ ok: true, notes: waitingNotes(bot.id) });
   });
   /** « Reprendre ma note » (L94): the note a restart kept is sent again as a new message. */

@@ -116,6 +116,28 @@ test("L92: the device's time zone stamps each message when the profile has none;
   settings.saveProfile(userId, { timezone: "" });
 });
 
+test("OBT-025 / OBT-029: a waiting note can be rewritten and moved before the bot reads it; the chat's copy follows; a read one cannot", async () => {
+  const b = bots.byId((await fresh("File")).id)!;
+  const made = (w: string) => [{ type: "text" as const, text: w }];
+  rowStore.append(b, { kind: "message", role: "user", text: "un" } as never);
+  for (const w of ["un", "deux", "trois"]) steer(b, b.id, 0, w, [], async (words = w) => made(words));
+  const ids = (await call("GET", `/bots/${b.id}/notes`)).json.notes.map((n: { id: number }) => n.id) as number[];
+  const texts = (r: { json: { notes: { text: string }[] } }) => r.json.notes.map((n) => n.text);
+  // Move: the last one goes up one place; the first cannot go higher.
+  assert.deepEqual(texts(await call("PATCH", `/bots/${b.id}/notes/${ids[2]}`, { move: -1 })), ["un", "trois", "deux"]);
+  assert.equal((await call("PATCH", `/bots/${b.id}/notes/${ids[0]}`, { move: -1 })).status, 409);
+  // Edit: an empty text is refused; the new text is what the bot reads, and the chat shows it.
+  assert.equal((await call("PATCH", `/bots/${b.id}/notes/${ids[0]}`, { text: "  " })).status, 400);
+  assert.deepEqual(texts(await call("PATCH", `/bots/${b.id}/notes/${ids[0]}`, { text: "un, corrigé" })), ["un, corrigé", "trois", "deux"]);
+  assert.ok(rowStore.list(b.id, b.generation).some((r) => r.body.kind === "message" && r.body.text === "un, corrigé"));
+  assert.ok(!rowStore.list(b.id, b.generation).some((r) => r.body.kind === "message" && r.body.text === "un"));
+  const blocks = await drainSteering(b);
+  assert.deepEqual(blocks.slice(1).map((x) => (x as { text: string }).text), ["un, corrigé", "trois", "deux"]);
+  // Read: nothing left to edit or move.
+  assert.equal((await call("PATCH", `/bots/${b.id}/notes/${ids[0]}`, { text: "trop tard" })).status, 404);
+  assert.equal((await call("PATCH", `/bots/${b.id}/notes/${ids[1]}`, { move: 1 })).status, 409);
+});
+
 test("L58: a note typed during the work is introduced as an addition, listed, and can be taken back", async () => {
   const b = bots.byId((await fresh("Occupé")).id)!;
   steer(b, b.id, 0, "et la météo ?", [], async () => [{ type: "text", text: "et la météo ?" }]);
