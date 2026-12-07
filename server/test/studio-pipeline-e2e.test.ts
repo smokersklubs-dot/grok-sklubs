@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { spawn, spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { accessSync, chmodSync, constants, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join, resolve } from "node:path";
 import { Hono } from "hono";
 
 /**
@@ -30,8 +30,18 @@ process.env.VOICE_STT_PROVIDER = "whisper-cpp";
 delete process.env.VOICE_LOCAL;
 
 const found = (cmd: string, args = ["-version"]) => { try { return spawnSync(cmd, args, { stdio: "ignore", timeout: 20_000 }).status === 0; } catch { return false; } };
+const executableIn = (name: string, searchPath = process.env.PATH ?? ""): string | undefined => {
+  for (const directory of searchPath.split(delimiter)) {
+    const file = resolve(directory || ".", name);
+    try { accessSync(file, constants.X_OK); if (statSync(file).isFile()) return file; } catch { /* try the next PATH entry */ }
+  }
+  return undefined;
+};
+const chromeShim = (executable: string) => "#!/bin/sh\nexec '" + executable.replaceAll("'", "'\\''") + "' \"$@\"\n";
 const python = process.env.STUDIO_E2E_PYTHON || "python3";
-const chrome = ["chromium", "google-chrome", "google-chrome-stable", "chromium-browser"].find(c => found(c, ["--version"]));
+// Resolve before adding the shim to PATH: a bare "chromium" would execute the shim itself forever.
+const chrome = ["chromium", "google-chrome", "google-chrome-stable", "chromium-browser"]
+  .map(c => executableIn(c)).find((c): c is string => !!c && found(c, ["--version"]));
 const missing = !found("ffmpeg") ? "ffmpeg is not installed" : !found("ffprobe") ? "ffprobe is not installed"
   : !found(python, ["-c", "import json"]) ? python + " is not installed" : "";
 const renderMissing = missing || (!chrome ? "Chrome or Chromium is not installed"
@@ -54,7 +64,30 @@ const bot = bots.create(alice.id, { name: "Monteur" });
 // The desktop: the same template, run here; its library is this test's library folder instead of /root/libraries.
 const shim = join(work, "bin");
 mkdirSync(shim, { recursive: true });
-if (chrome) { writeFileSync(join(shim, "chromium"), `#!/bin/sh\nexec ${chrome} "$@"\n`); chmodSync(join(shim, "chromium"), 0o755); }
+if (chrome) {
+  writeFileSync(join(shim, "chromium"), chromeShim(chrome)); chmodSync(join(shim, "chromium"), 0o755);
+  console.log("[e2e] browser executable:", chrome);
+}
+test("the browser shim reaches the original executable with quoted paths and intact arguments", () => {
+  const directory = mkdtempSync(join(tmpdir(), "sklubot-browser-shim-"));
+  try {
+    const binaries = join(directory, "browser's bin"), shimDir = join(directory, "shim");
+    mkdirSync(binaries); mkdirSync(shimDir);
+    const original = join(binaries, "chromium");
+    writeFileSync(original, "#!/bin/sh\nprintf '%s\\n' \"$0\" \"$@\"\n", { mode: 0o755 });
+    const command = executableIn("chromium", binaries);
+    assert.equal(command, original, "the selected executable is absolute before the shim enters PATH");
+    writeFileSync(join(shimDir, "chromium"), chromeShim(command!), { mode: 0o755 });
+    const args = ["--headless", "argument with spaces", "quote's value", "literal $HOME"];
+    const result = spawnSync("chromium", args, {
+      env: { ...process.env, PATH: [shimDir, binaries].join(delimiter) },
+      encoding: "utf8", timeout: 2000, killSignal: "SIGKILL",
+    });
+    assert.equal(result.error, undefined, result.error?.message);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(result.stdout.trimEnd().split("\n"), [original, ...args]);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
 type Opts = { input?: string; signal?: AbortSignal; maxBytes?: number; output?: (chunk: Buffer) => Promise<void> };
 const runs: { template: string; seconds: number }[] = [];
 setStudioExecForTests((async (_bot: string, _user: string, _ws: string, argv: string[], timeoutSec: number, opts: Opts = {}) => {
