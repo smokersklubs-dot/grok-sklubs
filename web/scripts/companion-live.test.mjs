@@ -45,3 +45,30 @@ test('every real presentation maps to a valid engine pose',()=>{
 test('blink preference prevents procedural blinks',()=>{
  const e=new LivingEngine(()=>0);for(let i=0;i<600;i++){const f=e.step(1/60,{blinkEnabled:false});assert.equal(f.eyeOpen,1);}
 });
+
+import {profileKey,readCompanionProfile,writeCompanionProfile,clearCompanionProfile} from '../src/components/companion3d/profile-storage.mjs';
+import {DEFAULT_PROFILE} from '../../tools/character-lab/src/profiles.mjs';
+function memoryStorage(){const map=new Map();return {getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};}
+test('Factory profiles are scoped to one account and one bot',()=>{
+ const storage=memoryStorage();const p={...DEFAULT_PROFILE,shape:'ghost',material:'pearl',accessory:'halo'};
+ assert.deepEqual(writeCompanionProfile(storage,'a','bot1',JSON.stringify(p)),p);
+ assert.deepEqual(readCompanionProfile(storage,'a','bot1'),p);
+ assert.equal(readCompanionProfile(storage,'b','bot1'),null);
+ assert.equal(readCompanionProfile(storage,'a','bot2'),null);
+ assert.notEqual(profileKey('a:b','c'),profileKey('a','b:c'));
+ assert.throws(()=>profileKey('','bot1'));
+ clearCompanionProfile(storage,'b','bot1');assert.deepEqual(readCompanionProfile(storage,'a','bot1'),p);
+ clearCompanionProfile(storage,'a','bot1');assert.equal(readCompanionProfile(storage,'a','bot1'),null);
+});
+test('legacy profile migrates and invalid import keeps previous data',()=>{
+ const storage=memoryStorage();const legacy={schemaVersion:1,shape:'drop',material:'jelly',color:'#abcdef',personality:'calm',energy:.5,stiffness:90,damping:13,reducedMotion:true};
+ const p=writeCompanionProfile(storage,'a','bot',JSON.stringify(legacy));assert.equal(p.schemaVersion,2);assert.equal(p.shape,'drop');
+ assert.throws(()=>writeCompanionProfile(storage,'a','bot','{"schemaVersion":99}'));
+ assert.throws(()=>writeCompanionProfile(storage,'a','bot',' '.repeat(16385)));
+ assert.deepEqual(readCompanionProfile(storage,'a','bot'),p);
+});
+test('storage failure does not report successful profile import',()=>{
+ const storage={getItem:()=>null,setItem:()=>{throw Error('quota');},removeItem:()=>{throw Error('unavailable');}};
+ assert.throws(()=>writeCompanionProfile(storage,'a','bot',JSON.stringify(DEFAULT_PROFILE)),/quota/);
+ assert.throws(()=>clearCompanionProfile(storage,'a','bot'),/unavailable/);
+});
