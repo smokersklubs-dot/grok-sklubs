@@ -7977,6 +7977,7 @@ export const en = {
   "studio.stock.choose": "Choose the clip by {author} on {site}",
   "studio.stock.nothing": "Nothing found. Try other words: what you see, not what is said.",
   "studio.stock.skipped": "No key, so no search on: {sites}.",
+  "studio.stock.poweredBy": "Videos provided by",
   "studio.stock.from": "Only the chosen clip is downloaded. Its author and licence are noted for the credits.",
   "studio.stock.addPlaceholder": "What to show (e.g. a city at night)",
   "studio.stock.addLabel": "New cutaway at {time}",

@@ -7781,6 +7781,7 @@ export const zh: PartialDict = {
   "studio.stock.choose": "选择 {site} 上 {author} 的片段",
   "studio.stock.nothing": "没有找到。换个说法：描述看到的画面，而不是说的话。",
   "studio.stock.skipped": "没有密钥，未搜索：{sites}。",
+  "studio.stock.poweredBy": "视频来源：",
   "studio.stock.from": "只下载所选片段。作者和许可会记入署名。",
   "studio.stock.addPlaceholder": "要展示的画面（例如：夜晚的城市）",
   "studio.stock.addLabel": "{time} 处的新插入画面",

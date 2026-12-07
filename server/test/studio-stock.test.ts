@@ -46,8 +46,8 @@ setStockFetchForTests(async (url, init) => {
   const u = new URL(url);
   if (u.hostname === "api.pexels.com") {
     if (auth !== PEXELS_KEY) return new Response("{}", { status: 401 });
-    if (u.pathname === "/videos/search") return Response.json({ videos: [video(101), video(102), { id: 103, image: "https://evil.example/x.jpg", url: "https://www.pexels.com/v/103" }] });
-    const m = /^\/videos\/videos\/(\d+)$/.exec(u.pathname);
+    if (u.pathname === "/v1/videos/search") return Response.json({ videos: [video(101), video(102), { id: 103, image: "https://evil.example/x.jpg", url: "https://www.pexels.com/v/103" }] });
+    const m = /^\/v1\/videos\/videos\/(\d+)$/.exec(u.pathname);
     if (m) return Response.json(video(Number(m[1])));
   }
   if (u.hostname === "images.pexels.com") return new Response(new Uint8Array(jpeg), { headers: { "content-type": "image/jpeg" } });

@@ -3,21 +3,22 @@
  * parameters, the shape of the answer, the licence, the hosts of its pictures and files) is HERE and nowhere else, so
  * it can be checked against the official documentation and corrected in one place.
  *
- * ⚠️ TODO(owner): verify each adapter against the official documentation before going live. These request shapes were
- * written from the build team's knowledge of the public APIs; no copy of the documentation was available in the
- * repository or in an installed package to confirm them:
- *   - Pexels videos: https://www.pexels.com/api/documentation/#videos-search and
- *     https://www.pexels.com/api/documentation/#videos-show (header « Authorization: <key> »; terms and attribution:
- *     https://www.pexels.com/api/documentation/#guidelines, licence https://www.pexels.com/license/).
- *   - Pixabay videos: https://pixabay.com/api/docs/#api_search_videos (key as the `key` query parameter; « show where
- *     the videos are from » when search results are displayed, no permanent hotlinking: files are downloaded to the
- *     server; licence https://pixabay.com/service/license-summary/).
- * The tests (server/test/studio-stock.test.ts) use a fake server with these shapes; they do not prove the real ones.
+ * Checked against the official documentation on 2026-12-07:
+ *   - Pexels videos: https://www.pexels.com/api/documentation/ — `GET https://api.pexels.com/v1/videos/search`
+ *     (query, orientation landscape|portrait|square, per_page ≤ 80), one video `GET …/v1/videos/videos/:id`, key in a raw
+ *     « Authorization: <key> » header; « show a prominent link to Pexels » and credit the creator; 200 requests/hour.
+ *     Licence https://www.pexels.com/license/.
+ *   - Pixabay videos: https://pixabay.com/api/docs/ — `GET https://pixabay.com/api/videos/` with `key`, `q` (≤ 100
+ *     characters) or `id`, `per_page` 3–200, `safesearch`; « requests must be cached for 24 hours », « show your users
+ *     where the images and videos are from », no permanent hotlinking (files are downloaded to the server); 100
+ *     requests per 60 s. Licence https://pixabay.com/service/license-summary/.
+ * The tests (server/test/studio-stock.test.ts) use a fake server with these shapes.
  *
  * Rules kept for every provider: keys come from the owner (or the administrator) and travel only in the request to
- * the provider, never in a log, an error or an answer to the browser; search results are not cached by the server;
+ * the provider, never in a log, an error or an answer to the browser; Pixabay searches are cached 24 hours as its terms require (other providers' are not cached);
  * only the clip the owner picks is downloaded; its author, page, licence and date are recorded.
  */
+import { createHash } from "node:crypto";
 import { guardedFetch } from "./net.js";
 
 export interface StockHit {
@@ -85,9 +86,9 @@ function bestFile(files: StockFile[]): StockFile | null {
 }
 
 // ── Pexels ─────────────────────────────────────────────────────────────────────────────────────────────────────────
-// TODO(owner): verify https://www.pexels.com/api/documentation/#videos-search (query, orientation, per_page; answer
-// `videos[]` with id, width, height, url, image, duration, user{name,url}, video_files[{file_type,width,height,link}]).
-const PEXELS_API = "https://api.pexels.com/videos";
+// Answer: `videos[]` with id, width, height, url, image, duration, user{name,url}, video_files[{file_type,width,height,link}].
+// The /videos/ base is announced as deprecated by Pexels in favour of /v1/videos/.
+const PEXELS_API = "https://api.pexels.com/v1/videos";
 const pexelsHit = (v: any, thumbHosts: string[]): StockHit | null => {
   const id = String(num(v?.id) || "");
   const thumb = httpsOn(v?.image, thumbHosts);
@@ -117,8 +118,7 @@ export const pexels: StockAdapter = {
 };
 
 // ── Pixabay ────────────────────────────────────────────────────────────────────────────────────────────────────────
-// TODO(owner): verify https://pixabay.com/api/docs/#api_search_videos (key, q, id, per_page 3–200, safesearch; answer
-// `hits[]` with id, pageURL, duration, user, user_id, videos{large,medium,small,tiny:{url,width,height,thumbnail}}).
+// Answer: `hits[]` with id, pageURL, duration, user, user_id, videos{large,medium,small,tiny:{url,width,height,thumbnail}}).
 const PIXABAY_API = "https://pixabay.com/api/videos/";
 const pixabayHit = (v: any, thumbHosts: string[]): StockHit | null => {
   const id = String(num(v?.id) || "");
@@ -131,12 +131,24 @@ const pixabayHit = (v: any, thumbHosts: string[]): StockHit | null => {
   return { provider: "pixabay", id, thumb, width: num(shown.width), height: num(shown.height), seconds: num(v?.duration),
     author: user || "Pixabay", ...(user && userId ? { authorUrl: `https://pixabay.com/users/${encodeURIComponent(user)}-${userId}/` } : {}), page };
 };
+// Pixabay's terms: « requests must be cached for 24 hours ». In memory only, keyed by a hash (the key never stays readable).
+const dayCache = new Map<string, { at: number; data: unknown }>();
+async function cachedDay(url: string, load: () => Promise<any>): Promise<any> {
+  const id = createHash("sha256").update(url).digest("hex"), now = Date.now();
+  const hit = dayCache.get(id);
+  if (hit && now - hit.at < 86_400_000) return hit.data;
+  const data = await load();
+  if (dayCache.size >= 500) dayCache.delete(dayCache.keys().next().value!);
+  dayCache.set(id, { at: now, data });
+  return data;
+}
 export const pixabay: StockAdapter = {
   id: "pixabay", label: "Pixabay", licence: "Licence de contenu Pixabay", licenceUrl: "https://pixabay.com/service/license-summary/",
   signup: "https://pixabay.com/api/docs/",
   thumbHosts: ["cdn.pixabay.com", "i.vimeocdn.com"], fileHosts: ["cdn.pixabay.com", "player.vimeo.com"],
   async search(key, query, aspect, signal) {
-    const data = await getJson(`${PIXABAY_API}?${new URLSearchParams({ key, q: query.slice(0, 100), per_page: "20", safesearch: "true" })}`, {}, signal);
+    const url = `${PIXABAY_API}?${new URLSearchParams({ key, q: query.slice(0, 100), per_page: "20", safesearch: "true" })}`;
+    const data = await cachedDay(url, () => getJson(url, {}, signal));
     const hits = (Array.isArray(data?.hits) ? data.hits : []).map((v: unknown) => pixabayHit(v, this.thumbHosts)).filter(Boolean) as StockHit[];
     // No orientation parameter: the clips of the film's shape come first.
     const shape = (h: StockHit) => h.width && h.height ? (aspect === "vertical" ? h.height > h.width : aspect === "wide" ? h.width > h.height : Math.abs(h.width - h.height) < h.width * 0.2) : false;

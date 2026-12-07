@@ -7979,6 +7979,7 @@ export const fr: Dict = {
   "studio.stock.choose": "Choisir le plan de {author} sur {site}",
   "studio.stock.nothing": "Rien trouvé. Essaie d’autres mots : ce qu’on voit, pas ce qu’on dit.",
   "studio.stock.skipped": "Sans clé, pas de recherche sur : {sites}.",
+  "studio.stock.poweredBy": "Vidéos fournies par",
   "studio.stock.from": "Seul le plan choisi est téléchargé. Son auteur et sa licence sont notés pour les crédits.",
   "studio.stock.addPlaceholder": "Ce qu’on doit voir (ex. : une ville la nuit)",
   "studio.stock.addLabel": "Nouveau plan de coupe à {time}",

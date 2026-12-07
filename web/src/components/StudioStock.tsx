@@ -120,6 +120,10 @@ export function StudioStock({ bot, story, editable, time, onSeek, onChange }: {
             {!results.library.length && !results.stock.length && <p className="studio-picker-hint">{tr("studio.stock.nothing")}</p>}
             {results.skipped.length > 0 && <p className="studio-picker-hint">{tr("studio.stock.skipped", { sites: results.skipped.map(s => s === "pexels" ? "Pexels" : "Pixabay").join(", ") })}</p>}
             {results.failed.map(f => <p key={f.provider} className="studio-picker-hint">{f.message}</p>)}
+            {results.stock.length > 0 && <p className="studio-picker-hint">{tr("studio.stock.poweredBy")}{" "}
+              {[...new Set(results.stock.map(h => h.provider))].map((p, i) => <span key={p}>{i > 0 ? " · " : ""}
+                <a href={p === "pexels" ? "https://www.pexels.com" : "https://pixabay.com"} target="_blank" rel="noreferrer noopener">{p === "pexels" ? "Pexels" : "Pixabay"}</a></span>)}
+            </p>}
             {results.stock.length > 0 && <p className="studio-picker-hint">{tr("studio.stock.from")}</p>}
           </>}
         </div>}

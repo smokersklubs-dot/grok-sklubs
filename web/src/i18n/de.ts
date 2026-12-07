@@ -7830,6 +7830,7 @@ export const de: PartialDict = {
   "studio.stock.choose": "Clip von {author} auf {site} wählen",
   "studio.stock.nothing": "Nichts gefunden. Versuche andere Wörter: was man sieht, nicht was gesagt wird.",
   "studio.stock.skipped": "Ohne Schlüssel keine Suche auf: {sites}.",
+  "studio.stock.poweredBy": "Videos bereitgestellt von",
   "studio.stock.from": "Nur der gewählte Clip wird geladen. Urheber und Lizenz werden für den Abspann notiert.",
   "studio.stock.addPlaceholder": "Was man sehen soll (z. B. eine Stadt bei Nacht)",
   "studio.stock.addLabel": "Neuer Zwischenschnitt bei {time}",

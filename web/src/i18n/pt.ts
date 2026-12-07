@@ -7830,6 +7830,7 @@ export const pt: PartialDict = {
   "studio.stock.choose": "Escolher o plano de {author} no {site}",
   "studio.stock.nothing": "Nada encontrado. Tente outras palavras: o que se vê, não o que se diz.",
   "studio.stock.skipped": "Sem chave, sem busca em: {sites}.",
+  "studio.stock.poweredBy": "Vídeos fornecidos por",
   "studio.stock.from": "Só o plano escolhido é baixado. Autor e licença ficam anotados para os créditos.",
   "studio.stock.addPlaceholder": "O que mostrar (ex.: uma cidade à noite)",
   "studio.stock.addLabel": "Novo plano de corte em {time}",
