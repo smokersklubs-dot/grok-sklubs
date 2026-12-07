@@ -36,6 +36,12 @@ Craft Anything travaille toujours en **salle blanche** : rien de l’intérieur 
 
 Sous l'aperçu d'une page publiée par ton bot, **« Commenter la page »** : clique un élément de la page (un titre, un bouton, une image), il est entouré ; écris ce qu'il faut changer, puis **Envoyer**. Ton bot reçoit l'adresse de la page, l'emplacement de l'élément et ses mots, avec ta remarque.
 
+**Mode design (07/12/2026)** : le bot reçoit aussi le **HTML de l'élément** (sans ses scripts, 1 500 caractères au plus) et ses **styles calculés** (couleur, fond, police, taille, graisse, interligne, marges, arrondi, affichage, largeur, hauteur). Il sait donc exactement quel bloc changer et comment il est fait. Idée reprise d'Orca (« Design Mode »), sans son code.
+
+## Relire les changements d'une page, ligne par ligne
+
+Réglages → Pages → une page → **Comparer** une ancienne version : clique sur des lignes ajoutées (+) ou retirées (−) pour les choisir, écris une remarque, puis **Envoyer**. Le bot qui a fait la page reçoit le nom du fichier, les lignes choisies avec leur numéro et ta remarque. Idée reprise d'Orca (relecture annotée des changements), sans son code.
+
 Sécurité : la page reste dans son bac à sable (aucun accès à l'appli, à tes cookies ni à ton compte). L'aperçu demande la page avec `?sklubot-comment=1`, qui ajoute seulement un petit script de commentaire, inactif tant que tu n'appuies pas sur « Commenter ». L'appli ne croit que les messages venus de cet aperçu et revérifie chaque champ ; rien ne part sans ton clic. Le lien public de la page, lui, ne change pas.
 
 Au même endroit de la discussion : **« Annoter »** une image (repères numérotés, stylo), **« Montrer »** un endroit de l'écran du bot, et **« Remarque sur ce fichier »** dans « Fichiers modifiés ».

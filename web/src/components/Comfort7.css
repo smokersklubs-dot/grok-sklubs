@@ -118,6 +118,9 @@
 .diff-body .diff-del { background: var(--danger-soft); color: var(--text); }
 .diff-body .diff-fold { color: var(--text-3); font-style: italic; }
 .diff-sign { display: inline-block; width: 1.2em; user-select: none; }
+.diff-body .diff-pick { cursor: pointer; }
+.diff-body .diff-pick:hover, .diff-body .diff-pick:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+.diff-body .diff-pick.is-picked { box-shadow: inset 3px 0 0 var(--accent); }
 .conv-title { display: inline-flex; align-items: center; gap: 5px; overflow: hidden; }
 .conv-title > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 560px) { .bell-pop { position: fixed; top: 56px; left: 16px; right: 16px; width: auto; max-height: calc(100vh - 80px); } }

@@ -6243,6 +6243,9 @@ export const en = {
   "remarks.fileHead": "About the file",
   "remarks.fileOpen": "Remark on this file",
   "remarks.filePlaceholder": "What should change in {path}?",
+  "remarks.diffHead": "On your page \"{title}\", about these changed lines of the file",
+  "remarks.diffHint": "Click added or removed lines to comment on them and send your remark to the bot.",
+  "remarks.diffPlaceholder": "What should change on these {n} lines?",
   // L142 a step in full, a task's cost (StepDetail.tsx)
   "stepDetail.title": "Step detail",
   "stepDetail.open": "See this step in full",

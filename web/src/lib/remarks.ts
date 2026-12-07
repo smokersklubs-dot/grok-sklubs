@@ -17,7 +17,24 @@ export function pageRemarkMessage(head: string, pick: PagePick, remark: string):
   const words = cut(remark);
   if (!words || !head.trim()) return "";
   const quoted = pick.selection || pick.text;
-  return [head.trim(), `\`${pick.path.replace(/`/g, "")}\``, ...(quoted ? [quoteLines(quoted)] : []), "", words].join("\n");
+  // « Mode design »: the element's HTML and computed styles, so the bot changes exactly that block (they are page content).
+  const design = [
+    ...(pick.html ? ["```html", pick.html.replace(/```/g, "ˋˋˋ"), "```"] : []),
+    ...(pick.styles ? [`styles: ${pick.styles.replace(/`/g, "")}`] : []),
+  ];
+  return [head.trim(), `\`${pick.path.replace(/`/g, "")}\``, ...(quoted ? [quoteLines(quoted)] : []), ...design, "", words].join("\n");
+}
+
+/** One changed line of a compared page (PageExtras.tsx): added or removed, with its line number in that version. */
+export interface DiffPick { op: "add" | "del"; text: string; line?: number }
+
+/** Remarks on lines of a compared page: the page and file, each picked line (+ added / − removed), then the remark. */
+export function diffRemarkMessage(head: string, file: string, lines: DiffPick[], remark: string): string {
+  const words = cut(remark);
+  const f = file.trim().replace(/`/g, "");
+  if (!head.trim() || !words || !f || !lines.length) return "";
+  const shown = lines.slice(0, 30).map((l) => `${l.op === "add" ? "+" : "−"}${l.line ? ` ${l.line}` : ""} | ${l.text.replace(/```/g, "ˋˋˋ").slice(0, 400)}`);
+  return [`${head.trim()} \`${f}\``, "```diff", ...shown, ...(lines.length > 30 ? [`… (+${lines.length - 30})`] : []), "```", "", words].join("\n");
 }
 
 /** A numbered pin on an image, in fractions of its width and height (0–1). */
