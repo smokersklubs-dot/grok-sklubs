@@ -54,6 +54,7 @@ jobs:
           retention-days: 14
 
   server:
+    needs: qualification
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -124,6 +125,7 @@ jobs:
   # The whole dev gallery in Chromium at 4 widths (no page wider than the screen, every end reachable) and the
   # accessibility audit of each page. Its own job: it takes several minutes and needs only the web app.
   web-browser:
+    needs: qualification
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -143,6 +145,7 @@ jobs:
         run: npm run check:a11y -w web
 
   mobile:
+    needs: qualification
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     defaults:
