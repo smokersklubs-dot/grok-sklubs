@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SKLUBOT — Character Lab</title></head>
+<body><main><header><small>SKLUBOT / R&D / 01</small><h1>Living Character Lab</h1><p>Prototype WebGL 3D isolé. Les états sont des scénarios de test, pas des missions IA réelles.</p></header>
+<section class="layout"><div class="stage"><div id="viewport" aria-label="Personnage 3D interactif"></div><div class="stagebar"><span id="fps">— FPS</span><span id="meter">Audio : 0 %</span><button id="reset">Caméra initiale</button></div><p id="error" role="alert"></p></div>
+<aside aria-label="Paramètres"><h2>Personnage MASTER</h2>
+<label>Silhouette<select id="shape"><option value="cloud">Nuage organique</option><option value="pebble">Galet</option><option value="drop">Goutte</option><option value="star">Étoile douce</option></select></label>
+<label>Personnalité<select id="personality"><option value="curious">Curieux</option><option value="calm">Calme</option><option value="energetic">Énergique</option></select></label>
+<label>État de démonstration<select id="state"></select></label>
+<label>Matière<select id="material"><option value="silicone">Silicone</option><option value="velvet">Velours stylisé</option><option value="jelly">Gel stylisé</option><option value="chrome">Métal</option><option value="energy">Lumineux</option></select></label>
+<label>Couleur<input id="color" type="color" value="#e7e5f4"></label>
+<label>Énergie<input id="energy" type="range" min="0" max="100" value="65"></label>
+<label>Rigidité<input id="stiffness" type="range" min="20" max="150" value="80"></label>
+<label>Amortissement<input id="damping" type="range" min="3" max="28" value="12"></label>
+<label class="check"><input id="reduced" type="checkbox"> Mouvement réduit</label>
+<button id="touch">Tester une réaction tactile</button>
+<h2>Audio réel</h2><label>Fichier audio local<input id="file" type="file" accept="audio/*"></label>
+<audio id="audio" controls preload="metadata"></audio><button id="mic">Tester le microphone</button><button id="stop">Arrêter l’audio et le micro</button>
+<p class="hint">Aucun enregistrement ni envoi. Le micro est activé uniquement sur demande. Glisser pour tourner la caméra, toucher pour faire réagir le personnage.</p>
+<button id="save">Exporter le profil JSON</button>
+</aside></section></main><script type="module" src="/src/main.mjs"></script></body></html>
