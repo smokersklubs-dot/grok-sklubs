@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {LivingEngine,STATES,rms} from './engine.mjs';
+import {DEFAULT_PROFILE,MAX_PROFILE_BYTES,ProfileHistory,parseProfile,serializeProfile} from './profiles.mjs';
 import './style.css';
 const $=id=>document.getElementById(id);
 const engine=new LivingEngine(), viewport=$('viewport'), error=$('error'), audio=$('audio');
@@ -26,7 +27,28 @@ audio.addEventListener('pause',()=>{if(mode==='file'&&audio.paused){audioEpoch++
 audio.addEventListener('ended',()=>{if(mode==='file')stopAudio();});
 $('mic').onclick=async()=>{stopAudio();const token=++audioEpoch;try{if(!navigator.mediaDevices?.getUserMedia)throw Error('Micro indisponible : utiliser localhost ou HTTPS.');const input=await navigator.mediaDevices.getUserMedia({audio:true});if(token!==audioEpoch||stopped){input.getTracks().forEach(t=>t.stop());return;}stream=input;await context();if(token!==audioEpoch||!stream)return;connect(ctx.createMediaStreamSource(stream),false);mode='mic';state('speaking');}catch(e){if(token===audioEpoch){stopAudio();report(e);}}};
 $('stop').onclick=stopAudio;
-$('save').onclick=()=>{const profile={schemaVersion:1,shape:$('shape').value,material:$('material').value,color:$('color').value,personality:$('personality').value,energy:+$('energy').value/100,stiffness:+$('stiffness').value,damping:+$('damping').value,reducedMotion:$('reduced').checked};const href=URL.createObjectURL(new Blob([JSON.stringify(profile,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=href;a.download='sklubot-character-profile.json';a.click();setTimeout(()=>URL.revokeObjectURL(href),1000);};
+const STORAGE_KEY='sklubot.character-lab.profile.v1';
+const readProfile=()=>({schemaVersion:1,shape:$('shape').value,material:$('material').value,color:$('color').value,personality:$('personality').value,energy:+$('energy').value/100,stiffness:+$('stiffness').value,damping:+$('damping').value,reducedMotion:$('reduced').checked});
+const history=new ProfileHistory(readProfile());
+function profileStatus(message){$('profile-status').textContent=message;}
+function refreshHistory(){$('undo').disabled=!history.canUndo;$('redo').disabled=!history.canRedo;}
+function applyProfile(p){
+ for(const key of ['shape','material','color','personality','stiffness','damping'])$(key).value=String(p[key]);
+ $('energy').value=String(p.energy*100);$('reduced').checked=p.reducedMotion;
+ engine.setPersonality(p.personality);if(mat)material();refreshHistory();
+}
+function commitProfile(p){history.commit(p);applyProfile(history.value);}
+for(const id of ['shape','material','color','personality','energy','stiffness','damping','reduced']){
+ $(id).addEventListener('change',()=>{history.commit(readProfile());refreshHistory();});
+}
+mq.addEventListener('change',()=>{history.commit(readProfile());refreshHistory();});
+$('undo').onclick=()=>applyProfile(history.undo());$('redo').onclick=()=>applyProfile(history.redo());
+$('reset-profile').onclick=()=>commitProfile({...DEFAULT_PROFILE,reducedMotion:mq.matches});
+$('import-profile').onchange=async()=>{const file=$('import-profile').files?.[0];if(!file)return;try{if(file.size>MAX_PROFILE_BYTES)throw Error('Profil trop volumineux');commitProfile(parseProfile(await file.text()));profileStatus('Profil importé.');}catch(e){profileStatus('Import refusé : '+e.message);}finally{$('import-profile').value='';}};
+$('save-local').onclick=()=>{try{localStorage.setItem(STORAGE_KEY,serializeProfile(readProfile()));profileStatus('Profil sauvegardé sur cet appareil.');}catch(e){profileStatus('Sauvegarde impossible : '+e.message);}};
+$('load-local').onclick=()=>{try{const data=localStorage.getItem(STORAGE_KEY);if(data===null)throw Error('Aucun profil local');commitProfile(parseProfile(data));profileStatus('Profil restauré.');}catch(e){profileStatus('Restauration impossible : '+e.message);}};
+$('save').onclick=()=>{try{const href=URL.createObjectURL(new Blob([serializeProfile(readProfile())],{type:'application/json'}));const a=document.createElement('a');a.href=href;a.download='sklubot-character-profile.json';a.click();setTimeout(()=>URL.revokeObjectURL(href),1000);}catch(e){profileStatus('Export impossible : '+e.message);}};
+refreshHistory();
 const sample=new Float32Array(1024);
 const base=new THREE.Vector3(),p=new THREE.Vector3(),eyeDirection=new THREE.Vector3(),front=new THREE.Vector3(0,0,1);
 function surface(dir,t,wave,shape){
