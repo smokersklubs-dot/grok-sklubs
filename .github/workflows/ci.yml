@@ -135,6 +135,7 @@ jobs:
       # (server/test/require-env.ts). SKLUBOT_A11Y_IMAGE: the live AT-SPI test (app-tree.test.ts, Mousepad read and used
       # through the accessibility bus) runs in the image built above ("sklubot-desktop", npm run computer:build).
       - name: Server tests
+        working-directory: server
         env:
           SKLUBOT_REQUIRE_BROWSER: '1'
           SKLUBOT_REQUIRE_DOCKER: '1'
@@ -143,7 +144,27 @@ jobs:
           # The host Chromium build can lack H.264/AAC. Google Chrome is qualified with the exact MP4 scenario;
           # the production desktop browser is independently checked above. An invalid override fails explicitly.
           STUDIO_E2E_BROWSER: google-chrome
-        run: npm run test -w server
+        # Both invocations keep the npm test runner and its 120 s file deadline. The two full-resolution
+        # Studio encodes run after the other files, so they do not compete with parallel server tests.
+        run: |
+          studio_test='test/studio-pipeline-e2e.test.ts'
+          other_tests=()
+          studio_found=0
+          for test_file in test/*.test.ts; do
+            if [[ "$test_file" == "$studio_test" ]]; then
+              studio_found=1
+            else
+              other_tests+=("$test_file")
+            fi
+          done
+          [[ "$studio_found" == 1 && ${#other_tests[@]} -gt 0 ]] || { echo 'Incomplete server test inventory'; exit 1; }
+          printf 'Server test files: %s ordinary + 1 Studio (all included)\n' "${#other_tests[@]}"
+          ordinary_result=0
+          npx --no-install tsx --test --test-timeout=120000 "${other_tests[@]}" || ordinary_result=$?
+          studio_result=0
+          npx --no-install tsx --test --test-timeout=120000 "$studio_test" || studio_result=$?
+          if (( ordinary_result != 0 )); then exit "$ordinary_result"; fi
+          exit "$studio_result"
 
   # The whole dev gallery in Chromium at 4 widths (no page wider than the screen, every end reachable) and the
   # accessibility audit of each page. Its own job: it takes several minutes and needs only the web app.
