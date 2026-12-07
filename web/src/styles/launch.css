@@ -26,6 +26,38 @@
 .ln-hero-note { margin-top: 12px; font-size: 13.5px; color: var(--text-3); }
 .ln-hero-stage { position: relative; z-index: 1; max-width: 1180px; margin: 64px auto 0; padding: 0 16px; }
 
+/* The hero over the troupe's picture (PromoArt.tsx): an always-dark rounded stage under the nav, the picture (or its
+   muted loop, faded in once playing) covering it, the troupe below the call to action. A scrim darkens the top so the
+   headline stays AA whatever frame shows. Under 600 px, the phone picture (9:16) and never the loop. */
+.ln-hero.is-media { margin-top: 0; padding: 8px 0 24px; }
+.ln-hero-top { position: relative; isolation: isolate; margin: 0 8px; padding: 72px 0 clamp(240px, 28vw, 420px); border-radius: 28px; overflow: hidden; background: #050607; }
+.ln-hero-media { position: absolute; inset: 12% 0 0; z-index: -1; }
+.ln-hero-media picture, .ln-hero-media img, .ln-hero-loop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; }
+.ln-hero-loop { opacity: 0; transition: opacity 0.9s var(--pub-ease); }
+.ln-hero-loop.is-playing { opacity: 1; }
+.ln-hero-scrim { position: absolute; inset: -14% 0 0; background: linear-gradient(180deg, #050607 0%, #050607 14%, rgba(5, 6, 7, 0.9) 30%, rgba(5, 6, 7, 0.82) 55%, rgba(5, 6, 7, 0.5) 70%, rgba(5, 6, 7, 0) 86%); }
+.ln-hero-top .ln-h1 { color: #fff; text-shadow: 0 2px 24px rgba(0, 0, 0, 0.5); }
+.ln-hero-top .ln-h1 em { text-shadow: none; }
+.ln-hero-top .ln-sub { color: #d5d9df; }
+.ln-hero-top .ln-hero-note, .ln-hero-top .ln-trust { color: #c3c8cf; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8); }
+@media (min-width: 760px) { .ln-hero.is-media { padding-top: 10px; } .ln-hero-top { margin: 0 12px; padding-top: 96px; border-radius: 32px; } }
+@media (max-width: 599px) { .ln-hero-top { margin: 0 6px; padding-bottom: 340px; border-radius: 22px; } .ln-hero-media { inset: 20% 0 0; } }
+
+/* The pépites: copy and the pépite picture side by side, on a soft sun light. */
+.ln-section.is-pepite { background: radial-gradient(60% 70% at 85% 40%, color-mix(in srgb, var(--sun) 16%, transparent), transparent 70%); }
+.ln-pep { display: grid; gap: 32px; align-items: center; }
+.ln-pep .pub-head { margin-bottom: 0; }
+.ln-pep-list { display: grid; gap: 12px; margin-top: 24px; font-size: 16px; font-weight: 550; color: var(--text); }
+.ln-pep-list li { display: flex; align-items: center; gap: 10px; }
+.ln-pep-list svg { flex: none; padding: 4px; box-sizing: content-box; border-radius: 999px; background: var(--sun); color: var(--sun-fg); }
+.ln-pep-art { display: block; max-width: 460px; width: 100%; margin: 0 auto; }
+.ln-pep-art img { display: block; width: 100%; height: auto; border-radius: 28px; box-shadow: 0 30px 80px -30px rgba(10, 12, 16, 0.45), 0 0 0 1px var(--pub-line); }
+@media (min-width: 900px) { .ln-pep { grid-template-columns: 1.1fr 0.9fr; gap: 64px; } }
+
+/* The characters' gallery picture, framed on the dark stage. */
+.ln-gallery { display: block; max-width: 1100px; margin: 0 auto 40px; }
+.ln-gallery img { display: block; width: 100%; height: auto; border-radius: 24px; box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.1); }
+
 /* The stage: the team on the film's frame. */
 .ln-stage { position: relative; }
 .ln-cast { position: relative; z-index: 2; display: flex; justify-content: center; align-items: flex-end; gap: clamp(4px, 2.4vw, 34px); margin-bottom: -18px; pointer-events: none; }
@@ -129,8 +161,8 @@
 .ln-honest p { margin-top: 4px; font-size: 14px; line-height: 1.55; color: var(--text-2); }
 
 /* ---------- The characters' stage: always dark ---------- */
-/* The always-dark stages (the hero, the characters): the palette's dark tokens, whatever the theme. */
-.ln-scene, .ln-hero.is-media { --bg: #050607; --surface: #0e1012; --surface-2: #16181b; --surface-3: #202327; --border: #22252a; --text: #f4f5f7; --text-2: #aab0b9; --text-3: #8e949d; --ink: #f4f5f7; --ink-fg: #0a0b0d; --accent: #3d7bff; --accent-fg: #020818; --accent-hover: #6597ff; --brand: #7aa6ff; --brand-soft: #0f1e44; --ok: #4fd18b; --focus: #7aa6ff; --pub-line: rgba(255, 255, 255, 0.08); --pub-line-2: rgba(255, 255, 255, 0.15); --pub-card: rgba(255, 255, 255, 0.04); --pub-card-solid: #0e1012; --pub-hi: linear-gradient(100deg, #3d7bff 0%, #3ee6a0 52%, #ffe94d 100%); color-scheme: dark; color: var(--text); }
+/* The always-dark stages (the hero's picture, the characters): the palette's dark tokens, whatever the theme. */
+.ln-scene, .ln-hero-top { --bg: #050607; --surface: #0e1012; --surface-2: #16181b; --surface-3: #202327; --border: #22252a; --text: #f4f5f7; --text-2: #aab0b9; --text-3: #8e949d; --ink: #f4f5f7; --ink-fg: #0a0b0d; --accent: #3d7bff; --accent-fg: #020818; --accent-hover: #6597ff; --brand: #7aa6ff; --brand-soft: #0f1e44; --ok: #4fd18b; --focus: #7aa6ff; --pub-line: rgba(255, 255, 255, 0.08); --pub-line-2: rgba(255, 255, 255, 0.15); --pub-card: rgba(255, 255, 255, 0.04); --pub-card-solid: #0e1012; --pub-hi: linear-gradient(100deg, #3d7bff 0%, #3ee6a0 52%, #ffe94d 100%); color-scheme: dark; color: var(--text); }
 .ln-scene { overflow: hidden; background: radial-gradient(120% 70% at 50% 0%, #0d1a3a 0%, #050607 55%); }
 .ln-scene .chr { --chr-dot: var(--chr-dot-d); }
 .ln-scene .pub-h2 { color: #fff; }

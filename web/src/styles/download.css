@@ -105,3 +105,7 @@
   .dlp-laptop, .dlp-phone, .dlp-mock-key.is-go, .dlp-first { animation: none !important; }
   .dlp-chips a:hover { transform: none; }
 }
+
+/* The download page's picture (PromoArt.tsx): the troupe at the laptop and the phone, framed under the hero. */
+.dlp-hero-pic { display: block; max-width: 1040px; margin: 56px auto 0; }
+.dlp-hero-pic img { display: block; width: 100%; height: auto; border-radius: 28px; box-shadow: 0 30px 80px -30px rgba(10, 12, 16, 0.45), 0 0 0 1px var(--pub-line); }

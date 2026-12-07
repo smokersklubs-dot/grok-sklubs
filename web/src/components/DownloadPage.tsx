@@ -19,6 +19,7 @@ import { Icon, type IconName } from "./Icon";
 import { DL_LABEL, mbOf, pickFile } from "./LandingApps";
 import { MediaVideo } from "./MediaVideo";
 import { Bot, FALLBACK } from "./LandingVisuals";
+import { PromoArt } from "./PromoArt";
 import { PublicFoot, PublicNav, SectionHead, useReveal, useSpotlight } from "./PublicChrome";
 import "../styles/landing.css";
 import "../styles/launch.css";
@@ -242,6 +243,7 @@ export default function DownloadPage() {
             </div>
             <div className="dlp-hero-art ln-up" style={{ "--d": 3 } as React.CSSProperties}><Devices /></div>
           </div>
+          <div className="pub-in"><PromoArt art="telecharger" className="dlp-hero-pic ln-up" sizes="(min-width: 1240px) 1200px, calc(100vw - 32px)" alt={t("promo.alt.telecharger")} /></div>
         </section>
 
         {os === "windows" || os === "mac" ? <FirstLaunch os={os} /> : null}
