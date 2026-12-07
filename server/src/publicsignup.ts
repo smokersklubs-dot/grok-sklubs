@@ -36,7 +36,7 @@
  */
 import { randomUUID } from "node:crypto"; import { localize } from "./lang/index.js"; import { isLocale } from "./clientshared/locales.js"; import { byLocale } from "./lang/index.js";
 import type { Context, Hono } from "hono";
-import { mailConfigured, sendSystemMail } from "./accountmail.js";
+import { linkMailHtml, mailConfigured, sendSystemMail } from "./accountmail.js";
 import { originAllowed } from "./auth.js";
 import { config } from "./config.js";
 import { creditPacks, paymentsOn } from "./credits.js";
@@ -234,10 +234,11 @@ function sendVerification(user: UserRecord) {
     q.run("DELETE FROM email_verifications WHERE user_id = ? OR expires_at < ?", user.id, now());
     q.run("INSERT INTO email_verifications (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)", sha256(token), user.id, now(), expires);
   });
-  const mail = byLocale(user.locale, MAIL)(`${config.publicUrl}/?verify_email=${encodeURIComponent(token)}`, hoursLeft(expires - now()));
+  const link = `${config.publicUrl}/?verify_email=${encodeURIComponent(token)}`;
+  const mail = byLocale(user.locale, MAIL)(link, hoursLeft(expires - now()));
   audit(user.id, "account", "E-mail verification link sent");
   // Sent after answering; the token is never logged.
-  setImmediate(() => { void sendSystemMail(user.email, mail.subject, mail.text).catch((err) => console.error(`[account-mail] verification e-mail not sent: ${(err as Error).message}`)); });
+  setImmediate(() => { void sendSystemMail(user.email, mail.subject, mail.text, linkMailHtml(mail.text, link, "verify", user.locale)).catch((err) => console.error(`[account-mail] verification e-mail not sent: ${(err as Error).message}`)); });
 }
 
 interface Flags { email_verify_pending: number; onboarding_pending: number; push_prompt: string }
