@@ -140,7 +140,7 @@ test("rotation: dry run counts, the real run re-seals every column and JSON fiel
   setKeys(`k1:${K1}`);
   q.run("INSERT INTO connectors (id, user_id, name, url, token_enc, created_at) VALUES ('c1', ?, 'MCP', 'https://mcp.example', ?, ?)", owner.id, seal("tok-k1"), t);
   q.run("INSERT INTO server_keys (name, public, private_enc, created_at) VALUES ('test', 'pub', ?, ?)", legacySeal("{\"jwk\":1}"), t);
-  q.run("INSERT INTO settings (user_id, voice) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET voice = excluded.voice", owner.id, JSON.stringify({ mode: "auto", sttKeyEnc: legacySeal("stt-key"), fishKeyEnc: seal("fish-key") }));
+  q.run("INSERT INTO settings (user_id, voice) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET voice = excluded.voice", owner.id, JSON.stringify({ mode: "auto", sttKeyEnc: legacySeal("stt-key"), fishKeyEnc: seal("fish-key"), elevenKeyEnc: seal("eleven-key") }));
   q.run("INSERT INTO two_factor (user_id, secret_enc, enabled_at, updated_at) VALUES (?, ?, ?, ?)", other.id, legacySeal("JBSWY3DPEHPK3PXP"), t, t);
   // One value no key opens: reported and left as it is.
   const broken = legacySeal("lost", "a-session-secret-nobody-has-anymore-000");
@@ -152,12 +152,12 @@ test("rotation: dry run counts, the real run re-seals every column and JSON fiel
   const dry = rotateDataKeys(db, { dryRun: true });
   assert.equal(snapshot(), before, "the dry run writes nothing");
   assert.equal(dry.newKey, "k2");
-  assert.equal(dry.resealed, 7);
+  assert.equal(dry.resealed, 8);
   assert.equal(dry.unreadable, 1);
   assert.ok(dry.problems.some((p) => p.includes("vault.password_enc")));
   const where = dry.locations.map((l) => l.where);
   for (const known of Object.keys(KNOWN_SEALED)) assert.ok(where.includes(known), `${known} is scanned`);
-  assert.ok(where.includes("settings.voice (sttKeyEnc, ttsKeyEnc, fishKeyEnc)"));
+  assert.ok(where.includes("settings.voice (sttKeyEnc, ttsKeyEnc, fishKeyEnc, elevenKeyEnc)"));
   assert.match(reportText(dry), /Essai à blanc/);
 
   // Owner-only over HTTP; the rotate route is a dry run unless told otherwise.
@@ -169,7 +169,7 @@ test("rotation: dry run counts, the real run re-seals every column and JSON fiel
   assert.equal(snapshot(), before);
 
   const real = rotateDataKeys(db);
-  assert.equal(real.resealed, 7);
+  assert.equal(real.resealed, 8);
   assert.equal(real.unreadable, 1);
   // Everything readable is now under k2 (the unreadable value is untouched).
   for (const r of q.all<{ id: string; password_enc: string }>("SELECT id, password_enc FROM vault WHERE id IN ('vl','vs','vx')")) {
@@ -177,7 +177,7 @@ test("rotation: dry run counts, the real run re-seals every column and JSON fiel
     else assert.match(r.password_enc, /^v2:k2:/);
   }
   const voice = JSON.parse(q.get<{ voice: string }>("SELECT voice FROM settings WHERE user_id = ?", owner.id)!.voice);
-  assert.match(voice.sttKeyEnc, /^v2:k2:/); assert.match(voice.fishKeyEnc, /^v2:k2:/); assert.equal(voice.mode, "auto");
+  assert.match(voice.sttKeyEnc, /^v2:k2:/); assert.match(voice.fishKeyEnc, /^v2:k2:/); assert.match(voice.elevenKeyEnc, /^v2:k2:/); assert.equal(voice.mode, "auto");
   // A second run has nothing left to do.
   assert.equal(rotateDataKeys(db).resealed, 0);
 
