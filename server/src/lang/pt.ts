@@ -2762,6 +2762,7 @@ export const pt: Record<string, string> = {
   "No such poll.": "Essa enquete não existe.",
   "No such pin.": "Essa fixação não existe.",
   "unattended is \"ask\" or \"rules\".": "unattended deve ser «ask» (perguntar) ou «rules» (regras).",
+  "Too late: this thread is already deleted.": "Tarde demais: esta conversa já foi apagada.",
   "enabled must be true or false.": "enabled precisa ser true ou false.",
   "mute must be 8h, forever or off.": "mute precisa ser 8h, forever ou off.",
   "deviceId must be a string or null.": "deviceId precisa ser um texto ou null.",

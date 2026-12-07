@@ -2762,6 +2762,7 @@ export const it: Record<string, string> = {
   "No such poll.": "Questo sondaggio non esiste.",
   "No such pin.": "Questo messaggio fissato non esiste.",
   "unattended is \"ask\" or \"rules\".": "unattended deve essere «ask» (chiedere) o «rules» (regole).",
+  "Too late: this thread is already deleted.": "Troppo tardi: questa discussione è già stata eliminata.",
   "enabled must be true or false.": "enabled deve essere true o false.",
   "mute must be 8h, forever or off.": "mute deve essere 8h, forever o off.",
   "deviceId must be a string or null.": "deviceId deve essere un testo o null.",
