@@ -90,7 +90,14 @@ test("'too long' errors are recognised; the spill notice says where the full res
 
 // ── In a real turn ───────────────────────────────────────────────────────────
 const seen: TurnRequest[] = [];
-let tooLongAbove = Infinity;
+/**
+ * "Too long" while a model request is larger than the first one of the test minus a margin: the full history fails, the
+ * compacted one fits. Relative, so the size of the system prompt and of the tool list (which grow with features) does
+ * not matter.
+ */
+let tooLong = false;
+let firstSize = 0;
+const TOO_LONG_MARGIN = 10_000;
 const size = (req: TurnRequest) => req.system.length + JSON.stringify(req.tools).length + JSON.stringify(req.messages).length;
 const scripted: LlmProvider = {
   id: "script", label: "Scripted", models: ["script-1"], available: () => true,
@@ -98,7 +105,8 @@ const scripted: LlmProvider = {
     seen.push(req);
     const last = JSON.stringify(req.messages[req.messages.length - 1]);
     if (/compaction engine/.test(last)) return { content: [text("## Primary request\n- keep going\n## Next step\n- answer")], stopReason: "end", usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 }, model: req.model };
-    if (size(req) > tooLongAbove) throw new ProviderError("Scripted API error 400: prompt is too long: 300000 tokens > 200000 maximum", { status: 400, transient: false, code: "context_length" });
+    if (tooLong && !firstSize) firstSize = size(req);
+    if (tooLong && size(req) > firstSize - TOO_LONG_MARGIN) throw new ProviderError("Scripted API error 400: prompt is too long: 300000 tokens > 200000 maximum", { status: 400, transient: false, code: "context_length" });
     req.onText?.("answered");
     return { content: [text("answered")], stopReason: "end", usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 }, model: req.model };
   },
@@ -159,10 +167,10 @@ test("a 'too long' answer from the provider: compact, then the same model once m
   const bot = (await call("POST", "/bots", { name: "Trop" })).json.bot as Bot;
   fill(bot, 6, 20_000);
   seen.length = 0;
-  tooLongAbove = 150_000;
+  tooLong = true; firstSize = 0;
   await call("POST", `/bots/${bot.id}/messages`, { text: "continue" });
   await settle(bot.id);
-  tooLongAbove = Infinity;
+  tooLong = false;
   const rows = await rowsOf(bot.id);
   assert.ok(rows.some((r) => r.body.kind === "message" && r.body.role === "assistant" && r.body.text === "answered"), JSON.stringify(rows.map((r) => r.body).slice(-4)));
   assert.ok(!rows.some((r) => r.body.kind === "notice" && /backup|secours/.test(r.body.text)));
