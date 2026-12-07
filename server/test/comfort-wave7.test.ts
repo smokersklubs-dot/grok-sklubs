@@ -440,3 +440,22 @@ test("OBT-076: a thread is renamed, archived (writing in it reopens it) and dele
   assert.equal(undeleteThread(bot(), parent.seq), false);
   assert.equal(listThreads(bot()).length, 0);
 });
+
+test("OBT-088: the global search also finds routines and files of the caller's own bots, never someone else's", async () => {
+  const { writeFileSync, mkdirSync } = await import("node:fs");
+  const { workspaceOf } = await import("../src/computer.js");
+  const b = await fresh("Chercheuse");
+  routines.create(b.id, { name: "Relance facture Zébulon", prompt: "Relance le client", trigger: "cron", schedule: "0 9 * * 1", timezone: "Europe/Paris" });
+  mkdirSync(path.join(workspaceOf(b.id), "devis"), { recursive: true });
+  writeFileSync(path.join(workspaceOf(b.id), "devis", "zebulon-2026.pdf"), "x");
+  const r = await call("GET", "/search?q=zébulon");
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.json.routines.map((x: { name: string; botName: string }) => [x.name, x.botName]), [["Relance facture Zébulon", "Chercheuse"]]);
+  assert.deepEqual(r.json.files.map((x: { path: string; dir: boolean }) => [x.path, x.dir]), [["devis/zebulon-2026.pdf", false]]);
+  assert.ok(Array.isArray(r.json.hits));
+  // One letter: nothing is searched. Another account: nothing of this bot.
+  const short = await call("GET", "/search?q=z");
+  assert.deepEqual([short.json.routines, short.json.files], [[], []]);
+  const theirs = await call("GET", "/search?q=zebulon", undefined, other);
+  assert.deepEqual([theirs.json.routines, theirs.json.files], [[], []]);
+});

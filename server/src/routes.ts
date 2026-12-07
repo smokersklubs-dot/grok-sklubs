@@ -50,7 +50,7 @@ import { REACTIONS, type CheckinSettings, type ReactionEmoji, type ServerEvent, 
 import { videoService } from "./video.js";
 import { higgsfieldFor } from "./agent/tools.js"; import { registerMediaRoutes } from "./mediaroutes.js"; import { imageServiceFor } from "./mediakeys.js"; // audit OGAI: own media keys, Wan2GP
 import { dropRecording, noteInput, recording, retryRecording, saveRecording, startRecording, stopRecording } from "./teach.js";
-import { dayBound, searchMessages } from "./convsearch.js";
+import { dayBound, searchMessages } from "./convsearch.js"; import { searchFiles, searchRoutines } from "./globalsearch.js";
 import { registerMemoryNoteRoutes } from "./memoryroutes.js";
 import { approvals, account, audit, auditList, bots, clip, feedback, history, memories, pages, policies, publicBot, publicVault, rows, sections, settings, sha256, skills, skillText, tasks, users, vault, type BotRecord, type UserRecord, type VaultFields } from "./store.js";
 import { controlRequest, finishTakeover, holdControl, releaseControl } from "./takeover.js";
@@ -1281,7 +1281,7 @@ registerBrowserCallRoutes(api, (c) => accessBot(c, "talk"));
 
 api.get("/search", (c) => {
   const query = (c.req.query("q") ?? "").trim();
-  return c.json({ hits: query.length >= 2 ? searchMessages(c.get("user").id, query, { since: dayBound(c.req.query("since")), until: dayBound(c.req.query("until"), true) }) : [] }); // L73: date filter
+  return c.json({ hits: query.length >= 2 ? searchMessages(c.get("user").id, query, { since: dayBound(c.req.query("since")), until: dayBound(c.req.query("until"), true) }) : [], routines: searchRoutines(c.get("user").id, query), files: searchFiles(c.get("user").id, query) }); // OBT-088: routines and files too (globalsearch.ts) // L73: date filter
 });
 api.get("/bots/:id/history/:generation", (c) => {
   const bot = ownBot(c);
