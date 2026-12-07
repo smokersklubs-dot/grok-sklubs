@@ -193,3 +193,22 @@ test("audit 10: the verification e-mail says « dans l'heure » / « dans les 5 
   assert.match(MAIL.en("https://x", 1).text, /within 1 hour,/);
   for (const l of ["fr", "en", "es", "de", "it", "pt"] as const) assert.doesNotMatch(MAIL[l]("https://x", 5).text, /\(s\)|\(n\)|\/e\b/, l);
 });
+
+test("audit 7 / P14: /me says who owns the server; a voice call says at once that the bot has no model to answer", async () => {
+  const me = await call("GET", "/me");
+  assert.equal(me.json.serverOwner, true, "the first account owns the server");
+  const bot = bots.primary(me.json.user.id)!;
+  const voice = await call("GET", `/bots/${bot.id}/voice`);
+  assert.equal(voice.status, 200);
+  assert.equal(voice.json.noModel, true, "no API key in the test: the demo stand-in cannot answer a call");
+  const { noAnsweringModel } = await import("../src/modellabels.js");
+  assert.equal(noAnsweringModel({ userId: me.json.user.id, model: "claude-code:opus" }), false, "a subscription counts as a model");
+});
+
+test("audit 72: Surveillance's texts write numbers with the reader's thousands separator", async () => {
+  const { render } = await import("../src/sentinel/texts.js");
+  const fr = render("disk_low", { v: "low", freeMb: 1385, totalMb: 258019, minMb: 2048 }, {}, "fr");
+  assert.match(fr.explanation.replace(/\s/g, " "), /1 385 Mo .*258 019 Mo/);
+  const en = render("disk_low", { v: "low", freeMb: 1385, totalMb: 258019, minMb: 2048 }, {}, "en");
+  assert.match(en.explanation, /1,385 MB free out of 258,019 MB/);
+});

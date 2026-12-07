@@ -1,4 +1,4 @@
-import { body, fail, HttpError } from "./routeinput.js"; import { knownErrorResponse, refusalText, serverErrorText } from "./apierrors.js"; import { GEM_HUNT, gemHuntCreatedText, gemHuntPrompt } from "./gemhunt.js"; import { isGemHuntPrompt } from "./clientshared/gemhunt.js"; import { effectiveDefaultLabel, labelModels } from "./modellabels.js"; import { ComputerDiskFullError } from "./computerguard.js"; import { isLocale } from "./clientshared/locales.js"; import type { Locale } from "./shared.js";
+import { body, fail, HttpError } from "./routeinput.js"; import { knownErrorResponse, refusalText, serverErrorText } from "./apierrors.js"; import { GEM_HUNT, gemHuntCreatedText, gemHuntPrompt } from "./gemhunt.js"; import { isGemHuntPrompt } from "./clientshared/gemhunt.js"; import { effectiveDefaultLabel, labelModels, noAnsweringModel } from "./modellabels.js"; import { ComputerDiskFullError } from "./computerguard.js"; import { isLocale } from "./clientshared/locales.js"; import type { Locale } from "./shared.js";
 import { registerSectionRoutes } from "./sectionroutes.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { registerBrandKitRoutes } from "./brandkitroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js";
 import { createHash } from "node:crypto";
 import { freeLlmProviderFor, freeLlmRef, registerFreeLlmRoutes } from "./freellmapi.js";
@@ -274,10 +274,10 @@ api.get("/me", (c) => {
   const video: VideoStatus = { provider: videoService()?.id ?? null, higgsfield: !!user && !!higgsfieldFor(user.id) };
   const locale = user?.locale ?? pickLocale(c.req.query("locale"), c.req.header("accept-language"));
   // Hosted mode only (no field at all otherwise): the public pages to link and, signed in, whether this is an operator.
-  const hosted = hostedMode() ? { operator: !!user && isOperator(user.id), creditsForSale: hostedSettings.get().creditsForSale, links: locale === "fr" ? { pricing: "/tarifs", terms: "/cgu", legal: "/mentions-legales", privacy: "/confidentialite" } : { pricing: "/pricing", terms: "/terms", legal: "/legal-notice", privacy: "/privacy" } } : undefined;
+  const hosted = hostedMode() ? { operator: !!user && isOperator(user.id), creditsForSale: hostedSettings.get().creditsForSale, usdToEur: hostedSettings.get().usdToEur, links: locale === "fr" ? { pricing: "/tarifs", terms: "/cgu", legal: "/mentions-legales", privacy: "/confidentialite" } : { pricing: "/pricing", terms: "/terms", legal: "/legal-notice", privacy: "/privacy" } } : undefined;
   // `sentinel`: the signed-in person watches this server (the owner, or a hosted operator): the Surveillance page is theirs.
   const sentinel = !!user && sentinelWatcher(user.id);
-  return c.json({ ...(pagesOrigin() ? { pagesOrigin: pagesOrigin() } : {}), user: user ? publicUser(user) : null, signupOpen: signupOpen(), setupCodeRequired: setupCodeRequired(), imageGeneration: !!imageServiceFor(user?.id), video, firstBot: firstBotIdentity(locale), ...(hosted ? { hosted } : {}), ...(sentinel ? { sentinel } : {}), ...publicSignupInfo() });
+  return c.json({ ...(pagesOrigin() ? { pagesOrigin: pagesOrigin() } : {}), user: user ? publicUser(user) : null, signupOpen: signupOpen(), setupCodeRequired: setupCodeRequired(), imageGeneration: !!imageServiceFor(user?.id), video, firstBot: firstBotIdentity(locale), ...(hosted ? { hosted } : {}), ...(sentinel ? { sentinel } : {}), ...(user ? { serverOwner: ownerId() === user.id } : {}), ...publicSignupInfo() });
 });
 
 // Slows down password guessing: a handful of attempts per account, and a few dozen per client address,
@@ -2828,7 +2828,7 @@ api.post("/bots/:id/email/routine", async (c) => {
 // ── Wave 6: server-mediated voice ────────────────────────────────────────────
 /** What a call with this bot will use (the bot's owner's services): the server pipeline, or the browser's own speech. */
 api.get("/voice", (c) => c.json({ status: voiceStatus(c.get("user").id), settings: voiceSettings(c.get("user").id) }));
-api.get("/bots/:id/voice", (c) => { const a = accessBot(c, "talk"); return c.json({ status: voiceStatus(a.bot.userId, a.bot.id) }); });
+api.get("/bots/:id/voice", (c) => { const a = accessBot(c, "talk"); return c.json({ status: voiceStatus(a.bot.userId, a.bot.id), noModel: noAnsweringModel(a.bot) }); });
 api.put("/voice", async (c) => {
   const user = c.get("user");
   const settings = saveVoiceSettings(user.id, await body(c));

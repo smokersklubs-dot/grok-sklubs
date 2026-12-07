@@ -12,6 +12,7 @@ import { personalActive } from "./personalplan.js";
 import { bots } from "./store.js";
 import { defaultModelRef, resolveModel } from "./llm/index.js";
 import type { Engine } from "./shared.js";
+import { isEngineRef } from "./agent/engine.js";
 
 const seen = new Map<string, boolean>();
 /** The result of a status check of a subscription for this account (engine.ts). */
@@ -40,4 +41,15 @@ export function labelModels<T extends Choice>(models: T[], userId: string, local
 /** P8: what the server default really is for this account (« OpenRouter (gratuit) · openrouter/free »), never "demo:demo". */
 export function effectiveDefaultLabel(userId: string, locale: string): string | null {
   try { const { provider, model } = resolveModel(defaultModelRef(), userId); return `${trPlain(locale, provider.label)} · ${model}`; } catch { return null; }
+}
+
+/**
+ * Audit 7: a voice call needs a model that answers. True when the bot thinks with no real model (the demo stand-in, or
+ * none that resolves): the app then says so at once instead of « Connexion… » until the call gives up. A subscription
+ * (Claude Code, Codex) counts as a model: its own sign-in is checked when it runs.
+ */
+export function noAnsweringModel(bot: { userId: string; model?: string | null }): boolean {
+  const ref = bot.model || defaultModelRef();
+  if (isEngineRef(ref)) return false;
+  try { return resolveModel(ref, bot.userId).provider.id === "demo"; } catch { return true; }
 }
