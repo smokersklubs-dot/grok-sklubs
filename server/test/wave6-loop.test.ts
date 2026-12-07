@@ -195,6 +195,7 @@ test("L54: « rien de neuf » posts nothing; « dans la discussion » keeps the 
   const mainChat = allRows(b.id).filter((x) => !x.thread);
   assert.equal(mainChat.filter((x) => x.body.kind === "message").length, 0, "no message in the chat");
   assert.ok(mainChat.some((x) => x.body.kind === "event" && /Routine « Veille » : rien de neuf/.test(x.body.text)));
+  assert.ok(mainChat.filter((x) => x.body.kind === "event" && x.body.event === "routine").every((x) => x.body.kind === "event" && x.body.quiet), "technical lines: kept, never shown in the chat");
   // « dans la discussion »
   const r2 = routines.create(b.id, { name: "Ici", prompt: "Dis bonjour", trigger: "cron", schedule: "0 9 * * *", timezone: "UTC" });
   assert.equal(routineOptions(r2.id).announce, "thread");

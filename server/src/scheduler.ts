@@ -123,7 +123,7 @@ export function fireRoutine(r: RoutineRecord, payload?: unknown, opts: { outside
   routines.markRun(r.id, now());
   // nod item 8: a late run says so at the top of its first line (due / started / skipped while off), in the user's words.
   const late = opts.dueAt ? lateLine(opts.dueAt, now(), opts.missed ?? 0, r.timezone, users.localeOf(bot.userId)) : "";
-  rows.append(bot, { kind: "event", event: "routine", text: `${late ? `${late} — ` : ""}${tr(users.localeOf(bot.userId), "Running routine: {name}", { name: r.name })}` });
+  rows.append(bot, { kind: "event", event: "routine", quiet: true, text: `${late ? `${late} — ` : ""}${tr(users.localeOf(bot.userId), "Running routine: {name}", { name: r.name })}` });
   const extra = payload === undefined ? "" : `\n\n${opts.label ?? "[Data received with this call]"}\n${clip(JSON.stringify(payload, null, 2), 8000)}`;
   const runId = runs.start(r.id);
   trackRun(runId, r.id, opts.dueAt ?? null, opts.missed ?? 0, !!opts.byHand);
