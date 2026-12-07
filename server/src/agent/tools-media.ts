@@ -17,6 +17,7 @@ import { netGate } from "../netpolicy.js";
 import type { Connector } from "../shared.js";
 import { bots, clip, rows } from "../store.js";
 import { idemKeyOf, release, reserve, settle, unknownSpend } from "../thirdparty.js";
+import { pendingPlanBlock } from "../studiopaidguard.js";
 import { generateVideo } from "../video.js"; import { isVideoResolution, VIDEO_RESOLUTIONS } from "../videorefs.js";
 import { buildWan2gpSettings, DEFAULT_IMAGE_MODEL, DEFAULT_VIDEO_MODEL, getModelById, WAN2GP_CATALOG, type Wan2gpModel } from "../wan2gp.js";
 import { RELAY_MAX_BODY, wan2gpClient, wan2gpReachable, wan2gpTarget, type Wan2gpTarget } from "../wan2gptarget.js";
@@ -40,6 +41,8 @@ const tool = (name: string, description: string, schema: ToolSpec["inputSchema"]
 const hostOf = (url: unknown) => { try { return new URL(String(url)).hostname.replace(/^www\./, ""); } catch { return undefined; } };
 /** Library paths as the bot writes them ("~/files/x", "/root/files/x" or "x") → path inside the library. */
 const libraryPath = (p: string) => p.trim().replace(/^(~|\/root)\/files\//, "").replace(/^\.\//, "");
+/** The studio project a generation is for: refused while its plan waits for the owner (studiopaidguard.ts). */
+export const STUDIO_PROJECT = str("When the picture or video is for a video studio project, its artifact-video-… name (refused while its plan is not approved)");
 const ENGINE = { type: "string", enum: ["auto", "free_gpu", "paid"], description: "auto (default): the user's own GPU (Wan2GP) when they set it up — free —, else a paid service; free_gpu: only Wan2GP; paid: only a paid service" };
 
 // ── Higgsfield (the user's app) ──────────────────────────────────────────────
@@ -153,14 +156,14 @@ const EXT: Record<string, string> = { "video/mp4": "mp4", "video/webm": "webm", 
 const VIDEO_MODELS = WAN2GP_CATALOG.filter((m) => m.type === "video").map((m) => m.id);
 
 export const imageTool: BuiltinTool = tool("image_generate", "Create a picture from a description. It is saved in your library and shown to the user in the chat. On the user's own GPU (Wan2GP) it is free; on a paid service the user approves the price first.",
-  obj({ prompt: str("What the picture should show, in detail: subject, style, colours, framing"), filename: str("Short file name without extension"), engine: ENGINE }, ["prompt"]), {
+  obj({ prompt: str("What the picture should show, in detail: subject, style, colours, framing"), filename: str("Short file name without extension"), engine: ENGINE, studio_project: STUDIO_PROJECT }, ["prompt"]), {
   activity: "saving", label: "Creating an image", audited: true,
   gate: (a, ctx) => {
     const owner = ownerOf(ctx.botId);
     if (!owner) return null;
     const plan = planImage(owner.userId, a.engine);
     if (plan.kind === "free") return freeCard(owner.name, plan.target);
-    if (plan.kind !== "paid") return null;
+    if (plan.kind !== "paid" || pendingPlanBlock(ctx.botId, a.studio_project)) return null; // refused in run, no card
     const cost = imageCost();
     const ok = alwaysAllowed(cost);
     return { key: `image_generate: ${owner.name}`, title: "Allow {bot} to create a picture? It is billed by the picture service.", reason: "create a picture", source: "Paid picture", vars: { cost: cost.usd.toFixed(2) }, note: costNote(cost, "picture"), strict: !ok, once: !ok };
@@ -173,6 +176,7 @@ export const imageTool: BuiltinTool = tool("image_generate", "Create a picture f
       const model = getModelById(DEFAULT_IMAGE_MODEL)!;
       return runWan2gp(c, plan.target, "image", model, { prompt: String(a.prompt), aspect: "1:1", filename: name });
     }
+    const held = pendingPlanBlock(c.bot.id, a.studio_project); if (held) return { content: held.message, isError: true, summary: tr(c.user.locale, "approve the video plan first") };
     const svc = imageServiceFor(c.user.id)!;
     const capped = imageCapRefusal(c.user.id); if (capped) return { content: capped, isError: true, summary: tr(c.user.locale, "daily limit") }; // imagecap.ts
     // Hosted mode: a picture on the server's key — the plan must let it pay (reserve checks the budget too).
@@ -213,6 +217,7 @@ export const videoTools: BuiltinTool[] = [
       focal_mm: { type: "integer", enum: [8, 14, 24, 35, 50, 85], description: "Optional focal length in mm" },
       aperture: { type: "string", enum: ["f/1.4", "f/4", "f/11"], description: "Optional aperture (depth of field)" },
       engine: ENGINE,
+      studio_project: STUDIO_PROJECT,
       wan2gp_model: { type: "string", enum: VIDEO_MODELS, description: `Only on the user's GPU: which Wan2GP model (default ${DEFAULT_VIDEO_MODEL}; an image-to-video model is used with a start picture)` },
       filename: str("Short file name without extension"),
     }, ["prompt"]), {
@@ -222,7 +227,7 @@ export const videoTools: BuiltinTool[] = [
       if (!owner) return null;
       const plan = planVideo(owner.userId, a.engine);
       if (plan.kind === "free") return freeCard(owner.name, plan.target);
-      if (plan.kind !== "paid") return null;
+      if (plan.kind !== "paid" || pendingPlanBlock(ctx.botId, a.studio_project)) return null; // refused in run, no card
       // The price before EACH paid generation (audit §3.1): "Always" only for a known, small price (mediacost.ts).
       const services = videoServicesFor(owner.userId);
       const cost = videoCost(services[0]?.id ?? "xai", Number(a.duration_seconds) || null);
@@ -232,6 +237,8 @@ export const videoTools: BuiltinTool[] = [
     run: async (a, c) => {
       const plan = planVideo(c.user.id, a.engine);
       if (plan.kind === "none") return { content: plan.why, isError: true };
+      const held = plan.kind === "free" ? null : pendingPlanBlock(c.bot.id, a.studio_project);
+      if (held) return { content: held.message, isError: true, summary: tr(c.user.locale, "approve the video plan first") };
       if (plan.kind === "connector") {
         // The user's Higgsfield subscription: the bot works with that app's own tools.
         return {

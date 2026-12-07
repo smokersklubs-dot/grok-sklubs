@@ -195,7 +195,7 @@ const FR: Record<string, string> = {
   "YouTube refuses my server, so I could not read this video's transcript. How do we go on?": "YouTube refuse mon serveur : je n'ai pas pu lire la transcription de cette vidéo. Comment on continue ?",
   "served by {who}": "servi par {who}", "nobody answered": "personne n'a répondu", "tried: {list}": "essayé : {list}",
   "served": "servi", "empty": "vide", "error": "erreur", "not set up": "pas configuré", "too expensive": "trop cher", "paid: needs your yes": "payant : il faut ton accord",
-  "budget refused": "budget refusé", "in progress": "en cours", "same request, not charged again": "même demande, pas refacturée",
+  "approve the video plan first": "valide d'abord le scénario", "budget refused": "budget refusé", "in progress": "en cours", "same request, not charged again": "même demande, pas refacturée",
   "{bot} has read outside content. Allow its program to send {method} to {host} with the secret {item}?": "{bot} a lu du contenu extérieur. Autoriser son programme à envoyer {method} à {host} avec le secret {item} ?",
   "Allow {bot}'s program to call {host} with the secret {item}?": "Autoriser le programme de {bot} à appeler {host} avec le secret {item} ?",
   "The program never sees the secret: Sklubot adds it outside the computer, only for the hosts it is saved for.": "Le programme ne voit jamais le secret : Sklubot l'ajoute hors de l'ordinateur, seulement pour les hôtes enregistrés.",

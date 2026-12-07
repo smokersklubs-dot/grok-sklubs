@@ -855,6 +855,7 @@ export const zh: Record<string, string> = {
   "not set up": "未设置",
   "too expensive": "太贵",
   "paid: needs your yes": "付费：需要你同意",
+  "approve the video plan first": "请先确认脚本",
   "budget refused": "预算拒绝",
   "in progress": "进行中",
   "same request, not charged again": "相同请求，不重复收费",
