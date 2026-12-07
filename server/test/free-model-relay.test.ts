@@ -58,7 +58,7 @@ test("Cloudflare's daily limit waits for midnight UTC, while temporary capacity 
   assert.equal(cloudflareFreeQuotaError(429, '{"errors":[{"code":3040}]}', now), null);
 });
 
-test("Ergo, FreeLLMAPI, OpenRouter and Workers Free relay in order and execute tools", async () => {
+test("a connected Ergo, FreeLLMAPI, OpenRouter and Workers Free relay in order and execute tools, and Ergo is never a backup", async () => {
   let cookie = "";
   async function call(method: string, url: string, body?: unknown) {
     const res = await api.request(url, { method, headers: { cookie, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -112,14 +112,14 @@ test("Ergo, FreeLLMAPI, OpenRouter and Workers Free relay in order and execute t
   setFreeRoute({ id: "orfree", provider: (id) => id === user.id ? router : null, replaces: () => false });
 
   assert.deepEqual(modelChain({ model: ergoRef, fallbackModels: [paid], userId: user.id }), [ergoRef, kiloRef, routerRef]);
-  assert.deepEqual(modelChain({ model: routerRef, fallbackModels: [paid], userId: user.id }), [routerRef, kiloRef, ergoRef]);
-  assert.deepEqual(modelChain({ model: kiloRef, fallbackModels: [paid], userId: user.id }), [kiloRef, routerRef, ergoRef]);
+  assert.deepEqual(modelChain({ model: routerRef, fallbackModels: [paid], userId: user.id }), [routerRef, kiloRef]);
+  assert.deepEqual(modelChain({ model: kiloRef, fallbackModels: [paid], userId: user.id }), [kiloRef, routerRef]);
   const { provider } = await call("PATCH", `/api-providers/${cloudflare.id}`, { cloudflareFree: true });
   assert.equal(provider.preset, CLOUDFLARE_FREE_PRESET);
   assert.equal(provider.hasKey, true);
   assert.equal(provider.key, undefined);
   assert.deepEqual(modelChain({ model: ergoRef, fallbackModels: [paid], userId: user.id }), [ergoRef, kiloRef, routerRef, cloudflareRef]);
-  assert.deepEqual(modelChain({ model: cloudflareRef, fallbackModels: [paid], userId: user.id }), [cloudflareRef, kiloRef, routerRef, ergoRef]);
+  assert.deepEqual(modelChain({ model: cloudflareRef, fallbackModels: [paid], userId: user.id }), [cloudflareRef, kiloRef, routerRef]);
   const { models } = await call("GET", "/models");
   assert.equal(models.find((m: { ref: string }) => m.ref === cloudflareRef).free, true);
   assert.equal(models.find((m: { ref: string }) => m.ref === `${cloudflare.id}:@cf/zai-org/glm-5.2`).free, false);
@@ -205,7 +205,7 @@ test("Ergo, FreeLLMAPI, OpenRouter and Workers Free relay in order and execute t
   assert.deepEqual(modelChain({ model: ergoRef, fallbackModels: [paid], userId: user.id }),
     [ergoRef, nvidiaRef(nemotronModel), nvidiaRef(boltModel), nvidiaRef(minimaxModel), nvidiaRef(glmModel), nvidiaRef(kimiModel), kiloRef, routerRef]);
   assert.deepEqual(modelChain({ model: nvidiaRef(glmModel), fallbackModels: [paid], userId: user.id }),
-    [nvidiaRef(glmModel), nvidiaRef(nemotronModel), nvidiaRef(boltModel), nvidiaRef(minimaxModel), nvidiaRef(kimiModel), kiloRef, routerRef, ergoRef]);
+    [nvidiaRef(glmModel), nvidiaRef(nemotronModel), nvidiaRef(boltModel), nvidiaRef(minimaxModel), nvidiaRef(kimiModel), kiloRef, routerRef]);
 
   assert.equal(freeRouteCooling(ergoRef, user.id, Date.now() + 61_000), false);
   ergoOverloaded = true;

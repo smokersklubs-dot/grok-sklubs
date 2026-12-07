@@ -346,6 +346,18 @@ test("scheduler: a scheduled routine whose model provider is failing is skipped,
   assert.equal(skipForFailingModel(r, bot(), false), false);
 });
 
+test("scheduler: a failing model with a working backup still runs its routines (the turn moves on to the backup)", async () => {
+  resetModelGuard(); resetFailureState();
+  registerProvider({ id: "backup", label: "Backup", models: ["backup-1"], available: () => true, async runTurn() { throw new Error("not called"); } });
+  const r = routines.byId(mkRoutine("Midi", "Bonjour.").id)!;
+  for (const id of ["a", "b", "c"]) noteProviderFailure("script", { id: `bot-${id}`, userId: "u" });
+  const withBackup = { ...bot(), model: "script:script-1", fallbackModels: ["backup:backup-1"] };
+  assert.equal(skipForFailingModel(r, withBackup, false), false);
+  for (const id of ["a", "b", "c"]) noteProviderFailure("backup", { id: `bot-${id}`, userId: "u" });
+  assert.equal(skipForFailingModel(r, withBackup, false), true, "every backup failing too: skipped");
+  resetFailureState(); resetModelGuard();
+});
+
 // ── Unattended turns ─────────────────────────────────────────────────────────────────────────────────────────────
 test("unattended stall: stopped and resumed once by itself, stuck again → stopped and reported", async () => {
   resetAutoStalls();

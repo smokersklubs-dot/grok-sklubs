@@ -1,5 +1,4 @@
 import { apiProviders } from "./apimodels.js";
-import { newBotErgoRef } from "./coarena.js";
 import { FREE_ID, FREE_ROUTER, isFreeId } from "./freemodels.js";
 import { isHostedStop } from "./hosted.js";
 import { tr } from "./i18n.js";
@@ -59,7 +58,7 @@ export function automaticFreeBackups(ref: string, userId: string): string[] | nu
       .find((candidate) => freeModelFamily(candidate, userId) === "nvidia" && modelAvailable(candidate, userId));
     return next ? [next] : [];
   });
-  const otherBackups = [KILO_FREE_REF, `${FREE_ID}:${FREE_ROUTER}`, newBotErgoRef(userId), cloudflare]
+  const otherBackups = [KILO_FREE_REF, `${FREE_ID}:${FREE_ROUTER}`, cloudflare]
     .filter((next): next is string => !!next && freeModelFamily(next, userId) !== family && modelAvailable(next, userId));
   return [...nvidiaBackups, ...otherBackups];
 }
