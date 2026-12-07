@@ -30,7 +30,7 @@ import { subLimitFor } from "./agent/sublimit.js";
 import { lt } from "./agent/looptext.js";
 import { conditionGate } from "./agent/routinecondition.js"; import { stateGate } from "./routinestate.js";
 import { runWithoutAi } from "./automations.js";
-import { fillParams } from "./clientshared/routineparams.js"; import { skipForFailingModel } from "./routinemodelguard.js"; import { readOnlyNote } from "./routinedelivery.js";
+import { fillParams } from "./clientshared/routineparams.js"; import { skipForDemoModel, skipForFailingModel } from "./routinemodelguard.js"; import { readOnlyNote } from "./routinedelivery.js";
 import { stopOrphanComputers, tickComputerHours } from "./computerhours.js";
 
 /** Next due time per routine. One timer walks this map; nothing is scheduled twice. */
@@ -109,6 +109,8 @@ export function fireRoutine(r: RoutineRecord, payload?: unknown, opts: { outside
     return "capped";
   }
   // nod row 53: a scheduled routine whose model is failing is skipped, with one notice (routinemodelguard.ts).
+  // The demo model cannot do a routine's work: skipped without a word in the chat (routinemodelguard.ts).
+  if (skipForDemoModel(r, bot, !!opts.byHand)) { emit(bot.userId, { type: "routines", botId: bot.id }); return "busy"; }
   if (skipForFailingModel(r, bot, !!opts.byHand)) { emit(bot.userId, { type: "routines", botId: bot.id }); return "busy"; }
   // One run at a time (spec 07 A7): a due time that comes while a run is still under way is skipped (a one-off
   // routine is tried again a minute later).

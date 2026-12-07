@@ -75,7 +75,7 @@ const { readOnlyBlock, deliveryOf } = await import("../src/routinedelivery.js");
 const { irreversibility } = await import("../src/agent/irreversible.js");
 const { checklistParts, readStatuses, lastChecklist } = await import("../src/agent/routinechecklist.js");
 const { watchTurn, endWatch, watchTool, watchProgress, TurnStalled, resetAutoStalls } = await import("../src/agent/watch.js");
-const { skipForFailingModel, resetModelGuard } = await import("../src/routinemodelguard.js");
+const { skipForFailingModel, skipForDemoModel, resetModelGuard } = await import("../src/routinemodelguard.js");
 const { noteProviderFailure, resetFailureState } = await import("../src/agent/failures.js");
 const { holdForBurst } = await import("../src/agent/chatburst.js");
 const { steer, discardSteering, STEER_MAX } = await import("../src/agent/steering.js");
@@ -344,6 +344,26 @@ test("scheduler: a scheduled routine whose model provider is failing is skipped,
   assert.match(runs.list(r.id)[0].note, /is failing: skipped/);
   resetFailureState();
   assert.equal(skipForFailingModel(r, bot(), false), false);
+});
+
+test("scheduler: a routine on the demo model is skipped quietly, nothing posted in the chat", async () => {
+  resetModelGuard();
+  const r = routines.byId(mkRoutine("Veille", "Surveille.").id)!;
+  const before = allRows().length;
+  assert.equal(skipForDemoModel(r, bot(), false), false, "a real model runs");
+  const demoMode = process.env.DEMO_MODE;
+  process.env.DEMO_MODE = "1"; // as on the server: the demo model is offered there
+  bots.patch(botId, { model: "demo:demo" });
+  try {
+    assert.equal(skipForDemoModel(r, bot(), false), true);
+    assert.equal(skipForDemoModel(r, bot(), false), true);
+    assert.equal(skipForDemoModel(r, bot(), true), false, "« Lancer maintenant » always runs");
+    assert.equal(allRows().length, before, "no row in the chat");
+    assert.match(runs.list(r.id)[0].note, /demo model cannot run routines/);
+  } finally {
+    bots.patch(botId, { model: "script:script-1" });
+    if (demoMode === undefined) delete process.env.DEMO_MODE; else process.env.DEMO_MODE = demoMode;
+  }
 });
 
 // ── Unattended turns ─────────────────────────────────────────────────────────────────────────────────────────────
