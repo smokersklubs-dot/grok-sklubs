@@ -19,6 +19,7 @@ import { studioMediaDiagnostics } from "./studio-media-diagnostics.js";
  * Needs ffmpeg/ffprobe and python3 (rush, cuts, cleaning). The render also needs Chrome or Chromium and the python
  * `websocket` module: STUDIO_E2E_PYTHON can point to a python that has it (a virtualenv). Missing tools skip the
  * test with the reason. espeak-ng is used for the speech when present, otherwise speech-like tone bursts are made.
+ * STUDIO_E2E_BROWSER selects an explicit browser command or absolute path; an invalid setting fails immediately.
  */
 process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "sklubot-studio-e2e-"));
 process.env.DB_PATH = ":memory:";
@@ -39,10 +40,19 @@ const executableIn = (name: string, searchPath = process.env.PATH ?? ""): string
   return undefined;
 };
 const chromeShim = (executable: string) => "#!/bin/sh\nexec '" + executable.replaceAll("'", "'\\''") + "' \"$@\"\n";
+const studioBrowser = (override: string | undefined, searchPath = process.env.PATH ?? ""): string | undefined => {
+  if (override !== undefined) {
+    const executable = override ? executableIn(override, searchPath) : undefined;
+    if (!executable) throw new Error("STUDIO_E2E_BROWSER does not resolve to an executable file.");
+    if (!found(executable, ["--version"])) throw new Error("STUDIO_E2E_BROWSER failed its --version check.");
+    return executable;
+  }
+  return ["chromium", "google-chrome", "google-chrome-stable", "chromium-browser"]
+    .map(c => executableIn(c, searchPath)).find((c): c is string => !!c && found(c, ["--version"]));
+};
 const python = process.env.STUDIO_E2E_PYTHON || "python3";
 // Resolve before adding the shim to PATH: a bare "chromium" would execute the shim itself forever.
-const chrome = ["chromium", "google-chrome", "google-chrome-stable", "chromium-browser"]
-  .map(c => executableIn(c)).find((c): c is string => !!c && found(c, ["--version"]));
+const chrome = studioBrowser(process.env.STUDIO_E2E_BROWSER);
 const missing = !found("ffmpeg") ? "ffmpeg is not installed" : !found("ffprobe") ? "ffprobe is not installed"
   : !found(python, ["-c", "import json"]) ? python + " is not installed" : "";
 const renderMissing = missing || (!chrome ? "Chrome or Chromium is not installed"
@@ -87,6 +97,27 @@ test("the browser shim reaches the original executable with quoted paths and int
     assert.equal(result.error, undefined, result.error?.message);
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(result.stdout.trimEnd().split("\n"), [original, ...args]);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+test("STUDIO_E2E_BROWSER selects only its explicit executable and refuses invalid overrides", () => {
+  const directory = mkdtempSync(join(tmpdir(), "sklubot-browser-choice-"));
+  try {
+    const binaries = join(directory, "browser's bin");
+    mkdirSync(binaries);
+    const fallback = join(binaries, "chromium"), chosen = join(binaries, "chosen-browser");
+    writeFileSync(fallback, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    writeFileSync(chosen, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    writeFileSync(join(binaries, "not-executable"), "#!/bin/sh\nexit 0\n", { mode: 0o644 });
+    writeFileSync(join(binaries, "broken-browser"), "#!/bin/sh\nexit 7\n", { mode: 0o755 });
+    assert.equal(studioBrowser(undefined, binaries), fallback, "automatic discovery keeps its existing order");
+    assert.equal(studioBrowser("chosen-browser", binaries), chosen, "a command resolves to its absolute executable");
+    assert.equal(studioBrowser(chosen, ""), chosen, "an absolute executable does not depend on PATH");
+    for (const invalid of ["", "missing-browser", join(binaries, "missing"), binaries, "not-executable"]) {
+      assert.throws(() => studioBrowser(invalid, binaries), /STUDIO_E2E_BROWSER.*executable/,
+        "an invalid override must fail even when an automatic fallback is available");
+    }
+    assert.throws(() => studioBrowser("broken-browser", binaries), /STUDIO_E2E_BROWSER.*--version/,
+      "a failed version check must not fall back or skip");
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 type Opts = { input?: string; signal?: AbortSignal; maxBytes?: number; output?: (chunk: Buffer) => Promise<void> };
