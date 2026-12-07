@@ -1,12 +1,16 @@
 import { AllBotsControlLine } from "./ComputerShare";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, enc, errText } from "../api";
 import { useT } from "../i18n";
 import { useStore } from "../store";
 import { relTime } from "../lib/format";
 import type { RelayDevice } from "../types";
 import { Icon, Spinner } from "./Icon";
-import { ConfirmButton, CopyButton, Empty, ErrorNote, IconButton, Loading, useDialogFocus, useEscape } from "./ui";
+import { ConfirmButton, Empty, ErrorNote, IconButton, Loading, useDialogFocus, useEscape } from "./ui";
+import { latestDesktopVersion, RelayConnect, RelayFix, useAppDownloads } from "./RelayLink";
+import { desktopRelay, useDesktopRelayStatus } from "../lib/desktopRelay";
+import { visitorOs } from "../lib/platform";
+import { pickFile } from "./LandingApps";
 import { RelayGuardPanel } from "./RelayGuardPanel"; import { AndroidUsbPanel } from "./AndroidUsbPanel";
 
 /**
@@ -64,8 +68,6 @@ const PLATFORM: Record<string, string> = { darwin: "macOS", win32: "Windows", li
 export const platformName = (p: string) => PLATFORM[p] ?? p;
 /** A phone (the Sklubot Android app, relay protocol 1.2) or a computer (Sklubot Relais). */
 export const deviceIcon = (d: Pick<RelayDevice, "kind">) => (d.kind === "phone" ? "smartphone" : "monitor");
-/** Inside the Sklubot Android app (its WebView adds this to the user agent): it can open its own phone-relay screen. */
-const inAndroidApp = () => typeof navigator !== "undefined" && /SklubotAndroid\//.test(navigator.userAgent);
 
 function useStatusText(): (d: RelayDevice) => string {
   const t = useT();
@@ -240,34 +242,19 @@ export function RelayViewer({ deviceId }: { deviceId: string }) {
   );
 }
 
-/** Settings → Computers: link a computer with its code, see the linked ones, remove one. */
+/** Settings → Mes appareils reliés: link this computer (RelayLink.tsx), see the linked ones with their one fix, remove one. */
 export function DevicesSection() {
   const devices = useStore((s) => s.relay);
-  const downloads = useStore((s) => s.relayDownloads);
   const statusText = useStatusText();
   const t = useT();
-  const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [linked, setLinked] = useState<RelayDevice | null>(null);
+  const here = useDesktopRelayStatus();
+  const downloads = useAppDownloads();
+  const latest = latestDesktopVersion(downloads);
+  const os = visitorOs();
+  const update = pickFile(downloads ?? null, os === "windows" || os === "mac" || os === "linux" ? os : null);
   useEffect(() => { void useStore.getState().loadRelay(); }, []);
 
-  const pair = async (e: FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    setLinked(null);
-    try {
-      const r = await api<{ device: RelayDevice }>("POST", "/relay/pairings", { code });
-      setLinked(r.device);
-      setCode("");
-      void useStore.getState().loadRelay();
-    } catch (err) {
-      setError(errText(err));
-    } finally {
-      setBusy(false);
-    }
-  };
   const remove = async (d: RelayDevice) => {
     setError(null);
     try {
@@ -277,71 +264,13 @@ export function DevicesSection() {
       setError(errText(err));
     }
   };
-  const address = location.origin;
 
   return (
     <>
       <h2>{t("settings.section.devices")}</h2>
       <p className="muted">{t("relay.intro")}</p>
-
-      <section className="relay-pair" aria-labelledby="relay-pair-title">
-        <h3 className="pane-heading" id="relay-pair-title">{t("relay.link")}</h3>
-        <ol className="steps-guide">
-          <li>
-            {t("relay.step1")}{" "}
-            <span className="relay-downloads">
-              {(downloads?.files ?? []).map((f) => (
-                <a key={f.name} className="chip chip-link" href={f.url} download>
-                  <Icon name="download" size={12} /> {t(`relay.platform.${f.platform}`)}{(() => { const k = relayKind(f.name); return k ? <span className="muted"> · {t(`relay.kind.${k}`)}</span> : null; })()}
-                </a>
-              ))}
-              {downloads && (
-                <a className="chip chip-link" href={downloads.releasesUrl} target="_blank" rel="noopener noreferrer">
-                  <Icon name="external" size={12} /> {t("relay.releases")}
-                </a>
-              )}
-            </span>
-          </li>
-          <li>
-            {t("relay.step2")}
-            <div className="hook relay-address">
-              <code className="truncate">{address}</code>
-              <CopyButton text={address} label={t("relay.copy")} />
-            </div>
-          </li>
-          <li>{t("relay.step3")}</li>
-        </ol>
-        <form className="relay-code-form" onSubmit={(e) => void pair(e)}>
-          <label className="sr-only" htmlFor="relay-code">{t("relay.codeLabel")}</label>
-          <input
-            id="relay-code"
-            className="input relay-code"
-            value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-            placeholder="XXXX-XXXX"
-            maxLength={12}
-            autoComplete="off"
-            autoCapitalize="characters"
-            spellCheck={false}
-          />
-          <button type="submit" className="btn btn-primary" disabled={busy || code.replace(/[^A-Za-z0-9]/g, "").length < 8}>
-            {t(busy ? "relay.linking" : "relay.linkBtn")}
-          </button>
-        </form>
-        <p className="field-hint">{t("relay.codeHint")}</p>
-        <div className="relay-phone" role="note">
-          <Icon name="smartphone" size={16} />
-          <div>
-            <strong>{t("relay.phoneTitle")}</strong>
-            <p className="muted small">{t("relay.phoneSteps")}</p>
-            {inAndroidApp() && <a className="btn btn-small" href="sklubot://relay">{t("relay.phoneOpen")}</a>}
-          </div>
-        </div>
-        {linked && (
-          <p className="relay-linked" role="status"><Icon name="check" size={14} /> {t("relay.linked", { name: linked.name, platform: platformName(linked.platform) })}</p>
-        )}
-        <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
-      </section>
+      <RelayConnect devices={devices} status={here} downloads={downloads} os={os} inApp={!!desktopRelay()} />
+      <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
 
       <h3 className="pane-heading">{t("relay.linkedHeading")}</h3>
       {!devices && <Loading />}
@@ -353,13 +282,14 @@ export function DevicesSection() {
               <div className="page-row-head">
                 <span className="logo-tile is-relay" aria-hidden="true"><Icon name={deviceIcon(d)} size={16} /></span>
                 <div className="list-row-text">
-                  <span className="list-row-title">{d.name} <span className="chip chip-quiet">{d.kind === "phone" ? t("relay.phoneChip", { platform: platformName(d.platform) }) : platformName(d.platform)}</span></span>
+                  <span className="list-row-title">{d.name} <span className="chip chip-quiet">{d.kind === "phone" ? t("relay.phoneChip", { platform: platformName(d.platform) }) : platformName(d.platform)}</span>{here?.deviceId === d.id && <span className="chip">{t("relayLink.thisComputer")}</span>}</span>
                   <span className="list-row-sub"><StatusDot d={d} /> {statusText(d)}{d.appVersion ? ` · ${t("relay.version", { v: d.appVersion })}` : ""} · {t("relay.since", { when: relTime(d.createdAt) })}</span>
                 </div>
                 <StopButton d={d} />
                 <button type="button" className="btn btn-small" onClick={() => useStore.getState().openRelayViewer(d.id)}>{t("relay.watch")}</button>
                 <ConfirmButton className="btn btn-small btn-ghost-danger" label={t("relay.remove")} confirmLabel={t("relay.removeConfirm")} busyLabel={t("common.deleting")} onConfirm={() => remove(d)} />
               </div>
+              <RelayFix d={d} latest={latest} update={update} thisComputer={here?.deviceId === d.id} />
               {d.kind !== "phone" && (
                 <details className="relay-guard-details">
                   <summary><Icon name="shield" size={15} /> {t("relay.guard.title")}</summary>
@@ -377,10 +307,4 @@ export function DevicesSection() {
       <p className="muted small">{t("relay.privacy")}</p>
     </>
   );
-}
-
-/** Which kind of file a download is, so two Windows (or Linux) buttons read differently. */
-function relayKind(name: string): "exe" | "zip" | "deb" | "appimage" | "dmg" | null {
-  const m = /\.(exe|zip|deb|AppImage|dmg)$/i.exec(name);
-  return m ? (m[1].toLowerCase() as "exe" | "zip" | "deb" | "appimage" | "dmg") : null;
 }

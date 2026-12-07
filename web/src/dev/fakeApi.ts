@@ -12,7 +12,7 @@ import { incidentsFixture } from "./incidentsFixtures"; import { batchCostGet } 
 import { commandFixture, fakeScreen } from "./commandFixtures";
 import { teamMdExportFixture, teamMdPreviewFixture, teamMdReportFixture } from "./teamMdFixtures";
 import { hookSignedFixture, hookTestFixture, reportsFixture } from "./trustFixtures";
-import { relayGuardFixture } from "./relayGuardFixtures";
+import { relayGuardFixture } from "./relayGuardFixtures"; import { relayDevicesFixture } from "./relayLinkFixtures";
 import { routineExtrasFixture, routinePreviewFixture, researchFixture, routineRunsFixture, usageDailyFixture } from "./routineFixtures";
 import { botSecurityFixture, browserFixture, passkeysFixture, recipientsFixture, securitySettingsFixture, signInsFixture, vaultAccessFixture } from "./securityFixtures";
 import { maskingGet, maskingPost } from "./GalleryMasking"; import { careGet, careSend } from "./GalleryCare"; import { channelsFixture } from "./GalleryChannels"; import { comfort6Get } from "./GalleryComfort6"; import { comfort7Get, officeFixture } from "./GalleryComfort7"; import { comfort9Get } from "./GalleryComfort9"; import { comfort10Get } from "./GalleryComfort10"; import { chatUiGet, chatUiPost } from "./GalleryChatUi"; import { inboxFixture } from "./turnFixtures"; import { extensionsGet } from "./GalleryExtensions";
@@ -52,6 +52,8 @@ export function installFakeApi(get: () => FakeApiState): void {
       if (path === "/skills/scan" && !s.fail) { await wait(150); return json(200, { report: s.empty ? { scannedAt: Date.now(), skills: 6, clean: 6, entries: [] } : scanReportFixture(s) }); }
       // « Équipe Sklubot (.md) » (GalleryTeamMd.tsx): the review screen, the creation, the share window.
       // « Règles de sécurité » of a linked computer: saving answers with what was sent.
+      // « Relier cet ordinateur » (GalleryRelayLink.tsx): the code is accepted, or refused as expired with fail=1.
+      if (path === "/relay/pairings") { await wait(300); return s.fail ? json(400, { error: "That code is not valid, or it has expired." }) : json(200, { device: relayDevicesFixture(false, s.lang)[0] }); }
       if (method === "PUT" && /^\/relay\/devices\/[^/]+\/guard$/.test(path) && !s.fail) { await wait(150); return json(200, relayGuardFixture(s.empty, JSON.parse(String(init?.body ?? "{}")))); }
       // 22/11 comfort batch: Telegram voice notes written out, chat mute, a command's own Stop.
       if (/^\/bots\/[^/]+\/telegram\/voice-text$/.test(path) && !s.fail) { await wait(150); return json(200, { enabled: JSON.parse(String(init?.body ?? "{}")).enabled === true, provider: "whisper-cpp", cost: "local", maxSeconds: 120 }); }
@@ -115,6 +117,10 @@ export function installFakeApi(get: () => FakeApiState): void {
     // « Centre de commandement »: the team, and a drawn screen for the computers that are on.
     if (path === "/command") return json(200, commandFixture(s));
     if (/^\/relay\/devices\/[^/]+\/guard$/.test(path)) return json(200, relayGuardFixture(s.empty));
+    if (path === "/team-mcp") return json(200, { grant: s.empty ? null : { id: "team_g", scopes: ["read"], createdAt: Date.now() - 60_000, lastUsedAt: Date.now() } });
+    if (path === "/relay/devices") return json(200, { devices: relayDevicesFixture(s.empty, s.lang), downloads: { files: sampleDownloads(s.empty).desktop.map((f) => ({ name: f.name, url: f.url, platform: f.os, size: f.size })), releasesUrl: sampleDownloads(true).releasesUrl } });
+    // « Mes appareils reliés »: a newer app than the first computer's, so its « Que faire » line shows.
+    if (path === "/downloads" && new URLSearchParams(location.search).get("section") === "relais") { const d = sampleDownloads(s.empty); return json(200, { ...d, desktop: d.desktop.map((f) => ({ ...f, version: "1.2.0" })) }); }
     if (/^\/bots\/[^/]+\/telegram\/voice-text$/.test(path)) return json(200, { enabled: !s.empty, provider: "whisper-cpp", cost: "local", maxSeconds: 120 });
     if (/^\/bots\/[^/]+\/mute$/.test(path)) return json(200, { muted: false, until: null });
     if (/^\/bots\/[^/]+\/channels$/.test(path)) return json(200, channelsFixture(s, s.empty));

@@ -3,6 +3,7 @@ import { intlLocale, t as tr } from "../i18n";
 import { api, errText } from "../api";
 import { useStore } from "../store";
 import { teamClaudeSetup } from "../lib/teamClaudeSetup";
+import { ClaudeConnectGuide, ClaudeTroubleshoot } from "./ClaudeConnectGuide";
 
 type Scope = "read" | "write" | "tasks";
 interface Grant {
@@ -19,9 +20,6 @@ export function ClaudeTeamAccess() {
     [message, setMessage] = useState("");
   const [working, setWorking] = useState(false),
     [confirm, setConfirm] = useState(false);
-  const [platform, setPlatform] = useState<"windows" | "bash">(
-    /Windows/i.test(navigator.userAgent) ? "windows" : "bash",
-  );
   const [scopes, setScopes] = useState<Scope[]>(["read"]),
     [refresh, setRefresh] = useState(0);
   const pending = useRef(false),
@@ -55,7 +53,7 @@ export function ClaudeTeamAccess() {
   }, [refresh]);
   let command = "";
   try {
-    command = teamClaudeSetup(location.origin, platform);
+    command = teamClaudeSetup(location.origin, "bash");
   } catch {
     /* shown when creating from an insecure origin */
   }
@@ -156,41 +154,10 @@ export function ClaudeTeamAccess() {
               {tr("library.refresh")}
             </button>
           </p>
-          {secret && (
-            <>
-              <h4>{tr("claudeAccess.connectComputer")}</h4>
-              <p>
-                {tr("claudeAccess.copyCommandIntoTerminal")}
-              </p>
-              <select
-                className="input"
-                aria-label={tr("claudeAccess.shell")}
-                value={platform}
-                onChange={(e) => setPlatform(e.target.value as typeof platform)}
-              >
-                <option value="windows">Windows PowerShell</option>
-                <option value="bash">macOS / Linux (Bash)</option>
-              </select>
-              <details>
-                <summary>{tr("claudeAccess.viewCommand")}</summary>
-                <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{command}</pre>
-              </details>
-              <div className="studio-actions">
-                <button className="btn btn-small" onClick={() => void copy(command)}>
-                  {tr("claudeAccess.copyCommand")}
-                </button>
-                <button className="btn btn-small" onClick={() => void copy(secret)}>
-                  {tr("claudeAccess.copySklubotToken")}
-                </button>
-              </div>
-              <details>
-                <summary>{tr("telegram.showToken")}</summary>
-                <code style={{ overflowWrap: "anywhere" }}>{secret}</code>
-              </details>
-              <p>
-                {tr("claudeAccess.openMcpNewClaude")}
-              </p>
-            </>
+          {secret || !grant.lastUsedAt ? (
+            <ClaudeConnectGuide secret={secret} onCopy={(v) => void copy(v)} lastUsedAt={grant.lastUsedAt} />
+          ) : (
+            <ClaudeTroubleshoot />
           )}
           <button
             className="btn btn-small"
