@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errText } from "../api";
 import { sideText, useLocale, type Locale } from "../i18n";
+import { fill } from "../i18n/lookup";
 import { useStore } from "../store";
 import type { Bot, BotVoiceChoice, BotVoiceRow, FishVoice, KokoroVoice, PiperVoiceInfo, VoiceStatus } from "../types";
 import { Icon, Spinner } from "./Icon";
@@ -83,7 +84,7 @@ const TX = {
     fishAllSearching: "Recherche de voix dans la bibliothèque Fish Audio…",
     fishAllConfirm: "Confirmer ces {n} voix",
     fishAllCancel: "Annuler",
-    fishAllDone: "{n} bot(s) parlent maintenant avec une voix Fish Audio.",
+    fishAllDone: "{n} {n|bot parle|bots parlent} maintenant avec une voix Fish Audio.",
     fishAllNone: "Aucune voix à proposer : tes bots ont déjà une voix Fish Audio, ou la bibliothèque n'a rien trouvé.",
     fishAllFiltered: "Les voix qui imitent une personne réelle ou un personnage sont écartées.",
   },
@@ -157,7 +158,7 @@ const TX = {
     fishAllSearching: "Searching Fish Audio's library…",
     fishAllConfirm: "Confirm these {n} voices",
     fishAllCancel: "Cancel",
-    fishAllDone: "{n} bot(s) now speak with a Fish Audio voice.",
+    fishAllDone: "{n} {n|bot now speaks|bots now speak} with a Fish Audio voice.",
     fishAllNone: "No voice to propose: your bots already have a Fish Audio voice, or the library found nothing.",
     fishAllFiltered: "Voices imitating a real person or a character are left out.",
   },
@@ -167,7 +168,7 @@ export function useVT() {
   const loc: Locale = useLocale();
   return (k: VoiceText, vars?: Record<string, string | number>) => {
     const s: string = sideText("voice", TX, loc)[k] ?? TX.en[k];
-    return vars ? s.replace(/\{(\w+)\}/g, (m, n: string) => (n in vars ? String(vars[n]) : m)) : s;
+    return fill(s, vars, loc);
   };
 }
 
