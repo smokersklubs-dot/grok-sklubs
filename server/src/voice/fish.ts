@@ -73,7 +73,7 @@ async function failure(res: Response, what: string): Promise<FishError> {
   let detail = "";
   try { const j = (await res.json()) as { message?: unknown }; if (typeof j.message === "string") detail = j.message.slice(0, 200); } catch { /* the edge may answer without JSON */ }
   const why = res.status === 401 ? "the API key was refused"
-    : res.status === 402 ? "no API credit on this Fish Audio account (the free model s2.1-pro-free works without credit)"
+    : res.status === 402 ? "no API credit on this Fish Audio account (the free model s3-pro-free works without credit)"
       : res.status === 429 ? "too many requests at once for this Fish Audio account (concurrency limit)"
         : res.status === 404 ? "not found" : `answered ${res.status}`;
   return new FishError(res.status, `Fish Audio ${what}: ${why}${detail ? ` (${detail})` : ""}`);
@@ -179,6 +179,24 @@ export async function fishAsr(key: string, wav: Buffer, o: { language?: string; 
   const j = (await res.json()) as { text?: unknown; duration?: unknown };
   const text = String(j.text ?? "").replace(/<\|speaker:\d+\|>/g, " ").replace(/\s+/g, " ").trim();
   return { text, duration: Number(j.duration) || 0 };
+}
+
+// ── Checking a key ───────────────────────────────────────────────────────────
+/**
+ * Is this key accepted, and how much API credit is left? `GET /wallet/self/api-credit` (OpenAPI "Get API Credit", read
+ * 2026-12-07): `credit`, `available_credit`, `balance_status` (normal | low | empty | zero), `has_free_credit`. Nothing
+ * is synthesized and nothing is billed. A 401 means the key was refused.
+ */
+export interface FishKeyCheck { ok: true; credit: number; balance: "normal" | "low" | "empty" | "zero"; freeCredit: boolean }
+export async function fishCheckKey(key: string): Promise<FishKeyCheck> {
+  const res = await go(`${fishBase()}/wallet/self/api-credit`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15_000) });
+  if (!res.ok) throw await failure(res, "key check");
+  const j = (await res.json()) as { credit?: unknown; available_credit?: unknown; balance_status?: unknown; has_free_credit?: unknown };
+  const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+  const credit = Math.max(num(j.available_credit), num(j.credit));
+  const b = j.balance_status;
+  const balance = b === "low" || b === "empty" || b === "zero" ? b : credit > 0 ? "normal" : "zero";
+  return { ok: true, credit: Math.round(credit * 100) / 100, balance, freeCredit: j.has_free_credit === true };
 }
 
 // ── The voice library ────────────────────────────────────────────────────────
