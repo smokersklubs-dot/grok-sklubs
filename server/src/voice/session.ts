@@ -1,3 +1,4 @@
+import { noteCall } from "../notifyrules.js";
 import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
@@ -371,6 +372,8 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, member: { role
   let rt: RealtimeCall | null = null;
   let rtMuted = false;
   let callId = "";
+  /** The owner's own call is counted (notifyrules.ts noteCall): the bot's replies do not buzz the phone meanwhile. */
+  let onCall = false;
   const startSeq = (bots.byId(bot.id)?.nextSeq ?? 1) - 1;
   let frames = 0;
   let windowAt = Date.now();
@@ -407,6 +410,7 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, member: { role
     const fresh = bots.byId(bot.id);
     if (callId && fresh) callEnded(fresh, callId, session?.transcript ?? rt?.bridge.transcript ?? [], user.locale);
     callId = "";
+    if (onCall) { noteCall(bot.id, false); onCall = false; }
   };
   ws.on("close", finish);
   ws.on("error", () => ws.terminate());
@@ -453,6 +457,7 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, member: { role
         rt = startRealtimeCall({ bot, user, send, post });
         if (rt) {
           callId = callStarted(bots.byId(bot.id)!, user.locale, "server");
+          if (!member) { noteCall(bot.id, true); onCall = true; }
           send(JSON.stringify({ type: "ready", callId, stt: "realtime", tts: "realtime", realtime: live.model, voice: `${live.model} · ${live.voice}` }));
           return;
         }
@@ -474,6 +479,7 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, member: { role
         },
       });
       callId = callStarted(current, user.locale, "server");
+      if (!member) { noteCall(bot.id, true); onCall = true; }
       const st = voiceStatus(bot.userId, bot.id);
       // `voice`: the name of the voice the bot speaks with (its own, or the free one it was given), shown in the call bar.
       send(JSON.stringify({ type: "ready", callId, stt: settings.stt.provider, tts: st.tts ?? settings.tts.provider, ...(st.voice ? { voice: st.voice } : {}) }));

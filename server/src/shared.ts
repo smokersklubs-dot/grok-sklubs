@@ -665,6 +665,7 @@ export interface PushSettings {
   kinds: Record<PushKind, boolean>;
   /** Nothing is pushed between `start` and `end` (HH:MM, local time in `timezone`); the window may span midnight. */
   quiet: { enabled: boolean; start: string; end: string; timezone: string };
+  deskIdleSec: number; // a finished reply reaches the phone once the computer has been idle this long: 30 to 600 s, or 0 to never wait (notifyrules.ts)
 }
 /** `publicKey`: the server's VAPID key (base64url, uncompressed P-256 point) to subscribe with. */
 export interface PushState { publicKey: string; devices: PushDevice[]; settings: PushSettings }

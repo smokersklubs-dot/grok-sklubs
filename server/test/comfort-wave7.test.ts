@@ -26,7 +26,7 @@ const { routines } = await import("../src/routines.js");
 const { autoTitle, applyRetention, listConversations } = await import("../src/convs.js");
 const { workModelFor } = await import("../src/agent/workmodel.js");
 const { buildSystemPrompt } = await import("../src/agent/prompt.js");
-const { replyPushDecision, noteDesk, logNotification, KEEP, MIN_WORK_MS } = await import("../src/notifyrules.js");
+const { replyPushDecision, noteDesk, logNotification, KEEP, MIN_WORK_MS, deskIdleSecOf, noteCall, inCall } = await import("../src/notifyrules.js");
 const { officePreview, zipEntries, OfficeError, columnOf } = await import("../src/officepreview.js");
 const { lineDiff, standaloneHtml, a4Html } = await import("../src/pageextras.js");
 const { styleLine } = await import("../src/botstyle.js");
@@ -219,6 +219,38 @@ test("L151: a reply goes to the phone only after 30 s idle at the computer and o
   noteDesk(userId, "w1", false, 0, t0 + 40_000);
   assert.deepEqual(replyPushDecision(userId, t0 + 40_000 - 5_000, t0 + 40_000), { push: false, reason: "quick" });
   assert.deepEqual(replyPushDecision(userId, t0 + 40_000 - MIN_WORK_MS, t0 + 40_000), { push: true, reason: "" });
+});
+
+test("notifications: the owner's own wait, no buzz during a call with the bot, a report passed on is not judged on its length", async () => {
+  const t0 = 1_100_000_000_000;
+  // The wait: 30 s to 10 min, 0 for "do not wait"; anything else falls back.
+  assert.equal(deskIdleSecOf(0), 0);
+  assert.equal(deskIdleSecOf(5), 30);
+  assert.equal(deskIdleSecOf(120), 120);
+  assert.equal(deskIdleSecOf(9999), 600);
+  assert.equal(deskIdleSecOf("120", 45), 45);
+  noteDesk(userId, "w2", true, 60_000, t0); // a visible window, last key a minute ago
+  assert.deepEqual(replyPushDecision(userId, t0 - 60_000, t0), { push: true, reason: "" }, "30 s by default: away");
+  assert.deepEqual(replyPushDecision(userId, t0 - 60_000, t0, 300_000), { push: false, reason: "atDesk" }, "a 5 min wait: still at the computer");
+  noteDesk(userId, "w2", true, 1_000, t0 + 1_000);
+  assert.deepEqual(replyPushDecision(userId, t0 - 60_000, t0 + 1_000, 0), { push: true, reason: "" }, "do not wait: pushed even while typing");
+  // A report passed on (no start time): never held as a quick answer.
+  noteDesk(userId, "w2", false, 0, t0 + 2_000);
+  assert.deepEqual(replyPushDecision(userId, null, t0 + 2_000), { push: true, reason: "" });
+  // During a call with that bot, and only that bot.
+  noteCall("bot_call", true);
+  assert.equal(inCall("bot_call"), true);
+  assert.deepEqual(replyPushDecision(userId, t0 - 60_000, t0 + 2_000, 30_000, "bot_call"), { push: false, reason: "inCall" });
+  assert.deepEqual(replyPushDecision(userId, t0 - 60_000, t0 + 2_000, 30_000, "bot_other"), { push: true, reason: "" });
+  noteCall("bot_call", false);
+  assert.equal(inCall("bot_call"), false);
+  // The setting is saved and read back, clamped.
+  assert.equal((await call("GET", "/push")).json.settings.deskIdleSec, 30);
+  assert.equal((await call("PUT", "/push/settings", { deskIdleSec: 300 })).json.settings.deskIdleSec, 300);
+  assert.equal((await call("PUT", "/push/settings", { deskIdleSec: 3 })).json.settings.deskIdleSec, 30);
+  assert.equal((await call("PUT", "/push/settings", { deskIdleSec: 0 })).json.settings.deskIdleSec, 0);
+  assert.equal((await call("PUT", "/push/settings", { kinds: { reply: true } })).json.settings.deskIdleSec, 0, "another change keeps it");
+  assert.equal((await call("PUT", "/push/settings", { deskIdleSec: 30 })).json.settings.deskIdleSec, 30);
 });
 
 test("L151: the bell keeps sent and held notifications, unread count, read, clear, at most KEEP", async () => {

@@ -180,11 +180,14 @@ export const tell = (e: TurnEvent) => { for (const fn of listeners) { try { fn(e
 // A bot that needs the user (approval, question, hand on its screen, a secret) also reaches their phone and desktop.
 onTurnEvent((e) => { if (e.type === "waiting") pushLater(e.bot.userId, { kind: "needs", title: e.bot.name, body: e.text, botId: e.bot.id }); });
 
-/** After a turn: a routine's result always goes out as a push; a reply to the user only when no app window is visible. */
+/** After a turn: a routine's result always goes out as a push; a reply to the user, or a report passed on to them, only when they are away from the computer. */
 function pushOutcome(bot: BotRecord, user: UserRecord, trigger: Trigger, said: string) {
   if (!said || paused.get(bot.id)) return;
   if (trigger.kind === "routine") pushLater(user.id, { kind: "routine", title: `${bot.name} · ${trigger.name}`, body: said, botId: bot.id });
   else if (trigger.kind === "user" && trigger.channel !== "telegram") pushReplyIfAway(user.id, { kind: "reply", title: bot.name, body: said, botId: bot.id }, getLive(bot.id).startedAt); // L151 (notifyrules.ts)
+  // The end of work handed to a teammate, a helper or a background task: the bot (never a helper itself) passes the
+  // report on to the owner in its main chat. The work was long whatever this last short turn took, so its length is not judged.
+  else if ((trigger.kind === "bot" || trigger.kind === "system") && trigger.report && bot.kind === "agent" && !bot.parentId && !threadOf(trigger)) pushReplyIfAway(user.id, { kind: "reply", title: bot.name, body: said, botId: bot.id }, null);
 }
 
 // ── Per-bot lanes (lanes.ts): up to 3 turns at once, one per thread; each lane's state below is keyed by its lane ──
