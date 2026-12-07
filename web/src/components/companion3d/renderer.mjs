@@ -3,7 +3,8 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {LivingEngine} from '../../../../tools/character-lab/src/engine.mjs';
 import {setSurface,SHAPES} from '../../../../tools/character-lab/src/shape-engine.mjs';
 import {DEFAULT_PROFILE} from '../../../../tools/character-lab/src/profiles.mjs';
-import {materialSettings} from '../../../../tools/character-lab/src/material-engine.mjs';
+import {createMicroTexture,applyStudioMaterial,addStudioLights,createEyeAnchor} from '../../../../tools/character-lab/src/studio-look.mjs';
+import {portraitFraming} from '../../../../tools/character-lab/src/art-direction.mjs';
 import {eyePose,EYE_STYLES} from '../../../../tools/character-lab/src/eye-engine.mjs';
 import {makeAccessory,disposeAccessory,ACCESSORIES} from '../../../../tools/character-lab/src/accessory-engine.mjs';
 
@@ -38,19 +39,17 @@ export function createCompanionRenderer(host,{read,onFrame,onFailure}){
   environment=pmrem.fromScene(room,.05);scene.environment=environment.texture;scene.environmentIntensity=.65;
   room.dispose();room=null;pmrem.dispose();pmrem=null;
   const camera=new THREE.PerspectiveCamera(36,1,.1,50);camera.position.set(0,.1,6.6);camera.lookAt(0,.1,0);
-  scene.add(new THREE.HemisphereLight('#f0edff','#55516b',.85));
-  const key=new THREE.DirectionalLight('#fff4e8',2.3);key.position.set(-3,6,4);scene.add(key);
-  const rim=new THREE.DirectionalLight('#abbcff',1.3);rim.position.set(3,3,-4);scene.add(rim);
+  addStudioLights(scene);const microTexture=own(createMicroTexture());
   const root=new THREE.Group();scene.add(root);
   const geo=own(new THREE.SphereGeometry(1,40,28)),position=geo.attributes.position;
   const original=Float32Array.from(position.array);
   const bodyMat=own(new THREE.MeshPhysicalMaterial({roughness:.43,clearcoat:.22,clearcoatRoughness:.65}));
   root.add(new THREE.Mesh(geo,bodyMat));
   const eyeGeo=own(new THREE.SphereGeometry(1,20,16));
-  const eyeMat=own(new THREE.MeshPhysicalMaterial({color:'#090a0d',roughness:.19,clearcoat:1}));
+  const eyeMat=own(new THREE.MeshPhysicalMaterial({color:'#090a0d',roughness:.24,clearcoat:.65,clearcoatRoughness:.16}));
   const eyes=[-1,1].map(side=>{const mesh=new THREE.Mesh(eyeGeo,eyeMat);root.add(mesh);return {mesh,side};});
-  const dir=new THREE.Vector3(),out=new THREE.Vector3(),front=new THREE.Vector3(0,0,1);
-  let dirty=true,last=0,lastDraw=0,lastShape='',lastWave=-1,previousInput='',previousStatus='',lastMaterial='';
+  const dir=new THREE.Vector3(),out=new THREE.Vector3(),anchorEye=createEyeAnchor();
+  let dirty=true,last=0,lastDraw=0,lastShape='',lastWave=-1,previousInput='',previousStatus='',lastMaterial='',lastFraming='';
   const invalidate=()=>{dirty=true;};
   function resize(){const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();invalidate();}
   resizeObserver=new ResizeObserver(resize);resizeObserver.observe(host);resize();
@@ -86,18 +85,20 @@ export function createCompanionRenderer(host,{read,onFrame,onFailure}){
     const f=engine.step(dt,{reducedMotion:reduced,energy:still?0:p.energy,stiffness:p.stiffness,damping:p.damping,blinkEnabled:look.blink,ambientEnabled:look.follow&&!still});
     const wave=still?0:f.wave;
     const shapeKey=[shape,p.lobes,p.softness,p.width,p.height,p.depth].join('|');
+    const framingKey=[camera.aspect,p.width,p.height,p.depth,p.accessory].join('|');
+    if(framingKey!==lastFraming){const framing=portraitFraming(camera.aspect,p);camera.position.set(0,framing.targetY,framing.distance);camera.lookAt(0,framing.targetY,0);lastFraming=framingKey;}
     if(wave!==0||lastWave!==0||shapeKey!==lastShape){
      for(let i=0;i<position.count;i++){dir.fromArray(original,i*3);setSurface(out,dir,f.time,wave,shape,p);position.setXYZ(i,out.x,out.y,out.z);}
      position.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere();lastShape=shapeKey;lastWave=wave;
     }
     const materialKey=p.material+':'+p.color;
     if(materialKey!==lastMaterial){
-     bodyMat.color.set(p.color);Object.assign(bodyMat,materialSettings(p.material,true));bodyMat.sheenColor.copy(bodyMat.color);bodyMat.emissive.copy(bodyMat.color);bodyMat.needsUpdate=true;lastMaterial=materialKey;
+     applyStudioMaterial(bodyMat,p.material,p.color,microTexture,true);lastMaterial=materialKey;
     }
     eyeMat.color.set(p.eyeColor);
     const scale=still?[1,1,1]:f.scale;
     root.scale.set(...scale);root.rotation.z=still?0:-f.tilt;
-    for(const {mesh,side} of eyes){const pose=eyePose(side,f,Object.hasOwn(EYE_STYLES,p.eyeStyle)?p:{...p,eyeStyle:'oval'});dir.set(...pose.direction);setSurface(out,dir,f.time,wave,shape,p);mesh.position.copy(out).addScaledVector(dir,.04*p.eyeSize);mesh.quaternion.setFromUnitVectors(front,dir);mesh.scale.set(...pose.scale);}
+    for(const {mesh,side} of eyes)anchorEye(mesh,eyePose(side,f,Object.hasOwn(EYE_STYLES,p.eyeStyle)?p:{...p,eyeStyle:'oval'}),f.time,wave,shape,p);
     const kind=ACCESSORIES.includes(p.accessory)?p.accessory:'none';
     if(kind!==accessoryKind){if(accessory)disposeAccessory(accessory);accessory=kind==='none'?null:makeAccessory(kind,true);if(accessory)root.add(accessory);accessoryKind=kind;}
     if(accessory){
