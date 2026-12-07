@@ -895,8 +895,8 @@ export interface InboundMail { id: string; botId: string; from: string; to: stri
 export interface MailRelay { host: string; port: number; secure: boolean; username: string; hasPassword: boolean; fromDomain: string; dkimSelector: string; hasDkimKey: boolean }
 
 /** Server-mediated voice (wave 6). "browser": the browser's own speech recognition and synthesis (the old mode). */
-export const STT_PROVIDERS = ["whisper-cpp", "openai", "fish"] as const;
-export const TTS_PROVIDERS = ["piper", "openai", "fish", "kokoro"] as const;
+export const STT_PROVIDERS = ["whisper-cpp", "openai", "fish", "elevenlabs"] as const;
+export const TTS_PROVIDERS = ["piper", "openai", "fish", "kokoro", "elevenlabs"] as const;
 export type SttProvider = (typeof STT_PROVIDERS)[number];
 export type TtsProvider = (typeof TTS_PROVIDERS)[number];
 /** `url`: the service's base address ("" = the server's own setting); `hasKey`: an API key is saved (sealed) for it. */
@@ -908,6 +908,8 @@ export interface VoiceSettings {
   bargeIn: { enabled: boolean; minSpeechMs: number };
   /** Fish Audio (voice/fish.ts): one key (sealed, never returned) for its speech, transcription and voice library. */
   fish?: { hasKey: boolean };
+  /** ElevenLabs (voice/elevenlabs.ts): one key (sealed, never returned) for its speech and transcription. */
+  elevenlabs?: { hasKey: boolean };
 }
 /**
  * A bot's own voice (voice/botvoice.ts), chosen in its settings: from Fish Audio's library (`voiceId` = the voice's public
