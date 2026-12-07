@@ -197,7 +197,7 @@ select.input { padding-right: 8px; }
 
 .avatar { position: relative; display: inline-flex; flex: none; line-height: 0; }
 .avatar svg { display: block; overflow: visible; }
-.avatar-badge { position: absolute; right: -3px; bottom: -3px; display: grid; place-items: center; border-radius: 50%; background: var(--surface); color: #d99a0b; box-shadow: 0 0 0 1px var(--border); }
+.avatar-badge { position: absolute; right: -3px; bottom: -3px; display: grid; place-items: center; border-radius: 50%; background: var(--surface); color: var(--pepite); box-shadow: 0 0 0 1px var(--border); }
 .logo-tile { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 9px; background: var(--surface-3); color: var(--text-2); font-weight: 700; font-size: 15px; }
 .logo-tile.is-vault { background: var(--warn-soft); color: var(--warn); }
 .initials { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--surface-3); color: var(--text-2); font-size: 11px; font-weight: 700; }

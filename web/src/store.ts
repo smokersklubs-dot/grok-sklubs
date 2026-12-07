@@ -104,7 +104,7 @@ export function applyTheme(theme: Theme): void {
   const dark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
   // Keeps the phone status bar / installed-app title bar in step with the theme.
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#131416" : "#f4f2ee");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#050607" : "#f5f6f7");
 }
 
 /** Merge rows by seq; an incoming row replaces a stored one when its rev is higher or equal. */

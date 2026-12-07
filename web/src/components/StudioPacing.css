@@ -6,10 +6,10 @@
 .studio-pacing-pick .input, .studio-pacing .btn { min-height: 44px; }
 .studio-pacing-card { display: grid; gap: .45rem; padding: .55rem; border: 1px solid var(--studio-line, rgba(255, 255, 255, .14)); border-radius: .5rem; }
 .studio-pacing-strip { display: flex; gap: 2px; height: 1.1rem; overflow: hidden; border-radius: .3rem; }
-.studio-pacing-strip span { flex: 1 1 0; min-width: 2px; background: var(--studio-amber, #ffcd7d); opacity: .85; }
+.studio-pacing-strip span { flex: 1 1 0; min-width: 2px; background: var(--studio-accent, #3ee6a0); opacity: .85; }
 .studio-pacing-strip span:nth-child(even) { opacity: .55; }
 .studio-pacing-facts { display: grid; gap: .2rem; margin: 0; padding-left: 1.1rem; font-size: .82rem; }
 .studio-pacing-ideas { display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none; }
 .studio-pacing-ideas li { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; justify-content: space-between; }
 .studio-pacing-ideas p { margin: 0; flex: 1 1 10rem; }
-.studio-pacing-error { margin: 0; color: var(--studio-amber, #ffcd7d); font-size: .85rem; }
+.studio-pacing-error { margin: 0; color: var(--studio-accent, #3ee6a0); font-size: .85rem; }

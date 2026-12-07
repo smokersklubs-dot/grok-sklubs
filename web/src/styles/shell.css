@@ -169,7 +169,7 @@
 .signin-site { display: grid; gap: 6px; margin-top: 8px; }
 .signin-site .viewer-url { width: 100%; flex-wrap: wrap; }
 .signin-site .viewer-url .input { flex: 1 1 100%; min-width: 0; max-width: none; }
-.signin-site .viewer-error { text-align: left; color: var(--danger, #c0392b); }
+.signin-site .viewer-error { text-align: left; color: var(--danger); }
 
 .signin-notice { display: flex; align-items: flex-start; gap: 8px; padding: 9px 11px; border-radius: var(--r-md); background: var(--info-soft); color: var(--info); font-size: 13px; line-height: 1.4; }
 .signin-notice .icon { flex: none; margin-top: 1px; }

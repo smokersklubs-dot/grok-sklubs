@@ -262,12 +262,12 @@ a.btn { text-decoration: none; }
 .native-trigger-form .input { background: var(--surface-1, var(--surface)); }
 .check-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); align-self: end; padding-bottom: 8px; }
 .chip.chip-quiet { background: transparent; border: 1px solid var(--border); color: var(--text-3); font-weight: 600; }
-.logo-tile.native-gmail { background: color-mix(in srgb, #d94a3d 16%, var(--surface-3)); color: #b83a2e; }
+.logo-tile.native-gmail { background: color-mix(in srgb, var(--danger) 14%, var(--surface-3)); color: var(--danger); }
 .logo-tile.native-gcalendar { background: color-mix(in srgb, #2f6fdb 16%, var(--surface-3)); color: #2a5fbd; }
 .logo-tile.native-gdrive { background: color-mix(in srgb, #1f9d61 16%, var(--surface-3)); color: #1a7f4f; }
 .logo-tile.native-outlook { background: color-mix(in srgb, #1b6fc2 16%, var(--surface-3)); color: #1760a8; }
-.logo-tile.native-slack { background: color-mix(in srgb, #7a3f86 16%, var(--surface-3)); color: #6b3576; }
-.logo-tile.native-searchconsole { background: color-mix(in srgb, #c26a12 16%, var(--surface-3)); color: #9a520b; }
+.logo-tile.native-slack { background: color-mix(in srgb, var(--signature) 16%, var(--surface-3)); color: var(--ok); }
+.logo-tile.native-searchconsole { background: color-mix(in srgb, var(--sun) 30%, var(--surface-3)); color: var(--warn); }
 @media (max-width: 640px) { .oauth-client .form-cols, .native-setup .form-cols, .native-trigger-form .form-cols { grid-template-columns: 1fr; } }
 
 /* ---------- Wave 3: organising bots ---------- */
@@ -297,8 +297,8 @@ a.btn { text-decoration: none; }
 .find-input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 14px; padding: 4px 0; }
 .find-count { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-3); white-space: nowrap; }
 .find-bar .icon-btn { width: 30px; height: 30px; }
-::highlight(sklubot-find) { background-color: color-mix(in srgb, #f5c542 45%, transparent); color: inherit; }
-::highlight(sklubot-find-current) { background-color: #f59e0b; color: #111; }
+::highlight(sklubot-find) { background-color: color-mix(in srgb, var(--sun) 50%, transparent); color: inherit; }
+::highlight(sklubot-find-current) { background-color: var(--sun); color: var(--sun-fg); }
 
 /* ---------- Wave 3: command palette ---------- */
 .palette-icon { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 8px; background: var(--surface-2, var(--hover)); color: var(--text-2); }
@@ -317,7 +317,7 @@ a.btn { text-decoration: none; }
 .secret-host .input { flex: 1; max-width: 260px; font-family: var(--mono); }
 .secret-note { display: flex; align-items: flex-start; gap: 6px; }
 .secret-note .icon { flex: none; margin-top: 2px; }
-.viewer-control-bar.is-ask { background: rgba(245, 158, 11, 0.16); border-top-color: rgba(245, 158, 11, 0.4); color: #fde7b0; gap: 6px; }
+.viewer-control-bar.is-ask { background: rgba(255, 233, 77, 0.14); border-top-color: rgba(255, 233, 77, 0.4); color: #fff3a6; gap: 6px; }
 
 /* ---------- Wave 3: vault and notifications ---------- */
 .editor-kind { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; font-weight: 650; letter-spacing: 0.03em; text-transform: uppercase; color: var(--text-3); }
@@ -448,20 +448,20 @@ a.btn { text-decoration: none; }
 .engine-dot.is-working, .engine-dot.is-starting { background: var(--info); animation: pulse 1.2s ease-in-out infinite; }
 .engine-dot.is-error { background: var(--danger, #d93a3a); }
 .engine-dot.is-stopped { background: var(--text-3); }
-.engine-error { margin: 0; color: var(--danger, #c0392b); overflow-wrap: anywhere; }
+.engine-error { margin: 0; color: var(--danger); overflow-wrap: anywhere; }
 
 /* Desk test (B-10) */
 .desk-test { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; }
 .desk-verdict { font-size: 13px; font-weight: 600; }
 .desk-verdict.is-passed { color: var(--ok); }
-.desk-verdict.is-failed, .desk-verdict.is-error { color: var(--danger, #c0392b); }
+.desk-verdict.is-failed, .desk-verdict.is-error { color: var(--danger); }
 .desk-checks { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 0; padding: 0; list-style: none; }
 .desk-checks li { display: grid; grid-template-columns: 62px minmax(0, 1.3fr) minmax(0, 1fr) 60px; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; font-size: 13px; }
 .desk-checks li:nth-child(odd) { background: var(--surface-2, var(--hover)); }
 .desk-checks li.is-pending { display: flex; color: var(--text-3); }
 .desk-mark { justify-self: start; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
 .desk-mark.is-ok { background: var(--ok-soft, #e3f4ea); color: var(--ok); }
-.desk-mark.is-fail { background: var(--danger-soft, #fbe4e2); color: var(--danger, #c0392b); }
+.desk-mark.is-fail { background: var(--danger-soft); color: var(--danger); }
 .desk-detail { color: var(--text-3); font-size: 12px; }
 .desk-ms { justify-self: end; font-variant-numeric: tabular-nums; color: var(--text-3); font-size: 12px; }
 .desk-shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
@@ -667,10 +667,10 @@ a.btn { text-decoration: none; }
 .code-sample { font-family: var(--mono); font-size: 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-md); padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .logo-tile.is-link { background: var(--info-soft); color: var(--info); }
 .logo-tile.is-reach { background: var(--surface-2); color: var(--text-2); }
-.logo-tile.is-reach.is-reddit { background: #ffe9e0; color: #d6420f; }
-.logo-tile.is-reach.is-twitter { background: #e8eaed; color: #111; }
-.logo-tile.is-reach.is-instagram { background: #fbe6f1; color: #c1357a; }
-.logo-tile.is-reach.is-facebook { background: #e5eefc; color: #1b62d6; }
+.logo-tile.is-reach.is-reddit { background: var(--danger-soft); color: var(--danger); }
+.logo-tile.is-reach.is-twitter { background: var(--surface-3); color: var(--text); }
+.logo-tile.is-reach.is-instagram { background: var(--danger-soft); color: var(--danger); }
+.logo-tile.is-reach.is-facebook { background: var(--info-soft); color: var(--info); }
 .reach-logins .list-row .btn { flex: none; }
 
 /* Wave 8: the disk-full card and the team folder in the library view */
@@ -727,7 +727,7 @@ a.btn { text-decoration: none; }
 .provider-model.is-head { font-size: 11.5px; color: var(--text-3); }
 .price-grid .provider-model { grid-template-columns: minmax(160px, 2fr) repeat(3, minmax(64px, 1fr)) minmax(72px, auto); }
 .price-grid .provider-model-name { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
-.price-grid .is-warn { color: var(--warn, #b45309); }
+.price-grid .is-warn { color: var(--warn); }
 .public-model-rates tbody th { white-space: normal; overflow-wrap: anywhere; }
 .provider-model .input { min-width: 0; width: 100%; max-width: none; font-family: var(--mono); font-size: 12px; }
 .provider-add-model { align-self: flex-start; margin-top: 6px; }

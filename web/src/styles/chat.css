@@ -268,10 +268,10 @@ button.captions:hover { box-shadow: 0 0 0 1px var(--border-strong); }
 @media (prefers-reduced-motion: reduce) { .activity-caption { animation: none; } }
 
 /* A gem the bot found (celebrate tool): a festive line with a short rainbow shimmer. */
-.event.is-cheer .event-line { padding: 4px 13px 4px 9px; border-radius: 999px; background: color-mix(in srgb, #ffd84a 16%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, #ffb020 35%, transparent); color: var(--text); font-weight: 650; }
-.cheer-spark { display: inline-grid; place-items: center; color: #e8a500; animation: cheer-spin 1.2s cubic-bezier(0.3, 1.6, 0.5, 1) 2; }
+.event.is-cheer .event-line { padding: 4px 13px 4px 9px; border-radius: 999px; background: color-mix(in srgb, var(--sun-soft) 70%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pepite) 40%, transparent); color: var(--text); font-weight: 650; }
+.cheer-spark { display: inline-grid; place-items: center; color: var(--pepite); animation: cheer-spin 1.2s cubic-bezier(0.3, 1.6, 0.5, 1) 2; }
 .cheer-text {
-  background: linear-gradient(90deg, var(--text) 0%, var(--text) 35%, #ff4d6d 39%, #ff9f1c 43%, #e0b800 47%, #2fbf6f 51%, #2a9ee8 55%, #8b6cff 59%, #ff5fd2 62%, var(--text) 65%, var(--text) 100%);
+  background: linear-gradient(90deg, var(--text) 0%, var(--text) 35%, var(--accent) 41%, var(--signature) 50%, var(--pepite) 58%, var(--text) 65%, var(--text) 100%);
   background-size: 300% 100%; background-position: 100% 0;
   -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
   animation: cheer-shimmer 1.6s ease-in-out 3;
@@ -279,7 +279,7 @@ button.captions:hover { box-shadow: 0 0 0 1px var(--border-strong); }
 @keyframes cheer-shimmer { from { background-position: 100% 0; } to { background-position: 0% 0; } }
 @keyframes cheer-spin { 0% { transform: scale(0.4) rotate(-90deg); } 60% { transform: scale(1.35) rotate(20deg); } 100% { transform: scale(1) rotate(0); } }
 .event.is-cheer { flex-direction: column; align-items: center; gap: 4px; }
-.cheer-score { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, #ffb020 22%, var(--surface)); font-size: 11.5px; font-weight: 700; color: color-mix(in srgb, #b07a00 80%, var(--text)); white-space: nowrap; }
+.cheer-score { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--sun); font-size: 11.5px; font-weight: 700; color: var(--sun-fg); white-space: nowrap; }
 .cheer-why { max-width: 560px; font-size: 12px; color: var(--text-2); text-align: center; line-height: 1.4; }
 @media (prefers-reduced-motion: reduce) { .cheer-spark, .cheer-text { animation: none; } }
 
@@ -416,13 +416,13 @@ button.captions:hover { box-shadow: 0 0 0 1px var(--border-strong); }
 .thinking { display: flex; align-items: center; gap: 14px; margin-top: 12px; min-height: 52px; }
 .thinking-badge { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; }
 .thinking-avatar { position: relative; z-index: 1; margin-bottom: -8px; animation: thinking-bob 2.6s ease-in-out infinite; }
-.thinking-bulb { position: absolute; top: -4px; right: -8px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #fff6cf; color: #b98500; box-shadow: 0 0 0 2px var(--bg), 0 0 10px 2px rgba(255, 205, 60, 0.75); animation: thinking-glow 1.8s ease-in-out infinite; }
-.thinking-alert { position: absolute; top: -2px; right: -4px; width: 11px; height: 11px; border-radius: 50%; background: #f0a020; box-shadow: 0 0 0 2px var(--bg); }
+.thinking-bulb { position: absolute; top: -4px; right: -8px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--sun); color: var(--sun-fg); box-shadow: 0 0 0 2px var(--bg), 0 0 10px 2px color-mix(in srgb, var(--sun) 75%, transparent); animation: thinking-glow 1.8s ease-in-out infinite; }
+.thinking-alert { position: absolute; top: -2px; right: -4px; width: 11px; height: 11px; border-radius: 50%; background: var(--sun); box-shadow: 0 0 0 2px var(--bg); }
 .thinking-pill { display: flex; flex-direction: column; align-items: center; min-width: 88px; max-width: 260px; padding: 11px 14px 6px; border-radius: 20px; background: #1c1c1c; color: #fff; line-height: 1.2; }
 .thinking-name { max-width: 100%; font-size: 14px; font-weight: 550; }
 .thinking-status { font-size: 12px; color: rgba(255, 255, 255, 0.6); animation: thinking-pulse 1.6s ease-in-out infinite; }
 .thinking.is-waiting .thinking-avatar, .thinking.is-waiting .thinking-status { animation: none; }
-.thinking.is-waiting .thinking-status { color: #f4b545; }
+.thinking.is-waiting .thinking-status { color: #ffe94d; }
 .thinking-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
 .thinking-caption { font-size: 13.5px; color: var(--text-2); animation: thinking-caption 0.32s ease both; }
 .thinking.is-waiting .thinking-caption { color: var(--warn); font-weight: 550; }
@@ -430,7 +430,7 @@ button.captions:hover { box-shadow: 0 0 0 1px var(--border-strong); }
 .thinking-queued { margin-left: 4px; max-width: 100%; white-space: normal; }
 @keyframes thinking-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 @keyframes thinking-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
-@keyframes thinking-glow { 0%, 100% { box-shadow: 0 0 0 2px var(--bg), 0 0 6px 1px rgba(255, 205, 60, 0.55); } 50% { box-shadow: 0 0 0 2px var(--bg), 0 0 14px 4px rgba(255, 205, 60, 0.85); } }
+@keyframes thinking-glow { 0%, 100% { box-shadow: 0 0 0 2px var(--bg), 0 0 6px 1px color-mix(in srgb, var(--sun) 55%, transparent); } 50% { box-shadow: 0 0 0 2px var(--bg), 0 0 14px 4px color-mix(in srgb, var(--sun) 85%, transparent); } }
 @keyframes thinking-caption { from { opacity: 0; transform: translateY(6px); } }
 /* The open steps chip of the running turn: spinner, the step under way, the count. */
 .steps-live { height: 26px; padding: 0 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); }
@@ -438,7 +438,7 @@ button.captions:hover { box-shadow: 0 0 0 1px var(--border-strong); }
 .steps-sep { width: 1px; height: 12px; background: var(--border-strong, var(--border)); }
 .steps-count { font-family: var(--mono, ui-monospace, monospace); font-size: 11px; color: var(--text-3); }
 .steps-waiting { border: 1px solid var(--border); border-radius: 999px; }
-.dot-waiting { background: #f0a020; }
+.dot-waiting { background: var(--warn); }
 @media (prefers-reduced-motion: reduce) {
   .thinking-avatar, .thinking-status, .thinking-bulb, .thinking-caption, .steps-current { animation: none; }
 }
