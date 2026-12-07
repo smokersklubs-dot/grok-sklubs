@@ -24,6 +24,7 @@ ce qui marche, sans toucher à l'interface ni aux personnages, et sans jamais pr
 | [GROK-BOT-PARITY.md](GROK-BOT-PARITY.md) | Parité fonctionnelle et règle de communication |
 | [ACCEPTANCE-CRITERIA.md](ACCEPTANCE-CRITERIA.md) | Ce qui doit être vrai pour dire « fait » |
 | [ROADMAP.md](ROADMAP.md) | Lots I01 à I07 |
+| [I01-AUDIT.md](I01-AUDIT.md) · [EVALUATION-CENTER.md](EVALUATION-CENTER.md) | Audit statique et banc de 300 cas synthétiques (`scripts/intelligence`, `npm run test:intelligence`) livrés en parallèle par une autre session ; complémentaires du harnais `server/eval` |
 | [RESEARCH-SOURCES.md](RESEARCH-SOURCES.md) | Sources, licences |
 | [COGNITIVE-ARCHITECTURE.md](COGNITIVE-ARCHITECTURE.md) · [MODEL-ROUTER.md](MODEL-ROUTER.md) · [MEMORY-ARCHITECTURE.md](MEMORY-ARCHITECTURE.md) · [PERSONALITY-ENGINE.md](PERSONALITY-ENGINE.md) · [REALTIME-VOICE.md](REALTIME-VOICE.md) · [MULTI-AGENT-SYSTEM.md](MULTI-AGENT-SYSTEM.md) · [COMPUTER-INTELLIGENCE.md](COMPUTER-INTELLIGENCE.md) · [LEARNING-SYSTEM.md](LEARNING-SYSTEM.md) · [SECURITY.md](SECURITY.md) | Une page par brique : existant, manques, cible |
 
