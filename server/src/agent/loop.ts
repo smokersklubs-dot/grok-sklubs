@@ -1,4 +1,5 @@
 import { clearLive, emit, getLive, setLive } from "../bus.js";
+import { ownerAnswered } from "./reviewbreaker.js";
 import { userBlocks } from "../attachmentpreviews.js";
 import { browserAvailable, computerKind, screen, shellAvailable, shellOnHost } from "../computer.js";
 import { config } from "../config.js";
@@ -1433,7 +1434,7 @@ async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "e
   if (st.approvalId) {
     const status = approvals.byId(st.approvalId)?.status;
     if (status === "pending") return "paused";
-    decided = status === "allowed" || status === "always" ? "allow" : "deny";
+    decided = status === "allowed" || status === "always" ? "allow" : "deny"; ownerAnswered({ bot, user, thread: st.thread ?? turn.thread }, decided === "allow"); // coupe-circuit du relecteur (reviewbreaker.ts)
     answered = st.approvalId;
     st.approvalId = "";
   }

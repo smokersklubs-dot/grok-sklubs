@@ -1,4 +1,5 @@
 import { config } from "../config.js"; import { languageName } from "../clientshared/locales.js";
+import { pausedWhy, reviewerPaused } from "./reviewbreaker.js";
 import { tr } from "../i18n.js";
 import { defaultModelRef, resolveModel, type ToolUseBlock } from "../llm/index.js";
 import { probing } from "../policyassume.js";
@@ -187,6 +188,7 @@ async function decide(turn: Turn, call: ToolUseBlock): Promise<Decision> {
   const mode = turn.bot.autonomy;
   if (mode === "careful") return { ...verdict, why: g.status === "ok" ? tr(loc, "This bot is set to always ask.") : tr(loc, g.reason, g.vars), quote: shown };
   if (mode === "auto") {
+    if (reviewerPaused(turn.bot.id, turn.thread ?? 0, words.length ? Math.max(...words.map((w) => w.at)) : null)) return { ...verdict, why: pausedWhy(loc), quote: shown };
     const answer = await review(turn, call, g, words);
     if (!answer) return { ...verdict, why: tr(loc, "The automatic reviewer is not available, so I ask."), quote: shown };
     if (answer.decision === "allow") return { kind: "allow", grant: { by: "reviewer", reason: answer.reason, ...(g.status === "ok" ? { quote: g.quote } : {}) } };

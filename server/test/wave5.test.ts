@@ -439,6 +439,29 @@ test("auto mode: the reviewer allows or asks (its deny is a card, never a dead e
   await call("PUT", "/rules/reviewer", { model: "judge:m" });
 });
 
+test("auto mode: three refusals in a row pause the reviewer in that conversation until the owner writes again", async () => {
+  const b = (await call("GET", "/bots")).json.bots.find((x: Bot) => x.name === "Léon") as Bot;
+  const dupont = (n: number) => `${SEND} {"to":"client.dupont@exemple.fr","body":"Relance ${n}","user_quote":"écris au client Dupont"}`;
+  await say(b, `écris au client Dupont : chain ${dupont(1)} >> ${dupont(2)} >> ${dupont(3)} >> ${dupont(4)}`);
+  for (let i = 0; i < 3; i++) {
+    const card = await pendingApproval(b);
+    assert.match(card.why!, /Relecteur/, `card ${i + 1} still comes from the reviewer`);
+    await call("POST", `/approvals/${card.approvalId}`, { decision: "deny" });
+  }
+  const asked = reviewerPrompts.length;
+  const card = await pendingApproval(b);
+  assert.match(card.why!, /Tu as refusé 3 actions de suite/);
+  assert.equal(reviewerPrompts.length, asked, "the reviewer is not consulted while paused");
+  assert.ok((await rowsOf(b.id)).some((r) => r.body.kind === "notice" && /j'arrête de décider seul ici/.test(r.body.text)));
+  await call("POST", `/approvals/${card.approvalId}`, { decision: "deny" });
+  await idle(b);
+  // The owner writes again: the reviewer is back.
+  await say(b, `réponds à Camille : call ${SEND} {"to":"camille.martin@exemple.fr","body":"Oui","user_quote":"réponds à Camille"}`);
+  await replied(b, "Sent (id");
+  assert.equal(steps(await rowsOf(b.id), SEND).pop()!.grant?.by, "reviewer");
+  await idle(b);
+});
+
 // ── 4. Background tasks ─────────────────────────────────────────────────────
 test("background tasks: a card follows the work, replies go to the task, the report comes back; at most 3; Stop", async () => {
   const b = await fresh("Maël", { autonomy: "balanced" });

@@ -2229,6 +2229,8 @@ export const zh: Record<string, string> = {
   "back at {time}": "{time} 回来",
   "back in {min} min": "{min} 分钟后回来",
   "Coming back later": "稍后回来",
+  "You refused {n} actions in a row: I stop deciding alone here and ask you for each action until your next message.": "你已连续拒绝 {n} 个操作：在这里我不再自行决定，在你发下一条消息之前，每个操作都会先问你。",
+  "You refused {n} actions in a row in this conversation: I ask you for each one until your next message.": "你在此对话中已连续拒绝 {n} 个操作：在你发下一条消息之前，每个操作都会先问你。",
   "Proposing a plan": "正在提议计划",
   "{bot} updated your shared profile ({fields}).": "{bot} 更新了你的共享个人资料（{fields}）。",
   "{bot} saved a new skill: {name}.": "{bot} 保存了一个新技能：{name}。",

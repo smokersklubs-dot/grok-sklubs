@@ -2229,6 +2229,8 @@ export const de: Record<string, string> = {
   "back at {time}": "zurück um {time}",
   "back in {min} min": "zurück in {min} Min.",
   "Coming back later": "Kommt später zurück",
+  "You refused {n} actions in a row: I stop deciding alone here and ask you for each action until your next message.": "Du hast {n} Aktionen nacheinander abgelehnt: Ich entscheide hier nicht mehr allein und frage dich bei jeder Aktion bis zu deiner nächsten Nachricht.",
+  "You refused {n} actions in a row in this conversation: I ask you for each one until your next message.": "Du hast in diesem Gespräch {n} Aktionen nacheinander abgelehnt: Ich frage dich bei jeder bis zu deiner nächsten Nachricht.",
   "Proposing a plan": "Schlägt einen Plan vor",
   "{bot} updated your shared profile ({fields}).": "{bot} hat dein geteiltes Profil aktualisiert ({fields}).",
   "{bot} saved a new skill: {name}.": "{bot} hat eine neue Fähigkeit gespeichert: {name}.",
