@@ -2688,4 +2688,8 @@ export const de: Record<string, string> = {
   "A vault value is always masked.": "Ein Tresorwert wird immer maskiert.",
   "Type a text to try (at most 20,000 characters).": "Gib einen Text zum Ausprobieren ein (höchstens 20.000 Zeichen).",
   "Unknown rule.": "Unbekannte Regel.",
+  "Give each colour as #rrggbb.": "Gib jede Farbe als #rrggbb an.",
+  "The text colour is not readable enough on the background (contrast under 4.5:1). Choose a darker or lighter one.": "Die Textfarbe ist auf dem Hintergrund nicht gut genug lesbar (Kontrast unter 4,5:1). Wähle eine dunklere oder hellere.",
+  "A font name has letters, digits, spaces and dashes only.": "Ein Schriftname enthält nur Buchstaben, Ziffern, Leerzeichen und Bindestriche.",
+  "The logo must be a file of the library, such as brand/logo.svg.": "Das Logo muss eine Datei aus der Bibliothek sein, zum Beispiel brand/logo.svg.",
 };

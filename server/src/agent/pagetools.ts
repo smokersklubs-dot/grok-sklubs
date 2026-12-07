@@ -5,7 +5,7 @@ import { invalidInput, validate } from "../artifacts/schema.js"; import { artifa
 import { config as appConfig } from "../config.js";
 import type { ToolSpec } from "../llm/types.js";
 import { checkFiles, cleanFileName, FILE_EXT, STRICT_CDNS, pageFiles, pageLimits, PageFileError, pageVersions } from "../pagefiles.js";
-import { atelierTokens } from "../artifact-design.js";
+import { atelierTokens } from "../artifact-design.js"; import { brandCss } from "../brandkit.js";
 import { bots, pages, randomToken, rows } from "../store.js";
 import { withPageCheck } from "../pagecheck.js"; // L56
 import { checkNothingLost } from "../pagekeep.js"; import { designJournalTools, journalNoteForNewPage } from "../designjournal.js"; import { creditsNote, photoTools, withCommonsCredits } from "../commonsphotos.js"; // L157
@@ -116,9 +116,12 @@ export const pageTools: BuiltinTool[] = [
       const files = Array.isArray(a.files) ? [...a.files] : [];
       let html = String(a.html ?? "");
       if (!html.trim()) return { content: "Provide a complete HTML document.", isError: true };
-      if (a.theme === "atelier-zero") {
-        files.push({ path: "atelier-zero.css", content: atelierTokens() });
-        const link = '<link rel="stylesheet" href="atelier-zero.css">';
+      const brand = a.theme === "brand" ? brandCss(c.user.id) : null;
+      if (a.theme === "brand" && !brand) return { content: "The owner has no brand kit yet (Settings → Pages → Brand kit). Leave theme out, or ask them for their colours and fonts.", isError: true };
+      if (a.theme === "atelier-zero" || brand) {
+        const sheet = brand ? "brand.css" : "atelier-zero.css";
+        files.push({ path: sheet, content: brand ?? atelierTokens() });
+        const link = `<link rel="stylesheet" href="${sheet}">`;
         html = /<head(?:\s[^>]*)?>/i.test(html) ? html.replace(/<head(?:\s[^>]*)?>/i, (head) => head + link) : html.replace(/^(\s*<!doctype[^>]*>)?/i, (start) => start + link);
       }
       const result = await publishPage({ ...a, name, html, files, visibility: "private" }, c, true);

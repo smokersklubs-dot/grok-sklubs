@@ -2688,4 +2688,8 @@ export const es: Record<string, string> = {
   "A vault value is always masked.": "Un valor de la caja fuerte siempre se oculta.",
   "Type a text to try (at most 20,000 characters).": "Escribe un texto para probar (20.000 caracteres como máximo).",
   "Unknown rule.": "Regla desconocida.",
+  "Give each colour as #rrggbb.": "Indica cada color como #rrggbb.",
+  "The text colour is not readable enough on the background (contrast under 4.5:1). Choose a darker or lighter one.": "El color del texto no se lee bien sobre el fondo (contraste inferior a 4,5:1). Elige uno más oscuro o más claro.",
+  "A font name has letters, digits, spaces and dashes only.": "Un nombre de fuente solo tiene letras, cifras, espacios y guiones.",
+  "The logo must be a file of the library, such as brand/logo.svg.": "El logo debe ser un archivo de la biblioteca, por ejemplo brand/logo.svg.",
 };
