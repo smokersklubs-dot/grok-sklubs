@@ -38,3 +38,17 @@ export function stockFetch(url: string, init: RequestInit | undefined, withKey: 
   }
   return null;
 }
+
+/** F12 « Partir d'une vidéo de référence »: one library video, read in a (very short) background job. */
+export function pacingFetch(url: string, init: RequestInit | undefined): unknown | null {
+  if (url.includes("/files?path=uploads")) return { entries: [{ name: "reference.mp4", dir: false, size: 1, modifiedAt: 1_760_000_000_000 }] };
+  const job = { id: "pace-1", kind: "pacing", key: "uploads/reference.mp4", stage: "reading", ahead: 0, input: {}, estimate: 40, elapsed: 1 };
+  if (url.includes("/studio-tasks?") && url.includes("kind=pacing")) return { tasks: [] };
+  if (url.includes("/studio-pacing") && init?.method === "POST") return { job: { ...job, state: "working" } };
+  if (url.includes("/studio-tasks/pace-1") && init?.method === "DELETE") return {};
+  if (url.includes("/studio-tasks/pace-1")) return { ...job, state: "ready", result: { pace: {
+    seconds: 24, shots: 14, avgShot: 1.71, hookShot: 0.9, bodyShot: 1.6, ctaShot: 3.2, cutsPerMin: 32.5, textPerMin: 15, bpm: 118, onBeat: 0.62, voiceShare: 0.71,
+    rhythm: [0.8, 0.9, 1, 1.4, 1.6, 2.2, 1.5, 1.6, 2, 1.2, 1.8, 1.6, 1.2, 3.2],
+  } } };
+  return null;
+}

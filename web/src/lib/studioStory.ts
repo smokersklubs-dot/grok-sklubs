@@ -21,6 +21,7 @@ import type { StudioCaptionStyle, StudioMix } from "../../../server/src/studiopr
 import type { RoughReview } from "../../../server/src/studioroughcut";
 import type { StudioPlan } from "../../../server/src/studioplan";
 import type { StudioCredit, StudioCutaway } from "../../../server/src/studiocutaways";
+import type { StudioPace } from "../../../server/src/studiopacing";
 
 export type Style = "editorial" | "draw" | "diagram" | "type" | "capture";
 export interface SpeechTake { speaker: string; text: string; voice: string; path: string }
@@ -63,6 +64,8 @@ export interface Story {
   plan?: StudioPlan;
   /** Stock cutaways and the credits of each stock file shown (server/src/studiocutaways.ts). */
   cutaways?: StudioCutaway[];
+  /** The pacing of a reference video, numbers only (F12). */
+  pace?: StudioPace;
   credits?: StudioCredit[];
   title: string;
   scenes: Scene[];

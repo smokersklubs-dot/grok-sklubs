@@ -411,5 +411,8 @@ export function describeStory(s: StudioStory, version: number) {
     layers: (s.layers ?? []).map(l => ({ id: l.id, kind: l.kind, parent: l.parent, start: r3(absoluteStart(s, l)), end: r3(absoluteStart(s, l) + l.length),
       ...(l.text ? { text: l.text } : {}), ...(l.preset ? { preset: l.preset.id } : {}), ...(l.shape ? { shape: l.shape } : {}), ...(l.bg ? { bg: l.bg } : {}),
       ...(l.keys ? { keys: l.keys.length } : {}), ...(l.effects ? { effects: l.effects.map(e => e.id) } : {}), ...(l.off ? { off: true } : {}) })),
+    // F9 and F12: the stock cutaways (waiting or placed) and a reference video's pacing (numbers only: follow it when editing).
+    ...(s.cutaways?.length ? { cutaways: s.cutaways.map(c => ({ at: c.at, seconds: c.seconds, visual: c.visual, placed: !!c.clip })) } : {}),
+    ...(s.pace ? { pace: s.pace } : {}),
   };
 }

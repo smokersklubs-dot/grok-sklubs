@@ -65,3 +65,36 @@ test("cutaways: no-key card, own picture first, stock clip placed silently with 
   await keyed.waitForFunction(() => { const s = window.__studioSaves.at(-1)?.story; return s && !s.cutaways[1].clip && s.credits.length === 1; }, null, { timeout: 15_000 });
   assert.deepEqual(errors, []);
 });
+
+// F12: the pacing of a reference video (numbers only) gives the film's still shots its rhythm, as one undoable change.
+test("reference video: its pace is read in the background and applied to the still shots", {
+  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed"), timeout: 120_000,
+}, async (t) => {
+  const { createServer } = await import("vite");
+  const server = await createServer({ root: join(dirname(fileURLToPath(import.meta.url)), ".."), logLevel: "error", server: { port: 0, strictPort: false } });
+  await server.listen();
+  const browser = await chromium.launch({ executablePath: process.env.SKLUBOT_CHROMIUM_EXECUTABLE });
+  t.after(async () => { await browser.close(); await server.close(); });
+  const base = server.resolvedUrls?.local?.[0] ?? `http://localhost:${server.config.server.port}/`;
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  await page.goto(`${base}?dev=gallery&embed=1&section=studio&lang=fr&stock=1&tab=film`);
+  const summary = page.getByText("Partir d’une vidéo de référence");
+  await summary.waitFor({ timeout: 30_000 });
+  await summary.click();
+  await page.getByLabel("Vidéo de référence").selectOption("uploads/reference.mp4");
+  await page.getByRole("button", { name: "Lire le rythme" }).click();
+  await page.getByText("Rythme mesuré").waitFor({ timeout: 15_000 });
+  await page.getByText("14 plans en 24 s, environ 1,7 s chacun").waitFor();
+  await page.getByText("Rien n’est copié : ni images, ni mots, ni son. Seulement le rythme.").waitFor();
+  const before = await page.evaluate(() => window.__studioSaves.length);
+  await page.getByRole("button", { name: "Appliquer à mes images" }).first().click();
+  await page.waitForFunction(n => window.__studioSaves.length > n && window.__studioSaves.at(-1).story.pace, before, { timeout: 15_000 });
+  const story = await page.evaluate(() => window.__studioSaves.at(-1).story);
+  assert.equal(story.pace.shots, 14);
+  assert.equal(story.scenes[0].seconds, 0.9, "the first still shot takes the hook length");
+  assert.equal(JSON.stringify(story.pace).includes("reference"), false, "no file name, only numbers");
+  await page.getByText("Rythme gardé comme repère").waitFor();
+  assert.deepEqual(errors, []);
+});

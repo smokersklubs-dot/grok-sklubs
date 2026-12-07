@@ -15,6 +15,7 @@ import { registerStudioPlan } from "./studioplantools.js";
 import { registerStudioReframe } from "./studioreframetools.js";
 import { registerStudioClean } from "./studioclean.js";
 import { registerStudioStock } from "./studiostockroutes.js";
+import { registerStudioPacing } from "./studiopacingroutes.js";
 import { registerReactArtifactRoutes } from "./reactartifact-routes.js";
 import { exportArtifact } from "./artifact-export.js";
 import { audit, pages, randomToken, type UserRecord } from "./store.js";
@@ -148,6 +149,7 @@ export function registerPageApi(api: Hono<any>) {
   registerStudioReframe(api);
   registerStudioClean(api);
   registerStudioStock(api);
+  registerStudioPacing(api);
   registerReactArtifactRoutes(api);
   const mine = (c: Context): PageRow | null => {
     const user = c.get("user") as UserRecord;
