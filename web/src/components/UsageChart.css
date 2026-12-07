@@ -8,3 +8,11 @@
 .usage-chart-est { fill: var(--text-3); }
 .usage-chart-scale { display: flex; justify-content: space-between; gap: 8px; margin-top: 2px; }
 .usage-chart p { margin: 6px 0 0; }
+/* OBT-056: share of the prompt served again from the cache (CacheReuse.tsx) */
+.usage-cache { margin-top: 8px; font-size: 13px; min-width: 0; }
+.usage-cache > summary { cursor: pointer; color: var(--text-2); }
+.usage-cache-scroll { overflow-x: auto; max-width: 100%; }
+.usage-cache-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.usage-cache-table th, .usage-cache-table td { text-align: left; padding: 4px 8px 4px 0; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.usage-cache-table thead th { color: var(--text-3); font-size: 12px; padding-top: 10px; }
+.usage-cache-table th:nth-child(2), .usage-cache-table td:nth-child(2) { width: 64px; }

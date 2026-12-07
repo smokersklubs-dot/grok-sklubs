@@ -203,7 +203,7 @@ test("L54: « rien de neuf » posts nothing; « dans la discussion » keeps the 
   assert.equal(saysNothingNew("Rien de neuf sauf un mail de Camille"), false);
   const b = await fresh("Veilleur");
   const r = routines.create(b.id, { name: "Veille", prompt: "RIEN à faire", trigger: "cron", schedule: "0 8 * * *", timezone: "UTC" });
-  fireRoutine(routines.byId(r.id)!, undefined, { byHand: true });
+  fireRoutine(routines.byId(r.id)!); // on its schedule: a run started by hand is never silent (OBT-138, below)
   await until(() => runs.list(r.id).find((x) => x.status !== "running"), "run ended");
   const mainChat = allRows(b.id).filter((x) => !x.thread);
   assert.equal(mainChat.filter((x) => x.body.kind === "message").length, 0, "no message in the chat");
@@ -390,4 +390,15 @@ test("OBT-143: a run pauses its own routine; the routine's line says which run d
   const out = await tool.run({ reason: "pour voir" }, { bot: b, user: { id: b.userId, locale: "fr" }, origin: "user" } as never);
   assert.equal(out.isError, true);
   assert.equal(routines.byId(r.id)!.enabled, true);
+});
+
+test("OBT-138: a run started by hand with nothing new is never silent — its line stays a message and counts as unread", async () => {
+  const b = await fresh("Essayeur");
+  const r = routines.create(b.id, { name: "Essai", prompt: "RIEN à faire", trigger: "cron", schedule: "0 8 * * *", timezone: "UTC" });
+  fireRoutine(routines.byId(r.id)!, undefined, { byHand: true });
+  await until(() => runs.list(r.id).find((x) => x.status !== "running"), "run ended");
+  const mainChat = allRows(b.id).filter((x) => !x.thread);
+  const line = mainChat.find((x) => x.body.kind === "message" && /Routine « Essai » : essai terminé, rien de neuf à signaler/.test(x.body.text));
+  assert.ok(line, "the test run says it ended");
+  assert.ok(!mainChat.some((x) => x.body.kind === "event" && /rien de neuf\./.test(x.body.text)), "not turned into a quiet line");
 });
