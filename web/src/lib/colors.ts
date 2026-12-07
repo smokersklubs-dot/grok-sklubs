@@ -28,9 +28,13 @@ function textOn(hex: string): string {
   return l > 0.45 ? "#17181b" : "#ffffff";
 }
 
-/** CSS custom properties that tint a subtree with a bot's colour (its free colour when it has one). */
+/**
+ * CSS custom properties that carry a bot's colour (its free colour when it has one) into a subtree, as `--bot` /
+ * `--bot-fg`. Palette H (docs/DESIGN.md): a bot's colour is drawn on its character only and never paints the chrome,
+ * so `--accent` (buttons, bubbles, rules, halos) stays the palette's blue; `--bot` is there for the character's own art.
+ */
 export function accentStyle(color: string, custom?: string | null): CSSProperties {
-  if (custom && /^#[0-9a-f]{6}$/i.test(custom)) return { "--accent": custom, "--accent-fg": textOn(custom) } as CSSProperties;
+  if (custom && /^#[0-9a-f]{6}$/i.test(custom)) return { "--bot": custom, "--bot-fg": textOn(custom) } as CSSProperties;
   const c = colorOf(color);
-  return { "--accent": c.bg, "--accent-fg": c.fg } as CSSProperties;
+  return { "--bot": c.bg, "--bot-fg": c.fg } as CSSProperties;
 }

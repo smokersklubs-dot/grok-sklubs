@@ -13,8 +13,8 @@ import "../styles/finishing.css";
  */
 const SWATCH: (keyof ThemeColors)[] = ["--bg", "--surface", "--text", "--accent", "--brand"];
 const BASE: Record<"light" | "dark", Record<string, string>> = {
-  light: { "--bg": "#f4f2ee", "--surface": "#ffffff", "--text": "#1e2024", "--accent": "#23262b", "--brand": "#b23f1b" },
-  dark: { "--bg": "#131416", "--surface": "#1a1c1f", "--text": "#eceef1", "--accent": "#e8eaee", "--brand": "#ff8d66" },
+  light: { "--bg": "#f5f6f7", "--surface": "#ffffff", "--text": "#0a0b0d", "--accent": "#1d5bff", "--brand": "#1a50e0" },
+  dark: { "--bg": "#050607", "--surface": "#0e1012", "--text": "#f4f5f7", "--accent": "#3d7bff", "--brand": "#7aa6ff" },
 };
 
 function Swatches({ colors, mode }: { colors: ThemeColors; mode: "light" | "dark" }) {
