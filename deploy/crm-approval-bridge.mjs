@@ -77,10 +77,10 @@ function requestCrm(url, { method, headers, body, signal }) {
   });
 }
 
-export function approvalHandler({ ownerId, charleyId, deviceSecret, upstream = "http://app:4192", fetchCrm = requestCrm }) {
+export function approvalHandler({ ownerId, charleyId, deviceSecret, deviceStatePath, upstream = "http://app:4192", fetchCrm = requestCrm }) {
   if (!/^[\w-]{6,80}$/.test(ownerId ?? "")) throw new Error("A CRM owner must be configured");
   if (charleyId && (!/^[\w-]{6,80}$/.test(charleyId) || charleyId === ownerId)) throw new Error("Invalid second CRM account");
-  const devices = createDeviceSessions(deviceSecret);
+  const devices = createDeviceSessions(deviceSecret, deviceStatePath);
   return async (req, res) => {
     res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("Vary", "Origin, Cookie");
@@ -216,6 +216,9 @@ export function approvalHandler({ ownerId, charleyId, deviceSecret, upstream = "
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const secretPath = process.env.CRM_DEVICE_SECRET_FILE;
   const deviceSecret = secretPath ? readFileSync(secretPath, "utf8").trim() : undefined;
-  const handler = approvalHandler({ ownerId: process.env.CRM_APPROVAL_OWNER_ID, charleyId: process.env.CRM_APPROVAL_CHARLEY_ID, deviceSecret });
+  const handler = approvalHandler({
+    ownerId: process.env.CRM_APPROVAL_OWNER_ID, charleyId: process.env.CRM_APPROVAL_CHARLEY_ID, deviceSecret,
+    deviceStatePath: process.env.CRM_DEVICE_STATE_FILE || undefined,
+  });
   createServer(handler).listen(3080, "0.0.0.0");
 }
