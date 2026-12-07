@@ -3,7 +3,8 @@ test('real WebGL scene, state controls, profile history and persistence',async({
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('/');await expect(page.locator('#viewport canvas')).toBeVisible();
  await expect(page.locator('#error')).toHaveText('');
- await expect(page.locator('#fps')).toHaveText(/^[1-9][0-9]* FPS$/,{timeout:15000});
+ await expect(page.locator('#fps')).toHaveText(/^\d+\.\d FPS$/,{timeout:15000});
+ expect(parseFloat(await page.locator('#fps').textContent())).toBeGreaterThan(0);
  expect(await page.locator('#viewport canvas').evaluate(c=>!!c.getContext('webgl2'))).toBe(true);
  await page.locator('#shape').selectOption('drop');await page.locator('#material').selectOption('jelly');
  await page.locator('#state').selectOption('thinking');await page.locator('#touch').click();
@@ -15,7 +16,8 @@ test('real WebGL scene, state controls, profile history and persistence',async({
  await page.locator('#import-profile').setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('{"schemaVersion":99}')});
  await expect(page.locator('#profile-status')).toContainText('Import refusé');
  const download=page.waitForEvent('download');await page.locator('#save').click();expect((await download).suggestedFilename()).toBe('sklubot-character-profile.json');
- await page.screenshot({path:info.outputPath('desktop.png'),fullPage:true});
+ await page.locator('#viewport').scrollIntoViewIfNeeded();
+ await page.screenshot({path:info.outputPath('desktop.png'),timeout:20000});
  expect(errors).toEqual([]);
 });
 test('mobile layout, camera and reduced motion',async({page},info)=>{
@@ -25,5 +27,8 @@ test('mobile layout, camera and reduced motion',async({page},info)=>{
  await expect(page.locator('#error')).toHaveText('');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.locator('#reset').click();await page.locator('#personality').selectOption('calm');await page.locator('#state').selectOption('sleeping');
- await page.screenshot({path:info.outputPath('mobile.png'),fullPage:true});
+ await expect(page.locator('#personality')).toHaveValue('calm');await expect(page.locator('#state')).toHaveValue('sleeping');
+ await page.locator('#viewport').scrollIntoViewIfNeeded();
+ await expect(page.locator('#fps')).toHaveText('Rendu à la demande');
+ await page.screenshot({path:info.outputPath('mobile.png'),timeout:20000});
 });
