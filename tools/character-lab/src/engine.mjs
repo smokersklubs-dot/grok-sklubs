@@ -31,7 +31,13 @@ export class LivingEngine {
  step(dt,{reducedMotion=false,stiffness=80,damping=12,energy=1}={}){
   dt=clamp(dt,0,.05);this.time+=dt;
   const p=PERSONALITIES[this.personality], pose=poses[this.state];
-  const e=clamp(energy)*p.energy, speech=this.state==='speaking'&&!reducedMotion?this.targetAudio:0;
+  const e=clamp(energy)*p.energy;
+  if(reducedMotion){
+   // Reduced motion is a static expression, not a low-speed animation.
+   this.audio=0;this.stretch=0;this.velocity=0;this.tilt=0;this.gaze=[0,0];this.blink=0;this.eyeOpen=pose[2];this.touchImpulse=0;this.nextBlink=this.time+2+this.random()*4;
+   return {time:this.time,scale:[1,1,1],tilt:0,gaze:[0,0],eyeOpen:Math.max(.025,this.eyeOpen),audio:0,wave:0,touch:0};
+  }
+  const speech=this.state==='speaking'?this.targetAudio:0;
   const smooth=(x,y,k)=>x+(y-x)*(1-Math.exp(-k*dt));
   this.audio=smooth(this.audio,speech,speech>this.audio?22:12);
   const target=reducedMotion?0:pose[0]+Math.sin(this.time*(1.1+e))*e*.027+this.audio*.13;
