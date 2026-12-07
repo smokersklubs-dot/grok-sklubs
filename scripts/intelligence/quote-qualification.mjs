@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
 import { EvaluationBudget } from '../../server/src/evaluation/agent.ts';
-import { parseLocalOptions, setupLocalQualification, sourceEvidence } from './local-qualification.mjs';
+import { parseLocalOptions, setupLocalQualification, sourceEvidence, localUsageSource } from './local-qualification.mjs';
 
 const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
@@ -25,7 +25,7 @@ export function parseQuoteOptions(argv) {
 
 export async function main(argv) {
   const options = parseQuoteOptions(argv);
-  if (options.command === 'help') return console.log('Quote qualification: plan|run --model codex:MODEL --max-calls 16 --timeout-ms 180000 --run-timeout-ms 360000 --out evaluations/quote.json. run requires --live. Uses real Chromium, production SKLUBOT memory handlers, and two distinct bots in an isolated temporary database.');
+  if (options.command === 'help') return console.log('Quote qualification: plan|run --model codex:MODEL or claude-code:MODEL --max-calls 16 --timeout-ms 180000 --run-timeout-ms 360000 --out evaluations/quote.json. run requires --live. Uses real Chromium, production SKLUBOT memory handlers, and two distinct bots in an isolated temporary database. Claude Code requires version 2.1.248 or later and a normal terminal outside a Claude Code session.');
   if (options.command === 'list') return console.log(JSON.stringify([{ id: 'quote-journey', stages: ['Chromium', 'SKLUBOT memory save', 'new conversation', 'memory search', 'distinct reviewer', 'submission'] }], null, 2));
   if (options.command === 'plan') return console.log(JSON.stringify({ ...options, runtime: 'local-qualification', availability: 'not checked; no model, database or browser started', cost: null }, null, 2));
   const output = resolve(options.out);
@@ -47,7 +47,7 @@ export async function main(argv) {
     const { evidenceHash: _oldHash, ...content } = base;
     const report = { ...content, runtime: 'local-qualification', source,
       limits: { ...options.limits, journeyTimeoutMs: options.limits.runTimeoutMs },
-      usageSource: 'Codex turn.completed event when complete and valid; otherwise unknown. Monetary cost is unavailable.',
+      usageSource: localUsageSource(options.model),
       nativeCalls: runtime.traces(),
     };
     await writeFile(output, JSON.stringify({ ...report, evidenceHash: hash(report) }, null, 2) + '\n');

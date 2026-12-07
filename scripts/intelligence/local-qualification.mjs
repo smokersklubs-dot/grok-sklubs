@@ -8,7 +8,12 @@ import { evaluate, parseOptions } from './agent-evaluation.mjs';
 import { EvaluationStop, evaluationUsage } from '../../server/src/evaluation/agent.ts';
 
 const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+const localModel = value => /^(codex|claude-code):[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(value);
 let initialized = false;
+
+export const localUsageSource = model => model.startsWith('claude-code:')
+  ? 'Claude Code result event when native token counters are complete and valid, including a failed result; otherwise unknown. Monetary cost is unavailable; CLI price estimates are not a bill.'
+  : 'Codex turn.completed event when complete and valid; otherwise unknown. Monetary cost is unavailable.';
 
 /** Attach only this invocation's complete native counters, including rejected JSON actions. */
 export function withNativeUsage(transport, { botId, traces, record }) {
@@ -20,7 +25,7 @@ export function withNativeUsage(transport, { botId, traces, record }) {
       catch (error) { failure = error; failed = true; }
       const started = traces().filter(call => call.sequence > before && call.botId === botId);
       const native = started.length === 1 ? started[0] : null;
-      const usage = native?.terminal === 'completed' ? evaluationUsage(native.usage) : null;
+      const usage = native && ['completed', 'failed'].includes(native.terminal) ? evaluationUsage(native.usage) : null;
       if (usage) {
         try { record(usage); }
         catch (error) { if (!failed) { failure = error; failed = true; } }
@@ -35,7 +40,7 @@ export function withNativeUsage(transport, { botId, traces, record }) {
 /** Must be called in a fresh process, before any application/database module is imported. */
 export async function setupLocalQualification({ model, timeoutMs = 120_000 }) {
   if (initialized) throw Error('Use one local qualification runtime per process.');
-  if (!/^codex:[A-Za-z0-9._/-]+$/.test(model)) throw Error('Local qualification currently supports explicit codex:model references only.');
+  if (!localModel(model)) throw Error('Local qualification requires an explicit codex:MODEL or claude-code:MODEL reference.');
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 180_000) throw Error('Invalid local qualification timeout.');
   initialized = true;
   const dataDir = await mkdtemp(join(tmpdir(), 'sklubot-qualification-'));
@@ -55,13 +60,13 @@ export async function setupLocalQualification({ model, timeoutMs = 120_000 }) {
     ({ db } = await import('../../server/src/db.ts'));
     ({ setEngineHost } = await import('../../server/src/agent/engine.ts'));
     const { productionTransport } = await import('../../server/src/evaluation/production.ts');
-    const { createLocalCodexHost } = await import('../../server/src/evaluation/local-host.ts');
+    const { createLocalQualificationHost } = await import('../../server/src/evaluation/local-host.ts');
     const { record } = await import('../../server/src/usage.ts');
     const user = store.users.create(`qualification-${randomUUID()}@example.invalid`, 'Local qualification', 'not-a-login-password', 'en');
-    local = createLocalCodexHost(join(dataDir, 'computers'), user.id);
+    local = createLocalQualificationHost(join(dataDir, 'computers'), user.id);
     setEngineHost(local.host);
     const createBot = (name, selectedModel = model) => {
-      if (!/^codex:[A-Za-z0-9._/-]+$/.test(selectedModel)) throw Error('This computer only accepts Codex qualification bots.');
+      if (!localModel(selectedModel)) throw Error('This computer only accepts explicit Codex or Claude Code qualification bots.');
       const bot = store.bots.create(user.id, { name, model: selectedModel, effort: 'low' });
       local.authorize(bot); return bot;
     };
@@ -70,7 +75,7 @@ export async function setupLocalQualification({ model, timeoutMs = 120_000 }) {
       if (bot.userId !== user.id) throw Error('Qualification bot belongs to another account.');
       const transport = productionTransport({ userId: user.id, botId: bot.id, model: bot.model, timeoutMs });
       return { ...withNativeUsage(transport, { botId: bot.id, traces: local.traces, record: usage => record(user.id, bot.id, bot.model, usage) }),
-        configuration: { ...transport.configuration, context: 'Dedicated local qualification account and empty working directory; existing Codex authentication/home context may apply.' },
+        configuration: { ...transport.configuration, context: 'Dedicated local qualification account and empty working directory; existing CLI authentication and managed policies apply. Native tools are disabled.' },
       };
     };
     let closed = false;
@@ -94,7 +99,7 @@ export function parseLocalOptions(argv) {
   const args = [...argv];
   if (command === 'run') args.push('--user', 'local-qualification', '--bot', 'local-worker');
   const options = parseOptions(args);
-  if (['plan', 'run'].includes(command) && !/^codex:[A-Za-z0-9._/-]+$/.test(options.model)) throw Error('Local qualification requires --model codex:MODEL.');
+  if (['plan', 'run'].includes(command) && !localModel(options.model)) throw Error('Local qualification requires --model codex:MODEL or claude-code:MODEL.');
   return options;
 }
 
@@ -112,7 +117,7 @@ export async function sourceEvidence(additionalFiles = []) {
 
 export async function main(argv) {
   const options = parseLocalOptions(argv);
-  if (options.command === 'help') return console.log('Local Codex qualification: plan|run --model codex:MODEL --missions file-create --max-calls 4 --timeout-ms 120000 --out evaluations/local.json. run requires --live. Uses an isolated temporary SKLUBOT account and the existing Codex login; never reads authentication secrets.');
+  if (options.command === 'help') return console.log('Local qualification: plan|run --model codex:MODEL or claude-code:MODEL --missions file-create --max-calls 4 --timeout-ms 120000 --out evaluations/local.json. run requires --live. Uses an isolated temporary SKLUBOT account and the existing CLI login; never reads authentication secrets. Claude Code requires version 2.1.248 or later for --restricted and must be launched from a normal terminal, outside a Claude Code session.');
   if (options.command === 'list') { const { publicMissions } = await import('./missions.mjs'); return console.log(JSON.stringify(publicMissions(), null, 2)); }
   if (options.command === 'plan') return console.log(JSON.stringify({ ...options, runtime: 'local-qualification', availability: 'not checked; no model called', cost: null }, null, 2));
   const output = resolve(options.out);
@@ -128,8 +133,8 @@ export async function main(argv) {
     await runtime.settle();
     const { evidenceHash: _oldHash, ...content } = base;
     const report = { ...content, runtime: 'local-qualification', source,
-      scope: 'Real local Codex subprocess through SKLUBOT production transport and engineAsk, with a dedicated qualification account; not the deployed application computer or full application loop.',
-      usageSource: 'Codex turn.completed event when complete and valid; otherwise unknown. Monetary cost is unavailable.',
+      scope: 'Real local Codex or Claude Code subprocess through SKLUBOT production transport and engineAsk, with a dedicated qualification account; not the deployed application computer or full application loop.',
+      usageSource: localUsageSource(options.model),
       nativeCalls: runtime.traces(),
     };
     await writeFile(output, JSON.stringify({ ...report, evidenceHash: hash(report) }, null, 2) + '\n');

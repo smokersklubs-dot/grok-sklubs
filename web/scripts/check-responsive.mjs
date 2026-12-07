@@ -79,6 +79,12 @@ const PAGES = [
   "section=surveillance",
   "section=announcements&long=1",
   "section=basics",
+  "section=banners&long=1", "section=banners&long=1&theme=dark&lang=en",
+  "section=empty", "section=empty&theme=dark&lang=en",
+  "section=incidents&long=1", "section=incidents&long=1&theme=dark&lang=en", "section=incidents&empty=1",
+  "section=groupes&long=1", "section=groupes&long=1&theme=dark&lang=en", "section=groupes&empty=1",
+  "section=masquage&long=1", "section=masquage&long=1&theme=dark&lang=en",
+  "section=evaluation", "section=evaluation&theme=dark&lang=en",
   "section=skills&long=1",
   "section=pages", "section=pages&theme=dark&lang=en", // + workshop safety notices and signed addresses (PageSafety.tsx)
   "section=skills&theme=dark&lang=en",
@@ -115,6 +121,7 @@ const server = await createServer({ root: ROOT, logLevel: "error", server: { por
 await server.listen();
 const base = server.resolvedUrls?.local?.[0] ?? `http://localhost:${server.config.server.port}/`;
 const shots = process.env.SHOTS;
+const shotFilter = process.env.SHOTS_FILTER ? new RegExp(process.env.SHOTS_FILTER) : null;
 if (shots) mkdirSync(shots, { recursive: true });
 
 const browser = await chromium.launch();
@@ -150,7 +157,7 @@ try {
       if (result.scrollWidth > result.vw) failures.push(`${label}: the page scrolls sideways (${result.scrollWidth} > ${result.vw})`);
       if (result.out.length) failures.push(`${label}: past the edge: ${result.out.join(", ")}`);
       for (const trap of await page.evaluate(`(${scrollTrap.toString()})()`)) failures.push(`${label}: cannot scroll to the end: ${trap}`); // scroll-rule.mjs
-      if (shots) await page.screenshot({ path: join(shots, `${w}-${q.replace(/[^a-z0-9]+/gi, "_")}.png`) });
+      if (shots && (!shotFilter || shotFilter.test(q))) await page.screenshot({ path: join(shots, `${w}-${q.replace(/[^a-z0-9]+/gi, "_")}.png`) });
       await page.close();
     }
     await ctx.close();

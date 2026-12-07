@@ -1172,6 +1172,7 @@ function DeleteAccount() {
 function AccountSection() {
   const user = useStore((s) => s.user);
   const logout = useStore((s) => s.logout);
+  const [twoFactorEnabled, setTwoFactorEnabled] = useState<boolean>();
   const t = useT();
   if (!user) return null;
   return (
@@ -1190,8 +1191,8 @@ function AccountSection() {
 
       <h3 className="pane-heading">{t("account.passwordHeading")}</h3>
       <GoogleAccountBlock><PasswordForm /></GoogleAccountBlock>
-      <AccountEmailBlock />
-      <TwoFactorSettings />
+      <AccountEmailBlock twoFactorEnabled={twoFactorEnabled} />
+      <TwoFactorSettings onChanged={setTwoFactorEnabled} />
       <GoogleLoginSettings />
       <ServerMailSettings /><ServerUpdateSettings />{/* platform item 8 (ServerUpdate.tsx) */}
       <BackupSettings />

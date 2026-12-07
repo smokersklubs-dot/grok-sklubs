@@ -34,6 +34,23 @@ test('completed Codex turns retain known token usage when strict action JSON is 
   assert.equal(summarize([], ledger.receipts).usageKnownCalls, 1);
 });
 
+test('a failed Claude result retains its known counters without becoming a success or a known cost', async () => {
+  const native = [], recorded = [];
+  const transport = withNativeUsage(subscriptionTransport('claude-code:fixture', async () => {
+    native.push({ ...nativeCall(1), terminal: 'failed' });
+    throw new Error('PRIVATE_CLAUDE_DETAIL');
+  }), { botId: 'worker', traces: () => structuredClone(native), record: usage => recorded.push(usage) });
+  const ledger = budget();
+  await assert.rejects(ledger.request(transport, 'file-create/1', request()), error => {
+    assert.doesNotMatch(error.message, /PRIVATE_CLAUDE_DETAIL/);
+    return error.code === 'transport_error';
+  });
+  assert.equal(ledger.receipts[0].status, 'error');
+  assert.deepEqual(ledger.receipts[0].usage, native[0].usage);
+  assert.equal(ledger.receipts[0].costUsd, null);
+  assert.deepEqual(recorded, [native[0].usage]);
+});
+
 test('an early failure cannot reuse a previous call or another bot token counters', async () => {
   const native = [nativeCall(1)], recorded = [];
   const transport = withNativeUsage(subscriptionTransport('codex:fixture', async () => {
@@ -82,20 +99,26 @@ test('local qualification requires explicit live scope and creates no account se
   const opts = parseLocalOptions(['run', '--live', '--model', 'codex:fixture', '--missions', 'file-create', '--out', 'r.json']);
   assert.equal(opts.userId, 'local-qualification');
   assert.deepEqual(opts.missions, ['file-create']);
+  const claude = parseLocalOptions(['run', '--live', '--model', 'claude-code:sonnet', '--missions', 'file-create', '--out', 'c.json']);
+  assert.equal(claude.model, 'claude-code:sonnet');
+  assert.equal(claude.userId, 'local-qualification');
+  for (const model of ['claude-code:--settings', 'codex:--config', 'claude-code:', 'claude-code:sonnet;command']) {
+    assert.throws(() => parseLocalOptions(['plan', '--model', model]));
+  }
 });
 
-test('local plan does not load database, account settings or model credentials', async () => {
+test('Claude local plan does not load database, account settings or model credentials', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'eval-local-plan-'));
   try {
     const { stdout } = await run(process.execPath, ['--import', join(root, 'node_modules/tsx/dist/loader.mjs'),
-      join(root, 'scripts/intelligence/local-qualification.mjs'), 'plan', '--model', 'codex:fixture', '--missions', 'file-create'],
+      join(root, 'scripts/intelligence/local-qualification.mjs'), 'plan', '--model', 'claude-code:sonnet', '--missions', 'file-create'],
     { cwd: dir, env: { ...process.env, DATA_DIR: join(dir, 'unexpected'), DB_PATH: join(dir, 'unexpected.db') } });
     assert.equal(JSON.parse(stdout).runtime, 'local-qualification');
     assert.deepEqual(await readdir(dir), []);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
-test('setup creates actual isolated SKLUBOT worker/reviewer records and removes only its own data', async () => {
+for (const model of ['codex:fixture', 'claude-code:sonnet']) test(`setup creates isolated ${model} worker/reviewer records and removes only its own data`, async () => {
   const dir = await mkdtemp(join(tmpdir(), 'eval-local-parent-'));
   try {
     const script = `
@@ -103,7 +126,7 @@ test('setup creates actual isolated SKLUBOT worker/reviewer records and removes 
       import { existsSync } from 'node:fs';
       import { setupLocalQualification } from ${JSON.stringify(new URL('./local-qualification.mjs', import.meta.url).href)};
       const before = process.env.DATA_DIR;
-      const runtime = await setupLocalQualification({model:'codex:fixture',timeoutMs:1000});
+      const runtime = await setupLocalQualification({model:${JSON.stringify(model)},timeoutMs:1000});
       assert.notEqual(runtime.dataDir,before);
       assert.notEqual(runtime.worker.id,runtime.reviewer.id);
       assert.equal(runtime.worker.userId,runtime.user.id);

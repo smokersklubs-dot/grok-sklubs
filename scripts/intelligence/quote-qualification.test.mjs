@@ -12,6 +12,9 @@ test('quote qualification requires explicit live intent, model and a new output 
   assert.equal(options.repeat, 1);
   assert.equal(options.limits.maxCalls, 16);
   assert.equal(options.limits.maxToolCalls, 24);
+  const claude = parseQuoteOptions(['run', '--live', '--model', 'claude-code:sonnet', '--out', 'claude-quote.json']);
+  assert.equal(claude.model, 'claude-code:sonnet');
+  assert.deepEqual(claude.missions, ['quote-journey']);
 });
 
 test('quote qualification refuses existing account arguments, unsupported missions and excessive runtime', () => {
@@ -21,8 +24,8 @@ test('quote qualification refuses existing account arguments, unsupported missio
   }
 });
 
-test('quote plan works without loading a database, Chromium or Codex', () => {
-  const output = execFileSync(process.execPath, ['--import', 'tsx', 'scripts/intelligence/quote-qualification.mjs', 'plan', '--model', 'codex:gpt-6.2-sol'], {
+for (const model of ['codex:gpt-6.2-sol', 'claude-code:sonnet']) test(`${model} quote plan works without loading a database, Chromium or a model`, () => {
+  const output = execFileSync(process.execPath, ['--import', 'tsx', 'scripts/intelligence/quote-qualification.mjs', 'plan', '--model', model], {
     cwd: new URL('../..', import.meta.url), encoding: 'utf8', env: { ...process.env, DB_PATH: '/no-such-evaluation-path/forbidden.db' }, timeout: 15_000,
   });
   const plan = JSON.parse(output);

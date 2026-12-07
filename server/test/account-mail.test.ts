@@ -92,7 +92,7 @@ test("without an SMTP account: forgot password says so, and a change of address 
   assert.match(r.json.error, /ne peut pas encore envoyer d'e-mails/);
 
   const view = await call("GET", "/account/email", { cookie: bobCookie });
-  assert.deepEqual(view.json, { email: "bob@example.test", pending: null, mail: false, hasPassword: true });
+  assert.deepEqual(view.json, { email: "bob@example.test", pending: null, mail: false, hasPassword: true, twoFactor: false });
   assert.equal((await call("POST", "/account/email", { cookie: bobCookie, body: { password: "nope", email: "bobby@example.test" } })).status, 401);
   // Uniqueness ignores case.
   const taken = await call("POST", "/account/email", { cookie: bobCookie, body: { password: "bob-password-1", email: "ALICE@example.test" } });
@@ -107,6 +107,26 @@ test("without an SMTP account: forgot password says so, and a change of address 
   assert.equal(inbox.length, 0, "nothing is sent");
   // Signing in uses the new address.
   assert.equal((await call("POST", "/auth/login", { body: { email: "bobby@example.test", password: "bob-password-1" } })).status, 200);
+});
+
+test("the e-mail form can discover two-factor protection and supply its required code", async () => {
+  const { beginSetup, confirmSetup } = await import("../src/twofactor.js");
+  const { totpNow } = await import("../src/totp.js");
+  const protectedUser = users.create("protected@example.test", "Protected", hashPassword("protected-password"), "en");
+  const cookie = `sklubot_session=${createSession(protectedUser.id).token}`;
+  const { secret } = beginSetup(protectedUser);
+  const { recoveryCodes } = confirmSetup(protectedUser, totpNow({ secret, digits: 6, period: 30, algorithm: "SHA1" }).code);
+  const view = await call("GET", "/account/email", { cookie });
+  assert.equal(view.status, 200);
+  assert.equal(view.json.twoFactor, true);
+  assert.ok(!view.text.includes(secret), "only the enabled flag is exposed, never the seed");
+  const body = { email: "protected-new@example.test", password: "protected-password" };
+  assert.equal((await call("POST", "/account/email", { cookie, body })).status, 401);
+  const saved = await call("POST", "/account/email", { cookie, body: { ...body, code: recoveryCodes[0] } });
+  assert.equal(saved.status, 200, saved.text);
+  assert.equal(saved.json.applied, true);
+  assert.equal(users.byId(protectedUser.id)!.email, body.email);
+  assert.equal(inbox.length, 0, "this isolated case never sends a message");
 });
 
 test("SMTP settings: owner only, the password is sealed and never returned, the test e-mail goes to the owner", async () => {

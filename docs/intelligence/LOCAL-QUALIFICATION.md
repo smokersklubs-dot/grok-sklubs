@@ -2,7 +2,9 @@
 
 ## État constaté le 7 décembre 2026
 
-Le lancement local utilise le transport de production de SKLUBOT, `engineAsk`, puis un véritable processus Codex. Le parcours de devis ajoute Chromium, les gestionnaires de mémoire de SKLUBOT et deux bots distincts. Le tableau de bord peut importer leurs rapports JSON.
+Le lancement local utilise le transport de production de SKLUBOT, `engineAsk`, puis un véritable processus Codex ou Claude Code. Le parcours de devis ajoute Chromium, les gestionnaires de mémoire de SKLUBOT et deux bots distincts. Le tableau de bord peut importer leurs rapports JSON.
+
+**Claude Code est maintenant accepté par `eval:local` et `eval:quote`.** Le raccordement et ses garde-fous sont testés avec un processus CLI simulé. La connexion présente sur le PC de l'utilisateur n'a pas encore été exécutée depuis cette conversation. Le [premier lancement avec Claude](CLAUDE-FIRST-RUN.md) décrit le prérequis, la copie de travail et les commandes bornées.
 
 **Aucune mission n'a encore été accomplie par un modèle réel dans cette vérification.** Trois tentatives de la mission `file-create` ont été lancées avec `codex:gpt-6.2-sol`. Le processus a échoué avant tout événement de réponse et avant tout appel d'outil. Les rapports sont conservés sans transformer ces tentatives en réussites :
 
@@ -53,6 +55,16 @@ npm run eval:local -- run --live \
 `MODEL_ID` doit être remplacé par un modèle réellement disponible pour la connexion. Le modèle sélectionné n'est pas remplacé automatiquement par un autre. `--user` et `--bot` sont refusés : cette commande crée un compte et deux bots dans une base de qualification temporaire.
 
 Le chemin est réservé avant toute invocation ; un fichier existant est refusé. Une mission en échec produit un code de sortie non nul et conserve son rapport. Les données applicatives temporaires sont supprimées après l'arrêt des processus. Les rapports et les preuves placés dans le dossier de sortie sont conservés.
+
+## Utiliser Claude Code déjà connecté sur le PC
+
+Remplacer `codex:MODEL_ID` dans les commandes par `claude-code:MODEL_ID`. Par exemple, `claude-code:sonnet` sélectionne explicitement l'alias Sonnet disponible dans le CLI. Pour une comparaison figée, utiliser un identifiant de version complet ; le journal natif conserve aussi les noms de modèles annoncés lorsqu'ils sont présents.
+
+Cette voie exige **Claude Code 2.1.248 ou supérieur**, pour le mode `--restricted` documenté par Anthropic. Elle réutilise la connexion normale du CLI, sans lire ou copier les fichiers d'authentification. Le prompt système du moteur est remappé dans le dossier temporaire. Les outils natifs, MCP, commandes, compétences et hooks de l'invocation sont désactivés ; un événement signalant un outil natif fait échouer le test. Les politiques gérées du poste restent applicables. Il s'agit d'un CLI restreint, pas d'un sandbox du système d'exploitation.
+
+Lancer la commande depuis un terminal normal où `claude` fonctionne, hors d'une session Claude Code imbriquée. Si le CLI refuse l'exécution ou ne reconnaît pas un drapeau, conserver le diagnostic et vérifier sa version ; ne pas retirer les restrictions ou les protections d'imbrication.
+
+Référence : [CLI Claude Code — `--restricted`, outils et persistance](https://code.claude.com/docs/en/cli-reference).
 
 ## Parcours complet du devis
 
@@ -106,7 +118,7 @@ La comparaison directe est bloquée lorsque les conditions documentées divergen
 
 ## Télémétrie et portée
 
-Le CLI ne fournit pas un prix par invocation. Le montant reste `null`. Les compteurs de tokens ne sont enregistrés que lorsqu'un événement terminal natif contient des valeurs complètes et valides ; une donnée absente ne devient pas zéro. Un compte rendu JSON invalide peut faire échouer une mission même si une consommation de tokens est connue.
+Le montant effectivement facturé reste `null`. Les compteurs de tokens ne sont enregistrés que lorsqu'un événement terminal natif contient des valeurs complètes et valides ; une donnée absente ne devient pas zéro. Un compte rendu JSON invalide ou un résultat terminal Claude en erreur peut faire échouer une mission même si une consommation de tokens est connue. Pour Claude, le total d'entrée inclut les tokens ordinaires, la création du cache et sa lecture. Le champ natif `total_cost_usd`, estimation du CLI, n'est pas présenté comme une facture.
 
 Les mécanismes natifs de shell, d'applications, de plugins et de recherche du CLI sont désactivés pour cette voie. Un événement indiquant l'emploi d'un outil natif fait échouer la qualification. Les actions acceptées passent par le registre limité de la mission. La configuration et les exigences gérées du poste peuvent néanmoins influencer ou bloquer le CLI.
 

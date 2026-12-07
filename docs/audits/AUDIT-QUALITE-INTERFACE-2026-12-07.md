@@ -1,0 +1,121 @@
+# Audit des erreurs et de l'interface — 7 décembre 2026
+
+## Objet et périmètre
+
+L'utilisateur a demandé de rechercher les erreurs, les bugs d'affichage et les boutons défaillants de SKLUBOT, pendant le raccordement du laboratoire à son installation Claude Code. Cette livraison corrige les défauts confirmés dans les conversations, les réglages, les actions serveur et les contrôles partagés.
+
+Le travail reste dans la [PR #54](https://github.com/smokersklubs-dot/grok-sklubs/pull/54), en brouillon. Les modifications ne constituent ni une fusion dans `main`, ni un déploiement. Les résultats des nouvelles exécutions CI et leurs liens sont tenus à jour dans la description de cette PR ; le statut d'un ancien commit ne valide pas automatiquement une version plus récente.
+
+Les tests utilisent les composants de l'application et des réponses API ou modèle explicitement simulées. Les tests de routes utilisent la véritable base de qualification temporaire. Aucun compte de production n'est modifié et aucune connexion fournisseur réelle n'est consommée par ces tests.
+
+## 1. Actions serveur
+
+### Clé collée lors de la modification d'un message
+
+**Reproduction :** éditer un message en y collant une fausse clé reconnue par le détecteur. L'envoi normal filtrait déjà ce contenu, mais la route de modification l'enregistrait sans passer par le même filtre. Le secret pouvait rester en clair dans le message et l'historique stockés.
+
+**Correction :** la route applique désormais `pastedsecrets` avant l'écriture et propose la carte du coffre dans le fil concerné. Le masquage de dernier recours protégeait déjà les appels aux fournisseurs : cet audit n'établit pas une fuite vers un fournisseur.
+
+**Preuve :** le test de régression a échoué avant correction puis réussi après. Il contrôle le texte retourné, les lignes, l'historique, les requêtes adressées au fournisseur simulé et la présence de la carte dans le bon fil.
+
+Sources : [route de modification](../../server/src/messageactionroutes.ts), [régression des messages](../../server/test/turn-cards.test.ts), [tests du masquage](../../server/test/secret-masking.test.ts).
+
+### Entrée JSON invalide
+
+Trois actions renvoyaient une erreur HTTP 500 pour un corps JSON `null` : modifier un message, ouvrir une conversation parallèle et régler la conservation de l'historique. Elles utilisent maintenant le lecteur de corps commun, qui refuse la requête avec HTTP 400. La régression vérifie également l'absence de modification partielle de la conversation.
+
+Sources : [actions de conversation](../../server/src/convshareroutes.ts), [confort de discussion](../../server/src/chatcomfortroutes.ts), [régression des requêtes invalides](../../server/test/comfort-wave7.test.ts).
+
+## 2. Compte, e-mail et récupération
+
+| Défaut confirmé | Comportement corrigé |
+| --- | --- |
+| Changement d'e-mail impossible avec la double authentification : le serveur exigeait un code que le formulaire ne pouvait pas envoyer. | Le formulaire affiche le champ requis et transmet le code. Le GET fournit le statut 2FA ; les contrôles du POST restent appliqués. |
+| Une erreur de chargement faisait disparaître la rubrique e-mail. | Un message et un bouton de reprise restent visibles. |
+| Un rafraîchissement raté après une sauvegarde réussie effaçait le résultat connu. | Le formulaire conserve les informations disponibles et permet de recharger. |
+| Une panne réseau de récupération était présentée comme une absence de SMTP ou un lien expiré. | L'erreur de connexion est distinguée de l'état réel du service ou du lien, avec reprise. |
+| Les erreurs de chargement SMTP étaient toutes assimilées à un refus d'accès. | Seul HTTP 403 masque la rubrique ; les autres erreurs restent récupérables. Le port est validé et les champs sont verrouillés pendant la sauvegarde. |
+| React StrictMode pouvait déclencher deux consommations du même lien de confirmation d'e-mail. | Une seule requête est partagée pour le jeton ; une réponse périmée ne remplace pas l'état courant. |
+| La préparation de la double authentification pouvait créer deux secrets sous React StrictMode. | Le composant partage une seule demande de préparation et ignore les réponses après son démontage. |
+| Activer ou désactiver la double authentification laissait le formulaire e-mail avec l'ancien statut. | Le champ de code et son caractère obligatoire sont immédiatement actualisés, sans perdre la saisie. |
+| Le rejeu des effets sous React StrictMode révoquait le lien de téléchargement des codes de secours. | Chaque montage de l'effet crée son propre lien et nettoie ce lien ; le test contrôle le téléchargement et le contenu du fichier. |
+
+Sources : [interface du compte](../../web/src/components/AccountRecovery.tsx), [double authentification](../../web/src/components/TwoFactor.tsx), [réglages](../../web/src/components/AppSettings.tsx), [route e-mail](../../server/src/accountmail.ts), [test serveur du compte](../../server/test/account-mail.test.ts).
+
+## 3. Connexions et réglages des modèles
+
+| Défaut confirmé | Comportement corrigé |
+| --- | --- |
+| Fermer la fenêtre OpenRouter pouvait laisser le bouton en attente. | La fermeture libère le contrôle. Une réponse de préparation tardive ne redirige plus la page principale après l'annulation. |
+| Passer de Modifier le fournisseur A à Modifier le fournisseur B conservait les champs de A. | Le formulaire possède une instance correspondant au fournisseur sélectionné. |
+| Une erreur du contrôle de modèle faisait disparaître son résultat. | L'échec reste visible avec une nouvelle tentative possible. |
+| Une sauvegarde de réglages refusée laissait plusieurs valeurs affichées comme modifiées. | L'ensemble des réglages précédents est rétabli. Les contrôles sont verrouillés pendant la requête ; un modèle de secours indisponible ne peut pas être ajouté. |
+
+Sources : [OpenRouter](../../web/src/components/OpenRouterConnect.tsx), [fournisseurs](../../web/src/components/SecretsFilesProviders.tsx), [diagnostic](../../web/src/components/ModelHealth.tsx), [fiabilité](../../web/src/components/Reliability.tsx).
+
+## 4. Conversations, envoi et brouillons
+
+| Défaut confirmé | Comportement corrigé |
+| --- | --- |
+| Une réponse réseau effaçait le nouveau brouillon tapé pendant l'envoi précédent dans une conversation côte à côte. | Seul le texte effectivement envoyé est effacé, si le champ contient toujours ce texte. |
+| Entrée ou des activations rapprochées pouvaient lancer plusieurs envois concurrents. | Un verrou immédiat complète l'état visuel du bouton. |
+| La création d'une conversation parallèle pouvait écraser les panneaux ouverts entre la demande et sa réponse. | La liste courante des panneaux est utilisée au moment de la réponse. |
+| L'état d'envoi ou une erreur du bot A pouvait apparaître sur le bot B. | Le compositeur est lié au bot et à la génération de sa conversation. |
+| Une réponse tardive après réinitialisation pouvait effacer le brouillon ou les pièces jointes du nouveau fil. | Le compte et les générations du bot et du fil sont vérifiés avant d'appliquer la réponse. |
+| Une action de réinitialisation était proposée à une personne qui n'était pas propriétaire d'un bot partagé. | L'action est proposée au propriétaire ; les contrôles serveur restent en place. |
+
+Sources : [saisie](../../web/src/components/Composer.tsx), [vue principale](../../web/src/components/ChatView.tsx), [discussion latérale](../../web/src/components/SideChat.tsx), [discussion parallèle](../../web/src/components/ParallelChat.tsx).
+
+## 5. État de mémoire des messages
+
+Le bouton « Ne pas retenir » repartait de l'état faux à chaque montage. Après un rechargement, un message déjà exclu de la mémoire apparaissait inclus ; le premier clic pouvait renvoyer une exclusion au lieu de la retirer.
+
+La lecture des exclusions est maintenant partagée par compte, bot et génération. Le contrôle utilise l'état réellement renvoyé par le serveur, bloque les doubles modifications et permet une reprise après erreur. Une réponse d'une ancienne génération ne modifie pas la conversation courante. Une lecture inconnue ne déclenche pas une bascule supposée.
+
+Sources : [menu de message](../../web/src/components/MessageMore.tsx), [état partagé des exclusions](../../web/src/lib/messageMemory.ts).
+
+## 6. Boutons communs et navigation au clavier
+
+La bascule de la barre latérale agit désormais sur le tiroir en mode mobile. L'ouverture transfère le focus, le clavier reste dans le tiroir ouvert, Échap le ferme et le focus revient à l'élément précédent.
+
+Deux défauts de retour d'action sont corrigés dans les contrôles communs : une copie refusée par le navigateur affiche une explication même sans gestionnaire particulier, et une confirmation dont la promesse échoue affiche une erreur puis rend le bouton utilisable. L'échec n'est plus une promesse rejetée sans traitement.
+
+Les fenêtres choisissent un contrôle visible et disponible pour leur focus initial. Elles ignorent les champs masqués, les contrôles désactivés et les zones inertes. Une fenêtre temporairement dépourvue de contrôle actif conserve le focus avec Tab et Maj+Tab, au lieu de laisser le clavier atteindre l'interface derrière elle. Le focus est restauré à la fermeture.
+
+Sources : [navigation](../../web/src/components/Sidebar.tsx), [état de navigation](../../web/src/store.ts), [contrôles partagés](../../web/src/components/ui.tsx).
+
+## 7. Preuves et campagne de vérification
+
+### Régressions fonctionnelles
+
+- [Réglages et récupération](../../web/scripts/settings-recovery.test.mjs) : erreurs réseau, reprise, 2FA, popup fermé, lien à usage unique, fournisseur sélectionné et sauvegarde refusée. Captures originales des formulaires à 390 et 1440 px, en clair et sombre.
+- [Conversations et navigation](../../web/scripts/chat-navigation-reliability.test.mjs) : brouillons conservés, soumissions concurrentes, réponses tardives, tiroir mobile et état mémoire. Captures de discussion parallèle à 1440 px et de conversation mobile à 390 px, en clair et sombre. Les discussions côte à côte sont volontairement masquées par le produit sous 1100 px.
+- [Contrôles communs](../../web/scripts/ui-controls.test.mjs) : copie refusée, confirmation échouée puis réussie, champs cachés, clavier et retour de focus.
+
+Les captures de ces tests montrent des composants réels avec des données de test. Elles ne constituent pas une preuve d'exécution de l'application de production avec un modèle réel.
+
+### Affichage et accessibilité
+
+Le [contrôle responsive](../../web/scripts/check-responsive.mjs) couvre les largeurs 360, 390, 768 et 1440 px, les débordements horizontaux, les extrémités de listes et les erreurs JavaScript. Les sections manquantes de la galerie ont été ajoutées : bandeaux, états vides, incidents, groupes de modèles, masquage et centre d'évaluation. Le [contrôle d'accessibilité](../../web/scripts/check-a11y.mjs) utilise la même liste de scénarios à 390 px.
+
+La liste contient 161 scénarios répartis dans 51 sections, soit 644 contrôles de largeur prévus. La campagne locale ciblée a réussi ses 238 tests, sans échec, annulation ni test ignoré. Les 106 vérifications de contraste en clair et sombre, les contrôles de types, la compilation web et les gardes de taille, de langues et de documentation ont également réussi. Ces résultats locaux ne remplacent pas l'exécution des nouvelles régressions dans Chromium en CI.
+
+Le job `qualification` exécute les nouvelles régressions dans Chromium et conserve les captures dans `qualification-evidence`. Le job `web-browser` conserve également un échantillon de captures dans `ui-audit-responsive`. Les autres contrôles existants restent exécutés : types, compilation, langues, contrastes, tailles des fichiers, liens de documentation, tests web, serveur, mobile et prérequis Docker.
+
+### Deux défauts des tests CI corrigés
+
+Le garde d'isolation des bases ne reconnaissait pas l'affectation de `DATA_DIR` par `Object.assign`. L'affectation est maintenant explicite avant les imports ; le garde n'a pas été affaibli.
+
+Le scénario de compaction utilisait un seuil fixe devenu incompatible avec la taille du prompt système et des descriptions d'outils. La limite du faux fournisseur est maintenant calibrée une seule fois puis reste identique pour la reprise. Le test exige effectivement une première requête trop longue, une compaction, une seule nouvelle tentative sous la même limite et le même modèle. Le code de production de compaction n'a pas été modifié.
+
+### Limites du poste local
+
+La campagne serveur complète n'a pas pu être validée sur ce poste : Chromium et Docker manquent, certaines sockets et l'inspection des interfaces réseau sont refusées, et GPG ne peut pas démarrer son agent. Les campagnes interrompues ne sont pas déclarées réussies. Les suites ciblées et les contrôles de types sont exécutables localement ; la suite complète doit être confirmée dans la CI équipée.
+
+## 8. Qualification Claude et limites restantes
+
+Le lanceur isolé accepte désormais Claude Code en plus de Codex, avec un prompt temporaire, des outils natifs désactivés, des événements nettoyés et des compteurs de tokens validés. Le coût effectivement facturé reste inconnu. Le [premier lancement sur le PC](../intelligence/CLAUDE-FIRST-RUN.md) nécessite Claude Code 2.1.248 ou supérieur et sa connexion fonctionnelle.
+
+La première mission réussie avec le véritable Claude du PC reste à exécuter. La tentative de connexion au navigateur local a expiré ; le navigateur distant ne peut pas atteindre le serveur local de développement. Les régressions d'interface passent donc par l'environnement de CI.
+
+Cet audit ne prouve pas l'absence absolue de défaut. Les comptes externes réels, la voix et ses interruptions, les appareils physiques, la facturation effective et le comportement sous charge de production nécessitent des vérifications dans leurs environnements. Les composants et états couverts, les erreurs corrigées et les preuves disponibles sont explicités ci-dessus pour permettre une recette reproductible.

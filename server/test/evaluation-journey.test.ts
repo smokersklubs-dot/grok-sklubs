@@ -11,7 +11,8 @@ import type { BotRecord } from "../src/store.js";
 // Models are deterministic mocks; browser actions and SKLUBOT memory operations are real.
 // Chromium is required. An absent browser fails this suite instead of producing a fake passing result.
 const dataDir = mkdtempSync(path.join(tmpdir(), "sklubot-quote-test-"));
-Object.assign(process.env, { DATA_DIR: dataDir, DB_PATH: path.join(dataDir, "test.db"), SKLUBOT_EVALUATION_ISOLATED: "1",
+process.env.DATA_DIR = dataDir;
+Object.assign(process.env, { DB_PATH: path.join(dataDir, "test.db"), SKLUBOT_EVALUATION_ISOLATED: "1",
   SESSION_SECRET: "quote-test-secret-quote-test-secret", NO_SCHEDULER: "1", COMPUTER: "browser", HOSTED_MODE: "0",
   MAX_BOTS: "0", DEFAULT_MODEL: "mock:quote-model" });
 for (const name of ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "XAI_API_KEY", "OPENROUTER_API_KEY", "MONSERVICE_API_KEY"]) process.env[name] = "";

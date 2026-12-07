@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ReviewRulesField } from "./ReviewRules"; import { ProjectModelPresetField } from "./ProjectModelPreset"; // L77 project review rules
 import { NotifyBell } from "./NotifyBell";
 import { InboxNavRow } from "./InboxView"; import { LiveDocsNavRow } from "./LiveDocs";
@@ -10,7 +10,7 @@ import { tn, useT, t as tt } from "../i18n";
 import { botTitle, initials } from "../lib/format";
 import { BotAvatar } from "./Avatar";
 import { Icon } from "./Icon";
-import { IconButton, Menu, MenuItem, Modal, modKey } from "./ui";
+import { IconButton, Menu, MenuItem, Modal, modKey, useDialogFocus, useEscape } from "./ui";
 import { PauseAllNotice, PausedBadge, setPaused } from "./Pause";
 import { AnnouncementBell } from "./AnnouncementCard";
 import { BotActivityFilter, useActivityFilter } from "./BotActivityFilter"; import { FILTER_FROM, matches } from "../lib/botactivity"; // L146
@@ -38,6 +38,19 @@ const DRAG_TYPE = "application/x-sklubot-bot";
 const FOLD_KEY = "sklubot.sidebarFolds";
 function readFolds(): Record<string, boolean> {
   try { return JSON.parse(localStorage.getItem(FOLD_KEY) ?? "{}") as Record<string, boolean>; } catch { return {}; }
+}
+
+/** The phone drawer is an overlay: keyboard focus stays inside and Escape returns to its opener. */
+function MobileNavFocus({ nav }: { nav: { current: HTMLElement | null } }) {
+  useDialogFocus(nav);
+  useEscape(() => useStore.getState().setMobileNav(false));
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 720px)");
+    const changed = () => { if (!media.matches) useStore.getState().setMobileNav(false); };
+    changed(); media.addEventListener("change", changed);
+    return () => media.removeEventListener("change", changed);
+  }, []);
+  return null;
 }
 
 /** Where a bot can be filed from its menu: pinned, a section, back to the team, hidden. */
@@ -236,6 +249,7 @@ function SectionActions({ section }: { section: BotSection }) {
 }
 
 export function Sidebar() {
+  const nav = useRef<HTMLElement>(null);
   const bots = useStore((s) => s.bots);
   const live = useStore((s) => s.live);
   const selectedId = useStore((s) => s.selectedId);
@@ -296,8 +310,9 @@ export function Sidebar() {
 
   return (
     <>
+      {mobileNav && <MobileNavFocus nav={nav} />}
       {mobileNav && <div className="sidebar-scrim" onClick={() => setMobileNav(false)} aria-hidden="true" />}
-      <nav className={`sidebar ${collapsed ? "is-collapsed" : ""} ${mobileNav ? "is-mobile-open" : ""}`} aria-label={t("sidebar.bots")}>
+      <nav ref={nav} className={`sidebar ${collapsed ? "is-collapsed" : ""} ${mobileNav ? "is-mobile-open" : ""}`} aria-label={t("sidebar.bots")}>
         <div className="sidebar-top">
           {!collapsed && <span className="sidebar-brand">Sklubot</span>}
           <span className="sidebar-top-actions">

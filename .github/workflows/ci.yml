@@ -44,6 +44,12 @@ jobs:
           SKLUBOT_EVALUATION_SHOTS: qualification-artifacts/dashboard
         working-directory: web
         run: node --test scripts/evaluation-center.test.mjs
+      - name: UI actions, retries, keyboard and preserved drafts
+        env:
+          SKLUBOT_REQUIRE_BROWSER: '1'
+          SKLUBOT_UI_AUDIT_SHOTS: ${{ github.workspace }}/qualification-artifacts/ui
+        working-directory: web
+        run: node --test scripts/ui-controls.test.mjs scripts/settings-recovery.test.mjs scripts/chat-navigation-reliability.test.mjs
       - name: Qualification evidence (scripted integration and imported report)
         if: always()
         uses: actions/upload-artifact@v4
@@ -140,9 +146,20 @@ jobs:
           npm install --no-save playwright@1.56.1
           npx playwright install --with-deps chromium
       - name: Responsive check (360, 390, 768, 1440 px)
+        env:
+          SHOTS: ${{ github.workspace }}/ui-audit-artifacts/responsive
+          SHOTS_FILTER: '^section=(evaluation|groupes|masquage)(&|$)'
         run: npm run check:responsive -w web
       - name: Accessibility check
         run: npm run check:a11y -w web
+      - name: UI audit screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-audit-responsive
+          path: ui-audit-artifacts/
+          if-no-files-found: warn
+          retention-days: 14
 
   mobile:
     needs: qualification

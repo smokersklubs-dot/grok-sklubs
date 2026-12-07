@@ -91,13 +91,20 @@ test("'too long' errors are recognised; the spill notice says where the full res
 // ── In a real turn ───────────────────────────────────────────────────────────
 const seen: TurnRequest[] = [];
 let tooLongAbove = Infinity;
+let calibrateHistoryRoom: number | null = null;
 const size = (req: TurnRequest) => req.system.length + JSON.stringify(req.tools).length + JSON.stringify(req.messages).length;
+const isSummary = (req: TurnRequest) => /compaction engine/.test(JSON.stringify(req.messages[req.messages.length - 1]));
 const scripted: LlmProvider = {
   id: "script", label: "Scripted", models: ["script-1"], available: () => true,
   async runTurn(req: TurnRequest): Promise<TurnResult> {
     seen.push(req);
-    const last = JSON.stringify(req.messages[req.messages.length - 1]);
-    if (/compaction engine/.test(last)) return { content: [text("## Primary request\n- keep going\n## Next step\n- answer")], stopReason: "end", usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 }, model: req.model };
+    if (isSummary(req)) return { content: [text("## Primary request\n- keep going\n## Next step\n- answer")], stopReason: "end", usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 }, model: req.model };
+    if (calibrateHistoryRoom !== null) {
+      // The app's system prompt/tool schemas can grow independently of this history-retry test.
+      // Freeze this provider's limit once; the retry must fit by actually reducing its messages.
+      tooLongAbove = req.system.length + JSON.stringify(req.tools).length + calibrateHistoryRoom;
+      calibrateHistoryRoom = null;
+    }
     if (size(req) > tooLongAbove) throw new ProviderError("Scripted API error 400: prompt is too long: 300000 tokens > 200000 maximum", { status: 400, transient: false, code: "context_length" });
     req.onText?.("answered");
     return { content: [text("answered")], stopReason: "end", usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 }, model: req.model };
@@ -159,12 +166,28 @@ test("a 'too long' answer from the provider: compact, then the same model once m
   const bot = (await call("POST", "/bots", { name: "Trop" })).json.bot as Bot;
   fill(bot, 6, 20_000);
   seen.length = 0;
-  tooLongAbove = 150_000;
-  await call("POST", `/bots/${bot.id}/messages`, { text: "continue" });
-  await settle(bot.id);
-  tooLongAbove = Infinity;
+  calibrateHistoryRoom = 30_000;
+  let providerLimit = Infinity;
+  try {
+    await call("POST", `/bots/${bot.id}/messages`, { text: "continue" });
+    await settle(bot.id);
+    providerLimit = tooLongAbove;
+  } finally { tooLongAbove = Infinity; calibrateHistoryRoom = null; }
+  const normal = seen.filter(r => !isSummary(r));
+  assert.equal(normal.length, 2, "exactly one retry after the provider's context error");
+  assert.ok(size(normal[0]) > providerLimit, "the first normal request was genuinely too large");
+  assert.ok(size(normal[1]) <= providerLimit, "the same fixed limit accepts the compacted retry");
+  assert.equal(normal[1].model, normal[0].model, "retry keeps the requested model");
+  assert.equal(normal[1].system, normal[0].system, "the system prompt is preserved");
+  assert.deepEqual(normal[1].tools, normal[0].tools, "the tools are preserved");
+  assert.ok(JSON.stringify(normal[1].messages).length < JSON.stringify(normal[0].messages).length, "history was reduced");
+  assert.ok(seen.slice(seen.indexOf(normal[0]) + 1, seen.indexOf(normal[1])).some(isSummary), "compaction happened after the error, before retrying");
   const rows = await rowsOf(bot.id);
-  assert.ok(rows.some((r) => r.body.kind === "message" && r.body.role === "assistant" && r.body.text === "answered"), JSON.stringify(rows.map((r) => r.body).slice(-4)));
+  assert.ok(rows.some((r) => r.body.kind === "message" && r.body.role === "assistant" && r.body.text === "answered"), JSON.stringify({
+    rows: rows.map((r) => r.body).slice(-4),
+    requests: seen.map(r => ({ size: size(r), system: r.system.length, tools: JSON.stringify(r.tools).length,
+      messages: JSON.stringify(r.messages).length, summary: isSummary(r) })),
+  }));
   assert.ok(!rows.some((r) => r.body.kind === "notice" && /backup|secours/.test(r.body.text)));
   assert.ok(seen.some((r) => /compaction engine/.test(JSON.stringify(r.messages[r.messages.length - 1]))));
 });

@@ -88,6 +88,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
   const { setDraft, addRows, openModal, resetConversation, showToast, attachFiles, removeUpload, clearUploads, openAppSettings } = useStore.getState();
   const t = useT();
   const [sending, setSending] = useState(false);
+  const sendingNow = useRef(false);
   const [stopping, setStopping] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
@@ -213,9 +214,10 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
   // Lot 4 / L58 (UI part): sent while the bot works → a short « Noté » under the box, so you know it was taken.
   const [noted, setNoted] = useState(false);
   const send = async () => {
-    if (!canSend) return;
+    if (!canSend || sendingNow.current) return;
+    sendingNow.current = true;
     const local = !ready.length ? localCommand(text) : null;
-    if (local) { void runLocal(local); return; }
+    if (local) { try { await runLocal(local); } finally { sendingNow.current = false; } return; }
     const sent = ready;
     const busy = live.running;
     setSending(true);
@@ -226,7 +228,9 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
       const keys = sendKeysFor(bot.id);
       const r = await api<{ row: Row }>("POST", `/bots/${bot.id}/messages`, { text, ...(paths.length ? { attachments: paths } : {}), ...(goalMode ? { goal: true } : {}), clientKey: keys.keyFor(JSON.stringify([text, paths, goalMode])) }, undefined, userId);
       keys.done();
-      if (useStore.getState().user?.id !== userId) return;
+      const current = useStore.getState();
+      if (current.user?.id !== userId || current.bots[bot.id]?.generation !== bot.generation ||
+          (current.threads[bot.id] && current.threads[bot.id].generation !== bot.generation)) return;
       setGoalMode(false);
       addRows(bot.id, [r.row]);
       clearUploads(bot.id, sent.map((u) => u.id));
@@ -236,6 +240,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
     } catch (e) {
       setError(errText(e));
     } finally {
+      sendingNow.current = false;
       setSending(false);
       area.current?.focus();
     }
@@ -419,9 +424,9 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
               </MenuItem>
             )}
             {bot.kind === "agent" && !bot.access && shown("chantier") && <MenuItem icon="tasks" onClick={() => { setMenu(false); openChantiers({ kind: "new", botId: bot.id, brief: draft }); }}>{t("chantier.new.button")}</MenuItem>}
-            <MenuItem icon="edit" danger={confirmNew} onClick={() => void newConversation()}>
+            {!bot.access && <MenuItem icon="edit" danger={confirmNew} onClick={() => void newConversation()}>
               {t(confirmNew ? "chat.confirmNew" : "chat.newConversation")}
-            </MenuItem>
+            </MenuItem>}
             <MenuItem
               icon="plug"
               onClick={() => {

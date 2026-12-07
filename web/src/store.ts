@@ -961,6 +961,7 @@ export const useStore = create<Store>((set, get) => ({
     set({ detailsOpen: next });
   },
   toggleSidebar() {
+    if (window.innerWidth <= 720) { set({ mobileNav: !get().mobileNav }); return; }
     const next = !get().sidebarCollapsed;
     writePrefs({ sidebarCollapsed: next });
     set({ sidebarCollapsed: next });
