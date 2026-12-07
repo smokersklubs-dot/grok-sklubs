@@ -11,6 +11,7 @@ import { consolidationSweep } from "./agent/memory.js";
 import { nudgeSweep } from "./agent/nudges.js";
 import { createHash } from "node:crypto";
 import { readLibraryFile, resolveInWorkspace } from "./computer.js";
+import { checkFolder, folderPayload } from "./routinefolderwatch.js";
 import { lateLine, trackRun } from "./routineplus.js";
 import { isNativeTrigger, onRunEnded, ROUTINE_FAIL_PAUSE, ROUTINE_FAIL_PUSH, routines, runs, type RoutineRecord } from "./routines.js";
 import { accounts as nativeAccounts } from "./native/accounts.js";
@@ -269,6 +270,15 @@ export function tickRoutines(t = now()) {
  */
 export async function checkWatch(r: RoutineRecord): Promise<boolean> {
   if (!r.watch) return false;
+  if (r.watch.kind === "folder") {
+    try { resolveInWorkspace(r.botId, r.watch.target); } catch { return false; }
+    const { first, added } = checkFolder(r.id, r.botId, r.watch.target);
+    routines.setWatchState(r.id, null, now());
+    if (first || !added.length) return false;
+    const payload = folderPayload(r.watch.target, added);
+    if (await conditionGate(routines.byId(r.id)!, `New files in the folder ${r.watch.target}: ${payload.newFiles.join(", ")}`)) fireRoutine(routines.byId(r.id)!, payload, { label: "[New files in the watched folder]" });
+    return true;
+  }
   let content: string;
   if (r.watch.kind === "url") {
     const res = await guardedFetch(r.watch.target, { signal: AbortSignal.timeout(30_000), headers: { "user-agent": "Mozilla/5.0 (compatible; assistant)" }, redirect: "follow" });

@@ -1051,6 +1051,8 @@ export const zh: PartialDict = {
   "routine.watchFile": "文件 {target} 变化时运行",
   "routine.watchesPage": "关注这个网页地址",
   "routine.watchesFile": "关注这个文件",
+  "routine.watchFolder": "{target} 中有新文件时运行",
+  "routine.watchesFolder": "监视此文件夹",
   "routine.checkedEvery_other": "每 {n} 分钟检查一次",
   "routine.lastChecked": "上次检查 {when}",
   "routine.neverChecked": "还没检查过",

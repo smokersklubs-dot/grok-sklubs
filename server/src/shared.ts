@@ -522,7 +522,7 @@ export interface Routine {
    * "email" / "slack" / "calendar" fire once per new item of a built-in app account (see `native`).
    */
   trigger: "cron" | "webhook" | "once" | "watch" | NativeTrigger | "botmail";
-  watch: { kind: "url" | "file"; target: string; everyMin: number; lastCheckedAt: number | null } | null;
+  watch: { kind: "url" | "file" | "folder"; target: string; everyMin: number; lastCheckedAt: number | null } | null;
   /**
    * Built-in app triggers. email: a new message matching `query`; slack: a new message in `channel` ("@dm" = direct
    * messages to the app), only mentions of the app when `mentionsOnly`; calendar: an event starting in `leadMin` minutes.
