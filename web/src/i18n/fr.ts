@@ -2215,6 +2215,8 @@ export const fr: Dict = {
   "rules.floor.newRecipient": "Écrire à quelqu’un que tu n’as jamais nommé, après que le bot a lu du contenu extérieur",
   "rules.floor.computer": "Les commandes sur ton propre ordinateur après du contenu extérieur",
   "rules.floor.unavailable": "Tout, quand le relecteur n’est pas disponible",
+  "rules.unattended": "Routines et travail de fond : toujours me demander avant",
+  "rules.unattendedHint": "Quand personne n’a lancé le travail (une routine de nuit, une tâche de fond, un autre bot), envoyer, payer, publier ou supprimer attend ton oui sur une carte, même pour un bot de confiance ou en mode « Auto ». La carte arrive sur ton téléphone.",
   "rules.autoBots": "En mode « Auto » : {names}",
   "rules.noAutoBots": "Aucun bot n’est encore en mode « Auto » (réglages du bot → Autonomie).",
   "rules.botHeading": "Règles de {name}",

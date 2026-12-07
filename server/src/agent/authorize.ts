@@ -1,4 +1,5 @@
 import { config } from "../config.js"; import { languageName } from "../clientshared/locales.js";
+import { workUnattended } from "./unattended.js";
 import { pausedWhy, reviewerPaused } from "./reviewbreaker.js";
 import { tr } from "../i18n.js";
 import { defaultModelRef, resolveModel, type ToolUseBlock } from "../llm/index.js";
@@ -103,6 +104,16 @@ export async function authorize(turn: Turn, call: ToolUseBlock): Promise<Decisio
     const loc = turn.user.locale;
     const why = tr(loc, "A program asked for this through the Bot API: an action that cannot be undone needs your own yes.");
     const base: Ask = d.kind === "ask" ? d : { kind: "ask", policyKey: `api: ${call.name}`, title: tr(loc, "Allow {bot} to do this? A program asked for it through the Bot API.", { bot: turn.bot.name }), reason: tr(loc, irr.reason), source: tr(loc, "Bot API"), fixed: true };
+    return { ...base, once: true, fixed: true, irreversible: tr(loc, irr.reason), why: base.why ? `${why} ${base.why}` : why };
+  }
+  // L185 — work no person started (a routine, a background task a routine started, another bot: unattended.ts): an action that cannot be undone waits
+  // for the owner's own yes on a card (it reaches their phone), whatever the bot's trust level, the reviewer or an
+  // "always allow" would say — unless the owner chose otherwise (Settings → Rules: settings.review().unattended).
+  // A "Retry" the owner pressed for this exact action is already their yes; a refusal stays a refusal.
+  if (irr && workUnattended(turn.bot.id) && (d.kind === "ask" || (d.kind === "allow" && d.grant?.by !== "retry")) && settings.review(turn.user.id).unattended === "ask") {
+    const loc = turn.user.locale;
+    const why = tr(loc, "Nobody started this work (a routine, a background task or another bot): an action that cannot be undone waits for your own yes.");
+    const base: Ask = d.kind === "ask" ? d : { kind: "ask", policyKey: call.name, title: tr(loc, "Allow {bot} to do this while you were away?", { bot: turn.bot.name }), reason: tr(loc, irr.reason), source: "Sklubot", fixed: true };
     return { ...base, once: true, fixed: true, irreversible: tr(loc, irr.reason), why: base.why ? `${why} ${base.why}` : why };
   }
   if (d.kind !== "ask") return d;

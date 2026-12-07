@@ -2097,6 +2097,8 @@ export const pt: PartialDict = {
   "rules.floor.newRecipient": "Escrever para alguém que você nunca citou, depois que o bot leu conteúdo externo",
   "rules.floor.computer": "Comandos no seu próprio computador depois de conteúdo externo",
   "rules.floor.unavailable": "Qualquer coisa, quando o revisor não está disponível",
+  "rules.unattended": "Rotinas e trabalho em segundo plano: perguntar-me sempre antes",
+  "rules.unattendedHint": "Quando ninguém iniciou o trabalho (uma rotina noturna, uma tarefa em segundo plano, outro bot), enviar, pagar, publicar ou apagar espera o teu sim num cartão, mesmo para um bot de confiança ou no modo «Auto». O cartão chega ao teu telemóvel.",
   "rules.autoBots": "No modo “Auto”: {names}",
   "rules.noAutoBots": "Nenhum bot está no modo “Auto” ainda (configurações do bot → Autonomia).",
   "rules.botHeading": "Regras para {name}",

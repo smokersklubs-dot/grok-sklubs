@@ -92,6 +92,8 @@ const FR: Record<string, string> = {
   "{from} could not finish this work ({why}) and hands it to you. Do it yourself and answer {owner} in your own chat — do not send it back to {from}, whose brain is not working right now.\n\nThe request:\n{task}": "{from} n'a pas pu finir ce travail ({why}) et te le confie. Fais-le toi-même et réponds à {owner} dans ton propre chat — ne le renvoie pas à {from}, dont le cerveau ne marche pas en ce moment.\n\nLa demande :\n{task}",
   // Bot API (botapi.ts, agent/authorize.ts).
   "A program asked for this through the Bot API: an action that cannot be undone needs your own yes.": "Un programme l'a demandé par l'API du bot : une action irréversible demande ton propre oui.",
+  "Nobody started this work (a routine, a background task or another bot): an action that cannot be undone waits for your own yes.": "Personne n'a lancé ce travail (une routine, une tâche de fond ou un autre bot) : une action irréversible attend ton propre oui.",
+  "Allow {bot} to do this while you were away?": "Autoriser {bot} à faire ceci en ton absence ?",
   "Allow {bot} to do this? A program asked for it through the Bot API.": "Autoriser {bot} à faire ceci ? Un programme l'a demandé par l'API du bot.",
   "Bot API": "API du bot",
   // Memory: notes set aside by memory_forget (agent/memorybook.ts).
@@ -205,6 +207,9 @@ const FR: Record<string, string> = {
   "The key “{name}” stopped working ({detail}).": "La clé « {name} » ne fonctionne plus ({detail}).",
   "Paused until it is fixed: {list}.": "En pause jusqu'à réparation : {list}.", "A connection broke": "Une connexion est cassée",
   "Paused — connection to redo: {name}": "En pause — connexion à refaire : {name}",
+  "⚠️ {bot} cannot run its routine “{routine}” at {time}: its {provider} connection has ended. Sign in again in Settings → My AI accounts.": "⚠️ {bot} ne pourra pas faire sa routine « {routine} » de {time} : sa connexion {provider} a pris fin. Reconnecte-la dans Réglages → Mes comptes IA.",
+  "Goal reached — paused: {what}": "But atteint — en pause : {what}",
+  "Routine goal reached": "But de la routine atteint",
   "Allow {bot} to use {provider} (paid) for a web search?": "Autoriser {bot} à utiliser {provider} (payant) pour une recherche web ?",
   "Allow {bot} to use {provider} (paid) for a transcription?": "Autoriser {bot} à utiliser {provider} (payant) pour une transcription ?",
   "use a paid provider": "utiliser un fournisseur payant", "Paid provider": "Fournisseur payant",
