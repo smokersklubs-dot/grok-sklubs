@@ -855,6 +855,7 @@ export const it: Record<string, string> = {
   "not set up": "non configurato",
   "too expensive": "troppo caro",
   "paid: needs your yes": "a pagamento: serve il tuo sì",
+  "approve the video plan first": "convalida prima la sceneggiatura",
   "budget refused": "budget rifiutato",
   "in progress": "in corso",
   "same request, not charged again": "stessa richiesta, non addebitata di nuovo",

@@ -21,7 +21,7 @@ const { bots, users } = await import("../src/store.js");
 const { q } = await import("../src/db.js");
 const { storeBytes } = await import("../src/computer.js");
 const { pageFiles, pageVersions } = await import("../src/pagefiles.js");
-const { storyFor } = await import("../src/videostudio.js");
+const { saveProject, storyFor } = await import("../src/videostudio.js");
 const { makePlan, secondsFor, splitLine, WORDS_PER_SECOND, storyFromPlan } = await import("../src/studioplan.js");
 const { studioPlanTool, studioPlanStatusTool, studioPlanReviseTool } = await import("../src/studioplantools.js");
 
@@ -50,7 +50,7 @@ const lines = [
 const shots = [
   { narration: lines[0], visual: "Le terrain vague, puis le jardin", source: "user", media: "uploads/jardin.jpg", quote: "Le jardin partagé du quartier a ouvert en 2019" },
   { narration: lines[1], visual: "Compteur 12 parcelles", source: "graphic", preset: "data-counter", values: { value: 12, label: "parcelles" } },
-  { narration: lines[2], visual: "Familles au travail", source: "stock" },
+  { narration: lines[2], visual: "Familles au travail", source: "user" },
   { narration: lines[3], visual: "Bénévoles qui arrosent", source: "ai" },
   { narration: lines[4], visual: "Objectif", source: "graphic", preset: "title-pop", values: { title: "70 familles" } },
   { narration: lines[5], visual: "Appel à venir", source: "graphic", preset: "cta-follow", values: { label: "Samedi 9 h" } },
@@ -95,7 +95,7 @@ test("the draft: one scene per shot, word captions inside their shots, templates
     at += s.seconds;
   }
   assert.ok(draft.layers!.some(l => l.preset?.id === "data-counter"), "drawn template");
-  assert.ok(draft.scenes.some(s => s.text.startsWith("➕")), "placeholder for the stock and paid shots");
+  assert.ok(draft.scenes.some(s => s.text.startsWith("➕")), "placeholder for the shots waiting for the user's media and the paid ones");
   assert.deepEqual(draft.ducking, { db: 12, tracks: ["music"] });
   assert.equal(draft.platform, "tiktok");
   const own = makePlan({ hook: "Salut", target: 30, presenter: "own", music: false, shots: shots.slice(0, 3) } as any, prices);
@@ -115,7 +115,7 @@ test("tools: the plan builds a draft without spending, the owner reviews cards a
   const made = await studioPlanTool.run({ title: "Le jardin", aspect: "vertical", platform: "tiktok", target_seconds: 45, hook: "Un jardin pour tout le quartier",
     presenter: "voice", music: false, shots, source_text: document }, context as any);
   assert.ok(!made.isError, String(made.content));
-  assert.match(String(made.content), /Missing: .*shot 3 .*stock/);
+  assert.match(String(made.content), /Missing: .*shot 3 \(the user's footage: Familles au travail\)/);
   assert.match(String(made.content), /at most 0\.25 \$/);
   assert.equal(q.get<{ n: number }>("SELECT COUNT(*) AS n FROM tool_spend")!.n, spendBefore, "no paid call, no reservation");
   const name = /artifact-video-[a-f0-9-]{36}/.exec(String(made.content))![0];
@@ -187,4 +187,33 @@ test("an old project without a plan reads back unchanged, and a broken plan is r
   assert.equal(storyFor(bot.id, { ...base, plan: { ...plan, status: "done" } }), null);
   assert.equal(storyFor(bot.id, { ...base, plan: { ...plan, shots: [{ ...plan.shots[0], review: { state: "revise" } }] } }), null, "a revision needs a note");
   assert.equal(WORDS_PER_SECOND, 2.5);
+});
+
+test("a project saved with a retired « stock » shot still opens: the shot waits for the owner's own media", async () => {
+  // As stored before the source was retired: an approved plan, a stock shot with an earlier option also from stock.
+  const legacy = {
+    title: "Ancien film", aspect: "vertical", audio: "", offset: 0, muted: false,
+    scenes: [{ text: "Bienvenue", seconds: 3, style: "type", media: "" }, { text: "➕ Familles au travail", seconds: 4, style: "type", media: "" }],
+    plan: { status: "approved", approvedAt: 1_760_000_000_000, hook: "Bienvenue", target: 30, presenter: "none", music: false, shots: [
+      { narration: "Bienvenue", visual: "Titre", source: "graphic", seconds: 3, option: 1 },
+      { narration: "Les familles", visual: "Familles au travail", source: "stock", seconds: 4, option: 2,
+        options: [{ n: 1, narration: "Les familles", visual: "Des mains dans la terre", source: "stock" }] },
+    ] },
+  };
+  const story = storyFor(bot.id, JSON.parse(JSON.stringify(legacy)));
+  assert.ok(story, "the old project loads");
+  assert.equal(story!.plan!.status, "approved", "its approval is kept");
+  assert.equal(story!.plan!.shots[1].source, "user");
+  assert.equal(story!.plan!.shots[1].options![0].source, "user");
+  assert.deepEqual(story!.plan!.shots[0], legacy.plan.shots[0], "the other shots are unchanged");
+  // Saved as a project and read by the bot: the shot is in the missing list as the user's footage.
+  const name = "artifact-video-77777777-2222-3333-4444-555555555555";
+  // Written as it was stored then (saveProject does not check: the legacy file is kept exactly).
+  saveProject(name, legacy as any, { bot, user: owner } as any);
+  const status = await studioPlanStatusTool.run({ name }, context as any);
+  assert.ok(!status.isError, String(status.content));
+  assert.match(String(status.content), /Missing: shot 2 \(the user's footage: Familles au travail\)/);
+  // The bot can no longer choose that source.
+  assert.ok("error" in makePlan({ hook: "x", target: 30, presenter: "none", music: false, shots: [{ narration: "a", visual: "b", source: "stock" }] } as any, prices));
+  assert.ok(!JSON.stringify(studioPlanTool.spec.inputSchema).includes("stock"), "not offered in the tool");
 });

@@ -20,6 +20,8 @@ import type { StudioCaptionStyle, StudioMix } from "../../../server/src/studiopr
 
 import type { RoughReview } from "../../../server/src/studioroughcut";
 import type { StudioPlan } from "../../../server/src/studioplan";
+import type { StudioCutaway } from "../../../server/src/studiocutaways";
+import type { StudioPace } from "../../../server/src/studiopacing";
 
 export type Style = "editorial" | "draw" | "diagram" | "type" | "capture";
 export interface SpeechTake { speaker: string; text: string; voice: string; path: string }
@@ -60,6 +62,10 @@ export interface Story {
   effects?: StudioEffect[];
   /** The plan a draft was built from, with its storyboard review (server/src/studioplan.ts). */
   plan?: StudioPlan;
+  /** Cutaways over speech: where the owner's own pictures go (server/src/studiocutaways.ts). */
+  cutaways?: StudioCutaway[];
+  /** The pacing of a reference video, numbers only (F12). */
+  pace?: StudioPace;
   title: string;
   scenes: Scene[];
   aspect: "wide" | "vertical" | "square";
@@ -316,8 +322,24 @@ function drawPicture(ctx: CanvasRenderingContext2D, story: Story, assets: Map<st
   if (scene.technique) {
     drawTechnique(ctx, scene.technique, w, h, p, story.title + "/" + index + "/" + scene.text, image, !!scene.text);
   } else if (image && fullBleed(scene, image)) {
-    const focus = followed(scene) ? trackAt(scene.track!.path, (scene.mediaIn ?? 0) + Math.min(local, scene.seconds)) : scene.focus;
-    drawCamera(ctx, image, w, h, scene.camera, local, scene.seconds, focus, seedOf(story.title + "/" + index));
+    const at = (scene.mediaIn ?? 0) + Math.min(local, scene.seconds), seed = seedOf(story.title + "/" + index);
+    const split = followed(scene) ? scene.track!.split : undefined;
+    if (split?.path.length) {
+      // Split view (F4): two stacked crops of the rush, one person in each half, with a thin dark line between them.
+      const top = Math.round(h / 2);
+      for (const [y, height, path] of [[0, top, scene.track!.path], [top, h - top, split.path]] as const) {
+        ctx.save();
+        ctx.beginPath(); ctx.rect(0, y, w, height); ctx.clip();
+        ctx.translate(0, y);
+        drawCamera(ctx, image, w, height, scene.camera, local, scene.seconds, trackAt(path, at), seed);
+        ctx.restore();
+      }
+      ctx.fillStyle = "rgba(8,10,14,.85)";
+      ctx.fillRect(0, top - Math.max(1, Math.round(h * 0.002)), w, Math.max(2, Math.round(h * 0.004)));
+    } else {
+      const focus = followed(scene) ? trackAt(scene.track!.path, at) : scene.focus;
+      drawCamera(ctx, image, w, h, scene.camera, local, scene.seconds, focus, seed);
+    }
   } else if (image) {
     const iw = image instanceof HTMLVideoElement ? image.videoWidth : image.naturalWidth,
       ih = image instanceof HTMLVideoElement ? image.videoHeight : image.naturalHeight;

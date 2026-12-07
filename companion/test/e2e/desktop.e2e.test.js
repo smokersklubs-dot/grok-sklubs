@@ -5,7 +5,7 @@
  * The system browser is replaced by a fake `xdg-open` (first in PATH) that writes down the links it is given:
  * that is how Electron's shell.openExternal reaches the browser on Linux.
  *
- * Checked: first-launch server screen (validation, then the web app loads), only origin A loads in the window,
+ * Checked: first launch opens the default server without asking an address, only origin A loads in the window,
  * other links go to the system browser, permission requests are granted to origin A only (microphone yes, camera
  * no, an origin-B frame no), the preload bridge exists without Node, session cookies and window size survive a
  * restart, and closing the window quits the app when the relay is off.
@@ -157,34 +157,18 @@ document.getElementById('go').onclick = () => {
   });
 });
 
-test(`first launch (${MODE}): the server screen checks the address, then shows the web app`, { timeout: 120_000 }, async (t) => {
+test(`first launch (${MODE}): no address is asked, the default server opens at once`, { timeout: 120_000 }, async (t) => {
   const mine = await site((req, res) => {
     if (req.url === '/api/health') { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"ok":true}'); return; }
     res.writeHead(200, { 'content-type': 'text/html' });
     res.end('<!doctype html><title>Sklubot test</title><body style="background:#202020;color:#fff"><h1>Bonjour</h1></body>');
   });
   const dataDir = h.tmpDir('sklubot-first-');
-  const app = h.launchRelay({ packaged, dataDir });
+  // SKLUBOT_DEFAULT_SERVER stands in for https://sklubot.sklubs.fr (no Internet in the test).
+  const app = h.launchRelay({ packaged, dataDir, env: { SKLUBOT_DEFAULT_SERVER: mine.origin } });
   t.after(async () => { await h.stop(app); mine.server.close(); });
-
-  // The screen opens with the address field focused and pre-filled with the public server, all selected.
-  await h.waitColor({ x: 300, y: 100, w: 680, h: 600 }, '#e2552d', 30000);
+  await until(() => mine.requests.some((r) => r.url === '/'), 30000, `web app loaded ${JSON.stringify(mine.requests)}\n${app.output}`);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dataDir, 'sklubot.json'), 'utf8')).server, mine.origin);
   await h.sleep(800);
   h.screenshot(`desk-${MODE}-00-first-launch.png`);
-
-  // xdotool types ':' and '/' reliably under Xvfb (robotjs maps ':' to ';' with this keymap).
-  const type = (text) => execFileSync('xdotool', ['type', '--delay', '15', text]);
-  type('http://exemple.fr');
-  h.robot.keyTap('enter');
-  await h.waitColor({ x: 300, y: 100, w: 680, h: 600 }, '#ff6b5e', 10000);
-  assert.ok(!fs.existsSync(path.join(dataDir, 'sklubot.json')), 'an http:// address on the Internet is refused');
-  h.screenshot(`desk-${MODE}-00b-first-launch-error.png`);
-
-  h.robot.keyTap('a', 'control');
-  type(mine.origin);
-  await h.sleep(300);
-  h.screenshot(`desk-${MODE}-00c-typed.png`);
-  h.robot.keyTap('enter');
-  await until(() => mine.requests.some((r) => r.url === '/'), 20000, `web app loaded ${JSON.stringify(mine.requests)}\n${app.output}`);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(dataDir, 'sklubot.json'), 'utf8')).server, mine.origin);
 });
