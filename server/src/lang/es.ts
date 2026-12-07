@@ -2227,6 +2227,8 @@ export const es: Record<string, string> = {
   "⏰ I will come back to this in {min} min (around {time} UTC): {reason}": "⏰ Volveré a esto dentro de {min} min (hacia las {time} UTC): {reason}",
   "back in {min} min": "vuelvo dentro de {min} min",
   "Coming back later": "Volviendo más tarde",
+  "You refused {n} actions in a row: I stop deciding alone here and ask you for each action until your next message.": "Rechazaste {n} acciones seguidas: dejo de decidir solo aquí y te pregunto cada acción hasta tu próximo mensaje.",
+  "You refused {n} actions in a row in this conversation: I ask you for each one until your next message.": "Rechazaste {n} acciones seguidas en esta conversación: te pregunto cada una hasta tu próximo mensaje.",
   "Proposing a plan": "Proponiendo un plan",
   "{bot} updated your shared profile ({fields}).": "{bot} ha actualizado tu perfil compartido ({fields}).",
   "{bot} saved a new skill: {name}.": "{bot} ha guardado una habilidad nueva: {name}.",
