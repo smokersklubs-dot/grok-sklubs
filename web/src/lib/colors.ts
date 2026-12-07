@@ -16,6 +16,12 @@ export const COLORS: Record<AvatarColor, { bg: string; fg: string }> = {
   slate: { bg: "#607086", fg: "#ffffff" },
 };
 
+/** The order the colour pickers show (palette H first: blue, then the cool colours; the warm ones last, « ember » at
+ * the end). Every colour stays choosable and saved bots keep theirs; only the order and the new-bot default change. */
+export const PICKER_COLORS: readonly AvatarColor[] = ["sky", "teal", "moss", "indigo", "slate", "ink", "plum", "rose", "amber", "clay", "ember"];
+/** The colour a new bot starts with (« Créer un bot »): the palette's blue. */
+export const NEW_BOT_COLOR: AvatarColor = "sky";
+
 export function colorOf(color: string): { bg: string; fg: string } {
   return COLORS[color as AvatarColor] ?? COLORS.slate;
 }

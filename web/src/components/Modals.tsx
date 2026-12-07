@@ -7,6 +7,7 @@ import { sortedBots, useStore } from "../store";
 import { DEFAULT_CHARACTER } from "../types";
 import type { Autonomy, AvatarColor, AvatarShape, Bot, BotMode, ModelOption, CatalogApp, Character as CharacterLook, Connector, SearchHit } from "../types";
 import { botTitle, relTime } from "../lib/format";
+import { NEW_BOT_COLOR } from "../lib/colors";
 import { connectorError } from "../lib/connectorError";
 import { openSignInWindow, onSignInDone, startSignIn } from "../lib/oauth";
 import { Avatar, BotAvatar } from "./Avatar";
@@ -29,7 +30,7 @@ export function CreateBotModal({ onClose }: { onClose: () => void }) {
   const t = useT();
   const [name, setName] = useState("");
   const [shape, setShape] = useState<AvatarShape>("pebble");
-  const [color, setColor] = useState<AvatarColor>("ember");
+  const [color, setColor] = useState<AvatarColor>(NEW_BOT_COLOR);
   const [character, setCharacter] = useState<CharacterLook>(DEFAULT_CHARACTER);
   const [mode, setMode] = useState<BotMode>("personal");
   const [autonomy, setAutonomy] = useState<Autonomy>("balanced");
