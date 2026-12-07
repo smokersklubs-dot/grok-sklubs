@@ -85,6 +85,8 @@ Les fenêtres choisissent un contrôle visible et disponible pour leur focus ini
 
 Sources : [navigation](../../web/src/components/Sidebar.tsx), [état de navigation](../../web/src/store.ts), [contrôles partagés](../../web/src/components/ui.tsx).
 
+Le tableau de consommation par modèle et par clé expose aussi une région nommée, accessible au clavier. Sur petit écran, ses colonnes conservent leur largeur lisible ; les flèches permettent d'atteindre les dernières colonnes et Tab permet de quitter le tableau.
+
 ## 7. Preuves et campagne de vérification
 
 ### Régressions fonctionnelles
@@ -101,6 +103,8 @@ Les [quinze captures originales du job réussi](runs/2026-12-07/ui/README.md) so
 
 Le [contrôle responsive](../../web/scripts/check-responsive.mjs) couvre les largeurs 360, 390, 768 et 1440 px, les débordements horizontaux, les extrémités de listes et les erreurs JavaScript. Les sections manquantes de la galerie ont été ajoutées : bandeaux, états vides, incidents, groupes de modèles, masquage et centre d'évaluation. Le [contrôle d'accessibilité](../../web/scripts/check-a11y.mjs) utilise la même liste de scénarios à 390 px.
 
+La première campagne de toute la galerie a signalé quatre configurations du tableau de consommation, à 360 et 390 px. Le tableau défilait déjà dans `.table-wrap` ; aucun débordement de page n'était signalé. Le garde confondait les cellules internes défilables avec un contenu hors écran. La [règle corrigée](../../web/scripts/responsive-rule.mjs) vérifie que le cadre reste dans l'écran, que son défilement atteint les dernières cellules et qu'aucun ancêtre ne les coupe, avant d'autoriser ce cas. La [régression Chromium](../../web/scripts/usage-keys-responsive.test.mjs) vérifie les flèches, la sortie par Tab, les deux langues/thèmes et le rejet des vrais débordements cachés. L'accessibilité et le responsive s'exécutent désormais tous les deux, même si l'un échoue ; chaque échec continue de faire échouer le job.
+
 La liste contient 161 scénarios répartis dans 51 sections, soit 644 contrôles de largeur prévus. La campagne locale ciblée a réussi ses 238 tests, sans échec, annulation ni test ignoré. Les 106 vérifications de contraste en clair et sombre, les contrôles de types, la compilation web et les gardes de taille, de langues et de documentation ont également réussi. Ces résultats locaux ne remplacent pas l'exécution des nouvelles régressions dans Chromium en CI.
 
 Le job `qualification` exécute les nouvelles régressions dans Chromium et conserve les captures dans `qualification-evidence`. Le job `web-browser` conserve également un échantillon de captures dans `ui-audit-responsive`. Les autres contrôles existants restent exécutés : types, compilation, langues, contrastes, tailles des fichiers, liens de documentation, tests web, serveur, mobile et prérequis Docker.
@@ -110,6 +114,10 @@ Le job `qualification` exécute les nouvelles régressions dans Chromium et cons
 Le garde d'isolation des bases ne reconnaissait pas l'affectation de `DATA_DIR` par `Object.assign`. L'affectation est maintenant explicite avant les imports ; le garde n'a pas été affaibli.
 
 Le scénario de compaction utilisait un seuil fixe devenu incompatible avec la taille du prompt système et des descriptions d'outils. La limite du faux fournisseur est maintenant calibrée une seule fois puis reste identique pour la reprise. Le test exige effectivement une première requête trop longue, une compaction, une seule nouvelle tentative sous la même limite et le même modèle. Le code de production de compaction n'a pas été modifié.
+
+### Prérequis des tests vidéo et tactiles
+
+Une campagne serveur complète a réussi 2 287 tests et en a ignoré quatre ; sa suite web a réussi 284 tests et en a ignoré deux. Ces exclusions venaient de NumPy/module Python `websocket` absents ou d'outils préparés trop tard pour les tests web. Le workflow prépare désormais FFmpeg et l'image des ordinateurs avant les tests web. Un environnement Python dédié, basé sur les paquets système, est partagé par les appels `python3` et le rendu Studio ; ses imports sont vérifiés avec le même mode isolé `-I` que les tests. Les assertions sont conservées. Les résultats après cette préparation figurent dans la CI et la PR ; une ancienne exclusion ne vaut pas réussite.
 
 ### Limites du poste local
 

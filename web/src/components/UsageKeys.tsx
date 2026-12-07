@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { api } from "../api";
 import { useT, type Key } from "../i18n";
 import { compactNumber, dateTime, money } from "../lib/format";
@@ -12,6 +12,7 @@ import { keyNameLabel } from "./KeyQuota";
  */
 export function UsageKeysBlock() {
   const t = useT();
+  const headingId = useId();
   const tick = useStore((s) => s.usageTick);
   const [view, setView] = useState<UsageKeysView | null>(null);
   useEffect(() => {
@@ -24,8 +25,8 @@ export function UsageKeysBlock() {
     <>
       {view.rows.length > 0 && (
         <>
-          <h3 className="pane-heading">{t("usageKeys.heading")}</h3>
-          <div className="table-wrap">
+          <h3 id={headingId} className="pane-heading">{t("usageKeys.heading")}</h3>
+          <div className="table-wrap" role="region" aria-labelledby={headingId} tabIndex={0}>
             <table className="table usage-keys-table">
               <thead>
                 <tr><th scope="col">{t("usageKeys.colModel")}</th><th scope="col">{t("usageKeys.colKey")}</th><th scope="col" className="num">{t("usage.turns")}</th><th scope="col" className="num">{t("usage.colCost")}</th></tr>

@@ -11,6 +11,7 @@
 // block, a table, a raw tool warning, several « Stopped. » notices).
 import { createServer } from "vite";
 import { scrollTrap } from "./scroll-rule.mjs";
+import { horizontalOverflow } from "./responsive-rule.mjs";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -137,21 +138,7 @@ try {
       await page.goto(`${base}?dev=gallery&embed=1&${q}`, { waitUntil: "networkidle" });
       await page.waitForTimeout(300);
       // Scroll every scrollable column through, so lazily laid out content is measured too.
-      const result = await page.evaluate((scrollers) => {
-        const vw = window.innerWidth;
-        const out = [];
-        for (const el of document.querySelectorAll("body *")) {
-          if (el.closest(scrollers) && !el.matches(scrollers)) continue;
-          const style = getComputedStyle(el);
-          if (style.position === "fixed" || style.visibility === "hidden") continue;
-          // A closed drawer is moved off screen on purpose.
-          if (el.closest(".sidebar:not(.is-mobile-open)") && vw <= 720) continue;
-          const r = el.getBoundingClientRect();
-          if (!r.width || !r.height) continue;
-          if (r.right > vw + 1 || r.left < -1) out.push(`${el.tagName.toLowerCase()}.${String(el.className).trim().split(/\s+/).join(".")} [${Math.round(r.left)}..${Math.round(r.right)}]`);
-        }
-        return { scrollWidth: document.documentElement.scrollWidth, vw, out: out.slice(0, 5) };
-      }, SCROLLERS);
+      const result = await page.evaluate(horizontalOverflow, SCROLLERS);
       const label = `${w}px ${q}`;
       if (errors.length) failures.push(`${label}: page error: ${errors[0]}`);
       if (result.scrollWidth > result.vw) failures.push(`${label}: the page scrolls sideways (${result.scrollWidth} > ${result.vw})`);

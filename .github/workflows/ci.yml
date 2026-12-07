@@ -49,7 +49,7 @@ jobs:
           SKLUBOT_REQUIRE_BROWSER: '1'
           SKLUBOT_UI_AUDIT_SHOTS: ${{ github.workspace }}/qualification-artifacts/ui
         working-directory: web
-        run: node --test scripts/ui-controls.test.mjs scripts/settings-recovery.test.mjs scripts/chat-navigation-reliability.test.mjs
+        run: node --test scripts/ui-controls.test.mjs scripts/settings-recovery.test.mjs scripts/chat-navigation-reliability.test.mjs scripts/usage-keys-responsive.test.mjs
       - name: Qualification evidence (scripted integration and imported report)
         if: always()
         uses: actions/upload-artifact@v4
@@ -88,6 +88,17 @@ jobs:
           npm run build -w server
       - name: No dev gallery in the production build
         run: npm run check:bundle -w web
+      # The web's Studio follow test needs ffmpeg too. Python -I ignores PYTHONPATH/user packages, so use one
+      # explicit system-backed venv for both literal python3 calls and the Studio renderer's selected interpreter.
+      - name: Media and isolated Python test prerequisites
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y age ffmpeg python3-venv python3-numpy python3-websocket
+          /usr/bin/python3 -m venv --system-site-packages "$RUNNER_TEMP/sklubot-test-python"
+          echo "$RUNNER_TEMP/sklubot-test-python/bin" >> "$GITHUB_PATH"
+          echo "STUDIO_E2E_PYTHON=$RUNNER_TEMP/sklubot-test-python/bin/python3" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/sklubot-test-python/bin/python3" -I -B -c 'import numpy, websocket'
+          ffmpeg -version
       # The "browser" computer kind (screen, vault and card tools) and the web's browser tests need a browser engine;
       # Sklubot loads Playwright if it is installed (server/src/computer.ts loadEngine), it is not a dependency.
       # Same version as the dev setup. https://playwright.dev/docs/browsers#install-system-dependencies (--with-deps)
@@ -95,24 +106,24 @@ jobs:
         run: |
           npm install --no-save playwright@1.56.1
           npx playwright install --with-deps chromium
+      # Build before the web tests too: touch-screen.test.mjs verifies taps against this real desktop image.
+      - name: Bots' computer image
+        run: npm run computer:build
       # After the build and the browser: the chat's browser tests (sending, streaming, scroll, drafts, touch keyboard,
       # cards, connect flow) and the build checks run here. A skip is a failure (web/scripts/require-env.mjs).
       - name: Web tests (browser and build required)
         env:
           SKLUBOT_REQUIRE_BROWSER: '1'
           SKLUBOT_REQUIRE_BUILD: '1'
+          SKLUBOT_REQUIRE_DOCKER: '1'
+          SKLUBOT_REQUIRE_TOOLS: '1'
         run: npm run test -w web
       - name: Release check tool
         run: npm run test:release
-      # The bots' computer image: the Linux, desk, jobs and office tests use it (SKLUBOT_REQUIRE_DOCKER below).
-      - name: Bots' computer image
-        run: npm run computer:build
       # The server image is built with this commit (Dockerfile.production SOURCE_COMMIT → GET /api/health "commit").
       # github.sha: https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#github-context
       - name: Backup, restore and media prerequisites
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y age ffmpeg
           docker build --build-arg SOURCE_COMMIT=${{ github.sha }} -t sklubot-server -f Dockerfile.production .
           docker run --rm --network none --entrypoint test sklubot-server -f /app/server/dist/backupcheck.js
           docker run --rm --network none --entrypoint cat sklubot-server /app/build-info.json | grep -q '"commit":"${{ github.sha }}"'
@@ -142,16 +153,20 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Browser engine
+        id: browser_engine
         run: |
           npm install --no-save playwright@1.56.1
           npx playwright install --with-deps chromium
+      # Collect both independent audits even if the first finds a defect; either failure still fails this job.
+      - name: Accessibility check
+        if: ${{ !cancelled() && steps.browser_engine.outcome == 'success' }}
+        run: npm run check:a11y -w web
       - name: Responsive check (360, 390, 768, 1440 px)
+        if: ${{ !cancelled() && steps.browser_engine.outcome == 'success' }}
         env:
           SHOTS: ${{ github.workspace }}/ui-audit-artifacts/responsive
           SHOTS_FILTER: '^section=(evaluation|groupes|masquage)(&|$)'
         run: npm run check:responsive -w web
-      - name: Accessibility check
-        run: npm run check:a11y -w web
       - name: UI audit screenshots
         if: always()
         uses: actions/upload-artifact@v4
