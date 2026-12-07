@@ -1,6 +1,7 @@
 // Screenshots of « Mes appareils reliés » → « Relier cet ordinateur » (RelayLink.tsx) from the dev gallery
-// (section=relais, fake data), at 390 and 1440 px: a browser on Windows, a phone, and inside the desktop app (not
-// linked, after « Oui », linked to another account, app too old), plus the folded code and the remedy lines.
+// (section=relais, fake data), at 390 and 1440 px: a browser on Windows (then « Rien ne s'est ouvert ? »), a phone,
+// inside an older app (then « Relier quand même avec un code »), inside the app (not linked, after « Oui », a failure,
+// asked from the app's menu, linked, linked to another account, relay too old), plus the folded code and the remedies.
 //
 //   node web/scripts/shots-relier.mjs [outDir]   (starts its own Vite dev server; needs Playwright's Chromium)
 import { createServer } from "vite";
@@ -19,7 +20,11 @@ const browser = await chromium.launch();
 const STATES = [
   ["navigateur-windows", "os=windows"],
   ["telephone", "os=android"],
+  ["ancienne-appli", "os=windows&desk=old"],
   ["appli-pas-reliee", "os=windows&desk=unlinked"],
+  ["appli-erreur", "os=windows&desk=unlinked&deskanswer=unreachable"],
+  ["appli-menu-relier", "os=windows&desk=unlinked&deskrequest=1"],
+  ["appli-reliee", "os=windows&desk=linked"],
   ["appli-autre-compte", "os=windows&desk=other"],
   ["appli-trop-ancienne", "os=windows&desk=outdated"],
 ];
@@ -35,10 +40,31 @@ try {
       await page.locator("#g-appareils .app-settings-pane").screenshot({ path: join(OUT, `${name}-${w}.png`) });
       if (name === "appli-pas-reliee") {
         await page.locator("#g-appareils .relay-big").click();
-        await page.waitForSelector("#g-appareils .relay-linked");
+        await page.waitForSelector("#g-appareils .relay-done");
         await page.locator("#g-appareils .relay-pair").screenshot({ path: join(OUT, `appli-apres-oui-${w}.png`) });
       }
+      if (name === "appli-erreur") {
+        await page.locator("#g-appareils .relay-big").click();
+        await page.waitForSelector("#g-appareils .relay-outcome");
+        await page.locator("#g-appareils .relay-pair").screenshot({ path: join(OUT, `appli-erreur-apres-${w}.png`) });
+        await page.getByRole("button", { name: "Relier avec un code" }).click();
+        await page.locator("#g-appareils .relay-pair").screenshot({ path: join(OUT, `appli-erreur-code-${w}.png`) });
+      }
+      if (name === "appli-menu-relier") {
+        await page.waitForSelector("#g-appareils .relay-done");
+        await page.locator("#g-appareils .relay-pair").screenshot({ path: join(OUT, `appli-menu-relier-apres-${w}.png`) });
+      }
+      if (name === "ancienne-appli") {
+        await page.getByRole("button", { name: "Relier quand même avec un code" }).click();
+        await page.locator("#g-appareils .relay-pair").screenshot({ path: join(OUT, `ancienne-appli-code-${w}.png`) });
+      }
       if (name === "navigateur-windows") {
+        await page.getByRole("link", { name: "Ouvrir l’appli Sklubot" }).click();
+        await page.locator("#g-appareils .relay-progress").screenshot({ path: join(OUT, `navigateur-ouverture-${w}.png`) }).catch(() => undefined);
+        await page.waitForSelector("#g-appareils .relay-nothing", { timeout: 8000 });
+        await page.locator("#g-appareils .relay-pair").screenshot({ path: join(OUT, `navigateur-rien-ouvert-${w}.png`) });
+        await page.goto(`${base}?dev=gallery&embed=1&section=relais&theme=light&${query}`, { waitUntil: "networkidle" });
+        await page.waitForSelector("#g-appareils .relay-pair");
         await page.locator("#g-appareils .relay-other").evaluateAll((els) => els.forEach((e) => { e.open = true; }));
         await page.locator("#g-appareils .relay-fallback").evaluateAll((els) => els.forEach((e) => { e.open = true; }));
         await page.locator("#g-appareils .relay-pair").screenshot({ path: join(OUT, `replis-ouverts-${w}.png`) });

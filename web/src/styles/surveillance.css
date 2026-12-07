@@ -36,6 +36,7 @@
 
 .surv-spark { flex: none; color: var(--text-3); }
 .surv-spark rect { fill: currentColor; }
+.surv-spark rect.surv-spark-zero { fill: var(--border-strong); }
 .surv-spark.is-critical { color: var(--danger); }
 .surv-spark.is-warn { color: var(--warn); }
 .surv-spark.is-info { color: var(--info); }

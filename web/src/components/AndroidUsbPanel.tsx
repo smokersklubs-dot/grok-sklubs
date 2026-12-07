@@ -8,7 +8,7 @@ import { ErrorNote } from "./ui";
 import "./AndroidUsbPanel.css";
 
 /**
- * « Téléphones Android (USB) » of one linked computer (Settings → Computers), server androidusbroutes.ts, protocol 1.9
+ * « Téléphones Android (USB) » of one linked computer (Settings → My linked devices), server androidusbroutes.ts, protocol 1.9
  * (docs/RELAIS-PROTOCOLE.md §20, A-FAIRE L177): the phones plugged into that computer, their model and Android version
  * once the phone itself allowed USB debugging, who uses each one, « Arrêter », and how to install adb when it is
  * missing (Sklubot never downloads it by itself).

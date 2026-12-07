@@ -51,14 +51,14 @@ const FR: Record<string, string> = {
     "Ce bot tourne sur l'abonnement Claude ou ChatGPT personnel de son propriétaire, que lui seul peut utiliser. Demande-lui de lui donner un modèle d'API pour le partager.",
   "Claude Code and Codex subscriptions are not available on this service. Choose an API model for this bot (its settings → Brain).":
     "Les abonnements Claude Code et Codex ne sont pas disponibles sur ce service. Choisis un modèle d'API pour ce bot (ses réglages → Cerveau).",
-  "Your plan allows {n} bots. Remove one, or change plan (Settings → Credits), to create another.":
-    "Ton offre permet {n} bots. Supprimes-en un, ou change d'offre (Réglages → Crédits), pour en créer un autre.",
-  "Your plan allows {n} active routines. Pause or remove one, or change plan (Settings → Credits), to add another.":
-    "Ton offre permet {n} routines actives. Mets-en une en pause ou supprime-la, ou change d'offre (Réglages → Crédits), pour en ajouter une.",
-  "Your plan allows {n} computer(s) awake at once, and they are all busy. Wait a moment and try again, put one to sleep (Settings → Computers), or change plan (Settings → Credits).":
-    "Ton offre permet {n} ordinateur(s) allumé(s) en même temps, et ils sont tous occupés. Attends un peu puis réessaie, mets-en un en veille (Réglages → Ordinateurs), ou change d'offre (Réglages → Crédits).",
-  "Your plan's storage ({limit}) is full ({used} used). Delete files from your bots' libraries, or change plan (Settings → Credits).":
-    "Le stockage de ton offre ({limit}) est plein ({used} utilisés). Supprime des fichiers des bibliothèques de tes bots, ou change d'offre (Réglages → Crédits).",
+  "Your plan allows {n} bots. Remove one, or change plan (the plans: /pricing), to create another.":
+    "Ton offre permet {n} bots. Supprimes-en un, ou change d'offre (les offres : /tarifs), pour en créer un autre.",
+  "Your plan allows {n} active routines. Pause or remove one, or change plan (the plans: /pricing), to add another.":
+    "Ton offre permet {n} routines actives. Mets-en une en pause ou supprime-la, ou change d'offre (les offres : /tarifs), pour en ajouter une.",
+  "Your plan allows {n} computer(s) awake at once, and they are all busy. Wait a moment and try again, put one to sleep (Settings → Bot desktops), or change plan (the plans: /pricing).":
+    "Ton offre permet {n} ordinateur(s) allumé(s) en même temps, et ils sont tous occupés. Attends un peu puis réessaie, mets-en un en veille (Réglages → Bureaux des bots), ou change d'offre (les offres : /tarifs).",
+  "Your plan's storage ({limit}) is full ({used} used). Delete files from your bots' libraries, or change plan (the plans: /pricing).":
+    "Le stockage de ton offre ({limit}) est plein ({used} utilisés). Supprime des fichiers des bibliothèques de tes bots, ou change d'offre (les offres : /tarifs).",
   "Your account is suspended: it is read-only. You can sign in, look at and export your data, or delete your account. To reactivate it, settle your subscription (Settings → Credits).":
     "Ton compte est suspendu : il est en lecture seule. Tu peux te connecter, consulter et exporter tes données, ou supprimer ton compte. Pour le réactiver, règle ton abonnement (Réglages → Crédits).",
   "You must accept the terms of service (CGU) to create an account.": "Tu dois accepter les conditions générales (CGU) pour créer un compte.",
@@ -546,7 +546,7 @@ export const unitEstimate = (k: keyof HostedEstimates) => (hostedMode() ? hosted
 /** What a paid tool on the server's keys (image, video, voice, third-party) tells the bot when the plan stops it. */
 export function toolRefusal(reason: "budget" | "suspended" | "byok"): string {
   return reason === "budget"
-    ? "Refused by the account's plan: this month's AI budget on the service's keys is used up, and this tool runs on them. Nothing was spent. Tell the user: they can top up or change plan (Settings → Credits), or wait until next month."
+    ? "Refused by the account's plan: this month's AI budget on the service's keys is used up, and this tool runs on them. Nothing was spent. Tell the user: they can top up or change plan (the plans: /pricing), or wait until next month."
     : reason === "byok"
       ? "Refused by the account's plan: it uses the user's own API keys only, and this tool runs on the service's keys. Nothing was spent. Tell the user it is not included in their plan."
       : "Refused: the account is suspended. Nothing was spent.";
@@ -629,13 +629,13 @@ export const countRoutines = (userId: string) => q.get<{ n: number }>("SELECT CO
 setBotGuard((userId) => {
   const plan = limited(userId);
   if (plan?.maxBots !== null && plan?.maxBots !== undefined && countBots(userId) >= plan.maxBots)
-    throw new PlanLimitError("bots", "Your plan allows {n} bots. Remove one, or change plan (Settings → Credits), to create another.", { n: plan.maxBots });
+    throw new PlanLimitError("bots", "Your plan allows {n} bots. Remove one, or change plan (the plans: /pricing), to create another.", { n: plan.maxBots });
 });
 setRoutineGuard((botId) => {
   const owner = bots.byId(botId)?.userId;
   const plan = owner ? limited(owner) : null;
   if (owner && plan?.maxRoutines !== null && plan?.maxRoutines !== undefined && countRoutines(owner) >= plan.maxRoutines)
-    throw new PlanLimitError("routines", "Your plan allows {n} active routines. Pause or remove one, or change plan (Settings → Credits), to add another.", { n: plan.maxRoutines });
+    throw new PlanLimitError("routines", "Your plan allows {n} active routines. Pause or remove one, or change plan (the plans: /pricing), to add another.", { n: plan.maxRoutines });
 });
 /**
  * Room left on the account's plan before an import ("Importer depuis Grok Bot"): bots, and active routines (null: no
@@ -651,14 +651,14 @@ export function planRoom(userId: string): { bots: number | null; maxBots: number
 }
 /** The plan's refusal for `kind`, as the guards above throw it (for a check made before anything is created). */
 export const planLimitError = (kind: "bots" | "routines", n: number) => kind === "bots"
-  ? new PlanLimitError("bots", "Your plan allows {n} bots. Remove one, or change plan (Settings → Credits), to create another.", { n })
-  : new PlanLimitError("routines", "Your plan allows {n} active routines. Pause or remove one, or change plan (Settings → Credits), to add another.", { n });
+  ? new PlanLimitError("bots", "Your plan allows {n} bots. Remove one, or change plan (the plans: /pricing), to create another.", { n })
+  : new PlanLimitError("routines", "Your plan allows {n} active routines. Pause or remove one, or change plan (the plans: /pricing), to add another.", { n });
 /** How many computers this account may keep awake at once (null: only the server's own limit), and the error to give. */
 export function awakeLimitFor(userId: string): { max: number; error: () => PlanLimitError } | null {
   const plan = limited(userId);
   if (plan?.maxAwakeComputers === null || plan?.maxAwakeComputers === undefined) return null;
   const max = plan.maxAwakeComputers;
-  return { max, error: () => new PlanLimitError("computers", "Your plan allows {n} computer(s) awake at once, and they are all busy. Wait a moment and try again, put one to sleep (Settings → Computers), or change plan (Settings → Credits).", { n: max }) };
+  return { max, error: () => new PlanLimitError("computers", "Your plan allows {n} computer(s) awake at once, and they are all busy. Wait a moment and try again, put one to sleep (Settings → Bot desktops), or change plan (the plans: /pricing).", { n: max }) };
 }
 setAwakeLimit(awakeLimitFor);
 
@@ -695,7 +695,7 @@ setLibraryWriteGuard((botId, size, checkOnly) => {
   if (!owner || plan?.storageGb === null || plan?.storageGb === undefined) return;
   const limit = plan.storageGb * 1e9;
   const used = storageBytes(owner);
-  if (used + size > limit) throw new PlanLimitError("storage", "Your plan's storage ({limit}) is full ({used} used). Delete files from your bots' libraries, or change plan (Settings → Credits).", { limit: bytesText(limit), used: bytesText(used) });
+  if (used + size > limit) throw new PlanLimitError("storage", "Your plan's storage ({limit}) is full ({used} used). Delete files from your bots' libraries, or change plan (the plans: /pricing).", { limit: bytesText(limit), used: bytesText(used) });
   if (!checkOnly) storageCache.set(owner, { at: storageCache.get(owner)?.at ?? now(), bytes: used + size });
 });
 

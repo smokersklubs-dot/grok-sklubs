@@ -87,7 +87,9 @@ if (builtIndex) {
   app.use("/fonts/*", async (c, next) => { await next(); if (c.res.ok && !c.res.headers.has("cache-control")) c.header("cache-control", "public, max-age=2592000, stale-while-revalidate=86400"); });
   app.use("*", htmlNoTransform());
   app.use("*", serveStatic({ root: path.relative(process.cwd(), config.webDist) || "." }));
-  app.get("*", (c) => c.html(index));
+  // Audit 14: an address the app does not have is answered with the app (it shows « page introuvable », web/src/components/
+  // NotFound.tsx) and the 404 status, so links checkers and search engines see it too.
+  app.get("*", (c) => c.html(index, ["", "/index.html", "/telecharger"].includes(c.req.path.replace(/\/+$/, "")) ? 200 : 404));
 }
 
 setLookSource((key) => {

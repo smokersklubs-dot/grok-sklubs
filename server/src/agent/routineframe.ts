@@ -12,6 +12,10 @@
  */
 import type { BuiltinTool } from "./tools.js";
 import { LaneMap } from "./lanemap.js";
+import { conversationLanguageOf } from "./nodguidance.js";
+import { noteOwnReason } from "./stopreason.js";
+import { languageName } from "../clientshared/locales.js";
+import type { BotRecord } from "../store.js";
 
 export const ROUTINE_FRAME = [
   "Nobody is watching this run: never stop to ask a question. If you need the user, write the question in your report and finish everything else you can.",
@@ -19,10 +23,26 @@ export const ROUTINE_FRAME = [
   "End with a short report and, when there is any, a line \"Not confirmed:\" with what you could not check.",
   "If there is nothing new and nothing for the user, call stay_quiet: nothing is posted. A report that only says nothing changed since the last check counts as nothing new: do not write it, call stay_quiet.",
   "If the routine cannot be carried out, call routine_fail with the reason: the run then counts as failed, not done.",
+  // R1: a tool listed only by name (tool_search's catalog) is loaded first, never looked for as a file on the computer.
+  "A tool listed only by name must be loaded with tool_search first; never search the computer's files for a tool.",
+  "If the routine's purpose is now fulfilled for good (what it was waiting or asking for has happened, as in \"follow up until they answer\") so that running it again would be useless, call routine_goal_reached with what was achieved: the routine is paused and the user can turn it back on.",
 ].join(" ");
 
-/** The opening of a routine run's first message (turn-request.ts). */
-export const routineOpening = (name: string) => `[Your routine "${name}" is running now. ${ROUTINE_FRAME} Carry it out:]`;
+/**
+ * The opening of a routine run's first message (turn-request.ts). R3: it ends with the language of the report — the
+ * conversation's language (the user's latest clear message), else the account language — so a routine does not answer
+ * in English because its instruction or the frame is in English.
+ */
+export const routineOpening = (name: string, language?: string) =>
+  `[Your routine "${name}" is running now. ${ROUTINE_FRAME} Carry it out:]${language ? ` Write your report in ${language}.` : ""}`;
+
+/** The language a routine's report is written in (English name, for the model): the conversation's, else the account's. */
+export const routineLanguage = (bot: Pick<BotRecord, "id" | "generation">, accountLocale: string): string =>
+  languageName(conversationLanguageOf(bot) ?? accountLocale);
+
+/** For triggerMessage's call sites (loop.ts): the report language of a routine trigger, nothing for any other trigger. */
+export const reportLanguageFor = (kind: string, bot: Pick<BotRecord, "id" | "generation">, accountLocale: string): string | undefined =>
+  (kind === "routine" ? routineLanguage(bot, accountLocale) : undefined);
 
 /** Phrases of a report that says nothing changed (fr, en, de, es, it, pt, zh). */
 const NO_CHANGE = /(aucun changement|pas de changement|aucune modification|rien de neuf|rien de nouveau|rien à signaler|rien a signaler|inchangée?s?(?!\p{L})|rien d'autres? à faire|no changes?(?!\p{L})|nothing new|nothing to report|nothing (?:else )?to do|unchanged|no news|keine (?:änderung|veränderung|neuigkeiten)|nichts neues|unverändert|sin cambios|ningún cambio|nada nuevo|nada que (?:informar|reportar)|nessun cambiamento|nessuna modifica|niente di nuovo|nulla di nuovo|invariat[oaie]|nulla da segnalare|sem (?:alterações|mudanças|novidades)|nenhuma (?:alteração|mudança)|nada de novo|nada a relatar|没有变化|无变化|暂无变化|没有新|无新)/u;
@@ -51,6 +71,9 @@ export function takeRoutineFailure(botId: string): string {
   return "";
 }
 
+/** L191: the mark that says a routine was paused because its goal was reached (the web shows it as done, not as an error). */
+export const GOAL_REACHED_MARK = "✓ ";
+
 export const routineFrameTools: BuiltinTool[] = [{
   spec: {
     name: "routine_fail",
@@ -62,7 +85,31 @@ export const routineFrameTools: BuiltinTool[] = [{
     if (c.origin !== "routine") return { content: "routine_fail is only for a routine run. Say plainly what went wrong instead.", isError: true };
     const reason = String(a.reason ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
     if (!reason) return { content: "Give the reason.", isError: true };
-    failures.set(c.bot.id, reason);
+    failures.set(c.bot.id, reason); noteOwnReason(reason); // shown as the bot wrote it (stopreason.ts)
     return { content: "Noted: this run will be recorded as failed with that reason. Finish with a short report of what was done and what was not.", summary: reason.slice(0, 80) };
+  },
+}, {
+  // L191 — « relance l'usine jusqu'à sa réponse »: a routine that stops by itself once its goal is reached. (Idea from
+  // Hermes Agent; our own code.) It is paused, not deleted: the owner sees why and can turn it back on.
+  spec: {
+    name: "routine_goal_reached",
+    description: "Only during a routine run: the routine's purpose is fulfilled for good (the answer it was chasing came, the thing it waited for happened), so further runs would be useless. Pauses the routine after this run, with what was achieved; the user can turn it back on. Never use it just because this run found nothing new.",
+    inputSchema: { type: "object", properties: { achieved: { type: "string", description: "What was achieved, in one short sentence in the user's language" } }, required: ["achieved"] },
+  },
+  activity: "planning", label: "Routine goal reached", group: "routines",
+  run: async (a, c) => {
+    const routineId = c.origin === "routine" ? (c.turn as { ruleScope?: { routineId?: string } } | undefined)?.ruleScope?.routineId : undefined;
+    if (!routineId) return { content: "routine_goal_reached is only for a routine run.", isError: true };
+    const achieved = String(a.achieved ?? "").replace(/\s+/g, " ").trim().slice(0, 160);
+    if (!achieved) return { content: "Say what was achieved.", isError: true };
+    const [{ routines }, { unschedule }, { emit }, { audit }, { tr }] = await Promise.all([import("../routines.js"), import("../scheduler.js"), import("../bus.js"), import("../store.js"), import("../i18n.js")]);
+    const r = routines.byId(routineId);
+    if (!r || r.botId !== c.bot.id) return { content: "That routine is gone.", isError: true };
+    if (r.trigger === "once") return { content: "This routine runs only once anyway: no need to stop it.", isError: true };
+    routines.pauseFor(r.id, GOAL_REACHED_MARK + tr(c.user.locale, "Goal reached — paused: {what}", { what: achieved }));
+    unschedule(r.id);
+    audit(c.user.id, "routine", `${c.bot.name}: routine "${r.name}" paused, goal reached — ${achieved}`, c.bot.id);
+    emit(c.user.id, { type: "routines", botId: c.bot.id });
+    return { content: "Done: the routine is paused and will not run again until the user turns it back on. Say in your report, in one line, that its goal is reached and it stopped.", summary: achieved.slice(0, 80) };
   },
 }];

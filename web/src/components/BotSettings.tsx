@@ -94,7 +94,7 @@ function General({ bot, onClose }: { bot: Bot; onClose: () => void }) {
   const [lookOpen, setLookOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
-  const [models, setModels] = useState<{ models: ModelOption[]; defaultRef: string } | null>(null);
+  const [models, setModels] = useState<{ models: ModelOption[]; defaultRef: string; defaultLabel?: string } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const uid = useId();
   const isRoom = bot.kind === "room";
@@ -102,7 +102,7 @@ function General({ bot, onClose }: { bot: Bot; onClose: () => void }) {
   useEffect(() => {
     let dead = false;
     // The bot's id: the subscription tools' real model list is read on its own computer first.
-    api<{ models: ModelOption[]; defaultRef: string }>("GET", `/models?bot=${encodeURIComponent(bot.id)}`).then(
+    api<{ models: ModelOption[]; defaultRef: string; defaultLabel?: string }>("GET", `/models?bot=${encodeURIComponent(bot.id)}`).then(
       (r) => !dead && setModels(r),
       () => undefined,
     );

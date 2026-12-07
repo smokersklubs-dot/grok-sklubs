@@ -439,6 +439,81 @@ test("auto mode: the reviewer allows or asks (its deny is a card, never a dead e
   await call("PUT", "/rules/reviewer", { model: "judge:m" });
 });
 
+test("auto mode: three refusals in a row pause the reviewer in that conversation until the owner writes again", async () => {
+  const b = (await call("GET", "/bots")).json.bots.find((x: Bot) => x.name === "Léon") as Bot;
+  const dupont = (n: number) => `${SEND} {"to":"client.dupont@exemple.fr","body":"Relance ${n}","user_quote":"écris au client Dupont"}`;
+  await say(b, `écris au client Dupont : chain ${dupont(1)} >> ${dupont(2)} >> ${dupont(3)} >> ${dupont(4)}`);
+  for (let i = 0; i < 3; i++) {
+    const card = await pendingApproval(b);
+    assert.match(card.why!, /Relecteur/, `card ${i + 1} still comes from the reviewer`);
+    await call("POST", `/approvals/${card.approvalId}`, { decision: "deny" });
+  }
+  const asked = reviewerPrompts.length;
+  const card = await pendingApproval(b);
+  assert.match(card.why!, /Tu as refusé 3 actions de suite/);
+  assert.equal(reviewerPrompts.length, asked, "the reviewer is not consulted while paused");
+  assert.ok((await rowsOf(b.id)).some((r) => r.body.kind === "notice" && /j'arrête de décider seul ici/.test(r.body.text)));
+  await call("POST", `/approvals/${card.approvalId}`, { decision: "deny" });
+  await idle(b);
+  // The owner writes again: the reviewer is back.
+  await say(b, `réponds à Camille : call ${SEND} {"to":"camille.martin@exemple.fr","body":"Oui","user_quote":"réponds à Camille"}`);
+  await replied(b, "Sent (id");
+  assert.equal(steps(await rowsOf(b.id), SEND).pop()!.grant?.by, "reviewer");
+  await idle(b);
+});
+
+test("L185: work no person started (a routine) never sends in the owner's name without their yes, whatever the trust level", async () => {
+  const { fireRoutine } = await import("../src/scheduler.js");
+  const { routines } = await import("../src/routines.js");
+  const b = await fresh("Ugo", { autonomy: "trusted" });
+  const order = `réponds à Camille : call ${SEND} {"to":"camille.martin@exemple.fr","body":"Rapport de nuit","user_quote":"réponds à Camille"}`;
+  // The owner's own message: a trusted bot just sends.
+  let before = sentRaw.length;
+  await say(b, order);
+  await replied(b, "Sent (id");
+  assert.equal(sentRaw.length, before + 1);
+  await idle(b);
+  // The same in a routine: a single-use card says why, nothing is sent until the owner answers.
+  const r = routines.create(b.id, { name: "Rapport", prompt: order, trigger: "cron", schedule: "0 3 * * *", timezone: "Europe/Paris" });
+  before = sentRaw.length;
+  assert.equal(fireRoutine(routines.byId(r.id)!), "fired");
+  // A routine works in its own thread: look at every row of the bot.
+  const anyPending = () => until(() => q.all<{ body: string }>("SELECT body FROM rows WHERE bot_id = ? AND kind = 'card'", b.id).map((x) => JSON.parse(x.body).card).find((c: Card) => c.type === "approval" && c.status === "pending") as Extract<Card, { type: "approval" }> | undefined, "approval in the routine's thread");
+  const card = await anyPending();
+  assert.match(card.why!, /Personne n'a lancé ce travail/);
+  assert.equal(card.once, true);
+  assert.equal(card.irreversible, true);
+  assert.equal(sentRaw.length, before);
+  await call("POST", `/approvals/${card.approvalId}`, { decision: "allow" });
+  await until(() => sentRaw.length === before + 1, "the owner's yes sends it");
+  await idle(b);
+  // The owner may choose the usual rules instead (Settings → Rules).
+  const st = (await call("PUT", "/rules/reviewer", { unattended: "rules" })).json;
+  assert.equal(st.unattended, "rules");
+  assert.equal(st.reviewerModel, "judge:m", "the reviewer model is kept");
+  before = sentRaw.length;
+  fireRoutine(routines.byId(r.id)!);
+  await until(() => sentRaw.length === before + 1, "sent by the routine under the usual rules");
+  await idle(b);
+  assert.equal((await call("PUT", "/rules/reviewer", { unattended: "ask" })).json.unattended, "ask");
+  assert.equal((await call("PUT", "/rules/reviewer", { unattended: "maybe" })).status, 400);
+});
+
+test("L191: a routine stops by itself once its goal is reached (paused with what was achieved), only from a routine run", async () => {
+  const { fireRoutine } = await import("../src/scheduler.js");
+  const { routines } = await import("../src/routines.js");
+  const b = await fresh("Yann", { autonomy: "balanced" });
+  const r = routines.create(b.id, { name: "Relance usine", prompt: `relance l'usine jusqu'à sa réponse : call routine_goal_reached {"achieved":"L'usine a répondu"}`, trigger: "cron", schedule: "0 9 * * *", timezone: "Europe/Paris" });
+  assert.equal(fireRoutine(routines.byId(r.id)!), "fired");
+  await until(() => !routines.byId(r.id)!.enabled, "the routine paused");
+  assert.equal(routines.byId(r.id)!.pausedReason, "✓ But atteint — en pause : L'usine a répondu");
+  await idle(b);
+  // Outside a routine run the tool refuses.
+  await say(b, `call routine_goal_reached {"achieved":"rien"}`);
+  await replied(b, "only for a routine run");
+  await idle(b);
+});
+
 // ── 4. Background tasks ─────────────────────────────────────────────────────
 test("background tasks: a card follows the work, replies go to the task, the report comes back; at most 3; Stop", async () => {
   const b = await fresh("Maël", { autonomy: "balanced" });

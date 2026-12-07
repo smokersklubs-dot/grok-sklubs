@@ -1,5 +1,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 html, body, #root { height: 100%; }
+/* Audit 8: checkboxes, radios, ranges and progress bars take the app's accent (an existing token, no new colour). */
+html { accent-color: var(--accent); }
 body {
   margin: 0;
   font-family: var(--font);

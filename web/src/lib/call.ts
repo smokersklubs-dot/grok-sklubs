@@ -166,7 +166,7 @@ function stopListening(): void {
 }
 
 /** `voiceSettings`: the browser's speech cannot work here; the call bar offers Settings → Voice (server voice). */
-function fail(message: string, voiceSettings = false): void {
+function fail(message: string, voiceSettings: boolean | "models" = false): void {
   queue = [];
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   endTrace();
@@ -295,9 +295,11 @@ export function startCall(botId: string): void {
     startBrowserCall(botId);
     return true;
   };
-  void api<{ status: VoiceStatus }>("GET", `/bots/${botId}/voice`).then(
+  void api<{ status: VoiceStatus; noModel?: boolean }>("GET", `/bots/${botId}/voice`).then(
     async (r) => {
       if (getCall()?.botId !== botId) { dropPrimedAudio(); return; }
+      // Audit 7: no AI model to answer — say so at once instead of « Connexion… » until the call gives up.
+      if (r.noModel) { dropPrimedAudio(); fail(t("call.noModel"), "models"); return; }
       if (r.status.mode === "server" && typeof AudioWorkletNode !== "undefined" && (await startServerCall(botId, recognitionLang(bot.voice), fallBack))) {
         unsubscribe = useStore.subscribe(() => { if (useStore.getState().selectedId !== botId) endCall(); });
         return;

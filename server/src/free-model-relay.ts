@@ -2,7 +2,6 @@ import { apiProviders } from "./apimodels.js";
 import { FREE_ID, FREE_ROUTER, isFreeId } from "./freemodels.js";
 import { isHostedStop } from "./hosted.js";
 import { tr } from "./i18n.js";
-import { isCoarenaErgo } from "./llm/coarena-ergo.js";
 import { NATIVE_FREE_LLM_ID } from "./llm/freellmapi-models.js";
 import { MON_SERVICE, modelAvailable, modelLabel, resolveModel } from "./llm/index.js";
 import { ProviderError } from "./llm/types.js";
@@ -15,7 +14,7 @@ import type { Locale } from "./shared.js";
 
 export const KILO_FREE_REF = `${NATIVE_FREE_LLM_ID}:kilo-auto/free`;
 
-type FreeFamily = "ergo" | "kilo" | "openrouter" | "cloudflare" | "nvidia";
+type FreeFamily = "kilo" | "openrouter" | "cloudflare" | "nvidia";
 export function freeModelFamily(ref: string, userId: string): FreeFamily | null {
   const sep = ref.indexOf(":");
   if (sep < 0) return null;
@@ -25,7 +24,6 @@ export function freeModelFamily(ref: string, userId: string): FreeFamily | null 
   if (providerId === NATIVE_FREE_LLM_ID && model === FREE_ROUTER) return "openrouter";
   const own = providerId === MON_SERVICE ? monServiceView(userId) : providerId.startsWith("up-") ? apiProviders.get(userId, providerId) : null;
   const base = own?.hasKey ? own.baseUrl : providerId === MON_SERVICE ? process.env.MONSERVICE_BASE_URL ?? "" : "";
-  if (isCoarenaErgo(base, model)) return "ergo";
   if (own && "preset" in own && own.preset === CLOUDFLARE_FREE_PRESET && CLOUDFLARE_WORKERS_URL.test(base)
     && model === CLOUDFLARE_FREE_MODEL && own.models.some((m) => m.id === model)) return "cloudflare";
   if (own && "preset" in own && own.preset === NVIDIA_FREE_PRESET && base === NVIDIA_BUILD_URL

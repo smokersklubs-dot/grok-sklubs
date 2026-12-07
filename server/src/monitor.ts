@@ -5,7 +5,7 @@ import { computerKind } from "./computer.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
 import { schedulerBeat } from "./scheduler.js";
-import { hostedMode, hostedOverBudget, subscriptions } from "./hosted.js";
+import { budgetEur, hostedMode, hostedOverBudget, subscriptions } from "./hosted.js";
 
 /**
  * What /api/health checks (SK-P0-08 / monitoring), each with a short code:
@@ -140,7 +140,7 @@ function checkQueue(): Check {
 function checkHosted(): Check {
   const byStatus: Record<string, number> = {};
   for (const r of q.all<{ status: string; n: number }>("SELECT status, COUNT(*) AS n FROM subscriptions GROUP BY status")) byStatus[r.status] = r.n;
-  const overBudget = subscriptions.all().filter((s) => s.status !== "suspended" && hostedOverBudget(s.userId)).length;
+  const overBudget = subscriptions.all().filter((s) => s.status !== "suspended" && hostedOverBudget(s.userId) && budgetEur(s.userId) > 0).length; // P1: a 0 € plan is never "over"
   return { state: "ok", code: "ok", detail: { accounts: byStatus, overBudget } };
 }
 

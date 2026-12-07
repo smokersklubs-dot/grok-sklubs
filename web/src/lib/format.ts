@@ -148,11 +148,30 @@ export function botTitle(bot: Pick<Bot, "name" | "label">): string {
   return bot.label ? `${bot.name} · ${bot.label}` : bot.name;
 }
 
+/** A number with the reader's thousands separator (« 258 019 »). */
+export function grouped(n: number): string {
+  return numFmt({ maximumFractionDigits: 2 }).format(n);
+}
+
 export function compactNumber(n: number): string {
   return numFmt({ notation: "compact", maximumFractionDigits: 1 }).format(n);
 }
 
+/**
+ * Prod audit P12: on a hosted server the customer pays in euros (offers, credits, Commandement), so every amount is shown
+ * in euros there, at the operator's rate (hosted settings `usdToEur`, sent with /me). Elsewhere: dollars, as the
+ * providers bill. Model costs are always kept in dollars; only the display changes.
+ */
+let eurPerUsd: number | null = null;
+export function setMoneyRate(rate: number | null | undefined): void { eurPerUsd = typeof rate === "number" && rate > 0 ? rate : null; }
+/** Takes the rate from /me's hosted info (store.ts) and hands the info back. */
+export function withMoneyRate<T extends { usdToEur?: number } | null>(hosted: T): T { setMoneyRate(hosted?.usdToEur ?? null); return hosted; }
+
 export function money(n: number): string {
+  if (eurPerUsd !== null) {
+    const eur = n * eurPerUsd;
+    return numFmt({ style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: eur < 1 ? 3 : 2 }).format(eur);
+  }
   return numFmt({ style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: n < 1 ? 3 : 2 }).format(n);
 }
 

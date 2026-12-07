@@ -462,5 +462,8 @@ test("« Nouvelle routine »: four answers pick a routine, a goal or a check-in;
   assert.equal(r.json.kind, "routine");
   await until(() => seen.length > before, "the bot was asked");
   assert.match(JSON.stringify(seen.at(-1)!.messages), /New routine, from the « Nouvelle routine » screen[\s\S]*routine_create/);
+  // Audit 13: the chat shows the user's own words; the full English instruction goes to the model only.
+  const shown = allRows().filter((r) => r.body.kind === "message" && r.body.role === "user").at(-1)!;
+  assert.equal((shown.body as any).text, "Chaque lundi, fais le point sur mes ventes");
   assert.equal((await call("POST", `/bots/not-a-bot/new-work/preview`, { what: "abc" })).status, 404);
 });

@@ -74,10 +74,29 @@ export function namesIn(content: Array<{ type: string; text?: string }>): string
   return line ? line.slice(LOADED_PREFIX.length).split(",").map((s) => s.trim()).filter(Boolean) : [];
 }
 
-/** Client-side split (OpenAI-compatible): core tools, tool_search with its catalog, and whatever was loaded this turn. */
+/**
+ * Deferred tools named exactly (snake_case, e.g. "my_computers") in the message that opened the turn in progress: a
+ * routine's instruction or the user's words that name a tool get it in full from the first call, instead of a model
+ * that only sees the name in the catalog and concludes the tool is "not available".
+ */
+export function namedInOpening(tools: ToolSpec[], messages: ChatMessage[]): Set<string> {
+  const at = turnStartIndex(messages);
+  const out = new Set<string>();
+  if (at < 0) return out;
+  const text = messages[at].content.map((b) => (b.type === "text" ? b.text : "")).join("\n");
+  if (!text) return out;
+  for (const t of tools) {
+    if (!isDeferred(t.name) || !t.name.includes("_")) continue;
+    if (new RegExp(`(?<![A-Za-z0-9_])${t.name.replace(/[^A-Za-z0-9_]/g, "\\$&")}(?![A-Za-z0-9_])`).test(text)) out.add(t.name);
+  }
+  return out;
+}
+
+/** Client-side split (OpenAI-compatible): core tools, tool_search with its catalog, whatever was loaded this turn, and the tools the turn's opening message names. */
 export function toolsForCall(tools: ToolSpec[], messages: ChatMessage[]): ToolSpec[] {
   if (!toolSearchActive(tools)) return tools;
   const loaded = loadedInTurn(messages);
+  for (const n of namedInOpening(tools, messages)) loaded.add(n);
   return tools.filter((t) => !isDeferred(t.name) || loaded.has(t.name)).map((t) => (t.name === TOOL_SEARCH ? withCatalog(t, tools) : t));
 }
 

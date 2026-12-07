@@ -5,7 +5,7 @@ import { api, apiUpload, errText, setUnauthorizedHandler, type Upload } from "./
 import { getLocale, isLocale, setLocale as applyLocale, t } from "./i18n";
 import { notifyBot } from "./lib/notify";
 import { startPresence } from "./lib/push";
-import { playShout, startEuphoria } from "./lib/cheer";
+import { playShout, startEuphoria } from "./lib/cheer"; import { withMoneyRate } from "./lib/format"; // P12: euros on a hosted server
 import type { Attachment, Bot, BotBundle, BotSection, ComputerState, PauseState, Connector, Live, Locale, NativeAccount, NativeApp, NativeVendorSetup, ReactionEmoji, Recording, RelayDevice, RelayDownloads, Routine, Row, ServerEvent, Task, TodayReport, User, VideoStatus } from "./types";
 
 export interface NativeState { apps: NativeApp[]; vendors: NativeVendorSetup[]; accounts: NativeAccount[] }
@@ -25,7 +25,7 @@ export type ModalState =
 export type BotSettingsTab = "general" | "skills" | "memories" | "routines" | "localTools" | "reach" | "telegram" | "channels" | "email" | "sharing" | "api" | "security";
 export type AppSection = "shortcuts" | "general" | "today" | "surveillance" | "profile" | "models" | "notifications" | "computer" | "devices" | "permissions" | "rules" | "memory" | "skills" | "connectors" | "vault" | "masking" | "keys" | "pages" | "usage" | "checkins" | "activity" | "team" | "workspaces" | "voice" | "email" | "account" | "subscription" | "admin" | "doctor";
 /** Hosted mode (server/src/hosted.ts): only present when the server runs with HOSTED_MODE=1. */
-export interface HostedInfo { operator: boolean; /** The owner sells Sklubot credits (off by default: "Mes comptes IA"). */ creditsForSale?: boolean; links: { pricing: string; terms: string; legal: string; privacy: string } }
+export interface HostedInfo { operator: boolean; /** Euros per dollar: amounts are shown in euros (lib/format.ts money). */ usdToEur?: number; /** The owner sells Sklubot credits (off by default: "Mes comptes IA"). */ creditsForSale?: boolean; links: { pricing: string; terms: string; legal: string; privacy: string } }
 
 /** A short message at the bottom of the window, optionally with one action (usually "Undo"). */
 export interface Toast { id: number; text: string; action?: { label: string; run: () => void | Promise<void> } }
@@ -61,7 +61,7 @@ export interface CallState {
   /** When the user last cut the bot off (barge-in), for the indicator. */
   bargedAt?: number | null;
   /** The error means the browser's own speech cannot work here: the call bar offers Settings → Voice. */
-  voiceSettings?: boolean;
+  voiceSettings?: boolean | "models"; // "models": no AI model to answer (audit 7), the button opens Réglages → Modèles
   /** Which speech services the server uses ("whisper-cpp · piper"). */
   providers?: string;
 }
@@ -138,6 +138,7 @@ interface Store {
   imageGeneration: boolean;
   /** Hosted mode: the public pages to link and whether the signed-in person is an operator (null: not a hosted server). */
   hosted: HostedInfo | null;
+  serverOwner: boolean | null; /** P14: the server's owner (its earliest account): owner-only settings are only asked for then; null: not known (gallery). */
   /** The signed-in person watches this server (its owner, or a hosted operator): the Surveillance page is theirs. */
   sentinel: boolean;
   /** OPEN_SIGNUP (server publicsignup.ts): the public landing page, and the Turnstile site key of the sign-up form. */
@@ -313,7 +314,7 @@ export const useStore = create<Store>((set, get) => ({
   setupCodeRequired: false,
   firstBot: { name: "Juno", label: "" },
   imageGeneration: false,
-  hosted: null,
+  hosted: null, serverOwner: null,
   sentinel: false,
   publicSignup: { landing: false, turnstileSiteKey: null },
   video: { provider: null, higgsfield: false },
@@ -379,8 +380,8 @@ export const useStore = create<Store>((set, get) => ({
       if (get().boot === "ready") window.location.reload();
     });
     try {
-      const me = await api<{ user: User | null; signupOpen: boolean; setupCodeRequired?: boolean; imageGeneration?: boolean; video?: VideoStatus; firstBot?: { name: string; label: string }; hosted?: HostedInfo; sentinel?: boolean; landing?: boolean; turnstileSiteKey?: string; pagesOrigin?: string }>("GET", `/me?locale=${get().locale}`); setPagesOrigin(me.pagesOrigin); // S2 (lib/pagesOrigin.ts)
-      set({ publicSignup: { landing: me.landing === true, turnstileSiteKey: me.turnstileSiteKey ?? null }, imageGeneration: me.imageGeneration === true, video: me.video ?? { provider: null, higgsfield: false }, hosted: me.hosted ?? null, sentinel: me.sentinel === true, ...(me.firstBot ? { firstBot: me.firstBot } : {}) });
+      const me = await api<{ user: User | null; signupOpen: boolean; setupCodeRequired?: boolean; imageGeneration?: boolean; video?: VideoStatus; firstBot?: { name: string; label: string }; hosted?: HostedInfo; sentinel?: boolean; serverOwner?: boolean; landing?: boolean; turnstileSiteKey?: string; pagesOrigin?: string }>("GET", `/me?locale=${get().locale}`); setPagesOrigin(me.pagesOrigin); // S2 (lib/pagesOrigin.ts)
+      set({ publicSignup: { landing: me.landing === true, turnstileSiteKey: me.turnstileSiteKey ?? null }, imageGeneration: me.imageGeneration === true, video: me.video ?? { provider: null, higgsfield: false }, hosted: withMoneyRate(me.hosted ?? null), serverOwner: me.user ? me.serverOwner === true : null, sentinel: me.sentinel === true, ...(me.firstBot ? { firstBot: me.firstBot } : {}) });
       if (me.user) {
         set({ signupOpen: me.signupOpen });
         await get().signedIn(me.user);
@@ -401,8 +402,8 @@ export const useStore = create<Store>((set, get) => ({
     }
     if (get().boot === "signedOut") {
       // Signed in from the form: /me was read before there was a session, so read the server flags again.
-      api<{ imageGeneration?: boolean; video?: VideoStatus; hosted?: HostedInfo; sentinel?: boolean }>("GET", "/me").then(
-        (me) => set({ imageGeneration: me.imageGeneration === true, video: me.video ?? { provider: null, higgsfield: false }, hosted: me.hosted ?? null, sentinel: me.sentinel === true }),
+      api<{ imageGeneration?: boolean; video?: VideoStatus; hosted?: HostedInfo; sentinel?: boolean; user?: User | null; serverOwner?: boolean }>("GET", "/me").then(
+        (me) => set({ imageGeneration: me.imageGeneration === true, video: me.video ?? { provider: null, higgsfield: false }, hosted: withMoneyRate(me.hosted ?? null), serverOwner: me.user ? me.serverOwner === true : null, sentinel: me.sentinel === true }),
         () => undefined,
       );
     }
@@ -454,7 +455,7 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   async logout() {
-    if (!mayLeaveAllArtifacts()) return;
+    if (!mayLeaveAllArtifacts(() => void get().logout())) return;
     set({artifact:null,artifactTabs:[]});
     try {
       await api("POST", "/auth/logout");
@@ -487,7 +488,7 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   selectBot(id) {
-    if (get().selectedId !== id && !mayLeaveAllArtifacts()) return;
+    if (get().selectedId !== id && !mayLeaveAllArtifacts(() => get().selectBot(id))) return;
     if (get().selectedId !== id) set({artifact:[...get().artifactTabs].reverse().find(t=>t.botId===id)??null});
     const bot = get().bots[id];
     if (!bot) return;
@@ -949,7 +950,7 @@ export const useStore = create<Store>((set, get) => ({
     set({ theme });
   },
   setView(view) {
-    if (get().view === "chat" && view !== "chat" && !mayLeaveAllArtifacts()) return;
+    if (get().view === "chat" && view !== "chat" && !mayLeaveAllArtifacts(() => get().setView(view))) return;
     set({ view, mobileNav: false });
     const s = get();
     if (view === "tasks") void s.loadTasks();

@@ -242,7 +242,8 @@ export function needsOf(userId: string, scope: Scope, t: number): TodayNeed[] {
   if (hostedMode() && !isOperator(userId)) {
     const block = operatorBlock(userId);
     const sub = subscriptions.get(userId);
-    if (block === "suspended" || block === "budget" || sub?.status === "past_due") {
+    // Prod audit P1: a plan with no paid budget (0 €, the free plan) has nothing "used up": no alert.
+    if (block === "suspended" || (block === "budget" && budgetEur(userId) > 0) || sub?.status === "past_due") {
       out.push({ kind: "plan", botId: null, botName: "", title: block ?? "past_due", detail: "", at: sub?.statusChangedAt ?? t, link: { kind: "settings", section: "subscription" } });
     }
   }

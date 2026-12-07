@@ -273,7 +273,9 @@ const T: Record<string, Entry> = {
   },
 };
 
-const fill = (s: string, vars: TextVars) => s.replace(/\{(\w+)\}/g, (_m, k) => (vars[k] === undefined ? "" : String(vars[k])));
+// Audit 72: numbers with the reader's thousands separator (« 1 385 Mo libres sur 258 019 Mo »), not « 258019 ».
+const number = (v: unknown, loc?: Locale) => (typeof v === "number" && Number.isFinite(v) && loc ? new Intl.NumberFormat(loc, { maximumFractionDigits: 2 }).format(v) : String(v));
+const fill = (s: string, vars: TextVars, loc?: Locale) => s.replace(/\{(\w+)\}/g, (_m, k) => (vars[k] === undefined ? "" : number(vars[k], loc)));
 const pick = (english: string, loc: Locale) => localize(loc, english, SENTINEL_FR);
 
 /** The catalogue entry for a kind and its variant (params.v), falling back to the kind alone. */
@@ -292,7 +294,7 @@ export function render(kind: string, params: TextVars, vars: TextVars, loc: Loca
   if (typeof params.provider === "string") all.provider = PROVIDER[params.provider] ? pick(PROVIDER[params.provider], loc) : params.provider;
   if (typeof params.code === "string") all.code = CODE[params.code] ? pick(CODE[params.code], loc) : params.code;
   if (typeof params.class === "string") all.class = DOCKER[params.class] ? pick(DOCKER[params.class], loc) : params.class;
-  return { title: fill(pick(e.title, loc), all), explanation: fill(pick(e.explain, loc), all), fix: fill(pick(e.fix, loc), all) };
+  return { title: fill(pick(e.title, loc), all, loc), explanation: fill(pick(e.explain, loc), all, loc), fix: fill(pick(e.fix, loc), all, loc) };
 }
 
 /** Words of the alerts and the page, by key. */

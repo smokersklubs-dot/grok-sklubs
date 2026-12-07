@@ -1,4 +1,4 @@
-/* « Téléphones Android (USB) » in Settings → Computers (AndroidUsbPanel.tsx). */
+/* « Téléphones Android (USB) » in Settings → My linked devices (AndroidUsbPanel.tsx). */
 .android-usb { display: grid; gap: 8px; padding-top: 4px; }
 .android-usb-guide { display: grid; gap: 6px; text-align: start; padding: 10px 12px; border: 1px solid var(--border); border-left: 3px solid var(--info); border-radius: 10px; background: var(--info-soft); }
 .android-usb-guide a { overflow-wrap: anywhere; }

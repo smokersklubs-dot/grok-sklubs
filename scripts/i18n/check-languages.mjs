@@ -7,7 +7,8 @@
 //   npm run check:i18n                             # the test (fails on a problem or a coverage under its floor)
 //
 // A problem (always fails): a key the reference (English) does not have, an empty text, a `{name}` placeholder added
-// or lost, a link host changed, a different number of backticks (Markdown code), a broken `_one`/`_other` pair.
+// or lost, a link host changed, a different number of backticks (Markdown code), a broken `_one`/`_other` pair, a
+// broken `{n|one|other}` plural slot.
 // A missing text is NOT a problem: it shows in English (the documented fallback). Only the coverage floor below fails.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -24,6 +25,18 @@ const placeholders = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort(
 // Link hosts only: example paths may be translated (github.com/owner/repository → github.com/proprietaire/depot).
 const links = (s) => [...new Set([...s.matchAll(/https?:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,})/gi)].map((m) => m[1].toLowerCase()))].sort().join(" ");
 const ticks = (s) => (s.match(/`/g) ?? []).length;
+/**
+ * Plural slots `{n|one|other}` (web/src/i18n/lookup.ts `fill`): each must name a count the text also shows as `{n}`,
+ * and give exactly two forms. Returns what is wrong, or "".
+ */
+export function pluralSlotProblem(s) {
+  const own = new Set([...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]));
+  for (const m of s.matchAll(/\{(\w+)\|[^{}]*\}/g)) {
+    if (!/^\{\w+\|[^{}|]*\|[^{}|]*\}$/.test(m[0])) return `${m[0]} is not {name|one|other}`;
+    if (!own.has(m[1])) return `${m[0]} counts {${m[1]}}, which the text does not show`;
+  }
+  return "";
+}
 
 /** Keys a language must have on a surface: all of them, minus the `_one` forms for languages without plural forms. */
 export function requiredKeys(source, lang) {
@@ -42,6 +55,8 @@ export function compare(source, dict, lang) {
     if (typeof v !== "string" || !v.trim()) { res.problems.push(`${k}: empty text`); continue; }
     if (placeholders(v) !== placeholders(en)) res.problems.push(`${k}: placeholders {${placeholders(v)}} instead of {${placeholders(en)}}`);
     if (links(v) !== links(en)) res.problems.push(`${k}: links changed (${links(v) || "none"} instead of ${links(en) || "none"})`);
+    const plural = pluralSlotProblem(v);
+    if (plural) res.problems.push(`${k}: plural slot ${plural}`);
     if (ticks(v) !== ticks(en)) res.problems.push(`${k}: ${ticks(v)} backticks instead of ${ticks(en)} (Markdown code)`);
     if (lang !== "en" && v === en) res.sameAsEnglish++;
   }

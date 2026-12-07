@@ -1,22 +1,24 @@
 /**
  * The public "Télécharger Sklubot" page, at /telecharger (linked from the landing page, the sign-in page and Settings).
  * Its own chunk (App.tsx), in the landing page's look (PublicChrome.tsx, public.css; its own parts in download.css):
- * the visitor's system first with its file from GET /api/downloads (on Android: the web app's install first, the APK
- * folded as « avancé », AndroidInstall.tsx; on iPhone: the three taps of « Sur l'écran d'accueil »), the systems as
- * chips, every file of every system with its size, the first launch of the unsigned apps (Windows SmartScreen « Exécuter
+ * the visitor's system first, with the right file from GET /api/downloads behind the big button; then every system
+ * as a card (DownloadPlatforms.tsx: files, oldest system supported, other ways to install, release notes, SHA-256),
+ * every file in one table with how to check it, the first launch of the unsigned apps (Windows SmartScreen « Exécuter
  * quand même », macOS « Ouvrir quand même », in two tabs), the usage video, and the way to an account.
- * Nothing is invented: a system without a file says so; the pictures are real screenshots of the app (sample data).
+ * Nothing is invented: a system without a file says so; iPhone and iPad have no app (the web app on the home screen);
+ * the hero picture is our own release banner (web/public/promo/download).
  */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { api } from "../api";
 import { setLocale, useLocale, useT, type Key } from "../i18n";
 import { applyTheme, useStore } from "../store";
-import type { AppDownloads, DesktopDownload } from "../types";
+import type { AppDownloads } from "../types";
 import { desktopApp } from "../lib/desktop";
+import { allFiles, filesFor, mbOf } from "../lib/downloads";
 import { visitorOs, type Os } from "../lib/platform";
-import { ApkAdvanced, PlaySoon, PwaInstall } from "./AndroidInstall";
-import { Icon, type IconName } from "./Icon";
-import { DL_LABEL, mbOf, pickFile } from "./LandingApps";
+import { PwaInstall } from "./AndroidInstall";
+import { FileTable, FILE_LABEL, IosSteps, PLATFORMS, PlatformGrid, ReleaseLinks } from "./DownloadPlatforms";
+import { Icon } from "./Icon";
 import { MediaVideo } from "./MediaVideo";
 import { Bot, FALLBACK } from "./LandingVisuals";
 import { PromoArt } from "./PromoArt";
@@ -25,24 +27,8 @@ import "../styles/landing.css";
 import "../styles/launch.css";
 import "../styles/download.css";
 
-const DESKTOP_LABEL: Record<DesktopDownload["kind"], Key> = {
-  exe: "dl.file.exe",
-  zip: "dl.file.zip",
-  dmg: "dl.file.dmg",
-  AppImage: "dl.file.appimage",
-  deb: "dl.file.deb",
-};
-
-const SECTIONS: { os: Os; icon: IconName; title: Key; hint: Key }[] = [
-  { os: "windows", icon: "monitor", title: "dl.windows", hint: "dl.windows.hint" },
-  { os: "mac", icon: "monitor", title: "dl.mac", hint: "dl.mac.hint" },
-  { os: "linux", icon: "terminal", title: "dl.linux", hint: "dl.linux.hint" },
-  { os: "android", icon: "smartphone", title: "dl.android", hint: "dl.android.hint" },
-  { os: "ios", icon: "smartphone", title: "dl.ios", hint: "dl.ios.hint" },
-];
 const SS_STEPS: [Key, Key][] = [["dl.ss.s1t", "dl.ss.s1"], ["dl.ss.s2t", "dl.ss.s2"], ["dl.ss.s3t", "dl.ss.s3"]];
 const MAC_STEPS: [Key, Key][] = [["dl.mac.s1t", "dl.mac.s1"], ["dl.mac.s2t", "dl.mac.s2"], ["dl.mac.s3t", "dl.mac.s3"]];
-const IOS_STEPS: { icon: IconName; text: Key }[] = [{ icon: "globe", text: "dl.ios.s1" }, { icon: "upload", text: "dl.ios.s2" }, { icon: "plus", text: "dl.ios.s3" }];
 
 /** The SmartScreen warning, drawn plainly (not a copy of Windows): the message, the link, then the button. */
 function SmartScreenScene() {
@@ -84,17 +70,6 @@ function Steps({ steps }: { steps: [Key, Key][] }) {
   );
 }
 
-/** « Sur l'écran d'accueil » in three taps (iPhone and iPad have no app to download). */
-function IosSteps() {
-  const t = useT();
-  return (
-    <div className="dlp-ios">
-      <p className="dlp-ios-title">{t("dl.ios.stepsLabel")}</p>
-      <ol>{IOS_STEPS.map((s, i) => <li key={s.text}><span className="dlp-ios-icon" aria-hidden="true"><Icon name={s.icon} size={16} /></span><span><b>{i + 1}.</b> {t(s.text)}</span></li>)}</ol>
-    </div>
-  );
-}
-
 /** First launch of the unsigned apps: Windows and macOS in two tabs (arrow keys move between them). */
 function FirstLaunch({ os }: { os: Os | null }) {
   const t = useT();
@@ -131,24 +106,35 @@ function FirstLaunch({ os }: { os: Os | null }) {
   );
 }
 
-/** The hero's picture: the app on a computer and on a phone (real screenshots, sample data), the team perched on top. */
-function Devices() {
+/** The hero's picture: our release banner's art (the "S" mark linked to a computer), a phone screenshot and the team. */
+function HeroArt({ version }: { version: string }) {
   const t = useT();
   return (
-    <div className="dlp-devices" role="img" aria-label={t("dl.shotAlt")}>
-      <div className="dlp-cast" aria-hidden="true">{FALLBACK.map((b, i) => <Bot key={b.name} b={{ name: b.name, job: "", look: b.look }} size={i === 1 || i === 2 ? 74 : 58} state={i === 1 ? "happy" : i === 2 ? "working" : "idle"} />)}</div>
-      <div className="dlp-laptop" aria-hidden="true">
-        <span className="dlp-laptop-bar"><i /><i /><i /><b>Sklubot</b></span>
-        <img className="ln-shot-light" src="/promo/shots/chat-light.webp" width={1600} height={1000} alt="" decoding="async" />
-        <img className="ln-shot-dark" src="/promo/shots/chat-dark.webp" width={1600} height={1000} alt="" decoding="async" />
+    <div className="dlp-art" role="img" aria-label={t("dl.artAlt")}>
+      <div className="dlp-art-glow" aria-hidden="true" />
+      <div className="dlp-art-frame" aria-hidden="true">
+        <picture>
+          <source srcSet="/promo/download/desktop-art.avif" type="image/avif" />
+          <img src="/promo/download/desktop-art.webp" width={760} height={640} alt="" decoding="async" fetchPriority="high" />
+        </picture>
+        <div className="dlp-art-sheen" />
       </div>
-      <div className="dlp-phone" aria-hidden="true">
+      <div className="dlp-art-phone" aria-hidden="true">
         <img className="ln-shot-light" src="/promo/shots/meeting-light.webp" width={960} height={1280} alt="" loading="lazy" decoding="async" />
         <img className="ln-shot-dark" src="/promo/shots/meeting-dark.webp" width={960} height={1280} alt="" loading="lazy" decoding="async" />
       </div>
+      <div className="dlp-art-cast" aria-hidden="true">{FALLBACK.slice(0, 3).map((b, i) => <Bot key={b.name} b={{ name: b.name, job: "", look: b.look }} size={i === 1 ? 64 : 50} state={i === 1 ? "happy" : "idle"} />)}</div>
+      {version && <p className="dlp-art-chip" aria-hidden="true"><span className="dlp-art-dot" />{t("dl.version", { v: version })}</p>}
     </div>
   );
 }
+
+const TRUST: { icon: "shield" | "external" | "users" | "bolt"; key: Key }[] = [
+  { icon: "bolt", key: "dl.trust.free" },
+  { icon: "external", key: "dl.trust.github" },
+  { icon: "shield", key: "dl.trust.sums" },
+  { icon: "users", key: "dl.trust.same" },
+];
 
 export default function DownloadPage() {
   const t = useT();
@@ -165,26 +151,58 @@ export default function DownloadPage() {
   useSpotlight();
 
   const releases = data?.releasesUrl ?? "https://github.com/smokersklubs-dot/grok-sklubs/releases";
-  const order = os ? [...SECTIONS.filter((s) => s.os === os), ...SECTIONS.filter((s) => s.os !== os)] : SECTIONS;
-  const mine = pickFile(data ?? null, os);
-  const myLabel = os ? DL_LABEL[os] : undefined;
+  const mine = filesFor(data, os)[0] ?? null;
   const osName = os ? t(`dl.os.${os}` as Key) : "";
+  const min = os ? PLATFORMS.find((p) => p.os === os)?.min : undefined;
+  const desktopVersion = data?.desktop?.[0]?.version ?? "";
+  // « Publié sur GitHub » and « Empreintes SHA-256 » only when the files really come from a release that has them.
+  const fromGitHub = allFiles(data).some((f) => f.sha256Url);
 
-  const files = (target: Os) => {
-    if (target === "ios") return <IosSteps />;
-    if (target === "android") {
-      // An Android visitor already has the web app's install at the top: here, only the APK (folded) and Google Play.
-      return <div className="dlp-android">{os !== "android" && <PwaInstall os={os} />}<ApkAdvanced data={data} /><PlaySoon /></div>;
+  /** The visitor's own choice, in the hero card. */
+  const pick = () => {
+    if (inDesktopApp) return <p className="dlp-pick-note" role="status"><Icon name="check" size={15} />{t("dl.inApp")}</p>;
+    if (os === "ios") {
+      return (
+        <>
+          <p className="dlp-honest"><Icon name="info" size={15} /><span>{t("dl.ios.hint")}</span></p>
+          <IosSteps />
+          <a className="pub-btn is-primary is-lg is-block" href="/?auth=login"><Icon name="globe" size={17} />{t("lp.dl.online")}</a>
+        </>
+      );
     }
-    const list = (data?.desktop ?? []).filter((f) => f.os === target);
+    if (mine) {
+      return (
+        <>
+          <a className="pub-btn is-primary is-lg is-block dlp-go" href={mine.url} download={mine.name}>
+            <Icon name="download" size={18} />
+            <span>{t("dl.btn", { os: osName })}</span>
+            <span className="dlp-go-sub">{t(FILE_LABEL[mine.kind])} · {t("dl.mb", { n: mbOf(mine.size) })}</span>
+          </a>
+          <div className="dlp-pick-facts">
+            {min && <span><Icon name="check" size={13} />{t(min)}</span>}
+            <ReleaseLinks file={mine} releases={releases} />
+          </div>
+          {os === "android" && (
+            <details className="dlp-ways">
+              <summary><Icon name="chevronRight" size={14} />{t("dl.android.web")}</summary>
+              <div className="dlp-ways-body"><PwaInstall os={os} /></div>
+            </details>
+          )}
+          <div className="dlp-pick-alt">
+            <a href="#all">{t("dl.otherSystems")} <span aria-hidden="true">↓</span></a>
+            <a href="/?auth=login">{t("lp.dl.online")} <span aria-hidden="true">→</span></a>
+          </div>
+        </>
+      );
+    }
+    if (data === undefined && os) return <p className="dlp-loading" aria-busy="true">{t("dl.loading")}</p>;
     return (
       <>
-        {list.map((f, i) => (
-          <a key={f.name} className={`btn ${os === target && i === 0 ? "btn-primary" : ""}`} href={f.url} download={f.name} title={f.name}>
-            <Icon name="download" size={15} /> {t(DESKTOP_LABEL[f.kind])} · {t("dl.mb", { n: mbOf(f.size) })}
-          </a>
-        ))}
-        <a className="btn btn-ghost btn-small" href={releases} target="_blank" rel="noopener noreferrer"><Icon name="external" size={14} /> {t(list.length ? "dl.allVersions" : "dl.releases")}</a>
+        {os && <p className="dlp-honest"><Icon name="info" size={15} /><span>{t("dl.noFile", { os: osName })}</span></p>}
+        <div className="dlp-cta">
+          <a className="pub-btn is-primary is-lg" href="/?auth=login"><Icon name="globe" size={17} />{t("lp.dl.online")}</a>
+          <a className="pub-btn is-ghost is-lg" href="#all"><Icon name="download" size={16} />{t("dl.otherSystems")}</a>
+        </div>
       </>
     );
   };
@@ -207,68 +225,41 @@ export default function DownloadPage() {
               <p className="pub-badge is-plain ln-up"><span className="pub-badge-dot" aria-hidden="true"><Icon name="download" size={13} /></span>{t("dl.eyebrow")}</p>
               <h1 id="dl-h1" className="dlp-h1 ln-up" style={{ "--d": 1 } as React.CSSProperties}>{t("dl.h1a")}<em>{t("dl.h1em")}</em></h1>
               <p className="dlp-intro ln-up" style={{ "--d": 2 } as React.CSSProperties}>{t("dl.intro")}</p>
-              {inDesktopApp && <p className="ln-note" role="status">{t("dl.inApp")}</p>}
               {data === null && <p className="ln-note" role="status">{t("dl.failed")}</p>}
-              {!inDesktopApp && (
-                os === "android" ? (
-                  <div className="dlp-pick ln-up" id="android-install" style={{ "--d": 3 } as React.CSSProperties}>
-                    <p className="dlp-pick-for"><Icon name="smartphone" size={15} />{t("dl.forYou")} · <b>{osName}</b></p>
-                    <h2 className="dlp-pick-title">{t("ai.title")}</h2>
-                    <PwaInstall os={os} />
-                    <a className="pub-btn is-ghost" href="/?auth=login"><Icon name="globe" size={16} />{t("lp.dl.online")}</a>
-                    <p className="dlp-meta"><a href="#all">{t("ai.apk.where")}</a></p>
-                  </div>
-                ) : (
-                  <div className="dlp-pick ln-up" style={{ "--d": 3 } as React.CSSProperties}>
-                    {os && <p className="dlp-pick-for"><Icon name={os === "ios" ? "smartphone" : "monitor"} size={15} />{t("dl.forYou")} · <b>{osName}</b></p>}
-                    <div className="dlp-cta">
-                      {mine && myLabel ? (
-                        <a className="pub-btn is-primary is-lg" href={mine.url} download={mine.name}><Icon name="download" size={17} />{t(myLabel)}</a>
-                      ) : data === undefined && myLabel ? (
-                        <a className="pub-btn is-primary is-lg" href="#all"><Icon name="download" size={17} />{t(myLabel)}</a>
-                      ) : null}
-                      <a className={`pub-btn is-lg ${mine || (data === undefined && myLabel) ? "is-ghost" : "is-primary"}`} href="/?auth=login"><Icon name="globe" size={16} />{t("lp.dl.online")}</a>
-                    </div>
-                    {mine && <p className="dlp-meta">{mine.name} · {mine.version ? t("lp.dl.meta", { v: mine.version, mb: mbOf(mine.size) }) : t("lp.dl.size", { mb: mbOf(mine.size) })}</p>}
-                    {os === "ios" && <IosSteps />}
-                    {!mine && data !== undefined && os && os !== "ios" && <p className="dlp-meta">{t("dl.noFile", { os: osName })}</p>}
-                    {mine && <p className="dlp-meta">{t("dl.appIs")}</p>}
-                    {mine && <p className="dlp-meta">{t("dl.onlineHint")}</p>}
-                  </div>
-                )
-              )}
+              <div className="dlp-pick ln-up" style={{ "--d": 3 } as React.CSSProperties}>
+                {os && <p className="dlp-pick-for"><Icon name={os === "ios" || os === "android" ? "smartphone" : "monitor"} size={15} />{t("dl.forYou")} · <b>{osName}</b></p>}
+                {pick()}
+              </div>
               <nav className="dlp-chips ln-up" style={{ "--d": 4 } as React.CSSProperties} aria-label={t("dl.platforms")}>
-                {SECTIONS.map((s) => <a key={s.os} href={`#os-${s.os}`} className={s.os === os ? "is-mine" : ""}><Icon name={s.icon} size={14} />{t(`dl.os.${s.os}` as Key)}</a>)}
+                {PLATFORMS.map((p) => <a key={p.os} href={`#os-${p.os}`} className={p.os === os ? "is-mine" : ""}><Icon name={p.icon} size={14} />{t(`dl.os.${p.os}` as Key)}</a>)}
               </nav>
             </div>
-            <div className="dlp-hero-art ln-up" style={{ "--d": 3 } as React.CSSProperties}><Devices /></div>
+            <div className="dlp-hero-art ln-up" style={{ "--d": 3 } as React.CSSProperties}><HeroArt version={desktopVersion} /></div>
           </div>
+          <ul className="pub-in dlp-trust" aria-label={t("dl.trust.label")}>
+            {TRUST.filter((x) => fromGitHub || (x.key !== "dl.trust.github" && x.key !== "dl.trust.sums")).map((x) => <li key={x.key}><Icon name={x.icon} size={15} />{t(x.key)}</li>)}
+          </ul>
           <div className="pub-in"><PromoArt art="telecharger" className="dlp-hero-pic ln-up" sizes="(min-width: 1240px) 1200px, calc(100vw - 32px)" alt={t("promo.alt.telecharger")} /></div>
         </section>
 
-        {os === "windows" || os === "mac" ? <FirstLaunch os={os} /> : null}
         <section className="dlp-section is-tint" id="all" aria-labelledby="all-title">
           <div className="pub-in">
-            <SectionHead id="all-title" kicker={t("dl.all.kicker")} title={t("dl.all.title")} />
-            <ul className="dlp-list">
-              {order.map((s, i) => (
-                <li key={s.os} id={`os-${s.os}`} className={`dlp-os pub-glow ln-reveal ${s.os === os ? "is-mine" : ""}`} style={{ "--d": i % 3 } as React.CSSProperties}>
-                  <div className="dlp-os-head">
-                    <span className="pub-icon" aria-hidden="true"><Icon name={s.icon} size={19} /></span>
-                    <h3>{t(s.title)}</h3>
-                    {s.os === os && <span className="pub-pill is-brand">{t("dl.yours")}</span>}
-                  </div>
-                  <p className="dlp-os-text">{t(s.hint)}</p>
-                  <div className="dlp-files">{files(s.os)}</div>
-                </li>
-              ))}
-            </ul>
-            <p className="pub-small is-center">{t("dl.foot")}</p>
+            <SectionHead id="all-title" kicker={t("dl.all.kicker")} title={t("dl.all.title")} sub={t("dl.all.sub")} />
+            <PlatformGrid data={data} os={os} releases={releases} />
+            <p className="dlp-foot-note">{t("dl.foot")}</p>
           </div>
         </section>
 
-        {os === "windows" || os === "mac" ? null : <FirstLaunch os={os} />}
-        <section className="dlp-section is-tint" id="how" aria-labelledby="how-title">
+        <FirstLaunch os={os} />
+
+        <section className="dlp-section is-tint" id="files" aria-labelledby="files-title">
+          <div className="pub-in">
+            <SectionHead id="files-title" kicker={t("dl.table.kicker")} title={t("dl.table.title")} sub={t("dl.table.sub")} />
+            <FileTable data={data} releases={releases} />
+          </div>
+        </section>
+
+        <section className="dlp-section" id="how" aria-labelledby="how-title">
           <div className="pub-in">
             <SectionHead id="how-title" kicker={t("lp.usage.kicker")} title={t("lp.usage.title")} sub={t("lp.usage.sub")} />
             <div className="dlp-video ln-reveal">

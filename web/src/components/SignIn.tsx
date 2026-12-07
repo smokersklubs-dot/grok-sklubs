@@ -215,8 +215,8 @@ export function SignIn({ initialMode, onBack }: { initialMode?: "login" | "signu
       <form className="auth-form" onSubmit={login} noValidate>
         <AuthBrand />
         <div className="auth-head">
-          <h1 className="auth-title">{a("passwordTitle")}</h1>
-          <p className="auth-lead">{a("passwordLead")}</p>
+          <h1 className="auth-title">{a(mail ? "passwordTitle" : "passwordTitleNoMail")}</h1>
+          <p className="auth-lead">{a(mail ? "passwordLead" : "passwordLeadNoMail")}</p>{/* audit 15: no e-mail link offered when the server cannot send one */}
         </div>
         {emailChip}
         {notices}

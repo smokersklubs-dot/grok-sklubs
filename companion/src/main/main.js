@@ -34,6 +34,7 @@ const { createAppShell } = require('./app-window');
 const { migrateRelaisDir } = require('./desktop-core');
 const { createKeepAwake } = require('./keep-awake');
 const { createAutoLink, waitForCode, originOf } = require('./auto-link');
+const { SCHEME, parseDeepLink, findDeepLink, shown } = require('./deep-link');
 
 // ───────────────────────── process-level setup (before "ready") ─────────────────────────
 
@@ -59,10 +60,22 @@ const ASSETS = path.join(__dirname, '..', '..', 'assets');
 const RENDERER = path.join(__dirname, '..', 'renderer');
 const PRELOAD = path.join(__dirname, '..', 'preload', 'preload.js');
 
+/** A sklubot:// link that arrived before the window existed (first launch, or macOS open-url before "ready"). */
+let earlyDeepLink = /** @type {string | null} */ (findDeepLink(process.argv));
+// macOS hands links to the running app through 'open-url', to be registered before "ready" so the link that launched
+// the app is not missed (https://www.electronjs.org/docs/latest/api/app#event-open-url-macos).
+app.on('open-url', (e, url) => { e.preventDefault(); onDeepLink(url, 'open-url'); });
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => { if (appShell) appShell.show(); });
+  // Windows / Linux: a second launch (a double-click, or a sklubot://relier link) is handed to this one with its
+  // command line (https://www.electronjs.org/docs/latest/api/app#event-second-instance).
+  app.on('second-instance', (_e, argv) => {
+    const link = findDeepLink(argv);
+    if (link) onDeepLink(link, 'second-instance');
+    else if (appShell) appShell.show();
+  });
   app.whenReady().then(boot).catch((e) => {
     console.error(e);
     app.exit(1);
@@ -189,11 +202,50 @@ async function boot() {
     log,
   });
   appShell.show();
+  registerProtocol();
+  if (earlyDeepLink) { const l = earlyDeepLink; earlyDeepLink = null; onDeepLink(l, 'launch'); }
   if (store.settings.server) startConnection();
   applyAutostart(store.settings.autostart);
   pushState();
   // "Update available" check (GitHub Releases, no automatic install): packaged builds only, a little after start.
   if (app.isPackaged && process.env.SKLUBOT_NO_UPDATE_CHECK !== '1') setTimeout(() => { if (appShell) void appShell.checkForUpdate(false); }, 15_000);
+}
+
+/**
+ * sklubot://relier opens this app (« Ouvrir l'appli Sklubot » on the page in a browser). macOS and Linux .deb read
+ * the scheme from the package (package.json build.protocols: Info.plist CFBundleURLTypes, .desktop MimeType);
+ * Windows (NSIS) and the Linux AppImage need it registered at run time, which app.setAsDefaultProtocolClient does
+ * (https://www.electronjs.org/docs/latest/api/app#appsetasdefaultprotocolclientprotocol-path-args). A dev run
+ * (`electron .`) registers only with SKLUBOT_REGISTER_PROTOCOL=1, with its entry path as the docs show for
+ * process.defaultApp (https://www.electronjs.org/docs/latest/tutorial/launch-app-from-url-in-another-app).
+ */
+function registerProtocol() {
+  try {
+    let ok = false;
+    if (app.isPackaged) ok = app.setAsDefaultProtocolClient(SCHEME);
+    else if (process.env.SKLUBOT_REGISTER_PROTOCOL === '1' && process.defaultApp && process.argv.length >= 2) ok = app.setAsDefaultProtocolClient(SCHEME, process.execPath, [path.resolve(process.argv[1])]);
+    else return;
+    if (!ok) log({ kind: 'warning', message: `could not register ${SCHEME}:// links` });
+  } catch (e) {
+    log({ kind: 'warning', message: `could not register ${SCHEME}:// links: ${/** @type {Error} */ (e).message}` });
+  }
+}
+
+/**
+ * A sklubot:// link (deep-link.js): only `sklubot://relier`, which does what the menu item « Relier cet ordinateur… »
+ * does. Anything else is ignored; anything after ? or # is dropped unread. Never a code, never an account.
+ * @param {string} raw @param {'open-url'|'second-instance'|'launch'} via
+ */
+function onDeepLink(raw, via) {
+  if (!appShell) { earlyDeepLink = raw; return; }
+  const r = parseDeepLink(raw);
+  if ('reason' in r) {
+    log({ kind: 'deeplink.ignored', via, reason: r.reason, url: shown(raw) });
+    if (via === 'second-instance') appShell.show();
+    return;
+  }
+  if (r.dropped) log({ kind: 'deeplink.params_ignored', via, url: shown(raw) });
+  appShell.requestLink('deeplink');
 }
 
 /** The relay is on when the user set it up in the relay panel (a server address there); "Oublier ce serveur" turns it off. */
@@ -557,6 +609,7 @@ function updateTray() {
   /** @type {Electron.MenuItemConstructorOptions[]} */
   const items = [
     { label: tr('tray.open'), click: () => { if (appShell) appShell.show(); } },
+    { label: tr('tray.link'), click: () => { if (appShell) appShell.requestLink('tray'); } },
     { label: tr('tray.relay'), click: () => showMain() },
     { type: 'separator' },
     { label: tr('tray.stop'), enabled: active, click: () => core.stop('tray') },

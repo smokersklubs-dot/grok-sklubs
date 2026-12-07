@@ -30,7 +30,7 @@ q.run(`CREATE TABLE IF NOT EXISTS computer_hours_cap (user_id TEXT PRIMARY KEY, 
 
 const FR: Record<string, string> = {
   "The computer hours of this month are used up ({used} h of {cap} h). Raise the cap (Settings → Usage → Computer hours) or wait for the 1st of next month; your bots keep their web and server tools meanwhile.":
-    "Les heures d'ordinateur du mois sont épuisées ({used} h sur {cap} h). Relève le plafond (Réglages → Usage → Heures d'ordinateur) ou attends le 1er du mois prochain ; tes bots gardent en attendant leurs outils web et serveur.",
+    "Les heures d'ordinateur du mois sont épuisées ({used} h sur {cap} h). Relève le plafond (Réglages → Consommation → Heures d'ordinateur) ou attends le 1er du mois prochain ; tes bots gardent en attendant leurs outils web et serveur.",
   "Computer hours used up for this month: computers will not be woken until the 1st.": "Heures d'ordinateur épuisées pour ce mois : les ordinateurs ne seront plus allumés avant le 1er.",
 };
 const t = (locale: Locale | undefined, en: string, vars: Record<string, string | number> = {}) =>
