@@ -10,7 +10,7 @@ permissions:
 jobs:
   media-probe:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,14 +21,21 @@ jobs:
       - name: Media and isolated Python
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y ffmpeg python3-websocket
-          /usr/bin/python3 -I -B -c 'import websocket'
+          sudo apt-get install -y ffmpeg python3-websocket python3-numpy
+          /usr/bin/python3 -I -B -c 'import websocket, numpy'
       - name: Browser prerequisites matching the main CI
+        id: browsers
         run: |
           npm install --no-save playwright@1.56.1
           npx playwright install --with-deps chromium
       - name: Compare ordinary and open-descriptor media
         run: /usr/bin/python3 -I -B scripts/diagnostics/studio_media_probe.py --output diagnostic-artifacts/studio-media.json
+      - name: Exact Studio pipeline with bounded failure details
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        env:
+          STUDIO_E2E_PYTHON: /usr/bin/python3
+          STUDIO_E2E_DIAGNOSTICS: '1'
+        run: node --import tsx --test --test-timeout=120000 server/test/studio-pipeline-e2e.test.ts
       - name: Retain the diagnostic
         if: always()
         uses: actions/upload-artifact@v4

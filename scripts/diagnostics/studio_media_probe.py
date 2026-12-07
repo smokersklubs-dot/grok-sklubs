@@ -114,18 +114,35 @@ def exception_info(error):
     return {"name": type(error).__name__, "message": str(error)[:500]}
 
 
-def browser_executable(requested):
+def browser_executable(requested, attempts):
     for candidate in (requested,) if requested else CANDIDATES:
+        attempt = {"candidate": Path(candidate).name}
+        attempts.append(attempt)
         found = shutil.which(candidate)
         if not found:
+            attempt["outcome"] = "not_found"
             continue
         # Preserve a launcher symlink, but freeze its absolute path before our shim enters PATH.
         executable = Path(found).absolute()
+        started = time.monotonic()
         try:
             version = subprocess.run([str(executable), "--version"], capture_output=True,
-                                     text=True, timeout=5, check=True)
-            return executable, version.stdout.strip().splitlines()[0]
-        except (OSError, subprocess.SubprocessError, IndexError):
+                                     text=True, timeout=20)
+            attempt["elapsedMs"] = round((time.monotonic() - started) * 1000)
+            attempt["exitCode"] = version.returncode
+            stdout = version.stdout.strip().splitlines()
+            stderr = version.stderr.strip().splitlines()
+            attempt["stdoutFirstLine"] = stdout[0][:300] if stdout else ""
+            attempt["stderrFirstLine"] = stderr[0][:300] if stderr else ""
+            attempt["outcome"] = "accepted" if version.returncode == 0 else "nonzero_exit"
+            if version.returncode == 0:
+                # The fixture checks only exit status, even with no stdout or a version printed on stderr.
+                return executable, attempt["stdoutFirstLine"] or attempt["stderrFirstLine"]
+        except subprocess.TimeoutExpired:
+            attempt.update(outcome="timeout", timeoutSeconds=20,
+                           elapsedMs=round((time.monotonic() - started) * 1000))
+        except OSError as error:
+            attempt.update(outcome="spawn_error", error=exception_info(error))
             continue
     raise RuntimeError("No working browser executable was found")
 
@@ -162,7 +179,8 @@ def load_case(canvas, filename, timeout_ms):
 
 def run_probe(args, report):
     report["stage"] = "browser_discovery"
-    browser, version = browser_executable(args.browser)
+    report["browserDiscovery"] = []
+    browser, version = browser_executable(args.browser, report["browserDiscovery"])
     report["browser"] = {"executable": browser.name, "resolvedName": browser.resolve().name,
                          "launcherIsSymlink": browser.is_symlink(), "cliVersion": version}
     with tempfile.TemporaryDirectory(prefix="sklubot-studio-probe-") as directory, ExitStack() as stack:

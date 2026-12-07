@@ -5,6 +5,7 @@ import { accessSync, chmodSync, constants, mkdirSync, mkdtempSync, readFileSync,
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { Hono } from "hono";
+import { studioMediaDiagnostics } from "./studio-media-diagnostics.js";
 
 /**
  * End-to-end check of the video studio on this machine, with the real templates and the real ffmpeg:
@@ -93,12 +94,13 @@ const runs: { template: string; seconds: number }[] = [];
 setStudioExecForTests((async (_bot: string, _user: string, _ws: string, argv: string[], timeoutSec: number, opts: Opts = {}) => {
   const code = argv.at(-1)!.replaceAll('Path("/root/libraries")', `Path(${JSON.stringify(config.workspaceDir)})`);
   const started = Date.now();
+  const input = process.env.STUDIO_E2E_DIAGNOSTICS === "1" ? studioMediaDiagnostics(opts.input) : opts.input;
   const child = spawn(python, ["-I", "-B", "-c", code], { env: { ...process.env, PATH: shim + ":" + process.env.PATH }, stdio: ["pipe", "pipe", "pipe"] });
   const kill = () => child.kill("SIGKILL");
   opts.signal?.addEventListener("abort", kill, { once: true });
   const timer = setTimeout(kill, timeoutSec * 1000);
   child.stdin.on("error", () => {});
-  child.stdin.end(opts.input ?? "");
+  child.stdin.end(input ?? "");
   const chunks: Buffer[] = [];
   let stderr = "", size = 0, failed: unknown = null;
   child.stderr.on("data", d => { stderr = (stderr + d).slice(-8000); });
