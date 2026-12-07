@@ -35,7 +35,7 @@ Chaque dépôt donné par le propriétaire a été audité en entier : une ligne
 | Nutlope/hallmark | MIT | [AUDIT-HALLMARK.md](AUDIT-HALLMARK.md) |
 | mjmirza/app-store-compliance | licence ORA 2.3 (pas libre) | [AUDIT-APP-STORE-COMPLIANCE.md](AUDIT-APP-STORE-COMPLIANCE.md) |
 | ChromeDevTools/chrome-devtools-mcp | Apache-2.0 | [AUDIT-CHROME-DEVTOOLS-MCP.md](AUDIT-CHROME-DEVTOOLS-MCP.md) |
-| vercel-labs/agent-browser | Apache-2.0 | [AUDIT-AGENT-BROWSER.md](AUDIT-AGENT-BROWSER.md) |
+| vercel-labs/agent-browser | Apache-2.0 | [AUDIT-AGENT-BROWSER.md](AUDIT-AGENT-BROWSER.md) (mise à jour 07/12/2026) |
 | vercel-labs/agent-desktop | Apache-2.0 | [AUDIT-AGENT-DESKTOP.md](AUDIT-AGENT-DESKTOP.md) |
 | HKUDS/CLI-Anything | Apache-2.0 | [AUDIT-CLI-ANYTHING.md](AUDIT-CLI-ANYTHING.md) |
 | alibaba/open-code-review | Apache-2.0 | [AUDIT-OPEN-CODE-REVIEW.md](AUDIT-OPEN-CODE-REVIEW.md) |
@@ -45,5 +45,9 @@ Chaque dépôt donné par le propriétaire a été audité en entier : une ligne
 | Anil-matcha/Open-Generative-AI | MIT (passe par MuAPI, service payant) | [AUDIT-OPEN-GENERATIVE-AI.md](AUDIT-OPEN-GENERATIVE-AI.md) |
 | nilbuild/stick-scene | MIT | [AUDIT-STICK-SCENE.md](AUDIT-STICK-SCENE.md) |
 | yetone/magpie | MIT (abonnements grand public non repris : conditions d'utilisation) | [AUDIT-MAGPIE.md](AUDIT-MAGPIE.md) |
+| andrewyng/openworker | MIT | [AUDIT-OPENWORKER.md](AUDIT-OPENWORKER.md) (07/12/2026) |
+| DuskBotAI/duskbot (+ dusk.bot/docs, guide « Free Grok Bot ») | PolyForm non commerciale (salle blanche) | fiche [../cleanroom/12-dusk-bot.md](../cleanroom/12-dusk-bot.md) (07/12/2026, 89 points) |
+| VoltAgent/awesome-design-md | MIT (fiches de marques tierces non reprises) | [AUDIT-AWESOME-DESIGN-MD.md](AUDIT-AWESOME-DESIGN-MD.md) (07/12/2026) |
+| kajisho5/ffmpeg-skill | MIT (FFmpeg : licence de la compilation à vérifier) | [AUDIT-FFMPEG-SKILL.md](AUDIT-FFMPEG-SKILL.md) (07/12/2026) |
 
 Ajouté ensuite au catalogue : Scribiz (connecteur, https://scribiz.com/mcp). Étudié sans intégration : le « Code Mode » de Claude Code (expérimental, terminal seulement).
