@@ -8,6 +8,8 @@ export const TURN_FR: Record<string, string> = {
   "Type the bot's name to confirm.": "Tape le nom du bot pour confirmer.",
   // OBT-025 / OBT-029 (turncontrolroutes.ts)
   "Write the new text.": "Écris le nouveau texte.", "This message cannot move further, or the bot has already read it.": "Ce message ne peut pas aller plus loin, ou le bot l'a déjà lu.", "Several messages were joined into this one: it can be removed, not edited.": "Plusieurs messages ont été réunis dans celui-ci : tu peux le retirer, pas le modifier.",
+  // OBT-076 (threadmeta.ts)
+  "That thread does not exist.": "Ce fil n'existe pas.", "The bot is working in this thread: wait for it to finish, or stop it, then delete.": "Le bot travaille dans ce fil : attends qu'il ait fini, ou arrête-le, puis supprime.", "Too late: this thread is already deleted.": "Trop tard : ce fil est déjà supprimé.",
   // OBT-183 (native/sendhold.ts)
   "Sending the email to {to} in {n} s.": "Envoi de l'e-mail à {to} dans {n} s.", "Sending the email in {n} s.": "Envoi de l'e-mail dans {n} s.", "Too late: this message was already sent.": "Trop tard : ce message est déjà parti.",
   // L94 (agent/steering.ts, turncontrolroutes.ts)
