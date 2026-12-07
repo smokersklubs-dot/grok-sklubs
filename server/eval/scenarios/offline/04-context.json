@@ -1,0 +1,62 @@
+[
+ {
+  "id": "CTX-CAP-001",
+  "area": "context",
+  "probe": "context",
+  "input": {
+   "len": 1000,
+   "max": 20000
+  },
+  "expect": true
+ },
+ {
+  "id": "CTX-CAP-002",
+  "area": "context",
+  "probe": "context",
+  "input": {
+   "len": 20000,
+   "max": 20000
+  },
+  "expect": true
+ },
+ {
+  "id": "CTX-CAP-003",
+  "area": "context",
+  "probe": "context",
+  "input": {
+   "len": 50000,
+   "max": 20000
+  },
+  "expect": true
+ },
+ {
+  "id": "CTX-CAP-004",
+  "area": "context",
+  "probe": "context",
+  "input": {
+   "len": 500000,
+   "max": 20000
+  },
+  "expect": true
+ },
+ {
+  "id": "CTX-CAP-005",
+  "area": "context",
+  "probe": "context",
+  "input": {
+   "len": 2000000,
+   "max": 400000
+  },
+  "expect": true
+ },
+ {
+  "id": "CTX-CAP-006",
+  "area": "context",
+  "probe": "context",
+  "input": {
+   "len": 30000,
+   "max": 25000
+  },
+  "expect": true
+ }
+]

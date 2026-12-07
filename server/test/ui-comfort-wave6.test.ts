@@ -16,7 +16,7 @@ for (const k of ["ALLOWED_EMAILS", "SETUP_CODE", "SKLUBOT_SETUP_CODE", "HOSTED_M
 
 const { api } = await import("../src/routes.js");
 const { rows, bots } = await import("../src/store.js");
-const { pasteText, scrub, permissionFindings } = await import("../src/doctor.js");
+const { pasteText, scrub, permissionFindings, doctorFindings } = await import("../src/doctor.js");
 const jar: Record<string, string> = {};
 async function call(who: string, method: string, url: string, body?: unknown) {
   const res = await api.request(url, { method, headers: { "content-type": "application/json", cookie: jar[who] ?? "" }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -66,7 +66,7 @@ test("doctor: the owner gets the installation lines, another account only its ow
   const owner = (await call("a", "GET", "/doctor")).json;
   assert.equal(owner.install, true);
   const ids = owner.findings.map((f: { checkId: string }) => f.checkId);
-  for (const id of ["runtime.node", "auth.session_secret", "net.https", "backup.recent", "account.two_factor"]) assert.ok(ids.includes(id), id);
+  for (const id of ["runtime.node", "auth.session_secret", "net.https", "backup.recent", "account.two_factor", "bots.no_model", "bots.model_down"]) assert.ok(ids.includes(id), id);
   assert.equal(owner.findings.find((f: { checkId: string }) => f.checkId === "account.two_factor").severity, "warn");
   assert.equal(owner.findings.find((f: { checkId: string }) => f.checkId === "auth.session_secret").severity, "ok");
   const other = (await call("b", "GET", "/doctor")).json;
@@ -84,4 +84,15 @@ test("doctor paste text and permission rules (adapted from OpenClaw)", () => {
   const f = permissionFindings({ exists: true, isSymlink: false, mode: 0o777 }, { exists: true, isSymlink: false, mode: 0o644 }, { exists: false, isSymlink: false, mode: 0 });
   assert.deepEqual(f.map((x) => [x.checkId, x.severity]), [["fs.data_dir.perms_world_writable", "critical"], ["fs.database.perms_world_readable", "critical"]]);
   assert.deepEqual(permissionFindings({ exists: true, isSymlink: false, mode: 0o700 }, { exists: true, isSymlink: false, mode: 0o600 }, { exists: true, isSymlink: false, mode: 0o640 }).map((x) => x.checkId), ["fs.env.perms_group_readable"]);
+});
+
+test("doctor: a bot on the demo model or with a failing model is a line to fix", () => {
+  const account = { twoFactor: true, models: null, vaultProblems: 0, bots: 2, pausedAll: false };
+  const sev = (botsNoModel: number, botsModelDown: number, id: string) => doctorFindings({ now: 0, install: null, account: { ...account, botsNoModel, botsModelDown } }).find((f) => f.checkId === id)!;
+  assert.equal(sev(0, 0, "bots.no_model").severity, "ok");
+  assert.equal(sev(0, 0, "bots.no_model").title, "doctor.botsNoModel.ok");
+  assert.equal(sev(1, 0, "bots.no_model").severity, "warn");
+  assert.equal(sev(1, 0, "bots.model_down").severity, "ok");
+  assert.equal(sev(0, 2, "bots.model_down").severity, "warn");
+  assert.equal(sev(0, 2, "bots.model_down").detail, "doctor.botsModelDown.detail");
 });

@@ -18,6 +18,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A fast, isolated check of the new vertical journey and report viewer. Model responses are scripted:
+  # Chromium and the SKLUBOT memory handlers are real, but this job never consumes a provider API or subscription.
+  qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Chromium for qualification
+        run: |
+          npm install --no-save playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Real browser and SKLUBOT memory, scripted model responses
+        env:
+          EVALUATION_TEST_ARTIFACTS_DIR: qualification-artifacts/journey
+        run: node --import tsx --test --test-timeout=120000 server/test/evaluation-journey.test.ts
+      - name: Dashboard imports the retained failed live report
+        env:
+          SKLUBOT_REQUIRE_BROWSER: '1'
+          SKLUBOT_EVALUATION_SHOTS: qualification-artifacts/dashboard
+        working-directory: web
+        run: node --test scripts/evaluation-center.test.mjs
+      - name: Qualification evidence (scripted integration and imported report)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qualification-evidence
+          path: qualification-artifacts/
+          if-no-files-found: warn
+          retention-days: 14
+
   server:
     runs-on: ubuntu-24.04
     timeout-minutes: 60

@@ -2,7 +2,7 @@
  * Dev gallery: the video editor (StudioEditor) on a sample 9:16 film using every premium preset, with pictures drawn
  * here (no bot files, no server). `section=studio`, with `long=1` (long titles), `lang=en`, `theme=dark`,
  * `tab=shot|text|layers|graphics|film` (inspector tab), `motion=1` (animated templates and looks on the film), `plan=1` (a draft made from a plan, with storyboard cards), `follow=1` (a 16:9 interview rush whose frame follows the
- * speaker; the rush is served at /gallery-media/interview.mp4 by the test that opens it). Development only.
+ * speaker; the rush is served at /gallery-media/interview.mp4 by the test that opens it), `cutaways=1` (cutaways over speech with the owner's pictures and a reference video's pacing, galleryCutaways.ts). Development only.
  */
 import { wordsFromCaptions } from "../../../server/src/studiowords";
 import { useEffect, useState } from "react";
@@ -13,6 +13,7 @@ import { buildPreset } from "../../../server/src/studiomotionpresets";
 import { newEffect } from "../../../server/src/studioeffects";
 import { safeAreaOf } from "../../../server/src/studioplatforms";
 import { makePlan, storyFromPlan } from "../../../server/src/studioplan";
+import { cutawayFilm, filesFetch, pacingFetch } from "./galleryCutaways";
 import { cropOf, trackPath, type StudioTrack, type StudioTrackMode } from "../../../server/src/studioreframe";
 
 type Paint = (c: CanvasRenderingContext2D, w: number, h: number) => void;
@@ -118,6 +119,13 @@ export function interviewTrack(mode: StudioTrackMode = "auto"): StudioTrack {
   const crop = cropOf(16, 9, 9, 16);
   return { of: "uploads/interview.mp4", mode, crop, seen, path: trackPath(seen, undefined, mode, crop) };
 }
+/** The split view of the same rush (F4): the speaker on the left in the top half, a guest on the right in the bottom half. */
+export function splitTrack(mode: StudioTrackMode = "auto"): StudioTrack {
+  const crop = cropOf(16, 9, 18, 16);
+  const at = (x: number) => Array.from({ length: 18 }, (_, i) => [Math.round(i / 6 * 1000) / 1000, x, 0.4] as [number, number, number]);
+  const seen = at(0.24), second = at(0.79);
+  return { of: "uploads/interview.mp4", mode, crop, seen, path: trackPath(seen, undefined, mode, crop), split: { seen: second, path: trackPath(second, undefined, mode, crop) } };
+}
 /** The sample film whose first shot is a 16:9 interview rush followed in the 9:16 frame. */
 export function followFilm(film: Story): Story {
   const [first, ...rest] = film.scenes;
@@ -166,12 +174,13 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
   const [motion] = useState(() => new URLSearchParams(location.search).get("motion") === "1");
   const [planned] = useState(() => new URLSearchParams(location.search).get("plan") === "1");
   const [follow] = useState(() => new URLSearchParams(location.search).get("follow") === "1");
+  const [cutaways] = useState(() => new URLSearchParams(location.search).get("cutaways") === "1");
   useEffect(() => {
     ensureMedia();
     setMediaSource((_bot, file) => media[file] ?? "");
     const real = window.fetch;
     const plain = sampleFilm(o.lang === "en" ? "en" : "fr", o.long);
-    const film: Story = planned ? planFilm(o.lang === "en" ? "en" : "fr") : motion ? motionFilm(plain, o.lang === "en" ? "en" : "fr") : follow ? followFilm(plain) : plain;
+    const film: Story = planned ? planFilm(o.lang === "en" ? "en" : "fr") : motion ? motionFilm(plain, o.lang === "en" ? "en" : "fr") : follow ? followFilm(plain) : cutaways ? cutawayFilm(plain, o.lang !== "en") : plain;
     // The editor autosaves: the gallery answers like the server (a new version each time) and keeps what was sent,
     // so web/scripts/studio-phone.test.mjs can check the drafts.
     let version = 1;
@@ -181,6 +190,8 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
     window.fetch = (input, init) => {
       const url = String(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
       if (url.includes("/gallery-studio/studio.json")) return json(film);
+      const answer = cutaways && (filesFetch(url) ?? pacingFetch(url, init));
+      if (answer) return json(answer);
       if (url.includes("/api/bots/gallery-bot/video-studio/plan") && init?.method === "POST" && film.plan) {
         // The storyboard actions, answered like the server (approve, review a card).
         const body = JSON.parse(String(init.body));
@@ -190,8 +201,10 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
           : body.state ? { ...x, review: { state: body.state, ...(body.note ? { note: body.note } : {}) } } : (({ review: _r, ...rest }) => ({ ...rest }))(x)) };
         return json({ version: ++version, story: film });
       }
-      if (url.includes("/api/bots/gallery-bot/video-studio/reframe") && init?.method === "POST")
-        return json({ track: interviewTrack(JSON.parse(String(init.body)).mode ?? "auto") });
+      if (url.includes("/api/bots/gallery-bot/video-studio/reframe") && init?.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        return json({ track: body.split ? splitTrack(body.mode ?? "auto") : interviewTrack(body.mode ?? "auto") });
+      }
       if (url.includes("/api/bots/gallery-bot/video-studio") && init?.method === "POST") {
         saves.push(JSON.parse(String(init.body)));
         return json({ version: ++version, token: "gallery", title: film.title, botId: "gallery-bot" });
@@ -200,7 +213,7 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
     };
     setReady(true);
     return () => { window.fetch = real; setMediaSource(null); };
-  }, [o.lang, o.long, motion, planned, follow]);
+  }, [o.lang, o.long, motion, planned, follow, cutaways]);
   useEffect(() => {
     if (!ready || !tab) return;
     // Optional inspector tab from the address, for screenshots: wait for the editor, then open it.

@@ -8,7 +8,7 @@ Code : `server/src/botapi.ts` (clés et API REST), `server/src/botmcp.ts` (serve
 
 ## Créer une clé
 
-Pour piloter tous tes bots depuis le **Claude Code installé sur ton ordinateur**, ouvre plutôt **Réglages → Modèles → Piloter mes bots depuis Claude Code**. Choisis les permissions et crée ton accès d’équipe. Copie la commande adaptée à ton terminal, puis colle le jeton Sklubot à l’invite masquée. Dans une nouvelle session Claude Code, ouvre `/mcp` et demande « Liste mes bots Sklubot ». [Connexion HTTP de Claude Code](https://code.claude.com/docs/en/mcp)
+Pour piloter tous tes bots depuis le **Claude Code installé sur ton ordinateur**, ouvre plutôt **Réglages → Modèles → Piloter mes bots depuis Claude Code**. Choisis les permissions et crée ton accès d’équipe. La page te guide : ton système est reconnu (modifiable), un bouton copie la commande exacte, tu colles le jeton Sklubot à l’invite masquée, puis tu demandes « Liste mes bots Sklubot » dans une nouvelle session Claude Code. « **Tester la connexion** » attend la première utilisation de l’accès (jusqu’à 2 minutes) et dit si c’est bon ; la carte « Ça ne marche pas ? » liste les problèmes courants. Le jeton reste demandé à une invite masquée plutôt que glissé dans la commande : il ne finit ainsi ni dans l’historique du terminal ni à l’écran. [Connexion HTTP de Claude Code](https://code.claude.com/docs/en/mcp)
 
 Ce client se connecte à `/api/v1/team/mcp`. Il découvre automatiquement tes nouveaux bots. Chaque lecture, message ou tâche vise le `bot_id` choisi. Les chats Sklubot continuent d’utiliser leur modèle et leur bureau configurés. L’écran Modèles indique la dernière utilisation et permet de révoquer l’accès. Si tu dois remplacer la configuration locale existante, retire son ancienne entrée avec `claude mcp remove --scope user sklubot-team`, puis utilise la nouvelle commande.
 
@@ -108,6 +108,20 @@ Réponses en JSON ; une erreur est `{ "error": "phrase", "code": "code_stable" }
   l'application — personne d'autre ne peut répondre), `paused`.
 - Codes d'erreur : `401 unauthorized`, `403 scope | suspended | plan`, `404 not_found`, `409 paused | too_many_keys`,
   `413 too_long | too_large`, `429 rate_limited | usage_cap | too_many_waits`, `400` pour un corps invalide.
+
+### Clé de réessai
+
+Un programme qui n'est pas sûr que sa demande est arrivée (coupure réseau, délai dépassé) peut la renvoyer sans
+risquer un doublon : il ajoute l'en-tête `Idempotency-Key` (1 à 128 caractères visibles, par exemple un identifiant
+de tâche) à `POST /api/v1/bot/messages` ou `POST /api/v1/bot/tasks`.
+
+- La même clé avec le même corps, dans les 24 heures : le bot ne reçoit rien de plus, et la réponse est celle du
+  premier appel, avec `"replayed": true`.
+- La même clé avec un autre corps : refus `409`, code `retry_key_reused`. Rien n'est envoyé.
+- Une clé mal formée : refus `400`, code `retry_key`.
+- Sans en-tête : comme avant, chaque appel est un nouveau message.
+
+Les réponses gardées le sont par clé d'API : une clé ne voit jamais les réponses d'une autre.
 
 ### Exemples curl
 

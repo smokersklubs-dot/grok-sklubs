@@ -168,6 +168,18 @@ export function NotificationsSection() {
             <AnnounceMailRow />
           </ul>
 
+          <div className="action-row">
+            <div>
+              <p className="action-title">{t("push.deskIdle")}</p>
+              <p className="muted small">{t("push.deskIdleHint")}</p>
+            </div>
+            <select className="input input-small" aria-label={t("push.deskIdle")} value={state.settings.deskIdleSec} onChange={(e) => void saveSettings({ deskIdleSec: Number(e.target.value) })}>
+              <option value={0}>{t("push.deskIdle.off")}</option>
+              <option value={30}>{t("push.deskIdle.sec", { n: 30 })}</option>
+              {[1, 2, 5, 10].map((m) => <option key={m} value={m * 60}>{t("push.deskIdle.min", { n: m })}</option>)}
+            </select>
+          </div>
+
           <h3 className="pane-heading">{t("push.quiet")}</h3>
           <div className="action-row">
             <div>

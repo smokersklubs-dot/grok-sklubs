@@ -56,6 +56,7 @@ import { approvals, account, audit, auditList, bots, clip, feedback, history, me
 import { controlRequest, finishTakeover, holdControl, releaseControl } from "./takeover.js";
 import { deskRun, deskShot, startDeskTest } from "./desktest.js";
 import { notePresence, push, pushSettings, savePushSettings, sendPush } from "./push.js";
+import { deskIdleSecOf } from "./notifyrules.js";
 import { parseTotp } from "./totp.js";
 import { registerEmailLinkPublic } from "./emaillink.js"; import { registerRoutineIcalPublic } from "./routineical.js"; import { registerConvSharePublic } from "./convshareroutes.js";
 import { registerTwoFactorPrivate, registerTwoFactorPublic, startSessionOrChallenge } from "./twofactor.js"; import { registerPasskeyPrivate, registerPasskeyPublic } from "./passkeys.js"; import { registerNewDevicePrivate, registerNewDevicePublic } from "./newdevice.js"; import { registerPlatformPrivate, registerPlatformPublic } from "./platformroutes.js"; import { memberRows, memberThread, privateViewOf } from "./memberchats.js"; // L44
@@ -2113,7 +2114,7 @@ api.put("/push/settings", async (c) => {
   const qt = b.quiet ?? {};
   const hhmm = (v: unknown, d: string) => (typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : d);
   if (qt.timezone !== undefined && !isValidTimezone(String(qt.timezone))) fail(400, "Unknown timezone.");
-  const next = { kinds, quiet: { enabled: typeof qt.enabled === "boolean" ? qt.enabled : cur.quiet.enabled, start: hhmm(qt.start, cur.quiet.start), end: hhmm(qt.end, cur.quiet.end), timezone: qt.timezone ? String(qt.timezone) : cur.quiet.timezone } };
+  const next = { kinds, quiet: { enabled: typeof qt.enabled === "boolean" ? qt.enabled : cur.quiet.enabled, start: hhmm(qt.start, cur.quiet.start), end: hhmm(qt.end, cur.quiet.end), timezone: qt.timezone ? String(qt.timezone) : cur.quiet.timezone }, deskIdleSec: deskIdleSecOf(b.deskIdleSec, cur.deskIdleSec) };
   savePushSettings(user.id, next);
   return c.json({ settings: next });
 });

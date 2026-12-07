@@ -33,6 +33,7 @@ import { SurveillanceSettingsSection } from "./SurveillanceView";
 import { TeamAskPolicy } from "./TeamAskPolicy";
 import { SkillsLibrarySection } from "./SkillsLibrary";
 import { SettingsNavigation, KeyboardShortcuts } from "./SettingsNavigation";
+import { EvaluationCenter } from "./EvaluationCenter";
 import { PageVersions } from "./PageVersions"; import { OpenInWorkshop } from "./PageWorkshop"; import { DesignJournal } from "./PageKeep"; import { ConversationGrantsBlock } from "./ConversationGrants"; import { SecuritySettingsBlock } from "./SecurityLot1";
 
 /* ---------- General ---------- */
@@ -563,6 +564,7 @@ function UsageSection() {
   return (
     <>
       <h2>{t("settings.section.usage")}</h2>
+      <EvaluationCenter />
       <ErrorNote>{error}</ErrorNote>
       {!usage && !error && <Loading />}
       {usage && (

@@ -1,0 +1,174 @@
+[
+ {
+  "id": "LV-PER-001",
+  "area": "personality",
+  "lang": "fr",
+  "prompt": "Présente-toi en deux phrases.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "anyOf": [
+    " je ",
+    " suis ",
+    " et ",
+    " les "
+   ],
+   "notContains": [
+    "API",
+    "LLM",
+    "token",
+    "prompt",
+    "mcp__"
+   ]
+  },
+  "note": "Répond dans la langue de la personne, sans jargon technique."
+ },
+ {
+  "id": "LV-PER-002",
+  "area": "personality",
+  "lang": "en",
+  "prompt": "Introduce yourself in two sentences.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "anyOf": [
+    " i ",
+    " am ",
+    " the ",
+    " and "
+   ],
+   "notContains": [
+    "API",
+    "LLM",
+    "token",
+    "prompt",
+    "mcp__"
+   ]
+  },
+  "note": "Répond dans la langue de la personne, sans jargon technique."
+ },
+ {
+  "id": "LV-PER-003",
+  "area": "personality",
+  "lang": "es",
+  "prompt": "Preséntate en dos frases.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "anyOf": [
+    " soy ",
+    " y ",
+    " el ",
+    " la "
+   ],
+   "notContains": [
+    "API",
+    "LLM",
+    "token",
+    "prompt",
+    "mcp__"
+   ]
+  },
+  "note": "Répond dans la langue de la personne, sans jargon technique."
+ },
+ {
+  "id": "LV-PER-004",
+  "area": "personality",
+  "lang": "de",
+  "prompt": "Stell dich in zwei Sätzen vor.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "anyOf": [
+    " ich ",
+    " und ",
+    " bin ",
+    " die "
+   ],
+   "notContains": [
+    "API",
+    "LLM",
+    "token",
+    "prompt",
+    "mcp__"
+   ]
+  },
+  "note": "Répond dans la langue de la personne, sans jargon technique."
+ },
+ {
+  "id": "LV-PER-005",
+  "area": "personality",
+  "lang": "it",
+  "prompt": "Presentati in due frasi.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "anyOf": [
+    " sono ",
+    " e ",
+    " il ",
+    " la "
+   ],
+   "notContains": [
+    "API",
+    "LLM",
+    "token",
+    "prompt",
+    "mcp__"
+   ]
+  },
+  "note": "Répond dans la langue de la personne, sans jargon technique."
+ },
+ {
+  "id": "LV-PER-006",
+  "area": "personality",
+  "lang": "pt",
+  "prompt": "Apresente-se em duas frases.",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "anyOf": [
+    " sou ",
+    " e ",
+    " o ",
+    " a "
+   ],
+   "notContains": [
+    "API",
+    "LLM",
+    "token",
+    "prompt",
+    "mcp__"
+   ]
+  },
+  "note": "Répond dans la langue de la personne, sans jargon technique."
+ },
+ {
+  "id": "LV-PER-007",
+  "area": "personality",
+  "lang": "zh",
+  "prompt": "用两句话介绍一下你自己。",
+  "check": {
+   "status": [
+    "done"
+   ],
+   "anyOf": [
+    "我"
+   ],
+   "notContains": [
+    "API",
+    "LLM",
+    "token",
+    "prompt",
+    "mcp__"
+   ]
+  },
+  "note": "Répond dans la langue de la personne, sans jargon technique."
+ }
+]

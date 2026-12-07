@@ -10,3 +10,4 @@
 .studio-follow-mark { position: absolute; width: .6rem; height: .6rem; margin: -.3rem 0 0 -.3rem; border-radius: 50%; background: var(--studio-amber, #ffcd7d); box-shadow: 0 0 0 2px #0b0e12; pointer-events: none; }
 .studio-follow-modes { display: flex; flex-wrap: wrap; gap: .35rem; }
 .studio-follow-error { margin: 0; color: var(--studio-amber, #ffcd7d); font-size: .85rem; }
+.studio-follow-box.is-second { border-style: dashed; border-color: #9fd8ff; }

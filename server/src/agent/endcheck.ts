@@ -17,7 +17,9 @@ import type { Trigger, Turn } from "./loop.js";
  * - needs_user / blocked: a notice says so (and why) instead of a silent "done";
  * - done: nothing more.
  * Never for a turn that asked for an approval, waits for the user, stopped on the loop guard, failed or said nothing, and
- * never for the owner's own chat (only routines and background tasks: "first for unattended tasks"). Reports that look partial or contain URLs are checked; a successful HTTP response alone is not proof of completion.
+ * never for the owner's own chat (only routines and background tasks: "first for unattended tasks"). Only a report that
+ * reads as partial (looksUnfinished) or gives live deliverables is checked: the check costs one small model call, not one
+ * per routine run. A successful HTTP response alone is not proof of completion.
  */
 q.run("CREATE TABLE IF NOT EXISTS end_checks (bot_id TEXT NOT NULL, thread INTEGER NOT NULL DEFAULT 0, task TEXT NOT NULL, relaunches INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL, PRIMARY KEY (bot_id, thread))");
 
@@ -43,8 +45,12 @@ export function readVerdict(answer: string): { verdict: EndVerdict; reason: stri
  * "not yet", "next I will…", in French or English — is sent to the checker. A plain "done, here is the result" costs
  * nothing more than before.
  */
-const PARTIAL = /\b\d+\s*(?:\/|of|out of|sur)\s*\d+\b|\b(?:first|premi[eè]re?s?)\s+\d+|\b(?:remaining|left to do|not yet|so far|partially|partial|for now|next,? i(?:'| wi)ll|to be continued|todo|still to)\b|\b(?:il reste|reste à|restant(?:e|s)?|pas encore|pour l'instant|jusqu'ici|en partie|partiel(?:le)?|à suivre|ensuite je|je continue(?:rai)?|prochaine étape)\b/i;
-export const looksUnfinished = (report: string) => PARTIAL.test(report);
+const PARTIAL = /\b\d+\s*(?:\/|of|out of|sur)\s*\d+\b|\b(?:first|premi[eè]re?s?)\s+\d+|\b(?:remaining|left to do|not yet|so far|partially|partial|for now|next,? i(?:'| wi)ll|to be continued|still to)\b|\b(?:il reste|reste à|restant(?:e|s)?|pas encore|pour l'instant|jusqu'ici|en partie|partiel(?:le)?|à suivre|ensuite je|je continue(?:rai)?|prochaine étape)\b/i;
+/** The same in Spanish, German, Italian, Portuguese and Chinese (I02, measured by server/eval). */
+const PARTIAL_MORE = /(?<![\p{L}])(?:quedan|faltan|todav[ií]a no|por ahora|hasta ahora|parcial(?:mente)?|noch offen|stehen noch aus|steht noch aus|noch nicht|bisher|vorerst|teilweise|die ersten \d+|restano|rimangono|non ancora|per ora|finora|parzial(?:e|mente)|faltam|restam|ainda n[aã]o|por enquanto|at[eé] agora)(?![\p{L}])|还剩|剩下|尚未|还没|目前为止|部分完成|前\d+/iu;
+/** "TODO" in capitals only: « todo » is a common word in Spanish and Portuguese (« todo listo »). */
+const TODO = /\bTODO\b/;
+export const looksUnfinished = (report: string) => PARTIAL.test(report) || PARTIAL_MORE.test(report) || TODO.test(report);
 
 /** Whether this finished turn gets an end check. `asked`: the turn put an approval card in front of the owner. */
 export function wantsEndCheck(bot: BotRecord, trigger: Trigger, turn: Pick<Turn, "lastText" | "waitsUser" | "loopStop" | "missingReport">, o: { taskHelper: boolean; asked: boolean }): boolean {
@@ -57,7 +63,9 @@ export function wantsEndCheck(bot: BotRecord, trigger: Trigger, turn: Pick<Turn,
 const threadOfTurn = (t: Trigger) => ("thread" in t && typeof t.thread === "number" ? t.thread : 0);
 
 /**
- * Runs the check and acts on it. `relaunch` queues the continuation (loop.ts enqueue). A failed model check produces a blocked notice rather than silently accepting completion.
+ * Runs the check and acts on it. `relaunch` queues the continuation (loop.ts enqueue). The PR 54 proposal requires an
+ * independent verdict even when live URLs respond successfully. An unavailable URL check or failed/unreadable model
+ * verdict produces a blocked notice; it does not silently accept completion or replay work without evidence.
  */
 export async function endCheck(bot: BotRecord, trigger: Trigger, report: string, thread: number, relaunch: (text: string) => void, run: typeof ask = ask, live: typeof liveCheck = liveCheck): Promise<EndVerdict | null> {
   const known = q.get<{ task: string; relaunches: number }>("SELECT task, relaunches FROM end_checks WHERE bot_id = ? AND thread = ?", bot.id, thread);

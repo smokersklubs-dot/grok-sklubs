@@ -30,7 +30,7 @@ import { useAnnouncements } from "./lib/announcements";
 import { ThreadPanel } from "./components/ThreadPanel"; import { SideChat, useSideBots } from "./components/SideChat"; import { ChatLayoutsHost } from "./components/ChatLayouts"; import { layoutClass } from "./lib/sidechat";
 import { ChantierOverlay } from "./components/Chantier"; import { WorkBoardOverlay } from "./components/WorkBoard";
 import { isDownloadPath } from "./lib/platform";
-import { useDesktopBadge } from "./lib/desktop";
+import { useDesktopBadge } from "./lib/desktop"; import { useDesktopRelayOffer } from "./lib/desktopRelay";
 import { takeVerifyLink, VerifyEmailGate, VerifyEmailPage } from "./components/VerifyEmail";
 import { Onboarding } from "./components/Onboarding";
 import { EmailLinkPage, GoogleSignupPage, takeEmailLink, takeGoogleSignup } from "./components/AuthLinks";
@@ -269,6 +269,7 @@ function MainApp() {
   useShortcuts();
   useSystemTheme();
   useDesktopBadge();
+  useDesktopRelayOffer();
 
   if (boot === "loading") return <div className="boot" aria-busy="true" aria-label={t("common.loading")} />;
   if (link?.kind === "reset") return <ResetPasswordPage token={link.token} onDone={() => setLink(null)} />;

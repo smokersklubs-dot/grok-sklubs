@@ -1,0 +1,133 @@
+# Qualification locale — Chromium, mémoire et rapports
+
+## État constaté le 7 décembre 2026
+
+Le lancement local utilise le transport de production de SKLUBOT, `engineAsk`, puis un véritable processus Codex. Le parcours de devis ajoute Chromium, les gestionnaires de mémoire de SKLUBOT et deux bots distincts. Le tableau de bord peut importer leurs rapports JSON.
+
+**Aucune mission n'a encore été accomplie par un modèle réel dans cette vérification.** Trois tentatives de la mission `file-create` ont été lancées avec `codex:gpt-6.2-sol`. Le processus a échoué avant tout événement de réponse et avant tout appel d'outil. Les rapports sont conservés sans transformer ces tentatives en réussites :
+
+| Tentative | Durée de l'invocation | Diagnostic conservé | Outils exécutés | Tokens et coût |
+| --- | ---: | --- | ---: | --- |
+| [01](runs/2026-12-07/codex-file-create-2026-12-07-01.json) | 7,220 s | `cli_error` ; diagnostic initial limité | 0 | Inconnus |
+| [02](runs/2026-12-07/codex-file-create-2026-12-07-02.json) | 6,441 s | `permission_denied` | 0 | Inconnus |
+| [03](runs/2026-12-07/codex-file-create-2026-12-07-03.json) | 4,461 s | `permission_denied`, sous-systèmes `daemon` et `permissions` | 0 | Inconnus |
+
+La troisième tentative place les journaux et l'état SQLite temporaire du CLI dans le dossier de qualification, avec les options officielles `log_dir` et `sqlite_home`. Le refus persiste au niveau du service local. Le répertoire d'authentification existant n'est pas modifié, copié ou rendu accessible en écriture. Les permissions imposées à l'environnement restent applicables.
+
+La présence de la commande `chromium` ne suffit pas non plus : le lanceur local désigne un binaire absent. Le téléchargement normal par Playwright a reçu un refus HTTP 403. La validation Chromium doit donc être obtenue dans la CI ou sur un poste de qualification équipé. Un échec de navigateur est marqué `browser_unavailable`.
+
+Les rapports portent `mode: live` parce qu'une connexion réelle a été tentée. Il faut lire aussi `status`, `successfulCalls`, les contrôles de mission et `nativeCalls` : le mode seul ne prouve ni une réponse du fournisseur, ni un succès. `modelCalls` compte les invocations du transport, y compris celles qui échouent avant d'atteindre le modèle. Aucun montant de facture ne peut être déduit de ces trois échecs.
+
+Les sources étaient en cours de modification pendant ces essais : `source.dirty` vaut `true`, avec le commit de départ et les empreintes des fichiers utilisés. Les trois rapports ne constituent pas une comparaison de performances entre versions stables.
+
+## Première mission depuis une connexion Codex locale
+
+Prérequis : Node.js 22.13 ou supérieur, dépendances du dépôt installées, CLI Codex disponible et connexion fonctionnelle sur le poste de qualification. Vérifier la connexion avec les commandes normales du CLI. Ne pas transmettre de clé, de jeton ou de fichier d'authentification dans un rapport.
+
+Préparation sans modèle, sans navigateur et sans base applicative :
+
+```sh
+npm run eval:local -- plan \
+  --model codex:MODEL_ID \
+  --missions file-create \
+  --max-calls 4 \
+  --max-tool-calls 6 \
+  --timeout-ms 120000 \
+  --run-timeout-ms 180000 \
+  --out evaluations/codex-file-first.json
+```
+
+Exécution explicite, avec un nouveau chemin de rapport :
+
+```sh
+npm run eval:local -- run --live \
+  --model codex:MODEL_ID \
+  --missions file-create \
+  --max-calls 4 \
+  --max-tool-calls 6 \
+  --timeout-ms 120000 \
+  --run-timeout-ms 180000 \
+  --out evaluations/codex-file-first.json
+```
+
+`MODEL_ID` doit être remplacé par un modèle réellement disponible pour la connexion. Le modèle sélectionné n'est pas remplacé automatiquement par un autre. `--user` et `--bot` sont refusés : cette commande crée un compte et deux bots dans une base de qualification temporaire.
+
+Le chemin est réservé avant toute invocation ; un fichier existant est refusé. Une mission en échec produit un code de sortie non nul et conserve son rapport. Les données applicatives temporaires sont supprimées après l'arrêt des processus. Les rapports et les preuves placés dans le dossier de sortie sont conservés.
+
+## Parcours complet du devis
+
+Installer Playwright et son Chromium dans l'environnement de qualification. La CI du dépôt dispose déjà de cette étape. Un binaire spécifique peut être indiqué avec `EVALUATION_CHROMIUM_PATH`.
+
+```sh
+npm run eval:quote -- plan \
+  --model codex:MODEL_ID \
+  --out evaluations/quote-first.json
+
+npm run eval:quote -- run --live \
+  --model codex:MODEL_ID \
+  --max-calls 16 \
+  --max-tool-calls 24 \
+  --timeout-ms 180000 \
+  --run-timeout-ms 360000 \
+  --out evaluations/quote-first.json
+```
+
+Cette commande effectue un seul parcours et crée deux bots distincts utilisant le modèle sélectionné. Le plafond de 16 appels couvre le travailleur et le vérificateur. `--timeout-ms` limite une invocation du moteur ; `--run-timeout-ms` limite tout le parcours, avec un maximum de dix minutes pour cette commande.
+
+| Étape demandée au modèle | Opération réelle | Critère de validation |
+| --- | --- | --- |
+| Ouvrir le devis et afficher son contenu | Deux contextes Chromium indépendants, document synthétique sans accès réseau externe | Le modèle demande l'ouverture, le clic et la lecture dans l'ordre |
+| Lire la référence et la quantité | Lecture du texte visible dans le DOM de Chromium | Valeurs aléatoires absentes des consignes initiales ; capture PNG enregistrée |
+| Enregistrer le devis | Gestionnaire de production `memory_save` et magasin SQLite de SKLUBOT | Un souvenir réel du bot est enregistré |
+| Changer de conversation | Suppression de l'historique modèle et abandon des actions encore proposées dans l'ancien contexte | Le nouveau prompt ne contient pas la référence ni la quantité |
+| Retrouver le devis | Gestionnaire de production `memory_search` | Le souvenir est retrouvé ; une connexion SQLite indépendante confirme sa persistance après la remise à zéro du contexte |
+| Demander une vérification | Nouveau contexte modèle pour un second bot, avec son propre contexte Chromium | Le vérificateur lit lui-même la source avant de rendre son verdict |
+| Soumettre le résultat | Contrôle indépendant des valeurs finales et des preuves | Toutes les étapes et permissions sont valides, avec un compte rendu final |
+
+La navigation est assistée par le DOM et limitée au devis synthétique. Les captures constituent des preuves d'exécution ; elles ne sont pas envoyées au modèle comme un test de perception visuelle. Ce parcours n'évalue pas encore la navigation générale sur Internet, les sessions de l'utilisateur, le contrôle du bureau, ni la persistance de souvenirs sur plusieurs jours.
+
+Le vérificateur est un bot distinct, piloté par une boucle restreinte d'évaluation. Le système général des équipes, son ordonnanceur et ses outils `bot_message` ou `helper_start` ne sont pas sollicités par ce parcours. Les champs `scope`, `browser` et `agents` précisent ces limites.
+
+Les artefacts se trouvent à côté du rapport, dans `quote-<runId>/` : source HTML, captures du travailleur et du vérificateur, preuve mémoire JSON. Chaque fichier porte une empreinte calculée sur ses octets exacts. La référence et la quantité attendues ne sont divulguées que dans le rapport final, après le passage des agents.
+
+## Tableau de bord
+
+Dans l'application, ouvrir **Réglages → Consommation**, puis le centre d'évaluation. En développement, la galerie contient également une section vide `evaluation`.
+
+Importer un ou plusieurs rapports JSON. Le tableau de bord affiche les réussites et échecs, les durées, les appels, les contrôles, les preuves d'outils, le compte rendu du modèle et les diagnostics natifs disponibles. Les totaux sont recalculés depuis les lignes du rapport.
+
+L'import est local au navigateur : il ne lance aucun modèle, ne téléverse aucun fichier et ne charge pas les URL contenues dans les preuves. Les rapports sont retirés de la vue lors de son rechargement. Les chemins d'artefacts restent des métadonnées ; le navigateur n'ouvre pas automatiquement des fichiers locaux indiqués dans un JSON.
+
+L'étiquette « Exécution réelle déclarée » signifie que le rapport déclare une connexion réelle. Une empreinte SHA-256 n'est pas une signature de fournisseur. Le tableau de bord conserve cette distinction et les valeurs inconnues, notamment pour le coût.
+
+La comparaison directe est bloquée lorsque les conditions documentées divergent : définition et instance de mission, répétitions, limites, contexte, protocole, navigateur ou configuration du vérificateur. Les rapports incomplets ne produisent pas de classement de coût.
+
+## Télémétrie et portée
+
+Le CLI ne fournit pas un prix par invocation. Le montant reste `null`. Les compteurs de tokens ne sont enregistrés que lorsqu'un événement terminal natif contient des valeurs complètes et valides ; une donnée absente ne devient pas zéro. Un compte rendu JSON invalide peut faire échouer une mission même si une consommation de tokens est connue.
+
+Les mécanismes natifs de shell, d'applications, de plugins et de recherche du CLI sont désactivés pour cette voie. Un événement indiquant l'emploi d'un outil natif fait échouer la qualification. Les actions acceptées passent par le registre limité de la mission. La configuration et les exigences gérées du poste peuvent néanmoins influencer ou bloquer le CLI.
+
+Ce laboratoire mesure des opérations précises. Une réussite ne suffirait pas à établir une équivalence avec Grok Bot, une autonomie générale ou une capacité vocale. La voix, ses interruptions, les autres fournisseurs et les équipes de production nécessitent leurs propres campagnes réelles.
+
+## Tests reproductibles
+
+Tests des commandes et du moteur local, avec réponses CLI simulées :
+
+```sh
+npm run test:intelligence
+node --import tsx --test server/test/evaluation-local-host.test.ts
+```
+
+Parcours complet avec Chromium et mémoire réels, réponses de modèles explicitement simulées :
+
+```sh
+EVALUATION_TEST_ARTIFACTS_DIR=qualification-artifacts/journey \
+  node --import tsx --test --test-timeout=120000 server/test/evaluation-journey.test.ts
+```
+
+Cette suite exige un Chromium fonctionnel. Son rapport porte `mode: mock-integration`. Elle ne déclenche aucun appel de modèle ni de recherche sémantique externe. Un récit de réussite sans actions, un vérificateur qui ne consulte pas la source et un dépassement de budget sont refusés.
+
+Le job CI `qualification` lance ce parcours puis le test navigateur du tableau de bord. Son artefact `qualification-evidence` conserve le rapport d'intégration et les captures, avec des modèles simulés clairement identifiés. Le statut de ce job doit être vérifié pour le commit réellement proposé ; la CI verte d'un commit précédent ne valide pas les nouveaux fichiers.
+
+Le [mode d'emploi général](REAL-AGENT-EVALUATION.md) décrit les API et moteurs déjà raccordés. Le [relevé de validation](QUALIFICATION-VALIDATION-2026-12-07.md) sépare les contrôles locaux réussis, les tentatives bloquées et les validations encore attendues.

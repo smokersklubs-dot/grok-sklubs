@@ -21,7 +21,7 @@ export function deliverBotMessage(from: BotRecord, to: BotRecord, raw: string, d
   // Lanes (lanes.ts): where the bot runs several tasks at once, a teammate's REQUEST is worked on in the thread under its
   // message, so it never holds the owner's main chat. A report coming back (a helper's, an answer) stays in the main chat:
   // the bot passes it on to the owner there.
-  enqueue(to.id, { kind: "bot", fromName: from.name, text, depth: depth + 1, tainted, ...(request && laneCap(to.id) > 1 && !to.parentId ? { thread: row.seq } : {}) });
+  enqueue(to.id, { kind: "bot", fromName: from.name, text, depth: depth + 1, tainted, ...(request ? {} : { report: true }), ...(request && laneCap(to.id) > 1 && !to.parentId ? { thread: row.seq } : {}) });
 }
 
 /**

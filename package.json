@@ -27,7 +27,10 @@
     "promo:shots": "cd web && node ../scripts/promo/shots.mjs",
     "promo:render": "cd web && node ../scripts/promo/render.mjs",
     "test:intelligence": "node --import tsx --test scripts/intelligence/*.test.mjs",
-    "eval:agent": "node --import tsx scripts/intelligence/agent-evaluation.mjs"
+    "eval:agent": "node --import tsx scripts/intelligence/agent-evaluation.mjs",
+    "eval:local": "node --import tsx scripts/intelligence/local-qualification.mjs",
+    "eval:quote": "node --import tsx scripts/intelligence/quote-qualification.mjs",
+    "eval": "npm run eval -w server --"
   },
   "engines": {
     "node": ">=22.13"

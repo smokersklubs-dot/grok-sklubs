@@ -10,11 +10,11 @@ const path = require('node:path');
 
 /**
  * @typedef {{ x: number, y: number, width: number, height: number }} Rect
- * @typedef {{ version: 1, server: string | null, bounds: Rect | null, maximized: boolean, updateNotified: string }} AppPrefs
+ * @typedef {{ version: 1, server: string | null, bounds: Rect | null, maximized: boolean, updateNotified: string, linkLaterAt: number }} AppPrefs
  */
 
 /** @returns {AppPrefs} */
-const defaults = () => ({ version: 1, server: null, bounds: null, maximized: false, updateNotified: '' });
+const defaults = () => ({ version: 1, server: null, bounds: null, maximized: false, updateNotified: '', linkLaterAt: 0 });
 
 class AppSettings {
   /** @param {string} dir */
@@ -36,6 +36,8 @@ class AppSettings {
         bounds: raw.bounds && typeof raw.bounds === 'object' ? raw.bounds : null,
         maximized: raw.maximized === true,
         updateNotified: typeof raw.updateNotified === 'string' ? raw.updateNotified : '',
+        // « Plus tard » on « Laisser tes bots utiliser cet ordinateur ? » (auto-link.js).
+        linkLaterAt: typeof raw.linkLaterAt === 'number' && Number.isFinite(raw.linkLaterAt) ? raw.linkLaterAt : 0,
       };
     } catch {
       this.s = defaults();
@@ -56,6 +58,8 @@ class AppSettings {
   setBounds(bounds, maximized) { this.s.bounds = bounds; this.s.maximized = maximized; this.save(); }
   /** @param {string} v */
   setUpdateNotified(v) { this.s.updateNotified = v; this.save(); }
+  /** @param {number} t */
+  setLinkLaterAt(t) { this.s.linkLaterAt = t; this.save(); }
 }
 
 module.exports = { AppSettings };

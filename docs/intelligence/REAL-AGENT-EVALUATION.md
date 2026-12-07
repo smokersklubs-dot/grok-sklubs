@@ -1,5 +1,7 @@
 # Real Agent Evaluation — mode d'emploi
 
+Suite du 7 décembre 2026 : la [qualification locale](LOCAL-QUALIFICATION.md) ajoute une commande Codex, un parcours Chromium → mémoire réelle → bot vérificateur et un tableau de bord. Trois tentatives de connexion sont conservées en échec avant toute réponse du modèle. Ce document décrit principalement la commande générale `eval:agent` et ses six missions contrôlées.
+
 ## Ce qui est raccordé
 
 Le laboratoire peut demander à un modèle configuré dans SKLUBOT de réaliser six missions contrôlées. Le modèle choisit ses appels d'outils, reçoit leurs résultats et rédige un compte rendu. Le verdict dépend des effets constatés et des traces d'exécution.
@@ -12,9 +14,10 @@ Trois niveaux doivent rester distincts :
 | --- | --- | --- |
 | Scénarios textuels | 300 cas synthétiques issus de 30 familles, avec 10 variantes par famille | Respect de consignes et réponses textuelles sur ces cas précis |
 | Missions contrôlées | Six missions avec fichiers temporaires, mémoire de test, aide déléguée et outils restreints | Capacité à accomplir les opérations demandées dans cet environnement |
-| Missions complètes de l'application | Navigation réelle, mémoire métier, connecteurs, missions longues, voix, équipes de production | À développer et à évaluer séparément |
+| Parcours intégré de qualification | Chromium sur devis synthétique, mémoire réelle de SKLUBOT, bot vérificateur distinct | Code disponible ; validation navigateur et exécution avec modèle réel à distinguer |
+| Missions complètes de l'application | Navigation générale, connecteurs, missions longues, voix, équipes de production | À développer et à évaluer séparément |
 
-Un test avec un fournisseur simulé valide le raccordement. Il ne donne aucun score à Grok, Claude, Codex ou à un modèle local. Cette livraison n'inclut aucune évaluation réelle de ces modèles, aucune fusion dans `main` et aucun déploiement.
+Un test avec un fournisseur simulé valide le raccordement. Il ne donne aucun score à Grok, Claude, Codex ou à un modèle local. Les tentatives locales disponibles n'ont obtenu aucune réponse de modèle exploitable. Aucune fusion dans `main` et aucun déploiement ne sont effectués par cette livraison.
 
 ## Organisation du code
 
@@ -147,7 +150,7 @@ Pour Claude Code, remplacer la référence par `claude-code:MODEL_ID`, sélectio
 
 Le moteur reçoit un protocole JSON : soit une liste d'appels aux outils du laboratoire, soit un compte rendu final. Les requêtes utilisent le transport secondaire sans reprise de la conversation normale. Les outils natifs sont désactivés dans cette voie ; la configuration du compte et de son répertoire personnel peut néanmoins influencer le contexte du moteur. Le champ `configuration` du rapport conserve cette distinction. Ce dispositif n'est pas une isolation du processus contre du code d'adaptateur malveillant.
 
-Le démarrage peut préparer l'ordinateur du bot et consommer le quota de l'abonnement. Le transport secondaire ne fournit pas de compteur fiable de tokens ni de coût par requête : ces données restent `null`. Il n'applique pas le plafond de tokens de sortie demandé aux API ; `outputTokenLimitRequested` vaut donc `false`.
+Le démarrage peut préparer l'ordinateur du bot et consommer le quota de l'abonnement. Dans `eval:agent`, le transport secondaire ne fournit pas de compteur fiable de tokens ni de coût par requête : ces données restent `null`. Le nouvel hôte local `eval:local` peut conserver les tokens provenant d'un événement terminal natif valide ; le coût reste inconnu. Ces transports n'appliquent pas le plafond de tokens de sortie demandé aux API ; `outputTokenLimitRequested` vaut donc `false`.
 
 `--max-cost-usd` est refusé pour les références d'abonnement. Utiliser les plafonds d'appels, d'outils et de temps. La valeur inconnue du coût ne signifie pas que la consommation est gratuite.
 

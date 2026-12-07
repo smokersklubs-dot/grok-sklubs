@@ -10,6 +10,8 @@ import { platformSpecs } from "../../../server/src/studioplatforms";
 import { StudioExportPreset } from "./StudioExportPreset";
 import { StudioDucking } from "./StudioDucking";
 import { StudioQualityCheck } from "./StudioQualityCheck";
+import { StudioCutaways } from "./StudioCutaways";
+import { StudioPacing } from "./StudioPacing";
 import { StudioMultiExport } from "./StudioMultiExport";
 import type { PlayerControl } from "./StudioPlayback";
 
@@ -75,6 +77,8 @@ export function StudioFilmPanel({ bot, story, fr, editable, busy, solo, onSolo, 
     {editable && <StudioDucking story={story} onChange={onChange} />}
     {editable && <StudioSoundSettings mix={story.mix} disabled={busy} onChange={mix => onChange({ ...story, mix })} />}
     <StudioQualityCheck story={story} player={player} editable={editable && !busy} onSeek={onSeek} onChange={onChange} />
+    {editable && <StudioCutaways bot={bot} story={story} editable={!busy} time={time} onSeek={onSeek} onChange={onChange} />}
+    {(editable || story.pace) && <StudioPacing bot={bot} story={story} editable={editable && !busy} onChange={onChange} />}
     {speakers.length > 1 && <div className="studio-voice-solo">
       {speakers.map(speaker => <button type="button" className="btn btn-small" key={speaker} aria-pressed={solo === speaker}
         title={tr("studio.soloVoice")} onClick={() => onSolo(solo === speaker ? "" : speaker)}>{tr("studio.soloShort", { name: speaker })}</button>)}

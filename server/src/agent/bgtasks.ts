@@ -168,7 +168,7 @@ export const bgTaskHooks = {
     if (!parent || batchOfTask(t.id)) return; // L99: a batch sums up all its tasks at once (batches.ts)
     audit(parent.userId, "tool", `${parent.name}: background task done — ${t.title}`, parent.id);
     void import("./loop.js").then(({ enqueue }) => enqueue(parent.id, {
-      kind: "system", tainted: info.tainted, unattended: true,
+      kind: "system", tainted: info.tainted, unattended: true, report: true,
       text: `Your background task "${t.title}" is finished. Its report (the user can read it in full on the task card):\n${clip(info.lastText, 8000)}\n\nTell the user its main conclusion in one or two short lines, in the main chat.`,
     }));
   },

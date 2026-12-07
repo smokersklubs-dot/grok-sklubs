@@ -11,11 +11,11 @@ import { ErrorNote } from "./ui";
  *  - L86 « Condition » : a plain-language condition a small model checks on each new item before the bot is woken;
  *  - L183 « Travail lourd » : waits for the subscription's quota window instead of running while it is at its limit.
  */
-interface Options { announce: "thread" | "chat"; condition: string; heavy: boolean }
+interface Options { announce: "thread" | "chat"; condition: string; heavy: boolean; skipMissed: boolean }
 
 export function RoutineOptions({ r, startOpen }: { r: Routine; startOpen?: boolean }) {
   const t = useT();
-  const ids = { announce: useId(), condition: useId(), heavy: useId() };
+  const ids = { announce: useId(), condition: useId(), heavy: useId(), skipMissed: useId() };
   const [open, setOpen] = useState(!!startOpen);
   const [saved, setSaved] = useState<Options | null>(null);
   const [form, setForm] = useState<Options | null>(null);
@@ -27,7 +27,7 @@ export function RoutineOptions({ r, startOpen }: { r: Routine; startOpen?: boole
     api<Options>("GET", `/routines/${enc(r.id)}/options`).then((o) => { if (!dead) { setSaved(o); setForm(o); } }, (e: unknown) => { if (!dead) setError(errText(e)); });
     return () => { dead = true; };
   }, [open, r.id]);
-  const dirty = !!form && !!saved && (form.announce !== saved.announce || form.condition !== saved.condition || form.heavy !== saved.heavy);
+  const dirty = !!form && !!saved && (form.announce !== saved.announce || form.condition !== saved.condition || form.heavy !== saved.heavy || form.skipMissed !== saved.skipMissed);
   const changes = r.trigger !== "cron" && r.trigger !== "once";
   const save = async () => {
     if (!form) return;
@@ -62,6 +62,12 @@ export function RoutineOptions({ r, startOpen }: { r: Routine; startOpen?: boole
                 <input id={ids.heavy} type="checkbox" checked={form.heavy} onChange={(e) => setForm({ ...form, heavy: e.target.checked })} />
                 <span><strong>{t("routineOpt.heavy")}</strong><br /><span className="small muted">{t("routineOpt.heavyHint")}</span></span>
               </label>
+              {r.trigger === "cron" && (
+                <label className="check-row" htmlFor={ids.skipMissed}>
+                  <input id={ids.skipMissed} type="checkbox" checked={form.skipMissed} onChange={(e) => setForm({ ...form, skipMissed: e.target.checked })} />
+                  <span><strong>{t("routineOpt.skipMissed")}</strong><br /><span className="small muted">{t("routineOpt.skipMissedHint")}</span></span>
+                </label>
+              )}
             </>
           )}
           <ErrorNote>{error}</ErrorNote>

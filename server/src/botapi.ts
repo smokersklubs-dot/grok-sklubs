@@ -1,3 +1,4 @@
+import { keepRetry, lookupRetry } from "./botapiretry.js";
 import { randomBytes } from "node:crypto"; import { pickLocale, tr } from "./i18n.js";
 import type { IncomingMessage } from "node:http";
 import type { Context, Hono } from "hono";
@@ -361,13 +362,22 @@ const handle = handleApiRequest;
 export function registerBotApi(api: Hono<any>, mcp: (c: Context, caller: Caller) => Promise<Response>) {
   api.get("/v1/bot", handle((c) => c.json(botInfo(callerOf(c)))));
   api.get("/v1/bot/messages", handle((c) => c.json(readMessages(callerOf(c), { after: c.req.query("after"), thread: c.req.query("thread"), limit: c.req.query("limit") }))));
-  api.post("/v1/bot/messages", handle(async (c) => {
+  // A retry key (botapiretry.ts): the same request sent again within a day is answered from the first one, nothing is sent twice.
+  const once = async (c: Context, route: string, run: (caller: Caller, b: Record<string, unknown>) => Record<string, unknown>) => {
     const caller = callerOf(c);
-    const out = sendMessage(caller, await jsonBody(c));
-    return c.json({ ...out, wait: `/api/v1/bot/messages/${out.seq}/wait` }, 202);
-  }));
+    const b = await jsonBody(c);
+    const hash = sha256(JSON.stringify(b));
+    const found = lookupRetry(caller.key.id, route, c.req.header("idempotency-key"), hash);
+    if (found.state === "invalid") throw new BotApiError(400, "retry_key", tr(caller.user.locale, "The Idempotency-Key header must be 1 to 128 visible characters."));
+    if (found.state === "mismatch") throw new BotApiError(409, "retry_key_reused", tr(caller.user.locale, "This Idempotency-Key was already used for a different request."));
+    if (found.state === "replay") return c.json({ ...found.response, replayed: true }, 202);
+    const out = run(caller, b);
+    if (found.state === "fresh") keepRetry(caller.key.id, route, found.retryKey, hash, out);
+    return c.json(out, 202);
+  };
+  api.post("/v1/bot/messages", handle((c) => once(c, "messages", (caller, b) => { const out = sendMessage(caller, b); return { ...out, wait: `/api/v1/bot/messages/${out.seq}/wait` }; })));
   api.get("/v1/bot/messages/:seq/wait", handle(async (c) => c.json(await waitReply(callerOf(c), Number(c.req.param("seq")), c.req.query("timeout"), c.req.raw.signal))));
-  api.post("/v1/bot/tasks", handle(async (c) => { const caller = callerOf(c); return c.json(createTask(caller, await jsonBody(c)), 202); }));
+  api.post("/v1/bot/tasks", handle((c) => once(c, "tasks", (caller, b) => createTask(caller, b))));
   api.get("/v1/bot/tasks/:taskId", handle((c) => c.json(readTask(callerOf(c), c.req.param("taskId") ?? ""))));
   // The MCP control server (botmcp.ts): Streamable HTTP, stateless, POST only (no server-initiated stream to offer).
   api.post("/v1/mcp", handle(async (c) => mcp(c, callerOf(c))));

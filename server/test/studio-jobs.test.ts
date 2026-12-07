@@ -229,3 +229,26 @@ test("migration 31 keeps every existing export and adds the platform to its key"
   assert.throws(() => db.exec(`INSERT INTO studio_exports(id,bot,generation,project,version,thread,narration,language,locale,story,updated,variant)
     VALUES('e3','b',1,'p',3,0,0,'fr','fr','{}',7,'tiktok')`), /UNIQUE/);
 });
+
+test("the bot's video_studio_from_rush goes through the same background queue as the editor", async () => {
+  const { rushToolRun } = await import("../src/studiorushtool.js");
+  storeBytes(aBot.id, "uploads", "parole.mp4", Buffer.from("mp4"));
+  const ctx = { bot: aBot, user: alice, depth: 0, signal: new AbortController().signal, origin: "user" } as never;
+  // A long wait: the tool says the job goes on in the background instead of blocking the turn.
+  let release!: () => void;
+  hold = new Promise(r => { release = r; });
+  const waiting = await rushToolRun(ctx, { file: "uploads/parole.mp4" }, 50);
+  assert.match(String(waiting.content), /still being read in the background/);
+  const row = q.get<{ kind: string; state: string; input: string }>("SELECT kind, state, input FROM studio_tasks WHERE kind='rush' ORDER BY created DESC LIMIT 1")!;
+  assert.equal(row.kind, "rush");
+  assert.equal(JSON.parse(row.input).rush.file, "uploads/parole.mp4");
+  // A second analysis while one runs is refused with the queue's own message (one rush job at a time per account).
+  assert.match(String((await rushToolRun(ctx, { file: "uploads/parole.mp4", start_seconds: 1 }, 50)).content), /déjà en cours/);
+  release(); hold = null;
+  // Whisper is not set up here: the job fails and the tool relays the reason.
+  await until(() => q.get<{ state: string }>("SELECT state FROM studio_tasks WHERE kind='rush' ORDER BY created DESC LIMIT 1")!.state === "failed", "the rush job");
+  const failed = await rushToolRun(ctx, { file: "uploads/parole.mp4", duration_seconds: 4 }, 5000);
+  assert.equal(failed.isError, true);
+  assert.match(String(failed.content), /transcription/i);
+  assert.equal(calls.filter(c => c === "rush").length >= 2, true, "both runs went through the desktop runner of the queue");
+});

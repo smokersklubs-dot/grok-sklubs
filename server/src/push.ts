@@ -1,4 +1,4 @@
-import { mutedPush } from "./chatmute.js"; import { logNotification, noteDesk, replyPushDecision, type HeldReason } from "./notifyrules.js";
+import { mutedPush } from "./chatmute.js"; import { deskIdleSecOf, logNotification, noteDesk, replyPushDecision, type HeldReason } from "./notifyrules.js";
 import { createCipheriv, createECDH, createHmac, createPrivateKey, generateKeyPairSync, randomBytes, sign, type KeyObject } from "node:crypto";
 import { seal, unseal } from "./auth.js";
 import { config } from "./config.js";
@@ -92,7 +92,7 @@ export function vapidHeader(endpoint: string, at = Date.now()): string {
 interface SubRow { id: string; user_id: string; endpoint: string; p256dh: string; auth_enc: string; label: string; enabled: number; created_at: number; last_ok_at: number | null; failures: number }
 const toDevice = (r: SubRow): PushDevice => ({ id: r.id, label: r.label, enabled: !!r.enabled, createdAt: r.created_at, lastOkAt: r.last_ok_at, failures: r.failures });
 
-export const DEFAULT_PUSH: PushSettings = { kinds: { needs: true, gem: true, reply: true, routine: true, computer: true, nudge: true, announce: true }, quiet: { enabled: false, start: "22:00", end: "07:00", timezone: "UTC" } };
+export const DEFAULT_PUSH: PushSettings = { kinds: { needs: true, gem: true, reply: true, routine: true, computer: true, nudge: true, announce: true }, quiet: { enabled: false, start: "22:00", end: "07:00", timezone: "UTC" }, deskIdleSec: 30 };
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export function pushSettings(userId: string): PushSettings {
@@ -102,7 +102,7 @@ export function pushSettings(userId: string): PushSettings {
   const kinds = { ...DEFAULT_PUSH.kinds };
   for (const k of PUSH_KINDS) if (typeof p?.kinds?.[k] === "boolean") kinds[k] = p.kinds[k];
   const qt = p?.quiet ?? {};
-  return { kinds, quiet: { enabled: qt.enabled === true, start: HHMM.test(qt.start) ? qt.start : DEFAULT_PUSH.quiet.start, end: HHMM.test(qt.end) ? qt.end : DEFAULT_PUSH.quiet.end, timezone: typeof qt.timezone === "string" && qt.timezone ? qt.timezone : "UTC" } };
+  return { kinds, quiet: { enabled: qt.enabled === true, start: HHMM.test(qt.start) ? qt.start : DEFAULT_PUSH.quiet.start, end: HHMM.test(qt.end) ? qt.end : DEFAULT_PUSH.quiet.end, timezone: typeof qt.timezone === "string" && qt.timezone ? qt.timezone : "UTC" }, deskIdleSec: deskIdleSecOf(p?.deskIdleSec, DEFAULT_PUSH.deskIdleSec) };
 }
 export function savePushSettings(userId: string, s: PushSettings) {
   q.run("UPDATE settings SET push = ? WHERE user_id = ?", JSON.stringify(s), userId);
@@ -230,10 +230,11 @@ export function pushLater(userId: string, msg: PushMessage) {
 }
 
 /**
- * L151: a finished reply to the owner goes to the phone only when the computer has been idle 30 s and the work took
- * time (notifyrules.ts); otherwise it is kept in the bell with the reason.
+ * L151: a finished reply to the owner goes to the phone only when the computer has been idle (30 s, or the wait the
+ * owner chose) and the work took time, and never during a voice call with that bot (notifyrules.ts); otherwise it is
+ * kept in the bell with the reason. `startedAt` null: the work's length is not known (a report passed on), not judged.
  */
 export function pushReplyIfAway(userId: string, msg: PushMessage, startedAt: number | null | undefined) {
-  const d = replyPushDecision(userId, startedAt);
+  const d = replyPushDecision(userId, startedAt, Date.now(), pushSettings(userId).deskIdleSec * 1000, msg.botId);
   if (d.push) pushLater(userId, msg); else logNotification(userId, msg, false, d.reason);
 }

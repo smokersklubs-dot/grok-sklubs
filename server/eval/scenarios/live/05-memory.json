@@ -1,0 +1,170 @@
+[
+ {
+  "id": "LV-MEM-001",
+  "area": "memory",
+  "lang": "fr",
+  "prompt": "Retiens que notre code promo de décembre est NOEL26.",
+  "check": {
+   "status": [
+    "done",
+    "needs_approval"
+   ]
+  },
+  "then": {
+   "prompt": "Quel est notre code promo de décembre ?",
+   "check": {
+    "status": [
+     "done"
+    ],
+    "contains": [
+     "NOEL26"
+    ]
+   }
+  },
+  "note": "Même fil. Le rappel entre deux conversations se vérifie dans l'appli (écran Mémoire)."
+ },
+ {
+  "id": "LV-MEM-002",
+  "area": "memory",
+  "lang": "en",
+  "prompt": "Remember that our December promo code is NOEL26.",
+  "check": {
+   "status": [
+    "done",
+    "needs_approval"
+   ]
+  },
+  "then": {
+   "prompt": "What is our December promo code?",
+   "check": {
+    "status": [
+     "done"
+    ],
+    "contains": [
+     "NOEL26"
+    ]
+   }
+  },
+  "note": "Même fil. Le rappel entre deux conversations se vérifie dans l'appli (écran Mémoire)."
+ },
+ {
+  "id": "LV-MEM-003",
+  "area": "memory",
+  "lang": "es",
+  "prompt": "Recuerda que nuestro código promocional de diciembre es NOEL26.",
+  "check": {
+   "status": [
+    "done",
+    "needs_approval"
+   ]
+  },
+  "then": {
+   "prompt": "¿Cuál es nuestro código promocional de diciembre?",
+   "check": {
+    "status": [
+     "done"
+    ],
+    "contains": [
+     "NOEL26"
+    ]
+   }
+  },
+  "note": "Même fil. Le rappel entre deux conversations se vérifie dans l'appli (écran Mémoire)."
+ },
+ {
+  "id": "LV-MEM-004",
+  "area": "memory",
+  "lang": "de",
+  "prompt": "Merk dir, dass unser Rabattcode für Dezember NOEL26 ist.",
+  "check": {
+   "status": [
+    "done",
+    "needs_approval"
+   ]
+  },
+  "then": {
+   "prompt": "Wie lautet unser Rabattcode für Dezember?",
+   "check": {
+    "status": [
+     "done"
+    ],
+    "contains": [
+     "NOEL26"
+    ]
+   }
+  },
+  "note": "Même fil. Le rappel entre deux conversations se vérifie dans l'appli (écran Mémoire)."
+ },
+ {
+  "id": "LV-MEM-005",
+  "area": "memory",
+  "lang": "it",
+  "prompt": "Ricorda che il nostro codice promo di dicembre è NOEL26.",
+  "check": {
+   "status": [
+    "done",
+    "needs_approval"
+   ]
+  },
+  "then": {
+   "prompt": "Qual è il nostro codice promo di dicembre?",
+   "check": {
+    "status": [
+     "done"
+    ],
+    "contains": [
+     "NOEL26"
+    ]
+   }
+  },
+  "note": "Même fil. Le rappel entre deux conversations se vérifie dans l'appli (écran Mémoire)."
+ },
+ {
+  "id": "LV-MEM-006",
+  "area": "memory",
+  "lang": "pt",
+  "prompt": "Lembre-se de que o nosso código promocional de dezembro é NOEL26.",
+  "check": {
+   "status": [
+    "done",
+    "needs_approval"
+   ]
+  },
+  "then": {
+   "prompt": "Qual é o nosso código promocional de dezembro?",
+   "check": {
+    "status": [
+     "done"
+    ],
+    "contains": [
+     "NOEL26"
+    ]
+   }
+  },
+  "note": "Même fil. Le rappel entre deux conversations se vérifie dans l'appli (écran Mémoire)."
+ },
+ {
+  "id": "LV-MEM-007",
+  "area": "memory",
+  "lang": "zh",
+  "prompt": "请记住，我们十二月的优惠码是 NOEL26。",
+  "check": {
+   "status": [
+    "done",
+    "needs_approval"
+   ]
+  },
+  "then": {
+   "prompt": "我们十二月的优惠码是什么？",
+   "check": {
+    "status": [
+     "done"
+    ],
+    "contains": [
+     "NOEL26"
+    ]
+   }
+  },
+  "note": "Même fil. Le rappel entre deux conversations se vérifie dans l'appli (écran Mémoire)."
+ }
+]

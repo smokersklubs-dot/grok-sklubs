@@ -1,0 +1,24 @@
+/* « Plans de coupe » (StudioCutaways.tsx): the owner's own pictures over speech. */
+.studio-cutaways { display: grid; gap: .55rem; }
+.studio-cutaways-list { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.studio-cutaways-item { display: grid; gap: .4rem; padding: .55rem; border: 1px solid var(--studio-line, rgba(255, 255, 255, .14)); border-radius: .5rem; }
+.studio-cutaways-item.is-placed { border-color: var(--studio-amber, #ffcd7d); }
+.studio-cutaways-head { display: grid; grid-template-columns: auto 1fr; gap: .5rem; align-items: start; }
+.studio-cutaways-head .btn { min-height: 44px; min-width: 44px; font-variant-numeric: tabular-nums; }
+.studio-cutaways-visual { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.studio-cutaways-state { margin: 0; font-size: .8rem; }
+.studio-cutaways-item .btn, .studio-cutaways-row .btn { min-height: 44px; }
+.studio-cutaways-row { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.studio-cutaways-row .input, .studio-cutaways-pick .input { flex: 1 1 12rem; min-width: 0; min-height: 44px; }
+.studio-cutaways-pick { display: grid; gap: .45rem; }
+.studio-cutaways-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .45rem; margin: 0; padding: 0; list-style: none; }
+.studio-cutaways-choice {
+  display: grid; gap: .25rem; width: 100%; min-height: 44px; padding: .25rem; border: 1px solid var(--studio-line, rgba(255, 255, 255, .14));
+  border-radius: .45rem; background: transparent; color: inherit; font: inherit; font-size: .74rem; text-align: left; cursor: pointer;
+}
+.studio-cutaways-choice:hover:not(:disabled), .studio-cutaways-choice:focus-visible { border-color: var(--studio-amber, #ffcd7d); }
+.studio-cutaways-choice:focus-visible { outline: 3px solid var(--studio-amber, #ffcd7d); outline-offset: 2px; }
+.studio-cutaways-choice:disabled { opacity: .55; cursor: default; }
+.studio-cutaways-choice img, .studio-cutaways-choice video { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: .3rem; background: #0b0e12; }
+.studio-cutaways-choice span { overflow-wrap: anywhere; }
+.studio-cutaways-error { margin: 0; color: var(--studio-amber, #ffcd7d); font-size: .85rem; }

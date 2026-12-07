@@ -19,6 +19,8 @@ export interface EvaluationTools {
   specs: ToolSpec[];
   signal: AbortSignal;
   readonly session: number;
+  /** Trusted fixture instruction after clearing the model conversation. Never include hidden answers. */
+  readonly restartPrompt?: string;
   call(name: string, input?: Record<string, unknown>): Promise<unknown>;
 }
 export interface EvaluationLimits {
@@ -36,10 +38,22 @@ export interface CallReceipt {
   costUsd: number | null; costSource: "reported" | "calculated" | "unknown";
 }
 export class EvaluationStop extends Error {
-  constructor(readonly code: string, message: string) { super(message); }
+  readonly usage: CallReceipt["usage"];
+  constructor(readonly code: string, message: string, usage?: TurnUsage | null) {
+    super(message); this.usage = evaluationUsage(usage);
+  }
 }
 const finite = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0;
 export const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+
+/** Complete token counters can remain known even when the response's action protocol fails. */
+export function evaluationUsage(value: unknown): CallReceipt["usage"] {
+  if (!value || typeof value !== "object") return null;
+  const u = value as Record<string, unknown>;
+  const tokenCount = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
+  if (u.unavailable || !tokenCount(u.inputTokens) || !tokenCount(u.outputTokens) || !tokenCount(u.cachedTokens) || u.cachedTokens > u.inputTokens) return null;
+  return { inputTokens: u.inputTokens, outputTokens: u.outputTokens, cachedTokens: u.cachedTokens };
+}
 
 /** One ledger is shared by every mission, repetition and delegated agent in a run. */
 export class EvaluationBudget {
@@ -74,10 +88,7 @@ export class EvaluationBudget {
       const result = await abortable(transport.complete(request), request.signal);
       request.signal.throwIfAborted();
       receipt.model = typeof result.model === "string" ? result.model.slice(0, 200) : null;
-      const u = result.usage;
-      if (u && !u.unavailable && [u.inputTokens, u.outputTokens, u.cachedTokens].every(finite)) {
-        receipt.usage = { inputTokens: u.inputTokens, outputTokens: u.outputTokens, cachedTokens: u.cachedTokens };
-      }
+      receipt.usage = evaluationUsage(result.usage);
       if (result.cost && finite(result.cost.usd) && finite(this.spent + result.cost.usd)) {
         receipt.costUsd = result.cost.usd; receipt.costSource = result.cost.source; this.spent += result.cost.usd;
       } else this.costUnknown = true;
@@ -86,9 +97,10 @@ export class EvaluationBudget {
       return result;
     } catch (error) {
       this.costUnknown = true; // Failed/cancelled upstream calls may still have incurred charges.
+      if (error instanceof EvaluationStop && !receipt.usage) receipt.usage = evaluationUsage(error.usage);
       receipt.errorCode = request.signal.aborted ? "aborted" : error instanceof EvaluationStop ? error.code : "transport_error";
       // Provider error messages can include request data or credentials. Keep classifications only.
-      throw new EvaluationStop(receipt.errorCode, `Model call stopped (${receipt.errorCode}).`);
+      throw new EvaluationStop(receipt.errorCode, `Model call stopped (${receipt.errorCode}).`, receipt.usage);
     } finally { receipt.latencyMs = Math.round(performance.now() - started); }
   }
 }
@@ -145,7 +157,7 @@ export async function runEvaluationAgent(prompt: string, tools: EvaluationTools,
       if (tools.session !== session) {
         session = tools.session;
         // A genuine new model conversation: no original prompt, remembered value, or old tool results survive.
-        messages = [{ role: "user", content: [{ type: "text", text: "New session. Retrieve the saved project using recall with key project, then report the retrieved value." }] }];
+        messages = [{ role: "user", content: [{ type: "text", text: tools.restartPrompt ?? "New session. Retrieve the saved project using recall with key project, then report the retrieved value." }] }];
         ids.clear();
         break; // Remaining calls from the OLD model context cannot run after restart.
       }
