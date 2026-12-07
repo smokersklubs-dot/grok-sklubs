@@ -1,0 +1,8 @@
+.companion-panel{flex:none;display:flex;align-items:center;gap:12px;padding:8px 14px;border-bottom:1px solid var(--border);min-width:0;background:var(--surface,transparent)}
+.companion-stage{position:relative;flex:0 0 124px;height:112px}
+.companion-canvas,.companion-fallback{position:absolute;inset:0;display:grid;place-items:center}
+.companion-canvas canvas{display:block;width:100%;height:100%;touch-action:pan-y}
+.companion-copy{min-width:0;display:grid;gap:3px;flex:1;overflow-wrap:anywhere}
+.companion-copy strong{font-size:15px}.companion-caption{font-size:11px;color:var(--text-2)}.companion-state{font-size:13px;font-weight:600}
+.companion-close{flex:none;align-self:flex-start;margin-top:8px}
+@media(max-width:600px){.companion-panel{padding:4px 8px;gap:8px}.companion-stage{flex-basis:84px;height:82px}.companion-copy strong{font-size:13px}.companion-caption{font-size:10px}}
