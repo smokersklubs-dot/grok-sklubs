@@ -869,7 +869,7 @@ export function relayDownloads(dir = path.join(config.webDist, "download"), rele
 }
 
 /** Sklubot-1.2.0-win.exe, Sklubot-1.2.0-mac.dmg, Sklubot-1.2.0-linux.AppImage… (companion/package.json artifactName). */
-const DESKTOP_FILE = /^Sklubot-(\d+)\.(\d+)\.(\d+)-(win|mac|linux)\.(exe|zip|dmg|AppImage|deb)$/;
+const DESKTOP_FILE = /^Sklubot-(\d+)\.(\d+)\.(\d+)-(win|mac|linux)\.(exe|zip|dmg|AppImage|deb|rpm)$/;
 const OS_OF = { win: "windows", mac: "mac", linux: "linux" } as const;
 /** The standard native app attached to a GitHub release. */
 const ANDROID_FILE = /^sklubot-android-(\d+)\.(\d+)\.(\d+)\.apk$/;
@@ -898,7 +898,7 @@ export function appDownloads(dir = path.join(config.webDist, "download"), releas
     const kind = m[5] as DesktopDownload["kind"];
     const key = `${m[4]}.${kind}`;
     const cur = best.get(key);
-    if (!cur || rank > cur.rank) best.set(key, { name: e.name, url: e.url, os: OS_OF[m[4] as keyof typeof OS_OF], kind, size: e.size, version: `${m[1]}.${m[2]}.${m[3]}`, rank });
+    if (!cur || rank > cur.rank) best.set(key, { name: e.name, url: e.url, os: OS_OF[m[4] as keyof typeof OS_OF], kind, size: e.size, version: `${m[1]}.${m[2]}.${m[3]}`, ...links(e), rank });
   }
   const desktop = [...best.values()].map(({ rank: _rank, ...f }) => f).sort((a, b) => a.name.localeCompare(b.name));
   let android: AppDownloads["android"] = null;
@@ -908,7 +908,7 @@ export function appDownloads(dir = path.join(config.webDist, "download"), releas
     const m = ANDROID_FILE.exec(e.name);
     if (!m) continue;
     const rank = Number(m[1]) * 1e8 + Number(m[2]) * 1e4 + Number(m[3]);
-    if (rank > apkRank) { apkRank = rank; android = { url: e.url, size: e.size, version: `${m[1]}.${m[2]}.${m[3]}`, name: e.name }; }
+    if (rank > apkRank) { apkRank = rank; android = { url: e.url, size: e.size, version: `${m[1]}.${m[2]}.${m[3]}`, name: e.name, ...links(e) }; }
   }
   return { android, desktop, releasesUrl: RELEASES_URL };
 }
@@ -920,7 +920,30 @@ export function appDownloads(dir = path.join(config.webDist, "download"), releas
  * name, size and browser_download_url. Refreshed in the background at most every 15 minutes; a failure keeps the
  * last list. RELEASE_DOWNLOADS=0 turns it off.
  */
-export interface ReleasedFile { name: string; url: string; size: number }
+export interface ReleasedFile { name: string; url: string; size: number; sha256Url?: string; notesUrl?: string }
+const links = (e: ReleasedFile) => ({ ...(e.sha256Url ? { sha256Url: e.sha256Url } : {}), ...(e.notesUrl ? { notesUrl: e.notesUrl } : {}) });
+type GitHubRelease = { tag_name?: string; html_url?: string; draft?: boolean; prerelease?: boolean; assets?: { name?: string; size?: number; browser_download_url?: string }[] };
+
+/**
+ * The files of GitHub's "List releases" answer the download page may offer: published releases only (never a draft
+ * or a prerelease), tags desktop-v… / android-v… / app-v…, files named like the builds, on github.com. Each file
+ * carries its release's SHA256SUMS.txt and release notes page when they exist. appDownloads() then keeps the
+ * highest version of each kind, so a new desktop-vX.Y.Z release is picked up with no code change.
+ */
+export function releaseFilesOf(list: unknown): ReleasedFile[] {
+  const files: ReleasedFile[] = [];
+  const gh = (u: unknown) => { const s = String(u ?? ""); return s.startsWith("https://github.com/") ? s : ""; };
+  for (const r of (Array.isArray(list) ? list : []) as GitHubRelease[]) {
+    if (!r || r.draft !== false || r.prerelease !== false || !RELEASE_TAG.test(String(r.tag_name ?? ""))) continue;
+    const sums = gh((r.assets ?? []).find((a) => a.name === "SHA256SUMS.txt")?.browser_download_url);
+    const notes = gh(r.html_url);
+    for (const a of r.assets ?? []) {
+      const url = gh(a.browser_download_url);
+      if (a.name && url && (DESKTOP_FILE.test(a.name) || ANDROID_FILE.test(a.name))) files.push({ name: a.name, url, size: Number(a.size) || 0, ...(sums ? { sha256Url: sums } : {}), ...(notes ? { notesUrl: notes } : {}) });
+    }
+  }
+  return files;
+}
 const RELEASES_API = "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/releases?per_page=20";
 let releasedFiles: ReleasedFile[] = [];
 let releasedAt = 0;
@@ -932,16 +955,7 @@ export function releasedDesktopFiles(): ReleasedFile[] {
       try {
         const res = await fetch(RELEASES_API, { headers: { accept: "application/vnd.github+json", "user-agent": "sklubot-server" }, signal: AbortSignal.timeout(10_000) });
         if (!res.ok) return;
-        const list = (await res.json()) as { tag_name?: string; draft?: boolean; prerelease?: boolean; assets?: { name?: string; size?: number; browser_download_url?: string }[] }[];
-        const files: ReleasedFile[] = [];
-        for (const r of Array.isArray(list) ? list : []) {
-          if (r.draft || r.prerelease || !RELEASE_TAG.test(String(r.tag_name ?? ""))) continue;
-          for (const a of r.assets ?? []) {
-            const url = String(a.browser_download_url ?? "");
-            if (a.name && (DESKTOP_FILE.test(a.name) || ANDROID_FILE.test(a.name)) && url.startsWith("https://github.com/")) files.push({ name: a.name, url, size: Number(a.size) || 0 });
-          }
-        }
-        releasedFiles = files;
+        releasedFiles = releaseFilesOf(await res.json());
       } catch { /* offline or rate-limited: keep the last list */ } finally { releasing = null; }
     })();
   }

@@ -41,3 +41,22 @@ export function sampleDownloads(empty: boolean): AppDownloads {
     releasesUrl,
   };
 }
+
+/**
+ * The download page's sample (dev gallery, section=download): a release shaped like the real ones (names, kinds and
+ * sizes of desktop-v1.1.1 and app-v1.2.0), with checksums and notes; none with empty=1.
+ */
+export function releaseDownloads(empty: boolean): AppDownloads {
+  const releasesUrl = "https://github.com/smokersklubs-dot/grok-sklubs/releases";
+  if (empty) return { android: null, desktop: [], releasesUrl };
+  const tag = (t: string) => ({ sha256Url: `${releasesUrl}/download/${t}/SHA256SUMS.txt`, notesUrl: `${releasesUrl}/tag/${t}` });
+  const desk = (os: "windows" | "mac" | "linux", kind: "exe" | "zip" | "dmg" | "AppImage" | "deb", size: number) => {
+    const name = `Sklubot-1.1.1-${os === "windows" ? "win" : os}.${kind}`;
+    return { name, url: `${releasesUrl}/download/desktop-v1.1.1/${name}`, os, kind, size, version: "1.1.1", ...tag("desktop-v1.1.1") };
+  };
+  return {
+    android: { name: "sklubot-android-1.2.0.apk", url: `${releasesUrl}/download/app-v1.2.0/sklubot-android-1.2.0.apk`, size: 75_606_816, version: "1.2.0", ...tag("app-v1.2.0") },
+    desktop: [desk("linux", "AppImage", 126_411_887), desk("linux", "deb", 101_256_048), desk("mac", "dmg", 223_376_862), desk("mac", "zip", 216_845_068), desk("windows", "exe", 121_905_599), desk("windows", "zip", 153_909_870)],
+    releasesUrl,
+  };
+}

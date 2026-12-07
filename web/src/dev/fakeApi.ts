@@ -4,7 +4,7 @@
  * a sample error when the gallery's "fail" switch is on. Development only.
  */
 import { channelsRoutinesGet, channelsRoutinesPost } from "./channelsRoutinesFixtures";
-import { landingData, sampleDownloads } from "./landingFixtures";
+import { landingData, releaseDownloads, sampleDownloads } from "./landingFixtures";
 import { announcementsAdmin, announcementsState, conversationGrantFixtures, memoryHistoryFixture, sentinelOverview, todayReport, type FixtureOptions } from "./fixtures";
 import { promptViewFixture, semanticFixture, summaryFixture } from "./GalleryMemory";
 import { githubPreviewFixture, libraryFixture, pageLinksFixture, scanReportFixture, versionsFixture } from "./skillsFixtures"; import { benchFixture, catalogFixture, skillHealthFixture, versionsListFixture } from "./skillHealthFixtures";
@@ -130,6 +130,7 @@ export function installFakeApi(get: () => FakeApiState): void {
     if (path === "/announcements") return json(200, announcementsState(s, s.empty));
     if (path === "/announcements-admin") return json(200, announcementsAdmin(s, s.empty));
     if (path === "/public/landing") return json(200, landingData(s.empty));
+    if (path === "/downloads" && new URLSearchParams(location.search).get("section") === "download") return json(200, releaseDownloads(s.empty));
     if (path === "/downloads") return json(200, sampleDownloads(s.empty));
     if (path === "/models") return json(200, { models: [] });
     // « Autoriser pour cette conversation »: the owner's active grants (Settings → Permissions).
