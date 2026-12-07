@@ -5,7 +5,7 @@ import { useStore } from "../store";
 import { Icon } from "./Icon";
 
 /** Server threadmeta.ts ThreadItem. */
-interface ThreadItem { thread: number; title: string; about: string; replies: number; lastAt: number; archived: boolean }
+interface ThreadItem { thread: number; title: string; about: string; replies: number; lastAt: number; archived: boolean; unread?: boolean }
 /** Server threadmeta.ts ThreadHit (OBT-085): a thread found by its name or by what was said in it. */
 interface ThreadHit extends ThreadItem { where: "title" | "about" | "message"; snippet: string }
 
@@ -52,6 +52,7 @@ export function ThreadTools({ botId, seq, onGone }: { botId: string; seq: number
       <div className="thread-tools-row">
         <button type="button" className="btn btn-small btn-ghost" disabled={busy} onClick={() => void archive(seq, true)}><Icon name="folder" size={13} /> {t("threadx.archive")}</button>
         <button type="button" className="btn btn-small btn-ghost" disabled={busy} onClick={() => void remove()}><Icon name="trash" size={13} /> {t("threadx.delete")}</button>
+        <button type="button" className="btn btn-small btn-ghost" disabled={busy} onClick={() => void api("POST", `${base}/${seq}/unread`).then(onGone, (e) => setError(errText(e)))}><Icon name="ring" size={13} /> {t("threadx.markUnread")}</button>
       </div>
       {error && <p className="notice-error small" role="alert">{error}</p>}
       <input className="input input-small" type="search" value={find} maxLength={80} placeholder={t("threadx.search")} aria-label={t("threadx.search")} onChange={(e) => setFind(e.target.value)} />
@@ -79,7 +80,7 @@ export function ThreadTools({ botId, seq, onGone }: { botId: string; seq: number
         {(list ?? []).map((x) => (
           <li key={x.thread} className={x.thread === seq ? "is-current" : undefined}>
             <button type="button" className="thread-tools-open" onClick={() => open(x.thread)} aria-current={x.thread === seq ? "true" : undefined}>
-              <span className="truncate">{x.title || x.about || t("threadx.untitled")}</span>
+              <span className="truncate">{x.unread && <span className="thread-dot" role="img" aria-label={t("threadx.unread")} title={t("threadx.unread")} />}{x.title || x.about || t("threadx.untitled")}</span>
               <span className="muted small">{t("threadx.replies", { n: x.replies })}</span>
             </button>
             {archived && <button type="button" className="btn btn-small btn-ghost" disabled={busy} onClick={() => void archive(x.thread, false)}>{t("threadx.unarchive")}</button>}

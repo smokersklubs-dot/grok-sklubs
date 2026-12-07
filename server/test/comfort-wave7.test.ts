@@ -518,3 +518,29 @@ test("OBT-085: threads are found by their name or by what was said in them, arch
   assert.equal((await find("rien de tel")).length, 0);
   assert.equal((await call("GET", `/bots/${b.id}/threads?q=zebulon`, undefined, other)).status, 404);
 });
+
+test("OBT-087: a thread with a reply not opened yet is unread on its own (no count); opening it, archiving it or « non lu » change it", async () => {
+  const b = await fresh("Fils non lus");
+  const bot = () => bots.byId(b.id)!;
+  const pause = () => new Promise((r) => setTimeout(r, 5));
+  const p = rows.append(bot(), { kind: "message", role: "assistant", text: "Sujet du fil" } as never);
+  rows.append(bot(), { kind: "message", role: "user", text: "ma question" } as never, p.seq);
+  const list = async () => ((await call("GET", `/bots/${b.id}/threads`)).json.threads as { thread: number; unread: boolean }[]).find((x) => x.thread === p.seq)!;
+  // The owner's own words do not make a thread unread; the bot's reply does, without touching the bot's count.
+  assert.equal(bot().threadUnread, false);
+  await pause();
+  rows.append(bot(), { kind: "message", role: "assistant", text: "ma réponse" } as never, p.seq);
+  assert.equal(bot().threadUnread, true);
+  assert.equal(bot().unread, 0);
+  assert.equal((await list()).unread, true);
+  // Opening it reads it.
+  await pause();
+  assert.deepEqual((await call("POST", `/bots/${b.id}/threads/${p.seq}/read`)).json, { ok: true, threadUnread: false });
+  assert.equal((await list()).unread, false);
+  // « Marquer comme non lu » brings the dot back; archiving puts it away.
+  assert.equal((await call("POST", `/bots/${b.id}/threads/${p.seq}/unread`)).json.threadUnread, true);
+  await call("PATCH", `/bots/${b.id}/threads/${p.seq}`, { archived: true });
+  assert.equal(bot().threadUnread, false);
+  // Not a thread: 404.
+  assert.equal((await call("POST", `/bots/${b.id}/threads/999999/read`)).status, 404);
+});

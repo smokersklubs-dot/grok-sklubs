@@ -1262,7 +1262,7 @@ export class StreamingRow {
     if (!this.row) return "";
     const said = this.buffer.trim();
     rows.rewrite(this.turn.bot, this.row.generation, this.row.seq, { kind: "message", role: "assistant", text: said, sources: sources?.length ? sources.slice(0, 12) : undefined });
-    bots.bumpUnread(this.turn.bot.id);
+    if (!this.turn.thread) bots.bumpUnread(this.turn.bot.id); // OBT-087: the count is the main chat's; a thread shows a dot (threadseen.ts)
     this.row = null;
     this.buffer = "";
     this.kept = "";

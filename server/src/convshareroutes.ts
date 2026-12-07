@@ -4,7 +4,7 @@ import { emit } from "./bus.js";
 import { ConvError, listConversations } from "./convs.js";
 import { archiveConversation, createShare, deleteConversation, eraseHistory, listShares, revokeShare, sharedConversation, sharedPage } from "./convshare.js";
 import { holdAndOffer, screen as screenSecrets } from "./pastedsecrets.js";
-import { archiveThread, deleteThread, listThreads, renameThread, undeleteThread, searchThreads } from "./threadmeta.js";
+import { archiveThread, deleteThread, listThreads, markThread, renameThread, undeleteThread, searchThreads } from "./threadmeta.js";
 import { fail } from "./routeinput.js";
 import { tr } from "./i18n.js";
 import { pickLocale } from "./lang/index.js";
@@ -42,6 +42,13 @@ export function registerConvShareRoutes(api: Hono<E>, ownBot: (c: Context<E>) =>
   api.delete("/bots/:id/threads/:seq", (c) => {
     const bot = ownBot(c), seq = Number(c.req.param("seq"));
     return c.json({ ok: true, undoUntil: guard(c, () => deleteThread(bot, seq, runningThreads(bot.id).includes(seq))) });
+  });
+  /** OBT-087: a thread is marked read (opening it does) or unread. The bot's own count is not touched. */
+  for (const what of ["read", "unread"] as const) api.post(`/bots/:id/threads/:seq/${what}`, (c) => {
+    const bot = ownBot(c);
+    guard(c, () => markThread(bot, Number(c.req.param("seq")), what === "read"));
+    bots.announce(bot);
+    return c.json({ ok: true, threadUnread: !!bots.byId(bot.id)?.threadUnread });
   });
   api.post("/bots/:id/threads/:seq/undelete", (c) => {
     const bot = ownBot(c);

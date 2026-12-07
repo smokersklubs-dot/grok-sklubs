@@ -527,6 +527,7 @@ Rows: `notice.action = { kind: "continue", status: "pending" \| "done" }`; `even
 | GET | `/bots/:id/threads?q=` | – | `{ threads: [ThreadItem & { where: "title" \| "about" \| "message", snippet }] }` — threads found by their name, the message they hang on or what was said in them (open and archived, never deleted; accents and case ignored; every word in the same place; 20 at most, name matches first; `q` needs 2+ characters) |
 | PATCH | `/bots/:id/threads/:seq` | `{ title?, archived? }` | `{ ok, threads }` — renames or archives a thread; writing in an archived thread reopens it |
 | DELETE | `/bots/:id/threads/:seq` | – | `{ ok, undoUntil }` — deletes a thread's replies after 8 s; `POST /bots/:id/threads/:seq/undelete` before then puts it back (409 after) |
+| POST | `/bots/:id/threads/:seq/read` · `/unread` | – | `{ ok, threadUnread }` — marks one thread read (opening it does) or unread; a bot's `unread` counts its main chat only, `threadUnread` says a thread holds a reply not opened yet (OBT-087) |
 | POST | `/bots/:id/erase-history` | `{ confirm, files? }` | `{ erased: { messages, conversations, files }, generation }` — erases every conversation of the bot (and its files with `files: true`); `confirm` is the bot's name; cannot be undone |
 | GET | `/x-search` | – | `{ provider: "x" \| "xai" \| null }` |
 

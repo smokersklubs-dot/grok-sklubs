@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks"; import { oneLine } from ".
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { q } from "./db.js"; import { isAssumed } from "./policyassume.js"; import { pagesBase } from "./pagesorigin.js";
 import { pauses } from "./pauses.js"; import { UNNAMED_BOT_AUTONOMY } from "./botdefaults.js";
-import { emit } from "./bus.js";
+import { emit } from "./bus.js"; import { unreadThreads } from "./threadseen.js";
 import { tr } from "./i18n.js";
 import type { ChatMessage } from "./llm/types.js";
 import {
@@ -81,7 +81,7 @@ function toBot(r: any): BotRecord {
   return {
     id: r.id, userId: r.user_id, kind: r.kind, name: r.name, label: r.label, description: r.description,
     instructions: r.instructions, shape: r.shape, color: r.color, mode: r.mode, primary: !!r.is_primary,
-    effort: r.effort, model: r.model, autonomy: r.autonomy, voice, generation: r.generation, unread: r.unread,
+    effort: r.effort, model: r.model, autonomy: r.autonomy, voice, generation: r.generation, unread: r.unread, threadUnread: unreadThreads(r.id, r.generation).length > 0,
     character: cleanCharacter(JSON.parse(r.character || "{}")),
     roomRule: r.room_rule === "everyone" || r.room_rule === "mentions" || r.room_rule === "auto" || r.room_rule === "roundtable" ? r.room_rule : "lead",
     disabledTools: JSON.parse(r.disabled_tools || "[]"), telegram: r.telegram_username ?? null,
