@@ -61,7 +61,7 @@ export function createCompanionRenderer(host,{read,onFrame,onFailure}){
    if(!read().look.follow)return;const rect=host.getBoundingClientRect();if(!rect.width||!rect.height)return;
    engine.setGaze((event.clientX-rect.left)/rect.width*2-1,-((event.clientY-rect.top)/rect.height*2-1));invalidate();
   });
-  listen(renderer.domElement,'pointerleave',()=>{engine.setGaze(0,0);invalidate();});
+  listen(renderer.domElement,'pointerleave',()=>{engine.clearGaze();invalidate();});
   listen(renderer.domElement,'pointerdown',()=>{const input=read();if(!input.reducedMotion&&!input.profile?.reducedMotion){engine.impulse(.5);invalidate();}});
   function draw(now){
    if(disposed)return;
@@ -81,9 +81,9 @@ export function createCompanionRenderer(host,{read,onFrame,onFailure}){
     dirty=false;lastDraw=now;
     const dt=last?Math.min(.05,(now-last)/1000):1/60;last=now;
     engine.setState(live.rendererState);engine.setAudio(live.level);engine.setPersonality(p.personality);
-    if(!look.follow)engine.setGaze(0,0);
+    if(!look.follow)engine.clearGaze();
     const still=!custom&&look.still&&live.state==='idle';
-    const f=engine.step(dt,{reducedMotion:reduced,energy:still?0:p.energy,stiffness:p.stiffness,damping:p.damping,blinkEnabled:look.blink});
+    const f=engine.step(dt,{reducedMotion:reduced,energy:still?0:p.energy,stiffness:p.stiffness,damping:p.damping,blinkEnabled:look.blink,ambientEnabled:look.follow&&!still});
     const wave=still?0:f.wave;
     const shapeKey=[shape,p.lobes,p.softness,p.width,p.height,p.depth].join('|');
     if(wave!==0||lastWave!==0||shapeKey!==lastShape){
@@ -107,6 +107,7 @@ export function createCompanionRenderer(host,{read,onFrame,onFailure}){
      }
     }
     renderer.render(scene,camera);host.dataset.companionState=live.state;host.dataset.voiceSignal=live.signal;host.dataset.profileShape=shape;host.dataset.profileMaterial=p.material;host.dataset.profileAccessory=kind;
+    host.dataset.motionAudio=f.audio.toFixed(3);host.dataset.motionGazeX=f.gaze[0].toFixed(3);host.dataset.motionScaleY=root.scale.y.toFixed(3);
     if(statusChanged){previousStatus=status;onFrame(live);}
    }catch{fail();}
   }
