@@ -50,7 +50,14 @@ let outbound: Fetch = guardedFetch;
 export const _setFreeLlmFetch = (fn: Fetch | null) => { outbound = fn ?? guardedFetch; };
 const directFetch: Fetch = (url, init) => outbound(url, { ...init, redirect: "error" });
 
+/**
+ * On where the server says so: FREELLMAPI_ENABLED=1, set in the production image (Dockerfile.production), as the bundled
+ * runtime made it before. Off elsewhere (development, tests), so an account never finds a free model it did not ask for.
+ */
+export const freeLlmEnabled = () => process.env.FREELLMAPI_ENABLED === "1";
+
 export function freeLlmProviderFor(userId: string): (LlmProvider & { readsImages(model: string): boolean }) | null {
+  if (!freeLlmEnabled()) return null;
   return {
     id: NATIVE_FREE_LLM_ID,
     label: "FreeLLMAPI",
@@ -79,6 +86,7 @@ export function freeLlmProviderFor(userId: string): (LlmProvider & { readsImages
 }
 
 const FR = {
+  "FreeLLMAPI is unavailable. Try again shortly.": "FreeLLMAPI est momentanément indisponible. Réessaie dans un instant.",
   "Choose a provider and enter an API key.": "Choisis un fournisseur et saisis une clé API.",
   "This provider refused the key.": "Le fournisseur a refusé la clé.",
   "The provider could not verify the key. Try again shortly.": "Le fournisseur n’a pas pu vérifier la clé. Réessaie dans un instant.",
@@ -90,7 +98,7 @@ export function registerFreeLlmRoutes(api: Hono<any>, verify = guardedFetch) {
   function status(userId: string) {
     const connected = new Set(savedFor(userId).map((row) => row.provider));
     return {
-      available: true, freeRef: freeLlmRef("kilo-auto/free"), dailyLimit: DAILY_FREE_CALLS,
+      available: freeLlmEnabled(), freeRef: freeLlmRef("kilo-auto/free"), dailyLimit: DAILY_FREE_CALLS,
       providers: Object.entries(FREE_LLM_PROVIDERS).map(([id, route]) => ({ id, name: route.name, link: route.link, ref: freeLlmRef(route.model), connected: connected.has(id as FreeLlmProviderId) })),
     };
   }
@@ -102,6 +110,7 @@ export function registerFreeLlmRoutes(api: Hono<any>, verify = guardedFetch) {
     const data = await c.req.json().catch(() => null);
     const key = typeof data?.key === "string" ? data.key.trim() : "";
     if (!isFreeLlmProviderId(id) || !/^[\x21-\x7e]{8,512}$/.test(key)) return error("Choose a provider and enter an API key.", 400);
+    if (!freeLlmEnabled()) return error("FreeLLMAPI is unavailable. Try again shortly.", 503);
     if (checks.over(user.id)) return error("Too many tries. Wait a little and try again.", 429);
     try {
       const headers: Record<string, string> = id === "google" ? { "x-goog-api-key": key } : { authorization: `Bearer ${key}` };

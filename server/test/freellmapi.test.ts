@@ -10,6 +10,7 @@ process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "sklubot-freellmapi-test-"));
 process.env.SESSION_SECRET = "freellmapi-test-secret-freellmapi-test-secret";
 process.env.NO_SCHEDULER = "1";
 process.env.COMPUTER = "browser";
+process.env.FREELLMAPI_ENABLED = "1";
 
 const { registerFreeLlmRoutes, freeLlmRef, freeLlmProviderFor, _setFreeLlmFetch } = await import("../src/freellmapi.js");
 const { q } = await import("../src/db.js");
