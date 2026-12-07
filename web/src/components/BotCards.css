@@ -1,0 +1,25 @@
+/* « Tenu par tes bots » (BotCards.tsx). Palette H: black and white, electric blue for the figures' accents, mint for a
+   rising trend; no orange, no violet (docs/DESIGN.md). */
+.bcards { margin: 16px 0; --bc-blue: #1d5bff; --bc-mint: #0f9d6b; }
+:root[data-theme="dark"] .bcards { --bc-blue: #6f97ff; --bc-mint: #2ee6a6; }
+.bcards-title { display: flex; align-items: center; gap: 6px; font-size: 1rem; margin: 0 0 8px; }
+.bcards-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 10px; }
+.bcards.is-compact { width: 100%; align-self: stretch; margin: 4px 0 12px; }
+.bcards.is-compact .bcards-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); }
+.bcard { min-width: 0; display: grid; gap: 4px; align-content: start; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
+.bcard-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+.bcard-title { margin: 0; font-size: 0.82rem; font-weight: 600; color: var(--text-2); overflow-wrap: anywhere; }
+.bcard-value { margin: 0; font-size: 1.45rem; font-weight: 700; line-height: 1.2; color: var(--text); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.bcards.is-compact .bcard-value { font-size: 1.2rem; }
+.bcard-trend { margin: 0; display: inline-flex; align-items: center; gap: 4px; font-size: 0.8rem; font-weight: 600; color: var(--text-2); }
+.bcard-trend-mark { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--surface-2); color: var(--text); }
+.bcard-trend.is-up .bcard-trend-mark { background: var(--bc-mint); color: #ffffff; }
+:root[data-theme="dark"] .bcard-trend.is-up .bcard-trend-mark { color: #04140d; }
+.bcard-trend.is-down .bcard-trend-mark { background: var(--text); color: var(--surface); }
+.bcard-trend.is-flat .bcard-trend-mark svg { transform: rotate(180deg); }
+.bcard-spark svg { display: block; max-width: 100%; height: auto; }
+.bcard-line { fill: none; stroke: var(--bc-blue); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.bcard-bar { fill: var(--bc-blue); }
+.bcard-note { margin: 0; font-size: 0.8rem; color: var(--text-2); overflow-wrap: anywhere; }
+.bcard-foot { margin: 2px 0 0; display: flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--text-3); min-width: 0; }
+.bcard-foot span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

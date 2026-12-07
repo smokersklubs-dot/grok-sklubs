@@ -8284,6 +8284,14 @@ export const en = {
   "studio.multi.coverDownload": "Download the cover",
   "studio.multi.coverKeep": "Save the cover image",
   "studio.multi.coverSaving": "Saving…",
+  "bcards.title": "Kept by your bots",
+  "bcards.remove": "Remove the card {title}",
+  "bcards.removed": "« {title} » removed from the dashboard.",
+  "bcards.by": "{bot} · {when}",
+  "bcards.trend.up": "Rising",
+  "bcards.trend.down": "Falling",
+  "bcards.trend.flat": "Stable",
+  "bcards.spark": "Small chart of {n} {n|value|values}, from {first} to {last}.",
 } as const;
 
 export type Dict = Record<keyof typeof en, string>;

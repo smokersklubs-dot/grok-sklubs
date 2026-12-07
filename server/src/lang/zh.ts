@@ -2912,4 +2912,5 @@ export const zh: Record<string, string> = {
   "Piper is not available on this server.": "这台服务器上无法使用 Piper。",
   "Invalid voice or line.": "声音或台词无效。",
   "The voice could not be generated.": "无法生成声音。",
+  "That dashboard card does not exist.": "这张仪表板卡片不存在。",
 };

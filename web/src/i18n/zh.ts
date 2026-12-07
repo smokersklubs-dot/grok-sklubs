@@ -8094,6 +8094,14 @@ export const zh: PartialDict = {
   "studio.multi.coverDownload": "下载封面",
   "studio.multi.coverKeep": "保存封面图片",
   "studio.multi.coverSaving": "正在保存…",
+  "bcards.title": "由你的机器人维护",
+  "bcards.remove": "移除卡片 {title}",
+  "bcards.removed": "已从仪表板移除「{title}」。",
+  "bcards.by": "{bot} · {when}",
+  "bcards.trend.up": "上升",
+  "bcards.trend.down": "下降",
+  "bcards.trend.flat": "持平",
+  "bcards.spark": "含 {n} 个数值的小图表，从 {first} 到 {last}。",
 };
 
 /** The component-local tables (web/src/i18n/sides.ts). */

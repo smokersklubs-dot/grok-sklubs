@@ -8286,4 +8286,12 @@ export const fr: Dict = {
   "studio.multi.coverDownload": "Télécharger la couverture",
   "studio.multi.coverKeep": "Ranger l’image de couverture",
   "studio.multi.coverSaving": "Rangement…",
+  "bcards.title": "Tenu par tes bots",
+  "bcards.remove": "Retirer la carte {title}",
+  "bcards.removed": "« {title} » retirée du tableau de bord.",
+  "bcards.by": "{bot} · {when}",
+  "bcards.trend.up": "En hausse",
+  "bcards.trend.down": "En baisse",
+  "bcards.trend.flat": "Stable",
+  "bcards.spark": "Petit graphique de {n} {n|valeur|valeurs}, de {first} à {last}.",
 };

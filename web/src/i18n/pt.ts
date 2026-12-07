@@ -8143,6 +8143,14 @@ export const pt: PartialDict = {
   "studio.multi.coverDownload": "Baixar a capa",
   "studio.multi.coverKeep": "Salvar a imagem de capa",
   "studio.multi.coverSaving": "Salvando…",
+  "bcards.title": "Mantido pelos seus bots",
+  "bcards.remove": "Remover o cartão {title}",
+  "bcards.removed": "« {title} » removido do painel.",
+  "bcards.by": "{bot} · {when}",
+  "bcards.trend.up": "Em alta",
+  "bcards.trend.down": "Em queda",
+  "bcards.trend.flat": "Estável",
+  "bcards.spark": "Pequeno gráfico de {n} {n|valor|valores}, de {first} a {last}.",
 };
 
 /** The component-local tables (web/src/i18n/sides.ts). */

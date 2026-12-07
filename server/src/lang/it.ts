@@ -2912,4 +2912,5 @@ export const it: Record<string, string> = {
   "Piper is not available on this server.": "Piper non è disponibile su questo server.",
   "Invalid voice or line.": "Voce o battuta non valida.",
   "The voice could not be generated.": "Non è stato possibile generare la voce.",
+  "That dashboard card does not exist.": "Questa scheda della dashboard non esiste.",
 };
