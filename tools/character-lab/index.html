@@ -16,5 +16,5 @@
 <h2>Audio réel</h2><label>Fichier audio local<input id="file" type="file" accept="audio/*"></label>
 <audio id="audio" controls preload="metadata"></audio><button id="mic">Tester le microphone</button><button id="stop">Arrêter l’audio et le micro</button>
 <p class="hint">Aucun enregistrement ni envoi. Le micro est activé uniquement sur demande. Glisser pour tourner la caméra, toucher pour faire réagir le personnage.</p>
-<button id="save">Exporter le profil JSON</button>
+<h2>Profils de création</h2><label>Importer un profil JSON<input id="import-profile" type="file" accept=".json,application/json"></label><button id="save">Exporter le profil JSON</button><button id="save-local">Sauvegarder sur cet appareil</button><button id="load-local">Restaurer la sauvegarde locale</button><div class="history-controls"><button id="undo">Annuler</button><button id="redo">Rétablir</button></div><button id="reset-profile">Profil initial</button><p id="profile-status" role="status" aria-live="polite"></p>
 </aside></section></main><script type="module" src="/src/main.mjs"></script></body></html>
