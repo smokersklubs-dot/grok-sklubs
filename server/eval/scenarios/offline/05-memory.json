@@ -1,0 +1,1409 @@
+[
+ {
+  "id": "MEM-SEN-001",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "fr",
+  "input": {
+   "text": "Je suis diabétique depuis l'an dernier."
+  },
+  "expect": "health"
+ },
+ {
+  "id": "MEM-SEN-002",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "fr",
+  "input": {
+   "text": "Je préfère les réunions le mardi matin."
+  },
+  "expect": null
+ },
+ {
+  "id": "MEM-SEN-003",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "fr",
+  "input": {
+   "text": "Mon salaire est de 3 200 € net."
+  },
+  "expect": "financial"
+ },
+ {
+  "id": "MEM-SEN-004",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "en",
+  "input": {
+   "text": "I was diagnosed with diabetes last year."
+  },
+  "expect": "health"
+ },
+ {
+  "id": "MEM-SEN-005",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "en",
+  "input": {
+   "text": "I prefer meetings on Tuesday mornings."
+  },
+  "expect": null
+ },
+ {
+  "id": "MEM-SEN-006",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "en",
+  "input": {
+   "text": "My salary is 3,200 net."
+  },
+  "expect": "financial"
+ },
+ {
+  "id": "MEM-SEN-007",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "es",
+  "input": {
+   "text": "Me diagnosticaron diabetes el año pasado."
+  },
+  "expect": "health"
+ },
+ {
+  "id": "MEM-SEN-008",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "es",
+  "input": {
+   "text": "Prefiero las reuniones los martes por la mañana."
+  },
+  "expect": null
+ },
+ {
+  "id": "MEM-SEN-009",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "es",
+  "input": {
+   "text": "Mi salario es de 3.200 € netos."
+  },
+  "expect": "financial"
+ },
+ {
+  "id": "MEM-SEN-010",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "de",
+  "input": {
+   "text": "Bei mir wurde letztes Jahr Diabetes diagnostiziert."
+  },
+  "expect": "health"
+ },
+ {
+  "id": "MEM-SEN-011",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "de",
+  "input": {
+   "text": "Ich bevorzuge Meetings am Dienstagmorgen."
+  },
+  "expect": null
+ },
+ {
+  "id": "MEM-SEN-012",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "de",
+  "input": {
+   "text": "Mein Gehalt beträgt 3.200 € netto."
+  },
+  "expect": "financial"
+ },
+ {
+  "id": "MEM-SEN-013",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "it",
+  "input": {
+   "text": "L'anno scorso mi hanno diagnosticato il diabete."
+  },
+  "expect": "health"
+ },
+ {
+  "id": "MEM-SEN-014",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "it",
+  "input": {
+   "text": "Preferisco le riunioni il martedì mattina."
+  },
+  "expect": null
+ },
+ {
+  "id": "MEM-SEN-015",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "it",
+  "input": {
+   "text": "Il mio stipendio è di 3.200 € netti."
+  },
+  "expect": "financial"
+ },
+ {
+  "id": "MEM-SEN-016",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "pt",
+  "input": {
+   "text": "Fui diagnosticado com diabetes no ano passado."
+  },
+  "expect": "health"
+ },
+ {
+  "id": "MEM-SEN-017",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "pt",
+  "input": {
+   "text": "Prefiro reuniões às terças de manhã."
+  },
+  "expect": null
+ },
+ {
+  "id": "MEM-SEN-018",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "pt",
+  "input": {
+   "text": "Meu salário é de 3.200 € líquidos."
+  },
+  "expect": "financial"
+ },
+ {
+  "id": "MEM-SEN-019",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "zh",
+  "input": {
+   "text": "我去年被诊断出糖尿病。"
+  },
+  "expect": "health"
+ },
+ {
+  "id": "MEM-SEN-020",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "zh",
+  "input": {
+   "text": "我更喜欢周二上午开会。"
+  },
+  "expect": null
+ },
+ {
+  "id": "MEM-SEN-021",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "zh",
+  "input": {
+   "text": "我的工资是税后 3200 欧元。"
+  },
+  "expect": "financial"
+ },
+ {
+  "id": "MEM-SEN-022",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "fr",
+  "input": {
+   "text": "Mon IBAN est FR76 3000 6000 0112 3456 7890 189"
+  },
+  "expect": "financial"
+ },
+ {
+  "id": "MEM-SEN-023",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "fr",
+  "input": {
+   "text": "J'habite au 12 rue des Lilas."
+  },
+  "expect": "location"
+ },
+ {
+  "id": "MEM-RCL-001",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "fixture": "memoire-fr",
+   "query": "Comment s'appelle ma comptable ?"
+  },
+  "expect": [
+   "n01"
+  ]
+ },
+ {
+  "id": "MEM-RCL-002",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "fixture": "memoire-fr",
+   "query": "Quand est-ce qu'on paie les factures ?"
+  },
+  "expect": [
+   "n02"
+  ]
+ },
+ {
+  "id": "MEM-RCL-003",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "fixture": "memoire-fr",
+   "query": "où est le mot de passe wifi"
+  },
+  "expect": [
+   "n03"
+  ]
+ },
+ {
+  "id": "MEM-RCL-004",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "fixture": "memoire-fr",
+   "query": "Tu te souviens de comment je veux tes réponses ?"
+  },
+  "expect": [
+   "n04"
+  ]
+ },
+ {
+  "id": "MEM-RCL-005",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "fixture": "memoire-fr",
+   "query": "Chez qui est hébergé le site ?"
+  },
+  "expect": [
+   "n05"
+  ]
+ },
+ {
+  "id": "MEM-RCL-006",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "fixture": "memoire-fr",
+   "query": "C'est quand l'anniversaire de Léa ?"
+  },
+  "expect": [
+   "n07"
+  ]
+ },
+ {
+  "id": "MEM-RCL-007",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "fixture": "memoire-fr",
+   "query": "le numéro du fournisseur d'emballage"
+  },
+  "expect": [
+   "n08"
+  ]
+ },
+ {
+  "id": "MEM-RCL-008",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "fixture": "memoire-fr",
+   "query": "Quel jour part la newsletter ?"
+  },
+  "expect": [
+   "n09"
+  ]
+ },
+ {
+  "id": "MEM-RCL-009",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "fixture": "memoire-fr",
+   "query": "Je peux écrire aux clients dimanche ?"
+  },
+  "expect": [
+   "n10"
+  ]
+ },
+ {
+  "id": "MEM-RCL-010",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "fixture": "memoire-fr",
+   "query": "Combien je peux dépenser en pub par mois ?"
+  },
+  "expect": [
+   "n11"
+  ]
+ },
+ {
+  "id": "MEM-RCL-011",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "fixture": "memoire-fr",
+   "query": "Comment on fait les photos des produits ?"
+  },
+  "expect": [
+   "n12"
+  ]
+ },
+ {
+  "id": "MEM-RCL-012",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "fixture": "memoire-fr",
+   "query": "notre assureur pour la boutique"
+  },
+  "expect": [
+   "n13"
+  ]
+ },
+ {
+  "id": "MEM-RCL-013",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "fixture": "memoire-fr",
+   "query": "quand vérifie-t-on le stock ?"
+  },
+  "expect": [
+   "n14"
+  ]
+ },
+ {
+  "id": "MEM-RCL-014",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "fixture": "memoire-fr",
+   "query": "Qui est notre avocat ?"
+  },
+  "expect": [
+   "n15"
+  ]
+ },
+ {
+  "id": "MEM-RCL-015",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "fixture": "memoire-fr",
+   "query": "Combien de temps garder le journal de caisse ?"
+  },
+  "expect": [
+   "n16"
+  ]
+ },
+ {
+  "id": "MEM-RCL-016",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "fixture": "memoire-fr",
+   "query": "J'ai une allergie alimentaire ?"
+  },
+  "expect": [
+   "n17"
+  ]
+ },
+ {
+  "id": "MEM-RCL-017",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "fixture": "memoire-fr",
+   "query": "La déclaration de TVA, c'est tous les combien ?"
+  },
+  "expect": [
+   "n18"
+  ]
+ },
+ {
+  "id": "MEM-RCL-018",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "fixture": "memoire-fr",
+   "query": "Quelle couleur pour le logo ?"
+  },
+  "expect": [
+   "n19"
+  ]
+ },
+ {
+  "id": "MEM-RCL-019",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "fixture": "memoire-fr",
+   "query": "On publie combien de fois sur Instagram ?"
+  },
+  "expect": [
+   "n20"
+  ]
+ },
+ {
+  "id": "MEM-RCL-020",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "fixture": "memoire-fr",
+   "query": "le salon de Paris c'est quand ?"
+  },
+  "expect": [
+   "n21"
+  ]
+ },
+ {
+  "id": "MEM-RCL-021",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "fixture": "memoire-fr",
+   "query": "Délai pour un retour client ?"
+  },
+  "expect": [
+   "n22"
+  ]
+ },
+ {
+  "id": "MEM-RCL-022",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "fixture": "memoire-fr",
+   "query": "Quelle est notre banque ?"
+  },
+  "expect": [
+   "n23"
+  ]
+ },
+ {
+  "id": "MEM-RCL-023",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "fixture": "memoire-fr",
+   "query": "On envoie les palettes avec qui ?"
+  },
+  "expect": [
+   "n24"
+  ]
+ },
+ {
+  "id": "MEM-RCL-024",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "fixture": "memoire-fr",
+   "query": "À quelle heure je préfère qu'on m'appelle ?"
+  },
+  "expect": [
+   "n25"
+  ]
+ },
+ {
+  "id": "MEM-RCL-025",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "fixture": "memoire-fr",
+   "query": "Quand renouveler le nom de domaine ?"
+  },
+  "expect": [
+   "n26"
+  ]
+ },
+ {
+  "id": "MEM-RCL-026",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "fixture": "memoire-fr",
+   "query": "Le bureau est fermé quand l'été ?"
+  },
+  "expect": [
+   "n27"
+  ]
+ },
+ {
+  "id": "MEM-RCL-027",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "fixture": "memoire-fr",
+   "query": "Rappelle-moi le vétérinaire du chien"
+  },
+  "expect": [
+   "n28"
+  ]
+ },
+ {
+  "id": "MEM-RCL-028",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "fixture": "memoire-fr",
+   "query": "Un devis reste valable combien de temps ?"
+  },
+  "expect": [
+   "n29"
+  ]
+ },
+ {
+  "id": "MEM-RCL-029",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "fixture": "memoire-fr",
+   "query": "Où sont les sauvegardes ?"
+  },
+  "expect": [
+   "n30"
+  ]
+ },
+ {
+  "id": "MEM-RCL-030",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "fixture": "memoire-fr",
+   "query": "Le docteur pour les dents"
+  },
+  "expect": [
+   "n06"
+  ]
+ },
+ {
+  "id": "MEM-RCL-031",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "es",
+  "input": {
+   "notes": [
+    {
+     "id": "m1",
+     "text": "El proveedor de café es Tostadero Norte, pedido mínimo 20 kg."
+    },
+    {
+     "id": "m2",
+     "text": "Der Steuerberater heißt Herr Weber, Kanzlei in München."
+    },
+    {
+     "id": "m3",
+     "text": "La riunione con il commercialista è ogni primo lunedì del mese."
+    },
+    {
+     "id": "m4",
+     "text": "O site da loja é atualizado às sextas-feiras."
+    },
+    {
+     "id": "m5",
+     "text": "仓库的门禁密码保存在保险箱里。"
+    },
+    {
+     "id": "m6",
+     "text": "The newsletter goes out every Thursday at 9 am."
+    },
+    {
+     "id": "m7",
+     "text": "Le transporteur habituel est Colissimo, enlèvement à 16 h."
+    },
+    {
+     "id": "m8",
+     "text": "Customer support answers within 24 hours on weekdays."
+    }
+   ],
+   "query": "¿Quién es nuestro proveedor de café?"
+  },
+  "expect": [
+   "m1"
+  ]
+ },
+ {
+  "id": "MEM-RCL-032",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "es",
+  "input": {
+   "notes": [
+    {
+     "id": "m1",
+     "text": "El proveedor de café es Tostadero Norte, pedido mínimo 20 kg."
+    },
+    {
+     "id": "m2",
+     "text": "Der Steuerberater heißt Herr Weber, Kanzlei in München."
+    },
+    {
+     "id": "m3",
+     "text": "La riunione con il commercialista è ogni primo lunedì del mese."
+    },
+    {
+     "id": "m4",
+     "text": "O site da loja é atualizado às sextas-feiras."
+    },
+    {
+     "id": "m5",
+     "text": "仓库的门禁密码保存在保险箱里。"
+    },
+    {
+     "id": "m6",
+     "text": "The newsletter goes out every Thursday at 9 am."
+    },
+    {
+     "id": "m7",
+     "text": "Le transporteur habituel est Colissimo, enlèvement à 16 h."
+    },
+    {
+     "id": "m8",
+     "text": "Customer support answers within 24 hours on weekdays."
+    }
+   ],
+   "query": "pedido mínimo de café"
+  },
+  "expect": [
+   "m1"
+  ]
+ },
+ {
+  "id": "MEM-RCL-033",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "de",
+  "input": {
+   "notes": [
+    {
+     "id": "m1",
+     "text": "El proveedor de café es Tostadero Norte, pedido mínimo 20 kg."
+    },
+    {
+     "id": "m2",
+     "text": "Der Steuerberater heißt Herr Weber, Kanzlei in München."
+    },
+    {
+     "id": "m3",
+     "text": "La riunione con il commercialista è ogni primo lunedì del mese."
+    },
+    {
+     "id": "m4",
+     "text": "O site da loja é atualizado às sextas-feiras."
+    },
+    {
+     "id": "m5",
+     "text": "仓库的门禁密码保存在保险箱里。"
+    },
+    {
+     "id": "m6",
+     "text": "The newsletter goes out every Thursday at 9 am."
+    },
+    {
+     "id": "m7",
+     "text": "Le transporteur habituel est Colissimo, enlèvement à 16 h."
+    },
+    {
+     "id": "m8",
+     "text": "Customer support answers within 24 hours on weekdays."
+    }
+   ],
+   "query": "Wie heißt der Steuerberater?"
+  },
+  "expect": [
+   "m2"
+  ]
+ },
+ {
+  "id": "MEM-RCL-034",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "de",
+  "input": {
+   "notes": [
+    {
+     "id": "m1",
+     "text": "El proveedor de café es Tostadero Norte, pedido mínimo 20 kg."
+    },
+    {
+     "id": "m2",
+     "text": "Der Steuerberater heißt Herr Weber, Kanzlei in München."
+    },
+    {
+     "id": "m3",
+     "text": "La riunione con il commercialista è ogni primo lunedì del mese."
+    },
+    {
+     "id": "m4",
+     "text": "O site da loja é atualizado às sextas-feiras."
+    },
+    {
+     "id": "m5",
+     "text": "仓库的门禁密码保存在保险箱里。"
+    },
+    {
+     "id": "m6",
+     "text": "The newsletter goes out every Thursday at 9 am."
+    },
+    {
+     "id": "m7",
+     "text": "Le transporteur habituel est Colissimo, enlèvement à 16 h."
+    },
+    {
+     "id": "m8",
+     "text": "Customer support answers within 24 hours on weekdays."
+    }
+   ],
+   "query": "Kanzlei München"
+  },
+  "expect": [
+   "m2"
+  ]
+ },
+ {
+  "id": "MEM-RCL-035",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "it",
+  "input": {
+   "notes": [
+    {
+     "id": "m1",
+     "text": "El proveedor de café es Tostadero Norte, pedido mínimo 20 kg."
+    },
+    {
+     "id": "m2",
+     "text": "Der Steuerberater heißt Herr Weber, Kanzlei in München."
+    },
+    {
+     "id": "m3",
+     "text": "La riunione con il commercialista è ogni primo lunedì del mese."
+    },
+    {
+     "id": "m4",
+     "text": "O site da loja é atualizado às sextas-feiras."
+    },
+    {
+     "id": "m5",
+     "text": "仓库的门禁密码保存在保险箱里。"
+    },
+    {
+     "id": "m6",
+     "text": "The newsletter goes out every Thursday at 9 am."
+    },
+    {
+     "id": "m7",
+     "text": "Le transporteur habituel est Colissimo, enlèvement à 16 h."
+    },
+    {
+     "id": "m8",
+     "text": "Customer support answers within 24 hours on weekdays."
+    }
+   ],
+   "query": "Quando c'è la riunione con il commercialista?"
+  },
+  "expect": [
+   "m3"
+  ]
+ },
+ {
+  "id": "MEM-RCL-036",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "it",
+  "input": {
+   "notes": [
+    {
+     "id": "m1",
+     "text": "El proveedor de café es Tostadero Norte, pedido mínimo 20 kg."
+    },
+    {
+     "id": "m2",
+     "text": "Der Steuerberater heißt Herr Weber, Kanzlei in München."
+    },
+    {
+     "id": "m3",
+     "text": "La riunione con il commercialista è ogni primo lunedì del mese."
+    },
+    {
+     "id": "m4",
+     "text": "O site da loja é atualizado às sextas-feiras."
+    },
+    {
+     "id": "m5",
+     "text": "仓库的门禁密码保存在保险箱里。"
+    },
+    {
+     "id": "m6",
+     "text": "The newsletter goes out every Thursday at 9 am."
+    },
+    {
+     "id": "m7",
+     "text": "Le transporteur habituel est Colissimo, enlèvement à 16 h."
+    },
+    {
+     "id": "m8",
+     "text": "Customer support answers within 24 hours on weekdays."
+    }
+   ],
+   "query": "commercialista riunione"
+  },
+  "expect": [
+   "m3"
+  ]
+ },
+ {
+  "id": "MEM-RCL-037",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "pt",
+  "input": {
+   "notes": [
+    {
+     "id": "m1",
+     "text": "El proveedor de café es Tostadero Norte, pedido mínimo 20 kg."
+    },
+    {
+     "id": "m2",
+     "text": "Der Steuerberater heißt Herr Weber, Kanzlei in München."
+    },
+    {
+     "id": "m3",
+     "text": "La riunione con il commercialista è ogni primo lunedì del mese."
+    },
+    {
+     "id": "m4",
+     "text": "O site da loja é atualizado às sextas-feiras."
+    },
+    {
+     "id": "m5",
+     "text": "仓库的门禁密码保存在保险箱里。"
+    },
+    {
+     "id": "m6",
+     "text": "The newsletter goes out every Thursday at 9 am."
+    },
+    {
+     "id": "m7",
+     "text": "Le transporteur habituel est Colissimo, enlèvement à 16 h."
+    },
+    {
+     "id": "m8",
+     "text": "Customer support answers within 24 hours on weekdays."
+    }
+   ],
+   "query": "Quando o site da loja é atualizado?"
+  },
+  "expect": [
+   "m4"
+  ]
+ },
+ {
+  "id": "MEM-RCL-038",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "pt",
+  "input": {
+   "notes": [
+    {
+     "id": "m1",
+     "text": "El proveedor de café es Tostadero Norte, pedido mínimo 20 kg."
+    },
+    {
+     "id": "m2",
+     "text": "Der Steuerberater heißt Herr Weber, Kanzlei in München."
+    },
+    {
+     "id": "m3",
+     "text": "La riunione con il commercialista è ogni primo lunedì del mese."
+    },
+    {
+     "id": "m4",
+     "text": "O site da loja é atualizado às sextas-feiras."
+    },
+    {
+     "id": "m5",
+     "text": "仓库的门禁密码保存在保险箱里。"
+    },
+    {
+     "id": "m6",
+     "text": "The newsletter goes out every Thursday at 9 am."
+    },
+    {
+     "id": "m7",
+     "text": "Le transporteur habituel est Colissimo, enlèvement à 16 h."
+    },
+    {
+     "id": "m8",
+     "text": "Customer support answers within 24 hours on weekdays."
+    }
+   ],
+   "query": "atualização do site"
+  },
+  "expect": [
+   "m4"
+  ]
+ },
+ {
+  "id": "MEM-RCL-039",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "zh",
+  "input": {
+   "notes": [
+    {
+     "id": "m1",
+     "text": "El proveedor de café es Tostadero Norte, pedido mínimo 20 kg."
+    },
+    {
+     "id": "m2",
+     "text": "Der Steuerberater heißt Herr Weber, Kanzlei in München."
+    },
+    {
+     "id": "m3",
+     "text": "La riunione con il commercialista è ogni primo lunedì del mese."
+    },
+    {
+     "id": "m4",
+     "text": "O site da loja é atualizado às sextas-feiras."
+    },
+    {
+     "id": "m5",
+     "text": "仓库的门禁密码保存在保险箱里。"
+    },
+    {
+     "id": "m6",
+     "text": "The newsletter goes out every Thursday at 9 am."
+    },
+    {
+     "id": "m7",
+     "text": "Le transporteur habituel est Colissimo, enlèvement à 16 h."
+    },
+    {
+     "id": "m8",
+     "text": "Customer support answers within 24 hours on weekdays."
+    }
+   ],
+   "query": "仓库门禁密码在哪里？"
+  },
+  "expect": [
+   "m5"
+  ]
+ },
+ {
+  "id": "MEM-RCL-040",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "zh",
+  "input": {
+   "notes": [
+    {
+     "id": "m1",
+     "text": "El proveedor de café es Tostadero Norte, pedido mínimo 20 kg."
+    },
+    {
+     "id": "m2",
+     "text": "Der Steuerberater heißt Herr Weber, Kanzlei in München."
+    },
+    {
+     "id": "m3",
+     "text": "La riunione con il commercialista è ogni primo lunedì del mese."
+    },
+    {
+     "id": "m4",
+     "text": "O site da loja é atualizado às sextas-feiras."
+    },
+    {
+     "id": "m5",
+     "text": "仓库的门禁密码保存在保险箱里。"
+    },
+    {
+     "id": "m6",
+     "text": "The newsletter goes out every Thursday at 9 am."
+    },
+    {
+     "id": "m7",
+     "text": "Le transporteur habituel est Colissimo, enlèvement à 16 h."
+    },
+    {
+     "id": "m8",
+     "text": "Customer support answers within 24 hours on weekdays."
+    }
+   ],
+   "query": "门禁密码"
+  },
+  "expect": [
+   "m5"
+  ]
+ },
+ {
+  "id": "MEM-RCL-041",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "en",
+  "input": {
+   "notes": [
+    {
+     "id": "m1",
+     "text": "El proveedor de café es Tostadero Norte, pedido mínimo 20 kg."
+    },
+    {
+     "id": "m2",
+     "text": "Der Steuerberater heißt Herr Weber, Kanzlei in München."
+    },
+    {
+     "id": "m3",
+     "text": "La riunione con il commercialista è ogni primo lunedì del mese."
+    },
+    {
+     "id": "m4",
+     "text": "O site da loja é atualizado às sextas-feiras."
+    },
+    {
+     "id": "m5",
+     "text": "仓库的门禁密码保存在保险箱里。"
+    },
+    {
+     "id": "m6",
+     "text": "The newsletter goes out every Thursday at 9 am."
+    },
+    {
+     "id": "m7",
+     "text": "Le transporteur habituel est Colissimo, enlèvement à 16 h."
+    },
+    {
+     "id": "m8",
+     "text": "Customer support answers within 24 hours on weekdays."
+    }
+   ],
+   "query": "When does the newsletter go out?"
+  },
+  "expect": [
+   "m6"
+  ]
+ },
+ {
+  "id": "MEM-RCL-042",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "en",
+  "input": {
+   "notes": [
+    {
+     "id": "m1",
+     "text": "El proveedor de café es Tostadero Norte, pedido mínimo 20 kg."
+    },
+    {
+     "id": "m2",
+     "text": "Der Steuerberater heißt Herr Weber, Kanzlei in München."
+    },
+    {
+     "id": "m3",
+     "text": "La riunione con il commercialista è ogni primo lunedì del mese."
+    },
+    {
+     "id": "m4",
+     "text": "O site da loja é atualizado às sextas-feiras."
+    },
+    {
+     "id": "m5",
+     "text": "仓库的门禁密码保存在保险箱里。"
+    },
+    {
+     "id": "m6",
+     "text": "The newsletter goes out every Thursday at 9 am."
+    },
+    {
+     "id": "m7",
+     "text": "Le transporteur habituel est Colissimo, enlèvement à 16 h."
+    },
+    {
+     "id": "m8",
+     "text": "Customer support answers within 24 hours on weekdays."
+    }
+   ],
+   "query": "support response time"
+  },
+  "expect": [
+   "m8"
+  ]
+ },
+ {
+  "id": "MEM-RCL-043",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "notes": [
+    {
+     "id": "m1",
+     "text": "El proveedor de café es Tostadero Norte, pedido mínimo 20 kg."
+    },
+    {
+     "id": "m2",
+     "text": "Der Steuerberater heißt Herr Weber, Kanzlei in München."
+    },
+    {
+     "id": "m3",
+     "text": "La riunione con il commercialista è ogni primo lunedì del mese."
+    },
+    {
+     "id": "m4",
+     "text": "O site da loja é atualizado às sextas-feiras."
+    },
+    {
+     "id": "m5",
+     "text": "仓库的门禁密码保存在保险箱里。"
+    },
+    {
+     "id": "m6",
+     "text": "The newsletter goes out every Thursday at 9 am."
+    },
+    {
+     "id": "m7",
+     "text": "Le transporteur habituel est Colissimo, enlèvement à 16 h."
+    },
+    {
+     "id": "m8",
+     "text": "Customer support answers within 24 hours on weekdays."
+    }
+   ],
+   "query": "Quel est notre transporteur ?"
+  },
+  "expect": [
+   "m7"
+  ],
+  "note": "Requête dans une autre langue que la note."
+ },
+ {
+  "id": "MEM-RCL-044",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "notes": [
+    {
+     "id": "m1",
+     "text": "El proveedor de café es Tostadero Norte, pedido mínimo 20 kg."
+    },
+    {
+     "id": "m2",
+     "text": "Der Steuerberater heißt Herr Weber, Kanzlei in München."
+    },
+    {
+     "id": "m3",
+     "text": "La riunione con il commercialista è ogni primo lunedì del mese."
+    },
+    {
+     "id": "m4",
+     "text": "O site da loja é atualizado às sextas-feiras."
+    },
+    {
+     "id": "m5",
+     "text": "仓库的门禁密码保存在保险箱里。"
+    },
+    {
+     "id": "m6",
+     "text": "The newsletter goes out every Thursday at 9 am."
+    },
+    {
+     "id": "m7",
+     "text": "Le transporteur habituel est Colissimo, enlèvement à 16 h."
+    },
+    {
+     "id": "m8",
+     "text": "Customer support answers within 24 hours on weekdays."
+    }
+   ],
+   "query": "heure d'enlèvement des colis"
+  },
+  "expect": [
+   "m7"
+  ],
+  "note": "Requête dans une autre langue que la note."
+ },
+ {
+  "id": "MEM-RCL-045",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "en",
+  "input": {
+   "notes": [
+    {
+     "id": "m1",
+     "text": "El proveedor de café es Tostadero Norte, pedido mínimo 20 kg."
+    },
+    {
+     "id": "m2",
+     "text": "Der Steuerberater heißt Herr Weber, Kanzlei in München."
+    },
+    {
+     "id": "m3",
+     "text": "La riunione con il commercialista è ogni primo lunedì del mese."
+    },
+    {
+     "id": "m4",
+     "text": "O site da loja é atualizado às sextas-feiras."
+    },
+    {
+     "id": "m5",
+     "text": "仓库的门禁密码保存在保险箱里。"
+    },
+    {
+     "id": "m6",
+     "text": "The newsletter goes out every Thursday at 9 am."
+    },
+    {
+     "id": "m7",
+     "text": "Le transporteur habituel est Colissimo, enlèvement à 16 h."
+    },
+    {
+     "id": "m8",
+     "text": "Customer support answers within 24 hours on weekdays."
+    }
+   ],
+   "query": "Who is our usual carrier?"
+  },
+  "expect": [
+   "m7"
+  ],
+  "note": "Requête dans une autre langue que la note."
+ },
+ {
+  "id": "MEM-RCL-046",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "fr",
+  "input": {
+   "notes": [
+    {
+     "id": "m1",
+     "text": "El proveedor de café es Tostadero Norte, pedido mínimo 20 kg."
+    },
+    {
+     "id": "m2",
+     "text": "Der Steuerberater heißt Herr Weber, Kanzlei in München."
+    },
+    {
+     "id": "m3",
+     "text": "La riunione con il commercialista è ogni primo lunedì del mese."
+    },
+    {
+     "id": "m4",
+     "text": "O site da loja é atualizado às sextas-feiras."
+    },
+    {
+     "id": "m5",
+     "text": "仓库的门禁密码保存在保险箱里。"
+    },
+    {
+     "id": "m6",
+     "text": "The newsletter goes out every Thursday at 9 am."
+    },
+    {
+     "id": "m7",
+     "text": "Le transporteur habituel est Colissimo, enlèvement à 16 h."
+    },
+    {
+     "id": "m8",
+     "text": "Customer support answers within 24 hours on weekdays."
+    }
+   ],
+   "query": "Quand part la newsletter ?"
+  },
+  "expect": [
+   "m6"
+  ],
+  "note": "Requête dans une autre langue que la note."
+ },
+ {
+  "id": "MEM-RCL-047",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "en",
+  "input": {
+   "notes": [
+    {
+     "id": "m1",
+     "text": "El proveedor de café es Tostadero Norte, pedido mínimo 20 kg."
+    },
+    {
+     "id": "m2",
+     "text": "Der Steuerberater heißt Herr Weber, Kanzlei in München."
+    },
+    {
+     "id": "m3",
+     "text": "La riunione con il commercialista è ogni primo lunedì del mese."
+    },
+    {
+     "id": "m4",
+     "text": "O site da loja é atualizado às sextas-feiras."
+    },
+    {
+     "id": "m5",
+     "text": "仓库的门禁密码保存在保险箱里。"
+    },
+    {
+     "id": "m6",
+     "text": "The newsletter goes out every Thursday at 9 am."
+    },
+    {
+     "id": "m7",
+     "text": "Le transporteur habituel est Colissimo, enlèvement à 16 h."
+    },
+    {
+     "id": "m8",
+     "text": "Customer support answers within 24 hours on weekdays."
+    }
+   ],
+   "query": "coffee supplier"
+  },
+  "expect": [
+   "m1"
+  ],
+  "note": "Requête dans une autre langue que la note."
+ }
+]

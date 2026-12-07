@@ -25,7 +25,8 @@
     "desk:test": "npm run desk:test -w server --",
     "load": "node scripts/load/run.mjs",
     "promo:shots": "cd web && node ../scripts/promo/shots.mjs",
-    "promo:render": "cd web && node ../scripts/promo/render.mjs"
+    "promo:render": "cd web && node ../scripts/promo/render.mjs",
+    "eval": "npm run eval -w server --"
   },
   "engines": {
     "node": ">=22.13"
