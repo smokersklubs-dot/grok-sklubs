@@ -50,7 +50,7 @@ export async function analyseRush(botId: string, userId: string, media: string, 
 export const studioReframeTool: BuiltinTool = {
   spec: {
     name: "video_studio_reframe",
-    description: "Follow the subject of a video shot shown in another format (a 16:9 rush in a 9:16 film, 1:1, 4:5): the rush is analysed on the bot's Linux desktop and the frame glides (or cuts, for big jumps) to keep the person in view, like a calm camera operator. Saves one version. Use it when the user asks to reframe, follow the face, or keep the speaker in frame. The analysis estimates where people are from skin tones and movement (no face model): tell the user they can drag the frame in the Plan tab to correct it.",
+    description: "Keep the person in frame when a shot is shown in another format (e.g. 16:9 rush in 9:16); analysed on the Linux desktop. Use when asked to reframe or follow the face. Saves one version.",
     inputSchema: {
       type: "object",
       properties: {

@@ -37,7 +37,7 @@ const editTool: BuiltinTool = {
         mask: { type: "string", description: "Optional: path of a PNG mask the same size, transparent where the change goes (OpenAI only)" },
         references: { type: "array", items: { type: "string" }, description: `Optional: paths of reference pictures (at most ${XAI_EDIT_REFS_MAX} with xAI, ${OPENAI_EDIT_IMAGES_MAX - 1} with OpenAI)` },
         filename: { type: "string", description: "Short file name without extension" },
-        studio_project: { type: "string", description: "When the picture is for a video studio project, its artifact-video-… name (refused while its plan is not approved)" },
+        studio_project: { type: "string", description: "artifact-video-… name when it is for a studio project" },
       },
       required: ["prompt", "image"],
     },

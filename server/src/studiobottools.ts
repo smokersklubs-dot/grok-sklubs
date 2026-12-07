@@ -51,7 +51,7 @@ function whyInvalid(s: StudioStory): string {
 export const studioReadTool: BuiltinTool = {
   spec: {
     name: "video_studio_read",
-    description: "Read an open video studio project before changing it: format, length, frame rate, limits, shots, picture/sound layers and motion layers with their ids and times (seconds of the film). Pass item to get one item in full detail (a shot-N, clip or layer id). Then change it with video_studio_edit.",
+    description: "Read a studio project (shots, layers, ids, times). item gives one item in detail. Edit with video_studio_edit.",
     inputSchema: { type: "object", properties: { name: { type: "string", description: "The artifact-video-… project name." }, item: { type: "string" } }, required: ["name"] },
   },
   group: "pages", activity: "filming", label: "Lire le montage", parallel: true,
@@ -78,7 +78,7 @@ const opSchema = {
 export const studioEditTool: BuiltinTool = {
   spec: {
     name: "video_studio_edit",
-    description: "Change an open video studio project with fine-grained operations, all applied as ONE version that the owner sees live and can undo in one step. Read it first with video_studio_read and pass its version. Put every change the user asked for in one message into one call. Only the declared operations exist (no scripts). A wrong argument returns an error naming the operation; nothing is half-applied. If the version is stale, read again and retry once, then ask the user. Tell the user in one short sentence what changed, in plain words.",
+    description: "Edit a studio project with operations applied as ONE undoable version. Read it first and pass its version; group all requested changes in one call. On a stale version read again and retry once. Tell the user in one plain sentence what changed.",
     inputSchema: {
       type: "object",
       properties: {
@@ -109,7 +109,7 @@ export const studioEditTool: BuiltinTool = {
 export const studioCatalogTool: BuiltinTool = {
   spec: {
     name: "video_studio_catalog",
-    description: "The studio's own catalogue for video_studio_edit: motion-graphic presets by category (with their inputs and defaults), effects (looks, light), transitions, layer kinds, shapes, backgrounds, animatable properties and easings. Name presets and effects to the user in plain words, never by id.",
+    description: "Catalogue for video_studio_edit: presets, effects, transitions, layer kinds, properties, easings. Name them to the user in plain words, never by id.",
     inputSchema: { type: "object", properties: { category: { type: "string", enum: [...presetCategories], description: "Only the presets of this category." } } },
   },
   group: "pages", activity: "filming", label: "Catalogue du studio", parallel: true,
@@ -125,7 +125,7 @@ export const studioCatalogTool: BuiltinTool = {
 export const studioStillTool: BuiltinTool = {
   spec: {
     name: "video_studio_still",
-    description: "Look at one frame of a studio project (a JPEG drawn by the same code as the preview and the MP4) to check your own work visually.",
+    description: "One frame of a project as JPEG, to check your work.",
     inputSchema: { type: "object", properties: { name: { type: "string" }, time: { type: "number", minimum: 0, description: "Seconds of the film." }, version: { type: "integer" } }, required: ["name", "time"] },
   },
   group: "computer", activity: "filming", label: "Image du montage",
@@ -150,7 +150,7 @@ export const studioStillTool: BuiltinTool = {
 export const studioRenderStatusTool: BuiltinTool = {
   spec: {
     name: "video_studio_render_status",
-    description: "Follow an MP4 export started with video_studio_render: queued, rendering, ready (with the file) or failed (with the reason).",
+    description: "Status of an MP4 export: queued, rendering, ready or failed.",
     inputSchema: { type: "object", properties: { name: { type: "string" }, version: { type: "integer" } }, required: ["name"] },
   },
   group: "pages", activity: "filming", label: "Suivre l’export", parallel: true,

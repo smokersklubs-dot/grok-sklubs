@@ -9,20 +9,20 @@ import { pageVersions } from "./pagefiles.js";
 import { saveProject, storyFor } from "./videostudio.js";
 import { load } from "./studiobottools.js";
 import { clipLength } from "./studioclips.js";
-import { CUTAWAY_DEFAULT, CUTAWAY_MAX, CUTAWAY_MIN, MAX_CUTAWAYS, saidBetween, shotList } from "./studiocutaways.js";
+import { CUTAWAY_DEFAULT, MAX_CUTAWAYS, saidBetween, shotList } from "./studiocutaways.js";
 
 export const studioCutawaysTool: BuiltinTool = {
   spec: {
     name: "video_studio_cutaways",
-    description: `Propose stock cutaways for a talking video: moments where footage covers the picture while the voice goes on. Read the project's words first (video_studio_read). For each moment give its start (seconds of the film), a length (${CUTAWAY_MIN} to ${CUTAWAY_MAX} s, default ${CUTAWAY_DEFAULT}) and a VISUAL description to search with — what to show, not the spoken words (« my savings grew » → « coins stacking on a table »). Only moments that are actually said; never invent claims; never use stock footage as if the creator filmed it (no stock « my house » for « my house »). Respect the user's notes (« no people », « nature only »). The owner then picks the footage in the studio (Film tab, « Images d'illustration »): only the chosen clip is downloaded, with its credits. Saves one version.`,
+    description: "Propose stock cutaways over speech: per moment actually said, its start (s), length 1.5–5 s and a VISUAL search description (what to show, not the words; no stock as the creator's own). The owner picks footage in the studio.",
     inputSchema: {
       type: "object",
       properties: {
         name: { type: "string" },
-        version: { type: "integer", description: "The version returned by video_studio_read." },
+        version: { type: "integer" },
         shots: {
           type: "array", maxItems: MAX_CUTAWAYS,
-          items: { type: "object", properties: { at: { type: "number" }, seconds: { type: "number" }, visual: { type: "string", description: "What to show, 160 characters at most." } }, required: ["at", "visual"] },
+          items: { type: "object", properties: { at: { type: "number" }, seconds: { type: "number" }, visual: { type: "string" } }, required: ["at", "visual"] },
         },
       },
       required: ["name", "version", "shots"],

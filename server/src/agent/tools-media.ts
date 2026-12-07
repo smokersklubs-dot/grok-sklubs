@@ -42,7 +42,7 @@ const hostOf = (url: unknown) => { try { return new URL(String(url)).hostname.re
 /** Library paths as the bot writes them ("~/files/x", "/root/files/x" or "x") → path inside the library. */
 const libraryPath = (p: string) => p.trim().replace(/^(~|\/root)\/files\//, "").replace(/^\.\//, "");
 /** The studio project a generation is for: refused while its plan waits for the owner (studiopaidguard.ts). */
-export const STUDIO_PROJECT = str("When the picture or video is for a video studio project, its artifact-video-… name (refused while its plan is not approved)");
+export const STUDIO_PROJECT = str("artifact-video-… name when it is for a studio project");
 const ENGINE = { type: "string", enum: ["auto", "free_gpu", "paid"], description: "auto (default): the user's own GPU (Wan2GP) when they set it up — free —, else a paid service; free_gpu: only Wan2GP; paid: only a paid service" };
 
 // ── Higgsfield (the user's app) ──────────────────────────────────────────────
