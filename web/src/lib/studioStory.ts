@@ -20,6 +20,7 @@ import type { StudioCaptionStyle, StudioMix } from "../../../server/src/studiopr
 
 import type { RoughReview } from "../../../server/src/studioroughcut";
 import type { StudioPlan } from "../../../server/src/studioplan";
+import type { StudioCredit, StudioCutaway } from "../../../server/src/studiocutaways";
 
 export type Style = "editorial" | "draw" | "diagram" | "type" | "capture";
 export interface SpeechTake { speaker: string; text: string; voice: string; path: string }
@@ -60,6 +61,9 @@ export interface Story {
   effects?: StudioEffect[];
   /** The plan a draft was built from, with its storyboard review (server/src/studioplan.ts). */
   plan?: StudioPlan;
+  /** Stock cutaways and the credits of each stock file shown (server/src/studiocutaways.ts). */
+  cutaways?: StudioCutaway[];
+  credits?: StudioCredit[];
   title: string;
   scenes: Scene[];
   aspect: "wide" | "vertical" | "square";

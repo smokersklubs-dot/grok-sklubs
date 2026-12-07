@@ -2,7 +2,7 @@
  * Dev gallery: the video editor (StudioEditor) on a sample 9:16 film using every premium preset, with pictures drawn
  * here (no bot files, no server). `section=studio`, with `long=1` (long titles), `lang=en`, `theme=dark`,
  * `tab=shot|text|layers|graphics|film` (inspector tab), `motion=1` (animated templates and looks on the film), `plan=1` (a draft made from a plan, with storyboard cards), `follow=1` (a 16:9 interview rush whose frame follows the
- * speaker; the rush is served at /gallery-media/interview.mp4 by the test that opens it). Development only.
+ * speaker; the rush is served at /gallery-media/interview.mp4 by the test that opens it), `stock=1` (cutaways over speech, galleryStock.ts; `stockkey=1`: with a key). Development only.
  */
 import { wordsFromCaptions } from "../../../server/src/studiowords";
 import { useEffect, useState } from "react";
@@ -13,6 +13,7 @@ import { buildPreset } from "../../../server/src/studiomotionpresets";
 import { newEffect } from "../../../server/src/studioeffects";
 import { safeAreaOf } from "../../../server/src/studioplatforms";
 import { makePlan, storyFromPlan } from "../../../server/src/studioplan";
+import { stockFetch, stockFilm } from "./galleryStock";
 import { cropOf, trackPath, type StudioTrack, type StudioTrackMode } from "../../../server/src/studioreframe";
 
 type Paint = (c: CanvasRenderingContext2D, w: number, h: number) => void;
@@ -166,12 +167,14 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
   const [motion] = useState(() => new URLSearchParams(location.search).get("motion") === "1");
   const [planned] = useState(() => new URLSearchParams(location.search).get("plan") === "1");
   const [follow] = useState(() => new URLSearchParams(location.search).get("follow") === "1");
+  const [stock] = useState(() => { const q = new URLSearchParams(location.search); return q.get("stock") === "1" ? { key: q.get("stockkey") === "1" } : null; });
   useEffect(() => {
     ensureMedia();
     setMediaSource((_bot, file) => media[file] ?? "");
     const real = window.fetch;
     const plain = sampleFilm(o.lang === "en" ? "en" : "fr", o.long);
-    const film: Story = planned ? planFilm(o.lang === "en" ? "en" : "fr") : motion ? motionFilm(plain, o.lang === "en" ? "en" : "fr") : follow ? followFilm(plain) : plain;
+    const film: Story = planned ? planFilm(o.lang === "en" ? "en" : "fr") : motion ? motionFilm(plain, o.lang === "en" ? "en" : "fr") : follow ? followFilm(plain) : stock ? stockFilm(plain, o.lang !== "en") : plain;
+    if (stock) for (const [i, f] of ["coucher.jpg", "falaise.jpg", "ville.jpg", "coucher.jpg"].entries()) media[`uploads/stock-pexels-${i ? 2000 + i : 1001}.jpg`] = media["uploads/" + f];
     // The editor autosaves: the gallery answers like the server (a new version each time) and keeps what was sent,
     // so web/scripts/studio-phone.test.mjs can check the drafts.
     let version = 1;
@@ -181,6 +184,8 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
     window.fetch = (input, init) => {
       const url = String(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
       if (url.includes("/gallery-studio/studio.json")) return json(film);
+      const stockAnswer = stock && stockFetch(url, init, stock.key, [media["uploads/coucher.jpg"], media["uploads/falaise.jpg"], media["uploads/ville.jpg"]]);
+      if (stockAnswer) return json(stockAnswer);
       if (url.includes("/api/bots/gallery-bot/video-studio/plan") && init?.method === "POST" && film.plan) {
         // The storyboard actions, answered like the server (approve, review a card).
         const body = JSON.parse(String(init.body));
@@ -200,7 +205,7 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
     };
     setReady(true);
     return () => { window.fetch = real; setMediaSource(null); };
-  }, [o.lang, o.long, motion, planned, follow]);
+  }, [o.lang, o.long, motion, planned, follow, stock]);
   useEffect(() => {
     if (!ready || !tab) return;
     // Optional inspector tab from the address, for screenshots: wait for the editor, then open it.

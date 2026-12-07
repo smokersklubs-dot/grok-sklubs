@@ -13,7 +13,7 @@ export interface JobView {
   error?: string;
   code?: string;
 }
-const stages = new Set(["reading", "listening", "cutting", "cleaning"]);
+const stages = new Set(["reading", "listening", "cutting", "cleaning", "downloading"]);
 const errorCodes = new Set(["interrupted", "desktop", "stale", "removed"]);
 
 /** « environ 2 min » / « environ 40 s »: a rough time, never a promise. */
