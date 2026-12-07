@@ -119,8 +119,11 @@ export function keywordPick(text: string, list: BotRecord[]): BotRecord | null {
 }
 
 const TASK = /\b(peux[- ]tu|pourrais[- ]tu|tu peux|fais|fait|prepare|prepares|ecris|redige|envoie|cree|organise|calcule|analyse|planifie|trouve|verifie|corrige|resume|traduis|can you|could you|please|prepare|write|draft|send|create|make|build|organi[sz]e|calculate|analy[sz]e|plan|find|check|fix|summari[sz]e|translate)\b/;
+/** The same in Spanish, German, Italian, Portuguese (folded: no accents) and Chinese (I02, measured by server/eval). */
+const TASK_MORE = /\b(puedes|podrias|haz|prepara|escribe|redacta|envia|crea|organiza|calcula|analiza|planifica|busca|encuentra|revisa|corrige|resume|traduce|kannst du|konntest du|mach|bereite|schreib|schreibe|sende|schick|erstelle|organisiere|berechne|analysiere|finde|suche|prufe|korrigiere|fasse|ubersetze|puoi|potresti|fai|scrivi|redigi|invia|organizza|calcola|analizza|pianifica|trova|verifica|controlla|correggi|riassumi|traduci|pode|poderia|faca|prepare|escreva|redija|envie|crie|organize|calcule|analise|planeje|encontre|procure|verifique|corrija|resuma|traduza)\b/;
+const TASK_ZH = /你能|你可以|能不能|能否|可以帮|帮我|帮忙|麻烦你|请你|^请|^(写|准备|整理|发|创建|计算|分析|规划|找|检查|修复|总结|翻译|起草|给)/;
 /** Whether a message asks for work (for « Proposer avant de commencer » when no model said). */
-export const looksLikeTask = (text: string) => TASK.test(fold(text));
+export const looksLikeTask = (text: string) => { const f = fold(text); return TASK.test(f) || TASK_MORE.test(f) || TASK_ZH.test(f.trim()); };
 
 // ── The decision model ──────────────────────────────────────────────────────
 export const ROUTE_TIMEOUT_MS = 1500;

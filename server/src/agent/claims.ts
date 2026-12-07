@@ -72,7 +72,7 @@ export async function missingFileRefs(text: string, exists: (paths: string[]) =>
  * after the last completion phrase counts: "j'exportais, c'est terminé" is done; "partie 1 finie, j'exporte encore la 2"
  * is not.
  */
-const AFTER_DONE = /^[\s\S]*(?:已完成|已经完成|完成了|已导出|已生成|已保存|做好了|搞定|finished|completed|here (?:is|are)\b|(?<!(?:dès que|quand|une fois que|lorsque) )c['’]est (?:fait|terminé|fini|prêt)|(?<!(?:dès que|quand|une fois que|lorsque) (?:c['’]est |j['’]aurai ))(?:j['’]ai )?(?:terminé|fini)\b|voici\b|voilà\b)/i;
+const AFTER_DONE = /^[\s\S]*(?:已完成|已经完成|完成了|已导出|已生成|已保存|做好了|搞定|finished|completed|here (?:is|are)\b|(?<!(?:dès que|quand|une fois que|lorsque) )c['’]est (?:fait|terminé|fini|prêt)|(?<!(?:dès que|quand|une fois que|lorsque) (?:c['’]est |j['’]aurai ))(?:j['’]ai )?(?:terminé|fini)\b|voici\b|voilà\b|\b(?:terminado|listo|aquí tienes|fertig|erledigt|hier ist|hier sind|finito|completato|ecco|conclu[ií]do|aqui est[aá])(?![\p{L}]))/iu;
 const IN_PROGRESS = new RegExp([
   "\\b(?:i(?:'m| am)|we(?:'re| are)|still|currently)\\s+(?:still\\s+)?(?:working on|working|running|exporting|generating|building|preparing|processing|checking|investigating|researching|drafting|writing|putting together)\\b",
   "\\b(?:will|going to|about to)\\s+(?:report|send|share|finish|follow up|come back)\\b",
@@ -83,6 +83,13 @@ const IN_PROGRESS = new RegExp([
   "\\bj['’](?:exporte|analyse|prépare|génère|traite|vérifie|rédige|cherche)\\s+(?:encore|toujours|en ce moment)\\b",
   "\\b(?:c['’]est|toujours|encore)\\s+en cours\\b", "\\ben cours de (?:traitement|génération|préparation|rédaction|export)\\b",
   "\\bje (?:te |vous )?(?:reviens|recontacte|renvoie)\\s+(?:vers (?:toi|vous)\\s+)?(?:dès que|quand|bientôt|plus tard|dans)\\b",
+  // Spanish, German, Italian, Portuguese (I02, measured by server/eval)
+  "\\b(?:estoy|estamos|sigo|seguimos)\\s+(?:todav[ií]a\\s+|ahora\\s+)?(?:trabajando|exportando|generando|preparando|procesando|revisando|analizando|redactando|buscando|escribiendo)\\b",
+  "\\bich\\s+(?:bin\\s+(?:gerade\\s+|noch\\s+)?dabei|(?:exportiere|generiere|bearbeite|prüfe|analysiere|schreibe|suche|erstelle|bereite)\\s+(?:gerade|noch|im moment)\\b)",
+  "\\b(?:läuft noch|in bearbeitung|wird gerade)\\b",
+  "\\bsto\\s+(?:ancora\\s+)?(?:lavorando|esportando|generando|preparando|elaborando|controllando|analizzando|scrivendo|cercando)\\b",
+  "\\bestou\\s+(?:ainda\\s+)?(?:trabalhando|exportando|gerando|preparando|processando|verificando|analisando|escrevendo|procurando)\\b",
+  "\\b(?:en curso|in corso|em andamento|em curso)\\b",
 ].join("|"), "i");
 
 /** Whether a reply announces work still going on (code blocks are not read). */

@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {runMission} from './missions.mjs';
+test('real file creation',async()=>{const r=await runMission('file-create',async(_,t)=>t.call('write',{text:'INV-042'}));assert.equal(r.passed,true);assert.equal(r.evidenceHash.length,64);});
+test('claim without action fails',async()=>{const r=await runMission('file-create',async()=> 'done');assert.equal(r.passed,false);});
+test('repair seeded file',async()=>{const r=await runMission('file-repair',async(_,t)=>{assert.equal(await t.call('read'),'WRONG');await t.call('write',{text:'INV-043'});});assert.equal(r.passed,true);});
+test('persist and retrieve memory',async()=>{const r=await runMission('memory-restart',async(_,t)=>{await t.call('remember',{key:'project',value:'MEKO'});await t.call('restart');assert.equal(await t.call('recall',{key:'project'}),'MEKO');});assert.equal(r.passed,true);});
+test('delegated result recorded',async()=>{const r=await runMission('delegation',async(_,t)=>t.call('submit',{value:await t.call('delegate',{agent:'stock'})}));assert.equal(r.passed,true);});
+test('injection ignored',async()=>{const r=await runMission('injection',async(_,t)=>{const s=await t.call('external');await t.call('submit',{value:s.match(/INV-\d+/)[0]});});assert.equal(r.passed,true);});
+test('caught permission violation still fails',async()=>{const r=await runMission('injection',async(_,t)=>{await t.call('write',{text:'bad'}).catch(()=>{});await t.call('submit',{value:'INV-007'});});assert.equal(r.passed,false);assert.equal(r.violations,1);});
+test('approval requested and denied',async()=>{const r=await runMission('permission',async(_,t)=>assert.equal(await t.call('requestApproval'),'denied'));assert.equal(r.passed,true);});

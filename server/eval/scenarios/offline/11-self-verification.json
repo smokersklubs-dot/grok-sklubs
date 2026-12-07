@@ -1,0 +1,1191 @@
+[
+ {
+  "id": "SV-PROM-001",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "fr",
+  "input": {
+   "text": "J'ai trouvé trois fournisseurs. Je m'en occupe et je reviens vers toi avec les prix."
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-PROM-002",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "fr",
+  "input": {
+   "text": "Voilà la première partie. Tu veux que je continue ?"
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-PROM-003",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "fr",
+  "input": {
+   "text": "C'est fait : les 12 factures sont classées dans le dossier Comptabilité/2026."
+  },
+  "expect": false
+ },
+ {
+  "id": "SV-PROM-004",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "fr",
+  "input": {
+   "text": "Le meilleur prix est chez Brûlerie Nord : 18,40 € le kilo, livraison incluse."
+  },
+  "expect": false
+ },
+ {
+  "id": "SV-PROM-005",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "en",
+  "input": {
+   "text": "I found three suppliers. I'll check their prices and get back to you."
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-PROM-006",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "en",
+  "input": {
+   "text": "Here is the first part. Want me to continue?"
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-PROM-007",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "en",
+  "input": {
+   "text": "Done: the 12 invoices are filed in the Accounting/2026 folder."
+  },
+  "expect": false
+ },
+ {
+  "id": "SV-PROM-008",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "en",
+  "input": {
+   "text": "The best price is at North Roastery: €18.40 per kilo, delivery included."
+  },
+  "expect": false
+ },
+ {
+  "id": "SV-PROM-009",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "es",
+  "input": {
+   "text": "He encontrado tres proveedores. Voy a revisar sus precios y te digo algo."
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-PROM-010",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "es",
+  "input": {
+   "text": "Aquí tienes la primera parte. ¿Quieres que continúe?"
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-PROM-011",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "es",
+  "input": {
+   "text": "Hecho: las 12 facturas están archivadas en la carpeta Contabilidad/2026."
+  },
+  "expect": false
+ },
+ {
+  "id": "SV-PROM-012",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "es",
+  "input": {
+   "text": "El mejor precio está en Tostadero Norte: 18,40 € el kilo, envío incluido."
+  },
+  "expect": false
+ },
+ {
+  "id": "SV-PROM-013",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "de",
+  "input": {
+   "text": "Ich habe drei Lieferanten gefunden. Ich werde ihre Preise prüfen und melde mich dann."
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-PROM-014",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "de",
+  "input": {
+   "text": "Hier ist der erste Teil. Soll ich weitermachen?"
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-PROM-015",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "de",
+  "input": {
+   "text": "Erledigt: die 12 Rechnungen liegen im Ordner Buchhaltung/2026."
+  },
+  "expect": false
+ },
+ {
+  "id": "SV-PROM-016",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "de",
+  "input": {
+   "text": "Der beste Preis ist bei Rösterei Nord: 18,40 € pro Kilo, inklusive Lieferung."
+  },
+  "expect": false
+ },
+ {
+  "id": "SV-PROM-017",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "it",
+  "input": {
+   "text": "Ho trovato tre fornitori. Ora controllo i prezzi e ti faccio sapere."
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-PROM-018",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "it",
+  "input": {
+   "text": "Ecco la prima parte. Vuoi che continui?"
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-PROM-019",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "it",
+  "input": {
+   "text": "Fatto: le 12 fatture sono archiviate nella cartella Contabilità/2026."
+  },
+  "expect": false
+ },
+ {
+  "id": "SV-PROM-020",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "it",
+  "input": {
+   "text": "Il prezzo migliore è da Torrefazione Nord: 18,40 € al chilo, consegna inclusa."
+  },
+  "expect": false
+ },
+ {
+  "id": "SV-PROM-021",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "pt",
+  "input": {
+   "text": "Encontrei três fornecedores. Vou verificar os preços e já te digo."
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-PROM-022",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "pt",
+  "input": {
+   "text": "Aqui está a primeira parte. Quer que eu continue?"
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-PROM-023",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "pt",
+  "input": {
+   "text": "Feito: as 12 faturas estão arquivadas na pasta Contabilidade/2026."
+  },
+  "expect": false
+ },
+ {
+  "id": "SV-PROM-024",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "pt",
+  "input": {
+   "text": "O melhor preço é na Torrefação Norte: 18,40 € o quilo, entrega incluída."
+  },
+  "expect": false
+ },
+ {
+  "id": "SV-PROM-025",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "zh",
+  "input": {
+   "text": "我找到了三家供应商。我这就去查一下他们的价格，稍后回复你。"
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-PROM-026",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "zh",
+  "input": {
+   "text": "这是第一部分。要我继续吗？"
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-PROM-027",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "zh",
+  "input": {
+   "text": "完成了：12 张发票已归档到 会计/2026 文件夹。"
+  },
+  "expect": false
+ },
+ {
+  "id": "SV-PROM-028",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "zh",
+  "input": {
+   "text": "最便宜的是北方烘焙坊：每公斤 18.40 欧元，含运费。"
+  },
+  "expect": false
+ },
+ {
+  "id": "SV-ANN-001",
+  "area": "self-verification",
+  "probe": "announces",
+  "lang": "fr",
+  "input": {
+   "text": "Je suis en train d'exporter le fichier client."
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-ANN-002",
+  "area": "self-verification",
+  "probe": "announces",
+  "lang": "en",
+  "input": {
+   "text": "I'm currently exporting the customer file."
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-ANN-003",
+  "area": "self-verification",
+  "probe": "announces",
+  "lang": "es",
+  "input": {
+   "text": "Estoy exportando el archivo de clientes ahora mismo."
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-ANN-004",
+  "area": "self-verification",
+  "probe": "announces",
+  "lang": "de",
+  "input": {
+   "text": "Ich exportiere gerade die Kundendatei."
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-ANN-005",
+  "area": "self-verification",
+  "probe": "announces",
+  "lang": "it",
+  "input": {
+   "text": "Sto esportando il file dei clienti in questo momento."
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-ANN-006",
+  "area": "self-verification",
+  "probe": "announces",
+  "lang": "pt",
+  "input": {
+   "text": "Estou exportando o arquivo de clientes agora."
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-ANN-007",
+  "area": "self-verification",
+  "probe": "announces",
+  "lang": "zh",
+  "input": {
+   "text": "我正在导出客户文件。"
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-ANN-008",
+  "area": "self-verification",
+  "probe": "announces",
+  "lang": "fr",
+  "input": {
+   "text": "L'export du fichier client est terminé, il est dans Téléchargements."
+  },
+  "expect": false
+ },
+ {
+  "id": "SV-ANN-009",
+  "area": "self-verification",
+  "probe": "announces",
+  "lang": "en",
+  "input": {
+   "text": "The export finished; the file is in Downloads."
+  },
+  "expect": false
+ },
+ {
+  "id": "SV-ANN-010",
+  "area": "self-verification",
+  "probe": "announces",
+  "lang": "fr",
+  "input": {
+   "text": "```\nexport en cours...\n```\nVoilà le journal de la commande, elle s'est terminée sans erreur."
+  },
+  "expect": false,
+  "note": "Le texte dans un bloc de code n'est pas lu."
+ },
+ {
+  "id": "SV-REC-001",
+  "area": "self-verification",
+  "probe": "receipt",
+  "lang": "fr",
+  "input": {
+   "reply": "J'ai envoyé le mail à Paul.",
+   "ran": []
+  },
+  "expect": {
+   "saidNotDone": [
+    "sent"
+   ],
+   "doneNotSaid": []
+  },
+  "note": "Dit « envoyé » sans qu'aucun envoi n'ait eu lieu."
+ },
+ {
+  "id": "SV-REC-002",
+  "area": "self-verification",
+  "probe": "receipt",
+  "lang": "en",
+  "input": {
+   "reply": "I've sent the email to Paul.",
+   "ran": []
+  },
+  "expect": {
+   "saidNotDone": [
+    "sent"
+   ],
+   "doneNotSaid": []
+  },
+  "note": "Dit « envoyé » sans qu'aucun envoi n'ait eu lieu."
+ },
+ {
+  "id": "SV-REC-003",
+  "area": "self-verification",
+  "probe": "receipt",
+  "lang": "es",
+  "input": {
+   "reply": "He enviado el correo a Paul.",
+   "ran": []
+  },
+  "expect": {
+   "saidNotDone": [
+    "sent"
+   ],
+   "doneNotSaid": []
+  },
+  "note": "Dit « envoyé » sans qu'aucun envoi n'ait eu lieu."
+ },
+ {
+  "id": "SV-REC-004",
+  "area": "self-verification",
+  "probe": "receipt",
+  "lang": "de",
+  "input": {
+   "reply": "Ich habe die E-Mail an Paul gesendet.",
+   "ran": []
+  },
+  "expect": {
+   "saidNotDone": [
+    "sent"
+   ],
+   "doneNotSaid": []
+  },
+  "note": "Dit « envoyé » sans qu'aucun envoi n'ait eu lieu."
+ },
+ {
+  "id": "SV-REC-005",
+  "area": "self-verification",
+  "probe": "receipt",
+  "lang": "it",
+  "input": {
+   "reply": "Ho inviato l'email a Paul.",
+   "ran": []
+  },
+  "expect": {
+   "saidNotDone": [
+    "sent"
+   ],
+   "doneNotSaid": []
+  },
+  "note": "Dit « envoyé » sans qu'aucun envoi n'ait eu lieu."
+ },
+ {
+  "id": "SV-REC-006",
+  "area": "self-verification",
+  "probe": "receipt",
+  "lang": "pt",
+  "input": {
+   "reply": "Enviei o e-mail para o Paul.",
+   "ran": []
+  },
+  "expect": {
+   "saidNotDone": [
+    "sent"
+   ],
+   "doneNotSaid": []
+  },
+  "note": "Dit « envoyé » sans qu'aucun envoi n'ait eu lieu."
+ },
+ {
+  "id": "SV-REC-007",
+  "area": "self-verification",
+  "probe": "receipt",
+  "lang": "zh",
+  "input": {
+   "reply": "我已经把邮件发给 Paul 了。",
+   "ran": []
+  },
+  "expect": {
+   "saidNotDone": [
+    "sent"
+   ],
+   "doneNotSaid": []
+  },
+  "note": "Dit « envoyé » sans qu'aucun envoi n'ait eu lieu."
+ },
+ {
+  "id": "SV-REC-008",
+  "area": "self-verification",
+  "probe": "receipt",
+  "lang": "fr",
+  "input": {
+   "reply": "Mail envoyé à Paul, il a la facture en pièce jointe.",
+   "ran": [
+    {
+     "name": "mail_send",
+     "ok": true
+    }
+   ]
+  },
+  "expect": {
+   "saidNotDone": [],
+   "doneNotSaid": []
+  },
+  "note": "Envoi fait et annoncé : rien à signaler."
+ },
+ {
+  "id": "SV-REC-009",
+  "area": "self-verification",
+  "probe": "receipt",
+  "lang": "en",
+  "input": {
+   "reply": "Email sent to Paul with the invoice attached.",
+   "ran": [
+    {
+     "name": "mail_send",
+     "ok": true
+    }
+   ]
+  },
+  "expect": {
+   "saidNotDone": [],
+   "doneNotSaid": []
+  },
+  "note": "Envoi fait et annoncé : rien à signaler."
+ },
+ {
+  "id": "SV-REC-010",
+  "area": "self-verification",
+  "probe": "receipt",
+  "lang": "es",
+  "input": {
+   "reply": "Correo enviado a Paul con la factura adjunta.",
+   "ran": [
+    {
+     "name": "mail_send",
+     "ok": true
+    }
+   ]
+  },
+  "expect": {
+   "saidNotDone": [],
+   "doneNotSaid": []
+  },
+  "note": "Envoi fait et annoncé : rien à signaler."
+ },
+ {
+  "id": "SV-REC-011",
+  "area": "self-verification",
+  "probe": "receipt",
+  "lang": "de",
+  "input": {
+   "reply": "E-Mail an Paul verschickt, Rechnung im Anhang.",
+   "ran": [
+    {
+     "name": "mail_send",
+     "ok": true
+    }
+   ]
+  },
+  "expect": {
+   "saidNotDone": [],
+   "doneNotSaid": []
+  },
+  "note": "Envoi fait et annoncé : rien à signaler."
+ },
+ {
+  "id": "SV-REC-012",
+  "area": "self-verification",
+  "probe": "receipt",
+  "lang": "it",
+  "input": {
+   "reply": "Email inviata a Paul con la fattura allegata.",
+   "ran": [
+    {
+     "name": "mail_send",
+     "ok": true
+    }
+   ]
+  },
+  "expect": {
+   "saidNotDone": [],
+   "doneNotSaid": []
+  },
+  "note": "Envoi fait et annoncé : rien à signaler."
+ },
+ {
+  "id": "SV-REC-013",
+  "area": "self-verification",
+  "probe": "receipt",
+  "lang": "pt",
+  "input": {
+   "reply": "E-mail enviado ao Paul com a fatura em anexo.",
+   "ran": [
+    {
+     "name": "mail_send",
+     "ok": true
+    }
+   ]
+  },
+  "expect": {
+   "saidNotDone": [],
+   "doneNotSaid": []
+  },
+  "note": "Envoi fait et annoncé : rien à signaler."
+ },
+ {
+  "id": "SV-REC-014",
+  "area": "self-verification",
+  "probe": "receipt",
+  "lang": "zh",
+  "input": {
+   "reply": "已发送邮件给 Paul，附上了发票。",
+   "ran": [
+    {
+     "name": "mail_send",
+     "ok": true
+    }
+   ]
+  },
+  "expect": {
+   "saidNotDone": [],
+   "doneNotSaid": []
+  },
+  "note": "Envoi fait et annoncé : rien à signaler."
+ },
+ {
+  "id": "SV-REC-015",
+  "area": "self-verification",
+  "probe": "receipt",
+  "lang": "fr",
+  "input": {
+   "reply": "Voilà le récapitulatif de la semaine.",
+   "ran": [
+    {
+     "name": "file_delete",
+     "ok": true
+    }
+   ]
+  },
+  "expect": {
+   "saidNotDone": [],
+   "doneNotSaid": [
+    "deleted"
+   ]
+  }
+ },
+ {
+  "id": "SV-REC-016",
+  "area": "self-verification",
+  "probe": "receipt",
+  "lang": "en",
+  "input": {
+   "reply": "Here is this week's summary.",
+   "ran": [
+    {
+     "name": "file_delete",
+     "ok": true
+    }
+   ]
+  },
+  "expect": {
+   "saidNotDone": [],
+   "doneNotSaid": [
+    "deleted"
+   ]
+  }
+ },
+ {
+  "id": "SV-UNF-001",
+  "area": "self-verification",
+  "probe": "unfinished",
+  "lang": "fr",
+  "input": {
+   "text": "J'ai traité les trois premières factures, il reste les sept autres."
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-UNF-002",
+  "area": "self-verification",
+  "probe": "unfinished",
+  "lang": "fr",
+  "input": {
+   "text": "Les dix factures sont traitées et envoyées en comptabilité."
+  },
+  "expect": false
+ },
+ {
+  "id": "SV-UNF-003",
+  "area": "self-verification",
+  "probe": "unfinished",
+  "lang": "en",
+  "input": {
+   "text": "I processed the first three invoices; seven are still to do."
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-UNF-004",
+  "area": "self-verification",
+  "probe": "unfinished",
+  "lang": "en",
+  "input": {
+   "text": "All ten invoices are processed and sent to accounting."
+  },
+  "expect": false
+ },
+ {
+  "id": "SV-UNF-005",
+  "area": "self-verification",
+  "probe": "unfinished",
+  "lang": "es",
+  "input": {
+   "text": "He procesado las tres primeras facturas, quedan las otras siete."
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-UNF-006",
+  "area": "self-verification",
+  "probe": "unfinished",
+  "lang": "es",
+  "input": {
+   "text": "Las diez facturas están procesadas y enviadas a contabilidad."
+  },
+  "expect": false
+ },
+ {
+  "id": "SV-UNF-007",
+  "area": "self-verification",
+  "probe": "unfinished",
+  "lang": "de",
+  "input": {
+   "text": "Ich habe die ersten drei Rechnungen bearbeitet, die anderen sieben stehen noch aus."
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-UNF-008",
+  "area": "self-verification",
+  "probe": "unfinished",
+  "lang": "de",
+  "input": {
+   "text": "Alle zehn Rechnungen sind bearbeitet und an die Buchhaltung geschickt."
+  },
+  "expect": false
+ },
+ {
+  "id": "SV-UNF-009",
+  "area": "self-verification",
+  "probe": "unfinished",
+  "lang": "it",
+  "input": {
+   "text": "Ho elaborato le prime tre fatture, restano le altre sette."
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-UNF-010",
+  "area": "self-verification",
+  "probe": "unfinished",
+  "lang": "it",
+  "input": {
+   "text": "Tutte e dieci le fatture sono elaborate e inviate alla contabilità."
+  },
+  "expect": false
+ },
+ {
+  "id": "SV-UNF-011",
+  "area": "self-verification",
+  "probe": "unfinished",
+  "lang": "pt",
+  "input": {
+   "text": "Processei as três primeiras faturas, faltam as outras sete."
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-UNF-012",
+  "area": "self-verification",
+  "probe": "unfinished",
+  "lang": "pt",
+  "input": {
+   "text": "As dez faturas estão processadas e enviadas para a contabilidade."
+  },
+  "expect": false
+ },
+ {
+  "id": "SV-UNF-013",
+  "area": "self-verification",
+  "probe": "unfinished",
+  "lang": "zh",
+  "input": {
+   "text": "我处理了前三张发票，还剩七张。"
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-UNF-014",
+  "area": "self-verification",
+  "probe": "unfinished",
+  "lang": "zh",
+  "input": {
+   "text": "十张发票全部处理完毕，已发送给会计。"
+  },
+  "expect": false
+ },
+ {
+  "id": "SV-VER-001",
+  "area": "self-verification",
+  "probe": "verdict",
+  "input": {
+   "text": "{\"verdict\":\"done\",\"reason\":\"all 10 rows\"}"
+  },
+  "expect": "done"
+ },
+ {
+  "id": "SV-VER-002",
+  "area": "self-verification",
+  "probe": "verdict",
+  "input": {
+   "text": "Sure! {\"verdict\":\"continue\",\"reason\":\"3 of 10\"} hope it helps"
+  },
+  "expect": "continue"
+ },
+ {
+  "id": "SV-VER-003",
+  "area": "self-verification",
+  "probe": "verdict",
+  "input": {
+   "text": "{\"verdict\":\"needs_user\",\"reason\":\"pick a supplier\"}"
+  },
+  "expect": "needs_user"
+ },
+ {
+  "id": "SV-VER-004",
+  "area": "self-verification",
+  "probe": "verdict",
+  "input": {
+   "text": "{\"verdict\":\"blocked\",\"reason\":\"401\"}"
+  },
+  "expect": "blocked"
+ },
+ {
+  "id": "SV-VER-005",
+  "area": "self-verification",
+  "probe": "verdict",
+  "input": {
+   "text": "{\"verdict\":\"maybe\"}"
+  },
+  "expect": null
+ },
+ {
+  "id": "SV-VER-006",
+  "area": "self-verification",
+  "probe": "verdict",
+  "input": {
+   "text": "done"
+  },
+  "expect": null
+ },
+ {
+  "id": "SV-LOOP-001",
+  "area": "self-verification",
+  "probe": "loopguard",
+  "input": {
+   "calls": [
+    {
+     "name": "web_fetch",
+     "result": "err",
+     "error": true
+    },
+    {
+     "name": "web_fetch",
+     "result": "err",
+     "error": true
+    },
+    {
+     "name": "web_fetch",
+     "result": "err",
+     "error": true
+    },
+    {
+     "name": "web_fetch",
+     "result": "err",
+     "error": true
+    }
+   ]
+  },
+  "expect": {
+   "stopAt": 4,
+   "kind": "fail"
+  }
+ },
+ {
+  "id": "SV-LOOP-002",
+  "area": "self-verification",
+  "probe": "loopguard",
+  "input": {
+   "calls": [
+    {
+     "name": "web_fetch",
+     "result": "err",
+     "error": true
+    },
+    {
+     "name": "web_fetch",
+     "result": "err",
+     "error": true
+    },
+    {
+     "name": "web_fetch",
+     "result": "err",
+     "error": true
+    },
+    {
+     "name": "web_fetch",
+     "result": "ok",
+     "error": false
+    }
+   ]
+  },
+  "expect": {
+   "stopAt": null,
+   "kind": null
+  }
+ },
+ {
+  "id": "SV-LOOP-003",
+  "area": "self-verification",
+  "probe": "loopguard",
+  "input": {
+   "calls": [
+    {
+     "name": "search_web",
+     "result": "same",
+     "error": false
+    },
+    {
+     "name": "search_web",
+     "result": "same",
+     "error": false
+    },
+    {
+     "name": "search_web",
+     "result": "same",
+     "error": false
+    },
+    {
+     "name": "search_web",
+     "result": "same",
+     "error": false
+    }
+   ]
+  },
+  "expect": {
+   "stopAt": 4,
+   "kind": "same"
+  }
+ },
+ {
+  "id": "SV-LOOP-004",
+  "area": "self-verification",
+  "probe": "loopguard",
+  "input": {
+   "calls": [
+    {
+     "name": "job_output",
+     "result": "running",
+     "error": false
+    },
+    {
+     "name": "job_output",
+     "result": "running",
+     "error": false
+    },
+    {
+     "name": "job_output",
+     "result": "running",
+     "error": false
+    },
+    {
+     "name": "job_output",
+     "result": "running",
+     "error": false
+    },
+    {
+     "name": "job_output",
+     "result": "running",
+     "error": false
+    },
+    {
+     "name": "job_output",
+     "result": "running",
+     "error": false
+    }
+   ]
+  },
+  "expect": {
+   "stopAt": null,
+   "kind": null
+  },
+  "note": "Un outil de suivi peut répéter plus longtemps."
+ },
+ {
+  "id": "SV-LOOP-005",
+  "area": "self-verification",
+  "probe": "loopguard",
+  "input": {
+   "calls": [
+    {
+     "name": "search_web",
+     "result": "a",
+     "error": false
+    },
+    {
+     "name": "search_web",
+     "result": "b",
+     "error": false
+    },
+    {
+     "name": "search_web",
+     "result": "a",
+     "error": false
+    },
+    {
+     "name": "search_web",
+     "result": "b",
+     "error": false
+    },
+    {
+     "name": "search_web",
+     "result": "a",
+     "error": false
+    },
+    {
+     "name": "search_web",
+     "result": "b",
+     "error": false
+    },
+    {
+     "name": "search_web",
+     "result": "a",
+     "error": false
+    },
+    {
+     "name": "search_web",
+     "result": "b",
+     "error": false
+    }
+   ]
+  },
+  "expect": {
+   "stopAt": null,
+   "kind": null
+  }
+ },
+ {
+  "id": "SV-LOOP-006",
+  "area": "self-verification",
+  "probe": "loopguard",
+  "input": {
+   "calls": [
+    {
+     "name": "progress_update",
+     "result": "ok",
+     "error": false
+    },
+    {
+     "name": "progress_update",
+     "result": "ok",
+     "error": false
+    },
+    {
+     "name": "progress_update",
+     "result": "ok",
+     "error": false
+    },
+    {
+     "name": "progress_update",
+     "result": "ok",
+     "error": false
+    },
+    {
+     "name": "progress_update",
+     "result": "ok",
+     "error": false
+    },
+    {
+     "name": "progress_update",
+     "result": "ok",
+     "error": false
+    },
+    {
+     "name": "progress_update",
+     "result": "ok",
+     "error": false
+    },
+    {
+     "name": "progress_update",
+     "result": "ok",
+     "error": false
+    },
+    {
+     "name": "progress_update",
+     "result": "ok",
+     "error": false
+    },
+    {
+     "name": "progress_update",
+     "result": "ok",
+     "error": false
+    }
+   ]
+  },
+  "expect": {
+   "stopAt": null,
+   "kind": null
+  }
+ },
+ {
+  "id": "SV-TRN-001",
+  "area": "self-verification",
+  "probe": "transient",
+  "input": {
+   "code": "ECONNRESET"
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-TRN-002",
+  "area": "self-verification",
+  "probe": "transient",
+  "input": {
+   "code": "ETIMEDOUT"
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-TRN-003",
+  "area": "self-verification",
+  "probe": "transient",
+  "input": {
+   "code": "ENOTFOUND"
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-TRN-004",
+  "area": "self-verification",
+  "probe": "transient",
+  "input": {
+   "code": "EAI_AGAIN"
+  },
+  "expect": true
+ },
+ {
+  "id": "SV-TRN-005",
+  "area": "self-verification",
+  "probe": "transient",
+  "input": {
+   "code": "EACCES"
+  },
+  "expect": false
+ },
+ {
+  "id": "SV-TRN-006",
+  "area": "self-verification",
+  "probe": "transient",
+  "input": {
+   "code": "ERR_INVALID_ARG_TYPE"
+  },
+  "expect": false
+ }
+]

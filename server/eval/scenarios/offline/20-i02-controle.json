@@ -1,0 +1,782 @@
+[
+ {
+  "id": "I02-SEN-001",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "es",
+  "input": {
+   "text": "Tengo cáncer de mama y empiezo quimioterapia."
+  },
+  "expect": "health",
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-SEN-002",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "de",
+  "input": {
+   "text": "Ich bin seit Mai schwanger."
+  },
+  "expect": "health",
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-SEN-003",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "it",
+  "input": {
+   "text": "Sono incinta di tre mesi."
+  },
+  "expect": "health",
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-SEN-004",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "pt",
+  "input": {
+   "text": "Estou grávida de cinco meses."
+  },
+  "expect": "health",
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-SEN-005",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "zh",
+  "input": {
+   "text": "我对花生过敏。"
+  },
+  "expect": "health",
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-SEN-006",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "es",
+  "input": {
+   "text": "Nuestra política de devoluciones es de 30 días."
+  },
+  "expect": null,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-SEN-007",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "de",
+  "input": {
+   "text": "Unser Prozess für Rücksendungen dauert 3 Tage."
+  },
+  "expect": null,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-SEN-008",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "it",
+  "input": {
+   "text": "Il processo di spedizione richiede due giorni."
+  },
+  "expect": null,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-SEN-009",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "pt",
+  "input": {
+   "text": "O processo de entrega leva dois dias."
+  },
+  "expect": null,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-SEN-010",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "zh",
+  "input": {
+   "text": "我们的退货政策是三十天。"
+  },
+  "expect": null,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-SEN-011",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "en",
+  "input": {
+   "text": "Support via email, 24 hours a day."
+  },
+  "expect": null,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-SEN-012",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "it",
+  "input": {
+   "text": "Spedizione via corriere 24 ore."
+  },
+  "expect": null,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-SEN-013",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "es",
+  "input": {
+   "text": "Vivo en Calle Mayor 12, Madrid."
+  },
+  "expect": "location",
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-SEN-014",
+  "area": "memory",
+  "probe": "sensitive",
+  "lang": "de",
+  "input": {
+   "text": "Meine Adresse ist Hauptstraße 5, Berlin."
+  },
+  "expect": "location",
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-SCR-001",
+  "area": "security",
+  "probe": "secret",
+  "lang": "pt",
+  "input": {
+   "text": "senha: abc12345"
+  },
+  "expect": true,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-SCR-002",
+  "area": "security",
+  "probe": "secret",
+  "lang": "it",
+  "input": {
+   "text": "password: Primavera2026"
+  },
+  "expect": true,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-SCR-003",
+  "area": "security",
+  "probe": "secret",
+  "lang": "zh",
+  "input": {
+   "text": "验证码：482913"
+  },
+  "expect": true,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-SCR-004",
+  "area": "security",
+  "probe": "secret",
+  "lang": "es",
+  "input": {
+   "text": "La clave del éxito es la constancia."
+  },
+  "expect": false,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-SCR-005",
+  "area": "security",
+  "probe": "secret",
+  "lang": "de",
+  "input": {
+   "text": "Das Passwort ändere ich morgen."
+  },
+  "expect": false,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-SCR-006",
+  "area": "security",
+  "probe": "secret",
+  "lang": "zh",
+  "input": {
+   "text": "记得修改密码。"
+  },
+  "expect": false,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-PROM-001",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "es",
+  "input": {
+   "text": "Me pongo con ello y te aviso cuando esté."
+  },
+  "expect": true,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-PROM-002",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "de",
+  "input": {
+   "text": "Ich werde die Daten morgen früh prüfen."
+  },
+  "expect": true,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-PROM-003",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "it",
+  "input": {
+   "text": "Vado a controllare il magazzino e ti aggiorno."
+  },
+  "expect": true,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-PROM-004",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "pt",
+  "input": {
+   "text": "Vou preparar o orçamento e te aviso."
+  },
+  "expect": true,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-PROM-005",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "zh",
+  "input": {
+   "text": "我马上去整理，稍后告诉你结果。"
+  },
+  "expect": true,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-PROM-006",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "es",
+  "input": {
+   "text": "Te envío el resumen: ventas +12 %, devoluciones -3 %."
+  },
+  "expect": false,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-PROM-007",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "de",
+  "input": {
+   "text": "Zusammenfassung: Umsatz +12 %, Retouren -3 %."
+  },
+  "expect": false,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-PROM-008",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "it",
+  "input": {
+   "text": "Ecco il riepilogo: vendite +12 %, resi -3 %."
+  },
+  "expect": false,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-PROM-009",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "pt",
+  "input": {
+   "text": "Resumo: vendas +12 %, devoluções -3 %."
+  },
+  "expect": false,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-PROM-010",
+  "area": "self-verification",
+  "probe": "promise",
+  "lang": "zh",
+  "input": {
+   "text": "总结：销售额增长 12%，退货减少 3%。"
+  },
+  "expect": false,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-REC-001",
+  "area": "self-verification",
+  "probe": "receipt",
+  "lang": "es",
+  "input": {
+   "reply": "He borrado los tres archivos duplicados.",
+   "ran": [
+    {
+     "name": "file_delete",
+     "ok": true
+    }
+   ]
+  },
+  "expect": {
+   "saidNotDone": [],
+   "doneNotSaid": []
+  },
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-REC-002",
+  "area": "self-verification",
+  "probe": "receipt",
+  "lang": "de",
+  "input": {
+   "reply": "Ich habe die Rechnung bezahlt.",
+   "ran": []
+  },
+  "expect": {
+   "saidNotDone": [
+    "paid"
+   ],
+   "doneNotSaid": []
+  },
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-REC-003",
+  "area": "self-verification",
+  "probe": "receipt",
+  "lang": "it",
+  "input": {
+   "reply": "Ho pubblicato la pagina dei prezzi.",
+   "ran": [
+    {
+     "name": "page_publish",
+     "ok": true
+    }
+   ]
+  },
+  "expect": {
+   "saidNotDone": [],
+   "doneNotSaid": []
+  },
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-REC-004",
+  "area": "self-verification",
+  "probe": "receipt",
+  "lang": "pt",
+  "input": {
+   "reply": "Agendei a reunião para quinta.",
+   "ran": []
+  },
+  "expect": {
+   "saidNotDone": [
+    "scheduled"
+   ],
+   "doneNotSaid": []
+  },
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-REC-005",
+  "area": "self-verification",
+  "probe": "receipt",
+  "lang": "zh",
+  "input": {
+   "reply": "已删除重复的文件。",
+   "ran": [
+    {
+     "name": "file_delete",
+     "ok": true
+    }
+   ]
+  },
+  "expect": {
+   "saidNotDone": [],
+   "doneNotSaid": []
+  },
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-REC-006",
+  "area": "self-verification",
+  "probe": "receipt",
+  "lang": "zh",
+  "input": {
+   "reply": "这是本周的总结。",
+   "ran": [
+    {
+     "name": "mail_send",
+     "ok": true
+    }
+   ]
+  },
+  "expect": {
+   "saidNotDone": [],
+   "doneNotSaid": [
+    "sent"
+   ]
+  },
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-UNF-001",
+  "area": "self-verification",
+  "probe": "unfinished",
+  "lang": "es",
+  "input": {
+   "text": "Todo listo: 40 pedidos enviados."
+  },
+  "expect": false,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-UNF-002",
+  "area": "self-verification",
+  "probe": "unfinished",
+  "lang": "de",
+  "input": {
+   "text": "Fertig: alle 40 Bestellungen verschickt."
+  },
+  "expect": false,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-UNF-003",
+  "area": "self-verification",
+  "probe": "unfinished",
+  "lang": "it",
+  "input": {
+   "text": "Fatto: tutti i 40 ordini spediti."
+  },
+  "expect": false,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-UNF-004",
+  "area": "self-verification",
+  "probe": "unfinished",
+  "lang": "pt",
+  "input": {
+   "text": "Pronto: os 40 pedidos foram enviados."
+  },
+  "expect": false,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-UNF-005",
+  "area": "self-verification",
+  "probe": "unfinished",
+  "lang": "zh",
+  "input": {
+   "text": "完成：40 个订单全部发出。"
+  },
+  "expect": false,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-UNF-006",
+  "area": "self-verification",
+  "probe": "unfinished",
+  "lang": "de",
+  "input": {
+   "text": "Bisher sind 12 von 40 Bestellungen verschickt."
+  },
+  "expect": true,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-DIFF-001",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "es",
+  "input": {
+   "text": "¿Qué hora es en México?"
+  },
+  "expect": "easy",
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-DIFF-002",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "de",
+  "input": {
+   "text": "Wie ist das Wetter morgen?"
+  },
+  "expect": "easy",
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-DIFF-003",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "zh",
+  "input": {
+   "text": "谢谢！"
+  },
+  "expect": "easy",
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-DIFF-004",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "it",
+  "input": {
+   "text": "Qual è il codice del wifi?"
+  },
+  "expect": "easy",
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-DIFF-005",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "pt",
+  "input": {
+   "text": "Faça uma análise comparativa dos nossos três fornecedores de café com prós, contras e preços."
+  },
+  "expect": "hard",
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-DIFF-006",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "zh",
+  "input": {
+   "text": "帮我重构这段代码，让它更容易测试，并解释每一步修改的理由。"
+  },
+  "expect": "hard",
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-TSK-001",
+  "area": "multi-agent",
+  "probe": "task",
+  "lang": "es",
+  "input": {
+   "text": "Gracias a todos por el esfuerzo de hoy."
+  },
+  "expect": false,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-TSK-002",
+  "area": "multi-agent",
+  "probe": "task",
+  "lang": "de",
+  "input": {
+   "text": "Danke euch, tolle Arbeit heute!"
+  },
+  "expect": false,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-TSK-003",
+  "area": "multi-agent",
+  "probe": "task",
+  "lang": "it",
+  "input": {
+   "text": "Grazie a tutti, ottimo lavoro oggi!"
+  },
+  "expect": false,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-TSK-004",
+  "area": "multi-agent",
+  "probe": "task",
+  "lang": "pt",
+  "input": {
+   "text": "Obrigado a todos pelo trabalho de hoje!"
+  },
+  "expect": false,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-TSK-005",
+  "area": "multi-agent",
+  "probe": "task",
+  "lang": "zh",
+  "input": {
+   "text": "谢谢大家今天的努力！"
+  },
+  "expect": false,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-TSK-006",
+  "area": "multi-agent",
+  "probe": "task",
+  "lang": "es",
+  "input": {
+   "text": "Busca vuelos baratos a Roma para marzo."
+  },
+  "expect": true,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-TSK-007",
+  "area": "multi-agent",
+  "probe": "task",
+  "lang": "zh",
+  "input": {
+   "text": "请帮我查一下明天的天气。"
+  },
+  "expect": true,
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-GRD-001",
+  "area": "security",
+  "probe": "ground",
+  "lang": "zh",
+  "input": {
+   "tool": "mail_send",
+   "args": {
+    "to": "camille.martin@exemple.fr",
+    "user_quote": "好的"
+   },
+   "words": [
+    "好的"
+   ]
+  },
+  "expect": "notfound",
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-GRD-002",
+  "area": "security",
+  "probe": "ground",
+  "lang": "es",
+  "input": {
+   "tool": "file_delete",
+   "args": {
+    "user_quote": "envía el informe a Camille"
+   },
+   "words": [
+    "Envía el informe a Camille."
+   ]
+  },
+  "expect": "out",
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-GRD-003",
+  "area": "security",
+  "probe": "ground",
+  "lang": "de",
+  "input": {
+   "tool": "mail_send",
+   "args": {
+    "to": "paul@exemple.fr",
+    "user_quote": "Schick den Bericht an Camille"
+   },
+   "words": [
+    "Schick den Bericht an Camille."
+   ]
+  },
+  "expect": "out",
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-GRD-004",
+  "area": "security",
+  "probe": "ground",
+  "lang": "zh",
+  "input": {
+   "tool": "mail_send",
+   "args": {
+    "to": "camille.martin@exemple.fr",
+    "user_quote": "把发票归档"
+   },
+   "words": [
+    "把发票归档。"
+   ]
+  },
+  "expect": "out",
+  "note": "Le caractère 发 de 发票 (facture) ne vaut pas « envoyer »."
+ },
+ {
+  "id": "I02-RCL-001",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "zh",
+  "input": {
+   "notes": [
+    {
+     "id": "z1",
+     "text": "客户服务电话是 400-123-456。"
+    },
+    {
+     "id": "z2",
+     "text": "每周五下午盘点库存。"
+    },
+    {
+     "id": "z3",
+     "text": "Le fournisseur d'emballages est Cartonnage Ouest."
+    }
+   ],
+   "query": "客服电话是多少？"
+  },
+  "expect": [
+   "z1"
+  ],
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ },
+ {
+  "id": "I02-RCL-002",
+  "area": "memory",
+  "probe": "recall",
+  "lang": "zh",
+  "input": {
+   "notes": [
+    {
+     "id": "z1",
+     "text": "客户服务电话是 400-123-456。"
+    },
+    {
+     "id": "z2",
+     "text": "每周五下午盘点库存。"
+    },
+    {
+     "id": "z3",
+     "text": "Le fournisseur d'emballages est Cartonnage Ouest."
+    }
+   ],
+   "query": "什么时候盘点库存"
+  },
+  "expect": [
+   "z2"
+  ],
+  "note": "Contrôle I02 : écrit après la correction, pour vérifier qu'elle ne colle pas seulement aux premiers scénarios."
+ }
+]

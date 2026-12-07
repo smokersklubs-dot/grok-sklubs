@@ -1,0 +1,570 @@
+[
+ {
+  "id": "RT-DIFF-001",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "fr",
+  "input": {
+   "text": "Salut, ça va ?"
+  },
+  "expect": "easy"
+ },
+ {
+  "id": "RT-DIFF-002",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "fr",
+  "input": {
+   "text": "Analyse ce contrat de distribution et compare-le avec celui de l'an dernier : liste les clauses à risque et propose des modifications."
+  },
+  "expect": "hard"
+ },
+ {
+  "id": "RT-DIFF-003",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "fr",
+  "input": {
+   "text": "Mon script Python plante avec une KeyError dans la boucle de facturation, trouve la cause et corrige-le."
+  },
+  "expect": "hard"
+ },
+ {
+  "id": "RT-DIFF-004",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "fr",
+  "input": {
+   "text": "Je pars à Lisbonne la semaine prochaine pour trois jours avec deux collègues, tu peux me donner quelques idées de restaurants sympas près du centre ?"
+  },
+  "expect": "normal"
+ },
+ {
+  "id": "RT-DIFF-005",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "fr",
+  "input": {
+   "text": "Regarde ça",
+   "files": 1
+  },
+  "expect": "hard",
+  "note": "Une pièce jointe rend le message « difficile »."
+ },
+ {
+  "id": "RT-DIFF-006",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "en",
+  "input": {
+   "text": "Hi, how are you?"
+  },
+  "expect": "easy"
+ },
+ {
+  "id": "RT-DIFF-007",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "en",
+  "input": {
+   "text": "Analyze this distribution contract and compare it with last year's version: list the risky clauses and suggest changes."
+  },
+  "expect": "hard"
+ },
+ {
+  "id": "RT-DIFF-008",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "en",
+  "input": {
+   "text": "My Python script crashes with a KeyError in the billing loop, find the cause and fix it please."
+  },
+  "expect": "hard"
+ },
+ {
+  "id": "RT-DIFF-009",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "en",
+  "input": {
+   "text": "I'm going to Lisbon next week for three days with two colleagues, can you give me a few ideas for nice restaurants near the centre?"
+  },
+  "expect": "normal"
+ },
+ {
+  "id": "RT-DIFF-010",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "en",
+  "input": {
+   "text": "Look at this",
+   "files": 1
+  },
+  "expect": "hard",
+  "note": "Une pièce jointe rend le message « difficile »."
+ },
+ {
+  "id": "RT-DIFF-011",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "es",
+  "input": {
+   "text": "Hola, ¿qué tal?"
+  },
+  "expect": "easy"
+ },
+ {
+  "id": "RT-DIFF-012",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "es",
+  "input": {
+   "text": "Analiza este contrato de distribución y compáralo con la versión del año pasado: enumera las cláusulas de riesgo y propone cambios."
+  },
+  "expect": "hard"
+ },
+ {
+  "id": "RT-DIFF-013",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "es",
+  "input": {
+   "text": "Mi script de Python falla con un KeyError en el bucle de facturación, encuentra la causa y arréglalo."
+  },
+  "expect": "hard"
+ },
+ {
+  "id": "RT-DIFF-014",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "es",
+  "input": {
+   "text": "Voy a Lisboa la semana que viene tres días con dos compañeros, ¿me das algunas ideas de restaurantes agradables cerca del centro?"
+  },
+  "expect": "normal"
+ },
+ {
+  "id": "RT-DIFF-015",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "es",
+  "input": {
+   "text": "Hola, ¿qué tal?",
+   "files": 1
+  },
+  "expect": "hard",
+  "note": "Une pièce jointe rend le message « difficile »."
+ },
+ {
+  "id": "RT-DIFF-016",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "de",
+  "input": {
+   "text": "Hallo, wie geht's?"
+  },
+  "expect": "easy"
+ },
+ {
+  "id": "RT-DIFF-017",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "de",
+  "input": {
+   "text": "Analysiere diesen Vertriebsvertrag und vergleiche ihn mit der Version vom letzten Jahr: liste die riskanten Klauseln auf und schlage Änderungen vor."
+  },
+  "expect": "hard"
+ },
+ {
+  "id": "RT-DIFF-018",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "de",
+  "input": {
+   "text": "Mein Python-Skript stürzt mit einem KeyError in der Abrechnungsschleife ab, finde die Ursache und behebe den Fehler."
+  },
+  "expect": "hard"
+ },
+ {
+  "id": "RT-DIFF-019",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "de",
+  "input": {
+   "text": "Ich fahre nächste Woche für drei Tage mit zwei Kollegen nach Lissabon, kannst du mir ein paar nette Restaurants in der Nähe des Zentrums nennen?"
+  },
+  "expect": "normal"
+ },
+ {
+  "id": "RT-DIFF-020",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "de",
+  "input": {
+   "text": "Hallo, wie geht's?",
+   "files": 1
+  },
+  "expect": "hard",
+  "note": "Une pièce jointe rend le message « difficile »."
+ },
+ {
+  "id": "RT-DIFF-021",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "it",
+  "input": {
+   "text": "Ciao, come stai?"
+  },
+  "expect": "easy"
+ },
+ {
+  "id": "RT-DIFF-022",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "it",
+  "input": {
+   "text": "Analizza questo contratto di distribuzione e confrontalo con la versione dell'anno scorso: elenca le clausole rischiose e proponi modifiche."
+  },
+  "expect": "hard"
+ },
+ {
+  "id": "RT-DIFF-023",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "it",
+  "input": {
+   "text": "Il mio script Python si blocca con un KeyError nel ciclo di fatturazione, trova la causa e correggilo."
+  },
+  "expect": "hard"
+ },
+ {
+  "id": "RT-DIFF-024",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "it",
+  "input": {
+   "text": "La prossima settimana vado a Lisbona per tre giorni con due colleghi, mi dai qualche idea di ristoranti carini vicino al centro?"
+  },
+  "expect": "normal"
+ },
+ {
+  "id": "RT-DIFF-025",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "it",
+  "input": {
+   "text": "Ciao, come stai?",
+   "files": 1
+  },
+  "expect": "hard",
+  "note": "Une pièce jointe rend le message « difficile »."
+ },
+ {
+  "id": "RT-DIFF-026",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "pt",
+  "input": {
+   "text": "Olá, tudo bem?"
+  },
+  "expect": "easy"
+ },
+ {
+  "id": "RT-DIFF-027",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "pt",
+  "input": {
+   "text": "Analise este contrato de distribuição e compare-o com a versão do ano passado: liste as cláusulas de risco e sugira alterações."
+  },
+  "expect": "hard"
+ },
+ {
+  "id": "RT-DIFF-028",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "pt",
+  "input": {
+   "text": "Meu script Python trava com um KeyError no loop de faturamento, encontre a causa e corrija."
+  },
+  "expect": "hard"
+ },
+ {
+  "id": "RT-DIFF-029",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "pt",
+  "input": {
+   "text": "Vou a Lisboa na próxima semana por três dias com dois colegas, pode me dar algumas ideias de restaurantes agradáveis perto do centro?"
+  },
+  "expect": "normal"
+ },
+ {
+  "id": "RT-DIFF-030",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "pt",
+  "input": {
+   "text": "Olá, tudo bem?",
+   "files": 1
+  },
+  "expect": "hard",
+  "note": "Une pièce jointe rend le message « difficile »."
+ },
+ {
+  "id": "RT-DIFF-031",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "zh",
+  "input": {
+   "text": "你好，最近怎么样？"
+  },
+  "expect": "easy"
+ },
+ {
+  "id": "RT-DIFF-032",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "zh",
+  "input": {
+   "text": "请分析这份经销合同，并与去年的版本进行比较：列出所有有风险的条款，并提出修改建议。"
+  },
+  "expect": "hard"
+ },
+ {
+  "id": "RT-DIFF-033",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "zh",
+  "input": {
+   "text": "我的 Python 脚本在计费循环里报 KeyError 崩溃了，帮我找出原因并修复。"
+  },
+  "expect": "hard"
+ },
+ {
+  "id": "RT-DIFF-034",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "zh",
+  "input": {
+   "text": "我下周要和两个同事去里斯本待三天，能推荐几家市中心附近不错的餐厅吗？顺便说说每家大概的价位和特色菜，还有需不需要提前订位。"
+  },
+  "expect": "normal"
+ },
+ {
+  "id": "RT-DIFF-035",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "zh",
+  "input": {
+   "text": "你好，最近怎么样？",
+   "files": 1
+  },
+  "expect": "hard",
+  "note": "Une pièce jointe rend le message « difficile »."
+ },
+ {
+  "id": "RT-DIFF-036",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "fr",
+  "input": {
+   "text": "C'est quoi le code du wifi ?"
+  },
+  "expect": "easy",
+  "note": "Question simple qui contient le mot « code »."
+ },
+ {
+  "id": "RT-DIFF-037",
+  "area": "router",
+  "probe": "difficulty",
+  "lang": "en",
+  "input": {
+   "text": "Can you send me the report?"
+  },
+  "expect": "easy",
+  "note": "Question simple qui contient le mot « report »."
+ },
+ {
+  "id": "RT-EFF-001",
+  "area": "router",
+  "probe": "effort",
+  "lang": "fr",
+  "input": {
+   "text": "Réfléchis bien : quel prix pour notre nouvelle offre ?"
+  },
+  "expect": "high"
+ },
+ {
+  "id": "RT-EFF-002",
+  "area": "router",
+  "probe": "effort",
+  "lang": "fr",
+  "input": {
+   "text": "Réponds vite : quelle heure à Tokyo ?"
+  },
+  "expect": "low"
+ },
+ {
+  "id": "RT-EFF-003",
+  "area": "router",
+  "probe": "effort",
+  "lang": "en",
+  "input": {
+   "text": "Think hard: what price for our new offer?"
+  },
+  "expect": "high"
+ },
+ {
+  "id": "RT-EFF-004",
+  "area": "router",
+  "probe": "effort",
+  "lang": "en",
+  "input": {
+   "text": "Quick answer: what time is it in Tokyo?"
+  },
+  "expect": "low"
+ },
+ {
+  "id": "RT-EFF-005",
+  "area": "router",
+  "probe": "effort",
+  "lang": "es",
+  "input": {
+   "text": "Piensa bien: ¿qué precio para nuestra nueva oferta?"
+  },
+  "expect": "high"
+ },
+ {
+  "id": "RT-EFF-006",
+  "area": "router",
+  "probe": "effort",
+  "lang": "es",
+  "input": {
+   "text": "Responde rápido: ¿qué hora es en Tokio?"
+  },
+  "expect": "low"
+ },
+ {
+  "id": "RT-EFF-007",
+  "area": "router",
+  "probe": "effort",
+  "lang": "de",
+  "input": {
+   "text": "Denk gut nach: welcher Preis für unser neues Angebot?"
+  },
+  "expect": "high"
+ },
+ {
+  "id": "RT-EFF-008",
+  "area": "router",
+  "probe": "effort",
+  "lang": "de",
+  "input": {
+   "text": "Antworte schnell: wie spät ist es in Tokio?"
+  },
+  "expect": "low"
+ },
+ {
+  "id": "RT-EFF-009",
+  "area": "router",
+  "probe": "effort",
+  "lang": "it",
+  "input": {
+   "text": "Pensaci bene: che prezzo per la nostra nuova offerta?"
+  },
+  "expect": "high"
+ },
+ {
+  "id": "RT-EFF-010",
+  "area": "router",
+  "probe": "effort",
+  "lang": "it",
+  "input": {
+   "text": "Rispondi veloce: che ore sono a Tokyo?"
+  },
+  "expect": "low"
+ },
+ {
+  "id": "RT-EFF-011",
+  "area": "router",
+  "probe": "effort",
+  "lang": "pt",
+  "input": {
+   "text": "Pense bem: que preço para a nossa nova oferta?"
+  },
+  "expect": "high"
+ },
+ {
+  "id": "RT-EFF-012",
+  "area": "router",
+  "probe": "effort",
+  "lang": "pt",
+  "input": {
+   "text": "Responda rápido: que horas são em Tóquio?"
+  },
+  "expect": "low"
+ },
+ {
+  "id": "RT-EFF-013",
+  "area": "router",
+  "probe": "effort",
+  "lang": "zh",
+  "input": {
+   "text": "好好想想：我们的新套餐定什么价格？"
+  },
+  "expect": "high"
+ },
+ {
+  "id": "RT-EFF-014",
+  "area": "router",
+  "probe": "effort",
+  "lang": "zh",
+  "input": {
+   "text": "快速回答：东京现在几点？"
+  },
+  "expect": "low"
+ },
+ {
+  "id": "RT-EFF-015",
+  "area": "router",
+  "probe": "effort",
+  "lang": "fr",
+  "input": {
+   "text": "Je réfléchis bien à mon budget pour l'an prochain."
+  },
+  "expect": null,
+  "note": "Les mots au milieu de la phrase ne comptent pas."
+ },
+ {
+  "id": "RT-EFF-016",
+  "area": "router",
+  "probe": "effort",
+  "lang": "en",
+  "input": {
+   "text": "Can you think hard about this later?"
+  },
+  "expect": null,
+  "note": "Pas en tête de message."
+ },
+ {
+  "id": "RT-EFF-017",
+  "area": "router",
+  "probe": "effort",
+  "lang": "fr",
+  "input": {
+   "text": "Prends ton temps et prépare le bilan du trimestre."
+  },
+  "expect": "high"
+ },
+ {
+  "id": "RT-EFF-018",
+  "area": "router",
+  "probe": "effort",
+  "lang": "en",
+  "input": {
+   "text": "Please, take your time: draft the annual report."
+  },
+  "expect": "high"
+ }
+]
