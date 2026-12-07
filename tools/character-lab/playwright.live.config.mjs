@@ -9,7 +9,7 @@ export default defineConfig({
  testDir:'./live-e2e',timeout:120000,retries:0,workers:1,reporter:'list',
  outputDir:'test-results-live',
  use:{baseURL:'http://127.0.0.1:5188',browserName:'chromium',headless:true,
-  launchOptions:{args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']},
+  launchOptions:{args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']},
   trace:'retain-on-failure',screenshot:'only-on-failure'},
  webServer:{cwd:webRoot,command:`"${process.execPath}" "${vite}" --host 127.0.0.1 --port 5188 --strictPort`,url:'http://127.0.0.1:5188',reuseExistingServer:false,timeout:60000}
 });
