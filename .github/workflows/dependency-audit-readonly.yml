@@ -1,0 +1,70 @@
+name: dependency-audit-readonly
+on:
+  push:
+    branches: [audit/dependency-security-2026-12-07]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - directory: .
+            name: web-server
+          - directory: mobile
+            name: mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Read-only npm audits from the committed lockfile
+        working-directory: ${{ matrix.directory }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f package-lock.json
+          mkdir -p "$RUNNER_TEMP/dependency-audit"
+          for mode in all production; do
+            args=()
+            if [ "$mode" = production ]; then args+=(--omit=dev); fi
+            code=0
+            npm audit --package-lock-only --json "${args[@]}" > "$RUNNER_TEMP/dependency-audit/$mode.json" 2> "$RUNNER_TEMP/dependency-audit/$mode.stderr" || code=$?
+            printf '%s\n' "$code" > "$RUNNER_TEMP/dependency-audit/$mode.exit"
+          done
+          node --input-type=module <<'JS'
+          import fs from "node:fs";
+          import path from "node:path";
+          const dir = path.join(process.env.RUNNER_TEMP, "dependency-audit");
+          let invalid = false;
+          for (const mode of ["all", "production"]) {
+            const report = JSON.parse(fs.readFileSync(path.join(dir, mode + ".json"), "utf8"));
+            const code = fs.readFileSync(path.join(dir, mode + ".exit"), "utf8").trim();
+            if (!report.metadata?.vulnerabilities || !report.vulnerabilities || report.error) {
+              console.error("AUDIT_REPORT_INVALID", mode, "exit", code);
+              invalid = true; continue;
+            }
+            console.log("AUDIT_TOTALS", mode, JSON.stringify(report.metadata.vulnerabilities), "exit", code);
+            for (const [name, vuln] of Object.entries(report.vulnerabilities)) {
+              console.log("AUDIT_PACKAGE", mode, JSON.stringify({
+                name, severity: vuln.severity, direct: vuln.isDirect, range: vuln.range,
+                nodes: vuln.nodes, fix: vuln.fixAvailable,
+                via: vuln.via.map(v => typeof v === "string" ? v : {title:v.title, url:v.url, severity:v.severity, range:v.range, source:v.source})
+              }));
+            }
+          }
+          if (invalid) process.exitCode = 1;
+          JS
+      - name: Preserve audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-audit-${{ matrix.name }}
+          path: ${{ runner.temp }}/dependency-audit/
+          if-no-files-found: warn
+          retention-days: 14
