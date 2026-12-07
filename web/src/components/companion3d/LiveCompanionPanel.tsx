@@ -11,6 +11,7 @@ import { BotAvatar } from "../Avatar";
 import { resolveLiveFrame, type VoiceSignal } from "./live-state.mjs";
 import type { CompanionInput, CompanionLook } from "./renderer.mjs";
 import { readCompanionProfile, writeCompanionProfile, clearCompanionProfile, MAX_PROFILE_BYTES, type CompanionProfile } from "./profile-storage.mjs";
+import { COLLECTION, collectionProfileJson } from "../../../../tools/character-lab/src/collection.mjs";
 import "./companion.css";
 
 function lookOf(bot: Bot): CompanionLook {
@@ -46,6 +47,7 @@ function CompanionPanel({ bot, accountId, onClose }: { bot: Bot; accountId: stri
   const [signal,setSignal] = useState<VoiceSignal>("none");
   const [custom,setCustom] = useState(()=>initialProfile(accountId,bot.id));
   const [expanded,setExpanded] = useState(false);
+  const [collectionId,setCollectionId] = useState("");
   const request = useRef(0);
   useEffect(()=>()=>{request.current++;},[]);
   const importProfile = async (file: File) => {
@@ -58,6 +60,12 @@ function CompanionPanel({ bot, accountId, onClose }: { bot: Bot; accountId: stri
       const profile=writeCompanionProfile(localStorage,accountId,bot.id,json);
       setCustom({profile,notice:"saved"});
     }catch{if(generation===request.current)setCustom(previous=>({...previous,notice:"invalid"}));}
+  };
+  const applyCollection = () => {
+    if(!accountId||!collectionId)return;
+    request.current++;
+    try{const profile=writeCompanionProfile(localStorage,accountId,bot.id,collectionProfileJson(collectionId));setCustom({profile,notice:"saved"});}
+    catch{setCustom(previous=>({...previous,notice:"storageError"}));}
   };
   const resetProfile = () => {
     if(!accountId)return;
@@ -110,6 +118,7 @@ function CompanionPanel({ bot, accountId, onClose }: { bot: Bot; accountId: stri
     </div>
     {accountId&&<details className="companion-settings">
       <summary>{t("companion.profile")}{custom.profile&&<span className="companion-caption"> · {t("companion.custom")}</span>}</summary>
+      <div className="companion-collection"><label>{t("companion.collection")}<select className="input" value={collectionId} onChange={event=>setCollectionId(event.target.value)}><option value="">{t("companion.chooseDesign")}</option>{COLLECTION.map(entry=><option key={entry.id} value={entry.id}>{entry.name}</option>)}</select></label><button type="button" className="btn btn-small" disabled={!collectionId} onClick={applyCollection}>{t("companion.applyDesign")}</button></div>
       <label className="companion-file">{t("companion.import")}<input type="file" accept=".json,application/json" onChange={event=>{const file=event.target.files?.[0];event.target.value="";if(file)void importProfile(file);}} /></label>
       <div className="companion-profile-row">
         <button type="button" className="btn btn-small" onClick={resetProfile}>{t("companion.resetProfile")}</button>
