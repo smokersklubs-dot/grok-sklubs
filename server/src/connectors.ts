@@ -24,8 +24,9 @@ import { connectWithFallback, fetchForConnector, privateConnectors } from "./mcp
  */
 
 interface LiveConnector { client: Client; provider: ConnectorOAuth | null; tools: { name: string; description: string; readOnly: boolean; destructive: boolean; schema: ToolSpec["inputSchema"] }[] }
-interface Entry { record: ConnectorRecord; live: LiveConnector | null; error: string | null; connecting: Promise<void> | null; needsAuth: boolean; failedAt?: number; errorStatus?: number; /** L51: when its tool calls last failed for want of an answer (connectorhealth.ts). */ callFailures?: number[] }
+interface Entry { record: ConnectorRecord; live: LiveConnector | null; error: string | null; connecting: Promise<void> | null; needsAuth: boolean; failedAt?: number; errorStatus?: number; /** L51: when its tool calls last failed for want of an answer (connectorhealth.ts). */ callFailures?: number[]; /** The app answered 404/410 at its address: it is gone, its saved tools are not offered. */ gone?: boolean; /** L51 marked it down after calls got no answer: its saved tools are not offered either. */ downByCalls?: boolean }
 interface ConnectorRecord { id: string; userId: string; name: string; url: string; tokenEnc: string | null; auth: ConnectorAuth }
+type LiveTool = LiveConnector["tools"][number];
 
 const entries = new Map<string, Entry>();
 const authOf = (r: any): ConnectorAuth => (r.auth === "oauth" ? "oauth" : r.token_enc ? "token" : "none");
@@ -187,6 +188,34 @@ async function connect(entry: Entry) {
   };
   entry.error = null;
   entry.needsAuth = false;
+  entry.gone = false;
+  entry.downByCalls = false;
+  saveToolsCache(record.id, entry.live.tools);
+}
+
+// ── Saved tool lists (opencode-style resilience) ─────────────────────────────
+/**
+ * The last tool list each app gave is kept (connectors.tools_cache). While the app is still connecting (a fresh start, a
+ * slow app) or failed its last connection attempt, a bot's turn is offered these saved tools instead of waiting or losing
+ * them; the first call reconnects. Not offered when the app wants a sign-in, is gone (404/410 at its address), or was
+ * marked down by L51 (calls without an answer): there the bot must not keep trying.
+ */
+const CONNECT_WAIT_MS = 2_000;
+function saveToolsCache(id: string, tools: LiveTool[]) {
+  try { q.run("UPDATE connectors SET tools_cache = ? WHERE id = ?", JSON.stringify({ at: now(), tools }), id); } catch { /* a cache only */ }
+}
+export function savedTools(id: string): LiveTool[] {
+  try {
+    const r = q.get<{ tools_cache: string | null }>("SELECT tools_cache FROM connectors WHERE id = ?", id);
+    const j = r?.tools_cache ? (JSON.parse(r.tools_cache) as { tools?: unknown }) : null;
+    return Array.isArray(j?.tools) ? (j!.tools as LiveTool[]).filter((t) => t && typeof t.name === "string" && !!t.schema && typeof t.schema === "object") : [];
+  } catch { return []; }
+}
+const savedToolsUsable = (e: Entry) => !e.live && !e.needsAuth && !e.gone && !e.downByCalls;
+/** MCP: a server that no longer knows the session answers 404 (or 400 naming the session); the client starts a new one. */
+export function sessionLost(err: unknown): boolean {
+  if (!(err instanceof StreamableHTTPError)) return false;
+  return err.code === 404 || (err.code === 400 && /session/i.test(err.message));
 }
 
 /** RFC 9728: a server that wants OAuth publishes protected-resource metadata naming its authorization server. */
@@ -213,16 +242,16 @@ export function connectionStatus(err: unknown): number | undefined {
   return err instanceof StreamableHTTPError && typeof err.code === "number" && err.code >= 400 && err.code <= 599 ? err.code : undefined;
 }
 
-function ensure(record: ConnectorRecord): Entry {
+function ensure(record: ConnectorRecord, force = false): Entry {
   let entry = entries.get(record.id);
   if (!entry) entries.set(record.id, (entry = { record, live: null, error: null, connecting: null, needsAuth: false }));
   // A connector waiting for a sign-in stays put until the user signs in (or asks to retry). One that just
   // failed waits a minute before trying again on its own, so that listing apps never loops on reconnects.
-  const coolingDown = !!entry.error && Date.now() - (entry.failedAt ?? 0) < RETRY_AFTER_MS;
+  const coolingDown = !force && !!entry.error && Date.now() - (entry.failedAt ?? 0) < RETRY_AFTER_MS;
   if (!entry.live && !entry.connecting && !entry.needsAuth && !coolingDown) {
     const e = entry;
     e.connecting = connect(e)
-      .catch((err) => { e.error = connectionProblem(err); e.errorStatus = connectionStatus(err); e.failedAt = Date.now(); })
+      .catch((err) => { e.error = connectionProblem(err); e.errorStatus = connectionStatus(err); e.failedAt = Date.now(); e.gone = e.errorStatus === 404 || e.errorStatus === 410; })
       .finally(() => { e.connecting = null; emit(record.userId, { type: "connectors" }); });
   }
   return entry;
@@ -439,8 +468,10 @@ export const connectors = {
     const out = [];
     for (const record of recordsFor(userId).filter((r) => connectorAllowedFor(r.id, botId))) {
       const entry = ensure(record);
-      if (entry.connecting) await entry.connecting;
-      for (const t of entry.live?.tools ?? []) {
+      // A slow app does not hold the turn: after a short wait its saved tools are offered, and the first call waits for it.
+      const saved = savedToolsUsable(entry) ? savedTools(record.id) : [];
+      if (entry.connecting) await (saved.length ? Promise.race([entry.connecting, new Promise((r) => setTimeout(r, CONNECT_WAIT_MS).unref?.())]) : entry.connecting);
+      for (const t of entry.live?.tools ?? (savedToolsUsable(entry) ? saved : [])) {
         out.push({
           spec: { name: `app_${slug(record.name)}__${t.name}`.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 64), description: `[${record.name}] ${t.description}`, inputSchema: t.schema },
           connectorId: record.id, connectorName: record.name, remoteName: t.name, readOnly: t.readOnly, destructive: t.destructive,
@@ -451,8 +482,11 @@ export const connectors = {
   },
   async call(connectorId: string, tool: string, args: Record<string, unknown>, botId?: string, signal?: AbortSignal): Promise<{ text: string; isError: boolean }> {
     if (!connectorAllowedFor(connectorId, botId)) throw new Error("this bot may not use this app: the owner unticked it in Settings → Apps"); // L159
-    const entry = entries.get(connectorId);
-    if (!entry?.live) throw new Error(entry ? downLine(entry.record.name, entry.error, entry.failedAt) : "this connector is not connected right now"); // L51: say it is down, and that retrying will not help
+    let found = entries.get(connectorId);
+    // A tool offered from the saved list: (re)connect now, without the one-minute pause, and wait for it.
+    if (found && savedToolsUsable(found)) { found = ensure(found.record, true); if (found.connecting) await found.connecting; }
+    if (!found?.live) throw new Error(found ? downLine(found.record.name, found.error, found.failedAt) : "this connector is not connected right now"); // L51: say it is down, and that retrying will not help
+    let entry: Entry = found;
     const signInAgain = () => {
       markNeedsAuth(entry, "the sign-in expired");
       emit(entry.record.userId, { type: "connectors" });
@@ -463,16 +497,29 @@ export const connectors = {
       try { await auth(provider, { serverUrl: entry.record.url, fetchFn: guardedFetch }); } catch { provider.needsSignIn = true; }
       if (provider.needsSignIn) throw signInAgain();
     }
-    const live = entry.live;
+    let live: LiveConnector = found.live;
     const voiceStudio = entry.record.name.toLowerCase() === "voicestudio";
     const longAudio = voiceStudio && (tool === "generate_speech" || tool === "transcribe");
     let res;
     // MCP elicitation (mcpelicit.ts): the call waits while the app's question waits for the owner; its usual timeout (60 s, the SDK default; 5 min for long audio) counts outside that wait.
-    try { res = await callWithElicitation(connectorId, botId, signal, longAudio ? 300_000 : 60_000, (s, timeout) => live.client.callTool({ name: tool, arguments: args }, undefined, { signal: s, timeout })); entry.callFailures = []; }
+    const once = () => callWithElicitation(connectorId, botId, signal, longAudio ? 300_000 : 60_000, (s, timeout) => live.client.callTool({ name: tool, arguments: args }, undefined, { signal: s, timeout }));
+    try {
+      try { res = await once(); }
+      catch (err) {
+        // The app forgot our session (it restarted): the request was refused before it ran, so one new session and one retry.
+        if (!sessionLost(err) || signal?.aborted) throw err;
+        const old = live; entry.live = null; void old.client.close().catch(() => {});
+        entry = ensure(entry.record, true); if (entry.connecting) await entry.connecting;
+        if (!entry.live) throw err;
+        live = entry.live;
+        res = await once();
+      }
+      entry.callFailures = [];
+    }
     catch (err) {
       if (err instanceof UnauthorizedError || live.provider?.needsSignIn) throw signInAgain();
       // L51: two calls in a row that get no answer (network, 5xx, timeout) within 5 minutes: the app is marked down, its tools leave the turn, the bot is told not to retry.
-      if (!signal?.aborted && noteCallFailure(entry, err)) { entry.error = connectionProblem(err); entry.errorStatus = connectionStatus(err); entry.failedAt = Date.now(); entry.live = null; void live.client.close().catch(() => {}); emit(entry.record.userId, { type: "connectors" }); throw new Error(downLine(entry.record.name, entry.error, entry.failedAt)); }
+      if (!signal?.aborted && noteCallFailure(entry, err)) { entry.downByCalls = true; entry.error = connectionProblem(err); entry.errorStatus = connectionStatus(err); entry.failedAt = Date.now(); entry.live = null; void live.client.close().catch(() => {}); emit(entry.record.userId, { type: "connectors" }); throw new Error(downLine(entry.record.name, entry.error, entry.failedAt)); }
       throw err;
     }
     const parts = Array.isArray(res.content) ? res.content : [];

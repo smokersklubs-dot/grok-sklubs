@@ -518,7 +518,7 @@ export function RoutineExtras({ r }: { r: Routine }) {
       {r.skipUnchanged && <span className="chip chip-quiet" title={t("routine.skipsHint", { inputs: r.inputs.join(", ") })}><Icon name="eye" size={11} /> {t("routine.skips")}</span>}
       {r.running && <span className="chip state-working">{t("routine.runningChip")}</span>}
       {r.failures > 0 && <span className="chip state-error">{t("routine.failures", { n: r.failures })}</span>}
-      {r.pausedReason && <span className="chip state-error">{r.pausedReason}</span>}
+      {r.pausedReason && <span className={`chip ${r.pausedReason.startsWith("✓") ? "state-done" : "state-error"}`}>{r.pausedReason}</span>}{/* L191: a routine paused because its goal was reached is done, not broken */}
       <RoutineRules r={r} />
     </div>
   );
