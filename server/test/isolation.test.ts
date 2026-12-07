@@ -235,7 +235,7 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     // DS-Bot item 4 (channelroutes.ts): a group chat the bot was called in (turning it on, off or forgetting it is the owner's alone).
     "channel-groups:gid": "a_group",
     // Turn control (turncontrolroutes.ts, messageactionroutes.ts): a kept note, a change to undo (the owner's alone).
-    "notes:noteId": "1", "undo:undoId": "und_alpha",
+    "notes:noteId": "1", "waits:waitId": "1", "undo:undoId": "und_alpha",
     // Wave 7 comfort (chatcomfortroutes.ts): a trashed bot, a conversation of A's bot (restore, rename, reopen are the owner's alone).
     "bot-trash:trashId": "a_trash", "conversations:gen": "1",
     // Wave 7 extensions (extroutes.ts): a shared document and one of its versions, a phone request, another agent, a plugin; the one-time location page.

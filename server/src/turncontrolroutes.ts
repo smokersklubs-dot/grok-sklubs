@@ -8,6 +8,7 @@ import { answerSide, sideCommand } from "./agent/sidequestion.js";
 import { editNote, moveNote, removeNote, takeNote, waitingNotes } from "./agent/steering.js";
 import { askMode, setAskMode, setSectionLead } from "./agent/askrules.js";
 import { hasWork, isStopEmoji, stopCommand, stopText, stopWork, type StopReport } from "./agent/stopcommand.js"; import { planTyped } from "./turnplusroutes.js";
+import { dropWake, plannedWakes } from "./agent/waitlater.js";
 import { tr } from "./i18n.js";
 import { fail } from "./routeinput.js";
 import { bots, rows, users, type BotRecord, type UserRecord } from "./store.js";
@@ -78,6 +79,16 @@ export function registerTurnControl<E extends { Variables: { user: UserRecord } 
     const bot = ownAgent(c);
     if (!removeNote(bot.id, Number(c.req.param("noteId")))) return c.json({ error: tr(c.get("user").locale, "The bot has already read this message.") }, 404);
     return c.json({ ok: true, notes: waitingNotes(bot.id) });
+  });
+  /** OBT-043: the waits the bot planned (« repasse plus tard », agent/waitlater.ts), shown above the composer; « Annuler » drops one. */
+  const waits = (botId: string) => plannedWakes(botId).map((w) => ({ id: w.id, thread: w.thread, dueAt: w.due_at, reason: w.reason }));
+  api.get("/bots/:id/waits", (c) => c.json({ waits: waits(ownAgent(c).id) }));
+  api.delete("/bots/:id/waits/:waitId", (c) => {
+    const bot = ownAgent(c);
+    const w = plannedWakes(bot.id).find((x) => x.id === Number(c.req.param("waitId")));
+    if (!w || !dropWake(bot.id, w.id)) return c.json({ error: tr(c.get("user").locale, "This wait is already over.") }, 404);
+    rows.append(bot, { kind: "notice", tone: "info", text: tr(c.get("user").locale, "Wait cancelled: {bot} will not come back to this by itself ({reason}).", { bot: bot.name, reason: w.reason }) }, w.thread || undefined);
+    return c.json({ ok: true, waits: waits(bot.id) });
   });
   /** OBT-025 / OBT-029: rewrite a waiting note (`text`) or move it one place (`move`: -1 up, 1 down) before the bot reads it. */
   api.patch("/bots/:id/notes/:noteId", async (c) => {

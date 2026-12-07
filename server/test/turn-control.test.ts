@@ -302,4 +302,21 @@ test("L97: wait_until frees the bot and wakes it in the same conversation; bound
   assert.equal(q.get("SELECT 1 FROM wake_later WHERE bot_id = ?", b.id), undefined);
 });
 
+test("OBT-043: the planned waits are listed and one can be cancelled; a cancelled wait never wakes the bot", async () => {
+  const { scheduleWake } = await import("../src/agent/waitlater.js");
+  const b: Bot = (await call("POST", "/bots", { name: "Patient" })).json.bot;
+  const first = scheduleWake({ botId: b.id, thread: 0, minutes: 10, reason: "la livraison", chain: 1 });
+  scheduleWake({ botId: b.id, thread: 0, minutes: 20, reason: "le build", chain: 1 });
+  const listed = (await call("GET", `/bots/${b.id}/waits`)).json.waits as { id: number; reason: string; dueAt: number }[];
+  assert.deepEqual(listed.map((w) => w.reason), ["la livraison", "le build"]);
+  assert.ok(listed[0].dueAt > Date.now());
+  const del = await call("DELETE", `/bots/${b.id}/waits/${first}`);
+  assert.equal(del.status, 200);
+  assert.deepEqual(del.json.waits.map((w: { reason: string }) => w.reason), ["le build"]);
+  assert.equal((await call("DELETE", `/bots/${b.id}/waits/${first}`)).status, 404, "already cancelled");
+  assert.ok((await notices(b.id)).some((t) => /la livraison/.test(t)), "the chat says the wait was cancelled");
+  assert.equal(await fireDueWakes(Date.now() + 15 * 60_000), 0, "the cancelled wait does not fire");
+  await call("DELETE", `/bots/${b.id}/waits/${listed[1].id}`);
+});
+
 test("teardown", async () => { await closeAllDesktops(); });

@@ -169,7 +169,7 @@ any route. Tokens are refreshed before they expire and on a 401; when the refres
 |---|---|---|---|
 | POST | `/bots/:id/calls` | – | `{ callId }` — a voice call starts; writes a "call started" event row |
 | POST | `/bots/:id/calls/:callId/end` | `{ transcript: {role:"user"\|"assistant", text}[] }` | `{ ok }` — writes a "call ended" event row with `call` (duration, transcript); a one-line summary is added to it shortly after |
-| GET | `/search?q=` | – | `{ hits: SearchHit[] }` — message search across all the user's bots, including earlier conversations (max 40, best match first — accents and plurals folded, then newest; `q` needs 2+ characters) |
+| GET | `/search?q=` | – | `{ hits: SearchHit[], routines: RoutineHit[], files: FileHit[] }` — message search across all the user's bots, including earlier conversations (max 40, best match first — accents and plurals folded, then newest; `q` needs 2+ characters); `routines` (by name) and `files` (by path in the workspace) come from the caller's own bots only (`globalsearch.ts`) |
 | GET | `/bots/:id/history/:generation` | – | `{ rows: Row[] }` — read-only rows of an earlier conversation of that bot |
 | POST | `/bots/:id/memories` | `{ text }` | `{ memory }` — add a memory |
 | GET | `/routines/:id/runs` | – | `{ runs: RoutineRun[] }` — newest first, max 30 |
