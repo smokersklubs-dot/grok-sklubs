@@ -12,6 +12,8 @@ RUN npm ci
 COPY tsconfig.base.json ./
 COPY server server
 COPY web web
+# Shared procedural character runtime, bundled into the optional web companion.
+COPY tools/character-lab/src tools/character-lab/src
 COPY mobile/shared mobile/shared
 RUN npm run build && npm prune --omit=dev
 # Which build this is (server/src/buildinfo.ts → GET /api/health, the doctor, `npm run release:check`). Declared after
