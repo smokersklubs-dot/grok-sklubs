@@ -31,7 +31,7 @@ export function StudioPacing({ bot, story, editable, onChange }: { bot: string; 
     if (!open || !bot) return;
     const request = new AbortController();
     api<{ entries: FileEntry[] }>("GET", "/bots/" + enc(bot) + "/files?path=uploads", undefined, request.signal)
-      .then(r => { if (!request.signal.aborted) setFiles(r.entries.filter(f => !f.dir && /\.(mp4|mov|webm)$/i.test(f.name) && !/^stock-/i.test(f.name)).sort((a, b) => b.modifiedAt - a.modifiedAt)); })
+      .then(r => { if (!request.signal.aborted) setFiles((Array.isArray(r?.entries) ? r.entries : []).filter(f => !f.dir && /\.(mp4|mov|webm)$/i.test(f.name) && !/^stock-/i.test(f.name)).sort((a, b) => b.modifiedAt - a.modifiedAt)); })
       .catch(e => { if (!request.signal.aborted) setError(errText(e)); });
     return () => request.abort();
   }, [bot, open]);

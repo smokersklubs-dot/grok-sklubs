@@ -35,7 +35,7 @@ export function StudioStock({ bot, story, editable, time, onSeek, onChange }: {
   const [waiting, setWaiting] = useState<string | null>(null);
   const total = duration(story);
   const list = story.cutaways ?? [];
-  useEffect(() => { api<{ keys: StockKey[] }>("GET", "/studio-stock/keys").then(r => setKeys(r.keys)).catch(() => {}); }, []);
+  useEffect(() => { api<{ keys: StockKey[] }>("GET", "/studio-stock/keys").then(r => setKeys(Array.isArray(r?.keys) ? r.keys : [])).catch(() => {}); }, []);
   const place = (id: string, file: { path: string; name: string; seconds?: number; still?: boolean }, credit?: StudioCredit) => {
     const next = placeCutaway(story, id, file, total, credit);
     if (next) onChange(next); else setError(tr("studio.stock.noFit"));
