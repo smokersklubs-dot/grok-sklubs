@@ -205,7 +205,7 @@ export class OpenAiCompatProvider implements LlmProvider {
     try {
       res = await (this.opts.fetch ?? fetch)(`${this.opts.baseUrl.replace(/\/$/, "")}/chat/completions`, {
         method: "POST",
-        headers: { ...this.opts.headers, ...(convId ? { "x-grok-conv-id": convId } : {}), "content-type": "application/json", authorization: `Bearer ${this.key()}` },
+        headers: { ...this.opts.headers, ...(convId ? { "x-grok-conv-id": convId } : {}), "content-type": "application/json", ...(this.key() ? { authorization: `Bearer ${this.key()}` } : {}) },
         body: JSON.stringify(body),
         signal: req.signal,
       });

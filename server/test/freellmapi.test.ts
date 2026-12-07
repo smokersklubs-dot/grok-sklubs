@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -10,12 +10,9 @@ process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "sklubot-freellmapi-test-"));
 process.env.SESSION_SECRET = "freellmapi-test-secret-freellmapi-test-secret";
 process.env.NO_SCHEDULER = "1";
 process.env.COMPUTER = "browser";
-process.env.FREELLMAPI_HOME = join(process.env.DATA_DIR, "runtime");
-mkdirSync(join(process.env.FREELLMAPI_HOME, "server", "dist"), { recursive: true });
-writeFileSync(join(process.env.FREELLMAPI_HOME, "node"), "not used");
-writeFileSync(join(process.env.FREELLMAPI_HOME, "server", "dist", "index.js"), "not used");
+process.env.FREELLMAPI_ENABLED = "1";
 
-const { registerFreeLlmRoutes, freeLlmRef } = await import("../src/freellmapi.js");
+const { registerFreeLlmRoutes, freeLlmRef, freeLlmProviderFor, _setFreeLlmFetch } = await import("../src/freellmapi.js");
 const { q } = await import("../src/db.js");
 const { unseal } = await import("../src/auth.js");
 const { users } = await import("../src/store.js");
@@ -66,4 +63,34 @@ test("FreeLLMAPI is selectable without a key and personal credentials stay with 
   await request("first", "DELETE", "/freellmapi/openrouter");
   assert.equal(modelAvailable(own, first.id), false);
   assert.ok(modelAvailable(free, first.id));
+});
+
+test("free models call each service's own API directly: Kilo without a key, OpenRouter with the account's key", async () => {
+  const owner = users.create("direct@example.com", "Direct", "unused", "fr");
+  const calls: Array<{ url: string; auth: string | null; model: unknown; redirect: unknown }> = [];
+  _setFreeLlmFetch(async (url, init) => {
+    const body = JSON.parse(String(init.body));
+    calls.push({ url, auth: new Headers(init.headers).get("authorization"), model: body.model, redirect: init.redirect });
+    return new Response(JSON.stringify({ choices: [{ message: { role: "assistant", content: "ok" }, finish_reason: "stop" }], usage: { prompt_tokens: 3, completion_tokens: 1 } }), { headers: { "content-type": "application/json" } });
+  });
+  try {
+    const app = new Hono<{ Variables: { user: UserRecord } }>();
+    app.use("*", async (c, next) => { c.set("user", owner); await next(); });
+    registerFreeLlmRoutes(app, async () => new Response(null, { status: 200 }));
+    await app.request("/freellmapi/openrouter", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ key: "sk-or-own-key" }) });
+    const p = freeLlmProviderFor(owner.id)!;
+    const ask = (model: string) => p.runTurn({ model, system: "s", messages: [{ role: "user", content: [{ type: "text", text: "hi" }] }], tools: [], effort: "medium" } as any);
+    const free = await ask("kilo-auto/free");
+    const own = await ask("openrouter/free");
+    assert.equal(free.usage.costUsd, 0);
+    assert.equal(own.usage.costUsd, 0);
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].url, "https://ai-gateway.kilo.ai/api/v1/chat/completions");
+    assert.equal(calls[0].auth, null);
+    assert.equal(calls[0].model, "kilo-auto/free");
+    assert.equal(calls[1].url, "https://openrouter.ai/api/v1/chat/completions");
+    assert.equal(calls[1].auth, "Bearer sk-or-own-key");
+    assert.equal(calls[1].model, "openrouter/free");
+    assert.ok(calls.every((c) => c.redirect === "error"));
+  } finally { _setFreeLlmFetch(null); }
 });
