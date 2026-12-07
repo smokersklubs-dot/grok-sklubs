@@ -906,10 +906,8 @@ export interface VoiceSettings {
   tts: { provider: TtsProvider; url: string; model: string; voice: string; hasKey: boolean };
   /** Barge-in sensitivity: how loud (0-1 scale) and how long (ms) the user must speak to cut the bot off. */
   bargeIn: { enabled: boolean; minSpeechMs: number };
-  /** Fish Audio (voice/fish.ts): one key (sealed, never returned) for its speech, transcription and voice library. */
-  fish?: { hasKey: boolean };
-  /** ElevenLabs (voice/elevenlabs.ts): one key (sealed, never returned) for its speech and transcription. */
-  elevenlabs?: { hasKey: boolean };
+  /** Fish Audio (voice/fish.ts) and ElevenLabs (voice/elevenlabs.ts): one key each (sealed, never returned). */
+  fish?: { hasKey: boolean }; elevenlabs?: { hasKey: boolean };
 }
 /**
  * A bot's own voice (voice/botvoice.ts), chosen in its settings: from Fish Audio's library (`voiceId` = the voice's public
