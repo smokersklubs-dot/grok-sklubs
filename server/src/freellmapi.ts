@@ -1,8 +1,6 @@
-import { createHash } from "node:crypto";
 import type { Hono } from "hono";
 import { seal, unseal } from "./auth.js";
 import { q } from "./db.js";
-import { freeLlmAvailable, retireFreeLlmConnections, withFreeLlmConnection } from "./freellmapi-bridge.js";
 import { RateWindow } from "./hardening.js";
 import { localize } from "./lang/index.js";
 import { ANONYMOUS_MODEL, FREE_LLM_PROVIDERS, isFreeLlmProviderId, NATIVE_FREE_LLM_ID, type FreeLlmProviderId } from "./llm/freellmapi-models.js";
@@ -21,10 +19,7 @@ function savedFor(userId: string): Saved[] {
     .filter((row) => isFreeLlmProviderId(row.provider));
 }
 
-const freeEndpoint = () => ({
-  baseUrl: "https://ai-gateway.kilo.ai/api/v1", label: "Kilo gratuit",
-  models: [{ model: "kilo-auto/free", displayName: ANONYMOUS_MODEL, supportsTools: true, supportsVision: false }],
-});
+const KILO_BASE_URL = "https://ai-gateway.kilo.ai/api/v1";
 
 function useAnonymousCall(userId: string) {
   const day = new Date().toISOString().slice(0, 10);
@@ -39,8 +34,23 @@ function useAnonymousCall(userId: string) {
 const routeFor = (name: string) => Object.values(FREE_LLM_PROVIDERS).find((route) => route.model === name);
 export const freeLlmRef = (model: string) => `${NATIVE_FREE_LLM_ID}:${model}`;
 
+/**
+ * The free models, called directly on each service's own documented OpenAI-compatible API (no local relay):
+ *  - Kilo: "The gateway allows unauthenticated access for free models only", identified by IP, 200 requests per hour per IP;
+ *    `kilo-auto/free` ("Free with limited capability. No credits required."), base https://ai-gateway.kilo.ai/api/v1.
+ *    https://kilo.ai/docs/gateway/authentication , https://kilo.ai/docs/gateway/models-and-providers (read 2026-12-07)
+ *  - OpenRouter (https://openrouter.ai/api/v1) and Google Gemini's OpenAI compatibility
+ *    (https://generativelanguage.googleapis.com/v1beta/openai), each with the account's own key.
+ * Every request goes through the outbound guard (net.ts guardedFetch), never follows a redirect, and is cut by the
+ * usual model time limits (llm/timeouts.ts, applied to every provider handed out by llm/index.ts).
+ */
+type Fetch = (url: string, init: RequestInit) => Promise<Response>;
+let outbound: Fetch = guardedFetch;
+/** Tests: a fake upstream (null puts the guarded fetch back). */
+export const _setFreeLlmFetch = (fn: Fetch | null) => { outbound = fn ?? guardedFetch; };
+const directFetch: Fetch = (url, init) => outbound(url, { ...init, redirect: "error" });
+
 export function freeLlmProviderFor(userId: string): (LlmProvider & { readsImages(model: string): boolean }) | null {
-  if (!freeLlmAvailable()) return null;
   return {
     id: NATIVE_FREE_LLM_ID,
     label: "FreeLLMAPI",
@@ -54,42 +64,33 @@ export function freeLlmProviderFor(userId: string): (LlmProvider & { readsImages
       const saved = anonymous ? [] : savedFor(userId).filter((row) => FREE_LLM_PROVIDERS[row.provider] === route);
       const apiKey = saved[0] ? unseal(saved[0].key_enc) : null;
       if (!anonymous && (!route || !apiKey)) throw new ProviderError("Connect your own provider key in Settings → Models to use this FreeLLMAPI model.", { status: 403, transient: false });
-      const version = anonymous ? "anonymous" : createHash("sha256").update(saved[0].key_enc).digest("hex");
-      const endpoint = route && apiKey
-        ? { baseUrl: route.origin, label: route.name, apiKey, models: [{ model, displayName: route.alias, supportsTools: true, supportsVision: route.images }] }
-        : freeEndpoint();
-      const alias = route?.alias ?? ANONYMOUS_MODEL;
-      return withFreeLlmConnection({ userId, version, endpoints: [endpoint] }, req.signal, async (local) => {
-        if (req.signal?.aborted) throw req.signal.reason;
-        if (anonymous) useAnonymousCall(userId);
-        const client = new OpenAiCompatProvider({
-          id: NATIVE_FREE_LLM_ID, label: "FreeLLMAPI", baseUrl: `${local.origin}/v1`, apiKey: () => local.key,
-          apiKeyEnv: "", models: [alias], images: route?.images ?? false,
-          fetch: local.fetch ?? ((url, init) => fetch(url, { ...init, redirect: "error" })),
-          extraBody: () => ({ max_tokens: Math.min(req.maxTokens ?? 8192, 8192) }),
-        });
-        const result = await client.runTurn({ ...req, model: alias });
-        return { ...result, model, usage: { ...result.usage, ...(anonymous || route === FREE_LLM_PROVIDERS.openrouter ? { costUsd: 0 } : {}) } };
+      if (req.signal?.aborted) throw req.signal.reason;
+      if (anonymous) useAnonymousCall(userId);
+      const client = new OpenAiCompatProvider({
+        id: NATIVE_FREE_LLM_ID, label: anonymous ? "Kilo" : route!.name, baseUrl: anonymous ? KILO_BASE_URL : route!.origin,
+        apiKey: () => apiKey, apiKeyEnv: "", models: [model], images: route?.images ?? false, fetch: directFetch,
+        extraBody: () => ({ max_tokens: Math.min(req.maxTokens ?? 8192, 8192) }),
       });
+      const result = await client.runTurn(req);
+      return { ...result, model, usage: { ...result.usage, ...(anonymous || route === FREE_LLM_PROVIDERS.openrouter ? { costUsd: 0 } : {}) } };
     },
     readsImages: (id: string) => routeFor(id)?.images ?? false,
   };
 }
 
 const FR = {
-  "FreeLLMAPI is unavailable. Try again shortly.": "FreeLLMAPI est momentanément indisponible. Réessaie dans un instant.",
   "Choose a provider and enter an API key.": "Choisis un fournisseur et saisis une clé API.",
   "This provider refused the key.": "Le fournisseur a refusé la clé.",
   "The provider could not verify the key. Try again shortly.": "Le fournisseur n’a pas pu vérifier la clé. Réessaie dans un instant.",
   "Too many tries. Wait a little and try again.": "Trop d’essais. Attends un peu avant de réessayer.",
 };
 
-export function registerFreeLlmRoutes(api: Hono<any>, verify = guardedFetch, runtimeAvailable = freeLlmAvailable) {
+export function registerFreeLlmRoutes(api: Hono<any>, verify = guardedFetch) {
   const checks = new RateWindow(8, 60_000);
   function status(userId: string) {
     const connected = new Set(savedFor(userId).map((row) => row.provider));
     return {
-      available: runtimeAvailable(), freeRef: freeLlmRef("kilo-auto/free"), dailyLimit: DAILY_FREE_CALLS,
+      available: true, freeRef: freeLlmRef("kilo-auto/free"), dailyLimit: DAILY_FREE_CALLS,
       providers: Object.entries(FREE_LLM_PROVIDERS).map(([id, route]) => ({ id, name: route.name, link: route.link, ref: freeLlmRef(route.model), connected: connected.has(id as FreeLlmProviderId) })),
     };
   }
@@ -101,7 +102,6 @@ export function registerFreeLlmRoutes(api: Hono<any>, verify = guardedFetch, run
     const data = await c.req.json().catch(() => null);
     const key = typeof data?.key === "string" ? data.key.trim() : "";
     if (!isFreeLlmProviderId(id) || !/^[\x21-\x7e]{8,512}$/.test(key)) return error("Choose a provider and enter an API key.", 400);
-    if (!runtimeAvailable()) return error("FreeLLMAPI is unavailable. Try again shortly.", 503);
     if (checks.over(user.id)) return error("Too many tries. Wait a little and try again.", 429);
     try {
       const headers: Record<string, string> = id === "google" ? { "x-goog-api-key": key } : { authorization: `Bearer ${key}` };
@@ -111,7 +111,6 @@ export function registerFreeLlmRoutes(api: Hono<any>, verify = guardedFetch, run
       if (!res.ok) return error("The provider could not verify the key. Try again shortly.", 502);
     } catch { return error("The provider could not verify the key. Try again shortly.", 502); }
     q.run("INSERT INTO freellmapi_keys (user_id, provider, key_enc) VALUES (?, ?, ?) ON CONFLICT (user_id, provider) DO UPDATE SET key_enc = excluded.key_enc", user.id, id, seal(key));
-    await retireFreeLlmConnections(user.id);
     audit(user.id, "apps", `FreeLLMAPI: ${id} connected`);
     return c.json(status(user.id));
   });
@@ -119,8 +118,7 @@ export function registerFreeLlmRoutes(api: Hono<any>, verify = guardedFetch, run
     const user = c.get("user") as UserRecord;
     const id = c.req.param("provider");
     if (isFreeLlmProviderId(id) && q.run("DELETE FROM freellmapi_keys WHERE user_id = ? AND provider = ?", user.id, id).changes) {
-      await retireFreeLlmConnections(user.id);
-      audit(user.id, "apps", `FreeLLMAPI: ${id} disconnected`);
+        audit(user.id, "apps", `FreeLLMAPI: ${id} disconnected`);
     }
     return c.json(status(user.id));
   });
