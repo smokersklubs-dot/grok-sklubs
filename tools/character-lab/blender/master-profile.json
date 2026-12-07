@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 2,
+  "shape": "cloud",
+  "material": "silicone",
+  "color": "#e7e5f4",
+  "personality": "curious",
+  "energy": 0.65,
+  "stiffness": 80,
+  "damping": 12,
+  "reducedMotion": false,
+  "lobes": 6,
+  "softness": 0.5,
+  "width": 1,
+  "height": 1,
+  "depth": 1,
+  "eyeStyle": "oval",
+  "eyeSize": 1,
+  "eyeSpacing": 1,
+  "eyeColor": "#090a0d",
+  "accessory": "none"
+}
