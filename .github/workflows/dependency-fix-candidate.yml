@@ -27,25 +27,45 @@ jobs:
           import fs from "node:fs";
           import {execFileSync} from "node:child_process";
           import {createHash} from "node:crypto";
-          const files = ["package.json", "web/package.json", "mobile/package.json", "package-lock.json", "mobile/package-lock.json"];
-          for (const file of files) {
-            const old = JSON.parse(execFileSync("git", ["show", "HEAD:" + file], {encoding:"utf8"}));
-            const raw = fs.readFileSync(file, "utf8");
-            const now = JSON.parse(raw);
-            if (JSON.stringify(old) === JSON.stringify(now)) continue;
+          // Select only the exact package metadata resolved by npm for the intended upgrades.
+          // Preserve unrelated lockfile entries (including platform-specific optional packages) byte-for-byte semantically.
+          const plan = {
+            "package-lock.json": ["node_modules/cross-spawn", "node_modules/dompurify", "web"],
+            "mobile/package-lock.json": ["node_modules/cross-spawn", "node_modules/terser", "node_modules/node-forge"]
+          };
+          const original = file => JSON.parse(execFileSync("git", ["show", "HEAD:" + file], {encoding:"utf8"}));
+          for (const file of ["package.json", "mobile/package.json"]) {
+            if (JSON.stringify(original(file)) !== JSON.stringify(JSON.parse(fs.readFileSync(file, "utf8")))) throw new Error("Unrelated manifest change: " + file);
+          }
+          const web = original("web/package.json");
+          const proposed = JSON.parse(fs.readFileSync("web/package.json", "utf8"));
+          web.dependencies.dompurify = proposed.dependencies.dompurify;
+          if (JSON.stringify(web) !== JSON.stringify(proposed)) throw new Error("Unrelated web manifest change");
+          const webRaw = JSON.stringify(web, null, 2) + "\n";
+          fs.writeFileSync("web/package.json", webRaw);
+          console.log("CANDIDATE_PATCH", JSON.stringify({file:"web/package.json",sha256:createHash("sha256").update(webRaw).digest("hex"),patch:web}));
+          for (const [file, names] of Object.entries(plan)) {
+            const old = original(file);
+            const resolved = JSON.parse(fs.readFileSync(file, "utf8"));
             const patch = {};
-            if (file.endsWith("package-lock.json")) {
-              const oldTop = {...old}; delete oldTop.packages;
-              const nowTop = {...now}; delete nowTop.packages;
-              if (JSON.stringify(oldTop) !== JSON.stringify(nowTop)) throw new Error("Unexpected lockfile format change: " + file);
-              const keys = new Set([...Object.keys(old.packages), ...Object.keys(now.packages)]);
-              for (const key of keys) {
-                if (JSON.stringify(old.packages[key]) !== JSON.stringify(now.packages[key])) patch[key] = now.packages[key] ?? null;
+            for (const name of names) {
+              const entry = resolved.packages[name];
+              if (!entry || !old.packages[name]) throw new Error("Missing targeted entry: " + name);
+              if (name === "web") {
+                const expected = structuredClone(old.packages[name]);
+                expected.dependencies.dompurify = web.dependencies.dompurify;
+                if (JSON.stringify(expected) !== JSON.stringify(entry)) throw new Error("Unexpected workspace metadata change");
+              } else {
+                if (!entry.version || !entry.integrity || !entry.resolved?.startsWith("https://registry.npmjs.org/")) throw new Error("Invalid registry metadata: " + name);
+                if (entry.version.split(".")[0] !== old.packages[name].version.split(".")[0]) throw new Error("Unexpected major change: " + name);
+                if (entry.version === old.packages[name].version) throw new Error("Target did not update: " + name);
+                if (JSON.stringify(entry.dependencies ?? {}) !== JSON.stringify(old.packages[name].dependencies ?? {})) throw new Error("Dependency graph changed: " + name);
               }
-            } else {
-              Object.assign(patch, now);
+              old.packages[name] = entry; patch[name] = entry;
             }
-            console.log("CANDIDATE_PATCH", JSON.stringify({file, sha256:createHash("sha256").update(raw).digest("hex"), patch}));
+            const raw = JSON.stringify(old, null, 2) + "\n";
+            fs.writeFileSync(file, raw);
+            console.log("CANDIDATE_PATCH", JSON.stringify({file,sha256:createHash("sha256").update(raw).digest("hex"),patch}));
           }
           JS
           mkdir -p "$RUNNER_TEMP/candidate/mobile" "$RUNNER_TEMP/candidate/web"
@@ -53,6 +73,11 @@ jobs:
           cp web/package.json "$RUNNER_TEMP/candidate/web/"
           cp mobile/package.json mobile/package-lock.json "$RUNNER_TEMP/candidate/mobile/"
           git diff --binary > "$RUNNER_TEMP/candidate/changes.patch"
+          git diff --stat
+      - name: Validate reproducible installations without lifecycle scripts
+        run: |
+          npm ci --ignore-scripts --no-audit
+          (cd mobile && npm ci --ignore-scripts --no-audit)
       - name: Audit proposed versions
         shell: bash
         run: |
