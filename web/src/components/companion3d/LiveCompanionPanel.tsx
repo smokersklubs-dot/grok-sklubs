@@ -10,6 +10,7 @@ import { validHex } from "../character/palette";
 import { BotAvatar } from "../Avatar";
 import { resolveLiveFrame, type VoiceSignal } from "./live-state.mjs";
 import type { CompanionInput, CompanionLook } from "./renderer.mjs";
+import { readCompanionProfile, writeCompanionProfile, clearCompanionProfile, MAX_PROFILE_BYTES, type CompanionProfile } from "./profile-storage.mjs";
 import "./companion.css";
 
 function lookOf(bot: Bot): CompanionLook {
@@ -24,6 +25,16 @@ function lookOf(bot: Bot): CompanionLook {
 
 /** A single opt-in companion for the selected chat. Does not replace sidebar avatars or change the bot profile. */
 export function LiveCompanionPanel({ bot, onClose }: { bot: Bot; onClose: () => void }) {
+  const accountId = useStore(s => s.user?.id ?? null);
+  return <CompanionPanel key={JSON.stringify([accountId,bot.id])} bot={bot} accountId={accountId} onClose={onClose}/>;
+}
+type ProfileNotice = "saved" | "reset" | "invalid" | "storageError" | null;
+function initialProfile(accountId: string|null, botId: string): {profile: CompanionProfile|null; notice: ProfileNotice} {
+  if(!accountId)return {profile:null,notice:null};
+  try{return {profile:readCompanionProfile(localStorage,accountId,botId),notice:null};}
+  catch{return {profile:null,notice:"storageError"};}
+}
+function CompanionPanel({ bot, accountId, onClose }: { bot: Bot; accountId: string|null; onClose: () => void }) {
   const t = useT();
   const baseState = useBotState(bot.id);
   const call = useStore(s => s.call?.botId===bot.id?s.call:null);
@@ -33,9 +44,30 @@ export function LiveCompanionPanel({ bot, onClose }: { bot: Bot; onClose: () => 
   const [, tick] = useState(0);
   const [rendererStatus,setRendererStatus] = useState<"loading"|"ready"|"fallback">("loading");
   const [signal,setSignal] = useState<VoiceSignal>("none");
+  const [custom,setCustom] = useState(()=>initialProfile(accountId,bot.id));
+  const [expanded,setExpanded] = useState(false);
+  const request = useRef(0);
+  useEffect(()=>()=>{request.current++;},[]);
+  const importProfile = async (file: File) => {
+    if(!accountId)return;
+    const generation=++request.current;
+    try{
+      if(file.size>MAX_PROFILE_BYTES)throw Error("Profile too large");
+      const json=await file.text();
+      if(generation!==request.current)return;
+      const profile=writeCompanionProfile(localStorage,accountId,bot.id,json);
+      setCustom({profile,notice:"saved"});
+    }catch{if(generation===request.current)setCustom(previous=>({...previous,notice:"invalid"}));}
+  };
+  const resetProfile = () => {
+    if(!accountId)return;
+    request.current++;
+    try{clearCompanionProfile(localStorage,accountId,bot.id);setCustom({profile:null,notice:"reset"});}
+    catch{setCustom(previous=>({...previous,notice:"storageError"}));}
+  };
   const host = useRef<HTMLDivElement>(null);
-  const latest = useRef({baseState,look:lookOf(bot),reducedMotion});
-  latest.current = {baseState,look:lookOf(bot),reducedMotion};
+  const latest = useRef({baseState,look:lookOf(bot),reducedMotion,profile:custom.profile});
+  latest.current = {baseState,look:lookOf(bot),reducedMotion,profile:custom.profile};
   const frame = resolveLiveFrame({botId:bot.id,baseState,awaiting,running:live?.running,activityKind:live?.activity?.kind,call});
   useEffect(()=>{
     if(!call?.bargedAt)return;
@@ -59,7 +91,7 @@ export function LiveCompanionPanel({ bot, onClose }: { bot: Bot; onClose: () => 
   },[bot.id]);
   const stateText=frame.state==="error"?t("companion.error"):frame.state==="interrupted"?t("companion.interrupted"):frame.state==="searching"||frame.state==="reading"||frame.state==="browsing"||frame.state==="shell"?t(`activity.${frame.state}`):t(`character.state.${frame.state}`);
   const signalText=frame.state==="speaking"&&rendererStatus==="ready"?(signal==="measured"?t("companion.measured"):signal==="estimated"?t("companion.estimated"):t("companion.noSignal")):null;
-  return <section className="companion-panel" aria-label={t("companion.title")} data-testid="live-companion" data-live-state={frame.state} data-renderer-status={rendererStatus}>
+  return <section className={`companion-panel${expanded?" is-expanded":""}`} aria-label={t("companion.title")} data-testid="live-companion" data-live-state={frame.state} data-renderer-status={rendererStatus} data-custom-profile={custom.profile?"yes":"no"}>
     <div className="companion-stage">
       <div ref={host} className="companion-canvas" aria-hidden="true" style={{visibility:rendererStatus==="ready"?"visible":"hidden"}} />
       {rendererStatus!=="ready"&&<div className="companion-fallback"><BotAvatar bot={bot} size={86} /></div>}
@@ -72,6 +104,18 @@ export function LiveCompanionPanel({ bot, onClose }: { bot: Bot; onClose: () => 
       {rendererStatus==="loading"&&<span className="companion-caption">{t("common.loading")}</span>}
       {rendererStatus==="fallback"&&<span className="companion-caption" role="status">{t("companion.fallback")}</span>}
     </div>
-    <button type="button" className="btn btn-small companion-close" onClick={onClose}>{t("common.close")}</button>
+    <div className="companion-actions">
+      <button type="button" className="btn btn-small" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{t(expanded?"companion.compact":"companion.expand")}</button>
+      <button type="button" className="btn btn-small companion-close" onClick={onClose}>{t("common.close")}</button>
+    </div>
+    {accountId&&<details className="companion-settings">
+      <summary>{t("companion.profile")}{custom.profile&&<span className="companion-caption"> · {t("companion.custom")}</span>}</summary>
+      <label className="companion-file">{t("companion.import")}<input type="file" accept=".json,application/json" onChange={event=>{const file=event.target.files?.[0];event.target.value="";if(file)void importProfile(file);}} /></label>
+      <div className="companion-profile-row">
+        <button type="button" className="btn btn-small" onClick={resetProfile}>{t("companion.resetProfile")}</button>
+        <span className="companion-caption">{t("companion.localOnly")}</span>
+      </div>
+      {custom.notice&&<span role="status" className="companion-caption">{t(`companion.profile.${custom.notice}`)}</span>}
+    </details>}
   </section>;
 }
