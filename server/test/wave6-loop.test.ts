@@ -381,3 +381,23 @@ test("OBT-144: a routine set to skip a missed run is not made up at restart, and
   assert.equal(runs.list(r.id).length, before + 1, "the same missed time is noted once");
   q.run("UPDATE routines SET enabled = 0 WHERE id = ?", r.id);
 });
+
+test("OBT-143: a run pauses its own routine; the routine's line says which run did it; outside a run the tool refuses", async () => {
+  const b = await fresh("Pauseur");
+  const r = routines.create(b.id, { name: "Veille salon", prompt: `call routine_pause {"reason":"le salon est terminé"}`, trigger: "cron", schedule: "0 8 * * *", timezone: "UTC" });
+  fireRoutine(routines.byId(r.id)!, undefined, { byHand: true });
+  const run = await until(() => runs.list(r.id).find((x) => x.status !== "running"), "run ended");
+  assert.notEqual(run.status, "error", "pausing is not a failure");
+  const after = routines.byId(r.id)!;
+  assert.equal(after.enabled, false);
+  assert.match(String(after.pausedReason), /^En pause depuis sa propre exécution du \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC : le salon est terminé$/);
+  // Turned back on by the user: the reason goes away.
+  routines.update(r.id, { enabled: true });
+  assert.equal(routines.byId(r.id)!.pausedReason, null);
+  // From a conversation, the tool pauses nothing.
+  const { routineFrameTools } = await import("../src/agent/routineframe.js");
+  const tool = routineFrameTools.find((x) => x.spec.name === "routine_pause")!;
+  const out = await tool.run({ reason: "pour voir" }, { bot: b, user: { id: b.userId, locale: "fr" }, origin: "user" } as never);
+  assert.equal(out.isError, true);
+  assert.equal(routines.byId(r.id)!.enabled, true);
+});

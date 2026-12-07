@@ -871,6 +871,7 @@ export const it: Record<string, string> = {
   "Paused until it is fixed: {list}.": "In pausa finché non viene risolto: {list}.",
   "A connection broke": "Una connessione si è rotta",
   "Paused — connection to redo: {name}": "In pausa: connessione da rifare: {name}",
+  "Paused by its own run of {date}: {reason}": "In pausa dalla propria esecuzione del {date}: {reason}",
   "⚠️ {bot} cannot run its routine “{routine}” at {time}: its {provider} connection has ended. Sign in again in Settings → My AI accounts.": "⚠️ {bot} non potrà eseguire la routine «{routine}» delle {time}: la sua connessione a {provider} è terminata. Accedi di nuovo in Impostazioni → I miei account IA.",
   "Goal reached — paused: {what}": "Obiettivo raggiunto — in pausa: {what}",
   "Routine goal reached": "Obiettivo della routine raggiunto",

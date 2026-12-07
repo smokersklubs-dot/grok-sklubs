@@ -871,6 +871,7 @@ export const zh: Record<string, string> = {
   "Paused until it is fixed: {list}.": "在修复前暂停：{list}。",
   "A connection broke": "有连接断了",
   "Paused — connection to redo: {name}": "已暂停——需要重新连接：{name}",
+  "Paused by its own run of {date}: {reason}": "由其 {date} 的运行自行暂停：{reason}",
   "⚠️ {bot} cannot run its routine “{routine}” at {time}: its {provider} connection has ended. Sign in again in Settings → My AI accounts.": "⚠️ {bot} 无法在 {time} 执行例行任务“{routine}”：它的 {provider} 连接已结束。请在 设置 → 我的 AI 账号 中重新登录。",
   "Goal reached — paused: {what}": "目标已达成——已暂停：{what}",
   "Routine goal reached": "例行任务目标已达成",
