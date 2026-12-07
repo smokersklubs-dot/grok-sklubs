@@ -17,6 +17,7 @@ interface WireMessage {
 interface WireOpts { providerId: string; echoReasoning: boolean; images: boolean }
 
 const NO_IMAGE = "[An image was here; this model does not read images.]";
+const validTokens = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 
 /**
  * Cloudflare Quick Tunnels do not support Server-Sent Events. A Kaggle/Ollama
@@ -87,6 +88,8 @@ export interface OpenAiCompatOptions {
   models: string[];
   /** Whether the endpoint understands a reasoning-effort hint. */
   sendsEffort?: boolean;
+  /** Output limit field. Defaults to max_completion_tokens on api.openai.com, max_tokens elsewhere. */
+  maxTokensField?: "max_tokens" | "max_completion_tokens";
   /** The key, when it does not come from an environment variable (a provider the user set up; apimodels.ts). */
   apiKey?: () => string | null;
   /** How requests go out: a user-chosen address goes through the outbound guard (net.ts guardedFetch). */
@@ -174,6 +177,8 @@ export class OpenAiCompatProvider implements LlmProvider {
   }
 
   async runTurn(req: TurnRequest): Promise<TurnResult> {
+    if (req.maxTokens !== undefined && (!Number.isSafeInteger(req.maxTokens) || req.maxTokens <= 0))
+      throw new Error(`${this.label}: maxTokens must be a positive safe integer`);
     // L57: fixed system prompt first, the turn's changing context with the turn's message — OpenAI caches the longest
     // unchanged prefix by itself (platform.openai.com/docs/guides/prompt-caching; no parameter is sent). Tool search:
     // the core tools plus those loaded this turn (llm/toolsearch.ts; no documented deferred loading on this API).
@@ -193,6 +198,19 @@ export class OpenAiCompatProvider implements LlmProvider {
       } }));
     }
     Object.assign(body, this.opts.extraBody?.(req, tools.length > 0) ?? {});
+    if (req.maxTokens !== undefined) {
+      // OpenAI's current Chat Completions limit includes output and reasoning tokens. Other compatible endpoints
+      // commonly use max_tokens; an embedder can select the field explicitly. Apply last: extras must not lift a cap.
+      // https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create
+      let field = this.opts.maxTokensField ?? "max_tokens";
+      if (!this.opts.maxTokensField) {
+        try { if (new URL(this.opts.baseUrl).hostname === "api.openai.com") field = "max_completion_tokens"; }
+        catch { /* Leave address validation to the transport, as before. */ }
+      }
+      delete body.max_tokens;
+      delete body.max_completion_tokens;
+      body[field] = req.maxTokens;
+    }
     if (this.opts.sendsEffort) body.reasoning_effort = req.effort === "low" ? "low" : req.effort === "medium" ? "medium" : "high";
 
     let res: Response;
@@ -261,6 +279,7 @@ export class OpenAiCompatProvider implements LlmProvider {
     let finish = "";
     const calls = new Map<number, { id: string; name: string; args: string }>();
     const usage: TurnResult["usage"] = { inputTokens: 0, outputTokens: 0, cachedTokens: 0 };
+    let hasTokenUsage = false;
     const decoder = new TextDecoder();
     let buffer = "";
     for await (const chunk of answerStream as unknown as AsyncIterable<Uint8Array>) {
@@ -276,10 +295,17 @@ export class OpenAiCompatProvider implements LlmProvider {
         let evt: any;
         try { evt = JSON.parse(payload); } catch { continue; }
         if (evt.usage) {
-          usage.inputTokens = evt.usage.prompt_tokens ?? 0;
-          usage.outputTokens = evt.usage.completion_tokens ?? 0;
+          const input = evt.usage.prompt_tokens, output = evt.usage.completion_tokens;
           // DeepSeek also reports it as prompt_cache_hit_tokens (https://api-docs.deepseek.com/api/create-chat-completion).
-          usage.cachedTokens = evt.usage.prompt_tokens_details?.cached_tokens ?? evt.usage.prompt_cache_hit_tokens ?? 0;
+          const cached = evt.usage.prompt_tokens_details?.cached_tokens ?? evt.usage.prompt_cache_hit_tokens ?? 0;
+          const complete = validTokens(input) && validTokens(output) && validTokens(cached) && cached <= input;
+          // A cost-only event must not erase a preceding complete token report. Partial data stays explicitly unknown.
+          if (complete || !hasTokenUsage) {
+            usage.inputTokens = validTokens(input) ? input : 0;
+            usage.outputTokens = validTokens(output) ? output : 0;
+            usage.cachedTokens = validTokens(cached) && cached <= usage.inputTokens ? cached : 0;
+            hasTokenUsage ||= complete;
+          }
           // OpenRouter: `usage.cost`, "Cost of the completion" in USD (openrouter.ai/docs/api/api-reference/chat/create-a-chat-completion).
           if (this.opts.reportsCost && typeof evt.usage.cost === "number" && Number.isFinite(evt.usage.cost) && evt.usage.cost >= 0) usage.costUsd = evt.usage.cost;
         }
@@ -320,7 +346,10 @@ export class OpenAiCompatProvider implements LlmProvider {
       try { input = c.args ? JSON.parse(c.args) : {}; } catch { input = repairJson(c.args) ?? { INVALID_JSON: c.args }; } // L75 (jsonrepair.ts)
       content.push({ type: "tool_use", id: c.id, name: c.name, input });
     }
-    const stopReason: StopReason = calls.size ? "tool_use" : finish === "length" ? "max_tokens" : finish === "content_filter" ? "refusal" : "end";
+    // A partial tool call must never hide a provider limit or refusal, even if its JSON can be repaired.
+    const stopReason: StopReason = req.singleAttempt && !["stop", "tool_calls", "function_call", "length", "content_filter"].includes(finish) ? "pause"
+      : finish === "length" ? "max_tokens" : finish === "content_filter" ? "refusal" : calls.size ? "tool_use" : "end";
+    if (!hasTokenUsage) usage.unavailable = true;
     if (this.opts.freeTrialModels?.includes(req.model)) usage.freeTrial = true;
     return { content, stopReason, usage, model: req.model, detail: stopReason === "refusal" ? "The model declined this request." : undefined };
   }

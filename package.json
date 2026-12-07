@@ -26,7 +26,8 @@
     "load": "node scripts/load/run.mjs",
     "promo:shots": "cd web && node ../scripts/promo/shots.mjs",
     "promo:render": "cd web && node ../scripts/promo/render.mjs",
-    "test:intelligence": "node --test scripts/intelligence/benchmark.test.mjs scripts/intelligence/missions.test.mjs"
+    "test:intelligence": "node --import tsx --test scripts/intelligence/*.test.mjs",
+    "eval:agent": "node --import tsx scripts/intelligence/agent-evaluation.mjs"
   },
   "engines": {
     "node": ">=22.13"

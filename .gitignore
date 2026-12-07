@@ -12,3 +12,6 @@ web/public/download/Sklubot-*
 
 # Written by Dockerfile.production at build time (server/src/buildinfo.ts); never committed.
 build-info.json
+
+# Local evaluation reports may contain model output and fixture traces.
+evaluations/

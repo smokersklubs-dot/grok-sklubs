@@ -28,6 +28,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Intelligence evaluation tests (offline)
+        run: npm run test:intelligence
       - name: Types
         run: npm run typecheck
       # docs/DESIGN.md: text contrast of the tokens (light and dark), file-size ratchet; the 7 languages; links of the docs.

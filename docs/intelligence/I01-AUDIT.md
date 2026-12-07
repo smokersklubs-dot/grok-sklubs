@@ -19,3 +19,7 @@ Baseline: 5fced6f32a316271b1599ef476f7f42afafa351d. Static inspection, not a pen
 
 ## Status
 Existing baseline CI server/mobile steps were observed passing; branch CI and independent live tests must be checked separately. No production deployment or main merge. I01.3/I01.4 partial static inspection; I01.5 and native xAI qualification remain open.
+
+## Extension — Real Agent Evaluation
+
+The branch now includes a restricted mission loop connected to the existing model-provider and subscription-engine transports. See [the operating guide](REAL-AGENT-EVALUATION.md) and [the offline validation record](VALIDATION-2026-12-07.md). This establishes an executable route for real-model trials; it does not certify the full application agent loop, production memory or all permission paths. No live model score is claimed.

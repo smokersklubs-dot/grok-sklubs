@@ -34,6 +34,8 @@ export type StopReason = "end" | "tool_use" | "max_tokens" | "refusal" | "pause"
  * so the usage line can say who pays: the operator's keys or the customer's own.
  */
 export interface TurnUsage { inputTokens: number; outputTokens: number; cachedTokens: number; via?: string;
+  /** The provider did not report complete valid token counts. Numeric fields are partial counters, never a known total. */
+  unavailable?: true;
   /** The call's cost in USD as the provider itself reported it (OpenRouter `usage.cost`), used instead of our price list. */
   costUsd?: number;
   /** This call used an endpoint whose published trial has no token charge. */
@@ -59,6 +61,8 @@ export interface TurnRequest {
   tools: ToolSpec[];
   effort: Effort;
   maxTokens?: number;
+  /** One provider attempt: disable internal key/model fallbacks and request-repair retries. */
+  singleAttempt?: boolean;
   /** A health check (modelhealth.ts): a provider whose calls are rationed may answer it without spending one (freemodels.ts). */
   probe?: boolean;
   /** A ready free fallback can handle a rate-limited call instead of waiting on the same upstream. */

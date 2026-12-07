@@ -117,7 +117,7 @@ export function buildParams(req: TurnRequest, keepReasoning = true): BetaParams 
     thinking: { type: "adaptive", display: "summarized" },
     output_config: { effort: req.effort },
   };
-  if (FALLBACK_CAPABLE.test(req.model)) {
+  if (!req.singleAttempt && FALLBACK_CAPABLE.test(req.model)) {
     params.betas = ["server-side-fallback-2026-07-01"];
     params.fallbacks = "default";
   }
@@ -150,7 +150,7 @@ export class AnthropicProvider implements LlmProvider {
     } catch (err) {
       // Reasoning blocks are bound to the exact transcript that produced them. If ours no longer
       // matches (e.g. after a crash mid-turn), send the turn once more without them.
-      if (err instanceof Anthropic.BadRequestError && /thinking/i.test(err.message) && /signature|bound to/i.test(err.message)) {
+      if (!req.singleAttempt && err instanceof Anthropic.BadRequestError && /thinking/i.test(err.message) && /signature|bound to/i.test(err.message)) {
         return await this.stream(buildParams(req, false), req);
       }
       if (err instanceof Anthropic.APIUserAbortError) throw err;
