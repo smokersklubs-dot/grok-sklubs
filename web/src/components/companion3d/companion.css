@@ -6,3 +6,16 @@
 .companion-copy strong{font-size:15px}.companion-caption{font-size:11px;color:var(--text-2)}.companion-state{font-size:13px;font-weight:600}
 .companion-close{flex:none;align-self:flex-start;margin-top:8px}
 @media(max-width:600px){.companion-panel{padding:4px 8px;gap:8px}.companion-stage{flex-basis:84px;height:82px}.companion-copy strong{font-size:13px}.companion-caption{font-size:10px}}
+
+.companion-panel{flex-wrap:wrap}
+.companion-actions{display:flex;flex-direction:column;gap:4px;align-self:flex-start;max-width:38%}
+.companion-actions .btn{white-space:normal;overflow-wrap:anywhere}
+.companion-settings{flex:1 0 100%;min-width:0;font-size:12px}
+.companion-settings summary{cursor:pointer;padding:7px 4px;color:var(--text);font-weight:550}
+.companion-settings[open]{border-top:1px solid var(--border);padding-top:4px}
+.companion-file{display:grid;gap:5px;margin:6px 0;color:var(--text-2);min-width:0}
+.companion-file input{max-width:100%;min-width:0;font:inherit;color:inherit}
+.companion-profile-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.companion-panel.is-expanded .companion-stage{flex:1 0 100%;height:clamp(110px,25vh,240px)}
+@media(pointer:coarse){.companion-settings summary{min-height:44px;display:flex;align-items:center;flex-wrap:wrap;gap:4px}.companion-file input{min-height:44px}}
+@media(max-width:600px){.companion-actions{max-width:38%;gap:2px}.companion-actions .btn{font-size:11px;padding-inline:5px}.companion-panel.is-expanded .companion-stage{height:clamp(100px,20vh,170px)}}
