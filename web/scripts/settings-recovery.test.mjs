@@ -62,6 +62,7 @@ test("settings forms retain their errors, recover, and keep asynchronous control
         import "/src/styles/base.css";
         import "/src/styles/shell.css";
         import "/src/styles/panels.css";
+        import "/src/components/GoogleLogin.css";
         const query = new URLSearchParams(location.search);
         document.documentElement.dataset.theme = query.get("theme") || "light";
         useStore.setState({ locale: "fr", user: { id: "audit-user", name: "Compte simulé", email: "audit@example.invalid" } });
@@ -75,12 +76,16 @@ test("settings forms retain their errors, recover, and keep asynchronous control
           oauth: [OpenRouterSignInButton, {}], providers: [ApiProvidersSection, { onChanged() {} }],
           models: [ModelsSection, {}], health: [ModelHealthLine, { botId: "audit-bot", model: "audit-model" }],
         };
-        const [View, props] = views[query.get("view") || "email"];
+        const view = query.get("view") || "email";
+        const [View, props] = views[view];
+        const content = React.createElement(React.Suspense, { fallback: React.createElement("p", null, "Chargement…") }, React.createElement(View, props));
+        // Match the real parents: reset/confirmation already own their sign-in card; account settings own their padding.
+        const framed = view === "forgot"
+          ? React.createElement("main", { className: "signin" }, React.createElement("div", { className: "signin-card" }, content))
+          : ["reset", "confirm", "security"].includes(view) ? content
+          : React.createElement("section", { className: "app-settings-content settings-pane", "aria-label": "Formulaire testé" }, content);
         createRoot(document.getElementById("root")).render(React.createElement(React.StrictMode, null,
-          React.createElement("div", { style: { maxWidth: 820, padding: 16, margin: "0 auto", display: "grid", gap: 16 } },
-            React.createElement("p", { className: "muted small" }, "Audit d’interface — API simulée"),
-            React.createElement("section", { className: "settings-pane", "aria-label": "Formulaire testé" },
-              React.createElement(React.Suspense, { fallback: React.createElement("p", null, "Chargement…") }, React.createElement(View, props))))));
+          React.createElement("p", { className: "muted small", style: { maxWidth: 720, padding: "16px 14px 0", margin: "0 auto" } }, "Audit d’interface — API simulée"), framed));
       `;
     },
     configureServer(server) {
@@ -95,7 +100,18 @@ test("settings forms retain their errors, recover, and keep asynchronous control
   const origin = vite.resolvedUrls.local[0];
   const open = async (page, view, theme = "light") => page.goto(`${origin}__test_settings?view=${view}&theme=${theme}`);
   const photo = async (page, name) => { if (shots) await page.screenshot({ path: join(shots, name), fullPage: true, animations: "disabled" }); };
-  const fits = async (page) => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true, "form must not overflow the viewport");
+  const fits = async (page) => {
+    const layout = await page.evaluate(() => ({
+      view: new URLSearchParams(location.search).get("view"), viewport: innerWidth, width: document.documentElement.scrollWidth,
+      overflow: [...document.querySelectorAll("body *")].flatMap((element) => {
+        const r = element.getBoundingClientRect();
+        if (!r.width || !r.height || (r.left >= -1 && r.right <= innerWidth + 1)) return [];
+        return [{ selector: element.tagName.toLowerCase() + (element.id ? "#" + element.id : "") + (element.getAttribute("class") ? "." + element.getAttribute("class").trim().replace(/\s+/g, ".") : ""),
+          left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width), text: element.textContent?.trim().slice(0, 100) }];
+      }).slice(0, 12),
+    }));
+    assert.ok(layout.width <= layout.viewport + 1 && layout.overflow.length === 0, `form must not overflow the viewport: ${JSON.stringify(layout)}`);
+  };
 
   await context.test("e-mail 2FA and failed reads are recoverable at 390/1440 px in both themes", async () => {
     for (const width of [390, 1440]) for (const theme of ["light", "dark"]) {
@@ -117,8 +133,8 @@ test("settings forms retain their errors, recover, and keep asynchronous control
       });
       await open(page, "email", theme);
       await page.getByRole("alert").filter({ hasText: "Lecture du compte indisponible." }).waitFor();
-      await fits(page);
       await photo(page, `settings-email-load-error-${width}-${theme}.png`);
+      await fits(page);
       failedRead = false;
       await page.getByRole("button", { name: "Réessayer", exact: true }).click();
       const email = page.getByLabel("Nouvelle adresse", { exact: true });
@@ -134,8 +150,8 @@ test("settings forms retain their errors, recover, and keep asynchronous control
       assert.deepEqual(sent.at(-1), { email: "changed@example.invalid", password: "synthetic-password", code: "111111" });
       assert.equal(await email.inputValue(), "changed@example.invalid");
       assert.equal(await password.inputValue(), "synthetic-password");
-      await fits(page);
       await photo(page, `settings-email-2fa-error-${width}-${theme}.png`);
+      await fits(page);
       failedWrite = false;
       await code.fill("222222");
       await save.click();
@@ -184,6 +200,7 @@ test("settings forms retain their errors, recover, and keep asynchronous control
       } else {
         await page.getByLabel("Nouveau mot de passe", { exact: true }).waitFor();
       }
+      await photo(page, `settings-${view}-390-light.png`);
       await fits(page);
     }
     assert.deepEqual(errors, []);
@@ -191,7 +208,7 @@ test("settings forms retain their errors, recover, and keep asynchronous control
   });
 
   await context.test("closed OAuth popups release the button and late replies never navigate the main page", async () => {
-    const page = await browser.newPage({ viewport: { width: 390, height: 900 } });
+    const page = await browser.newPage({ viewport: { width: 390, height: 900 }, locale: "fr-FR" });
     page.setDefaultTimeout(15_000);
     let release, requested;
     const received = new Promise((resolve) => { requested = resolve; });
@@ -206,9 +223,7 @@ test("settings forms retain their errors, recover, and keep asynchronous control
       await open(page, "oauth");
       const url = page.url();
       const button = page.getByRole("button", { name: "Se connecter avec OpenRouter", exact: true });
-      const popupEvent = page.waitForEvent("popup");
-      await button.click();
-      const popup = await popupEvent;
+      const [popup] = await Promise.all([page.waitForEvent("popup"), button.click()]);
       await received;
       await popup.close();
       await button.waitFor();
@@ -218,9 +233,7 @@ test("settings forms retain their errors, recover, and keep asynchronous control
       await completed;
       await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       assert.equal(page.url(), url, "cancelling the popup must not redirect the application");
-      const nextPopup = page.waitForEvent("popup");
-      await button.click();
-      const second = await nextPopup;
+      const [second] = await Promise.all([page.waitForEvent("popup"), button.click()]);
       await second.close();
       await button.waitFor();
       assert.equal(await button.isEnabled(), true);

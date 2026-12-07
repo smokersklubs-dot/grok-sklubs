@@ -70,7 +70,7 @@ test("shared controls: copy errors, failed confirmations and modal keyboard focu
   await server.listen();
   browser = await chromium.launch();
   for (const width of [390, 1440]) {
-    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    const page = await browser.newPage({ viewport: { width, height: 900 }, locale: "fr-FR" });
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
