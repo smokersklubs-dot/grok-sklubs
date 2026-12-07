@@ -54,7 +54,7 @@ export const REFUSALS_KEPT = 50;
 export const GROUP_CHOICES = [0, 10, 30, 60, 300, 600] as const;
 export const GROUP_MAX_CALLS = 50;
 
-export type RefusalReason = "paused" | "too_large" | "no_signature" | "bad_signature" | "stale_timestamp" | "secret_unreadable" | "rate_limited" | "duplicate";
+export type RefusalReason = "paused" | "too_large" | "no_signature" | "bad_signature" | "stale_timestamp" | "secret_unreadable" | "rate_limited" | "duplicate" | "filtered";
 export interface HookRefusal { at: number; reason: RefusalReason; detail: string; ip: string }
 export interface HookSettings { signed: boolean; secretSetAt: number | null; previousUntil: number | null; groupSec: number; refusals: HookRefusal[]; pending: number }
 

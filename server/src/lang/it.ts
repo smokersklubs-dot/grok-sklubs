@@ -868,6 +868,7 @@ export const it: Record<string, string> = {
   "Paused until it is fixed: {list}.": "In pausa finché non viene risolto: {list}.",
   "A connection broke": "Una connessione si è rotta",
   "Paused — connection to redo: {name}": "In pausa: connessione da rifare: {name}",
+  "Paused by its own run of {date}: {reason}": "In pausa dalla propria esecuzione del {date}: {reason}",
   "Allow {bot} to use {provider} (paid) for a web search?": "Consentire a {bot} di usare {provider} (a pagamento) per una ricerca web?",
   "Allow {bot} to use {provider} (paid) for a transcription?": "Consentire a {bot} di usare {provider} (a pagamento) per una trascrizione?",
   "use a paid provider": "usare un fornitore a pagamento",

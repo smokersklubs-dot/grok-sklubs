@@ -17,3 +17,8 @@
 .hook-refusals ul { margin-top: 6px; }
 .hook-refusals li { display: flex; align-items: center; gap: 8px; font-size: 12.5px; min-width: 0; flex-wrap: wrap; }
 .hook-refusals time { color: var(--text-3); }
+/* OBT-146: event type and « field equals value » filters (HookFilters.tsx) */
+.hook-filters > summary { cursor: pointer; font-weight: 600; }
+.hook-filter-rows { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.hook-filter-rows li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.hook-filter-rows .input { min-width: 0; width: 100%; }

@@ -4,6 +4,7 @@ import { useT, type Key } from "../i18n";
 import { dateTime, relTime } from "../lib/format";
 import { Icon } from "./Icon";
 import { copyText, ErrorNote } from "./ui";
+import { HookFilters, type HookFilter } from "./HookFilters";
 import "./HookSecurity.css";
 
 /**
@@ -11,8 +12,8 @@ import "./HookSecurity.css";
  * Routines: « non signé » warning or the signature state, create / paste / renew / remove the signing secret (a created
  * one is shown once), grouping of calls close together, « Envoyer un exemple » (a dry run), and the refused calls.
  */
-type Reason = "paused" | "too_large" | "no_signature" | "bad_signature" | "stale_timestamp" | "secret_unreadable" | "rate_limited" | "duplicate";
-export interface HookView { signed: boolean; secretSetAt: number | null; previousUntil: number | null; groupSec: number; refusals: { at: number; reason: Reason; detail: string; ip: string }[]; pending: number; secret?: string }
+type Reason = "paused" | "too_large" | "no_signature" | "bad_signature" | "stale_timestamp" | "secret_unreadable" | "rate_limited" | "duplicate" | "filtered";
+export interface HookView { eventType?: string; filters?: HookFilter[]; signed: boolean; secretSetAt: number | null; previousUntil: number | null; groupSec: number; refusals: { at: number; reason: Reason; detail: string; ip: string }[]; pending: number; secret?: string }
 interface Check { id: "address" | "active" | "signature" | "bot"; ok: boolean; unsigned?: boolean; unreadable?: boolean }
 interface TestResult { wouldRun: boolean; grouped: number; checks: Check[] }
 
@@ -43,6 +44,10 @@ export function HookSecurity({ routineId, initial }: { routineId: string; initia
   const create = () => run(() => api<HookView>("POST", `${base}/secret`, {}));
   const savePasted = () => run(async () => { const v = await api<HookView>("POST", `${base}/secret`, { secret: pasted.trim() }); setPaste(false); setPasted(""); setSecret(null); return v; });
   const remove = () => { if (window.confirm(t("hook.removeConfirm"))) void run(async () => { setSecret(null); return api<HookView>("DELETE", `${base}/secret`); }); };
+  const saveFilters = async (v: { eventType: string; filters: HookFilter[] }): Promise<boolean> => {
+    setBusy(true); setError(null);
+    try { setData(await api<HookView>("PUT", `${base}/filters`, v)); return true; } catch (e) { setError(errText(e)); return false; } finally { setBusy(false); }
+  };
   const group = (sec: number) => run(() => api<HookView>("PUT", base, { groupSec: sec }));
   const sendSample = async () => {
     setBusy(true); setError(null);
@@ -103,6 +108,7 @@ export function HookSecurity({ routineId, initial }: { routineId: string; initia
         </select>
         <p className="field-hint">{t("hook.groupHint")}{data.pending ? ` ${t("hook.pending", { n: data.pending })}` : ""}</p>
       </div>
+      <HookFilters value={{ eventType: data.eventType ?? "", filters: data.filters ?? [] }} busy={busy} onSave={saveFilters} />
       <details className="hook-refusals">
         <summary>{t("hook.refusals", { n: data.refusals.length })}</summary>
         {data.refusals.length === 0 ? <p className="muted small">{t("hook.refusalsNone")}</p> : (

@@ -205,6 +205,7 @@ const FR: Record<string, string> = {
   "The key “{name}” stopped working ({detail}).": "La clé « {name} » ne fonctionne plus ({detail}).",
   "Paused until it is fixed: {list}.": "En pause jusqu'à réparation : {list}.", "A connection broke": "Une connexion est cassée",
   "Paused — connection to redo: {name}": "En pause — connexion à refaire : {name}",
+  "Paused by its own run of {date}: {reason}": "En pause depuis sa propre exécution du {date} : {reason}",
   "Allow {bot} to use {provider} (paid) for a web search?": "Autoriser {bot} à utiliser {provider} (payant) pour une recherche web ?",
   "Allow {bot} to use {provider} (paid) for a transcription?": "Autoriser {bot} à utiliser {provider} (payant) pour une transcription ?",
   "use a paid provider": "utiliser un fournisseur payant", "Paid provider": "Fournisseur payant",

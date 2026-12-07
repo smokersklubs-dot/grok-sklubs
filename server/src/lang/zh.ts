@@ -868,6 +868,7 @@ export const zh: Record<string, string> = {
   "Paused until it is fixed: {list}.": "在修复前暂停：{list}。",
   "A connection broke": "有连接断了",
   "Paused — connection to redo: {name}": "已暂停——需要重新连接：{name}",
+  "Paused by its own run of {date}: {reason}": "由其 {date} 的运行自行暂停：{reason}",
   "Allow {bot} to use {provider} (paid) for a web search?": "允许 {bot} 使用 {provider}（付费）进行网页搜索吗？",
   "Allow {bot} to use {provider} (paid) for a transcription?": "允许 {bot} 使用 {provider}（付费）进行转写吗？",
   "use a paid provider": "使用付费服务商",

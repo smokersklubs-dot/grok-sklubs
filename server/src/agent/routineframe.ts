@@ -9,6 +9,10 @@
  */
 import type { BuiltinTool } from "./tools.js";
 import { LaneMap } from "./lanemap.js";
+import { q } from "../db.js";
+import { tr } from "../i18n.js";
+import { routines } from "../routines.js";
+import { audit } from "../store.js";
 
 export const ROUTINE_FRAME = [
   "Nobody is watching this run: never stop to ask a question. If you need the user, write the question in your report and finish everything else you can.",
@@ -16,6 +20,7 @@ export const ROUTINE_FRAME = [
   "End with a short report and, when there is any, a line \"Not confirmed:\" with what you could not check.",
   "If there is nothing new and nothing for the user, call stay_quiet: nothing is posted.",
   "If the routine cannot be carried out, call routine_fail with the reason: the run then counts as failed, not done.",
+  "If running it again would be pointless or harmful (its job is finished for good, its source is gone), call routine_pause with the reason: it stops until the user turns it back on.",
 ].join(" ");
 
 /** The opening of a routine run's first message (turn-request.ts). */
@@ -54,5 +59,30 @@ export const routineFrameTools: BuiltinTool[] = [{
     if (!reason) return { content: "Give the reason.", isError: true };
     failures.set(c.bot.id, reason);
     return { content: "Noted: this run will be recorded as failed with that reason. Finish with a short report of what was done and what was not.", summary: reason.slice(0, 80) };
+  },
+}, {
+  // OBT-143: a run may pause its own routine; the routine's line then says which run did it and why.
+  spec: {
+    name: "routine_pause",
+    description: "Only during a routine run: pause this very routine, with the reason, when running it again would be pointless or harmful (its job is finished for good, its source is gone, the same cause would fail every time). It no longer starts until the user turns it back on. This run still ends normally: finish with your report.",
+    inputSchema: { type: "object", properties: {
+      reason: { type: "string", description: "Why the routine should stop running, in one sentence" },
+      routine: { type: "string", description: "The routine's name; only needed when several of your routines are running at once" },
+    }, required: ["reason"] },
+  },
+  activity: "planning", label: "Routine paused", group: "routines",
+  run: async (a, c) => {
+    if (c.origin !== "routine") return { content: "routine_pause is only for a routine run, and only pauses the routine that is running. To pause another routine, the user does it in the bot's settings.", isError: true };
+    const reason = String(a.reason ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+    if (!reason) return { content: "Give the reason.", isError: true };
+    const running = q.all<{ id: string; name: string; at: number }>(
+      "SELECT r.id, r.name, MAX(x.at) AS at FROM routine_runs x JOIN routines r ON r.id = x.routine_id WHERE r.bot_id = ? AND x.status = 'running' GROUP BY r.id ORDER BY at DESC", c.bot.id);
+    const wanted = String(a.routine ?? "").trim().toLowerCase();
+    const mine = running.length === 1 ? running[0] : running.find((r) => r.name.toLowerCase() === wanted);
+    if (!mine) return { content: running.length ? `Several of your routines are running: ${running.map((r) => `"${r.name}"`).join(", ")}. Call routine_pause again with "routine" set to the name of the one this run belongs to.` : "No running routine was found for this run: nothing was paused.", isError: true };
+    const date = `${new Date(mine.at).toISOString().slice(0, 16).replace("T", " ")} UTC`;
+    routines.pauseFor(mine.id, tr(c.user.locale, "Paused by its own run of {date}: {reason}", { date, reason }));
+    audit(c.user.id, "routine", `${mine.name}: paused by its own run (${reason})`, c.bot.id);
+    return { content: `Done: the routine "${mine.name}" is paused and will not start again until the user turns it back on. Say so in your report, with the reason.`, summary: reason.slice(0, 80) };
   },
 }];

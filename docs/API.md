@@ -91,6 +91,7 @@ Authentication is an HTTP-only session cookie; every route except the auth route
 | POST | `/routines/:id/hook/secret` | `{ secret? }` | the same, plus `{ secret }` **once** when Sklubot created it (a pasted secret, 8–300 chars, is never returned); sealed with the data key (`routine_hooks.secret_enc`); the previous secret stays valid 24 h |
 | DELETE | `/routines/:id/hook/secret` | – | back to unsigned |
 | PUT | `/routines/:id/hook` | `{ groupSec }` | 0, 10, 30, 60, 300 or 600; 0 runs what waited at once |
+| PUT | `/routines/:id/hook/filters` | `{ eventType, filters: [{ path, equals }] }` | what the webhook accepts (`hookfilters.ts`): one event type (header `X-GitHub-Event`, `X-Gitlab-Event`, `X-Event-Type`, else the data's `type`, `event` or `event_type`; case ignored) and up to 128 « field equals value » filters on dotted paths. A call that does not fit answers `{ ok: true, ignored: "filter" }`, runs nothing and is listed in `refusals` with reason `filtered`. `GET /routines/:id/hook` returns `eventType` and `filters` too |
 | POST | `/routines/:id/hook/test` | – | « Envoyer un exemple » dry run: `{ wouldRun, grouped, checks[{ id: address\|active\|signature\|bot, ok }], sample, headers, preview }` — nothing is recorded or run |
 | POST | `/bots/:id/rows/:seq/report` | `{ reason: wrong\|harmful\|offensive\|private\|other, note? }` | `{ ok, reportId }` — L31 « Signaler cette réponse » (`reports.ts`): the caller's own bot, a finished bot reply; stores a masked copy of the reply and of the 4 messages before it; reporting again updates it |
 | GET | `/reports` | – | `{ reports: MessageReport[], open }` — server owner and hosted operators only (404 otherwise); nothing is sent outside the server |
@@ -537,6 +538,7 @@ Messages starting with `/skill <name>` make the bot follow that skill (its own o
 | `skill_save` | gains `shared` | as before (asked after outside content) |
 | `bot_create` | Creates a bot (name, role, instructions, look, model; starts `careful`); `BOT_CREATE_PER_DAY` (3) per user; helpers cannot | always asked (strict after outside content) |
 | `bot_delete` | Deletes other bots of the team by name (10 at most); each goes to the trash for 30 days; never itself nor the main contact; helpers cannot | one card naming every bot, asked every time ("Always" is not offered) |
+| `routine_pause` | Only during a routine run: pauses the routine that is running, with a reason; the routine's line then shows « paused by its own run of <date>: <reason> » until the user turns it back on. The run itself ends normally | none |
 | `self_update` | Changes its own instructions, look, tool families on/off (never autonomy, model or name); one-click undo | asked when switching a family back on, and after outside content |
 | `x_search` | Recent posts on X (outside content), only offered with a key | none |
 
