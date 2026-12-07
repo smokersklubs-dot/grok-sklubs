@@ -90,15 +90,15 @@ test("'too long' errors are recognised; the spill notice says where the full res
 
 // ── In a real turn ───────────────────────────────────────────────────────────
 const seen: TurnRequest[] = [];
+/** Scripted "prompt is too long": counts the conversation only, so a longer system prompt or tool list (every new tool) does not move the line. */
 let tooLongAbove = Infinity;
-const size = (req: TurnRequest) => req.system.length + JSON.stringify(req.tools).length + JSON.stringify(req.messages).length;
 const scripted: LlmProvider = {
   id: "script", label: "Scripted", models: ["script-1"], available: () => true,
   async runTurn(req: TurnRequest): Promise<TurnResult> {
     seen.push(req);
     const last = JSON.stringify(req.messages[req.messages.length - 1]);
     if (/compaction engine/.test(last)) return { content: [text("## Primary request\n- keep going\n## Next step\n- answer")], stopReason: "end", usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 }, model: req.model };
-    if (size(req) > tooLongAbove) throw new ProviderError("Scripted API error 400: prompt is too long: 300000 tokens > 200000 maximum", { status: 400, transient: false, code: "context_length" });
+    if (JSON.stringify(req.messages).length > tooLongAbove) throw new ProviderError("Scripted API error 400: prompt is too long: 300000 tokens > 200000 maximum", { status: 400, transient: false, code: "context_length" });
     req.onText?.("answered");
     return { content: [text("answered")], stopReason: "end", usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 }, model: req.model };
   },
@@ -159,7 +159,7 @@ test("a 'too long' answer from the provider: compact, then the same model once m
   const bot = (await call("POST", "/bots", { name: "Trop" })).json.bot as Bot;
   fill(bot, 6, 20_000);
   seen.length = 0;
-  tooLongAbove = 150_000;
+  tooLongAbove = 30_000; // the filled conversation is ~40 000 chars, its compacted form ~20 000
   await call("POST", `/bots/${bot.id}/messages`, { text: "continue" });
   await settle(bot.id);
   tooLongAbove = Infinity;
