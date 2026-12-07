@@ -299,8 +299,9 @@ export async function checkWatch(r: RoutineRecord): Promise<boolean> {
   return changed;
 }
 
-/** Runs that fell due while the server was off are made up once at start, not once per missed slot. */
-function catchUp() {
+export const MISSED_SKIP_NOTE = "Due while the server was off: skipped, as this routine is set to.";
+/** Runs that fell due while the server was off are made up once at start, not once per missed slot — or skipped and noted, when the routine says so (routineoptions.ts skipMissed). */
+export function catchUp() {
   let made = 0; // L62: runs made up after a restart start CATCHUP_STAGGER_MS apart, not all at once
   for (const r of interleaveByAccount(routines.allEnabled(), accountOfRoutine)) { // mission § 7: accounts in turn
     // One-off routines that fell due are picked up by the normal timer; only repeating ones need this.
@@ -308,7 +309,9 @@ function catchUp() {
       const since = r.lastRunAt ?? r.createdAt;
       const missed = nextRun(r.schedule, r.timezone, since);
       // Only make up runs missed in the last day; older ones are stale.
-      if (missed && missed <= now() && missed >= now() - 24 * 3600_000) setTimeout(() => void dueRoutine(r, missed).catch((e) => console.error("[routine]", e?.message ?? e)), CATCHUP_STAGGER_MS * made++).unref();
+      if (missed && missed <= now() && missed >= now() - 24 * 3600_000 && routineOptions(r.id).skipMissed) {
+        if (routines.claimSlot(r.id, String(missed))) { runs.skipped(r.id, MISSED_SKIP_NOTE); const b = bots.byId(r.botId); if (b) emit(b.userId, { type: "routines", botId: b.id }); }
+      } else if (missed && missed <= now() && missed >= now() - 24 * 3600_000) setTimeout(() => void dueRoutine(r, missed).catch((e) => console.error("[routine]", e?.message ?? e)), CATCHUP_STAGGER_MS * made++).unref();
     }
   }
 }

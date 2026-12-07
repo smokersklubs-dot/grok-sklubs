@@ -24,6 +24,7 @@ ne nommer que les faits publics de fournisseurs tiers.
 | `milind-soni/OpenMausBot` | Apache-2.0 | `03-capabilities-c.md` |
 | Documentation publique `docs.x.ai/grok-bot` (31 pages) | pages publiques | `04-public-docs.md` |
 | `nickvasilescu/bot-hq` | MIT | `05-successor-deltas.md` |
+| `nightly-labs/openbot` (documentation et journal des versions, lus le 07/12/2026) | PolyForm Noncommercial 1.0.0 : aucun code réutilisable, comportements seulement | `11-openbot.md` |
 
 **Décision du propriétaire du 22/11/2026 :** `n8n-io/nod` et `elie222/rakazo` sont sous licence Apache-2.0 ; leur code peut être réutilisé avec attribution (en-tête dans chaque fichier adapté, avis dans `THIRD_PARTY_NOTICES.md`). La salle blanche reste totale pour le produit propriétaire d'origine.
 

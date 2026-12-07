@@ -41,7 +41,8 @@ export interface DoctorFacts {
     backup: { configured: boolean; enabled: boolean; lastOkAt: number | null; failures: number };
   };
   /** `models`: how many models the account can use (null: not counted here — the web app adds that line from GET /models). */
-  account: { twoFactor: boolean; models: number | null; vaultProblems: number; bots: number; pausedAll: boolean };
+  /** `botsNoModel`: bots whose chosen model is not set up here (they answer with the demo model); `botsModelDown`: bots whose model failed its last health check (modelhealth.ts). */
+  account: { twoFactor: boolean; models: number | null; vaultProblems: number; bots: number; pausedAll: boolean; botsNoModel: number; botsModelDown: number };
   now: number;
 }
 
@@ -99,6 +100,8 @@ export function doctorFindings(f: DoctorFacts): DoctorFinding[] {
   if (a.models !== null) line("account", "models.available", a.models === 0 ? "critical" : false, "doctor.models", "doctor.models.detail");
   line("account", "vault.health", a.vaultProblems > 0 ? "warn" : false, "doctor.vault", "doctor.vault.detail");
   line("account", "bots.paused_all", a.pausedAll ? "info" : false, "doctor.pausedAll", "doctor.pausedAll.detail");
+  line("account", "bots.no_model", a.botsNoModel > 0 ? "warn" : false, "doctor.botsNoModel", "doctor.botsNoModel.detail");
+  line("account", "bots.model_down", a.botsModelDown > 0 ? "warn" : false, "doctor.botsModelDown", "doctor.botsModelDown.detail");
   const rank: Record<DoctorSeverity, number> = { critical: 0, warn: 1, info: 2, ok: 3 };
   return out.sort((x, y) => rank[x.severity] - rank[y.severity]);
 }

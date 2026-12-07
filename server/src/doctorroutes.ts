@@ -11,6 +11,8 @@ import { pauses } from "./pauses.js";
 import { twoFactorOn } from "./twofactor.js";
 import { backupView } from "./autobackup.js";
 import { bots, type UserRecord } from "./store.js";
+import { modelAvailable } from "./llm/index.js";
+import { botModelRef, cachedHealth } from "./modelhealth.js";
 import { doctorFindings, doctorSummary, type DoctorFacts, type PathPerms } from "./doctor.js";
 import { registerStepGuideRoutes } from "./stepguide.js";
 import { registerDoctorFixRoutes } from "./doctorfix.js";
@@ -32,6 +34,18 @@ export function doctorFacts(user: UserRecord, now = Date.now()): DoctorFacts {
   const owner = isOperator(user.id);
   const health = healthList(user.id);
   const backup = owner ? backupView() : null;
+  // A bot "without a model": its model is the demo one, or names a provider that is no longer set up here (the turn
+  // then falls back to the demo model). "Down": the last health check of its model, if still fresh, was not fine.
+  const agents = bots.list(user.id).filter((b) => b.kind === "agent");
+  let botsNoModel = 0, botsModelDown = 0;
+  for (const b of agents) {
+    const ref = botModelRef(b);
+    let usable = false;
+    try { usable = !ref.startsWith("demo:") && modelAvailable(ref, user.id); } catch { usable = false; }
+    if (!usable) { botsNoModel++; continue; }
+    const h = cachedHealth(user.id, ref, now);
+    if (h && h.status !== "ok" && h.status !== "skipped") botsModelDown++;
+  }
   return {
     now,
     install: owner && backup ? {
@@ -55,8 +69,10 @@ export function doctorFacts(user: UserRecord, now = Date.now()): DoctorFacts {
       twoFactor: twoFactorOn(user.id),
       models: null,
       vaultProblems: health.filter((h) => h.state === "broken" || h.state === "reconnect").length,
-      bots: bots.list(user.id).filter((b) => b.kind === "agent").length,
+      bots: agents.length,
       pausedAll: !!pauses.state(user.id).all,
+      botsNoModel,
+      botsModelDown,
     },
   };
 }
