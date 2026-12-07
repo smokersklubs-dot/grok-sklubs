@@ -6,9 +6,10 @@
 // magenta (hue 245°–330°) with enough saturation to be seen as such. Greys and near-greys pass.
 // The `--ember` token is gone for good: any use of it fails too.
 //
-// Character art keeps its own colours (each bot's colour is drawn on the character itself, never on the chrome):
-// the files in CHARACTER_ART are not scanned. Nor are the dev-only promo frames (web/src/dev/promo), which are not
-// part of the app.
+// Character art keeps its own colours (each bot's colour is drawn on the character itself, never on the chrome): a line
+// that draws a character (or picks a character's colour) carries the marker comment `/* art: own colours */` and is
+// not scanned. Files in CHARACTER_ART would be skipped whole (none today). Nor are the dev-only promo frames
+// (web/src/dev/promo) scanned: they are not part of the app.
 //
 //   npm run check:palette -w web          # fails on an orange or violet hue
 //   node scripts/check-palette.mjs --all  # also lists every coloured literal it measured
@@ -19,9 +20,9 @@ import { dirname, join, relative } from "node:path";
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 /** Files (relative to web/) that draw the characters: their colours are the characters' own. */
-export const CHARACTER_ART = new Set([
-  "src/styles/character.css",
-]);
+export const CHARACTER_ART = new Set([]);
+/** The marker of a line of character art. */
+export const ART_MARKER = "/* art: own colours */";
 /** Directories (relative to web/) that are not part of the app's interface. */
 const SKIP_DIRS = ["src/dev/promo"];
 
@@ -85,6 +86,7 @@ export function scan(source) {
   const out = [];
   const lines = source.split("\n");
   lines.forEach((line, i) => {
+    if (line.includes(ART_MARKER)) return;
     for (const m of line.matchAll(LITERAL)) {
       const c = parse(m[0]);
       if (!c) continue;

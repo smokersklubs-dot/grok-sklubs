@@ -101,7 +101,7 @@
   grid-template-columns: 48px minmax(0, 1fr);
   align-items: center;
   min-height: 32px;
-  font-size: 12px;
+  font-size: 12.5px;
 }
 .studio-clips {
   display: flex;

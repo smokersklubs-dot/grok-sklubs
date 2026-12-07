@@ -9,6 +9,7 @@ import "./styles/shell.css";
 import "./styles/chat.css";
 import "./styles/panels.css";
 import "./styles/today.css";
+import "./styles/signature.css";
 import { startCustomTheme } from "./lib/customtheme";
 import { localeReady } from "./i18n";
 import { listenForInstallPrompt } from "./lib/installprompt";

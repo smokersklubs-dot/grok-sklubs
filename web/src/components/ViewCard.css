@@ -4,9 +4,9 @@
 .view-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .view-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin: 0; }
 .view-stat { padding: 9px 11px; border-radius: var(--r-md); background: var(--surface-2); min-width: 0; }
-.view-stat dt { font-size: 12px; color: var(--text-2); overflow-wrap: anywhere; }
+.view-stat dt { font-size: 12.5px; color: var(--text-2); overflow-wrap: anywhere; }
 .view-stat dd { margin: 2px 0 0; font-size: 18px; font-weight: 650; color: var(--text); overflow-wrap: anywhere; }
-.view-stat-hint { font-size: 12px; color: var(--text-2); }
+.view-stat-hint { font-size: 12.5px; color: var(--text-2); }
 .view-table-wrap { max-width: 100%; max-height: 320px; overflow: auto; border: 1px solid var(--border); border-radius: var(--r-md); }
 .view-table-wrap:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .view-table { border-collapse: collapse; width: 100%; font-size: 13px; }
@@ -16,10 +16,10 @@
 .view-chart { margin: 0; }
 .view-chart svg { width: 100%; height: auto; display: block; }
 .view-axis { stroke: var(--border-strong); stroke-width: 1; }
-.view-tick { fill: var(--text-2); font-size: 10px; font-family: var(--font); }
-.view-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--text-2); margin-top: 4px; }
+.view-tick { fill: var(--text-2); font-size: 11.5px; font-family: var(--font); }
+.view-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12.5px; color: var(--text-2); margin-top: 4px; }
 .view-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
-.view-source { margin: 4px 0 0; font-size: 12px; overflow-wrap: anywhere; }
+.view-source { margin: 4px 0 0; font-size: 12.5px; overflow-wrap: anywhere; }
 .view-source-memory { color: var(--text-2); font-style: italic; }
 .view-progress-top { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--text-2); flex-wrap: wrap; }
 .view-progress-bar { height: 8px; margin-top: 5px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }

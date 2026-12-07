@@ -15,12 +15,12 @@
 .today-stat.is-warn > .icon { color: var(--warn); }
 .today-stat.is-ok > .icon { color: var(--ok); }
 .today-stat-value { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.today-stat-label { font-size: 12px; color: var(--text-3); }
+.today-stat-label { font-size: 12.5px; color: var(--text-3); }
 
 .today-block { border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); padding: 14px 16px 16px; min-width: 0; }
 .today-block-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; color: var(--text-2); }
 .today-block-head h2 { font-size: 15px; font-weight: 650; color: var(--text); }
-.today-block-hint { margin-left: auto; font-size: 12px; color: var(--text-3); }
+.today-block-hint { margin-left: auto; font-size: 12.5px; color: var(--text-3); }
 .today-estimate { background: var(--info-soft); color: var(--info); }
 .chip-ok { background: var(--ok-soft); color: var(--ok); }
 
@@ -39,17 +39,17 @@
 .today-row-title { font-weight: 600; overflow-wrap: anywhere; }
 .today-row.is-done .today-row-title { font-weight: 550; }
 .today-row-detail { font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.today-row-meta { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 12px; color: var(--text-3); }
+.today-row-meta { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-3); }
 .today-kind { font-weight: 600; color: var(--text-2); }
-.today-go { flex: none; align-self: center; display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; background: var(--ink); color: var(--ink-fg); font-size: 12px; font-weight: 600; }
-.today-minutes { flex: none; align-self: center; font-size: 12px; font-weight: 600; color: var(--ok); font-variant-numeric: tabular-nums; }
+.today-go { flex: none; align-self: center; display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; background: var(--ink); color: var(--ink-fg); font-size: 12.5px; font-weight: 600; }
+.today-minutes { flex: none; align-self: center; font-size: 12.5px; font-weight: 600; color: var(--ok); font-variant-numeric: tabular-nums; }
 
 .today-groups { display: flex; flex-direction: column; gap: 14px; }
 .today-group + .today-group { padding-top: 12px; border-top: 1px solid var(--border); }
 .today-group-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 2px 4px 6px; border-radius: var(--r-sm); text-align: left; }
 .today-group-head:hover:not(:disabled) .today-group-name { text-decoration: underline; text-underline-offset: 3px; }
 .today-group-name { font-weight: 650; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.today-group-count { margin-left: auto; font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.today-group-count { margin-left: auto; font-size: 12.5px; color: var(--text-3); white-space: nowrap; }
 .today-more { margin: 4px 0 0 44px; }
 
 .today-empty { display: flex; align-items: flex-start; gap: 12px; padding: 14px; border-radius: var(--r-md); background: var(--surface-2); color: var(--text-3); }
@@ -78,7 +78,7 @@
 .today-settings-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 12px; }
 .today-minutes-table { width: 100%; border-collapse: collapse; margin: 8px 0 14px; font-size: 13.5px; }
 .today-minutes-table th, .today-minutes-table td { padding: 7px 6px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
-.today-minutes-table thead th { font-size: 12px; font-weight: 600; color: var(--text-3); }
+.today-minutes-table thead th { font-size: 12.5px; font-weight: 600; color: var(--text-3); }
 .today-minutes-table tbody th { font-weight: 550; }
 .today-minutes-table .input-narrow { width: 84px; }
 .today-kind-help { display: block; font-weight: 400; }

@@ -65,11 +65,11 @@
 :root:lang(zh) .pub-h2, :root:lang(zh) .pub { letter-spacing: 0; }
 
 /* ---------- Small parts ---------- */
-.pub-pill { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 650; background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text-2); white-space: nowrap; }
+.pub-pill { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 650; background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text-2); white-space: nowrap; }
 .pub-pill.is-brand { background: var(--brand-soft); color: var(--brand); }
 .pub-icon { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; color: var(--brand); background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 16%, var(--pub-card-solid)), color-mix(in srgb, var(--accent) 6%, var(--pub-card-solid))); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent), 0 6px 16px -8px color-mix(in srgb, var(--accent) 50%, transparent); }
 .pub-badge { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; padding: 5px 14px 5px 5px; border-radius: 999px; font-size: 13.5px; font-weight: 550; color: var(--text-2); background: var(--pub-card); border: 1px solid var(--pub-line); box-shadow: var(--pub-shadow); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
-.pub-badge-new { flex: none; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--sun-fg); background: var(--sun); box-shadow: 0 0 14px -2px color-mix(in srgb, var(--sun) 60%, transparent); }
+.pub-badge-new { flex: none; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: var(--sun-fg); background: var(--sun); box-shadow: 0 0 14px -2px color-mix(in srgb, var(--sun) 60%, transparent); }
 
 /* ---------- Buttons ---------- */
 .pub-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 44px; padding: 0 20px; border-radius: 999px; border: 1px solid transparent; font: inherit; font-size: 15px; font-weight: 650; letter-spacing: -0.01em; text-decoration: none; white-space: nowrap; cursor: pointer; isolation: isolate; transition: transform 0.35s var(--pub-ease), box-shadow 0.35s var(--pub-ease), background-color 0.2s ease, border-color 0.2s ease; }

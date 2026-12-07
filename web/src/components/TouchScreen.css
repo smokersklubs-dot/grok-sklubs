@@ -20,7 +20,7 @@
 .ts-marker::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6); }
 .ts-ring { width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; border: 3px solid #5b8def; background: rgba(91, 141, 239, 0.25); animation: ts-ring 0.7s ease-out both; }
 .ts-ring.is-right { border-color: var(--sun, #ffe94d); background: color-mix(in srgb, var(--sun, #ffe94d) 25%, transparent); }
-.ts-ring span { position: absolute; left: 50%; top: -30px; transform: translateX(-50%); padding: 3px 8px; border-radius: 8px; background: rgba(15, 18, 24, 0.88); color: #fff; font-size: 12px; white-space: nowrap; }
+.ts-ring span { position: absolute; left: 50%; top: -30px; transform: translateX(-50%); padding: 3px 8px; border-radius: 8px; background: rgba(15, 18, 24, 0.88); color: #fff; font-size: 12.5px; white-space: nowrap; }
 @keyframes ts-ring { from { transform: scale(0.5); opacity: 1; } 70% { opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
 .ts-loupe { width: 128px; height: 128px; border-radius: 50%; overflow: hidden; border: 3px solid #fff; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55); transform: translate(-50%, calc(-100% - 34px)); background: #000; }
 .ts-loupe.is-below { transform: translate(-50%, 34px); }

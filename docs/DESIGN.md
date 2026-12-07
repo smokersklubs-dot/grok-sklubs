@@ -43,6 +43,8 @@ N'écris jamais une couleur en dur dans un composant : prends un jeton. Un nouve
 
 **Mouvement** — `--dur-fast` 120 ms (survol, couleur), `--dur-base` 160 ms (menus, onglets), `--dur-slow` 220 ms (tiroir, panneau, feuille), `--ease-out` (le « ressort doux » `cubic-bezier(0.16, 1, 0.3, 1)`). Sous `prefers-reduced-motion: reduce`, les trois durées passent à 0.
 
+**Détails signature** (`web/src/styles/signature.css`, chargé en dernier) — la ligne active de la navigation est une pilule d'encre, son icône en bleu ; les compteurs non lus sont menthe, « attend ta réponse » en jaune doux ; mes messages dans une bulle d'encre, les réponses des bots **sans bulle** (14,5/24, un filet à gauche) ; la zone de saisie flotte (`--e-2`) cernée d'encre, un anneau bleu quand on écrit ; la pépite est une carte jaune doux avec la lueur du soleil ; les onglets sont soulignés de bleu ; le verre (`--glass` + flou 14 px) seulement sur ce qui flotte (⌘K, recherche). Aucun texte lu sous 12,5 px (11,5 px pour les chiffres des pastilles).
+
 **Logo** — dégradé **bleu → menthe** (#1d5bff → #3ee6a0, 145°), « S » blanc. Les sources sont `web/public/icon.svg` et `icon-maskable.svg` ; les PNG se refont avec `node web/scripts/make-icons.mjs`, ceux de l'appli ordinateur avec `node companion/scripts/make-icons.js`.
 
 ## Composants

@@ -94,7 +94,7 @@
 .dlp-mock-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .dlp-mock-key { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 10px; font-size: 13.5px; font-weight: 650; border: 1px solid var(--pub-line-2); background: var(--pub-card-solid); color: var(--text); }
 .dlp-mock-key.is-go { border: 2px solid var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); animation: dlp-pulse 2.4s ease-in-out infinite; }
-.dlp-mock-link b, .dlp-mock-key b { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font-size: 11px; color: var(--accent-fg); background: var(--accent); text-decoration: none; }
+.dlp-mock-link b, .dlp-mock-key b { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font-size: 11.5px; color: var(--accent-fg); background: var(--accent); text-decoration: none; }
 @keyframes dlp-pulse { 50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 8%, transparent); } }
 
 /* ---------- Video ---------- */

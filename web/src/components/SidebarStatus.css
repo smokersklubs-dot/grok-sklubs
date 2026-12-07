@@ -1,7 +1,7 @@
 /* L142: stop-cause chip on a bot's line, « qui travaille » bar above the list. Tokens only (light / dark). */
 .stop-chip {
   display: inline-block; vertical-align: top; max-width: 9.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  margin-right: 5px; padding: 0 6px; border-radius: 999px; font-size: 10.5px; font-weight: 600; line-height: 16px; margin-top: 1px;
+  margin-right: 5px; padding: 0 6px; border-radius: 999px; font-size: 11.5px; font-weight: 600; line-height: 16px; margin-top: 1px;
   background: var(--warn-soft); color: var(--warn);
 }
 .stop-chip.is-error { background: var(--danger-soft); color: var(--danger); }

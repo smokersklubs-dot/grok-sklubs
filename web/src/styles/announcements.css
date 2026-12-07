@@ -13,12 +13,12 @@
 .ann-kind.is-new { background: var(--ok-soft); color: var(--ok); }
 .ann-kind.is-maintenance { background: var(--warn-soft); color: var(--warn); }
 .ann-kind.is-important { background: var(--danger-soft); color: var(--danger); }
-.ann-card-when { font-size: 12px; color: var(--text-3); }
+.ann-card-when { font-size: 12.5px; color: var(--text-3); }
 .ann-card-title { font-size: 15px; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
 .ann-card-body { font-size: 13.5px; line-height: 1.5; color: var(--text-2); white-space: pre-line; overflow-wrap: anywhere; }
 .ann-inline-link { color: var(--info); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
 .ann-card-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
-.ann-card-hint { margin-right: auto; font-size: 12px; color: var(--text-3); }
+.ann-card-hint { margin-right: auto; font-size: 12.5px; color: var(--text-3); }
 .ann-card-actions .btn .icon { flex: none; }
 .ann-card-dismiss { position: absolute; top: 6px; right: 6px; }
 .ann-card.is-compact { padding: 10px 12px; gap: 9px; border-radius: var(--r-md); }
@@ -41,7 +41,7 @@
 /* The bell (sidebar) and its panel. */
 .ann-bell { position: relative; display: inline-flex; }
 .ann-bell-trigger { position: relative; }
-.ann-bell-count { position: absolute; top: -2px; right: -4px; min-width: 17px; height: 17px; padding: 0 4px; font-size: 10.5px; line-height: 17px; pointer-events: none; }
+.ann-bell-count { position: absolute; top: -2px; right: -4px; min-width: 17px; height: 17px; padding: 0 4px; font-size: 11.5px; line-height: 17px; pointer-events: none; }
 .ann-pop { position: fixed; z-index: 57; top: 54px; left: 12px; width: min(380px, calc(100vw - 24px)); max-height: min(560px, calc(100dvh - 120px)); display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-lg); outline: none; }
 .ann-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 10px 8px 14px; border-bottom: 1px solid var(--border); }
 .ann-pop-head h2 { font-size: 15px; font-weight: 650; }
@@ -60,7 +60,7 @@
 .ann-row-main .ann-card-chips { padding-right: 0; }
 .ann-row-title { font-weight: 650; font-size: 14.5px; overflow-wrap: anywhere; }
 .ann-row-meta { font-size: 12.5px; color: var(--text-2); overflow-wrap: anywhere; }
-.ann-row-stats { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--text-3); }
+.ann-row-stats { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--text-3); }
 .ann-row-stats span { display: inline-flex; align-items: center; gap: 4px; }
 .ann-row-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; align-self: center; }
 .ann-status.is-live { background: var(--ok-soft); color: var(--ok); }
@@ -71,7 +71,7 @@
 .ann-editor-preview { position: sticky; top: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .ann-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .ann-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.ann-count { font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.ann-count { font-size: 12.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .ann-count.is-over, .ann-bad { color: var(--danger); }
 .ann-body-input { resize: vertical; min-height: 110px; }
 .ann-kinds { flex-wrap: wrap; }
