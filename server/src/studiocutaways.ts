@@ -1,14 +1,10 @@
 /**
- * F9 — stock cutaways over the original audio, with attribution (docs/STUDIO-VIDEO.md).
+ * F9 — cutaways over the original audio, with the owner's own pictures and videos (docs/STUDIO-VIDEO.md).
  *
- * The project keeps two optional lists:
- *  - `cutaways`: the shot list. Each entry is a moment of the film that is actually said (a time, a length of 1.5 to
- *    5 s, what is said there) and a visual description to search with (« des pièces qui s'empilent », not the spoken
- *    words). An entry without a clip « needs footage »; once the owner picks a clip it points to the picture layer
- *    placed for it. Entries are sorted and never overlap.
- *  - `credits`: one entry per stock file used by a picture layer (author, source page, licence, download date). A
- *    downloaded stock file is always named `uploads/stock-<provider>-<id>.<ext>`, so a layer that shows one without a
- *    complete credit is found and the export is refused until it is fixed (missingCredits).
+ * The project keeps one optional list, `cutaways`: the shot list. Each entry is a moment of the film that is actually
+ * said (a time, a length of 1.5 to 5 s, what is said there) and a description of what to show (« des pièces qui
+ * s'empilent », not the spoken words). An entry without a clip « needs a picture »; once the owner places one of their
+ * own files it points to the picture layer placed for it. Entries are sorted and never overlap.
  *
  * A cutaway is an ordinary visual layer: silent (visual layers are never heard), so the speech under it goes on at
  * the same level; full frame (cover) or, as an option, a picture-in-picture in a corner. Preview and export draw it
@@ -18,8 +14,6 @@
  */
 import { clipLength, type StudioClip } from "./studioclips.js";
 
-export const stockProviders = ["pexels", "pixabay"] as const;
-export type StockProvider = (typeof stockProviders)[number];
 export const CUTAWAY_MIN = 1.5, CUTAWAY_MAX = 5, CUTAWAY_DEFAULT = 2.5, MAX_CUTAWAYS = 40;
 
 export interface StudioCutaway {
@@ -31,33 +25,13 @@ export interface StudioCutaway {
   visual: string;
   /** What is said at that moment (from the transcript), so the owner sees why. */
   said?: string;
-  /** The picture layer placed for this cutaway (absent: it still needs footage). */
+  /** The picture layer placed for this cutaway (absent: it still needs a picture). */
   clip?: string;
   /** A small picture in a corner instead of the full frame. */
   pip?: true;
 }
-export interface StudioCredit {
-  /** The stock file in the bot's library (uploads/stock-…). */
-  path: string;
-  provider: StockProvider;
-  author: string;
-  authorUrl?: string;
-  /** The clip's page on the provider's site. */
-  page: string;
-  licence: string;
-  licenceUrl: string;
-  /** When it was downloaded (ms since 1970). */
-  downloadedAt: number;
-}
-
-const stockFile = /^uploads\/stock-(pexels|pixabay)-[\w-]{1,40}\.(?:mp4|webm|mov|jpe?g|png)$/i;
-export const isStockPath = (path: string) => stockFile.test(path);
 const between = (n: unknown, lo: number, hi: number): n is number => typeof n === "number" && Number.isFinite(n) && n >= lo && n <= hi;
 const text = (v: unknown, max: number): v is string => typeof v === "string" && !!v.trim() && v.length <= max;
-const https = (v: unknown): v is string => {
-  if (typeof v !== "string" || v.length > 500) return false;
-  try { return new URL(v).protocol === "https:"; } catch { return false; }
-};
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 export function validCutaways(input: unknown, duration: number): input is StudioCutaway[] | undefined {
@@ -76,52 +50,18 @@ export function validCutaways(input: unknown, duration: number): input is Studio
   return true;
 }
 
-export function validCredit(c: unknown): c is StudioCredit {
-  const v = c as StudioCredit;
-  return !!v && typeof v === "object" && typeof v.path === "string" && isStockPath(v.path) && stockProviders.includes(v.provider) &&
-    text(v.author, 120) && (v.authorUrl === undefined || https(v.authorUrl)) && https(v.page) && text(v.licence, 80) && https(v.licenceUrl) &&
-    between(v.downloadedAt, 1e12, 1e14);
-}
-export function validCredits(input: unknown): input is StudioCredit[] | undefined {
-  return input === undefined || (Array.isArray(input) && input.length <= 48 && input.every(validCredit) &&
-    new Set(input.map((c: StudioCredit) => c.path)).size === input.length);
-}
-
-/** Fields of a credit in a fixed order (what is stored). */
-export const cleanCredit = (c: StudioCredit): StudioCredit => ({
-  path: c.path, provider: c.provider, author: c.author.trim(), ...(c.authorUrl ? { authorUrl: c.authorUrl } : {}),
-  page: c.page, licence: c.licence.trim(), licenceUrl: c.licenceUrl, downloadedAt: c.downloadedAt,
-});
-
-/**
- * The cutaways as stored: an entry whose layer is gone (deleted on the timeline) needs footage again. Credits: one per
- * stock file still shown, the server's own record of the download first (`known`), else the one sent (checked).
- */
-export function tidyCutaways<T extends { clips?: StudioClip[]; cutaways?: StudioCutaway[]; credits?: StudioCredit[] }>(
-  story: T, known: (path: string) => StudioCredit | null = () => null): T {
+/** The cutaways as stored: an entry whose layer is gone (deleted on the timeline) needs a picture again. */
+export function tidyCutaways<T extends { clips?: StudioClip[]; cutaways?: StudioCutaway[] }>(story: T): T {
+  if (!story.cutaways) return story;
   const clips = story.clips ?? [];
   const out = { ...story };
-  if (story.cutaways) {
-    out.cutaways = story.cutaways.map(c => {
-      if (!c.clip || clips.some(x => x.id === c.clip)) return { ...c };
-      const { clip: _gone, ...rest } = c;
-      return rest;
-    });
-    if (!out.cutaways.length) delete out.cutaways;
-  }
-  const used = [...new Set(clips.filter(c => c.kind === "visual" && isStockPath(c.path)).map(c => c.path))];
-  const credits = used.flatMap(path => {
-    const c = known(path) ?? story.credits?.find(x => x.path === path);
-    return c && validCredit(c) ? [cleanCredit(c)] : [];
+  out.cutaways = story.cutaways.map(c => {
+    if (!c.clip || clips.some(x => x.id === c.clip)) return { ...c };
+    const { clip: _gone, ...rest } = c;
+    return rest;
   });
-  if (credits.length) out.credits = credits; else delete out.credits;
+  if (!out.cutaways.length) delete out.cutaways;
   return out;
-}
-
-/** Stock files shown on the timeline without a complete credit: the export is refused while there is one. */
-export function missingCredits(story: { clips?: StudioClip[]; credits?: StudioCredit[] }): string[] {
-  const paths = [...new Set((story.clips ?? []).filter(c => c.kind === "visual" && !c.off && isStockPath(c.path)).map(c => c.path))];
-  return paths.filter(p => !story.credits?.some(c => c.path === p && validCredit(c)));
 }
 
 /**
@@ -152,6 +92,22 @@ export function shotList(proposed: { at: number; seconds?: number; visual: strin
   return all.sort((a, b) => a.at - b.at);
 }
 
+const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const stopWords = new Set(["des", "les", "une", "sur", "avec", "dans", "pour", "the", "and", "with", "from", "qui", "que", "aux", "par"]);
+export const cutawayMedia = /\.(?:mp4|webm|mov|png|jpe?g|webp)$/i;
+
+/**
+ * The owner's own pictures and videos offered for a cutaway: those whose file name shares a word with the description
+ * first (the most words, then the newest), then every other one, newest first.
+ */
+export function ownMediaFor<F extends { name: string; modifiedAt: number }>(files: F[], query: string): F[] {
+  const words = fold(query).split(/[^a-z0-9]+/).filter(w => w.length > 2 && !stopWords.has(w));
+  return files.filter(f => cutawayMedia.test(f.name))
+    .map(f => ({ f, score: words.filter(w => fold(f.name).includes(w)).length }))
+    .sort((a, b) => b.score - a.score || b.f.modifiedAt - a.f.modifiedAt)
+    .map(({ f }) => f);
+}
+
 /** The words spoken during [from, to) of the film, or "" (a cutaway must sit on something actually said). */
 export function saidBetween(words: { start: number; end: number; text: string }[] | undefined, from: number, to: number): string {
   return (words ?? []).filter(w => w.end > from && w.start < to).map(w => w.text).join(" ").trim();
@@ -163,8 +119,8 @@ export interface PickedFile { path: string; name: string; seconds?: number; stil
  * Places the chosen file on cutaway `id`: a silent visual layer from its time, trimmed to fit the entry, the film and
  * the file. Swapping replaces the previous layer at the same place in the stack. Returns null when it cannot fit.
  */
-export function placeCutaway<T extends { clips?: StudioClip[]; cutaways?: StudioCutaway[]; credits?: StudioCredit[] }>(
-  story: T, id: string, file: PickedFile, duration: number, credit?: StudioCredit): T | null {
+export function placeCutaway<T extends { clips?: StudioClip[]; cutaways?: StudioCutaway[] }>(
+  story: T, id: string, file: PickedFile, duration: number): T | null {
   const entry = story.cutaways?.find(c => c.id === id);
   if (!entry) return null;
   const length = r2(Math.min(entry.seconds, duration - entry.at, file.still ? Infinity : file.seconds ?? entry.seconds));
@@ -177,12 +133,11 @@ export function placeCutaway<T extends { clips?: StudioClip[]; cutaways?: Studio
   const clips = story.clips ?? [];
   const at = clips.findIndex(c => c.id === (entry.clip ?? clipId));
   const nextClips = at >= 0 ? clips.map((c, i) => i === at ? clip : c) : [...clips, clip];
-  const credits = credit ? [...(story.credits ?? []).filter(c => c.path !== credit.path), cleanCredit(credit)] : story.credits;
-  return tidyCutaways({ ...story, clips: nextClips, cutaways: story.cutaways!.map(c => c.id === id ? { ...c, clip: clipId } : c), ...(credits ? { credits } : {}) });
+  return tidyCutaways({ ...story, clips: nextClips, cutaways: story.cutaways!.map(c => c.id === id ? { ...c, clip: clipId } : c) });
 }
 
-/** Takes the footage off cutaway `id` (the entry stays, needing footage again), or drops the entry with `forget`. */
-export function removeCutaway<T extends { clips?: StudioClip[]; cutaways?: StudioCutaway[]; credits?: StudioCredit[] }>(story: T, id: string, forget = false): T {
+/** Takes the picture off cutaway `id` (the entry stays, needing a picture again), or drops the entry with `forget`. */
+export function removeCutaway<T extends { clips?: StudioClip[]; cutaways?: StudioCutaway[] }>(story: T, id: string, forget = false): T {
   const entry = story.cutaways?.find(c => c.id === id);
   if (!entry) return story;
   const clips = (story.clips ?? []).filter(c => c.id !== entry.clip);
@@ -200,15 +155,6 @@ export function togglePip<T extends { clips?: StudioClip[]; cutaways?: StudioCut
   const cutaways = story.cutaways!.map(c => c.id !== id ? c : pip ? { ...c, pip: true as const } : (({ pip: _p, ...rest }) => rest)(c));
   const clips = (story.clips ?? []).map(c => c.id !== entry.clip ? c : { ...c, ...(pip ? { x: 0.72, y: 0.28, scale: 0.42 } : { x: 0.5, y: 0.5, scale: 1 }) });
   return { ...story, cutaways, ...(story.clips ? { clips } : {}) };
-}
-
-/** The credits text to paste in the video's description, one line per clip, in French or English. */
-export function creditsText(credits: StudioCredit[] | undefined, locale = "fr"): string {
-  if (!credits?.length) return "";
-  const en = locale.startsWith("en");
-  const site = { pexels: "Pexels", pixabay: "Pixabay" } as const;
-  const head = en ? "Stock footage:" : "Images d’illustration :";
-  return [head, ...credits.map(c => `- ${c.author} ${en ? "on" : "sur"} ${site[c.provider]} (${c.page}) — ${c.licence}`)].join("\n");
 }
 
 /** Clips that end past `duration` or overlap another cutaway layer (for the checks of the tests and the bot). */

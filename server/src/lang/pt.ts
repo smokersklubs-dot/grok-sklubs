@@ -1714,7 +1714,6 @@ export const pt: Record<string, string> = {
   "[phone]": "[telefone]",
   "Local narration is unavailable. The timeline can be exported without narration.": "A voz local está indisponível. A montagem pode ser exportada sem narração.",
   "The local voice could not respond. Retry or export without narration.": "A voz local não respondeu. Tente de novo ou exporte sem narração.",
-  "{n} stock clip(s) have no complete credits. Open « Stock footage » in the Film tab to fix them, or remove those clips, then export again.": "{n} clipe(s) de banco de imagens não têm créditos completos. Abre « Imagens de banco » na aba Filme para completá-los, ou remove esses clipes, e exporta de novo.",
   "MP4 rendering failed. Check the timeline media and retry.": "A renderização em MP4 falhou. Confira as mídias da montagem e tente de novo.",
   "Only one of your own bots can have API keys.": "Só um dos seus próprios bots pode ter chaves de API.",
   "Give the key a name (the program that will use it).": "Dê um nome à chave (o programa que vai usá-la).",

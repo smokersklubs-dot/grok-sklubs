@@ -19,7 +19,6 @@ import { workspaceOf } from "./computer.js";
 import { config, LOCAL_TTS_URL } from "./config.js";
 import { studioDesktopReady, studioExec } from "./studioexec.js";
 import { startStudioTasks } from "./studiotasks.js";
-import { missingCredits } from "./studiocutaways.js";
 import { registerStudioMultiExport } from "./studiomultiexport.js";
 import { pageVersions } from "./pagefiles.js";
 import { bots, pages, type BotRecord, type UserRecord } from "./store.js";
@@ -187,9 +186,6 @@ export function exportableStory(bot: BotRecord, user: UserRecord, name: string, 
   const source = pageVersions.get(bot.id, path, id)?.files.find((f) => f.file === "studio.json")?.content;
   const story = source && storyFor(bot.id, JSON.parse(source));
   if (!story) throw Error(say("Version or media not found."));
-  // F9: every stock clip shown needs its credits (author, page, licence, date) before the film leaves the studio.
-  const uncredited = missingCredits(playable(story)).length;
-  if (uncredited) throw Error(message(user.locale, "{n} stock clip(s) have no complete credits. Open « Stock footage » in the Film tab to fix them, or remove those clips, then export again.", { n: String(uncredited) }));
   return { id, story: playable(story) };
 }
 

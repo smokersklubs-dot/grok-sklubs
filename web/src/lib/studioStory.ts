@@ -20,7 +20,7 @@ import type { StudioCaptionStyle, StudioMix } from "../../../server/src/studiopr
 
 import type { RoughReview } from "../../../server/src/studioroughcut";
 import type { StudioPlan } from "../../../server/src/studioplan";
-import type { StudioCredit, StudioCutaway } from "../../../server/src/studiocutaways";
+import type { StudioCutaway } from "../../../server/src/studiocutaways";
 import type { StudioPace } from "../../../server/src/studiopacing";
 
 export type Style = "editorial" | "draw" | "diagram" | "type" | "capture";
@@ -62,11 +62,10 @@ export interface Story {
   effects?: StudioEffect[];
   /** The plan a draft was built from, with its storyboard review (server/src/studioplan.ts). */
   plan?: StudioPlan;
-  /** Stock cutaways and the credits of each stock file shown (server/src/studiocutaways.ts). */
+  /** Cutaways over speech: where the owner's own pictures go (server/src/studiocutaways.ts). */
   cutaways?: StudioCutaway[];
   /** The pacing of a reference video, numbers only (F12). */
   pace?: StudioPace;
-  credits?: StudioCredit[];
   title: string;
   scenes: Scene[];
   aspect: "wide" | "vertical" | "square";

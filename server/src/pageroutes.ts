@@ -14,7 +14,6 @@ import { registerVideoStudio } from "./videostudio.js";
 import { registerStudioPlan } from "./studioplantools.js";
 import { registerStudioReframe } from "./studioreframetools.js";
 import { registerStudioClean } from "./studioclean.js";
-import { registerStudioStock } from "./studiostockroutes.js";
 import { registerStudioPacing } from "./studiopacingroutes.js";
 import { registerReactArtifactRoutes } from "./reactartifact-routes.js";
 import { exportArtifact } from "./artifact-export.js";
@@ -148,7 +147,6 @@ export function registerPageApi(api: Hono<any>) {
   registerStudioPlan(api);
   registerStudioReframe(api);
   registerStudioClean(api);
-  registerStudioStock(api);
   registerStudioPacing(api);
   registerReactArtifactRoutes(api);
   const mine = (c: Context): PageRow | null => {

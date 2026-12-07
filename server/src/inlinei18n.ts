@@ -145,7 +145,6 @@ export const INLINE_FR: Record<string, string> = {
   "[phone]": "[téléphone]",
   "Local narration is unavailable. The timeline can be exported without narration.": "La voix locale est indisponible. Le montage peut être exporté sans narration.",
   "The local voice could not respond. Retry or export without narration.": "La voix locale ne répond pas. Réessaie ou choisis un export sans narration.",
-  "{n} stock clip(s) have no complete credits. Open « Stock footage » in the Film tab to fix them, or remove those clips, then export again.": "{n} plan(s) de coupe n’ont pas de crédits complets. Ouvre « Images d’illustration » dans l’onglet Film pour les compléter, ou retire ces plans, puis exporte à nouveau.",
   "MP4 rendering failed. Check the timeline media and retry.": "Le rendu MP4 a échoué. Vérifie les médias du montage puis réessaie.",
   "Only one of your own bots can have API keys.": "Seul un de tes propres bots peut avoir des clés API.",
   "Give the key a name (the program that will use it).": "Donne un nom à la clé (le programme qui va s'en servir).",

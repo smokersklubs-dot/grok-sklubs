@@ -1714,7 +1714,6 @@ export const zh: Record<string, string> = {
   "[phone]": "[电话]",
   "Local narration is unavailable. The timeline can be exported without narration.": "本地语音不可用。剪辑可以不带旁白导出。",
   "The local voice could not respond. Retry or export without narration.": "本地语音没有响应。请重试，或不带旁白导出。",
-  "{n} stock clip(s) have no complete credits. Open « Stock footage » in the Film tab to fix them, or remove those clips, then export again.": "{n} 个素材片段缺少完整的署名。请在“影片”标签中打开“素材画面”补全，或删除这些片段，然后重新导出。",
   "MP4 rendering failed. Check the timeline media and retry.": "MP4 生成失败。请检查剪辑素材后重试。",
   "Only one of your own bots can have API keys.": "只有你自己的机器人才能拥有 API 密钥。",
   "Give the key a name (the program that will use it).": "给密钥起个名字（会使用它的程序）。",

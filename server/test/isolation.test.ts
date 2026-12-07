@@ -185,8 +185,6 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "studio-mp4:job": "7f72c1e2-97d1-440a-accc-2f672603972a",
     // Studio background jobs (studiotaskroutes.ts): voice cleaning, rush reading, cuts.
     "studio-tasks:task": "5d0c4a52-4f43-4f55-9d0e-3c1f2f0a9b11",
-    // The owner's own stock keys (studiostockroutes.ts) belong to the user, not a bot: like media-keys, an unknown name.
-    "keys:provider": "a_keysprovider",
     "uploads:uploadId": ids[`upload_${b}`],
     "previews:previewId": ids[`preview_${b}`], ":previewId:recordId": ids[`record_${b}`], "portable-archives:archiveId": ids[`archive_${b}`],
     "bots:id": ids[b], "rows:seq": "1", "cards:seq": "1", "goals:goalId": ids[`goal_${b}`], "jobs:jobId": ids[`job_${b}`],

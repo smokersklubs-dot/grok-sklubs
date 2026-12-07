@@ -1,8 +1,8 @@
 /**
- * F9: the bot proposes the shot list of stock cutaways from the transcript (video_studio_cutaways). Each entry is a
- * moment that is actually said (checked against the word timings: the words shown with it come from the transcript,
- * not from the bot) and a visual description to search with. The owner then picks the footage in the studio (Film →
- * « Images d'illustration »): only the chosen clip is downloaded, with its credits. Saved as one version.
+ * F9: the bot proposes the shot list of cutaways from the transcript (video_studio_cutaways). Each entry is a moment
+ * that is actually said (checked against the word timings: the words shown with it come from the transcript, not from
+ * the bot) and a description of what to show. The owner then places one of their own pictures or videos in the studio
+ * (Film → « Plans de coupe »). Saved as one version.
  */
 import type { BuiltinTool } from "./agent/tools.js";
 import { pageVersions } from "./pagefiles.js";
@@ -14,7 +14,7 @@ import { CUTAWAY_DEFAULT, MAX_CUTAWAYS, saidBetween, shotList } from "./studiocu
 export const studioCutawaysTool: BuiltinTool = {
   spec: {
     name: "video_studio_cutaways",
-    description: "Propose stock cutaways over speech: per moment actually said, its start (s), length 1.5–5 s and a VISUAL search description (what to show, not the words; no stock as the creator's own). The owner picks footage in the studio.",
+    description: "Propose cutaways over speech: per moment actually said, its start (s), length 1.5–5 s and what to show (not the words). The owner places their own pictures or videos there in the studio.",
     inputSchema: {
       type: "object",
       properties: {
@@ -55,8 +55,8 @@ export const studioCutawaysTool: BuiltinTool = {
     const head = pageVersions.list(c.bot.id, "artifacts/" + p.name + ".html")[0]?.id;
     return {
       summary: `${fresh} plan(s) de coupe proposés`,
-      content: `Saved as version ${head}: ${fresh} cutaway(s) waiting for footage${refused.length ? `; left out: ${refused.join("; ")}` : ""}. ` +
-        "Tell the owner in plain words to open the Film tab, « Images d'illustration », and pick a clip for each moment (their own videos come first; stock libraries need their own free key there). The credits are recorded for them.",
+      content: `Saved as version ${head}: ${fresh} cutaway(s) waiting for a picture${refused.length ? `; left out: ${refused.join("; ")}` : ""}. ` +
+        "Tell the owner in plain words to open the Film tab, « Plans de coupe », and place one of their own pictures or videos on each moment (or to upload them first).",
     };
   },
 };

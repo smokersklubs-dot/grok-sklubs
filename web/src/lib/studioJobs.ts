@@ -6,7 +6,7 @@ import { api, ApiError, enc } from "../api";
  * finding cuts. A job keeps running on the server when the page is left; coming back finds it again by its kind and
  * key (the clip's file, the project), follows its progress, and gets its result once.
  */
-export type StudioJobKind = "clean" | "rush" | "rough" | "stock" | "pacing";
+export type StudioJobKind = "clean" | "rush" | "rough" | "pacing";
 export interface StudioJob<R = unknown> {
   id: string;
   kind: StudioJobKind;

@@ -25,10 +25,9 @@ import { cleanWords, cleanWordStyle, validWords, validWordStyle, type StudioWord
 import { validDucking, type StudioDucking } from "./studioducking.js";
 import { cleanLayers, validBrand, validLayers, type StudioBrand, type StudioLayer } from "./studiolayers.js";
 import { cleanEffects, validEffects, type StudioEffect } from "./studioeffects.js";
-import { validPlan, type StudioPlan } from "./studioplan.js";
-import { tidyCutaways, validCredits, validCutaways, type StudioCredit, type StudioCutaway } from "./studiocutaways.js";
+import { legacyPlan, validPlan, type StudioPlan } from "./studioplan.js";
+import { tidyCutaways, validCutaways, type StudioCutaway } from "./studiocutaways.js";
 import { cleanPace, validPace, type StudioPace } from "./studiopacing.js";
-import { stockCreditOf } from "./studiostockrecord.js";
 
 interface Scene extends StudioShotPresets {
   technique?: StudioTechnique;
@@ -64,9 +63,8 @@ export interface StudioStory {
   effects?: StudioEffect[];
   /** The plan this draft was built from, with its storyboard review (studioplan.ts); approved by the owner only. */
   plan?: StudioPlan;
-  /** Stock cutaways (F9): the shot list and the credits of each stock file shown (studiocutaways.ts). */
+  /** Cutaways over speech (F9): where the owner's own pictures go (studiocutaways.ts). */
   cutaways?: StudioCutaway[];
-  credits?: StudioCredit[];
   /** The pacing of a reference video, numbers only (F12, studiopacing.ts): a guide for planning and editing. */
   pace?: StudioPace;
   title: string;
@@ -134,6 +132,8 @@ export function storyFor(botId: string, input: any): StudioStory | null {
   const duration = Math.max(scenes.reduce((sum, scene) => sum + scene.seconds, 0),
     ...(input.clips ?? []).map((clip: StudioClip) => clip.start + clipLength(clip)));
   const source = roughSource({ scenes, clips: input.clips, audio: input.audio });
+  // A plan saved before the « stock » source was retired reads as one waiting for the owner's own media.
+  const plan = legacyPlan(input.plan);
   if (
     !title ||
     !["wide", "vertical", "square"].includes(input.aspect) ||
@@ -157,8 +157,8 @@ export function storyFor(botId: string, input: any): StudioStory | null {
     !validLayers(input.layers, duration, validEffects) ||
     !validBrand(input.brand) ||
     !validEffects(input.effects) ||
-    !validPlan(input.plan, Array.isArray(input.scenes) ? input.scenes.length : 0) ||
-    !validCutaways(input.cutaways, duration) || !validCredits(input.credits) || !validPace(input.pace) ||
+    !validPlan(plan, Array.isArray(input.scenes) ? input.scenes.length : 0) ||
+    !validCutaways(input.cutaways, duration) || !validPace(input.pace) ||
     (input.clips ?? []).some((c: StudioClip) => c.effects !== undefined && (c.kind !== "visual" || !validEffects(c.effects)))
   )
     return null;
@@ -198,7 +198,7 @@ export function storyFor(botId: string, input: any): StudioStory | null {
     ...(input.layers ? { layers: cleanLayers(input.layers, cleanEffects) } : {}),
     ...(input.brand ? { brand: { colors: [input.brand.colors[0], input.brand.colors[1], input.brand.colors[2]] as [string, string, string] } } : {}),
     ...(input.effects ? { effects: cleanEffects(input.effects) } : {}),
-    ...(input.plan ? { plan: JSON.parse(JSON.stringify(input.plan)) as StudioPlan } : {}),
+    ...(plan ? { plan: JSON.parse(JSON.stringify(plan)) as StudioPlan } : {}),
     scenes,
     aspect: input.aspect,
     audio: input.audio,
@@ -207,9 +207,8 @@ export function storyFor(botId: string, input: any): StudioStory | null {
     ...(input.aiLabel === "en" ? { aiLabel: "en" as const } : input.aiLabel === "fr" || input.aiLabel === true ? { aiLabel: "fr" as const } : {}),
     ...(input.cutaways ? { cutaways: (input.cutaways as StudioCutaway[]).map(({ id, at, seconds, visual, said, clip, pip }) =>
       ({ id, at, seconds, visual: visual.trim(), ...(said ? { said } : {}), ...(clip ? { clip } : {}), ...(pip ? { pip: true as const } : {}) })) } : {}),
-    ...(input.credits ? { credits: input.credits as StudioCredit[] } : {}),
     ...(input.pace ? { pace: cleanPace(input.pace) } : {}),
-  }, path => stockCreditOf(botId, path));
+  });
 }
 
 /** The advanced render uses the same project and pinned sources as the native timeline. */
