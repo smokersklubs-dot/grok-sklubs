@@ -543,6 +543,32 @@ test("bot_create: approval card, the new bot with its role, look and maker; dail
   policies.remove(userId, "bot_create");
 });
 
+test("bot_delete (OBT-013): one card names every bot, asked even after « Toujours »; they go to the trash; never itself nor the main contact", async () => {
+  const b = await fresh("Faucheur", { autonomy: "trusted" });
+  const one = await fresh("Jetable Un"), two = await fresh("Jetable Deux");
+  const main = (await call("GET", "/bots")).json.bots.find((x: Bot) => x.primary) as Bot;
+  policies.set(userId, "bot_delete", "always_allow"); // an earlier yes must not count
+  await say(b, `call bot_delete {"names": ["Jetable Un", "jetable deux", "Faucheur", ${JSON.stringify(main.name)}, "Personne"]}`);
+  const card = await pendingApproval(b);
+  assert.match(card.title, /Autoriser Faucheur à supprimer 2 bots : Jetable Un, Jetable Deux/);
+  assert.match(card.detail, /corbeille/);
+  const names = () => call("GET", "/bots").then((r) => (r.json.bots as Bot[]).map((x) => x.name));
+  assert.ok((await names()).includes("Jetable Un"), "nothing goes before the yes");
+  await call("POST", `/approvals/${card.approvalId}`, { decision: "allow" });
+  await replied(b, "Deleted: Jetable Un, Jetable Deux");
+  const left = await names();
+  assert.ok(!left.includes("Jetable Un") && !left.includes("Jetable Deux"));
+  assert.ok(left.includes("Faucheur") && left.includes(main.name), "itself and the main contact stay");
+  const trash = (await call("GET", "/bot-trash")).json.items as { name: string }[];
+  assert.ok(trash.some((t) => t.name === "Jetable Un") && trash.some((t) => t.name === "Jetable Deux"), "both can be restored");
+  assert.ok((await rowsOf(b.id)).some((r) => r.body.kind === "event" && /Faucheur a supprimé : Jetable Un, Jetable Deux/.test((r.body as any).text)));
+  // Nothing valid to delete: no card, the bot is told why.
+  await say(b, 'call bot_delete {"names": ["Faucheur"]}');
+  await replied(b, "cannot delete yourself");
+  policies.remove(userId, "bot_delete");
+  void one; void two;
+});
+
 test("self_update: changes its own instructions and look with one-click undo; switching tools back on asks first", async () => {
   const b = await fresh("Selfie", { instructions: "Be brief.", disabledTools: ["shell"] });
   await say(b, 'call self_update {"instructions": "Be brief and cheerful.", "look": {"color": "rose"}, "tools": {"pages": false}}');

@@ -1405,7 +1405,7 @@ export async function execute(turn: Turn, raw: ToolUseBlock): Promise<ToolOutput
   const remote = turn.remote.get(call.name); if (remote) call.input = coerceForApp(turn.tools, call); // L93 types from the app's schema (appenvelope.ts)
   if (remote?.native) {
     activity(turn, "connector", remote.connectorName);
-    const r = await runNativeTool(remote.native.accountId, remote.remoteName, call.input, { botId: turn.bot.id });
+    const r = await runNativeTool(remote.native.accountId, remote.remoteName, call.input, { botId: turn.bot.id, thread: turn.thread });
     return { content: r.text, summary: r.summary };
   }
   if (remote?.command) {

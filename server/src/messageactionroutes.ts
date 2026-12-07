@@ -2,6 +2,7 @@ import type { Context, Hono } from "hono";
 import { enqueue, runningThreads, submitUserMessage } from "./agent/loop.js";
 import { branchAt, checkRegenerate, editedText, editMessage, EditError, REGENERATE_TEXT } from "./agent/editmessage.js";
 import { settleUndoRow, undoChange } from "./agent/undoable.js";
+import { cancelHold } from "./native/sendhold.js";
 import { fail } from "./routeinput.js";
 import { rows, type BotRecord, type UserRecord } from "./store.js";
 
@@ -40,5 +41,10 @@ export function registerMessageActions<E extends { Variables: { user: UserRecord
     if (r === "gone") return fail(409, "This change was already undone, or no longer exists.");
     if (r === "expired") return fail(409, "It is too late to undo this change here: change it back in Settings.");
     return c.json({ ok: true, row: Number.isInteger(seq) ? rows.get(bot.id, bot.generation, seq) : null });
+  });
+  /** « Annuler l'envoi » during the pause before an approved e-mail leaves (OBT-183, native/sendhold.ts). */
+  api.post("/bots/:id/send-hold/:holdId/cancel", (c) => {
+    if (!cancelHold(ownAgent(c).id, c.req.param("holdId"))) return fail(409, "Too late: this message was already sent.");
+    return c.json({ ok: true });
   });
 }

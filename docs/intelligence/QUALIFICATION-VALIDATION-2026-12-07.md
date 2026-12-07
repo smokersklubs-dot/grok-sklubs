@@ -49,7 +49,7 @@ node --import tsx --test --test-timeout=120000 \
 
 Les **17 tests du lecteur de rapports** ont réussi : forme et taille des fichiers, agrégats recalculés, valeurs inconnues, diagnostics natifs, preuves de sources, comparaisons de conditions et rejet des données incohérentes. Les trois rapports réels en échec sont acceptés par le lecteur.
 
-Après l'intégration de `main`, les contrôles TypeScript serveur et web, la compilation web, le contrôle du bundle sans galerie de développement, les 2 tests de taille et les 19 contrôles de langues ont réussi. Les liens, titres et lignes cités de 181 documents ont été vérifiés. Les versions locales sont Node.js 24.22.3, TypeScript 7.0.2 et tsx 4.23.15 ; la CI utilise Node.js 22.
+Après la dernière intégration de `main` (`f01d34a799f0c3e4ad7ffd0812bc95fd7222a5aa`), les 165 tests ciblés, les 3 tests de mémoire et de garde-fous et les 17 tests du lecteur de rapports ont été relancés avec succès. Les contrôles TypeScript serveur et web, la compilation web, le contrôle du bundle sans galerie de développement, les 2 tests de taille et les 19 contrôles de langues ont également réussi. Les liens, titres et lignes cités de 183 documents ont été vérifiés. Les versions locales sont Node.js 24.22.3, TypeScript 7.0.2 et tsx 4.23.15 ; la CI utilise Node.js 22.
 
 ## Validation Chromium obtenue dans la CI
 
@@ -57,7 +57,9 @@ Le poste local ne possède pas le binaire Chromium derrière son lanceur systèm
 
 **Les neuf tests complets du parcours ont ensuite réussi dans Chromium 141.0.7390.37**, dans le [job 146708234680](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47842078246/job/146708234680), au commit `de1aa67f7e99033fe9f851a3c53226fcdcfe5541`. Le navigateur, les appels aux vrais gestionnaires de mémoire et la persistance SQLite sont vérifiés. Les réponses des modèles sont simulées, comme l'indique `mode: mock-integration`. Le [rapport et les preuves](runs/2026-12-07/ci-quote/README.md) sont enregistrés avec leurs empreintes vérifiées.
 
-Le test navigateur du tableau de bord a importé le rapport réel en échec et vérifié ses valeurs inconnues, puis a échoué sur un sélecteur ambigu : il trouvait à la fois le contrôle et la légende du tableau portant le même texte. Le sélecteur a été précisé sans modifier le composant ni supprimer d'assertion. La réussite complète de ce contrôle visuel reste à confirmer dans la nouvelle CI.
+Le premier test navigateur du tableau de bord a rencontré un sélecteur ambigu : il trouvait à la fois le contrôle et la légende du tableau portant le même texte. Le sélecteur a été précisé sans modifier le composant ni supprimer d'assertion.
+
+**Le job de qualification corrigé a ensuite entièrement réussi** au commit `4bc341c302e8d8c1e6d36d5516649398fba734fc` : [job 146712796727](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47843427510/job/146712796727), neuf tests du parcours plus un test du tableau de bord sur ordinateur et mobile, sans échec ni test ignoré. Les [captures originales du tableau de bord](runs/2026-12-07/dashboard/README.md) sont conservées et montrent le rapport Codex réel en échec. Les autres suites applicatives étaient encore en cours ou en attente après ce passage ; le succès du job de qualification ne signifie pas que toute la CI de livraison est terminée.
 
 Le nouveau job `qualification` :
 

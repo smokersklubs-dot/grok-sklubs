@@ -1,3 +1,6 @@
+import { readdirSync, rmSync } from "node:fs";
+import path from "node:path";
+import { workspaceOf } from "./computer.js";
 import { q } from "./db.js";
 import { config } from "./config.js";
 import { ConvError } from "./convs.js";
@@ -47,6 +50,27 @@ export function deleteConversation(bot: BotRecord, generation: number): number {
   });
   audit(bot.userId, "system", `${bot.name}: an earlier conversation deleted by hand (${n} messages)`, bot.id);
   return n;
+}
+
+/**
+ * OBT-052 (docs/cleanroom/11-openbot.md) « Tout effacer »: every conversation of the bot, the open one included — all
+ * the rows keyed by the bot and a conversation go, and every share link stops. With `files`, the bot's own files on
+ * this server go too. Its instructions, memory, skills, routines and connected accounts stay. The caller interrupts
+ * the bot first and opens a fresh conversation after (convshareroutes.ts). Nothing of this can be put back.
+ */
+export function eraseHistory(bot: BotRecord, files: boolean): { messages: number; conversations: number; files: number } {
+  const n = q.get<{ m: number; c: number }>("SELECT COUNT(CASE WHEN kind = 'message' THEN 1 END) AS m, COUNT(DISTINCT generation) AS c FROM rows WHERE bot_id = ?", bot.id) ?? { m: 0, c: 0 };
+  q.tx(() => {
+    for (const t of generationTables()) q.run(`DELETE FROM "${t}" WHERE bot_id = ?`, bot.id);
+    q.run("UPDATE conv_shares SET revoked_at = ? WHERE bot_id = ? AND revoked_at IS NULL", now(), bot.id);
+  });
+  let gone = 0;
+  if (files) {
+    const dir = workspaceOf(bot.id);
+    for (const name of readdirSync(dir)) { try { rmSync(path.join(dir, name), { recursive: true, force: true }); gone++; } catch { /* a file in use stays: the count says so */ } }
+  }
+  audit(bot.userId, "system", `${bot.name}: whole history erased by hand (${n.m} messages in ${n.c} conversations${files ? `, ${gone} files or folders` : ""})`, bot.id);
+  return { messages: n.m, conversations: n.c, files: gone };
 }
 
 /** « Archiver » / « Désarchiver ». The open conversation cannot be archived (it would vanish from the list while in use). */

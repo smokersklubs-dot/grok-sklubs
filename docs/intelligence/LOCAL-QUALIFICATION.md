@@ -94,6 +94,8 @@ Les artefacts se trouvent à côté du rapport, dans `quote-<runId>/` : source H
 
 Dans l'application, ouvrir **Réglages → Consommation**, puis le centre d'évaluation. En développement, la galerie contient également une section vide `evaluation`.
 
+Le test navigateur a réussi sur ordinateur et mobile. Les [captures originales](runs/2026-12-07/dashboard/README.md) montrent l'import du premier rapport Codex en échec, avec ses valeurs inconnues et ses diagnostics.
+
 Importer un ou plusieurs rapports JSON. Le tableau de bord affiche les réussites et échecs, les durées, les appels, les contrôles, les preuves d'outils, le compte rendu du modèle et les diagnostics natifs disponibles. Les totaux sont recalculés depuis les lignes du rapport.
 
 L'import est local au navigateur : il ne lance aucun modèle, ne téléverse aucun fichier et ne charge pas les URL contenues dans les preuves. Les rapports sont retirés de la vue lors de son rechargement. Les chemins d'artefacts restent des métadonnées ; le navigateur n'ouvre pas automatiquement des fichiers locaux indiqués dans un JSON.

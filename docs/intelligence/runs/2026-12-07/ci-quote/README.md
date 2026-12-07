@@ -12,6 +12,6 @@ Provenance : [job GitHub 146708234680](https://github.com/smokersklubs-dot/grok-
 
 Les quatre artefacts référencés dans le JSON ont été téléchargés depuis l'artefact GitHub `qualification-evidence` puis vérifiés : leurs tailles et empreintes SHA-256 correspondent aux octets conservés. Empreinte de l'archive source : `12150b9b85ca8abcf51efe9ea31c09027e228a88bb0a00928dc00b6fee0a75be`.
 
-Le job complet a ensuite échoué dans un sélecteur du test du tableau de bord, après cette étape réussie. Le correctif cible uniquement la sélection du contrôle dans le test ; la validation visuelle doit être consultée dans la nouvelle exécution de la PR.
+Le premier job complet a ensuite échoué dans un sélecteur du test du tableau de bord, après cette étape réussie. Après correction de cette sélection, le [job suivant](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47843427510/job/146712796727) a réussi les neuf tests du parcours et le test navigateur du tableau de bord. Ses [captures originales](../dashboard/README.md) sont conservées.
 
 Ces durées et ces réponses simulées ne peuvent pas servir à classer Codex, Grok, Claude ou un modèle local. Les tentatives avec la connexion Codex réelle sont conservées séparément dans le dossier parent et restent en échec.

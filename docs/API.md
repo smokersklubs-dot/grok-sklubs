@@ -518,6 +518,8 @@ Rows: `notice.action = { kind: "continue", status: "pending" \| "done" }`; `even
 | GET | `/profile` | – | `{ profile: Profile }` |
 | PUT | `/profile` | any of `name` (80), `timezone` (IANA, checked), `company` (120), `preferences` (2000) | `{ profile }` — emits `{ type: "profile" }` |
 | POST | `/bots/:id/rows/:seq/undo` | – | `{ bot }` — puts back what a `self_update` changed (409 if already undone) |
+| POST | `/bots/:id/send-hold/:holdId/cancel` | – | `{ ok }` — stops an approved e-mail during the 5-second pause before it leaves (409 once it left) |
+| POST | `/bots/:id/erase-history` | `{ confirm, files? }` | `{ erased: { messages, conversations, files }, generation }` — erases every conversation of the bot (and its files with `files: true`); `confirm` is the bot's name; cannot be undone |
 | GET | `/x-search` | – | `{ provider: "x" \| "xai" \| null }` |
 
 Messages starting with `/skill <name>` make the bot follow that skill (its own or a shared one; the longest matching name wins): the chat shows the text as typed and the model gets the skill's steps alongside it. `Bot.createdBy` is the bot that created it with `bot_create`.
@@ -530,6 +532,7 @@ Messages starting with `/skill <name>` make the bot follow that skill (its own o
 | `skill_import` | Imports a skill from a public markdown file | asked every time (strict: "Always" does not skip it) |
 | `skill_save` | gains `shared` | as before (asked after outside content) |
 | `bot_create` | Creates a bot (name, role, instructions, look, model; starts `careful`); `BOT_CREATE_PER_DAY` (3) per user; helpers cannot | always asked (strict after outside content) |
+| `bot_delete` | Deletes other bots of the team by name (10 at most); each goes to the trash for 30 days; never itself nor the main contact; helpers cannot | one card naming every bot, asked every time ("Always" is not offered) |
 | `self_update` | Changes its own instructions, look, tool families on/off (never autonomy, model or name); one-click undo | asked when switching a family back on, and after outside content |
 | `x_search` | Recent posts on X (outside content), only offered with a key | none |
 

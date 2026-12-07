@@ -13,6 +13,7 @@ import { formatXResult, xSearch, xSearchProvider } from "../xsearch.js";
 import { engineModelsFor, isEngineRef } from "./engine.js";
 import { botNote } from "../skillscan.js";
 import type { BuiltinTool, ToolContext } from "./tools.js";
+import { botDeleteTool } from "./botdelete.js";
 
 /**
  * Wave 4 tools: progress lines during long work, the shared profile, skills imported from a public address, a bot that
@@ -206,6 +207,7 @@ export function selfPatch(bot: BotRecord, a: Record<string, unknown>): { patch: 
 export const selfSnapshot = (b: BotRecord) => ({ instructions: b.instructions, shape: b.shape, color: b.color, character: b.character, disabledTools: b.disabledTools });
 
 export const botTools: BuiltinTool[] = [
+  botDeleteTool, // OBT-013 (botdelete.ts)
   tool("bot_create", "Create a new bot on the user's team, with its own name, role, standing instructions, look and model. Only when the user asked for a new teammate (or clearly agreed). The user is asked first, and only a few bots can be created this way each day. The new bot never gets more freedom than you have, and balanced at most (it does safe things alone and asks for the rest); it starts careful (it asks before acting) when you are careful or have read outside content.",
     obj({
       name: str("Its name (unique on the team)"), role: str("Its role in a few words, e.g. \"SEO analyst\""),

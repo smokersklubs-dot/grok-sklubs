@@ -171,7 +171,7 @@ export function TurnNoticeActions({ action, botId, seq, readOnly }: { action: No
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
-  const now = useTick(30_000, action.kind === "undo" && action.status === "pending");
+  const now = useTick(action.kind === "hold" ? 500 : 30_000, (action.kind === "undo" || action.kind === "hold") && action.status === "pending");
   const run = async (method: "POST", path: string, body?: unknown) => {
     setBusy(true); setFailed(null);
     try { await api(method, path, body); } catch (e) { setFailed(errText(e)); setBusy(false); }
@@ -192,6 +192,10 @@ export function TurnNoticeActions({ action, botId, seq, readOnly }: { action: No
     button = action.status === "pending" && action.expiresAt > now
       ? <button type="button" className="btn btn-small notice-action" disabled={busy} onClick={() => void run("POST", `/bots/${botId}/undo/${action.undoId}`, { seq })}><Icon name="history" size={13} /> {t("notice.undo")}</button>
       : action.status === "done" ? <em className="notice-done">{t("notice.undone")}</em> : null;
+  else if (action.kind === "hold") // OBT-183 (server native/sendhold.ts)
+    button = action.status === "pending" && action.expiresAt > now
+      ? <button type="button" className="btn btn-small notice-action" disabled={busy} onClick={() => void run("POST", `/bots/${botId}/send-hold/${action.holdId}/cancel`)}><Icon name="close" size={13} /> {t("notice.holdCancel")}</button>
+      : action.status === "cancelled" ? <em className="notice-done">{t("notice.holdCancelled")}</em> : action.status === "sent" ? <em className="notice-done">{t("notice.holdSent")}</em> : null;
   if (!button && !failed) return null;
   return <>{button}{failed && <span className="notice-error" role="alert">{failed}</span>}</>;
 }
