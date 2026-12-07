@@ -2039,6 +2039,7 @@ export const en = {
   "models.pick": "Choose a model…",
   "models.add": "Add",
   "models.envFallbacks": "Until you choose some, the server's backups are used: {list}.",
+  "models.freeDefaults": "Until you choose some, your bots carry on with a free model of this server when their model reaches its limit or goes down: {list}.",
   "models.tries": "Persistence",
   "models.retries": "New tries before switching",
   "models.retriesHint": "On a passing error (too many requests, overloaded, network). The wait doubles each time, and follows the model's own \"retry after\" when it gives one.",

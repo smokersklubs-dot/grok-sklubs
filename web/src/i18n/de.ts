@@ -1925,6 +1925,7 @@ export const de: PartialDict = {
   "models.pick": "Modell wählen…",
   "models.add": "Hinzufügen",
   "models.envFallbacks": "Bis du welche wählst, werden die Ersatzmodelle des Servers genutzt: {list}.",
+  "models.freeDefaults": "Bis du welche wählst, machen deine Bots mit einem kostenlosen Modell dieses Servers weiter, wenn ihr Modell sein Limit erreicht oder ausfällt: {list}.",
   "models.tries": "Ausdauer",
   "models.retries": "Neue Versuche vor dem Wechsel",
   "models.retriesHint": "Bei einem vorübergehenden Fehler (zu viele Anfragen, überlastet, Netzwerk). Die Wartezeit verdoppelt sich jedes Mal und folgt dem „retry after“ des Modells, wenn es eins angibt.",

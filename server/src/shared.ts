@@ -504,7 +504,7 @@ export interface Profile { name: string; timezone: string; company: string; pref
  * the next model. `maxContinuations`: automatic continuations of a reply cut off by the output limit.
  * `envFallbacks`: backups set by the server's admin (FALLBACK_MODELS), used when the account sets none. `mutualAid`: « Entraide entre bots » (agent/failures.ts, on by default).
  */
-export interface ReliabilitySettings { fallbackModels: string[]; maxRetries: number; maxContinuations: number; envFallbacks: string[]; mutualAid: boolean; freeRelay: boolean }
+export interface ReliabilitySettings { fallbackModels: string[]; maxRetries: number; maxContinuations: number; envFallbacks: string[]; mutualAid: boolean; freeRelay: boolean; /** The free models used as backups when nothing is chosen anywhere (free relay on). */ freeDefaults?: string[] }
 export const RELIABILITY_LIMITS = { maxRetries: 6, maxContinuations: 5, fallbackModels: 5 } as const;
 
 /** Which official API x_search uses: the X API v2 recent search (X_BEARER_TOKEN), xAI's x_search tool (XAI_API_KEY), or none. */

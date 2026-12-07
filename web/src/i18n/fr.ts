@@ -2041,6 +2041,7 @@ export const fr: Dict = {
   "models.pick": "Choisir un modèle…",
   "models.add": "Ajouter",
   "models.envFallbacks": "Tant que tu n'en choisis pas, les secours du serveur sont utilisés : {list}.",
+  "models.freeDefaults": "Tant que tu n'en choisis pas, tes bots continuent sur un modèle gratuit de ce serveur si leur modèle atteint sa limite ou tombe en panne : {list}.",
   "models.tries": "Persévérance",
   "models.retries": "Nouveaux essais avant de changer",
   "models.retriesHint": "Sur une erreur passagère (trop de demandes, surcharge, réseau). L'attente double à chaque fois, et suit le délai indiqué par le modèle quand il en donne un.",

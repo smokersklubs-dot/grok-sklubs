@@ -1925,6 +1925,7 @@ export const pt: PartialDict = {
   "models.pick": "Escolher um modelo…",
   "models.add": "Adicionar",
   "models.envFallbacks": "Até você escolher alguns, são usados os reservas do servidor: {list}.",
+  "models.freeDefaults": "Até você escolher alguns, seus bots continuam com um modelo gratuito deste servidor se o modelo deles atingir o limite ou cair: {list}.",
   "models.tries": "Persistência",
   "models.retries": "Novas tentativas antes de trocar",
   "models.retriesHint": "Em um erro passageiro (pedidos demais, sobrecarga, rede). A espera dobra a cada vez, e segue o \"tente de novo depois\" do próprio modelo quando ele informa.",

@@ -1908,6 +1908,7 @@ export const zh: PartialDict = {
   "models.pick": "选择模型…",
   "models.add": "添加",
   "models.envFallbacks": "在你选择之前，使用服务器的备用模型：{list}。",
+  "models.freeDefaults": "在你选择之前，如果机器人的模型达到上限或出故障，它们会改用本服务器的免费模型继续：{list}。",
   "models.tries": "坚持程度",
   "models.retries": "切换前重试次数",
   "models.retriesHint": "遇到临时错误时（请求太多、过载、网络）。每次等待时间加倍；如果模型给出“稍后重试”的时间，就按它来。",
