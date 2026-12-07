@@ -1,0 +1,86 @@
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {LivingEngine,STATES,PERSONALITIES,rms} from './engine.mjs';
+import './style.css';
+const $=id=>document.getElementById(id);
+const engine=new LivingEngine(), viewport=$('viewport'), error=$('error'), audio=$('audio');
+const report=e=>{error.textContent=e instanceof Error?e.message:String(e);};
+const mq=matchMedia('(prefers-reduced-motion: reduce)');$('reduced').checked=mq.matches;
+const motionChanged=e=>{$('reduced').checked=e.matches;};mq.addEventListener('change',motionChanged);
+const labels=['Repos','Écoute','Réflexion','Parole','Recherche','Code','Travail','Attente','Succès','Erreur','Sommeil','Interruption'];
+for(let i=0;i<STATES.length;i++)$('state').add(new Option(labels[i],STATES[i]));
+function state(s){engine.setState(s);$('state').value=s;}
+$('state').onchange=()=>state($('state').value);
+$('personality').onchange=()=>engine.setPersonality($('personality').value);
+$('touch').onclick=()=>engine.impulse();
+let renderer,scene,camera,controls,body,group,eyes,geometry,mat,observer,frameId=0,environment;
+let stopped=false,lost=false,ctx=null,analyser=null,source=null,stream=null,mediaSource=null,mode=null,url=null,audioEpoch=0;
+function disconnectAudio(){if(source){source.disconnect();source=null;}if(analyser){analyser.disconnect();analyser=null;}if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}mode=null;}
+function stopAudio(){audioEpoch++;audio.pause();disconnectAudio();engine.setAudio(0);state('idle');$('meter').textContent='Audio : 0 %';}
+async function context(){if(!ctx)ctx=new AudioContext();await ctx.resume();return ctx;}
+function connect(input,listen){analyser=ctx.createAnalyser();analyser.fftSize=1024;input.connect(analyser);source=input;if(listen)analyser.connect(ctx.destination);}
+$('file').onchange=()=>{stopAudio();if(url)URL.revokeObjectURL(url);const file=$('file').files?.[0];url=file?URL.createObjectURL(file):null;if(url)audio.src=url;else audio.removeAttribute('src');audio.load();};
+audio.addEventListener('play',async()=>{const token=++audioEpoch;try{disconnectAudio();await context();if(token!==audioEpoch||audio.paused)return;mediaSource??=ctx.createMediaElementSource(audio);connect(mediaSource,true);mode='file';state('speaking');}catch(e){stopAudio();report(e);}});
+audio.addEventListener('pause',()=>{if(mode==='file'||mode===null){audioEpoch++;disconnectAudio();engine.setAudio(0);state('idle');}});
+audio.addEventListener('ended',()=>{if(mode==='file')stopAudio();});
+$('mic').onclick=async()=>{stopAudio();const token=++audioEpoch;try{if(!navigator.mediaDevices?.getUserMedia)throw Error('Micro indisponible : utiliser localhost ou HTTPS.');const input=await navigator.mediaDevices.getUserMedia({audio:true});if(token!==audioEpoch||stopped){input.getTracks().forEach(t=>t.stop());return;}stream=input;await context();if(token!==audioEpoch||!stream)return;connect(ctx.createMediaStreamSource(stream),false);mode='mic';state('speaking');}catch(e){if(token===audioEpoch){stopAudio();report(e);}}};
+$('stop').onclick=stopAudio;
+$('save').onclick=()=>{const profile={schemaVersion:1,shape:$('shape').value,material:$('material').value,color:$('color').value,personality:$('personality').value,energy:+$('energy').value/100,stiffness:+$('stiffness').value,damping:+$('damping').value,reducedMotion:$('reduced').checked};const href=URL.createObjectURL(new Blob([JSON.stringify(profile,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=href;a.download='sklubot-character-profile.json';a.click();setTimeout(()=>URL.revokeObjectURL(href),1000);};
+const sample=new Float32Array(1024);
+const base=new THREE.Vector3(),p=new THREE.Vector3(),eyeDirection=new THREE.Vector3(),front=new THREE.Vector3(0,0,1);
+function surface(dir,t,wave,shape){
+ const {x,y,z}=dir, angle=Math.atan2(y,x);
+ const ring=Math.max(0,1-z*z);
+ let radius=1;
+ if(shape==='cloud')radius+=.085*Math.cos(6*angle)*ring*ring+.028*Math.sin(3*y+4*x);
+ if(shape==='star')radius+=.16*Math.cos(5*angle-Math.PI/2)*ring*ring;
+ if(shape==='drop')radius+=.14*y+.06*y*y;
+ if(shape==='pebble')radius+=.035*Math.cos(3*angle)*ring;
+ radius+=wave*(Math.sin(4*x+2*y+t*2)+.55*Math.cos(5*y-3*z-t*1.3));
+ return p.copy(dir).multiplyScalar(radius).multiply(new THREE.Vector3(1,shape==='drop'?1.13:1,.82));
+}
+const styles={silicone:{roughness:.43,metalness:0,clearcoat:.22,clearcoatRoughness:.65,sheen:0,transmission:0},velvet:{roughness:.95,metalness:0,clearcoat:0,sheen:1,sheenRoughness:.9,transmission:0},jelly:{roughness:.17,metalness:0,clearcoat:1,clearcoatRoughness:.15,sheen:0,transmission:.22,thickness:.8,ior:1.4},chrome:{roughness:.18,metalness:.95,clearcoat:.5,sheen:0,transmission:0},energy:{roughness:.28,metalness:.18,clearcoat:.6,sheen:0,transmission:0}};
+function material(){mat.color.set($('color').value);Object.assign(mat,styles[$('material').value]);mat.emissive.set($('color').value);mat.emissiveIntensity=$('material').value==='energy'?.35:0;mat.needsUpdate=true;}
+function resize(){const w=viewport.clientWidth,h=viewport.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+function start(){
+ renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ viewport.append(renderer.domElement);
+ scene=new THREE.Scene();scene.background=new THREE.Color('#252735');camera=new THREE.PerspectiveCamera(36,1,.1,80);camera.position.set(0,1.25,5.5);
+ controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1.0,0);controls.enableDamping=true;controls.enablePan=false;controls.minDistance=3;controls.maxDistance=9;controls.maxPolarAngle=Math.PI*.62;controls.update();controls.saveState();$('reset').onclick=()=>controls.reset();
+ const pmrem=new THREE.PMREMGenerator(renderer),room=new RoomEnvironment();environment=pmrem.fromScene(room,.05);scene.environment=environment.texture;room.dispose();pmrem.dispose();
+ scene.add(new THREE.HemisphereLight('#f0edff','#6b6376',1.8));
+ const key=new THREE.DirectionalLight('#fff4e8',3.3);key.position.set(-3,6,4);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.camera.left=-3;key.shadow.camera.right=3;key.shadow.camera.top=3;key.shadow.camera.bottom=-3;key.shadow.normalBias=.025;scene.add(key);
+ const rim=new THREE.DirectionalLight('#abbcff',2.2);rim.position.set(3,3,-4);scene.add(rim);
+ const floor=new THREE.Mesh(new THREE.PlaneGeometry(100,100),new THREE.MeshStandardMaterial({color:'#343542',roughness:.92}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+ group=new THREE.Group();group.position.y=1.15;scene.add(group);
+ geometry=new THREE.SphereGeometry(1,64,40);const positions=geometry.attributes.position;const original=Float32Array.from(positions.array);
+ mat=new THREE.MeshPhysicalMaterial();body=new THREE.Mesh(geometry,mat);body.castShadow=true;body.receiveShadow=true;group.add(body);material();
+ $('color').oninput=material;$('material').onchange=material;
+ const eyeMat=new THREE.MeshPhysicalMaterial({color:'#090a0d',roughness:.19,metalness:0,clearcoat:1});
+ const eyeGeo=new THREE.SphereGeometry(1,32,24);eyes=[-1,1].map(side=>{const eye=new THREE.Mesh(eyeGeo,eyeMat);group.add(eye);return {eye,side};});
+ let down=null;
+ renderer.domElement.addEventListener('pointermove',e=>{const b=renderer.domElement.getBoundingClientRect();engine.setGaze((e.clientX-b.left)/b.width*2-1,-((e.clientY-b.top)/b.height*2-1));});
+ renderer.domElement.addEventListener('pointerleave',()=>{engine.setGaze(0,0);down=null;});
+ renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];});
+ renderer.domElement.addEventListener('pointerup',e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<8)engine.impulse();down=null;});
+ renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;cancelAnimationFrame(frameId);report('Contexte WebGL perdu. Actualiser le laboratoire pour relancer.');});
+ observer=new ResizeObserver(resize);observer.observe(viewport);resize();
+ let last=0,count=0,windowStart=0;
+ function frame(now){if(stopped||lost)return;frameId=requestAnimationFrame(frame);if(document.hidden){last=0;return;}
+  const dt=last?Math.min(.05,(now-last)/1000):1/60;last=now;
+  let level=0;if(analyser){analyser.getFloatTimeDomainData(sample);level=Math.min(1,rms(sample)*3);}
+  engine.setAudio(level);const f=engine.step(dt,{reducedMotion:$('reduced').checked,energy:+$('energy').value/100,stiffness:+$('stiffness').value,damping:+$('damping').value});
+  const shape=$('shape').value;
+  for(let i=0;i<positions.count;i++){base.fromArray(original,i*3);surface(base,f.time,f.wave,shape);positions.setXYZ(i,p.x,p.y,p.z);}positions.needsUpdate=true;geometry.computeVertexNormals();
+  group.scale.set(...f.scale);group.rotation.z=-f.tilt;group.position.y=1.17*f.scale[1];
+  for(const {eye,side} of eyes){eyeDirection.set(side*.31+f.gaze[0]*.105,.09+f.gaze[1]*.09,1).normalize();surface(eyeDirection,f.time,f.wave,shape);eye.position.copy(p).addScaledVector(eyeDirection,.045);eye.quaternion.setFromUnitVectors(front,eyeDirection);eye.scale.set(.115,.19*f.eyeOpen,.075);}
+  controls.update();renderer.render(scene,camera);
+  count++;if(!windowStart)windowStart=now;if(now-windowStart>=750){$('fps').textContent=Math.round(count*1000/(now-windowStart))+' FPS';$('meter').textContent='Audio : '+Math.round(level*100)+' %';windowStart=now;count=0;}
+ }
+ frameId=requestAnimationFrame(frame);
+}
+try{start();}catch(e){report('Rendu 3D indisponible : '+(e instanceof Error?e.message:String(e)));}
+window.addEventListener('pagehide',e=>{stopAudio();if(e.persisted)return;stopped=true;cancelAnimationFrame(frameId);mq.removeEventListener('change',motionChanged);observer?.disconnect();controls?.dispose();const materials=new Set(),geometries=new Set();scene?.traverse(o=>{if(o.isMesh){geometries.add(o.geometry);materials.add(o.material);}});for(const g of geometries)g.dispose();for(const m of materials)m.dispose();environment?.dispose();renderer?.dispose();if(url)URL.revokeObjectURL(url);if(ctx&&ctx.state!=='closed')void ctx.close();},{once:false});
