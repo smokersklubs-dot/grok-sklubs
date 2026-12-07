@@ -72,6 +72,30 @@ complète : `npm run eval -- --failures`.
 Un succès peut aussi être un hasard : le script Python en français est jugé « difficile » parce que « plante » commence
 par « plan » (mot de la liste), pas parce que le code est reconnu. Les listes de mots sont fragiles dans les deux sens.
 
+## 2 bis. Après I02 (garde-fous dans les 7 langues, 07/12/2026)
+
+Résultat brut : [`server/eval/results/i02-2026-12-07.json`](../../server/eval/results/i02-2026-12-07.json).
+I02 ajoute 61 scénarios de **contrôle** (`20-i02-controle.json`), écrits après la correction : surtout des phrases qui
+**ne doivent pas** déclencher (« política de devoluciones », « processo di spedizione », « La clave del éxito… »,
+« 发票 » qui contient le caractère « envoyer »). Limite honnête : ils ont été écrits par la même personne que la
+correction ; ce n'est pas un jeu à l'aveugle. Une relecture par des locuteurs reste à faire.
+
+| | Avant I02 | Après I02 |
+|---|---|---|
+| 307 scénarios I01 | 233 (75,9 %) | **301 (98,0 %)** |
+| 61 scénarios de contrôle | 35 (57,4 %) | **61 (100 %)** |
+| Total 368 | 268 (72,8 %) | **362 (98,4 %)** |
+
+| Langue | Après I02 |
+|---|---|
+| es, de, it, pt, zh | 100 % chacune |
+| Français | 96,3 % (79/82) |
+| Anglais | 92,7 % (38/41) |
+
+Les 6 ratés restants sont des limites connues, pas des oublis : 2 questions du banc de rappel français d'origine
+(synonymes), 2 questions dont la note est dans une autre langue (il faut « Mémoire par le sens »), et 2 cas où la passe
+par mots du routage de salon reste prudente (le petit modèle décide ensuite).
+
 ## 3. Suite réelle : ce qui sera mesuré
 
 | Mesure | Comment | Dans l'API ? |

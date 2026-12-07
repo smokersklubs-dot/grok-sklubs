@@ -44,8 +44,12 @@ export function readVerdict(answer: string): { verdict: EndVerdict; reason: stri
  * "not yet", "next I will…", in French or English — is sent to the checker. A plain "done, here is the result" costs
  * nothing more than before.
  */
-const PARTIAL = /\b\d+\s*(?:\/|of|out of|sur)\s*\d+\b|\b(?:first|premi[eè]re?s?)\s+\d+|\b(?:remaining|left to do|not yet|so far|partially|partial|for now|next,? i(?:'| wi)ll|to be continued|todo|still to)\b|\b(?:il reste|reste à|restant(?:e|s)?|pas encore|pour l'instant|jusqu'ici|en partie|partiel(?:le)?|à suivre|ensuite je|je continue(?:rai)?|prochaine étape)\b/i;
-export const looksUnfinished = (report: string) => PARTIAL.test(report);
+const PARTIAL = /\b\d+\s*(?:\/|of|out of|sur)\s*\d+\b|\b(?:first|premi[eè]re?s?)\s+\d+|\b(?:remaining|left to do|not yet|so far|partially|partial|for now|next,? i(?:'| wi)ll|to be continued|still to)\b|\b(?:il reste|reste à|restant(?:e|s)?|pas encore|pour l'instant|jusqu'ici|en partie|partiel(?:le)?|à suivre|ensuite je|je continue(?:rai)?|prochaine étape)\b/i;
+/** The same in Spanish, German, Italian, Portuguese and Chinese (I02, measured by server/eval). */
+const PARTIAL_MORE = /(?<![\p{L}])(?:quedan|faltan|todav[ií]a no|por ahora|hasta ahora|parcial(?:mente)?|noch offen|stehen noch aus|steht noch aus|noch nicht|bisher|vorerst|teilweise|die ersten \d+|restano|rimangono|non ancora|per ora|finora|parzial(?:e|mente)|faltam|restam|ainda n[aã]o|por enquanto|at[eé] agora)(?![\p{L}])|还剩|剩下|尚未|还没|目前为止|部分完成|前\d+/iu;
+/** "TODO" in capitals only: « todo » is a common word in Spanish and Portuguese (« todo listo »). */
+const TODO = /\bTODO\b/;
+export const looksUnfinished = (report: string) => PARTIAL.test(report) || PARTIAL_MORE.test(report) || TODO.test(report);
 
 /** Whether this finished turn gets an end check. `asked`: the turn put an approval card in front of the owner. */
 export function wantsEndCheck(bot: BotRecord, trigger: Trigger, turn: Pick<Turn, "lastText" | "waitsUser" | "loopStop" | "missingReport">, o: { taskHelper: boolean; asked: boolean }): boolean {

@@ -7,9 +7,9 @@ import { test } from "node:test";
 /**
  * I01 — référentiel de performances initial (docs/intelligence/BENCHMARKS.md). The offline suite of server/eval runs the
  * real deterministic functions of the cognitive engine on 300+ fixed scenarios in 7 languages. The floors below are the
- * scores MEASURED on 07/12/2026 (commit 5fced6f + this harness): a change that lowers one fails CI (non-regression); a
- * change that raises one should raise its floor in the same commit. Many scenarios fail today on purpose: they show the
- * gaps (Spanish, German, Italian, Portuguese, Chinese) that the roadmap closes. No model, no network.
+ * scores MEASURED on 07/12/2026 (I01, then I02): a change that lowers one fails CI (non-regression); a
+ * change that raises one should raise its floor in the same commit. The few scenarios still failing show known limits
+ * (recall across languages without « Mémoire par le sens », the cautious role-word pass of group routing). No model, no network.
  */
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-eval-baseline-"));
 process.env.SESSION_SECRET = "test-secret-test-secret-test-secret";
@@ -17,10 +17,10 @@ process.env.NO_SCHEDULER = "1";
 process.env.COMPUTER = "browser";
 const { runOffline, loadScenarios } = await import("../eval/run.js");
 
-/** Passed scenarios per probe, measured on 07/12/2026. */
+/** Passed scenarios per probe: measured on 07/12/2026 (I01), raised by I02 the same day (garde-fous dans les 7 langues). */
 const FLOORS: Record<string, number> = {
-  announces: 6, context: 6, destructive: 16, difficulty: 27, effort: 16, floor: 8, ground: 12, keyword: 2, loopguard: 6,
-  named: 4, promise: 19, recall: 41, receipt: 9, secret: 9, sensitive: 12, task: 11, transient: 6, unfinished: 9,
+  announces: 10, context: 6, destructive: 16, difficulty: 43, effort: 18, floor: 8, ground: 21, keyword: 2, loopguard: 6,
+  named: 4, promise: 38, recall: 45, receipt: 22, secret: 18, sensitive: 37, task: 28, transient: 6, unfinished: 20,
   unsafelink: 8, verdict: 6,
 };
 

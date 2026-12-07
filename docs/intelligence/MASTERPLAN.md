@@ -32,4 +32,4 @@ ce qui marche, sans toucher à l'interface ni aux personnages, et sans jamais pr
 - I01 livré : audit, harnais, référentiel hors ligne **233/307 (75,9 %)**, seuils de non-régression en CI.
 - Écart principal mesuré : les garde-fous ne marchent bien qu'en français et en anglais.
 - Suite réelle prête (104 scénarios), **pas encore mesurée** ; comparaison Grok Bot **pas encore faite**.
-- Prochain lot recommandé : I02 (garde-fous dans les 7 langues).
+- I02 livré : garde-fous dans les 7 langues, 98,4 % sur 368 scénarios hors ligne. Prochain lot recommandé : I03 (mesure réelle).

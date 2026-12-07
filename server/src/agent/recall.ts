@@ -1,4 +1,5 @@
 import { q } from "../db.js";
+import { CJK, cjkBigrams, hasCjk } from "./cjk.js";
 import type { Memory } from "../shared.js";
 import { audit, clip, memories, settings, type BotRecord } from "../store.js";
 import { looksSecret, sensitiveCategory } from "./sensitive.js"; import { applyNoteFilter, type NoteFilter } from "./memoryfilter.js";
@@ -53,6 +54,10 @@ const STOP_WORDS = new Set((
   "au aux avec ce ces cet cette comme dans de des du elle elles en est et etait ete etre eu il ils je la le les leur leurs lui ma mais me mes moi mon ne nos notre nous on ont ou par pas plus pour que quel quelle quels quelles qui sa sans se ses si son sont sur ta te tes toi ton tous tout toute toutes tres tu un une vos votre vous ca cela donc car ai as avons avez avait suis es sommes etes y quand comment pourquoi quoi dont"
 ).split(" "));
 
+/** Chinese pairs that carry no meaning on their own; letters glued to Chinese characters are split off. */
+const CJK_STOP = new Set(["的", "了", "是", "在", "吗", "呢", "什么", "哪里", "我们", "你们", "怎么", "这个", "那个"]);
+const CJK_SPLIT = new RegExp(CJK.source + "+", "u");
+
 /** French elisions glued to the next word: "l'adresse", "d'accord", "qu'il", "jusqu'à". */
 const ELISION = /(^|[^\p{L}\p{N}])(?:l|d|j|m|t|s|n|c|qu|jusqu|lorsqu|puisqu)['’ʼ](?=\p{L})/gu;
 
@@ -85,6 +90,8 @@ export function tokenize(text: string): string[] {
 function words(text: string): [string, string][] {
   const out: [string, string][] = [];
   for (const w of fold(text).replace(ELISION, "$1").match(/[\p{L}\p{N}]+/gu) ?? []) {
+    // Chinese has no spaces: a whole sentence is one "word". Its pairs of characters are the words instead (I02).
+    if (hasCjk(w)) { for (const b of cjkBigrams(w)) if (!CJK_STOP.has(b)) out.push([b, b]); for (const l of w.split(CJK_SPLIT).filter((x) => x.length >= 2)) out.push([stem(l), l]); continue; }
     if ((w.length < 2 && !/\d/.test(w)) || STOP_WORDS.has(w)) continue;
     out.push([stem(w), w]);
   }
