@@ -1,5 +1,4 @@
 import { cacheLayout } from "./cachelayout.js";
-import { coarenaErgoToolSchema, isCoarenaErgo, isCoarenaQuotaError } from "./coarena-ergo.js";
 import { isXaiBaseUrl, xaiConvId, xaiEffort } from "./xai.js";
 import { toolsForCall } from "./toolsearch.js";
 import { ThinkSplitter } from "./thinktags.js";
@@ -164,9 +163,8 @@ export class OpenAiCompatProvider implements LlmProvider {
       messages: toWire(laid.system, laid.messages, { providerId: this.id, echoReasoning: !!this.opts.echoReasoning, images: this.opts.imagesFor?.(req.model) ?? this.opts.images !== false }),
     };
     if (tools.length) {
-      const adaptSchema = isCoarenaErgo(this.opts.baseUrl, req.model);
       body.tools = tools.map((t) => ({ type: "function", function: {
-        name: t.name, description: t.description, parameters: adaptSchema ? coarenaErgoToolSchema(t.inputSchema) : t.inputSchema,
+        name: t.name, description: t.description, parameters: t.inputSchema,
       } }));
     }
     Object.assign(body, this.opts.extraBody?.(req, tools.length > 0) ?? {});
@@ -193,10 +191,6 @@ export class OpenAiCompatProvider implements LlmProvider {
     req.onActivity?.(); // the answer has started (its headers are in)
     if (!res.ok || !res.body) {
       const detail = (await res.text().catch(() => "")).slice(0, 400);
-      if (isCoarenaQuotaError(this.opts.baseUrl, req.model, res.status, detail)) {
-        const retryAfterMs = /resets at 00:00 UTC/i.test(detail) ? 86_400_000 - Date.now() % 86_400_000 : retryAfterOf(res.headers);
-        throw new ProviderError("Coarena free quota exhausted", { status: res.status, transient: false, code: "out_of_credit", retryAfterMs, requestId: requestIdOf(res.headers) });
-      }
       const own = this.opts.httpError?.(res.status, detail, retryAfterOf(res.headers));
       if (own) throw own;
       if (isContextTooLong(res.status, detail)) throw new ProviderError(`${this.label}: the request is too long for the model (${detail})`, { status: res.status, transient: false, code: "context_length" });
