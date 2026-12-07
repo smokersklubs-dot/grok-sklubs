@@ -19,8 +19,8 @@ import { Icon, type IconName } from "./Icon";
 import { mbOf } from "./LandingApps";
 
 const OS_NAME: Record<DesktopDownload["os"], Key> = { windows: "dl.os.windows", mac: "dl.os.mac", linux: "dl.os.linux" };
-const KIND: Record<DesktopDownload["kind"], string> = { exe: ".exe", zip: ".zip", dmg: ".dmg", AppImage: "AppImage", deb: ".deb" };
-const ORDER = { exe: 0, dmg: 0, deb: 0, AppImage: 1, zip: 1 } as const;
+const KIND: Record<DesktopDownload["kind"], string> = { exe: ".exe", zip: ".zip", dmg: ".dmg", AppImage: "AppImage", deb: ".deb", rpm: ".rpm" };
+const ORDER: Record<DesktopDownload["kind"], number> = { exe: 0, dmg: 0, deb: 0, rpm: 1, AppImage: 1, zip: 1 };
 
 function Card({ icon, title, text, children, mine, soon }: { icon: IconName; title: string; text: string; children: ReactNode; mine?: boolean; soon?: boolean }) {
   const t = useT();
