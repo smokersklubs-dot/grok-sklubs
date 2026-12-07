@@ -126,11 +126,11 @@ function render(s) {
     fl.append(el);
   }
   // Android phones by USB (protocol 1.9): « {phone} utilisé par {bot} », and how to install adb when it is missing.
-  const pl = $('phones');
-  pl.replaceChildren();
+  const phl = $('phones');
+  phl.replaceChildren();
   const uses = s.phones || [];
-  if (!uses.length) { const p = document.createElement('p'); p.className = 'muted small'; p.textContent = t('phones.none'); pl.append(p); }
-  for (const u of uses) { const p = document.createElement('p'); p.className = 'name'; p.textContent = t('phones.inUse', { phone: u.model, bot: u.botName }); pl.append(p); }
+  if (!uses.length) { const p = document.createElement('p'); p.className = 'muted small'; p.textContent = t('phones.none'); phl.append(p); }
+  for (const u of uses) { const p = document.createElement('p'); p.className = 'name'; p.textContent = t('phones.inUse', { phone: u.model, bot: u.botName }); phl.append(p); }
   show($('phones-guide'), !s.adbFound);
   const fe = $('folder-error');
   fe.textContent = s.folderError || '';

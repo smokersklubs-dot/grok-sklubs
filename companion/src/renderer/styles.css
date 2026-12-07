@@ -97,3 +97,8 @@ button.link { background: none; border: none; color: var(--muted); padding: 6px 
 ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 10px; border: 2px solid var(--bg); }
 
 .consent .scripts pre { max-height: 220px; overflow: auto; }
+
+/* Spacing helpers (inline style="" is blocked by the page CSP). */
+.mt8 { margin-top: 8px; }
+.mt10 { margin-top: 10px; }
+.mt14 { margin-top: 14px; }
