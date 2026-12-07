@@ -316,7 +316,7 @@ export type RowBody =
    * `progress`: a short interim update the bot posted during long work (progress_update); a light line, not its reply.
    * `selfupdate`: the bot changed its own settings (self_update); `undo` offers to put them back.
    */
-  | { kind: "event"; event: "routine" | "task" | "bot" | "reset" | "computer" | "call" | "members" | "cheer" | "relay" | "progress" | "selfupdate"; text: string; call?: CallRecord; gem?: Gem; tone?: "info" | "warn"; undo?: { revisionId: string; status: "available" | "undone" }; /** A command on the owner's computer: its Stop button while it runs (commandstop.ts). */ cmd?: { ref: string; running: boolean } }
+  | { kind: "event"; event: "routine" | "task" | "bot" | "reset" | "computer" | "call" | "members" | "cheer" | "relay" | "progress" | "selfupdate"; text: string; call?: CallRecord; gem?: Gem; tone?: "info" | "warn"; undo?: { revisionId: string; status: "available" | "undone" }; /** A command on the owner's computer: its Stop button while it runs (commandstop.ts). */ cmd?: { ref: string; running: boolean }; /** A technical line (a routine starting, a routine with nothing new): kept in the routine's history, never shown in the chat. */ quiet?: true }
   /**
    * `action`: a button under the notice. "continue": the bot stopped at its step limit — or, `reason: "timeout"`, a turn on
    * a subscription tool reached its time limit; `reason: "busy"`, its computer could not start, every one being busy — and can
