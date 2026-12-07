@@ -16,7 +16,7 @@ def load_profile(path):
     p = json.loads(path.read_text(encoding="utf-8"))
     if p.get("schemaVersion") != 2:
         raise ValueError("Export a version 2 profile from Character Lab first")
-    if p["shape"] not in ("cloud","pebble","drop","star","seed","heart","cube","ghost"):
+    if p["shape"] not in ("cloud","pebble","drop","star","seed","heart","cube","ghost","nova","flame","orbit","ripple"):
         raise ValueError("Unsupported shape")
     for k, lo, hi in (("lobes",3,9),("softness",0,1),("width",.8,1.2),("height",.8,1.2),("depth",.8,1.2),("eyeSize",.7,1.3),("eyeSpacing",.75,1.25)):
         if type(p[k]) not in (int,float) or not math.isfinite(p[k]) or not lo <= p[k] <= hi:
@@ -42,8 +42,14 @@ def surface(x,y,z,p):
     elif shape=="cube":
         power=4+4*(1-p["softness"])
         r=.89/(abs(x)**power+abs(y)**power+abs(z)**power)**(1/power)
+    elif shape=="nova": r+=ring**2*(.105*s*math.cos(3*a-.65)+.035*math.cos(5*a+.4))
+    elif shape=="flame": r+=ring*(.13*y+.065*math.sin(3*a-.3)); sy=1.12
+    elif shape=="orbit": r+=.07*math.cos(2*a)*ring; sy=.94
+    elif shape=="ripple": r+=.115*s*math.cos(p["lobes"]*a+.85*z)*ring**2
     elif shape=="ghost": r+=max(0,-y)*.10*s*math.cos(p["lobes"]*a)*ring; sy=1.04
-    return Vector((x*r*p["width"],-z*r*.82*p["depth"],y*r*sy*p["height"]))
+    taper=1-.19*max(0,y) if shape=="flame" else 1
+    px=(x*r*taper+(.15*max(0,y)**2 if shape=="flame" else 0))*p["width"]
+    return Vector((px,-z*r*.82*p["depth"],y*r*sy*p["height"]))
 
 def linear_color(s):
     v=[int(s[i:i+2],16)/255 for i in (1,3,5)]
