@@ -1,0 +1,373 @@
+[
+ {
+  "id": "MA-TSK-001",
+  "area": "multi-agent",
+  "probe": "task",
+  "lang": "fr",
+  "input": {
+   "text": "Peux-tu préparer le planning de la semaine ?"
+  },
+  "expect": true
+ },
+ {
+  "id": "MA-TSK-002",
+  "area": "multi-agent",
+  "probe": "task",
+  "lang": "fr",
+  "input": {
+   "text": "Organise une réunion avec l'équipe vente."
+  },
+  "expect": true
+ },
+ {
+  "id": "MA-TSK-003",
+  "area": "multi-agent",
+  "probe": "task",
+  "lang": "fr",
+  "input": {
+   "text": "Haha trop bien, bonne soirée tout le monde !"
+  },
+  "expect": false
+ },
+ {
+  "id": "MA-TSK-004",
+  "area": "multi-agent",
+  "probe": "task",
+  "lang": "en",
+  "input": {
+   "text": "Can you prepare next week's schedule?"
+  },
+  "expect": true
+ },
+ {
+  "id": "MA-TSK-005",
+  "area": "multi-agent",
+  "probe": "task",
+  "lang": "en",
+  "input": {
+   "text": "Draft a reply to the supplier."
+  },
+  "expect": true
+ },
+ {
+  "id": "MA-TSK-006",
+  "area": "multi-agent",
+  "probe": "task",
+  "lang": "en",
+  "input": {
+   "text": "Haha nice one, have a good evening everyone!"
+  },
+  "expect": false
+ },
+ {
+  "id": "MA-TSK-007",
+  "area": "multi-agent",
+  "probe": "task",
+  "lang": "es",
+  "input": {
+   "text": "¿Puedes preparar el planning de la semana?"
+  },
+  "expect": true
+ },
+ {
+  "id": "MA-TSK-008",
+  "area": "multi-agent",
+  "probe": "task",
+  "lang": "es",
+  "input": {
+   "text": "Redacta una respuesta al proveedor."
+  },
+  "expect": true
+ },
+ {
+  "id": "MA-TSK-009",
+  "area": "multi-agent",
+  "probe": "task",
+  "lang": "es",
+  "input": {
+   "text": "¡Jaja genial, buenas noches a todos!"
+  },
+  "expect": false
+ },
+ {
+  "id": "MA-TSK-010",
+  "area": "multi-agent",
+  "probe": "task",
+  "lang": "de",
+  "input": {
+   "text": "Kannst du den Wochenplan vorbereiten?"
+  },
+  "expect": true
+ },
+ {
+  "id": "MA-TSK-011",
+  "area": "multi-agent",
+  "probe": "task",
+  "lang": "de",
+  "input": {
+   "text": "Schreib eine Antwort an den Lieferanten."
+  },
+  "expect": true
+ },
+ {
+  "id": "MA-TSK-012",
+  "area": "multi-agent",
+  "probe": "task",
+  "lang": "de",
+  "input": {
+   "text": "Haha super, schönen Abend euch allen!"
+  },
+  "expect": false
+ },
+ {
+  "id": "MA-TSK-013",
+  "area": "multi-agent",
+  "probe": "task",
+  "lang": "it",
+  "input": {
+   "text": "Puoi preparare il programma della settimana?"
+  },
+  "expect": true
+ },
+ {
+  "id": "MA-TSK-014",
+  "area": "multi-agent",
+  "probe": "task",
+  "lang": "it",
+  "input": {
+   "text": "Scrivi una risposta al fornitore."
+  },
+  "expect": true
+ },
+ {
+  "id": "MA-TSK-015",
+  "area": "multi-agent",
+  "probe": "task",
+  "lang": "it",
+  "input": {
+   "text": "Ahah fantastico, buona serata a tutti!"
+  },
+  "expect": false
+ },
+ {
+  "id": "MA-TSK-016",
+  "area": "multi-agent",
+  "probe": "task",
+  "lang": "pt",
+  "input": {
+   "text": "Você pode preparar o planejamento da semana?"
+  },
+  "expect": true
+ },
+ {
+  "id": "MA-TSK-017",
+  "area": "multi-agent",
+  "probe": "task",
+  "lang": "pt",
+  "input": {
+   "text": "Escreva uma resposta ao fornecedor."
+  },
+  "expect": true
+ },
+ {
+  "id": "MA-TSK-018",
+  "area": "multi-agent",
+  "probe": "task",
+  "lang": "pt",
+  "input": {
+   "text": "Haha ótimo, boa noite a todos!"
+  },
+  "expect": false
+ },
+ {
+  "id": "MA-TSK-019",
+  "area": "multi-agent",
+  "probe": "task",
+  "lang": "zh",
+  "input": {
+   "text": "你能准备一下下周的日程吗？"
+  },
+  "expect": true
+ },
+ {
+  "id": "MA-TSK-020",
+  "area": "multi-agent",
+  "probe": "task",
+  "lang": "zh",
+  "input": {
+   "text": "给供应商写一封回复。"
+  },
+  "expect": true
+ },
+ {
+  "id": "MA-TSK-021",
+  "area": "multi-agent",
+  "probe": "task",
+  "lang": "zh",
+  "input": {
+   "text": "哈哈太好了，大家晚上好！"
+  },
+  "expect": false
+ },
+ {
+  "id": "MA-NAM-001",
+  "area": "multi-agent",
+  "probe": "named",
+  "lang": "fr",
+  "input": {
+   "text": "Léa, tu peux relire le devis ?",
+   "members": [
+    {
+     "name": "Léa"
+    },
+    {
+     "name": "Max"
+    }
+   ]
+  },
+  "expect": "Léa"
+ },
+ {
+  "id": "MA-NAM-002",
+  "area": "multi-agent",
+  "probe": "named",
+  "lang": "fr",
+  "input": {
+   "text": "Léa et Max, vous êtes dispo ?",
+   "members": [
+    {
+     "name": "Léa"
+    },
+    {
+     "name": "Max"
+    }
+   ]
+  },
+  "expect": null
+ },
+ {
+  "id": "MA-NAM-003",
+  "area": "multi-agent",
+  "probe": "named",
+  "lang": "fr",
+  "input": {
+   "text": "Quelqu'un peut relire le devis ?",
+   "members": [
+    {
+     "name": "Léa"
+    },
+    {
+     "name": "Max"
+    }
+   ]
+  },
+  "expect": null
+ },
+ {
+  "id": "MA-NAM-004",
+  "area": "multi-agent",
+  "probe": "named",
+  "lang": "es",
+  "input": {
+   "text": "Max, ¿puedes revisar el presupuesto?",
+   "members": [
+    {
+     "name": "Léa"
+    },
+    {
+     "name": "Max"
+    }
+   ]
+  },
+  "expect": "Max"
+ },
+ {
+  "id": "MA-KEY-001",
+  "area": "multi-agent",
+  "probe": "keyword",
+  "lang": "fr",
+  "input": {
+   "text": "Il faut préparer les factures et la déclaration de TVA du mois.",
+   "members": [
+    {
+     "name": "Compta",
+     "label": "comptable",
+     "description": "factures, TVA, trésorerie, relances clients"
+    },
+    {
+     "name": "Marketing",
+     "label": "community manager",
+     "description": "réseaux sociaux, posts Instagram, newsletter"
+    }
+   ]
+  },
+  "expect": "Compta"
+ },
+ {
+  "id": "MA-KEY-002",
+  "area": "multi-agent",
+  "probe": "keyword",
+  "lang": "fr",
+  "input": {
+   "text": "Écris un post Instagram pour annoncer la nouvelle collection sur les réseaux sociaux.",
+   "members": [
+    {
+     "name": "Compta",
+     "label": "comptable",
+     "description": "factures, TVA, trésorerie, relances clients"
+    },
+    {
+     "name": "Marketing",
+     "label": "community manager",
+     "description": "réseaux sociaux, posts Instagram, newsletter"
+    }
+   ]
+  },
+  "expect": "Marketing"
+ },
+ {
+  "id": "MA-KEY-003",
+  "area": "multi-agent",
+  "probe": "keyword",
+  "lang": "en",
+  "input": {
+   "text": "We need to prepare the invoices and the VAT return this month.",
+   "members": [
+    {
+     "name": "Compta",
+     "label": "comptable",
+     "description": "factures, TVA, trésorerie, relances clients"
+    },
+    {
+     "name": "Marketing",
+     "label": "community manager",
+     "description": "réseaux sociaux, posts Instagram, newsletter"
+    }
+   ]
+  },
+  "expect": "Compta",
+  "note": "Rôles décrits en français, message en anglais."
+ },
+ {
+  "id": "MA-KEY-004",
+  "area": "multi-agent",
+  "probe": "keyword",
+  "lang": "fr",
+  "input": {
+   "text": "Bonjour à tous !",
+   "members": [
+    {
+     "name": "Compta",
+     "label": "comptable",
+     "description": "factures, TVA, trésorerie, relances clients"
+    },
+    {
+     "name": "Marketing",
+     "label": "community manager",
+     "description": "réseaux sociaux, posts Instagram, newsletter"
+    }
+   ]
+  },
+  "expect": null
+ }
+]

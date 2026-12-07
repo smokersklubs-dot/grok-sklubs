@@ -39,6 +39,9 @@ const DEFAULT_SERVER = 'https://sklubot.sklubs.fr';
  *   getAutostart: () => boolean,
  *   setAutostart: (on: boolean) => void,
  *   onBadge: (n: number) => void,
+ *   initialServer?: () => string | null,
+ *   autoLink?: ReturnType<typeof import('./auto-link').createAutoLink>,
+ *   openRelayPanel?: () => void,
  *   log: (e: Record<string, any>) => void,
  * }} o
  */
@@ -146,7 +149,15 @@ function createAppShell(o) {
 
   // ───────────── main window ─────────────
   function show() {
-    if (!origin()) return showSetup();
+    // A normal client is never asked for an address: the first launch opens Sklubot's own server (or the server an
+    // older Relais of this computer was already using). « Changer de serveur » in the menu stays for self-hosting.
+    if (!origin()) {
+      let first = DEFAULT_SERVER;
+      try { const prev = o.initialServer && o.initialServer(); if (prev) first = core.normalizeAppServer(prev).origin; } catch { /* keep the default */ }
+      try { o.settings.setServer(first); } catch { return showSetup(); }
+      o.log({ kind: 'desktop.server.default', server: first });
+      buildMenu();
+    }
     showWeb();
   }
 
@@ -309,6 +320,16 @@ function createAppShell(o) {
     });
     // A click on one of the web app's notifications brings the window back (it may be hidden in the tray).
     ipcMain.on('desktop:focus', (ev) => { if (fromWeb(ev)) showWeb(); });
+    // « Laisser tes bots utiliser cet ordinateur ? » (auto-link.js): only the signed-in page of the server shown here
+    // may ask; the consent itself is a native dialog of this app, and the page only ever receives the one-time code.
+    ipcMain.handle('desktop:relay-status', (ev) => (fromWeb(ev) && o.autoLink ? o.autoLink.status() : null));
+    ipcMain.handle('desktop:relay-link', async (ev, opts) => {
+      if (!fromWeb(ev) || !o.autoLink) return { ok: false, reason: 'busy' };
+      const ok = opts && typeof opts === 'object';
+      return o.autoLink.link({ auto: !!(ok && opts.auto === true), relink: !!(ok && opts.relink === true) });
+    });
+    // Pause, resume and unlock stay on the computer: the page can only open the relay window, never press its buttons.
+    ipcMain.on('desktop:relay-open', (ev) => { if (fromWeb(ev) && o.openRelayPanel) o.openRelayPanel(); });
   }
 
   function applyBadge() {

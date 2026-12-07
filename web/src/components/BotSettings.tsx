@@ -813,9 +813,9 @@ function RoutineItem({ r, onNote, onError }: { r: Routine; onNote: (t: string) =
       {r.trigger === "webhook" && r.hookUrl && <HookSecurity routineId={r.id} />}
       {r.trigger === "watch" && r.watch && (
         <div className="watch">
-          <Icon name={r.watch.kind === "url" ? "globe" : "file"} size={15} />
+          <Icon name={r.watch.kind === "url" ? "globe" : r.watch.kind === "folder" ? "folder" : "file"} size={15} />
           <div className="list-row-text">
-            <span className="watch-kind">{t(r.watch.kind === "url" ? "routine.watchesPage" : "routine.watchesFile")}</span>
+            <span className="watch-kind">{t(r.watch.kind === "url" ? "routine.watchesPage" : r.watch.kind === "folder" ? "routine.watchesFolder" : "routine.watchesFile")}</span>
             {r.watch.kind === "url" && /^https?:\/\//i.test(r.watch.target) ? (
               <a className="watch-target" href={r.watch.target} target="_blank" rel="noopener noreferrer">{r.watch.target}</a>
             ) : (

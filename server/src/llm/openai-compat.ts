@@ -1,5 +1,6 @@
 import { cacheLayout } from "./cachelayout.js";
 import { coarenaErgoToolSchema, isCoarenaErgo, isCoarenaQuotaError } from "./coarena-ergo.js";
+import { isXaiBaseUrl, xaiConvId, xaiEffort } from "./xai.js";
 import { toolsForCall } from "./toolsearch.js";
 import { ThinkSplitter } from "./thinktags.js";
 import { repairJson } from "./jsonrepair.js";
@@ -194,12 +195,17 @@ export class OpenAiCompatProvider implements LlmProvider {
     }
     Object.assign(body, this.opts.extraBody?.(req, tools.length > 0) ?? {});
     if (this.opts.sendsEffort) body.reasoning_effort = req.effort === "low" ? "low" : req.effort === "medium" ? "medium" : "high";
+    // xAI (llm/xai.ts): its own effort levels per model, and one conversation id so its prompt cache hits reliably.
+    const xai = isXaiBaseUrl(this.opts.baseUrl);
+    const xaiLevel = xai ? xaiEffort(req.model, req.effort) : undefined;
+    if (xaiLevel) body.reasoning_effort = xaiLevel;
+    const convId = xai ? xaiConvId(req.conversationKey) : undefined;
 
     let res: Response;
     try {
       res = await (this.opts.fetch ?? fetch)(`${this.opts.baseUrl.replace(/\/$/, "")}/chat/completions`, {
         method: "POST",
-        headers: { ...this.opts.headers, "content-type": "application/json", authorization: `Bearer ${this.key()}` },
+        headers: { ...this.opts.headers, ...(convId ? { "x-grok-conv-id": convId } : {}), "content-type": "application/json", authorization: `Bearer ${this.key()}` },
         body: JSON.stringify(body),
         signal: req.signal,
       });

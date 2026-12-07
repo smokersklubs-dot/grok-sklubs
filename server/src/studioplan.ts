@@ -19,7 +19,7 @@ import type { StudioWord } from "./studiowords.js";
 import { buildPreset, presetById } from "./studiomotionpresets.js";
 import { safeAreaOf, validPlatform, platformSpecs, type StudioPlatform } from "./studioplatforms.js";
 
-export const planSources = ["user", "stock", "graphic", "ai"] as const;
+export const planSources = ["user", "graphic", "ai"] as const;
 export type PlanSource = (typeof planSources)[number];
 export const planPresenters = ["own", "voice", "none"] as const;
 export type PlanPresenter = (typeof planPresenters)[number];
@@ -124,7 +124,7 @@ export function makePlan(input: PlanInput, prices: PlanPrices, sourceText = ""):
   for (const [i, s] of input.shots.entries()) {
     const where = `Shot ${i + 1}`;
     if (!s || !text(s.narration, 1200) || !text(s.visual, 200) || !s.visual.trim() || !planSources.includes(s.source))
-      return { error: `${where}: narration (1200 characters at most), visual (200 at most) and source (user, stock, graphic or ai) are needed.` };
+      return { error: `${where}: narration (1200 characters at most), visual (200 at most) and source (user, graphic or ai) are needed.` };
     if (s.media !== undefined && (!uploads.test(s.media) || s.source !== "user"))
       return { error: `${where}: media must be an uploads/ picture or video of the user, with source "user".` };
     if (s.preset !== undefined && (s.source !== "graphic" || !presetById(s.preset)))
@@ -172,14 +172,34 @@ export function planCost(plan: StudioPlan) {
 }
 
 /** Shots that wait for something the user must supply or approve (F11 missing list). */
-export type MissingWhy = "upload" | "stock" | "paid";
+export type MissingWhy = "upload" | "paid";
 export function missingShots(plan: StudioPlan, scenes?: { media: string }[]): { n: number; visual: string; why: MissingWhy }[] {
   return plan.shots.flatMap((s, i) => {
     // A shot whose scene got a picture since (the bot or the owner put one) is no longer missing.
     if (s.source !== "graphic" && scenes?.[i]?.media && scenes[i].media !== scenes[0]?.media) return [];
-    const why: MissingWhy | null = s.source === "user" && !s.media ? "upload" : s.source === "stock" ? "stock" : s.source === "ai" && !s.media ? "paid" : null;
+    const why: MissingWhy | null = s.source === "user" && !s.media ? "upload" : s.source === "ai" && !s.media ? "paid" : null;
     return why ? [{ n: i + 1, visual: s.visual, why }] : [];
   });
+}
+
+/**
+ * Plans saved while a « stock » source existed: such a shot (and an earlier option of a card) becomes a « user » shot
+ * without media, a placeholder waiting for the owner's own picture, so an old project still opens. Anything else is
+ * returned as it is.
+ */
+export function legacyPlan(p: unknown): unknown {
+  const plan = p as { shots?: unknown } | null;
+  if (!plan || typeof plan !== "object" || !Array.isArray(plan.shots)) return p;
+  const fix = <T,>(x: T): T => {
+    if (!x || typeof x !== "object" || (x as { source?: unknown }).source !== "stock") return x;
+    const { media: _media, ...rest } = x as T & { media?: unknown };
+    return { ...rest, source: "user" } as T;
+  };
+  if (!JSON.stringify(plan.shots).includes('"stock"')) return p;
+  return { ...plan, shots: plan.shots.map(s => {
+    const shot = fix(s) as { options?: unknown };
+    return shot && typeof shot === "object" && Array.isArray(shot.options) ? { ...shot, options: shot.options.map(fix) } : shot;
+  }) };
 }
 
 export function validPlan(p: unknown, scenes: number): p is StudioPlan | undefined {
@@ -291,7 +311,7 @@ export function reviseShot(story: StudioStory, index: number, change: ShotChange
     if (next.source !== "ai") { delete next.usd; delete next.ceiling; }
   } else {
     const source = change.source ?? shot.source;
-    if (!planSources.includes(source)) return { error: "source is user, stock, graphic or ai." };
+    if (!planSources.includes(source)) return { error: "source is user, graphic or ai." };
     if (change.narration !== undefined && !text(change.narration, 1200)) return { error: "narration is 1200 characters at most." };
     if (change.visual !== undefined && (!text(change.visual, 200) || !change.visual.trim())) return { error: "visual is 1 to 200 characters." };
     if (change.media !== undefined && (!uploads.test(change.media) || source !== "user")) return { error: "media must be an uploads/ picture or video, with source \"user\"." };

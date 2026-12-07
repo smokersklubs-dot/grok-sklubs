@@ -236,6 +236,22 @@ test("private native artifact, OpenDesign theme, source, revision and owner-only
   assert.match((await A.site(legacy.url)).headers.get("content-security-policy")!, /cdnjs\.cloudflare\.com/);
 });
 
+test("artifact_create with the owner's brand kit gets brand.css; without a kit it is refused plainly", async () => {
+  const create = pageTools.find((tool) => tool.spec.name === "artifact_create")!;
+  const { saveBrandKit } = await import("../src/brandkit.js");
+  const html = "<!doctype html><html><head></head><body><h1>Marque</h1></body></html>";
+  const missing = await create.run({ title: "No kit", html, theme: "brand" }, ctx("b"));
+  assert.equal(missing.isError, true);
+  assert.match(String(missing.content), /no brand kit/);
+  saveBrandKit(ids.a, { colors: { primary: "#1f3a5f", accent: "#d9822b", background: "#fbfaf7", text: "#1b1b1b" }, fonts: { heading: "Space Grotesk", body: "" } });
+  const made = await create.run({ title: "Branded", html, theme: "brand" }, ctx("a"));
+  assert.equal(made.isError, undefined, String(made.content));
+  const page = pages.list(ids.a, "").find((p) => p.title === "Branded")!;
+  const first = (await A.api("GET", `/pages/${page.token}/versions`)).json.versions[0];
+  assert.match((await A.site(first.preview, false)).text, /href="brand.css"/);
+  assert.match((await A.site(first.preview + "brand.css", false)).text, /--brand-primary:#1f3a5f/);
+});
+
 test("the native studio is available to two new owners, isolates media and protects concurrent revisions", async () => {
   const key="e8613118-370b-46db-b1a7-f26794ef2700";
   const story={title:"Montage",aspect:"wide",audio:"",offset:0,muted:false,scenes:[{style:"draw",text:"Premier",seconds:2,media:""}]};

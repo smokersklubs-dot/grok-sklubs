@@ -53,6 +53,29 @@ const MENTIONS: Record<ActKind, RegExp> = {
   saved: /enregistr|sauvegard|mémoire|memoire|fichier|saved|memory|file/i,
   created: /cré|creat|image|vidéo|video/i,
 };
+/**
+ * The same claims and mentions in Spanish, German, Italian, Portuguese and Chinese (I02: the 7 languages of the app,
+ * measured by server/eval). Kept apart from the French and English lists so those stay exactly as they were.
+ */
+const CLAIMS_MORE: Record<ActKind, RegExp> = {
+  sent: /(?<![\p{L}])(he (enviado|respondido|reenviado|mandado)|(correo|mensaje) enviado|habe (?:\S+ ){0,4}(gesendet|geschickt|verschickt|beantwortet|weitergeleitet)|(e-mail|nachricht) (gesendet|verschickt)|ho (inviato|risposto|inoltrato|mandato)|(email|messaggio) inviat[oa]|enviei|respondi|encaminhei|(e-mail|mensagem) enviad[oa])(?![\p{L}])|已发送|已经发送|已发给|已经把.{0,20}发给|已回复|已转发/iu,
+  deleted: /(?<![\p{L}])(he (borrado|eliminado|suprimido)|habe (?:\S+ ){0,4}(gelöscht|entfernt)|ist gelöscht|ho (eliminato|cancellato|rimosso)|apaguei|exclu[ií]|removi|deletei)(?![\p{L}])|已删除|已经删除|删掉了|删除了/iu,
+  paid: /(?<![\p{L}])(he pagado|pago (realizado|hecho)|habe (?:\S+ ){0,3}bezahlt|zahlung (erfolgt|durchgeführt)|ho pagato|pagamento (effettuato|eseguito)|paguei|pagamento (efetuado|feito|realizado))(?![\p{L}])|已付款|已支付|付好了|支付成功/iu,
+  published: /(?<![\p{L}])(he publicado|habe (?:\S+ ){0,3}veröffentlicht|ho pubblicato|publiquei)(?![\p{L}])|已发布|已经发布|已上线/iu,
+  scheduled: /(?<![\p{L}])(he programado|he creado (la|una) rutina|habe (?:\S+ ){0,3}(geplant|eingeplant)|ho (programmato|pianificato)|agendei|programei)(?![\p{L}])|已安排|已设置提醒|已预约/iu,
+  saved: /(?<![\p{L}])(he guardado|habe (?:\S+ ){0,3}gespeichert|ho salvato|salvei|guardei)(?![\p{L}])|已保存|保存好了/iu,
+  created: /(?<![\p{L}])(he creado|habe (?:\S+ ){0,3}erstellt|ho creato|criei)(?![\p{L}])|已创建|创建好了/iu,
+};
+const MENTIONS_MORE: Record<ActKind, RegExp> = {
+  sent: /envi|respond|contest|correo|mensaje|reenv|mand|gesend|geschickt|verschickt|nachricht|antwort|invi|rispos|inoltr|messaggi|encaminh|mensage|发|回复|转发|邮件/i,
+  deleted: /borr|elimin|gelösch|entfern|cancell|rimoss|apag|exclu|remov|删/i,
+  paid: /pag|bezahl|zahlung|kauf|bestell|compr|付|支付|购买/i,
+  published: /public|veröffentlich|online|pubblic|no ar|发布|上线/i,
+  scheduled: /program|rutina|recordatorio|geplant|erinnerung|termin|pianific|promemoria|agend|rotina|lembrete|安排|提醒|日程|预约/i,
+  saved: /guard|gespeichert|speicher|salv|archivo|datei|file|保存|文件/i,
+  created: /cre|erstell|criad|创建|图片|视频/i,
+};
+
 /** Kinds worth a « fait mais pas dit » line (a saved note or a created picture the reply skips is not worth one). */
 const MUST_SAY: ActKind[] = ["sent", "deleted", "paid", "published", "scheduled"];
 
@@ -68,8 +91,8 @@ export interface Receipt { saidNotDone: ActKind[]; doneNotSaid: { kind: ActKind;
 export function compareReceipt(reply: string, ran: { name: string; ok: boolean }[]): Receipt {
   const done = new Map<ActKind, string[]>();
   for (const t of ran) { const k = t.ok ? kindOfTool(t.name) : null; if (k) done.set(k, [...(done.get(k) ?? []), t.name]); }
-  const saidNotDone = (Object.keys(CLAIMS) as ActKind[]).filter((k) => CLAIMS[k].test(reply) && !done.has(k));
-  const doneNotSaid = MUST_SAY.filter((k) => done.has(k) && !MENTIONS[k].test(reply)).map((k) => ({ kind: k, tools: [...new Set(done.get(k))] }));
+  const saidNotDone = (Object.keys(CLAIMS) as ActKind[]).filter((k) => (CLAIMS[k].test(reply) || CLAIMS_MORE[k].test(reply)) && !done.has(k));
+  const doneNotSaid = MUST_SAY.filter((k) => done.has(k) && !MENTIONS[k].test(reply) && !MENTIONS_MORE[k].test(reply)).map((k) => ({ kind: k, tools: [...new Set(done.get(k))] }));
   return { saidNotDone, doneNotSaid };
 }
 

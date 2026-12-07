@@ -9,6 +9,7 @@ import { STT_PROVIDERS, TTS_PROVIDERS, type BotVoiceChoice, type BotVoiceRow, ty
 import { assignVoices, type AutoVoice } from "./autovoice.js";
 import { botVoices } from "./botvoice.js";
 import { fishAsr, fishAsrCost, fishBase, fishSttModel, fishTts, fishTtsCost, fishTtsModel } from "./fish.js";
+import { elevenBase, elevenStt, elevenSttModel, elevenTts, elevenTtsModel, elevenVoices, validElevenVoiceId } from "./elevenlabs.js";
 import { kokoroEnvUrl, kokoroTts, kokoroVoiceIds, type KokoroEndpoint } from "./kokoro.js";
 import { PIPER_VARIANTS, piperModels, piperTts, piperVoice, type PiperEndpoint } from "./piper.js";
 
@@ -51,7 +52,7 @@ export const DEFAULT_VOICE: VoiceSettings = {
   bargeIn: { enabled: true, minSpeechMs: 250 },
 };
 
-interface Stored { mode?: string; stt?: Record<string, unknown>; tts?: Record<string, unknown>; bargeIn?: Record<string, unknown>; sttKeyEnc?: string; ttsKeyEnc?: string; fishKeyEnc?: string }
+interface Stored { mode?: string; stt?: Record<string, unknown>; tts?: Record<string, unknown>; bargeIn?: Record<string, unknown>; sttKeyEnc?: string; ttsKeyEnc?: string; fishKeyEnc?: string; elevenKeyEnc?: string }
 const read = (userId: string): Stored => { try { return JSON.parse(q.get<{ voice: string }>("SELECT voice FROM settings WHERE user_id = ?", userId)?.voice || "{}") as Stored; } catch { return {}; } };
 const str = (v: unknown, max: number, fallback = "") => (typeof v === "string" ? v.trim().slice(0, max) : fallback);
 const cleanUrl = (v: unknown) => { const s = str(v, 300); if (!s) return ""; try { const u = new URL(s); return /^https?:$/.test(u.protocol) ? s.replace(/\/$/, "") : ""; } catch { return ""; } };
@@ -67,12 +68,20 @@ export function voiceSettings(userId: string): VoiceSettings {
     tts: { provider: (TTS_PROVIDERS as readonly string[]).includes(tts.provider as string) ? tts.provider as TtsProvider : DEFAULT_VOICE.tts.provider, url: cleanUrl(tts.url), model: str(tts.model, 80), voice: str(tts.voice, 80), hasKey: !!s.ttsKeyEnc },
     bargeIn: { enabled: s.bargeIn?.enabled !== false, minSpeechMs: Number.isFinite(ms) ? Math.min(1500, Math.max(100, Math.round(ms))) : DEFAULT_VOICE.bargeIn.minSpeechMs },
     fish: { hasKey: !!s.fishKeyEnc },
+    elevenlabs: { hasKey: !!s.elevenKeyEnc },
   };
 }
 
 /** The account's Fish Audio key (sealed in its settings), or null. Never leaves the server except to Fish Audio. */
 export function fishKey(userId: string): string | null {
   const enc = read(userId).fishKeyEnc;
+  if (!enc) return null;
+  try { return unseal(enc); } catch { return null; }
+}
+
+/** The account's ElevenLabs key (sealed in its settings), or null. Never leaves the server except to ElevenLabs. */
+export function elevenKey(userId: string): string | null {
+  const enc = read(userId).elevenKeyEnc;
   if (!enc) return null;
   try { return unseal(enc); } catch { return null; }
 }
@@ -88,6 +97,7 @@ export function saveVoiceSettings(userId: string, f: Record<string, any>): Voice
     sttKeyEnc: f.sttKey === null ? undefined : typeof f.sttKey === "string" && f.sttKey ? seal(f.sttKey.trim()) : cur.sttKeyEnc,
     ttsKeyEnc: f.ttsKey === null ? undefined : typeof f.ttsKey === "string" && f.ttsKey ? seal(f.ttsKey.trim()) : cur.ttsKeyEnc,
     fishKeyEnc: f.fishKey === null ? undefined : typeof f.fishKey === "string" && f.fishKey.trim() ? seal(f.fishKey.trim().slice(0, 300)) : cur.fishKeyEnc,
+    elevenKeyEnc: f.elevenKey === null ? undefined : typeof f.elevenKey === "string" && f.elevenKey.trim() ? seal(f.elevenKey.trim().slice(0, 300)) : cur.elevenKeyEnc,
   };
   for (const part of [merged.stt!, merged.tts!]) { delete part.hasKey; delete part.key; }
   q.run("INSERT INTO settings (user_id, voice) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET voice = excluded.voice", userId, JSON.stringify(merged));
@@ -105,6 +115,11 @@ function endpoint(userId: string, which: "stt" | "tts"): Endpoint | null {
     // Fish Audio's own address only (voice/fish.ts); the account's key, never the server's.
     const key = fishKey(userId);
     return key ? { url: fishBase(), trusted: !!process.env.FISH_AUDIO_URL, key } : null;
+  }
+  if (provider === "elevenlabs") {
+    // ElevenLabs' own address only (voice/elevenlabs.ts); the account's key, never the server's.
+    const key = elevenKey(userId);
+    return key ? { url: elevenBase(), trusted: !!process.env.ELEVENLABS_URL, key } : null;
   }
   if (provider === "kokoro" && which === "tts") {
     if (userUrl) return { url: userUrl, trusted: false, key: null };
@@ -266,6 +281,10 @@ export function sttFor(userId: string, lang?: string): Stt | null {
       recordServiceCost(userId, usageBot(userId), `fish:${model}`, fishAsrCost(r.duration || wavSeconds(wav)), ownPayer());
       return r.text;
     }
+    if (s.stt.provider === "elevenlabs") {
+      // Billed by ElevenLabs on the account's own plan (minutes of transcription): no price is recorded here.
+      return (await elevenStt(e.key!, wav, { language, model: elevenSttModel(s.stt.model) }, signal)).text;
+    }
     if (s.stt.provider === "whisper-cpp") {
       const form = multipart({ response_format: "json", temperature: "0.0", ...(language ? { language } : { language: "auto" }) }, { field: "file", name: "audio.wav", type: "audio/wav", data: wav });
       const res = await go(e, `${e.url}/inference`, { method: "POST", headers: { "content-type": form.type }, body: new Uint8Array(form.body), signal: signal ?? AbortSignal.timeout(30_000) });
@@ -322,6 +341,14 @@ export function ttsFor(userId: string, opts: TtsFor = {}): Tts | null {
   const e = endpoint(userId, "tts");
   if (!e) return null;
   if (s.tts.provider === "fish") return fish(e.key!, s.tts.voice, botLang);
+  if (s.tts.provider === "elevenlabs") {
+    // The account's chosen ElevenLabs voice, else the first voice of its ElevenLabs list. Billed on its plan's characters.
+    const key = e.key!; const model = elevenTtsModel(s.tts.model);
+    return async (text, signal) => {
+      const voiceId = validElevenVoiceId(s.tts.voice) ? s.tts.voice : (await elevenVoices(key, userId))[0]?.id ?? "";
+      return elevenTts(key, { text, voiceId, model, language: botLang, speed }, signal);
+    };
+  }
   if (s.tts.provider === "kokoro") return kokoro({ url: e.url, trusted: e.trusted }, s.tts.voice);
   if (s.tts.provider === "piper") return piper({ url: e.url, trusted: e.trusted }, s.tts.voice);
   return async (text, signal) => {
@@ -344,7 +371,7 @@ export function sttCost(userId: string): { provider: SttProvider | null; cost: "
   const e = endpoint(userId, "stt");
   if (!e) return { provider: null, cost: "none" };
   const p = s.stt.provider;
-  if (p === "fish") return { provider: p, cost: "paid" };
+  if (p === "fish" || p === "elevenlabs") return { provider: p, cost: "paid" };
   if (p === "openai") return { provider: p, cost: e.key ? "paid" : "own-server" };
   return { provider: p, cost: e.trusted ? "local" : "own-server" };
 }

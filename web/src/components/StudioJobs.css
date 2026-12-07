@@ -38,5 +38,5 @@
 .studio-multi-done { display: grid; gap: .4rem; padding: .6rem .7rem; border: 1px solid var(--studio-line); border-radius: .7rem; background: var(--studio-raise); }
 .studio-multi-done p { margin: 0; font-size: .85rem; overflow-wrap: anywhere; }
 .studio-multi-done .studio-job-actions a { display: inline-flex; align-items: center; }
-/* On a phone the top bar has no room for « Arrêter »: the export is stopped from Film → Toutes les plateformes. */
-.studio-room.is-phone .studio-mp4-cancel { display: none; }
+/* On a phone the export's one button becomes « Arrêter » while the film is made (StudioMp4 phone). */
+.studio-mp4-cancel.is-phone { display: inline-flex; align-items: center; gap: .3rem; }

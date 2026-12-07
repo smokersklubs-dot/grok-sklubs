@@ -9,8 +9,8 @@ import type { FishVoice } from "../shared.js";
  *
  *  - Auth: `Authorization: Bearer <API key>` on every endpoint (securitySchemes BearerAuth in the OpenAPI schema,
  *    https://docs.fish.audio/api-reference/openapi.json, and https://docs.fish.audio/api-reference/introduction).
- *  - Text to speech: `POST https://api.fish.audio/v1/tts`, `Content-Type: application/json`, header `model` (s1, s2-pro,
- *    s2.1-pro [default], s2.1-pro-free, drama-3), JSON body TTSRequest: `text`, `reference_id`, `format` (wav | pcm |
+ *  - Text to speech: `POST https://api.fish.audio/v1/tts`, `Content-Type: application/json`, header `model` (s3-pro
+ *    [default, "recommended"], s3-pro-free, s2.1-pro, s2.1-pro-free, s2-pro, drama-3, s1), JSON body TTSRequest: `text`, `reference_id`, `format` (wav | pcm |
  *    mp3 | opus), `sample_rate` (WAV/PCM: 8000, 16000, 24000, 32000, 44100; 16-bit mono), `latency` (normal | balanced |
  *    low), `normalize`, `language` (BCP-47, text normalization only), `prosody.speed` (0.5–2.0). The answer is the audio,
  *    sent with `Transfer-Encoding: chunked` (read as it streams).
@@ -36,17 +36,19 @@ import type { FishVoice } from "../shared.js";
  * https://api.fish.audio, goes through the outbound guard (net.ts guardedFetch) like any public service.
  */
 
-export const FISH_TTS_MODELS = ["s2.1-pro", "s2.1-pro-free", "s2-pro", "drama-3", "s1"] as const;
-export const FISH_DEFAULT_TTS_MODEL = "s2.1-pro";
+// s3-pro: "Best all-around TTS", recommended by the pricing page (read 2026-12-07); s3-pro-free: the same model at $0 under
+// fair-use limits (no latency "low"). s1 retires on 2026-12-31 (then served and billed as s3-pro).
+export const FISH_TTS_MODELS = ["s3-pro", "s3-pro-free", "s2.1-pro", "s2.1-pro-free", "s2-pro", "drama-3", "s1"] as const;
+export const FISH_DEFAULT_TTS_MODEL = "s3-pro";
 export const FISH_STT_MODELS = ["transcribe-1-pro", "transcribe-1"] as const;
 export const FISH_DEFAULT_STT_MODEL = "transcribe-1-pro";
-/** Sample rate asked for: one of the documented WAV rates, small enough for quick sentences, clear enough for speech. */
-export const FISH_SAMPLE_RATE = 24000;
+/** Sample rate asked for: 44.1 kHz, the API's own WAV default, keeps the voice's brightness (24 kHz cut everything above 12 kHz). */
+export const FISH_SAMPLE_RATE = 44100;
 
-/** USD per million UTF-8 bytes of text (pricing page above, read 2026-11-17). */
-const TTS_USD_PER_MILLION_BYTES: Record<string, number> = { "drama-3": 50, "s2.1-pro": 15, "s2.1-pro-free": 0, "s2-pro": 15, s1: 15 };
-/** drama-3's launch price, "through November 30, 2026 (until December 1, 00:00 PT / 08:00 UTC)": $10 / M bytes. */
-const DRAMA3_PROMO_UNTIL = Date.UTC(2026, 11, 1, 8, 0, 0);
+/** USD per million UTF-8 bytes of text (pricing page above, read 2026-12-07). */
+const TTS_USD_PER_MILLION_BYTES: Record<string, number> = { "s3-pro": 15, "s3-pro-free": 0, "drama-3": 50, "s2.1-pro": 15, "s2.1-pro-free": 0, "s2-pro": 15, s1: 15 };
+/** drama-3's promotional price, "through December 14, 2026" (pricing page read 2026-12-07): $10 / M bytes until December 15, 08:00 UTC. */
+const DRAMA3_PROMO_UNTIL = Date.UTC(2026, 11, 15, 8, 0, 0);
 const ASR_USD_PER_HOUR = 0.36;
 
 export const fishBase = () => (process.env.FISH_AUDIO_URL || "https://api.fish.audio").replace(/\/$/, "");
@@ -71,7 +73,7 @@ async function failure(res: Response, what: string): Promise<FishError> {
   let detail = "";
   try { const j = (await res.json()) as { message?: unknown }; if (typeof j.message === "string") detail = j.message.slice(0, 200); } catch { /* the edge may answer without JSON */ }
   const why = res.status === 401 ? "the API key was refused"
-    : res.status === 402 ? "no API credit on this Fish Audio account (the free model s2.1-pro-free works without credit)"
+    : res.status === 402 ? "no API credit on this Fish Audio account (the free model s3-pro-free works without credit)"
       : res.status === 429 ? "too many requests at once for this Fish Audio account (concurrency limit)"
         : res.status === 404 ? "not found" : `answered ${res.status}`;
   return new FishError(res.status, `Fish Audio ${what}: ${why}${detail ? ` (${detail})` : ""}`);
@@ -136,7 +138,7 @@ export function fishTtsBody(o: FishTtsOptions): Record<string, unknown> {
   };
 }
 
-/** Text → WAV (16-bit mono, 24 kHz). The answer is read as it streams in; `signal` stops it (barge-in, hang-up). */
+/** Text → WAV (16-bit mono, 44.1 kHz). The answer is read as it streams in; `signal` stops it (barge-in, hang-up). */
 export async function fishTts(key: string, o: FishTtsOptions, signal?: AbortSignal): Promise<Buffer> {
   const res = await go(`${fishBase()}/v1/tts`, {
     method: "POST",
@@ -177,6 +179,24 @@ export async function fishAsr(key: string, wav: Buffer, o: { language?: string; 
   const j = (await res.json()) as { text?: unknown; duration?: unknown };
   const text = String(j.text ?? "").replace(/<\|speaker:\d+\|>/g, " ").replace(/\s+/g, " ").trim();
   return { text, duration: Number(j.duration) || 0 };
+}
+
+// ── Checking a key ───────────────────────────────────────────────────────────
+/**
+ * Is this key accepted, and how much API credit is left? `GET /wallet/self/api-credit` (OpenAPI "Get API Credit", read
+ * 2026-12-07): `credit`, `available_credit`, `balance_status` (normal | low | empty | zero), `has_free_credit`. Nothing
+ * is synthesized and nothing is billed. A 401 means the key was refused.
+ */
+export interface FishKeyCheck { ok: true; credit: number; balance: "normal" | "low" | "empty" | "zero"; freeCredit: boolean }
+export async function fishCheckKey(key: string): Promise<FishKeyCheck> {
+  const res = await go(`${fishBase()}/wallet/self/api-credit`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15_000) });
+  if (!res.ok) throw await failure(res, "key check");
+  const j = (await res.json()) as { credit?: unknown; available_credit?: unknown; balance_status?: unknown; has_free_credit?: unknown };
+  const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+  const credit = Math.max(num(j.available_credit), num(j.credit));
+  const b = j.balance_status;
+  const balance = b === "low" || b === "empty" || b === "zero" ? b : credit > 0 ? "normal" : "zero";
+  return { ok: true, credit: Math.round(credit * 100) / 100, balance, freeCredit: j.has_free_credit === true };
 }
 
 // ── The voice library ────────────────────────────────────────────────────────
