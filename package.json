@@ -2,7 +2,7 @@
   "name": "sklubot",
   "private": true,
   "version": "0.1.0",
-  "description": "Sklubot \u2014 a self-hosted team of AI bots with their own memory, tools, computers, schedules and group chats.",
+  "description": "Sklubot — a self-hosted team of AI bots with their own memory, tools, computers, schedules and group chats.",
   "license": "MIT",
   "workspaces": [
     "server",
@@ -13,7 +13,7 @@
     "build": "npm run build -w web && npm run build -w server",
     "start": "npm run start -w server",
     "typecheck": "npm run typecheck -w server && npm run typecheck -w web",
-    "test": "npm run check:size && npm run check:i18n && npm run test -w web && npm run test -w server",
+    "test": "npm run check:size && npm run check:i18n && npm run test -w web && npm run test -w server && npm run test:intelligence",
     "check:size": "node --test scripts/file-size-ratchet.test.mjs",
     "check:docs": "node scripts/check-docs-links.mjs",
     "release:check": "node scripts/release-check.mjs",
@@ -25,7 +25,8 @@
     "desk:test": "npm run desk:test -w server --",
     "load": "node scripts/load/run.mjs",
     "promo:shots": "cd web && node ../scripts/promo/shots.mjs",
-    "promo:render": "cd web && node ../scripts/promo/render.mjs"
+    "promo:render": "cd web && node ../scripts/promo/render.mjs",
+    "test:intelligence": "node --test scripts/intelligence/benchmark.test.mjs"
   },
   "engines": {
     "node": ">=22.13"
