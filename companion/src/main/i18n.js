@@ -171,6 +171,12 @@ const fr = {
   'desk.update.none': 'Tu as la dernière version ({current}).',
   'desk.update.failed': 'Impossible de vérifier les mises à jour pour le moment.',
   'desk.update.menu': 'Mise à jour disponible : {version}',
+  // « Relier cet ordinateur » from the Sklubot window (auto-link.js): a native dialog, answered only here.
+  'link.title': 'Laisser tes bots utiliser cet ordinateur ?',
+  'link.detail': "Cet ordinateur sera relié à ton compte Sklubot ({host}). Tes bots te demanderont toujours ton accord ici, sur cet ordinateur, avant de voir l'écran ou d'agir. Tu peux tout arrêter à tout moment avec {hotkey}.",
+  'link.detailRelink': "Cet ordinateur est déjà relié à un autre compte ou à un autre serveur Sklubot. Il sera relié à ton compte ({host}) à la place. Tes bots te demanderont toujours ton accord ici avant d'agir. Tout arrêter : {hotkey}.",
+  'link.yes': 'Oui, relier cet ordinateur',
+  'link.later': 'Plus tard',
 };
 
 /** @type {Record<keyof typeof fr, string>} */
@@ -343,6 +349,11 @@ const en = {
   'desk.update.none': 'You have the latest version ({current}).',
   'desk.update.failed': 'Could not check for updates right now.',
   'desk.update.menu': 'Update available: {version}',
+  'link.title': 'Let your bots use this computer?',
+  'link.detail': 'This computer will be linked to your Sklubot account ({host}). Your bots will always ask you here, on this computer, before they see the screen or do anything. You can stop everything at any time with {hotkey}.',
+  'link.detailRelink': 'This computer is already linked to another Sklubot account or server. It will be linked to your account ({host}) instead. Your bots will always ask you here before doing anything. Stop everything: {hotkey}.',
+  'link.yes': 'Yes, link this computer',
+  'link.later': 'Later',
 };
 
 /** @param {string} locale @param {'auto'|'fr'|'en'} [pref] */
