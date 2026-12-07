@@ -2759,6 +2759,7 @@ export const zh: Record<string, string> = {
   "This call cannot be recorded in the shared chat.": "这通通话无法记录到共享聊天里。",
   "No such poll.": "该投票不存在。",
   "No such pin.": "该置顶不存在。",
+  "unattended is \"ask\" or \"rules\".": "unattended 只能是 “ask”（询问）或 “rules”（规则）。",
   "enabled must be true or false.": "enabled 必须是 true 或 false。",
   "mute must be 8h, forever or off.": "mute 必须是 8h、forever 或 off。",
   "deviceId must be a string or null.": "deviceId 必须是字符串或 null。",

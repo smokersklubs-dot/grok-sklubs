@@ -53,6 +53,7 @@ export const ERRORS_FR: Record<string, string> = {
   "This call cannot be recorded in the shared chat.": "Cet appel ne peut pas être enregistré dans la discussion partagée.",
   "No such poll.": "Ce sondage n'existe pas.",
   "No such pin.": "Cet épinglage n'existe pas.",
+  "unattended is \"ask\" or \"rules\".": "unattended doit valoir « ask » (demander) ou « rules » (règles).",
   "enabled must be true or false.": "enabled doit valoir true ou false.",
   "mute must be 8h, forever or off.": "mute doit valoir 8h, forever ou off.",
   "deviceId must be a string or null.": "deviceId doit être un texte ou null.",

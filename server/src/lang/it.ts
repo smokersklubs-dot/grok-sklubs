@@ -2759,6 +2759,7 @@ export const it: Record<string, string> = {
   "This call cannot be recorded in the shared chat.": "Questa chiamata non può essere registrata nella chat condivisa.",
   "No such poll.": "Questo sondaggio non esiste.",
   "No such pin.": "Questo messaggio fissato non esiste.",
+  "unattended is \"ask\" or \"rules\".": "unattended deve essere «ask» (chiedere) o «rules» (regole).",
   "enabled must be true or false.": "enabled deve essere true o false.",
   "mute must be 8h, forever or off.": "mute deve essere 8h, forever o off.",
   "deviceId must be a string or null.": "deviceId deve essere un testo o null.",
