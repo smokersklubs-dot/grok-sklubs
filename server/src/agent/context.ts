@@ -116,7 +116,7 @@ export function contextWindowOf(userId: string, modelRef: string): number {
   const family = freeModelFamily(modelRef, userId);
   const model = modelRef.slice(modelRef.indexOf(":") + 1);
   const published = family === "nvidia" ? NVIDIA_FREE_MODEL_SPECS.find(({ id }) => id === model)?.contextWindow
-    : family === "ergo" ? 1_000_000 : family === "cloudflare" ? 131_072 : undefined;
+    : family === "cloudflare" ? 131_072 : undefined;
   return published === undefined ? configured ?? config.contextWindowTokens : Math.min(configured ?? published, published);
 }
 
