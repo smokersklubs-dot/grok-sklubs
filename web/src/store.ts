@@ -455,7 +455,7 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   async logout() {
-    if (!mayLeaveAllArtifacts()) return;
+    if (!mayLeaveAllArtifacts(() => void get().logout())) return;
     set({artifact:null,artifactTabs:[]});
     try {
       await api("POST", "/auth/logout");
@@ -488,7 +488,7 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   selectBot(id) {
-    if (get().selectedId !== id && !mayLeaveAllArtifacts()) return;
+    if (get().selectedId !== id && !mayLeaveAllArtifacts(() => get().selectBot(id))) return;
     if (get().selectedId !== id) set({artifact:[...get().artifactTabs].reverse().find(t=>t.botId===id)??null});
     const bot = get().bots[id];
     if (!bot) return;
@@ -950,7 +950,7 @@ export const useStore = create<Store>((set, get) => ({
     set({ theme });
   },
   setView(view) {
-    if (get().view === "chat" && view !== "chat" && !mayLeaveAllArtifacts()) return;
+    if (get().view === "chat" && view !== "chat" && !mayLeaveAllArtifacts(() => get().setView(view))) return;
     set({ view, mobileNav: false });
     const s = get();
     if (view === "tasks") void s.loadTasks();
