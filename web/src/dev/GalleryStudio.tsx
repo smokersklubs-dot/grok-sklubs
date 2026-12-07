@@ -119,6 +119,13 @@ export function interviewTrack(mode: StudioTrackMode = "auto"): StudioTrack {
   const crop = cropOf(16, 9, 9, 16);
   return { of: "uploads/interview.mp4", mode, crop, seen, path: trackPath(seen, undefined, mode, crop) };
 }
+/** The split view of the same rush (F4): the speaker on the left in the top half, a guest on the right in the bottom half. */
+export function splitTrack(mode: StudioTrackMode = "auto"): StudioTrack {
+  const crop = cropOf(16, 9, 18, 16);
+  const at = (x: number) => Array.from({ length: 18 }, (_, i) => [Math.round(i / 6 * 1000) / 1000, x, 0.4] as [number, number, number]);
+  const seen = at(0.24), second = at(0.79);
+  return { of: "uploads/interview.mp4", mode, crop, seen, path: trackPath(seen, undefined, mode, crop), split: { seen: second, path: trackPath(second, undefined, mode, crop) } };
+}
 /** The sample film whose first shot is a 16:9 interview rush followed in the 9:16 frame. */
 export function followFilm(film: Story): Story {
   const [first, ...rest] = film.scenes;
@@ -196,8 +203,10 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
           : body.state ? { ...x, review: { state: body.state, ...(body.note ? { note: body.note } : {}) } } : (({ review: _r, ...rest }) => ({ ...rest }))(x)) };
         return json({ version: ++version, story: film });
       }
-      if (url.includes("/api/bots/gallery-bot/video-studio/reframe") && init?.method === "POST")
-        return json({ track: interviewTrack(JSON.parse(String(init.body)).mode ?? "auto") });
+      if (url.includes("/api/bots/gallery-bot/video-studio/reframe") && init?.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        return json({ track: body.split ? splitTrack(body.mode ?? "auto") : interviewTrack(body.mode ?? "auto") });
+      }
       if (url.includes("/api/bots/gallery-bot/video-studio") && init?.method === "POST") {
         saves.push(JSON.parse(String(init.body)));
         return json({ version: ++version, token: "gallery", title: film.title, botId: "gallery-bot" });

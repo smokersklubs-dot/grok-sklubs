@@ -6,7 +6,9 @@ towards the upper part of the picture and towards areas that move (a speaking fa
 frame so the same person is kept. When no skin area is seen, the moving area is used (people in motion); when nothing
 moves either, the frame reports nobody (x = -1) and the studio keeps the shot's fixed focus point.
 Output: {"aspect": width / height of the rush, "fps": analysis frames per second, "seen": [[t, x, y], ...]} with t in
-seconds of the rush and x, y from 0 to 1.
+seconds of the rush and x, y from 0 to 1. With "two": true (the split view, two stacked crops), the two main skin areas
+at least a fifth of the picture apart are followed instead, each kept on the same person from frame to frame:
+"seen" is the person on the left at the start, "second" the other one.
 """
 
 import json
@@ -117,6 +119,61 @@ def subjects(frames, height):
     return out
 
 
+def candidates(frames, height):
+    """Per frame, up to two skin areas at least a fifth of the width apart: [[x, y], ...] (the strongest first)."""
+    band = max(3, int(WIDTH * 0.08)) | 1
+    rows = np.where(np.arange(height) < height * 0.75, 1.0, 0.4).astype(np.float32)[:, None]
+    out = []
+    for frame in frames:
+        r, g, b = frame[..., 0], frame[..., 1], frame[..., 2]
+        y = 0.299 * r + 0.587 * g + 0.114 * b
+        cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b
+        cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b
+        skin = ((cb >= 77) & (cb <= 127) & (cr >= 133) & (cr <= 173) & (y > 40)).astype(np.float32)
+        column = smooth((skin * rows).sum(0), band)
+        best = float(column.max())
+        spots = []
+        if best >= 0.02 * height:
+            order = np.argsort(-column)
+            for i in order:
+                if column[i] < 0.35 * best or len(spots) == 2:
+                    break
+                if all(abs(i - s) >= 0.2 * WIDTH for s, _ in spots):
+                    lo, hi = max(0, i - band), min(WIDTH, i + band + 1)
+                    profile = skin[:, lo:hi].sum(1)
+                    filled = np.nonzero(profile >= 0.3 * profile.max())[0]
+                    top = int(filled[0])
+                    depth = min(int(filled[-1]) - top + 1, int((hi - lo) * 1.3))
+                    spots.append((int(i), [(i + 0.5) / WIDTH, (top + depth / 2) / height]))
+        out.append([spot for _, spot in spots])
+    return out
+
+
+def two_subjects(frames, height):
+    """Two people followed separately: each frame's areas go to the slot whose last position is nearest."""
+    first, second, a, b = [], [], None, None
+    for spots in candidates(frames, height):
+        sa = sb = None
+        if len(spots) == 2:
+            p, q = spots
+            if a is None and b is None:
+                sa, sb = (p, q) if p[0] <= q[0] else (q, p)
+            else:
+                ra, rb = a or b, b or a
+                keep = abs(p[0] - ra[0]) + abs(q[0] - rb[0]) <= abs(q[0] - ra[0]) + abs(p[0] - rb[0])
+                sa, sb = (p, q) if keep else (q, p)
+        elif len(spots) == 1:
+            p = spots[0]
+            if b is not None and (a is None or abs(p[0] - b[0]) < abs(p[0] - a[0])):
+                sb = p
+            else:
+                sa = p
+        first.append(sa)
+        second.append(sb)
+        a, b = sa or a, sb or b
+    return first, second
+
+
 def analyze(request):
     start, length = float(request["start"]), float(request["length"])
     if not math.isfinite(start) or not math.isfinite(length) or not 0 <= start < 86400 or not 0.5 <= length <= 60:
@@ -126,7 +183,7 @@ def analyze(request):
         frames, height = decode(fd, start, length)
     finally:
         os.close(fd)
-    return report(frames, height, start)
+    return report_two(frames, height, start) if request.get("two") is True else report(frames, height, start)
 
 
 def report(frames, height, start):
@@ -135,6 +192,14 @@ def report(frames, height, start):
         t = round(start + i / FPS, 3)
         seen.append([t, -1, -1] if spot is None else [t, round(min(1, max(0, spot[0])), 3), round(min(1, max(0, spot[1])), 3)])
     return {"aspect": round(WIDTH / height, 4), "fps": FPS, "seen": seen}
+
+
+def report_two(frames, height, start):
+    def rows(spots):
+        return [[round(start + i / FPS, 3), -1, -1] if s is None else
+                [round(start + i / FPS, 3), round(min(1, max(0, s[0])), 3), round(min(1, max(0, s[1])), 3)] for i, s in enumerate(spots)]
+    first, second = two_subjects(frames, height)
+    return {"aspect": round(WIDTH / height, 4), "fps": FPS, "seen": rows(first), "second": rows(second)}
 
 
 if __name__ == "__main__":

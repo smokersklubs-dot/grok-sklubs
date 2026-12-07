@@ -29,7 +29,12 @@ export interface StudioTrack {
   seen: [number, number, number][];
   manual?: StudioTrackManual[];
   path: StudioTrackKey[];
+  /** Split view (two people): the frame shows two stacked crops of the rush, each half of the film's height. The
+   * track above is the top half (the person on the left at the start); `split` follows the other person in the
+   * bottom half, with the same crop (made for a half-height frame) and mode. */
+  split?: StudioTrackSplit;
 }
+export interface StudioTrackSplit { seen: [number, number, number][]; manual?: StudioTrackManual[]; path: StudioTrackKey[] }
 
 export const MAX_TRACK_SEEN = 1200, MAX_TRACK_MANUAL = 60, MAX_TRACK_KEYS = 400;
 /** Half the dead zone, as a share of the crop (the middle 20 % of the crop). */
@@ -139,19 +144,33 @@ export function validTrack(value: unknown, media: string, fallback?: { x: number
   if (!studioTrackModes.includes(v.mode as StudioTrackMode)) return null;
   const crop = v.crop;
   if (!Array.isArray(crop) || crop.length !== 2 || !crop.every(c => unitOr(c) && (c as number) >= 0.01)) return null;
-  if (!Array.isArray(v.seen) || v.seen.length > MAX_TRACK_SEEN) return null;
+  if (!validSeen(v.seen) || !validManual(v.manual)) return null;
+  const sp = v.split as Record<string, unknown> | undefined;
+  if (sp !== undefined && (!sp || typeof sp !== "object" || Array.isArray(sp) || !validSeen(sp.seen) || !validManual(sp.manual) ||
+    Object.keys(sp).some(k => !["seen", "manual", "path"].includes(k)))) return null;
+  const mode = v.mode as StudioTrackMode, cropPair: [number, number] = [crop[0], crop[1]];
+  const { seen, manual } = copied(v), half = sp && copied(sp);
+  return { of: media, mode, crop: cropPair, seen, ...(manual?.length ? { manual } : {}), path: trackPath(seen, manual, mode, cropPair, fallback),
+    ...(half ? { split: { seen: half.seen, ...(half.manual?.length ? { manual: half.manual } : {}), path: trackPath(half.seen, half.manual, mode, cropPair, fallback) } } : {}) };
+}
+
+function validSeen(value: unknown) {
+  if (!Array.isArray(value) || value.length > MAX_TRACK_SEEN) return false;
   let previous = -1;
-  for (const s of v.seen) {
-    if (!Array.isArray(s) || s.length !== 3 || !time(s[0]) || s[0] <= previous) return null;
-    if (!(s[1] === -1 && s[2] === -1) && !(unitOr(s[1]) && unitOr(s[2]))) return null;
+  for (const s of value) {
+    if (!Array.isArray(s) || s.length !== 3 || !time(s[0]) || s[0] <= previous) return false;
+    if (!(s[1] === -1 && s[2] === -1) && !(unitOr(s[1]) && unitOr(s[2]))) return false;
     previous = s[0];
   }
-  if (v.manual !== undefined) {
-    if (!Array.isArray(v.manual) || v.manual.length > MAX_TRACK_MANUAL) return null;
-    if (!v.manual.every(k => !!k && typeof k === "object" && time(k.t) && unitOr(k.x) && unitOr(k.y) && Object.keys(k).length === 3)) return null;
-  }
-  const seen = (v.seen as number[][]).map(s => [s[0], s[1], s[2]] as [number, number, number]);
-  const manual = (v.manual as StudioTrackManual[] | undefined)?.map(k => ({ t: k.t, x: k.x, y: k.y })).sort((a, b) => a.t - b.t);
-  const mode = v.mode as StudioTrackMode, cropPair: [number, number] = [crop[0], crop[1]];
-  return { of: media, mode, crop: cropPair, seen, ...(manual?.length ? { manual } : {}), path: trackPath(seen, manual, mode, cropPair, fallback) };
+  return true;
+}
+function validManual(value: unknown) {
+  return value === undefined || (Array.isArray(value) && value.length <= MAX_TRACK_MANUAL &&
+    value.every(k => !!k && typeof k === "object" && time(k.t) && unitOr(k.x) && unitOr(k.y) && Object.keys(k).length === 3));
+}
+function copied(v: Record<string, unknown>) {
+  return {
+    seen: (v.seen as number[][]).map(s => [s[0], s[1], s[2]] as [number, number, number]),
+    manual: (v.manual as StudioTrackManual[] | undefined)?.map(k => ({ t: k.t, x: k.x, y: k.y })).sort((a, b) => a.t - b.t),
+  };
 }
