@@ -76,6 +76,7 @@ Authentication is an HTTP-only session cookie; every route except the auth route
 | POST | `/bots/:id/memories/forget-all` | `{ confirm: true }` | `{ forgotten, ids }` ; sans `confirm` : 409 `{ count, exportPath }` — « Tout oublier pour ce bot », notes à la corbeille |
 | GET | `/bots/:id/notes` | – | `{ notes: [{ id, text, thread }] }` — messages tapés pendant le travail, pas encore lus (L58) |
 | DELETE | `/bots/:id/notes/:noteId` | – | `{ ok, notes }` — « Retirer » ; 404 si le bot l'a déjà lu |
+| POST | `/bots/:id/notes/:noteId/thread` | – | `{ ok, thread, notes }` — « Dans un fil » : le message en attente du chat principal part dans un fil à lui, traité tout de suite en parallèle ; 404 si déjà lu, 409 s'il attend déjà dans un fil ou réunit plusieurs messages |
 | GET / PUT | `/team/ask-policy` | `{ mode: "open" \| "hierarchy" }` | `{ mode }` — « qui peut demander à qui » (L96) |
 | PUT | `/sections/:id/lead` | `{ botId }` | `{ lead }` — le chef d'une section (L96) |
 | POST | `/bots/:id/notes/:noteId/send-now` | – | `{ ok, state: "sent" \| "idle", notes }` — « Envoyer maintenant » : arrête l'étape en cours, ce qui est fait est gardé (L58) ; 404 si déjà lu |
@@ -91,6 +92,7 @@ Authentication is an HTTP-only session cookie; every route except the auth route
 | POST | `/routines/:id/hook/secret` | `{ secret? }` | the same, plus `{ secret }` **once** when Sklubot created it (a pasted secret, 8–300 chars, is never returned); sealed with the data key (`routine_hooks.secret_enc`); the previous secret stays valid 24 h |
 | DELETE | `/routines/:id/hook/secret` | – | back to unsigned |
 | PUT | `/routines/:id/hook` | `{ groupSec }` | 0, 10, 30, 60, 300 or 600; 0 runs what waited at once |
+| PUT | `/routines/:id/hook/filters` | `{ eventType, filters: [{ path, equals }] }` | what the webhook accepts (`hookfilters.ts`): one event type (header `X-GitHub-Event`, `X-Gitlab-Event`, `X-Event-Type`, else the data's `type`, `event` or `event_type`; case ignored) and up to 128 « field equals value » filters on dotted paths. A call that does not fit answers `{ ok: true, ignored: "filter" }`, runs nothing and is listed in `refusals` with reason `filtered`. `GET /routines/:id/hook` returns `eventType` and `filters` too |
 | POST | `/routines/:id/hook/test` | – | « Envoyer un exemple » dry run: `{ wouldRun, grouped, checks[{ id: address\|active\|signature\|bot, ok }], sample, headers, preview }` — nothing is recorded or run |
 | POST | `/bots/:id/rows/:seq/report` | `{ reason: wrong\|harmful\|offensive\|private\|other, note? }` | `{ ok, reportId }` — L31 « Signaler cette réponse » (`reports.ts`): the caller's own bot, a finished bot reply; stores a masked copy of the reply and of the 4 messages before it; reporting again updates it |
 | GET | `/reports` | – | `{ reports: MessageReport[], open }` — server owner and hosted operators only (404 otherwise); nothing is sent outside the server |
@@ -152,6 +154,7 @@ any route. Tokens are refreshed before they expire and on a 401; when the refres
 | PUT | `/checkins` | partial `CheckinSettings` | `CheckinSettings` |
 | POST | `/checkins/now` | – | `{ ok }` |
 | GET | `/usage` | – | `UsageSummary` |
+| GET | `/usage/cache` | – | `{ days: 30, total, byModel[], byBot[] }`, each with `inputTokens`, `cachedTokens`, `rate` (0–1): the share of the prompt the providers served again from their cache over the last 30 days, for the account, per model and per bot (12 rows each at most; `usagecache.ts`) |
 | PUT | `/usage/budget` | `{ budgetUsd: number \| null }` | `UsageSummary` |
 | GET | `/usage/caps` | – | `UsageCapsView` (today / this month per bot and account, caps measured; see docs/PLAFONDS.md) |
 | PUT | `/usage/caps` | `{ botId, period, unit, limit, mode?, warnPercent? }` | `UsageCapsView` |
@@ -169,7 +172,7 @@ any route. Tokens are refreshed before they expire and on a 401; when the refres
 |---|---|---|---|
 | POST | `/bots/:id/calls` | – | `{ callId }` — a voice call starts; writes a "call started" event row |
 | POST | `/bots/:id/calls/:callId/end` | `{ transcript: {role:"user"\|"assistant", text}[] }` | `{ ok }` — writes a "call ended" event row with `call` (duration, transcript); a one-line summary is added to it shortly after |
-| GET | `/search?q=` | – | `{ hits: SearchHit[] }` — message search across all the user's bots, including earlier conversations (max 40, best match first — accents and plurals folded, then newest; `q` needs 2+ characters) |
+| GET | `/search?q=` | – | `{ hits: SearchHit[], routines: RoutineHit[], files: FileHit[] }` — message search across all the user's bots, including earlier conversations (max 40, best match first — accents and plurals folded, then newest; `q` needs 2+ characters); `routines` (by name) and `files` (by path in the workspace) come from the caller's own bots only (`globalsearch.ts`) |
 | GET | `/bots/:id/history/:generation` | – | `{ rows: Row[] }` — read-only rows of an earlier conversation of that bot |
 | POST | `/bots/:id/memories` | `{ text }` | `{ memory }` — add a memory |
 | GET | `/routines/:id/runs` | – | `{ runs: RoutineRun[] }` — newest first, max 30 |
@@ -519,6 +522,11 @@ Rows: `notice.action = { kind: "continue", status: "pending" \| "done" }`; `even
 | PUT | `/profile` | any of `name` (80), `timezone` (IANA, checked), `company` (120), `preferences` (2000) | `{ profile }` — emits `{ type: "profile" }` |
 | POST | `/bots/:id/rows/:seq/undo` | – | `{ bot }` — puts back what a `self_update` changed (409 if already undone) |
 | POST | `/bots/:id/send-hold/:holdId/cancel` | – | `{ ok }` — stops an approved e-mail during the 5-second pause before it leaves (409 once it left) |
+| PATCH | `/bots/:id/notes/:noteId` | `{ text }` or `{ move: -1 \| 1 }` | `{ ok, notes }` — rewrites a waiting note, or moves it one place, before the bot reads it (404 once read) |
+| GET | `/bots/:id/threads?archived=1` | – | `{ threads: [{ thread, title, about, replies, lastAt, archived }] }` — the threads of the open conversation |
+| GET | `/bots/:id/threads?q=` | – | `{ threads: [ThreadItem & { where: "title" \| "about" \| "message", snippet }] }` — threads found by their name, the message they hang on or what was said in them (open and archived, never deleted; accents and case ignored; every word in the same place; 20 at most, name matches first; `q` needs 2+ characters) |
+| PATCH | `/bots/:id/threads/:seq` | `{ title?, archived? }` | `{ ok, threads }` — renames or archives a thread; writing in an archived thread reopens it |
+| DELETE | `/bots/:id/threads/:seq` | – | `{ ok, undoUntil }` — deletes a thread's replies after 8 s; `POST /bots/:id/threads/:seq/undelete` before then puts it back (409 after) |
 | POST | `/bots/:id/erase-history` | `{ confirm, files? }` | `{ erased: { messages, conversations, files }, generation }` — erases every conversation of the bot (and its files with `files: true`); `confirm` is the bot's name; cannot be undone |
 | GET | `/x-search` | – | `{ provider: "x" \| "xai" \| null }` |
 
@@ -533,6 +541,7 @@ Messages starting with `/skill <name>` make the bot follow that skill (its own o
 | `skill_save` | gains `shared` | as before (asked after outside content) |
 | `bot_create` | Creates a bot (name, role, instructions, look, model; starts `careful`); `BOT_CREATE_PER_DAY` (3) per user; helpers cannot | always asked (strict after outside content) |
 | `bot_delete` | Deletes other bots of the team by name (10 at most); each goes to the trash for 30 days; never itself nor the main contact; helpers cannot | one card naming every bot, asked every time ("Always" is not offered) |
+| `routine_pause` | Only during a routine run: pauses the routine that is running, with a reason; the routine's line then shows « paused by its own run of <date>: <reason> » until the user turns it back on. The run itself ends normally | none |
 | `self_update` | Changes its own instructions, look, tool families on/off (never autonomy, model or name); one-click undo | asked when switching a family back on, and after outside content |
 | `x_search` | Recent posts on X (outside content), only offered with a key | none |
 

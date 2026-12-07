@@ -207,6 +207,7 @@ const FR: Record<string, string> = {
   "The key “{name}” stopped working ({detail}).": "La clé « {name} » ne fonctionne plus ({detail}).",
   "Paused until it is fixed: {list}.": "En pause jusqu'à réparation : {list}.", "A connection broke": "Une connexion est cassée",
   "Paused — connection to redo: {name}": "En pause — connexion à refaire : {name}",
+  "Paused by its own run of {date}: {reason}": "En pause depuis sa propre exécution du {date} : {reason}",
   "⚠️ {bot} cannot run its routine “{routine}” at {time}: its {provider} connection has ended. Sign in again in Settings → My AI accounts.": "⚠️ {bot} ne pourra pas faire sa routine « {routine} » de {time} : sa connexion {provider} a pris fin. Reconnecte-la dans Réglages → Mes comptes IA.",
   "Goal reached — paused: {what}": "But atteint — en pause : {what}",
   "Routine goal reached": "But de la routine atteint",

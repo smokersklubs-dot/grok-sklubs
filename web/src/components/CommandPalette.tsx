@@ -17,7 +17,10 @@ import { Modal, modKey, useTick } from "./ui";
  */
 interface Command { id: string; icon: IconName; label: string; hint?: string; keywords: string; run: () => void | Promise<void> }
 
-type Item = { kind: "command"; command: Command } | { kind: "bot"; bot: Bot } | { kind: "hit"; hit: SearchHit };
+/** Server globalsearch.ts (OBT-088). */
+interface RoutineHit { routineId: string; botId: string; botName: string; name: string; enabled: boolean }
+interface FileHit { botId: string; botName: string; path: string; size: number; modifiedAt: number; dir: boolean }
+type Item = { kind: "command"; command: Command } | { kind: "bot"; bot: Bot } | { kind: "hit"; hit: SearchHit } | { kind: "routine"; routine: RoutineHit } | { kind: "file"; file: FileHit };
 
 export function CommandPalette({ onClose }: { onClose: () => void }) {
   const bots = useStore((s) => s.bots);
@@ -27,7 +30,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const t = useT();
   const [q, setQ] = useState("");
   const [index, setIndex] = useState(0);
-  const [found, setFound] = useState<{ q: string; hits: SearchHit[]; error: string | null } | null>(null);
+  const [found, setFound] = useState<{ q: string; hits: SearchHit[]; routines: RoutineHit[]; files: FileHit[]; error: string | null } | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const now = useTick(60_000);
   const needle = q.trim();
@@ -82,9 +85,9 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     if (!searching) return;
     let dead = false;
     const timer = window.setTimeout(() => {
-      api<{ hits: SearchHit[] }>("GET", `/search?q=${enc(needle)}`).then(
-        (r) => !dead && setFound({ q: needle, hits: Array.isArray(r?.hits) ? r.hits : [], error: null }),
-        (e: unknown) => !dead && setFound({ q: needle, hits: [], error: errText(e) }),
+      api<{ hits: SearchHit[]; routines?: RoutineHit[]; files?: FileHit[] }>("GET", `/search?q=${enc(needle)}`).then(
+        (r) => !dead && setFound({ q: needle, hits: Array.isArray(r?.hits) ? r.hits : [], routines: Array.isArray(r?.routines) ? r.routines : [], files: Array.isArray(r?.files) ? r.files : [], error: null }),
+        (e: unknown) => !dead && setFound({ q: needle, hits: [], routines: [], files: [], error: errText(e) }),
       );
     }, 250);
     return () => { dead = true; window.clearTimeout(timer); };
@@ -92,6 +95,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const loadingHits = searching && found?.q !== needle;
   const hits = searching && found?.q === needle ? found.hits : [];
   const hitsError = searching && found?.q === needle ? found.error : null;
+  const extra = searching && found?.q === needle ? found : null; // OBT-088: routines and files (server globalsearch.ts)
 
   // "Find in this chat" comes first when there is something to look for.
   const findHere: Command | null = current && searching ? { id: "find-q", icon: "search", label: t("palette.findHere", { q: needle, name: current.name }), keywords: "", run: () => useStore.getState().openFind(current.id, needle) } : null;
@@ -100,6 +104,8 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     ...(lower ? botResults.map((bot) => ({ kind: "bot", bot }) as Item) : []),
     ...matched.map((command) => ({ kind: "command", command }) as Item),
     ...(lower ? [] : botResults.map((bot) => ({ kind: "bot", bot }) as Item)),
+    ...(extra?.routines ?? []).map((routine) => ({ kind: "routine", routine }) as Item),
+    ...(extra?.files ?? []).map((file) => ({ kind: "file", file }) as Item),
     ...hits.map((hit) => ({ kind: "hit", hit }) as Item),
   ];
 
@@ -112,6 +118,8 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     onClose();
     if (item.kind === "bot") s.selectBot(item.bot.id);
     else if (item.kind === "command") Promise.resolve().then(() => item.command.run()).catch((e: unknown) => s.showToast(errText(e)));
+    else if (item.kind === "routine") { s.selectBot(item.routine.botId); s.openBotSettings(item.routine.botId, "routines"); }
+    else if (item.kind === "file") { s.selectBot(item.file.botId); s.toggleDetails(true); s.showToast(t("palette.fileAt", { path: item.file.path })); }
     else {
       const h = item.hit;
       if (h.current && h.thread) { s.jumpTo(h.botId, h.thread); s.openThreadPanel(h.botId, h.thread); }
@@ -122,7 +130,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
   const optionId = (i: number) => `palette-opt-${i}`;
   let groupShown = "";
-  const groupOf = (it: Item) => (it.kind === "hit" ? "messages" : it.kind === "bot" ? "bots" : "commands");
+  const groupOf = (it: Item) => (it.kind === "hit" ? "messages" : it.kind === "bot" ? "bots" : it.kind === "routine" ? "routines" : it.kind === "file" ? "files" : "commands");
 
   return (
     <Modal title={t("palette.title")} onClose={onClose} size="md" hideTitle className="search-modal palette">
@@ -171,6 +179,18 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
                 <span className="bot-row-text">
                   <span className="bot-row-name truncate">{botTitle(b)}{b.listHidden && <span className="chip">{t("sidebar.hidden")}</span>}</span>
                   <span className="bot-row-preview truncate">{b.preview || b.description || (b.kind === "room" ? t("search.room") : t("sidebar.noMessages"))}</span>
+                </span>
+              </>
+            );
+          } else if (it.kind === "routine" || it.kind === "file") {
+            const name = it.kind === "routine" ? it.routine.name : it.file.path;
+            const owner = it.kind === "routine" ? it.routine.botName : it.file.botName;
+            inner = (
+              <>
+                <span className="palette-icon"><Icon name={it.kind === "routine" ? "clock" : it.file.dir ? "folder" : "file"} size={17} /></span>
+                <span className="bot-row-text">
+                  <span className="bot-row-name truncate">{name}</span>
+                  <span className="bot-row-preview truncate">{owner}{it.kind === "routine" && !it.routine.enabled ? ` · ${t("palette.routineOff")}` : ""}</span>
                 </span>
               </>
             );

@@ -18,7 +18,7 @@ for (const k of ["ALLOWED_EMAILS", "SETUP_CODE", "SKLUBOT_SETUP_CODE", "HOSTED_M
 const { registerProvider } = await import("../src/llm/index.js");
 const { api } = await import("../src/routes.js");
 const { q } = await import("../src/db.js");
-const { bots, rows: rowStore, settings, users } = await import("../src/store.js");
+const { bots, laneKey, rows: rowStore, settings, users } = await import("../src/store.js");
 const { routines, runs, ROUTINE_FAIL_PAUSE } = await import("../src/routines.js");
 const { fireRoutine, dueRoutine, catchUp, MISSED_SKIP_NOTE } = await import("../src/scheduler.js");
 const { buildSystemPrompt } = await import("../src/agent/prompt.js");
@@ -116,6 +116,28 @@ test("L92: the device's time zone stamps each message when the profile has none;
   settings.saveProfile(userId, { timezone: "" });
 });
 
+test("OBT-025 / OBT-029: a waiting note can be rewritten and moved before the bot reads it; the chat's copy follows; a read one cannot", async () => {
+  const b = bots.byId((await fresh("File")).id)!;
+  const made = (w: string) => [{ type: "text" as const, text: w }];
+  rowStore.append(b, { kind: "message", role: "user", text: "un" } as never);
+  for (const w of ["un", "deux", "trois"]) steer(b, b.id, 0, w, [], async (words = w) => made(words));
+  const ids = (await call("GET", `/bots/${b.id}/notes`)).json.notes.map((n: { id: number }) => n.id) as number[];
+  const texts = (r: { json: { notes: { text: string }[] } }) => r.json.notes.map((n) => n.text);
+  // Move: the last one goes up one place; the first cannot go higher.
+  assert.deepEqual(texts(await call("PATCH", `/bots/${b.id}/notes/${ids[2]}`, { move: -1 })), ["un", "trois", "deux"]);
+  assert.equal((await call("PATCH", `/bots/${b.id}/notes/${ids[0]}`, { move: -1 })).status, 409);
+  // Edit: an empty text is refused; the new text is what the bot reads, and the chat shows it.
+  assert.equal((await call("PATCH", `/bots/${b.id}/notes/${ids[0]}`, { text: "  " })).status, 400);
+  assert.deepEqual(texts(await call("PATCH", `/bots/${b.id}/notes/${ids[0]}`, { text: "un, corrigé" })), ["un, corrigé", "trois", "deux"]);
+  assert.ok(rowStore.list(b.id, b.generation).some((r) => r.body.kind === "message" && r.body.text === "un, corrigé"));
+  assert.ok(!rowStore.list(b.id, b.generation).some((r) => r.body.kind === "message" && r.body.text === "un"));
+  const blocks = await drainSteering(b);
+  assert.deepEqual(blocks.slice(1).map((x) => (x as { text: string }).text), ["un, corrigé", "trois", "deux"]);
+  // Read: nothing left to edit or move.
+  assert.equal((await call("PATCH", `/bots/${b.id}/notes/${ids[0]}`, { text: "trop tard" })).status, 404);
+  assert.equal((await call("PATCH", `/bots/${b.id}/notes/${ids[1]}`, { move: 1 })).status, 409);
+});
+
 test("L58: a note typed during the work is introduced as an addition, listed, and can be taken back", async () => {
   const b = bots.byId((await fresh("Occupé")).id)!;
   steer(b, b.id, 0, "et la météo ?", [], async () => [{ type: "text", text: "et la météo ?" }]);
@@ -190,7 +212,7 @@ test("L54: « rien de neuf » posts nothing; « dans la discussion » keeps the 
   assert.equal(saysNothingNew("L'ordinateur « sklubs » vient de passer en ligne : je peux prendre la main."), false, "a change is posted");
   const b = await fresh("Veilleur");
   const r = routines.create(b.id, { name: "Veille", prompt: "RIEN à faire", trigger: "cron", schedule: "0 8 * * *", timezone: "UTC" });
-  fireRoutine(routines.byId(r.id)!, undefined, { byHand: true });
+  fireRoutine(routines.byId(r.id)!); // on its schedule: a run started by hand is never silent (OBT-138, below)
   await until(() => runs.list(r.id).find((x) => x.status !== "running"), "run ended");
   const mainChat = allRows(b.id).filter((x) => !x.thread);
   assert.equal(mainChat.filter((x) => x.body.kind === "message").length, 0, "no message in the chat");
@@ -358,4 +380,53 @@ test("OBT-144: a routine set to skip a missed run is not made up at restart, and
   catchUp();
   assert.equal(runs.list(r.id).length, before + 1, "the same missed time is noted once");
   q.run("UPDATE routines SET enabled = 0 WHERE id = ?", r.id);
+});
+
+test("OBT-143: a run pauses its own routine; the routine's line says which run did it; outside a run the tool refuses", async () => {
+  const b = await fresh("Pauseur");
+  const r = routines.create(b.id, { name: "Veille salon", prompt: `call routine_pause {"reason":"le salon est terminé"}`, trigger: "cron", schedule: "0 8 * * *", timezone: "UTC" });
+  fireRoutine(routines.byId(r.id)!, undefined, { byHand: true });
+  const run = await until(() => runs.list(r.id).find((x) => x.status !== "running"), "run ended");
+  assert.notEqual(run.status, "error", "pausing is not a failure");
+  const after = routines.byId(r.id)!;
+  assert.equal(after.enabled, false);
+  assert.match(String(after.pausedReason), /^En pause depuis sa propre exécution du \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC : le salon est terminé$/);
+  // Turned back on by the user: the reason goes away.
+  routines.update(r.id, { enabled: true });
+  assert.equal(routines.byId(r.id)!.pausedReason, null);
+  // From a conversation, the tool pauses nothing.
+  const { routineFrameTools } = await import("../src/agent/routineframe.js");
+  const tool = routineFrameTools.find((x) => x.spec.name === "routine_pause")!;
+  const out = await tool.run({ reason: "pour voir" }, { bot: b, user: { id: b.userId, locale: "fr" }, origin: "user" } as never);
+  assert.equal(out.isError, true);
+  assert.equal(routines.byId(r.id)!.enabled, true);
+});
+
+test("OBT-138: a run started by hand with nothing new is never silent — its line stays a message and counts as unread", async () => {
+  const b = await fresh("Essayeur");
+  const r = routines.create(b.id, { name: "Essai", prompt: "RIEN à faire", trigger: "cron", schedule: "0 8 * * *", timezone: "UTC" });
+  fireRoutine(routines.byId(r.id)!, undefined, { byHand: true });
+  await until(() => runs.list(r.id).find((x) => x.status !== "running"), "run ended");
+  const mainChat = allRows(b.id).filter((x) => !x.thread);
+  const line = mainChat.find((x) => x.body.kind === "message" && /Routine « Essai » : essai terminé, rien de neuf à signaler/.test(x.body.text));
+  assert.ok(line, "the test run says it ended");
+  assert.ok(!mainChat.some((x) => x.body.kind === "event" && /rien de neuf\./.test(x.body.text)), "not turned into a quiet line");
+});
+
+test("OBT-030: a note waiting in the main chat moves to a thread of its own; one in a thread or already read cannot", async () => {
+  const b = bots.byId((await fresh("Fil")).id)!;
+  const made = (w: string) => [{ type: "text" as const, text: w }];
+  rowStore.append(b, { kind: "message", role: "user", text: "cherche le tarif" } as never);
+  for (const w of ["cherche le tarif", "deux"]) steer(b, b.id, 0, w, [], async (words = w) => made(words));
+  steer(b, laneKey(b.id, 7), 7, "dans un fil", [], async (words = "dans un fil") => made(words));
+  const notes = (await call("GET", `/bots/${b.id}/notes`)).json.notes as { id: number; text: string; thread: number }[];
+  const first = notes.find((n) => n.text === "cherche le tarif")!, threaded = notes.find((n) => n.thread === 7)!;
+  assert.equal((await call("POST", `/bots/${b.id}/notes/${threaded.id}/thread`)).status, 409);
+  const r = await call("POST", `/bots/${b.id}/notes/${first.id}/thread`);
+  assert.equal(r.status, 200);
+  assert.ok(Number(r.json.thread) > 0, "a thread of its own");
+  assert.deepEqual(r.json.notes.map((n: { text: string }) => n.text).sort(), ["dans un fil", "deux"]);
+  assert.equal((await call("POST", `/bots/${b.id}/notes/${first.id}/thread`)).status, 404, "only once");
+  assert.equal((await call("POST", `/bots/${b.id}/notes/999999/thread`)).status, 404);
+  await drainSteering(b);
 });

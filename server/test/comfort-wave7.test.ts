@@ -398,3 +398,123 @@ test("OBT-052: « Tout effacer » removes every conversation and share link, the
   // Someone else's bot: not theirs to erase.
   assert.notEqual((await call("POST", `/bots/${b.id}/erase-history`, { confirm: "Ardoise" }, other)).status, 200);
 });
+
+test("OBT-076: a thread is renamed, archived (writing in it reopens it) and deleted with a short undo; the main chat is never one", async () => {
+  const { deleteThread, undeleteThread, purgeDeletedThreads, listThreads, THREAD_UNDO_MS } = await import("../src/threadmeta.js");
+  const b = await fresh("Filou");
+  const bot = () => bots.byId(b.id)!;
+  const parent = rows.append(bot(), { kind: "message", role: "assistant", text: "Voici le plan du site" } as never);
+  rows.append(bot(), { kind: "message", role: "user", text: "détaille le point 2" } as never, parent.seq);
+  rows.append(bot(), { kind: "message", role: "assistant", text: "Point 2 : …" } as never, parent.seq);
+  const list = async (q = "") => (await call("GET", `/bots/${b.id}/threads${q}`)).json.threads as { thread: number; title: string; about: string; replies: number }[];
+  assert.deepEqual((await list()).map((t) => [t.thread, t.title, t.about, t.replies]), [[parent.seq, "", "Voici le plan du site", 2]]);
+  // Rename.
+  assert.equal((await call("PATCH", `/bots/${b.id}/threads/${parent.seq}`, { title: "  Plan   du site  " })).status, 200);
+  assert.equal((await list())[0].title, "Plan du site");
+  // Not a thread: the main chat, a reply, a message without replies.
+  assert.equal((await call("PATCH", `/bots/${b.id}/threads/0`, { title: "x" })).status, 404);
+  assert.equal((await call("DELETE", `/bots/${b.id}/threads/0`)).status, 404);
+  // Archive hides it; « Archivés » shows it; writing in it reopens it.
+  assert.equal((await call("PATCH", `/bots/${b.id}/threads/${parent.seq}`, { archived: true })).status, 200);
+  assert.equal((await list()).length, 0);
+  assert.equal((await list("?archived=1")).length, 1);
+  assert.equal((await call("POST", `/bots/${b.id}/messages`, { text: "encore une question", thread: parent.seq })).status, 200);
+  assert.equal((await list()).length, 1, "reopened by writing in it");
+  // Delete: gone from the list at once, back with « Annuler ».
+  const del = await call("DELETE", `/bots/${b.id}/threads/${parent.seq}`);
+  assert.equal(del.status, 200); assert.ok(del.json.undoUntil > Date.now());
+  assert.equal((await list()).length, 0);
+  assert.equal((await call("POST", `/bots/${b.id}/threads/${parent.seq}/undelete`)).status, 200);
+  assert.equal((await list()).length, 1);
+  assert.equal((await call("POST", `/bots/${b.id}/threads/${parent.seq}/undelete`)).status, 409, "nothing to undo");
+  // A thread whose turn runs is not deleted.
+  assert.throws(() => deleteThread(bot(), parent.seq, true), /working in this thread/);
+  // Deleted for good once the undo time is over: the replies go, the message stays.
+  const at = Date.now() - THREAD_UNDO_MS - 1;
+  deleteThread(bot(), parent.seq, false, at);
+  assert.equal(purgeDeletedThreads(), 1);
+  assert.equal(q.get<{ n: number }>("SELECT COUNT(*) AS n FROM rows WHERE bot_id = ? AND thread = ?", b.id, parent.seq)!.n, 0);
+  const kept = rows.get(b.id, bot().generation, parent.seq)!;
+  assert.equal(kept.body.kind === "message" && kept.body.text, "Voici le plan du site");
+  assert.equal(kept.body.kind === "message" && kept.body.replies?.count, 0);
+  assert.equal(undeleteThread(bot(), parent.seq), false);
+  assert.equal(listThreads(bot()).length, 0);
+});
+
+test("OBT-088: the global search also finds routines and files of the caller's own bots, never someone else's", async () => {
+  const { writeFileSync, mkdirSync } = await import("node:fs");
+  const { workspaceOf } = await import("../src/computer.js");
+  const b = await fresh("Chercheuse");
+  routines.create(b.id, { name: "Relance facture Zébulon", prompt: "Relance le client", trigger: "cron", schedule: "0 9 * * 1", timezone: "Europe/Paris" });
+  mkdirSync(path.join(workspaceOf(b.id), "devis"), { recursive: true });
+  writeFileSync(path.join(workspaceOf(b.id), "devis", "zebulon-2026.pdf"), "x");
+  const r = await call("GET", "/search?q=zébulon");
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.json.routines.map((x: { name: string; botName: string }) => [x.name, x.botName]), [["Relance facture Zébulon", "Chercheuse"]]);
+  assert.deepEqual(r.json.files.map((x: { path: string; dir: boolean }) => [x.path, x.dir]), [["devis/zebulon-2026.pdf", false]]);
+  assert.ok(Array.isArray(r.json.hits));
+  // One letter: nothing is searched. Another account: nothing of this bot.
+  const short = await call("GET", "/search?q=z");
+  assert.deepEqual([short.json.routines, short.json.files], [[], []]);
+  const theirs = await call("GET", "/search?q=zebulon", undefined, other);
+  assert.deepEqual([theirs.json.routines, theirs.json.files], [[], []]);
+});
+
+test("OBT-056: the share of the prompt served again from the cache — account, per model, per bot, own lines only", async () => {
+  const { cacheReuse } = await import("../src/usagecache.js");
+  const b = await fresh("Cacheuse");
+  const t = Date.now();
+  const add = (uid: string, botId: string, model: string, input: number, cached: number, at = t) =>
+    q.run("INSERT INTO usage (user_id, bot_id, at, model, input_tokens, output_tokens, cached_tokens, cost_usd) VALUES (?, ?, ?, ?, ?, 10, ?, 0)", uid, botId, at, model, input, cached);
+  const before = cacheReuse(userId, t);
+  add(userId, b.id, "cache-model-a", 1000, 750);
+  add(userId, b.id, "cache-model-a", 1000, 250);
+  add(userId, b.id, "cache-model-b", 500, 9999); // a provider reporting more cached than sent: capped at the input
+  add(userId, b.id, "cache-model-c", 0, 0); // no input (an image): left out
+  add(userId, b.id, "cache-model-old", 4000, 4000, t - 40 * 86400_000); // older than the window
+  const r = cacheReuse(userId, t);
+  assert.equal(r.days, 30);
+  assert.equal(r.total.inputTokens - before.total.inputTokens, 2500);
+  assert.equal(r.total.cachedTokens - before.total.cachedTokens, 1500);
+  const a = r.byModel.find((m) => m.model === "cache-model-a")!;
+  assert.deepEqual([a.inputTokens, a.cachedTokens, a.rate], [2000, 1000, 0.5]);
+  assert.equal(r.byModel.find((m) => m.model === "cache-model-b")!.rate, 1);
+  assert.ok(!r.byModel.some((m) => m.model === "cache-model-c" || m.model === "cache-model-old"));
+  const mine = r.byBot.find((x) => x.botId === b.id)!;
+  assert.deepEqual([mine.name, mine.inputTokens, mine.cachedTokens, mine.rate], ["Cacheuse", 2500, 1500, 0.6]);
+  const viaApi = await call("GET", "/usage/cache");
+  assert.equal(viaApi.status, 200);
+  assert.ok(viaApi.json.byBot.some((x: { botId: string }) => x.botId === b.id));
+  const theirs = await call("GET", "/usage/cache", undefined, other);
+  assert.ok(!theirs.json.byBot.some((x: { botId: string }) => x.botId === b.id));
+  assert.ok(!theirs.json.byModel.some((m: { model: string }) => m.model.startsWith("cache-model-")));
+});
+
+test("OBT-085: threads are found by their name or by what was said in them, archived ones too, never a deleted one or someone else's", async () => {
+  const b = await fresh("Chercheur de fils");
+  const bot = () => bots.byId(b.id)!;
+  const mk = (about: string, replies: string[]) => {
+    const p = rows.append(bot(), { kind: "message", role: "assistant", text: about } as never);
+    for (const r of replies) rows.append(bot(), { kind: "message", role: "user", text: r } as never, p.seq);
+    return p.seq;
+  };
+  const devis = mk("Voici le devis des étiquettes", ["le client Zébulon veut 5 000 pièces", "ok pour la livraison en janvier"]);
+  const site = mk("Plan du site", ["ajoute une page contact"]);
+  const vieux = mk("Ancien sujet", ["parlons du zébulon d'avant"]);
+  const parti = mk("Fil à supprimer", ["zébulon encore"]);
+  await call("PATCH", `/bots/${b.id}/threads/${site}`, { title: "Refonte Zebulon" });
+  await call("PATCH", `/bots/${b.id}/threads/${vieux}`, { archived: true });
+  await call("DELETE", `/bots/${b.id}/threads/${parti}`);
+  const find = async (q: string, who?: unknown) => ((await call("GET", `/bots/${b.id}/threads?q=${encodeURIComponent(q)}`, undefined, who as never)).json?.threads ?? []) as { thread: number; where: string; snippet: string; archived: boolean }[];
+  const hits = await find("zebulon");
+  // The name first, then the newest matching message; accents ignored; the deleted thread is not there.
+  assert.deepEqual(hits.map((h) => [h.thread, h.where, h.archived]), [[site, "title", false], [vieux, "message", true], [devis, "message", false]]);
+  assert.match(hits[2].snippet, /Zébulon veut 5 000 pièces/);
+  // The message the thread hangs on.
+  assert.deepEqual((await find("DEVIS étiquettes")).map((h) => [h.thread, h.where]), [[devis, "about"]]);
+  // Every word must be in the same place.
+  assert.equal((await find("zébulon janvier")).length, 0);
+  assert.equal((await find("z")).length, 0, "one letter searches nothing");
+  assert.equal((await find("rien de tel")).length, 0);
+  assert.equal((await call("GET", `/bots/${b.id}/threads?q=zebulon`, undefined, other)).status, 404);
+});
