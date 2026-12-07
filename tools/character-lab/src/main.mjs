@@ -118,7 +118,7 @@ function start(){
  const eyeGeo=new THREE.SphereGeometry(1,compact?20:32,compact?16:24);eyes=[-1,1].map(side=>{const eye=new THREE.Mesh(eyeGeo,eyeMat);group.add(eye);return {eye,side};});
  let down=null;
  renderer.domElement.addEventListener('pointermove',e=>{const b=renderer.domElement.getBoundingClientRect();engine.setGaze((e.clientX-b.left)/b.width*2-1,-((e.clientY-b.top)/b.height*2-1));});
- renderer.domElement.addEventListener('pointerleave',()=>{engine.setGaze(0,0);down=null;});
+ renderer.domElement.addEventListener('pointerleave',()=>{engine.clearGaze();down=null;});
  renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];});
  renderer.domElement.addEventListener('pointerup',e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<8)engine.impulse();down=null;});
  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;cancelAnimationFrame(frameId);report('Contexte WebGL perdu. Actualiser le laboratoire pour relancer.');});
