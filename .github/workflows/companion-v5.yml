@@ -1,0 +1,44 @@
+name: Live Companion V5
+on:
+  pull_request:
+    paths:
+      - 'web/src/components/companion3d/**'
+      - 'web/src/components/ChatView.tsx'
+      - 'web/src/lib/voiceLevel.ts'
+      - 'web/scripts/companion-live.test.mjs'
+      - 'tools/character-lab/**'
+      - 'web/package.json'
+      - 'package-lock.json'
+      - '.github/workflows/companion-v5.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: companion-v5-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck -w web
+      - run: npm run build -w web
+      - run: npm run check:bundle -w web
+      - run: node --test web/scripts/companion-live.test.mjs
+      - run: npm --prefix tools/character-lab ci --workspaces=false
+      - working-directory: tools/character-lab
+        run: npx playwright install --with-deps chromium
+      - working-directory: tools/character-lab
+        run: npx playwright test -c playwright.live.config.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-companion-evidence
+          path: tools/character-lab/test-results-live
+          if-no-files-found: warn
