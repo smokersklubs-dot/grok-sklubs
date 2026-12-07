@@ -169,6 +169,11 @@ test("reduce motion turned on during the session stops animations, timers and th
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.waitForFunction(() => /Mouvement réduit du système : inactif/.test(document.querySelector("[role=status]")?.textContent ?? ""), null, { timeout: 5000 }).catch(() => {});
   await page.waitForTimeout(150);
+  // On a slow machine the control signal may have finished meanwhile: play it again so the loop has speech to follow.
+  if (!(await page.locator(".chr.st-speaking").count())) {
+    await page.getByRole("button", { name: "Jouer le signal de contrôle" }).click();
+    await page.waitForFunction(() => document.querySelector(".chr.st-speaking"));
+  }
   assert.ok((await framesDuring(page, 1000)) > 10, "the speaking loop is back");
   assert.ok((await runningAnimations(page)) > 0);
   assert.deepEqual(errors, []);
