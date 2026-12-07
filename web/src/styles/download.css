@@ -220,3 +220,4 @@
   .dlp-chips a:hover, .dlp-t-btn:hover { transform: none; }
   .dlp-ways > summary svg { transition: none; }
 }
+@media (pointer: coarse) { .dlp-cmd-btn, .dlp-t-btn { min-height: 44px; } }
