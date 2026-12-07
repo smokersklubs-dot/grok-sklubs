@@ -50,7 +50,7 @@ const { api } = await import("../src/routes.js");
 const { users } = await import("../src/store.js");
 const { createSession, hashPassword, SESSION_COOKIE } = await import("../src/auth.js");
 const { sttFor, ttsFor, voiceSettings, sttCost } = await import("../src/voice/providers.js");
-const { elevenTtsBody } = await import("../src/voice/elevenlabs.js");
+const { elevenTtsBody, clearElevenVoiceCache } = await import("../src/voice/elevenlabs.js");
 const { wavDurationMs } = await import("../src/voice/vad.js");
 
 const u = users.create("ana@example.com", "Ana", hashPassword("password123"), "fr");
@@ -109,4 +109,19 @@ test("a chosen voice is used; a refused key reads as such", async () => {
   assert.match(seen[0].url, /^\/v1\/text-to-speech\/AbCdEfGhIj1234567890\/stream/);
   await call("PUT", "/voice", { elevenKey: "wrong-key" });
   await assert.rejects(ttsFor(u.id)!("x"), /ElevenLabs text-to-speech: the API key was refused/);
+});
+
+test("a failure reaches the person as a short reason in their language; the details stay in the server's log", async () => {
+  await call("PUT", "/voice", { elevenKey: "wrong-key" });
+  await assert.rejects(ttsFor(u.id)!("x"), (e: { hint?: string }) => e.hint === "ElevenLabs refused the API key. Check it in Settings → Voice.");
+  clearElevenVoiceCache();
+  const fr = await call("GET", "/voice/elevenlabs/voices");
+  assert.equal(fr.status, 502);
+  assert.equal(fr.json.error, "ElevenLabs a refusé la clé API. Vérifie-la dans Réglages → Voix.");
+  assert.doesNotMatch(fr.text, /Invalid API key|401/);
+  for (const [locale, text] of [["de", "ElevenLabs hat den API-Schlüssel abgelehnt."], ["zh", "ElevenLabs 拒绝了这个 API 密钥。"], ["en", "ElevenLabs refused the API key."]]) {
+    users.setPrefs(u.id, { locale: locale as never });
+    assert.ok((await call("GET", "/voice/elevenlabs/voices")).json.error.startsWith(text), locale);
+  }
+  users.setPrefs(u.id, { locale: "fr" });
 });
