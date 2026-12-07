@@ -1,13 +1,18 @@
-# I03 — Real Intelligence Qualification : rapprochement et première tentative
+# I03 — Real Intelligence Qualification : bilan technique et tentative réelle
 
 ## Résultat établi
 
 La PR nº 54 a été réconciliée avec `main` au commit **a3fd0f1cba69411f7534fbce0a786b098eea038d**. GitHub a confirmé `mergeable: true` après la mise à jour. La PR reste en brouillon, sans fusion dans `main` ni déploiement.
 
-La première tentative I03 d’exécution réelle a été lancée depuis cette version propre, avec `codex:gpt-6.2-sol`. **Elle a échoué avant toute réponse du modèle et avant toute action d’outil observée**, avec le diagnostic natif `permission_denied`. Ce résultat qualifie un blocage d’accès au moteur ; il ne mesure pas le niveau d’intelligence du modèle.
+La tête de travail est désormais **74dee6c7c460bcf14c7d8b6e4f5402ca4b0c85c9**. Ce commit ultérieur ne modifie que la fixture du test FreeLLMAPI ; le code applicatif est identique à `a3fd0f1`. Les preuves et résultats ci-dessous sont rattachés à leur version effective.
+
+Les trois campagnes finales de CI sur `74dee6c` ont réussi : CI de la PR, CI push et recette Android de la PR. Ces validations automatisées établissent les résultats techniques décrits ci-dessous ; **la première mission réussie par un modèle réellement connecté reste à obtenir**.
+
+Une nouvelle tentative d’exécution réelle a été lancée pendant cette intervention, depuis la version propre `a3fd0f1`, avec `codex:gpt-6.2-sol`. **Elle a échoué avant toute réponse du modèle et avant toute action d’outil observée**, avec le diagnostic natif `permission_denied`. Ce résultat qualifie un blocage d’accès au moteur ; il ne mesure pas le niveau d’intelligence du modèle.
 
 - [PR nº 54](https://github.com/smokersklubs-dot/grok-sklubs/pull/54)
-- [Commit du code qualifié](https://github.com/smokersklubs-dot/grok-sklubs/commit/a3fd0f1cba69411f7534fbce0a786b098eea038d)
+- [Commit du rapprochement et de la tentative réelle](https://github.com/smokersklubs-dot/grok-sklubs/commit/a3fd0f1cba69411f7534fbce0a786b098eea038d)
+- [Correctif ultérieur de la fixture FreeLLMAPI](https://github.com/smokersklubs-dot/grok-sklubs/commit/74dee6c7c460bcf14c7d8b6e4f5402ca4b0c85c9)
 - [Rapport natif conservé sans modification](runs/2026-12-07/i03/codex-file-first.json)
 - [Guide du premier lancement Claude Code](CLAUDE-FIRST-RUN.md)
 
@@ -50,7 +55,9 @@ Le parcours devis pouvait réussir alors que le travailleur transmettait une mau
 
 Un accord qui modifie la référence ou la quantité proposées est maintenant refusé avec `review_inconsistent`. La régression atteint réellement Chromium, la sauvegarde et le rappel mémoire avant de tester le refus. Les variantes « mauvaise référence » et « mauvaise quantité » sont couvertes. Le parcours complet de 10 tests réussit, sans réduire les contrôles ni les plafonds.
 
-## 3. Validation du code
+## 3. Validation du code et traçabilité des versions
+
+### 3.1. Contrôles locaux du rapprochement `a3fd0f1`
 
 | Contrôle local | Résultat conservé |
 | --- | --- |
@@ -66,11 +73,62 @@ Un accord qui modifie la référence ou la quantité proposées est maintenant r
 
 Les [journaux et leur manifeste](runs/2026-12-07/i03/checks/manifest.json) rattachent les résultats locaux au code testé. Le test Chromium local utilise le binaire officiel Headless Shell installé par Playwright, choisi avec `EVALUATION_CHROMIUM_PATH` : aucun argument de sécurité n’a été modifié. Les réponses des modèles dans ces tests automatisés sont simulées.
 
-La nouvelle [CI de la PR](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47931277573) a réellement démarré. Son [job qualification](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47931277573/job/147020047691) a réussi **29 tests** : 10 de parcours, 1 de tableau de bord et 18 d’interface, sans échec ni test ignoré. Les [preuves de cette qualification](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47931277573/artifacts/16110690158) sont attachées à cette exécution.
+### 3.2. Campagne complète de `a3fd0f1` : un échec de fixture identifié
 
-Au point de contrôle de rédaction, le job mobile a aussi réussi ; les jobs serveur et galerie ainsi que la recette Android poursuivent leur exécution. Le statut actualisé de la CI doit être lu dans la PR. **Les résultats de jobs déjà terminés ne valent pas une réussite anticipée de toute la CI.**
+La [CI de PR nº 54 sur `a3fd0f1`](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47931277573) est terminée **en échec à cause d’un seul test serveur**. Il ne faut pas présenter cette campagne comme entièrement réussie. Les résultats des groupes effectivement exécutés sont conservés dans le [relevé CI de cette version](runs/2026-12-07/i03/checks/i03-ci-a3fd-summary.json).
 
-## 4. Première tentative réelle d’appel au moteur
+| Contrôle CI sur `a3fd0f1` | Résultat observé |
+| --- | --- |
+| Qualification | **29 réussis, 0 échec, 0 ignoré** : 10 parcours, 1 tableau de bord et 18 tests UI |
+| Laboratoire hors ligne | **56 réussis** |
+| Tests web | **309 réussis, 0 échec, 0 annulé, 0 ignoré** |
+| Contrôles de release | **7 réussis** |
+| Premier groupe serveur, hors Studio | **2 335 tests : 2 334 réussis, 1 échec, 0 annulé, 0 ignoré** |
+| Groupe Studio, exécuté séparément | **4 réussis, 0 échec, 0 annulé, 0 ignoré** |
+| Mobile | **26 suites Jest, 136 tests et 15 contrôles Node réussis** |
+| Accessibilité de la galerie | **168 pages contrôlées à 390 px**, aucun problème détecté par ce contrôle |
+| Responsive | **672 configurations réussies**, 168 scénarios × 4 largeurs : 360, 390, 768 et 1 440 px |
+| Android | **4 parcours et 8 contrôles réussis** ; publication de release ignorée |
+
+Le [job serveur](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47931277573/job/147020957692) a exécuté le groupe Studio malgré l’échec du premier groupe. Ses quatre tests ont terminé en environ 88,5 secondes. Les exports contrôlés sont YouTube 1 920 × 1 080 et TikTok 1 080 × 1 920, chacun à 30 images/s pour 7,87 secondes ; l’audio mesuré est de −14,01 LUFS et −1,55 dBTP. Cette campagne conserve les limites et assertions prévues, sans annulation du fichier Studio.
+
+Le [job qualification](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47931277573/job/147020047691), les [preuves de qualification](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47931277573/artifacts/16110690158) et les [captures responsive](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47931277573/artifacts/16109034978) se rapportent à cette version. La [recette Android](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47931277511) utilise le modèle de démonstration et l’application en portrait ; elle ne valide ni un modèle réel ni le mode paysage. Aucun APK n’a été publié en release.
+
+### 3.3. Correctif de test `74dee6c` et campagnes finales réussies
+
+L’échec provenait de `server/test/freellmapi.test.ts` : le faux fournisseur renvoyait `application/json` malgré la demande `stream: true`. Le transport strict refusait correctement cette réponse. La fixture ne vérifiait pas non plus qu’une réponse utile avait réellement été analysée.
+
+Le commit [74dee6c7c460bcf14c7d8b6e4f5402ca4b0c85c9](https://github.com/smokersklubs-dot/grok-sklubs/commit/74dee6c7c460bcf14c7d8b6e4f5402ca4b0c85c9) modifie **uniquement ce fichier de test** : il renvoie un vrai flux SSE simulé et exige `stream: true`, le texte `ok` et les compteurs attendus de la fixture, **3 tokens en entrée et 1 en sortie**. Les contrôles de routage, d’authentification, de redirection et de coût restent présents. Aucun code applicatif, aucun transport de production ni aucun seuil de validation n’a été assoupli.
+
+| Vérification locale du correctif | Résultat conservé |
+| --- | --- |
+| [Reproduction avant correction](runs/2026-12-07/i03/checks/i03-freellmapi-before.log) | **2 tests : 1 réussi, 1 échec** avec refus de la réponse JSON |
+| [Contrôles ciblés après correction](runs/2026-12-07/i03/checks/i03-provider-fixtures-after.log) | **22 réussis, 0 échec, 0 ignoré** |
+
+La [CI de la PR sur `74dee6c`](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935410721), sa [campagne push](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935401667) et la [recette Android de la PR](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935410736) sont toutes terminées avec la conclusion **`success`**. Le [relevé terminal de cette version](runs/2026-12-07/i03/checks/i03-ci-74-summary.json), arrêté le 7 décembre 2026 à 23 h 56 min 23 s, heure de Paris, conserve les sources, résultats et empreintes des artefacts.
+
+| Contrôle CI sur `74dee6c` | Résultat final vérifié |
+| --- | --- |
+| [Qualification](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935410721/job/147034612861) | **29 réussis, 0 échec, 0 ignoré** : 10 parcours, 1 tableau de bord et 18 tests UI |
+| Laboratoire hors ligne | **56 réussis** |
+| Tests web | **309 réussis, 0 échec, 0 annulé, 0 ignoré** |
+| Contrôles de release | **7 réussis** |
+| [Groupe serveur ordinaire](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935410721/job/147035532626), hors Studio | **2 335 réussis sur 2 335, 0 échec, 0 annulé, 0 ignoré** |
+| Groupe Studio, exécuté séparément | **4 réussis, 0 échec, 0 annulé, 0 ignoré** ; deux exports vidéo et leur audio conformes aux assertions |
+| [Mobile](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935410721/job/147035532588) | **26 suites Jest, 136 tests et 15 contrôles Node réussis** |
+| [Accessibilité](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935410721/job/147035532560) | **168 pages contrôlées à 390 px**, aucun problème détecté par ce contrôle |
+| Responsive | **672 configurations réussies**, 168 scénarios × 4 largeurs : 360, 390, 768 et 1 440 px |
+| [Android](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935410736/job/147037715585) | **4 parcours et 8 contrôles réussis** ; modèle de démonstration, application en portrait |
+
+Les quatre parcours Android sont l’ouverture, la connexion, la discussion et le cycle de vie. L’[ancien lancement Android push](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935401634), doublon remplacé par la recette de PR réussie, a été annulé. Le job de publication de release a été ignoré ; aucun APK n’a été publié en release et aucun déploiement n’a été effectué. Les résultats d’accessibilité et de responsive portent sur les pages, largeurs et assertions testées ; ils ne prouvent pas l’absence de tout défaut d’affichage ou de bouton.
+
+Les [preuves de qualification](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935410721/artifacts/16111457383), les [captures responsive](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935410721/artifacts/16114165335), les [captures Android](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935410736/artifacts/16113291838) et l’[APK de test](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935410736/artifacts/16111854840) sont rattachés à `74dee6c`. Leurs empreintes SHA-256 et tailles figurent dans le relevé terminal.
+
+Au dernier contrôle des check-runs, le 7 décembre 2026 à 23 h 57 min 19 s, heure de Paris, les **12 contrôles étaient terminés : 9 réussis, 1 job de release ignoré et 2 contrôles annulés du doublon Android push**. Aucun contrôle n’était en file ni actif. L’ancien endpoint de statut renvoyait `pending` avec `statuses: []` ; cette réponse ne correspondait pas à un job encore en attente. La PR restait en brouillon, non fusionnée, avec `mergeable: true` et `mergeable_state: unstable`.
+
+La tentative native décrite ci-dessous et ses empreintes restent rattachées à **`a3fd0f1`**. Le changement de fixture ultérieur ne transforme pas cette tentative en nouvelle exécution et ne constitue pas une preuve supplémentaire d’inférence.
+
+## 4. Tentative réelle d’appel au moteur
 
 Lancement le **7 décembre 2026 à 23 h 11 min 58 s, heure de Paris**, depuis une copie propre de `a3fd0f1` (`source.dirty: false`). Le CLI Codex est présent et sa commande officielle de statut déclare une connexion ChatGPT. Aucun fichier d’authentification n’a été ouvert ni copié. Le test passe par le transport de production de SKLUBOT et `engineAsk`, avec un compte et des fichiers temporaires dédiés ; il ne teste pas la boucle complète ni l’ordinateur de l’application déployée.
 
@@ -95,9 +153,11 @@ Le rapport signale `transport_error` pour la mission et conserve la cause native
 
 Claude Code n’est pas installé dans cet environnement de travail. L’accès au navigateur local a également répondu qu’il nécessitait la conversation ouverte dans le navigateur d’origine avec l’extension connectée. Cela ne remet pas en cause l’installation Claude indiquée par l’utilisateur sur son propre PC. Aucun accès aux données SKLUBS, aucun changement de permission et aucun repli sur un autre modèle n’ont été tentés.
 
-## 5. Action suivante, déjà préparée pour le PC Claude
+## 5. Réception attendue du rapport Claude sur GitHub
 
-Depuis un terminal normal du PC où `claude` répond déjà, le [guide Claude](CLAUDE-FIRST-RUN.md) crée une copie distincte du projet et lance `file-create` avec les mêmes plafonds. Une session Claude Code peut préparer ce travail, mais il ne faut pas retirer une protection d’imbrication pour lancer le CLI depuis lui-même.
+L’utilisateur a confirmé qu’il déposera le JSON de qualification Claude dans GitHub. Au point de contrôle de cette préparation, **aucun lien ni fichier n’a encore été reçu**. Cette annonce ne confirme ni le lancement de la mission ni sa réussite. La prochaine action est de lire le rapport original déposé, d’en vérifier l’intégrité et le commit source, puis d’examiner les preuves de mission.
+
+Le [guide Claude](CLAUDE-FIRST-RUN.md) reste disponible pour préparer une copie distincte et lancer `file-create` avec les plafonds prévus depuis un terminal normal du PC où `claude` répond déjà. Une session Claude Code peut préparer ce travail, mais il ne faut pas retirer une protection d’imbrication pour lancer le CLI depuis lui-même.
 
 Une réussite exige simultanément la lecture indépendante du contenu `INV-042` dans le fichier, les reçus d’outils autorisés, les contrôles de mission réussis, un terminal natif valide et une sortie processus nulle. Il faut conserver le JSON original même en cas d’échec. Après ce premier succès seulement, le parcours `eval:quote` peut être lancé pour qualifier navigateur, mémoire et vérification par le second agent.
 

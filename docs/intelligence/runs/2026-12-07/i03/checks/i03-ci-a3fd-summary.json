@@ -1,0 +1,102 @@
+{
+  "head": "a3fd0f1cba69411f7534fbce0a786b098eea038d",
+  "pull_request_run": 47931277573,
+  "push_run": 47931273869,
+  "android_run": 47931277511,
+  "qualification": {
+    "job": 147020047691,
+    "pass": 29,
+    "fail": 0,
+    "skipped": 0,
+    "breakdown": {
+      "journey": 10,
+      "dashboard": 1,
+      "ui": 18
+    },
+    "artifact": 16110690158,
+    "digest": "sha256:adb1b7c11eb736b2c0be6bd5a4a5e26b01d7991cdb927dd7cc4bb0bce95dae4f"
+  },
+  "server": {
+    "job": 147020957692,
+    "conclusion": "failure",
+    "offline_intelligence_tests": 56,
+    "web": {
+      "pass": 309,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    "release_tests": 7,
+    "ordinary": {
+      "pass": 2334,
+      "fail": 1,
+      "total": 2335,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    "studio": {
+      "pass": 4,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 88509.961335,
+      "youtube": "1920x1080, 30 fps, 7.87 s, 9.95 MB",
+      "tiktok": "1080x1920, 30 fps, 7.87 s, 9.81 MB",
+      "audio": "-14.01 LUFS, -1.55 dBTP"
+    },
+    "failure": {
+      "file": "server/test/freellmapi.test.ts",
+      "line": 68,
+      "error": "Kilo: expected a streaming response, but the provider returned JSON or HTML.",
+      "cause": "The mocked provider returned JSON despite stream:true. Fixed by faithful SSE fixture and stronger content/usage assertions; no production transport change."
+    }
+  },
+  "mobile": {
+    "job": 147020957758,
+    "jest_suites": 26,
+    "jest_tests": 136,
+    "node_tests": 15,
+    "all_pass": true
+  },
+  "web_browser": {
+    "job": 147020957635,
+    "conclusion": "success",
+    "a11y_pages": 168,
+    "a11y_width": 390,
+    "responsive_pages": 168,
+    "widths": [
+      360,
+      390,
+      768,
+      1440
+    ],
+    "responsive_configurations": 672,
+    "artifact": 16109034978,
+    "digest": "sha256:35f56f49b9b7a69980314af56e9520576a08c2e965f44351144bf93043d6d529"
+  },
+  "android": {
+    "job": 147020050695,
+    "conclusion": "success",
+    "flows": 4,
+    "checks": 8,
+    "release": "skipped",
+    "model": "demo",
+    "captures": 16111755335,
+    "captures_digest": "sha256:afa9b23d8f49f012332998045e0e83fe7f4ebe7f3d27b3883f46053bcddebe41",
+    "apk": 16111716144,
+    "apk_digest": "sha256:ab482f1eaf9e8c4ba42053f9cfc6344cf6d8b597e658ac9071e8a0dc764daece"
+  },
+  "followup": {
+    "head": "74dee6c7c460bcf14c7d8b6e4f5402ca4b0c85c9",
+    "change": "server/test/freellmapi.test.ts only",
+    "targeted_tests": {
+      "pass": 22,
+      "fail": 0,
+      "skipped": 0
+    },
+    "pull_request_run": 47935410721,
+    "push_run": 47935401667,
+    "android_pull_request_run": 47935410736,
+    "android_push_run": 47935401634
+  }
+}

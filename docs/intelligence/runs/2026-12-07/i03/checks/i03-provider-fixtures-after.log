@@ -1,0 +1,30 @@
+✔ an answer without token telemetry remains usable but its usage and price are unknown (10.084235ms)
+✔ partial or invalid token reports never become a known zero charge (4.555ms)
+✔ complete token telemetry, including reported zeros and both cache formats, keeps the old object shape (1.863243ms)
+✔ a complete report resolves earlier partial usage and later cost-only events preserve it (0.667842ms)
+✔ JSON and HTML replies to a streaming request are refused without reading private response data (2.455994ms)
+✔ an empty or unrecognized SSE response cannot become a completed answer (2.198111ms)
+✔ valid SSE keeps its answer and telemetry with or without a content type, including a Quick Tunnel hostname (1.048656ms)
+✔ unknown telemetry prevents zero-price shortcuts from claiming a known amount (0.187692ms)
+✔ usage recording marks missing telemetry unknown while explicit provider costs still win (8.055262ms)
+✔ FreeLLMAPI is selectable without a key and personal credentials stay with the authenticated account (19.769262ms)
+✔ free models call each service's own API directly: Kilo without a key, OpenRouter with the account's key (7.44586ms)
+✔ generic, xAI and local transports send the requested max_tokens cap (10.067775ms)
+✔ native OpenAI sends max_completion_tokens regardless of provider label (0.909835ms)
+✔ token field selection tolerates an empty base URL without changing transport validation (0.966442ms)
+✔ an explicit token field supports compatible endpoints using the newer parameter (0.769633ms)
+✔ request cap wins over extraBody and removes the conflicting alias (1.982577ms)
+✔ invalid output limits fail before any request is sent (1.692624ms)
+✔ requests without maxTokens keep the existing optional body behavior (1.4349ms)
+✔ truncated or filtered tool calls retain the provider stop reason (3.468153ms)
+✔ xAI effort per model: the levels xAI documents, nothing for Sklubot's default medium (1.961126ms)
+✔ a call to xAI carries reasoning_effort and the x-grok-conv-id header (7.334811ms)
+✔ another OpenAI-compatible service gets neither (0.698279ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 22
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1276.329649

@@ -1,0 +1,268 @@
+{
+  "head": "74dee6c7c460bcf14c7d8b6e4f5402ca4b0c85c9",
+  "observed_at_utc": "2026-12-07 22:56:23 UTC",
+  "status": "completed",
+  "pull_request_run": 47935410721,
+  "push_run": 47935401667,
+  "android_run": 47935410736,
+  "sources": {
+    "pull_request_run": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935410721",
+    "push_run": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935401667",
+    "android_run": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935410736"
+  },
+  "qualification": {
+    "job": 147034612861,
+    "status": "completed",
+    "conclusion": "success",
+    "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935410721/job/147034612861",
+    "current_step": null,
+    "pass": 29,
+    "fail": 0,
+    "skipped": 0,
+    "counts_verified_from_completed_logs": true,
+    "breakdown": {
+      "journey": 10,
+      "dashboard": 1,
+      "ui": 18
+    },
+    "artifact": 16111457383,
+    "digest": "sha256:28ee8b327fcc5977285989cdacea01868959829c1c107880d27a2e00814cc4ed",
+    "artifact_source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935410721/artifacts/16111457383",
+    "artifact_bytes": 1815794
+  },
+  "server": {
+    "job": 147035532626,
+    "status": "completed",
+    "conclusion": "success",
+    "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935410721/job/147035532626",
+    "current_step": null,
+    "web": {
+      "status": "completed",
+      "conclusion": "success",
+      "pass": 309,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 159888.74419
+    },
+    "ordinary": {
+      "status": "completed",
+      "conclusion": "success",
+      "pass": 2335,
+      "total": 2335,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 405932.662135
+    },
+    "studio": {
+      "status": "completed",
+      "conclusion": "success",
+      "pass": 4,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 89077.90869,
+      "youtube": "1920x1080, 30 fps, 7.87 s, 9.96 MB",
+      "tiktok": "1080x1920, 30 fps, 7.87 s, 9.80 MB",
+      "audio": "-14.01 LUFS, -1.55 dBTP"
+    },
+    "inventory": {
+      "ordinary_files": 323,
+      "studio_files": 1
+    },
+    "counts_verified_from_completed_logs": true,
+    "offline_intelligence_tests": 56,
+    "release_tests": 7,
+    "total": {
+      "pass": 2339,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    "fixed_test": "free models call each service's own API directly: Kilo without a key, OpenRouter with the account's key"
+  },
+  "mobile": {
+    "job": 147035532588,
+    "status": "completed",
+    "conclusion": "success",
+    "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935410721/job/147035532588",
+    "current_step": null,
+    "jest_suites": 26,
+    "jest_tests": 136,
+    "node_tests": 15,
+    "all_pass": true,
+    "counts_verified_from_completed_logs": true
+  },
+  "web_browser": {
+    "job": 147035532560,
+    "status": "completed",
+    "conclusion": "success",
+    "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935410721/job/147035532560",
+    "current_step": null,
+    "a11y_status": "success",
+    "responsive_status": "success",
+    "verified_counts": true,
+    "artifact": 16114165335,
+    "digest": "sha256:c75cd163f37979a9edd8126869eb82fcf433f07e3a13f7d4ff35084a69bbc6fa",
+    "counts_verified_from_completed_logs": true,
+    "a11y_pages": 168,
+    "a11y_width": 390,
+    "responsive_pages": 168,
+    "widths": [
+      360,
+      390,
+      768,
+      1440
+    ],
+    "responsive_configurations": 672,
+    "artifact_source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935410721/artifacts/16114165335",
+    "artifact_bytes": 1625647
+  },
+  "android": {
+    "job": 147037715585,
+    "status": "completed",
+    "conclusion": "success",
+    "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935410736/job/147037715585",
+    "current_step": null,
+    "flows": 4,
+    "checks": 8,
+    "model": "demo",
+    "release": "skipped",
+    "artifacts": [
+      {
+        "id": 16113291838,
+        "name": "android-test-captures",
+        "size_in_bytes": 5987320,
+        "digest": "sha256:d39c7336d250ed5ae1f487a106a54bef98290935e12389ad900232eb79ca2e42",
+        "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935410736/artifacts/16113291838",
+        "head_sha": "74dee6c7c460bcf14c7d8b6e4f5402ca4b0c85c9"
+      },
+      {
+        "id": 16111854840,
+        "name": "android-test-apk",
+        "size_in_bytes": 34963980,
+        "digest": "sha256:28ea0e3756442dec7f0b35b2b2232e0ffa33495478ee2a80899dfbb5f8e66566",
+        "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935410736/artifacts/16111854840",
+        "head_sha": "74dee6c7c460bcf14c7d8b6e4f5402ca4b0c85c9"
+      }
+    ],
+    "counts_verified_from_completed_logs": true,
+    "min_sdk": 24,
+    "abis": [
+      "arm64-v8a",
+      "armeabi-v7a",
+      "x86_64"
+    ],
+    "apk_v2_signature": true,
+    "build_seconds": 548,
+    "no_crash_or_anr_detected_in_test": true,
+    "captures": 16113291838,
+    "captures_digest": "sha256:d39c7336d250ed5ae1f487a106a54bef98290935e12389ad900232eb79ca2e42",
+    "apk": 16111854840,
+    "apk_digest": "sha256:28ea0e3756442dec7f0b35b2b2232e0ffa33495478ee2a80899dfbb5f8e66566"
+  },
+  "push_jobs": [
+    {
+      "job": 147034771577,
+      "name": "qualification",
+      "status": "completed",
+      "conclusion": "success",
+      "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935401667/job/147034771577"
+    },
+    {
+      "job": 147035687194,
+      "name": "web-browser",
+      "status": "completed",
+      "conclusion": "success",
+      "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935401667/job/147035687194"
+    },
+    {
+      "job": 147035687203,
+      "name": "mobile",
+      "status": "completed",
+      "conclusion": "success",
+      "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935401667/job/147035687203"
+    },
+    {
+      "job": 147035687274,
+      "name": "server",
+      "status": "completed",
+      "conclusion": "success",
+      "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935401667/job/147035687274"
+    }
+  ],
+  "local_targeted": {
+    "pass": 22,
+    "fail": 0,
+    "skipped": 0,
+    "files": [
+      "server/test/freellmapi.test.ts",
+      "server/test/evaluation-usage.test.ts",
+      "server/test/llm-output-limit.test.ts",
+      "server/test/xai-effort-cache.test.ts"
+    ],
+    "log": "/workspace/scratch/808e1dc3f96a/i03-provider-fixtures-after.log"
+  },
+  "notes": [
+    "All selected CI (pull_request and push) and Android pull_request runs completed successfully on this exact head.",
+    "Only server/test/freellmapi.test.ts changed since a3fd0f1; production code is unchanged.",
+    "The duplicate Android push run was cancelled; its pull_request replacement succeeded. The release job was skipped; no release or deployment was performed.",
+    "Tests use synthetic model responses. They are not proof of a successful real-model mission.",
+    "Accessibility checks and tested responsive configurations are scoped regression checks, not a general certification."
+  ],
+  "conclusion": "success",
+  "terminal_runs": [
+    {
+      "id": 47935401667,
+      "name": "ci",
+      "status": "completed",
+      "conclusion": "success",
+      "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935401667"
+    },
+    {
+      "id": 47935410721,
+      "name": "ci",
+      "status": "completed",
+      "conclusion": "success",
+      "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935410721"
+    },
+    {
+      "id": 47935410736,
+      "name": "android",
+      "status": "completed",
+      "conclusion": "success",
+      "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935410736"
+    }
+  ],
+  "superseded_runs": [
+    {
+      "id": 47935401634,
+      "name": "android",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "replaced_by": 47935410736,
+      "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935401634"
+    }
+  ],
+  "push_verified": {
+    "server": {
+      "job": 147035687274,
+      "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935401667/job/147035687274",
+      "web_pass": 309,
+      "ordinary_pass": 2335,
+      "studio_pass": 4,
+      "total_server_pass": 2339,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    "web_browser": {
+      "job": 147035687194,
+      "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47935401667/job/147035687194",
+      "a11y_pages": 168,
+      "a11y_width": 390,
+      "responsive_configurations": 672
+    }
+  }
+}

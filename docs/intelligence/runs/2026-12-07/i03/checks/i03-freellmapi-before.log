@@ -1,0 +1,23 @@
+✔ FreeLLMAPI is selectable without a key and personal credentials stay with the authenticated account (19.568656ms)
+✖ free models call each service's own API directly: Kilo without a key, OpenRouter with the account's key (7.290167ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 1
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1623.914989
+
+✖ failing tests:
+
+test at server/test/freellmapi.test.ts:1:3737
+✖ free models call each service's own API directly: Kilo without a key, OpenRouter with the account's key (7.290167ms)
+  Error [ProviderError]: Kilo: expected a streaming response, but the provider returned JSON or HTML.
+      at OpenAiCompatProvider.runTurn (/workspace/scratch/808e1dc3f96a/grok-sklubs/server/src/llm/openai-compat.ts:225:13)
+      at async Object.runTurn (/workspace/scratch/808e1dc3f96a/grok-sklubs/server/src/freellmapi.ts:81:22)
+      at async TestContext.<anonymous> (/workspace/scratch/808e1dc3f96a/grok-sklubs/server/test/freellmapi.test.ts:83:18)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    opts: { transient: false }
+  }
