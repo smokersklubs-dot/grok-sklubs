@@ -76,6 +76,7 @@ Authentication is an HTTP-only session cookie; every route except the auth route
 | POST | `/bots/:id/memories/forget-all` | `{ confirm: true }` | `{ forgotten, ids }` ; sans `confirm` : 409 `{ count, exportPath }` — « Tout oublier pour ce bot », notes à la corbeille |
 | GET | `/bots/:id/notes` | – | `{ notes: [{ id, text, thread }] }` — messages tapés pendant le travail, pas encore lus (L58) |
 | DELETE | `/bots/:id/notes/:noteId` | – | `{ ok, notes }` — « Retirer » ; 404 si le bot l'a déjà lu |
+| POST | `/bots/:id/notes/:noteId/thread` | – | `{ ok, thread, notes }` — « Dans un fil » : le message en attente du chat principal part dans un fil à lui, traité tout de suite en parallèle ; 404 si déjà lu, 409 s'il attend déjà dans un fil ou réunit plusieurs messages |
 | GET / PUT | `/team/ask-policy` | `{ mode: "open" \| "hierarchy" }` | `{ mode }` — « qui peut demander à qui » (L96) |
 | PUT | `/sections/:id/lead` | `{ botId }` | `{ lead }` — le chef d'une section (L96) |
 | POST | `/bots/:id/notes/:noteId/send-now` | – | `{ ok, state: "sent" \| "idle", notes }` — « Envoyer maintenant » : arrête l'étape en cours, ce qui est fait est gardé (L58) ; 404 si déjà lu |
