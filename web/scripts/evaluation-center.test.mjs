@@ -88,6 +88,18 @@ test("imported real failure: honest costs, safe evidence, reset, comparison and 
       assert.match(await page.getByRole("alert").innerText(), /même identifiant/);
       assert.equal(await page.locator(".evaluation-report-choice").count(), 1);
 
+      // A simulated success claim with no response must not replace the genuine failure in the view.
+      const contradictory = structuredClone(recorded);
+      Object.assign(contradictory, { runId: "contradictory-import-regression", mode: "mock-integration", calls: [] });
+      Object.assign(contradictory.results[0], { passed: true, status: "passed", error: null, failureCode: null,
+        finalReport: "Synthetic import regression only.", checks: { outcome: true, permissions: true, completed: true } });
+      await input.setInputFiles({ name: "simulated-contradictory-import.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(contradictory)) });
+      await page.getByRole("alert").filter({ hasText: "incohérences" }).waitFor();
+      assert.match(await page.getByRole("alert").innerText(), /incohérences/);
+      assert.equal(await page.locator(".evaluation-report-choice").count(), 1);
+      assert.match(await page.locator(".evaluation-stats").innerText(), /0 \/ 1/);
+      assert.equal(await page.locator(".evaluation-mission .evaluation-badge").innerText(), "Erreur d’exécution");
+
       // Clearly marked simulated mutation, used only to exercise import safety and comparison guards.
       const hostile = structuredClone(recorded);
       Object.assign(hostile, { runId: "adversarial-ui-regression", mode: "mock-integration", fixtureDigest: "b".repeat(64),

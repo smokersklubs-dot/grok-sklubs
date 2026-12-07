@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { comparisonDifferences, EvaluationImportError, MAX_EVALUATION_BYTES, parseEvaluationReport } from "../src/lib/evaluationReport.ts";
 
 // Test data only. The dashboard starts empty and never imports this fixture.
@@ -98,6 +99,103 @@ test("rejects a passing claim with failed checks or contradictory status", () =>
   const raw = fixture(); raw.results[0].checks.permissions = false; rejects(raw, "inconsistent");
   raw.results[0].checks.permissions = true; raw.results[0].status = "failed"; rejects(raw, "inconsistent");
   raw.results[0].status = "passed"; raw.results[0].checks = {}; rejects(raw, "shape");
+});
+
+test("passing missions cannot retain errors or omit a nonempty final report", () => {
+  for (const change of [{ error: "Transport failed" }, { failureCode: "transport_error" },
+    { finalReport: null }, { finalReport: undefined }, { finalReport: "" }, { finalReport: " \n " }]) {
+    const raw = fixture(); Object.assign(raw.results[0], change); rejects(raw, "inconsistent");
+  }
+});
+
+test("passing missions need a received response, including their own lane when recorded", () => {
+  const none = fixture(); none.calls = []; rejects(none, "inconsistent");
+  const failed = fixture(); Object.assign(failed.calls[0], { status: "error", errorCode: "transport_error" });
+  rejects(failed, "inconsistent");
+  const scoped = fixture(); scoped.missions.push("file-repair");
+  scoped.results.push({ ...structuredClone(scoped.results[0]), id: "file-repair" });
+  scoped.calls[0].lane = "file-create/1";
+  rejects(scoped, "inconsistent");
+  scoped.calls.push({ ...scoped.calls[0], sequence: 2, lane: "file-repair/1" });
+  assert.equal(parse(scoped).summary.passed, 2);
+});
+
+test("optional evidence hashes must have the generated SHA-256 format without claiming verification", () => {
+  for (const hash of ["not-a-sha256", "g".repeat(64), "a".repeat(63), "a".repeat(65)]) {
+    const raw = fixture(); raw.evidenceHash = hash; rejects(raw, "shape");
+  }
+  for (const hash of [undefined, null, "a".repeat(64)]) {
+    const raw = fixture(); raw.evidenceHash = hash;
+    assert.equal(parse(raw).evidenceHash, hash ?? null);
+  }
+});
+
+// Explicitly simulated evidence; no CLI, process, model or live report is produced.
+function localFixture() {
+  const raw = fixture();
+  Object.assign(raw, { runtime: "local-qualification", model: "claude-code:parser-test", transport: "subscription" });
+  Object.assign(raw.calls[0], { lane: "file-create/1", ref: raw.model, model: "parser-test", usage: null });
+  raw.nativeCalls = [{ sequence: 1, botId: "parser-worker", requestedModel: raw.model,
+    terminal: "completed", exitCode: 0, failure: null, usage: null, events: [] }];
+  return raw;
+}
+
+test("local successes cannot contradict explicit native terminal, exit or model evidence", () => {
+  assert.equal(parse(localFixture()).summary.passed, 1);
+  for (const change of [{ terminal: "failed" }, { terminal: "pending" }, { exitCode: 1 }, { exitCode: null },
+    { failure: "permission_denied" }, { requestedModel: "claude-code:another-model" }, { sequence: 2 }]) {
+    const raw = localFixture(); Object.assign(raw.nativeCalls[0], change); rejects(raw, "inconsistent");
+  }
+  const missing = localFixture(); missing.nativeCalls = []; rejects(missing, "inconsistent");
+  delete missing.nativeCalls; rejects(missing, "inconsistent");
+  // A received call still needs its native trace when the mission itself fails.
+  Object.assign(missing.results[0], { passed: false, status: "failed", checks: { outcome: false } });
+  rejects(missing, "inconsistent");
+});
+
+test("native matching allows pre-spawn failures and rejected actions without losing later successes", () => {
+  const preSpawn = localFixture(); preSpawn.nativeCalls = [];
+  Object.assign(preSpawn.results[0], { passed: false, status: "error", checks: { completed: false },
+    finalReport: null, failureCode: "transport_error" });
+  Object.assign(preSpawn.calls[0], { status: "error", errorCode: "transport_error" });
+  assert.equal(parse(preSpawn).summary.failed, 1, "a failed spawn need not invent a native trace");
+  const raw = localFixture();
+  raw.missions.unshift("permission");
+  raw.results.unshift({ ...structuredClone(raw.results[0]), id: "permission", passed: false, status: "error",
+    checks: { completed: false }, finalReport: null, failureCode: "transport_error" });
+  raw.calls.unshift({ ...raw.calls[0], lane: "permission/1", status: "error", errorCode: "transport_error" });
+  raw.calls[1].sequence = 2;
+  assert.equal(parse(raw).summary.passed, 1, "a pre-spawn failure has no native trace");
+  raw.nativeCalls.push({ ...raw.nativeCalls[0], sequence: 2 });
+  assert.equal(parse(raw).summary.passed, 1, "a completed native reply can still fail the JSON action protocol");
+  raw.nativeCalls[0].terminal = "failed"; raw.nativeCalls[0].failure = "permission_denied"; raw.nativeCalls[0].exitCode = 1;
+  assert.equal(parse(raw).summary.failed, 1, "failed mission traces are not required to succeed");
+});
+
+test("quote native responses must belong to the bot identified by the recorded lane", () => {
+  const raw = localFixture(); raw.missions = ["quote-journey"]; raw.results[0].id = "quote-journey";
+  raw.calls[0].lane = "quote-journey/worker/parser-worker";
+  assert.equal(parse(raw).summary.passed, 1);
+  raw.nativeCalls[0].botId = "parser-reviewer";
+  rejects(raw, "inconsistent");
+});
+
+test("successful missions may recover from a failed tool receipt", () => {
+  const raw = localFixture();
+  raw.results[0].receipts.unshift({ sequence: 1, name: "read", status: "error", error: "File did not exist" });
+  raw.results[0].receipts[1].sequence = 2;
+  assert.equal(parse(raw).summary.passed, 1);
+  assert.equal(parse(raw).results[0].receipts[0].status, "error");
+});
+
+test("the committed native failure remains importable with unknown consumption and cost", async () => {
+  const report = parseEvaluationReport(await readFile(new URL("../../docs/intelligence/runs/2026-12-07/codex-file-create-2026-12-07-01.json", import.meta.url), "utf8"));
+  assert.equal(report.summary.passed, 0);
+  assert.equal(report.summary.failed, 1);
+  assert.equal(report.summary.successfulCalls, 0);
+  assert.equal(report.summary.measuredCostUsd, null);
+  assert.equal(report.summary.usageKnownCalls, 0);
+  assert.equal(report.nativeCalls[0].terminal, "failed");
 });
 
 test("requires each selected mission and repetition exactly once", () => {

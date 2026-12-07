@@ -34,6 +34,9 @@ test("usage by key: phone table is bounded, named and keyboard-scrollable to its
         import React from "react";
         import { createRoot } from "react-dom/client";
         import { UsageKeysBlock } from "/src/components/UsageKeys.tsx";
+        import { UsageCapsBlock } from "/src/components/UsageCaps.tsx";
+        import { ComputerHoursBlock } from "/src/components/ComputerHours.tsx";
+        import { useStore } from "/src/store.ts";
         import { setLocale } from "/src/i18n/index.ts";
         import "/src/styles/tokens.css";
         import "/src/styles/base.css";
@@ -42,12 +45,16 @@ test("usage by key: phone table is bounded, named and keyboard-scrollable to its
         await setLocale(parameters.get("lang") === "en" ? "en" : "fr");
         document.documentElement.dataset.theme = parameters.get("theme") || "light";
         const h = React.createElement;
+        const view = parameters.get("view");
+        const Component = view === "caps" ? UsageCapsBlock : view === "hours" ? ComputerHoursBlock : UsageKeysBlock;
+        if (view === "hours") useStore.setState({ computer: { kind: "linux" } });
         createRoot(document.getElementById("root")).render(h(React.StrictMode, null,
           h("main", { style: { maxWidth: 720, padding: 26, margin: "auto" } },
             h("h1", null, "Usage — API fixture"),
             h("button", { type: "button" }, "Before table"),
-            h(UsageKeysBlock),
-            h("button", { type: "button" }, "After table"))));
+            h(Component),
+            h("button", { type: "button" }, "After table"),
+            h("button", { type: "button", onClick: () => useStore.setState(s => ({ usageTick: s.usageTick + 1 })) }, "Refresh usage"))));
       `;
     },
     configureServer(vite) {
@@ -110,6 +117,87 @@ test("usage by key: phone table is bounded, named and keyboard-scrollable to its
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
   }
+
+  await context.test("usage keys show a failed read, retry, and retain the last known figures during a failed refresh", async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 900 }, locale: "fr-FR" });
+    page.setDefaultTimeout(15000);
+    let fail = true, reads = 0;
+    await page.route("**/api/usage/keys", route => {
+      reads++;
+      return fail ? route.fulfill({ status: 503, json: { error: "Consommation indisponible." } })
+        : route.fulfill({ json: { rows, switches: [] } });
+    });
+    try {
+      await page.goto(server.resolvedUrls.local[0] + "__usage_keys_responsive?lang=fr");
+      const alert = page.getByRole("alert").filter({ hasText: "Consommation indisponible." });
+      await alert.waitFor();
+      const retry = page.getByRole("button", { name: "Réessayer", exact: true });
+      fail = false; await retry.click();
+      const table = page.getByRole("region", { name: "Par modèle et par clé", exact: true });
+      await table.waitFor();
+      await alert.waitFor({ state: "hidden" });
+      fail = true; await page.getByRole("button", { name: "Refresh usage" }).click();
+      await alert.waitFor();
+      assert.equal(await table.locator("tbody tr").count(), 3, "a read failure must not discard the last known data");
+      fail = false; await retry.click();
+      await alert.waitFor({ state: "hidden" });
+      assert.equal(await table.locator("tbody tr").count(), 3);
+      assert(reads >= 4);
+    } finally { await page.close(); }
+  });
+
+  await context.test("usage caps recover without reopening settings and keep existing controls during a failed refresh", async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 900 }, locale: "fr-FR" });
+    page.setDefaultTimeout(15000);
+    const data = { timezone: "UTC", budget: { usd: null, spentUsd: 0, resetAt: 0 }, account: { today: { usd: 0, tokens: 0 }, month: { usd: 0, tokens: 0 }, caps: [] }, bots: [] };
+    let fail = true;
+    await page.route("**/api/usage/caps", route => fail
+      ? route.fulfill({ status: 503, json: { error: "Plafonds indisponibles." } }) : route.fulfill({ json: data }));
+    try {
+      await page.goto(server.resolvedUrls.local[0] + "__usage_keys_responsive?lang=fr&view=caps");
+      const alert = page.getByRole("alert").filter({ hasText: "Plafonds indisponibles." });
+      const heading = page.getByRole("heading", { name: "Plafonds du compte", exact: true });
+      await alert.waitFor();
+      fail = false; await page.getByRole("button", { name: "Réessayer", exact: true }).click();
+      await heading.waitFor(); await alert.waitFor({ state: "hidden" });
+      fail = true; await page.getByRole("button", { name: "Refresh usage" }).click(); await alert.waitFor();
+      assert(await heading.isVisible(), "existing controls remain available");
+      fail = false; await page.getByRole("button", { name: "Refresh usage" }).click();
+      await alert.waitFor({ state: "hidden" }); assert(await heading.isVisible());
+    } finally { await page.close(); }
+  });
+
+  await context.test("computer hours preserve an unfinished cap and show the actual saved value", async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 900 }, locale: "fr-FR" });
+    page.setDefaultTimeout(15000);
+    let fail = true, value = 15, used = 3, writes = [];
+    const snapshot = () => ({ month: "2026-12", usedHours: used, ownCapHours: value, capHours: value, operatorCapHours: null, reached: false });
+    await page.route("**/api/usage/computer-hours", route => {
+      if (route.request().method() === "PUT") {
+        writes.push(route.request().postDataJSON());
+        value = writes.at(-1).hours;
+        return route.fulfill({ json: snapshot() });
+      }
+      return fail ? route.fulfill({ status: 503, json: { error: "Heures indisponibles." } }) : route.fulfill({ json: snapshot() });
+    });
+    try {
+      await page.goto(server.resolvedUrls.local[0] + "__usage_keys_responsive?lang=fr&view=hours");
+      const alert = page.getByRole("alert").filter({ hasText: "Heures indisponibles." });
+      await alert.waitFor(); fail = false; await page.getByRole("button", { name: "Réessayer", exact: true }).click();
+      const field = page.getByLabel("Plafond d'heures d'ordinateur", { exact: true });
+      await field.waitFor(); assert.equal(await field.inputValue(), "15");
+      await field.fill("42");
+      used = 7; await page.getByRole("button", { name: "Refresh usage" }).click();
+      await page.getByRole("progressbar").waitFor();
+      await page.waitForFunction(() => document.querySelector(".chours .cap-figure")?.textContent?.includes("7"));
+      assert.equal(await field.inputValue(), "42", "refresh must not erase the draft");
+      await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+      await page.getByText("Enregistré", { exact: true }).waitFor();
+      assert.deepEqual(writes, [{ hours: 42 }]);
+      assert.equal(await field.inputValue(), "42");
+      assert(await page.getByRole("button", { name: "Enregistrer", exact: true }).isDisabled());
+    } finally { await page.close(); }
+  });
 });
 
 test("responsive guard still rejects hidden table overflow, oversized frames and clipped final columns", { skip }, async () => {

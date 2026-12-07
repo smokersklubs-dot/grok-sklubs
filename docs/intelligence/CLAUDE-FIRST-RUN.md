@@ -44,6 +44,14 @@ Le rapport `evaluations/claude-file-first.json` conserve les résultats, actions
 
 Une réussite exige les contrôles de mission réussis, une réponse terminale Claude valide, un processus terminé avec succès et des preuves d'actions. Le simple champ `mode: live` ne suffit pas. Importer le rapport dans **Réglages → Consommation → centre d'évaluation** ; l'import reste local au navigateur.
 
+Avant de changer de commit dans cette copie, vérifier également le rapport hors ligne :
+
+```sh
+npm run eval:verify -- --report evaluations/claude-file-first.json --source "$(git rev-parse HEAD)" --model claude-code:sonnet
+```
+
+Cette commande n'appelle pas Claude. Elle compare les preuves, leurs empreintes et les fichiers source du commit attendu. Son code de sortie vaut `0` pour une réussite déclarée cohérente, `1` pour un échec cohérent et `2` pour un rapport invalide, invérifiable ou hors périmètre. Elle ne constitue pas une attestation du fournisseur. Conserver le JSON original, même en cas d'échec, et le déposer dans GitHub avec son commit d'exécution identifiable. Voir les [contrôles et limites de vérification](REPORT-VERIFICATION.md).
+
 ## 4. Après le premier succès, lancer le parcours du devis
 
 Après `npm ci` à l’étape 1, Playwright est installé à la version verrouillée du projet. Installer son Chromium si le poste n’en possède pas déjà un utilisable :

@@ -81,10 +81,12 @@ function resultOf(value: Json): EvaluationResult {
   const passed = boolean(r.passed), status = string(r.status);
   if (!["passed", "failed", "error"].includes(status)) fail();
   if ((status === "passed") !== passed || (passed && Object.values(checks).some(v => !v))) fail("inconsistent");
+  const error = nullableText(r.error), failureCode = nullableText(r.failureCode, 100), finalReport = nullableText(r.finalReport);
+  if (passed && (error || failureCode || !finalReport?.trim())) fail("inconsistent");
   return { id: string(r.id), repetition: integer(r.repetition ?? 1, 1, 10), passed,
     status: status as EvaluationResult["status"], category: nullableText(r.category, 100),
     latencyMs: r.latencyMs == null ? null : number(r.latencyMs, 3_600_000), checks: checks as Record<string, boolean>,
-    error: nullableText(r.error), failureCode: nullableText(r.failureCode, 100), finalReport: nullableText(r.finalReport),
+    error, failureCode, finalReport,
     actual: r.actual ?? null, receipts: optionalList(r.receipts, 200), delegatedTools: optionalList(r.delegatedTools, 200), artifacts: optionalList(r.artifacts, 100) };
 }
 function callOf(value: Json): EvaluationCall {
@@ -110,6 +112,39 @@ function limitsOf(value: Json | undefined): ObjectValue {
   }
   if (limits.maxCostUsd !== undefined && number(limits.maxCostUsd, 1_000_000_000) === 0) fail();
   return limits;
+}
+
+/** Reject contradictory success claims; this is consistency checking, not provider attestation. */
+function successfulEvidence(results: EvaluationResult[], calls: EvaluationCall[], raw: ObjectValue, nativeCalls: Json[]) {
+  const passing = results.filter(result => result.passed);
+  if (!passing.length && !calls.some(call => call.status === "ok")) return;
+  const prefix = (result: EvaluationResult) => result.id === "quote-journey" ? "quote-journey" : `${result.id}/${result.repetition}`;
+  const scoped = calls.some(call => results.some(result => call.lane === prefix(result) || call.lane.startsWith(`${prefix(result)}/`)));
+  for (const result of passing) {
+    if (!calls.some(call => call.status === "ok" && (!scoped || (result.id === "quote-journey"
+      ? call.lane.startsWith("quote-journey/worker/") : call.lane === prefix(result))))) fail("inconsistent");
+  }
+  // Generic reports may omit native evidence. The local runtime must retain a compatible
+  // completed subprocess for each received response, in invocation order.
+  if (raw.runtime !== "local-qualification") return;
+  if (raw.nativeCalls === undefined) fail("inconsistent");
+  const native = nativeCalls.map(object);
+  if (native.some((trace, i) => trace.sequence !== i + 1)) fail("inconsistent");
+  let positions = new Set([0]);
+  for (const call of calls) {
+    const next = new Set<number>();
+    const botId = /^quote-journey\/(?:worker|reviewer)\/(.+)$/.exec(call.lane)?.[1];
+    for (const index of positions) {
+      // Pre-spawn failures have no trace; completed CLI replies may still fail JSON validation.
+      if (call.status === "error") next.add(index);
+      const trace = native[index];
+      if (trace && trace.requestedModel === call.ref && (!botId || trace.botId === botId)
+        && (call.status === "error" || (trace.terminal === "completed" && trace.exitCode === 0 && trace.failure == null))) next.add(index + 1);
+    }
+    if (!next.size) fail("inconsistent");
+    positions = next;
+  }
+  if (!positions.has(native.length)) fail("inconsistent");
 }
 
 /** Never trust a report's aggregate: derive it from its bounded per-mission/per-call records. */
@@ -143,20 +178,24 @@ export function parseEvaluationReport(text: string): EvaluationReport {
     ids.add(id);
   }
   if (calls.some((c, i) => c.sequence !== i + 1)) fail("inconsistent");
+  const nativeCalls = optionalList(r.nativeCalls, 1000);
+  successfulEvidence(results, calls, r, nativeCalls);
   const startedAt = date(r.startedAt), finishedAt = date(r.finishedAt);
   if (Date.parse(finishedAt) < Date.parse(startedAt)) fail("inconsistent");
   const fixtureDigest = string(r.fixtureDigest, 64);
   if (!/^[a-f0-9]{64}$/.test(fixtureDigest)) fail();
   const fixtureInstanceHash = nullableText(r.fixtureInstanceHash, 64);
   if (fixtureInstanceHash !== null && !/^[a-f0-9]{64}$/.test(fixtureInstanceHash)) fail();
+  const evidenceHash = nullableText(r.evidenceHash, 64);
+  if (evidenceHash !== null && !/^[a-f0-9]{64}$/.test(evidenceHash)) fail();
   const agents = optionalList(r.agents, 20).map(value => {
     const agent = object(value); return { role: string(agent.role), model: string(agent.model), transport: string(agent.transport), configuration: agent.configuration ?? null };
   });
   return { schemaVersion: 1, runId: string(r.runId), mode: mode as EvaluationReport["mode"], model: string(r.model), transport: string(r.transport),
     fixtureVersion: string(r.fixtureVersion), fixtureDigest, fixtureInstanceHash, revision: nullableText(r.revision, 100), startedAt, finishedAt,
     missions, repeat, scope: string(r.scope, 2000), runtime: r.runtime ?? null, configuration: r.configuration ?? null,
-    limits: limitsOf(r.limits), outputTokenLimitRequested: boolean(r.outputTokenLimitRequested), evidenceHash: nullableText(r.evidenceHash, 128),
-    source: r.source ?? null, nativeCalls: optionalList(r.nativeCalls, 1000), browser: r.browser ?? null, agents,
+    limits: limitsOf(r.limits), outputTokenLimitRequested: boolean(r.outputTokenLimitRequested), evidenceHash,
+    source: r.source ?? null, nativeCalls, browser: r.browser ?? null, agents,
     artifacts: optionalList(r.artifacts, 100), results, calls, summary: reportSummary(results, calls) };
 }
 

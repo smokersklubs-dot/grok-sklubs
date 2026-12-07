@@ -30,6 +30,7 @@
     "eval:agent": "node --import tsx scripts/intelligence/agent-evaluation.mjs",
     "eval:local": "node --import tsx scripts/intelligence/local-qualification.mjs",
     "eval:quote": "node --import tsx scripts/intelligence/quote-qualification.mjs",
+    "eval:verify": "node --import tsx scripts/intelligence/verify-report.mjs",
     "eval": "npm run eval -w server --"
   },
   "engines": {
