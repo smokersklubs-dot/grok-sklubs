@@ -118,7 +118,7 @@ function start(){
   group.scale.set(...f.scale);group.rotation.z=-f.tilt;group.position.y=1.17*f.scale[1];
   for(const {eye,side} of eyes){eyeDirection.set(side*.31+f.gaze[0]*.105,.09+f.gaze[1]*.09,1).normalize();surface(eyeDirection,f.time,f.wave,shape);eye.position.copy(p).addScaledVector(eyeDirection,.045);eye.quaternion.setFromUnitVectors(front,eyeDirection);eye.scale.set(.115,.19*f.eyeOpen,.075);}
   renderer.render(scene,camera);
-  if(reduced){$('fps').textContent='Rendu à la demande';}else{count++;if(!windowStart)windowStart=now;if(now-windowStart>=750){$('fps').textContent=Math.max(1,Math.round(count*1000/(now-windowStart)))+' FPS';windowStart=now;count=0;}}
+  if(reduced){$('fps').textContent='Rendu à la demande';}else{count++;if(!windowStart)windowStart=now;if(now-windowStart>=750){$('fps').textContent=(count*1000/(now-windowStart)).toFixed(1)+' FPS';windowStart=now;count=0;}}
  }
  frameId=requestAnimationFrame(frame);
 }
