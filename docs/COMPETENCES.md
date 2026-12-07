@@ -64,9 +64,11 @@ La galerie range maintenant les compétences **par thème** (méthode et questio
 | Leçons de mon travail | Méthode et questions | Noodle (reflect, meditate) | MIT |
 | Explique simplement | Rédaction et marque | claude-mem (what-the) | Apache-2.0 |
 | Écrire comme un humain | Rédaction et marque | Noodle (unslop), ECC (article-writing) | MIT |
+| Chasser les signes d'IA | Rédaction et marque | humanizer (blader), stop-slop (hardikpandya) | MIT |
 | Écrire un article avec toi | Rédaction et marque | mattpocock/skills (writing-fragments, -beats, -shape) | MIT |
 | Contenus par réseau | Rédaction et marque | ECC (content-engine, short-video-distribution) | MIT |
 | Entretien de marque | Rédaction et marque | ECC (brand-discovery, brand-voice) | MIT |
+| Goût des pages (anti-slop visuel) | Design et pages | tasteskill (Leonxlnx/taste-skill), règles seules | MIT |
 | Fiche de charte (design) | Design et pages | stitch-skills (design-md, extract-design-md) | Apache-2.0 |
 | Préciser une demande de page | Design et pages | stitch-skills (enhance-prompt) | Apache-2.0 |
 | Site en plusieurs passes | Design et pages | stitch-skills (site-md, stitch-loop) | Apache-2.0 |

@@ -1,0 +1,6 @@
+gout-des-pages — adapted from tasteskill (© 2026 Leonxlnx, MIT)
+Source (pinned to one commit): https://github.com/Leonxlnx/taste-skill/tree/952435f63acece7d2fcb4b4d3c1786c1c43603e0/skills/taste-skill
+Licence: MIT — the upstream licence text is in LICENSE.txt, unchanged.
+
+Modified for Sklubot (2026-12-07): only the rules are kept (house rules, the kind of business, page plans, checklist, never list), condensed and translated into French; the kit's scripts, assets, browser checker, hook and reference files are not bundled, so every check is done by the bot with its own browser tools; "figma.com and x.ai" kept only as a quality bar, never as a style to copy.
+Only text is included; no script, picture or other file of the original folder is bundled.
