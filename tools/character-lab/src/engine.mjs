@@ -28,7 +28,7 @@ export class LivingEngine {
  setAudio(level){this.targetAudio=clamp(level);}
  setGaze(x,y){this.targetGaze=[clamp(x,-1,1),clamp(y,-1,1)];}
  impulse(amount=.7){this.velocity-=clamp(amount)*2.8;this.touchImpulse=clamp(amount);}
- step(dt,{reducedMotion=false,stiffness=80,damping=12,energy=1}={}){
+ step(dt,{reducedMotion=false,stiffness=80,damping=12,energy=1,blinkEnabled=true}={}){
   dt=clamp(dt,0,.05);this.time+=dt;
   const p=PERSONALITIES[this.personality], pose=poses[this.state];
   const e=clamp(energy)*p.energy;
@@ -49,7 +49,7 @@ export class LivingEngine {
   }
   this.tilt=smooth(this.tilt,reducedMotion?0:pose[1]+this.targetGaze[0]*.10,7);
   this.gaze=this.gaze.map((x,i)=>smooth(x,reducedMotion?0:this.targetGaze[i]*p.attention,11));
-  if(this.time>=this.nextBlink){this.blink=.16;this.nextBlink=this.time+2+this.random()*4;}
+  if(!blinkEnabled){this.blink=0;this.nextBlink=this.time+2;}else if(this.time>=this.nextBlink){this.blink=.16;this.nextBlink=this.time+2+this.random()*4;}
   this.blink=Math.max(0,this.blink-dt);
   const blinkShape=this.blink>0?Math.sin(Math.PI*this.blink/.16):0;
   this.eyeOpen=smooth(this.eyeOpen,pose[2]*(1-.96*blinkShape),30);
