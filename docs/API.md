@@ -519,6 +519,10 @@ Rows: `notice.action = { kind: "continue", status: "pending" \| "done" }`; `even
 | PUT | `/profile` | any of `name` (80), `timezone` (IANA, checked), `company` (120), `preferences` (2000) | `{ profile }` — emits `{ type: "profile" }` |
 | POST | `/bots/:id/rows/:seq/undo` | – | `{ bot }` — puts back what a `self_update` changed (409 if already undone) |
 | POST | `/bots/:id/send-hold/:holdId/cancel` | – | `{ ok }` — stops an approved e-mail during the 5-second pause before it leaves (409 once it left) |
+| PATCH | `/bots/:id/notes/:noteId` | `{ text }` or `{ move: -1 \| 1 }` | `{ ok, notes }` — rewrites a waiting note, or moves it one place, before the bot reads it (404 once read) |
+| GET | `/bots/:id/threads?archived=1` | – | `{ threads: [{ thread, title, about, replies, lastAt, archived }] }` — the threads of the open conversation |
+| PATCH | `/bots/:id/threads/:seq` | `{ title?, archived? }` | `{ ok, threads }` — renames or archives a thread; writing in an archived thread reopens it |
+| DELETE | `/bots/:id/threads/:seq` | – | `{ ok, undoUntil }` — deletes a thread's replies after 8 s; `POST /bots/:id/threads/:seq/undelete` before then puts it back (409 after) |
 | POST | `/bots/:id/erase-history` | `{ confirm, files? }` | `{ erased: { messages, conversations, files }, generation }` — erases every conversation of the bot (and its files with `files: true`); `confirm` is the bot's name; cannot be undone |
 | GET | `/x-search` | – | `{ provider: "x" \| "xai" \| null }` |
 

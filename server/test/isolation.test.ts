@@ -267,6 +267,8 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "review:id": "00000000-0000-4000-8000-000000000001",
     // The pause before an approved e-mail leaves (native/sendhold.ts): a hold of A's bot.
     "send-hold:holdId": "hold_alpha",
+    // A thread of A's bot (threadmeta.ts): the message it hangs on.
+    "threads:seq": "1",
   };
   if (param === "action" && prev2 === "reach") return "login";
   if (param === "rid" && prev2 === "resources") return "a_conn";
