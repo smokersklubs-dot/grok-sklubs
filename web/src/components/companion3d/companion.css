@@ -19,3 +19,6 @@
 .companion-panel.is-expanded .companion-stage{flex:1 0 100%;height:clamp(110px,25vh,240px)}
 @media(pointer:coarse){.companion-settings summary{min-height:44px;display:flex;align-items:center;flex-wrap:wrap;gap:4px}.companion-file input{min-height:44px}}
 @media(max-width:600px){.companion-actions{max-width:38%;gap:2px}.companion-actions .btn{font-size:11px;padding-inline:5px}.companion-panel.is-expanded .companion-stage{height:clamp(100px,20vh,170px)}}
+
+.companion-collection{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin:8px 0}.companion-collection label{display:grid;gap:4px;flex:1;min-width:120px}.companion-collection select{width:100%;min-width:0}.companion-panel.is-expanded .companion-stage{height:clamp(150px,30vh,300px);border-radius:16px;background:radial-gradient(ellipse at 50% 45%,color-mix(in srgb,var(--accent,#8b91d2) 12%,transparent),transparent 72%)}
+@media(max-width:600px){.companion-panel.is-expanded .companion-stage{height:clamp(120px,24vh,200px)}}
