@@ -729,6 +729,11 @@ const FR: Record<string, string> = {
   "no code": "pas de code", "code typed": "code saisi", // L91 agent/codebox.ts
   "A code has 1 to 16 letters, digits, spaces or dashes.": "Un code fait de 1 à 16 lettres, chiffres, espaces ou tirets.", "The bot no longer waits for this code (it was stopped or restarted). Ask it again if it still needs one.": "Le bot n'attend plus ce code (il a été arrêté ou redémarré). Redemande-lui s'il en a encore besoin.", // L91 codeboxroutes.ts
   "That request no longer exists.": "Cette demande n'existe plus.", // L91 codeboxroutes.ts
+  // Charte de marque (brandkit.ts)
+  "Give each colour as #rrggbb.": "Donne chaque couleur au format #rrggbb.",
+  "The text colour is not readable enough on the background (contrast under 4.5:1). Choose a darker or lighter one.": "La couleur du texte n’est pas assez lisible sur le fond (contraste sous 4,5:1). Choisis-en une plus foncée ou plus claire.",
+  "A font name has letters, digits, spaces and dashes only.": "Un nom de police contient seulement des lettres, des chiffres, des espaces et des tirets.",
+  "The logo must be a file of the library, such as brand/logo.svg.": "Le logo doit être un fichier de la bibliothèque, par exemple brand/logo.svg.",
 };
 
 Object.assign(FR, { ...INLINE_FR, ...FR }, BEHAVIOUR_FR, SECURITY_FR, COMFORT_FR, TURN_FR, COMFORT7_FR, WAVE7_FR, LOOPPLUS_FR, MEDIA_FR, FINISH_FR, BOTCARE_FR, MODELVOICE_FR, COMPUTERSHARE_FR, PACE_FR, MEETINGBOT_FR, ANDROIDUSB_FR, CHANNELS_FR, CHATUI_FR, DESKTOP_FR, MEMRESEARCH_FR, PAGESAFETY_FR, LOADFIX_FR); // Lot 1 security texts (securityi18n.ts); comfort batch (comforti18n.ts); turn control (turni18n.ts)

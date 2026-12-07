@@ -316,7 +316,7 @@ export type RowBody =
    * `progress`: a short interim update the bot posted during long work (progress_update); a light line, not its reply.
    * `selfupdate`: the bot changed its own settings (self_update); `undo` offers to put them back.
    */
-  | { kind: "event"; event: "routine" | "task" | "bot" | "reset" | "computer" | "call" | "members" | "cheer" | "relay" | "progress" | "selfupdate"; text: string; call?: CallRecord; gem?: Gem; tone?: "info" | "warn"; undo?: { revisionId: string; status: "available" | "undone" }; /** A command on the owner's computer: its Stop button while it runs (commandstop.ts). */ cmd?: { ref: string; running: boolean } }
+  | { kind: "event"; event: "routine" | "task" | "bot" | "reset" | "computer" | "call" | "members" | "cheer" | "relay" | "progress" | "selfupdate"; text: string; call?: CallRecord; gem?: Gem; tone?: "info" | "warn"; undo?: { revisionId: string; status: "available" | "undone" }; /** A command on the owner's computer: its Stop button while it runs (commandstop.ts). */ cmd?: { ref: string; running: boolean }; /** A technical line (a routine starting, a routine with nothing new): kept in the routine's history, never shown in the chat. */ quiet?: true }
   /**
    * `action`: a button under the notice. "continue": the bot stopped at its step limit — or, `reason: "timeout"`, a turn on
    * a subscription tool reached its time limit; `reason: "busy"`, its computer could not start, every one being busy — and can
@@ -522,7 +522,7 @@ export interface Routine {
    * "email" / "slack" / "calendar" fire once per new item of a built-in app account (see `native`).
    */
   trigger: "cron" | "webhook" | "once" | "watch" | NativeTrigger | "botmail";
-  watch: { kind: "url" | "file"; target: string; everyMin: number; lastCheckedAt: number | null } | null;
+  watch: { kind: "url" | "file" | "folder"; target: string; everyMin: number; lastCheckedAt: number | null } | null;
   /**
    * Built-in app triggers. email: a new message matching `query`; slack: a new message in `channel` ("@dm" = direct
    * messages to the app), only mentions of the app when `mentionsOnly`; calendar: an event starting in `leadMin` minutes.

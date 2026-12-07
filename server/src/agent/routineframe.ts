@@ -6,6 +6,9 @@
  *
  * L54 (rest) — "nothing new" posts nothing: a run that stays quiet (stay_quiet, no words) or answers only "nothing new"
  * leaves no message in the chat (routinethread.ts turns its placeholder into a quiet event line).
+ * A short status report that only says nothing changed (« Aucun changement d'état depuis la dernière vérification… Rien
+ * d'autre à faire. »), in any of the 7 languages, counts as "nothing new" too: a watch every 15 minutes must not fill the
+ * chat with it. The report stays in the run's thread and log.
  */
 import type { BuiltinTool } from "./tools.js";
 import { LaneMap } from "./lanemap.js";
@@ -14,18 +17,25 @@ export const ROUTINE_FRAME = [
   "Nobody is watching this run: never stop to ask a question. If you need the user, write the question in your report and finish everything else you can.",
   "If the instruction has several steps, end with one line per step: \"Done:\", \"Blocked:\" (and why) or \"Skipped:\" (and why).",
   "End with a short report and, when there is any, a line \"Not confirmed:\" with what you could not check.",
-  "If there is nothing new and nothing for the user, call stay_quiet: nothing is posted.",
+  "If there is nothing new and nothing for the user, call stay_quiet: nothing is posted. A report that only says nothing changed since the last check counts as nothing new: do not write it, call stay_quiet.",
   "If the routine cannot be carried out, call routine_fail with the reason: the run then counts as failed, not done.",
 ].join(" ");
 
 /** The opening of a routine run's first message (turn-request.ts). */
 export const routineOpening = (name: string) => `[Your routine "${name}" is running now. ${ROUTINE_FRAME} Carry it out:]`;
 
-/** A reply that only says there is nothing new (French or English): treated like stay_quiet. */
+/** Phrases of a report that says nothing changed (fr, en, de, es, it, pt, zh). */
+const NO_CHANGE = /(aucun changement|pas de changement|aucune modification|rien de neuf|rien de nouveau|rien à signaler|rien a signaler|inchangée?s?(?!\p{L})|rien d'autres? à faire|no changes?(?!\p{L})|nothing new|nothing to report|nothing (?:else )?to do|unchanged|no news|keine (?:änderung|veränderung|neuigkeiten)|nichts neues|unverändert|sin cambios|ningún cambio|nada nuevo|nada que (?:informar|reportar)|nessun cambiamento|nessuna modifica|niente di nuovo|nulla di nuovo|invariat[oaie]|nulla da segnalare|sem (?:alterações|mudanças|novidades)|nenhuma (?:alteração|mudança)|nada de novo|nada a relatar|没有变化|无变化|暂无变化|没有新|无新)/u;
+/** Words that mean the report carries something after all: an exception, a problem, a question. */
+const SOMETHING = /(\?|？|(?<!\p{L})(?:sauf|cependant|toutefois|attention|urgent|erreur|échec|bloqué|except|however|warning|error|failed|blocked|außer|jedoch|fehler|excepto|sin embargo|tranne|tuttavia|errore|exceto|porém|erro)(?!\p{L})|除了|错误|失败)/iu;
+const QUIET_REPORT_MAX = 700;
+
+/** A reply that only says there is nothing new, or a short report that nothing changed: treated like stay_quiet. */
 export function saysNothingNew(text: string): boolean {
   const t = text.trim().toLowerCase().replace(/[.!…\s]+$/u, "").replace(/\s+/g, " ");
-  if (!t || t.length > 40) return false;
-  return /^(rien de neuf|rien de nouveau|rien à signaler|rien a signaler|nothing new|nothing to report|no news)( pour l'instant| aujourd'hui| today| for now)?$/.test(t);
+  if (!t) return false;
+  if (t.length <= 40 && /^(rien de neuf|rien de nouveau|rien à signaler|rien a signaler|nothing new|nothing to report|no news)( pour l'instant| aujourd'hui| today| for now)?$/.test(t)) return true;
+  return t.length <= QUIET_REPORT_MAX && NO_CHANGE.test(t) && !SOMETHING.test(t);
 }
 
 /** Reasons given by routine_fail, per running lane ("bot" or "bot~thread"). */

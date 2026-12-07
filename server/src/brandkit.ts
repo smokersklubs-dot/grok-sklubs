@@ -1,0 +1,84 @@
+import { contrast } from "./botthemes.js";
+import { q } from "./db.js";
+import { now } from "./store.js";
+
+/**
+ * « Charte de marque »: the account's brand kit — its name, four colours, two fonts, a logo from a bot's library, the tone
+ * of voice and what to never do. Written once by the owner (Settings → Pages), it is given to every bot of the account in
+ * its instructions (agent/prompt.ts) so that pages, React artifacts, documents, pictures and videos look like the brand
+ * instead of a generic AI template; `artifact_create` with theme "brand" also gets it as CSS variables (brand.css).
+ * Nothing is applied that the owner did not write. The text colour must stay readable on the background (WCAG AA, 4.5:1).
+ * One row per account (created at load, house pattern).
+ */
+export interface BrandColors { primary: string; accent: string; background: string; text: string }
+export interface BrandKit { name: string; colors: BrandColors; fonts: { heading: string; body: string }; logo: string; tone: string; avoid: string; updatedAt: number }
+
+export class BrandKitError extends Error {}
+export const MIN_TEXT_CONTRAST = 4.5;
+const COLOR_KEYS = ["primary", "accent", "background", "text"] as const;
+const HEX = /^#[0-9a-f]{6}$/i;
+const FONT = /^[\p{L}\p{N} '\-]{0,60}$/u;
+
+q.run("CREATE TABLE IF NOT EXISTS user_brand (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, data TEXT NOT NULL, updated_at INTEGER NOT NULL)");
+
+/** One line of plain text: control characters and line breaks become spaces, then clipped. */
+const line = (v: unknown, max: number) => String(v ?? "").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+
+export function brandKit(userId: string): BrandKit | null {
+  const row = q.get<{ data: string; updated_at: number }>("SELECT data, updated_at FROM user_brand WHERE user_id = ?", userId);
+  if (!row) return null;
+  try { return { ...(JSON.parse(row.data) as Omit<BrandKit, "updatedAt">), updatedAt: row.updated_at }; } catch { return null; }
+}
+
+/** Checks and keeps the kit. Throws BrandKitError (an English text the routes translate) when something is wrong. */
+export function saveBrandKit(userId: string, input: Record<string, unknown>): BrandKit {
+  const rawColors = (input.colors ?? {}) as Record<string, unknown>;
+  const colors = {} as BrandColors;
+  for (const k of COLOR_KEYS) {
+    const v = String(rawColors[k] ?? "").trim().toLowerCase();
+    if (!HEX.test(v)) throw new BrandKitError("Give each colour as #rrggbb.");
+    colors[k] = v;
+  }
+  if (contrast(colors.text, colors.background) < MIN_TEXT_CONTRAST) throw new BrandKitError("The text colour is not readable enough on the background (contrast under 4.5:1). Choose a darker or lighter one.");
+  const rawFonts = (input.fonts ?? {}) as Record<string, unknown>;
+  const fonts = { heading: line(rawFonts.heading, 60), body: line(rawFonts.body, 60) };
+  if (!FONT.test(fonts.heading) || !FONT.test(fonts.body)) throw new BrandKitError("A font name has letters, digits, spaces and dashes only.");
+  const logo = line(input.logo, 200).replace(/^(~|\/root)\/files\//, "").replace(/^\.?\/+/, "");
+  if (logo && (logo.split("/").includes("..") || /[<>"`]/.test(logo))) throw new BrandKitError("The logo must be a file of the library, such as brand/logo.svg.");
+  const kit = { name: line(input.name, 60), colors, fonts, logo, tone: line(input.tone, 400), avoid: line(input.avoid, 300) };
+  const at = now();
+  q.run("INSERT INTO user_brand (user_id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at", userId, JSON.stringify(kit), at);
+  return { ...kit, updatedAt: at };
+}
+
+export const clearBrandKit = (userId: string) => q.run("DELETE FROM user_brand WHERE user_id = ?", userId).changes > 0;
+
+/** The block in every bot's instructions, or null when the account has no kit. */
+export function brandBlock(userId: string): string | null {
+  const k = brandKit(userId);
+  if (!k) return null;
+  const c = k.colors;
+  const parts = [
+    `## Brand kit${k.name ? ` — ${k.name}` : ""} (written by the owner)`,
+    "Everything visual you make for this account — pages, artifacts (artifact_create with theme \"brand\" gives you these as CSS variables), React artifacts, documents, slides, pictures and videos — uses this kit unless the owner asks for something else. Do not fall back on a generic template look (default purple gradients, pastel cards, stock fonts).",
+    `Colours: primary ${c.primary}, accent ${c.accent}, background ${c.background}, text ${c.text}. Keep text readable (contrast 4.5:1 or more); use the accent sparingly.`,
+  ];
+  if (k.fonts.heading || k.fonts.body) parts.push(`Fonts: ${k.fonts.heading ? `headings in ${k.fonts.heading}` : ""}${k.fonts.heading && k.fonts.body ? ", " : ""}${k.fonts.body ? `body text in ${k.fonts.body}` : ""}. Where a font cannot be loaded, use the closest system font, never a different style.`);
+  if (k.logo) parts.push(`Logo: ~/files/${k.logo} in your library, when you have it there (do not redraw it).`);
+  if (k.tone) parts.push(`Tone of voice for texts on these creations: ${k.tone}`);
+  if (k.avoid) parts.push(`Never: ${k.avoid}`);
+  parts.push("Write the words of each creation in the language of the person it is for.");
+  return parts.join("\n");
+}
+
+const cssFont = (f: string, fallback: string) => (f ? `"${f.replace(/["\\]/g, "")}", ${fallback}` : fallback);
+/** brand.css for artifact_create (theme "brand"). Values were checked on save, so they are safe inside CSS. */
+export function brandCss(userId: string): string | null {
+  const k = brandKit(userId);
+  if (!k) return null;
+  const c = k.colors;
+  return `:root{--brand-primary:${c.primary};--brand-accent:${c.accent};--brand-bg:${c.background};--brand-text:${c.text};`
+    + `--brand-font-heading:${cssFont(k.fonts.heading, "system-ui, sans-serif")};--brand-font-body:${cssFont(k.fonts.body, "system-ui, sans-serif")}}\n`
+    + "body{background:var(--brand-bg);color:var(--brand-text);font-family:var(--brand-font-body)}\n"
+    + "h1,h2,h3,h4{font-family:var(--brand-font-heading)}\na{color:var(--brand-primary)}\n";
+}

@@ -14,8 +14,17 @@ import { q } from "./db.js";
 import { audit, bots, newId, now, sha256, users, type BotRecord, type UserRecord } from "./store.js";
 import type { BotApiScope } from "./shared.js";
 import { hostedMode, suspended } from "./hosted.js";
+import { callTeachTool, isTeachTool, TEACH_TOOLS } from "./teamteach.js";
 
 export const TEAM_SECRET_PREFIX = "sk-team-";
+/** Team access only: "teach" adds the propose_skill and add_note tools (teamteach.ts). Bot keys never have it. */
+export type TeamScope = BotApiScope | "teach";
+export function cleanTeamScopes(raw: unknown): TeamScope[] {
+  const list = Array.isArray(raw) ? raw : [];
+  const base: TeamScope[] = cleanScopes(list);
+  return list.includes("teach") ? [...base, "teach"] : base;
+}
+const botScopes = (scopes: TeamScope[]) => scopes.filter((s): s is BotApiScope => s !== "teach");
 interface Grant {
   id: string;
   user_id: string;
@@ -26,7 +35,7 @@ interface Grant {
 const fields = "id,user_id,scopes,created_at,last_used_at";
 const view = (g: Grant) => ({
   id: g.id,
-  scopes: cleanScopes(JSON.parse(g.scopes)),
+  scopes: cleanTeamScopes(JSON.parse(g.scopes)),
   createdAt: g.created_at,
   lastUsedAt: g.last_used_at,
 });
@@ -84,7 +93,8 @@ export function registerTeamMcp(api: Hono<any>) {
     "/v1/team/mcp",
     handleApiRequest(async (c) => {
       const { user, grant, scopes } = authenticate(c);
-      const definitions = toolsFor(scopes).map((tool) => {
+      const teach = scopes.includes("teach") ? TEACH_TOOLS.map((t) => ({ ...t, scope: null, inputSchema: t.inputSchema as Record<string, unknown>, annotations: t.annotations as Record<string, boolean> })) : [];
+      const definitions = [...toolsFor(botScopes(scopes)), ...teach].map((tool) => {
         if (tool.name === "list_bots")
           return {
             ...tool,
@@ -112,7 +122,7 @@ export function registerTeamMcp(api: Hono<any>) {
         if (name === "list_bots") {
           const available = bots.list(user.id).filter((b) => b.kind === "agent" && !b.hidden);
           const reachable = available.map((bot) => ({
-            ...botInfo(callerFor(user, grant, bot, scopes)).bot,
+            ...botInfo(callerFor(user, grant, bot, botScopes(scopes))).bot,
             scopes,
           }));
           return { content: [{ type: "text", text: JSON.stringify({ bots: reachable }) }] };
@@ -120,7 +130,8 @@ export function registerTeamMcp(api: Hono<any>) {
         if (typeof args.bot_id !== "string" || !args.bot_id) return missingBot();
         const bot = bots.owned(user.id, args.bot_id);
         if (!bot || bot.hidden || bot.kind !== "agent") return missingBot();
-        const output = await callBotTool(callerFor(user, grant, bot, scopes), name, args, signal);
+        if (isTeachTool(name)) return callTeachTool(user, grant.id, bot, name, args);
+        const output = await callBotTool(callerFor(user, grant, bot, botScopes(scopes)), name, args, signal);
         // A long poll can outlive a revocation; its eventual response must observe it too.
         if (!q.get("SELECT 1 FROM team_mcp_keys WHERE user_id=? AND id=?", user.id, grant.id))
           return refused("Accès révoqué.");
@@ -150,7 +161,7 @@ export function registerTeamMcpOwner(api: Hono<any>) {
     handleApiRequest(async (c) => {
       const owner: UserRecord = c.get("user"),
         body = await c.req.json().catch(() => null);
-      const scopes = cleanScopes(body?.scopes);
+      const scopes = cleanTeamScopes(body?.scopes);
       if (!scopes.length || !Array.isArray(body?.scopes) || scopes.length !== new Set(body.scopes).size)
         throw new BotApiError(400, "scope", "Choisis les autorisations de ce client.");
       const id = newId("team"),

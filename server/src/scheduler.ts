@@ -11,6 +11,7 @@ import { consolidationSweep } from "./agent/memory.js";
 import { nudgeSweep } from "./agent/nudges.js";
 import { createHash } from "node:crypto";
 import { readLibraryFile, resolveInWorkspace } from "./computer.js";
+import { checkFolder, folderPayload } from "./routinefolderwatch.js";
 import { lateLine, trackRun } from "./routineplus.js";
 import { isNativeTrigger, onRunEnded, ROUTINE_FAIL_PAUSE, ROUTINE_FAIL_PUSH, routines, runs, type RoutineRecord } from "./routines.js";
 import { accounts as nativeAccounts } from "./native/accounts.js";
@@ -30,7 +31,7 @@ import { subLimitFor } from "./agent/sublimit.js";
 import { lt } from "./agent/looptext.js";
 import { conditionGate } from "./agent/routinecondition.js"; import { stateGate } from "./routinestate.js";
 import { runWithoutAi } from "./automations.js";
-import { fillParams } from "./clientshared/routineparams.js"; import { skipForFailingModel } from "./routinemodelguard.js"; import { readOnlyNote } from "./routinedelivery.js";
+import { fillParams } from "./clientshared/routineparams.js"; import { skipForDemoModel, skipForFailingModel } from "./routinemodelguard.js"; import { readOnlyNote } from "./routinedelivery.js";
 import { stopOrphanComputers, tickComputerHours } from "./computerhours.js";
 
 /** Next due time per routine. One timer walks this map; nothing is scheduled twice. */
@@ -109,6 +110,8 @@ export function fireRoutine(r: RoutineRecord, payload?: unknown, opts: { outside
     return "capped";
   }
   // nod row 53: a scheduled routine whose model is failing is skipped, with one notice (routinemodelguard.ts).
+  // The demo model cannot do a routine's work: skipped without a word in the chat (routinemodelguard.ts).
+  if (skipForDemoModel(r, bot, !!opts.byHand)) { emit(bot.userId, { type: "routines", botId: bot.id }); return "busy"; }
   if (skipForFailingModel(r, bot, !!opts.byHand)) { emit(bot.userId, { type: "routines", botId: bot.id }); return "busy"; }
   // One run at a time (spec 07 A7): a due time that comes while a run is still under way is skipped (a one-off
   // routine is tried again a minute later).
@@ -121,7 +124,7 @@ export function fireRoutine(r: RoutineRecord, payload?: unknown, opts: { outside
   routines.markRun(r.id, now());
   // nod item 8: a late run says so at the top of its first line (due / started / skipped while off), in the user's words.
   const late = opts.dueAt ? lateLine(opts.dueAt, now(), opts.missed ?? 0, r.timezone, users.localeOf(bot.userId)) : "";
-  rows.append(bot, { kind: "event", event: "routine", text: `${late ? `${late} — ` : ""}${tr(users.localeOf(bot.userId), "Running routine: {name}", { name: r.name })}` });
+  rows.append(bot, { kind: "event", event: "routine", quiet: true, text: `${late ? `${late} — ` : ""}${tr(users.localeOf(bot.userId), "Running routine: {name}", { name: r.name })}` });
   const extra = payload === undefined ? "" : `\n\n${opts.label ?? "[Data received with this call]"}\n${clip(JSON.stringify(payload, null, 2), 8000)}`;
   const runId = runs.start(r.id);
   trackRun(runId, r.id, opts.dueAt ?? null, opts.missed ?? 0, !!opts.byHand);
@@ -269,6 +272,15 @@ export function tickRoutines(t = now()) {
  */
 export async function checkWatch(r: RoutineRecord): Promise<boolean> {
   if (!r.watch) return false;
+  if (r.watch.kind === "folder") {
+    try { resolveInWorkspace(r.botId, r.watch.target); } catch { return false; }
+    const { first, added } = checkFolder(r.id, r.botId, r.watch.target);
+    routines.setWatchState(r.id, null, now());
+    if (first || !added.length) return false;
+    const payload = folderPayload(r.watch.target, added);
+    if (await conditionGate(routines.byId(r.id)!, `New files in the folder ${r.watch.target}: ${payload.newFiles.join(", ")}`)) fireRoutine(routines.byId(r.id)!, payload, { label: "[New files in the watched folder]" });
+    return true;
+  }
   let content: string;
   if (r.watch.kind === "url") {
     const res = await guardedFetch(r.watch.target, { signal: AbortSignal.timeout(30_000), headers: { "user-agent": "Mozilla/5.0 (compatible; assistant)" }, redirect: "follow" });
