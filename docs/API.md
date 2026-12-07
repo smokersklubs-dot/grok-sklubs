@@ -530,6 +530,7 @@ Messages starting with `/skill <name>` make the bot follow that skill (its own o
 | `skill_import` | Imports a skill from a public markdown file | asked every time (strict: "Always" does not skip it) |
 | `skill_save` | gains `shared` | as before (asked after outside content) |
 | `bot_create` | Creates a bot (name, role, instructions, look, model; starts `careful`); `BOT_CREATE_PER_DAY` (3) per user; helpers cannot | always asked (strict after outside content) |
+| `bot_delete` | Deletes other bots of the team by name (10 at most); each goes to the trash for 30 days; never itself nor the main contact; helpers cannot | one card naming every bot, asked every time ("Always" is not offered) |
 | `self_update` | Changes its own instructions, look, tool families on/off (never autonomy, model or name); one-click undo | asked when switching a family back on, and after outside content |
 | `x_search` | Recent posts on X (outside content), only offered with a key | none |
 
