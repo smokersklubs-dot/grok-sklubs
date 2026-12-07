@@ -2,7 +2,8 @@ import { q } from "../db.js";
 import { bots, clip, rows, users, type BotRecord } from "../store.js";
 import { gt } from "./guardtext.js";
 import type { Trigger } from "./turn-request.js";
-import { saysNothingNew } from "./routineframe.js";
+import { saysNothingNew } from "./routineframe.js"; import { stopReasonText, technicalLine } from "./stopreason.js";
+import { trackOf } from "../routineplus.js";
 import { announceOfRun } from "../routineoptions.js"; import { noteRunResult, postedNowhere } from "../routinedelivery.js";
 
 /**
@@ -78,13 +79,22 @@ export function closeRoutineThread(bot: BotRecord | null | undefined, thread: nu
   // L54: nothing new (stay_quiet, no words, or only "nothing new"): nothing is posted — the placeholder becomes a quiet
   // event line (no unread count, no push), and the thread with the run's steps stays reachable from the run log.
   if (!o.waiting && !o.failed && (!o.said || saysNothingNew(o.said)) && !threadNeedsOwner(bot, p.generation, thread)) {
+    // OBT-138: a run started by hand (« Lancer maintenant », a test) is never silent — the person is waiting for it.
+    if (trackOf(p.body.origin.id)?.byHand) {
+      rows.rewrite(bot, p.generation, p.seq, { ...p.body, text: gt(loc, "Routine “{name}”: test run finished — nothing new to report.", { name }) });
+      bots.bumpUnread(bot.id);
+      return;
+    }
     q.run("UPDATE rows SET kind = 'event' WHERE bot_id = ? AND generation = ? AND seq = ?", bot.id, p.generation, p.seq);
     rows.rewrite(bot, p.generation, p.seq, { kind: "event", event: "routine", quiet: true, text: gt(loc, "Routine “{name}”: nothing new.", { name }) });
     return;
   }
+  // Audit 14: the reason in the reader's language with a remedy; a raw technical error goes into a line of the thread only.
+  const stopped = o.failed && !o.waiting ? stopReasonText(loc, o.failed) : null;
+  if (stopped?.detail) rows.append(bot, { kind: "event", event: "routine", text: technicalLine(loc, clip(stopped.detail, 400)) }, thread);
   // Waiting for the owner (an approval card in the thread): the main chat says so, so the card is never missed.
   const text = o.waiting ? gt(loc, "Routine “{name}”: waiting for your approval — open the thread.", { name })
-    : o.failed ? gt(loc, "Routine “{name}”: stopped ({why}). Open the thread to see the steps.", { name, why: clip(o.failed, 160) })
+    : o.failed ? gt(loc, "Routine “{name}”: stopped — {why} Open the thread to see the steps.", { name, why: clip(stopped!.text, 300) })
     : o.said ? gt(loc, "Routine “{name}”: {result}", { name, result: clip(o.said, 6000) })
     : gt(loc, "Routine “{name}”: done, nothing to report.", { name });
   rows.rewrite(bot, p.generation, p.seq, { ...p.body, text });

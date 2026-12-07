@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // « Version → build → installation → vérification » (docs/RECETTE.md): which build answers at an address, is it the one
 // expected, and does the live site answer a visitor correctly? Read-only: GET requests only, no account, nothing written.
+// Every app file the download page offers (/api/downloads) is probed too: its first byte only (Range: bytes=0-0).
 //
 //   npm run release:check -- https://bots.example.fr                  compares with origin/main (run `git fetch` first)
 //   npm run release:check -- https://bots.example.fr --ref v1.2.0     compares with a tag, a branch or a commit
@@ -49,6 +50,55 @@ async function get(fetchImpl, url, init = {}) {
   }
 }
 const json = (s) => { try { return JSON.parse(s); } catch { return null; } };
+
+/** A file's first byte (Range: bytes=0-0), following redirects (GitHub sends release files to its storage); the rest is not downloaded. */
+async function probe(fetchImpl, url) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetchImpl(url, { redirect: "follow", signal: ctl.signal, headers: { "user-agent": "sklubot-release-check", range: "bytes=0-0" } });
+    try { await res.body?.cancel(); } catch { /* already read */ }
+    return res.status;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** What a file of /api/downloads must be called for its system (server/src/relay.ts DESKTOP_FILE, ANDROID_FILE). */
+const NAME_FOR = {
+  windows: /^Sklubot-\d+\.\d+\.\d+-win\.(exe|zip)$/,
+  mac: /^Sklubot-\d+\.\d+\.\d+-mac\.(dmg|zip)$/,
+  linux: /^Sklubot-\d+\.\d+\.\d+-linux\.(AppImage|deb|rpm)$/,
+  android: /^sklubot-android-\d+\.\d+\.\d+\.apk$/,
+};
+
+/**
+ * Every file /api/downloads offers: its name matches its system and kind, its version is the one in its name, the
+ * link answers 200 or 206, and so does its SHA256SUMS.txt. No file at all only warns (a server without builds).
+ */
+export async function checkDownloadFiles(base, list, fetchImpl = globalThis.fetch) {
+  const files = [];
+  for (const f of Array.isArray(list?.desktop) ? list.desktop : []) files.push({ os: f.os, kind: f.kind, name: String(f.name ?? ""), url: String(f.url ?? ""), version: f.version, sums: f.sha256Url });
+  if (list?.android && !list.android.legacy) files.push({ os: "android", kind: "apk", name: String(list.android.name ?? ""), url: String(list.android.url ?? ""), version: list.android.version, sums: list.android.sha256Url });
+  if (!files.length) return { state: "WARN", detail: "no app file is offered (/api/downloads lists none)" };
+  const bad = [];
+  const sums = new Set();
+  for (const f of files) {
+    const rule = NAME_FOR[f.os];
+    if (!rule || !rule.test(f.name)) { bad.push(`${f.name || "?"}: not a ${f.os} file name`); continue; }
+    if (f.kind !== "apk" && !f.name.endsWith(`.${f.kind}`)) bad.push(`${f.name}: kind ${f.kind} does not match`);
+    if (f.version && !f.name.includes(`-${f.version}`)) bad.push(`${f.name}: version ${f.version} does not match`);
+    if (!f.url.endsWith(`/${encodeURIComponent(f.name)}`) && !f.url.endsWith(`/${f.name}`)) bad.push(`${f.name}: the link names another file (${f.url})`);
+    const status = await probe(fetchImpl, new URL(f.url, `${base}/`).href);
+    if (status !== 200 && status !== 206) bad.push(`${f.name} → HTTP ${status}`);
+    if (f.sums) sums.add(f.sums);
+  }
+  for (const u of sums) {
+    const status = await probe(fetchImpl, u);
+    if (status !== 200 && status !== 206) bad.push(`SHA256SUMS.txt → HTTP ${status} (${u})`);
+  }
+  return bad.length ? { state: "FAIL", detail: bad.join(", ") } : { state: "PASS", detail: `${files.length} files answer (${files.map((f) => f.name).join(", ")})${sums.size ? `, ${sums.size} SHA256SUMS.txt` : ""}` };
+}
 
 /**
  * Runs the checks against `base`. `expected`: the commit the build should be (null: not compared, a FAIL).
@@ -101,16 +151,19 @@ export async function runChecks(base, { expected = null, ref = "", fetchImpl = g
   });
 
   // 3. Public routes answer; private ones refuse a visitor
+  let downloads = null;
   await safely("public routes", async () => {
     const bad = [];
     const d = await get(fetchImpl, `${base}/api/downloads`);
-    if (d.status !== 200 || !json(d.body)) bad.push(`/api/downloads → ${d.status}`);
+    downloads = json(d.body);
+    if (d.status !== 200 || !downloads) bad.push(`/api/downloads → ${d.status}`);
     for (const p of ["/telecharger", "/confidentialite"]) {
       const r = await get(fetchImpl, `${base}${p}`);
       if (r.status !== 200) bad.push(`${p} → ${r.status}`);
     }
     add("public routes", bad.length ? "FAIL" : "PASS", bad.join(", ") || "/api/downloads, /telecharger, /confidentialite");
   });
+  if (downloads) await safely("download files", async () => { const r = await checkDownloadFiles(base, downloads, fetchImpl); add("download files", r.state, r.detail); });
   await safely("visitor /api/me", async () => {
     const r = await get(fetchImpl, `${base}/api/me`);
     const me = json(r.body);

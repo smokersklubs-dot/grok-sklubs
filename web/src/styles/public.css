@@ -167,9 +167,13 @@
 .pub-glow::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; opacity: 0; background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), color-mix(in srgb, var(--ember) 13%, transparent), transparent 60%); transition: opacity 0.4s ease; }
 .pub-glow:hover::before { opacity: 1; }
 
-/* ---------- Reveal on scroll (useReveal) ---------- */
-.ln-reveal { transition: opacity 0.9s var(--pub-ease), transform 0.9s var(--pub-ease); transition-delay: calc(var(--d, 0) * 80ms); }
-.ln-reveal:not(.is-in) { opacity: 0; transform: translateY(28px); }
+/* ---------- Reveal on scroll (useReveal) ----------
+   Never hidden: a card waiting below the fold is only lowered a little, at full opacity, so a full-page capture, a
+   crawler that does not scroll, print and a page whose script stalls all show every word. useReveal settles every
+   card after a few seconds anyway. (It used to wait at opacity 0: the page looked empty below the hero.) */
+.ln-reveal { transition: transform 0.9s var(--pub-ease); transition-delay: calc(var(--d, 0) * 80ms); }
+.ln-reveal:not(.is-in) { transform: translateY(22px); }
+@media print { .ln-reveal, .ln-reveal:not(.is-in) { transform: none; transition: none; } }
 /* Entrance of the hero: pieces rise in sequence (--d), the title word by word (--w). */
 .ln-up { animation: pub-rise 1s var(--pub-ease) both; animation-delay: calc(80ms + var(--d, 0) * 90ms); }
 @keyframes pub-rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }

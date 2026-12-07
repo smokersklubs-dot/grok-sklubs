@@ -72,6 +72,8 @@ Le cliquet de taille (`scripts/file-size-ratchet.test.mjs`) ne compte pas les di
 
 Les textes à compter ont deux clés `xxx_one` / `xxx_other`. Le web choisit avec `Intl.PluralRules`, le mobile avec `pluralForm()` de `locales.ts`. Le français et le portugais comptent 0 et 1 au singulier. **Le chinois n'a pas de pluriel** : `zh` n'a besoin que des clés `_other` (le contrôle ne demande pas les `_one`, et `NO_PLURAL` dans `locales.ts` le dit).
 
+Dans une phrase, un mot qui s'accorde avec un nombre s'écrit `{n|singulier|pluriel}` (web seulement, `fill()` de `web/src/i18n/lookup.ts`) : `"{n} {n|autre appareil déconnecté|autres appareils déconnectés}"`. Le nombre `{n}` doit aussi figurer tel quel dans le texte ; les deux formes ne contiennent ni `{`, ni `}`, ni `|`. Accorde tout ce qui dépend du nombre (verbe compris : `{n|élément a été retiré|éléments ont été retirés}`). N’écris plus « appareil(s) » : `web/scripts/plural-fill.test.mjs` le refuse en français, et le contrôle des langues vérifie chaque `{n|…|…}`.
+
 ## Ce qui reste en anglais pour une langue autre que français et anglais
 
 Le 25/11/2026, les phrases écrites dans le code sous la forme `locale === "fr" ? "…" : "…"` ont été déplacées dans les dictionnaires et traduites dans les 7 langues (≈ 175 serveur dans `server/src/inlinei18n.ts`, ≈ 330 web, plus les étapes OAuth, le catalogue d'applis, la Sentinelle, les rôles et personnalités, les exemples de démarrage et les titres de la bibliothèque de compétences). Restent volontairement en français ou en anglais (liste exacte et raison de chacun : `scripts/i18n/inline-allowlist.json`) :

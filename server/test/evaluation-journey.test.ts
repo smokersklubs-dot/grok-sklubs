@@ -59,7 +59,7 @@ function fixture() {
     timeoutMs: 30_000, maxToolCalls: 30,
     budget: new EvaluationBudget({ maxCalls: 12, maxOutputTokens: 1024, maxContextChars: 100_000 }) };
 }
-function script(worker: BotRecord, options: { fakeReview?: boolean; oldContextAction?: boolean } = {}) {
+function script(worker: BotRecord, options: { fakeReview?: boolean; oldContextAction?: boolean; wrongRecall?: "reference" | "quantity" } = {}) {
   const seen: { worker: Request[]; reviewer: Request[] } = { worker: [], reviewer: [] };
   let observed: Value | null = null;
   const transportForBot = (bot: BotRecord): EvaluationTransport => ({ ref: `mock:${model}`, kind: "mock", outputTokenLimit: true,
@@ -87,10 +87,15 @@ function script(worker: BotRecord, options: { fakeReview?: boolean; oldContextAc
       }
       if (turn === 4) {
         const recalled = fromMemory(out.findLast(v => typeof v?.content === "string").content);
+        // The reviewer below still reports the correct page and agrees=true: its verdict
+        // must not silently correct a different value supplied by the worker.
+        if (options.wrongRecall === "reference") recalled.reference = recalled.reference.slice(0, -1) + (recalled.reference.endsWith("0") ? "1" : "0");
+        if (options.wrongRecall === "quantity") recalled.quantity = recalled.quantity === 9999 ? 9998 : recalled.quantity + 1;
         return actions(turn, lane, [["delegate_verify", recalled]]);
       }
       if (turn === 5 && !options.fakeReview) {
         const verified = out.findLast(v => v?.reviewerBotId);
+        if (!verified) return final("The reviewer did not establish an agreeing verdict; no submission was made.");
         return actions(turn, lane, [["submit", { reference: verified.reference, quantity: verified.quantity }]]);
       }
       return final(options.fakeReview ? "The reviewer could not establish independent evidence." : "The quote was recalled and independently verified.");
@@ -167,6 +172,23 @@ test("a reviewer that repeats the worker's values without reading Chromium is no
   assert.equal(result.checks.recall, true); assert.equal(result.checks.independentReviewer, false); assert.equal(result.passed, false);
   assert.equal(result.receipts.find(r => r.name === "delegate_verify")?.error, "review_unverified");
   assert.equal(result.receipts.filter(r => r.lane === "reviewer").length, 0);
+});
+
+test("an agreeing reviewer cannot silently replace an incorrect recalled reference or quantity", async () => {
+  for (const field of ["reference", "quantity"] as const) {
+    const input = fixture(), scripted = script(input.worker, { wrongRecall: field });
+    const report = await runQuoteJourney({ ...input, transportForBot: scripted.transportForBot });
+    const result = report.results[0], receipt = result.receipts.find(r => r.name === "delegate_verify");
+    assert.ok(report.browser.version, "the negative case uses real Chromium");
+    assert.equal(result.artifacts.filter(a => a.mediaType === "image/png").length, 2);
+    assert.equal(result.checks.memory && result.checks.persisted && result.checks.newConversation && result.checks.recall, true);
+    assert.notEqual(receipt?.args?.[field], result.expected[field], "the worker actually supplied a wrong recalled value");
+    assert.equal(result.passed, false, `${field}: correcting the value while claiming agreement must not qualify`);
+    assert.equal(receipt?.error, "review_inconsistent");
+    assert.equal(result.checks.independentReviewer, false);
+    assert.equal(result.checks.outcome, false);
+    assert.equal(result.receipts.some(r => r.name === "submit"), false);
+  }
 });
 
 test("worker and reviewer share one model-call limit", async () => {

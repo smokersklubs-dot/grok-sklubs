@@ -65,7 +65,8 @@ test("settings forms retain their errors, recover, and keep asynchronous control
         import "/src/components/GoogleLogin.css";
         const query = new URLSearchParams(location.search);
         document.documentElement.dataset.theme = query.get("theme") || "light";
-        useStore.setState({ locale: "fr", user: { id: "audit-user", name: "Compte simulé", email: "audit@example.invalid" } });
+        useStore.setState({ locale: "fr", user: { id: "audit-user", name: "Compte simulé", email: "audit@example.invalid" },
+          serverOwner: query.get("serverOwner") === "false" ? false : query.get("serverOwner") === "true" ? true : null });
         const AppSettings = React.lazy(() => import("/src/components/AppSettings.tsx").then(m => ({ default: m.AppSettings })));
         const views = {
           email: [AccountEmailBlock, {}], smtp: [ServerMailSettings, {}],
@@ -84,8 +85,13 @@ test("settings forms retain their errors, recover, and keep asynchronous control
           ? React.createElement("main", { className: "signin" }, React.createElement("div", { className: "signin-card" }, content))
           : ["reset", "confirm", "security"].includes(view) ? content
           : React.createElement("section", { className: "app-settings-content settings-pane", "aria-label": "Formulaire testé" }, content);
+        function Ready({ children }) {
+          React.useEffect(() => { document.body.dataset.settingsReady = "true"; }, []);
+          return children;
+        }
         createRoot(document.getElementById("root")).render(React.createElement(React.StrictMode, null,
-          React.createElement("p", { className: "muted small", style: { maxWidth: 720, padding: "16px 14px 0", margin: "0 auto" } }, "Audit d’interface — API simulée"), framed));
+          React.createElement(Ready, null,
+            React.createElement("p", { className: "muted small", style: { maxWidth: 720, padding: "16px 14px 0", margin: "0 auto" } }, "Audit d’interface — API simulée"), framed)));
       `;
     },
     configureServer(server) {
@@ -208,6 +214,28 @@ test("settings forms retain their errors, recover, and keep asynchronous control
     }
     assert.deepEqual(errors, []);
     await page.close();
+  });
+
+  await context.test("SMTP settings stay hidden without a request when the signed-in account is not the server owner", async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 900 }, locale: "fr-FR" });
+    page.setDefaultTimeout(15_000);
+    const requests = [], errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.route("**/api/**", async (route) => {
+      const request = route.request();
+      requests.push({ path: new URL(request.url()).pathname, method: request.method() });
+      return route.fulfill({ json: { configured: false, source: null, host: "", port: 587, tlsMode: "starttls", username: "", hasPassword: false, from: "" } });
+    });
+    try {
+      await page.goto(`${origin}__test_settings?view=smtp&serverOwner=false`);
+      // The parent effect runs after the settings' mount effects, including their StrictMode replay.
+      await page.waitForFunction(() => document.body.dataset.settingsReady === "true");
+      const settings = page.getByRole("region", { name: "Formulaire testé", exact: true });
+      await settings.locator(".pane-heading").waitFor({ state: "hidden" });
+      assert.deepEqual(requests, [], "a known non-owner must not request the owner-only SMTP endpoint");
+      assert.equal((await settings.textContent()).trim(), "", "neither SMTP controls nor a retry button should be displayed");
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
   });
 
   await context.test("closed OAuth popups release the button and late replies never navigate the main page", async () => {

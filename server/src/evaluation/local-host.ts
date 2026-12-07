@@ -252,6 +252,12 @@ export function createLocalQualificationHost(root: string, ownerId: string, opti
         try { event = JSON.parse(line); } catch { fail("invalid_event"); return; }
         if (!event || typeof event !== "object" || typeof event.type !== "string") { fail("invalid_event"); return; }
         if (claude) { consumeClaude(event); return; }
+        // A stateless Codex request has one terminal event. A later event must not
+        // replace its known usage, append a new answer or restart an already finished turn.
+        if (item.terminal !== "pending") {
+          fail(event.type === "turn.completed" || event.type === "turn.failed" ? "duplicate_terminal" : "event_after_terminal");
+          return;
+        }
         let safe: Record<string, unknown>;
         if (event.type === "item.started" || event.type === "item.updated" || event.type === "item.completed") {
           const type = event.item?.type;

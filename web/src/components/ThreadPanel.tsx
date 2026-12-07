@@ -7,6 +7,7 @@ import { accentStyle } from "../lib/colors";
 import { Icon } from "./Icon";
 import { ActivityLine, buildItems, RowItems } from "./Transcript";
 import { IconButton } from "./ui";
+import { ThreadTools } from "./ThreadTools"; // rename / archive / delete this thread, and the other threads (server threadmeta.ts)
 import { sendKeysFor } from "../../../mobile/shared/sendKey";
 import { SIDE_MIN_WIDTH, useSideChat } from "../lib/sidechat"; // « Ouvrir à côté »: this thread as a second conversation beside the chat
 
@@ -25,6 +26,7 @@ export function ThreadPanel({ botId, seq }: { botId: string; seq: number }) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [tools, setTools] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
 
@@ -84,8 +86,10 @@ export function ThreadPanel({ botId, seq }: { botId: string; seq: number }) {
           <span className="thread-sub truncate">{bot.name}</span>
         </span>
         {window.innerWidth >= SIDE_MIN_WIDTH && !bot.access && bot.kind === "agent" && <IconButton icon="panel" label={t("parallel.besideThread")} onClick={() => { useSideChat.getState().add(`${botId}~${seq}`); closeThread(); }} />}
+        {!bot.access && <IconButton icon="more" label={t("threadx.label")} onClick={() => setTools((v) => !v)} />}
         <IconButton icon="close" label={t("thread.close")} onClick={closeThread} />
       </div>
+      {tools && <ThreadTools botId={botId} seq={seq} onGone={closeThread} />}
       <div className="thread-body" ref={scroller}>
         <div className="transcript-inner thread-inner">
           {parent ? <div className="thread-parent"><RowItems items={head} bot={bot} mode="thread" /></div> : <p className="muted small">{t("thread.parentGone")}</p>}

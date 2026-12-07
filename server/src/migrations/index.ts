@@ -32,6 +32,7 @@ import { uploadSessions } from "./023-upload-sessions.js";
 import { portableArchives } from "./029-portable-archives.js";
 import { freeLlmApi } from "./030-freellmapi.js";
 import { studioJobs } from "./031-studio-jobs.js";
+import { connectorToolsCache } from "./032-connector-tools-cache.js";
 
 /**
  * Versioned migrations (SK-P0-05). The database's version is SQLite's own `PRAGMA user_version` (0 on a database made
@@ -76,6 +77,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 29, name: "portable-archives", up: portableArchives },
   { version: 30, name: "freellmapi", up: freeLlmApi },
   { version: 31, name: "studio-jobs", up: studioJobs },
+  { version: 32, name: "connector-tools-cache", up: connectorToolsCache },
 ];
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 

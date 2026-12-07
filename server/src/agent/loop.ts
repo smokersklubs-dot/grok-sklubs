@@ -1,4 +1,5 @@
 import { clearLive, emit, getLive, setLive } from "../bus.js";
+import { ownerAnswered } from "./reviewbreaker.js";
 import { userBlocks } from "../attachmentpreviews.js";
 import { browserAvailable, computerKind, screen, shellAvailable, shellOnHost } from "../computer.js";
 import { config } from "../config.js";
@@ -20,7 +21,7 @@ import { botEmail } from "../botmail.js";
 import { compactIfNeeded } from "./memory.js";
 import { turnEnded, turnStarted } from "../snapshots.js";
 import { EngineTimeout, engineOf, engineTurnOf, isEngineRef, isEngineTimeout, runEngineTurn, type EngineOutcome } from "./engine.js";
-import { buildSystemPrompt } from "./prompt.js"; import { checkHelperReport } from "./helperformat.js"; import { noteRoomTurn } from "../roomusage.js"; import { maybeProposeSkill } from "./skillpass.js"; import { stampLine } from "./turnstamp.js"; import { takeRoutineFailure } from "./routineframe.js"; import { noteToolForReceipt, postReceipt } from "./receipt.js"; import { nativeRoute } from "../nativesearch.js"; import { compactAtTokens } from "./compactlines.js"; import { capParts, overTimeBudget, shrinkImages } from "./turnbudget.js"; import { appEnvelope, coerceForApp } from "./appenvelope.js"; import { helperFinished } from "./askrules.js";
+import { buildSystemPrompt } from "./prompt.js"; import { checkHelperReport } from "./helperformat.js"; import { noteRoomTurn } from "../roomusage.js"; import { maybeProposeSkill } from "./skillpass.js"; import { stampLine } from "./turnstamp.js"; import { reportLanguageFor, takeRoutineFailure } from "./routineframe.js"; import { noteToolForReceipt, postReceipt } from "./receipt.js"; import { nativeRoute } from "../nativesearch.js"; import { compactAtTokens } from "./compactlines.js"; import { capParts, overTimeBudget, shrinkImages } from "./turnbudget.js"; import { appEnvelope, coerceForApp } from "./appenvelope.js"; import { helperFinished } from "./askrules.js";
 import { hostOf, hostsIn, userLinkHint } from "./links.js"; export { hostOf, hostsIn }; import { drainSteering, recoverNotes, steer } from "./steering.js"; import { isCancelledJob, reportedStop } from "./stopcommand.js"; import { endAuto, ensureUnattended, markAtLimit, takeAuto, wasAtLimit } from "./autocontinue.js"; import { maybeEndCheck } from "./endcheck.js"; import { maybeChecklist } from "./routinechecklist.js"; import { holdForBurst } from "./chatburst.js"; import { draftField } from "./draftedit.js"; import { branchContext } from "./editmessage.js"; import { linkNudge, noteOpened } from "./linknudge.js";
 import { deliverCounted as deliverBotMessage, settleAsk, type AskRoute } from "./team.js"; // L53: a helper's report counts against the bot-to-bot breaker
 import { noteDiskTrouble } from "../disk.js";
@@ -352,7 +353,7 @@ export function submitUserMessage(bot: BotRecord, text: string, voice = false, a
   const needsDesktopFiles = attachments.length > 0 && isEngineRef(bot.model);
   const lane = laneKey(bot.id, thread); // lanes.ts: the turn of this conversation, if one runs
   if (!needsDesktopFiles && controllers.has(lane) && ownTurns.has(lane) && !paused.get(lane) && !isPaused(bot)) {
-    steer(bot, lane, thread, text, attachments, async () => { const blocks = await userBlocks(bot.id, text, attachments); if (skill) blocks.push({ type: "text", text: forcedSkillNote(skill) }); return blocks; }); // L94: kept on disk (steering.ts)
+    steer(bot, lane, thread, text, attachments, async (words = text) => { const blocks = await userBlocks(bot.id, words, attachments); if (skill) blocks.push({ type: "text", text: forcedSkillNote(skill) }); return blocks; }); // L94: kept on disk (steering.ts)
     return;
   }
   holdForBurst(bot.id, { kind: "user", text, voice, attachments, channel, thread: thread || undefined, skill, ...(goal ? { goal } : {}) }, enqueue); // OpenClaw A6 (chatburst.ts)
@@ -618,7 +619,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
         turn.tainted = true;
         if (trigger.kind === "user") for (const h of hostsIn(trigger.text)) turn.hosts.add(h);
         const extra = await drainSteering(bot, turn);
-        const words = `${stampLine(user.id)}\n${triggerMessage(trigger)}`; // L92 (turnstamp.ts)
+        const words = `${stampLine(user.id)}\n${triggerMessage(trigger, reportLanguageFor(trigger.kind, bot, user.locale))}`; // L92 (turnstamp.ts)
         const note = handedBack.delete(botId) ? "[The user took control of your computer since your last turn and has handed it back. Look at the screen before relying on what you saw earlier.]\n" : "";
         const heard = turnNotes(feedbackNote(bot, thread), bot, thread, trigger); // L63 stop recap, L79 plan mode (turnnotes.ts)
         // A subscription tool keeps one session of its own: a thread reply carries the message it hangs on every time.
@@ -686,7 +687,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       const extra = await drainSteering(bot, turn);
       // The time travels with each message instead of sitting in the system prompt, so that prompt stays identical and cached.
       const ruleNote = scoped.length ? `[Rules ${user.name} set for this routine (their own words — follow them; a rule that says to ask first wins):\n${scoped.map((r) => `- ${r.text}`).join("\n")}]\n` : "";
-      const stamped = `${stampLine(user.id)}\n${ruleNote}${goalLine}${triggerMessage(trigger)}`;
+      const stamped = `${stampLine(user.id)}\n${ruleNote}${goalLine}${triggerMessage(trigger, reportLanguageFor(trigger.kind, bot, user.locale))}`;
       const first = trigger.kind === "user" ? await userBlocks(botId, stamped, trigger.attachments) : [text(stamped)];
       const linkNote = userLinkHint(turn, trigger);
       if (linkNote) first.push(text(linkNote));
@@ -949,7 +950,7 @@ async function modelLoop(turn: Turn) {
     carry = null;
     const call = () => provider.runTurn({
       // The turn's stop, and "Switch AI" for this call only (watch.ts).
-      model, system: turn.system, tools: requestingReport ? [] : turn.tools, effort: bot.effort as Effort, webSearch: !requestingReport && !bot.disabledTools.includes("web"), signal: callSignal(bot.id, turn.signal),
+      model, system: turn.system, tools: requestingReport ? [] : turn.tools, effort: bot.effort as Effort, conversationKey: `${bot.id}-${turn.thread || 0}`, webSearch: !requestingReport && !bot.disabledTools.includes("web"), signal: callSignal(bot.id, turn.signal),
       freeRelay: freeRelay && nextFree() >= 0,
       // Old pictures dropped (only the latest screenshots of this turn are sent again), old long tool results pruned.
       messages: prepareMessages(history.load(bot.id, turn.generation, turn.thread)),
@@ -1433,7 +1434,7 @@ async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "e
   if (st.approvalId) {
     const status = approvals.byId(st.approvalId)?.status;
     if (status === "pending") return "paused";
-    decided = status === "allowed" || status === "always" ? "allow" : "deny";
+    decided = status === "allowed" || status === "always" ? "allow" : "deny"; ownerAnswered({ bot, user, thread: st.thread ?? turn.thread }, decided === "allow"); // coupe-circuit du relecteur (reviewbreaker.ts)
     answered = st.approvalId;
     st.approvalId = "";
   }

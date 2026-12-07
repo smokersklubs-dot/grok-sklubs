@@ -167,6 +167,41 @@ test("missing terminal events, malformed events and excessive output cannot prod
   }
 });
 
+test("Codex rejects duplicate terminal events without replacing the first known token counters", async t => {
+  for (const duplicate of [
+    { type: "turn.completed", usage: { input_tokens: 1, cached_input_tokens: 0, output_tokens: 1 } },
+    { type: "turn.failed", error: { message: "PRIVATE_LATE_ERROR" } },
+  ]) {
+    const { local, launches } = await fixture(t, child => finish(child, [...completed, duplicate] as any));
+    const lines: string[] = [];
+    assert.equal((await invoke(local, undefined, lines)).code, 1);
+    const trace = local.traces()[0];
+    assert.equal(trace.terminal, "failed");
+    assert.equal(trace.failure, "duplicate_terminal");
+    assert.deepEqual(trace.usage, { inputTokens: 100, cachedTokens: 20, outputTokens: 10 });
+    assert.equal(trace.events.filter(event => event.type === "turn.completed").length, 1);
+    assert.equal(JSON.parse(lines.at(-1)!).type, "turn.failed");
+    assert.equal(launches[0].child.kills[0], "SIGTERM");
+    assert.doesNotMatch(JSON.stringify({ trace, lines }), /PRIVATE_LATE_ERROR/);
+  }
+});
+
+test("Codex rejects a restarted turn, late answer or native activity after its successful terminal event", async t => {
+  for (const late of [
+    { type: "turn.started", model: "PRIVATE_LATE_MODEL" },
+    { type: "item.completed", item: { type: "agent_message", text: "PRIVATE_LATE_ANSWER" } },
+    { type: "item.started", item: { type: "command_execution", command: "PRIVATE_LATE_COMMAND" } },
+  ]) {
+    const { local } = await fixture(t, child => finish(child, [...completed, late] as any));
+    const lines: string[] = [];
+    assert.equal((await invoke(local, undefined, lines)).code, 1);
+    const trace = local.traces()[0];
+    assert.equal(trace.failure, "event_after_terminal");
+    assert.deepEqual(trace.usage, { inputTokens: 100, cachedTokens: 20, outputTokens: 10 });
+    assert.doesNotMatch(JSON.stringify({ trace, lines }), /PRIVATE_LATE_/);
+  }
+});
+
 test("native token usage requires complete valid counters and snapshots cannot mutate evidence", async t => {
   for (const value of [null, {}, { input_tokens: 1, output_tokens: 1 }, { input_tokens: 1, output_tokens: -1, cached_input_tokens: 0 }, { input_tokens: 1, output_tokens: 1, cached_input_tokens: 2 }]) assert.equal(nativeUsage(value), null);
   assert.deepEqual(nativeUsage({ input_tokens: 0, output_tokens: 0, cached_input_tokens: 0 }), { inputTokens: 0, outputTokens: 0, cachedTokens: 0 });

@@ -11,7 +11,7 @@ import { useSyncExternalStore } from "react";
 import { LOCALE_INTL, LOCALE_LABELS, isLocale as isKnownLocale, localeFromTag, type Locale } from "../../../server/src/clientshared/locales";
 import { en, type Dict } from "./en";
 import { fr } from "./fr";
-import { setLookup } from "./lookup";
+import { fill, setLookup } from "./lookup";
 
 export type { Locale };
 export type Key = keyof typeof en;
@@ -122,8 +122,8 @@ function subscribe(fn: () => void): () => void {
 
 function translate(locale: Locale, key: Key, vars?: Vars): string {
   const text = DICTS[locale]?.[key] ?? en[key] ?? key;
-  if (!vars) return text;
-  return text.replace(/\{(\w+)\}/g, (m, name: string) => (name in vars ? String(vars[name]) : m));
+  // A text missing in this language is English: its plural forms follow English rules.
+  return fill(text, vars, DICTS[locale]?.[key] !== undefined ? locale : "en");
 }
 
 /** Look up a text in the current language. */

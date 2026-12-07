@@ -1,5 +1,5 @@
 import { cacheLayout } from "./cachelayout.js";
-import { coarenaErgoToolSchema, isCoarenaErgo, isCoarenaQuotaError } from "./coarena-ergo.js";
+import { isXaiBaseUrl, xaiConvId, xaiEffort } from "./xai.js";
 import { toolsForCall } from "./toolsearch.js";
 import { ThinkSplitter } from "./thinktags.js";
 import { repairJson } from "./jsonrepair.js";
@@ -18,29 +18,6 @@ interface WireOpts { providerId: string; echoReasoning: boolean; images: boolean
 
 const NO_IMAGE = "[An image was here; this model does not read images.]";
 const validTokens = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
-
-/**
- * Cloudflare Quick Tunnels do not support Server-Sent Events. A Kaggle/Ollama
- * endpoint exposed through trycloudflare.com must use JSON responses instead.
- * Other OpenAI-compatible providers keep their existing streaming behavior.
- */
-export function isCloudflareQuickTunnel(baseUrl: string): boolean {
-  try {
-    const url = new URL(baseUrl);
-    return url.protocol === "https:" && /^[a-z0-9-]+\.trycloudflare\.com$/i.test(url.hostname);
-  } catch { return false; }
-}
-
-/**
- * Cloudflare's own answers for a Quick Tunnel that cannot help: 524, no response from the origin within its 100 s proxy
- * read timeout (https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-524/);
- * 530, the tunnel is no longer connected. Neither is worth a new try of the same call.
- */
-export function quickTunnelFailure(label: string, status: number): ProviderError {
-  return status === 524
-    ? new ProviderError(`${label}: no answer within Cloudflare's 100 s limit for a temporary tunnel (524). Try a shorter request or a smaller model.`, { status, transient: false, code: "timeout" })
-    : new ProviderError(`${label}: the temporary tunnel is closed (${status}). Restart the Kaggle notebook and update the address in Mon service.`, { status, transient: false });
-}
 
 function toWire(system: string, messages: ChatMessage[], o: WireOpts = { providerId: "", echoReasoning: false, images: true }): WireMessage[] {
   const out: WireMessage[] = [{ role: "system", content: system }];
@@ -184,17 +161,15 @@ export class OpenAiCompatProvider implements LlmProvider {
     // the core tools plus those loaded this turn (llm/toolsearch.ts; no documented deferred loading on this API).
     const laid = cacheLayout(req.system, req.messages);
     const tools = toolsForCall(req.tools, req.messages);
-    const quickTunnel = isCloudflareQuickTunnel(this.opts.baseUrl);
     const body: Record<string, unknown> = {
       model: req.model,
-      stream: !quickTunnel,
-      ...(!quickTunnel ? { stream_options: { include_usage: true } } : {}),
+      stream: true,
+      stream_options: { include_usage: true },
       messages: toWire(laid.system, laid.messages, { providerId: this.id, echoReasoning: !!this.opts.echoReasoning, images: this.opts.imagesFor?.(req.model) ?? this.opts.images !== false }),
     };
     if (tools.length) {
-      const adaptSchema = isCoarenaErgo(this.opts.baseUrl, req.model);
       body.tools = tools.map((t) => ({ type: "function", function: {
-        name: t.name, description: t.description, parameters: adaptSchema ? coarenaErgoToolSchema(t.inputSchema) : t.inputSchema,
+        name: t.name, description: t.description, parameters: t.inputSchema,
       } }));
     }
     Object.assign(body, this.opts.extraBody?.(req, tools.length > 0) ?? {});
@@ -212,12 +187,17 @@ export class OpenAiCompatProvider implements LlmProvider {
       body[field] = req.maxTokens;
     }
     if (this.opts.sendsEffort) body.reasoning_effort = req.effort === "low" ? "low" : req.effort === "medium" ? "medium" : "high";
+    // xAI (llm/xai.ts): its own effort levels per model, and one conversation id so its prompt cache hits reliably.
+    const xai = isXaiBaseUrl(this.opts.baseUrl);
+    const xaiLevel = xai ? xaiEffort(req.model, req.effort) : undefined;
+    if (xaiLevel) body.reasoning_effort = xaiLevel;
+    const convId = xai ? xaiConvId(req.conversationKey) : undefined;
 
     let res: Response;
     try {
       res = await (this.opts.fetch ?? fetch)(`${this.opts.baseUrl.replace(/\/$/, "")}/chat/completions`, {
         method: "POST",
-        headers: { ...this.opts.headers, "content-type": "application/json", authorization: `Bearer ${this.key()}` },
+        headers: { ...this.opts.headers, ...(convId ? { "x-grok-conv-id": convId } : {}), "content-type": "application/json", ...(this.key() ? { authorization: `Bearer ${this.key()}` } : {}) },
         body: JSON.stringify(body),
         signal: req.signal,
       });
@@ -229,49 +209,22 @@ export class OpenAiCompatProvider implements LlmProvider {
     req.onActivity?.(); // the answer has started (its headers are in)
     if (!res.ok || !res.body) {
       const detail = (await res.text().catch(() => "")).slice(0, 400);
-      if (isCoarenaQuotaError(this.opts.baseUrl, req.model, res.status, detail)) {
-        const retryAfterMs = /resets at 00:00 UTC/i.test(detail) ? 86_400_000 - Date.now() % 86_400_000 : retryAfterOf(res.headers);
-        throw new ProviderError("Coarena free quota exhausted", { status: res.status, transient: false, code: "out_of_credit", retryAfterMs, requestId: requestIdOf(res.headers) });
-      }
       const own = this.opts.httpError?.(res.status, detail, retryAfterOf(res.headers));
       if (own) throw own;
-      // Quick Tunnel: Cloudflare gives up after 100 s without a response (524), and answers 530 once the tunnel is gone
-      // (the Kaggle session ended). Another try would redo the same long generation, or knock on a closed tunnel:
-      // move straight on to the backup model instead (agent/loop.ts, a non-transient error).
-      if (quickTunnel && (res.status === 524 || res.status === 530)) throw quickTunnelFailure(this.label, res.status);
       if (isContextTooLong(res.status, detail)) throw new ProviderError(`${this.label}: the request is too long for the model (${detail})`, { status: res.status, transient: false, code: "context_length" });
       const rid = requestIdOf(res.headers);
       if (isContentFiltered(res.status, detail)) throw new ProviderError(`${this.label} API error ${res.status}${withRequestId(rid)}: ${detail}`, { status: res.status, transient: false, code: "content_filter", requestId: rid });
       throw new ProviderError(`${this.label} API error ${res.status}${withRequestId(rid)}: ${detail}`, { status: res.status, transient: isTransientStatus(res.status), retryAfterMs: retryAfterOf(res.headers), requestId: rid });
     }
 
-    // A Quick Tunnel can forward a JSON response, but cannot pass an SSE stream.
-    // Normalize the complete reply into one in-memory event so all existing
-    // parsing, tool-call handling, reasoning and usage accounting stay shared.
-    let answerStream = res.body;
-    if (quickTunnel) {
-      let full: any;
-      try { full = await res.json(); }
-      catch { throw new ProviderError(`${this.label}: invalid JSON response from temporary tunnel`, { transient: true }); }
-      const choice = full?.choices?.[0];
-      const message = choice?.message;
-      if (!message || typeof message !== "object") {
-        throw new ProviderError(`${this.label}: invalid chat completion from temporary tunnel`, { transient: true });
-      }
-      const delta = {
-        ...(typeof message.content === "string" ? { content: message.content } : {}),
-        // Ollama sends the thinking as `reasoning` (Message in its openai/openai.go), DeepSeek-style APIs as `reasoning_content`.
-        ...(typeof message.reasoning_content === "string" ? { reasoning_content: message.reasoning_content }
-          : typeof message.reasoning === "string" ? { reasoning_content: message.reasoning } : {}),
-        ...(Array.isArray(message.tool_calls) ? {
-          tool_calls: message.tool_calls.map((tc: any, index: number) => ({
-            index, id: tc.id, function: tc.function,
-          })),
-        } : {}),
-      };
-      const event = { choices: [{ delta, finish_reason: choice.finish_reason ?? "stop" }], usage: full.usage };
-      answerStream = new Response(`data: ${JSON.stringify(event)}\n\ndata: [DONE]\n\n`).body!;
+    // A JSON completion or an HTML proxy page is not the SSE response we requested.
+    // Cancel it before reading private response data; compatible streams may omit their content type.
+    const contentType = (res.headers.get("content-type") ?? "").split(";", 1)[0].trim().toLowerCase();
+    if (contentType === "application/json" || contentType.endsWith("+json") || contentType === "text/html" || contentType === "application/xhtml+xml") {
+      await res.body.cancel().catch(() => {});
+      throw new ProviderError(`${this.label}: expected a streaming response, but the provider returned JSON or HTML.`, { transient: false });
     }
+    const answerStream = res.body;
 
     let reasoning = "";
     // Reasoning written inline as <think>…</think> by open models goes to the reasoning view, never to the reply (thinktags.ts).
@@ -280,6 +233,7 @@ export class OpenAiCompatProvider implements LlmProvider {
     const calls = new Map<number, { id: string; name: string; args: string }>();
     const usage: TurnResult["usage"] = { inputTokens: 0, outputTokens: 0, cachedTokens: 0 };
     let hasTokenUsage = false;
+    let sawChoice = false;
     const decoder = new TextDecoder();
     let buffer = "";
     for await (const chunk of answerStream as unknown as AsyncIterable<Uint8Array>) {
@@ -294,6 +248,7 @@ export class OpenAiCompatProvider implements LlmProvider {
         if (!payload || payload === "[DONE]") continue;
         let evt: any;
         try { evt = JSON.parse(payload); } catch { continue; }
+        if (!evt || typeof evt !== "object" || Array.isArray(evt)) continue;
         if (evt.usage) {
           const input = evt.usage.prompt_tokens, output = evt.usage.completion_tokens;
           // DeepSeek also reports it as prompt_cache_hit_tokens (https://api-docs.deepseek.com/api/create-chat-completion).
@@ -313,7 +268,10 @@ export class OpenAiCompatProvider implements LlmProvider {
         // https://openrouter.ai/docs/api-reference/limits.md#mid-stream-rate-limits): a failed call, not an empty answer.
         if (evt.error && typeof evt.error === "object") { const st = Number(evt.error.code); throw new ProviderError(`${this.label} API error ${Number.isFinite(st) ? st : "?"}: ${String(evt.error.message ?? "").slice(0, 300)}`, { status: Number.isFinite(st) ? st : undefined, transient: Number.isFinite(st) ? isTransientStatus(st) : true }); }
         const choice = evt.choices?.[0];
-        if (!choice) continue;
+        if (!choice || typeof choice !== "object" || Array.isArray(choice)) continue;
+        const validDelta = choice.delta && typeof choice.delta === "object" && !Array.isArray(choice.delta);
+        if (!validDelta && !(typeof choice.finish_reason === "string" && choice.finish_reason)) continue;
+        sawChoice = true;
         if (choice.finish_reason) finish = choice.finish_reason;
         const delta = choice.delta ?? {};
         if (typeof delta.reasoning_content === "string" && delta.reasoning_content) { reasoning += delta.reasoning_content; req.onReasoning?.(delta.reasoning_content); }
@@ -336,6 +294,7 @@ export class OpenAiCompatProvider implements LlmProvider {
       }
     }
 
+    if (!sawChoice) throw new ProviderError(`${this.label}: no valid streaming response was received.`, { transient: true });
     split.end();
     const text = split.text;
     const content: Block[] = [];

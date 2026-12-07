@@ -109,3 +109,19 @@ test("the bot's prompt asks for the account language when the conversation has n
   assert.match(languageLine({ id: "no-such-bot", generation: 0 }, "zh"), /none yet: use Simplified Chinese/);
   assert.match(languageLine({ id: "no-such-bot", generation: 0 }, "fr"), /none yet: use French/);
 });
+
+test("every API refusal written as fail(status, \"…\") has its text in every language (no English left to customers)", async () => {
+  const { readFileSync, readdirSync, statSync } = await import("node:fs");
+  const { trPlain } = await import("../src/i18n.js");
+  const src = path.join(import.meta.dirname, "..", "src");
+  const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = path.join(d, f); return statSync(p).isDirectory() ? walk(p) : p.endsWith(".ts") ? [p] : []; });
+  const left: string[] = [];
+  for (const file of walk(src)) {
+    for (const m of readFileSync(file, "utf8").matchAll(/fail\((\d{3}), "((?:[^"\\]|\\.)*)"\)/g)) {
+      const en = JSON.parse(`"${m[2]}"`) as string;
+      if (en === "…") continue; // apierrors.ts: the ellipsis of a cut message, not a refusal
+      for (const l of ["fr", "es", "de", "it", "pt", "zh"] as const) if (trPlain(l, en) === en) left.push(`${l} ${path.relative(src, file)}: ${en}`);
+    }
+  }
+  assert.deepEqual(left, []);
+});

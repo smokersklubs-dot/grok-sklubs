@@ -2,7 +2,7 @@
  * Gallery « finitions » (section=finitions): L161 second half on the real components, from fixtures.
  *   Réglages → Général: « Thèmes proposés par tes bots » (one applied, one proposal, one that no longer passes)
  *   Aujourd'hui: « Récap de toute l'équipe » (a bot left aside first, one with work waiting, one quiet)
- *   Réglages → Ordinateurs: the queue line of a shared computer
+ *   Réglages → Bureaux des bots: the queue line of a shared computer
  *   view=applied  the same page with the applied theme laid over the app (lib/customtheme.ts)
  *   empty=1    no theme proposed, nothing to sum up
  */

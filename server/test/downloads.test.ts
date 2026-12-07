@@ -17,7 +17,7 @@ process.env.PUBLIC_URL = "http://127.0.0.1";
 process.env.RELEASE_DOWNLOADS = "0";
 
 const { api } = await import("../src/routes.js");
-const { appDownloads, relayDownloads } = await import("../src/relay.js");
+const { appDownloads, relayDownloads, releaseFilesOf } = await import("../src/relay.js");
 import type { AppDownloads } from "../src/shared.js";
 
 test("GET /api/downloads is public and always gives the releases page", async () => {
@@ -102,4 +102,47 @@ test("/download/sklubot.apk redirects to the latest standard APK or the installa
   const old = await app.request("/download/sklubot.apk");
   assert.equal(old.status, 302);
   assert.equal(old.headers.get("location"), "/telecharger");
+});
+
+test("GitHub releases: the newest published desktop-v release wins, never a draft or a prerelease, with checksums and notes", () => {
+  const base = "https://github.com/smokersklubs-dot/grok-sklubs/releases";
+  const rel = (tag: string, version: string, extra: Record<string, unknown> = {}) => ({
+    tag_name: tag, html_url: `${base}/tag/${tag}`, draft: false, prerelease: false, ...extra,
+    assets: [
+      { name: "SHA256SUMS.txt", size: 537, browser_download_url: `${base}/download/${tag}/SHA256SUMS.txt` },
+      ...["win.exe", "win.zip", "mac.dmg", "mac.zip", "linux.AppImage", "linux.deb"].map((k) => ({ name: `Sklubot-${version}-${k}`, size: 100, browser_download_url: `${base}/download/${tag}/Sklubot-${version}-${k}` })),
+    ],
+  });
+  // GitHub lists the newest first; the order must not matter.
+  const list = [
+    rel("desktop-v1.3.0", "1.3.0", { draft: true }),
+    rel("desktop-v1.2.1", "1.2.1", { prerelease: true }),
+    { ...rel("desktop-v9.0.0", "9.0.0"), draft: undefined }, // a field missing: not trusted
+    rel("other-v8.0.0", "8.0.0"),
+    rel("desktop-v1.1.1", "1.1.1"),
+    rel("desktop-v1.2.0", "1.2.0"),
+    { tag_name: "app-v1.2.0", html_url: `${base}/tag/app-v1.2.0`, draft: false, prerelease: false, assets: [
+      { name: "SHA256SUMS.txt", size: 92, browser_download_url: `${base}/download/app-v1.2.0/SHA256SUMS.txt` },
+      { name: "sklubot-android-1.2.0.apk", size: 75, browser_download_url: `${base}/download/app-v1.2.0/sklubot-android-1.2.0.apk` },
+      { name: "Sklubot-7.0.0-win.exe", size: 1, browser_download_url: "https://evil.example/Sklubot-7.0.0-win.exe" },
+    ] },
+  ];
+  const files = releaseFilesOf(list);
+  assert.ok(files.every((f) => f.url.startsWith("https://github.com/")));
+  assert.ok(!files.some((f) => /1\.3\.0|1\.2\.1|9\.0\.0|8\.0\.0|7\.0\.0/.test(f.name)), "drafts, prereleases, other tags and other hosts are left out");
+  const d = appDownloads(path.join(tmpdir(), "does-not-exist-sklubot"), files);
+  assert.deepEqual(d.desktop.map((f) => f.name), ["Sklubot-1.2.0-linux.AppImage", "Sklubot-1.2.0-linux.deb", "Sklubot-1.2.0-mac.dmg", "Sklubot-1.2.0-mac.zip", "Sklubot-1.2.0-win.exe", "Sklubot-1.2.0-win.zip"]);
+  for (const f of d.desktop) {
+    assert.equal(f.sha256Url, `${base}/download/desktop-v1.2.0/SHA256SUMS.txt`);
+    assert.equal(f.notesUrl, `${base}/tag/desktop-v1.2.0`);
+  }
+  assert.equal(d.android?.version, "1.2.0");
+  assert.equal(d.android?.sha256Url, `${base}/download/app-v1.2.0/SHA256SUMS.txt`);
+  assert.equal(d.android?.notesUrl, `${base}/tag/app-v1.2.0`);
+  assert.deepEqual(releaseFilesOf({ message: "API rate limit exceeded" }), []);
+});
+
+test("an .rpm build is offered like the others once a release has one", () => {
+  const d = appDownloads(path.join(tmpdir(), "does-not-exist-sklubot"), [{ name: "Sklubot-1.2.0-linux.rpm", url: "https://github.com/x/y/releases/download/desktop-v1.2.0/Sklubot-1.2.0-linux.rpm", size: 9 }]);
+  assert.deepEqual(d.desktop.map((f) => [f.os, f.kind]), [["linux", "rpm"]]);
 });

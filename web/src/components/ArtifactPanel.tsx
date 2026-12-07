@@ -81,13 +81,13 @@ function ArtifactPanelContent({
   const canEdit = !readOnly && botId && botId === project?.botId && version?.id === current?.id;
   const canReadSource = !readOnly && botId && botId === project?.botId && (project?.files.includes("artifact-project.json") || editorDirty);
   const chooseVersion = (id: number) => {
-    if (id === version?.id || !mayLeaveArtifact(token)) return;
+    if (id === version?.id || !mayLeaveArtifact(token, () => chooseVersion(id))) return;
     setHeldVersion(null); setEditorDirty(false);
     setSelected(id === current?.id ? 0 : id);
   };
   const currentVersion = () => { setHeldVersion(null); setEditorDirty(false); setSelected(0); setRetry((n) => n + 1); };
   const restore = async () => {
-    if (!version || !mayLeaveArtifact(token)) return;
+    if (!version || !mayLeaveArtifact(token, () => void restore())) return;
     setError("");
     try { await api("POST", `${base}/versions/${version.id}/restore`); currentVersion(); }
     catch (e) { setError(errText(e)); }

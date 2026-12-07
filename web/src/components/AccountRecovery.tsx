@@ -347,6 +347,7 @@ export function ServerMailSettings() {
   const fill = (v: SmtpView) => { setView(v); setForm({ host: v.host, port: String(v.port), tlsMode: v.tlsMode, username: v.username, password: "", from: v.from }); };
   const load = async () => {
     const request = ++generation.current;
+    if (useStore.getState().serverOwner === false) { setForbidden(true); setLoading(false); return; } // prod audit P14: owner-only
     setLoading(true); setError(null);
     try { const r = await api<SmtpView>("GET", "/settings/smtp"); if (request === generation.current) fill(r); }
     catch (e) { if (request === generation.current) { if (e instanceof ApiError && e.status === 403) setForbidden(true); else setError(errText(e)); } }

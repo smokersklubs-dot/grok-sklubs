@@ -180,12 +180,16 @@ export function ComputerViewer({ botId }: { botId: string }) {
   const engine = computer ? computer.browser : true;
   const linux = computer?.kind === "linux";
   const [waking, setWaking] = useState(false);
+  // Audit 4: a failed wake says why (the server's text, e.g. a full disk, already says what to do), never silently.
+  const [wakeError, setWakeError] = useState<string | null>(null);
   const wakeUp = async () => {
     setWaking(true);
-    try { await api("POST", `/bots/${botId}/desktop/wake`); } catch { /* the status line shows the problem */ }
+    setWakeError(null);
+    try { await api("POST", `/bots/${botId}/desktop/wake`); } catch (e) { setWakeError(t("details.wakeFailed", { error: errText(e) })); }
     setWaking(false);
     refresh();
   };
+  const online = useStore((s) => s.online);
   const rec = useStore((s) => s.recordings[botId] ?? null);
   const [note, setNote] = useState("");
   const [teachError, setTeachError] = useState<string | null>(null);
@@ -215,7 +219,7 @@ export function ComputerViewer({ botId }: { botId: string }) {
   const { url, status, refresh } = useScreen(botId, live && liveUp ? 15_000 : 1000, engine);
   // The screen's password refused (noVNC « securityfailure »): its own message, no endless reconnecting (lib/screenproblem.ts).
   const [authRefused, setAuthRefused] = useState<string | null>(null);
-  const problem = screenProblem({ status, liveAuth: authRefused === liveKey ? "refused" : null, linux, asleep: linux && desktop?.open === false });
+  const problem = screenProblem({ status, liveAuth: authRefused === liveKey ? "refused" : null, linux, asleep: linux && desktop?.open === false, offline: online === false });
 
   // Leaving control mode ("Hand back", closing the viewer while in control) tells the server once,
   // so the bot looks at its screen again before relying on what it saw earlier.
@@ -440,9 +444,11 @@ export function ComputerViewer({ botId }: { botId: string }) {
         : t("viewer.watching")
       : status === "none"
         ? linux ? t("viewer.asleep") : t("viewer.noDesktop")
-        : status === "error"
-          ? t("details.unreachable")
-          : t("common.connecting");
+        : online === false
+          ? t("details.serverLost")
+          : status === "error"
+            ? t("details.unreachable")
+            : waking || (linux && desktop?.open === false) ? t("viewer.waking") : t("common.connecting");
 
   return (
     <div
@@ -527,7 +533,7 @@ export function ComputerViewer({ botId }: { botId: string }) {
             </TouchScreen>
           </div>
         ) : problem ? (
-          <ScreenProblemView problem={problem} name={bot.name} waking={waking} onWake={wakeUp} onRetry={refresh} />
+          <ScreenProblemView problem={problem} name={bot.name} waking={waking} error={wakeError} onWake={wakeUp} onRetry={() => { if (online === false) void import("../events").then((m) => m.retryEvents()); refresh(); }} />
         ) : status === "none" ? (
           <div className="viewer-empty">
             <Icon name="monitor" size={40} />

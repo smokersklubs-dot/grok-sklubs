@@ -6,7 +6,7 @@ import { body, fail } from "./routeinput.js";
 import { audit, type UserRecord } from "./store.js";
 
 /**
- * Settings → Computers, « Téléphones Android (USB) » of one linked computer (androidusb.ts, protocol 1.9). Behind the
+ * Settings → My linked devices, « Téléphones Android (USB) » of one linked computer (androidusb.ts, protocol 1.9). Behind the
  * session like every /api route; another account's computer is a 404, whatever its state.
  *
  *  GET  /relay/devices/:id/android        { online, supported, adb: { found, version? }, devices: [...], checkedAt }

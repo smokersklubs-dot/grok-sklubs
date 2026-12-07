@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { OpenAiCompatOptions } from "../src/llm/openai-compat.js";
-import type { TurnRequest, TurnUsage } from "../src/llm/types.js";
+import { ProviderError, type TurnRequest, type TurnUsage } from "../src/llm/types.js";
 
 const data = mkdtempSync(join(tmpdir(), "sklubot-eval-usage-"));
 process.env.DATA_DIR = data;
@@ -92,15 +92,77 @@ test("a complete report resolves earlier partial usage and later cost-only event
   assert.equal(separate.unavailable, true, "two incomplete events are not a complete token report");
 });
 
-test("Quick Tunnel JSON responses share the same missing-usage handling", async () => {
-  for (const usage of [undefined, { prompt_tokens: 12 }, { prompt_tokens: 12, completion_tokens: 3 }]) {
+test("JSON and HTML replies to a streaming request are refused without reading private response data", async () => {
+  for (const contentType of ["application/json", "Application/JSON; charset=utf-8", "application/problem+json", "text/html; charset=utf-8", "application/xhtml+xml"]) {
+    let cancelled = false, reads = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        reads++;
+        controller.enqueue(new TextEncoder().encode(JSON.stringify({ choices: [{ message: { content: "PRIVATE_RESPONSE_BODY" }, finish_reason: "stop" }], usage: { prompt_tokens: 12, completion_tokens: 3 } })));
+        controller.close();
+      },
+      cancel() { cancelled = true; },
+    }, { highWaterMark: 0 });
     const provider = new OpenAiCompatProvider({
       id: "evaluation", label: "Evaluation", models: [model], baseUrl: "https://evaluation.trycloudflare.com/v1",
       apiKeyEnv: "", apiKey: () => "test-only-key",
-      fetch: async () => Response.json({ choices: [{ message: { content: "ok" }, finish_reason: "stop" }], usage }),
+      fetch: async (_url, init) => {
+        assert.equal(JSON.parse(String(init.body)).stream, true);
+        return new Response(body, { headers: { "content-type": contentType } });
+      },
     });
-    const result = await provider.runTurn(request);
-    assert.equal(result.usage.unavailable, usage?.completion_tokens === 3 ? undefined : true);
+    await assert.rejects(provider.runTurn(request), (error: unknown) => {
+      assert.ok(error instanceof ProviderError);
+      assert.equal(error.transient, false);
+      assert.match(error.message, /expected a streaming response/);
+      assert.doesNotMatch(error.message, /PRIVATE_RESPONSE_BODY/);
+      return true;
+    });
+    assert.equal(cancelled, true, contentType);
+    assert.equal(reads, 0, "an incompatible response body is cancelled, not consumed");
+  }
+});
+
+test("an empty or unrecognized SSE response cannot become a completed answer", async () => {
+  for (const body of [
+    "", '<html>PRIVATE_RESPONSE_BODY</html>',
+    JSON.stringify({ choices: [{ message: { content: "PRIVATE_RESPONSE_BODY" }, finish_reason: "stop" }], usage: { prompt_tokens: 12, completion_tokens: 3 } }),
+    "data: [DONE]\n\n", 'data: {"choices":[]}\n\n', 'data: {"choices":[{}]}\n\n', 'data: {"choices":["invalid"]}\n\n',
+    'data: {"choices":[],"usage":{"prompt_tokens":12,"completion_tokens":3}}\n\ndata: [DONE]\n\n',
+  ]) {
+    const provider = new OpenAiCompatProvider({
+      id: "evaluation", label: "Evaluation", models: [model], baseUrl: "https://evaluation.example.invalid/v1",
+      apiKeyEnv: "", apiKey: () => "test-only-key",
+      fetch: async () => new Response(new TextEncoder().encode(body)),
+    });
+    await assert.rejects(provider.runTurn(request), (error: unknown) => {
+      assert.ok(error instanceof ProviderError);
+      assert.match(error.message, /no valid streaming response/);
+      assert.doesNotMatch(error.message, /PRIVATE_RESPONSE_BODY/);
+      return true;
+    });
+  }
+});
+
+test("valid SSE keeps its answer and telemetry with or without a content type, including a Quick Tunnel hostname", async () => {
+  for (const baseUrl of ["https://evaluation.example.invalid/v1", "https://evaluation.trycloudflare.com/v1"]) {
+    for (const contentType of [undefined, "text/event-stream; charset=utf-8"]) {
+      const body = `data: ${JSON.stringify({ ...answer, usage: { prompt_tokens: 12, completion_tokens: 3 } })}\n\ndata: [DONE]\n\n`;
+      const provider = new OpenAiCompatProvider({
+        id: "evaluation", label: "Evaluation", models: [model], baseUrl,
+        apiKeyEnv: "", apiKey: () => "test-only-key",
+        fetch: async (_url, init) => {
+          assert.equal(JSON.parse(String(init.body)).stream, true);
+          const response = new Response(new TextEncoder().encode(body), { headers: contentType ? { "content-type": contentType } : undefined });
+          assert.equal(response.headers.get("content-type"), contentType ?? null);
+          return response;
+        },
+      });
+      const result = await provider.runTurn(request);
+      assert.deepEqual(result.content, [{ type: "text", text: "ok" }]);
+      assert.equal(result.stopReason, "end");
+      assert.deepEqual(result.usage, { inputTokens: 12, outputTokens: 3, cachedTokens: 0 });
+    }
   }
 });
 

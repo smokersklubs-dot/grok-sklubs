@@ -6,6 +6,12 @@ export const TURN_FR: Record<string, string> = {
   "{bot} deleted: {names}. They stay {days} days in the trash.": "{bot} a supprimé : {names}. Ils restent {days} jours dans la corbeille.",
   // OBT-052 (convshareroutes.ts)
   "Type the bot's name to confirm.": "Tape le nom du bot pour confirmer.",
+  // OBT-025 / OBT-029 (turncontrolroutes.ts)
+  "Write the new text.": "Écris le nouveau texte.", "This message already waits in a thread.": "Ce message attend déjà dans un fil.", "Several messages were joined into this one: it can be removed, not moved.": "Plusieurs messages ont été réunis dans celui-ci : il peut être retiré, pas déplacé.", "This message cannot move further, or the bot has already read it.": "Ce message ne peut pas aller plus loin, ou le bot l'a déjà lu.", "Several messages were joined into this one: it can be removed, not edited.": "Plusieurs messages ont été réunis dans celui-ci : tu peux le retirer, pas le modifier.",
+  // OBT-076 (threadmeta.ts)
+  "That thread does not exist.": "Ce fil n'existe pas.", "The bot is working in this thread: wait for it to finish, or stop it, then delete.": "Le bot travaille dans ce fil : attends qu'il ait fini, ou arrête-le, puis supprime.", "Too late: this thread is already deleted.": "Trop tard : ce fil est déjà supprimé.",
+  // OBT-043 (turncontrolroutes.ts)
+  "This wait is already over.": "Cette attente est déjà terminée.", "Wait cancelled: {bot} will not come back to this by itself ({reason}).": "Attente annulée : {bot} ne reviendra pas dessus tout seul ({reason}).",
   // OBT-183 (native/sendhold.ts)
   "Sending the email to {to} in {n} s.": "Envoi de l'e-mail à {to} dans {n} s.", "Sending the email in {n} s.": "Envoi de l'e-mail dans {n} s.", "Too late: this message was already sent.": "Trop tard : ce message est déjà parti.",
   // L94 (agent/steering.ts, turncontrolroutes.ts)
@@ -32,8 +38,12 @@ export const TURN_FR: Record<string, string> = {
   "End check: this needs you before it can be finished — {reason}": "Contrôle de fin : il faut ton aide pour finir — {reason}",
   "End check: this work is blocked — {reason}": "Contrôle de fin : ce travail est bloqué — {reason}",
   // L97 (agent/waitlater.ts)
-  "⏰ I will come back to this in {min} min (around {time} UTC): {reason}": "⏰ Je repasse dans {min} min (vers {time} UTC) : {reason}",
+  "⏰ I will come back to this in {min} min (around {time}): {reason}": "⏰ Je repasse dans {min} min (vers {time}) : {reason}",
+  "⏰ I will come back to this on {when}: {reason}": "⏰ Je repasse le {when} : {reason}",
+  "back at {time}": "de retour à {time}",
   "back in {min} min": "de retour dans {min} min", "Coming back later": "Repasse plus tard",
+  "You refused {n} actions in a row: I stop deciding alone here and ask you for each action until your next message.": "Tu as refusé {n} actions de suite : j'arrête de décider seul ici et je te demande chaque action jusqu'à ton prochain message.",
+  "You refused {n} actions in a row in this conversation: I ask you for each one until your next message.": "Tu as refusé {n} actions de suite dans cette discussion : je te demande chacune jusqu'à ton prochain message.",
   // L79 (agent/richquestion.ts)
   "Proposing a plan": "Propose un plan",
   // L98 (agent/undoable.ts)

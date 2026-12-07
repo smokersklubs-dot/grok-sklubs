@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react"; import { BotTrash } from "./BotLifecycle"; import { TeamCare } from "./TeamCare"; import { HistoryRetention } from "./HistoryRetention"; import { BotThemes } from "./BotThemes"; import { BrandKitSection } from "./BrandKit";
 import { ServerUpdateSettings } from "./ServerUpdate";
 import { PersonalCommandsSection } from "./ComposerSlash"; import { DoctorSection } from "./DoctorSection"; // L152, L153
-import { UsageCapsBlock } from "./UsageCaps"; import { UsageKeysBlock } from "./UsageKeys"; import { UsageMetricsPanel } from "./ChatPlus"; import { UsageChart } from "./UsageChart"; import { ComputerHoursBlock } from "./ComputerHours"; // L142 30 days ; L95 computer hours
+import { UsageCapsBlock } from "./UsageCaps"; import { UsageKeysBlock } from "./UsageKeys"; import { UsageMetricsPanel } from "./ChatPlus"; import { UsageChart } from "./UsageChart"; import { CacheReuse } from "./CacheReuse"; import { ComputerHoursBlock } from "./ComputerHours"; // L142 30 days ; L95 computer hours
 import { api, ApiError, enc, errText } from "../api";
 import { LOCALES, tn, useT, type Key } from "../i18n";
 import { useStore, type AppSection, type Theme } from "../store";
@@ -287,6 +287,7 @@ function DeskTest() {
   // The desk test is the server owner's (the earliest account): for anyone else the server answers 403, and it is hidden.
   const [allowed, setAllowed] = useState(true);
   useEffect(() => {
+    if (useStore.getState().serverOwner === false) { setAllowed(false); return; } // prod audit P14: owner-only
     api<{ run: DeskTestRun | null }>("GET", "/computer/desk-test").then((r) => setRun(r.run), (e) => { if (e instanceof ApiError && e.status === 403) setAllowed(false); });
   }, []);
   // While it runs, the result is refreshed every 2 s.
@@ -593,7 +594,7 @@ function UsageSection() {
               <span>{t("usage.unknownCost", { tokens: compactNumber(usage.totals.unknownTokens), models: (usage.unknownModels ?? []).join(", "), estimate: money(usage.totals.estimatedUsd) })}</span>
             </div>
           )}
-          <UsageChart /><UsageMetricsPanel />{/* L184 metrics (ChatPlus.tsx). L142. The monthly budget's bar is with the caps (UsageCapsBlock): one place for every limit. */}
+          <UsageChart /><CacheReuse /><UsageMetricsPanel />{/* L184 metrics (ChatPlus.tsx). L142. The monthly budget's bar is with the caps (UsageCapsBlock): one place for every limit. */}
           <UsageCapsBlock /><ComputerHoursBlock />
           {(usage.subscriptions ?? []).length > 0 && <SubscriptionUsageBlock subs={usage.subscriptions} />}
           <h3 className="pane-heading">{t("usage.byBot")}</h3>

@@ -57,6 +57,13 @@ function open(): void {
   };
 }
 
+/** « Réessayer » after the connection to the server was lost (audit R4): try again now instead of waiting the backoff. */
+export function retryEvents(): void {
+  if (useStore.getState().online !== false) return;
+  delay = 1000;
+  open();
+}
+
 export function connectEvents(): void {
   if (source) return;
   delay = 1000;

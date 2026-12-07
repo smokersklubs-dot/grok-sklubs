@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errText } from "../api";
 import { sideText, useLocale, type Locale } from "../i18n";
+import { fill } from "../i18n/lookup";
 import { useStore } from "../store";
 import type { Bot, BotVoiceChoice, BotVoiceRow, FishVoice, KokoroVoice, PiperVoiceInfo, VoiceStatus } from "../types";
 import { Icon, Spinner } from "./Icon";
@@ -83,9 +84,18 @@ const TX = {
     fishAllSearching: "Recherche de voix dans la bibliothèque Fish Audio…",
     fishAllConfirm: "Confirmer ces {n} voix",
     fishAllCancel: "Annuler",
-    fishAllDone: "{n} bot(s) parlent maintenant avec une voix Fish Audio.",
+    fishAllDone: "{n} {n|bot parle|bots parlent} maintenant avec une voix Fish Audio.",
     fishAllNone: "Aucune voix à proposer : tes bots ont déjà une voix Fish Audio, ou la bibliothèque n'a rien trouvé.",
     fishAllFiltered: "Les voix qui imitent une personne réelle ou un personnage sont écartées.",
+    providerElevenStt: "ElevenLabs (ta clé, ton abonnement)",
+    providerElevenTts: "ElevenLabs (ta clé, ton abonnement)",
+    elevenKey: "Clé d'API ElevenLabs",
+    elevenKeySaved: "Clé ElevenLabs enregistrée (scellée) — tape pour remplacer",
+    elevenVoicePh: "Identifiant de voix ElevenLabs",
+    elevenVoiceFirst: "Première voix de mon compte ElevenLabs",
+    elevenModelFast: "eleven_flash_v2_5 (rapide, conseillé)",
+    elevenNoVoices: "Aucune voix trouvée sur ce compte ElevenLabs : ajoute-en une sur elevenlabs.io (Voix), puis reviens ici.",
+    hintEleven: "API officielle d'ElevenLabs avec ta propre clé (elevenlabs.io → Developers → API Keys). Les caractères et minutes sont décomptés de ton abonnement ElevenLabs ; Sklubot ne facture rien. La clé est scellée sur le serveur et jamais renvoyée au navigateur.",
   },
   en: {
     heading: "Bot's voice (server calls)",
@@ -157,9 +167,18 @@ const TX = {
     fishAllSearching: "Searching Fish Audio's library…",
     fishAllConfirm: "Confirm these {n} voices",
     fishAllCancel: "Cancel",
-    fishAllDone: "{n} bot(s) now speak with a Fish Audio voice.",
+    fishAllDone: "{n} {n|bot now speaks|bots now speak} with a Fish Audio voice.",
     fishAllNone: "No voice to propose: your bots already have a Fish Audio voice, or the library found nothing.",
     fishAllFiltered: "Voices imitating a real person or a character are left out.",
+    providerElevenStt: "ElevenLabs (your key, your plan)",
+    providerElevenTts: "ElevenLabs (your key, your plan)",
+    elevenKey: "ElevenLabs API key",
+    elevenKeySaved: "ElevenLabs key saved (sealed) — type to replace",
+    elevenVoicePh: "ElevenLabs voice id",
+    elevenVoiceFirst: "First voice of my ElevenLabs account",
+    elevenModelFast: "eleven_flash_v2_5 (fast, recommended)",
+    elevenNoVoices: "No voice found on this ElevenLabs account: add one on elevenlabs.io (Voices), then come back here.",
+    hintEleven: "ElevenLabs' official API with your own key (elevenlabs.io → Developers → API Keys). Characters and minutes come out of your ElevenLabs plan; Sklubot charges nothing. The key is sealed on the server and never sent back to the browser.",
   },
 } as const;
 export type VoiceText = keyof typeof TX.fr;
@@ -167,7 +186,7 @@ export function useVT() {
   const loc: Locale = useLocale();
   return (k: VoiceText, vars?: Record<string, string | number>) => {
     const s: string = sideText("voice", TX, loc)[k] ?? TX.en[k];
-    return vars ? s.replace(/\{(\w+)\}/g, (m, n: string) => (n in vars ? String(vars[n]) : m)) : s;
+    return fill(s, vars, loc);
   };
 }
 

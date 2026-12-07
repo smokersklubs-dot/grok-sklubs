@@ -1,4 +1,4 @@
-export * from "./failuretypes.js"; export type * from "./recruittypes.js"; export type * from "./roomroutingtypes.js"; // « Coordinateur d'échecs », « Bot recruteur », « Qui répond »
+export * from "./failuretypes.js"; export type * from "./downloadtypes.js"; export type * from "./recruittypes.js"; export type * from "./roomroutingtypes.js"; // « Coordinateur d'échecs », « Bot recruteur », « Qui répond »
 /**
  * Wire contract between the Sklubot server and web app.
  * Type-only: the web app imports this file with `import type`.
@@ -81,7 +81,7 @@ export type RuleTrigger = (typeof RULE_TRIGGERS)[number];
 /** A change a bot made to the rules from the chat (approved by the user), undoable in one click. */
 export interface RuleChange { id: string; action: "add" | "change" | "remove"; ruleId: string; botId: string | null; text: string; before: string | null; quote: string; createdAt: number; undoneAt: number | null }
 /** Rules and the automatic reviewer. `reviewerModel`: "provider:model", "" = AUX_MODEL, else the bot's own model. */
-export interface RulesState { rules: Rule[]; reviewerModel: string; auxModel: string; changes: RuleChange[] }
+export interface RulesState { rules: Rule[]; reviewerModel: string; /** L185: irreversible actions in work no person started: "ask" (always a card) or "rules". */ unattended: "ask" | "rules"; auxModel: string; changes: RuleChange[] }
 
 /** Topics never learned into memory unless the user turns them on (or explicitly asks to remember one thing). */
 export const SENSITIVE_CATEGORIES = ["health", "religion", "politics", "sexuality", "origin", "location", "financial", "legal"] as const;
@@ -849,13 +849,6 @@ export interface RelayDevice {
   capabilities: string[];
   createdAt: number; lastSeenAt: number | null;
 }
-/** Where to get the relay app: built files served by this server under /download/, else the project's releases page. */
-export interface RelayDownloads { files: { name: string; url: string; platform: "windows" | "mac" | "linux"; size: number }[]; releasesUrl: string }
-/** One Sklubot desktop build served under /download/ (named Sklubot-<version>-<os>.<ext>). */
-export interface DesktopDownload { name: string; url: string; os: "windows" | "mac" | "linux"; kind: "exe" | "zip" | "dmg" | "AppImage" | "deb"; size: number; version: string }
-/** The public download page (/telecharger): Android app, desktop builds on this server, and the releases page. */
-/** android.legacy: the older « appli web Android » (android/, a WebView without dictation or voice calls) served as /download/sklubot.apk. */
-export interface AppDownloads { android: { url: string; size: number; version?: string; name?: string; legacy?: boolean } | null; desktop: DesktopDownload[]; releasesUrl: string }
 
 // ── Wave 6 ──────────────────────────────────────────────────────────────────
 /**
@@ -895,8 +888,8 @@ export interface InboundMail { id: string; botId: string; from: string; to: stri
 export interface MailRelay { host: string; port: number; secure: boolean; username: string; hasPassword: boolean; fromDomain: string; dkimSelector: string; hasDkimKey: boolean }
 
 /** Server-mediated voice (wave 6). "browser": the browser's own speech recognition and synthesis (the old mode). */
-export const STT_PROVIDERS = ["whisper-cpp", "openai", "fish"] as const;
-export const TTS_PROVIDERS = ["piper", "openai", "fish", "kokoro"] as const;
+export const STT_PROVIDERS = ["whisper-cpp", "openai", "fish", "elevenlabs"] as const;
+export const TTS_PROVIDERS = ["piper", "openai", "fish", "kokoro", "elevenlabs"] as const;
 export type SttProvider = (typeof STT_PROVIDERS)[number];
 export type TtsProvider = (typeof TTS_PROVIDERS)[number];
 /** `url`: the service's base address ("" = the server's own setting); `hasKey`: an API key is saved (sealed) for it. */
@@ -906,8 +899,8 @@ export interface VoiceSettings {
   tts: { provider: TtsProvider; url: string; model: string; voice: string; hasKey: boolean };
   /** Barge-in sensitivity: how loud (0-1 scale) and how long (ms) the user must speak to cut the bot off. */
   bargeIn: { enabled: boolean; minSpeechMs: number };
-  /** Fish Audio (voice/fish.ts): one key (sealed, never returned) for its speech, transcription and voice library. */
-  fish?: { hasKey: boolean };
+  /** Fish Audio (voice/fish.ts) and ElevenLabs (voice/elevenlabs.ts): one key each (sealed, never returned). */
+  fish?: { hasKey: boolean }; elevenlabs?: { hasKey: boolean };
 }
 /**
  * A bot's own voice (voice/botvoice.ts), chosen in its settings: from Fish Audio's library (`voiceId` = the voice's public

@@ -52,8 +52,8 @@ export class SharedLimitError extends Error {
 export class SharedComputersBusyError extends Error {
   constructor(readonly count: number) {
     super(count === 1
-      ? "The shared computer is being used by another bot right now, and did not come free in time. Try again in a few minutes, or add a shared computer (Settings → Computers)."
-      : `All ${count} shared computers are being used by other bots right now, and none came free in time. Try again in a few minutes, or add a shared computer (Settings → Computers).`);
+      ? "The shared computer is being used by another bot right now, and did not come free in time. Try again in a few minutes, or add a shared computer (Settings → Bot desktops)."
+      : `All ${count} shared computers are being used by other bots right now, and none came free in time. Try again in a few minutes, or add a shared computer (Settings → Bot desktops).`);
     this.name = "SharedComputersBusyError";
   }
 }

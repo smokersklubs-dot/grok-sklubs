@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { askConfirm, askText } from "./AskDialog";
 import { ReviewRulesField } from "./ReviewRules"; import { ProjectModelPresetField } from "./ProjectModelPreset"; // L77 project review rules
 import { NotifyBell } from "./NotifyBell";
 import { InboxNavRow } from "./InboxView"; import { LiveDocsNavRow } from "./LiveDocs";
@@ -61,7 +62,7 @@ function BotMenu({ bot, open, onClose }: { bot: Bot; open: boolean; onClose: () 
   const t = useT();
   const close = () => { setMoving(false); onClose(); };
   const newSection = async () => {
-    const name = window.prompt(t("sections.newPrompt"))?.trim();
+    const name = (await askText(t("sections.newPrompt")))?.trim();
     if (!name) return;
     try {
       const r = await api<{ section: BotSection }>("POST", "/sections", { name });
@@ -190,13 +191,13 @@ function SectionActions({ section }: { section: BotSection }) {
   const { showToast, loadSections } = useStore.getState();
   const rename = async () => {
     setOpen(false);
-    const name = window.prompt(t("sections.renamePrompt"), section.name)?.trim();
+    const name = (await askText(t("sections.renamePrompt"), section.name))?.trim();
     if (!name || name === section.name) return;
     try { await api("PATCH", `/sections/${section.id}`, { name }); await loadSections(); } catch (e) { showToast(errText(e)); }
   };
   const remove = async () => {
     setOpen(false);
-    if (!window.confirm(t("sections.deleteConfirm", { name: section.name }))) return;
+    if (!(await askConfirm(t("sections.deleteConfirm", { name: section.name }), { danger: true }))) return;
     try { await api("DELETE", `/sections/${section.id}`); await loadSections(); } catch (e) { showToast(errText(e)); }
   };
   const saveInstructions = async () => {
@@ -295,7 +296,7 @@ export function Sidebar() {
     </ul>
   );
   const addSection = async () => {
-    const name = window.prompt(t("sections.newPrompt"))?.trim();
+    const name = (await askText(t("sections.newPrompt")))?.trim();
     if (!name) return;
     try { await api("POST", "/sections", { name }); await useStore.getState().loadSections(); } catch (e) { useStore.getState().showToast(errText(e)); }
   };
@@ -531,11 +532,12 @@ export function Sidebar() {
         )}
 
         <div className="sidebar-foot">
-          {!collapsed && user && (
-            <div className="menu-wrap grow">
-              <button type="button" className="account-btn" onClick={() => setMenuOpen((v) => !v)} aria-haspopup="menu" aria-expanded={menuOpen} title={user.email}>
+          {/* Audit 64: the collapsed bar keeps the account (its initials open the same menu). */}
+          {user && (
+            <div className={`menu-wrap ${collapsed ? "" : "grow"}`}>
+              <button type="button" className="account-btn" onClick={() => setMenuOpen((v) => !v)} aria-haspopup="menu" aria-expanded={menuOpen} title={user.email} aria-label={collapsed ? `${t("sidebar.account")} — ${user.name || user.email}` : undefined}>
                 <span className="initials">{initials(user.name || user.email)}</span>
-                <span className="truncate">{user.name || user.email}</span>
+                {!collapsed && <span className="truncate">{user.name || user.email}</span>}
               </button>
               <Menu open={menuOpen} onClose={() => setMenuOpen(false)} side="top" label={t("sidebar.account")}>
                 <div className="menu-head truncate">{user.email}</div>
@@ -570,6 +572,8 @@ export function Sidebar() {
             </div>
           )}
           <IconButton icon="plug" className="round-btn" label={t("sidebar.connectApps")} onClick={() => openModal({ kind: "connectors" })} />
+          {/* Audit 11: on a phone « Se déconnecter » is one touch away in the menu, not only inside the account menu. */}
+          {mobileNav && <IconButton icon="logout" className="round-btn" label={t("sidebar.logout")} onClick={() => void logout()} />}
         </div>
       </nav>
     </>

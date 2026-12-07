@@ -125,7 +125,7 @@ export function youtubeBlockedGuide(c: Pick<ToolContext, "user" | "bot">, done: 
     done.browser ? "" : "1. Open the video in YOUR computer's browser (browser_open with its address). If YouTube shows a cookie consent page (consent.youtube.com, \"Before you continue\" / \"Avant d'accéder à YouTube\"), accept it (\"Tout accepter\" / \"Accept all\"): it is only a cookie choice, reversible, and needs no approval. Then expand the description, press \"Show transcript\" / \"Afficher la transcription\" (element_snapshot, element_click) and read it with page_read.",
     `${done.browser ? "1" : "2"}. If your browser is refused too ("Sign in to confirm you're not a bot"): ${paired
       ? "the user's own computer is paired with Sklubot Relais — ask them (ask_user) whether you may open the video there (my_open, then my_screen), and only do it if they agree."
-      : "the user's own computer could open it if they pair it with Sklubot Relais (Settings → Computers): that is one of the choices of the card below."}`,
+      : "the user's own computer could open it if they pair it with Sklubot Relais (Settings → My linked devices): that is one of the choices of the card below."}`,
     `${done.browser ? "2" : "3"}. If your computer can hear the video (play it, then listen_screen, or its own audio tools), transcribe its sound that way.`,
     `${done.browser ? "3" : "4"}. Only when all of that failed: call ask_user ONCE, with question "${tr(loc, "YouTube refuses my server, so I could not read this video's transcript. How do we go on?")}" and options ${JSON.stringify(options)}. Do not just tell the user that YouTube blocks access: the card is the message.`,
   ].filter(Boolean);

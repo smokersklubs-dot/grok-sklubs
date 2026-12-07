@@ -200,7 +200,7 @@ export const phoneGate: Gate = (a, ctx) => {
     vars: { phone: w.phone.serial ? phoneName(w.phone) : "Android", device: w.deviceLabel },
     title: ctx.tainted ? "{bot} has read outside content. Allow it to use your Android phone {phone} plugged into {device}?" : "Allow {bot} to use your Android phone {phone} plugged into {device} (see its screen, tap, swipe and type)?",
     reason: "use your phone {phone}",
-    note: "The computer will also ask on its own screen. Press Stop there (or « Arrêter » in Settings → Computers) at any time. Never in Sklubot, the app installer or the settings.",
+    note: "The computer will also ask on its own screen. Press Stop there (or « Arrêter » in Settings → My linked devices) at any time. Never in Sklubot, the app installer or the settings.",
   };
 };
 

@@ -1,4 +1,5 @@
 import { api, errText } from "../api";
+import { askConfirm } from "./AskDialog";
 import { useStore } from "../store";
 import type { Bot, BotSection, PauseResult } from "../types";
 import { t, tn, useT } from "../i18n";
@@ -22,7 +23,7 @@ export async function setPaused(target: Target, paused: boolean): Promise<void> 
   const { showToast, loadBots, loadSections, loadPauses } = useStore.getState();
   if (paused) {
     const question = target.kind === "all" ? t("pause.confirmAll") : target.kind === "section" ? t("pause.confirmSection", { name: target.section.name }) : t("pause.confirmBot", { name: target.bot.name });
-    if (!window.confirm(question)) return;
+    if (!(await askConfirm(question))) return;
   }
   const path = target.kind === "all" ? "/pauses/all" : target.kind === "section" ? `/sections/${target.section.id}/${paused ? "pause" : "resume"}` : `/bots/${target.bot.id}/${paused ? "pause" : "resume"}`;
   try {

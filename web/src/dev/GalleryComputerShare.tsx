@@ -1,6 +1,6 @@
 /**
  * Gallery « relais »: « Un ordinateur pour tous mes bots » (server computershare.ts) on the real components —
- * the control card with « Pour tous mes bots », the line in Settings → Computers, « Ordinateur de ce bot » (two
+ * the control card with « Pour tous mes bots », the line in Settings → My linked devices, « Ordinateur de ce bot » (two
  * linked devices, one not connected), and the line a bot writes while it waits for the computer.
  */
 import { useState } from "react";

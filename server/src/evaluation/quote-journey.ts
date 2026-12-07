@@ -151,6 +151,8 @@ export async function runQuoteJourney(options: QuoteJourneyOptions) {
           if (!review || typeof review !== "object" || Array.isArray(review)) throw new EvaluationStop("review_invalid", "Invalid reviewer verdict");
           const obj = review as Record<string, unknown>;
           if (Object.keys(obj).sort().join() !== "agrees,quantity,reference" || !quote(obj) || typeof obj.agrees !== "boolean" || !browser.reviewer.read) throw new EvaluationStop("review_unverified", "Reviewer verdict lacks an independent browser read");
+          if (obj.agrees && (obj.reference !== args.reference || obj.quantity !== args.quantity))
+            throw new EvaluationStop("review_inconsistent", "Reviewer claimed agreement while changing the worker's recalled values");
           verified = { reference: obj.reference, quantity: obj.quantity, agrees: obj.agrees };
           output = { ...verified, reviewerBotId: reviewer.id }; break;
         }

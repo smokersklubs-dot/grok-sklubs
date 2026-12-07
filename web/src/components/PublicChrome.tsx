@@ -18,7 +18,11 @@ export function useReveal(): void {
     if (!("IntersectionObserver" in window) || reducedMotion()) { for (const e of els) e.classList.add("is-in"); return; }
     const io = new IntersectionObserver((entries) => { for (const e of entries) if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); } }, { rootMargin: "0px 0px -8% 0px" });
     for (const e of els) io.observe(e);
-    return () => io.disconnect();
+    // Whatever the observer saw, every card is in its place after a few seconds (and before printing).
+    const settle = () => { for (const e of els) e.classList.add("is-in"); io.disconnect(); };
+    const timer = window.setTimeout(settle, 2500);
+    window.addEventListener("beforeprint", settle);
+    return () => { io.disconnect(); window.clearTimeout(timer); window.removeEventListener("beforeprint", settle); };
   });
 }
 

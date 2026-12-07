@@ -46,11 +46,10 @@ Une réussite exige les contrôles de mission réussis, une réponse terminale C
 
 ## 4. Après le premier succès, lancer le parcours du devis
 
-Installer le Chromium de qualification si le poste n'en possède pas déjà un utilisable :
+Après `npm ci` à l’étape 1, Playwright est installé à la version verrouillée du projet. Installer son Chromium si le poste n’en possède pas déjà un utilisable :
 
 ```sh
-npm install --no-save playwright@1.56.1
-npx playwright install chromium
+npx --no-install playwright install chromium
 ```
 
 L'installation de Chromium ne consomme aucun appel de modèle. Si le système demande des dépendances système supplémentaires, utiliser la procédure normale du poste. `EVALUATION_CHROMIUM_PATH` permet de désigner un binaire existant.

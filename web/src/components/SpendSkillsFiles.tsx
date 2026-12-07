@@ -3,9 +3,9 @@ import { OFFICE_FILE, OfficeView, SheetTable } from "./OfficeView";
 import { JournalAsk, JournalWhy, WhyButton } from "./JournalWhy"; // L137
 import { create } from "zustand";
 import { api, enc, errText } from "../api";
-import { useT, type Key } from "../i18n";
+import { tn, useT, type Key } from "../i18n";
 import { useStore } from "../store";
-import { relTime, shortDate } from "../lib/format";
+import { money, relTime, shortDate } from "../lib/format";
 import { renderMarkdown } from "../lib/markdown";
 import type { Attachment, Bot, Card, JournalEntry, Payment, Routine, Rule, RulesState, SharedPage, TaskIdea, VaultItem } from "../types";
 import { Icon } from "./Icon";
@@ -220,7 +220,7 @@ export function JournalView() {
         </select>
         <input className="input input-small" value={tool} onChange={(e) => setTool(e.target.value)} placeholder={t("journal.tool")} aria-label={t("journal.tool")} />
         <select className="input input-small" value={days} onChange={(e) => setDays(e.target.value)} aria-label={t("journal.period")}>
-          {["1", "7", "30", "90"].map((d) => <option key={d} value={d}>{t("journal.days", { n: d })}</option>)}
+          {["1", "7", "30", "90"].map((d) => <option key={d} value={d}>{tn("journal.days", Number(d))}</option>)}
         </select>
         <a className="btn btn-small" href={`/api/journal.csv?${query}`} download><Icon name="download" size={13} /> {t("journal.csv")}</a>
       </div>
@@ -229,7 +229,7 @@ export function JournalView() {
       {!data && !error && <Loading />}
       {data && (
         <>
-          <p className="muted small">{t("journal.totals", { n: data.totals.lines, cost: data.totals.costUsd.toFixed(3), free: (data.totals.byDecision.words ?? 0) + (data.totals.byDecision.reviewer ?? 0) })}</p>
+          <p className="muted small">{t("journal.totals", { n: data.totals.lines, cost: money(data.totals.costUsd), free: (data.totals.byDecision.words ?? 0) + (data.totals.byDecision.reviewer ?? 0) })}</p>
           {data.entries.length === 0 ? <p className="muted small">{t("journal.empty")}</p> : (
             <div className="journal-table" role="table" aria-label={t("journal.title")}>
               <div className="journal-row is-head" role="row">
@@ -241,7 +241,7 @@ export function JournalView() {
                   <span role="cell">{e.botName}</span>
                   <span role="cell" className="journal-action"><code>{e.tool}</code> <span className="truncate">{e.label}</span>{e.origin && e.origin !== "user" ? <span className="chip chip-quiet">{t(`journal.o.${e.origin}` as Key) || e.origin}</span> : null}</span>
                   <span role="cell"><span className={`chip journal-decision is-${e.decision}`}>{t(`journal.d.${e.decision}` as Key)}</span>{e.quote ? <span className="journal-quote"> « {e.quote} »</span> : e.reason ? <span className="journal-quote muted"> {e.reason}</span> : null} <WhyButton open={why === e.id} onToggle={() => setWhy(why === e.id ? null : e.id)} /></span>
-                  <span role="cell" className="muted">{e.costUsd > 0 ? `${e.costUsd.toFixed(3)} $` : "—"}</span>
+                  <span role="cell" className="muted">{e.costUsd > 0 ? money(e.costUsd) : "—"}</span>
                 </div>
                 {why === e.id && <JournalWhy id={e.id} />}
               </Fragment>))}
@@ -514,11 +514,11 @@ export function RoutineExtras({ r }: { r: Routine }) {
   const t = useT();
   return (
     <div className="routine-extras">
-      {r.projectedMonthlyUsd !== null && r.projectedMonthlyUsd > 0 && <span className="chip chip-quiet"><Icon name="chart" size={11} /> {t("routine.projected", { usd: r.projectedMonthlyUsd.toFixed(2) })}</span>}
+      {r.projectedMonthlyUsd !== null && r.projectedMonthlyUsd > 0 && <span className="chip chip-quiet"><Icon name="chart" size={11} /> {t("routine.projected", { usd: money(r.projectedMonthlyUsd) })}</span>}
       {r.skipUnchanged && <span className="chip chip-quiet" title={t("routine.skipsHint", { inputs: r.inputs.join(", ") })}><Icon name="eye" size={11} /> {t("routine.skips")}</span>}
       {r.running && <span className="chip state-working">{t("routine.runningChip")}</span>}
       {r.failures > 0 && <span className="chip state-error">{t("routine.failures", { n: r.failures })}</span>}
-      {r.pausedReason && <span className="chip state-error">{r.pausedReason}</span>}
+      {r.pausedReason && <span className={`chip ${r.pausedReason.startsWith("✓") ? "state-done" : "state-error"}`}>{r.pausedReason}</span>}{/* L191: a routine paused because its goal was reached is done, not broken */}
       <RoutineRules r={r} />
     </div>
   );

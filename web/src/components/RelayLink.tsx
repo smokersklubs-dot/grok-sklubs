@@ -1,22 +1,29 @@
 /**
- * « Relier cet ordinateur » in Settings → Mes appareils reliés, made for people who are not technical:
- *  - inside the Sklubot desktop app: one button, « Oui, relier cet ordinateur ». The app asks on the computer itself
- *    (native dialog) and the page confirms the code it gets, for this account (lib/desktopRelay.ts). No address, no code.
- *  - in a browser on a computer: one big button for the detected system (the same files as /telecharger, LandingApps
- *    pickFile), and three short steps: install, open, sign in → it links itself. Other systems behind « Autre système ».
+ * « Relier cet ordinateur » in Settings → Mes appareils reliés, made for people who are not technical. The page finds
+ * where it is (lib/linkMode.ts) and shows ONE obvious next action:
+ *  - inside the Sklubot desktop app: one button, « Relier cet ordinateur ». The app asks on the computer itself
+ *    (native dialog) and the page confirms the code it gets, for this account (lib/desktopRelay.ts). No address, no
+ *    code. The app's menu, its tray and a sklubot://relier link press the same button (lib/linkRequest.ts);
+ *  - inside an older desktop app (no « Relier » bridge): update it, or the code by hand (RelayLinkCode.tsx);
+ *  - in a browser on a computer: « Ouvrir l'appli Sklubot » (sklubot://relier), « Je ne l'ai pas encore » downloads it
+ *    for this system, and « Rien ne s'est ouvert ? » when nothing opened (RelayLinkBrowser.tsx);
  *  - on a phone: where to do it, and the Android phone steps, folded.
  * The 8-character code stays as the fallback, folded: « Le code ne s'est pas relié tout seul ? Tape-le ici ».
  * Every failure has its own sentence and one way out (RelayOutcome, RelayFix); nothing is a dead end.
  */
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { api } from "../api";
 import { useT, type Key } from "../i18n";
 import { confirmCode, desktopRelay, linkThisComputer, type DesktopRelayStatus, type LinkOutcome } from "../lib/desktopRelay";
+import { linkMode } from "../lib/linkMode";
+import { onLinkHere, takeLinkHere } from "../lib/linkRequest";
 import { DOWNLOAD_PATH, type Os } from "../lib/platform";
 import { useStore } from "../store";
 import type { AppDownloads, RelayDevice, RelayDownloads } from "../types";
 import { Icon, Spinner } from "./Icon";
-import { mbOf, pickFile, type PickedFile } from "./LandingApps";
+import { pickFile, type PickedFile } from "./LandingApps";
+import { BrowserOpenApp } from "./RelayLinkBrowser";
+import { CodeSteps, OldAppLink } from "./RelayLinkCode";
 import "../styles/relaylink.css";
 
 const OS_NAME: Record<"windows" | "mac" | "linux", string> = { windows: "Windows", mac: "macOS", linux: "Linux" };
@@ -44,7 +51,7 @@ export const latestDesktopVersion = (d: AppDownloads | null | undefined): string
   (d?.desktop ?? []).reduce<string | null>((best, f) => (!best || compareVersions(f.version, best) > 0 ? f.version : best), null);
 
 /** The sentence and the one way out for how a link attempt ended. */
-export function RelayOutcome({ outcome, manual, onRetry, update }: { outcome: LinkOutcome | null; manual?: boolean; onRetry?: () => void; update?: PickedFile | null }) {
+export function RelayOutcome({ outcome, manual, onRetry, onCode, update }: { outcome: LinkOutcome | null; manual?: boolean; onRetry?: () => void; onCode?: () => void; update?: PickedFile | null }) {
   const t = useT();
   if (!outcome || outcome.kind === "no_app") return null;
   if (outcome.kind === "linked") {
@@ -66,6 +73,7 @@ export function RelayOutcome({ outcome, manual, onRetry, update }: { outcome: Li
       <Icon name={soft ? "info" : "alert"} size={16} />
       <span>{outcome.kind === "error" ? outcome.message : t(text[outcome.kind])}</span>
       {retry && <button type="button" className="btn btn-small" onClick={onRetry}>{t("relayLink.retry")}</button>}
+      {onCode && !soft && outcome.kind !== "outdated" && outcome.kind !== "throttled" && <button type="button" className="btn btn-small" onClick={onCode}><Icon name="key" size={13} /> {t("relayLink.useCode")}</button>}
       {outcome.kind === "outdated" && <a className="btn btn-small" href={update?.url ?? DOWNLOAD_PATH} download={update ? update.name : undefined}><Icon name="download" size={13} /> {t("relayLink.updateBtn")}</a>}
     </div>
   );
@@ -97,47 +105,73 @@ export function RelayFix({ d, latest, update, thisComputer }: { d: RelayDevice; 
   );
 }
 
-/** Inside the desktop app: this computer, linked or not, and the one button. */
+/** Inside the desktop app: this computer, linked or not, and the one button (also pressed by the app's menu, its
+ *  tray and a sklubot://relier link). Progress, then the result; a failure keeps « Réessayer » and the code. */
 export function InAppLink({ status, devices, update, onLinked }: { status: DesktopRelayStatus | null; devices: RelayDevice[] | null; update: PickedFile | null; onLinked?: () => void }) {
   const t = useT();
-  const [busy, setBusy] = useState(false);
+  const [phase, setPhase] = useState<"asking" | "linking" | null>(null);
   const [outcome, setOutcome] = useState<LinkOutcome | null>(null);
-  if (!status) return <div className="relay-hero"><Spinner size={18} /></div>;
-  const mine = !!status.deviceId && !!devices?.some((d) => d.id === status.deviceId);
-  const otherAccount = status.linked && devices !== null && !mine;
-  const go = async (relink: boolean) => {
-    setBusy(true);
+  const [code, setCode] = useState(false);
+  const ready = !!status && devices !== null;
+  const mine = !!status?.deviceId && !!devices?.some((d) => d.id === status.deviceId);
+  const otherAccount = !!status?.linked && devices !== null && !mine;
+  const relink = otherAccount || !!status?.elsewhere;
+  const linkedHere = !!status?.linked && mine;
+  const go = useCallback(async () => {
+    if (linkedHere) return; // already linked to this account: the ✓ says it
     setOutcome(null);
-    const r = await linkThisComputer({ relink });
-    setBusy(false);
+    setCode(false);
+    const r = await linkThisComputer({ relink }, setPhase);
+    setPhase(null);
     setOutcome(r);
     if (r.kind === "linked") onLinked?.();
-  };
-  if (status.linked && mine && outcome?.kind !== "linked") {
-    return <p className="relay-linked relay-this" role="status"><Icon name="check" size={14} /> {t("relayLink.thisLinked")}</p>;
+  }, [linkedHere, relink, onLinked]);
+  const goRef = useRef(go);
+  goRef.current = go;
+  // « Relier cet ordinateur… » from the app (menu, tray, link), once this page knows where the computer stands.
+  useEffect(() => {
+    if (!ready) return;
+    const run = () => { if (takeLinkHere()) void goRef.current(); };
+    run();
+    return onLinkHere(run);
+  }, [ready]);
+  if (!status) return <div className="relay-hero"><Spinner size={18} /></div>;
+  const name = devices?.find((d) => d.id === status.deviceId)?.name;
+  if ((linkedHere && outcome?.kind !== "linked") || outcome?.kind === "linked") {
+    const shown = outcome?.kind === "linked" ? outcome.device.name : name;
+    return (
+      <div className="relay-hero relay-done" role="status">
+        <span className="relay-hero-icon is-ok" aria-hidden="true"><Icon name="check" size={22} /></span>
+        <div className="relay-hero-body">
+          <h3 className="relay-hero-title">{t("relayLink.linkedTitle")}</h3>
+          {shown && <p className="muted">{t("relayLink.linkedName", { name: shown })}</p>}
+        </div>
+      </div>
+    );
   }
-  const relink = otherAccount || status.elsewhere;
+  const busy = phase !== null;
   return (
     <div className="relay-hero">
       <span className="relay-hero-icon" aria-hidden="true"><Icon name="monitor" size={22} /></span>
       <div className="relay-hero-body">
         <h3 className="relay-hero-title">{relink ? t(status.elsewhere ? "relayLink.otherServer" : "relayLink.otherAccount") : t("relayLink.appTitle")}</h3>
-        {!relink && <p className="muted">{t("relayLink.appText")}</p>}
+        {!relink && <p className="muted">{t("relayLink.appText1")}</p>}
         {status.status === "outdated" ? (
           <RelayOutcome outcome={{ kind: "outdated" }} update={update} />
         ) : (
-          <button type="button" className="btn btn-primary relay-big" disabled={busy} onClick={() => void go(relink)}>
-            {busy ? <><Spinner size={14} /> {t("relayLink.asking")}</> : <><Icon name="check" size={16} /> {t(relink ? "relayLink.relinkHere" : "relayLink.appYes")}</>}
+          <button type="button" className="btn btn-primary relay-big" disabled={busy} onClick={() => void go()}>
+            {busy ? <><Spinner size={14} /> {t(phase === "linking" ? "relayLink.linking" : "relayLink.asking")}</> : <><Icon name="monitor" size={16} /> {t(relink ? "relayLink.relinkHere" : "relayLink.linkBtn")}</>}
           </button>
         )}
-        <RelayOutcome outcome={outcome} onRetry={() => void go(relink)} update={update} />
+        <RelayOutcome outcome={outcome} onRetry={() => void go()} onCode={() => setCode(true)} update={update} />
+        {code && <CodeSteps old={false} onShowCode={() => desktopRelay()?.openPanel()} onLinked={() => onLinked?.()} />}
       </div>
     </div>
   );
 }
 
-/** In a browser on a computer: the one download for this system, three short steps, the other systems folded. */
-export function BrowserLink({ os, file, others }: { os: Os | null; file: PickedFile | null; others: OtherFiles }) {
+/** In a browser on a computer: open the app (or download it); on a phone: where to do it. Other systems folded. */
+export function BrowserLink({ os, file, others, devices }: { os: Os | null; file: PickedFile | null; others: OtherFiles; devices: RelayDevice[] | null }) {
   const t = useT();
   const computer = isComputerOs(os);
   return (
@@ -145,22 +179,7 @@ export function BrowserLink({ os, file, others }: { os: Os | null; file: PickedF
       <span className="relay-hero-icon" aria-hidden="true"><Icon name={computer ? "monitor" : "smartphone"} size={22} /></span>
       <div className="relay-hero-body">
         <h3 className="relay-hero-title">{t("relayLink.browserTitle")}</h3>
-        {computer ? (
-          <>
-            <a className="btn btn-primary relay-big" href={file?.url ?? DOWNLOAD_PATH} download={file ? file.name : undefined}>
-              <Icon name="download" size={16} /> {file ? t("relayLink.download", { os: OS_NAME[os] }) : t("relayLink.downloadPage")}
-            </a>
-            {file && <span className="field-hint">{t("relayLink.downloadMeta", { v: file.version, mb: mbOf(file.size) })}</span>}
-            <ol className="relay-steps">
-              <li>{t("relayLink.step1")}</li>
-              <li>{t("relayLink.step2")}</li>
-              <li>{t("relayLink.step3")}</li>
-            </ol>
-            <p className="muted small">{t("relayLink.already")}</p>
-          </>
-        ) : (
-          <p className="muted">{t("relayLink.phoneHint")}</p>
-        )}
+        {computer ? <BrowserOpenApp file={file} osName={OS_NAME[os]} devices={devices} /> : <p className="muted">{t("relayLink.phoneHint")}</p>}
         <OtherSystems others={others} open={!computer} />
       </div>
     </div>
@@ -222,19 +241,24 @@ export function CodeForm({ onLinked }: { onLinked?: (d: RelayDevice) => void }) 
 }
 
 /** The whole « Relier » block of Settings → Mes appareils reliés (inApp: shown inside the desktop app). */
-export function RelayConnect({ devices, status, downloads, os, inApp }: { devices: RelayDevice[] | null; status: DesktopRelayStatus | null; downloads: AppDownloads | null | undefined; os: Os | null; inApp: boolean }) {
+export function RelayConnect({ devices, status, downloads, os }: { devices: RelayDevice[] | null; status: DesktopRelayStatus | null; downloads: AppDownloads | null | undefined; os: Os | null }) {
   const t = useT();
+  const mode = linkMode({ desktop: typeof window === "undefined" ? undefined : window.sklubotDesktop, userAgent: typeof navigator === "undefined" ? "" : navigator.userAgent, os });
   const relayDownloads = useStore((s) => s.relayDownloads);
   const file = pickFile(downloads ?? null, isComputerOs(os) ? os : null);
   const others: OtherFiles = { files: relayDownloads?.files ?? (downloads?.desktop ?? []).map((f) => ({ name: f.name, url: f.url, platform: f.os, size: f.size })), releasesUrl: relayDownloads?.releasesUrl ?? downloads?.releasesUrl ?? null, skip: file?.url ?? null };
   return (
     <section className="relay-pair" aria-label={t("relay.link")}>
-      {inApp ? <InAppLink status={status} devices={devices} update={file} /> : <BrowserLink os={os} file={file} others={others} />}
-      <details className="relay-fallback">
-        <summary>{t("relayLink.fallback")}</summary>
-        <p className="field-hint">{t("relayLink.fallbackHint")}</p>
-        <CodeForm />
-      </details>
+      {mode === "app" && <InAppLink status={status} devices={devices} update={file} />}
+      {mode === "old_app" && <OldAppLink file={file} osName={isComputerOs(os) ? OS_NAME[os] : ""} />}
+      {(mode === "browser" || mode === "phone") && <BrowserLink os={os} file={file} others={others} devices={devices} />}
+      {mode !== "old_app" && !(mode === "app" && status?.linked) && (
+        <details className="relay-fallback">
+          <summary>{t("relayLink.fallback")}</summary>
+          <p className="field-hint">{t("relayLink.fallbackHint")}</p>
+          <CodeForm />
+        </details>
+      )}
       <details className="relay-fallback">
         <summary>{t("relayLink.phoneTitle")}</summary>
         <ol className="relay-steps">

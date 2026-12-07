@@ -67,6 +67,8 @@ export interface TurnRequest {
   probe?: boolean;
   /** A ready free fallback can handle a rate-limited call instead of waiting on the same upstream. */
   freeRelay?: boolean;
+  /** One stable id per conversation (bot and thread), for providers that cache by conversation (xAI: llm/xai.ts). */
+  conversationKey?: string;
   /** Let the provider search the web itself, where it can. */
   webSearch?: boolean;
   signal?: AbortSignal;

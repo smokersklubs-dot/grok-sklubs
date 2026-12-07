@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { answerOpen, currentAsk, setAsk } from "../src/lib/ask.ts";
 import { isReactArtifactProject, sourceChanged, sourceDiagnostics, registerArtifactChangeGuard, mayLeaveArtifact, mayLeaveAllArtifacts } from "../src/lib/reactArtifact.ts";
 
 const project = { format: "sklubot-react-project", version: 1, entry: "App.tsx", files: [{ path: "App.tsx", content: "export default () => <h1>Hello</h1>;" }, { path: "style.css", content: "h1 { color: red; }" }] };
@@ -29,8 +30,8 @@ test("compilation diagnostics retain useful locations and ignore malformed serve
 });
 
 test("an older editor cleanup cannot remove the active draft's close guard", () => {
-  const releaseOld = registerArtifactChangeGuard("artifact-a", () => true);
-  const releaseNew = registerArtifactChangeGuard("artifact-a", () => false);
+  const releaseOld = registerArtifactChangeGuard("artifact-a", { ask: () => null, release: () => {} });
+  const releaseNew = registerArtifactChangeGuard("artifact-a", { ask: () => "Abandonner ?", release: () => {} });
   releaseOld();
   assert.equal(mayLeaveArtifact("artifact-a"), false);
   assert.equal(mayLeaveAllArtifacts(), false);
@@ -38,4 +39,24 @@ test("an older editor cleanup cannot remove the active draft's close guard", () 
   releaseNew();
   assert.equal(mayLeaveArtifact("artifact-a"), true);
   assert.equal(mayLeaveAllArtifacts(), true);
+  answerOpen();
+});
+
+test("audit 8: leaving a changed draft asks with the app's dialog; « yes » releases the guard and runs the action again", async () => {
+  let released = false;
+  const unregister = registerArtifactChangeGuard("artifact-c", { ask: () => (released ? null : "Abandonner les changements ?"), release: () => { released = true; } });
+  let left = 0;
+  const leave = () => { if (mayLeaveArtifact("artifact-c", leave)) left++; };
+  leave();
+  assert.equal(left, 0, "not left while the question is open");
+  assert.equal(currentAsk()?.message, "Abandonner les changements ?");
+  currentAsk().resolve(true); setAsk(null);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(left, 1, "left once the person agreed");
+  released = false;
+  leave();
+  answerOpen(); // « Annuler »
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(left, 1, "a « no » keeps the draft");
+  unregister();
 });

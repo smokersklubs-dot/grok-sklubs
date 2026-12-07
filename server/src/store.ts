@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks"; import { oneLine } from "./displayname.js"; import { isLocale } from "./clientshared/locales.js";
+import { ownWordsOf } from "./clientshared/newworkwords.js"; import { plainPreview } from "./clientshared/plaintext.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { q } from "./db.js"; import { isAssumed } from "./policyassume.js"; import { pagesBase } from "./pagesorigin.js";
 import { pauses } from "./pauses.js"; import { UNNAMED_BOT_AUTONOMY } from "./botdefaults.js";
@@ -45,7 +46,7 @@ export const users = {
 export interface BotRecord extends Bot { userId: string; hidden: boolean; parentId: string | null; nextSeq: number; rev: number; updatedAt: number; telegramTokenEnc: string | null; telegramChatId: string | null; telegramCode: string | null; telegramOffset: number }
 
 function previewOf(body: RowBody, locale: Locale): string {
-  if (body.kind === "message") return body.text || (body.attachments?.length ? `📎 ${body.attachments.map((a) => a.name).join(", ")}` : "");
+  if (body.kind === "message") return plainPreview(body.role === "user" ? ownWordsOf(body.text) : body.text) || (body.attachments?.length ? `📎 ${body.attachments.map((a) => a.name).join(", ")}` : "");
   if (body.kind === "event") return body.text;
   if (body.kind === "card") {
     const c = body.card;
@@ -755,13 +756,18 @@ export const settings = {
     q.run("INSERT INTO settings (user_id, memory) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET memory = excluded.memory", userId, JSON.stringify(next));
     return settings.memory(userId);
   },
-  /** The reviewer of "auto" mode: its model ("" = AUX_MODEL, else the bot's own). */
-  review(userId: string): { model: string } {
+  /**
+   * The reviewer of "auto" mode: its model ("" = AUX_MODEL, else the bot's own). `unattended`: in work no person started
+   * (routines, background tasks, bot-to-bot), an action that cannot be undone always waits for the owner's own yes
+   * ("ask", the default) or follows the usual rules ("rules": trust level, reviewer, "always allow").
+   */
+  review(userId: string): { model: string; unattended: "ask" | "rules" } {
     const raw = (safeJson(q.get<{ review: string }>("SELECT review FROM settings WHERE user_id = ?", userId)?.review ?? "{}") ?? {}) as Record<string, unknown>;
-    return { model: typeof raw.model === "string" && (raw.model === "" || MODEL_REF.test(raw.model)) ? raw.model : "" };
+    return { model: typeof raw.model === "string" && (raw.model === "" || MODEL_REF.test(raw.model)) ? raw.model : "", unattended: raw.unattended === "rules" ? "rules" : "ask" };
   },
-  saveReview(userId: string, f: { model: string }) {
-    q.run("INSERT INTO settings (user_id, review) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET review = excluded.review", userId, JSON.stringify({ model: f.model }));
+  saveReview(userId: string, f: { model?: string; unattended?: "ask" | "rules" }) {
+    const next = { ...settings.review(userId), ...Object.fromEntries(Object.entries(f).filter(([, v]) => v !== undefined)) };
+    q.run("INSERT INTO settings (user_id, review) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET review = excluded.review", userId, JSON.stringify(next));
     return settings.review(userId);
   },
   /** Spend checkpoint of the account (spec 07 A5): USD a task may spend since the user last spoke to it (0: off). */

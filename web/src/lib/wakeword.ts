@@ -48,11 +48,19 @@ function ctor(): Ctor | null {
 /** Whether this browser can recognise `lang` on the device itself. Anything unexpected counts as "unavailable". */
 export async function localStatus(lang: string, c: Ctor | null = ctor()): Promise<LocalStatus> {
   if (!c || typeof c.available !== "function") return "unavailable";
+  // Prod audit P3: in some Chromium builds `available({ processLocally: true })` kills the page itself (renderer crash,
+  // no exception to catch) — Réglages → Voix died with it. The check is marked as started before and finished after: a
+  // check that never finished (the page died) is not tried again on this device, which then counts as "unavailable".
+  const mark = store();
+  try { if (mark?.getItem(PROBE_KEY) === "started") return "unavailable"; mark?.setItem(PROBE_KEY, "started"); } catch { /* no storage: just check */ }
   try {
     const s = await c.available({ langs: [lang], processLocally: true });
     return s === "available" || s === "downloadable" || s === "downloading" ? s : "unavailable";
-  } catch { return "unavailable"; }
+  } catch { return "unavailable"; } finally {
+    try { mark?.setItem(PROBE_KEY, "done"); } catch { /* ignore */ }
+  }
 }
+const PROBE_KEY = "sklubot.wakeProbe";
 
 /** Installs the language pack for on-device recognition (only from a click: the spec refuses a download otherwise). */
 export async function installLocal(lang: string, c: Ctor | null = ctor()): Promise<boolean> {

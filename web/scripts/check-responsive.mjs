@@ -56,12 +56,13 @@ const PAGES = [
   "section=routines&long=1", "section=chat&math=1&theme=dark&lang=en", "section=chat&retired=1", // L142 L143 L156 (GalleryRoutines.tsx), L136 L147 L150 (GalleryChat.tsx)
   "section=today",
   "section=landing", "section=landing&theme=dark&lang=en", "section=landing&empty=1", // the public launch page (Landing.tsx)
-  "section=landing&os=android", "section=landing&os=android&install=1&theme=dark&lang=en", "section=download", "section=download&os=android", "section=download&os=android&install=1&theme=dark&lang=en", "section=download&os=android&empty=1", // Android: web app install first, APK folded (AndroidInstall.tsx)
+  "section=landing&os=android", "section=landing&os=android&install=1&theme=dark&lang=en", "section=download", "section=download&os=android", "section=download&os=android&install=1&theme=dark&lang=en", "section=download&os=android&empty=1", "section=download&os=windows", "section=download&os=mac&theme=dark&lang=en", "section=download&os=ios", "section=download&os=linux&empty=1", // Android: web app install first, APK folded (AndroidInstall.tsx)
   "section=memoire&long=1",
   "section=lignes23&long=1",
   "section=lignes23&long=1&theme=dark&lang=en",
   "section=memoire&long=1&theme=dark&lang=en",
   "section=relais",
+  "section=relais&os=windows&desk=old", "section=relais&os=windows&desk=unlinked&theme=dark&lang=de", "section=relais&os=windows&desk=linked&lang=zh", // « Relier cet ordinateur »: older app, app, linked (RelayLink.tsx)
   "section=routines",
   "section=routines&long=1&theme=dark&lang=en",
   "section=routines&empty=1",

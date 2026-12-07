@@ -119,6 +119,12 @@ en général que les trois modèles français (≈ 560 Mo). Image : ≈ 290 Mo d
 modèle gratuit dans une limite d'usage raisonnable. Les anciens `s2.1-pro`, `s2.1-pro-free`, `s2-pro` et `drama-3`
 restent choisissables. Le son est demandé en WAV 44,1 kHz (au lieu de 24 kHz), pour garder la brillance de la voix.
 
+**Branchement** : Sklubot parle directement à l'API officielle de Fish Audio (`api.fish.audio`), avec la clé du compte
+scellée sur le serveur. Le serveur MCP de Fish Audio n'est pas utilisé : il sert aux assistants comme Claude (connexion
+OAuth), pas à la voix en direct d'un bot. Après avoir enregistré la clé, le bouton **« Vérifier la clé Fish Audio »**
+(`GET /voice/fish/check` → `GET /wallet/self/api-credit`) dit si la clé est acceptée et le crédit API restant, sans
+rien facturer. Sans crédit, choisir `s3-pro-free`.
+
 Avec une clé Fish Audio enregistrée (Réglages → Voix), le bouton **« Donner une voix Fish à tous mes bots »** propose
 une voix différente par bot, populaire, dans sa langue, et du même genre quand c'est possible
 (`server/src/voice/fishbulk.ts`). Proposer ne fait que lire la bibliothèque publique (`GET /model`, gratuit) : **aucun

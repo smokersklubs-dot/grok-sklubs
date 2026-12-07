@@ -14,6 +14,7 @@ import { t } from "../i18n";
 import { useStore } from "../store";
 import type { RelayDevice } from "../types";
 import { desktopApp } from "./desktop";
+import { requestLinkHere } from "./linkRequest";
 
 /** What the app tells this page about the computer it runs on (never a token, never a code). */
 export interface DesktopRelayStatus {
@@ -33,6 +34,10 @@ export interface DesktopRelayBridge {
   status(): Promise<DesktopRelayStatus | null>;
   link(o?: { auto?: boolean; relink?: boolean }): Promise<{ ok: true; code: string } | { ok: false; reason: LinkReason }>;
   openPanel(): void;
+  /** « Relier cet ordinateur… » asked from the app's menu, its tray or a sklubot://relier link: true once per request
+   *  (1.2.0 builds made before these two calls do not have them). Carries nothing. */
+  takeLinkRequest?(): Promise<boolean>;
+  onLinkRequest?(cb: () => void): void;
 }
 
 /** The bridge, only in the desktop app (older versions of the app do not have it). */
@@ -61,16 +66,18 @@ export async function confirmCode(code: string): Promise<LinkOutcome> {
 }
 
 /** Asks the app (native « Oui / Plus tard » on the computer), then confirms its code for this account. */
-export async function linkThisComputer(o: { auto?: boolean; relink?: boolean } = {}): Promise<LinkOutcome> {
+export async function linkThisComputer(o: { auto?: boolean; relink?: boolean } = {}, onPhase?: (p: "asking" | "linking") => void): Promise<LinkOutcome> {
   const bridge = desktopRelay();
   if (!bridge) return { kind: "no_app" };
   let r: Awaited<ReturnType<DesktopRelayBridge["link"]>>;
+  onPhase?.("asking");
   try {
-    r = await bridge.link(o);
+    r = await bridge.link({ auto: o.auto, relink: o.relink });
   } catch {
     return { kind: "busy" };
   }
   if (!r.ok) return { kind: r.reason === "no_server" ? "unreachable" : r.reason };
+  onPhase?.("linking");
   return confirmCode(r.code);
 }
 
@@ -104,12 +111,32 @@ function offerToast(o: LinkOutcome): void {
 export function useDesktopRelayOffer(): void {
   const signedIn = useStore((s) => s.boot === "ready");
   const done = useRef(false);
+  // « Relier cet ordinateur… » from the app's menu, its tray or a sklubot://relier link: open « Mes appareils
+  // reliés », whose button then asks (RelayLink.tsx InAppLink). Waiting since before sign-in: asked right after it.
+  useEffect(() => {
+    if (!signedIn) return;
+    const bridge = desktopRelay();
+    if (!bridge?.takeLinkRequest) return;
+    let alive = true;
+    const take = () => {
+      void bridge.takeLinkRequest?.().then((yes) => {
+        if (!alive || !yes) return;
+        done.current = true; // no automatic offer on top of it
+        requestLinkHere();
+        useStore.getState().openAppSettings("devices");
+      }, () => undefined);
+    };
+    bridge.onLinkRequest?.(take);
+    take();
+    return () => { alive = false; };
+  }, [signedIn]);
   useEffect(() => {
     if (!signedIn || done.current) return;
     const bridge = desktopRelay();
     if (!bridge) return;
     // A moment after sign-in, so the page is on screen behind the question.
     const timer = window.setTimeout(() => {
+      if (done.current) return;
       done.current = true;
       void bridge.status().then((st) => {
         if (!st || st.linked || st.elsewhere) return;

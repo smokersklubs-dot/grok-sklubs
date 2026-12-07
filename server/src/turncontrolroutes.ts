@@ -5,9 +5,10 @@ import { compactIfNeeded } from "./agent/memory.js";
 import { threadLane } from "./agent/lanes.js";
 import { enqueue, inQueue, interrupt, runningThreads, submitUserMessage } from "./agent/loop.js";
 import { answerSide, sideCommand } from "./agent/sidequestion.js";
-import { removeNote, takeNote, waitingNotes } from "./agent/steering.js";
+import { detachNote, editNote, moveNote, removeNote, takeNote, waitingNotes } from "./agent/steering.js"; import { branchAt } from "./agent/editmessage.js";
 import { askMode, setAskMode, setSectionLead } from "./agent/askrules.js";
 import { hasWork, isStopEmoji, stopCommand, stopText, stopWork, type StopReport } from "./agent/stopcommand.js"; import { planTyped } from "./turnplusroutes.js";
+import { dropWake, plannedWakes } from "./agent/waitlater.js";
 import { tr } from "./i18n.js";
 import { fail } from "./routeinput.js";
 import { bots, rows, users, type BotRecord, type UserRecord } from "./store.js";
@@ -78,6 +79,54 @@ export function registerTurnControl<E extends { Variables: { user: UserRecord } 
     const bot = ownAgent(c);
     if (!removeNote(bot.id, Number(c.req.param("noteId")))) return c.json({ error: tr(c.get("user").locale, "The bot has already read this message.") }, 404);
     return c.json({ ok: true, notes: waitingNotes(bot.id) });
+  });
+  /** OBT-043: the waits the bot planned (« repasse plus tard », agent/waitlater.ts), shown above the composer; « Annuler » drops one. */
+  const waits = (botId: string) => plannedWakes(botId).map((w) => ({ id: w.id, thread: w.thread, dueAt: w.due_at, reason: w.reason }));
+  api.get("/bots/:id/waits", (c) => c.json({ waits: waits(ownAgent(c).id) }));
+  api.delete("/bots/:id/waits/:waitId", (c) => {
+    const bot = ownAgent(c);
+    const w = plannedWakes(bot.id).find((x) => x.id === Number(c.req.param("waitId")));
+    if (!w || !dropWake(bot.id, w.id)) return c.json({ error: tr(c.get("user").locale, "This wait is already over.") }, 404);
+    rows.append(bot, { kind: "notice", tone: "info", text: tr(c.get("user").locale, "Wait cancelled: {bot} will not come back to this by itself ({reason}).", { bot: bot.name, reason: w.reason }) }, w.thread || undefined);
+    return c.json({ ok: true, waits: waits(bot.id) });
+  });
+  /** OBT-025 / OBT-029: rewrite a waiting note (`text`) or move it one place (`move`: -1 up, 1 down) before the bot reads it. */
+  api.patch("/bots/:id/notes/:noteId", async (c) => {
+    const bot = ownAgent(c), b = (await c.req.json().catch(() => ({}))) as Record<string, unknown>, id = Number(c.req.param("noteId"));
+    const loc = c.get("user").locale;
+    if (b.move === -1 || b.move === 1) {
+      if (!moveNote(bot.id, id, b.move)) return c.json({ error: tr(loc, "This message cannot move further, or the bot has already read it.") }, 409);
+    } else {
+      const text = String(b.text ?? "").trim();
+      if (!text || text.length > 40_000) return c.json({ error: tr(loc, "Write the new text.") }, 400);
+      const r = editNote(bot.id, id, text);
+      if (r === "gone") return c.json({ error: tr(loc, "The bot has already read this message.") }, 404);
+      if (r === "joined") return c.json({ error: tr(loc, "Several messages were joined into this one: it can be removed, not edited.") }, 409);
+      // The chat shows the message as typed: its copy there follows the new text.
+      const shown = rows.recentMessages(bot.id, bot.generation, 60, r.thread).filter((m) => m.body.kind === "message" && m.body.role === "user" && m.body.text === r.old).pop();
+      if (shown?.body.kind === "message") rows.rewrite(bot, bot.generation, shown.seq, { ...shown.body, text });
+    }
+    return c.json({ ok: true, notes: waitingNotes(bot.id) });
+  });
+  /**
+   * OBT-030: a note waiting in the main chat leaves the queue for a thread of its own, where the bot works on it at
+   * once, alongside what it is doing. The thread hangs on the message as it shows in the chat and knows the
+   * conversation up to there (a branch, agent/editmessage.ts).
+   */
+  api.post("/bots/:id/notes/:noteId/thread", (c) => {
+    const bot = ownAgent(c), id = Number(c.req.param("noteId")), loc = c.get("user").locale;
+    const waiting = waitingNotes(bot.id).find((n) => n.id === id);
+    if (!waiting) return c.json({ error: tr(loc, "The bot has already read this message.") }, 404);
+    if (waiting.thread !== 0) return c.json({ error: tr(loc, "This message already waits in a thread.") }, 409);
+    const note = detachNote(bot.id, id);
+    if (note === "gone") return c.json({ error: tr(loc, "The bot has already read this message.") }, 404);
+    if (note === "joined") return c.json({ error: tr(loc, "Several messages were joined into this one: it can be removed, not moved.") }, 409);
+    // The message as the chat shows it; when it is no longer among the recent ones, it is shown again and the thread hangs there.
+    const shown = rows.recentMessages(bot.id, bot.generation, 60, 0).filter((m) => m.body.kind === "message" && m.body.role === "user" && m.body.text === note.text).pop()
+      ?? rows.append(bot, { kind: "message", role: "user", text: note.text, attachments: note.attachments.length ? note.attachments : undefined });
+    const thread = branchAt(bot, shown.seq);
+    submitUserMessage(bot, note.text, false, note.attachments, undefined, thread);
+    return c.json({ ok: true, thread, notes: waitingNotes(bot.id) });
   });
   /** « Reprendre ma note » (L94): the note a restart kept is sent again as a new message. */
   api.post("/bots/:id/notes/:noteId/send-again", async (c) => {

@@ -173,3 +173,50 @@ test("signature formats and delivery ids (unit)", () => {
   assert.equal(maskIp("203.0.113.50"), "203.0.x.x");
   assert.equal(maskIp("2001:db8:85a3::8a2e:370:7334"), "2001:db8:…");
 });
+
+test("OBT-146: an event type and equality filters; a call that does not fit is ignored with its reason and runs nothing", async () => {
+  const { valueAt, eventTypeOf, MAX_FILTERS } = await import("../src/hookfilters.js");
+  assert.equal(valueAt({ a: { b: [{ c: 3 }] } }, "a.b.0.c"), "3");
+  assert.equal(valueAt({ a: { b: true } }, "a.b"), "true");
+  assert.equal(valueAt({ a: { b: {} } }, "a.b"), undefined, "an object never equals anything");
+  assert.equal(valueAt({ a: 1 }, "constructor"), undefined, "only the data's own fields");
+  assert.equal(eventTypeOf((n) => (n === "x-github-event" ? "push" : undefined), { type: "other" }), "push", "the header wins");
+  assert.equal(eventTypeOf(() => undefined, { event: "invoice.paid" }), "invoice.paid");
+
+  q.run("INSERT INTO routines (id, bot_id, name, prompt, trigger, hook_token, created_at) VALUES ('r_filter', ?, 'Filtered', 'filtered hook prompt', 'webhook', 'tok_filter', ?)", bot.id, Date.now());
+  // Only the owner sets them; what is typed is checked.
+  assert.equal((await call("PUT", "/routines/r_filter/hook/filters", { eventType: "push", filters: [] }, "b")).status, 404);
+  assert.equal((await call("PUT", "/routines/r_filter/hook/filters", { filters: [{ path: "a b", equals: "x" }] })).status, 400);
+  assert.equal((await call("PUT", "/routines/r_filter/hook/filters", { filters: [{ path: "a" }] })).status, 400);
+  const tooMany = Array.from({ length: MAX_FILTERS + 1 }, (_, i) => ({ path: `f${i}`, equals: "1" }));
+  const refused = await call("PUT", "/routines/r_filter/hook/filters", { filters: tooMany });
+  assert.equal(refused.status, 400);
+  assert.match(refused.json.error, /128 filtres/);
+  const saved = await call("PUT", "/routines/r_filter/hook/filters", { eventType: "Push", filters: [{ path: "repository.name", equals: "site" }, { path: "commits.0.distinct", equals: true }] });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.json.eventType, "Push");
+  assert.deepEqual(saved.json.filters, [{ path: "repository.name", equals: "site" }, { path: "commits.0.distinct", equals: "true" }]);
+
+  const good = { repository: { name: "site" }, commits: [{ distinct: true }] };
+  const wrongType = await call("POST", "/hooks/tok_filter", good, "none", { "x-github-event": "issues" });
+  assert.deepEqual(wrongType.json, { ok: true, ignored: "filter" });
+  const noType = await call("POST", "/hooks/tok_filter", good, "none");
+  assert.deepEqual(noType.json, { ok: true, ignored: "filter" });
+  const wrongValue = await call("POST", "/hooks/tok_filter", { ...good, repository: { name: "autre" } }, "none", { "x-github-event": "push" });
+  assert.deepEqual(wrongValue.json, { ok: true, ignored: "filter" });
+  const missing = await call("POST", "/hooks/tok_filter", { repository: { name: "site" } }, "none", { "x-github-event": "push" });
+  assert.deepEqual(missing.json, { ok: true, ignored: "filter" });
+  assert.equal(runsOf("r_filter").length, 0, "nothing ran");
+
+  const fits = await call("POST", "/hooks/tok_filter", good, "none", { "x-github-event": "PUSH" });
+  assert.deepEqual(fits.json, { ok: true });
+  assert.equal(runsOf("r_filter").length, 1, "the fitting call runs the routine");
+
+  const view = (await call("GET", "/routines/r_filter/hook")).json;
+  const ignored = view.refusals.filter((r: { reason: string }) => r.reason === "filtered").map((r: { detail: string }) => r.detail).reverse();
+  assert.deepEqual(ignored, ['event type "issues", expected "Push"', 'no event type, expected "Push"', 'repository.name is "autre"', "commits.0.distinct is missing"]);
+
+  // Cleared: every valid call runs again.
+  await call("PUT", "/routines/r_filter/hook/filters", { eventType: "", filters: [] });
+  assert.deepEqual((await call("POST", "/hooks/tok_filter", { anything: 1 }, "none")).json, { ok: true });
+});

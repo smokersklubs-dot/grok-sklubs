@@ -63,6 +63,11 @@ test("the viewer says why the screen does not show: refused password, unreachabl
   assert.equal(screenProblem({ status: "none", linux: false }), null, "no desktop at all: the viewer's own text");
   assert.equal(screenProblem({ status: "ok", linux: true }), null);
   assert.equal(screenProblem({ status: "loading", linux: true }), null);
+  // Audit 41: a sleeping computer whose screen is still loading says it sleeps (with « Réveiller »), not « Connexion… ».
+  assert.equal(screenProblem({ status: "loading", linux: true, asleep: true }), "asleep");
+  // Audit R4: the server itself out of reach is not « the computer is unreachable ».
+  assert.equal(screenProblem({ status: "error", linux: true, offline: true }), "offline");
+  assert.equal(screenProblem({ status: "ok", linux: true, offline: true }), null, "a screen that shows stays shown");
   const { fr } = await import("../src/i18n/fr.ts"); const { en } = await import("../src/i18n/en.ts");
   for (const k of ["password", "expired", "asleep", "unreachable"]) for (const p of ["title", "text"]) assert.ok(fr[`screenp.${k}.${p}`] && en[`screenp.${k}.${p}`], `${k}.${p}`);
 });

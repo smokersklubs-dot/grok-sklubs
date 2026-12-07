@@ -21,6 +21,7 @@
  */
 import type { Context, Hono } from "hono";
 import { submitUserMessage } from "./agent/loop.js";
+import { routineLanguage } from "./agent/routineframe.js";
 import { tr } from "./i18n.js";
 import { body, fail } from "./routeinput.js";
 import { audit, bots, clip, rows, type BotRecord, type UserRecord } from "./store.js";
@@ -54,10 +55,12 @@ const clean = (b: Record<string, unknown>): WorkAnswers => ({
 });
 
 /** The message the bot receives for each kind (English: it is an instruction for the model). */
-export function workMessage(kind: WorkKind, a: WorkAnswers): string {
+export function workMessage(kind: WorkKind, a: WorkAnswers, language?: string): string {
+  // Prod audit P2: the bot answers in the user's language and names the routine in words, never by its id.
+  const reply = language ? ` Answer me in ${language}; give it a short readable name in ${language} and never show me its id.` : "";
   const when = a.start === "event" ? " It should run each time the thing it watches happens." : a.start === "time" ? " It should run at set times." : "";
-  if (kind === "routine") return `[New routine, from the « Nouvelle routine » screen] Set up a routine for this with routine_create (ask me only what you need, such as the time or the time zone, if it is not in my words): ${a.what}${when}${a.does === "warn" ? " It only tells me what it found; it changes nothing." : ""}`;
-  if (kind === "checkin") return `[New check-in, from the « Nouvelle routine » screen] Set this up as a check-in that only looks and tells me, never acts (checkins_set if it fits, else a routine that only reports): ${a.what}`;
+  if (kind === "routine") return `[New routine, from the « Nouvelle routine » screen] Set up a routine for this with routine_create (ask me only what you need, such as the time or the time zone, if it is not in my words): ${a.what}${when}${a.does === "warn" ? " It only tells me what it found; it changes nothing." : ""}${reply}`;
+  if (kind === "checkin") return `[New check-in, from the « Nouvelle routine » screen] Set this up as a check-in that only looks and tells me, never acts (checkins_set if it fits, else a routine that only reports): ${a.what}${reply ? `\n${reply.trim()}` : ""}`;
   return a.what;
 }
 
@@ -77,8 +80,8 @@ export function registerNewWorkRoutes(api: Hono<Env>) {
     if (a.what.length < 3) fail(400, tr(user.locale, "Say in a few words what the bot should do."));
     // The owner may override the choice on the screen (kind); otherwise the server's choice.
     const kind: WorkKind = a.kind ?? classifyWork(a).kind;
-    const text = workMessage(kind, a);
-    rows.append(bot, { kind: "message", role: "user", text: kind === "goal" ? a.what : text });
+    rows.append(bot, { kind: "message", role: "user", text: a.what }); // audit 13: the user's own words in the chat; the full instruction goes to the model only
+    const text = workMessage(kind, a, routineLanguage(bot, user.locale));
     audit(user.id, "routine", `${bot.name}: new ${kind} from the « Nouvelle routine » screen`, bot.id);
     submitUserMessage(bot, text, false, [], undefined, 0, undefined, kind === "goal" ? a.what : undefined);
     return c.json({ kind });

@@ -90,6 +90,7 @@ test("'too long' errors are recognised; the spill notice says where the full res
 
 // ── In a real turn ───────────────────────────────────────────────────────────
 const seen: TurnRequest[] = [];
+/** Freeze one provider limit from the first request overhead plus a fixed history budget, so new tool schemas do not move the retry threshold. */
 let tooLongAbove = Infinity;
 let calibrateHistoryRoom: number | null = null;
 const size = (req: TurnRequest) => req.system.length + JSON.stringify(req.tools).length + JSON.stringify(req.messages).length;
