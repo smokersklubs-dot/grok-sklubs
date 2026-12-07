@@ -2213,6 +2213,8 @@ export const en = {
   "rules.floor.newRecipient": "Writing to someone you never named, after the bot read outside content",
   "rules.floor.computer": "Commands on your own computer after outside content",
   "rules.floor.unavailable": "Anything, when the reviewer is unavailable",
+  "rules.unattended": "Routines and background work: always ask me first",
+  "rules.unattendedHint": "When nobody started the work (a night routine, a background task, another bot), sending, paying, publishing or deleting waits for your yes on a card, even for a trusted bot or in Auto mode. The card reaches your phone.",
   "rules.autoBots": "In “Auto” mode: {names}",
   "rules.noAutoBots": "No bot is in “Auto” mode yet (bot settings → Autonomy).",
   "rules.botHeading": "Rules for {name}",

@@ -19,6 +19,7 @@ export const ROUTINE_FRAME = [
   "End with a short report and, when there is any, a line \"Not confirmed:\" with what you could not check.",
   "If there is nothing new and nothing for the user, call stay_quiet: nothing is posted. A report that only says nothing changed since the last check counts as nothing new: do not write it, call stay_quiet.",
   "If the routine cannot be carried out, call routine_fail with the reason: the run then counts as failed, not done.",
+  "If the routine's purpose is now fulfilled for good (what it was waiting or asking for has happened, as in \"follow up until they answer\") so that running it again would be useless, call routine_goal_reached with what was achieved: the routine is paused and the user can turn it back on.",
 ].join(" ");
 
 /** The opening of a routine run's first message (turn-request.ts). */
@@ -51,6 +52,9 @@ export function takeRoutineFailure(botId: string): string {
   return "";
 }
 
+/** L191: the mark that says a routine was paused because its goal was reached (the web shows it as done, not as an error). */
+export const GOAL_REACHED_MARK = "✓ ";
+
 export const routineFrameTools: BuiltinTool[] = [{
   spec: {
     name: "routine_fail",
@@ -64,5 +68,29 @@ export const routineFrameTools: BuiltinTool[] = [{
     if (!reason) return { content: "Give the reason.", isError: true };
     failures.set(c.bot.id, reason);
     return { content: "Noted: this run will be recorded as failed with that reason. Finish with a short report of what was done and what was not.", summary: reason.slice(0, 80) };
+  },
+}, {
+  // L191 — « relance l'usine jusqu'à sa réponse »: a routine that stops by itself once its goal is reached. (Idea from
+  // Hermes Agent; our own code.) It is paused, not deleted: the owner sees why and can turn it back on.
+  spec: {
+    name: "routine_goal_reached",
+    description: "Only during a routine run: the routine's purpose is fulfilled for good (the answer it was chasing came, the thing it waited for happened), so further runs would be useless. Pauses the routine after this run, with what was achieved; the user can turn it back on. Never use it just because this run found nothing new.",
+    inputSchema: { type: "object", properties: { achieved: { type: "string", description: "What was achieved, in one short sentence in the user's language" } }, required: ["achieved"] },
+  },
+  activity: "planning", label: "Routine goal reached", group: "routines",
+  run: async (a, c) => {
+    const routineId = c.origin === "routine" ? (c.turn as { ruleScope?: { routineId?: string } } | undefined)?.ruleScope?.routineId : undefined;
+    if (!routineId) return { content: "routine_goal_reached is only for a routine run.", isError: true };
+    const achieved = String(a.achieved ?? "").replace(/\s+/g, " ").trim().slice(0, 160);
+    if (!achieved) return { content: "Say what was achieved.", isError: true };
+    const [{ routines }, { unschedule }, { emit }, { audit }, { tr }] = await Promise.all([import("../routines.js"), import("../scheduler.js"), import("../bus.js"), import("../store.js"), import("../i18n.js")]);
+    const r = routines.byId(routineId);
+    if (!r || r.botId !== c.bot.id) return { content: "That routine is gone.", isError: true };
+    if (r.trigger === "once") return { content: "This routine runs only once anyway: no need to stop it.", isError: true };
+    routines.pauseFor(r.id, GOAL_REACHED_MARK + tr(c.user.locale, "Goal reached — paused: {what}", { what: achieved }));
+    unschedule(r.id);
+    audit(c.user.id, "routine", `${c.bot.name}: routine "${r.name}" paused, goal reached — ${achieved}`, c.bot.id);
+    emit(c.user.id, { type: "routines", botId: c.bot.id });
+    return { content: "Done: the routine is paused and will not run again until the user turns it back on. Say in your report, in one line, that its goal is reached and it stopped.", summary: achieved.slice(0, 80) };
   },
 }];

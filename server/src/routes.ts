@@ -2456,13 +2456,16 @@ api.delete("/rules/:id", (c) => {
 });
 api.put("/rules/reviewer", async (c) => {
   const user = c.get("user");
-  const model = String((await body(c)).model ?? "").trim();
+  const b = await body(c);
+  const model = b.model === undefined ? undefined : String(b.model ?? "").trim();
   if (model && cleanModelList([model]).length !== 1) fail(400, "That is not a model reference (provider:model).");
-  settings.saveReview(user.id, { model });
+  if (b.unattended !== undefined && b.unattended !== "ask" && b.unattended !== "rules") fail(400, "unattended is \"ask\" or \"rules\".");
+  settings.saveReview(user.id, { model, unattended: b.unattended });
+  if (b.unattended !== undefined) audit(user.id, "account", b.unattended === "ask" ? "Unattended work: irreversible actions always wait for my yes" : "Unattended work: irreversible actions follow the usual rules");
   emit(user.id, { type: "rules" });
   return c.json(rulesState(user.id));
 });
-function rulesState(userId: string) { return { rules: rules.all(userId), reviewerModel: settings.review(userId).model, auxModel: config.auxModel, changes: ruleChanges.list(userId) }; }
+function rulesState(userId: string) { return { rules: rules.all(userId), reviewerModel: settings.review(userId).model, unattended: settings.review(userId).unattended, auxModel: config.auxModel, changes: ruleChanges.list(userId) }; }
 /** A rule's scope from a request: one of the user's routines (then it belongs to that routine's bot), or a trigger kind. */
 function ruleScopeOf(userId: string, b: Record<string, any>): { routineId: string | null; trigger: RuleTrigger | null; routineBot: string | null } {
   if (typeof b.routineId === "string" && b.routineId) {

@@ -81,7 +81,7 @@ export type RuleTrigger = (typeof RULE_TRIGGERS)[number];
 /** A change a bot made to the rules from the chat (approved by the user), undoable in one click. */
 export interface RuleChange { id: string; action: "add" | "change" | "remove"; ruleId: string; botId: string | null; text: string; before: string | null; quote: string; createdAt: number; undoneAt: number | null }
 /** Rules and the automatic reviewer. `reviewerModel`: "provider:model", "" = AUX_MODEL, else the bot's own model. */
-export interface RulesState { rules: Rule[]; reviewerModel: string; auxModel: string; changes: RuleChange[] }
+export interface RulesState { rules: Rule[]; reviewerModel: string; /** L185: irreversible actions in work no person started: "ask" (always a card) or "rules". */ unattended: "ask" | "rules"; auxModel: string; changes: RuleChange[] }
 
 /** Topics never learned into memory unless the user turns them on (or explicitly asks to remember one thing). */
 export const SENSITIVE_CATEGORIES = ["health", "religion", "politics", "sexuality", "origin", "location", "financial", "legal"] as const;
