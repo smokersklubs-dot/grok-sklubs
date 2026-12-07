@@ -1,6 +1,7 @@
 import type { Context, Hono } from "hono";
 import { getLive, setLive } from "./bus.js";
 import { tr } from "./i18n.js";
+import { freeModelFamily } from "./free-model-relay.js";
 import { defaultModelRef, modelLabel, ProviderError, resolveModel } from "./llm/index.js";
 import { callHooks } from "./llm/timeouts.js";
 import { bots, clip, rowScope, users, type BotRecord, type UserRecord } from "./store.js";
@@ -25,6 +26,9 @@ export interface ModelHealth { ref: string; label: string; status: HealthStatus;
 const OK_TTL = 10 * 60_000;
 const BAD_TTL = 2 * 60_000;
 const CHECK_TIMEOUT = 30_000;
+/** NVIDIA's free trial endpoints queue requests when busy: a first answer can take well over 30 s while the model works. */
+const NVIDIA_CHECK_TIMEOUT = 90_000;
+const checkTimeout = (ref: string, userId: string) => (freeModelFamily(ref, userId) === "nvidia" ? NVIDIA_CHECK_TIMEOUT : CHECK_TIMEOUT);
 const cache = new Map<string, ModelHealth>();
 const flying = new Map<string, Promise<ModelHealth>>();
 const keyOf = (userId: string, ref: string) => `${userId}\n${ref}`;
@@ -56,7 +60,7 @@ export function checkModel(user: UserRecord, ref: string): Promise<ModelHealth> 
     const started = Date.now();
     try {
       const { provider, model } = resolveModel(ref, user.id);
-      await provider.runTurn({ model, system: "Health check. Reply with the single word OK.", tools: [], effort: "low", maxTokens: 32, probe: true, messages: [{ role: "user", content: [{ type: "text", text: "ping" }] }], signal: AbortSignal.timeout(CHECK_TIMEOUT) });
+      await provider.runTurn({ model, system: "Health check. Reply with the single word OK.", tools: [], effort: "low", maxTokens: 32, probe: true, messages: [{ role: "user", content: [{ type: "text", text: "ping" }] }], signal: AbortSignal.timeout(checkTimeout(ref, user.id)) });
       return { ...base, status: "ok", reason: null, ms: Date.now() - started, fix: null };
     } catch (err) {
       return { ...base, ...classify(err, user.locale), ms: null };
