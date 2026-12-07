@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto"; import { tr } from "./i18n.js";
+import { creditsText } from "./studiocutaways.js";
 import { q } from "./db.js";
 import { attachmentAt } from "./computer.js";
 import { bots, rows, type BotRecord } from "./store.js";
@@ -239,13 +240,15 @@ function settle(job: RenderJob, file: Attachment | null, error: string | null) {
   };
   const bot = bots.byId(job.bot);
   if (bot && bot.generation === job.generation) {
-    const title = (JSON.parse(job.story) as StudioStory).title;
+    const stored = JSON.parse(job.story) as StudioStory, title = stored.title;
+    // F9: the credits of the stock clips go with the film, ready to paste in its description.
+    const credits = file && stored.credits?.length ? "\n\n" + creditsText(stored.credits, job.locale) : "";
     rows.append(
       bot,
       {
         kind: "message",
         role: "assistant",
-        text: (job.variant ? title + " — " + platformNames[job.variant as StudioPlatform] : title) + (file ? "" : " — " + error),
+        text: (job.variant ? title + " — " + platformNames[job.variant as StudioPlatform] : title) + (file ? credits : " — " + error),
         ...(file ? { attachments: [file] } : {}),
       },
       job.thread,

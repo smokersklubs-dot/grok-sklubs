@@ -1714,6 +1714,7 @@ export const de: Record<string, string> = {
   "[phone]": "[Telefon]",
   "Local narration is unavailable. The timeline can be exported without narration.": "Die lokale Stimme ist nicht verfügbar. Die Montage kann ohne Sprecher exportiert werden.",
   "The local voice could not respond. Retry or export without narration.": "Die lokale Stimme antwortet nicht. Versuch es erneut oder exportiere ohne Sprecher.",
+  "{n} stock clip(s) have no complete credits. Open « Stock footage » in the Film tab to fix them, or remove those clips, then export again.": "{n} Archivclip(s) haben keine vollständigen Quellenangaben. Öffne „Archivbilder“ im Tab Film, um sie zu ergänzen, oder entferne diese Clips, und exportiere dann erneut.",
   "MP4 rendering failed. Check the timeline media and retry.": "Der MP4-Export ist fehlgeschlagen. Prüfe die Medien der Montage und versuch es erneut.",
   "Only one of your own bots can have API keys.": "Nur einer deiner eigenen Bots kann API-Schlüssel haben.",
   "Give the key a name (the program that will use it).": "Gib dem Schlüssel einen Namen (das Programm, das ihn nutzt).",

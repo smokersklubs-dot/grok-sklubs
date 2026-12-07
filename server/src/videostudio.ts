@@ -26,6 +26,8 @@ import { validDucking, type StudioDucking } from "./studioducking.js";
 import { cleanLayers, validBrand, validLayers, type StudioBrand, type StudioLayer } from "./studiolayers.js";
 import { cleanEffects, validEffects, type StudioEffect } from "./studioeffects.js";
 import { validPlan, type StudioPlan } from "./studioplan.js";
+import { tidyCutaways, validCredits, validCutaways, type StudioCredit, type StudioCutaway } from "./studiocutaways.js";
+import { stockCreditOf } from "./studiostockrecord.js";
 
 interface Scene extends StudioShotPresets {
   technique?: StudioTechnique;
@@ -61,6 +63,9 @@ export interface StudioStory {
   effects?: StudioEffect[];
   /** The plan this draft was built from, with its storyboard review (studioplan.ts); approved by the owner only. */
   plan?: StudioPlan;
+  /** Stock cutaways (F9): the shot list and the credits of each stock file shown (studiocutaways.ts). */
+  cutaways?: StudioCutaway[];
+  credits?: StudioCredit[];
   title: string;
   aspect: string;
   scenes: Scene[];
@@ -150,10 +155,11 @@ export function storyFor(botId: string, input: any): StudioStory | null {
     !validBrand(input.brand) ||
     !validEffects(input.effects) ||
     !validPlan(input.plan, Array.isArray(input.scenes) ? input.scenes.length : 0) ||
+    !validCutaways(input.cutaways, duration) || !validCredits(input.credits) ||
     (input.clips ?? []).some((c: StudioClip) => c.effects !== undefined && (c.kind !== "visual" || !validEffects(c.effects)))
   )
     return null;
-  return {
+  return tidyCutaways<StudioStory>({
     title,
     ...(motion ? { motion: {
       type: motion.type, start: motion.start, end: motion.end,
@@ -196,7 +202,10 @@ export function storyFor(botId: string, input: any): StudioStory | null {
     offset: input.offset,
     muted: input.muted === true,
     ...(input.aiLabel === "en" ? { aiLabel: "en" as const } : input.aiLabel === "fr" || input.aiLabel === true ? { aiLabel: "fr" as const } : {}),
-  };
+    ...(input.cutaways ? { cutaways: (input.cutaways as StudioCutaway[]).map(({ id, at, seconds, visual, said, clip, pip }) =>
+      ({ id, at, seconds, visual: visual.trim(), ...(said ? { said } : {}), ...(clip ? { clip } : {}), ...(pip ? { pip: true as const } : {}) })) } : {}),
+    ...(input.credits ? { credits: input.credits as StudioCredit[] } : {}),
+  }, path => stockCreditOf(botId, path));
 }
 
 /** The advanced render uses the same project and pinned sources as the native timeline. */
