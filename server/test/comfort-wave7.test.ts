@@ -333,3 +333,33 @@ test("L157: line diff folds unchanged stretches; standalone copy inlines the pag
   assert.match(a4, /@page\{size:A4/);
   assert.match(a4, /window\.print\(\)/);
 });
+
+test("OBT-183: an approved e-mail waits a moment; « Annuler l'envoi » stops it, no click lets it leave, too late is refused", async () => {
+  const { holdSend, cancelHold, setSendHoldMs } = await import("../src/native/sendhold.js");
+  const b = await fresh("Courrier");
+  const bot = bots.byId(b.id)!;
+  // Off (as under the test runner): no pause and no line in the chat.
+  assert.equal(await holdSend(bot, "a@example.com"), false);
+  const holds = () => rows.list(b.id, b.generation).map((r) => r.body).filter((x) => x.kind === "notice" && x.action?.kind === "hold") as { text: string; action: { holdId: string; status: string } }[];
+  assert.equal(holds().length, 0);
+  setSendHoldMs(400);
+  try {
+    // Cancelled in time: the caller is told not to send, and the line says so.
+    const first = holdSend(bot, "a@example.com");
+    const h1 = holds()[0];
+    assert.equal(h1.action.status, "pending");
+    assert.match(h1.text, /a@example\.com/);
+    assert.equal((await call("POST", `/bots/${b.id}/send-hold/${h1.action.holdId}/cancel`)).status, 200);
+    assert.equal(await first, true);
+    assert.equal(holds()[0].action.status, "cancelled");
+    // A second click, or a click after the pause, is refused: nothing left to stop.
+    assert.equal((await call("POST", `/bots/${b.id}/send-hold/${h1.action.holdId}/cancel`)).status, 409);
+    // No click: the send goes ahead.
+    assert.equal(await holdSend(bot, ""), false);
+    assert.equal(holds()[1].action.status, "sent");
+    // Someone else's bot cannot stop it.
+    const mine = holdSend(bot, "b@example.com");
+    assert.equal(cancelHold("bot_other", holds()[2].action.holdId), false);
+    assert.equal(await mine, false);
+  } finally { setSendHoldMs(0); }
+});
