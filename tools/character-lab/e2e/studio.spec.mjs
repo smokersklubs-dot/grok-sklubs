@@ -34,3 +34,17 @@ test('mobile layout, camera and reduced motion',async({page},info)=>{
 });
 
 test('factory updates actual scene and restores migrated profile',async({page},info)=>{const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.emulateMedia({reducedMotion:'reduce'});await page.goto('/');const view=page.locator('#viewport');await expect(view.locator('canvas')).toBeVisible();await page.locator('#shape').selectOption('ghost');await page.locator('#material').selectOption('pearl');await page.locator('#eyeStyle').selectOption('round');await page.locator('#accessory').selectOption('halo');await view.scrollIntoViewIfNeeded();await expect(view).toHaveAttribute('data-rendered-shape','ghost');await expect(view).toHaveAttribute('data-rendered-material','pearl');await expect(view).toHaveAttribute('data-rendered-eyes','round');await expect(view).toHaveAttribute('data-rendered-accessory','halo');await page.screenshot({path:info.outputPath('factory-ghost.png'),timeout:20000});await page.locator('#save-local').click();await page.reload();await page.locator('#load-local').click();await expect(page.locator('#accessory')).toHaveValue('halo');const v1={schemaVersion:1,shape:'drop',material:'jelly',color:'#abcdef',personality:'calm',energy:.5,stiffness:90,damping:13,reducedMotion:true};await page.locator('#import-profile').setInputFiles({name:'legacy.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(v1))});await expect(page.locator('#profile-status')).toContainText('Profil importé');await expect(page.locator('#shape')).toHaveValue('drop');await expect(page.locator('#accessory')).toHaveValue('none');await expect(page.locator('#error')).toHaveText('');expect(errors).toEqual([]);});
+
+
+test('signature collection renders all twelve sculpts in the real lab',async({page},info)=>{
+ test.setTimeout(180000);const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.emulateMedia({reducedMotion:'reduce'});await page.setViewportSize({width:1280,height:850});await page.goto('/');
+ const viewport=page.locator('#viewport');await expect(viewport.locator('canvas')).toBeVisible();
+ const presets=[['nova','nova'],['aqua','drop'],['flux','flame'],['mochi','pebble'],['onyx','orbit'],['sol','star'],['moss','seed'],['echo','cloud'],['pixel','cube'],['love','heart'],['mercury','ripple'],['ghost','ghost']];
+ await expect(page.locator('#collection option')).toHaveCount(13);
+ for(const [id,shape] of presets){
+  await page.locator('#collection').selectOption(id);await page.locator('#apply-collection').click();
+  await expect(viewport).toHaveAttribute('data-rendered-shape',shape);await expect(page.locator('#error')).toHaveText('');
+  if(['nova','flux','mochi','ghost'].includes(id))await viewport.screenshot({path:info.outputPath(id+'.png'),timeout:20000});
+ }
+ await page.locator('#undo').click();await expect(viewport).toHaveAttribute('data-rendered-shape','ripple');expect(errors).toEqual([]);
+});
