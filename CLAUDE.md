@@ -15,3 +15,16 @@ Le dépôt utilise Node >=22.13, npm workspaces server/web, React 19 et Zustand.
 ## Garde-fous
 Ne pas utiliser les simulations d'état du laboratoire comme preuve de travail du modèle. Pas de secrets, appels API payants, installation système avec privilèges, publication ou fusion non autorisés. Ne pas masquer les erreurs. Tester sur une branche dédiée, préserver i18n et accessibilité ; ne pas qualifier une version à 100 % sans preuve.
 Avant livraison : npm run typecheck, npm test, npm run build pour le produit (si l'environnement le permet), tests Android adaptés aux changements, tests du laboratoire, matrice de régression et documentation des résultats effectifs. Signaler les bloqueurs et ce qui n'a pas été testé.
+
+## Qualification de la suite Studio
+Les fondations V3 (profil JSON validé, historique, sauvegarde locale) sont présentes dans tools/character-lab. L'adaptateur live-adapter.mjs couvre les neuf états actuels du bot et filtre les niveaux audio par identifiant ; il n'est pas encore raccordé à l'application principale. Les tests de logique ont été exercés dans un runtime JavaScript isolé (9/9) ; ce n'est pas une exécution native Node ni une preuve de rendu.
+Sur le poste de développement :
+```bash
+npm --prefix tools/character-lab install --workspaces=false
+npm --prefix tools/character-lab test
+npm --prefix tools/character-lab run build
+cd tools/character-lab
+npx playwright install chromium
+npm run test:e2e
+```
+Le workflow Character Lab 3D effectue la qualification navigateur sur la PR #84. Vérifier son résultat, inspecter les captures et traces, et conserver les résultats. Si Blender manque ou si WebGL échoue, traiter le blocage avant toute intégration. Le studio de profils reste local ; ne pas présenter cette version comme une V3 complète ni un produit déployé.
