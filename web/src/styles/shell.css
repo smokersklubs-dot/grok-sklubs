@@ -19,7 +19,8 @@
 .sidebar-scrim { display: none; }
 .sidebar-top { display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 4px 0 8px; flex: none; }
 .sidebar.is-collapsed .sidebar-top { padding: 0; justify-content: center; }
-.sidebar-brand { font-weight: 700; font-size: 15px; letter-spacing: -0.01em; }
+.sidebar-brand { display: inline-flex; align-items: center; gap: 9px; min-width: 0; font-family: var(--font-display); font-weight: 700; font-size: 17px; letter-spacing: -0.025em; }
+.sidebar-logo { flex: none; display: block; width: 24px; height: 24px; filter: drop-shadow(0 3px 8px color-mix(in srgb, var(--accent) 35%, transparent)); }
 .sidebar-top-actions { display: flex; gap: 2px; }
 .sidebar-close { display: none; }
 

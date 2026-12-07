@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="brand">#E0502F</color>
-    <color name="surface">#F3F2EE</color>
-    <color name="ink">#1D1E22</color>
+    <color name="brand">#1D5BFF</color>
+    <color name="surface">#F5F6F7</color>
+    <color name="ink">#0A0B0D</color>
     <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:colorAccent">@color/brand</item>
         <item name="android:windowBackground">@color/surface</item>
