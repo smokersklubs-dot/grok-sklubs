@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { t as tr } from "../i18n";
-import { api, apiUpload, errText } from "../api";
+import { apiUpload, errText } from "../api";
 import { MAX_UPLOAD_BYTES, useStore } from "../store";
 import { scenesFrom, validStory, type Story } from "../lib/studioStory";
 import type { Attachment } from "../types";
 import { ErrorNote, Modal } from "./ui";
 import { StudioLibraryAudio } from "./StudioLibraryAudio";
+import { jobActive, useStudioJob } from "../lib/studioJobs";
+import { StudioJobProgress } from "./StudioJobProgress";
+
+type Opened = { token: string; title: string; botId?: string };
 import "./VideoStudio.css";
 
 export function VideoStudio({ onClose }: { onClose: () => void }) {
@@ -30,6 +34,20 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
   const singleRush = files.length === 1 && /\.(mp4|mov|webm)$/i.test(files[0].name);
   const usingRush = singleRush && subtitleRush;
   const songInput = useRef<HTMLInputElement>(null);
+  const open = (target: string, result: Opened) => {
+    const s = useStore.getState();
+    s.selectBot(target);
+    s.openModal(null);
+    s.showArtifact({ token: result.token, title: result.title, botId: target });
+  };
+  // A rush is read by Whisper on the bot's desktop (up to 5 minutes of speech): a background job. The window can be
+  // closed meanwhile; reopening it shows the job again, and its project opens when it is ready.
+  const rush = useStudioJob<Opened>(bot, "rush", undefined, done => {
+    if (done.result) open(bot, done.result);
+    return true;
+  });
+  const rushTitle = (job: { input: Record<string, unknown> }) =>
+    String((job.input.rush as { title?: unknown } | undefined)?.title || tr("studio.videoStudio"));
   useEffect(() => {
     if (!bot && choices[0]) setBot(choices[0].id);
   }, [choices, bot]);
@@ -64,14 +82,11 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
         throw Error(
           tr("studio.checkTimingsUseSeconds"),
         );
-      const result = await api<{ token: string; title: string }>("POST", "/bots/" + bot + "/video-studio", {
+      const result = await rush.start<Opened>("/bots/" + bot + "/video-studio", {
         key: key.current,
         ...(story ? { story } : { rush: { file: paths[0], title: title.trim(), aspect, rough_cut: true } }),
       });
-      const s = useStore.getState();
-      s.selectBot(bot);
-      s.openModal(null);
-      s.showArtifact({ token: result.token, title: result.title, botId: bot });
+      if (result) open(bot, result);
     } catch (e) {
       setError(errText(e));
     } finally {
@@ -165,7 +180,21 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
           setLibraryAudio(path); setSong(null); if (songInput.current) songInput.current.value = "";
         }} />}
         <ErrorNote>{error}</ErrorNote>
-        <button className="btn btn-primary" disabled={busy || !title.trim() || !bot}>
+        {rush.job && rush.job.state !== "ready" && <StudioJobProgress job={rush.job} title={tr("studio.rushJob.title", { title: rushTitle(rush.job) })}
+          onCancel={jobActive(rush.job) ? () => void rush.cancel() : undefined} onDismiss={jobActive(rush.job) ? undefined : rush.forget}
+          onRetry={jobActive(rush.job) ? undefined : () => {
+            const again = rush.job!.input;
+            rush.forget();
+            rush.start<Opened>("/bots/" + bot + "/video-studio", again).then(r => { if (r) open(bot, r); }, e => setError(errText(e)));
+          }} />}
+        {rush.job?.state === "ready" && rush.job.result && <div className="studio-job" role="status">
+          <p className="studio-job-text">{tr("studio.rushJob.ready", { title: rushTitle(rush.job) })}</p>
+          <div className="studio-job-actions">
+            <button type="button" className="btn btn-small btn-primary" onClick={() => { const r = rush.job!.result!; rush.forget(); open(bot, r); }}>{tr("studio.rushJob.open")}</button>
+            <button type="button" className="btn btn-small" onClick={rush.forget}>{tr("studio.job.close")}</button>
+          </div>
+        </div>}
+        <button className="btn btn-primary" disabled={busy || jobActive(rush.job) || !title.trim() || !bot}>
           {busy ? progress || (tr("studio.preparing")) : tr("studio.openTimeline")}
         </button>
       </form>

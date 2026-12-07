@@ -1,12 +1,19 @@
 /**
  * Dev gallery: the video editor (StudioEditor) on a sample 9:16 film using every premium preset, with pictures drawn
  * here (no bot files, no server). `section=studio`, with `long=1` (long titles), `lang=en`, `theme=dark`,
- * `tab=shot|text|layers|film` (inspector tab). Development only.
+ * `tab=shot|text|layers|graphics|film` (inspector tab), `motion=1` (animated templates and looks on the film), `plan=1` (a draft made from a plan, with storyboard cards), `follow=1` (a 16:9 interview rush whose frame follows the
+ * speaker; the rush is served at /gallery-media/interview.mp4 by the test that opens it). Development only.
  */
+import { wordsFromCaptions } from "../../../server/src/studiowords";
 import { useEffect, useState } from "react";
 import { setMediaSource, type Story } from "../lib/studioStory";
 import { StudioEditor } from "../components/StudioEditor";
 import type { FixtureOptions } from "./fixtures";
+import { buildPreset } from "../../../server/src/studiomotionpresets";
+import { newEffect } from "../../../server/src/studioeffects";
+import { safeAreaOf } from "../../../server/src/studioplatforms";
+import { makePlan, storyFromPlan } from "../../../server/src/studioplan";
+import { cropOf, trackPath, type StudioTrack, type StudioTrackMode } from "../../../server/src/studioreframe";
 
 type Paint = (c: CanvasRenderingContext2D, w: number, h: number) => void;
 function picture(w: number, h: number, paint: Paint) {
@@ -62,15 +69,71 @@ function ensureMedia() {
   media["uploads/falaise.jpg"] = picture(720, 1080, cliff);
   media["uploads/ville.jpg"] = picture(1280, 853, night);
   media["uploads/appli.jpg"] = "/promo/poster.jpg";
-  // One second of silence stands in for the music.
-  const wav = new Uint8Array(44 + 16000); const v = new DataView(wav.buffer);
-  [..."RIFF"].forEach((ch, i) => v.setUint8(i, ch.charCodeAt(0))); v.setUint32(4, 36 + 16000, true); [..."WAVEfmt "].forEach((ch, i) => v.setUint8(8 + i, ch.charCodeAt(0)));
-  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
-  [..."data"].forEach((ch, i) => v.setUint8(36 + i, ch.charCodeAt(0))); v.setUint32(40, 16000, true);
-  media["uploads/soleil-ete.wav"] = URL.createObjectURL(new Blob([wav], { type: "audio/wav" }));
+  media["uploads/interview.mp4"] = "/gallery-media/interview.mp4";
+  // A soft drum-like pulse stands in for the music (and a murmur for the ambient sound), so the waveforms show.
+  const song = (seconds: number, beat: (t: number) => number) => {
+    const rate = 8000, n = rate * seconds, wav = new Uint8Array(44 + n * 2), v = new DataView(wav.buffer);
+    [..."RIFF"].forEach((ch, i) => v.setUint8(i, ch.charCodeAt(0))); v.setUint32(4, 36 + n * 2, true); [..."WAVEfmt "].forEach((ch, i) => v.setUint8(8 + i, ch.charCodeAt(0)));
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    [..."data"].forEach((ch, i) => v.setUint8(36 + i, ch.charCodeAt(0))); v.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round(beat(i / rate) * 12000), true);
+    return URL.createObjectURL(new Blob([wav], { type: "audio/wav" }));
+  };
+  media["uploads/soleil-ete.wav"] = song(14, t => Math.sin(t * 2 * Math.PI * 110) * Math.exp(-((t % 0.5) * 9)) * (0.55 + 0.45 * Math.sin(t / 2)));
+  media["uploads/vagues.wav"] = song(6, t => Math.sin(t * 2 * Math.PI * 180 + Math.sin(t * 7) * 3) * (0.25 + 0.2 * Math.sin(t * 1.7) ** 2));
+}
+
+/** The sample film with two animated templates, brand colours and a look (phase 2 of the studio). */
+export function motionFilm(film: Story, lang: "fr" | "en"): Story {
+  const safe = safeAreaOf(film.platform);
+  const title = buildPreset({ id: "title-pop", start: 0.3, values: { title: lang === "fr" ? "Été 2026" : "Summer 2026" } }, "g1", safe);
+  const lower = buildPreset({ id: "lower-card", start: 5.6, values: { name: "Camille", role: lang === "fr" ? "Voyageuse" : "Traveller" } }, "g2", safe);
+  const layers = [title, lower].flatMap(b => "error" in b ? [] : b.layers);
+  return { ...film, layers, brand: { colors: ["#e8473c", "#ffd23f", "#ffffff"] }, effects: [newEffect("grain", 11), newEffect("vignette", 12)] };
+}
+
+/** A draft built from a plan (F18), with a note on one card and an earlier option on another (F11). */
+export function planFilm(lang: "fr" | "en"): Story {
+  const fr = lang === "fr";
+  const plan = makePlan({ hook: fr ? "Un été au bord de l’eau, en 20 secondes" : "A summer by the water, in 20 seconds", target: 20, presenter: "voice", music: true,
+    assumptions: [fr ? "Voix de synthèse, ton chaleureux" : "Synthetic voice, warm tone"],
+    shots: [
+      { narration: fr ? "On est partis tôt, juste avant le lever du soleil." : "We left early, just before sunrise.", visual: fr ? "Coucher de soleil sur l’eau" : "Sunset over the water", source: "user", media: "uploads/coucher.jpg" },
+      { narration: fr ? "Trois jours, deux cents kilomètres." : "Three days, two hundred kilometres.", visual: fr ? "Compteur de kilomètres" : "Kilometre counter", source: "graphic", preset: "data-counter", values: { value: 200, suffix: " km", label: fr ? "parcourus" : "travelled" } },
+      { narration: fr ? "Les falaises au matin." : "The cliffs in the morning.", visual: fr ? "Falaises en plan large" : "Wide shot of the cliffs", source: "user", media: "uploads/falaise.jpg" },
+      { narration: fr ? "Un dîner sur le port." : "Dinner at the harbour.", visual: fr ? "Port de nuit, lumières" : "Harbour at night, lights", source: "ai" },
+      { narration: fr ? "Abonne-toi pour la suite !" : "Follow for more!", visual: fr ? "Appel à s’abonner" : "Follow call", source: "graphic", preset: "cta-follow" },
+    ],
+  }, { picture: { usd: 0.25, known: false } }, fr ? "Trois jours, 200 kilomètres" : "Three days, 200 kilometres");
+  if ("error" in plan) throw Error(plan.error);
+  plan.shots[2] = { ...plan.shots[2], option: 2, options: [{ n: 1, narration: fr ? "Puis la falaise." : "Then the cliff.", visual: fr ? "Falaise" : "Cliff", source: "user", media: "uploads/falaise.jpg" }] };
+  plan.shots[3] = { ...plan.shots[3], review: { state: "revise", note: fr ? "Plutôt une photo de groupe" : "A group photo instead" } };
+  plan.shots[0] = { ...plan.shots[0], review: { state: "accepted" } };
+  return storyFromPlan(plan, { title: fr ? "Escapade d’été" : "Summer getaway", aspect: "vertical", platform: "tiktok", music: "uploads/soleil-ete.wav" }) as unknown as Story;
+}
+
+/** What the analysis would find in the interview rush: the speaker on the left, then on the right after 1.5 s (F4). */
+export function interviewTrack(mode: StudioTrackMode = "auto"): StudioTrack {
+  const seen = Array.from({ length: 18 }, (_, i) => [Math.round(i / 6 * 1000) / 1000, i < 9 ? 0.24 : 0.79, 0.375] as [number, number, number]);
+  const crop = cropOf(16, 9, 9, 16);
+  return { of: "uploads/interview.mp4", mode, crop, seen, path: trackPath(seen, undefined, mode, crop) };
+}
+/** The sample film whose first shot is a 16:9 interview rush followed in the 9:16 frame. */
+export function followFilm(film: Story): Story {
+  const [first, ...rest] = film.scenes;
+  const { camera: _c, focus: _f, textStyle: _t, ...plain } = first;
+  return { ...film, scenes: [{ ...plain, text: "", media: "uploads/interview.mp4", seconds: 3, track: interviewTrack() }, ...rest] };
 }
 
 export function sampleFilm(lang: "fr" | "en", long: boolean): Story {
+  const film = baseFilm(lang, long);
+  // Word-by-word captions from the subtitles, one word marked as important, made for TikTok, music lowered under speech.
+  const words = wordsFromCaptions(film.captions ?? []).map((w, i) => i === 3 ? { ...w, em: true as const } : w);
+  return { ...film, platform: "tiktok", words, wordStyle: { look: "highlight", perLine: 3, place: "bottom", ink: "#ffffff", accent: "#ffd23f" },
+    ducking: { db: 12, tracks: ["music"] } };
+}
+
+function baseFilm(lang: "fr" | "en", long: boolean): Story {
   const fr = lang === "fr";
   const say = (a: string, b: string) => (fr ? a : b) + (long ? (fr ? " — une très longue phrase pour vérifier que le titre passe à la ligne proprement" : " — a very long sentence to check that the title wraps cleanly") : "");
   return {
@@ -88,24 +151,56 @@ export function sampleFilm(lang: "fr" | "en", long: boolean): Story {
       { start: 3.2, end: 5.4, text: fr ? "Le montage s’est fait tout seul." : "The edit almost made itself." },
       { start: 8.6, end: 10.8, text: fr ? "Et la musique donne le rythme." : "And the music sets the pace." },
     ],
-    clips: [{ id: "logo", kind: "visual", name: "Logo", path: "uploads/appli.jpg", start: 11, inPoint: 0, outPoint: 2, x: 0.5, y: 0.2, scale: 0.35, opacity: 0.9 }],
+    markers: [3, 8],
+    clips: [
+      { id: "logo", kind: "visual", name: "Logo", path: "uploads/appli.jpg", start: 11, inPoint: 0, outPoint: 2, x: 0.5, y: 0.2, scale: 0.35, opacity: 0.9,
+        keys: [{ t: 0, scale: 0.2, opacity: 0 }, { t: 0.8, scale: 0.35, opacity: 0.9 }] },
+      { id: "vagues", kind: "audio", name: fr ? "Vagues" : "Waves", path: "uploads/vagues.wav", start: 0.5, inPoint: 0, outPoint: 5, volume: 0.6 },
+    ],
   };
 }
 
 export function GalleryStudio({ o }: { o: FixtureOptions }) {
   const [ready, setReady] = useState(false);
   const [tab] = useState(() => new URLSearchParams(location.search).get("tab")); // read before the gallery rewrites the address
+  const [motion] = useState(() => new URLSearchParams(location.search).get("motion") === "1");
+  const [planned] = useState(() => new URLSearchParams(location.search).get("plan") === "1");
+  const [follow] = useState(() => new URLSearchParams(location.search).get("follow") === "1");
   useEffect(() => {
     ensureMedia();
     setMediaSource((_bot, file) => media[file] ?? "");
     const real = window.fetch;
-    const film = sampleFilm(o.lang === "en" ? "en" : "fr", o.long);
-    window.fetch = (input, init) => String(typeof input === "string" ? input : input instanceof URL ? input.href : input.url).includes("/gallery-studio/studio.json")
-      ? Promise.resolve(new Response(JSON.stringify(film), { headers: { "Content-Type": "application/json" } }))
-      : real(input, init);
+    const plain = sampleFilm(o.lang === "en" ? "en" : "fr", o.long);
+    const film: Story = planned ? planFilm(o.lang === "en" ? "en" : "fr") : motion ? motionFilm(plain, o.lang === "en" ? "en" : "fr") : follow ? followFilm(plain) : plain;
+    // The editor autosaves: the gallery answers like the server (a new version each time) and keeps what was sent,
+    // so web/scripts/studio-phone.test.mjs can check the drafts.
+    let version = 1;
+    const saves: unknown[] = [];
+    (window as unknown as { __studioSaves: unknown[] }).__studioSaves = saves;
+    const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } }));
+    window.fetch = (input, init) => {
+      const url = String(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+      if (url.includes("/gallery-studio/studio.json")) return json(film);
+      if (url.includes("/api/bots/gallery-bot/video-studio/plan") && init?.method === "POST" && film.plan) {
+        // The storyboard actions, answered like the server (approve, review a card).
+        const body = JSON.parse(String(init.body));
+        const plan = film.plan;
+        if (body.action === "approve") film.plan = { ...plan, status: "approved", approvedAt: Date.now() };
+        if (body.action === "review") film.plan = { ...plan, shots: plan.shots.map((x, i) => i !== body.shot - 1 ? x
+          : body.state ? { ...x, review: { state: body.state, ...(body.note ? { note: body.note } : {}) } } : (({ review: _r, ...rest }) => ({ ...rest }))(x)) };
+        return json({ version: ++version, story: film });
+      }
+      if (url.includes("/api/bots/gallery-bot/video-studio/reframe") && init?.method === "POST")
+        return json({ track: interviewTrack(JSON.parse(String(init.body)).mode ?? "auto") });
+      if (url.includes("/api/bots/gallery-bot/video-studio") && init?.method === "POST") {
+        saves.push(JSON.parse(String(init.body)));
+        return json({ version: ++version, token: "gallery", title: film.title, botId: "gallery-bot" });
+      }
+      return real(input, init);
+    };
     setReady(true);
     return () => { window.fetch = real; setMediaSource(null); };
-  }, [o.lang, o.long]);
+  }, [o.lang, o.long, motion, planned, follow]);
   useEffect(() => {
     if (!ready || !tab) return;
     // Optional inspector tab from the address, for screenshots: wait for the editor, then open it.
@@ -118,7 +213,7 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
     return () => clearInterval(timer);
   }, [ready, tab]);
   if (!ready) return null;
-  return <div className="gallery-studio">
+  return <div className="gallery-studio" style={{ height: "100dvh", display: "flex", flexDirection: "column" }}>
     <StudioEditor bot="gallery-bot" name="artifact-video-00000000-0000-4000-8000-000000000000" preview="/gallery-studio/" version={1} editable mp4 />
   </div>;
 }

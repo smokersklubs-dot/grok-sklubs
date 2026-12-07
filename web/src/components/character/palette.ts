@@ -54,6 +54,8 @@ export function palette(color: string, custom: string | null): Record<string, st
     "--chr-feat": ink ? "var(--ink-fg)" : dark ? `color-mix(in srgb, ${bg} 25%, #ffffff)` : `color-mix(in srgb, ${bg} ${lum > 0.6 ? 12 : 22}%, #111215)`,
     "--chr-shade": ink ? "color-mix(in srgb, var(--ink) 70%, var(--ink-fg))" : dark ? `color-mix(in srgb, ${bg} 65%, #ffffff)` : `color-mix(in srgb, ${bg} 70%, #111215)`,
     "--chr-light": `color-mix(in srgb, ${bg} 30%, #ffffff)`,
+    // The material's shade (Character.tsx Shading): the body's own colour pushed deep and slightly cool, never grey.
+    "--chr-deep": `color-mix(in srgb, ${bg} 45%, #120c26)`,
     // Dots on a light backdrop: very light colours are deepened so the face stays readable.
     // Muse eye marks: light on the glow, dark when the body itself is very light.
     "--chr-eye": ink ? "var(--ink-fg)" : lum > 0.6 ? "#2a2c31" : "#ffffff",

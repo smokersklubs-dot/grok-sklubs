@@ -43,3 +43,19 @@
 .studio-rough-actions output { color: var(--muted); font: .75rem ui-monospace, monospace; }
 .studio-rough details { margin-top: .55rem; }
 .studio-rough summary { cursor: pointer; font-size: .84rem; }
+/* One colour per reason, on the strip, in the list and on the timeline. */
+.studio-rough, .studio-timeline { --cut-silence: #7c8798; --cut-pause: #4f8fd6; --cut-filler: #d6a23a; --cut-stutter: #c46bd6; --cut-restart: #e0764a; --cut-retake: #d6455d; --cut-manual: #3aa57a; }
+[data-reason="silence"] { --cut: var(--cut-silence); } [data-reason="pause"] { --cut: var(--cut-pause); }
+[data-reason="filler"] { --cut: var(--cut-filler); } [data-reason="stutter"] { --cut: var(--cut-stutter); }
+[data-reason="restart"] { --cut: var(--cut-restart); } [data-reason="retake"] { --cut: var(--cut-retake); }
+[data-reason="manual"] { --cut: var(--cut-manual); }
+.studio-rough-strip { position: relative; height: .9rem; margin: .6rem 0 .2rem; border-radius: .3rem; background: var(--border); overflow: hidden; }
+.studio-rough-strip i { position: absolute; top: 0; bottom: 0; background: var(--cut); }
+.studio-rough-strip i.is-kept { opacity: .25; }
+.studio-rough-list li[data-reason] { border-inline-start: .3rem solid var(--cut); padding-inline-start: .4rem; }
+.studio-rough-reason { font-weight: 650; }
+.studio-rough-words { color: var(--muted); flex-basis: 100%; overflow-wrap: anywhere; }
+.studio-rough-text { display: flex; flex-wrap: wrap; gap: .25rem; line-height: 1.2; }
+.studio-rough-word { min-height: 2.75rem; min-width: 2.75rem; padding: 0 .45rem; border: 1px solid var(--border); border-radius: .4rem;
+  background: transparent; color: inherit; font: inherit; font-size: .85rem; cursor: pointer; }
+.studio-rough-word.is-cut { text-decoration: line-through; color: var(--muted); border-color: var(--cut-manual); }

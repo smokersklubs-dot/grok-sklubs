@@ -597,3 +597,24 @@ warranty of any kind, express or implied, including but not limited to the warra
 particular purpose and noninfringement. In no event shall the authors or copyright holders be liable for any claim,
 damages or other liability, whether in an action of contract, tort or otherwise, arising from, out of or in connection
 with the Software or the use or other dealings in the Software.
+
+## Bricolage Grotesque — SIL Open Font License 1.1 (display font of the public pages)
+
+`web/public/fonts/bricolage-grotesque-latin.woff2` and `bricolage-grotesque-latin-ext.woff2`: the variable font
+(optical size and weight axes), Latin and Latin Extended subsets, unmodified, as packaged by Fontsource
+(`@fontsource-variable/bricolage-grotesque` 5.3.1, files `*-opsz-normal.woff2`). Copyright 2022 The Bricolage Grotesque
+Project Authors (https://github.com/ateliertriay/bricolage). Licensed under the SIL Open Font License, Version 1.1; the
+full licence is next to the files (`web/public/fonts/OFL-Bricolage-Grotesque.txt`). Served from this server only
+(`font-src 'self'`), loaded by the landing page and /telecharger (`web/src/styles/public.css`).
+
+## Video Studio engines of the bot's computer image — installed or checked out unmodified, not copied into Sklubot
+
+Installed by `docker/desktop/Dockerfile` or prepared at a pinned revision by `server/src/videoworkflows.ts`. Sklubot's
+own code calls their documented interfaces; none of their code is copied into Sklubot's sources.
+
+- **HyperFrames** — https://github.com/heygen-com/hyperframes (revision 35eee87) — Apache License 2.0. Renders the
+  Studio's animated timeline overlay on the bot desktop.
+- **librosa 0.11.0** — https://github.com/librosa/librosa — ISC License, Copyright (c) 2013–2026 librosa development
+  team. Tempo, beat and onset analysis for `video_studio_audio_rhythm`.
+- **MoneyPrinterTurbo** — https://github.com/harry0703/MoneyPrinterTurbo (revision 92e0f9a) — MIT License,
+  Copyright (c) 2024 Harry. Local MP4 assembly of Studio projects.

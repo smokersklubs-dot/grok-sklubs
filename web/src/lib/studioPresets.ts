@@ -22,15 +22,20 @@ export const ease = {
 };
 
 /** Length of each transition, in seconds, before it is shortened to fit short shots. */
-export const TRANSITION_SECONDS: Record<string, number> = { fade: 0.6, "fade-black": 0.8, slide: 0.55, zoom: 0.6, blur: 0.45 };
-export function transitionLength(kind: string, before: number, after: number) {
-  return Math.min(TRANSITION_SECONDS[kind] ?? 0.6, before * 0.45, after * 0.45);
+export const TRANSITION_SECONDS: Record<string, number> = { fade: 0.6, "fade-black": 0.8, slide: 0.55, zoom: 0.6, blur: 0.45,
+  "fade-white": 0.8, "slide-right": 0.55, "slide-up": 0.55, "slide-down": 0.55, "zoom-out": 0.6, "blur-dissolve": 0.6,
+  // Stylised transitions (studioStylized.ts).
+  "wipe-circle": 0.6, "wipe-diamond": 0.6, "wipe-bars": 0.7, "dissolve-noise": 0.8, glitch: 0.35, flash: 0.5, fold: 0.7, "zoom-through": 0.5,
+  pixelate: 0.6, ripple: 0.7, strips: 0.6 };
+/** `preferred`: the platform's length (export presets); without it, each transition keeps its own length. */
+export function transitionLength(kind: string, before: number, after: number, preferred?: number) {
+  return Math.min(preferred ?? TRANSITION_SECONDS[kind] ?? 0.6, before * 0.45, after * 0.45);
 }
 /** The transition running at `local` seconds into shot `index`, or null (a transition starts at the cut). */
-export function transitionAt(scenes: { seconds: number; transition?: string }[], index: number, local: number) {
+export function transitionAt(scenes: { seconds: number; transition?: string }[], index: number, local: number, preferred?: number) {
   const kind = scenes[index]?.transition;
   if (!kind || index < 1) return null;
-  const length = transitionLength(kind, scenes[index - 1].seconds, scenes[index].seconds);
+  const length = transitionLength(kind, scenes[index - 1].seconds, scenes[index].seconds, preferred);
   return local < length ? { kind, p: local / length } : null;
 }
 
@@ -112,6 +117,21 @@ export function drawCamera(ctx: Ctx, media: Media, w: number, h: number, camera:
   } else drawCover(ctx, media, w, h, focus);
 }
 
+/**
+ * Where the subject is at `t` seconds of the rush on a followed shot (server/src/studioreframe.ts makes the path): it
+ * holds before the first point and after the last, glides with an ease between two points, and jumps on a cut.
+ */
+export function trackAt(path: readonly { t: number; x: number; y: number; cut?: true }[], t: number): Focus {
+  const after = path.findIndex(k => k.t > t);
+  if (after === 0) return { x: path[0].x, y: path[0].y };
+  const a = path[after < 0 ? path.length - 1 : after - 1];
+  if (after < 0) return { x: a.x, y: a.y };
+  const b = path[after];
+  if (b.cut) return { x: a.x, y: a.y };
+  const e = ease.inOutSine((t - a.t) / (b.t - a.t));
+  return { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e };
+}
+
 const vignette = (ctx: Ctx, w: number, h: number, strength: number) => {
   const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.32, w / 2, h / 2, Math.hypot(w, h) * 0.56);
   g.addColorStop(0, "rgba(0,0,0,0)");
@@ -176,9 +196,30 @@ export function compositeTransition(ctx: Ctx, kind: string, p: number, from: Sur
   ctx.save();
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, w, h);
-  if (kind === "fade-black") {
+  if (kind === "fade-black" || kind === "fade-white") {
+    if (kind === "fade-white") { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h); }
     if (p < 0.5) scaled(ctx, from, w, h, 1, 1 - ease.inOutCubic(p * 2));
     else scaled(ctx, to, w, h, 1, ease.inOutCubic((p - 0.5) * 2));
+  } else if (kind === "slide-right" || kind === "slide-up" || kind === "slide-down") {
+    // A push: both pictures move together in the chosen direction.
+    const e = ease.inOutCubic(p), dx = kind === "slide-right" ? 1 : 0, dy = kind === "slide-up" ? -1 : kind === "slide-down" ? 1 : 0;
+    ctx.drawImage(from, dx * e * w, dy * e * h, w, h);
+    ctx.drawImage(to, dx * (e - 1) * w, dy * (e - 1) * h, w, h);
+  } else if (kind === "zoom-out") {
+    const e = ease.inOutCubic(p);
+    scaled(ctx, to, w, h, 1.25 - 0.25 * e, 1);
+    scaled(ctx, from, w, h, 1 - 0.3 * e, 1 - e);
+  } else if (kind === "blur-dissolve") {
+    // Both pictures go soft (drawn small, then stretched back) while one dissolves into the other.
+    const soft = Math.round(Math.sin(Math.PI * p) * 8) / 8, small = surface("dissolve", Math.max(8, Math.round(w / (1 + 15 * soft))), Math.max(8, Math.round(h / (1 + 15 * soft))));
+    small.ctx.imageSmoothingEnabled = true;
+    small.ctx.drawImage(from, 0, 0, small.canvas.width, small.canvas.height);
+    small.ctx.globalAlpha = ease.inOutCubic(p);
+    small.ctx.drawImage(to, 0, 0, small.canvas.width, small.canvas.height);
+    small.ctx.globalAlpha = 1;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(small.canvas, 0, 0, w, h);
   } else if (kind === "slide") {
     const e = ease.inOutCubic(p);
     ctx.drawImage(from, -e * w * 0.3, 0, w, h);
@@ -310,7 +351,8 @@ export function seedOf(text: string) {
 
 /** The preset names, mirrored from server/src/studiopresets.ts (studio-presets.test.mjs checks they match). */
 export const presetIds = {
-  transition: ["fade", "fade-black", "slide", "zoom", "blur"],
+  transition: ["fade", "fade-black", "slide", "zoom", "blur", "fade-white", "slide-right", "slide-up", "slide-down", "zoom-out", "blur-dissolve",
+    "wipe-circle", "wipe-diamond", "wipe-bars", "dissolve-noise", "glitch", "flash", "fold", "zoom-through", "pixelate", "ripple", "strips"],
   camera: ["ken-burns", "push-in", "parallax"],
   textStyle: ["words", "mask", "letters", "lower-third"],
   look: ["neutral", "warm", "cine", "soft-bw"],
@@ -318,10 +360,14 @@ export const presetIds = {
 const one = (list: readonly string[], v: unknown) => v === undefined || (typeof v === "string" && list.includes(v));
 const unit = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1;
 /** The editor's own check of a shot's preset fields (the server checks them again on save). */
-export function validPresets(c: { transition?: unknown; camera?: unknown; textStyle?: unknown; focus?: unknown; mediaIn?: unknown }) {
+export function validPresets(c: { transition?: unknown; camera?: unknown; textStyle?: unknown; focus?: unknown; mediaIn?: unknown; track?: unknown }) {
   const f = c.focus as { x?: unknown; y?: unknown } | undefined;
+  const track = c.track as { of?: unknown; path?: unknown } | undefined;
   return one(presetIds.transition, c.transition) && one(presetIds.camera, c.camera) && one(presetIds.textStyle, c.textStyle) &&
     (f === undefined || (!!f && unit(f.x) && unit(f.y))) &&
+    // The follow path (F4): fully checked and recomputed by the server, here only its shape for the drawing.
+    (track === undefined || (!!track && typeof track.of === "string" && Array.isArray(track.path) && track.path.length <= 400 &&
+      track.path.every((k: { t?: unknown; x?: unknown; y?: unknown }) => !!k && typeof k.t === "number" && Number.isFinite(k.t) && unit(k.x) && unit(k.y)))) &&
     (c.mediaIn === undefined || (typeof c.mediaIn === "number" && Number.isFinite(c.mediaIn) && c.mediaIn >= 0 && c.mediaIn <= 86400));
 }
 export const validLookId = (v: unknown) => one(presetIds.look, v);

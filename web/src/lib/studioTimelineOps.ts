@@ -4,6 +4,7 @@
  * edit is unit-tested (web/scripts/studio-timeline.test.mjs) and keeps the saved format unchanged.
  */
 import type { Scene, Story } from "./studioStory.ts";
+import { clipLength } from "../../../server/src/studioclips.ts";
 
 /** One video frame at the studio's export rate (25 images per second). */
 export const FRAME = 1 / 25;
@@ -25,7 +26,7 @@ export type Edge = "start" | "end";
 
 const isVideo = (path: string) => /\.(mp4|webm|mov)$/i.test(path);
 const shotTotal = (s: Story) => s.scenes.reduce((n, c) => n + c.seconds, 0);
-const total = (s: Story) => Math.max(shotTotal(s), ...(s.clips ?? []).map(c => c.start + (c.outPoint - c.inPoint)));
+const total = (s: Story) => Math.max(shotTotal(s), ...(s.clips ?? []).map(c => c.start + clipLength(c)));
 
 export function shotStarts(s: Story) {
   const starts: number[] = [];
@@ -46,7 +47,7 @@ export function span(s: Story, sel: Selection): { start: number; end: number } |
   }
   if (sel.kind === "clip") {
     const c = s.clips?.find(x => x.id === sel.id);
-    return c ? { start: c.start, end: round(c.start + c.outPoint - c.inPoint) } : null;
+    return c ? { start: c.start, end: round(c.start + clipLength(c)) } : null;
   }
   if (sel.kind === "caption") {
     const cue = s.captions?.[sel.index];
@@ -117,7 +118,7 @@ export function moveItem(s: Story, sel: Selection, delta: number): Story {
   const end = total(s);
   if (sel.kind === "clip") {
     return { ...s, clips: (s.clips ?? []).map(c => c.id !== sel.id ? c
-      : { ...c, start: round(clamp(c.start + delta, 0, MAX_TOTAL - (c.outPoint - c.inPoint))) }) };
+      : { ...c, start: round(clamp(c.start + delta, 0, MAX_TOTAL - clipLength(c))) }) };
   }
   if (sel.kind === "caption" && s.captions?.[sel.index]) {
     const cue = s.captions[sel.index], length = cue.end - cue.start;
@@ -140,12 +141,14 @@ export function trimItem(s: Story, sel: Selection, edge: Edge, delta: number): S
   if (sel.kind === "clip") {
     return { ...s, clips: (s.clips ?? []).map(c => {
       if (c.id !== sel.id) return c;
+      // A timeline second is `speed` seconds of the source.
+      const rate = c.speed ?? 1;
       if (edge === "end") {
-        const out = clamp(c.outPoint + delta, c.inPoint + MIN_CLIP, c.inPoint + MAX_TOTAL - c.start);
+        const out = clamp(c.outPoint + delta * rate, c.inPoint + MIN_CLIP, c.inPoint + (MAX_TOTAL - c.start) * rate);
         return { ...c, outPoint: round(out) };
       }
-      const d = clamp(delta, Math.max(-c.inPoint, -c.start), c.outPoint - c.inPoint - MIN_CLIP);
-      return { ...c, start: round(c.start + d), inPoint: round(c.inPoint + d) };
+      const d = clamp(delta, Math.max(-c.inPoint / rate, -c.start), (c.outPoint - c.inPoint - MIN_CLIP) / rate);
+      return { ...c, start: round(c.start + d), inPoint: round(c.inPoint + d * rate) };
     }) };
   }
   if (sel.kind === "caption" && s.captions?.[sel.index]) {
@@ -185,7 +188,7 @@ export function splitAt(s: Story, sel: Selection, time: number): { story: Story;
   if (sel.kind === "clip") {
     const c = s.clips?.find(x => x.id === sel.id);
     if (!c) return null;
-    const cut = round(c.inPoint + t - c.start);
+    const cut = round(c.inPoint + (t - c.start) * (c.speed ?? 1));
     if (cut - c.inPoint < MIN_CLIP || c.outPoint - cut < MIN_CLIP) return null;
     const id = freeId(s, c.id);
     const clips = s.clips!.flatMap(x => x.id === c.id ? [{ ...x, outPoint: cut }, { ...x, id, inPoint: cut, start: t }] : [x]);

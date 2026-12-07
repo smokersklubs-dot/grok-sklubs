@@ -7,15 +7,25 @@ import { publishPage } from "./agent/pagetools.js";
 import { videoWorkflows } from "./videoworkflows.js";
 import { pageFiles, pageVersions } from "./pagefiles.js";
 import { bots, pages } from "./store.js";
-import { MAX_CLIPS, MAX_PROJECT_SECONDS, MAX_SHOTS, validClips, type StudioClip } from "./studioclips.js";
+import { clipLength, MAX_CLIPS, MAX_PROJECT_SECONDS, MAX_SHOTS, validClips, validMarkers, type StudioClip } from "./studioclips.js";
 import { isStudioTechnique, studioTechniques, type StudioTechnique } from "./studiotechniques.js";
 import { validCaptions, type StudioCaption } from "./studiocaptions.js";
 import { studioCaptionStyles, studioMixSchema, validStudioMix, validCaptionStyle, type StudioMix, type StudioCaptionStyle } from "./studioproductionsettings.js";
-import { analyzeStudioRush, storyFromRush } from "./studiorush.js";
+import { storyFromRush } from "./studiorush.js";
+import { enqueueRoughCut, enqueueRushProject } from "./studiorushtasks.js";
+import { studioDesktopReady } from "./studioexec.js";
+import { roughStrengths } from "./studioretakes.js";
 import { roughSource, validRoughReview, type RoughReview } from "./studioroughcut.js";
 import { studioMotionSchema, validStudioMotion, type StudioMotion } from "./studiomotion.js";
+import { validTrack } from "./studioreframe.js";
 import { shotPresets, validBeats, validLook, validShotPresets, type StudioLook, type StudioShotPresets } from "./studiopresets.js";
 import { montageArgs, montageProperties, montageSceneProperties } from "./studiomontage.js";
+import { platformSpecs, validPlatform, type StudioPlatform } from "./studioplatforms.js";
+import { cleanWords, cleanWordStyle, validWords, validWordStyle, type StudioWord, type StudioWordStyle } from "./studiowords.js";
+import { validDucking, type StudioDucking } from "./studioducking.js";
+import { cleanLayers, validBrand, validLayers, type StudioBrand, type StudioLayer } from "./studiolayers.js";
+import { cleanEffects, validEffects, type StudioEffect } from "./studioeffects.js";
+import { validPlan, type StudioPlan } from "./studioplan.js";
 
 interface Scene extends StudioShotPresets {
   technique?: StudioTechnique;
@@ -34,6 +44,23 @@ export interface StudioStory {
   motion?: StudioMotion;
   look?: StudioLook;
   beats?: number[];
+  markers?: number[];
+  /** Export preset of a platform: size, bitrate, loudness and covered zones (studioplatforms.ts). */
+  platform?: StudioPlatform;
+  /** Word timings of the speech, in seconds of the film (studiowords.ts). */
+  words?: StudioWord[];
+  /** Word-by-word animated captions drawn from `words`, instead of the classic subtitles. */
+  wordStyle?: StudioWordStyle;
+  /** Music ducking under speech (studioducking.ts). */
+  ducking?: StudioDucking;
+  /** Motion layers: text, shapes, backgrounds, adjustment layers and preset groups (studiolayers.ts). */
+  layers?: StudioLayer[];
+  /** The project's three brand colours (@1, @2, @3 in layers and presets). */
+  brand?: StudioBrand;
+  /** Looks on the whole film (studioeffects.ts). */
+  effects?: StudioEffect[];
+  /** The plan this draft was built from, with its storyboard review (studioplan.ts); approved by the owner only. */
+  plan?: StudioPlan;
   title: string;
   aspect: string;
   scenes: Scene[];
@@ -55,7 +82,8 @@ const aiLabelFor = (v: unknown, locale: string | undefined) => (v === true ? (St
 
 export function storyFor(botId: string, input: any): StudioStory | null {
   if (!input || !Array.isArray(input.scenes) || !input.scenes.length || input.scenes.length > MAX_SHOTS ||
-      !validClips(input.clips) || input.clips?.some((clip: StudioClip) => !attachmentAt(botId, clip.path))) return null;
+      !validClips(input.clips) || input.clips?.some((clip: StudioClip) => !attachmentAt(botId, clip.path) ||
+        (clip.cleanOf !== undefined && !attachmentAt(botId, clip.cleanOf)))) return null;
   const title = clean(input.title, 110);
   const asset = (value: unknown, ext: RegExp, location: RegExp) =>
     typeof value === "string" &&
@@ -78,6 +106,10 @@ export function storyFor(botId: string, input: any): StudioStory | null {
       (s.media !== "" && !asset(s.media, visual, /^uploads\/[^/\\]+$/))
     )
       return null;
+    // Subject following (F4): only on a video shot; its path is recomputed from what was seen and the user's frames, and
+    // a track made for another rush (the media was replaced) is dropped.
+    const track = s.track === undefined ? undefined : validTrack(s.track, s.media, s.focus);
+    if (track === null || (track && !/\.(?:mp4|webm|mov)$/i.test(s.media))) return null;
     const take = s.speech;
     if (take !== undefined && (!take || typeof take.speaker !== "string" || !take.speaker.trim() || take.speaker.length > 64 ||
         typeof take.text !== "string" || take.text.length > 300 || typeof take.voice !== "string" || take.voice.length > 120 ||
@@ -87,11 +119,12 @@ export function storyFor(botId: string, input: any): StudioStory | null {
       ...(s.technique ? { technique: s.technique } : {}),
       text: s.text.trim(), seconds: s.seconds, style: s.style, media: s.media,
       ...shotPresets(s),
+      ...(track ? { track } : {}),
     });
   }
   const motion: unknown = input.motion;
   const duration = Math.max(scenes.reduce((sum, scene) => sum + scene.seconds, 0),
-    ...(input.clips ?? []).map((clip: StudioClip) => clip.start + (clip.outPoint - clip.inPoint)));
+    ...(input.clips ?? []).map((clip: StudioClip) => clip.start + clipLength(clip)));
   const source = roughSource({ scenes, clips: input.clips, audio: input.audio });
   if (
     !title ||
@@ -107,7 +140,17 @@ export function storyFor(botId: string, input: any): StudioStory | null {
     (input.roughCut !== undefined && source && !validRoughReview(input.roughCut, duration)) ||
     !validStudioMotion(motion, duration) ||
     !validLook(input.look) ||
-    !validBeats(input.beats)
+    !validBeats(input.beats) ||
+    !validMarkers(input.markers, duration) ||
+    !validPlatform(input.platform) || (input.platform && platformSpecs[input.platform as StudioPlatform].aspect !== input.aspect) ||
+    !validWords(input.words, duration) ||
+    !validWordStyle(input.wordStyle) ||
+    !validDucking(input.ducking) ||
+    !validLayers(input.layers, duration, validEffects) ||
+    !validBrand(input.brand) ||
+    !validEffects(input.effects) ||
+    !validPlan(input.plan, Array.isArray(input.scenes) ? input.scenes.length : 0) ||
+    (input.clips ?? []).some((c: StudioClip) => c.effects !== undefined && (c.kind !== "visual" || !validEffects(c.effects)))
   )
     return null;
   return {
@@ -121,13 +164,32 @@ export function storyFor(botId: string, input: any): StudioStory | null {
     ...(input.captionStyle ? { captionStyle: input.captionStyle } : {}),
     ...(input.look ? { look: input.look } : {}),
     ...(input.beats?.length ? { beats: [...input.beats] } : {}),
+    ...(input.markers?.length ? { markers: [...input.markers] } : {}),
+    ...(input.platform ? { platform: input.platform } : {}),
+    ...(input.words ? { words: cleanWords(input.words) } : {}),
+    ...(input.wordStyle ? { wordStyle: cleanWordStyle(input.wordStyle) } : {}),
+    // A deleted clip may stay in the list: it is dropped here rather than refusing the save.
+    ...(input.ducking ? { ducking: { db: input.ducking.db, tracks: input.ducking.tracks.filter((id: string) =>
+      id === "music" || (input.clips ?? []).some((c: { id: string }) => c.id === id)) } } : {}),
     ...(input.roughCut && source ? { roughCut: input.roughCut } : {}),
     ...(input.mix ? { mix: { gainDb: input.mix.gainDb, fadeIn: input.mix.fadeIn, fadeOut: input.mix.fadeOut } } : {}),
     ...(input.captions ? { captions: input.captions.map(({ start, end, text }: StudioCaption) => ({ start, end, text: text.trim() })) } : {}),
     ...(input.clips?.length ? { clips: input.clips.map((c: StudioClip) => ({
       id: c.id, kind: c.kind, name: c.name.trim(), path: c.path, start: c.start, inPoint: c.inPoint, outPoint: c.outPoint,
-      ...(c.kind === "audio" ? {volume: c.volume ?? 1} : {x: c.x ?? .5, y: c.y ?? .5, scale: c.scale ?? .5, opacity: c.opacity ?? 1, ...(c.fit ? { fit: c.fit } : {})}),
+      ...(c.kind === "audio" ? {volume: c.volume ?? 1} : {x: c.x ?? .5, y: c.y ?? .5, scale: c.scale ?? .5, opacity: c.opacity ?? 1, ...(c.fit ? { fit: c.fit } : {}), ...(c.shape ? { shape: c.shape } : {}),
+        ...(c.keys ? { keys: c.keys.map(({ t, x, y, scale, opacity }) => ({ t, ...(x !== undefined ? { x } : {}), ...(y !== undefined ? { y } : {}),
+          ...(scale !== undefined ? { scale } : {}), ...(opacity !== undefined ? { opacity } : {}) })) } : {})}),
+      ...(c.off ? { off: true as const } : {}),
+      ...(c.speed !== undefined ? { speed: c.speed } : {}),
+      ...(c.pitch ? { pitch: true as const } : {}),
+      ...(c.zoom ? { zoom: c.zoom.map(({ t, scale, x, y, ease }) => ({ t, scale, x, y, ...(ease ? { ease } : {}) })) } : {}),
+      ...(c.clean ? { clean: c.clean, cleanOf: c.cleanOf } : {}),
+      ...(c.effects ? { effects: cleanEffects(c.effects) } : {}),
     })) } : {}),
+    ...(input.layers ? { layers: cleanLayers(input.layers, cleanEffects) } : {}),
+    ...(input.brand ? { brand: { colors: [input.brand.colors[0], input.brand.colors[1], input.brand.colors[2]] as [string, string, string] } } : {}),
+    ...(input.effects ? { effects: cleanEffects(input.effects) } : {}),
+    ...(input.plan ? { plan: JSON.parse(JSON.stringify(input.plan)) as StudioPlan } : {}),
     scenes,
     aspect: input.aspect,
     audio: input.audio,
@@ -150,7 +212,7 @@ function productionNotes(story: StudioStory): string {
       {
         editorial: "vox",
         draw: "hand-drawn",
-        diagram: "anything2explainer",
+        diagram: "remotion",
         type: "bang-motion",
         capture: "shotcraft",
       }[scene.style as "editorial" | "draw" | "diagram" | "type" | "capture"],
@@ -167,6 +229,9 @@ function productionNotes(story: StudioStory): string {
     "Pour un rendu avancé, travaille dans la bibliothèque du bot. Examine les premières, intermédiaires et dernières images puis vérifie le fichier exporté avec ffprobe.",
   ].join("\n\n");
 }
+/** The note of the video studio's autosaved draft version (shown as « Brouillon enregistré automatiquement »). */
+export const STUDIO_DRAFT = "studio draft";
+
 export function saveProject(name: string, story: StudioStory, ctx: Parameters<typeof publishPage>[1]) {
   const html =
     '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>' +
@@ -192,8 +257,13 @@ export function saveProject(name: string, story: StudioStory, ctx: Parameters<ty
   );
 }
 
+/** The project as stored for a page path (checked), or null. */
+export function storedStory(botId: string, path: string): StudioStory | null {
+  const file = pageFiles.get(botId, path, "studio.json");
+  try { return file ? storyFor(botId, JSON.parse(file)) : null; } catch { return null; }
+}
+
 export function registerVideoStudio(api: Hono<any>) {
-  const analyzing = new Set<string>();
   api.post("/bots/:id/video-studio/rough-cut", async c => {
     const user = c.get("user");
     const bot = bots.owned(user.id, c.req.param("id") ?? "");
@@ -209,15 +279,17 @@ export function registerVideoStudio(api: Hono<any>) {
     const file = pageFiles.get(bot.id, path, "studio.json");
     const story = file && storyFor(bot.id, JSON.parse(file));
     if (!story || !roughSource(story)) return c.json({ error: "Le dérushage nécessite un seul rush continu." }, 400);
-    if (analyzing.has(user.id)) return c.json({ error: "Une analyse est déjà en cours." }, 409);
-    if (story.roughCut) return c.json(story.roughCut);
-    analyzing.add(user.id);
+    const strength = body.strength === undefined ? undefined : roughStrengths.find(s => s === body.strength);
+    const redo = Array.isArray(body.redo) && body.redo.length <= 50 && body.redo.every((r: any) => r && Number.isFinite(r.start) && Number.isFinite(r.end) && r.end > r.start)
+      ? body.redo.map((r: any) => ({ start: r.start, end: r.end })) : body.redo === undefined ? [] : null;
+    if ((body.strength !== undefined && !strength) || !redo) return c.json({ error: "Réglage invalide." }, 400);
+    if (story.roughCut && !strength && !redo.length) return c.json(story.roughCut);
+    if (!studioDesktopReady()) return c.json({ error: "Ce montage nécessite un bureau Linux pour le bot.", code: "desktop" }, 400);
+    // A background job (studiorushtasks.ts): the editor follows it, can be left and reopened, and can cancel it.
     try {
-      return c.json(await analyzeStudioRush(bot, story, c.req.raw.signal));
+      return c.json({ job: enqueueRoughCut(bot, user, body.key, body.version, roughSource(story)!.duration, strength, redo) }, 202);
     } catch (error) {
-      return c.json({ error: (error as Error).message }, 400);
-    } finally {
-      analyzing.delete(user.id);
+      return c.json({ error: (error as Error).message, code: "busy" }, 409);
     }
   });
   api.post("/bots/:id/video-studio", async (c) => {
@@ -239,24 +311,38 @@ export function registerVideoStudio(api: Hono<any>) {
     if (prior && b.version == null) return c.json(result(prior));
     if (b.version != null && (!prior || pageVersions.list(bot.id, path)[0]?.id !== b.version))
       return c.json({ error: "Une autre version a été enregistrée. Rouvre le montage." }, 409);
-    let story: StudioStory | null;
-    try {
-      const rawStory = b.rush && typeof b.rush === "object" ? await storyFromRush(bot, b.rush, c.req.raw.signal) : b.story;
-      story = storyFor(bot.id, rawStory);
-    } catch (error) {
-      return c.json({ error: (error as Error).message }, 400);
+    if (b.rush && typeof b.rush === "object") {
+      // A rush is read by Whisper (up to 5 minutes of speech): a background job whose result is the project to open.
+      if (prior) return c.json(result(prior));
+      if (!studioDesktopReady()) return c.json({ error: "Ce montage nécessite un bureau Linux pour le bot.", code: "desktop" }, 400);
+      if (typeof b.rush.file !== "string" || !/^uploads\/[^/\\\x00-\x1f]{1,180}\.(mp4|mov|webm)$/i.test(b.rush.file) || !attachmentAt(bot.id, b.rush.file))
+        return c.json({ error: "Choisis un rush MP4, MOV ou WebM dans les fichiers envoyés à ce bot." }, 400);
+      try {
+        return c.json({ job: enqueueRushProject(bot, user, b.key, b.rush) }, 202);
+      } catch (error) {
+        return c.json({ error: (error as Error).message, code: "busy" }, 409);
+      }
     }
+    const story: StudioStory | null = storyFor(bot.id, b.story);
     if (!story)
       return c.json(
         { error: "Vérifie les médias et les repères. Le montage accepte 60 plans, 48 clips et 5 minutes." },
         400,
       );
-    if (b.rush && b.version == null) {
-      const alreadyCreated = pages.forPath(bot.id, path, config.publicUrl);
-      if (alreadyCreated) return c.json(result(alreadyCreated));
-    }
+    // The plan and its approval are changed by the plan route and the bot's plan tool only: a save keeps the stored one.
+    const storedPlan = prior ? storedStory(bot.id, path)?.plan : undefined;
+    if (storedPlan) story.plan = storedPlan; else delete story.plan;
+    const before = prior ? pageVersions.list(bot.id, path)[0] : undefined;
     const published = saveProject(name, story, { bot, user });
     if (published.isError) return c.json({ error: published.content }, 400);
+    // The editor autosaves (draft) and can keep a named version (note). Either replaces the previous autosaved draft,
+    // so the history holds at most one draft on top of the real versions; a save without either stays as it was.
+    const label = b.draft === true ? STUDIO_DRAFT : typeof b.note === "string" ? b.note.replace(/\s+/g, " ").trim().slice(0, 60) : "";
+    const head = pageVersions.list(bot.id, path)[0];
+    if (label && head && before && head.id !== before.id) {
+      pageVersions.label(bot.id, path, head.id, label, "owner");
+      if (before.note === STUDIO_DRAFT && before.author === "owner") pageVersions.drop(bot.id, path, before.id);
+    }
     return c.json(result(pages.forPath(bot.id, path, config.publicUrl)!));
   });
 }
@@ -271,7 +357,7 @@ export const videoRushTool: BuiltinTool = {
         file: { type: "string", description: "Exact uploads/ path of the rush from the chat attachment." },
         title: { type: "string" },
         start_seconds: { type: "number", minimum: 0 },
-        duration_seconds: { type: "number", minimum: 0.5, maximum: 60, description: "Defaults to up to 30 seconds from the selected start." },
+        duration_seconds: { type: "number", minimum: 0.5, maximum: 300, description: "Defaults to up to 30 seconds from the selected start." },
         aspect: { type: "string", enum: ["wide", "vertical", "square"], description: "Omit to match the source orientation." },
         language: { type: "string", description: "Language of the original speech, such as fr, en or auto." },
         rough_cut: { type: "boolean", description: "Analyze this rush and offer individually selectable cuts and highlights in the Studio." },

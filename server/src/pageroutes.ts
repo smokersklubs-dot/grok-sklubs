@@ -11,6 +11,9 @@ import { legacyPages } from "./pagelegacy.js";
 import { onPagesHost, pageFrameAncestors, pageFrameOptions, pagesBase, pagesOrigin, toAppHost, toPagesHost } from "./pagesorigin.js";
 import { registerRuntimeLibs } from "./runtimelibs.js";
 import { registerVideoStudio } from "./videostudio.js";
+import { registerStudioPlan } from "./studioplantools.js";
+import { registerStudioReframe } from "./studioreframetools.js";
+import { registerStudioClean } from "./studioclean.js";
 import { registerReactArtifactRoutes } from "./reactartifact-routes.js";
 import { exportArtifact } from "./artifact-export.js";
 import { audit, pages, randomToken, type UserRecord } from "./store.js";
@@ -140,6 +143,9 @@ export function registerPageSite(site: Hono<any>) {
 const restores = new RateWindow(30, 60_000);
 export function registerPageApi(api: Hono<any>) {
   registerVideoStudio(api);
+  registerStudioPlan(api);
+  registerStudioReframe(api);
+  registerStudioClean(api);
   registerReactArtifactRoutes(api);
   const mine = (c: Context): PageRow | null => {
     const user = c.get("user") as UserRecord;

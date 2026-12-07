@@ -17,6 +17,7 @@ interface Version { id: number; n: number; note: string; createdAt: number; byte
 function noteText(t: ReturnType<typeof useT>, note: string): string {
   if (note === "published") return t("pages.note.published");
   if (note === "published again") return t("pages.note.republished");
+  if (note === "studio draft") return t("pages.note.studioDraft");
   if (note === "edited") return t("pages.note.edited");
   const f = /^edited (.+)$/.exec(note);
   if (f) return t("pages.note.editedFile", { file: f[1] });

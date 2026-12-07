@@ -1,6 +1,5 @@
 /* The studio's editing room: a dark, quiet workspace so the picture is the brightest thing on screen, with one warm
-   accent (amber) for the playhead and the current choice. The layout follows the space it gets (container query):
-   one column in the side panel or on a phone, preview + settings side by side with the timeline below when wide. */
+   accent (amber) for the playhead and the current choice. The panels and their layout are in StudioRoom.css. */
 .studio-workspace {
   --studio-ink: #eef1f4;
   --studio-muted: #a3adb8;
@@ -15,16 +14,6 @@
   color: var(--studio-ink);
   background: var(--studio-bg);
   min-width: 0;
-}
-.studio-grid { display: grid; gap: .75rem; min-width: 0; grid-template-areas: "stage" "timeline" "inspector"; }
-.studio-stage-column { grid-area: stage; display: grid; gap: .5rem; min-width: 0; align-content: start; }
-.studio-workspace .studio-timeline { grid-area: timeline; }
-.studio-inspector { grid-area: inspector; min-width: 0; }
-.studio-workspace .studio-stage { width: min(100%, calc(42vh * var(--studio-aspect))); }
-@container (min-width: 900px) {
-  .studio-grid { grid-template-columns: minmax(0, 1.2fr) minmax(320px, 1fr); grid-template-areas: "stage inspector" "timeline timeline"; align-items: start; }
-  .studio-workspace .studio-stage { width: min(100%, calc(48vh * var(--studio-aspect))); }
-  .studio-inspector { max-height: calc(48vh + 7rem); overflow: auto; overscroll-behavior: contain; }
 }
 .studio-workspace .studio-stage canvas { border-radius: .5rem; box-shadow: 0 12px 40px rgba(0, 0, 0, .45); background: #000; }
 

@@ -2,26 +2,31 @@
  * The public landing page (OPEN_SIGNUP=1, server publicsignup.ts): what a signed-out visitor sees at "/" on a server open
  * to sign-ups. Loaded lazily (App.tsx), so the app's own bundle does not carry its code (texts in i18n, "ln.*" / "lp.*").
  *
- * A launch page: the promise and the film in the hero (LandingFilm.tsx, made in code: web/src/dev/promo/), then what the
- * bots do with real screenshots of the app (scripts/promo/shots.mjs, sample data, said so), the free start and its
- * limits, the characters (Character.tsx), safety, the downloads (LandingDownloads.tsx, from GET /api/downloads), the
- * plans (GET /api/public/landing), questions. Nothing is invented: no number, logo or testimonial is made up.
- * French first; light and dark; 390 px first; nothing heavy (no library, the video loads on click).
+ * A launch page: the promise, the team at work and the film in the hero (LandingStage.tsx, the film made in code:
+ * web/src/dev/promo/), the band of what they can do, real facts, then what the bots do with real screenshots of the app
+ * in a bento grid (scripts/promo/shots.mjs, sample data, said so), the free start and its limits, the characters on a
+ * dark stage (Character.tsx), safety, the downloads (LandingDownloads.tsx, from GET /api/downloads), the plans
+ * (GET /api/public/landing), questions. Nothing is invented: no number, logo or testimonial is made up.
+ * Look and motion: styles/public.css (shared with /telecharger) and styles/launch.css; the display font is Bricolage
+ * Grotesque (SIL OFL 1.1, self-hosted in web/public/fonts). Light and dark; 360 px first; every motion has a calm
+ * fallback under prefers-reduced-motion; nothing heavy (no library, the video loads on click).
  */
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
-import { LOCALES, euros, tn, useLocale, useT, type Key } from "../i18n";
+import { euros, tn, useLocale, useT, type Key } from "../i18n";
 import { useStore } from "../store";
 import type { HostedPlan, TeamFileLook } from "../types";
 import { Icon, type IconName } from "./Icon";
 import { useDownloads, visitorOs } from "./LandingApps";
 import { LandingDownloads } from "./LandingDownloads";
-import { LandingFilm } from "./LandingFilm";
+import { Facts, HeroStage, Marquee } from "./LandingStage";
 import { AskCard, Bot, FALLBACK, type DeskBot } from "./LandingVisuals";
+import { PublicFoot, PublicNav, SectionHead, reducedMotion, useReveal, useSpotlight } from "./PublicChrome";
 import type { CharacterState } from "./Character";
 import "../styles/landing.css";
 import "../styles/launch.css";
 
+export { BrandMark } from "./PublicChrome";
 export interface LandingTemplate { id: string; title: string; description: string; icon: string; category: string; bots: { name: string; role: string; look: TeamFileLook }[] }
 export interface LandingData {
   templates: LandingTemplate[];
@@ -31,16 +36,14 @@ export interface LandingData {
 }
 type OnAuth = (mode: "login" | "signup", opts?: { plan?: string }) => void;
 
-const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-/** Real screenshots of the app (dev gallery, sample data), one per theme. */
-const SHOTS: { id: string; w: number; h: number; title: Key; text: Key; icon: IconName }[] = [
-  { id: "chat", w: 1600, h: 1000, title: "ln.f.chat.t", text: "ln.f.chat", icon: "chat" },
-  { id: "command", w: 1600, h: 1052, title: "ln.f.team.t", text: "ln.f.team", icon: "users" },
-  { id: "board", w: 1600, h: 1044, title: "ln.f.board.t", text: "ln.f.board", icon: "tasks" },
-  { id: "routine", w: 1600, h: 832, title: "ln.f.routine.t", text: "ln.f.routine", icon: "clock" },
-  { id: "meeting", w: 960, h: 1280, title: "ln.f.meet.t", text: "ln.f.meet", icon: "calendar" },
-  { id: "today", w: 1600, h: 996, title: "ln.f.today.t", text: "ln.f.today", icon: "sun" },
+/** Real screenshots of the app (dev gallery, sample data), one per theme; `span` = its place in the bento grid. */
+const SHOTS: { id: string; w: number; h: number; title: Key; text: Key; icon: IconName; span: string }[] = [
+  { id: "chat", w: 1600, h: 1000, title: "ln.f.chat.t", text: "ln.f.chat", icon: "chat", span: "is-a" },
+  { id: "command", w: 1600, h: 1052, title: "ln.f.team.t", text: "ln.f.team", icon: "users", span: "is-b" },
+  { id: "meeting", w: 960, h: 1280, title: "ln.f.meet.t", text: "ln.f.meet", icon: "calendar", span: "is-c" },
+  { id: "board", w: 1600, h: 1044, title: "ln.f.board.t", text: "ln.f.board", icon: "tasks", span: "is-d" },
+  { id: "routine", w: 1600, h: 832, title: "ln.f.routine.t", text: "ln.f.routine", icon: "clock", span: "is-e" },
+  { id: "today", w: 1600, h: 996, title: "ln.f.today.t", text: "ln.f.today", icon: "sun", span: "is-f" },
 ];
 const CAPS: { icon: IconName; title: Key; text: Key }[] = [
   { icon: "monitor", title: "ln.cap.pcT", text: "ln.cap.pc" },
@@ -50,10 +53,10 @@ const CAPS: { icon: IconName; title: Key; text: Key }[] = [
   { icon: "clock", title: "ln.cap.routineT", text: "ln.cap.routine" },
   { icon: "brain", title: "ln.cap.memoryT", text: "ln.cap.memory" },
 ];
-const FREE: { icon: IconName; title: Key; text: Key }[] = [
-  { icon: "user", title: "ln.free.i1t", text: "ln.free.i1" },
-  { icon: "star", title: "ln.free.i2t", text: "ln.free.i2" },
-  { icon: "key", title: "ln.free.i3t", text: "ln.free.i3" },
+const FREE: { title: Key; text: Key }[] = [
+  { title: "ln.free.i1t", text: "ln.free.i1" },
+  { title: "ln.free.i2t", text: "ln.free.i2" },
+  { title: "ln.free.i3t", text: "ln.free.i3" },
 ];
 const SAFE: { icon: IconName; title: Key; text: Key }[] = [
   { icon: "hand", title: "ln.safe.i1t", text: "ln.safe.i1" },
@@ -72,42 +75,6 @@ const MOODS: { state: CharacterState; label: Key }[] = [
   { state: "speaking", label: "lp.state.speaking" }, { state: "happy", label: "lp.state.happy" },
 ];
 
-/** Sections fade in as they scroll into view (at once under reduced motion or without IntersectionObserver). */
-function useReveal(): void {
-  useEffect(() => {
-    const els = [...document.querySelectorAll<HTMLElement>(".ln-reveal:not(.is-in)")];
-    if (!("IntersectionObserver" in window) || reducedMotion()) { for (const e of els) e.classList.add("is-in"); return; }
-    const io = new IntersectionObserver((entries) => { for (const e of entries) if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); } }, { rootMargin: "0px 0px -6% 0px" });
-    for (const e of els) io.observe(e);
-    return () => io.disconnect();
-  });
-}
-
-/** The app icon's "S" mark (web/public/icon.svg). */
-export function BrandMark({ size }: { size: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 512 512" aria-hidden="true" className="ln-mark">
-      <rect x="24" y="24" width="464" height="464" rx="132" fill="#e2552d" />
-      <path fill="none" stroke="#fff" strokeWidth="46" strokeLinecap="round" strokeLinejoin="round" d="M330 186c-14-30-40-46-76-46-46 0-78 24-78 58 0 36 30 48 80 58 52 10 84 24 84 62 0 36-34 62-84 62-40 0-70-18-84-50" />
-    </svg>
-  );
-}
-
-function Section({ id, kicker, title, sub, children, band = false }: { id: string; kicker: string; title: string; sub?: string; children: ReactNode; band?: boolean }) {
-  return (
-    <section id={id} className={`ln-section ${band ? "is-band" : ""}`} aria-labelledby={`${id}-title`}>
-      <div className="ln-in">
-        <header className="ln-head ln-reveal">
-          <p className="ln-kicker">{kicker}</p>
-          <h2 id={`${id}-title`} className="ln-h2">{title}</h2>
-          {sub && <p className="ln-lead">{sub}</p>}
-        </header>
-        {children}
-      </div>
-    </section>
-  );
-}
-
 /** A real screenshot of the app, light or dark like the page. */
 function Shot({ id, w, h, alt }: { id: string; w: number; h: number; alt: string }) {
   return (
@@ -118,7 +85,12 @@ function Shot({ id, w, h, alt }: { id: string; w: number; h: number; alt: string
   );
 }
 
-function PlanCard({ p, loc, onPick }: { p: HostedPlan; loc: string; onPick: () => void }) {
+/** The hero's title, word by word (each word rises in turn; the whole title at once under reduced motion). */
+function RiseWords({ text, from = 0 }: { text: string; from?: number }) {
+  return <>{text.split(/(\s+)/).map((w, i) => (/^\s+$/.test(w) ? w : <span key={i} className="ln-word" style={{ "--w": from + i / 2 } as React.CSSProperties}>{w}</span>))}</>;
+}
+
+function PlanCard({ p, loc, onPick, index }: { p: HostedPlan; loc: string; onPick: () => void; index: number }) {
   const t = useT();
   const fr = loc === "fr";
   const free = p.priceEur === 0;
@@ -130,15 +102,15 @@ function PlanCard({ p, loc, onPick }: { p: HostedPlan; loc: string; onPick: () =
     ...(p.storageGb !== null ? [t("lp.price.storage", { n: p.storageGb })] : []),
   ];
   return (
-    <article className={`ln-plan ln-reveal ${free ? "is-free" : ""}`}>
+    <article className={`ln-plan pub-glow ln-reveal ${free ? "is-free" : ""}`} style={{ "--d": index } as React.CSSProperties}>
       <div className="ln-plan-top">
         <h3>{fr ? p.nameFr : p.nameEn}</h3>
-        {free && <span className="ln-pill is-brand">{t("ln.plan.start")}</span>}
+        {free && <span className="pub-pill is-brand">{t("ln.plan.start")}</span>}
       </div>
       <p className="ln-plan-price"><b>{euros(p.priceEur, loc, p.priceEur % 1 ? 2 : 0)}</b> <span>{t("lp.price.perMonth")}</span></p>
       <p className="ln-plan-desc">{fr ? p.descriptionFr : p.descriptionEn}</p>
       <ul>{lines.map((l) => <li key={l}><Icon name="check" size={15} />{l}</li>)}</ul>
-      <button type="button" className={`btn btn-block ${free ? "btn-primary" : ""}`} onClick={onPick}>{t(free ? "lp.price.chooseFree" : "lp.price.choose")}</button>
+      <button type="button" className={`pub-btn is-block ${free ? "is-primary" : "is-ghost"}`} onClick={onPick}>{t(free ? "lp.price.chooseFree" : "lp.price.choose")}</button>
     </article>
   );
 }
@@ -148,7 +120,6 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
   const loc = useLocale();
   const setLocale = useStore((s) => s.setLocale);
   const [data, setData] = useState<LandingData | null>(null);
-  const [menu, setMenu] = useState(false);
   const [mood, setMood] = useState<CharacterState>("listening");
   const downloads = useDownloads();
   const os = useMemo(visitorOs, []);
@@ -158,6 +129,7 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
     return () => { document.title = "Sklubot"; };
   }, [t]);
   useReveal();
+  useSpotlight();
 
   const plans = [...(data?.hosted?.plans ?? [])].sort((a, b) => a.priceEur - b.priceEur || a.position - b.position);
   // The characters: the first bot of each real template (the server's gallery), else the built-in four.
@@ -165,198 +137,212 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
     const real = (data?.templates ?? []).filter((tp) => tp.bots[0]).map((tp) => ({ name: tp.bots[0].name, job: tp.title, look: tp.bots[0].look }));
     return real.length >= 4 ? real : FALLBACK.map((b) => ({ name: b.name, job: t(b.job), look: b.look }));
   }, [data, t]);
+  // The hero's five: a mix of families, so the three kinds of characters show at once.
+  const heroTeam = useMemo(() => {
+    const pick = (type: string) => team.filter((b) => (b.look.character?.type ?? "mascot") === type);
+    const m = pick("mascot"), d = pick("dots"), u = pick("muse");
+    const order = [m[0], u[0], m[1], d[0], m[2] ?? u[1]].filter(Boolean) as DeskBot[];
+    return order.length >= 3 ? order : team;
+  }, [team]);
   const byFamily = (type: string) => team.filter((b) => (b.look.character?.type ?? "mascot") === type);
   const links = data?.hosted?.links ?? ({ privacy: loc === "fr" ? "/confidentialite" : "/privacy" } as Partial<NonNullable<LandingData["hosted"]>["links"]>);
-  const go = (id: string) => { setMenu(false); document.getElementById(id)?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" }); };
+  const go = (id: string) => { document.getElementById(id)?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" }); };
   const nav: [string, Key][] = [["what", "ln.nav.what"], ["free", "ln.nav.free"], ["safety", "ln.nav.safety"], ["download", "ln.nav.download"], ...(plans.length ? [["plans", "ln.nav.plans"] as [string, Key]] : []), ["faq", "ln.nav.faq"]];
   const navLinks = nav.map(([id, key]) => <a key={id} href={`#${id}`} onClick={(e) => { e.preventDefault(); go(id); }}>{t(key)}</a>);
   const online = () => onAuth("login");
-  const hero = [team[0], team[1] ?? team[0], team[2] ?? team[0]];
+  const signup = () => onAuth("signup");
+  const arrowCta = (label: string) => <button type="button" className="pub-btn is-primary is-lg" onClick={signup}><span>{label}</span><span className="pub-btn-arrow" aria-hidden="true">→</span></button>;
 
   return (
-    <div className="ln">
-      <a className="ln-skip" href="#main">{t("lp.skip")}</a>
-      <header className={`ln-nav ${menu ? "is-open" : ""}`}>
-        <div className="ln-nav-in">
-          <a className="ln-brand" href="/" aria-label="Sklubot"><BrandMark size={30} /><span>Sklubot</span></a>
-          <nav className="ln-nav-links" aria-label={t("lp.menu")}>{navLinks}</nav>
-          <div className="ln-nav-end">
-            <label className="ln-lang">
-              <span className="sr-only">{t("lp.language")}</span>
-              <Icon name="globe" size={15} />
-              <select value={loc} onChange={(e) => void setLocale(e.target.value as typeof loc)} aria-label={t("lp.language")}>
-                {LOCALES.map((l) => <option key={l.id} value={l.id} lang={l.id}>{l.label}</option>)}
-              </select>
-            </label>
-            <button type="button" className="btn btn-ghost ln-signin" onClick={() => onAuth("login")}>{t("lp.signIn")}</button>
-            <button type="button" className="btn btn-primary ln-nav-cta" onClick={() => onAuth("signup")}>{t("ln.cta.start")}</button>
-            <button type="button" className="icon-btn ln-burger" aria-expanded={menu} aria-label={t("lp.menu")} onClick={() => setMenu((v) => !v)}><Icon name={menu ? "close" : "menu"} size={18} /></button>
-          </div>
-        </div>
-        {menu && (
-          <nav className="ln-drawer" aria-label={t("lp.menu")}>
-            {navLinks}
-            <div className="ln-drawer-actions">
-              <button type="button" className="btn btn-block" onClick={() => onAuth("login")}>{t("lp.signIn")}</button>
-              <button type="button" className="btn btn-primary btn-block" onClick={() => onAuth("signup")}>{t("lp.signUpFree")}</button>
-            </div>
-          </nav>
-        )}
-      </header>
+    <div className="pub ln">
+      <a className="pub-skip" href="#main">{t("lp.skip")}</a>
+      <PublicNav
+        links={<>{navLinks}</>}
+        onLocale={(l) => void setLocale(l)}
+        signIn={<button type="button" className="pub-link-btn" onClick={() => onAuth("login")}>{t("lp.signIn")}</button>}
+        cta={<button type="button" className="pub-btn is-primary is-sm" onClick={signup}>{t("ln.cta.start")}</button>}
+        drawerActions={<>
+          <button type="button" className="pub-btn is-ghost is-block" onClick={() => onAuth("login")}>{t("lp.signIn")}</button>
+          <button type="button" className="pub-btn is-primary is-block" onClick={signup}>{t("lp.signUpFree")}</button>
+        </>}
+      />
 
       <main id="main">
         <section className="ln-hero" aria-labelledby="ln-h1">
-          <div className="ln-hero-glow" aria-hidden="true" />
+          <div className="pub-aurora" aria-hidden="true"><i /><i /><i /></div>
+          <div className="pub-grid-bg" aria-hidden="true" />
           <div className="ln-hero-copy">
-            <p className="ln-badge ln-up"><span className="ln-badge-new">{t("ln.badge.new")}</span>{t("ln.badge")}</p>
-            <h1 id="ln-h1" className="ln-h1 ln-up" style={{ animationDelay: "60ms" }}>{t("ln.h1")} <em>{t("ln.h1em")}</em></h1>
-            <p className="ln-sub ln-up" style={{ animationDelay: "140ms" }}>{t("ln.sub")}</p>
-            <div className="ln-cta ln-up" style={{ animationDelay: "220ms" }}>
-              <button type="button" className="btn btn-primary ln-cta-main" onClick={() => onAuth("signup")}>{t("lp.signUpFree")}<span aria-hidden="true">→</span></button>
-              <a className="btn ln-cta-alt" href="#download" onClick={(e) => { e.preventDefault(); go("download"); }}><Icon name="download" size={16} />{t("ln.cta.download")}</a>
+            <p className="pub-badge ln-up"><span className="pub-badge-new">{t("ln.badge.new")}</span>{t("ln.badge")}</p>
+            <h1 id="ln-h1" className="ln-h1"><RiseWords text={t("ln.h1")} /> <em><RiseWords text={t("ln.h1em")} from={4} /></em></h1>
+            <p className="ln-sub ln-up" style={{ "--d": 5 } as React.CSSProperties}>{t("ln.lead")}</p>
+            <div className="ln-cta ln-up" style={{ "--d": 6 } as React.CSSProperties}>
+              {arrowCta(t("lp.signUpFree"))}
+              <a className="pub-btn is-ghost is-lg" href="#download" onClick={(e) => { e.preventDefault(); go("download"); }}><Icon name="download" size={17} />{t("ln.cta.download")}</a>
             </div>
-            <p className="ln-hero-note ln-up" style={{ animationDelay: "280ms" }}><Icon name="star" size={14} />{t("ln.hero.note")} <span className="ln-nowrap">{t("lp.hero.haveAccount")} <button type="button" className="link" onClick={() => onAuth("login")}>{t("lp.signIn")}</button></span></p>
+            <ul className="ln-trust ln-up" style={{ "--d": 7 } as React.CSSProperties}>
+              {(["ln.trust.free", "ln.trust.card", "ln.trust.model"] as Key[]).map((k) => <li key={k}><Icon name="check" size={14} />{t(k)}</li>)}
+            </ul>
+            <p className="ln-hero-note ln-up" style={{ "--d": 8 } as React.CSSProperties}>{t("lp.hero.haveAccount")} <button type="button" className="pub-link-btn is-inline" onClick={() => onAuth("login")}>{t("lp.signIn")}</button></p>
           </div>
-          <div className="ln-hero-film ln-up" style={{ animationDelay: "320ms" }}>
-            <div className="ln-perch" aria-hidden="true">
-              <Bot b={hero[0]} size={62} state="happy" />
-              <Bot b={hero[1]} size={74} state="listening" />
-              <Bot b={hero[2]} size={62} state="thinking" />
-            </div>
-            <LandingFilm />
+          <div className="ln-hero-stage ln-up" style={{ "--d": 7 } as React.CSSProperties}>
+            <HeroStage team={heroTeam} />
           </div>
         </section>
 
-        <Section id="what" kicker={t("ln.what.kicker")} title={t("ln.what.title")} sub={t("ln.what.sub")}>
-          <ul className="ln-caps">
-            {CAPS.map((c, i) => (
-              <li key={c.title} className="ln-cap ln-reveal" style={{ transitionDelay: `${(i % 3) * 50}ms` }}>
-                <span className="ln-cap-icon" aria-hidden="true"><Icon name={c.icon} size={18} /></span>
-                <div><h3>{t(c.title)}</h3><p>{t(c.text)}</p></div>
-              </li>
-            ))}
-          </ul>
-          <div className="ln-features">
-            {SHOTS.map((s, i) => (
-              <article key={s.id} className={`ln-feature ln-reveal ${i < 2 ? "is-wide" : ""} ${i === 1 ? "is-flip" : ""} ${s.id === "meeting" ? "is-tall" : ""}`}>
-                <div className="ln-feature-copy">
-                  <span className="ln-feature-icon" aria-hidden="true"><Icon name={s.icon} size={18} /></span>
-                  <h3>{t(s.title)}</h3>
-                  <p>{t(s.text)}</p>
-                </div>
-                <div className="ln-feature-art"><Shot id={s.id} w={s.w} h={s.h} alt={t("ln.shotAlt", { what: t(s.title) })} /></div>
-              </article>
-            ))}
-          </div>
-          <p className="ln-small ln-center">{t("ln.what.note")}</p>
-        </Section>
+        <Marquee />
 
-        <Section id="free" kicker={t("ln.free.kicker")} title={t("ln.free.title")} sub={t("ln.free.sub")} band>
-          <div className="ln-free">
-            {FREE.map((f, i) => (
-              <article key={f.title} className="ln-card ln-reveal" style={{ transitionDelay: `${i * 60}ms` }}>
-                <span className="ln-card-icon" aria-hidden="true"><Icon name={f.icon} size={18} /></span>
-                <h3>{t(f.title)}</h3>
-                <p>{t(f.text)}</p>
-              </article>
-            ))}
-          </div>
-          <aside className="ln-honest ln-reveal" aria-labelledby="ln-honest-title">
-            <Icon name="info" size={18} />
-            <div><h3 id="ln-honest-title">{t("ln.free.limitsT")}</h3><p>{t("ln.free.limits")}</p></div>
-          </aside>
-          <div className="ln-center ln-reveal"><button type="button" className="btn btn-primary ln-big" onClick={() => onAuth("signup")}>{t("lp.signUpFree")}</button></div>
-        </Section>
+        <section className="ln-section is-facts" aria-label={t("ln.facts.label")}>
+          <div className="pub-in"><Facts /></div>
+        </section>
 
-        <Section id="characters" kicker={t("ln.chars.kicker")} title={t("ln.chars.title")} sub={t("ln.chars.sub")}>
-          <div className="ln-moods ln-reveal" role="radiogroup" aria-label={t("ln.chars.moods")}>
-            {MOODS.map((m) => <button key={m.state} type="button" role="radio" aria-checked={mood === m.state} className={mood === m.state ? "is-on" : ""} onClick={() => setMood(m.state)}>{t(m.label)}</button>)}
-          </div>
-          <div className="ln-families">
-            {FAMILIES.map((f, i) => {
-              const cast = byFamily(f.type).slice(0, 3);
-              const shown = cast.length ? cast : team.slice(i, i + 1);
-              return (
-                <article key={f.type} className="ln-family ln-reveal" style={{ transitionDelay: `${i * 60}ms` }}>
-                  <div className="ln-family-cast" aria-hidden="true">{shown.map((b, j) => <Bot key={b.name} b={b} size={j === 0 ? 96 : 70} state={mood} />)}</div>
-                  <h3>{t(f.title)}</h3>
-                  <p>{t(f.text)}</p>
-                  <p className="ln-family-names">{shown.map((b) => b.name).join(" · ")}</p>
+        <section id="what" className="ln-section" aria-labelledby="what-title">
+          <div className="pub-in">
+            <SectionHead id="what-title" kicker={t("ln.what.kicker")} title={t("ln.what.title")} sub={t("ln.what.sub")} />
+            <div className="ln-bento">
+              {SHOTS.map((s, i) => (
+                <article key={s.id} className={`ln-tile pub-glow ln-reveal ${s.span}`} style={{ "--d": i % 3 } as React.CSSProperties}>
+                  <div className="ln-tile-copy">
+                    <span className="pub-icon" aria-hidden="true"><Icon name={s.icon} size={18} /></span>
+                    <h3>{t(s.title)}</h3>
+                    <p>{t(s.text)}</p>
+                  </div>
+                  <div className="ln-tile-art"><Shot id={s.id} w={s.w} h={s.h} alt={t("ln.shotAlt", { what: t(s.title) })} /></div>
                 </article>
-              );
-            })}
-          </div>
-        </Section>
-
-        <Section id="safety" kicker={t("ln.safe.kicker")} title={t("ln.safe.title")} sub={t("ln.safe.sub")} band>
-          <div className="ln-safe">
-            <div className="ln-safe-art ln-reveal" role="img" aria-label={t("ln.safe.artLabel")}>
-              <span className="ln-pill">{t("lp.example")}</span>
-              <div className="ln-safe-bot" aria-hidden="true"><Bot b={team[0]} size={64} state="waiting" /></div>
-              <div aria-hidden="true"><AskCard name={team[0].name} /></div>
+              ))}
             </div>
-            <ul className="ln-safe-list">
-              {SAFE.map((s, i) => (
-                <li key={s.title} className="ln-reveal" style={{ transitionDelay: `${i * 60}ms` }}>
-                  <span className="ln-card-icon" aria-hidden="true"><Icon name={s.icon} size={18} /></span>
-                  <div><h3>{t(s.title)}</h3><p>{t(s.text)}</p></div>
+            <p className="pub-small is-center">{t("ln.what.note")}</p>
+            <h3 className="ln-caps-title ln-reveal">{t("ln.what.more")}</h3>
+            <ul className="ln-caps">
+              {CAPS.map((c, i) => (
+                <li key={c.title} className="ln-cap ln-reveal" style={{ "--d": i % 3 } as React.CSSProperties}>
+                  <span className="pub-icon" aria-hidden="true"><Icon name={c.icon} size={18} /></span>
+                  <div><h4>{t(c.title)}</h4><p>{t(c.text)}</p></div>
                 </li>
               ))}
             </ul>
           </div>
-        </Section>
+        </section>
 
-        <Section id="download" kicker={t("ln.dl.kicker")} title={t("ln.dl.title")} sub={t("ln.dl.sub")}>
-          <LandingDownloads data={downloads} os={os} onOnline={online} />
-        </Section>
+        <section id="free" className="ln-section is-free" aria-labelledby="free-title">
+          <div className="pub-in">
+            <SectionHead id="free-title" kicker={t("ln.free.kicker")} title={t("ln.free.title")} sub={t("ln.free.sub")} />
+            <ol className="ln-free">
+              {FREE.map((f, i) => (
+                <li key={f.title} className="ln-step pub-glow ln-reveal" style={{ "--d": i } as React.CSSProperties}>
+                  <span className="ln-step-n" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
+                  <h3>{t(f.title)}</h3>
+                  <p>{t(f.text)}</p>
+                </li>
+              ))}
+            </ol>
+            <aside className="ln-honest ln-reveal" aria-labelledby="ln-honest-title">
+              <Icon name="info" size={18} />
+              <div><h3 id="ln-honest-title">{t("ln.free.limitsT")}</h3><p>{t("ln.free.limits")}</p></div>
+            </aside>
+            <div className="ln-center ln-reveal">{arrowCta(t("lp.signUpFree"))}</div>
+          </div>
+        </section>
+
+        <section id="characters" className="ln-section ln-scene" aria-labelledby="chars-title">
+          <div className="ln-scene-light" aria-hidden="true" />
+          <div className="pub-in">
+            <SectionHead id="chars-title" kicker={t("ln.chars.kicker")} title={t("ln.chars.title")} sub={t("ln.chars.sub")} />
+            <div className="ln-moods ln-reveal" role="radiogroup" aria-label={t("ln.chars.moods")}>
+              {MOODS.map((m) => <button key={m.state} type="button" role="radio" aria-checked={mood === m.state} className={mood === m.state ? "is-on" : ""} onClick={() => setMood(m.state)}>{t(m.label)}</button>)}
+            </div>
+            <div className="ln-families">
+              {FAMILIES.map((f, i) => {
+                const cast = byFamily(f.type).slice(0, 3);
+                const shown = cast.length ? cast : team.slice(i, i + 1);
+                return (
+                  <article key={f.type} className="ln-family pub-glow ln-reveal" style={{ "--d": i } as React.CSSProperties}>
+                    <div className="ln-family-cast" aria-hidden="true">{shown.map((b, j) => <Bot key={b.name} b={b} size={j === 0 ? 108 : 76} state={mood} interactive={j === 0} />)}</div>
+                    <h3>{t(f.title)}</h3>
+                    <p>{t(f.text)}</p>
+                    <p className="ln-family-names">{shown.map((b) => b.name).join(" · ")}</p>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        <section id="safety" className="ln-section" aria-labelledby="safety-title">
+          <div className="pub-in ln-safe">
+            <div className="ln-safe-copy">
+              <SectionHead id="safety-title" kicker={t("ln.safe.kicker")} title={t("ln.safe.title")} sub={t("ln.safe.sub")} center={false} />
+              <ul className="ln-safe-list">
+                {SAFE.map((s, i) => (
+                  <li key={s.title} className="ln-reveal" style={{ "--d": i } as React.CSSProperties}>
+                    <span className="pub-icon" aria-hidden="true"><Icon name={s.icon} size={18} /></span>
+                    <div><h3>{t(s.title)}</h3><p>{t(s.text)}</p></div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="ln-safe-art ln-reveal" role="img" aria-label={t("ln.safe.artLabel")}>
+              <span className="pub-pill">{t("lp.example")}</span>
+              <div className="ln-safe-bot" aria-hidden="true"><Bot b={team[0]} size={84} state="waiting" /></div>
+              <div className="ln-safe-card" aria-hidden="true"><AskCard name={team[0].name} /></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="download" className="ln-section is-tint" aria-labelledby="download-title">
+          <div className="pub-in">
+            <SectionHead id="download-title" kicker={t("ln.dl.kicker")} title={t("ln.dl.title")} sub={t("ln.dl.sub")} />
+            <LandingDownloads data={downloads} os={os} onOnline={online} />
+          </div>
+        </section>
 
         {plans.length > 0 && (
-          <Section id="plans" kicker={t("ln.plans.kicker")} title={t("ln.plans.title")} sub={plans.every((p) => (p.maxAwakeComputers ?? 1) <= 1) ? t("ln.plans.sub") : undefined} band>
-            <div className="ln-plans">{plans.map((p) => <PlanCard key={p.id} p={p} loc={loc} onPick={() => onAuth("signup", { plan: p.id })} />)}</div>
-            {links.pricing && <p className="ln-small ln-center"><a href={links.pricing}>{t("lp.price.all")}</a></p>}
-          </Section>
+          <section id="plans" className="ln-section" aria-labelledby="plans-title">
+            <div className="pub-in">
+              <SectionHead id="plans-title" kicker={t("ln.plans.kicker")} title={t("ln.plans.title")} sub={plans.every((p) => (p.maxAwakeComputers ?? 1) <= 1) ? t("ln.plans.sub") : undefined} />
+              <div className="ln-plans">{plans.map((p, i) => <PlanCard key={p.id} p={p} loc={loc} index={i} onPick={() => onAuth("signup", { plan: p.id })} />)}</div>
+              {links.pricing && <p className="pub-small is-center"><a href={links.pricing}>{t("lp.price.all")}</a></p>}
+            </div>
+          </section>
         )}
 
-        <Section id="faq" kicker={t("ln.faq.kicker")} title={t("ln.faq.title")} band={!plans.length}>
-          <div className="ln-faq ln-reveal">
-            {FAQ.map(([q, a]) => (
-              <details key={q} className="ln-faq-item">
-                <summary><span>{t(q)}</span><Icon name="plus" size={16} /></summary>
-                <p>{t(a)}</p>
-              </details>
-            ))}
+        <section id="faq" className={`ln-section ${plans.length ? "is-tint" : ""}`} aria-labelledby="faq-title">
+          <div className="pub-in ln-faq-wrap">
+            <SectionHead id="faq-title" kicker={t("ln.faq.kicker")} title={t("ln.faq.title")} center={false} />
+            <div className="ln-faq ln-reveal">
+              {FAQ.map(([q, a]) => (
+                <details key={q} className="ln-faq-item">
+                  <summary><span>{t(q)}</span><span className="ln-faq-plus" aria-hidden="true"><Icon name="plus" size={16} /></span></summary>
+                  <p>{t(a)}</p>
+                </details>
+              ))}
+            </div>
           </div>
-        </Section>
+        </section>
 
         <section className="ln-final" aria-labelledby="ln-final-title">
           <div className="ln-final-card ln-reveal">
-            <div className="ln-final-cast" aria-hidden="true">{team.slice(0, 5).map((b, i) => <Bot key={b.name} b={b} size={i === 2 ? 72 : 56} state="happy" />)}</div>
-            <h2 id="ln-final-title" className="ln-h2">{t("ln.final.title")}</h2>
-            <p className="ln-lead">{t("ln.final.sub")}</p>
+            <div className="ln-final-glow" aria-hidden="true" />
+            <div className="ln-final-cast" aria-hidden="true">{team.slice(0, 5).map((b, i) => <Bot key={b.name} b={b} size={i === 2 ? 84 : 62} state="happy" />)}</div>
+            <h2 id="ln-final-title" className="ln-final-h">{t("ln.final.title")}</h2>
+            <p className="ln-final-sub">{t("ln.final.sub")}</p>
             <div className="ln-cta is-center">
-              <button type="button" className="btn btn-primary ln-cta-main" onClick={() => onAuth("signup")}>{t("lp.signUpFree")}<span aria-hidden="true">→</span></button>
-              <button type="button" className="btn ln-cta-alt" onClick={online}><Icon name="globe" size={16} />{t("lp.dl.online")}</button>
+              {arrowCta(t("lp.signUpFree"))}
+              <button type="button" className="pub-btn is-glass is-lg" onClick={online}><Icon name="globe" size={17} />{t("lp.dl.online")}</button>
             </div>
           </div>
         </section>
       </main>
 
-      <footer className="ln-foot">
-        <div className="ln-foot-in">
-          <div className="ln-foot-brand">
-            <span className="ln-brand"><BrandMark size={26} /><span>Sklubot</span></span>
-            <p>{t("lp.foot.tag")}</p>
-            <p className="ln-small">{t("ln.foot.indep")}</p>
-          </div>
-          <nav className="ln-foot-links" aria-label={t("lp.links")}>
-            {links.pricing && <a href={links.pricing}>{t("lp.foot.pricing")}</a>}
-            <a href="/telecharger">{t("lp.foot.apps")}</a>
-            {links.terms && <a href={links.terms}>{t("lp.foot.terms")}</a>}
-            {links.legal && <a href={links.legal}>{t("lp.foot.legal")}</a>}
-            <a href={links.privacy ?? "/confidentialite"}>{t("lp.foot.privacy")}</a>
-          </nav>
-        </div>
-      </footer>
+      <PublicFoot
+        note={<p className="pub-small">{t("ln.foot.indep")}</p>}
+        links={<>
+          {links.pricing && <a href={links.pricing}>{t("lp.foot.pricing")}</a>}
+          <a href="/telecharger">{t("lp.foot.apps")}</a>
+          {links.terms && <a href={links.terms}>{t("lp.foot.terms")}</a>}
+          {links.legal && <a href={links.legal}>{t("lp.foot.legal")}</a>}
+          <a href={links.privacy ?? "/confidentialite"}>{t("lp.foot.privacy")}</a>
+        </>}
+      />
     </div>
   );
 }
