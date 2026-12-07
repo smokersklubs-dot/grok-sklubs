@@ -6,24 +6,24 @@ import { useBotTheme } from "./botTheme";
 
 /** Sklubot's design tokens (web/src/styles/tokens.css), light and dark. */
 const light = {
-  bg: "#f4f2ee", surface: "#ffffff", surface2: "#f3f1ed", surface3: "#e9e6e0",
-  border: "#e4e0d8", borderStrong: "#cdc8bd",
-  text: "#1e2024", text2: "#5a5f67", text3: "#8a8f97",
-  ink: "#23262b", inkFg: "#ffffff",
-  danger: "#c43c3c", dangerSoft: "#fbecec", warn: "#b26a12", warnSoft: "#fbf1df",
-  ok: "#2c8a57", okSoft: "#e6f4ec", info: "#2a6fb8", infoSoft: "#eaf1fa",
-  focus: "#3b76e1", scrim: "rgba(24,22,18,0.38)", brand: "#e2552d",
-  userBubble: "#23262b", userBubbleFg: "#ffffff",
+  bg: "#f5f6f7", surface: "#ffffff", surface2: "#eff1f3", surface3: "#e3e6ea",
+  border: "#e0e3e7", borderStrong: "#c3c8cf",
+  text: "#0a0b0d", text2: "#474c55", text3: "#5b6069",
+  ink: "#0a0b0d", inkFg: "#ffffff",
+  danger: "#c3244a", dangerSoft: "#fce8ed", warn: "#6b6100", warnSoft: "#fbf6cc",
+  ok: "#127a4c", okSoft: "#dff5ea", info: "#1a50e0", infoSoft: "#e4ecff",
+  focus: "#1d5bff", scrim: "rgba(5,6,8,0.45)", brand: "#1d5bff",
+  userBubble: "#0a0b0d", userBubbleFg: "#ffffff",
 };
 const dark: typeof light = {
-  bg: "#131416", surface: "#1a1c1f", surface2: "#222528", surface3: "#2c2f33",
-  border: "#2b2e32", borderStrong: "#3d4146",
-  text: "#eceef1", text2: "#a7adb5", text3: "#767c85",
-  ink: "#e8eaee", inkFg: "#17181b",
-  danger: "#ee6b6b", dangerSoft: "#3a2022", warn: "#e0a34a", warnSoft: "#35290f",
-  ok: "#5cc28a", okSoft: "#17301f", info: "#79b0ee", infoSoft: "#1a2a3d",
-  focus: "#7aa7f5", scrim: "rgba(0,0,0,0.58)", brand: "#e2552d",
-  userBubble: "#e8eaee", userBubbleFg: "#17181b",
+  bg: "#050607", surface: "#0e1012", surface2: "#16181b", surface3: "#202327",
+  border: "#22252a", borderStrong: "#373b42",
+  text: "#f4f5f7", text2: "#aab0b9", text3: "#8e949d",
+  ink: "#f4f5f7", inkFg: "#0a0b0d",
+  danger: "#d63a5e", dangerSoft: "#3a1624", warn: "#ffe94d", warnSoft: "#2e2a08",
+  ok: "#4fd18b", okSoft: "#0f2e1f", info: "#7aa6ff", infoSoft: "#0f1e44",
+  focus: "#7aa6ff", scrim: "rgba(0,0,0,0.62)", brand: "#1d5bff",
+  userBubble: "#f4f5f7", userBubbleFg: "#0a0b0d",
 };
 export type Colors = typeof light;
 export const radius = { sm: 6, md: 10, lg: 14, xl: 20 };

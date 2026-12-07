@@ -4,7 +4,7 @@
  * Keep it in step with mobile/STORE.md (data safety answers): it describes what the code really does.
  */
 
-const css = "body{font-family:system-ui,-apple-system,sans-serif;background:#f4f2ee;color:#1e2024;margin:0;padding:24px 16px;line-height:1.6}main{max-width:720px;margin:0 auto;background:#fff;border:1px solid #e4e0d8;border-radius:14px;padding:24px 28px}h1{font-size:1.6rem;margin-top:0}h2{font-size:1.15rem;margin-top:1.6em}a{color:#2a6fb8}.muted{color:#5a5f67;font-size:.95rem}@media(prefers-color-scheme:dark){body{background:#131416;color:#eceef1}main{background:#1a1c1f;border-color:#2b2e32}.muted{color:#a7adb5}a{color:#79b0ee}}";
+const css = "body{font-family:system-ui,-apple-system,sans-serif;background:#f5f6f7;color:#1e2024;margin:0;padding:24px 16px;line-height:1.6}main{max-width:720px;margin:0 auto;background:#fff;border:1px solid #e0e3e7;border-radius:14px;padding:24px 28px}h1{font-size:1.6rem;margin-top:0}h2{font-size:1.15rem;margin-top:1.6em}a{color:#2a6fb8}.muted{color:#5a5f67;font-size:.95rem}@media(prefers-color-scheme:dark){body{background:#131416;color:#eceef1}main{background:#1a1c1f;border-color:#2b2e32}.muted{color:#a7adb5}a{color:#79b0ee}}";
 
 const FR = `<h1>Politique de confidentialité de Sklubot</h1>
 <p class="muted">Applis Sklubot (Android, iPhone) et site web Sklubot. Dernière mise à jour : 16 novembre 2026.</p>

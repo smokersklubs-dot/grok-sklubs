@@ -14,13 +14,13 @@ const fill = (v: string) => (v.trim() ? esc(v.trim()) : `<mark>${TODO}</mark>`);
 
 export const PAGE_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-const css = `body{font-family:system-ui,-apple-system,sans-serif;background:#f4f2ee;color:#1e2024;margin:0;padding:24px 16px;line-height:1.6}
-main{max-width:860px;margin:0 auto;background:#fff;border:1px solid #e4e0d8;border-radius:14px;padding:24px 28px}
+const css = `body{font-family:system-ui,-apple-system,sans-serif;background:#f5f6f7;color:#1e2024;margin:0;padding:24px 16px;line-height:1.6}
+main{max-width:860px;margin:0 auto;background:#fff;border:1px solid #e0e3e7;border-radius:14px;padding:24px 28px}
 h1{font-size:1.7rem;margin:0 0 .3em}h2{font-size:1.15rem;margin-top:1.6em}h3{font-size:1rem;margin:0}a{color:#2a6fb8}
 .muted{color:#5a5f67;font-size:.95rem}.draft{background:#fff4d6;border:1px solid #e8c766;border-radius:10px;padding:10px 14px;margin:0 0 18px;font-weight:600}
 mark{background:#ffe9a8;color:#5a4300;padding:0 3px;border-radius:3px}
 .plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:20px 0}
-.plan{border:1px solid #e4e0d8;border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:8px}
+.plan{border:1px solid #e0e3e7;border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:8px}
 .price{font-size:1.8rem;font-weight:700}.price small{font-size:.9rem;font-weight:500;color:#5a5f67}
 .plan ul{margin:4px 0 8px;padding-left:18px}.plan li{margin:2px 0}.cta{margin-top:auto;display:inline-block;text-align:center;background:#1f6feb;color:#fff;text-decoration:none;border-radius:8px;padding:9px 12px;font-weight:600}
 .tag{display:inline-block;font-size:.8rem;background:#eef3fb;color:#2a5ea8;border-radius:999px;padding:1px 9px;align-self:flex-start}

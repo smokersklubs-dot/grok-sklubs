@@ -126,7 +126,7 @@ export function locationPage(req: PhoneRequest, token: string, locale: Locale, n
   const t = { title: l("Share your location"), ask: l("{bot} would like to know where you are", { bot: esc(req.botName) }), why: l("Reason:"), share: l("Share my location"), refuse: l("Refuse"), done: l("Sent. You can close this page."), no: l("Refused. Nothing was sent."), err: l("Your location could not be read (permission refused or unavailable). Nothing was sent.") };
   const url = `/api/phone/where/${token}`;
   return `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t.title}</title>
-<style>:root{color-scheme:light dark;--bg:#f4f2ee;--fg:#1d1d1f;--mut:#5b5b60;--acc:#c2401c}@media (prefers-color-scheme:dark){:root{--bg:#131416;--fg:#f2f2f2;--mut:#b4b4b8;--acc:#ff8a5c}}
+<style>:root{color-scheme:light dark;--bg:#f5f6f7;--fg:#1d1d1f;--mut:#5b5b60;--acc:#1a50e0}@media (prefers-color-scheme:dark){:root{--bg:#131416;--fg:#f2f2f2;--mut:#b4b4b8;--acc:#7aa6ff}}
 body{margin:0;font:17px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--fg);padding:24px 16px}main{max-width:420px;margin:0 auto}h1{font-size:22px}p{color:var(--mut)}
 button{display:block;width:100%;min-height:48px;margin:12px 0;border-radius:12px;border:0;font:600 17px system-ui;cursor:pointer}#s{background:var(--acc);color:#fff}#r{background:transparent;color:var(--fg);border:1px solid var(--mut)}</style></head>
 <body><main><h1>${t.ask}</h1><p>${t.why} ${esc(req.reason)}</p><button id="s">${t.share}</button><button id="r">${t.refuse}</button><p id="m" role="status"></p></main>
