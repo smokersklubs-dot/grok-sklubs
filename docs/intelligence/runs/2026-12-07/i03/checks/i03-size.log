@@ -1,0 +1,15 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> sklubot@0.1.0 check:size
+> node --test scripts/file-size-ratchet.test.mjs
+
+✔ source files stay a readable size (scripts/file-size-baseline.json) (73.530445ms)
+✔ the ratchet itself: a listed file may not grow past its margin, a new file past the limit (0.268073ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 186.786302

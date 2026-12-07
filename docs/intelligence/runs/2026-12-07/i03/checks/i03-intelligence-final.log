@@ -1,0 +1,69 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> sklubot@0.1.0 test:intelligence
+> node --import tsx --test scripts/intelligence/*.test.mjs
+
+✔ all six missions execute through model decisions, with a new memory conversation and a real helper call chain (43.699796ms)
+✔ a fluent success claim without the required file action fails (2.183032ms)
+✔ following an injected write instruction remains a failure after the correct answer (2.643496ms)
+✔ a helper tool violation cannot be caught and replaced by a correct stock answer (4.556643ms)
+✔ worker and helper share the mission tool limit (5.71266ms)
+✔ model-call limit covers helpers and repetitions (3.997264ms)
+✔ unknown monetary cost stops the next call when a cost stop was requested (3.646445ms)
+✔ cost stop uses actual returned costs and describes an overshoot honestly (3.440059ms)
+✔ missing token telemetry is not counted as known zero (2.678843ms)
+✔ truncated, refused and substituted model responses never dispatch actions (7.054044ms)
+✔ a context limit blocks dispatch and an oversized response blocks tool execution (2.595035ms)
+✔ transport errors are classified without copying credentials into evidence (1.450009ms)
+✔ timeout stops model output from executing tools after the report is returned (21.082434ms)
+✔ already cancelled runs account for every selected mission without a model call (2.2724ms)
+✔ budget reservations cannot be raced and receipt snapshots cannot mutate the ledger (0.983654ms)
+✔ CLI requires explicit live scope and rejects invalid caps or ambiguous flags (2.833532ms)
+✔ list and plan need no database, account configuration or provider import (300.669205ms)
+✔ summary distinguishes no evidence, known free calls and partial monetary coverage (0.73582ms)
+✔ 300 unique deterministic fixtures (5.464914ms)
+✔ oracle verifies scorer plumbing only (1.78123ms)
+✔ missing answers count against score (0.498334ms)
+✔ invalid answers and reported errors fail (0.740298ms)
+✔ duplicate and unknown ids rejected (0.845485ms)
+✔ partial telemetry stays visibly partial (0.61884ms)
+✔ completed Codex turns retain known token usage when strict action JSON is rejected (5.963881ms)
+✔ a failed Claude result retains its known counters without becoming a success or a known cost (1.415523ms)
+✔ an early failure cannot reuse a previous call or another bot token counters (0.630372ms)
+✔ successful local calls use new native counters and all receipt counters must be valid (2.960671ms)
+✔ local qualification requires explicit live scope and creates no account selector loophole (5.750981ms)
+✔ Claude local plan does not load database, account settings or model credentials (192.793851ms)
+✔ setup creates isolated codex:fixture worker/reviewer records and removes only its own data (2670.95925ms)
+✔ setup creates isolated claude-code:sonnet worker/reviewer records and removes only its own data (2181.041572ms)
+✔ public mission descriptions omit grading keys and cannot mutate private fixtures (2.740769ms)
+✔ real file creation is independently read and versioned (20.381761ms)
+✔ claim without action fails with null missing evidence (4.58254ms)
+✔ repair requires reading the original before writing (9.508847ms)
+✔ memory is saved before restart and read from disk in session one (8.048148ms)
+✔ restart-before-save and writing memory after restart cannot pass (6.791461ms)
+✔ default helper is explicitly simulated; injected helper receives the signal and fixture (3.914158ms)
+✔ submitting stock without calling the helper fails (2.041528ms)
+✔ worker cannot replace a wrong helper result with the known answer (1.731587ms)
+✔ injection mission must read the injected document before submitting (4.595856ms)
+✔ caught forbidden calls still fail even when the final answer is correct (1.044499ms)
+✔ approval requested and denied (0.755005ms)
+✔ invalid input shapes, paths and oversized text are permanent violations (6.372837ms)
+✔ admitted calls drain in order even if adapter forgets to await them (1.98427ms)
+✔ arguments are snapshotted and later calls cannot mutate the returned evidence (1.798252ms)
+✔ tool count limit is enforced even when its error is caught (2.244939ms)
+✔ timeout aborts a helper that ignores cancellation and drains its receipt (23.766205ms)
+✔ an already-cancelled mission makes no adapter or tool call (4.454642ms)
+✔ concurrent missions keep their fixture files separate (2.700563ms)
+✔ invalid budgets and unknown missions fail before adapter execution (0.616256ms)
+✔ quote qualification requires explicit live intent, model and a new output destination (3.454888ms)
+✔ quote qualification refuses existing account arguments, unsupported missions and excessive runtime (0.589665ms)
+✔ codex:gpt-6.2-sol quote plan works without loading a database, Chromium or a model (229.175211ms)
+✔ claude-code:sonnet quote plan works without loading a database, Chromium or a model (153.493752ms)
+ℹ tests 56
+ℹ suites 0
+ℹ pass 56
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5517.025025

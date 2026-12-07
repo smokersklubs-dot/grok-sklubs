@@ -1,0 +1,27 @@
+✔ room side conversation preserves a new draft and rejects duplicate submissions (5444.522675ms)
+✔ parallel side conversation preserves a new draft and rejects duplicate submissions (2843.066184ms)
+✔ starting a parallel conversation preserves panels opened while the request is pending (3134.265089ms)
+✔ switching or resetting conversations isolates an in-flight send and its eventual result (2787.507808ms)
+✔ mobile navigation keeps keyboard focus, closes with Escape and uses the mobile toggle (2425.739067ms)
+✔ message memory loads once per conversation, survives reload and recovers from a failed update (3203.357769ms)
+✔ the composer only offers resetting a conversation to its owner (1840.276729ms)
+▶ settings forms retain their errors, recover, and keep asynchronous controls usable
+  ✔ e-mail 2FA and failed reads are recoverable at 390/1440 px in both themes (8554.833426ms)
+  ✔ SMTP and password recovery distinguish temporary failures from absent settings or expired links (5175.940662ms)
+  ✔ SMTP settings stay hidden without a request when the signed-in account is not the server owner (441.412939ms)
+  ✔ closed OAuth popups release the button and late replies never navigate the main page (1469.949584ms)
+  ✔ StrictMode confirms a single-use e-mail link once and keeps its successful result (523.257885ms)
+  ✔ StrictMode starts 2FA once and the real account page immediately updates the e-mail code requirement (2374.472227ms)
+  ✔ switching providers, retrying diagnostics, and rejected autosaves preserve the correct state (1209.931418ms)
+✔ settings forms retain their errors, recover, and keep asynchronous controls usable (20945.960155ms)
+✔ shared controls: copy errors, failed confirmations and modal keyboard focus remain usable (7452.474737ms)
+✔ usage by key: phone table is bounded, named and keyboard-scrollable to its final column (10156.214982ms)
+✔ responsive guard still rejects hidden table overflow, oversized frames and clipped final columns (146.0923ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 23464.061039

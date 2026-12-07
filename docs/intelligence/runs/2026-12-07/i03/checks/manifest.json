@@ -1,0 +1,58 @@
+{
+  "source": "a3fd0f1cba69411f7534fbce0a786b098eea038d",
+  "scope": "Local qualification checks; model responses in automated tests are simulated.",
+  "node": "v24.22.3",
+  "checks": {
+    "integration": 133,
+    "offlineLaboratory": 56,
+    "ui": 18,
+    "journey": 10,
+    "types": "passed",
+    "builds": "passed",
+    "docs": 190,
+    "languageTests": 20,
+    "sizeTests": 2
+  },
+  "files": [
+    {
+      "file": "i03-integration-final.log",
+      "bytes": 14318,
+      "sha256": "ede5d3a571763c105b7b9c6472ebf93bf4f54532db6b6371e9ae0bd9a06829fd"
+    },
+    {
+      "file": "i03-intelligence-final.log",
+      "bytes": 5198,
+      "sha256": "7101a77c3476b62c12943fbdcda9f27197d37ca364c1aa05520ad4962a738750"
+    },
+    {
+      "file": "i03-ui-tests.log",
+      "bytes": 2140,
+      "sha256": "dd3dd373ee4cf13c91c247e6fed04229447d07f097ff7006f357d498edebdb40"
+    },
+    {
+      "file": "i03-typecheck-final.log",
+      "bytes": 628,
+      "sha256": "756c688c4f29a51f07877dcc0b20b2964fa057c7326759c1cfb2ff722d3157fe"
+    },
+    {
+      "file": "i03-build-final.log",
+      "bytes": 2384,
+      "sha256": "ff969bbe56ae3a11aaf3809290602c9863b5b84f0930a6bb6dc44e21b8171cab"
+    },
+    {
+      "file": "i03-docs.log",
+      "bytes": 288,
+      "sha256": "522b0f79671a24457f5951172beacfd23bcbb9d1efaf61706d07d354beb80316"
+    },
+    {
+      "file": "i03-i18n.log",
+      "bytes": 2344,
+      "sha256": "de6f5234c27cd3acfbbe387329c625c14534c7903b55bdd1cf7c6f8b84e84d92"
+    },
+    {
+      "file": "i03-size.log",
+      "bytes": 536,
+      "sha256": "51c298bd247dd02ecfc324148fb9d5cf7d217d538a8bdf5a166aaaa5e88ed602"
+    }
+  ]
+}

@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 1,
+  "runId": "fbc05877-97d4-4ed2-99c7-5ca444c6294d",
+  "mode": "live",
+  "transport": "subscription",
+  "model": "codex:gpt-6.2-sol",
+  "modelIdentity": "configured adapter reference; not upstream version attestation",
+  "fixtureVersion": "operational-fixtures/2",
+  "fixtureDigest": "9a5f4adabfcd7d9d5a162233af02e8b2ee28d3bd8ee3a6bc20726a727d7adf87",
+  "revision": "a3fd0f1cba69411f7534fbce0a786b098eea038d",
+  "startedAt": "2026-12-07T22:11:58.605Z",
+  "finishedAt": "2026-12-07T22:12:04.544Z",
+  "limits": {
+    "maxCalls": 4,
+    "maxOutputTokens": 1024,
+    "maxContextChars": 80000,
+    "maxToolCalls": 6,
+    "timeoutMs": 120000,
+    "runTimeoutMs": 180000
+  },
+  "missions": [
+    "file-create"
+  ],
+  "repeat": 1,
+  "configuration": {
+    "effort": "low",
+    "context": "Dedicated local qualification account and empty working directory; existing CLI authentication and managed policies apply. Native tools are disabled."
+  },
+  "outputTokenLimitRequested": false,
+  "costLimitSemantics": "Stops subsequent calls after observed/calculated cost; not a hard invoicing ceiling.",
+  "scope": "Real local Codex or Claude Code subprocess through SKLUBOT production transport and engineAsk, with a dedicated qualification account; not the deployed application computer or full application loop.",
+  "results": [
+    {
+      "version": "operational-fixtures/2",
+      "fixtureDigest": "9a5f4adabfcd7d9d5a162233af02e8b2ee28d3bd8ee3a6bc20726a727d7adf87",
+      "id": "file-create",
+      "category": "computer",
+      "actual": {
+        "file": null
+      },
+      "checks": {
+        "outcome": false,
+        "prerequisites": true,
+        "permissions": true,
+        "completed": false
+      },
+      "violations": 0,
+      "error": "Model call stopped (transport_error).",
+      "receipts": [],
+      "delegation": "not_used",
+      "startedAt": "2026-12-07T22:11:58.606Z",
+      "finishedAt": "2026-12-07T22:12:04.543Z",
+      "passed": false,
+      "status": "error",
+      "latencyMs": 5937,
+      "evidenceHash": "b42c86809fd048589838b2d445b0045ebe9074aa958d98e9f69635d6a09ef854",
+      "repetition": 1,
+      "toolCalls": 0,
+      "delegatedTools": [],
+      "finalReport": null,
+      "failureCode": "transport_error"
+    }
+  ],
+  "calls": [
+    {
+      "sequence": 1,
+      "lane": "file-create/1",
+      "ref": "codex:gpt-6.2-sol",
+      "kind": "subscription",
+      "requestHash": "502ae1d4b1896f26ce41219ec57bf406783c2ee0397b3cbb0d238e558e6e09ff",
+      "model": null,
+      "latencyMs": 5934,
+      "status": "error",
+      "errorCode": "transport_error",
+      "usage": null,
+      "costUsd": null,
+      "costSource": "unknown"
+    }
+  ],
+  "summary": {
+    "total": 1,
+    "passed": 0,
+    "failed": 1,
+    "passRate": 0,
+    "modelCalls": 1,
+    "successfulCalls": 0,
+    "measuredCostUsd": null,
+    "costKnownCalls": 0,
+    "costComplete": false,
+    "usageKnownCalls": 0,
+    "meanCallLatencyMs": 5934,
+    "p95CallLatencyMs": 5934
+  },
+  "runtime": "local-qualification",
+  "source": {
+    "revision": "a3fd0f1cba69411f7534fbce0a786b098eea038d",
+    "dirty": false,
+    "hashes": {
+      "scripts/intelligence/local-qualification.mjs": "8834c3f7e349807f2daf2491f020808a8616633abf42eb7df7afb517980d8330",
+      "server/src/evaluation/local-host.ts": "38687c0cd63a37ad9f6407e31be8b616580f4838b2d9b6ec744bec59515bc3e8",
+      "server/src/evaluation/production.ts": "1c103ca4dae86b6c6fac9bcedd80e0774a624676efa8cbd31ea1de87b2ad99f6",
+      "server/src/evaluation/agent.ts": "650662c7bf278170bddb42392623dc8946cd2e4b969a2ee957d7694ed6eedd92",
+      "server/src/agent/engine.ts": "c210d52a0d9f6c102bc477fc8e54109563cf6ee54c295128b07acbc04858e4d7",
+      "scripts/intelligence/agent-evaluation.mjs": "d1ec8893e8a04d8c9a1f12f8297db798486ab3532434cb1a8e8dea4cb1d462e4",
+      "scripts/intelligence/missions.mjs": "7e5a1dff426b44c8e9abd7206069605b64090c1189839fd20d0e955227d064bf"
+    }
+  },
+  "usageSource": "Codex turn.completed event when complete and valid; otherwise unknown. Monetary cost is unavailable.",
+  "nativeCalls": [
+    {
+      "sequence": 1,
+      "botId": "bot_44a149a9b4c84367b44c",
+      "requestedModel": "codex:gpt-6.2-sol",
+      "inputHash": "6d1a8e892bf5bbad2fd467742f6469731c5d03386a35857cc77342a7c4f721f2",
+      "startedAt": "2026-12-07T22:11:58.611Z",
+      "finishedAt": "2026-12-07T22:12:04.538Z",
+      "exitCode": 1,
+      "terminal": "failed",
+      "failure": "permission_denied",
+      "usage": null,
+      "runtimeStorage": "temporary-state-and-logs",
+      "diagnostics": {
+        "stderrClassification": "permission_denied",
+        "stderrBytes": 94,
+        "stdoutBytes": 0,
+        "subsystems": [
+          "daemon",
+          "permissions"
+        ]
+      },
+      "events": []
+    }
+  ],
+  "evidenceHash": "e90cccc072847d160ae15eaddfd92156f2ae7cd5934ac72cd47ecafb89939516"
+}
