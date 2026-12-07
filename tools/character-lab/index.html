@@ -1,10 +1,11 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SKLUBOT — Character Lab</title></head>
-<body><main><header><small>SKLUBOT / R&D / 01</small><h1>Living Character Lab</h1><p>Prototype WebGL 3D isolé. Les états sont des scénarios de test, pas des missions IA réelles.</p></header>
+<body><main><header><small>SKLUBOT / R&D / 04</small><h1>Living Character Lab</h1><p>Prototype WebGL 3D isolé. Les états sont des scénarios de test, pas des missions IA réelles.</p></header>
 <section class="layout"><div class="stage"><div id="viewport" aria-label="Personnage 3D interactif"></div><div class="stagebar"><span id="fps">— FPS</span><span id="meter">Audio : 0 %</span><button id="reset">Caméra initiale</button></div><p id="error" role="alert"></p></div>
-<aside aria-label="Paramètres"><h2>Personnage MASTER</h2>
+<aside aria-label="Paramètres"><h2>Character Factory — MASTER</h2>
 <label>Silhouette<select id="shape"><option value="cloud">Nuage organique</option><option value="pebble">Galet</option><option value="drop">Goutte</option><option value="star">Étoile douce</option></select></label>
-<label>Personnalité<select id="personality"><option value="curious">Curieux</option><option value="calm">Calme</option><option value="energetic">Énergique</option></select></label>
+<details open><summary>Shape Studio</summary><label>Nombre de lobes<input id="lobes" type="range" min="3" max="9" value="6"></label><label>Souplesse de la silhouette<input id="softness" type="range" min="0" max="1" step=".05" value=".5"></label><label>Largeur<input id="width" type="range" min=".8" max="1.2" step=".05" value="1"></label><label>Hauteur<input id="height" type="range" min=".8" max="1.2" step=".05" value="1"></label><label>Profondeur<input id="depth" type="range" min=".8" max="1.2" step=".05" value="1"></label></details>
+<details open><summary>Eye & Accessory Studio</summary><label>Forme des yeux<select id="eyeStyle"></select></label><label>Taille des yeux<input id="eyeSize" type="range" min=".7" max="1.3" step=".05" value="1"></label><label>Écartement<input id="eyeSpacing" type="range" min=".75" max="1.25" step=".05" value="1"></label><label>Couleur des yeux<input id="eyeColor" type="color" value="#090a0d"></label><label>Accessoire<select id="accessory"></select></label></details><label>Personnalité<select id="personality"><option value="curious">Curieux</option><option value="calm">Calme</option><option value="energetic">Énergique</option></select></label>
 <label>État de démonstration<select id="state"></select></label>
 <label>Matière<select id="material"><option value="silicone">Silicone</option><option value="velvet">Velours stylisé</option><option value="jelly">Gel stylisé</option><option value="chrome">Métal</option><option value="energy">Lumineux</option></select></label>
 <label>Couleur<input id="color" type="color" value="#e7e5f4"></label>
