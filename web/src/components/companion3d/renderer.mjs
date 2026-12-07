@@ -23,7 +23,7 @@ export function createCompanionRenderer(host,{read,onFrame,onFailure}){
   if(accessory)disposeAccessory(accessory);
   for(const item of resources)item.dispose();
   room?.dispose();pmrem?.dispose();environment?.dispose();
-  if(renderer){renderer.dispose();renderer.domElement.remove();}
+  if(renderer){renderer.dispose();try{if(!renderer.getContext().isContextLost())renderer.forceContextLoss();}catch{}renderer.domElement.remove();}
  }
  function fail(){dispose();onFailure();}
  try{
@@ -73,8 +73,8 @@ export function createCompanionRenderer(host,{read,onFrame,onFailure}){
     const signature=JSON.stringify([live.state,look,reduced]);
     if(signature!==previousInput){previousInput=signature;dirty=true;}
     const status=live.state+':'+live.signal;
-    if(status!==previousStatus){previousStatus=status;onFrame(live);}
-    if(reduced&&!dirty){last=0;return;}
+    const statusChanged=status!==previousStatus;
+    if(reduced&&!dirty&&!statusChanged){last=0;return;}
     dirty=false;lastDraw=now;
     const dt=last?Math.min(.05,(now-last)/1000):1/60;last=now;
     engine.setState(live.rendererState);engine.setAudio(live.level);
@@ -96,6 +96,7 @@ export function createCompanionRenderer(host,{read,onFrame,onFailure}){
      if(kind==='headphones'){accessory.position.y=out.y*.53;accessory.scale.set(1.85,out.y*1.15,1);}
     }
     renderer.render(scene,camera);host.dataset.companionState=live.state;host.dataset.voiceSignal=live.signal;
+    if(statusChanged){previousStatus=status;onFrame(live);}
    }catch{fail();}
   }
   raf=requestAnimationFrame(draw);
