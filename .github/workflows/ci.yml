@@ -109,6 +109,9 @@ jobs:
       # Build before the web tests too: touch-screen.test.mjs verifies taps against this real desktop image.
       - name: Bots' computer image
         run: npm run computer:build
+      # Use the production desktop's Chromium too: pixels and audio must survive the real isolated renderer.
+      - name: Studio pixels and audio in the bots' computer
+        run: python3 scripts/test-studio-export.py
       # After the build and the browser: the chat's browser tests (sending, streaming, scroll, drafts, touch keyboard,
       # cards, connect flow) and the build checks run here. A skip is a failure (web/scripts/require-env.mjs).
       - name: Web tests (browser and build required)
@@ -137,6 +140,9 @@ jobs:
           SKLUBOT_REQUIRE_DOCKER: '1'
           SKLUBOT_REQUIRE_TOOLS: '1'
           SKLUBOT_A11Y_IMAGE: sklubot-desktop
+          # The host Chromium build can lack H.264/AAC. Google Chrome is qualified with the exact MP4 scenario;
+          # the production desktop browser is independently checked above. An invalid override fails explicitly.
+          STUDIO_E2E_BROWSER: google-chrome
         run: npm run test -w server
 
   # The whole dev gallery in Chromium at 4 widths (no page wider than the screen, every end reachable) and the

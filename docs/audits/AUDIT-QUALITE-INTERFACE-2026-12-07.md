@@ -127,6 +127,29 @@ Une campagne serveur complète a réussi 2 287 tests et en a ignoré quatre ; sa
 
 Au commit `0e0a444`, les six anciens tests ignorés ont tous été exécutés : cinq ont réussi, et l'export vidéo a échoué au démarrage de Chromium. La suite web a réussi 288 tests sur 288 ; le serveur a réussi 2 290 tests sur 2 291, sans aucun test ignoré. Cette exécution a permis de découvrir le défaut du lanceur décrit ci-dessus. La validation de la correction et les résultats de la dernière tête sont suivis dans la CI et la PR ; cette exécution intermédiaire n'est pas déclarée entièrement réussie.
 
+### Qualification des exports vidéo
+
+Au commit `c5c6178`, le démarrage du navigateur était corrigé, mais les deux exports échouaient au chargement du MP4. Le [diagnostic exact](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47885486563/job/146861326867) a identifié le prérequis manquant : le Chromium 158.0.8127.0 du runner ne prenait pas en charge H.264/AAC. Les quatre chargements vidéo, avec et sans audio, par chemin normal ou lien de descripteur, échouaient avec `DEMUXER_ERROR_NO_SUPPORTED_STREAMS`. Les noms, types, tailles et premiers octets étaient corrects ; les deux PNG témoins passaient. Les liens de descripteurs n'étaient donc pas la cause du blocage constaté.
+
+La fixture accepte désormais un navigateur explicite via `STUDIO_E2E_BROWSER`, et la CI sélectionne Google Chrome. Un choix défini mais vide, absent, non exécutable ou échouant à `--version` provoque une erreur, sans repli ni test ignoré. Le renderer, les médias, les codecs de sortie, les délais de rendu et les assertions restent conservés.
+
+La [qualification ciblée complète](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47889490801/job/146875524630), au commit de diagnostic `b1b0eed`, a réussi ses quatre tests sans aucun test ignoré, avec Google Chrome 158.0.8127.88. Elle a produit et contrôlé les deux fichiers :
+
+| Export | Dimensions | Cadence | Durée | Taille | Volume intégré | Crête réelle |
+| --- | --- | --- | --- | --- | --- | --- |
+| YouTube | 1 920 × 1 080 | 30 images/s | 7,87 s | 9,96 Mo | −14,01 LUFS | −1,55 dBTP |
+| TikTok | 1 080 × 1 920 | 30 images/s | 7,87 s | 9,82 Mo | −14,01 LUFS | −1,55 dBTP |
+
+Le test vérifie aussi la bibliothèque du bot et la couverture JPEG. Ces exports utilisent des médias synthétiques et un Whisper simulé ; ils ne constituent pas une mission effectuée par un modèle réel.
+
+Un [contrôle indépendant dans l'image Docker SKLUBOT](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47889490801/job/146875524741), reconstruite depuis le même checkout, a également réussi : H.264 en 1 280 × 720, AAC, durée 2,022 s, cinq positions de pixels et cinq fenêtres audio conformes. Il utilise le Chromium Debian de l'image, distinct du navigateur hôte. Ce contrôle est désormais exécuté par la CI principale. Le script borne ses commandes médias et supprime uniquement son propre conteneur, identifié par un fichier CID privé, y compris si le client Docker expire.
+
+### Application Android
+
+Le [parcours sur émulateur au commit `c5c6178`](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47873495430/job/146847175857) a réussi après une relance ciblée : la première tentative avait reçu une archive NDK invalide et n'avait pas atteint les scénarios. La deuxième a construit et vérifié l'APK, puis réussi quatre parcours Maestro et huit contrôles récapitulatifs, sans crash ni blocage détecté dans le journal système. Le modèle utilisé par cette recette est celui de démonstration ; aucune publication Android n'a été effectuée.
+
+L'échantillon de six captures examiné ne montre pas de chevauchement ni de bouton principal coupé. Il concerne l'émulateur, le thème clair et l'interface française. L'application est configurée en portrait ; la capture nommée « paysage » reste en 1 080 × 2 400 et ne démontre pas une mise en page paysage. La dernière rangée de langues de la connexion est partiellement hors cadre, avec un défilement visible : cette image seule ne permet pas de conclure à son inaccessibilité.
+
 ### Limites du poste local
 
 La campagne serveur complète n'a pas pu être validée sur ce poste : Chromium et Docker manquent, certaines sockets et l'inspection des interfaces réseau sont refusées, et GPG ne peut pas démarrer son agent. Les campagnes interrompues ne sont pas déclarées réussies. Les suites ciblées et les contrôles de types sont exécutables localement ; la suite complète doit être confirmée dans la CI équipée.
