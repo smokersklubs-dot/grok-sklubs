@@ -5,6 +5,8 @@ on:
       - 'web/src/components/companion3d/**'
       - 'web/src/components/ChatView.tsx'
       - 'web/src/lib/voiceLevel.ts'
+      - 'web/src/styles/base.css'
+      - 'web/src/i18n/**'
       - 'web/scripts/companion-live.test.mjs'
       - 'tools/character-lab/**'
       - 'web/package.json'
@@ -30,7 +32,8 @@ jobs:
       - run: npm run typecheck -w web
       - run: npm run build -w web
       - run: npm run check:bundle -w web
-      - run: node --test web/scripts/companion-live.test.mjs
+      - run: npm run check:i18n
+      - run: node --test web/scripts/companion-live.test.mjs web/scripts/touch-targets.test.mjs
       - run: npm --prefix tools/character-lab ci --workspaces=false
       - working-directory: tools/character-lab
         run: npx playwright install --with-deps chromium
