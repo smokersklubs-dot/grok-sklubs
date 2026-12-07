@@ -70,7 +70,7 @@ export function SecuritySettingsBlock() {
   const [browser, setBrowser] = useState<Freshness | null>(null);
   useEffect(() => {
     void api<{ settings: SecuritySettings; twoFactor: boolean; passkey?: boolean }>("GET", "/security/settings").then(setData, (e) => setError(errText(e)));
-    void api<{ browser: Freshness }>("GET", "/security/browser").then((r) => setBrowser(r.browser), () => undefined);
+    if (useStore.getState().serverOwner !== false) void api<{ browser: Freshness }>("GET", "/security/browser").then((r) => setBrowser(r.browser), () => undefined);
   }, []);
   const save = async (patch: Partial<SecuritySettings> & { code?: string }) => {
     setError(null);

@@ -35,7 +35,7 @@ export function BrainPicker({ bot, value, onChange, models }: {
   bot: Bot;
   value: string;
   onChange: (ref: string) => void;
-  models: { models: ModelOption[]; defaultRef: string } | null;
+  models: { models: ModelOption[]; defaultRef: string; defaultLabel?: string } | null;
 }) {
   const t = useT();
   const list = models?.models ?? [];
@@ -62,7 +62,7 @@ export function BrainPicker({ bot, value, onChange, models }: {
   const defaultCard: Card = {
     ref: "",
     title: t("bot.serverDefault"),
-    text: models?.defaultRef ? t("brain.defaultText", { ref: models.defaultRef }) : t("brain.defaultTextNone"),
+    text: models?.defaultRef ? t("brain.defaultText", { ref: models.defaultLabel || models.defaultRef }) : t("brain.defaultTextNone"), // prod audit P8: the real model, by name
   };
   const engine = engineOfRef(value);
 

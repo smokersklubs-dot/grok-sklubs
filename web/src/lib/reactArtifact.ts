@@ -1,3 +1,4 @@
+import { askConfirm } from "./ask.ts";
 /** Source projects stay in the editor; this module never evaluates generated code. */
 export interface ReactArtifactProject {
   format: "sklubot-react-project";
@@ -31,12 +32,29 @@ export function sourceDiagnostics(details: unknown): ArtifactDiagnostic[] {
   });
 }
 
-/** The dock asks before closing an editor. A newer registration cannot be removed by an older cleanup. */
-const guards = new Map<string, () => boolean>();
-export function registerArtifactChangeGuard(token: string, guard: () => boolean): () => void {
+/**
+ * The dock asks before closing an editor. A newer registration cannot be removed by an older cleanup.
+ * Audit 8: the question is the app's own (AskDialog), which answers later, so leaving works in two steps: a guard says
+ * which question to ask (null: nothing to lose), the action is refused for now and the question shown; on « yes » the
+ * guard is released once and the action is run again by `retry`, which then goes through.
+ */
+export interface ArtifactChangeGuard { ask: () => string | null; release: () => void }
+const guards = new Map<string, ArtifactChangeGuard>();
+export function registerArtifactChangeGuard(token: string, guard: ArtifactChangeGuard): () => void {
   guards.set(token, guard);
   return () => { if (guards.get(token) === guard) guards.delete(token); };
 }
-export function mayLeaveArtifact(token: string): boolean { return guards.get(token)?.() ?? true; }
+function confirmThen(list: ArtifactChangeGuard[], retry?: () => void): boolean {
+  const asking = list.map((g) => ({ g, question: g.ask() })).filter((x) => x.question !== null);
+  if (!asking.length) return true;
+  void askConfirm(asking[0].question!, { danger: true }).then((ok) => {
+    if (!ok) return;
+    for (const { g } of asking) g.release();
+    retry?.();
+  });
+  return false;
+}
+/** True when the editor `token` can be left now; otherwise asks, and runs `retry` once the person agreed. */
+export function mayLeaveArtifact(token: string, retry?: () => void): boolean { const g = guards.get(token); return g ? confirmThen([g], retry) : true; }
 /** Changing bot/view unmounts the entire dock, including inactive source tabs. */
-export function mayLeaveAllArtifacts(): boolean { return [...guards.values()].every((guard) => guard()); }
+export function mayLeaveAllArtifacts(retry?: () => void): boolean { return confirmThen([...guards.values()], retry); }

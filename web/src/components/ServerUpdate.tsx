@@ -5,6 +5,7 @@
  * how to set it up, or to update by hand. Server: server/src/serverupdate.ts (403 for anyone but the owner: nothing shows).
  */
 import { useEffect, useState } from "react";
+import { useStore } from "../store";
 import { api, errText } from "../api";
 import { useT, type Key } from "../i18n";
 import { Icon } from "./Icon";
@@ -17,7 +18,7 @@ export function ServerUpdateSettings() {
   const t = useT();
   const [v, setV] = useState<UpdateView | null>(null);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => { void api<UpdateView>("GET", "/server/update").then((r) => setV(r && typeof r.configured === "boolean" ? r : null), () => setV(null)); }, []);
+  useEffect(() => { if (useStore.getState().serverOwner === false) return; void api<UpdateView>("GET", "/server/update").then((r) => setV(r && typeof r.configured === "boolean" ? r : null), () => setV(null)); }, []);
   if (!v) return null;
   const ask = async (body: unknown) => { setError(null); try { setV(await api<UpdateView>("POST", "/server/update", body)); } catch (e) { setError(errText(e)); } };
   return (

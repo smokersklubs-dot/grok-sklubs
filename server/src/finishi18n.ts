@@ -10,8 +10,8 @@ export const FINISH_FR: Record<string, string> = {
   "The shared computer is being used by {holders}. I am waiting for my turn: number {position} in line, behind {ahead}. I will go on by myself as soon as it is free.":
     "L'ordinateur partagé est utilisé par {holders}. J'attends mon tour : {position}e dans la file, derrière {ahead}. Je reprends tout seul dès qu'il se libère.",
   "I waited {time} for the shared computer; it is my turn now, I am going on.": "J'ai attendu {time} l'ordinateur partagé ; c'est mon tour, je reprends.",
-  "The shared computer was still in use after {time}: I stopped waiting. Ask me again in a moment, or add a shared computer (Settings → Computers).":
-    "L'ordinateur partagé était encore pris après {time} : j'ai arrêté d'attendre. Redemande-moi dans un moment, ou ajoute un ordinateur partagé (Réglages → Ordinateurs).",
+  "The shared computer was still in use after {time}: I stopped waiting. Ask me again in a moment, or add a shared computer (Settings → Bot desktops).":
+    "L'ordinateur partagé était encore pris après {time} : j'ai arrêté d'attendre. Redemande-moi dans un moment, ou ajoute un ordinateur partagé (Réglages → Bureaux des bots).",
   "another bot": "un autre bot",
   // agent/lateanswer.ts
   "Answer noted. The conversation has moved on since this question, so I keep it for my next message instead of starting the old work again.":

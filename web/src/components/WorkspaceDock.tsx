@@ -90,7 +90,7 @@ export function WorkspaceDock({ active }: { active: Tab }) {
         <button
           className="btn btn-small"
           aria-label={tr("webws.closeActiveTab")}
-          onClick={() => { if (mayLeaveArtifact(active.token)) show(null); }}
+          onClick={() => { if (mayLeaveArtifact(active.token, () => show(null))) show(null); }}
         >
           <Icon name="close" size={15} />
         </button>

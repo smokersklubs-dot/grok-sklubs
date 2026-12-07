@@ -63,7 +63,9 @@ export function CallBar({ botId }: { botId: string }) {
         </div>
         {call.status === "error" ? (
           <div className="callbar-actions">
-            {call.voiceSettings && <button type="button" className="btn btn-small" onClick={() => { endCall(); useStore.getState().openAppSettings("voice"); }}>{t("mic.openVoiceSettings")}</button>}
+            {call.voiceSettings === "models"
+              ? <button type="button" className="btn btn-small" onClick={() => { endCall(); useStore.getState().openAppSettings("models"); }}>{t("call.openModels")}</button>
+              : call.voiceSettings && <button type="button" className="btn btn-small" onClick={() => { endCall(); useStore.getState().openAppSettings("voice"); }}>{t("mic.openVoiceSettings")}</button>}
             <button type="button" className="btn btn-small" onClick={endCall}>{t("common.dismiss")}</button>
           </div>
         ) : (

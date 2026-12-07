@@ -14,7 +14,7 @@ import { DESTRUCTIVE_COMMAND } from "./agent/irreversible.js";
  *
  *  - apps refused by default (terminals and script tools, system settings and tools, password managers and wallets,
  *    Sklubot itself); a terminal (and my_command) only when the owner allowed it for that computer, with a warning;
- *  - the owner's "keep out" list of apps and folders (Settings → Computers → Safety rules);
+ *  - the owner's "keep out" list of apps and folders (Settings → My linked devices → Safety rules);
  *  - never typing into a focused password field (the Relais has no vault fill: vault_type is for the bot's own computer);
  *  - the window in front is re-read right before each click, drag, scroll, typing or key, and must still be the one
  *    the bot saw on its last screenshot;
@@ -423,7 +423,7 @@ const WHY_LABEL: Record<ShortcutWhy, string> = { close: "it closes an app", lock
 /** Refusals decided by the safety rules (here or on the computer, same codes): told to the bot, never retried. */
 export const GUARD_REFUSALS: Record<string, { model: string; user?: string; summary: string }> = {
   blocked_app: { model: "That app or window is refused on the user's computer by Sklubot's safety rules (terminal windows and script tools, system settings and system tools, password managers and wallets, file managers, Sklubot itself; web browsers and code editors are read-only: look, scroll, but no click or typing unless the owner allowed that app). Nothing was done. For a terminal, use my_command instead (each command is shown to the user). Otherwise do not try another way to reach it: ask the user to do that part themselves.", user: "{bot} was stopped on {device}: {what} is off-limits.", summary: "app off-limits" },
-  terminal_off: { model: "Commands are off on this computer (the owner turned them off in Sklubot: Settings → Computers → Safety rules). Nothing was done. Do not try another way: tell the user what you wanted to do; they can turn commands back on there if they wish.", user: "{bot} wanted to run a command on {device}: commands are off for this computer.", summary: "commands off" },
+  terminal_off: { model: "Commands are off on this computer (the owner turned them off in Sklubot: Settings → My linked devices → Safety rules). Nothing was done. Do not try another way: tell the user what you wanted to do; they can turn commands back on there if they wish.", user: "{bot} wanted to run a command on {device}: commands are off for this computer.", summary: "commands off" },
   host_mismatch: { model: "The saved login is for another site than the page in front: nothing was typed. Open the item's own site and click its field first; never enter it anywhere else.", user: "{bot} did not type a saved login on {device}: the page is not its site.", summary: "wrong site" },
   host_unknown: { model: "The address of the page in front could not be read on the user's computer (this browser does not tell it), so no saved login was typed. Ask the user to type it themselves.", summary: "address unknown" },
   app_mismatch: { model: "The app in front is not the one this saved item is for: nothing was typed.", summary: "wrong app" },

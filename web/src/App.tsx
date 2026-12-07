@@ -1,4 +1,6 @@
 import { VideoStudio } from "./components/VideoStudio";
+import { isAppPath, NotFound } from "./components/NotFound";
+import { AskDialogHost } from "./components/AskDialog";
 import { WorkspaceDock } from "./components/WorkspaceDock";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useT } from "./i18n";
@@ -183,6 +185,7 @@ function Shell() {
       <ChantierOverlay /><WorkBoardOverlay />
       <Onboarding />
       <ToastView toast={toast} />
+      <AskDialogHost />
     </div>
   );
 }
@@ -190,6 +193,7 @@ function Shell() {
 export function App() {
   // /telecharger is public (linked from the sign-in page): no session needed, no app shell.
   if (isDownloadPath()) return <Suspense fallback={<div className="boot" aria-busy="true" />}><DownloadPage /></Suspense>;
+  if (!isAppPath(window.location.pathname)) return <NotFound />; // audit 14
   return <MainApp />;
 }
 

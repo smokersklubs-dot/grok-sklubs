@@ -1,4 +1,5 @@
 import { intlLocale, t as tr } from "../i18n";
+import { askConfirm } from "./AskDialog";
 import { useEffect, useRef, useState } from "react";
 import { MAX_UPLOAD_BYTES } from "../../../server/src/uploadlimits";
 import { pickRecorderType } from "../lib/dictationPlan";
@@ -112,7 +113,7 @@ export function MeetingRecorder({ botId, close }: { botId: string; close: () => 
       {saved.length > 0 && <h3>{tr("meetingRec.recordingsDevice")}</h3>}
       {saved.map(r => <div className="meeting-saved" key={r.id}><span>{r.title}</span>
         <button className="btn" disabled={phase !== "idle" || busy} onClick={() => void attachRecording(r)}>{tr("meetingRec.attach")}</button>
-        <button className="btn" disabled={phase !== "idle" || busy} onClick={() => { if (window.confirm(tr("meetingRec.removeRecordingFromDevice"))) void deleteRecording(r.id).then(refresh).catch(showError); }}>{tr("meetingRec.remove")}</button></div>)}
+        <button className="btn" disabled={phase !== "idle" || busy} onClick={() => void askConfirm(tr("meetingRec.removeRecordingFromDevice"), { danger: true }).then((ok) => { if (ok) void deleteRecording(r.id).then(refresh).catch(showError); })}>{tr("meetingRec.remove")}</button></div>)}
     </div>
   </Modal>;
 }

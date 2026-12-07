@@ -66,6 +66,9 @@
 .sidebar-offline { display: flex; align-items: center; gap: 8px; padding: 6px 10px; font-size: 12.5px; color: var(--warn); flex: none; }
 .sidebar-foot { display: flex; align-items: center; gap: 6px; padding-top: 6px; flex: none; }
 .sidebar-foot .menu-wrap { flex: 1; }
+.sidebar.is-collapsed .sidebar-foot { flex-direction: column; }
+.sidebar.is-collapsed .sidebar-foot .menu-wrap { flex: none; }
+.sidebar.is-collapsed .account-btn { width: 44px; height: 44px; padding: 0; justify-content: center; }
 .account-btn { display: flex; align-items: center; gap: 9px; width: 100%; min-width: 0; padding: 5px 8px 5px 6px; border-radius: var(--r-md); font-weight: 550; font-size: 13.5px; }
 .account-btn:hover { background: var(--hover); }
 

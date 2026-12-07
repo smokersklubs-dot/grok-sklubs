@@ -1,5 +1,5 @@
 /**
- * Gallery « relais »: « Téléphones Android (USB) » (Settings → Computers, AndroidUsbPanel.tsx, L177) on the real view —
+ * Gallery « relais »: « Téléphones Android (USB) » (Settings → My linked devices, AndroidUsbPanel.tsx, L177) on the real view —
  * one phone used by a bot (with « Arrêter »), one phone that has not allowed the computer yet, and the guide shown when
  * Google's adb is missing on the computer.
  */

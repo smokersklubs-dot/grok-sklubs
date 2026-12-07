@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useState } from "react";
+import { askConfirm } from "./AskDialog";
 import { api, enc, errText } from "../api";
 import { useT, type Key } from "../i18n";
 import { dateTime, relTime } from "../lib/format";
@@ -43,7 +44,7 @@ export function HookSecurity({ routineId, initial }: { routineId: string; initia
   };
   const create = () => run(() => api<HookView>("POST", `${base}/secret`, {}));
   const savePasted = () => run(async () => { const v = await api<HookView>("POST", `${base}/secret`, { secret: pasted.trim() }); setPaste(false); setPasted(""); setSecret(null); return v; });
-  const remove = () => { if (window.confirm(t("hook.removeConfirm"))) void run(async () => { setSecret(null); return api<HookView>("DELETE", `${base}/secret`); }); };
+  const remove = () => void askConfirm(t("hook.removeConfirm"), { danger: true }).then((ok) => { if (ok) void run(async () => { setSecret(null); return api<HookView>("DELETE", `${base}/secret`); }); });
   const saveFilters = async (v: { eventType: string; filters: HookFilter[] }): Promise<boolean> => {
     setBusy(true); setError(null);
     try { setData(await api<HookView>("PUT", `${base}/filters`, v)); return true; } catch (e) { setError(errText(e)); return false; } finally { setBusy(false); }

@@ -1,4 +1,5 @@
 import { GithubActivity } from "./GithubActivity";
+import { isGemHuntPrompt } from "../../../server/src/clientshared/gemhunt";
 import { LibraryList } from "./LibraryFiles"; import { MemberChatsNote } from "./MemberChats";
 import { AppEventsSection } from "./ChatPlus";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -107,7 +108,9 @@ function GemsSection({ bot }: { bot: Bot }) {
     api<{ gems: GemEntry[] }>("GET", "/gems").then((r) => { if (live) setGems(r.gems.filter((g) => g.botId === bot.id)); }).catch(() => { if (live) setGems([]); });
     return () => { live = false; };
   }, [bot.id, cheerTick]);
-  const hunting = routines?.some((r) => r.prompt.startsWith("Gem hunt."));
+  // Audit 13: the gem hunt's instruction is now in the owner's language; it is known by its memory query (clientshared/gemhunt.ts).
+  const huntRoutine = routines?.find((r) => isGemHuntPrompt(r.prompt));
+  const hunting = !!huntRoutine;
   const start = async () => {
     setBusy(true);
     setError(null);
@@ -146,7 +149,8 @@ function GemsSection({ bot }: { bot: Bot }) {
           <Icon name="star" size={14} /> {t(busy ? "gems.starting" : "gems.start")}
         </button>
       )}
-      {hunting && <p className="muted small">{t("gems.hunting")}</p>}
+      {huntRoutine && <p className="muted small">{huntRoutine.describe ? t("gems.huntingWhen", { when: huntRoutine.describe }) : t("gems.hunting")}{" "}
+        <button type="button" className="link" onClick={() => useStore.getState().openBotSettings(bot.id, "routines")}>{t("gems.change")}</button></p>}
       <ErrorNote>{error}</ErrorNote>
     </section>
   );
@@ -262,6 +266,7 @@ function ComputerSection({ bot }: { bot: Bot }) {
   const live = linux && !!desktop?.open && tabVisible && !viewerOpen && liveFailedFor !== liveKey;
   const { url, status, refresh } = useScreen(bot.id, 4000, engine && !(live && liveUp));
   const [busy, setBusy] = useState<"tidy" | "wake" | null>(null);
+  const online = useStore((s) => s.online);
 
   const tidy = async () => {
     setBusy("tidy");
@@ -276,7 +281,8 @@ function ComputerSection({ bot }: { bot: Bot }) {
   };
   const wake = async () => {
     setBusy("wake");
-    try { await api("POST", `/bots/${bot.id}/desktop/wake`); } catch { /* the status line shows the problem */ }
+    // Audit 4: a failed wake says why and what to do (the server's text for a full disk already holds the remedy).
+    try { await api("POST", `/bots/${bot.id}/desktop/wake`); } catch (e) { showToast(t("details.wakeFailed", { error: errText(e) })); }
     setBusy(null);
     refresh();
   };
@@ -311,9 +317,11 @@ function ComputerSection({ bot }: { bot: Bot }) {
         ? desktop?.url || (linux ? t("computer.awake") : t("details.desktopOpen"))
         : status === "none"
           ? linux ? t("computer.asleep") : t("details.noDesktop")
-          : status === "error"
-            ? t("details.unreachable")
-            : t("details.checking");
+          : online === false
+            ? t("details.serverLost") // audit R4: the server, not the bot's desktop, is out of reach
+            : status === "error"
+              ? t("details.unreachable")
+              : t("details.checking");
   return (
     <section className="section">
       <div className="section-head">
@@ -366,6 +374,7 @@ function ComputerSection({ bot }: { bot: Bot }) {
           </div>
         )}
       </div>
+      {online === false && <p className="muted small" role="status">{t("details.serverLostHint")} <button type="button" className="btn btn-small" onClick={() => { void import("../events").then((m) => m.retryEvents()); refresh(); }}><Icon name="refresh" size={12} /> {t("common.tryAgain")}</button></p>}
       {linux && engine && bot.kind === "agent" && <SignInSite botId={bot.id} name={bot.name} />}
       {linux && bot.kind === "agent" && <JobsList botId={bot.id} />}
     </section>

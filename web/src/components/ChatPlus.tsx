@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, useSyncExternalStore, type FormEvent } from "react";
+import { operatorHints } from "../lib/operator";
 import { api, enc, errText } from "../api";
-import { useT, type Key } from "../i18n";
+import { tn, useT, type Key } from "../i18n";
 import { money, relTime } from "../lib/format";
 import { useStore } from "../store";
 import type { Bot, PollCard, ViewCard } from "../types";
@@ -226,7 +227,7 @@ export function UsageMetricsPanel({ start }: { start?: Metrics }) {
   if (!m) return null;
   const n = (v: number) => v.toLocaleString(document.documentElement.lang || undefined);
   const items: [Key, string, string][] = [
-    ["metrics.bots", n(m.bots), t("metrics.groups", { n: m.rooms })],
+    ["metrics.bots", n(m.bots), tn("metrics.groups", m.rooms)],
     ["metrics.messages", n(m.messages.user + m.messages.assistant), t("metrics.last24h", { n: n(m.messages24h) })],
     ["metrics.tokens", n(m.tokens.input + m.tokens.output), t("metrics.last24h", { n: n(m.tokens24h) })],
     ["metrics.cost", money(m.costUsd), t("metrics.last30d", { v: money(m.costUsd30d) })],
@@ -240,7 +241,7 @@ export function UsageMetricsPanel({ start }: { start?: Metrics }) {
       <dl className="view-stats">
         {items.map(([k, v, sub]) => <div key={k} className="view-stat"><dt>{t(k)}</dt><dd>{v}</dd>{sub && <span className="view-stat-hint">{sub}</span>}</div>)}
       </dl>
-      <p className="field-hint">{t("metrics.hint")}</p>
+      {operatorHints() && <p className="field-hint">{t("metrics.hint")}</p>}
     </section>
   );
 }

@@ -16,6 +16,7 @@
 const path = require('node:path');
 const { app, BrowserWindow, Menu, shell, session, ipcMain, screen, nativeImage, dialog, net } = require('electron');
 const core = require('./desktop-core');
+const { createLinkRequests } = require('./deep-link');
 
 const PARTITION = 'persist:sklubot';
 const OAUTH_FRAME = 'sklubot-oauth'; // the name web/src/lib/oauth.ts gives its sign-in popup
@@ -53,6 +54,8 @@ function createAppShell(o) {
   /** @type {{ version: string, url: string } | null} */ let update = null;
   let badge = 0;
   let saveTimer = /** @type {NodeJS.Timeout | null} */ (null);
+  /** « Relier cet ordinateur » asked from outside the page (menu, tray, sklubot://relier): taken by the signed-in page. */
+  const linkRequests = createLinkRequests();
 
   const tr = o.tr;
   const origin = () => o.settings.server;
@@ -328,6 +331,9 @@ function createAppShell(o) {
       const ok = opts && typeof opts === 'object';
       return o.autoLink.link({ auto: !!(ok && opts.auto === true), relink: !!(ok && opts.relink === true) });
     });
+    // « Relier cet ordinateur… » (menu, tray, sklubot://relier): the page takes the request once it is signed in, then
+    // asks through desktop:relay-link like its own button. Nothing travels with it: no code, no account.
+    ipcMain.handle('desktop:link-take', (ev) => (fromWeb(ev) ? linkRequests.take() : false));
     // Pause, resume and unlock stay on the computer: the page can only open the relay window, never press its buttons.
     ipcMain.on('desktop:relay-open', (ev) => { if (fromWeb(ev) && o.openRelayPanel) o.openRelayPanel(); });
   }
@@ -354,6 +360,7 @@ function createAppShell(o) {
       { label: tr('desk.menu.server'), click: () => showSetup() },
       { label: tr('desk.menu.browser'), enabled: !!server, click: () => { const u = currentUrl(); if (u) openExternal(u); } },
       { type: 'separator' },
+      { label: tr('desk.menu.link'), enabled: !!server, click: () => requestLink('menu') },
       { label: tr('desk.menu.relay'), click: () => o.openRelay() },
       { label: tr('desk.menu.autostart'), type: 'checkbox', checked: o.getAutostart(), click: (item) => { o.setAutostart(item.checked); buildMenu(); } },
       update
@@ -386,6 +393,20 @@ function createAppShell(o) {
       { label: tr('desk.menu.window'), submenu: [{ role: 'minimize', label: tr('desk.window.minimize') }, { role: 'close', label: tr('desk.window.close') }] },
     ];
     Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+  }
+
+  /**
+   * « Relier cet ordinateur… »: brings the window back and tells the page. A signed-in page asks the app's native
+   * question at once (desktop:relay-link); on the sign-in screen, the request waits and is asked right after sign-in.
+   * @param {'menu' | 'tray' | 'deeplink'} via
+   */
+  function requestLink(via) {
+    linkRequests.request();
+    o.log({ kind: 'desktop.link.request', via });
+    show();
+    const wc = webWin && !webWin.isDestroyed() ? webWin.webContents : null;
+    // Only to the server's own page (the request carries nothing, but the offline page has no use for it).
+    if (wc && core.sameOrigin(wc.getURL(), origin())) wc.send('desktop:link-request');
   }
 
   function reload() {
@@ -448,6 +469,7 @@ function createAppShell(o) {
     showSetup,
     buildMenu,
     checkForUpdate,
+    requestLink,
     get window() { return webWin; },
     get setupWindow() { return setupWin; },
     get badge() { return badge; },

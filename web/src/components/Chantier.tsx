@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { askConfirm } from "./AskDialog";
 import { api, errText } from "../api";
 import { useT, type Key } from "../i18n";
 import { useStore } from "../store";
@@ -161,7 +162,7 @@ export function ChantierPage({ id, data }: { id: string; data?: View }) {
         </div>
         <div className="chantier-actions">
           <button type="button" className="btn btn-small" onClick={() => openChantiers({ kind: "list" })}><Icon name="arrowLeft" size={14} />{t("chantier.list.back")}</button>
-          {live && <button type="button" className="btn btn-small btn-danger" disabled={busy} onClick={() => { if (window.confirm(t("chantier.stopConfirm"))) void act("POST", "/stop"); }}><Icon name="stop" size={14} />{t("chantier.stop")}</button>}
+          {live && <button type="button" className="btn btn-small btn-danger" disabled={busy} onClick={() => void askConfirm(t("chantier.stopConfirm"), { danger: true, confirm: t("chantier.stop") }).then((ok) => { if (ok) void act("POST", "/stop"); })}><Icon name="stop" size={14} />{t("chantier.stop")}</button>}
         </div>
       </header>
       {c.note && <p className="chantier-note">{c.note}</p>}
