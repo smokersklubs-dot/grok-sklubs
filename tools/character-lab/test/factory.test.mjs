@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {SHAPES,DEFAULT_FORM,surfacePoint} from '../src/shape-engine.mjs';
+import {MATERIALS,materialSettings} from '../src/material-engine.mjs';
+import {EYE_STYLES,eyePose} from '../src/eye-engine.mjs';
+import {DEFAULT_PROFILE} from '../src/profiles.mjs';
+test('every shape yields a finite bounded surface on unit directions',()=>{for(const shape of SHAPES)for(let i=0;i<100;i++){const y=1-2*(i+.5)/100,a=i*2.39996323,r=Math.sqrt(1-y*y),p=surfacePoint(r*Math.cos(a),y,r*Math.sin(a),1,.05,shape,DEFAULT_FORM);assert.ok(p.every(Number.isFinite));assert.ok(Math.hypot(...p)>.5&&Math.hypot(...p)<2);}});
+test('shape parameters affect the corresponding dimensions',()=>{const p=surfacePoint(1,0,0,0,0,'cloud');assert.ok(Math.abs(surfacePoint(1,0,0,0,0,'cloud',{...DEFAULT_FORM,width:1.2})[0]-p[0]*1.2)<1e-10);});
+test('all 12 material presets reset mutually exclusive properties',()=>{assert.equal(Object.keys(MATERIALS).length,12);for(const k of Object.keys(MATERIALS))assert.ok(Number.isFinite(materialSettings(k).roughness));assert.equal(materialSettings('jelly',true).transmission,0);assert.equal(materialSettings('silicone').iridescence,0);assert.equal(materialSettings('silicone').emissiveIntensity,0);assert.throws(()=>materialSettings('other'));});
+test('eye poses are unit anchored with positive scales for all styles',()=>{for(const eyeStyle of Object.keys(EYE_STYLES))for(const side of [-1,1]){const p=eyePose(side,{gaze:[.5,-.5],eyeOpen:.1},{...DEFAULT_PROFILE,eyeStyle});assert.ok(Math.abs(Math.hypot(...p.direction)-1)<1e-10);assert.ok(p.scale.every(x=>x>0));}});
