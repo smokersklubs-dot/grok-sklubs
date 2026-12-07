@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {LivingEngine} from '../../../../tools/character-lab/src/engine.mjs';
-import {setSurface,DEFAULT_FORM,SHAPES} from '../../../../tools/character-lab/src/shape-engine.mjs';
+import {setSurface,SHAPES} from '../../../../tools/character-lab/src/shape-engine.mjs';
 import {DEFAULT_PROFILE} from '../../../../tools/character-lab/src/profiles.mjs';
+import {materialSettings} from '../../../../tools/character-lab/src/material-engine.mjs';
 import {eyePose,EYE_STYLES} from '../../../../tools/character-lab/src/eye-engine.mjs';
 import {makeAccessory,disposeAccessory,ACCESSORIES} from '../../../../tools/character-lab/src/accessory-engine.mjs';
 
@@ -49,7 +50,7 @@ export function createCompanionRenderer(host,{read,onFrame,onFailure}){
   const eyeMat=own(new THREE.MeshPhysicalMaterial({color:'#090a0d',roughness:.19,clearcoat:1}));
   const eyes=[-1,1].map(side=>{const mesh=new THREE.Mesh(eyeGeo,eyeMat);root.add(mesh);return {mesh,side};});
   const dir=new THREE.Vector3(),out=new THREE.Vector3(),front=new THREE.Vector3(0,0,1);
-  let dirty=true,last=0,lastDraw=0,lastShape='',lastWave=-1,previousInput='',previousStatus='';
+  let dirty=true,last=0,lastDraw=0,lastShape='',lastWave=-1,previousInput='',previousStatus='',lastMaterial='';
   const invalidate=()=>{dirty=true;};
   function resize(){const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();invalidate();}
   resizeObserver=new ResizeObserver(resize);resizeObserver.observe(host);resize();
@@ -61,41 +62,51 @@ export function createCompanionRenderer(host,{read,onFrame,onFailure}){
    engine.setGaze((event.clientX-rect.left)/rect.width*2-1,-((event.clientY-rect.top)/rect.height*2-1));invalidate();
   });
   listen(renderer.domElement,'pointerleave',()=>{engine.setGaze(0,0);invalidate();});
-  listen(renderer.domElement,'pointerdown',()=>{if(!read().reducedMotion){engine.impulse(.5);invalidate();}});
+  listen(renderer.domElement,'pointerdown',()=>{const input=read();if(!input.reducedMotion&&!input.profile?.reducedMotion){engine.impulse(.5);invalidate();}});
   function draw(now){
    if(disposed)return;
    raf=requestAnimationFrame(draw);
    if(document.hidden||!visible){last=0;return;}
    if(now-lastDraw<1000/30-2)return;
    try{
-    const input=read(),look=input.look,live=input.frame,reduced=input.reducedMotion;
-    const shape=SHAPES.includes(look.shape)?look.shape:'pebble';
-    const signature=JSON.stringify([live.state,look,reduced]);
+    const input=read(),look=input.look,live=input.frame,custom=input.profile;
+    const reduced=input.reducedMotion||!!custom?.reducedMotion;
+    const p=custom??{...DEFAULT_PROFILE,shape:look.shape,color:look.color,eyeStyle:look.eyeStyle,accessory:look.accessory,energy:look.energy,eyeColor:look.color==='#17181b'?'#eeeeff':'#090a0d'};
+    const shape=SHAPES.includes(p.shape)?p.shape:'pebble';
+    const signature=JSON.stringify([live.state,live.rendererState,look,p,reduced]);
     if(signature!==previousInput){previousInput=signature;dirty=true;}
     const status=live.state+':'+live.signal;
     const statusChanged=status!==previousStatus;
     if(reduced&&!dirty&&!statusChanged){last=0;return;}
     dirty=false;lastDraw=now;
     const dt=last?Math.min(.05,(now-last)/1000):1/60;last=now;
-    engine.setState(live.rendererState);engine.setAudio(live.level);
+    engine.setState(live.rendererState);engine.setAudio(live.level);engine.setPersonality(p.personality);
     if(!look.follow)engine.setGaze(0,0);
-    const f=engine.step(dt,{reducedMotion:reduced,energy:look.still?0:look.energy,blinkEnabled:look.blink});
-    const wave=look.still&&live.state==='idle'?0:f.wave;
-    if(wave!==0||lastWave!==0||shape!==lastShape){
-     for(let i=0;i<position.count;i++){dir.fromArray(original,i*3);setSurface(out,dir,f.time,wave,shape,DEFAULT_FORM);position.setXYZ(i,out.x,out.y,out.z);}
-     position.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere();lastShape=shape;lastWave=wave;
+    const still=!custom&&look.still&&live.state==='idle';
+    const f=engine.step(dt,{reducedMotion:reduced,energy:still?0:p.energy,stiffness:p.stiffness,damping:p.damping,blinkEnabled:look.blink});
+    const wave=still?0:f.wave;
+    const shapeKey=[shape,p.lobes,p.softness,p.width,p.height,p.depth].join('|');
+    if(wave!==0||lastWave!==0||shapeKey!==lastShape){
+     for(let i=0;i<position.count;i++){dir.fromArray(original,i*3);setSurface(out,dir,f.time,wave,shape,p);position.setXYZ(i,out.x,out.y,out.z);}
+     position.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere();lastShape=shapeKey;lastWave=wave;
     }
-    const p={...DEFAULT_PROFILE,eyeStyle:Object.hasOwn(EYE_STYLES,look.eyeStyle)?look.eyeStyle:'oval'};
-    bodyMat.color.set(look.color);eyeMat.color.set(look.color==='#17181b'?'#eeeeff':'#090a0d');
-    const scale=look.still&&live.state==='idle'?[1,1,1]:f.scale;
-    root.scale.set(...scale);root.rotation.z=look.still&&live.state==='idle'?0:-f.tilt;
-    for(const {mesh,side} of eyes){const pose=eyePose(side,f,p);dir.set(...pose.direction);setSurface(out,dir,f.time,wave,shape,DEFAULT_FORM);mesh.position.copy(out).addScaledVector(dir,.04);mesh.quaternion.setFromUnitVectors(front,dir);mesh.scale.set(...pose.scale);}
-    const kind=ACCESSORIES.includes(look.accessory)?look.accessory:'none';
+    const materialKey=p.material+':'+p.color;
+    if(materialKey!==lastMaterial){
+     bodyMat.color.set(p.color);Object.assign(bodyMat,materialSettings(p.material,true));bodyMat.sheenColor.copy(bodyMat.color);bodyMat.emissive.copy(bodyMat.color);bodyMat.needsUpdate=true;lastMaterial=materialKey;
+    }
+    eyeMat.color.set(p.eyeColor);
+    const scale=still?[1,1,1]:f.scale;
+    root.scale.set(...scale);root.rotation.z=still?0:-f.tilt;
+    for(const {mesh,side} of eyes){const pose=eyePose(side,f,Object.hasOwn(EYE_STYLES,p.eyeStyle)?p:{...p,eyeStyle:'oval'});dir.set(...pose.direction);setSurface(out,dir,f.time,wave,shape,p);mesh.position.copy(out).addScaledVector(dir,.04*p.eyeSize);mesh.quaternion.setFromUnitVectors(front,dir);mesh.scale.set(...pose.scale);}
+    const kind=ACCESSORIES.includes(p.accessory)?p.accessory:'none';
     if(kind!==accessoryKind){if(accessory)disposeAccessory(accessory);accessory=kind==='none'?null:makeAccessory(kind,true);if(accessory)root.add(accessory);accessoryKind=kind;}
-    if(accessory){dir.set(0,1,0);setSurface(out,dir,f.time,wave,shape,DEFAULT_FORM);accessory.position.set(0,out.y+(kind==='halo'?.19:-.035),0);
-     if(kind==='headphones'){accessory.position.y=out.y*.53;accessory.scale.set(1.85,out.y*1.15,1);}
+    if(accessory){
+     if(kind==='glasses'){dir.set(0,.09,1).normalize();setSurface(out,dir,f.time,wave,shape,p);accessory.position.copy(out);accessory.position.z+=.13;accessory.scale.set(p.width*p.eyeSpacing*1.35,p.eyeSize,1);}
+     else {dir.set(0,1,0);setSurface(out,dir,f.time,wave,shape,p);accessory.position.copy(out);accessory.position.y+=kind==='halo'?.19:-.035;accessory.scale.setScalar(kind==='halo'?1.15:1);
+      if(kind==='headphones'){accessory.position.y=out.y*.53;accessory.scale.set(p.width*1.85,out.y*1.15,p.depth);}
+     }
     }
-    renderer.render(scene,camera);host.dataset.companionState=live.state;host.dataset.voiceSignal=live.signal;
+    renderer.render(scene,camera);host.dataset.companionState=live.state;host.dataset.voiceSignal=live.signal;host.dataset.profileShape=shape;host.dataset.profileMaterial=p.material;host.dataset.profileAccessory=kind;
     if(statusChanged){previousStatus=status;onFrame(live);}
    }catch{fail();}
   }
