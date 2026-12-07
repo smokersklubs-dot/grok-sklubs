@@ -1,6 +1,6 @@
 import { createContext, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { browserShowsHeic, isHeicFile } from "../lib/attachplus";
-import { QueuedNotes } from "./QueuedNotes";
+import { QueuedNotes } from "./QueuedNotes"; import { PlannedWaits } from "./PlannedWaits";
 import { RelayEventRow } from "./RelayEventRow";
 import { api, enc, errText } from "../api";
 import { t, tn, useT, type Key } from "../i18n";
@@ -1013,7 +1013,7 @@ export function Transcript({ bot, thread, live }: { bot: Bot; thread: Thread | u
             </button>
           )}
           {loaded && showActivity && <ActivityLine bot={bot} live={live} rows={rows} stepsShownAbove={!!openSteps} />}
-          {loaded && live.queued > 0 && <QueuedNotes botId={bot.id} queued={live.queued} />}
+          {loaded && live.queued > 0 && <QueuedNotes botId={bot.id} queued={live.queued} />}{loaded && bot.kind === "agent" && !bot.access && <PlannedWaits botId={bot.id} tick={rows.length} />}
           {loaded && !showActivity && live.queued > 0 && (
             <div className="activity"><span className="chip">{tn("count.queued", live.queued)}</span></div>
           )}
