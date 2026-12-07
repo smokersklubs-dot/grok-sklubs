@@ -2688,4 +2688,8 @@ export const zh: Record<string, string> = {
   "A vault value is always masked.": "保险库中的值总是会被遮盖。",
   "Type a text to try (at most 20,000 characters).": "输入一段要试的文字（最多 20,000 个字符）。",
   "Unknown rule.": "未知规则。",
+  "Give each colour as #rrggbb.": "请用 #rrggbb 格式填写每种颜色。",
+  "The text colour is not readable enough on the background (contrast under 4.5:1). Choose a darker or lighter one.": "文字颜色在背景上不够清晰（对比度低于 4.5:1）。请选择更深或更浅的颜色。",
+  "A font name has letters, digits, spaces and dashes only.": "字体名称只能包含字母、数字、空格和连字符。",
+  "The logo must be a file of the library, such as brand/logo.svg.": "标志必须是资料库中的文件，例如 brand/logo.svg。",
 };
