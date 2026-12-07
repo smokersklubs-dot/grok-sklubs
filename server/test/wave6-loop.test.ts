@@ -179,6 +179,15 @@ test("L54: « rien de neuf » posts nothing; « dans la discussion » keeps the 
   assert.equal(saysNothingNew("Rien de neuf."), true);
   assert.equal(saysNothingNew("Nothing new today"), true);
   assert.equal(saysNothingNew("Rien de neuf sauf un mail de Camille"), false);
+  // A watch that reports "no change" every 15 minutes: quiet too, in the 7 languages.
+  assert.equal(saysNothingNew("Routine « surveillance-sklubs » en cours — vérification toutes les 15 minutes.\n\nÉtat actuel (dernière note à 11:05 UTC) : ordinateur « sklubs » en ligne mais verrouillé par l'utilisateur.\n\nAucun changement d'état depuis la dernière vérification. La routine continuera de surveiller toutes les 15 minutes et notera toute modification (passage en ligne, déconnexion, etc.). N'essayera pas de prise de contrôle tant que l'ordinateur ne sera pas disponible.\n\nRien d'autres à faire pour l'instant."), true);
+  for (const s of ["No change since the last check.", "Keine Änderung seit der letzten Prüfung.", "Sin cambios desde la última comprobación.", "Nessun cambiamento dall'ultimo controllo.", "Sem alterações desde a última verificação.", "自上次检查以来没有变化。"]) assert.equal(saysNothingNew(s), true, s);
+  assert.equal(saysNothingNew("Aucun changement d'état. Attention : le disque est plein à 95 %."), false, "an exception is posted");
+  assert.equal(saysNothingNew("État inchangé."), true);
+  assert.equal(saysNothingNew("Aucun changement, la sauvegarde est bloquée depuis hier."), true, "known limit: only listed words count");
+  assert.equal(saysNothingNew("Aucun changement. Échec de la connexion au NAS."), false, "a failure is posted");
+  assert.equal(saysNothingNew("Aucun changement. Veux-tu que je prenne la main ?"), false, "a question is posted");
+  assert.equal(saysNothingNew("L'ordinateur « sklubs » vient de passer en ligne : je peux prendre la main."), false, "a change is posted");
   const b = await fresh("Veilleur");
   const r = routines.create(b.id, { name: "Veille", prompt: "RIEN à faire", trigger: "cron", schedule: "0 8 * * *", timezone: "UTC" });
   fireRoutine(routines.byId(r.id)!, undefined, { byHand: true });
