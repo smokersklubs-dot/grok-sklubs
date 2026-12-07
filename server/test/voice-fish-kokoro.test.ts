@@ -60,6 +60,11 @@ const fish = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     return;
   }
   const u = new URL(req.url!, "http://x");
+  if (u.pathname === "/wallet/self/api-credit" && req.method === "GET") {
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify({ _id: "w1", user_id: "u1", credit: "4.5", available_credit: "4.25", balance_status: "normal", has_free_credit: false }));
+    return;
+  }
   if (u.pathname === "/model" && req.method === "GET") {
     const title = u.searchParams.get("title") ?? "";
     const items = LIB.filter((m) => !title || m.title.toLowerCase().includes(title.toLowerCase()));
@@ -212,10 +217,17 @@ test("account settings: the Fish Audio key is sealed, never returned; the test s
   assert.equal(ttsLine.price_status, "reported");
   assert.ok(Math.abs(ttsLine.cost_usd - (Buffer.byteLength("Bonjour, ceci est un test de voix.") / 1e6) * 15) < 1e-12);
   assert.ok(Math.abs(lines.find((l) => l.model === "fish:transcribe-1-pro")!.cost_usd - (2 / 3600) * 0.36) < 1e-12, "1.2 s billed as 2 s");
+  // Checking the key: GET /wallet/self/api-credit with the saved key, nothing synthesized, the key never returned.
+  const chk = await call("GET", "/voice/fish/check");
+  assert.equal(chk.status, 200);
+  assert.deepEqual(chk.json, { ok: true, credit: 4.5, balance: "normal", freeCredit: false });
+  assert.equal(lastFish("/wallet/self/api-credit").headers.authorization, `Bearer ${KEY}`);
+  assert.ok(!JSON.stringify(chk.json).includes(KEY));
   // Removing the key: back to the browser.
   const off = await call("PUT", "/voice", { fishKey: null });
   assert.equal(off.json.settings.fish.hasKey, false);
   assert.equal(off.json.status.mode, "browser");
+  assert.equal((await call("GET", "/voice/fish/check")).status, 409, "no key: nothing to check");
   await call("PUT", "/voice", { fishKey: KEY });
 });
 

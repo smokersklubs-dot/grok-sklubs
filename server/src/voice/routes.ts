@@ -4,7 +4,7 @@ import type { Context, Hono } from "hono";
 import { audit, bots, clip, type BotRecord, type UserRecord } from "../store.js";
 import type { BotVoiceChoice } from "../shared.js";
 import { botVoices, validBotVoice } from "./botvoice.js";
-import { FishError, fishVoice, fishVoices, validVoiceId } from "./fish.js";
+import { FishError, fishCheckKey, fishVoice, fishVoices, validVoiceId } from "./fish.js";
 import { ELEVEN_HINTS, ElevenError, elevenVoices } from "./elevenlabs.js";
 import { localize } from "../lang/index.js";
 import { fishBulkProposals } from "./fishbulk.js";
@@ -103,6 +103,13 @@ export function registerVoiceRoutes(api: Hono<Env>) {
     const next = realtimeSettings.set(user.id, b);
     audit(user.id, "account", `Real-time voice model ${next.enabled ? `on (${next.model}, ${next.voice})` : "off"}`);
     return c.json(realtimeView(user.id));
+  });
+
+  // Is the saved Fish Audio key accepted, and how much API credit is left (nothing is synthesized or billed)?
+  api.get("/voice/fish/check", async (c) => {
+    const key = fishKey(c.get("user").id);
+    if (!key) return err(c, 409, "Add your Fish Audio API key in Settings → Voice first.", "no_key");
+    try { return c.json(await fishCheckKey(key)); } catch (e) { return fishProblem(c, e); }
   });
 
   api.get("/voice/fish/voices", async (c) => {

@@ -45,6 +45,8 @@ const floorSkips = new Map<string, number>();
 export const FLOOR_SKIP_NOTE = "Skipped: less than 15 minutes after the previous scheduled run (routines run at most once every 15 minutes).";
 /** Tests: the due time the scheduler holds for a routine. */
 export const dueAt = (routineId: string) => due.get(routineId);
+/** Every routine's next due time (L190 engineauthwatch.ts looks at those coming soon). */
+export const dueEntries = (): [string, number][] => [...due.entries()];
 
 export function schedule(routineId: string, after = now()) {
   const r = routines.byId(routineId);
@@ -426,6 +428,8 @@ export function startScheduler() {
   // L95 (computerhours.ts): computer hours counted each minute (cap enforced); computers no bot owns stopped hourly.
   if (computerKind() === "linux") { setInterval(guard(() => tickComputerHours()), 60_000).unref(); guard(() => stopOrphanComputers())(); setInterval(guard(() => stopOrphanComputers()), 3_600_000).unref(); }
   setInterval(guard(syncSlackSockets), 60_000).unref();
+  // L190: a subscription sign-in that ended is said before the night routine, not after (engineauthwatch.ts).
+  setInterval(guard(async () => (await import("./engineauthwatch.js")).checkEngineSignIns(dueEntries())), 5 * 60_000).unref();
   // Work left waiting for hours (an approval, a running turn) gets one reminder.
   setInterval(guard(() => { remindStuck(); }), 60_000).unref();
   // Proactive nudges: quiet read-only preparation passes for the bots that have them on, and snoozed nudges coming back.
