@@ -1,6 +1,25 @@
 import * as THREE from 'three';
 import {materialSettings} from './material-engine.mjs';
 import {setSurface} from './shape-engine.mjs';
+// Two broad reflection cards keep the eyes readable at avatar scale. The scene
+// exists only while baking the environment; no external HDR or runtime lights.
+// The caller owns the returned render target and must dispose it on teardown.
+export function createStudioEnvironment(renderer){
+ const studio=new THREE.Scene();studio.background=new THREE.Color('#292c36');
+ const geometry=new THREE.PlaneGeometry(1,1),materials=[];
+ const card=(color,intensity,width,height,x,y,z)=>{
+  const material=new THREE.MeshBasicMaterial({color:new THREE.Color(color).multiplyScalar(intensity),side:THREE.DoubleSide,toneMapped:false});materials.push(material);
+  const mesh=new THREE.Mesh(geometry,material);mesh.position.set(x,y,z);mesh.scale.set(width,height,1);mesh.lookAt(0,0,0);studio.add(mesh);
+ };
+ card('#fff4e7',5.5,4.2,3.3,-4.2,4.5,6);
+ card('#d7e3ff',2.2,1.8,4,5,1.5,-2.5);
+ const pmrem=new THREE.PMREMGenerator(renderer);
+ try{return pmrem.fromScene(studio,.035,.1,30,{size:128});}
+ finally{pmrem.dispose();geometry.dispose();for(const material of materials)material.dispose();studio.clear();}
+}
+export function createStudioEyeMaterial(){
+ return new THREE.MeshPhysicalMaterial({color:'#080a10',roughness:.16,metalness:0,ior:1.46,specularIntensity:.8,clearcoat:.65,clearcoatRoughness:.10,envMapIntensity:1});
+}
 // Local, deterministic micro-relief. No external texture, no custom shader patch.
 export function createMicroTexture(){
  const n=128,bytes=new Uint8Array(n*n*4);
@@ -14,16 +33,16 @@ export function createMicroTexture(){
 export function applyStudioMaterial(mat,name,color,texture,compact){
  Object.assign(mat,materialSettings(name,compact));
  mat.color.set(color);mat.sheenColor.copy(mat.color);mat.emissive.copy(mat.color);
- const matte={silicone:.006,velvet:.015,rubber:.01,wax:.006,brushed:.003};
+ const matte={silicone:.003,velvet:.012,rubber:.008,wax:.004,brushed:.002};
  const amount=matte[name]??0;
  mat.bumpMap=amount?texture:null;mat.bumpScale=amount;
  mat.needsUpdate=true;
 }
 export function addStudioLights(scene){
- scene.add(new THREE.HemisphereLight('#fff8ef','#555673',.72));
- const key=new THREE.DirectionalLight('#fff3df',2.45);key.position.set(-3.8,5.2,5);scene.add(key);
- const fill=new THREE.DirectionalLight('#d5e0ff',.6);fill.position.set(4,1.3,3);scene.add(fill);
- const rim=new THREE.DirectionalLight('#c2d0ff',1.45);rim.position.set(2,4,-4);scene.add(rim);
+ scene.add(new THREE.HemisphereLight('#fff8ef','#45445d',.38));
+ const key=new THREE.DirectionalLight('#fff2df',1.8);key.position.set(-4.2,5.1,4.2);scene.add(key);
+ const fill=new THREE.DirectionalLight('#dbe4ff',.42);fill.position.set(4,1.3,3);scene.add(fill);
+ const rim=new THREE.DirectionalLight('#c6d5ff',.85);rim.position.set(2,4,-4);scene.add(rim);
 }
 // Eye anchors use the actual deformed surface tangent plane rather than a radial guess.
 export function createEyeAnchor(){
@@ -39,7 +58,8 @@ export function createEyeAnchor(){
   setSurface(minus,b.copy(d).addScaledVector(v,-.004).normalize(),time,wave,shape,profile);
   v.subVectors(plus,minus);normal.crossVectors(u,v).normalize();
   if(normal.lengthSq()<.5)normal.copy(d);if(normal.dot(d)<0)normal.negate();
-  mesh.position.copy(center).addScaledVector(normal,.025*profile.eyeSize);
+  // NOVA's lens rim sits inside the skin, avoiding the glued-on bead effect in profile.
+  mesh.position.copy(center).addScaledVector(normal,(shape==='nova'?-.012:.025)*profile.eyeSize);
   mesh.quaternion.setFromUnitVectors(front,normal);mesh.scale.set(...pose.scale);
  };
 }

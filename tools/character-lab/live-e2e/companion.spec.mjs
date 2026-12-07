@@ -101,4 +101,14 @@ test('signature collection applies a saved NOVA profile in ChatView',async({page
  await panel.locator('summary').click();await panel.getByRole('button',{name:'Agrandir'}).click();await page.screenshot({path:info.outputPath('nova-in-chat.png'),timeout:20000});
  await panel.getByRole('button',{name:'Fermer'}).click();await toggle(page);
  await expect(host).toHaveAttribute('data-profile-shape','nova');
+ await page.evaluate(()=>window.__galleryStore.getState().setTheme('dark'));
+ await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+ await panel.getByRole('button',{name:'Agrandir'}).click();
+ await page.screenshot({path:info.outputPath('nova-in-chat-dark.png'),timeout:20000});
+ await page.setViewportSize({width:390,height:844});
+ await expect(host.locator('canvas')).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.screenshot({path:info.outputPath('nova-in-chat-mobile-dark.png'),timeout:20000});
+ await panel.getByRole('button',{name:'Réduire'}).click();
+ await page.screenshot({path:info.outputPath('nova-in-chat-mobile-compact.png'),timeout:20000});
 });

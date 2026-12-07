@@ -1,9 +1,8 @@
 import * as THREE from 'three';
-import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {LivingEngine} from '../../../../tools/character-lab/src/engine.mjs';
 import {setSurface,SHAPES} from '../../../../tools/character-lab/src/shape-engine.mjs';
 import {DEFAULT_PROFILE} from '../../../../tools/character-lab/src/profiles.mjs';
-import {createMicroTexture,applyStudioMaterial,addStudioLights,createEyeAnchor} from '../../../../tools/character-lab/src/studio-look.mjs';
+import {createMicroTexture,applyStudioMaterial,addStudioLights,createEyeAnchor,createStudioEnvironment,createStudioEyeMaterial} from '../../../../tools/character-lab/src/studio-look.mjs';
 import {portraitFraming} from '../../../../tools/character-lab/src/art-direction.mjs';
 import {eyePose,EYE_STYLES} from '../../../../tools/character-lab/src/eye-engine.mjs';
 import {makeAccessory,disposeAccessory,ACCESSORIES} from '../../../../tools/character-lab/src/accessory-engine.mjs';
@@ -11,7 +10,7 @@ import {makeAccessory,disposeAccessory,ACCESSORIES} from '../../../../tools/char
 // The application uses the same procedural geometry and behavior as Character Lab.
 // One optional canvas; no camera, microphone, network or independent agent.
 export function createCompanionRenderer(host,{read,onFrame,onFailure}){
- let renderer,environment,pmrem,room,resizeObserver,intersectionObserver,raf=0,disposed=false,visible=true;
+ let renderer,environment,resizeObserver,intersectionObserver,raf=0,disposed=false,visible=true;
  const scene=new THREE.Scene();
  const engine=new LivingEngine();
  const resources=new Set();
@@ -24,7 +23,7 @@ export function createCompanionRenderer(host,{read,onFrame,onFailure}){
   resizeObserver?.disconnect();intersectionObserver?.disconnect();for(const off of listeners)off();
   if(accessory)disposeAccessory(accessory);
   for(const item of resources)item.dispose();
-  room?.dispose();pmrem?.dispose();environment?.dispose();
+  environment?.dispose();
   if(renderer){renderer.dispose();try{if(!renderer.getContext().isContextLost())renderer.forceContextLoss();}catch{}renderer.domElement.remove();}
  }
  function fail(){dispose();onFailure();}
@@ -32,12 +31,10 @@ export function createCompanionRenderer(host,{read,onFrame,onFailure}){
   renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'});
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
   renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure=1;renderer.setClearColor(0,0);
+  renderer.toneMappingExposure=.94;renderer.setClearColor(0,0);
   host.append(renderer.domElement);
   renderer.domElement.setAttribute('aria-hidden','true');
-  pmrem=new THREE.PMREMGenerator(renderer);room=new RoomEnvironment();
-  environment=pmrem.fromScene(room,.05);scene.environment=environment.texture;scene.environmentIntensity=.65;
-  room.dispose();room=null;pmrem.dispose();pmrem=null;
+  environment=createStudioEnvironment(renderer);scene.environment=environment.texture;scene.environmentIntensity=1;
   const camera=new THREE.PerspectiveCamera(36,1,.1,50);camera.position.set(0,.1,6.6);camera.lookAt(0,.1,0);
   addStudioLights(scene);const microTexture=own(createMicroTexture());
   const root=new THREE.Group();scene.add(root);
@@ -46,7 +43,7 @@ export function createCompanionRenderer(host,{read,onFrame,onFailure}){
   const bodyMat=own(new THREE.MeshPhysicalMaterial({roughness:.43,clearcoat:.22,clearcoatRoughness:.65}));
   root.add(new THREE.Mesh(geo,bodyMat));
   const eyeGeo=own(new THREE.SphereGeometry(1,20,16));
-  const eyeMat=own(new THREE.MeshPhysicalMaterial({color:'#090a0d',roughness:.24,clearcoat:.65,clearcoatRoughness:.16}));
+  const eyeMat=own(createStudioEyeMaterial());
   const eyes=[-1,1].map(side=>{const mesh=new THREE.Mesh(eyeGeo,eyeMat);root.add(mesh);return {mesh,side};});
   const dir=new THREE.Vector3(),out=new THREE.Vector3(),anchorEye=createEyeAnchor();
   let dirty=true,last=0,lastDraw=0,lastShape='',lastWave=-1,previousInput='',previousStatus='',lastMaterial='',lastFraming='';

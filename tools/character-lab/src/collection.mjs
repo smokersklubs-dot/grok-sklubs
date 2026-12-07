@@ -1,7 +1,7 @@
 import {DEFAULT_PROFILE,validateProfile,serializeProfile} from './profiles.mjs';
 // Original art-direction presets. These are editable procedural prototypes, not finished commercial assets.
 const entries=[
- ['nova','NOVA',{shape:'nova',color:'#eee9e1',material:'silicone',lobes:5,softness:.75,width:1.05,height:.95,depth:1,eyeStyle:'oval',eyeSize:1.15,eyeSpacing:1,energy:.65,stiffness:75,damping:13}],
+ ['nova','NOVA',{shape:'nova',color:'#e8dfd3',material:'silicone',lobes:5,softness:.75,width:1.05,height:.95,depth:1.05,eyeStyle:'oval',eyeSize:1.15,eyeSpacing:.9,energy:.5,stiffness:75,damping:16}],
  ['aqua','AQUA',{shape:'drop',color:'#55cdd5',material:'jelly',width:.90,height:1.10,depth:.95,eyeStyle:'round',eyeSize:1.1,personality:'calm',energy:.4,stiffness:55,damping:16}],
  ['flux','FLUX',{shape:'flame',color:'#ff815f',material:'lacquer',width:.95,height:1.10,eyeStyle:'wide',personality:'energetic',energy:.85,stiffness:100,damping:10}],
  ['mochi','MOCHI',{shape:'pebble',color:'#aa8bce',material:'velvet',width:1.15,height:.85,depth:1.1,eyeStyle:'round',eyeSize:1.25,personality:'calm',energy:.45,stiffness:55,damping:17}],

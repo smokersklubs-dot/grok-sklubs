@@ -1,45 +1,59 @@
-# SKLUBOT — Living Character Lab V4 — Character Factory
-Prototype 3D indépendant, ajouté sans modifier le code de production. Il ne contient pas encore le moteur complet V3–V10.
+# SKLUBOT — Character Lab / NOVA MASTER
 
-## Démarrage local (Windows, macOS, Linux)
-Depuis la racine du dépôt, Node.js >= 22.13 et npm :
+Laboratoire Three.js de la Character Factory, partagé avec le compagnon 3D optionnel de SKLUBOT. Douze formes et profils de collection, douze matières stylisées, quatre styles d’yeux et quatre accessoires. NOVA est le MASTER proposé pour la passe artistique actuelle ; les autres compagnons restent des prototypes.
+
+Lire [la direction artistique](../../docs/COMPANION-ART-DIRECTION.md), [la qualification exécutée](VALIDATION.md), [la feuille de route](../../docs/CHARACTER-3D-ROADMAP.md) et [les consignes du dépôt](../../CLAUDE.md).
+
+## Démarrer
+
+Node >= 22.13 et npm, depuis la racine :
+
 ```bash
 npm --prefix tools/character-lab ci --workspaces=false
 npm --prefix tools/character-lab test
 npm --prefix tools/character-lab run build
 npm --prefix tools/character-lab run dev
 ```
-Ouvrir l'adresse locale affichée par Vite (habituellement http://127.0.0.1:5173).
-Ne pas exposer le serveur de développement à Internet. Le laboratoire ne nécessite ni clé IA ni GPU serveur.
-Le package-lock.json issu de la qualification V3.1 est versionné ; utiliser npm ci.
 
-## Ce qui est codé
-- WebGL/Three.js : véritable maillage 3D, caméra orbitale, éclairage, environnement, ombres, douze matières stylisées, huit silhouettes procédurales.
-- Ressorts amortis, respiration, déformations de sommets, conservation du volume du transform global, ancrage procédural des yeux, clignements, regard, toucher, douze états de test, trois profils de personnalité.
-- Audio réel local : analyse RMS d'un fichier audio ou d'un microphone autorisé. Aucun envoi, stockage de son ni écoute micro en sortie. Le mode micro est une démonstration de la réactivité de la parole, pas une reconnaissance vocale.
-- Contrôles de caméra, physique, matière, couleur, énergie, compteur FPS, export profil JSON et mouvement réduit.
-- Tests unitaires du moteur pur. Ne pas confondre états de test et événements IA réels.
+Le serveur s’ouvre sur localhost ; aucune clé IA ni GPU serveur n’est nécessaire. Le laboratoire dispose de ses propres dépendances et de son lockfile.
 
-## Blender (optionnel)
-Installer Blender 4.x ou une version compatible. Depuis la racine :
+## Examiner le MASTER
+
+Choisir NOVA dans Collection, puis Appliquer. Les contrôles de revue sous le canvas proposent quatre angles fixes et les fonds Ardoise/Craie ; glisser permet la caméra libre. La rotation et l’animation respectent le mouvement réduit du système et du profil. Le cadrage des vues fixes se réajuste aux dimensions du profil et de la fenêtre.
+
+Le moteur combine ressorts, respiration, regard, clignements, contact tactile et audio. Les états du laboratoire sont des démonstrations. Ils ne représentent pas une mission IA en cours.
+
+## Factory et audio
+
+Les profils JSON V2 sont validés strictement ; les profils V1 compatibles sont migrés. L’historique, l’import/export et la sauvegarde locale permettent de retrouver les réglages. Le studio et le chat réutilisent les mêmes fonctions de surface, d’ancrage, de matière et de lumière. Le chat sauvegarde les profils par compte et par bot, localement sur l’appareil.
+
+Le laboratoire analyse un fichier audio local ou un microphone activé explicitement. Il ne stocke ni n’envoie le son. Arrêter coupe la source et les pistes micro. Dans le chat, le compagnon utilise le système vocal existant et son niveau mesuré ou estimé ; il n’ouvre aucun microphone supplémentaire.
+
+## Captures et tests navigateur
+
+Depuis ce dossier :
+
 ```bash
-blender -b --python tools/character-lab/blender/build_master.py
+npx playwright install chromium
+npm run test:e2e
+npx playwright test -c playwright.live.config.mjs
+node scripts/capture-master.mjs ./artifacts/master
 ```
-Le script produit public/generated/nova-master.blend et nova-master.glb. Les fichiers sont générés localement, pas encore livrés ni vérifiés ; le navigateur utilise actuellement son maillage procédural, pas le GLB. Les yeux nécessitent un rig d'ancrage dans le moteur pour suivre les shape keys du GLB. Ne pas prétendre que le pipeline est validé avant export et contrôle réel.
 
-## Suite
-Lire ../../docs/CHARACTER-3D-ROADMAP.md et ../../CLAUDE.md. Préserver Character, CharacterEditor, BotAvatar, la revue ?dev=characters, le modèle de données et les états audio existants. Le nouveau moteur n'est pas branché à l'application principale.
+Le scénario live requiert aussi les dépendances racine (npm ci). Un navigateur déjà installé peut être sélectionné par PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH. La capture produit huit vues WebGL et une courte vidéo du moteur ; elle ne mesure pas les performances sur un téléphone physique.
 
-## Factory V4 — nouveaux contrôles
-Le studio utilise une surface paramétrique commune au corps, aux yeux et à certains ancrages d'accessoires. Huit silhouettes, réglages des lobes et proportions, quatre styles d'yeux (taille, écartement, couleur), quatre accessoires originaux, douze presets PBR. Le gel et le verre mobile utilisent une approximation sans transmission physique. Les accessoires suivent le groupe et des ancrages procéduraux ; leur ajustement doit être contrôlé visuellement, particulièrement sur les formes extrêmes.
-Le profil JSON V2 conserve les paramètres V1 et migre les sauvegardes V1 sans supprimer leurs réglages. La Factory permet l'import/export local ; aucun compte ni synchronisation cloud ne sont ajoutés.
+## Export Blender
 
-## Export Blender d'un profil V2
-Depuis la racine, dans Blender 4.x :
+Depuis la racine, avec Blender 4.x :
+
 ```bash
-blender -b --factory-startup --python-exit-code 1 --python tools/character-lab/blender/build_profile.py -- --profile tools/character-lab/blender/master-profile.json --out tools/character-lab/public/generated/master-v4
+blender -b --factory-startup --python-exit-code 1 \
+  --python tools/character-lab/blender/build_master.py \
+  -- --out /chemin/vers/un/nouveau/dossier
 ```
-Ou remplacer master-profile.json par un profil exporté depuis le studio. Sorties character.blend et character.glb, avec shape keys. Cette version exporte le corps et les yeux statiques, et les matières de base ; les accessoires ne sont pas exportés et un profil qui en comporte un est refusé explicitement. Les shaders avancés, le rig des yeux pendant les morphs et la parité visuelle restent à réaliser. Le script Blender n'a pas encore été exécuté dans un vrai Blender pour V4.
 
-## Qualification
-V3.1 : GitHub Actions 47913860628 réussi (10 tests Node et deux tests Chromium). V4 : 16 scénarios de logique reproduits dans un runtime JavaScript isolé, pas encore une validation Node/WebGL de la nouvelle version. Lancer npm test, npm run build et npm run test:e2e dans tools/character-lab. Examiner les captures et les traces, valider le MASTER et les accessoires sur appareils réels. Ne pas considérer les douze matières ni les huit silhouettes comme un catalogue de personnages finalisés.
+Pour un autre profil sans accessoire, employer blender/build_profile.py avec --profile profil.json et --out nouveau-dossier. Le générateur refuse les accessoires qu’il ne sait pas exporter et évite d’écraser des fichiers de sortie existants.
+
+Le MASTER a été exporté et réimporté dans Blender 4.3.2. Le source et le GLB contiennent le corps, les yeux et quatre morphs du corps. Les yeux nécessitent encore un rig animé pour suivre les morphs dans un lecteur GLB. Les comportements, accessoires, audio, microrelief et environnement du navigateur ne sont pas exportés. Le chat continue d’utiliser son maillage procédural.
+
+Les matériaux gel/verre de la vue live restent des approximations sans transmission physique. Le velours n’est pas une fourrure à fibres. Les limites et preuves exactes figurent dans VALIDATION.md.

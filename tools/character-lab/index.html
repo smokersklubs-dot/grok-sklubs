@@ -1,7 +1,12 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SKLUBOT — Character Lab</title></head>
 <body><main><header><small>SKLUBOT / R&D / 06</small><h1>Living Character Lab</h1><p>Prototype WebGL 3D isolé. Les états sont des scénarios de test, pas des missions IA réelles.</p></header>
-<section class="layout"><div class="stage"><div id="viewport" aria-label="Personnage 3D interactif"></div><div class="stagebar"><span id="fps">— FPS</span><span id="meter">Audio : 0 %</span><button id="reset">Caméra initiale</button></div><p id="error" role="alert"></p></div>
+<section class="layout"><div class="stage"><div id="viewport" aria-label="Personnage 3D interactif"></div>
+<div class="view-tools" aria-label="Revue artistique">
+<label>Point de vue<select id="view-angle"><option value="initial">Vue du studio</option><option value="front">Face</option><option value="quarter">Trois quarts</option><option value="profile">Profil</option><option value="back">Dos</option></select></label>
+<label>Fond<select id="stage-theme"><option value="dark">Ardoise</option><option value="light">Craie</option></select></label>
+<button id="turntable" aria-pressed="false">Rotation 360°</button></div>
+<div class="stagebar"><span id="fps">— FPS</span><span id="meter">Audio : 0 %</span><button id="reset">Caméra initiale</button></div><p id="error" role="alert"></p></div>
 <aside aria-label="Paramètres"><h2>Character Factory — Collection 01</h2>
 <label>Personnage de collection<select id="collection"><option value="">Sélectionner un design</option></select></label><button id="apply-collection">Appliquer le personnage</button><p class="hint">Douze prototypes originaux. Chaque profil reste modifiable et exportable.</p>
 <label>Silhouette<select id="shape"><option value="cloud">Nuage organique</option><option value="pebble">Galet</option><option value="drop">Goutte</option><option value="star">Étoile douce</option></select></label>

@@ -1,5 +1,18 @@
 # SKLUBOT — consignes de travail pour Claude Code
 
+## État courant — NOVA MASTER, passe artistique V6.1
+
+Lire d’abord docs/COMPANION-ART-DIRECTION.md et tools/character-lab/VALIDATION.md : ils décrivent la qualification actuelle. Les sections V3–V6 ci-dessous sont un historique ; leurs annonces « non exécuté » ne remplacent pas les preuves plus récentes.
+
+NOVA possède désormais une sculpture à cinq lobes sphériques asymétriques, un ivoire satiné, des yeux noirs encastrés et un studio lumineux partagé avec ChatView. Le laboratoire fournit les vues Face/Trois quarts/Profil/Dos et deux fonds, une rotation interrompue en mouvement réduit et un recadrage adaptatif. La préférence de mouvement réduit du profil est conservée lorsque celle du système change.
+
+Les tests locaux de cette passe ont exécuté 23 tests Node du laboratoire, 5 scénarios navigateur du laboratoire et 5 du chat, plus typecheck/build/bundle/i18n et tests live/tactiles. Les scénarios restent des données de galerie. Captures reproductibles par tools/character-lab/scripts/capture-master.mjs. Vérifier les workflows de la révision courante dans la PR.
+
+Blender 4.3.2 a réellement exporté puis réimporté le MASTER : source et GLB, 3 maillages, 4 morphs du corps, parité numérique des surfaces et ancrages de repos. Le rig animé des yeux et la parité complète de matériaux restent incomplets. Le navigateur utilise toujours sa sculpture procédurale. blender/build_master.py s’appuie désormais sur le profil NOVA partagé, avec blender/verify_export.py pour la vérification.
+
+La priorité produit est la réception visuelle de ce MASTER et l’essai sur appareil physique/appel authentifié avant de finaliser les onze autres profils. Conserver la PR #84 en brouillon, l’activation volontaire et les avatars existants. Aucune fusion, publication ou modification des autorisations sans instruction correspondante.
+
+
 ## Mission active : Living Character Engine 3D
 Lire README.md, docs/CHARACTER-3D-ROADMAP.md et tools/character-lab/README.md. Reprendre le prototype isolé sur feat/living-character-3d-lab, sans réécrire l'application.
 Le dépôt utilise Node >=22.13, npm workspaces server/web, React 19 et Zustand. Android natif est dans mobile/. Le produit existant et ses avatars restent la référence de compatibilité. Ne pas casser les connexions IA, données, permissions, voix ou déploiement.
