@@ -73,9 +73,9 @@ test("imported real failure: honest costs, safe evidence, reset, comparison and 
     assert.match(await page.locator(".evaluation-stats").innerText(), /Inconnu/);
     assert.match(await page.locator(".evaluation-stats").innerText(), /0 \/ 1/);
     assert.equal(await page.locator(".evaluation-mission .evaluation-badge").innerText(), "Erreur d’exécution");
-    await page.getByText(`Journal des appels au modèle (${recorded.calls.length})`, { exact: true }).click();
+    await page.locator("summary").filter({ hasText: `Journal des appels au modèle (${recorded.calls.length})` }).click();
     if (recorded.nativeCalls?.length) {
-      await page.getByText(`Diagnostics du moteur natif (${recorded.nativeCalls.length})`, { exact: true }).click();
+      await page.locator("summary").filter({ hasText: `Diagnostics du moteur natif (${recorded.nativeCalls.length})` }).click();
       assert.match(await page.locator(".evaluation-center").innerText(), new RegExp(recorded.nativeCalls[0].failure));
     }
     // Screenshots capture only the genuine imported report, before any adversarial test mutations below.

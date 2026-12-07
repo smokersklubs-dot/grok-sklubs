@@ -51,9 +51,13 @@ Les **17 tests du lecteur de rapports** ont réussi : forme et taille des fichie
 
 Après l'intégration de `main`, les contrôles TypeScript serveur et web, la compilation web, le contrôle du bundle sans galerie de développement, les 2 tests de taille et les 19 contrôles de langues ont réussi. Les liens, titres et lignes cités de 181 documents ont été vérifiés. Les versions locales sont Node.js 24.22.3, TypeScript 7.0.2 et tsx 4.23.15 ; la CI utilise Node.js 22.
 
-## Validation Chromium à obtenir dans la CI
+## Validation Chromium obtenue dans la CI
 
 Le poste local ne possède pas le binaire Chromium derrière son lanceur système. Le téléchargement normal par Playwright est refusé avec un HTTP 403. Les tests qui exigent ce navigateur n'ont donc pas été déclarés réussis localement. Le test du tableau de bord est ignoré lorsque la dépendance locale est absente ; `SKLUBOT_REQUIRE_BROWSER=1` transforme cette absence en échec dans la CI.
+
+**Les neuf tests complets du parcours ont ensuite réussi dans Chromium 141.0.7390.37**, dans le [job 146708234680](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47842078246/job/146708234680), au commit `de1aa67f7e99033fe9f851a3c53226fcdcfe5541`. Le navigateur, les appels aux vrais gestionnaires de mémoire et la persistance SQLite sont vérifiés. Les réponses des modèles sont simulées, comme l'indique `mode: mock-integration`. Le [rapport et les preuves](runs/2026-12-07/ci-quote/README.md) sont enregistrés avec leurs empreintes vérifiées.
+
+Le test navigateur du tableau de bord a importé le rapport réel en échec et vérifié ses valeurs inconnues, puis a échoué sur un sélecteur ambigu : il trouvait à la fois le contrôle et la légende du tableau portant le même texte. Le sélecteur a été précisé sans modifier le composant ni supprimer d'assertion. La réussite complète de ce contrôle visuel reste à confirmer dans la nouvelle CI.
 
 Le nouveau job `qualification` :
 

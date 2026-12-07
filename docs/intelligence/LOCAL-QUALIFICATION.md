@@ -14,7 +14,7 @@ Le lancement local utilise le transport de production de SKLUBOT, `engineAsk`, p
 
 La troisième tentative place les journaux et l'état SQLite temporaire du CLI dans le dossier de qualification, avec les options officielles `log_dir` et `sqlite_home`. Le refus persiste au niveau du service local. Le répertoire d'authentification existant n'est pas modifié, copié ou rendu accessible en écriture. Les permissions imposées à l'environnement restent applicables.
 
-La présence de la commande `chromium` ne suffit pas non plus : le lanceur local désigne un binaire absent. Le téléchargement normal par Playwright a reçu un refus HTTP 403. La validation Chromium doit donc être obtenue dans la CI ou sur un poste de qualification équipé. Un échec de navigateur est marqué `browser_unavailable`.
+La présence de la commande `chromium` ne suffit pas non plus : le lanceur local désigne un binaire absent. Le téléchargement normal par Playwright a reçu un refus HTTP 403. **La CI a ensuite réussi les neuf tests du parcours avec Chromium et mémoire réels, réponses de modèles simulées.** Le [rapport et les captures](runs/2026-12-07/ci-quote/README.md) sont conservés. Un échec de navigateur est marqué `browser_unavailable`.
 
 Les rapports portent `mode: live` parce qu'une connexion réelle a été tentée. Il faut lire aussi `status`, `successfulCalls`, les contrôles de mission et `nativeCalls` : le mode seul ne prouve ni une réponse du fournisseur, ni un succès. `modelCalls` compte les invocations du transport, y compris celles qui échouent avant d'atteindre le modèle. Aucun montant de facture ne peut être déduit de ces trois échecs.
 

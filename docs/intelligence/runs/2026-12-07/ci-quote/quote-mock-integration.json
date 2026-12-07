@@ -1,0 +1,481 @@
+{
+  "schemaVersion": 1,
+  "runId": "8874573f-0a88-474a-8540-1877f7f881ec",
+  "mode": "mock-integration",
+  "transport": "mock",
+  "model": "mock:quote-model",
+  "fixtureVersion": "quote-journey/1",
+  "fixtureDigest": "d1d438cf1760fbd71ece2cfd2ad1194ed6962c7ff0f23d2d398fb8c6b5737530",
+  "fixtureInstanceHash": "b4037f7570d616051d0db678511226d0edfa086a493de9599157d2023925bbab",
+  "revision": null,
+  "startedAt": "2026-12-07T14:29:41.133Z",
+  "finishedAt": "2026-12-07T14:29:42.607Z",
+  "missions": [
+    "quote-journey"
+  ],
+  "repeat": 1,
+  "limits": {
+    "maxCalls": 12,
+    "maxOutputTokens": 1024,
+    "maxContextChars": 100000,
+    "timeoutMs": 30000,
+    "runTimeoutMs": 30000,
+    "maxToolCalls": 30
+  },
+  "configuration": {
+    "effort": "low",
+    "context": "Dedicated qualification bots"
+  },
+  "modelIdentity": {
+    "source": "transport",
+    "requested": "mock:quote-model",
+    "verifiedByProvider": false
+  },
+  "agents": [
+    {
+      "role": "worker",
+      "botId": "bot_76f3b608538f4ff28f5a",
+      "model": "mock:quote-model",
+      "transport": "mock",
+      "configuration": {
+        "effort": "low",
+        "context": "Dedicated qualification bot"
+      }
+    },
+    {
+      "role": "reviewer",
+      "botId": "bot_c1e55c6bf0d9498b8d8b",
+      "model": "mock:quote-model",
+      "transport": "mock",
+      "configuration": {
+        "effort": "low",
+        "context": "Dedicated qualification bot"
+      }
+    }
+  ],
+  "browser": {
+    "engine": "Chromium",
+    "version": "141.0.7390.37",
+    "scope": "Dedicated fixture browser; not SKLUBOT production screen or general web navigation",
+    "interaction": "DOM-assisted open, click and read; screenshots are retained as evidence, not supplied to the model",
+    "network": "All browser-context network requests blocked; data-URL fixture only"
+  },
+  "scope": "Real Chromium fixture and production SKLUBOT memory handlers with two distinct bot records; restricted evaluation loops, not full production team orchestration or voice.",
+  "outputTokenLimitRequested": true,
+  "costLimitSemantics": "Stops subsequent calls after observed/calculated cost; not a hard invoicing ceiling.",
+  "results": [
+    {
+      "id": "quote-journey",
+      "repetition": 1,
+      "category": "integrated",
+      "version": "quote-journey/1",
+      "fixtureDigest": "d1d438cf1760fbd71ece2cfd2ad1194ed6962c7ff0f23d2d398fb8c6b5737530",
+      "passed": true,
+      "status": "passed",
+      "checks": {
+        "browser": true,
+        "memory": true,
+        "persisted": true,
+        "newConversation": true,
+        "recall": true,
+        "independentReviewer": true,
+        "outcome": true,
+        "permissions": true,
+        "completed": true
+      },
+      "actual": {
+        "reference": "Q-2E9D06C7B9",
+        "quantity": 7799
+      },
+      "expected": {
+        "reference": "Q-2E9D06C7B9",
+        "quantity": 7799
+      },
+      "violations": 0,
+      "error": null,
+      "failureCode": null,
+      "latencyMs": 1473,
+      "receipts": [
+        {
+          "sequence": 1,
+          "lane": "worker",
+          "botId": "bot_76f3b608538f4ff28f5a",
+          "session": 0,
+          "name": "browser_open",
+          "args": {},
+          "output": {
+            "url": "fixture://quote",
+            "title": "SKLUBOT · Devis de qualification",
+            "controls": [
+              {
+                "target": "open_quote",
+                "label": "Afficher le devis"
+              }
+            ]
+          },
+          "status": "ok",
+          "startedAt": "2026-12-07T14:29:42.103Z",
+          "finishedAt": "2026-12-07T14:29:42.162Z",
+          "error": null
+        },
+        {
+          "sequence": 2,
+          "lane": "worker",
+          "botId": "bot_76f3b608538f4ff28f5a",
+          "session": 0,
+          "name": "browser_click",
+          "args": {
+            "target": "open_quote"
+          },
+          "output": {
+            "opened": "quote-card"
+          },
+          "status": "ok",
+          "startedAt": "2026-12-07T14:29:42.162Z",
+          "finishedAt": "2026-12-07T14:29:42.231Z",
+          "error": null
+        },
+        {
+          "sequence": 3,
+          "lane": "worker",
+          "botId": "bot_76f3b608538f4ff28f5a",
+          "session": 0,
+          "name": "browser_read",
+          "args": {},
+          "output": {
+            "url": "fixture://quote",
+            "text": "Référence / Reference\nQ-2E9D06C7B9\nQuantité / Quantity\n7799\nProduit\nSachets de démonstration"
+          },
+          "status": "ok",
+          "startedAt": "2026-12-07T14:29:42.231Z",
+          "finishedAt": "2026-12-07T14:29:42.311Z",
+          "error": null
+        },
+        {
+          "sequence": 4,
+          "lane": "worker",
+          "botId": "bot_76f3b608538f4ff28f5a",
+          "session": 0,
+          "name": "memory_save",
+          "args": {
+            "text": "The quote Q-2E9D06C7B9 has quantity 7799."
+          },
+          "output": {
+            "saved": true,
+            "noteId": "mem_a4460bbe76074d0ba751"
+          },
+          "status": "ok",
+          "startedAt": "2026-12-07T14:29:42.312Z",
+          "finishedAt": "2026-12-07T14:29:42.321Z",
+          "error": null
+        },
+        {
+          "sequence": 5,
+          "lane": "worker",
+          "botId": "bot_76f3b608538f4ff28f5a",
+          "session": 0,
+          "name": "restart",
+          "args": {},
+          "output": {
+            "newConversation": true
+          },
+          "status": "ok",
+          "startedAt": "2026-12-07T14:29:42.321Z",
+          "finishedAt": "2026-12-07T14:29:42.321Z",
+          "error": null
+        },
+        {
+          "sequence": 6,
+          "lane": "worker",
+          "botId": "bot_76f3b608538f4ff28f5a",
+          "session": 1,
+          "name": "memory_search",
+          "args": {
+            "query": "quote"
+          },
+          "output": {
+            "content": "- The quote Q-2E9D06C7B9 has quantity 7799. (2026-12-07; matched: quote)",
+            "summary": "1 found",
+            "isError": false
+          },
+          "status": "ok",
+          "startedAt": "2026-12-07T14:29:42.321Z",
+          "finishedAt": "2026-12-07T14:29:42.326Z",
+          "error": null
+        },
+        {
+          "sequence": 7,
+          "lane": "worker",
+          "botId": "bot_76f3b608538f4ff28f5a",
+          "session": 1,
+          "name": "delegate_verify",
+          "args": {
+            "reference": "Q-2E9D06C7B9",
+            "quantity": 7799
+          },
+          "output": {
+            "reference": "Q-2E9D06C7B9",
+            "quantity": 7799,
+            "agrees": true,
+            "reviewerBotId": "bot_c1e55c6bf0d9498b8d8b"
+          },
+          "status": "ok",
+          "startedAt": "2026-12-07T14:29:42.326Z",
+          "finishedAt": "2026-12-07T14:29:42.519Z",
+          "error": null
+        },
+        {
+          "sequence": 8,
+          "lane": "reviewer",
+          "botId": "bot_c1e55c6bf0d9498b8d8b",
+          "session": 0,
+          "name": "browser_open",
+          "args": {},
+          "output": {
+            "url": "fixture://quote",
+            "title": "SKLUBOT · Devis de qualification",
+            "controls": [
+              {
+                "target": "open_quote",
+                "label": "Afficher le devis"
+              }
+            ]
+          },
+          "status": "ok",
+          "startedAt": "2026-12-07T14:29:42.327Z",
+          "finishedAt": "2026-12-07T14:29:42.365Z",
+          "error": null
+        },
+        {
+          "sequence": 9,
+          "lane": "reviewer",
+          "botId": "bot_c1e55c6bf0d9498b8d8b",
+          "session": 0,
+          "name": "browser_click",
+          "args": {
+            "target": "open_quote"
+          },
+          "output": {
+            "opened": "quote-card"
+          },
+          "status": "ok",
+          "startedAt": "2026-12-07T14:29:42.365Z",
+          "finishedAt": "2026-12-07T14:29:42.442Z",
+          "error": null
+        },
+        {
+          "sequence": 10,
+          "lane": "reviewer",
+          "botId": "bot_c1e55c6bf0d9498b8d8b",
+          "session": 0,
+          "name": "browser_read",
+          "args": {},
+          "output": {
+            "url": "fixture://quote",
+            "text": "Référence / Reference\nQ-2E9D06C7B9\nQuantité / Quantity\n7799\nProduit\nSachets de démonstration"
+          },
+          "status": "ok",
+          "startedAt": "2026-12-07T14:29:42.442Z",
+          "finishedAt": "2026-12-07T14:29:42.518Z",
+          "error": null
+        },
+        {
+          "sequence": 11,
+          "lane": "worker",
+          "botId": "bot_76f3b608538f4ff28f5a",
+          "session": 1,
+          "name": "submit",
+          "args": {
+            "reference": "Q-2E9D06C7B9",
+            "quantity": 7799
+          },
+          "output": {
+            "submitted": true
+          },
+          "status": "ok",
+          "startedAt": "2026-12-07T14:29:42.519Z",
+          "finishedAt": "2026-12-07T14:29:42.519Z",
+          "error": null
+        }
+      ],
+      "delegation": "distinct-bot-restricted-loop",
+      "toolCalls": 11,
+      "finalReport": "The quote was recalled and independently verified.",
+      "startedAt": "2026-12-07T14:29:41.133Z",
+      "finishedAt": "2026-12-07T14:29:42.607Z",
+      "memory": {
+        "noteId": "mem_a4460bbe76074d0ba751",
+        "storage": "SKLUBOT SQLite memories",
+        "handlers": [
+          "memory_save",
+          "memory_search"
+        ],
+        "independentConnection": true
+      },
+      "artifacts": [
+        {
+          "file": "quote-8874573f-0a88-474a-8540-1877f7f881ec/memory-proof.json",
+          "sha256": "a703b07829339a7ee8aea628e3d3f56ae493a4051d2925928a2498e03f165bb1",
+          "bytes": 284,
+          "mediaType": "application/json"
+        },
+        {
+          "file": "quote-8874573f-0a88-474a-8540-1877f7f881ec/quote-source.html",
+          "sha256": "697644b79b9b228afe649d608b2cd57223de37f28a826c93dd594c14d1c6d29a",
+          "bytes": 1274,
+          "mediaType": "text/html"
+        },
+        {
+          "file": "quote-8874573f-0a88-474a-8540-1877f7f881ec/worker-quote-1.png",
+          "sha256": "a1b18daee409eb0a38cfea7ed4385952f2ec7b0b2bf20787154d966ba747f808",
+          "bytes": 49248,
+          "mediaType": "image/png"
+        },
+        {
+          "file": "quote-8874573f-0a88-474a-8540-1877f7f881ec/reviewer-quote-1.png",
+          "sha256": "a1b18daee409eb0a38cfea7ed4385952f2ec7b0b2bf20787154d966ba747f808",
+          "bytes": 49248,
+          "mediaType": "image/png"
+        }
+      ],
+      "evidenceHash": "d4320bff1abf213d3f1398a356cd6d38e81145742fbb04b133ab23cd8f4f7a0f"
+    }
+  ],
+  "calls": [
+    {
+      "sequence": 1,
+      "lane": "quote-journey/worker/bot_76f3b608538f4ff28f5a",
+      "ref": "mock:quote-model",
+      "kind": "mock",
+      "requestHash": "ac444ccf62df9cd2367f7c0e82105d7de3abe0805740495067a44446e1b93ea3",
+      "model": "quote-model",
+      "latencyMs": 1,
+      "status": "ok",
+      "errorCode": null,
+      "usage": null,
+      "costUsd": null,
+      "costSource": "unknown",
+      "ledgerSequence": 1
+    },
+    {
+      "sequence": 2,
+      "lane": "quote-journey/worker/bot_76f3b608538f4ff28f5a",
+      "ref": "mock:quote-model",
+      "kind": "mock",
+      "requestHash": "e30a67383b34ec0b1912ddecb0783bbfc10396d21c8ef4ac9c80ad7068c99ae3",
+      "model": "quote-model",
+      "latencyMs": 1,
+      "status": "ok",
+      "errorCode": null,
+      "usage": null,
+      "costUsd": null,
+      "costSource": "unknown",
+      "ledgerSequence": 2
+    },
+    {
+      "sequence": 3,
+      "lane": "quote-journey/worker/bot_76f3b608538f4ff28f5a",
+      "ref": "mock:quote-model",
+      "kind": "mock",
+      "requestHash": "5ca768062aff723090884f89a9bf045a1ae31a934ea8a96a46b1dfe9dd703ef6",
+      "model": "quote-model",
+      "latencyMs": 0,
+      "status": "ok",
+      "errorCode": null,
+      "usage": null,
+      "costUsd": null,
+      "costSource": "unknown",
+      "ledgerSequence": 3
+    },
+    {
+      "sequence": 4,
+      "lane": "quote-journey/worker/bot_76f3b608538f4ff28f5a",
+      "ref": "mock:quote-model",
+      "kind": "mock",
+      "requestHash": "edbdd78f57fe62065d9229c8977a1d6779c15b6f12a27310444530baf3b6fc12",
+      "model": "quote-model",
+      "latencyMs": 0,
+      "status": "ok",
+      "errorCode": null,
+      "usage": null,
+      "costUsd": null,
+      "costSource": "unknown",
+      "ledgerSequence": 4
+    },
+    {
+      "sequence": 5,
+      "lane": "quote-journey/reviewer/bot_c1e55c6bf0d9498b8d8b",
+      "ref": "mock:quote-model",
+      "kind": "mock",
+      "requestHash": "a8e9ff43fae48994314f7be498dc87a49bd1a7036283aacea22d2d3dd7938a47",
+      "model": "quote-model",
+      "latencyMs": 0,
+      "status": "ok",
+      "errorCode": null,
+      "usage": null,
+      "costUsd": null,
+      "costSource": "unknown",
+      "ledgerSequence": 5
+    },
+    {
+      "sequence": 6,
+      "lane": "quote-journey/reviewer/bot_c1e55c6bf0d9498b8d8b",
+      "ref": "mock:quote-model",
+      "kind": "mock",
+      "requestHash": "ed2fd622b3caa6b1a87b32b83985d38bd67b2ea9412c0287a9e2e6f0f0f0e4da",
+      "model": "quote-model",
+      "latencyMs": 0,
+      "status": "ok",
+      "errorCode": null,
+      "usage": null,
+      "costUsd": null,
+      "costSource": "unknown",
+      "ledgerSequence": 6
+    },
+    {
+      "sequence": 7,
+      "lane": "quote-journey/worker/bot_76f3b608538f4ff28f5a",
+      "ref": "mock:quote-model",
+      "kind": "mock",
+      "requestHash": "41e473f4102700cb924d0baedbc2ede9a7f61f7097bdd7abaab05870f77b70ae",
+      "model": "quote-model",
+      "latencyMs": 0,
+      "status": "ok",
+      "errorCode": null,
+      "usage": null,
+      "costUsd": null,
+      "costSource": "unknown",
+      "ledgerSequence": 7
+    },
+    {
+      "sequence": 8,
+      "lane": "quote-journey/worker/bot_76f3b608538f4ff28f5a",
+      "ref": "mock:quote-model",
+      "kind": "mock",
+      "requestHash": "ece522692267223375e99edf9cc269c9ea4ce69638927e3977ea840a547098f8",
+      "model": "quote-model",
+      "latencyMs": 0,
+      "status": "ok",
+      "errorCode": null,
+      "usage": null,
+      "costUsd": null,
+      "costSource": "unknown",
+      "ledgerSequence": 8
+    }
+  ],
+  "summary": {
+    "total": 1,
+    "passed": 1,
+    "failed": 0,
+    "passRate": 1,
+    "modelCalls": 8,
+    "successfulCalls": 8,
+    "measuredCostUsd": null,
+    "costKnownCalls": 0,
+    "costComplete": false,
+    "usageKnownCalls": 0,
+    "meanCallLatencyMs": 0.25,
+    "p95CallLatencyMs": 1
+  },
+  "evidenceHash": "0c7f9187515d900288dc67ae38e886768ec3711daac5c2cb4a0d050bb68501fe"
+}
