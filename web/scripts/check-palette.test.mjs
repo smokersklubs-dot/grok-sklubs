@@ -1,10 +1,11 @@
-// The palette check (check-palette.mjs): orange and violet hues are caught, greys and palette H pass, and the app's
-// stylesheets are clean (docs/DESIGN.md, « Palette H »).
+// The palette check (check-palette.mjs): orange and violet hues are recognised, greys and palette H pass; since the
+// owner lifted the Palette H colour restriction they are only listed, never failing, except with --strict; the removed
+// --ember token still fails; and the app's stylesheets pass (docs/DESIGN.md, « Palette H »).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { forbidden, parse, scan } from "./check-palette.mjs";
+import { forbidden, parse, scan, verdict } from "./check-palette.mjs";
 
 test("orange, amber, violet, lavender and magenta are refused", () => {
   for (const c of ["#e2552d", "#ff8d66", "#f59e0b", "#8b6cff", "#7a3f86", "#ff5fd2", "rgba(226, 85, 45, 0.3)", "hsl(270 60% 60%)"]) {
@@ -22,7 +23,16 @@ test("the removed --ember token is caught", () => {
   assert.equal(scan(".a { color: var(--ember); }").length, 1);
 });
 
-test("the app's stylesheets have no orange and no violet", () => {
+test("restriction lifted: an orange or violet hue is listed, not failing; --strict and the removed token still fail", () => {
+  const found = scan(".a { color: #8b6cff; background: #f59e0b; } .b { color: var(--ember); }");
+  assert.equal(found.length, 3);
+  const loose = verdict(found);
+  assert.deepEqual(loose.failing.map((f) => f.literal), ["--ember"]);
+  assert.equal(loose.info.length, 2);
+  assert.equal(verdict(found, true).failing.length, 3);
+});
+
+test("the app's stylesheets pass the check (no removed token)", () => {
   const script = fileURLToPath(new URL("./check-palette.mjs", import.meta.url));
   assert.doesNotThrow(() => execFileSync(process.execPath, [script], { stdio: "pipe" }));
 });

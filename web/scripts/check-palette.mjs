@@ -1,5 +1,11 @@
 #!/usr/bin/env node
-// Palette check (docs/DESIGN.md, « Palette H · Noir Électrique »): the interface has no orange and no violet.
+// Palette check (docs/DESIGN.md, « Palette H · Noir Électrique »).
+//
+// Owner decision (December 2026, « on enlève la restriction de H, je fais ce que je veux »): the Palette H colour
+// restriction is LIFTED. Orange and violet hues are allowed again, so they no longer fail the check: they are listed
+// as information only (to keep an eye on the look). What still fails: the removed `--ember` token (a stylesheet that
+// still uses it points at a variable that no longer exists). `--strict` brings back the old rule (any orange or violet
+// fails), for a pass where the owner wants the strict Palette H look.
 //
 // Reads every stylesheet under web/src (and web/index.html), finds each literal colour (#hex, rgb(), rgba(), hsl(),
 // hsla()), and fails when one is an orange / amber / red-orange (hue 5°–50°) or a violet / indigo / lavender /
@@ -11,8 +17,8 @@
 // not scanned. Files in CHARACTER_ART would be skipped whole (none today). Nor are the dev-only promo frames
 // (web/src/dev/promo) scanned: they are not part of the app.
 //
-//   npm run check:palette -w web          # fails on an orange or violet hue
-//   node scripts/check-palette.mjs --all  # also lists every coloured literal it measured
+//   npm run check:palette -w web              # fails only on the removed --ember token; lists orange / violet hues
+//   node scripts/check-palette.mjs --strict   # also fails on an orange or violet hue (the old Palette H rule)
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, relative } from "node:path";
@@ -109,20 +115,28 @@ function walk(dir, files = []) {
   return files;
 }
 
+/** Splits findings into what fails (the removed token; with `strict`, every hue too) and what is only listed. */
+export function verdict(findings, strict = false) {
+  const token = (f) => f.literal === "--ember";
+  return { failing: findings.filter((f) => strict || token(f)), info: findings.filter((f) => !strict && !token(f)) };
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const strict = process.argv.includes("--strict");
   const files = [...walk(join(WEB, "src")), "index.html"].filter((f) => !CHARACTER_ART.has(f));
-  let failures = 0;
+  let failures = 0, infos = 0;
   for (const file of files) {
     let source;
     try { source = readFileSync(join(WEB, file), "utf8"); } catch { continue; }
-    for (const f of scan(source)) {
-      failures++;
-      console.log(`${file}:${f.line}  ${f.literal}  → ${f.family}`);
-    }
+    const { failing, info } = verdict(scan(source), strict);
+    for (const f of failing) { failures++; console.log(`${file}:${f.line}  ${f.literal}  → ${f.family}`); }
+    for (const f of info) { infos++; console.log(`(info) ${file}:${f.line}  ${f.literal}  → ${f.family}`); }
   }
   if (failures) {
-    console.log(`\n${failures} couleur(s) orange ou violette dans l'interface. Utilise un jeton de tokens.css (docs/DESIGN.md).`);
+    console.log(strict
+      ? `\n${failures} couleur(s) orange ou violette dans l'interface (--strict, ancienne règle de la palette H).`
+      : `\n${failures} usage(s) du jeton --ember, supprimé : utilise un jeton de tokens.css (docs/DESIGN.md).`);
     process.exit(1);
   }
-  console.log(`Palette : ${files.length} feuilles de style, aucune teinte orange ni violette.`);
+  console.log(`Palette : ${files.length} feuilles de style, aucun jeton supprimé${infos ? ` ; ${infos} teinte(s) orange ou violette, permises depuis la levée de la restriction (pour information)` : ", aucune teinte orange ni violette"}.`);
 }
