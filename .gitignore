@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .env
+web/.vite-cache/
 data/
 *.db
 *.db-*

@@ -4,3 +4,6 @@ public/generated/
 test-results/
 test-results-live/
 artifacts/
+# Tripo: downloaded models, ledgers and render guides stay local (docs/TRIPO-PRODUCTION.md)
+tripo/out/
+tripo/*/render-guides/

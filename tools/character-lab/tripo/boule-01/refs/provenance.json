@@ -1,0 +1,172 @@
+{
+  "character": "Boule 01 (forme 01 de la collection peluche)",
+  "source": "Planches originales de la collection #89 (web/public/companions/plush/, registre sources.json). Aucune autre image de Boule 01 n'existe dans le dépôt ; ces planches sont la résolution maximale disponible (portrait ≈ 236 × 206 px).",
+  "method": "Découpe sans retouche, avec les rectangles de web/src/components/plush/catalog.mjs (getPlushSprite). Seule la vue de face existe dans les originaux (Boule salue avec le bras gauche de l'image levé).",
+  "primary": "boule-01-violet-original-crop.png (couleur par défaut DEFAULT_SELECTION)",
+  "extractedOn": "2026-12-08",
+  "crops": [
+    {
+      "file": "boule-01-violet-original-crop.png",
+      "color": "violet",
+      "sheet": "web/public/companions/plush/01-06-pastels.png",
+      "sheetSha256": "25ea812035b9317e12140288f81622bdb80ac06102d561eeee3c317fefc7c17d",
+      "rect": [
+        130,
+        165,
+        236,
+        206
+      ],
+      "sha256": "7f03c418560dfb39025a68e60f3001db27c2fd18f2de19a215553d1b6e1622a3"
+    },
+    {
+      "file": "boule-01-mint-original-crop.png",
+      "color": "mint",
+      "sheet": "web/public/companions/plush/01-06-pastels.png",
+      "sheetSha256": "25ea812035b9317e12140288f81622bdb80ac06102d561eeee3c317fefc7c17d",
+      "rect": [
+        366,
+        165,
+        232,
+        206
+      ],
+      "sha256": "23f978f46223c546da70f589ac6fc41f7a54794464e94c7e7f4bc65cc216ac9b"
+    },
+    {
+      "file": "boule-01-sky-original-crop.png",
+      "color": "sky",
+      "sheet": "web/public/companions/plush/01-06-pastels.png",
+      "sheetSha256": "25ea812035b9317e12140288f81622bdb80ac06102d561eeee3c317fefc7c17d",
+      "rect": [
+        598,
+        165,
+        235,
+        206
+      ],
+      "sha256": "ca1ff1af4ac043f77c4c86b2f01ed97212ded263edcaba9108bc3a666e9f20ff"
+    },
+    {
+      "file": "boule-01-rose-original-crop.png",
+      "color": "rose",
+      "sheet": "web/public/companions/plush/01-06-pastels.png",
+      "sheetSha256": "25ea812035b9317e12140288f81622bdb80ac06102d561eeee3c317fefc7c17d",
+      "rect": [
+        833,
+        165,
+        245,
+        206
+      ],
+      "sha256": "f6e3ad89d458162c2cdb1e74a56e57b676cd3322a70cab7cbe74ca1f04acc9e4"
+    },
+    {
+      "file": "boule-01-cherry-original-crop.png",
+      "color": "cherry",
+      "sheet": "web/public/companions/plush/01-06-vivid.png",
+      "sheetSha256": "25f2d414846a9ca953ac94a5c3bcd83921ad4e24460af2345aeeffd2249d88d4",
+      "rect": [
+        130,
+        178,
+        236,
+        209
+      ],
+      "sha256": "724db2521e47664bbaae95fabb836e52c65558a36379fed6dc71ea28cc623672"
+    },
+    {
+      "file": "boule-01-orange-original-crop.png",
+      "color": "orange",
+      "sheet": "web/public/companions/plush/01-06-vivid.png",
+      "sheetSha256": "25f2d414846a9ca953ac94a5c3bcd83921ad4e24460af2345aeeffd2249d88d4",
+      "rect": [
+        366,
+        178,
+        232,
+        209
+      ],
+      "sha256": "8e5d59f2660aa096cbc48e99e025f9d3921832a28ced3e4ee2fd14f57d75c59c"
+    },
+    {
+      "file": "boule-01-sun-original-crop.png",
+      "color": "sun",
+      "sheet": "web/public/companions/plush/01-06-vivid.png",
+      "sheetSha256": "25f2d414846a9ca953ac94a5c3bcd83921ad4e24460af2345aeeffd2249d88d4",
+      "rect": [
+        598,
+        178,
+        235,
+        209
+      ],
+      "sha256": "ef7997c1ec478c5bf278e22f59e40af8010ea2b494450167782809fbee1fc8ce"
+    },
+    {
+      "file": "boule-01-emerald-original-crop.png",
+      "color": "emerald",
+      "sheet": "web/public/companions/plush/01-06-vivid.png",
+      "sheetSha256": "25f2d414846a9ca953ac94a5c3bcd83921ad4e24460af2345aeeffd2249d88d4",
+      "rect": [
+        833,
+        178,
+        245,
+        209
+      ],
+      "sha256": "ac218d060ad9fda993f44b63d7f6ed7e7ed0f18ccf3d9eadf229a0cdf702afca"
+    },
+    {
+      "file": "boule-01-turquoise-original-crop.png",
+      "color": "turquoise",
+      "sheet": "web/public/companions/plush/01-06-contrast.png",
+      "sheetSha256": "2abdd9ea00f50519cbc7214f24bbfcc4a52992dff31c4c3072aab0d01605930d",
+      "rect": [
+        147,
+        169,
+        237,
+        205
+      ],
+      "sha256": "488c6ddddbedb99947960dc7bdd59af7636779c98b93a962e7166dc9e2f18178"
+    },
+    {
+      "file": "boule-01-midnight-original-crop.png",
+      "color": "midnight",
+      "sheet": "web/public/companions/plush/01-06-contrast.png",
+      "sheetSha256": "2abdd9ea00f50519cbc7214f24bbfcc4a52992dff31c4c3072aab0d01605930d",
+      "rect": [
+        384,
+        169,
+        235,
+        205
+      ],
+      "sha256": "d1059eb5b18910c53c19b6ffcfad873a585213cd0aabd591194570cc29a928e7"
+    },
+    {
+      "file": "boule-01-pearl-original-crop.png",
+      "color": "pearl",
+      "sheet": "web/public/companions/plush/01-06-contrast.png",
+      "sheetSha256": "2abdd9ea00f50519cbc7214f24bbfcc4a52992dff31c4c3072aab0d01605930d",
+      "rect": [
+        619,
+        169,
+        228,
+        205
+      ],
+      "sha256": "99ebebf94d04eec909800f0dd7e88c36bc2f95e390206bb832181db52446b2e0"
+    },
+    {
+      "file": "boule-01-charcoal-original-crop.png",
+      "color": "charcoal",
+      "sheet": "web/public/companions/plush/01-06-contrast.png",
+      "sheetSha256": "2abdd9ea00f50519cbc7214f24bbfcc4a52992dff31c4c3072aab0d01605930d",
+      "rect": [
+        847,
+        169,
+        231,
+        205
+      ],
+      "sha256": "23da53ba4c30c826d8d553d56bc7529a5ae64a3190bae05b118cb566cf4c2636"
+    }
+  ],
+  "cleanFrontReference": {
+    "file": "boule-01-front-clean-1024.png",
+    "from": "boule-01-violet-original-crop.png (01-06-pastels.png, rectangle 130,165 236×206)",
+    "processing": "fond retiré par seuil de saturation (ombre de contact supprimée), personnage centré sur fond blanc uni 1024×1024, agrandi ×4,19 avec Pillow LANCZOS (rééchantillonnage classique, aucune IA). Netteté limitée par l'original (≈ 236 px de large) : la fourrure est douce/floue à 100 %.",
+    "sha256": "3f6a72b3d746ac143099885e45ba5846d5295c6d04f982cbe64947528616677f",
+    "script": "tools/character-lab/tripo/prepare_boule_views.py"
+  }
+}

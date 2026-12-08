@@ -1,0 +1,36 @@
+{
+  "horizontalStretchOfRenders": 1.273,
+  "size": 1024,
+  "background": "white",
+  "characterHeightPx": 819,
+  "feetBaselinePx": 921,
+  "views": {
+    "front": {
+      "file": "views/front.png",
+      "sha256": "98862292f58a9a459c5486b91da544364e074c3536bd786d6b3f5535edf2372c",
+      "status": "original-illustration (background removed, upscaled ~3.9x)"
+    },
+    "left": {
+      "file": "views/left.png",
+      "sha256": "4d1ad46de5dcf9b7cca6b83110557626b9b90610d5941afcde2da6eb6f53c470",
+      "status": "DRAFT from the PR #90 procedural renderer, colour-matched — owner validation required"
+    },
+    "back": {
+      "file": "views/back.png",
+      "sha256": "8361fc69bd6dc1f0e064dc61b8efd12e483ba51b8cae39b22d8388cbe174d52e",
+      "status": "DRAFT from the PR #90 procedural renderer, colour-matched — owner validation required"
+    },
+    "right": {
+      "file": "views/right.png",
+      "sha256": "695a04f1bf1e6e3470fd1643e490bfac91a94c5d3d204cfd3286822e2864f406",
+      "status": "DRAFT from the PR #90 procedural renderer, colour-matched — owner validation required"
+    }
+  },
+  "reference": {
+    "file": "refs/boule-01-front-clean-1024.png",
+    "upscale": 4.19,
+    "resampler": "Pillow LANCZOS (no AI)",
+    "sha256": "3f6a72b3d746ac143099885e45ba5846d5295c6d04f982cbe64947528616677f"
+  },
+  "convention": "left = camera 90° to the viewer's left (waving-arm side, face looking to image right); right = the opposite. Tripo's documentation does not define the convention."
+}
