@@ -4,7 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-process.env.DATA_DIR ??= mkdtempSync(join(tmpdir(), "intel-center-"));
+process.env.DATA_DIR = process.env.DATA_DIR || mkdtempSync(join(tmpdir(), "intel-center-"));
 const { intelligenceView, _setIntelProbe, IC_CRITERIA } = await import("../src/intelcenter.js");
 const { OrchestratorError } = await import("../src/contabo-orchestrator.js");
 

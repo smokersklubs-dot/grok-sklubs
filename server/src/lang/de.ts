@@ -1438,6 +1438,7 @@ export const de: Record<string, string> = {
   "Once on {date}": "Einmal am {date}",
   "Once": "Einmal",
   "Only the owner of this server can run the desk test.": "Nur der Eigentümer dieses Servers kann den Desktop-Test ausführen.",
+  "The Intelligence Center is for the owner of this server.": "Das Intelligence Center ist dem Eigentümer dieses Servers vorbehalten.",
   "This shared computer is being used by another bot right now. Try again when it has finished.": "Dieser geteilte Computer wird gerade von einem anderen Bot genutzt. Versuch es noch einmal, wenn er fertig ist.",
   "This bot uses a shared computer. To start it afresh, reset the shared computer in Settings → Bot desktops (it affects every bot that uses it).": "Dieser Bot nutzt einen geteilten Computer. Um ihn neu zu starten, setze den geteilten Computer unter Einstellungen → Bot-Desktops zurück (das betrifft jeden Bot, der ihn nutzt).",
   "Shared computers need the bots' Linux computers (Docker and the desktop image) on this server.": "Geteilte Computer brauchen die Linux-Computer der Bots (Docker und das Desktop-Image) auf diesem Server.",

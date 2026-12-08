@@ -511,8 +511,8 @@ api.use("*", async (c, next) => {
   c.set("user", user);
   await next();
 });
-registerContaboPilotRoutes(api, () => process.env, ownerId); registerContaboChatRoutes(api, () => process.env, ownerId); registerIntelligenceRoutes(api);
-registerHostedPrivate(api);
+registerContaboPilotRoutes(api, () => process.env, ownerId); registerContaboChatRoutes(api, () => process.env, ownerId);
+registerHostedPrivate(api); registerIntelligenceRoutes(api);
 registerConnectorCatalog(api);
 registerGithubActivity(api,throttle);
 registerGithubIssueRoutes(api,throttle);

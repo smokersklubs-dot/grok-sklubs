@@ -634,6 +634,7 @@ const FR: Record<string, string> = {
   "When its web address is called": "Quand son adresse web est appelée", "When what it watches changes": "Quand ce qu'elle surveille change", "Once on {date}": "Une fois, le {date}", "Once": "Une fois",
   // Security review and shared computers (Part B)
   "Only the owner of this server can run the desk test.": "Seule la personne qui gère ce serveur peut lancer le banc d'essai.",
+  "The Intelligence Center is for the owner of this server.": "L'Intelligence Center est réservé à la personne qui gère ce serveur.",
   "Too many requests. Wait a minute and try again.": "Trop de demandes. Attends une minute et réessaie.",
   "This shared computer is being used by another bot right now. Try again when it has finished.": "Un autre bot se sert de cet ordinateur partagé en ce moment. Réessaie quand il aura fini.",
   "This bot uses a shared computer. To start it afresh, reset the shared computer in Settings → Bot desktops (it affects every bot that uses it).": "Ce bot utilise un ordinateur partagé. Pour repartir de zéro, efface l'ordinateur partagé dans Réglages → Ordinateur (cela touche tous les bots qui s'en servent).",

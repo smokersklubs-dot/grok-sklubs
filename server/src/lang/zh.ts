@@ -1438,6 +1438,7 @@ export const zh: Record<string, string> = {
   "Once on {date}": "{date} 运行一次",
   "Once": "一次",
   "Only the owner of this server can run the desk test.": "只有这台服务器的所有者能运行桌面测试。",
+  "The Intelligence Center is for the owner of this server.": "Intelligence Center 仅供此服务器的所有者使用。",
   "This shared computer is being used by another bot right now. Try again when it has finished.": "这台共享电脑现在正被另一个机器人使用。等它用完再试。",
   "This bot uses a shared computer. To start it afresh, reset the shared computer in Settings → Bot desktops (it affects every bot that uses it).": "这个机器人使用共享电脑。要让它重新开始，请在 设置 → 机器人电脑 里重置共享电脑（会影响所有使用它的机器人）。",
   "Shared computers need the bots' Linux computers (Docker and the desktop image) on this server.": "共享电脑需要这台服务器上有机器人的 Linux 电脑（Docker 和桌面镜像）。",
