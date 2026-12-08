@@ -398,6 +398,25 @@ export function ComputerViewer({ botId }: { botId: string }) {
   const box = useRef<{ width: number; height: number } | null>(null);
   const sent = useRef<{ width: number; height: number } | null>(null);
   const fitOff = useRef(false);
+  // A computer made from an older image (before a deploy) keeps the computer size: the owner can restart it, which makes
+  // it again from the current image at its next wake (server linux.ts specOf) — its files, sign-ins and settings stay.
+  const [oldComputer, setOldComputer] = useState(false);
+  const [restarting, setRestarting] = useState(false);
+  const [restartError, setRestartError] = useState<string | null>(null);
+  const restartComputer = async () => {
+    setRestarting(true);
+    setRestartError(null);
+    try {
+      await api("POST", `/bots/${botId}/desktop/sleep`);
+      await api("POST", `/bots/${botId}/desktop/wake`);
+      setOldComputer(false);
+      fitOff.current = false;
+      sent.current = null;
+      setLiveUp(false);
+      recon.retryNow();
+    } catch (e) { setRestartError(errText(e)); }
+    setRestarting(false);
+  };
   const fitTimer = useRef<number | undefined>(undefined);
   const fitting = phone && control && live && liveUp;
   const sendFit = useCallback(() => {
@@ -407,7 +426,12 @@ export function ComputerViewer({ botId }: { botId: string }) {
       if (!size || fitOff.current || !fitChanged(sent.current, size)) return;
       sent.current = size;
       void api<{ ok: boolean; reason?: string }>("POST", `/bots/${botId}/desktop/fit`, size)
-        .then((r) => { if (!r.ok && r.reason === "unsupported") fitOff.current = true; if (!r.ok) sent.current = null; })
+        .then((r) => {
+          if (!r.ok && (r.reason === "unsupported" || r.reason === "outdated")) fitOff.current = true;
+          // Made before the screen could change size: said, with a restart that makes it again from the current image.
+          if (!r.ok && r.reason === "outdated") setOldComputer(true);
+          if (!r.ok) sent.current = null;
+        })
         .catch(() => { sent.current = null; });
     }, 300);
   }, [botId]);
@@ -544,7 +568,16 @@ export function ComputerViewer({ botId }: { botId: string }) {
             <ScreenFrame bot={bot} variant="stage" live={liveUp} control={control} hint={takeover ? t("takeover.bar", { name: bot.name }) : null}
               onTakeControl={takeControl} onHandBack={leaveControl} onReset={resetScreen} fullView={fullView} ownToolbar>
               <TouchScreen ctl={touch} input={control ? vnc : null} control={control} fullView={fullView} kbInset={kbInset} name={bot.name} latency={latency}
-                onHandBack={leaveControl} onTakeControl={takeControl} handBackLabel={t("frame.handBack", { name: bot.name })} onBoxSize={onBoxSize} phoneFit={phone}>
+                onHandBack={leaveControl} onTakeControl={takeControl} handBackLabel={t("frame.handBack", { name: bot.name })} onBoxSize={onBoxSize} phoneFit={phone && !oldComputer}
+                notice={phone && control && oldComputer ? (
+                  <div className="ts-notice" role="status">
+                    <p>{restartError ? t("viewer.oldComputerFailed", { error: restartError }) : t("viewer.oldComputer", { name: bot.name })}</p>
+                    <button type="button" className="btn btn-small btn-primary" disabled={restarting} onClick={() => void restartComputer()}>
+                      {t(restarting ? "viewer.oldComputerRestarting" : "viewer.oldComputerRestart")}
+                    </button>
+                    <button type="button" className="btn btn-small btn-ghost" disabled={restarting} onClick={() => setOldComputer(false)}>{t("viewer.oldComputerLater")}</button>
+                  </div>
+                ) : null}>
                 <LiveScreen key={recon.key} botId={botId} control={control} label={t("viewer.screenAlt", { name: bot.name })} onClient={setClient} channel={devChannel}
                   onConnect={() => { setLiveUp(true); recon.connected(); }} onClose={() => { setLiveUp(false); if (authRefused !== liveKey) recon.dropped(); }} onAuthRefused={() => setAuthRefused(liveKey)} />
               </TouchScreen>

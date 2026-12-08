@@ -190,7 +190,7 @@ function surfaceOf(root: HTMLElement): { el: HTMLCanvasElement | HTMLImageElemen
   return w > 0 && h > 0 ? { el, w, h } : null;
 }
 
-export function TouchScreen({ ctl, input, control, fullView, kbInset, name, latency, onHandBack, onTakeControl, handBackLabel, onBoxSize, phoneFit = false, children }: {
+export function TouchScreen({ ctl, input, control, fullView, kbInset, name, latency, onHandBack, onTakeControl, handBackLabel, onBoxSize, phoneFit = false, notice = null, children }: {
   ctl: TouchCtl;
   input: RemoteInput | null;
   control: boolean;
@@ -206,6 +206,8 @@ export function TouchScreen({ ctl, input, control, fullView, kbInset, name, late
   onBoxSize?: (width: number, height: number) => void;
   /** The remote screen follows the phone's size (lib/phoneFit.ts): no turning to landscape when entering full screen. */
   phoneFit?: boolean;
+  /** A message with buttons over the screen (an older computer to restart…), shown in and out of full screen. */
+  notice?: ReactNode;
   children: ReactNode;
 }) {
   const t = useT();
@@ -591,6 +593,7 @@ export function TouchScreen({ ctl, input, control, fullView, kbInset, name, late
           onInput={flushField}
         />
       )}
+      {notice}
       {fullView.full && (
         <>
           <button type="button" className="ts-edge" aria-label={t("touch.showBar")} onClick={showBar} />
