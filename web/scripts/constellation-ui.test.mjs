@@ -5,7 +5,8 @@
 //
 // What is checked: 150 bots on ONE canvas (no DOM node per bot) with every character image cached; the keyboard moves
 // between bots, says who is focused and Enter opens the chat; a filter chip and « Voir en liste » show the same bots; a
-// streaming reply from the event stream marks the bot as writing; under reduced motion nothing animates (no frame loop).
+// streaming reply from the event stream marks the bot as writing; each bot shows its model's mark; under reduced motion
+// nothing animates (no frame loop), even while messages pass; the hovered bot's card names its model.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
@@ -84,6 +85,10 @@ test("filters and « Voir en liste » show the same bots; a streaming reply mark
     assert.equal(await page.locator(".cst-row .cst-state.is-waiting").count(), n);
     await page.locator(".cst-chip").first().click();
     assert.equal(await page.locator(".cst-row").count(), 150);
+    // Each bot says which model it thinks with: a small mark named for screen readers (« modèle : Claude »).
+    assert.equal(await page.locator(".cst-row .cst-model[role=img]").count(), 150);
+    assert.match(await page.locator(".cst-row .cst-model").first().getAttribute("aria-label"), /^modèle : \S/);
+    assert.ok(await page.locator(".cst-row .cst-model svg path").count() > 50, "real provider marks, not only monograms");
     // A reply being written, as the live stream delivers it.
     const id = await page.evaluate(() => {
       const s = window.__galleryStore.getState();
@@ -102,9 +107,24 @@ test("reduced motion: no frame loop once drawn (no pulse, no travelling dot)", {
   const calm = await open({ reduced: true, init: count });
   const lively = await open({ reduced: false, init: count });
   try {
+    // Messages keep passing on the reduced view: still no frame loop (no packet, no bounce).
+    await calm.page.evaluate(() => { const d = window.__galleryEvents; const s = window.__galleryStore.getState(); const ids = Object.keys(s.bots); let n = 5000; window.setInterval(() => d({ type: "rows", botId: ids[3], generation: 1, rows: [{ botId: ids[3], generation: 1, rev: 1, createdAt: Date.now(), seq: n++, body: { kind: "message", role: "user", text: "…", origin: { kind: "bot", id: ids[9], name: "" } } }] }), 400); });
     const still = await measure(calm.page);
     const moving = await measure(lively.page);
     assert.ok(moving > 20, `the normal view animates (${moving} frames a second)`);
     assert.ok(still < 8, `reduced motion: ${still} frames a second`);
   } finally { await calm.ctx.close(); await lively.ctx.close(); }
+});
+
+test("the focused bot's card and announcement name its model", { skip, timeout: 60_000 }, async () => {
+  const { ctx, page } = await open();
+  try {
+    await page.locator(".cst-canvas").focus();
+    await page.keyboard.press("Home");
+    await page.keyboard.press("ArrowRight");
+    const tip = page.locator(".cst-tip.is-pinned");
+    await tip.waitFor({ timeout: 5000 });
+    assert.match(await tip.locator(".cst-model").getAttribute("aria-label"), /^modèle : /);
+    assert.match(await page.locator(".cst-stage [role=status]").last().textContent(), /modèle : /);
+  } finally { await ctx.close(); }
 });

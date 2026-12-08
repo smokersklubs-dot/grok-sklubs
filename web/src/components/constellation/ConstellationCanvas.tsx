@@ -5,6 +5,7 @@
  */
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, type KeyboardEvent } from "react";
 import { layoutConstellation, MASTER_R, NODE_R, type BadgeIcon, type Edge, type NodeState } from "../../lib/constellation";
+import type { ModelInfo } from "../../lib/modelbrand";
 import { lookKey } from "../../lib/constellationDemo";
 import { colorOf } from "../../lib/colors";
 import { useReducedMotion } from "../../lib/useReducedMotion";
@@ -19,9 +20,11 @@ export interface ConstellationBot {
   state: NodeState; speaking: boolean; match: boolean; badge: BadgeIcon;
   /** The real bot's id (its photo, if it has one); absent for demo bots. */
   photoId?: string;
+  /** The model it thinks with (lib/modelbrand.ts): its provider's small mark. */
+  model?: ModelInfo | null;
 }
 export interface ConstellationHandle {
-  pulse(a: string, b: string): void;
+  pulse(a: string, b: string, kind?: "message" | "handoff"): void;
   fit(): void;
   zoomBy(f: number): void;
   screenOf(id: string): { x: number; y: number; r: number } | null;
@@ -31,7 +34,7 @@ export interface ConstellationHandle {
 interface Props {
   bots: ConstellationBot[];
   edges: Edge[];
-  /** Live edges (used lately): drawn in blue. */
+  /** Live edges (used lately): their way along the structure is softly lit. */
   liveEdges?: Set<string>;
   groups: { id: string; label: string }[];
   interactive: boolean;
@@ -63,9 +66,9 @@ function readTheme(el: HTMLElement): EngineTheme {
   };
   const dark = document.documentElement.dataset.theme === "dark" || s.colorScheme === "dark";
   const t: EngineTheme = {
-    badge: v("--surface-2"), link: rgb(v("--text-3"), dark ? 0.55 : 0.5), linkLive: rgb(v("--brand"), 0.85), dot: v("--accent"), mint: v("--signature"), blue: v("--accent"),
+    badge: v("--surface-2"), link: rgb(v("--text-3"), dark ? 0.5 : 0.42), linkLive: rgb(v("--brand"), 0.85), dot: v("--accent"), mint: v("--signature"), blue: v("--accent"),
     text: v("--text"), text2: v("--text-2"), surface: v("--surface"), border: v("--border-strong"), focus: v("--focus"), halo: rgb(v("--brand"), dark ? 0.1 : 0.07),
-    font: v("--font") || "sans-serif",
+    font: v("--font") || "sans-serif", shadow: rgb("#0b1020", dark ? 0.5 : 0.16),
   };
   probe.remove();
   return t;
@@ -120,11 +123,12 @@ export const ConstellationCanvas = forwardRef<ConstellationHandle, Props>(functi
     e.setScene(
       p.bots.map((b) => {
         const at = layout.nodes.get(b.id) ?? { x: 0, y: 0, r: NODE_R };
-        return { id: b.id, name: b.name, x: at.x, y: at.y, r: b.primary ? MASTER_R : NODE_R, primary: b.primary, sprite: lookKey(b, b.primary ? SPRITE_MASTER : SPRITE), fill: colorOf(b.color).bg, badge: b.badge, state: b.state, speaking: b.speaking, match: b.match };
+        return { id: b.id, name: b.name, x: at.x, y: at.y, r: b.primary ? MASTER_R : NODE_R, primary: b.primary, sprite: lookKey(b, b.primary ? SPRITE_MASTER : SPRITE), fill: colorOf(b.color).bg, badge: b.badge, state: b.state, speaking: b.speaking, match: b.match,
+          action: b.primary ? "users" : b.badge, model: b.model ? { brand: b.model.brand, family: b.model.family } : null };
       }),
       p.edges.map((x) => ({ id: x.id, a: x.a, b: x.b, live: !!p.liveEdges?.has(x.id) })),
       layout.groups.map((g) => ({ ...g, label: groupLabel.get(g.id) ?? "" })),
-      layout.mesh,
+      layout.tree,
     );
   }, [p.bots, p.edges, p.liveEdges, p.groups, layout]);
 
@@ -137,7 +141,7 @@ export const ConstellationCanvas = forwardRef<ConstellationHandle, Props>(functi
   }, [spriteKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useImperativeHandle(ref, () => ({
-    pulse: (a, b) => engine.current?.pulse(a, b),
+    pulse: (a, b, kind) => engine.current?.pulse(a, b, kind),
     fit: () => engine.current?.fit(),
     zoomBy: (f) => engine.current?.zoomBy(f),
     screenOf: (id) => engine.current?.screenOf(id) ?? null,

@@ -23,10 +23,16 @@ export function constellationFixture(o: FixtureOptions & { empty: boolean; n: nu
       shape: b.shape, color: b.color, primary: b.primary, character: b.character, sectionId: sectionOf(b.group), shared: null,
       state: b.state, live, pause: null, mission: null, missions: b.state === "working" ? 1 : 0, awaiting: b.state === "waiting" ? 1 : 0,
       incidents: 0, incidentsWaiting: 0, lastResult: null, usage: { usd: 0, tokens: 0 }, computer: null,
-      can: { pause: true, stop: true, chat: true, computer: false, incidents: true }, lastActivityAt: NOW - i * MIN,
+      can: { pause: true, stop: true, chat: true, computer: false, incidents: true }, lastActivityAt: NOW - i * MIN, model: b.model,
     };
   });
   const links = o.empty ? [] : team.links.map((l, i) => ({ ...l, lastAt: NOW - (i % 5 === 0 ? 2 * MIN : (i + 1) * 40 * MIN) }));
+  // « live » (GalleryConstellation.tsx): at each reload a few hand-offs are newer, so their document travels.
+  if (new URLSearchParams(location.search).get("live") === "1") {
+    const step = Math.floor(Date.now() / 3000);
+    const handoffs = links.filter((l) => l.kind === "handoff");
+    handoffs.forEach((l, i) => { if (i % 4 === step % 4) l.lastAt = NOW + step; });
+  }
   return {
     generatedAt: NOW, windowMs: 24 * 60 * MIN, cards, links, pausedAll: false,
     sections: o.empty ? [] : team.groups.filter((g) => g.id !== "demo_lead").map((g) => ({ id: g.id, name: g.name, paused: false })),

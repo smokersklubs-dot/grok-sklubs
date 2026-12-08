@@ -1,12 +1,13 @@
 /**
  * The landing page's « Ton équipe, en direct »: the constellation, quiet and running by itself, with a made-up team of
  * about 60 bots (lib/constellationDemo.ts) — no real data, no network. Loaded on demand (LandingLive.tsx) only when the
- * section comes near the screen. Under reduced motion it stays still (no travelling dot, no pulse).
+ * section comes near the screen. Under reduced motion it stays still (no travelling packet, nothing moves).
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../i18n";
 import { badgeOf, edgesOf, type NodeState } from "../lib/constellation";
 import { demoTeam } from "../lib/constellationDemo";
+import { modelInfoOf } from "../lib/modelbrand";
 import { useReducedMotion } from "../lib/useReducedMotion";
 import { ConstellationCanvas, type ConstellationBot, type ConstellationHandle } from "./constellation/ConstellationCanvas";
 import "../styles/constellation.css";
@@ -23,7 +24,7 @@ export default function LandingConstellation({ size = DEMO_SIZE }: { size?: numb
   const edges = useMemo(() => edgesOf(team.links, new Set(team.bots.map((b) => b.id))), [team]);
   const bots: ConstellationBot[] = useMemo(() => team.bots.map((b) => ({
     id: b.id, name: b.name, group: b.group, primary: b.primary, shape: b.shape, color: b.color, character: b.character,
-    state: states[b.id]?.state ?? b.state, speaking: states[b.id]?.speaking ?? b.speaking, match: true, badge: badgeOf(b.label, b.primary),
+    state: states[b.id]?.state ?? b.state, speaking: states[b.id]?.speaking ?? b.speaking, match: true, badge: badgeOf(b.label, b.primary), model: modelInfoOf(b.model),
   })), [team, states]);
   const live = useMemo(() => new Set(edges.filter((_, i) => i % 4 === 0).map((e) => e.id)), [edges]);
 
@@ -32,8 +33,9 @@ export default function LandingConstellation({ size = DEMO_SIZE }: { size?: numb
     if (reduced || !edges.length) return;
     const send = window.setInterval(() => {
       const e = edges[Math.floor(Math.random() * edges.length)];
-      if (Math.random() < 0.5) map.current?.pulse(e.a, e.b); else map.current?.pulse(e.b, e.a);
-    }, 700);
+      const kind = Math.random() < 0.2 ? "handoff" : "message";
+      if (Math.random() < 0.5) map.current?.pulse(e.a, e.b, kind); else map.current?.pulse(e.b, e.a, kind);
+    }, 1100);
     const change = window.setInterval(() => {
       const b = team.bots[1 + Math.floor(Math.random() * (team.bots.length - 1))];
       if (!b) return;

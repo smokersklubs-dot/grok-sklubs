@@ -18,7 +18,7 @@ export function commandFixture(o: FixtureOptions & { empty: boolean }): CommandV
   const base = (p: Partial<CommandCard> & Pick<CommandCard, "botId" | "name">): CommandCard => ({
     label: "", shape: "pebble", color: "indigo", primary: false, character: look({}), sectionId: null, shared: null, state: "idle", live: idle, pause: null,
     mission: null, missions: 0, awaiting: 0, incidents: 0, incidentsWaiting: 0, lastResult: null, usage: { usd: 0, tokens: 0 },
-    computer: { power: "asleep", shared: false, name: "" }, can: { pause: true, stop: true, chat: true, computer: true, incidents: true }, lastActivityAt: NOW - HOUR, ...p,
+    computer: { power: "asleep", shared: false, name: "" }, can: { pause: true, stop: true, chat: true, computer: true, incidents: true }, lastActivityAt: NOW - HOUR, model: { ref: "claude-code:sonnet", provider: "claude-code", local: false }, ...p,
   });
   const cards: CommandCard[] = o.empty ? [] : [
     base({

@@ -1,9 +1,12 @@
 /**
  * « Constellation de l'équipe »: the whole team as a live map, reached from Commandement (tab « Constellation »). Every
- * bot is its own small character (cached images on one canvas), the master bot bigger in the centre, the others in loose
- * clusters by sidebar section; a badge for its role; its live state as a quiet mark (working: a mint pulse, waiting for
- * you: a blue ring and a dot, resting: dimmed, writing: « … »); dotted links between bots that really work together, and
- * a small dot travelling on a link when a message or a hand-off passes.
+ * bot is its own small character (cached images on one canvas), the master bot bigger in the centre, the others each on
+ * their own around it; a badge for its role and the mark of the model it thinks with; its live state as a quiet mark
+ * (working: it breathes, a mint arc runs round it and it shows now and then what it does; waiting for you: a soft blue
+ * ring that pulses and a dot; resting: dimmed; writing: « … »). One clean line per bot shows the team's structure (a tree
+ * around the master: « relié à »); real work shows ON it: the way between two bots that worked together lately is softly
+ * lit, and a glowing packet travels along it when a message passes (a small document for a hand-off). Hovering or
+ * focusing a bot lights the ways to its real partners and dims the rest.
  *
  * Real data only: the command view (GET /api/command: cards, sections, links — messages between bots, failures handed
  * over, shared group chats), the store's live states and unread counts (the sidebar's rule, lib/botactivity.ts), and the
@@ -25,6 +28,8 @@ import { BotAvatar } from "./Avatar";
 import { Icon } from "./Icon";
 import { Empty, IconButton, useTick } from "./ui";
 import { ConstellationCanvas, type ConstellationBot, type ConstellationHandle } from "./constellation/ConstellationCanvas";
+import { ModelMark, useModelWords } from "./constellation/ModelMark";
+import { modelInfoOf, type ModelInfo } from "../lib/modelbrand";
 import "../styles/constellation.css";
 
 const COMPOSING_MS = 6000;
@@ -49,7 +54,7 @@ function useComposing(): Record<string, number> {
   return useMemo(() => Object.fromEntries(Object.entries(marks).filter(([, at]) => now - at < COMPOSING_MS)), [marks, now]);
 }
 
-export interface ConstellationRow extends ListRow { card: CommandCard }
+export interface ConstellationRow extends ListRow { card: CommandCard; model: ModelInfo | null }
 
 export default function ConstellationView({ view, cards }: { view: CommandView; cards: CommandCard[] }) {
   const t = useT();
@@ -79,14 +84,14 @@ export default function ConstellationView({ view, cards }: { view: CommandView; 
     const state: NodeState = activityOf({ id: c.botId, unread: storeBots[c.botId]?.unread ?? 0 }, c.live);
     const speaking = c.botId in composing || (call?.botId === c.botId && call.status === "live" && call.speaking) || c.live.activity?.kind === "messaging";
     const task = c.live.awaiting?.reason || c.live.caption || (c.live.running ? activityPhrase(c.live, [], now) : "") || c.mission?.title || "";
-    return { id: c.botId, name: c.name, label: c.label, state, speaking, task, group: teamOf(c), primary: c.primary, card: c };
+    return { id: c.botId, name: c.name, label: c.label, state, speaking, task, group: teamOf(c), primary: c.primary, card: c, model: modelInfoOf(c.model) };
   }), [cards, storeBots, composing, call, now]);
   const byId = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
   const counts = useMemo(() => filterCounts(rows), [rows]);
 
   const bots: ConstellationBot[] = useMemo(() => rows.map((r) => ({
     id: r.id, name: r.name, group: r.group, primary: r.primary, shape: r.card.shape, color: r.card.color, character: r.card.character,
-    state: r.state, speaking: r.speaking, match: matchesFilter(r, filter, query), badge: badgeOf(r.label, r.primary), photoId: r.id,
+    state: r.state, speaking: r.speaking, match: matchesFilter(r, filter, query), badge: badgeOf(r.label, r.primary), photoId: r.id, model: r.model,
   })), [rows, filter, query]);
   const shownIds = useMemo(() => new Set(rows.map((r) => r.id)), [rows]);
   const edges = useMemo(() => edgesOf(view.links, shownIds), [view.links, shownIds]);
@@ -101,6 +106,7 @@ export default function ConstellationView({ view, cards }: { view: CommandView; 
     for (const r of ev.rows) {
       const b = r.body;
       if (b.kind !== "message" || b.streaming || b.origin?.kind !== "bot" || !seen(ev.botId, r.seq)) continue;
+      // The packet travels along the team's structure, from the sender to each bot that receives it.
       const hops = routeOf(edgesRef.current, b.origin.id, ev.botId, room);
       if (hops.length) for (const h of hops) map.current?.pulse(h.forward ? h.edge.a : h.edge.b, h.forward ? h.edge.b : h.edge.a);
       else if (!room) map.current?.pulse(b.origin.id, ev.botId);
@@ -108,7 +114,7 @@ export default function ConstellationView({ view, cards }: { view: CommandView; 
   }), []);
   const lastSeen = useRef(new Map<string, number>());
   useEffect(() => {
-    for (const l of freshOf(lastSeen.current, view.links)) map.current?.pulse(l.from, l.to);
+    for (const l of freshOf(lastSeen.current, view.links)) map.current?.pulse(l.from, l.to, l.kind === "handoff" ? "handoff" : "message");
     lastSeen.current = new Map(view.links.map((l) => [l.id, l.lastAt]));
   }, [view.links]);
 
@@ -139,6 +145,7 @@ export default function ConstellationView({ view, cards }: { view: CommandView; 
   const tipRow = tipId ? byId.get(tipId) : undefined;
   const at = tipId ? map.current?.screenOf(tipId) : null;
   const stateWord = (s: NodeState) => t(`cst.state.${s}` as Key);
+  const modelWords = useModelWords();
   const focusedRow = focus ? byId.get(focus) : undefined;
   const shown = bots.filter((b) => b.match).length;
 
@@ -186,7 +193,7 @@ export default function ConstellationView({ view, cards }: { view: CommandView; 
             onBlur={() => setHover(null)}
           />
           <p id="cst-help" className="sr-only">{t("cst.help")}</p>
-          <p className="sr-only" role="status" aria-live="polite">{focusedRow ? t("cst.announce", { name: focusedRow.name, state: stateWord(focusedRow.state), task: focusedRow.task || t("cst.noTask") }) : ""}</p>
+          <p className="sr-only" role="status" aria-live="polite">{focusedRow ? `${t("cst.announce", { name: focusedRow.name, state: stateWord(focusedRow.state), task: focusedRow.task || t("cst.noTask") })}${focusedRow.model ? ` ${t("cst.model.aria", { model: modelWords(focusedRow.model) })}.` : ""}` : ""}</p>
           {shown === 0 && <p className="cst-nomatch">{t("cst.noMatch")}</p>}
           <div className="cst-zoom" role="group" aria-label={t("cst.zoom")}>
             <IconButton icon="zoomIn" label={t("cst.zoomIn")} onClick={() => map.current?.zoomBy(1.3)} />
@@ -205,6 +212,7 @@ export default function ConstellationView({ view, cards }: { view: CommandView; 
               </div>
               <p className={`cst-state is-${tipRow.state}`}><span className="cst-state-dot" aria-hidden="true" />{stateWord(tipRow.state)}{tipRow.speaking && <span className="cst-typing"> · {t("cst.writing")}</span>}</p>
               <p className="cst-tip-task">{tipRow.task || t("cst.noTask")}</p>
+              {tipRow.model && <p className="cst-tip-model"><ModelMark model={tipRow.model} size={18} /><span aria-hidden="true">{modelWords(tipRow.model)}</span></p>}
               {pinned && focus === tipRow.id && <button type="button" className="btn btn-small btn-primary cst-tip-open" onClick={() => open(tipRow.id)}><Icon name="chat" size={14} />{t("cst.open")}</button>}
             </div>
           )}
@@ -238,6 +246,9 @@ function Legend() {
           <li><span className="cst-mark is-typing" aria-hidden="true">…</span>{t("cst.legend.writing")}</li>
           <li><span className="cst-mark is-link" aria-hidden="true" />{t("cst.legend.link")}</li>
           <li><span className="cst-mark is-dot" aria-hidden="true" />{t("cst.legend.dot")}</li>
+          <li><span className="cst-mark is-doc" aria-hidden="true" />{t("cst.legend.handoff")}</li>
+          <li><span className="cst-mark is-action" aria-hidden="true"><Icon name="search" size={10} /></span>{t("cst.legend.action")}</li>
+          <li><span className="cst-mark is-model" aria-hidden="true"><Icon name="sparkle" size={9} /></span>{t("cst.legend.model")}</li>
         </ul>
       )}
     </div>
@@ -250,6 +261,7 @@ export function ConstellationList({ rows, groupOrder, filter, query, groupName, 
   groupName: (id: string) => string; stateWord: (s: NodeState) => string; onOpen: (id: string) => void;
 }) {
   const t = useT();
+  const modelWords = useModelWords();
   const list = listRows(rows, groupOrder, filter, query);
   if (!list.length) return <p className="cst-nomatch is-list">{t("cst.noMatch")}</p>;
   return (
@@ -264,6 +276,7 @@ export function ConstellationList({ rows, groupOrder, filter, query, groupName, 
                   <BotAvatar bot={{ id: r.id, shape: r.card.shape, color: r.card.color, name: r.name, primary: r.primary, character: r.card.character }} size={34} badge={r.primary} />
                   <span className="cst-row-main">
                     <span className="cst-row-name">{r.name}{r.label && <span className="cst-row-role"> · {r.label}</span>}</span>
+                    {r.model && <span className="cst-row-model"><ModelMark model={r.model} size={16} /><span aria-hidden="true">{modelWords(r.model)}</span></span>}
                     <span className="cst-row-task">{r.task || t("cst.noTask")}</span>
                   </span>
                   <span className={`cst-state is-${r.state}`}><span className="cst-state-dot" aria-hidden="true" />{stateWord(r.state)}{r.speaking && <span className="cst-typing"> · {t("cst.writing")}</span>}</span>

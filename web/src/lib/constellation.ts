@@ -15,7 +15,8 @@ export const CONSTELLATION_FILTERS: ConstellationFilter[] = ["all", "waiting", "
 export interface LayoutInput { id: string; group: string; primary: boolean }
 export interface Placed { x: number; y: number; r: number }
 export interface GroupPlace { id: string; x: number; y: number; r: number }
-export interface Layout { nodes: Map<string, Placed>; groups: GroupPlace[]; mesh: [string, string][] }
+/** `tree`: the team's structure, one `[parent, child]` line per bot but the master (see treeOf). */
+export interface Layout { nodes: Map<string, Placed>; groups: GroupPlace[]; tree: [string, string][] }
 
 /** Radius of a bot and of the master bot (chief of staff), in world units. */
 export const NODE_R = 17;
@@ -51,8 +52,8 @@ const GOLDEN = Math.PI * (3 - Math.sqrt(5));
  * from the others, spread over a wide oval around it (a sunflower spiral, nudged a little per bot so it does not look
  * like a grid, then a short pass that keeps everyone at a distance). No clusters: a team is a web, not a heap; a
  * section's bots just face the same direction, so the lines between teammates stay short.
- * `mesh` links every bot to the master or to a nearer teammate (a tree, plus a second link for some bots), so the whole
- * team reads as one connected network. Depends only on the bots' ids and sections — never on live state or links — so
+ * `tree` ties every bot to exactly one bot nearer the centre (treeOf), so the whole team reads as one built structure
+ * around the master, with no line crossing another. Depends only on the bots' ids and sections — never on live state or links — so
  * nothing moves when someone starts working, and a reload lands in the same place. `groups` stays empty (kept for the
  * list view's API).
  */
@@ -99,22 +100,88 @@ export function layoutConstellation(input: LayoutInput[], groupOrder: string[] =
     if (!moved) break;
   }
   const round = (v: number) => Math.round(v * 10) / 10;
-  const nodes = new Map<string, Placed>(pts.map((p) => [p.id, { x: round(p.x), y: round(p.y), r: p.r }]));
-  // The web: from the centre outwards, each bot holds on to the nearest bot already placed nearer the centre (the
-  // master for the first ring); one in three also holds on to the second nearest, so it reads as a network.
+  for (const p of pts) { p.x = round(p.x); p.y = round(p.y); }
+  const nodes = new Map<string, Placed>(pts.map((p) => [p.id, { x: p.x, y: p.y, r: p.r }]));
+  return { nodes, groups: [], tree: treeOf(pts, master?.id ?? null) };
+}
+
+/** Within this distance of the master, a bot holds on to the master itself (the first ring). */
+const FIRST_RING = SPREAD * 2.2;
+/** How many of the nearest bots already placed are weighed as a parent. */
+const CANDIDATES = 14;
+
+/**
+ * The team's structure, drawn as one clean line per bot: a tree rooted at the master. From the centre outwards, each bot
+ * holds on to exactly one bot already placed nearer the centre — the master for the first ring, else the nearest one in
+ * its own direction (a bot behind it on the way to the centre), never across a line already drawn nor through another
+ * bot when there is a choice. `[parent, child]` pairs, sorted by child.
+ */
+function treeOf(pts: { id: string; x: number; y: number; r: number }[], masterId: string | null): [string, string][] {
+  if (pts.length < 2) return [];
   const byDist = [...pts].sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y) || (a.id < b.id ? -1 : 1));
-  const mesh: [string, string][] = [];
-  const seen = new Set<string>();
-  const add = (a: string, b: string) => { const key = a < b ? `${a}|${b}` : `${b}|${a}`; if (!seen.has(key)) { seen.add(key); mesh.push(a < b ? [a, b] : [b, a]); } };
-  byDist.forEach((p, i) => {
-    if (i === 0) return;
-    const near = byDist.slice(0, i).map((q) => ({ q, d: Math.hypot(q.x - p.x, q.y - p.y) })).sort((u, v) => u.d - v.d || (u.q.id < v.q.id ? -1 : 1));
-    const firstRing = master && Math.hypot(p.x, p.y) < SPREAD * 2.2;
-    add(firstRing ? master!.id : near[0].q.id, p.id);
-    if (near.length > 1 && hash(p.id + "|web") % 3 === 0) add((firstRing ? near[0] : near[1]).q.id, p.id);
-  });
-  mesh.sort((x, y) => (x[0] + x[1] < y[0] + y[1] ? -1 : 1));
-  return { nodes, groups: [], mesh };
+  const root = masterId ? byDist.find((p) => p.id === masterId)! : byDist[0];
+  const placed = [root];
+  const segs: [typeof root, typeof root][] = [];
+  for (const p of byDist) {
+    if (p === root) continue;
+    const dp = Math.hypot(p.x, p.y) || 1;
+    let best = root, score = Number.POSITIVE_INFINITY;
+    const near = masterId && dp < FIRST_RING ? [root] : [...placed].sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y) || (a.id < b.id ? -1 : 1)).slice(0, CANDIDATES);
+    for (const q of near) {
+      const dx = p.x - q.x, dy = p.y - q.y;
+      const d = Math.hypot(dx, dy) || 1;
+      // 1 when q lies straight towards the centre from p, 0 sideways, −1 behind.
+      const inward = (dx * p.x + dy * p.y) / (d * dp);
+      let s = d * (1 + 1.6 * (1 - inward));
+      const crossing = segs.filter(([u, v]) => u !== q && v !== q && crosses(q, p, u, v)).length;
+      if (crossing) s *= 1 + 4 * crossing;
+      if (pts.some((o) => o !== p && o !== q && segmentDistance(o, q, p) < o.r + 10)) s *= 2.2;
+      if (s < score - 1e-9 || (Math.abs(s - score) <= 1e-9 && q.id < best.id)) { score = s; best = q; }
+    }
+    segs.push([best, p]);
+    placed.push(p);
+  }
+  return segs.map(([a, b]) => [a.id, b.id] as [string, string]).sort((x, y) => (x[1] < y[1] ? -1 : 1));
+}
+
+type XY = { x: number; y: number };
+/** Two segments cross (touching at a shared end does not count). */
+export function crosses(a: XY, b: XY, c: XY, d: XY): boolean {
+  const o = (p: XY, q: XY, r: XY) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+  const d1 = o(c, d, a), d2 = o(c, d, b), d3 = o(a, b, c), d4 = o(a, b, d);
+  return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+}
+function segmentDistance(p: XY, a: XY, b: XY): number {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+/** How many pairs of tree lines cross (the tests keep it at zero or close). */
+export function treeCrossings(tree: [string, string][], nodes: Map<string, XY>): number {
+  let n = 0;
+  for (let i = 0; i < tree.length; i++) for (let j = i + 1; j < tree.length; j++) {
+    const [a, b] = tree[i], [c, d] = tree[j];
+    if (a === c || a === d || b === c || b === d) continue;
+    if (crosses(nodes.get(a)!, nodes.get(b)!, nodes.get(c)!, nodes.get(d)!)) n++;
+  }
+  return n;
+}
+
+/**
+ * The way from bot `a` to bot `b` along the tree (both ends included): up from `a` to the bot they both hang from, then
+ * down to `b`. Empty when one of them is not on the tree.
+ */
+export function treePath(tree: [string, string][], a: string, b: string): string[] {
+  const up = new Map<string, string>(tree.map(([p, c]) => [c, p]));
+  const known = (id: string) => up.has(id) || tree.some(([p]) => p === id);
+  if (!known(a) || !known(b)) return a === b && known(a) ? [a] : [];
+  const chain = (id: string) => { const out = [id]; let cur = id; const seen = new Set([id]); while (up.has(cur)) { cur = up.get(cur)!; if (seen.has(cur)) break; seen.add(cur); out.push(cur); } return out; };
+  const ua = chain(a), ub = chain(b);
+  const inB = new Map(ub.map((id, i) => [id, i]));
+  const i = ua.findIndex((id) => inB.has(id));
+  if (i < 0) return [];
+  return [...ua.slice(0, i + 1), ...ub.slice(0, inB.get(ua[i])!).reverse()];
 }
 
 /** One line between two bots, whatever passed over it (messages, a hand-off, a shared group chat). */
