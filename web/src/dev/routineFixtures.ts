@@ -24,6 +24,7 @@ export function routineRunsFixture(o: FixtureOptions, empty: boolean) {
   const at = (d: number) => Date.now() - d * 24 * H;
   return { runs: [
     { id: "run_4", routineId: "rtn_gallery_nod", at: Date.now() - 120_000, status: "running", note: "", costUsd: 0.004 },
+    { id: "run_3s", routineId: "rtn_gallery_nod", at: at(0.5), status: "skipped", note: fr ? "Sautée : rien à faire — le script a répondu « sklubot: rien »" : "Skipped: nothing to do — the script answered “sklubot: rien”", costUsd: 0 },
     { id: "run_3", routineId: "rtn_gallery_nod", at: at(1), status: "done", note: fr ? "Résumé envoyé à camille@exemple.fr" : "Summary sent to camille@exemple.fr", costUsd: 0.031, durationMs: 2 * 60_000 + 14_000 },
     { id: "run_2", routineId: "rtn_gallery_nod", at: at(2), status: "quiet", note: o.long ? (fr ? "Rien de nouveau dans les sources suivies depuis la dernière fois, aucune nouvelle ne méritait un résumé ce matin" : "Nothing new in the followed sources since last time, no news deserved a summary this morning") : "", costUsd: 0.008, durationMs: 41_000 },
     { id: "run_1", routineId: "rtn_gallery_nod", at: at(3), status: "error", note: fr ? "Le site des nouvelles ne répondait pas." : "The news site did not answer.", costUsd: 0, durationMs: 9_000 },
@@ -48,4 +49,11 @@ export function researchFixture(o: FixtureOptions, empty: boolean) {
     sections: [{ question: fr ? "Quel prix aujourd'hui ?" : "What price today?", read: 4, at: Date.now() - 3600_000, notes: [], sources: [],
       findings: [{ url: "https://example.org/prix", title: fr ? "Observatoire des prix" : "Price observatory", claim: fr ? "Le prix moyen a baissé de 8 % sur un an." : "The average price fell 8% over a year.", quote: fr ? "« une baisse de 8 % »" : "“an 8% fall”", published: "2026-10-02" }] }],
   }] };
+}
+
+/** Routines économes (RoutinePrecheck.tsx): a script check that already skipped some runs. */
+export function routinePrecheckFixture(o: FixtureOptions, empty: boolean) {
+  const fr = o.lang === "fr";
+  if (empty) return { kind: "none", script: "", timeoutSec: 30, skipped: 0, savedTokens: 0, lastAt: null, lastResult: "", scriptAvailable: false };
+  return { kind: "script", script: 'if [ -z "$(ls -A ~/files/entrants 2>/dev/null)" ]; then\n  echo "sklubot: rien"\nelse\n  ls ~/files/entrants\nfi', timeoutSec: 30, skipped: 12, savedTokens: 48_200, lastAt: Date.now() - 12 * H, lastResult: fr ? "le script a répondu « sklubot: rien »" : "the script answered “sklubot: rien”", scriptAvailable: true };
 }

@@ -1,10 +1,18 @@
-import { BLOBS, blinkPlan, familyOf, intensityOf, motionFor, stateOf } from "../src/components/character/model";
+import { BLOBS, blinkPlan, companionUri, familyOf, intensityOf, motionFor, stateOf } from "../src/components/character/model";
 
 describe("the same bot on a phone", () => {
   it("keeps an explicitly selected family and defaults older bots to mascot", () => {
     expect(familyOf({ type: "dots" })).toBe("dots");
     expect(familyOf({ type: "muse" })).toBe("muse");
     expect(familyOf({})).toBe("mascot");
+    expect(familyOf({ type: "companion", companion: "lune-rose" })).toBe("companion");
+  });
+
+  it("loads a companion's picture from the bot's own server, sized for the face", () => {
+    expect(companionUri("https://bots.example.test/", "lune-rose", 30, 3)).toBe("https://bots.example.test/companions/96/lune-rose.webp");
+    expect(companionUri("https://bots.example.test", "etoile-jaune", 88, 2)).toBe("https://bots.example.test/companions/256/etoile-jaune.webp");
+    expect(companionUri("https://bots.example.test", "../../secret", 30)).toBe("https://bots.example.test/companions/96/boule-violet.webp");
+    expect(companionUri(null, "lune-rose", 30)).toBeNull();
   });
 
   it("shows an intervention before speech, speech before work, and real thinking activity", () => {

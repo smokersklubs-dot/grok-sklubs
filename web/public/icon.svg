@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <rect x="24" y="24" width="464" height="464" rx="132" fill="#e2552d"/>
+  <defs><linearGradient id="sk-g" x1="0.08" y1="0" x2="0.92" y2="1"><stop offset="0" stop-color="#1d5bff"/><stop offset="1" stop-color="#3ee6a0"/></linearGradient></defs>
+  <rect x="24" y="24" width="464" height="464" rx="132" fill="url(#sk-g)"/>
   <path fill="none" stroke="#fff" stroke-width="46" stroke-linecap="round" stroke-linejoin="round" d="M330 186c-14-30-40-46-76-46-46 0-78 24-78 58 0 36 30 48 80 58 52 10 84 24 84 62 0 36-34 62-84 62-40 0-70-18-84-50"/>
 </svg>

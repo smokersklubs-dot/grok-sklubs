@@ -15,7 +15,7 @@ author: Sklubot
 ## Bot: Basile
 
 - role: Prépare les réponses aux clients, suit les réclamations et tient la foire aux questions à jour.
-- look: shape=cloud color=moss type=mascot eyes=round accessory=headset idle=float
+- look: shape=cloud color=moss type=companion companion=nuage-menthe eyes=round accessory=headset idle=float
 - apps: Gmail, Zendesk, Google Business Profile
 
 ### Personnalité

@@ -44,6 +44,14 @@ export function turnNoticeRows(o: FixtureOptions, row: (body: Row["body"], at: n
 /** GET /inbox in the gallery (InboxView.tsx): the waiting cards above, spread over three bots. */
 export function inboxFixture(o: FixtureOptions & { empty?: boolean }) {
   const names = ["Juno", o.long ? "Assistante commerciale de la boutique en ligne" : "Max", "Nora"];
-  const items = o.empty ? [] : turnCardFixtures(o).filter((c) => c.status === "pending").map((c, i) => ({ botId: `b${i % 3}`, botName: names[i % 3], seq: i + 1, thread: 0, createdAt: Date.now() - i * 7 * MIN, card: c.card, kind: c.type === "approval" ? "approval" : c.type === "question" ? "question" : "other" }));
+  const L = (fr: string, en: string) => (o.lang === "fr" ? fr : en);
+  // « À valider »: a plain approval (Entrée allows it), a background task that waits on one, a simple question (1…9).
+  const extra: CardFixture[] = [
+    { type: "approval", status: "pending", card: { type: "approval", approvalId: "ap_plain", status: "pending", title: L("Créer la page « Compte rendu du 7 décembre » dans Notion ?", "Create the page “Notes of 7 December” in Notion?"), detail: "", tool: "notion_create_page", source: "Notion" } },
+    { type: "task", status: "pending", card: { type: "task", taskId: "t_inv", helperId: "h_inv", title: L("Ranger les archives", "Tidy the archives"), state: "waiting", steps: 4, approval: { approvalId: "ap_task", title: L("Déplacer 12 fichiers dans « Archives 2026 » ?", "Move 12 files to “Archives 2026”?"), detail: "" } } },
+    { type: "question", status: "pending", card: { type: "question", status: "pending", question: L("Je publie le récap à quelle heure ?", "When do I post the recap?"), options: ["9 h", "12 h", "18 h"] } },
+  ] as CardFixture[];
+  const kind = (c: CardFixture) => (c.type === "approval" || (c.card.type === "task" && c.card.approval) ? "approval" : c.type === "question" ? "question" : "other");
+  const items = o.empty ? [] : [...extra, ...turnCardFixtures(o).filter((c) => c.status === "pending")].map((c, i) => ({ botId: `b${i % 3}`, botName: names[i % 3], seq: i + 1, thread: 0, createdAt: Date.now() - i * 7 * MIN, card: c.card, kind: kind(c) }));
   return { items, counts: { all: items.length } };
 }

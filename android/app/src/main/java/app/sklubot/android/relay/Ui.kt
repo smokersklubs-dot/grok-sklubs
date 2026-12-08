@@ -13,11 +13,11 @@ import android.widget.TextView
 
 /** Small helpers for the relay's screens, in the app's colours (res/values/styles.xml). */
 internal object Ui {
-    const val INK = 0xFF1D1E22.toInt()
+    const val INK = 0xFF0A0B0D.toInt()
     const val MUTED = 0xFF55575E.toInt()
-    const val SURFACE = 0xFFF3F2EE.toInt()
+    const val SURFACE = 0xFFF5F6F7.toInt()
     const val CARD = 0xFFFFFFFF.toInt()
-    const val BRAND = 0xFFE0502F.toInt()
+    const val BRAND = 0xFF1D5BFF.toInt()
     const val DANGER = 0xFFC62828.toInt()
     const val OK = 0xFF2E7D32.toInt()
 

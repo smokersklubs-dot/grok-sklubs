@@ -15,7 +15,7 @@ import { GoalCardView } from "./GoalsAndJobs";
 import { FailureCardView } from "./Incidents"; import { ElicitCardView } from "./ElicitCard";
 import { PollCardView } from "./ChatPlus"; import { PageLossCardView } from "./PageKeep"; import { StepGuideCardView } from "./StepGuide"; import { BoardPlanCardView } from "./BoardPlan"; import { RecruitCardView } from "./RecruitCard"; import { ViewCardView } from "./ViewCard"; import { TrajectoryCardView } from "./TrajectoryCard"; import { CodeBoxCard } from "./CodeBox";
 import { sendKeysFor } from "../../../mobile/shared/sendKey";
-import { CardCountdown, detailWithout, DraftEditor, isRichQuestion, RichQuestion } from "./TurnCards";
+import { CardCountdown, detailWithout, DraftEditor, isRichQuestion, RichQuestion } from "./TurnCards"; import { CardKeyHint, useCardKeys } from "./CardKeys";
 
 type ApprovalCard = Extract<Card, { type: "approval" }>;
 type QuestionCard = Extract<Card, { type: "question" }>;
@@ -70,8 +70,10 @@ function Approval({ card, botId }: { card: ApprovalCard; botId: string }) {
   const scoped = !!card.conversation && !card.once && !access;
   // « Pour tous mes bots » (server computershare.ts): on the card that asks to take control of a computer, owner only.
   const allBots = card.tool.startsWith("mycomputer: control: ") && !card.once && !access;
+  // « À valider »: Entrée allows once, Échap refuses, when the card has the focus (lib/cardKeys.ts: never what cannot be undone).
+  const keysOff = busy !== null || !canDecide || card.status !== "pending";
   return (
-    <div className="card">
+    <div className="card" {...useCardKeys(card, { accept: () => void decide("allow"), refuse: () => void decide("deny") }, { needsCode: floorCode, disabled: keysOff, label: card.title })}>
       <div className="card-head">
         {relay ? (
           <span className="logo-tile is-relay" aria-hidden="true">
@@ -143,6 +145,7 @@ function Approval({ card, botId }: { card: ApprovalCard; botId: string }) {
               </button>
             </div>
           )}
+          <CardKeyHint card={card} needsCode={floorCode} disabled={keysOff} />
           {error && <p className="card-error" role="alert">{error}</p>}
         </>
       ) : (
@@ -183,8 +186,9 @@ function Question({ card, botId, seq }: { card: QuestionCard; botId: string; seq
     }
   };
   const hint = t(pending ? "question.hint" : card.status === "answered" ? "question.answered" : "question.skipped");
+  const keys = useCardKeys(card, { option: (i) => void run("answer", { answer: card.options[i] }), refuse: () => void run("dismiss") }, { disabled: busy, label: card.question }); // 1…9, Échap
   return (
-    <div className="card">
+    <div className="card" {...keys}>
       <p className="card-title">{card.question}</p>
       <p className="card-sub">{hint}</p>
       {card.options.length > 0 && (
@@ -206,6 +210,7 @@ function Question({ card, botId, seq }: { card: QuestionCard; botId: string; seq
           {t("question.skip")}
         </button>
       )}
+      {pending && <CardKeyHint card={card} disabled={busy} />}
       {error && <p className="card-error" role="alert">{error}</p>}
     </div>
   );

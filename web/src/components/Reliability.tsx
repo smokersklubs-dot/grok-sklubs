@@ -121,6 +121,7 @@ export function ModelsSection() {
           <p className="muted small">{t("models.fallbacksHint")}</p>
           <FallbackEditor label={t("models.fallbacks")} value={state.fallbackModels} models={models} onChange={(fallbackModels) => void save({ fallbackModels })} />
           {state.fallbackModels.length === 0 && state.envFallbacks.length > 0 && <p className="muted small">{t("models.envFallbacks", { list: state.envFallbacks.join(", ") })}</p>}
+          {state.fallbackModels.length === 0 && state.envFallbacks.length === 0 && state.freeRelay !== false && !!state.freeDefaults?.length && <p className="muted small">{t("models.freeDefaults", { list: state.freeDefaults.map((ref) => models.find((m) => m.ref === ref)?.model ?? ref).join(", ") })}</p>}
 
           <h3 className="pane-heading">{t("models.tries")}</h3>
           <div className="field-row">

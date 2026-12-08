@@ -33,7 +33,7 @@ import { SkillImportForm, SkillRowCheck, useBotScans } from "./SkillScan"; impor
 import { ConfirmButton, CopyButton, copyText, Empty, ErrorNote, IconButton, Loading, Modal, Toggle, useTick } from "./ui";
 import { BotRulesAndNudges } from "./RulesAndNudges";
 import { NoLearnRow, PromptInspector, SummaryView, ToProfileButton } from "./MemoryInsight"; // L80, L88, L137, L138
-import { runNote } from "./Pause";
+import { runNote } from "./Pause"; import { RoutineSavings } from "./RoutinePrecheck";
 import { BotVoicePicker } from "./VoicePicker";
 import { HookSecurity } from "./HookSecurity";
 import { RoutineMore, WorkModels } from "./RoutineEditor"; import { NewWork } from "./NewWork"; import { RoutineCalendarFeed } from "./RoutineParams";
@@ -754,6 +754,7 @@ export function RoutineHistory({ r }: { r: Routine }) {
           ))}
         </ul>
       )}
+      <RoutineSavings r={r} />
     </div>
   );
 }

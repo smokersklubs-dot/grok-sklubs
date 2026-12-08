@@ -31,6 +31,13 @@ export interface CommandComputer { power: "on" | "asleep" | "absent"; shared: bo
 /** Today's consumption (the user's day): dollars as billed or estimated, and tokens. */
 export interface CommandUsage { usd: number; tokens: number }
 
+/**
+ * The model a bot thinks with, for the constellation's small provider mark: the effective "provider:model" ref (its own,
+ * else the server default), the provider's name as the account set it up (an API provider's own name, else the built-in
+ * id: "anthropic", "xai", "claude-code"…), and whether it runs on the owner's own machine (Ollama, LM Studio, localhost).
+ */
+export interface CommandModel { ref: string; provider: string; local: boolean }
+
 /** One bot's card. Fields only its owner may read are null for a bot shared with the caller through a workspace. */
 export interface CommandCard {
   botId: string;
@@ -61,6 +68,8 @@ export interface CommandCard {
   /** What the caller may do from the card (the routes check again). */
   can: { pause: boolean; stop: boolean; chat: boolean; computer: boolean; incidents: boolean };
   lastActivityAt: number;
+  /** The model it thinks with (owner only; null for a bot shared with the caller). */
+  model: CommandModel | null;
 }
 
 /** One line of what passed between two bots. `botId`/`seq`/`thread`: where it is in the conversation that received it. */

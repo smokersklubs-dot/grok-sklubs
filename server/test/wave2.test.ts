@@ -247,7 +247,9 @@ test("the backup model takes over when the bot's own model is down", async () =>
   await call("PATCH", `/bots/${bot.id}`, { model: "flaky:down" });
   await say(bot, "are you there?");
   await replied(bot, "Echo: are you there?");
-  assert.ok((await rowsOf(bot.id)).some((r) => r.body.kind === "notice" && r.body.text.includes("backup model")));
+  // « Modèle de secours automatique » (agent/primaryrest.ts, local/equipe-pro): the switch is told in one calm line
+  // naming the backup and the automatic return (it used to say « backup model »; wave4.test.ts was updated the same way).
+  assert.ok((await rowsOf(bot.id)).some((r) => r.body.kind === "notice" && /(is carrying on with|continue sur) .+(Automatic return as soon as possible|Retour automatique dès que possible)\./.test(r.body.text)));
   await call("PATCH", `/bots/${bot.id}`, { model: "" });
 });
 

@@ -61,8 +61,8 @@ export function BrandMark({ size }: { size: number }) {
     <svg width={size} height={size} viewBox="0 0 512 512" aria-hidden="true" className="ln-mark">
       <defs>
         <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#f0693f" />
-          <stop offset="1" stopColor="#cf4520" />
+          <stop offset="0" stopColor="#1d5bff" />
+          <stop offset="1" stopColor="#3ee6a0" />
         </linearGradient>
       </defs>
       <rect x="24" y="24" width="464" height="464" rx="132" fill={`url(#${gid})`} />

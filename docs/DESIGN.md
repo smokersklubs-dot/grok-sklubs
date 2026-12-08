@@ -15,30 +15,88 @@
 
 N'écris jamais une couleur en dur dans un composant : prends un jeton. Un nouveau jeton se déclare dans les deux thèmes.
 
-**Fonds** — `--bg` (la page), `--surface` (cartes, panneaux, fenêtres), `--surface-2` (lignes surélevées, puces, survol doux), `--surface-3` (onglets, tuiles de logo), `--hover`, `--active` (calques transparents de survol et d'appui), `--scrim` (voile derrière une fenêtre).
+### La DA des compagnons (décembre 2026)
+
+*Demande du propriétaire : « Fais une DA qui va avec mes bots, la couleur de mes bots. » La structure, les composants et les personnages ne changent pas ; seules les couleurs changent, et elles viennent toutes des bots.*
+
+**Pourquoi.** Les bots de Sklubot sont des compagnons en peluche, aux couleurs douces. L'interface est leur maison : elle reprend leurs couleurs, pour que l'outil et les personnages aient l'air d'aller ensemble. Le résultat doit être doux, moelleux et haut de gamme : des fonds chauds plutôt que du blanc clinique, des ombres tièdes, de grands rayons (déjà là), et jamais une grande surface en couleur pleine saturée.
+
+**Les couleurs des bots** (jetons `--bot-*`, identiques dans les deux thèmes ; ton moyen du pelage, relevé dans `web/public/companions/256` et les planches « vives » et « contrastes ») — la source unique de la palette :
+
+| Famille | Jeton | Hex |
+|---|---|---|
+| Violet | `--bot-violet` | #b46ddb |
+| Lilas | `--bot-lilas` | #cb9be4 |
+| Rose | `--bot-rose` | #f1829f |
+| Corail | `--bot-corail` | #f06f72 |
+| Pêche | `--bot-peche` | #f59d83 |
+| Orange | `--bot-orange` | #f17322 |
+| Jaune | `--bot-jaune` | #f6cd58 |
+| Jaune soleil | `--bot-jaune-soleil` | #f7c12c |
+| Menthe | `--bot-menthe` | #85d6a5 |
+| Émeraude | `--bot-emeraude` | #0f8b4f |
+| Turquoise | `--bot-turquoise` | #1cafa8 |
+| Bleu ciel | `--bot-bleu-ciel` | #8ab9ea |
+| Bleu nuit | `--bot-bleu-nuit` | #1b2f5c |
+| Rouge cerise | `--bot-rouge-cerise` | #bc263b |
+| Blanc perle (neutre) | `--bot-blanc-perle` | #f2eeea |
+| Charbon (neutre) | `--bot-charbon` | #313133 |
+
+**Comment les rôles en découlent.**
+
+- **Neutres** : le thème clair est **blanc perle** (fond #f7f4f0, cartes #fffdfb, texte charbon #1e1c22) ; le thème sombre est **charbon** (fond #121115, cartes #1a191d, texte blanc perle #f5f1ec). Les gris sont tous légèrement chauds (une pointe de violet), jamais bleutés.
+- **Encre et action** : **bleu nuit**. `--ink` (bouton principal, pilule de la navigation, mes messages, toast) = bleu nuit #1b2f5c, texte blanc, en clair ; **blanc perle** #f2eeea avec un texte **charbon** #1e1c22 en sombre (le « Bouton principal » des planches DA). `--accent` (bouton d'accent, envoyer, interrupteur, liens) = **bleu nuit** #1b2f5c en clair (comme « Commencer » sur la planche 1), éclairci #2a4785 au survol (`--accent-hover`) ; **bleu ciel** #8ab9ea en sombre. `--ink-accent` : l'icône de la ligne active, bleu ciel sur la pilule bleu nuit (clair), bleu nuit sur la pilule blanc perle (sombre). `--brand` reste #2f4f94 (surtitres, marqueurs : un bleu qui se distingue du texte charbon) et `--focus` #34569f (l'anneau se voit autour d'un bouton bleu nuit).
+- **États** : `--ok` émeraude (menthe en sombre) ; `--warn` jaune soleil (un ocre #7a5600 pour le texte en clair) ; `--danger` rouge cerise (rose cerise #f48b9b en sombre) ; `--info` turquoise ; `--signature` (non lu, nouveau) émeraude / menthe ; `--sun` jaune soleil pour la pépite ; `--highlight` **violet** pour ce qu'on met en avant (jamais un état).
+- **Graphiques** : `--viz-1` … `--viz-8`, les compagnons dans l'ordre (bleu nuit, turquoise, violet, orange, émeraude, rose, jaune soleil, bleu ciel ; teintes plus claires en sombre). `ChatChart.css` les lit.
+- **Halo et ombres** : `--halo` (lilas) et `--halo-2` (bleu ciel) pour la lumière d'ambiance ; ombres `--shadow-*` et `--e-*` en charbon tiède (rgba(43, 33, 48, …)), jamais en noir pur.
+- **La discussion d'un bot compagnon prend l'accent de son compagnon** (`companionAccent()`, `web/src/lib/colors.ts`, classe `.bot-accent`) : sa couleur (`COMPANION_TINT` = les `--bot-*`), rendue lisible (4,5:1) sur les fonds des deux thèmes ; un test vérifie que ces fonds sont ceux de `tokens.css`.
+- Mobile : `mobile/src/theme/index.ts` reprend les mêmes valeurs ; le serveur (`server/src/botthemes.ts`, thèmes proposés par les bots) aussi, et un test garde les deux listes identiques.
+
+**À faire / à ne pas faire.**
+
+- ✔ Prendre un jeton (`var(--accent)`, `var(--ok-soft)`, `var(--viz-3)`…). Une couleur écrite en dur doit être une teinte ou une nuance d'une couleur de bot, ou un neutre.
+- ✔ Couleurs de bot en **pastille, puce, filet, fond doux, graphique** ; la couleur pleine sur une petite surface seulement (badge, bouton).
+- ✔ Une couleur forte par zone ; le texte d'état sur son fond doux ou sur `--surface`.
+- ✘ Pas de bleu électrique, de néon, ni de teinte qu'aucun compagnon ne porte (vert citron, cyan, azur, indigo, magenta).
+- ✘ Pas de grande surface saturée (un fond de page violet, une carte orange pleine) ; pas de noir pur ni de blanc pur pour les grandes surfaces.
+- ✘ Ne pas abaisser un seuil de contraste pour garder une couleur : on fonce (clair) ou on éclaircit (sombre) la couleur.
+
+**Le contrôle.** `npm run check:palette -w web` (`web/scripts/check-palette.mjs`) lit les `--bot-*` de `tokens.css`, puis chaque couleur écrite dans une feuille de style de `web/src` : il échoue sur une couleur hors palette (teinte à plus de 14° de toute couleur de bot, ou plus vive que sa famille ne le permet ; les neutres passent) et sur le jeton supprimé `--ember`. Une ligne marquée `/* art: own colours */` (dessin d'un personnage, sélecteur de couleur libre) ou `/* brand: third-party */` (logo d'une autre marque, ex. Google) n'est pas lue. Les personnages gardent leurs propres couleurs et formes (`character.css`, `components/character/`).
+
+**Fonds** — `--bg` (la page), `--surface` (cartes, panneaux, fenêtres), `--surface-2` (lignes surélevées, puces, survol doux), `--surface-3` (onglets, tuiles de logo), `--hover`, `--active` (calques transparents de survol et d'appui), `--scrim` (voile derrière une fenêtre), `--canvas` (scène derrière la connexion, le studio, les installateurs), `--halo` (lumière d'ambiance de la palette, en haut à gauche et derrière les personnages).
 
 **Bordures** — `--border` (séparateurs), `--border-strong` (champs, boutons normaux). Une bordure ne porte jamais seule une information.
 
-**Texte** — `--text` (principal), `--text-2` (secondaire : sous-titres, `.muted`), `--text-3` (indices, heures, textes d'attente). `--ink` / `--ink-fg` : le bouton principal et le toast. `--accent` / `--accent-fg` : le bouton d'accent et l'interrupteur allumé (aujourd'hui égal à l'encre). `--on-strong` : texte posé sur une couleur d'état pleine (bouton rouge, pastilles de compte).
+**Texte** — `--text` (principal), `--text-2` (secondaire : sous-titres, `.muted`), `--text-3` (indices, heures, textes d'attente). `--on-strong` : texte posé sur une couleur d'état pleine (bouton rouge, pastilles de compte).
 
-**États** — chaque état a une couleur et son fond doux : `--danger` / `--danger-soft`, `--warn` / `--warn-soft`, `--ok` / `--ok-soft`, `--info` / `--info-soft`. Le texte d'état se pose sur son fond doux ou sur `--surface`. `--focus` : l'anneau de focus.
+**Action et signature** — `--ink` / `--ink-fg` : le bouton principal (encre), le toast, la pilule active de la navigation. `--accent` / `--accent-fg` (bleu nuit #1b2f5c en clair, bleu ciel #8ab9ea en sombre) : le bleu d'action (bouton d'accent, envoyer, interrupteur allumé, icône active) ; `--accent-hover` au survol, `--accent-soft` son fond doux. `--brand` / `--brand-soft` : le bleu pour du texte et des icônes (surtitres, liens, marqueurs). `--highlight` / `--highlight-soft` (violet) : ce qu'on met en avant. `--signature` / `--signature-fg` (émeraude, menthe en sombre) : non lu, nouveau, épinglé, flèche active. `--sun` / `--sun-fg` / `--sun-soft` (jaune soleil) : **toujours un fond** avec du texte encre (badge « Nouveau », pépite), jamais du texte sur fond clair. `--pepite` : l'étincelle de la pépite.
 
-**Rayons** — `--r-sm` 6 px (petits éléments), `--r-md` 10 px (boutons, champs, encadrés), `--r-lg` 14 px (cartes, panneaux), `--r-xl` 20 px (fenêtres). Les puces et badges sont en pilule (`999px`).
+**États** — chaque état a une couleur et son fond doux : `--danger` / `--danger-soft` (rouge cerise, erreurs seulement), `--warn` / `--warn-soft` (jaune soleil : ocre #7a5600 en clair pour le texte), `--ok` / `--ok-soft`, `--info` / `--info-soft`. Le texte d'état se pose sur son fond doux ou sur `--surface`. `--focus` : l'anneau de focus.
 
-**Ombres** — `--shadow-sm` (onglet actif), `--shadow-md` (menus, toast), `--shadow-lg` (fenêtres, tiroir).
+**Profondeur** — `--e-1` (surface : contour 1 px + liseré clair en haut), `--e-2` (ce qui flotte : zone de saisie, menus), `--e-3` (fenêtres, ⌘K). En sombre, la profondeur vient de la clarté des surfaces et d'un liseré blanc 5 %. `--glass` (+ `backdrop-filter: blur(14px)`) **seulement** sur ce qui flotte : en-tête du téléphone, en-tête défilé, ⌘K, puces d'état de l'accueil ; jamais sur un panneau fixe. Les ombres `--shadow-sm/md/lg` restent ; `--shadow-sm` est la levée douce et tiède des cartes (un filet + un halo large et pâle, brun tiède en clair : les tuiles « bento » des planches DA), posée aussi par `signature.css` sur les cartes qui n'en avaient pas (Aujourd'hui, annonces, catalogue).
 
-**Polices** — `--font` (police du système), `--mono` (code, détails techniques).
+**Rayons** — `--r-sm` 6 px (petits éléments), `--r-md` 10 px (boutons, champs, encadrés), `--r-lg` 20 px (cartes, panneaux : plus moelleux, comme les tuiles des planches DA), `--r-xl` 24 px (fenêtres, zone de saisie), `--r-pill` (puces et badges).
 
-**Tailles de texte** (pas encore en jetons, à respecter) — 11,5 px (puces, badges) · 12 / 12,5 px (indices, sous-titres, petits boutons) · 13 / 13,5 px (texte de carte, boutons) · 14 px (corps de page) · 15–16 px (titres de fenêtre) · 18 px (titres de page) · 20 px (chiffres clés). Graisse : 550 (boutons, libellés), 600–650 (titres), 700 (titres de page d'accueil).
+**Polices** (auto-hébergées dans `web/public/fonts`, `web/src/styles/fonts.css`, toutes sous licence SIL OFL 1.1) — `--font` : **Inter** (interface et texte) ; `--font-display` / `--display` : **Bricolage Grotesque** (titres de page, grands chiffres, nom du bot, pages publiques) ; `--mono` : **JetBrains Mono** (code, commandes, noms bruts de modèles).
 
-**Espacements** (pas encore en jetons) — multiples de 2 : 4, 6, 8, 10, 12, 14, 16, 20, 24 px. 8 px entre boutons, 10 px entre les blocs d'une carte, 14 px de marge intérieure de carte (12 px sous 420 px).
+**Tailles de texte** — `--fs-display` 28/34 · `--fs-title` 24/28 (titres de page, en `--font-display`) · `--fs-heading` 15/21 (titres de carte et de fenêtre) · `--fs-body` 14/21 · `--fs-bot` 14,5/24 (texte des bots) · `--fs-ui` 13,5/19 (boutons, listes, onglets) · `--fs-meta` 12,5/17 (heures, indices). **12,5 px est le plancher** de ce qui se lit ; seules les petites capitales de section (11,5 px, +0,07 em) et les pastilles de nombre descendent en dessous. Graisse : 520 (navigation), 550 (boutons, libellés), 600–650 (titres), 700 (titres de page d'accueil).
+
+**Espacements** — `--sp-1` à `--sp-10` : 4, 6, 8, 10, 12, 14, 16, 20, 24, 32 px. 8 px entre boutons, 10 px entre les blocs d'une carte, 14 px de marge intérieure de carte (12 px sous 420 px).
+
+**Mouvement** — `--dur-fast` 120 ms (survol, couleur), `--dur-base` 160 ms (menus, onglets), `--dur-slow` 220 ms (tiroir, panneau, feuille), `--ease-out` (le « ressort doux » `cubic-bezier(0.16, 1, 0.3, 1)`). Sous `prefers-reduced-motion: reduce`, les trois durées passent à 0.
+
+**Détails signature** (`web/src/styles/signature.css`, chargé en dernier) — la ligne active de la navigation est une pilule d'encre bleu nuit, son icône bleu ciel (`--ink-accent`) ; les compteurs non lus sont émeraude / menthe, « attend ta réponse » en jaune doux ; mes messages dans une bulle d'encre (bleu nuit), les réponses des bots **sans bulle** (14,5/24, un filet à gauche) ; la zone de saisie flotte (`--e-2`) cernée d'encre, un anneau bleu quand on écrit ; la pépite est une carte jaune doux avec la lueur du soleil ; les onglets sont soulignés de bleu ; le verre (`--glass` + flou 14 px) seulement sur ce qui flotte (⌘K, recherche). Aucun texte lu sous 12,5 px (11,5 px pour les chiffres des pastilles).
+
+**Dégradé de la phrase d'accroche** — `--grad-tagline` (tokens.css) : bleu ciel → lilas → rose → pêche → jaune, en `var(--bot-*)`. Il peint le « qui travaille pour toi. » et la phrase sous le titre de l'accueil (`.ln-sub`, launch.css), toujours sur le fond charbon du héros (chaque couleur ≥ 7:1), avec une couleur pleine en repli (`@supports background-clip: text`) ; rien ne bouge. Sur un fond clair, ce dégradé ne se met jamais sur du texte : il devient le fond d'une pilule sous un texte charbon (planche 3).
+
+**Logo** — dégradé **bleu → menthe** (#1d5bff → #3ee6a0, 145°), « S » blanc. Il n'a pas encore suivi la DA des compagnons (question ouverte au propriétaire : le passer en bleu nuit → turquoise, comme sur le téléphone). Les sources sont `web/public/icon.svg` et `icon-maskable.svg` ; les PNG se refont avec `node web/scripts/make-icons.mjs`, ceux de l'appli ordinateur avec `node companion/scripts/make-icons.js`.
 
 ## Composants
 
 - **Cartes** (`.card`, `web/src/components/Cards.tsx`) : en-tête (tuile de logo + titre en 650 + sous-titre `--text-2`), détail éventuel (`.card-detail`, police mono), raison (`.card-reason`), puis `.card-actions` (refus à gauche, action principale à droite). Une fois répondue, la carte garde sa trace en une ligne `.card-outcome` (« Autorisé une fois · fait »), sans boutons. Largeur max 480 px. Chaque type et chaque état sont dans la galerie.
 - **Avis** (`.notice`, dans la discussion) : une pilule centrée `info` / `warn` / `error`, avec ses choix dessous (`.notice-actions`, petits boutons). Une fois traité, l'avis ne fait plus que dire (`.notice-done`).
 - **Boutons** (`.btn`) : 36 px de haut (30 px en `btn-small`), 44 px sur écran tactile. Variantes : `btn-primary` (encre), `btn-accent`, `btn` (normal), `btn-ghost` (discret), `btn-danger` (rouge plein, rare), `btn-ghost-danger` (retirer). Icône seule : `IconButton` (`.icon-btn`, 32 px) avec toujours un `label` lu par les lecteurs d'écran. Un bouton occupé change de texte (« Enregistrement… ») et se désactive.
-- **Badges et puces** : `.chip` (neutre) et ses états `.state-ready`, `.state-working`, `.state-needs_input`, `.state-error` ; `.count-badge` (nombre, `is-attention` en orange) ; pastilles `.dot-*`. La couleur n'est jamais seule : un mot ou une icône l'accompagne.
+- **Badges et puces** : `.chip` (neutre) et ses états `.state-ready`, `.state-working`, `.state-needs_input`, `.state-error` ; `.count-badge` (nombre, `is-attention` en jaune) ; non lu en menthe (`--signature`) ; pastilles `.dot-*`. La couleur n'est jamais seule : un mot ou une icône l'accompagne.
 - **États vides** (`Empty` de `ui.tsx`) : une icône ronde, un titre court, une phrase qui dit quoi faire pour remplir la page. Pas de page blanche, pas de « Aucune donnée ».
 - **Bandeaux** : `.pause-banner` (bot en pause, avec « Reprendre »), `.surv-banner` (état de la Surveillance), `.callout` (`is-warn`, `is-ok`), `ErrorNote` (erreur avec croix pour fermer). Un bandeau = une phrase en gras + une phrase d'explication + au plus un bouton.
 - **Chargement** : `Loading` (petit cercle + texte), jamais un écran vide.

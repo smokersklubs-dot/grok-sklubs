@@ -85,7 +85,7 @@ export function safeModePage(p: DiskProblem, retrySec: number): string {
   const free = p.freeMb === null ? "" : `<li>Espace libre : <b>${p.freeMb} Mo</b> <span lang="en">(free space: ${p.freeMb} MB)</span></li>`;
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="${Math.max(5, retrySec)}">
 <title>Sklubot — mode sûr</title><style>
-:root{--bg:#f4f2ee;--surface:#fff;--text:#1e2024;--text-2:#5a5f67;--border:#e4e0d8;--warn:#9e5e10;--warn-soft:#fbf1df;color-scheme:light dark}
+:root{--bg:#f5f6f7;--surface:#fff;--text:#1e2024;--text-2:#5a5f67;--border:#e0e3e7;--warn:#6b6100;--warn-soft:#fbf6cc;color-scheme:light dark}
 @media (prefers-color-scheme:dark){:root{--bg:#131416;--surface:#1a1c1f;--text:#eceef1;--text-2:#a7adb5;--border:#2b2e32;--warn:#e0a34a;--warn-soft:#35290f}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;padding:24px 16px;display:flex;justify-content:center}
 .card{max-width:560px;width:100%;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px}

@@ -605,7 +605,24 @@ with the Software or the use or other dealings in the Software.
 (`@fontsource-variable/bricolage-grotesque` 5.3.1, files `*-opsz-normal.woff2`). Copyright 2022 The Bricolage Grotesque
 Project Authors (https://github.com/ateliertriay/bricolage). Licensed under the SIL Open Font License, Version 1.1; the
 full licence is next to the files (`web/public/fonts/OFL-Bricolage-Grotesque.txt`). Served from this server only
-(`font-src 'self'`), loaded by the landing page and /telecharger (`web/src/styles/public.css`).
+(`font-src 'self'`), declared in `web/src/styles/fonts.css`: titles of the app and of the public pages.
+
+## Inter — SIL Open Font License 1.1 (interface font)
+
+`web/public/fonts/inter-latin-wght-normal.woff2` and `inter-latin-ext-wght-normal.woff2`: the variable font (weight
+axis), Latin and Latin Extended subsets, unmodified, as packaged by Fontsource (`@fontsource-variable/inter`, files
+`*-wght-normal.woff2`). Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter). Licensed under the SIL
+Open Font License, Version 1.1; the full licence is next to the files (`web/public/fonts/OFL-Inter.txt`). Served from
+this server only (`font-src 'self'`), declared in `web/src/styles/fonts.css`.
+
+## JetBrains Mono — SIL Open Font License 1.1 (code font)
+
+`web/public/fonts/jetbrains-mono-latin-wght-normal.woff2` and `jetbrains-mono-latin-ext-wght-normal.woff2`: the
+variable font (weight axis), Latin and Latin Extended subsets, unmodified, as packaged by Fontsource
+(`@fontsource-variable/jetbrains-mono` 5.3.1). Copyright 2020 The JetBrains Mono Project Authors
+(https://github.com/JetBrains/JetBrainsMono). Licensed under the SIL Open Font License, Version 1.1; the full licence is
+next to the files (`web/public/fonts/OFL-JetBrains-Mono.txt`). Served from this server only (`font-src 'self'`),
+declared in `web/src/styles/fonts.css`.
 
 ## Video Studio engines of the bot's computer image — installed or checked out unmodified, not copied into Sklubot
 

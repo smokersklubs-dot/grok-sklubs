@@ -18,7 +18,7 @@ export type ModalState =
   | { kind: "createRoom" }
   | { kind: "search"; mode?: "chat" }
   | { kind: "duplicate"; botId: string }
-  | { kind: "templates"; tab?: "gallery" | "file" | "url" }
+  | { kind: "templates"; tab?: "gallery" | "file" | "url" } | { kind: "catalogue"; tab?: "bots" | "skills" }
   | { kind: "exportTemplate"; sectionId?: string; botIds?: string[] }
   | { kind: "teamMdImport" } | { kind: "teamMdShare"; sectionId?: string; botIds?: string[] }
   | { kind: "connectors"; catalogId?: string; prefill?: { name: string; botId: string; seq: number } };
@@ -104,7 +104,7 @@ export function applyTheme(theme: Theme): void {
   const dark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
   // Keeps the phone status bar / installed-app title bar in step with the theme.
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#131416" : "#f4f2ee");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#121115" : "#f7f4f0");
 }
 
 /** Merge rows by seq; an incoming row replaces a stored one when its rev is higher or equal. */
@@ -200,7 +200,7 @@ interface Store {
   history: HistoryTarget | null;
 
   selectedId: string | null;
-  view: "chat" | "tasks" | "today" | "surveillance" | "announcements" | "command" | "inbox" | "docs"; // "inbox": « À toi » (L139)
+  view: "chat" | "tasks" | "today" | "surveillance" | "announcements" | "command" | "inbox" | "docs"; // "inbox": « À valider » (L139)
   detailsOpen: boolean;
   sidebarCollapsed: boolean;
   mobileNav: boolean;

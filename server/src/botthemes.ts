@@ -9,7 +9,7 @@ import { THEME_TOKENS, type BotThemeView, type BotThemesView, type ThemeColors, 
  * dark. Nothing changes until the owner applies it (Réglages → Général → Thèmes proposés), and only a theme where EVERY
  * text/background pair of the app still passes the WCAG contrast thresholds, in both modes, can be saved or applied: the
  * same pairs and thresholds as `npm run check:contrast -w web` (web/scripts/check-contrast.mjs; a test keeps the two
- * lists and the app's own colours identical). Status colours (red, orange, green, blue) are not themeable: they keep
+ * lists and the app's own colours identical). Status colours (red, yellow, green, blue) are not themeable: they keep
  * their meaning. The last MAX_THEMES themes are kept, so any earlier one can be applied again; "Couleurs d'origine"
  * goes back at once, and opening the app with ?theme=origine shows it without the theme (the rescue shortcut).
  */
@@ -17,34 +17,58 @@ export const MAX_THEMES = 30;
 export const THRESHOLDS = { text: 4.5, large: 3, ui: 3 } as const;
 type Level = keyof typeof THRESHOLDS;
 
-/** The app's own colours (web/src/styles/tokens.css), the hex ones; `--accent` follows `--ink`. */
+/** The app's own colours (web/src/styles/tokens.css, « La DA des compagnons »), the hex ones. */
 export const BASE: Record<"light" | "dark", Record<string, string>> = {
   light: {
-    "--bg": "#f4f2ee", "--surface": "#ffffff", "--surface-2": "#f3f1ed", "--surface-3": "#e9e6e0", "--border": "#e4e0d8", "--border-strong": "#cdc8bd",
-    "--text": "#1e2024", "--text-2": "#5a5f67", "--text-3": "#696d73", "--ink": "#23262b", "--ink-fg": "#ffffff", "--danger": "#c43c3c", "--danger-soft": "#fbecec",
-    "--warn": "#9e5e10", "--warn-soft": "#fbf1df", "--ok": "#277a4d", "--ok-soft": "#e6f4ec", "--info-soft": "#eaf1fa", "--info": "#2a6fb8", "--brand": "#b23f1b",
-    "--brand-soft": "#fae7de", "--on-strong": "#ffffff", "--focus": "#3b76e1", "--accent": "var(--ink)", "--accent-fg": "var(--ink-fg)",
+    "--bot-violet": "#b46ddb", "--bot-lilas": "#cb9be4", "--bot-rose": "#f1829f", "--bot-corail": "#f06f72", "--bot-peche": "#f59d83",
+    "--bot-orange": "#f17322", "--bot-jaune": "#f6cd58", "--bot-jaune-soleil": "#f7c12c", "--bot-menthe": "#85d6a5", "--bot-emeraude": "#0f8b4f",
+    "--bot-turquoise": "#1cafa8", "--bot-bleu-ciel": "#8ab9ea", "--bot-bleu-nuit": "#1b2f5c", "--bot-rouge-cerise": "#bc263b",
+    "--bot-blanc-perle": "#f2eeea", "--bot-charbon": "#313133", "--bg": "#f7f4f0", "--surface": "#fffdfb", "--surface-2": "#f3efea",
+    "--surface-3": "#e9e4de", "--border": "#e7e1da", "--border-strong": "#cec6be", "--text": "#1e1c22", "--text-2": "#4c4852", "--text-3": "#605b66",
+    "--ink": "#1b2f5c", "--ink-fg": "#fffdfb", "--ink-accent": "#8ab9ea", "--accent": "#1b2f5c", "--accent-fg": "#ffffff",
+    "--accent-hover": "#2a4785", "--accent-soft": "#e8edf7", "--brand": "#2f4f94", "--brand-soft": "#e8edf7", "--signature": "#0d7f48",
+    "--signature-fg": "#ffffff", "--sun": "#f7c12c", "--sun-fg": "#1e1c22", "--sun-soft": "#fdf2d2", "--pepite": "#c9930a", "--highlight": "#8a48b4",
+    "--highlight-soft": "#f4eaf9", "--danger": "#b4233a", "--danger-soft": "#fbe7ea", "--warn": "#7a5600", "--warn-soft": "#fcf1d4",
+    "--ok": "#0d7a45", "--ok-soft": "#e2f4e9", "--info": "#0b6a66", "--info-soft": "#dcf2ef", "--on-strong": "#ffffff", "--focus": "#34569f",
+    "--canvas": "#eee9e3", "--viz-1": "#34569f", "--viz-2": "#1cafa8", "--viz-3": "#b46ddb", "--viz-4": "#f17322", "--viz-5": "#0f8b4f",
+    "--viz-6": "#f1829f", "--viz-7": "#f7c12c", "--viz-8": "#8ab9ea",
   },
   dark: {
-    "--bg": "#131416", "--surface": "#1a1c1f", "--surface-2": "#222528", "--surface-3": "#2c2f33", "--border": "#2b2e32", "--border-strong": "#3d4146",
-    "--text": "#eceef1", "--text-2": "#a7adb5", "--text-3": "#888d95", "--ink": "#e8eaee", "--ink-fg": "#17181b", "--danger": "#ee6b6b", "--danger-soft": "#3a2022",
-    "--warn": "#e0a34a", "--warn-soft": "#35290f", "--ok": "#5cc28a", "--ok-soft": "#17301f", "--info-soft": "#1a2a3d", "--info": "#79b0ee", "--brand": "#ff8d66",
-    "--brand-soft": "#3a2119", "--on-strong": "#17181b", "--focus": "#7aa7f5", "--accent": "var(--ink)", "--accent-fg": "var(--ink-fg)",
+    "--bot-violet": "#b46ddb", "--bot-lilas": "#cb9be4", "--bot-rose": "#f1829f", "--bot-corail": "#f06f72", "--bot-peche": "#f59d83",
+    "--bot-orange": "#f17322", "--bot-jaune": "#f6cd58", "--bot-jaune-soleil": "#f7c12c", "--bot-menthe": "#85d6a5", "--bot-emeraude": "#0f8b4f",
+    "--bot-turquoise": "#1cafa8", "--bot-bleu-ciel": "#8ab9ea", "--bot-bleu-nuit": "#1b2f5c", "--bot-rouge-cerise": "#bc263b",
+    "--bot-blanc-perle": "#f2eeea", "--bot-charbon": "#313133", "--bg": "#121115", "--surface": "#1a191d", "--surface-2": "#232127",
+    "--surface-3": "#2d2b32", "--border": "#2e2c33", "--border-strong": "#46434c", "--text": "#f5f1ec", "--text-2": "#bab4bf", "--text-3": "#9e98a4",
+    "--ink": "#f2eeea", "--ink-fg": "#1e1c22", "--ink-accent": "#1b2f5c", "--accent": "#8ab9ea", "--accent-fg": "#0f1b38",
+    "--accent-hover": "#a9ccf1", "--accent-soft": "#1c2742", "--brand": "#9cc4f0", "--brand-soft": "#1c2742", "--signature": "#85d6a5",
+    "--signature-fg": "#0b2216", "--sun": "#f6cd58", "--sun-fg": "#1e1c22", "--sun-soft": "#2e2614", "--pepite": "#f6cd58", "--highlight": "#cb9be4",
+    "--highlight-soft": "#2a1d33", "--danger": "#f48b9b", "--danger-soft": "#3a1a22", "--warn": "#f6cd58", "--warn-soft": "#2e2614",
+    "--ok": "#85d6a5", "--ok-soft": "#142a1e", "--info": "#5fcfc7", "--info-soft": "#102b2a", "--on-strong": "#121115", "--focus": "#9cc4f0",
+    "--canvas": "#0c0b0e", "--viz-1": "#8ab9ea", "--viz-2": "#3cc7bf", "--viz-3": "#cb9be4", "--viz-4": "#f59d83", "--viz-5": "#85d6a5",
+    "--viz-6": "#f1829f", "--viz-7": "#f6cd58", "--viz-8": "#6c8fd6",
   },
 };
 
 /** The pairs of web/scripts/check-contrast.mjs PAIRS (foreground, background, level), in the same order. */
 export const PAIRS: [string, string, Level][] = [
-  ["--brand", "--bg", "large"], ["--brand", "--surface", "text"], ["--brand", "--brand-soft", "text"], ["--brand", "--bg", "text"], ["--text", "--brand-soft", "text"],
-  ["--text", "--ok-soft", "text"], ["--brand", "--surface-2", "text"], ["--text-2", "--surface-2", "text"], ["--text", "--bg", "text"], ["--text", "--surface", "text"], ["--text", "--surface-2", "text"], ["--text", "--surface-3", "text"],
-  ["--text-2", "--bg", "text"], ["--text-2", "--surface", "text"], ["--text-2", "--surface-2", "text"], ["--text-2", "--surface-3", "text"], ["--text-3", "--bg", "text"],
-  ["--text-3", "--surface", "text"], ["--text-3", "--surface-2", "text"], ["--ink-fg", "--ink", "text"], ["--accent-fg", "--accent", "text"], ["--on-strong", "--danger", "text"],
-  ["--on-strong", "--info", "text"], ["--on-strong", "--warn", "text"], ["--on-strong", "--brand", "text"], ["--danger", "--surface", "text"], ["--danger", "--bg", "text"], ["--danger", "--danger-soft", "text"],
-  ["--warn", "--warn-soft", "text"], ["--warn", "--surface", "text"], ["--ok", "--ok-soft", "text"], ["--ok", "--surface", "text"], ["--info", "--info-soft", "text"],
-  ["--info", "--surface", "text"], ["--text", "--warn-soft", "text"], ["--text", "--danger-soft", "text"], ["--text", "--info-soft", "text"], ["--text-2", "--warn-soft", "text"],
-  ["--focus", "--bg", "ui"], ["--focus", "--surface", "ui"], ["--accent", "--surface", "ui"], ["--danger", "--surface", "ui"], ["--warn", "--surface", "ui"],
-  ["--ok", "--surface", "ui"], ["--info", "--surface", "ui"], ["--info", "--bg", "ui"], ["--warn", "--bg", "ui"], ["--text-3", "--bg", "ui"],
-  ["--ok", "--surface-2", "ui"], ["--warn", "--surface-2", "ui"], ["--danger", "--surface-2", "ui"], ["--info", "--surface-2", "ui"], ["--on-strong", "--danger", "text"],
+  ["--brand", "--bg", "large"], ["--brand", "--surface", "text"], ["--brand", "--brand-soft", "text"], ["--brand", "--bg", "text"],
+  ["--text", "--brand-soft", "text"], ["--text", "--ok-soft", "text"], ["--brand", "--surface-2", "text"], ["--text-2", "--surface-2", "text"],
+  ["--text", "--bg", "text"], ["--text", "--surface", "text"], ["--text", "--surface-2", "text"], ["--text", "--surface-3", "text"],
+  ["--text-2", "--bg", "text"], ["--text-2", "--surface", "text"], ["--text-2", "--surface-2", "text"], ["--text-2", "--surface-3", "text"],
+  ["--text-3", "--bg", "text"], ["--text-3", "--surface", "text"], ["--text-3", "--surface-2", "text"], ["--ink-fg", "--ink", "text"],
+  ["--accent-fg", "--accent", "text"], ["--on-strong", "--danger", "text"], ["--on-strong", "--info", "text"], ["--on-strong", "--warn", "text"],
+  ["--on-strong", "--brand", "text"], ["--danger", "--surface", "text"], ["--danger", "--bg", "text"], ["--danger", "--danger-soft", "text"],
+  ["--warn", "--warn-soft", "text"], ["--warn", "--surface", "text"], ["--ok", "--ok-soft", "text"], ["--ok", "--surface", "text"],
+  ["--info", "--info-soft", "text"], ["--info", "--surface", "text"], ["--text", "--warn-soft", "text"], ["--text", "--danger-soft", "text"],
+  ["--text", "--info-soft", "text"], ["--text-2", "--warn-soft", "text"], ["--focus", "--bg", "ui"], ["--focus", "--surface", "ui"],
+  ["--accent", "--surface", "ui"], ["--danger", "--surface", "ui"], ["--warn", "--surface", "ui"], ["--ok", "--surface", "ui"],
+  ["--info", "--surface", "ui"], ["--info", "--bg", "ui"], ["--warn", "--bg", "ui"], ["--text-3", "--bg", "ui"], ["--ok", "--surface-2", "ui"],
+  ["--warn", "--surface-2", "ui"], ["--danger", "--surface-2", "ui"], ["--info", "--surface-2", "ui"], ["--on-strong", "--danger", "text"],
+  ["--accent-fg", "--accent-hover", "text"], ["--brand", "--bg", "ui"], ["--brand", "--accent-soft", "text"], ["--text", "--accent-soft", "text"],
+  ["--text-3", "--surface-3", "text"], ["--signature", "--surface", "ui"], ["--focus", "--surface-2", "ui"], ["--text-2", "--accent-soft", "text"],
+  ["--sun-fg", "--sun", "text"], ["--text", "--sun-soft", "text"], ["--warn", "--sun-soft", "text"], ["--signature", "--bg", "ui"],
+  ["--signature-fg", "--signature", "text"], ["--highlight", "--highlight-soft", "text"], ["--highlight", "--surface", "text"],
+  ["--text", "--highlight-soft", "text"], ["--ink-accent", "--ink", "ui"], ["--ink-fg", "--ink", "text"],
 ];
 
 const HEX = /^#[0-9a-f]{6}$/;

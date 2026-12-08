@@ -1,0 +1,40 @@
+/* « Graphiques dans les réponses » (ChatChart.tsx). « La DA des compagnons » (docs/DESIGN.md): the series colours c0…c7
+   are the companions' colours, in order (--viz-1 … --viz-8 of tokens.css, a light and a dark set). */
+.chat-chart { margin: 10px 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); max-width: 640px; min-width: 0;
+  --cc-0: var(--viz-1); --cc-1: var(--viz-2); --cc-2: var(--viz-3); --cc-3: var(--viz-4); --cc-4: var(--viz-5); --cc-5: var(--viz-6); --cc-6: var(--viz-7); --cc-7: var(--viz-8); }
+.chat-chart-title { font-weight: 600; font-size: 0.95rem; margin: 0 0 6px; overflow-wrap: anywhere; }
+.chat-chart-svg { display: block; width: 100%; height: auto; }
+.chat-chart-grid { stroke: var(--border); stroke-width: 1; }
+.chat-chart-axis { stroke: var(--border-strong); stroke-width: 1; }
+.chat-chart-tick { fill: var(--text-2); font-size: 12px; font-family: var(--font); }
+.chat-chart-tick.is-task { fill: var(--text); }
+.chat-chart-axislabel { fill: var(--text-2); font-size: 12px; font-weight: 600; font-family: var(--font); }
+.chat-chart-line { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.chat-chart-slice-label { font-size: 13px; font-weight: 700; font-family: var(--font); fill: #ffffff; paint-order: stroke; stroke: rgba(0, 0, 0, 0.35); stroke-width: 2px; }
+.chat-chart .c0 { --cc: var(--cc-0); } .chat-chart .c1 { --cc: var(--cc-1); } .chat-chart .c2 { --cc: var(--cc-2); } .chat-chart .c3 { --cc: var(--cc-3); }
+.chat-chart .c4 { --cc: var(--cc-4); } .chat-chart .c5 { --cc: var(--cc-5); } .chat-chart .c6 { --cc: var(--cc-6); } .chat-chart .c7 { --cc: var(--cc-7); }
+.chat-chart-fill { fill: var(--cc); }
+.chat-chart.is-pie .chat-chart-fill, .chat-chart.is-donut .chat-chart-fill { stroke: var(--surface); stroke-width: 2; }
+.chat-chart-line { stroke: var(--cc); }
+.chat-chart-dot { fill: var(--surface); stroke: var(--cc); stroke-width: 2; }
+.chat-chart-legend { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.82rem; color: var(--text-2); }
+.chat-chart-legend li { display: inline-flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
+.chat-chart-swatch { width: 10px; height: 10px; border-radius: 3px; background: var(--cc); flex: none; }
+.chat-chart-source { margin: 6px 0 0; font-size: 0.78rem; color: var(--text-3); overflow-wrap: anywhere; }
+.chat-chart-data { margin-top: 6px; font-size: 0.85rem; }
+.chat-chart-data > summary { cursor: pointer; color: var(--text-2); }
+.chat-chart-data table { font-size: 0.85rem; }
+.chat-chart-raw { margin: 8px 0; min-width: 0; }
+.chat-chart-raw pre { max-width: 100%; overflow-x: auto; margin: 4px 0 0; }
+.chat-chart-notice { margin: 0; font-size: 0.82rem; color: var(--text-2); border-left: 3px solid var(--border-strong); padding-left: 8px; }
+
+/* On a narrow screen the drawing scales down: bigger text in drawing units keeps it readable (about 10 px at 390 px). */
+.chat-chart { container-type: inline-size; }
+.chat-chart-yname { display: none; margin: 0 0 2px; font-size: 0.75rem; font-weight: 600; color: var(--text-2); }
+@container (max-width: 460px) {
+  .chat-chart-tick, .chat-chart-axislabel { font-size: 18px; }
+  .chat-chart-tick.is-task { font-size: 15px; }
+  .chat-chart-slice-label { font-size: 19px; }
+  .chat-chart-yname { display: block; }
+  .chat-chart-axislabel.is-y { display: none; } /* no room beside the ticks: its name is in the summary and the table */
+}

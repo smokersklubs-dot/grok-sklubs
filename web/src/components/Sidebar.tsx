@@ -129,6 +129,7 @@ function BotRow({ bot, live, active, collapsed }: { bot: Bot; live: Live; active
           </span>
         )}
         {!collapsed && bot.unread > 0 && <span className="count-badge" aria-label={tn("sidebar.unread", bot.unread)}>{bot.unread > 99 ? "99+" : bot.unread}</span>}
+        {!collapsed && bot.unread === 0 && bot.threadUnread && <span className="thread-dot" role="img" aria-label={t("sidebar.threadUnread")} title={t("sidebar.threadUnread")} />}
       </button>
       {!collapsed && !bot.access && (
         <button type="button" className="icon-btn bot-row-more" aria-label={t("sidebar.botMenu", { name: bot.name })} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>
@@ -300,7 +301,7 @@ export function Sidebar() {
       {mobileNav && <div className="sidebar-scrim" onClick={() => setMobileNav(false)} aria-hidden="true" />}
       <nav className={`sidebar ${collapsed ? "is-collapsed" : ""} ${mobileNav ? "is-mobile-open" : ""}`} aria-label={t("sidebar.bots")}>
         <div className="sidebar-top">
-          {!collapsed && <span className="sidebar-brand">Sklubot</span>}
+          {!collapsed && <span className="sidebar-brand"><img className="sidebar-logo" src="/icon.svg" width={24} height={24} alt="" />Sklubot</span>}
           <span className="sidebar-top-actions">
             {!collapsed && (
               <>
@@ -312,6 +313,7 @@ export function Sidebar() {
                     <MenuItem icon="plus" onClick={() => { setAddOpen(false); openModal({ kind: "createBot" }); }}>{t("sidebar.newBot")}</MenuItem>
                     <MenuItem icon="folder" onClick={() => { setAddOpen(false); void addSection(); }}>{t("sections.newProject")}</MenuItem>
                     <MenuItem icon="star" onClick={() => { setAddOpen(false); openModal({ kind: "templates" }); }}>{t("tpl.open")}…</MenuItem>
+                    <MenuItem icon="book" onClick={() => { setAddOpen(false); openModal({ kind: "catalogue" }); }}>{t("cat.open")}…</MenuItem>
                     <MenuItem icon="upload" onClick={() => { setAddOpen(false); openModal({ kind: "templates", tab: "file" }); }}>{t("tpl.importFile")}…</MenuItem>
                     <MenuItem icon="users" onClick={() => { setAddOpen(false); openModal({ kind: "teamMdImport" }); }}>{t("tmd.menuImport")}…</MenuItem>
                   </Menu>
@@ -391,7 +393,7 @@ export function Sidebar() {
         )}
         {collapsed && <AnnouncementBell row />}
 
-        <InboxNavRow collapsed={collapsed} /><LiveDocsNavRow collapsed={collapsed} />{/* L139 « À toi » (InboxView.tsx) */}
+        <InboxNavRow collapsed={collapsed} /><LiveDocsNavRow collapsed={collapsed} />{/* L139 « À valider » (InboxView.tsx) */}
         <button
           type="button"
           className={`nav-row ${view === "tasks" ? "is-active" : ""}`}

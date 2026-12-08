@@ -24,17 +24,17 @@
 .wb-card-head .ch-dot { margin-top: 5px; }
 .wb-card-title { flex: 1 1 auto; min-width: 0; font-size: 13.5px; overflow-wrap: anywhere; }
 .wb-prio { flex: none; font-size: 11.5px; }
-.wb-num { flex: none; font-size: 12px; }
-.wb-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); }
+.wb-num { flex: none; font-size: 12.5px; }
+.wb-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-2); }
 .wb-meta > span { display: inline-flex; align-items: center; gap: 3px; }
 .wb-line { margin: 0; font-size: 12.5px; overflow-wrap: anywhere; }
 .wb-wait { color: var(--warn); }
 .wb-note { padding: 5px 7px; border-radius: var(--r-sm, 6px); background: var(--warn-soft); color: var(--text); }
-.wb-small { font-size: 12px; }
+.wb-small { font-size: 12.5px; }
 .wb-card-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .wb-card-actions select { max-width: 100%; min-height: 32px; }
 .wb-file { cursor: pointer; }
-.wb-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.wb-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; }
 .wb-files a { color: var(--accent); overflow-wrap: anywhere; }
 .wb-fix { display: flex; flex-direction: column; gap: 6px; }
 .wb-fix textarea { width: 100%; }
@@ -61,7 +61,7 @@
 .wb-flow h4 { overflow-wrap: anywhere; }
 .wb-steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
 .wb-steps li { overflow-wrap: anywhere; }
-.wb-steps li .chip { margin-left: 6px; font-size: 11px; }
+.wb-steps li .chip { margin-left: 6px; font-size: 11.5px; }
 .wb-steps li.is-blocked { color: var(--danger); }
 .wb-run { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--border); }
 .wb-evidence summary { cursor: pointer; font-size: 13px; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
@@ -69,7 +69,7 @@
 .wb-evidence li { overflow-wrap: anywhere; }
 .wb-evidence a { margin-left: 6px; color: var(--accent); }
 .wb-bad { color: var(--danger); font-weight: 700; }
-.wb-diff { margin-top: 4px; font-family: var(--mono); font-size: 12px; display: flex; flex-direction: column; gap: 1px; }
+.wb-diff { margin-top: 4px; font-family: var(--mono); font-size: 12.5px; display: flex; flex-direction: column; gap: 1px; }
 .wb-add { color: var(--ok); }
 .wb-del { color: var(--danger); }
 
@@ -79,7 +79,7 @@
 .wb-list li > .btn, .wb-list li > .chantier-actions { align-self: flex-start; }
 .wb-list li.is-pending { border-style: dashed; border-color: var(--warn); }
 .wb-list li.is-archived { opacity: 0.65; }
-.wb-link code { display: block; margin-top: 4px; font-size: 12px; overflow-wrap: anywhere; word-break: break-all; }
+.wb-link code { display: block; margin-top: 4px; font-size: 12.5px; overflow-wrap: anywhere; word-break: break-all; }
 .wb-lessons h4 { margin: 4px 0 0; font-size: 14px; }
 
 /* L163 roles, models, open decisions (BoardRoles.tsx) */
