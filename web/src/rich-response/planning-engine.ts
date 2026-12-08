@@ -9,6 +9,7 @@ export function reschedule(p:PlanningBlock):PlanningBlock{
  const placed=new Map<string,PlanningTask>();
  for(const t of topologicalTasks(p.tasks)){
  const duration=day(t.end)-day(t.start),start=Math.max(day(t.start),...t.dependencies.map(id=>{const d=placed.get(id)!;return day(d.end)+(d.milestone?0:1);}));
+ if((t.status==="done"||t.status==="doing"||t.actualStart!==null||t.progress>0)&&start!==day(t.start))throw new Error("Started task requires manual review");
  placed.set(t.id,{...t,start:dateFromDay(start),end:dateFromDay(start+duration)});
  }
  return validate({...p,tasks:p.tasks.map(t=>placed.get(t.id)!)});
@@ -30,7 +31,7 @@ export function previewPlanning(state:PlanningState,expected:number,edits:Planni
  else if(e.kind==="add-task")p={...p,tasks:[...p.tasks,e.task]};
  else if(e.kind==="remove-task"){if(!p.tasks.some(t=>t.id===e.id))throw new Error("Unknown task");p={...p,tasks:p.tasks.filter(t=>t.id!==e.id)};}
  else if(e.kind==="reschedule")p=reschedule(validate(p));
- else if(e.kind==="replace-schedule"){const next=validate(e.plan);if(next.type!==p.type||next.title!==p.title||next.tasks.length!==p.tasks.length)throw new Error("Schedule identity changed");const byId=new Map(next.tasks.map(t=>[t.id,t]));p={...p,tasks:p.tasks.map(t=>{const n=byId.get(t.id);if(!n||JSON.stringify({...n,start:t.start,end:t.end})!==JSON.stringify(t))throw new Error("Only dates may change");if((t.status==="done"||t.actualStart!==null)&&(n.start!==t.start||n.end!==t.end))throw new Error("Started task is frozen");return n;})};}
+ else if(e.kind==="replace-schedule"){const next=validate(e.plan);if(next.type!==p.type||next.title!==p.title||next.tasks.length!==p.tasks.length)throw new Error("Schedule identity changed");const byId=new Map(next.tasks.map(t=>[t.id,t]));p={...p,tasks:p.tasks.map(t=>{const n=byId.get(t.id);if(!n||JSON.stringify({...n,start:t.start,end:t.end})!==JSON.stringify(t))throw new Error("Only dates may change");if((t.status==="done"||t.status==="doing"||t.actualStart!==null||t.progress>0)&&(n.start!==t.start||n.end!==t.end))throw new Error("Started task is frozen");return n;})};}
  else throw new Error("Unknown edit");
  }
  return validate(p);
