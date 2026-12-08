@@ -29,6 +29,15 @@ export function reportSections(e:Exchange):ReportSection[]{
   const title=heading??("title" in b&&typeof b.title==="string"?b.title:b.type);
   switch(b.type){
    case "group":b.children.forEach(c=>visit(c));return;
+   case "row":case "column":case "grid":case "card":case "section":case "split":case "stack":if(b.title)add({title:b.title});b.children.forEach(c=>visit(c));return;
+   case "tabs":case "accordion":b.items.forEach(i=>{add({title:i.label});i.children.forEach(c=>visit(c));});return;
+   case "divider":if(b.label)add({title:b.label});return;
+   case "spacer":return;
+   case "badge":case "status":case "alert":case "notification":add({title:b.label,text:b.tone});return;
+   case "progress":case "rating":case "counter":case "score":add({title:b.label,text:String(b.value)+" / "+b.max});return;
+   case "stat-card":add({title:b.label,text:b.value,note:b.detail});return;
+   case "delta":add({title:b.label,text:String(b.value)+" "+b.unit});return;
+   case "trend":add({title:b.label,columns:["Index","Value"],rows:b.values.map((v,i)=>[i+1,v])});return;
    case "text":add({title,text:b.text});return;
    case "metric":add({title:heading??b.label,text:b.value});return;
    case "table":add({title,columns:b.columns,rows:b.rows});return;
