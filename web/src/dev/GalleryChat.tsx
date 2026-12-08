@@ -28,7 +28,7 @@ export function chatBot(o: FixtureOptions): Bot {
   return {
     id: GALLERY_BOT_ID, kind: "agent", name: o.long ? "jiren le très grand organisateur" : "jiren", label: o.long ? (o.lang === "fr" ? "maître des campagnes et des rapports" : "master of campaigns and reports") : o.lang === "fr" ? "maître" : "master", description: "", instructions: "",
     shape: "circle", color: "indigo", pause: null, access: null, primary: true, mode: "personal", model: "codex:default",
-    character: { ...DEFAULT_CHARACTER }, generation: 1, disabledTools: [], voice: { lang: "auto" },
+    character: { ...DEFAULT_CHARACTER, companion: "boule-violet" }, generation: 1, disabledTools: [], voice: { lang: "auto" }, // the server always sends a concrete companion
   } as unknown as Bot;
 }
 
