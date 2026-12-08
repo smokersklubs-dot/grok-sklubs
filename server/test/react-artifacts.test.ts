@@ -147,6 +147,11 @@ test("draft checks are owner-scoped, bounded, and do not save or return executab
   assert.equal(check.json.versionId,loaded.versionId);
   assert.ok(check.json.htmlBytes>0); assert.ok(check.json.sourceBytes>0);
   assert.equal(Object.hasOwn(check.json,"html"),false); assert.equal(Object.hasOwn(check.json,"files"),false);
+  const checkTool=reactArtifactTools.find(t=>t.spec.name==="artifact_react_check")!;
+  const checked=await checkTool.run({name,expectedVersionId:loaded.versionId,entry:loaded.project.entry,files:loaded.project.files},ctx());
+  assert.equal(checked.isError,undefined,String(checked.content));assert.match(String(checked.content),/"saved":false/);
+  const denied=await checkTool.run({name,expectedVersionId:loaded.versionId,files:loaded.project.files},{bot:bots.byId(botId)!,user:users.byId(otherId)!,depth:0});
+  assert.equal(denied.isError,true);
   const bad={...loaded.project,files:[{path:"App.tsx",content:"export default <broken"}]};
   const rejected=await a("POST",url,{...valid,project:bad});
   assert.equal(rejected.status,422);assert.ok(rejected.json.diagnostics.length);
