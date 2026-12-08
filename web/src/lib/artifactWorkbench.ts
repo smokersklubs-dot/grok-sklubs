@@ -24,6 +24,6 @@ export function changeProjectFiles(p:ReactArtifactProject,operation:FileOperatio
 export function projectChanges(original:ReactArtifactProject,next:ReactArtifactProject){
  const a=new Map(original.files.map(f=>[f.path,f.content])),b=new Map(next.files.map(f=>[f.path,f.content]));
  const paths=[...new Set([...a.keys(),...b.keys()])].sort();
- return {entryChanged:original.entry!==next.entry,files:paths.flatMap(path=>!a.has(path)?[{path,status:"added" as const}]:!b.has(path)?[{path,status:"removed" as const}]:a.get(path)!==b.get(path)?[{path,status:"modified" as const}]:[])};
+ return {entryChanged:original.entry!==next.entry,files:paths.flatMap<{path:string;status:"added"|"removed"|"modified"}>(path=>!a.has(path)?[{path,status:"added" as const}]:!b.has(path)?[{path,status:"removed" as const}]:a.get(path)!==b.get(path)?[{path,status:"modified" as const}]:[])};
 }
 export function sourceUsage(p:ReactArtifactProject){const encoder=new TextEncoder();return {files:p.files.length,bytes:p.files.reduce((n,f)=>n+encoder.encode(f.content).byteLength,0)};}
