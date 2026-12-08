@@ -1,8 +1,20 @@
+import {AdvancedChartView} from "./AdvancedChartView";
 import {ChartView} from "./ChartView";
 import type { ReactNode } from "react";
 import { parseRichResponse, type Block } from "./contract";
 type Registry = { [K in Block["type"]]: (block: Extract<Block,{type:K}>) => ReactNode };
 const registry: Registry = {
+ "histogram": b => <AdvancedChartView chart={b}/>,
+ "heatmap": b => <AdvancedChartView chart={b}/>,
+ "radar-chart": b => <AdvancedChartView chart={b}/>,
+ "bubble-chart": b => <AdvancedChartView chart={b}/>,
+ "treemap": b => <AdvancedChartView chart={b}/>,
+ "waterfall": b => <AdvancedChartView chart={b}/>,
+ "funnel": b => <AdvancedChartView chart={b}/>,
+ "boxplot": b => <AdvancedChartView chart={b}/>,
+ "candlestick": b => <AdvancedChartView chart={b}/>,
+ "gauge": b => <AdvancedChartView chart={b}/>,
+ "network-chart": b => <AdvancedChartView chart={b}/>,
  "line-chart": b => <ChartView chart={b}/>,
  "bar-chart": b => <ChartView chart={b}/>,
  "area-chart": b => <ChartView chart={b}/>,
@@ -20,6 +32,17 @@ const registry: Registry = {
 function BlockView({block}:{block:Block}) {
  switch(block.type) {
   case "text": return registry.text(block);
+  case "histogram": return registry["histogram"](block);
+  case "heatmap": return registry["heatmap"](block);
+  case "radar-chart": return registry["radar-chart"](block);
+  case "bubble-chart": return registry["bubble-chart"](block);
+  case "treemap": return registry["treemap"](block);
+  case "waterfall": return registry["waterfall"](block);
+  case "funnel": return registry["funnel"](block);
+  case "boxplot": return registry["boxplot"](block);
+  case "candlestick": return registry["candlestick"](block);
+  case "gauge": return registry["gauge"](block);
+  case "network-chart": return registry["network-chart"](block);
   case "line-chart": return registry["line-chart"](block);
   case "bar-chart": return registry["bar-chart"](block);
   case "area-chart": return registry["area-chart"](block);
