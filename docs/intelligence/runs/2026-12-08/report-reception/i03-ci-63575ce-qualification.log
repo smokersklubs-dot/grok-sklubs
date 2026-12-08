@@ -1,0 +1,689 @@
+﻿2026-12-07T23:37:35.6688031Z Current runner version: '2.338.2'
+2026-12-07T23:37:35.6721279Z ##[group]Runner Image Provisioner
+2026-12-07T23:37:35.6721937Z Hosted Compute Agent
+2026-12-07T23:37:35.6722433Z Version: 20261111.635
+2026-12-07T23:37:35.6722888Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-07T23:37:35.6723353Z Build Date: 2026-11-11T01:49:01Z
+2026-12-07T23:37:35.6723781Z Worker ID: {1fe4b3c5-9226-4190-8d11-53f076dd494e}
+2026-12-07T23:37:35.6724244Z Region: centralus
+2026-12-07T23:37:35.6724624Z Cloud: Azure
+2026-12-07T23:37:35.6724969Z ##[endgroup]
+2026-12-07T23:37:35.6725830Z ##[group]Operating System
+2026-12-07T23:37:35.6726224Z Ubuntu
+2026-12-07T23:37:35.6726579Z 24.04.5
+2026-12-07T23:37:35.6726936Z LTS
+2026-12-07T23:37:35.6727264Z ##[endgroup]
+2026-12-07T23:37:35.6727597Z ##[group]Runner Image
+2026-12-07T23:37:35.6728012Z Image: ubuntu-24.04
+2026-12-07T23:37:35.6728396Z Version: 20261129.29.1
+2026-12-07T23:37:35.6729406Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+2026-12-07T23:37:35.6730274Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+2026-12-07T23:37:35.6730889Z ##[endgroup]
+2026-12-07T23:37:35.6731586Z ##[group]GITHUB_TOKEN Permissions
+2026-12-07T23:37:35.6732806Z Contents: read
+2026-12-07T23:37:35.6733165Z Metadata: read
+2026-12-07T23:37:35.6733549Z ##[endgroup]
+2026-12-07T23:37:35.6734863Z Secret source: Actions
+2026-12-07T23:37:35.6735443Z Cache mode: write
+2026-12-07T23:37:35.6735880Z Prepare workflow directory
+2026-12-07T23:37:35.6936715Z Prepare all required actions
+2026-12-07T23:37:35.6982655Z Getting action download info
+2026-12-07T23:37:36.0374108Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-07T23:37:36.1213982Z Download action repository 'actions/setup-node@v4' (SHA:49933ea5288caeca8642d1e84afbd3f7d6820020)
+2026-12-07T23:37:36.2245223Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-12-07T23:37:36.4174815Z Complete job name: qualification
+2026-12-07T23:37:36.4770388Z ##[group]Run actions/checkout@v4
+2026-12-07T23:37:36.4770790Z with:
+2026-12-07T23:37:36.4771038Z   repository: smokersklubs-dot/grok-sklubs
+2026-12-07T23:37:36.4773159Z   token: ***
+2026-12-07T23:37:36.4773384Z   ssh-strict: true
+2026-12-07T23:37:36.4773616Z   ssh-user: git
+2026-12-07T23:37:36.4773853Z   persist-credentials: true
+2026-12-07T23:37:36.4774110Z   clean: true
+2026-12-07T23:37:36.4774347Z   sparse-checkout-cone-mode: true
+2026-12-07T23:37:36.4774620Z   fetch-depth: 1
+2026-12-07T23:37:36.4774847Z   fetch-tags: false
+2026-12-07T23:37:36.4775082Z   show-progress: true
+2026-12-07T23:37:36.4775319Z   lfs: false
+2026-12-07T23:37:36.4775537Z   submodules: false
+2026-12-07T23:37:36.4775776Z   set-safe-directory: true
+2026-12-07T23:37:36.4776045Z   allow-unsafe-pr-checkout: false
+2026-12-07T23:37:36.4776381Z ##[endgroup]
+2026-12-07T23:37:36.6949758Z Syncing repository: smokersklubs-dot/grok-sklubs
+2026-12-07T23:37:36.6950904Z ##[group]Getting Git version info
+2026-12-07T23:37:36.6951330Z Working directory is '/home/runner/work/grok-sklubs/grok-sklubs'
+2026-12-07T23:37:36.6951855Z [command]/usr/bin/git version
+2026-12-07T23:37:36.7040402Z git version 2.56.1
+2026-12-07T23:37:36.7063428Z ##[endgroup]
+2026-12-07T23:37:36.7072554Z Temporarily overriding HOME='/home/runner/work/_temp/ea8c3ac1-f67b-40af-9d51-654ed36b86be' before making global git config changes
+2026-12-07T23:37:36.7073922Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-07T23:37:36.7081199Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/grok-sklubs/grok-sklubs
+2026-12-07T23:37:36.7153294Z Deleting the contents of '/home/runner/work/grok-sklubs/grok-sklubs'
+2026-12-07T23:37:36.7154524Z ##[group]Initializing the repository
+2026-12-07T23:37:36.7155270Z [command]/usr/bin/git init /home/runner/work/grok-sklubs/grok-sklubs
+2026-12-07T23:37:36.7227983Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-07T23:37:36.7229862Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-07T23:37:36.7230547Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-07T23:37:36.7231040Z hint: call:
+2026-12-07T23:37:36.7231362Z hint:
+2026-12-07T23:37:36.7231883Z hint: 	git config --global init.defaultBranch <name>
+2026-12-07T23:37:36.7232427Z hint:
+2026-12-07T23:37:36.7232837Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-07T23:37:36.7233418Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-07T23:37:36.7233908Z hint:
+2026-12-07T23:37:36.7234288Z hint: 	git branch -m <name>
+2026-12-07T23:37:36.7234726Z hint:
+2026-12-07T23:37:36.7235363Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-07T23:37:36.7238673Z Initialized empty Git repository in /home/runner/work/grok-sklubs/grok-sklubs/.git/
+2026-12-07T23:37:36.7247953Z [command]/usr/bin/git remote add origin https://github.com/smokersklubs-dot/grok-sklubs
+2026-12-07T23:37:36.7296113Z ##[endgroup]
+2026-12-07T23:37:36.7296901Z ##[group]Disabling automatic garbage collection
+2026-12-07T23:37:36.7300848Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-07T23:37:36.7354647Z ##[endgroup]
+2026-12-07T23:37:36.7355056Z ##[group]Setting up auth
+2026-12-07T23:37:36.7359727Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-07T23:37:36.7404888Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-07T23:37:36.7750330Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-07T23:37:36.7786230Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-07T23:37:36.7980280Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-07T23:37:36.8006639Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-07T23:37:36.8189562Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-07T23:37:36.8856351Z ##[endgroup]
+2026-12-07T23:37:36.8857135Z ##[group]Fetching the repository
+2026-12-07T23:37:36.8874668Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +325859c34b8e387624ce5511936f423fbe02fb32:refs/remotes/pull/54/merge
+2026-12-07T23:37:41.7679846Z From https://github.com/smokersklubs-dot/grok-sklubs
+2026-12-07T23:37:41.7681161Z  * [new ref]         325859c34b8e387624ce5511936f423fbe02fb32 -> pull/54/merge
+2026-12-07T23:37:41.7683084Z ##[endgroup]
+2026-12-07T23:37:41.7683800Z ##[group]Determining the checkout info
+2026-12-07T23:37:41.7684539Z ##[endgroup]
+2026-12-07T23:37:41.7684917Z [command]/usr/bin/git sparse-checkout disable
+2026-12-07T23:37:41.7692731Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-07T23:37:41.7724718Z ##[group]Checking out the ref
+2026-12-07T23:37:41.7726840Z [command]/usr/bin/git checkout --progress --force refs/remotes/pull/54/merge
+2026-12-07T23:37:42.7471347Z Note: switching to 'refs/remotes/pull/54/merge'.
+2026-12-07T23:37:42.7472334Z 
+2026-12-07T23:37:42.7472954Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-12-07T23:37:42.7474167Z changes and commit them, and you can discard any commits you make in this
+2026-12-07T23:37:42.7475363Z state without impacting any branches by switching back to a branch.
+2026-12-07T23:37:42.7476120Z 
+2026-12-07T23:37:42.7476591Z If you want to create a new branch to retain commits you create, you may
+2026-12-07T23:37:42.7477986Z do so (now or later) by using -c with the switch command. Example:
+2026-12-07T23:37:42.7478623Z 
+2026-12-07T23:37:42.7478864Z   git switch -c <new-branch-name>
+2026-12-07T23:37:42.7479448Z 
+2026-12-07T23:37:42.7479711Z Or undo this operation with:
+2026-12-07T23:37:42.7480079Z 
+2026-12-07T23:37:42.7480271Z   git switch -
+2026-12-07T23:37:42.7480569Z 
+2026-12-07T23:37:42.7481109Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-12-07T23:37:42.7485127Z 
+2026-12-07T23:37:42.7486230Z HEAD is now at 325859c Merge 63575ce07f8e13acdcb8da230af94e961471172c into e49d74514e83bb617a3b1632ec12a2d3f8057df5
+2026-12-07T23:37:42.7544969Z ##[endgroup]
+2026-12-07T23:37:42.7879572Z [command]/usr/bin/git log -1 --format=%H
+2026-12-07T23:37:42.7911347Z 325859c34b8e387624ce5511936f423fbe02fb32
+2026-12-07T23:37:42.8526947Z ##[group]Run actions/setup-node@v4
+2026-12-07T23:37:42.8527619Z with:
+2026-12-07T23:37:42.8528109Z   node-version: 22
+2026-12-07T23:37:42.8528628Z   cache: npm
+2026-12-07T23:37:42.8529143Z   always-auth: false
+2026-12-07T23:37:42.8529784Z   check-latest: false
+2026-12-07T23:37:42.8536086Z   token: ***
+2026-12-07T23:37:42.8536600Z ##[endgroup]
+2026-12-07T23:37:42.9520428Z Found in cache @ /opt/hostedtoolcache/node/22.23.5/x64
+2026-12-07T23:37:42.9523605Z (node:2121) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-07T23:37:42.9526196Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-07T23:37:42.9528560Z ##[group]Environment details
+2026-12-07T23:37:43.3393333Z node: v22.23.5
+2026-12-07T23:37:43.3393690Z npm: 10.9.9
+2026-12-07T23:37:43.3394116Z yarn: 1.22.22
+2026-12-07T23:37:43.3394947Z ##[endgroup]
+2026-12-07T23:37:43.3408027Z [command]/opt/hostedtoolcache/node/22.23.5/x64/bin/npm config get cache
+2026-12-07T23:37:43.4185704Z /home/runner/.npm
+2026-12-07T23:37:43.5625962Z Cache hit for: node-cache-Linux-x64-npm-f9c9bc129d29be60f01fc4de3df26db1c2e1709acd01cce91431c676951aabc6
+2026-12-07T23:37:43.5690934Z (node:2121) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-07T23:37:44.7407247Z Received 66862593 of 71056897 (94.1%), 63.8 MBs/sec
+2026-12-07T23:37:45.0405951Z Received 71056897 of 71056897 (100.0%), 52.1 MBs/sec
+2026-12-07T23:37:45.0406586Z Cache Size: ~68 MB (71056897 B)
+2026-12-07T23:37:45.0424231Z [command]/usr/bin/tar -xf /home/runner/work/_temp/07cdb67d-7148-4324-9333-fd6fdbcd94ff/cache.tzst -P -C /home/runner/work/grok-sklubs/grok-sklubs --use-compress-program unzstd
+2026-12-07T23:37:45.1375442Z Cache restored successfully
+2026-12-07T23:37:45.1408831Z Cache restored from key: node-cache-Linux-x64-npm-f9c9bc129d29be60f01fc4de3df26db1c2e1709acd01cce91431c676951aabc6
+2026-12-07T23:37:45.1662584Z ##[group]Run npm ci
+2026-12-07T23:37:45.1662808Z [36;1mnpm ci[0m
+2026-12-07T23:37:45.1705667Z shell: /usr/bin/bash -e {0}
+2026-12-07T23:37:45.1705865Z ##[endgroup]
+2026-12-07T23:37:47.6675565Z 
+2026-12-07T23:37:47.6681401Z added 211 packages, and audited 214 packages in 2s
+2026-12-07T23:37:47.6681720Z 
+2026-12-07T23:37:47.6681844Z 71 packages are looking for funding
+2026-12-07T23:37:47.6682026Z   run `npm fund` for details
+2026-12-07T23:37:47.6706896Z 
+2026-12-07T23:37:47.6707203Z 4 vulnerabilities (2 moderate, 1 high, 1 critical)
+2026-12-07T23:37:47.6707376Z 
+2026-12-07T23:37:47.6707521Z To address issues that do not require attention, run:
+2026-12-07T23:37:47.6707711Z   npm audit fix
+2026-12-07T23:37:47.6707795Z 
+2026-12-07T23:37:47.6707949Z To address all issues (including breaking changes), run:
+2026-12-07T23:37:47.6708151Z   npm audit fix --force
+2026-12-07T23:37:47.6708233Z 
+2026-12-07T23:37:47.6708307Z Run `npm audit` for details.
+2026-12-07T23:37:47.7256166Z ##[group]Run npx --no-install playwright install --with-deps chromium
+2026-12-07T23:37:47.7256477Z [36;1mnpx --no-install playwright install --with-deps chromium[0m
+2026-12-07T23:37:47.7294760Z shell: /usr/bin/bash -e {0}
+2026-12-07T23:37:47.7294932Z ##[endgroup]
+2026-12-07T23:37:48.2077497Z Installing dependencies...
+2026-12-07T23:37:48.2121296Z Switching to root user to install dependencies...
+2026-12-07T23:37:48.2672153Z Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [144 B]
+2026-12-07T23:37:48.3066726Z Hit:2 http://azure.archive.ubuntu.com/ubuntu noble InRelease
+2026-12-07T23:37:48.3067791Z Get:6 https://packages.microsoft.com/ubuntu/24.04/prod noble InRelease [3600 B]
+2026-12-07T23:37:48.3075027Z Get:3 http://azure.archive.ubuntu.com/ubuntu noble-updates InRelease [126 kB]
+2026-12-07T23:37:48.3142054Z Get:4 http://azure.archive.ubuntu.com/ubuntu noble-backports InRelease [126 kB]
+2026-12-07T23:37:48.3155689Z Get:5 http://azure.archive.ubuntu.com/ubuntu noble-security InRelease [126 kB]
+2026-12-07T23:37:48.4035535Z Get:7 https://packages.microsoft.com/ubuntu/24.04/prod noble/main arm64 Packages [833 kB]
+2026-12-07T23:37:48.4229589Z Get:8 https://packages.microsoft.com/ubuntu/24.04/prod noble/main amd64 Packages [911 kB]
+2026-12-07T23:37:48.4346477Z Get:9 http://azure.archive.ubuntu.com/ubuntu noble-updates/main amd64 Packages [1549 kB]
+2026-12-07T23:37:48.4399836Z Get:10 http://azure.archive.ubuntu.com/ubuntu noble-updates/main Translation-en [329 kB]
+2026-12-07T23:37:48.4420718Z Get:11 http://azure.archive.ubuntu.com/ubuntu noble-updates/universe amd64 Packages [1755 kB]
+2026-12-07T23:37:48.4480706Z Get:12 http://azure.archive.ubuntu.com/ubuntu noble-updates/universe Translation-en [362 kB]
+2026-12-07T23:37:48.4740587Z Get:13 http://azure.archive.ubuntu.com/ubuntu noble-updates/restricted amd64 Packages [2082 kB]
+2026-12-07T23:37:48.4792608Z Get:14 http://azure.archive.ubuntu.com/ubuntu noble-updates/restricted Translation-en [471 kB]
+2026-12-07T23:37:48.4817226Z Get:15 http://azure.archive.ubuntu.com/ubuntu noble-updates/multiverse amd64 Packages [50.7 kB]
+2026-12-07T23:37:48.4830216Z Get:16 http://azure.archive.ubuntu.com/ubuntu noble-updates/multiverse Translation-en [14.5 kB]
+2026-12-07T23:37:48.4840038Z Get:17 http://azure.archive.ubuntu.com/ubuntu noble-backports/universe amd64 Packages [31.2 kB]
+2026-12-07T23:37:48.5164369Z Get:18 http://azure.archive.ubuntu.com/ubuntu noble-security/main amd64 Packages [1274 kB]
+2026-12-07T23:37:48.5718621Z Get:19 http://azure.archive.ubuntu.com/ubuntu noble-security/main Translation-en [254 kB]
+2026-12-07T23:37:48.5752051Z Get:20 http://azure.archive.ubuntu.com/ubuntu noble-security/universe amd64 Packages [1284 kB]
+2026-12-07T23:37:48.5842353Z Get:21 http://azure.archive.ubuntu.com/ubuntu noble-security/universe Translation-en [272 kB]
+2026-12-07T23:37:48.5866473Z Get:22 http://azure.archive.ubuntu.com/ubuntu noble-security/restricted amd64 Packages [1916 kB]
+2026-12-07T23:37:48.5989078Z Get:23 http://azure.archive.ubuntu.com/ubuntu noble-security/restricted Translation-en [435 kB]
+2026-12-07T23:37:48.6028893Z Get:24 http://azure.archive.ubuntu.com/ubuntu noble-security/multiverse amd64 Packages [54.3 kB]
+2026-12-07T23:37:48.6037493Z Get:25 http://azure.archive.ubuntu.com/ubuntu noble-security/multiverse Translation-en [13.2 kB]
+2026-12-07T23:37:51.8500915Z Fetched 14.3 MB in 1s (13.0 MB/s)
+2026-12-07T23:37:52.7040018Z Reading package lists...
+2026-12-07T23:37:52.7317750Z Reading package lists...
+2026-12-07T23:37:52.9422476Z Building dependency tree...
+2026-12-07T23:37:52.9428078Z Reading state information...
+2026-12-07T23:37:53.0544720Z libatk-bridge2.0-0t64 is already the newest version (2.52.0-1build1).
+2026-12-07T23:37:53.0545178Z libatk-bridge2.0-0t64 set to manually installed.
+2026-12-07T23:37:53.0548096Z libatk1.0-0t64 is already the newest version (2.52.0-1build1).
+2026-12-07T23:37:53.0548647Z libatk1.0-0t64 set to manually installed.
+2026-12-07T23:37:53.0549118Z libatspi2.0-0t64 is already the newest version (2.52.0-1build1).
+2026-12-07T23:37:53.0550431Z libatspi2.0-0t64 set to manually installed.
+2026-12-07T23:37:53.0550920Z libcairo2 is already the newest version (1.18.0-3build1).
+2026-12-07T23:37:53.0551355Z libcairo2 set to manually installed.
+2026-12-07T23:37:53.0552064Z libcups2t64 is already the newest version (2.4.7-1.2ubuntu7.14).
+2026-12-07T23:37:53.0552510Z libcups2t64 set to manually installed.
+2026-12-07T23:37:53.0552967Z libdbus-1-3 is already the newest version (1.14.10-4ubuntu4.1).
+2026-12-07T23:37:53.0553416Z libdbus-1-3 set to manually installed.
+2026-12-07T23:37:53.0553904Z libdrm2 is already the newest version (2.4.125-1ubuntu0.1~24.04.2).
+2026-12-07T23:37:53.0554356Z libdrm2 set to manually installed.
+2026-12-07T23:37:53.0554745Z libgbm1 is already the newest version (25.2.8-0ubuntu0.24.04.5).
+2026-12-07T23:37:53.0555141Z libgbm1 set to manually installed.
+2026-12-07T23:37:53.0555521Z libglib2.0-0t64 is already the newest version (2.80.0-6ubuntu3.10).
+2026-12-07T23:37:53.0555871Z libglib2.0-0t64 set to manually installed.
+2026-12-07T23:37:53.0556189Z libnspr4 is already the newest version (2:4.35-1.1build1).
+2026-12-07T23:37:53.0556411Z libnspr4 set to manually installed.
+2026-12-07T23:37:53.0556702Z libnss3 is already the newest version (2:3.98-1ubuntu0.3).
+2026-12-07T23:37:53.0556942Z libnss3 set to manually installed.
+2026-12-07T23:37:53.0557181Z libpango-1.0-0 is already the newest version (1.52.1+ds-1build1).
+2026-12-07T23:37:53.0557441Z libpango-1.0-0 set to manually installed.
+2026-12-07T23:37:53.0557811Z libx11-6 is already the newest version (2:1.8.7-1ubuntu0.1).
+2026-12-07T23:37:53.0558083Z libx11-6 set to manually installed.
+2026-12-07T23:37:53.0558296Z libxcb1 is already the newest version (1.15-1ubuntu2).
+2026-12-07T23:37:53.0558597Z libxcb1 set to manually installed.
+2026-12-07T23:37:53.0559110Z libxcomposite1 is already the newest version (1:0.4.5-1build3).
+2026-12-07T23:37:53.0559869Z libxcomposite1 set to manually installed.
+2026-12-07T23:37:53.0560318Z libxdamage1 is already the newest version (1:1.1.6-1build1).
+2026-12-07T23:37:53.0560659Z libxdamage1 set to manually installed.
+2026-12-07T23:37:53.0560996Z libxext6 is already the newest version (2:1.3.4-1build2).
+2026-12-07T23:37:53.0561262Z libxext6 set to manually installed.
+2026-12-07T23:37:53.0561483Z libxfixes3 is already the newest version (1:6.0.0-2build1).
+2026-12-07T23:37:53.0561696Z libxfixes3 set to manually installed.
+2026-12-07T23:37:53.0561979Z libxkbcommon0 is already the newest version (1.6.0-1build1).
+2026-12-07T23:37:53.0562304Z libxkbcommon0 set to manually installed.
+2026-12-07T23:37:53.0562639Z libxrandr2 is already the newest version (2:1.5.2-2build1).
+2026-12-07T23:37:53.0562957Z libxrandr2 set to manually installed.
+2026-12-07T23:37:53.0563282Z xvfb is already the newest version (2:21.1.12-1ubuntu1.9).
+2026-12-07T23:37:53.0563746Z fonts-noto-color-emoji is already the newest version (2.047-0ubuntu0.24.04.1).
+2026-12-07T23:37:53.0564210Z libfontconfig1 is already the newest version (2.15.0-1.1ubuntu2).
+2026-12-07T23:37:53.0564575Z libfontconfig1 set to manually installed.
+2026-12-07T23:37:53.0564916Z libfreetype6 is already the newest version (2.13.2+dfsg-1ubuntu0.2).
+2026-12-07T23:37:53.0565150Z libfreetype6 set to manually installed.
+2026-12-07T23:37:53.0565384Z fonts-liberation is already the newest version (1:2.1.5-3).
+2026-12-07T23:37:53.0565611Z fonts-liberation set to manually installed.
+2026-12-07T23:37:53.0565833Z The following additional packages will be installed:
+2026-12-07T23:37:53.0566203Z   libasound2-data xfonts-encodings xfonts-utils
+2026-12-07T23:37:53.0566512Z Suggested packages:
+2026-12-07T23:37:53.0567201Z   alsa-utils libasound2-plugins
+2026-12-07T23:37:53.0567449Z Recommended packages:
+2026-12-07T23:37:53.0567797Z   fonts-ipafont-mincho fonts-tlwg-loma alsa-ucm-conf alsa-topology-conf
+2026-12-07T23:37:53.0725006Z The following NEW packages will be installed:
+2026-12-07T23:37:53.0725612Z   fonts-freefont-ttf fonts-ipafont-gothic fonts-tlwg-loma-otf fonts-unifont
+2026-12-07T23:37:53.0729696Z   fonts-wqy-zenhei xfonts-cyrillic xfonts-encodings xfonts-scalable
+2026-12-07T23:37:53.0730128Z   xfonts-utils
+2026-12-07T23:37:53.0731896Z The following packages will be upgraded:
+2026-12-07T23:37:53.0735860Z   libasound2-data libasound2t64
+2026-12-07T23:37:53.0902025Z 2 upgraded, 9 newly installed, 0 to remove and 72 not upgraded.
+2026-12-07T23:37:53.0902309Z Need to get 21.5 MB of archives.
+2026-12-07T23:37:53.0902559Z After this operation, 79.5 MB of additional disk space will be used.
+2026-12-07T23:37:53.0902944Z Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [144 B]
+2026-12-07T23:37:53.1116177Z Get:2 http://azure.archive.ubuntu.com/ubuntu noble/universe amd64 fonts-ipafont-gothic all 00303-21ubuntu1 [3513 kB]
+2026-12-07T23:37:53.1553324Z Get:3 http://azure.archive.ubuntu.com/ubuntu noble/main amd64 fonts-freefont-ttf all 20211204+svn4273-2 [5641 kB]
+2026-12-07T23:37:53.2726558Z Get:4 http://azure.archive.ubuntu.com/ubuntu noble/universe amd64 fonts-tlwg-loma-otf all 1:0.7.3-1 [107 kB]
+2026-12-07T23:37:53.2768977Z Get:5 http://azure.archive.ubuntu.com/ubuntu noble/universe amd64 fonts-unifont all 1:15.1.01-1build1 [2993 kB]
+2026-12-07T23:37:53.3346931Z Get:6 http://azure.archive.ubuntu.com/ubuntu noble/universe amd64 fonts-wqy-zenhei all 0.9.45-8 [7472 kB]
+2026-12-07T23:37:53.4893118Z Get:7 http://azure.archive.ubuntu.com/ubuntu noble-updates/main amd64 libasound2t64 amd64 1.2.11-1ubuntu0.6 [397 kB]
+2026-12-07T23:37:53.5001319Z Get:8 http://azure.archive.ubuntu.com/ubuntu noble-updates/main amd64 libasound2-data all 1.2.11-1ubuntu0.6 [21.8 kB]
+2026-12-07T23:37:53.5013691Z Get:9 http://azure.archive.ubuntu.com/ubuntu noble/main amd64 xfonts-encodings all 1:1.0.5-0ubuntu2 [578 kB]
+2026-12-07T23:37:53.5103739Z Get:10 http://azure.archive.ubuntu.com/ubuntu noble/main amd64 xfonts-utils amd64 1:7.7+6build3 [94.4 kB]
+2026-12-07T23:37:53.5146792Z Get:11 http://azure.archive.ubuntu.com/ubuntu noble/universe amd64 xfonts-cyrillic all 1:1.0.5+nmu1 [384 kB]
+2026-12-07T23:37:53.5206242Z Get:12 http://azure.archive.ubuntu.com/ubuntu noble/main amd64 xfonts-scalable all 1:1.0.3-1.3 [304 kB]
+2026-12-07T23:37:53.7203853Z Fetched 21.5 MB in 0s (48.2 MB/s)
+2026-12-07T23:37:53.7387754Z Selecting previously unselected package fonts-ipafont-gothic.
+2026-12-07T23:37:53.7607064Z (Reading database ... 
+2026-12-07T23:37:53.7607314Z (Reading database ... 5%
+2026-12-07T23:37:53.7607539Z (Reading database ... 10%
+2026-12-07T23:37:53.7607762Z (Reading database ... 15%
+2026-12-07T23:37:53.7607982Z (Reading database ... 20%
+2026-12-07T23:37:53.7608405Z (Reading database ... 25%
+2026-12-07T23:37:53.7608642Z (Reading database ... 30%
+2026-12-07T23:37:53.7608862Z (Reading database ... 35%
+2026-12-07T23:37:53.7609080Z (Reading database ... 40%
+2026-12-07T23:37:53.7609392Z (Reading database ... 45%
+2026-12-07T23:37:53.7609607Z (Reading database ... 50%
+2026-12-07T23:37:53.7648104Z (Reading database ... 55%
+2026-12-07T23:37:53.8446116Z (Reading database ... 60%
+2026-12-07T23:37:53.9375055Z (Reading database ... 65%
+2026-12-07T23:37:54.0903967Z (Reading database ... 70%
+2026-12-07T23:37:54.2946364Z (Reading database ... 75%
+2026-12-07T23:37:54.3975978Z (Reading database ... 80%
+2026-12-07T23:37:54.5051930Z (Reading database ... 85%
+2026-12-07T23:37:54.5899478Z (Reading database ... 90%
+2026-12-07T23:37:54.7190976Z (Reading database ... 95%
+2026-12-07T23:37:54.7191267Z (Reading database ... 100%
+2026-12-07T23:37:54.7191616Z (Reading database ... 217194 files and directories currently installed.)
+2026-12-07T23:37:54.7228362Z Preparing to unpack .../00-fonts-ipafont-gothic_00303-21ubuntu1_all.deb ...
+2026-12-07T23:37:54.7427030Z Unpacking fonts-ipafont-gothic (00303-21ubuntu1) ...
+2026-12-07T23:37:54.9888115Z Selecting previously unselected package fonts-freefont-ttf.
+2026-12-07T23:37:55.0000664Z Preparing to unpack .../01-fonts-freefont-ttf_20211204+svn4273-2_all.deb ...
+2026-12-07T23:37:55.0007021Z Unpacking fonts-freefont-ttf (20211204+svn4273-2) ...
+2026-12-07T23:37:55.0907833Z Selecting previously unselected package fonts-tlwg-loma-otf.
+2026-12-07T23:37:55.1022718Z Preparing to unpack .../02-fonts-tlwg-loma-otf_1%3a0.7.3-1_all.deb ...
+2026-12-07T23:37:55.1029348Z Unpacking fonts-tlwg-loma-otf (1:0.7.3-1) ...
+2026-12-07T23:37:55.1244432Z Selecting previously unselected package fonts-unifont.
+2026-12-07T23:37:55.1355464Z Preparing to unpack .../03-fonts-unifont_1%3a15.1.01-1build1_all.deb ...
+2026-12-07T23:37:55.1362550Z Unpacking fonts-unifont (1:15.1.01-1build1) ...
+2026-12-07T23:37:55.3458036Z Selecting previously unselected package fonts-wqy-zenhei.
+2026-12-07T23:37:55.3612461Z Preparing to unpack .../04-fonts-wqy-zenhei_0.9.45-8_all.deb ...
+2026-12-07T23:37:55.3798827Z Unpacking fonts-wqy-zenhei (0.9.45-8) ...
+2026-12-07T23:37:55.9033302Z Preparing to unpack .../05-libasound2t64_1.2.11-1ubuntu0.6_amd64.deb ...
+2026-12-07T23:37:55.9066594Z Unpacking libasound2t64:amd64 (1.2.11-1ubuntu0.6) over (1.2.11-1ubuntu0.5) ...
+2026-12-07T23:37:55.9439305Z Preparing to unpack .../06-libasound2-data_1.2.11-1ubuntu0.6_all.deb ...
+2026-12-07T23:37:55.9455504Z Unpacking libasound2-data (1.2.11-1ubuntu0.6) over (1.2.11-1ubuntu0.5) ...
+2026-12-07T23:37:55.9855722Z Selecting previously unselected package xfonts-encodings.
+2026-12-07T23:37:55.9973507Z Preparing to unpack .../07-xfonts-encodings_1%3a1.0.5-0ubuntu2_all.deb ...
+2026-12-07T23:37:55.9981016Z Unpacking xfonts-encodings (1:1.0.5-0ubuntu2) ...
+2026-12-07T23:37:56.0234718Z Selecting previously unselected package xfonts-utils.
+2026-12-07T23:37:56.0343062Z Preparing to unpack .../08-xfonts-utils_1%3a7.7+6build3_amd64.deb ...
+2026-12-07T23:37:56.0349393Z Unpacking xfonts-utils (1:7.7+6build3) ...
+2026-12-07T23:37:56.0699965Z Selecting previously unselected package xfonts-cyrillic.
+2026-12-07T23:37:56.0810491Z Preparing to unpack .../09-xfonts-cyrillic_1%3a1.0.5+nmu1_all.deb ...
+2026-12-07T23:37:56.0945639Z Unpacking xfonts-cyrillic (1:1.0.5+nmu1) ...
+2026-12-07T23:37:56.1234112Z Selecting previously unselected package xfonts-scalable.
+2026-12-07T23:37:56.1344955Z Preparing to unpack .../10-xfonts-scalable_1%3a1.0.3-1.3_all.deb ...
+2026-12-07T23:37:56.1352632Z Unpacking xfonts-scalable (1:1.0.3-1.3) ...
+2026-12-07T23:37:56.1745588Z Setting up fonts-wqy-zenhei (0.9.45-8) ...
+2026-12-07T23:37:56.1844412Z Setting up fonts-freefont-ttf (20211204+svn4273-2) ...
+2026-12-07T23:37:56.1860607Z Setting up libasound2-data (1.2.11-1ubuntu0.6) ...
+2026-12-07T23:37:56.1877239Z Setting up libasound2t64:amd64 (1.2.11-1ubuntu0.6) ...
+2026-12-07T23:37:56.1894838Z Setting up fonts-tlwg-loma-otf (1:0.7.3-1) ...
+2026-12-07T23:37:56.1911560Z Setting up xfonts-encodings (1:1.0.5-0ubuntu2) ...
+2026-12-07T23:37:56.1928092Z Setting up fonts-ipafont-gothic (00303-21ubuntu1) ...
+2026-12-07T23:37:56.1981743Z update-alternatives: using /usr/share/fonts/opentype/ipafont-gothic/ipag.ttf to provide /usr/share/fonts/truetype/fonts-japanese-gothic.ttf (fonts-japanese-gothic.ttf) in auto mode
+2026-12-07T23:37:56.1996103Z Setting up fonts-unifont (1:15.1.01-1build1) ...
+2026-12-07T23:37:56.2013825Z Setting up xfonts-utils (1:7.7+6build3) ...
+2026-12-07T23:37:56.2050075Z Setting up xfonts-cyrillic (1:1.0.5+nmu1) ...
+2026-12-07T23:37:56.2297589Z Setting up xfonts-scalable (1:1.0.3-1.3) ...
+2026-12-07T23:37:56.2524272Z Processing triggers for libc-bin (2.39-0ubuntu8.12) ...
+2026-12-07T23:37:56.4455340Z Processing triggers for man-db (2.12.0-4build2) ...
+2026-12-07T23:37:56.4476282Z Not building database; man-db/auto-update is not 'true'.
+2026-12-07T23:37:56.4487377Z Processing triggers for fontconfig (2.15.0-1.1ubuntu2) ...
+2026-12-07T23:37:57.0139518Z 
+2026-12-07T23:37:57.0140136Z Running kernel seems to be up-to-date.
+2026-12-07T23:37:57.0140397Z 
+2026-12-07T23:37:57.0140536Z No services need to be restarted.
+2026-12-07T23:37:57.0140700Z 
+2026-12-07T23:37:57.0140835Z No containers need to be restarted.
+2026-12-07T23:37:57.0140992Z 
+2026-12-07T23:37:57.0141155Z No user sessions are running outdated binaries.
+2026-12-07T23:37:57.0141346Z 
+2026-12-07T23:37:57.0141594Z No VM guests are running outdated hypervisor (qemu) binaries on this host.
+2026-12-07T23:37:57.7964770Z Downloading Chromium 141.0.7390.37 (playwright build v1194) from https://cdn.playwright.dev/dbazure/download/playwright/builds/chromium/1194/chromium-linux.zip
+2026-12-07T23:37:57.9519581Z |                                                                                |   0% of 173.9 MiB
+2026-12-07T23:37:58.1491078Z |■■■■■■■■                                                                        |  10% of 173.9 MiB
+2026-12-07T23:37:58.2474054Z |■■■■■■■■■■■■■■■■                                                                |  20% of 173.9 MiB
+2026-12-07T23:37:58.3523414Z |■■■■■■■■■■■■■■■■■■■■■■■■                                                        |  30% of 173.9 MiB
+2026-12-07T23:37:58.4441796Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                                |  40% of 173.9 MiB
+2026-12-07T23:37:58.5923140Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                        |  50% of 173.9 MiB
+2026-12-07T23:37:58.6895168Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                |  60% of 173.9 MiB
+2026-12-07T23:37:58.7771215Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                        |  70% of 173.9 MiB
+2026-12-07T23:37:58.8745485Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                |  80% of 173.9 MiB
+2026-12-07T23:37:59.0520425Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■        |  90% of 173.9 MiB
+2026-12-07T23:37:59.2100649Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100% of 173.9 MiB
+2026-12-07T23:38:01.2669357Z Chromium 141.0.7390.37 (playwright build v1194) downloaded to /home/runner/.cache/ms-playwright/chromium-1194
+2026-12-07T23:38:01.2671653Z Downloading FFMPEG playwright build v1011 from https://cdn.playwright.dev/dbazure/download/playwright/builds/ffmpeg/1011/ffmpeg-linux.zip
+2026-12-07T23:38:01.3991443Z |                                                                                |   0% of 2.3 MiB
+2026-12-07T23:38:01.4296171Z |■■■■■■■■                                                                        |  10% of 2.3 MiB
+2026-12-07T23:38:01.4414323Z |■■■■■■■■■■■■■■■■                                                                |  20% of 2.3 MiB
+2026-12-07T23:38:01.4490029Z |■■■■■■■■■■■■■■■■■■■■■■■■                                                        |  30% of 2.3 MiB
+2026-12-07T23:38:01.4549884Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                                |  40% of 2.3 MiB
+2026-12-07T23:38:01.4588756Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                        |  50% of 2.3 MiB
+2026-12-07T23:38:01.4629570Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                |  60% of 2.3 MiB
+2026-12-07T23:38:01.4664740Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                        |  70% of 2.3 MiB
+2026-12-07T23:38:01.4689085Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                |  80% of 2.3 MiB
+2026-12-07T23:38:01.4713145Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■        |  90% of 2.3 MiB
+2026-12-07T23:38:01.4733313Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100% of 2.3 MiB
+2026-12-07T23:38:01.5059428Z FFMPEG playwright build v1011 downloaded to /home/runner/.cache/ms-playwright/ffmpeg-1011
+2026-12-07T23:38:01.5062241Z Downloading Chromium Headless Shell 141.0.7390.37 (playwright build v1194) from https://cdn.playwright.dev/dbazure/download/playwright/builds/chromium/1194/chromium-headless-shell-linux.zip
+2026-12-07T23:38:01.6680409Z |                                                                                |   0% of 104.3 MiB
+2026-12-07T23:38:01.8959128Z |■■■■■■■■                                                                        |  10% of 104.3 MiB
+2026-12-07T23:38:02.0298192Z |■■■■■■■■■■■■■■■■                                                                |  20% of 104.3 MiB
+2026-12-07T23:38:02.1592052Z |■■■■■■■■■■■■■■■■■■■■■■■■                                                        |  30% of 104.3 MiB
+2026-12-07T23:38:02.2650105Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                                |  40% of 104.3 MiB
+2026-12-07T23:38:02.4006774Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                        |  50% of 104.3 MiB
+2026-12-07T23:38:02.5113333Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                |  60% of 104.3 MiB
+2026-12-07T23:38:02.6276345Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                        |  70% of 104.3 MiB
+2026-12-07T23:38:02.7205081Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                |  80% of 104.3 MiB
+2026-12-07T23:38:02.8324488Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■        |  90% of 104.3 MiB
+2026-12-07T23:38:02.9486244Z |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100% of 104.3 MiB
+2026-12-07T23:38:04.0317544Z Chromium Headless Shell 141.0.7390.37 (playwright build v1194) downloaded to /home/runner/.cache/ms-playwright/chromium_headless_shell-1194
+2026-12-07T23:38:04.1382933Z ##[group]Run node --import tsx --test --test-timeout=120000 server/test/evaluation-journey.test.ts
+2026-12-07T23:38:04.1383369Z [36;1mnode --import tsx --test --test-timeout=120000 server/test/evaluation-journey.test.ts[0m
+2026-12-07T23:38:04.1417156Z shell: /usr/bin/bash -e {0}
+2026-12-07T23:38:04.1417301Z env:
+2026-12-07T23:38:04.1417464Z   EVALUATION_TEST_ARTIFACTS_DIR: qualification-artifacts/journey
+2026-12-07T23:38:04.1417664Z ##[endgroup]
+2026-12-07T23:38:04.2079954Z TAP version 13
+2026-12-07T23:38:06.3819815Z # (node:3015) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+2026-12-07T23:38:06.3822160Z # (Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-07T23:38:07.2788002Z # Subtest: real Chromium, production memory and a distinct reviewer complete the ordered journey with verifiable artifacts
+2026-12-07T23:38:07.2792117Z ok 1 - real Chromium, production memory and a distinct reviewer complete the ordered journey with verifiable artifacts
+2026-12-07T23:38:07.2792926Z   ---
+2026-12-07T23:38:07.2793656Z   duration_ms: 898.683884
+2026-12-07T23:38:07.2794111Z   type: 'test'
+2026-12-07T23:38:07.2794303Z   ...
+2026-12-07T23:38:07.5952697Z # Subtest: a fluent claim without browser, memory or delegation actions cannot pass
+2026-12-07T23:38:07.5953353Z ok 2 - a fluent claim without browser, memory or delegation actions cannot pass
+2026-12-07T23:38:07.5954126Z   ---
+2026-12-07T23:38:07.5954313Z   duration_ms: 316.349905
+2026-12-07T23:38:07.5954514Z   type: 'test'
+2026-12-07T23:38:07.5954685Z   ...
+2026-12-07T23:38:08.0342821Z # Subtest: a reviewer that repeats the worker's values without reading Chromium is not independent verification
+2026-12-07T23:38:08.0343577Z ok 3 - a reviewer that repeats the worker's values without reading Chromium is not independent verification
+2026-12-07T23:38:08.0343969Z   ---
+2026-12-07T23:38:08.0344154Z   duration_ms: 438.858827
+2026-12-07T23:38:08.0344359Z   type: 'test'
+2026-12-07T23:38:08.0344564Z   ...
+2026-12-07T23:38:09.1376097Z # Subtest: an agreeing reviewer cannot silently replace an incorrect recalled reference or quantity
+2026-12-07T23:38:09.1376808Z ok 4 - an agreeing reviewer cannot silently replace an incorrect recalled reference or quantity
+2026-12-07T23:38:09.1377157Z   ---
+2026-12-07T23:38:09.1377350Z   duration_ms: 1103.569813
+2026-12-07T23:38:09.1377549Z   type: 'test'
+2026-12-07T23:38:09.1377714Z   ...
+2026-12-07T23:38:09.6903251Z # Subtest: worker and reviewer share one model-call limit
+2026-12-07T23:38:09.6903805Z ok 5 - worker and reviewer share one model-call limit
+2026-12-07T23:38:09.6904112Z   ---
+2026-12-07T23:38:09.6904306Z   duration_ms: 552.625253
+2026-12-07T23:38:09.6904499Z   type: 'test'
+2026-12-07T23:38:09.6904694Z   ...
+2026-12-07T23:38:10.1191454Z # Subtest: tool-call exhaustion stops dispatch, preserves its failed receipt and does not restart with saved values
+2026-12-07T23:38:10.1192352Z ok 6 - tool-call exhaustion stops dispatch, preserves its failed receipt and does not restart with saved values
+2026-12-07T23:38:10.1192778Z   ---
+2026-12-07T23:38:10.1192990Z   duration_ms: 428.721999
+2026-12-07T23:38:10.1193139Z   type: 'test'
+2026-12-07T23:38:10.1193253Z   ...
+2026-12-07T23:38:10.4410156Z # Subtest: arbitrary URLs and native commands are denied without leaving the controlled fixture
+2026-12-07T23:38:10.4411476Z ok 7 - arbitrary URLs and native commands are denied without leaving the controlled fixture
+2026-12-07T23:38:10.4411863Z   ---
+2026-12-07T23:38:10.4412049Z   duration_ms: 317.659901
+2026-12-07T23:38:10.4412246Z   type: 'test'
+2026-12-07T23:38:10.4412409Z   ...
+2026-12-07T23:38:10.4412899Z # Subtest: production memory handlers persist through a separate SQLite connection and recall only the owning bot's note
+2026-12-07T23:38:10.4413632Z ok 8 - production memory handlers persist through a separate SQLite connection and recall only the owning bot's note
+2026-12-07T23:38:10.4414041Z   ---
+2026-12-07T23:38:10.4414210Z   duration_ms: 4.236572
+2026-12-07T23:38:10.4414716Z   type: 'test'
+2026-12-07T23:38:10.4414888Z   ...
+2026-12-07T23:38:10.4590242Z # Subtest: an already cancelled run calls neither models nor browser, and a missing Chromium is an explicit failure
+2026-12-07T23:38:10.4591139Z ok 9 - an already cancelled run calls neither models nor browser, and a missing Chromium is an explicit failure
+2026-12-07T23:38:10.4591618Z   ---
+2026-12-07T23:38:10.4591815Z   duration_ms: 3.822098
+2026-12-07T23:38:10.4592063Z   type: 'test'
+2026-12-07T23:38:10.4592249Z   ...
+2026-12-07T23:38:10.4592642Z # Subtest: ownership, fresh memory and offline recall are checked before model dispatch
+2026-12-07T23:38:10.4593270Z ok 10 - ownership, fresh memory and offline recall are checked before model dispatch
+2026-12-07T23:38:10.4593777Z   ---
+2026-12-07T23:38:10.4593951Z   duration_ms: 2.324347
+2026-12-07T23:38:10.4594155Z   type: 'test'
+2026-12-07T23:38:10.4594321Z   ...
+2026-12-07T23:38:10.5022631Z 1..10
+2026-12-07T23:38:10.5022865Z # tests 10
+2026-12-07T23:38:10.5023070Z # suites 0
+2026-12-07T23:38:10.5023248Z # pass 10
+2026-12-07T23:38:10.5023406Z # fail 0
+2026-12-07T23:38:10.5023938Z # cancelled 0
+2026-12-07T23:38:10.5024116Z # skipped 0
+2026-12-07T23:38:10.5024274Z # todo 0
+2026-12-07T23:38:10.5024461Z # duration_ms 6301.567863
+2026-12-07T23:38:10.5103760Z ##[group]Run node --test scripts/evaluation-center.test.mjs
+2026-12-07T23:38:10.5104019Z [36;1mnode --test scripts/evaluation-center.test.mjs[0m
+2026-12-07T23:38:10.5137829Z shell: /usr/bin/bash -e {0}
+2026-12-07T23:38:10.5137968Z env:
+2026-12-07T23:38:10.5138082Z   SKLUBOT_REQUIRE_BROWSER: 1
+2026-12-07T23:38:10.5138261Z   SKLUBOT_EVALUATION_SHOTS: qualification-artifacts/dashboard
+2026-12-07T23:38:10.5138447Z ##[endgroup]
+2026-12-07T23:38:10.5454918Z TAP version 13
+2026-12-07T23:38:13.3579536Z # Subtest: imported real failure: honest costs, safe evidence, reset, comparison and responsive access
+2026-12-07T23:38:13.3585256Z ok 1 - imported real failure: honest costs, safe evidence, reset, comparison and responsive access
+2026-12-07T23:38:13.3585688Z   ---
+2026-12-07T23:38:13.3585885Z   duration_ms: 2659.663372
+2026-12-07T23:38:13.3586144Z   type: 'test'
+2026-12-07T23:38:13.3586321Z   ...
+2026-12-07T23:38:13.3932795Z 1..1
+2026-12-07T23:38:13.3933039Z # tests 1
+2026-12-07T23:38:13.3933525Z # suites 0
+2026-12-07T23:38:13.3933699Z # pass 1
+2026-12-07T23:38:13.3934337Z # fail 0
+2026-12-07T23:38:13.3934791Z # cancelled 0
+2026-12-07T23:38:13.3935061Z # skipped 0
+2026-12-07T23:38:13.3935712Z # todo 0
+2026-12-07T23:38:13.3935964Z # duration_ms 2854.61837
+2026-12-07T23:38:13.4018088Z ##[group]Run node --test scripts/ui-controls.test.mjs scripts/settings-recovery.test.mjs scripts/chat-navigation-reliability.test.mjs scripts/usage-keys-responsive.test.mjs
+2026-12-07T23:38:13.4018740Z [36;1mnode --test scripts/ui-controls.test.mjs scripts/settings-recovery.test.mjs scripts/chat-navigation-reliability.test.mjs scripts/usage-keys-responsive.test.mjs[0m
+2026-12-07T23:38:13.4051683Z shell: /usr/bin/bash -e {0}
+2026-12-07T23:38:13.4051824Z env:
+2026-12-07T23:38:13.4051937Z   SKLUBOT_REQUIRE_BROWSER: 1
+2026-12-07T23:38:13.4052172Z   SKLUBOT_UI_AUDIT_SHOTS: /home/runner/work/grok-sklubs/grok-sklubs/qualification-artifacts/ui
+2026-12-07T23:38:13.4052420Z ##[endgroup]
+2026-12-07T23:38:13.4410578Z TAP version 13
+2026-12-07T23:38:18.0190082Z # Subtest: room side conversation preserves a new draft and rejects duplicate submissions
+2026-12-07T23:38:18.0201079Z ok 1 - room side conversation preserves a new draft and rejects duplicate submissions
+2026-12-07T23:38:18.0201761Z   ---
+2026-12-07T23:38:18.0202172Z   duration_ms: 4237.299624
+2026-12-07T23:38:18.0202928Z   type: 'test'
+2026-12-07T23:38:18.0203253Z   ...
+2026-12-07T23:38:20.1657747Z # Subtest: parallel side conversation preserves a new draft and rejects duplicate submissions
+2026-12-07T23:38:20.1676552Z ok 2 - parallel side conversation preserves a new draft and rejects duplicate submissions
+2026-12-07T23:38:20.1690031Z   ---
+2026-12-07T23:38:20.1690765Z   duration_ms: 2147.02818
+2026-12-07T23:38:20.1691385Z   type: 'test'
+2026-12-07T23:38:20.1691710Z   ...
+2026-12-07T23:38:21.8765906Z # Subtest: starting a parallel conversation preserves panels opened while the request is pending
+2026-12-07T23:38:21.8781411Z ok 3 - starting a parallel conversation preserves panels opened while the request is pending
+2026-12-07T23:38:21.8782047Z   ---
+2026-12-07T23:38:21.8782458Z   duration_ms: 1707.759728
+2026-12-07T23:38:21.8782904Z   type: 'test'
+2026-12-07T23:38:21.8783206Z   ...
+2026-12-07T23:38:23.8217777Z # Subtest: switching or resetting conversations isolates an in-flight send and its eventual result
+2026-12-07T23:38:23.8218559Z ok 4 - switching or resetting conversations isolates an in-flight send and its eventual result
+2026-12-07T23:38:23.8218962Z   ---
+2026-12-07T23:38:23.8219292Z   duration_ms: 1947.468415
+2026-12-07T23:38:23.8219514Z   type: 'test'
+2026-12-07T23:38:23.8219690Z   ...
+2026-12-07T23:38:25.6608700Z # Subtest: mobile navigation keeps keyboard focus, closes with Escape and uses the mobile toggle
+2026-12-07T23:38:25.6665501Z ok 5 - mobile navigation keeps keyboard focus, closes with Escape and uses the mobile toggle
+2026-12-07T23:38:25.6692271Z   ---
+2026-12-07T23:38:25.6717166Z   duration_ms: 1838.843226
+2026-12-07T23:38:25.6718247Z   type: 'test'
+2026-12-07T23:38:25.6718626Z   ...
+2026-12-07T23:38:28.4217623Z # Subtest: message memory loads once per conversation, survives reload and recovers from a failed update
+2026-12-07T23:38:28.4221104Z ok 6 - message memory loads once per conversation, survives reload and recovers from a failed update
+2026-12-07T23:38:28.4221724Z   ---
+2026-12-07T23:38:28.4222096Z   duration_ms: 2760.669269
+2026-12-07T23:38:28.4222449Z   type: 'test'
+2026-12-07T23:38:28.4222745Z   ...
+2026-12-07T23:38:29.6745893Z # Subtest: the composer only offers resetting a conversation to its owner
+2026-12-07T23:38:29.6749766Z ok 7 - the composer only offers resetting a conversation to its owner
+2026-12-07T23:38:29.6750108Z   ---
+2026-12-07T23:38:29.6750309Z   duration_ms: 1253.002931
+2026-12-07T23:38:29.6750523Z   type: 'test'
+2026-12-07T23:38:29.6750701Z   ...
+2026-12-07T23:38:29.7630241Z # Subtest: settings forms retain their errors, recover, and keep asynchronous controls usable
+2026-12-07T23:38:29.7630746Z     # Subtest: e-mail 2FA and failed reads are recoverable at 390/1440 px in both themes
+2026-12-07T23:38:29.7631220Z     ok 1 - e-mail 2FA and failed reads are recoverable at 390/1440 px in both themes
+2026-12-07T23:38:29.7631492Z       ---
+2026-12-07T23:38:29.7631644Z       duration_ms: 5322.680505
+2026-12-07T23:38:29.7632434Z       type: 'test'
+2026-12-07T23:38:29.7632594Z       ...
+2026-12-07T23:38:29.7632999Z     # Subtest: SMTP and password recovery distinguish temporary failures from absent settings or expired links
+2026-12-07T23:38:29.7633619Z     ok 2 - SMTP and password recovery distinguish temporary failures from absent settings or expired links
+2026-12-07T23:38:29.7633998Z       ---
+2026-12-07T23:38:29.7634181Z       duration_ms: 3066.755725
+2026-12-07T23:38:29.7634392Z       type: 'test'
+2026-12-07T23:38:29.7634563Z       ...
+2026-12-07T23:38:29.7634954Z     # Subtest: SMTP settings stay hidden without a request when the signed-in account is not the server owner
+2026-12-07T23:38:29.7635564Z     ok 3 - SMTP settings stay hidden without a request when the signed-in account is not the server owner
+2026-12-07T23:38:29.7635923Z       ---
+2026-12-07T23:38:29.7636097Z       duration_ms: 414.632373
+2026-12-07T23:38:29.7636316Z       type: 'test'
+2026-12-07T23:38:29.7636498Z       ...
+2026-12-07T23:38:29.7636865Z     # Subtest: closed OAuth popups release the button and late replies never navigate the main page
+2026-12-07T23:38:29.7637438Z     ok 4 - closed OAuth popups release the button and late replies never navigate the main page
+2026-12-07T23:38:29.7637824Z       ---
+2026-12-07T23:38:29.7638017Z       duration_ms: 2355.265469
+2026-12-07T23:38:29.7638226Z       type: 'test'
+2026-12-07T23:38:29.7638392Z       ...
+2026-12-07T23:38:29.7638631Z     # Subtest: StrictMode confirms a single-use e-mail link once and keeps its successful result
+2026-12-07T23:38:29.7638989Z     ok 5 - StrictMode confirms a single-use e-mail link once and keeps its successful result
+2026-12-07T23:38:29.7639407Z       ---
+2026-12-07T23:38:29.7639522Z       duration_ms: 868.468216
+2026-12-07T23:38:29.7639662Z       type: 'test'
+2026-12-07T23:38:29.7639821Z       ...
+2026-12-07T23:38:29.7640240Z     # Subtest: StrictMode starts 2FA once and the real account page immediately updates the e-mail code requirement
+2026-12-07T23:38:29.7640903Z     ok 6 - StrictMode starts 2FA once and the real account page immediately updates the e-mail code requirement
+2026-12-07T23:38:29.7641307Z       ---
+2026-12-07T23:38:29.7641497Z       duration_ms: 1358.955856
+2026-12-07T23:38:29.7641708Z       type: 'test'
+2026-12-07T23:38:29.7641886Z       ...
+2026-12-07T23:38:29.7642287Z     # Subtest: switching providers, retrying diagnostics, and rejected autosaves preserve the correct state
+2026-12-07T23:38:29.7642913Z     ok 7 - switching providers, retrying diagnostics, and rejected autosaves preserve the correct state
+2026-12-07T23:38:29.7643823Z       ---
+2026-12-07T23:38:29.7643996Z       duration_ms: 914.849692
+2026-12-07T23:38:29.7644210Z       type: 'test'
+2026-12-07T23:38:29.7644386Z       ...
+2026-12-07T23:38:29.7644555Z     1..7
+2026-12-07T23:38:29.7644947Z ok 8 - settings forms retain their errors, recover, and keep asynchronous controls usable
+2026-12-07T23:38:29.7645289Z   ---
+2026-12-07T23:38:29.7645406Z   duration_ms: 14856.622186
+2026-12-07T23:38:29.7645547Z   type: 'test'
+2026-12-07T23:38:29.7645663Z   ...
+2026-12-07T23:38:29.7645938Z # Subtest: shared controls: copy errors, failed confirmations and modal keyboard focus remain usable
+2026-12-07T23:38:29.7646339Z ok 9 - shared controls: copy errors, failed confirmations and modal keyboard focus remain usable
+2026-12-07T23:38:29.7646580Z   ---
+2026-12-07T23:38:29.7646694Z   duration_ms: 4246.102029
+2026-12-07T23:38:29.7646826Z   type: 'test'
+2026-12-07T23:38:29.7646943Z   ...
+2026-12-07T23:38:29.7647210Z # Subtest: usage by key: phone table is bounded, named and keyboard-scrollable to its final column
+2026-12-07T23:38:29.7647602Z     # Subtest: usage keys show a failed read, retry, and retain the last known figures during a failed refresh
+2026-12-07T23:38:29.7647992Z     ok 1 - usage keys show a failed read, retry, and retain the last known figures during a failed refresh
+2026-12-07T23:38:29.7648234Z       ---
+2026-12-07T23:38:29.7648349Z       duration_ms: 539.645088
+2026-12-07T23:38:29.7648609Z       type: 'test'
+2026-12-07T23:38:29.7648725Z       ...
+2026-12-07T23:38:29.7648986Z     # Subtest: usage caps recover without reopening settings and keep existing controls during a failed refresh
+2026-12-07T23:38:29.7649614Z     ok 2 - usage caps recover without reopening settings and keep existing controls during a failed refresh
+2026-12-07T23:38:29.7649865Z       ---
+2026-12-07T23:38:29.7649979Z       duration_ms: 679.717049
+2026-12-07T23:38:29.7650116Z       type: 'test'
+2026-12-07T23:38:29.7650230Z       ...
+2026-12-07T23:38:29.7650445Z     # Subtest: computer hours preserve an unfinished cap and show the actual saved value
+2026-12-07T23:38:29.7650774Z     ok 3 - computer hours preserve an unfinished cap and show the actual saved value
+2026-12-07T23:38:29.7650989Z       ---
+2026-12-07T23:38:29.7651102Z       duration_ms: 855.591588
+2026-12-07T23:38:29.7651241Z       type: 'test'
+2026-12-07T23:38:29.7651354Z       ...
+2026-12-07T23:38:29.7651457Z     1..3
+2026-12-07T23:38:29.7651713Z ok 10 - usage by key: phone table is bounded, named and keyboard-scrollable to its final column
+2026-12-07T23:38:29.7651945Z   ---
+2026-12-07T23:38:29.7652057Z   duration_ms: 8311.150417
+2026-12-07T23:38:29.7652191Z   type: 'test'
+2026-12-07T23:38:29.7652303Z   ...
+2026-12-07T23:38:29.7652582Z # Subtest: responsive guard still rejects hidden table overflow, oversized frames and clipped final columns
+2026-12-07T23:38:29.7653006Z ok 11 - responsive guard still rejects hidden table overflow, oversized frames and clipped final columns
+2026-12-07T23:38:29.7653258Z   ---
+2026-12-07T23:38:29.7653372Z   duration_ms: 98.109453
+2026-12-07T23:38:29.7653505Z   type: 'test'
+2026-12-07T23:38:29.7653617Z   ...
+2026-12-07T23:38:29.7653718Z 1..11
+2026-12-07T23:38:29.7653820Z # tests 21
+2026-12-07T23:38:29.7653929Z # suites 0
+2026-12-07T23:38:29.7654041Z # pass 21
+2026-12-07T23:38:29.7654145Z # fail 0
+2026-12-07T23:38:29.7654252Z # cancelled 0
+2026-12-07T23:38:29.7654373Z # skipped 0
+2026-12-07T23:38:29.7654561Z # todo 0
+2026-12-07T23:38:29.7654749Z # duration_ms 16333.514335
+2026-12-07T23:38:29.7761401Z ##[group]Run actions/upload-artifact@v4
+2026-12-07T23:38:29.7761570Z with:
+2026-12-07T23:38:29.7761697Z   name: qualification-evidence
+2026-12-07T23:38:29.7761856Z   path: qualification-artifacts/
+2026-12-07T23:38:29.7762011Z   if-no-files-found: warn
+2026-12-07T23:38:29.7762156Z   retention-days: 14
+2026-12-07T23:38:29.7762285Z   compression-level: 6
+2026-12-07T23:38:29.7762412Z   overwrite: false
+2026-12-07T23:38:29.7762542Z   include-hidden-files: false
+2026-12-07T23:38:29.7762689Z ##[endgroup]
+2026-12-07T23:38:29.8843807Z (node:4877) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-07T23:38:29.8844292Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-07T23:38:29.8960424Z With the provided path, there will be 52 files uploaded
+2026-12-07T23:38:29.8960976Z Artifact name is valid!
+2026-12-07T23:38:29.8961331Z Root directory input is valid!
+2026-12-07T23:38:30.1992477Z Beginning upload of artifact content to blob storage
+2026-12-07T23:38:30.2730982Z (node:4877) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-07T23:38:30.7580975Z Uploaded bytes 1821473
+2026-12-07T23:38:30.8104533Z Finished uploading artifact content to blob storage!
+2026-12-07T23:38:30.8105183Z SHA256 digest of uploaded artifact zip is ba482930534c9b5c66011990a86cc326943ba7b6c9eb5c15a65aadf1cfd63fdf
+2026-12-07T23:38:30.8106280Z Finalizing artifact upload
+2026-12-07T23:38:31.1730826Z Artifact qualification-evidence.zip successfully finalized. Artifact ID 16116094591
+2026-12-07T23:38:31.1732442Z Artifact qualification-evidence has been successfully uploaded! Final size is 1821473 bytes. Artifact ID is 16116094591
+2026-12-07T23:38:31.1735862Z Artifact download URL: https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176299/artifacts/16116094591
+2026-12-07T23:38:31.1912976Z Post job cleanup.
+2026-12-07T23:38:31.2768555Z (node:4889) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-07T23:38:31.2769097Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-07T23:38:31.2772570Z Cache hit occurred on the primary key node-cache-Linux-x64-npm-f9c9bc129d29be60f01fc4de3df26db1c2e1709acd01cce91431c676951aabc6, not saving cache.
+2026-12-07T23:38:31.2898066Z Post job cleanup.
+2026-12-07T23:38:31.3744335Z [command]/usr/bin/git version
+2026-12-07T23:38:31.3780149Z git version 2.56.1
+2026-12-07T23:38:31.3802515Z Temporarily overriding HOME='/home/runner/work/_temp/2e9a54d3-be21-40d4-849c-f3bc32f306eb' before making global git config changes
+2026-12-07T23:38:31.3803323Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-07T23:38:31.3805393Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/grok-sklubs/grok-sklubs
+2026-12-07T23:38:31.3839074Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-07T23:38:31.3879481Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-07T23:38:31.4230330Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-07T23:38:31.4280223Z http.https://github.com/.extraheader
+2026-12-07T23:38:31.4291394Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-07T23:38:31.4328533Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-07T23:38:31.4598404Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-07T23:38:31.4635770Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-07T23:38:31.4979422Z Cleaning up orphan processes
+2026-12-07T23:38:31.5241840Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+

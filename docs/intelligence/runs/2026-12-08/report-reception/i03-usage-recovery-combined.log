@@ -1,0 +1,14 @@
+▶ usage by key: phone table is bounded, named and keyboard-scrollable to its final column
+  ✔ usage keys show a failed read, retry, and retain the last known figures during a failed refresh (502.161448ms)
+  ✔ usage caps recover without reopening settings and keep existing controls during a failed refresh (573.810527ms)
+  ✔ computer hours preserve an unfinished cap and show the actual saved value (546.633815ms)
+✔ usage by key: phone table is bounded, named and keyboard-scrollable to its final column (7902.308318ms)
+✔ responsive guard still rejects hidden table overflow, oversized frames and clipped final columns (58.121109ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8619.677368

@@ -1,0 +1,34 @@
+✔ imported real failure: honest costs, safe evidence, reset, comparison and responsive access (4956.927992ms)
+✔ parses the recorded mission and derives totals instead of trusting supplied aggregates (3.15824ms)
+✔ unknown subscription cost remains unknown while declared zero stays a measured zero (0.532578ms)
+✔ partial telemetry is counted explicitly and failed calls contribute to latency (0.415438ms)
+✔ zero-call failed missions do not invent latency or free usage (0.430287ms)
+✔ fails closed on malformed JSON, unsupported versions and missing limits (0.951795ms)
+✔ enforces byte, string, nesting and collection bounds before rendering (12.771112ms)
+✔ rejects prototype keys and non-finite numeric input (0.958307ms)
+✔ rejects a passing claim with failed checks or contradictory status (0.808285ms)
+✔ passing missions cannot retain errors or omit a nonempty final report (1.697482ms)
+✔ passing missions need a received response, including their own lane when recorded (1.782041ms)
+✔ optional evidence hashes must have the generated SHA-256 format without claiming verification (2.179836ms)
+✔ local successes cannot contradict explicit native terminal, exit or model evidence (3.232711ms)
+✔ native matching allows pre-spawn failures and rejected actions without losing later successes (1.465568ms)
+✔ quote native responses must belong to the bot identified by the recorded lane (0.676187ms)
+✔ successful missions may recover from a failed tool receipt (0.633518ms)
+✔ the committed native failure remains importable with unknown consumption and cost (18.936238ms)
+✔ requires each selected mission and repetition exactly once (0.673863ms)
+✔ rejects missing call order, negative costs, conflicting sources and impossible token usage (0.417263ms)
+✔ rejects backward timestamps and invalid fixture digests (0.240681ms)
+✔ retains tool evidence, artifact paths and hostile-looking text as inert data (0.979406ms)
+✔ preserves bounded native failure diagnostics and declared source provenance (0.508513ms)
+✔ compares distinct models only when recorded evaluation conditions match (0.624381ms)
+✔ identifies each comparison mismatch instead of presenting a ranking (2.152255ms)
+✔ quote comparisons retain reviewer conditions while allowing the primary model to differ (2.188222ms)
+✔ different dirty source hashes cannot be compared even with the same base revision (1.250384ms)
+ℹ tests 26
+ℹ suites 0
+ℹ pass 26
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5703.853835

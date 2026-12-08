@@ -1,10 +1,14 @@
 # I03 — Real Intelligence Qualification : bilan technique et tentative réelle
 
+## Point de suivi
+
+Ce document conserve le bilan des versions `a3fd0f1` et `74dee6c`. La [suite du 8 décembre](I03-REPORT-RECEPTION.md) décrit les corrections d’import, le vérificateur hors ligne et l’intégration des reprises d’interface au commit `63575ce`.
+
 ## Résultat établi
 
 La PR nº 54 a été réconciliée avec `main` au commit **a3fd0f1cba69411f7534fbce0a786b098eea038d**. GitHub a confirmé `mergeable: true` après la mise à jour. La PR reste en brouillon, sans fusion dans `main` ni déploiement.
 
-La tête de travail est désormais **74dee6c7c460bcf14c7d8b6e4f5402ca4b0c85c9**. Ce commit ultérieur ne modifie que la fixture du test FreeLLMAPI ; le code applicatif est identique à `a3fd0f1`. Les preuves et résultats ci-dessous sont rattachés à leur version effective.
+La tête de travail à l’issue de cette phase était **74dee6c7c460bcf14c7d8b6e4f5402ca4b0c85c9**. Ce commit ultérieur ne modifie que la fixture du test FreeLLMAPI ; le code applicatif est identique à `a3fd0f1`. Les preuves et résultats ci-dessous sont rattachés à leur version effective.
 
 Les trois campagnes finales de CI sur `74dee6c` ont réussi : CI de la PR, CI push et recette Android de la PR. Ces validations automatisées établissent les résultats techniques décrits ci-dessous ; **la première mission réussie par un modèle réellement connecté reste à obtenir**.
 

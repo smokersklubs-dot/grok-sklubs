@@ -1,0 +1,40 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> sklubot@0.1.0 check:i18n
+> node --test scripts/i18n/check-languages.test.mjs
+
+✔ fr: no problem in its texts (2.03243ms)
+✔ fr: coverage 100% is at least its floor (100%) (0.270808ms)
+ℹ web 8264/8264, webSide 473/473, mobile 608/608, mobileServer 16/16, server 2964/2964
+✔ en: no problem in its texts (0.116468ms)
+✔ en: coverage 100% is at least its floor (100%) (0.166693ms)
+ℹ web 8264/8264, webSide 473/473, mobile 608/608, mobileServer 16/16, server 2964/2964
+✔ es: no problem in its texts (0.139912ms)
+✔ es: coverage 98.5% is at least its floor (95%) (0.142647ms)
+ℹ web 8138/8264, webSide 473/473, mobile 608/608, mobileServer 16/16, server 2910/2964
+✔ de: no problem in its texts (0.207138ms)
+✔ de: coverage 98.5% is at least its floor (95%) (0.208791ms)
+ℹ web 8138/8264, webSide 473/473, mobile 608/608, mobileServer 16/16, server 2910/2964
+✔ it: no problem in its texts (0.137287ms)
+✔ it: coverage 98.5% is at least its floor (95%) (0.232335ms)
+ℹ web 8138/8264, webSide 473/473, mobile 608/608, mobileServer 16/16, server 2910/2964
+✔ pt: no problem in its texts (0.228668ms)
+✔ pt: coverage 98.5% is at least its floor (95%) (0.148668ms)
+ℹ web 8138/8264, webSide 473/473, mobile 608/608, mobileServer 16/16, server 2910/2964
+✔ zh: no problem in its texts (0.069741ms)
+✔ zh: coverage 98.5% is at least its floor (95%) (0.065022ms)
+ℹ web 8082/8208, webSide 473/473, mobile 604/604, mobileServer 16/16, server 2910/2964
+✔ French and English are complete on every surface (813.424298ms)
+✔ every language of the list is checked, and Chinese needs only the _other forms (0.780874ms)
+✔ the rules catch broken translations (placeholders, links, code, plurals, unknown keys, empty texts) (0.785522ms)
+✔ no new inline French/English text (`x === "fr" ? … : …`) outside scripts/i18n/inline-allowlist.json (362.89859ms)
+✔ the inline scan catches the forms it should and ignores comments, lookups and optional chaining (0.229861ms)
+✔ plural slots {n|one|other} must count a shown placeholder and give two forms (0.681568ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5713.764736

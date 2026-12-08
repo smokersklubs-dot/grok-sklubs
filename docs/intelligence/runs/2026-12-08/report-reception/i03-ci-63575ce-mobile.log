@@ -1,0 +1,424 @@
+﻿2026-12-07T23:38:36.6754270Z Current runner version: '2.338.2'
+2026-12-07T23:38:36.6802688Z ##[group]Runner Image Provisioner
+2026-12-07T23:38:36.6803588Z Hosted Compute Agent
+2026-12-07T23:38:36.6804311Z Version: 20261111.635
+2026-12-07T23:38:36.6805003Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-07T23:38:36.6805952Z Build Date: 2026-11-11T01:49:01Z
+2026-12-07T23:38:36.6806833Z Worker ID: {b24bdf2c-1fba-4be8-bd95-d49f73d64a1f}
+2026-12-07T23:38:36.6807591Z Region: westus3
+2026-12-07T23:38:36.6808212Z Cloud: Azure
+2026-12-07T23:38:36.6808996Z ##[endgroup]
+2026-12-07T23:38:36.6810502Z ##[group]Operating System
+2026-12-07T23:38:36.6811284Z Ubuntu
+2026-12-07T23:38:36.6811847Z 24.04.5
+2026-12-07T23:38:36.6812426Z LTS
+2026-12-07T23:38:36.6813044Z ##[endgroup]
+2026-12-07T23:38:36.6813632Z ##[group]Runner Image
+2026-12-07T23:38:36.6814294Z Image: ubuntu-24.04
+2026-12-07T23:38:36.6814911Z Version: 20261129.29.1
+2026-12-07T23:38:36.6816435Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+2026-12-07T23:38:36.6818034Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+2026-12-07T23:38:36.6819067Z ##[endgroup]
+2026-12-07T23:38:36.6820280Z ##[group]GITHUB_TOKEN Permissions
+2026-12-07T23:38:36.6822229Z Contents: read
+2026-12-07T23:38:36.6822907Z Metadata: read
+2026-12-07T23:38:36.6823535Z ##[endgroup]
+2026-12-07T23:38:36.6825989Z Secret source: Actions
+2026-12-07T23:38:36.6827064Z Cache mode: write
+2026-12-07T23:38:36.6827892Z Prepare workflow directory
+2026-12-07T23:38:36.7281364Z Prepare all required actions
+2026-12-07T23:38:36.7349222Z Getting action download info
+2026-12-07T23:38:37.0819570Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-07T23:38:37.2361414Z Download action repository 'actions/setup-node@v4' (SHA:49933ea5288caeca8642d1e84afbd3f7d6820020)
+2026-12-07T23:38:37.4502327Z Complete job name: mobile
+2026-12-07T23:38:37.5416230Z ##[group]Run actions/checkout@v4
+2026-12-07T23:38:37.5417244Z with:
+2026-12-07T23:38:37.5417739Z   repository: smokersklubs-dot/grok-sklubs
+2026-12-07T23:38:37.5421743Z   token: ***
+2026-12-07T23:38:37.5422224Z   ssh-strict: true
+2026-12-07T23:38:37.5422694Z   ssh-user: git
+2026-12-07T23:38:37.5423169Z   persist-credentials: true
+2026-12-07T23:38:37.5423676Z   clean: true
+2026-12-07T23:38:37.5424150Z   sparse-checkout-cone-mode: true
+2026-12-07T23:38:37.5424699Z   fetch-depth: 1
+2026-12-07T23:38:37.5425149Z   fetch-tags: false
+2026-12-07T23:38:37.5425776Z   show-progress: true
+2026-12-07T23:38:37.5426255Z   lfs: false
+2026-12-07T23:38:37.5426681Z   submodules: false
+2026-12-07T23:38:37.5427153Z   set-safe-directory: true
+2026-12-07T23:38:37.5427690Z   allow-unsafe-pr-checkout: false
+2026-12-07T23:38:37.5428505Z ##[endgroup]
+2026-12-07T23:38:37.8473541Z Syncing repository: smokersklubs-dot/grok-sklubs
+2026-12-07T23:38:37.8475816Z ##[group]Getting Git version info
+2026-12-07T23:38:37.8477029Z Working directory is '/home/runner/work/grok-sklubs/grok-sklubs'
+2026-12-07T23:38:37.8478815Z [command]/usr/bin/git version
+2026-12-07T23:38:37.8602392Z git version 2.56.1
+2026-12-07T23:38:37.8623718Z ##[endgroup]
+2026-12-07T23:38:37.8638275Z Temporarily overriding HOME='/home/runner/work/_temp/f42355f5-e758-4ced-b19f-a3aca534942c' before making global git config changes
+2026-12-07T23:38:37.8643386Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-07T23:38:37.8644700Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/grok-sklubs/grok-sklubs
+2026-12-07T23:38:37.8713389Z Deleting the contents of '/home/runner/work/grok-sklubs/grok-sklubs'
+2026-12-07T23:38:37.8719087Z ##[group]Initializing the repository
+2026-12-07T23:38:37.8725706Z [command]/usr/bin/git init /home/runner/work/grok-sklubs/grok-sklubs
+2026-12-07T23:38:37.8841043Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-07T23:38:37.8842961Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-07T23:38:37.8845424Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-07T23:38:37.8847250Z hint: call:
+2026-12-07T23:38:37.8848158Z hint:
+2026-12-07T23:38:37.8849145Z hint: 	git config --global init.defaultBranch <name>
+2026-12-07T23:38:37.8850314Z hint:
+2026-12-07T23:38:37.8851542Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-07T23:38:37.8853348Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-07T23:38:37.8855057Z hint:
+2026-12-07T23:38:37.8856188Z hint: 	git branch -m <name>
+2026-12-07T23:38:37.8857200Z hint:
+2026-12-07T23:38:37.8858466Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-07T23:38:37.8860422Z Initialized empty Git repository in /home/runner/work/grok-sklubs/grok-sklubs/.git/
+2026-12-07T23:38:37.8864102Z [command]/usr/bin/git remote add origin https://github.com/smokersklubs-dot/grok-sklubs
+2026-12-07T23:38:37.8914879Z ##[endgroup]
+2026-12-07T23:38:37.8916228Z ##[group]Disabling automatic garbage collection
+2026-12-07T23:38:37.8919681Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-07T23:38:37.8954887Z ##[endgroup]
+2026-12-07T23:38:37.8956405Z ##[group]Setting up auth
+2026-12-07T23:38:37.8963566Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-07T23:38:37.9009469Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-07T23:38:37.9423658Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-07T23:38:37.9467447Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-07T23:38:37.9744419Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-07T23:38:37.9800134Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-07T23:38:38.0042555Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-07T23:38:38.0098842Z ##[endgroup]
+2026-12-07T23:38:38.0099718Z ##[group]Fetching the repository
+2026-12-07T23:38:38.0111372Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +325859c34b8e387624ce5511936f423fbe02fb32:refs/remotes/pull/54/merge
+2026-12-07T23:38:43.0417576Z From https://github.com/smokersklubs-dot/grok-sklubs
+2026-12-07T23:38:43.0419499Z  * [new ref]         325859c34b8e387624ce5511936f423fbe02fb32 -> pull/54/merge
+2026-12-07T23:38:43.0433315Z ##[endgroup]
+2026-12-07T23:38:43.0434940Z ##[group]Determining the checkout info
+2026-12-07T23:38:43.0436907Z ##[endgroup]
+2026-12-07T23:38:43.0445384Z [command]/usr/bin/git sparse-checkout disable
+2026-12-07T23:38:43.0534197Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-07T23:38:43.0577455Z ##[group]Checking out the ref
+2026-12-07T23:38:43.0582077Z [command]/usr/bin/git checkout --progress --force refs/remotes/pull/54/merge
+2026-12-07T23:38:44.0923993Z Updating files:  40% (1644/4072)
+2026-12-07T23:38:44.0963329Z Updating files:  41% (1670/4072)
+2026-12-07T23:38:44.1004844Z Updating files:  42% (1711/4072)
+2026-12-07T23:38:44.1246189Z Updating files:  43% (1751/4072)
+2026-12-07T23:38:44.1268318Z Updating files:  44% (1792/4072)
+2026-12-07T23:38:44.1291178Z Updating files:  45% (1833/4072)
+2026-12-07T23:38:44.1313784Z Updating files:  46% (1874/4072)
+2026-12-07T23:38:44.1337608Z Updating files:  47% (1914/4072)
+2026-12-07T23:38:44.1360157Z Updating files:  48% (1955/4072)
+2026-12-07T23:38:44.1381538Z Updating files:  49% (1996/4072)
+2026-12-07T23:38:44.1409752Z Updating files:  50% (2036/4072)
+2026-12-07T23:38:44.1437285Z Updating files:  51% (2077/4072)
+2026-12-07T23:38:44.1474769Z Updating files:  52% (2118/4072)
+2026-12-07T23:38:44.1511123Z Updating files:  53% (2159/4072)
+2026-12-07T23:38:44.1545336Z Updating files:  54% (2199/4072)
+2026-12-07T23:38:44.1579816Z Updating files:  55% (2240/4072)
+2026-12-07T23:38:44.1610138Z Updating files:  56% (2281/4072)
+2026-12-07T23:38:44.1641485Z Updating files:  57% (2322/4072)
+2026-12-07T23:38:44.1669683Z Updating files:  58% (2362/4072)
+2026-12-07T23:38:44.1703698Z Updating files:  59% (2403/4072)
+2026-12-07T23:38:44.1739910Z Updating files:  60% (2444/4072)
+2026-12-07T23:38:44.1835028Z Updating files:  61% (2484/4072)
+2026-12-07T23:38:44.1863916Z Updating files:  62% (2525/4072)
+2026-12-07T23:38:44.1890373Z Updating files:  63% (2566/4072)
+2026-12-07T23:38:44.1923422Z Updating files:  64% (2607/4072)
+2026-12-07T23:38:44.1962767Z Updating files:  65% (2647/4072)
+2026-12-07T23:38:44.2002809Z Updating files:  66% (2688/4072)
+2026-12-07T23:38:44.2037992Z Updating files:  67% (2729/4072)
+2026-12-07T23:38:44.2073492Z Updating files:  68% (2769/4072)
+2026-12-07T23:38:44.2109298Z Updating files:  69% (2810/4072)
+2026-12-07T23:38:44.2143341Z Updating files:  70% (2851/4072)
+2026-12-07T23:38:44.2176367Z Updating files:  71% (2892/4072)
+2026-12-07T23:38:44.2208461Z Updating files:  72% (2932/4072)
+2026-12-07T23:38:44.2243394Z Updating files:  73% (2973/4072)
+2026-12-07T23:38:44.2277883Z Updating files:  74% (3014/4072)
+2026-12-07T23:38:44.2318244Z Updating files:  75% (3054/4072)
+2026-12-07T23:38:44.2355793Z Updating files:  76% (3095/4072)
+2026-12-07T23:38:44.2393060Z Updating files:  77% (3136/4072)
+2026-12-07T23:38:44.2430178Z Updating files:  78% (3177/4072)
+2026-12-07T23:38:44.2469915Z Updating files:  79% (3217/4072)
+2026-12-07T23:38:44.2538689Z Updating files:  80% (3258/4072)
+2026-12-07T23:38:44.3114603Z Updating files:  81% (3299/4072)
+2026-12-07T23:38:44.3137438Z Updating files:  82% (3340/4072)
+2026-12-07T23:38:44.3158364Z Updating files:  83% (3380/4072)
+2026-12-07T23:38:44.3189894Z Updating files:  84% (3421/4072)
+2026-12-07T23:38:44.3221132Z Updating files:  85% (3462/4072)
+2026-12-07T23:38:44.3250434Z Updating files:  86% (3502/4072)
+2026-12-07T23:38:44.3281050Z Updating files:  87% (3543/4072)
+2026-12-07T23:38:44.3309561Z Updating files:  88% (3584/4072)
+2026-12-07T23:38:44.3335719Z Updating files:  89% (3625/4072)
+2026-12-07T23:38:44.3365291Z Updating files:  90% (3665/4072)
+2026-12-07T23:38:44.3396929Z Updating files:  91% (3706/4072)
+2026-12-07T23:38:44.3426439Z Updating files:  92% (3747/4072)
+2026-12-07T23:38:44.3461618Z Updating files:  93% (3787/4072)
+2026-12-07T23:38:44.3489690Z Updating files:  94% (3828/4072)
+2026-12-07T23:38:44.3518268Z Updating files:  95% (3869/4072)
+2026-12-07T23:38:44.3556876Z Updating files:  96% (3910/4072)
+2026-12-07T23:38:44.3578768Z Updating files:  97% (3950/4072)
+2026-12-07T23:38:44.3605718Z Updating files:  98% (3991/4072)
+2026-12-07T23:38:44.3653107Z Updating files:  99% (4032/4072)
+2026-12-07T23:38:44.3653974Z Updating files: 100% (4072/4072)
+2026-12-07T23:38:44.3654558Z Updating files: 100% (4072/4072), done.
+2026-12-07T23:38:44.3692853Z Note: switching to 'refs/remotes/pull/54/merge'.
+2026-12-07T23:38:44.3693605Z 
+2026-12-07T23:38:44.3694278Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-12-07T23:38:44.3695118Z changes and commit them, and you can discard any commits you make in this
+2026-12-07T23:38:44.3695940Z state without impacting any branches by switching back to a branch.
+2026-12-07T23:38:44.3696503Z 
+2026-12-07T23:38:44.3696839Z If you want to create a new branch to retain commits you create, you may
+2026-12-07T23:38:44.3697610Z do so (now or later) by using -c with the switch command. Example:
+2026-12-07T23:38:44.3698060Z 
+2026-12-07T23:38:44.3698243Z   git switch -c <new-branch-name>
+2026-12-07T23:38:44.3698535Z 
+2026-12-07T23:38:44.3698706Z Or undo this operation with:
+2026-12-07T23:38:44.3698977Z 
+2026-12-07T23:38:44.3699147Z   git switch -
+2026-12-07T23:38:44.3699350Z 
+2026-12-07T23:38:44.3699710Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-12-07T23:38:44.3700544Z 
+2026-12-07T23:38:44.3700949Z HEAD is now at 325859c Merge 63575ce07f8e13acdcb8da230af94e961471172c into e49d74514e83bb617a3b1632ec12a2d3f8057df5
+2026-12-07T23:38:44.3769561Z ##[endgroup]
+2026-12-07T23:38:44.3827074Z [command]/usr/bin/git log -1 --format=%H
+2026-12-07T23:38:44.3864563Z 325859c34b8e387624ce5511936f423fbe02fb32
+2026-12-07T23:38:44.4215869Z ##[group]Run actions/setup-node@v4
+2026-12-07T23:38:44.4216201Z with:
+2026-12-07T23:38:44.4216399Z   node-version: 22
+2026-12-07T23:38:44.4216615Z   cache: npm
+2026-12-07T23:38:44.4216862Z   cache-dependency-path: mobile/package-lock.json
+2026-12-07T23:38:44.4217171Z   always-auth: false
+2026-12-07T23:38:44.4217386Z   check-latest: false
+2026-12-07T23:38:44.4220056Z   token: ***
+2026-12-07T23:38:44.4220267Z ##[endgroup]
+2026-12-07T23:38:44.6036345Z Found in cache @ /opt/hostedtoolcache/node/22.23.5/x64
+2026-12-07T23:38:44.6040538Z (node:2375) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-07T23:38:44.6041859Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-07T23:38:44.6044364Z ##[group]Environment details
+2026-12-07T23:38:47.0762085Z node: v22.23.5
+2026-12-07T23:38:47.0762412Z npm: 10.9.9
+2026-12-07T23:38:47.0762611Z yarn: 1.22.22
+2026-12-07T23:38:47.0764002Z ##[endgroup]
+2026-12-07T23:38:47.0787704Z [command]/opt/hostedtoolcache/node/22.23.5/x64/bin/npm config get cache
+2026-12-07T23:38:47.3218150Z /home/runner/.npm
+2026-12-07T23:38:47.6202609Z Cache hit for: node-cache-Linux-x64-npm-dc11f4a2abb9bc0087bd1632670c9781ad5fd38a9f803b0b76a39028210c939a
+2026-12-07T23:38:47.6348953Z (node:2375) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-07T23:38:48.9015044Z Received 37748736 of 208270944 (18.1%), 36.0 MBs/sec
+2026-12-07T23:38:49.9015803Z Received 163577856 of 208270944 (78.5%), 78.0 MBs/sec
+2026-12-07T23:38:50.1756295Z Received 208270944 of 208270944 (100.0%), 87.3 MBs/sec
+2026-12-07T23:38:50.1757846Z Cache Size: ~199 MB (208270944 B)
+2026-12-07T23:38:50.1838614Z [command]/usr/bin/tar -xf /home/runner/work/_temp/f8e4a896-f75c-4c9b-b3e5-7bf26017ef42/cache.tzst -P -C /home/runner/work/grok-sklubs/grok-sklubs --use-compress-program unzstd
+2026-12-07T23:38:50.6412933Z Cache restored successfully
+2026-12-07T23:38:50.6518589Z Cache restored from key: node-cache-Linux-x64-npm-dc11f4a2abb9bc0087bd1632670c9781ad5fd38a9f803b0b76a39028210c939a
+2026-12-07T23:38:50.6820812Z ##[group]Run npm ci
+2026-12-07T23:38:50.6821146Z [36;1mnpm ci[0m
+2026-12-07T23:38:50.6946332Z shell: /usr/bin/bash -e {0}
+2026-12-07T23:38:50.6946620Z ##[endgroup]
+2026-12-07T23:38:57.0048218Z npm warn deprecated inflight@1.0.6: This module is not supported, and leaks memory. Do not use it. Check out lru-cache if you want a good and tested way to coalesce async requests by a key value, which is much more comprehensive and powerful.
+2026-12-07T23:38:57.2570216Z npm warn deprecated whatwg-encoding@3.1.1: Use @exodus/bytes instead for a more spec-conformant and faster implementation
+2026-12-07T23:38:57.2705460Z npm warn deprecated glob@7.2.3: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+2026-12-07T23:38:59.1931819Z npm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+2026-12-07T23:38:59.1939827Z npm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+2026-12-07T23:38:59.1952115Z npm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+2026-12-07T23:38:59.1956380Z npm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+2026-12-07T23:38:59.1960438Z npm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+2026-12-07T23:38:59.1964444Z npm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+2026-12-07T23:38:59.1968599Z npm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+2026-12-07T23:39:13.2242293Z 
+2026-12-07T23:39:13.2243333Z added 1080 packages, and audited 1081 packages in 22s
+2026-12-07T23:39:13.2243985Z 
+2026-12-07T23:39:13.2244680Z 100 packages are looking for funding
+2026-12-07T23:39:13.2245379Z   run `npm fund` for details
+2026-12-07T23:39:13.2719454Z 
+2026-12-07T23:39:13.2719987Z 25 vulnerabilities (1 low, 23 moderate, 1 critical)
+2026-12-07T23:39:13.2720437Z 
+2026-12-07T23:39:13.2720743Z To address issues that do not require attention, run:
+2026-12-07T23:39:13.2721104Z   npm audit fix
+2026-12-07T23:39:13.2721235Z 
+2026-12-07T23:39:13.2721477Z To address all issues (including breaking changes), run:
+2026-12-07T23:39:13.2721837Z   npm audit fix --force
+2026-12-07T23:39:13.2721997Z 
+2026-12-07T23:39:13.2722131Z Run `npm audit` for details.
+2026-12-07T23:39:13.4177688Z ##[group]Run npm run qa
+2026-12-07T23:39:13.4177979Z [36;1mnpm run qa[0m
+2026-12-07T23:39:13.4223632Z shell: /usr/bin/bash -e {0}
+2026-12-07T23:39:13.4223901Z ##[endgroup]
+2026-12-07T23:39:13.5411210Z 
+2026-12-07T23:39:13.5411679Z > sklubot-mobile@1.0.0 qa
+2026-12-07T23:39:13.5412838Z > tsc --noEmit && jest && node --test scripts/store-check.test.mjs scripts/demo-watch.test.mjs scripts/store-listing.test.mjs
+2026-12-07T23:39:13.5413344Z 
+2026-12-07T23:39:23.6402108Z PASS __tests__/client.test.ts
+2026-12-07T23:39:27.0455324Z PASS __tests__/chatplus.test.ts (7.34 s)
+2026-12-07T23:39:27.1776103Z PASS __tests__/cards.test.ts
+2026-12-07T23:39:27.2457378Z PASS __tests__/voice.test.ts (7.56 s)
+2026-12-07T23:39:27.4046319Z PASS __tests__/screen.test.ts
+2026-12-07T23:39:27.4710727Z PASS __tests__/liveactivity.test.ts
+2026-12-07T23:39:27.5666989Z PASS __tests__/reducers.test.ts
+2026-12-07T23:39:27.6347237Z PASS __tests__/offlinedrafts.test.ts
+2026-12-07T23:39:27.7416837Z PASS __tests__/character.test.ts
+2026-12-07T23:39:27.8806955Z PASS __tests__/listen.test.ts
+2026-12-07T23:39:27.9576765Z PASS __tests__/sse.test.ts
+2026-12-07T23:39:27.9847116Z PASS __tests__/characterMotionPreferences.test.ts
+2026-12-07T23:39:28.0606962Z PASS __tests__/items.test.ts
+2026-12-07T23:39:28.1128028Z PASS __tests__/inbox.test.ts
+2026-12-07T23:39:28.2076695Z PASS __tests__/markdown.test.ts
+2026-12-07T23:39:28.2140602Z PASS __tests__/origin.test.ts
+2026-12-07T23:39:28.3216866Z PASS __tests__/phonerequests.test.ts
+2026-12-07T23:39:28.3849266Z PASS __tests__/queuednotes.test.ts
+2026-12-07T23:39:28.4326857Z PASS __tests__/report.test.ts
+2026-12-07T23:39:28.4867376Z PASS __tests__/chantier.test.ts
+2026-12-07T23:39:28.5439739Z PASS __tests__/qrsignin.test.ts
+2026-12-07T23:39:28.6309577Z PASS __tests__/cookie.test.ts
+2026-12-07T23:39:28.8823861Z PASS __tests__/background.test.ts
+2026-12-07T23:39:29.0489364Z PASS __tests__/errorboundary.test.ts
+2026-12-07T23:39:29.0519349Z PASS __tests__/notify.test.ts
+2026-12-07T23:39:30.7521226Z PASS __tests__/characterLifecycle.test.ts (7.106 s)
+2026-12-07T23:39:30.7681617Z   ● Console
+2026-12-07T23:39:30.7681900Z 
+2026-12-07T23:39:30.7682097Z     console.error
+2026-12-07T23:39:30.7683709Z       You called act(async () => ...) without await. This could lead to unexpected testing behaviour, interleaving multiple act calls and mixing their scopes. You should - await act(async () => ...);
+2026-12-07T23:39:30.7684692Z 
+2026-12-07T23:39:30.7685140Z     [0m [90m 54 |[39m   [36mconst[39m root [33m=[39m createRoot()[33m;[39m
+2026-12-07T23:39:30.7687231Z      [90m 55 |[39m   [36mawait[39m act([36masync[39m () [33m=>[39m { root[33m.[39mrender(createElement([33mCharacter[39m[33m,[39m { bot[33m:[39m bot(type)[33m,[39m size[33m,[39m state }))[33m;[39m })[33m;[39m
+2026-12-07T23:39:30.7690013Z     [31m[1m>[22m[39m[90m 56 |[39m   [36mawait[39m act([36masync[39m () [33m=>[39m { [36mawait[39m [33mPromise[39m[33m.[39mresolve()[33m;[39m jest[33m.[39madvanceTimersByTime([35m300[39m)[33m;[39m })[33m;[39m
+2026-12-07T23:39:30.7691555Z      [90m    |[39m                                                         [31m[1m^[22m[39m
+2026-12-07T23:39:30.7692257Z      [90m 57 |[39m   [36mreturn[39m root[33m;[39m
+2026-12-07T23:39:30.7692738Z      [90m 58 |[39m }
+2026-12-07T23:39:30.7693280Z      [90m 59 |[39m[0m
+2026-12-07T23:39:30.7693498Z 
+2026-12-07T23:39:30.7693790Z       at node_modules/react/cjs/react.development.js:911:21
+2026-12-07T23:39:30.7694542Z       at runJobs (node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:1042:22)
+2026-12-07T23:39:30.7695473Z       at runInitialJobs (node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:2316:13)
+2026-12-07T23:39:30.7696700Z       at doTick (node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:2444:13)
+2026-12-07T23:39:30.7697569Z       at Object.tick (node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:2491:20)
+2026-12-07T23:39:30.7698939Z       at advanceTimersByTime (__tests__/characterLifecycle.test.ts:56:57)
+2026-12-07T23:39:30.7699896Z       at asyncGeneratorStep (node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+2026-12-07T23:39:30.7700785Z       at _next (node_modules/@babel/runtime/helpers/asyncToGenerator.js:17:9)
+2026-12-07T23:39:30.7701230Z 
+2026-12-07T23:39:30.8510112Z 
+2026-12-07T23:39:30.8513649Z Test Suites: 26 passed, 26 total
+2026-12-07T23:39:30.8514286Z Tests:       136 passed, 136 total
+2026-12-07T23:39:30.8514775Z Snapshots:   0 total
+2026-12-07T23:39:30.8515177Z Time:        11.523 s
+2026-12-07T23:39:30.8515739Z Ran all test suites.
+2026-12-07T23:39:30.9096721Z TAP version 13
+2026-12-07T23:39:30.9901639Z # Subtest: only https addresses (or http on this computer)
+2026-12-07T23:39:30.9910634Z ok 1 - only https addresses (or http on this computer)
+2026-12-07T23:39:30.9911460Z   ---
+2026-12-07T23:39:30.9912171Z   duration_ms: 1.438194
+2026-12-07T23:39:30.9912804Z   type: 'test'
+2026-12-07T23:39:30.9913320Z   ...
+2026-12-07T23:39:30.9916767Z # Subtest: a healthy server passes its 3 reads; degraded still counts as up
+2026-12-07T23:39:30.9919146Z ok 2 - a healthy server passes its 3 reads; degraded still counts as up
+2026-12-07T23:39:30.9919984Z   ---
+2026-12-07T23:39:30.9920442Z   duration_ms: 34.542846
+2026-12-07T23:39:30.9921018Z   type: 'test'
+2026-12-07T23:39:30.9921504Z   ...
+2026-12-07T23:39:30.9922170Z # Subtest: down, wrong answer and no answer are failures
+2026-12-07T23:39:30.9964034Z ok 3 - down, wrong answer and no answer are failures
+2026-12-07T23:39:30.9971686Z   ---
+2026-12-07T23:39:30.9972569Z   duration_ms: 2.115709
+2026-12-07T23:39:30.9973564Z   type: 'test'
+2026-12-07T23:39:30.9974091Z   ...
+2026-12-07T23:39:30.9975086Z # Subtest: watch: --once gives the exit code; the loop stops after N failures in a row
+2026-12-07T23:39:30.9976640Z ok 4 - watch: --once gives the exit code; the loop stops after N failures in a row
+2026-12-07T23:39:30.9977514Z   ---
+2026-12-07T23:39:30.9978021Z   duration_ms: 1.835983
+2026-12-07T23:39:30.9978587Z   type: 'test'
+2026-12-07T23:39:30.9979100Z   ...
+2026-12-07T23:39:31.3231239Z # Subtest: PNG: size and transparency read from the pixels, whatever the row filter
+2026-12-07T23:39:31.3232852Z ok 5 - PNG: size and transparency read from the pixels, whatever the row filter
+2026-12-07T23:39:31.3233634Z   ---
+2026-12-07T23:39:31.3234029Z   duration_ms: 63.776969
+2026-12-07T23:39:31.3234473Z   type: 'test'
+2026-12-07T23:39:31.3234851Z   ...
+2026-12-07T23:39:31.3237308Z # Subtest: privacy manifest: property list written, reasons read back; the committed file is current
+2026-12-07T23:39:31.3292425Z ok 6 - privacy manifest: property list written, reasons read back; the committed file is current
+2026-12-07T23:39:31.3293378Z   ---
+2026-12-07T23:39:31.3293763Z   duration_ms: 1.357252
+2026-12-07T23:39:31.3294224Z   type: 'test'
+2026-12-07T23:39:31.3301819Z   ...
+2026-12-07T23:39:31.3302581Z # Subtest: keys: real-looking ones found, test placeholders not
+2026-12-07T23:39:31.3314168Z ok 7 - keys: real-looking ones found, test placeholders not
+2026-12-07T23:39:31.3326470Z   ---
+2026-12-07T23:39:31.3326869Z   duration_ms: 0.965706
+2026-12-07T23:39:31.3327324Z   type: 'test'
+2026-12-07T23:39:31.3327704Z   ...
+2026-12-07T23:39:31.3328465Z # Subtest: the whole check: this app passes; a broken copy fails on each problem
+2026-12-07T23:39:31.3329595Z ok 8 - the whole check: this app passes; a broken copy fails on each problem
+2026-12-07T23:39:31.3330257Z   ---
+2026-12-07T23:39:31.3330623Z   duration_ms: 187.632461
+2026-12-07T23:39:31.3331039Z   type: 'test'
+2026-12-07T23:39:31.3331403Z   ...
+2026-12-07T23:39:31.3332410Z # Subtest: L160 permission justifications: every declared permission has its reason, the forbidden ones fail
+2026-12-07T23:39:31.3333950Z ok 9 - L160 permission justifications: every declared permission has its reason, the forbidden ones fail
+2026-12-07T23:39:31.3334830Z   ---
+2026-12-07T23:39:31.3335194Z   duration_ms: 119.171404
+2026-12-07T23:39:31.3335818Z   type: 'test'
+2026-12-07T23:39:31.3336158Z   ...
+2026-12-07T23:39:31.3421812Z # Subtest: listing: the 7 app languages, every text within Apple and Google Play limits
+2026-12-07T23:39:31.3426873Z ok 10 - listing: the 7 app languages, every text within Apple and Google Play limits
+2026-12-07T23:39:31.3427656Z   ---
+2026-12-07T23:39:31.3428012Z   duration_ms: 2.739501
+2026-12-07T23:39:31.3428428Z   type: 'test'
+2026-12-07T23:39:31.3428784Z   ...
+2026-12-07T23:39:31.3429725Z # Subtest: listing limits: 31-char name, 81-char short text, 101-byte keywords, 2-letter keyword all fail
+2026-12-07T23:39:31.3431152Z ok 11 - listing limits: 31-char name, 81-char short text, 101-byte keywords, 2-letter keyword all fail
+2026-12-07T23:39:31.3431991Z   ---
+2026-12-07T23:39:31.3432366Z   duration_ms: 0.931362
+2026-12-07T23:39:31.3432761Z   type: 'test'
+2026-12-07T23:39:31.3433102Z   ...
+2026-12-07T23:39:31.3434054Z # Subtest: eas.json: preview (internal APK) and production (store AAB) profiles, no account id written
+2026-12-07T23:39:31.3435383Z ok 12 - eas.json: preview (internal APK) and production (store AAB) profiles, no account id written
+2026-12-07T23:39:31.3436407Z   ---
+2026-12-07T23:39:31.3436766Z   duration_ms: 0.688284
+2026-12-07T23:39:31.3437172Z   type: 'test'
+2026-12-07T23:39:31.3437523Z   ...
+2026-12-07T23:39:31.3438482Z # Subtest: Live Activity content state: TypeScript and both Swift copies agree; a renamed field is caught
+2026-12-07T23:39:31.3439578Z ok 13 - Live Activity content state: TypeScript and both Swift copies agree; a renamed field is caught
+2026-12-07T23:39:31.3440056Z   ---
+2026-12-07T23:39:31.3440265Z   duration_ms: 1.156245
+2026-12-07T23:39:31.3440492Z   type: 'test'
+2026-12-07T23:39:31.3440943Z   ...
+2026-12-07T23:39:31.3441341Z # Subtest: screenshot page: caption escaped, phone frame fits the canvas
+2026-12-07T23:39:31.3441913Z ok 14 - screenshot page: caption escaped, phone frame fits the canvas
+2026-12-07T23:39:31.3442278Z   ---
+2026-12-07T23:39:31.3442468Z   duration_ms: 0.576164
+2026-12-07T23:39:31.3442694Z   type: 'test'
+2026-12-07T23:39:31.3442885Z   ...
+2026-12-07T23:39:31.3443591Z # Subtest: rules watch: date found on both pages, change → code 2, unreadable → code 1
+2026-12-07T23:39:31.3444319Z ok 15 - rules watch: date found on both pages, change → code 2, unreadable → code 1
+2026-12-07T23:39:31.3444717Z   ---
+2026-12-07T23:39:31.3444912Z   duration_ms: 0.911484
+2026-12-07T23:39:31.3445137Z   type: 'test'
+2026-12-07T23:39:31.3445356Z   ...
+2026-12-07T23:39:31.3445876Z 1..15
+2026-12-07T23:39:31.3446198Z # tests 15
+2026-12-07T23:39:31.3446512Z # suites 0
+2026-12-07T23:39:31.3446817Z # pass 15
+2026-12-07T23:39:31.3447129Z # fail 0
+2026-12-07T23:39:31.3447364Z # cancelled 0
+2026-12-07T23:39:31.3447563Z # skipped 0
+2026-12-07T23:39:31.3447745Z # todo 0
+2026-12-07T23:39:31.3447965Z # duration_ms 452.230003
+2026-12-07T23:39:31.3672291Z Post job cleanup.
+2026-12-07T23:39:31.4897775Z (node:2621) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-07T23:39:31.4898626Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-07T23:39:31.4901566Z Cache hit occurred on the primary key node-cache-Linux-x64-npm-dc11f4a2abb9bc0087bd1632670c9781ad5fd38a9f803b0b76a39028210c939a, not saving cache.
+2026-12-07T23:39:31.5066330Z Post job cleanup.
+2026-12-07T23:39:31.5924524Z [command]/usr/bin/git version
+2026-12-07T23:39:31.5969601Z git version 2.56.1
+2026-12-07T23:39:31.6014670Z Temporarily overriding HOME='/home/runner/work/_temp/60d52cb9-2322-4afc-8b9a-0b1e3d2b20a5' before making global git config changes
+2026-12-07T23:39:31.6016872Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-07T23:39:31.6021002Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/grok-sklubs/grok-sklubs
+2026-12-07T23:39:31.6068048Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-07T23:39:31.6106276Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-07T23:39:31.6379954Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-07T23:39:31.6410525Z http.https://github.com/.extraheader
+2026-12-07T23:39:31.6436666Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-07T23:39:31.6476498Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-07T23:39:31.6874021Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-07T23:39:31.6933314Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-07T23:39:31.7408236Z Cleaning up orphan processes
+2026-12-07T23:39:31.7817192Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+

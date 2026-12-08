@@ -1,0 +1,77 @@
+2026-12-07T23:38:06.0650706Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-07T23:38:28.8357974Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-07T23:48:43.6312923Z BUILD SUCCESSFUL in 10m 10s
+2026-12-07T23:48:44.1199635Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-07T23:48:44.1397976Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-07T23:48:44.6881952Z minSdkVersion:'24'
+2026-12-07T23:48:44.6900177Z minSdkVersion:'24'
+2026-12-07T23:48:44.6903051Z native-code: 'arm64-v8a' 'armeabi-v7a' 'x86_64'
+2026-12-07T23:48:45.2108290Z Verifies
+2026-12-07T23:48:45.2144023Z Verified using v2 scheme (APK Signature Scheme v2): true
+2026-12-07T23:48:45.2436292Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-07T23:48:53.5720776Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-07T23:48:55.7165394Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-07T23:49:07.5866719Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-07T23:49:07.7292359Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-07T23:51:34.2667828Z  > Flow 01-ouverture
+2026-12-07T23:51:40.9106540Z Launch app "${APP_ID}" with clear state... COMPLETED
+2026-12-07T23:51:49.8520655Z Assert that id: server-url is visible... COMPLETED
+2026-12-07T23:51:50.1891160Z Take screenshot 01-premier-ecran... COMPLETED
+2026-12-07T23:51:53.5983096Z Tap on "Français"... COMPLETED
+2026-12-07T23:51:53.7831217Z Assert that "Ton serveur Sklubot" is visible... COMPLETED
+2026-12-07T23:51:54.0020810Z Take screenshot 02-premier-ecran-francais... COMPLETED
+2026-12-07T23:52:10.0411594Z  > Flow 02-connexion
+2026-12-07T23:52:22.0891129Z Tap on id: server-url... COMPLETED
+2026-12-07T23:52:24.4443788Z Press Remote Dpad Down key... COMPLETED
+2026-12-07T23:52:34.9636048Z Erase 80 characters... COMPLETED
+2026-12-07T23:52:39.9478910Z Input text ${SERVER_URL}... COMPLETED
+2026-12-07T23:52:40.5856551Z Assert that "${SERVER_URL}" is visible... COMPLETED
+2026-12-07T23:52:40.9462762Z Take screenshot 03-adresse-saisie... COMPLETED
+2026-12-07T23:52:42.1427090Z Hide Keyboard... COMPLETED
+2026-12-07T23:52:45.5814386Z Tap on "Continuer"... COMPLETED
+2026-12-07T23:52:45.7193302Z Assert that id: signin-email is visible... COMPLETED
+2026-12-07T23:52:46.0661987Z Take screenshot 04-ecran-connexion... COMPLETED
+2026-12-07T23:52:49.1842514Z Tap on id: signin-email... COMPLETED
+2026-12-07T23:52:54.3240886Z Input text ${E2E_EMAIL}... COMPLETED
+2026-12-07T23:53:03.0510048Z Take screenshot 05-identifiants-saisis... COMPLETED
+2026-12-07T23:53:04.5764442Z Press Enter key... COMPLETED
+2026-12-07T23:53:04.6292581Z Assert that "Juno" is visible... COMPLETED
+2026-12-07T23:53:06.2552110Z Take screenshot 06-liste-des-bots... COMPLETED
+2026-12-07T23:53:18.4690514Z  > Flow 03-discussion
+2026-12-07T23:53:28.9643054Z Tap on "Juno"... COMPLETED
+2026-12-07T23:53:29.1219148Z Assert that "Écris à Juno.*" is visible... COMPLETED
+2026-12-07T23:53:29.2869231Z Take screenshot 07-discussion-ouverte... COMPLETED
+2026-12-07T23:53:32.4475740Z Tap on "Écris à Juno.*"... COMPLETED
+2026-12-07T23:53:39.5797958Z Input text Bonjour, test automatique... COMPLETED
+2026-12-07T23:53:43.5283915Z Tap on "Envoyer le message"... COMPLETED
+2026-12-07T23:53:44.3141191Z Assert that ".*modèle de démonstration.*" is visible... COMPLETED
+2026-12-07T23:53:45.3693690Z Hide Keyboard... COMPLETED
+2026-12-07T23:53:45.5391429Z Take screenshot 08-reponse-du-bot... COMPLETED
+2026-12-07T23:53:56.3877724Z  > Flow 04-cycle-de-vie
+2026-12-07T23:54:05.7505094Z Press Home key... COMPLETED
+2026-12-07T23:54:06.7015933Z Take screenshot 09-arriere-plan... COMPLETED
+2026-12-07T23:54:07.7471390Z Launch app "${APP_ID}" without stopping app... COMPLETED
+2026-12-07T23:54:08.9431821Z Assert that ".*modèle de démonstration.*" is visible... COMPLETED
+2026-12-07T23:54:09.3461059Z Take screenshot 10-retour-premier-plan... COMPLETED
+2026-12-07T23:54:10.1787914Z Set orientation LANDSCAPE_LEFT... COMPLETED
+2026-12-07T23:54:10.4188196Z Take screenshot 11-paysage... COMPLETED
+2026-12-07T23:54:10.8581236Z Set orientation PORTRAIT... COMPLETED
+2026-12-07T23:54:11.0691128Z Assert that ".*modèle de démonstration.*" is visible... COMPLETED
+2026-12-07T23:54:11.2791054Z Stop ${APP_ID}... COMPLETED
+2026-12-07T23:54:13.0071186Z Launch app "${APP_ID}"... COMPLETED
+2026-12-07T23:54:15.5576878Z Assert that "Juno" is visible... COMPLETED
+2026-12-07T23:54:16.2137908Z Assert that id: server-url is not visible... COMPLETED
+2026-12-07T23:54:16.3666390Z Take screenshot 12-relance-toujours-connecte... COMPLETED
+2026-12-07T23:54:18.1544629Z ##[group]Aucun plantage ni blocage (ANR) dans logcat
+2026-12-07T23:54:18.5668990Z ✅|Installation de l'APK sur le téléphone virtuel (adb install)
+2026-12-07T23:54:18.5669664Z ✅|Ouverture depuis l'icône : l'appli est au premier plan
+2026-12-07T23:54:18.5670672Z ✅|Premier écran affiché (adresse du serveur)
+2026-12-07T23:54:18.5671213Z ✅|Connexion au serveur Sklubot de test et liste des bots
+2026-12-07T23:54:18.5671785Z ✅|Discussion avec un bot : message envoyé, réponse reçue
+2026-12-07T23:54:18.5672835Z ✅|Arrière-plan, rotation, fermeture et relance (toujours connecté)
+2026-12-07T23:54:18.5673812Z ✅|L'appli tourne toujours à la fin
+2026-12-07T23:54:18.5674578Z ✅|Aucun plantage ni blocage (ANR) dans logcat
+2026-12-07T23:54:20.2747945Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-07T23:54:20.2949263Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-07T23:54:20.3117266Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-07T23:54:22.5925837Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true

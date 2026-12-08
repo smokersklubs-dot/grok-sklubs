@@ -1,0 +1,102 @@
+2026-12-07T23:38:46.1899984Z ##[group]Runner Image Provisioner
+2026-12-07T23:38:46.1905001Z ##[group]Operating System
+2026-12-07T23:38:46.1907369Z ##[group]Runner Image
+2026-12-07T23:38:46.1912121Z ##[group]GITHUB_TOKEN Permissions
+2026-12-07T23:38:48.1561301Z ##[group]Run actions/checkout@v4
+2026-12-07T23:38:51.0738724Z ##[group]Getting Git version info
+2026-12-07T23:38:51.3906797Z ##[group]Initializing the repository
+2026-12-07T23:38:51.5060168Z ##[group]Disabling automatic garbage collection
+2026-12-07T23:38:51.5086138Z ##[group]Setting up auth
+2026-12-07T23:38:51.7989512Z ##[group]Fetching the repository
+2026-12-07T23:38:55.2938123Z ##[group]Determining the checkout info
+2026-12-07T23:38:55.3023796Z ##[group]Checking out the ref
+2026-12-07T23:38:56.6184459Z ##[group]Run actions/setup-node@v4
+2026-12-07T23:38:56.9246808Z ##[group]Environment details
+2026-12-07T23:39:02.2911631Z ##[group]Run npm ci
+2026-12-07T23:39:06.5843173Z ##[group]Run npm run test:intelligence
+2026-12-07T23:39:11.3902759Z # tests 91
+2026-12-07T23:39:11.3903068Z # suites 0
+2026-12-07T23:39:11.3903314Z # pass 91
+2026-12-07T23:39:11.3903564Z # fail 0
+2026-12-07T23:39:11.3903970Z # cancelled 0
+2026-12-07T23:39:11.3904266Z # skipped 0
+2026-12-07T23:39:11.3904532Z # todo 0
+2026-12-07T23:39:11.3904802Z # duration_ms 4684.057113
+2026-12-07T23:39:11.3952199Z ##[group]Run npm run typecheck
+2026-12-07T23:39:16.8746123Z ##[group]Run npm run check:contrast -w web
+2026-12-07T23:39:17.1662729Z # tests 2
+2026-12-07T23:39:17.1663126Z # suites 0
+2026-12-07T23:39:17.1664053Z # pass 2
+2026-12-07T23:39:17.1664396Z # fail 0
+2026-12-07T23:39:17.1664818Z # cancelled 0
+2026-12-07T23:39:17.1665220Z # skipped 0
+2026-12-07T23:39:17.1665498Z # todo 0
+2026-12-07T23:39:17.1665850Z # duration_ms 89.505576
+2026-12-07T23:39:20.6805772Z # tests 20
+2026-12-07T23:39:20.6806051Z # suites 0
+2026-12-07T23:39:20.6806314Z # pass 20
+2026-12-07T23:39:20.6806691Z # fail 0
+2026-12-07T23:39:20.6806962Z # cancelled 0
+2026-12-07T23:39:20.6807299Z # skipped 0
+2026-12-07T23:39:20.6807520Z # todo 0
+2026-12-07T23:39:20.6807761Z # duration_ms 3416.410166
+2026-12-07T23:39:20.8668835Z ##[group]Run npm run build -w web
+2026-12-07T23:39:24.2543573Z ##[group]Run npm run check:bundle -w web
+2026-12-07T23:39:25.0831494Z ##[group]Run sudo apt-get update -qq
+2026-12-07T23:40:03.7328145Z ##[group]Run npx --no-install playwright install --with-deps chromium
+2026-12-07T23:40:15.1125873Z ##[group]Run npm run computer:build
+2026-12-07T23:41:58.6133913Z ##[group]Run python3 scripts/test-studio-export.py
+2026-12-07T23:42:08.1804325Z ##[group]Run npm run test -w web
+2026-12-07T23:44:53.0428657Z     # Subtest: usage keys show a failed read, retry, and retain the last known figures during a failed refresh
+2026-12-07T23:44:53.0429391Z     ok 1 - usage keys show a failed read, retry, and retain the last known figures during a failed refresh
+2026-12-07T23:44:53.0431015Z     # Subtest: usage caps recover without reopening settings and keep existing controls during a failed refresh
+2026-12-07T23:44:53.0431993Z     ok 2 - usage caps recover without reopening settings and keep existing controls during a failed refresh
+2026-12-07T23:44:53.0433458Z     # Subtest: computer hours preserve an unfinished cap and show the actual saved value
+2026-12-07T23:44:53.0434030Z     ok 3 - computer hours preserve an unfinished cap and show the actual saved value
+2026-12-07T23:44:53.0495657Z # tests 320
+2026-12-07T23:44:53.0495805Z # suites 0
+2026-12-07T23:44:53.0495956Z # pass 320
+2026-12-07T23:44:53.0496102Z # fail 0
+2026-12-07T23:44:53.0496248Z # cancelled 0
+2026-12-07T23:44:53.0496566Z # skipped 0
+2026-12-07T23:44:53.0496776Z # todo 0
+2026-12-07T23:44:53.0496992Z # duration_ms 164749.918056
+2026-12-07T23:44:53.0553683Z ##[group]Run npm run test:release
+2026-12-07T23:44:53.2460653Z # tests 7
+2026-12-07T23:44:53.2460856Z # suites 0
+2026-12-07T23:44:53.2461082Z # pass 7
+2026-12-07T23:44:53.2461270Z # fail 0
+2026-12-07T23:44:53.2461454Z # cancelled 0
+2026-12-07T23:44:53.2461652Z # skipped 0
+2026-12-07T23:44:53.2461823Z # todo 0
+2026-12-07T23:44:53.2462036Z # duration_ms 91.279545
+2026-12-07T23:44:53.2615311Z ##[group]Run docker build --build-arg SOURCE_COMMIT=63575ce07f8e13acdcb8da230af94e961471172c -t sklubot-server -f Dockerfile.production .
+2026-12-07T23:45:04.8466227Z ##[group]Run studio_test='test/studio-pipeline-e2e.test.ts'
+2026-12-07T23:45:04.8469336Z [36;1mprintf 'Server test files: %s ordinary + 1 Studio (all included)\n' "${#other_tests[@]}"[0m
+2026-12-07T23:45:04.8554778Z Server test files: 323 ordinary + 1 Studio (all included)
+2026-12-07T23:48:14.1407637Z # Subtest: free models call each service's own API directly: Kilo without a key, OpenRouter with the account's key
+2026-12-07T23:48:14.1408634Z ok 772 - free models call each service's own API directly: Kilo without a key, OpenRouter with the account's key
+2026-12-07T23:49:07.5166566Z # Subtest: 11: YouTube transcripts through the existing Agent Reach path; Reddit top comments through the official API (fake) or Agent Reach
+2026-12-07T23:49:07.5168109Z ok 1172 - 11: YouTube transcripts through the existing Agent Reach path; Reddit top comments through the official API (fake) or Agent Reach
+2026-12-07T23:51:59.1878771Z # Subtest: Agent Reach: cached reads say their age; fresh forces a new call; errors and YouTube blocks are explained
+2026-12-07T23:51:59.1897497Z ok 2271 - Agent Reach: cached reads say their age; fresh forces a new call; errors and YouTube blocks are explained
+2026-12-07T23:52:04.2562599Z # tests 2335
+2026-12-07T23:52:04.2562803Z # suites 0
+2026-12-07T23:52:04.2563390Z # pass 2335
+2026-12-07T23:52:04.2563597Z # fail 0
+2026-12-07T23:52:04.2563837Z # cancelled 0
+2026-12-07T23:52:04.2564049Z # skipped 0
+2026-12-07T23:52:04.2564240Z # todo 0
+2026-12-07T23:52:04.2564465Z # duration_ms 419160.319705
+2026-12-07T23:53:36.1045945Z # [e2e] Mon projet - YouTube.mp4: 1920x1080 30/1 fps, 7.87 s, 9.96 MB, -14.01 LUFS, -1.55 dBTP
+2026-12-07T23:53:36.8243992Z # [e2e] Mon projet - TikTok.mp4: 1080x1920 30/1 fps, 7.87 s, 9.81 MB, -14.01 LUFS, -1.55 dBTP
+2026-12-07T23:53:36.9772502Z # Subtest: export to TikTok and YouTube with render.py: MP4 at the platform's size, 30 fps, −14 LUFS, cover kept next to it
+2026-12-07T23:53:36.9773751Z ok 4 - export to TikTok and YouTube with render.py: MP4 at the platform's size, 30 fps, −14 LUFS, cover kept next to it
+2026-12-07T23:53:37.0290503Z # tests 4
+2026-12-07T23:53:37.0290691Z # suites 0
+2026-12-07T23:53:37.0296773Z # pass 4
+2026-12-07T23:53:37.0297005Z # fail 0
+2026-12-07T23:53:37.0297216Z # cancelled 0
+2026-12-07T23:53:37.0297436Z # skipped 0
+2026-12-07T23:53:37.0297730Z # todo 0
+2026-12-07T23:53:37.0298036Z # duration_ms 92518.544521

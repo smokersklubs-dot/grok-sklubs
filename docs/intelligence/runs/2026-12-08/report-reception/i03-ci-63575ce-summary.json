@@ -1,0 +1,491 @@
+{
+  "head": "63575ce07f8e13acdcb8da230af94e961471172c",
+  "observed_at_utc": "2026-12-08 00:04:06 UTC",
+  "status": "completed",
+  "conclusion": "success",
+  "pull_request_run": 47946176299,
+  "push_run": 47946169455,
+  "android_run": 47946176417,
+  "sources": {
+    "pull_request_run": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176299",
+    "push_run": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946169455",
+    "android_run": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176417"
+  },
+  "qualification": {
+    "job": 147072108342,
+    "status": "completed",
+    "conclusion": "success",
+    "counts_verified_from_completed_logs": true,
+    "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176299/job/147072108342",
+    "current_step": null,
+    "pass": 32,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "breakdown": {
+      "journey": 10,
+      "dashboard": 1,
+      "ui": 21
+    },
+    "artifact": 16116094591,
+    "digest": "sha256:ba482930534c9b5c66011990a86cc326943ba7b6c9eb5c15a65aadf1cfd63fdf",
+    "artifact_source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176299/artifacts/16116094591",
+    "artifact_bytes": 1821473,
+    "log": "i03-ci-63575ce-qualification.log"
+  },
+  "server": {
+    "status": "completed",
+    "counts_verified_from_completed_logs": true,
+    "job": 147072663646,
+    "conclusion": "success",
+    "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176299/job/147072663646",
+    "current_step": null,
+    "log": "i03-ci-63575ce-server-pr-selected.log",
+    "web": {
+      "status": "completed",
+      "conclusion": "success",
+      "pass": 320,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 205969.592022
+    },
+    "ordinary": {
+      "status": "completed",
+      "conclusion": "success",
+      "pass": 2335,
+      "total": 2335,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 582745.224969
+    },
+    "studio": {
+      "status": "completed",
+      "conclusion": "success",
+      "pass": 4,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 108398.261432,
+      "youtube": "1920x1080, 30 fps, 7.87 s, 9.95 MB",
+      "tiktok": "1080x1920, 30 fps, 7.87 s, 9.80 MB",
+      "audio": "-14.01 LUFS, -1.55 dBTP"
+    },
+    "inventory": {
+      "ordinary_files": 323,
+      "studio_files": 1
+    },
+    "offline_intelligence_tests": 91,
+    "release_tests": 7,
+    "total": {
+      "pass": 2339,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    }
+  },
+  "mobile": {
+    "status": "completed",
+    "counts_verified_from_completed_logs": true,
+    "job": 147072663593,
+    "conclusion": "success",
+    "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176299/job/147072663593",
+    "current_step": null,
+    "jest_suites": 26,
+    "jest_tests": 136,
+    "node_tests": 15,
+    "all_pass": true,
+    "log": "i03-ci-63575ce-mobile.log"
+  },
+  "web_browser": {
+    "status": "completed",
+    "counts_verified_from_completed_logs": true,
+    "job": 147072663661,
+    "conclusion": "success",
+    "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176299/job/147072663661",
+    "current_step": null,
+    "a11y_status": "success",
+    "responsive_status": "success",
+    "verified_counts": true,
+    "a11y_pages": 168,
+    "a11y_width": 390,
+    "responsive_pages": 168,
+    "widths": [
+      360,
+      390,
+      768,
+      1440
+    ],
+    "responsive_configurations": 672,
+    "artifact": 16118821049,
+    "digest": "sha256:da684e981f38a297591f9a4593ae1503220184b86a4a980caac7df25abd08334",
+    "artifact_bytes": 1625636,
+    "artifact_source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176299/artifacts/16118821049",
+    "log": "i03-ci-63575ce-web-browser-selected.log"
+  },
+  "android": {
+    "job": 147072108988,
+    "status": "completed",
+    "conclusion": "success",
+    "counts_verified_from_completed_logs": true,
+    "model": "demo",
+    "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176417/job/147072108988",
+    "current_step": null,
+    "apk_build_status": "success",
+    "flows": 4,
+    "checks": 8,
+    "release": "skipped",
+    "release_job": 147081226312,
+    "min_sdk": 24,
+    "abis": [
+      "arm64-v8a",
+      "armeabi-v7a",
+      "x86_64"
+    ],
+    "apk_v2_signature": true,
+    "build_seconds": 610,
+    "no_crash_or_anr_detected_in_test": true,
+    "log": "i03-ci-63575ce-android-selected.log",
+    "artifacts": [
+      {
+        "id": 16116997609,
+        "name": "android-test-captures",
+        "size_in_bytes": 6173494,
+        "digest": "sha256:af52ccc583901299a7b7cd03e5b0ea8202f03a452246e5cfd46405516614fd29",
+        "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176417/artifacts/16116997609",
+        "head_sha": "63575ce07f8e13acdcb8da230af94e961471172c"
+      },
+      {
+        "id": 16116603003,
+        "name": "android-test-apk",
+        "size_in_bytes": 34963966,
+        "digest": "sha256:94a433315314aa125d93e9839f407bb9c07b214f6956d990d09146d8360e25b3",
+        "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176417/artifacts/16116603003",
+        "head_sha": "63575ce07f8e13acdcb8da230af94e961471172c"
+      }
+    ]
+  },
+  "push_jobs": [
+    {
+      "job": 147072086589,
+      "name": "qualification",
+      "status": "completed",
+      "conclusion": "success",
+      "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946169455/job/147072086589"
+    },
+    {
+      "job": 147072753473,
+      "name": "server",
+      "status": "completed",
+      "conclusion": "success",
+      "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946169455/job/147072753473"
+    },
+    {
+      "job": 147072753480,
+      "name": "web-browser",
+      "status": "completed",
+      "conclusion": "success",
+      "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946169455/job/147072753480"
+    },
+    {
+      "job": 147072753576,
+      "name": "mobile",
+      "status": "completed",
+      "conclusion": "success",
+      "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946169455/job/147072753576"
+    }
+  ],
+  "local_targeted": {
+    "usage_recovery": {
+      "pass": 5,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 8619.677368,
+      "log": "i03-usage-recovery-combined.log",
+      "sha256": "d4ff1ca2530d769804ae02e695b352970fc00b26311ea43ffd70724941fe8b8c",
+      "scope": "Combined local working tree before publication, Chromium 1194, real components with simulated API"
+    }
+  },
+  "notes": [
+    "All three selected campaigns completed successfully on the exact head: CI pull_request, CI push and Android pull_request. No rerun was triggered by this review.",
+    "Qualifications use real Chromium and production memory handlers with scripted model responses. Imported real failure reports are test fixtures; no successful real-model mission is established.",
+    "Android uses the explicit demo model. Four Maestro flows and eight checks passed; the orientation action is not an independent landscape-layout certification.",
+    "The Android release job was skipped. These CI results do not establish a production deployment.",
+    "All 324 server files were included: 323 ordinary and 1 Studio. Studio completed within the retained 120-second test timeout; no server test was cancelled or skipped.",
+    "Accessibility and responsive results cover the tested gallery scenarios, not a general certification of every page or user condition.",
+    "Web, qualification and offline counts are separate suite totals and may overlap; do not sum them as independent user missions.",
+    "Dependency vulnerability notices remain outside the scope of these success results; issue 87 requires separate qualification."
+  ],
+  "push_verified": {
+    "qualification": {
+      "job": 147072086589,
+      "pass": 32,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "breakdown": {
+        "journey": 10,
+        "dashboard": 1,
+        "ui": 21
+      }
+    },
+    "server": {
+      "job": 147072753473,
+      "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946169455/job/147072753473",
+      "web_pass": 320,
+      "ordinary_pass": 2335,
+      "studio_pass": 4,
+      "total_server_pass": 2339,
+      "offline_intelligence_tests": 91,
+      "release_tests": 7,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "log": "i03-ci-63575ce-server-push-selected.log"
+    },
+    "web_browser": {
+      "job": 147072753480,
+      "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946169455/job/147072753480",
+      "a11y_pages": 168,
+      "a11y_width": 390,
+      "responsive_pages": 168,
+      "widths": [
+        360,
+        390,
+        768,
+        1440
+      ],
+      "responsive_configurations": 672,
+      "artifact": 16117199389,
+      "digest": "sha256:f6d0e0ad5cefb1431c72c5a7f48bf275f9a073b4469ff5c794d439257becbe2e",
+      "artifact_bytes": 1626092,
+      "artifact_source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946169455/artifacts/16117199389"
+    }
+  },
+  "observedAt": "2026-12-08T00:04:06Z",
+  "terminal_runs": [
+    {
+      "id": 47946176299,
+      "name": "ci",
+      "event": "pull_request",
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "63575ce07f8e13acdcb8da230af94e961471172c",
+      "created_at": "2026-12-07T23:37:32Z",
+      "updated_at": "2026-12-08T00:01:41Z",
+      "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176299"
+    },
+    {
+      "id": 47946169455,
+      "name": "ci",
+      "event": "push",
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "63575ce07f8e13acdcb8da230af94e961471172c",
+      "created_at": "2026-12-07T23:37:30Z",
+      "updated_at": "2026-12-08T00:02:46Z",
+      "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946169455"
+    },
+    {
+      "id": 47946176417,
+      "name": "android",
+      "event": "pull_request",
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "63575ce07f8e13acdcb8da230af94e961471172c",
+      "created_at": "2026-12-07T23:37:32Z",
+      "updated_at": "2026-12-07T23:54:30Z",
+      "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176417"
+    }
+  ],
+  "jobs": {
+    "47946176299": [
+      {
+        "id": 147072108342,
+        "name": "qualification",
+        "status": "completed",
+        "conclusion": "success",
+        "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176299/job/147072108342"
+      },
+      {
+        "id": 147072663593,
+        "name": "mobile",
+        "status": "completed",
+        "conclusion": "success",
+        "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176299/job/147072663593"
+      },
+      {
+        "id": 147072663646,
+        "name": "server",
+        "status": "completed",
+        "conclusion": "success",
+        "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176299/job/147072663646"
+      },
+      {
+        "id": 147072663661,
+        "name": "web-browser",
+        "status": "completed",
+        "conclusion": "success",
+        "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176299/job/147072663661"
+      }
+    ],
+    "47946169455": [
+      {
+        "id": 147072086589,
+        "name": "qualification",
+        "status": "completed",
+        "conclusion": "success",
+        "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946169455/job/147072086589"
+      },
+      {
+        "id": 147072753473,
+        "name": "server",
+        "status": "completed",
+        "conclusion": "success",
+        "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946169455/job/147072753473"
+      },
+      {
+        "id": 147072753480,
+        "name": "web-browser",
+        "status": "completed",
+        "conclusion": "success",
+        "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946169455/job/147072753480"
+      },
+      {
+        "id": 147072753576,
+        "name": "mobile",
+        "status": "completed",
+        "conclusion": "success",
+        "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946169455/job/147072753576"
+      }
+    ],
+    "47946176417": [
+      {
+        "id": 147072108988,
+        "name": "emulator",
+        "status": "completed",
+        "conclusion": "success",
+        "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176417/job/147072108988"
+      },
+      {
+        "id": 147081226312,
+        "name": "release",
+        "status": "completed",
+        "conclusion": "skipped",
+        "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176417/job/147081226312"
+      }
+    ]
+  },
+  "artifacts": [
+    {
+      "run_id": 47946176299,
+      "id": 16118821049,
+      "name": "ui-audit-responsive",
+      "size_in_bytes": 1625636,
+      "digest": "sha256:da684e981f38a297591f9a4593ae1503220184b86a4a980caac7df25abd08334",
+      "expired": false,
+      "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176299/artifacts/16118821049",
+      "head_sha": "63575ce07f8e13acdcb8da230af94e961471172c"
+    },
+    {
+      "run_id": 47946176299,
+      "id": 16116094591,
+      "name": "qualification-evidence",
+      "size_in_bytes": 1821473,
+      "digest": "sha256:ba482930534c9b5c66011990a86cc326943ba7b6c9eb5c15a65aadf1cfd63fdf",
+      "expired": false,
+      "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176299/artifacts/16116094591",
+      "head_sha": "63575ce07f8e13acdcb8da230af94e961471172c"
+    },
+    {
+      "run_id": 47946169455,
+      "id": 16117199389,
+      "name": "ui-audit-responsive",
+      "size_in_bytes": 1626092,
+      "digest": "sha256:f6d0e0ad5cefb1431c72c5a7f48bf275f9a073b4469ff5c794d439257becbe2e",
+      "expired": false,
+      "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946169455/artifacts/16117199389",
+      "head_sha": "63575ce07f8e13acdcb8da230af94e961471172c"
+    },
+    {
+      "run_id": 47946169455,
+      "id": 16114928880,
+      "name": "qualification-evidence",
+      "size_in_bytes": 1824151,
+      "digest": "sha256:1f3a971220ca9ce69fdc0ee5983535e5fd4b8f2e244238c0ad087d7b1302941b",
+      "expired": false,
+      "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946169455/artifacts/16114928880",
+      "head_sha": "63575ce07f8e13acdcb8da230af94e961471172c"
+    },
+    {
+      "run_id": 47946176417,
+      "id": 16116997609,
+      "name": "android-test-captures",
+      "size_in_bytes": 6173494,
+      "digest": "sha256:af52ccc583901299a7b7cd03e5b0ea8202f03a452246e5cfd46405516614fd29",
+      "expired": false,
+      "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176417/artifacts/16116997609",
+      "head_sha": "63575ce07f8e13acdcb8da230af94e961471172c"
+    },
+    {
+      "run_id": 47946176417,
+      "id": 16116603003,
+      "name": "android-test-apk",
+      "size_in_bytes": 34963966,
+      "digest": "sha256:94a433315314aa125d93e9839f407bb9c07b214f6956d990d09146d8360e25b3",
+      "expired": false,
+      "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176417/artifacts/16116603003",
+      "head_sha": "63575ce07f8e13acdcb8da230af94e961471172c"
+    }
+  ],
+  "logs": [
+    {
+      "file": "i03-ci-63575ce-qualification.log",
+      "bytes": 57962,
+      "sha256": "89577d7c13db6974928b8f685a3207b83110a0b7d7844354ca6c01ac83f5c757",
+      "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176299/job/147072108342",
+      "selection": "full decoded job log"
+    },
+    {
+      "file": "i03-ci-63575ce-mobile.log",
+      "bytes": 32449,
+      "sha256": "eb88eab6d5c1038585cf3ad4dc6aada0ad3a17919b59dbd3954ee8d46c0f9f31",
+      "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176299/job/147072663593",
+      "selection": "full decoded job log"
+    },
+    {
+      "file": "i03-ci-63575ce-server-pr-selected.log",
+      "bytes": 5813,
+      "sha256": "dcbea375f5a83f30eda30c95dcc1fc9219a4215533004e7292582756eb341119",
+      "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176299/job/147072663646",
+      "selection": "selected evidence lines; source job log retained by GitHub"
+    },
+    {
+      "file": "i03-ci-63575ce-server-push-selected.log",
+      "bytes": 6748,
+      "sha256": "c7c89b61787e4518c18bcec489fc1c57947ff5977fb6d0cc137356370b97dca0",
+      "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946169455/job/147072753473",
+      "selection": "selected evidence lines; source job log retained by GitHub"
+    },
+    {
+      "file": "i03-ci-63575ce-android-selected.log",
+      "bytes": 5590,
+      "sha256": "661c233ce03f9d3ad9e0a755b5fcf99ba11420b1fc0dcef51b3796b811d92940",
+      "source": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176417/job/147072108988",
+      "selection": "selected evidence lines; source job log retained by GitHub"
+    },
+    {
+      "file": "i03-ci-63575ce-web-browser-selected.log",
+      "bytes": 1373,
+      "sha256": "9f4295fe967640a0e1d1e7c1422e426d098ba339581a0db66f0f1d369ce6a94c",
+      "source": [
+        "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176299/job/147072663661",
+        "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946169455/job/147072753480"
+      ],
+      "selection": "selected evidence lines; source job log retained by GitHub"
+    }
+  ],
+  "archive_note": "Host log paths were replaced with sibling filenames for this archive; all referenced log bytes and SHA-256 values are unchanged. Selected logs explicitly identify their original GitHub job URLs."
+}

@@ -1,0 +1,14 @@
+Selected browser evidence
+Head: 63575ce07f8e13acdcb8da230af94e961471172c
+Widths exercised by CI step: 360, 390, 768, 1440 px
+PR source: https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176299/job/147072663661
+2026-12-07T23:44:44.9266769Z check:a11y — 168 pages at 390 px and the installable-app basics: nothing found.
+2026-12-08T00:01:35.8615846Z check:responsive — 168 pages × 4 widths: nothing wider than the screen, every end reachable by scrolling.
+PR artifact: https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946176299/artifacts/16118821049
+PR artifact SHA-256: da684e981f38a297591f9a4593ae1503220184b86a4a980caac7df25abd08334
+Push source: https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946169455/job/147072753480
+2026-12-07T23:43:59.3842435Z check:a11y — 168 pages at 390 px and the installable-app basics: nothing found.
+2026-12-08T00:02:42.1521244Z check:responsive — 168 pages × 4 widths: nothing wider than the screen, every end reachable by scrolling.
+Push artifact: https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47946169455/artifacts/16117199389
+Push artifact digest: sha256:f6d0e0ad5cefb1431c72c5a7f48bf275f9a073b4469ff5c794d439257becbe2e
+Scope: synthetic gallery scenarios; passing these checks is not a complete accessibility certification or proof of a successful real-model mission.

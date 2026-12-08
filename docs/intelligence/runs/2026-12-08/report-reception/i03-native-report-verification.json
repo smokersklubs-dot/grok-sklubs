@@ -1,0 +1,65 @@
+{
+  "verificationVersion": 1,
+  "kind": "sklubot-report-verification",
+  "verifiedAt": "2026-12-07T23:38:30.531Z",
+  "reportSha256": "39e8b7a84680c76161790907106623e3b52e6be22bcf1f3fc59dde7f12618b37",
+  "expectedRevision": "a3fd0f1cba69411f7534fbce0a786b098eea038d",
+  "verdict": "consistent-failure",
+  "recordedOutcome": "failed",
+  "providerAttestation": false,
+  "exitCode": 1,
+  "checks": {
+    "format": "verified",
+    "mission": {
+      "errors": [],
+      "supported": true,
+      "recordedOutcome": "failed",
+      "observed": {
+        "providerAttestation": false,
+        "mode": "live",
+        "missionStatus": "error",
+        "modelCalls": 1,
+        "successfulCalls": 0,
+        "nativeCalls": 1,
+        "completedNativeCalls": 0,
+        "toolReceipts": 0,
+        "successfulWrites": 0,
+        "fileMatches": false,
+        "usageKnownCalls": 0,
+        "nativeUsageKnownCalls": 0,
+        "partialUsageAfterAbort": false,
+        "measuredCostUsd": null,
+        "modelIdentity": "configured reference; no independent provider attestation"
+      }
+    },
+    "integrity": {
+      "status": "verified",
+      "errors": []
+    },
+    "source": {
+      "status": "verified",
+      "expectedRevision": "a3fd0f1cba69411f7534fbce0a786b098eea038d",
+      "declaredRevision": "a3fd0f1cba69411f7534fbce0a786b098eea038d",
+      "clean": true,
+      "matchedFiles": 7,
+      "requiredFiles": 7,
+      "errors": []
+    }
+  },
+  "errors": [],
+  "limits": [
+    "Checks internal consistency and source bytes, not the authenticity of a self-authored trace.",
+    "Does not rerun a model, tool, browser, database, or mission; does not measure intelligence."
+  ],
+  "runId": "fbc05877-97d4-4ed2-99c7-5ca444c6294d",
+  "model": "codex:gpt-6.2-sol",
+  "consumption": {
+    "modelCalls": 1,
+    "successfulCalls": 0,
+    "usageKnownCalls": 0,
+    "costKnownCalls": 0,
+    "measuredCostUsd": null,
+    "costComplete": false,
+    "nativeTelemetryConsistent": true
+  }
+}

@@ -1,0 +1,45 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> sklubot@0.1.0 build
+> npm run build -w web && npm run build -w server
+
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> build
+> vite build
+
+vite v8.3.8 building client environment for production...
+transforming...
+✓ 669 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                            3.88 kB │ gzip:   1.53 kB
+dist/assets/DownloadPage-Cs2ZG8lE.css     18.92 kB │ gzip:   4.42 kB
+dist/assets/downloads-DkiFd_6n.css        34.32 kB │ gzip:   7.04 kB
+dist/assets/launch-DKgKk6L2.css           65.57 kB │ gzip:  13.70 kB
+dist/assets/index-DIXX8suW.css           443.78 kB │ gzip:  79.84 kB
+dist/assets/events-Bj0_TlKt.js             1.38 kB │ gzip:   0.73 kB
+dist/assets/launch-E-c12Wjm.js             6.07 kB │ gzip:   2.22 kB
+dist/assets/DownloadPage-5nrE3tV3.js      21.31 kB │ gzip:   5.38 kB
+dist/assets/Landing-B_hLTJvO.js           22.03 kB │ gzip:   6.03 kB
+dist/assets/downloads-DZW5S63U.js         80.89 kB │ gzip:  26.36 kB
+dist/assets/mathrender-BVO3ZB2a.js       263.15 kB │ gzip:  77.39 kB
+dist/assets/zh-DC25MoxR.js               472.43 kB │ gzip: 163.66 kB
+dist/assets/it-BhEfVGk5.js               504.19 kB │ gzip: 160.64 kB
+dist/assets/pt-BqZj8nAx.js               506.10 kB │ gzip: 161.88 kB
+dist/assets/es-Bsd0jfXJ.js               514.86 kB │ gzip: 163.28 kB
+dist/assets/de-Bm-NCaPo.js               523.33 kB │ gzip: 167.94 kB
+dist/assets/store-SRllWIAY.js          1,008.79 kB │ gzip: 320.20 kB
+dist/assets/index-D2AWdX6C.js          2,545.87 kB │ gzip: 664.73 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 1.40s
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> build
+> tsc -p tsconfig.json
+

@@ -1,0 +1,6 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> check:bundle
+> node scripts/check-bundle.mjs
+
+Production build clean: 20 files, no dev gallery code; 5 language(s) loaded on demand (de, es, it, pt, zh).
