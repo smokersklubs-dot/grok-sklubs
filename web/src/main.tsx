@@ -28,7 +28,9 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
 const root = document.getElementById("root");
 // Development only: the state gallery (?dev=gallery, web/src/dev/Gallery.tsx). `import.meta.env.DEV` is false in a
 // production build, so this branch and the gallery's code are left out of it (npm run check:bundle -w web checks).
-if (root && import.meta.env.DEV && new URLSearchParams(location.search).get("dev") === "plush") {
+if (root && import.meta.env.DEV && new URLSearchParams(location.search).get("dev") === "plush-pilot") {
+  void import("./dev/PlushPilotReview").then((m) => m.mountPlushPilotReview(root));
+} else if (root && import.meta.env.DEV && new URLSearchParams(location.search).get("dev") === "plush") {
   void import("./dev/PlushCollectionReview").then((m) => m.mountPlushCollectionReview(root));
 } else if (root && import.meta.env.DEV && new URLSearchParams(location.search).get("dev") === "characters") {
   void import("./dev/CharacterReview").then((m) => m.mountCharacterReview(root));

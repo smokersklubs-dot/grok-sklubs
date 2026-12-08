@@ -1,0 +1,15 @@
+.plush-pilot { position: relative; width: 100%; height: 100%; min-height: 240px; isolation: isolate; }
+.plush-pilot-canvas { position: absolute; inset: 0; overflow: hidden; }
+.plush-pilot-canvas canvas { display: block; width: 100%; height: 100%; }
+.plush-pilot-touch { position: absolute; z-index: 1; inset: 0; display: block; width: 100%; height: 100%; min-width: 44px; min-height: 44px; border: 0; background: transparent; padding: 0; border-radius: 22px; cursor: grab; touch-action: pan-y; }
+.plush-pilot-touch:active { cursor: grabbing; }
+.plush-pilot-touch:focus-visible { outline: 3px solid var(--focus, #7353aa); outline-offset: -6px; }
+.plush-pilot-touch:disabled { cursor: default; }
+.plush-pilot-fallback { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 18px; }
+.plush-pilot-fallback > .plush-portrait { width: min(80%, 320px); flex: 1; min-height: 0; }
+.plush-pilot-notice { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; max-width: 340px; font-size: 12px; line-height: 1.5; text-align: center; color: var(--text-2, #655f70); }
+.companion-panel.is-plush-pilot .companion-stage { flex: 1 0 100%; height: 280px; min-width: 0; min-height: 250px; }
+.companion-panel.is-plush-pilot .plush-live-portrait { width: 100%; height: 100%; min-height: 250px; }
+.companion-panel.is-plush-pilot.is-expanded .companion-stage { min-height: 400px; }
+.companion-plush-settings { flex-wrap: wrap; }
+@media (max-width: 500px) { .companion-panel.is-plush-pilot .companion-stage { min-width: 0; width: 100%; } }

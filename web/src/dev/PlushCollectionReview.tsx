@@ -67,6 +67,7 @@ function PlushCollectionReview() {
         <p className="plush-review-brand"><span aria-hidden="true" />SKLUBOT</p>
         <h1>{t("plush.title")}</h1>
         <p className="plush-review-description">{t("plush.mode")}</p>
+        <a className="plush-review-pilot-link" href={`?dev=plush-pilot&lang=${document.documentElement.lang}`}>{t("plush3d.open")} <span aria-hidden="true">↗</span></a>
       </div>
       <div className="plush-review-total" data-testid="plush-review-count">
         <strong>216</strong>

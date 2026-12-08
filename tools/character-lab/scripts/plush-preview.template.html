@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>SKLUBOT — Boule 01, compagnon interactif</title>
+<!-- Bundled Three.js licence:
+__THREE_LICENSE__
+-->
+<style>
+*{box-sizing:border-box}html{background:#f8f6f3;color:#332c3d;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}body{margin:0}button,input{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid #7958a6;outline-offset:4px}button:disabled{cursor:default}#sklubot-boule-preview{max-width:1180px;margin:auto;padding:0 32px 32px}.preview-nav{height:80px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e6e0e9}.preview-brand{font-size:21px;font-weight:850;letter-spacing:-.06em}.preview-brand span{font-size:9px;font-weight:600;letter-spacing:.2em;color:#9b8aa9;margin-left:10px}.preview-nav>span{font-size:11px;color:#8b7b98}.preview-heading{padding:32px 0 25px}.preview-kicker{text-transform:uppercase;letter-spacing:.16em;font-size:10px;font-weight:650;color:#9076a3;margin:0 0 10px}.preview-heading h1{font-size:clamp(34px,4.2vw,49px);letter-spacing:-.055em;font-weight:650;line-height:1.12;margin:0}.preview-heading>p:last-child{font-size:14px;line-height:1.6;color:#8c8096;margin:11px 0 0}.preview-layout{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:26px;align-items:start}.preview-visual{min-width:0}.preview-stage{position:relative;height:565px;background:radial-gradient(ellipse at 50% 35%,#fff 7%,#faf6ff 56%,#eee6f5 100%);border:1px solid #e7deed;border-radius:28px;overflow:hidden}.preview-renderer{position:absolute;inset:0}.preview-renderer canvas{display:block;width:100%;height:100%}.preview-touch{position:absolute;z-index:1;inset:0;width:100%;height:100%;background:transparent;border:0;border-radius:28px;padding:0;touch-action:pan-y}.preview-touch:focus-visible{outline-offset:-7px}.preview-stage-top{position:absolute;z-index:2;top:24px;left:25px;display:flex;align-items:center;gap:7px;pointer-events:none;color:#8e7c9a;font-size:10px}.preview-stage-top::before{content:"";width:5px;height:5px;border-radius:50%;background:#a78cba}.preview-stage-bottom{position:absolute;z-index:2;left:27px;right:27px;bottom:25px;display:flex;justify-content:space-between;align-items:baseline;gap:16px;pointer-events:none}.preview-stage-bottom strong{font-size:21px;font-weight:600;letter-spacing:-.025em}.preview-stage-bottom strong span{font-size:11px;font-weight:500;color:#aa95b9;margin-right:8px}.preview-stage-bottom>span{font-size:12px;color:#8c779c}.preview-status{position:absolute;z-index:3;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:35px;text-align:center;background:#f8f4fcf0}.preview-status p{max-width:330px;font-size:14px;line-height:1.7;color:#81708e}.preview-status button{background:#fff;border:1px solid #d5c6e0;color:#6b4c83;border-radius:12px;padding:11px 18px;min-height:44px}.preview-status button[hidden]{display:none}#sklubot-boule-preview[data-status=ready] .preview-status{display:none}.preview-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px}.preview-toolbar button,.preview-angle button,.preview-state button{min-height:44px;min-width:44px;border:1px solid #e2dae9;background:#fff;border-radius:12px;color:#7a658b;font-size:12px;line-height:1.4;padding:10px 13px}.preview-toolbar button[aria-pressed=true],.preview-angle button[aria-pressed=true],.preview-state button[aria-pressed=true]{color:#63477f;background:#ece2f6;border-color:#cdb9e1}.preview-hint{margin:12px 0 22px;font-size:12px;line-height:1.7;color:#918199;min-height:21px}.preview-angle{margin:0;padding:0;border:0;display:flex;flex-wrap:wrap;gap:7px}.preview-angle legend{font-size:10px;text-transform:uppercase;letter-spacing:.13em;color:#9b89a6;margin-bottom:10px}.preview-panel{background:#fff;border:1px solid #e8e2ec;padding:22px;border-radius:22px}.preview-panel+.preview-panel{margin-top:17px}.preview-panel h2{margin:0;font-size:15px;line-height:1.4;font-weight:650;letter-spacing:-.02em}.preview-color-title{display:flex;align-items:center;justify-content:space-between}.preview-color-title span{border-radius:7px;background:#f3edf9;color:#ad95bb;font-size:11px;font-weight:650;padding:4px 7px}.preview-palette{border:0;padding:0;margin:20px 0 0}.preview-palette legend{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#a38daf;margin-bottom:10px}.preview-color-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.preview-color{min-height:72px;min-width:44px;border:0;border-radius:9px;background:transparent;padding:5px 0;display:flex;flex-direction:column;align-items:center;gap:9px;color:#96859f;font-size:10px;line-height:1.3}.preview-color[aria-pressed=true]{color:#6e4a88;font-weight:650}.preview-swatch{display:block;width:34px;height:34px;border-radius:50%;box-shadow:inset 0 0 0 1px #0000000d,inset 0 2px 6px #ffffff38}.preview-color[aria-pressed=true] .preview-swatch{outline:2px solid #9874b5;outline-offset:4px}.preview-state{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:15px}.preview-state button{padding:9px 5px;font-size:11px}.preview-caption{font-size:11px;line-height:1.65;color:#a08cae;margin:13px 0 0}.preview-level{display:flex;flex-direction:column;gap:10px;margin-top:17px}.preview-level[hidden]{display:none}.preview-level>span{display:flex;justify-content:space-between;font-size:11px;line-height:1.5;color:#8b699f;gap:10px}.preview-level input{width:100%;min-height:44px;accent-color:#9c79bd;margin:0}.preview-level output{font-variant-numeric:tabular-nums;white-space:nowrap}.preview-footer{display:flex;align-items:center;gap:20px;border-top:1px solid #e8e1eb;margin-top:30px;padding:23px 0 0;max-width:780px}.preview-footer>span{font-size:30px;font-weight:350;color:#bea9cb}.preview-footer strong{font-size:13px;font-weight:600;color:#8b6f9e}.preview-footer p{font-size:12px;line-height:1.6;color:#a28dac;margin:5px 0 0}@media(max-width:900px){#sklubot-boule-preview{padding:0 22px 28px}.preview-layout{grid-template-columns:minmax(0,1fr) 285px;gap:18px}.preview-stage{height:510px}.preview-panel{padding:18px}}@media(max-width:720px){#sklubot-boule-preview{padding:0 18px 26px}.preview-nav{height:69px}.preview-nav>span{font-size:10px}.preview-brand span{display:none}.preview-heading{padding:25px 0 23px}.preview-heading>p:last-child{font-size:13px}.preview-layout{grid-template-columns:minmax(0,1fr);gap:24px}.preview-stage{height:min(118vw,540px);min-height:360px}.preview-panel{padding:22px}.preview-color{font-size:11px;min-height:78px}.preview-swatch{width:40px;height:40px}.preview-state button{font-size:12px}.preview-hint{font-size:12px}.preview-stage-bottom{left:23px;right:23px}.preview-footer{align-items:flex-start}}@media(max-width:360px){#sklubot-boule-preview{padding-left:12px;padding-right:12px}.preview-stage{min-height:330px}.preview-heading h1{font-size:34px}.preview-angle{gap:5px}.preview-angle button{padding-inline:10px;font-size:11px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main id="sklubot-boule-preview" data-status="loading">
+  <header class="preview-nav"><div class="preview-brand">SKLUBOT<span>STUDIO</span></div><span>Collection de compagnons</span></header>
+  <div class="preview-heading"><p class="preview-kicker">Compagnon 01 · Pilote animé</p><h1>Rencontre Boule.</h1><p>Une petite présence, douze couleurs et un regard qui te suit.</p></div>
+  <div class="preview-layout">
+    <section class="preview-visual" aria-label="Aperçu de Boule 01">
+      <div class="preview-stage">
+        <div class="preview-stage-top">Aperçu 3D</div>
+        <div class="preview-renderer" data-renderer><button type="button" class="preview-touch" data-touch aria-label="Toucher Boule pour le faire réagir" disabled></button></div>
+        <div class="preview-status"><p data-status-message role="status" aria-live="polite">Préparation de Boule…</p><button type="button" data-retry hidden>Réessayer</button></div>
+        <div class="preview-stage-bottom"><strong><span>01</span>Boule</strong><span data-color-name>Violet</span></div>
+      </div>
+      <div class="preview-toolbar"><button type="button" data-pause aria-pressed="false">Mettre en pause</button></div>
+      <p class="preview-hint" data-hint>Guide son regard avec le doigt ou la souris. Touche-le pour le faire réagir.</p>
+      <fieldset class="preview-angle"><legend>Point de vue</legend>
+        <button type="button" data-angle="front" aria-pressed="true">Face</button>
+        <button type="button" data-angle="threeQuarter" aria-pressed="false">Trois quarts</button>
+        <button type="button" data-angle="side" aria-pressed="false">Profil</button>
+        <button type="button" data-angle="back" aria-pressed="false">Dos</button>
+      </fieldset>
+    </section>
+    <aside>
+      <section class="preview-panel" aria-labelledby="preview-colors-title">
+        <div class="preview-color-title"><h2 id="preview-colors-title">Choisis sa couleur</h2><span>12</span></div>
+        <fieldset class="preview-palette"><legend>Pastels</legend><div class="preview-color-grid" data-family="pastels"></div></fieldset>
+        <fieldset class="preview-palette"><legend>Couleurs vives</legend><div class="preview-color-grid" data-family="vivid"></div></fieldset>
+        <fieldset class="preview-palette"><legend>Contrastes</legend><div class="preview-color-grid" data-family="contrast"></div></fieldset>
+      </section>
+      <section class="preview-panel" aria-labelledby="preview-reactions-title">
+        <h2 id="preview-reactions-title">Ses réactions</h2>
+        <div class="preview-state">
+          <button type="button" data-state="idle" aria-pressed="true">Repos</button>
+          <button type="button" data-state="listening" aria-pressed="false">Écoute</button>
+          <button type="button" data-state="thinking" aria-pressed="false">Réflexion</button>
+          <button type="button" data-state="speaking" aria-pressed="false">Parole</button>
+          <button type="button" data-state="happy" aria-pressed="false">Joie</button>
+          <button type="button" data-state="sleeping" aria-pressed="false">Sommeil</button>
+        </div>
+        <p class="preview-caption">Démonstration des mouvements, sans connexion à une IA.</p>
+        <label class="preview-level" data-level-row hidden><span>Ouverture de bouche simulée <output data-level-value>45 %</output></span><input type="range" min="0" max="1" step="0.01" value="0.45" data-level aria-label="Amplitude simulée de la bouche"></label>
+      </section>
+    </aside>
+  </div>
+  <footer class="preview-footer"><span aria-hidden="true">02</span><div><strong>Ensuite, les accessoires.</strong><p>Ils viendront après la validation de l’apparence et des mouvements de ce compagnon.</p></div></footer>
+</main>
+<script>__PLUSH_SCRIPT__</script>
+</body>
+</html>

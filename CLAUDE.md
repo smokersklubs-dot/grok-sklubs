@@ -1,5 +1,11 @@
 # SKLUBOT — consignes de travail pour Claude Code
 
+## Prochaine réception — Boule 01 en 3D
+
+Le pilote `feat/plush-pilot-animation` poursuit la collection #89. Lire `docs/PLUSH-BOULE-3D-PILOT.md`. Il propose un vrai volume procédural de Boule, sa fourrure, des yeux/paupières distincts, douze teintes, la réaction tactile et une bouche pilotée par amplitude. La page DEV est `?dev=plush-pilot&lang=fr` ; le chat possède une activation explicite pour Boule 01. Le portrait reste le repli. Recevoir le rendu du pilote avant de fabriquer les dix-sept autres modèles. Les accessoires sont réservés à la fin : cinq points d'attache sont préparés, aucun accessoire affiché. Ne pas annoncer de GLB final, de lipsync phonétique, de performance mobile physique ou d'appel authentifié sans preuve correspondante. Conserver l'absence de fusion et de déploiement automatiques.
+
+La première révision `4e7d3af` a réussi les 14 scénarios Chromium du workflow Live Companion V5 `47964414943` ; les captures face, trois quarts, comparaison et mobile ont été inspectées. L'HTML autonome se construit avec `node tools/character-lab/scripts/build-plush-preview.mjs /tmp/SKLUBOT_Boule_01.html`. Il embarque le renderer exact et Three.js, sans réseau ; le workflow archive ce fichier avec ses preuves de qualification distinctes. Vérifier la révision du run avant d'attribuer un résultat à un fichier livré.
+
 ## Priorité actuelle - collection peluche, 18 formes et 12 couleurs
 
 La direction artistique choisie après NOVA est désormais la collection fourrure numérotée de 01 à 18, déclinée en 12 couleurs (216 variantes). Lire `docs/PLUSH-COMPANION-COLLECTION.md`. La branche `feat/plush-collection-216` est empilée sur `feat/living-character-3d-lab` (PR #84) ; elle ne remplace pas `main`. Intégrer les corrections propres à `main` avant une éventuelle fusion de l'ensemble.

@@ -1,0 +1,69 @@
+html:has(.plush-pilot-review), html:has(.plush-pilot-review) body, html:has(.plush-pilot-review) #root { height: auto; min-height: 100%; overflow: visible; }
+html:has(.plush-pilot-review) body { background: #f9f8f6; }
+.plush-pilot-review { --text: #25232b; --text-2: #6b6574; --focus: #7956bd; --surface: #fff; --border: #e7e1eb; box-sizing: border-box; max-width: 1320px; margin: auto; padding: 0 42px 38px; color: var(--text); color-scheme: light; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.plush-pilot-review *, .plush-pilot-review *::before, .plush-pilot-review *::after { box-sizing: border-box; }
+.pilot-nav { min-height: 85px; display: flex; align-items: center; justify-content: space-between; gap: 20px; border-bottom: 1px solid #e8e4e9; }
+.pilot-brand { display: flex; gap: 10px; align-items: baseline; text-decoration: none; font-size: 20px; font-weight: 850; letter-spacing: -.05em; color: #24212a; }
+.pilot-brand span { font-size: 9px; font-weight: 650; color: #867b93; letter-spacing: .18em; }
+.pilot-collection-link { font-size: 12px; line-height: 1.4; color: #62576e; text-decoration: none; min-height: 44px; display: flex; align-items: center; gap: 14px; }
+.pilot-heading { padding: 35px 0 28px; }
+.pilot-eyebrow { display: flex; gap: 8px; align-items: center; text-transform: uppercase; letter-spacing: .14em; color: #7d6795; font-size: 10px; font-weight: 650; margin: 0 0 12px; }
+.pilot-eyebrow > span:first-child { width: 6px; height: 6px; border-radius: 50%; background: #9774bd; }
+.pilot-divider { color: #c6becd; margin: 0 4px; }
+.pilot-heading h1 { font-size: clamp(32px, 4vw, 48px); line-height: 1.12; letter-spacing: -.045em; font-weight: 650; margin: 0; }
+.pilot-heading > p:last-child { font-size: 14px; line-height: 1.6; margin: 11px 0 0; color: #78717e; }
+.pilot-layout { display: grid; grid-template-columns: minmax(0, 1fr) 335px; gap: 30px; align-items: start; }
+.pilot-visual { min-width: 0; }
+.pilot-stage { position: relative; height: 540px; overflow: hidden; border-radius: 28px; border: 1px solid #e9e2ef; background: radial-gradient(ellipse at 50% 36%, #fff 5%, #faf6ff 58%, #eee8f5 100%); }
+.pilot-stage > .plush-pilot { height: 100%; }
+.pilot-stage-label { position: absolute; z-index: 2; top: 24px; left: 25px; display: flex; gap: 7px; align-items: center; font-size: 10px; color: #81728e; pointer-events: none; }
+.pilot-live-dot { width: 5px; height: 5px; border-radius: 50%; background: #8d78a1; }
+.pilot-stage-footer { position: absolute; z-index: 2; bottom: 24px; left: 28px; right: 28px; display: flex; align-items: baseline; justify-content: space-between; gap: 16px; pointer-events: none; }
+.pilot-stage-footer strong { font-weight: 500; font-size: 12px; color: #998aa7; }
+.pilot-stage-footer strong span { font-size: 20px; color: #403648; margin-left: 9px; font-weight: 600; }
+.pilot-stage-footer > span { font-size: 12px; color: #7c6d88; }
+.pilot-reference { position: absolute; top: 52px; right: 17px; width: 132px; padding: 8px; background: #fff; border: 1px solid #e4dbe9; border-radius: 14px; box-shadow: 0 5px 20px #3930410a; z-index: 2; }
+.pilot-reference .plush-portrait { height: 112px; width: 100%; }
+.pilot-reference > span { display: block; text-align: center; line-height: 1.4; font-size: 9px; color: #716575; margin: 6px 0 2px; }
+.pilot-stage-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 15px 0 0; }
+.pilot-stage-controls button, .pilot-angles button, .pilot-state-grid button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; min-width: 44px; padding: 10px 14px; border: 1px solid #e4dfe8; border-radius: 12px; background: #fff; color: #6e6478; font: inherit; font-size: 11px; line-height: 1.4; cursor: pointer; }
+.pilot-stage-controls button[aria-pressed="true"], .pilot-angles button[aria-pressed="true"], .pilot-state-grid button[aria-pressed="true"] { background: #eee6f8; border-color: #cab7e0; color: #573b78; }
+.pilot-interaction-hint { font-size: 11px; color: #847b8b; margin: 12px 1px 23px; line-height: 1.6; }
+.pilot-angles { margin: 0; padding: 0; border: none; display: flex; flex-wrap: wrap; gap: 8px; }
+.pilot-angles legend { margin-bottom: 11px; color: #7c7286; font-size: 10px; text-transform: uppercase; letter-spacing: .12em; }
+.pilot-settings { min-width: 0; }
+.pilot-colors, .pilot-reactions { background: #fff; border: 1px solid #ebe7ee; border-radius: 22px; padding: 22px; }
+.pilot-section-heading { display: flex; justify-content: space-between; align-items: center; }
+.pilot-section-heading h2, .pilot-reactions h2 { font-size: 15px; font-weight: 650; line-height: 1.4; letter-spacing: -.015em; margin: 0; }
+.pilot-section-heading > span { font-size: 11px; font-weight: 650; color: #9985ad; background: #f5f0fa; border-radius: 7px; padding: 4px 7px; }
+.pilot-palette { margin: 22px 0 0; padding: 0; border: 0; }
+.pilot-palette legend { font-size: 10px; color: #908698; line-height: 1.3; margin-bottom: 10px; text-transform: uppercase; letter-spacing: .1em; }
+.pilot-swatch-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.pilot-swatch-grid button { display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 72px; min-width: 44px; padding: 5px 1px; border: 0; background: transparent; color: #857b8e; font: inherit; font-size: 9px; line-height: 1.4; cursor: pointer; border-radius: 8px; }
+.pilot-swatch { display: block; width: 35px; height: 35px; border-radius: 50%; box-shadow: inset 0 0 0 1px #0000000c, inset 0 2px 6px #ffffff42; }
+.pilot-swatch-grid button[aria-pressed="true"] .pilot-swatch { outline: 2px solid #80619e; outline-offset: 4px; }
+.pilot-swatch-grid button[aria-pressed="true"] { color: #513367; font-weight: 650; }
+.pilot-save { display: block; width: 100%; min-height: 46px; border-radius: 12px; border: 1px solid #d5c7e4; background: #eee7f6; color: #60427e; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; margin-top: 21px; }
+.pilot-save-status { min-height: 16px; margin: 8px 0 -7px; color: #6b537d; text-align: center; font-size: 10px; line-height: 1.5; }
+.pilot-reactions { margin-top: 18px; }
+.pilot-state-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 16px; }
+.pilot-state-grid button { padding: 9px 5px; font-size: 10px; }
+.pilot-demo-note { font-size: 10px; line-height: 1.6; color: #8a8093; margin: 12px 0 0; }
+.pilot-level { display: flex; flex-direction: column; gap: 9px; font-size: 11px; line-height: 1.5; color: #6c5e7b; margin-top: 16px; }
+.pilot-level input { width: 100%; min-height: 44px; accent-color: #9c79bd; }
+.pilot-audio-test { margin-top: 18px; padding-top: 17px; border-top: 1px solid #eee8f2; }
+.pilot-file-label { display: block; color: #6a557d; font-size: 11px; line-height: 1.5; }
+.pilot-file-label input { display: block; width: 100%; margin-top: 9px; font: inherit; font-size: 10px; min-height: 44px; }
+.pilot-file-label input::file-selector-button { min-height: 44px; border: 1px solid #e4dce9; border-radius: 9px; padding: 8px 10px; background: #f7f3fa; color: #6b537f; font: inherit; cursor: pointer; }
+.pilot-audio-test p { margin: 5px 0 10px; font-size: 10px; color: #8a8093; line-height: 1.6; }
+.pilot-audio-test audio { display: block; width: 100%; height: 42px; margin: 12px 0; }
+.pilot-text-button { background: transparent; border: 0; color: #76598f; text-decoration: underline; font: inherit; font-size: 10px; min-height: 44px; cursor: pointer; }
+.pilot-roadmap { display: flex; gap: 22px; align-items: center; padding: 24px 0 0; margin-top: 32px; border-top: 1px solid #e8e3ec; max-width: 780px; }
+.pilot-roadmap-number { color: #b6a9c2; font-size: 29px; font-weight: 400; }
+.pilot-roadmap h2 { font-size: 13px; font-weight: 600; margin: 0 0 5px; color: #675870; }
+.pilot-roadmap p { margin: 0; font-size: 11px; line-height: 1.7; color: #928898; }
+.plush-pilot-review button:focus-visible, .plush-pilot-review a:focus-visible, .plush-pilot-review input:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+.plush-pilot-review button:disabled { cursor: default; opacity: .6; }
+@media (max-width: 1000px) { .plush-pilot-review { padding: 0 24px 32px; } .pilot-layout { grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; } .pilot-stage { height: 490px; } .pilot-colors, .pilot-reactions { padding: 18px; } }
+@media (max-width: 760px) { .plush-pilot-review { padding: 0 18px 30px; } .pilot-nav { min-height: 70px; } .pilot-brand { font-size: 18px; } .pilot-brand span { display: none; } .pilot-collection-link { font-size: 10px; } .pilot-heading { padding: 26px 0 24px; } .pilot-layout { grid-template-columns: minmax(0, 1fr); gap: 25px; } .pilot-stage { height: min(118vw, 510px); min-height: 360px; border-radius: 24px; } .pilot-stage-label { left: 20px; top: 20px; } .pilot-stage-footer { left: 22px; right: 22px; bottom: 22px; } .pilot-interaction-hint { font-size: 12px; } .pilot-settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; } .pilot-reactions { margin-top: 0; } .pilot-swatch-grid button { font-size: 11px; } .pilot-swatch { width: 40px; height: 40px; } .pilot-state-grid button { font-size: 12px; } .pilot-demo-note { font-size: 11px; } .pilot-reference { width: 112px; right: 12px; } .pilot-reference .plush-portrait { height: 90px; } }
+@media (max-width: 360px) { .plush-pilot-review { padding-left: 12px; padding-right: 12px; } .pilot-stage { min-height: 340px; } .pilot-stage-controls { align-items: stretch; } .pilot-stage-controls button { flex: 1; padding-left: 8px; padding-right: 8px; font-size: 10px; } .pilot-heading h1 { font-size: 32px; } }
