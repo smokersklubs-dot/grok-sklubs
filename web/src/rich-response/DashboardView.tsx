@@ -1,3 +1,5 @@
+import {DashboardIntelligencePanel} from "./DashboardIntelligencePanel";
+import {applySourceReplacement} from "./dashboard-intelligence";
 import {useMemo,useState,type ReactNode} from "react";
 import type {Block} from "./contract";
 import type {DashboardBlock,DashboardWidget} from "./dashboard-contract";
@@ -7,7 +9,8 @@ export function DashboardView({spec,renderBlock}:{spec:DashboardBlock;renderBloc
 }
 function Session({initial,renderBlock}:{initial:DashboardBlock;renderBlock:(block:Block)=>ReactNode}){
  const [widgets,setWidgets]=useState(initial.widgets),[filter,setFilter]=useState(emptyFilter),[hidden,setHidden]=useState<string[]>([]),[editing,setEditing]=useState(false),[columns,setColumns]=useState<1|2>(2);
- const spec=useMemo(()=>({...initial,widgets}),[initial,widgets]);
+ const [sourceState,setSourceState]=useState(()=>({revision:0,dashboard:initial})),[refreshError,setRefreshError]=useState("");
+ const spec=useMemo(()=>({...sourceState.dashboard,widgets}),[sourceState.dashboard,widgets]);
  const categories=useMemo(()=>[...new Set(spec.sources.flatMap(s=>s.rows.map(r=>r.category)))].sort(),[spec.sources]);
  const result=useMemo(()=>{try{return {blocks:widgets.map(w=>({id:w.id,block:materializeWidget(spec,w,filter)})),error:""};}catch{return {blocks:[],error:"Invalid filter or data."};}},[widgets,spec,filter]);
  const blocks=new Map(result.blocks.map(b=>[b.id,b.block]));
@@ -20,6 +23,7 @@ function Session({initial,renderBlock}:{initial:DashboardBlock;renderBlock:(bloc
  {editing&&<details open><summary>Manage widgets</summary>{widgets.map((w,i)=><div key={w.id} style={{display:"flex",flexWrap:"wrap",gap:5,alignItems:"center"}}><span>{w.title}</span><button type="button" disabled={i===0} onClick={()=>setWidgets(old=>moveWidget(old,w.id,-1))}>Up</button><button type="button" disabled={i===widgets.length-1} onClick={()=>setWidgets(old=>moveWidget(old,w.id,1))}>Down</button><button type="button" onClick={()=>resize(w)}>Width {w.span}</button><label><input type="checkbox" checked={!hidden.includes(w.id)} onChange={e=>setHidden(old=>e.target.checked?old.filter(id=>id!==w.id):[...old,w.id])}/>Visible</label></div>)}<button type="button" onClick={()=>{setWidgets(initial.widgets);setHidden([]);setColumns(2);}}>Reset layout</button></details>}
  {result.error&&<p role="alert">{result.error}</p>}
  <div style={{display:"grid",gridTemplateColumns:columns===1?"minmax(0,1fr)":"repeat(auto-fit,minmax(min(100%,280px),1fr))",gap:12,minWidth:0}}>{widgets.filter(w=>!hidden.includes(w.id)).map(w=>{const b=blocks.get(w.id),source=w.kind==="embedded"?null:spec.sources.find(s=>s.id===w.sourceId);return <article key={w.id} style={{minWidth:0,gridColumn:columns===2&&w.span===2?"1 / -1":undefined,border:"1px solid #64748b44",borderRadius:10,padding:12}}><h4>{w.title}</h4>{source?<small>{source.label} · as of {source.asOf}</small>:<small>Independent widget</small>}{b?renderBlock(b):<p>Unavailable</p>}</article>;})}</div>
+ <DashboardIntelligencePanel spec={spec} filter={filter} revision={sourceState.revision} onReplace={(expected,id,json)=>{try{setSourceState(applySourceReplacement({revision:sourceState.revision,dashboard:spec},expected,id,json));setRefreshError("");}catch{setRefreshError("Source replacement rejected; review the snapshot again.");}}}/><p role="status">{refreshError}</p>
  <details><summary>Source provenance</summary>{spec.sources.map(s=><p key={s.id}>{s.label}: {s.attribution} · {s.asOf} · {s.rows.length} rows {s.unit&&"· "+s.unit}</p>)}</details>
  </section>;
 }
