@@ -3,6 +3,7 @@ import { performance } from "node:perf_hooks";
 import { ContaboPilotError, validateConfig, type PilotConfig } from "./contabo-pilot.js";
 import { pilotModel } from "./contabo-chat.js";
 import { streamCompletion } from "./contabo-chat-stream.js";
+import { HISTORY_TURNS, OrchestratorError, orchestratorCapabilities, orchestratorTurn, readOrchestratorConfig, type OrchestratorConfig } from "./contabo-orchestrator.js";
 import { isOperator } from "./hosted.js";
 import { localize } from "./lang/index.js";
 import { appendProvider, ProviderError, QWEN_PRIVATE_ID, type ChatMessage, type LlmProvider, type TurnRequest, type TurnResult } from "./llm/index.js";
@@ -28,6 +29,12 @@ import { appendProvider, ProviderError, QWEN_PRIVATE_ID, type ChatMessage, type 
  *   thinks with Qwen answers in text only: its tools are not offered to the model, and the history is cut to fit.
  * - Never a dead end: a gateway that does not answer fails the call at once (not retried on the same model), and the
  *   turn goes on with the usual backup models (agent/reliability.ts modelChain). A busy gateway is retried (429).
+ * - Through the central intelligence (D02, SKLUBOT AI OS): when CONTABO_ORCHESTRATOR_HOST is set (with
+ *   CONTABO_ORCHESTRATOR_TOKEN, this application's client key), every Qwen turn becomes a job of the central
+ *   orchestrator (contabo-orchestrator.ts) instead of a direct gateway call: one priority queue shared with the other
+ *   applications and missions, the application's permissions and daily budget, the bot's system prompt sent as the
+ *   application's `instructions`, closing the stream cancels the job. Nothing else changes for the bots. Without it,
+ *   the direct gateway path above stays.
  */
 export { QWEN_PRIVATE_ID };
 /** The alias the engine serves (compose.coolify.yaml `--alias qwen4-35b-a3b`). Not sent: the gateway has one model. */
@@ -77,6 +84,11 @@ export function qwenAllowedFor(userId: string): boolean {
   return qwenSettings().forCustomers || isOperator(userId);
 }
 
+/** The central orchestrator, when this server goes through it: its connection, "invalid" settings, or null (direct gateway). */
+export function qwenOrchestrator(e: Env = env()): OrchestratorConfig | "invalid" | null {
+  try { return readOrchestratorConfig(e); } catch { return "invalid"; }
+}
+
 // ── Is it there? ──────────────────────────────────────────────────────────────────────────────────────────────────────
 export type QwenState = "ready" | "busy" | "unreachable" | "no_token" | "unauthorized" | "invalid" | "off";
 export interface QwenStatus { state: QwenState; model: string | null; checkedAt: number }
@@ -109,9 +121,21 @@ export async function qwenStatus(force = false): Promise<QwenStatus> {
   checking ??= (async () => {
     const s = qwenSettings();
     const c = qwenConfig(s);
+    const via = qwenOrchestrator();
     let state: QwenState;
     let model: string | null = null;
-    if ("problem" in c) {
+    if (s.off) state = "off";
+    else if (via === "invalid") state = "invalid";
+    else if (via) {
+      // Through the orchestrator: ready when it reaches the engine and lets this application use a conversation mode.
+      try {
+        const caps = await orchestratorCapabilities(via, 4000);
+        model = caps.model;
+        state = caps.model && caps.modes.includes("fast") ? "ready" : "unreachable";
+      } catch (err) {
+        state = err instanceof OrchestratorError && err.code === "orchestrator_unauthorized" ? "unauthorized" : "unreachable";
+      }
+    } else if ("problem" in c) {
       state = c.problem === "no_token" ? ((await healthz(s.host, s.port ?? DEFAULT_PORT, 4000)) ? "no_token" : "unreachable") : c.problem;
     } else {
       try { model = await pilotModel(c.config, 4000); state = "ready"; } catch (err) {
@@ -160,7 +184,7 @@ export async function qwenModelChoice(userId: string, locale: string) {
   if (!qwenAllowedFor(userId) || qwenSettings().off) return null;
   const status = await qwenStatus();
   // Neither set up (no key) nor found on the network: this server has no Qwen, nothing to show.
-  if (status.state === "unreachable" && !qwenSettings().token) return null;
+  if (status.state === "unreachable" && !qwenSettings().token && qwenOrchestrator() === null) return null;
   return {
     ref: QWEN_PRIVATE_REF, provider: localize(locale, QWEN_PRIVATE_LABEL, FR), model: QWEN_PRIVATE_MODEL, kind: "api" as const,
     free: false, costPerMessage: 0, privateServer: true as const,
@@ -227,14 +251,19 @@ export class QwenPrivateProvider implements LlmProvider {
   readonly id = QWEN_PRIVATE_ID;
   readonly models = [QWEN_PRIVATE_MODEL];
   get label() { return QWEN_PRIVATE_LABEL; }
-  available(): boolean { return "config" in qwenConfig(); }
+  available(): boolean {
+    const via = qwenOrchestrator();
+    return via === null ? "config" in qwenConfig() : via !== "invalid" && !qwenSettings().off;
+  }
   allowedFor(userId: string): boolean { return qwenAllowedFor(userId); }
   readsImages(): boolean { return false; }
 
   async runTurn(req: TurnRequest): Promise<TurnResult> {
     const s = qwenSettings();
+    const via = qwenOrchestrator();
+    if (via && via !== "invalid" && !s.off) return runThroughOrchestrator(via, s, req);
     const c = qwenConfig(s);
-    if (!("config" in c)) throw new ProviderError("The private Qwen server does not answer right now.", { status: 503, transient: false });
+    if (via === "invalid" || !("config" in c)) throw new ProviderError("The private Qwen server does not answer right now.", { status: 503, transient: false });
     const maxTokens = Math.max(16, Math.min(req.maxTokens ?? s.maxTokens!, s.maxTokens!));
     // About 3 characters per token for the prompt (French and code), leaving the answer's budget and a margin.
     const budgetChars = Math.max(2000, (s.contextTokens! - maxTokens - 256) * 3);
@@ -271,6 +300,60 @@ export class QwenPrivateProvider implements LlmProvider {
       };
     } catch (err) { throw providerError(err, signal); }
   }
+}
+
+/** Orchestrator errors as provider errors: the same retry / backup-model behaviour as the direct gateway. */
+function orchestratorProviderError(err: unknown, signal: AbortSignal): unknown {
+  if (signal.aborted) return signal.reason ?? err;
+  if (!(err instanceof OrchestratorError)) return err;
+  switch (err.code) {
+    case "orchestrator_queue_full":
+      if (err.detail === "daily_budget_exhausted") return new ProviderError("The private Qwen server's daily budget for Sklubot is used up.", { status: 429, transient: false });
+      note("busy");
+      return new ProviderError("The private Qwen server is busy with another answer.", { status: 429, transient: true, retryAfterMs: 5000 });
+    case "orchestrator_unauthorized":
+      if (err.detail === "unauthorized") note("unauthorized");
+      return new ProviderError("The central intelligence refused Sklubot's request (CONTABO_ORCHESTRATOR_TOKEN or this application's permissions).", { status: 401, transient: false });
+    case "orchestrator_timeout": return new ProviderError("The private Qwen server does not answer right now.", { status: 504, transient: true, code: "timeout" });
+    case "orchestrator_refused": return new ProviderError(`The central intelligence refused this turn (${err.detail ?? "invalid"}).`, { status: 400, transient: false });
+    case "job_failed": return new ProviderError(`The central intelligence could not finish this answer (${err.detail ?? "failed"}).`, { status: 502, transient: false });
+    default: note("unreachable"); return new ProviderError("The private Qwen server does not answer right now.", { status: 503, transient: false });
+  }
+}
+
+/** One bot turn as a job of the central orchestrator: same messages as for the gateway, the system prompt as instructions. */
+async function runThroughOrchestrator(config: OrchestratorConfig, s: QwenSettings, req: TurnRequest): Promise<TurnResult> {
+  const own = new AbortController();
+  const signal = req.signal ? AbortSignal.any([req.signal, own.signal]) : own.signal;
+  if (req.probe) {
+    try { await orchestratorCapabilities(config, 8000); } catch (err) { throw orchestratorProviderError(err, signal); }
+    return { content: [], stopReason: "end", usage: { inputTokens: 0, outputTokens: 0, cachedTokens: 0, costUsd: 0 }, model: QWEN_PRIVATE_MODEL };
+  }
+  const maxTokens = Math.max(64, Math.min(req.maxTokens ?? s.maxTokens!, s.maxTokens!));
+  const budgetChars = Math.max(2000, (s.contextTokens! - maxTokens - 256) * 3);
+  const [system, ...turns] = toGatewayMessages(req.system, req.messages, req.tools.length > 0, budgetChars);
+  // The orchestrator keeps at most HISTORY_TURNS previous turns: the oldest pairs go first (still starting with the user).
+  while (turns.length > HISTORY_TURNS + 1) turns.splice(0, 2);
+  const thinking = req.effort === "high" || req.effort === "xhigh" || req.effort === "max";
+  const started = performance.now();
+  let reasoningChars = 0;
+  try {
+    const sum = await orchestratorTurn(config, turns as { role: "user" | "assistant"; content: string }[], thinking ? "think" : "fast", (e) => {
+      if (e.type === "answer") req.onText?.(e.text);
+      else if (e.type === "thinking") { reasoningChars += e.text.length; req.onReasoning?.(e.text); }
+    }, signal, { instructions: system.content, maxTokens, workspace: "grokbot", onActivity: () => req.onActivity?.() });
+    note("ready");
+    const sentChars = system.content.length + turns.reduce((n, m) => n + m.content.length, 0);
+    const outputTokens = sum.completionTokens ?? Math.ceil((sum.answer.length + reasoningChars) / 4);
+    const total = sum.answer.length + reasoningChars;
+    return {
+      content: sum.answer ? [{ type: "text", text: sum.answer }] : [],
+      stopReason: sum.truncated ? "max_tokens" : "end",
+      model: QWEN_PRIVATE_MODEL,
+      usage: { inputTokens: Math.ceil(sentChars / 4), outputTokens, cachedTokens: 0, reasoningTokens: total ? Math.round(outputTokens * (reasoningChars / total)) : 0,
+        costUsd: 0, durationMs: Math.round(performance.now() - started) },
+    };
+  } catch (err) { throw orchestratorProviderError(err, signal); }
 }
 
 export const qwenProvider = new QwenPrivateProvider();

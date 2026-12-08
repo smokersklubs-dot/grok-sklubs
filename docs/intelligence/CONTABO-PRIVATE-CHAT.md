@@ -41,3 +41,28 @@ Cette copie ne branche pas Qwen sur les bots ni sur les conversations ordinaires
 N'écrire aucune donnée SKLUBS/MEKOpack dans cette copie.
 
 Pour utiliser Qwen comme modèle des bots dans Sklubot de production (et non plus dans cette seule copie de test), voir [QWEN-PRIVE.md](QWEN-PRIVE.md).
+
+## Raccordement à l'intelligence centrale (D02, 2026-12-08)
+
+SKLUBOT n'est qu'une **application cliente** de SKLUBOT AI OS (dépôt `contabo`).
+
+**Côté intelligence centrale (dépôt `contabo`) :**
+- l'orchestrateur, la file de priorités, la mémoire, les outils et la supervision ;
+- un seul moteur Qwen, partagé par toutes les applications autorisées.
+
+**Côté SKLUBOT :**
+- **Branchement :** quand `CONTABO_ORCHESTRATOR_HOST` est défini, la page de conversation n'appelle plus la passerelle Qwen directement. Chaque tour devient une mission de l'orchestrateur (`server/src/contabo-orchestrator.ts`), avec la clé client `sklubot` de cette application.
+- **Modes :**
+  - FAST, THINK et DEEP THINK (la conversation est envoyée comme historique) ;
+  - WORK (mission planifiée sur le dernier message) ;
+  - WORK + CODE : ajoute l'outil `code.python` isolé, et le code livré a réellement été exécuté contre des tests.
+- **Ce que l'orchestrateur décide :** la page n'affiche que les modes qu'il autorise pour ce client (`/v1/capabilities`). RESEARCH, AGENT et SUPERVISOR restent annoncés comme prévus, mais refusés tant qu'ils ne sont pas qualifiés.
+- **Affichage en direct :** réponse, réflexion du modèle (montrée en direct, jamais stockée), étapes de la mission (file d'attente, code exécuté, diagnostic, pause pour une demande prioritaire) et correction éventuelle.
+- **Arrêt :** le bouton « Arrêter » ferme le flux, ce qui annule la mission sur l'orchestrateur (`cancel_on_disconnect=1`). La génération s'arrête, le moteur n'est pas laissé occupé.
+- **Sans `CONTABO_ORCHESTRATOR_HOST` :** l'ancien chemin direct vers la passerelle reste disponible, avec FAST, THINK et DEEP THINK seulement.
+
+**Variables Coolify :**
+- `CONTABO_ORCHESTRATOR_HOST` (`ai-orchestrator`, nom sur le réseau privé `sklubot-qwen-private`) ;
+- `CONTABO_ORCHESTRATOR_PORT` (8000) ;
+- `CONTABO_ORCHESTRATOR_TOKEN` (secret `SKLUBOT_ORCHESTRATOR_TOKEN`) ;
+- `CONTABO_ORCHESTRATOR_TIMEOUT_MS` (une heure au plus).

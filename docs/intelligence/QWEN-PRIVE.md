@@ -34,6 +34,25 @@ Variables facultatives :
 | `QWEN_GATEWAY_CONTEXT` | contexte du moteur | `8192` |
 | `QWEN_PRIVATE_FOR_CUSTOMERS` | `1` : aussi pour les autres comptes | `0` |
 
+## Par l'intelligence centrale (D02)
+
+Sklubot n'est qu'une application cliente de SKLUBOT AI OS (dépôt `contabo`). Quand `SKLUBOT_CONTABO_ORCHESTRATOR_HOST`
+(`ai-orchestrator`) et `CONTABO_ORCHESTRATOR_TOKEN` (la clé client `sklubot` de l'orchestrateur) sont définis, chaque
+réponse « Qwen (serveur privé) » d'un bot devient une mission de l'orchestrateur central, et non plus un appel direct à
+la passerelle :
+
+- **Une seule file** : les bots, la page de chat privé et les autres applications (API compatible OpenAI, MCP) attendent
+  dans la même file à priorités, devant le même moteur Qwen. Les demandes interactives passent avant les tâches de fond.
+- **Droits et budget de l'application** fixés côté orchestrateur (`CLIENT_POLICIES`) : modes permis, missions en attente,
+  plafond de tokens sur 24 heures. Un budget épuisé fait passer le bot à son modèle de secours.
+- **Consigne du bot** : son prompt système est transmis comme `instructions` de l'application. L'orchestrateur le place
+  après ses propres règles, sans jamais les remplacer.
+- **Réflexion légère → FAST, réflexion poussée → THINK**, en flux ; arrêter le tour ferme le flux, ce qui annule la mission.
+- Ce qui ne change pas : qui peut l'utiliser, le coût de 0 €, l'absence d'outils et d'images pour ce modèle, le repli
+  immédiat sur le modèle de secours.
+- Des réglages de l'orchestrateur invalides ne retombent jamais en silence sur la passerelle directe : le modèle est
+  alors indiqué comme indisponible.
+
 ## Qui peut l'utiliser
 
 Par défaut, Qwen est réservé au **propriétaire de l'instance** (le premier compte), aux **opérateurs** qu'il a nommés et à leurs bots. Les autres comptes, et donc les clients payants en mode hébergé, ne le voient pas.
