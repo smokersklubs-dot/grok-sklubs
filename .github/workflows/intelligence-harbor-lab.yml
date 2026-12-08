@@ -26,7 +26,7 @@ jobs:
         working-directory: scripts/intelligence/external-lab/harbor
         run: |
           export PYTHONPATH="$PWD"
-          "$RUNNER_TEMP/harbor-lab/bin/harbor" run -t tasks/file-repair -a sklubot_harbor_fixture:FixtureAgent --n-concurrent 1
+          "$RUNNER_TEMP/harbor-lab/bin/harbor" run -p tasks/file-repair -a sklubot_harbor_fixture:FixtureAgent --n-concurrent 1
           python - <<'PY'
           from pathlib import Path
           rewards = list(Path("jobs").rglob("reward.txt"))
