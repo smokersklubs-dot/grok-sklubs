@@ -57,6 +57,15 @@ async function at(page, f) {
       count: document.querySelector(".wd-task-count b")?.textContent,
       steps: document.querySelectorAll(".wd-steps li.is-on").length,
       approve: document.querySelector(".wd-ask")?.classList.contains("is-on") ?? false,
+      tabs: [...document.querySelectorAll(".wd-panel .wd-tab, .wd-pstrip .wd-tab")].map((e) => e.textContent),
+      tab: document.querySelector(".wd-panel .wd-tab.is-active, .wd-pstrip .wd-tab.is-active")?.textContent,
+      files: document.querySelectorAll(".wd-panel .wd-files li").length,
+      panel: !!document.querySelector(".wd-panel"),
+      sections: [...document.querySelectorAll(".wd-panel .wd-pane-activity .wd-sec > .wd-section-head b")].map((e) => e.textContent),
+      pc: document.querySelector(".wd-panel .wd-screen-text")?.textContent,
+      buttons: [...document.querySelectorAll(".wd-panel .wd-ghost-btn")].map((e) => e.textContent),
+      preview: !!document.querySelector(".wd-panel .wd-thumb .wd-cmp"),
+      strip: !!document.querySelector(".wd-pstrip"),
     };
   });
 }
@@ -78,6 +87,20 @@ for (const width of [1440, 390]) {
       assert.ok(seen.at(-1).approve, "the approval card arrives last");
       assert.deepEqual([seen[4].count, seen[5].count, seen.at(-1).count], ["0", "1", "3"], "the task counter climbs: 0/4, 1/4 … 3/4");
       assert.ok(seen[8].steps > seen[7].steps, "the bots' live steps advance");
+      // The right-hand panel (DetailsPanel's tabs), live with the scenario; on a phone, the same tabs as a strip.
+      const phone = width < 600;
+      assert.equal(seen[0].panel, !phone, "the details column is always there on a computer");
+      assert.equal(seen[0].strip, phone, "on a phone, the tabs sit above the chat");
+      assert.deepEqual(seen[0].tabs, ["Activité", "Tâches", "Bibliothèque"]);
+      assert.deepEqual([seen[2].tab, seen[4].tab, seen[7].tab, seen[9].tab, seen.at(-1).tab], ["Activité", "Tâches", "Activité", "Bibliothèque", "Tâches"], "the tab follows the work");
+      if (!phone) {
+        const one = await at(page, 0.68);
+        assert.deepEqual([seen[8].files, one.files, seen[9].files], [0, 1, 2], "files appear in the library as they are made");
+        assert.deepEqual(seen[0].sections, ["À venir", "Pépites", "Incidents", "Ordinateur"], "Activité has the app's sections, in its order");
+        assert.deepEqual(seen[0].buttons, ["Lancer la chasse aux pépites", "Se connecter à un site"]);
+        assert.deepEqual([seen[0].pc, seen[7].pc], ["Ordinateur Linux de LinaEn veille — se réveille au besoin", "Ordinateur Linux de AtlasAu travail"], "the computer wakes up while the researcher searches");
+        assert.deepEqual([seen[0].preview, seen[7].preview, seen.at(-1).preview], [false, true, false], "the screen preview shows the price comparison during the search");
+      }
       const back = await at(page, 0.3);
       assert.deepEqual(back.on, seen[2].on, "scrolling back takes the later steps away");
       const a11y = await page.evaluate(() => ({

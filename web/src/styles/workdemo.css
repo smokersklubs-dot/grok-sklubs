@@ -4,8 +4,8 @@
    and from classes set per beat (.is-on). Light and dark; 390 px: chat only, the team folded into a strip. */
 .wd { position: absolute; inset: 0; pointer-events: none; user-select: none; }
 .wd-win {
-  position: absolute; top: 84px; bottom: 20px; left: 0; right: 0; width: min(1280px, calc(100% - 48px)); margin: 0 auto;
-  display: grid; grid-template-columns: 256px minmax(0, 1fr); isolation: isolate; overflow: hidden; border-radius: 22px;
+  position: absolute; top: 84px; bottom: 20px; left: 0; right: 0; width: min(1360px, calc(100% - 48px)); margin: 0 auto;
+  display: grid; grid-template-columns: 248px minmax(0, 1fr) 276px; isolation: isolate; overflow: hidden; border-radius: 22px;
   transform: translateY(calc((1 - var(--rise)) * 74vh)) scale(calc(0.9 + 0.1 * var(--rise)));
   transform-origin: 50% 100%;
   opacity: calc(min(1, var(--rise) * 1.6) * (1 - var(--fade)));
@@ -17,7 +17,7 @@
 .wd-win::before { background: radial-gradient(900px 600px at -10% -20%, var(--halo), transparent 60%), var(--bg); box-shadow: inset 0 0 0 1px var(--pub-line-2); }
 .wd-main::before { background: var(--surface); box-shadow: var(--e-1); }
 /* Folding: everything but the message bar steps back. */
-.wd-side, .wd-head, .wd-strip, .wd-thread { opacity: calc(1 - var(--fold) * 1.7); }
+.wd-side, .wd-head, .wd-strip, .wd-pstrip, .wd-thread, .wd-panel { opacity: calc(1 - var(--fold) * 1.7); }
 .wd-composer { transform: translateY(calc(var(--fade) * 14px)); }
 
 /* ---------- Sidebar (Sidebar.tsx order) ---------- */
@@ -54,7 +54,7 @@
 .wd-role { flex: none; padding: 1px 7px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--text-2); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
 
 /* ---------- Main: head, thread, message bar ---------- */
-.wd-main { position: relative; isolation: isolate; display: flex; flex-direction: column; min-width: 0; min-height: 0; margin: 8px 8px 8px 0; border-radius: 16px; overflow: hidden; }
+.wd-main { position: relative; isolation: isolate; display: flex; flex-direction: column; min-width: 0; min-height: 0; margin: 8px 0; border-radius: 16px; overflow: hidden; }
 .wd-head { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; flex: none; height: 50px; padding: 0 12px; border-bottom: 1px solid var(--border); }
 .wd-head-who { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; color: var(--text); }
 .wd-tag { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); padding: 3px 9px; border-radius: var(--r-pill); border: 1px solid var(--border-strong); color: var(--text-2); font-size: 11.5px; font-weight: 650; letter-spacing: 0.02em; }
@@ -141,6 +141,84 @@
 /* The last words, in the space the window leaves as it folds. */
 .wd-tagline { position: absolute; left: 0; right: 0; bottom: calc(20px + 78px + 24vh); margin: 0; padding: 0 16px; text-align: center; font-family: var(--pub-display); font-weight: 750; font-size: clamp(36px, 6.4vw, 76px); line-height: 1.02; letter-spacing: -0.032em; text-wrap: balance; color: var(--text); opacity: calc(min(1, var(--fold) * 1.5) * (1 - var(--fade))); transform: translateY(calc((1 - var(--fold)) * 28px)); }
 
+/* ---------- Right-hand panel (DetailsPanel.tsx): the bot, its tabs, live with the scenario ---------- */
+.wd-panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 8px 12px 12px; overflow: hidden; }
+.wd-panel-top { display: flex; justify-content: space-between; align-items: center; height: 32px; padding: 0 4px; color: var(--text-3); }
+.wd-panel-id { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 2px 8px 12px; text-align: center; animation: wd-swap 0.5s var(--ease-out) both; }
+.wd-panel-id b { margin-top: 6px; font-size: 15.5px; font-weight: 650; color: var(--text); }
+.wd-panel-id span { font-size: 12.5px; color: var(--text-2); }
+@keyframes wd-swap { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.wd-tabs { display: flex; gap: 4px; flex: none; box-shadow: inset 0 -1px 0 var(--border); }
+.wd-tab { flex: 1; height: 30px; line-height: 30px; text-align: center; font-size: 12.5px; font-weight: 600; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color var(--dur-base) var(--ease-std), box-shadow var(--dur-base) var(--ease-std); }
+.wd-tab.is-active { color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+.wd-panel-body { position: relative; flex: 1; min-height: 0; }
+.wd-pane { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 12px; padding-top: 12px; opacity: 0; transform: translateY(8px); transition: opacity 0.35s var(--ease-out), transform 0.45s var(--ease-out); }
+.wd-pane.is-on { opacity: 1; transform: none; }
+.wd-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--text); }
+.wd-section-head b { font-weight: 650; font-size: 13px; }
+.wd-link { color: var(--brand); font-weight: 550; }
+.wd-empty-note { margin: 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--surface-2); font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+.wd-feed-icon, .wd-file-icon { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 8px; background: var(--accent-soft); color: var(--brand); }
+.wd-feed-text { display: flex; flex-direction: column; min-width: 0; font-size: 12.5px; line-height: 1.35; color: var(--text-2); }
+.wd-feed-text b { font-size: 12.5px; font-weight: 650; color: var(--text); }
+.wd-feed-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wd-pane-activity { gap: 14px; }
+.wd-sec { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.wd-muted { margin: 0; font-size: 12px; line-height: 1.4; color: var(--text-3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.wd-row { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 6px 8px; border-radius: var(--r-md); background: var(--surface-2); animation: wd-swap 0.45s var(--ease-out) both; }
+.wd-row .wd-feed-text { flex: 1; }
+.wd-row .wd-feed-icon { background: var(--signature); color: var(--signature-fg); }
+.wd-toggle { position: relative; flex: none; width: 26px; height: 15px; border-radius: 8px; background: var(--border-strong); transition: background 0.3s var(--ease-out); }
+.wd-toggle::after { content: ""; position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%; background: var(--surface); transition: transform 0.3s var(--ease-out); }
+.wd-toggle.is-on { background: var(--accent); }
+.wd-toggle.is-on::after { transform: translateX(11px); }
+.wd-ghost-btn { display: inline-flex; align-items: center; align-self: flex-start; gap: 6px; max-width: 100%; padding: 5px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: 12px; font-weight: 550; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wd-screen-card { display: flex; align-items: center; gap: 10px; padding: 7px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); transition: border-color 0.4s var(--ease-out); }
+.wd-screen-card.is-awake { border-color: var(--accent); }
+.wd-thumb { display: grid; place-items: center; flex: none; width: 96px; aspect-ratio: 16 / 10; border-radius: 6px; background: var(--surface-3); color: var(--text-3); overflow: hidden; }
+.wd-thumb.is-awake { place-items: stretch; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); }
+.wd-screen-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 12px; line-height: 1.3; }
+.wd-screen-text b { font-size: 12.5px; font-weight: 650; color: var(--text); }
+.wd-pc-state { display: inline-flex; align-items: flex-start; gap: 5px; font-size: 11.5px; color: var(--text-3); min-width: 0; }
+.wd-pc-state::before { content: ""; flex: none; width: 7px; height: 7px; margin-top: 4px; border-radius: 50%; background: var(--text-3); }
+.wd-pc-state.is-awake { color: var(--text-2); font-weight: 600; }
+.wd-pc-state.is-awake::before { background: var(--signature); }
+/* The screen preview while the researcher compares prices: a browser bar, then four price rows, the one being read outlined. */
+.wd-cmp { display: flex; flex-direction: column; gap: 3px; padding: 4px; animation: wd-swap 0.45s var(--ease-out) both; }
+.wd-screen-bar { display: flex; align-items: center; gap: 2px; margin-bottom: 1px; }
+.wd-screen-bar i { width: 3px; height: 3px; border-radius: 50%; background: var(--border-strong); }
+.wd-screen-bar span { flex: 1; height: 5px; margin-left: 3px; border-radius: 3px; background: var(--surface); }
+.wd-cmp-row { display: flex; align-items: center; gap: 3px; height: 7px; padding: 0 2px; border-radius: 2px; background: var(--surface); transition: box-shadow 0.4s var(--ease-out); }
+.wd-cmp-row i { flex: none; width: 10px; height: 3px; border-radius: 2px; background: var(--border-strong); }
+.wd-cmp-row b { height: 3px; border-radius: 2px; background: var(--accent-soft); }
+.wd-cmp[data-step="0"] .wd-cmp-row:nth-child(2), .wd-cmp[data-step="1"] .wd-cmp-row:nth-child(3), .wd-cmp[data-step="2"] .wd-cmp-row:nth-child(5) { box-shadow: inset 0 0 0 1px var(--accent); }
+.wd-cmp[data-step="2"] .wd-cmp-row:nth-child(5) b { background: var(--signature); }
+.wd-mini-task { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--e-1); }
+.wd-mini-task-top { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--text); }
+.wd-mini-task-top svg { flex: none; color: var(--brand); }
+.wd-mini-task.is-done .wd-mini-task-top svg { color: var(--signature); }
+.wd-mini-count { margin-left: auto; font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; }
+.wd-mini-chip { align-self: flex-start; padding: 1px 8px; border-radius: var(--r-pill); background: var(--accent-soft); color: var(--brand); font-size: 11.5px; font-weight: 650; }
+.wd-mini-task.is-done .wd-mini-chip { background: var(--surface-2); color: var(--text-2); }
+.wd-mini-task .wd-bar { margin-top: 0; }
+.wd-subs { display: flex; flex-direction: column; gap: 5px; margin: 2px 0 0; padding: 0; list-style: none; }
+.wd-subs li { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--text-2); }
+.wd-subs li.is-done { color: var(--text); }
+.wd-subs li svg { flex: none; color: var(--signature); }
+.wd-files { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.wd-files li { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px; border-radius: var(--r-md); background: var(--surface); box-shadow: var(--e-1); animation: wd-swap 0.45s var(--ease-out) both; }
+.wd-ask-outcome { display: flex; align-items: center; gap: 6px; margin-top: 12px !important; font-size: 12.5px; font-weight: 600; color: var(--text-2); }
+.wd-ask-outcome svg { color: var(--signature); }
+.wd-pstrip { flex: none; padding: 6px 10px 8px; border-bottom: 1px solid var(--border); }
+.wd-pstrip .wd-tab { height: 26px; line-height: 26px; font-size: 12px; }
+.wd-pstrip-line { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 6px 0 0; font-size: 12px; color: var(--text-2); animation: wd-swap 0.4s var(--ease-out) both; }
+.wd-pstrip-line svg { flex: none; color: var(--brand); }
+.wd-pstrip-line span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 721px) and (max-width: 1180px) {
+  .wd-win { grid-template-columns: 212px minmax(0, 1fr) 236px; width: calc(100% - 24px); }
+  .wd-nav li span:first-of-type, .wd-row-name { font-size: 12.5px; }
+}
+
 /* ---------- Phone: chat only, the team folded into a strip ---------- */
 .wd.is-phone .wd-win { top: 70px; bottom: 10px; width: calc(100% - 16px); grid-template-columns: minmax(0, 1fr); border-radius: 18px; clip-path: inset(calc(var(--fold) * (100% - 66px)) 0 0 0 round 18px); }
 .wd.is-phone .wd-main { margin: 6px; border-radius: 14px; }
@@ -167,5 +245,5 @@
 .wd.is-still .wd-tagline { position: static; margin-top: 24px; opacity: 1; transform: none; font-size: clamp(30px, 5vw, 52px); }
 .wd.is-still .wd-thread-in, .wd.is-still .wd-item, .wd.is-still .wd-steps li { transition: none; }
 @media (prefers-reduced-motion: reduce) {
-  .wd-dots i, .wd-spin, .wd-dot.is-busy, .wd-caret, .wd-count { animation: none; }
+  .wd-dots i, .wd-spin, .wd-dot.is-busy, .wd-caret, .wd-count, .wd-panel-id, .wd-row, .wd-cmp, .wd-files li, .wd-pstrip-line { animation: none; }
 }

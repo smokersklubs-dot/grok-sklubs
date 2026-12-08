@@ -24,7 +24,7 @@ export const BEATS = [
   ["back2", 0.7], // the sales bot is done (3/4)
   ["result", 0.735], // the lead sums up
   ["approve", 0.775], // the approval card for the owner
-  ["tagline", 0.83], // « Ils bossent. Tu décides. »
+  ["decided", 0.83], // the owner approves: 4/4
   ["fold", 0.875], // the window folds down to the message bar
 ] as const;
 
@@ -32,8 +32,8 @@ export type BeatName = (typeof BEATS)[number][0];
 /** Index of each beat by name, to compare (`beat >= B.plan`). */
 export const B = Object.fromEntries(BEATS.map(([n], i) => [n, i])) as Record<BeatName, number>;
 export const LAST_BEAT = BEATS.length - 1;
-/** The last beat a still picture shows (reduced motion): everything has happened, the window is not folded. */
-export const FINAL_BEAT = B.tagline;
+/** The beat a still picture shows (reduced motion): the work is done and the decision waits for the owner. */
+export const FINAL_BEAT = B.approve;
 
 export const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : Number.isFinite(x) ? x : 0);
 /** 0 → 1 between a and b. */
@@ -76,9 +76,9 @@ export function timerAt(p: number, a: number, b: number, seconds: number): strin
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-/** The task card's counter at a beat: 0/4, 1/4 once planned, 2/4 and 3/4 as the two bots finish. */
+/** The task card's counter at a beat: 0/4, 1/4 once planned, 2/4 and 3/4 as the two bots finish, 4/4 once approved. */
 export function doneAt(beat: number): number {
-  return beat >= B.back2 ? 3 : beat >= B.back1 ? 2 : beat >= B.task1 ? 1 : 0;
+  return beat >= B.decided ? 4 : beat >= B.back2 ? 3 : beat >= B.back1 ? 2 : beat >= B.task1 ? 1 : 0;
 }
 
 /** Which live step (0–2) a working bot shows at a beat; 3 once it is done. `late` = the second bot, a little behind. */
@@ -88,6 +88,18 @@ export function stepAt(beat: number, late = false): number {
   if (beat >= B.step2) return 1;
   return 0;
 }
+
+/** The tab the right-hand panel shows at a beat (it follows what is happening, as the app's own panel would). */
+export function panelTabAt(beat: number): "activity" | "tasks" | "library" {
+  if (beat >= B.approve) return "tasks";
+  if (beat >= B.back1) return "library";
+  if (beat >= B.hand1) return "activity";
+  if (beat >= B.task) return "tasks";
+  return "activity";
+}
+
+/** Whose details the panel shows: the researcher while it browses the web, else the team lead. */
+export const panelOnResearcher = (beat: number): boolean => beat >= B.wait && beat < B.back1;
 
 /** The two timers (research, sales): from the hand-off to the bot's return. */
 export const TIMERS = {

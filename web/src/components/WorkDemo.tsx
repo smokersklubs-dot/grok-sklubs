@@ -2,7 +2,7 @@
  * « Sklubot au travail »: the scroll-driven demo window of the landing page (lazy chunk, LandingWork.tsx). A window of
  * the app, drawn with the app's own look — the sidebar in the app's order (Sidebar.tsx: Aujourd'hui, Commandement,
  * À toi, Documents partagés, Tâches, the lead's tile, the team), our characters (Character.tsx), ink bubbles for the
- * owner and ruled replies for the bots — plays a scripted scenario (lib/workDemo.ts) as the visitor scrolls.
+ * owner and ruled replies for the bots, the right-hand details panel (workdemo/Panel.tsx) — plays a scripted scenario (lib/workDemo.ts) as the visitor scrolls.
  *
  * What it shows only exists in Sklubot: a team lead that plans and remembers, durable tasks, hand-offs to teammates
  * that work in parallel (bot_message with wait, server/src/agent/team.ts), web research, documents, email, and the
@@ -18,21 +18,10 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, typ
 import { useT, type Key } from "../i18n";
 import { B, FINAL_BEAT, TIMERS, beatAt, doneAt, motionAt, progressOf, stepAt, timerAt, typedAt } from "../lib/workDemo";
 import type { CharacterState } from "../lib/botState";
-import type { Character as CharacterLook } from "../types";
-import { DEFAULT_CHARACTER } from "../types";
-import { Character } from "./Character";
 import { Icon, type IconName } from "./Icon";
+import { ATLAS, BASILE, Dots, Face, IRIS, LEAD, NOVA, type Look } from "./workdemo/cast";
+import { WorkPanel, WorkPanelStrip } from "./workdemo/Panel";
 import "../styles/workdemo.css";
-
-interface Look { name: string; role: Key; shape: string; color: string; character: Partial<CharacterLook> }
-const look = (name: string, role: Key, shape: string, color: string, character: Partial<CharacterLook>): Look =>
-  ({ name, role, shape, color, character: { ...DEFAULT_CHARACTER, followCursor: false, euphoria: false, shout: false, cheeks: false, ...character } });
-/** The made-up team. The characters keep their own colours (Character.tsx); only the window around them is Palette H. */
-const LEAD = look("Lina", "ln.work.role.lead", "mochi", "sky", { eyes: "round", accessory: "headset", cheeks: true });
-const ATLAS = look("Atlas", "ln.work.role.research", "squircle", "teal", { eyes: "oval", accessory: "antenna" });
-const NOVA = look("Nova", "ln.work.role.sales", "egg", "plum", { eyes: "dot", accessory: "bow", cheeks: true });
-const BASILE = look("Basile", "ln.work.role.support", "pebble", "amber", { type: "dots" });
-const IRIS = look("Iris", "ln.work.role.writing", "cloud", "rose", { eyes: "wide", accessory: "sprout" });
 
 const RESEARCH_STEPS: Key[] = ["ln.work.job.research", "ln.work.r2", "ln.work.r3"];
 const SALES_STEPS: Key[] = ["ln.work.s1", "ln.work.job.sales", "ln.work.s3"];
@@ -40,11 +29,6 @@ const SALES_STEPS: Key[] = ["ln.work.s1", "ln.work.job.sales", "ln.work.s3"];
 const PHONE = "(max-width: 720px)";
 const subscribe = (cb: () => void) => { const m = window.matchMedia(PHONE); m.addEventListener("change", cb); return () => m.removeEventListener("change", cb); };
 const usePhone = () => useSyncExternalStore(subscribe, () => window.matchMedia(PHONE).matches, () => false);
-
-function Face({ b, size, state = "idle" }: { b: Look; size: number; state?: CharacterState }) {
-  return <Character bot={{ shape: b.shape, color: b.color, name: b.name, character: b.character }} size={size} state={state} label={null} />;
-}
-const Dots = () => <span className="wd-dots"><i /><i /><i /></span>;
 
 /** Which thread item holds the eye at each beat (the others step back a little). */
 function focusOf(beat: number): string {
@@ -136,7 +120,7 @@ export default function WorkDemo({ stage, section, still }: { stage: RefObject<H
   const working = at("hand1") && !at("back1");
   const workingB = at("hand2") && !at("back2");
   const done = doneAt(beat);
-  const leadState: CharacterState = at("approve") ? "waiting" : at("wait") && !at("back2") ? "working" : at("sent") ? "thinking" : "idle";
+  const leadState: CharacterState = at("decided") ? "happy" : at("approve") ? "waiting" : at("wait") && !at("back2") ? "working" : at("sent") ? "thinking" : "idle";
   const leadTyping = (at("leadTyping") && !at("plan")) || (at("back2") && !at("result"));
   const role = (b: Look) => <span className="wd-role">{t(b.role)}</span>;
 
@@ -157,11 +141,11 @@ export default function WorkDemo({ stage, section, still }: { stage: RefObject<H
     { b: BASILE, busy: false, unread: 2, preview: t("ln.work.prev.support") },
     { b: IRIS, busy: false, unread: 0, preview: t("ln.work.prev.writing") },
   ];
-  const leadPreview = at("approve") ? t("sidebar.status.attention") : at("sent") ? t("sidebar.workingPreview") : t("ln.work.prev.lead");
+  const leadPreview = at("decided") ? t("ln.work.approved") : at("approve") ? t("sidebar.status.attention") : at("sent") ? t("sidebar.workingPreview") : t("ln.work.prev.lead");
   const nav: { icon: IconName; label: string; count?: number }[] = [
     { icon: "sun", label: t("sidebar.today") },
     { icon: "users", label: t("sidebar.command") },
-    { icon: "bell", label: t("inbox.title"), count: at("approve") ? 1 : 0 },
+    { icon: "bell", label: t("inbox.title"), count: at("approve") && !at("decided") ? 1 : 0 },
     { icon: "file", label: t("livedoc.title") },
     { icon: "tasks", label: t("sidebar.tasks"), count: at("task") ? 1 : 0 },
   ];
@@ -193,7 +177,7 @@ export default function WorkDemo({ stage, section, still }: { stage: RefObject<H
             <div className="wd-brand"><img src="/icon.svg" width={22} height={22} alt="" />Sklubot<span className="wd-brand-icons"><Icon name="bell" size={16} /><Icon name="search" size={16} /><Icon name="plus" size={16} /><Icon name="sidebar" size={16} /></span></div>
             <ul className="wd-nav">{nav.map((n) => <li key={n.label}><Icon name={n.icon} size={17} /><span>{n.label}</span>{n.count ? <span className="wd-count">{n.count}</span> : null}</li>)}</ul>
             <div className="wd-tile">
-              <span className="wd-row-face"><Face b={LEAD} size={52} state={leadState} />{at("approve") && <span className="wd-dot is-unread" />}</span>
+              <span className="wd-row-face"><Face b={LEAD} size={52} state={leadState} />{at("approve") && !at("decided") && <span className="wd-dot is-unread" />}</span>
               <b>{LEAD.name}</b>{role(LEAD)}
               <span className="wd-row-prev"><span>{leadPreview}</span></span>
             </div>
@@ -218,6 +202,7 @@ export default function WorkDemo({ stage, section, still }: { stage: RefObject<H
               ))}
             </ul>
           )}
+          {phone && <WorkPanelStrip beat={beat} />}
           <div className="wd-thread" ref={threadBox}>
             <div className={`wd-empty ${at("sent") ? "" : "is-on"}`}><Face b={LEAD} size={phone ? 56 : 72} state={leadState} /><b>{LEAD.name}</b>{role(LEAD)}<span>{t("ln.work.prev.lead")}</span></div>
             <div className="wd-thread-in" ref={threadIn}>
@@ -254,7 +239,9 @@ export default function WorkDemo({ stage, section, still }: { stage: RefObject<H
                 <p className="wd-ask-from"><Icon name="hand" size={14} />{t("ln.work.askFrom", { name: LEAD.name })}</p>
                 <p className="wd-ask-title">{t("ln.work.askTitle")}</p>
                 <p className="wd-ask-warn"><Icon name="alert" size={13} />{t("ln.work.askWarn")}</p>
-                <p className="wd-ask-actions"><span className="wd-btn">{t("ln.work.edit")}</span><span className="wd-btn is-accent">{t("ln.work.ok")}</span></p>
+                {at("decided")
+                  ? <p className="wd-ask-outcome"><Icon name="check" size={13} />{t("ln.work.approved")}</p>
+                  : <p className="wd-ask-actions"><span className="wd-btn">{t("ln.work.edit")}</span><span className="wd-btn is-accent">{t("ln.work.ok")}</span></p>}
               </div>
             </div>
             <p className={`wd-typing ${leadTyping ? "is-on" : ""}`}><Dots />{LEAD.name} {t("cst.writing")}</p>
@@ -265,6 +252,7 @@ export default function WorkDemo({ stage, section, still }: { stage: RefObject<H
             <span className="wd-send"><Icon name="arrowUp" size={17} /></span>
           </div>
         </div>
+        {!phone && <WorkPanel beat={beat} />}
       </div>
       <p className="wd-tagline">{t("ln.work.tagline")}</p>
     </div>

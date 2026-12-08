@@ -1,7 +1,7 @@
 // « Sklubot au travail »: the script of the landing page's scroll demo (web/src/lib/workDemo.ts), pure.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { B, BEATS, FINAL_BEAT, beatAt, doneAt, motionAt, progressOf, stepAt, timerAt, typedAt } from "../src/lib/workDemo.ts";
+import { B, BEATS, FINAL_BEAT, beatAt, doneAt, motionAt, panelOnResearcher, panelTabAt, progressOf, stepAt, timerAt, typedAt } from "../src/lib/workDemo.ts";
 
 test("the beats come in order and progress picks the right one, forwards and backwards", () => {
   for (let i = 1; i < BEATS.length; i++) assert.ok(BEATS[i][1] > BEATS[i - 1][1], `${BEATS[i][0]} after ${BEATS[i - 1][0]}`);
@@ -14,7 +14,9 @@ test("the beats come in order and progress picks the right one, forwards and bac
 });
 
 test("the counter, the live steps and the timers follow the beats", () => {
-  assert.deepEqual([B.start, B.task, B.task1, B.back1, B.back2, B.approve].map(doneAt), [0, 0, 1, 2, 3, 3]);
+  assert.deepEqual([B.start, B.task, B.task1, B.back1, B.back2, B.approve, B.decided].map(doneAt), [0, 0, 1, 2, 3, 3, 4]);
+  assert.deepEqual([B.start, B.task, B.hand1, B.back1, B.approve].map(panelTabAt), ["activity", "tasks", "activity", "library", "tasks"]);
+  assert.deepEqual([B.hand2, B.wait, B.step3, B.back1].map(panelOnResearcher), [false, true, true, false]);
   assert.deepEqual([B.wait, B.step2, B.step3, B.back1].map((b) => stepAt(b)), [0, 1, 2, 3]);
   assert.equal(stepAt(B.back1, true), 2, "the second bot finishes a little later");
   assert.equal(timerAt(0, 0.4, 0.6, 90), "0:00");
