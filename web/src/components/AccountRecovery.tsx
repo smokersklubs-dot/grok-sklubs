@@ -11,7 +11,6 @@ import { api, ApiError, errText } from "../api";
 import { intlLocale, useT } from "../i18n";
 import { useStore } from "../store";
 import type { User } from "../types";
-import { Avatar } from "./Avatar";
 import { Icon } from "./Icon";
 import { CopyButton, ErrorNote } from "./ui";
 import "./AccountRecovery.css";
@@ -37,7 +36,7 @@ function Card({ children }: { children: ReactNode }) {
     <main className="signin">
       <div className="signin-card">
         <div className="signin-brand">
-          <Avatar shape="squircle" color="ember" name="S" size={56} />
+          <img className="signin-logo" src="/icon.svg" width={56} height={56} alt="" />
           <h1>Sklubot</h1>
           <p>{t("signin.tagline")}</p>
         </div>

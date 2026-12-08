@@ -30,10 +30,11 @@ jobs:
       - run: npm ci
       - name: Types
         run: npm run typecheck
-      # docs/DESIGN.md: text contrast of the tokens (light and dark), file-size ratchet; the 7 languages; links of the docs.
+      # docs/DESIGN.md: text contrast of the tokens (light and dark), no orange or violet hue (palette H), file-size ratchet; the 7 languages; links of the docs.
       - name: Design, language and docs checks
         run: |
           npm run check:contrast -w web
+          npm run check:palette -w web
           npm run check:size
           npm run check:i18n
           npm run check:docs

@@ -21,6 +21,7 @@ import { FileTable, FILE_LABEL, IosSteps, PLATFORMS, PlatformGrid, ReleaseLinks 
 import { Icon } from "./Icon";
 import { MediaVideo } from "./MediaVideo";
 import { Bot, FALLBACK } from "./LandingVisuals";
+import { PromoArt } from "./PromoArt";
 import { PublicFoot, PublicNav, SectionHead, useReveal, useSpotlight } from "./PublicChrome";
 import "../styles/landing.css";
 import "../styles/launch.css";
@@ -238,6 +239,7 @@ export default function DownloadPage() {
           <ul className="pub-in dlp-trust" aria-label={t("dl.trust.label")}>
             {TRUST.filter((x) => fromGitHub || (x.key !== "dl.trust.github" && x.key !== "dl.trust.sums")).map((x) => <li key={x.key}><Icon name={x.icon} size={15} />{t(x.key)}</li>)}
           </ul>
+          <div className="pub-in"><PromoArt art="telecharger" className="dlp-hero-pic ln-up" sizes="(min-width: 1240px) 1200px, calc(100vw - 32px)" alt={t("promo.alt.telecharger")} /></div>
         </section>
 
         <section className="dlp-section is-tint" id="all" aria-labelledby="all-title">

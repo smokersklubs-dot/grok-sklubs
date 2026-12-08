@@ -23,7 +23,7 @@ const ASSETS = path.join(ROOT, 'assets');
 /** The logo with an optional status dot (tray) or greyed out (paused). */
 function svg({ dot = null, grey = false } = {}) {
   let body = LOGO.replace(/<\/?svg[^>]*>/g, '');
-  if (grey) body = body.replace('#e2552d', '#8b8f96');
+  if (grey) body = body.replace('fill="url(#sk-g)"', 'fill="#8b8f96"');
   const extra = dot ? `<circle cx="404" cy="108" r="104" fill="#fff"/><circle cx="404" cy="108" r="78" fill="${dot}"/>` : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">${body}${extra}</svg>`;
 }

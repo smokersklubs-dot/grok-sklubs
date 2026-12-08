@@ -55,7 +55,7 @@ function EffectThumb({ id, onLayer }: { id: StudioEffectId; onLayer: boolean }) 
     const W = canvas.width, H = canvas.height;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, "#5a8fd8"); sky.addColorStop(0.6, "#f2b072"); sky.addColorStop(0.61, "#2f6b4f"); sky.addColorStop(1, "#173528");
+    sky.addColorStop(0, "#5a8fd8"); sky.addColorStop(0.6, "#ffe94d"); sky.addColorStop(0.61, "#2f6b4f"); sky.addColorStop(1, "#173528");
     ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
     if (onLayer) {
       drawLayers(ctx, [{ id: "a", kind: "text", start: 0, length: 2, text: "Aa", size: 0.5, w: 0.9, h: 0.6, color: "#ffffff", weight: 900, effects: [newEffect(id, 3)] }], { time: 0.6 }, W, H);

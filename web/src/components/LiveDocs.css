@@ -40,4 +40,4 @@
 .ext-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .ext-warn { color: var(--warn); }
 .ext-danger { color: var(--danger); font-weight: 600; }
-.ext-finding { font-family: var(--mono); font-size: 12px; }
+.ext-finding { font-family: var(--mono); font-size: 12.5px; }

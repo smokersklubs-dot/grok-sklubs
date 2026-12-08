@@ -9,7 +9,7 @@ import { THEME_TOKENS, type BotThemeView, type BotThemesView, type ThemeColors, 
  * dark. Nothing changes until the owner applies it (Réglages → Général → Thèmes proposés), and only a theme where EVERY
  * text/background pair of the app still passes the WCAG contrast thresholds, in both modes, can be saved or applied: the
  * same pairs and thresholds as `npm run check:contrast -w web` (web/scripts/check-contrast.mjs; a test keeps the two
- * lists and the app's own colours identical). Status colours (red, orange, green, blue) are not themeable: they keep
+ * lists and the app's own colours identical). Status colours (red, yellow, green, blue) are not themeable: they keep
  * their meaning. The last MAX_THEMES themes are kept, so any earlier one can be applied again; "Couleurs d'origine"
  * goes back at once, and opening the app with ?theme=origine shows it without the theme (the rescue shortcut).
  */
@@ -17,34 +17,47 @@ export const MAX_THEMES = 30;
 export const THRESHOLDS = { text: 4.5, large: 3, ui: 3 } as const;
 type Level = keyof typeof THRESHOLDS;
 
-/** The app's own colours (web/src/styles/tokens.css), the hex ones; `--accent` follows `--ink`. */
+/** The app's own colours (web/src/styles/tokens.css, palette H « Noir Électrique »), the hex ones. */
 export const BASE: Record<"light" | "dark", Record<string, string>> = {
   light: {
-    "--bg": "#f4f2ee", "--surface": "#ffffff", "--surface-2": "#f3f1ed", "--surface-3": "#e9e6e0", "--border": "#e4e0d8", "--border-strong": "#cdc8bd",
-    "--text": "#1e2024", "--text-2": "#5a5f67", "--text-3": "#696d73", "--ink": "#23262b", "--ink-fg": "#ffffff", "--danger": "#c43c3c", "--danger-soft": "#fbecec",
-    "--warn": "#9e5e10", "--warn-soft": "#fbf1df", "--ok": "#277a4d", "--ok-soft": "#e6f4ec", "--info-soft": "#eaf1fa", "--info": "#2a6fb8", "--brand": "#b23f1b",
-    "--brand-soft": "#fae7de", "--on-strong": "#ffffff", "--focus": "#3b76e1", "--accent": "var(--ink)", "--accent-fg": "var(--ink-fg)",
+    "--bg": "#f5f6f7", "--surface": "#ffffff", "--surface-2": "#eff1f3", "--surface-3": "#e3e6ea", "--border": "#e0e3e7",
+    "--border-strong": "#c3c8cf", "--text": "#0a0b0d", "--text-2": "#474c55", "--text-3": "#5b6069", "--ink": "#0a0b0d", "--ink-fg": "#ffffff",
+    "--accent": "#1d5bff", "--accent-fg": "#ffffff", "--accent-hover": "#1446d6", "--accent-soft": "#e4ecff", "--brand": "#1a50e0",
+    "--brand-soft": "#e4ecff", "--signature": "#0f9d6b", "--signature-fg": "#04140d", "--sun": "#ffe31f", "--sun-fg": "#0a0b0d",
+    "--sun-soft": "#fff7c2", "--pepite": "#c9b400", "--danger": "#c3244a", "--danger-soft": "#fce8ed", "--warn": "#6b6100", "--warn-soft": "#fbf6cc",
+    "--ok": "#127a4c", "--ok-soft": "#dff5ea", "--info": "#1a50e0", "--info-soft": "#e4ecff", "--on-strong": "#ffffff", "--focus": "#1d5bff",
+    "--canvas": "#e9ebee",
   },
   dark: {
-    "--bg": "#131416", "--surface": "#1a1c1f", "--surface-2": "#222528", "--surface-3": "#2c2f33", "--border": "#2b2e32", "--border-strong": "#3d4146",
-    "--text": "#eceef1", "--text-2": "#a7adb5", "--text-3": "#888d95", "--ink": "#e8eaee", "--ink-fg": "#17181b", "--danger": "#ee6b6b", "--danger-soft": "#3a2022",
-    "--warn": "#e0a34a", "--warn-soft": "#35290f", "--ok": "#5cc28a", "--ok-soft": "#17301f", "--info-soft": "#1a2a3d", "--info": "#79b0ee", "--brand": "#ff8d66",
-    "--brand-soft": "#3a2119", "--on-strong": "#17181b", "--focus": "#7aa7f5", "--accent": "var(--ink)", "--accent-fg": "var(--ink-fg)",
+    "--bg": "#050607", "--surface": "#0e1012", "--surface-2": "#16181b", "--surface-3": "#202327", "--border": "#22252a",
+    "--border-strong": "#373b42", "--text": "#f4f5f7", "--text-2": "#aab0b9", "--text-3": "#8e949d", "--ink": "#f4f5f7", "--ink-fg": "#0a0b0d",
+    "--accent": "#3d7bff", "--accent-fg": "#020818", "--accent-hover": "#6597ff", "--accent-soft": "#0f1e44", "--brand": "#7aa6ff",
+    "--brand-soft": "#0f1e44", "--signature": "#3ee6a0", "--signature-fg": "#04140d", "--sun": "#ffe94d", "--sun-fg": "#0a0b0d",
+    "--sun-soft": "#2e2a08", "--pepite": "#ffe94d", "--danger": "#ff6b8a", "--danger-soft": "#3a1624", "--warn": "#ffe94d", "--warn-soft": "#2e2a08",
+    "--ok": "#4fd18b", "--ok-soft": "#0f2e1f", "--info": "#7aa6ff", "--info-soft": "#0f1e44", "--on-strong": "#050607", "--focus": "#7aa6ff",
+    "--canvas": "#020304",
   },
 };
 
 /** The pairs of web/scripts/check-contrast.mjs PAIRS (foreground, background, level), in the same order. */
 export const PAIRS: [string, string, Level][] = [
-  ["--brand", "--bg", "large"], ["--brand", "--surface", "text"], ["--brand", "--brand-soft", "text"], ["--brand", "--bg", "text"], ["--text", "--brand-soft", "text"],
-  ["--text", "--ok-soft", "text"], ["--brand", "--surface-2", "text"], ["--text-2", "--surface-2", "text"], ["--text", "--bg", "text"], ["--text", "--surface", "text"], ["--text", "--surface-2", "text"], ["--text", "--surface-3", "text"],
-  ["--text-2", "--bg", "text"], ["--text-2", "--surface", "text"], ["--text-2", "--surface-2", "text"], ["--text-2", "--surface-3", "text"], ["--text-3", "--bg", "text"],
-  ["--text-3", "--surface", "text"], ["--text-3", "--surface-2", "text"], ["--ink-fg", "--ink", "text"], ["--accent-fg", "--accent", "text"], ["--on-strong", "--danger", "text"],
-  ["--on-strong", "--info", "text"], ["--on-strong", "--warn", "text"], ["--on-strong", "--brand", "text"], ["--danger", "--surface", "text"], ["--danger", "--bg", "text"], ["--danger", "--danger-soft", "text"],
-  ["--warn", "--warn-soft", "text"], ["--warn", "--surface", "text"], ["--ok", "--ok-soft", "text"], ["--ok", "--surface", "text"], ["--info", "--info-soft", "text"],
-  ["--info", "--surface", "text"], ["--text", "--warn-soft", "text"], ["--text", "--danger-soft", "text"], ["--text", "--info-soft", "text"], ["--text-2", "--warn-soft", "text"],
-  ["--focus", "--bg", "ui"], ["--focus", "--surface", "ui"], ["--accent", "--surface", "ui"], ["--danger", "--surface", "ui"], ["--warn", "--surface", "ui"],
-  ["--ok", "--surface", "ui"], ["--info", "--surface", "ui"], ["--info", "--bg", "ui"], ["--warn", "--bg", "ui"], ["--text-3", "--bg", "ui"],
-  ["--ok", "--surface-2", "ui"], ["--warn", "--surface-2", "ui"], ["--danger", "--surface-2", "ui"], ["--info", "--surface-2", "ui"], ["--on-strong", "--danger", "text"],
+  ["--brand", "--bg", "large"], ["--brand", "--surface", "text"], ["--brand", "--brand-soft", "text"], ["--brand", "--bg", "text"],
+  ["--text", "--brand-soft", "text"], ["--text", "--ok-soft", "text"], ["--brand", "--surface-2", "text"], ["--text-2", "--surface-2", "text"],
+  ["--text", "--bg", "text"], ["--text", "--surface", "text"], ["--text", "--surface-2", "text"], ["--text", "--surface-3", "text"], ["--text-2", "--bg", "text"],
+  ["--text-2", "--surface", "text"], ["--text-2", "--surface-2", "text"], ["--text-2", "--surface-3", "text"], ["--text-3", "--bg", "text"],
+  ["--text-3", "--surface", "text"], ["--text-3", "--surface-2", "text"], ["--ink-fg", "--ink", "text"], ["--accent-fg", "--accent", "text"],
+  ["--on-strong", "--danger", "text"], ["--on-strong", "--info", "text"], ["--on-strong", "--warn", "text"], ["--on-strong", "--brand", "text"],
+  ["--danger", "--surface", "text"], ["--danger", "--bg", "text"], ["--danger", "--danger-soft", "text"], ["--warn", "--warn-soft", "text"],
+  ["--warn", "--surface", "text"], ["--ok", "--ok-soft", "text"], ["--ok", "--surface", "text"], ["--info", "--info-soft", "text"],
+  ["--info", "--surface", "text"], ["--text", "--warn-soft", "text"], ["--text", "--danger-soft", "text"], ["--text", "--info-soft", "text"],
+  ["--text-2", "--warn-soft", "text"], ["--focus", "--bg", "ui"], ["--focus", "--surface", "ui"], ["--accent", "--surface", "ui"],
+  ["--danger", "--surface", "ui"], ["--warn", "--surface", "ui"], ["--ok", "--surface", "ui"], ["--info", "--surface", "ui"], ["--info", "--bg", "ui"],
+  ["--warn", "--bg", "ui"], ["--text-3", "--bg", "ui"], ["--ok", "--surface-2", "ui"], ["--warn", "--surface-2", "ui"], ["--danger", "--surface-2", "ui"],
+  ["--info", "--surface-2", "ui"], ["--on-strong", "--danger", "text"], ["--accent-fg", "--accent-hover", "text"], ["--brand", "--bg", "ui"],
+  ["--brand", "--accent-soft", "text"], ["--text", "--accent-soft", "text"], ["--text-3", "--surface-3", "text"], ["--signature", "--surface", "ui"],
+  ["--focus", "--surface-2", "ui"], ["--text-2", "--accent-soft", "text"], ["--sun-fg", "--sun", "text"], ["--text", "--sun-soft", "text"],
+  ["--warn", "--sun-soft", "text"], ["--signature", "--bg", "ui"], ["--signature-fg", "--signature", "text"], ["--accent", "--ink", "ui"],
+  ["--ink-fg", "--ink", "text"],
 ];
 
 const HEX = /^#[0-9a-f]{6}$/;

@@ -2,7 +2,7 @@
    under « Fichier APK (avancé) ». App tokens only (tokens.css), light and dark; 390 px first. */
 .pwi { display: grid; gap: 10px; text-align: left; }
 .pwi > .btn-primary { min-height: 48px; }
-.pwi-meta { margin: 0; font-size: 12px; line-height: 1.45; color: var(--text-3); text-align: center; }
+.pwi-meta { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-3); text-align: center; }
 .pwi-ok { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--ok-soft); color: var(--text); font-size: 14px; line-height: 1.45; }
 .pwi-ok svg { flex: none; margin-top: 2px; color: var(--ok); }
 .pwi-how { display: grid; gap: 10px; }
@@ -40,7 +40,7 @@
 .pwi-apk-body .btn { min-height: 44px; }
 .pwi-apk-body .pwi-apk-warn { display: flex; gap: 8px; padding: 10px 12px; border-radius: var(--r-md); background: var(--warn-soft); color: var(--text); }
 .pwi-apk-warn svg { flex: none; margin-top: 2px; color: var(--warn); }
-.pwi-play { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; font-size: 12px; color: var(--text-3); }
+.pwi-play { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; font-size: 12.5px; color: var(--text-3); }
 .pwi-play svg { flex: none; }
 @media (prefers-reduced-motion: reduce) { .pwi-apk summary svg { transition: none; } }
 

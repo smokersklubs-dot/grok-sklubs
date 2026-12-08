@@ -1,8 +1,8 @@
 /** The "Look" editor: a live character preview, its states, and every look option. */
 import { useEffect, useState } from "react";
 import { useT } from "../i18n";
-import { ACCESSORIES, AVATAR_COLORS, AVATAR_SHAPES, CHARACTER_TYPES, EYE_STYLES, IDLE_MOTIONS } from "../types";
-import { colorOf } from "../lib/colors";
+import { ACCESSORIES, AVATAR_SHAPES, CHARACTER_TYPES, EYE_STYLES, IDLE_MOTIONS } from "../types";
+import { PICKER_COLORS, colorOf } from "../lib/colors";
 import type { AvatarColor, AvatarShape, Character as CharacterLook } from "../types";
 import type { CharacterState } from "../lib/botState";
 import { useReducedMotion } from "../lib/useReducedMotion";
@@ -58,7 +58,7 @@ export function LookPicker({
         </div>
       )}
       <div className="look-colors" role="radiogroup" aria-label={t("look.colour")}>
-        {AVATAR_COLORS.map((c) => (
+        {PICKER_COLORS.map((c) => (
           <button
             key={c}
             type="button"
