@@ -1,3 +1,4 @@
+import { LearningCenter, type LearningView } from "./LearningCenter";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, apiBlob, enc, errText } from "../api";
 import { t, useT, type Key } from "../i18n";
@@ -523,7 +524,7 @@ function GuestForm({ onCreate }: { onCreate: (name: string, canWrite: boolean) =
 }
 
 // ── Lessons (L70) ─────────────────────────────────────────────────────────────────────────────────────────────
-export function LessonsPanel({ data }: { data?: WeekReview }) {
+export function LessonsPanel({ data, learning }: { data?: WeekReview; learning?: LearningView }) {
   const t = useT();
   const [week, setWeek] = useState<WeekReview | null>(data ?? null);
   const load = useCallback(() => { if (!data) api<WeekReview>("GET", "/work-lessons/week").then(setWeek, toast); }, [data]);
@@ -547,6 +548,7 @@ export function LessonsPanel({ data }: { data?: WeekReview }) {
           <div className="chantier-actions"><button type="button" className="btn btn-small btn-primary" onClick={() => answer(p.key, true)}>{t("lessons.accept")}</button><button type="button" className="btn btn-small" onClick={() => answer(p.key, false)}>{t("lessons.dismiss")}</button></div>
         </article>
       ))}
+      <LearningCenter data={learning} />
     </div>
   );
 }

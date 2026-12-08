@@ -26,11 +26,16 @@
  * Memory (L66) and work lessons (L70)
  *  PUT    /bots/:id/rows/:seq/no-memory { on }  « Ne pas retenir ce message » (the owner's own message only)
  *  GET    /work-lessons · GET /work-lessons/week · POST /work-lessons/proposals/:key { accept }
+ * Learning center with the owner's Qwen (learningcenter.ts; owner and operators only)
+ *  GET    /learning                            { qwen, running, lastRun, examTotal, exam: [days], cards }
+ *  POST   /learning/run                        the night's work now (« Lancer maintenant »), in the background
+ *  POST   /learning/cards/:id { accept }       a know-how card becomes a rule of that bot, or is never proposed again
  */
 import type { Context, Hono } from "hono";
 import { typedByUser } from "./agent/grounding.js";
 import { memoryKeep } from "./agent/memorykeep.js";
 import { answerProposal, LessonError, weekReview, workLessons } from "./agent/worklessons.js";
+import { answerCard, learningTick, learningView, LearningError } from "./learningcenter.js";
 import { AutomationError, automationOf, setRoutineAutomation, triggers } from "./automations.js";
 import { approveStep, FlowError, flows, startReplay, stopRun } from "./flows.js";
 import { routines } from "./routines.js";
@@ -42,7 +47,7 @@ import { wt } from "./worki18n.js";
 
 type Env = { Variables: { user: UserRecord } };
 const body = async (c: Context) => ((await c.req.json().catch(() => ({}))) ?? {}) as Record<string, any>;
-const KNOWN = [FlowError, AutomationError, TeamMemoryError, LessonError];
+const KNOWN = [FlowError, AutomationError, TeamMemoryError, LessonError, LearningError];
 function guard(c: Context<Env>, fn: () => Response | Promise<Response>) {
   return Promise.resolve().then(fn).catch((e) => {
     if (KNOWN.some((K) => e instanceof K)) return c.json({ error: wt(c.get("user")?.locale, e.message, (e as FlowError).vars ?? {}) }, e.status);
@@ -108,6 +113,9 @@ export function registerWorkRoutes(api: Hono<Env>) {
   api.get("/work-lessons", (c) => guard(c, () => c.json({ lessons: workLessons.list(uid(c), Number(c.req.query("limit") ?? 50) || 50) })));
   api.get("/work-lessons/week", (c) => guard(c, () => c.json(weekReview(uid(c)))));
   api.post("/work-lessons/proposals/:key", (c) => guard(c, async () => c.json(answerProposal(uid(c), c.req.param("key"), (await body(c)).accept === true))));
+  api.get("/learning", (c) => guard(c, async () => c.json(await learningView(uid(c)))));
+  api.post("/learning/run", (c) => guard(c, async () => { await learningView(uid(c)); void learningTick(true); return c.json({ ok: true }); }));
+  api.post("/learning/cards/:id", (c) => guard(c, async () => c.json(answerCard(uid(c), c.req.param("id"), (await body(c)).accept === true))));
 }
 
 /** The guest links of the team memory: public (no session), slowed down per address, a dead link reads as 404. */

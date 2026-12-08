@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { useStore } from "../store";
 import type { Bot } from "../types";
 import type { BoardView } from "../../../server/src/workboardtypes";
+import type { LearningView } from "../components/LearningCenter";
 import { AutomationsPanel, BoardPanel, FlowsPanel, LessonsPanel, TeamPanel, WorkBoardTabs } from "../components/WorkBoard";
 import type { BoardTab, EventTrigger, FlowRunView, FlowView, WeekReview } from "../lib/workboard";
 import { fakeBot, NOW, type FixtureOptions } from "./fixtures";
@@ -96,6 +97,19 @@ const weekFixture = (o: FixtureOptions, empty: boolean): WeekReview => ({
     text: o.lang === "fr" ? "Avant de commencer un travail, vérifier d'abord ce qui a bloqué 2 fois cette semaine : Connexion à Shopify expirée. Si c'est encore le cas, me le dire tout de suite." : "Before starting a piece of work, first check what blocked it 2 times this week: Shopify connection expired. If it still holds, tell me at once." }],
 });
 
+const learningFixture = (o: FixtureOptions, empty: boolean): LearningView => {
+  const fr = o.lang === "fr";
+  const cats = (miss: string[]) => Object.fromEntries(["reasoning", "comprehension", "memory", "planning", "tools", "computer", "verification", "security", "recovery", "behavior"].map((c) => [c, { answered: 3, passed: miss.includes(c) ? 2 : 3 }]));
+  const scores = [19, 21, 20, 23, 24, 24, 26, 25, 27, 28];
+  return {
+    qwen: "ready", running: false, lastRun: null, examTotal: 30,
+    exam: empty ? [] : scores.map((p, i) => ({ day: new Date(Date.UTC(2026, 11, 8 - i)).toISOString().slice(0, 10), total: 30, answered: 30, passed: scores[scores.length - 1 - i], meanLatencyMs: 4200, categories: cats(i === 0 ? ["security", "computer"] : []) })),
+    cards: empty ? [] : [{ id: "c1", botId: IDS.ada, botName: "Ada", status: "proposed", day: "2026-12-08", at: NOW,
+      text: fr ? "Avant d'exporter les ventes, reconnecte Shopify si la session date de plus de 24 h : sinon l'export sort vide." : "Before exporting sales, reconnect Shopify if the session is older than 24 h: otherwise the export comes out empty.",
+      evidence: [fr ? "Export des ventes de novembre" : "November sales export"] }],
+  };
+};
+
 export function GalleryWorkBoard({ o, empty }: { o: FixtureOptions; empty: boolean }) {
   const [ready, setReady] = useState(false);
   const [tab, setTab] = useState<BoardTab>("board");
@@ -131,7 +145,7 @@ export function GalleryWorkBoard({ o, empty }: { o: FixtureOptions; empty: boole
       </section>
       <section className="gallery-section" aria-label="Bilan">
         <h2 className="gallery-h">{fr ? "Bilan de la semaine : une règle proposée" : "Week review: one proposed rule"}</h2>
-        <div className="gallery-page is-auto"><LessonsPanel data={weekFixture(o, empty)} /></div>
+        <div className="gallery-page is-auto"><LessonsPanel data={weekFixture(o, empty)} learning={learningFixture(o, empty)} /></div>
       </section>
     </main>
   );
