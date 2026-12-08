@@ -1,3 +1,4 @@
+import {ExchangePanel} from "./ExchangePanel";
 import {DashboardView} from "./DashboardView";
 import {ComparisonView} from "./ComparisonView";
 import {PlanningView} from "./PlanningView";
@@ -101,5 +102,5 @@ function BlockView({block}:{block:Block}) {
 export function RichResponseRenderer({payload,fallback}:{payload:unknown;fallback:ReactNode}) {
  let response;
  try { response=parseRichResponse(payload); } catch { return <>{fallback}</>; }
- return <div style={{display:"grid",gap:12,minWidth:0}}>{response.blocks.map((block,i)=><BlockView key={i} block={block}/>)}</div>;
+ return <div style={{display:"grid",gap:12,minWidth:0}}>{response.blocks.map((block,i)=><BlockView key={i} block={block}/>)}<ExchangePanel key={JSON.stringify(response)} response={response} renderImported={r=><div style={{display:"grid",gap:12,minWidth:0}}>{r.blocks.map((block,i)=><BlockView key={i} block={block}/>)}</div>}/></div>;
 }
