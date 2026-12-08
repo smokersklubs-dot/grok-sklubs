@@ -1,0 +1,52 @@
+// C01 candidate: dependency-free declarative contract; no runtime wiring.
+export type Block = { type: "text"; text: string } | { type: "metric"; label: string; value: string } | { type: "table"; columns: string[]; rows: string[][] } | { type: "group"; children: Block[] };
+export type RichResponse = { version: 1; blocks: Block[] };
+export function parseRichResponse(input: unknown): RichResponse {
+  let count = 0;
+  let chars = 0;
+  const fail = (): never => { throw new Error("Invalid rich response"); };
+  const obj = (v: unknown): Record<string, unknown> => {
+    if (!v || typeof v !== "object" || Array.isArray(v)) return fail();
+    const p = Object.getPrototypeOf(v);
+    if (p !== Object.prototype && p !== null) return fail();
+    return v as Record<string, unknown>;
+  };
+  const keys = (v: Record<string, unknown>, expected: string[]) => {
+    if (Object.keys(v).length !== expected.length || expected.some(k => !Object.hasOwn(v,k))) fail();
+  };
+  const str = (v: unknown): string => {
+    if (typeof v !== "string" || v.length > 4000) return fail();
+    chars += v.length;
+    if (chars > 100000) fail();
+    return v;
+  };
+  const arr = (v: unknown, max: number): unknown[] => {
+    if (!Array.isArray(v) || v.length > max) return fail();
+    return v;
+  };
+  const block = (v: unknown, depth: number): Block => {
+    if (++count > 100 || depth > 5) return fail();
+    const o = obj(v);
+    switch (o.type) {
+      case "text": keys(o,["type","text"]); return {type:"text",text:str(o.text)};
+      case "metric": keys(o,["type","label","value"]); return {type:"metric",label:str(o.label),value:str(o.value)};
+      case "group": keys(o,["type","children"]); return {type:"group",children:arr(o.children,50).map(c=>block(c,depth+1))};
+      case "table": {
+        keys(o,["type","columns","rows"]);
+        const columns=arr(o.columns,20).map(str);
+        if (!columns.length) return fail();
+        const rows=arr(o.rows,200).map(r=>{
+          const cells=arr(r,20).map(str);
+          if(cells.length!==columns.length) return fail();
+          return cells;
+        });
+        return {type:"table",columns,rows};
+      }
+      default: return fail();
+    }
+  };
+  const root=obj(input);
+  keys(root,["version","blocks"]);
+  if(root.version!==1) return fail();
+  return {version:1,blocks:arr(root.blocks,50).map(b=>block(b,1))};
+}
