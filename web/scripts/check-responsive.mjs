@@ -67,6 +67,7 @@ const PAGES = [
   "section=routines&long=1&theme=dark&lang=en",
   "section=routines&empty=1",
   "section=createbot",
+  "section=catalogue&long=1", "section=catalogue&tab=skills", "section=catalogue&theme=dark&lang=en", "section=catalogue&empty=1", // « Catalogue de bots et compétences » (Catalogue.tsx)
   "section=chantier",
   "section=chantier&long=1&theme=dark&lang=en",
   "section=chantier&empty=1",

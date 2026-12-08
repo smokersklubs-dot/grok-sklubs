@@ -59,7 +59,8 @@ Exemple de planning :
 ## Ce que savent les bots
 
 Le format est rappelé dans les consignes fixes de chaque bot (`server/src/agent/conversationrules.ts`, bloc
-« Method »).
+« Method »). La compétence « Expliquer avec un graphique » du catalogue (`docs/CATALOGUE.md`) détaille quand choisir
+quelle forme.
 
 ## Où est le code
 

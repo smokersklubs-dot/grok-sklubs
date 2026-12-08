@@ -4,4 +4,5 @@
  */
 export const TABLEAU_FR: Record<string, string> = {
   "That dashboard card does not exist.": "Cette carte du tableau de bord n'existe pas.",
+  "That catalogue bot does not exist.": "Ce bot du catalogue n'existe pas.",
 };

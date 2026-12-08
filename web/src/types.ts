@@ -18,6 +18,8 @@ export type * from "../../server/src/channelgrouptypes";
 export type * from "../../server/src/viewtypes";
 /** Cards the bots keep on the dashboard (botcards.ts). */
 export type * from "../../server/src/botcardtypes";
+/** « Catalogue de bots et compétences » (botcatalogue.ts). */
+export type * from "../../server/src/cataloguetypes";
 export type * from "../../server/src/creationtypes";
 /** L184 « sondages » (polls.ts). */
 export type * from "../../server/src/polltypes";

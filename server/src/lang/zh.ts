@@ -2913,4 +2913,5 @@ export const zh: Record<string, string> = {
   "Invalid voice or line.": "声音或台词无效。",
   "The voice could not be generated.": "无法生成声音。",
   "That dashboard card does not exist.": "这张仪表板卡片不存在。",
+  "That catalogue bot does not exist.": "目录中没有这个机器人。",
 };

@@ -36,7 +36,8 @@ Exemple d'appel :
 ```
 
 **Garder une carte à jour** : une routine (par exemple chaque soir à 19 h) demande au bot de relever les chiffres et
-d'appeler `dashboard_card` avec la même clé.
+d'appeler `dashboard_card` avec la même clé. Le bot « Suivi des ventes » du catalogue (`docs/CATALOGUE.md`) arrive avec
+cette routine (en pause jusqu'à ce que tu l'allumes) et la compétence « Tenir une carte du tableau de bord ».
 
 ## Sécurité
 

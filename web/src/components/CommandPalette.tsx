@@ -43,6 +43,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     const list: Command[] = [
       { id: "new-bot", icon: "plus", label: t("palette.cmd.newBot"), keywords: "new bot create nouveau créer", run: () => s.openModal({ kind: "createBot" }) },
       { id: "templates", icon: "star", label: t("tpl.open"), keywords: "template modèle modele galerie gallery équipe team import fichier", run: () => s.openModal({ kind: "templates" }) },
+      { id: "catalogue", icon: "book", label: t("cat.open"), keywords: "catalogue catalog bots compétences skills prêts ready modèle template installer install", run: () => s.openModal({ kind: "catalogue" }) },
       { id: "team-md", icon: "file", label: t("tmd.menuImport"), keywords: "import importer équipe team markdown md fichier file partager share", run: () => s.openModal({ kind: "teamMdImport" }) },
       { id: "new-room", icon: "users", label: t("palette.cmd.newRoom"), keywords: "group room salon groupe", run: () => s.openModal({ kind: "createRoom" }) },
       { id: "settings", icon: "settings", label: t("palette.cmd.settings"), hint: `${modKey},`, keywords: "settings preferences réglages", run: () => { s.openModal(null); s.openAppSettings(); } },

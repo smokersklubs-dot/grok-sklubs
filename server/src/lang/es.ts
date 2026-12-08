@@ -2913,4 +2913,5 @@ export const es: Record<string, string> = {
   "Invalid voice or line.": "Voz o frase no válida.",
   "The voice could not be generated.": "No se pudo generar la voz.",
   "That dashboard card does not exist.": "Esta tarjeta del panel no existe.",
+  "That catalogue bot does not exist.": "Ese bot del catálogo no existe.",
 };

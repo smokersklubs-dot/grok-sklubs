@@ -2913,4 +2913,5 @@ export const de: Record<string, string> = {
   "Invalid voice or line.": "Ungültige Stimme oder Zeile.",
   "The voice could not be generated.": "Die Stimme konnte nicht erzeugt werden.",
   "That dashboard card does not exist.": "Diese Karte der Übersicht gibt es nicht.",
+  "That catalogue bot does not exist.": "Diesen Bot gibt es im Katalog nicht.",
 };
