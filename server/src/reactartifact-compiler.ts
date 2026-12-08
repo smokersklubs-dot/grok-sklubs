@@ -55,7 +55,7 @@ export function parseReactProject(value: unknown): ReactProject {
 
 function virtualProject(project: ReactProject): Plugin {
   const files = new Map(project.files.map((f) => [f.path, f.content]));
-  const entry = `import React from "react"; import { createRoot } from "react-dom/client"; import App from ${JSON.stringify("./" + project.entry)}; createRoot(document.getElementById("root")).render(React.createElement(App));`;
+  const entry = `import React from "react"; import { createRoot } from "react-dom/client"; import App from ${JSON.stringify("./" + project.entry)}; class PreviewBoundary extends React.Component { constructor(props){super(props);this.state={failed:false};} static getDerivedStateFromError(){return {failed:true};} render(){return this.state.failed?React.createElement("section",{role:"alert"},React.createElement("h2",null,"Application preview failed"),React.createElement("p",null,"The application could not render. Review the source and compile a corrected version.")):this.props.children;} } createRoot(document.getElementById("root")).render(React.createElement(PreviewBoundary,null,React.createElement(App)));`;
   return {
     name: "sklubot-react-source",
     setup(build) {
