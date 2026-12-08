@@ -16,12 +16,13 @@ export const COMPANION_PX = [96, 256] as const;
 
 export const companionSrc = (id: string, px: (typeof COMPANION_PX)[number] = 96) => `/companions/${px}/${id}.webp`;
 
-/** Every loop an animated companion can have: the states' moods, then the gaze, the emotions and the speaking mouth. */
+/** Every loop an animated companion can have: the states' moods, then the gaze, the emotions, the speaking mouth, and the fun gestures (street poses, little-ninja seals). */
 export const COMPANION_MOODS = [
   "idle", "wave", "joy", "think", "sleep",
   "look_left", "look_right", "look_up", "look_down",
   "surprised", "love", "laugh", "shy", "curious", "sad", "pout", "wink", "dizzy", "yawn", "excited", "peekaboo", "giggle",
   "talk", "talk_happy",
+  "peace", "rock", "finger_guns", "shaka", "dab", "swagger", "heart_hands", "ninja_seals", "ninja_poof", "ninja_zen",
 ] as const;
 export type CompanionMood = (typeof COMPANION_MOODS)[number];
 

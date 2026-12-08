@@ -1,7 +1,7 @@
 /**
  * « Compagnons » that play (8 December 2026): on large, interactive placements an animated companion reacts to the
  * person, on phone, tablet and computer alike. It looks toward the mouse (or where a finger touched), laughs, jumps or
- * winks when tapped, melts with love on a long press, giggles when rubbed, gets dizzy when poked too fast, and every now
+ * winks, flashes a peace sign or vanishes in a little ninja puff when tapped, melts with love on a long press, giggles when rubbed, gets dizzy when poked too fast, and every now
  * and then, when nobody plays with it, it waves, plays peekaboo or bounces to ask for a game.
  *
  * The hook only picks which loop to show (an override of the state's own mood, for a moment); the loops themselves are
@@ -10,8 +10,9 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { CompanionMood } from "./companion";
 
-const TAP_REACTIONS: CompanionMood[] = ["giggle", "surprised", "wink", "laugh", "shy"];
-const DESIRES: CompanionMood[] = ["excited", "peekaboo", "wave", "curious", "look_left", "look_right"];
+const TAP_REACTIONS: CompanionMood[] = ["giggle", "surprised", "wink", "laugh", "shy", "peace", "finger_guns", "heart_hands", "ninja_poof"];
+/** What it does on its own to catch the person's eye: waves, games, street poses and little-ninja tricks. */
+const DESIRES: CompanionMood[] = ["excited", "peekaboo", "wave", "curious", "look_left", "look_right", "rock", "shaka", "dab", "swagger", "ninja_seals", "ninja_zen"];
 const LONG_PRESS_MS = 550;
 const DIZZY_TAPS = 5;
 const TAP_WINDOW_MS = 2600;
