@@ -18,7 +18,7 @@ process.env.ALLOW_PRIVATE_FETCH = "1";
 for (const k of ["SMTP_HOST", "SMTP_PORT", "SMTP_TLS", "SMTP_USER", "SMTP_PASS", "SMTP_FROM", "OPEN_SIGNUP", "ALLOWED_EMAILS", "SETUP_CODE", "SKLUBOT_SETUP_CODE"]) delete process.env[k];
 
 // ── A fake SMTP server (the owner's provider), local: AUTH required, captures each message ──
-interface Got { from: string; to: string[]; subject: string; text: string; user: string }
+interface Got { from: string; to: string[]; subject: string; text: string; html: string; user: string }
 const inbox: Got[] = [];
 const smtp = new SMTPServer({
   authOptional: false, allowInsecureAuth: true, disabledCommands: ["STARTTLS"], logger: false, disableReverseLookup: true,
@@ -28,7 +28,7 @@ const smtp = new SMTPServer({
     stream.on("data", (c: Buffer) => chunks.push(c));
     stream.on("end", async () => {
       const p = await simpleParser(Buffer.concat(chunks));
-      inbox.push({ from: session.envelope.mailFrom ? session.envelope.mailFrom.address : "", to: session.envelope.rcptTo.map((r) => r.address), subject: p.subject ?? "", text: p.text ?? "", user: String(session.user) });
+      inbox.push({ from: session.envelope.mailFrom ? session.envelope.mailFrom.address : "", to: session.envelope.rcptTo.map((r) => r.address), subject: p.subject ?? "", text: p.text ?? "", html: typeof p.html === "string" ? p.html : "", user: String(session.user) });
       cb();
     });
   },
@@ -195,6 +195,11 @@ test("forgot password: the same answer whether the account exists or not; only a
   const token = linkIn(mail.text, "reset");
   assert.ok(token.length >= 40, mail.text);
   assert.ok(/valid 30 minutes/.test(mail.text));
+  // The HTML part (mailhtml.ts): the same words, the blue button to the same link, and the link written out.
+  assert.ok(mail.html.includes("background:#1d5bff"), mail.html);
+  assert.ok(mail.html.includes(`reset=${token}`) || mail.html.includes(`reset=${encodeURIComponent(token)}`));
+  assert.ok(mail.html.includes("Choose a password") && mail.html.includes("valid 30 minutes"));
+  assert.ok(!/<script/i.test(mail.html));
   const stored = q.all<{ token_hash: string; expires_at: number; created_at: number }>("SELECT * FROM password_resets WHERE user_id = ?", alice.id);
   assert.equal(stored.length, 1);
   assert.notEqual(stored[0].token_hash, token);
