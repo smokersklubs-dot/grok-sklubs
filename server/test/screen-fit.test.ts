@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { fitScreen, parseFit, resetScreen } from "../src/screenfit.js";
-import { controlSocket, controlStreams } from "../src/takeover.js";
+
+// A temporary data folder before any server code is loaded (testdataguard.ts): never the owner's own database.
+process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "sklubot-fit-"));
+process.env.NO_SCHEDULER = "1";
+const { fitScreen, parseFit, resetScreen } = await import("../src/screenfit.js");
+const { controlSocket, controlStreams } = await import("../src/takeover.js");
 
 // « Prendre la main » from a phone: the bot's screen takes the phone's size (screenfit.ts, docker/desktop/screen-size.sh).
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "../../docker/desktop/screen-size.sh");
@@ -52,8 +57,11 @@ test("screen-size.sh on a real Xvnc: phone size, windows fill it, back to the co
   const size = () => /dimensions:\s+(\d+x\d+)/.exec(execFileSync("xdpyinfo", { env, encoding: "utf8" }))![1];
   const geometry = () => execFileSync("wmctrl", ["-l", "-G"], { env, encoding: "utf8" }).trim().split("\n").map((l) => l.split(/\s+/).slice(2, 6).map(Number));
   try {
+    // A screen left over by an earlier run would answer before this one is up: its lock and socket go first.
+    for (const f of [`/tmp/.X${display.slice(1)}-lock`, `/tmp/.X11-unix/X${display.slice(1)}`]) if (existsSync(f)) rmSync(f, { force: true });
     procs.push(spawn("Xvnc", [display, "-geometry", "1280x800", "-depth", "24", "-rfbport", "-1", "-localhost", "-SecurityTypes", "None", "-nolisten", "tcp"], { stdio: "ignore" }));
-    for (let i = 0; i < 50 && !existsSync(`/tmp/.X11-unix/X${display.slice(1)}`); i++) await new Promise((r) => setTimeout(r, 100));
+    const up = () => { try { execFileSync("xdpyinfo", { env, stdio: "ignore" }); return true; } catch { return false; } };
+    for (let i = 0; i < 50 && !up(); i++) await new Promise((r) => setTimeout(r, 100));
     procs.push(spawn("openbox", [], { env, stdio: "ignore" }));
     await new Promise((r) => setTimeout(r, 800));
     if (have("xterm")) { procs.push(spawn("xterm", ["-geometry", "60x15+40+40"], { env, stdio: "ignore" })); await new Promise((r) => setTimeout(r, 800)); }
