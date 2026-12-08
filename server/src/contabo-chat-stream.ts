@@ -26,6 +26,11 @@ export type StreamEvent =
   | { type: "answer"; text: string };
 export type StreamSummary = {
   answer: string;
+  /** Characters of reasoning received (to share the generated tokens between reasoning and answer, an estimate). */
+  reasoningChars: number;
+  /** llama.cpp `timings`: prompt tokens processed now (`prompt_n`) and taken from its cache (`cache_n`), when reported. */
+  promptTokens: number | null;
+  cachedTokens: number | null;
   truncated: boolean;
   elapsedMs: number;
   completionTokens: number | null;
@@ -35,11 +40,12 @@ export type StreamSummary = {
 
 const MAX_STREAM_BYTES = 8 * 1024 * 1024;
 const MAX_LINE = 256 * 1024;
+const count = (v: unknown): number | null => (typeof v === "number" && Number.isSafeInteger(v) && v >= 0 ? v : null);
 
 /** One streamed completion. `onEvent` receives the reasoning and answer pieces as they arrive. */
 export function streamCompletion(
   config: PilotConfig, messages: { role: string; content: string }[], opts: { thinking: boolean; maxTokens: number },
-  onEvent: (e: StreamEvent) => void, signal: AbortSignal,
+  onEvent: (e: StreamEvent) => void, signal: AbortSignal, onOpen?: () => void,
 ): Promise<StreamSummary> {
   const safe = validateConfig(config);
   const payload = JSON.stringify({
@@ -53,6 +59,7 @@ export function streamCompletion(
     let res: IncomingMessage | undefined;
     let answer = "", buffer = "", bytes = 0, firstTokenMs: number | null = null, finish: unknown = null;
     let completionTokens: number | null = null, tokensPerSecond: number | null = null;
+    let promptTokens: number | null = null, cachedTokens: number | null = null, reasoningChars = 0;
     const fail = (error: ContaboPilotError) => {
       if (settled) return;
       settled = true; reject(error); res?.destroy(); req?.destroy();
@@ -69,9 +76,12 @@ export function streamCompletion(
       if (isRecord(chunk.timings)) {
         const t = chunk.timings;
         if (typeof t.predicted_per_second === "number" && Number.isFinite(t.predicted_per_second)) tokensPerSecond = Math.round(t.predicted_per_second * 100) / 100;
-        if (typeof t.predicted_n === "number" && Number.isSafeInteger(t.predicted_n)) completionTokens = t.predicted_n;
+        if (count(t.predicted_n) !== null) completionTokens = count(t.predicted_n);
+        if (count(t.prompt_n) !== null) promptTokens = count(t.prompt_n);
+        if (count(t.cache_n) !== null) cachedTokens = count(t.cache_n);
       }
-      if (isRecord(chunk.usage) && typeof chunk.usage.completion_tokens === "number") completionTokens = chunk.usage.completion_tokens;
+      // Review fix: only a whole, non-negative count is kept (an upstream value is never trusted as is).
+      if (isRecord(chunk.usage) && count(chunk.usage.completion_tokens) !== null) completionTokens = count(chunk.usage.completion_tokens);
       if (!Array.isArray(chunk.choices) || !chunk.choices.length) return;
       const choice: unknown = chunk.choices[0];
       if (!isRecord(choice)) throw invalidResponse();
@@ -82,17 +92,18 @@ export function streamCompletion(
         const text = delta[key];
         if (typeof text === "string" && text) {
           if (firstTokenMs === null) firstTokenMs = Math.round(performance.now() - started);
-          if (type === "answer") answer += text;
+          if (type === "answer") answer += text; else reasoningChars += text.length;
           onEvent({ type, text });
         }
       }
     };
     try {
       req = request({
-        hostname: safe.host ?? "127.0.0.1", port: safe.port, path: "/v1/chat/completions", method: "POST", agent: false, signal,
+        hostname: safe.host ?? "127.0.0.1", port: safe.port, path: "/v1/chat/completions", method: "POST", agent: false, signal, maxHeaderSize: 16384,
         headers: { Accept: "text/event-stream", Authorization: `Bearer ${safe.token}`, "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) },
       }, (response) => {
         res = response;
+        onOpen?.();
         if (response.statusCode !== 200) { fail(statusError(response.statusCode)); return; }
         if (response.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "text/event-stream") { fail(invalidResponse()); return; }
         response.setEncoding("utf8");
@@ -112,11 +123,12 @@ export function streamCompletion(
           if (signal.aborted) { fail(abortError()); return; }
           if (finish !== "stop" && finish !== "length") { fail(invalidResponse()); return; }
           settled = true;
-          resolve({ answer: finalAnswer(answer), truncated: finish === "length", elapsedMs: Math.round(performance.now() - started), completionTokens, tokensPerSecond, firstTokenMs });
+          resolve({ answer: finalAnswer(answer), reasoningChars, promptTokens, cachedTokens, truncated: finish === "length", elapsedMs: Math.round(performance.now() - started), completionTokens, tokensPerSecond, firstTokenMs });
         });
         response.on("error", () => fail(signal.aborted ? abortError() : invalidResponse()));
         response.on("aborted", () => fail(signal.aborted ? abortError() : invalidResponse()));
       });
+      req.on("upgrade", (_response, socket) => { socket.destroy(); fail(invalidResponse()); });
       req.on("error", () => fail(signal.aborted ? abortError() : res ? invalidResponse() : new ContaboPilotError("gateway_unavailable")));
       req.end(payload);
     } catch { fail(signal.aborted ? abortError() : new ContaboPilotError("gateway_unavailable")); }

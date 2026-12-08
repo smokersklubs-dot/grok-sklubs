@@ -2932,4 +2932,17 @@ export const zh: Record<string, string> = {
   "no pre-check: the run happens": "没有预检查：照常运行",
   "That dashboard card does not exist.": "这张仪表板卡片不存在。",
   "That catalogue bot does not exist.": "目录中没有这个机器人。",
+  // « Qwen (serveur privé) » (qwen-private.ts)
+  "Qwen (private server)": "Qwen（私有服务器）",
+  "0 € per message · on your own server · text answers, without tools": "每条消息 0 € · 在你自己的服务器上 · 仅文字回答，不使用工具",
+  "Busy with another answer: your message will wait its turn.": "正在处理另一条回答：你的消息会排队等待。",
+  "Unavailable: the Qwen server does not answer. Your bots use their backup model meanwhile.": "不可用：Qwen 服务器没有响应。在此期间你的机器人会使用备用模型。",
+  "Unavailable: the Qwen server was found but its key is missing. Set QWEN_GATEWAY_TOKEN (the gateway's GATEWAY_TOKEN) on the Sklubot app.": "不可用：已找到 Qwen 服务器，但缺少它的密钥。请在 Sklubot 应用中设置 QWEN_GATEWAY_TOKEN（即网关的 GATEWAY_TOKEN）。",
+  "Unavailable: the Qwen server refused the key. Check that QWEN_GATEWAY_TOKEN is the gateway's GATEWAY_TOKEN.": "不可用：Qwen 服务器拒绝了密钥。请检查 QWEN_GATEWAY_TOKEN 是否为网关的 GATEWAY_TOKEN。",
+  "Unavailable: the Qwen settings of this server are not valid (QWEN_GATEWAY_*).": "不可用：此服务器的 Qwen 设置无效（QWEN_GATEWAY_*）。",
+  "Switched off on this server (QWEN_GATEWAY_HOST=off).": "已在此服务器上关闭（QWEN_GATEWAY_HOST=off）。",
+  "The private Qwen server does not answer right now.": "私有 Qwen 服务器目前没有响应。",
+  "The private Qwen server is busy with another answer.": "私有 Qwen 服务器正在处理另一条回答。",
+  "The private Qwen server refused Sklubot's key (QWEN_GATEWAY_TOKEN).": "私有 Qwen 服务器拒绝了 Sklubot 的密钥（QWEN_GATEWAY_TOKEN）。",
+  "The private Qwen server sent an answer Sklubot could not read.": "私有 Qwen 服务器发送了 Sklubot 无法读取的回答。",
 };

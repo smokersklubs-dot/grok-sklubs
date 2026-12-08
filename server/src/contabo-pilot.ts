@@ -82,7 +82,7 @@ export function statusError(status: number | undefined): ContaboPilotError {
 /** Core HTTP, fixed paths and an isolated connection: no redirects or environment proxy. */
 export function requestJson(
   config: PilotConfig,
-  path: "/v1/models" | "/v1/chat/completions",
+  path: "/v1/models" | "/v1/chat/completions" | "/healthz",
   signal: AbortSignal,
   abortError: () => ContaboPilotError,
   payload?: string,

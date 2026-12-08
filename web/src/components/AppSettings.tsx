@@ -513,6 +513,9 @@ function SubscriptionUsageBlock({ subs }: { subs: SubscriptionUsage[] }) {
   );
 }
 
+/** A model time as minutes (or seconds under a minute), for the usage figures. */
+const minutesText = (ms: number) => (ms < 60_000 ? `${Math.round(ms / 1000)} s` : `${Math.round(ms / 60_000)} min`);
+
 function UsageSection() {
   const tick = useStore((s) => s.usageTick);
   const t = useT();
@@ -585,7 +588,15 @@ function UsageSection() {
             <div className="stat"><span className="stat-value">{compactNumber(usage.totals.inputTokens)}</span><span className="stat-label">{t("usage.input")}</span></div>
             <div className="stat"><span className="stat-value">{compactNumber(usage.totals.outputTokens)}</span><span className="stat-label">{t("usage.output")}</span></div>
             <div className="stat"><span className="stat-value">{compactNumber(usage.totals.turns)}</span><span className="stat-label">{t("usage.turns")}</span></div>
+            {/* « Coût équivalent » (server equivcost.ts): the same work at the public API price of each model, even when it cost 0 €. */}
+            <div className="stat"><span className="stat-value">{money(usage.totals.equivalentUsd ?? usage.totals.costUsd)}</span><span className="stat-label">{t("usage.equivalent")}</span></div>
+            {(usage.totals.reasoningTokens ?? 0) > 0 && <div className="stat"><span className="stat-value">{compactNumber(usage.totals.reasoningTokens)}</span><span className="stat-label">{t("usage.reasoning")}</span></div>}
+            {(usage.totals.durationMs ?? 0) > 0 && <div className="stat"><span className="stat-value">{minutesText(usage.totals.durationMs)}</span><span className="stat-label">{t("usage.modelTime")}</span></div>}
           </div>
+          <p className="muted small" role="status">
+            {t("usage.saved", { amount: money(usage.totals.savedUsd ?? 0) })} {t("usage.savedHint")}
+            {(usage.totals.noEquivalentTokens ?? 0) > 0 && <> {t("usage.noEquivalent", { tokens: compactNumber(usage.totals.noEquivalentTokens) })}</>}
+          </p>
           {(usage.totals.unknownTokens ?? 0) > 0 && (
             <div className="callout is-warn" role="status">
               <Icon name="alert" size={16} />
@@ -602,7 +613,7 @@ function UsageSection() {
             <div className="table-wrap">
               <table className="table">
                 <thead>
-                  <tr><th scope="col">{t("usage.colBot")}</th><th scope="col" className="num">{t("usage.turns")}</th><th scope="col" className="num">{t("usage.colInput")}</th><th scope="col" className="num">{t("usage.colOutput")}</th><th scope="col" className="num">{t("usage.colCost")}</th></tr>
+                  <tr><th scope="col">{t("usage.colBot")}</th><th scope="col" className="num">{t("usage.turns")}</th><th scope="col" className="num">{t("usage.colInput")}</th><th scope="col" className="num">{t("usage.colOutput")}</th><th scope="col" className="num">{t("usage.colCost")}</th><th scope="col" className="num">{t("usage.colEquivalent")}</th></tr>
                 </thead>
                 <tbody>
                   {usage.byBot.map((b) => (
@@ -612,6 +623,7 @@ function UsageSection() {
                       <td className="num">{compactNumber(b.inputTokens)}</td>
                       <td className="num">{compactNumber(b.outputTokens)}</td>
                       <td className="num">{money(b.costUsd)}{(b.unknownTokens ?? 0) > 0 && <span className="muted small" title={t("usage.unknownCostHint")}> + {t("usage.unknownShort")}</span>}</td>
+                      <td className="num">{money(b.equivalentUsd ?? b.costUsd)}</td>
                     </tr>
                   ))}
                 </tbody>

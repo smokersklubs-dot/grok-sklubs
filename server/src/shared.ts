@@ -719,7 +719,7 @@ export interface CheckinSettings { enabled: boolean; times: string[]; timezone: 
  * "subscription": runs through the official command-line tool of the provider inside the bot's own
  * computer, signed in with the user's personal subscription (Claude Pro/Max, ChatGPT Plus/Pro).
  */
-export interface ModelOption { ref: string; provider: string; model: string; kind: "api" | "subscription"; engine?: Engine; free?: boolean }
+export interface ModelOption { ref: string; provider: string; model: string; kind: "api" | "subscription"; engine?: Engine; free?: boolean; note?: string; unavailable?: true; costPerMessage?: number; privateServer?: true }
 
 /**
  * A model of a provider the user set up (Settings → Models → API providers). `contextWindow` in tokens; prices in $ per
@@ -770,11 +770,12 @@ export interface DeskTestRun {
 }
 /** A subscription tool's windows (fractions 0–1) and, in a summary, this month's tokens of its turns (from `usage`). */
 export interface SubscriptionUsage { engine: Engine; fiveHour: number | null; sevenDay: number | null; resetsAt: number | null; at: number; inputTokens?: number; outputTokens?: number; turns?: number }
+import type { UsageFigures } from "./usagefigures.js"; export type { UsageFigures };
 export interface UsageSummary {
   month: string;
   /** costUsd: known costs only. unknownTokens: tokens of calls to a model without a price; estimatedUsd: their conservative estimate (counted by budgets). */
-  totals: { inputTokens: number; outputTokens: number; turns: number; costUsd: number; unknownTokens: number; estimatedUsd: number };
-  byBot: { botId: string; name: string; inputTokens: number; outputTokens: number; turns: number; costUsd: number; unknownTokens: number; estimatedUsd: number }[];
+  totals: UsageFigures;
+  byBot: ({ botId: string; name: string } & UsageFigures)[];
   /** Models used this month without a known price ("coût inconnu"). */
   unknownModels: string[];
   budgetUsd: number | null;

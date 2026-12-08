@@ -4,7 +4,7 @@ import path from "node:path";
 import { emit } from "./bus.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
-import { setProviderGate, type LlmProvider, type TurnResult } from "./llm/index.js"; import { FREE_ID, freeStopNotice } from "./freemodels.js";
+import { QWEN_PRIVATE_ID, setProviderGate, type LlmProvider, type TurnResult } from "./llm/index.js"; import { FREE_ID, freeStopNotice } from "./freemodels.js";
 import { NATIVE_FREE_LLM_ID } from "./llm/freellmapi-models.js";
 import type {
   AdminAuditEntry, AdminCustomer, HostedAccountView, HostedEstimates, HostedLegal, HostedNoticeAction, HostedPlan, HostedSettings,
@@ -492,7 +492,8 @@ export function operatorBlock(userId: string, extraUsd = 0): "budget" | "suspend
 // ── Model providers: who pays, and the gate ──────────────────────────────────────────────────────────────────────
 const providerOwner = (id: string) => q.get<{ user_id: string }>("SELECT user_id FROM user_providers WHERE id = ?", id)?.user_id ?? null;
 /** A provider the operator pays for, as seen by `userId`: the server's own, or someone else's provider lent to hosted accounts. */
-export const operatorPaid = (userId: string, providerId: string) => providerId !== FREE_ID && providerId !== NATIVE_FREE_LLM_ID && providerId !== "group" && (!providerId.startsWith("up-") || providerOwner(providerId) !== userId);
+// The owner's own Qwen server (qwen-private.ts) costs nothing per message: never counted against a customer's budget.
+export const operatorPaid = (userId: string, providerId: string) => providerId !== FREE_ID && providerId !== NATIVE_FREE_LLM_ID && providerId !== QWEN_PRIVATE_ID && providerId !== "group" && (!providerId.startsWith("up-") || providerOwner(providerId) !== userId);
 
 setProviderGate({
   allowed: (userId) => operatorKeysAllowed(userId),

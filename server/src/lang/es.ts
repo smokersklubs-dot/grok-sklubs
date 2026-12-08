@@ -2932,4 +2932,17 @@ export const es: Record<string, string> = {
   "no pre-check: the run happens": "sin comprobación previa: la ejecución se hace",
   "That dashboard card does not exist.": "Esta tarjeta del panel no existe.",
   "That catalogue bot does not exist.": "Ese bot del catálogo no existe.",
+  // « Qwen (serveur privé) » (qwen-private.ts)
+  "Qwen (private server)": "Qwen (servidor privado)",
+  "0 € per message · on your own server · text answers, without tools": "0 € por mensaje · en tu propio servidor · respuestas en texto, sin herramientas",
+  "Busy with another answer: your message will wait its turn.": "Ocupado con otra respuesta: tu mensaje esperará su turno.",
+  "Unavailable: the Qwen server does not answer. Your bots use their backup model meanwhile.": "No disponible: el servidor Qwen no responde. Tus bots usan su modelo de respaldo mientras tanto.",
+  "Unavailable: the Qwen server was found but its key is missing. Set QWEN_GATEWAY_TOKEN (the gateway's GATEWAY_TOKEN) on the Sklubot app.": "No disponible: se encontró el servidor Qwen pero falta su clave. Indica QWEN_GATEWAY_TOKEN (el GATEWAY_TOKEN de la pasarela) en la aplicación Sklubot.",
+  "Unavailable: the Qwen server refused the key. Check that QWEN_GATEWAY_TOKEN is the gateway's GATEWAY_TOKEN.": "No disponible: el servidor Qwen rechazó la clave. Comprueba que QWEN_GATEWAY_TOKEN es el GATEWAY_TOKEN de la pasarela.",
+  "Unavailable: the Qwen settings of this server are not valid (QWEN_GATEWAY_*).": "No disponible: los ajustes Qwen de este servidor no son válidos (QWEN_GATEWAY_*).",
+  "Switched off on this server (QWEN_GATEWAY_HOST=off).": "Desactivado en este servidor (QWEN_GATEWAY_HOST=off).",
+  "The private Qwen server does not answer right now.": "El servidor Qwen privado no responde por ahora.",
+  "The private Qwen server is busy with another answer.": "El servidor Qwen privado está ocupado con otra respuesta.",
+  "The private Qwen server refused Sklubot's key (QWEN_GATEWAY_TOKEN).": "El servidor Qwen privado rechazó la clave de Sklubot (QWEN_GATEWAY_TOKEN).",
+  "The private Qwen server sent an answer Sklubot could not read.": "El servidor Qwen privado envió una respuesta que Sklubot no pudo leer.",
 };

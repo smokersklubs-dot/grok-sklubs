@@ -39,3 +39,5 @@ Cette copie ne branche pas Qwen sur les bots ni sur les conversations ordinaires
 4. Aller sur `http://localhost:13080/api/qualification/contabo/chat`.
 
 N'écrire aucune donnée SKLUBS/MEKOpack dans cette copie.
+
+Pour utiliser Qwen comme modèle des bots dans Sklubot de production (et non plus dans cette seule copie de test), voir [QWEN-PRIVE.md](QWEN-PRIVE.md).

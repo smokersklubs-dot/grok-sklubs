@@ -65,8 +65,11 @@ export async function runTurnGuarded(provider: LlmProvider, req: TurnRequest, li
     onReasoning: (d) => { armSlow(); req.onReasoning?.(d); },
     onToolStart: (id, name) => { armSlow(); req.onToolStart?.(id, name); },
   };
+  const started = Date.now();
   try {
-    return await guarded(provider, lively, limits);
+    const res = await guarded(provider, lively, limits);
+    // The time the call took, for the usage lines (usage.ts duration_ms): kept when the provider measured it itself.
+    return res?.usage && res.usage.durationMs === undefined ? { ...res, usage: { ...res.usage, durationMs: Date.now() - started } } : res;
   } catch (err) {
     try { callHooks.failed?.({ providerId: provider.id, model: req.model }, err); } catch { /* a hook never breaks the call's own error */ }
     throw err;
