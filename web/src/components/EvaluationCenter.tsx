@@ -4,6 +4,7 @@ import { useStore } from "../store";
 import { Icon } from "./Icon";
 import { comparisonDifferences, EvaluationImportError, MAX_EVALUATION_BYTES, MAX_EVALUATION_REPORTS,
   parseEvaluationReport, type EvaluationReport, type Json } from "../lib/evaluationReport";
+import { BenchmarkEvidence } from "./BenchmarkEvidence";
 import "./EvaluationCenter.css";
 
 interface ImportedReport { filename: string; report: EvaluationReport }
@@ -58,6 +59,7 @@ export function EvaluationCenter() {
       <div><p className="evaluation-eyebrow">{t("evaluation.eyebrow")}</p><h3 id={`${id}-title`}>{t("evaluation.title")}</h3><p className="muted small">{t("evaluation.intro")}</p></div>
       {reports.length > 0 ? <button className="btn btn-small" type="button" onClick={reset}>{t("evaluation.reset")}</button> : null}
     </header>
+    <BenchmarkEvidence />
     <div className={`evaluation-import${dragging ? " is-dragging" : ""}`} onDragOver={e => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDragging(true); } }} onDragLeave={() => setDragging(false)} onDrop={dropped}>
       <Icon name="upload" size={22} />
       <div><strong>{t("evaluation.importTitle")}</strong><p className="muted small">{t("evaluation.importHint", { max: MAX_EVALUATION_REPORTS })}</p></div>
