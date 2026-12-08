@@ -862,10 +862,11 @@ export function Transcript({ bot, thread, live }: { bot: Bot; thread: Thread | u
   };
 
   useLayoutEffect(() => {
+    restore.current = null;
     pinned.current = true;
     setShowJump(false);
     toBottom();
-  }, [bot.id]);
+  }, [bot.id, bot.generation]);
 
   useLayoutEffect(() => {
     const el = scroller.current;
@@ -881,7 +882,9 @@ export function Transcript({ bot, thread, live }: { bot: Bot; thread: Thread | u
     const el = content.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(() => {
-      if (restore.current && scroller.current && !restoreAnchor(scroller.current, restore.current, false)) restore.current = null; else if (pinned.current) toBottom();
+      if (restore.current && scroller.current) {
+        if (!restoreAnchor(scroller.current, restore.current, false)) restore.current = null;
+      } else if (pinned.current) toBottom();
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -912,6 +915,7 @@ export function Transcript({ bot, thread, live }: { bot: Bot; thread: Thread | u
     const { clearJump, showToast } = useStore.getState();
     if (jumpTries.current.tick !== jump.tick) jumpTries.current = { tick: jump.tick, n: 0 };
     if (scroller.current?.querySelector(`[data-seq="${jump.seq}"]`)) {
+      restore.current = null;
       pinned.current = false;
       revealRow(scroller.current, jump.seq);
       clearJump();
@@ -972,6 +976,7 @@ export function Transcript({ bot, thread, live }: { bot: Bot; thread: Thread | u
           aria-label={t("transcript.jump")}
           title={t("transcript.jump")}
           onClick={() => {
+            restore.current = null;
             pinned.current = true;
             toBottom();
             setShowJump(false);
