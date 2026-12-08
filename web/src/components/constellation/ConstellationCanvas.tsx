@@ -70,7 +70,7 @@ function readTheme(el: HTMLElement): EngineTheme {
   const t: EngineTheme = {
     badge: v("--surface-2"), link: rgb(v("--text-3"), dark ? 0.5 : 0.42), linkLive: rgb(v("--brand"), 0.85), dot: v("--accent"), flow: rgb(v("--accent"), dark ? 0.75 : 0.6), mint: v("--signature"), blue: v("--accent"),
     text: v("--text"), text2: v("--text-2"), surface: v("--surface"), border: v("--border-strong"), focus: v("--focus"), halo: rgb(v("--brand"), dark ? 0.1 : 0.07),
-    font: v("--font") || "sans-serif", shadow: rgb("#0b1020", dark ? 0.5 : 0.16),
+    font: v("--font") || "sans-serif", shadow: rgb("#2b2130", dark ? 0.5 : 0.16), // warm shadow (charbon with a touch of violet, tokens.css --shadow-*)
   };
   probe.remove();
   return t;

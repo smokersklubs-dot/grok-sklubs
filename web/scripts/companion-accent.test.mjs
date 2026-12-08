@@ -6,8 +6,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { companionAccent, contrastRatio, LIGHT_GROUNDS, DARK_GROUNDS } from "../src/lib/colors.ts";
-import { COMPANION_IDS } from "../../server/src/companions.ts";
+import { companionAccent, contrastRatio, COMPANION_TINT, LIGHT_GROUNDS, DARK_GROUNDS } from "../src/lib/colors.ts";
+import { COMPANION_COLORS, COMPANION_IDS } from "../../server/src/companions.ts";
 import { parseThemes } from "./check-contrast.mjs";
 
 const T = parseThemes(readFileSync(new URL("../src/styles/tokens.css", import.meta.url), "utf8"));
@@ -16,6 +16,34 @@ const grounds = (m) => ["--surface", "--bg", "--surface-2"].map((k) => T[m][k]);
 test("the accent's grounds are the themes' own (tokens.css)", () => {
   assert.deepEqual(LIGHT_GROUNDS, grounds("light"));
   assert.deepEqual(DARK_GROUNDS, grounds("dark"));
+});
+
+// Each of the 16 companion colours is a `--bot-*` token of tokens.css (the palette's single source).
+const BOT_TOKEN = {
+  violet: "--bot-violet", lilas: "--bot-lilas", rose: "--bot-rose", corail: "--bot-corail", peche: "--bot-peche",
+  orange: "--bot-orange", jaune: "--bot-jaune", soleil: "--bot-jaune-soleil", menthe: "--bot-menthe",
+  emeraude: "--bot-emeraude", turquoise: "--bot-turquoise", "bleu-ciel": "--bot-bleu-ciel", nuit: "--bot-bleu-nuit",
+  cerise: "--bot-rouge-cerise", perle: "--bot-blanc-perle", charbon: "--bot-charbon",
+};
+const TOKENS_CSS = readFileSync(new URL("../src/styles/tokens.css", import.meta.url), "utf8");
+
+test("the 16 companion tints are the --bot-* tokens of tokens.css", () => {
+  assert.equal(COMPANION_COLORS.length, 16);
+  assert.deepEqual(Object.keys(COMPANION_TINT).sort(), [...COMPANION_COLORS].sort());
+  for (const c of COMPANION_COLORS) {
+    const m = TOKENS_CSS.match(new RegExp(`${BOT_TOKEN[c]}:\\s*(#[0-9a-fA-F]{6})`));
+    assert.ok(m, `${BOT_TOKEN[c]} in tokens.css`);
+    assert.equal(COMPANION_TINT[c].toLowerCase(), m[1].toLowerCase(), c);
+  }
+});
+
+test("every companion colour (pastels, vivid, contrasts) gives a readable accent on both themes", () => {
+  for (const color of COMPANION_COLORS) {
+    const a = companionAccent({ kind: "agent", character: { type: "companion", companion: COMPANION_IDS.find((id) => id.endsWith(`-${color}`)) } });
+    assert.ok(a, color);
+    for (const g of grounds("light")) assert.ok(contrastRatio(a.style["--bot-accent-l"], g) >= 4.5, `${color} light on ${g}`);
+    for (const g of grounds("dark")) assert.ok(contrastRatio(a.style["--bot-accent-d"], g) >= 4.5, `${color} dark on ${g}`);
+  }
 });
 
 test("every companion gives a readable accent on both themes", () => {
