@@ -1,3 +1,4 @@
+import {parseGeo, type GeoBlock} from "./geo-contract.ts";
 import {parseDiagram, type DiagramBlock} from "./diagram-contract.ts";
 import {parseCalculator, type CalculatorBlock} from "./calculator-contract.ts";
 import {parseQuizPoll, type QuizPoll} from "./quiz-poll.ts";
@@ -6,7 +7,7 @@ import {parseGrid, type DataGrid} from "./data-grid.ts";
 import {parseAdvanced, type AdvancedBlock} from "./advanced-chart.ts";
 import {parseChart, type ChartBlock} from "./chart-contract.ts";
 // C01 candidate: dependency-free declarative contract; no runtime wiring.
-export type Block = DiagramBlock | CalculatorBlock | QuizPoll | FormBlock | DataGrid | Exclude<AdvancedBlock,{type:"choropleth"}> | ChartBlock | { type: "text"; text: string } | { type: "metric"; label: string; value: string } | { type: "table"; columns: string[]; rows: string[][] } | { type: "group"; children: Block[] };
+export type Block = GeoBlock | DiagramBlock | CalculatorBlock | QuizPoll | FormBlock | DataGrid | Exclude<AdvancedBlock,{type:"choropleth"}> | ChartBlock | { type: "text"; text: string } | { type: "metric"; label: string; value: string } | { type: "table"; columns: string[]; rows: string[][] } | { type: "group"; children: Block[] };
 export type RichResponse = { version: 1; blocks: Block[] };
 export function parseRichResponse(input: unknown): RichResponse {
   let count = 0;
@@ -41,6 +42,7 @@ export function parseRichResponse(input: unknown): RichResponse {
       case "quiz": case "poll": return parseQuizPoll(o,str);
       case "calculator": case "simulator": return parseCalculator(o,str);
       case "flowchart": case "mindmap": case "orgchart": return parseDiagram(o,str);
+      case "map": case "choropleth": return parseGeo(o,str);
       case "form": return parseForm(o,str);
       case "data-grid": return parseGrid(o,str);
       case "table": {
