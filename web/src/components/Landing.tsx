@@ -3,7 +3,8 @@
  * to sign-ups. Loaded lazily (App.tsx), so the app's own bundle does not carry its code (texts in i18n, "ln.*" / "lp.*").
  *
  * A launch page: the promise over a living network of our characters (HeroNetwork.tsx, decorative, loaded after the
- * first paint; a calm frame under reduced motion), then the team at work
+ * first paint; a calm frame under reduced motion), « Sklubot au travail » (LandingWork.tsx, a scroll-driven demo of the
+ * app), then the team at work
  * and the film (LandingStage.tsx, the film made in code: web/src/dev/promo/), the band of what they can do, real facts, then what the bots do with real screenshots of the app
  * in a bento grid (scripts/promo/shots.mjs, sample data, said so), the free start and its limits, the characters on a
  * dark stage (Character.tsx), the pépites, safety, the downloads (LandingDownloads.tsx, from GET /api/downloads), the plans
@@ -21,6 +22,7 @@ import { Icon, type IconName } from "./Icon";
 import { useDownloads, visitorOs } from "./LandingApps";
 import { LandingDownloads } from "./LandingDownloads";
 import { LandingLive } from "./LandingLive";
+import { LandingWork } from "./LandingWork";
 import { Facts, HeroStage, Marquee } from "./LandingStage";
 import { AskCard, Bot, FALLBACK, type DeskBot } from "./LandingVisuals";
 import { PromoArt } from "./PromoArt";
@@ -211,6 +213,8 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
             <HeroStage team={heroTeam} />
           </div>
         </section>
+
+        <LandingWork />
 
         <Marquee />
 
