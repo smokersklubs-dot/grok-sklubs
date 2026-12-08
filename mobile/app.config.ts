@@ -61,7 +61,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   icon: "./assets/icon.png",
   scheme: "sklubot",
   userInterfaceStyle: "automatic",
-  backgroundColor: "#f5f6f7",
+  backgroundColor: "#f7f4f0",
   ios: {
     bundleIdentifier: IOS_BUNDLE_ID,
     buildNumber: String(VERSION_CODE),
@@ -102,7 +102,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "expo-sharing",
     "expo-localization",
     "expo-web-browser",
-    ["expo-splash-screen", { image: "./assets/splash-icon.png", imageWidth: 120, backgroundColor: "#f5f6f7", dark: { image: "./assets/splash-icon.png", backgroundColor: "#050607" } }],
+    ["expo-splash-screen", { image: "./assets/splash-icon.png", imageWidth: 120, backgroundColor: "#f7f4f0", dark: { image: "./assets/splash-icon.png", backgroundColor: "#121115" } }],
     "expo-image",
     // The microphone is for voice calls with a bot (modules/sklubot-voice), asked at the first call; not for videos.
     ["expo-image-picker", { microphonePermission: "Sklubot utilise le micro seulement pendant un appel vocal avec un bot.",photosPermission: "Sklubot accède à tes photos seulement quand tu en joins une à un message.", cameraPermission: "Sklubot utilise l’appareil photo seulement quand tu prends une photo pour un bot." }],

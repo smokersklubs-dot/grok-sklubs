@@ -10,7 +10,7 @@ const look = (name: string, role: Key, shape: string, color: string, character: 
   ({ name, role, shape, color, character: { ...DEFAULT_CHARACTER, followCursor: false, euphoria: false, shout: false, cheeks: false, ...character } });
 /**
  * « Compagnons » of the official collection (server/src/companions.ts), in their own colours (Character.tsx draws the
- * picture as is); only the window around them is Palette H. Lina is the constellation's lead too (constellationDemo.ts).
+ * picture as is); only the window around them follows the interface's palette (« La DA des compagnons »). Lina is the constellation's lead too (constellationDemo.ts).
  */
 const companion = (id: string): Partial<CharacterLook> => ({ type: "companion", companion: id });
 export const LEAD = look("Lina", "ln.work.role.lead", "mochi", "sky", companion("galet-bleu-ciel"));

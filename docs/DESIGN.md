@@ -15,11 +15,53 @@
 
 N'écris jamais une couleur en dur dans un composant : prends un jeton. Un nouveau jeton se déclare dans les deux thèmes.
 
-**Palette H « Noir Électrique »** (choisie le 7 décembre 2026). Noir profond et blanc ; **bleu électrique** pour agir ; **menthe** pour ce qui est vivant, nouveau ou non lu ; **jaune soleil** pour la pépite et les surlignages. Chaque couleur a un seul rôle, et une seule couleur forte par zone.
+### La DA des compagnons (décembre 2026)
 
-- **Restriction de couleurs levée** (décision du propriétaire, décembre 2026 : « on enlève la restriction de H, je fais ce que je veux »). La palette H reste le style de base, mais l'orange et le violet ne sont plus interdits. `npm run check:palette -w web` (`web/scripts/check-palette.mjs`) liste encore, pour information, les teintes entre 5° et 50° ou entre 245° et 330°, sans échouer ; il échoue seulement si le jeton supprimé `--ember` est encore utilisé. `--strict` remet l'ancienne règle.
-- **La discussion d'un bot compagnon prend l'accent de son compagnon** (`companionAccent()`, `web/src/lib/colors.ts`, classe `.bot-accent`) : sa couleur, rendue lisible (4,5:1) sur les fonds des deux thèmes. Les autres zones (barre latérale, panneaux, filets, halos) suivent la palette ; `accentStyle()` fournit `--bot` / `--bot-fg` pour le dessin du personnage.
-- **Les personnages gardent leurs propres couleurs et formes** (`web/src/styles/character.css`, `components/character/`) : le contrôle de palette ne les lit pas.
+*Demande du propriétaire : « Fais une DA qui va avec mes bots, la couleur de mes bots. » La structure, les composants et les personnages ne changent pas ; seules les couleurs changent, et elles viennent toutes des bots.*
+
+**Pourquoi.** Les bots de Sklubot sont des compagnons en peluche, aux couleurs douces. L'interface est leur maison : elle reprend leurs couleurs, pour que l'outil et les personnages aient l'air d'aller ensemble. Le résultat doit être doux, moelleux et haut de gamme : des fonds chauds plutôt que du blanc clinique, des ombres tièdes, de grands rayons (déjà là), et jamais une grande surface en couleur pleine saturée.
+
+**Les couleurs des bots** (jetons `--bot-*`, identiques dans les deux thèmes ; ton moyen du pelage, relevé dans `web/public/companions/256` et les planches « vives » et « contrastes ») — la source unique de la palette :
+
+| Famille | Jeton | Hex |
+|---|---|---|
+| Violet | `--bot-violet` | #b46ddb |
+| Lilas | `--bot-lilas` | #cb9be4 |
+| Rose | `--bot-rose` | #f1829f |
+| Corail | `--bot-corail` | #f06f72 |
+| Pêche | `--bot-peche` | #f59d83 |
+| Orange | `--bot-orange` | #f17322 |
+| Jaune | `--bot-jaune` | #f6cd58 |
+| Jaune soleil | `--bot-jaune-soleil` | #f7c12c |
+| Menthe | `--bot-menthe` | #85d6a5 |
+| Émeraude | `--bot-emeraude` | #0f8b4f |
+| Turquoise | `--bot-turquoise` | #1cafa8 |
+| Bleu ciel | `--bot-bleu-ciel` | #8ab9ea |
+| Bleu nuit | `--bot-bleu-nuit` | #1b2f5c |
+| Rouge cerise | `--bot-rouge-cerise` | #bc263b |
+| Blanc perle (neutre) | `--bot-blanc-perle` | #f2eeea |
+| Charbon (neutre) | `--bot-charbon` | #313133 |
+
+**Comment les rôles en découlent.**
+
+- **Neutres** : le thème clair est **blanc perle** (fond #f7f4f0, cartes #fffdfb, texte charbon #1e1c22) ; le thème sombre est **charbon** (fond #121115, cartes #1a191d, texte blanc perle #f5f1ec). Les gris sont tous légèrement chauds (une pointe de violet), jamais bleutés.
+- **Encre et action** : **bleu nuit**. `--ink` (bouton principal, pilule de la navigation, mes messages, toast) = bleu nuit #1b2f5c en clair, blanc perle en sombre. `--accent` (bouton d'accent, envoyer, interrupteur, liens) = bleu nuit éclairci #34569f en clair, **bleu ciel** #8ab9ea en sombre. `--ink-accent` : l'icône de la ligne active, bleu ciel sur la pilule bleu nuit.
+- **États** : `--ok` émeraude (menthe en sombre) ; `--warn` jaune soleil (un ocre #7a5600 pour le texte en clair) ; `--danger` rouge cerise (rose cerise #f48b9b en sombre) ; `--info` turquoise ; `--signature` (non lu, nouveau) émeraude / menthe ; `--sun` jaune soleil pour la pépite ; `--highlight` **violet** pour ce qu'on met en avant (jamais un état).
+- **Graphiques** : `--viz-1` … `--viz-8`, les compagnons dans l'ordre (bleu nuit, turquoise, violet, orange, émeraude, rose, jaune soleil, bleu ciel ; teintes plus claires en sombre). `ChatChart.css` les lit.
+- **Halo et ombres** : `--halo` (lilas) et `--halo-2` (bleu ciel) pour la lumière d'ambiance ; ombres `--shadow-*` et `--e-*` en charbon tiède (rgba(43, 33, 48, …)), jamais en noir pur.
+- **La discussion d'un bot compagnon prend l'accent de son compagnon** (`companionAccent()`, `web/src/lib/colors.ts`, classe `.bot-accent`) : sa couleur (`COMPANION_TINT` = les `--bot-*`), rendue lisible (4,5:1) sur les fonds des deux thèmes ; un test vérifie que ces fonds sont ceux de `tokens.css`.
+- Mobile : `mobile/src/theme/index.ts` reprend les mêmes valeurs ; le serveur (`server/src/botthemes.ts`, thèmes proposés par les bots) aussi, et un test garde les deux listes identiques.
+
+**À faire / à ne pas faire.**
+
+- ✔ Prendre un jeton (`var(--accent)`, `var(--ok-soft)`, `var(--viz-3)`…). Une couleur écrite en dur doit être une teinte ou une nuance d'une couleur de bot, ou un neutre.
+- ✔ Couleurs de bot en **pastille, puce, filet, fond doux, graphique** ; la couleur pleine sur une petite surface seulement (badge, bouton).
+- ✔ Une couleur forte par zone ; le texte d'état sur son fond doux ou sur `--surface`.
+- ✘ Pas de bleu électrique, de néon, ni de teinte qu'aucun compagnon ne porte (vert citron, cyan, azur, indigo, magenta).
+- ✘ Pas de grande surface saturée (un fond de page violet, une carte orange pleine) ; pas de noir pur ni de blanc pur pour les grandes surfaces.
+- ✘ Ne pas abaisser un seuil de contraste pour garder une couleur : on fonce (clair) ou on éclaircit (sombre) la couleur.
+
+**Le contrôle.** `npm run check:palette -w web` (`web/scripts/check-palette.mjs`) lit les `--bot-*` de `tokens.css`, puis chaque couleur écrite dans une feuille de style de `web/src` : il échoue sur une couleur hors palette (teinte à plus de 14° de toute couleur de bot, ou plus vive que sa famille ne le permet ; les neutres passent) et sur le jeton supprimé `--ember`. Une ligne marquée `/* art: own colours */` (dessin d'un personnage, sélecteur de couleur libre) ou `/* brand: third-party */` (logo d'une autre marque, ex. Google) n'est pas lue. Les personnages gardent leurs propres couleurs et formes (`character.css`, `components/character/`).
 
 **Fonds** — `--bg` (la page), `--surface` (cartes, panneaux, fenêtres), `--surface-2` (lignes surélevées, puces, survol doux), `--surface-3` (onglets, tuiles de logo), `--hover`, `--active` (calques transparents de survol et d'appui), `--scrim` (voile derrière une fenêtre), `--canvas` (scène derrière la connexion, le studio, les installateurs), `--halo` (lumière d'ambiance de la palette, en haut à gauche et derrière les personnages).
 
@@ -27,9 +69,9 @@ N'écris jamais une couleur en dur dans un composant : prends un jeton. Un nouve
 
 **Texte** — `--text` (principal), `--text-2` (secondaire : sous-titres, `.muted`), `--text-3` (indices, heures, textes d'attente). `--on-strong` : texte posé sur une couleur d'état pleine (bouton rouge, pastilles de compte).
 
-**Action et signature** — `--ink` / `--ink-fg` : le bouton principal (encre), le toast, la pilule active de la navigation. `--accent` / `--accent-fg` (#1d5bff / #3d7bff) : le bleu d'action (bouton d'accent, envoyer, interrupteur allumé, icône active) ; `--accent-hover` au survol, `--accent-soft` son fond doux. `--brand` / `--brand-soft` : le bleu pour du texte et des icônes (surtitres, liens, marqueurs). `--signature` / `--signature-fg` (menthe) : non lu, nouveau, épinglé, flèche active. `--sun` / `--sun-fg` / `--sun-soft` (jaune soleil) : **toujours un fond** avec du texte encre (badge « Nouveau », pépite), jamais du texte sur fond clair. `--pepite` : l'étincelle de la pépite.
+**Action et signature** — `--ink` / `--ink-fg` : le bouton principal (encre), le toast, la pilule active de la navigation. `--accent` / `--accent-fg` (#34569f / #8ab9ea) : le bleu d'action (bouton d'accent, envoyer, interrupteur allumé, icône active) ; `--accent-hover` au survol, `--accent-soft` son fond doux. `--brand` / `--brand-soft` : le bleu pour du texte et des icônes (surtitres, liens, marqueurs). `--highlight` / `--highlight-soft` (violet) : ce qu'on met en avant. `--signature` / `--signature-fg` (émeraude, menthe en sombre) : non lu, nouveau, épinglé, flèche active. `--sun` / `--sun-fg` / `--sun-soft` (jaune soleil) : **toujours un fond** avec du texte encre (badge « Nouveau », pépite), jamais du texte sur fond clair. `--pepite` : l'étincelle de la pépite.
 
-**États** — chaque état a une couleur et son fond doux : `--danger` / `--danger-soft` (cramoisi, erreurs seulement), `--warn` / `--warn-soft` (jaune : #6b6100 en clair, pas d'ambre), `--ok` / `--ok-soft`, `--info` / `--info-soft`. Le texte d'état se pose sur son fond doux ou sur `--surface`. `--focus` : l'anneau de focus.
+**États** — chaque état a une couleur et son fond doux : `--danger` / `--danger-soft` (rouge cerise, erreurs seulement), `--warn` / `--warn-soft` (jaune soleil : ocre #7a5600 en clair pour le texte), `--ok` / `--ok-soft`, `--info` / `--info-soft`. Le texte d'état se pose sur son fond doux ou sur `--surface`. `--focus` : l'anneau de focus.
 
 **Profondeur** — `--e-1` (surface : contour 1 px + liseré clair en haut), `--e-2` (ce qui flotte : zone de saisie, menus), `--e-3` (fenêtres, ⌘K). En sombre, la profondeur vient de la clarté des surfaces et d'un liseré blanc 5 %. `--glass` (+ `backdrop-filter: blur(14px)`) **seulement** sur ce qui flotte : en-tête du téléphone, en-tête défilé, ⌘K, puces d'état de l'accueil ; jamais sur un panneau fixe. Les anciennes ombres `--shadow-sm/md/lg` restent.
 
@@ -43,9 +85,9 @@ N'écris jamais une couleur en dur dans un composant : prends un jeton. Un nouve
 
 **Mouvement** — `--dur-fast` 120 ms (survol, couleur), `--dur-base` 160 ms (menus, onglets), `--dur-slow` 220 ms (tiroir, panneau, feuille), `--ease-out` (le « ressort doux » `cubic-bezier(0.16, 1, 0.3, 1)`). Sous `prefers-reduced-motion: reduce`, les trois durées passent à 0.
 
-**Détails signature** (`web/src/styles/signature.css`, chargé en dernier) — la ligne active de la navigation est une pilule d'encre, son icône en bleu ; les compteurs non lus sont menthe, « attend ta réponse » en jaune doux ; mes messages dans une bulle d'encre, les réponses des bots **sans bulle** (14,5/24, un filet à gauche) ; la zone de saisie flotte (`--e-2`) cernée d'encre, un anneau bleu quand on écrit ; la pépite est une carte jaune doux avec la lueur du soleil ; les onglets sont soulignés de bleu ; le verre (`--glass` + flou 14 px) seulement sur ce qui flotte (⌘K, recherche). Aucun texte lu sous 12,5 px (11,5 px pour les chiffres des pastilles).
+**Détails signature** (`web/src/styles/signature.css`, chargé en dernier) — la ligne active de la navigation est une pilule d'encre bleu nuit, son icône bleu ciel (`--ink-accent`) ; les compteurs non lus sont émeraude / menthe, « attend ta réponse » en jaune doux ; mes messages dans une bulle d'encre (bleu nuit), les réponses des bots **sans bulle** (14,5/24, un filet à gauche) ; la zone de saisie flotte (`--e-2`) cernée d'encre, un anneau bleu quand on écrit ; la pépite est une carte jaune doux avec la lueur du soleil ; les onglets sont soulignés de bleu ; le verre (`--glass` + flou 14 px) seulement sur ce qui flotte (⌘K, recherche). Aucun texte lu sous 12,5 px (11,5 px pour les chiffres des pastilles).
 
-**Logo** — dégradé **bleu → menthe** (#1d5bff → #3ee6a0, 145°), « S » blanc. Les sources sont `web/public/icon.svg` et `icon-maskable.svg` ; les PNG se refont avec `node web/scripts/make-icons.mjs`, ceux de l'appli ordinateur avec `node companion/scripts/make-icons.js`.
+**Logo** — dégradé **bleu → menthe** (#1d5bff → #3ee6a0, 145°), « S » blanc. Il n'a pas encore suivi la DA des compagnons (question ouverte au propriétaire : le passer en bleu nuit → turquoise, comme sur le téléphone). Les sources sont `web/public/icon.svg` et `icon-maskable.svg` ; les PNG se refont avec `node web/scripts/make-icons.mjs`, ceux de l'appli ordinateur avec `node companion/scripts/make-icons.js`.
 
 ## Composants
 

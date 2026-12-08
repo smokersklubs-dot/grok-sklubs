@@ -4,26 +4,28 @@ import { usePrefs } from "../state/prefs";
 import { withBotTheme } from "../../shared/botTheme";
 import { useBotTheme } from "./botTheme";
 
-/** Sklubot's design tokens (web/src/styles/tokens.css), light and dark. */
+/** Sklubot's design tokens (web/src/styles/tokens.css, « La DA des compagnons »: every colour comes from the bots),
+ * light and dark. Blanc perle surfaces and charbon text in light; charbon surfaces and blanc perle text in dark; bleu
+ * nuit (light) / blanc perle (dark) for ink and my messages; the bots' colours for states and accents. */
 const light = {
-  bg: "#f5f6f7", surface: "#ffffff", surface2: "#eff1f3", surface3: "#e3e6ea",
-  border: "#e0e3e7", borderStrong: "#c3c8cf",
-  text: "#0a0b0d", text2: "#474c55", text3: "#5b6069",
-  ink: "#0a0b0d", inkFg: "#ffffff",
-  danger: "#c3244a", dangerSoft: "#fce8ed", warn: "#6b6100", warnSoft: "#fbf6cc",
-  ok: "#127a4c", okSoft: "#dff5ea", info: "#1a50e0", infoSoft: "#e4ecff",
-  focus: "#1d5bff", scrim: "rgba(5,6,8,0.45)", brand: "#1d5bff",
-  userBubble: "#0a0b0d", userBubbleFg: "#ffffff",
+  bg: "#f7f4f0", surface: "#fffdfb", surface2: "#f3efea", surface3: "#e9e4de",
+  border: "#e7e1da", borderStrong: "#cec6be",
+  text: "#1e1c22", text2: "#4c4852", text3: "#605b66",
+  ink: "#1b2f5c", inkFg: "#fffdfb",
+  danger: "#b4233a", dangerSoft: "#fbe7ea", warn: "#7a5600", warnSoft: "#fcf1d4",
+  ok: "#0d7a45", okSoft: "#e2f4e9", info: "#0b6a66", infoSoft: "#dcf2ef",
+  focus: "#34569f", scrim: "rgba(27,24,33,0.45)", brand: "#34569f", brandFg: "#ffffff",
+  userBubble: "#1b2f5c", userBubbleFg: "#fffdfb",
 };
 const dark: typeof light = {
-  bg: "#050607", surface: "#0e1012", surface2: "#16181b", surface3: "#202327",
-  border: "#22252a", borderStrong: "#373b42",
-  text: "#f4f5f7", text2: "#aab0b9", text3: "#8e949d",
-  ink: "#f4f5f7", inkFg: "#0a0b0d",
-  danger: "#d63a5e", dangerSoft: "#3a1624", warn: "#ffe94d", warnSoft: "#2e2a08",
-  ok: "#4fd18b", okSoft: "#0f2e1f", info: "#7aa6ff", infoSoft: "#0f1e44",
-  focus: "#7aa6ff", scrim: "rgba(0,0,0,0.62)", brand: "#1d5bff",
-  userBubble: "#f4f5f7", userBubbleFg: "#0a0b0d",
+  bg: "#121115", surface: "#1a191d", surface2: "#232127", surface3: "#2d2b32",
+  border: "#2e2c33", borderStrong: "#46434c",
+  text: "#f5f1ec", text2: "#bab4bf", text3: "#9e98a4",
+  ink: "#f2eeea", inkFg: "#1b2f5c",
+  danger: "#c8324a", dangerSoft: "#3a1a22", warn: "#f6cd58", warnSoft: "#2e2614",
+  ok: "#85d6a5", okSoft: "#142a1e", info: "#5fcfc7", infoSoft: "#102b2a",
+  focus: "#9cc4f0", scrim: "rgba(0,0,0,0.62)", brand: "#8ab9ea", brandFg: "#0f1b38",
+  userBubble: "#f2eeea", userBubbleFg: "#1b2f5c",
 };
 export type Colors = typeof light;
 export const radius = { sm: 6, md: 10, lg: 14, xl: 20 };

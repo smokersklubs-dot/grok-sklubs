@@ -17,7 +17,7 @@ export const COLORS: Record<AvatarColor, { bg: string; fg: string }> = {
   slate: { bg: "#607086", fg: "#ffffff" },
 };
 
-/** The order the colour pickers show (palette H first: blue, then the cool colours; the warm ones last, « ember » at
+/** The order the colour pickers show (blue first, then the cool colours; the warm ones last, « ember » at
  * the end). Every colour stays choosable and saved bots keep theirs; only the order and the new-bot default change. */
 export const PICKER_COLORS: readonly AvatarColor[] = ["sky", "teal", "moss", "indigo", "slate", "ink", "plum", "rose", "amber", "clay", "ember"];
 /** The colour a new bot starts with (« Créer un bot »): the palette's blue. */
@@ -37,7 +37,7 @@ function textOn(hex: string): string {
 
 /**
  * CSS custom properties that carry a bot's colour (its free colour when it has one) into a subtree, as `--bot` /
- * `--bot-fg`. Palette H (docs/DESIGN.md): a bot's colour is drawn on its character only and never paints the chrome,
+ * `--bot-fg`. A classic bot's colour is drawn on its character only and never paints the chrome (docs/DESIGN.md),
  * so `--accent` (buttons, bubbles, rules, halos) stays the palette's blue; `--bot` is there for the character's own art.
  */
 export function accentStyle(color: string, custom?: string | null): CSSProperties {
@@ -46,12 +46,13 @@ export function accentStyle(color: string, custom?: string | null): CSSPropertie
   return { "--bot": c.bg, "--bot-fg": c.fg } as CSSProperties;
 }
 
-/** « Compagnons »: a swatch tint per companion colour, taken from the art (the fur's mid tone). */
+/** « Compagnons »: a swatch tint per companion colour, taken from the art (the fur's mid tone): the `--bot-*` tokens of
+ * tokens.css (« La DA des compagnons », docs/DESIGN.md). */
 export const COMPANION_TINT: Record<CompanionColor, string> = {
-  violet: "#a173ec", menthe: "#79d89c", "bleu-ciel": "#8cc2f3", rose: "#f497b6",
-  jaune: "#f4d354", peche: "#f6a26b", corail: "#f2786a", lilas: "#c6a6ef",
-  cerise: "#c42a40", orange: "#f47a24", soleil: "#f6c935", emeraude: "#1a9257",
-  turquoise: "#30c2bd", nuit: "#24386a", perle: "#e4ddda", charbon: "#3a3a3f",
+  violet: "#b46ddb", menthe: "#85d6a5", "bleu-ciel": "#8ab9ea", rose: "#f1829f",
+  jaune: "#f6cd58", peche: "#f59d83", corail: "#f06f72", lilas: "#cb9be4",
+  cerise: "#bc263b", orange: "#f17322", soleil: "#f7c12c", emeraude: "#0f8b4f",
+  turquoise: "#1cafa8", nuit: "#1b2f5c", perle: "#f2eeea", charbon: "#313133",
 };
 
 const rgbOf = (hex: string): [number, number, number] => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
@@ -73,14 +74,15 @@ function readable(tint: string, toward: string, grounds: string[]): string {
   return toward;
 }
 /** The text on a solid accent: the theme's dark or white, whichever reads better. */
-const fgOn = (bg: string) => (contrastRatio(bg, "#ffffff") >= contrastRatio(bg, "#0a0b0d") ? "#ffffff" : "#0a0b0d");
+const fgOn = (bg: string) => (contrastRatio(bg, "#ffffff") >= contrastRatio(bg, "#1e1c22") ? "#ffffff" : "#1e1c22");
 
-/** The light and dark themes' grounds (tokens.css --surface, --bg, --surface-2) the accent must read on. */
-const LIGHT_GROUNDS = ["#ffffff", "#f5f6f7", "#eff1f3"];
-const DARK_GROUNDS = ["#050607", "#0e1012", "#16181b"];
+/** The light and dark themes' grounds (tokens.css --surface, --bg, --surface-2) the accent must read on (a test keeps
+ * them equal to tokens.css). */
+export const LIGHT_GROUNDS = ["#fffdfb", "#f7f4f0", "#f3efea"];
+export const DARK_GROUNDS = ["#1a191d", "#121115", "#232127"];
 
 /**
- * « Compagnons » (owner decision: the Palette H colour restriction is lifted): a companion bot's chat takes its accent
+ * « Compagnons » (« La DA des compagnons », docs/DESIGN.md): a companion bot's chat takes its accent
  * (send button, links, the owner's highlights) from its companion's colour, made readable (AA, 4.5:1) on each theme's
  * grounds: darker on the light theme, lighter on the dark one. The class `bot-accent` (styles/chat.css) picks the theme's pair.
  * Null for a bot with a free colour or a classic character: those keep the palette's blue.
@@ -92,13 +94,13 @@ export function companionAccent(bot: { kind?: string; character?: { type?: strin
   const color = splitCompanion(c.companion)?.color;
   if (!color) return null;
   const tint = COMPANION_TINT[color];
-  const l = readable(tint, "#000000", LIGHT_GROUNDS);
-  const d = readable(tint, "#f4f5f7", DARK_GROUNDS);
+  const l = readable(tint, "#1e1c22", LIGHT_GROUNDS);
+  const d = readable(tint, "#f5f1ec", DARK_GROUNDS);
   return {
     className: "bot-accent",
     style: {
-      "--bot-accent-l": l, "--bot-accent-fg-l": fgOn(l), "--bot-accent-hover-l": mix(l, "#000000", 0.15), "--bot-accent-soft-l": mix(tint, "#ffffff", 0.82),
-      "--bot-accent-d": d, "--bot-accent-fg-d": fgOn(d), "--bot-accent-hover-d": mix(d, "#ffffff", 0.2), "--bot-accent-soft-d": mix(tint, "#050607", 0.82),
+      "--bot-accent-l": l, "--bot-accent-fg-l": fgOn(l), "--bot-accent-hover-l": mix(l, "#1e1c22", 0.18), "--bot-accent-soft-l": mix(tint, "#fffdfb", 0.84),
+      "--bot-accent-d": d, "--bot-accent-fg-d": fgOn(d), "--bot-accent-hover-d": mix(d, "#ffffff", 0.2), "--bot-accent-soft-d": mix(tint, "#121115", 0.84),
     } as CSSProperties,
   };
 }

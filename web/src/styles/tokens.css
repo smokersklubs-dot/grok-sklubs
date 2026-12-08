@@ -1,8 +1,13 @@
-/* Design tokens — palette H « Noir Électrique » (docs/DESIGN.md). Light is the default; dark is applied with
-   data-theme="dark" on <html>. Black and white, electric blue for action (--accent), mint for what is alive or new
-   (--signature), sun yellow for the « pépite » and highlights (--sun, always a BACKGROUND with --sun-fg text).
-   No orange and no violet anywhere in the interface (`npm run check:palette -w web`). A bot's own colour is drawn on
-   its character only, never on the chrome (bubbles, rules, halos follow the palette).
+/* Design tokens — « La DA des compagnons » (docs/DESIGN.md). Every colour of the interface comes from the bots: the
+   plush companions' fur colours are the `--bot-*` tokens below (sampled from web/public/companions and the new « vives »
+   and « contrastes » sheets), and every role (surfaces, action, states, charts) is built from them.
+   Light is the default; dark is applied with data-theme="dark" on <html>.
+   - Neutrals: blanc perle (warm off-white surfaces of the light theme) and charbon (the dark theme's surfaces, the text).
+   - Ink and action: bleu nuit (primary button, active navigation, my messages); a lifted bleu nuit for --accent; in dark,
+     blanc perle and bleu ciel take those roles.
+   - States: émeraude/menthe = ok, jaune soleil = warning and highlight, rouge cerise = danger, turquoise = info, violet
+     = what stands out (--highlight). Charts: the companions' colours, in order (--viz-1 … --viz-8).
+   `npm run check:palette -w web` fails on any colour of a stylesheet that is not one of these families (or a neutral).
    Every text/background pair is measured by `npm run check:contrast -w web` (web/scripts/check-contrast.mjs): change a
    colour in both themes, then run it. */
 :root {
@@ -12,60 +17,89 @@
   /* Display face of the public pages and page titles (self-hosted: the CSP allows no font from elsewhere). */
   --display: "Bricolage Grotesque", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 
-  --bg: #f5f6f7;
-  --surface: #ffffff;
-  --surface-2: #eff1f3;
-  --surface-3: #e3e6ea;
-  --hover: rgba(10, 12, 16, 0.05);
-  --active: rgba(10, 12, 16, 0.09);
-  --border: #e0e3e7;
-  --border-strong: #c3c8cf;
-  --text: #0a0b0d;
-  --text-2: #474c55;
-  --text-3: #5b6069;
-  --ink: #0a0b0d;
-  --ink-fg: #ffffff;
-  /* Electric blue: the one action colour (accent button, toggle on, send, links that act). */
-  --accent: #1d5bff;
+  /* The companions' colours (the fur's mid tone), the same in both themes. The palette's single source. */
+  --bot-violet: #b46ddb;
+  --bot-lilas: #cb9be4;
+  --bot-rose: #f1829f;
+  --bot-corail: #f06f72;
+  --bot-peche: #f59d83;
+  --bot-orange: #f17322;
+  --bot-jaune: #f6cd58;
+  --bot-jaune-soleil: #f7c12c;
+  --bot-menthe: #85d6a5;
+  --bot-emeraude: #0f8b4f;
+  --bot-turquoise: #1cafa8;
+  --bot-bleu-ciel: #8ab9ea;
+  --bot-bleu-nuit: #1b2f5c;
+  --bot-rouge-cerise: #bc263b;
+  --bot-blanc-perle: #f2eeea;
+  --bot-charbon: #313133;
+
+  --bg: #f7f4f0;
+  --surface: #fffdfb;
+  --surface-2: #f3efea;
+  --surface-3: #e9e4de;
+  --hover: rgba(49, 42, 56, 0.05);
+  --active: rgba(49, 42, 56, 0.09);
+  --border: #e7e1da;
+  --border-strong: #cec6be;
+  --text: #1e1c22;
+  --text-2: #4c4852;
+  --text-3: #605b66;
+  /* Bleu nuit: the primary button, the toast, the active navigation pill, my messages. */
+  --ink: #1b2f5c;
+  --ink-fg: #fffdfb;
+  /* An icon on the ink pill (active navigation): bleu ciel on bleu nuit. */
+  --ink-accent: #8ab9ea;
+  /* The action colour (accent button, toggle on, send, links that act): bleu nuit lifted. */
+  --accent: #34569f;
   --accent-fg: #ffffff;
-  --accent-hover: #1446d6;
-  --accent-soft: #e4ecff;
+  --accent-hover: #2a4785;
+  --accent-soft: #e8edf7;
   /* Blue for text and icons (active icon, kickers, highlights); --brand-soft its soft fill. */
-  --brand: #1a50e0;
-  --brand-soft: #e4ecff;
-  /* Mint: alive, new, unread (badges, « nouveau » dots, pinned rule, the active arrow). */
-  --signature: #0f9d6b;
-  --signature-fg: #04140d;
-  /* Sun yellow: the « pépite », « Nouveau » badges, highlights. Always a background, with --sun-fg on it. */
-  --sun: #ffe31f;
-  --sun-fg: #0a0b0d;
-  --sun-soft: #fff7c2;
-  --pepite: #c9b400;
-  --danger: #c3244a;
-  --danger-soft: #fce8ed;
-  --warn: #6b6100;
-  --warn-soft: #fbf6cc;
-  --ok: #127a4c;
-  --ok-soft: #dff5ea;
-  --info: #1a50e0;
-  --info-soft: #e4ecff;
+  --brand: #2f4f94;
+  --brand-soft: #e8edf7;
+  /* Émeraude: alive, new, unread (badges, « nouveau » dots, pinned rule, the active arrow). */
+  --signature: #0d7f48;
+  --signature-fg: #ffffff;
+  /* Jaune soleil: the « pépite », « Nouveau » badges, highlights. Always a background, with --sun-fg on it. */
+  --sun: #f7c12c;
+  --sun-fg: #1e1c22;
+  --sun-soft: #fdf2d2;
+  --pepite: #c9930a;
+  /* Violet: what stands out (a highlight, a featured item); never a state. */
+  --highlight: #8a48b4;
+  --highlight-soft: #f4eaf9;
+  --danger: #b4233a;
+  --danger-soft: #fbe7ea;
+  --warn: #7a5600;
+  --warn-soft: #fcf1d4;
+  --ok: #0d7a45;
+  --ok-soft: #e2f4e9;
+  --info: #0b6a66;
+  --info-soft: #dcf2ef;
   /* Text and icons on a solid status colour (red button, count badges). */
   --on-strong: #ffffff;
-  --focus: #1d5bff;
-  --scrim: rgba(5, 6, 8, 0.45);
+  --focus: #34569f;
+  --scrim: rgba(27, 24, 33, 0.45);
   /* Floating things only (phone header, scrolled page header, ⌘K, status chips): with backdrop-filter blur(14px). */
-  --glass: rgba(255, 255, 255, 0.74);
-  /* The palette's ambient light (top-left of the page, behind characters): never a bot's colour. */
-  --halo: rgba(29, 91, 255, 0.13);
+  --glass: rgba(255, 253, 251, 0.76);
+  /* The ambient light (top-left of the page, behind characters): the companions' lilac and sky blue. */
+  --halo: rgba(203, 155, 228, 0.2);
+  --halo-2: rgba(138, 185, 234, 0.2);
   /* Stage behind sign-in, studio, installers. */
-  --canvas: #e9ebee;
-  --shadow-sm: 0 1px 2px rgba(10, 12, 16, 0.06);
-  --shadow-md: 0 6px 24px rgba(10, 12, 16, 0.1), 0 1px 3px rgba(10, 12, 16, 0.06);
-  --shadow-lg: 0 24px 64px rgba(10, 12, 16, 0.2), 0 2px 8px rgba(10, 12, 16, 0.08);
+  --canvas: #eee9e3;
+  /* Charts and categorical data: the companions, in order. */
+  --viz-1: #34569f; --viz-2: #1cafa8; --viz-3: #b46ddb; --viz-4: #f17322;
+  --viz-5: #0f8b4f; --viz-6: #f1829f; --viz-7: #f7c12c; --viz-8: #8ab9ea;
+  /* Warm, soft shadows (charbon with a touch of violet), never pure black. */
+  --shadow-sm: 0 1px 2px rgba(43, 33, 48, 0.06);
+  --shadow-md: 0 6px 24px rgba(43, 33, 48, 0.09), 0 1px 3px rgba(43, 33, 48, 0.06);
+  --shadow-lg: 0 24px 64px rgba(43, 33, 48, 0.18), 0 2px 8px rgba(43, 33, 48, 0.07);
   /* Depth: surface, floating, window. A thin light rim on top gives the surfaces their matter. */
-  --e-1: 0 1px 2px rgba(10, 12, 16, 0.05), 0 0 0 1px rgba(10, 12, 16, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.7);
-  --e-2: 0 10px 30px -12px rgba(10, 12, 16, 0.18), 0 2px 6px rgba(10, 12, 16, 0.05), 0 0 0 1px rgba(10, 12, 16, 0.05);
-  --e-3: 0 24px 64px rgba(10, 12, 16, 0.2), 0 2px 8px rgba(10, 12, 16, 0.08);
+  --e-1: 0 1px 2px rgba(43, 33, 48, 0.05), 0 0 0 1px rgba(43, 33, 48, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --e-2: 0 10px 30px -12px rgba(43, 33, 48, 0.16), 0 2px 6px rgba(43, 33, 48, 0.05), 0 0 0 1px rgba(43, 33, 48, 0.05);
+  --e-3: 0 24px 64px rgba(43, 33, 48, 0.18), 0 2px 8px rgba(43, 33, 48, 0.07);
 
   --r-sm: 6px;
   --r-md: 10px;
@@ -100,52 +134,59 @@
 }
 
 :root[data-theme="dark"] {
-  --bg: #050607;
-  --surface: #0e1012;
-  --surface-2: #16181b;
-  --surface-3: #202327;
-  --hover: rgba(255, 255, 255, 0.06);
-  --active: rgba(255, 255, 255, 0.1);
-  --border: #22252a;
-  --border-strong: #373b42;
-  --text: #f4f5f7;
-  --text-2: #aab0b9;
-  --text-3: #8e949d;
-  --ink: #f4f5f7;
-  --ink-fg: #0a0b0d;
-  --accent: #3d7bff;
-  --accent-fg: #020818;
-  --accent-hover: #6597ff;
-  --accent-soft: #0f1e44;
-  --brand: #7aa6ff;
-  --brand-soft: #0f1e44;
-  --signature: #3ee6a0;
-  --signature-fg: #04140d;
-  --sun: #ffe94d;
-  --sun-fg: #0a0b0d;
-  --sun-soft: #2e2a08;
-  --pepite: #ffe94d;
-  --danger: #ff6b8a;
-  --danger-soft: #3a1624;
-  --warn: #ffe94d;
-  --warn-soft: #2e2a08;
-  --ok: #4fd18b;
-  --ok-soft: #0f2e1f;
-  --info: #7aa6ff;
-  --info-soft: #0f1e44;
-  --on-strong: #050607;
-  --focus: #7aa6ff;
+  /* Charbon surfaces, blanc perle text, bleu ciel action. */
+  --bg: #121115;
+  --surface: #1a191d;
+  --surface-2: #232127;
+  --surface-3: #2d2b32;
+  --hover: rgba(255, 250, 245, 0.06);
+  --active: rgba(255, 250, 245, 0.1);
+  --border: #2e2c33;
+  --border-strong: #46434c;
+  --text: #f5f1ec;
+  --text-2: #bab4bf;
+  --text-3: #9e98a4;
+  --ink: #f2eeea;
+  --ink-fg: #1b2f5c;
+  --ink-accent: #34569f;
+  --accent: #8ab9ea;
+  --accent-fg: #0f1b38;
+  --accent-hover: #a9ccf1;
+  --accent-soft: #1c2742;
+  --brand: #9cc4f0;
+  --brand-soft: #1c2742;
+  --signature: #85d6a5;
+  --signature-fg: #0b2216;
+  --sun: #f6cd58;
+  --sun-fg: #1e1c22;
+  --sun-soft: #2e2614;
+  --pepite: #f6cd58;
+  --highlight: #cb9be4;
+  --highlight-soft: #2a1d33;
+  --danger: #f48b9b;
+  --danger-soft: #3a1a22;
+  --warn: #f6cd58;
+  --warn-soft: #2e2614;
+  --ok: #85d6a5;
+  --ok-soft: #142a1e;
+  --info: #5fcfc7;
+  --info-soft: #102b2a;
+  --on-strong: #121115;
+  --focus: #9cc4f0;
   --scrim: rgba(0, 0, 0, 0.62);
-  --glass: rgba(14, 16, 18, 0.74);
-  --halo: rgba(61, 123, 255, 0.18);
-  --canvas: #020304;
+  --glass: rgba(26, 25, 29, 0.76);
+  --halo: rgba(203, 155, 228, 0.12);
+  --halo-2: rgba(138, 185, 234, 0.1);
+  --canvas: #0c0b0e;
+  --viz-1: #8ab9ea; --viz-2: #3cc7bf; --viz-3: #cb9be4; --viz-4: #f59d83;
+  --viz-5: #85d6a5; --viz-6: #f1829f; --viz-7: #f6cd58; --viz-8: #6c8fd6;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-md: 0 6px 24px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.3);
   --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.4);
-  /* In dark, depth comes from lighter surfaces and a thin light rim. */
-  --e-1: 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  --e-2: 0 12px 32px -10px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  --e-3: 0 24px 64px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  /* In dark, depth comes from lighter surfaces and a thin warm light rim. */
+  --e-1: 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 250, 245, 0.05), inset 0 1px 0 rgba(255, 250, 245, 0.04);
+  --e-2: 0 12px 32px -10px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 250, 245, 0.06), inset 0 1px 0 rgba(255, 250, 245, 0.05);
+  --e-3: 0 24px 64px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 250, 245, 0.06);
   color-scheme: dark;
 }
 

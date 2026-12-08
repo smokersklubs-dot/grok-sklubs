@@ -97,7 +97,11 @@ export const PAIRS = [
   ["--warn", "--sun-soft", "text", "« Pépite trouvée » kicker on the pépite card"],
   ["--signature", "--bg", "ui", "mint dot on the page"],
   ["--signature-fg", "--signature", "text", "unread badge (mint)"],
-  ["--accent", "--ink", "ui", "active navigation: the blue icon on the ink pill"],
+  // « La DA des compagnons »: the violet highlight (featured items) on its soft fill and on cards.
+  ["--highlight", "--highlight-soft", "text", "violet highlight chip on its soft fill"],
+  ["--highlight", "--surface", "text", "violet highlight text in cards"],
+  ["--text", "--highlight-soft", "text", "text on the soft violet fill"],
+  ["--ink-accent", "--ink", "ui", "active navigation: the bleu ciel icon on the bleu nuit pill (signature.css)"],
   ["--ink-fg", "--ink", "text", "active navigation: the label on the ink pill"],
 ];
 

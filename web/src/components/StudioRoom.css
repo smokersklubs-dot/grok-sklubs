@@ -62,7 +62,7 @@
 .studio-guides { position: absolute; inset: 0; pointer-events: none; }
 .studio-guides i { position: absolute; border: 1px dashed rgba(255, 255, 255, .5); border-radius: 2px; }
 .studio-guides .is-action { inset: 5%; }
-.studio-guides .is-title { inset: 10%; border-color: rgba(62, 230, 160, .65); }
+.studio-guides .is-title { inset: 10%; border-color: rgba(133, 214, 165, .65); }
 .studio-guides .is-cross { left: 50%; top: 50%; width: 1.5rem; height: 1.5rem; margin: -.75rem 0 0 -.75rem; border: 0;
   background: linear-gradient(rgba(255, 255, 255, .7), rgba(255, 255, 255, .7)) center / 1px 100% no-repeat, linear-gradient(rgba(255, 255, 255, .7), rgba(255, 255, 255, .7)) center / 100% 1px no-repeat; }
 
@@ -96,7 +96,7 @@
 
 /* Timeline: tool groups, track headers, clip pictures, markers, selection box and the cutter. */
 .studio-tool-sep { width: 1px; height: 1.5rem; background: var(--studio-line); }
-.studio-tool[aria-checked="true"] { color: var(--studio-accent); background: rgba(62, 230, 160, .12); border-color: rgba(62, 230, 160, .35); }
+.studio-tool[aria-checked="true"] { color: var(--studio-accent); background: rgba(133, 214, 165, .12); border-color: rgba(133, 214, 165, .35); }
 .studio-zoom { align-items: center; }
 .studio-zoom-range { width: 7rem; accent-color: var(--studio-accent); }
 .studio-timeline-grid { grid-template-columns: auto minmax(0, 1fr); }
@@ -123,9 +123,9 @@
 .studio-strip + .studio-seg-mark, .studio-strip ~ .studio-seg-text { text-shadow: 0 1px 3px rgba(0, 0, 0, .9); }
 .studio-seg:has(.studio-strip) .studio-seg-body::after { content: ""; position: absolute; inset: 0; z-index: 0; background: linear-gradient(90deg, rgba(10, 12, 20, .7), rgba(10, 12, 20, .1) 60%); pointer-events: none; }
 .studio-seg-key { position: absolute; top: 50%; z-index: 3; width: .55rem; height: .55rem; margin: -.275rem 0 0 -.275rem; transform: rotate(45deg); border-radius: 1px; background: #fff; box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .55); pointer-events: none; }
-.studio-marker { position: absolute; bottom: 0; width: .7rem; height: .8rem; margin-left: -.35rem; background: #6fd3ff; clip-path: polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%); pointer-events: none; }
-.studio-box { position: absolute; z-index: 6; border: 1px solid var(--studio-accent); background: rgba(62, 230, 160, .1); border-radius: 2px; pointer-events: none; }
-.studio-razor-guide { position: absolute; top: 0; bottom: 0; width: 1px; z-index: 5; background: #ff6b8a; box-shadow: 0 0 6px rgba(255, 107, 138, .7); pointer-events: none; }
+.studio-marker { position: absolute; bottom: 0; width: .7rem; height: .8rem; margin-left: -.35rem; background: #8ab9ea; clip-path: polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%); pointer-events: none; }
+.studio-box { position: absolute; z-index: 6; border: 1px solid var(--studio-accent); background: rgba(133, 214, 165, .1); border-radius: 2px; pointer-events: none; }
+.studio-razor-guide { position: absolute; top: 0; bottom: 0; width: 1px; z-index: 5; background: #f48b9b; box-shadow: 0 0 6px rgba(255, 107, 138, .7); pointer-events: none; }
 .studio-timeline.is-razor .studio-seg-body { cursor: crosshair; }
 .studio-lane-drop { display: flex; align-items: center; justify-content: center; color: #7d8792; font-size: .72rem; border-style: dashed; }
 .studio-timeline-content.is-drop { outline: 2px dashed var(--studio-accent); outline-offset: -2px; }
