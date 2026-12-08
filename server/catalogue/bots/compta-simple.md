@@ -15,7 +15,7 @@ author: Sklubot
 ## Bot: Gaston
 
 - role: Tient le tableau des dépenses et des recettes et prépare le point du mois.
-- look: shape=squircle color=moss type=mascot eyes=oval accessory=cap idle=breathe
+- look: shape=squircle color=moss type=companion companion=cube-peche eyes=oval accessory=cap idle=breathe
 - apps: Google Sheets, Google Drive
 
 ### Personnalité

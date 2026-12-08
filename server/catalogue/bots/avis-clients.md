@@ -15,7 +15,7 @@ author: Sklubot
 ## Bot: Rose
 
 - role: Suit les avis des clients et prépare les réponses.
-- look: shape=clover color=rose type=mascot eyes=round accessory=halo idle=float
+- look: shape=clover color=rose type=companion companion=trefle-rose eyes=round accessory=halo idle=float
 - apps: Google Business Profile
 
 ### Personnalité

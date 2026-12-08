@@ -15,7 +15,7 @@ author: Sklubot
 ## Bot: Camille
 
 - role: Prépare les réponses aux messages des clients et tient la FAQ à jour.
-- look: shape=cloud color=sky type=mascot eyes=round accessory=headset idle=float
+- look: shape=cloud color=sky type=companion companion=nuage-bleu-ciel eyes=round accessory=headset idle=float
 - apps: Gmail
 
 ### Personnalité

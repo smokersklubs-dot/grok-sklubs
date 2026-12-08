@@ -15,7 +15,7 @@ author: Sklubot
 ## Bot: Lucien
 
 - role: Surveille les concurrents, les prix et les nouveautés du marché.
-- look: shape=bean color=slate type=mascot eyes=visor accessory=antenna idle=breathe
+- look: shape=bean color=slate type=companion companion=champignon-lilas eyes=visor accessory=antenna idle=breathe
 
 ### Personnalité
 

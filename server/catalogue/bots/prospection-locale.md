@@ -15,7 +15,7 @@ author: Sklubot
 ## Bot: Inès
 
 - role: Repère des prospects, prépare les premiers messages et suit les relances.
-- look: shape=drop color=teal type=mascot eyes=wide accessory=none idle=bounce
+- look: shape=drop color=teal type=companion companion=flamme-rose eyes=wide accessory=none idle=bounce
 - apps: Gmail, Google Sheets
 
 ### Personnalité

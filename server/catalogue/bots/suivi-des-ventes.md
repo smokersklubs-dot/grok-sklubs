@@ -15,7 +15,7 @@ author: Sklubot
 ## Bot: Victor
 
 - role: Suit les ventes et tient la carte « Ventes du jour » du tableau de bord.
-- look: shape=diamond color=sky type=mascot eyes=visor accessory=none idle=breathe
+- look: shape=diamond color=sky type=companion companion=losange-violet eyes=visor accessory=none idle=breathe
 - apps: Shopify, Google Sheets
 
 ### Personnalité

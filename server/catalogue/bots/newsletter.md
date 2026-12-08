@@ -15,7 +15,7 @@ author: Sklubot
 ## Bot: Alice
 
 - role: Prépare la lettre d'information mensuelle.
-- look: shape=arch color=moss type=mascot eyes=oval accessory=bow idle=float
+- look: shape=arch color=moss type=companion companion=capsule-menthe eyes=oval accessory=bow idle=float
 
 ### Personnalité
 

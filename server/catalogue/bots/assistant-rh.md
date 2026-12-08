@@ -15,7 +15,7 @@ author: Sklubot
 ## Bot: Margaux
 
 - role: Aide au recrutement, à l'accueil des nouveaux et au suivi des congés.
-- look: shape=egg color=teal type=mascot eyes=round accessory=sprout idle=float
+- look: shape=egg color=teal type=companion companion=poire-menthe eyes=round accessory=sprout idle=float
 - apps: Google Calendar
 
 ### Personnalité

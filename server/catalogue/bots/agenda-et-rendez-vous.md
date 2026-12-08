@@ -15,7 +15,7 @@ author: Sklubot
 ## Bot: Léon
 
 - role: Organise l'agenda, propose des créneaux et prépare les rendez-vous.
-- look: shape=pebble color=slate type=mascot eyes=sleepy accessory=none idle=sway
+- look: shape=pebble color=slate type=companion companion=boule-bleu-ciel eyes=sleepy accessory=none idle=sway
 - apps: Google Calendar, Gmail
 
 ### Personnalité

@@ -15,7 +15,7 @@ author: Sklubot
 ## Bot: Paul
 
 - role: Suit les factures en retard et prépare les relances.
-- look: shape=shield color=ink type=mascot eyes=dot accessory=none idle=still
+- look: shape=shield color=ink type=companion companion=eclair-jaune eyes=dot accessory=none idle=still
 - apps: Gmail, Google Sheets
 
 ### Personnalité

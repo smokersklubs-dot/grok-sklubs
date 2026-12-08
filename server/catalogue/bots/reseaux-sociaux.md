@@ -15,7 +15,7 @@ author: Sklubot
 ## Bot: Zoé
 
 - role: Prépare les posts de la semaine et tient le calendrier de publication.
-- look: shape=star color=rose type=mascot eyes=googly accessory=bow idle=bounce
+- look: shape=star color=rose type=companion companion=coeur-corail eyes=googly accessory=bow idle=bounce
 
 ### Personnalité
 

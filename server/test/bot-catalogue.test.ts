@@ -21,6 +21,7 @@ const { catalogueItems } = await import("../src/botcatalogue.js");
 const { libraryEntries } = await import("../src/skillslibrary.js");
 const { routines } = await import("../src/routines.js");
 const { bots, skills } = await import("../src/store.js");
+const { isCompanionId } = await import("../src/companions.js");
 
 const jars: Record<string, string> = {};
 async function call(who: string, method: string, url: string, body?: unknown) {
@@ -46,6 +47,10 @@ test("the catalogue ships twelve bots and twelve starter skills, in French, free
     assert.equal(i.parsed.removed.length, 0, `${i.id}: nothing dropped`);
     assert.equal(i.parsed.masked.length, 0, `${i.id}: no secret-looking value`);
   }
+  // « Compagnons »: every catalogue bot wears its own companion of the collection, all different (docs/COMPAGNONS.md).
+  const worn = items.map((i) => i.parsed.bots[0].look.character);
+  for (const [k, c] of worn.entries()) { assert.equal(c.type, "companion", items[k].id); assert.ok(isCompanionId(c.companion), `${items[k].id} names a companion`); }
+  assert.equal(new Set(worn.map((c) => c.companion)).size, items.length, "each catalogue bot has its own companion");
   // Everything is included: no price, plan, subscription or paywall wording anywhere in the catalogue.
   const texts = [...readdirSync(dir).map((f) => readFileSync(new URL(f, dir), "utf8")), ...starters.flatMap((s) => [s.text.fr!.body, s.text.en!.body, JSON.stringify(s.title), JSON.stringify(s.summary)])];
   for (const t of texts) assert.doesNotMatch(t, /abonnement|subscription|premium|payant|tarif|pricing|€\s*\/\s*mois|per month|paywall/i);

@@ -15,7 +15,7 @@ author: Sklubot
 ## Bot: Hugo
 
 - role: Monte les devis à partir des demandes des clients et vérifie les calculs.
-- look: shape=hexagon color=ink type=mascot eyes=round accessory=none idle=still
+- look: shape=hexagon color=ink type=companion companion=lune-violet eyes=round accessory=none idle=still
 - apps: Google Drive
 
 ### Personnalité
