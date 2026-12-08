@@ -15,7 +15,7 @@ function FormSession({form,onComplete}:{form:FormBlock;onComplete?:(answers:Answ
  {result&&<section aria-live="polite"><h4>Local answer summary</h4><p>Answers have not been sent to an external service.</p><dl>{form.steps.flatMap(s=>s.fields).filter(f=>Object.hasOwn(result,f.id)).map(f=><div key={f.id}><dt>{f.label}</dt><dd>{Array.isArray(result[f.id])?(result[f.id] as string[]).join(", "):String(result[f.id])}</dd></div>)}</dl></section>}
  </section>;
 }
-function FieldView({field:f,inputId:id,value,error,change}:{field:Field;inputId:string;value:Answer|undefined;error?:string;change:(v:Answer|undefined)=>void}){
+export function FieldView({field:f,inputId:id,value,error,change}:{field:Field;inputId:string;value:Answer|undefined;error?:string;change:(v:Answer|undefined)=>void}){
  const props={id, "aria-invalid":!!error,"aria-describedby":error?id+"-error":undefined,"aria-required":f.required};
  const text=typeof value==="string"?value:"";
  const label=<>{f.label}{f.required?" *":""}</>;
