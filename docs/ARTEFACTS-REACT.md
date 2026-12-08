@@ -89,3 +89,24 @@ Les tests ciblés couvrent la compilation multifichier, les imports interdits, l
 - [esbuild : compilation pour navigateur et scripts HTML](https://esbuild.github.io/api/#platform)
 - [MDN : directive CSP sandbox](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/sandbox)
 
+
+## C11 — Atelier de projet enrichi (candidat)
+
+Dans l'éditeur React, **Project tools / Outils du projet** affiche les fichiers et octets utilisés, le résumé des changements par rapport à la version chargée, et permet d'ajouter un fichier vide, de retirer un fichier non utilisé comme entrée ou de changer le point d'entrée. Les imports ne sont pas réécrits automatiquement. Toute opération prépare un aperçu de la modification ; l'application à la source reste un brouillon jusqu'à **Enregistrer et compiler**.
+
+Quatre modèles locaux sont proposés : compteur, multiplication, liste de tâches et liste de contacts fictifs. Ils remplacent le brouillon uniquement après validation explicite. Le format portable JSON peut également être importé dans le brouillon existant. Ce n'est pas une création d'un nouvel artefact indépendant ni une galerie persistante. L'état interactif des modèles est limité à la session de l'aperçu.
+
+Deux outils conversationnels complètent les outils existants :
+- `artifact_react_patch_preview` : nom de l'artefact, version courante attendue, 1–20 opérations `add`, `replace`, `remove`, `entry`. Prévisualisation structurelle des fichiers ajoutés/modifiés/retirés ; aucune compilation, sauvegarde ou mutation.
+- `artifact_react_patch` : mêmes paramètres, modifie uniquement les fichiers désignés. Les opérations add/replace fournissent le contenu intégral du fichier. Le contrôle propriétaire, la version attendue, les limites et le compilateur existants restent applicables. Prévisualiser et relire d'abord ; la prévisualisation n'est pas un jeton d'autorisation serveur. Les imports relatifs non corrigés peuvent faire échouer la compilation, sans remplacer la version précédente.
+
+Le bootstrap React comporte une limite d'erreur de rendu locale : un échec capturé affiche un message générique dans l'aperçu, sans exposer la pile ou le texte de l'exception et sans nouveau canal vers le parent. Cela ne capture pas toutes les erreurs asynchrones, erreurs au chargement du module ou boucles infinies.
+
+Recette supplémentaire (non exécutée lors de cette intervention) :
+```bash
+node --import tsx --test server/test/react-artifact-patch.test.ts server/test/react-artifact-compiler.test.ts server/test/react-artifacts.test.ts
+npm run test -w web
+npm run typecheck
+npm run build
+```
+Exécuter aussi le test navigateur natif avec Chromium disponible. Vérifier les conflits de versions, l'absence de fuite de données, l'isolation, les quotas, la conservation de brouillon, les changements multifichiers et les modèles sur mobile. Les libellés du nouveau panneau restent à intégrer au système de traduction.
