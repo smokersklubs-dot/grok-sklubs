@@ -1,7 +1,9 @@
 # Copie PRIVÉE de test de Sklubot reliée à Qwen (pilote Contabo), gérée par Coolify en mode « Raw ».
 # Voir docs/intelligence/CONTABO-PRIVATE-CHAT.md. Aucune donnée de production : base neuve, aucune clé de fournisseur,
 # aucun planificateur, aucun ordinateur de bot, aucun accès Docker. Pas de domaine : écoute seulement sur le loopback
-# du VPS (127.0.0.1:13080), à ouvrir par un tunnel SSH.
+# du VPS (127.0.0.1:13080), à ouvrir par un tunnel SSH. Variables privées à poser dans Coolify (pas de « :? » :
+# Coolify 4.4.7 prend ce message pour une valeur) : SKLUBOT_QWEN_TEST_SESSION_SECRET, SKLUBOT_QWEN_TEST_SETUP_CODE,
+# QWEN_GATEWAY_TOKEN.
 services:
   sklubot-qwen-test:
     build:
@@ -14,8 +16,8 @@ services:
       PORT: "3000"
       # L'adresse tapée dans le navigateur au bout du tunnel SSH.
       PUBLIC_URL: "http://localhost:13080"
-      SESSION_SECRET: "${SKLUBOT_QWEN_TEST_SESSION_SECRET:?Set it in Coolify}"
-      SETUP_CODE: "${SKLUBOT_QWEN_TEST_SETUP_CODE:?Set it in Coolify}"
+      SESSION_SECRET: "${SKLUBOT_QWEN_TEST_SESSION_SECRET}"
+      SETUP_CODE: "${SKLUBOT_QWEN_TEST_SETUP_CODE}"
       OPEN_SIGNUP: "0"
       NO_SCHEDULER: "1"
       COMPUTER: "browser"
@@ -26,7 +28,7 @@ services:
       CONTABO_PILOT_OPERATOR_ID: "server-owner"
       CONTABO_PILOT_HOST: "qwen-gateway"
       CONTABO_PILOT_PORT: "8000"
-      CONTABO_PILOT_TOKEN: "${QWEN_GATEWAY_TOKEN:?Set the private gateway token in Coolify}"
+      CONTABO_PILOT_TOKEN: "${QWEN_GATEWAY_TOKEN}"
     volumes:
       - qwen_test_data:/data
     read_only: true
