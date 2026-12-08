@@ -1,12 +1,15 @@
 // « Constellation de l'équipe » (web/src/lib/constellation.ts, constellationDemo.ts): the layout is the same for the same
 // team (whatever the order the bots come in, and whatever they are doing), nobody overlaps, the master sits in the
-// centre; the filters match the sidebar's; the list alternative shows the same bots; links merge per pair; a live
-// message finds its link; keyboard moves; badges; the demo team is stable.
+// centre; the lines are a tree (one parent per bot, all tied to the master, none crossing) plus short side lines
+// between neighbours (every bot ≥ 2 lines, none crossing, none long); a packet's way along it;
+// the filters match the sidebar's; the list alternative shows the same bots; links merge per pair; a live message finds
+// its link; keyboard moves; badges; the model of each bot; the demo team is stable.
 //
 //   npm test -w web
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { badgeOf, edgesOf, filterCounts, freshOf, layoutConstellation, listRows, matchesFilter, neighbour, routeOf, MASTER_R, NODE_R } from "../src/lib/constellation.ts";
+import { badgeOf, crosses, edgesOf, filterCounts, freshOf, layoutConstellation, listRows, matchesFilter, neighbour, routeOf, spacingOf, tieLimit, treeCrossings, treePath, MASTER_R, NODE_R, TIE_CAP } from "../src/lib/constellation.ts";
+import { modelInfoOf } from "../src/lib/modelbrand.ts";
 import { demoTeam, lookKey } from "../src/lib/constellationDemo.ts";
 
 const team = demoTeam(150, "fr");
@@ -54,20 +57,109 @@ test("no heaps: every bot stands on its own, well apart from all the others, wit
   assert.ok(w > h && w > 1500, `web is ${w.toFixed(0)} × ${h.toFixed(0)}`);
 });
 
-test("the web ties every bot to the master, directly or through teammates, and is stable", () => {
+test("lines: a tree — exactly one parent per bot but the master, every bot reachable from the master, stable", () => {
   const a = layoutConstellation(input, order), b = layoutConstellation([...input].reverse(), order);
-  assert.deepEqual(a.mesh, b.mesh);
+  assert.deepEqual(a.tree, b.tree);
   const master = team.bots[0].id;
-  const next = new Map();
-  for (const [x, y] of a.mesh) {
-    assert.ok(a.nodes.has(x) && a.nodes.has(y) && x !== y);
-    next.set(x, [...(next.get(x) ?? []), y]); next.set(y, [...(next.get(y) ?? []), x]);
+  assert.equal(a.tree.length, 149, "one line per bot but the master: no decorative extra lines");
+  const parent = new Map();
+  for (const [p, c] of a.tree) {
+    assert.ok(a.nodes.has(p) && a.nodes.has(c) && p !== c);
+    assert.ok(!parent.has(c), `${c} has two parents`);
+    parent.set(c, p);
   }
-  const reached = new Set([master]), todo = [master];
-  while (todo.length) for (const n of next.get(todo.pop()) ?? []) if (!reached.has(n)) { reached.add(n); todo.push(n); }
-  assert.equal(reached.size, 150, "every bot is reachable from the master");
-  assert.ok((next.get(master) ?? []).length >= 4, "the master holds the first ring");
-  assert.ok(a.mesh.length > 150, "some bots hold on to two teammates: a network, not just spokes");
+  assert.ok(!parent.has(master), "the master hangs from nobody");
+  for (const bot of team.bots) {
+    if (bot.id === master) continue;
+    // Up the tree, always towards the centre, ends at the master.
+    let cur = bot.id, steps = 0;
+    while (cur !== master) {
+      const up = parent.get(cur);
+      assert.ok(up, `${bot.id} is not tied to the master`);
+      const d = (id) => Math.hypot(a.nodes.get(id).x, a.nodes.get(id).y);
+      assert.ok(d(up) < d(cur), `${cur} hangs from ${up}, farther from the centre`);
+      cur = up;
+      assert.ok(++steps < 150);
+    }
+  }
+  assert.ok(a.tree.filter(([p]) => p === master).length >= 4, "the master holds the first ring");
+});
+
+test("lines: no two lines of the structure cross, whatever the size of the team", () => {
+  for (const n of [8, 30, 60, 120, 150, 260]) {
+    const t2 = demoTeam(n, "en");
+    const l = layoutConstellation(t2.bots.map((b) => ({ id: b.id, group: b.group, primary: b.primary })), t2.groups.map((g) => g.id));
+    assert.equal(treeCrossings(l.tree, l.nodes), 0, `${n} bots`);
+    assert.equal(l.tree.length, n - 1);
+  }
+  assert.equal(crosses({ x: 0, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }, { x: 10, y: 0 }), true);
+  assert.equal(crosses({ x: 0, y: 0 }, { x: 10, y: 10 }, { x: 10, y: 10 }, { x: 20, y: 0 }), false, "a shared end is not a crossing");
+});
+
+test("the web: short side lines tie neighbours, every bot has at least two lines, nothing crosses, nothing long", () => {
+  for (const n of [8, 30, 60, 120, 150, 260]) {
+    const t2 = demoTeam(n, "en");
+    const l = layoutConstellation(t2.bots.map((b) => ({ id: b.id, group: b.group, primary: b.primary })), t2.groups.map((g) => g.id));
+    const all = [...l.tree, ...l.ties];
+    assert.equal(treeCrossings(all, l.nodes), 0, `${n} bots: no two lines of the whole web cross`);
+    const keys = all.map(([a, b]) => (a < b ? `${a}|${b}` : `${b}|${a}`));
+    assert.equal(new Set(keys).size, keys.length, "no line twice");
+    const pts = [...l.nodes].map(([id, p]) => ({ id, ...p }));
+    const limit = tieLimit(pts), spacing = spacingOf(pts);
+    for (const [a, b] of l.ties) {
+      const d = Math.hypot(l.nodes.get(a).x - l.nodes.get(b).x, l.nodes.get(a).y - l.nodes.get(b).y);
+      assert.ok(d <= limit({ id: a }, { id: b }) + 1e-6 && d <= TIE_CAP * spacing + 1e-6, `${n} bots: ${a}–${b} is ${(d / spacing).toFixed(2)} × the spacing`);
+    }
+    const degree = new Map();
+    for (const [a, b] of all) { degree.set(a, (degree.get(a) ?? 0) + 1); degree.set(b, (degree.get(b) ?? 0) + 1); }
+    const alone = t2.bots.filter((b) => (degree.get(b.id) ?? 0) < 2).map((b) => b.id);
+    // Up to 150 bots (the size the app is built for), everyone is tied to at least two; past it, a rare bot at the thin
+    // outer edge may keep one line rather than get a long or crossing one.
+    if (n <= 150) assert.deepEqual(alone, [], `${n} bots`);
+    else assert.ok(alone.length <= n * 0.01, `${n} bots: ${alone.length} with one line`);
+  }
+  const l = layoutConstellation(input, order), r = layoutConstellation([...input].reverse(), order);
+  assert.deepEqual(l.ties, r.ties, "stable");
+  assert.ok(l.ties.length > 40, "a web, not only spokes");
+});
+
+test("a packet's way along the tree: up to the bot both hang from, then down", () => {
+  const tree = [["m", "a"], ["m", "b"], ["a", "a1"], ["a1", "a2"], ["b", "b1"]];
+  assert.deepEqual(treePath(tree, "a2", "b1"), ["a2", "a1", "a", "m", "b", "b1"]);
+  assert.deepEqual(treePath(tree, "a", "a2"), ["a", "a1", "a2"]);
+  assert.deepEqual(treePath(tree, "a2", "a"), ["a2", "a1", "a"]);
+  assert.deepEqual(treePath(tree, "m", "b1"), ["m", "b", "b1"]);
+  assert.deepEqual(treePath(tree, "a", "zz"), []);
+  const l = layoutConstellation(input, order);
+  const way = treePath(l.tree, team.bots[40].id, team.bots[90].id);
+  assert.equal(way[0], team.bots[40].id);
+  assert.equal(way.at(-1), team.bots[90].id);
+  const ties = new Set(l.tree.map(([p, c]) => `${p}>${c}`));
+  for (let i = 1; i < way.length; i++) assert.ok(ties.has(`${way[i - 1]}>${way[i]}`) || ties.has(`${way[i]}>${way[i - 1]}`), "every step is a line of the tree");
+});
+
+test("the model of each bot: its family and provider's mark, read from the model's name first", () => {
+  const m = (ref, provider = ref.split(":")[0], local = false) => modelInfoOf({ ref, provider, local });
+  assert.deepEqual(m("claude-code:sonnet"), { brand: "claude", family: "Claude", local: false });
+  assert.deepEqual(m("codex:default"), { brand: "openai", family: "GPT", local: false });
+  assert.equal(m("up-x:anthropic/claude-sonnet", "OpenRouter").brand, "claude");
+  assert.equal(m("up-x:openai/gpt-mini", "OpenRouter").brand, "openai");
+  assert.equal(m("up-x:o9-mini", "OpenAI").brand, "openai");
+  assert.equal(m("up-x:gemini-pro", "Google AI Studio").family, "Gemini");
+  assert.equal(m("up-x:mistral-large-latest", "Mistral").brand, "mistral");
+  assert.equal(m("xai:grok").family, "Grok");
+  assert.equal(m("xai:latest").brand, "xai");
+  assert.equal(m("up-x:deepseek-chat", "DeepSeek").brand, "deepseek");
+  assert.equal(m("up-x:meta-llama/llama-instruct", "OpenRouter").brand, "llama");
+  assert.equal(m("up-x:qwen/qwen-large", "OpenRouter").brand, "qwen");
+  assert.deepEqual(m("up-x:llama", "Ollama (local)", true), { brand: "llama", family: "Llama", local: true });
+  assert.deepEqual(m("up-x:phi-mini", "LM Studio (local)", true), { brand: "lmstudio", family: "phi-mini", local: true });
+  assert.deepEqual(m("up-x:some-model", "My server"), { brand: "other", family: "Some-model", local: false });
+  assert.equal(modelInfoOf(null), null);
+  // The demo team thinks with several models.
+  const brands = new Set(team.bots.map((b) => modelInfoOf(b.model)?.brand));
+  assert.ok(brands.size >= 6, [...brands].join());
+  assert.equal(modelInfoOf(team.bots[0].model).brand, "claude");
 });
 
 test("no master and one team: still a stable, non-overlapping layout", () => {

@@ -41,8 +41,20 @@
 .cst-mark.is-waiting::after { content: ""; position: absolute; top: -3px; right: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1.5px var(--surface); }
 .cst-mark.is-idle { opacity: 0.5; }
 .cst-mark.is-typing { width: 22px; border-radius: var(--r-pill); background: var(--surface); box-shadow: 0 0 0 1px var(--border-strong); font-size: 12px; line-height: 1; color: var(--text-2); }
-.cst-mark.is-link { width: 22px; height: 2px; border-radius: 0; background: repeating-linear-gradient(90deg, var(--text-3) 0 2px, transparent 2px 6px); }
-.cst-mark.is-dot { width: 8px; height: 8px; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.cst-mark.is-link { width: 22px; height: 1.5px; border-radius: 1px; background: var(--text-3); opacity: 0.7; }
+.cst-mark.is-dot { width: 22px; height: 2px; border-radius: 1px; background: linear-gradient(90deg, transparent, var(--accent)); }
+.cst-mark.is-dot::after { content: ""; position: absolute; right: -2px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.cst-mark.is-flow { width: 22px; height: 6px; border-radius: 3px; background: radial-gradient(circle at 20% 50%, var(--accent) 0 2px, transparent 3px), radial-gradient(circle at 55% 50%, var(--accent) 0 2px, transparent 3px), radial-gradient(circle at 90% 50%, var(--accent) 0 2px, transparent 3px); opacity: 0.75; }
+.cst-mark.is-say { width: 26px; height: 15px; border-radius: var(--r-pill); background: var(--surface); box-shadow: 0 0 0 1px var(--border-strong), var(--e-1); font-size: 11px; line-height: 1; color: var(--text-2); }
+.cst-mark.is-doc { width: 12px; height: 15px; border-radius: 2px 5px 2px 2px; background: var(--surface); box-shadow: 0 0 0 1.5px var(--accent), 0 0 8px var(--accent); }
+.cst-mark.is-action { background: var(--surface); box-shadow: 0 0 0 1px var(--border-strong), var(--e-1); color: var(--text); }
+.cst-mark.is-model { width: 15px; height: 15px; background: var(--surface); box-shadow: 0 0 0 1px var(--border-strong); color: var(--text-2); }
+
+/* The model's mark (ModelMark.tsx): the provider's logo, in its own colour, on a small disc. */
+.cst-model { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 1px var(--border-strong); color: var(--text); font-size: 10px; font-weight: 700; line-height: 1; }
+.cst-model svg { display: block; }
+.cst-tip-model, .cst-row-model { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: var(--fs-meta); color: var(--text-2); }
+.cst-row-model { margin-top: 2px; }
 
 .cst-tip { position: absolute; z-index: 2; width: max-content; max-width: min(280px, calc(100% - 24px)); padding: 10px 12px; border-radius: var(--r-md); background: var(--surface); box-shadow: var(--e-3); transform: translate(-50%, -100%); pointer-events: none; display: flex; flex-direction: column; gap: 6px; animation: cst-in var(--dur-base) var(--ease-out); }
 .cst-tip.is-below { transform: translate(-50%, 0); }

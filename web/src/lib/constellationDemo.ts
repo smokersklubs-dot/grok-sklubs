@@ -6,7 +6,7 @@
  */
 import { hash, seeded, type NodeState } from "./constellation.ts";
 import { COMPANION_IDS } from "../../../server/src/companions.ts";
-import type { AvatarColor, AvatarShape, Character, CommandLink } from "../types";
+import type { AvatarColor, AvatarShape, Character, CommandLink, CommandModel } from "../types";
 
 export interface DemoBot {
   id: string;
@@ -20,6 +20,8 @@ export interface DemoBot {
   state: NodeState;
   speaking: boolean;
   task: string;
+  /** The model it thinks with (a plausible mix: teams use several models). */
+  model: CommandModel;
 }
 
 const SHAPES: AvatarShape[] = ["pebble", "egg", "mochi", "bean", "cloud", "cat", "bear", "ghost", "circle", "squircle", "hexagon", "drop", "arch", "clover", "pill", "shield"];
@@ -47,6 +49,24 @@ const TASKS: [string, string][] = [
   ["Écrit l'article du blog", "Writing the blog post"], ["Relit le contrat", "Reviewing the contract"], ["Trie la boîte mail", "Sorting the inbox"], ["Planifie les posts de la semaine", "Planning the week's posts"],
   ["Corrige un bug du site", "Fixing a bug on the site"], ["Analyse les ventes d'hier", "Analysing yesterday's sales"], ["Monte la vidéo de lancement", "Editing the launch video"],
 ];
+
+/** A plausible mix of models ([weight, ref, provider name, local]): a team rarely thinks with one model only. */
+const MODELS: [number, string, string, boolean][] = [
+  [30, "claude-code:sonnet", "claude-code", false], [8, "anthropic:claude-opus", "anthropic", false],
+  [14, "codex:gpt", "codex", false], [6, "up-demo-or:openai/gpt-mini", "OpenRouter", false],
+  [12, "up-demo-gg:gemini-pro", "Google AI Studio", false], [7, "up-demo-mi:mistral-large-latest", "Mistral", false],
+  [6, "xai:grok", "xai", false], [6, "up-demo-ds:deepseek-chat", "DeepSeek", false],
+  [4, "up-demo-or:meta-llama/llama-instruct", "OpenRouter", false], [3, "up-demo-or:qwen/qwen-large", "OpenRouter", false],
+  [2, "up-demo-ol:llama", "Ollama (local)", true], [2, "up-demo-or:moonshotai/kimi", "OpenRouter", false],
+];
+const MODEL_TOTAL = MODELS.reduce((s, m) => s + m[0], 0);
+/** The demo bot's model: from its id alone (the rest of the team does not change when this list does). */
+function demoModel(id: string, primary: boolean): CommandModel {
+  if (primary) return { ref: "claude-code:opus", provider: "claude-code", local: false };
+  let roll = hash(`${id}|model`) % MODEL_TOTAL;
+  for (const [w, ref, provider, local] of MODELS) { if (roll < w) return { ref, provider, local }; roll -= w; }
+  return { ref: MODELS[0][1], provider: MODELS[0][2], local: false };
+}
 
 /** `n` bots in five teams around one master bot. `seed` changes who is who; the same seed gives the same team. */
 export function demoTeam(n: number, lang: Lang = "en", seed = 7): { bots: DemoBot[]; groups: { id: string; name: string }[]; links: CommandLink[] } {
@@ -76,6 +96,7 @@ export function demoTeam(n: number, lang: Lang = "en", seed = 7): { bots: DemoBo
       state,
       speaking: state === "working" && rnd() < 0.25,
       task: state === "idle" ? "" : pick(TASKS)[at],
+      model: demoModel(`demo_${String(i).padStart(3, "0")}`, primary),
     });
   }
   // Links: teammates of a team talk; some talk across teams; the master talks with a few of each team.
