@@ -392,6 +392,9 @@
 .cmp-shape:hover { background: var(--surface-2); }
 .cmp-shape.is-selected { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); background: var(--surface-2); }
 .cmp-colors-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.look-colors.cmp-colors { column-gap: 18px; } /* pastels | vivid | contrasts */
+.cmp-family { display: flex; flex-wrap: wrap; gap: 8px; }
+.cmp-colors .swatch:not(.is-selected) { box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.4); } /* pearl on white, charcoal on dark */
 .cmp-name { font-size: 13px; font-weight: 600; color: var(--text-2); }
 .type-card { display: flex; flex-direction: row; align-items: center; gap: 12px; padding: 12px 14px; text-align: left; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--surface); }
 .type-card:hover { background: var(--surface-2); }

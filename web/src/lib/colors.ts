@@ -50,6 +50,8 @@ export function accentStyle(color: string, custom?: string | null): CSSPropertie
 export const COMPANION_TINT: Record<CompanionColor, string> = {
   violet: "#a173ec", menthe: "#79d89c", "bleu-ciel": "#8cc2f3", rose: "#f497b6",
   jaune: "#f4d354", peche: "#f6a26b", corail: "#f2786a", lilas: "#c6a6ef",
+  cerise: "#c42a40", orange: "#f47a24", soleil: "#f6c935", emeraude: "#1a9257",
+  turquoise: "#30c2bd", nuit: "#24386a", perle: "#e4ddda", charbon: "#3a3a3f",
 };
 
 const rgbOf = (hex: string): [number, number, number] => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };

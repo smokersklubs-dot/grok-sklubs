@@ -20,14 +20,31 @@ const c = await import("../src/companions.js");
 const { DEFAULT_CHARACTER } = await import("../src/shared.js");
 const owner = users.create("companions@example.com", "Companions", "unused-test-hash");
 
-test("the set: 18 shapes, the four base colours each, 81 pictures", () => {
+test("the set: 18 shapes, the four base colours each, 177 pictures", () => {
   assert.equal(c.COMPANION_SHAPES.length, 18);
-  assert.equal(c.COMPANION_IDS.length, 81);
+  assert.equal(c.COMPANION_IDS.length, 177);
+  assert.equal(new Set(c.COMPANION_IDS).size, 177);
   for (const s of c.COMPANION_SHAPES) for (const col of ["violet", "menthe", "bleu-ciel", "rose"] as const) assert.ok(c.isCompanionId(`${s}-${col}`));
-  assert.deepEqual(c.companionColorsOf("etoile"), ["violet", "menthe", "bleu-ciel", "rose", "jaune"]);
+  assert.deepEqual(c.companionColorsOf("etoile"), ["violet", "menthe", "bleu-ciel", "rose", "jaune", "turquoise", "nuit", "perle", "charbon"]);
   assert.deepEqual(c.splitCompanion("boule-bleu-ciel"), { shape: "boule", color: "bleu-ciel" });
-  assert.equal(c.splitCompanion("boule-orange"), null);
+  assert.equal(c.splitCompanion("coeur-orange"), null, "no vivid set for shapes 07–12");
+  assert.equal(c.splitCompanion("flamme-charbon"), null, "no contrast set for shapes 13–18");
   assert.equal(c.isCompanionId("../boule-violet"), false);
+});
+
+test("the vivid and contrast sets (owner sheets of 8 December 2026): which shapes, and the picker's family order", () => {
+  const vives = ["cerise", "orange", "soleil", "emeraude"], contrastes = ["turquoise", "nuit", "perle", "charbon"];
+  c.COMPANION_SHAPES.forEach((s, i) => {
+    const has = c.companionColorsOf(s);
+    for (const col of vives) assert.equal(has.includes(col), i < 6 || i >= 12, `${s}-${col}`);
+    for (const col of contrastes) assert.equal(has.includes(col), i < 12, `${s}-${col}`);
+  });
+  assert.deepEqual(c.companionColorsOf("cube"), ["violet", "menthe", "bleu-ciel", "rose", "peche", "cerise", "orange", "soleil", "emeraude", "turquoise", "nuit", "perle", "charbon"]);
+  assert.deepEqual(Object.values(c.COMPANION_COLOR_FAMILIES).flat(), [...c.COMPANION_COLORS], "every colour in one family, in the picker's order");
+  assert.equal(c.companionOf("coeur", "orange"), "coeur-corail", "no orange heart: coral");
+  assert.equal(c.companionOf("flamme", "nuit"), "flamme-bleu-ciel", "no midnight flame: sky blue");
+  assert.equal(c.companionOf("anneau", "charbon"), "anneau-violet");
+  for (const s of c.COMPANION_SHAPES) for (const col of c.COMPANION_COLORS) assert.ok(c.isCompanionId(c.companionOf(s, col)), `${s}/${col}`);
 });
 
 test("every companion has its two pictures, and the whole set stays small", () => {
@@ -38,7 +55,8 @@ test("every companion has its two pictures, and the whole set stays small", () =
     assert.ok(existsSync(f), `${px}/${id}.webp`);
     total += statSync(f).size;
   }
-  assert.ok(total < 2.5 * 1024 * 1024, `${Math.round(total / 1024)} KB`);
+  // 177 companions × 2 sizes ≈ 2.4 MB; only the faces on screen are ever fetched (one file each).
+  assert.ok(total < 3 * 1024 * 1024, `${Math.round(total / 1024)} KB`);
 });
 
 test("old looks map to the closest companion; a colour the shape lacks falls to the nearest one", () => {
@@ -71,7 +89,8 @@ test("stored characters: an old mascot shows its companion, a choice made since 
   assert.equal(cleanCharacter({ ...before, companion: null }).type, "mascot", "picked in the new editor: stays a mascot");
   assert.equal(cleanCharacter({ type: "dots" }).type, "dots");
   assert.equal(cleanCharacter({ type: "companion", companion: "flamme-corail" }).companion, "flamme-corail");
-  assert.equal(cleanCharacter({ type: "companion", companion: "flamme-orange" }).companion, null);
+  assert.equal(cleanCharacter({ type: "companion", companion: "flamme-orange" }).companion, "flamme-orange");
+  assert.equal(cleanCharacter({ type: "companion", companion: "flamme-turquoise" }).companion, null);
 
   // A bot saved before the collection: its row keeps the old JSON; the wire shows the mapped companion.
   const old = bots.create(owner.id, { name: "Ancien", shape: "ghost", color: "plum", character: { ...DEFAULT_CHARACTER, type: "dots" }, autonomy: "careful" });
