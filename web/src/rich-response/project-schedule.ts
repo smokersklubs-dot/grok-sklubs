@@ -25,6 +25,6 @@ export function criticalPath(plan:PlanningBlock,calendar:WorkCalendar){
 }
 export function proposeWorkSchedule(plan:PlanningBlock,calendar:WorkCalendar):PlanningBlock{
  const report=criticalPath(plan,calendar),map=new Map(report.tasks.map(t=>[t.id,t]));
- if(plan.tasks.some(t=>t.status==="done"||t.actualStart!==null))throw new Error("Started tasks require manual schedule review");
+ if(plan.tasks.some(t=>t.status==="done"||t.status==="doing"||t.actualStart!==null||t.progress>0))throw new Error("Started tasks require manual schedule review");
  return parsePlanning({...plan,tasks:plan.tasks.map(t=>({...t,start:map.get(t.id)!.earliestStart,end:map.get(t.id)!.earliestEnd}))},v=>{if(typeof v!=="string")throw new Error("Invalid text");return v;});
 }
