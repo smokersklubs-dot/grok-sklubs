@@ -1,3 +1,4 @@
+import {parseStandaloneField,type StandaloneFieldBlock} from "./standalone-fields.ts";
 import {assertInertResponse} from "./response-safety.ts";
 import {parseLayout,parseIndicator,type LayoutBlock,type IndicatorBlock} from "./layout-indicators.ts";
 import {parseDashboard, type DashboardBlock} from "./dashboard-contract.ts";
@@ -12,7 +13,7 @@ import {parseGrid, type DataGrid} from "./data-grid.ts";
 import {parseAdvanced, type AdvancedBlock} from "./advanced-chart.ts";
 import {parseChart, type ChartBlock} from "./chart-contract.ts";
 // C01 candidate: dependency-free declarative contract; no runtime wiring.
-export type Block = LayoutBlock | IndicatorBlock | DashboardBlock | ComparisonBlock | PlanningBlock | GeoBlock | DiagramBlock | CalculatorBlock | QuizPoll | FormBlock | DataGrid | Exclude<AdvancedBlock,{type:"choropleth"}> | ChartBlock | { type: "text"; text: string } | { type: "metric"; label: string; value: string } | { type: "table"; columns: string[]; rows: string[][] } | { type: "group"; children: Block[] };
+export type Block = StandaloneFieldBlock | LayoutBlock | IndicatorBlock | DashboardBlock | ComparisonBlock | PlanningBlock | GeoBlock | DiagramBlock | CalculatorBlock | QuizPoll | FormBlock | DataGrid | Exclude<AdvancedBlock,{type:"choropleth"}> | ChartBlock | { type: "text"; text: string } | { type: "metric"; label: string; value: string } | { type: "table"; columns: string[]; rows: string[][] } | { type: "group"; children: Block[] };
 export type RichResponse = { version: 1; blocks: Block[] };
 export function parseRichResponse(input: unknown): RichResponse {
   assertInertResponse(input);
@@ -54,6 +55,7 @@ export function parseRichResponse(input: unknown): RichResponse {
       case "timeline": case "calendar": case "kanban": return parsePlanning(o,str);
       case "comparison": return parseComparisonBlock(o,str);
       case "dashboard": return parseDashboard(o,str,child=>block(child,depth+1));
+      case "text-input": case "number-input": case "email-input": case "password-input": case "textarea": case "select": case "multiselect": case "checkbox": case "radio": case "date-input": case "time-input": case "file-input": case "range-input": case "color-input": return parseStandaloneField(o,str);
       case "form": return parseForm(o,str);
       case "data-grid": return parseGrid(o,str);
       case "table": {
