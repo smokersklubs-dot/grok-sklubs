@@ -1,3 +1,4 @@
+import {DataGridView} from "./DataGridView";
 import {SankeyView} from "./SankeyView";
 import {AdvancedChartView} from "./AdvancedChartView";
 import {ChartView} from "./ChartView";
@@ -5,6 +6,7 @@ import type { ReactNode } from "react";
 import { parseRichResponse, type Block } from "./contract";
 type Registry = { [K in Block["type"]]: (block: Extract<Block,{type:K}>) => ReactNode };
 const registry: Registry = {
+ "data-grid": b => <DataGridView grid={b}/>,
  sankey: b => <SankeyView chart={b}/>,
  "histogram": b => <AdvancedChartView chart={b}/>,
  "heatmap": b => <AdvancedChartView chart={b}/>,
@@ -34,6 +36,7 @@ const registry: Registry = {
 function BlockView({block}:{block:Block}) {
  switch(block.type) {
   case "text": return registry.text(block);
+  case "data-grid": return registry["data-grid"](block);
   case "sankey": return registry.sankey(block);
   case "histogram": return registry["histogram"](block);
   case "heatmap": return registry["heatmap"](block);
