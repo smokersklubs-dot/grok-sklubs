@@ -18,7 +18,7 @@ export const FIT_MIN = 320;
 export const FIT_MAX_W = 1280;
 export const FIT_MAX_H = 1600;
 
-export type FitAnswer = { ok: true; width: number; height: number } | { ok: true; reset: true } | { ok: false; reason: "not_driving" | "recording" | "unsupported" | "failed" | "invalid" };
+export type FitAnswer = { ok: true; width: number; height: number } | { ok: true; reset: true } | { ok: false; reason: "not_driving" | "recording" | "unsupported" | "outdated" | "failed" | "invalid" };
 
 /** A phone size from the viewer: whole CSS pixels within the screen's limits, rounded down to even numbers. */
 export function parseFit(body: Record<string, unknown>): { width: number; height: number } | null {
@@ -47,8 +47,9 @@ export function fitScreen(botId: string, body: Record<string, unknown>): Promise
   return serial(botId, async (): Promise<FitAnswer> => {
     if (controlStreams(botId) < 1) return { ok: false, reason: "not_driving" };
     const r = await docker(["exec", containerName(botId), "/opt/sklubot/screen-size.sh", String(size.width), String(size.height)], { timeoutMs: 10_000 });
-    // 3: an older computer image whose screen cannot change size (Xvfb); 126/127: no such script in it.
-    if (r.code === 3 || r.code === 126 || r.code === 127) return { ok: false, reason: "unsupported" };
+    // 3: a computer made from an older image whose screen cannot change size (Xvfb); 126/127: no such script in it. It is
+    // made again from the current image when it next wakes (linux.ts specOf): the viewer offers to restart it.
+    if (r.code === 3 || r.code === 126 || r.code === 127) return { ok: false, reason: "outdated" };
     if (r.code !== 0) return { ok: false, reason: "failed" };
     fitted.add(botId);
     return { ok: true, ...size };

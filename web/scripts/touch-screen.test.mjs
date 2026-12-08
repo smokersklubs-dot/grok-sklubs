@@ -475,6 +475,25 @@ test("« Prendre la main » on a phone: straight to full screen, and the bot's s
   }
 });
 
+test("an older computer (made before the screen could change size): said over the screen, restarted in one tap, then the phone size is asked again", { skip }, async () => {
+  const { ctx, page, errors } = await open({ phoneFull: true, init: () => { window.__fitAnswer = { ok: false, reason: "outdated" }; } });
+  await page.waitForSelector(".screen-frame.is-full");
+  const notice = page.locator(".ts-notice");
+  await notice.waitFor({ timeout: 5000 });
+  assert.match(await notice.textContent(), /avant la dernière mise à jour/);
+  await shot(page, "11-old-computer");
+  const box = await notice.boundingBox();
+  assert.ok(box.x >= 0 && box.x + box.width <= 390, "within the phone");
+  await page.evaluate(() => { delete window.__fitAnswer; window.__viewerCalls.length = 0; });
+  await notice.getByRole("button", { name: "Redémarrer l’ordinateur" }).click();
+  await page.waitForFunction(() => window.__viewerCalls.some((c) => c.path.endsWith("/desktop/fit")), null, { timeout: 15000 });
+  const order = await page.evaluate(() => window.__viewerCalls.map((c) => c.path.split("/").pop()).filter((p) => p === "sleep" || p === "wake" || p === "fit"));
+  assert.deepEqual(order.slice(0, 3), ["sleep", "wake", "fit"], "put to sleep, woken (made again from the new image), then the phone size");
+  assert.equal(await notice.count(), 0, "the notice is gone");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test("accessibility of the viewer on a phone (the same audit as check:a11y): watching, driving, keys bar, full screen, screenshot mode", { skip }, async () => {
   const { pageAudit } = await import("./a11y-rules.mjs");
   const found = [];
