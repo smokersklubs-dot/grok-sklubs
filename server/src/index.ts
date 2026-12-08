@@ -81,6 +81,8 @@ if (builtIndex) {
   app.use("/download/*", async (c, next) => { await next(); if (c.req.path.endsWith(".apk")) c.header("content-type", "application/vnd.android.package-archive"); });
   // Video captions (web/public/media/*.vtt, the landing and download pages): a <track> needs text/vtt (nosniff is on).
   app.use("/media/*", async (c, next) => { await next(); if (c.req.path.endsWith(".vtt") && c.res.ok) c.header("content-type", "text/vtt; charset=utf-8"); });
+  // « Compagnons » (web/public/companions): the bots' pictures change only with a release; a week in the browser's cache.
+  app.use("/companions/*", async (c, next) => { await next(); if (c.res.ok) c.header("cache-control", "public, max-age=604800"); });
   app.use("*", htmlNoTransform());
   app.use("*", serveStatic({ root: path.relative(process.cwd(), config.webDist) || "." }));
   // Audit 14: an address the app does not have is answered with the app (it shows « page introuvable », web/src/components/

@@ -17,7 +17,8 @@ const ONLY = typeof location === "undefined" ? null : new URLSearchParams(locati
 
 function CharacterReview() {
   const t = useT();
-  const [look, setLook] = useState({ ...DEFAULT_CHARACTER });
+  // The classic mascot: the browser tests check its face, eyes and mouth (companions are pictures, see companions.test.mjs).
+  const [look, setLook] = useState<typeof DEFAULT_CHARACTER>({ ...DEFAULT_CHARACTER, type: "mascot" });
   const [shape, setShape] = useState<AvatarShape>("pebble");
   const [color, setColor] = useState<AvatarColor>("indigo");
   const [base, setBase] = useState<CharacterState>("idle");

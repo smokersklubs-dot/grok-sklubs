@@ -8,7 +8,7 @@ import { tr } from "./i18n.js";
 import type { ChatMessage } from "./llm/types.js";
 import {
   AVATAR_COLORS, AVATAR_SHAPES,
-  ACCESSORIES, CHARACTER_TYPES, DEFAULT_CHARACTER, DEFAULT_NUDGES, SENSITIVE_CATEGORIES, type NudgeSettings, type MemorySettings, type MemoryStatus, type SensitiveCategory, EYE_STYLES, IDLE_MOTIONS, TOOL_GROUPS, type AuditEntry, type Character, type Bot, type Card, type CheckinSettings, type Locale, type Memory, type SharedPage, type VaultItem, type VaultKind, type BotSection, type Policy, type Reaction, type Row, type RowBody, type Skill, type SkillExtras, SKILL_EXTRA_KEYS, type SkillRef, type Task, type User, type Profile, type ReliabilitySettings, RELIABILITY_LIMITS, DEFAULT_SPEND_CHECKPOINT_USD, type SpendSettings,
+  ACCESSORIES, CHARACTER_TYPES, DEFAULT_CHARACTER, isCompanionId, companionFor, pickCompanion, DEFAULT_NUDGES, SENSITIVE_CATEGORIES, type NudgeSettings, type MemorySettings, type MemoryStatus, type SensitiveCategory, EYE_STYLES, IDLE_MOTIONS, TOOL_GROUPS, type AuditEntry, type Character, type Bot, type Card, type CheckinSettings, type Locale, type Memory, type SharedPage, type VaultItem, type VaultKind, type BotSection, type Policy, type Reaction, type Row, type RowBody, type Skill, type SkillExtras, SKILL_EXTRA_KEYS, type SkillRef, type Task, type User, type Profile, type ReliabilitySettings, RELIABILITY_LIMITS, DEFAULT_SPEND_CHECKPOINT_USD, type SpendSettings,
 } from "./shared.js";
 
 export const now = () => Date.now();
@@ -83,7 +83,7 @@ function toBot(r: any): BotRecord {
     id: r.id, userId: r.user_id, kind: r.kind, name: r.name, label: r.label, description: r.description,
     instructions: r.instructions, shape: r.shape, color: r.color, mode: r.mode, primary: !!r.is_primary,
     effort: r.effort, model: r.model, autonomy: r.autonomy, voice, generation: r.generation, unread: r.unread,
-    character: cleanCharacter(JSON.parse(r.character || "{}")),
+    character: withCompanion(cleanCharacter(safeJson(r.character || "{}")), r.shape, r.color),
     roomRule: r.room_rule === "everyone" || r.room_rule === "mentions" || r.room_rule === "auto" || r.room_rule === "roundtable" ? r.room_rule : "lead",
     disabledTools: JSON.parse(r.disabled_tools || "[]"), telegram: r.telegram_username ?? null,
     pinned: !!r.pinned, sectionId: r.section_id ?? null, listHidden: !!r.list_hidden,
@@ -113,8 +113,13 @@ export function cleanCharacter(raw: unknown, base: Character = DEFAULT_CHARACTER
   const bool = (v: unknown, fallback: boolean) => (typeof v === "boolean" ? v : fallback);
   const n = Number(c.intensity);
   const hex = typeof c.customColor === "string" && /^#[0-9a-fA-F]{6}$/.test(c.customColor) ? c.customColor.toLowerCase() : c.customColor === null ? null : base.customColor;
+  // « Compagnons »: a look saved before the collection existed (an old "mascot", without the companion key) shows its
+  // companion (companions.ts companionFor); nothing is rewritten until the owner saves. A choice made since keeps the key.
+  const before = c.type === "mascot" && !("companion" in c);
   return {
-    type: pick(c.type, CHARACTER_TYPES, base.type), customColor: hex,
+    type: before ? "companion" : pick(c.type, CHARACTER_TYPES, base.type),
+    companion: isCompanionId(c.companion) ? c.companion : c.companion === null || before ? null : base.companion ?? null,
+    customColor: hex,
     eyes: pick(c.eyes, EYE_STYLES, base.eyes), mouth: bool(c.mouth, base.mouth), cheeks: bool(c.cheeks, base.cheeks),
     accessory: pick(c.accessory, ACCESSORIES, base.accessory), idle: pick(c.idle, IDLE_MOTIONS, base.idle),
     intensity: Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : base.intensity,
@@ -125,6 +130,8 @@ export function cleanCharacter(raw: unknown, base: Character = DEFAULT_CHARACTER
 }
 
 const safeJson = (s: string): unknown => { try { return JSON.parse(s); } catch { return null; } };
+/** A companion bot's companion, always concrete on the wire: the one picked, else the one its old look maps to. */
+const withCompanion = (c: Character, shape: string, color: string): Character => (c.type !== "companion" || c.companion ? c : { ...c, companion: companionFor({ shape, color }) });
 /** Keeps known nudge settings within bounds; anything missing falls back to the default (off). */
 export function cleanNudges(raw: unknown, base: NudgeSettings = DEFAULT_NUDGES): NudgeSettings {
   const c = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -220,7 +227,13 @@ export const bots = {
       ENUMS.autonomy.includes(input.autonomy ?? "") ? input.autonomy! : UNNAMED_BOT_AUTONOMY, // botdefaults.ts: every creation path names its level; an unnamed one fails safe
       input.hidden ? 1 : 0, input.parentId ?? null, JSON.stringify(input.memberIds ?? []), t, t,
     );
-    if (input.character) bots.patch(id, { character: input.character });
+    // « Compagnons »: a new bot gets a companion of its own (a shape the account's bots do not have yet), unless one was chosen.
+    const look = cleanCharacter(input.character ?? {});
+    if ((input.kind ?? "agent") === "agent" && look.type === "companion" && !look.companion) {
+      const taken = q.all<{ shape: string; color: string; character: string }>("SELECT shape, color, character FROM bots WHERE user_id = ? AND kind = 'agent' AND id != ?", userId, id)
+        .map((b) => companionFor({ shape: b.shape, color: b.color, character: cleanCharacter(safeJson(b.character || "{}")) }));
+      bots.patch(id, { character: { ...look, companion: pickCompanion(taken, taken.length) } });
+    } else if (input.character) bots.patch(id, { character: input.character });
     if (input.createdBy) q.run("UPDATE bots SET created_by = ? WHERE id = ?", input.createdBy, id);
     if (input.primary) bots.makePrimary(userId, id);
     return bots.byId(id)!;

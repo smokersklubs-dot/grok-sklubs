@@ -283,6 +283,11 @@
   .chr .chr-sweep { opacity: 0; }
 }
 
+/* ---------- « Compagnons » (components/character/companion.tsx): a picture in the same moving layers ---------- */
+.chr.type-companion .cmp-art > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: contain; user-select: none; -webkit-user-drag: none; }
+/* Asleep: a little dimmer (static, no animated filter). */
+.chr.type-companion.st-sleeping .cmp-art { opacity: 0.72; }
+
 /* ---------- Look editor ---------- */
 .look-row-text { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .chr-editor { display: grid; grid-template-columns: minmax(200px, 240px) minmax(0, 1fr); gap: 20px; align-items: start; padding: 16px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); }
@@ -376,7 +381,18 @@
 .chr.type-muse.st-working .chr-motion { animation-duration: 0.9s; }
 
 /* Type cards and the custom colour swatch */
-.type-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.type-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
+.type-cards.is-compact { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* « Compagnons » picker (components/CompanionPicker.tsx): 18 shapes, then the colours of the chosen one. */
+.cmp-picker { display: flex; flex-direction: column; gap: 10px; }
+.cmp-picker-hint { margin: 0; }
+.cmp-shapes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.cmp-shape { display: grid; place-items: center; aspect-ratio: 1; min-width: 0; padding: 2px; border-radius: var(--r-md); border: 1px solid transparent; }
+.cmp-shape img { width: 100%; height: auto; max-width: 52px; display: block; }
+.cmp-shape:hover { background: var(--surface-2); }
+.cmp-shape.is-selected { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); background: var(--surface-2); }
+.cmp-colors-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.cmp-name { font-size: 13px; font-weight: 600; color: var(--text-2); }
 .type-card { display: flex; flex-direction: row; align-items: center; gap: 12px; padding: 12px 14px; text-align: left; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--surface); }
 .type-card:hover { background: var(--surface-2); }
 .type-card.is-selected { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); background: var(--surface-2); }
@@ -390,7 +406,7 @@
 .swatch-hex { font-family: var(--mono); font-size: 12px; color: var(--text-2); }
 @media (max-width: 620px) { .type-cards { grid-template-columns: 1fr; } }
 .type-cards.is-compact .type-card { flex-direction: column; text-align: center; gap: 6px; padding: 12px 8px 10px; }
-@media (max-width: 620px) { .type-cards.is-compact { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 620px) { .type-cards.is-compact { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .type-cards.is-compact .type-card { min-width: 0; padding: 10px 3px 8px; } .type-cards.is-compact .choice-title { font-size: 11px; letter-spacing: -0.01em; overflow-wrap: break-word; } }
 .chr-toggles.is-stacked { flex-direction: column; align-items: stretch; gap: 10px; max-width: 360px; }
 .chr-toggles.is-stacked .chr-toggle-row { justify-content: space-between; }
 .chr-toggle-row.is-disabled { color: var(--text-3); cursor: default; }

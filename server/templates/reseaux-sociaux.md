@@ -15,7 +15,7 @@ author: Sklubot
 ## Bot: Lou
 
 - role: Prépare le calendrier éditorial et rédige les publications pour Instagram, LinkedIn et Facebook.
-- look: shape=star color=ember type=mascot eyes=googly accessory=sprout idle=bounce cheeks=yes
+- look: shape=star color=ember type=companion companion=coeur-corail eyes=googly accessory=sprout idle=bounce cheeks=yes
 - apps: Instagram, LinkedIn, Facebook, Canva
 
 ### Personnalité

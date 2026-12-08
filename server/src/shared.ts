@@ -20,10 +20,16 @@ export type RoomRule = "lead" | "everyone" | "mentions" | "auto" | "roundtable";
 export const EYE_STYLES = ["googly", "round", "oval", "wide", "dot", "sleepy", "visor"] as const;
 export const ACCESSORIES = ["none", "antenna", "sprout", "bow", "headset", "cap", "halo"] as const;
 export const IDLE_MOTIONS = ["breathe", "float", "sway", "bounce", "still"] as const;
-/** mascot: a body with eyes. dots: a minimal face of a few morphing dots. muse: an abstract shape of light with a coloured halo. */
-export const CHARACTER_TYPES = ["mascot", "dots", "muse"] as const;
+/**
+ * companion: a plush companion of the official collection (companions.ts, the default since 7 December 2026).
+ * mascot: a body with eyes. dots: a minimal face of a few morphing dots. muse: an abstract shape of light with a coloured halo.
+ */
+export const CHARACTER_TYPES = ["companion", "mascot", "dots", "muse"] as const;
+export * from "./companions.js";
 export interface Character {
   type: (typeof CHARACTER_TYPES)[number];
+  /** The companion picked ("boule-violet", companions.ts); null: the one the bot's old shape and colour map to. */
+  companion: string | null;
   /** Any colour as #RRGGBB; when set it replaces the bot's named colour for the character. */
   customColor: string | null;
   eyes: (typeof EYE_STYLES)[number];
@@ -49,7 +55,7 @@ export type GemKind = (typeof GEM_KINDS)[number];
 export interface Gem { kind: GemKind; score: number; why: string; value: string }
 /** At most this many euphorias per bot in 24 hours: gems are rare. */
 export const GEMS_PER_DAY = 2;
-export const DEFAULT_CHARACTER: Character = { type: "mascot", customColor: null, eyes: "googly", mouth: true, cheeks: false, accessory: "none", idle: "breathe", intensity: 0.6, followCursor: true, blink: true, euphoria: true, shout: true, gemThreshold: 85 };
+export const DEFAULT_CHARACTER: Character = { type: "companion", companion: null, customColor: null, eyes: "googly", mouth: true, cheeks: false, accessory: "none", idle: "breathe", intensity: 0.6, followCursor: true, blink: true, euphoria: true, shout: true, gemThreshold: 85 };
 
 export type Effort = "low" | "medium" | "high" | "xhigh";
 export type BotMode = "personal" | "teammate";

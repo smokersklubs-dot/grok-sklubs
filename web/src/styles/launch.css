@@ -144,7 +144,8 @@
 .ln-family h3 { font-family: var(--pub-display); font-size: 24px; font-weight: 700; letter-spacing: -0.03em; color: #fff; }
 .ln-family p { margin-top: 6px; font-size: 14.5px; line-height: 1.5; color: var(--text-2); }
 .ln-family .ln-family-names { margin-top: 12px; font-size: 12.5px; font-weight: 600; letter-spacing: 0.04em; color: var(--text-3); }
-@media (min-width: 900px) { .ln-families { grid-template-columns: repeat(3, 1fr); gap: 20px; } }
+@media (min-width: 700px) { .ln-families { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; } }
+@media (min-width: 1200px) { .ln-families { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 /* ---------- Safety ---------- */
 .ln-safe { display: grid; grid-template-columns: 1fr; gap: 40px; align-items: center; }
