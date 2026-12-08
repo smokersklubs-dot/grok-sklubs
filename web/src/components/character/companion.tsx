@@ -27,8 +27,15 @@ export const COMPANION_MOODS = [
 export type CompanionMood = (typeof COMPANION_MOODS)[number];
 
 /** The companions whose loops are built (web/public/companions/anim), with the loops each has. */
+/** The 16 key loops every other companion gets (owner decision, 8 December 2026): states, gaze, the main reactions. */
+export const KEY_MOODS: readonly CompanionMood[] = [
+  "idle", "wave", "joy", "think", "sleep", "talk", "look_left", "look_right",
+  "surprised", "love", "laugh", "wink", "giggle", "dizzy", "peace", "ninja_poof",
+];
 export const ANIMATED_COMPANIONS: Readonly<Record<string, readonly CompanionMood[]>> = {
   "coeur-menthe": COMPANION_MOODS,
+  "boule-violet": KEY_MOODS,
+  "flamme-orange": KEY_MOODS,
 };
 export const isAnimatedCompanion = (id: string) => id in ANIMATED_COMPANIONS;
 

@@ -24,7 +24,7 @@ import { DotsArt, MuseArt, Stack, type StackRefs } from "./character/abstract";
 import { Layer } from "./character/Layer";
 import { useBlinks, useFollow, useGlances, useHandOver, useSpeaking } from "./character/life";
 import { useDrive } from "./character/drive";
-import { CompanionImg, companionIdOf, companionMood, isAnimatedCompanion, warmCompanionLoops } from "./character/companion";
+import { ANIMATED_COMPANIONS, CompanionImg, companionIdOf, companionMood, isAnimatedCompanion, warmCompanionLoops } from "./character/companion";
 import { useCompanionPlay } from "./character/companionPlay";
 import "../styles/character.css";
 
@@ -64,6 +64,7 @@ const JIGGLE_STATES: CharacterState[] = ["idle", "listening"];
 const SMALL = 32;
 /** Bubbles, dots and "z"s only where they can be read. */
 const OVERLAY_MIN = 44;
+const NO_MOODS: readonly never[] = [];
 
 function CharacterView({ bot, size = 36, state = "idle", level, levelSource, interactive = false, badge = false, ring = false, className, label }: CharacterProps) {
   const t = useT();
@@ -119,7 +120,7 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
   const companionId = companion ? companionIdOf(bot) : "";
   const plays = companion && interactive && alive && size >= OVERLAY_MIN && isAnimatedCompanion(companionId);
   useEffect(() => { if (plays) warmCompanionLoops(companionId, size); }, [plays, companionId, size]);
-  const playMood = useCompanionPlay(root, plays, state !== "idle" && state !== "listening" && state !== "happy");
+  const playMood = useCompanionPlay(root, plays, state !== "idle" && state !== "listening" && state !== "happy", ANIMATED_COMPANIONS[companionId] ?? NO_MOODS);
 
   const name = bot.name?.trim() || "";
   const aria = label === null ? undefined : label ?? (name ? t("character.aria", { name, state: t(`character.state.${state}`) }) : t(`character.state.${state}`));

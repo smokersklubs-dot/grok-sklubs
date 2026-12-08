@@ -24,11 +24,14 @@ const pick = <T,>(xs: readonly T[], not?: T): T => {
 const buzz = (ms: number) => { try { navigator.vibrate?.(ms); } catch { /* not on iOS */ } };
 
 /** The gaze loop for a point, seen from the companion's centre (null when the point is close or right in front). */
-function gazeAt(el: HTMLElement, x: number, y: number): CompanionMood | null {
+function gazeAt(el: HTMLElement, x: number, y: number, has: ReadonlySet<CompanionMood>): CompanionMood | null {
   const r = el.getBoundingClientRect();
   const dx = x - (r.left + r.width / 2), dy = y - (r.top + r.height / 2);
   if (Math.hypot(dx, dy) < r.width * 0.7) return null;
-  return Math.abs(dx) > Math.abs(dy) * 1.2 ? (dx < 0 ? "look_left" : "look_right") : dy < 0 ? "look_up" : "look_down";
+  const side: CompanionMood = dx < 0 ? "look_left" : "look_right";
+  const g: CompanionMood = Math.abs(dx) > Math.abs(dy) * 1.2 ? side : dy < 0 ? "look_up" : "look_down";
+  // A companion without the up/down loops looks to the side the point is on instead.
+  return has.has(g) ? g : has.has(side) ? side : null;
 }
 
 /**
@@ -36,7 +39,7 @@ function gazeAt(el: HTMLElement, x: number, y: number): CompanionMood | null {
  * `enabled`: a large, interactive, animated companion on a device that allows motion. `calm`: the bot is busy or
  * asleep, so it does not ask for games on its own (it still answers a tap).
  */
-export function useCompanionPlay(root: RefObject<HTMLElement | null>, enabled: boolean, calm: boolean): CompanionMood | null {
+export function useCompanionPlay(root: RefObject<HTMLElement | null>, enabled: boolean, calm: boolean, moods: readonly CompanionMood[]): CompanionMood | null {
   const [override, setOverride] = useState<CompanionMood | null>(null);
   const calmRef = useRef(calm);
   calmRef.current = calm;
@@ -44,13 +47,18 @@ export function useCompanionPlay(root: RefObject<HTMLElement | null>, enabled: b
   useEffect(() => {
     const el = root.current;
     if (!enabled || !el) { setOverride(null); return; }
+    // Only the loops this companion has: a reaction it lacks would leave it frozen.
+    const has = new Set(moods);
+    const taps = TAP_REACTIONS.filter((m) => has.has(m));
+    const desires = DESIRES.filter((m) => has.has(m));
+    const can = (m: CompanionMood) => has.has(m);
     let until = 0; // a reaction holds the stage until then; the gaze never interrupts it
     let clear: number | undefined;
     let gazeTimer: number | undefined;
     let desireTimer: number | undefined;
     let press: { id: number; x: number; y: number; t: number; path: number; long: boolean; rub: boolean } | null = null;
     let pressTimer: number | undefined;
-    let taps: number[] = [];
+    let tapTimes: number[] = [];
     let last: CompanionMood | undefined;
     let raf = 0;
     let lastHover = 0;
@@ -69,14 +77,14 @@ export function useCompanionPlay(root: RefObject<HTMLElement | null>, enabled: b
     const scheduleDesire = () => {
       window.clearTimeout(desireTimer);
       desireTimer = window.setTimeout(() => {
-        if (!busy() && !calmRef.current && document.visibilityState === "visible") play(pick(DESIRES, last), 3200);
+        if (!busy() && !calmRef.current && desires.length && document.visibilityState === "visible") play(pick(desires, last), 3200);
         else scheduleDesire();
       }, 22000 + Math.random() * 26000);
     };
 
     const look = (x: number, y: number, hold: number) => {
       if (busy() || calmRef.current) return;
-      const g = gazeAt(el, x, y);
+      const g = gazeAt(el, x, y, has);
       setOverride(g);
       window.clearTimeout(gazeTimer);
       gazeTimer = window.setTimeout(() => { if (!busy()) setOverride(null); }, hold);
@@ -99,7 +107,7 @@ export function useCompanionPlay(root: RefObject<HTMLElement | null>, enabled: b
       try { el.setPointerCapture(e.pointerId); } catch { /* fine */ }
       window.clearTimeout(pressTimer);
       pressTimer = window.setTimeout(() => {
-        if (press && !press.rub) { press.long = true; buzz(18); play("love", 2800); }
+        if (press && !press.rub && can("love")) { press.long = true; buzz(18); play("love", 2800); }
       }, LONG_PRESS_MS);
     };
     const onPressMove = (e: PointerEvent) => {
@@ -107,27 +115,27 @@ export function useCompanionPlay(root: RefObject<HTMLElement | null>, enabled: b
       press.path += Math.hypot(e.clientX - press.x, e.clientY - press.y);
       press.x = e.clientX; press.y = e.clientY;
       // Rubbing it (a finger or the mouse going back and forth on it): it giggles, tickled.
-      if (!press.rub && press.path > el.clientWidth * 1.4) { press.rub = true; window.clearTimeout(pressTimer); buzz(8); play("giggle", 60000); }
+      if (!press.rub && press.path > el.clientWidth * 1.4 && can("giggle")) { press.rub = true; window.clearTimeout(pressTimer); buzz(8); play("giggle", 60000); }
     };
     const onUp = (e: PointerEvent) => {
       if (!press || e.pointerId !== press.id) return;
       const p = press;
       press = null;
       window.clearTimeout(pressTimer);
-      if (p.rub) { play("laugh", 1800); return; }
+      if (p.rub) { if (can("laugh")) play("laugh", 1800); else { until = 0; setOverride(null); } return; }
       if (p.long) return;
       if (p.path > 12) return;
       // A tap: a laugh, a jump, a wink… and too many taps too fast make its head spin.
       const now = performance.now();
-      taps = [...taps.filter((t) => now - t < TAP_WINDOW_MS), now];
+      tapTimes = [...tapTimes.filter((t) => now - t < TAP_WINDOW_MS), now];
       buzz(10);
-      if (taps.length >= DIZZY_TAPS) { taps = []; play("dizzy", 2600); return; }
-      play(pick(TAP_REACTIONS, last), 1700);
+      if (tapTimes.length >= DIZZY_TAPS && can("dizzy")) { tapTimes = []; play("dizzy", 2600); return; }
+      if (taps.length) play(pick(taps, last), 1700);
     };
     const onCancel = () => { press = null; window.clearTimeout(pressTimer); if (busy()) { until = 0; setOverride(null); } };
     // The mouse arriving on it: a curious little tilt (not more than once in a while).
     const onEnter = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse" || busy() || performance.now() - lastHover < 9000) return;
+      if (e.pointerType !== "mouse" || !can("curious") || busy() || performance.now() - lastHover < 9000) return;
       lastHover = performance.now();
       play("curious", 1600);
     };
@@ -155,7 +163,7 @@ export function useCompanionPlay(root: RefObject<HTMLElement | null>, enabled: b
       if (raf) cancelAnimationFrame(raf);
       setOverride(null);
     };
-  }, [root, enabled]);
+  }, [root, enabled, moods]);
 
   return enabled ? override : null;
 }
