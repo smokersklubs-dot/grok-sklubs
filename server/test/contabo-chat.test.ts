@@ -117,7 +117,7 @@ test("busy, unavailable and refused gateways become clear codes", async (t) => {
   r = await f.post({ messages: [{ role: "user", content: "" }] });
   assert.deepEqual([r.status, ((await r.json()) as { code: string }).code], [400, "invalid_conversation"]);
   const state = await f.app.request(BASE + "/state");
-  assert.deepEqual(await state.json(), { state: "ready", model: MODEL });
+  assert.deepEqual(await state.json(), { state: "ready", model: MODEL, modes: ["fast", "think", "deep"], via: "gateway" });
 });
 
 test("only the configured operator (or the instance's owner when so set) reaches the page", async (t) => {

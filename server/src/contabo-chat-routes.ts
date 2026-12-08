@@ -6,11 +6,16 @@ import { ContaboPilotError, readContaboPilotConfig, type PilotConfig } from "./c
 import { ChatInputError, chatContaboPilot, checkConversation, pilotModel } from "./contabo-chat.js";
 import { isChatMode, streamTurn, type StreamEvent } from "./contabo-chat-stream.js";
 import { chatPage } from "./contabo-chat-page.js";
+import {
+  isOrchestratorMode, orchestratorCapabilities, orchestratorTurn, OrchestratorError, readOrchestratorConfig, type TurnEvent,
+} from "./contabo-orchestrator.js";
 
 /**
  * The private test conversation page with Qwen (contabo-chat.ts), for the operator of a private test instance only:
  * same switches as the qualification page (CONTABO_PILOT_ENABLED, CONTABO_PILOT_OPERATOR_ID, CONTABO_PILOT_TOKEN), and
  * mounted after the application's session, origin and suspension gates. Nothing is written to the database.
+ * When CONTABO_ORCHESTRATOR_HOST is set, every turn goes through the central intelligence (contabo-orchestrator.ts):
+ * same queue and engine as the other clients, modes WORK and WORK + code offered when the orchestrator allows them.
  */
 type ChatEnv = { Variables: { user: { id: string } } };
 type Environment = Record<string, string | undefined>;
@@ -80,6 +85,10 @@ export function registerContaboChatRoutes<E extends ChatEnv>(api: Hono<E>, envir
     return env;
   };
   const failure = (c: Context<E>, error: unknown) => {
+    if (error instanceof OrchestratorError) {
+      c.header("Cache-Control", "no-store");
+      return c.json({ outcome: "failed", code: error.code, ...(error.detail ? { detail: error.detail } : {}) }, (error.status === 499 ? 400 : error.status) as ContentfulStatusCode);
+    }
     const known = error instanceof ContaboPilotError || error instanceof ChatRouteError;
     const code = known ? error.code : error instanceof ChatInputError ? error.message : "pilot_unavailable";
     const status = (known ? error.status : error instanceof ChatInputError ? 400 : 503) as ContentfulStatusCode;
@@ -106,8 +115,18 @@ export function registerContaboChatRoutes<E extends ChatEnv>(api: Hono<E>, envir
     try {
       const env = authorize(c);
       if (inFlight) return c.json({ state: "busy" });
+      const central = readOrchestratorConfig(env);
+      if (central) {
+        try {
+          const caps = await orchestratorCapabilities(central);
+          return c.json({ state: caps.model ? "ready" : "unavailable", model: caps.model, modes: caps.modes, via: "orchestrator",
+            version: caps.version, queued: caps.queued, active: caps.active });
+        } catch (error) {
+          return c.json({ state: "unavailable", code: error instanceof OrchestratorError ? error.code : "orchestrator_unavailable", via: "orchestrator" });
+        }
+      }
       const { config } = chatConfig(env);
-      try { return c.json({ state: "ready", model: await pilotModel(config) }); } catch (error) {
+      try { return c.json({ state: "ready", model: await pilotModel(config), modes: ["fast", "think", "deep"], via: "gateway" }); } catch (error) {
         const code = error instanceof ContaboPilotError ? error.code : "gateway_unavailable";
         return c.json({ state: code === "gateway_busy" ? "busy" : "unavailable", code });
       }
@@ -121,6 +140,12 @@ export function registerContaboChatRoutes<E extends ChatEnv>(api: Hono<E>, envir
       if (c.req.header("sec-fetch-site") === "cross-site") throw new ChatRouteError("cross_site_refused", 403);
       const turns = checkConversation(await readJson(c.req.raw));
       if (inFlight) throw new ChatRouteError("chat_busy", 429);
+      const central = readOrchestratorConfig(env);
+      if (central) {
+        inFlight = true;
+        ownsSlot = true;
+        return c.json({ outcome: "answered", ...(await orchestratorTurn(central, turns, "think", () => {}, c.req.raw.signal)) });
+      }
       const { config, maxTokens } = chatConfig(env);
       inFlight = true;
       ownsSlot = true;
@@ -133,7 +158,8 @@ export function registerContaboChatRoutes<E extends ChatEnv>(api: Hono<E>, envir
   api.post(BASE + "/stream", async (c) => {
     let body: unknown;
     let mode: unknown;
-    let config: PilotConfig;
+    let config: PilotConfig | undefined;
+    let central: ReturnType<typeof readOrchestratorConfig> = null;
     let turns;
     try {
       const env = authorize(c);
@@ -142,10 +168,11 @@ export function registerContaboChatRoutes<E extends ChatEnv>(api: Hono<E>, envir
       if (!body || typeof body !== "object" || Array.isArray(body)) throw new ChatInputError("invalid_conversation");
       const { mode: m, ...rest } = body as Record<string, unknown>;
       mode = m ?? "think";
-      if (!isChatMode(mode)) throw new ChatInputError("invalid_conversation");
+      central = readOrchestratorConfig(env);
+      if (central ? !isOrchestratorMode(mode) : !isChatMode(mode)) throw new ChatInputError("invalid_conversation");
       turns = checkConversation(rest);
       if (inFlight) throw new ChatRouteError("chat_busy", 429);
-      config = chatConfig(env).config;
+      if (!central) config = chatConfig(env).config;
     } catch (error) { return failure(c, error); }
     inFlight = true;
     const chosen = mode;
@@ -158,13 +185,18 @@ export function registerContaboChatRoutes<E extends ChatEnv>(api: Hono<E>, envir
         return queue;
       };
       try {
-        const summary = await streamTurn(config, turns, chosen, (e: StreamEvent) => {
-          void send(e.type, e.type === "phase" ? { phase: e.phase } : { text: e.text });
-        }, controller.signal);
+        const summary = central
+          ? await orchestratorTurn(central, turns, chosen as Parameters<typeof orchestratorTurn>[2], (e: TurnEvent) => {
+            void send(e.type, e.type === "phase" ? { phase: e.phase, label: e.label } : e.type === "reset" ? {} : { text: e.text });
+          }, controller.signal)
+          : await streamTurn(config as PilotConfig, turns, chosen as Parameters<typeof streamTurn>[2], (e: StreamEvent) => {
+            void send(e.type, e.type === "phase" ? { phase: e.phase } : { text: e.text });
+          }, controller.signal);
         await send("done", { outcome: "answered", ...summary });
       } catch (error) {
-        const code = error instanceof ContaboPilotError ? error.code : "pilot_unavailable";
-        await send("error", { outcome: "failed", code });
+        const code = error instanceof ContaboPilotError || error instanceof OrchestratorError ? error.code : "pilot_unavailable";
+        const detail = error instanceof OrchestratorError ? error.detail : null;
+        await send("error", { outcome: "failed", code, ...(detail ? { detail } : {}) });
       } finally {
         inFlight = false;
       }
