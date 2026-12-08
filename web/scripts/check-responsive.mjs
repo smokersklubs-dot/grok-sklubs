@@ -53,7 +53,8 @@ const PAGES = [
   "section=cards&long=1",
   "section=cards&type=trajectory&long=1", "section=cards&type=trajectory&theme=dark&lang=en", // L158 « Créations » (TrajectoryCard.tsx)
   "section=cards&type=batch&long=1", "section=cards&type=batch&theme=dark&lang=en", // L99 lots en parallèle (BatchCard.tsx)
-  "section=routines&long=1", "section=chat&math=1&theme=dark&lang=en", "section=chat&retired=1", // L142 L143 L156 (GalleryRoutines.tsx), L136 L147 L150 (GalleryChat.tsx)
+  "section=routines&long=1", "section=chat&math=1&theme=dark&lang=en", "section=chat&charts=1", "section=chat&charts=1&theme=dark&lang=en", // « Graphiques dans les réponses » (ChatChart.tsx)
+  "section=chat&retired=1", // L142 L143 L156 (GalleryRoutines.tsx), L136 L147 L150 (GalleryChat.tsx)
   "section=today",
   "section=landing", "section=landing&theme=dark&lang=en", "section=landing&empty=1", // the public launch page (Landing.tsx)
   "section=landing&os=android", "section=landing&os=android&install=1&theme=dark&lang=en", "section=download", "section=download&os=android", "section=download&os=android&install=1&theme=dark&lang=en", "section=download&os=android&empty=1", "section=download&os=windows", "section=download&os=mac&theme=dark&lang=en", "section=download&os=ios", "section=download&os=linux&empty=1", // Android: web app install first, APK folded (AndroidInstall.tsx)
@@ -87,6 +88,8 @@ const PAGES = [
   "section=groupes&long=1", "section=groupes&long=1&theme=dark&lang=en", "section=groupes&empty=1",
   "section=masquage&long=1", "section=masquage&long=1&theme=dark&lang=en",
   "section=evaluation", "section=evaluation&theme=dark&lang=en",
+  "section=constellation&n=60", "section=constellation&n=60&list=1&long=1", "section=constellation&n=60&theme=dark&lang=en", "section=constellation&empty=1", // « Constellation de l'équipe » (GalleryConstellation.tsx)
+  "section=catalogue&long=1", "section=catalogue&tab=skills", "section=catalogue&theme=dark&lang=en", "section=catalogue&empty=1", // « Catalogue de bots et compétences » (Catalogue.tsx)
   "section=skills&long=1",
   "section=pages", "section=pages&theme=dark&lang=en", // + workshop safety notices and signed addresses (PageSafety.tsx)
   "section=skills&theme=dark&lang=en",
