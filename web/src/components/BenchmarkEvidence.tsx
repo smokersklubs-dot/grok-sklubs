@@ -17,7 +17,7 @@ export function BenchmarkEvidence() {
     passed: "Passed", pending: "Pending", "not-run": "Not run",
     caveat: "CI results are not model scores. Unmeasured cost, scores and response times are not displayed."
   };
-  return <section className="evaluation-comparison" aria-label={labels.title}>
+  return <section className="benchmark-evidence" aria-label={labels.title}>
     <h4>{labels.title}</h4>
     <p className="muted small">{labels.snapshot} · {benchmarkEvidenceDate}</p>
     <p className="muted small">{labels.caveat}</p>
