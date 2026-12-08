@@ -36,6 +36,7 @@ import { config } from "./config.js";
 import { q } from "./db.js";
 import { hasPassword, ownerId } from "./googlelogin.js"; import { checkSecondFactor, twoFactorOn } from "./twofactor.js";
 import { markVerified } from "./publicsignup.js";
+import { mailHtml, type MailAction } from "./mailhtml.js";
 import type { Locale } from "./shared.js";
 import { audit, clip, now, randomToken, sha256, users, type UserRecord } from "./store.js";
 import type { SecondStep } from "./twofactor.js";
@@ -69,8 +70,10 @@ export const mailConfigured = () => { const s = smtpSettings(); return !!s && !!
 
 export class AccountMailError extends Error { constructor(public status: 400 | 401 | 403 | 409 | 502, message: string) { super(message); } }
 
-/** Sends one plain-text e-mail with the instance's SMTP account. Throws AccountMailError with a readable reason. */
-export async function sendSystemMail(to: string, subject: string, text: string): Promise<void> {
+/** Sends one e-mail with the instance's SMTP account: the plain text, plus an HTML version when given (both parts,
+ * multipart/alternative: Nodemailer's `text` and `html`, https://nodemailer.com/message/). Throws AccountMailError with a
+ * readable reason. */
+export async function sendSystemMail(to: string, subject: string, text: string, html?: string): Promise<void> {
   const s = smtpSettings();
   if (!s || !s.from) throw new AccountMailError(409, "This server cannot send e-mails yet (no SMTP account).");
   let host = s.host;
@@ -84,12 +87,16 @@ export async function sendSystemMail(to: string, subject: string, text: string):
     connectionTimeout: 15_000, greetingTimeout: 15_000, socketTimeout: 30_000,
   });
   try {
-    await transport.sendMail({ from: { name: "Sklubot", address: s.from }, to, subject, text });
+    await transport.sendMail({ from: { name: "Sklubot", address: s.from }, to, subject, text, ...(html ? { html } : {}) });
   } catch (err) {
     // Nodemailer's message carries the server's answer (e.g. "Invalid login: 535 …"), never the password.
     throw new AccountMailError(502, clip(String((err as Error).message ?? "send failed").replace(/\s+/g, " "), 300));
   } finally { transport.close(); }
 }
+
+/** The HTML part of a link e-mail (mailhtml.ts), with the server's logo (web/public/icon-192.png). */
+export const linkMailHtml = (text: string, link: string, action: MailAction, locale: Locale) =>
+  mailHtml(text, link, action, locale, `${config.publicUrl}/icon-192.png`);
 
 /** Logs a failed background send without the recipient's link (the token is never logged). */
 const logFailure = (what: string) => (err: unknown) => console.error(`[account-mail] ${what} not sent: ${(err as Error).message}`);
@@ -120,7 +127,8 @@ const m = (locale: Locale, english: string, vars: Record<string, string> = {}) =
 /** Before sign-in: the posted language, else the browser's (Accept-Language) among the 7, else English. */
 const pickLoc = (value: unknown, acceptLanguage?: string | null): Locale => pickLocale(value, acceptLanguage);
 
-/** The e-mails themselves, in the account's language. Plain text: nothing to render, nothing to inject. */
+/** The e-mails themselves, in the account's language. The plain text is the source; the link e-mails also get an HTML
+ * part built from it (mailhtml.ts: every word escaped, the one link the server made). */
 const MAILS = {
   reset: {
     fr: (link: string) => ({ subject: "Sklubot : choisis un nouveau mot de passe", text: `Bonjour,\n\nQuelqu'un (sans doute toi) a demandé à changer le mot de passe de ton compte Sklubot.\n\nPour choisir un nouveau mot de passe, ouvre ce lien (valable 30 minutes, une seule fois) :\n${link}\n\nTous les appareils connectés à ton compte seront déconnectés.\n\nSi ce n'est pas toi, ignore cet e-mail : ton mot de passe ne change pas.\n\n— Sklubot (${config.publicUrl})` }),
@@ -181,7 +189,7 @@ const MAILS = {
 /** "Recevoir un lien de connexion par e-mail" (emaillink.ts): sent after answering, never logged with its link. */
 export function sendLinkMail(kind: "signIn" | "signUp", to: string, locale: Locale, link: string) {
   const mail = byLocale(locale, MAILS[kind])(link);
-  setImmediate(() => { void sendSystemMail(to, mail.subject, mail.text).catch(logFailure(kind === "signIn" ? "sign-in link e-mail" : "sign-up link e-mail")); });
+  setImmediate(() => { void sendSystemMail(to, mail.subject, mail.text, linkMailHtml(mail.text, link, kind, locale)).catch(logFailure(kind === "signIn" ? "sign-in link e-mail" : "sign-up link e-mail")); });
 }
 
 // ── Tokens ──────────────────────────────────────────────────────────────────
@@ -280,10 +288,11 @@ export function registerAccountMailPublic(api: Hono<any>, deps: AccountMailDeps)
     const user = users.byEmail(email);
     if (user) {
       const token = newResetToken(user.id);
-      const mail = byLocale(user.locale, MAILS.reset)(`${config.publicUrl}/?reset=${encodeURIComponent(token)}`);
+      const link = `${config.publicUrl}/?reset=${encodeURIComponent(token)}`;
+      const mail = byLocale(user.locale, MAILS.reset)(link);
       audit(user.id, "account", "Password reset e-mail requested");
       // Sent after answering: an existing account must not answer more slowly than an unknown address.
-      setImmediate(() => { void sendSystemMail(user.email, mail.subject, mail.text).catch(logFailure("password reset e-mail")); });
+      setImmediate(() => { void sendSystemMail(user.email, mail.subject, mail.text, linkMailHtml(mail.text, link, "reset", user.locale)).catch(logFailure("password reset e-mail")); });
     }
     return c.json({ ok: true });
   }));
@@ -383,11 +392,12 @@ export function registerAccountMailPrivate(api: Hono<any>, deps: AccountMailDeps
     });
     audit(user.id, "account", `E-mail address change to ${email} requested (confirmation link sent to the new address)`);
     const taken = !!users.byEmail(email);
-    const confirm = byLocale(user.locale, MAILS.confirm)(`${config.publicUrl}/?email_change=${encodeURIComponent(token)}`);
+    const confirmLink = `${config.publicUrl}/?email_change=${encodeURIComponent(token)}`;
+    const confirm = byLocale(user.locale, MAILS.confirm)(confirmLink);
     const notice = byLocale(user.locale, MAILS.notice)(email);
     setImmediate(() => {
       // An address that already has an account gets nothing (the answer above is the same, so nothing is revealed).
-      if (!taken) void sendSystemMail(email, confirm.subject, confirm.text).catch(logFailure("address confirmation e-mail"));
+      if (!taken) void sendSystemMail(email, confirm.subject, confirm.text, linkMailHtml(confirm.text, confirmLink, "confirm", user.locale)).catch(logFailure("address confirmation e-mail"));
       void sendSystemMail(user.email, notice.subject, notice.text).catch(logFailure("change-of-address notice"));
     });
     return c.json({ applied: false, pending: pendingChange(user.id) });
