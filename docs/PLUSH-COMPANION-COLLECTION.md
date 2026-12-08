@@ -20,7 +20,7 @@ Le choix reste explicite. Les profils 3D et les avatars déjà présents sont co
 
 ## Organisation des visuels
 
-Les neuf sources résident dans `web/public/companions/plush/`. `catalog.mjs` décrit les formes, couleurs, palettes et rectangles de chaque portrait. `getPlushSprite()` associe une sélection validée à une source PNG et à un `viewBox` SVG. La fenêtre SVG montre le portrait concerné sans recoloriser ni réenregistrer le PNG d'origine. Les planches entières restent disponibles dans le dépôt.
+Les neuf sources résident dans `web/public/companions/plush/`. `catalog.mjs` décrit les formes, couleurs, palettes et rectangles de chaque portrait. `getPlushSprite()` associe une sélection validée à une source PNG et à un `viewBox` SVG. Un `clipPath` propre au portrait limite aussi le dessin à ce rectangle : le centrage `meet` ne doit pas laisser apparaître une case voisine dans les marges. La première colonne possède, lorsque nécessaire, un bord gauche par rangée pour exclure les libellés longs tout en conservant les formes larges. Les PNG d'origine ne sont ni recolorisés ni réenregistrés et restent disponibles dans le dépôt.
 
 Cette méthode conserve l'apparence des illustrations. Elle ne crée ni maillage, ni volume observable sous plusieurs angles, ni poils animés. La résolution et le fond des portraits restent ceux des images sources. Les pastilles du sélecteur servent de repères de couleur ; l'éclairage et la texture du rendu illustré peuvent faire varier la teinte perçue.
 
@@ -69,9 +69,24 @@ Contrôles locaux exécutés le 8 décembre 2026 :
 - Character Lab : 23 tests unitaires, compilation et 14 tests d'intelligence sur fixtures réussis. Ces fixtures ne sont pas un essai d'un modèle connecté.
 - Suite web générale : 213 réussites, 60 ignorés, aucun échec. La suite serveur complète n'est pas qualifiée ici : le lanceur rencontre une restriction IPC, puis l'essai avec le chargeur direct rencontre des prérequis d'environnement manquants et a été interrompu.
 
-Le navigateur local échoue au démarrage avec `socket() failed: Operation not permitted`. Aucun résultat visuel local n'est revendiqué. Le workflow `Live Companion V5` inclut cinq nouveaux scénarios navigateur : catalogue de démonstration, application et retour au profil 3D, isolation des comptes, états/audio du bot courant, clavier et viewport mobile. Les résultats GitHub Actions et les captures doivent être examinés sur le commit livré avant de considérer ces scénarios comme réussis.
+Le navigateur local échoue au démarrage avec `socket() failed: Operation not permitted`. Aucun résultat visuel local n'est revendiqué. La qualification navigateur a été réalisée dans GitHub Actions sur le commit de code `ba8150616e943299b9938e38c303a563ef767892`, après correction des fenêtres et du clip SVG :
 
-Pour ouvrir la démonstration après installation, lancer `npm run dev -w web -- --host 127.0.0.1 --port 5190`, puis ouvrir `http://127.0.0.1:5190/?dev=plush&lang=fr`. Les boutons d'état de cette page sont explicitement simulés. Dans le chat, utiliser le menu du bot, « Afficher le compagnon », puis « Collection peluche ».
+| Contrôle GitHub Actions | Résultat |
+| --- | --- |
+| [Live Companion V5, run 47949935483](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47949935483) | Types, build, bundle, 19 tests i18n, 23 tests Node et **10 scénarios Chromium réussis** |
+| [Character Lab 3D, run 47949935429](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47949935429) | Qualification réussie, dont les **5 scénarios navigateur** du laboratoire existant |
+
+Les cinq nouveaux scénarios couvrent la page de comparaison, l'application explicite et le retour au profil 3D, l'isolation des comptes, les états/audio du bon bot, le clavier et le viewport mobile. Ils vérifient aussi la reprise après une erreur du lecteur audio et le passage au mouvement réduit. Les événements et appels de ces scénarios restent simulés.
+
+L'[archive de preuve](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47949935483/artifacts/16116704963) contient 27 captures, dont 12 grilles de 18 portraits. Les **216 cadrages ont été examinés visuellement** : aucun voisin, libellé de planche ou séparateur parasite visible ; corps, visages, bras et pieds conservés à l'échelle de l'interface. Trois captures sans retouche sont conservées ici, avec leur [provenance](plush/evidence/provenance.json) :
+
+- [Sélecteur et 18 formes sur ordinateur](plush/evidence/collection-desktop.png).
+- [Dialogue de sélection à 390 px](plush/evidence/picker-mobile.png).
+- [Compagnon appliqué dans la galerie de chat](plush/evidence/companion-in-chat.png).
+
+La proposition est la [PR #89](https://github.com/smokersklubs-dot/grok-sklubs/pull/89), en brouillon sur #84. Les preuves ci-dessus portent sur le commit de code indiqué ; l'ajout ultérieur de ce bilan et des captures ne change pas le code exécuté. La CI générale du dépôt est un contrôle distinct : son résultat global n'est pas revendiqué ici. Aucun déploiement, essai sur téléphone physique ni appel authentifié n'est attesté par ces captures.
+
+Pour ouvrir la démonstration après installation, lancer `npm run dev -w web -- --host 127.0.0.1 --port 5190`, puis ouvrir `http://127.0.0.1:5190/?dev=plush&lang=fr`. Les boutons d'état de cette page sont explicitement simulés. Dans le chat, utiliser le menu du bot, « Afficher le compagnon », puis « Choisir un compagnon ».
 
 ## Étape suivante : véritables personnages 3D à fourrure
 
