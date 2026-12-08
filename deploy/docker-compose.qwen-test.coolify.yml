@@ -3,7 +3,7 @@
 # aucun planificateur, aucun ordinateur de bot, aucun accès Docker. Pas de domaine : écoute seulement sur le loopback
 # du VPS (127.0.0.1:13080), à ouvrir par un tunnel SSH. Variables privées à poser dans Coolify (pas de « :? » :
 # Coolify 4.4.7 prend ce message pour une valeur) : SKLUBOT_QWEN_TEST_SESSION_SECRET, SKLUBOT_QWEN_TEST_SETUP_CODE,
-# QWEN_GATEWAY_TOKEN.
+# QWEN_GATEWAY_TOKEN, SKLUBOT_ORCHESTRATOR_TOKEN (clé client « sklubot » de l'orchestrateur).
 services:
   sklubot-qwen-test:
     build:
@@ -30,6 +30,12 @@ services:
       CONTABO_PILOT_HOST: "qwen-gateway"
       CONTABO_PILOT_PORT: "8000"
       CONTABO_PILOT_TOKEN: "${QWEN_GATEWAY_TOKEN}"
+      # Intelligence centrale (dépôt contabo, ai-orchestrator) : chaque tour passe par sa file de priorités unique,
+      # avec la clé client « sklubot » de cette application. Sans ces variables, la page parle à la passerelle directement.
+      CONTABO_ORCHESTRATOR_HOST: "ai-orchestrator"
+      CONTABO_ORCHESTRATOR_PORT: "8000"
+      CONTABO_ORCHESTRATOR_TOKEN: "${SKLUBOT_ORCHESTRATOR_TOKEN}"
+      CONTABO_ORCHESTRATOR_TIMEOUT_MS: "3600000"
     volumes:
       - qwen_test_data:/data
     read_only: true
