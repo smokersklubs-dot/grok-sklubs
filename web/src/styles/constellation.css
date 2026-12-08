@@ -54,6 +54,9 @@
 .cst-tip-task { margin: 0; font-size: var(--fs-ui); line-height: var(--lh-ui); color: var(--text-2); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .cst-tip-open { align-self: flex-start; }
 .cst-state { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: var(--fs-meta); font-weight: 550; color: var(--text-2); white-space: nowrap; }
+/* In the list, the state never pushes the row past a phone's edge: it may shrink (ellipsis), the face never does. */
+.cst-row > .cst-state { flex: 0 1 auto; min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
+.cst-row > .avatar { flex: none; }
 .cst-typing { font-weight: 450; color: var(--text-3); }
 @keyframes cst-in { from { opacity: 0; } to { opacity: 1; } }
 
@@ -84,6 +87,7 @@
   .cst-chips { order: 3; flex: 1 1 100%; }
   .cst-legend { left: 10px; bottom: 10px; }
   .cst-zoom { right: 10px; bottom: 10px; }
+  .cst-row { gap: 10px; padding: 8px; }
 }
 @media (pointer: coarse) {
   .cst-chip { height: 36px; }
