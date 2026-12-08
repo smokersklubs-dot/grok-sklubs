@@ -1,3 +1,4 @@
+import { ArtifactProjectTools } from "./ArtifactProjectTools";
 import { useEffect, useId, useRef, useState } from "react";
 import { askConfirm } from "./AskDialog";
 import { api, ApiError, errText } from "../api";
@@ -133,6 +134,12 @@ export function ReactArtifactEditor({ token, versionId, editable, newerVersion, 
     <nav className="react-artifact-files" aria-label={t("reactArtifact.files")}>
       {draft.project.files.map((f) => <button type="button" className="btn btn-small" aria-pressed={f.path === selected?.path} key={f.path} onClick={() => setFile(f.path)}>{f.path}</button>)}
     </nav>
+    <ArtifactProjectTools key={context} project={draft.project} original={draft.original} selected={selected?.path ?? ""} editable={!!canWrite && !busy} onChange={(project) => {
+      if (!canWrite || busy) return;
+      setDraft({ ...draft, project }); setSaved(false); setDiagnostics([]); setError(""); setCompileFailed(false);
+      if (!project.files.some((f) => f.path === file)) setFile(project.entry);
+      onDirtyChange(sourceChanged(project, draft.original));
+    }} />
     <label className="react-artifact-label" htmlFor={inputId}>{t("reactArtifact.source", { file: selected?.path ?? "" })}</label>
     <textarea id={inputId} className="input react-artifact-source" value={selected?.content ?? ""} onChange={(e) => change(e.target.value)} readOnly={!canWrite || busy} spellCheck={false} autoCapitalize="off" autoCorrect="off" aria-describedby={statusId} />
     <ErrorNote>{error}</ErrorNote>
