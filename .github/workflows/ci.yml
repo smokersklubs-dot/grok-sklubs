@@ -6,7 +6,7 @@ name: ci
 
 on:
   push:
-    branches: [main, 'claude/**']
+    branches: [main, 'claude/**', 'release/**']
   pull_request:
   workflow_dispatch:
 
