@@ -85,7 +85,7 @@ export function ReactArtifactEditor({ token, versionId, editable, newerVersion, 
   const change = (content: string) => {
     if (!draft || !selected || !canWrite || busy || checking) return;
     const project = { ...draft.project, files: draft.project.files.map((f) => f.path === selected.path ? { ...f, content } : f) };
-    setDraft({ ...draft, project }); setSaved(false);
+    setDraft({ ...draft, project }); setSaved(false); setCheckResult(null); setDiagnostics([]); setError(""); setCompileFailed(false);
     onDirtyChange(sourceChanged(project, draft.original));
   };
   const checkDraft = async () => {
@@ -94,7 +94,7 @@ export function ReactArtifactEditor({ token, versionId, editable, newerVersion, 
     checkAbort.current = controller;
     const ticket = context, generation = loadGeneration.current, submitted = draft.project;
     const isCurrent = () => mounted.current && activeContext.current === ticket && loadGeneration.current === generation && checkAbort.current === controller;
-    setChecking(true); setCheckResult(null); setError(""); setDiagnostics([]);
+    setChecking(true); setCheckResult(null); setError(""); setDiagnostics([]); setConflict(false); setCompileFailed(false);
     try {
       const report = await api<DraftCheck>("POST", `/pages/${encodeURIComponent(token)}/react-project/check`, { expectedVersionId: draft.versionId, project: submitted }, controller.signal);
       if (!isCurrent()) return;
@@ -102,6 +102,8 @@ export function ReactArtifactEditor({ token, versionId, editable, newerVersion, 
       setCheckResult({ project: submitted, report });
     } catch (e) {
       if (!isCurrent() || controller.signal.aborted) return;
+      setConflict(e instanceof ApiError && e.status === 409);
+      setCompileFailed(e instanceof ApiError && e.status === 422);
       setError(errText(e)); setDiagnostics(e instanceof ApiError ? sourceDiagnostics(e.details) : []);
     } finally { if (isCurrent()) { checkAbort.current = null; setChecking(false); } }
   };
@@ -109,7 +111,7 @@ export function ReactArtifactEditor({ token, versionId, editable, newerVersion, 
     if (!draft || !canWrite || !dirty || busy || checking) return;
     const ticket = context, generation = loadGeneration.current, submitted = draft.project;
     const isCurrent = () => mounted.current && activeContext.current === ticket && loadGeneration.current === generation;
-    setBusy(true); setError(""); setDiagnostics([]); setSaved(false); setConflict(false); setCompileFailed(false);
+    setBusy(true); setCheckResult(null); setError(""); setDiagnostics([]); setSaved(false); setConflict(false); setCompileFailed(false);
     try {
       const result = await api<{ versionId: number }>("PUT", `/pages/${encodeURIComponent(token)}/react-project`, { expectedVersionId: draft.versionId, project: submitted });
       if (!isCurrent()) return;
@@ -162,7 +164,7 @@ export function ReactArtifactEditor({ token, versionId, editable, newerVersion, 
     </nav>
     <ArtifactProjectTools key={context} project={draft.project} original={draft.original} selected={selected?.path ?? ""} editable={!!canWrite && !busy && !checking} onChange={(project) => {
       if (!canWrite || busy || checking) return;
-      setDraft({ ...draft, project }); setSaved(false); setDiagnostics([]); setError(""); setCompileFailed(false);
+      setDraft({ ...draft, project }); setSaved(false); setCheckResult(null); setDiagnostics([]); setError(""); setCompileFailed(false);
       if (!project.files.some((f) => f.path === file)) setFile(project.entry);
       onDirtyChange(sourceChanged(project, draft.original));
     }} />
