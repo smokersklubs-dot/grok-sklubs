@@ -1,3 +1,4 @@
+import {PlanningView} from "./PlanningView";
 import {GeoView} from "./GeoView";
 import {DiagramView} from "./DiagramView";
 import {CalculatorView} from "./CalculatorView";
@@ -11,6 +12,9 @@ import type { ReactNode } from "react";
 import { parseRichResponse, type Block } from "./contract";
 type Registry = { [K in Block["type"]]: (block: Extract<Block,{type:K}>) => ReactNode };
 const registry: Registry = {
+ timeline: b => <PlanningView plan={b}/>,
+ calendar: b => <PlanningView plan={b}/>,
+ kanban: b => <PlanningView plan={b}/>,
  map: b => <GeoView geo={b}/>,
  choropleth: b => <GeoView geo={b}/>,
  flowchart: b => <DiagramView diagram={b}/>,
@@ -51,6 +55,9 @@ const registry: Registry = {
 function BlockView({block}:{block:Block}) {
  switch(block.type) {
   case "text": return registry.text(block);
+  case "timeline": return registry.timeline(block);
+  case "calendar": return registry.calendar(block);
+  case "kanban": return registry.kanban(block);
   case "map": return registry.map(block);
   case "choropleth": return registry.choropleth(block);
   case "flowchart": return registry.flowchart(block);
