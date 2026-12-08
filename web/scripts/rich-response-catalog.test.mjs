@@ -9,10 +9,10 @@ test('114 unique catalog IDs in eight families',()=>{
  for(const entry of catalog) counts[entry.family]=(counts[entry.family]??0)+1;
  assert.deepEqual(counts,{layout:12,visualization:20,forms:15,navigation:10,indicators:12,controls:15,media:10,specialized:20});
 });
-test('only twenty-six candidates are advertised',()=>{
+test('only twenty-eight candidates are advertised',()=>{
  assert.deepEqual(catalog.filter(x=>x.status==='candidate').map(x=>x.id).sort(),candidateComponentIds().sort());
- assert.equal(candidateComponentIds().length,26);
- assert.equal(catalog.filter(x=>x.status==='planned').length,88);
+ assert.equal(candidateComponentIds().length,28);
+ assert.equal(catalog.filter(x=>x.status==='planned').length,86);
 });
 test('planned components cannot enter the v1 contract',()=>{
  for(const entry of catalog.filter(x=>x.status==='planned')) assert.throws(()=>parseRichResponse({version:1,blocks:[{type:entry.id}]}));
