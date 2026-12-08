@@ -6,7 +6,7 @@ name: ci
 
 on:
   push:
-    branches: [main, 'claude/**']
+    branches: [main, 'claude/**', 'release/**']
   pull_request:
   workflow_dispatch:
 
@@ -77,6 +77,7 @@ jobs:
       - name: Design, language and docs checks
         run: |
           npm run check:contrast -w web
+          npm run check:palette -w web
           npm run check:size
           npm run check:i18n
           npm run check:docs
