@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 const dist = join(dirname(fileURLToPath(import.meta.url)), "../dist");
 // Strings only the gallery has: its root marker, its title, its fake-API error text, its source path.
-const MARKERS = ["sklubot-dev-gallery", "galerie des états", "Exemple d'erreur : le serveur", "dev/Gallery", "gallery-swatch", "character-review-controls", "Jouer le signal de contrôle"];
+const MARKERS = ["sklubot-dev-gallery", "galerie des états", "Exemple d'erreur : le serveur", "dev/Gallery", "gallery-swatch", "character-review-controls", "Jouer le signal de contrôle", "plush-review-states"];
 
 if (!existsSync(dist)) {
   console.error("web/dist is missing: run `npm run build -w web` first.");

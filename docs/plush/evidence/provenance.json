@@ -1,0 +1,42 @@
+{
+  "repository": "smokersklubs-dot/grok-sklubs",
+  "pullRequest": 89,
+  "codeCommit": "ba8150616e943299b9938e38c303a563ef767892",
+  "runId": 47949935483,
+  "artifactId": 16116704963,
+  "artifactSha256": "55b4633002d82e263c87c7dfe1e8f8cfeb8186b7a7e2ee610f8437160953f64f",
+  "reviewedAt": "2026-12-08",
+  "reviewedGridColors": [
+    "violet",
+    "mint",
+    "sky",
+    "rose",
+    "cherry",
+    "orange",
+    "sun",
+    "emerald",
+    "turquoise",
+    "midnight",
+    "pearl",
+    "charcoal"
+  ],
+  "reviewedPortraitCount": 216,
+  "captureKind": "Chromium desktop and mobile viewport, simulated gallery data",
+  "files": [
+    {
+      "file": "collection-desktop.png",
+      "source": "plush-preview-illustrated--9ae3d--choice-and-works-on-mobile/plush-preview-desktop.png",
+      "sha256": "ee9581d4c8987ce3549dd52003491a8861cc8859277059d81562c989418d9674"
+    },
+    {
+      "file": "picker-mobile.png",
+      "source": "plush-mobile-picker-works--b6f35-g-and-honors-reduced-motion/plush-mobile-picker.png",
+      "sha256": "aa07d86214e02d37488a3c744f5f6bdb9de2f1471250d7c168fcae16de01477a"
+    },
+    {
+      "file": "companion-in-chat.png",
+      "source": "plush-illustrated-choice-n-a342e-serves-the-saved-3D-profile/plush-desktop-saved.png",
+      "sha256": "897cc917d885078c4458d5a4d012e9096f69374a8b705a19bfc0fe248da471ea"
+    }
+  ]
+}

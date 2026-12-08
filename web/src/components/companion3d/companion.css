@@ -22,3 +22,12 @@
 
 .companion-collection{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin:8px 0}.companion-collection label{display:grid;gap:4px;flex:1;min-width:120px}.companion-collection select{width:100%;min-width:0}.companion-panel.is-expanded .companion-stage{height:clamp(150px,30vh,300px);border-radius:16px;background:radial-gradient(ellipse at 50% 45%,color-mix(in srgb,var(--accent,#8b91d2) 12%,transparent),transparent 72%)}
 @media(max-width:600px){.companion-panel.is-expanded .companion-stage{height:clamp(120px,24vh,200px)}}
+
+.companion-panel.is-illustrated .companion-stage{background:#fcf9fa;border-radius:16px;overflow:hidden}
+.plush-live-portrait{position:absolute;inset:0}
+.companion-plush-settings{display:flex;align-items:center;gap:12px;flex:1 0 100%;flex-wrap:wrap}
+.companion-panel .companion-actions .btn,.companion-plush-settings .btn{min-height:44px}
+.plush-dialog{width:min(980px,calc(100vw - 24px));max-height:92dvh;overflow-y:auto}
+.plush-dialog .plush-picker{border:0;border-radius:0;background:transparent}
+.plush-dialog-notice{padding:10px 24px;color:var(--text);font-size:13px}
+@media(max-width:600px){.plush-dialog{width:calc(100vw - 16px)}.companion-actions .btn{max-width:100%}.companion-plush-settings{gap:8px}}

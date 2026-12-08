@@ -1,6 +1,14 @@
 # SKLUBOT — consignes de travail pour Claude Code
 
-## État courant — NOVA MASTER, passe artistique V6.1
+## Priorité actuelle - collection peluche, 18 formes et 12 couleurs
+
+La direction artistique choisie après NOVA est désormais la collection fourrure numérotée de 01 à 18, déclinée en 12 couleurs (216 variantes). Lire `docs/PLUSH-COMPANION-COLLECTION.md`. La branche `feat/plush-collection-216` est empilée sur `feat/living-character-3d-lab` (PR #84) ; elle ne remplace pas `main`. Intégrer les corrections propres à `main` avant une éventuelle fusion de l'ensemble.
+
+Cette livraison est un sélecteur d'illustrations avec mouvements de présentation et états issus du chat. Elle fournit les neuf planches PNG originales, un registre des 216 choix, une sauvegarde locale par compte/bot, un retour au profil 3D existant et une page DEV `?dev=plush&lang=fr`. Aucun nouveau modèle 3D fourrure, rig de visage ou lipsync n'est revendiqué. Les formes creuses demandent une véritable modélisation ; ne pas les remplacer par une sphère déformée en prétendant conserver le design.
+
+Conserver l'application explicite du choix, les avatars actuels, l'isolation du compte/bot et de l'audio, le mouvement réduit, les sept langues et le signalement des erreurs de stockage. La démo et les événements de galerie ne prouvent pas une mission de modèle réel. Le relevé de qualification sera dans le document de collection ; vérifier la révision du workflow Live Companion avant de conclure. Pas de fusion ou déploiement automatique.
+
+## Historique — NOVA MASTER, passe artistique V6.1
 
 Lire d’abord docs/COMPANION-ART-DIRECTION.md et tools/character-lab/VALIDATION.md : ils décrivent la qualification actuelle. Les sections V3–V6 ci-dessous sont un historique ; leurs annonces « non exécuté » ne remplacent pas les preuves plus récentes.
 

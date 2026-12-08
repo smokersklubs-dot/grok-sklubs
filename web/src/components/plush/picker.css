@@ -1,0 +1,72 @@
+.plush-picker {
+  --plush-accent: #6951ba;
+  --plush-soft: #f0ebfb;
+  container-type: inline-size; container-name: plush-picker;
+  width: 100%; min-width: 0; padding: 22px;
+  border: 1px solid var(--border, #e1dee8); border-radius: 22px;
+  background: var(--surface, #fff); color: var(--text, #292632);
+}
+.plush-picker-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 22px; }
+.plush-picker-eyebrow { display: block; margin-bottom: 5px; font-size: 11px; font-weight: 650; color: var(--text-2, #6d657a); letter-spacing: .04em; }
+.plush-picker-heading h2 { font-size: 22px; font-weight: 700; line-height: 1.2; }
+.plush-picker-count { margin: 3px 0 0; padding: 7px 10px; border-radius: 20px; background: var(--surface-2, #f6f3fa); color: var(--text-2, #6d657a); font-size: 11px; line-height: 1.5; text-align: center; }
+.plush-picker-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 24px; align-items: start; }
+.plush-picker-preview { min-width: 0; padding: 14px; border: 1px solid var(--border, #e1dee8); border-radius: 18px; background: var(--surface-2, #f8f6fb); }
+.plush-picker-stage { display: grid; place-items: center; min-height: 190px; overflow: hidden; border-radius: 13px; background: #fcf9fa; }
+.plush-picker-portrait { display: block; width: min(100%, 260px); aspect-ratio: 1; }
+.plush-picker-selection { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; padding: 14px 0 13px; }
+.plush-picker-selection strong { font-size: 16px; }
+.plush-picker-selection strong span { margin-right: 4px; color: var(--text-2, #6d657a); font-weight: 500; font-size: 12px; }
+.plush-picker-selection > span { color: var(--text-2, #6d657a); font-size: 12px; }
+.plush-picker-apply { display: flex; justify-content: center; align-items: center; gap: 8px; width: 100%; min-height: 46px; padding: 10px 15px; border-radius: 12px; background: var(--plush-accent); color: #fff; font-weight: 650; font-size: 13px; text-align: center; }
+.plush-picker-apply:hover:not(:disabled) { background: #59429f; }
+.plush-picker-apply:disabled { background: var(--surface-3, #e7e1ef); color: var(--text-2, #6d657a); cursor: default; }
+.plush-picker-local { margin: 10px 0 0; color: var(--text-2, #6d657a); font-size: 11px; line-height: 1.55; }
+.plush-picker fieldset { min-width: 0; padding: 0; border: 0; margin: 0; }
+.plush-picker legend { padding: 0; margin-bottom: 14px; font-size: 15px; line-height: 1.4; font-weight: 650; }
+.plush-picker-palette + .plush-picker-palette { margin-top: 15px; }
+.plush-picker-palette h3 { margin: 0 0 9px; color: var(--text-2, #6d657a); font-size: 11px; font-weight: 550; }
+.plush-picker-swatches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.plush-picker-color { display: flex; min-width: 44px; min-height: 74px; flex-direction: column; align-items: center; gap: 7px; padding: 7px 3px 5px; border: 1px solid transparent; border-radius: 12px; font-size: 10px; line-height: 1.35; text-align: center; overflow-wrap: anywhere; }
+.plush-picker-color:hover:not(:disabled) { background: var(--surface-2, #f6f3fa); }
+.plush-picker-color[aria-pressed="true"] { background: var(--plush-soft); border-color: #b7a4de; color: #3e286c; font-weight: 650; }
+.plush-picker-swatch { display: block; position: relative; width: 30px; height: 30px; flex: none; border: 1px solid rgb(0 0 0 / 12%); border-radius: 50%; }
+.plush-picker-check { position: absolute; right: -5px; bottom: -3px; display: grid; place-items: center; width: 16px; height: 16px; border: 2px solid #fff; border-radius: 50%; background: #6249a9; color: #fff; font-size: 10px; line-height: 1; }
+.plush-picker .plush-picker-shapes { margin-top: 25px; }
+.plush-picker-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px; }
+.plush-picker-shape { position: relative; display: flex; flex-direction: column; min-width: 44px; min-height: 44px; padding: 23px 6px 10px; border: 1px solid var(--border, #e1dee8); border-radius: 14px; background: #fcf9fa; color: #35303e; text-align: center; }
+.plush-picker-shape:hover:not(:disabled) { border-color: #a28acb; box-shadow: 0 2px 8px rgb(61 43 90 / 6%); }
+.plush-picker-shape[aria-pressed="true"] { border: 2px solid var(--plush-accent); padding: 22px 5px 9px; box-shadow: 0 0 0 2px var(--plush-soft); }
+.plush-picker-shape-number { position: absolute; top: 8px; left: 9px; color: #706876; font-size: 10px; font-variant-numeric: tabular-nums; }
+.plush-picker-shape-check { position: absolute; top: 6px; right: 7px; color: var(--plush-accent); font-size: 13px; font-weight: 700; }
+.plush-picker-thumbnail { display: block; width: 100%; aspect-ratio: 1; pointer-events: none; }
+.plush-picker-shape-name { display: block; width: 100%; margin-top: 5px; font-size: 11px; line-height: 1.4; font-weight: 550; overflow-wrap: anywhere; }
+.plush-picker button:focus-visible { outline: 3px solid var(--focus, #8b62db); outline-offset: 3px; }
+.plush-picker fieldset:disabled button { opacity: .55; }
+@media (max-width: 700px) {
+  .plush-picker { padding: 16px; border-radius: 18px; }
+  .plush-picker-heading { gap: 10px; }
+  .plush-picker-heading h2 { font-size: 20px; }
+  .plush-picker-top { gap: 16px; }
+  .plush-picker-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .plush-picker-heading { flex-direction: column; margin-bottom: 17px; }
+  .plush-picker-count { padding: 0; background: none; text-align: left; }
+  .plush-picker-top { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .plush-picker-portrait { width: min(100%, 210px); }
+  .plush-picker-stage { min-height: 180px; }
+  .plush-picker-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .plush-picker-color { font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plush-picker, .plush-picker * { scroll-behavior: auto; }
+}
+@container plush-picker (max-width: 600px) {
+  .plush-picker-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container plush-picker (max-width: 380px) {
+  .plush-picker-heading { flex-direction: column; }
+  .plush-picker-count { padding: 0; background: none; text-align: left; }
+  .plush-picker-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

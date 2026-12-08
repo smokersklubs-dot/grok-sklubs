@@ -1,0 +1,68 @@
+html:has(.plush-review), html:has(.plush-review) body, html:has(.plush-review) #root {
+  height: auto;
+  min-height: 100%;
+  overflow: visible;
+}
+html:has(.plush-review) body { background: #f7f7fb; }
+.plush-review {
+  --surface: #fff;
+  --surface-2: #f8f6fb;
+  --surface-3: #e9e4f0;
+  --text: #292632;
+  --text-2: #696173;
+  --border: #e5e0ec;
+  --focus: #7956bd;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 38px 26px 56px;
+  color: var(--text);
+  color-scheme: light;
+}
+.plush-review *, .plush-review *::before, .plush-review *::after { box-sizing: border-box; }
+.plush-review-header { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin-bottom: 27px; }
+.plush-review-brand { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; color: #6951a5; font-size: 11px; line-height: 1.4; font-weight: 750; letter-spacing: .14em; }
+.plush-review-brand > span { width: 9px; height: 9px; border-radius: 50%; background: #9a7fce; box-shadow: 0 0 0 4px #ebe5f5; }
+.plush-review-header h1 { margin: 0; font-size: clamp(29px, 4vw, 42px); line-height: 1.14; letter-spacing: -.035em; font-weight: 750; }
+.plush-review-description { margin: 9px 0 0; color: var(--text-2); font-size: 13px; line-height: 1.5; }
+.plush-review-total { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; flex: none; padding: 16px 21px; border: 1px solid #e8e1f1; border-radius: 20px; background: #f0ebf7; }
+.plush-review-total strong { color: #64459d; font-size: 47px; font-weight: 750; line-height: 1; letter-spacing: -.055em; font-variant-numeric: tabular-nums; }
+.plush-review-total span { margin-top: 8px; color: #6a587b; font-size: 11px; line-height: 1.4; white-space: nowrap; }
+.plush-review-demo { padding: 20px; border: 1px solid var(--border); border-radius: 18px; background: #fff; }
+.plush-review-demo-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 7px 18px; margin-bottom: 14px; }
+.plush-review-demo-heading h2 { margin: 0; font-size: 15px; line-height: 1.4; font-weight: 700; }
+.plush-review-demo-heading p { margin: 0; color: var(--text-2); font-size: 11px; line-height: 1.5; }
+.plush-review-states { display: flex; flex-wrap: wrap; gap: 7px; }
+.plush-review-states button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 44px; min-height: 44px; padding: 10px 12px; border: 1px solid #e5e0eb; border-radius: 11px; background: #faf9fc; color: #64596f; font: inherit; font-size: 11px; line-height: 1.4; cursor: pointer; }
+.plush-review-states button:hover { border-color: #b6a2d4; background: #f5f0fb; }
+.plush-review-states button[aria-pressed="true"] { border-color: #aa91d1; background: #eee6fa; color: #513576; font-weight: 650; }
+.plush-review-states button:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.plush-review-state-dot { display: block; width: 6px; height: 6px; flex: none; border-radius: 50%; background: #c4bdce; }
+.plush-review-states button[aria-pressed="true"] .plush-review-state-dot { background: #8060b7; }
+.plush-review-status { min-height: 19px; margin: 10px 3px; color: #356a56; font-size: 12px; line-height: 1.5; }
+.plush-review-status.is-error { color: #a13645; }
+.plush-review > .plush-picker { box-shadow: 0 9px 32px rgb(44 31 73 / 3%); }
+@media (max-width: 600px) {
+  .plush-review { padding: 25px 14px 36px; }
+  .plush-review-header { gap: 12px; align-items: flex-start; margin-bottom: 21px; }
+  .plush-review-brand { margin-bottom: 12px; font-size: 10px; }
+  .plush-review-header h1 { max-width: 220px; font-size: 30px; }
+  .plush-review-description { font-size: 11px; }
+  .plush-review-total { margin-top: 2px; padding: 12px 10px; border-radius: 16px; }
+  .plush-review-total strong { font-size: 35px; }
+  .plush-review-total span { font-size: 9px; margin-top: 6px; }
+  .plush-review-demo { padding: 16px 13px; }
+  .plush-review-demo-heading { display: block; }
+  .plush-review-demo-heading p { margin-top: 6px; }
+  .plush-review-states { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .plush-review-states button { padding: 9px 6px; font-size: 11px; }
+}
+@media (max-width: 360px) {
+  .plush-review-header h1 { font-size: 26px; }
+  .plush-review-total span { white-space: normal; max-width: 80px; text-align: right; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plush-review, .plush-review * { scroll-behavior: auto; }
+  .plush-review-states button { transition: none; }
+}
