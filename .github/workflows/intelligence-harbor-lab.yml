@@ -1,0 +1,43 @@
+name: intelligence-harbor-lab
+on:
+  push:
+    branches: ['release/im-benchmark-lab']
+    paths: ['scripts/intelligence/external-lab/harbor/**', '.github/workflows/intelligence-harbor-lab.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-harbor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned Harbor source in isolated environment
+        run: |
+          python -m venv "$RUNNER_TEMP/harbor-lab"
+          "$RUNNER_TEMP/harbor-lab/bin/python" -m pip install "harbor @ git+https://github.com/harbor-framework/harbor.git@a05affba3e7ac7720a5b7244f73f3989a39b27b0"
+          "$RUNNER_TEMP/harbor-lab/bin/harbor" --help
+      - name: Run synthetic adapter and verifier
+        working-directory: scripts/intelligence/external-lab/harbor
+        run: |
+          export PYTHONPATH="$PWD"
+          "$RUNNER_TEMP/harbor-lab/bin/harbor" run -t tasks/file-repair -a sklubot_harbor_fixture:FixtureAgent --n-concurrent 1
+          python - <<'PY'
+          from pathlib import Path
+          rewards = list(Path("jobs").rglob("reward.txt"))
+          markers = list(Path("jobs").rglob("fixture-only.txt"))
+          assert len(rewards) == 1 and rewards[0].read_text().strip() == "1", rewards
+          assert len(markers) == 1, markers
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: harbor-synthetic-evidence
+          path: scripts/intelligence/external-lab/harbor/jobs
+          retention-days: 7
+          if-no-files-found: warn
