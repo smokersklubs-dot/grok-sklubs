@@ -45,6 +45,11 @@ export function ThreadPanel({ botId, seq }: { botId: string; seq: number }) {
   useEffect(() => {
     input.current?.focus();
   }, [seq]);
+  // OBT-087: a reply shown here is read — the thread's dot goes off (server threadseen.ts).
+  const lastSeq = replies[replies.length - 1]?.seq ?? 0;
+  useEffect(() => {
+    if (lastSeq) void api("POST", `/bots/${encodeURIComponent(botId)}/threads/${seq}/read`).catch(() => undefined);
+  }, [botId, seq, lastSeq]);
   useLayoutEffect(() => {
     const el = scroller.current;
     if (el) el.scrollTop = el.scrollHeight;

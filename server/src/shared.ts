@@ -229,7 +229,7 @@ export interface Bot {
   /** Wave 6: the workspace this bot (one of yours) is shared to, if any. */
   sharing?: BotShare | null;
   generation: number;
-  unread: number;
+  unread: number; /** OBT-087: a thread holds a reply not opened yet (a dot, no number). */ threadUnread?: boolean;
   memberIds: string[];
   preview: string;
   lastActivityAt: number;

@@ -2,6 +2,7 @@ import { ConvError } from "./convs.js";
 import { q } from "./db.js";
 import { audit, clip, now, rows, type BotRecord } from "./store.js";
 import { fold } from "./agent/recall.js";
+import { markThreadRead, markThreadUnread, unreadThreads } from "./threadseen.js";
 
 /**
  * OBT-076 (docs/cleanroom/11-openbot.md) — a thread (the side conversation under one message) by hand: rename it,
@@ -20,7 +21,7 @@ q.run(`CREATE TABLE IF NOT EXISTS thread_meta (
 
 export const THREAD_UNDO_MS = 8_000;
 export const THREAD_TITLE_MAX = 80;
-export interface ThreadItem { thread: number; title: string; about: string; replies: number; lastAt: number; archived: boolean }
+export interface ThreadItem { thread: number; title: string; about: string; replies: number; lastAt: number; archived: boolean; /** OBT-087: a reply not opened yet */ unread: boolean }
 interface Meta { title: string; archived: number; deleted_at: number | null }
 
 const meta = (bot: BotRecord, thread: number) => q.get<Meta>("SELECT title, archived, deleted_at FROM thread_meta WHERE bot_id = ? AND generation = ? AND thread = ?", bot.id, bot.generation, thread);
@@ -41,11 +42,11 @@ function parentOf(bot: BotRecord, thread: number) {
 /** The threads of the open conversation, the latest first. `archived`: the archived ones instead. Threads being deleted are left out. */
 export function listThreads(bot: BotRecord, archived = false): ThreadItem[] {
   const found = q.all<{ thread: number; n: number; last: number }>("SELECT thread, COUNT(CASE WHEN kind = 'message' THEN 1 END) AS n, MAX(created_at) AS last FROM rows WHERE bot_id = ? AND generation = ? AND thread > 0 GROUP BY thread ORDER BY last DESC", bot.id, bot.generation);
-  const out: ThreadItem[] = [];
+  const out: ThreadItem[] = [], fresh = new Set(unreadThreads(bot.id, bot.generation));
   for (const f of found) {
     const m = meta(bot, f.thread), p = rows.get(bot.id, bot.generation, f.thread);
     if (m?.deleted_at || !!m?.archived !== archived) continue;
-    out.push({ thread: f.thread, title: m?.title ?? "", about: p?.body.kind === "message" ? clip(p.body.text.replace(/\s+/g, " ").trim(), 120) : "", replies: f.n, lastAt: f.last, archived });
+    out.push({ thread: f.thread, title: m?.title ?? "", about: p?.body.kind === "message" ? clip(p.body.text.replace(/\s+/g, " ").trim(), 120) : "", replies: f.n, lastAt: f.last, archived, unread: fresh.has(f.thread) });
   }
   return out;
 }
@@ -94,6 +95,13 @@ export function renameThread(bot: BotRecord, thread: number, title: string): voi
 export function archiveThread(bot: BotRecord, thread: number, archived: boolean): void {
   parentOf(bot, thread);
   put(bot, thread, { archived: archived ? 1 : 0 });
+  if (archived) markThreadRead(bot.id, bot.generation, thread); // put away: nothing left to signal
+}
+
+/** OBT-087 (threadseen.ts): opening a thread reads it; « Marquer comme non lu » brings its dot back. */
+export function markThread(bot: BotRecord, thread: number, read: boolean): void {
+  parentOf(bot, thread);
+  if (read) markThreadRead(bot.id, bot.generation, thread); else markThreadUnread(bot.id, bot.generation, thread);
 }
 
 /** Someone wrote in the thread: an archived one is open again. */
@@ -114,7 +122,7 @@ const key = (bot: BotRecord, thread: number) => `${bot.id}:${bot.generation}:${t
 export function deleteThread(bot: BotRecord, thread: number, busy: boolean, at = now()): number {
   parentOf(bot, thread);
   if (busy) throw new ConvError(409, "The bot is working in this thread: wait for it to finish, or stop it, then delete.");
-  put(bot, thread, { deleted_at: at });
+  put(bot, thread, { deleted_at: at }); markThreadRead(bot.id, bot.generation, thread);
   const k = key(bot, thread);
   clearTimeout(timers.get(k));
   const t = setTimeout(() => { timers.delete(k); purge(bot.id, bot.generation, thread, bot); }, THREAD_UNDO_MS);

@@ -129,6 +129,7 @@ function BotRow({ bot, live, active, collapsed }: { bot: Bot; live: Live; active
           </span>
         )}
         {!collapsed && bot.unread > 0 && <span className="count-badge" aria-label={tn("sidebar.unread", bot.unread)}>{bot.unread > 99 ? "99+" : bot.unread}</span>}
+        {!collapsed && bot.unread === 0 && bot.threadUnread && <span className="thread-dot" role="img" aria-label={t("sidebar.threadUnread")} title={t("sidebar.threadUnread")} />}
       </button>
       {!collapsed && !bot.access && (
         <button type="button" className="icon-btn bot-row-more" aria-label={t("sidebar.botMenu", { name: bot.name })} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>

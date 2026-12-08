@@ -196,6 +196,7 @@ select.input { padding-right: 8px; }
 
 .count-badge { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--info); color: var(--on-strong); font-size: 11.5px; font-weight: 650; line-height: 20px; text-align: center; }
 .count-badge.is-attention { background: var(--warn); }
+.thread-dot { flex: none; width: 9px; height: 9px; margin: 0 5px; border-radius: 50%; background: var(--info); } /* OBT-087: an unread thread, no number */
 
 .avatar { position: relative; display: inline-flex; flex: none; line-height: 0; }
 .avatar svg { display: block; overflow: visible; }
