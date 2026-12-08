@@ -1,3 +1,4 @@
+import {LayoutView,IndicatorView} from "./LayoutIndicatorsView";
 import {ExchangePanel} from "./ExchangePanel";
 import {DashboardView} from "./DashboardView";
 import {ComparisonView} from "./ComparisonView";
@@ -15,6 +16,28 @@ import type { ReactNode } from "react";
 import { parseRichResponse, type Block } from "./contract";
 type Registry = { [K in Block["type"]]: (block: Extract<Block,{type:K}>) => ReactNode };
 const registry: Registry = {
+ "row": b => <LayoutView spec={b} render={child=><BlockView block={child}/>}/>,
+ "column": b => <LayoutView spec={b} render={child=><BlockView block={child}/>}/>,
+ "grid": b => <LayoutView spec={b} render={child=><BlockView block={child}/>}/>,
+ "card": b => <LayoutView spec={b} render={child=><BlockView block={child}/>}/>,
+ "divider": b => <LayoutView spec={b} render={child=><BlockView block={child}/>}/>,
+ "spacer": b => <LayoutView spec={b} render={child=><BlockView block={child}/>}/>,
+ "tabs": b => <LayoutView spec={b} render={child=><BlockView block={child}/>}/>,
+ "accordion": b => <LayoutView spec={b} render={child=><BlockView block={child}/>}/>,
+ "section": b => <LayoutView spec={b} render={child=><BlockView block={child}/>}/>,
+ "split": b => <LayoutView spec={b} render={child=><BlockView block={child}/>}/>,
+ "stack": b => <LayoutView spec={b} render={child=><BlockView block={child}/>}/>,
+ "badge": b => <IndicatorView spec={b}/>,
+ "status": b => <IndicatorView spec={b}/>,
+ "progress": b => <IndicatorView spec={b}/>,
+ "rating": b => <IndicatorView spec={b}/>,
+ "trend": b => <IndicatorView spec={b}/>,
+ "delta": b => <IndicatorView spec={b}/>,
+ "counter": b => <IndicatorView spec={b}/>,
+ "score": b => <IndicatorView spec={b}/>,
+ "alert": b => <IndicatorView spec={b}/>,
+ "notification": b => <IndicatorView spec={b}/>,
+ "stat-card": b => <IndicatorView spec={b}/>,
  dashboard: b => <DashboardView spec={b} renderBlock={child=><BlockView block={child}/>}/>,
  comparison: b => <ComparisonView spec={b}/>,
  timeline: b => <PlanningView plan={b}/>,
@@ -60,6 +83,28 @@ const registry: Registry = {
 function BlockView({block}:{block:Block}) {
  switch(block.type) {
   case "text": return registry.text(block);
+  case "row": return registry["row"](block);
+  case "column": return registry["column"](block);
+  case "grid": return registry["grid"](block);
+  case "card": return registry["card"](block);
+  case "divider": return registry["divider"](block);
+  case "spacer": return registry["spacer"](block);
+  case "tabs": return registry["tabs"](block);
+  case "accordion": return registry["accordion"](block);
+  case "section": return registry["section"](block);
+  case "split": return registry["split"](block);
+  case "stack": return registry["stack"](block);
+  case "badge": return registry["badge"](block);
+  case "status": return registry["status"](block);
+  case "progress": return registry["progress"](block);
+  case "rating": return registry["rating"](block);
+  case "trend": return registry["trend"](block);
+  case "delta": return registry["delta"](block);
+  case "counter": return registry["counter"](block);
+  case "score": return registry["score"](block);
+  case "alert": return registry["alert"](block);
+  case "notification": return registry["notification"](block);
+  case "stat-card": return registry["stat-card"](block);
   case "dashboard": return registry.dashboard(block);
   case "comparison": return registry.comparison(block);
   case "timeline": return registry.timeline(block);
