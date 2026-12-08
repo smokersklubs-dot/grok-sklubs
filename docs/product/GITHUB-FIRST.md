@@ -12,9 +12,12 @@ Owner direction, 2026-12-08: before implementing or strengthening a feature, fin
 7. For blocked or deferred integration, write a Claude/Codex handoff with upstream references, target files, decision, test plan, prerequisites and exact blockers. A note is not an implemented feature.
 
 ## Product scope
-PM01 product UX; PM02 companion 3D; PM03 voice; PM04 virtual office; PM05 workflow studio; PM06 marketplace; PM07 app builder; PM08 creative studio; PM09 knowledge center; PM10 life assistant; PM11 deep research; PM12 web/mobile/desktop coherence; PM13 end-to-end qualification.
+PM01 product UX; PM02 companion 3D; PM03 voice; PM04 virtual office — deferred: no new 3D office development for now; preserve existing office functionality; PM05 workflow studio; PM06 marketplace; PM07 app builder; PM08 creative studio; PM09 knowledge center; PM10 life assistant; PM11 deep research; PM12 web/mobile/desktop coherence; PM13 end-to-end qualification.
 
 ## Non-negotiable boundaries
 Preserve the existing product and its companion identity. No copying proprietary UI assets, characters, prompts or code without permission. No SKLUBS business data in shared/collective intelligence or benchmark ingestion; strictly private workspace requires separate explicit authorization. Never expose credentials or sensitive security findings in public repositories. No unapproved paid model calls, cloud spend or production deployment. Distinguish references, installed dependencies, implemented adapters, tests and live results. Do not claim Claude read a note unless confirmed.
 
 This policy applies to Product Master and future feature development, not merely the benchmark laboratory.
+
+## Owner scope decision — 2026-12-08
+Proceed with all other Product Master workstreams. Defer the 3D virtual office until the owner explicitly reopens that scope. This does not defer the 3D companions, voice animation, or improvements to existing non-3D collaboration tools. Do not remove the existing office or introduce a 3D office dependency.
