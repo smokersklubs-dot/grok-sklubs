@@ -2,13 +2,14 @@
  * « Sklubot au travail »: the right-hand panel of the demo window, like the app's own (DetailsPanel.tsx): the bot's
  * character, name and role, then its tabs Activité / Tâches / Bibliothèque with the app's labels. It lives with the
  * scenario (lib/workDemo.ts): the tab follows what is happening; Activité has the app's sections in its order (À venir
- * with the live step, Pépites, Incidents, Ordinateur with its screen preview, Se connecter à un site — the GitHub rows are
- * left out), Tâches the « Promo de samedi » task from 0/4 to 4/4, Bibliothèque the
- * files as they are made. While the researcher browses the web, the panel shows its details and its computer awake.
+ * with the live step, Pépites, Incidents, Ordinateur with its screen preview, Se connecter à un site, Mon ordinateur
+ * (MyComputer.tsx), the folded « Appel vocal » — the GitHub rows are left out), Tâches the « Promo de samedi » task from
+ * 0/4 to 4/4, Bibliothèque the files as they are made. While the researcher browses the web, the panel shows its details
+ * and its computer awake; once the owner has decided, Activité again, the owner's own computer now linked.
  * On a phone a third column does not fit: WorkPanelStrip is the same tabs, compact, above the chat.
  */
 import { useT, type Key } from "../../i18n";
-import { B, doneAt, panelOnResearcher, panelTabAt, type BeatName } from "../../lib/workDemo";
+import { B, computerLinkedAt, doneAt, panelOnResearcher, panelTabAt, type BeatName } from "../../lib/workDemo";
 import { Icon, type IconName } from "../Icon";
 import { ATLAS, Face, LEAD, NOVA, type Look } from "./cast";
 
@@ -39,6 +40,9 @@ const TABS: { id: ReturnType<typeof panelTabAt>; key: Key }[] = [
   { id: "activity", key: "details.tab.activity" }, { id: "tasks", key: "details.tab.tasks" }, { id: "library", key: "details.tab.library" },
 ];
 
+/** The owner's own computer, once linked (a device's name, as Sklubot Relais reports it: not translated). */
+const MY_DEVICE = "MacBook Pro";
+
 const chipOf = (beat: number): Key => (beat >= B.decided ? "task.chip.done" : beat >= B.approve ? "task.chip.needs_input" : "task.chip.working");
 
 export function WorkPanel({ beat }: { beat: number }) {
@@ -50,6 +54,7 @@ export function WorkPanel({ beat }: { beat: number }) {
   const last = FEED.filter((l) => beat >= B[l.at] && (!atlas || l.who === ATLAS)).at(-1);
   const done = doneAt(beat);
   const awake = atlas;
+  const linked = computerLinkedAt(beat);
   return (
     <aside className="wd-panel">
       <div className="wd-panel-top"><Icon name="settings" size={16} /><Icon name="close" size={16} /></div>
@@ -97,6 +102,24 @@ export function WorkPanel({ beat }: { beat: number }) {
             </div>
             <span className="wd-ghost-btn"><Icon name="key" size={13} />{t("signinSite.button")}</span>
           </section>
+          <section className="wd-sec wd-mine-pc">
+            <div className="wd-section-head"><b>{t("relay.mine")}</b><span className="wd-link">{t("details.manage")}</span></div>
+            {linked ? (
+              <div className="wd-screen-card wd-relay" key="linked">
+                <span className="wd-thumb"><Icon name="monitor" size={18} /></span>
+                <span className="wd-screen-text">
+                  <b>{MY_DEVICE}<span className="wd-badge"><Icon name="check" size={10} />{t("ln.work.linked")}</span></b>
+                  <span className="wd-pc-state is-awake">{t("relay.online")}</span>
+                </span>
+              </div>
+            ) : (
+              <>
+                <p className="wd-muted is-3">{t("relay.noneHint")}</p>
+                <span className="wd-small-btn"><Icon name="plus" size={13} />{t("relay.link")}</span>
+              </>
+            )}
+          </section>
+          <p className="wd-disclosure">{t("voice.heading")}</p>
         </div>
         <div className={`wd-pane ${tab === "tasks" ? "is-on" : ""}`}>
           <div className="wd-section-head"><b>{t("sidebar.tasks")}</b><span className="wd-link">{t("details.seeAll")}</span></div>

@@ -4798,6 +4798,7 @@ export const fr: Dict = {
   "ln.work.sub2": "Prix concurrents",
   "ln.work.sub3": "Message client",
   "ln.work.sub4": "Ta validation",
+  "ln.work.linked": "Relié",
   "command.subtitle": "Toute ton équipe, en direct",
   "command.loading": "Chargement de ton équipe…",
   "command.refresh": "Actualiser",

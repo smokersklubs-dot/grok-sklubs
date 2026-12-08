@@ -4663,6 +4663,7 @@ export const pt: PartialDict = {
   "ln.work.sub2": "Preços da concorrência",
   "ln.work.sub3": "Mensagem para clientes",
   "ln.work.sub4": "Sua aprovação",
+  "ln.work.linked": "Vinculado",
   "command.subtitle": "Toda a sua equipe, ao vivo",
   "command.loading": "Carregando sua equipe…",
   "command.refresh": "Atualizar",

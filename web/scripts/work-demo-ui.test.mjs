@@ -6,7 +6,8 @@
 // Checked: scrubbing the page shows the scenario's steps in order, and scrolling back takes them away again; the
 // moving window is hidden from assistive tech while the scenario is there as an ordered list, with a link to skip the
 // section; under reduced motion the section is a still, readable composition (final state, every step listed, no frame
-// loop); the window's own interface (not the characters, who keep their colours) has no orange and no violet.
+// loop); the window's own interface (not the characters, who keep their colours) has no orange and no violet; the right-hand
+// panel has « Mon ordinateur » (linked at the end) and « Appel vocal », and both fit; the light theme is light throughout.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
@@ -66,6 +67,9 @@ async function at(page, f) {
       buttons: [...document.querySelectorAll(".wd-panel .wd-ghost-btn")].map((e) => e.textContent),
       preview: !!document.querySelector(".wd-panel .wd-thumb .wd-cmp"),
       strip: !!document.querySelector(".wd-pstrip"),
+      mine: document.querySelector(".wd-panel .wd-mine-pc")?.textContent ?? null,
+      linked: !!document.querySelector(".wd-panel .wd-mine-pc .wd-badge"),
+      voice: document.querySelector(".wd-panel .wd-disclosure")?.textContent ?? null,
     };
   });
 }
@@ -96,10 +100,23 @@ for (const width of [1440, 390]) {
       if (!phone) {
         const one = await at(page, 0.68);
         assert.deepEqual([seen[8].files, one.files, seen[9].files], [0, 1, 2], "files appear in the library as they are made");
-        assert.deepEqual(seen[0].sections, ["À venir", "Pépites", "Incidents", "Ordinateur"], "Activité has the app's sections, in its order");
+        assert.deepEqual(seen[0].sections, ["À venir", "Pépites", "Incidents", "Ordinateur", "Mon ordinateur"], "Activité has the app's sections, in its order");
         assert.deepEqual(seen[0].buttons, ["Lancer la chasse aux pépites", "Se connecter à un site"]);
+        assert.equal(seen[0].mine, "Mon ordinateurGérerRelie ton propre ordinateur pour que tes bots puissent le voir et l’utiliser, avec ton accord à chaque fois.Relier un ordinateur", "« Mon ordinateur » as in the app, not linked yet");
+        assert.equal(seen[0].voice, "Appel vocal", "« Appel vocal », folded, below it");
         assert.deepEqual([seen[0].pc, seen[7].pc], ["Ordinateur Linux de LinaEn veille — se réveille au besoin", "Ordinateur Linux de AtlasAu travail"], "the computer wakes up while the researcher searches");
         assert.deepEqual([seen[0].preview, seen[7].preview, seen.at(-1).preview], [false, true, false], "the screen preview shows the price comparison during the search");
+      }
+      const end = await at(page, 0.86);
+      assert.equal(end.tab, "Activité", "once the owner has decided, the panel is back on Activité");
+      if (!phone) {
+        assert.ok(end.linked && /MacBook Pro.*Relié.*Connecté/.test(end.mine), `« Mon ordinateur » is linked at the end (${end.mine})`);
+        const fit = await page.evaluate(() => {
+          const panel = document.querySelector(".wd-panel").getBoundingClientRect();
+          const box = (s) => document.querySelector(`.wd-panel .wd-pane.is-on ${s}`)?.getBoundingClientRect();
+          return { panel: panel.bottom, mine: box(".wd-mine-pc")?.bottom, voice: box(".wd-disclosure")?.bottom, screen: innerHeight };
+        });
+        assert.ok(fit.mine && fit.voice && fit.voice <= fit.panel && fit.voice <= fit.screen, `« Mon ordinateur » and « Appel vocal » fit in the panel (${JSON.stringify(fit)})`);
       }
       const back = await at(page, 0.3);
       assert.deepEqual(back.on, seen[2].on, "scrolling back takes the later steps away");
@@ -180,3 +197,39 @@ test("the window's interface is in Palette H: no orange, no violet (characters k
     } finally { await ctx.close(); }
   }
 });
+
+for (const width of [1440, 390]) {
+  test(`light theme: window, chat, cards and panel take the app's light look (${width} px)`, { skip, timeout: 120_000 }, async () => {
+    const looks = {};
+    for (const theme of ["light", "dark"]) {
+      const { ctx, page } = await open({ theme, width, height: width < 600 ? 844 : 900 });
+      try {
+        await at(page, 0.86);
+        looks[theme] = await page.evaluate(() => {
+          const lum = (c) => { const m = /rgba?\(([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)/.exec(c); if (!m) return null; const [r, g, b] = [m[1], m[2], m[3]].map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+          const css = (s, pseudo) => { const e = document.querySelector(s); return e ? getComputedStyle(e, pseudo) : null; };
+          return {
+            theme: document.documentElement.dataset.theme,
+            win: lum(css(".wd-win", "::before").backgroundColor),
+            chat: lum(css(".wd-main", "::before").backgroundColor),
+            text: lum(css(".wd-head-who").color),
+            card: lum(css(".wd-ask").backgroundColor),
+            bar: lum(css(".wd-composer").backgroundColor),
+            page: lum(getComputedStyle(document.querySelector(".pub")).backgroundColor),
+            panel: document.querySelector(".wd-panel .wd-mine-pc") ? lum(css(".wd-panel .wd-mine-pc .wd-screen-card").backgroundColor) : null,
+          };
+        });
+      } finally { await ctx.close(); }
+    }
+    const L = looks.light, D = looks.dark;
+    assert.equal(L.theme, "light");
+    assert.equal(D.theme, "dark");
+    for (const k of ["win", "chat", "card", "bar"]) {
+      assert.ok(L[k] > 0.8, `light: ${k} is light (${L[k]})`);
+      assert.ok(D[k] < 0.05, `dark: ${k} is dark (${D[k]})`);
+    }
+    assert.ok(L.text < 0.05 && D.text > 0.8, "the text follows the theme");
+    assert.ok(Math.abs(L.win - L.page) < 0.1 && Math.abs(D.win - D.page) < 0.05, "the window sits on the page's own background, in both themes");
+    if (width >= 600) assert.ok(L.panel > 0.8 && D.panel < 0.05, "the right-hand panel follows the theme");
+  });
+}

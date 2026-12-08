@@ -89,14 +89,19 @@ export function stepAt(beat: number, late = false): number {
   return 0;
 }
 
-/** The tab the right-hand panel shows at a beat (it follows what is happening, as the app's own panel would). */
+/** The tab the right-hand panel shows at a beat (it follows what is happening, as the app's own panel would): back to
+ * Activité once the owner has decided, where « Mon ordinateur » now shows the owner's own computer, linked. */
 export function panelTabAt(beat: number): "activity" | "tasks" | "library" {
+  if (beat >= B.decided) return "activity";
   if (beat >= B.approve) return "tasks";
   if (beat >= B.back1) return "library";
   if (beat >= B.hand1) return "activity";
   if (beat >= B.task) return "tasks";
   return "activity";
 }
+
+/** « Mon ordinateur » (the owner's own computer, Sklubot Relais): « Relier un ordinateur » at first, linked at the end. */
+export const computerLinkedAt = (beat: number): boolean => beat >= B.decided;
 
 /** Whose details the panel shows: the researcher while it browses the web, else the team lead. */
 export const panelOnResearcher = (beat: number): boolean => beat >= B.wait && beat < B.back1;

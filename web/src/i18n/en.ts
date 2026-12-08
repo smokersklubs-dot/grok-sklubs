@@ -4796,6 +4796,7 @@ export const en = {
   "ln.work.sub2": "Competitors’ prices",
   "ln.work.sub3": "Customer message",
   "ln.work.sub4": "Your approval",
+  "ln.work.linked": "Linked",
   "command.subtitle": "Your whole team, live",
   "command.loading": "Loading your team…",
   "command.refresh": "Refresh",

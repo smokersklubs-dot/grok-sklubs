@@ -4623,6 +4623,7 @@ export const zh: PartialDict = {
   "ln.work.sub2": "竞品价格",
   "ln.work.sub3": "客户消息",
   "ln.work.sub4": "你的批准",
+  "ln.work.linked": "已绑定",
   "command.subtitle": "你的整个团队，实时",
   "command.loading": "正在加载你的团队…",
   "command.refresh": "刷新",
