@@ -9,6 +9,8 @@ import { REACTIONS, type ActivityKind, type Attachment, type Bot, type Live, typ
 import { isHumanSummary } from "../lib/callSummary"; import { planWork, senderKey, shown } from "../lib/workplan";
 import { callClock, clockTime, dividerLabel, elapsed, fileSize, liveDuration, workDuration } from "../lib/format";
 import { accentStyle } from "../lib/colors";
+import { splitCharts } from "../lib/chartspec";
+import { ChatChart } from "./ChatChart";
 import { renderMarkdown } from "../lib/markdown";
 import { PagePreview } from "./PagePreview"; import { AnnotateButton } from "./ImageAnnotate"; import { StepDetailButton } from "./StepDetail";
 import { FirstTaskIdeas, MentionedFiles, previewable, usePreview } from "./SpendSkillsFiles"; import { BotWelcome } from "./BotWelcome"; import { SetupGuideOffer } from "./StepGuide";
@@ -92,9 +94,14 @@ export function buildItems(all: Row[], running: boolean, thread = 0, viewer?: st
 
 /* ---------- Messages ---------- */
 
-const Markdown = memo(function Markdown({ text }: { text: string }) {
+function MdPart({ text }: { text: string }) {
   const html = useMemo(() => renderMarkdown(text), [text]); const ref = useMessageEnhance(html); // nod item 6: Copier, quotes
-  return <><div className="md" ref={ref} dangerouslySetInnerHTML={{ __html: html }} /><LinkPreview text={text} /></>; // L184 link preview (ChatPlus.tsx)
+  return <div className="md" ref={ref} dangerouslySetInnerHTML={{ __html: html }} />;
+}
+/** A reply, with its ```chart blocks drawn as charts (ChatChart.tsx, docs/GRAPHIQUES.md) between the Markdown parts. */
+const Markdown = memo(function Markdown({ text }: { text: string }) {
+  const parts = useMemo(() => splitCharts(text), [text]);
+  return <>{parts.map((p, i) => (p.kind === "chart" ? <ChatChart key={i} source={p.source} /> : <MdPart key={i} text={p.text} />))}<LinkPreview text={text} /></>; // L184 link preview (ChatPlus.tsx)
 });
 
 function SenderLabel({ origin, role }: { origin: Origin; role: "user" | "assistant" }) {

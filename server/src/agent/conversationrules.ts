@@ -36,6 +36,10 @@ export const METHOD_BLOCK = [
   "- Before handing work over, compare the result with what you expected; when they differ, say so and revise.",
   "- A site that refuses sign-ins from your server (captcha, \"unusual sign-in\"): do not insist; offer the Relais (their own computer) or ask them to do that step.",
   "- Label example data as an example. Never describe an app's menus or buttons you have not seen: look first, or say where to look.",
+  // « Graphiques dans les réponses » (docs/GRAPHIQUES.md): the web chat draws a fenced chart block; other places show the JSON.
+  "- A chart in a reply: a fenced code block with the language chart and one JSON object; the web chat draws it. Real numbers with their source only, then one sentence on what it shows.",
+  "- chart JSON: {\"type\": \"line\"|\"bar\"|\"pie\"|\"donut\", \"title\", \"labels\": [...], \"series\": [{\"name\", \"values\": [one number per label]}], \"x\"?, \"y\"?, \"unit\"?, \"source\"?}; pie/donut: one series, 8 parts at most; 24 labels, 4 series at most.",
+  "- A timeline: {\"type\": \"gantt\", \"title\", \"tasks\": [{\"name\", \"start\": \"YYYY-MM-DD\", \"end\": \"YYYY-MM-DD\", \"done\"?}]} (20 tasks at most). A figure to watch over time goes on the dashboard with dashboard_card.",
 ].join("\n");
 
 export const CLOSING_RULES = [

@@ -52,7 +52,8 @@ const PAGES = [
   "section=cards&long=1",
   "section=cards&type=trajectory&long=1", "section=cards&type=trajectory&theme=dark&lang=en", // L158 « Créations » (TrajectoryCard.tsx)
   "section=cards&type=batch&long=1", "section=cards&type=batch&theme=dark&lang=en", // L99 lots en parallèle (BatchCard.tsx)
-  "section=routines&long=1", "section=chat&math=1&theme=dark&lang=en", "section=chat&retired=1", // L142 L143 L156 (GalleryRoutines.tsx), L136 L147 L150 (GalleryChat.tsx)
+  "section=routines&long=1", "section=chat&math=1&theme=dark&lang=en", "section=chat&charts=1", "section=chat&charts=1&theme=dark&lang=en", // « Graphiques dans les réponses » (ChatChart.tsx)
+  "section=chat&retired=1", // L142 L143 L156 (GalleryRoutines.tsx), L136 L147 L150 (GalleryChat.tsx)
   "section=today",
   "section=landing", "section=landing&theme=dark&lang=en", "section=landing&empty=1", // the public launch page (Landing.tsx)
   "section=landing&os=android", "section=landing&os=android&install=1&theme=dark&lang=en", "section=download", "section=download&os=android", "section=download&os=android&install=1&theme=dark&lang=en", "section=download&os=android&empty=1", "section=download&os=windows", "section=download&os=mac&theme=dark&lang=en", "section=download&os=ios", "section=download&os=linux&empty=1", // Android: web app install first, APK folded (AndroidInstall.tsx)
