@@ -30,6 +30,9 @@ const root = document.getElementById("root");
 // production build, so this branch and the gallery's code are left out of it (npm run check:bundle -w web checks).
 if (root && import.meta.env.DEV && new URLSearchParams(location.search).get("dev") === "plush-pilot") {
   void import("./dev/PlushPilotReview").then((m) => m.mountPlushPilotReview(root));
+} else if (root && import.meta.env.DEV && new URLSearchParams(location.search).get("dev") === "tripo-studio") {
+  // The owner's Tripo production board (docs/TRIPO-PRODUCTION.md), against the owner-only /api/tripo routes.
+  void import("./dev/tripo/TripoStudio").then((m) => m.mountTripoStudio(root));
 } else if (root && import.meta.env.DEV && new URLSearchParams(location.search).get("dev") === "plush") {
   void import("./dev/PlushCollectionReview").then((m) => m.mountPlushCollectionReview(root));
 } else if (root && import.meta.env.DEV && new URLSearchParams(location.search).get("dev") === "characters") {
