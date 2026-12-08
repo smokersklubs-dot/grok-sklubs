@@ -1,5 +1,6 @@
 import { body, fail, HttpError } from "./routeinput.js"; import { knownErrorResponse, refusalText, serverErrorText } from "./apierrors.js"; import { GEM_HUNT, gemHuntCreatedText, gemHuntPrompt } from "./gemhunt.js"; import { isGemHuntPrompt } from "./clientshared/gemhunt.js"; import { effectiveDefaultLabel, labelModels, noAnsweringModel } from "./modellabels.js"; import { ComputerDiskFullError } from "./computerguard.js"; import { isLocale } from "./clientshared/locales.js"; import type { Locale } from "./shared.js";
-import { registerSectionRoutes } from "./sectionroutes.js"; import { reopenThread } from "./threadmeta.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { registerBrandKitRoutes } from "./brandkitroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js";
+import { QWEN_PRIVATE_ID, qwenModelChoice } from "./qwen-private.js"; import { registerContaboPilotRoutes } from "./contabo-pilot-routes.js"; import { registerContaboChatRoutes } from "./contabo-chat-routes.js";
+import { registerSectionRoutes } from "./sectionroutes.js"; import { reopenThread } from "./threadmeta.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { registerBrandKitRoutes } from "./brandkitroutes.js"; import { registerFactsRoutes } from "./factsroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js";
 import { createHash } from "node:crypto";
 import { freeLlmProviderFor, freeLlmRef, registerFreeLlmRoutes } from "./freellmapi.js";
 import { defaultFreeBackups, freeModelFamily } from "./free-model-relay.js";
@@ -509,6 +510,7 @@ api.use("*", async (c, next) => {
   c.set("user", user);
   await next();
 });
+registerContaboPilotRoutes(api, () => process.env, ownerId); registerContaboChatRoutes(api, () => process.env, ownerId);
 registerHostedPrivate(api);
 registerConnectorCatalog(api);
 registerGithubActivity(api,throttle);
@@ -547,20 +549,25 @@ api.put("/prefs", async (c) => {
 });
 
 // `bot`: the bot whose settings are open; the subscription tools' real model list is read on its computer first (if on).
-const availableModels = async (userId: string, botId?: string) => [
+const availableModels = async (userId: string, botId?: string, locale = "en") => withQwenChoice([
     // Hosted mode: the server's own models only for plans that use the operator's keys (never "bring your own key").
-    ...providersFor(userId).filter((p) => p.available() && modelAvailable(`${p.id}:${p.models[0] ?? ""}`, userId)).flatMap((p) => p.models.map((m) => ({ ref: `${p.id}:${m}`, provider: p.label, model: m, kind: "api" as const }))),
+    ...providersFor(userId).filter((p) => p.id !== QWEN_PRIVATE_ID && p.available() && modelAvailable(`${p.id}:${p.models[0] ?? ""}`, userId)).flatMap((p) => p.models.map((m) => ({ ref: `${p.id}:${m}`, provider: p.label, model: m, kind: "api" as const }))),
     // The user's own providers (Settings → Models): theirs only.
     ...apiProviders.list(userId).filter((p) => p.hasKey && p.preset !== "monservice").flatMap((p) => p.models.map((m) => ({ ref: `${p.id}:${m.id}`, provider: p.name, model: m.id, kind: "api" as const }))),
     ...(freeLlmProviderFor(userId)?.models ?? []).map((model) => ({ ref: freeLlmRef(model), provider: "FreeLLMAPI", model, kind: "api" as const })),
     // Hosted mode: an operator's providers lent to this account's plan (by name and models only).
     ...(lentProviderIds(userId).length ? apiProviders.lentTo(userId).flatMap((p) => p.models.map((m) => ({ ref: `${p.id}:${m}`, provider: p.name, model: m, kind: "api" as const }))) : []),
     ...(subscriptionEnginesFor(userId) ? await engineModelsFor(userId, botId) : []),
-  ].map((model) => ({ ...model, free: model.kind === "api" && !!freeModelFamily(model.ref, userId) }));
+  ].map((model) => ({ ...model, free: model.kind === "api" && !!freeModelFamily(model.ref, userId) })), userId, locale);
+/** « Qwen (serveur privé) » (qwen-private.ts): listed for the accounts that may use it, greyed out with the reason while it does not answer. */
+async function withQwenChoice<T extends { ref: string }>(list: T[], userId: string, locale: string): Promise<Array<T | NonNullable<Awaited<ReturnType<typeof qwenModelChoice>>>>> {
+  const qwen = await qwenModelChoice(userId, locale);
+  return qwen ? [...list, qwen] : list;
+}
 api.get("/models", async (c) => {
   const userId = c.get("user").id;
   await refreshFreePickerModels(userId);
-  return c.json({ models: labelModels(await availableModels(userId, c.req.query("bot")), userId, c.get("user").locale), defaultRef: defaultModelRef(), defaultLabel: effectiveDefaultLabel(userId, c.get("user").locale) }); // P7, P8 (modellabels.ts)
+  return c.json({ models: labelModels(await availableModels(userId, c.req.query("bot"), c.get("user").locale), userId, c.get("user").locale), defaultRef: defaultModelRef(), defaultLabel: effectiveDefaultLabel(userId, c.get("user").locale) }); // P7, P8 (modellabels.ts)
 });
 registerFreeLlmRoutes(api);
 
@@ -757,7 +764,7 @@ api.post("/bots/:id/duplicate", async (c) => {
 });
 
 // ── Sidebar sections ─────────────────────────────────────────────────────────
-registerSectionRoutes(api); registerChatComfortRoutes(api, ownBot, ownAgent); registerBrandKitRoutes(api); registerStopCauseRoutes(api); registerPersonalCommandRoutes(api); registerDoctorRoutes(api); registerComputerHoursRoutes(api); registerMailSignatureRoutes(api); registerCodeBoxRoutes(api, ownAgent); registerLiveActivityRoutes(api, ownBot); // L177 iPhone Live Activity push (liveactivity.ts) ; L91 hidden code box (codeboxroutes.ts) ; L95 computer hours (computerhoursroutes.ts) ; L83 mail signature (native/mailsignatureroutes.ts) ; L142 stop-cause chips (stopcauseroutes.ts) ; L152 personal / commands ; L153 « Docteur » (doctorroutes.ts)
+registerSectionRoutes(api); registerChatComfortRoutes(api, ownBot, ownAgent); registerBrandKitRoutes(api); registerFactsRoutes(api, ownAgent); registerStopCauseRoutes(api); registerPersonalCommandRoutes(api); registerDoctorRoutes(api); registerComputerHoursRoutes(api); registerMailSignatureRoutes(api); registerCodeBoxRoutes(api, ownAgent); registerLiveActivityRoutes(api, ownBot); // L177 iPhone Live Activity push (liveactivity.ts) ; L91 hidden code box (codeboxroutes.ts) ; L95 computer hours (computerhoursroutes.ts) ; L83 mail signature (native/mailsignatureroutes.ts) ; L142 stop-cause chips (stopcauseroutes.ts) ; L152 personal / commands ; L153 « Docteur » (doctorroutes.ts)
 
 // ── Pause (agent/pause.ts) ───────────────────────────────────────────────────
 // Owner only: pausing decides about the owner's bots, spend and subscriptions. Someone of a workspace a bot is shared

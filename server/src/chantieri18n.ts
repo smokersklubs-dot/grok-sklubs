@@ -5,6 +5,9 @@
 import type { Locale } from "./shared.js"; import { localize } from "./lang/index.js";
 
 export const CHANTIER_FR: Record<string, string> = {
+  "{n} claim(s) not backed by a validated fact: {list}": "{n} allégation(s) sans fait validé : {list}",
+  "{n} claim(s), all backed": "{n} allégation(s), toutes appuyées",
+  "every claim backed by a validated fact": "chaque allégation appuyée par un fait validé",
   "(accepted by you)": "(accepté par toi)",
   "(same model as the author: weaker evidence)": "(même modèle que l'auteur : preuve plus faible)",
   "A link joins tasks that do not exist: {from} → {to}.": "Un lien relie des tâches qui n'existent pas : {from} → {to}.",

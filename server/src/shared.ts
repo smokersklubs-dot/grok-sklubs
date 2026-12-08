@@ -1,4 +1,4 @@
-export * from "./failuretypes.js"; export type * from "./downloadtypes.js"; export type * from "./recruittypes.js"; export type * from "./roomroutingtypes.js"; // « Coordinateur d'échecs », « Bot recruteur », « Qui répond »
+export * from "./failuretypes.js"; export type * from "./facttypes.js"; export type * from "./downloadtypes.js"; export type * from "./recruittypes.js"; export type * from "./roomroutingtypes.js"; // « Coordinateur d'échecs », « Bot recruteur », « Qui répond »
 /**
  * Wire contract between the Sklubot server and web app.
  * Type-only: the web app imports this file with `import type`.
@@ -384,7 +384,7 @@ export type Card =
   /** A nudge from a quiet preparation pass: "Do it", "Later" (snoozed) or "Never for this" (the matter never comes back). */
   | { type: "nudge"; nudgeId: string; title: string; body: string; status: "pending" | "doing" | "later" | "never" }
   | { type: "question"; question: string; options: string[]; status: "pending" | "answered" | "dismissed"; answer?: string; /** L79 rich card (agent/richquestion.ts) */ why?: string; recommended?: string; irreversible?: boolean; multiple?: boolean; images?: string[]; questions?: { question: string; options: string[]; recommended?: string; multiple?: boolean; why?: string }[]; plan?: { steps: string[]; version: number; added?: string[]; removed?: string[] } }
-  | { type: "connect"; name: string; hint: string; reason: string; status: "pending" | "connected" | "skipped" } | /** L99 lots en parallèle (agent/batches.ts) */ BatchCard | /** DS-Bot item 8: data drawn in the chat (agent/viewcard.ts) */ ViewCard | /** L158 « Créations » (agent/creations.ts) */ TrajectoryCard | /** L91 hidden code box (agent/codebox.ts) */ CodeCard | /** L184 polls (polls.ts) */ PollCard | /** L157 « rien de perdu » (pagekeep.ts) */ PageLossCard | /** L153/L145 « pas à pas » (stepguide.ts) */ import("./guidetypes.js").StepGuideCard | /** L163 plan → tableau (boardplan.ts) */ import("./boardplantypes.js").BoardPlanCard | /** MCP elicitation (mcpelicit.ts) */ import("./elicittypes.js").ElicitCard
+  | { type: "connect"; name: string; hint: string; reason: string; status: "pending" | "connected" | "skipped" } | /** L99 lots en parallèle (agent/batches.ts) */ BatchCard | /** DS-Bot item 8: data drawn in the chat (agent/viewcard.ts) */ ViewCard | /** L158 « Créations » (agent/creations.ts) */ TrajectoryCard | /** L91 hidden code box (agent/codebox.ts) */ CodeCard | /** L184 polls (polls.ts) */ PollCard | /** L157 « rien de perdu » (pagekeep.ts) */ PageLossCard | /** L153/L145 « pas à pas » (stepguide.ts) */ import("./guidetypes.js").StepGuideCard | /** L163 plan → tableau (boardplan.ts) */ import("./boardplantypes.js").BoardPlanCard | /** MCP elicitation (mcpelicit.ts) */ import("./elicittypes.js").ElicitCard | /** « Faits validés » (agent/facttools.ts) */ import("./facttypes.js").ClaimsCard
   /** The bot needs the user on its screen (CAPTCHA, 2FA code, login, payment…) and waits until they hand it back, or `expiresAt`. */
   | { type: "takeover"; takeoverId: string; reason: TakeoverReason; detail: string; status: "pending" | "done" | "timeout" | "cancelled"; expiresAt: number }
   /**
@@ -719,7 +719,7 @@ export interface CheckinSettings { enabled: boolean; times: string[]; timezone: 
  * "subscription": runs through the official command-line tool of the provider inside the bot's own
  * computer, signed in with the user's personal subscription (Claude Pro/Max, ChatGPT Plus/Pro).
  */
-export interface ModelOption { ref: string; provider: string; model: string; kind: "api" | "subscription"; engine?: Engine; free?: boolean }
+export interface ModelOption { ref: string; provider: string; model: string; kind: "api" | "subscription"; engine?: Engine; free?: boolean; note?: string; unavailable?: true; costPerMessage?: number; privateServer?: true }
 
 /**
  * A model of a provider the user set up (Settings → Models → API providers). `contextWindow` in tokens; prices in $ per
@@ -770,11 +770,12 @@ export interface DeskTestRun {
 }
 /** A subscription tool's windows (fractions 0–1) and, in a summary, this month's tokens of its turns (from `usage`). */
 export interface SubscriptionUsage { engine: Engine; fiveHour: number | null; sevenDay: number | null; resetsAt: number | null; at: number; inputTokens?: number; outputTokens?: number; turns?: number }
+import type { UsageFigures } from "./usagefigures.js"; export type { UsageFigures };
 export interface UsageSummary {
   month: string;
   /** costUsd: known costs only. unknownTokens: tokens of calls to a model without a price; estimatedUsd: their conservative estimate (counted by budgets). */
-  totals: { inputTokens: number; outputTokens: number; turns: number; costUsd: number; unknownTokens: number; estimatedUsd: number };
-  byBot: { botId: string; name: string; inputTokens: number; outputTokens: number; turns: number; costUsd: number; unknownTokens: number; estimatedUsd: number }[];
+  totals: UsageFigures;
+  byBot: ({ botId: string; name: string } & UsageFigures)[];
   /** Models used this month without a known price ("coût inconnu"). */
   unknownModels: string[];
   budgetUsd: number | null;

@@ -253,6 +253,7 @@ function checkProblem(c: CodeCheck, keys: Set<string>): string | null {
     case "same_order": return !c.path || !c.field || !c.other?.path || !c.other.field ? "needs path, field, other.path and other.field" : null;
     case "text_present": return !c.path || (!c.texts?.length && !c.textsOf?.path) ? "needs a path and texts or textsOf" : null;
     case "image_size": return !c.width || !c.height ? "needs width and height" : null;
+    case "claims_supported": return c.path ? null : "no path";
   }
   return null;
 }

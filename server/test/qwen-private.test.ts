@@ -1,0 +1,209 @@
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { createServer, type IncomingMessage, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+
+process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "sklubot-qwen-private-test-"));
+process.env.SESSION_SECRET = "qwen-private-test-secret-qwen-private-test-secret";
+process.env.NO_SCHEDULER = "1";
+process.env.COMPUTER = "browser";
+
+const qp = await import("../src/qwen-private.js");
+const { users } = await import("../src/store.js");
+const { modelAvailable, resolveModel, defaultModelRef, ProviderError } = await import("../src/llm/index.js");
+const { operatorPaid } = await import("../src/hosted.js");
+const { equivalentRate, equivalentUsd, equivalentOf } = await import("../src/equivcost.js");
+
+const TOKEN = "t".repeat(40);
+type Seen = { path: string; auth: string; body: any };
+
+/** A fake gateway with the real one's contract (smokersklubs-dot/contabo gateway/server.py): no network leaves this machine. */
+async function fakeGateway(mode: "ok" | "busy" | "deny" = "ok"): Promise<{ server: Server; port: number; seen: Seen[] }> {
+  const seen: Seen[] = [];
+  const server = createServer((req: IncomingMessage, res) => {
+    let raw = "";
+    req.on("data", (c) => { raw += c; });
+    req.on("end", () => {
+      const auth = req.headers.authorization ?? "";
+      seen.push({ path: req.url ?? "", auth, body: raw ? JSON.parse(raw) : null });
+      if (req.url === "/healthz") { res.writeHead(200, { "content-type": "application/json" }); res.end('{"status":"gateway alive"}'); return; }
+      if (mode === "deny" || auth !== `Bearer ${TOKEN}`) { res.writeHead(401, { "content-type": "application/json" }); res.end('{"error":"unauthorized"}'); return; }
+      if (req.url === "/v1/models") { const b = '{"data":[{"id":"qwen4-35b-a3b"}]}'; res.writeHead(200, { "content-type": "application/json", "content-length": Buffer.byteLength(b) }); res.end(b); return; }
+      if (mode === "busy") { res.writeHead(429, { "content-type": "application/json" }); res.end('{"error":"pilot busy; retry later"}'); return; }
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      const send = (o: unknown) => res.write(`data: ${JSON.stringify(o)}\n\n`);
+      send({ choices: [{ delta: { reasoning_content: "Je réfléchis" } }] });
+      send({ choices: [{ delta: { content: "Bonjour " } }] });
+      send({ choices: [{ delta: { content: "!" }, finish_reason: "stop" }], timings: { prompt_n: 90, cache_n: 10, predicted_n: 20, predicted_per_second: 5 } });
+      res.end("data: [DONE]\n\n");
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  return { server, port: (server.address() as AddressInfo).port, seen };
+}
+const useGateway = (port: number, extra: Record<string, string> = {}) =>
+  qp._setQwenEnv(() => ({ QWEN_GATEWAY_HOST: "127.0.0.1", QWEN_GATEWAY_PORT: String(port), QWEN_GATEWAY_TOKEN: TOKEN, ...extra }));
+
+const owner = users.create("owner@example.com", "Owner", "unused", "fr");
+const customer = users.create("customer@example.com", "Client", "unused", "fr");
+
+test("settings: found by itself at qwen-gateway:8000, overridable, switchable off, never a URL", () => {
+  const d = qp.qwenSettings({});
+  assert.equal(d.host, "qwen-gateway"); assert.equal(d.port, 8000); assert.equal(d.token, null); assert.equal(d.forCustomers, false);
+  assert.deepEqual(qp.qwenConfig(d), { problem: "no_token" });
+  assert.deepEqual(qp.qwenConfig(qp.qwenSettings({ QWEN_GATEWAY_HOST: "off", QWEN_GATEWAY_TOKEN: TOKEN })), { problem: "off" });
+  assert.deepEqual(qp.qwenConfig(qp.qwenSettings({ QWEN_GATEWAY_HOST: "http://evil.example/x", QWEN_GATEWAY_TOKEN: TOKEN })), { problem: "invalid" });
+  assert.deepEqual(qp.qwenConfig(qp.qwenSettings({ QWEN_GATEWAY_TOKEN: "short" })), { problem: "invalid" });
+  assert.deepEqual(qp.qwenConfig(qp.qwenSettings({ QWEN_GATEWAY_PORT: "80a", QWEN_GATEWAY_TOKEN: TOKEN })), { problem: "invalid" });
+  const ok = qp.qwenConfig(qp.qwenSettings({ QWEN_GATEWAY_TOKEN: TOKEN }));
+  assert.ok("config" in ok && ok.config.host === "qwen-gateway" && ok.config.port === 8000);
+});
+
+test("who may use it: the owner always, other accounts only when shared; never an implicit default", async () => {
+  const g = await fakeGateway();
+  try {
+    useGateway(g.port);
+    assert.equal(qp.qwenAllowedFor(owner.id), true);
+    assert.equal(qp.qwenAllowedFor(customer.id), false);
+    assert.equal(modelAvailable(qp.QWEN_PRIVATE_REF, owner.id), true);
+    assert.equal(modelAvailable(qp.QWEN_PRIVATE_REF, customer.id), false);
+    assert.equal(modelAvailable(qp.QWEN_PRIVATE_REF, null), false);
+    assert.notEqual(defaultModelRef(), qp.QWEN_PRIVATE_REF);
+    assert.equal(resolveModel(qp.QWEN_PRIVATE_REF, owner.id).model, "qwen4-35b-a3b");
+    assert.equal(await qp.qwenModelChoice(customer.id, "fr"), null);
+    useGateway(g.port, { QWEN_PRIVATE_FOR_CUSTOMERS: "1" });
+    assert.equal(modelAvailable(qp.QWEN_PRIVATE_REF, customer.id), true);
+    assert.equal(operatorPaid(customer.id, qp.QWEN_PRIVATE_ID), false, "0 per message: never counted on the operator's budget");
+  } finally { g.server.close(); qp._setQwenEnv(null); }
+});
+
+test("picker entry: ready with no developer note; greyed out with a clear French reason otherwise", async () => {
+  const g = await fakeGateway();
+  try {
+    useGateway(g.port);
+    const ready = await qp.qwenModelChoice(owner.id, "fr");
+    assert.equal(ready?.provider, "Qwen (serveur privé)");
+    assert.equal(ready?.costPerMessage, 0);
+    assert.equal(ready?.unavailable, undefined);
+    assert.equal(ready?.note, undefined);
+    assert.ok(g.seen.some((s) => s.path === "/v1/models" && s.auth === `Bearer ${TOKEN}`));
+    // Found without its key: detected through /healthz (no token sent), and the missing variable is named.
+    qp._setQwenEnv(() => ({ QWEN_GATEWAY_HOST: "127.0.0.1", QWEN_GATEWAY_PORT: String(g.port) }));
+    const noKey = await qp.qwenModelChoice(owner.id, "fr");
+    assert.equal(noKey?.unavailable, true);
+    assert.match(noKey!.note, /QWEN_GATEWAY_TOKEN/);
+    assert.equal(g.seen.filter((s) => s.path === "/healthz").every((s) => s.auth === ""), true);
+  } finally { g.server.close(); qp._setQwenEnv(null); }
+  // Nothing listens: unavailable, with the fallback said.
+  useGateway(g.port);
+  const down = await qp.qwenModelChoice(owner.id, "fr");
+  assert.equal(down?.unavailable, true);
+  assert.match(down!.note, /Indisponible pour le moment.*modèle de secours/);
+  qp._setQwenEnv(null);
+});
+
+test("a bot's turn: text only, no tools sent, streamed, usage at 0 $ with tokens, reasoning share and time", async () => {
+  const g = await fakeGateway();
+  try {
+    useGateway(g.port);
+    const texts: string[] = [];
+    let alive = 0;
+    const res = await qp.qwenProvider.runTurn({
+      model: "qwen4-35b-a3b", system: "Tu es un bot.", effort: "high", onText: (d) => texts.push(d), onActivity: () => { alive++; },
+      tools: [{ name: "web_search", description: "x", inputSchema: { type: "object", properties: {} } }],
+      messages: [
+        { role: "user", content: [{ type: "text", text: "Salut" }, { type: "image", mediaType: "image/png", data: "AAAA" }] },
+        { role: "assistant", content: [{ type: "tool_use", id: "1", name: "web_search", input: {} }] },
+        { role: "user", content: [{ type: "tool_result", toolUseId: "1", content: [{ type: "text", text: "résultat" }] }] },
+      ],
+    });
+    assert.equal(texts.join(""), "Bonjour !");
+    assert.ok(alive >= 1);
+    assert.deepEqual(res.content, [{ type: "text", text: "Bonjour !" }]);
+    assert.equal(res.usage.costUsd, 0);
+    assert.equal(res.usage.inputTokens, 100); assert.equal(res.usage.cachedTokens, 10); assert.equal(res.usage.outputTokens, 20);
+    assert.equal(res.usage.reasoningTokens, Math.round(20 * 12 / 21));
+    assert.ok((res.usage.durationMs ?? -1) >= 0);
+    const call = g.seen.find((s) => s.path === "/v1/chat/completions")!;
+    assert.deepEqual(Object.keys(call.body).sort(), ["max_tokens", "messages", "stream"]);
+    assert.equal(call.body.stream, true);
+    assert.ok(call.body.max_tokens <= 2048);
+    for (const m of call.body.messages) assert.deepEqual(Object.keys(m).sort(), ["content", "role"]);
+    assert.equal(call.body.messages[0].role, "system");
+    assert.match(call.body.messages[0].content, /no tools/);
+    assert.equal(call.body.messages.at(-1).role, "user");
+    assert.doesNotMatch(JSON.stringify(call.body), /AAAA/, "an image is never sent");
+  } finally { g.server.close(); qp._setQwenEnv(null); }
+});
+
+test("FAST for a light effort: the reasoning is switched off", async () => {
+  const g = await fakeGateway();
+  try {
+    useGateway(g.port);
+    await qp.qwenProvider.runTurn({ model: "qwen4-35b-a3b", system: "", effort: "low", tools: [], messages: [{ role: "user", content: [{ type: "text", text: "Vite" }] }] });
+    assert.deepEqual(g.seen.find((s) => s.path === "/v1/chat/completions")!.body.chat_template_kwargs, { enable_thinking: false });
+  } finally { g.server.close(); qp._setQwenEnv(null); }
+});
+
+test("never a dead end: down → straight to the backup model; busy → retried; refused key → named", async () => {
+  const req = { model: "qwen4-35b-a3b", system: "", effort: "low" as const, tools: [], messages: [{ role: "user" as const, content: [{ type: "text" as const, text: "?" }] }] };
+  const g = await fakeGateway("busy");
+  useGateway(g.port);
+  await assert.rejects(qp.qwenProvider.runTurn(req), (e: unknown) => e instanceof ProviderError && e.transient && e.status === 429);
+  g.server.close();
+  const d = await fakeGateway("deny");
+  useGateway(d.port);
+  await assert.rejects(qp.qwenProvider.runTurn(req), (e: unknown) => e instanceof ProviderError && !e.transient && /QWEN_GATEWAY_TOKEN/.test(e.message));
+  d.server.close();
+  useGateway(d.port); // closed: nothing listens
+  await assert.rejects(qp.qwenProvider.runTurn(req), (e: unknown) => e instanceof ProviderError && !e.transient && e.status === 503);
+  qp._setQwenEnv(null);
+});
+
+test("history fits the small context: newest turns kept, starts and ends with the user", () => {
+  const long = "x".repeat(5000);
+  const msgs = Array.from({ length: 9 }, (_, i) => ({ role: (i % 2 ? "assistant" : "user") as "user" | "assistant", content: [{ type: "text" as const, text: `${i} ${long}` }] }));
+  const out = qp.toGatewayMessages("S".repeat(50_000), msgs, false, 12_000);
+  assert.equal(out[0].role, "system");
+  assert.ok(out[0].content.length <= 4100);
+  assert.equal(out[1].role, "user");
+  assert.equal(out.at(-1)!.role, "user");
+  assert.match(out.at(-1)!.content, /^8 /);
+  assert.ok(out.reduce((n, m) => n + m.content.length, 0) <= 12_000 + 200);
+});
+
+test("equivalent cost: Qwen at its public price; subscriptions and free variants priced like their API model; unknown stays unknown", () => {
+  const qwen = equivalentRate("qwen4-35b-a3b")!;
+  assert.deepEqual(qwen.prices, [0.06, 0.36, 0.003]);
+  assert.equal(qwen.approximate, true);
+  assert.match(qwen.source, /alibabacloud\.com/);
+  // 1 M fresh input + 100 k cached + 1 M output: 0.06 + 0.0003 + 0.36
+  assert.equal(Number(equivalentUsd(qwen, { inputTokens: 1_100_000, cachedTokens: 100_000, outputTokens: 1_000_000 }).toFixed(6)), 0.4203);
+  assert.equal(equivalentRate("claude-code:claude-opus-5-5")!.basis, "claude-opus-5-5");
+  assert.equal(equivalentRate("claude-code:claude-opus-5-5")!.approximate, false);
+  assert.equal(equivalentRate("claude-code:default")!.approximate, true);
+  assert.equal(equivalentRate("codex:gpt-5-mini")!.basis, "gpt-5-mini");
+  assert.deepEqual(equivalentRate("z-ai/glm-5.3-flash")!.prices, [0.15, 0.5, 0.03]);
+  assert.equal(equivalentRate("kilo-auto/free"), null, "a router picks an unknown model: no equivalent is guessed");
+  assert.equal(equivalentRate("my-local-model"), null);
+  assert.equal(equivalentOf("gpt-5", { inputTokens: 10, outputTokens: 10, cachedTokens: 0 }, 0.5), 0.5, "a paid call's equivalent is its real cost");
+  assert.equal(equivalentOf("my-local-model", { inputTokens: 10, outputTokens: 10, cachedTokens: 0 }, 0), null);
+});
+
+test("usage line and summary: real cost 0, equivalent cost, saved total, reasoning tokens and time", async () => {
+  const { record, summary } = await import("../src/usage.js");
+  const { bots } = await import("../src/store.js");
+  const bot = bots.primary(owner.id) ?? bots.create(owner.id, { name: "Test" } as never);
+  record(owner.id, bot.id, "qwen4-35b-a3b", { inputTokens: 1_000_000, outputTokens: 1_000_000, cachedTokens: 0, costUsd: 0, reasoningTokens: 400_000, durationMs: 90_000 });
+  record(owner.id, bot.id, "my-local-model", { inputTokens: 500, outputTokens: 500, cachedTokens: 0, costUsd: 0 });
+  const s = summary(owner.id);
+  assert.equal(s.totals.costUsd, 0);
+  assert.equal(Number(s.totals.equivalentUsd.toFixed(6)), 0.42);
+  assert.equal(Number(s.totals.savedUsd.toFixed(6)), 0.42);
+  assert.equal(s.totals.reasoningTokens, 400_000);
+  assert.equal(s.totals.durationMs, 90_000);
+  assert.equal(s.totals.noEquivalentTokens, 1000);
+});

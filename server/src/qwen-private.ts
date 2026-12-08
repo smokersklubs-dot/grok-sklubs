@@ -1,0 +1,277 @@
+import { request } from "node:http";
+import { performance } from "node:perf_hooks";
+import { ContaboPilotError, validateConfig, type PilotConfig } from "./contabo-pilot.js";
+import { pilotModel } from "./contabo-chat.js";
+import { streamCompletion } from "./contabo-chat-stream.js";
+import { isOperator } from "./hosted.js";
+import { localize } from "./lang/index.js";
+import { appendProvider, ProviderError, QWEN_PRIVATE_ID, type ChatMessage, type LlmProvider, type TurnRequest, type TurnResult } from "./llm/index.js";
+
+/**
+ * « Qwen (serveur privé) »: the owner's self-hosted Qwen (service qwen4-pilote: llama.cpp + the "sklubot-qwen-gateway"
+ * container, repository smokersklubs-dot/contabo, gateway/server.py and compose.coolify.yaml) as a model of production
+ * Sklubot. docs/intelligence/QWEN-PRIVE.md.
+ *
+ * - Found by itself: by default the gateway is looked for at its documented internal name `qwen-gateway`, port 8000, on
+ *   the Docker network shared with it (`sklubot-qwen-private`). QWEN_GATEWAY_HOST / QWEN_GATEWAY_PORT override it,
+ *   QWEN_GATEWAY_HOST=off switches it off. The gateway refuses any call without its Bearer token (GATEWAY_TOKEN, at least
+ *   32 characters): Sklubot reads the same value from QWEN_GATEWAY_TOKEN. Without it the gateway can still be detected
+ *   (GET /healthz needs no token) and the picker says exactly what is missing.
+ * - Who may use it: the instance owner (oldest account) and the operators he named, and their bots. Other accounts
+ *   (customers in hosted mode) only with QWEN_PRIVATE_FOR_CUSTOMERS=1: the server's CPU is limited (4 threads, one
+ *   request at a time, a few tokens per second) and a busy engine makes every other user wait.
+ * - Cost: 0 per message (usage line "reported" at 0 $); the public price of the same model is kept as the equivalent
+ *   cost (equivcost.ts).
+ * - What the gateway accepts (gateway/server.py): only system/user/assistant messages with text content, `max_tokens`
+ *   ≤ its MAX_TOKENS (2048), `stream`, and `chat_template_kwargs.enable_thinking`; no tools, no images, one request at a
+ *   time (429 otherwise). The engine has a context of 8192 tokens (compose.coolify.yaml `--ctx-size 8192`). So a bot that
+ *   thinks with Qwen answers in text only: its tools are not offered to the model, and the history is cut to fit.
+ * - Never a dead end: a gateway that does not answer fails the call at once (not retried on the same model), and the
+ *   turn goes on with the usual backup models (agent/reliability.ts modelChain). A busy gateway is retried (429).
+ */
+export { QWEN_PRIVATE_ID };
+/** The alias the engine serves (compose.coolify.yaml `--alias qwen4-35b-a3b`). Not sent: the gateway has one model. */
+export const QWEN_PRIVATE_MODEL = "qwen4-35b-a3b";
+export const QWEN_PRIVATE_REF = `${QWEN_PRIVATE_ID}:${QWEN_PRIVATE_MODEL}`;
+export const QWEN_PRIVATE_LABEL = "Qwen (private server)";
+const DEFAULT_HOST = "qwen-gateway";
+const DEFAULT_PORT = 8000;
+
+type Env = Record<string, string | undefined>;
+let env: () => Env = () => process.env;
+/** Tests: another environment (null puts process.env back). */
+export const _setQwenEnv = (fn: (() => Env) | null) => { env = fn ?? (() => process.env); resetQwenStatus(); };
+
+const intIn = (v: string | undefined, dflt: number, min: number, max: number) => {
+  if (v === undefined || v.trim() === "") return dflt;
+  const n = Number(v);
+  return /^[0-9]+$/.test(v.trim()) && Number.isSafeInteger(n) && n >= min && n <= max ? n : null;
+};
+
+export interface QwenSettings { off: boolean; host: string; port: number | null; token: string | null; maxTokens: number | null; contextTokens: number | null; forCustomers: boolean }
+export function qwenSettings(e: Env = env()): QwenSettings {
+  const rawHost = (e.QWEN_GATEWAY_HOST ?? "").trim();
+  const token = (e.QWEN_GATEWAY_TOKEN ?? "").trim();
+  return {
+    off: rawHost.toLowerCase() === "off",
+    host: rawHost || DEFAULT_HOST,
+    port: intIn(e.QWEN_GATEWAY_PORT, DEFAULT_PORT, 1, 65535),
+    token: token || null,
+    maxTokens: intIn(e.QWEN_GATEWAY_MAX_TOKENS, 2048, 64, 32768),
+    contextTokens: intIn(e.QWEN_GATEWAY_CONTEXT, 8192, 1024, 1_048_576),
+    forCustomers: e.QWEN_PRIVATE_FOR_CUSTOMERS === "1",
+  };
+}
+
+/** The gateway connection, or why there is none. The host is a name or 127.0.0.1, never a URL (contabo-pilot.ts). */
+export function qwenConfig(s: QwenSettings = qwenSettings()): { config: PilotConfig } | { problem: "off" | "no_token" | "invalid" } {
+  if (s.off) return { problem: "off" };
+  if (s.port === null || s.maxTokens === null || s.contextTokens === null) return { problem: "invalid" };
+  if (!s.token) return { problem: "no_token" };
+  try { return { config: validateConfig({ host: s.host, port: s.port, token: s.token, timeoutMs: 900_000 }) }; } catch { return { problem: "invalid" }; }
+}
+
+/** The owner and his operators always; the other accounts only when the owner shares it (QWEN_PRIVATE_FOR_CUSTOMERS=1). */
+export function qwenAllowedFor(userId: string): boolean {
+  if (!userId) return false;
+  return qwenSettings().forCustomers || isOperator(userId);
+}
+
+// ── Is it there? ──────────────────────────────────────────────────────────────────────────────────────────────────────
+export type QwenState = "ready" | "busy" | "unreachable" | "no_token" | "unauthorized" | "invalid" | "off";
+export interface QwenStatus { state: QwenState; model: string | null; checkedAt: number }
+let last: QwenStatus | null = null;
+let checking: Promise<QwenStatus> | null = null;
+export const resetQwenStatus = () => { last = null; checking = null; };
+/** A call just showed the gateway down or back (the next status check is not waited for). */
+const note = (state: QwenState) => { last = { state, model: last?.model ?? null, checkedAt: Date.now() }; };
+
+/** GET /healthz, the only route the gateway serves without its token ("gateway alive"): to detect it before the token is set. */
+function healthz(host: string, port: number, timeoutMs: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    let done = false;
+    const end = (ok: boolean) => { if (!done) { done = true; resolve(ok); } };
+    try {
+      const req = request({ hostname: host, port, path: "/healthz", method: "GET", agent: false, timeout: timeoutMs, maxHeaderSize: 16384 }, (res) => {
+        res.resume();
+        end(res.statusCode === 200);
+      });
+      req.on("timeout", () => { req.destroy(); end(false); });
+      req.on("error", () => end(false));
+      req.end();
+    } catch { end(false); }
+  });
+}
+
+/** The gateway's state, checked at most every 20 s (one check at a time), with a short deadline (4 s). */
+export async function qwenStatus(force = false): Promise<QwenStatus> {
+  if (!force && last && Date.now() - last.checkedAt < 20_000) return last;
+  checking ??= (async () => {
+    const s = qwenSettings();
+    const c = qwenConfig(s);
+    let state: QwenState;
+    let model: string | null = null;
+    if ("problem" in c) {
+      state = c.problem === "no_token" ? ((await healthz(s.host, s.port ?? DEFAULT_PORT, 4000)) ? "no_token" : "unreachable") : c.problem;
+    } else {
+      try { model = await pilotModel(c.config, 4000); state = "ready"; } catch (err) {
+        const code = err instanceof ContaboPilotError ? err.code : "gateway_unavailable";
+        state = code === "gateway_unauthorized" ? "unauthorized" : code === "gateway_busy" ? "busy" : "unreachable";
+      }
+    }
+    last = { state, model, checkedAt: Date.now() };
+    return last;
+  })().finally(() => { checking = null; });
+  return checking;
+}
+export const qwenUsable = (s: QwenStatus) => s.state === "ready" || s.state === "busy";
+
+const FR: Record<string, string> = {
+  "Qwen (private server)": "Qwen (serveur privé)",
+  "Private server": "Serveur privé",
+  "Busy with another answer: your message will wait its turn.": "Occupé par une autre réponse : ton message attendra son tour.",
+  "Unavailable for now: your bots use their backup model meanwhile.": "Indisponible pour le moment : tes bots utilisent leur modèle de secours en attendant.",
+  "Not connected yet: its key is missing (QWEN_GATEWAY_TOKEN, a setting on the server).": "Pas encore relié : sa clé manque (QWEN_GATEWAY_TOKEN, un réglage du serveur).",
+  "Not connected: its key was refused (QWEN_GATEWAY_TOKEN, a setting on the server).": "Pas relié : sa clé est refusée (QWEN_GATEWAY_TOKEN, un réglage du serveur).",
+  "Unavailable: the Qwen settings of this server are not valid (QWEN_GATEWAY_*).": "Indisponible : les réglages Qwen de ce serveur ne sont pas valides (QWEN_GATEWAY_*).",
+  "Switched off on this server (QWEN_GATEWAY_HOST=off).": "Désactivé sur ce serveur (QWEN_GATEWAY_HOST=off).",
+  "The private Qwen server does not answer right now.": "Le serveur Qwen privé ne répond pas pour le moment.",
+  "The private Qwen server is busy with another answer.": "Le serveur Qwen privé est occupé par une autre réponse.",
+  "The private Qwen server refused Sklubot's key (QWEN_GATEWAY_TOKEN).": "Le serveur Qwen privé a refusé la clé de Sklubot (QWEN_GATEWAY_TOKEN).",
+  "The private Qwen server sent an answer Sklubot could not read.": "Le serveur Qwen privé a envoyé une réponse illisible pour Sklubot.",
+};
+const NOTE: Record<QwenState, string> = {
+  ready: "Private server",
+  busy: "Busy with another answer: your message will wait its turn.",
+  unreachable: "Unavailable for now: your bots use their backup model meanwhile.",
+  no_token: "Not connected yet: its key is missing (QWEN_GATEWAY_TOKEN, a setting on the server).",
+  unauthorized: "Not connected: its key was refused (QWEN_GATEWAY_TOKEN, a setting on the server).",
+  invalid: "Unavailable: the Qwen settings of this server are not valid (QWEN_GATEWAY_*).",
+  off: "Switched off on this server (QWEN_GATEWAY_HOST=off).",
+};
+export const qwenNote = (state: QwenState, locale: string) => localize(locale, NOTE[state], FR);
+
+/**
+ * The picker's entry for this account (routes.ts GET /models): shown to the accounts that may use it, selectable only
+ * while the gateway answers; otherwise greyed out with the reason. Never shown to an account it is not shared with, nor
+ * on a server where it is neither set up (QWEN_GATEWAY_TOKEN) nor found on the network.
+ */
+export async function qwenModelChoice(userId: string, locale: string) {
+  if (!qwenAllowedFor(userId) || qwenSettings().off) return null;
+  const status = await qwenStatus();
+  // Neither set up (no key) nor found on the network: this server has no Qwen, nothing to show.
+  if (status.state === "unreachable" && !qwenSettings().token) return null;
+  return {
+    ref: QWEN_PRIVATE_REF, provider: localize(locale, QWEN_PRIVATE_LABEL, FR), model: QWEN_PRIVATE_MODEL, kind: "api" as const,
+    free: false, costPerMessage: 0, privateServer: true as const,
+    // Ready: no note, the entry reads like the others (model, then "Qwen (serveur privé)"); otherwise the reason.
+    ...(status.state === "ready" ? {} : { note: qwenNote(status.state, locale) }),
+    ...(qwenUsable(status) ? {} : { unavailable: true as const }),
+  };
+}
+
+// ── The provider ─────────────────────────────────────────────────────────────────────────────────────────────────────
+type Wire = { role: "system" | "user" | "assistant"; content: string };
+const clipText = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max)}\n[…]`);
+
+/** A conversation turned into what the gateway accepts: text only, alternating, starting and ending with the user. */
+export function toGatewayMessages(system: string, messages: ChatMessage[], hasTools: boolean, budgetChars: number): Wire[] {
+  const flat = messages.map((m) => ({
+    role: m.role,
+    content: m.content.map((b) => {
+      if (b.type === "text") return b.text;
+      if (b.type === "image") return "[image not sent: this model does not read images]";
+      if (b.type === "tool_use") return `[tool ${b.name} used]`;
+      if (b.type === "tool_result") return `[tool result]\n${clipText(b.content.map((c) => (c.type === "text" ? c.text : "[image]")).join("\n"), 2000)}`;
+      return "";
+    }).filter(Boolean).join("\n\n").trim(),
+  })).filter((m) => m.content);
+  const merged: Wire[] = [];
+  for (const m of flat) {
+    const prev = merged[merged.length - 1];
+    if (prev && prev.role === m.role) prev.content += `\n\n${m.content}`;
+    else merged.push({ ...m });
+  }
+  while (merged.length && merged[0].role !== "user") merged.shift();
+  if (!merged.length || merged[merged.length - 1].role !== "user") merged.push({ role: "user", content: "Continue." });
+  const note = hasTools ? "\n\nIn this conversation you have no tools: answer directly in text." : "";
+  const sys = clipText(system, Math.max(500, Math.floor(budgetChars / 3))) + note;
+  // The newest turns first, within the budget (the context window is small: 8192 tokens on the measured engine).
+  let room = Math.max(1000, budgetChars - sys.length);
+  const kept: Wire[] = [];
+  for (let i = merged.length - 1; i >= 0; i--) {
+    const m = merged[i];
+    if (m.content.length > room) { if (!kept.length) kept.unshift({ role: m.role, content: `[…]\n${m.content.slice(-room)}` }); break; }
+    kept.unshift(m);
+    room -= m.content.length;
+  }
+  while (kept.length && kept[0].role !== "user") kept.shift();
+  return [{ role: "system", content: sys }, ...kept];
+}
+
+function providerError(err: unknown, signal: AbortSignal): unknown {
+  if (signal.aborted) return signal.reason ?? err;
+  if (!(err instanceof ContaboPilotError)) return err;
+  // ProviderError texts are in English, like the other providers'.
+  switch (err.code) {
+    case "gateway_busy": note("busy"); return new ProviderError("The private Qwen server is busy with another answer.", { status: 429, transient: true, retryAfterMs: 5000 });
+    case "gateway_unauthorized": note("unauthorized"); return new ProviderError("The private Qwen server refused Sklubot's key (QWEN_GATEWAY_TOKEN).", { status: 401, transient: false });
+    case "gateway_timeout": return new ProviderError("The private Qwen server does not answer right now.", { status: 504, transient: true, code: "timeout" });
+    case "gateway_response_invalid": return new ProviderError("The private Qwen server sent an answer Sklubot could not read.", { status: 502, transient: false });
+    // Not running, not reachable or still loading: straight to the backup model, no new tries on the same one.
+    default: note("unreachable"); return new ProviderError("The private Qwen server does not answer right now.", { status: 503, transient: false });
+  }
+}
+
+export class QwenPrivateProvider implements LlmProvider {
+  readonly id = QWEN_PRIVATE_ID;
+  readonly models = [QWEN_PRIVATE_MODEL];
+  get label() { return QWEN_PRIVATE_LABEL; }
+  available(): boolean { return "config" in qwenConfig(); }
+  allowedFor(userId: string): boolean { return qwenAllowedFor(userId); }
+  readsImages(): boolean { return false; }
+
+  async runTurn(req: TurnRequest): Promise<TurnResult> {
+    const s = qwenSettings();
+    const c = qwenConfig(s);
+    if (!("config" in c)) throw new ProviderError("The private Qwen server does not answer right now.", { status: 503, transient: false });
+    const maxTokens = Math.max(16, Math.min(req.maxTokens ?? s.maxTokens!, s.maxTokens!));
+    // About 3 characters per token for the prompt (French and code), leaving the answer's budget and a margin.
+    const budgetChars = Math.max(2000, (s.contextTokens! - maxTokens - 256) * 3);
+    const messages = toGatewayMessages(req.system, req.messages, req.tools.length > 0, budgetChars);
+    // A probe (modelhealth.ts) costs one real answer on this CPU: the cheap authenticated model list answers it instead.
+    if (req.probe) {
+      try { await pilotModel(c.config, 8000); } catch (err) { throw providerError(err, new AbortController().signal); }
+      return { content: [], stopReason: "end", usage: { inputTokens: 0, outputTokens: 0, cachedTokens: 0, costUsd: 0 }, model: QWEN_PRIVATE_MODEL };
+    }
+    const thinking = req.effort === "high" || req.effort === "xhigh" || req.effort === "max";
+    const own = new AbortController();
+    const signal = req.signal ? AbortSignal.any([req.signal, own.signal]) : own.signal;
+    const started = performance.now();
+    try {
+      const sum = await streamCompletion(c.config, messages, { thinking, maxTokens }, (e) => {
+        if (e.type === "answer") req.onText?.(e.text);
+        else if (e.type === "thinking") req.onReasoning?.(e.text);
+      }, signal, () => req.onActivity?.());
+      note("ready");
+      const sentChars = messages.reduce((n, m) => n + m.content.length, 0);
+      const cached = sum.cachedTokens ?? 0;
+      // llama.cpp reports the prompt tokens it processed (prompt_n) and those it reused from its cache (cache_n);
+      // without them, about 4 characters per token, as the app estimates elsewhere (agent/context.ts estimateTokens).
+      const inputTokens = sum.promptTokens !== null ? sum.promptTokens + cached : Math.ceil(sentChars / 4);
+      const outputTokens = sum.completionTokens ?? Math.ceil((sum.answer.length + sum.reasoningChars) / 4);
+      // The engine counts reasoning and answer together: the reasoning's share, estimated from the characters of each.
+      const total = sum.answer.length + sum.reasoningChars;
+      const reasoningTokens = total ? Math.round(outputTokens * (sum.reasoningChars / total)) : 0;
+      return {
+        content: sum.answer ? [{ type: "text", text: sum.answer }] : [],
+        stopReason: sum.truncated ? "max_tokens" : "end",
+        model: QWEN_PRIVATE_MODEL,
+        usage: { inputTokens, outputTokens, cachedTokens: cached, reasoningTokens, costUsd: 0, durationMs: Math.round(performance.now() - started) },
+      };
+    } catch (err) { throw providerError(err, signal); }
+  }
+}
+
+export const qwenProvider = new QwenPrivateProvider();
+appendProvider(qwenProvider);
