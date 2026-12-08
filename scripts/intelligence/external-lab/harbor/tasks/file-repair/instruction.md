@@ -1,0 +1,1 @@
+Repair /app/calc.py so that multiply(a, b) returns the product of its two integer arguments. Preserve the function name and ensure zero and negative inputs work. Do not install packages or use network access. The verifier will run independent tests.
