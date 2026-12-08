@@ -1,3 +1,4 @@
+import { registerRichReportRoutes } from "./rich-report-routes.js";
 import type { Context, Hono } from "hono"; import { tr } from "./i18n.js";
 import { getCookie } from "hono/cookie";
 import { SESSION_COOKIE, userForToken } from "./auth.js";
@@ -149,6 +150,7 @@ export function registerPageApi(api: Hono<any>) {
   registerStudioClean(api);
   registerStudioPacing(api);
   registerReactArtifactRoutes(api);
+  registerRichReportRoutes(api);
   const mine = (c: Context): PageRow | null => {
     const user = c.get("user") as UserRecord;
     const page = pages.byToken(c.req.param("token")!, config.publicUrl);
