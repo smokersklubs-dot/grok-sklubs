@@ -2930,4 +2930,6 @@ export const pt: Record<string, string> = {
   "the script found something to do": "o script encontrou algo a fazer",
   "the script took too long: the run happens": "o script demorou demasiado: a execução acontece",
   "no pre-check: the run happens": "sem verificação prévia: a execução acontece",
+  "That dashboard card does not exist.": "Este cartão do painel não existe.",
+  "That catalogue bot does not exist.": "Esse bot do catálogo não existe.",
 };

@@ -2930,4 +2930,6 @@ export const zh: Record<string, string> = {
   "the script found something to do": "脚本发现有事要做",
   "the script took too long: the run happens": "脚本耗时过长：照常运行",
   "no pre-check: the run happens": "没有预检查：照常运行",
+  "That dashboard card does not exist.": "这张仪表板卡片不存在。",
+  "That catalogue bot does not exist.": "目录中没有这个机器人。",
 };

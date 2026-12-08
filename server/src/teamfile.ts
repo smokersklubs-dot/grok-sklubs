@@ -533,11 +533,15 @@ const pending = new Map<string, Pending>();
 const PREVIEW_MS = 15 * 60_000;
 const sweep = () => { for (const [k, v] of pending) if (v.until < now()) pending.delete(k); };
 
-export async function previewTeamFile(user: UserRecord, input: { template?: unknown; text?: unknown; url?: unknown; filename?: unknown }): Promise<TeamFilePreview> {
+/** `preset`: a file of Sklubot's own catalogue (botcatalogue.ts), reviewed like a built-in template. */
+export async function previewTeamFile(user: UserRecord, input: { template?: unknown; text?: unknown; url?: unknown; filename?: unknown }, preset?: { text: string; label: string }): Promise<TeamFilePreview> {
   sweep();
   const opts = { locale: user.locale, timezone: settings.profile(user.id).timezone };
   let parsed: ParsedTeamFile, source: TeamFileSource;
-  if (typeof input.template === "string" && input.template) {
+  if (preset) {
+    parsed = parseTeamFile(preset.text, opts);
+    source = { kind: "template", label: preset.label };
+  } else if (typeof input.template === "string" && input.template) {
     const t = builtinTemplates().find((x) => x.id === input.template);
     if (!t) throw new TeamFileError("not_found", "That template does not exist.", {}, 404);
     parsed = parseTeamFile(t.text, opts);

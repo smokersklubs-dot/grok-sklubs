@@ -9,7 +9,7 @@ import { announcementsAdmin, announcementsState, conversationGrantFixtures, memo
 import { promptViewFixture, semanticFixture, summaryFixture } from "./GalleryMemory";
 import { githubPreviewFixture, libraryFixture, pageLinksFixture, scanReportFixture, versionsFixture } from "./skillsFixtures"; import { benchFixture, catalogFixture, skillHealthFixture, versionsListFixture } from "./skillHealthFixtures";
 import { incidentsFixture } from "./incidentsFixtures"; import { batchCostGet } from "./batchFixtures"; import { rows23Get } from "./GalleryRows23";
-import { commandFixture, fakeScreen } from "./commandFixtures";
+import { commandFixture, fakeScreen } from "./commandFixtures"; import { botCardsFixture } from "./botCardsFixtures"; import { catalogueFixture, installFixture, starterSkillsFixture } from "./catalogueFixtures";
 import { teamMdExportFixture, teamMdPreviewFixture, teamMdReportFixture } from "./teamMdFixtures";
 import { hookSignedFixture, hookTestFixture, reportsFixture } from "./trustFixtures";
 import { relayGuardFixture } from "./relayGuardFixtures"; import { relayDevicesFixture } from "./relayLinkFixtures";
@@ -43,6 +43,8 @@ export function installFakeApi(get: () => FakeApiState): void {
       if (path === "/announcements-admin/preview" && !s.fail) { await wait(150); return json(200, { ok: true, recipients: 42, view: null }); }
       // « Bibliothèque de compétences »: the GitHub lookup answers with a sample repository.
       if (path === "/skills-library/github/preview" && !s.fail) { await wait(150); return json(200, { preview: githubPreviewFixture() }); }
+      // « Catalogue de bots et compétences »: one click installs the bot.
+      if (/^\/catalogue\/bots\/[^/]+\/install$/.test(path) && !s.fail) { await wait(150); return json(200, { report: installFixture(s, catalogueFixture(s).find((b) => path.includes(`/${b.id}/`))) }); }
       if (/^\/skills-library\/[^/]+\/add$/.test(path) && !s.fail) { await wait(150); return json(200, { report: { added: [{ botId: "b", botName: "jiren" }], already: [] } }); }
       // « Contrôle de sécurité des compétences »: the result of « Vérifier mes compétences ».
       // « Santé des compétences » (SkillHealth.tsx): the bench answers side by side; the rest answers with the report.
@@ -118,6 +120,7 @@ export function installFakeApi(get: () => FakeApiState): void {
     if (/^\/bots\/[^/]+\/routing$/.test(path)) return json(200, { routing: { discreet: false, askFirst: true }, model: s.empty ? null : "OpenRouter google/gemini-2.5-flash-lite" });
     // « Centre de commandement »: the team, and a drawn screen for the computers that are on.
     if (path === "/command") return json(200, commandFixture(s));
+    if (path === "/dashboard/cards") return json(200, { cards: botCardsFixture(s) }); // cards the bots keep (BotCards.tsx)
     if (/^\/relay\/devices\/[^/]+\/guard$/.test(path)) return json(200, relayGuardFixture(s.empty));
     if (path === "/team-mcp") return json(200, { grant: s.empty ? null : { id: "team_g", scopes: ["read"], createdAt: Date.now() - 60_000, lastUsedAt: Date.now() } });
     if (path === "/relay/devices") return json(200, { devices: relayDevicesFixture(s.empty, s.lang), downloads: { files: sampleDownloads(s.empty).desktop.map((f) => ({ name: f.name, url: f.url, platform: f.os, size: f.size })), releasesUrl: sampleDownloads(true).releasesUrl } });
@@ -153,7 +156,8 @@ export function installFakeApi(get: () => FakeApiState): void {
     if (/^\/api-providers\/[^/]+\/keys$/.test(path)) return json(200, { keys: [{ id: "main", name: "Clé principale", resting: false }, { id: "pk_1", name: "Travail", resting: true, lastError: "limit reached (429)" }] });
     if (/^\/bots\/[^/]+\/webhooks$/.test(path)) return json(200, { events: ["message.created", "task.finished", "approval.pending"], webhooks: s.empty ? [] : [{ id: "owh_1", url: "https://exemple.com/webhook", events: ["message.created", "task.finished"], active: true, createdAt: Date.now() - 86400_000, deliveries: [{ id: "d1", event: "message.created", status: "done", attempts: 1, lastStatus: 204, lastError: "", createdAt: Date.now() - 600_000, deliveredAt: Date.now() - 600_000 }, { id: "d2", event: "task.finished", status: "failed", attempts: 7, lastStatus: 500, lastError: "HTTP 500", createdAt: Date.now() - 7200_000, deliveredAt: null }] }] });
     if (/^\/vault\/[^/]+\/access$/.test(path)) return json(200, vaultAccessFixture(s.empty));
-    if (path === "/skills-library") return json(200, libraryFixture(s));
+    if (path === "/skills-library") return json(200, { ...libraryFixture(s), skills: [...libraryFixture(s).skills, ...starterSkillsFixture(s)] });
+    if (path === "/catalogue") return json(200, { bots: catalogueFixture(s, s.empty) });
     if (path === "/skills/health") return json(200, { report: skillHealthFixture(s, s.empty) });
     if (path === "/skills-catalog") return json(200, { catalog: catalogFixture(s, s.empty) });
     if (/^\/skills\/[^/]+\/versions$/.test(path)) return json(200, { versions: s.empty ? [] : versionsListFixture(s) });

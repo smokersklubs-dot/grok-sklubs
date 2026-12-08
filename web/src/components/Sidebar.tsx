@@ -312,6 +312,7 @@ export function Sidebar() {
                     <MenuItem icon="plus" onClick={() => { setAddOpen(false); openModal({ kind: "createBot" }); }}>{t("sidebar.newBot")}</MenuItem>
                     <MenuItem icon="folder" onClick={() => { setAddOpen(false); void addSection(); }}>{t("sections.newProject")}</MenuItem>
                     <MenuItem icon="star" onClick={() => { setAddOpen(false); openModal({ kind: "templates" }); }}>{t("tpl.open")}…</MenuItem>
+                    <MenuItem icon="book" onClick={() => { setAddOpen(false); openModal({ kind: "catalogue" }); }}>{t("cat.open")}…</MenuItem>
                     <MenuItem icon="upload" onClick={() => { setAddOpen(false); openModal({ kind: "templates", tab: "file" }); }}>{t("tpl.importFile")}…</MenuItem>
                     <MenuItem icon="users" onClick={() => { setAddOpen(false); openModal({ kind: "teamMdImport" }); }}>{t("tmd.menuImport")}…</MenuItem>
                   </Menu>

@@ -49,3 +49,4 @@
 .skl-flag.is-info { color: var(--text-2); }
 .skl-warn { display: flex; gap: 6px; align-items: flex-start; margin: 0; color: var(--text-2); }
 .skl-report { display: flex; gap: 6px; align-items: center; color: var(--ok); font-weight: 600; }
+.skl-needs { margin: 0; display: flex; align-items: center; gap: 5px; font-size: 12.8px; color: var(--text-2); }

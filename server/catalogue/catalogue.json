@@ -1,0 +1,18 @@
+{
+  "format": "sklubot-catalogue",
+  "version": 1,
+  "bots": [
+    { "id": "reponse-aux-clients", "skills": ["repondre-aux-clients"] },
+    { "id": "suivi-des-ventes", "skills": ["carte-du-tableau-de-bord", "expliquer-avec-un-graphique"] },
+    { "id": "montage-de-devis", "skills": ["monter-un-devis"] },
+    { "id": "relances-factures", "skills": ["relancer-une-facture"] },
+    { "id": "compta-simple", "skills": ["compta-simple", "expliquer-avec-un-graphique"] },
+    { "id": "prospection-locale", "skills": ["prospecter-sans-spammer"] },
+    { "id": "reseaux-sociaux", "skills": ["calendrier-editorial"] },
+    { "id": "newsletter", "skills": ["calendrier-editorial"] },
+    { "id": "avis-clients", "skills": ["repondre-aux-clients"] },
+    { "id": "veille-concurrentielle", "skills": ["veille-concurrentielle"] },
+    { "id": "agenda-et-rendez-vous", "skills": ["compte-rendu-de-reunion"] },
+    { "id": "assistant-rh", "skills": ["fiche-de-poste", "accueillir-un-nouvel-arrivant"] }
+  ]
+}
