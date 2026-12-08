@@ -73,6 +73,7 @@ kbd { padding: 1px 5px; border: 1px solid var(--border); border-radius: 5px; col
 .btn-ghost:hover:not(:disabled) { background: var(--hover); color: var(--text); }
 .btn-danger, .btn.is-armed { background: var(--danger); color: var(--on-strong); border-color: transparent; }
 .btn-danger:hover:not(:disabled), .btn.is-armed:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 88%, var(--text)); }
+.confirm-warn { color: var(--danger); max-width: 22rem; text-align: right; }
 .btn-ghost-danger { border-color: transparent; background: transparent; color: var(--danger); }
 .btn-ghost-danger:hover:not(:disabled) { background: var(--danger-soft); }
 

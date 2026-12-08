@@ -1904,6 +1904,7 @@ export const es: PartialDict = {
   "tools.pages.label": "Páginas",
   "tools.pages.text": "Publicar informes y paneles en una dirección pública.",
   "skill.deleted": "Habilidad «{name}» eliminada",
+  "skill.usedBy": "También la usan: {names}. Dejarán de tenerla.",
   "skill.restored": "Habilidad restaurada",
   "memory.forgotten": "Recuerdo olvidado",
   "viewer.handBack": "Devolver",

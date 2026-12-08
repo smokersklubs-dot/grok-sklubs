@@ -173,6 +173,7 @@ export function ConfirmButton({
   title,
   icon,
   ariaLabel,
+  warn,
 }: {
   label: ReactNode;
   confirmLabel?: ReactNode;
@@ -183,8 +184,11 @@ export function ConfirmButton({
   title?: string;
   icon?: IconName;
   ariaLabel?: string;
+  /** Asked when the button is armed: what else the action touches, shown beside it until the second click (which then has 12 s). */
+  warn?: () => Promise<string | null>;
 }) {
   const t = useT();
+  const [note, setNote] = useState<string | null>(null);
   const [armed, setArmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const alive = useRef(true);
@@ -196,14 +200,16 @@ export function ConfirmButton({
   }, []);
   useEffect(() => {
     if (!armed) return;
-    const t = window.setTimeout(() => setArmed(false), 4000);
+    const t = window.setTimeout(() => setArmed(false), warn ? 12000 : 4000);
     return () => window.clearTimeout(t);
   }, [armed]);
 
   const click = async () => {
     if (busy) return;
     if (!armed) {
+      setNote(null);
       setArmed(true);
+      if (warn) void warn().then((text) => alive.current && setNote(text), () => undefined);
       return;
     }
     setArmed(false);
@@ -218,6 +224,8 @@ export function ConfirmButton({
   };
 
   return (
+    <>
+    {armed && note && <span className="confirm-warn small" role="status">{note}</span>}
     <button
       type="button"
       className={`${className} ${armed ? "is-armed" : ""}`}
@@ -229,6 +237,7 @@ export function ConfirmButton({
       {icon && !armed && !busy && <Icon name={icon} size={16} />}
       {busy ? (busyLabel ?? t("common.working")) : armed ? (confirmLabel ?? t("common.confirmAgain")) : label}
     </button>
+    </>
   );
 }
 

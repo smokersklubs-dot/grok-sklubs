@@ -2094,6 +2094,7 @@ export const en = {
   "tools.pages.label": "Pages",
   "tools.pages.text": "Publish reports and dashboards at a public address.",
   "skill.deleted": "Skill “{name}” deleted",
+  "skill.usedBy": "Also used by: {names}. They will lose it.",
   "skill.restored": "Skill restored",
   "memory.forgotten": "Memory forgotten",
   "viewer.handBack": "Hand back",

@@ -1882,6 +1882,7 @@ export const zh: PartialDict = {
   "tools.pages.label": "页面",
   "tools.pages.text": "把报告和仪表板发布到公开地址。",
   "skill.deleted": "技能“{name}”已删除",
+  "skill.usedBy": "以下机器人也在使用：{names}。删除后它们将无法再用。",
   "skill.restored": "技能已恢复",
   "memory.forgotten": "记忆已忘掉",
   "viewer.handBack": "交还",
