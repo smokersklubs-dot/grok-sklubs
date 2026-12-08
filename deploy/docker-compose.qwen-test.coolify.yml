@@ -1,0 +1,57 @@
+# Copie PRIVÉE de test de Sklubot reliée à Qwen (pilote Contabo), gérée par Coolify en mode « Raw ».
+# Voir docs/intelligence/CONTABO-PRIVATE-CHAT.md. Aucune donnée de production : base neuve, aucune clé de fournisseur,
+# aucun planificateur, aucun ordinateur de bot, aucun accès Docker. Pas de domaine : écoute seulement sur le loopback
+# du VPS (127.0.0.1:13080), à ouvrir par un tunnel SSH.
+services:
+  sklubot-qwen-test:
+    build:
+      context: ..
+      dockerfile: Dockerfile.production
+    restart: unless-stopped
+    mem_limit: 1536m
+    cpus: 1
+    environment:
+      PORT: "3000"
+      # L'adresse tapée dans le navigateur au bout du tunnel SSH.
+      PUBLIC_URL: "http://localhost:13080"
+      SESSION_SECRET: "${SKLUBOT_QWEN_TEST_SESSION_SECRET:?Set it in Coolify}"
+      SETUP_CODE: "${SKLUBOT_QWEN_TEST_SETUP_CODE:?Set it in Coolify}"
+      OPEN_SIGNUP: "0"
+      NO_SCHEDULER: "1"
+      COMPUTER: "browser"
+      VOICE_LOCAL: "0"
+      VOICE_KOKORO: "0"
+      # Conversation privée avec Qwen (server/src/contabo-chat-routes.ts) : réservée au premier compte de cette copie.
+      CONTABO_PILOT_ENABLED: "1"
+      CONTABO_PILOT_OPERATOR_ID: "server-owner"
+      CONTABO_PILOT_HOST: "qwen-gateway"
+      CONTABO_PILOT_PORT: "8000"
+      CONTABO_PILOT_TOKEN: "${QWEN_GATEWAY_TOKEN:?Set the private gateway token in Coolify}"
+    volumes:
+      - qwen_test_data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    ports:
+      - "127.0.0.1:13080:3000"
+    networks:
+      - default
+      - qwen-private
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+volumes:
+  qwen_test_data:
+    name: sklubot-qwen-test_data
+networks:
+  # Réseau interne dédié, partagé seulement avec la passerelle Qwen (alias qwen-gateway) ; créé une fois sur le VPS.
+  qwen-private:
+    external: true
+    name: sklubot-qwen-private

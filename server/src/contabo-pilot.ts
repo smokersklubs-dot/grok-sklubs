@@ -2,7 +2,9 @@ import { createHash } from "node:crypto";
 import { request, type ClientRequest, type IncomingMessage } from "node:http";
 import { performance } from "node:perf_hooks";
 
-export type PilotConfig = { port: number; token: string; timeoutMs: number };
+/** `host`: the gateway's private name on the dedicated test network (default loopback). Never a URL or address list. */
+export type PilotConfig = { port: number; token: string; timeoutMs: number; host?: string };
+const HOST_RE = /^(127\.0\.0\.1|[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)$/;
 
 const ERROR_STATUS = {
   pilot_not_configured: 503,
@@ -31,8 +33,8 @@ export class ContaboPilotError extends Error {
 }
 
 const MAX_JSON_BYTES = 1024 * 1024;
-const invalidResponse = () => new ContaboPilotError("gateway_response_invalid");
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+export const invalidResponse = () => new ContaboPilotError("gateway_response_invalid");
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 const integerIn = (value: unknown, min: number, max: number): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max;
@@ -45,15 +47,16 @@ function configNumber(value: string | undefined, fallback: number, min: number, 
   return Number(value);
 }
 
-function validateConfig(config: PilotConfig): PilotConfig {
+export function validateConfig(config: PilotConfig): PilotConfig {
   // Copy primitives once: a caller cannot change the destination between the two requests.
   if (!isRecord(config)) throw new ContaboPilotError("pilot_configuration_invalid");
   const { port, token, timeoutMs } = config;
-  if (!integerIn(port, 1, 65535) || !integerIn(timeoutMs, 1000, 900000) ||
+  const host = config.host ?? "127.0.0.1";
+  if (typeof host !== "string" || !HOST_RE.test(host) || !integerIn(port, 1, 65535) || !integerIn(timeoutMs, 1000, 900000) ||
       typeof token !== "string" || token.length < 32 || token.length > 512 || /[^!-~]/.test(token)) {
     throw new ContaboPilotError("pilot_configuration_invalid");
   }
-  return { port, token, timeoutMs };
+  return { port, token, timeoutMs, host };
 }
 
 /** Read the supplied environment only; no dotenv, disk, history or provider lookup. */
@@ -63,6 +66,7 @@ export function readContaboPilotConfig(env: Record<string, string | undefined> =
   return validateConfig({
     token,
     port: configNumber(env.CONTABO_PILOT_PORT, 18080, 1, 65535),
+    ...(env.CONTABO_PILOT_HOST === undefined ? {} : { host: env.CONTABO_PILOT_HOST }),
     timeoutMs: configNumber(env.CONTABO_PILOT_TIMEOUT_MS, 120000, 1000, 900000),
   });
 }
@@ -76,7 +80,7 @@ function statusError(status: number | undefined): ContaboPilotError {
 }
 
 /** Core HTTP, fixed paths and an isolated connection: no redirects or environment proxy. */
-function requestJson(
+export function requestJson(
   config: PilotConfig,
   path: "/v1/models" | "/v1/chat/completions",
   signal: AbortSignal,
@@ -98,7 +102,7 @@ function requestJson(
     if (signal.aborted) { fail(abortError()); return; }
     try {
       req = request({
-        hostname: "127.0.0.1",
+        hostname: config.host ?? "127.0.0.1",
         port: config.port,
         path,
         method: payload === undefined ? "GET" : "POST",
@@ -164,7 +168,7 @@ function requestJson(
   });
 }
 
-function onlyModel(value: unknown): string {
+export function onlyModel(value: unknown): string {
   if (!isRecord(value) || !Array.isArray(value.data) || value.data.length !== 1) throw invalidResponse();
   const item: unknown = value.data[0];
   if (!isRecord(item) || typeof item.id !== "string" || !item.id.trim() || item.id.length > 512 ||

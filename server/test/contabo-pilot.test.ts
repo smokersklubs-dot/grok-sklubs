@@ -47,8 +47,8 @@ function errorIs(code: string, status: number) {
 }
 
 test("environment defaults, bounds and constant configuration errors", async (t) => {
-  assert.deepEqual(readContaboPilotConfig({ CONTABO_PILOT_TOKEN: TOKEN }), { port: 18080, token: TOKEN, timeoutMs: 120000 });
-  assert.deepEqual(readContaboPilotConfig({ CONTABO_PILOT_TOKEN: "!".repeat(32), CONTABO_PILOT_PORT: "1", CONTABO_PILOT_TIMEOUT_MS: "1000" }), { port: 1, token: "!".repeat(32), timeoutMs: 1000 });
+  assert.deepEqual(readContaboPilotConfig({ CONTABO_PILOT_TOKEN: TOKEN }), { port: 18080, token: TOKEN, timeoutMs: 120000, host: "127.0.0.1" });
+  assert.deepEqual(readContaboPilotConfig({ CONTABO_PILOT_TOKEN: "!".repeat(32), CONTABO_PILOT_PORT: "1", CONTABO_PILOT_TIMEOUT_MS: "1000" }), { port: 1, token: "!".repeat(32), timeoutMs: 1000, host: "127.0.0.1" });
   assert.equal(readContaboPilotConfig({ CONTABO_PILOT_TOKEN: "~".repeat(512), CONTABO_PILOT_PORT: "65535", CONTABO_PILOT_TIMEOUT_MS: "900000" }).port, 65535);
   assert.throws(() => readContaboPilotConfig({}), errorIs("pilot_not_configured", 503));
   assert.throws(() => readContaboPilotConfig({ CONTABO_PILOT_TOKEN: "" }), errorIs("pilot_not_configured", 503));

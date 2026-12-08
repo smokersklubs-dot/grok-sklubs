@@ -312,7 +312,8 @@ test("cancelling an active request releases the slot without turning cancellatio
 
 test("production registration remains after the existing authenticated middleware", () => {
   const source = readFileSync(new URL("../src/routes.ts", import.meta.url), "utf8");
-  assert.equal(source.match(/registerContaboPilotRoutes\(api\)/g)?.length, 1);
-  assert.match(source, /c\.set\("user", user\);\s*await next\(\);\s*\}\);\s*registerContaboPilotRoutes\(api\);\s*registerHostedPrivate\(api\);/);
+  assert.equal(source.match(/registerContaboPilotRoutes\(api, /g)?.length, 1);
+  assert.equal(source.match(/registerContaboChatRoutes\(api, /g)?.length, 1);
+  assert.match(source, /c\.set\("user", user\);\s*await next\(\);\s*\}\);\s*registerContaboPilotRoutes\(api, \(\) => process\.env, ownerId\); registerContaboChatRoutes\(api, \(\) => process\.env, ownerId\);\s*registerHostedPrivate\(api\);/);
   // This is a source-registration regression only; it does not execute production auth.
 });

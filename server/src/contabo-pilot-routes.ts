@@ -56,7 +56,7 @@ async function readCase(request: Request): Promise<"json" | "form"> {
 }
 
 /** Mount only AFTER the application's session, origin, suspension and email gates. No store or agent imports. */
-export function registerContaboPilotRoutes<E extends PilotEnv>(api: Hono<E>, environment: () => Environment = () => process.env) {
+export function registerContaboPilotRoutes<E extends PilotEnv>(api: Hono<E>, environment: () => Environment = () => process.env, serverOwner: () => string | null = () => null) {
   let inFlight = false;
   const authorize = (c: Context<E>): Environment => {
     const env = environment();
@@ -65,7 +65,8 @@ export function registerContaboPilotRoutes<E extends PilotEnv>(api: Hono<E>, env
     if (!user || typeof user.id !== "string") throw new PilotRouteError("sign_in_required", 401);
     const operator = env.CONTABO_PILOT_OPERATOR_ID;
     if (!operator || operator.length > 128 || operator.trim() !== operator) throw new PilotRouteError("operator_not_configured", 503);
-    if (user.id !== operator) throw new PilotRouteError("operator_required", 403);
+    // "server-owner": the earliest account of this private test instance (googlelogin.ts ownerId), set once it exists.
+    if (user.id !== (operator === "server-owner" ? serverOwner() : operator)) throw new PilotRouteError("operator_required", 403);
     c.header("Cache-Control", "no-store");
     return env;
   };
