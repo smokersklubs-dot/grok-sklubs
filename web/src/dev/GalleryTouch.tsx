@@ -38,7 +38,7 @@ export function GalleryTouch({ o, mode }: { o: FixtureOptions; mode: "live" | "s
       const method = (init?.method ?? "GET").toUpperCase();
       const path = url.pathname.replace(/^\/api/, "");
       const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
-      if (/\/desktop\/(control|handback)$|\/screen\/input$|\/teach$|^\/health$/.test(path)) {
+      if (/\/desktop\/(control|handback|fit)$|\/screen\/input$|\/teach$|^\/health$/.test(path)) {
         window.__viewerCalls!.push({ method, path, body: init?.body ? JSON.parse(String(init.body)) : null });
         if (path.endsWith("/teach")) return ok({ recording: null });
         if (path.endsWith("/desktop/control")) return ok({ ok: true, epoch: 1 });

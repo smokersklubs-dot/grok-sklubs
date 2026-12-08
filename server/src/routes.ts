@@ -55,6 +55,7 @@ import { dayBound, searchMessages } from "./convsearch.js"; import { searchFiles
 import { registerMemoryNoteRoutes } from "./memoryroutes.js";
 import { approvals, account, audit, auditList, bots, clip, feedback, history, memories, pages, policies, publicBot, publicVault, rows, sections, settings, sha256, skills, skillText, tasks, users, vault, type BotRecord, type UserRecord, type VaultFields } from "./store.js";
 import { controlRequest, finishTakeover, holdControl, releaseControl } from "./takeover.js";
+import { fitScreen, resetScreen } from "./screenfit.js";
 import { deskRun, deskShot, startDeskTest } from "./desktest.js";
 import { notePresence, push, pushSettings, savePushSettings, sendPush } from "./push.js";
 import { deskIdleSecOf } from "./notifyrules.js";
@@ -115,7 +116,7 @@ import { botEmail, mailFor, MailError, receiving as mailReceiving, relays, relea
 import { onTurnEvent, submitMemberMessage } from "./agent/loop.js";
 import { privacyPage } from "./privacy.js";
 import { closeBotLink } from "./botlink.js";
-import { SharedComputerInUseError } from "./linux.js";
+import { SharedComputerInUseError, linuxScreen } from "./linux.js";
 import { sharedComputers, sharedHolder, SharedLimitError } from "./sharedcomputers.js";
 import { ownerId, registerGooglePrivate, registerGooglePublic, type GoogleDeps } from "./googlelogin.js";
 import { dropResetLinks, mailConfigured, registerAccountMailPrivate, registerAccountMailPublic } from "./accountmail.js";
@@ -1576,8 +1577,10 @@ api.post("/bots/:id/desktop/tidy", async (c) => {
 });
 // "Show me how": record a demonstration on the bot's screen, then review the skill the bot drafts from it.
 api.get("/bots/:id/teach", (c) => c.json({ recording: recording(ownAgent(c).id) }));
-api.post("/bots/:id/teach/start", (c) => {
+api.post("/bots/:id/teach/start", async (c) => {
   const bot = ownAgent(c);
+  // A demonstration keeps the computer's coordinates: a phone-sized screen (screenfit.ts) goes back first.
+  await resetScreen(bot.id).catch(() => undefined);
   try { return c.json({ recording: startRecording(bot) }); } catch (err) { return fail(409, (err as Error).message); }
 });
 api.post("/bots/:id/teach/stop", async (c) => {
@@ -1596,6 +1599,15 @@ api.post("/bots/:id/teach/save", async (c) => {
 });
 api.post("/bots/:id/teach/discard", (c) => { dropRecording(ownAgent(c).id); return c.json({ ok: true }); });
 api.post("/bots/:id/desktop/handback", async (c) => { const bot = ownAgent(c); releaseControl(bot.id, (await body(c)).epoch); noteHandBack(bot.id); return c.json({ ok: true }); });
+/**
+ * « Prendre la main » from a phone (screenfit.ts): { width, height } puts the bot's screen at the phone's size while a
+ * control stream is open; { reset: true } puts the computer size back. Answers { ok, … } or { ok: false, reason }.
+ */
+api.post("/bots/:id/desktop/fit", async (c) => {
+  const bot = ownAgent(c);
+  if (computerKind() !== "linux" || !linuxScreen.isOpen(bot.id)) return c.json({ ok: false, reason: "unsupported" });
+  return c.json(await fitScreen(bot.id, await body(c)));
+});
 /** The viewer is in control mode ({ on: true }, renewed every 30 s) or left it: the bot's screen actions wait meanwhile. */
 api.post("/bots/:id/desktop/control", async (c) => {
   const bot = ownAgent(c);

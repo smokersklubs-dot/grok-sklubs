@@ -4,7 +4,15 @@ RES="${SCREEN_RES:-1280x800x24}"
 rm -f /tmp/.X1-lock /tmp/.X11-unix/X1
 # A browser that was killed with the container leaves lock files that would block the next start.
 rm -f /root/.config/sklubot-browser/Singleton* 2>/dev/null
-Xvfb :1 -screen 0 "$RES" -nolisten tcp &
+# The screen: TigerVNC's Xvnc when installed, which can change its size while running (screen-size.sh: the owner's phone
+# size while they drive from it); its own VNC port is off (-rfbport -1) and only reachable on this container anyway —
+# the viewers go through x11vnc (screen-relay.sh) as before. Xvfb otherwise (older image), at a fixed size.
+if command -v Xvnc >/dev/null 2>&1; then
+  DEPTH="$(echo "$RES" | cut -dx -f3)"
+  Xvnc :1 -geometry "$(echo "$RES" | cut -dx -f1-2)" -depth "${DEPTH:-24}" -rfbport -1 -localhost -SecurityTypes None -nolisten tcp >/tmp/xvnc.log 2>&1 &
+else
+  Xvfb :1 -screen 0 "$RES" -nolisten tcp &
+fi
 # Up to 15 s for the screen: on a slow machine a window manager started before it exits at once ("cannot open display").
 for i in $(seq 1 150); do xdpyinfo -display :1 >/dev/null 2>&1 && break; sleep 0.1; done
 xsetroot -solid "#2b3040"

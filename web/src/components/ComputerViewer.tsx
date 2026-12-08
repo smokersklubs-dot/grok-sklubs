@@ -19,6 +19,7 @@ import { TouchBar, TouchScreen, useTouchCtl } from "./TouchScreen";
 import { shotInput, vncInput } from "../lib/remoteInput";
 import { useFullView, useKeyboardInset } from "../lib/fullView";
 import { useLatency } from "../lib/latency";
+import { fitChanged, isPhoneScreen, phoneFitSize } from "../lib/phoneFit";
 import "./ComputerViewer.css";
 
 const clock = (ms: number) => `${String(Math.floor(ms / 60_000)).padStart(2, "0")}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
@@ -381,6 +382,47 @@ export function ComputerViewer({ botId }: { botId: string }) {
   const vnc = useMemo(() => (client && stage.current ? vncInput(client, stage.current) : null), [client]);
   const shot = useMemo(() => shotInput((c) => { if (c.type !== "type") flushTyped(); send(c); }, () => img.current), [send, flushTyped]);
   const latency = useLatency(control && status === "ok");
+
+  // « Prendre la main » on a phone (lib/phoneFit.ts): straight to full screen, and the bot's screen takes the phone's own
+  // size (server screenfit.ts) — upright, filling it, one remote pixel per CSS pixel. Handing back closes the control
+  // stream and the server puts the computer size back.
+  const phone = useMemo(isPhoneScreen, []);
+  const enterPhoneFull = () => { if (phone && !fullView.full) void fullView.toggle(); };
+  const takeControl = () => { setShowing(false); setControl(true); enterPhoneFull(); };
+  const openedInControl = useRef(control);
+  useEffect(() => {
+    // Opened straight in control mode (the details panel): no tap to carry a real full screen, the pinned one does.
+    if (openedInControl.current && phone && !fullView.full) void fullView.toggle();
+    openedInControl.current = false;
+  }, [phone, fullView]);
+  const box = useRef<{ width: number; height: number } | null>(null);
+  const sent = useRef<{ width: number; height: number } | null>(null);
+  const fitOff = useRef(false);
+  const fitTimer = useRef<number | undefined>(undefined);
+  const fitting = phone && control && live && liveUp;
+  const sendFit = useCallback(() => {
+    window.clearTimeout(fitTimer.current);
+    fitTimer.current = window.setTimeout(() => {
+      const size = box.current;
+      if (!size || fitOff.current || !fitChanged(sent.current, size)) return;
+      sent.current = size;
+      void api<{ ok: boolean; reason?: string }>("POST", `/bots/${botId}/desktop/fit`, size)
+        .then((r) => { if (!r.ok && r.reason === "unsupported") fitOff.current = true; if (!r.ok) sent.current = null; })
+        .catch(() => { sent.current = null; });
+    }, 300);
+  }, [botId]);
+  const onBoxSize = useCallback((w: number, h: number) => {
+    const size = phoneFitSize(w, h);
+    // The same size again (the box is observed for every layout): nothing new to ask, and the pending request stays.
+    if (!size || (box.current && box.current.width === size.width && box.current.height === size.height)) return;
+    box.current = size;
+    if (fitting) sendFit();
+  }, [fitting, sendFit]);
+  useEffect(() => {
+    if (fitting) sendFit();
+    else sent.current = null; // a new control stream starts at the computer size: the next one asks again
+  }, [fitting, sendFit]);
+  useEffect(() => () => window.clearTimeout(fitTimer.current), []);
   // Development only: the gallery's fake remote screen (dev/fakeVnc.ts) instead of the server's stream.
   const fake = import.meta.env.DEV ? (window as Window & { __sklubotFakeScreen?: () => object }).__sklubotFakeScreen : undefined;
   const devChannel = fake ? () => fake() : undefined;
@@ -500,9 +542,9 @@ export function ComputerViewer({ botId }: { botId: string }) {
         ) : live ? (
           <>
             <ScreenFrame bot={bot} variant="stage" live={liveUp} control={control} hint={takeover ? t("takeover.bar", { name: bot.name }) : null}
-              onTakeControl={() => setControl(true)} onHandBack={leaveControl} onReset={resetScreen} fullView={fullView} ownToolbar>
+              onTakeControl={takeControl} onHandBack={leaveControl} onReset={resetScreen} fullView={fullView} ownToolbar>
               <TouchScreen ctl={touch} input={control ? vnc : null} control={control} fullView={fullView} kbInset={kbInset} name={bot.name} latency={latency}
-                onHandBack={leaveControl} onTakeControl={() => { setShowing(false); setControl(true); }} handBackLabel={t("frame.handBack", { name: bot.name })}>
+                onHandBack={leaveControl} onTakeControl={takeControl} handBackLabel={t("frame.handBack", { name: bot.name })} onBoxSize={onBoxSize} phoneFit={phone}>
                 <LiveScreen key={recon.key} botId={botId} control={control} label={t("viewer.screenAlt", { name: bot.name })} onClient={setClient} channel={devChannel}
                   onConnect={() => { setLiveUp(true); recon.connected(); }} onClose={() => { setLiveUp(false); if (authRefused !== liveKey) recon.dropped(); }} onAuthRefused={() => setAuthRefused(liveKey)} />
               </TouchScreen>
@@ -515,7 +557,7 @@ export function ComputerViewer({ botId }: { botId: string }) {
         ) : url ? (
           <div className={`viewer-shot screen-frame ${fullView.full ? "is-full" : ""} ${fullView.pseudo ? "is-pseudo-full" : ""}`} ref={fullView.ref}>
             <TouchScreen ctl={touch} input={control ? shot : null} control={control} fullView={fullView} kbInset={kbInset} name={bot.name} latency={latency}
-              onHandBack={leaveControl} onTakeControl={() => { setShowing(false); setControl(true); }} handBackLabel={t("frame.handBack", { name: bot.name })}>
+              onHandBack={leaveControl} onTakeControl={takeControl} handBackLabel={t("frame.handBack", { name: bot.name })}>
               <img
                 ref={img}
                 src={url}
@@ -593,7 +635,7 @@ export function ComputerViewer({ botId }: { botId: string }) {
               {(live ? liveUp : !!url) && <button type="button" className={`btn btn-small ${showing ? "btn-accent" : ""}`} aria-pressed={showing} onClick={() => setShowing((v) => !v)} title={t("remarks.screenHint")}>
                 <Icon name="target" size={14} /> {t("remarks.screenShow")}
               </button>}
-              <button type="button" className="btn btn-small btn-primary" onClick={() => { setShowing(false); setControl(true); }}>
+              <button type="button" className="btn btn-small btn-primary" onClick={takeControl}>
                 <Icon name="cursor" size={14} /> {t("viewer.take")}
               </button>
             </>
