@@ -38,6 +38,7 @@ export function reportSections(e:Exchange):ReportSection[]{
    case "stat-card":add({title:b.label,text:b.value,note:b.detail});return;
    case "delta":add({title:b.label,text:String(b.value)+" "+b.unit});return;
    case "trend":add({title:b.label,columns:["Index","Value"],rows:b.values.map((v,i)=>[i+1,v])});return;
+   case "text-input": case "number-input": case "email-input": case "password-input": case "textarea": case "select": case "multiselect": case "checkbox": case "radio": case "date-input": case "time-input": case "file-input": case "range-input": case "color-input": add({title:b.label,note:"Local input definition only; entered values and selected files are never included."});return;
    case "text":add({title,text:b.text});return;
    case "metric":add({title:heading??b.label,text:b.value});return;
    case "table":add({title,columns:b.columns,rows:b.rows});return;
