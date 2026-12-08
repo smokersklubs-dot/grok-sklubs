@@ -26,6 +26,7 @@ html:has(.plush-review) body { background: #f7f7fb; }
 .plush-review-brand > span { width: 9px; height: 9px; border-radius: 50%; background: #9a7fce; box-shadow: 0 0 0 4px #ebe5f5; }
 .plush-review-header h1 { margin: 0; font-size: clamp(29px, 4vw, 42px); line-height: 1.14; letter-spacing: -.035em; font-weight: 750; }
 .plush-review-description { margin: 9px 0 0; color: var(--text-2); font-size: 13px; line-height: 1.5; }
+.plush-review-pilot-link { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; margin-top: 5px; font-size: 12px; color: #75559c; text-decoration: none; }
 .plush-review-total { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; flex: none; padding: 16px 21px; border: 1px solid #e8e1f1; border-radius: 20px; background: #f0ebf7; }
 .plush-review-total strong { color: #64459d; font-size: 47px; font-weight: 750; line-height: 1; letter-spacing: -.055em; font-variant-numeric: tabular-nums; }
 .plush-review-total span { margin-top: 8px; color: #6a587b; font-size: 11px; line-height: 1.4; white-space: nowrap; }

@@ -5,10 +5,12 @@ import { useReducedMotion } from '../../lib/useReducedMotion';
 import type { VoiceSignal } from '../companion3d/live-state.mjs';
 import type { PlushSelection } from './catalog.mjs';
 import { PlushPortrait } from './PlushPortrait';
+import { BoulePilot, type PilotStatus } from '../plush3d/BoulePilot';
 
 /** Reuses the existing active bot's audio level; never opens a microphone or starts playback. */
-export function PlushLivePortrait({botId,selection,state,label,onSignal}:{
+export function PlushLivePortrait({botId,selection,state,label,onSignal,pilot=false,onPilotStatus}:{
   botId:string;selection:PlushSelection;state:string;label:string;onSignal:(signal:VoiceSignal)=>void;
+  pilot?:boolean;onPilotStatus?:(status:PilotStatus)=>void;
 }) {
   const [level,setLevel]=useState(0),host=useRef<HTMLDivElement>(null);
   const reduced=useReducedMotion();
@@ -39,6 +41,7 @@ export function PlushLivePortrait({botId,selection,state,label,onSignal}:{
     if(state==='speaking')raf=requestAnimationFrame(tick);
     return()=>{cancelAnimationFrame(raf);observer?.disconnect();onSignal('none');};
   },[botId,state,reduced,onSignal]);
-  return <div ref={host} className="plush-live-portrait"><PlushPortrait selection={selection} state={state}
-    level={level} reducedMotion={reduced} label={label}/></div>;
+  return <div ref={host} className="plush-live-portrait">{pilot&&selection.shapeId==='01'?
+    <BoulePilot colorId={selection.colorId} state={state} level={level} label={label} onStatus={onPilotStatus}/>:
+    <PlushPortrait selection={selection} state={state} level={level} reducedMotion={reduced} label={label}/>}</div>;
 }

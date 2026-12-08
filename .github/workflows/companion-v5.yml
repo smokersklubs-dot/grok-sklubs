@@ -4,9 +4,13 @@ on:
     paths:
       - 'web/src/components/companion3d/**'
       - 'web/src/components/plush/**'
+      - 'web/src/components/plush3d/**'
       - 'web/public/companions/plush/**'
       - 'web/src/dev/PlushCollectionReview.tsx'
       - 'web/src/dev/plush-review.css'
+      - 'web/src/dev/PlushPilotReview.tsx'
+      - 'web/src/dev/PilotAudioTest.tsx'
+      - 'web/src/dev/plush-pilot-review.css'
       - 'web/src/main.tsx'
       - 'web/src/components/ChatView.tsx'
       - 'web/src/lib/voiceLevel.ts'
@@ -14,6 +18,7 @@ on:
       - 'web/src/i18n/**'
       - 'web/scripts/companion-live.test.mjs'
       - 'web/scripts/plush-collection.test.mjs'
+      - 'web/scripts/plush-accessory-contract.test.mjs'
       - 'tools/character-lab/**'
       - 'web/package.json'
       - 'package-lock.json'
@@ -39,7 +44,7 @@ jobs:
       - run: npm run build -w web
       - run: npm run check:bundle -w web
       - run: npm run check:i18n
-      - run: node --test web/scripts/companion-live.test.mjs web/scripts/plush-collection.test.mjs web/scripts/touch-targets.test.mjs
+      - run: node --test web/scripts/companion-live.test.mjs web/scripts/plush-collection.test.mjs web/scripts/plush-accessory-contract.test.mjs web/scripts/touch-targets.test.mjs
       - run: npm --prefix tools/character-lab ci --workspaces=false
       - working-directory: tools/character-lab
         run: npx playwright install --with-deps chromium

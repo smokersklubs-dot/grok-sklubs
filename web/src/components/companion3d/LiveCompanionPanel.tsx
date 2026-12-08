@@ -53,6 +53,8 @@ function CompanionPanel({ bot, accountId, onClose }: { bot: Bot; accountId: stri
   const [collectionId,setCollectionId] = useState("");
   const plush=usePlushSelection(accountId,bot.id);
   const illustrated=!!plush.active;
+  const [pilotEnabled,setPilotEnabled]=useState(false);
+  const pilotActive=pilotEnabled&&plush.active?.shapeId==="01";
   const request = useRef(0);
   useEffect(()=>()=>{request.current++;},[]);
   const importProfile = async (file: File) => {
@@ -105,15 +107,15 @@ function CompanionPanel({ bot, accountId, onClose }: { bot: Bot; accountId: stri
   },[bot.id,illustrated]);
   const stateText=frame.state==="error"?t("companion.error"):frame.state==="interrupted"?t("companion.interrupted"):frame.state==="searching"||frame.state==="reading"||frame.state==="browsing"||frame.state==="shell"?t(`activity.${frame.state}`):t(`character.state.${frame.state}`);
   const signalText=frame.state==="speaking"&&(illustrated||rendererStatus==="ready")?(signal==="measured"?t("companion.measured"):signal==="estimated"?t("companion.estimated"):t("companion.noSignal")):null;
-  return <section className={`companion-panel${expanded?" is-expanded":""}${illustrated?" is-illustrated":""}`} aria-label={t(illustrated?"plush.title":"companion.title")} data-testid="live-companion" data-live-state={frame.state} data-renderer-mode={illustrated?"illustrated":"3d"} data-renderer-status={illustrated?"illustrated":rendererStatus} data-custom-profile={custom.profile?"yes":"no"}>
+  return <section className={`companion-panel${expanded?" is-expanded":""}${illustrated?" is-illustrated":""}${pilotActive?" is-plush-pilot":""}`} aria-label={t(illustrated?"plush.title":"companion.title")} data-testid="live-companion" data-live-state={frame.state} data-renderer-mode={pilotActive?"plush3d":illustrated?"illustrated":"3d"} data-renderer-status={illustrated&&!pilotActive?"illustrated":rendererStatus} data-custom-profile={custom.profile?"yes":"no"}>
     <div className="companion-stage">
       <div ref={host} className="companion-canvas" aria-hidden="true" style={{visibility:!illustrated&&rendererStatus==="ready"?"visible":"hidden"}} />
-      {plush.active?<PlushLivePortrait botId={bot.id} selection={plush.active} state={frame.state} label={bot.name} onSignal={setSignal}/>:
+      {plush.active?<PlushLivePortrait botId={bot.id} selection={plush.active} state={frame.state} label={bot.name} onSignal={setSignal} pilot={pilotActive} onPilotStatus={setRendererStatus}/>:
         rendererStatus!=="ready"&&<div className="companion-fallback"><BotAvatar bot={bot} size={86} /></div>}
     </div>
     <div className="companion-copy">
       <strong>{bot.name}</strong>
-      <span className="companion-caption">{t(illustrated?"plush.mode":"companion.title")}</span>
+      <span className="companion-caption">{t(pilotActive?"plush3d.label":illustrated?"plush.mode":"companion.title")}</span>
       <span role="status" className="companion-state">{stateText}</span>
       {signalText&&<span className="companion-caption">{signalText}</span>}
       {!illustrated&&rendererStatus==="loading"&&<span className="companion-caption">{t("common.loading")}</span>}
@@ -125,7 +127,10 @@ function CompanionPanel({ bot, accountId, onClose }: { bot: Bot; accountId: stri
       {accountId&&<button type="button" className="btn btn-small" onClick={plush.openPicker} data-testid="plush-open">{t("plush.open")}</button>}
       <button type="button" className="btn btn-small companion-close" onClick={onClose}>{t("common.close")}</button>
     </div>
-    {illustrated&&<div className="companion-plush-settings"><button type="button" className="btn btn-small" onClick={plush.clear} data-testid="plush-back-3d">{t("plush.backTo3d")}</button><span className="companion-caption">{t("plush.localOnly")}</span></div>}
+    {illustrated&&<div className="companion-plush-settings">
+      {plush.active?.shapeId==="01"&&<button type="button" className="btn btn-small" aria-pressed={pilotActive}
+        onClick={()=>setPilotEnabled(value=>!value)} data-testid="plush-pilot-toggle">{t(pilotActive?"plush3d.return":"plush3d.open")}</button>}
+      <button type="button" className="btn btn-small" onClick={plush.clear} data-testid="plush-back-3d">{t("plush.backTo3d")}</button><span className="companion-caption">{t("plush.localOnly")}</span></div>}
     {accountId&&!illustrated&&<details className="companion-settings">
       <summary>{t("companion.profile")}{custom.profile&&<span className="companion-caption"> · {t("companion.custom")}</span>}</summary>
       <div className="companion-collection"><label>{t("companion.collection")}<select className="input" value={collectionId} onChange={event=>setCollectionId(event.target.value)}><option value="">{t("companion.chooseDesign")}</option>{COLLECTION.map(entry=><option key={entry.id} value={entry.id}>{entry.name}</option>)}</select></label><button type="button" className="btn btn-small" disabled={!collectionId} onClick={applyCollection}>{t("companion.applyDesign")}</button></div>
