@@ -2,7 +2,7 @@ import { patchReactProject } from "../reactartifact-patch.js";
 import { config } from "../config.js";
 import { pages } from "../store.js";
 import { pathOf } from "./pagetools.js";
-import { readReactProject, saveReactArtifact } from "../reactartifacts.js";
+import { checkReactArtifactDraft, readReactProject, saveReactArtifact } from "../reactartifacts.js";
 import { REACT_PROJECT_FORMAT, ReactArtifactError } from "../reactartifact-compiler.js";
 import type { BuiltinTool, ToolContext } from "./tools.js";
 
@@ -45,6 +45,22 @@ const runPatch = async (a: Record<string, unknown>, ctx: ToolContext, preview: b
   }
 };
 export const reactArtifactTools: BuiltinTool[] = [
+  {
+    spec: { name: "artifact_react_check", description: "Compile a complete draft against the current version of an existing private React artifact without saving or executing it. Returns bounded diagnostics or build size/time metrics; not a browser test. Read the source first and preserve unchanged files.", inputSchema: { type: "object", properties: { name: { type: "string" }, expectedVersionId: { type: "integer", minimum: 1 }, ...projectFields }, required: ["name", "expectedVersionId", "files"] } },
+    activity: "reading", group: "pages", label: "Checking React draft",
+    run: async (a, ctx) => {
+      try {
+        if (typeof a.name !== "string" || !/^artifact-react-[A-Za-z0-9_-]{8,48}$/.test(a.name)) throw new ReactArtifactError("Use the original React artifact name.");
+        const page = pages.forPath(ctx.bot.id, pathOf(ctx.bot.id, a.name), config.publicUrl);
+        if (!page || page.userId !== ctx.user.id || ctx.bot.userId !== ctx.user.id) throw new ReactArtifactError("React artifact not found.");
+        const report = await checkReactArtifactDraft(page, a.expectedVersionId, project(a), ctx);
+        return { content: JSON.stringify(report) + " Compilation succeeded without saving. Runtime behavior is not verified." };
+      } catch (error) {
+        if (error instanceof ReactArtifactError) return { isError: true, content: JSON.stringify({ error: error.message, diagnostics: error.diagnostics }) };
+        throw error;
+      }
+    },
+  },
   {
     spec: { name: "artifact_react_patch_preview", description: "Preview bounded file changes to a private React artifact at its current expected version. Read source first. Full content is required for add/replace. This is a structural preview only: no compilation or mutation.", inputSchema: { type: "object", properties: patchFields, required: ["name", "expectedVersionId", "operations"] } },
     activity: "reading", group: "pages", outside: true, label: "Previewing React source changes", run: (a, ctx) => runPatch(a, ctx, true),
