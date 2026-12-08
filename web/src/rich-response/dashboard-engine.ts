@@ -1,4 +1,4 @@
-import type {DashboardBlock,DashboardRow,DashboardSource,DashboardWidget,BoundWidget,Aggregate} from "./dashboard-contract.ts";
+import type {DashboardBlock,DashboardRow,DashboardSource,DashboardWidget,Aggregate} from "./dashboard-contract.ts";
 import type {Block} from "./contract.ts";
 import {day} from "./planning-contract.ts";
 export type DashboardFilter={from:string;to:string;category:string};
@@ -24,7 +24,7 @@ export function materializeWidget(d:DashboardBlock,w:DashboardWidget,f:Dashboard
  const points=[...groups].sort(([a],[b])=>a.localeCompare(b)).flatMap(([label,rs])=>{const value=aggregateRows(rs,w.aggregate);return value===null?[]:[{label,value}];});
  if(!points.length)return {type:"text",text:"No data for these filters."};
  if(points.length>200)return {type:"text",text:"More than 200 groups; narrow the filters to render this chart."};
- return {type:w.kind==="line"?"line-chart":"bar-chart",title:w.title+(unit?" ("+unit+")":""),points};
+ return {type:w.kind==="line"?"line-chart":"bar-chart",title:(w.title+(unit?" ("+unit+")":"")).slice(0,200),points};
 }
 export function dashboardSnapshot(d:DashboardBlock,f:DashboardFilter){
  return {version:1,dashboard:d,filter:f,widgets:d.widgets.map(w=>({id:w.id,kind:w.kind,block:materializeWidget(d,w,f)}))};
