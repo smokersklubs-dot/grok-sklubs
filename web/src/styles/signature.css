@@ -5,8 +5,8 @@
 /* The page: the palette's ambient light, top-left. */
 :root .shell { background: radial-gradient(1100px 700px at -10% -20%, var(--halo), transparent 60%), var(--bg); }
 :root .main { border-color: transparent; border-radius: 18px; box-shadow: var(--e-1); }
-/* Navigation: the active row is a bleu nuit pill (--ink), its icon bleu ciel (--ink-accent). */
-/* Navigation: the active row is an ink pill, its icon electric blue. */
+/* Navigation: the active row is a bleu nuit pill (--ink), its icon bleu ciel (--ink-accent); in dark, a blanc perle
+   pill with a charbon label and a bleu nuit icon. */
 :root .nav-row { transition: background var(--dur-fast) var(--ease-std), color var(--dur-fast) var(--ease-std); }
 :root .nav-row.is-active { background: var(--ink); color: var(--ink-fg); font-weight: 600; }
 :root .nav-row.is-active .nav-row-icon { color: var(--ink-accent); }
@@ -17,6 +17,9 @@
 :root .primary-tile.is-active { box-shadow: var(--e-1); }
 :root .primary-tile.is-active::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: radial-gradient(120% 90% at 50% 0%, var(--halo), transparent 70%); pointer-events: none; }
 :root .bot-row.is-active { box-shadow: var(--e-1); }
+
+/* Cards: the bento tiles' gentle warm lift (--shadow-sm, rounded by --r-lg) on the cards that had none. */
+:root :is(.today-stat, .today-block, .ann-card, .catalog-card, .ai-account, .voice-card) { box-shadow: var(--shadow-sm); }
 
 /* Unread is mint (alive, new); « needs you » is the soft yellow. */
 :root .count-badge { background: var(--signature); color: var(--signature-fg); }

@@ -3,8 +3,8 @@
    and « contrastes » sheets), and every role (surfaces, action, states, charts) is built from them.
    Light is the default; dark is applied with data-theme="dark" on <html>.
    - Neutrals: blanc perle (warm off-white surfaces of the light theme) and charbon (the dark theme's surfaces, the text).
-   - Ink and action: bleu nuit (primary button, active navigation, my messages); a lifted bleu nuit for --accent; in dark,
-     blanc perle and bleu ciel take those roles.
+   - Ink and action: bleu nuit (primary button, accent button, active navigation, my messages); in dark, blanc perle
+     (with charbon text) and bleu ciel take those roles.
    - States: émeraude/menthe = ok, jaune soleil = warning and highlight, rouge cerise = danger, turquoise = info, violet
      = what stands out (--highlight). Charts: the companions' colours, in order (--viz-1 … --viz-8).
    `npm run check:palette -w web` fails on any colour of a stylesheet that is not one of these families (or a neutral).
@@ -51,8 +51,9 @@
   --ink-fg: #fffdfb;
   /* An icon on the ink pill (active navigation): bleu ciel on bleu nuit. */
   --ink-accent: #8ab9ea;
-  /* The action colour (accent button, toggle on, send, links that act): bleu nuit lifted. */
-  --accent: #34569f;
+  /* The action colour (accent button, toggle on, send, links that act): bleu nuit itself, like the primary button
+     (the DA boards' « Commencer »); a lifted bleu nuit on hover. */
+  --accent: #1b2f5c;
   --accent-fg: #ffffff;
   --accent-hover: #2a4785;
   --accent-soft: #e8edf7;
@@ -92,8 +93,12 @@
   /* Charts and categorical data: the companions, in order. */
   --viz-1: #34569f; --viz-2: #1cafa8; --viz-3: #b46ddb; --viz-4: #f17322;
   --viz-5: #0f8b4f; --viz-6: #f1829f; --viz-7: #f7c12c; --viz-8: #8ab9ea;
-  /* Warm, soft shadows (charbon with a touch of violet), never pure black. */
-  --shadow-sm: 0 1px 2px rgba(43, 33, 48, 0.06);
+  /* The tagline's soft gradient (the landing hero): the pastel fur colours, bleu ciel → lilas → rose → pêche → jaune.
+     Text painted with it needs a dark ground (every stop is ≥ 7:1 on charbon) and a solid `color` fallback. */
+  --grad-tagline: linear-gradient(100deg, var(--bot-bleu-ciel) 0%, var(--bot-lilas) 32%, var(--bot-rose) 62%, var(--bot-peche) 80%, var(--bot-jaune) 100%);
+  /* Warm, soft shadows (charbon with a touch of violet), never pure black. --shadow-sm is the cards' gentle lift
+     (the bento tiles of the DA boards): a hairline plus a wide, faint, warm haze. */
+  --shadow-sm: 0 1px 2px rgba(43, 33, 48, 0.05), 0 12px 30px -16px rgba(92, 62, 44, 0.26);
   --shadow-md: 0 6px 24px rgba(43, 33, 48, 0.09), 0 1px 3px rgba(43, 33, 48, 0.06);
   --shadow-lg: 0 24px 64px rgba(43, 33, 48, 0.18), 0 2px 8px rgba(43, 33, 48, 0.07);
   /* Depth: surface, floating, window. A thin light rim on top gives the surfaces their matter. */
@@ -103,8 +108,8 @@
 
   --r-sm: 6px;
   --r-md: 10px;
-  --r-lg: 16px;
-  --r-xl: 22px;
+  --r-lg: 20px;
+  --r-xl: 24px;
   --r-pill: 999px;
 
   /* Type scale: 6 sizes. 12.5 px is the floor for anything read. */
@@ -146,9 +151,10 @@
   --text: #f5f1ec;
   --text-2: #bab4bf;
   --text-3: #9e98a4;
+  /* Blanc perle ink with charbon text (the DA boards' « Bouton principal »); the active row's icon in bleu nuit. */
   --ink: #f2eeea;
-  --ink-fg: #1b2f5c;
-  --ink-accent: #34569f;
+  --ink-fg: #1e1c22;
+  --ink-accent: #1b2f5c;
   --accent: #8ab9ea;
   --accent-fg: #0f1b38;
   --accent-hover: #a9ccf1;
@@ -180,7 +186,7 @@
   --canvas: #0c0b0e;
   --viz-1: #8ab9ea; --viz-2: #3cc7bf; --viz-3: #cb9be4; --viz-4: #f59d83;
   --viz-5: #85d6a5; --viz-6: #f1829f; --viz-7: #f6cd58; --viz-8: #6c8fd6;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 26px -14px rgba(0, 0, 0, 0.55);
   --shadow-md: 0 6px 24px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.3);
   --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.4);
   /* In dark, depth comes from lighter surfaces and a thin warm light rim. */

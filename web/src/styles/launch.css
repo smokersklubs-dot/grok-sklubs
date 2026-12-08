@@ -39,6 +39,12 @@
 .ln-hero-top .ln-h1 { color: #fff; text-shadow: 0 2px 24px rgba(0, 0, 0, 0.5); }
 .ln-hero-top .ln-h1 em { text-shadow: none; }
 .ln-hero-top .ln-sub { color: #d5d9df; }
+/* The tagline in the companions' soft gradient (--grad-tagline: bleu ciel → lilas → rose → pêche → jaune, the DA
+   boards' bento hero). The hero is charbon in both themes, where every stop reads at ≥ 7:1; the solid colour above is
+   the fallback where text cannot be clipped. Static: nothing moves. */
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .ln-hero-top .ln-sub { background: var(--grad-tagline); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+}
 .ln-hero-top .ln-hero-note, .ln-hero-top .ln-trust { color: #c3c8cf; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8); }
 @media (min-width: 760px) { .ln-hero.is-media { padding-top: 10px; } .ln-hero-top { margin: 0 12px; padding-top: 96px; border-radius: 32px; } }
 @media (max-width: 599px) { .ln-hero-top { margin: 0 6px; padding-bottom: 340px; border-radius: 22px; } .ln-hero-media { inset: 20% 0 0; } }
@@ -176,7 +182,7 @@
 
 /* ---------- The characters' stage: always dark ---------- */
 /* The always-dark stages (the hero's picture, the characters): the palette's dark tokens, whatever the theme. */
-.ln-scene, .ln-hero-top { --bg: #121115; --surface: #1a191d; --surface-2: #232127; --surface-3: #2d2b32; --border: #2e2c33; --text: #f5f1ec; --text-2: #bab4bf; --text-3: #9e98a4; --ink: #f5f1ec; --ink-fg: #1e1c22; --accent: #8ab9ea; --accent-fg: #0f1b38; --accent-hover: #a9ccf1; --brand: #9cc4f0; --brand-soft: #1c2742; --ok: #85d6a5; --focus: #9cc4f0; --pub-line: rgba(255, 255, 255, 0.08); --pub-line-2: rgba(255, 255, 255, 0.15); --pub-card: rgba(255, 255, 255, 0.04); --pub-card-solid: #1a191d; --pub-hi: linear-gradient(100deg, #8ab9ea 0%, #cb9be4 32%, #f1829f 62%, #f59d83 80%, #f6cd58 100%); color-scheme: dark; color: var(--text); }
+.ln-scene, .ln-hero-top { --bg: #121115; --surface: #1a191d; --surface-2: #232127; --surface-3: #2d2b32; --border: #2e2c33; --text: #f5f1ec; --text-2: #bab4bf; --text-3: #9e98a4; --ink: #f5f1ec; --ink-fg: #1e1c22; --accent: #8ab9ea; --accent-fg: #0f1b38; --accent-hover: #a9ccf1; --brand: #9cc4f0; --brand-soft: #1c2742; --ok: #85d6a5; --focus: #9cc4f0; --pub-line: rgba(255, 255, 255, 0.08); --pub-line-2: rgba(255, 255, 255, 0.15); --pub-card: rgba(255, 255, 255, 0.04); --pub-card-solid: #1a191d; --pub-hi: var(--grad-tagline); color-scheme: dark; color: var(--text); }
 .ln-scene { overflow: hidden; background: radial-gradient(120% 70% at 50% 0%, #1c2742 0%, #121115 55%); }
 .ln-scene .chr { --chr-dot: var(--chr-dot-d); }
 .ln-scene .pub-h2 { color: #fff; }
