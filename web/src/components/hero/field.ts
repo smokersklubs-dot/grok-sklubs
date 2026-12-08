@@ -21,9 +21,9 @@ interface Cluster { x: number; y: number; r: number; ax: number; ay: number }
 
 export interface FieldOptions { phone: boolean; dprCap: number }
 
-const MINT = [46, 230, 166] as const;
-const BLUE = [29, 91, 255] as const;
-const ICY = "168, 200, 255";
+const MINT = [133, 214, 165] as const; // menthe (tokens.css --bot-menthe)
+const BLUE = [138, 185, 234] as const; // bleu ciel (--bot-bleu-ciel)
+const ICY = "200, 214, 236";
 const LINK = 88; // px: neighbours closer than this may be linked
 const MAX_LINKS = 3;
 
@@ -491,13 +491,13 @@ export class HeroField {
       const appear = Math.min(1, m.typing * 4, (2.6 - Math.min(2.6, m.typing)) * 6 + 0.2);
       g.globalAlpha = Math.max(0, Math.min(1, appear)) * fade * this.calm(x, y);
       const bw = 15, bh = 9;
-      g.fillStyle = "rgba(244, 247, 255, 0.94)";
+      g.fillStyle = "rgba(245, 241, 236, 0.94)";
       g.beginPath();
       g.roundRect(x - bw / 2, y - bh / 2, bw, bh, 4.5);
       g.fill();
       for (let d = 0; d < 3; d++) {
         const lift = Math.max(0, Math.sin(this.t * 7 - d * 0.9)) * 1.3;
-        g.fillStyle = "rgba(18, 22, 30, 0.85)";
+        g.fillStyle = "rgba(30, 28, 34, 0.85)";
         g.beginPath();
         g.arc(x - 4 + d * 4, y - lift + 0.2, 1.1, 0, Math.PI * 2);
         g.fill();

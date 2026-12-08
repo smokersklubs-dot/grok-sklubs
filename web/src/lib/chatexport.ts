@@ -88,9 +88,9 @@ export function printableHtml(title: string, markdownHtml: string, lang: string)
   const esc = title.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
   return `<!doctype html><html lang="${/^[a-z]{2}$/.test(lang) ? lang : "en"}"><head><meta charset="utf-8"><title>${esc}</title><style>
 @page { size: A4; margin: 18mm 16mm; }
-body { font: 11pt/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: #0a0b0d; max-width: 720px; margin: 24px auto; padding: 0 16px; }
-h1 { font-size: 18pt; } pre, code { font-family: ui-monospace, Menlo, monospace; font-size: 9.5pt; } pre { white-space: pre-wrap; background: #f5f6f7; padding: 8px; border-radius: 6px; }
-blockquote { margin: 0 0 0 4px; padding-left: 10px; border-left: 3px solid #c3c8cf; color: #555; } table { border-collapse: collapse; } td, th { border: 1px solid #ccc; padding: 3px 6px; }
-p strong:first-child { color: #333; } a { color: #2b4fbf; }
+body { font: 11pt/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1e1c22; max-width: 720px; margin: 24px auto; padding: 0 16px; }
+h1 { font-size: 18pt; } pre, code { font-family: ui-monospace, Menlo, monospace; font-size: 9.5pt; } pre { white-space: pre-wrap; background: #f3efea; padding: 8px; border-radius: 6px; }
+blockquote { margin: 0 0 0 4px; padding-left: 10px; border-left: 3px solid #cec6be; color: #555; } table { border-collapse: collapse; } td, th { border: 1px solid #ccc; padding: 3px 6px; }
+p strong:first-child { color: #333; } a { color: #34569f; }
 </style></head><body>${markdownHtml}</body></html>`;
 }

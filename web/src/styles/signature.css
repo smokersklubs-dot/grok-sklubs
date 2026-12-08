@@ -1,15 +1,15 @@
-/* Palette H « Noir Électrique »: the signature details (docs/DESIGN.md, « Détails signature »). Loaded last by
+/* « La DA des compagnons »: the signature details (docs/DESIGN.md, « Détails signature »). Loaded last by
    main.tsx so it settles the look without rewriting the structural stylesheets; selectors start with :root so a
    component stylesheet loaded later (lazy chunks) does not undo them. Colours only from tokens.css. */
 
 /* The page: the palette's ambient light, top-left. */
 :root .shell { background: radial-gradient(1100px 700px at -10% -20%, var(--halo), transparent 60%), var(--bg); }
 :root .main { border-color: transparent; border-radius: 18px; box-shadow: var(--e-1); }
-
+/* Navigation: the active row is a bleu nuit pill (--ink), its icon bleu ciel (--ink-accent). */
 /* Navigation: the active row is an ink pill, its icon electric blue. */
 :root .nav-row { transition: background var(--dur-fast) var(--ease-std), color var(--dur-fast) var(--ease-std); }
 :root .nav-row.is-active { background: var(--ink); color: var(--ink-fg); font-weight: 600; }
-:root .nav-row.is-active .nav-row-icon { color: var(--accent); }
+:root .nav-row.is-active .nav-row-icon { color: var(--ink-accent); }
 :root .nav-row.is-active .count-badge { box-shadow: 0 0 0 2px var(--ink); }
 
 /* The master bot's card and the selected teammate: matter, not a flat grey. */

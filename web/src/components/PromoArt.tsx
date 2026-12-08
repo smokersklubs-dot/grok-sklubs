@@ -1,5 +1,5 @@
 /**
- * The public pages' illustrations (palette H « Noir Électrique », generated for Sklubot and owned by it), served from
+ * The public pages' illustrations (generated for Sklubot and owned by it), served from
  * web/public/promo/h/ as AVIF then WebP, each at a few widths (made with sharp from the PNG masters). Every picture
  * gives its width and height (no layout shift) and loads lazily unless it is the hero, which loads eagerly with
  * fetchpriority="high". The hero has a phone version (9:16) below 600 px.

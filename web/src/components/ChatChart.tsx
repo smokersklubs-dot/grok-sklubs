@@ -5,7 +5,7 @@ import "./ChatChart.css";
 
 /**
  * « Graphiques dans les réponses » (docs/GRAPHIQUES.md): a ```chart block of a bot's reply, drawn as our own SVG — line,
- * bar, pie or donut, and a simple Gantt timeline — in palette H. Accessible: a caption with the title, the SVG named by
+ * bar, pie or donut, and a simple Gantt timeline — in the companions' colours (--viz-1 … --viz-8). Accessible: a caption with the title, the SVG named by
  * a one-line summary, axis labels, and the same numbers in a table (« Voir les données », also read by screen readers).
  * Fits a 390 px wide screen (the SVG scales, the legend wraps, long labels are cut with the full text in the table).
  * A block that is not valid shows as it was written, with a small notice; a drawing error does the same, never a crash.

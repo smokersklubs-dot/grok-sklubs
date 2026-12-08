@@ -1,8 +1,6 @@
-/* « Catalogue de bots et compétences » (Catalogue.tsx): bot cards, the "done" panel. Palette H: black and white, electric
-   blue for actions, mint for what is done. The search, filters and tabs reuse TeamTemplates.css; skills reuse SkillsLibrary.css. */
-.cat-modal { --cat-blue: #1d5bff; --cat-mint: #0f7a55; --cat-mint-soft: rgba(46, 230, 166, 0.16); }
-:root[data-theme="dark"] .cat-modal { --cat-blue: #6f97ff; --cat-mint: #2ee6a6; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cat-modal { --cat-blue: #6f97ff; --cat-mint: #2ee6a6; } }
+/* « Catalogue de bots et compétences » (Catalogue.tsx): bot cards, the "done" panel. « La DA des compagnons »: the action
+   blue is --accent (bleu nuit), what is done is émeraude / menthe (--ok). The search, filters and tabs reuse TeamTemplates.css; skills reuse SkillsLibrary.css. */
+.cat-modal { --cat-blue: var(--accent); --cat-mint: var(--ok); --cat-mint-soft: var(--ok-soft); }
 
 .cat-grid { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
 .cat-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); }
@@ -23,9 +21,7 @@
 .cat-more ul { padding-left: 18px; }
 .cat-instructions { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; max-height: 220px; overflow: auto; padding: 10px; border-radius: var(--r-md, 8px); background: var(--surface-2, var(--hover)); font: inherit; font-size: 12.8px; line-height: 1.5; }
 .cat-actions { margin-top: auto; display: flex; justify-content: flex-end; }
-.cat-modal .btn-primary { background: var(--cat-blue); border-color: var(--cat-blue); color: #fff; }
-:root[data-theme="dark"] .cat-modal .btn-primary { color: #000; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cat-modal .btn-primary { color: #000; } }
+.cat-modal .btn-primary { background: var(--cat-blue); border-color: var(--cat-blue); color: var(--accent-fg); }
 
 .cat-done .callout.is-ok { border-color: var(--cat-mint); }
 .cat-todo { border: 1px solid var(--border); border-radius: var(--r-lg); padding: 12px 14px; }
@@ -35,7 +31,7 @@
 .cat-app-list .icon { color: var(--cat-blue); }
 .cat-done-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 520px) { .cat-done-actions .btn { flex: 1 1 100%; justify-content: center; } }
-.cat-modal .btn-primary:hover:not(:disabled) { background: #1647d6; border-color: #1647d6; color: #fff; }
-/* The skills tab keeps palette H: blue marks and badges instead of the library's own colours. */
-.cat-modal .skl-mark { background: rgba(29, 91, 255, 0.1); color: var(--cat-blue); }
+.cat-modal .btn-primary:hover:not(:disabled) { background: #2a4785; border-color: #2a4785; color: #fff; }
+/* The skills tab keeps the interface's palette: blue marks and badges instead of the library's own colours. */
+.cat-modal .skl-mark { background: var(--accent-soft); color: var(--cat-blue); }
 .cat-modal .skl-badge { background: transparent; color: var(--text); }

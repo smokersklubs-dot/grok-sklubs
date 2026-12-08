@@ -6,13 +6,14 @@
 // Checked: scrubbing the page shows the scenario's steps in order, and scrolling back takes them away again; the
 // moving window is hidden from assistive tech while the scenario is there as an ordered list, with a link to skip the
 // section; under reduced motion the section is a still, readable composition (final state, every step listed, no frame
-// loop); the window's own interface (not the characters, who keep their colours) has no orange and no violet; the right-hand
+// loop); the window's own interface (not the characters, who keep their colours) stays on the companions' palette (check-palette.mjs); the right-hand
 // panel has « Mon ordinateur » (linked at the end) and « Appel vocal », and both fit; the light theme is light throughout.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mustRun } from "./require-env.mjs";
+import { offPalette, parse, readPalette } from "./check-palette.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 let chromium = null;
@@ -165,35 +166,28 @@ test("reduced motion: a still composition, the final state and every step, no fr
   } finally { await ctx.close(); }
 });
 
-test("the window's interface is in Palette H: no orange, no violet (characters keep their own colours)", { skip, timeout: 120_000 }, async () => {
+test("the window's interface is on the companions' palette (characters keep their own colours)", { skip, timeout: 120_000 }, async () => {
+  const palette = readPalette();
   for (const theme of ["dark", "light"]) {
     const { ctx, page } = await open({ theme });
     try {
       await at(page, 0.58);
       await at(page, 0.8);
-      const off = await page.evaluate(() => {
-        const bad = [];
-        const hue = (c) => {
-          const m = /rgba?\(([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)(?:[, /]+([\d.]+))?/.exec(c);
-          if (!m || (m[4] !== undefined && +m[4] < 0.2)) return null;
-          const [r, g, b] = [m[1], m[2], m[3]].map((x) => x / 255);
-          const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
-          const s = max === min ? 0 : (max - min) / (1 - Math.abs(2 * l - 1));
-          if (s < 0.45 || l < 0.12 || l > 0.92) return null;
-          const h = ((max === r ? ((g - b) / (max - min)) % 6 : max === g ? (b - r) / (max - min) + 2 : (r - g) / (max - min) + 4) * 60 + 360) % 360;
-          return h;
-        };
+      const seen = await page.evaluate(() => {
+        const out = [];
         for (const el of document.querySelectorAll(".ln-work *")) {
           if (el.closest(".chr")) continue; // the characters' own colours
           const st = getComputedStyle(el);
-          for (const prop of ["color", "background-color", "border-top-color"]) {
-            const h = hue(st[prop]);
-            if (h !== null && ((h >= 5 && h <= 50) || (h >= 245 && h <= 330))) bad.push(`${el.className} ${prop} ${st[prop]}`);
-          }
+          for (const prop of ["color", "background-color", "border-top-color"]) out.push([`${el.className} ${prop}`, st[prop]]);
         }
-        return bad;
+        return out;
       });
-      assert.deepEqual(off, [], `${theme}: orange or violet in the interface`);
+      const off = [];
+      for (const [where, value] of seen) {
+        const c = parse(value.replace(/\s+/g, " "));
+        if (c && c.a >= 0.2 && offPalette(c, palette)) off.push(`${where} ${value}`);
+      }
+      assert.deepEqual([...new Set(off)], [], `${theme}: a colour off the companions' palette in the interface`);
     } finally { await ctx.close(); }
   }
 });

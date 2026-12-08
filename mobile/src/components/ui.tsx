@@ -12,7 +12,7 @@ export function Button({ label, onPress, variant = "primary", busy, disabled, ic
 }) {
   const { c } = useTheme();
   const bg = variant === "primary" ? c.ink : variant === "accent" ? color ?? c.brand : variant === "danger" ? c.danger : "transparent";
-  const fg = variant === "primary" ? c.inkFg : variant === "accent" || variant === "danger" ? "#fff" : variant === "plain" ? c.text : c.text;
+  const fg = variant === "primary" ? c.inkFg : variant === "accent" ? (color ? "#fff" : c.brandFg) : variant === "danger" ? "#fff" : variant === "plain" ? c.text : c.text;
   const border = variant === "ghost" ? c.borderStrong : "transparent";
   const off = disabled || busy;
   return (

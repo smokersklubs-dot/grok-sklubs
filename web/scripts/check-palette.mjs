@@ -1,24 +1,23 @@
 #!/usr/bin/env node
-// Palette check (docs/DESIGN.md, « Palette H · Noir Électrique »).
+// Palette check (docs/DESIGN.md, « La DA des compagnons »).
 //
-// Owner decision (December 2026, « on enlève la restriction de H, je fais ce que je veux »): the Palette H colour
-// restriction is LIFTED. Orange and violet hues are allowed again, so they no longer fail the check: they are listed
-// as information only (to keep an eye on the look). What still fails: the removed `--ember` token (a stylesheet that
-// still uses it points at a variable that no longer exists). `--strict` brings back the old rule (any orange or violet
-// fails), for a pass where the owner wants the strict Palette H look.
+// The interface's colours come from the bots (the plush « compagnons »): every colour family of the DA is one of the
+// `--bot-*` tokens of web/src/styles/tokens.css (violet, lilas, rose, corail, pêche, orange, jaune, jaune soleil,
+// menthe, émeraude, turquoise, bleu ciel, bleu nuit, rouge cerise; blanc perle and charbon are the neutrals). This
+// check reads those tokens (the single source), then reads every stylesheet under web/src (and web/index.html), finds
+// each literal colour (#hex, rgb(), rgba(), hsl(), hsla()) and fails when it is OFF the palette:
+//   - a neutral passes (OKLCH chroma under NEUTRAL_CHROMA: whites, greys, blacks, the warm off-whites of blanc perle);
+//   - a coloured literal passes when its hue is within HUE_TOLERANCE° of a bot colour's hue AND it is not more vivid
+//     than that family allows (chroma at most the family's most vivid swatch + CHROMA_MARGIN): a tint or a shade of a
+//     bot colour is fine, a neon or a hue that no bot wears (lime, cyan, azure, indigo, magenta…) is not.
+// The removed `--ember` token still fails (a stylesheet that uses it points at a variable that no longer exists).
 //
-// Reads every stylesheet under web/src (and web/index.html), finds each literal colour (#hex, rgb(), rgba(), hsl(),
-// hsla()), and fails when one is an orange / amber / red-orange (hue 5°–50°) or a violet / indigo / lavender /
-// magenta (hue 245°–330°) with enough saturation to be seen as such. Greys and near-greys pass.
-// The `--ember` token is gone for good: any use of it fails too.
+// Not scanned: a line carrying `/* art: own colours */` (character art, colour pickers: their colours are their own)
+// or `/* brand: third-party */` (another company's logo colours, e.g. Google's); files in CHARACTER_ART; the dev-only
+// promo frames (web/src/dev/promo). Everything else, a component's own .css included, follows the palette.
 //
-// Character art keeps its own colours (each bot's colour is drawn on the character itself, never on the chrome): a line
-// that draws a character (or picks a character's colour) carries the marker comment `/* art: own colours */` and is
-// not scanned. Files in CHARACTER_ART would be skipped whole (none today). Nor are the dev-only promo frames
-// (web/src/dev/promo) scanned: they are not part of the app.
-//
-//   npm run check:palette -w web              # fails only on the removed --ember token; lists orange / violet hues
-//   node scripts/check-palette.mjs --strict   # also fails on an orange or violet hue (the old Palette H rule)
+//   npm run check:palette -w web              # fails on an off-palette colour or the removed --ember token
+//   node scripts/check-palette.mjs --list     # also prints the palette families it read
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, relative } from "node:path";
@@ -27,33 +26,18 @@ const WEB = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 /** Files (relative to web/) that draw the characters: their colours are the characters' own. */
 export const CHARACTER_ART = new Set([]);
-/** The marker of a line of character art. */
+/** The markers of a line that is not the interface's own colour. */
 export const ART_MARKER = "/* art: own colours */";
+export const BRAND_MARKER = "/* brand: third-party */";
 /** Directories (relative to web/) that are not part of the app's interface. */
 const SKIP_DIRS = ["src/dev/promo"];
 
-/** Hue ranges (degrees) that the interface must not use. */
-export const FORBIDDEN = [
-  { from: 5, to: 50, name: "orange / ambre" },
-  { from: 245, to: 330, name: "violet / indigo / lavande / magenta" },
-];
-
-/** {r,g,b} 0–255 → {h (deg), s (0–1, HSL), l (0–1)}. */
-export function hsl({ r, g, b }) {
-  const R = r / 255, G = g / 255, B = b / 255;
-  const max = Math.max(R, G, B), min = Math.min(R, G, B);
-  const l = (max + min) / 2;
-  if (max === min) return { h: 0, s: 0, l };
-  const d = max - min;
-  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-  let h;
-  if (max === R) h = ((G - B) / d) % 6;
-  else if (max === G) h = (B - R) / d + 2;
-  else h = (R - G) / d + 4;
-  h *= 60;
-  if (h < 0) h += 360;
-  return { h, s, l };
-}
+/** Under this OKLCH chroma a colour reads as a neutral (white, grey, black, a warm off-white). */
+export const NEUTRAL_CHROMA = 0.035;
+/** How far (degrees of OKLCH hue) a colour may sit from a bot colour's hue. */
+export const HUE_TOLERANCE = 14;
+/** How much more vivid than its family's most vivid swatch a colour may be. */
+export const CHROMA_MARGIN = 0.04;
 
 /** A literal CSS colour → {r,g,b,a}, or null. */
 export function parse(value) {
@@ -76,30 +60,61 @@ export function parse(value) {
   return null;
 }
 
-/** The forbidden family a colour belongs to, or null. Near-greys (saturation under 18 %, or nearly black / white) pass. */
-export function forbidden(color) {
-  const { h, s, l } = hsl(color);
-  if (s < 0.18 || l < 0.06 || l > 0.97) return null;
+/** {r,g,b} 0–255 → OKLCH {l, c, h (deg)} (Björn Ottosson's OKLab, https://bottosson.github.io/posts/oklab/). */
+export function oklch({ r, g, b }) {
+  const lin = (x) => { const v = x / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  const R = lin(r), G = lin(g), B = lin(b);
+  const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B);
+  const m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B);
+  const s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
+  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+  const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const Bb = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  let h = (Math.atan2(Bb, A) * 180) / Math.PI;
+  if (h < 0) h += 360;
+  return { l: L, c: Math.hypot(A, Bb), h };
+}
+
+/** The palette families: `--bot-<name>: #hex;` declarations of tokens.css's light `:root`, neutrals left out. */
+export function readPalette(source = readFileSync(join(WEB, "src/styles/tokens.css"), "utf8")) {
+  const out = [];
+  for (const [, name, value] of source.matchAll(/--bot-([a-z-]+)\s*:\s*(#[0-9a-fA-F]{6})\s*;/g)) {
+    if (out.some((f) => f.name === name)) continue;
+    const c = parse(value);
+    const o = oklch(c);
+    out.push({ name, hex: value.toLowerCase(), ...o, neutral: o.c < NEUTRAL_CHROMA });
+  }
+  return out;
+}
+
+const hueGap = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
+
+/** Why a colour is off the palette (a sentence), or null when it belongs to it. */
+export function offPalette(color, palette = readPalette()) {
   if (color.a !== undefined && color.a < 0.03) return null;
-  for (const f of FORBIDDEN) if (h >= f.from && h <= f.to) return f.name;
+  const o = oklch(color);
+  if (o.c < NEUTRAL_CHROMA) return null;
+  const near = palette.filter((f) => !f.neutral && hueGap(f.h, o.h) <= HUE_TOLERANCE);
+  if (!near.length) return `teinte ${Math.round(o.h)}° qu'aucun compagnon ne porte`;
+  const max = Math.max(...near.map((f) => f.c));
+  if (o.c > max + CHROMA_MARGIN) return `trop vif pour la famille ${near.map((f) => f.name).join(" / ")} (chroma ${o.c.toFixed(2)} > ${(max + CHROMA_MARGIN).toFixed(2)})`;
   return null;
 }
 
 const LITERAL = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|hsla?\([^)]*\)/g;
 
 /** Every finding of one stylesheet's source: [{line, literal, family}] (and `--ember` uses). */
-export function scan(source) {
+export function scan(source, palette = readPalette()) {
   const out = [];
-  const lines = source.split("\n");
-  lines.forEach((line, i) => {
-    if (line.includes(ART_MARKER)) return;
+  source.split("\n").forEach((line, i) => {
+    if (line.includes(ART_MARKER) || line.includes(BRAND_MARKER)) return;
     for (const m of line.matchAll(LITERAL)) {
       const c = parse(m[0]);
       if (!c) continue;
-      const family = forbidden(c);
-      if (family) out.push({ line: i + 1, literal: m[0], family });
+      const why = offPalette(c, palette);
+      if (why) out.push({ line: i + 1, literal: m[0], family: why });
     }
-    if (/--ember\b/.test(line)) out.push({ line: i + 1, literal: "--ember", family: "jeton supprimé (orange)" });
+    if (/--ember\b/.test(line)) out.push({ line: i + 1, literal: "--ember", family: "jeton supprimé" });
   });
   return out;
 }
@@ -115,28 +130,23 @@ function walk(dir, files = []) {
   return files;
 }
 
-/** Splits findings into what fails (the removed token; with `strict`, every hue too) and what is only listed. */
-export function verdict(findings, strict = false) {
-  const token = (f) => f.literal === "--ember";
-  return { failing: findings.filter((f) => strict || token(f)), info: findings.filter((f) => !strict && !token(f)) };
-}
-
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const strict = process.argv.includes("--strict");
+  const palette = readPalette();
+  if (palette.filter((f) => !f.neutral).length < 8) {
+    console.log("Palette introuvable : tokens.css doit déclarer les couleurs des compagnons (--bot-violet, --bot-menthe…).");
+    process.exit(1);
+  }
+  if (process.argv.includes("--list")) for (const f of palette) console.log(`  --bot-${f.name.padEnd(13)} ${f.hex}  teinte ${Math.round(f.h)}°  chroma ${f.c.toFixed(3)}${f.neutral ? "  (neutre)" : ""}`);
   const files = [...walk(join(WEB, "src")), "index.html"].filter((f) => !CHARACTER_ART.has(f));
-  let failures = 0, infos = 0;
+  let failures = 0;
   for (const file of files) {
     let source;
     try { source = readFileSync(join(WEB, file), "utf8"); } catch { continue; }
-    const { failing, info } = verdict(scan(source), strict);
-    for (const f of failing) { failures++; console.log(`${file}:${f.line}  ${f.literal}  → ${f.family}`); }
-    for (const f of info) { infos++; console.log(`(info) ${file}:${f.line}  ${f.literal}  → ${f.family}`); }
+    for (const f of scan(source, palette)) { failures++; console.log(`${file}:${f.line}  ${f.literal}  → ${f.family}`); }
   }
   if (failures) {
-    console.log(strict
-      ? `\n${failures} couleur(s) orange ou violette dans l'interface (--strict, ancienne règle de la palette H).`
-      : `\n${failures} usage(s) du jeton --ember, supprimé : utilise un jeton de tokens.css (docs/DESIGN.md).`);
+    console.log(`\n${failures} couleur(s) hors de la palette des compagnons : prends un jeton de tokens.css (docs/DESIGN.md, « La DA des compagnons »).`);
     process.exit(1);
   }
-  console.log(`Palette : ${files.length} feuilles de style, aucun jeton supprimé${infos ? ` ; ${infos} teinte(s) orange ou violette, permises depuis la levée de la restriction (pour information)` : ", aucune teinte orange ni violette"}.`);
+  console.log(`Palette des compagnons : ${files.length} feuilles de style, ${palette.length} couleurs de référence, aucune couleur hors palette.`);
 }

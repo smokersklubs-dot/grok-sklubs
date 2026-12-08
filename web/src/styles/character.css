@@ -187,7 +187,7 @@
 .chr.st-euphoric { isolation: isolate; }
 .chr.st-euphoric::before {
   content: ""; position: absolute; inset: -16%; z-index: -1; border-radius: 50%; pointer-events: none;
-  background: conic-gradient(from 0deg, #3d7bff, #3ee6a0, #ffe94d, #7aa6ff, #3d7bff); /* the palette's light, not a rainbow (docs/DESIGN.md) */
+  background: conic-gradient(from 0deg, #6c8fd6, #85d6a5, #f6cd58, #9cc4f0, #6c8fd6); /* the palette's light, not a rainbow (docs/DESIGN.md) */
   filter: blur(calc(var(--chr-size, 40px) * 0.08)); opacity: 0.85;
   animation: chr-aura-spin 1.3s linear infinite, chr-aura-pulse 0.62s ease-in-out infinite;
 }
@@ -195,7 +195,7 @@
 @keyframes chr-aura-pulse { 0%, 100% { scale: 0.92; opacity: 0.7; } 50% { scale: 1.12; opacity: 0.95; } }
 /* A warm glow around the body (was an animated drop-shadow filter): a soft light drawn once, pulsing with the hops. */
 @keyframes chr-eu-glow { 0%, 100% { opacity: 0.55; transform: scale(0.96); } 50% { opacity: 0.95; transform: scale(1.05); } }
-.chr .chr-eu-glow { inset: -7%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 233, 77, 0.85) 62%, rgba(255, 233, 77, 0.3) 80%, rgba(255, 238, 160, 0) 100%); animation: chr-eu-glow 0.62s ease-in-out infinite; }
+.chr .chr-eu-glow { inset: -7%; border-radius: 50%; background: radial-gradient(closest-side, rgba(246, 205, 88, 0.85) 62%, rgba(246, 205, 88, 0.3) 80%, rgba(255, 238, 160, 0) 100%); animation: chr-eu-glow 0.62s ease-in-out infinite; }
 /* The rainbow flows by cross-fading three phases of it (was a hue-rotate filter and a sliding fill, both repainted
    every frame): the first stays, the other two come and go over it. */
 @keyframes chr-rb-fade { 0%, 100% { opacity: 0; } 50% { opacity: 0.9; } }
@@ -204,7 +204,7 @@
 .chr .chr-rb-2 { animation-delay: -0.4s; }
 .chr .dt-rainbow { opacity: 0.6; }
 .chr.type-dots.st-euphoric { --chr-dot: #ffffff; }
-.chr.type-dots.st-euphoric .dt-dot { stroke: rgba(10, 12, 16, 0.55); stroke-width: 1; }
+.chr.type-dots.st-euphoric .dt-dot { stroke: rgba(43, 33, 48, 0.55); stroke-width: 1; }
 .chr.type-muse .mu-rainbow { opacity: 0.8; }
 .chr.type-muse.st-euphoric { --flow: 1.4s; }
 .chr.type-muse.st-euphoric .mu-halo-size { transform: scale(1.22); }

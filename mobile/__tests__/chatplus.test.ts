@@ -95,7 +95,7 @@ describe("bot theme on the phone", () => {
     expect(c.userBubbleFg).toBe("#ffffff");
     expect(c.text).toBe(themes.light.text); // "red" is not a #rrggbb colour
     expect(c.danger).toBe(themes.light.danger); // status colours keep their meaning
-    expect(themes.light.bg).toBe("#f5f6f7"); // the base is not changed
+    expect(themes.light.bg).toBe("#f7f4f0"); // the base is not changed
     expect(withBotTheme(themes.dark, a.dark).bg).toBe("#101418");
   });
   it("only maps tokens to colours the phone has", () => {

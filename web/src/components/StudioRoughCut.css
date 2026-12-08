@@ -44,7 +44,7 @@
 .studio-rough details { margin-top: .55rem; }
 .studio-rough summary { cursor: pointer; font-size: .84rem; }
 /* One colour per reason, on the strip, in the list and on the timeline. */
-.studio-rough, .studio-timeline { --cut-silence: #7c8798; --cut-pause: #4f8fd6; --cut-filler: #e6cf3a; --cut-stutter: #e05a9a; --cut-restart: #ff6b8a; --cut-retake: #d6455d; --cut-manual: #3aa57a; }
+.studio-rough, .studio-timeline { --cut-silence: #7c8798; --cut-pause: #4f8fd6; --cut-filler: #f6cd58; --cut-stutter: #e86a8e; --cut-restart: #f48b9b; --cut-retake: #d6455d; --cut-manual: #3aa57a; }
 [data-reason="silence"] { --cut: var(--cut-silence); } [data-reason="pause"] { --cut: var(--cut-pause); }
 [data-reason="filler"] { --cut: var(--cut-filler); } [data-reason="stutter"] { --cut: var(--cut-stutter); }
 [data-reason="restart"] { --cut: var(--cut-restart); } [data-reason="retake"] { --cut: var(--cut-retake); }

@@ -7,7 +7,7 @@ import "./BrandKit.css";
 type Colors = { primary: string; accent: string; background: string; text: string };
 interface Brand { name: string; colors: Colors; fonts: { heading: string; body: string }; logo: string; tone: string; avoid: string }
 
-const EMPTY: Brand = { name: "", colors: { primary: "#1f3a5f", accent: "#0f9d6b", background: "#f5f6f7", text: "#1b1b1b" }, fonts: { heading: "", body: "" }, logo: "", tone: "", avoid: "" };
+const EMPTY: Brand = { name: "", colors: { primary: "#1f3a5f", accent: "#0f9d6b", background: "#f7f4f0", text: "#1b1b1b" }, fonts: { heading: "", body: "" }, logo: "", tone: "", avoid: "" };
 const KEYS = ["primary", "accent", "background", "text"] as const;
 const HEX = /^#[0-9a-f]{6}$/i;
 

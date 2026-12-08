@@ -45,8 +45,9 @@ Exemple de planning :
 
 ## Ce que fait le chat
 
-- Le graphique est **notre propre SVG** (aucune bibliothèque ajoutée), aux couleurs de la palette H : bleu électrique,
-  menthe, noir et gris, en clair comme en sombre.
+- Le graphique est **notre propre SVG** (aucune bibliothèque ajoutée), aux couleurs des compagnons (`--viz-1` … `--viz-8`
+  de `tokens.css`, docs/DESIGN.md « La DA des compagnons ») : bleu nuit, turquoise, violet, orange, émeraude, rose, jaune
+  soleil, bleu ciel, en clair comme en sombre.
 - **Accessible** : une légende avec le titre, le SVG nommé par une phrase qui le résume, les noms des axes, et les mêmes
   chiffres dans un **tableau** (« Voir les données »), lu aussi par les lecteurs d'écran.
 - Tient sur un écran de **390 px** : le dessin se met à l'échelle, la légende passe à la ligne, les libellés trop longs

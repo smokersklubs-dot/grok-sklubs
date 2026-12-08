@@ -1,8 +1,7 @@
-/* « Graphiques dans les réponses » (ChatChart.tsx). Palette H: electric blue, mint, black/white and greys only; no
-   orange, no violet (docs/DESIGN.md). The series colours c0…c7 alternate blue, mint, ink and grey, then lighter tints. */
+/* « Graphiques dans les réponses » (ChatChart.tsx). « La DA des compagnons » (docs/DESIGN.md): the series colours c0…c7
+   are the companions' colours, in order (--viz-1 … --viz-8 of tokens.css, a light and a dark set). */
 .chat-chart { margin: 10px 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); max-width: 640px; min-width: 0;
-  --cc-0: #1d5bff; --cc-1: #0fbf84; --cc-2: #14161a; --cc-3: #8a9099; --cc-4: #8fb0ff; --cc-5: #9af2d3; --cc-6: #0b2f99; --cc-7: #c9ced6; }
-:root[data-theme="dark"] .chat-chart { --cc-0: #5b8bff; --cc-1: #2ee6a6; --cc-2: #f2f4f7; --cc-3: #9aa1ab; --cc-4: #a9c2ff; --cc-5: #b6f5df; --cc-6: #2f5fe0; --cc-7: #5c636d; }
+  --cc-0: var(--viz-1); --cc-1: var(--viz-2); --cc-2: var(--viz-3); --cc-3: var(--viz-4); --cc-4: var(--viz-5); --cc-5: var(--viz-6); --cc-6: var(--viz-7); --cc-7: var(--viz-8); }
 .chat-chart-title { font-weight: 600; font-size: 0.95rem; margin: 0 0 6px; overflow-wrap: anywhere; }
 .chat-chart-svg { display: block; width: 100%; height: auto; }
 .chat-chart-grid { stroke: var(--border); stroke-width: 1; }
