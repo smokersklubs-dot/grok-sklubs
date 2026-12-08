@@ -122,8 +122,10 @@ export async function main(argv) {
   if (options.command === 'plan') return console.log(JSON.stringify({ ...options, runtime: 'local-qualification', availability: 'not checked; no model called', cost: null }, null, 2));
   const output = resolve(options.out);
   await mkdir(dirname(output), { recursive: true });
-  await writeFile(output, JSON.stringify({ status: 'starting', runtime: 'local-qualification', model: options.model }) + '\n', { flag: 'wx', mode: 0o600 });
+  // Source state first: the placeholder below would otherwise count as a change when the report path is inside the
+  // repository, and every such report would read source.dirty = true (unverifiable).
   const source = await sourceEvidence();
+  await writeFile(output, JSON.stringify({ status: 'starting', runtime: 'local-qualification', model: options.model }) + '\n', { flag: 'wx', mode: 0o600 });
   const controller = new AbortController(), stop = () => controller.abort();
   process.once('SIGINT', stop); process.once('SIGTERM', stop);
   let runtime;

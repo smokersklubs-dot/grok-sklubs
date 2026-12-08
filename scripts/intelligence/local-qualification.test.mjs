@@ -146,3 +146,11 @@ for (const model of ['codex:fixture', 'claude-code:sonnet']) test(`setup creates
     assert.deepEqual(await readdir(dir), []);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test('main records the source state before writing the report placeholder (a report kept in the repository stays verifiable)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const code = await readFile(new URL('./local-qualification.mjs', import.meta.url), 'utf8');
+  const main = code.slice(code.indexOf('export async function main('));
+  assert.ok(main.indexOf('await sourceEvidence()') > 0, 'main reads the source state');
+  assert.ok(main.indexOf('await sourceEvidence()') < main.indexOf("status: 'starting'"), 'before the placeholder is written');
+});

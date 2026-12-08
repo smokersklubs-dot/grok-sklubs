@@ -4,7 +4,7 @@
 
 L'utilisateur indique que Claude Code fonctionne sur son PC et dans SKLUBOT. Cette procédure utilise le CLI déjà connecté sur ce PC, le moteur de production de SKLUBOT et une base temporaire dédiée. Elle ne modifie pas les données de l'application installée.
 
-Le raccordement local est testé avec des réponses CLI simulées. **Aucune mission avec le véritable Claude du PC n'est encore validée dans ce travail.** Une disponibilité confirmée par l'utilisateur et un test d'intégration réussi ne remplacent pas le rapport d'exécution réelle.
+Le raccordement local est testé avec des réponses CLI simulées. **Aucune mission n'a encore été exécutée depuis le PC.** Le 8 décembre 2026, la mission `file-create` a réussi 3 fois sur 3 avec le véritable Claude Code dans le conteneur d'une session cloud ([résultats](LOCAL-QUALIFICATION.md#première-exécution-réelle-de-claude-code--8-décembre-2026-im-b101)). Une disponibilité confirmée par l'utilisateur et un test d'intégration réussi ne remplacent pas le rapport d'exécution réelle.
 
 ## 1. Préparer une copie de travail
 

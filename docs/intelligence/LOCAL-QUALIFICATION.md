@@ -1,12 +1,26 @@
 # Qualification locale — Chromium, mémoire et rapports
 
+## Première exécution réelle de Claude Code — 8 décembre 2026 (IM-B10.1)
+
+La mission `file-create` a été réussie **3 fois sur 3** par le véritable CLI Claude Code (version 2.1.339, `claude-code:sonnet`, modèle annoncé `claude-sonnet-5-5`), avec le lanceur `eval:local` et les limites documentées (4 appels, 6 actions d'outils, 120 s par appel, 180 s par mission). **Lieu : le conteneur d'une session Claude Code dans le cloud, connecté à l'abonnement du propriétaire — pas le PC de l'utilisateur.** Base de qualification temporaire supprimée après chaque essai ; aucune donnée de production.
+
+| Essai | Mission | Contrôles | Appels réussis | Tokens entrée / sortie / cache | Coût | Durée | Vérification (`eval:verify`) |
+| --- | --- | ---: | ---: | --- | --- | ---: | --- |
+| [01](runs/2026-12-08/claude-code-file-create-2026-12-08-01.json) | réussie | 4/4 | 3/3 | 10 409 / 120 / 4 186 | inconnu (abonnement) | 6,6 s | invérifiable : `source_dirty` |
+| [02](runs/2026-12-08/claude-code-file-create-2026-12-08-02.json) | réussie | 4/4 | 3/3 | 10 416 / 118 / 5 966 | inconnu (abonnement) | 5,7 s | invérifiable : `source_dirty` |
+| [03](runs/2026-12-08/claude-code-file-create-2026-12-08-03.json) | réussie | 4/4 | 3/3 | 10 423 / 120 / 5 966 | inconnu (abonnement) | 6,8 s | [`consistent-success`](runs/2026-12-08/claude-code-file-create-2026-12-08-03.verification.json) |
+
+Les essais 01 et 02 sont conservés tels quels. Leur `source.dirty` venait du lanceur, qui écrivait le fichier provisoire du rapport avant de relever l'état de la copie de travail (01), et d'un rapport non encore commité dans le dépôt (02). Le lanceur relève désormais l'état de la source **avant** d'écrire ce fichier (test dans `local-qualification.test.mjs`). Le journal natif ne montre aucun appel d'outil natif du CLI ; les deux actions (écriture puis relecture de « INV-042 ») passent par les outils de SKLUBOT. Ce n'est pas une attestation du fournisseur, ni une mesure d'intelligence générale.
+
+Non exécutés : **Codex** (CLI absent de ce conteneur, connexion sur le PC du propriétaire) et **Qwen** (passerelle privée joignable seulement depuis le réseau interne du VPS ; le lanceur n'accepte encore que `codex:` et `claude-code:`). Les missions `file-repair`, `memory-restart`, `delegation`, `injection` et `permission` n'ont pas encore été lancées avec Claude.
+
 ## État constaté le 7 décembre 2026
 
 Le lancement local utilise le transport de production de SKLUBOT, `engineAsk`, puis un véritable processus Codex ou Claude Code. Le parcours de devis ajoute Chromium, les gestionnaires de mémoire de SKLUBOT et deux bots distincts. Le tableau de bord peut importer leurs rapports JSON.
 
 **Claude Code est maintenant accepté par `eval:local` et `eval:quote`.** Le raccordement et ses garde-fous sont testés avec un processus CLI simulé. La connexion présente sur le PC de l'utilisateur n'a pas encore été exécutée depuis cette conversation. Le [premier lancement avec Claude](CLAUDE-FIRST-RUN.md) décrit le prérequis, la copie de travail et les commandes bornées.
 
-**Aucune mission n'a encore été accomplie par un modèle réel dans cette vérification.** Trois tentatives de la mission `file-create` ont été lancées avec `codex:gpt-6.2-sol`. Le processus a échoué avant tout événement de réponse et avant tout appel d'outil. Les rapports sont conservés sans transformer ces tentatives en réussites :
+**Le 7 décembre, aucune mission n'avait encore été accomplie par un modèle réel.** Trois tentatives de la mission `file-create` ont été lancées avec `codex:gpt-6.2-sol`. Le processus a échoué avant tout événement de réponse et avant tout appel d'outil. Les rapports sont conservés sans transformer ces tentatives en réussites :
 
 | Tentative | Durée de l'invocation | Diagnostic conservé | Outils exécutés | Tokens et coût |
 | --- | ---: | --- | ---: | --- |
