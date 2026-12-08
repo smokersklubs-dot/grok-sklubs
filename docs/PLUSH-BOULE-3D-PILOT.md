@@ -24,6 +24,18 @@ Ouvrir `http://127.0.0.1:5190/?dev=plush-pilot&lang=fr`. La page n'est incluse q
 
 « Garder cette couleur » mémorise uniquement la couleur de cet aperçu, sous une clé distincte des préférences du chat. Cette action ne remplace aucun profil de bot et ne synchronise rien avec un serveur.
 
+### Aperçu autonome
+
+Après l'installation des dépendances du dépôt, produire un fichier HTML unique :
+
+```bash
+node tools/character-lab/scripts/build-plush-preview.mjs /tmp/SKLUBOT_Boule_01_Interactive.html
+```
+
+Ce fichier embarque le renderer de l'application et Three.js, avec sa licence. Il s'ouvre directement dans un navigateur compatible WebGL, sans serveur ni ressource réseau. Il propose les douze couleurs, quatre vues, six états, la réaction au pointeur/toucher/clavier, la pause et le mouvement réduit. Son curseur de bouche est une simulation explicitement signalée. Le lecteur de fichier audio, la comparaison au catalogue et la sauvegarde de couleur restent dans la page de développement de l'application.
+
+Le générateur refuse les balises d'assets externes ; une politique de sécurité interdit les connexions réseau. Le scénario autonome de `plush-preview.spec.mjs` ouvre réellement ce fichier par `file://`, contrôle les interactions et fournit les captures de bureau et mobile. Le workflow conserve le HTML testé dans l'artefact, pour pouvoir remettre exactement les octets examinés.
+
 ## Intégration dans le chat
 
 Dans la conversation, afficher le compagnon, ouvrir la collection, choisir **01 — Boule**, puis appliquer le choix. Le portrait reste affiché. Le bouton **Essayer Boule en 3D** active le pilote pour le panneau courant ; un second clic revient à l'illustration. Une fermeture ou un changement de compte/bot réinitialise cette activation. Les autres formes restent illustrées.
@@ -72,6 +84,14 @@ La suite `plush-pilot.spec.mjs` complète la régression du compagnon. Les ident
 
 Types et compilation web/serveur réussis ; contrôle du bundle réussi. Les tests web comptent 217 réussites et 60 scénarios navigateur ignorés par leur lanceur général. Les 19 contrôles de langues, 2 contrôles de taille et 23 tests du laboratoire réussissent, ainsi que sa compilation. Les quatre tests du contrat accessoires sont inclus dans la suite web.
 
-Le navigateur local ne démarre pas, car l'environnement interdit le socket requis. Le lanceur de tests serveur rencontre également `listen EPERM` avant l'exécution des tests. Aucune réussite navigateur ou serveur complète n'est déduite des contrôles locaux ; les résultats du workflow GitHub seront consignés après son exécution.
+Le navigateur local ne démarre pas, car l'environnement interdit le socket requis. Le lanceur de tests serveur rencontre également `listen EPERM` avant l'exécution des tests. Aucune réussite navigateur ou serveur complète n'est déduite des contrôles locaux.
+
+### Première qualification navigateur
+
+La révision `4e7d3af21cb74c65191b36172d5d0dbb8ba3bfd2` a réussi le workflow [Live Companion V5 — 47964414943](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/47964414943) : **14 scénarios Chromium réussis**, dont quatre nouveaux pour le pilote. Ils couvrent les douze couleurs, quatre vues, comparaison au catalogue, application explicite du choix, clavier et regard, pause/mouvement réduit, écran tactile simulé de 390 px, perte et récupération WebGL, intégration volontaire dans le chat, amplitude audio mesurée sur fixture et libération des ressources. Le workflow Character Lab 3D de la même révision a également réussi ses cinq scénarios navigateur.
+
+Les captures de face, trois quarts, comparaison au catalogue et mobile ont été inspectées. Elles confirment un personnage volumique avec visage lisible et interface sans débordement à 390 px. Le rendu reste une interprétation procédurale du catalogue : les matières et proportions peuvent être affinées lors de la réception artistique. Ces preuves ne qualifient ni un téléphone physique, ni un appel authentifié, ni une cadence d'images commerciale.
+
+L'artefact `live-companion-evidence` de ce run porte l'identifiant `16124663118`. Son ZIP a été téléchargé et vérifié par SHA-256 : `f469f152c32566b367af2cb467c2828a54d1cf2a58f059878b95db7e6f0a11ca`. La qualification du fichier HTML autonome est un contrôle distinct, ajouté après cette première révision.
 
 Branche de travail : `feat/plush-pilot-animation`, issue de `feat/plush-collection-216` (PR #89), elle-même empilée sur #84. Aucun déploiement ou fusion dans `main` n'est effectué par ce jalon.

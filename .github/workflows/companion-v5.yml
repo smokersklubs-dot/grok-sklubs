@@ -46,6 +46,8 @@ jobs:
       - run: npm run check:i18n
       - run: node --test web/scripts/companion-live.test.mjs web/scripts/plush-collection.test.mjs web/scripts/plush-accessory-contract.test.mjs web/scripts/touch-targets.test.mjs
       - run: npm --prefix tools/character-lab ci --workspaces=false
+      - name: Build offline Boule preview
+        run: node tools/character-lab/scripts/build-plush-preview.mjs tools/character-lab/preview-output/SKLUBOT_Boule_01.html
       - working-directory: tools/character-lab
         run: npx playwright install --with-deps chromium
       - working-directory: tools/character-lab
@@ -54,5 +56,7 @@ jobs:
         if: always()
         with:
           name: live-companion-evidence
-          path: tools/character-lab/test-results-live
+          path: |
+            tools/character-lab/test-results-live
+            tools/character-lab/preview-output
           if-no-files-found: warn

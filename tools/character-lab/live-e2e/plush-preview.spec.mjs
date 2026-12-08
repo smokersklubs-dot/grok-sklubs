@@ -66,3 +66,80 @@ test('illustrated review shows all forms and colors, keeps an explicit choice an
   await page.screenshot({path:info.outputPath('plush-preview-mobile.png'),fullPage:true});
   expect(errors).toEqual([]);
 });
+
+test.describe('self-contained offline Boule preview', () => {
+  test.use({viewport:{width:1280,height:900}, video:{mode:'on',size:{width:1280,height:900}}});
+
+  test('file preview works offline, changes its look and stops/resumes before mobile review', async ({page}, info) => {
+    const errors = [], externalRequests = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('request', request => {
+      if (!/^(file|data|blob):/.test(request.url())) externalRequests.push(request.url());
+    });
+    page.on('websocket', socket => externalRequests.push(socket.url()));
+    // No HTTP server or dependency CDN can provide a missing asset to this file.
+    await page.context().setOffline(true);
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    const file = new URL('../preview-output/SKLUBOT_Boule_01.html', import.meta.url);
+    await page.goto(file.href, {waitUntil:'load'});
+    const root = page.locator('#sklubot-boule-preview');
+    const stage = root.locator('.preview-stage');
+    const diagnostic = () => root.evaluate(element => element.getPreviewDiagnostics?.());
+    const ready = async () => {
+      await expect(root).toHaveAttribute('data-status', 'ready', {timeout:30000});
+      await expect(root.locator('[data-renderer] canvas')).toHaveCount(1);
+      await expect.poll(async () => (await diagnostic())?.ready).toBe(true);
+    };
+    await ready();
+    await page.screenshot({path:info.outputPath('offline-preview-desktop.png'),fullPage:true});
+    for (const colour of ['charcoal','pearl','violet']) {
+      const frames = (await diagnostic()).frames;
+      await root.locator(`button[data-color="${colour}"]`).click();
+      await stage.scrollIntoViewIfNeeded();
+      await expect.poll(async () => (await diagnostic()).colorId).toBe(colour);
+      await expect.poll(async () => (await diagnostic()).frames, {timeout:15000}).toBeGreaterThan(frames);
+      if (colour !== 'violet') await stage.screenshot({path:info.outputPath(`offline-preview-${colour}.png`)});
+    }
+    for (const angle of ['side','front']) {
+      await root.locator(`button[data-angle="${angle}"]`).click();
+      await stage.scrollIntoViewIfNeeded();
+      await expect.poll(async () => (await diagnostic()).angle).toBe(angle);
+    }
+
+    await root.locator('[data-state="speaking"]').click();
+    const range = root.locator('[data-level]');
+    await range.evaluate(element => {element.value = '.8'; element.dispatchEvent(new Event('input',{bubbles:true}));});
+    await stage.scrollIntoViewIfNeeded();
+    await expect.poll(async () => (await diagnostic()).voiceLevel, {timeout:15000}).toBeGreaterThan(.65);
+    await root.locator('[data-pause]').click();
+    await expect.poll(async () => (await diagnostic()).mode).toBe('paused');
+    await expect.poll(async () => {
+      const before = (await diagnostic()).frames;
+      await page.waitForTimeout(180);
+      return (await diagnostic()).frames === before;
+    }, {timeout:10000}).toBe(true);
+    const stoppedAt = (await diagnostic()).frames;
+    await range.evaluate(element => {element.value = '.2'; element.dispatchEvent(new Event('input',{bubbles:true}));});
+    await page.waitForTimeout(350);
+    expect((await diagnostic()).frames).toBe(stoppedAt);
+    await expect(root.locator('[data-touch]')).toBeDisabled();
+    await root.locator('[data-pause]').click();
+    await expect.poll(async () => (await diagnostic()).frames, {timeout:15000}).toBeGreaterThan(stoppedAt);
+    const touch = root.locator('[data-touch]');
+    await expect(touch).toBeEnabled();
+    await touch.focus();
+    await page.keyboard.press('Space');
+    await expect(touch).toBeFocused();
+    await expect(root).toHaveAttribute('data-status', 'ready');
+    await root.locator('[data-state="idle"]').click();
+
+    await page.setViewportSize({width:390,height:844});
+    await page.reload({waitUntil:'load'});
+    await ready();
+    expect((await diagnostic()).lod).toBe('compact');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({path:info.outputPath('offline-preview-mobile-390.png'),fullPage:true});
+    expect(externalRequests).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+});
