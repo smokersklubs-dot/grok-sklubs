@@ -269,6 +269,8 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "send-hold:holdId": "hold_alpha",
     // A thread of A's bot (threadmeta.ts): the message it hangs on.
     "threads:seq": "1",
+    // Intelligence Center (intelcenter.ts): an L2 procedure of the central server (deciding is the owner's alone).
+    "procedures:slug": "a-procedure", ":slug:version": "1",
   };
   if (param === "action" && prev2 === "reach") return "login";
   if (param === "rid" && prev2 === "resources") return "a_conn";
