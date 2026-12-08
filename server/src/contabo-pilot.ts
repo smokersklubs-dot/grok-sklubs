@@ -71,7 +71,7 @@ export function readContaboPilotConfig(env: Record<string, string | undefined> =
   });
 }
 
-function statusError(status: number | undefined): ContaboPilotError {
+export function statusError(status: number | undefined): ContaboPilotError {
   if (status === 401 || status === 403) return new ContaboPilotError("gateway_unauthorized");
   if (status === 429) return new ContaboPilotError("gateway_busy");
   if (status === 504) return new ContaboPilotError("gateway_timeout");
