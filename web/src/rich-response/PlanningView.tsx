@@ -1,3 +1,4 @@
+import {ProjectIntelligencePanel} from "./ProjectIntelligencePanel";
 import {useState} from "react";
 import {day,type PlanningBlock,type PlanningTask,type TaskStatus} from "./planning-contract";
 import {analyzePlanning,createPlanningState,applyPlanning,historyPlanning,previewPlanning,monthGrid} from "./planning-engine";
@@ -27,5 +28,6 @@ function Session({initial}:{initial:PlanningBlock}){
  <details><summary>Dependencies and planned vs actual</summary>{report?.tasks.map(t=><p key={t.id}>{t.label}: finish variance {t.finishVariance===null?"—":t.finishVariance+" days"}; dependency conflicts: {t.conflicts.length}</p>)}</details>
  <button type="button" onClick={()=>{try{setProposal({revision:state.revision,plan:previewPlanning(state,state.revision,[{kind:"reschedule"}])});setError("");}catch{setError("Cannot reschedule");}}}>Preview dependency reschedule</button>
  {proposal&&<div><p>Proposed date changes:</p>{proposal.plan.tasks.filter(t=>{const old=plan.tasks.find(x=>x.id===t.id)!;return old.start!==t.start||old.end!==t.end;}).map(t=><p key={t.id}>{t.label}: {t.start} – {t.end}</p>)}<button type="button" onClick={()=>{try{setState(applyPlanning(state,proposal.revision,[{kind:"reschedule"}]));setProposal(null);setDraft(null);}catch{setError("Revision conflict");}}}>Apply proposed dates locally</button><button type="button" onClick={()=>setProposal(null)}>Cancel proposal</button></div>}
+ <ProjectIntelligencePanel plan={plan} baseline={initial} asOf={asOf} revision={state.revision} onApply={(next,expected)=>{try{setState(applyPlanning(state,expected,[{kind:"replace-schedule",plan:next}]));setDraft(null);setProposal(null);setError("");}catch{setError("Schedule revision or dates invalid");}}}/>
  <p role="status">{error}</p></section>;
 }
