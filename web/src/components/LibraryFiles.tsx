@@ -11,11 +11,12 @@ import { fileSize, relTime } from "../lib/format";
 import type { Bot, FileEntry } from "../types";
 import { Icon } from "./Icon";
 import { ConfirmButton, ErrorNote, IconButton, Menu, MenuItem, useDialogFocus, useEscape } from "./ui";
+import { OFFICE_FILE, OfficeView } from "./OfficeView";
 import "./LibraryFiles.css";
 
 const isArchive = (n: string) => /\.(zip|tar|tgz|tar\.gz)$/i.test(n);
-const kindOf = (n: string): "image" | "video" | "pdf" | "text" | "other" =>
-  /\.(png|jpe?g|gif|webp|heic|heif)$/i.test(n) ? "image" : /\.(mp4|webm)$/i.test(n) ? "video" : /\.pdf$/i.test(n) ? "pdf"
+const kindOf = (n: string): "image" | "video" | "pdf" | "text" | "office" | "other" =>
+  OFFICE_FILE.test(n) ? "office" : /\.(png|jpe?g|gif|webp|heic|heif)$/i.test(n) ? "image" : /\.(mp4|webm)$/i.test(n) ? "video" : /\.pdf$/i.test(n) ? "pdf"
     : /\.(txt|md|markdown|csv|tsv|json|ya?ml|toml|ini|log|html?|css|js|mjs|ts|tsx|jsx|py|sh|xml|svg|sql|env\.example|conf)$/i.test(n) ? "text" : "other";
 
 export function LibraryList({ bot, path, entries, onOpenDir, reload }: { bot: Bot; path: string; entries: FileEntry[]; onOpenDir: (p: string) => void; reload: () => void }) {
@@ -141,6 +142,7 @@ export function FileViewer({ bot, rel, name, index, count, onMove, onClose }: { 
         {kind === "image" && <img src={view} alt={name} />}
         {kind === "video" && <video src={view} controls playsInline />}
         {kind === "pdf" && <p className="lib-other"><Icon name="file" size={28} /> {t("lib.pdf")}</p>}
+        {kind === "office" && <OfficeView key={JSON.stringify([bot.id, rel])} botId={bot.id} path={rel} name={name} />}
         {kind === "other" && <p className="lib-other"><Icon name="file" size={28} /> {t("lib.noPreview")}</p>}
         {kind === "text" && (text ? (
           <div className="lib-editor">
