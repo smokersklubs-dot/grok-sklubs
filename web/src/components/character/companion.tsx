@@ -36,6 +36,7 @@ export const ANIMATED_COMPANIONS: Readonly<Record<string, readonly CompanionMood
   "coeur-menthe": COMPANION_MOODS,
   "boule-violet": KEY_MOODS,
   "flamme-orange": KEY_MOODS,
+  "etoile-jaune": KEY_MOODS,
 };
 export const isAnimatedCompanion = (id: string) => id in ANIMATED_COMPANIONS;
 
