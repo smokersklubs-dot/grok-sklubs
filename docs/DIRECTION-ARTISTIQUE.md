@@ -2,6 +2,8 @@
 
 *Proposition du 14 novembre 2026, à valider avant production.*
 
+> **7 décembre 2026 :** la collection officielle est désormais celle des **compagnons en peluche** (18 formes, vraies couleurs) : voir [COMPAGNONS.md](COMPAGNONS.md). Les personnages dessinés ci-dessous restent proposés comme types « classiques ».
+
 ## Ce que font les grandes marques en ce moment
 
 1. **Le retour de la mascotte.** Les marques remettent un personnage au centre, souvent à la place du logo seul : c'est le « visage » du produit.

@@ -5,6 +5,7 @@ import { cachedHealth } from "../modelhealth.js";
 import { freeRouteCooling } from "../free-model-relay.js";
 import { compactAtTokens } from "./compactlines.js";
 import { contextWindowOf } from "./context.js";
+import { resting } from "./primaryrest.js";
 
 /**
  * L60 — « modèle de secours vérifié (outils, images) » (backlog A-FAIRE L60; nod, OpenClaw and Timon T43/T44 audits; our
@@ -74,7 +75,7 @@ const BAD_HEALTH = new Set(["reconnect", "no_credit", "none"]);
 /** Whether a backup is known not to work for this account (refused key, no credit, not set up, failed its check). */
 export function knownBroken(userId: string, ref: string): boolean {
   const h = cachedHealth(userId, ref);
-  if (h && BAD_HEALTH.has(h.status)) return true;
+  if ((h && BAD_HEALTH.has(h.status)) || resting(userId, ref)) return true; // resting after a limit or an outage (primaryrest.ts)
   const v = backupVerdict(userId, ref);
   return !!v && (!v.ok || !v.tools);
 }

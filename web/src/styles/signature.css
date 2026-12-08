@@ -1,0 +1,55 @@
+/* « La DA des compagnons »: the signature details (docs/DESIGN.md, « Détails signature »). Loaded last by
+   main.tsx so it settles the look without rewriting the structural stylesheets; selectors start with :root so a
+   component stylesheet loaded later (lazy chunks) does not undo them. Colours only from tokens.css. */
+
+/* The page: the palette's ambient light, top-left. */
+:root .shell { background: radial-gradient(1100px 700px at -10% -20%, var(--halo), transparent 60%), var(--bg); }
+:root .main { border-color: transparent; border-radius: 18px; box-shadow: var(--e-1); }
+/* Navigation: the active row is a bleu nuit pill (--ink), its icon bleu ciel (--ink-accent). */
+/* Navigation: the active row is an ink pill, its icon electric blue. */
+:root .nav-row { transition: background var(--dur-fast) var(--ease-std), color var(--dur-fast) var(--ease-std); }
+:root .nav-row.is-active { background: var(--ink); color: var(--ink-fg); font-weight: 600; }
+:root .nav-row.is-active .nav-row-icon { color: var(--ink-accent); }
+:root .nav-row.is-active .count-badge { box-shadow: 0 0 0 2px var(--ink); }
+
+/* The master bot's card and the selected teammate: matter, not a flat grey. */
+:root .primary-tile { position: relative; isolation: isolate; transition: background var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
+:root .primary-tile.is-active { box-shadow: var(--e-1); }
+:root .primary-tile.is-active::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: radial-gradient(120% 90% at 50% 0%, var(--halo), transparent 70%); pointer-events: none; }
+:root .bot-row.is-active { box-shadow: var(--e-1); }
+
+/* Unread is mint (alive, new); « needs you » is the soft yellow. */
+:root .count-badge { background: var(--signature); color: var(--signature-fg); }
+:root .count-badge.is-attention { background: var(--warn-soft); color: var(--warn); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 30%, transparent); }
+:root .notify-bell-dot { background: var(--signature); color: var(--signature-fg); font-size: 11.5px; }
+:root .dot-unread { background: var(--signature); }
+
+/* Buttons: the one action colour, a darker blue on hover. */
+:root .btn-accent { transition: background var(--dur-fast) var(--ease-std), box-shadow var(--dur-fast) var(--ease-std); }
+:root .btn-accent:hover:not(:disabled), :root .btn-accent:active:not(:disabled) { background: var(--accent-hover); box-shadow: 0 6px 16px -8px var(--accent); }
+
+/* Tabs: an underline in electric blue rather than a sunk segmented control. */
+:root .tabs { gap: 4px; padding: 0; border-radius: 0; background: none; box-shadow: inset 0 -1px 0 var(--border); }
+:root .tab { height: 32px; border-radius: 0; font-size: var(--fs-meta); transition: color var(--dur-fast) var(--ease-std), box-shadow var(--dur-fast) var(--ease-std); }
+:root .tab.is-active { background: none; color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+
+/* Conversation: my messages in an ink bubble; the bots' replies without a bubble, read like a page, a thin rule on
+   the left. */
+:root .is-mine .bubble { background: var(--ink); color: var(--ink-fg); }
+:root .is-theirs .bubble { padding: 2px 0 2px 14px; border-radius: 0; background: none; box-shadow: inset 2px 0 0 var(--border-strong); font-size: var(--fs-bot); line-height: var(--lh-bot); }
+
+/* The composer: a floating card, outlined in ink, a blue ring when typing. */
+:root .composer { border-color: transparent; border-radius: var(--r-xl); box-shadow: var(--e-2), 0 0 0 1.5px var(--ink); transition: box-shadow var(--dur-base) var(--ease-out); }
+:root .composer:focus-within { border-color: transparent; box-shadow: var(--e-2), 0 0 0 1.5px var(--accent), 0 0 0 5px color-mix(in srgb, var(--accent) 16%, transparent); }
+:root .composer-action:hover:not(:disabled) { background: var(--accent-hover); }
+:root .composer-action.is-voice { background: var(--accent-soft); color: var(--brand); }
+:root .composer-action.is-voice:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 22%, var(--accent-soft)); }
+
+/* The « pépite »: a soft yellow card with the sun's glow. */
+:root .event.is-cheer .event-line { border-radius: var(--r-lg); background: radial-gradient(140% 120% at 0% 0%, color-mix(in srgb, var(--sun) 35%, transparent), transparent 60%), linear-gradient(120deg, var(--sun-soft), var(--surface) 75%); box-shadow: var(--e-1), inset 0 0 0 1px color-mix(in srgb, var(--pepite) 45%, transparent); }
+
+/* Glass, on floating things only: the ⌘K palette and the search. */
+:root .modal.search-modal { background: var(--glass); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); box-shadow: var(--e-3); }
+
+/* Modals: the window depth. */
+:root .modal { box-shadow: var(--e-3); }

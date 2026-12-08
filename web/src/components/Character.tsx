@@ -24,6 +24,7 @@ import { DotsArt, MuseArt, Stack, type StackRefs } from "./character/abstract";
 import { Layer } from "./character/Layer";
 import { useBlinks, useFollow, useGlances, useHandOver, useSpeaking } from "./character/life";
 import { useDrive } from "./character/drive";
+import { CompanionImg, companionIdOf } from "./character/companion";
 import "../styles/character.css";
 
 export type { CharacterState };
@@ -68,9 +69,12 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
   const calmSystem = useReducedMotion();
   const inFront = usePageVisible(); // in the background: no blink, glance or speaking loop at all
   const look: CharacterLook = { ...DEFAULT_CHARACTER, ...(bot.character ?? {}) };
-  const shape = SHAPES[bot.shape as AvatarShape] ?? SHAPES.circle;
+  // « Compagnons » (the default): a plush companion picture; the classic types are kept for the bots that chose them.
+  const type = look.type === "dots" || look.type === "muse" || look.type === "mascot" ? look.type : "companion";
+  const companion = type === "companion";
+  // A companion borrows the round body's anchors for its bubbles and "z"s.
+  const shape = companion ? SHAPES.pebble : SHAPES[bot.shape as AvatarShape] ?? SHAPES.circle;
   const eyes = EYES[look.eyes] ? look.eyes : "round";
-  const type = look.type === "dots" || look.type === "muse" ? look.type : "mascot";
   const custom = validHex(look.customColor);
   const small = size < SMALL;
   const amp = Math.max(0.08, Math.min(1, look.intensity ?? 0.6));
@@ -97,18 +101,18 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
   const alive = !calmSystem && inFront;
   const cls = ["avatar", "chr", `type-${type}`, `st-${state}`, `idle-${look.idle}`, small ? "is-small" : "", ring ? "is-ring" : "", className ?? ""].filter(Boolean).join(" ");
   // The CSS motion, replayed as Web Animations whenever what it depends on changes (character/drive.ts).
-  useDrive(root, [cls, amp, size, calmSystem, bot.shape, look.eyes, look.accessory, look.cheeks, look.mouth, custom, state === "speaking" ? level : ""].join("|"));
+  useDrive(root, [cls, amp, size, calmSystem, bot.shape, companion ? companionIdOf(bot) : "", look.eyes, look.accessory, look.cheeks, look.mouth, custom, state === "speaking" ? level : ""].join("|"));
   const { tx, ty } = type === "dots" ? { tx: 5, ty: 4 } : type === "muse" ? { tx: 4, ty: 3 } : EYES[eyes];
   useHandOver(state, { root, face, carry, accent, motion, jelly, squash, amp, vu }, !small && alive, calmSystem);
-  useBlinks(root, alive && look.blink && !small && state !== "sleeping" && state !== "happy" && state !== "euphoric");
-  const canFollow = interactive && look.followCursor && !small && FOLLOW_STATES.includes(state);
+  useBlinks(root, alive && !companion && look.blink && !small && state !== "sleeping" && state !== "happy" && state !== "euphoric");
+  const canFollow = !companion && interactive && look.followCursor && !small && FOLLOW_STATES.includes(state);
   // Mascot pupils dilate a little when the character is happy or listening (others have no pupil scale).
   const gaze = { fu: vu * fs, dil: type === "mascot" ? (state === "listening" || state === "happy" ? 1.2 : 1) : 0 };
   useFollow(root, face, followed, canFollow && !calmSystem, tx, ty, gaze);
-  const glances = !small && size >= OVERLAY_MIN && GLANCE_STATES.includes(state);
+  const glances = !companion && !small && size >= OVERLAY_MIN && GLANCE_STATES.includes(state);
   const jiggles = glances && JIGGLE_STATES.includes(state) && !(state === "idle" && look.idle === "still");
   useGlances({ root, face, accent, glances, jiggles, canFollow, followed, tx, ty, amp, gaze }, alive);
-  useSpeaking({ root, mouth, squash: type === "muse" ? level$ : squash, family: type, amp, vu, small, calm: calmSystem }, state === "speaking", levelSource && !small && alive ? levelSource : undefined, level);
+  useSpeaking({ root, mouth, squash: type === "muse" ? level$ : squash, family: companion ? "mascot" : type, amp, vu, small, calm: calmSystem }, state === "speaking", levelSource && !small && alive ? levelSource : undefined, level);
 
   const name = bot.name?.trim() || "";
   const aria = label === null ? undefined : label ?? (name ? t("character.aria", { name, state: t(`character.state.${state}`) }) : t(`character.state.${state}`));
@@ -120,7 +124,11 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
     <span ref={root} className={cls} style={vars} role={aria ? "img" : undefined} aria-label={aria} aria-hidden={aria ? undefined : true}>
       {/* Euphoria's warm light behind everything (it was an animated drop-shadow filter). */}
       {euphoric && <Layer className="chr-eu-glow" />}
-      {type === "dots" ? (
+      {companion ? (
+        <Stack refs={stack}>
+          <Layer className="cmp-art"><CompanionImg id={companionIdOf(bot)} size={size} /></Layer>
+        </Stack>
+      ) : type === "dots" ? (
         <DotsArt state={state} uid={uid} faceRef={face} mouthRef={mouth} stack={stack} backdrop={size >= 20} />
       ) : type === "muse" ? (
         <MuseArt state={state} uid={uid} faceRef={face} glowRef={mouth} levelRef={level$} stack={stack} />
@@ -214,7 +222,7 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
           </Stack>
         </>
       )}
-      {size >= OVERLAY_MIN && (type === "mascot" || state === "waiting" || euphoric) && <Overlay state={state} shape={shape} />}
+      {size >= OVERLAY_MIN && (type === "mascot" || companion || state === "waiting" || euphoric) && <Overlay state={state} shape={shape} />}
       {badge && (
         <span className="avatar-badge" style={{ width: Math.max(14, size * 0.36), height: Math.max(14, size * 0.36) }}>
           <Icon name="star" size={Math.max(9, size * 0.24)} />

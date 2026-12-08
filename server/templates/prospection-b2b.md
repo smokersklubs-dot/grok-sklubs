@@ -15,7 +15,7 @@ author: Sklubot
 ## Bot: Hector
 
 - role: Repère des entreprises qui correspondent à ta clientèle idéale et les qualifie avant tout contact.
-- look: shape=shield color=slate type=mascot eyes=visor accessory=antenna idle=breathe
+- look: shape=shield color=slate type=companion companion=eclair-jaune eyes=visor accessory=antenna idle=breathe
 - apps: LinkedIn, Google Sheets
 
 ### Personnalité
@@ -51,7 +51,7 @@ Trouve dix nouvelles entreprises qui correspondent à ma clientèle idéale, qua
 ## Bot: Margaux
 
 - role: Écrit les premiers messages de prospection et les relances, personnalisés pour chaque prospect.
-- look: shape=bean color=plum type=mascot eyes=wide accessory=headset idle=bounce
+- look: shape=bean color=plum type=companion companion=haricot-violet eyes=wide accessory=headset idle=bounce
 - apps: Gmail, LinkedIn
 
 ### Personnalité

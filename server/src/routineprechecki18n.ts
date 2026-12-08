@@ -1,0 +1,21 @@
+/** French texts of « Routines économes » (routineprecheck.ts), merged into i18n.ts FR. */
+export const PRECHECK_FR: Record<string, string> = {
+  "A script check needs a computer per bot (Linux), which this server does not give. Choose “only if there is something new” instead.": "Un contrôle par script demande un ordinateur par bot (Linux), que ce serveur ne donne pas. Choisis plutôt « seulement s’il y a du nouveau ».",
+  "Skipped: nothing to do — {why}": "Sautée : rien à faire — {why}",
+  "The script is too long ({n} characters at most).": "Le script est trop long ({n} caractères au plus).",
+  "Unknown pre-check kind.": "Type de vérification préalable inconnu.",
+  "Write the script to run first.": "Écris d’abord le script à lancer.",
+  "a script check needs the bot's own computer, which this server does not give: the run happens": "un contrôle par script demande l’ordinateur du bot, que ce serveur ne donne pas : le passage a lieu",
+  "first run, or the last one failed: the run happens": "premier passage, ou le dernier a échoué : le passage a lieu",
+  "its sources could not be read: the run happens": "ses sources n’ont pas pu être lues : le passage a lieu",
+  "new messages or emails since the last run: {n}": "nouveaux messages ou e-mails depuis le dernier passage : {n}",
+  "no new message or email since the last run": "aucun nouveau message ni e-mail depuis le dernier passage",
+  "nothing new in its sources since the last run": "rien de nouveau dans ses sources depuis le dernier passage",
+  "something new in its sources": "du nouveau dans ses sources",
+  "the bot's computer did not answer ({why}): the run happens": "l’ordinateur du bot n’a pas répondu ({why}) : le passage a lieu",
+  "the script answered “sklubot: rien”": "le script a répondu « sklubot: rien »",
+  "the script ended with code {code}: the run happens": "le script s’est terminé avec le code {code} : le passage a lieu",
+  "the script found something to do": "le script a trouvé quelque chose à faire",
+  "the script took too long: the run happens": "le script a pris trop de temps : le passage a lieu",
+  "no pre-check: the run happens": "pas de vérification préalable : le passage a lieu",
+};

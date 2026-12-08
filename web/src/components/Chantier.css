@@ -8,7 +8,7 @@
 .chantier-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .chantier-actions .btn { display: inline-flex; align-items: center; gap: 5px; }
 .chantier-plan-actions { justify-content: flex-end; padding-top: 10px; border-top: 1px solid var(--border); }
-.chantier-small { font-size: 12px; }
+.chantier-small { font-size: 12.5px; }
 .chantier-note { margin: 0; padding: 8px 10px; border-radius: var(--r-md); background: var(--info-soft); color: var(--text); font-size: 13px; overflow-wrap: anywhere; }
 .chantier-section { border: 1px solid var(--border); border-radius: var(--r-lg); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; background: var(--surface); }
 .chantier-section h4 { margin: 0; font-size: 14px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; overflow-wrap: anywhere; }
@@ -47,7 +47,7 @@
 .chantier-metrics { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
 .chantier-metrics li { border: 1px solid var(--border); border-radius: var(--r-md); padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; background: var(--surface-2); }
 .chantier-metrics strong { font-size: 17px; }
-.chantier-metrics span { font-size: 12px; color: var(--text-2); }
+.chantier-metrics span { font-size: 12.5px; color: var(--text-2); }
 
 /* owner's cards */
 .chantier-card { border: 1px solid var(--warn); background: var(--warn-soft); border-radius: var(--r-md); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
@@ -55,14 +55,14 @@
 .chantier-card p { color: var(--text); }
 
 /* graph */
-.chantier-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 0 !important; font-size: 12px; color: var(--text-2); }
+.chantier-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 0 !important; font-size: 12.5px; color: var(--text-2); }
 .chantier-legend li { display: inline-flex; align-items: center; gap: 5px; }
 .chantier-graph-svg { overflow-x: auto; display: none; }
 .chantier-graph-svg svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
 .chantier-edge { fill: none; stroke: var(--border-strong); stroke-width: 1.6; }
 .chantier-arrow { fill: var(--border-strong); }
 .chantier-edge-label-bg { fill: var(--surface); stroke: var(--border); }
-.chantier-edge-label { font-size: 11px; fill: var(--text-2); }
+.chantier-edge-label { font-size: 11.5px; fill: var(--text-2); }
 .chantier-node { cursor: pointer; }
 .chantier-node rect { fill: var(--tone-soft); stroke: var(--tone); stroke-width: 1.4; }
 .chantier-node.is-selected rect { stroke-width: 3; }
@@ -75,8 +75,8 @@
 .chantier-step { flex: 1 1 140px; min-width: 0; text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: var(--r-md); border: 1.4px solid var(--tone); background: var(--tone-soft); color: var(--text); font: inherit; cursor: pointer; }
 .chantier-step.is-selected { box-shadow: 0 0 0 2px var(--tone); }
 .chantier-step-title { font-weight: 600; font-size: 13px; overflow-wrap: anywhere; }
-.chantier-step-state { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--tone); }
-.chantier-step-edge { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-2); padding-left: 8px; }
+.chantier-step-state { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--tone); }
+.chantier-step-edge { display: flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--text-2); padding-left: 8px; }
 @media (min-width: 720px) {
   .chantier-graph-svg { display: block; }
   .chantier-graph-list { display: none; }
@@ -120,7 +120,7 @@
 .chantier-check-edit { list-style: none; padding: 0 !important; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .chantier-check-edit li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .chantier-check-edit li > span { min-width: 0; overflow-wrap: anywhere; }
-.chantier-json { font-family: var(--mono); font-size: 12px; }
+.chantier-json { font-family: var(--mono); font-size: 12.5px; }
 .chantier-attempts-field { max-width: 240px; }
 .chantier-reqs { font-size: 13px; }
 .chantier-note > svg { display: inline-block; vertical-align: -2px; }

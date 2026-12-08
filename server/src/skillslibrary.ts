@@ -31,6 +31,8 @@ interface Entry {
   text: Partial<Record<Locale, { description: string; body: string }>>; notice: string;
   /** L130: text files of its `files/` folder (templates, styles), copied with the skill, never run. */
   files: CompanionFile[];
+  /** The catalogue's ready-made skills (botcatalogue.ts) and the apps they work with. */
+  starter: boolean; needs: string[];
 }
 
 /** The text files under a library skill's `files/` folder (L130), within the companion limits. */
@@ -106,6 +108,7 @@ function load(): Entry[] {
       title: { fr: str(e.title?.fr, 80) || e.id, en: str(e.title?.en, 80) || e.id, ...inLanguages(e.title, 80) },
       summary: { fr: str(e.summary?.fr, 300), en: str(e.summary?.en, 300), ...inLanguages(e.summary, 300) },
       text, notice: readFileSync(file("NOTICE"), "utf8").split("\n")[0].trim(), files: libraryFiles(dir),
+      starter: e.starter === true, needs: (Array.isArray(e.needs) ? e.needs : []).filter((x: unknown): x is string => typeof x === "string").map((x: string) => x.trim().slice(0, 40)).filter(Boolean).slice(0, 6),
     });
   }
   return out;
@@ -150,6 +153,7 @@ export function libraryFor(userId: string, locale: Locale): LibrarySkill[] {
     return {
       id: e.id, origin: e.origin, category: e.category, licence: e.licence, source: e.source, title: byLocale(locale, e.title), summary: byLocale(locale, e.summary),
       body: t.body, language: t.language, notice: e.notice, scan: scanSkill({ name: byLocale(locale, e.title), description: t.description || byLocale(locale, e.summary), body: t.body }), addedTo: agents.filter((b) => hasIt(b.id, e)).length, botCount: agents.length,
+      ...(e.starter ? { starter: true } : {}), ...(e.needs.length ? { needs: e.needs } : {}),
     };
   });
 }

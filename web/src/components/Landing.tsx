@@ -2,25 +2,31 @@
  * The public landing page (OPEN_SIGNUP=1, server publicsignup.ts): what a signed-out visitor sees at "/" on a server open
  * to sign-ups. Loaded lazily (App.tsx), so the app's own bundle does not carry its code (texts in i18n, "ln.*" / "lp.*").
  *
- * A launch page: the promise, the team at work and the film in the hero (LandingStage.tsx, the film made in code:
- * web/src/dev/promo/), the band of what they can do, real facts, then what the bots do with real screenshots of the app
+ * A launch page: the promise over a living network of our characters (HeroNetwork.tsx, decorative, loaded after the
+ * first paint; a calm frame under reduced motion), « Sklubot au travail » (LandingWork.tsx, a scroll-driven demo of the
+ * app), then the team at work
+ * and the film (LandingStage.tsx, the film made in code: web/src/dev/promo/), the band of what they can do, real facts, then what the bots do with real screenshots of the app
  * in a bento grid (scripts/promo/shots.mjs, sample data, said so), the free start and its limits, the characters on a
- * dark stage (Character.tsx), safety, the downloads (LandingDownloads.tsx, from GET /api/downloads), the plans
+ * dark stage (Character.tsx), the pépites, safety, the downloads (LandingDownloads.tsx, from GET /api/downloads), the plans
  * (GET /api/public/landing), questions. Nothing is invented: no number, logo or testimonial is made up.
  * Look and motion: styles/public.css (shared with /telecharger) and styles/launch.css; the display font is Bricolage
  * Grotesque (SIL OFL 1.1, self-hosted in web/public/fonts). Light and dark; 360 px first; every motion has a calm
  * fallback under prefers-reduced-motion; nothing heavy (no library, the video loads on click).
  */
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import { euros, tn, useLocale, useT, type Key } from "../i18n";
 import { useStore } from "../store";
 import type { HostedPlan, TeamFileLook } from "../types";
+import { DEFAULT_CHARACTER } from "../types";
 import { Icon, type IconName } from "./Icon";
 import { useDownloads, visitorOs } from "./LandingApps";
 import { LandingDownloads } from "./LandingDownloads";
+import { LandingLive } from "./LandingLive";
+import { LandingWork } from "./LandingWork";
 import { Facts, HeroStage, Marquee } from "./LandingStage";
 import { AskCard, Bot, FALLBACK, type DeskBot } from "./LandingVisuals";
+import { PromoArt } from "./PromoArt";
 import { PublicFoot, PublicNav, SectionHead, reducedMotion, useReveal, useSpotlight } from "./PublicChrome";
 import type { CharacterState } from "./Character";
 import "../styles/landing.css";
@@ -65,7 +71,8 @@ const SAFE: { icon: IconName; title: Key; text: Key }[] = [
   { icon: "check", title: "ln.safe.i4t", text: "ln.safe.i4" },
 ];
 const FAQ: [Key, Key][] = [["ln.faq.q1", "ln.faq.a1"], ["ln.faq.q2", "ln.faq.a2"], ["ln.faq.q3", "ln.faq.a3"], ["ln.faq.q4", "ln.faq.a4"], ["lp.faq.q3", "lp.faq.a3"], ["ln.faq.q5", "ln.faq.a5"], ["lp.faq.q7", "lp.faq.a7"], ["lp.faq.q5", "lp.faq.a5"]];
-const FAMILIES: { type: "mascot" | "dots" | "muse"; title: Key; text: Key }[] = [
+const FAMILIES: { type: "companion" | "mascot" | "dots" | "muse"; title: Key; text: Key }[] = [
+  { type: "companion", title: "ln.chars.companion", text: "ln.chars.companionD" },
   { type: "mascot", title: "ln.chars.mascot", text: "ln.chars.mascotD" },
   { type: "dots", title: "ln.chars.dots", text: "ln.chars.dotsD" },
   { type: "muse", title: "ln.chars.muse", text: "ln.chars.museD" },
@@ -115,12 +122,28 @@ function PlanCard({ p, loc, onPick, index }: { p: HostedPlan; loc: string; onPic
   );
 }
 
+/** The hero's living network: its own chunk, fetched once the page has painted (never delays the first paint). */
+const HeroNetwork = lazy(() => import("./HeroNetwork"));
+
+function useAfterPaint(): boolean {
+  const [go, setGo] = useState(false);
+  useEffect(() => {
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    if (w.requestIdleCallback) { const id = w.requestIdleCallback(() => setGo(true), { timeout: 900 }); return () => w.cancelIdleCallback?.(id); }
+    const id = window.setTimeout(() => setGo(true), 200);
+    return () => window.clearTimeout(id);
+  }, []);
+  return go;
+}
+
 export default function Landing({ onAuth }: { onAuth: OnAuth }) {
   const t = useT();
   const loc = useLocale();
   const setLocale = useStore((s) => s.setLocale);
   const [data, setData] = useState<LandingData | null>(null);
   const [mood, setMood] = useState<CharacterState>("listening");
+  const heroNet = useAfterPaint();
+  const heroTop = useRef<HTMLDivElement>(null);
   const downloads = useDownloads();
   const os = useMemo(visitorOs, []);
   useEffect(() => { api<LandingData>("GET", `/public/landing?locale=${loc}`).then(setData, () => setData(null)); }, [loc]);
@@ -144,7 +167,7 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
     const order = [m[0], u[0], m[1], d[0], m[2] ?? u[1]].filter(Boolean) as DeskBot[];
     return order.length >= 3 ? order : team;
   }, [team]);
-  const byFamily = (type: string) => team.filter((b) => (b.look.character?.type ?? "mascot") === type);
+  const byFamily = (type: string) => team.filter((b) => (b.look.character?.type ?? "companion") === type);
   const links = data?.hosted?.links ?? ({ privacy: loc === "fr" ? "/confidentialite" : "/privacy" } as Partial<NonNullable<LandingData["hosted"]>["links"]>);
   const go = (id: string) => { document.getElementById(id)?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" }); };
   const nav: [string, Key][] = [["what", "ln.nav.what"], ["free", "ln.nav.free"], ["safety", "ln.nav.safety"], ["download", "ln.nav.download"], ...(plans.length ? [["plans", "ln.nav.plans"] as [string, Key]] : []), ["faq", "ln.nav.faq"]];
@@ -168,9 +191,12 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
       />
 
       <main id="main">
-        <section className="ln-hero" aria-labelledby="ln-h1">
-          <div className="pub-aurora" aria-hidden="true"><i /><i /><i /></div>
-          <div className="pub-grid-bg" aria-hidden="true" />
+        <section className="ln-hero is-media is-net" aria-labelledby="ln-h1">
+          <div className="ln-hero-top is-net" ref={heroTop}>
+          <div className="ln-net" aria-hidden="true">
+            {heroNet && <Suspense fallback={null}><HeroNetwork host={heroTop} /></Suspense>}
+            <div className="ln-net-veil" />
+          </div>
           <div className="ln-hero-copy">
             <p className="pub-badge ln-up"><span className="pub-badge-new">{t("ln.badge.new")}</span>{t("ln.badge")}</p>
             <h1 id="ln-h1" className="ln-h1"><RiseWords text={t("ln.h1")} /> <em><RiseWords text={t("ln.h1em")} from={4} /></em></h1>
@@ -184,12 +210,17 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
             </ul>
             <p className="ln-hero-note ln-up" style={{ "--d": 8 } as React.CSSProperties}>{t("lp.hero.haveAccount")} <button type="button" className="pub-link-btn is-inline" onClick={() => onAuth("login")}>{t("lp.signIn")}</button></p>
           </div>
+          </div>
           <div className="ln-hero-stage ln-up" style={{ "--d": 7 } as React.CSSProperties}>
             <HeroStage team={heroTeam} />
           </div>
         </section>
 
+        <LandingWork />
+
         <Marquee />
+
+        <LandingLive />
 
         <section className="ln-section is-facts" aria-label={t("ln.facts.label")}>
           <div className="pub-in"><Facts /></div>
@@ -243,6 +274,18 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
           </div>
         </section>
 
+        <section id="pepite" className="ln-section is-pepite" aria-labelledby="pep-title">
+          <div className="pub-in ln-pep">
+            <div className="ln-pep-copy">
+              <SectionHead id="pep-title" kicker={t("ln.pep.kicker")} title={t("ln.pep.title")} sub={t("ln.pep.sub")} center={false} />
+              <ul className="ln-pep-list">
+                {(["ln.pep.i1", "ln.pep.i2", "ln.pep.i3"] as Key[]).map((k, i) => <li key={k} className="ln-reveal" style={{ "--d": i } as React.CSSProperties}><Icon name="check" size={16} />{t(k)}</li>)}
+              </ul>
+            </div>
+            <PromoArt art="pepite" className="ln-pep-art ln-reveal" sizes="(min-width: 900px) 460px, calc(100vw - 32px)" alt={t("promo.alt.pepite")} />
+          </div>
+        </section>
+
         <section id="characters" className="ln-section ln-scene" aria-labelledby="chars-title">
           <div className="ln-scene-light" aria-hidden="true" />
           <div className="pub-in">
@@ -250,13 +293,15 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
             <div className="ln-moods ln-reveal" role="radiogroup" aria-label={t("ln.chars.moods")}>
               {MOODS.map((m) => <button key={m.state} type="button" role="radio" aria-checked={mood === m.state} className={mood === m.state ? "is-on" : ""} onClick={() => setMood(m.state)}>{t(m.label)}</button>)}
             </div>
+            <PromoArt art="galerie" className="ln-gallery ln-reveal" sizes="(min-width: 1200px) 1100px, calc(100vw - 32px)" alt={t("promo.alt.galerie")} />
             <div className="ln-families">
               {FAMILIES.map((f, i) => {
                 const cast = byFamily(f.type).slice(0, 3);
-                const shown = cast.length ? cast : team.slice(i, i + 1);
+                // « Compagnons »: the templates wear companions; a classic family shows one of the team in its style.
+                const shown = cast.length ? cast : team.slice(i, i + 1).map((b) => ({ ...b, look: { ...b.look, character: { ...(b.look.character ?? DEFAULT_CHARACTER), type: f.type } } }));
                 return (
                   <article key={f.type} className="ln-family pub-glow ln-reveal" style={{ "--d": i } as React.CSSProperties}>
-                    <div className="ln-family-cast" aria-hidden="true">{shown.map((b, j) => <Bot key={b.name} b={b} size={j === 0 ? 108 : 76} state={mood} interactive={j === 0} />)}</div>
+                    <div className="ln-family-cast" aria-hidden="true">{shown.map((b, j) => <Bot key={b.name} b={b} size={j === 0 ? (shown.length > 2 ? 92 : 108) : shown.length > 2 ? 60 : 76} state={mood} interactive={j === 0} />)}</div>
                     <h3>{t(f.title)}</h3>
                     <p>{t(f.text)}</p>
                     <p className="ln-family-names">{shown.map((b) => b.name).join(" · ")}</p>

@@ -19,6 +19,8 @@ export interface LibrarySkill {
   addedTo: number; botCount: number;
   /** The safety check of its text (skillscan.ts). */
   scan: SkillScan;
+  /** « Catalogue de bots et compétences » (botcatalogue.ts): a ready-made skill for small businesses, and the apps it works with. */
+  starter?: boolean; needs?: string[];
 }
 /** `flagged`: the bots where the safety check kept it as a draft (a "danger" finding the owner has to accept). */
 export interface LibraryAddReport { added: { botId: string; botName: string }[]; already: { botId: string; botName: string }[]; flagged?: string[] }

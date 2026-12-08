@@ -5,7 +5,7 @@
 .recovery-nomail p { margin: 0; }
 .recovery-nomail-title { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--info); }
 .recovery-cmd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.recovery-cmd code { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; padding: 6px 9px; border-radius: var(--r-sm, 6px); background: var(--surface); border: 1px solid var(--border); font-size: 12px; }
+.recovery-cmd code { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; padding: 6px 9px; border-radius: var(--r-sm, 6px); background: var(--surface); border: 1px solid var(--border); font-size: 12.5px; }
 .recovery-guide-h { margin: 12px 0 4px; font-weight: 600; font-size: 13px; }
 .recovery-guide-h:first-of-type { margin-top: 10px; }
 .google-guide .recovery-guide-h + ol { margin-top: 4px; }

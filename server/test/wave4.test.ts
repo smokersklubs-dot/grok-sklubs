@@ -267,7 +267,8 @@ test("fallbacks: an ordered list (account, then per bot), unavailable models ski
   assert.equal(overloadedCalls, 2, "one new try (maxRetries 1), then the next model");
   const lines = notices(await rowsOf(b.id));
   assert.equal(lines.length, 1, lines.join(" | "));
-  assert.match(lines[0], /overloaded:m ne répond pas \(overloaded\).*script:script-1/);
+  // « Modèle de secours automatique » (agent/primaryrest.ts): an outage gets the calm line naming the provider.
+  assert.match(lines[0], /^Olga continue sur script:script-1 : .+ ne répond pas pour l'instant\. Retour automatique dès que possible\.$/);
   resetBackupChecks();
   // A bot's own list wins over the account's.
   const own = (await call("PATCH", `/bots/${b.id}`, { fallbackModels: ["script:script-1"] })).json.bot;
@@ -284,7 +285,7 @@ test("fallbacks: a reply cut mid-stream is taken back (a light line) and the bac
   const list = await rowsOf(b.id);
   assert.ok(!list.some((r) => r.body.kind === "message" && r.body.text.includes("Half a sent")), "the broken half is gone");
   assert.ok(notices(list).some((t) => /interrompue/.test(t)));
-  assert.ok(notices(list).some((t) => /drops:m ne répond pas.*script:script-1/.test(t)));
+  assert.ok(notices(list).some((t) => /continue sur script:script-1 : .+ ne répond pas pour l'instant/.test(t)));
 });
 
 test("continuation: a reply cut by the output limit is continued automatically and stitched into one message", async () => {

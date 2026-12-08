@@ -61,7 +61,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   icon: "./assets/icon.png",
   scheme: "sklubot",
   userInterfaceStyle: "automatic",
-  backgroundColor: "#f4f2ee",
+  backgroundColor: "#f7f4f0",
   ios: {
     bundleIdentifier: IOS_BUNDLE_ID,
     buildNumber: String(VERSION_CODE),
@@ -82,7 +82,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     package: store ? ANDROID_PACKAGE : `${ANDROID_PACKAGE}.complet`,
     versionCode: VERSION_CODE,
     adaptiveIcon: {
-      backgroundColor: "#e2552d",
+      backgroundColor: "#1d5bff",
+      backgroundImage: "./assets/android-icon-background.png",
       foregroundImage: "./assets/android-icon-foreground.png",
       monochromeImage: "./assets/android-icon-monochrome.png",
     },
@@ -101,11 +102,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "expo-sharing",
     "expo-localization",
     "expo-web-browser",
-    ["expo-splash-screen", { image: "./assets/splash-icon.png", imageWidth: 120, backgroundColor: "#f4f2ee", dark: { image: "./assets/splash-icon.png", backgroundColor: "#131416" } }],
+    ["expo-splash-screen", { image: "./assets/splash-icon.png", imageWidth: 120, backgroundColor: "#f7f4f0", dark: { image: "./assets/splash-icon.png", backgroundColor: "#121115" } }],
     "expo-image",
     // The microphone is for voice calls with a bot (modules/sklubot-voice), asked at the first call; not for videos.
     ["expo-image-picker", { microphonePermission: "Sklubot utilise le micro seulement pendant un appel vocal avec un bot.",photosPermission: "Sklubot accède à tes photos seulement quand tu en joins une à un message.", cameraPermission: "Sklubot utilise l’appareil photo seulement quand tu prends une photo pour un bot." }],
-    ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#e2552d", enableRemoteNotifications: false }],
+    ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#1d5bff", enableRemoteNotifications: false }],
     "expo-background-task",
     ["expo-build-properties", { android: { buildArchs: ["arm64-v8a", "armeabi-v7a", "x86_64"], // R8 removed WorkManager's Room constructor (crash at start): no minification, as in android/.
       enableMinifyInReleaseBuilds: false, enableShrinkResourcesInReleaseBuilds: false } }],

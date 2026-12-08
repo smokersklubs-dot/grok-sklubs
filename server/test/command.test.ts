@@ -115,6 +115,8 @@ test("A's cards: mission, last result, waiting cards, incidents, consumption, co
   // No computer on this test server (none started): « Voir l'ordinateur » is not offered, and the card says nothing of one.
   assert.deepEqual(a.can, { pause: true, stop: true, chat: true, computer: a.computer !== null, incidents: true });
   assert.equal(a.shared, null);
+  // The model it thinks with, for the constellation's provider mark: its own ref, else the server default.
+  assert.ok(a.model && typeof a.model.ref === "string" && a.model.local === false, JSON.stringify(a.model));
   assert.equal(b.state, "waiting");
   assert.equal(b.awaiting, 1);
   assert.equal(b.mission?.kind, "task");
@@ -195,6 +197,7 @@ test("a stranger sees none of A's bots; a viewer sees the shared bot without cos
   assert.equal(ada.usage, null);
   assert.equal(ada.incidents, null);
   assert.equal(ada.computer, null);
+  assert.equal(ada.model, null, "the owner's model choice stays the owner's");
   assert.deepEqual(ada.can, { pause: false, stop: false, chat: true, computer: false, incidents: false });
   assert.equal(ada.state, "working", "an incident of the owner does not make it « en erreur » for the viewer");
   assert.equal(ada.mission?.title, "Find three suppliers", "a goal is what the chat shows");

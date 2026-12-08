@@ -4,9 +4,10 @@ import { api, enc, errText } from "../api";
 import { GroupedModelOptions } from "./ModelOptions";
 import { tn, useT } from "../i18n";
 import { sortedBots, useStore } from "../store";
-import { DEFAULT_CHARACTER } from "../types";
+import { DEFAULT_CHARACTER, companionFor, pickCompanion } from "../types";
 import type { Autonomy, AvatarColor, AvatarShape, Bot, BotMode, ModelOption, CatalogApp, Character as CharacterLook, Connector, SearchHit } from "../types";
 import { botTitle, relTime } from "../lib/format";
+import { NEW_BOT_COLOR } from "../lib/colors";
 import { connectorError } from "../lib/connectorError";
 import { openSignInWindow, onSignInDone, startSignIn } from "../lib/oauth";
 import { Avatar, BotAvatar } from "./Avatar";
@@ -29,8 +30,12 @@ export function CreateBotModal({ onClose }: { onClose: () => void }) {
   const t = useT();
   const [name, setName] = useState("");
   const [shape, setShape] = useState<AvatarShape>("pebble");
-  const [color, setColor] = useState<AvatarColor>("ember");
-  const [character, setCharacter] = useState<CharacterLook>(DEFAULT_CHARACTER);
+  const [color, setColor] = useState<AvatarColor>(NEW_BOT_COLOR);
+  // « Compagnons »: a companion the account's bots do not wear yet (server companions.ts pickCompanion).
+  const [character, setCharacter] = useState<CharacterLook>(() => {
+    const taken = Object.values(useStore.getState().bots).filter((b) => b.kind === "agent" && !b.access).map((b) => companionFor(b));
+    return { ...DEFAULT_CHARACTER, companion: pickCompanion(taken, taken.length) };
+  });
   const [mode, setMode] = useState<BotMode>("personal");
   const [autonomy, setAutonomy] = useState<Autonomy>("balanced");
   const [model, setModel] = useState("");

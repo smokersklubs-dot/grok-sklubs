@@ -2,7 +2,7 @@
 .pageloss-list { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .pageloss-item { display: grid; grid-template-columns: 16px auto minmax(0, 1fr); gap: 6px; align-items: baseline; font-size: 13.5px; color: var(--text); }
 .pageloss-item > svg { color: var(--text-3); align-self: center; }
-.pageloss-kind { font-size: 12px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
+.pageloss-kind { font-size: 12.5px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
 .pageloss-text { min-width: 0; overflow-wrap: anywhere; }
 
 .design-journal { margin-top: 24px; display: flex; flex-direction: column; gap: 10px; }

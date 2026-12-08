@@ -7,7 +7,7 @@
 .android-usb-text { display: grid; gap: 2px; flex: 1; min-width: 0; }
 .android-usb-name { font-weight: 600; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; overflow-wrap: anywhere; }
 .android-usb-sub { overflow-wrap: anywhere; }
-.android-usb-sub code { font-size: 12px; }
+.android-usb-sub code { font-size: 12.5px; }
 .android-usb-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 @media (max-width: 480px) {
   .android-usb-row { flex-wrap: wrap; }

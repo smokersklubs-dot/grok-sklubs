@@ -18,6 +18,7 @@ import { ConnectorsModal, CreateBotModal, CreateRoomModal } from "./components/M
 import { CommandPalette } from "./components/CommandPalette";
 import { DuplicateBotModal } from "./components/DuplicateBotModal";
 import { ExportTemplateModal, TemplatesModal } from "./components/TeamTemplates";
+import { CatalogueModal } from "./components/Catalogue";
 import { TeamMdImportModal, TeamMdShareModal } from "./components/TeamMarkdown";
 import { Sidebar } from "./components/Sidebar";
 import { SignIn } from "./components/SignIn";
@@ -172,6 +173,7 @@ function Shell() {
       {modal?.kind === "createRoom" && <CreateRoomModal onClose={close} />}
       {modal?.kind === "search" && <CommandPalette onClose={close} />}
       {modal?.kind === "templates" && <TemplatesModal onClose={close} tab={modal.tab} />}
+      {modal?.kind === "catalogue" && <CatalogueModal onClose={close} tab={modal.tab} />}
       {modal?.kind === "exportTemplate" && <ExportTemplateModal onClose={close} sectionId={modal.sectionId} botIds={modal.botIds} />}
       {modal?.kind === "teamMdImport" && <TeamMdImportModal onClose={close} />}
       {modal?.kind === "teamMdShare" && <TeamMdShareModal onClose={close} sectionId={modal.sectionId} botIds={modal.botIds} />}

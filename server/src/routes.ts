@@ -2,7 +2,7 @@ import { body, fail, HttpError } from "./routeinput.js"; import { knownErrorResp
 import { registerSectionRoutes } from "./sectionroutes.js"; import { reopenThread } from "./threadmeta.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { registerBrandKitRoutes } from "./brandkitroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js";
 import { createHash } from "node:crypto";
 import { freeLlmProviderFor, freeLlmRef, registerFreeLlmRoutes } from "./freellmapi.js";
-import { freeModelFamily } from "./free-model-relay.js";
+import { defaultFreeBackups, freeModelFamily } from "./free-model-relay.js";
 import { refreshFreePickerModels } from "./freemodels.js";
 import { closeSync, createReadStream } from "node:fs";
 import path from "node:path";
@@ -949,7 +949,7 @@ api.post("/bots/:id/rows/:seq/undo", (c) => {
 });
 
 // ── Reliability (backup models, retries, continuations) and the shared profile ──
-const reliabilityOf = (userId: string) => ({ ...settings.reliability(userId), envFallbacks: config.fallbackModels });
+const reliabilityOf = (userId: string) => ({ ...settings.reliability(userId), envFallbacks: config.fallbackModels, freeDefaults: defaultFreeBackups(userId) }); // automatic backup with nothing chosen (agent/reliability.ts)
 api.get("/reliability", (c) => c.json(reliabilityOf(c.get("user").id)));
 api.put("/reliability", async (c) => {
   const b = await body(c);

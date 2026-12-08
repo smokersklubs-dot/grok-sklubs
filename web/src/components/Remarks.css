@@ -7,7 +7,7 @@
 .remark-form { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .remark-target { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; font-size: 13px; color: var(--text); min-width: 0; }
 .remark-label { font-weight: 600; }
-.remark-path { max-width: 100%; overflow-wrap: anywhere; font-size: 12px; padding: 1px 6px; border-radius: var(--r-sm); background: var(--surface-2); }
+.remark-path { max-width: 100%; overflow-wrap: anywhere; font-size: 12.5px; padding: 1px 6px; border-radius: var(--r-sm); background: var(--surface-2); }
 .remark-quote { color: var(--text-2); overflow-wrap: anywhere; min-width: 0; }
 .remark-input { width: 100%; min-height: 44px; resize: vertical; }
 .remark-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
@@ -47,7 +47,7 @@
 .files-card .files-list { grid-template-columns: minmax(0, 1fr); }
 .file-remark .remark-input { box-sizing: border-box; }
 /* The bot's screen viewer is always dark (panels.css .viewer): « Montrer » boxes follow it in both themes. */
-.viewer .show-box, .viewer .show-tip { background: #1d1f24; border-color: rgba(255, 255, 255, 0.18); color: #eceef1; }
+.viewer .show-box, .viewer .show-tip { background: #1d1f24; border-color: rgba(255, 255, 255, 0.18); color: #f2eeea; }
 .viewer .show-box .input { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.22); color: #fff; }
 .viewer .show-box .input::placeholder { color: rgba(236, 238, 241, 0.7); }
-.viewer .show-box .btn-accent { background: #fff; color: #17181b; border-color: transparent; }
+.viewer .show-box .btn-accent { background: #fff; color: #1e1c22; border-color: transparent; }

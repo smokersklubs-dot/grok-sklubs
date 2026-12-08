@@ -6,7 +6,7 @@ import { isValidTimezone } from "../cron.js";
 import { tr } from "../i18n.js";
 import { modelAvailable, type ToolSpec } from "../llm/index.js";
 import { fetchProblem, guardedFetch } from "../net.js";
-import { ACCESSORIES, AVATAR_COLORS, AVATAR_SHAPES, CHARACTER_TYPES, EYE_STYLES, IDLE_MOTIONS, TOOL_GROUPS, type ToolGroup } from "../shared.js";
+import { ACCESSORIES, AVATAR_COLORS, AVATAR_SHAPES, CHARACTER_TYPES, COMPANION_IDS, isCompanionId, EYE_STYLES, IDLE_MOTIONS, TOOL_GROUPS, type ToolGroup } from "../shared.js";
 import { audit, bots, clip, publicBot, revisions, rows, settings, skills, type BotRecord } from "../store.js";
 import { childBotAutonomy } from "../botdefaults.js";
 import { formatXResult, xSearch, xSearchProvider } from "../xsearch.js";
@@ -160,6 +160,7 @@ function lookPatch(raw: unknown): Record<string, unknown> {
   const eyes = pick(l.eyes, EYE_STYLES); if (eyes) character.eyes = eyes;
   const accessory = pick(l.accessory, ACCESSORIES); if (accessory) character.accessory = accessory;
   const idle = pick(l.idle, IDLE_MOTIONS); if (idle) character.idle = idle;
+  if (isCompanionId(l.companion)) { character.companion = l.companion; character.type ??= "companion"; }
   if (typeof l.custom_color === "string" && /^#[0-9a-fA-F]{6}$/.test(l.custom_color)) character.customColor = l.custom_color.toLowerCase();
   if (Object.keys(character).length) out.character = character;
   return out;
@@ -171,6 +172,7 @@ const LOOK_SCHEMA = {
     character_type: { type: "string", enum: [...CHARACTER_TYPES] }, eyes: { type: "string", enum: [...EYE_STYLES] },
     accessory: { type: "string", enum: [...ACCESSORIES] }, idle: { type: "string", enum: [...IDLE_MOTIONS] },
     custom_color: { type: "string", description: "#RRGGBB" },
+    companion: { type: "string", enum: [...COMPANION_IDS], description: "A plush companion of the official collection, \"<shape>-<colour>\" (the default character type)" },
   },
 };
 

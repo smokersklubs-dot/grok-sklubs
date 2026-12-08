@@ -6,7 +6,7 @@
 .team-ask-mode > span, .model-mode > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .team-ask-mode input, .model-mode input { margin-top: 3px; flex: none; }
 .model-mode.is-off { opacity: 0.6; cursor: not-allowed; }
-.model-mode-ref { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
+.model-mode-ref { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12.5px; }
 .team-ask-leads { display: grid; gap: 6px; }
 .team-ask-lead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .team-ask-section { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }

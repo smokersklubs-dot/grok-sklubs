@@ -25,7 +25,7 @@ function BotTarget({ value, onChange, id }: { value: string; onChange: (v: strin
   );
 }
 
-function LibraryCard({ skill, onAdded }: { skill: LibrarySkill; onAdded: () => void }) {
+export function LibraryCard({ skill, onAdded }: { skill: LibrarySkill; onAdded: () => void }) {
   const t = useT();
   const showToast = useStore((s) => s.showToast);
   const uid = useId();
@@ -55,6 +55,7 @@ function LibraryCard({ skill, onAdded }: { skill: LibrarySkill; onAdded: () => v
         </div>
       </div>
       <p className="skl-summary">{skill.summary}</p>
+      {skill.needs && skill.needs.length > 0 && <p className="skl-needs"><Icon name="plug" size={13} /> {t("skl.needs", { list: skill.needs.join(", ") })}</p>}
       <details className="skl-read">
         <summary>{t("skl.read")}</summary>
         <pre className="skl-body">{skill.body}</pre>
@@ -196,6 +197,7 @@ export function SkillsLibrarySection() {
     <div className="skl-library">
       <h2>{t("settings.section.skills")}</h2>
       <p className="muted">{t("skl.intro")}</p>
+      <p><button type="button" className="btn btn-small" onClick={() => useStore.getState().openModal({ kind: "catalogue", tab: "skills" })}><Icon name="book" size={14} /> {t("skl.openCatalogue")}</button></p>
       <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
       {!list && <Loading />}
       {list && list.length === 0 && !error && <Empty icon="book" title={t("skl.emptyTitle")} />}

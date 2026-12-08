@@ -1,0 +1,15 @@
+Simple Icons (model provider marks of the team constellation)
+Version 16.38.0 — https://cdn.jsdelivr.net/npm/simple-icons@16.38.0/ — https://simpleicons.org
+
+The icon collection is released under CC0 1.0 Universal (public domain dedication):
+https://cdn.jsdelivr.net/npm/simple-icons@16.38.0/LICENSE.md
+
+Used, unaltered and in one colour, in web/src/components/constellation/modelmarks.ts: claude, googlegemini,
+mistralai, deepseek, meta, qwen, kimi, nvidia, perplexity, openrouter, ollama, lmstudio.
+
+Trademarks
+----------
+CC0 covers the collection, not the brands. Each mark is a trademark of its owner (Anthropic, Google, Mistral AI,
+DeepSeek, Meta, Alibaba Cloud / Qwen, Moonshot AI, NVIDIA, Perplexity, OpenRouter, Ollama, LM Studio). Sklubot shows
+them small, only to say which model a bot uses (nominative use). Their use implies no endorsement, sponsorship or
+affiliation. OpenAI and xAI marks are not in the collection: a neutral monogram stands for them.
