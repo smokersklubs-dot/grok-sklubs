@@ -10,11 +10,13 @@ export function layoutSankey(ids:string[],edges:Edge[],width=340,height=220){
  const incoming=(id:string)=>edges.filter(e=>e.to===id).reduce((s,e)=>s+e.weight,0);
  const outgoing=(id:string)=>edges.filter(e=>e.from===id).reduce((s,e)=>s+e.weight,0);
  const mass=(id:string)=>Math.max(incoming(id),outgoing(id));
- const gap=Math.min(8,(height-20)/(2*Math.max(...levels.map(l=>l.length))));
- const scale=Math.min(...levels.map(l=>(height-20-gap*(l.length-1)-l.length)/Math.max(1,l.reduce((s,id)=>s+mass(id),0))));
- const nodes=levels.flatMap((l,i)=>{let y=10;return l.map(id=>{const h=1+mass(id)*scale;const node={id,x:10+i*(width-32)/Math.max(1,levels.length-1),y,h,w:12};y+=h+gap;return node;});});
+ const density=Math.max(...levels.map(l=>l.length));
+ const floor=Math.min(1,(height-20)/(4*density));
+ const gap=Math.min(8,(height-20)/(4*density));
+ const scale=Math.min(...levels.map(l=>(height-20-gap*(l.length-1)-floor*l.length)/Math.max(1,l.reduce((s,id)=>s+mass(id),0))));
+ const nodes=levels.flatMap((l,i)=>{let y=10;return l.map(id=>{const h=floor+mass(id)*scale;const node={id,x:10+i*(width-32)/Math.max(1,levels.length-1),y,h,w:12};y+=h+gap;return node;});});
  const map=new Map(nodes.map(n=>[n.id,n])),fromOffset=new Map(ids.map(id=>[id,0])),toOffset=new Map(ids.map(id=>[id,0]));
- const links=edges.map(e=>{const a=map.get(e.from)!,b=map.get(e.to)!,w=e.weight*scale;const y1=a.y+.5+fromOffset.get(e.from)!+w/2,y2=b.y+.5+toOffset.get(e.to)!+w/2;fromOffset.set(e.from,fromOffset.get(e.from)!+w);toOffset.set(e.to,toOffset.get(e.to)!+w);const x1=a.x+a.w,x2=b.x,m=(x1+x2)/2;return {...e,w,path:`M${x1} ${y1} C${m} ${y1},${m} ${y2},${x2} ${y2}`};});
+ const links=edges.map(e=>{const a=map.get(e.from)!,b=map.get(e.to)!,w=e.weight*scale;const y1=a.y+floor/2+fromOffset.get(e.from)!+w/2,y2=b.y+floor/2+toOffset.get(e.to)!+w/2;fromOffset.set(e.from,fromOffset.get(e.from)!+w);toOffset.set(e.to,toOffset.get(e.to)!+w);const x1=a.x+a.w,x2=b.x,m=(x1+x2)/2;return {...e,w,path:`M${x1} ${y1} C${m} ${y1},${m} ${y2},${x2} ${y2}`};});
  return {nodes,links};
 }
 export type ChartIntent="trend"|"comparison"|"composition"|"distribution"|"relationship"|"flow"|"geography"|"target"|"financial"|"network";
