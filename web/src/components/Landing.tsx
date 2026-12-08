@@ -2,7 +2,9 @@
  * The public landing page (OPEN_SIGNUP=1, server publicsignup.ts): what a signed-out visitor sees at "/" on a server open
  * to sign-ups. Loaded lazily (App.tsx), so the app's own bundle does not carry its code (texts in i18n, "ln.*" / "lp.*").
  *
- * A launch page: the promise over the troupe's picture (or its muted ambient loop, PromoArt.tsx), then the team at work
+ * A launch page: the promise over a living network of our characters (HeroNetwork.tsx, decorative, loaded after the
+ * first paint; a calm frame under reduced motion), « Sklubot au travail » (LandingWork.tsx, a scroll-driven demo of the
+ * app), then the team at work
  * and the film (LandingStage.tsx, the film made in code: web/src/dev/promo/), the band of what they can do, real facts, then what the bots do with real screenshots of the app
  * in a bento grid (scripts/promo/shots.mjs, sample data, said so), the free start and its limits, the characters on a
  * dark stage (Character.tsx), the pépites, safety, the downloads (LandingDownloads.tsx, from GET /api/downloads), the plans
@@ -11,7 +13,7 @@
  * Grotesque (SIL OFL 1.1, self-hosted in web/public/fonts). Light and dark; 360 px first; every motion has a calm
  * fallback under prefers-reduced-motion; nothing heavy (no library, the video loads on click).
  */
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import { euros, tn, useLocale, useT, type Key } from "../i18n";
 import { useStore } from "../store";
@@ -20,9 +22,11 @@ import { DEFAULT_CHARACTER } from "../types";
 import { Icon, type IconName } from "./Icon";
 import { useDownloads, visitorOs } from "./LandingApps";
 import { LandingDownloads } from "./LandingDownloads";
+import { LandingLive } from "./LandingLive";
+import { LandingWork } from "./LandingWork";
 import { Facts, HeroStage, Marquee } from "./LandingStage";
 import { AskCard, Bot, FALLBACK, type DeskBot } from "./LandingVisuals";
-import { HeroArt, HeroLoop, PromoArt, useHeroLoop } from "./PromoArt";
+import { PromoArt } from "./PromoArt";
 import { PublicFoot, PublicNav, SectionHead, reducedMotion, useReveal, useSpotlight } from "./PublicChrome";
 import type { CharacterState } from "./Character";
 import "../styles/landing.css";
@@ -118,13 +122,28 @@ function PlanCard({ p, loc, onPick, index }: { p: HostedPlan; loc: string; onPic
   );
 }
 
+/** The hero's living network: its own chunk, fetched once the page has painted (never delays the first paint). */
+const HeroNetwork = lazy(() => import("./HeroNetwork"));
+
+function useAfterPaint(): boolean {
+  const [go, setGo] = useState(false);
+  useEffect(() => {
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    if (w.requestIdleCallback) { const id = w.requestIdleCallback(() => setGo(true), { timeout: 900 }); return () => w.cancelIdleCallback?.(id); }
+    const id = window.setTimeout(() => setGo(true), 200);
+    return () => window.clearTimeout(id);
+  }, []);
+  return go;
+}
+
 export default function Landing({ onAuth }: { onAuth: OnAuth }) {
   const t = useT();
   const loc = useLocale();
   const setLocale = useStore((s) => s.setLocale);
   const [data, setData] = useState<LandingData | null>(null);
   const [mood, setMood] = useState<CharacterState>("listening");
-  const heroLoop = useHeroLoop();
+  const heroNet = useAfterPaint();
+  const heroTop = useRef<HTMLDivElement>(null);
   const downloads = useDownloads();
   const os = useMemo(visitorOs, []);
   useEffect(() => { api<LandingData>("GET", `/public/landing?locale=${loc}`).then(setData, () => setData(null)); }, [loc]);
@@ -172,12 +191,11 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
       />
 
       <main id="main">
-        <section className="ln-hero is-media" aria-labelledby="ln-h1">
-          <div className="ln-hero-top">
-          <div className="ln-hero-media">
-            <HeroArt alt={t("promo.alt.hero")} />
-            {heroLoop && <HeroLoop />}
-            <div className="ln-hero-scrim" aria-hidden="true" />
+        <section className="ln-hero is-media is-net" aria-labelledby="ln-h1">
+          <div className="ln-hero-top is-net" ref={heroTop}>
+          <div className="ln-net" aria-hidden="true">
+            {heroNet && <Suspense fallback={null}><HeroNetwork host={heroTop} /></Suspense>}
+            <div className="ln-net-veil" />
           </div>
           <div className="ln-hero-copy">
             <p className="pub-badge ln-up"><span className="pub-badge-new">{t("ln.badge.new")}</span>{t("ln.badge")}</p>
@@ -198,7 +216,11 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
           </div>
         </section>
 
+        <LandingWork />
+
         <Marquee />
+
+        <LandingLive />
 
         <section className="ln-section is-facts" aria-label={t("ln.facts.label")}>
           <div className="pub-in"><Facts /></div>

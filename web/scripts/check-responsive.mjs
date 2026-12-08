@@ -79,6 +79,7 @@ const PAGES = [
   "section=command",
   "section=command&long=1&theme=dark&lang=en",
   "section=command&empty=1",
+  "section=constellation&n=60", "section=constellation&n=60&list=1&long=1", "section=constellation&n=60&theme=dark&lang=en", "section=constellation&empty=1", // « Constellation de l'équipe » (GalleryConstellation.tsx)
   "section=surveillance",
   "section=announcements&long=1",
   "section=basics",
