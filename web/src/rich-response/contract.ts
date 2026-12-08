@@ -1,5 +1,6 @@
+import {parseChart, type ChartBlock} from "./chart-contract.ts";
 // C01 candidate: dependency-free declarative contract; no runtime wiring.
-export type Block = { type: "text"; text: string } | { type: "metric"; label: string; value: string } | { type: "table"; columns: string[]; rows: string[][] } | { type: "group"; children: Block[] };
+export type Block = ChartBlock | { type: "text"; text: string } | { type: "metric"; label: string; value: string } | { type: "table"; columns: string[]; rows: string[][] } | { type: "group"; children: Block[] };
 export type RichResponse = { version: 1; blocks: Block[] };
 export function parseRichResponse(input: unknown): RichResponse {
   let count = 0;
@@ -42,6 +43,7 @@ export function parseRichResponse(input: unknown): RichResponse {
         });
         return {type:"table",columns,rows};
       }
+      case "line-chart": case "bar-chart": case "area-chart": case "pie-chart": case "scatter-chart": case "sparkline": return parseChart(o,str);
       default: return fail();
     }
   };
