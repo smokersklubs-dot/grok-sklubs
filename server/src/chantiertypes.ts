@@ -28,8 +28,10 @@ export type TaskRole = (typeof TASK_ROLES)[number];
  *  - same_order    the values `field` of the array in `path` equal, in order, those of `other.field` in `other.path`
  *  - text_present  file `path` contains each of `texts` (or, with `textsOf`, each value of that JSON array field)
  *  - image_size    every PNG in folder `path` is `width` × `height` pixels (read from the file header)
+ *  - claims_supported  every commercial claim of the text file `path` (or of the .md/.txt/.html files of folder `path`)
+ *                  is backed by one of the owner's validated facts (facts.ts, claimcheck.ts): for marketing deliverables
  */
-export const CHECK_KINDS = ["file_exists", "file_count", "size_between", "json_fields", "same_order", "text_present", "image_size"] as const;
+export const CHECK_KINDS = ["file_exists", "file_count", "size_between", "json_fields", "same_order", "text_present", "image_size", "claims_supported"] as const;
 export type CheckKind = (typeof CHECK_KINDS)[number];
 
 export interface FileRef { path: string; field?: string; task?: string }
