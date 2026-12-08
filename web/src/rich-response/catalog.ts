@@ -10,7 +10,7 @@ const families = {
  specialized: ["text","calculator","simulator","comparison","timeline","map","flowchart","mindmap","orgchart","kanban","calendar","dashboard","data-grid","quiz","poll","checklist","budget","unit-converter","artifact-reference","formula"]
 } as const;
 export type Family = keyof typeof families;
-const implemented = {quiz:true,poll:true,form:true,"data-grid":true,sankey:true,text:true,metric:true,table:true,group:true,"line-chart":true,"bar-chart":true,"area-chart":true,"pie-chart":true,"scatter-chart":true,sparkline:true,"histogram":true,"heatmap":true,"radar-chart":true,"bubble-chart":true,"treemap":true,"waterfall":true,"funnel":true,"boxplot":true,"candlestick":true,"gauge":true,"network-chart":true} satisfies Record<Block["type"],true>;
+const implemented = {calculator:true,simulator:true,quiz:true,poll:true,form:true,"data-grid":true,sankey:true,text:true,metric:true,table:true,group:true,"line-chart":true,"bar-chart":true,"area-chart":true,"pie-chart":true,"scatter-chart":true,sparkline:true,"histogram":true,"heatmap":true,"radar-chart":true,"bubble-chart":true,"treemap":true,"waterfall":true,"funnel":true,"boxplot":true,"candlestick":true,"gauge":true,"network-chart":true} satisfies Record<Block["type"],true>;
 export type CatalogEntry = Readonly<{ id:string; family:Family; status:"candidate"|"planned" }>;
 export const catalog: readonly CatalogEntry[] = Object.freeze(
  (Object.keys(families) as Family[]).flatMap(family => families[family].map(id =>
