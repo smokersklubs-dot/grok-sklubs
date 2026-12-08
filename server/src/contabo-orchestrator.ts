@@ -23,7 +23,14 @@ export const ORCHESTRATOR_MODES: Record<OrchestratorMode, { mode: string; tools:
   code: { mode: "WORK", tools: ["code.python"], conversation: false },
 };
 export const isOrchestratorMode = (v: unknown): v is OrchestratorMode => typeof v === "string" && Object.hasOwn(ORCHESTRATOR_MODES, v);
-const OBJECTIVE_CHARS = 4000;
+/** Orchestrator 0.8.1 limits: the last message (4000 characters for a WORK mission, 16000 in a conversation), the
+ * application's instructions (a bot's persona, conversation modes only) and the conversation history. */
+const OBJECTIVE_CHARS = { conversation: 16_000, work: 4000 };
+export const INSTRUCTIONS_CHARS = 8000;
+export const HISTORY_TURNS = 40;
+export const HISTORY_CHARS = 48_000;
+/** Options of one turn: the application's instructions, a token cap, the workspace the job is filed under. */
+export type TurnOptions = { instructions?: string; maxTokens?: number; workspace?: string; onActivity?: () => void };
 
 const ERROR_STATUS = {
   orchestrator_configuration_invalid: 503,
@@ -159,11 +166,13 @@ function progress(type: string, data: Record<string, unknown>): string | null {
 /** One turn through the orchestrator: create the job, then read its live stream until `done`. */
 export async function orchestratorTurn(
   config: OrchestratorConfig, turns: ChatTurn[], mode: OrchestratorMode, onEvent: (e: TurnEvent) => void, signal?: AbortSignal,
+  options: TurnOptions = {},
 ): Promise<TurnSummary> {
   const spec = ORCHESTRATOR_MODES[mode];
   const last = turns[turns.length - 1];
   if (!last || last.role !== "user") throw new OrchestratorError("orchestrator_refused", "invalid_conversation");
-  if (last.content.length > OBJECTIVE_CHARS) throw new OrchestratorError("orchestrator_refused", "objective_too_long");
+  if (last.content.length > OBJECTIVE_CHARS[spec.conversation ? "conversation" : "work"]) throw new OrchestratorError("orchestrator_refused", "objective_too_long");
+  const instructions = spec.conversation && options.instructions?.trim() ? options.instructions.trim().slice(0, INSTRUCTIONS_CHARS) : undefined;
   const controller = new AbortController();
   let timedOut = false;
   const timer = setTimeout(() => { timedOut = true; controller.abort(); }, config.timeoutMs);
@@ -176,11 +185,15 @@ export async function orchestratorTurn(
       objective: last.content, mode: spec.mode, priority: "interactive",
       ...(spec.tools.length ? { requested_tools: spec.tools } : {}),
       ...(spec.conversation && turns.length > 1 ? { history: turns.slice(0, -1) } : {}),
+      ...(instructions ? { instructions } : {}),
+      ...(options.maxTokens ? { max_tokens: Math.max(64, Math.min(32_768, Math.floor(options.maxTokens))) } : {}),
+      ...(options.workspace ? { workspace_id: options.workspace } : {}),
     };
     const created = await call(config, "POST", "/v1/jobs", controller.signal, job);
     if (created.status !== 202 || !isRecord(created.body) || typeof created.body.id !== "string" || !/^[0-9a-f]{32}$/.test(created.body.id)) throw httpError(created);
     const id = created.body.id;
-    const done = await readStream(config, id, controller.signal, onEvent);
+    options.onActivity?.();
+    const done = await readStream(config, id, controller.signal, onEvent, options.onActivity);
     const firstTokenMs = done.firstDeltaAt === null ? null : Math.round(done.firstDeltaAt - started);
     const j = done.job;
     const result = isRecord(j.result) ? j.result : {};
@@ -210,7 +223,8 @@ export async function orchestratorTurn(
   }
 }
 
-function readStream(config: OrchestratorConfig, id: string, signal: AbortSignal, onEvent: (e: TurnEvent) => void):
+/** `onActivity`: any byte from the orchestrator, keep-alive pings included (a job waiting its turn is still alive). */
+function readStream(config: OrchestratorConfig, id: string, signal: AbortSignal, onEvent: (e: TurnEvent) => void, onActivity?: () => void):
   Promise<{ job: Record<string, unknown>; streamed: boolean; firstDeltaAt: number | null }> {
   return new Promise((resolve, reject) => {
     let settled = false, buffer = "", bytes = 0, streamed = false, firstDeltaAt: number | null = null;
@@ -244,6 +258,7 @@ function readStream(config: OrchestratorConfig, id: string, signal: AbortSignal,
       response.setEncoding("utf8");
       response.on("data", (piece: string) => {
         if (settled) return;
+        onActivity?.();
         bytes += Buffer.byteLength(piece);
         if (bytes > 16 * 1024 * 1024) { fail(new OrchestratorError("orchestrator_response_invalid")); return; }
         buffer += piece;
