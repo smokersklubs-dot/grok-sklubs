@@ -1,7 +1,8 @@
+import {countExportSecretMatches} from "./shared.js";
 import type {Hono} from "hono";
 import {RateWindow,readBodyWithinLimit,jsonTooDeep} from "./hardening.js";
 import type {UserRecord} from "./store.js";
-import {createDocx,createXlsx,OFFICE_REPORT_BODY_MAX} from "./rich-report-office.js";
+import {createDocx,createXlsx,parseOfficeReport,OFFICE_REPORT_BODY_MAX} from "./rich-report-office.js";
 const limit=new RateWindow(10,60_000);
 const formats={
  docx:{mime:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",create:createDocx},
@@ -20,7 +21,9 @@ export function registerRichReportRoutes(api:Hono<any>){
   if(text===null)return c.json({error:"Report is too large or unreadable."},413);
   if(jsonTooDeep(text,12))return c.json({error:"Report nesting limit."},400);
   try{
-   const output=formats[format].create(JSON.parse(text));
+   const report=parseOfficeReport(JSON.parse(text));
+   if(countExportSecretMatches(report))return c.json({error:"Potential secret detected. Remove sensitive values before exporting."},400);
+   const output=formats[format].create(report);
    return new Response(new Uint8Array(output),{headers:{"cache-control":"private, no-store","content-type":formats[format].mime,"content-disposition":`attachment; filename="sklubot-report.${format}"`,"x-content-type-options":"nosniff","content-security-policy":"sandbox; default-src 'none'"}});
   }catch{return c.json({error:"Invalid or unsupported report data."},400);}
  });
