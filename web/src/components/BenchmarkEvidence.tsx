@@ -3,7 +3,7 @@ import { useStore } from "../store";
 import { sideText } from "../i18n";
 
 const TEXT = {
-  fr: 
+  fr: {
     title: "Qualification des laboratoires", snapshot: "Relevé GitHub historique, non actualisé automatiquement",
     mode: "Type de preuve", status: "État", source: "Preuve", module: "Module", none: "Non disponible",
     synthetic: "Simulation", "native-scripted": "Code natif, données fictives", live: "Modèle réel",
