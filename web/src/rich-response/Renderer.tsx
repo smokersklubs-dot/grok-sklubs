@@ -1,3 +1,4 @@
+import {CalculatorView} from "./CalculatorView";
 import {QuizView,PollView} from "./QuizPollView";
 import {FormView} from "./FormView";
 import {DataGridView} from "./DataGridView";
@@ -8,6 +9,8 @@ import type { ReactNode } from "react";
 import { parseRichResponse, type Block } from "./contract";
 type Registry = { [K in Block["type"]]: (block: Extract<Block,{type:K}>) => ReactNode };
 const registry: Registry = {
+ calculator: b => <CalculatorView spec={b}/>,
+ simulator: b => <CalculatorView spec={b}/>,
  quiz: b => <QuizView quiz={b}/>,
  poll: b => <PollView poll={b}/>,
  form: b => <FormView form={b}/>,
@@ -41,6 +44,8 @@ const registry: Registry = {
 function BlockView({block}:{block:Block}) {
  switch(block.type) {
   case "text": return registry.text(block);
+  case "calculator": return registry.calculator(block);
+  case "simulator": return registry.simulator(block);
   case "quiz": return registry.quiz(block);
   case "poll": return registry.poll(block);
   case "form": return registry.form(block);
