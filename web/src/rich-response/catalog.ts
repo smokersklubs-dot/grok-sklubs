@@ -1,0 +1,22 @@
+import type { Block } from "./contract";
+const families = {
+ layout: ["group","row","column","grid","card","divider","spacer","tabs","accordion","section","split","stack"],
+ visualization: ["table","line-chart","bar-chart","area-chart","pie-chart","scatter-chart","histogram","heatmap","radar-chart","bubble-chart","treemap","waterfall","funnel","sankey","boxplot","candlestick","gauge","sparkline","choropleth","network-chart"],
+ forms: ["form","text-input","number-input","email-input","password-input","textarea","select","multiselect","checkbox","radio","date-input","time-input","file-input","range-input","color-input"],
+ navigation: ["breadcrumb","pagination","stepper","menu","sidebar","toolbar","link","anchor","segmented-navigation","command-menu"],
+ indicators: ["metric","badge","status","progress","rating","trend","delta","counter","score","alert","notification","stat-card"],
+ controls: ["button","toggle","slider","search","filter","sort","reset","copy","download","expand","collapse","refresh","increment","decrement","submit"],
+ media: ["image","gallery","video","audio","document-preview","code-preview","svg-preview","carousel","media-caption","file-card"],
+ specialized: ["text","calculator","simulator","comparison","timeline","map","flowchart","mindmap","orgchart","kanban","calendar","dashboard","data-grid","quiz","poll","checklist","budget","unit-converter","artifact-reference","formula"]
+} as const;
+export type Family = keyof typeof families;
+const implemented = {text:true,metric:true,table:true,group:true} satisfies Record<Block["type"],true>;
+export type CatalogEntry = Readonly<{ id:string; family:Family; status:"candidate"|"planned" }>;
+export const catalog: readonly CatalogEntry[] = Object.freeze(
+ (Object.keys(families) as Family[]).flatMap(family => families[family].map(id =>
+ Object.freeze({id,family,status:Object.hasOwn(implemented,id)?"candidate" as const:"planned" as const})))
+);
+// Candidate means parser and renderer source exist, not production-qualified.
+export function candidateComponentIds(): Block["type"][] {
+ return Object.keys(implemented) as Block["type"][];
+}
