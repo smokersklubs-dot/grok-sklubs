@@ -48,7 +48,9 @@ test("the picker: 18 shapes, then only the colours of the chosen shape, in Frenc
     assert.deepEqual(names, ["Boule", "Poire", "Cube", "Nuage", "Capsule", "Haricot", "Cœur", "Étoile", "Lune", "Triangle", "Trèfle", "Galet", "Champignon", "Éclair", "Anneau", "Losange", "Fantôme", "Flamme"]);
     await page.getByRole("radio", { name: "Étoile" }).click();
     const colours = () => page.locator(".cmp-colors [role=radio]").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
-    assert.deepEqual(await colours(), ["Violet", "Menthe", "Bleu ciel", "Rose", "Jaune"]);
+    assert.deepEqual(await colours(), ["Violet", "Menthe", "Bleu ciel", "Rose", "Jaune", "Turquoise", "Bleu nuit", "Blanc perle", "Charbon"]);
+    // Families are marked: the contrasts start after a gap.
+    assert.equal(await page.locator(".cmp-colors .swatch.is-family-start").getAttribute("aria-label"), "Turquoise");
     await page.getByRole("radio", { name: "Jaune" }).click();
     assert.equal(await page.getByRole("radio", { name: "Étoile" }).getAttribute("aria-checked"), "true");
     assert.match(await page.locator(".cmp-name").textContent(), /Étoile · Jaune/);
@@ -56,7 +58,7 @@ test("the picker: 18 shapes, then only the colours of the chosen shape, in Frenc
     await page.waitForFunction(() => [...document.querySelectorAll(".create-preview img")].some((i) => /etoile-jaune\.webp$/.test(i.currentSrc) && i.complete && i.naturalWidth > 0));
     // A shape without yellow: the nearest colour it has.
     await page.getByRole("radio", { name: "Lune" }).click();
-    assert.deepEqual(await colours(), ["Violet", "Menthe", "Bleu ciel", "Rose"]);
+    assert.deepEqual(await colours(), ["Violet", "Menthe", "Bleu ciel", "Rose", "Turquoise", "Bleu nuit", "Blanc perle", "Charbon"]);
     assert.match(await page.locator(".cmp-name").textContent(), /Lune · Rose/);
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }

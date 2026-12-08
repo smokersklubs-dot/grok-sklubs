@@ -29,7 +29,7 @@ export type * from "../../server/src/batchtypes";
 export type * from "../../server/src/memorytypes";
 export { AVATAR_SHAPES, AVATAR_COLORS, TOOL_GROUPS, EYE_STYLES, ACCESSORIES, IDLE_MOTIONS, CHARACTER_TYPES, DEFAULT_CHARACTER, REACTIONS, GROK_EXPORT_PROMPT_FR, GROK_EXPORT_PROMPT_EN, TEMPLATE_ICONS, TEMPLATE_CATEGORIES, BOT_API_SCOPES } from "../../server/src/shared";
 /** « Compagnons »: the official character collection (server/src/companions.ts). */
-export { COMPANION_SHAPES, COMPANION_COLORS, COMPANION_IDS, companionColorsOf, companionFor, companionOf, isCompanionId, splitCompanion, pickCompanion } from "../../server/src/companions";
+export { COMPANION_SHAPES, COMPANION_COLORS, COMPANION_COLOR_FAMILIES, COMPANION_IDS, companionColorsOf, companionFor, companionOf, isCompanionId, splitCompanion, pickCompanion } from "../../server/src/companions";
 /** "Aujourd'hui": the time-saved table (kinds, default minutes, how research and file edits are counted). */
 export type { TodayKind } from "../../server/src/todayminutes";
 /** « Annonces »: wire types, limits and the plain-text helpers (https links only). */
