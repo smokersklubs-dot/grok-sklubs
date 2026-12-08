@@ -1,5 +1,6 @@
+import {radialLayout} from "./diagram-layout.ts";
 import {parseDiagram,autoLayout,diagramBounds,nodeWidth,nodeHeight,type DiagramBlock,type DiagramNode,type DiagramEdge} from "./diagram-contract.ts";
-export type DiagramCommand={kind:"move";id:string;x:number;y:number}|{kind:"rename";id:string;label:string}|{kind:"add-node";node:DiagramNode;edge?:DiagramEdge}|{kind:"add-edge";edge:DiagramEdge}|{kind:"remove-node";id:string}|{kind:"remove-edge";id:string}|{kind:"layout"};
+export type DiagramCommand={kind:"move";id:string;x:number;y:number}|{kind:"rename";id:string;label:string}|{kind:"add-node";node:DiagramNode;edge?:DiagramEdge}|{kind:"add-edge";edge:DiagramEdge}|{kind:"remove-node";id:string}|{kind:"remove-edge";id:string}|{kind:"layout"}|{kind:"radial"}|{kind:"shape";id:string;shape:DiagramNode["shape"]};
 export type DiagramState={revision:number;graph:DiagramBlock;past:DiagramBlock[];future:DiagramBlock[]};
 const validate=(g:unknown)=>parseDiagram(g,v=>{if(typeof v!=="string")throw new Error("Invalid text");return v;});
 export function createDiagramState(graph:DiagramBlock):DiagramState{return {revision:0,graph:validate(graph),past:[],future:[]};}
@@ -16,6 +17,8 @@ export function previewDiagram(state:DiagramState,expected:number,commands:Diagr
   else if(c.kind==="remove-node"){if(!g.nodes.some(n=>n.id===c.id))throw new Error("Unknown node");g={...g,nodes:g.nodes.filter(n=>n.id!==c.id),edges:g.edges.filter(e=>e.from!==c.id&&e.to!==c.id)};}
   else if(c.kind==="remove-edge"){if(!g.edges.some(e=>e.id===c.id))throw new Error("Unknown edge");g={...g,edges:g.edges.filter(e=>e.id!==c.id)};}
   else if(c.kind==="layout")g=autoLayout(validate(g));
+  else if(c.kind==="radial")g=radialLayout(validate(g));
+  else if(c.kind==="shape"){if(!g.nodes.some(n=>n.id===c.id))throw new Error("Unknown node");g={...g,nodes:g.nodes.map(n=>n.id===c.id?{...n,shape:c.shape}:n)};}
   else throw new Error("Unknown command");
  }
  return validate(g);
