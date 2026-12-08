@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { config } from "../config.js";
 import { defaultModelRef, modelAvailable, ProviderError, type ToolUseBlock } from "../llm/index.js";
 import { settings, type BotRecord } from "../store.js";
-import { automaticFreeBackups } from "../free-model-relay.js";
+import { automaticFreeBackups, defaultFreeBackups } from "../free-model-relay.js";
 import { isEngineRef } from "./engine.js";
 import type { ToolOutput } from "./tools.js";
 
@@ -22,7 +22,9 @@ export function modelChain(bot: Pick<BotRecord, "model" | "fallbackModels" | "us
   const free = isEngineRef(own) ? null : automaticFreeBackups(own, bot.userId);
   if (free) return reliability.freeRelay ? [own, ...free] : [own];
   const account = reliability.fallbackModels;
-  const backups = bot.fallbackModels ?? (account.length ? account : config.fallbackModels);
+  // Nothing chosen anywhere: the server's free models, when the free relay is on (never for a subscription engine, whose
+  // usage limit has its own wait, sublimit.ts). An empty list on the bot means "no backup" and is kept as it is.
+  const backups = bot.fallbackModels ?? (account.length ? account : config.fallbackModels.length ? config.fallbackModels : reliability.freeRelay && !isEngineRef(own) ? defaultFreeBackups(bot.userId) : []);
   const out = [own];
   for (const ref of backups) if (!out.includes(ref) && !isEngineRef(ref) && modelAvailable(ref, bot.userId)) out.push(ref);
   return out;

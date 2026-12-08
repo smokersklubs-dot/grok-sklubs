@@ -11,7 +11,7 @@ import { pauses } from "./pauses.js";
 import { twoFactorOn } from "./twofactor.js";
 import { backupView } from "./autobackup.js";
 import { bots, type UserRecord } from "./store.js";
-import { modelAvailable } from "./llm/index.js";
+import { modelAvailable, resolveModel } from "./llm/index.js";
 import { botModelRef, cachedHealth } from "./modelhealth.js";
 import { doctorFindings, doctorSummary, type DoctorFacts, type PathPerms } from "./doctor.js";
 import { registerStepGuideRoutes } from "./stepguide.js";
@@ -39,9 +39,12 @@ export function doctorFacts(user: UserRecord, now = Date.now()): DoctorFacts {
   const agents = bots.list(user.id).filter((b) => b.kind === "agent");
   let botsNoModel = 0, botsModelDown = 0;
   for (const b of agents) {
-    const ref = botModelRef(b);
+    let ref = botModelRef(b);
     let usable = false;
     try { usable = !ref.startsWith("demo:") && modelAvailable(ref, user.id); } catch { usable = false; }
+    // Prod audit P8: the server default may be "demo:demo" while the account really answers with another model (the free
+    // relay): what counts is the model the turn resolves to, as the chat header shows it (workcontext.ts).
+    if (!usable && !b.model) try { const r = resolveModel(ref, user.id); if (r.provider.id !== "demo") { usable = true; ref = `${r.provider.id}:${r.model}`; } } catch { /* none */ }
     if (!usable) { botsNoModel++; continue; }
     const h = cachedHealth(user.id, ref, now);
     if (h && h.status !== "ok" && h.status !== "skipped") botsModelDown++;

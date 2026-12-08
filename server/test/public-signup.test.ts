@@ -189,7 +189,7 @@ test("with SMTP: a held account — link valid until its deadline (hashed, singl
   assert.equal(bots.primary(id), null, "no bot before the address is confirmed");
   const mail = await until(() => inbox.find((m) => m.to.includes("dana@example.org")), "verification e-mail");
   assert.match(mail.subject, /confirme ton adresse/);
-  assert.match(mail.text, /dans les 5 heure\(s\), le compte et ses données sont supprimés/);
+  assert.match(mail.text, /dans les 5 heures, le compte et ses données sont supprimés/);
   const token = /\?verify_email=([A-Za-z0-9_-]+)/.exec(mail.text)![1];
   const row = q.get<{ token_hash: string; expires_at: number; created_at: number }>("SELECT * FROM email_verifications WHERE user_id = ?", id)!;
   assert.notEqual(row.token_hash, token, "only the hash is stored");

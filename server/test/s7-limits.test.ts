@@ -132,7 +132,7 @@ test("an unexpected error is a 500 with its own code, told apart from a refusal 
   const bot = await fresh("Bavarde");
   const long = await call("POST", `/bots/${bot.id}/messages`, { text: "x".repeat(100_001) });
   assert.equal(long.status, 413, "a message over 100,000 characters is refused, in words");
-  assert.match(long.json.error, /too long/);
+  assert.match(long.json.error, /too long|trop long/, "in the account's language");
   assert.notEqual(long.json.code, "server_error");
 });
 

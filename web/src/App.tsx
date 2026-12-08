@@ -1,4 +1,6 @@
 import { VideoStudio } from "./components/VideoStudio";
+import { isAppPath, NotFound } from "./components/NotFound";
+import { AskDialogHost } from "./components/AskDialog";
 import { WorkspaceDock } from "./components/WorkspaceDock";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useT } from "./i18n";
@@ -16,6 +18,7 @@ import { ConnectorsModal, CreateBotModal, CreateRoomModal } from "./components/M
 import { CommandPalette } from "./components/CommandPalette";
 import { DuplicateBotModal } from "./components/DuplicateBotModal";
 import { ExportTemplateModal, TemplatesModal } from "./components/TeamTemplates";
+import { CatalogueModal } from "./components/Catalogue";
 import { TeamMdImportModal, TeamMdShareModal } from "./components/TeamMarkdown";
 import { Sidebar } from "./components/Sidebar";
 import { SignIn } from "./components/SignIn";
@@ -170,6 +173,7 @@ function Shell() {
       {modal?.kind === "createRoom" && <CreateRoomModal onClose={close} />}
       {modal?.kind === "search" && <CommandPalette onClose={close} />}
       {modal?.kind === "templates" && <TemplatesModal onClose={close} tab={modal.tab} />}
+      {modal?.kind === "catalogue" && <CatalogueModal onClose={close} tab={modal.tab} />}
       {modal?.kind === "exportTemplate" && <ExportTemplateModal onClose={close} sectionId={modal.sectionId} botIds={modal.botIds} />}
       {modal?.kind === "teamMdImport" && <TeamMdImportModal onClose={close} />}
       {modal?.kind === "teamMdShare" && <TeamMdShareModal onClose={close} sectionId={modal.sectionId} botIds={modal.botIds} />}
@@ -183,6 +187,7 @@ function Shell() {
       <ChantierOverlay /><WorkBoardOverlay />
       <Onboarding />
       <ToastView toast={toast} />
+      <AskDialogHost />
     </div>
   );
 }
@@ -190,6 +195,7 @@ function Shell() {
 export function App() {
   // /telecharger is public (linked from the sign-in page): no session needed, no app shell.
   if (isDownloadPath()) return <Suspense fallback={<div className="boot" aria-busy="true" />}><DownloadPage /></Suspense>;
+  if (!isAppPath(window.location.pathname)) return <NotFound />; // audit 14
   return <MainApp />;
 }
 

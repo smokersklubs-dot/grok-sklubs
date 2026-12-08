@@ -1,5 +1,7 @@
 node_modules/
 dist/
+# Vite's dev-server dependency bundles (web/vite.config.ts cacheDir).
+web/.vite-cache/
 .env
 data/
 *.db

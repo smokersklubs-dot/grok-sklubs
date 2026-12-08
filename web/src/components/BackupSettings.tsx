@@ -8,6 +8,8 @@
  * Then the status: last result, size, duration, next run, history, and the backups in the bucket.
  */
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useStore } from "../store";
+import { askConfirm } from "./AskDialog";
 import { api, errText } from "../api";
 import { useT, type Key } from "../i18n";
 import { canMakeAgeKey, makeAgeKey, type AgeKeyPair } from "../lib/agekey";
@@ -90,7 +92,8 @@ export function BackupSettings() {
     setForm({ provider: v.provider, region: v.region, endpoint: v.endpoint, bucket: v.bucket, accessKey: "", secretKey: "", prefix: v.prefix, pathStyle: v.pathStyle, hour: String(v.hour), timezone: v.timezone, keepDaily: String(v.keepDaily), keepWeekly: String(v.keepWeekly), enabled: v.enabled });
   }, []);
   const refresh = useCallback(async () => { try { const v = await api<View>("GET", "/settings/backup"); setView(v); return v; } catch { return null; } }, []);
-  useEffect(() => { api<View>("GET", "/settings/backup").then(fill, () => setView(null)); void canMakeAgeKey().then(setCanKey); }, [fill]);
+  // Prod audit P14: owner-only (the server answers 403 to anyone else): not asked for when the app knows it is not the owner.
+  useEffect(() => { if (useStore.getState().serverOwner === false) return; api<View>("GET", "/settings/backup").then(fill, () => setView(null)); void canMakeAgeKey().then(setCanKey); }, [fill]);
   // While a backup runs, follow it.
   useEffect(() => {
     window.clearInterval(poll.current);
@@ -129,7 +132,7 @@ export function BackupSettings() {
   const save = (e: FormEvent) => { e.preventDefault(); void act("save", async () => { fill(await api<View>("PUT", "/settings/backup", payload())); setNote(t("backup.saved")); }); };
   const test = () => act("test", async () => { await api("POST", "/settings/backup/test", payload()); setNote(t("backup.testOk")); });
   const runNow = () => act("run", async () => { const r = await api<{ view: View }>("POST", "/settings/backup/run"); setView(r.view); setNote(t("backup.started")); });
-  const remove = () => act("remove", async () => { if (!window.confirm(t("backup.removeConfirm"))) return; const v = await api<View>("DELETE", "/settings/backup"); setView(v); setRecipient(""); setForm(emptyForm()); setRemote(null); });
+  const remove = () => act("remove", async () => { if (!(await askConfirm(t("backup.removeConfirm"), { danger: true }))) return; const v = await api<View>("DELETE", "/settings/backup"); setView(v); setRecipient(""); setForm(emptyForm()); setRemote(null); });
   const list = () => act("list", async () => { setRemote((await api<{ backups: Remote[] }>("GET", "/settings/backup/remote")).backups); });
 
   const preset = form.provider === "other" ? null : PROVIDERS[form.provider];
@@ -195,7 +198,7 @@ export function BackupSettings() {
             <div className="backup-key">
               <p className="small backup-key-label"><Icon name="key" size={14} /> <span>{t("backup.keySet")}</span></p>
               <code className="backup-pub">{recipient}</code>
-              <button type="button" className="btn btn-small" onClick={() => { if (!view.configured || window.confirm(t("backup.changeKeyConfirm"))) { setRecipient(""); setNewKey(null); } }}>{t("backup.changeKey")}</button>
+              <button type="button" className="btn btn-small" onClick={() => void (view.configured ? askConfirm(t("backup.changeKeyConfirm")) : Promise.resolve(true)).then((ok) => { if (ok) { setRecipient(""); setNewKey(null); } })}>{t("backup.changeKey")}</button>
             </div>
           ) : newKey ? (
             <div className="backup-key is-new">

@@ -310,7 +310,8 @@ test("themes: a bot proposes, a faint theme is refused with the pairs to fix, th
   assert.match(String((await propose.run({ name: "X", light: { "--danger": "#ff0000" } }, ctx)).content), /--danger cannot be themed/);
   assert.match(String((await propose.run({ name: "X", dark: { "--bg": "red" } }, ctx)).content), /must be a colour written #rrggbb/);
   assert.equal((await call("GET", "/themes")).json.themes.length, 0, "nothing saved");
-  const ok = await propose.run({ name: "Sable", note: "Tons chauds", light: { "--bg": "#f6efe3", "--surface": "#fffaf2", "--accent": "#7a3d12", "--accent-fg": "#ffffff" }, dark: { "--bg": "#17130e", "--surface": "#201a13" } }, ctx);
+  // The accent is also the icon of the active row on the ink pill (palette H, web/src/styles/signature.css): 3:1 there too.
+  const ok = await propose.run({ name: "Sable", note: "Tons chauds", light: { "--bg": "#f6efe3", "--surface": "#fffaf2", "--accent": "#a0522d", "--accent-fg": "#ffffff" }, dark: { "--bg": "#17130e", "--surface": "#201a13" } }, ctx);
   assert.equal(ok.isError, undefined, String(ok.content));
   const list = await call("GET", "/themes");
   assert.equal(list.json.themes.length, 1);

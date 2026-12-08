@@ -1,14 +1,16 @@
 import { createContext, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { browserShowsHeic, isHeicFile } from "../lib/attachplus";
 import { QueuedNotes } from "./QueuedNotes"; import { PlannedWaits } from "./PlannedWaits";
-import { RelayEventRow } from "./RelayEventRow";
+import { RelayEventRow } from "./RelayEventRow"; import { ownWordsOf } from "../../../server/src/clientshared/newworkwords";
 import { api, enc, errText } from "../api";
 import { t, tn, useT, type Key } from "../i18n";
 import { useStore, type AppSection, type Thread } from "../store";
 import { REACTIONS, type ActivityKind, type Attachment, type Bot, type Live, type Origin, type Reaction, type ReactionEmoji, type Row, type RowBody } from "../types";
-import { isHumanSummary } from "../lib/callSummary";
+import { isHumanSummary } from "../lib/callSummary"; import { planWork, senderKey, shown } from "../lib/workplan";
 import { callClock, clockTime, dividerLabel, elapsed, fileSize, liveDuration, workDuration } from "../lib/format";
 import { accentStyle } from "../lib/colors";
+import { splitCharts } from "../lib/chartspec";
+import { ChatChart } from "./ChatChart";
 import { renderMarkdown } from "../lib/markdown";
 import { PagePreview } from "./PagePreview"; import { AnnotateButton } from "./ImageAnnotate"; import { StepDetailButton } from "./StepDetail";
 import { FirstTaskIdeas, MentionedFiles, previewable, usePreview } from "./SpendSkillsFiles"; import { BotWelcome } from "./BotWelcome"; import { SetupGuideOffer } from "./StepGuide";
@@ -46,72 +48,7 @@ function isMine(b: MessageBody, viewer?: string): boolean {
   return b.role === "user" && (!b.origin || b.origin.kind === "voice");
 }
 
-function senderKey(b: MessageBody): string {
-  return `${b.role}:${b.origin ? `${b.origin.kind}:${b.origin.id}` : ""}`;
-}
-
-function shown(row: Row, running: boolean): boolean {
-  const b = row.body;
-  if (b.kind === "message" && !b.text.trim() && !b.streaming && !b.attachments?.length) return false;
-  if (b.kind === "step" && running && b.status === "running") return false;
-  return true;
-}
-
-type WorkChip = { rows: Row[]; ms: number; steps: number };
-
-/**
- * Finished turns fold their steps, and the bot's messages before its final reply, into one chip
- * placed just before that reply. A turn starts at a user message. The turn still running (the
- * latest one while the bot works) is left as it is, so its steps show live.
- * Returns the row indexes that fold away and, by row index, the chips to place there.
- */
-function planWork(rows: Row[], running: boolean): { folded: Set<number>; chips: Map<number, WorkChip> } {
-  const folded = new Set<number>();
-  const chips = new Map<number, WorkChip>();
-  const turn = (s: number, e: number) => {
-    if (s >= e || (running && e === rows.length)) return;
-    let final = -1;
-    for (let i = e - 1; i >= s; i--) {
-      const b = rows[i].body;
-      if (b.kind === "message" && b.role === "assistant" && shown(rows[i], running)) {
-        final = i;
-        break;
-      }
-    }
-    const finalBody = final >= 0 ? (rows[final].body as MessageBody) : null;
-    if (finalBody?.streaming) return;
-    const picked: number[] = [];
-    let steps = 0;
-    for (let i = s; i < e; i++) {
-      if (i === final || !shown(rows[i], running)) continue;
-      const b = rows[i].body;
-      if (b.kind === "step") {
-        picked.push(i);
-        steps++;
-      } else if (finalBody && b.kind === "message" && b.role === "assistant" && i < final && senderKey(b) === senderKey(finalBody) && !b.attachments?.length) {
-        // Files the bot made (a picture, a video) stay in view; only its in-between words fold away.
-        // In a room only the replying bot's own earlier messages fold; other bots' replies stay visible.
-        picked.push(i);
-      }
-    }
-    if (steps === 0) return;
-    const head = rows[s].body;
-    const from = head.kind === "message" && head.role === "user" ? rows[s] : rows[picked[0]];
-    const to = final >= 0 ? rows[final] : rows[picked[picked.length - 1]];
-    for (const i of picked) folded.add(i);
-    chips.set(final >= 0 ? final : picked[0], { rows: picked.map((i) => rows[i]), ms: to.createdAt - from.createdAt, steps });
-  };
-  let start = 0;
-  rows.forEach((row, i) => {
-    const b = row.body;
-    if (i > start && b.kind === "message" && b.role === "user") {
-      turn(start, i);
-      start = i;
-    }
-  });
-  turn(start, rows.length);
-  return { folded, chips };
-}
+// senderKey, shown and planWork (the « A travaillé » chips) live in lib/workplan.ts, with their tests.
 
 /** Groups the rows of one conversation for display. Thread replies are left out unless `thread` says which thread to show. */
 export function buildItems(all: Row[], running: boolean, thread = 0, viewer?: string, ownerName?: string): Item[] {
@@ -157,9 +94,14 @@ export function buildItems(all: Row[], running: boolean, thread = 0, viewer?: st
 
 /* ---------- Messages ---------- */
 
-const Markdown = memo(function Markdown({ text }: { text: string }) {
+function MdPart({ text }: { text: string }) {
   const html = useMemo(() => renderMarkdown(text), [text]); const ref = useMessageEnhance(html); // nod item 6: Copier, quotes
-  return <><div className="md" ref={ref} dangerouslySetInnerHTML={{ __html: html }} /><LinkPreview text={text} /></>; // L184 link preview (ChatPlus.tsx)
+  return <div className="md" ref={ref} dangerouslySetInnerHTML={{ __html: html }} />;
+}
+/** A reply, with its ```chart blocks drawn as charts (ChatChart.tsx, docs/GRAPHIQUES.md) between the Markdown parts. */
+const Markdown = memo(function Markdown({ text }: { text: string }) {
+  const parts = useMemo(() => splitCharts(text), [text]);
+  return <>{parts.map((p, i) => (p.kind === "chart" ? <ChatChart key={i} source={p.source} /> : <MdPart key={i} text={p.text} />))}<LinkPreview text={text} /></>; // L184 link preview (ChatPlus.tsx)
 });
 
 function SenderLabel({ origin, role }: { origin: Origin; role: "user" | "assistant" }) {
@@ -407,7 +349,7 @@ function MessageGroup({ item }: { item: Extract<Item, { t: "msgs" }> }) {
             {b.attachments && b.attachments.length > 0 && <Attachments botId={row.botId} files={b.attachments} />}
             {b.deleted ? <p className="msg-deleted muted small">{t("c7.msg.deleted")}</p> : (b.text.trim() || b.streaming) && (
               <div className={`bubble ${b.streaming ? "is-streaming" : ""}`}>
-                {item.mine ? <p className="plain">{b.text}</p> : <Markdown text={b.streaming ? stableMarkdown(b.text) : b.text} />}
+                {item.mine ? <p className="plain">{ownWordsOf(b.text)}</p> : <Markdown text={b.streaming ? stableMarkdown(b.text) : b.text} />}
                 {b.streaming && <span className="stream-dots" aria-label={t("msg.stillWriting")}><i /><i /><i /></span>}
               </div>
             )}
@@ -685,11 +627,11 @@ function EventRow({ body, botName, botId, seq }: { body: EventBody; botName: str
     <div className="event is-call" data-seq={seq}>
       <span className="event-line">
         <Icon name="phone" size={13} />
-        <span>{body.text}</span>
+        <span>{ended ? callLine(body.text) : body.text}</span>
         {ended && (
           <span className="event-duration" title={t("event.callDuration")}>
             <span className="sr-only">{t("event.callDuration")} </span>
-            {callClock(call?.durationMs ?? 0)}
+            {callClock(Math.round((call?.durationMs ?? 0) / 1000) * 1000)}
           </span>
         )}
       </span>
@@ -713,6 +655,9 @@ function EventRow({ body, botName, botId, seq }: { body: EventBody; botName: str
     </div>
   );
 }
+
+/** Audit 7: the ended line carries its duration once (the clock beside it), not « … · 35 s 0:34 ». */
+const callLine = (text: string) => text.replace(/ · (\d+ s|\d+:\d\d)(?= |$)/, "");
 
 /** The rows of a conversation, already grouped. `readOnly` is for earlier conversations: cards can't be answered. */
 export function RowItems({ items, bot, readOnly, mode, all, openSteps }: { items: Item[]; bot: Bot; readOnly?: boolean; mode?: "main" | "thread"; all?: Row[]; /** The open steps group of the running turn (the last item), with its live extras. */ openSteps?: { key: string; surplus: number; waiting: boolean } | null }) {

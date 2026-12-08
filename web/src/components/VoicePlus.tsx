@@ -26,7 +26,11 @@ export function WakeWordSetting({ initialStatus }: { initialStatus?: LocalStatus
   const [on, setOn] = useState(wakeEnabled);
   const [status, setStatus] = useState<LocalStatus | null>(initialStatus ?? null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (!initialStatus) void localStatus(langOf()).then(setStatus); }, [initialStatus]);
+  // Prod audit P3: the on-device check is no longer run as soon as Réglages → Voix opens (it could crash the page in
+  // some Chromium builds, lib/wakeword.ts): only when the wake word is already on, or on « Vérifier ».
+  const [checking, setChecking] = useState(false);
+  const check = () => { setChecking(true); void localStatus(langOf()).then(setStatus).finally(() => setChecking(false)); };
+  useEffect(() => { if (!initialStatus && wakeEnabled()) check(); }, [initialStatus]);
   const toggle = (v: boolean) => { setWakeEnabled(v); setOn(v); };
   const install = async () => { setBusy(true); try { await installLocal(langOf()); setStatus(await localStatus(langOf())); } finally { setBusy(false); } };
   const usable = status === "available";
@@ -38,7 +42,9 @@ export function WakeWordSetting({ initialStatus }: { initialStatus?: LocalStatus
         <input type="checkbox" checked={on && usable} disabled={!usable} onChange={(e) => toggle(e.target.checked)} />
         <span>{t("wake.toggle")}</span>
       </label>
-      {status === null && <p className="muted small">{t("common.loading")}</p>}
+      {status === null && (checking
+        ? <p className="muted small">{t("common.loading")}</p>
+        : <p className="small voice-plus-row"><span className="muted">{t("wake.checkHint")}</span> <button type="button" className="btn btn-small" onClick={check}>{t("wake.check")}</button></p>)}
       {status === "unavailable" && <p className="muted small" role="status">{t("wake.unavailable")}</p>}
       {(status === "downloadable" || status === "downloading") && (
         <p className="small voice-plus-row" role="status">

@@ -4,16 +4,18 @@
  * a sample error when the gallery's "fail" switch is on. Development only.
  */
 import { channelsRoutinesGet, channelsRoutinesPost } from "./channelsRoutinesFixtures";
-import { landingData, sampleDownloads } from "./landingFixtures";
+import { landingData, releaseDownloads, sampleDownloads } from "./landingFixtures";
 import { announcementsAdmin, announcementsState, conversationGrantFixtures, memoryHistoryFixture, sentinelOverview, todayReport, type FixtureOptions } from "./fixtures";
 import { promptViewFixture, semanticFixture, summaryFixture } from "./GalleryMemory";
 import { githubPreviewFixture, libraryFixture, pageLinksFixture, scanReportFixture, versionsFixture } from "./skillsFixtures"; import { benchFixture, catalogFixture, skillHealthFixture, versionsListFixture } from "./skillHealthFixtures";
 import { incidentsFixture } from "./incidentsFixtures"; import { batchCostGet } from "./batchFixtures"; import { rows23Get } from "./GalleryRows23";
-import { commandFixture, fakeScreen } from "./commandFixtures";
+import { commandFixture, fakeScreen } from "./commandFixtures"; import { botCardsFixture } from "./botCardsFixtures"; import { catalogueFixture, installFixture, starterSkillsFixture } from "./catalogueFixtures";
+import { constellationFixture } from "./constellationFixtures";
+import { galleryConstellationSize } from "./GalleryConstellation";
 import { teamMdExportFixture, teamMdPreviewFixture, teamMdReportFixture } from "./teamMdFixtures";
 import { hookSignedFixture, hookTestFixture, reportsFixture } from "./trustFixtures";
 import { relayGuardFixture } from "./relayGuardFixtures"; import { relayDevicesFixture } from "./relayLinkFixtures";
-import { routineExtrasFixture, routinePreviewFixture, researchFixture, routineRunsFixture, usageDailyFixture } from "./routineFixtures";
+import { routineExtrasFixture, routinePreviewFixture, researchFixture, routineRunsFixture, routinePrecheckFixture, usageDailyFixture } from "./routineFixtures";
 import { botSecurityFixture, browserFixture, passkeysFixture, recipientsFixture, securitySettingsFixture, signInsFixture, vaultAccessFixture } from "./securityFixtures";
 import { maskingGet, maskingPost } from "./GalleryMasking"; import { careGet, careSend } from "./GalleryCare"; import { channelsFixture } from "./GalleryChannels"; import { comfort6Get } from "./GalleryComfort6"; import { comfort7Get, officeFixture } from "./GalleryComfort7"; import { comfort9Get } from "./GalleryComfort9"; import { comfort10Get } from "./GalleryComfort10"; import { chatUiGet, chatUiPost } from "./GalleryChatUi"; import { inboxFixture } from "./turnFixtures"; import { extensionsGet } from "./GalleryExtensions";
 
@@ -43,6 +45,8 @@ export function installFakeApi(get: () => FakeApiState): void {
       if (path === "/announcements-admin/preview" && !s.fail) { await wait(150); return json(200, { ok: true, recipients: 42, view: null }); }
       // « Bibliothèque de compétences »: the GitHub lookup answers with a sample repository.
       if (path === "/skills-library/github/preview" && !s.fail) { await wait(150); return json(200, { preview: githubPreviewFixture() }); }
+      // « Catalogue de bots et compétences »: one click installs the bot.
+      if (/^\/catalogue\/bots\/[^/]+\/install$/.test(path) && !s.fail) { await wait(150); return json(200, { report: installFixture(s, catalogueFixture(s).find((b) => path.includes(`/${b.id}/`))) }); }
       if (/^\/skills-library\/[^/]+\/add$/.test(path) && !s.fail) { await wait(150); return json(200, { report: { added: [{ botId: "b", botName: "jiren" }], already: [] } }); }
       // « Contrôle de sécurité des compétences »: the result of « Vérifier mes compétences ».
       // « Santé des compétences » (SkillHealth.tsx): the bench answers side by side; the rest answers with the report.
@@ -71,6 +75,7 @@ export function installFakeApi(get: () => FakeApiState): void {
       if (/^\/routines\/[^/]+\/hook\/test$/.test(path) && !s.fail) { await wait(150); return json(200, hookTestFixture()); }
       if (/^\/routines\/[^/]+\/hook(\/secret)?$/.test(path) && !s.fail) { await wait(150); return json(200, { ...hookSignedFixture(s), ...(method === "DELETE" ? { signed: false, secretSetAt: null } : {}), ...(method === "POST" ? {} : { secret: undefined }) }); }
       // nod items 2, 8, 13 (GalleryRoutines.tsx): the preview of the next runs, saving, approving.
+      if (/^\/routines\/[^/]+\/precheck(\/try)?$/.test(path) && !s.fail) { await wait(150); return json(200, path.endsWith("/try") ? { skip: true, why: s.lang === "fr" ? "le script a répondu « sklubot: rien »" : "the script answered “sklubot: rien”" } : { ...routinePrecheckFixture(s, false), ...JSON.parse(String(init?.body ?? "{}")) }); } // routines économes
       if (/^\/bots\/[^/]+\/routines\/preview$/.test(path) && !s.fail) { await wait(100); return json(200, routinePreviewFixture(s)); }
       if (/^\/reports\/[^/]+\/done$/.test(path) && !s.fail) { await wait(150); return json(200, reportsFixture(s, s.empty)); }
       // L79 (GalleryLoopPlus.tsx): « Relire mon plan contre ma demande ».
@@ -91,9 +96,10 @@ export function installFakeApi(get: () => FakeApiState): void {
     { const x7 = extensionsGet(path, s); if (x7 !== undefined) return json(200, x7); } // wave 7 extensions (GalleryExtensions.tsx)
     { const w7 = path.endsWith("/files/office-preview") ? officeFixture(url.searchParams.get("path") ?? "", s) : comfort7Get(path, s); if (w7 !== undefined) return json(200, w7); } // wave 7 comfort (GalleryComfort7.tsx)
     if (path === "/today") return json(200, todayReport(s, s.empty));
-    if (path === "/inbox") return json(200, inboxFixture(s)); // L139 « À toi »
+    if (path === "/inbox") return json(200, inboxFixture(s)); // L139 « À valider »
     { const cr = channelsRoutinesGet(path, s); if (cr !== undefined) return json(200, cr); } // channels and routines batch (channelsRoutinesFixtures.ts)
     if (/^\/routines\/[^/]+\/extras$/.test(path)) return json(200, routineExtrasFixture(s, s.empty));
+    if (/^\/routines\/[^/]+\/precheck$/.test(path)) return json(200, routinePrecheckFixture(s, s.empty)); // routines économes (RoutinePrecheck.tsx)
     if (/^\/routines\/[^/]+\/runs$/.test(path)) return json(200, routineRunsFixture(s, s.empty)); if (path === "/usage/daily") return json(200, usageDailyFixture(s.empty)); // L142
     if (/^\/bots\/[^/]+\/research$/.test(path)) return json(200, researchFixture(s, s.empty)); if (path === "/research/x-account") return json(200, { provider: null, personal: false }); // L156
     // Wave 6 (L54 / L86 / L183, RoutineOptions.tsx; L58, QueuedNotes.tsx).
@@ -115,7 +121,8 @@ export function installFakeApi(get: () => FakeApiState): void {
     // « Qui répond » in a group chat (GalleryRooms.tsx): the room's settings and its quick model.
     if (/^\/bots\/[^/]+\/routing$/.test(path)) return json(200, { routing: { discreet: false, askFirst: true }, model: s.empty ? null : "OpenRouter google/gemini-2.5-flash-lite" });
     // « Centre de commandement »: the team, and a drawn screen for the computers that are on.
-    if (path === "/command") return json(200, commandFixture(s));
+    if (path === "/command") return json(200, new URLSearchParams(location.search).get("section") === "constellation" ? constellationFixture({ ...s, n: galleryConstellationSize() }) : commandFixture(s));
+    if (path === "/dashboard/cards") return json(200, { cards: botCardsFixture(s) }); // cards the bots keep (BotCards.tsx)
     if (/^\/relay\/devices\/[^/]+\/guard$/.test(path)) return json(200, relayGuardFixture(s.empty));
     if (path === "/team-mcp") return json(200, { grant: s.empty ? null : { id: "team_g", scopes: ["read"], createdAt: Date.now() - 60_000, lastUsedAt: Date.now() } });
     if (path === "/relay/devices") return json(200, { devices: relayDevicesFixture(s.empty, s.lang), downloads: { files: sampleDownloads(s.empty).desktop.map((f) => ({ name: f.name, url: f.url, platform: f.os, size: f.size })), releasesUrl: sampleDownloads(true).releasesUrl } });
@@ -130,6 +137,7 @@ export function installFakeApi(get: () => FakeApiState): void {
     if (path === "/announcements") return json(200, announcementsState(s, s.empty));
     if (path === "/announcements-admin") return json(200, announcementsAdmin(s, s.empty));
     if (path === "/public/landing") return json(200, landingData(s.empty));
+    if (path === "/downloads" && new URLSearchParams(location.search).get("section") === "download") return json(200, releaseDownloads(s.empty));
     if (path === "/downloads") return json(200, sampleDownloads(s.empty));
     if (path === "/models") return json(200, { models: [] });
     // « Autoriser pour cette conversation »: the owner's active grants (Settings → Permissions).
@@ -150,7 +158,8 @@ export function installFakeApi(get: () => FakeApiState): void {
     if (/^\/api-providers\/[^/]+\/keys$/.test(path)) return json(200, { keys: [{ id: "main", name: "Clé principale", resting: false }, { id: "pk_1", name: "Travail", resting: true, lastError: "limit reached (429)" }] });
     if (/^\/bots\/[^/]+\/webhooks$/.test(path)) return json(200, { events: ["message.created", "task.finished", "approval.pending"], webhooks: s.empty ? [] : [{ id: "owh_1", url: "https://exemple.com/webhook", events: ["message.created", "task.finished"], active: true, createdAt: Date.now() - 86400_000, deliveries: [{ id: "d1", event: "message.created", status: "done", attempts: 1, lastStatus: 204, lastError: "", createdAt: Date.now() - 600_000, deliveredAt: Date.now() - 600_000 }, { id: "d2", event: "task.finished", status: "failed", attempts: 7, lastStatus: 500, lastError: "HTTP 500", createdAt: Date.now() - 7200_000, deliveredAt: null }] }] });
     if (/^\/vault\/[^/]+\/access$/.test(path)) return json(200, vaultAccessFixture(s.empty));
-    if (path === "/skills-library") return json(200, libraryFixture(s));
+    if (path === "/skills-library") return json(200, { ...libraryFixture(s), skills: [...libraryFixture(s).skills, ...starterSkillsFixture(s)] });
+    if (path === "/catalogue") return json(200, { bots: catalogueFixture(s, s.empty) });
     if (path === "/skills/health") return json(200, { report: skillHealthFixture(s, s.empty) });
     if (path === "/skills-catalog") return json(200, { catalog: catalogFixture(s, s.empty) });
     if (/^\/skills\/[^/]+\/versions$/.test(path)) return json(200, { versions: s.empty ? [] : versionsListFixture(s) });

@@ -183,11 +183,11 @@
 .chr.st-thinking .chr-mouth { animation: chr-purse 3.2s ease-in-out infinite; }
 
 /* ---------- Euphoric: it found a gem ---------- */
-/* A spinning rainbow aura behind every type (works on grey, black and white bodies too): a still blur, turned. */
+/* A spinning aura in the palette's colours (blue, mint, sun) behind every type (works on grey, black and white bodies too): a still blur, turned. */
 .chr.st-euphoric { isolation: isolate; }
 .chr.st-euphoric::before {
   content: ""; position: absolute; inset: -16%; z-index: -1; border-radius: 50%; pointer-events: none;
-  background: conic-gradient(from 0deg, #ff4d6d, #ff9f1c, #ffe14d, #3ddc84, #36b9ff, #8b6cff, #ff5fd2, #ff4d6d);
+  background: conic-gradient(from 0deg, #6c8fd6, #85d6a5, #f6cd58, #9cc4f0, #6c8fd6); /* the palette's light, not a rainbow (docs/DESIGN.md) */
   filter: blur(calc(var(--chr-size, 40px) * 0.08)); opacity: 0.85;
   animation: chr-aura-spin 1.3s linear infinite, chr-aura-pulse 0.62s ease-in-out infinite;
 }
@@ -195,7 +195,7 @@
 @keyframes chr-aura-pulse { 0%, 100% { scale: 0.92; opacity: 0.7; } 50% { scale: 1.12; opacity: 0.95; } }
 /* A warm glow around the body (was an animated drop-shadow filter): a soft light drawn once, pulsing with the hops. */
 @keyframes chr-eu-glow { 0%, 100% { opacity: 0.55; transform: scale(0.96); } 50% { opacity: 0.95; transform: scale(1.05); } }
-.chr .chr-eu-glow { inset: -7%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 238, 160, 0.9) 62%, rgba(255, 238, 160, 0.35) 80%, rgba(255, 238, 160, 0) 100%); animation: chr-eu-glow 0.62s ease-in-out infinite; }
+.chr .chr-eu-glow { inset: -7%; border-radius: 50%; background: radial-gradient(closest-side, rgba(246, 205, 88, 0.85) 62%, rgba(246, 205, 88, 0.3) 80%, rgba(255, 238, 160, 0) 100%); animation: chr-eu-glow 0.62s ease-in-out infinite; }
 /* The rainbow flows by cross-fading three phases of it (was a hue-rotate filter and a sliding fill, both repainted
    every frame): the first stays, the other two come and go over it. */
 @keyframes chr-rb-fade { 0%, 100% { opacity: 0; } 50% { opacity: 0.9; } }
@@ -204,7 +204,7 @@
 .chr .chr-rb-2 { animation-delay: -0.4s; }
 .chr .dt-rainbow { opacity: 0.6; }
 .chr.type-dots.st-euphoric { --chr-dot: #ffffff; }
-.chr.type-dots.st-euphoric .dt-dot { stroke: rgba(40, 18, 64, 0.55); stroke-width: 1; }
+.chr.type-dots.st-euphoric .dt-dot { stroke: rgba(43, 33, 48, 0.55); stroke-width: 1; }
 .chr.type-muse .mu-rainbow { opacity: 0.8; }
 .chr.type-muse.st-euphoric { --flow: 1.4s; }
 .chr.type-muse.st-euphoric .mu-halo-size { transform: scale(1.22); }
@@ -283,6 +283,11 @@
   .chr .chr-sweep { opacity: 0; }
 }
 
+/* ---------- « Compagnons » (components/character/companion.tsx): a picture in the same moving layers ---------- */
+.chr.type-companion .cmp-art > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: contain; user-select: none; -webkit-user-drag: none; }
+/* Asleep: a little dimmer (static, no animated filter). */
+.chr.type-companion.st-sleeping .cmp-art { opacity: 0.72; }
+
 /* ---------- Look editor ---------- */
 .look-row-text { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .chr-editor { display: grid; grid-template-columns: minmax(200px, 240px) minmax(0, 1fr); gap: 20px; align-items: start; padding: 16px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); }
@@ -292,7 +297,7 @@
 .chr-stage-view { display: grid; place-items: center; width: 100%; aspect-ratio: 1; max-width: 240px; padding: 34px 26px 22px; border-radius: var(--r-lg); background: radial-gradient(circle at 50% 42%, var(--surface) 0%, var(--surface-2) 72%); box-shadow: inset 0 0 0 1px var(--border); }
 .create-preview .chr-stage-view { width: 168px; max-width: 168px; padding: 30px 30px 18px; }
 .chr-try { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.chr-try-label { width: 100%; text-align: center; font-size: 12px; font-weight: 600; color: var(--text-3); }
+.chr-try-label { width: 100%; text-align: center; font-size: 12.5px; font-weight: 600; color: var(--text-3); }
 .opt-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .opt-chip { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 4px 11px 4px 6px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 .opt-chip.is-text { min-height: 28px; padding: 3px 10px; }
@@ -376,26 +381,40 @@
 .chr.type-muse.st-working .chr-motion { animation-duration: 0.9s; }
 
 /* Type cards and the custom colour swatch */
-.type-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.type-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
+.type-cards.is-compact { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* « Compagnons » picker (components/CompanionPicker.tsx): 18 shapes, then the colours of the chosen one. */
+.cmp-picker { display: flex; flex-direction: column; gap: 10px; }
+.cmp-picker-hint { margin: 0; }
+.cmp-shapes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.cmp-shape { display: grid; place-items: center; aspect-ratio: 1; min-width: 0; padding: 2px; border-radius: var(--r-md); border: 1px solid transparent; }
+.cmp-shape img { width: 100%; height: auto; max-width: 52px; display: block; }
+.cmp-shape:hover { background: var(--surface-2); }
+.cmp-shape.is-selected { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); background: var(--surface-2); }
+.cmp-colors-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.look-colors.cmp-colors { column-gap: 18px; } /* pastels | vivid | contrasts */
+.cmp-family { display: flex; flex-wrap: wrap; gap: 8px; }
+.cmp-colors .swatch:not(.is-selected) { box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.4); } /* pearl on white, charcoal on dark */
+.cmp-name { font-size: 13px; font-weight: 600; color: var(--text-2); }
 .type-card { display: flex; flex-direction: row; align-items: center; gap: 12px; padding: 12px 14px; text-align: left; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--surface); }
 .type-card:hover { background: var(--surface-2); }
 .type-card.is-selected { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); background: var(--surface-2); }
 .type-card-text { display: flex; flex-direction: column; gap: 2px; }
 .type-card .chr { flex: none; margin: 4px 0; }
 .swatch-custom-wrap { display: inline-flex; align-items: center; gap: 8px; }
-.swatch-custom { position: relative; display: inline-block; cursor: pointer; background: conic-gradient(from 0deg, #ff5f6d, #ffc371, #f9f871, #5ee7a0, #4fb6ff, #8f7cff, #ff6ad5, #ff5f6d); }
+.swatch-custom { position: relative; display: inline-block; cursor: pointer; background: conic-gradient(from 0deg, #ff5f6d, #ffc371, #f9f871, #5ee7a0, #4fb6ff, #8f7cff, #ff6ad5, #ff5f6d); } /* art: own colours */
 .swatch-custom:not(.is-set)::after { content: "+"; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 15px; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }
 .swatch-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
 .swatch-custom:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
-.swatch-hex { font-family: var(--mono); font-size: 12px; color: var(--text-2); }
+.swatch-hex { font-family: var(--mono); font-size: 12.5px; color: var(--text-2); }
 @media (max-width: 620px) { .type-cards { grid-template-columns: 1fr; } }
 .type-cards.is-compact .type-card { flex-direction: column; text-align: center; gap: 6px; padding: 12px 8px 10px; }
-@media (max-width: 620px) { .type-cards.is-compact { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 620px) { .type-cards.is-compact { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .type-cards.is-compact .type-card { min-width: 0; padding: 10px 3px 8px; } .type-cards.is-compact .choice-title { font-size: 11px; letter-spacing: -0.01em; overflow-wrap: break-word; } }
 .chr-toggles.is-stacked { flex-direction: column; align-items: stretch; gap: 10px; max-width: 360px; }
 .chr-toggles.is-stacked .chr-toggle-row { justify-content: space-between; }
 .chr-toggle-row.is-disabled { color: var(--text-3); cursor: default; }
 
 .chr-bar { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .chr-bar-label { font-size: 13px; color: var(--text); }
-.gem-star { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; flex: none; color: #e8a500; background: color-mix(in srgb, #ffd84a 18%, var(--surface)); margin-right: 10px; }
+.gem-star { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; flex: none; color: var(--sun-fg); background: var(--sun); margin-right: 10px; }
 .gem-hunt-btn { margin-top: 8px; gap: 6px; }

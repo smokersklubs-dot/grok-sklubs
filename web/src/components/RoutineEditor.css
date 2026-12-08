@@ -26,3 +26,11 @@
 .routine-feed-link { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .routine-feed-link .input { flex: 1 1 220px; min-width: 0; }
 .routine-feed-link p { flex-basis: 100%; }
+/* Routines économes (RoutinePrecheck.tsx) */
+.routine-edit-form .precheck-script { font-family: var(--mono); font-size: 12.5px; min-height: 120px; }
+.routine-edit-form .precheck-timeout { max-width: 110px; }
+.precheck-savings { display: flex; align-items: flex-start; gap: 6px; margin: 6px 0 0; }
+.precheck-savings > svg { flex: none; margin-top: 2px; }
+.precheck-tried { display: grid; gap: 6px; min-width: 0; }
+.precheck-tried p { margin: 0; }
+.precheck-output { margin: 0; max-height: 160px; overflow: auto; padding: 8px 10px; border-radius: var(--r-sm); background: var(--surface); border: 1px solid var(--border); font-family: var(--mono); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }

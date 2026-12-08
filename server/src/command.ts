@@ -4,12 +4,14 @@ import { isValidTimezone } from "./cron.js";
 import { q } from "./db.js";
 import { getLive } from "./bus.js";
 import { hostedMode, hostedSettings, isOperator } from "./hosted.js";
-import { commandStateOf, type CommandCard, type CommandComputer, type CommandExchange, type CommandLink, type CommandMission, type CommandResult, type CommandView } from "./commandtypes.js";
+import { commandStateOf, type CommandCard, type CommandModel, type CommandComputer, type CommandExchange, type CommandLink, type CommandMission, type CommandResult, type CommandView } from "./commandtypes.js";
 import type { ComputerState, RowBody, TodayLink } from "./shared.js";
 import { bots, clip, now, sections, users, type BotRecord, type UserRecord } from "./store.js";
 import { cardNeeds, dayBounds } from "./today.js";
 import { userTimezone } from "./usagecaps.js";
 import { sharedBotsFor, type BotAccess } from "./workspaces.js";
+import { apiProviders } from "./apimodels.js";
+import { defaultModelRef } from "./llm/index.js";
 
 /**
  * « Centre de commandement » — GET /api/command: one read-only call that gives the command view everything about the
@@ -158,6 +160,7 @@ function build(userId: string, t: number): CommandView {
       computer: isOwn ? computerOf(top) : null,
       can: { pause: isOwn, stop: isOwn, chat: true, computer: isOwn && comp.kind !== "none", incidents: isOwn },
       lastActivityAt: top.lastActivityAt,
+      model: isOwn ? modelOf(top) : null,
     };
   });
 
@@ -282,4 +285,18 @@ type Env = { Variables: { user: UserRecord } };
 /** GET /command: the caller's command view (read-only; behind the session like every /api route). */
 export function registerCommandRoutes(api: Hono<Env>) {
   api.get("/command", (c) => c.json(commandView(c.get("user").id)));
+}
+
+const LOCAL_PRESETS = new Set(["ollama", "lmstudio"]);
+const LOCAL_HOST = /^https?:\/\/(localhost|127\.|0\.0\.0\.0|\[::1\]|host\.docker\.internal)/i;
+/** The bot's model for the constellation's provider mark (commandtypes.ts CommandModel). Never throws. */
+export function modelOf(b: Pick<BotRecord, "model" | "userId">): CommandModel {
+  let ref = b.model;
+  if (!ref) { try { ref = defaultModelRef(); } catch { ref = ""; } }
+  const sep = ref.indexOf(":");
+  const pid = sep > 0 ? ref.slice(0, sep) : "";
+  let own = null;
+  try { own = pid ? apiProviders.get(b.userId, pid) : null; } catch { own = null; }
+  if (own) return { ref, provider: own.name, local: LOCAL_PRESETS.has(own.preset ?? "") || LOCAL_HOST.test(own.baseUrl) };
+  return { ref, provider: pid, local: false };
 }

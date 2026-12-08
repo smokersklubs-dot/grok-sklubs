@@ -48,7 +48,7 @@ import { ruleTools } from "./ruletools.js";
 import { botNote } from "../skillscan.js"; import { extractSeoTags, seoTagsReport } from "../seotags.js"; import { guideSearchTools } from "./guidesearch.js"; import { contactSheetTools } from "../contactsheet.js"; import { afterSave, saveRefusal, skillFeedbackTools, skillReadOutput, skillSectionParam } from "./skilltools.js";
 import { pageTools } from "./pagetools.js";
 import { pastReportsTool, researchTool } from "../researchroutes.js"; import { scholarTool } from "../researchscholar.js"; import { placeTools, withSiteNotes } from "./memoryplaces.js"; import { myComputerPlusTools } from "./mycomputerplus.js"; import { myWindowTools } from "./mywindows.js"; import { reactArtifactTools } from "./reactartifact-tools.js"; import { portableArchiveTools } from "./portablearchivetools.js";
-import { craftReady } from "./creative-tools.js"; import { craftCommandRefusal } from "./craft-run.js";
+import { craftReady } from "./creative-tools.js"; import { craftCommandRefusal } from "./craft-run.js"; import { wholeDiskScanRefusal } from "./diskscan.js";
 import { openmanWorkspace } from "./openman-tool.js";
 import { meetingTranscribe } from "../meetings.js"; import { meetingBotTools } from "../meetingbot/tools.js"; // L177 bot in a meeting
 import { videoRushTool, videoStudioTool, updateVideoStudio } from "../videostudio.js";
@@ -74,7 +74,7 @@ import { goalTools } from "./goals.js";
 import { memoryPrefs } from "./memoryprefs.js"; import { searchNotesSmart } from "./semantic.js"; import { capLines, noteFilter } from "./memoryfilter.js";
 import { forgetNotes } from "./memorybook.js"; import { cleanInvisible, duplicateOf } from "./memorysave.js"; import { similar } from "./memory.js"; import { memoryKeep } from "./memorykeep.js"; import { recordable } from "./flowrecord.js"; // L66 ; L165 recorded flows
 import { recruitTools } from "./recruit.js"; import { guideTools as stepGuideTools } from "../stepguide.js"; import { boardPlanTools } from "../boardplan.js"; // L153/L145 « pas à pas », L163 plan → tableau
-import { teamMdTools } from "./teamexport.js"; import { teamFolderTools } from "./tools-teamfolder.js"; import { themeTools } from "./tools-theme.js"; import { recapTools } from "./tools-recap.js"; import { shellLockRefusal } from "../teamlock.js"; /* L161 team-folder write lock */ import { stepTools } from "./tools-steps.js"; import { waitTools } from "./waitlater.js"; import { offerUndo, undoText } from "./undoable.js"; import { planTools, questionCard, QUESTION_PROPS } from "./richquestion.js"; import { viewTools } from "./viewcard.js"; import { creationTools } from "./creations.js"; import { deleteCheckAnswer } from "./deletecheck.js"; import { unsafeClick } from "./unsafelink.js"; // L97 wait_until, L98 « Annuler », L79, DS-Bot item 8 show_view; S2 unsafe links
+import { teamMdTools } from "./teamexport.js"; import { teamFolderTools } from "./tools-teamfolder.js"; import { themeTools } from "./tools-theme.js"; import { recapTools } from "./tools-recap.js"; import { shellLockRefusal } from "../teamlock.js"; /* L161 team-folder write lock */ import { stepTools } from "./tools-steps.js"; import { waitTools } from "./waitlater.js"; import { offerUndo, undoText } from "./undoable.js"; import { planTools, questionCard, QUESTION_PROPS } from "./richquestion.js"; import { viewTools } from "./viewcard.js"; import { dashboardTools } from "./tools-dashboard.js"; import { creationTools } from "./creations.js"; import { deleteCheckAnswer } from "./deletecheck.js"; import { unsafeClick } from "./unsafelink.js"; // L97 wait_until, L98 « Annuler », L79, DS-Bot item 8 show_view; S2 unsafe links
 import { botPath, spillPath, spillPreview } from "./context.js"; import { condenseResult } from "./sidemodel.js"; import { codeHost, toolCodeTools } from "./toolcode.js"; import { routineFrameTools } from "./routineframe.js"; import { routineOptionTools } from "../routineoptions.js"; import { askRefusal, requestHelper, startQueuedHelpers } from "./askrules.js"; import { lt } from "./looptext.js";
 
 export interface ToolContext {
@@ -248,7 +248,7 @@ const workTools: BuiltinTool[] = [
     activity: "shell", label: "Running a command", sensitive: true, audited: true, detail: (a) => clip(String(a.command ?? ""), 60),
     run: async (a, c) => {
       const timeout = Math.min(290, Math.max(1, Number(a.timeout_seconds) || 120));
-      const command = String(a.command); const craftRefused = craftCommandRefusal(command); if (craftRefused) return { content: craftRefused, isError: true, summary: "refused" }; const offensive = offensiveRefusal(c.bot.id, command); if (offensive) return { content: offensive, isError: true, summary: "refused" }; const teamHeld = shellLockRefusal(c.bot, command); if (teamHeld) return { content: teamHeld, isError: true, summary: "locked" }; // L23: Craft Anything stays in clean-room mode; L38: no security test of a system that is not the owner's (offensive.ts)
+      const command = String(a.command); const craftRefused = craftCommandRefusal(command); if (craftRefused) return { content: craftRefused, isError: true, summary: "refused" }; const offensive = offensiveRefusal(c.bot.id, command); if (offensive) return { content: offensive, isError: true, summary: "refused" }; const teamHeld = shellLockRefusal(c.bot, command); if (teamHeld) return { content: teamHeld, isError: true, summary: "locked" }; const wholeDisk = wholeDiskScanRefusal(command); if (wholeDisk) return { content: wholeDisk, isError: true, summary: "refused" }; // R2 (diskscan.ts) // L23: Craft Anything stays in clean-room mode; L38: no security test of a system that is not the owner's (offensive.ts)
       // Wave 7 (spec 08 A1): with the credential relay on, the computer gets the relay's address and its token (never a
       // key), and the relay knows whether this command's turn read outside content while it runs.
       if (c.bot.relayEnabled) await provisionRelay(c.bot).catch((err) => console.error("[relay]", (err as Error).message));
@@ -697,7 +697,7 @@ const memoryTools: BuiltinTool[] = [
       // Ranked by keywords, recency and confidence (recall.ts); archived notes are never returned.
       const found = await searchNotesSmart(c.bot, String(a.query ?? ""), undefined, noteFilter(a, ["active", "contested"])); // L71 meaning (semantic.ts); filters (memoryfilter.ts)
       memories.touch(found.ids);
-      return { content: capLines(found.content ? found.content.split("\n") : ["No matching memories."]).content, summary: `${found.count} found` };
+      return { content: capLines(found.content ? found.content.split("\n") : ["No matching memories."]).content, summary: tr(c.user.locale, "results: {n}", { n: found.count }) };
     },
   }),
 ];
@@ -716,7 +716,7 @@ const routineTools: BuiltinTool[] = [
   tool("routine_create",
     "Create a routine: an instruction you will carry out later without being asked. Kinds — 'cron' repeats on a schedule (use it for 'every N minutes' too), 'once' runs a single time, 'webhook' runs whenever an outside system calls its web address, 'watch' runs only when a web page, a file or a folder changes (checking costs nothing while nothing changes). With a built-in app account: 'email' runs once per new email matching `query`, 'slack' once per new Slack message in `channel` (or '@dm' for direct messages; mentions_only for mentions of the app), 'calendar' a few minutes (`lead_minutes`) before each event.",
     obj({
-      name: str("Short name"), prompt: str("What to do on each run, written as a complete instruction to yourself"),
+      name: str("Short name"), prompt: str("What to do on each run, written as a complete instruction to yourself, in the user's language"),
       kind: { type: "string", enum: ["cron", "once", "webhook", "watch", "email", "slack", "calendar"] },
       account: str("For email, slack and calendar: the account's exact name, e.g. \"Gmail — perso\""),
       query: str("For email: which emails (Gmail search syntax; for Outlook words, from: and subject:). Empty: every new email in the inbox"),
@@ -1217,6 +1217,6 @@ function assemble(opts: { owner?: string; nativeSearch?: boolean; modelSearch?: 
     ...(opts.video ? inGroup("video", videoTools) : []),
     // The user's own computers (Sklubot Relais): offered by newTurn only to users who linked one.
     ...myComputerTools, ...myComputerPlusTools, ...myWindowTools, ...myUiTools, ...phoneTools, ...phoneUsbTools, ...liveDocTools, ...remoteAgentTools, ...voiceNoteTools, ...reminderCallTools, // L154
-    ...inGroup("memory", [...memoryTools, ...roomMemoryTools, ...skillFeedbackTools, ...portableArchiveTools]), ...inGroup("routines", [...routineTools, ...routineFrameTools, ...routineOptionTools]), ...inGroup("tasks", taskTools), ...(opts.bgTasks === false ? [] : inGroup("tasks", [...bgTaskTools, ...batchTools])), ...goalTools, ...themeTools, ...recapTools, ...waitTools, ...planTools, ...viewTools, ...creationTools, ...inGroup("team", [...teamTools, ...roomTools]), ...userTools.filter((t) => t.spec.name !== "ask_takeover" || browserAvailable()), ...(computerKind() === "linux" ? [...codeTools, ...teamFolderTools] : []), ...(codeHost.available() ? toolCodeTools : []), ...reactTools,
+    ...inGroup("memory", [...memoryTools, ...roomMemoryTools, ...skillFeedbackTools, ...portableArchiveTools]), ...inGroup("routines", [...routineTools, ...routineFrameTools, ...routineOptionTools]), ...inGroup("tasks", taskTools), ...(opts.bgTasks === false ? [] : inGroup("tasks", [...bgTaskTools, ...batchTools])), ...goalTools, ...themeTools, ...recapTools, ...waitTools, ...planTools, ...viewTools, ...dashboardTools, ...creationTools, ...inGroup("team", [...teamTools, ...roomTools]), ...userTools.filter((t) => t.spec.name !== "ask_takeover" || browserAvailable()), ...(computerKind() === "linux" ? [...codeTools, ...teamFolderTools] : []), ...(codeHost.available() ? toolCodeTools : []), ...reactTools,
   ];
 }

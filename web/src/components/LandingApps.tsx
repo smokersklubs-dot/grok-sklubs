@@ -9,18 +9,16 @@ import { useT, type Key } from "../i18n";
 import { desktopApp } from "../lib/desktop";
 import type { AppDownloads } from "../types";
 import { DOWNLOAD_PATH, visitorOs, type Os } from "../lib/platform";
+import { filesFor, mbOf } from "../lib/downloads";
 import { Icon, type IconName } from "./Icon";
 
 export type { Os };
 export { visitorOs };
 export interface PickedFile { url: string; name: string; size: number; version: string }
 
-/** The one file to offer for a system, or null: Windows installer before the .zip, .deb before the AppImage. */
+/** The one file to offer for a system, or null: the installer first (.exe, .dmg, .deb), then the others (lib/downloads.ts). */
 export function pickFile(data: AppDownloads | null, os: Os | null): PickedFile | null {
-  if (!data || !os || os === "ios") return null;
-  if (os === "android") return data.android ? { url: data.android.url, name: data.android.name ?? "sklubot.apk", size: data.android.size, version: data.android.version ?? "" } : null;
-  const order = { exe: 0, dmg: 0, deb: 0, AppImage: 1, zip: 1 } as const;
-  const f = data.desktop.filter((d) => d.os === os).sort((a, b) => order[a.kind] - order[b.kind])[0];
+  const f = filesFor(data, os)[0];
   return f ? { url: f.url, name: f.name, size: f.size, version: f.version } : null;
 }
 
@@ -31,8 +29,8 @@ export function useDownloads(): AppDownloads | null | undefined {
   return data;
 }
 
-export const DL_LABEL: Partial<Record<Os, Key>> = { windows: "lp.dl.windows", linux: "lp.dl.linux", android: "lp.dl.android" };
-export const mbOf = (bytes: number) => Math.max(1, Math.round(bytes / 1_000_000));
+export const DL_LABEL: Partial<Record<Os, Key>> = { windows: "lp.dl.windows", mac: "lp.dl.mac", linux: "lp.dl.linux", android: "lp.dl.android" };
+export { mbOf };
 
 /** The hero's second button: a direct download for this system, or « Utiliser en ligne ». */
 export function HeroDownload({ data, os, onOnline }: { data: AppDownloads | null | undefined; os: Os | null; onOnline: () => void }) {

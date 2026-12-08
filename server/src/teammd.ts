@@ -117,7 +117,7 @@ const SKILL = aliases({ library: ["bibliotheque", "libraryid"], name: ["nom"], w
 const ROUTINE = aliases({ name: ["nom"], cron: [], timezone: ["fuseau", "tz"], task: ["tache", "prompt", "texte"], schedule: ["horaire", "quand", "when"], paused: ["enpause", "enabled", "active"] });
 const GROUP = aliases({ name: ["nom"], members: ["membres", "bots"], rule: ["whoanswers", "quirepond", "reply", "repond"], lead: ["chef", "meneur"] });
 const CONNECTOR = aliases({ name: ["nom", "app"], for: ["bots", "pour"], why: ["pourquoi", "usage"] });
-const LOOK = new Set(["shape", "color", "type", "eyes", "accessory", "idle", "mouth", "cheeks", "intensity", "tint"]);
+const LOOK = new Set(["shape", "color", "type", "companion", "eyes", "accessory", "idle", "mouth", "cheeks", "intensity", "tint"]);
 /** Fields refused on purpose (not just unknown): what a package never carries. */
 const FORBIDDEN = /memor|souvenir|chat|conversation|histor|message|transcript|permission|autonom|approv|validation|trust|confiance|computer|ordinateur|machine|desktop|shell|vault|coffre|telegram|webhook|workspace|espace|email|mail|phone|telephone|address|adresse|url|endpoint|host|budget|plafond|spend|cost|voice|voix|tool|outil|access|acces|share|partage|primary|effort|owner|user|account|compte|file|fichier/;
 const secretKey = (k: string) => CREDENTIAL_KEY.test(k) || /(^|[^a-z])(api)?key$|^cle$|apikey|clef/.test(norm(k));

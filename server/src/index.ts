@@ -81,9 +81,17 @@ if (builtIndex) {
   app.use("/download/*", async (c, next) => { await next(); if (c.req.path.endsWith(".apk")) c.header("content-type", "application/vnd.android.package-archive"); });
   // Video captions (web/public/media/*.vtt, the landing and download pages): a <track> needs text/vtt (nosniff is on).
   app.use("/media/*", async (c, next) => { await next(); if (c.req.path.endsWith(".vtt") && c.res.ok) c.header("content-type", "text/vtt; charset=utf-8"); });
+  // The public pages' pictures, film and fonts (web/public/promo, web/public/fonts): not hashed, so cached a week and
+  // revalidated after (RFC 9111 §5.2.2.1 max-age; RFC 5861 stale-while-revalidate).
+  app.use("/promo/*", async (c, next) => { await next(); if (c.res.ok && !c.res.headers.has("cache-control")) c.header("cache-control", "public, max-age=604800, stale-while-revalidate=86400"); });
+  app.use("/fonts/*", async (c, next) => { await next(); if (c.res.ok && !c.res.headers.has("cache-control")) c.header("cache-control", "public, max-age=2592000, stale-while-revalidate=86400"); });
+  // « Compagnons » (web/public/companions): the bots' pictures change only with a release; a week in the browser's cache.
+  app.use("/companions/*", async (c, next) => { await next(); if (c.res.ok) c.header("cache-control", "public, max-age=604800"); });
   app.use("*", htmlNoTransform());
   app.use("*", serveStatic({ root: path.relative(process.cwd(), config.webDist) || "." }));
-  app.get("*", (c) => c.html(index));
+  // Audit 14: an address the app does not have is answered with the app (it shows « page introuvable », web/src/components/
+  // NotFound.tsx) and the 404 status, so links checkers and search engines see it too.
+  app.get("*", (c) => c.html(index, ["", "/index.html", "/telecharger"].includes(c.req.path.replace(/\/+$/, "")) ? 200 : 404));
 }
 
 setLookSource((key) => {

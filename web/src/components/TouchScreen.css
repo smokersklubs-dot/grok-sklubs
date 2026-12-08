@@ -18,14 +18,14 @@
 .ts-marker, .ts-ring, .ts-loupe, .ts-cursor { position: absolute; z-index: 3; pointer-events: none; }
 .ts-marker { width: 38px; height: 38px; margin: -19px 0 0 -19px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45), inset 0 0 0 2px rgba(0, 0, 0, 0.35); }
 .ts-marker::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6); }
-.ts-ring { width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; border: 3px solid #5b8def; background: rgba(91, 141, 239, 0.25); animation: ts-ring 0.7s ease-out both; }
-.ts-ring.is-right { border-color: #f5a524; background: rgba(245, 165, 36, 0.25); }
-.ts-ring span { position: absolute; left: 50%; top: -30px; transform: translateX(-50%); padding: 3px 8px; border-radius: 8px; background: rgba(15, 18, 24, 0.88); color: #fff; font-size: 12px; white-space: nowrap; }
+.ts-ring { width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; border: 3px solid #8ab9ea; background: rgba(138, 185, 234, 0.25); animation: ts-ring 0.7s ease-out both; }
+.ts-ring.is-right { border-color: var(--sun, #f6cd58); background: color-mix(in srgb, var(--sun, #f6cd58) 25%, transparent); }
+.ts-ring span { position: absolute; left: 50%; top: -30px; transform: translateX(-50%); padding: 3px 8px; border-radius: 8px; background: rgba(15, 18, 24, 0.88); color: #fff; font-size: 12.5px; white-space: nowrap; }
 @keyframes ts-ring { from { transform: scale(0.5); opacity: 1; } 70% { opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
 .ts-loupe { width: 128px; height: 128px; border-radius: 50%; overflow: hidden; border: 3px solid #fff; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55); transform: translate(-50%, calc(-100% - 34px)); background: #000; }
 .ts-loupe.is-below { transform: translate(-50%, 34px); }
 .ts-loupe canvas { display: block; width: 100%; height: 100%; }
-.ts-loupe::before, .ts-loupe::after { content: ""; position: absolute; left: 50%; top: 50%; background: #ff3b5c; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7); }
+.ts-loupe::before, .ts-loupe::after { content: ""; position: absolute; left: 50%; top: 50%; background: #bc263b; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7); }
 .ts-loupe::before { width: 18px; height: 2px; margin: -1px 0 0 -9px; }
 .ts-loupe::after { width: 2px; height: 18px; margin: -9px 0 0 -1px; }
 .ts-cursor { width: 22px; height: 22px; margin: -3px 0 0 -5px; color: #fff; filter: drop-shadow(0 0 1.5px #000) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6)); }
@@ -39,21 +39,21 @@
 .ts-bar, .ts-keys { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px; justify-content: safe center; }
 .ts-bar::-webkit-scrollbar, .ts-keys::-webkit-scrollbar { display: none; }
 .ts-btn { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 60px; min-height: 52px; padding: 4px 8px;
-  border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.08); color: #eceef1; font-size: 11.5px; font-weight: 550; line-height: 1.2; }
+  border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.08); color: #f2eeea; font-size: 11.5px; font-weight: 550; line-height: 1.2; }
 .ts-btn span { max-width: 92px; text-align: center; }
 .ts-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); }
-.ts-btn.is-on { background: #fff; border-color: #fff; color: #17181b; }
+.ts-btn.is-on { background: #fff; border-color: #fff; color: #1e1c22; }
 .ts-btn:disabled { opacity: 0.55; }
 /* The phone keyboard and the trackpad mode are for touch screens; a mouse and a real keyboard drive the screen directly. */
 @media not (any-pointer: coarse) { .ts-touch-only { display: none; } }
-.ts-btn-main { background: var(--accent, #5b8def); border-color: transparent; color: var(--accent-fg, #fff); font-weight: 650; }
-.ts-btn-main:hover:not(:disabled) { background: var(--accent, #5b8def); filter: brightness(1.08); }
+.ts-btn-main { background: var(--accent, #8ab9ea); border-color: transparent; color: var(--accent-fg, #fff); font-weight: 650; }
+.ts-btn-main:hover:not(:disabled) { background: var(--accent, #8ab9ea); filter: brightness(1.08); }
 .ts-key { flex: none; min-width: 48px; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.1); color: #fff; font-size: 14px; font-weight: 600; white-space: nowrap; }
 .ts-key:active { background: rgba(255, 255, 255, 0.28); }
-.ts-latency { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; align-self: center; flex: none; min-width: 44px; padding: 0 2px; font-size: 11.5px; color: #c9ced6; white-space: nowrap; }
+.ts-latency { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; align-self: center; flex: none; min-width: 44px; padding: 0 2px; font-size: 11.5px; color: #cfc9c2; white-space: nowrap; }
 .ts-bar-wrap.is-floating .ts-latency { flex-direction: row; gap: 6px; }
 .ts-latency-dot { width: 8px; height: 8px; border-radius: 50%; background: #3ecf8e; }
-.ts-latency.is-ok .ts-latency-dot { background: #f5a524; }
+.ts-latency.is-ok .ts-latency-dot { background: var(--sun, #f6cd58); }
 .ts-latency.is-slow .ts-latency-dot { background: #f05252; }
 
 /* Full screen: the frame fills the device (Fullscreen API, or pinned with CSS where there is none — lib/fullView.ts),

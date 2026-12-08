@@ -27,9 +27,9 @@ Sklubot propose des [artefacts React/TypeScript modifiables](docs/ARTEFACTS-REAC
 | **Fichiers et images** | Pièces jointes dans la discussion (le bot voit les images, les autres fichiers arrivent sur son ordinateur), envoi de fichiers par le bot, **génération d'images** |
 | **Canaux** | **Telegram** par bot : écris à ton bot depuis ton téléphone, il te répond et te prévient quand il a besoin de toi ; **Slack** et **Discord** ; une **adresse e-mail propre au bot** (réception) |
 | **Recherche** | Dans tous les messages, y compris les conversations d'avant une remise à zéro ; recherche web pour tous les modèles (Claude nativement, les autres via Brave ou SearXNG) |
-| **Surveillance** | Routines déclenchées seulement quand une page web ou un fichier change (gratuit tant que rien ne bouge) ; historique des exécutions ; rattrapage des routines manquées |
+| **Surveillance** | Routines déclenchées seulement quand une page web ou un fichier change (gratuit tant que rien ne bouge) ; [routines économes](docs/ROUTINES-ECONOMES.md) : une routine planifiée vérifie d'abord s'il y a du nouveau (sans code, ou avec un petit script sur l'ordinateur du bot) et sinon le passage est sauté, sans aucun token ; historique des exécutions avec les tokens économisés ; rattrapage des routines manquées |
 | **Pages** | Les bots publient rapports et tableaux de bord à une adresse publique, révocable |
-| **Fiabilité** | Reprise du travail après un redémarrage du serveur ; modèle de secours en cas de panne ; journal d'activité non modifiable |
+| **Fiabilité** | Reprise du travail après un redémarrage du serveur ; **modèle de secours automatique** (limite ou crédit du fournisseur épuisé, fournisseur en panne : le bot continue sur son modèle de secours dans la même conversation, une ligne calme le dit, puis il revient tout seul sur son modèle dès que possible ; sans secours choisi, un modèle gratuit du serveur s'il y en a un) ; journal d'activité non modifiable |
 | **Prudence** | Le contenu venu de l'extérieur (pages, recherches, applications) est signalé au modèle comme simple information ; après en avoir lu, même un bot « de confiance » redemande avant de modifier une application |
 | **Équipe** | Export et import d'une équipe de bots ; choix des familles d'outils par bot ; règles de réponse dans les groupes |
 | **Compte** | Lien de connexion à usage unique (`node server/dist/sign-in-link.js email`), liste d'adresses autorisées (`ALLOWED_EMAILS` — un filtre, pas une authentification : l'adresse n'est pas vérifiée, voir `.env.example`), changement de mot de passe, export de toutes tes données, suppression du compte |
@@ -55,7 +55,7 @@ bon fichier pour l'appareil du visiteur :
 | Appareil | Quoi | Où |
 |---|---|---|
 | Windows 10/11 | Application Sklubot (installateur `.exe` ou `.zip` sans installation), Relais intégré | `/telecharger`, ou les [versions GitHub](https://github.com/smokersklubs-dot/grok-sklubs/releases) (`desktop-v…`) |
-| macOS 11+ (Intel et Apple Silicon) | Application Sklubot (`.dmg`), Relais intégré | idem |
+| macOS 12+ (Intel et Apple Silicon) | Application Sklubot (`.dmg`), Relais intégré | idem |
 | Linux | Application Sklubot (`.deb` ou `.AppImage`), Relais intégré | idem |
 | Android | L'appli Sklubot native (`mobile/`, celle que la CI teste) dès qu'une version GitHub la contient (`sklubot-complet-<version>.apk` ; aujourd'hui la 1.1.0 du 16/11/2026, version `desktop-v1.0.0`) ; sinon l'**ancienne « appli web Android »** (`android/`, une fenêtre sur Sklubot, sans dictée ni appel vocal), signalée comme telle sur `/telecharger` | `/telecharger` (l'ancien lien `/download/sklubot.apk` mène au même fichier) |
 | iPhone, iPad | Pas d'application native publiée : Safari › Partager › « Sur l'écran d'accueil » | — |

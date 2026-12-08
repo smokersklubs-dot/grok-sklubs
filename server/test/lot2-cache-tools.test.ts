@@ -165,8 +165,10 @@ test("tool search: a compact core is sent, the rest is listed by name; a search 
   // OpenAI-compatible: before the search, the core only; after it, the found tool too.
   const before = toolsForCall(mine[0].tools, mine[0].messages);
   const after = toolsForCall(mine[1].tools, mine[1].messages);
-  assert.ok(before.every((t) => CORE_TOOLS.has(t.name)), "core only before searching");
-  assert.ok(!before.some((t) => t.name === "routine_list"));
+  // The opening message names routine_list exactly: that one is sent in full from the first call (routine fix R1).
+  assert.ok(before.every((t) => CORE_TOOLS.has(t.name) || t.name === "routine_list"), "core (and the tool named in the message) before searching");
+  assert.ok(before.some((t) => t.name === "routine_list"), "a tool named exactly in the opening message is sent in full");
+  assert.ok(!before.some((t) => t.name === "routine_delete"), "a tool not named stays in the catalog");
   assert.ok(after.some((t) => t.name === "routine_list"), "loaded after the search");
   assert.deepEqual([...loadedInTurn(mine[1].messages)], ["routine_list"]);
   const bytes = (x: unknown) => JSON.stringify(x).length;

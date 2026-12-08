@@ -63,6 +63,14 @@
       "node_modules/@jitsi/robotjs/**"
     ],
     "npmRebuild": false,
+    "protocols": [
+      {
+        "name": "Sklubot",
+        "schemes": [
+          "sklubot"
+        ]
+      }
+    ],
     "linux": {
       "target": [
         {

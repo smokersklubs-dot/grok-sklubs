@@ -12,5 +12,5 @@
 .orc-share { display: flex; gap: 6px; align-items: flex-start; color: var(--text-2); }
 .orc-share.is-out { color: var(--warn); }
 .orc-revoke a { overflow-wrap: anywhere; }
-.orc-honest { font-size: 12px; }
+.orc-honest { font-size: 12.5px; }
 .hosted-notice-actions .orc-signin { min-height: 32px; }

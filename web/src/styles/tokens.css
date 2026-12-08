@@ -1,91 +1,203 @@
-/* Design tokens. Light is the default; dark is applied with data-theme="dark" on <html>.
-   Rules and the list of tokens: docs/DESIGN.md. Every text/background pair is measured by `npm run check:contrast -w web`
-   (web/scripts/check-contrast.mjs): change a colour in both themes, then run it. */
+/* Design tokens — « La DA des compagnons » (docs/DESIGN.md). Every colour of the interface comes from the bots: the
+   plush companions' fur colours are the `--bot-*` tokens below (sampled from web/public/companions and the new « vives »
+   and « contrastes » sheets), and every role (surfaces, action, states, charts) is built from them.
+   Light is the default; dark is applied with data-theme="dark" on <html>.
+   - Neutrals: blanc perle (warm off-white surfaces of the light theme) and charbon (the dark theme's surfaces, the text).
+   - Ink and action: bleu nuit (primary button, active navigation, my messages); a lifted bleu nuit for --accent; in dark,
+     blanc perle and bleu ciel take those roles.
+   - States: émeraude/menthe = ok, jaune soleil = warning and highlight, rouge cerise = danger, turquoise = info, violet
+     = what stands out (--highlight). Charts: the companions' colours, in order (--viz-1 … --viz-8).
+   `npm run check:palette -w web` fails on any colour of a stylesheet that is not one of these families (or a neutral).
+   Every text/background pair is measured by `npm run check:contrast -w web` (web/scripts/check-contrast.mjs): change a
+   colour in both themes, then run it. */
 :root {
-  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-  /* Display serif of the public landing page (system fonts only: the CSP allows no font from elsewhere). */
-  --display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, ui-serif, serif;
+  --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --font-display: "Bricolage Grotesque", var(--font);
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  /* Display face of the public pages and page titles (self-hosted: the CSP allows no font from elsewhere). */
+  --display: "Bricolage Grotesque", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 
-  --bg: #f4f2ee;
-  --surface: #ffffff;
-  --surface-2: #f3f1ed;
-  --surface-3: #e9e6e0;
-  --hover: rgba(40, 34, 24, 0.055);
-  --active: rgba(40, 34, 24, 0.095);
-  --border: #e4e0d8;
-  --border-strong: #cdc8bd;
-  --text: #1e2024;
-  --text-2: #5a5f67;
-  --text-3: #696d73;
-  --ink: #23262b;
-  --ink-fg: #ffffff;
-  --danger: #c43c3c;
-  --danger-soft: #fbecec;
-  --warn: #9e5e10;
-  --warn-soft: #fbf1df;
-  --ok: #277a4d;
-  --ok-soft: #e6f4ec;
-  --info-soft: #eaf1fa;
-  --info: #2a6fb8;
-  /* Brand ember (the "S" mark's colour), darkened for text: the landing page's highlights. */
-  --brand: #b23f1b;
-  --brand-soft: #fae7de;
+  /* The companions' colours (the fur's mid tone), the same in both themes. The palette's single source. */
+  --bot-violet: #b46ddb;
+  --bot-lilas: #cb9be4;
+  --bot-rose: #f1829f;
+  --bot-corail: #f06f72;
+  --bot-peche: #f59d83;
+  --bot-orange: #f17322;
+  --bot-jaune: #f6cd58;
+  --bot-jaune-soleil: #f7c12c;
+  --bot-menthe: #85d6a5;
+  --bot-emeraude: #0f8b4f;
+  --bot-turquoise: #1cafa8;
+  --bot-bleu-ciel: #8ab9ea;
+  --bot-bleu-nuit: #1b2f5c;
+  --bot-rouge-cerise: #bc263b;
+  --bot-blanc-perle: #f2eeea;
+  --bot-charbon: #313133;
+
+  --bg: #f7f4f0;
+  --surface: #fffdfb;
+  --surface-2: #f3efea;
+  --surface-3: #e9e4de;
+  --hover: rgba(49, 42, 56, 0.05);
+  --active: rgba(49, 42, 56, 0.09);
+  --border: #e7e1da;
+  --border-strong: #cec6be;
+  --text: #1e1c22;
+  --text-2: #4c4852;
+  --text-3: #605b66;
+  /* Bleu nuit: the primary button, the toast, the active navigation pill, my messages. */
+  --ink: #1b2f5c;
+  --ink-fg: #fffdfb;
+  /* An icon on the ink pill (active navigation): bleu ciel on bleu nuit. */
+  --ink-accent: #8ab9ea;
+  /* The action colour (accent button, toggle on, send, links that act): bleu nuit lifted. */
+  --accent: #34569f;
+  --accent-fg: #ffffff;
+  --accent-hover: #2a4785;
+  --accent-soft: #e8edf7;
+  /* Blue for text and icons (active icon, kickers, highlights); --brand-soft its soft fill. */
+  --brand: #2f4f94;
+  --brand-soft: #e8edf7;
+  /* Émeraude: alive, new, unread (badges, « nouveau » dots, pinned rule, the active arrow). */
+  --signature: #0d7f48;
+  --signature-fg: #ffffff;
+  /* Jaune soleil: the « pépite », « Nouveau » badges, highlights. Always a background, with --sun-fg on it. */
+  --sun: #f7c12c;
+  --sun-fg: #1e1c22;
+  --sun-soft: #fdf2d2;
+  --pepite: #c9930a;
+  /* Violet: what stands out (a highlight, a featured item); never a state. */
+  --highlight: #8a48b4;
+  --highlight-soft: #f4eaf9;
+  --danger: #b4233a;
+  --danger-soft: #fbe7ea;
+  --warn: #7a5600;
+  --warn-soft: #fcf1d4;
+  --ok: #0d7a45;
+  --ok-soft: #e2f4e9;
+  --info: #0b6a66;
+  --info-soft: #dcf2ef;
   /* Text and icons on a solid status colour (red button, count badges). */
   --on-strong: #ffffff;
-  --focus: #3b76e1;
-  --scrim: rgba(24, 22, 18, 0.38);
-  --shadow-sm: 0 1px 2px rgba(30, 25, 15, 0.06);
-  --shadow-md: 0 6px 24px rgba(30, 25, 15, 0.1), 0 1px 3px rgba(30, 25, 15, 0.06);
-  --shadow-lg: 0 24px 64px rgba(30, 25, 15, 0.2), 0 2px 8px rgba(30, 25, 15, 0.08);
+  --focus: #34569f;
+  --scrim: rgba(27, 24, 33, 0.45);
+  /* Floating things only (phone header, scrolled page header, ⌘K, status chips): with backdrop-filter blur(14px). */
+  --glass: rgba(255, 253, 251, 0.76);
+  /* The ambient light (top-left of the page, behind characters): the companions' lilac and sky blue. */
+  --halo: rgba(203, 155, 228, 0.2);
+  --halo-2: rgba(138, 185, 234, 0.2);
+  /* Stage behind sign-in, studio, installers. */
+  --canvas: #eee9e3;
+  /* Charts and categorical data: the companions, in order. */
+  --viz-1: #34569f; --viz-2: #1cafa8; --viz-3: #b46ddb; --viz-4: #f17322;
+  --viz-5: #0f8b4f; --viz-6: #f1829f; --viz-7: #f7c12c; --viz-8: #8ab9ea;
+  /* Warm, soft shadows (charbon with a touch of violet), never pure black. */
+  --shadow-sm: 0 1px 2px rgba(43, 33, 48, 0.06);
+  --shadow-md: 0 6px 24px rgba(43, 33, 48, 0.09), 0 1px 3px rgba(43, 33, 48, 0.06);
+  --shadow-lg: 0 24px 64px rgba(43, 33, 48, 0.18), 0 2px 8px rgba(43, 33, 48, 0.07);
+  /* Depth: surface, floating, window. A thin light rim on top gives the surfaces their matter. */
+  --e-1: 0 1px 2px rgba(43, 33, 48, 0.05), 0 0 0 1px rgba(43, 33, 48, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --e-2: 0 10px 30px -12px rgba(43, 33, 48, 0.16), 0 2px 6px rgba(43, 33, 48, 0.05), 0 0 0 1px rgba(43, 33, 48, 0.05);
+  --e-3: 0 24px 64px rgba(43, 33, 48, 0.18), 0 2px 8px rgba(43, 33, 48, 0.07);
 
   --r-sm: 6px;
   --r-md: 10px;
-  --r-lg: 14px;
-  --r-xl: 20px;
+  --r-lg: 16px;
+  --r-xl: 22px;
+  --r-pill: 999px;
 
-  --accent: var(--ink);
-  --accent-fg: var(--ink-fg);
+  /* Type scale: 6 sizes. 12.5 px is the floor for anything read. */
+  --fs-display: 28px; --lh-display: 34px;
+  --fs-title: 24px;   --lh-title: 28px;
+  --fs-heading: 15px; --lh-heading: 21px;
+  --fs-body: 14px;    --lh-body: 21px;
+  --fs-bot: 14.5px;   --lh-bot: 24px;
+  --fs-ui: 13.5px;    --lh-ui: 19px;
+  --fs-meta: 12.5px;  --lh-meta: 17px;
+  --tracking-display: -0.03em;
+
+  /* Spacing: the multiples of 2 already in use, named. */
+  --sp-1: 4px; --sp-2: 6px; --sp-3: 8px; --sp-4: 10px; --sp-5: 12px; --sp-6: 14px; --sp-7: 16px; --sp-8: 20px; --sp-9: 24px; --sp-10: 32px;
+
+  /* Motion: the « soft spring ». All three durations drop to 0 under prefers-reduced-motion (below). */
+  --dur-fast: 120ms;
+  --dur-base: 160ms;
+  --dur-slow: 220ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-std: ease;
+
+  /* Layout widths in use, named. */
+  --sidebar-w: 304px; --sidebar-w-md: 264px; --rail-w: 72px; --details-w: 320px; --reading-w: 760px; --bottomnav-h: 60px;
 
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --bg: #131416;
-  --surface: #1a1c1f;
-  --surface-2: #222528;
-  --surface-3: #2c2f33;
-  --hover: rgba(255, 255, 255, 0.06);
-  --active: rgba(255, 255, 255, 0.1);
-  --border: #2b2e32;
-  --border-strong: #3d4146;
-  --text: #eceef1;
-  --text-2: #a7adb5;
-  --text-3: #888d95;
-  --ink: #e8eaee;
-  --ink-fg: #17181b;
-  --danger: #ee6b6b;
-  --danger-soft: #3a2022;
-  --warn: #e0a34a;
-  --warn-soft: #35290f;
-  --ok: #5cc28a;
-  --ok-soft: #17301f;
-  --info-soft: #1a2a3d;
-  --info: #79b0ee;
-  --brand: #ff8d66;
-  --brand-soft: #3a2119;
-  --on-strong: #17181b;
-  --focus: #7aa7f5;
-  --scrim: rgba(0, 0, 0, 0.58);
+  /* Charbon surfaces, blanc perle text, bleu ciel action. */
+  --bg: #121115;
+  --surface: #1a191d;
+  --surface-2: #232127;
+  --surface-3: #2d2b32;
+  --hover: rgba(255, 250, 245, 0.06);
+  --active: rgba(255, 250, 245, 0.1);
+  --border: #2e2c33;
+  --border-strong: #46434c;
+  --text: #f5f1ec;
+  --text-2: #bab4bf;
+  --text-3: #9e98a4;
+  --ink: #f2eeea;
+  --ink-fg: #1b2f5c;
+  --ink-accent: #34569f;
+  --accent: #8ab9ea;
+  --accent-fg: #0f1b38;
+  --accent-hover: #a9ccf1;
+  --accent-soft: #1c2742;
+  --brand: #9cc4f0;
+  --brand-soft: #1c2742;
+  --signature: #85d6a5;
+  --signature-fg: #0b2216;
+  --sun: #f6cd58;
+  --sun-fg: #1e1c22;
+  --sun-soft: #2e2614;
+  --pepite: #f6cd58;
+  --highlight: #cb9be4;
+  --highlight-soft: #2a1d33;
+  --danger: #f48b9b;
+  --danger-soft: #3a1a22;
+  --warn: #f6cd58;
+  --warn-soft: #2e2614;
+  --ok: #85d6a5;
+  --ok-soft: #142a1e;
+  --info: #5fcfc7;
+  --info-soft: #102b2a;
+  --on-strong: #121115;
+  --focus: #9cc4f0;
+  --scrim: rgba(0, 0, 0, 0.62);
+  --glass: rgba(26, 25, 29, 0.76);
+  --halo: rgba(203, 155, 228, 0.12);
+  --halo-2: rgba(138, 185, 234, 0.1);
+  --canvas: #0c0b0e;
+  --viz-1: #8ab9ea; --viz-2: #3cc7bf; --viz-3: #cb9be4; --viz-4: #f59d83;
+  --viz-5: #85d6a5; --viz-6: #f1829f; --viz-7: #f6cd58; --viz-8: #6c8fd6;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-md: 0 6px 24px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.3);
   --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.4);
+  /* In dark, depth comes from lighter surfaces and a thin warm light rim. */
+  --e-1: 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 250, 245, 0.05), inset 0 1px 0 rgba(255, 250, 245, 0.04);
+  --e-2: 0 12px 32px -10px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 250, 245, 0.06), inset 0 1px 0 rgba(255, 250, 245, 0.05);
+  --e-3: 0 24px 64px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 250, 245, 0.06);
   color-scheme: dark;
 }
 
-/* Simplified Chinese (<html lang="zh">): the system's CJK fonts before the Latin ones, so Windows does not fall back to
-   a random font. System fonts only (the CSP allows no font from elsewhere). docs/LANGUES.md. */
-:root:lang(zh) {
-  --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
-  --display: "Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", "Source Han Serif SC", Georgia, serif;
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0ms; --dur-base: 0ms; --dur-slow: 0ms; }
 }
+
+/* Simplified Chinese (<html lang="zh">): the system's CJK fonts after Inter's Latin, so Windows does not fall back to
+   a random font. docs/LANGUES.md. */
+:root:lang(zh) {
+  --font: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --display: "Bricolage Grotesque", "Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", "Source Han Serif SC", sans-serif;
+}
+

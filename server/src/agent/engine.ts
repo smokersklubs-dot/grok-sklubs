@@ -1,4 +1,5 @@
 import { needsWorkReport, noteMissingReport } from "./turn-request.js";
+import { noteEngineSignIn } from "../modellabels.js";
 import { spawn } from "node:child_process";
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { desktopAttachmentNotes } from "../attachmentpreviews.js";
@@ -1047,12 +1048,14 @@ export async function engineStatus(bot: BotRecord, only?: Engine): Promise<Engin
     const p = await docker(["exec", name, "sh", "-c", `${SUBSCRIPTION_ENV}; command -v claude >/dev/null || exit 9; claude auth status --json`], { timeoutMs: 30_000 });
     const auth = p.code === 9 ? {} : JSON.parse(p.stdout.toString("utf8"));
     const signedIn = p.code === 0 && !!auth.loggedIn && ["claude.ai", "oauth_token"].includes(auth.authMethod);
+    noteEngineSignIn(bot.userId, "claude-code", signedIn); // modellabels.ts
     items.push({ engine: "claude-code", installed: p.code !== 9, signedIn, account: signedIn ? auth.email ?? auth.account?.email ?? null : null, detail: p.code === 9 ? "not installed" : null });
   }
   if (only !== "claude-code") {
     const p = await docker(["exec", name, "sh", "-c", `${SUBSCRIPTION_ENV}; command -v codex >/dev/null || exit 9; codex login status 2>&1`], { timeoutMs: 30_000 });
     const shared = personalActive(bot.userId);
     const signedIn = shared ? await verifyPersonal(bot.userId) : p.code === 0 && /logged in (?:using|with) chatgpt/i.test(p.stdout.toString("utf8"));
+    noteEngineSignIn(bot.userId, "codex", signedIn);
     items.push({ engine: "codex", installed: p.code !== 9, signedIn, account: signedIn ? "ChatGPT" : null, detail: shared ? "personal_plan" : p.code === 9 ? "not installed" : null });
   }
   return items;

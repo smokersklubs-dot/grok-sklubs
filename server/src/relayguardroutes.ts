@@ -7,7 +7,7 @@ import { audit, type UserRecord } from "./store.js";
 import { fileAccess } from "./fileaccess.js";
 
 /**
- * « Règles de sécurité » of one linked computer (Settings → Computers), registered after the session check:
+ * « Règles de sécurité » of one linked computer (Settings → My linked devices), registered after the session check:
  *   GET /relay/devices/:id/guard   the owner's rules (keep-out apps and folders, terminals allowed or not) and the
  *                                  built-in lists (apps always refused, protected shortcuts), read-only
  *   PUT /relay/devices/:id/guard   { keepApps?, keepFolders?, projectFolders?, writeApps?, allowTerminal?, commandTimeout?, filesOn? } — saved, then sent to the computer

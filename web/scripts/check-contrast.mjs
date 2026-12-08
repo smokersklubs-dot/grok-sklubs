@@ -83,6 +83,26 @@ export const PAIRS = [
   ["--danger", "--surface-2", "ui", "command center: « en erreur » dot on a raised row"],
   ["--info", "--surface-2", "ui", "command center: « en pause » dot on a raised row"],
   ["--on-strong", "--danger", "text", "command center: the incidents count on its button"],
+  // Palette H « Noir Électrique » (docs/DESIGN.md): the blue action, the mint signature, the sun yellow.
+  ["--accent-fg", "--accent-hover", "text", "accent button hovered"],
+  ["--brand", "--bg", "ui", "active marker on the page"],
+  ["--brand", "--accent-soft", "text", "link on the soft accent fill"],
+  ["--text", "--accent-soft", "text", "text on the soft accent fill (selected row, user message)"],
+  ["--text-3", "--surface-3", "text", "hints on tiles and tabs"],
+  ["--signature", "--surface", "ui", "« new » dot, pinned rule, active arrow"],
+  ["--focus", "--surface-2", "ui", "focus ring on a raised row"],
+  ["--text-2", "--accent-soft", "text", "meta text on the soft accent fill"],
+  ["--sun-fg", "--sun", "text", "yellow highlight, « Nouveau » and pépite badges"],
+  ["--text", "--sun-soft", "text", "text on the soft yellow (pépite card)"],
+  ["--warn", "--sun-soft", "text", "« Pépite trouvée » kicker on the pépite card"],
+  ["--signature", "--bg", "ui", "mint dot on the page"],
+  ["--signature-fg", "--signature", "text", "unread badge (mint)"],
+  // « La DA des compagnons »: the violet highlight (featured items) on its soft fill and on cards.
+  ["--highlight", "--highlight-soft", "text", "violet highlight chip on its soft fill"],
+  ["--highlight", "--surface", "text", "violet highlight text in cards"],
+  ["--text", "--highlight-soft", "text", "text on the soft violet fill"],
+  ["--ink-accent", "--ink", "ui", "active navigation: the bleu ciel icon on the bleu nuit pill (signature.css)"],
+  ["--ink-fg", "--ink", "text", "active navigation: the label on the ink pill"],
 ];
 
 /** `--name: value;` declarations of a block body. */

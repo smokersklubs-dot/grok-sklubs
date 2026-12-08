@@ -8,7 +8,7 @@ import { useLocale, useT } from "../i18n";
 import { Icon } from "./Icon";
 
 export const FILM = {
-  poster: "/promo/poster.jpg",
+  poster: "/promo/h/telecharger-1600.webp",
   webm: "/promo/sklubot-promo.webm",
   mp4: "/promo/sklubot-promo.mp4",
   mp4En: "/promo/sklubot-promo-en.mp4",
@@ -31,7 +31,7 @@ export function LandingFilm() {
         </video>
       ) : (
         <button type="button" className="ln-film-poster" onClick={() => setPlaying(true)} aria-label={`${t("ln.film.play", { n: FILM.seconds })} — ${label}`}>
-          <img className="ln-film-media" src={FILM.poster} alt="" width={1280} height={720} fetchPriority="high" decoding="async" />
+          <img className="ln-film-media" src={FILM.poster} srcSet="/promo/h/telecharger-960.webp 960w, /promo/h/telecharger-1600.webp 1600w" sizes="(min-width: 1200px) 1100px, 100vw" alt="" width={1600} height={905} loading="lazy" decoding="async" />
           <span className="ln-film-play" aria-hidden="true"><span className="ln-film-disc"><Icon name="play" size={26} /></span><span>{t("ln.film.play", { n: FILM.seconds })}</span></span>
         </button>
       )}

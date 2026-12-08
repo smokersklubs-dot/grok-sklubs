@@ -2,12 +2,20 @@
 // install can be wrong fails with a readable line. The real thing is tried against a running server by hand (docs/RECETTE.md).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseArgs, runChecks } from "./release-check.mjs";
+import { checkDownloadFiles, parseArgs, runChecks } from "./release-check.mjs";
 
 const SHA = "40b4f2a239e7f65e24d207a7832d46fb75bdd7ce";
 const HTML = `<!doctype html><html><head><script type="module" src="/assets/index-A.js"></script><link rel="stylesheet" href="/assets/index-B.css"></head><body><div id="root"></div></body></html>`;
 const CSP = "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
 const SECURE = { "content-security-policy": CSP, "x-content-type-options": "nosniff", "referrer-policy": "same-origin", "x-frame-options": "DENY" };
+
+const DOWNLOADS = {
+  android: { name: "sklubot-android-1.2.0.apk", url: "http://localhost:1/rel/sklubot-android-1.2.0.apk", size: 9, version: "1.2.0" },
+  desktop: [
+    { name: "Sklubot-1.2.0-win.exe", url: "/download/Sklubot-1.2.0-win.exe", os: "windows", kind: "exe", size: 9, version: "1.2.0" },
+    { name: "Sklubot-1.2.0-mac.dmg", url: "http://localhost:1/rel/Sklubot-1.2.0-mac.dmg", os: "mac", kind: "dmg", size: 9, version: "1.2.0", sha256Url: "http://localhost:1/rel/SHA256SUMS.txt" },
+  ],
+};
 
 function site(over = {}) {
   const routes = {
@@ -15,7 +23,8 @@ function site(over = {}) {
     "/": [200, HTML, { "content-type": "text/html; charset=UTF-8", ...SECURE }],
     "/assets/index-A.js": [200, "console.log(1)"], "/assets/index-B.css": [200, "body{}"],
     "/manifest.webmanifest": [200, "{}"], "/icon.svg": [200, "<svg/>"],
-    "/api/downloads": [200, { android: null, desktop: [] }], "/telecharger": [200, HTML], "/confidentialite": [200, "<html>"],
+    "/api/downloads": [200, DOWNLOADS],
+    "/download/Sklubot-1.2.0-win.exe": [206, "M"], "/rel/Sklubot-1.2.0-mac.dmg": [206, "x"], "/rel/sklubot-android-1.2.0.apk": [200, "P"], "/rel/SHA256SUMS.txt": [200, "abc  Sklubot-1.2.0-mac.dmg"], "/telecharger": [200, HTML], "/confidentialite": [200, "<html>"],
     "/api/me": [200, { user: null }], "/api/bots": [401, { error: "unauthorized" }], "/api/health/deep": [401, { error: "unauthorized" }],
     ...over,
   };
@@ -40,7 +49,7 @@ test("arguments: the address, --ref (origin/main by default); anything else is r
 test("the expected build on a healthy site: every item passes", async () => {
   const rs = await runChecks("http://localhost:1", { expected: SHA, ref: "origin/main", fetchImpl: site() });
   assert.deepEqual(rs.filter((r) => r.state !== "PASS"), []);
-  assert.deepEqual(Object.keys(states(rs)), ["health", "version", "web app", "static files", "public routes", "visitor /api/me", "private routes", "security headers"]);
+  assert.deepEqual(Object.keys(states(rs)), ["health", "version", "web app", "static files", "public routes", "download files", "visitor /api/me", "private routes", "security headers"]);
 });
 
 test("another commit, an unknown commit, a server that does not say: the version fails", async () => {
@@ -76,4 +85,23 @@ test("over HTTPS, a missing HSTS header warns (the proxy's job) and never fails"
 test("a site that does not answer fails, it does not crash the check", async () => {
   const rs = await runChecks("http://x", { expected: SHA, fetchImpl: async () => { throw new Error("ECONNREFUSED"); } });
   assert.ok(rs.length >= 5 && rs.every((r) => r.state === "FAIL"), JSON.stringify(rs));
+});
+
+test("download files: each link answers and is named for its system; a wrong or dead file fails, none at all warns", async () => {
+  const ok = await checkDownloadFiles("http://localhost:1", DOWNLOADS, site());
+  assert.equal(ok.state, "PASS", ok.detail);
+  assert.match(ok.detail, /3 files answer/);
+  const swap = { ...DOWNLOADS, desktop: [{ ...DOWNLOADS.desktop[0], os: "mac" }] };
+  assert.match((await checkDownloadFiles("http://localhost:1", swap, site())).detail, /not a mac file name/);
+  const kind = { ...DOWNLOADS, desktop: [{ ...DOWNLOADS.desktop[0], kind: "zip" }] };
+  assert.match((await checkDownloadFiles("http://localhost:1", kind, site())).detail, /kind zip does not match/);
+  const other = { android: null, desktop: [{ ...DOWNLOADS.desktop[0], url: "/download/Sklubot-1.1.0-win.exe" }] };
+  assert.match((await checkDownloadFiles("http://localhost:1", other, site())).detail, /names another file/);
+  const dead = await checkDownloadFiles("http://localhost:1", DOWNLOADS, site({ "/rel/Sklubot-1.2.0-mac.dmg": [404, "gone"] }));
+  assert.equal(dead.state, "FAIL");
+  assert.match(dead.detail, /Sklubot-1\.2\.0-mac\.dmg → HTTP 404/);
+  assert.match((await checkDownloadFiles("http://localhost:1", DOWNLOADS, site({ "/rel/SHA256SUMS.txt": [404, "no"] }))).detail, /SHA256SUMS\.txt → HTTP 404/);
+  assert.equal((await checkDownloadFiles("http://localhost:1", { android: null, desktop: [] }, site())).state, "WARN");
+  const rs = await runChecks("http://localhost:1", { expected: SHA, fetchImpl: site({ "/download/Sklubot-1.2.0-win.exe": [404, "no"] }) });
+  assert.equal(states(rs)["download files"], "FAIL");
 });

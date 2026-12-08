@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, errText } from "../api";
 import { useT, type Key } from "../i18n";
 import { setSoundsEnabled, soundsEnabled } from "../lib/sounds";
 import { useStore } from "../store";
 import { Icon } from "./Icon";
-import { ErrorNote, Toggle } from "./ui";
+import { ErrorNote, Toggle, useEscape } from "./ui";
 import "./Comfort7.css";
 
 /** Server notifyrules.ts BellItem. */
@@ -31,16 +31,26 @@ export function NotifyBell() {
     setOpen(next);
     if (next) { await refresh(); if (unread) { await api("POST", "/bell/read").catch(() => undefined); setUnread(0); } }
   };
+  // Prod audit P5: the panel closes on Escape, on a click outside it and when the page changes (it never stays over a dialog).
+  const wrap = useRef<HTMLSpanElement>(null);
+  useEscape(() => setOpen(false), open);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => { if (wrap.current && e.target instanceof Node && !wrap.current.contains(e.target)) setOpen(false); };
+    document.addEventListener("mousedown", onDown);
+    const off = useStore.subscribe((s, p) => { if (s.view !== p.view || s.selectedId !== p.selectedId || s.modal !== p.modal || s.appSettings !== p.appSettings || s.botSettings !== p.botSettings) setOpen(false); });
+    return () => { document.removeEventListener("mousedown", onDown); off(); };
+  }, [open]);
   const go = (i: BellItem) => { if (i.botId && useStore.getState().bots[i.botId]) { useStore.getState().selectBot(i.botId); setOpen(false); } };
   return (
-    <span className="menu-wrap">
+    <span className="menu-wrap" ref={wrap}>
       <button type="button" className={`icon-btn notify-bell${open ? " is-active" : ""}`} aria-haspopup="dialog" aria-expanded={open} onClick={() => void toggle()}
         aria-label={unread ? t("c7.bell.unread", { n: unread }) : t("c7.bell.title")} title={t("c7.bell.title")}>
-        <Icon name="volume" size={18} />
+        <Icon name="bell" size={18} />
         {unread > 0 && <span className="notify-bell-dot" aria-hidden="true">{unread > 9 ? "9+" : unread}</span>}
       </button>
       {open && (
-        <div className="bell-pop" role="dialog" aria-label={t("c7.bell.title")} onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}>
+        <div className="bell-pop" role="dialog" aria-label={t("c7.bell.title")}>
           <div className="bell-head">
             <strong>{t("c7.bell.title")}</strong>
             <button type="button" className="link small" disabled={!items?.length} onClick={async () => { await api("DELETE", "/bell").catch(() => undefined); setItems([]); }}>{t("c7.bell.clear")}</button>

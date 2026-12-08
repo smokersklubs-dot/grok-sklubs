@@ -18,7 +18,11 @@ export function useReveal(): void {
     if (!("IntersectionObserver" in window) || reducedMotion()) { for (const e of els) e.classList.add("is-in"); return; }
     const io = new IntersectionObserver((entries) => { for (const e of entries) if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); } }, { rootMargin: "0px 0px -8% 0px" });
     for (const e of els) io.observe(e);
-    return () => io.disconnect();
+    // Whatever the observer saw, every card is in its place after a few seconds (and before printing).
+    const settle = () => { for (const e of els) e.classList.add("is-in"); io.disconnect(); };
+    const timer = window.setTimeout(settle, 2500);
+    window.addEventListener("beforeprint", settle);
+    return () => { io.disconnect(); window.clearTimeout(timer); window.removeEventListener("beforeprint", settle); };
   });
 }
 
@@ -57,8 +61,8 @@ export function BrandMark({ size }: { size: number }) {
     <svg width={size} height={size} viewBox="0 0 512 512" aria-hidden="true" className="ln-mark">
       <defs>
         <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#f0693f" />
-          <stop offset="1" stopColor="#cf4520" />
+          <stop offset="0" stopColor="#1d5bff" />
+          <stop offset="1" stopColor="#3ee6a0" />
         </linearGradient>
       </defs>
       <rect x="24" y="24" width="464" height="464" rx="132" fill={`url(#${gid})`} />

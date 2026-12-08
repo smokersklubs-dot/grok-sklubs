@@ -1,9 +1,10 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
+import { operatorHints } from "../lib/operator";
 import { MemberChatsSetting } from "./MemberChats";
 import { RealtimeVoice } from "./RealtimeVoice"; // L167
 import { VoicePlus } from "./VoicePlus"; // L154 wake word, reminder calls
 import { api, enc, errText } from "../api";
-import { useT } from "../i18n";
+import { useT, type Key } from "../i18n";
 import { useStore } from "../store";
 import type { Bot, BotEmail, InboundMail, MailRelay, VoiceSettings, VoiceStatus, Workspace, WorkspaceAdmin, WorkspaceMember, WorkspaceRole } from "../types";
 import { money, relTime } from "../lib/format";
@@ -324,6 +325,9 @@ export function SharedBadge({ bot }: { bot: Bot }) {
  * Voice (server-mediated calls): providers and barge-in (wave 6)
  * ===================================================================================== */
 
+/** Prod audit: the server's reason (server/src/voice/providers.ts voiceStatus) in the reader's language. */
+const VOICE_REASON: Record<string, Key> = { "browser mode chosen": "voice.reason.browser", "no speech service configured": "voice.reason.none", "no speech-to-text service": "voice.reason.noStt", "no text-to-speech service": "voice.reason.noTts" };
+
 export function VoiceSection() {
   const t = useT();
   const [s, setS] = useState<VoiceSettings | null>(null);
@@ -377,7 +381,7 @@ export function VoiceSection() {
       {status && (
         <div className={`voice-status is-${status.mode}`} role="status">
           <Icon name={status.mode === "server" ? "wave" : "mic"} size={16} />
-          <span>{status.mode === "server" ? t("voice.statusServer", { stt: status.stt ?? "", tts: status.tts ?? "" }) : t("voice.statusBrowser", { reason: status.reason })}</span>
+          <span>{status.mode === "server" ? t("voice.statusServer", { stt: status.stt ?? "", tts: status.tts ?? "" }) : t("voice.statusBrowser", { reason: VOICE_REASON[status.reason] ? t(VOICE_REASON[status.reason]) : status.reason })}</span>
         </div>
       )}
       {status && <p className="muted small" role="status">{t(status.dictation ? "voice.dictationOn" : "voice.dictationOff")}</p>}
@@ -510,7 +514,7 @@ export function MailSection() {
         <>
           <div className={`voice-status is-${info.receiving ? "server" : "browser"}`} role="status">
             <Icon name="mail" size={16} />
-            <span>{info.receiving ? t("mail.receiving", { domain: info.domain ?? "" }) : info.domain ? t("mail.notListening", { domain: info.domain }) : t("mail.noDomain")}</span>
+            <span>{info.receiving ? t("mail.receiving", { domain: info.domain ?? "" }) : info.domain ? t("mail.notListening", { domain: info.domain }) : t(operatorHints() ? "mail.noDomain" : "mail.noDomainCustomer")}</span>
           </div>
           <h3 className="pane-heading">{t("mail.relay")}</h3>
           <p className="muted small">{t("mail.relayIntro")}</p>
@@ -588,7 +592,7 @@ export function BotEmailTab({ bot }: { bot: Bot }) {
   return (
     <div className="settings-pane">
       <p className="muted">{t("mail.botIntro", { name: bot.name })}</p>
-      {!e.domain ? <p className="muted small"><Icon name="info" size={13} /> {t("mail.noDomain")}</p> : (
+      {!e.domain ? <p className="muted small"><Icon name="info" size={13} /> {t(operatorHints() ? "mail.noDomain" : "mail.noDomainCustomer")}</p> : (
         <>
           <div className="field">
             <label className="field-label">{t("mail.address")}</label>

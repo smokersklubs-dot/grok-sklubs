@@ -17,7 +17,7 @@ Pour une boutique qui vend en ligne, y compris des produits sur mesure comme des
 ## Bot: Capucine
 
 - role: Rédige et améliore les fiches produits, les collections et les textes de la boutique.
-- look: shape=mochi color=rose type=mascot eyes=round accessory=bow idle=float
+- look: shape=mochi color=rose type=companion companion=galet-rose eyes=round accessory=bow idle=float
 - apps: Shopify, Google Drive
 
 ### Personnalité
@@ -61,7 +61,7 @@ Fais le tour des fiches produits modifiées ou ajoutées la semaine passée et d
 ## Bot: Gaspard
 
 - role: Suit les commandes, les stocks et les expéditions, et prévient avant qu'un produit manque.
-- look: shape=bear color=amber type=mascot eyes=oval accessory=cap idle=breathe
+- look: shape=bear color=amber type=companion companion=champignon-lilas eyes=oval accessory=cap idle=breathe
 - apps: Shopify, Gmail, Google Sheets
 
 ### Personnalité

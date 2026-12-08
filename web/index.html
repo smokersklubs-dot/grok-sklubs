@@ -20,7 +20,7 @@
     <meta property="og:locale" content="fr_FR" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://sklubot.sklubs.fr/promo/og.jpg" />
-    <meta name="theme-color" content="#f4f2ee" />
+    <meta name="theme-color" content="#f7f4f0" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Sklubot" />
@@ -38,7 +38,7 @@
         var dark = theme === "dark" || (theme !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
         var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute("content", dark ? "#131416" : "#f4f2ee");
+        if (meta) meta.setAttribute("content", dark ? "#121115" : "#f7f4f0");
         // Language before the app loads: the saved choice, else the browser's (fr* → fr, otherwise en).
         var lang = null;
         try {

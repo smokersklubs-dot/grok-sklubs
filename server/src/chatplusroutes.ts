@@ -7,6 +7,8 @@
  *   POST   /polls/:pollId/close
  *   POST   /bots/:id/cards/:seq/pin        pins a view card to the dashboard
  *   GET    /dashboard/pins | DELETE /dashboard/pins/:id | POST /dashboard/pins/:id/move { dir: -1 | 1 }
+ *   GET    /dashboard/cards | DELETE /dashboard/cards/:id   cards the bots keep (botcards.ts, docs/TABLEAU-DE-BORD.md)
+ *   GET    /catalogue | POST /catalogue/bots/:id/install    ready-made bots (botcatalogue.ts, docs/CATALOGUE.md)
  *   GET    /link-preview?url=…             title, description, site of a public page (60 per minute per account)
  *   GET    /bots/:id/app-events            notices of the apps this bot may use
  *   GET    /usage-metrics                  the account's numbers
@@ -17,6 +19,8 @@ import { submitUserMessage } from "./agent/loop.js";
 import { dispatchToRoom } from "./agent/team.js";
 import { appEventsFor } from "./appevents.js";
 import { dashboard } from "./dashboardpins.js";
+import { botCards } from "./botcards.js";
+import { registerCatalogueRoutes } from "./botcatalogue.js";
 import { linkPreview } from "./linkpreview.js";
 import { favicon, faviconHost } from "./favicon.js";
 import { metricsAllowed, prometheusText, usageMetrics } from "./metrics.js";
@@ -36,6 +40,7 @@ export function registerMetricsRoute(api: Hono<any>) {
 
 export function registerChatPlusRoutes(api: Hono<any>, ownBot: (c: Context) => BotRecord) {
   const user = (c: Context) => c.get("user") as UserRecord;
+  registerCatalogueRoutes(api); // « Catalogue de bots et compétences » (botcatalogue.ts)
 
   api.post("/bots/:id/polls", async (c) => {
     const chat = ownBot(c);
@@ -70,6 +75,9 @@ export function registerChatPlusRoutes(api: Hono<any>, ownBot: (c: Context) => B
     if (!dashboard.list(uid).some((p) => p.id === id)) return fail(404, "No such pin.");
     return c.json({ pins: dashboard.move(uid, id, (await body(c)).dir === -1 ? -1 : 1) });
   });
+
+  api.get("/dashboard/cards", (c) => c.json({ cards: botCards.list(user(c).id) }));
+  api.delete("/dashboard/cards/:id", (c) => (botCards.removeById(user(c).id, c.req.param("id")) ? c.json({ cards: botCards.list(user(c).id) }) : fail(404, "That dashboard card does not exist.")));
 
   api.get("/link-preview", async (c) => {
     const u = user(c);

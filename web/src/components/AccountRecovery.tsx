@@ -11,7 +11,6 @@ import { api, ApiError, errText } from "../api";
 import { intlLocale, useT } from "../i18n";
 import { useStore } from "../store";
 import type { User } from "../types";
-import { Avatar } from "./Avatar";
 import { Icon } from "./Icon";
 import { CopyButton, ErrorNote } from "./ui";
 import "./AccountRecovery.css";
@@ -37,7 +36,7 @@ function Card({ children }: { children: ReactNode }) {
     <main className="signin">
       <div className="signin-card">
         <div className="signin-brand">
-          <Avatar shape="squircle" color="ember" name="S" size={56} />
+          <img className="signin-logo" src="/icon.svg" width={56} height={56} alt="" />
           <h1>Sklubot</h1>
           <p>{t("signin.tagline")}</p>
         </div>
@@ -301,7 +300,7 @@ export function ServerMailSettings() {
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fill = (v: SmtpView) => { setView(v); setForm({ host: v.host, port: String(v.port), tlsMode: v.tlsMode, username: v.username, password: "", from: v.from }); };
-  useEffect(() => { api<SmtpView>("GET", "/settings/smtp").then(fill, () => setView(null)); }, []);
+  useEffect(() => { if (useStore.getState().serverOwner === false) return; api<SmtpView>("GET", "/settings/smtp").then(fill, () => setView(null)); }, []); // prod audit P14: owner-only
   if (!view) return null;
   const fromEnv = view.source === "env";
   const set = (k: keyof typeof form, v: string) => { setForm((f) => ({ ...f, [k]: v })); setNote(null); };

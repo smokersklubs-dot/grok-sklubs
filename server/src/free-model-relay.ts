@@ -61,6 +61,15 @@ export function automaticFreeBackups(ref: string, userId: string): string[] | nu
   return [...nvidiaBackups, ...otherBackups];
 }
 
+/**
+ * « Modèle de secours automatique » without any backup chosen (none on the bot, none for the account, none on the server):
+ * the free models this server offers to this account, when the free relay is on (Settings → Models). Empty when there is
+ * none: the turn then ends with the failure card, as before.
+ */
+export function defaultFreeBackups(userId: string): string[] {
+  return [KILO_FREE_REF, `${FREE_ID}:${FREE_ROUTER}`].filter((ref) => modelAvailable(ref, userId));
+}
+
 type FreeCooldown = { until: number; cause: "quota" | "unavailable" };
 const cooldowns = new Map<string, FreeCooldown>();
 function quotaKey(userId: string, family: FreeFamily, ref: string): string {

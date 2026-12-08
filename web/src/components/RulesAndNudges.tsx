@@ -1,9 +1,10 @@
 import { TaskCostLine } from "./StepDetail";
+import { CardKeyHint, useCardKeys } from "./CardKeys"; // « À valider »: Entrée / Échap on a waiting card
 import { useEffect, useId, useMemo, useState } from "react";
 import { api, enc, errText } from "../api";
 import { useT, type Key } from "../i18n";
 import { useStore } from "../store";
-import { relTime } from "../lib/format";
+import { money, relTime } from "../lib/format";
 import type { Bot, Card, Grant, MemorySettings, ModelOption, NudgeSettings, Rule, RulesState, SensitiveCategory } from "../types";
 import { Icon } from "./Icon";
 import { ConfirmButton, ErrorNote, Loading, Toggle } from "./ui";
@@ -118,7 +119,7 @@ export function TaskCardView({ card, botId }: { card: TaskCard; botId: string })
       <TaskCostLine botId={botId} taskId={card.taskId} state={card.state} />{/* L142 */}
       {running && now && <p className="task-now"><span className="dot-inline dot-step-running" /> {now}</p>}
       {card.approval && (
-        <div className="task-approval">
+        <div className="task-approval" {...useCardKeys(card, { accept: () => void decide("allow"), refuse: () => void decide("deny") }, { disabled: busy !== null, label: card.approval.title })}>
           <p className="card-title small">{card.approval.title}</p>
           {card.approval.detail && <pre className="card-detail">{card.approval.detail}</pre>}
           {card.approval.irreversible && <p className="approval-irreversible"><Icon name="alert" size={14} /><span><strong>{t("approval.irreversible")}</strong> {card.approval.irreversible}</span></p>}
@@ -126,6 +127,7 @@ export function TaskCardView({ card, botId }: { card: TaskCard; botId: string })
             <button type="button" className="btn btn-ghost" disabled={busy !== null} onClick={() => void decide("deny")}>{t("approval.deny")}</button>
             <button type="button" className="btn btn-accent" disabled={busy !== null} onClick={() => void decide("allow")}>{t("approval.allow")}</button>
           </div>
+          <CardKeyHint card={card} disabled={busy !== null} />
         </div>
       )}
       {card.question && <p className="card-reason task-question"><Icon name="hand" size={13} /> {card.question}</p>}
@@ -304,7 +306,7 @@ export function RulesSection() {
           <div className="field-inline">
             <select className="input" value={state.reviewerModel} onChange={(e) => void run("model", async () => setState(await api<RulesState>("PUT", "/rules/reviewer", { model: e.target.value })))} aria-label={t("rules.reviewerModel")}>
               <option value="">{state.auxModel ? t("rules.reviewerAux", { model: state.auxModel }) : t("rules.reviewerBot")}</option>
-              {models.filter((m) => m.kind === "api").map((m) => <option key={m.ref} value={m.ref}>{m.ref}</option>)}
+              {models.filter((m) => m.kind === "api" && m.provider !== "demo" && m.ref !== "demo:demo").map((m) => <option key={m.ref} value={m.ref}>{`${m.provider} · ${m.model}`}</option>)/* prod audit 23: names, not raw ids; the demo stand-in is no reviewer */}
             </select>
           </div>
           <div className="floor-box">
@@ -371,7 +373,7 @@ export function BotRulesAndNudges({ bot }: { bot: Bot }) {
           </div>
         )}
         <p className="muted small">
-          {t("nudges.quiet")}{stats ? ` · ${t("nudges.today", { raised: stats.raised, spent: stats.spentUsd.toFixed(3) })}` : ""}{" "}
+          {t("nudges.quiet")}{stats ? ` · ${t("nudges.today", { raised: stats.raised, spent: money(stats.spentUsd) })}` : ""}{" "}
           <button type="button" className="link" disabled={busy !== null} onClick={() => void tryNow()}>{t(busy === "try" ? "common.working" : "nudges.tryNow")}</button>
         </p>
         {note && <p className="muted small" role="status">{note}</p>}

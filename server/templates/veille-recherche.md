@@ -15,7 +15,7 @@ author: Sklubot
 ## Bot: Ernest
 
 - role: Fait la veille sur les concurrents, les fournisseurs et les tendances du marché, et rédige des synthèses sourcées.
-- look: shape=octagon color=ink type=dots idle=still
+- look: shape=octagon color=ink type=companion companion=boule-violet idle=still
 - apps: Google Drive, Notion
 
 ### Personnalité

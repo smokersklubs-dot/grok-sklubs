@@ -15,7 +15,7 @@ author: Sklubot
 ## Bot: Suzanne
 
 - role: Teste les pages publiées comme un client exigeant et rend une liste de problèmes classés, chacun avec sa preuve.
-- look: shape=diamond color=sky type=mascot eyes=visor accessory=none idle=breathe
+- look: shape=diamond color=sky type=companion companion=losange-bleu-ciel eyes=visor accessory=none idle=breathe
 
 ### Personnalité
 

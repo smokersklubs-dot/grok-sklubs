@@ -3,7 +3,7 @@ import { ConversationsModal } from "./Conversations"; import { PinnedStrip } fro
 import { useEffect, useState } from "react"; import { trackUnread } from "../lib/chatreading";
 import { useT } from "../i18n";
 import { IDLE_LIVE, useStore } from "../store";
-import { accentStyle } from "../lib/colors";
+import { accentStyle, companionAccent } from "../lib/colors";
 import { botTitle } from "../lib/format";
 import { BotAvatar } from "./Avatar";
 import { CallBar } from "./CallBar";
@@ -13,7 +13,7 @@ import { ModelHealthBanner } from "./ModelHealth";
 import { WorkContext } from "./WorkContext";
 import { Icon } from "./Icon";
 import { Transcript } from "./Transcript"; import { SideChatMenuItem } from "./SideChat"; import { EngineWarmupLine } from "./EngineWarmup"; import { SelfCheckHost, SelfCheckMenuItem } from "./BotSelfCheck"; import { PassageBar } from "./PassageComment"; import { ExportMenuItems } from "./ChatExport";
-import { TaskLanes } from "./TaskLanes";
+import { TaskLanes } from "./TaskLanes"; import { InboxHeadButton } from "./InboxView";
 import { FindBar } from "./FindBar";
 import { FilePreviewPanel } from "./SpendSkillsFiles";
 import { PausedBadge, resumeWidest, setPaused } from "./Pause";
@@ -53,13 +53,14 @@ export function ChatView() {
     );
   }
 
+  const tint = companionAccent(bot); // « Compagnons »: the chat's accent from the companion's colour (lib/colors.ts)
   const close = () => {
     setMenu(false);
     setConfirmNew(false);
   };
 
   return (
-    <section className="main chat" data-chat-bot={bot.id} style={accentStyle(bot.color, bot.character?.customColor)} aria-label={t("chat.with", { name: bot.name })}>
+    <section className={`main chat ${tint?.className ?? ""}`} data-chat-bot={bot.id} style={{ ...accentStyle(bot.color, bot.character?.customColor), ...tint?.style }} aria-label={t("chat.with", { name: bot.name })}>
       <header className="chat-head">
         <IconButton icon="menu" label={t("common.openMenu")} className="only-mobile" onClick={() => setMobileNav(true)} />
         <div className="menu-wrap chat-head-center">
@@ -137,6 +138,7 @@ export function ChatView() {
           </Menu>
         </div>
         <span className="chat-head-right">
+          <InboxHeadButton />{/* « À valider » on a phone, while something waits */}
           <SharedBadge bot={bot} />
           {bot.kind === "agent" && !bot.access && <TaskLanes bot={bot} live={live} />}
           <ReadAloudChip bot={bot} />

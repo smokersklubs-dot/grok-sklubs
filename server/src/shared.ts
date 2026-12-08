@@ -1,4 +1,4 @@
-export * from "./failuretypes.js"; export type * from "./recruittypes.js"; export type * from "./roomroutingtypes.js"; // « Coordinateur d'échecs », « Bot recruteur », « Qui répond »
+export * from "./failuretypes.js"; export type * from "./downloadtypes.js"; export type * from "./recruittypes.js"; export type * from "./roomroutingtypes.js"; // « Coordinateur d'échecs », « Bot recruteur », « Qui répond »
 /**
  * Wire contract between the Sklubot server and web app.
  * Type-only: the web app imports this file with `import type`.
@@ -20,10 +20,16 @@ export type RoomRule = "lead" | "everyone" | "mentions" | "auto" | "roundtable";
 export const EYE_STYLES = ["googly", "round", "oval", "wide", "dot", "sleepy", "visor"] as const;
 export const ACCESSORIES = ["none", "antenna", "sprout", "bow", "headset", "cap", "halo"] as const;
 export const IDLE_MOTIONS = ["breathe", "float", "sway", "bounce", "still"] as const;
-/** mascot: a body with eyes. dots: a minimal face of a few morphing dots. muse: an abstract shape of light with a coloured halo. */
-export const CHARACTER_TYPES = ["mascot", "dots", "muse"] as const;
+/**
+ * companion: a plush companion of the official collection (companions.ts, the default since 7 December 2026).
+ * mascot: a body with eyes. dots: a minimal face of a few morphing dots. muse: an abstract shape of light with a coloured halo.
+ */
+export const CHARACTER_TYPES = ["companion", "mascot", "dots", "muse"] as const;
+export * from "./companions.js";
 export interface Character {
   type: (typeof CHARACTER_TYPES)[number];
+  /** The companion picked ("boule-violet", companions.ts); null: the one the bot's old shape and colour map to. */
+  companion: string | null;
   /** Any colour as #RRGGBB; when set it replaces the bot's named colour for the character. */
   customColor: string | null;
   eyes: (typeof EYE_STYLES)[number];
@@ -49,7 +55,7 @@ export type GemKind = (typeof GEM_KINDS)[number];
 export interface Gem { kind: GemKind; score: number; why: string; value: string }
 /** At most this many euphorias per bot in 24 hours: gems are rare. */
 export const GEMS_PER_DAY = 2;
-export const DEFAULT_CHARACTER: Character = { type: "mascot", customColor: null, eyes: "googly", mouth: true, cheeks: false, accessory: "none", idle: "breathe", intensity: 0.6, followCursor: true, blink: true, euphoria: true, shout: true, gemThreshold: 85 };
+export const DEFAULT_CHARACTER: Character = { type: "companion", companion: null, customColor: null, eyes: "googly", mouth: true, cheeks: false, accessory: "none", idle: "breathe", intensity: 0.6, followCursor: true, blink: true, euphoria: true, shout: true, gemThreshold: 85 };
 
 export type Effort = "low" | "medium" | "high" | "xhigh";
 export type BotMode = "personal" | "teammate";
@@ -504,7 +510,7 @@ export interface Profile { name: string; timezone: string; company: string; pref
  * the next model. `maxContinuations`: automatic continuations of a reply cut off by the output limit.
  * `envFallbacks`: backups set by the server's admin (FALLBACK_MODELS), used when the account sets none. `mutualAid`: « Entraide entre bots » (agent/failures.ts, on by default).
  */
-export interface ReliabilitySettings { fallbackModels: string[]; maxRetries: number; maxContinuations: number; envFallbacks: string[]; mutualAid: boolean; freeRelay: boolean }
+export interface ReliabilitySettings { fallbackModels: string[]; maxRetries: number; maxContinuations: number; envFallbacks: string[]; mutualAid: boolean; freeRelay: boolean; /** The free models used as backups when nothing is chosen anywhere (free relay on). */ freeDefaults?: string[] }
 export const RELIABILITY_LIMITS = { maxRetries: 6, maxContinuations: 5, fallbackModels: 5 } as const;
 
 /** Which official API x_search uses: the X API v2 recent search (X_BEARER_TOKEN), xAI's x_search tool (XAI_API_KEY), or none. */
@@ -849,13 +855,6 @@ export interface RelayDevice {
   capabilities: string[];
   createdAt: number; lastSeenAt: number | null;
 }
-/** Where to get the relay app: built files served by this server under /download/, else the project's releases page. */
-export interface RelayDownloads { files: { name: string; url: string; platform: "windows" | "mac" | "linux"; size: number }[]; releasesUrl: string }
-/** One Sklubot desktop build served under /download/ (named Sklubot-<version>-<os>.<ext>). */
-export interface DesktopDownload { name: string; url: string; os: "windows" | "mac" | "linux"; kind: "exe" | "zip" | "dmg" | "AppImage" | "deb"; size: number; version: string }
-/** The public download page (/telecharger): Android app, desktop builds on this server, and the releases page. */
-/** android.legacy: the older « appli web Android » (android/, a WebView without dictation or voice calls) served as /download/sklubot.apk. */
-export interface AppDownloads { android: { url: string; size: number; version?: string; name?: string; legacy?: boolean } | null; desktop: DesktopDownload[]; releasesUrl: string }
 
 // ── Wave 6 ──────────────────────────────────────────────────────────────────
 /**
