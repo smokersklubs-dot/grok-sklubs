@@ -109,7 +109,11 @@ function httpError(reply: Reply): OrchestratorError {
   return new OrchestratorError(reply.status >= 500 ? "orchestrator_unavailable" : "orchestrator_response_invalid", detail);
 }
 
-export type Capabilities = { version: string; model: string | null; modes: OrchestratorMode[]; queued: number; active: number };
+export type Capabilities = {
+  version: string; model: string | null; modes: OrchestratorMode[]; queued: number; active: number;
+  /** Tokens this client used over 24 h and its daily cap (null: no cap); whether its memory (L1, L2) is enabled. Orchestrator 0.9+. */
+  tokens24h?: number | null; dailyTokens?: number | null; memory?: boolean;
+};
 /** What the central intelligence offers to THIS client right now (short deadline). */
 export async function orchestratorCapabilities(config: OrchestratorConfig, timeoutMs = 8000): Promise<Capabilities> {
   const controller = new AbortController();
@@ -124,8 +128,28 @@ export async function orchestratorCapabilities(config: OrchestratorConfig, timeo
       const spec = ORCHESTRATOR_MODES[m];
       return modes.includes(spec.mode) && spec.tools.every((t) => tools.includes(t));
     });
+    const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
     return { version: String(b.version ?? ""), model: typeof b.model === "string" ? b.model : null, modes: offered,
-      queued: Number(b.queued) || 0, active: Number(b.active) || 0 };
+      queued: Number(b.queued) || 0, active: Number(b.active) || 0,
+      tokens24h: isRecord(b.usage) ? num(b.usage.tokens_24h) : null, dailyTokens: isRecord(b.policy) ? num(b.policy.daily_tokens) : null,
+      memory: b.memory === true };
+  } catch (e) {
+    throw e instanceof OrchestratorError ? (controller.signal.aborted ? new OrchestratorError("orchestrator_timeout") : e) : new OrchestratorError("orchestrator_unavailable");
+  } finally { clearTimeout(timer); }
+}
+
+/** One short JSON request to the orchestrator (the Intelligence Center's reads and the owner's L2 decisions): the parsed
+ *  body of a 200, or an OrchestratorError whose `detail` is the orchestrator's own short code (e.g. memory_not_enabled). */
+export async function orchestratorRequest(config: OrchestratorConfig, method: "GET" | "POST", path: string, timeoutMs = 8000): Promise<Record<string, unknown>> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const reply = await call(config, method, path, controller.signal, method === "POST" ? {} : undefined);
+    if (reply.status !== 200 || !isRecord(reply.body)) {
+      const e = httpError(reply);
+      throw reply.status === 404 ? new OrchestratorError("orchestrator_refused", e.detail ?? "not_found") : e;
+    }
+    return reply.body;
   } catch (e) {
     throw e instanceof OrchestratorError ? (controller.signal.aborted ? new OrchestratorError("orchestrator_timeout") : e) : new OrchestratorError("orchestrator_unavailable");
   } finally { clearTimeout(timer); }
