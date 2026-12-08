@@ -1,13 +1,14 @@
 // « Constellation de l'équipe » (web/src/lib/constellation.ts, constellationDemo.ts): the layout is the same for the same
 // team (whatever the order the bots come in, and whatever they are doing), nobody overlaps, the master sits in the
-// centre; the lines are a tree (one parent per bot, all tied to the master, none crossing); a packet's way along it;
+// centre; the lines are a tree (one parent per bot, all tied to the master, none crossing) plus short side lines
+// between neighbours (every bot ≥ 2 lines, none crossing, none long); a packet's way along it;
 // the filters match the sidebar's; the list alternative shows the same bots; links merge per pair; a live message finds
 // its link; keyboard moves; badges; the model of each bot; the demo team is stable.
 //
 //   npm test -w web
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { badgeOf, crosses, edgesOf, filterCounts, freshOf, layoutConstellation, listRows, matchesFilter, neighbour, routeOf, treeCrossings, treePath, MASTER_R, NODE_R } from "../src/lib/constellation.ts";
+import { badgeOf, crosses, edgesOf, filterCounts, freshOf, layoutConstellation, listRows, matchesFilter, neighbour, routeOf, spacingOf, tieLimit, treeCrossings, treePath, MASTER_R, NODE_R, TIE_CAP } from "../src/lib/constellation.ts";
 import { modelInfoOf } from "../src/lib/modelbrand.ts";
 import { demoTeam, lookKey } from "../src/lib/constellationDemo.ts";
 
@@ -93,6 +94,33 @@ test("lines: no two lines of the structure cross, whatever the size of the team"
   }
   assert.equal(crosses({ x: 0, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }, { x: 10, y: 0 }), true);
   assert.equal(crosses({ x: 0, y: 0 }, { x: 10, y: 10 }, { x: 10, y: 10 }, { x: 20, y: 0 }), false, "a shared end is not a crossing");
+});
+
+test("the web: short side lines tie neighbours, every bot has at least two lines, nothing crosses, nothing long", () => {
+  for (const n of [8, 30, 60, 120, 150, 260]) {
+    const t2 = demoTeam(n, "en");
+    const l = layoutConstellation(t2.bots.map((b) => ({ id: b.id, group: b.group, primary: b.primary })), t2.groups.map((g) => g.id));
+    const all = [...l.tree, ...l.ties];
+    assert.equal(treeCrossings(all, l.nodes), 0, `${n} bots: no two lines of the whole web cross`);
+    const keys = all.map(([a, b]) => (a < b ? `${a}|${b}` : `${b}|${a}`));
+    assert.equal(new Set(keys).size, keys.length, "no line twice");
+    const pts = [...l.nodes].map(([id, p]) => ({ id, ...p }));
+    const limit = tieLimit(pts), spacing = spacingOf(pts);
+    for (const [a, b] of l.ties) {
+      const d = Math.hypot(l.nodes.get(a).x - l.nodes.get(b).x, l.nodes.get(a).y - l.nodes.get(b).y);
+      assert.ok(d <= limit({ id: a }, { id: b }) + 1e-6 && d <= TIE_CAP * spacing + 1e-6, `${n} bots: ${a}–${b} is ${(d / spacing).toFixed(2)} × the spacing`);
+    }
+    const degree = new Map();
+    for (const [a, b] of all) { degree.set(a, (degree.get(a) ?? 0) + 1); degree.set(b, (degree.get(b) ?? 0) + 1); }
+    const alone = t2.bots.filter((b) => (degree.get(b.id) ?? 0) < 2).map((b) => b.id);
+    // Up to 150 bots (the size the app is built for), everyone is tied to at least two; past it, a rare bot at the thin
+    // outer edge may keep one line rather than get a long or crossing one.
+    if (n <= 150) assert.deepEqual(alone, [], `${n} bots`);
+    else assert.ok(alone.length <= n * 0.01, `${n} bots: ${alone.length} with one line`);
+  }
+  const l = layoutConstellation(input, order), r = layoutConstellation([...input].reverse(), order);
+  assert.deepEqual(l.ties, r.ties, "stable");
+  assert.ok(l.ties.length > 40, "a web, not only spokes");
 });
 
 test("a packet's way along the tree: up to the bot both hang from, then down", () => {

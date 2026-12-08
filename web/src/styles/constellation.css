@@ -44,6 +44,8 @@
 .cst-mark.is-link { width: 22px; height: 1.5px; border-radius: 1px; background: var(--text-3); opacity: 0.7; }
 .cst-mark.is-dot { width: 22px; height: 2px; border-radius: 1px; background: linear-gradient(90deg, transparent, var(--accent)); }
 .cst-mark.is-dot::after { content: ""; position: absolute; right: -2px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.cst-mark.is-flow { width: 22px; height: 6px; border-radius: 3px; background: radial-gradient(circle at 20% 50%, var(--accent) 0 2px, transparent 3px), radial-gradient(circle at 55% 50%, var(--accent) 0 2px, transparent 3px), radial-gradient(circle at 90% 50%, var(--accent) 0 2px, transparent 3px); opacity: 0.75; }
+.cst-mark.is-say { width: 26px; height: 15px; border-radius: var(--r-pill); background: var(--surface); box-shadow: 0 0 0 1px var(--border-strong), var(--e-1); font-size: 11px; line-height: 1; color: var(--text-2); }
 .cst-mark.is-doc { width: 12px; height: 15px; border-radius: 2px 5px 2px 2px; background: var(--surface); box-shadow: 0 0 0 1.5px var(--accent), 0 0 8px var(--accent); }
 .cst-mark.is-action { background: var(--surface); box-shadow: 0 0 0 1px var(--border-strong), var(--e-1); color: var(--text); }
 .cst-mark.is-model { width: 15px; height: 15px; background: var(--surface); box-shadow: 0 0 0 1px var(--border-strong); color: var(--text-2); }

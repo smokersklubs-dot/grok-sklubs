@@ -16,7 +16,7 @@ import type { ModelBrand } from "../../lib/modelbrand";
 import type { IconName } from "../Icon";
 import { badgeImage } from "./icons";
 import { modelBadgeImage } from "./modelmarks";
-import { chipImage, drawDoc, easeInOut, easeOutBack, packetAt, PACKET_LINGER_MS, PACKET_MAX_MS, PACKET_MIN_MS, PACKET_SPEED, pointOn, segOf, traceSeg, traceSegPart, type Hop, type Packet, type Seg } from "./motion";
+import { BUBBLE_MAX, BUBBLE_MS, bubbleBox, chipImage, drawBubble, drawDoc, drawFlow, easeInOut, easeOutBack, fitText, FLOW_SPEED, FLOW_SPEED_LIVE, glowImage, packetAt, PACKET_LINGER_MS, PACKET_MAX_MS, PACKET_MIN_MS, PACKET_SPEED, pointOn, segOf, traceSeg, traceSegPart, type Bubble, type Hop, type Packet, type Seg } from "./motion";
 import { spriteOf } from "./sprites";
 
 export interface EngineNode {
@@ -28,7 +28,7 @@ export interface EngineNode {
 }
 export interface EngineEdge { id: string; a: string; b: string; live: boolean }
 export interface EngineGroup { id: string; x: number; y: number; r: number; label: string }
-export interface EngineTheme { badge: string; link: string; linkLive: string; dot: string; mint: string; blue: string; text: string; text2: string; surface: string; border: string; focus: string; halo: string; font: string; shadow: string }
+export interface EngineTheme { badge: string; link: string; linkLive: string; dot: string; flow: string; mint: string; blue: string; text: string; text2: string; surface: string; border: string; focus: string; halo: string; font: string; shadow: string }
 export interface EngineOptions {
   interactive: boolean;
   /** The landing page's quiet version: softer, no labels, no hover. */
@@ -62,6 +62,12 @@ export class ConstellationEngine {
   /** The team's structure: `[parent, child]` (lib/constellation.ts treeOf), and each line's geometry. */
   private tree: [string, string][] = [];
   private segs = new Map<string, Seg>();
+  /** The side lines between neighbours (lib/constellation.ts tiesOf), and which way the calm flow runs on each line. */
+  private ties = new Map<string, Seg>();
+  private flowDir = new Map<string, boolean>();
+  private bubbles: Bubble[] = [];
+  /** Bubble texts already measured (measuring every frame costs). */
+  private fits = new Map<string, { text: string; w: number }>();
   /** Lines on the way between two bots that worked together lately (lit softly). */
   private liveSegs = new Set<string>();
   /** Who works with whom (every link of the command view), for the hover. */
@@ -98,7 +104,7 @@ export class ConstellationEngine {
   }
 
   // ── Data ──
-  setScene(nodes: EngineNode[], edges: EngineEdge[], groups: EngineGroup[], tree: [string, string][] = []): void {
+  setScene(nodes: EngineNode[], edges: EngineEdge[], groups: EngineGroup[], tree: [string, string][] = [], ties: [string, string][] = []): void {
     const first = !this.nodes.length;
     this.nodes = [...nodes].sort((a, b) => Number(a.primary) - Number(b.primary));
     this.byId = new Map(nodes.map((n) => [n.id, n]));
@@ -106,11 +112,17 @@ export class ConstellationEngine {
     this.groups = groups;
     this.tree = tree.filter(([a, b]) => this.byId.has(a) && this.byId.has(b));
     this.segs = new Map(this.tree.map(([a, b]) => [keyOf(a, b), segOf(this.byId.get(a)!, this.byId.get(b)!)]));
+    // Side lines: drawn from the bot nearer the centre, so the calm flow runs outwards there too.
+    this.ties = new Map(ties.filter(([a, b]) => this.byId.has(a) && this.byId.has(b)).map(([a, b]) => {
+      const [u, v] = [this.byId.get(a)!, this.byId.get(b)!].sort((x, y) => Math.hypot(x.x, x.y) - Math.hypot(y.x, y.y));
+      return [keyOf(u.id, v.id), segOf(u, v)];
+    }));
+    this.flowDir = new Map();
     this.partners = new Map();
     const tie = (a: string, b: string) => { const s = this.partners.get(a) ?? new Set<string>(); s.add(b); this.partners.set(a, s); };
     for (const e of this.edges) { tie(e.a, e.b); tie(e.b, e.a); }
     this.liveSegs = new Set();
-    for (const e of this.edges) if (e.live) for (const h of this.hopsOf(e.a, e.b)) this.liveSegs.add(keyOf(h.seg.a, h.seg.b));
+    for (const e of this.edges) if (e.live) for (const h of this.hopsOf(e.a, e.b)) { this.liveSegs.add(keyOf(h.seg.a, h.seg.b)); this.flowDir.set(keyOf(h.seg.a, h.seg.b), h.forward); }
     this.highlight();
     if (first || !this.touched) this.fit();
     this.invalidate();
@@ -160,8 +172,51 @@ export class ConstellationEngine {
     if (!hops.length) return;
     const length = hops.reduce((s, h) => s + h.seg.len, 0);
     if (this.packets.length >= MAX_PACKETS) this.packets.shift();
+    // From now on the work on these lines flows the way this one went (who sends to whom).
+    for (const h of hops) this.flowDir.set(keyOf(h.seg.a, h.seg.b), h.forward);
     this.packets.push({ from: a, to: b, hops, length, t0: performance.now(), dur: Math.max(PACKET_MIN_MS, Math.min(PACKET_MAX_MS, length / PACKET_SPEED)), kind, arrived: false });
     this.invalidate();
+  }
+
+  /**
+   * A little phrase above bot `id` for a few seconds. Refused (false) under reduced motion, while paused, on the quiet
+   * landing version, when BUBBLE_MAX are already shown, or when it would leave the screen, cover the controls along the
+   * bottom and right edges, another bot or another bubble: the caller may try another bot.
+   */
+  say(id: string, text: string, ms = BUBBLE_MS): boolean {
+    if (this.reduced || this.paused || this.opts.muted || !this.theme || !text.trim()) return false;
+    const now = performance.now();
+    this.bubbles = this.bubbles.filter((b) => now - b.t0 < b.ms);
+    if (this.bubbles.length >= BUBBLE_MAX || this.bubbles.some((b) => b.id === id)) return false;
+    const box = this.bubbleOf(id, text);
+    if (!box) return false;
+    const m = 8;
+    if (box.x < m || box.y < m || box.x + box.w > this.w - 64 || box.y + box.h > this.h - 64) return false;
+    // Nor over another bot's face.
+    for (const n of this.nodes) {
+      if (n.id === id || !n.match) continue;
+      const c = this.toScreen(n.x, n.y), r = n.r * this.k + 4;
+      const nx = Math.max(box.x, Math.min(c.x, box.x + box.w)), ny = Math.max(box.y, Math.min(c.y, box.y + box.h));
+      if (Math.hypot(c.x - nx, c.y - ny) < r) return false;
+    }
+    for (const b of this.bubbles) {
+      const o = this.bubbleOf(b.id, b.text);
+      if (o && box.x < o.x + o.w + m && o.x < box.x + box.w + m && box.y < o.y + o.h + m && o.y < box.y + box.h + m) return false;
+    }
+    this.bubbles.push({ id, text, t0: now, ms });
+    this.invalidate();
+    return true;
+  }
+  /** Where the bubble of a bot sits on screen now (null: not on the map). */
+  private bubbleOf(id: string, text: string): { x: number; y: number; w: number; h: number; text: string } | null {
+    const n = this.byId.get(id);
+    if (!n || !n.match || !this.theme) return null;
+    const p = this.toScreen(n.x, n.y);
+    const max = Math.min(230, this.w * 0.6);
+    const fk = `${text}|${max}|${this.theme.font}`;
+    let fit = this.fits.get(fk);
+    if (!fit) { fit = fitText(this.ctx, text, max, this.theme.font); if (this.fits.size > 60) this.fits.clear(); this.fits.set(fk, fit); }
+    return { ...bubbleBox(p.x, p.y - n.r * this.k - 4, fit.w), text: fit.text };
   }
 
   // ── Camera ──
@@ -246,8 +301,10 @@ export class ConstellationEngine {
     if (this.paused) return;
     this.packets = this.packets.filter((p) => now - p.t0 < p.dur + PACKET_LINGER_MS);
     for (const [id, t0] of this.bounces) if (now - t0 > BOUNCE_MS) this.bounces.delete(id);
+    this.bubbles = this.bubbles.filter((b) => now - b.t0 < b.ms);
     const busy = !this.reduced && (this.packets.length > 0 || this.bounces.size > 0);
-    const ambient = !this.reduced && this.alive();
+    // The quiet life, and the fluid: it flows as long as there are lines to flow on.
+    const ambient = !this.reduced && (this.alive() || this.bubbles.length > 0 || this.segs.size > 0);
     if (this.dirty || busy || (ambient && now - this.lastDraw >= AMBIENT_MS)) { this.draw(now); this.lastDraw = now; this.dirty = false; }
     if (busy || ambient) this.raf = requestAnimationFrame((t) => this.frame(t));
   }
@@ -279,13 +336,38 @@ export class ConstellationEngine {
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    // 1. The structure: one thin curved line per bot, under everything.
+    // 1. The web: side lines between neighbours, softer; then the structure, one thin curved line per bot.
+    ctx.beginPath();
+    for (const g of this.ties.values()) if (shown(g) && segIn(g)) traceSeg(ctx, g);
+    ctx.lineWidth = px(1);
+    ctx.strokeStyle = t.link;
+    ctx.globalAlpha = (muted ? 0.4 : 0.62) * (hl ? 0.45 : 1);
+    ctx.stroke();
     ctx.beginPath();
     for (const g of this.segs.values()) if (shown(g) && segIn(g)) traceSeg(ctx, g);
     ctx.lineWidth = px(1.15);
-    ctx.strokeStyle = t.link;
     ctx.globalAlpha = (muted ? 0.6 : 1) * (hl ? 0.45 : 1);
     ctx.stroke();
+
+    // The transfer fluid: soft particles flowing from bot to bot — outwards from the master when nothing passes, the
+    // way the work goes on lit lines (denser, brighter). Not under reduced motion; not drawn when too small to see.
+    if (!still && k > 0.3) {
+      const size = 9, gpx = Math.max(4, Math.round(size * k * dpr));
+      const calm = glowImage(t.flow, gpx), hot = glowImage(t.dot, gpx);
+      const seed = (g: Seg) => ((g.a.charCodeAt(g.a.length - 1) * 31 + g.b.charCodeAt(g.b.length - 1) * 17) % 97) / 97;
+      const flow = (key: string, g: Seg, liveLine: boolean, dimmed: boolean, tie = false) => {
+        if (!shown(g) || !segIn(g)) return;
+        const fwd = this.flowDir.get(key) ?? true;
+        if (liveLine) drawFlow(ctx, g, fwd, now, 44, FLOW_SPEED_LIVE, seed(g), hot, size, dimmed ? 0.3 : 0.85);
+        else drawFlow(ctx, g, fwd, now, tie ? 130 : 80, FLOW_SPEED, seed(g), calm, size * 0.85, (muted ? 0.45 : 0.7) * (dimmed ? 0.25 : 1) * (tie ? 0.7 : 1));
+      };
+      for (const [key, g] of this.ties) flow(key, g, false, !!hl, true);
+      for (const [key, g] of this.segs) {
+        const liveLine = hl ? hl.partnerSegs.has(key) : this.liveSegs.has(key);
+        flow(key, g, liveLine, !!hl && !liveLine && !hl.chainSegs.has(key));
+      }
+      ctx.globalAlpha = 1;
+    }
 
     // 2. Real work, shown on the structure: the ways between bots that worked together lately, softly lit.
     const lit = (keys: Iterable<string>, color: string, width: number, alpha: number) => {
@@ -462,7 +544,7 @@ export class ConstellationEngine {
     }
     ctx.globalAlpha = 1;
 
-    // Words in screen space, never smaller than 12.5 px: bot names once zoomed in.
+    // Words in screen space, never smaller than 12.5 px: bot names once zoomed in, then the little phrases.
     if (muted) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.textAlign = "center";
@@ -479,6 +561,21 @@ export class ConstellationEngine {
       }
       ctx.globalAlpha = 1;
     }
+    this.drawBubbles(now);
+  }
+
+  private drawBubbles(now: number): void {
+    const t = this.theme!;
+    for (const b of this.bubbles) {
+      const box = this.bubbleOf(b.id, b.text);
+      if (!box) continue;
+      const age = now - b.t0;
+      const alpha = Math.min(1, age / 220, (b.ms - age) / 420);
+      if (alpha <= 0) continue;
+      const rise = (1 - Math.min(1, age / 260)) * 6;
+      drawBubble(this.ctx, { ...box, y: box.y + rise }, box.text, alpha, { bg: t.surface, rim: t.border, fg: t.text, shadow: t.shadow, font: t.font });
+    }
+    this.ctx.globalAlpha = 1;
   }
 
   // ── Pointer, wheel and touch ──

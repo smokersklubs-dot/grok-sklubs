@@ -123,3 +123,91 @@ export function chipImage(icon: IconName, px: number, colors: { bg: string; fg: 
   chips.set(key, c);
   return c;
 }
+
+// ── The transfer « fluid »: soft glowing particles that flow along a line, from one bot into the next ──
+
+const glows = new Map<string, HTMLCanvasElement>();
+/** A soft round glow (bright core, fading edge), cached per colour and pixel size. */
+export function glowImage(color: string, px: number): HTMLCanvasElement {
+  const key = `${color}|${px}`;
+  let c = glows.get(key);
+  if (c) return c;
+  c = document.createElement("canvas");
+  c.width = c.height = px;
+  const ctx = c.getContext("2d")!;
+  const r = px / 2;
+  const g = ctx.createRadialGradient(r, r, 0, r, r, r);
+  g.addColorStop(0, color);
+  g.addColorStop(0.28, color);
+  g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, px, px);
+  if (glows.size > 40) glows.clear();
+  glows.set(key, c);
+  return c;
+}
+
+/** How fast the fluid flows (world units a millisecond): calm. Live work flows a little faster. */
+export const FLOW_SPEED = 0.03, FLOW_SPEED_LIVE = 0.07;
+/**
+ * The particles of one line at time `now`: `every` world units apart, flowing in the line's direction (`forward`: from
+ * its first bot to its second), each fading in as it leaves a bot and out as it reaches the next. `seed` offsets lines
+ * so they never pulse in step.
+ */
+export function drawFlow(ctx: CanvasRenderingContext2D, g: Seg, forward: boolean, now: number, every: number, speed: number, seed: number, img: HTMLCanvasElement, size: number, alpha: number): void {
+  if (g.len < 4) return;
+  const n = Math.max(1, Math.round(g.len / every));
+  const base = ((now * speed) / g.len + seed) % 1;
+  for (let i = 0; i < n; i++) {
+    const u = (base + i / n) % 1;
+    const p = pointOn(g, u, forward);
+    ctx.globalAlpha = alpha * Math.sin(u * Math.PI);
+    ctx.drawImage(img, p.x - size / 2, p.y - size / 2, size, size);
+  }
+}
+
+// ── Little phrases: a speech bubble above a bot ──
+
+export interface Bubble { id: string; text: string; t0: number; ms: number }
+export const BUBBLE_MS = 3600, BUBBLE_MAX = 3;
+/** The bubble's box on screen for a bot at (x, top): centred above it, `w` × 26 px. */
+export function bubbleBox(x: number, top: number, w: number): { x: number; y: number; w: number; h: number } {
+  return { x: x - w / 2, y: top - 26 - 9, w, h: 26 };
+}
+/** Draws a bubble (screen space): a soft pill with a small tail towards the bot, the text in it. */
+export function drawBubble(ctx: CanvasRenderingContext2D, box: { x: number; y: number; w: number; h: number }, text: string, alpha: number, c: { bg: string; rim: string; fg: string; shadow: string; font: string }): void {
+  ctx.globalAlpha = alpha;
+  ctx.shadowColor = c.shadow;
+  ctx.shadowBlur = 14;
+  ctx.shadowOffsetY = 3;
+  ctx.fillStyle = c.bg;
+  ctx.beginPath();
+  ctx.roundRect(box.x, box.y, box.w, box.h, box.h / 2);
+  const cx = box.x + box.w / 2, by = box.y + box.h;
+  ctx.moveTo(cx - 6, by - 1); ctx.lineTo(cx, by + 6); ctx.lineTo(cx + 6, by - 1);
+  ctx.fill();
+  ctx.shadowColor = "transparent";
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = c.rim;
+  ctx.beginPath();
+  ctx.roundRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1, box.h / 2);
+  ctx.stroke();
+  ctx.fillStyle = c.fg;
+  ctx.font = `550 12.5px ${c.font}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, cx, box.y + box.h / 2 + 0.5);
+}
+/** A phrase that fits `max` px wide in the bubble's font (cut with « … »). */
+export function fitText(ctx: CanvasRenderingContext2D, text: string, max: number, font: string): { text: string; w: number } {
+  ctx.font = `550 12.5px ${font}`;
+  let s = text.trim();
+  if (ctx.measureText(s).width > max) {
+    while (s.length > 4 && ctx.measureText(`${s}…`).width > max) s = s.slice(0, -1);
+    s = `${s.trimEnd()}…`;
+  }
+  return { text: s, w: Math.ceil(ctx.measureText(s).width) + 26 };
+}

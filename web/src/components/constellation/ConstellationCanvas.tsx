@@ -25,6 +25,8 @@ export interface ConstellationBot {
 }
 export interface ConstellationHandle {
   pulse(a: string, b: string, kind?: "message" | "handoff"): void;
+  /** A little phrase above a bot for a few seconds; false when it cannot show now (engine.ts say). */
+  say(id: string, text: string): boolean;
   fit(): void;
   zoomBy(f: number): void;
   screenOf(id: string): { x: number; y: number; r: number } | null;
@@ -66,7 +68,7 @@ function readTheme(el: HTMLElement): EngineTheme {
   };
   const dark = document.documentElement.dataset.theme === "dark" || s.colorScheme === "dark";
   const t: EngineTheme = {
-    badge: v("--surface-2"), link: rgb(v("--text-3"), dark ? 0.5 : 0.42), linkLive: rgb(v("--brand"), 0.85), dot: v("--accent"), mint: v("--signature"), blue: v("--accent"),
+    badge: v("--surface-2"), link: rgb(v("--text-3"), dark ? 0.5 : 0.42), linkLive: rgb(v("--brand"), 0.85), dot: v("--accent"), flow: rgb(v("--accent"), dark ? 0.75 : 0.6), mint: v("--signature"), blue: v("--accent"),
     text: v("--text"), text2: v("--text-2"), surface: v("--surface"), border: v("--border-strong"), focus: v("--focus"), halo: rgb(v("--brand"), dark ? 0.1 : 0.07),
     font: v("--font") || "sans-serif", shadow: rgb("#0b1020", dark ? 0.5 : 0.16),
   };
@@ -129,6 +131,7 @@ export const ConstellationCanvas = forwardRef<ConstellationHandle, Props>(functi
       p.edges.map((x) => ({ id: x.id, a: x.a, b: x.b, live: !!p.liveEdges?.has(x.id) })),
       layout.groups.map((g) => ({ ...g, label: groupLabel.get(g.id) ?? "" })),
       layout.tree,
+      layout.ties,
     );
   }, [p.bots, p.edges, p.liveEdges, p.groups, layout]);
 
@@ -142,6 +145,7 @@ export const ConstellationCanvas = forwardRef<ConstellationHandle, Props>(functi
 
   useImperativeHandle(ref, () => ({
     pulse: (a, b, kind) => engine.current?.pulse(a, b, kind),
+    say: (id, text) => engine.current?.say(id, text) ?? false,
     fit: () => engine.current?.fit(),
     zoomBy: (f) => engine.current?.zoomBy(f),
     screenOf: (id) => engine.current?.screenOf(id) ?? null,

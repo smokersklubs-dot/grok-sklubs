@@ -1,6 +1,6 @@
 // Screenshots of « Constellation de l'équipe » from the dev gallery (section=constellation, the demo team of 120 bots,
 // teammates messaging each other: &live=1): the app shell at 1440 px light and dark, a bot hovered, the list
-// alternative, the phone at 390 px, the landing page's section « Ton équipe, en direct », and an 8-second video of the
+// alternative, the phone at 390 px, the landing page's section « Ton équipe, en direct », and a 10-second video of the
 // movement (1440 light, constellation-motion.webm). Out: $SHOTS_OUT, else docs/screenshots/constellation/.
 //
 //   node web/scripts/shots-constellation.mjs        (starts its own Vite dev server; needs Playwright's Chromium)
@@ -56,7 +56,7 @@ try {
   await shot("desktop-1440-list", { w: 1440, h: 900, theme: "light", q: "section=constellation&list=1" });
   await shot("phone-390-dark", { w: 390, h: 844, theme: "dark", q: "section=constellation&live=1", mobile: true });
   await shot("phone-390-light", { w: 390, h: 844, theme: "light", q: "section=constellation&live=1", mobile: true });
-  await shot("constellation-motion", { w: 1440, h: 900, theme: "light", q: "section=constellation&live=1", video: true, then: async (page) => { await page.waitForTimeout(8000); } });
+  await shot("constellation-motion", { w: 1440, h: 900, theme: "light", q: "section=constellation&live=1", video: true, then: async (page) => { await page.waitForTimeout(10000); } });
   for (const theme of ["dark", "light"]) {
     await shot(`landing-${theme}`, { w: 1440, h: 900, theme, q: "section=landing", then: async (page) => { await page.locator("#live").scrollIntoViewIfNeeded(); await page.evaluate(() => document.getElementById("live")?.scrollIntoView({ block: "start" })); await page.waitForTimeout(3000); } });
   }

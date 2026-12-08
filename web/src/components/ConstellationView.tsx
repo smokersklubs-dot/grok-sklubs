@@ -6,7 +6,10 @@
  * ring that pulses and a dot; resting: dimmed; writing: « … »). One clean line per bot shows the team's structure (a tree
  * around the master: « relié à »); real work shows ON it: the way between two bots that worked together lately is softly
  * lit, and a glowing packet travels along it when a message passes (a small document for a hand-off). Hovering or
- * focusing a bot lights the ways to its real partners and dims the rest.
+ * focusing a bot lights the ways to its real partners and dims the rest. Short side lines tie each bot to its neighbours,
+ * so the whole team is one web, and a soft fluid flows along every line (outwards from the master when nothing passes,
+ * the way the work goes on lit lines). Now and then a bot says a little phrase: what it is really doing (its current
+ * task as the command view gives it), « Envoyé à Nova ✓ » when its message passes, else a short status for its role.
  *
  * Real data only: the command view (GET /api/command: cards, sections, links — messages between bots, failures handed
  * over, shared group chats), the store's live states and unread counts (the sidebar's rule, lib/botactivity.ts), and the
@@ -30,6 +33,7 @@ import { Empty, IconButton, useTick } from "./ui";
 import { ConstellationCanvas, type ConstellationBot, type ConstellationHandle } from "./constellation/ConstellationCanvas";
 import { ModelMark, useModelWords } from "./constellation/ModelMark";
 import { modelInfoOf, type ModelInfo } from "../lib/modelbrand";
+import { useReducedMotion } from "../lib/useReducedMotion";
 import "../styles/constellation.css";
 
 const COMPOSING_MS = 6000;
@@ -100,6 +104,10 @@ export default function ConstellationView({ view, cards }: { view: CommandView; 
   // Travelling dots: messages between bots as they arrive, and hand-offs or messages found newer at a reload.
   const edgesRef = useRef(edges);
   edgesRef.current = edges;
+  // Little phrases (engine.ts say): what a bot is really doing, or a short status for its role, never made-up facts.
+  const live = useRef({ t, rows, byId });
+  live.current = { t, rows, byId };
+  const nameOf = (id: string) => live.current.byId.get(id)?.name ?? useStore.getState().bots[id]?.name ?? "";
   useEffect(() => onServerEvent((ev) => {
     if (ev.type !== "rows") return;
     const room = useStore.getState().bots[ev.botId]?.kind === "room" ? ev.botId : null;
@@ -110,13 +118,33 @@ export default function ConstellationView({ view, cards }: { view: CommandView; 
       const hops = routeOf(edgesRef.current, b.origin.id, ev.botId, room);
       if (hops.length) for (const h of hops) map.current?.pulse(h.forward ? h.edge.a : h.edge.b, h.forward ? h.edge.b : h.edge.a);
       else if (!room) map.current?.pulse(b.origin.id, ev.botId);
+      if (!room) map.current?.say(b.origin.id, live.current.t("cst.say.sent", { name: nameOf(ev.botId) }));
     }
   }), []);
   const lastSeen = useRef(new Map<string, number>());
   useEffect(() => {
-    for (const l of freshOf(lastSeen.current, view.links)) map.current?.pulse(l.from, l.to, l.kind === "handoff" ? "handoff" : "message");
+    for (const l of freshOf(lastSeen.current, view.links)) {
+      map.current?.pulse(l.from, l.to, l.kind === "handoff" ? "handoff" : "message");
+      if (l.kind === "handoff") map.current?.say(l.from, live.current.t("cst.say.handoff", { name: nameOf(l.to) }));
+    }
     lastSeen.current = new Map(view.links.map((l) => [l.id, l.lastAt]));
   }, [view.links]);
+
+  const reduced = useReducedMotion();
+  useEffect(() => {
+    if (reduced || asList) return;
+    const tick = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      const { t: tr, rows: all } = live.current;
+      const busy = all.filter((r) => r.state !== "idle" && matchesFilter(r, filter, query));
+      for (let i = 0; i < 6 && busy.length; i++) {
+        const r = busy.splice(Math.floor(Math.random() * busy.length), 1)[0];
+        const text = r.state === "waiting" ? tr("cst.say.waiting") : r.speaking ? tr("cst.say.writing") : r.task || tr(`cst.say.role.${badgeOf(r.label, r.primary)}` as Key);
+        if (map.current?.say(r.id, text)) break;
+      }
+    }, 1500);
+    return () => window.clearInterval(tick);
+  }, [reduced, asList, filter, query]);
 
   const open = useCallback((id: string) => { if (useStore.getState().bots[id]) useStore.getState().selectBot(id); }, []);
   const onActivate = useCallback((id: string, how: "mouse" | "touch") => {
@@ -246,9 +274,11 @@ function Legend() {
           <li><span className="cst-mark is-typing" aria-hidden="true">…</span>{t("cst.legend.writing")}</li>
           <li><span className="cst-mark is-link" aria-hidden="true" />{t("cst.legend.link")}</li>
           <li><span className="cst-mark is-dot" aria-hidden="true" />{t("cst.legend.dot")}</li>
+          <li><span className="cst-mark is-flow" aria-hidden="true" />{t("cst.legend.flow")}</li>
           <li><span className="cst-mark is-doc" aria-hidden="true" />{t("cst.legend.handoff")}</li>
           <li><span className="cst-mark is-action" aria-hidden="true"><Icon name="search" size={10} /></span>{t("cst.legend.action")}</li>
           <li><span className="cst-mark is-model" aria-hidden="true"><Icon name="sparkle" size={9} /></span>{t("cst.legend.model")}</li>
+          <li><span className="cst-mark is-say" aria-hidden="true">…</span>{t("cst.legend.say")}</li>
         </ul>
       )}
     </div>
