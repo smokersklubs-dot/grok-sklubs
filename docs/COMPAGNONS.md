@@ -56,3 +56,14 @@ Identifiant d'un compagnon : `<forme>-<couleur>` sans accents (`coeur-corail`, `
 - **Affichage** : `web/src/components/Character.tsx` met l'image dans les mêmes calques animés que les autres personnages (respiration, travail, saut de joie, sommeil ; tout s'arrête si l'appareil demande moins d'animations). Les images sont des fichiers statiques (`/companions/…`), jamais dans les scripts ; le navigateur prend le fichier de 96 px pour les petits visages et celui de 256 px pour les grands ou les écrans fins. Le serveur les sert avec une semaine de cache.
 - **Mobile** : `mobile/src/components/Character.tsx` charge la même image depuis le serveur du compte (`expo-image`, en cache sur le téléphone).
 - **Fichiers d'équipe** : la ligne `look` porte `companion=<forme>-<couleur>` (`none` pour les types classiques).
+
+## Compagnons animés (8 décembre 2026)
+
+Un compagnon peut avoir des boucles animées, une par humeur, pour que son visage vive comme celui de la mascotte (il respire, cligne des yeux, salue, rit, réfléchit, dort).
+
+- **Fichiers** : `web/public/companions/anim/<px>/<forme>-<couleur>-<humeur>.webp` (WebP animé transparent, 96 et 256 px), humeurs `idle`, `wave`, `joy`, `think`, `sleep`.
+- **Origine** : générées avec GPT Image 2.6 (via Higgsfield) à partir de l'image officielle du compagnon, puis recadrées comme les images fixes. Même licence que les images fixes.
+- **Liste** : `ANIMATED_COMPANIONS` dans `web/src/components/character/companion.tsx`. Un compagnon absent de la liste garde son image fixe.
+- **Humeur jouée** (`companionMood`) : repos, écoute, attente et parole → `idle` ; réponse fraîche (`happy`) → `wave` ; réflexion et travail → `think` ; sommeil → `sleep` ; euphorie (pépite trouvée) → `joy`, et la feuille de style fait défiler ses couleurs en arc-en-ciel.
+- **Moins d'animations** : si l'appareil le demande, ou si la page est en arrière-plan, l'image fixe est affichée et l'arc-en-ciel s'arrête.
+- **Premier compagnon animé** : `coeur-menthe` (test). Poids : environ 0,9 Mo par compagnon pour ses 5 boucles, donc environ 160 Mo pour les 177 : à servir hors du dépôt avant de tout générer.

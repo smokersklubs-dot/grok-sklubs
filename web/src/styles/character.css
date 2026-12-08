@@ -287,6 +287,10 @@
 .chr.type-companion .cmp-art > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: contain; user-select: none; -webkit-user-drag: none; }
 /* Asleep: a little dimmer (static, no animated filter). */
 .chr.type-companion.st-sleeping .cmp-art { opacity: 0.72; }
+/* A gem found (euphoria): the companion goes rainbow, its colours cycling like a star power-up. */
+@keyframes cmp-rainbow { from { filter: hue-rotate(0deg) saturate(1.6) brightness(1.08); } to { filter: hue-rotate(360deg) saturate(1.6) brightness(1.08); } }
+.chr.type-companion.st-euphoric .cmp-art > img { animation: cmp-rainbow 1.2s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .chr.type-companion.st-euphoric .cmp-art > img { animation: none; filter: saturate(1.4); } }
 
 /* ---------- Look editor ---------- */
 .look-row-text { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }

@@ -24,7 +24,7 @@ import { DotsArt, MuseArt, Stack, type StackRefs } from "./character/abstract";
 import { Layer } from "./character/Layer";
 import { useBlinks, useFollow, useGlances, useHandOver, useSpeaking } from "./character/life";
 import { useDrive } from "./character/drive";
-import { CompanionImg, companionIdOf } from "./character/companion";
+import { CompanionImg, companionIdOf, companionMood } from "./character/companion";
 import "../styles/character.css";
 
 export type { CharacterState };
@@ -126,7 +126,7 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
       {euphoric && <Layer className="chr-eu-glow" />}
       {companion ? (
         <Stack refs={stack}>
-          <Layer className="cmp-art"><CompanionImg id={companionIdOf(bot)} size={size} /></Layer>
+          <Layer className="cmp-art"><CompanionImg id={companionIdOf(bot)} size={size} mood={alive ? companionMood(state) : undefined} /></Layer>
         </Stack>
       ) : type === "dots" ? (
         <DotsArt state={state} uid={uid} faceRef={face} mouthRef={mouth} stack={stack} backdrop={size >= 20} />
