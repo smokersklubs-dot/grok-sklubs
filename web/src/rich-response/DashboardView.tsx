@@ -1,3 +1,4 @@
+import {BIStudioPanel} from "./BIStudioPanel";
 import {DashboardIntelligencePanel} from "./DashboardIntelligencePanel";
 import {applySourceReplacement} from "./dashboard-intelligence";
 import {useMemo,useState,type ReactNode} from "react";
@@ -24,6 +25,7 @@ function Session({initial,renderBlock}:{initial:DashboardBlock;renderBlock:(bloc
  {result.error&&<p role="alert">{result.error}</p>}
  <div style={{display:"grid",gridTemplateColumns:columns===1?"minmax(0,1fr)":"repeat(auto-fit,minmax(min(100%,280px),1fr))",gap:12,minWidth:0}}>{widgets.filter(w=>!hidden.includes(w.id)).map(w=>{const b=blocks.get(w.id),source=w.kind==="embedded"?null:spec.sources.find(s=>s.id===w.sourceId);return <article key={w.id} style={{minWidth:0,gridColumn:columns===2&&w.span===2?"1 / -1":undefined,border:"1px solid #64748b44",borderRadius:10,padding:12}}><h4>{w.title}</h4>{source?<small>{source.label} · as of {source.asOf}</small>:<small>Independent widget</small>}{b?renderBlock(b):<p>Unavailable</p>}</article>;})}</div>
  <DashboardIntelligencePanel spec={spec} filter={filter} revision={sourceState.revision} onReplace={(expected,id,json)=>{try{setSourceState(applySourceReplacement({revision:sourceState.revision,dashboard:spec},expected,id,json));setRefreshError("");}catch{setRefreshError("Source replacement rejected; review the snapshot again.");}}}/><p role="status">{refreshError}</p>
+ <BIStudioPanel spec={spec} filter={filter}/>
  <details><summary>Source provenance</summary>{spec.sources.map(s=><p key={s.id}>{s.label}: {s.attribution} · {s.asOf} · {s.rows.length} rows {s.unit&&"· "+s.unit}</p>)}</details>
  </section>;
 }
