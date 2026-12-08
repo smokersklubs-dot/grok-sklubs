@@ -34,8 +34,10 @@ export function autoLayout(diagram:DiagramBlock):DiagramBlock{
  for(const e of diagram.edges)indegree.set(e.to,indegree.get(e.to)!+1);
  const queue=diagram.nodes.filter(n=>indegree.get(n.id)===0).map(n=>n.id),visited=new Set<string>();
  while(queue.length){const id=queue.shift()!;visited.add(id);for(const e of diagram.edges.filter(e=>e.from===id)){depth.set(e.to,Math.max(depth.get(e.to)!,depth.get(id)!+1));const k=indegree.get(e.to)!-1;indegree.set(e.to,k);if(k===0)queue.push(e.to);}}
- const last=Math.max(0,...[...visited].map(id=>depth.get(id)!))+1,slots=new Map<number,number>();
- const nodes=diagram.nodes.map(n=>{const d=visited.has(n.id)?depth.get(n.id)!:last,i=slots.get(d)??0;slots.set(d,i+1);return {...n,x:32+i%12*190,y:32+d*108+Math.floor(i/12)*84};});
+ const last=Math.max(0,...[...visited].map(id=>depth.get(id)!))+1;
+ const layers=new Map<number,DiagramNode[]>();for(const n of diagram.nodes){const d=visited.has(n.id)?depth.get(n.id)!:last;const layer=layers.get(d)??[];layer.push(n);layers.set(d,layer);}
+ let y=32;const positions=new Map<string,{x:number;y:number}>();for(const d of [...layers.keys()].sort((a,b)=>a-b)){const layer=layers.get(d)!;layer.forEach((n,i)=>positions.set(n.id,{x:32+i%12*190,y:y+Math.floor(i/12)*84}));y+=Math.ceil(layer.length/12)*84+24;}
+ const nodes=diagram.nodes.map(n=>({...n,...positions.get(n.id)!}));
  return {...diagram,nodes};
 }
 export function diagramBounds(d:DiagramBlock){return {width:Math.max(320,...d.nodes.map(n=>n.x+nodeWidth+32)),height:Math.max(180,...d.nodes.map(n=>n.y+nodeHeight+32))};}
