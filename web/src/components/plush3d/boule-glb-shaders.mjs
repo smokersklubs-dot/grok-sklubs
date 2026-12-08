@@ -64,12 +64,12 @@ vec3 bouleHsv2rgb(vec3 c) {
 }
 // Signed distance (metres) to the mouth shape, plus the tongue mask in .y.
 vec2 bouleMouth(vec2 m) {
-  float W = uMouth.x * (1.0 - 0.45 * uMouth.w) * (1.0 - 0.22 * uMouth.z);
+  float W = uMouth.x * (1.0 - 0.3 * uMouth.w) * (1.0 - 0.1 * uMouth.z); // stays wide: a soft round mouth, not a slot
   float u = clamp(m.x / W, -1.0, 1.0);
   float s = sqrt(max(0.0, 1.0 - u * u));
   float mid = uMouth.y * 0.028 * (u * u - 0.45) * (1.0 - uMouth.w) * (1.0 - 0.6 * uMouth.z);
   float thick = 0.0062 + 0.0022 * (1.0 - abs(u));
-  float H = 0.062 * uMouth.z;
+  float H = 0.046 * uMouth.z;
   float upper = mid + thick + H * (0.22 + 0.5 * uMouth.w) * s;
   float lower = mid - thick - H * s;
   float dx = max(abs(m.x) - W, 0.0);
@@ -93,7 +93,7 @@ export const FRAGMENT_COLOR = /* glsl */`
     vec2 mm = bouleMouth(vRest.xy - uMouthC.xy);
     float aa = max(fwidth(mm.x), 1e-4);
     bMouthA = 1.0 - smoothstep(-aa, aa, mm.x);
-    vec3 inner = mix(vec3(0.03, 0.008, 0.022), vec3(0.09, 0.02, 0.05), clamp(-mm.x / 0.03, 0.0, 1.0) * uMouth.z);
+    vec3 inner = mix(vec3(0.05, 0.012, 0.032), vec3(0.018, 0.004, 0.012), clamp(-mm.x / 0.03, 0.0, 1.0) * uMouth.z);
     inner = mix(inner, vec3(0.36, 0.08, 0.15), mm.y * 0.75);
     diffuseColor.rgb = mix(diffuseColor.rgb, inner, bMouthA);
   }

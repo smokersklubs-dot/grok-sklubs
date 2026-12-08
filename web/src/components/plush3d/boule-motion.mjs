@@ -33,7 +33,7 @@ export const EXPRESSIONS = Object.freeze({
   thinking: expr({ lookX: 0.35, lookY: 0.75, sway: 1, squint: 0.18, mouthCurve: 0.2, mouthWidth: 0.72 }),
   speaking: expr({ mouthCurve: 0.85, breath: 1.15 }),
   happy: expr({ squint: 1, mouthCurve: 1.35, mouthOpen: 0.3, mouthWidth: 1.08, bounce: 1, wave: 1 }),
-  surprised: expr({ eyeOpen: 1.24, iris: 0.78, mouthRound: 1, mouthOpen: 0.55, mouthWidth: 0.5, mouthCurve: 0, lean: -0.03 }),
+  surprised: expr({ eyeOpen: 1.24, iris: 0.78, mouthRound: 1, mouthOpen: 0.5, mouthWidth: 0.72, mouthCurve: 0, lean: -0.03 }),
   sad: expr({ sad: 1, eyeOpen: 0.86, lookY: -0.35, lean: -0.035, mouthCurve: -0.65, mouthWidth: 0.82, breath: 0.8 }),
   waiting: expr({ eyeOpen: 1.1, tilt: -0.05, mouthCurve: 0.7, lookY: 0.1 }),
   sleeping: expr({ eyeOpen: 0, breath: 1.7, mouthCurve: 0.35, mouthWidth: 0.8, lean: 0.02 }),
