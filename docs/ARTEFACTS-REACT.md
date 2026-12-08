@@ -110,3 +110,21 @@ npm run typecheck
 npm run build
 ```
 Exécuter aussi le test navigateur natif avec Chromium disponible. Vérifier les conflits de versions, l'absence de fuite de données, l'isolation, les quotas, la conservation de brouillon, les changements multifichiers et les modèles sur mobile. Les libellés du nouveau panneau restent à intégrer au système de traduction.
+
+## C12 — Vérification temporaire et contrôle de l'aperçu (candidat)
+
+**Vérifier sans enregistrer** compile le brouillon de l'éditeur et vérifie les quotas, sans publier de page ni créer de version. Les résultats sont des diagnostics de compilation et des mesures de taille/durée, jamais du HTML exécutable. Les erreurs ne modifient pas le projet enregistré. Une vérification peut être annulée côté client ; le signal est transmis au compilateur par la requête, sous réserve de la propagation effective de l'annulation par le serveur HTTP.
+
+`POST /api/pages/:token/react-project/check` accepte exactement `{expectedVersionId, project}`. Route authentifiée et contrôlée par propriétaire/bot/version, corps JSON borné à 3 200 000 octets avant parsing, réponse privée no-store. Même quota de cadence par compte et même compilateur que la sauvegarde. Réponse : `{versionId, compiled:true, saved:false, durationMs, sourceFiles, sourceBytes, htmlBytes, assetBytes}`. Le moteur ne retourne pas les sources ou les ressources exécutables. Une version modifiée durant la compilation rend le résultat caduc.
+
+L'outil `artifact_react_check` permet au bot de faire la même vérification sur un projet complet : nom d'artefact, version attendue, point d'entrée et fichiers. Le résultat ne signifie pas que l'interface fonctionne dans le navigateur.
+
+Dans l'onglet Aperçu d'un artefact React enregistré, le panneau propose Arrêter, Redémarrer, écran adaptatif / mobile 390 px / tablette 768 px et plein écran si le navigateur l'autorise. L'arrêt ou le redémarrage détruit l'iframe et l'état local. Le changement d'onglet conserve cet état par défaut ; l'utilisateur peut choisir de détacher l'iframe lorsqu'elle est masquée. Les commandes de cycle de vie ne garantissent pas l'arrêt d'une boucle hostile bloquant le navigateur. Le délai de 10 s est uniquement un indicateur d'absence d'événement load, pas un watchdog d'exécution. La mesure de chargement ne prouve ni le rendu correct ni l'utilisation CPU/mémoire.
+
+### Frontières de sécurité
+
+Aucun assouplissement de la CSP, de la liste des modules autorisés ou des attributs de sandbox. Pas de nouveau canal postMessage, de clé API, de stockage partagé, de réseau libre ni d'exécution serveur de code généré. La vérification sans sauvegarde est une compilation seule ; une prévisualisation interactive de brouillon doit passer par un environnement isolé et qualifié, pas par du HTML injecté dans l'application hôte.
+
+Avant d'activer une API ou un stockage applicatif : définir une identité d'application et de version côté serveur, une portée propriétaire, des capacités explicites et révocables, une validation stricte des messages et des schémas de données, des quotas, une politique d'effacement/export et des contrôles contre l'exfiltration. Aucun de ces accès n'est activé par C12. Les données privées restent exclues de la mémoire collective et de la collecte par défaut.
+
+Recette supplémentaire non exécutée ici : tests `server/test/react-artifact-check-body.test.ts`, `server/test/react-artifacts.test.ts`, `server/test/react-artifact-patch.test.ts`, tests navigateur natifs, web tests, typecheck et build. Vérifier notamment les annulations, les courses entre vérification/sauvegarde, les changements de compte, la fermeture d'onglet, le plein écran iOS et les protections du bac à sable.
