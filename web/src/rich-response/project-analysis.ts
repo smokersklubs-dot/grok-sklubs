@@ -16,8 +16,8 @@ export function compareBaseline(baseline:PlanningBlock,current:PlanningBlock){
 }
 export function projectDashboard(plan:PlanningBlock,asOf:string,calendar:WorkCalendar,resources:Resource[]=[]){
  const report=analyzePlanning(plan,asOf),path=criticalPath(plan,calendar),overload=resourceConflicts(plan,calendar,resources);
- const critical=new Set(path.tasks.filter(t=>t.critical).map(t=>t.id));
- const risks=plan.tasks.flatMap(t=>{const r=report.tasks.find(r=>r.id===t.id)!;const reasons:string[]=[];if(t.status==="blocked")reasons.push("blocked");if(r.overdue)reasons.push("overdue");if(r.conflicts.length)reasons.push("dependency-conflict");if(critical.has(t.id)&&t.status!=="done")reasons.push("critical-path");if(overload.some(o=>o.tasks.includes(t.id)))reasons.push("resource-overlap");return reasons.length?[{id:t.id,label:t.label,reasons}]:[];});
+ const critical=new Set(path.tasks.filter(t=>t.critical).map(t=>t.id)),overloaded=new Set(overload.flatMap(o=>o.tasks));
+ const risks=plan.tasks.flatMap(t=>{const r=report.tasks.find(r=>r.id===t.id)!;const reasons:string[]=[];if(t.status==="blocked")reasons.push("blocked");if(r.overdue)reasons.push("overdue");if(r.conflicts.length)reasons.push("dependency-conflict");if(critical.has(t.id)&&t.status!=="done")reasons.push("critical-path");if(overloaded.has(t.id))reasons.push("resource-overlap");return reasons.length?[{id:t.id,label:t.label,reasons}]:[];});
  return {report,path,overload,risks};
 }
 export type Priority="low"|"normal"|"high"|"urgent";
