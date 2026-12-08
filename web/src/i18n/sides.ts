@@ -13,4 +13,5 @@ export const SIDE_TABLES = {
   voice: "web/src/components/VoicePicker.tsx",
   gloss: "web/src/lib/glossary.ts",
   work: "web/src/components/WorkContext.tsx",
+  benchmarkEvidence: "web/src/components/BenchmarkEvidence.tsx",
 };
