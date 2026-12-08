@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
-import type { AvatarColor } from "../types";
+import type { AvatarColor, CompanionColor } from "../types";
+import { splitCompanion } from "../../../server/src/companions.ts";
 
 /** Our palette. "ink" follows the theme (dark on light, light on dark) via CSS variables. */
 export const COLORS: Record<AvatarColor, { bg: string; fg: string }> = {
@@ -43,4 +44,59 @@ export function accentStyle(color: string, custom?: string | null): CSSPropertie
   if (custom && /^#[0-9a-f]{6}$/i.test(custom)) return { "--bot": custom, "--bot-fg": textOn(custom) } as CSSProperties;
   const c = colorOf(color);
   return { "--bot": c.bg, "--bot-fg": c.fg } as CSSProperties;
+}
+
+/** « Compagnons »: a swatch tint per companion colour, taken from the art (the fur's mid tone). */
+export const COMPANION_TINT: Record<CompanionColor, string> = {
+  violet: "#a173ec", menthe: "#79d89c", "bleu-ciel": "#8cc2f3", rose: "#f497b6",
+  jaune: "#f4d354", peche: "#f6a26b", corail: "#f2786a", lilas: "#c6a6ef",
+};
+
+const rgbOf = (hex: string): [number, number, number] => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+const hexOf = (c: number[]) => `#${c.map((x) => Math.round(Math.max(0, Math.min(255, x))).toString(16).padStart(2, "0")).join("")}`;
+const mix = (a: string, b: string, t: number) => { const x = rgbOf(a), y = rgbOf(b); return hexOf(x.map((v, i) => v + (y[i] - v) * t)); };
+/** WCAG 2.x relative luminance and contrast ratio (https://www.w3.org/TR/WCAG21/#dfn-contrast-ratio). */
+function luminance(hex: string): number {
+  const lin = (c: number) => { const x = c / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+  const [r, g, b] = rgbOf(hex);
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+export function contrastRatio(a: string, b: string): number {
+  const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m);
+  return (x + 0.05) / (y + 0.05);
+}
+/** `tint` moved toward `toward` until it reads at 4.5:1 on every one of `grounds` (AA for normal text). */
+function readable(tint: string, toward: string, grounds: string[]): string {
+  for (let t = 0; t <= 1.0001; t += 0.04) { const c = mix(tint, toward, t); if (grounds.every((g) => contrastRatio(c, g) >= 4.5)) return c; }
+  return toward;
+}
+/** The text on a solid accent: the theme's dark or white, whichever reads better. */
+const fgOn = (bg: string) => (contrastRatio(bg, "#ffffff") >= contrastRatio(bg, "#0a0b0d") ? "#ffffff" : "#0a0b0d");
+
+/** The light and dark themes' grounds (tokens.css --surface, --bg, --surface-2) the accent must read on. */
+const LIGHT_GROUNDS = ["#ffffff", "#f5f6f7", "#eff1f3"];
+const DARK_GROUNDS = ["#050607", "#0e1012", "#16181b"];
+
+/**
+ * « Compagnons » (owner decision: the Palette H colour restriction is lifted): a companion bot's chat takes its accent
+ * (send button, links, the owner's highlights) from its companion's colour, made readable (AA, 4.5:1) on each theme's
+ * grounds: darker on the light theme, lighter on the dark one. The class `bot-accent` (tokens.css) picks the theme's pair.
+ * Null for a bot with a free colour or a classic character: those keep the palette's blue.
+ */
+export function companionAccent(bot: { kind?: string; character?: { type?: string; companion?: string | null; customColor?: string | null } | null }): { className: string; style: CSSProperties } | null {
+  const c = bot.character;
+  if (bot.kind && bot.kind !== "agent") return null; // a group chat keeps the palette's blue
+  if (!c || c.type !== "companion" || c.customColor) return null;
+  const color = splitCompanion(c.companion)?.color;
+  if (!color) return null;
+  const tint = COMPANION_TINT[color];
+  const l = readable(tint, "#000000", LIGHT_GROUNDS);
+  const d = readable(tint, "#f4f5f7", DARK_GROUNDS);
+  return {
+    className: "bot-accent",
+    style: {
+      "--bot-accent-l": l, "--bot-accent-fg-l": fgOn(l), "--bot-accent-hover-l": mix(l, "#000000", 0.15), "--bot-accent-soft-l": mix(tint, "#ffffff", 0.82),
+      "--bot-accent-d": d, "--bot-accent-fg-d": fgOn(d), "--bot-accent-hover-d": mix(d, "#ffffff", 0.2), "--bot-accent-soft-d": mix(tint, "#050607", 0.82),
+    } as CSSProperties,
+  };
 }

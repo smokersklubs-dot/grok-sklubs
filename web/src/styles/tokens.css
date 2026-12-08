@@ -159,3 +159,18 @@
   --font: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   --display: "Bricolage Grotesque", "Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", "Source Han Serif SC", sans-serif;
 }
+
+/* « Compagnons »: a companion bot's chat takes its accent from the companion's colour (lib/colors.ts companionAccent),
+   readable on each theme (the inline variables carry both themes' values; this picks the current one). */
+.bot-accent {
+  --accent: var(--bot-accent-l);
+  --accent-fg: var(--bot-accent-fg-l);
+  --accent-hover: var(--bot-accent-hover-l);
+  --accent-soft: var(--bot-accent-soft-l);
+}
+:root[data-theme="dark"] .bot-accent {
+  --accent: var(--bot-accent-d);
+  --accent-fg: var(--bot-accent-fg-d);
+  --accent-hover: var(--bot-accent-hover-d);
+  --accent-soft: var(--bot-accent-soft-d);
+}

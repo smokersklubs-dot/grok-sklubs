@@ -6,12 +6,10 @@ import { useT } from "../i18n";
 import { COMPANION_SHAPES, companionColorsOf, companionOf, splitCompanion } from "../types";
 import type { Character as CharacterLook, CompanionColor, CompanionShape } from "../types";
 import { CompanionImg } from "./character/companion";
+import { COMPANION_TINT } from "../lib/colors";
 
-/** A swatch tint per colour, taken from the art (the fur's mid tone). */
-export const COMPANION_TINT: Record<CompanionColor, string> = {
-  violet: "#a173ec", menthe: "#79d89c", "bleu-ciel": "#8cc2f3", rose: "#f497b6",
-  jaune: "#f4d354", peche: "#f6a26b", corail: "#f2786a", lilas: "#c6a6ef",
-};
+/** A swatch tint per colour, taken from the art (the fur's mid tone): lib/colors.ts. */
+export { COMPANION_TINT };
 
 export function CompanionPicker({ value, onChange, size = 44 }: { value: string; onChange: (id: string) => void; size?: number }) {
   const t = useT();
