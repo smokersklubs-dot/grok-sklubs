@@ -8,7 +8,7 @@
  * sleeps, talks), plus gaze and emotion loops that companionPlay.ts plays when the person touches or clicks it.
  * Without a loop, or when the device asks for less motion, the still picture is shown.
  */
-import { companionFor } from "../../types";
+import { COMPANION_IDS, companionFor } from "../../types";
 import type { CharacterState } from "../../lib/characterState";
 
 /** The two sizes built (scripts/companions/build-companions.mjs). */
@@ -32,12 +32,16 @@ export const KEY_MOODS: readonly CompanionMood[] = [
   "idle", "wave", "joy", "think", "sleep", "talk", "look_left", "look_right",
   "surprised", "love", "laugh", "wink", "giggle", "dizzy", "peace", "ninja_poof",
 ];
-export const ANIMATED_COMPANIONS: Readonly<Record<string, readonly CompanionMood[]>> = {
-  "coeur-menthe": COMPANION_MOODS,
-  "boule-violet": KEY_MOODS,
-  "flamme-orange": KEY_MOODS,
-  "etoile-jaune": KEY_MOODS,
-};
+/**
+ * Where the loops live. All 177 companions have their 16 key loops (8 December 2026; the mint heart, the pilot, has all 34),
+ * but the full set (~450 MB) is too heavy for git: it goes to a storage bucket (Cloudflare R2) and the build points here with
+ * VITE_COMPANION_ANIM_URL. Without it, only the four companions whose loops are committed under web/public are animated.
+ */
+const ANIM_BASE = ((import.meta.env.VITE_COMPANION_ANIM_URL as string | undefined) ?? "").replace(/\/$/, "");
+const COMMITTED = ["coeur-menthe", "boule-violet", "flamme-orange", "etoile-jaune"];
+export const ANIMATED_COMPANIONS: Readonly<Record<string, readonly CompanionMood[]>> = Object.fromEntries(
+  (ANIM_BASE ? COMPANION_IDS : COMMITTED).map((id) => [id, id === "coeur-menthe" ? COMPANION_MOODS : KEY_MOODS]),
+);
 export const isAnimatedCompanion = (id: string) => id in ANIMATED_COMPANIONS;
 
 /** Which loop a character state plays: euphoria laughs (and the CSS adds the rainbow), a fresh reply waves, a voice talks. */
@@ -52,7 +56,7 @@ export function companionMood(state: CharacterState): CompanionMood {
   }
 }
 
-const animSrc = (id: string, mood: CompanionMood, px: (typeof COMPANION_PX)[number]) => `/companions/anim/${px}/${id}-${mood}.webp`;
+const animSrc = (id: string, mood: CompanionMood, px: (typeof COMPANION_PX)[number]) => `${ANIM_BASE || "/companions/anim"}/${px}/${id}-${mood}.webp`;
 /** The loop actually played: the one asked if this companion has it, else its idle loop. */
 const loopOf = (id: string, mood: CompanionMood): CompanionMood | null => {
   const has = ANIMATED_COMPANIONS[id];
