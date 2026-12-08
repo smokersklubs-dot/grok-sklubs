@@ -36,6 +36,7 @@ import { continueAfterStepLimit, expireOrphanApprovals, interrupt, isRunning, re
 // D-23 (accountcomputers.ts): a bot with a task running keeps its account's computer; a card goes on by itself once it is free.
 setTaskRunning(isRunning); setAccountResume(continueAfterStepLimit);
 import { startMediaJobs } from "./mediajobs.js";
+import { startTripoWorker } from "./tripo/server.js";
 import { gracefulStop } from "./agent/restartguard.js";
 import { crashedTurn, TurnCrashed } from "./agent/crashguard.js";
 import { rowScope } from "./store.js";
@@ -127,6 +128,7 @@ if (process.env.NO_SCHEDULER !== "1") startGithubIssueWorker();
 if (computerKind() === "linux") startStudioExports();
 startAutoBackup();
 startHealthChecks(); startMediaJobs(); // Wan2GP runs left open by a restart (mediajobs.ts)
+startTripoWorker(); // Tripo generations pending at the stop are followed again, outputs downloaded (tripo/server.ts)
 // The Sentinelle (sentinel/): a read-only scan every SENTINEL_EVERY_MIN minutes, incidents and alerts to the owner/operators.
 startSentinel();
 // « Annonces » (announcements.ts): push and e-mail of announcements, once per reader, every minute.
