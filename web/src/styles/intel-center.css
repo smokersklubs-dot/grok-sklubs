@@ -68,3 +68,26 @@
   .ic-loop { grid-template-columns: 1fr; }
   .ic-brain { padding: 16px 14px 12px 18px; }
 }
+
+/* Live sections read from the central server */
+.ic-note { margin: 0; padding: 10px 12px; border-radius: var(--r-md); font-size: 13.5px; line-height: 1.45; background: var(--surface-2); color: var(--text-2); max-width: 78ch; }
+.ic-note.is-offline, .ic-note.is-unavailable { background: var(--warn-soft); color: var(--text); }
+.ic-data { min-width: 760px; }
+.ic-data.ic-compact { min-width: 460px; }
+.ic-num { text-align: right !important; font-variant-numeric: tabular-nums; }
+.ic-mono { font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 12px; }
+.ic-sub { display: block; margin-top: 3px; font-size: 11.5px; font-weight: 500; color: var(--text-3); }
+.ic-procs { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ic-proc { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); min-width: 0; }
+.ic-proc.is-proposed { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.ic-proc.is-retired { opacity: 0.7; }
+.ic-proc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.ic-proc-title { min-width: 0; }
+.ic-proc-title strong { display: block; font-size: 14px; color: var(--text); overflow-wrap: anywhere; }
+.ic-proc-body { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--text-2); white-space: pre-line; overflow-wrap: anywhere; }
+.ic-proc-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.ic-badge { flex: none; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 650; background: var(--surface-2); color: var(--text-2); }
+.ic-badge.is-proposed { background: var(--accent-soft); color: var(--accent); }
+.ic-badge.is-active { background: var(--ok-soft); color: var(--ok); }
+.ic-more { align-self: flex-start; }
+@media (max-width: 420px) { .ic-proc-head { flex-direction: column; gap: 6px; } .ic-data.ic-compact { min-width: 0; } .ic-compact th, .ic-compact td { padding-left: 8px; padding-right: 8px; } }
