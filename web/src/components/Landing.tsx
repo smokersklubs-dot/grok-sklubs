@@ -16,6 +16,7 @@ import { api } from "../api";
 import { euros, tn, useLocale, useT, type Key } from "../i18n";
 import { useStore } from "../store";
 import type { HostedPlan, TeamFileLook } from "../types";
+import { DEFAULT_CHARACTER } from "../types";
 import { Icon, type IconName } from "./Icon";
 import { useDownloads, visitorOs } from "./LandingApps";
 import { LandingDownloads } from "./LandingDownloads";
@@ -66,7 +67,8 @@ const SAFE: { icon: IconName; title: Key; text: Key }[] = [
   { icon: "check", title: "ln.safe.i4t", text: "ln.safe.i4" },
 ];
 const FAQ: [Key, Key][] = [["ln.faq.q1", "ln.faq.a1"], ["ln.faq.q2", "ln.faq.a2"], ["ln.faq.q3", "ln.faq.a3"], ["ln.faq.q4", "ln.faq.a4"], ["lp.faq.q3", "lp.faq.a3"], ["ln.faq.q5", "ln.faq.a5"], ["lp.faq.q7", "lp.faq.a7"], ["lp.faq.q5", "lp.faq.a5"]];
-const FAMILIES: { type: "mascot" | "dots" | "muse"; title: Key; text: Key }[] = [
+const FAMILIES: { type: "companion" | "mascot" | "dots" | "muse"; title: Key; text: Key }[] = [
+  { type: "companion", title: "ln.chars.companion", text: "ln.chars.companionD" },
   { type: "mascot", title: "ln.chars.mascot", text: "ln.chars.mascotD" },
   { type: "dots", title: "ln.chars.dots", text: "ln.chars.dotsD" },
   { type: "muse", title: "ln.chars.muse", text: "ln.chars.museD" },
@@ -146,7 +148,7 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
     const order = [m[0], u[0], m[1], d[0], m[2] ?? u[1]].filter(Boolean) as DeskBot[];
     return order.length >= 3 ? order : team;
   }, [team]);
-  const byFamily = (type: string) => team.filter((b) => (b.look.character?.type ?? "mascot") === type);
+  const byFamily = (type: string) => team.filter((b) => (b.look.character?.type ?? "companion") === type);
   const links = data?.hosted?.links ?? ({ privacy: loc === "fr" ? "/confidentialite" : "/privacy" } as Partial<NonNullable<LandingData["hosted"]>["links"]>);
   const go = (id: string) => { document.getElementById(id)?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" }); };
   const nav: [string, Key][] = [["what", "ln.nav.what"], ["free", "ln.nav.free"], ["safety", "ln.nav.safety"], ["download", "ln.nav.download"], ...(plans.length ? [["plans", "ln.nav.plans"] as [string, Key]] : []), ["faq", "ln.nav.faq"]];
@@ -273,10 +275,11 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
             <div className="ln-families">
               {FAMILIES.map((f, i) => {
                 const cast = byFamily(f.type).slice(0, 3);
-                const shown = cast.length ? cast : team.slice(i, i + 1);
+                // « Compagnons »: the templates wear companions; a classic family shows one of the team in its style.
+                const shown = cast.length ? cast : team.slice(i, i + 1).map((b) => ({ ...b, look: { ...b.look, character: { ...(b.look.character ?? DEFAULT_CHARACTER), type: f.type } } }));
                 return (
                   <article key={f.type} className="ln-family pub-glow ln-reveal" style={{ "--d": i } as React.CSSProperties}>
-                    <div className="ln-family-cast" aria-hidden="true">{shown.map((b, j) => <Bot key={b.name} b={b} size={j === 0 ? 108 : 76} state={mood} interactive={j === 0} />)}</div>
+                    <div className="ln-family-cast" aria-hidden="true">{shown.map((b, j) => <Bot key={b.name} b={b} size={j === 0 ? (shown.length > 2 ? 92 : 108) : shown.length > 2 ? 60 : 76} state={mood} interactive={j === 0} />)}</div>
                     <h3>{t(f.title)}</h3>
                     <p>{t(f.text)}</p>
                     <p className="ln-family-names">{shown.map((b) => b.name).join(" · ")}</p>

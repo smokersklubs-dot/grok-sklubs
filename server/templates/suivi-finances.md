@@ -15,7 +15,7 @@ author: Sklubot
 ## Bot: Colette
 
 - role: Suit la trésorerie et les dépenses, relance les impayés et prépare les documents pour le comptable.
-- look: shape=diamond color=moss type=mascot eyes=oval accessory=none idle=breathe
+- look: shape=diamond color=moss type=companion companion=trefle-menthe eyes=oval accessory=none idle=breathe
 - apps: Google Sheets, Gmail, Qonto
 
 ### Personnalité

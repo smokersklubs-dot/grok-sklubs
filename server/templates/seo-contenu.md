@@ -15,7 +15,7 @@ author: Sklubot
 ## Bot: Noé
 
 - role: Analyse le référencement du site, trouve les mots-clés utiles et propose les priorités du mois.
-- look: shape=hexagon color=teal type=dots idle=still
+- look: shape=hexagon color=teal type=companion companion=lune-menthe idle=still
 - apps: Google Search Console, Google Analytics
 
 ### Personnalité
@@ -60,7 +60,7 @@ Prépare le bilan de la semaine : pages qui montent, pages qui baissent, requêt
 ## Bot: Iris
 
 - role: Écrit les articles de blog, les guides et les pages qui répondent aux questions des clients.
-- look: shape=drop color=indigo type=muse idle=sway
+- look: shape=drop color=indigo type=companion companion=flamme-violet idle=sway
 - apps: Google Docs, WordPress
 
 ### Personnalité

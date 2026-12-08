@@ -16,10 +16,10 @@ export interface DeskBot { name: string; job: string; look: TeamFileLook }
 /** A team to show before the gallery has loaded (and on /telecharger): the looks of real templates' first bots. */
 const look = (shape: AvatarShape, color: AvatarColor, character: Partial<CharacterLook>): TeamFileLook => ({ shape, color, character: { ...DEFAULT_CHARACTER, ...character } });
 export const FALLBACK: { name: string; job: Key; look: TeamFileLook }[] = [
-  { name: "Paloma", job: "lp.role.assistant", look: look("egg", "amber", { type: "muse" }) },
-  { name: "Capucine", job: "lp.role.shop", look: look("mochi", "rose", { accessory: "bow" }) },
-  { name: "Basile", job: "lp.role.support", look: look("squircle", "sky", { accessory: "headset", eyes: "round" }) },
-  { name: "Ernest", job: "lp.role.research", look: look("octagon", "ink", { type: "dots" }) },
+  { name: "Paloma", job: "lp.role.assistant", look: look("egg", "amber", { companion: "fantome-lilas" }) },
+  { name: "Capucine", job: "lp.role.shop", look: look("mochi", "rose", { companion: "galet-rose" }) },
+  { name: "Basile", job: "lp.role.support", look: look("cloud", "moss", { companion: "nuage-menthe" }) },
+  { name: "Ernest", job: "lp.role.research", look: look("octagon", "ink", { companion: "boule-violet" }) },
 ];
 
 const lookOf = (b: { name: string; look: TeamFileLook }) => ({ shape: b.look.shape ?? "pebble", color: b.look.color ?? "indigo", name: b.name, character: b.look.character });

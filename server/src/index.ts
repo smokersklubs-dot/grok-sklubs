@@ -85,6 +85,8 @@ if (builtIndex) {
   // revalidated after (RFC 9111 §5.2.2.1 max-age; RFC 5861 stale-while-revalidate).
   app.use("/promo/*", async (c, next) => { await next(); if (c.res.ok && !c.res.headers.has("cache-control")) c.header("cache-control", "public, max-age=604800, stale-while-revalidate=86400"); });
   app.use("/fonts/*", async (c, next) => { await next(); if (c.res.ok && !c.res.headers.has("cache-control")) c.header("cache-control", "public, max-age=2592000, stale-while-revalidate=86400"); });
+  // « Compagnons » (web/public/companions): the bots' pictures change only with a release; a week in the browser's cache.
+  app.use("/companions/*", async (c, next) => { await next(); if (c.res.ok) c.header("cache-control", "public, max-age=604800"); });
   app.use("*", htmlNoTransform());
   app.use("*", serveStatic({ root: path.relative(process.cwd(), config.webDist) || "." }));
   // Audit 14: an address the app does not have is answered with the app (it shows « page introuvable », web/src/components/

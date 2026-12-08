@@ -13,8 +13,17 @@ export function stateOf(live: Pick<Live, "running" | "awaiting"> & Partial<Pick<
   return "idle";
 }
 
-export function familyOf(look: Look): "mascot" | "dots" | "muse" {
+export function familyOf(look: Look): "companion" | "mascot" | "dots" | "muse" {
+  // « Compagnons » (server companions.ts): the server always sends a companion bot's picture id.
+  if (look.type === "companion") return "companion";
   return look.type === "dots" || look.type === "muse" ? look.type : "mascot";
+}
+const COMPANION_ID = /^[a-z]+-[a-z-]+$/;
+/** The companion's picture on the bot's own server (web/public/companions): 96 px, or 256 px for large faces. */
+export function companionUri(origin: string | null, companion: unknown, size: number, scale = 2): string | null {
+  if (!origin) return null;
+  const id = typeof companion === "string" && COMPANION_ID.test(companion) ? companion : "boule-violet";
+  return `${origin.replace(/\/+$/, "")}/companions/${size * scale > 96 ? 256 : 96}/${id}.webp`;
 }
 export function intensityOf(look: Look): number {
   return Math.max(0.08, Math.min(1, Number.isFinite(look.intensity) ? look.intensity! : 0.6));

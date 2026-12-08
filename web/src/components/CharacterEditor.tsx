@@ -10,6 +10,8 @@ import { EUPHORIA_MS, playShout } from "../lib/cheer";
 import { useStore } from "../store";
 import { Character, validHex } from "./Character";
 import { Toggle } from "./ui";
+import { CompanionPicker, withCompanion } from "./CompanionPicker";
+import { companionFor } from "../types";
 
 /** States offered on the preview, in the order shown. */
 const TRY_STATES: CharacterState[] = ["idle", "thinking", "working", "waiting", "listening", "speaking", "happy", "euphoric", "sleeping"];
@@ -44,6 +46,10 @@ export function LookPicker({
 }) {
   const t = useT();
   const custom = validHex(character?.customColor);
+  // « Compagnons »: a shape among 18, then one of its colours.
+  if (character && onCharacter && (character.type ?? "companion") === "companion") {
+    return <CompanionPicker value={companionFor({ shape, color, character })} onChange={(id) => onCharacter(withCompanion(character, id))} />;
+  }
   const showShapes = (character?.type ?? "mascot") === "mascot";
   const mascot = character ? { ...character, type: "mascot" as const } : undefined;
   return (
@@ -99,7 +105,7 @@ export function TypeCards({ shape, color, character, onChange, compact = false }
     <div className={`type-cards ${compact ? "is-compact" : ""}`} role="radiogroup" aria-label={t("look.type")}>
       {CHARACTER_TYPES.map((ty) => (
         <button key={ty} type="button" role="radio" aria-checked={character.type === ty} title={compact ? t(`type.${ty}.text`) : undefined} className={`type-card ${character.type === ty ? "is-selected" : ""}`} onClick={() => onChange({ ...character, type: ty })}>
-          <Character bot={{ shape, color, character: { ...character, type: ty } }} size={52} label={null} />
+          <Character bot={{ shape, color, character: { ...character, type: ty, companion: companionFor({ shape, color, character }) } }} size={52} label={null} />
           <span className="type-card-text">
             <span className="choice-title">{t(`type.${ty}.title`)}</span>
             {!compact && <span className="choice-text">{t(`type.${ty}.text`)}</span>}
@@ -230,6 +236,7 @@ export function CharacterEditor({
   const set = <K extends keyof CharacterLook>(k: K, v: CharacterLook[K]) => onCharacter({ ...character, [k]: v });
   const calmSystem = useReducedMotion();
   const mascot = character.type === "mascot";
+  const companion = character.type === "companion";
   return (
     <div className="chr-editor">
       <div className="field chr-editor-type">
@@ -240,7 +247,7 @@ export function CharacterEditor({
       <div className="chr-editor-controls">
         {calmSystem && <p className="field-hint">{t("look.reducedMotion")}</p>}
         <div className="field">
-          <span className="field-label">{mascot ? `${t("look.shape")} · ${t("look.colour")}` : t("look.colour")}</span>
+          <span className="field-label">{mascot || companion ? `${t("look.shape")} · ${t("look.colour")}` : t("look.colour")}</span>
           <LookPicker name={name} shape={shape} color={color} character={character} onShape={onShape} onColor={onColor} onCharacter={onCharacter} />
         </div>
         {mascot && (
@@ -288,10 +295,10 @@ export function CharacterEditor({
             <span className="muted small">{t("look.lively")}</span>
           </div>
         </div>
-        <div className="chr-toggles">
+        {!companion && <div className="chr-toggles">
           <label className="chr-toggle-row"><span>{t("look.follow")}</span><Toggle checked={character.followCursor} onChange={(v) => set("followCursor", v)} label={t("look.follow")} /></label>
           <label className="chr-toggle-row"><span>{t("look.blink")}</span><Toggle checked={character.blink} onChange={(v) => set("blink", v)} label={t("look.blink")} /></label>
-        </div>
+        </div>}
         <JoyToggles character={character} onChange={onCharacter} />
       </div>
     </div>

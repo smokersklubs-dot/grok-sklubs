@@ -8,7 +8,7 @@ import { tr } from "./i18n.js"; import { localize } from "./lang/index.js";
 import { fetchProblem, guardedFetch } from "./net.js";
 import { routines } from "./routines.js";
 import {
-  ACCESSORIES, AVATAR_COLORS, AVATAR_SHAPES, CHARACTER_TYPES, DEFAULT_CHARACTER, EYE_STYLES, IDLE_MOTIONS, maskSecrets,
+  ACCESSORIES, AVATAR_COLORS, AVATAR_SHAPES, CHARACTER_TYPES, DEFAULT_CHARACTER, isCompanionId, EYE_STYLES, IDLE_MOTIONS, maskSecrets,
   TEAM_FILE_FORMAT, TEAM_FILE_VERSION, TEMPLATE_CATEGORIES, TEMPLATE_ICONS,
   type AvatarColor, type AvatarShape, type Character, type GrokImportRoutine, type GrokImportSkill,
   type GrokImportStripped, type GrokImportWarning, type Locale, type TeamFileBot, type TeamFileChoice, type TeamFileExport,
@@ -55,7 +55,7 @@ const SKILL_FIELDS = aliases({ when: ["quand", "declencheur", "trigger"] });
 const ROUTINE_FIELDS = aliases({ cron: [], timezone: ["fuseau", "fuseauhoraire", "tz"], schedule: ["horaire", "frequence", "quand", "when"] });
 const LOOK_KEYS = aliases({
   shape: ["forme"], color: ["couleur"], type: [], eyes: ["yeux"], accessory: ["accessoire"], idle: ["mouvement", "repos"],
-  mouth: ["bouche"], cheeks: ["joues"], intensity: ["intensite", "energie"], tint: ["teinte", "customcolor"],
+  mouth: ["bouche"], cheeks: ["joues"], intensity: ["intensite", "energie"], tint: ["teinte", "customcolor"], companion: ["compagnon"],
 });
 /** Fields and sections that are refused on purpose (not just unknown): the preview says they were "not allowed". */
 const FORBIDDEN = /model|modele|autonom|approv|validation|confiance|trust|effort|memor|souvenir|computer|ordinateur|machine|desktop|connect|integration|mcp|vault|coffre|key|cle|token|jeton|password|motdepasse|secret|cookie|credential|identifiant|workspace|espacedetravail|permission|tool|outil|telegram|webhook|voice|voix|email|mail|telephone|phone|budget|plafond|cap$|spend|section|partage|share|primary|disabled/;
@@ -331,8 +331,9 @@ export function parseLook(raw: string, unknown: (k: string) => void): TeamFileLo
     else c[key] = v;
   }
   // Only the look: the character's behaviour settings (cursor, euphoria, shouting) keep their defaults.
-  const ch = cleanCharacter({ type: c.type, eyes: c.eyes, accessory: c.accessory, idle: c.idle, mouth: c.mouth, cheeks: c.cheeks, intensity: c.intensity, customColor: c.customColor ?? null });
-  return { shape, color, character: { ...DEFAULT_CHARACTER, type: ch.type, eyes: ch.eyes, accessory: ch.accessory, idle: ch.idle, mouth: ch.mouth, cheeks: ch.cheeks, intensity: ch.intensity, customColor: ch.customColor } };
+  // « Compagnons »: a file written before the collection (no companion= key) shows the companion its old look maps to.
+  const ch = cleanCharacter({ type: c.type, eyes: c.eyes, accessory: c.accessory, idle: c.idle, mouth: c.mouth, cheeks: c.cheeks, intensity: c.intensity, customColor: c.customColor ?? null, ...("companion" in c ? { companion: isCompanionId(c.companion) ? c.companion : null } : {}) });
+  return { shape, color, character: { ...DEFAULT_CHARACTER, type: ch.type, companion: ch.companion, eyes: ch.eyes, accessory: ch.accessory, idle: ch.idle, mouth: ch.mouth, cheeks: ch.cheeks, intensity: ch.intensity, customColor: ch.customColor } };
 }
 
 // ── Writing (export) ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -348,6 +349,8 @@ export function lookLine(look: { shape: AvatarShape | null; color: AvatarColor |
   if (look.shape) parts.push(`shape=${look.shape}`);
   if (look.color) parts.push(`color=${look.color}`);
   parts.push(`type=${c.type}`);
+  // « Compagnons »: always written for the classic types too ("none"), so they read back as chosen, not as an old file.
+  if (c.companion || c.type !== "companion") parts.push(`companion=${c.companion ?? "none"}`);
   if (c.eyes !== d.eyes) parts.push(`eyes=${c.eyes}`);
   if (c.accessory !== d.accessory) parts.push(`accessory=${c.accessory}`);
   if (c.idle !== d.idle) parts.push(`idle=${c.idle}`);
