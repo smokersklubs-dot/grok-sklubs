@@ -1,0 +1,41 @@
+{
+  "blender": "4.3.2",
+  "seed": 721,
+  "hair_strands": 118006,
+  "hair_representation": "Native curves and Principled Hair BSDF in Cycles",
+  "static_art_master": true,
+  "runtime_parity": false,
+  "core_glb_excludes_hair": true,
+  "resolution": 768,
+  "samples": 256,
+  "preview_rendered": true,
+  "proportions": {
+    "body_radii": [
+      0.8,
+      0.61,
+      0.87
+    ],
+    "eye_outer_radii": [
+      0.137,
+      0.061,
+      0.147
+    ],
+    "eye_black_radii": [
+      0.116,
+      0.052,
+      0.129
+    ],
+    "feet_radii": [
+      0.18,
+      0.18,
+      0.11
+    ]
+  },
+  "source_sha256": "f7bd50ef2c23bbd45c371e1a16ce1d331683e6bb6dc50ce36e50dbb6d7795de4",
+  "reference": {
+    "filename": "SKLUBOT : six compagnons tout doux.png",
+    "sha256": "4b24ace5301099c4ffd7045d92c9442fd55247d3422e142926ec40eeadf81beb",
+    "packed_in_blend": true
+  },
+  "render_seconds": 189.2
+}

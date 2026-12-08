@@ -122,21 +122,23 @@ export function createBouleRenderer(host, initial = {}) {
     renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, compact ? 1.25 : 1.75));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .96;
     renderer.setClearColor(0, 0); renderer.domElement.setAttribute('aria-hidden', 'true');
     renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block'; host.append(renderer.domElement);
     renderer.debug.onShaderError = () => fail(new Error('Boule shader compilation failed'));
-    const hemisphere = new THREE.HemisphereLight('#fff8ff', '#73738a', 2.05); scene.add(hemisphere);
-    const key = new THREE.DirectionalLight('#fff8ef', 2.9); key.position.set(-3.5, 5, 4.5); scene.add(key);
-    const fill = new THREE.DirectionalLight('#dceaff', 1.1); fill.position.set(3.8, 1.5, 3.5); scene.add(fill);
-    const rim = new THREE.DirectionalLight('#ffffff', 2.2); rim.position.set(1.5, 4, -3.2); scene.add(rim);
-    model = makeBouleModel({ color: colorHex(), compact }); scene.add(model.root);
+    const hemisphere = new THREE.HemisphereLight('#fffaff', '#51435f', .82); scene.add(hemisphere);
+    const key = new THREE.DirectionalLight('#fff9f3', 2.4); key.position.set(-3.5, 5, 4.5); scene.add(key);
+    const fill = new THREE.DirectionalLight('#e5edff', .75); fill.position.set(3.8, 1.5, 3.5); scene.add(fill);
+    const rim = new THREE.DirectionalLight('#ffffff', 1.4); rim.position.set(1.5, 4, -3.2); scene.add(rim);
+    model = makeBouleModel({ color: colorHex(), compact,
+      antialias: renderer.getContext().getContextAttributes()?.antialias === true });
+    scene.add(model.root);
     const shadowMaterial = own(new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
       uniforms: {}, vertexShader: 'varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
       fragmentShader: 'varying vec2 vUv; void main(){float r=length((vUv-.5)*2.0); float a=exp(-r*r*5.5)*.24*(1.0-smoothstep(.70,1.0,r)); gl_FragColor=vec4(.20,.17,.27,a);}' }));
     const shadow = new THREE.Mesh(own(new THREE.PlaneGeometry(3.1, 2.25)), shadowMaterial);
-    shadow.rotation.x = -Math.PI / 2; shadow.position.set(0, -1.13, 0); scene.add(shadow);
+    shadow.rotation.x = -Math.PI / 2; shadow.position.set(0, -1.025, 0); scene.add(shadow);
     function resize() {
       if (disposed) return;
       const width = host.clientWidth, height = host.clientHeight;
@@ -144,7 +146,7 @@ export function createBouleRenderer(host, initial = {}) {
       if (!sized) { cancelAnimationFrame(raf); raf = 0; return; }
       renderer.setSize(width, height, false); camera.aspect = width / height;
       const tangent = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-      const distance = Math.max(2.55 / (2 * tangent), 2.65 / (2 * tangent * camera.aspect));
+      const distance = Math.max(2.38 / (2 * tangent), 2.65 / (2 * tangent * camera.aspect));
       camera.position.set(0, .19, distance); camera.lookAt(0, -.015, 0); camera.updateProjectionMatrix();
       invalidate();
     }

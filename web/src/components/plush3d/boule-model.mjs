@@ -2,40 +2,40 @@ import * as THREE from 'three';
 import { makeFurGeometry, makeFurMaterial } from './boule-fur.mjs';
 import { PLUSH_ACCESSORY_SLOTS } from './accessory-contract.mjs';
 
-/** Original procedural prototype of catalogue shape 01; not a production GLB/rig. */
-export function makeBouleModel({ color, compact }) {
+/** Catalogue-aligned procedural art pass; the groomed Blender master is a separate asset. */
+export function makeBouleModel({ color, compact, antialias = true }) {
   const resources = new Set(), own = resource => { resources.add(resource); return resource; };
   const root = new THREE.Group(); root.name = 'boule-01';
   const body = new THREE.Group(); body.name = 'body'; root.add(body);
-  const fur = makeFurMaterial(color); own(fur.material);
-  const skin = own(new THREE.MeshPhysicalMaterial({ color, roughness: .93, sheen: .8, sheenRoughness: 1, sheenColor: color }));
+  const fur = makeFurMaterial(color, antialias); own(fur.material);
+  const skin = own(new THREE.MeshPhysicalMaterial({ color, roughness: 1, sheen: .65, sheenRoughness: 1, sheenColor: color }));
   const eyeBlack = own(new THREE.MeshPhysicalMaterial({ color: '#08080c', roughness: .11,
     clearcoat: 1, clearcoatRoughness: .06, envMapIntensity: .85 }));
-  const eyeWhite = own(new THREE.MeshStandardMaterial({ color: '#e9e4ed', roughness: .34 }));
+  const eyeWhite = own(new THREE.MeshStandardMaterial({ color: '#d8cedb', roughness: .44 }));
   const glint = own(new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }));
   const mouthBlack = own(new THREE.MeshBasicMaterial({ color: '#170e22' }));
   const tongueMat = own(new THREE.MeshStandardMaterial({ color: '#e9a1bd', roughness: .78 }));
   const sphere = own(new THREE.SphereGeometry(1, compact ? 24 : 36, compact ? 18 : 28));
   let furStrands = 0;
-  function furry(radii, count, seed, face = false) {
+  function furry(radii, count, seed, face = false, kind = 'body') {
     const group = new THREE.Group(), core = new THREE.Mesh(sphere, skin);
     core.scale.set(...radii); group.add(core);
     const strands = Math.round(count * (compact ? .42 : 1)); furStrands += strands;
-    const geometry = own(makeFurGeometry(strands, radii, seed, face));
+    const geometry = own(makeFurGeometry(strands, radii, seed, face, kind));
     const hair = new THREE.Mesh(geometry, fur.material); hair.name = 'fur'; group.add(hair);
     return group;
   }
-  body.add(furry([.84, .96, .65], 26000, 13, true));
+  body.add(furry([.84, .89, .64], 26000, 13, true));
   const feet = [-1, 1].map(side => {
-    const foot = furry([.22, .14, .26], 1200, side + 50);
-    foot.name = side < 0 ? 'left-foot' : 'right-foot'; foot.position.set(side * .31, -.96, .11);
+    const foot = furry([.19, .10, .22], 1200, side + 50, false, 'foot');
+    foot.name = side < 0 ? 'left-foot' : 'right-foot'; foot.position.set(side * .29, -.90, .10);
     body.add(foot); return foot;
   });
-  const leftArm = new THREE.Group(); leftArm.name = 'left-arm'; leftArm.position.set(-.73, -.19, .035);
-  const wavingHand = furry([.155, .30, .16], 1900, 7); wavingHand.position.set(-.10, .22, 0);
-  wavingHand.rotation.z = .42; leftArm.add(wavingHand); body.add(leftArm);
-  const rightArm = new THREE.Group(); rightArm.name = 'right-arm'; rightArm.position.set(.76, -.20, .04);
-  const restingHand = furry([.15, .29, .16], 1900, 11); restingHand.position.set(.03, -.11, 0);
+  const leftArm = new THREE.Group(); leftArm.name = 'left-arm'; leftArm.position.set(-.78, -.13, .055);
+  const wavingHand = furry([.15, .25, .16], 1900, 7, false, 'arm'); wavingHand.position.set(-.17, .20, .03);
+  wavingHand.rotation.z = .48; leftArm.add(wavingHand); body.add(leftArm);
+  const rightArm = new THREE.Group(); rightArm.name = 'right-arm'; rightArm.position.set(.77, -.23, .04);
+  const restingHand = furry([.14, .25, .15], 1900, 11, false, 'arm'); restingHand.position.set(.055, -.085, 0);
   restingHand.rotation.z = .18; rightArm.add(restingHand); body.add(rightArm);
 
   function mesh(material, scale, position) {
@@ -43,33 +43,33 @@ export function makeBouleModel({ color, compact }) {
   }
   const eyes = [-1, 1].map(side => {
     const socket = new THREE.Group(); socket.name = side < 0 ? 'left-eye' : 'right-eye';
-    socket.position.set(side * .28, .28, .592);
-    const normal = new THREE.Vector3(side * .28 / (.84 ** 2), .28 / (.96 ** 2), .592 / (.65 ** 2)).normalize();
+    socket.position.set(side * .257, .295, .577);
+    const normal = new THREE.Vector3(side * .257 / (.84 ** 2), .295 / (.89 ** 2), .577 / (.64 ** 2)).normalize();
     socket.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
     const visible = new THREE.Group(); visible.name = 'eye-opening'; socket.add(visible);
-    visible.add(mesh(eyeWhite, [.165, .177, .072], [0, 0, .018]));
+    visible.add(mesh(eyeWhite, [.136, .144, .041], [0, 0, .010]));
     const pupil = new THREE.Group(); pupil.name = 'pupil'; visible.add(pupil);
-    pupil.add(mesh(eyeBlack, [.141, .153, .080], [0, 0, .056]));
-    pupil.add(mesh(glint, [.041, .045, .013], [-.043, .057, .123]));
-    pupil.add(mesh(glint, [.015, .017, .010], [.044, -.052, .121]));
-    const lid = mesh(skin, [.163, .174, .077], [0, 0, .031]);
+    pupil.add(mesh(eyeBlack, [.126, .135, .050], [0, 0, .026]));
+    pupil.add(mesh(glint, [.028, .031, .008], [-.038, .049, .071]));
+    pupil.add(mesh(glint, [.008, .009, .005], [.035, -.041, .070]));
+    const lid = mesh(skin, [.135, .143, .044], [0, 0, .017]);
     lid.name = 'eyelid'; lid.visible = false; socket.add(lid);
-    const lidPath = new THREE.QuadraticBezierCurve3(new THREE.Vector3(-.12, 0, .112),
-      new THREE.Vector3(0, -.043, .128), new THREE.Vector3(.12, 0, .112));
-    const crease = new THREE.Mesh(own(new THREE.TubeGeometry(lidPath, 16, .010, 6, false)), mouthBlack);
+    const lidPath = new THREE.QuadraticBezierCurve3(new THREE.Vector3(-.104, 0, .073),
+      new THREE.Vector3(0, -.034, .080), new THREE.Vector3(.104, 0, .073));
+    const crease = new THREE.Mesh(own(new THREE.TubeGeometry(lidPath, 16, .008, 6, false)), mouthBlack);
     crease.name = 'eyelid-crease'; crease.visible = false; socket.add(crease);
     body.add(socket); return { socket, visible, pupil, lid, crease };
   });
 
-  const mouth = new THREE.Group(); mouth.name = 'mouth'; mouth.position.set(0, -.018, .657); body.add(mouth);
-  const smileCurve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(-.125, .016, .027),
-    new THREE.Vector3(0, -.093, .045), new THREE.Vector3(.125, .016, .027));
-  const smile = new THREE.Mesh(own(new THREE.TubeGeometry(smileCurve, 24, .017, 8, false)), mouthBlack); mouth.add(smile);
-  const openMouth = mesh(mouthBlack, [.102, .065, .018], [0, -.029, .042]); openMouth.visible = false; mouth.add(openMouth);
-  const tongue = mesh(tongueMat, [.058, .020, .008], [0, -.055, .061]); tongue.visible = false; mouth.add(tongue);
+  const mouth = new THREE.Group(); mouth.name = 'mouth'; mouth.position.set(0, .11, .638); body.add(mouth);
+  const smileCurve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(-.11, .012, .023),
+    new THREE.Vector3(0, -.078, .033), new THREE.Vector3(.11, .012, .023));
+  const smile = new THREE.Mesh(own(new THREE.TubeGeometry(smileCurve, 24, .014, 8, false)), mouthBlack); mouth.add(smile);
+  const openMouth = mesh(mouthBlack, [.087, .055, .014], [0, -.023, .034]); openMouth.visible = false; mouth.add(openMouth);
+  const tongue = mesh(tongueMat, [.050, .017, .006], [0, -.046, .049]); tongue.visible = false; mouth.add(tongue);
 
-  const anchorPositions = { head: [0, 1.06, 0], face: [0, .15, .77], left: [-.95, .04, 0],
-    right: [.95, .04, 0], back: [0, .18, -.73] };
+  const anchorPositions = { head: [0, .99, 0], face: [0, .18, .72], left: [-1.04, .02, 0],
+    right: [.98, -.04, 0], back: [0, .18, -.70] };
   const anchorNormals = { head: [0, 1, 0], face: [0, .1, 1], left: [-1, 0, 0], right: [1, 0, 0], back: [0, 0, -1] };
   const anchors = PLUSH_ACCESSORY_SLOTS.map(name => {
     const anchor = new THREE.Group(); anchor.name = name; anchor.position.set(...anchorPositions[name]);
@@ -94,15 +94,16 @@ export function makeBouleModel({ color, compact }) {
       const opening = sleeping ? .025 : Math.max(.035, 1 - blink);
       for (const eye of eyes) {
         eye.visible.scale.y = opening;
-        eye.pupil.position.set(active ? gaze[0] * .021 : 0, active ? gaze[1] * .018 : 0, 0);
+        eye.visible.visible = opening >= .13;
+        eye.pupil.position.set(active ? gaze[0] * .013 : 0, active ? gaze[1] * .012 : 0, 0);
         eye.lid.visible = opening < .13; eye.crease.visible = opening < .13;
       }
       const speaking = state === 'speaking' && active;
       const amplitude = speaking ? Math.max(0, Math.min(1, level)) : 0;
       openMouth.visible = amplitude > .035; tongue.visible = amplitude > .28;
-      openMouth.scale.y = .019 + amplitude * .095;
-      tongue.position.y = -.025 - amplitude * .056;
-      tongue.scale.y = .010 + amplitude * .012;
+      openMouth.scale.y = .016 + amplitude * .078;
+      tongue.position.y = -.021 - amplitude * .046;
+      tongue.scale.y = .008 + amplitude * .010;
       smile.scale.y = 1 - amplitude * .3;
       fur.tick(time, active);
     },

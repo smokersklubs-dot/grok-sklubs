@@ -9,23 +9,35 @@ const names = { violet: 'Violet', mint: 'Menthe', sky: 'Bleu ciel', rose: 'Rose'
   orange: 'Orange mandarine', sun: 'Jaune soleil', emerald: 'Vert émeraude', turquoise: 'Turquoise',
   midnight: 'Bleu nuit', pearl: 'Blanc perle', charcoal: 'Noir charbon' };
 const choices = { colorId: 'violet', state: 'idle', angle: 'front', level: .45, paused: false, reducedMotion: reduced.matches };
-let instance = null, generation = 0, destroyed = false;
+let instance = null, generation = 0, destroyed = false, beforeComparison = null;
 const removers = [];
 const listen = (target, type, callback) => {
   target.addEventListener(type, callback); removers.push(() => target.removeEventListener(type, callback));
 };
 function renderControls() {
-  for (const button of root.querySelectorAll('[data-color]')) button.setAttribute('aria-pressed', String(button.dataset.color === choices.colorId));
-  for (const button of root.querySelectorAll('[data-angle]')) button.setAttribute('aria-pressed', String(button.dataset.angle === choices.angle));
-  for (const button of root.querySelectorAll('[data-state]')) button.setAttribute('aria-pressed', String(button.dataset.state === choices.state));
+  const comparing = beforeComparison !== null;
+  for (const [attribute, selected] of [['color', choices.colorId], ['angle', choices.angle], ['state', choices.state]]) {
+    for (const button of root.querySelectorAll(`[data-${attribute}]`)) {
+      button.setAttribute('aria-pressed', String(button.dataset[attribute] === selected));
+      button.disabled = comparing;
+    }
+  }
+  root.dataset.comparing = String(comparing);
+  root.querySelector('[data-reference-panel]').hidden = !comparing;
+  root.querySelector('[data-reference-note]').hidden = !comparing;
+  const compare = root.querySelector('[data-compare]');
+  compare.setAttribute('aria-pressed', String(comparing));
+  compare.textContent = comparing ? 'Fermer la comparaison' : 'Comparer à l’original';
   root.querySelector('[data-color-name]').textContent = names[choices.colorId];
   root.querySelector('[data-level-row]').hidden = choices.state !== 'speaking';
   root.querySelector('[data-level-value]').textContent = `${Math.round(choices.level * 100)} %`;
   const pause = root.querySelector('[data-pause]');
-  pause.setAttribute('aria-pressed', String(choices.paused)); pause.textContent = choices.paused ? 'Reprendre' : 'Mettre en pause';
+  pause.setAttribute('aria-pressed', String(choices.paused));
+  pause.textContent = comparing ? 'Reprendre l’aperçu' : choices.paused ? 'Reprendre' : 'Mettre en pause';
   const motionOff = choices.paused || choices.reducedMotion;
   root.querySelector('[data-touch]').disabled = motionOff || root.dataset.status !== 'ready';
-  root.querySelector('[data-hint]').textContent = choices.reducedMotion ? 'Mouvement réduit : les couleurs et les vues restent disponibles.'
+  root.querySelector('[data-hint]').textContent = comparing ? 'Observe la silhouette, les yeux et la fourrure dans les deux vues.'
+    : choices.reducedMotion ? 'Mouvement réduit : les couleurs et les vues restent disponibles.'
     : choices.paused ? 'Mouvements en pause. Tu peux toujours changer de couleur ou de vue.'
       : 'Guide son regard avec le doigt ou la souris. Touche-le pour le faire réagir.';
   root.dataset.paused = String(motionOff); root.dataset.color = choices.colorId; root.dataset.angle = choices.angle;
@@ -33,6 +45,23 @@ function renderControls() {
 function apply() {
   renderControls();
   instance?.update({ ...choices, level: choices.state === 'speaking' ? choices.level : 0 });
+}
+function closeComparison() {
+  if (!beforeComparison) return;
+  Object.assign(choices, beforeComparison, { reducedMotion: reduced.matches });
+  beforeComparison = null;
+}
+function toggleComparison() {
+  if (beforeComparison) {
+    closeComparison();
+    // Rebuild a restored paused state (e.g. sleeping), rather than freezing the neutral comparison pose.
+    if (choices.paused) start(); else apply();
+    return;
+  }
+  beforeComparison = { ...choices };
+  Object.assign(choices, { colorId: 'violet', angle: 'front', state: 'idle', paused: true });
+  // A fresh paused renderer guarantees a neutral pose, rather than freezing a previous blink or speech frame.
+  start();
 }
 function setStatus(value) {
   root.dataset.status = value;
@@ -64,7 +93,11 @@ listen(root, 'click', event => {
   if (button.dataset.color) choices.colorId = button.dataset.color;
   else if (button.dataset.angle) choices.angle = button.dataset.angle;
   else if (button.dataset.state) choices.state = button.dataset.state;
-  else if (button.hasAttribute('data-pause')) choices.paused = !choices.paused;
+  else if (button.hasAttribute('data-compare')) { toggleComparison(); return; }
+  else if (button.hasAttribute('data-pause')) {
+    if (beforeComparison) { closeComparison(); choices.paused = false; }
+    else choices.paused = !choices.paused;
+  }
   else if (button.hasAttribute('data-retry')) { start(); return; }
   else if (button.hasAttribute('data-touch')) { if (event.detail === 0) instance?.poke(); return; }
   else return;

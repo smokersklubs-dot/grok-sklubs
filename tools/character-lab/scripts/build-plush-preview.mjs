@@ -24,15 +24,24 @@ if (process.argv.length !== 3 || extname(process.argv[2]).toLowerCase() !== '.ht
   const template = await readFile(resolve(directory, 'plush-preview.template.html'), 'utf8');
   const threeLicensePath = resolve(dirname(require.resolve('three')), '../LICENSE');
   const license = await readFile(threeLicensePath, 'utf8');
+  const reference = await readFile(resolve(repository, 'web/public/companions/plush/boule-original-reference.png'));
+  const referenceData = `data:image/png;base64,${reference.toString('base64')}`;
   const code = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
-  const html = template.replace('__THREE_LICENSE__', license.replace(/--/g, '—')).replace('__PLUSH_SCRIPT__', code);
-  if (html.includes('__PLUSH_SCRIPT__') || html.includes('__THREE_LICENSE__')) throw new Error('Unresolved template placeholder');
-  if (/<script\b[^>]*\bsrc\s*=|<link\b[^>]*\bhref\s*=|<img\b[^>]*\bsrc\s*=/i.test(html)) {
-    throw new Error('An external asset tag was unexpectedly included');
+  if (template.split('__PLUSH_REFERENCE_DATA__').length !== 2) throw new Error('Expected exactly one original reference');
+  const html = template.replace('__THREE_LICENSE__', license.replace(/--/g, '—'))
+    .replace('__PLUSH_REFERENCE_DATA__', referenceData).replace('__PLUSH_SCRIPT__', code);
+  if (/__(?:PLUSH_SCRIPT|THREE_LICENSE|PLUSH_REFERENCE_DATA)__/.test(html)) throw new Error('Unresolved template placeholder');
+  // Only the exact embedded original is allowed as an image asset; all script/link URLs are forbidden.
+  for (const match of html.matchAll(/<(script|link|img|image)\b[^>]*?\b(src|href)\s*=\s*(["'])(.*?)\3/gi)) {
+    if (!['img', 'image'].includes(match[1].toLowerCase()) || match[4] !== referenceData) {
+      throw new Error('An external or unexpected asset tag was included');
+    }
   }
   await mkdir(dirname(output), { recursive: true });
   await writeFile(output, html, 'utf8');
   console.log(JSON.stringify({ output, bytes: Buffer.byteLength(html),
     sha256: createHash('sha256').update(html).digest('hex'), bundledInputs: Object.keys(result.metafile.inputs).length,
-    renderer: 'web/src/components/plush3d/boule-renderer.mjs', networkAssets: 0 }, null, 2));
+    renderer: 'web/src/components/plush3d/boule-renderer.mjs', networkAssets: 0,
+    reference: { source: 'web/public/companions/plush/boule-original-reference.png', bytes: reference.byteLength,
+      sha256: createHash('sha256').update(reference).digest('hex'), viewBox: '60 80 460 430' } }, null, 2));
 }
