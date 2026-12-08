@@ -3,8 +3,9 @@
 //
 //   npm test -w web        (skipped, with a note, when Playwright or its Chromium is not installed)
 //
-// What is checked: the canvas is decorative (hidden from assistive tech) and really draws (not blank), in Palette H only
-// (no orange, no violet on screen); it moves; under reduced motion it draws one frame and then nothing changes and no
+// What is checked: the canvas is decorative (hidden from assistive tech) and really draws (not blank); it shows our
+// « Compagnons » in their own colours (owner decision: the Palette H colour restriction is lifted for the characters,
+// so violet, lilac, peach, coral and yellow companions must show as such, never recoloured into the palette); it moves; under reduced motion it draws one frame and then nothing changes and no
 // frame loop runs.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -43,7 +44,7 @@ async function open({ reduced = false } = {}) {
   return { ctx, page };
 }
 
-/** What the canvas shows: lit pixels, a fingerprint, and the share of strongly orange / violet ones. */
+/** What the canvas shows: lit pixels, a fingerprint, and the share of strongly orange / violet ones (companion fur). */
 const read = (page) => page.evaluate(() => {
   const c = document.querySelector(".ln-net-canvas");
   const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
@@ -65,7 +66,7 @@ const read = (page) => page.evaluate(() => {
   return { lit, coloured, off, sum, hidden: !!c.closest("[aria-hidden=true]") };
 });
 
-test("the hero network draws our characters, decorative, in Palette H only, and moves", { skip, timeout: 90_000 }, async () => {
+test("the hero network draws our companions, decorative, in their own colours, and moves", { skip, timeout: 90_000 }, async () => {
   const { ctx, page } = await open();
   try {
     await page.waitForTimeout(2500); // past the fade-in
@@ -73,7 +74,7 @@ test("the hero network draws our characters, decorative, in Palette H only, and 
     assert.ok(a.hidden, "the canvas is hidden from assistive tech");
     assert.ok(a.lit > 5000, `the canvas is not blank (${a.lit} lit pixels)`);
     assert.ok(a.coloured > 500, `coloured characters show (${a.coloured})`);
-    assert.ok(a.off / a.coloured < 0.01, `no orange or violet: ${a.off} of ${a.coloured} coloured pixels`);
+    assert.ok(a.off / a.coloured > 0.05, `the companions keep their own colours (violet, peach, coral…): ${a.off} of ${a.coloured} coloured pixels`);
     await page.waitForTimeout(600);
     const b = await read(page);
     assert.notEqual(a.sum, b.sum, "it moves");

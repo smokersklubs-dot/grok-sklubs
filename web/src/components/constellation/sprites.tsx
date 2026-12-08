@@ -5,7 +5,8 @@
  *
  * How the copy works: every SVG layer of the character is cloned with its computed colours written on it (the CSS
  * variables, color-mix() and classes do not survive outside the page), the character's gradients and masks are copied
- * into each clone, and the clone is drawn as an image at the place the layer had on screen. A bot photo is drawn as is.
+ * into each clone, and the clone is drawn as an image at the place the layer had on screen. A bot photo is drawn as is,
+ * and so is a « Compagnon » (its picture, in its own colours, at the place it had on screen; character/companion.tsx).
  */
 import { createRoot, type Root } from "react-dom/client";
 import { Character, type CharacterBot } from "../Character";
@@ -106,6 +107,17 @@ async function rasterize(chr: HTMLElement, size: number): Promise<Sprite> {
     ctx.drawImage(photo, ox, oy, size * dpr, size * dpr);
     ctx.restore();
     return { canvas, size, pad: PAD };
+  }
+  // « Compagnons »: the plush picture itself (never recoloured), then the SVG layers (bubbles, "z"s) on top of it.
+  const art = chr.querySelector<HTMLImageElement>(".cmp-art img");
+  if (art) {
+    await art.decode().catch(() => undefined);
+    if (art.naturalWidth > 0) {
+      const r = art.getBoundingClientRect();
+      const s1 = (size / Math.max(1, box.width)) * dpr;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(art, ox + (r.left - box.left) * s1, oy + (r.top - box.top) * s1, r.width * s1, r.height * s1);
+    }
   }
   // The character's gradients, masks and filters, with their colours resolved, for every layer to use.
   const defs = [...chr.querySelectorAll("defs")].map((d) => { const c = d.cloneNode(true) as Element; inlineStyles(d, c); return new XMLSerializer().serializeToString(c); }).join("");

@@ -8,12 +8,16 @@ import { Character } from "../Character";
 export interface Look { name: string; role: Key; shape: string; color: string; character: Partial<CharacterLook> }
 const look = (name: string, role: Key, shape: string, color: string, character: Partial<CharacterLook>): Look =>
   ({ name, role, shape, color, character: { ...DEFAULT_CHARACTER, followCursor: false, euphoria: false, shout: false, cheeks: false, ...character } });
-/** The characters keep their own colours (Character.tsx); only the window around them is Palette H. */
-export const LEAD = look("Lina", "ln.work.role.lead", "mochi", "sky", { eyes: "round", accessory: "headset", cheeks: true });
-export const ATLAS = look("Atlas", "ln.work.role.research", "squircle", "teal", { eyes: "oval", accessory: "antenna" });
-export const NOVA = look("Nova", "ln.work.role.sales", "egg", "plum", { eyes: "dot", accessory: "bow", cheeks: true });
-export const BASILE = look("Basile", "ln.work.role.support", "pebble", "amber", { type: "dots" });
-export const IRIS = look("Iris", "ln.work.role.writing", "cloud", "rose", { eyes: "wide", accessory: "sprout" });
+/**
+ * « Compagnons » of the official collection (server/src/companions.ts), in their own colours (Character.tsx draws the
+ * picture as is); only the window around them is Palette H. Lina is the constellation's lead too (constellationDemo.ts).
+ */
+const companion = (id: string): Partial<CharacterLook> => ({ type: "companion", companion: id });
+export const LEAD = look("Lina", "ln.work.role.lead", "mochi", "sky", companion("galet-bleu-ciel"));
+export const ATLAS = look("Atlas", "ln.work.role.research", "squircle", "teal", companion("cube-menthe"));
+export const NOVA = look("Nova", "ln.work.role.sales", "egg", "plum", companion("etoile-jaune"));
+export const BASILE = look("Basile", "ln.work.role.support", "pebble", "amber", companion("champignon-lilas"));
+export const IRIS = look("Iris", "ln.work.role.writing", "cloud", "rose", companion("coeur-corail"));
 
 export function Face({ b, size, state = "idle" }: { b: Look; size: number; state?: CharacterState }) {
   return <Character bot={{ shape: b.shape, color: b.color, name: b.name, character: b.character }} size={size} state={state} label={null} />;

@@ -1,7 +1,7 @@
 /**
  * « Sklubot au travail »: the scroll-driven demo window of the landing page (lazy chunk, LandingWork.tsx). A window of
  * the app, drawn with the app's own look — the sidebar in the app's order (Sidebar.tsx: Aujourd'hui, Commandement,
- * À toi, Documents partagés, Tâches, the lead's tile, the team), our characters (Character.tsx), ink bubbles for the
+ * À valider, Documents partagés, Tâches, the lead's tile, the team), our characters (Character.tsx), ink bubbles for the
  * owner and ruled replies for the bots, the right-hand details panel (workdemo/Panel.tsx) — plays a scripted scenario (lib/workDemo.ts) as the visitor scrolls.
  *
  * What it shows only exists in Sklubot: a team lead that plans and remembers, durable tasks, hand-offs to teammates

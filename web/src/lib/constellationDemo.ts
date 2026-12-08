@@ -1,9 +1,11 @@
 /**
  * A made-up team for the constellation: the landing page's « Ton équipe, en direct » (about 60 bots, no real data at
  * all) and the dev gallery (120 bots). Deterministic: the same size and seed give the same team, looks, states and
- * links. Pure (type-only imports), tested in web/scripts/constellation.test.mjs.
+ * links. Pure (no app imports), tested in web/scripts/constellation.test.mjs. The characters are « Compagnons » of the
+ * official collection (server/src/companions.ts, docs/COMPAGNONS.md), in their own colours.
  */
 import { hash, seeded, type NodeState } from "./constellation.ts";
+import { COMPANION_IDS } from "../../../server/src/companions.ts";
 import type { AvatarColor, AvatarShape, Character, CommandLink } from "../types";
 
 export interface DemoBot {
@@ -21,10 +23,12 @@ export interface DemoBot {
 }
 
 const SHAPES: AvatarShape[] = ["pebble", "egg", "mochi", "bean", "cloud", "cat", "bear", "ghost", "circle", "squircle", "hexagon", "drop", "arch", "clover", "pill", "shield"];
-/** Body colours of the characters (their own palette, never the interface's); blue, green and teal first. */
+/** Old body colours (kept on the look: the fallback of a character without a companion). */
 const COLORS: AvatarColor[] = ["sky", "teal", "moss", "slate", "ink", "sky", "teal", "rose", "clay", "moss", "sky", "slate"];
 const EYES: Character["eyes"][] = ["round", "oval", "dot", "wide", "sleepy", "googly", "visor"];
 const ACCESSORIES: Character["accessory"][] = ["none", "none", "none", "antenna", "sprout", "headset", "cap", "bow", "none", "halo"];
+/** The lead's companion (the « cheffe d'équipe »): the same face on the landing page and in the gallery. */
+const LEAD_COMPANION = "galet-bleu-ciel";
 const NAMES = ["Juno", "Atlas", "Nova", "Orbit", "Pixel", "Sage", "Rio", "Mira", "Iris", "Kai", "Lumo", "Nilo", "Otto", "Pia", "Quill", "Remy", "Sol", "Tao", "Uma", "Vega", "Wren", "Yuki", "Zed", "Ada", "Bao", "Cleo", "Dune", "Echo", "Fern", "Gus", "Hana", "Ivo", "Jade", "Kiki", "Leo", "Moss", "Nell", "Oslo", "Pip", "Rafa", "Sky", "Tess", "Ugo", "Vito", "Wally", "Yara", "Zora", "Alba", "Beni", "Coco", "Dino", "Elio", "Flo", "Gaia", "Hugo", "Indi", "Jojo", "Kira", "Lino", "Mika"];
 
 type Lang = "fr" | "en";
@@ -59,7 +63,7 @@ export function demoTeam(n: number, lang: Lang = "en", seed = 7): { bots: DemoBo
     const name = i < NAMES.length ? base : `${base} ${Math.floor(i / NAMES.length) + 1}`;
     const roll = rnd();
     const state: NodeState = primary ? "working" : roll < 0.12 ? "waiting" : roll < 0.5 ? "working" : "idle";
-    const type: Character["type"] = rnd() < 0.72 ? "mascot" : rnd() < 0.5 ? "dots" : "muse";
+    const companion = primary ? LEAD_COMPANION : pick(COMPANION_IDS as string[]);
     bots.push({
       id: `demo_${String(i).padStart(3, "0")}`,
       name,
@@ -68,7 +72,7 @@ export function demoTeam(n: number, lang: Lang = "en", seed = 7): { bots: DemoBo
       primary,
       shape: primary ? "mochi" : pick(SHAPES),
       color: primary ? "sky" : pick(COLORS),
-      character: { type, customColor: null, eyes: pick(EYES), mouth: true, cheeks: rnd() < 0.4, accessory: primary ? "headset" : pick(ACCESSORIES), idle: "breathe", intensity: 0.6, followCursor: false, blink: true, euphoria: false, shout: false, gemThreshold: 85 },
+      character: { type: "companion", companion, customColor: null, eyes: pick(EYES), mouth: true, cheeks: rnd() < 0.4, accessory: primary ? "headset" : pick(ACCESSORIES), idle: "breathe", intensity: 0.6, followCursor: false, blink: true, euphoria: false, shout: false, gemThreshold: 85 },
       state,
       speaking: state === "working" && rnd() < 0.25,
       task: state === "idle" ? "" : pick(TASKS)[at],
