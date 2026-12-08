@@ -1,5 +1,13 @@
 # SKLUBOT — consignes de travail pour Claude Code
 
+## Priorité artistique — fidélité aux images approuvées
+
+L'utilisateur demande désormais un rendu très proche des images du catalogue. La réussite des tests d'interaction ne constitue pas cette réception artistique. Lire `docs/PLUSH-FIDELITY-PRODUCTION.md` avant de poursuivre. La branche `feat/plush-fidelity-master` est empilée sur le pilote #90 ; elle corrige les proportions, le peignage et les lumières et fournit une étude Blender avec de vraies courbes de fourrure. Sa source complète se reconstruit avec `python3 tools/character-lab/blender/assemble_boule_master.py` (empreintes vérifiées, référence packée).
+
+La référence principale retrouvée est `web/public/companions/plush/boule-original-reference.png` (planche originale 1536 × 1024, Boule violet en haut à gauche). Ses octets sont conservés. Les petits atlas ne possèdent pas exactement les mêmes proportions : ne pas leur attribuer une identité de pixels avec cette première planche. L'aperçu autonome offre une comparaison frontale immobile, en violet, et distingue explicitement le prototype 3D de l'image originale. Ne pas annoncer de correspondance « pixel perfect » sans preuve artistique adaptée.
+
+Le maître Cycles et son groom sont distincts du renderer WebGL procédural. Le GLB de corps/visage n'inclut pas les courbes de poils : fabriquer puis recevoir la représentation de fourrure pour le navigateur avant d'annoncer la parité. Les 17 autres modèles et les accessoires attendent la réception du maître. Une éventuelle animation 2.5D doit être nommée comme telle ; une carte de l'image ne fournit pas un profil ou un dos 3D.
+
 ## Prochaine réception — Boule 01 en 3D
 
 Le pilote `feat/plush-pilot-animation` poursuit la collection #89. Lire `docs/PLUSH-BOULE-3D-PILOT.md`. Il propose un vrai volume procédural de Boule, sa fourrure, des yeux/paupières distincts, douze teintes, la réaction tactile et une bouche pilotée par amplitude. La page DEV est `?dev=plush-pilot&lang=fr` ; le chat possède une activation explicite pour Boule 01. Le portrait reste le repli. Recevoir le rendu du pilote avant de fabriquer les dix-sept autres modèles. Les accessoires sont réservés à la fin : cinq points d'attache sont préparés, aucun accessoire affiché. Ne pas annoncer de GLB final, de lipsync phonétique, de performance mobile physique ou d'appel authentifié sans preuve correspondante. Conserver l'absence de fusion et de déploiement automatiques.

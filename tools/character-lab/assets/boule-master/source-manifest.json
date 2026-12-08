@@ -1,0 +1,17 @@
+{
+  "filename": "boule-master.blend",
+  "bytes": 16084757,
+  "sha256": "2cb1d5fb46613fcf47377d76db8e33e9f62f738ab9caa70b8ca8403a6d5a9fee",
+  "parts": [
+    {
+      "filename": "boule-master.blend.part001",
+      "bytes": 8388608,
+      "sha256": "4cfa4e3f5d560f5fa0665f2c9fd711527c81b40709b9f515c2ac0eebf7886bd2"
+    },
+    {
+      "filename": "boule-master.blend.part002",
+      "bytes": 7696149,
+      "sha256": "db6337aca05a4cb1f0ec7f721d3cece978c3ca27b64985211a65d23dc645b23e"
+    }
+  ]
+}

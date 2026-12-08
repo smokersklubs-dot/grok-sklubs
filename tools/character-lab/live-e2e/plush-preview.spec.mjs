@@ -133,7 +133,47 @@ test.describe('self-contained offline Boule preview', () => {
     await page.keyboard.press('Space');
     await expect(touch).toBeFocused();
     await expect(root).toHaveAttribute('data-status', 'ready');
-    await root.locator('[data-state="idle"]').click();
+
+    // This verifies the comparison's lifecycle and framing, not a pixel-match quality claim.
+    await root.locator('button[data-color="cherry"]').click();
+    await root.locator('button[data-angle="side"]').click();
+    await root.locator('[data-state="speaking"]').click();
+    await range.evaluate(element => {element.value = '.7'; element.dispatchEvent(new Event('input',{bubbles:true}));});
+    await stage.scrollIntoViewIfNeeded();
+    await expect.poll(async () => (await diagnostic()).voiceLevel, {timeout:15000}).toBeGreaterThan(.6);
+    const previousCanvas = await root.locator('[data-renderer] canvas').elementHandle();
+    await root.locator('[data-compare]').click();
+    await stage.scrollIntoViewIfNeeded();
+    await ready();
+    await expect(root).toHaveAttribute('data-comparing', 'true');
+    expect(await previousCanvas.evaluate(canvas => canvas.isConnected)).toBe(false);
+    await previousCanvas.dispose();
+    expect(await diagnostic()).toMatchObject({colorId:'violet',angle:'front',state:'idle',mode:'paused',voiceLevel:0,canvasCount:1});
+    await expect(root.locator('[data-reference-panel]')).toBeVisible();
+    await expect(root.locator('[data-reference-note]')).toContainText('La référence est violette');
+    await expect(root.locator('button[data-color="cherry"]')).toBeDisabled();
+    await expect(root.locator('button[data-angle="side"]')).toBeDisabled();
+    const reference = await root.locator('[data-reference-window]').evaluate(async svg => {
+      const box = svg.viewBox.baseVal, image = svg.querySelector('image'), rect = svg.querySelector('clipPath rect');
+      const href = image.getAttribute('href'), decoded = new Image();
+      decoded.src = href; await decoded.decode();
+      return {viewBox:[box.x,box.y,box.width,box.height],
+        clip:[rect.x.baseVal.value,rect.y.baseVal.value,rect.width.baseVal.value,rect.height.baseVal.value],
+        imageClip:image.getAttribute('clip-path'), embeddedPng:href.startsWith('data:image/png;base64,iVBORw0KGgo'),
+        size:[decoded.naturalWidth,decoded.naturalHeight]};
+    });
+    expect(reference).toEqual({viewBox:[60,80,460,430],clip:[60,80,460,430],
+      imageClip:'url(#boule-original-window)',embeddedPng:true,size:[1536,1024]});
+    await page.screenshot({path:info.outputPath('fidelity-comparison-desktop.png'),fullPage:true});
+    await root.locator('[data-pause]').click();
+    await stage.scrollIntoViewIfNeeded();
+    await expect(root).toHaveAttribute('data-comparing', 'false');
+    await expect(root.locator('[data-reference-panel]')).toBeHidden();
+    await expect(root.locator('button[data-color="cherry"]')).toBeEnabled();
+    await expect.poll(async () => {
+      const d = await diagnostic(); return {colorId:d.colorId,angle:d.angle,state:d.state,mode:d.mode};
+    }).toEqual({colorId:'cherry',angle:'side',state:'speaking',mode:'animated'});
+    await expect.poll(async () => (await diagnostic()).voiceLevel, {timeout:15000}).toBeGreaterThan(.6);
 
     await page.setViewportSize({width:390,height:844});
     await page.reload({waitUntil:'load'});
@@ -141,6 +181,15 @@ test.describe('self-contained offline Boule preview', () => {
     expect((await diagnostic()).lod).toBe('compact');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({path:info.outputPath('offline-preview-mobile-390.png'),fullPage:true});
+    await root.locator('[data-compare]').click();
+    // The added reference panel moves the toolbar; bring the canvas back into view before waiting for its first frame.
+    await stage.scrollIntoViewIfNeeded();
+    await ready();
+    await expect(root).toHaveAttribute('data-comparing', 'true');
+    await expect(root.locator('[data-reference-panel]')).toBeVisible();
+    expect(await diagnostic()).toMatchObject({colorId:'violet',angle:'front',state:'idle',mode:'paused',voiceLevel:0,canvasCount:1});
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({path:info.outputPath('fidelity-comparison-mobile.png'),fullPage:true});
     expect(externalRequests).toEqual([]);
     expect(errors).toEqual([]);
   });
