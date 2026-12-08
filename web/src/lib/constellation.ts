@@ -15,12 +15,15 @@ export const CONSTELLATION_FILTERS: ConstellationFilter[] = ["all", "waiting", "
 export interface LayoutInput { id: string; group: string; primary: boolean }
 export interface Placed { x: number; y: number; r: number }
 export interface GroupPlace { id: string; x: number; y: number; r: number }
-export interface Layout { nodes: Map<string, Placed>; groups: GroupPlace[] }
+export interface Layout { nodes: Map<string, Placed>; groups: GroupPlace[]; mesh: [string, string][] }
 
 /** Radius of a bot and of the master bot (chief of staff), in world units. */
 export const NODE_R = 17;
 export const MASTER_R = 30;
-const GAP = 13;
+/** Space kept between two bots, the spiral step, and how much wider than tall the web is (world units). */
+const APART = 52;
+const SPREAD = 58;
+const WIDE = 1.35;
 
 /** FNV-1a, 32 bits: a stable number per text. */
 export function hash(s: string): number {
@@ -44,93 +47,74 @@ export function seeded(seed: number): () => number {
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 
 /**
- * Where each bot sits. The master bot (the first `primary`) in the centre; each group (sidebar section, then « no
- * section », then « shared with you ») is a loose cluster on a ring around it; then a gentle force pass (repulsion,
- * pull to the cluster's centre, no overlap) settles them. Depends only on the bots' ids, groups and the group order —
- * never on live state or links — so nothing moves when someone starts working, and a reload lands in the same place.
+ * Where each bot sits: the master bot (the first `primary`) in the centre, every other bot on its own, well apart
+ * from the others, spread over a wide oval around it (a sunflower spiral, nudged a little per bot so it does not look
+ * like a grid, then a short pass that keeps everyone at a distance). No clusters: a team is a web, not a heap; a
+ * section's bots just face the same direction, so the lines between teammates stay short.
+ * `mesh` links every bot to the master or to a nearer teammate (a tree, plus a second link for some bots), so the whole
+ * team reads as one connected network. Depends only on the bots' ids and sections — never on live state or links — so
+ * nothing moves when someone starts working, and a reload lands in the same place. `groups` stays empty (kept for the
+ * list view's API).
  */
-export function layoutConstellation(input: LayoutInput[], groupOrder: string[]): Layout {
+export function layoutConstellation(input: LayoutInput[], groupOrder: string[] = []): Layout {
   const items = [...input].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const master = items.find((n) => n.primary) ?? null;
   const rest = items.filter((n) => n !== master);
+  // Teammates who work together face the same direction from the master (a wedge of the oval, evenly filled — never a
+  // heap), so the lines between them stay short.
   const order = [...groupOrder.filter((g) => rest.some((n) => n.group === g)), ...[...new Set(rest.map((n) => n.group))].filter((g) => !groupOrder.includes(g)).sort()];
-  const step = NODE_R * 2 + GAP;
-  const members = new Map(order.map((g) => [g, rest.filter((n) => n.group === g).sort((a, b) => hash(a.id) - hash(b.id) || (a.id < b.id ? -1 : 1))]));
-  const radiusOf = (n: number) => Math.max(step * 0.9, Math.sqrt(n) * step * 0.62);
-  const masterR = master ? MASTER_R : 0;
-  const groups: GroupPlace[] = [];
-  if (order.length === 1) {
-    const n = members.get(order[0])!.length;
-    groups.push({ id: order[0], x: 0, y: 0, r: radiusOf(n) + masterR });
-  } else if (order.length > 1) {
-    const radii = order.map((g) => radiusOf(members.get(g)!.length));
-    const ring = Math.max(masterR + Math.max(...radii) + step * 1.6, (radii.reduce((a, r) => a + 2 * r + step, 0) / (2 * Math.PI)) * 1.08);
-    // Start where the team's hash says, so two teams do not look alike, but always the same for one team.
-    const turn = (hash(order.join("|")) % 360) * (Math.PI / 180);
-    const total = radii.reduce((a, r) => a + 2 * r + step, 0);
-    let acc = 0;
-    order.forEach((g, i) => {
-      const share = (2 * radii[i] + step) / total;
-      const a = turn + (acc + share / 2) * 2 * Math.PI;
-      acc += share;
-      groups.push({ id: g, x: ring * Math.cos(a), y: ring * Math.sin(a) * 0.82, r: radii[i] });
-    });
-  }
-  // Seed positions: a sunflower around each cluster's centre (in a ring around the master when there is one cluster).
-  interface P { id: string; x: number; y: number; vx: number; vy: number; r: number; g: GroupPlace | null; fixed: boolean }
+  const rank = new Map(order.map((g, i) => [g, i]));
+  rest.sort((a, b) => (rank.get(a.group) ?? 0) - (rank.get(b.group) ?? 0) || hash(a.id) - hash(b.id) || (a.id < b.id ? -1 : 1));
+  interface P { id: string; x: number; y: number; r: number; fixed: boolean }
   const pts: P[] = [];
-  if (master) pts.push({ id: master.id, x: 0, y: 0, vx: 0, vy: 0, r: MASTER_R, g: null, fixed: true });
-  for (const g of groups) {
-    const list = members.get(g.id)!;
-    const offset = order.length === 1 && master ? 1.6 : 0;
-    list.forEach((n, i) => {
-      const k = i + offset + 0.5;
-      const rr = Math.sqrt(k) * step * 0.58;
-      const a = k * GOLDEN + (hash(g.id) % 628) / 100;
-      pts.push({ id: n.id, x: g.x + rr * Math.cos(a), y: g.y + rr * Math.sin(a), vx: 0, vy: 0, r: NODE_R, g, fixed: false });
-    });
-  }
-  // The force pass: a fixed number of steps with a cooling factor (deterministic, no wall clock).
-  const n = pts.length;
-  const steps = n > 220 ? 90 : n > 120 ? 140 : 200;
-  for (let s = 0; s < steps; s++) {
-    const cool = 1 - s / steps;
-    for (let i = 0; i < n; i++) {
-      const a = pts[i];
-      for (let j = i + 1; j < n; j++) {
-        const b = pts[j];
-        const dx = b.x - a.x, dy = b.y - a.y;
-        const d2 = dx * dx + dy * dy;
-        const same = a.g && a.g === b.g;
-        const reach = (a.r + b.r + GAP) * (same ? 1.25 : 2.1);
-        if (d2 > reach * reach) continue;
-        const d = Math.sqrt(d2) || 0.01;
-        const min = a.r + b.r + GAP;
-        const push = (d < min ? (min - d) * 0.5 : (reach - d) * 0.025) / d;
-        const fx = dx * push, fy = dy * push;
-        if (!a.fixed) { a.vx -= fx; a.vy -= fy; }
-        if (!b.fixed) { b.vx += fx; b.vy += fy; }
-      }
+  if (master) pts.push({ id: master.id, x: 0, y: 0, r: MASTER_R, fixed: true });
+  // Slots on a sunflower spiral (neighbours about 1.8 × SPREAD apart, ≈ 5 bot widths), each nudged a little so it
+  // does not look like a grid; the oval is wider than tall. Bots take the slots in angle order.
+  const offset = master ? 1.4 : 0.5;
+  const turn = (hash(rest.map((n) => n.id).join("|")) % 628) / 100;
+  const slots = rest.map((_, i) => {
+    const rnd = seeded(hash(`slot${i}`) ^ rest.length);
+    const k = i + offset;
+    const rr = Math.sqrt(k) * SPREAD * (1 + (rnd() - 0.5) * 0.3);
+    const a = k * GOLDEN + (rnd() - 0.5) * 0.5;
+    return { x: rr * Math.cos(a) * WIDE, y: rr * Math.sin(a), at: (((Math.atan2(Math.sin(a), Math.cos(a)) - turn) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI), i };
+  }).sort((u, v) => u.at - v.at || u.i - v.i);
+  rest.forEach((n, i) => pts.push({ id: n.id, x: slots[i].x, y: slots[i].y, r: NODE_R, fixed: false }));
+  // Keep everyone at a distance (deterministic: fixed steps, no wall clock).
+  const min = (a: P, b: P) => a.r + b.r + APART;
+  for (let s = 0; s < 40; s++) {
+    let moved = false;
+    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
+      const a = pts[i], b = pts[j];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const m = min(a, b);
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= m * m) continue;
+      const d = Math.sqrt(d2) || 0.01;
+      const push = ((m - d) / d) * (a.fixed || b.fixed ? 1 : 0.5);
+      if (!a.fixed) { a.x -= dx * push; a.y -= dy * push; }
+      if (!b.fixed) { b.x += dx * push; b.y += dy * push; }
+      moved = true;
     }
-    for (const p of pts) {
-      if (p.fixed) { p.vx = p.vy = 0; continue; }
-      if (p.g) { p.vx += (p.g.x - p.x) * 0.012; p.vy += (p.g.y - p.y) * 0.012; }
-      p.x += p.vx * cool; p.y += p.vy * cool;
-      p.vx *= 0.55; p.vy *= 0.55;
-    }
+    if (!moved) break;
   }
   const round = (v: number) => Math.round(v * 10) / 10;
   const nodes = new Map<string, Placed>(pts.map((p) => [p.id, { x: round(p.x), y: round(p.y), r: p.r }]));
-  // Each cluster's halo: around where its bots ended up.
-  const settled = groups.map((g) => {
-    const mine = pts.filter((p) => p.g === g);
-    if (!mine.length) return g;
-    const cx = mine.reduce((a, p) => a + p.x, 0) / mine.length;
-    const cy = mine.reduce((a, p) => a + p.y, 0) / mine.length;
-    const r = Math.max(...mine.map((p) => Math.hypot(p.x - cx, p.y - cy) + p.r)) + GAP;
-    return { id: g.id, x: round(cx), y: round(cy), r: round(r) };
+  // The web: from the centre outwards, each bot holds on to the nearest bot already placed nearer the centre (the
+  // master for the first ring); one in three also holds on to the second nearest, so it reads as a network.
+  const byDist = [...pts].sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y) || (a.id < b.id ? -1 : 1));
+  const mesh: [string, string][] = [];
+  const seen = new Set<string>();
+  const add = (a: string, b: string) => { const key = a < b ? `${a}|${b}` : `${b}|${a}`; if (!seen.has(key)) { seen.add(key); mesh.push(a < b ? [a, b] : [b, a]); } };
+  byDist.forEach((p, i) => {
+    if (i === 0) return;
+    const near = byDist.slice(0, i).map((q) => ({ q, d: Math.hypot(q.x - p.x, q.y - p.y) })).sort((u, v) => u.d - v.d || (u.q.id < v.q.id ? -1 : 1));
+    const firstRing = master && Math.hypot(p.x, p.y) < SPREAD * 2.2;
+    add(firstRing ? master!.id : near[0].q.id, p.id);
+    if (near.length > 1 && hash(p.id + "|web") % 3 === 0) add((firstRing ? near[0] : near[1]).q.id, p.id);
   });
-  return { nodes, groups: settled };
+  mesh.sort((x, y) => (x[0] + x[1] < y[0] + y[1] ? -1 : 1));
+  return { nodes, groups: [], mesh };
 }
 
 /** One line between two bots, whatever passed over it (messages, a hand-off, a shared group chat). */

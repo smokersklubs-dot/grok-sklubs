@@ -38,15 +38,36 @@ test("the master bot is in the centre and bigger; nobody overlaps", () => {
   assert.ok(list.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y)));
 });
 
-test("each team is a cluster: a bot is nearer its own team's centre than any other team's", () => {
+test("no heaps: every bot stands on its own, well apart from all the others, with no team halo", () => {
   const { nodes, groups } = layoutConstellation(input, order);
-  let wrong = 0;
-  for (const b of team.bots.slice(1)) {
-    const p = nodes.get(b.id);
-    const nearest = [...groups].sort((g, h) => Math.hypot(g.x - p.x, g.y - p.y) - Math.hypot(h.x - p.x, h.y - p.y))[0];
-    if (nearest.id !== b.group) wrong++;
+  assert.deepEqual(groups, []);
+  const list = [...nodes.values()];
+  let worst = Infinity;
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+    worst = Math.min(worst, Math.hypot(list[i].x - list[j].x, list[i].y - list[j].y) - list[i].r - list[j].r);
   }
-  assert.ok(wrong <= 3, `${wrong} bots sit nearer another team`);
+  // At least about 1.5 bot widths of empty space between any two bots.
+  assert.ok(worst >= NODE_R * 2.9, `two bots are only ${worst.toFixed(1)} apart`);
+  // Spread wide, wider than tall: it fills a screen and runs past it.
+  const xs = list.map((p) => p.x), ys = list.map((p) => p.y);
+  const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys);
+  assert.ok(w > h && w > 1500, `web is ${w.toFixed(0)} × ${h.toFixed(0)}`);
+});
+
+test("the web ties every bot to the master, directly or through teammates, and is stable", () => {
+  const a = layoutConstellation(input, order), b = layoutConstellation([...input].reverse(), order);
+  assert.deepEqual(a.mesh, b.mesh);
+  const master = team.bots[0].id;
+  const next = new Map();
+  for (const [x, y] of a.mesh) {
+    assert.ok(a.nodes.has(x) && a.nodes.has(y) && x !== y);
+    next.set(x, [...(next.get(x) ?? []), y]); next.set(y, [...(next.get(y) ?? []), x]);
+  }
+  const reached = new Set([master]), todo = [master];
+  while (todo.length) for (const n of next.get(todo.pop()) ?? []) if (!reached.has(n)) { reached.add(n); todo.push(n); }
+  assert.equal(reached.size, 150, "every bot is reachable from the master");
+  assert.ok((next.get(master) ?? []).length >= 4, "the master holds the first ring");
+  assert.ok(a.mesh.length > 150, "some bots hold on to two teammates: a network, not just spokes");
 });
 
 test("no master and one team: still a stable, non-overlapping layout", () => {

@@ -124,6 +124,7 @@ export const ConstellationCanvas = forwardRef<ConstellationHandle, Props>(functi
       }),
       p.edges.map((x) => ({ id: x.id, a: x.a, b: x.b, live: !!p.liveEdges?.has(x.id) })),
       layout.groups.map((g) => ({ ...g, label: groupLabel.get(g.id) ?? "" })),
+      layout.mesh,
     );
   }, [p.bots, p.edges, p.liveEdges, p.groups, layout]);
 

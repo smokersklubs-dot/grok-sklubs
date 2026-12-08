@@ -29,6 +29,8 @@ export interface EngineOptions {
 interface Pulse { a: string; b: string; t0: number; dur: number }
 const PULSE_MS = 1500;
 const MIN_K = 0.2, MAX_K = 3.2;
+/** The zoom under which a character gets too small to read on the first view. */
+const READABLE_K = 0.8;
 
 export class ConstellationEngine {
   private ctx: CanvasRenderingContext2D;
@@ -36,6 +38,8 @@ export class ConstellationEngine {
   private byId = new Map<string, EngineNode>();
   private edges: EngineEdge[] = [];
   private groups: EngineGroup[] = [];
+  /** The team web: faint lines that tie every bot to the master or a teammate (lib/constellation.ts layout). */
+  private mesh: [string, string][] = [];
   private pulses: Pulse[] = [];
   private theme: EngineTheme | null = null;
   private k = 1; private tx = 0; private ty = 0;
@@ -64,12 +68,13 @@ export class ConstellationEngine {
   }
 
   // ── Data ──
-  setScene(nodes: EngineNode[], edges: EngineEdge[], groups: EngineGroup[]): void {
+  setScene(nodes: EngineNode[], edges: EngineEdge[], groups: EngineGroup[], mesh: [string, string][] = []): void {
     const first = !this.nodes.length;
     this.nodes = [...nodes].sort((a, b) => Number(a.primary) - Number(b.primary));
     this.byId = new Map(nodes.map((n) => [n.id, n]));
     this.edges = edges.filter((e) => this.byId.has(e.a) && this.byId.has(e.b));
     this.groups = groups;
+    this.mesh = mesh.filter(([a, b]) => this.byId.has(a) && this.byId.has(b));
     if (first || !this.touched) this.fit();
     this.invalidate();
   }
@@ -103,9 +108,16 @@ export class ConstellationEngine {
     for (const n of this.nodes) { x0 = Math.min(x0, n.x - n.r); y0 = Math.min(y0, n.y - n.r); x1 = Math.max(x1, n.x + n.r); y1 = Math.max(y1, n.y + n.r); }
     for (const g of this.groups) { x0 = Math.min(x0, g.x - g.r); y0 = Math.min(y0, g.y - g.r - 14); x1 = Math.max(x1, g.x + g.r); y1 = Math.max(y1, g.y + g.r); }
     const pad = Math.min(48, this.w * 0.06);
-    this.k = Math.max(MIN_K, Math.min(1.6, Math.min((this.w - pad * 2) / (x1 - x0), (this.h - pad * 2) / (y1 - y0))));
-    this.tx = this.w / 2 - ((x0 + x1) / 2) * this.k;
-    this.ty = this.h / 2 - ((y0 + y1) / 2) * this.k;
+    const contain = Math.min((this.w - pad * 2) / (x1 - x0), (this.h - pad * 2) / (y1 - y0));
+    // The web fills the whole screen and runs past its edges (pan to travel through it), at a size where each
+    // character stays readable; a small team that fits is shown whole.
+    const cover = Math.max(this.w / (x1 - x0), this.h / (y1 - y0));
+    this.k = Math.max(MIN_K, Math.min(1.1, Math.max(cover, contain, READABLE_K)));
+    // Centred on the master bot (the world's origin) when there is one.
+    const master = this.nodes.find((n) => n.primary);
+    const cx = master ? master.x : (x0 + x1) / 2, cy = master ? master.y : (y0 + y1) / 2;
+    this.tx = this.w / 2 - cx * this.k;
+    this.ty = this.h / 2 - cy * this.k;
     this.touched = false;
     this.invalidate();
     this.opts.onCamera?.();
@@ -188,16 +200,18 @@ export class ConstellationEngine {
     const view = { x0: -this.tx / k - 60, y0: -this.ty / k - 60, x1: (this.w - this.tx) / k + 60, y1: (this.h - this.ty) / k + 60 };
     const inView = (x: number, y: number, r: number) => x + r > view.x0 && x - r < view.x1 && y + r > view.y0 && y - r < view.y1;
 
-    // Clusters: a faint halo of the palette's light behind each team.
-    for (const g of this.groups) {
-      if (!g.label || !inView(g.x, g.y, g.r)) continue;
-      const grad = ctx.createRadialGradient(g.x, g.y, g.r * 0.1, g.x, g.y, g.r * 1.15);
-      grad.addColorStop(0, t.halo);
-      grad.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = grad;
-      ctx.globalAlpha = muted ? 0.5 : 0.8;
-      ctx.beginPath(); ctx.arc(g.x, g.y, g.r * 1.15, 0, Math.PI * 2); ctx.fill();
+    // The team web: thin straight lines, faint, under everything (every bot is tied to the master or a teammate).
+    ctx.beginPath();
+    for (const [ia, ib] of this.mesh) {
+      const a = this.byId.get(ia)!, b = this.byId.get(ib)!;
+      if (!a.match || !b.match) continue;
+      if (!inView((a.x + b.x) / 2, (a.y + b.y) / 2, Math.hypot(a.x - b.x, a.y - b.y) / 2)) continue;
+      ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
     }
+    ctx.lineWidth = 1 / Math.max(0.6, k);
+    ctx.strokeStyle = t.link;
+    ctx.globalAlpha = muted ? 0.25 : 0.38;
+    ctx.stroke();
     ctx.globalAlpha = 1;
 
     // Links: fine dotted arcs; those used lately in blue.
@@ -324,11 +338,6 @@ export class ConstellationEngine {
     ctx.fillStyle = t.text2;
     ctx.font = `600 12.5px ${t.font}`;
     if ("letterSpacing" in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = "0.06em";
-    for (const g of this.groups) {
-      if (!g.label) continue;
-      const p = this.toScreen(g.x, g.y - g.r);
-      ctx.fillText(g.label.toLocaleUpperCase(), p.x, p.y - 6);
-    }
     if ("letterSpacing" in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = "0px";
     if (k >= 1.35) {
       ctx.font = `550 12.5px ${t.font}`;
