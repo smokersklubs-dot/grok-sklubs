@@ -38,7 +38,7 @@
   --pub-card-solid: #1a191d;
   --pub-line: rgba(255, 255, 255, 0.08);
   --pub-line-2: rgba(255, 255, 255, 0.15);
-  --pub-hi: linear-gradient(100deg, #8ab9ea 0%, #cb9be4 32%, #f1829f 62%, #f59d83 80%, #f6cd58 100%);
+  --pub-hi: var(--grad-tagline);
   --pub-shadow: 0 1px 1px rgba(0, 0, 0, 0.3), 0 12px 32px -10px rgba(0, 0, 0, 0.6);
   --pub-shadow-lg: 0 30px 80px -20px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.05);
 }
