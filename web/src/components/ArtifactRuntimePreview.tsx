@@ -1,17 +1,18 @@
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useLayoutEffect,useRef,useState} from "react";
 type Viewport="auto"|"mobile"|"tablet";
 export function ArtifactRuntimePreview({src,title,active}:{src:string;title:string;active:boolean}){
  return <RuntimeSession key={src} src={src} title={title} active={active}/>;
 }
 function RuntimeSession({src,title,active}:{src:string;title:string;active:boolean}){
- const host=useRef<HTMLDivElement>(null),[running,setRunning]=useState(true),[generation,setGeneration]=useState(0),[viewport,setViewport]=useState<Viewport>("auto"),[loaded,setLoaded]=useState(false),[elapsed,setElapsed]=useState<number|null>(null),[timedOut,setTimedOut]=useState(false),[full,setFull]=useState(false),[error,setError]=useState("");
+ const host=useRef<HTMLDivElement>(null),[running,setRunning]=useState(true),[generation,setGeneration]=useState(0),[viewport,setViewport]=useState<Viewport>("auto"),[loaded,setLoaded]=useState(false),[elapsed,setElapsed]=useState<number|null>(null),[timedOut,setTimedOut]=useState(false),[full,setFull]=useState(false),[error,setError]=useState(""),[stopOnHide,setStopOnHide]=useState(false);
+ const mountedPreview=running&&(active||!stopOnHide);
  const started=useRef(0);
- useEffect(()=>{
-  if(!active||!running)return;
+ useLayoutEffect(()=>{
+  if(!mountedPreview)return;
   started.current=performance.now();setLoaded(false);setElapsed(null);setTimedOut(false);
   const timer=window.setTimeout(()=>setTimedOut(true),10000);
   return ()=>window.clearTimeout(timer);
- },[active,running,generation]);
+ },[mountedPreview,generation]);
  useEffect(()=>{const update=()=>setFull(document.fullscreenElement===host.current);document.addEventListener("fullscreenchange",update);return ()=>document.removeEventListener("fullscreenchange",update);},[]);
  async function fullscreen(){try{if(document.fullscreenElement===host.current)await document.exitFullscreen();else if(host.current?.requestFullscreen)await host.current.requestFullscreen();else throw new Error();setError("");}catch{setError("Plein écran indisponible sur cet appareil.");}}
  const width=viewport==="mobile"?390:viewport==="tablet"?768:undefined;
@@ -20,11 +21,12 @@ function RuntimeSession({src,title,active}:{src:string;title:string;active:boole
  <button type="button" className="btn btn-small" onClick={()=>{setRunning(false);setLoaded(false);setElapsed(null);setTimedOut(false);}} disabled={!running}>Arrêter</button>
  <button type="button" className="btn btn-small" onClick={()=>{setLoaded(false);setElapsed(null);setTimedOut(false);setGeneration(n=>n+1);setRunning(true);}}>Redémarrer</button>
  <label>Écran <select value={viewport} onChange={e=>setViewport(e.target.value as Viewport)}><option value="auto">Adaptatif</option><option value="mobile">Mobile 390 px</option><option value="tablet">Tablette 768 px</option></select></label>
+ <label><input type="checkbox" checked={stopOnHide} onChange={e=>setStopOnHide(e.target.checked)}/> Arrêter si onglet masqué</label>
  <button type="button" className="btn btn-small" onClick={()=>void fullscreen()}>{full?"Quitter le plein écran":"Plein écran"}</button>
  </div>
- <p role="status">{!running?"Aperçu arrêté.":!active?"Aperçu en pause (onglet masqué).":loaded?`Événement de chargement reçu (${elapsed??0} ms). Le bon fonctionnement de l'application n'est pas vérifié.`:timedOut?"Chargement non confirmé après 10 s. Vous pouvez arrêter ou redémarrer.":"Chargement de l'aperçu enregistré…"}</p>
+ <p role="status">{!running?"Aperçu arrêté.":!mountedPreview?"Aperçu détaché (onglet masqué).":loaded?`Événement de chargement reçu (${elapsed??0} ms). Le bon fonctionnement de l'application n'est pas vérifié.`:timedOut?"Chargement non confirmé après 10 s. Vous pouvez arrêter ou redémarrer.":"Chargement de l'aperçu enregistré…"}</p>
  {error&&<p role="alert">{error}</p>}
- {active&&running&&<div style={{overflow:"auto",minHeight:280,flex:1}}><iframe key={generation} className="artifact-canvas" src={src} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" title={title} style={{width:width?width+"px":"100%",maxWidth:"none",height:full?"calc(100vh - 100px)":"100%",minHeight:280,display:"block",margin:"0 auto"}} onLoad={()=>{setElapsed(Math.max(0,Math.round(performance.now()-started.current)));setLoaded(true);}}/></div>}
- <small>Arrêter ou changer d'onglet détruit l'aperçu et son état local. La mesure concerne le chargement de l'iframe, pas le CPU ni la mémoire.</small>
+ {mountedPreview&&<div style={{overflow:"auto",minHeight:280,flex:1}}><iframe key={generation} className="artifact-canvas" src={src} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" title={title} style={{width:width?width+"px":"100%",maxWidth:"none",height:full?"calc(100vh - 100px)":"100%",minHeight:280,display:"block",margin:"0 auto"}} onLoad={()=>{setElapsed(Math.max(0,Math.round(performance.now()-started.current)));setLoaded(true);}}/></div>}
+ <small>Arrêter ou redémarrer détruit l'aperçu et son état local. Par défaut, changer d'onglet conserve cet état et peut laisser l'application active ; l'option d'arrêt le détruit. La mesure concerne le chargement de l'iframe, pas le CPU ni la mémoire.</small>
  </div>;
 }
