@@ -1,7 +1,7 @@
 import {parseAdvanced, type AdvancedBlock} from "./advanced-chart.ts";
 import {parseChart, type ChartBlock} from "./chart-contract.ts";
 // C01 candidate: dependency-free declarative contract; no runtime wiring.
-export type Block = Exclude<AdvancedBlock,{type:"sankey"|"choropleth"}> | ChartBlock | { type: "text"; text: string } | { type: "metric"; label: string; value: string } | { type: "table"; columns: string[]; rows: string[][] } | { type: "group"; children: Block[] };
+export type Block = Exclude<AdvancedBlock,{type:"choropleth"}> | ChartBlock | { type: "text"; text: string } | { type: "metric"; label: string; value: string } | { type: "table"; columns: string[]; rows: string[][] } | { type: "group"; children: Block[] };
 export type RichResponse = { version: 1; blocks: Block[] };
 export function parseRichResponse(input: unknown): RichResponse {
   let count = 0;
@@ -45,6 +45,7 @@ export function parseRichResponse(input: unknown): RichResponse {
         return {type:"table",columns,rows};
       }
       case "line-chart": case "bar-chart": case "area-chart": case "pie-chart": case "scatter-chart": case "sparkline": return parseChart(o,str);
+      case "sankey":
       case "histogram":
       case "heatmap":
       case "radar-chart":
@@ -56,7 +57,7 @@ export function parseRichResponse(input: unknown): RichResponse {
       case "candlestick":
       case "gauge":
       case "network-chart":
-        return parseAdvanced(o,str) as Exclude<AdvancedBlock,{type:"sankey"|"choropleth"}>;
+        return parseAdvanced(o,str) as Exclude<AdvancedBlock,{type:"choropleth"}>;
       default: return fail();
     }
   };
