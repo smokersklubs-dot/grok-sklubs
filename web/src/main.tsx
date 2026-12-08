@@ -32,6 +32,9 @@ const root = document.getElementById("root");
 // production build, so this branch and the gallery's code are left out of it (npm run check:bundle -w web checks).
 if (root && import.meta.env.DEV && new URLSearchParams(location.search).get("dev") === "characters") {
   void import("./dev/CharacterReview").then((m) => m.mountCharacterReview(root));
+} else if (root && import.meta.env.DEV && new URLSearchParams(location.search).get("dev") === "companion") {
+  // An animated companion to touch, click and leave alone (web/src/dev/CompanionPlayground.tsx).
+  void import("./dev/CompanionPlayground").then((m) => m.mountCompanionPlayground(root));
 } else if (root && import.meta.env.DEV && new URLSearchParams(location.search).get("dev") === "promo") {
   // The promo film, made in code (web/src/dev/promo/, rendered by scripts/promo/render.mjs).
   void import("./dev/promo/PromoFilm").then((m) => m.mountPromo(root));

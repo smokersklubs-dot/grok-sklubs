@@ -24,7 +24,8 @@ import { DotsArt, MuseArt, Stack, type StackRefs } from "./character/abstract";
 import { Layer } from "./character/Layer";
 import { useBlinks, useFollow, useGlances, useHandOver, useSpeaking } from "./character/life";
 import { useDrive } from "./character/drive";
-import { CompanionImg, companionIdOf, companionMood } from "./character/companion";
+import { CompanionImg, companionIdOf, companionMood, isAnimatedCompanion, warmCompanionLoops } from "./character/companion";
+import { useCompanionPlay } from "./character/companionPlay";
 import "../styles/character.css";
 
 export type { CharacterState };
@@ -99,7 +100,7 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
   useEffect(() => (root.current ? watchOnScreen(root.current) : undefined), []);
 
   const alive = !calmSystem && inFront;
-  const cls = ["avatar", "chr", `type-${type}`, `st-${state}`, `idle-${look.idle}`, small ? "is-small" : "", ring ? "is-ring" : "", className ?? ""].filter(Boolean).join(" ");
+  const cls = ["avatar", "chr", `type-${type}`, companion && interactive && isAnimatedCompanion(companionIdOf(bot)) ? "is-play" : "", `st-${state}`, `idle-${look.idle}`, small ? "is-small" : "", ring ? "is-ring" : "", className ?? ""].filter(Boolean).join(" ");
   // The CSS motion, replayed as Web Animations whenever what it depends on changes (character/drive.ts).
   useDrive(root, [cls, amp, size, calmSystem, bot.shape, companion ? companionIdOf(bot) : "", look.eyes, look.accessory, look.cheeks, look.mouth, custom, state === "speaking" ? level : ""].join("|"));
   const { tx, ty } = type === "dots" ? { tx: 5, ty: 4 } : type === "muse" ? { tx: 4, ty: 3 } : EYES[eyes];
@@ -114,6 +115,12 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
   useGlances({ root, face, accent, glances, jiggles, canFollow, followed, tx, ty, amp, gaze }, alive);
   useSpeaking({ root, mouth, squash: type === "muse" ? level$ : squash, family: companion ? "mascot" : type, amp, vu, small, calm: calmSystem }, state === "speaking", levelSource && !small && alive ? levelSource : undefined, level);
 
+  // An animated companion on a large, interactive placement plays with the person (character/companionPlay.ts).
+  const companionId = companion ? companionIdOf(bot) : "";
+  const plays = companion && interactive && alive && size >= OVERLAY_MIN && isAnimatedCompanion(companionId);
+  useEffect(() => { if (plays) warmCompanionLoops(companionId, size); }, [plays, companionId, size]);
+  const playMood = useCompanionPlay(root, plays, state !== "idle" && state !== "listening" && state !== "happy");
+
   const name = bot.name?.trim() || "";
   const aria = label === null ? undefined : label ?? (name ? t("character.aria", { name, state: t(`character.state.${state}`) }) : t(`character.state.${state}`));
   const euphoric = state === "euphoric";
@@ -126,7 +133,7 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
       {euphoric && <Layer className="chr-eu-glow" />}
       {companion ? (
         <Stack refs={stack}>
-          <Layer className="cmp-art"><CompanionImg id={companionIdOf(bot)} size={size} mood={alive ? companionMood(state) : undefined} /></Layer>
+          <Layer className="cmp-art"><CompanionImg id={companionId} size={size} mood={alive ? playMood ?? companionMood(state) : undefined} /></Layer>
         </Stack>
       ) : type === "dots" ? (
         <DotsArt state={state} uid={uid} faceRef={face} mouthRef={mouth} stack={stack} backdrop={size >= 20} />
