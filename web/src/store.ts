@@ -200,7 +200,7 @@ interface Store {
   history: HistoryTarget | null;
 
   selectedId: string | null;
-  view: "chat" | "tasks" | "today" | "surveillance" | "announcements" | "command" | "inbox" | "docs"; // "inbox": « À toi » (L139)
+  view: "chat" | "tasks" | "today" | "surveillance" | "announcements" | "command" | "inbox" | "docs"; // "inbox": « À valider » (L139)
   detailsOpen: boolean;
   sidebarCollapsed: boolean;
   mobileNav: boolean;

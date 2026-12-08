@@ -13,7 +13,7 @@ import { commandFixture, fakeScreen } from "./commandFixtures";
 import { teamMdExportFixture, teamMdPreviewFixture, teamMdReportFixture } from "./teamMdFixtures";
 import { hookSignedFixture, hookTestFixture, reportsFixture } from "./trustFixtures";
 import { relayGuardFixture } from "./relayGuardFixtures"; import { relayDevicesFixture } from "./relayLinkFixtures";
-import { routineExtrasFixture, routinePreviewFixture, researchFixture, routineRunsFixture, usageDailyFixture } from "./routineFixtures";
+import { routineExtrasFixture, routinePreviewFixture, researchFixture, routineRunsFixture, routinePrecheckFixture, usageDailyFixture } from "./routineFixtures";
 import { botSecurityFixture, browserFixture, passkeysFixture, recipientsFixture, securitySettingsFixture, signInsFixture, vaultAccessFixture } from "./securityFixtures";
 import { maskingGet, maskingPost } from "./GalleryMasking"; import { careGet, careSend } from "./GalleryCare"; import { channelsFixture } from "./GalleryChannels"; import { comfort6Get } from "./GalleryComfort6"; import { comfort7Get, officeFixture } from "./GalleryComfort7"; import { comfort9Get } from "./GalleryComfort9"; import { comfort10Get } from "./GalleryComfort10"; import { chatUiGet, chatUiPost } from "./GalleryChatUi"; import { inboxFixture } from "./turnFixtures"; import { extensionsGet } from "./GalleryExtensions";
 
@@ -71,6 +71,7 @@ export function installFakeApi(get: () => FakeApiState): void {
       if (/^\/routines\/[^/]+\/hook\/test$/.test(path) && !s.fail) { await wait(150); return json(200, hookTestFixture()); }
       if (/^\/routines\/[^/]+\/hook(\/secret)?$/.test(path) && !s.fail) { await wait(150); return json(200, { ...hookSignedFixture(s), ...(method === "DELETE" ? { signed: false, secretSetAt: null } : {}), ...(method === "POST" ? {} : { secret: undefined }) }); }
       // nod items 2, 8, 13 (GalleryRoutines.tsx): the preview of the next runs, saving, approving.
+      if (/^\/routines\/[^/]+\/precheck(\/try)?$/.test(path) && !s.fail) { await wait(150); return json(200, path.endsWith("/try") ? { skip: true, why: s.lang === "fr" ? "le script a répondu « sklubot: rien »" : "the script answered “sklubot: rien”" } : { ...routinePrecheckFixture(s, false), ...JSON.parse(String(init?.body ?? "{}")) }); } // routines économes
       if (/^\/bots\/[^/]+\/routines\/preview$/.test(path) && !s.fail) { await wait(100); return json(200, routinePreviewFixture(s)); }
       if (/^\/reports\/[^/]+\/done$/.test(path) && !s.fail) { await wait(150); return json(200, reportsFixture(s, s.empty)); }
       // L79 (GalleryLoopPlus.tsx): « Relire mon plan contre ma demande ».
@@ -91,9 +92,10 @@ export function installFakeApi(get: () => FakeApiState): void {
     { const x7 = extensionsGet(path, s); if (x7 !== undefined) return json(200, x7); } // wave 7 extensions (GalleryExtensions.tsx)
     { const w7 = path.endsWith("/files/office-preview") ? officeFixture(url.searchParams.get("path") ?? "", s) : comfort7Get(path, s); if (w7 !== undefined) return json(200, w7); } // wave 7 comfort (GalleryComfort7.tsx)
     if (path === "/today") return json(200, todayReport(s, s.empty));
-    if (path === "/inbox") return json(200, inboxFixture(s)); // L139 « À toi »
+    if (path === "/inbox") return json(200, inboxFixture(s)); // L139 « À valider »
     { const cr = channelsRoutinesGet(path, s); if (cr !== undefined) return json(200, cr); } // channels and routines batch (channelsRoutinesFixtures.ts)
     if (/^\/routines\/[^/]+\/extras$/.test(path)) return json(200, routineExtrasFixture(s, s.empty));
+    if (/^\/routines\/[^/]+\/precheck$/.test(path)) return json(200, routinePrecheckFixture(s, s.empty)); // routines économes (RoutinePrecheck.tsx)
     if (/^\/routines\/[^/]+\/runs$/.test(path)) return json(200, routineRunsFixture(s, s.empty)); if (path === "/usage/daily") return json(200, usageDailyFixture(s.empty)); // L142
     if (/^\/bots\/[^/]+\/research$/.test(path)) return json(200, researchFixture(s, s.empty)); if (path === "/research/x-account") return json(200, { provider: null, personal: false }); // L156
     // Wave 6 (L54 / L86 / L183, RoutineOptions.tsx; L58, QueuedNotes.tsx).

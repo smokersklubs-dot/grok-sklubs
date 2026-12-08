@@ -43,3 +43,11 @@
 .plan-review { margin: 8px 0 0; padding: 6px 10px; border-radius: var(--r-sm); font-size: 13px; overflow-wrap: anywhere; color: var(--text); }
 .plan-review.is-ok { background: var(--ok-soft); }
 .plan-review.is-gaps { background: var(--warn-soft, var(--info-soft)); }
+/* « À valider »: keys on a waiting card (CardKeys.tsx), the list's keyboard line, the phone header button (InboxView.tsx). */
+.card[data-card-keys]:focus-visible, .task-approval[data-card-keys]:focus-visible, .inbox-item:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.card-keys { margin: 6px 0 0; font-size: 12px; color: var(--text-3); }
+.inbox-keys { white-space: normal; }
+.inbox-head-btn { display: none; align-items: center; gap: 4px; height: 34px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+.inbox-head-btn .count-badge { min-width: 18px; height: 18px; line-height: 18px; font-size: 11px; }
+@media (hover: none) and (pointer: coarse) { .card-keys, .inbox-keys { display: none; } }
+@media (max-width: 720px) { .inbox-head-btn.only-mobile { display: inline-flex; } .inbox-item .card-actions { flex-wrap: wrap; } }

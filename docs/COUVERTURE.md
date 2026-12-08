@@ -570,7 +570,7 @@ Doc : `docs/CANAUX.md`. Réglages du bot → « Canaux » (propriétaire seuleme
 | Repasse plus tard (L97) | Fait | `wait_until` 1 à 360 min, 6 de suite max, file libérée, réveil dans la même conversation, gardé sur disque | `agent/waitlater.ts` |
 | « Annuler » (L98) | Fait | Profil partagé, compétence enregistrée, routine modifiée ou en pause : appliqués tout de suite, « Annuler » pendant 24 h ; les cartes après contenu extérieur restent | `agent/undoable.ts` |
 | Modifier, réécrire, brancher (L136) | Fait | Nouvelle version d'un message (l'ancien reste, marqué « modifié ») ; nouvelle version de la dernière réponse ; fil qui repart d'un message avec la conversation jusque-là ; l'historique n'est jamais réécrit | `agent/editmessage.ts`, `messageactionroutes.ts`, `MessageMore.tsx` |
-| Boîte « À toi » (L139) | Fait | Toutes les cartes en attente de tous les bots, onglets, 👍 / 👎 sur les accords simples, compte à rebours | `inboxroutes.ts`, `InboxView.tsx` |
+| Boîte « À valider » (ex « À toi », L139) | Fait | Toutes les cartes en attente de tous les bots (et les tâches de fond qui attendent un accord), onglets, réponse sur place (Refuser / Autoriser une fois, choix d'une question simple), touches Entrée / Échap / 1…9 / ↑ ↓ — jamais Entrée sur un paiement ou une action irréversible —, bouton avec le nombre dans l'en-tête sur téléphone, compte à rebours | `inboxroutes.ts`, `InboxView.tsx`, `lib/cardKeys.ts`, `CardKeys.tsx` |
 | Tests | Fait | `turn-control.test.ts` (19), `turn-cards.test.ts` (11) | `server/test/` |
 | Pas fait | — | Appli mobile (ces écrans n'y sont pas encore) ; résumé de progression après Stop ; mode « Plan » ; pièces jointes / Cci dans la carte ; épingler / supprimer un message | — |
 

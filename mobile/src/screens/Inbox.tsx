@@ -1,5 +1,5 @@
 /**
- * « À toi » (backlog L139, web InboxView.tsx): the cards waiting for the owner across all their bots, newest first, in
+ * « À valider » (backlog L139, web InboxView.tsx): the cards waiting for the owner across all their bots, newest first, in
  * tabs (all / approvals / questions / other). A plain approval is answered here with 👎 / 👍 (lib/inbox.ts quickAnswer);
  * « Ouvrir » goes to the bot's chat, where every card can be answered in full.
  */

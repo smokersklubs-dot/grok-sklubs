@@ -1,4 +1,5 @@
 import { TaskCostLine } from "./StepDetail";
+import { CardKeyHint, useCardKeys } from "./CardKeys"; // « À valider »: Entrée / Échap on a waiting card
 import { useEffect, useId, useMemo, useState } from "react";
 import { api, enc, errText } from "../api";
 import { useT, type Key } from "../i18n";
@@ -118,7 +119,7 @@ export function TaskCardView({ card, botId }: { card: TaskCard; botId: string })
       <TaskCostLine botId={botId} taskId={card.taskId} state={card.state} />{/* L142 */}
       {running && now && <p className="task-now"><span className="dot-inline dot-step-running" /> {now}</p>}
       {card.approval && (
-        <div className="task-approval">
+        <div className="task-approval" {...useCardKeys(card, { accept: () => void decide("allow"), refuse: () => void decide("deny") }, { disabled: busy !== null, label: card.approval.title })}>
           <p className="card-title small">{card.approval.title}</p>
           {card.approval.detail && <pre className="card-detail">{card.approval.detail}</pre>}
           {card.approval.irreversible && <p className="approval-irreversible"><Icon name="alert" size={14} /><span><strong>{t("approval.irreversible")}</strong> {card.approval.irreversible}</span></p>}
@@ -126,6 +127,7 @@ export function TaskCardView({ card, botId }: { card: TaskCard; botId: string })
             <button type="button" className="btn btn-ghost" disabled={busy !== null} onClick={() => void decide("deny")}>{t("approval.deny")}</button>
             <button type="button" className="btn btn-accent" disabled={busy !== null} onClick={() => void decide("allow")}>{t("approval.allow")}</button>
           </div>
+          <CardKeyHint card={card} disabled={busy !== null} />
         </div>
       )}
       {card.question && <p className="card-reason task-question"><Icon name="hand" size={13} /> {card.question}</p>}

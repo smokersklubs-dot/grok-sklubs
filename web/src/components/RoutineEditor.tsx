@@ -6,7 +6,7 @@ import type { Bot, ModelOption, Routine } from "../types";
 import { dateTime, money } from "../lib/format";
 import { Icon, Spinner } from "./Icon";
 import { ErrorNote } from "./ui";
-import { RoutineOptions } from "./RoutineOptions"; import { RoutineChecklist, RoutineDelivery } from "./RoutineDelivery";
+import { RoutineOptions } from "./RoutineOptions"; import { RoutinePrecheck } from "./RoutinePrecheck"; import { RoutineChecklist, RoutineDelivery } from "./RoutineDelivery";
 import { RoutineRunForm } from "./RoutineParams";
 import "./RoutineEditor.css"; import "./RoutineDelivery.css";
 
@@ -60,6 +60,7 @@ export function RoutineMore({ r, onNote, onError, open }: { r: Routine; onNote: 
       {extras && <RoutineEdit r={r} extras={extras} startOpen={open} onSaved={(x) => setExtras(x)} onNote={onNote} onError={onError} />}
       {extras && <ApproveInstruction r={r} approval={extras.approval} startOpen={open} onChange={() => void load()} />}
       <RoutineOptions r={r} startOpen={open} />
+      <RoutinePrecheck r={r} startOpen={open} />
       <RoutineDelivery r={r} startOpen={open} />
       <RoutineChecklist r={r} />
     </div>
