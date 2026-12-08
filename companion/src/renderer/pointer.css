@@ -1,7 +1,7 @@
 html, body { margin: 0; background: transparent; overflow: hidden; pointer-events: none; }
-#tip { position: absolute; width: 0; height: 0; --ink: #5034a1; }
+#tip { position: absolute; width: 0; height: 0; --ink: #1d5bff; }
 #tip i { position: absolute; top: -10px; left: -10px; width: 16px; height: 16px; border: 2px solid white; border-radius: 50%; box-shadow: 0 0 0 2px var(--ink); }
-#tip.pressed i { background: #7655c950; box-shadow: 0 0 0 3px var(--ink); }
+#tip.pressed i { background: #3d7bff50; box-shadow: 0 0 0 3px var(--ink); }
 #tip::after { content: ''; position: absolute; width: 11px; height: 16px; background: var(--ink); clip-path: polygon(0 0, 100% 55%, 58% 62%, 45% 100%); transform-origin: 0 0; }
 #tip.left::after { transform: scaleX(-1); }
 #tip.above::after { transform: scaleY(-1); }

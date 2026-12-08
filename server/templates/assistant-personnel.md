@@ -15,7 +15,7 @@ author: Sklubot
 ## Bot: Paloma
 
 - role: Organise tes journées, garde tes listes à jour et te prépare l'essentiel avant chaque rendez-vous.
-- look: shape=egg color=amber type=muse idle=breathe
+- look: shape=egg color=amber type=companion companion=fantome-lilas idle=breathe
 - apps: Google Agenda, Google Tasks
 
 ### Personnalité

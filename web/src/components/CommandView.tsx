@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { askConfirm } from "./AskDialog";
 import { api, errText } from "../api";
 import { intlLocale, tn, useT, type Key } from "../i18n";
@@ -11,10 +11,18 @@ import { activityPhrase } from "./Transcript";
 import { BotAvatar } from "./Avatar";
 import { Icon, type IconName } from "./Icon";
 import { ExchangeModal, LinkLayer, LinkList } from "./CommandLinks";
-import { IncidentsSection } from "./Incidents"; import { ChantiersCommandStrip } from "./Chantier"; import { WorkBoardCommandStrip } from "./WorkBoard";
+import { IncidentsSection } from "./Incidents"; import { ChantiersCommandStrip } from "./Chantier"; import { WorkBoardCommandStrip } from "./WorkBoard"; import { BotCardsSection } from "./BotCards";
 import { resumeWidest, setPaused } from "./Pause";
 import { Empty, ErrorNote, IconButton, Loading, Modal, useTick } from "./ui";
 import "../styles/command.css";
+
+/** « Constellation de l'équipe »: the whole team as a live map, loaded only when its tab is opened. */
+const ConstellationView = lazy(() => import("./ConstellationView"));
+const MODE_KEY = "sklubot.command.mode";
+function useMode(): ["cards" | "constellation", (m: "cards" | "constellation") => void] {
+  const [m, setM] = useState<"cards" | "constellation">(() => { try { return localStorage.getItem(MODE_KEY) === "constellation" ? "constellation" : "cards"; } catch { return "cards"; } });
+  return [m, (next) => { setM(next); try { localStorage.setItem(MODE_KEY, next); } catch { /* not kept */ } }];
+}
 
 /**
  * « Centre de commandement »: the whole team on one live page — a card per bot (mascot, role, state word, what it does
@@ -82,6 +90,7 @@ export function CommandView() {
   const [openLink, setOpenLink] = useState<CommandLink | null>(null);
   const [incidentsOf, setIncidentsOf] = useState<string | null>(null);
   const canvas = useRef<HTMLDivElement>(null);
+  const [mode, setMode] = useMode();
 
   // The live state of the stream wins over the answer's (it is newer); the state word follows it.
   const cards = useMemo(() => (view?.cards ?? []).map((c): CommandCard => {
@@ -115,6 +124,13 @@ export function CommandView() {
             {online ? t("command.live") : t("command.offline")}<span className="cmd-sub-extra"> · {t("command.subtitle")}</span>
           </p>
         </div>
+        <div className="cmd-tabs" role="group" aria-label={t("cst.tabs")}>
+          {(["cards", "constellation"] as const).map((m) => (
+            <button key={m} type="button" className={`cmd-tab ${mode === m ? "is-on" : ""}`} aria-pressed={mode === m} title={t(`cst.tab.${m}`)} onClick={() => setMode(m)}>
+              <Icon name={m === "cards" ? "tasks" : "sparkle"} size={14} /><span className="cmd-tab-text">{t(`cst.tab.${m}`)}</span>
+            </button>
+          ))}
+        </div>
         {owned && (
           <button type="button" className="btn btn-small cmd-pause-all" title={t(pausedAll ? "command.resumeAll" : "command.pauseAll")} onClick={() => void setPaused({ kind: "all" }, !pausedAll)}>
             <Icon name={pausedAll ? "play" : "pause"} size={14} /><span className="cmd-pause-all-text">{t(pausedAll ? "command.resumeAll" : "command.pauseAll")}</span>
@@ -122,13 +138,18 @@ export function CommandView() {
         )}
         <IconButton icon="refresh" label={t("command.refresh")} onClick={() => void load()} disabled={busy} className={busy ? "is-spinning" : ""} />
       </header>
+      {mode === "constellation" && view && cards.length > 0 ? (
+        <div className="cmd-cst-body">
+          <Suspense fallback={<Loading label={t("command.loading")} />}><ConstellationView view={view} cards={cards} /></Suspense>
+        </div>
+      ) : (
       <div className="tasks-body cmd-body">
         <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
         {!view && !error && <Loading label={t("command.loading")} />}
         {view && (
           <>
             <Kpis view={view} />
-            {owned && <><ChantiersCommandStrip /><WorkBoardCommandStrip /></>}
+            {owned && <><ChantiersCommandStrip /><WorkBoardCommandStrip /><BotCardsSection compact /></>}
             {cards.length === 0 ? (
               <div className="cmd-empty">
                 <Empty icon="users" title={t("command.empty.title")}>{t("command.empty.text")}</Empty>
@@ -168,6 +189,7 @@ export function CommandView() {
           </>
         )}
       </div>
+      )}
       {openLink && <ExchangeModal link={openLink} cards={byId} now={now} onClose={() => setOpenLink(null)} />}
       {incidentsOf && storeBots[incidentsOf] && (
         <Modal title={t("command.incidentsTitle", { name: storeBots[incidentsOf].name })} onClose={() => { setIncidentsOf(null); void load(); }} size="lg">

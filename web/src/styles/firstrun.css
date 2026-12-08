@@ -14,7 +14,7 @@
 
 
 .onb .onb-body { gap: 10px; min-height: 0; padding-bottom: 12px; }
-.onb-step { font-size: 12px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-3); }
+.onb-step { font-size: 12.5px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-3); }
 .onb-dots { display: flex; gap: 6px; }
 .onb-dots span { width: 28px; height: 4px; border-radius: 999px; background: var(--surface-3); }
 .onb-dots span.is-on { background: var(--ink); }
@@ -50,7 +50,7 @@
 .onb-push-ios { font-size: 14px; line-height: 1.5; }
 .onb-push-ios ol { list-style: decimal; margin: 8px 0 0; padding-left: 22px; display: flex; flex-direction: column; gap: 4px; }
 .onb-next { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px 14px; border-radius: var(--r-lg); background: var(--brand-soft); margin-bottom: 6px; }
-.onb-next-title { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--brand); }
+.onb-next-title { font-size: 12.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--brand); }
 .push-banner { margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 14px; border-radius: var(--r-lg); border: 1px solid var(--border); background: var(--surface); }
 .push-banner > .icon { flex: none; color: var(--brand); }
 .push-banner-text { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13.5px; }

@@ -17,7 +17,6 @@ import { api, ApiError, errText } from "../api";
 import { LOCALES, useT } from "../i18n";
 import { useStore } from "../store";
 import type { User } from "../types";
-import { Avatar } from "./Avatar";
 import { Icon } from "./Icon";
 import { ErrorNote } from "./ui";
 import { GoogleSignInButton } from "./GoogleLogin";
@@ -35,7 +34,7 @@ const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 export function AuthBrand() {
   return (
     <div className="signin-brand">
-      <Avatar shape="squircle" color="ember" name="S" size={48} />
+      <img className="signin-logo" src="/icon.svg" width={48} height={48} alt="" />
       <span className="signin-wordmark">Sklubot</span>
     </div>
   );

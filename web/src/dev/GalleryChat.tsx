@@ -28,7 +28,7 @@ export function chatBot(o: FixtureOptions): Bot {
   return {
     id: GALLERY_BOT_ID, kind: "agent", name: o.long ? "jiren le très grand organisateur" : "jiren", label: o.long ? (o.lang === "fr" ? "maître des campagnes et des rapports" : "master of campaigns and reports") : o.lang === "fr" ? "maître" : "master", description: "", instructions: "",
     shape: "circle", color: "indigo", pause: null, access: null, primary: true, mode: "personal", model: "codex:default",
-    character: { ...DEFAULT_CHARACTER }, generation: 1, disabledTools: [], voice: { lang: "auto" },
+    character: { ...DEFAULT_CHARACTER, companion: "boule-violet" }, generation: 1, disabledTools: [], voice: { lang: "auto" }, // the server always sends a concrete companion
   } as unknown as Bot;
 }
 
@@ -43,6 +43,7 @@ export function GalleryChat({ o }: { o: FixtureOptions }) {
   const last = base[base.length - 1];
   const rows: typeof base = asked && last ? [...base, { ...last, seq: last.seq + 1, thread: undefined, body: { kind: "message", role: "user", text: o.long ? "Peux-tu comparer les trois devis de plomberie reçus cette semaine et me dire lequel est le plus intéressant pour la salle de bains ?\nMerci" : "Résume mes mails de la semaine" } } as typeof last] : base;
   if (p.get("math") === "1" && last) rows.push({ ...last, seq: last.seq + 2, thread: undefined, body: { kind: "message", role: "assistant", text: mathReply(o) } } as typeof last); // L136 / L147
+  if (p.get("charts") === "1" && last) rows.push({ ...last, seq: last.seq + 3, thread: undefined, body: { kind: "message", role: "assistant", text: chartsReply(o) } } as typeof last); // « Graphiques dans les réponses »
   const parent = rows.find((r) => r.body.kind === "message" && r.body.replies);
   useEffect(() => {
     const bot = { ...(listenAs ? { ...chatBot(o), voice: { name: "", rate: 1, lang: "auto", readAloud: true } } : chatBot(o)), ...(p.get("retired") === "1" ? { model: "anthropic:claude-3-opus-20240229" } : {}) } as Bot;
@@ -80,6 +81,22 @@ export function GalleryChat({ o }: { o: FixtureOptions }) {
       {openThread && <ThreadPanel key={openThread.seq} botId={openThread.botId} seq={openThread.seq} />}
     </div>
   );
+}
+
+/** « Graphiques dans les réponses » (ChatChart.tsx): a bar, a line, a donut and a Gantt chart, then a block that is refused. */
+function chartsReply(o: FixtureOptions): string {
+  const fr = o.lang === "fr";
+  const block = (v: unknown) => "```chart\n" + JSON.stringify(v) + "\n```";
+  const days = fr ? ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"] : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  return [
+    fr ? "Voici la semaine en un coup d'œil." : "Here is the week at a glance.",
+    block({ type: "bar", title: fr ? "Ventes de la semaine" : "Sales this week", x: fr ? "Jour" : "Day", y: fr ? "Ventes (€)" : "Sales (€)", unit: "€", labels: days, series: [{ name: fr ? "Cette semaine" : "This week", values: [820, 960, 900, 1100, 1480, 1720, 640] }, { name: fr ? "Semaine dernière" : "Last week", values: [700, 880, 950, 990, 1200, 1500, 600] }], source: fr ? "Boutique, du 30 novembre au 6 décembre" : "Shop, 30 November to 6 December" }),
+    block({ type: "line", title: fr ? "Visites du site" : "Site visits", x: fr ? "Jour" : "Day", y: fr ? "Visites" : "Visits", labels: days, series: [{ name: fr ? "Visites" : "Visits", values: [310, 290, 355, 420, 610, 580, 330] }] }),
+    block({ type: "donut", title: fr ? "D'où viennent les commandes" : "Where orders come from", unit: "%", labels: fr ? ["Site", "Instagram", "Boutique", "Marchés"] : ["Website", "Instagram", "Shop", "Markets"], values: [46, 27, 18, 9] }),
+    block({ type: "gantt", title: fr ? "Lancement de la collection d'hiver" : "Winter collection launch", tasks: [{ name: fr ? "Photos produits" : "Product photos", start: "2026-12-01", end: "2026-12-04", done: true }, { name: fr ? "Fiches produits" : "Product pages", start: "2026-12-03", end: "2026-12-09" }, { name: fr ? "Newsletter" : "Newsletter", start: "2026-12-10", end: "2026-12-11" }, { name: fr ? "Mise en ligne" : "Go live", start: "2026-12-14", end: "2026-12-14" }] }),
+    fr ? "Et un bloc mal écrit, montré tel quel :" : "And a broken block, shown as written:",
+    "```chart\n{ \"type\": \"bar\", \"labels\": [\"A\", \"B\"], \"series\": [{ \"values\": [1] }] }\n```",
+  ].join("\n\n");
 }
 
 /** L136 / L147 in the gallery: inline and block formulas, money that stays text, a long code block and a long table. */

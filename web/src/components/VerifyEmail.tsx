@@ -182,7 +182,7 @@ export function VerifyEmailPage({ token, onDone }: { token: string; onDone: () =
     <main className="signin">
       <div className="signin-card">
         <div className="signin-brand">
-          <Avatar shape="squircle" color="ember" name="S" size={56} state={state === "ok" ? "happy" : state === "checking" ? "thinking" : "idle"} />
+          <Avatar shape="squircle" color="sky" name="S" size={56} state={state === "ok" ? "happy" : state === "checking" ? "thinking" : "idle"} />
           <h1>Sklubot</h1>
         </div>
         <h2 className="signin-title">{t("verify.pageTitle")}</h2>

@@ -1,13 +1,15 @@
 /** The existing bot identity on mobile: same silhouettes, families and accessory anchors as the web. */
 import { memo, useId } from "react";
-import { Animated, View } from "react-native";
-import Svg, { Defs, Ellipse, G, Mask, Path, RadialGradient, Rect, Stop, Text as SvgText } from "react-native-svg";
+import { Animated, PixelRatio, View } from "react-native";
+import { Image } from "expo-image";
+import { useStore } from "../state/store";
+import Svg, { Defs, Ellipse, G, LinearGradient, Mask, Path, RadialGradient, Rect, Stop, Text as SvgText } from "react-native-svg";
 import type { Bot } from "../api/types";
 import { botColor, useTheme, type Colors } from "../theme";
 import { AccessoryArt } from "./character/accessories";
 import { DotsArt, MuseArt, VIEWBOX } from "./character/abstract";
 import { EYE_DX, Eyes, Mouth } from "./character/face";
-import { ACCENT, familyOf, luminance, mix, type CharacterState } from "./character/model";
+import { ACCENT, companionUri, familyOf, luminance, mix, type CharacterState } from "./character/model";
 import { useMotionAllowed } from "./character/motionPreferences";
 import { SHAPES } from "./character/shapes";
 import { useBlink, useBodyMotion } from "./character/useCharacterMotion";
@@ -44,10 +46,18 @@ function CharacterImpl({ bot, size = 40, state = "idle" }: Props) {
     <Path d="M-10 -9 H10 A5 5 0 0 1 15 -4 V5 A5 5 0 0 1 10 10 H-3 L-8 15 L-7 10 H-10 A5 5 0 0 1 -15 5 V-4 A5 5 0 0 1 -10 -9 Z" fill={c.surface} stroke={c.borderStrong} strokeWidth={1.4} />
     <SvgText x="0" y="6" textAnchor="middle" fontSize="15" fontWeight="800" fill={c.text}>?</SvgText>
   </G> : null;
+  const origin = useStore((s) => s.origin);
+  const uri = family === "companion" ? companionUri(origin, look.companion, size, PixelRatio.get()) : null;
   return (
     <View style={{ width: size, height: size }} accessible={false} importantForAccessibility="no-hide-descendants">
       <Animated.View style={[{ width: size, height: size }, motion]}>
-        {family === "dots" ? <DotsArt {...shared} size={size} overlay={bubble} surface={c.surface} dark={dark} backdrop={size >= 20} /> : family === "muse" ? <MuseArt {...shared} size={size} overlay={bubble} /> : (
+        {family === "companion" ? (
+          // « Compagnons »: the bot's plush companion, a picture its server serves (cached on the phone).
+          <View style={{ width: size, height: size }}>
+            {uri ? <Image source={{ uri }} style={{ width: size, height: size, opacity: state === "sleeping" ? 0.72 : 1 }} contentFit="contain" cachePolicy="memory-disk" transition={0} /> : null}
+            {bubble ? <Svg width={size} height={size} viewBox={VIEWBOX} style={{ position: "absolute", left: 0, top: 0 }}>{bubble}</Svg> : null}
+          </View>
+        ) : family === "dots" ? <DotsArt {...shared} size={size} overlay={bubble} surface={c.surface} dark={dark} backdrop={size >= 20} /> : family === "muse" ? <MuseArt {...shared} size={size} overlay={bubble} /> : (
         <Svg width={size} height={size} viewBox={VIEWBOX} color={body}>
           <>
             <Defs>
@@ -85,11 +95,12 @@ function CharacterImpl({ bot, size = 40, state = "idle" }: Props) {
 }
 export const Character = memo(CharacterImpl);
 
-/** The brand mark: an orange rounded square with the white "S" (web/public/icon.svg). */
+/** The brand mark: a bleu nuit → turquoise rounded square with the white "S" (web/public/icon.svg). */
 export function Logo({ size = 56 }: { size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 512 512" accessibilityLabel="Sklubot">
-      <Rect x="24" y="24" width="464" height="464" rx="132" fill="#e2552d" />
+      <Defs><LinearGradient id="sk-logo-g" x1="0.08" y1="0" x2="0.92" y2="1"><Stop offset="0" stopColor="#1b2f5c" /><Stop offset="1" stopColor="#1cafa8" /></LinearGradient></Defs>
+      <Rect x="24" y="24" width="464" height="464" rx="132" fill="url(#sk-logo-g)" />
       <Path fill="none" stroke="#fff" strokeWidth={46} strokeLinecap="round" strokeLinejoin="round" d="M330 186c-14-30-40-46-76-46-46 0-78 24-78 58 0 36 30 48 80 58 52 10 84 24 84 62 0 36-34 62-84 62-40 0-70-18-84-50" />
     </Svg>
   );

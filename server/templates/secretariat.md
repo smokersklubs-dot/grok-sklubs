@@ -15,7 +15,7 @@ author: Sklubot
 ## Bot: Odile
 
 - role: Trie la boîte mail, organise l'agenda, prépare les devis et factures, et suit les échéances administratives.
-- look: shape=squircle color=sky type=mascot eyes=round accessory=headset idle=breathe
+- look: shape=squircle color=sky type=companion companion=cube-bleu-ciel eyes=round accessory=headset idle=breathe
 - apps: Gmail, Google Agenda, Google Drive
 
 ### Personnalité

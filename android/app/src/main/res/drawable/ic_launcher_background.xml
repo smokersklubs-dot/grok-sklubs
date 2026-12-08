@@ -1,2 +1,3 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android"><solid android:color="#E0502F" /></shape>
+<!-- The Sklubot logo's blue → mint gradient (palette H, docs/DESIGN.md), top left to bottom right. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"><gradient android:angle="315" android:startColor="#1D5BFF" android:endColor="#3EE6A0" /></shape>

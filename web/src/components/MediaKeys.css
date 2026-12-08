@@ -9,7 +9,7 @@
 .media-keys .media-mode { margin: 10px 0 2px; flex-wrap: wrap; align-self: flex-start; width: fit-content; max-width: 100%; }
 .media-keys .media-mode button { border: 0; background: transparent; color: var(--text-2); padding: 6px 10px; border-radius: var(--r-sm); font: inherit; cursor: pointer; }
 .media-keys .media-mode button.is-active { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm, none); }
-.media-keys .media-cmd { display: block; margin: 4px 0 8px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--surface-2); font-size: 12px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.media-keys .media-cmd { display: block; margin: 4px 0 8px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--surface-2); font-size: 12.5px; overflow-wrap: anywhere; white-space: pre-wrap; }
 .media-keys .logo-tile.is-free { color: var(--ok, var(--accent)); }
 .media-keys .note-line.is-ok { color: var(--ok, inherit); }
 .media-keys .note-line.is-warn { color: var(--warn, inherit); }

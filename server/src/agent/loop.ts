@@ -34,7 +34,7 @@ import { pushLater, pushReplyIfAway } from "../push.js";
 import { onlyPhones, devices as relayDevices } from "../relay.js";
 /** "My computer" tools a phone cannot serve (relay protocol 1.2): hidden when every linked device is a phone. */
 const PHONE_LESS = new Set(["my_command", "my_command_output", "my_command_stop", "my_vault_fill", "my_window_focus", "my_files", "my_file_read", "my_file_write", "my_file_trash"]);
-import { errorDetail, LoopGuard, loopStopText, modelChain, repeatLimit, retryBudget, retryWait, sleep, type LoopStop } from "./reliability.js"; import { backupVerdict, nextBackupIndex, nextFreeBackupIndex, promoteBackup, rememberToolMismatch, turnHasImages, warmBackups } from "./backupmodels.js"; // L60
+import { errorDetail, LoopGuard, loopStopText, modelChain, repeatLimit, retryBudget, retryWait, sleep, type LoopStop } from "./reliability.js"; import { backupVerdict, nextBackupIndex, nextFreeBackupIndex, promoteBackup, rememberToolMismatch, turnHasImages, warmBackups } from "./backupmodels.js"; import { answered, restAndTell, skipRetries, startOnBackup } from "./primaryrest.js"; // L60
 import { forgetCall, isParked, noteMessageBehindApproval, parkApproval, parkedOf, parkedResume, rememberCall } from "./approval-wait.js"; import { crashOf, guardTurn } from "./crashguard.js";
 import { authorize, external, groundable, withoutQuote, type Decision } from "./authorize.js";
 import { actionHash, executions, markUncertain, outcomeUnknown } from "./executions.js"; import { rememberAction, repeatedAction } from "./sameaction.js"; import { promiseNudge } from "./promises.js"; import { gt } from "./guardtext.js"; import { withWorkModel } from "./workmodel.js"; import { closeRoutineThread, openRoutineThread } from "./routinethread.js"; import { beginUnprotected, clearUnprotected, clearUnprotectedMarkers, endUnprotected, holdAfterRestart, RESTART_CHECK_TEXT, safePoint } from "./restartguard.js";
@@ -911,7 +911,7 @@ async function modelLoop(turn: Turn) {
       else rows.append(bot, { kind: "notice", tone: "info", text: tr(loc, "{model} is temporarily unavailable. I am continuing with {next}.", { model: modelLabel(chain[0], turn.user.id), next: modelLabel(chain[at], turn.user.id) }) }, turn.thread);
     }
   }
-  let { provider, model } = resolveModel(chain[at], turn.user.id);
+  const main = chain[0]; if (!freeRelay) { startOnBackup(bot, turn.thread, loc, chain, (c) => nextBackupIndex(c, -1, turn.user.id, turnHasImages(turn))); turn.modelRef = chain[at]; } let { provider, model } = resolveModel(chain[at], turn.user.id); // automatic backup model: a resting main model goes last (primaryrest.ts)
   const takeBackup = (index: number) => {
     at = freeRelay ? promoteBackup(chain, at, index) : index;
     ({ provider, model } = resolveModel(chain[at], turn.user.id));
@@ -964,7 +964,7 @@ async function modelLoop(turn: Turn) {
     for (let attempt = 0; !result;) {
       if (attempt === 0 && !finishingReply) { const done = watchWait(bot.id); try { await compactIfLong(turn, provider, model); } finally { done(); } }
       try {
-        result = await call();
+        result = await call(); if (!freeRelay) answered(bot, turn.thread, loc, chain[at]); // back on the main model: one line (primaryrest.ts)
       } catch (err) {
         if (turn.signal.aborted) { stream.finish(); throw err; }
         // The user moved this message to the next model while this one had said nothing (watch.ts): on to it at once.
@@ -1020,7 +1020,7 @@ async function modelLoop(turn: Turn) {
             .catch((e) => { console.error(`[compaction ${bot.name}]`, (e as Error)?.message ?? e); return false; }).finally(waited);
           if (done) continue;
         }
-        const wait = freeIndex >= 0 && outage !== null ? null : retryWait(err, attempt, rel.maxRetries);
+        const wait = (freeIndex >= 0 && outage !== null) || (!freeRelay && skipRetries(turn.user.id, chain, at, err)) ? null : retryWait(err, attempt, rel.maxRetries);
         if (attempt === 0 && wait !== null && !freeRelay) warmBackups(turn.user, chain.slice(at + 1));
         if (wait !== null) {
           attempt++;
@@ -1034,7 +1034,7 @@ async function modelLoop(turn: Turn) {
         const from = turn.modelRef;
         takeBackup(ni);
         attempt = 0; overflowRetried = false;
-        rows.append(bot, { kind: "notice", tone: "info", text: tr(loc, "My model {model} is not answering ({detail}). I am carrying on with the backup model {next}.", { model: modelLabel(from, turn.user.id), detail: errorDetail(err), next: modelLabel(next, turn.user.id) }) }, turn.thread);
+        if (freeRelay || !restAndTell(bot, turn.thread, loc, main, from, next, err)) rows.append(bot, { kind: "notice", tone: "info", text: tr(loc, "My model {model} is not answering ({detail}). I am carrying on with the backup model {next}.", { model: modelLabel(from, turn.user.id), detail: errorDetail(err), next: modelLabel(next, turn.user.id) }) }, turn.thread);
         audit(turn.user.id, "system", `${bot.name}: ${from} failed (${errorDetail(err)}), switched to ${next}`, bot.id);
         noteFallback(bot, err, from, next, turn.thread);
       }
@@ -1262,7 +1262,7 @@ export class StreamingRow {
     if (!this.row) return "";
     const said = this.buffer.trim();
     rows.rewrite(this.turn.bot, this.row.generation, this.row.seq, { kind: "message", role: "assistant", text: said, sources: sources?.length ? sources.slice(0, 12) : undefined });
-    bots.bumpUnread(this.turn.bot.id);
+    if (!this.turn.thread) bots.bumpUnread(this.turn.bot.id); // OBT-087: the count is the main chat's; a thread shows a dot (threadseen.ts)
     this.row = null;
     this.buffer = "";
     this.kept = "";
