@@ -1,5 +1,7 @@
 import {test,expect} from '@playwright/test';
 
+test.use({video:{mode:'on',size:{width:1280,height:900}}});
+
 test('illustrated review shows all forms and colors, keeps an explicit choice and works on mobile',async({page},info)=>{
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.setViewportSize({width:1440,height:1100});
@@ -68,7 +70,7 @@ test('illustrated review shows all forms and colors, keeps an explicit choice an
 });
 
 test.describe('self-contained offline Boule preview', () => {
-  test.use({viewport:{width:1280,height:900}, video:{mode:'on',size:{width:1280,height:900}}});
+  test.use({viewport:{width:1280,height:900}});
 
   test('file preview works offline, changes its look and stops/resumes before mobile review', async ({page}, info) => {
     const errors = [], externalRequests = [];
