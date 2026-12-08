@@ -1,3 +1,4 @@
+import {StandaloneFieldView} from "./StandaloneFieldView";
 import {LayoutView,IndicatorView} from "./LayoutIndicatorsView";
 import {ExchangePanel} from "./ExchangePanel";
 import {DashboardView} from "./DashboardView";
@@ -16,6 +17,21 @@ import type { ReactNode } from "react";
 import { parseRichResponse, type Block } from "./contract";
 type Registry = { [K in Block["type"]]: (block: Extract<Block,{type:K}>) => ReactNode };
 const registry: Registry = {
+ "text-input": b => <StandaloneFieldView spec={b}/>,
+ "number-input": b => <StandaloneFieldView spec={b}/>,
+ "email-input": b => <StandaloneFieldView spec={b}/>,
+ "password-input": b => <StandaloneFieldView spec={b}/>,
+ "textarea": b => <StandaloneFieldView spec={b}/>,
+ "select": b => <StandaloneFieldView spec={b}/>,
+ "multiselect": b => <StandaloneFieldView spec={b}/>,
+ "checkbox": b => <StandaloneFieldView spec={b}/>,
+ "radio": b => <StandaloneFieldView spec={b}/>,
+ "date-input": b => <StandaloneFieldView spec={b}/>,
+ "time-input": b => <StandaloneFieldView spec={b}/>,
+ "file-input": b => <StandaloneFieldView spec={b}/>,
+ "range-input": b => <StandaloneFieldView spec={b}/>,
+ "color-input": b => <StandaloneFieldView spec={b}/>,
+
  "row": b => <LayoutView spec={b} render={child=><BlockView block={child}/>}/>,
  "column": b => <LayoutView spec={b} render={child=><BlockView block={child}/>}/>,
  "grid": b => <LayoutView spec={b} render={child=><BlockView block={child}/>}/>,
@@ -83,6 +99,20 @@ const registry: Registry = {
 function BlockView({block}:{block:Block}) {
  switch(block.type) {
   case "text": return registry.text(block);
+  case "text-input": return registry["text-input"](block);
+  case "number-input": return registry["number-input"](block);
+  case "email-input": return registry["email-input"](block);
+  case "password-input": return registry["password-input"](block);
+  case "textarea": return registry["textarea"](block);
+  case "select": return registry["select"](block);
+  case "multiselect": return registry["multiselect"](block);
+  case "checkbox": return registry["checkbox"](block);
+  case "radio": return registry["radio"](block);
+  case "date-input": return registry["date-input"](block);
+  case "time-input": return registry["time-input"](block);
+  case "file-input": return registry["file-input"](block);
+  case "range-input": return registry["range-input"](block);
+  case "color-input": return registry["color-input"](block);
   case "row": return registry["row"](block);
   case "column": return registry["column"](block);
   case "grid": return registry["grid"](block);
