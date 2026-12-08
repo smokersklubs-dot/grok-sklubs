@@ -1,3 +1,4 @@
+import {DashboardView} from "./DashboardView";
 import {ComparisonView} from "./ComparisonView";
 import {PlanningView} from "./PlanningView";
 import {GeoView} from "./GeoView";
@@ -13,6 +14,7 @@ import type { ReactNode } from "react";
 import { parseRichResponse, type Block } from "./contract";
 type Registry = { [K in Block["type"]]: (block: Extract<Block,{type:K}>) => ReactNode };
 const registry: Registry = {
+ dashboard: b => <DashboardView spec={b} renderBlock={child=><BlockView block={child}/>}/>,
  comparison: b => <ComparisonView spec={b}/>,
  timeline: b => <PlanningView plan={b}/>,
  calendar: b => <PlanningView plan={b}/>,
@@ -57,6 +59,7 @@ const registry: Registry = {
 function BlockView({block}:{block:Block}) {
  switch(block.type) {
   case "text": return registry.text(block);
+  case "dashboard": return registry.dashboard(block);
   case "comparison": return registry.comparison(block);
   case "timeline": return registry.timeline(block);
   case "calendar": return registry.calendar(block);
