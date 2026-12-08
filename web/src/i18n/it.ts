@@ -1336,6 +1336,7 @@ export const it: PartialDict = {
   "tools.pages.label": "Pagine",
   "tools.pages.text": "Pubblica report e dashboard a un indirizzo pubblico.",
   "skill.deleted": "Competenza «{name}» eliminata",
+  "skill.usedBy": "Usata anche da: {names}. Non l’avranno più.",
   "skill.restored": "Competenza ripristinata",
   "memory.forgotten": "Ricordo dimenticato",
   "viewer.handBack": "Restituisci",

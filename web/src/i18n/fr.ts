@@ -1446,6 +1446,7 @@ export const fr: Dict = {
   "tools.pages.label": "Pages",
   "tools.pages.text": "Publier des rapports et des tableaux de bord à une adresse publique.",
   "skill.deleted": "Compétence « {name} » supprimée",
+  "skill.usedBy": "Aussi utilisée par : {names}. Ils ne l’auront plus.",
   "skill.restored": "Compétence rétablie",
   "memory.forgotten": "Souvenir oublié",
   "viewer.handBack": "Rendre la main",

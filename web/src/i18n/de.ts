@@ -1336,6 +1336,7 @@ export const de: PartialDict = {
   "tools.pages.label": "Seiten",
   "tools.pages.text": "Berichte und Dashboards unter einer öffentlichen Adresse veröffentlichen.",
   "skill.deleted": "Fähigkeit „{name}“ gelöscht",
+  "skill.usedBy": "Wird auch genutzt von: {names}. Sie verlieren sie.",
   "skill.restored": "Fähigkeit wiederhergestellt",
   "memory.forgotten": "Erinnerung vergessen",
   "viewer.handBack": "Zurückgeben",
