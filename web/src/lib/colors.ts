@@ -80,7 +80,7 @@ const DARK_GROUNDS = ["#050607", "#0e1012", "#16181b"];
 /**
  * « Compagnons » (owner decision: the Palette H colour restriction is lifted): a companion bot's chat takes its accent
  * (send button, links, the owner's highlights) from its companion's colour, made readable (AA, 4.5:1) on each theme's
- * grounds: darker on the light theme, lighter on the dark one. The class `bot-accent` (tokens.css) picks the theme's pair.
+ * grounds: darker on the light theme, lighter on the dark one. The class `bot-accent` (styles/chat.css) picks the theme's pair.
  * Null for a bot with a free colour or a classic character: those keep the palette's blue.
  */
 export function companionAccent(bot: { kind?: string; character?: { type?: string; companion?: string | null; customColor?: string | null } | null }): { className: string; style: CSSProperties } | null {

@@ -606,3 +606,18 @@ button.captions:hover { box-shadow: 0 0 0 1px var(--border-strong); }
 .source-pill { max-width: 220px; }
 .source-icon { width: 12px; height: 12px; flex: none; border-radius: 2px; object-fit: contain; }
 .source-more { color: var(--text-2); }
+
+/* « Compagnons »: a companion bot's chat takes its accent from the companion's colour (lib/colors.ts companionAccent),
+   readable on each theme (the inline variables carry both themes' values; this picks the current one). */
+.bot-accent {
+  --accent: var(--bot-accent-l);
+  --accent-fg: var(--bot-accent-fg-l);
+  --accent-hover: var(--bot-accent-hover-l);
+  --accent-soft: var(--bot-accent-soft-l);
+}
+:root[data-theme="dark"] .bot-accent {
+  --accent: var(--bot-accent-d);
+  --accent-fg: var(--bot-accent-fg-d);
+  --accent-hover: var(--bot-accent-hover-d);
+  --accent-soft: var(--bot-accent-soft-d);
+}

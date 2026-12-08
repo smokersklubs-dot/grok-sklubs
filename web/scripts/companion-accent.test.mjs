@@ -18,6 +18,11 @@ test("every companion gives a readable accent on both themes", () => {
     for (const g of ["#050607", "#0e1012", "#16181b"]) assert.ok(contrastRatio(s["--bot-accent-d"], g) >= 4.5, `${id} dark on ${g}`);
     assert.ok(contrastRatio(s["--bot-accent-l"], s["--bot-accent-fg-l"]) >= 4.5, `${id} text on the light accent`);
     assert.ok(contrastRatio(s["--bot-accent-d"], s["--bot-accent-fg-d"]) >= 4.5, `${id} text on the dark accent`);
+    // The other accent pairs of check-contrast.mjs: hovered button, text / meta / link on the soft fill (tokens.css values).
+    assert.ok(contrastRatio(s["--bot-accent-hover-l"], s["--bot-accent-fg-l"]) >= 4.5, `${id} text on the hovered light accent`);
+    assert.ok(contrastRatio(s["--bot-accent-hover-d"], s["--bot-accent-fg-d"]) >= 4.5, `${id} text on the hovered dark accent`);
+    for (const t of ["#0a0b0d", "#474c55", "#1a50e0"]) assert.ok(contrastRatio(s["--bot-accent-soft-l"], t) >= 4.5, `${id} ${t} on the light soft fill`);
+    for (const t of ["#f4f5f7", "#aab0b9", "#7aa6ff"]) assert.ok(contrastRatio(s["--bot-accent-soft-d"], t) >= 4.5, `${id} ${t} on the dark soft fill`);
   }
 });
 
