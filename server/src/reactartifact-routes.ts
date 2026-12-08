@@ -1,3 +1,4 @@
+import { readDraftCheckBody } from "./reactartifact-check-body.js";
 import type { Hono } from "hono";
 import { config } from "./config.js";
 import { audit, bots, pages, type UserRecord } from "./store.js";
@@ -22,7 +23,7 @@ export function registerReactArtifactRoutes(api: Hono<any>) {
     const bot = page && bots.byId(page.botId);
     if (!page || page.userId !== user.id || !bot || bot.userId !== user.id || !page.path.startsWith("artifacts/") || !readReactProject(page)) return c.json({ error: "React artifact not found." }, 404);
     let body: unknown;
-    try { body = await c.req.json(); } catch { return c.json({ error: "Provide valid JSON." }, 400); }
+    try { body = await readDraftCheckBody(c.req.raw); } catch (error) { if (error instanceof ReactArtifactError) return c.json({ error: error.message }, error.status); throw error; }
     if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).length !== 2 || !Object.hasOwn(body, "project") || !Object.hasOwn(body, "expectedVersionId")) return c.json({ error: "Provide a project and its expected version." }, 400);
     const input = body as { project: unknown; expectedVersionId: unknown };
     try {
