@@ -102,6 +102,45 @@ La ligne de commande tient son propre registre (`tools/character-lab/tripo/out/l
   - Convention choisie (la documentation Tripo ne la précise pas) : *left* = caméra déplacée vers la gauche de l'observateur, côté du bras qui salue, visage tourné vers la droite de l'image. Si les résultats montrent une inversion, échanger `left.png` et `right.png`.
 - Régénérer : `node tools/character-lab/tripo/render-boule-views.mjs <dossier>` puis `python3 tools/character-lab/tripo/prepare_boule_views.py <dossier> <planche.png>`.
 
+## Boule 01 : du master HD au personnage animé (phase D, sans rig payant)
+
+Le master approuvé (`boule-01-bras-baisses.glb`, ≈ 1,5 M triangles, textures 8K, face vers +X) reste **hors du dépôt**. Aucun service payant n'a servi : tout est calculé en local (gltf-transform 4.5.1 et meshoptimizer 1.3.0, licences MIT, installés hors du dépôt).
+
+### Fabrication des GLB (`tools/character-lab/tripo/boule-glb/`)
+
+1. Réorientation (rotation −90° autour de Y : face vers +Z), centrage, pieds à y = 0 (hauteur 0,91 m).
+2. Carte « position 3D par texel » de l'atlas UV (`posmap.mjs`), puis retouche des textures repérée en 3D (`inpaint.py`) : les yeux et la bouche peints sont remplacés par de la fourrure voisine clonée (correction de teinte sur l'anneau voisin) ; la tache claire du bras est rapprochée de la teinte du corps.
+3. Géométrie : la rainure de la bouche est lissée et les dômes des yeux sont enfoncés de 3 cm, pour que le corps ne traverse jamais les yeux 3D quand il se déforme (`smooth.mjs`).
+4. La normal map de Tripo est plate (écart type ≈ 2/255) : elle est retirée (poids et un échantillonneur en moins). La fourrure vit dans l'albédo.
+5. Simplification, quantification (`KHR_mesh_quantization`) et compression `EXT_meshopt_compression` (`build.mjs`).
+
+| Niveau | Fichier | Triangles | Couleur / ORM | Poids | Dépôt |
+| --- | --- | --- | --- | --- | --- |
+| mobile | `web/public/companions/boule-01/boule-01-mobile.glb` | 89 228 | 2K / 1K | 2,9 Mo | versionné |
+| desktop | `…/boule-01-desktop.glb` | 249 838 | 4K / 2K | 6,7 Mo | versionné |
+| ultra | `…/boule-01-ultra.glb` | 599 712 | 8K / 4K | 16,3 Mo | **ignoré par git** |
+
+Reproduire (ultra compris) : `cp -r tools/character-lab/tripo/boule-glb /tmp/bg && npm --prefix /tmp/bg install && /tmp/bg/run.sh <master.glb> /tmp/bg-work web/public/companions/boule-01`. Ne jamais lancer `npm install` dans le dépôt pour cet outil. Prévoir ≈ 2 Go de disque temporaire et ≈ 7 Go de mémoire.
+
+Choix : JPEG + mipmaps + anisotropie maximale plutôt que KTX2. Le KTX2 demanderait le transcodeur Basis dans le bundle et un outil d'encodage supplémentaire, pour un gain de mémoire GPU réel mais pas de poids de téléchargement à qualité égale sur cette fourrure très détaillée. À reconsidérer si la mémoire GPU des téléphones pose problème.
+
+### Animation (`web/src/components/plush3d/`)
+
+- `boule-motion.mjs` (logique pure, testée par `web/scripts/boule-motion.test.mjs`, 8 tests) : expressions des états, clignements aléatoires mais déterministes, regard, ressorts, saut, bouche pilotée par l'amplitude, poids des bras, miroir JS de la déformation.
+- `boule-glb-shaders.mjs` : la matière PBR du GLB est complétée dans le vertex shader. Respiration, écrasement/étirement à volume constant, oscillation, enfoncement au point touché, rotation des bras autour de l'épaule (longueur conservée, poids par sommet dans l'attribut `armWeight`), normales recalculées, fourrure qui traîne légèrement. Bouche procédurale (SDF) avec intérieur sombre et langue, éclairage enveloppant, coques de fourrure sur la silhouette (1 / 2 / 3 couches selon le niveau).
+- Yeux 3D séparés (iris, sclérotique, reflets, paupières en fourrure qui restent dans le contour de l'œil, arc « content », trait de cils fermé), placés à chaque image par le miroir JS de la déformation : ils suivent le corps.
+- États : repos, écoute (yeux grands), réflexion (regard en haut), parole (bouche selon l'amplitude), réussite (yeux plissés, saut, salut du bras), erreur (tristesse légère), interruption (surprise), attente, sommeil. Mouvement réduit respecté, pause hors écran ou onglet caché, repli 2D conservé.
+- Niveaux : `auto` choisit mobile sur écran compact, sinon desktop. L'ultra n'est jamais chargé par défaut : il faut le demander, hors écran compact, avec un GPU qui accepte des textures de 8192 px et au moins 8 Go de mémoire annoncés (si le navigateur ne l'annonce pas, seul le GPU décide). Sinon, c'est le niveau desktop.
+- Rendu proche du master : sRGB, tone mapping ACES Filmic, exposition 1, RoomEnvironment (PMREM), lumière principale et contre-jour doux, ombre de contact.
+- Page DEV : `?dev=tripo-studio&view=anim` (états, voix, toucher, salut, saut, niveau, couleur, FPS, triangles, poids, temps de chargement). Le pilote du chat charge maintenant ce GLB (activation explicite existante, portrait en repli).
+
+### Limites connues
+
+- FPS mesurés seulement sous SwiftShader (rendu logiciel, sans GPU) : 1 à 4 images/s, ce qui ne dit rien d'un vrai GPU. Il faut encore mesurer sur PC et sur téléphone physique.
+- Bouche pilotée par l'amplitude, pas de synchronisation phonétique.
+- Coques de fourrure approximatives (pas de vraie fourrure par mèches). Une légère différence de teinte reste visible sur le bras ; la couture du dos n'a pas été retouchée spécifiquement.
+- Les 17 autres formes ne sont pas traitées.
+
 ## Faits officiels utilisés (relevés le 8 décembre 2026)
 
 - Base `https://openapi.tripo3d.ai/v3`, en-tête `Authorization: Bearer <clé>`, réponses `{"code":0,"data":{…}}`, erreurs `{code, status:"error", message, suggestion, request_id}` — [erreurs](https://developers.tripo3d.ai/en/docs/error-handling), [limites](https://developers.tripo3d.ai/en/docs/rate-limits).
@@ -121,11 +160,13 @@ La ligne de commande tient son propre registre (`tools/character-lab/tripo/out/l
 | `server/src/tripo/server.ts`, `routes.ts` | réglages, boucle de suivi, routes propriétaire |
 | `server/src/tripo/cli.ts` | ligne de commande |
 | `server/test/tripo.test.ts` | 14 tests hors ligne (fetch simulé, aucune clé réelle) |
-| `web/src/dev/tripo/` | page DEV `?dev=tripo-studio` et visualiseur GLB |
+| `web/src/dev/tripo/` | page DEV `?dev=tripo-studio`, visualiseur GLB et `view=anim` (Boule 01 animée) |
+| `web/src/components/plush3d/boule-glb-*.mjs`, `boule-motion.mjs` | Boule 01 GLB : chargement, shaders, logique d'animation |
+| `tools/character-lab/tripo/boule-glb/` | fabrication des GLB optimisés à partir du master |
 
 ## Ce qui reste
 
 - **Phase C — retouche texture / segmentation** : `POST /v3/models/texture` (texture_model), `POST /v3/mesh/segment` (mesh_segmentation, 0,40 $), à brancher seulement si le premier modèle le demande.
-- **Phase D — rig et animation** : `POST /v3/animations/rig` (animate_rig, 0,25 $), puis raccord aux états du compagnon (repos, écoute, parole…) et à la bouche pilotée par l'amplitude.
+- **Phase D — animation** : faite sans rig payant pour Boule 01 (voir plus haut). Le rig Tripo (`POST /v3/animations/rig`, 0,25 $) ne sera utile que pour des gestes plus amples que la déformation par shader.
 - **Phase F — collection** : les 17 autres formes, après validation de Boule 01 ; vues à préparer pour chacune, intégration du GLB dans le chat derrière l'activation existante, avec le portrait comme repli, et contrôle de taille/performance mobile.
 - Questions ouvertes : convention gauche/droite de Tripo ; `balance` inclut-il ou non les crédits gelés (le serveur compare l'estimation à `balance` et Tripo refuse de toute façon avec 2010 sans facturer) ; pose qui salue (bras levé) ou pose neutre pour un futur rig.

@@ -13,3 +13,6 @@ web/public/download/Sklubot-*
 
 # Written by Dockerfile.production at build time (server/src/buildinfo.ts); never committed.
 build-info.json
+
+# Boule 01 "ultra" GLB (8K texture, ~16 MB): produced locally, never versioned (docs/TRIPO-PRODUCTION.md)
+web/public/companions/boule-01/*-ultra.glb

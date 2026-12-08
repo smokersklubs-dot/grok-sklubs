@@ -1,0 +1,12 @@
+{
+  "name": "boule-glb-pipeline",
+  "private": true,
+  "description": "Boule 01: master Tripo GLB -> GLB optimisés mobile/desktop/ultra (voir docs/TRIPO-PRODUCTION.md). À installer HORS du dépôt.",
+  "type": "module",
+  "dependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "meshoptimizer": "1.3.0"
+  }
+}

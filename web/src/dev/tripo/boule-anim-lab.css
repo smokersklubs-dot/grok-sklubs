@@ -1,0 +1,23 @@
+.boule-lab { max-width: 1120px; margin: 0 auto; padding: 16px; box-sizing: border-box; min-height: 100vh; font: 15px/1.45 system-ui, sans-serif; color: #24212c; background: #f6f4f8; }
+.boule-lab h1 { font-size: 22px; margin: 6px 0 4px; }
+.boule-lab header p { margin: 0 0 12px; color: #4d4558; }
+.boule-lab a { color: #4b2f86; }
+.boule-lab-layout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.boule-lab-stage { background: radial-gradient(circle at 50% 38%, #ffffff, #ebe5f2); border-radius: 18px; padding: 8px; }
+.boule-lab-stage .plush-pilot { width: 100%; aspect-ratio: 1; }
+.boule-lab-controls { display: grid; gap: 10px; background: #fff; border-radius: 16px; padding: 12px; }
+.boule-lab fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.boule-lab legend { font-weight: 600; margin-bottom: 6px; }
+.boule-lab-controls button { min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #7353aa; background: #fff; color: #3c2a63; cursor: pointer; font: inherit; }
+.boule-lab-controls button[aria-pressed="true"] { background: #4b2f86; border-color: #4b2f86; color: #fff; }
+.boule-lab-controls button:focus-visible, .boule-lab input:focus-visible, .boule-lab select:focus-visible { outline: 3px solid #7353aa; outline-offset: 2px; }
+.boule-lab-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.boule-lab-range { display: grid; gap: 4px; }
+.boule-lab-range input, .boule-lab-range select { min-height: 44px; width: 100%; }
+.boule-lab-check { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.boule-lab-check input { width: 22px; height: 22px; }
+.boule-lab-stats { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; }
+.boule-lab-stats dt { color: #4d4558; }
+.boule-lab-stats dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
+.boule-lab-hint { font-size: 13px; color: #4d4558; margin: 6px 4px 0; }
+@media (max-width: 760px) { .boule-lab-layout { grid-template-columns: 1fr; } }

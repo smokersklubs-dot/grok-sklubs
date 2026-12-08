@@ -42,6 +42,6 @@ export function PlushLivePortrait({botId,selection,state,label,onSignal,pilot=fa
     return()=>{cancelAnimationFrame(raf);observer?.disconnect();onSignal('none');};
   },[botId,state,reduced,onSignal]);
   return <div ref={host} className="plush-live-portrait">{pilot&&selection.shapeId==='01'?
-    <BoulePilot colorId={selection.colorId} state={state} level={level} label={label} onStatus={onPilotStatus}/>:
+    <BoulePilot colorId={selection.colorId} state={state} level={level} label={label} onStatus={onPilotStatus} asset="glb"/>:
     <PlushPortrait selection={selection} state={state} level={level} reducedMotion={reduced} label={label}/>}</div>;
 }

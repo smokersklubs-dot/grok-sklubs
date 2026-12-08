@@ -3,7 +3,8 @@
 // French only on purpose: a development page for the owner (web/src/dev is not shipped, docs/TRIPO-PRODUCTION.md).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { setLocale } from "../../i18n";
+import { isLocale, setLocale } from "../../i18n";
+import { BouleAnimLab } from "./BouleAnimLab";
 import { SHAPES } from "../../components/plush/catalog.mjs";
 import { PlushPortrait } from "../../components/plush/PlushPortrait";
 import { useReducedMotion } from "../../lib/useReducedMotion";
@@ -76,6 +77,7 @@ function TripoStudio() {
 
   return <main className="tripo-studio">
     <h1>Tripo — studio de production 3D</h1>
+    <p><a href="?dev=tripo-studio&view=anim" data-testid="tripo-open-anim">Voir Boule 01 animé (GLB optimisé)</a></p>
     {status && <p className={`tripo-mode is-${status.mode}`} data-testid="tripo-mode">
       <strong>{status.mode === "simulation" ? "SIMULATION" : "MODE RÉEL"}</strong> — {status.label} Crédits engagés : {status.spentCredits} / {status.caps.total} (plafond par génération : {status.caps.perRun}).
     </p>}
@@ -115,5 +117,8 @@ function TripoStudio() {
 }
 
 export function mountTripoStudio(root: HTMLElement): void {
-  void setLocale("fr").then(() => createRoot(root).render(<TripoStudio />));
+  const params = new URLSearchParams(location.search), lang = params.get("lang");
+  // The animation lab (?view=anim) uses the i18n system; the production board stays French (owner only).
+  const anim = params.get("view") === "anim";
+  void setLocale(anim && isLocale(lang) ? lang : "fr").then(() => createRoot(root).render(anim ? <BouleAnimLab /> : <TripoStudio />));
 }

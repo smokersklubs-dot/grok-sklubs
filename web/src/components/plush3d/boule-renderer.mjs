@@ -1,10 +1,13 @@
 import * as THREE from 'three';
 import { COLORS } from '../plush/catalog.mjs';
 import { makeBouleModel } from './boule-model.mjs';
+// The GLB model (and its loader + meshopt decoder) is only fetched when asset: 'glb' is asked for.
+const loadGlb = options => import('./boule-glb-model.mjs').then(module => module.loadBouleGlbModel(options));
 
 const ANGLES = Object.freeze({ front: 0, threeQuarter: -.58, side: -Math.PI / 2, back: Math.PI });
 const DEFAULTS = Object.freeze({ colorId: 'violet', state: 'idle', level: 0,
   reducedMotion: false, paused: false, angle: 'front' });
+const ASSETS = ['procedural', 'glb'], QUALITIES = ['auto', 'mobile', 'desktop', 'ultra'];
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 /** Local WebGL pilot. It reads no account, network, microphone or audio source. */
@@ -13,10 +16,13 @@ export function createBouleRenderer(host, initial = {}) {
   let options = { ...DEFAULTS, ...initial }, renderer, model, resizeObserver, intersectionObserver;
   let disposed = false, failed = false, ready = false, raf = 0, visible = true, sized = false;
   let dirty = true, frames = 0, previousDraw = 0, previousTime = 0, elapsed = 0, pokeStart = -100;
-  let gaze = [0, 0], gazeTarget = [0, 0], voice = 0, lastPose = null;
+  let gaze = [0, 0], gazeTarget = [0, 0], voice = 0, lastPose = null, pointerAt = -100;
+  let fps = 0, fpsFrames = 0, fpsSince = 0, loadMs = 0, tier = 'procedural', manual = false;
+  const asset = ASSETS.includes(initial.asset) ? initial.asset : 'procedural';
+  const quality = QUALITIES.includes(initial.quality) ? initial.quality : 'auto';
   const cleanups = [], resources = new Set(), own = resource => { resources.add(resource); return resource; };
   const compact = (window.matchMedia?.('(pointer: coarse)').matches ?? false) || window.innerWidth < 700;
-  const lod = compact ? 'compact' : 'detailed';
+  const lod = (quality === 'auto' ? compact : quality === 'mobile') ? 'compact' : 'detailed';
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(36, 1, .1, 25);
   const colorHex = () => (COLORS.find(entry => entry.id === options.colorId) ?? COLORS[0]).hex;
@@ -29,7 +35,8 @@ export function createBouleRenderer(host, initial = {}) {
     cleanups.push(() => target.removeEventListener(type, callback, config));
   };
   function getDiagnostics() {
-    return { ready: ready && !disposed, frames, mode: mode(), lod, furStrands: model?.furStrands ?? 0,
+    return { ready: ready && !disposed, frames, mode: mode(), lod, asset, tier, fps, loadMs, furShells: model?.furShells ?? 0,
+      triangles: model?.triangles ?? 0, furStrands: model?.furStrands ?? 0,
       anchors: model?.anchors.map(anchor => anchor.name) ?? [], disposed, colorId: options.colorId,
       angle: options.angle, state: options.state, voiceLevel: Number(voice.toFixed(3)),
       gaze: gaze.map(value => Number(value.toFixed(3))), canvasCount: disposed ? 0 : 1 };
@@ -53,17 +60,18 @@ export function createBouleRenderer(host, initial = {}) {
     options.onError?.(reason instanceof Error ? reason : new Error('Boule renderer unavailable'));
   }
   function schedule() {
-    if (drawable() && !raf && (dirty || motionAllowed())) raf = requestAnimationFrame(draw);
+    if (manual) return;
+    if (model && drawable() && !raf && (dirty || motionAllowed())) raf = requestAnimationFrame(draw);
   }
   function invalidate() { dirty = true; schedule(); }
-  function draw(now) {
+  function draw(now, fixedDt) {
     raf = 0;
     if (!drawable()) { previousTime = 0; return; }
-    if (previousDraw && now - previousDraw < 1000 / 30 - 1) { schedule(); return; }
-    if (!dirty && !motionAllowed()) return;
+    if (fixedDt === undefined && previousDraw && now - previousDraw < 1000 / 30 - 1) { schedule(); return; }
+    if (!dirty && !motionAllowed() && fixedDt === undefined) return;
     try {
       const active = motionAllowed();
-      const dt = previousTime ? clamp((now - previousTime) / 1000, 0, .06) : 1 / 30;
+      const dt = fixedDt ?? (previousTime ? clamp((now - previousTime) / 1000, 0, .06) : 1 / 30);
       previousTime = now; previousDraw = now; dirty = false;
       if (active) elapsed += dt;
       const blend = 1 - Math.exp(-dt * 11);
@@ -75,13 +83,15 @@ export function createBouleRenderer(host, initial = {}) {
       const blink = active && blinkPhase > 4.46 ? Math.sin((blinkPhase - 4.46) / .24 * Math.PI) : 0;
       const pokeAge = elapsed - pokeStart;
       const impulse = active && pokeAge < 1.2 ? Math.exp(-pokeAge * 4.8) * Math.cos(pokeAge * 18) : 0;
-      const pose = { time: elapsed, active, state: options.state, level: voice, gaze, blink, impulse };
+      const pose = { time: elapsed, dt, active, state: options.state, level: voice, gaze, blink, impulse,
+        pointerActive: elapsed - pointerAt < 2.5 };
       if (options.paused && lastPose && !options.reducedMotion) model.pose(lastPose);
       else { model.pose(pose); lastPose = pose; }
       model.root.rotation.y = ANGLES[options.angle] ?? 0;
       renderer.render(scene, camera);
       if (disposed) return;
-      const firstFrame = !ready; frames++; ready = true;
+      const firstFrame = !ready; frames++; ready = true; fpsFrames++;
+      if (now - fpsSince >= 1000) { fps = fpsSince ? Math.round(fpsFrames * 1000 / (now - fpsSince)) : 0; fpsSince = now; fpsFrames = 0; }
       host.dataset.bouleMode = mode(); host.dataset.bouleState = options.state;
       host.dataset.bouleColor = options.colorId;
       if (firstFrame) options.onReady?.();
@@ -108,10 +118,26 @@ export function createBouleRenderer(host, initial = {}) {
     }
     if (changed && (motionAllowed() || changedBeyondLevel)) invalidate();
   }
-  function poke() {
-    if (disposed || !motionAllowed() || !drawable()) return;
-    pokeStart = elapsed; invalidate();
+  const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
+  /** A touch: with a pointer event on the GLB, the dent starts where the finger landed. */
+  function poke(event) {
+    if (disposed || !motionAllowed() || !drawable() || !model) return;
+    pokeStart = elapsed;
+    if (model.hitTarget) {
+      let point, normal;
+      const rect = host.getBoundingClientRect();
+      if (event && rect.width && rect.height) {
+        pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, 1 - (event.clientY - rect.top) / rect.height * 2);
+        raycaster.setFromCamera(pointer, camera);
+        const hit = raycaster.intersectObject(model.hitTarget, false)[0];
+        if (hit?.face) { point = hit.object.worldToLocal(hit.point.clone()).toArray(); normal = hit.face.normal.toArray(); }
+      }
+      model.poke(point, normal);
+    }
+    invalidate();
   }
+  /** One-shot gestures of the GLB model ('wave', 'hop'); ignored by the procedural pilot. */
+  function trigger(kind) { if (!disposed && motionAllowed() && model?.trigger) { model.trigger(kind); invalidate(); } }
 
   try {
     options.colorId = COLORS.some(entry => entry.id === options.colorId) ? options.colorId : 'violet';
@@ -131,7 +157,20 @@ export function createBouleRenderer(host, initial = {}) {
     const key = new THREE.DirectionalLight('#fff8ef', 2.9); key.position.set(-3.5, 5, 4.5); scene.add(key);
     const fill = new THREE.DirectionalLight('#dceaff', 1.1); fill.position.set(3.8, 1.5, 3.5); scene.add(fill);
     const rim = new THREE.DirectionalLight('#ffffff', 2.2); rim.position.set(1.5, 4, -3.2); scene.add(rim);
-    model = makeBouleModel({ color: colorHex(), compact }); scene.add(model.root);
+    if (asset === 'glb') {
+      // Studio light of the Tripo preview: soft room reflections (in the material), one key, a soft rim halo.
+      hemisphere.intensity = 0; key.intensity = 1.6; key.position.set(2, 3, 4); fill.intensity = 0;
+      rim.intensity = .9; rim.position.set(-1.5, 3, -4); renderer.toneMappingExposure = 1;
+      // 'ultra' (8K colour) only on an explicit request and a capable desktop GPU; never by default.
+      const capable = !compact && renderer.capabilities.maxTextureSize >= 8192 && (navigator.deviceMemory ?? 8) >= 8;
+      tier = lod === 'compact' ? 'mobile' : quality === 'ultra' && capable ? 'ultra' : 'desktop';
+      const started = performance.now();
+      loadGlb({ color: colorHex(), quality: tier, url: initial.glbUrl, renderer }).then(loaded => {
+        if (disposed) { loaded.dispose(); return; }
+        model = loaded; loadMs = Math.round(performance.now() - started);
+        model.setColor(colorHex()); scene.add(model.root); invalidate();
+      }).catch(fail);
+    } else { model = makeBouleModel({ color: colorHex(), compact: lod === 'compact' }); scene.add(model.root); }
     const shadowMaterial = own(new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
       uniforms: {}, vertexShader: 'varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
       fragmentShader: 'varying vec2 vUv; void main(){float r=length((vUv-.5)*2.0); float a=exp(-r*r*5.5)*.24*(1.0-smoothstep(.70,1.0,r)); gl_FragColor=vec4(.20,.17,.27,a);}' }));
@@ -144,7 +183,9 @@ export function createBouleRenderer(host, initial = {}) {
       if (!sized) { cancelAnimationFrame(raf); raf = 0; return; }
       renderer.setSize(width, height, false); camera.aspect = width / height;
       const tangent = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-      const distance = Math.max(2.55 / (2 * tangent), 2.65 / (2 * tangent * camera.aspect));
+      // The GLB keeps room on both sides for the raised waving arm.
+      const [fitH, fitW] = asset === 'glb' ? [2.75, 3.25] : [2.55, 2.65];
+      const distance = Math.max(fitH / (2 * tangent), fitW / (2 * tangent * camera.aspect));
       camera.position.set(0, .19, distance); camera.lookAt(0, -.015, 0); camera.updateProjectionMatrix();
       invalidate();
     }
@@ -164,14 +205,23 @@ export function createBouleRenderer(host, initial = {}) {
     listen(renderer.domElement, 'webglcontextlost', event => { event.preventDefault(); fail(new Error('WebGL context lost')); });
     listen(host, 'pointermove', event => {
       if (!motionAllowed()) return;
+      pointerAt = elapsed;
       const rect = host.getBoundingClientRect(); if (!rect.width || !rect.height) return;
       gazeTarget = [clamp((event.clientX - rect.left) / rect.width * 2 - 1, -1, 1),
         clamp(1 - (event.clientY - rect.top) / rect.height * 2, -1, 1)];
       invalidate();
     }, { passive: true });
     listen(host, 'pointerleave', () => { gazeTarget = [0, 0]; if (motionAllowed()) invalidate(); });
-    listen(host, 'pointerdown', poke, { passive: true });
+    listen(host, 'pointerdown', event => { pointerAt = elapsed; poke(event); }, { passive: true });
     resize();
   } catch (reason) { fail(reason); }
-  return { update, poke, dispose, getDiagnostics };
+  /** Fixed-step rendering for reproducible captures (DEV video): stops the live loop and advances by `dt` seconds.
+   * Calling it with no argument returns to the live loop. Returns false until the model is ready. */
+  function step(dt) {
+    if (disposed || !model) return false;
+    if (dt === undefined) { manual = false; previousTime = 0; invalidate(); return true; }
+    manual = true; cancelAnimationFrame(raf); raf = 0; dirty = true;
+    draw(performance.now(), clamp(dt, 0, .1)); return true;
+  }
+  return { update, poke: () => poke(), trigger, step, dispose, getDiagnostics };
 }
