@@ -19,7 +19,7 @@ export function monthGrid(year:number,month:number){
  return Array.from({length:Math.ceil((offset+days)/7)*7},(_,i)=>{const n=i-offset+1;return n<1||n>days?null:year+"-"+String(month).padStart(2,"0")+"-"+String(n).padStart(2,"0");});
 }
 export type PlanningState={revision:number;plan:PlanningBlock;past:PlanningBlock[];future:PlanningBlock[]};
-export type PlanningEdit={kind:"replace-task";task:PlanningTask}|{kind:"add-task";task:PlanningTask}|{kind:"remove-task";id:string}|{kind:"reschedule"};
+export type PlanningEdit={kind:"replace-task";task:PlanningTask}|{kind:"add-task";task:PlanningTask}|{kind:"remove-task";id:string}|{kind:"reschedule"}|{kind:"replace-schedule";plan:PlanningBlock};
 export function createPlanningState(plan:PlanningBlock):PlanningState{return {revision:0,plan:validate(plan),past:[],future:[]};}
 export function previewPlanning(state:PlanningState,expected:number,edits:PlanningEdit[]):PlanningBlock{
  if(expected!==state.revision)throw new Error("Revision conflict");
@@ -30,6 +30,7 @@ export function previewPlanning(state:PlanningState,expected:number,edits:Planni
  else if(e.kind==="add-task")p={...p,tasks:[...p.tasks,e.task]};
  else if(e.kind==="remove-task"){if(!p.tasks.some(t=>t.id===e.id))throw new Error("Unknown task");p={...p,tasks:p.tasks.filter(t=>t.id!==e.id)};}
  else if(e.kind==="reschedule")p=reschedule(validate(p));
+ else if(e.kind==="replace-schedule"){const next=validate(e.plan);if(next.type!==p.type||next.title!==p.title||next.tasks.length!==p.tasks.length)throw new Error("Schedule identity changed");const byId=new Map(next.tasks.map(t=>[t.id,t]));p={...p,tasks:p.tasks.map(t=>{const n=byId.get(t.id);if(!n||JSON.stringify({...n,start:t.start,end:t.end})!==JSON.stringify(t))throw new Error("Only dates may change");if((t.status==="done"||t.actualStart!==null)&&(n.start!==t.start||n.end!==t.end))throw new Error("Started task is frozen");return n;})};}
  else throw new Error("Unknown edit");
  }
  return validate(p);
