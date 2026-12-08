@@ -1,7 +1,8 @@
+import {parseGrid, type DataGrid} from "./data-grid.ts";
 import {parseAdvanced, type AdvancedBlock} from "./advanced-chart.ts";
 import {parseChart, type ChartBlock} from "./chart-contract.ts";
 // C01 candidate: dependency-free declarative contract; no runtime wiring.
-export type Block = Exclude<AdvancedBlock,{type:"choropleth"}> | ChartBlock | { type: "text"; text: string } | { type: "metric"; label: string; value: string } | { type: "table"; columns: string[]; rows: string[][] } | { type: "group"; children: Block[] };
+export type Block = DataGrid | Exclude<AdvancedBlock,{type:"choropleth"}> | ChartBlock | { type: "text"; text: string } | { type: "metric"; label: string; value: string } | { type: "table"; columns: string[]; rows: string[][] } | { type: "group"; children: Block[] };
 export type RichResponse = { version: 1; blocks: Block[] };
 export function parseRichResponse(input: unknown): RichResponse {
   let count = 0;
@@ -33,6 +34,7 @@ export function parseRichResponse(input: unknown): RichResponse {
       case "text": keys(o,["type","text"]); return {type:"text",text:str(o.text)};
       case "metric": keys(o,["type","label","value"]); return {type:"metric",label:str(o.label),value:str(o.value)};
       case "group": keys(o,["type","children"]); return {type:"group",children:arr(o.children,50).map(c=>block(c,depth+1))};
+      case "data-grid": return parseGrid(o,str);
       case "table": {
         keys(o,["type","columns","rows"]);
         const columns=arr(o.columns,20).map(str);
