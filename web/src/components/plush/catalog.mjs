@@ -13,19 +13,19 @@ export const COLORS = freeze([
 export const DEFAULT_SELECTION = freeze({shapeId:'01',colorId:'violet'});
 
 // Rectangles exclude the sheet headings, row names and dividers without editing the original art.
-function atlas(id,x,rows) {
-  return freeze({id,src:`/companions/plush/${id}.png`,width:1086,height:1448,x:freeze(x),rows:freeze(rows.map(freeze))});
+function atlas(id,x,rows,firstColumnLeft=rows.map(()=>x[0])) {
+  return freeze({id,src:`/companions/plush/${id}.png`,width:1086,height:1448,x:freeze(x),rows:freeze(rows.map(freeze)),firstColumnLeft:freeze(firstColumnLeft)});
 }
 export const ATLASES = freeze({
-  '01-06-pastels':atlas('01-06-pastels',[132,366,599,832,1078],[[170,371],[382,588],[601,794],[810,980],[994,1201],[1219,1437]]),
-  '01-06-vivid':atlas('01-06-vivid',[142,376,609,840,1078],[[179,384],[400,587],[601,786],[805,972],[987,1217],[1229,1437]]),
-  '01-06-contrast':atlas('01-06-contrast',[151,377,606,832,1078],[[174,374],[389,585],[602,790],[803,979],[990,1200],[1215,1435]]),
-  '07-12-pastels':atlas('07-12-pastels',[177,401,625,849,1078],[[176,380],[392,589],[602,811],[825,1016],[1032,1207],[1233,1428]]),
-  '07-12-vivid':atlas('07-12-vivid',[166,395,625,847,1078],[[181,382],[394,602],[615,824],[837,1024],[1040,1232],[1246,1428]]),
-  '07-12-contrast':atlas('07-12-contrast',[169,398,626,851,1078],[[171,372],[385,599],[612,811],[825,1020],[1033,1223],[1237,1433]]),
-  '13-18-pastels':atlas('13-18-pastels',[172,396,622,846,1078],[[168,353],[365,568],[583,778],[791,991],[1003,1190],[1204,1410]]),
-  '13-18-vivid':atlas('13-18-vivid',[171,398,625,849,1078],[[175,372],[384,588],[600,801],[815,1005],[1020,1209],[1220,1425]]),
-  '13-18-contrast':atlas('13-18-contrast',[174,398,624,849,1078],[[170,370],[383,588],[600,799],[811,996],[1009,1205],[1217,1438]]),
+  '01-06-pastels':atlas('01-06-pastels',[130,366,598,833,1078],[[165,371],[381,589],[600,795],[807,981],[992,1203],[1214,1439]],[130,130,130,130,142,142]),
+  '01-06-vivid':atlas('01-06-vivid',[130,366,598,833,1078],[[178,387],[396,617],[627,820],[830,1008],[1018,1218],[1228,1440]],[130,130,130,130,149,145]),
+  '01-06-contrast':atlas('01-06-contrast',[147,384,619,847,1078],[[169,374],[383,588],[602,794],[804,983],[992,1199],[1209,1438]],[147,147,147,147,155,155]),
+  '07-12-pastels':atlas('07-12-pastels',[172,396,619,845,1078],[[174,381],[389,591],[599,812],[820,1017],[1026,1229],[1237,1435]],[172,172,172,189,172,172]),
+  '07-12-vivid':atlas('07-12-vivid',[159,389,617,845,1078],[[174,383],[391,600],[608,827],[835,1028],[1036,1235],[1242,1435]],[159,159,159,176,159,159]),
+  '07-12-contrast':atlas('07-12-contrast',[142,377,609,841,1078],[[160,374],[382,601],[610,827],[835,1034],[1042,1250],[1258,1436]],[142,142,142,151,142,142]),
+  '13-18-pastels':atlas('13-18-pastels',[167,390,614,840,1074],[[158,354],[362,571],[579,780],[787,993],[1000,1193],[1200,1428]]),
+  '13-18-vivid':atlas('13-18-vivid',[164,382,610,839,1075],[[173,374],[381,590],[598,804],[812,1006],[1014,1204],[1212,1439]],[164,164,150,164,164,164]),
+  '13-18-contrast':atlas('13-18-contrast',[174,393,618,840,1075],[[164,372],[380,590],[597,803],[810,1008],[1015,1209],[1216,1440]],[174,174,167,174,174,174]),
 });
 const shapeIds = new Set(SHAPES.map(s => s.id));
 const colorIds = new Set(COLORS.map(c => c.id));
@@ -45,6 +45,6 @@ export function getPlushSprite(value) {
   const sheet=ATLASES[`${group}-${color.family}`];
   const column=colorIndex%4;
   const [y0,y1]=sheet.rows[index%6];
-  const x=sheet.x[column],width=sheet.x[column+1]-x;
+  const x=column===0?sheet.firstColumnLeft[index%6]:sheet.x[column],width=sheet.x[column+1]-x;
   return freeze({src:sheet.src,sheetId:sheet.id,viewBox:`${x} ${y0} ${width} ${y1-y0}`});
 }

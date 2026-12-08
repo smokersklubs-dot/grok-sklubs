@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { useT } from '../../i18n';
 import { useReducedMotion } from '../../lib/useReducedMotion';
 import { getPlushSprite, type PlushSelection } from './catalog.mjs';
@@ -13,6 +13,9 @@ export function PlushPortrait({selection,state='idle',reducedMotion=false,classN
   const t=useT(),systemReduced=useReducedMotion();
   const still=reducedMotion||systemReduced;
   const sprite=getPlushSprite(selection);
+  // `meet` adds letterboxing; clip the atlas itself so adjacent sprites cannot appear there.
+  const clipId=`plush-clip-${useId()}`;
+  const [x,y,width,height]=sprite.viewBox.split(/\s+/).map(Number);
   const [failedSrc,setFailedSrc]=useState<string|null>(null);
   const [visible,setVisible]=useState(true);
   const [pageVisible,setPageVisible]=useState(()=>typeof document==='undefined'||!document.hidden);
@@ -36,8 +39,9 @@ export function PlushPortrait({selection,state='idle',reducedMotion=false,classN
       <div className="plush-portrait-motion"><div className="plush-portrait-voice">
         <svg className="plush-portrait-art" viewBox={sprite.viewBox} preserveAspectRatio="xMidYMid meet"
           role={decorative?undefined:'img'} aria-label={decorative?undefined:label} aria-hidden={decorative||undefined} focusable="false">
+          <defs><clipPath id={clipId} clipPathUnits="userSpaceOnUse"><rect x={x} y={y} width={width} height={height}/></clipPath></defs>
           <image href={`${import.meta.env.BASE_URL.replace(/\/$/,'')}${sprite.src}`} x="0" y="0" width="1086" height="1448"
-            onError={()=>setFailedSrc(sprite.src)} />
+            clipPath={`url(#${clipId})`} onError={()=>setFailedSrc(sprite.src)} />
         </svg>
       </div></div>}
   </div>;
