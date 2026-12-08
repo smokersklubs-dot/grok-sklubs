@@ -158,9 +158,9 @@ services:
       - default
       - docker
       - voice
-      # Qwen privé : décommente cette ligne ET le réseau « qwen-private » en bas du fichier si qwen4-pilote tourne sur ce
-      # serveur (le réseau interne sklubot-qwen-private doit déjà exister : il est créé pour la passerelle Qwen).
-      # - qwen-private
+      # Qwen privé : réseau interne partagé avec la passerelle de qwen4-pilote (il existe sur ce serveur : la passerelle
+      # en dépend). Sur une installation sans qwen4-pilote, retirer cette ligne et le réseau « qwen-private » plus bas.
+      - qwen-private
     expose:
       - "3000"
     healthcheck:
@@ -325,9 +325,9 @@ services:
 
 networks:
   # Qwen privé (docs/intelligence/QWEN-PRIVE.md) : réseau interne partagé avec la seule passerelle Qwen (alias qwen-gateway).
-  # qwen-private:
-  #   external: true
-  #   name: sklubot-qwen-private
+  qwen-private:
+    external: true
+    name: sklubot-qwen-private
   default:
     name: sklubot_net
   # Interne : l'application et le proxy Docker seulement (pas les ordinateurs des bots, pas Internet).

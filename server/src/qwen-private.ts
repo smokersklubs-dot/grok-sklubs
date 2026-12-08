@@ -128,11 +128,11 @@ export const qwenUsable = (s: QwenStatus) => s.state === "ready" || s.state === 
 
 const FR: Record<string, string> = {
   "Qwen (private server)": "Qwen (serveur privé)",
-  "0 € per message · on your own server · text answers, without tools": "0 € par message · sur ton propre serveur · réponses en texte, sans outils",
+  "Private server": "Serveur privé",
   "Busy with another answer: your message will wait its turn.": "Occupé par une autre réponse : ton message attendra son tour.",
-  "Unavailable: the Qwen server does not answer. Your bots use their backup model meanwhile.": "Indisponible : le serveur Qwen ne répond pas. Tes bots utilisent leur modèle de secours en attendant.",
-  "Unavailable: the Qwen server was found but its key is missing. Set QWEN_GATEWAY_TOKEN (the gateway's GATEWAY_TOKEN) on the Sklubot app.": "Indisponible : le serveur Qwen est trouvé mais sa clé manque. Renseigne QWEN_GATEWAY_TOKEN (le GATEWAY_TOKEN de la passerelle) sur l’application Sklubot.",
-  "Unavailable: the Qwen server refused the key. Check that QWEN_GATEWAY_TOKEN is the gateway's GATEWAY_TOKEN.": "Indisponible : le serveur Qwen a refusé la clé. Vérifie que QWEN_GATEWAY_TOKEN est bien le GATEWAY_TOKEN de la passerelle.",
+  "Unavailable for now: your bots use their backup model meanwhile.": "Indisponible pour le moment : tes bots utilisent leur modèle de secours en attendant.",
+  "Not connected yet: its key is missing (QWEN_GATEWAY_TOKEN, a setting on the server).": "Pas encore relié : sa clé manque (QWEN_GATEWAY_TOKEN, un réglage du serveur).",
+  "Not connected: its key was refused (QWEN_GATEWAY_TOKEN, a setting on the server).": "Pas relié : sa clé est refusée (QWEN_GATEWAY_TOKEN, un réglage du serveur).",
   "Unavailable: the Qwen settings of this server are not valid (QWEN_GATEWAY_*).": "Indisponible : les réglages Qwen de ce serveur ne sont pas valides (QWEN_GATEWAY_*).",
   "Switched off on this server (QWEN_GATEWAY_HOST=off).": "Désactivé sur ce serveur (QWEN_GATEWAY_HOST=off).",
   "The private Qwen server does not answer right now.": "Le serveur Qwen privé ne répond pas pour le moment.",
@@ -141,11 +141,11 @@ const FR: Record<string, string> = {
   "The private Qwen server sent an answer Sklubot could not read.": "Le serveur Qwen privé a envoyé une réponse illisible pour Sklubot.",
 };
 const NOTE: Record<QwenState, string> = {
-  ready: "0 € per message · on your own server · text answers, without tools",
+  ready: "Private server",
   busy: "Busy with another answer: your message will wait its turn.",
-  unreachable: "Unavailable: the Qwen server does not answer. Your bots use their backup model meanwhile.",
-  no_token: "Unavailable: the Qwen server was found but its key is missing. Set QWEN_GATEWAY_TOKEN (the gateway's GATEWAY_TOKEN) on the Sklubot app.",
-  unauthorized: "Unavailable: the Qwen server refused the key. Check that QWEN_GATEWAY_TOKEN is the gateway's GATEWAY_TOKEN.",
+  unreachable: "Unavailable for now: your bots use their backup model meanwhile.",
+  no_token: "Not connected yet: its key is missing (QWEN_GATEWAY_TOKEN, a setting on the server).",
+  unauthorized: "Not connected: its key was refused (QWEN_GATEWAY_TOKEN, a setting on the server).",
   invalid: "Unavailable: the Qwen settings of this server are not valid (QWEN_GATEWAY_*).",
   off: "Switched off on this server (QWEN_GATEWAY_HOST=off).",
 };
@@ -163,7 +163,9 @@ export async function qwenModelChoice(userId: string, locale: string) {
   if (status.state === "unreachable" && !qwenSettings().token) return null;
   return {
     ref: QWEN_PRIVATE_REF, provider: localize(locale, QWEN_PRIVATE_LABEL, FR), model: QWEN_PRIVATE_MODEL, kind: "api" as const,
-    free: false, costPerMessage: 0, privateServer: true as const, note: qwenNote(status.state, locale),
+    free: false, costPerMessage: 0, privateServer: true as const,
+    // Ready: no note, the entry reads like the others (model, then "Qwen (serveur privé)"); otherwise the reason.
+    ...(status.state === "ready" ? {} : { note: qwenNote(status.state, locale) }),
     ...(qwenUsable(status) ? {} : { unavailable: true as const }),
   };
 }

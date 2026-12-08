@@ -21,7 +21,7 @@ Code : `server/src/qwen-private.ts`. Tests : `server/test/qwen-private.test.ts` 
 
 Qwen est **trouvé tout seul** : Sklubot cherche la passerelle à `qwen-gateway:8000`. Deux conditions sont nécessaires :
 
-1. **Le réseau.** L'application Sklubot doit être sur le réseau `sklubot-qwen-private`. Dans `docker-compose.coolify.yml`, décommente les deux blocs marqués « Qwen privé » : la ligne `- qwen-private` du service `sklubot` et le réseau `qwen-private` en bas du fichier. Ils restent en commentaire par défaut : une installation sans ce réseau ne pourrait plus démarrer.
+1. **Le réseau.** L'application Sklubot doit être sur le réseau `sklubot-qwen-private`. C'est fait dans `docker-compose.coolify.yml` (ligne `- qwen-private` du service `sklubot` et réseau externe `qwen-private` en bas du fichier), car qwen4-pilote tourne sur le serveur de production. Une installation sans ce réseau doit retirer ces deux blocs, sinon elle ne démarre pas.
 2. **La clé.** La passerelle refuse tout appel sans sa clé. Ce point est imposé par `gateway/server.py`. Renseigne `QWEN_GATEWAY_TOKEN` sur l'application Sklubot avec **la même valeur** que `GATEWAY_TOKEN` du service qwen4-pilote. Dans Coolify, copie-la depuis les variables privées de qwen4-pilote vers celles de sklubot. Ne la colle jamais dans Git ni dans un message.
 
 Variables facultatives :

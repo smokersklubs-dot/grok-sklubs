@@ -80,7 +80,7 @@ test("who may use it: the owner always, other accounts only when shared; never a
   } finally { g.server.close(); qp._setQwenEnv(null); }
 });
 
-test("picker entry: ready with its 0 € note; greyed out with a clear French reason otherwise", async () => {
+test("picker entry: ready with no developer note; greyed out with a clear French reason otherwise", async () => {
   const g = await fakeGateway();
   try {
     useGateway(g.port);
@@ -88,7 +88,7 @@ test("picker entry: ready with its 0 € note; greyed out with a clear French re
     assert.equal(ready?.provider, "Qwen (serveur privé)");
     assert.equal(ready?.costPerMessage, 0);
     assert.equal(ready?.unavailable, undefined);
-    assert.match(ready!.note, /0 € par message/);
+    assert.equal(ready?.note, undefined);
     assert.ok(g.seen.some((s) => s.path === "/v1/models" && s.auth === `Bearer ${TOKEN}`));
     // Found without its key: detected through /healthz (no token sent), and the missing variable is named.
     qp._setQwenEnv(() => ({ QWEN_GATEWAY_HOST: "127.0.0.1", QWEN_GATEWAY_PORT: String(g.port) }));
@@ -101,7 +101,7 @@ test("picker entry: ready with its 0 € note; greyed out with a clear French re
   useGateway(g.port);
   const down = await qp.qwenModelChoice(owner.id, "fr");
   assert.equal(down?.unavailable, true);
-  assert.match(down!.note, /ne répond pas.*modèle de secours/);
+  assert.match(down!.note, /Indisponible pour le moment.*modèle de secours/);
   qp._setQwenEnv(null);
 });
 
