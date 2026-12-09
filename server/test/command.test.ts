@@ -366,3 +366,21 @@ test("strategic objective never recreates a deleted native project implicitly",a
   q.run("DELETE FROM chief_objectives WHERE id=?",idObjective);
  }
 });
+
+test("command link direction and bounded history reflect the latest reciprocal exchanges", async () => {
+  const ada = bots.byId(id.ada)!, bea = bots.byId(id.bea)!;
+  const at = Date.now();
+  for(let i=0;i<5;i++){
+    const row = rows.append(bea,{kind:"message",role:"user",text:"direction request "+i,origin:{kind:"bot",id:ada.id,name:ada.name}});
+    ins("UPDATE rows SET created_at = ? WHERE bot_id = ? AND generation = ? AND seq = ?",at-100-i,bea.id,bea.generation,row.seq);
+  }
+  const reply=rows.append(ada,{kind:"message",role:"user",text:"direction latest reply",origin:{kind:"bot",id:bea.id,name:bea.name}});
+  ins("UPDATE rows SET created_at = ? WHERE bot_id = ? AND generation = ? AND seq = ?",at,ada.id,ada.generation,reply.seq);
+  const {v}=await view("a");
+  const link=v.links.find(l=>l.kind==="message" && [l.from,l.to].includes(ada.id) && [l.from,l.to].includes(bea.id))!;
+  assert.ok(link);
+  assert.deepEqual([link.from,link.to,link.lastAt],[bea.id,ada.id,at]);
+  assert.equal(link.exchange[0].text,"direction latest reply");
+  assert.equal(link.exchange.length,4);
+  assert.ok(link.exchange.every((m,i,a)=>i===0||a[i-1].at>=m.at));
+});
