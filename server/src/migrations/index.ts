@@ -35,6 +35,7 @@ import { studioJobs } from "./031-studio-jobs.js";
 import { connectorToolsCache } from "./032-connector-tools-cache.js";
 import { creativeDirector } from "./033-creative-director.js";
 import { creativeJobs } from "./034-creative-jobs.js";
+import { creativeDeliveries } from "./035-creative-deliveries.js";
 
 /**
  * Versioned migrations (SK-P0-05). The database's version is SQLite's own `PRAGMA user_version` (0 on a database made
@@ -82,6 +83,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 32, name: "connector-tools-cache", up: connectorToolsCache },
   { version: 33, name: "creative-director", up: creativeDirector },
   { version: 34, name: "creative-jobs", up: creativeJobs },
+  { version: 35, name: "creative-deliveries", up: creativeDeliveries },
 ];
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 
