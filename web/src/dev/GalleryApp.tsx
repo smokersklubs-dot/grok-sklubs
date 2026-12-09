@@ -6,6 +6,7 @@
  *
  *   ?dev=gallery&section=app&embed=1               Accueil
  *   &view=conversations|agents|apps|knowledge|missions|creations|decisions|command|today   another screen
+ *   &mission=demo_mis_pack, &creation=demo_cre_pack   a mission's or a création's page (sample data, workFixtures.ts)
  *   &settings=general                              Réglages open on a section
  *   &plus=1                                        (phone) the « Plus » sheet open
  *   &offline=1                                     the connection to the server lost
@@ -17,6 +18,8 @@ import { useStore } from "../store";
 import type { AppSection } from "../store";
 import { chatRows, GALLERY_BOT_ID, NOW, type FixtureOptions } from "./fixtures";
 import { commandFixture, commandStoreState } from "./commandFixtures";
+import { galleryFile, workFixture, workGet } from "./workFixtures"; // lot B: sample missions and créations
+import { setGalleryFileSource } from "../lib/missionView";
 
 const MIN = 60_000;
 const JUNO = "cmd_juno";
@@ -26,6 +29,8 @@ function installAppApi(o: FixtureOptions): void {
   const inner = window.fetch.bind(window);
   const L = (fr: string, en: string) => (o.lang === "fr" ? fr : en);
   const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+  const work = workFixture(o);
+  setGalleryFileSource(galleryFile);
   window.fetch = async (input, init) => {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, location.href);
     const path = url.pathname.slice(4);
@@ -34,6 +39,7 @@ function installAppApi(o: FixtureOptions): void {
       if (path === "/voice") return json({ status: { mode: "server", stt: "whisper-cpp", tts: "piper", reason: "" }, settings: {} });
       if (path === "/telephony") return json({ twilio: { connected: false }, numbers: [], whatsapp: { connected: false } });
       if (path === "/push") return json({ publicKey: "gallery", devices: [], settings: {} });
+      { const w = workGet(work, path, url.searchParams); if (w) return json(w); } // Missions and Créations (workFixtures.ts)
       if (path === "/tasks") return json({ tasks: [
         { id: "t1", botId: "cmd_atlas", title: L("Article de blog : guide des tailles", "Blog post: size guide"), state: "needs_input", note: L("Attend ton accord pour publier", "Waiting for your OK to publish"), createdAt: NOW - 3 * 60 * MIN, updatedAt: NOW - 6 * MIN },
         { id: "t2", botId: JUNO, title: L("Trouver trois fournisseurs d'emballages moins chers", "Find three cheaper packaging suppliers"), state: "working", note: "", createdAt: NOW - 2 * 60 * MIN, updatedAt: NOW - MIN },

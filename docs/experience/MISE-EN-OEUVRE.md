@@ -30,10 +30,12 @@ Ce document suit la réalisation du dossier [README](README.md), [Architecture e
 | Annonces (`AnnouncementsView.tsx`) | Accueil | Onglet « Annonces » (auteurs seulement) | Déplacé |
 | Conversation (`ChatView.tsx`, `Composer.tsx`, `ThreadPanel.tsx`, `SideChat.tsx`, `DetailsPanel.tsx`, `WorkspaceDock.tsx`, `HistoryViewer.tsx`) | Conversations | Destination « Conversations » : la dernière conversation ; liste des agents sous les destinations (tiroir sur téléphone) | Déplacé |
 | Appel vocal, réunion, recherche dans la conversation | Conversations | Dans la conversation, inchangé | Déplacé |
-| Tâches (`TasksView.tsx`) | Missions | Destination « Missions » | Déplacé — page Missions unifiée **à construire au lot B** |
+| Missions (`MissionsView.tsx`, `MissionPage.tsx`, `MissionEdit.tsx`) | Missions | Destination « Missions » : liste filtrable et page de chaque mission (`?view=missions&mission=<id>`, `/missions/<id>`) | Nouveau (lot B) |
+| Tâches (`TasksView.tsx`) | Missions | Onglet « Tâches » de Missions ; le tableau (kanban) par le bouton « Tableau » | Déplacé (lot B) |
 | Chantiers, tableau de travail (`Chantier.tsx`, `WorkBoard.tsx`) | Missions | Depuis la conversation et l’onglet Pilotage, inchangé | Déplacé — projection commune **lot B** |
 | Routines (réglages d’un agent → Routines) | Missions | Depuis le profil de l’agent | Accès — **lot B** |
-| Documents partagés (`LiveDocs.tsx`) | Créations | Destination « Créations » | Déplacé — catalogue des créations **à construire au lot C** |
+| Créations (`CreationsView.tsx`, `CreationPage.tsx`, `CreationVersion.tsx`) | Créations | Destination « Créations » : catalogue filtrable et page de chaque création, versions (`?view=creations&creation=<id>&version=<id>`, `/creations/<id>/versions/<vid>`) | Nouveau (lot B) |
+| Documents partagés (`LiveDocs.tsx`) | Créations | Onglet « Documents partagés » de Créations (`?view=documents`) | Déplacé (lot B) |
 | Artifacts et pages (`ArtifactPanel.tsx`, `PageWorkshop.tsx`, Réglages → Pages partagées) | Créations | Depuis la conversation et Réglages | Accès — Atelier (Aperçu / Code / Versions) **lot C** |
 | Studio vidéo (`VideoStudio.tsx`) | Créations | Depuis la conversation (`?studio=video`) | Accès — **lot C** |
 | Mémoire de l’équipe (Réglages → Mémoire) | Connaissances | Carte « Mémoire de l’équipe » | Accès |
@@ -52,9 +54,11 @@ Ce document suit la réalisation du dossier [README](README.md), [Architecture e
 
 ## Adresses
 
-L’écran affiché est dans l’adresse : `?view=<nom>` (`home`, `decisions`, `command`, `today`, `surveillance`, `announcements`, `conversations` avec `&bot=<id>`, `missions`, `creations`, `knowledge`, `agents`, `apps`). Retour et Avance du navigateur passent d’un écran à l’autre ; le rechargement garde l’écran (`web/src/lib/useRoute.ts`).
+L’écran affiché est dans l’adresse : `?view=<nom>` (`home`, `decisions`, `command`, `today`, `surveillance`, `announcements`, `conversations` avec `&bot=<id>`, `missions` avec `&mission=<id>`, `tasks`, `creations` avec `&creation=<id>&version=<id>`, `documents`, `knowledge`, `agents`, `apps`). Retour et Avance du navigateur passent d’un écran à l’autre ; le rechargement garde l’écran (`web/src/lib/useRoute.ts`).
 
-Les anciennes adresses continuent de marcher et sont réécrites : `?view=chat` → `conversations`, `?view=tasks` → `missions`, `?view=docs` → `creations`, `?view=inbox` → `decisions`. Celles des e-mails, notifications et alertes (`?view=today`, `?view=surveillance`, `?view=command`, `?bot=<id>`, `?view=security`, `?view=account`, `?artifact=`, `?studio=video`, `?connect=`) gardent leur effet. Des noms français tapés (`?view=accueil`, `connaissances`, `applications`…) sont acceptés.
+Les anciennes adresses continuent de marcher et sont réécrites : `?view=chat` → `conversations`, `?view=docs` → `documents` (les documents partagés, onglet de Créations ; `?view=tasks` reste l’onglet Tâches de Missions), `?view=inbox` → `decisions`. Celles des e-mails, notifications et alertes (`?view=today`, `?view=surveillance`, `?view=command`, `?bot=<id>`, `?view=security`, `?view=account`, `?artifact=`, `?studio=video`, `?connect=`) gardent leur effet. Des noms français tapés (`?view=accueil`, `connaissances`, `applications`…) sont acceptés.
+
+Lot B : les chemins durables du résolveur (`/missions/<id>`, `/creations/<id>`, `/creations/<id>/versions/<vid>`, `/decisions/<id>`, `/conversations/<bot>/<génération>/<seq>`, `server/src/clientshared/workpaths.ts`) sont servis avec l’application (statut 200) ; elle ouvre l’écran voulu (une décision ou un message par le résolveur `GET /api/resolve`, au message exact, ou dans l’historique pour une conversation antérieure) puis réécrit l’adresse en `?view=…` (`web/src/lib/workRoute.ts`).
 
 ## Mise en page
 
@@ -85,17 +89,32 @@ Le composant `CapabilityRow` montre le nom, la puce d’état (mot + icône), la
 ## Écarts au dossier
 
 - Marque et personnages : voir les décisions ci-dessus.
-- Les « Missions » et « Créations » ne sont pas encore des objets serveur avec liens stables : leurs destinations ouvrent les écrans existants (Tâches, Documents partagés). Lots B et C.
+- Missions et Créations sont réelles depuis le lot B (voir « Lot B » ci-dessous) ; l’Atelier Aperçu / Code / Versions reste pour le lot C.
 - Connaissances est un index d’écrans existants, pas encore la page de sources.
 - Le badge d’Accueil compte les besoins du jour (`/api/today`), l’onglet Décisions les cartes en attente (`/api/inbox`), comme avant.
-- Sur téléphone, la barre du bas reste visible dans une conversation ; la liste des conversations est le tiroir. Une liste dédiée et des vues successives Discussion / Travail / Résultat sont pour le lot B.
+- Sur téléphone (lot B), la barre du bas est masquée dans une conversation ; la flèche de l’en-tête ouvre le tiroir (conversations et sept destinations). Il n’y a pas encore d’écran plein de liste des conversations distinct du tiroir.
+
+## Lot B — Missions et Créations réelles
+
+Branche `claude/refonte-lot-b` : fusion de `claude/refonte-interface` (lot A) et `claude/missions-creations` (couche serveur, [MISSIONS-CREATIONS.md](MISSIONS-CREATIONS.md)), puis les écrans.
+
+- **Missions** (`MissionsView.tsx`) : toutes les missions visibles (les cartes du tableau en sont aussi), décision requise d’abord ; filtres par état (en cours, décision requise, terminées, arrêtées, toutes, avec leurs nombres), agent (responsable ou aide), origine, et mots (sans accents). Chaque carte : titre, compagnon responsable, état opérationnel en mot et icône, avancement (s’il est connu), décisions en attente, échéance et plafond. Onglet « Tâches » (l’ancien écran) et bouton « Tableau » (le kanban) : mêmes données.
+- **Page d’une mission** (`MissionPage.tsx`) : but, avancement, responsable et aides, contraintes, origine (ouvre le message exact), décisions (chacune ouvre son message exact), créations, conversations et exécutions liées, activité (pages plus anciennes à la demande) ; modification du titre, du but, de l’état et des contraintes avec la révision (`MissionEdit.tsx`) : un 409 montre la dernière version avec les changements de la personne remis par-dessus et les champs changés des deux côtés.
+- **Créer une mission depuis ce message** : bouton cible des actions d’un message (conversation principale d’un agent), fenêtre pré-remplie, origine = le message exact (`MissionFromMessage.tsx`).
+- **Conversation liée** : puce de mission dans l’en-tête (`GET /api/missions?conversation=<bot>:<génération>`) ; sur téléphone, onglets Discussion / Travail (la page de la mission) / Résultat (ses créations), la discussion restant montée dessous (`ConversationMission.tsx`).
+- **Créations** (`CreationsView.tsx`) : catalogue filtrable par mission (ou sans), agent, type, statut, date et mots ; vignette de la version courante quand elle a une image (`cover`), type, statut, numéro de version, mission. Onglet « Documents partagés » (LiveDocs).
+- **Page d’une création** (`CreationPage.tsx`, `CreationVersion.tsx`) : fiche (type, statut modifiable avec la révision, mission, conversation d’origine, sources), version ouverte avec ses fichiers et leur disponibilité (images, vidéos, sons, page épinglée dans son bac à sable, texte et Markdown nettoyé, sinon téléchargement ; « ce fichier a changé depuis cette version » quand l’empreinte diffère), liste des versions (auteur, date, résumé), « Restaurer » (nouvelle version ; un 409 montre la version plus récente).
+- **Accueil** : « Missions en cours » et « Résultats récents » lisent `GET /api/missions?open=1` et `GET /api/creations` (repli sur les lignes du lot A tant que ces listes ne sont pas lues) ; les décisions gardent leur message exact.
+- **⌘K** trouve les missions et les créations par leur titre. **En direct** : événements `work` (`useWorkData.ts`, `useWorkRevision`), relecture au retour de la connexion ; états chargement, erreur, hors ligne, vide et « il faut d’abord un agent ».
 
 ## Vérification
+
+Lot B : `web/scripts/missions-ui.test.mjs` (ordre et filtres, mots d’état, conflit, catalogue, adresses et chemins du résolveur, Accueil, mission depuis un message, surfaces du téléphone), `server/test/missions-creations.test.ts` (missions d’une conversation, vignette, chemins servis) ; captures : `node web/scripts/shots-refonte-b.mjs <dossier>` (données d’exemple `web/src/dev/workFixtures.ts`).
 
 `web/scripts/destinations.test.mjs` (correspondance, adresses et redirections, barre du téléphone et feuille « Plus », mots de la palette), `web/scripts/home.test.mjs` (ordre d’Accueil, décisions d’abord, lien exact), `web/scripts/capabilities.test.mjs` (six états, raisons, actions, échec jamais disponible). Captures : `node web/scripts/shots-refonte.mjs <dossier>` (galerie `?dev=gallery&section=app`, données fictives) à 1 440, 768 et 390 px, clair et sombre, et en arabe à 390 px.
 
 ## Lots suivants recommandés
 
-- **Lot B — Missions et contexte** : projection commune des tâches, objectifs, tâches de fond, routines, chantiers et tableaux (responsable, état, décisions, résultats) avec adresse stable ; page Missions ; liste des conversations sur téléphone et vues successives Discussion / Travail / Résultat ; état opérationnel textuel indépendant de l’expression du personnage (`botState.ts`).
-- **Lot C — Créations et Atelier** : catalogue des créations (documents, pages, artifacts, médias) filtrable par mission, agent, type et date ; Atelier Aperçu / Code / Versions avec brouillon et conflits ; profil d’agent recomposé (identité, rôle, capacités, limites) à partir de `BotSettings`.
+- **Lot B — Missions et contexte** : livré (voir « Lot B » ci-dessus). Reste : un écran plein de liste des conversations sur téléphone, la projection des routines et chantiers comme exécutions visibles sur la page d’une mission.
+- **Lot C — Atelier** : partir de `CreationPage.tsx` / `CreationVersion.tsx` (versions, fichiers, restauration, conflits déjà là) pour l’Atelier Aperçu / Code / Versions avec brouillon et conflits ; profil d’agent recomposé (identité, rôle, capacités, limites) à partir de `BotSettings`.
 - **Lot D — Connaissances et Applications** : page des sources (mémoire, archives, fichiers, collections, provenance, recherche) ; une page par application (comptes, périmètres, journal d’accès) ; projection serveur des capacités par compte et par agent, y compris « non livrée » pour les lignes A_FAIRE du CSV.

@@ -103,6 +103,16 @@ Mise en œuvre du dossier `docs/experience/` (voir [MISE-EN-OEUVRE.md](experienc
 - **Primitives** (`base.css`, `destinations.css`) : boutons arrondis 12 px (principal charbon avec un léger relief), champs 12 px avec l’anneau violet, menus 16 px, titres de fenêtre et d’état vide en police d’affichage, **puce d’état** `.status-chip` (un mot et une icône sur son fond doux : `is-ok`, `is-warn`, `is-danger`, `is-info`, neutre — jamais la couleur seule), cartes douces ivoire sur fond perle (`.home-section`, `.team-card`, `.hub-card`), lignes de capacité `.cap-row`.
 - **Navigation** : sept destinations (barre latérale repliable ; rail compact sur tablette 721–1 099 px ; barre du bas et feuille « Plus » sur téléphone ≤ 720 px), onglets d’Accueil, `aria-current="page"` sur la destination et l’onglet actifs.
 
+### Refonte, lot B (décembre 2026)
+
+Missions et Créations deviennent de vrais écrans (voir [MISSIONS-CREATIONS.md](experience/MISSIONS-CREATIONS.md) et [MISE-EN-OEUVRE.md](experience/MISE-EN-OEUVRE.md)). Styles : `web/src/components/Work.css`, mêmes jetons que le lot A, propriétés logiques seulement.
+
+- **État opérationnel** : chaque état d’une mission (`à préparer`, `en attente`, `en cours`, `décision requise`, `en pause`, `bloquée`, `arrêtée`, `terminée`, `échec`, `résultat incertain`, `annulée`) a un mot, une icône et un ton (`lib/missionView.ts` `MISSION_STATE`), montrés par `MissionStateChip` (la puce d’état du lot A). Il ne se déduit jamais de l’expression du compagnon : l’avatar dit qui, la puce dit où en est le travail.
+- **Cartes de travail** (`.work-card`) : carte ivoire douce, titre en police d’affichage, puis le compagnon responsable, les décisions en attente (ton « attention »), l’échéance (ton « danger » si elle est dépassée), le plafond, la barre d’avancement charbon (seulement si un avancement a été donné, jamais inventé). Une décision en attente entoure la carte d’un filet ambre.
+- **Catalogue des créations** (`.creation-card`) : vignette de la version courante quand elle a une image (sinon l’icône du type), type, statut (brouillon, en revue, validée, publiée), numéro de version, mission.
+- **Pages d’objet** (`WorkPageHead`, `WorkSection`) : retour à la liste, titre focalisé à l’ouverture, sections en cartes douces ; un conflit (409) s’affiche dans un encadré ambre qui dit ce qui a changé et propose de réappliquer ou d’abandonner.
+- **Conversation liée** : une puce de mission dans l’en-tête (bureau) ; sur téléphone, trois onglets Discussion / Travail / Résultat sous l’en-tête, sans barre du bas (la flèche de retour ouvre le tiroir, qui montre alors aussi les sept destinations). L’étiquette courte « Discussions » remplace « Conversations » dans la barre du bas (`dest.phone.conversations`).
+
 ## Composants
 
 - **Cartes** (`.card`, `web/src/components/Cards.tsx`) : en-tête (tuile de logo + titre en 650 + sous-titre `--text-2`), détail éventuel (`.card-detail`, police mono), raison (`.card-reason`), puis `.card-actions` (refus à gauche, action principale à droite). Une fois répondue, la carte garde sa trace en une ligne `.card-outcome` (« Autorisé une fois · fait »), sans boutons. Largeur max 480 px. Chaque type et chaque état sont dans la galerie.
