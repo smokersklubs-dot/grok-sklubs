@@ -1,3 +1,5 @@
+import { hostOf, readsKeptOutput } from "./tool-output-links.js";
+export { readsKeptOutput };
 import { creativeGameProjectTools } from "./creative-game-project-tools.js";
 import { creativeGameProductionTools } from "./creative-game-production-tools.js";
 import { creativeExplorationTools } from "./creative-exploration-tools.js";
@@ -214,13 +216,6 @@ function respectDriver(t: BuiltinTool): BuiltinTool {
   if (!ACTS_ON_SCREEN.has(t.spec.name)) return t;
   return { ...t, run: async (a, c) => (userDriving(c.bot.id) ? { content: DRIVING, isError: true, summary: "the user is driving" } : t.run(a, c)) };
 }
-
-function hostOf(url: unknown): string | undefined {
-  try { return new URL(/^[a-z]+:/i.test(String(url)) ? String(url) : `https://${url}`).hostname.replace(/^www\./, ""); } catch { return undefined; }
-}
-
-/** A command that reads a tool result kept whole on the computer (it may be a web page or an app's answer). */
-export const readsKeptOutput = (command: string) => /\.sklubot\/outputs/.test(command);
 
 /**
  * A long tool result (over SPILL_CHARS) is kept whole on the bot's computer, ~/.sklubot/outputs/<id>.txt, when that
