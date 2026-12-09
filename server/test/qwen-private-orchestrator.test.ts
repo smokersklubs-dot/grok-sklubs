@@ -186,3 +186,6 @@ test("invalid orchestrator settings never fall back silently to the direct gatew
     assert.equal((await qp.qwenStatus(true)).state, "invalid");
   } finally { qp._setQwenEnv(null); }
 });
+
+
+test("MA03: background agent inference is sent as background to the same orchestrator",async()=>{const o=await fakeOrchestrator();try{via(o.port);const input={model:"qwen4-35b-a3b",system:"",effort:"low" as const,tools:[],messages:[{role:"user" as const,content:[{type:"text" as const,text:"synthetic task"}]}]};await qp.qwenProvider.runTurn({...input,executionPriority:"background"});await qp.qwenProvider.runTurn({...input,executionPriority:"interactive"});assert.deepEqual(o.jobs.map(j=>j.priority),["background","interactive"]);assert.equal(o.jobs.length,2);}finally{stop(o);}});
