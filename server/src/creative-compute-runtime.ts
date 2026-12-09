@@ -15,7 +15,8 @@ type Options={enabled?:boolean;central:Config;broker:Config;journal:CentralLease
  resolveDelivery:(jobId:string)=>{scope:DeliveryScope;mode:"model"|"bundle"}|null;authorizeDelivery:(scope:DeliveryScope,jobId:string)=>boolean;
  // Must recheck actual grant/ownership/revocation before launch; not model-provided.
  authorizeExecution:(job:Job)=>boolean;
- // Optional host-only registry gate; no remote transport is enabled by registration.
+ // Mandatory for dispatch and new submissions; recovery and private delivery may
+ // still operate while the worker is disconnected.
  registry?:{store:CreativeWorkerRegistry;qualified:(id:string)=>boolean};
 };
 const worker:WorkerOffer={id:"contabo-linux",engines:["blender-cpu","godot-linux"],capacity:{cpu:1,ramMiB:2048,gpu:0,vramMiB:0},privateTenant:null,production:true,paid:false};
@@ -24,7 +25,9 @@ export function createCreativeRuntime(queue:Queue,o:Options){
  if(o.central.socketPath===o.broker.socketPath||o.central.token===o.broker.token)throw Error("separate service credentials required");
  const central=createCentralReservationPorts(o.central),broker=createNativeBrokerPorts(o.broker);
  const enabled=o.enabled===true;
- const conversation=createConversationComputeService(queue,o.conversation,{enabled});
+ const conversation=createConversationComputeService(queue,{
+  ...o.conversation,ready:()=>!!o.registry&&o.conversation.ready()===true&&!!o.registry.store.eligible(worker.id,o.registry.qualified)
+ },{enabled});
  const ports:DispatcherPorts={...central,...broker,
   acquire:async(j,w,s)=>{if(o.authorizeExecution(j)!==true)return null;return central.acquire(j,w,s);},
   readInput:async(j,s)=>{s.throwIfAborted();if(o.authorizeExecution(j)!==true)throw Error("execution revoked");return queue.readInput({tenantId:j.tenant,projectId:j.project},j.id);},
@@ -62,10 +65,14 @@ export function createCreativeRuntime(queue:Queue,o:Options){
  }
  return {conversation,deliver,recoverInterrupted,
   async runOne(signal:AbortSignal){
+   if(!enabled||signal.aborted)return {state:"disabled" as const,delivered:false};
+   // Safe recovery precedes admission, even while no worker is connected.
+   await recoverInterrupted(signal);
+   if(signal.aborted)return {state:"disabled" as const,delivered:false};
    const gate=o.registry;
    const generation=gate?.store.generation(worker.id);
    const live=()=>{
-    if(!gate)return true; // legacy explicit host assembly; still central CPU-only lease
+    if(!gate)return false;
     const offer=gate.store.eligible(worker.id,gate.qualified);
     return !!generation&&gate.store.generation(worker.id)===generation&&!!offer&&
       offer.privateTenant===null&&offer.capacity.cpu>=worker.capacity.cpu&&offer.capacity.ramMiB>=worker.capacity.ramMiB&&
