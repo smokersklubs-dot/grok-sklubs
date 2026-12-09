@@ -112,6 +112,14 @@ jobs:
         env:
           CM064_REQUIRE_RUNTIME: '1'
         run: node --import tsx --test --test-timeout=120000 server/test/creative-three-game-chat.test.ts
+      - name: Build local Rapier studio runtime
+        working-directory: .
+        run: node server/scripts/build-cm064-studio.mjs
+      - name: Real Rapier studio inside signed private chat artifact
+        working-directory: .
+        env:
+          CM064_REQUIRE_RUNTIME: '1'
+        run: node --import tsx --test --test-timeout=120000 server/test/creative-rapier-studio-chat.test.ts
       - name: Real WebGL browser qualification
         env:
           CM064_ARTIFACTS: ${{ github.workspace }}/cm064-artifacts
