@@ -1,0 +1,45 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { MIGRATIONS, LATEST_VERSION, migrate } from "../src/migrations/index.js";
+import { nativeTerminalRegistry } from "../src/migrations/039-native-terminal-registry.js";
+const has=(db:DatabaseSync,name:string)=>!!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name);
+const version=(db:DatabaseSync)=>Number((db.prepare("PRAGMA user_version").get() as {user_version:number}).user_version);
+const open=()=>new DatabaseSync(":memory:");
+const upto=(n:number)=>MIGRATIONS.filter(m=>m.version<=n);
+test("reconciliation preserves canonical main migrations and adds terminal registry",()=>{
+ assert.equal(LATEST_VERSION,39);
+ assert.deepEqual(MIGRATIONS.map(m=>m.version),Array.from({length:39},(_,i)=>i+1));
+ for(const n of [36,37,38]){
+  const db=open();try{
+   migrate(db,":memory:",upto(n));
+   const r=migrate(db,":memory:");
+   assert.equal(r.to,39);
+   for(const table of ["member_prefs","audience_holds","native_terminal_operations","native_terminal_sessions"])assert.ok(has(db,table),table);
+   assert.equal(migrate(db,":memory:").applied.length,0);
+   assert.equal((db.prepare("PRAGMA integrity_check").get() as {integrity_check:string}).integrity_check,"ok");
+  }finally{db.close();}
+ }
+});
+test("known terminal v37 and interruption at v38 recover without deleting terminal tables",()=>{
+ for(const interrupted of [false,true]){
+  const db=open();try{
+   const steps=[...upto(36),{version:37,name:"legacy-native-terminal-registry",up:nativeTerminalRegistry}];
+   migrate(db,":memory:",interrupted?[...steps,MIGRATIONS.find(m=>m.version===38)!]:steps);
+   assert.equal(has(db,"member_prefs"),false);
+   const before=db.prepare("SELECT sql FROM sqlite_master WHERE name='native_terminal_sessions'").get();
+   migrate(db,":memory:");
+   assert.equal(version(db),39);
+   assert.ok(has(db,"member_prefs"));assert.ok(has(db,"audience_holds"));
+   assert.deepEqual(db.prepare("SELECT sql FROM sqlite_master WHERE name='native_terminal_sessions'").get(),before);
+  }finally{db.close();}
+ }
+});
+test("unknown v33 lineage refuses without writing or stamping",()=>{
+ const db=open();try{
+  migrate(db,":memory:",upto(32));
+  db.exec("PRAGMA user_version=33");
+  assert.throws(()=>migrate(db,":memory:"),/Unrecognized database migration lineage/);
+  assert.equal(version(db),33);assert.equal(has(db,"native_terminal_sessions"),false);
+ }finally{db.close();}
+});

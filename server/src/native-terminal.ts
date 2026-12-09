@@ -1,0 +1,109 @@
+import { config } from "./config.js";
+import { computerKind, workspaceOf } from "./computer.js";
+import { hostedMode } from "./hosted.js";
+import { withPersonalTerminalComputer, docker, machineOf } from "./linux.js";
+import { audit, type BotRecord } from "./store.js";
+import { fail } from "./routeinput.js";
+import { terminalArgs, terminalId, terminalInput, terminalSessions, validTerminalId, bufferArgs, terminalPolicy } from "./competitor/terminal-protocol.js";
+
+export const nativeTerminalEnabled = (bot: BotRecord) => process.env.SKLUBOT_NATIVE_TERMINAL === "1" &&
+  !hostedMode() && config.shellEnabled && computerKind() === "linux" && bot.kind === "agent" && machineOf(bot.id) === bot.id;
+import { terminalDisplay } from "./competitor/terminal-display.js";
+import { sshProfiles } from "./competitor/ssh-profile.js";
+import { db } from "./db.js";
+import { terminalRegistry } from "./competitor/terminal-registry.js";
+const registry = terminalRegistry(db);
+export const terminalSshProfiles = (bot:BotRecord) => nativeTerminalEnabled(bot) ? sshProfiles(process.env.SKLUBOT_SSH_PROFILES,bot.userId,bot.id).map(p=>({id:p.id,host:p.host,port:p.port,username:p.username})) : [];
+type Command = (args: string[], input?: string) => ReturnType<typeof docker>;
+const checked = async (run: Command, args: string[], input?: string) => {
+  const result = await run(args, input);
+  if (result.code !== 0 || result.timedOut) fail(409, "Terminal operation failed; check the session or desktop image. No command was replayed.");
+  return result.stdout.toString("utf8");
+};
+async function list(run: Command) {
+  const result = await run(terminalArgs("list"));
+  if (result.code === 0 && !result.timedOut) return terminalSessions(result.stdout.toString("utf8"));
+  if (result.code === 1 && !result.timedOut && /no server running|no sessions|error connecting.*No such file or directory/i.test(result.stderr)) return [];
+  return fail(409, "Terminal engine unavailable; the desktop image must include tmux.");
+}
+export async function nativeTerminal(bot: BotRecord, action: "list" | "create" | "capture" | "input" | "close", id = "", value?: unknown) {
+  if (!nativeTerminalEnabled(bot)) {
+    if (action === "list") return { enabled: false, online: false, sessions: [] as string[] };
+    return fail(404, "Native terminal is not enabled for this computer.");
+  }
+  if (action !== "list" && action !== "create" && !validTerminalId(id)) return fail(404, "Terminal does not exist.");
+  const profile = action === "create" && value !== undefined ? sshProfiles(process.env.SKLUBOT_SSH_PROFILES,bot.userId,bot.id).find(p=>p.id===value) : undefined;
+  if(action==="create" && value!==undefined && !profile) return fail(404,"SSH profile does not exist.");
+  const input = action === "input" ? terminalInput(value) : null;
+  if (action === "input" && !input) return fail(400, "Send one supported key or up to 4096 bytes of plain text.");
+  const policy = terminalPolicy();
+  const token = registry.acquire(bot, action);
+  if (!token) {
+    if (action === "list") return { policy, enabled: true, online: false, sessions: [] as string[], operationBlocked: true, sessionMetadata: registry.snapshot(bot), metadataStale: true };
+    return fail(409, "A terminal operation is active or awaiting operator recovery.");
+  }
+  let uncertain = false;
+  try {
+    const result = await withPersonalTerminalComputer(bot.id, bot.userId, workspaceOf(bot.id), action === "create", async name => {
+      const run: Command = (argv, stdin) => docker(["exec", ...(stdin === undefined ? [] : ["-i"]), name, ...argv], { timeoutMs: 12_000, maxBytes: 96_000, input: stdin });
+      const mutate = async (args: string[], stdin?: string) => {
+        registry.assertHeld(bot, token);
+        uncertain = true;
+        const output = await checked(run, args, stdin);
+        uncertain = false;
+        return output;
+      };
+      const sessions = await list(run).catch(err => { if (action === "list") return null; throw err; });
+      if (!sessions) return { policy, enabled: true, online: true, sessions: [] as string[], unavailable: true, sessionMetadata: registry.snapshot(bot), metadataStale: true };
+      const sessionMetadata = registry.observe(bot, token, sessions);
+      if (action === "list") return { policy, enabled: true, online: true, sessions, sessionMetadata };
+      if (action === "create") {
+        if (sessions.length >= policy.limit) return fail(409, `At most ${policy.limit} terminals per computer.`);
+        const created = terminalId();
+        await mutate(terminalArgs("create", created, "", profile, policy.lifetimeSeconds));
+        uncertain = true;
+        registry.observe(bot, token, [...sessions, created], {id:created,profileId:profile?.id ?? null});
+        uncertain = false;
+        audit(bot.userId, "computer", profile ? "Owner opened authorized SSH terminal: "+profile.id : "Owner opened a native terminal", bot.id);
+        return { policy, enabled: true, online: true, sessions: [...sessions, created], id: created };
+      }
+      if (!sessions.includes(id)) return fail(404, "Terminal does not exist.");
+      // Known SSH sessions are re-authorized at every new request. Close remains allowed.
+      const currentProfile = sessionMetadata.find(s=>s.session_id===id)?.profile_id;
+      const assertProfileAllowed = () => {
+        if (currentProfile && !sshProfiles(process.env.SKLUBOT_SSH_PROFILES,bot.userId,bot.id).some(p=>p.id===currentProfile))
+          fail(403, "SSH profile is no longer authorized. Close the session.");
+      };
+      if (action === "capture") {
+        assertProfileAllowed();
+        const display = terminalDisplay(await checked(run, terminalArgs("capture", id)));
+        return { policy, enabled: true, online: true, sessions, output: display.plain, styledOutput: display.styled };
+      }
+      if (action === "close") {
+        await mutate(terminalArgs("close", id));
+        uncertain = true;
+        registry.observe(bot, token, sessions.filter(s=>s!==id), undefined, id);
+        uncertain = false;
+        audit(bot.userId, "computer", "Owner closed a native terminal", bot.id);
+        return { policy, enabled: true, online: true, sessions: sessions.filter(s => s !== id) };
+      }
+      assertProfileAllowed();
+      if (input && "key" in input) await mutate(terminalArgs("key", id, input.key));
+      else if (input && "text" in input) {
+        const buffer = "buf-" + terminalId().slice(4);
+        try {
+          await mutate(bufferArgs("load", id, buffer), input.text);
+          assertProfileAllowed();
+          await mutate(bufferArgs("paste", id, buffer));
+        } finally {
+          registry.assertHeld(bot, token);
+          await run(bufferArgs("delete", id, buffer)).catch(() => {});
+        }
+      }
+      return { policy, enabled: true, online: true, sessions };
+    });
+    if (result) return result;
+    if (action === "list") return { policy, enabled: true, online: false, sessions: [] as string[], sessionMetadata: registry.snapshot(bot), metadataStale: true };
+    return fail(409, "Computer is asleep or unavailable; terminal state was not replayed.");
+  } finally { if (!uncertain) registry.release(bot, token); }
+}

@@ -39,6 +39,8 @@ import { reviewLists } from "./035-review-lists.js";
 import { publishedTemplates } from "./036-published-templates.js";
 import { memberPrefs } from "./037-member-prefs.js";
 import { audienceHolds } from "./038-audience-holds.js";
+import { reconcileNativeTerminal } from "./039-native-terminal-registry.js";
+import { assertReconciledLineage } from "./lineage-guard.js";
 
 /**
  * Versioned migrations (SK-P0-05). The database's version is SQLite's own `PRAGMA user_version` (0 on a database made
@@ -90,6 +92,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 36, name: "published-templates", up: publishedTemplates },
   { version: 37, name: "member-prefs", up: memberPrefs },
   { version: 38, name: "audience-holds", up: audienceHolds },
+  { version: 39, name: "native-terminal-registry", up: reconcileNativeTerminal },
 ];
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 
@@ -138,6 +141,7 @@ export function migrate(db: DatabaseSync, dbPath: string, steps: Migration[] = M
   const latest = steps[steps.length - 1].version;
   const from = version(db);
   if (from > latest) throw new NewerDatabaseError(from, latest);
+  if (steps === MIGRATIONS) assertReconciledLineage(db, from);
   const pending = steps.filter((s) => s.version > from);
   if (!pending.length) return { from, to: from, applied: [], backup: null };
   const existing = hasTables(db);

@@ -9024,6 +9024,21 @@ export const en = {
   "pertask.vs": "(before: {before})",
   "pertask.noTrend": "No trend yet: too few tasks in the {days} days before.",
   "pertask.spark": "{what} over {days} days, one point a day; the middle line separates the two weeks",
+  "terminal.title": "Interactive terminal (experimental)",
+  "terminal.limit": "Up to {n} terminals, {minutes} min per shell; sessions may disappear when the computer stops. Do not enter secrets.",
+  "terminal.operationBlocked": "An operation is active or awaits operator review. Refresh without resending a command.",
+  "terminal.new": "Open terminal",
+  "terminal.refresh": "Refresh / reconnect",
+  "terminal.unavailable": "Terminal engine unavailable. Rebuild the desktop image with tmux.",
+  "terminal.offline": "Computer asleep or unavailable.",
+  "terminal.select": "Choose a session",
+  "terminal.output": "Terminal output",
+  "terminal.input": "Plain text (Enter separately)",
+  "terminal.paste": "Paste",
+  "terminal.close": "Close session",
+  "board.pr.workspace.prepare": "Prepare independent Git workspace",
+  "board.pr.workspace.preparing": "Preparing Git workspace…",
+  "board.pr.workspace.ready": "Independent Git workspace:",
 } as const;
 
 export type Dict = Record<keyof typeof en, string>;
