@@ -96,7 +96,7 @@ export const ar: PartialDict = {
   "design.tab.versions": "الإصدارات",
   "design.tab.export": "تصدير",
   "design.tab.image": "الصور",
-  "design.mascot.hint": "أضف عنصرًا من اليسار واسحبه وغيّر حجمه. Ctrl+Z للتراجع.",
+  "design.mascot.hint": "أضف عنصرًا بالأدوات واسحبه وغيّر حجمه. Ctrl+Z للتراجع.",
   "design.mascot.selected_one": "تم تحديد عنصر واحد ({n}): الأسهم للتحريك و Delete للحذف.",
   "design.mascot.selected_other": "تم تحديد {n} عناصر: الأسهم للتحريك و Delete للحذف.",
   "design.mascot.selected_two": "عنصران محددان: الأسهم للتحريك و Delete للحذف.",

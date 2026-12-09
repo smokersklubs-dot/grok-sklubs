@@ -92,7 +92,7 @@ export const ja: PartialDict = {
   "design.tab.versions": "版",
   "design.tab.export": "書き出し",
   "design.tab.image": "画像",
-  "design.mascot.hint": "左で要素を追加し、ドラッグしてサイズを変えましょう。Ctrl+Z で元に戻せます。",
+  "design.mascot.hint": "ツールで要素を追加し、ドラッグしてサイズを変えましょう。Ctrl+Z で元に戻せます。",
   "design.mascot.selected_other": "{n} 個の要素を選択中：矢印で移動、Delete で削除。",
   "design.canvas.label_other": "ページ「{name}」、要素 {n} 個",
   "design.canvas.role": "描画エリア",

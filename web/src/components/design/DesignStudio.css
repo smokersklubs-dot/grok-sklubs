@@ -50,7 +50,7 @@ textarea.ds-input { min-height: 72px; resize: vertical; }
 .ds-note.is-warn { background: var(--warn-soft); }
 .ds-note.is-error { background: var(--danger-soft); color: var(--danger); }
 .ds-note p { margin: 0 0 8px; }
-.ds-link { background: none; border: 0; padding: 0; color: var(--brand); text-decoration: underline; font: inherit; cursor: pointer; min-height: 24px; }
+.ds-link { background: none; border: 0; padding: 0; color: var(--brand); text-decoration: underline; font: inherit; cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; }
 
 /* Stats */
 .ds-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
@@ -155,7 +155,7 @@ textarea.ds-input { min-height: 72px; resize: vertical; }
 .ds-zoom { display: flex; align-items: center; gap: 8px; }
 .ds-zoom output { direction: ltr; unicode-bidi: isolate; }
 .ds-zoom input { width: 140px; min-height: 44px; accent-color: var(--accent); }
-.ds-stage-scroll { overflow: auto; border-radius: var(--r-lg); background: repeating-conic-gradient(var(--surface-2) 0 25%, var(--surface) 0 50%) 0 0 / 20px 20px; border: 1px solid var(--border); padding: 24px; display: grid; place-items: center; min-height: 360px; max-height: 76vh; }
+.ds-stage-scroll { direction: ltr; overflow: auto; border-radius: var(--r-lg); background: repeating-conic-gradient(var(--surface-2) 0 25%, var(--surface) 0 50%) 0 0 / 20px 20px; border: 1px solid var(--border); padding: 24px; display: grid; place-items: safe center; min-height: 360px; max-height: 76vh; }
 .ds-canvas { direction: ltr; display: block; box-shadow: var(--shadow-md); background: var(--surface); touch-action: none; user-select: none; color: var(--text-3); max-width: none; }
 .ds-preview { display: block; box-shadow: var(--shadow-md); background: var(--surface); }
 .ds-node { cursor: move; }
@@ -213,7 +213,7 @@ textarea.ds-input { min-height: 72px; resize: vertical; }
   .ds-hero { margin: 0 -16px; padding: 20px 16px; }
   .ds-stats, .ds-studios { grid-template-columns: minmax(0, 1fr); }
   .ds-topbar { padding: 10px 16px; }
-  .ds-stage-scroll { padding: 10px; }
+  .ds-stage-scroll { padding: 10px; min-height: 200px; }
   .ds-search { min-width: 0; width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {

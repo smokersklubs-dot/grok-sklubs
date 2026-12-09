@@ -91,7 +91,7 @@ export const en = {
   "design.tab.versions": "Versions",
   "design.tab.export": "Export",
   "design.tab.image": "Pictures",
-  "design.mascot.hint": "Add an element on the left, drag it, resize it. Ctrl+Z undoes.",
+  "design.mascot.hint": "Add an element with the tools, drag it, resize it. Ctrl+Z undoes.",
   "design.mascot.selected_one": "{n} element selected: arrows to move, Delete to remove.",
   "design.mascot.selected_other": "{n} elements selected: arrows to move, Delete to remove.",
   "design.canvas.label_one": "Page “{name}”, {n} element",

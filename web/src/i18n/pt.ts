@@ -93,7 +93,7 @@ export const pt: PartialDict = {
   "design.tab.versions": "Versões",
   "design.tab.export": "Exportar",
   "design.tab.image": "Imagens",
-  "design.mascot.hint": "Adiciona um elemento à esquerda, arrasta-o, redimensiona-o. Ctrl+Z anula.",
+  "design.mascot.hint": "Adiciona um elemento com as ferramentas, arrasta-o, redimensiona-o. Ctrl+Z anula.",
   "design.mascot.selected_one": "{n} elemento selecionado: setas para mover, Delete para apagar.",
   "design.mascot.selected_other": "{n} elementos selecionados: setas para mover, Delete para apagar.",
   "design.canvas.label_one": "Página «{name}», {n} elemento",

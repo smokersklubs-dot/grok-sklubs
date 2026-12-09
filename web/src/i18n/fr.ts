@@ -93,7 +93,7 @@ export const fr: Dict = {
   "design.tab.versions": "Versions",
   "design.tab.export": "Exporter",
   "design.tab.image": "Images",
-  "design.mascot.hint": "Ajoute un élément à gauche, glisse-le, redimensionne-le. Ctrl+Z annule.",
+  "design.mascot.hint": "Ajoute un élément avec les outils, glisse-le, redimensionne-le. Ctrl+Z annule.",
   "design.mascot.selected_one": "{n} élément sélectionné : flèches pour déplacer, Suppr pour effacer.",
   "design.mascot.selected_other": "{n} éléments sélectionnés : flèches pour déplacer, Suppr pour effacer.",
   "design.canvas.label_one": "Page « {name} », {n} élément",

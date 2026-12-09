@@ -5,7 +5,7 @@
  * Ctrl+A select all, Ctrl+S save, Escape clears the selection, [ and ] change the layer order. Saving makes a new
  * version on the server (a « Création » render when a bot is linked); an older editor cannot overwrite a newer version.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ApiError } from "../../api";
 import { tn, useT, type Key } from "../../i18n";
 import { DesignCanvas } from "./DesignCanvas";
@@ -51,11 +51,19 @@ export function DesignEditor({ id, onClose }: { id: string; onClose: () => void 
   const tokens = system?.tokens ?? HOUSE_TOKENS;
 
   // Fit the canvas to the room the first time (and when the page size changes).
+  const stageRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!doc) return;
-    const room = Math.max(280, Math.min(window.innerWidth - (window.innerWidth > 1100 ? 640 : 48), 1100));
-    setZoom(Math.min(1, room / doc.width, (window.innerHeight * 0.68) / doc.height));
-  }, [doc?.width, doc?.height]); // eslint-disable-line react-hooks/exhaustive-deps
+    const fit = () => {
+      const el = stageRef.current;
+      const room = el ? el.clientWidth - 52 : window.innerWidth - 64;
+      setZoom(Math.max(0.05, Math.min(1, room / doc.width, (window.innerHeight * 0.66) / doc.height)));
+    };
+    fit();
+    // Once the layout has settled (fonts, panels), fit again.
+    const id = requestAnimationFrame(fit);
+    return () => cancelAnimationFrame(id);
+  }, [doc?.width, doc?.height, !!design]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const change = useCallback((next: DesignDocData, done = true) => {
     if (!done) { setLive(next); return; }
@@ -145,13 +153,13 @@ export function DesignEditor({ id, onClose }: { id: string; onClose: () => void 
         <DesignSidebar doc={doc} pageId={page.id} selection={selection} tokens={tokens} studio={studio.id} onPage={(p) => { setPageId(p); setSelection([]); }} onSelect={setSelection} onChange={change} onAdd={add} />
         <section className="ds-stage" aria-label={t("design.stage")}>
           <div className="ds-stage-bar">
-            <span>{doc.width} × {doc.height}</span>
+            <span dir="ltr">{doc.width} × {doc.height}</span>
             <label className="ds-zoom">{t("design.zoom")}
               <input type="range" min={0.05} max={2} step={0.05} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} />
               <output>{Math.round(zoom * 100)} %</output>
             </label>
           </div>
-          <div className="ds-stage-scroll">
+          <div className="ds-stage-scroll" ref={stageRef}>
             {preview
               ? <img className="ds-preview" src={previewSrc} width={doc.width * zoom} height={doc.height * zoom} alt={t("design.preview.alt", { name: page.name })} />
               : <DesignCanvas doc={doc} pageId={page.id} selection={selection} zoom={zoom} onSelect={setSelection} onChange={change} onEditText={(nid) => { setSelection([nid]); setPanel("props"); setFocusText((n) => n + 1); }} />}

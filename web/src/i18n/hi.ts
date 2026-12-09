@@ -93,7 +93,7 @@ export const hi: PartialDict = {
   "design.tab.versions": "संस्करण",
   "design.tab.export": "निर्यात",
   "design.tab.image": "चित्र",
-  "design.mascot.hint": "बाईं ओर कोई तत्व जोड़ें, खींचें, आकार बदलें। Ctrl+Z पूर्ववत करता है।",
+  "design.mascot.hint": "टूल से कोई तत्व जोड़ें, खींचें, आकार बदलें। Ctrl+Z पूर्ववत करता है।",
   "design.mascot.selected_one": "{n} तत्व चुना गया: खिसकाने के लिए तीर, हटाने के लिए Delete।",
   "design.mascot.selected_other": "{n} तत्व चुने गए: खिसकाने के लिए तीर, हटाने के लिए Delete।",
   "design.canvas.label_one": "पेज “{name}”, {n} तत्व",

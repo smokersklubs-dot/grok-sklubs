@@ -92,7 +92,7 @@ export const zh: PartialDict = {
   "design.tab.versions": "版本",
   "design.tab.export": "导出",
   "design.tab.image": "图片",
-  "design.mascot.hint": "在左侧添加元素，拖动并调整大小。Ctrl+Z 撤销。",
+  "design.mascot.hint": "用工具添加元素，拖动并调整大小。Ctrl+Z 撤销。",
   "design.mascot.selected_other": "已选择 {n} 个元素：方向键移动，Delete 删除。",
   "design.canvas.label_other": "页面“{name}”，{n} 个元素",
   "design.canvas.role": "绘图区",

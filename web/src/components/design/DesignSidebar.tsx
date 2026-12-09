@@ -37,7 +37,7 @@ export function DesignSidebar({ doc, pageId, selection, tokens, studio, onPage, 
         <h3 className="ds-h3">{t("design.tools")}</h3>
         <div className="ds-tools">
           {TOOLS.map((x) => (
-            <button key={x.type} type="button" className="ds-tool" onClick={() => onAdd(makeNode(x.type, doc, defaults, x.type === "text" ? { fill: tokens.fg } : {}))}>
+            <button key={x.type} type="button" className="ds-tool" onClick={() => onAdd(makeNode(x.type, doc, defaults, { name: t(`design.node.${x.type}` as Key), ...(x.type === "text" ? { fill: tokens.fg } : {}) }))}>
               <span aria-hidden="true">{x.glyph}</span>{t(`design.node.${x.type}` as Key)}
             </button>
           ))}
