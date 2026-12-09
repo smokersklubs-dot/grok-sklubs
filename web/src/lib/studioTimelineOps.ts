@@ -191,7 +191,7 @@ export function splitAt(s: Story, sel: Selection, time: number): { story: Story;
     const cut = round(c.inPoint + (t - c.start) * (c.speed ?? 1));
     if (cut - c.inPoint < MIN_CLIP || c.outPoint - cut < MIN_CLIP) return null;
     const id = freeId(s, c.id);
-    const clips = s.clips!.flatMap(x => x.id === c.id ? [{ ...x, outPoint: cut }, { ...x, id, inPoint: cut, start: t }] : [x]);
+    const clips = s.clips!.flatMap(x => x.id === c.id ? [{ ...x, outPoint: cut, ...(x.kind==="audio"&&x.fadeOut!==undefined?{fadeOut:0}:{}) }, { ...x, id, inPoint: cut, start: t, ...(x.kind==="audio"&&x.fadeIn!==undefined?{fadeIn:0}:{}) }] : [x]);
     return { story: { ...s, clips }, selection: { kind: "clip", id } };
   }
   if (sel.kind === "caption") {

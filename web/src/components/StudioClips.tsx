@@ -60,14 +60,15 @@ export function StudioClips({ bot, story, time, editable, busy, onSeek, onChange
     if (!current) return;
     const cut = rounded(current.inPoint + (time - current.start) * (current.speed ?? 1));
     const second = { ...current, id: crypto.randomUUID(), inPoint: cut, start: rounded(time) };
-    if (apply(clips.flatMap(c => c.id === selected ? [{ ...c, outPoint: cut }, second] : [c]))) select(second.id);
+    if(current.kind==="audio") delete second.fadeIn;
+    if (apply(clips.flatMap(c => c.id === selected ? [{ ...c, outPoint: cut, ...(c.kind==="audio"&&c.fadeOut!==undefined?{fadeOut:0}:{}) }, second] : [c]))) select(second.id);
   };
   const reorder = (delta: number) => {
     const next = [...clips], i = next.findIndex(c => c.id === selected), j = i + delta;
     if (i < 0 || j < 0 || j >= clips.length) return;
     [next[i], next[j]] = [next[j], next[i]]; apply(next);
   };
-  const number = (key: "start" | "inPoint" | "outPoint" | "volume" | "opacity" | "scale" | "x" | "y",
+  const number = (key: "start" | "inPoint" | "outPoint" | "fadeIn" | "fadeOut" | "volume" | "opacity" | "scale" | "x" | "y",
     label: string, fallback: number, max: number, min = 0) => {
     if (!current) return null;
     const value = current[key] ?? fallback;
@@ -113,7 +114,7 @@ export function StudioClips({ bot, story, time, editable, busy, onSeek, onChange
           {number("start", tr("studio.timelineStartS"), 0, MAX_PROJECT_SECONDS)}
           {number("inPoint", tr("studio.sourceS"), 0, 86400)}
           {number("outPoint", tr("studio.sourceOutS"), 4, 86400)}
-          {current.kind === "audio" ? slider("volume", tr("studio.layer.volume"), 1) : current.keys?.length
+          {current.kind === "audio" ? <>{slider("volume", tr("studio.layer.volume"), 1)}{number("fadeIn", tr("studio.audioFadeIn")+" (s)",0,5)}{number("fadeOut", tr("studio.audioFadeOut")+" (s)",0,5)}</> : current.keys?.length
             ? <p className="studio-picker-hint">{tr("studio.keys.inSteps")}</p> : <>
             {slider("x", tr("studio.layer.horizontal"), .5)}
             {slider("y", tr("studio.layer.vertical"), .5)}

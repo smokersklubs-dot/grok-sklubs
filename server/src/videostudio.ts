@@ -185,7 +185,7 @@ export function storyFor(botId: string, input: any): StudioStory | null {
     ...(input.captions ? { captions: input.captions.map(({ start, end, text }: StudioCaption) => ({ start, end, text: text.trim() })) } : {}),
     ...(input.clips?.length ? { clips: input.clips.map((c: StudioClip) => ({
       id: c.id, kind: c.kind, name: c.name.trim(), path: c.path, start: c.start, inPoint: c.inPoint, outPoint: c.outPoint,
-      ...(c.kind === "audio" ? {volume: c.volume ?? 1} : {x: c.x ?? .5, y: c.y ?? .5, scale: c.scale ?? .5, opacity: c.opacity ?? 1, ...(c.fit ? { fit: c.fit } : {}), ...(c.shape ? { shape: c.shape } : {}),
+      ...(c.kind === "audio" ? {volume: c.volume ?? 1, ...(c.fadeIn !== undefined ? {fadeIn:c.fadeIn}:{}), ...(c.fadeOut !== undefined ? {fadeOut:c.fadeOut}:{})} : {x: c.x ?? .5, y: c.y ?? .5, scale: c.scale ?? .5, opacity: c.opacity ?? 1, ...(c.fit ? { fit: c.fit } : {}), ...(c.shape ? { shape: c.shape } : {}),
         ...(c.keys ? { keys: c.keys.map(({ t, x, y, scale, opacity }) => ({ t, ...(x !== undefined ? { x } : {}), ...(y !== undefined ? { y } : {}),
           ...(scale !== undefined ? { scale } : {}), ...(opacity !== undefined ? { opacity } : {}) })) } : {})}),
       ...(c.off ? { off: true as const } : {}),
@@ -408,7 +408,7 @@ export const videoStudioTool: BuiltinTool = {
         clips: {type:"array", maxItems: MAX_CLIPS, description:"Independent overlapping tracks in back-to-front order. Visual clips use images or silent video. Use audio clips for music or overlapping recorded voices.", items:{
           type:"object", properties:{id:{type:"string"},kind:{enum:["visual","audio"]},name:{type:"string"},path:{type:"string"},
           start:{type:"number",description:"Timeline placement in seconds."},inPoint:{type:"number",description:"Source trim start in seconds."},outPoint:{type:"number",description:"Source trim end in seconds."},
-          x:{type:"number"},y:{type:"number"},scale:{type:"number"},opacity:{type:"number"},volume:{type:"number"}},
+          x:{type:"number"},y:{type:"number"},scale:{type:"number"},opacity:{type:"number"},volume:{type:"number"},fadeIn:{type:"number",minimum:0,maximum:5,description:"Audio fade in, timeline seconds"},fadeOut:{type:"number",minimum:0,maximum:5,description:"Audio fade out, timeline seconds"}},
           required:["id","kind","name","path","start","inPoint","outPoint"]}},
         scenes: {
           type: "array",

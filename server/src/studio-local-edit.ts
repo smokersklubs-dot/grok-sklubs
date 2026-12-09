@@ -50,7 +50,7 @@ export const studioMediaInspectTool: BuiltinTool = {
 };
 export const studioAssembleRushTool: BuiltinTool = {
   spec:{name:"video_studio_assemble_rush",description:"Create a NEW private editable Studio montage from explicitly requested or reviewed passages of one uploaded video. Uses actual FFprobe duration, preserves the original and pairs audio/video clips at identical offsets. Pass source times in playback order (can reorder). Review suggested silence cuts first; this tool does not silently choose cuts. Use video_studio_render for the finished MP4. No automatic subtitles.",
-    inputSchema:{type:"object",properties:{file:fileSchema,title:{type:"string"},aspect:{type:"string",enum:["wide","vertical","square"]},volume:{type:"number",minimum:0,maximum:1},aiLabel:{type:"boolean",description:"Set true if the source contains AI-generated media."},ranges:{type:"array",minItems:1,maxItems:MAX_RANGES,items:{type:"object",properties:{start:{type:"number"},end:{type:"number"}},required:["start","end"]}}},required:["file","ranges"]}},
+    inputSchema:{type:"object",properties:{file:fileSchema,title:{type:"string"},aspect:{type:"string",enum:["wide","vertical","square"]},volume:{type:"number",minimum:0,maximum:1},cut_fade:{type:"number",minimum:0,maximum:.25,description:"Audio fade at each segment boundary, defaults to 0.03 s."},aiLabel:{type:"boolean",description:"Set true if the source contains AI-generated media."},ranges:{type:"array",minItems:1,maxItems:MAX_RANGES,items:{type:"object",properties:{start:{type:"number"},end:{type:"number"}},required:["start","end"]}}},required:["file","ranges"]}},
   group:"pages",activity:"filming",label:"Assembler les passages",
   run:async(a,c)=>{
     try{
@@ -61,7 +61,7 @@ export const studioAssembleRushTool: BuiltinTool = {
       if(!video||!finite(video.width,1,16384)||!finite(video.height,1,16384))throw Error("No usable video stream.");
       const volume=a.volume===undefined?1:a.volume;
       if(!finite(volume,0,1))throw Error("Invalid audio volume.");
-      const plan=buildRushPlan(a.file,{duration:report.duration,hasAudio:!!report.audio},a.ranges,volume);
+      const plan=buildRushPlan(a.file,{duration:report.duration,hasAudio:!!report.audio},a.ranges,volume,a.cut_fade??.03);
       const rotation=video.side_data_list?.find(x=>typeof x.rotation==="number")?.rotation??0;
       const swapped=Math.abs(rotation)%180===90;
       const w=swapped?video.height:video.width,h=swapped?video.width:video.height;
@@ -99,7 +99,7 @@ export const studioReviewSilencesTool: BuiltinTool = {
 };
 export const studioAssembleSourcesTool: BuiltinTool = {
   spec:{name:"video_studio_assemble_sources",description:"Create a NEW private editable montage from owner-requested or reviewed source intervals of up to 8 uploaded videos. Reuse actual inspected source duration, preserve original files and pair audio/video. Order is the array order. Up to 24 passages, 5 minutes total. Does not automatically choose cuts or generate subtitles.",
-    inputSchema:{type:"object",properties:{title:{type:"string"},aspect:{type:"string",enum:["wide","vertical","square"]},aiLabel:{type:"boolean"},ranges:{type:"array",minItems:1,maxItems:MAX_RANGES,items:{type:"object",properties:{file:fileSchema,start:{type:"number"},end:{type:"number"},volume:{type:"number",minimum:0,maximum:1}},required:["file","start","end"]}}},required:["ranges"]}},
+    inputSchema:{type:"object",properties:{title:{type:"string"},aspect:{type:"string",enum:["wide","vertical","square"]},cut_fade:{type:"number",minimum:0,maximum:.25,description:"Audio fade at each segment boundary, defaults to 0.03 s."},aiLabel:{type:"boolean"},ranges:{type:"array",minItems:1,maxItems:MAX_RANGES,items:{type:"object",properties:{file:fileSchema,start:{type:"number"},end:{type:"number"},volume:{type:"number",minimum:0,maximum:1}},required:["file","start","end"]}}},required:["ranges"]}},
   group:"pages",activity:"filming",label:"Assembler plusieurs vidéos",
   run:async(a,c)=>{
     try{
@@ -119,7 +119,7 @@ export const studioAssembleSourcesTool: BuiltinTool = {
         if(!sources.size){const rotation=v.side_data_list?.find(x=>typeof x.rotation==="number")?.rotation??0;const swap=Math.abs(rotation)%180===90;const w=swap?v.height:v.width,h=swap?v.width:v.height;defaultAspect=w===h?"square":w>h?"wide":"vertical";}
         sources.set(file,{duration:report.duration,hasAudio:!!report.audio});
       }
-      const plan=buildMultiRushPlan(sources,a.ranges);
+      const plan=buildMultiRushPlan(sources,a.ranges,a.cut_fade??.03);
       const title=typeof a.title==="string"&&a.title.trim()?a.title.trim().slice(0,110):"Montage multi-rush";
       const story=storyFor(c.bot.id,{title,aspect:a.aspect??defaultAspect,scenes:plan.scenes,clips:plan.clips,audio:"",offset:0,muted:false,captionStyle:"editorial",...(a.aiLabel===true?{aiLabel:c.user.locale==="en"?"en":"fr"}:{})});
       if(!story)throw Error("The existing Studio rejected the montage.");
