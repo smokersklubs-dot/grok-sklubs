@@ -176,6 +176,9 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   ids.pub = (await A("POST", "/templates/published", { text: "---\ntitle: Alpha publié\n---\n\n## Bot: Alpha\n", scope: "public" })).json.item.id;
   // WF01 / SM01 (workflow-draft-routes.ts, social-draft-routes.ts): A's workflow draft and A's social post draft.
   ids.workflow = (await A("POST", "/workflow-drafts", { id: "wf_alpha", ownerId: userA, version: 1, status: "draft", nodes: [{ id: "start", kind: "trigger", label: "ALPHASECRET start" }], edges: [] })).json.item.draft.id;
+  // Social Studio (social-routes.ts): A's post and campaign.
+  ids.socialPost = (await A("POST", "/social/posts", { title: "ALPHASECRET post", text: "ALPHASECRET text" })).json.post.id;
+  ids.socialCampaign = (await A("POST", "/social/campaigns", { name: "ALPHASECRET campaign" })).json.id;
   ids.social = (await A("POST", "/social/drafts", { id: "social_alpha", ownerId: userA, status: "draft", title: "ALPHASECRET post", text: "ALPHASECRET text", platforms: ["linkedin"], scheduledAt: null, altText: "" })).json.item.draft.id;
   ids.planInvite = (await A("POST", "/admin/invites", { planId: "free", email: "later@example.com" })).json?.invite?.id ?? "pinv_none";
   if (HOSTED) assert.notEqual(ids.planInvite, "pinv_none", "the operator made a plan invitation");
@@ -296,6 +299,10 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "published:id": ids.pub,
     // WF01 / SM01: A's workflow and social drafts (each account has its own drafts: anyone else gets 404).
     "workflow-drafts:id": ids.workflow, "drafts:id": ids.social,
+    // Social Studio: A's post and campaign; an account id of A (none connected here: anyone gets 404); networks are names.
+    "posts:postId": ids.socialPost, "campaigns:campaignId": ids.socialCampaign, "accounts:accountId": "sa_alpha", ":postId:accountId": "sa_alpha",
+    "check:accountId": "sa_alpha", "remote:accountId": "sa_alpha", "apps:network": "bluesky", "connect:network": "bluesky",
+    "social-media:token": "not-a-real-media-token", ":token:name": "x.jpg",
   };
   if (param === "action" && prev2 === "reach") return "login";
   if (param === "rid" && prev2 === "resources") return "a_conn";
@@ -354,6 +361,10 @@ const NOT_REVEALING: Record<string, { status: number; body?: RegExp; why: string
   // The parameter is a name in the caller's own settings, not an id of someone else's thing.
   "PUT /native/clients/:vendor": { status: 400, body: /client ID/, why: "the caller's own OAuth client for that vendor (validated first)" },
   "DELETE /native/clients/:vendor": { status: 200, body: /^\{"ok":true\}$/, why: "removes the caller's own client for that vendor" },
+  // Social Studio (social-routes.ts): the parameter is a network name; the keys and connections are the caller's own.
+  "PUT /social/apps/:network": { status: 200, body: /^\{"ok":true,"appKeys":\{\}\}$/, why: "saves the caller's own app keys for that network (Bluesky has none)" },
+  "DELETE /social/apps/:network": { status: 200, body: /^\{"ok":true\}$/, why: "removes the caller's own app keys for that network" },
+  "POST /social/connect/:network": { status: 400, body: /is required/, why: "connects an account of the caller's own; fields checked first" },
   "DELETE /policies/:tool": { status: 200, body: /^\{"ok":true\}$/, why: "removes the caller's own policy for that tool" },
   // The parameter is the id of a skill bundled with Sklubot (the same for everyone): it is added to the caller's own bots.
   "POST /skills-library/:id/add": { status: 200, body: /^\{"report":\{"added":\[.*\],"already":\[.*\]\}\}$/, why: "addFromLibrary(user, id): only the caller's own bots" },

@@ -1,0 +1,146 @@
+/**
+ * Social Studio — the owner's REST API (mounted after the session check: every route acts for the signed-in owner and
+ * only on their own things; someone else's id is a 404) and the one public route networks fetch media from.
+ * Approving, rejecting and resolving a check exist only here, for a signed-in human: no agent tool, no workflow node,
+ * no Bot API key can reach them.
+ */
+import type { Context, Hono } from "hono";
+import { NETWORKS, available, describe } from "./social-registry.js";
+import { authorizeUrl, connectWithFields, finishOAuth, redirectUri } from "./social-oauth.js";
+import { socialHttp } from "./social-http.js";
+import { addLibraryMedia, addUrlMedia, importSm01Drafts, libraryMedia, mediaFile, publisher, social, telegramBots } from "./social-service.js";
+import { SocialError } from "./social-store.js";
+import { sandboxEnabled } from "./social-net-postiz.js";
+import { isNetworkId, NETWORK_IDS, ProviderError, type NetworkId } from "./social-types.js";
+import type { UserRecord } from "./store.js";
+
+type E = { Variables: { user: UserRecord } };
+const uid = (c: Context<E>) => c.get("user").id;
+
+function fail(c: Context<E>, e: unknown) {
+  if (e instanceof SocialError) return c.json({ error: e.message, code: e.code, ...(e.issues ? { issues: e.issues } : {}) }, e.status);
+  if (e instanceof ProviderError) return c.json({ error: e.message, code: e.code, providerStatus: e.status }, 502);
+  if (e instanceof SyntaxError) return c.json({ error: "Invalid JSON.", code: "json" }, 400);
+  throw e;
+}
+async function body(c: Context<E>): Promise<Record<string, any>> {
+  const size = Number(c.req.header("content-length") || 0);
+  if (!Number.isFinite(size) || size > 200_000) throw new SocialError(413, "Request too large.");
+  const v: unknown = await c.req.json().catch(() => { throw new SyntaxError("json"); });
+  if (!v || typeof v !== "object" || Array.isArray(v)) throw new SocialError(400, "JSON object required.");
+  return v as Record<string, any>;
+}
+const network = (c: Context<E>): NetworkId => {
+  const n = c.req.param("network");
+  if (!isNetworkId(n) || !available(n)) throw new SocialError(404, "Unknown network.");
+  return n;
+};
+const wrap = (fn: (c: Context<E>) => Promise<Response> | Response) => async (c: Context<E>) => { try { return await fn(c); } catch (e) { return fail(c, e); } };
+const weekStart = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
+
+export function registerSocialRoutes(api: Hono<E>) {
+  api.get("/social/overview", wrap((c) => {
+    const owner = uid(c);
+    const networks = NETWORK_IDS.filter(available).map((id) => ({ ...describe(id), appConfigured: social.apps.configured(owner, id), appKeys: social.apps.view(owner, id) }));
+    return c.json({ stats: social.stats(owner, weekStart()), networks, accounts: social.accounts.list(owner), telegramBots: telegramBots(owner), sandbox: sandboxEnabled(), redirectUri: redirectUri() });
+  }));
+
+  // Developer apps (keys of the owner's own app at each network).
+  api.put("/social/apps/:network", wrap(async (c) => { social.apps.save(uid(c), network(c), await body(c)); return c.json({ ok: true, appKeys: social.apps.view(uid(c), network(c)) }); }));
+  api.delete("/social/apps/:network", wrap((c) => { social.apps.remove(uid(c), network(c)); return c.json({ ok: true }); }));
+
+  // Connecting: OAuth networks get the sign-in address; the others are checked with a real identity call.
+  api.post("/social/connect/:network", wrap(async (c) => {
+    const n = network(c);
+    if (NETWORKS[n].oauth) return c.json({ url: authorizeUrl(social, uid(c), n) });
+    return c.json({ accounts: await connectWithFields(social, socialHttp, uid(c), n, await body(c)) });
+  }));
+  api.get("/social/oauth/callback", async (c) => {
+    let added = 0, error = "";
+    try { added = (await finishOAuth(social, socialHttp, uid(c), c.req.query())).length; } catch (e) { error = e instanceof Error ? e.message : String(e); }
+    const to = `/?view=social&tab=accounts&${error ? `socialError=${encodeURIComponent(error.slice(0, 200))}` : `connected=${added}`}`;
+    return c.redirect(to, 302);
+  });
+  api.delete("/social/accounts/:accountId", wrap(async (c) => {
+    const owner = uid(c), id = c.req.param("accountId")!;
+    let revokedAtNetwork = false;
+    try { const acct = social.accounts.ctx(owner, id); const m = NETWORKS[acct.network]; if (m.revoke) { await m.revoke(socialHttp, acct); revokedAtNetwork = true; } } catch (e) { if (e instanceof SocialError && e.status === 404) throw e; }
+    return c.json({ ...social.accounts.revoke(owner, id), revokedAtNetwork });
+  }));
+
+  // Posts.
+  api.get("/social/posts", wrap((c) => {
+    const q = c.req.query();
+    const num = (v?: string) => (v && Number.isFinite(Number(v)) ? Number(v) : undefined);
+    return c.json({ posts: social.posts.list(uid(c), { from: num(q.from), to: num(q.to), campaignId: q.campaign || undefined }) });
+  }));
+  api.post("/social/posts", wrap(async (c) => c.json({ post: social.posts.create(uid(c), await body(c), "user") }, 201)));
+  api.get("/social/posts/:postId", wrap((c) => {
+    const owner = uid(c), p = social.posts.view(owner, c.req.param("postId")!);
+    if (!p) throw new SocialError(404, "Post not found.");
+    return c.json({ post: p, attempts: Object.fromEntries(p.deliveries.map((d) => [d.accountId, social.pub.attempts(owner, p.id, d.accountId)])) });
+  }));
+  api.put("/social/posts/:postId", wrap(async (c) => {
+    if (!social.posts.view(uid(c), c.req.param("postId")!)) throw new SocialError(404, "Post not found.");
+    const b = await body(c);
+    if (typeof b.expectedRevision !== "number") throw new SocialError(400, "Expected revision required.");
+    return c.json({ post: social.posts.update(uid(c), c.req.param("postId")!, b.expectedRevision, b, "user") });
+  }));
+  api.delete("/social/posts/:postId", wrap((c) => { social.posts.remove(uid(c), c.req.param("postId")!, "user"); return c.json({ ok: true }); }));
+  api.post("/social/posts/:postId/request-approval", wrap((c) => c.json({ post: social.posts.requestApproval(uid(c), c.req.param("postId")!, "user") })));
+  api.post("/social/posts/:postId/approve", wrap(async (c) => {
+    const b = await body(c);
+    return c.json({ post: social.posts.decide(uid(c), c.req.param("postId")!, "approved", `user:${uid(c)}`, { accountIds: Array.isArray(b.accountIds) ? b.accountIds.map(String) : undefined, expectHash: b.expectHash && typeof b.expectHash === "object" ? b.expectHash : undefined }) });
+  }));
+  api.post("/social/posts/:postId/reject", wrap(async (c) => {
+    const b = await body(c);
+    return c.json({ post: social.posts.decide(uid(c), c.req.param("postId")!, "rejected", `user:${uid(c)}`, { note: typeof b.note === "string" ? b.note : undefined }) });
+  }));
+  api.post("/social/posts/:postId/cancel", wrap((c) => c.json({ post: social.posts.cancel(uid(c), c.req.param("postId")!, "user") })));
+  api.post("/social/posts/:postId/reopen", wrap((c) => c.json({ post: social.posts.reopen(uid(c), c.req.param("postId")!, "user") })));
+  api.post("/social/posts/:postId/check/:accountId", wrap(async (c) => {
+    const b = await body(c);
+    return c.json({ post: social.posts.resolveCheck(uid(c), c.req.param("postId")!, c.req.param("accountId")!, b.found === true, `user:${uid(c)}`, typeof b.url === "string" ? b.url : undefined) });
+  }));
+  api.post("/social/posts/:postId/metrics", wrap(async (c) => {
+    const owner = uid(c), id = c.req.param("postId")!;
+    if (!social.posts.view(owner, id)) throw new SocialError(404, "Post not found.");
+    return c.json({ metrics: await publisher.refreshMetrics(owner, id) });
+  }));
+  api.delete("/social/posts/:postId/remote/:accountId", wrap(async (c) => {
+    const owner = uid(c), id = c.req.param("postId")!;
+    if (!social.posts.view(owner, id)) throw new SocialError(404, "Post not found.");
+    await publisher.removeRemote(owner, id, c.req.param("accountId")!);
+    return c.json({ post: social.posts.view(owner, id) });
+  }));
+
+  // Media: the owner's library (bots' files) and chosen media.
+  api.get("/social/library", wrap((c) => c.json({ files: libraryMedia(uid(c)) })));
+  api.get("/social/media", wrap((c) => c.json({ media: social.media.list(uid(c)).map((m) => ({ id: m.id, name: m.name, mime: m.mime, kind: m.kind, bytes: m.bytes, source: m.source })) })));
+  api.post("/social/media", wrap(async (c) => {
+    const b = await body(c), owner = uid(c);
+    const m = typeof b.url === "string" ? addUrlMedia(owner, b.url) : addLibraryMedia(owner, String(b.botId ?? ""), String(b.path ?? ""));
+    return c.json({ media: { id: m.id, name: m.name, mime: m.mime, kind: m.kind, bytes: m.bytes, source: m.source } }, 201);
+  }));
+
+  // Campaigns.
+  api.get("/social/campaigns", wrap((c) => c.json({ campaigns: social.campaigns.list(uid(c)) })));
+  api.post("/social/campaigns", wrap(async (c) => { const b = await body(c); return c.json({ id: social.campaigns.save(uid(c), { ...b, id: undefined }) }, 201); }));
+  api.put("/social/campaigns/:campaignId", wrap(async (c) => !social.campaigns.list(uid(c)).some((x) => x.id === c.req.param("campaignId")) ? c.json({ error: "Campaign not found." }, 404) : c.json({ id: social.campaigns.save(uid(c), { ...(await body(c)), id: c.req.param("campaignId") }) })));
+  api.delete("/social/campaigns/:campaignId", wrap((c) => { social.campaigns.remove(uid(c), c.req.param("campaignId")!); return c.json({ ok: true }); }));
+
+  api.get("/social/audit", wrap((c) => c.json({ audit: social.auditLog(uid(c)) })));
+  api.post("/social/import-sm01", wrap((c) => c.json({ imported: importSm01Drafts(uid(c)) })));
+}
+
+/**
+ * Public: the address networks fetch a library image or video from (Instagram, Threads, TikTok and Pinterest pull media
+ * by URL). The unguessable token IS the credential; only images and videos are served, never a page.
+ */
+export function registerSocialSiteRoutes(site: Hono) {
+  site.get("/social-media/:token/:name", (c) => {
+    const f = mediaFile(c.req.param("token"));
+    if (!f || !/^(image|video)\//.test(f.type)) return c.text("Not found", 404);
+    return c.body(new Uint8Array(f.bytes), 200, { "content-type": f.type, "content-length": String(f.bytes.length), "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'", "content-disposition": "inline" });
+  });
+}
