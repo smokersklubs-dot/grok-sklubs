@@ -93,12 +93,20 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - name: Set up Android SDK command-line tools
+        if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]')) }}
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        with:
+          packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
       - name: Configure Android SDK and disposable debug signing
         if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]')) }}
         shell: bash
         run: |
           set -euo pipefail
-          sdkmanager --install 'platforms;android-34' 'build-tools;34.0.0' 'platform-tools'
+          command -v sdkmanager
+          test -x "$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          test -x "$ANDROID_HOME/build-tools/34.0.0/aapt2"
+          test -f "$ANDROID_HOME/platforms/android-34/android.jar"
           mkdir -p "$HOME/.config/godot"
           printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > "$HOME/.config/godot/editor_settings-4.4.tres"
           keytool -genkeypair -keystore "$RUNNER_TEMP/cm064-debug.jks" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 365 -dname 'CN=CM064 test,O=SKLUBOT,C=FR'

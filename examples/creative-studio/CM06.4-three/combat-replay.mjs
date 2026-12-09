@@ -7,7 +7,7 @@ const validCommand=c=>c&&typeof c.attack==='boolean'&&typeof c.heal==='boolean'&
 const pose=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
 const ctrl=c=>c&&Number.isFinite(c.vy)&&c.vy>=-12&&c.vy<=4.2&&typeof c.grounded==='boolean'&&typeof c.jumpWas==='boolean';
 export function createCombatTrace(rows,start,controller,max=6000){
- const level=parseLevel(rows),initial=readStudioCheckpoint(start,rows,level);
+ const level=parseLevel(rows,start?.base?.game?.profile??'flat'),initial=readStudioCheckpoint(start,rows,level);
  if(!initial.encounter||initial.base.game.state.won||initial.encounter.hp===0||!ctrl(controller)||!Number.isInteger(max)||max<1||max>18000)throw Error('Invalid combat trace start');
  const frames=[];let truncated=false;
  return {record(input,command,position,events){
@@ -23,7 +23,7 @@ function sameState(a,b,tolerance){
 }
 export async function replayCombat(raw,tolerance=.001){
  if(!raw||raw.version!==1||raw.kind!=='combat-physics'||raw.hz!==60||raw.truncated!==false||!Array.isArray(raw.frames)||raw.frames.length<1||raw.frames.length>18000||!Number.isFinite(tolerance)||tolerance<0||tolerance>.01||!ctrl(raw.controller))throw Error('Invalid combat trace');
- const rows=raw.rows,level=parseLevel(rows),start=readStudioCheckpoint(raw.start,rows,level);
+ const rows=raw.rows,level=parseLevel(rows,raw.start?.base?.game?.profile??'flat'),start=readStudioCheckpoint(raw.start,rows,level);
  if(!start.encounter||start.encounter.hp===0||start.base.game.state.won)throw Error('Invalid combat start');
  let state=start.base.game.state,encounter=start.encounter,maxError=0;
  const sim=await makePhysics(level,start.base.game.position);

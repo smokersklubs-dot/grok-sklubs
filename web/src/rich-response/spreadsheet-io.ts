@@ -19,7 +19,7 @@ export function parseCsv(text:string,delimiter:","|";"=","):string[][]{
  if(!rows.length||rows.some(r=>r.length!==rows[0].length)||rows.length*rows[0].length>50030)throw new Error("Invalid rectangular CSV");
  return rows;
 }
-export function csvToGrid(text:string,delimiter:","|";"=",numericColumns:number[]=[]):DataGrid{
+export function csvToGrid(text:string,delimiter:","|";"=",",numericColumns:number[]=[]):DataGrid{
  const [header,...body]=parseCsv(text,delimiter);
  const numeric=new Set(numericColumns);
  if([...numeric].some(i=>!Number.isInteger(i)||i<0||i>=header.length))throw new Error("Invalid numeric column");
