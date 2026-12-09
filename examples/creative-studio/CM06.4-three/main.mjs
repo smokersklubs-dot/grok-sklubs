@@ -5,6 +5,7 @@ import {guideTarget,questState,makeSave,validateSave} from './world.mjs';
 import {createCharacter,loadLocalCharacter} from './character.mjs';
 import {createEnvironment,cameraShot,spatialTone} from './environment.mjs';
 import {newEconomy,action,createTrace} from './simulation.mjs';
+import {checkpoint,readCheckpoint,portableProject} from './project-bridge.mjs';
 const status=document.querySelector('#status'),view=document.querySelector('#view');
 async function boot(){
  await RAPIER.init();
@@ -43,11 +44,12 @@ async function boot(){
  
  const keys=new Set(),allowed=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','KeyZ','KeyQ','Space','KeyC']);
  let state=initialState(),vy=0,grounded=false,overview=false,jumpWas=false,clock=0,acc=0,last=performance.now(),audio=null;
- let economy=newEconomy(),trace=createTrace(36000);
+ let economy=newEconomy(),trace=createTrace(36000),traceStart=null;
  const hudWorld=document.querySelector('#world-stats'),shop=document.querySelector('#shop'),quality=document.querySelector('#quality');
  const updateEconomy=()=>{shop.textContent='Pièces : '+economy.coins+' · Potions : '+economy.potions+' · Santé : '+economy.health;};
  document.querySelector('#buy').onclick=()=>{try{economy=action(economy,{type:'buy'});updateEconomy();notice.textContent='Potion achetée.';}catch(e){notice.textContent=e.message;}};
- document.querySelector('#export-trace').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({rows,trace:trace.export()})],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='crystal-vault-trace.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+ document.querySelector('#export-trace').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({project:portableProject(rows),start:traceStart,trace:trace.export()})],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='crystal-vault-trace.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+ document.querySelector('#export-project').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(portableProject(rows),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='sklubot-world-3d.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
  quality.onchange=()=>{renderer.setPixelRatio(quality.value==='low'?1:Math.min(devicePixelRatio,1.75));renderer.shadowMap.enabled=quality.value!=='low';renderer.setSize(view.clientWidth,view.clientHeight,false);};
  updateEconomy();
  const unlock=()=>{try{if(!audio)audio=new AudioContext();if(audio.state==='suspended')audio.resume().catch(()=>{});}catch{}};
@@ -57,11 +59,11 @@ async function boot(){
  for(const b of document.querySelectorAll('[data-key]')){const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();unlock();b.setPointerCapture(e.pointerId);keys.add(k);});for(const type of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(type,()=>keys.delete(k));}
  document.querySelector('#camera').onclick=()=>overview=!overview;
  document.querySelector('#reset').onclick=()=>location.reload();
- document.querySelector('#save').onclick=()=>{try{const save=makeSave(rows,level,state,body.translation());localStorage.setItem('cm064-save',JSON.stringify(save));notice.textContent='Partie sauvegardée localement.';}catch(e){notice.textContent=e.message;}};
- document.querySelector('#load').onclick=()=>{try{const raw=localStorage.getItem('cm064-save');if(!raw||raw.length>20000)throw Error('Sauvegarde absente ou invalide');const save=validateSave(JSON.parse(raw),rows,level);body.setTranslation(save.position,true);body.setNextKinematicTranslation(save.position);state=save.state;economy=newEconomy();for(const id of state.inventory)economy=action(economy,{type:'reward',id});updateEconomy();trace=createTrace(36000);vy=0;grounded=false;jumpWas=false;keys.clear();for(const [id,g] of gems)g.visible=!state.inventory.includes(id);guide.position.set(level.spawn.x,.65,level.spawn.z);guidePath=[];pathTick=-60;world.step();notice.textContent='Partie restaurée.';}catch(e){notice.textContent=e.message;}};
+ document.querySelector('#save').onclick=()=>{try{const save=checkpoint(rows,level,state,body.translation(),economy);localStorage.setItem('cm064-save',JSON.stringify(save));notice.textContent='Partie sauvegardée localement.';}catch(e){notice.textContent=e.message;}};
+ document.querySelector('#load').onclick=()=>{try{const raw=localStorage.getItem('cm064-save');if(!raw||raw.length>20000)throw Error('Sauvegarde absente ou invalide');const saved=readCheckpoint(JSON.parse(raw),rows,level),save=saved.game;body.setTranslation(save.position,true);body.setNextKinematicTranslation(save.position);state=save.state;economy=saved.economy;updateEconomy();trace=createTrace(36000);traceStart=saved;vy=0;grounded=false;jumpWas=false;keys.clear();for(const [id,g] of gems)g.visible=!state.inventory.includes(id);guide.position.set(level.spawn.x,.65,level.spawn.z);guidePath=[];pathTick=-60;world.step();notice.textContent='Partie restaurée.';}catch(e){notice.textContent=e.message;}};
  
  function resize(){const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}addEventListener('resize',resize);resize();
- world.step();
+ world.step();traceStart=checkpoint(rows,level,state,body.translation(),economy);
  const on=(...k)=>k.some(x=>keys.has(x));
  function step(){clock+=1/60;if(state.won)return;const m=movement(Number(on('ArrowRight','KeyD'))-Number(on('ArrowLeft','KeyA','KeyQ')),Number(on('ArrowDown','KeyS'))-Number(on('ArrowUp','KeyW','KeyZ')));
  const jump=on('Space');if(jump&&!jumpWas&&grounded)vy=4.2;jumpWas=jump;vy=Math.max(-12,vy-9.81/60);
