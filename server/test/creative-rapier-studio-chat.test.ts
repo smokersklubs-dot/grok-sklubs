@@ -28,6 +28,9 @@ test("stored private Rapier studio moves and saves inside signed sandbox",{timeo
  const record=pages.forPath(bot.id,target,process.env.PUBLIC_URL!)!;assert.equal(record.visibility,"private");
  const version=pageVersions.list(bot.id,target)[0].id;let preview="/p/"+record.token+"/v/"+version+"/"+signPage("version:"+record.token+":"+version)+"/";
  const policy=(await site.request(preview)).headers.get("content-security-policy")??"";assert.match(policy,/script-src[^;]*\x27wasm-unsafe-eval\x27/);assert.doesNotMatch(policy,/\x27unsafe-eval\x27/);assert.match(policy,/sandbox allow-scripts allow-forms/);assert.doesNotMatch(policy,/allow-same-origin/);
+ const tamperedName="artifact-game-3d-tampered-test",tamperedPath=pathOf(bot.id,tamperedName,true),tamperedSave=publishPage({name:tamperedName,title:game.title,html:generated.html.replace("SKLUBOT / 3D STUDIO","Tampered"),visibility:"private",files:[]},{user,bot},true);assert.equal(!!tamperedSave.isError,false);
+ const tampered=pages.forPath(bot.id,tamperedPath,process.env.PUBLIC_URL!)!,tamperedVersion=pageVersions.list(bot.id,tamperedPath)[0].id,tamperedPreview="/p/"+tampered.token+"/v/"+tamperedVersion+"/"+signPage("version:"+tampered.token+":"+tamperedVersion)+"/";
+ const tamperedPolicy=(await site.request(tamperedPreview)).headers.get("content-security-policy")??"";assert.doesNotMatch(tamperedPolicy,/wasm-unsafe-eval/);
  const {chromium}=createRequire(import.meta.url)("playwright");const browser=await chromium.launch({headless:true,args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
  const errors:string[]=[],consoleErrors:string[]=[];let outside=0;
  try{const context=await browser.newContext({viewport:{width:1000,height:800}});
