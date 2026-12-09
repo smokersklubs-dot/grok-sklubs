@@ -10,7 +10,9 @@ export const nativeTerminalEnabled = (bot: BotRecord) => process.env.SKLUBOT_NAT
   !hostedMode() && config.shellEnabled && computerKind() === "linux" && bot.kind === "agent" && machineOf(bot.id) === bot.id;
 import { terminalDisplay } from "./competitor/terminal-display.js";
 import { sshProfiles } from "./competitor/ssh-profile.js";
-const busy = new Set<string>();
+import { db } from "./db.js";
+import { terminalRegistry } from "./competitor/terminal-registry.js";
+const registry = terminalRegistry(db);
 export const terminalSshProfiles = (bot:BotRecord) => nativeTerminalEnabled(bot) ? sshProfiles(process.env.SKLUBOT_SSH_PROFILES,bot.userId,bot.id).map(p=>({id:p.id,host:p.host,port:p.port,username:p.username})) : [];
 type Command = (args: string[], input?: string) => ReturnType<typeof docker>;
 const checked = async (run: Command, args: string[], input?: string) => {
@@ -34,19 +36,31 @@ export async function nativeTerminal(bot: BotRecord, action: "list" | "create" |
   if(action==="create" && value!==undefined && !profile) return fail(404,"SSH profile does not exist.");
   const input = action === "input" ? terminalInput(value) : null;
   if (action === "input" && !input) return fail(400, "Send one supported key or up to 4096 bytes of plain text.");
-  if (busy.has(bot.id)) return fail(409, "A terminal operation is already in progress.");
-  busy.add(bot.id);
+  const token = registry.acquire(bot, action);
+  if (!token) return fail(409, "A terminal operation is active or awaiting operator recovery.");
+  let uncertain = false;
   try {
     const result = await withPersonalTerminalComputer(bot.id, bot.userId, workspaceOf(bot.id), action === "create", async name => {
       const run: Command = (argv, stdin) => docker(["exec", ...(stdin === undefined ? [] : ["-i"]), name, ...argv], { timeoutMs: 12_000, maxBytes: 96_000, input: stdin });
+      const mutate = async (args: string[], stdin?: string) => {
+        registry.assertHeld(bot, token);
+        uncertain = true;
+        const output = await checked(run, args, stdin);
+        uncertain = false;
+        return output;
+      };
       const sessions = await list(run).catch(err => { if (action === "list") return null; throw err; });
       if (!sessions) return { enabled: true, online: true, sessions: [] as string[], unavailable: true };
-      if (action === "list") return { enabled: true, online: true, sessions };
+      const sessionMetadata = registry.observe(bot, token, sessions);
+      if (action === "list") return { enabled: true, online: true, sessions, sessionMetadata };
       if (action === "create") {
         const policy = terminalPolicy();
         if (sessions.length >= policy.limit) return fail(409, `At most ${policy.limit} terminals per computer.`);
         const created = terminalId();
-        await checked(run, terminalArgs("create", created, "", profile, policy.lifetimeSeconds));
+        await mutate(terminalArgs("create", created, "", profile, policy.lifetimeSeconds));
+        uncertain = true;
+        registry.observe(bot, token, [...sessions, created], {id:created,profileId:profile?.id ?? null});
+        uncertain = false;
         audit(bot.userId, "computer", profile ? "Owner opened authorized SSH terminal: "+profile.id : "Owner opened a native terminal", bot.id);
         return { enabled: true, online: true, sessions: [...sessions, created], id: created };
       }
@@ -56,16 +70,19 @@ export async function nativeTerminal(bot: BotRecord, action: "list" | "create" |
         return { enabled: true, online: true, sessions, output: display.plain, styledOutput: display.styled };
       }
       if (action === "close") {
-        await checked(run, terminalArgs("close", id));
+        await mutate(terminalArgs("close", id));
+        uncertain = true;
+        registry.observe(bot, token, sessions.filter(s=>s!==id), undefined, id);
+        uncertain = false;
         audit(bot.userId, "computer", "Owner closed a native terminal", bot.id);
         return { enabled: true, online: true, sessions: sessions.filter(s => s !== id) };
       }
-      if (input && "key" in input) await checked(run, terminalArgs("key", id, input.key));
+      if (input && "key" in input) await mutate(terminalArgs("key", id, input.key));
       else if (input && "text" in input) {
         const buffer = "buf-" + terminalId().slice(4);
         try {
-          await checked(run, bufferArgs("load", id, buffer), input.text);
-          await checked(run, bufferArgs("paste", id, buffer));
+          await mutate(bufferArgs("load", id, buffer), input.text);
+          await mutate(bufferArgs("paste", id, buffer));
         } finally { await run(bufferArgs("delete", id, buffer)).catch(() => {}); }
       }
       return { enabled: true, online: true, sessions };
@@ -73,5 +90,5 @@ export async function nativeTerminal(bot: BotRecord, action: "list" | "create" |
     if (result) return result;
     if (action === "list") return { enabled: true, online: false, sessions: [] as string[] };
     return fail(409, "Computer is asleep or unavailable; terminal state was not replayed.");
-  } finally { busy.delete(bot.id); }
+  } finally { if (!uncertain) registry.release(bot, token); }
 }
