@@ -1,3 +1,4 @@
+import {parseCreativeJob,workflowHash,type CreativeJob} from "./creative-job-state.js";
 import {randomBytes} from "node:crypto";
 import {buildComfyTextWorkflow,type ApprovedCheckpoint} from "./creative-image-workflow.js";
 import {inspectCreativeImage,IMAGE_INSPECTION_LIMITS} from "./creative-image-inspection.js";
@@ -35,6 +36,36 @@ export function createComfyImageClient(transport:ComfyTransport,approved:Approve
     }
    }
    return {nodesPresent:missing.length===0,missing,checkpointListed,compatibleCandidate:missing.length===0&&checkpointListed,checkpointDigestVerified:false,executionAuthorized:false};
+  },
+  // Trusted host only. Restore persisted identity; this does not contact or submit to the worker.
+  restoreTrackedJob(raw:CreativeJob){
+   const s=parseCreativeJob(raw);
+   if(s.checkpointDigest!==approved.sha256||s.phase==="prepared"||s.phase==="failed"||jobs.size>=10||jobs.has(s.id))throw Error("Job restoration refused");
+   jobs.set(s.id,{promptId:s.id,prefix:s.prefix,width:s.width,height:s.height,sceneDigest:s.sceneDigest,checkpointDigest:s.checkpointDigest});
+  },
+  // Requires a pinned worker revision that accepts caller-provided prompt_id. Persist 'submitting' BEFORE this call.
+  async submitTracked(input:unknown,raw:CreativeJob,signal:AbortSignal){
+   signal.throwIfAborted();const s=parseCreativeJob(raw);
+   if(s.phase!=="submitting"||submitting||jobs.has(s.id)||jobs.size>=10)throw Error("Tracked submission refused");
+   const workflow=buildComfyTextWorkflow(input,approved,s.id.replace(/-/g,""));
+   if(workflowHash(workflow.prompt)!==s.workflowDigest||workflow.checkpointDigest!==s.checkpointDigest||workflow.sceneDigest!==s.sceneDigest||workflow.width!==s.width||workflow.height!==s.height)throw Error("Workflow does not match persisted identity");
+   submitting=true;
+   try{
+    const r=await json(await request("/prompt","POST",signal,JSON.stringify({prompt:workflow.prompt,prompt_id:s.id})));
+    if(!isRecord(r)||promptId(r.prompt_id)!==s.id)throw Error("Worker did not confirm requested job identity; reconcile manually");
+    jobs.set(s.id,{promptId:s.id,prefix:s.prefix,width:s.width,height:s.height,sceneDigest:s.sceneDigest,checkpointDigest:s.checkpointDigest});
+    return {promptId:s.id,state:"submitted" as const};
+   }finally{submitting=false;}
+  },
+  // Targeted endpoint only. 'cancelled:true' is dispatch acknowledgement, not terminal confirmation.
+  async requestTrackedCancel(id:string,signal:AbortSignal){
+   if(!jobs.has(promptId(id))||active.has(id))throw Error("Unknown or busy session job");
+   active.add(id);
+   try{
+    const r=await json(await request("/api/jobs/"+id+"/cancel","POST",signal));
+    if(!isRecord(r)||typeof r.cancelled!=="boolean")return fail();
+    return {dispatched:r.cancelled,terminal:false as const};
+   }finally{active.delete(id);}
   },
   async submit(input:unknown,signal:AbortSignal){
    signal.throwIfAborted();if(submitting||jobs.size>=10)throw new Error("Worker session limit");
