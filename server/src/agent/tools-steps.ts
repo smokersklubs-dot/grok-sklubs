@@ -78,10 +78,11 @@ export const stepTools: BuiltinTool[] = [
         if(s.capability_id!==undefined||s.schema_hash!==undefined){
           if(typeof s.capability_id!=="string"||typeof s.schema_hash!=="string"||s.tool!==undefined){stopped="Invalid pinned read.";break;}
           const {dispatchUniversalRead}=await import("./universal-read-dispatch.js");
-          const out=await dispatchUniversalRead(turn,s.capability_id,s.schema_hash,s.input??{});
-          outside=true;ran++;
-          parts.push("### Step "+(i+1)+": pinned read\n"+clip(textOf(out),STEP_CHARS));
+          const {attempted,output:out}=await dispatchUniversalRead(turn,s.capability_id,s.schema_hash,s.input??{});
+          outside ||= attempted;
+          parts.push("### Step "+(i+1)+": pinned read"+(out.isError?" (failed or refused)":"")+"\n"+clip(textOf(out),STEP_CHARS));
           if(out.isError){stopped="Pinned read failed or was refused; remaining steps not run.";break;}
+          ran++;
           continue;
         }
         const name = String(s.tool ?? "");
