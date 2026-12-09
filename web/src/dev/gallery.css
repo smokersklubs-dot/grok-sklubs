@@ -56,3 +56,7 @@ html:has(.gallery-app), html:has(.gallery-app) body, html:has(.gallery-app) #roo
 /* L149: a fake desktop under the click marks. */
 .gallery-fake-desktop { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-start; padding-inline-start: 30%; color: #e8ecf4; font-weight: 650; }
 .gallery-fake-desktop span { padding: 8px 14px; border-radius: 8px; background: #34569f; }
+/* section=app (GalleryApp.tsx): the whole signed-in shell at the page's real size. */
+html:has(.gallery > .shell), html:has(.gallery > .shell) body, html:has(.gallery > .shell) #root { height: 100%; }
+.gallery:has(> .shell) { min-height: 0; height: 100%; display: flex; flex-direction: column; }
+.gallery > .shell { flex: 1; min-height: 0; height: auto; }

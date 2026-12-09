@@ -27,6 +27,7 @@ L’interface donne davantage de place au travail et à ses résultats, organise
 | [Inventaire des assets historiques](ASSETS-PERSONNAGES.csv) | 32 fichiers existants vérifiés : références, GIF et affiches, avec dimensions et provenance connue. |
 | [Brief de réalisation](BRIEF-REALISATION.md) | Instructions utilisables par un outil de développement pour réaliser les lots. |
 | [Vérification](VERIFICATION.md) | Contrôles effectivement exécutés et limites de vérification. |
+| [Mise en œuvre](MISE-EN-OEUVRE.md) | Lot A réalisé dans l’application : correspondance des écrans et des destinations, adresses, contrat des capacités, écarts et lots suivants. |
 
 Le [prototype interactif](../../design/experience/index.html) et ses sources se trouvent dans `design/experience`. Le script `package.mjs` produit une version HTML autonome ; `build_dossier.py` compose le PDF à partir des images et des captures documentées. Le prototype utilise des données locales d’exemple ; il n’exécute aucune requête à un fournisseur IA. La nouvelle identité n’est pas appliquée à l’application de production.
 
