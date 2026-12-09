@@ -9,3 +9,4 @@ test('history snapshots are isolated',()=>{const h=history(initialScene());const
 test('history capped at fifty',()=>{const h=history(initialScene());for(let i=1;i<=60;i++)h.commit(editLayer(h.scene,'near',{opacity:i/100}));let n=0;while(h.canUndo){h.undo();n++;}assert.equal(n,50);});
 test('import denies unknown assets and malformed text',()=>{const s=initialScene();s.layers[0].asset='assets/unknown.svg';assert.throws(()=>parseScene(JSON.stringify(s)));assert.throws(()=>parseScene('{'));assert.throws(()=>parseScene(' '.repeat(100001)));});
 test('drag translates endpoint and clamps',()=>{assert.deepEqual(endpoint(50,-25,100,100),{x:.5,y:-.25});assert.deepEqual(endpoint(200,-200,100,100),{x:1,y:-1});assert.throws(()=>endpoint(0,0,0,100));});
+test('import rejects extreme preview aspect ratio',()=>{const s=initialScene();s.canvas.width=1;assert.throws(()=>parseScene(JSON.stringify(s)),/aspect ratio/);});
