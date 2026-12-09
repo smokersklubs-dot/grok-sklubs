@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   ALIASES, DEFAULT_VIEW, DESTINATION_KEYWORDS, DESTINATION_OF, DESTINATION_TABS, DESTINATIONS, PHONE_BAR, PHONE_MORE, SLUG, VIEWS,
-  isLegacyAddress, searchFor, tabsFor, viewFromSearch,
+  NOTHING_OPEN, isLegacyAddress, searchFor, tabsFor, viewFromSearch, workFromSearch,
 } from "../src/lib/destinations.ts";
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
@@ -48,7 +48,8 @@ test("older addresses keep working and are redirected to the current names", () 
   assert.equal(viewFromSearch("?view=inbox"), "inbox");
   assert.equal(viewFromSearch("?view=Accueil"), "home", "case and French names");
   assert.equal(viewFromSearch("?view=connaissances"), "knowledge");
-  assert.ok(isLegacyAddress("?view=chat") && isLegacyAddress("?view=tasks") && isLegacyAddress("?view=docs") && isLegacyAddress("?view=inbox"));
+  assert.ok(isLegacyAddress("?view=chat") && isLegacyAddress("?view=docs") && isLegacyAddress("?view=inbox"));
+  assert.ok(!isLegacyAddress("?view=tasks"), "lot B: the tasks keep their own address, a tab of Missions");
   assert.ok(!isLegacyAddress("?view=today"), "today is still its own name");
   assert.ok(!isLegacyAddress("?view=missions"));
   for (const [alias, view] of Object.entries(ALIASES)) assert.ok(VIEWS.includes(view), alias);
@@ -58,7 +59,7 @@ test("the address of a screen keeps the other parameters; a conversation keeps i
   assert.equal(searchFor("home", "", null), "?view=home");
   assert.equal(searchFor("chat", "?view=home", "b1"), "?view=conversations&bot=b1");
   assert.equal(searchFor("agents", "?view=conversations&bot=b1", "b1"), "?view=agents", "the bot is the conversation's only");
-  assert.equal(searchFor("tasks", "?artifact=abc&view=chat", null), "?artifact=abc&view=missions", "other parameters are kept");
+  assert.equal(searchFor("tasks", "?artifact=abc&view=chat", null), "?artifact=abc&view=tasks", "other parameters are kept");
   assert.equal(searchFor("today", "?dev=gallery&section=app", null), "?dev=gallery&section=app&view=today");
 });
 

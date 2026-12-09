@@ -8,7 +8,8 @@
  *
  * Pure (types only): tested by web/scripts/home.test.mjs.
  */
-import type { CommandCard, Engine, TodayLink, TodayNeed, TodayNeedKind, TodayReport } from "../types";
+import type { CommandCard, CreationSummary, Engine, MissionSummary, TodayLink, TodayNeed, TodayNeedKind, TodayReport } from "../types";
+import { inGroup, sortMissions } from "./missionView.ts";
 
 /** The order of the page. Decisions always come first. */
 export const HOME_SECTIONS = ["decisions", "incidents", "missions", "results", "team"] as const;
@@ -85,4 +86,18 @@ export function buildHome(report: TodayReport | null, cards: CommandCard[] | nul
 /** Which sections have something to show, in the page's order (decisions first). */
 export function filledSections(m: HomeModel): HomeSection[] {
   return HOME_SECTIONS.filter((s) => m[s].length > 0);
+}
+
+/**
+ * Lot B: « Missions en cours » and « Résultats récents » from the real objects (GET /api/missions?open=1, GET
+ * /api/creations): the open missions in the list's order (a decision waiting first), the créations changed last. Null
+ * while a list is not read (the section then keeps lot A's lines from /api/command and /api/today).
+ */
+export interface HomeWork { missions: MissionSummary[] | null; results: CreationSummary[] | null }
+export const HOME_WORK_SHOWN = 6;
+export function homeWork(missions: MissionSummary[] | null, creations: CreationSummary[] | null): HomeWork {
+  return {
+    missions: missions ? sortMissions(missions.filter((m) => inGroup(m, "open"))).slice(0, HOME_WORK_SHOWN) : null,
+    results: creations ? [...creations].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, HOME_WORK_SHOWN) : null,
+  };
 }

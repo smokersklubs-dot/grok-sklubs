@@ -8,8 +8,12 @@
  * Pure (no React, no store): tested by web/scripts/destinations.test.mjs.
  */
 
-/** Every screen the main column can show. The first eight existed before the redesign; the last four are lot A's. */
-export const VIEWS = ["chat", "tasks", "today", "surveillance", "announcements", "command", "inbox", "docs", "home", "agents", "apps", "knowledge"] as const;
+/**
+ * Every screen the main column can show. The first eight existed before the redesign; then lot A's four; then lot B's
+ * Missions and Créations (docs/experience/MISSIONS-CREATIONS.md), whose destinations keep the older screens as tabs
+ * (Tâches, Documents partagés).
+ */
+export const VIEWS = ["chat", "tasks", "today", "surveillance", "announcements", "command", "inbox", "docs", "home", "agents", "apps", "knowledge", "missions", "creations"] as const;
 export type View = (typeof VIEWS)[number];
 
 export const DESTINATIONS = ["home", "conversations", "missions", "creations", "knowledge", "agents", "apps"] as const;
@@ -19,8 +23,8 @@ export type Destination = (typeof DESTINATIONS)[number];
 export const DESTINATION_OF: Record<View, Destination> = {
   home: "home", inbox: "home", command: "home", today: "home", surveillance: "home", announcements: "home",
   chat: "conversations",
-  tasks: "missions",
-  docs: "creations",
+  missions: "missions", tasks: "missions",
+  creations: "creations", docs: "creations",
   knowledge: "knowledge",
   agents: "agents",
   apps: "apps",
@@ -28,7 +32,7 @@ export const DESTINATION_OF: Record<View, Destination> = {
 
 /** The screen a destination opens on. */
 export const DEFAULT_VIEW: Record<Destination, View> = {
-  home: "home", conversations: "chat", missions: "tasks", creations: "docs", knowledge: "knowledge", agents: "agents", apps: "apps",
+  home: "home", conversations: "chat", missions: "missions", creations: "creations", knowledge: "knowledge", agents: "agents", apps: "apps",
 };
 
 /** The icon of each destination (components/Icon.tsx). */
@@ -43,17 +47,20 @@ export const DESTINATION_ICON: Record<Destination, "home" | "chat" | "target" | 
  */
 export const DESTINATION_TABS: Record<Destination, readonly View[]> = {
   home: ["home", "inbox", "command", "today", "surveillance", "announcements"],
-  conversations: ["chat"], missions: ["tasks"], creations: ["docs"], knowledge: ["knowledge"], agents: ["agents"], apps: ["apps"],
+  conversations: ["chat"], missions: ["missions", "tasks"], creations: ["creations", "docs"], knowledge: ["knowledge"], agents: ["agents"], apps: ["apps"],
 };
 
 /** On a phone, the bottom bar holds these; the others are in the « Plus » sheet. */
 export const PHONE_BAR: readonly Destination[] = ["home", "conversations", "missions", "agents"];
 export const PHONE_MORE: readonly Destination[] = DESTINATIONS.filter((d) => !PHONE_BAR.includes(d));
 
-/** The address of each screen: `?view=<slug>`. Readable French-free slugs, stable once published. */
+/**
+ * The address of each screen: `?view=<slug>`. Readable French-free slugs, stable once published. A mission or a création
+ * open adds its id (`&mission=`, `&creation=`, `&version=`): see `searchFor`.
+ */
 export const SLUG: Record<View, string> = {
   home: "home", inbox: "decisions", command: "command", today: "today", surveillance: "surveillance", announcements: "announcements",
-  chat: "conversations", tasks: "missions", docs: "creations", knowledge: "knowledge", agents: "agents", apps: "apps",
+  chat: "conversations", missions: "missions", tasks: "tasks", creations: "creations", docs: "documents", knowledge: "knowledge", agents: "agents", apps: "apps",
 };
 
 /**
@@ -62,8 +69,9 @@ export const SLUG: Record<View, string> = {
  * working forever. The French names are accepted too, so a typed address works.
  */
 export const ALIASES: Record<string, View> = {
-  chat: "chat", tasks: "tasks", inbox: "inbox", docs: "docs",
-  accueil: "home", conversation: "chat", discussions: "chat", taches: "tasks", "tâches": "tasks", creation: "docs", "créations": "docs",
+  chat: "chat", inbox: "inbox", docs: "docs",
+  accueil: "home", conversation: "chat", discussions: "chat", taches: "tasks", "tâches": "tasks", board: "tasks", tableau: "tasks", mission: "missions",
+  creation: "creations", "création": "creations", "créations": "creations",
   connaissances: "knowledge", applications: "apps", agent: "agents", equipe: "agents", "équipe": "agents",
   aujourdhui: "today", journee: "today", commandement: "command", pilotage: "command", "a-valider": "inbox", valider: "inbox",
 };
@@ -87,16 +95,32 @@ export function isLegacyAddress(search: string): boolean {
   return !!raw && !!view && raw !== SLUG[view];
 }
 
+/** What is open inside Missions or Créations (lib/workRoute.ts): a mission, a création and one of its versions. */
+export interface WorkOpen { mission: string | null; creation: string | null; version: string | null }
+export const NOTHING_OPEN: WorkOpen = { mission: null, creation: null, version: null };
+
 /**
  * The address of a screen, keeping the other parameters of `search` that are not routing ones. A conversation keeps its
- * bot (`&bot=<id>`) so a reload or a shared link opens the same one.
+ * bot (`&bot=<id>`) so a reload or a shared link opens the same one; Missions its mission (`&mission=<id>`), Créations its
+ * création and version (`&creation=<id>&version=<id>`).
  */
-export function searchFor(view: View, search: string, botId: string | null): string {
+export function searchFor(view: View, search: string, botId: string | null, open: WorkOpen = NOTHING_OPEN): string {
   const p = new URLSearchParams(search);
   p.set("view", SLUG[view]);
   if (view === "chat" && botId) p.set("bot", botId); else p.delete("bot");
+  if (view === "missions" && open.mission) p.set("mission", open.mission); else p.delete("mission");
+  if (view === "creations" && open.creation) p.set("creation", open.creation); else p.delete("creation");
+  if (view === "creations" && open.creation && open.version) p.set("version", open.version); else p.delete("version");
   const s = p.toString();
   return s ? `?${s}` : "";
+}
+
+/** The mission, création and version an address names (ids as the server makes them; anything else is ignored). */
+export function workFromSearch(search: string): WorkOpen {
+  const p = new URLSearchParams(search);
+  const id = (k: string) => { const v = p.get(k); return v && /^[A-Za-z0-9_-]{1,80}$/.test(v) ? v : null; };
+  const creation = id("creation");
+  return { mission: id("mission"), creation, version: creation ? id("version") : null };
 }
 
 /** Which screen a tab click shows: a tab not available to this person (Surveillance, Annonces) is left out by the caller. */
@@ -112,7 +136,7 @@ export function tabsFor(dest: Destination, allowed: (v: View) => boolean): View[
 export const DESTINATION_KEYWORDS: Record<Destination, string> = {
   home: "accueil home tableau de bord dashboard synthèse synthese aujourd'hui aujourdhui today journée journee commandement centre de commandement command pilotage décisions decisions à valider a valider inbox approbations approvals incidents surveillance annonces",
   conversations: "conversations discussions chat messages bots fils threads salons rooms groupe",
-  missions: "missions tâches taches tasks travail work objectifs goals routines chantiers suivi",
+  missions: "missions tâches taches tasks tableau board kanban travail work objectifs goals routines chantiers suivi",
   creations: "créations creations documents docs fichiers partagés résultats results livrables deliverables pages artifacts artefacts vidéos",
   knowledge: "connaissances knowledge mémoire memory sources fichiers files archives import base de connaissances",
   agents: "agents équipe equipe team bots personnages companions compagnons rôles roles modèles d'équipe templates catalogue",
