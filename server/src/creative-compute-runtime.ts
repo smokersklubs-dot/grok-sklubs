@@ -1,13 +1,14 @@
 import {createCreativeDispatcher,type DispatcherPorts} from "./creative-compute-dispatch.js";
 import {readDistributedResourceStatus,type IntegrationPorts} from "./creative-compute-integration.js";
-import {createCentralReservationPorts,createRemoteReservationPorts} from "./creative-compute-central-reservation.js";
+import {createCentralReservationPorts,createRemoteReservationPorts,createHeldVisionReservationPort} from "./creative-compute-central-reservation.js";
 import {createNativeBrokerPorts} from "./creative-compute-native-client.js";
 import {createConversationComputeService,type ConversationComputePorts} from "./creative-compute-live.js";
 import {computeConversationScope,type DeliveryScope} from "./creative-compute-scope.js";
 import {deliverComputeBundle,deliverComputeModel} from "./creative-compute-delivery.js";
-import type {createCreativeQueue,WorkerOffer} from "./creative-compute-queue.js";
+import type {createCreativeQueue,WorkerOffer,QueueScope} from "./creative-compute-queue.js";
 import type {CentralLeaseJournal} from "./creative-compute-lease-journal.js";
-import type {CreativeWorkerRegistry} from "./creative-compute-worker-registry.js";
+import type {CreativeWorkerRegistry,VisionCpuObservation} from "./creative-compute-worker-registry.js";
+import {selectCreativeCompute,type VisionRequest,type VisionFacts} from "./creative-compute-policy.js";
 type Queue=ReturnType<typeof createCreativeQueue>;
 type Job=ReturnType<Queue["read"]>;
 type Config={socketPath:string;token:string};
@@ -21,6 +22,8 @@ type Options={enabled?:boolean;central:Config;broker:Config;journal:CentralLease
  registry?:{store:CreativeWorkerRegistry;qualified:(id:string)=>boolean};
  // Operator-pinned route, never supplied by a conversation or heartbeat. No automatic enrollment.
  remote?:readonly {id:string;generation:string;broker:Config}[];
+ // Explicit trusted host providers; not model, browser or worker declarations.
+ visionAdmission?:{facts:(scope:QueueScope,jobId:string)=>Omit<VisionFacts,"workers">|null;measure:(worker:string,generation:string)=>VisionCpuObservation|null};
 };
 const worker:WorkerOffer={id:"contabo-linux",engines:["blender-cpu","godot-linux"],capacity:{cpu:1,ramMiB:2048,gpu:0,vramMiB:0},privateTenant:null,production:true,paid:false};
 /** Explicit host assembly. No scheduler, public route or production activation here. */
@@ -28,6 +31,7 @@ export function createCreativeRuntime(queue:Queue,o:Options){
  if(o.central.socketPath===o.broker.socketPath||o.central.token===o.broker.token)throw Error("separate service credentials required");
  const central=createCentralReservationPorts(o.central),broker=createNativeBrokerPorts(o.broker);
  const enabled=o.enabled===true;
+ const heldVisionPort=createHeldVisionReservationPort(o.central);
  const routes=new Map<string,{generation:string|null;broker:ReturnType<typeof createNativeBrokerPorts>;central:Pick<DispatcherPorts,"acquire"|"renew"|"release">}>();
  routes.set(worker.id,{generation:null,broker,central});
  if((o.remote?.length??0)>16)throw Error("too many remote routes");
@@ -96,6 +100,48 @@ export function createCreativeRuntime(queue:Queue,o:Options){
   return {state:"checked" as const,reconciled,unresolved};
  }
  return {conversation,deliver,recoverInterrupted,
+  /** Explicit host-only accounting reservation. Never a dispatch path or automatic retry.
+   * Same durable journal as normal work; an ambiguous request stays unresolved. */
+  async reserveHeldVision(scope:QueueScope,jobId:string,signal:AbortSignal){
+   const gate=o.registry,providers=o.visionAdmission;
+   if(!enabled||!gate||!providers||signal.aborted)return {state:"disabled" as const,executionAuthorized:false as const};
+   const job=queue.readVision(scope,jobId);
+   if(job.state!=="vision-held")return {state:"denied" as const,executionAuthorized:false as const};
+   queue.readHeldVisionInput(scope,jobId);
+   const request:VisionRequest={operation:"vision-video",tenantId:job.tenant,projectId:job.project,inputDigest:job.digest,grantId:job.idem,allowPrivateWorker:true,allowBrowser:false};
+   const generations=new Map<string,string>();
+   const workers=gate.store.visionCandidates(request,(id,generation)=>{
+    const route=routes.get(id);
+    if(!route||route.generation!==generation||gate.qualified(id)!==true)return null;
+    const measured=providers.measure(id,generation);
+    if(measured)generations.set(id,generation);
+    return measured;
+   });
+   const current=()=>{try{return queue.readVision(scope,jobId).state==="vision-held"&&!!queue.readHeldVisionInput(scope,jobId);}catch{return false;}};
+   const decision=()=>{
+    if(!current())return null;
+    const facts=providers.facts(scope,jobId);
+    if(!facts)return null;
+    return selectCreativeCompute(request,{...facts,workers:workers.filter(w=>generations.get(w.id)===gate.store.generation(w.id)&&gate.qualified(w.id)===true)});
+   };
+   const candidate=decision();
+   if(!candidate||candidate.status!=="candidate"||candidate.engine!=="vision-cpu"||!candidate.workerId)return {state:"denied" as const,executionAuthorized:false as const};
+   const workerId=candidate.workerId,generation=generations.get(workerId);
+   if(!generation||!current()||gate.store.generation(workerId)!==generation||signal.aborted)return {state:"denied" as const,executionAuthorized:false as const};
+   // Persist before touching the socket. Duplicate intent is a refusal, not replay.
+   o.journal.intent(jobId,workerId);
+   try{
+    const response=await heldVisionPort({version:1,engine:"vision-cpu",jobId,workerId,tenantId:job.tenant,projectId:job.project,grantId:job.idem,generation,inputDigest:job.digest},signal);
+    if(response.status==="denied"){
+     o.journal.denied(jobId,workerId);
+     return {state:"denied" as const,executionAuthorized:false as const};
+    }
+    o.journal.held(response.lease);
+    const after=decision();
+    if(signal.aborted||!after||after.status!=="candidate"||after.workerId!==workerId||gate.store.generation(workerId)!==generation)return {state:"reconciliation-required" as const,executionAuthorized:false as const};
+    return {state:"held" as const,executionAuthorized:false as const};
+   }catch{return {state:"reconciliation-required" as const,executionAuthorized:false as const};}
+  },
   // Host-only, read-only view over the exact queue and registry used by this runtime.
   // Central/Power observations still come from authenticated host ports; no public route.
   readSupervisorStatus(ports:Pick<IntegrationPorts,"central"|"power">,signal:AbortSignal){

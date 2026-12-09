@@ -1,7 +1,7 @@
 import {randomUUID,randomBytes,createHash} from "node:crypto";
 import type {DatabaseSync} from "node:sqlite";
 import type {CreativeOperation,CreativeEngine,VisionRequest,VisionFacts} from "./creative-compute-policy.js";
-import {authorizeVisionHold} from "./creative-compute-vision-hold.js";
+import {authorizeVisionHold,canonicalVisionInput} from "./creative-compute-vision-hold.js";
 
 // CM07.3: internal queue core, no public API or worker launch. One durable SQLite authority.
 // Callers must authenticate user/project and worker identities before invoking these methods.
@@ -97,6 +97,15 @@ export function createCreativeQueue(db:DatabaseSync,limits:QueueLimits,admit:Adm
    return scopedVision(s,jobId);
   });},
   readVision(s:QueueScope,jobId:string){return scopedVision(s,jobId);},
+  // Host-only: verify persisted canonical descriptor before reservation, even after restart.
+  readHeldVisionInput(s:QueueScope,jobId:string){
+   const j=scopedVision(s,jobId);if(j.state!=="vision-held")return err();
+   const row=db.prepare("SELECT bytes FROM cm07_inputs WHERE job_id=?").get(jobId);
+   if(!(row?.bytes instanceof Uint8Array))return err();
+   const bytes=Buffer.from(row.bytes);
+   if(bytes.length<1||bytes.length>8192||createHash("sha256").update(bytes).digest("hex")!==j.digest||!canonicalVisionInput(JSON.parse(bytes.toString("utf8"))).equals(bytes))return err();
+   return bytes;
+  },
   listVision(s:QueueScope){if(!id(s.tenantId)||!id(s.projectId))return err();return (db.prepare("SELECT "+visionColumns+" FROM cm07_jobs WHERE tenant=? AND project=? AND operation='vision-video' AND engine='vision-cpu' AND state IN ('vision-held','cancelled') ORDER BY created DESC,id LIMIT 100").all(s.tenantId,s.projectId) as VisionHeldJob[]).map(visionView);},
   cancelVision(s:QueueScope,jobId:string){return tx(()=>{
    const j=scopedVision(s,jobId);
