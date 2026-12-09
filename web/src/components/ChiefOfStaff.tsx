@@ -1,3 +1,4 @@
+import { ChiefStrategy } from "./ChiefStrategy";
 import { useEffect, useRef, useState } from "react";
 import { api, enc, errText } from "../api";
 import { useStore } from "../store";
@@ -55,6 +56,7 @@ function ChiefPanel({userId}:{userId:string}){
     </section>)}
     {view.members.some(m=>!m.departmentId)&&<section><h3>{t.outside}</h3><ul style={{listStyle:"none",padding:0,margin:0}}>{view.members.filter(m=>!m.departmentId).map(member)}</ul></section>}
     <p>{t.resource}</p>
+    <ChiefStrategy team={view} userId={userId} />
    </>}
   </div>}
  </section>;
