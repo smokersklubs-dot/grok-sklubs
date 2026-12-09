@@ -93,3 +93,28 @@ export async function planCreativeCompute(request:Request,host:HostFacts,ports:I
  // Never infer Guardian/Power authorization from central.queued or central.active.
  return selectCreativeCompute(request,{...host,guardian,power});
 }
+
+
+/** Read-only host/operator view for the central supervisor. Reuse the authenticated
+ * capability probe and the existing queue journal; never infer physical GPU capacity
+ * or lease permission from queue counts. Missing/old observations remain unknown. */
+export async function readDistributedResourceStatus(
+ queue:Pick<ReturnType<typeof import("./creative-compute-queue.js").createCreativeQueue>,"resourceSnapshot">,
+ ports:Pick<IntegrationPorts,"central"|"power">,
+ options:{signal?:AbortSignal;now?:()=>number}={}
+){
+ const signal=AbortSignal.any([options.signal??new AbortController().signal,AbortSignal.timeout(3000)]);
+ const [central,power]=await Promise.all([boundedRead(ports.central,signal),boundedRead(ports.power,signal)]);
+ const now=(options.now??Date.now)(),guard=central?.guard;
+ const freshGuard=!!guard&&guard.observedAt!==null&&guard.sampleIntervalMs!==null&&fresh(guard.observedAt,now,Math.min(30000,guard.sampleIntervalMs*2));
+ const freshPower=!!power&&fresh(power.observedAt,now);
+ return {
+  observedAt:now,
+  central:signal.aborted||!central?{status:"unknown" as const}:{status:"reachable" as const,version:central.version,queued:central.queued,active:central.active,concurrency:central.concurrency},
+  guardian:!signal.aborted&&freshGuard&&guard?{state:guard.state,enabled:guard.enabled,observedAt:guard.observedAt,idle:guard.idle,availableGiB:guard.availableGiB,cpuCandidate:d04AllowsCandidate(guard,now)}:{state:"unknown" as const,enabled:false,observedAt:null,idle:null,availableGiB:null,cpuCandidate:false},
+  power:!signal.aborted&&freshPower&&power?{state:power.healthy?"reachable" as const:"unhealthy" as const,observedAt:power.observedAt,gpuCandidate:power.healthy===true&&power.gpuAllowed===true}:{state:"unknown" as const,observedAt:null,gpuCandidate:false},
+  queue:queue.resourceSnapshot(),
+  physicalInventoryVerified:false as const,
+  executionAuthorized:false as const
+ };
+}
