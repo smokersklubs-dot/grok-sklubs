@@ -65,3 +65,29 @@ test("pending release requires recorded acknowledgement; denied claims can recon
  assert.equal(q.reconcileJournaled(b.id,worker.id).state,"failed");
  assert.equal(q.usage().cpu,0);
 });
+
+test("runtime retries only release-pending on private central socket, refusal stays quarantined",async t=>{
+ const {createServer}=await import("node:net");
+ const {createCreativeRuntime}=await import("../src/creative-compute-runtime.js");
+ const dir=mkdtempSync(join(tmpdir(),"cm07-retry-"));t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ const db=new DatabaseSync(":memory:");t.after(()=>db.close());
+ let now=1000;const {q,j}=setup(db,()=>now);const a=claim(q,"one");
+ j.intent(a.id,worker.id);j.held({id:"lease",jobId:a.id,workerId:worker.id,expiresAt:30000});
+ j.beginRelease(a.id,worker.id,"lease");now=5000;
+ let accepted=false;const seen:Record<string,unknown>[]=[];
+ const path=join(dir,"authority.sock");
+ const server=createServer(conn=>{let input="";conn.on("data",b=>{input+=b.toString();if(input.endsWith("\n")){
+  seen.push(JSON.parse(input));conn.end(JSON.stringify(accepted?{ok:true,value:true}:{ok:false,error:"refused"})+"\n");
+ }});});
+ await new Promise<void>((resolve,reject)=>{server.once("error",reject);server.listen(path,resolve);});
+ t.after(async()=>{await new Promise<void>(resolve=>server.close(()=>resolve()));});
+ const runtime=createCreativeRuntime(q,{enabled:true,central:{socketPath:path,token:"c".repeat(32)},broker:{socketPath:join(dir,"broker.sock"),token:"b".repeat(32)},journal:j,conversation:{authorize:()=>false,grant:()=>null,ready:()=>false},resolveDelivery:()=>null,authorizeDelivery:()=>false,authorizeExecution:()=>false});
+ const signal=new AbortController().signal;
+ assert.equal((await runtime.recoverInterrupted(signal)).reconciled,0);
+ assert.equal(q.read(scope,a.id).state,"quarantined");assert.equal(q.usage().cpu,1);
+ accepted=true;
+ assert.equal((await runtime.recoverInterrupted(signal)).reconciled,1);
+ assert.equal(q.read(scope,a.id).state,"failed");assert.equal(q.usage().cpu,0);
+ assert.deepEqual(seen.map(x=>x.op),["release","release"]);
+ assert.ok(seen.every(x=>x.leaseId==="lease"&&x.jobId===a.id));
+});
