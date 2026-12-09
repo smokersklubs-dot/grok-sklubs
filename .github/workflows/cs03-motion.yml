@@ -3,6 +3,12 @@ on:
   pull_request:
     paths:
       - 'server/src/studio-motion-sequence.ts'
+      - 'server/src/studio-motion-pack.ts'
+      - 'server/test/studio-motion-pack.test.ts'
+      - 'server/test/studio-workflows.test.ts'
+      - 'server/test/fixtures/cs03-hyperframes-fixture.ts'
+      - 'server/templates/moneyprinter/render.py'
+      - 'server/templates/moneyprinter/qualify_hyperframes.py'
       - 'server/src/studiomotionpresets.ts'
       - 'server/src/studiomotion.ts'
       - 'server/src/studioops.ts'
@@ -23,7 +29,39 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
-      - run: npx --no-install tsx --test test/studio-motion-sequence.test.ts
+      - run: npx --no-install tsx --test test/studio-motion-sequence.test.ts test/studio-motion-pack.test.ts
         working-directory: server
       - run: npx --no-install tsx --test test/studio-workflows.test.ts
         working-directory: server
+  hyperframes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      HYPERFRAMES_NO_TELEMETRY: '1'
+      DO_NOT_TRACK: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - name: Install pinned local renderer in isolated CI prefix
+        run: |
+          npm install --prefix "$RUNNER_TEMP/cs03-tools" --no-audit --no-fund hyperframes@0.10.15 playwright@1.56.1
+          "$RUNNER_TEMP/cs03-tools/node_modules/.bin/playwright" install --with-deps chromium
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-liberation
+      - name: Render real native alpha overlay and inspect decoded pixels
+        run: |
+          mkdir -p "$RUNNER_TEMP/cs03-evidence"
+          npx --no-install tsx server/test/fixtures/cs03-hyperframes-fixture.ts "$RUNNER_TEMP/cs03-evidence/composition.html"
+          BROWSER="$(node -e 'console.log(require(process.env.RUNNER_TEMP+"/cs03-tools/node_modules/playwright").chromium.executablePath())')"
+          python3 server/templates/moneyprinter/qualify_hyperframes.py "$RUNNER_TEMP/cs03-evidence/composition.html" "$RUNNER_TEMP/cs03-tools/node_modules/.bin/hyperframes" "$BROWSER" "$RUNNER_TEMP/cs03-evidence"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cs03-hyperframes-evidence
+          path: ${{ runner.temp }}/cs03-evidence
+          if-no-files-found: warn
