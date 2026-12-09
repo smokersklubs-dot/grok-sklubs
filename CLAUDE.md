@@ -42,3 +42,11 @@ utilisent un modèle et nécessitent l'environnement et les limites déjà autor
 Ne pas relancer une campagne entière pour une correction documentaire. Vérifier les liens et les faits modifiés.
 
 Le dossier [docs/intelligence](docs/intelligence/MASTERPLAN.md) reste le plan de référence.
+
+## Reprise actuelle — FINAL RELEASE / FIN03
+
+Le périmètre de la demande actuelle remplace les anciens objectifs d'enrichissement : stabilisation et qualification des fonctionnalités déjà existantes uniquement, y compris les ressources physiques, sans nouvelle fonctionnalité, nouveau design, nouvelle dépendance, fusion dans main, déploiement ni dépense. Lire la branche commune et les rapports FIN03 les plus récents. Les instructions historiques ci-dessus restent des références, non des autorisations de lancer de nouveaux chantiers.
+
+## Passation agents existante
+
+Lire et appliquer `AGENTS.md`, puis `docs/intelligence/SKLUBOT-AGENT-HANDOFF.md` pour C01–C04 / OSA04. Vérifier la branche et les PR en cours. Ne jamais annoncer une qualification sans preuves.

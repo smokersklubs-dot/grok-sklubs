@@ -1,0 +1,2 @@
+# FIN03 unified RC — lockfile and agent instructions
+Parent d489dfe7b8dbb2683b3acb8445a2fac93da90066. Merged disjoint existing lockfile entries from frozen branches, no registry fetch or newly selected version. Verified dependency groups match current root/server/web manifests exactly; npm ci and integrity/runtime remain unverified. Retained both historical handoffs and recorded the owner's current FINAL RELEASE-only scope. Remaining original divergence paths 4 -> 2 (CI workflows). No main merge, deployment, runtime/hardware test or new expenditure.
