@@ -37,9 +37,9 @@ function sampleLut(lut:Float32Array,size:number,r:number,g:number,b:number,amoun
  }
 }
 
-const customCache=new Map<string,Float32Array>();
+const customCache=new WeakMap<object,Float32Array>();
 export function customGradePixel(lut:{size:number;rgb:string},r:number,g:number,b:number,amount:number,out:number[]){
- const key=lut.size+":"+lut.rgb;let table=customCache.get(key);
- if(!table){table=new Float32Array(lut.size**3*3);for(let i=0;i<table.length;i++)table[i]=parseInt(lut.rgb.slice(i*2,i*2+2),16)/255;if(customCache.size>=8)customCache.delete(customCache.keys().next().value!);customCache.set(key,table);}
+ let table=customCache.get(lut);
+ if(!table){table=new Float32Array(lut.size**3*3);for(let i=0;i<table.length;i++)table[i]=parseInt(lut.rgb.slice(i*2,i*2+2),16)/255;customCache.set(lut,table);}
  sampleLut(table,lut.size,r,g,b,amount,out);
 }
