@@ -56,5 +56,5 @@ export function registerImmersiveLibraryRoutes(api:Hono<E>,library:ImmersiveLibr
     return c.json({asset:await library.mask(u,meta.id,mask,meta.width,meta.height)},201);
   })));
   api.delete("/immersive/assets/:id",withOwner((c,u)=>{library.remove(u,c.req.param("id")!);return c.json({ok:true});}));
-  api.delete("/immersive/assets",withOwner((c,u)=>{library.clear(u);return c.json({ok:true});}));
+  api.delete("/immersive/assets",withOwner((c,u)=>{if(reading.has(u))return c.json({error:"Image ingress busy"},429);library.clear(u);return c.json({ok:true});}));
 }
