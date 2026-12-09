@@ -18,13 +18,19 @@ test('production build: actual WebGL game, input, checkpoint, trace, editor', {t
   assert.equal(await page.locator('#view canvas').count(),1);
   assert.ok(await page.locator('#world-stats').textContent());
   await page.keyboard.down('ArrowRight');await delay(1000);await page.keyboard.up('ArrowRight');await delay(300);
-  await page.locator('summary').click();await page.locator('#save').click();await page.locator('#notice').filter({hasText:'sauvegardée'}).waitFor();
+  await page.getByText('Projet et personnage',{exact:true}).click();await page.locator('#save').click();await page.locator('#notice').filter({hasText:'sauvegardée'}).waitFor();
   await page.locator('#load').click();await page.locator('#notice').filter({hasText:'restaurée'}).waitFor();
   await delay(400);const pending=page.waitForEvent('download');await page.locator('#export-trace').click();const d=await pending,trace=JSON.parse(await readFile(await d.path(),'utf8'));assert.ok(trace.trace.frames.length>0);assert.equal(trace.trace.hz,60);
   await page.locator('#quality').selectOption('low');
   if(process.env.CM064_ARTIFACTS){await mkdir(process.env.CM064_ARTIFACTS,{recursive:true});await page.screenshot({path:process.env.CM064_ARTIFACTS+'/game.png'});}
   await page.getByText('Éditeur de monde',{exact:true}).click();await page.locator('#generate').click();await page.locator('#status').filter({hasText:'Monde réalisable'}).waitFor();
   await page.locator('#apply').click();await page.locator('#status').filter({hasText:'Inventaire'}).waitFor({timeout:30000});
+  await page.getByText('Studio cinématique et ressources',{exact:true}).click();
+  const glbPending=page.waitForEvent('download');await page.locator('#export-glb').click();const glb=await glbPending,bytes=await readFile(await glb.path());assert.equal(bytes.readUInt32LE(0),0x46546c67);assert.equal(bytes.readUInt32LE(4),2);
+  const json=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString());assert.ok(json.animations?.length);assert.ok(json.meshes?.length);
+  await page.locator('#play-cinema').click();await delay(400);await page.locator('#stop-cinema').click();
+  await page.getByText('Projet et personnage',{exact:true}).click();await page.locator('#combat').click();await page.locator('#combat-status').filter({hasText:'PV'}).waitFor();assert.equal(await page.locator('#save').isDisabled(),true);
+  await page.goto(base+'/terrain.html');await page.locator('#status').filter({hasText:'Position'}).waitFor({timeout:30000});assert.equal(await page.locator('canvas').count(),1);
   assert.deepEqual(errors,[]);
  }finally{await browser?.close();server.kill();}
 });
