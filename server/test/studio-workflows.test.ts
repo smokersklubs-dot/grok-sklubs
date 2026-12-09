@@ -424,3 +424,24 @@ test("CS05: existing Studio reader inspects only its owner's attached image, wit
  assert.equal((await studioReadTool.run({name,asset,item:"shot-1"},ctx)).isError,true);
  assert.equal(pageVersions.list(bot.id,"artifacts/"+name+".html")[0].id,version);
 });
+
+test("CS05 local cutout is off by default and rejects wrong owner/stale version",async()=>{
+ const {studioCutoutTool}=await import("../src/studiobottools.js");
+ const sharp=(await import("sharp")).default;
+ const asset=storeBytes(bot.id,"uploads","cs05-cutout-test.png",await sharp({create:{width:24,height:16,channels:3,background:"#445566"}}).png().toBuffer()).path;
+ const ctx={bot,user:owner,depth:0,origin:"user",signal:new AbortController().signal};
+ const made=await videoStudioTool.run({...story,scenes:[{...story.scenes[0],media:asset}]},ctx);
+ assert.equal(made.isError,undefined,String(made.content));
+ const name=String(made.content).match(/artifact-video-[a-f0-9-]{36}/)?.[0];assert.ok(name);
+ const version=pageVersions.list(bot.id,"artifacts/"+name+".html")[0].id;
+ const previous=process.env.STUDIO_LOCAL_VISION;
+ try{
+  delete process.env.STUDIO_LOCAL_VISION;
+  const args={name,version,asset};
+  const disabled=await studioCutoutTool.run(args,ctx);
+  assert.equal(disabled.isError,true);assert.match(String(disabled.content),/not enabled/);
+  assert.equal((await studioCutoutTool.run(args,{...ctx,user:other})).isError,true);
+  assert.equal((await studioCutoutTool.run({...args,version:version+1},ctx)).isError,true);
+  assert.equal(pageVersions.list(bot.id,"artifacts/"+name+".html")[0].id,version);
+ }finally{if(previous===undefined)delete process.env.STUDIO_LOCAL_VISION;else process.env.STUDIO_LOCAL_VISION=previous;}
+});
