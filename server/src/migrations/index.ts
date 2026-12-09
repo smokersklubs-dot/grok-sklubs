@@ -40,6 +40,7 @@ import { publishedTemplates } from "./036-published-templates.js";
 import { memberPrefs } from "./037-member-prefs.js";
 import { audienceHolds } from "./038-audience-holds.js";
 import { reconcileNativeTerminal } from "./039-native-terminal-registry.js";
+import { agentAskReceipts } from "./040-agent-ask-receipts.js";
 import { assertReconciledLineage } from "./lineage-guard.js";
 
 /**
@@ -93,6 +94,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 37, name: "member-prefs", up: memberPrefs },
   { version: 38, name: "audience-holds", up: audienceHolds },
   { version: 39, name: "native-terminal-registry", up: reconcileNativeTerminal },
+  { version: 40, name: "agent-ask-receipts", up: agentAskReceipts },
 ];
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 
