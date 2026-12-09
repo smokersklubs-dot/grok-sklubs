@@ -20,6 +20,7 @@ import { effectControls, studioEffectIds } from "./studioeffects.js";
 import { studioTransitions } from "./studiopresets.js";
 import { layerBackgrounds, layerEases, layerKinds, layerShapes, numericProps, colorProps, validLayers } from "./studiolayers.js";
 import { validEffects } from "./studioeffects.js";
+import { inspectStudioImage, MAX_VISUAL_BYTES } from "./studio-visual-inspect.js";
 import { validClips, playable, clipLength } from "./studioclips.js";
 import { platformSpecs } from "./studioplatforms.js";
 import { studioCanvasSource } from "./studiocanvassource.js";
@@ -55,13 +56,32 @@ function whyInvalid(s: StudioStory): string {
 export const studioReadTool: BuiltinTool = {
   spec: {
     name: "video_studio_read",
-    description: "Read a studio project (shots, layers, ids, times). item gives one item in detail. Edit with video_studio_edit.",
-    inputSchema: { type: "object", properties: { name: { type: "string", description: "The artifact-video-… project name." }, item: { type: "string" } }, required: ["name"] },
+    description: "Read a studio project (shots, layers, ids, times). item gives one item in detail. Optional asset path measures an image already used in this project locally (palette, brightness, contrast, alpha, dimensions); no external AI or project changes. Edit with video_studio_edit.",
+    inputSchema: { type: "object", properties: { name: { type: "string", description: "The artifact-video-… project name." }, item: { type: "string" }, asset: {type:"string",description:"Exact image path already attached to this private project"} }, required: ["name"] },
   },
   group: "pages", activity: "filming", label: "Lire le montage", parallel: true,
   run: async (a, c) => {
     const p = load(c, a.name);
     if ("error" in p) return { isError: true, content: p.error };
+    if(a.asset!==undefined){
+      try{
+        if(a.item!==undefined||typeof a.asset!=="string"||!/^uploads\/[^/\\\x00-\x1f]{1,180}\.(?:png|jpe?g|webp)$/i.test(a.asset))throw Error("Choose one supported project image.");
+        const asset=a.asset;
+        if(!p.story.scenes.some(s=>s.media===asset)&&!p.story.clips?.some(s=>s.kind==="visual"&&s.path===asset))throw Error("Image is not attached to this project.");
+        c.signal.throwIfAborted();
+        const {fd,size}=openLibraryFile(c.bot.id,asset);
+        let bytes:Buffer;
+        try{
+          if(size<1||size>MAX_VISUAL_BYTES)throw Error("Image exceeds analysis limit");
+          bytes=Buffer.alloc(size+1);let at=0;
+          while(at<bytes.length){const n=readSync(fd,bytes,at,bytes.length-at,null);if(!n)break;at+=n;}
+          if(at!==size)throw Error("Image changed during read");
+          bytes=bytes.subarray(0,at);
+        }finally{closeSync(fd);}
+        const report=await inspectStudioImage(bytes,c.signal);
+        return {content:JSON.stringify({asset,...report}),summary:"Local image measurements"};
+      }catch(e){return {isError:true,content:e instanceof Error?e.message:"Local analysis failed."};}
+    }
     if (typeof a.item === "string") {
       const shot = /^shot-(\d+)$/.exec(a.item);
       const item = shot ? p.story.scenes[Number(shot[1]) - 1] : p.story.clips?.find(x => x.id === a.item) ?? p.story.layers?.find(x => x.id === a.item);
