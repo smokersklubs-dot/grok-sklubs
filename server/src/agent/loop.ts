@@ -1,3 +1,4 @@
+import { ruleScopeOf, spendKeyOf } from "./turn-scope.js";
 import { clearLive, emit, getLive, setLive } from "../bus.js";
 import { ownerAnswered } from "./reviewbreaker.js";
 import { userBlocks } from "../attachmentpreviews.js";
@@ -885,21 +886,6 @@ function originOf(trigger: Exclude<Trigger, { kind: "resume" }>): string {
 }
 
 /** The routine behind a turn (from the routine run it bills to), for rules tied to a routine or a trigger kind. */
-function ruleScopeOf(spendKey: string | undefined): RuleScope {
-  if (!spendKey?.startsWith("routine:")) return {};
-  const r = q.get<{ id: string; trigger: string }>("SELECT r.id, r.trigger FROM routine_runs x JOIN routines r ON r.id = x.routine_id WHERE x.id = ?", spendKey.slice(8));
-  return r ? { routineId: r.id, trigger: r.trigger } : {};
-}
-
-/** The spend scope a turn bills to: the piece of work it continues, a background task, a routine run, else its chat. */
-function spendKeyOf(bot: BotRecord, trigger: Exclude<Trigger, { kind: "resume" }>, thread: number): string {
-  if (trigger.kind === "system" && trigger.spendScope) return trigger.spendScope;
-  const task = bot.parentId ? bgTasks.byHelper(bot.id) : null;
-  if (task) return scopeKey.task(task.id);
-  if (trigger.kind === "routine" && trigger.runId) return scopeKey.routine(trigger.runId);
-  return scopeKey.chat(thread);
-}
-
 /** Calls the model, runs the tools it asks for, and repeats until it has nothing more to do. */
 async function modelLoop(turn: Turn) {
   const { bot } = turn;
