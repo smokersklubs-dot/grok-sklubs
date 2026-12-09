@@ -69,5 +69,33 @@ class WorkerTests(unittest.TestCase):
             with patch("worker.run_command",side_effect=lambda *args:(out/"preview.mp4").write_bytes(bytes.fromhex("00000010667479706d703432"))):worker.execute(raw,out)
             (out/"other").write_text("extra")
             with self.assertRaises(ValueError):verify_output.verify(out,worker.digest(raw),"ffmpeg-video","glb")
+class NativeEnvelopeTests(unittest.TestCase):
+    def fixture(self):
+        cid="a"*64; image="sha256:"+"b"*64; job="test-job"
+        record={"Id":cid,"Image":image,"Config":{"User":"10001:10001","Labels":{"sklubot.cm07.job":job}},
+                "HostConfig":{"NanoCpus":1000000000,"Memory":2147483648,"MemorySwap":2147483648,
+                              "PidsLimit":128,"Privileged":False,"ReadonlyRootfs":True,
+                              "NetworkMode":"none","RestartPolicy":{"Name":"no"}}}
+        return record,cid,job,image
+    def test_native_envelope_readback(self):
+        from native_broker import verify_cpu_envelope
+        self.assertEqual(verify_cpu_envelope(*self.fixture()),{"cpuNano":1000000000,
+                         "ramBytes":2147483648,"ramSwapBytes":2147483648,"pids":128,"gpuRequested":False})
+    def test_native_envelope_refuses_unbounded_or_gpu_worker(self):
+        from native_broker import verify_cpu_envelope
+        for key,value in (("NanoCpus",0),("Memory",0),("MemorySwap",-1),("PidsLimit",0),
+                          ("Privileged",True),("ReadonlyRootfs",False),("NetworkMode","host"),
+                          ("Devices",[{}]),("DeviceRequests",[{}]),("DeviceCgroupRules",["a *:* rwm"]),
+                          ("RestartPolicy",{"Name":"always"})):
+            with self.subTest(key=key):
+                record,*ids=self.fixture();record["HostConfig"][key]=value
+                with self.assertRaises(RuntimeError):verify_cpu_envelope(record,*ids)
+    def test_native_envelope_refuses_missing_or_wrong_identity(self):
+        from native_broker import verify_cpu_envelope
+        record,*ids=self.fixture();del record["HostConfig"]["Memory"]
+        with self.assertRaises(RuntimeError):verify_cpu_envelope(record,*ids)
+        record,*ids=self.fixture();record["Image"]="sha256:"+"c"*64
+        with self.assertRaises(RuntimeError):verify_cpu_envelope(record,*ids)
+
 if __name__=="__main__":
     unittest.main()
