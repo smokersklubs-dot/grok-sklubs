@@ -9,7 +9,7 @@
  */
 import type { StudioEffect } from "../../../server/src/studioeffects.ts";
 import { surface } from "./studioPresets.ts";
-import { gradePixel } from "./studioColorGrade.ts";
+import { gradePixel, customGradePixel } from "./studioColorGrade.ts";
 import { tryGpuColorEffect } from "./studioGpuEffects.ts";
 
 type Ctx = CanvasRenderingContext2D;
@@ -268,6 +268,10 @@ export function applyEffect(ctx: Ctx, fx: StudioEffect, w: number, h: number, t:
         const l = luma(r, g, b), v = Math.max(0, Math.min(255, (l - 128) * k + 128));
         out[0] = r + (v - r) * Math.min(1, a * 1.25); out[1] = g + (v - g) * Math.min(1, a * 1.25); out[2] = b + (v - b) * Math.min(1, a * 1.25);
       });
+      break;
+    }
+    case "grade-custom": {
+      if(fx.lut)perPixel(ctx,w,h,(r,g,b,out)=>customGradePixel(fx.lut!,r,g,b,a,out));
       break;
     }
     case "grade-cinema": case "grade-faded": case "grade-cool": {
