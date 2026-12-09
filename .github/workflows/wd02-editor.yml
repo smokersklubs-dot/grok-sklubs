@@ -19,7 +19,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm test
-      - run: node --test ../timeline/*.test.mjs
+      - run: node --test ../timeline/*.test.mjs ../asset-editor/*.test.mjs
       - run: mkdir -p artifacts && node ../timeline/demo.mjs artifacts/horizon-export
       - run: npm ci --workspaces=false --no-audit --no-fund
       - run: npm run build
