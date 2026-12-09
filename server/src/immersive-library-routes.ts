@@ -17,6 +17,13 @@ async function boundedBody(c:Context<E>,limit:number):Promise<Buffer>{
   return Buffer.concat(chunks,total);
 }
 export function registerImmersiveLibraryRoutes(api:Hono<E>,library:ImmersiveLibrary) {
+  // Bound simultaneous uploads before reading request bodies, not only native jobs.
+  const reading=new Set<string>();
+  const ingest=async(owner:string,fn:()=>Promise<Response>):Promise<Response>=>{
+    if(reading.has(owner)||reading.size>=2)throw new VisualLibraryError(429,"Image ingress busy");
+    reading.add(owner);
+    try{return await fn();}finally{reading.delete(owner);}
+  };
   const withOwner=(fn:(c:Context<E>,owner:string)=>Promise<Response>|Response)=>async(c:Context<E>)=>{
     c.header("Cache-Control","private, no-store");
     c.header("X-Content-Type-Options","nosniff");
@@ -26,20 +33,20 @@ export function registerImmersiveLibraryRoutes(api:Hono<E>,library:ImmersiveLibr
     catch(e){if(e instanceof VisualLibraryError)return c.json({error:e.message},e.status);return c.json({error:"Invalid image or options"},400);}
   };
   api.get("/immersive/assets",withOwner((c,u)=>c.json({assets:library.list(u)})));
-  api.post("/immersive/assets",withOwner(async(c,u)=>{
+  api.post("/immersive/assets",withOwner((c,u)=>ingest(u,async()=>{
     if(c.req.header("content-type")!=="application/octet-stream")return c.json({error:"Binary body required"},400);
     const format=c.req.query("format")??"webp";
     if(format!=="png"&&format!=="webp"&&format!=="avif")return c.json({error:"Invalid format"},400);
     const width=Number(c.req.query("width")??4096),height=Number(c.req.query("height")??4096);
     const data=await boundedBody(c,IMAGE_LIMITS.bytes);
     return c.json({asset:await library.upload(u,data,{format,width,height})},201);
-  }));
+  })));
   api.get("/immersive/assets/:id",withOwner((c,u)=>{
     const {meta,data}=library.read(u,c.req.param("id")!);
     c.header("Content-Type","image/"+meta.format);
     return c.body(new Uint8Array(data));
   }));
-  api.post("/immersive/assets/:id/mask",withOwner(async(c,u)=>{
+  api.post("/immersive/assets/:id/mask",withOwner((c,u)=>ingest(u,async()=>{
     if(c.req.header("content-type")!=="application/octet-stream")return c.json({error:"Binary mask required"},400);
     const {meta}=library.read(u,c.req.param("id")!);
     const size=meta.width*meta.height;
@@ -47,7 +54,7 @@ export function registerImmersiveLibraryRoutes(api:Hono<E>,library:ImmersiveLibr
     const mask=await boundedBody(c,size);
     if(mask.length!==size)return c.json({error:"Mask dimensions mismatch"},400);
     return c.json({asset:await library.mask(u,meta.id,mask,meta.width,meta.height)},201);
-  }));
+  })));
   api.delete("/immersive/assets/:id",withOwner((c,u)=>{library.remove(u,c.req.param("id")!);return c.json({ok:true});}));
   api.delete("/immersive/assets",withOwner((c,u)=>{library.clear(u);return c.json({ok:true});}));
 }
