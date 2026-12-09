@@ -18,9 +18,12 @@ const target=resolve(destination),tmp=target+".partial-"+randomUUID();
 try{await lstat(target);throw Error("Output already exists");}catch(e){if(e.code!=="ENOENT")throw e;}
 await mkdir(tmp,{recursive:false,mode:0o700});
 let server,browser,completed=false,expected=0;
+let stopping=false;
+const stop=async()=>{if(stopping)return;stopping=true;try{await browser?.close();}finally{try{await server?.close();}finally{await rm(tmp,{recursive:true,force:true});process.exit(143);}}};
+process.once("SIGTERM",()=>{void stop();});process.once("SIGINT",()=>{void stop();});
 try{
  const root=dirname(fileURLToPath(import.meta.url));
- server=await createServer({root,configFile:false,server:{host:"127.0.0.1",port:0,fs:{allow:[process.env.SKLUBOT_MOTION_STAGED==="1"?root:resolve(root,"../../.."),await realpath(join(root,"node_modules"))]}},optimizeDeps:{include:["@motion-canvas/core","@motion-canvas/2d"]}});
+ server=await createServer({root,cacheDir:join(root,".vite-cache"),configFile:false,server:{host:"127.0.0.1",port:0,fs:{allow:[process.env.SKLUBOT_MOTION_STAGED==="1"?root:resolve(root,"../../.."),await realpath(join(root,"node_modules"))]}},optimizeDeps:{include:["@motion-canvas/core","@motion-canvas/2d"]}});
  await server.listen();
  const addr=server.httpServer.address(),origin="http://127.0.0.1:"+addr.port;
  browser=await chromium.launch({headless:true,...(process.env.SKLUBOT_MOTION_CHROMIUM?{executablePath:process.env.SKLUBOT_MOTION_CHROMIUM}:{}),args:["--disable-dev-shm-usage"]});
