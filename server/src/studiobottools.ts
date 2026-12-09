@@ -24,6 +24,7 @@ import { validEffects } from "./studioeffects.js";
 import { inspectStudioImage, compareStudioImages } from "./studio-visual-inspect.js";
 import { readStudioVisualAsset } from "./studio-visual-assets.js";
 import { prepareStudioCutout } from "./studio-visual-cutout.js";
+import { trimStudioCutout } from "./studio-visual-framing.js";
 import { validClips, playable, clipLength } from "./studioclips.js";
 import { platformSpecs } from "./studioplatforms.js";
 import { studioCanvasSource } from "./studiocanvassource.js";
@@ -276,19 +277,21 @@ export const studioImportMotionPackTool: BuiltinTool={
 export const studioBotTools: BuiltinTool[] = [studioReadTool, studioEditTool, studioCatalogTool, studioMotionSequenceTool, studioExportMotionPackTool, studioImportMotionPackTool];
 /** Local segmentation is opt-in and does not change the project or call remote providers. */
 export const studioCutoutTool: BuiltinTool={
- spec:{name:"video_studio_prepare_cutout",description:"Create a new transparent PNG from an attached project image using the provisioned local U2NetP model. Requires explicit owner request, current project version, and enabled local vision runtime. No remote fallback; original and timeline remain unchanged. Review output, then attach it through the existing edit workflow if approved.",
- inputSchema:{type:"object",properties:{name:{type:"string"},version:{type:"integer"},asset:{type:"string"}},required:["name","version","asset"]}},
+ spec:{name:"video_studio_prepare_cutout",description:"Create a new transparent PNG from an attached project image using the provisioned local U2NetP model. Requires explicit owner request, current project version, and enabled local vision runtime. Optional trim_margin_percent crops only transparent borders with 0–20% padding, retaining every nonzero-alpha pixel. No remote fallback; original and timeline remain unchanged. Review output, then attach it through the existing edit workflow if approved.",
+ inputSchema:{type:"object",properties:{name:{type:"string"},version:{type:"integer"},asset:{type:"string"},trim_margin_percent:{type:"number",minimum:0,maximum:20}},required:["name","version","asset"]}},
  group:"pages",activity:"filming",label:"Détourer une image localement",
  run:async(a,c)=>{try{
   const p=load(c,a.name);if("error" in p)throw Error(p.error);
   if(p.head!==a.version)throw Error("Read the current project version first.");
   if(process.env.STUDIO_LOCAL_VISION!=="1"||computerKind()!=="linux")throw Error("Local vision runtime is not enabled.");
+  if(a.trim_margin_percent!==undefined&&(typeof a.trim_margin_percent!=="number"||!Number.isFinite(a.trim_margin_percent)||a.trim_margin_percent<0||a.trim_margin_percent>20))throw Error("Invalid trim margin.");
   const bytes=readStudioVisualAsset(c.bot.id,p.story,a.asset,c.signal);
   const output=await prepareStudioCutout(c.bot.id,c.user.id,bytes,c.signal);
+  const trimmed=typeof a.trim_margin_percent==="number"?await trimStudioCutout(output,a.trim_margin_percent,c.signal):undefined;
   c.signal.throwIfAborted();
   const current=load(c,p.name);if("error" in current||current.head!==p.head)throw Error("Project changed; request the cutout again.");
-  const file=storeBytes(c.bot.id,"uploads","cutout-"+randomUUID()+".png",output);
-  return {summary:"Local transparent image saved",content:JSON.stringify({file:file.path,model:"u2netp",source:a.asset,version:p.head,notes:"Review the foreground mask. No project change or remote inference."})};
+  const file=storeBytes(c.bot.id,"uploads","cutout-"+randomUUID()+".png",trimmed?.bytes??output);
+  return {summary:"Local transparent image saved",content:JSON.stringify({file:file.path,model:"u2netp",source:a.asset,version:p.head,...(trimmed?{crop:trimmed.crop,originalSize:trimmed.source}:{}),notes:"Review the foreground mask. No project change or remote inference."})};
  }catch(e){return {isError:true,content:e instanceof Error?e.message:"Local cutout failed."};}}
 };
 export const studioLinuxTools: BuiltinTool[] = [studioCutoutTool, studioStillTool, studioRenderStatusTool];

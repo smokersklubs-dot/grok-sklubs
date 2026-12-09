@@ -13,6 +13,10 @@ on:
       - 'server/test/studio-workflows.test.ts'
       - 'web/src/lib/studioEffects.ts'
       - 'web/src/lib/studioColorGrade.ts'
+      - 'web/src/lib/studioGpuEffects.ts'
+      - 'web/scripts/studio-gpu-effects.test.mjs'
+      - 'server/src/studio-visual-framing.ts'
+      - 'server/test/studio-visual-framing.test.ts'
       - 'web/src/i18n/**'
       - 'web/scripts/studio-motion.test.mjs'
       - '.github/workflows/cs04-cs05-creative.yml'
@@ -30,7 +34,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
-      - run: npx --no-install tsx --test test/studio-visual-inspect.test.ts test/studio-effect-recipes.test.ts test/studio-workflows.test.ts
+      - run: npx --no-install tsx --test test/studio-visual-inspect.test.ts test/studio-visual-framing.test.ts test/studio-effect-recipes.test.ts test/studio-workflows.test.ts
         working-directory: server
   shared-effects:
     runs-on: ubuntu-24.04
@@ -47,4 +51,4 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm install --no-save playwright@1.56.1
       - run: npx playwright install --with-deps chromium
-      - run: node --experimental-strip-types --no-warnings --test web/scripts/studio-motion.test.mjs
+      - run: node --experimental-strip-types --no-warnings --test web/scripts/studio-motion.test.mjs web/scripts/studio-gpu-effects.test.mjs
