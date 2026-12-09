@@ -1457,7 +1457,6 @@ export const es: PartialDict = {
   "presets.local": "en tu propio ordenador",
   "presets.free": "Gratis",
   "presets.freeTitle": "Plan gratuito con tu propia clave, sin tarjeta: los límites los fija el proveedor y pueden cambiar.",
-  "presets.freeTrains": "En el plan gratuito, el proveedor puede usar tus mensajes para entrenar sus modelos.",
   "presets.add": "Añadir",
   "presets.createKey": "Crear una clave",
   "presets.note": "Cada dirección se ha comprobado en la documentación oficial del proveedor. Los precios no vienen rellenos: escríbelos desde la página de precios del proveedor; mientras tanto, los presupuestos cuentan el modelo al precio más alto conocido.",

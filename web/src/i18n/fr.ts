@@ -1568,7 +1568,6 @@ export const fr: Dict = {
   "presets.local": "sur ton propre ordinateur",
   "presets.free": "Gratuit",
   "presets.freeTitle": "Offre gratuite avec ta propre clé, sans carte : les limites sont fixées par le fournisseur et peuvent changer.",
-  "presets.freeTrains": "Sur l'offre gratuite, le fournisseur peut utiliser tes messages pour entraîner ses modèles.",
   "presets.add": "Ajouter",
   "presets.createKey": "Créer une clé",
   "presets.note": "Chaque adresse a été vérifiée sur la documentation officielle du fournisseur. Les prix ne sont pas remplis : tape-les depuis la page de prix du fournisseur ; d'ici là, les budgets comptent le modèle au prix le plus élevé connu.",

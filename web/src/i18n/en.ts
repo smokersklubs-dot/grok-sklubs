@@ -1566,7 +1566,6 @@ export const en = {
   "presets.local": "on your own computer",
   "presets.free": "Free",
   "presets.freeTitle": "Free tier with your own key, no card: the limits are set by the provider and may change.",
-  "presets.freeTrains": "On the free tier, the provider may use your messages to train its models.",
   "presets.add": "Add",
   "presets.createKey": "Create a key",
   "presets.note": "Each address was checked on the provider's official documentation. Prices are not filled in: type them from the provider's pricing page; until then, budgets count the model at the highest known price.",

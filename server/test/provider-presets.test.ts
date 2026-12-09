@@ -55,7 +55,8 @@ test("ten or more verified presets: an official address, a key page, a cited sou
     assert.match(p.keysUrl, /^https:\/\//, `${id}: « Créer une clé »`);
     assert.match(p.source, /^https:\/\//, `${id}: the official page it was read on`);
     assert.equal(p.checkedOn, id === "sambanova" ? "2026-12-09" : "2026-11-30");
-    assert.deepEqual(p.models, [], `${id}: models come from the provider's own list, never written here`);
+    if (id === "zai") assert.ok(p.models.every((m: any) => m.input === 0 && m.output === 0), "zai: only its free models, at price 0");
+    else assert.deepEqual(p.models, [], `${id}: models come from the provider's own list, never written here`);
     assert.equal(typeof p.listsModels, "boolean");
     if (!p.listsModels) assert.match(p.modelsUrl, /^https:\/\//, `${id}: where to read the model names`);
     if (p.local) assert.match(p.baseUrl, /^http:\/\/localhost:\d+\/v1$/);
@@ -77,10 +78,11 @@ test("ten or more verified presets: an official address, a key page, a cited sou
 test("free tiers: each « Gratuit » mark cites the vendor's own page; a trial or pay-as-you-go offer is not marked", () => {
   const all = PRESETS as Record<string, any>;
   const free = Object.keys(all).filter((id) => all[id].free).sort();
-  assert.deepEqual(free, [CLOUDFLARE_FREE_PRESET, NVIDIA_FREE_PRESET, "gemini", "groq", "lmstudio", "mistral", "ollama", "sambanova"].sort());
+  assert.deepEqual(free, [CLOUDFLARE_FREE_PRESET, NVIDIA_FREE_PRESET, "groq", "lmstudio", "ollama", "sambanova", "zai"].sort());
   for (const id of free) if (!all[id].local) assert.match(all[id].freeSource, /^https:\/\//, `${id}: where the free tier is written`);
   assert.equal(all.cerebras.free, undefined, "Cerebras gives a 30-day trial, not a free tier");
-  for (const id of ["mistral", "gemini"]) assert.equal(all[id].freeTrains, true, `${id}: free-tier requests may train the vendor's models`);
+  for (const id of ["gemini", "mistral"]) assert.equal(all[id].free, undefined, `${id}: no free API tier usable for this app (EEA terms / no API in free mode)`);
+  assert.deepEqual(all.zai.models.map((m: any) => m.id), ["glm-4.7-flash", "glm-4.5-flash"]);
   assert.equal(all.sambanova.baseUrl, "https://api.sambanova.ai/v1");
   assert.equal(all.sambanova.keysUrl, "https://cloud.sambanova.ai/apis");
 });

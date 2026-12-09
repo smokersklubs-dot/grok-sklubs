@@ -1457,7 +1457,6 @@ export const de: PartialDict = {
   "presets.local": "auf deinem eigenen Computer",
   "presets.free": "Kostenlos",
   "presets.freeTitle": "Kostenloser Tarif mit deinem eigenen Schlüssel, ohne Karte: Die Grenzen legt der Anbieter fest, sie können sich ändern.",
-  "presets.freeTrains": "Im kostenlosen Tarif kann der Anbieter deine Nachrichten zum Training seiner Modelle nutzen.",
   "presets.add": "Hinzufügen",
   "presets.createKey": "Schlüssel erstellen",
   "presets.note": "Jede Adresse wurde in der offiziellen Dokumentation des Anbieters geprüft. Preise sind nicht ausgefüllt: Trag sie von der Preisseite des Anbieters ein; bis dahin zählen Budgets das Modell zum höchsten bekannten Preis.",
