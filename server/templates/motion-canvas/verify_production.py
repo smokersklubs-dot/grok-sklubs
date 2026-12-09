@@ -41,3 +41,27 @@ try:
 finally:
     os.environ["SKLUBOT_MOTION_DEPS"]=deps
 print("Actual staged 1080p/UHD worker frames, alpha and missing-runtime fallback verified")
+
+# Exercise the exact final MP4 pipeline, not merely the overlay worker.
+for name, use_worker in [("native",False),("motion-canvas",True)]:
+    job=dict(source)
+    if not use_worker:
+        job.pop("motionWorker",None)
+    for file in ("frames.py","video_project.py"):
+        job[file]=(root/"moneyprinter"/file).read_text()
+    output=out/f"{name}.mp4"
+    with output.open("wb") as stream:
+        result=subprocess.run([sys.executable,"-I","-B",str(root/"moneyprinter"/"render.py")],
+            input=json.dumps(job).encode(),stdout=stream,stderr=subprocess.PIPE,timeout=240)
+    assert result.returncode==0,result.stderr.decode(errors="replace")[-2000:]
+    if use_worker:
+        assert b"[studio-motion] motion-canvas selected" in result.stderr,result.stderr.decode(errors="replace")
+    subprocess.run(["ffmpeg","-v","error","-i",str(output),"-f","null","-"],check=True)
+    metadata=json.loads(subprocess.check_output(["ffprobe","-v","error","-show_streams","-show_format","-of","json",str(output)]))
+    video=next(x for x in metadata["streams"] if x["codec_type"]=="video")
+    assert (video["codec_name"],video["width"],video["height"],video["r_frame_rate"])==("h264",1920,1080,"30/1")
+    assert any(x["codec_name"]=="aac" for x in metadata["streams"])
+    assert abs(float(metadata["format"]["duration"])-1)<.15
+    for frame,x in [(0,480),(24,1440)]:
+        assert red(pix(rgba(output,frame),1920,x,540)),(name,frame)
+print("Actual native and Motion Canvas production MP4 outputs decoded and verified")
