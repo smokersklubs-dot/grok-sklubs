@@ -13,3 +13,23 @@
 .team-ask-lead select { flex: 1 1 160px; min-width: 0; max-width: 100%; }
 .team-ask-inherit { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
 .team-ask-inherit > div { min-width: 0; }
+/* « Qui peut demander quoi à qui » (TeamAskMatrix.tsx): a table on a wide screen, one card per bot on a phone. */
+.team-ask-matrix { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.team-ask-table-wrap { overflow-x: auto; max-width: 100%; border: 1px solid var(--border); border-radius: var(--r-md); }
+.team-ask-table-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.team-ask-table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.team-ask-table th, .team-ask-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; white-space: nowrap; }
+.team-ask-table thead th { background: var(--surface-2); font-weight: 600; }
+.team-ask-table tbody th { font-weight: 500; }
+.team-ask-table td.is-ok { color: var(--ok); }
+.team-ask-table td.is-via { color: var(--text-2); }
+.team-ask-table td.is-self { color: var(--text-3); }
+.team-ask-who { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.team-ask-via { display: inline-flex; align-items: center; gap: 3px; }
+.team-ask-cards { display: none; list-style: none; margin: 0; padding: 0; gap: 6px; }
+.team-ask-card { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); min-width: 0; overflow-wrap: anywhere; }
+.team-ask-card .team-ask-who { flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .team-ask-table-wrap { display: none; }
+  .team-ask-cards { display: grid; }
+}
