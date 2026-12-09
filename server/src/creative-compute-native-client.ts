@@ -27,7 +27,7 @@ export function createNativeBrokerPorts(c:Config){
   });
  }
  function decode(value:unknown,cap:number){
-  if(typeof value!=="string"||value.length>Math.ceil(cap/3)*4||! /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value))throw fail();
+  if(typeof value!=="string"||value.length>Math.ceil(cap/3)*4||/[^A-Za-z0-9+/=]/.test(value)||value.length%4!==0)throw fail();
   const b=Buffer.from(value,"base64");if(!b.length||b.length>cap||b.toString("base64")!==value)throw fail();return b;
  }
  const manifest=async(job:Job,signal:AbortSignal)=>{

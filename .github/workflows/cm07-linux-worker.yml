@@ -47,6 +47,14 @@ jobs:
           sudo install -d -m 0700 -o root -g root "$root"
           image="$(docker image inspect --format '{{.Id}}' cm07-worker:ci)"
           sudo python3 server/creative-worker/native_broker.py --qualification --root "$root" --image-id "$image"
+      - name: Native private socket real Docker and artifact transfer
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/cm07-broker-socket"
+          sudo install -d -m 0700 -o root -g root "$root"
+          image="$(docker image inspect --format '{{.Id}}' cm07-worker:ci)"
+          sudo python3 server/creative-worker/qualify_broker_socket.py "$root" "$image"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

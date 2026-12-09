@@ -11,7 +11,7 @@ type Job=ReturnType<Queue["read"]>;
 type Config={socketPath:string;token:string};
 type Options={enabled?:boolean;central:Config;broker:Config;journal:CentralLeaseJournal;conversation:ConversationComputePorts;
  // Resolve exact current private conversation and grant from durable authenticated records.
- resolveDelivery:(job:Job)=>DeliveryScope|null;authorizeDelivery:(scope:DeliveryScope,jobId:string)=>boolean;
+ resolveDelivery:(jobId:string)=>{scope:DeliveryScope;mode:"model"|"bundle"}|null;authorizeDelivery:(scope:DeliveryScope,jobId:string)=>boolean;
  // Must recheck actual grant/ownership/revocation before launch; not model-provided.
  authorizeExecution:(job:Job)=>boolean;
 };
@@ -42,10 +42,13 @@ export function createCreativeRuntime(queue:Queue,o:Options){
    const result=await dispatcher.runOne(worker,signal);
    // Deliberately separate completion and delivery; a failed delivery can be retried from stopped artifact.
    if(result.state!=="succeeded"||!("jobId" in result)||!result.jobId)return {...result,delivered:false};
-   // Scope is not exposed by dispatcher result; use authenticated durable job->conversation lookup
-   // supplied by the host. The initial caller uses explicit deliver(scope,id) until the
-   // durable lookup and scheduler are bound. Do not infer identity or enumerate tenants.
-   return {...result,delivered:false};
+   // A trusted durable lookup is mandatory. Delivery reads the exact scoped successful job again.
+   try{
+    const target=o.resolveDelivery(result.jobId);
+    if(!target||!["model","bundle"].includes(target.mode)||o.authorizeDelivery(target.scope,result.jobId)!==true)return {...result,delivered:false};
+    const receipt=await deliver(target.scope,result.jobId,target.mode,signal);
+    return {...result,delivered:true,rowSeq:receipt.rowSeq};
+   }catch{return {...result,delivered:false};}
   }
  };
 }
