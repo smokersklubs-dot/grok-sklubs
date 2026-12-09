@@ -56,13 +56,14 @@ function whyInvalid(s: StudioStory): string {
 export const studioReadTool: BuiltinTool = {
   spec: {
     name: "video_studio_read",
-    description: "Read a studio project (shots, layers, ids, times). item gives one item in detail. Optional asset path measures an image already used in this project locally (palette, brightness, contrast, alpha, dimensions); no external AI or project changes. Edit with video_studio_edit.",
-    inputSchema: { type: "object", properties: { name: { type: "string", description: "The artifact-video-… project name." }, item: { type: "string" }, asset: {type:"string",description:"Exact image path already attached to this private project"} }, required: ["name"] },
+    description: "Read a studio project (shots, layers, ids, times). item gives one item in detail. Optional asset path measures an image already used in this project locally (palette, brightness, contrast, alpha, dimensions); optional asset_ocr explicitly runs existing local Tesseract if available; no external AI or project changes. Edit with video_studio_edit.",
+    inputSchema: { type: "object", properties: { name: { type: "string", description: "The artifact-video-… project name." }, item: { type: "string" }, asset: {type:"string",description:"Exact image path already attached to this private project"}, asset_ocr:{type:"boolean",description:"Also read image text using existing local Tesseract. No remote fallback."} }, required: ["name"] },
   },
   group: "pages", activity: "filming", label: "Lire le montage", parallel: true,
   run: async (a, c) => {
     const p = load(c, a.name);
     if ("error" in p) return { isError: true, content: p.error };
+    if(a.asset_ocr!==undefined&&(typeof a.asset_ocr!=="boolean"||a.asset===undefined))return {isError:true,content:"Choose an asset for local OCR."};
     if(a.asset!==undefined){
       try{
         if(a.item!==undefined||typeof a.asset!=="string"||!/^uploads\/[^/\\\x00-\x1f]{1,180}\.(?:png|jpe?g|webp)$/i.test(a.asset))throw Error("Choose one supported project image.");
@@ -79,7 +80,21 @@ export const studioReadTool: BuiltinTool = {
           bytes=bytes.subarray(0,at);
         }finally{closeSync(fd);}
         const report=await inspectStudioImage(bytes,c.signal);
-        return {content:JSON.stringify({asset,...report}),summary:"Local image measurements"};
+        let ocr: {status:string;text?:string}|undefined;
+        if(a.asset_ocr===true){
+          if(computerKind()!=="linux")ocr={status:"unavailable"};
+          else{
+            // Decode and cap resolution before OCR, using the existing Sharp dependency.
+            const sharp=(await import("sharp")).default;
+            const png=await sharp(bytes,{limitInputPixels:24_000_000,failOn:"error"}).rotate().resize({width:1600,height:1600,fit:"inside",withoutEnlargement:true}).png().toBuffer();
+            c.signal.throwIfAborted();
+            const {readLocalImageText}=await import("./agent/imageocr.js");
+            const text=await readLocalImageText(c.bot.id,c.user.id,png.toString("base64"),c.signal);
+            c.signal.throwIfAborted();
+            ocr=text===null?{status:"unavailable"}:{status:"local-tesseract",text:text.slice(0,20000)};
+          }
+        }
+        return {content:JSON.stringify({asset,...report,...(ocr?{ocr}:{} )}),summary:"Local image measurements"};
       }catch(e){return {isError:true,content:e instanceof Error?e.message:"Local analysis failed."};}
     }
     if (typeof a.item === "string") {
