@@ -102,6 +102,7 @@ export function scheduledSweep(at = Date.now()): string[] {
   for (const r of due) {
     // Claimed first: a second sweep (or server) never starts it twice.
     if (q.run("UPDATE meeting_bot_scheduled SET status = 'started', done_at = ? WHERE id = ? AND status = 'waiting'", Date.now(), r.id).changes === 0) continue;
+    try {
     const s = toScheduled(r);
     const bot = bots.byId(s.botId);
     if (!bot || bot.userId !== r.user_id || bot.kind !== "agent") { close(s.id, "failed", "bot_gone"); continue; }
@@ -120,6 +121,11 @@ export function scheduledSweep(at = Date.now()): string[] {
     const m = meetings.start(bot, { platform: link.platform, url: link.url, thread: r.thread || undefined, maxMinutes: s.maxMinutes || undefined, allowPaid: s.allowPaid });
     if (typeof m === "string") { close(s.id, "failed", "busy"); say(m); continue; }
     started.push(s.id);
+    } catch (err) {
+      // One planned join that fails never stops the others: it is closed as failed (never retried twice) and logged.
+      console.error("[meeting-bot] planned", r.id, (err as Error)?.message ?? err);
+      try { q.run("UPDATE meeting_bot_scheduled SET status = 'failed', reason = 'error', done_at = ? WHERE id = ? AND status = 'started'", Date.now(), r.id); } catch { /* logged above */ }
+    }
   }
   return started;
 }

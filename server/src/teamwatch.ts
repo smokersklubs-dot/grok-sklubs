@@ -286,7 +286,7 @@ export interface WatchSent { botId: string; userId: string; matter: string }
 /** One sweep: snoozed alerts come back, then the board's findings go to the people responsible (deterministic). */
 export function teamWatchSweep(at = now()): WatchSent[] {
   const result: WatchSent[] = [];
-  for (const { bot, workspaceId } of watchedBots()) {
+  for (const { bot, workspaceId } of watchedBots()) try {
     const sent: AlertRow[] = [];
     for (const r of q.all<AlertRow>("SELECT * FROM team_alerts WHERE bot_id = ? AND status = 'later' AND snooze_until <= ?", bot.id, at)) {
       if (r.user_id !== bot.userId && !botAccess(r.user_id, bot.id)) continue;
@@ -303,6 +303,9 @@ export function teamWatchSweep(at = now()): WatchSent[] {
       if (res.status === "sent") { sent.push(res.alert); result.push({ botId: bot.id, userId: res.alert.user_id, matter: f.matter }); }
     }
     ownerDigest(bot, sent);
+  } catch (err) {
+    // One bot that fails never stops the sweep for the others; nothing is lost (the next sweep sees the same board).
+    console.error("[team-watch]", bot.id, (err as Error)?.message ?? err);
   }
   return result;
 }
