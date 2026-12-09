@@ -22,7 +22,7 @@ import { listFiles, readLibraryFile, storeBytes } from "./computer.js";
 import { audit, bots, clip, now, rows, users, type BotRecord } from "./store.js";
 import { ct } from "./chantieri18n.js";
 import {
-  applyLessons, attempts, chantiers, checkPlan, decisions, downstreamOf, lessons, nudges, tasks, usageBetween, type ChantierRecord,
+  applyLessons, attempts, chantiers, checkPlan, decisions, downstreamOf, upstreamOf, lessons, nudges, tasks, usageBetween, type ChantierRecord,
 } from "./chantiers.js";
 import { failureReport, inputDir, outputDir, reviewTask, runCodeChecks } from "./chantierchecks.js";
 import type { ChantierPlan, CheckResult, DecisionAnswer, FailureReport, PlanTask } from "./chantiertypes.js";
@@ -90,8 +90,8 @@ export function advance(id: string) {
   for (const t of plan.tasks) {
     const st = tasks.get(id, t.key);
     if (!st || st.state !== "waiting") continue;
-    const ups = plan.edges.filter((e) => e.to === t.key).map((e) => tasks.get(id, e.from));
-    if (ups.some((u) => !u || u.state !== "accepted")) continue;
+    // An accepted immediate parent may still depend on an ancestor under repair.
+    if (!canStart(c, t.key)) continue;
     // Shared resources: one task at a time on the same file or screen (principle 3).
     const busy = tasks.of(id).filter((x) => ACTIVE.has(x.state)).map((x) => plan.tasks.find((p) => p.key === x.key)).filter((x): x is PlanTask => !!x);
     if (t.resources.some((r) => busy.some((b) => b.resources.includes(r)))) continue;
@@ -125,7 +125,7 @@ function settle(id: string) {
 }
 
 function canStart(c: ChantierRecord, key: string): boolean {
-  return planOf(c).edges.filter((e) => e.to === key).every((e) => tasks.get(c.id, e.from)?.state === "accepted");
+  return [...upstreamOf(planOf(c), key)].every((up) => tasks.get(c.id, up)?.state === "accepted");
 }
 
 /** Copies the artifacts of the tasks `t` waits on into its bot's library, for this attempt. Bounded; text and binary. */
@@ -322,8 +322,11 @@ function sendBack(c: ChantierRecord, t: PlanTask, failed: CheckResult[], report:
   const blamed = failed.find((x) => x.blame)?.blame;
   const unit = (blamed && plan.tasks.find((x) => x.key === blamed)) || t;
   if (unit.key !== t.key) tasks.set(c.id, t.key, { state: "waiting", note: ct(locOf(c), "waits for “{task}” to be repaired, then checks again", { task: unit.title }) });
-  if (unit.integration) { escalate(c, unit, report); return; }
   const st = tasks.get(c.id, unit.key)!;
+  // Another check may have already requested this upstream repair. Never overwrite
+  // its active goal, owner decision, or stopped state with a duplicate attempt.
+  if (unit.key !== t.key && st.state !== "accepted") { settle(c.id); return; }
+  if (unit.integration) { escalate(c, unit, report); return; }
   if (st.attempts >= plan.maxAttempts + st.extra) { escalate(c, unit, report); return; }
   // Tasks after the unit that were already accepted are not redone; integration tasks recheck once it is accepted again.
   dispatch(c, unit, report, ownerNote);
