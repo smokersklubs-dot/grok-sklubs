@@ -239,6 +239,8 @@ const jobOf = new WeakMap<Trigger, number>();
 
 /** The queue row of the turn each lane is running (marked done in the same instant its turn stops being "under way"). */
 const runningJob = new LaneMap<number>();
+/** Read-only projection: the exact queue row currently owned by this process in the stated lane. */
+export const ownsRunningQueue = (botId: string, thread: number, id: number) => runningJob.lanesOf(botId).some(([,t,job]) => t === thread && job === id);
 
 async function runQueued(id: number | null, botId: string, trigger: Trigger) {
   // "Pause": a paused bot starts nothing. Its work waits in the queue, in order, until it is resumed (or is let go, for
