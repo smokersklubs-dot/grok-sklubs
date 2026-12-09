@@ -5,6 +5,7 @@ import {bots,rows} from "./store.js";
 import {attachmentAt,openLibraryFile,storeBytes,checkLibraryUpload} from "./computer.js";
 import {inspectCreativeGLB} from "./creative-glb-inspect.js";
 import {inspectCreativeImage} from "./creative-image-inspection.js";
+import {prepareComputeBundle,type StagedBundle} from "./creative-compute-bundle.js";
 import type {createCreativeQueue,QueueScope} from "./creative-compute-queue.js";
 
 type Queue=ReturnType<typeof createCreativeQueue>;
@@ -53,7 +54,10 @@ function existing(botId:string,folder:string,name:string,bytes:Buffer){
  * and bot privacy (including sharing settings), bound to exact job, generation and thread.
  * Initial implementation supports owner-only main conversations. Staging source is host-only.
  */
-export async function deliverComputeModel(queue:Queue,s:DeliveryScope,id:string,stage:StagedModel,authorize:(scope:DeliveryScope,jobId:string)=>boolean,signal:AbortSignal){
+type Item={folder:string;name:string;bytes:Buffer};
+type PreparedDelivery={items:Item[];message:string};
+type Authorize=(scope:DeliveryScope,jobId:string)=>boolean;
+async function deliverComputeItems(queue:Queue,s:DeliveryScope,id:string,prepare:(job:Job)=>Promise<PreparedDelivery>,authorize:Authorize,signal:AbortSignal){
  if(process.env.CM07_DELIVERY_ENABLED!=="1"||active.has(id)||active.size>=2)return fail();
  active.add(id);
  try{
@@ -63,9 +67,9 @@ export async function deliverComputeModel(queue:Queue,s:DeliveryScope,id:string,
    if(s.thread!==0||!bot||bot.userId!==s.userId||bot.generation!==s.generation||authorize(s,id)!==true)return fail();
    return bot;
   };
-  check();const job=queue.read(scope,id),out=await prepareComputeModelDelivery(job,stage);
+  check();const job=queue.read(scope,id),out=await prepare(job);
   const current=()=>{const bot=check(),j=queue.read(scope,id);if(j.state!=="succeeded"||j.artifact!==job.artifact||j.digest!==job.digest)return fail();return bot;};
-  const items=[{folder:"models",name:"cm07-"+id+".glb",bytes:out.glb},{folder:"images",name:"cm07-"+id+".png",bytes:out.png},{folder:"models",name:"cm07-"+id+".json",bytes:out.report}];
+  const items=out.items;
   const receipt=()=>q.get<Receipt>("SELECT user_id,bot_id,generation,thread,manifest_digest,row_seq FROM cm07_deliveries WHERE job_id=?",id);
   const replay=(r:Receipt)=>{
    current();if(r.user_id!==s.userId||r.bot_id!==s.botId||r.generation!==s.generation||r.thread!==s.thread||r.manifest_digest!==job.artifact)return fail();
@@ -86,10 +90,24 @@ export async function deliverComputeModel(queue:Queue,s:DeliveryScope,id:string,
   });
   current();
   try{
-   const row=rows.append(bot,{kind:"message",role:"assistant",text:"Modèle 3D GLB et aperçu PNG vérifiés — qualité artistique à examiner. La source Blender n’est pas encore livrée.",attachments},s.thread,seq=>{
+   const row=rows.append(bot,{kind:"message",role:"assistant",text:out.message,attachments},s.thread,seq=>{
     current();q.run("INSERT INTO cm07_deliveries(job_id,user_id,bot_id,generation,thread,manifest_digest,row_seq,created_at) VALUES(?,?,?,?,?,?,?,?)",id,s.userId,s.botId,s.generation,s.thread,job.artifact!,seq,Date.now());
    });
    bots.bumpUnread(bot.id);return {delivered:true as const,replayed:false,rowSeq:row.seq};
   }catch(e){const committed=receipt();if(committed)return replay(committed);throw e;}
  }finally{active.delete(id);}
+}
+
+export function deliverComputeModel(queue:Queue,s:DeliveryScope,id:string,stage:StagedModel,authorize:Authorize,signal:AbortSignal){
+ return deliverComputeItems(queue,s,id,async job=>{
+  const out=await prepareComputeModelDelivery(job,stage);
+  return {items:[{folder:"models",name:"cm07-"+id+".glb",bytes:out.glb},{folder:"images",name:"cm07-"+id+".png",bytes:out.png},{folder:"models",name:"cm07-"+id+".json",bytes:out.report}],message:"Modèle 3D GLB et aperçu PNG vérifiés — qualité artistique à examiner. La source Blender n’est pas encore livrée."};
+ },authorize,signal);
+}
+// Explicit alternative delivery mode: first committed receipt fixes the attachment set.
+export function deliverComputeBundle(queue:Queue,s:DeliveryScope,id:string,stage:StagedBundle,authorize:Authorize,signal:AbortSignal){
+ return deliverComputeItems(queue,s,id,async job=>{
+  const out=await prepareComputeBundle(job,stage);
+  return {items:[{folder:"models",name:"cm07-"+id+"-sources.zip",bytes:out.zip}],message:"Projet source ZIP — intégrité des fichiers vérifiée. Télécharger et examiner avant ouverture dans Blender ou Godot. Aucune exécution automatique ni certification artistique."};
+ },authorize,signal);
 }
