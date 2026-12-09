@@ -116,6 +116,26 @@ export function createCreativeQueue(db:DatabaseSync,limits:QueueLimits,admit:Adm
    const j=get(jobId);if(confirmedStopped!==true||!j||j.worker!==worker||j.state!=="quarantined")return err();
    db.prepare("UPDATE cm07_jobs SET state='failed',fence=NULL,expires=NULL,updated=? WHERE id=?").run(clock(),jobId);return publicJob(get(jobId)!);
   });},
+  // Host/operator only: one consistent aggregate query, no tenant, job, worker or fence identifiers.
+  // Expired claims still consume capacity until independent stop confirmation.
+  resourceSnapshot(){
+   const observedAt=clock();
+   const row=db.prepare(`SELECT
+    count(CASE WHEN state='queued' THEN 1 END) AS queued,
+    count(CASE WHEN state='queued' AND priority=1 THEN 1 END) AS priorityQueued,
+    count(CASE WHEN state IN ${active} THEN 1 END) AS reservedJobs,
+    count(CASE WHEN state='quarantined' THEN 1 END) AS quarantined,
+    count(CASE WHEN state IN ('leased','running','cancel-requested') AND expires<=? THEN 1 END) AS expiredUnreconciled,
+    coalesce(sum(CASE WHEN state IN ${active} THEN cpu ELSE 0 END),0) AS cpu,
+    coalesce(sum(CASE WHEN state IN ${active} THEN ramMiB ELSE 0 END),0) AS ramMiB,
+    coalesce(sum(CASE WHEN state IN ${active} THEN gpu ELSE 0 END),0) AS gpu,
+    coalesce(sum(CASE WHEN state IN ${active} THEN vramMiB ELSE 0 END),0) AS vramMiB
+    FROM cm07_jobs`).get(observedAt)!;
+   const reserved={cpu:Number(row.cpu),ramMiB:Number(row.ramMiB),gpu:Number(row.gpu),vramMiB:Number(row.vramMiB)};
+   const capacity={...limits.capacity};
+   const remaining={cpu:Math.max(0,capacity.cpu-reserved.cpu),ramMiB:Math.max(0,capacity.ramMiB-reserved.ramMiB),gpu:Math.max(0,capacity.gpu-reserved.gpu),vramMiB:Math.max(0,capacity.vramMiB-reserved.vramMiB)};
+   return {observedAt,queued:Number(row.queued),priorityQueued:Number(row.priorityQueued),reservedJobs:Number(row.reservedJobs),quarantined:Number(row.quarantined),expiredUnreconciled:Number(row.expiredUnreconciled),capacity,reserved,remaining,executionAuthorized:false as const};
+  },
   usage(){return usage();}
  };
 }
