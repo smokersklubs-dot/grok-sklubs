@@ -11,6 +11,7 @@ import "./SecretMasking.css";
 export interface PresetInfo {
   preset: string; name: string; baseUrl: string; images: boolean; models: ApiProviderModel[];
   keysUrl?: string; source?: string; checkedOn?: string; listsModels?: boolean; modelsUrl?: string; local?: boolean;
+  free?: boolean; freeTrains?: boolean; freeSource?: string;
 }
 export type Presets = Record<string, PresetInfo>;
 
@@ -20,7 +21,8 @@ const host = (u: string) => { try { return new URL(u).host; } catch { return u; 
 
 export function PresetTiles({ presets, taken, onPick }: { presets: Presets; taken: Set<string>; onPick: (p: PresetInfo) => void }) {
   const t = useT();
-  const list = Object.values(presets).filter(TILE);
+  // Free tiers first (modelpresets.ts `free`), the rest in the server's order.
+  const list = Object.values(presets).filter(TILE).sort((a, b) => Number(!!b.free) - Number(!!a.free));
   if (!list.length) return null;
   return (
     <>
@@ -28,7 +30,7 @@ export function PresetTiles({ presets, taken, onPick }: { presets: Presets; take
       <ul className="preset-grid" aria-label={t("presets.heading")}>
         {list.map((p) => (
           <li key={p.preset} className="preset-tile">
-            <span className="preset-name">{p.name}{taken.has(p.preset) && <span className="muted small"> · {t("presets.added")}</span>}</span>
+            <span className="preset-name">{p.name}{p.free && <span className="preset-free" title={t("presets.freeTitle")}>{t("presets.free")}</span>}{taken.has(p.preset) && <span className="muted small"> · {t("presets.added")}</span>}</span>
             <span className="muted small truncate">{p.local ? t("presets.local") : host(p.baseUrl)}</span>
             <span className="preset-actions">
               <button type="button" className="btn btn-small" onClick={() => onPick(p)}><Icon name="plus" size={14} /> {t("presets.add")}</button>
@@ -50,6 +52,9 @@ export function PresetHints({ p }: { p: PresetInfo | undefined }) {
     <div className="preset-hints">
       {p.keysUrl && !p.local && <a href={p.keysUrl} target="_blank" rel="noopener noreferrer"><Icon name="key" size={13} /> {t("presets.createKeyAt", { name: p.name })}</a>}
       {p.local && <span className="field-hint">{t("presets.localKey")}</span>}
+      {p.free && !p.local && (
+        <span className="field-hint">{t("presets.freeTitle")}{p.freeTrains && <> {t("presets.freeTrains")}</>} {p.freeSource && <a href={p.freeSource} target="_blank" rel="noopener noreferrer">{host(p.freeSource)}</a>}</span>
+      )}
       {p.listsModels === false && (
         <span className="field-hint">{t("presets.typeModel")} {p.modelsUrl && <a href={p.modelsUrl} target="_blank" rel="noopener noreferrer">{t("presets.modelsPage")}</a>}</span>
       )}

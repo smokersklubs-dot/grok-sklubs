@@ -44,7 +44,7 @@ after(() => http.close());
 
 const { NVIDIA_BUILD_URL, NVIDIA_FREE_MODELS, NVIDIA_FREE_PRESET } = await import("../src/nvidia-build-config.js");
 
-const IDS = ["deepseek", "openrouter", "openai", "xai", "mistral", "groq", "together", "fireworks", "gemini", "cerebras", "moonshot", "zai", "ollama", "lmstudio"];
+const IDS = ["deepseek", "openrouter", "openai", "xai", "mistral", "groq", "together", "fireworks", "gemini", "cerebras", "moonshot", "zai", "ollama", "lmstudio", "sambanova"];
 
 test("ten or more verified presets: an official address, a key page, a cited source and date, no invented model or price", () => {
   assert.deepEqual(Object.keys(PRESETS).sort(), [...IDS, CLOUDFLARE_FREE_PRESET, NVIDIA_FREE_PRESET].sort());
@@ -54,7 +54,7 @@ test("ten or more verified presets: an official address, a key page, a cited sou
     assert.equal(p.preset, id);
     assert.match(p.keysUrl, /^https:\/\//, `${id}: « Créer une clé »`);
     assert.match(p.source, /^https:\/\//, `${id}: the official page it was read on`);
-    assert.equal(p.checkedOn, "2026-11-30");
+    assert.equal(p.checkedOn, id === "sambanova" ? "2026-12-09" : "2026-11-30");
     assert.deepEqual(p.models, [], `${id}: models come from the provider's own list, never written here`);
     assert.equal(typeof p.listsModels, "boolean");
     if (!p.listsModels) assert.match(p.modelsUrl, /^https:\/\//, `${id}: where to read the model names`);
@@ -74,9 +74,20 @@ test("ten or more verified presets: an official address, a key page, a cited sou
   assert.deepEqual(nvidia.models.map(({ id }) => id), NVIDIA_FREE_MODELS);
 });
 
+test("free tiers: each « Gratuit » mark cites the vendor's own page; a trial or pay-as-you-go offer is not marked", () => {
+  const all = PRESETS as Record<string, any>;
+  const free = Object.keys(all).filter((id) => all[id].free).sort();
+  assert.deepEqual(free, [CLOUDFLARE_FREE_PRESET, NVIDIA_FREE_PRESET, "gemini", "groq", "lmstudio", "mistral", "ollama", "sambanova"].sort());
+  for (const id of free) if (!all[id].local) assert.match(all[id].freeSource, /^https:\/\//, `${id}: where the free tier is written`);
+  assert.equal(all.cerebras.free, undefined, "Cerebras gives a 30-day trial, not a free tier");
+  for (const id of ["mistral", "gemini"]) assert.equal(all[id].freeTrains, true, `${id}: free-tier requests may train the vendor's models`);
+  assert.equal(all.sambanova.baseUrl, "https://api.sambanova.ai/v1");
+  assert.equal(all.sambanova.keysUrl, "https://cloud.sambanova.ai/apis");
+});
+
 test("the list sent to the browser: local programs only when the server may reach private addresses", async () => {
   const hosted = (await call("GET", "/api-providers")).json.presets;
-  assert.ok(hosted.groq && hosted.mistral && hosted.gemini);
+  assert.ok(hosted.groq && hosted.mistral && hosted.gemini && hosted.sambanova.free);
   assert.equal(hosted.ollama, undefined, "no local program on a server that does not reach private addresses");
   process.env.ALLOW_PRIVATE_FETCH = "1";
   try {

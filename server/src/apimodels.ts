@@ -59,6 +59,8 @@ export const PRESETS: Record<string, Preset> = {
     baseUrl: "https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1",
     keysUrl: "https://dash.cloudflare.com/profile/api-tokens",
     source: "https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/", checkedOn: "2026-12-05",
+    // Workers AI's daily free allocation (https://developers.cloudflare.com/workers-ai/platform/pricing/).
+    free: true, freeSource: "https://developers.cloudflare.com/workers-ai/platform/pricing/",
     models: [{ id: CLOUDFLARE_FREE_MODEL, contextWindow: 131072, input: null, output: null, cached: null }],
   },
 };
