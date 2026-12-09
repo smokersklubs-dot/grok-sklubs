@@ -38,6 +38,27 @@ try{
     assert.equal(await page.locator('#progress').inputValue(),'1');
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth),true);
     await page.screenshot({path:new URL('artifacts/editor-'+viewport.width+'.png',import.meta.url).pathname,fullPage:true});
+    // Real graphical keyframe editing, playback and serialization.
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await page.locator('#cinematic').check();
+    assert.equal(await page.locator('#opacity').isDisabled(),true);
+    await page.locator('#key-property').selectOption('rotation');
+    const seek=async v=>page.locator('#progress').evaluate((el,n)=>{el.value=String(n);el.dispatchEvent(new Event('input',{bubbles:true}));},v);
+    await seek(0);await page.locator('#key-value').fill('0');await page.locator('#key-add').click();
+    await seek(1);await page.locator('#key-value').fill('30');await page.locator('#key-ease').selectOption('inOut');await page.locator('#key-add').click();
+    assert.equal(await page.locator('#tracks button').count(),2);
+    await seek(0);await page.waitForTimeout(100);const frame0=await page.locator('#canvas canvas').first().evaluate(c=>c.toDataURL());
+    await seek(.5);await page.waitForTimeout(100);const frame1=await page.locator('#canvas canvas').first().evaluate(c=>c.toDataURL());
+    assert.notEqual(frame1,frame0);
+    await page.locator('#tracks button').last().click();assert.equal(await page.locator('#key-value').inputValue(),'30');
+    const [animated]=await Promise.all([page.waitForEvent('download'),page.locator('#timeline-export').click()]);
+    const project=JSON.parse(await readFile(await animated.path(),'utf8'));assert.deepEqual(project.timeline.tracks[0].keys,[{time:0,value:0,ease:'linear'},{time:4,value:30,ease:'inOut'}]);
+    await page.locator('#key-remove').click();assert.equal(await page.locator('#tracks button').count(),1);
+    await page.locator('#timeline-import').setInputFiles({name:'animation.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project))});
+    await page.waitForFunction(()=>document.querySelector('#status').textContent==='Projet animé importé.');
+    assert.equal(await page.locator('#tracks button').count(),2);
+    await seek(.5);await page.screenshot({path:new URL('artifacts/timeline-'+viewport.width+'.png',import.meta.url).pathname,fullPage:true});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth),true);
     assert.deepEqual(errors,[]);assert.deepEqual(external,[]);await page.close();
   }
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
