@@ -21,7 +21,7 @@ export async function trimStudioCutout(bytes:Buffer,marginPercent:number,signal:
  const pad=Math.ceil(Math.max(right-left+1,bottom-top+1)*marginPercent/100);
  const x=Math.max(0,left-pad),y=Math.max(0,top-pad),endX=Math.min(w,right+1+pad),endY=Math.min(h,bottom+1+pad);
  const crop={left:x,top:y,width:endX-x,height:endY-y};
- const output=await image.extract(crop).png().toBuffer();
+ const output=await sharp(data,{raw:{width:w,height:h,channels:4}}).extract(crop).png().toBuffer();
  signal.throwIfAborted();
  if(output.length>MAX_OUTPUT_BYTES)throw Error("Trimmed cutout exceeds output limit");
  return {bytes:output,crop,source:{width:w,height:h}};
