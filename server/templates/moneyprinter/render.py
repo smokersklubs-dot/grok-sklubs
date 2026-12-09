@@ -111,6 +111,21 @@ def duck_commands(index, points, temp):
     return f",asendcmd=f='{commands}',volume@duck{index}=volume={points[0][1]:.6f}"
 
 
+def clip_fade_filters(clip):
+    length = (clip["outPoint"] - clip["inPoint"]) / clip.get("speed", 1)
+    fade_in, fade_out = clip.get("fadeIn", 0), clip.get("fadeOut", 0)
+    if not all(isinstance(v, (int, float)) and math.isfinite(v) and 0 <= v <= 5 for v in (fade_in, fade_out)):
+        raise ValueError("Invalid clip fades")
+    scale = min(1, length / (fade_in + fade_out)) if fade_in + fade_out else 1
+    fade_in, fade_out = fade_in * scale, fade_out * scale
+    filters = []
+    if fade_in:
+        filters.append(f"afade=t=in:st=0:d={fade_in:.6f}")
+    if fade_out:
+        filters.append(f"afade=t=out:st={length-fade_out:.6f}:d={fade_out:.6f}")
+    return ",".join(filters) + "," if filters else ""
+
+
 def mix_tracks(clips, inputs, total, temp, ducking=None):
     args, chains, labels = [], [], []
     for index, clip in enumerate(clips):
@@ -120,7 +135,7 @@ def mix_tracks(clips, inputs, total, temp, ducking=None):
         delay = round(clip["start"] * 48000)
         duck = duck_commands(index, ducking["points"], temp) if ducking and clip.get("duck") in ducking["tracks"] else ""
         chains.append(f"[{index}:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,"
-                      f"asetpts=PTS-STARTPTS,{tempo(clip)}volume={clip.get('volume', 1)},adelay={delay}S:all=1{duck}[a{index}]")
+                      f"asetpts=PTS-STARTPTS,{tempo(clip)}{clip_fade_filters(clip)}volume={clip.get('volume', 1)},adelay={delay}S:all=1{duck}[a{index}]")
         labels.append(f"[a{index}]")
     chains.append("".join(labels) + f"amix=inputs={len(clips)}:normalize=0,apad[mixed]")
     result = temp / "soundtrack.wav"
