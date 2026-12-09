@@ -1,0 +1,55 @@
+# WF01 + DS01 — Native Workflow & Design Studio | 2026-12-09
+
+## Scope and evidence
+Inspection of main confirmed:
+- server/src/automations.ts: owner-scoped triggers, chained routines, execution modes and existing business rules.
+- server/src/scheduler.ts: cron/once/watch trigger scheduling and quota/paused checks.
+- server/src/flows.ts: browser replay, per-step evidence and per-run human approvals.
+- server/src/brandkit.ts: persisted brand palette, fonts, contrast/accessibility.
+- server/src/artifact-design.ts: existing licensed Atelier Zero / OpenDesign assets.
+
+Existing concurrent work: #111, #113–#123, #124, #125–#127; particularly the visual editor (WD02) and Creative Studio branches. Do not copy or replace them. Rebase/cherry-pick selectively after owner review.
+
+## Deliverables in this branch
+- WF01 phase A: pure draft-only graph contract and validator in server/src/workflow-draft.ts.
+- Validation tests in server/test/workflow-draft.test.ts.
+- No new DB tables, HTTP routes, deployment, external integrations, agent privileges or background workers.
+- Draft status cannot directly activate external actions. Caller must derive ownerId from authenticated session.
+
+## Reuse matrix
+| Capability | Existing source | Decision |
+|---|---|---|
+| Scheduled and event triggers | scheduler.ts, automations.ts | Extend via adapter, no rewrite |
+| Recorded browser automation | flows.ts | Reuse with per-run approval |
+| Jobs and mission board | workboard.ts | Integrate status later |
+| Connector registry | connectors.ts, apiconnectors.ts | Existing authorization paths only |
+| Brand identity | brandkit.ts | Reuse |
+| Creative artifacts | artifact-design.ts | Preserve upstream notices |
+| Native canvas and motion layers | WD02 PR stack | Coordinate before touching |
+| Visual node editor | xyflow/xyflow MIT | Evaluate @xyflow/react, do not add dependency until integration |
+| Third-party workflow engine | n8n Sustainable Use License | Reference only; commercial embedding not approved |
+| Social scheduling | Postiz AGPL-3.0 | API adapter evaluation; no copying proprietary implementation |
+| Open Design | nexu-io/open-design Apache-2.0 | Selective per-file audit, not bulk incorporation |
+
+## DS01 — detailed source audit required before copying
+1. Pin exact OpenDesign commit SHA; inventory DESIGN.md, components, templates, skills, imported design assets and lockfiles.
+2. Build per-file provenance and SPDX matrix. Root Apache-2.0 does not automatically clear every bundled asset or dependency.
+3. Compare with WD02/brandkit/artifact-design; list collisions and pick selective modules.
+4. Preserve license/notice headers and original attribution. No paid models or APIs enabled without explicit approval.
+5. Produce original native UI composition, editable canvas, layer controls, asset access policy and export contracts.
+6. Confirm the app is tenant-isolated and does not index SKLUBS private data into the Deep Scanner or collective memory.
+
+## WF01 next implementation gates
+1. Persist drafts in owner-scoped storage (transactional CRUD, optimistic versioning, audit).
+2. Extend schema validation with typed node settings, bounded loops, edge conditions, secret references and template version migration.
+3. Provide a dry-run planner first. No connector write, publishing, sending, payment or filesystem mutation in preview.
+4. Build a resumable execution state machine with outbox/idempotency keys, lease, retry policy and cancel handling.
+5. Require explicit human approval for any externally consequential step; approval tied to exact run + node + payload hash.
+6. Add trace/run history, tenancy tests, restart tests and load tests.
+7. Integrate React Flow editor only after engine gates pass, then wire navigation and agent-generated drafts.
+
+## Qualification
+Tests are written but not executed by this connector. Required commands:
+`cd server && npm run typecheck && npm test -- --test-name-pattern=WF01`
+Check actual test runner argument handling; if pattern forwarding is unsupported, use `npx tsx --test test/workflow-draft.test.ts`.
+Do not merge or deploy until CI and regression checks pass.
