@@ -18,6 +18,7 @@ if(manifest[key]&&manifest[key].integrity!==integrity)throw Error('Immutable run
 mkdirSync(dest,{recursive:true});if(existsSync(join(dest,file))&&!readFileSync(join(dest,file)).equals(bytes))throw Error('Existing bundle differs');
 writeFileSync(join(dest,file),bytes);
 writeFileSync(join(dest,'THREE-LICENSE'),readFileSync(join(studio,'node_modules/three/LICENSE')));
+const apache=readFileSync(process.env.CM064_APACHE_LICENSE??'/usr/share/common-licenses/Apache-2.0');if(!apache.toString('utf8').includes('Apache License')||!apache.toString('utf8').includes('Version 2.0'))throw Error('Provide verified Apache-2.0 license text');writeFileSync(join(dest,'RAPIER-LICENSE'),apache);
 writeFileSync(join(dest,'RAPIER-LICENSE-NOTICE'),'Apache-2.0 — Copyright 2020 Dimforge EURL. https://github.com/dimforge/rapier.js/blob/master/LICENSE\nFull license included in standalone qualification distribution.\n');
 manifest[key]={file,integrity,licence:'MIT AND Apache-2.0',source:'local reviewed CM06.4 studio source and pinned npm packages'};
 writeFileSync(manifestPath+'.tmp',JSON.stringify(manifest,null,2)+'\n');renameSync(manifestPath+'.tmp',manifestPath);
