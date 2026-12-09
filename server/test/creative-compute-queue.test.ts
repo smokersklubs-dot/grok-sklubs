@@ -43,8 +43,8 @@ test("queued job persists across connection close and reopen",t=>{const dir=mkdt
 
 test("resource telemetry retains expired reservations, distinguishes priority, and exposes no tenant identifiers",t=>{
  const {q,advance}=fixture(t);
- const job=q.enqueue(a,spec("private-job"));q.enqueue(b,spec("priority",1));
- const claim=q.claim(worker,1000)!;
+ const job=q.enqueue(a,spec("private-job"));
+ const claim=q.claim(worker,1000)!;q.enqueue(b,spec("priority",1));
  assert.equal(claim.job.id,job.id);
  advance(1001);
  const snapshot=q.resourceSnapshot();
