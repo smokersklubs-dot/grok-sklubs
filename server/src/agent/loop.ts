@@ -45,7 +45,7 @@ import { activeScope, beginScope, endScope, overCheckpoint, raiseCheckpoint, res
 import { addJournal } from "../journal.js";
 import { bindCall } from "./bind.js";
 import { rules, type RuleScope } from "../rules.js";
-import { q } from "../db.js";
+import { db, q } from "../db.js"; import { persistLinkedQueue } from "./mission-queue-link.js";
 import { createGoal, goalAfterTurn, goalCommand, goalNote, goals, startRound, type GoalRecord } from "./goals.js";
 import { checkpoints } from "./spend.js"; import { priorityForOrigin } from "./mission-resource-policy.js"; import { reportWakeAllowed } from "./mission-reporting-runtime.js";
 import { compactHistory, compactIfLong, contextWindowOf, prepareMessages, turnContextTokens } from "./context.js";
@@ -213,8 +213,8 @@ export function inQueue<T>(botId: string, job: () => Promise<T>, lane = MAIN_LAN
  * persisted job status (superbot server/src/db.rs, runner.rs:368-381).
  */
 export function enqueue(botId: string, trigger: Trigger, onPersisted?: (id: number) => void) {
-  const id = botQueue.add(botId, trigger);
-  if (onPersisted) { if (id === null) throw Error("Durable queue unavailable"); onPersisted(id); } if (id !== null) { liveJobs.add(id); jobOf.set(trigger, id); }
+  const id = onPersisted ? persistLinkedQueue(db,()=>botQueue.add(botId,trigger),onPersisted) : botQueue.add(botId, trigger);
+  if (id !== null) { liveJobs.add(id); jobOf.set(trigger, id); }
   void inQueue(botId, () => runQueued(id, botId, trigger), laneOf(botId, trigger)).catch(() => {});
 }
 
@@ -525,7 +525,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
   if (!bot || bot.kind !== "agent") return;
   const user = users.byId(bot.userId);
   if (!user) return;
-  if (trigger.kind==="system" && trigger.missionReport && !reportWakeAllowed(bot,trigger.missionReport)) return;
+  if (trigger.kind==="system" && trigger.missionReport && !reportWakeAllowed(bot,trigger.missionReport,jobOf.get(trigger)??null)) return;
   // Goal mode (goals.ts). A round queued for a goal that was paused or stopped meanwhile does not run, nor one that would
   // land on an approval or a spend checkpoint the bot waits on (it would supersede the approval): the goal goes on once
   // that is settled.

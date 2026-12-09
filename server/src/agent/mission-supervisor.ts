@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
+import {missionSavepoint} from "./mission-queue-link.js";
 export type MissionTask={id:string;bot:string;message:string;dependsOn:string[]};
 type State="planned"|"dispatching"|"queued"|"uncertain"|"accepted"|"rejected";
 type Row={task:string;bot:string;message:string;dependencies:string;state:State;queue_id:number|null;dispatched:number|null;evidence:number|null};
@@ -36,7 +37,7 @@ export function createMissionPlanStore(db:DatabaseSync,clock=Date.now){
   sourceRefs(board:string){return rows(board).flatMap(r=>{if(r.queue_id===null)return [];const found=db.prepare("SELECT trigger FROM bot_queue WHERE id=? AND bot_id=?").get(r.queue_id,r.bot);if(typeof found?.trigger!=="string")return [];try{const t=JSON.parse(found.trigger);return t.kind==="bot"&&Number.isSafeInteger(t.thread)&&t.thread>0?[{task:r.task,bot:r.bot,seq:t.thread as number}]:[];}catch{return [];}});},
   ready(board:string){return ready(board).map(r=>({id:r.task,bot:r.bot,message:r.message,dependsOn:JSON.parse(r.dependencies) as string[]}));},
   claim(board:string,task:string){return tx(()=>{if(!ready(board).some(r=>r.task===task))return false;return Number(db.prepare("UPDATE ma03_tasks SET state='dispatching',dispatched=? WHERE board=? AND task=? AND state='planned'").run(clock(),board,task).changes)===1;});},
-  queued(board:string,task:string,id:number){return tx(()=>{const r=rows(board).find(x=>x.task===task);if(!r||r.state!=="dispatching"||!Number.isSafeInteger(id)||id<1||!db.prepare("SELECT 1 FROM bot_queue WHERE id=? AND bot_id=? AND status='pending'").get(id,r.bot))return fail();if(db.prepare("SELECT 1 FROM ma03_tasks WHERE queue_id=?").get(id))return fail();db.prepare("UPDATE ma03_tasks SET state='queued',queue_id=? WHERE board=? AND task=?").run(id,board,task);});},
+  queued(board:string,task:string,id:number){return missionSavepoint(db,()=>{const r=rows(board).find(x=>x.task===task);if(!r||r.state!=="dispatching"||!Number.isSafeInteger(id)||id<1||!db.prepare("SELECT 1 FROM bot_queue WHERE id=? AND bot_id=? AND status='pending'").get(id,r.bot))return fail();if(db.prepare("SELECT 1 FROM ma03_tasks WHERE queue_id=?").get(id))return fail();db.prepare("UPDATE ma03_tasks SET state='queued',queue_id=? WHERE board=? AND task=?").run(id,board,task);});},
   uncertain(board:string,task:string){db.prepare("UPDATE ma03_tasks SET state='uncertain' WHERE board=? AND task=? AND state='dispatching'").run(board,task);},
   review(board:string,task:string,evidence:number,accept:boolean){return tx(()=>{
    const r=rows(board).find(x=>x.task===task);if(!r||r.state!=="queued"||queue(r)!=="done"||!Number.isSafeInteger(evidence)||evidence<1||typeof accept!=="boolean")return fail();

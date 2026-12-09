@@ -1,5 +1,6 @@
 import {randomUUID} from "node:crypto";
 import type {DatabaseSync} from "node:sqlite";
+import {missionSavepoint} from "./mission-queue-link.js";
 type Batch={id:string;board:string;lead:string;generation:number;after_seq:number;through_seq:number;created:number;queue_id:number|null;state:"claimed"|"queued"|"uncertain"};
 type Candidate={board:string;owner:string;lead:string};
 const fail=():never=>{throw Error("Mission report unavailable");};
@@ -26,9 +27,9 @@ export function createMissionReporting(db:DatabaseSync,clock=Date.now){
     db.prepare("INSERT INTO ma03_report_batches VALUES(?,?,?,?,?,?,?,?,?)").run(b.id,board,lead,generation,after,b.through_seq,b.created,null,b.state);return b;
    });
   },
-  queued(id:string,queueId:number){return tx(()=>{const b=batch(id);if(!b||b.state!=="claimed"||!db.prepare("SELECT 1 FROM bot_queue WHERE id=? AND bot_id=? AND status='pending'").get(queueId,b.lead))return fail();db.prepare("UPDATE ma03_report_batches SET state='queued',queue_id=? WHERE id=?").run(queueId,id);db.prepare("UPDATE ma03_reporting SET cursor=? WHERE board=?").run(b.through_seq,b.board);});},
+  queued(id:string,queueId:number){return missionSavepoint(db,()=>{const b=batch(id);if(!b||b.state!=="claimed"||!db.prepare("SELECT 1 FROM bot_queue WHERE id=? AND bot_id=? AND status='pending'").get(queueId,b.lead))return fail();db.prepare("UPDATE ma03_report_batches SET state='queued',queue_id=? WHERE id=?").run(queueId,id);db.prepare("UPDATE ma03_reporting SET cursor=? WHERE board=?").run(b.through_seq,b.board);});},
   uncertain(id:string){db.prepare("UPDATE ma03_report_batches SET state='uncertain' WHERE id=? AND state='claimed'").run(id);},
-  allowed(board:string,id:string,lead:string,generation:number){const b=batch(id);return !!b&&b.board===board&&b.lead===lead&&b.generation===generation&&b.state==="queued"&&config(board)?.enabled===1&&!!db.prepare("SELECT 1 FROM ma03_boards WHERE id=? AND closed IS NULL").get(board);},
+  allowed(board:string,id:string,lead:string,generation:number,queueId?:number){const b=batch(id);return !!b&&b.board===board&&b.lead===lead&&b.generation===generation&&(queueId===undefined||b.queue_id===queueId)&&b.state==="queued"&&config(board)?.enabled===1&&!!db.prepare("SELECT 1 FROM ma03_boards WHERE id=? AND closed IS NULL").get(board);},
   cards(owner:string,lead:string){
    const list=db.prepare("SELECT id,title FROM ma03_boards WHERE owner=? AND lead=? AND closed IS NULL ORDER BY created DESC,id LIMIT 8").all(owner,lead) as {id:string;title:string}[];
    return list.map(m=>{const c=config(m.id),b=last(m.id),counts=db.prepare("SELECT kind,COUNT(*) n FROM ma03_entries WHERE board=? AND author<>? AND "+important+" GROUP BY kind").all(m.id,lead) as {kind:string;n:number}[];

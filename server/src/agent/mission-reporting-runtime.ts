@@ -15,8 +15,8 @@ function primary(bot:BotRecord,board:string){
  if(bots.primary(bot.userId)?.id!==bot.id||bot.disabledTools.includes("team"))return false;
  try{const brief=boards.briefing({owner:bot.userId,bot:bot.id,generation:bot.generation},board);return brief.closed===null;}catch{return false;}
 }
-export function reportWakeAllowed(bot:BotRecord,ref:{board:string;batch:string;generation:number}){
- return active()&&primary(bot,ref.board)&&reporting.allowed(ref.board,ref.batch,bot.id,bot.generation)&&ref.generation===bot.generation;
+export function reportWakeAllowed(bot:BotRecord,ref:{board:string;batch:string;generation:number},queueId:number|null){
+ return queueId!==null&&active()&&primary(bot,ref.board)&&reporting.allowed(ref.board,ref.batch,bot.id,bot.generation,queueId)&&ref.generation===bot.generation;
 }
 // Existing scheduler and bot_queue; no new model, worker, provider or free-standing timer.
 let sweeping=false;
