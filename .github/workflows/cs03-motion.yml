@@ -4,6 +4,9 @@ on:
     paths:
       - 'server/src/studio-motion-sequence.ts'
       - 'server/src/studio-motion-pack.ts'
+      - 'server/src/studio-motion-document.ts'
+      - 'server/test/studio-motion-document.test.ts'
+      - 'server/templates/motion-canvas/**'
       - 'server/test/studio-motion-pack.test.ts'
       - 'server/test/studio-workflows.test.ts'
       - 'server/test/fixtures/cs03-hyperframes-fixture.ts'
@@ -29,7 +32,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
-      - run: npx --no-install tsx --test test/studio-motion-sequence.test.ts test/studio-motion-pack.test.ts
+      - run: npx --no-install tsx --test test/studio-motion-sequence.test.ts test/studio-motion-pack.test.ts test/studio-motion-document.test.ts
         working-directory: server
       - run: npx --no-install tsx --test test/studio-workflows.test.ts
         working-directory: server
@@ -64,4 +67,42 @@ jobs:
         with:
           name: cs03-hyperframes-evidence
           path: ${{ runner.temp }}/cs03-evidence
+          if-no-files-found: warn
+
+  motion-canvas:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      DO_NOT_TRACK: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - name: Install isolated Motion Canvas runtime
+        run: |
+          npm install --prefix "$RUNNER_TEMP/cs03-motion-canvas" --no-audit --no-fund @motion-canvas/core@3.17.2 @motion-canvas/2d@3.17.2 vite@5.4.21 playwright@1.56.1
+          ln -s "$RUNNER_TEMP/cs03-motion-canvas/node_modules" server/templates/motion-canvas/node_modules
+          "$RUNNER_TEMP/cs03-motion-canvas/node_modules/.bin/playwright" install --with-deps chromium
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Render actual native pack and check decoded frames
+        run: |
+          mkdir -p "$RUNNER_TEMP/cs03-motion-canvas-evidence"
+          E="$RUNNER_TEMP/cs03-motion-canvas-evidence"
+          cat > "$E/input.motion.json" <<'JSON'
+          {"format":"sklubot-motion-pack/1","duration":2,"layers":[{"id":"moving","kind":"shape","shape":"rect","start":0,"length":2,"x":0.25,"y":0.5,"w":0.2,"h":0.3,"fill":"#ff0000","keys":[{"p":"x","t":0,"v":0.25},{"p":"x","t":1,"v":0.75}]}]}
+          JSON
+          npx --no-install tsx server/templates/motion-canvas/worker.mjs "$E/input.motion.json" "$E/frames" 320 180 30
+          python3 server/templates/motion-canvas/verify.py "$E/frames"
+          ffmpeg -v error -framerate 30 -i "$E/frames/%06d.png" -c:v libx264 -pix_fmt yuv420p "$E/proof.mp4"
+          ffmpeg -v error -i "$E/proof.mp4" -f null -
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cs03-motion-canvas-evidence
+          path: ${{ runner.temp }}/cs03-motion-canvas-evidence
           if-no-files-found: warn
