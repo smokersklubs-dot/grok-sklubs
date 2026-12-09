@@ -46,6 +46,13 @@ export function reportSections(e:Exchange):ReportSection[]{
    case "toggle":add({title:b.label,text:b.initial?"On":"Off",note:"Initial state only."});return;
    case "button":case "expand":case "collapse":case "copy":case "download":add({title:b.label,text:b.text,note:"Static text; no action executed."});return;
    case "submit":add({title:b.label,text:b.confirmation,note:"Local acknowledgement definition; no submission performed."});return;
+   case "image":case "audio":case "video":add({title:b.item.label,text:b.item.caption,note:"Supplied media descriptor only. Local file bytes are not exported."});return;
+   case "gallery":case "carousel":add({title:b.title,note:"Media descriptors only; local files not exported."});b.items.forEach(i=>add({title:i.label,text:i.caption,note:i.alt}));return;
+   case "document-preview":add({title:b.title,text:b.excerpt,note:"Supplied document excerpt ("+b.format+"); not the original file."});return;
+   case "code-preview":add({title:b.title,text:b.code,note:"Source text only ("+b.language+"); not executed."});return;
+   case "svg-preview":add({title:b.title,note:"Structured SVG geometry is preserved in JSON only."});return;
+   case "media-caption":add({title:"Caption",text:b.text,note:b.credit});return;
+   case "file-card":add({title:b.name,text:b.description,note:"Supplied metadata only: "+b.format+"; "+(b.bytes===null?"unknown size":b.bytes+" bytes")});return;
    case "text":add({title,text:b.text});return;
    case "metric":add({title:heading??b.label,text:b.value});return;
    case "table":add({title,columns:b.columns,rows:b.rows});return;
