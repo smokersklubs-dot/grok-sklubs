@@ -13,16 +13,17 @@ import { sshProfiles, sshLaunchBinding, terminalLaunchAllowed } from "./competit
 import { db } from "./db.js";
 import { terminalRegistry } from "./competitor/terminal-registry.js";
 import { confirmTerminalMutation } from "./competitor/terminal-confirmation.js";
+import { collectTerminalInventory, TERMINAL_INVENTORY_BYTES } from "./competitor/terminal-inventory.js";
 const registry = terminalRegistry(db);
 export const terminalSshProfiles = (bot:BotRecord) => nativeTerminalEnabled(bot) ? sshProfiles(process.env.SKLUBOT_SSH_PROFILES,bot.userId,bot.id).map(p=>({id:p.id,host:p.host,port:p.port,username:p.username})) : [];
-type Command = (args: string[], input?: string) => ReturnType<typeof docker>;
+type Command = (args: string[], input?: string, complete?: boolean) => ReturnType<typeof docker>;
 const checked = async (run: Command, args: string[], input?: string) => {
   const result = await run(args, input);
   if (result.code !== 0 || result.timedOut) fail(409, "Terminal operation failed; check the session or desktop image. No command was replayed.");
   return result.stdout.toString("utf8");
 };
 async function list(run: Command) {
-  const result = await run(terminalArgs("list"));
+  const result = await run(terminalArgs("list"), undefined, true).catch(() => fail(409, "Terminal engine unavailable; the desktop image must include tmux."));
   if (result.code === 0 && !result.timedOut) return terminalSessions(result.stdout.toString("utf8"));
   if (result.code === 1 && !result.timedOut && /no server running|no sessions|error connecting.*No such file or directory/i.test(result.stderr)) return [];
   return fail(409, "Terminal engine unavailable; the desktop image must include tmux.");
@@ -46,7 +47,11 @@ export async function nativeTerminal(bot: BotRecord, action: "list" | "create" |
   let uncertain = false;
   try {
     const result = await withPersonalTerminalComputer(bot.id, bot.userId, workspaceOf(bot.id), action === "create", async name => {
-      const run: Command = (argv, stdin) => docker(["exec", ...(stdin === undefined ? [] : ["-i"]), name, ...argv], { timeoutMs: 12_000, maxBytes: 96_000, input: stdin });
+      const run: Command = (argv, stdin, complete = false) => {
+        const args = ["exec", ...(stdin === undefined ? [] : ["-i"]), name, ...argv];
+        const options = { timeoutMs: 12_000, maxBytes: TERMINAL_INVENTORY_BYTES, input: stdin };
+        return complete ? collectTerminalInventory(sink => docker(args, { ...options, output: sink })) : docker(args, options);
+      };
       const mutate = async (args: string[], stdin?: string) => {
         registry.assertHeld(bot, token);
         uncertain = true;
