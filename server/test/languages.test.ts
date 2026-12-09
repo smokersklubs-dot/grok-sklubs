@@ -81,11 +81,11 @@ test("Japanese, Arabic and Hindi server texts and e-mails", async () => {
   }
   // The HTML e-mail: Arabic is written right to left, its button in Arabic; Japanese and Hindi stay left to right.
   const { linkMailHtml } = await import("../src/accountmail.js");
-  const arMail = linkMailHtml("مرحبًا", "https://sklubot.example/x", "signIn", "ar");
+  const arMail = linkMailHtml("مرحبًا\nhttps://sklubot.example/x", "https://sklubot.example/x", "signIn", "ar");
   assert.match(arMail, /<html lang="ar" dir="rtl">/);
   assert.match(arMail, /تسجيل الدخول/);
-  assert.match(linkMailHtml("こんにちは", "https://sklubot.example/x", "signIn", "ja"), /<html lang="ja" dir="ltr">[\s\S]*ログイン/);
-  assert.match(linkMailHtml("नमस्ते", "https://sklubot.example/x", "reset", "hi"), /<html lang="hi" dir="ltr">[\s\S]*पासवर्ड चुनें/);
+  assert.match(linkMailHtml("こんにちは\nhttps://sklubot.example/x", "https://sklubot.example/x", "signIn", "ja"), /<html lang="ja" dir="ltr">[\s\S]*ログイン/);
+  assert.match(linkMailHtml("नमस्ते\nhttps://sklubot.example/x", "https://sklubot.example/x", "reset", "hi"), /<html lang="hi" dir="ltr">[\s\S]*पासवर्ड चुनें/);
 });
 
 test("server texts: French from its map, Spanish from lang/es.ts, English for a missing text or a language without a file", () => {
