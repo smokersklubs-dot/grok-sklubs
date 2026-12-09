@@ -271,6 +271,8 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "threads:seq": "1",
     // Intelligence Center (intelcenter.ts): an L2 procedure of the central server (deciding is the owner's alone).
     "procedures:slug": "a-procedure", ":slug:version": "1",
+    // Team templates the owner shares with every account (servertemplateroutes.ts): removing one is the owner's alone.
+    "server:id": "srv-alpha",
   };
   if (param === "action" && prev2 === "reach") return "login";
   if (param === "rid" && prev2 === "resources") return "a_conn";

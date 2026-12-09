@@ -680,6 +680,9 @@ const FR: Record<string, string> = {
   "The request took too long.": "La demande a pris trop de temps.", "That address could not be found.": "Cette adresse est introuvable.",
   "That server could not be reached.": "Ce serveur ne répond pas.",
   "That template does not exist.": "Ce modèle n'existe pas.",
+  "Only the owner of this server can share a template with every account.": "Seul le propriétaire de ce serveur peut partager un modèle avec tous les comptes.",
+  "A team template needs at least one bot.": "Un modèle d'équipe doit contenir au moins un bot.",
+  "This server already shares 40 templates: remove one first.": "Ce serveur partage déjà 40 modèles : retires-en un d'abord.",
   "This preview has expired. Open the template or the file again.": "Cet aperçu a expiré. Rouvre le modèle ou le fichier.",
   // « Équipe Sklubot (.md) » (teammdimport.ts).
   "Pasted text": "Texte collé", "Created from the team file “{name}”.": "Créé à partir du fichier d'équipe « {name} ».", "Updated from the team file “{name}”.": "Mis à jour à partir du fichier d'équipe « {name} ».",

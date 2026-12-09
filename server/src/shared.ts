@@ -1133,7 +1133,7 @@ export interface TeamFileRemoved { where: string; field: string; reason: "forbid
 export interface TeamFileSource { kind: "template" | "file" | "url"; label: string; url?: string }
 /** A built-in template, as the gallery lists it. */
 export interface TemplateSummary extends TeamFileMeta {
-  id: string; bots: { name: string; role: string; look: TeamFileLook }[]; skills: number; routines: number; apps: string[];
+  id: string; bots: { name: string; role: string; look: TeamFileLook }[]; skills: number; routines: number; apps: string[]; fromServer?: boolean; // shared by the server's owner
 }
 export interface TeamFilePreview {
   previewId: string; source: TeamFileSource; meta: TeamFileMeta; bots: TeamFileBot[];

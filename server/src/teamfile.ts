@@ -1,5 +1,7 @@
 import { randomBytes } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { config } from "./config.js";
 import { emit } from "./bus.js";
 import { describeCron, isValidTimezone } from "./cron.js";
 import { CREDENTIAL_KEY, freeName, GrokImportError, scrub, teamFullAt, validCron, type Cleaner } from "./grokimport.js";
@@ -473,9 +475,50 @@ export function builtinTemplates(): { id: string; text: string; parsed: ParsedTe
   }
   return (gallery = out);
 }
+
+// ── Templates the owner shares with every account of this server (DATA_DIR/server-templates/srv-*.md) ─────────────
+
+export const SERVER_TEMPLATES_MAX = 40;
+const serverTemplateDir = () => path.join(config.dataDir, "server-templates");
+const SERVER_ID = /^srv-[a-z0-9-]{1,60}$/;
+export function serverTemplates(): { id: string; text: string; parsed: ParsedTeamFile }[] {
+  let files: string[] = [];
+  try { files = readdirSync(serverTemplateDir()).filter((f) => SERVER_ID.test(f.replace(/\.md$/, "")) && f.endsWith(".md")).sort(); } catch { return []; }
+  const out: { id: string; text: string; parsed: ParsedTeamFile }[] = [];
+  for (const f of files) {
+    try {
+      const text = readFileSync(path.join(serverTemplateDir(), f), "utf8");
+      out.push({ id: f.replace(/\.md$/, ""), text, parsed: parseTeamFile(text, { locale: "fr", timezone: "Europe/Paris" }) });
+    } catch (err) { console.warn(`[templates] ${f}: ${(err as Error).message}`); }
+  }
+  return out;
+}
+/**
+ * The owner shares a team file with every account of the server: secrets are masked again, the file must read as a
+ * team with at least one bot. Returns the new template's id and how many secrets were masked.
+ */
+export function shareServerTemplate(text: string): { id: string; masked: number } {
+  const clean = maskSecrets(text, "[secret removed]");
+  const parsed = parseTeamFile(clean.text, { locale: "fr", timezone: "Europe/Paris" });
+  if (parsed.bots.length === 0) throw new TeamFileError("empty", "A team template needs at least one bot.");
+  const existing = serverTemplates();
+  if (existing.length >= SERVER_TEMPLATES_MAX) throw new TeamFileError("too_many", "This server already shares 40 templates: remove one first.");
+  const base = `srv-${(parsed.meta.title || "equipe").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48) || "equipe"}`;
+  let id = base;
+  for (let n = 2; existing.some((t) => t.id === id); n++) id = `${base}-${n}`;
+  mkdirSync(serverTemplateDir(), { recursive: true });
+  writeFileSync(path.join(serverTemplateDir(), `${id}.md`), clean.text, { mode: 0o600 });
+  return { id, masked: clean.secrets.length };
+}
+/** Stop sharing a template (the bots already created from it stay). */
+export function removeServerTemplate(id: string): void {
+  if (!SERVER_ID.test(id) || !serverTemplates().some((t) => t.id === id)) throw new TeamFileError("not_found", "That template does not exist.", {}, 404);
+  unlinkSync(path.join(serverTemplateDir(), `${id}.md`));
+}
+
 export function templateList(): TemplateSummary[] {
-  return builtinTemplates().map(({ id, parsed: p }) => ({
-    id, ...p.meta, bots: p.bots.map((b) => ({ name: b.name, role: b.role, look: b.look })),
+  return [...serverTemplates().map((t) => ({ ...t, fromServer: true as const })), ...builtinTemplates()].map(({ id, parsed: p, ...rest }) => ({
+    id, ...("fromServer" in rest ? { fromServer: true } : {}), ...p.meta, bots: p.bots.map((b) => ({ name: b.name, role: b.role, look: b.look })),
     skills: p.bots.reduce((n, b) => n + b.skills.length, 0), routines: p.bots.reduce((n, b) => n + b.routines.length, 0),
     apps: [...new Set(p.bots.flatMap((b) => b.apps))],
   }));
@@ -542,7 +585,7 @@ export async function previewTeamFile(user: UserRecord, input: { template?: unkn
     parsed = parseTeamFile(preset.text, opts);
     source = { kind: "template", label: preset.label };
   } else if (typeof input.template === "string" && input.template) {
-    const t = builtinTemplates().find((x) => x.id === input.template);
+    const t = builtinTemplates().find((x) => x.id === input.template) ?? serverTemplates().find((x) => x.id === input.template);
     if (!t) throw new TeamFileError("not_found", "That template does not exist.", {}, 404);
     parsed = parseTeamFile(t.text, opts);
     source = { kind: "template", label: parsed.meta.title };
