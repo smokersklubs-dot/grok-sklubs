@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addDraftConnection, removeDraftConnection, assertWorkflowOwner, validateWorkflowDraft, type WorkflowDraft } from "../src/workflow-draft.js";
+import { addDraftConnection, removeDraftConnection, assertWorkflowOwner, validateWorkflowDraft, moveDraftNode, type WorkflowDraft } from "../src/workflow-draft.js";
 
 const draft = (): WorkflowDraft => ({
   id: "workflow_1", ownerId: "user_1", version: 1, status: "draft",
@@ -60,4 +60,22 @@ test("WF01: connection editing rejects duplicate pairs, cycles, trigger inputs a
   assert.throws(() => removeDraftConnection(d, "edge_1"));
   assert.throws(() => removeDraftConnection(d, "missing"));
   assert.equal(d.edges.length, 2);
+});
+
+
+test("WF01: moving a node changes presentation, not connections, and is JSON round-trip compatible", () => {
+  const d=draft();
+  const next=moveDraftNode(d,"approval",{x:280,y:160});
+  assert.equal(d.nodes[1]!.position,undefined);
+  assert.deepEqual(next.nodes[1]!.position,{x:280,y:160});
+  assert.deepEqual(next.edges,d.edges);
+  assert.deepEqual(validateWorkflowDraft(JSON.parse(JSON.stringify(next))),validateWorkflowDraft(d));
+});
+test("WF01: graph positions reject non-finite, negative, fractional, oversized and missing-node coordinates", () => {
+  for (const p of [{x:NaN,y:0},{x:Infinity,y:0},{x:-1,y:0},{x:0.5,y:2},{x:0,y:4001}]) {
+    const d=draft();d.nodes[0]!.position=p;
+    assert.equal(validateWorkflowDraft(d).ok,false);
+    assert.throws(()=>moveDraftNode(d,"start",p));
+  }
+  assert.throws(()=>moveDraftNode(draft(),"missing",{x:0,y:0}));
 });

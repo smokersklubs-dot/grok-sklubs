@@ -58,3 +58,16 @@
 .wf-connections ul { list-style:none; padding:0; margin:var(--sp-4) 0 0; }
 .wf-connections li { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--sp-3); padding:var(--sp-3) 0; overflow-wrap:anywhere; }
 .wf-connections select:focus-visible { outline:3px solid var(--focus); outline-offset:3px; }
+
+.wf-canvas-section { margin:var(--sp-7) 0; min-width:0; }
+.wf-canvas-section h3 { margin:0 0 var(--sp-3); }
+.wf-canvas-section p { color:var(--text-2); }
+.wf-canvas-scroll { max-width:100%; overflow:auto; max-height:520px; border:1px solid var(--border); border-radius:var(--r-lg); background:var(--surface-2); }
+.wf-canvas-surface { position:relative; background-image:radial-gradient(var(--border) 1px, transparent 1px); background-size:16px 16px; }
+.wf-canvas-edges { position:absolute; inset:0; pointer-events:none; fill:none; stroke:var(--text-3); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.wf-canvas-node { position:absolute; display:grid; align-content:center; text-align:left; gap:4px; padding:10px; overflow:hidden; border:1px solid var(--border); border-radius:var(--r-md); background:var(--surface); color:var(--text); box-shadow:var(--e-1); cursor:grab; touch-action:none; }
+.wf-canvas-node:active { cursor:grabbing; }
+.wf-canvas-node[aria-pressed=true] { border-color:var(--highlight); outline:2px solid var(--highlight); outline-offset:-2px; }
+.wf-canvas-node small { color:var(--text-2); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.wf-canvas-node strong { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.wf-canvas-hint { font-size:var(--fs-meta); }

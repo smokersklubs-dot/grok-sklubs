@@ -5,7 +5,9 @@
  */
 export const WORKFLOW_NODE_KINDS = ["trigger", "condition", "agent", "approval", "action", "report"] as const;
 export type WorkflowNodeKind = (typeof WORKFLOW_NODE_KINDS)[number];
-export type WorkflowNode = { id: string; kind: WorkflowNodeKind; label: string; config?: Record<string, unknown> };
+export type WorkflowPosition = { x: number; y: number };
+export const WORKFLOW_POSITION_MAX = 4000;
+export type WorkflowNode = { id: string; kind: WorkflowNodeKind; label: string; config?: Record<string, unknown>; position?: WorkflowPosition };
 export type WorkflowEdge = { id: string; source: string; target: string };
 export type WorkflowDraft = { id: string; ownerId: string; version: number; status: "draft"; nodes: WorkflowNode[]; edges: WorkflowEdge[] };
 export type WorkflowValidation = { ok: boolean; errors: string[]; order: string[] };
@@ -14,6 +16,15 @@ const ID = /^[a-zA-Z0-9_-]{1,80}$/;
 const kinds = new Set<string>(WORKFLOW_NODE_KINDS);
 const MAX_NODES = 100;
 const MAX_EDGES = 300;
+export function validWorkflowPosition(value: unknown): value is WorkflowPosition {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const p = value as Partial<WorkflowPosition>;
+  return [p.x,p.y].every(n => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= WORKFLOW_POSITION_MAX);
+}
+export function moveDraftNode(draft: WorkflowDraft, id: string, position: WorkflowPosition): WorkflowDraft {
+  if (!validWorkflowPosition(position) || !draft.nodes.some(n => n.id === id)) throw new Error("Invalid workflow node position.");
+  return {...draft, nodes: draft.nodes.map(n => n.id === id ? {...n, position: {x:position.x,y:position.y}} : n)};
+}
 
 /** Strict validation before a draft can be saved or sent to a graph editor. */
 export function validateWorkflowDraft(value: unknown): WorkflowValidation {
@@ -38,6 +49,7 @@ export function validateWorkflowDraft(value: unknown): WorkflowValidation {
     if (!kinds.has(n.kind)) fail(`Invalid node kind: ${n.id}`);
     if (typeof n.label !== "string" || !n.label.trim() || n.label.length > 120) fail(`Invalid node label: ${n.id}`);
     if (n.config !== undefined && (!n.config || typeof n.config !== "object" || Array.isArray(n.config))) fail(`Invalid node config: ${n.id}`);
+    if (n.position !== undefined && !validWorkflowPosition(n.position)) fail(`Invalid node position: ${n.id}`);
   }
   if (nodes.filter(n => n?.kind === "trigger").length !== 1) fail("Exactly one trigger is required.");
   const outgoing = new Map<string, string[]>();

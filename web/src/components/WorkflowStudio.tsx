@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { api, errText } from "../api";
 import { useStore } from "../store";
 import { Icon } from "./Icon";
-import { addDraftConnection, removeDraftConnection, type WorkflowDraft, type WorkflowNodeKind } from "../../../server/src/workflow-draft.js";
+import { WorkflowCanvas } from "./WorkflowCanvas";
+import { addDraftConnection, removeDraftConnection, moveDraftNode, type WorkflowPosition, type WorkflowDraft, type WorkflowNodeKind } from "../../../server/src/workflow-draft.js";
 import type { WorkflowPreview } from "../../../server/src/workflow-preview.js";
 import "./WorkflowStudio.css";
 
@@ -73,6 +74,11 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
       select(result.item);
       setNotice("Brouillon créé et enregistré.");
     } catch (e) { setError(errText(e)); } finally { setBusy(false); }
+  }
+  function moveNode(id: string, position: WorkflowPosition) {
+    if (!edited || busy) return;
+    try { setEdited(moveDraftNode(edited,id,position)); setDirty(true); setPreview(null); setNotice(""); }
+    catch (e) { setError(errText(e)); }
   }
   function changeLabel(nodeId: string, label: string) {
     if (!edited) return;
@@ -187,6 +193,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
               {dirty && <button className="btn" type="button" disabled={busy} onClick={() => select(current)}>Annuler les modifications</button>}
             </div>
           </div>
+          <WorkflowCanvas key={edited.id} draft={edited} selected={source?.id ?? ""} disabled={busy} labels={LABELS} onSelect={setSourceId} onMove={moveNode}/>
           <ol className="wf-steps" aria-label="Étapes du workflow">
             {edited.nodes.map((node, idx) => <li key={node.id} className="wf-step">
               <span className="wf-step-index" aria-hidden="true">{idx + 1}</span>
