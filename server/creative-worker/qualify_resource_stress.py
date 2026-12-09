@@ -28,6 +28,9 @@ if __name__=="__main__":
     for p in workers:p.join()
 """
 OOM_LOAD = """
+import time
+# Allow the host to inspect the live cgroup before forcing a bounded allocation.
+time.sleep(3)
 data=bytearray(128*1024*1024)
 for i in range(0,len(data),4096):
     data[i]=1
@@ -123,10 +126,28 @@ def cpu_and_memory(image):
 def oom(image):
     cid=create(image,"64m",OOM_LOAD)
     try:
-        docker(["start",cid]);s=wait_exit(cid,15)
-        if s["OOMKilled"] is not True or s["ExitCode"]!=137:
+        docker(["start",cid])
+        before=state(cid)
+        if not before["Running"] or before["Pid"]<=0:
+            raise RuntimeError("OOM workload not observable before allocation")
+        root=cg_path(cid,before["Pid"])
+        maximum=int((root/"memory.max").read_text().strip())
+        swap=int((root/"memory.swap.max").read_text().strip())
+        if maximum!=64*1024*1024 or swap!=0:
+            raise RuntimeError("unexpected OOM cgroup envelope")
+        s=wait_exit(cid,15)
+        # Docker's OOM notification and exit notification may be asynchronous.
+        # Do not retry the workload or accept exit 137 alone as OOM proof.
+        deadline=time.monotonic()+3
+        while s["ExitCode"]==137 and s["OOMKilled"] is not True and time.monotonic()<deadline:
+            time.sleep(.2)
+            s=state(cid)
+        evidence={"memoryLimitBytes":maximum,"swapMaxBytes":swap,
+                  "oomKilled":s["OOMKilled"],"exitCode":s["ExitCode"]}
+        if s["OOMKilled"] is not True or s["ExitCode"]!=137 or s["Running"]:
+            print("OOM qualification evidence: "+json.dumps(evidence),file=sys.stderr,flush=True)
             raise RuntimeError("cgroup OOM denial not demonstrated")
-        return {"memoryLimitBytes":64*1024*1024,"oomKilled":True,"exitCode":s["ExitCode"]}
+        return evidence
     finally:
         docker(["rm","-f",cid])
 
