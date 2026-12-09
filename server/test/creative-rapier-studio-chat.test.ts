@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {mkdtempSync} from "node:fs";
+import {mkdtempSync,readFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {createRequire} from "node:module";
@@ -21,7 +21,9 @@ test("stored private Rapier studio moves and saves inside signed sandbox",{timeo
  const user=users.byId((await signup.json() as any).user.id)!,bot=bots.list(user.id).find(b=>b.kind==="agent")!;
  const scope={userId:user.id,botId:bot.id,generation:bot.generation,thread:0};
  const stored=gameProjectStore.create(scope,{version:2,revision:1,spec,game});assert.throws(()=>gameProjectStore.read({...scope,thread:1},stored.id));
- const generated=buildRapierStudio(gameProjectStore.read(scope,stored.id).state);assert.equal(generated.digest,stored.digest);assert.equal(generated.browserVerified,false);
+ let selected=stored,avatar:undefined|{id:string;bytes:Buffer};
+ if(process.env.CM064_AVATAR_FIXTURE){const bytes=readFileSync(process.env.CM064_AVATAR_FIXTURE),{inspectCreativeGLB}=await import("../src/creative-glb-inspect.js");const report=await inspectCreativeGLB(bytes);selected=gameProjectStore.registerAsset(scope,stored.id,stored.state.revision,stored.digest,{id:"fixture-avatar",description:"Original synthetic avatar",sha256:report.sha256,rights:"original"},bytes);const a=gameProjectStore.readAsset(scope,selected.id,selected.state.revision,selected.digest,"fixture-avatar");avatar={id:a.asset.id,bytes:a.bytes};}
+ const generated=buildRapierStudio(gameProjectStore.read(scope,selected.id).state,avatar);assert.equal(generated.digest,selected.digest);assert.equal(generated.browserVerified,false);
  const name="artifact-game-3d-chat-test",target=pathOf(bot.id,name,true),saved=publishPage({name,title:game.title,html:generated.html,visibility:"private",files:[]},{user,bot},true);assert.equal(!!saved.isError,false);
  const record=pages.forPath(bot.id,target,process.env.PUBLIC_URL!)!;assert.equal(record.visibility,"private");
  const version=pageVersions.list(bot.id,target)[0].id,preview="/p/"+record.token+"/v/"+version+"/"+signPage("version:"+record.token+":"+version)+"/";
@@ -32,6 +34,7 @@ test("stored private Rapier studio moves and saves inside signed sandbox",{timeo
  await context.route("**/*",async(route:any)=>{const u=new URL(route.request().url());if(u.origin!==process.env.PUBLIC_URL){outside++;return route.abort();}if(u.pathname==="/test-host")return route.fulfill({contentType:"text/html",body:`<iframe style="width:100%;height:780px" sandbox="allow-scripts" src="${preview}"></iframe>`});const response=await site.request(u.pathname+u.search);return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});});
  const page=await context.newPage();page.on("pageerror",(e:Error)=>errors.push(e.message));page.on("console",(m:any)=>{if(m.type()==="error")consoleErrors.push(m.text().slice(0,500));});await page.goto(process.env.PUBLIC_URL+"/test-host");
  const frame=page.frameLocator("iframe"),status=frame.locator("#status");try{await status.filter({hasText:"Inventaire : 0/1"}).waitFor({timeout:30000});}catch(e){throw Error("Rapier startup: "+await status.textContent()+"; console: "+JSON.stringify(consoleErrors)+"; errors: "+JSON.stringify(errors),{cause:e});}
+ if(avatar)await frame.locator("#notice").filter({hasText:"Personnage chargé"}).waitFor({timeout:15000});
  const canvas=frame.locator("canvas");assert.equal(await canvas.count(),1);
  await canvas.click({position:{x:500,y:400}});await page.keyboard.down("ArrowRight");
  try{await status.filter({hasText:"Inventaire : 1/1"}).waitFor({timeout:20000});}finally{await page.keyboard.up("ArrowRight");}
