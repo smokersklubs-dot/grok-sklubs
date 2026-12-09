@@ -4,7 +4,7 @@ import { plans } from "./agent/mission-supervisor-tools.js";
 import { boards } from "./agent/mission-board-tools.js";
 import { reporting } from "./agent/mission-reporting-runtime.js";
 function verifiedSources(owner:string,detail:ReturnType<typeof boards.ownerRead>){
- return plans.sourceRefs(detail.id).flatMap(ref=>{const member=detail.participants.find(p=>p.bot===ref.bot),bot=bots.byId(ref.bot);if(!member||!bot||bot.userId!==owner||bot.generation!==member.generation)return [];const row=rows.get(bot.id,bot.generation,ref.seq);return row?.body.kind==="message"&&row.body.origin?.kind==="bot"&&row.body.origin.id===detail.lead&&!row.thread?[{...ref,generation:member.generation}]:[];});
+ return plans.sourceRefs(detail.id).flatMap(ref=>{const member=detail.participants.find(p=>p.bot===ref.bot),bot=bots.byId(ref.bot);if(!member||!bot||bot.userId!==owner||bot.generation!==member.generation||ref.generation!==member.generation)return [];const row=rows.get(bot.id,bot.generation,ref.seq);return row?.body.kind==="message"&&row.body.origin?.kind==="bot"&&row.body.origin.id===detail.lead&&!row.thread?[{...ref,generation:member.generation}]:[];});
 }
 // Register only after session/account middleware.
 export function registerMissionBoardRoutes(api:Hono<{Variables:{user:UserRecord}}>){
