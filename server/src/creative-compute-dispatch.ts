@@ -30,14 +30,14 @@ const bounded=async<T>(fn:(s:AbortSignal)=>Promise<T>,parent:AbortSignal,ms:numb
  signal.throwIfAborted();let listener=()=>{};
  try{return await Promise.race([Promise.resolve().then(()=>{signal.throwIfAborted();return fn(signal);}),new Promise<never>((_,reject)=>{listener=()=>reject(Error("dispatch-deadline"));signal.addEventListener("abort",listener,{once:true});if(signal.aborted)listener();})]);}finally{signal.removeEventListener("abort",listener);}
 };
-export function createCreativeDispatcher(queue:Queue,ports:DispatcherPorts,options:{enabled?:boolean;clock?:()=>number;tickMs?:number;journal?:CentralLeaseJournal;authorizeExecution?:(job:Readonly<Job>)=>boolean}={}){
+export function createCreativeDispatcher(queue:Queue,ports:DispatcherPorts,options:{enabled?:boolean;clock?:()=>number;tickMs?:number;requireOutputQuota?:boolean;journal?:CentralLeaseJournal;authorizeExecution?:(job:Readonly<Job>)=>boolean}={}){
  const clock=options.clock??Date.now;
  const tick=options.tickMs??5000;
  if(!Number.isSafeInteger(tick)||tick<10||tick>5000)throw Error("invalid dispatch tick");
  return {async runOne(worker:WorkerOffer,external:AbortSignal=new AbortController().signal){
   if(options.enabled!==true||!options.journal||external.aborted)return {state:"disabled" as const};
   const journal=options.journal;
-  const claim=queue.claim(worker,30000);if(!claim)return {state:"idle" as const};
+  const claim=queue.claim(worker,30000,options.requireOutputQuota===true);if(!claim)return {state:"idle" as const};
   const {job,token}=claim,scope={tenantId:job.tenant,projectId:job.project};
   let lease:Lease|null=null,acquireUncertain=true,launchAttempted=false,stopped=false,releaseAttempted=false;
   const controller=new AbortController(),deadline=AbortSignal.timeout(180000);

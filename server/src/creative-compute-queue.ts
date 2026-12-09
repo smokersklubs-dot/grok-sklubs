@@ -9,7 +9,7 @@ type Units={cpu:number;ramMiB:number;gpu:number;vramMiB:number};
 type JobSpec={key:string;operation:CreativeOperation;engine:CreativeEngine;inputDigest:string;priority:0|1;units:Units};
 type State="queued"|"leased"|"running"|"cancel-requested"|"quarantined"|"succeeded"|"failed"|"cancelled";
 type Job={id:string;tenant:string;project:string;idem:string;operation:CreativeOperation;engine:CreativeEngine;digest:string;priority:number;cpu:number;ramMiB:number;gpu:number;vramMiB:number;state:State;worker:string|null;fence:string|null;expires:number|null;progress:number;artifact:string|null;created:number;updated:number};
-export type QueueLimits={globalJobs:number;tenantJobs:number;tenantActive:number;maxRecords:number;capacity:Units;tenantInputBytes?:number};
+export type QueueLimits={globalJobs:number;tenantJobs:number;tenantActive:number;maxRecords:number;capacity:Units;tenantInputBytes?:number;tenantOutputBytes?:number;globalOutputBytes?:number};
 export type WorkerOffer={id:string;engines:readonly CreativeEngine[];capacity:Units;privateTenant:string|null;production:boolean;paid:boolean};
 export type Admission=(job:Readonly<Omit<Job,"fence">>,worker:Readonly<WorkerOffer>)=>boolean;
 const active="('leased','running','cancel-requested','quarantined')";
@@ -22,6 +22,8 @@ const units=(u:Units)=>!!u&&n(u.cpu)&&n(u.ramMiB)&&n(u.gpu,1024)&&n(u.vramMiB)&&
 const fit=(a:Units,b:Units,c:Units)=>a.cpu+b.cpu<=c.cpu&&a.ramMiB+b.ramMiB<=c.ramMiB&&a.gpu+b.gpu<=c.gpu&&a.vramMiB+b.vramMiB<=c.vramMiB;
 const err=():never=>{throw Error("creative-queue-refused");};
 const publicJob=(j:Job)=>{const {fence,...view}=j;return view;};
+// Reserve worst-case retained worker output (64 MiB + bounded metadata), not merely ZIP size.
+export const CM07_OUTPUT_RESERVATION_BYTES=65*1024*1024;
 const zero:Units={cpu:0,ramMiB:0,gpu:0,vramMiB:0};
 
 export function createCreativeQueue(db:DatabaseSync,limits:QueueLimits,admit:Admission=()=>false,clock:()=>number=Date.now){
@@ -30,6 +32,8 @@ export function createCreativeQueue(db:DatabaseSync,limits:QueueLimits,admit:Adm
  // This is not a kernel disk quota for worker output or delivered artifacts.
  const inputCap=limits.tenantInputBytes??8*1024*1024;
  if(!Number.isSafeInteger(inputCap)||inputCap<0||inputCap>256*1024*1024)err();
+ const outputCap=limits.tenantOutputBytes??0, globalOutputCap=limits.globalOutputBytes??0;
+ if(!Number.isSafeInteger(outputCap)||outputCap<0||outputCap>1024**4||!Number.isSafeInteger(globalOutputCap)||globalOutputCap<outputCap||globalOutputCap>1024**4)err();
  // Dedicated journal; use the same path for all dispatcher processes. Never use a user's path.
  db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=5000;");
  db.exec(`CREATE TABLE IF NOT EXISTS cm07_jobs(
@@ -46,7 +50,9 @@ export function createCreativeQueue(db:DatabaseSync,limits:QueueLimits,admit:Adm
  CREATE TABLE IF NOT EXISTS cm07_seq(id INTEGER PRIMARY KEY CHECK(id=1),turn INTEGER NOT NULL);
  INSERT OR IGNORE INTO cm07_seq VALUES(1,0);
  CREATE TABLE IF NOT EXISTS cm07_config(id INTEGER PRIMARY KEY CHECK(id=1),fingerprint TEXT NOT NULL);
- CREATE TABLE IF NOT EXISTS cm07_input_quota_config(id INTEGER PRIMARY KEY CHECK(id=1),byte_limit INTEGER NOT NULL CHECK(byte_limit>=0));`);
+ CREATE TABLE IF NOT EXISTS cm07_input_quota_config(id INTEGER PRIMARY KEY CHECK(id=1),byte_limit INTEGER NOT NULL CHECK(byte_limit>=0));
+ CREATE TABLE IF NOT EXISTS cm07_output_quota_config(id INTEGER PRIMARY KEY CHECK(id=1),tenant_limit INTEGER NOT NULL,global_limit INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS cm07_output_holds(job_id TEXT PRIMARY KEY,bytes INTEGER NOT NULL CHECK(bytes>0),created INTEGER NOT NULL);`);
  const tx=<T>(fn:()=>T):T=>{db.exec("BEGIN IMMEDIATE");try{const out=fn();db.exec("COMMIT");return out;}catch(e){db.exec("ROLLBACK");throw e;}};
  // All dispatchers sharing the journal must agree on limits; configuration changes need a drained migration.
  const fingerprint=JSON.stringify([limits.globalJobs,limits.tenantJobs,limits.tenantActive,limits.maxRecords,limits.capacity.cpu,limits.capacity.ramMiB,limits.capacity.gpu,limits.capacity.vramMiB]);
@@ -54,12 +60,18 @@ export function createCreativeQueue(db:DatabaseSync,limits:QueueLimits,admit:Adm
   if(db.prepare("SELECT fingerprint FROM cm07_config WHERE id=1").get()?.fingerprint!==fingerprint)err();
   db.prepare("INSERT OR IGNORE INTO cm07_input_quota_config VALUES(1,?)").run(inputCap);
   if(db.prepare("SELECT byte_limit FROM cm07_input_quota_config WHERE id=1").get()?.byte_limit!==inputCap)err();
+  db.prepare("INSERT OR IGNORE INTO cm07_output_quota_config VALUES(1,?,?)").run(outputCap,globalOutputCap);
+  const storage=db.prepare("SELECT tenant_limit,global_limit FROM cm07_output_quota_config WHERE id=1").get();
+  if(storage?.tenant_limit!==outputCap||storage?.global_limit!==globalOutputCap)err();
+  // Existing dispatched jobs may have retained output. Charge them conservatively, including failed jobs.
+  db.prepare("INSERT OR IGNORE INTO cm07_output_holds(job_id,bytes,created) SELECT id,?,created FROM cm07_jobs WHERE worker IS NOT NULL").run(CM07_OUTPUT_RESERVATION_BYTES);
   db.exec("INSERT OR IGNORE INTO cm07_arrival(job_id) SELECT id FROM cm07_jobs WHERE NOT EXISTS (SELECT 1 FROM cm07_arrival a WHERE a.job_id=cm07_jobs.id) ORDER BY rowid");});
  const get=(jobId:string)=>db.prepare("SELECT * FROM cm07_jobs WHERE id=?").get(jobId) as Job|undefined;
  const scoped=(s:QueueScope,jobId:string)=>{if(!id(s.tenantId)||!id(s.projectId)||!id(jobId))return err();const j=get(jobId);if(!j||j.tenant!==s.tenantId||j.project!==s.projectId)return err();return j;};
  const tally=(where:string,...params:string[])=>Number(db.prepare("SELECT count(*) AS n FROM cm07_jobs WHERE "+where).get(...params)?.n??0);
  const usage=(worker?:string):Units=>{const row=db.prepare("SELECT coalesce(sum(cpu),0) AS cpu,coalesce(sum(ramMiB),0) AS ramMiB,coalesce(sum(gpu),0) AS gpu,coalesce(sum(vramMiB),0) AS vramMiB FROM cm07_jobs WHERE state IN "+active+(worker?" AND worker=?":"")).get(...(worker?[worker]:[]));return (row??zero) as Units;};
  const inputUsage=(tenant:string)=>Number(db.prepare("SELECT coalesce(sum(length(i.bytes)),0) AS bytes FROM cm07_inputs i JOIN cm07_jobs j ON j.id=i.job_id WHERE j.tenant=?").get(tenant)?.bytes??0);
+ const outputUsage=(tenant?:string)=>Number(db.prepare("SELECT coalesce(sum(h.bytes),0) AS bytes FROM cm07_output_holds h JOIN cm07_jobs j ON j.id=h.job_id"+(tenant?" WHERE j.tenant=?":"")).get(...(tenant?[tenant]:[]))?.bytes??0);
  const expire=(now:number)=>db.prepare("UPDATE cm07_jobs SET state='quarantined',updated=? WHERE state IN ('leased','running','cancel-requested') AND expires<=?").run(now,now);
  const owned=(jobId:string,worker:string,token:string,now:number)=>{const j=get(jobId);if(!j||j.worker!==worker||!hash(token)||j.fence!==createHash("sha256").update(token).digest("hex")||j.expires===null||j.expires<=now||!["leased","running","cancel-requested"].includes(j.state))return err();return j;};
  return {
@@ -80,10 +92,14 @@ export function createCreativeQueue(db:DatabaseSync,limits:QueueLimits,admit:Adm
   });},
   // Trusted authenticated scope only; no cross-tenant storage information.
   inputStorage(s:QueueScope){if(!id(s.tenantId)||!id(s.projectId))return err();const usedBytes=inputUsage(s.tenantId);return {usedBytes,limitBytes:inputCap,remainingBytes:Math.max(0,inputCap-usedBytes)};},
+  // Tenant-wide accounting. All retained holds count, including quarantined jobs.
+  outputStorage(s:QueueScope){if(!id(s.tenantId)||!id(s.projectId))return err();const usedBytes=outputUsage(s.tenantId);return {usedBytes,limitBytes:outputCap,remainingBytes:Math.max(0,outputCap-usedBytes)};},
+  // Explicit host-only reservation at dispatch. The existing journal remains the authority.
+  // Legacy queue callers are compatible; production runtime MUST request storage admission.
   readInput(s:QueueScope,jobId:string){const j=scoped(s,jobId),row=db.prepare("SELECT bytes FROM cm07_inputs WHERE job_id=?").get(j.id);if(!(row?.bytes instanceof Uint8Array))return err();const bytes=Buffer.from(row.bytes);if(bytes.length<1||bytes.length>8192||createHash("sha256").update(bytes).digest("hex")!==j.digest)return err();return bytes;},
   read(s:QueueScope,jobId:string){return publicJob(scoped(s,jobId));},
   list(s:QueueScope){if(!id(s.tenantId)||!id(s.projectId))return err();return (db.prepare("SELECT * FROM cm07_jobs WHERE tenant=? AND project=? ORDER BY created DESC,id LIMIT 100").all(s.tenantId,s.projectId) as Job[]).map(publicJob);},
-  claim(worker:WorkerOffer,leaseMs=30000){return tx(()=>{
+  claim(worker:WorkerOffer,leaseMs=30000,requireOutputQuota=false){return tx(()=>{
    if(!id(worker.id)||!units(worker.capacity)||worker.production!==true||worker.paid!==false||!(worker.privateTenant===null||id(worker.privateTenant))||!n(leaseMs,120000)||leaseMs<1000)return err();
    const now=clock();expire(now);
    const total=usage(),local=usage(worker.id);
@@ -91,6 +107,8 @@ export function createCreativeQueue(db:DatabaseSync,limits:QueueLimits,admit:Adm
    const rows=db.prepare("SELECT j.* FROM cm07_jobs j JOIN cm07_arrival a ON a.job_id=j.id LEFT JOIN cm07_fair f ON f.tenant=j.tenant WHERE j.state='queued' ORDER BY coalesce(f.turn,0),j.priority DESC,a.seq").all() as Job[];
    for(const j of rows){
     if(!worker.engines.includes(j.engine)||(worker.privateTenant!==null&&worker.privateTenant!==j.tenant)||tally("tenant=? AND state IN "+active,j.tenant)>=limits.tenantActive||!fit(total,j,limits.capacity)||!fit(local,j,worker.capacity)||admit(publicJob(j),worker)!==true)continue;
+    if(requireOutputQuota&&(outputUsage(j.tenant)+CM07_OUTPUT_RESERVATION_BYTES>outputCap||outputUsage()+CM07_OUTPUT_RESERVATION_BYTES>globalOutputCap))continue;
+    if(requireOutputQuota)db.prepare("INSERT INTO cm07_output_holds VALUES(?,?,?)").run(j.id,CM07_OUTPUT_RESERVATION_BYTES,now);
     const token=randomBytes(32).toString("hex"),fence=createHash("sha256").update(token).digest("hex");
     db.prepare("UPDATE cm07_jobs SET state='leased',worker=?,fence=?,expires=?,updated=? WHERE id=? AND state='queued'").run(worker.id,fence,now+leaseMs,now,j.id);
     db.exec("UPDATE cm07_seq SET turn=turn+1 WHERE id=1");
@@ -166,6 +184,8 @@ export function createCreativeQueue(db:DatabaseSync,limits:QueueLimits,admit:Adm
    const remaining={cpu:Math.max(0,capacity.cpu-reserved.cpu),ramMiB:Math.max(0,capacity.ramMiB-reserved.ramMiB),gpu:Math.max(0,capacity.gpu-reserved.gpu),vramMiB:Math.max(0,capacity.vramMiB-reserved.vramMiB)};
    return {observedAt,queued:Number(row.queued),priorityQueued:Number(row.priorityQueued),reservedJobs:Number(row.reservedJobs),quarantined:Number(row.quarantined),expiredUnreconciled:Number(row.expiredUnreconciled),capacity,reserved,remaining,executionAuthorized:false as const};
   },
+  // Deliberately no deletion/reclamation API until operator verifies all output replicas and stop.
+  // Holds are durable across terminal states and restarts, so no uncertain output frees quota.
   usage(){return usage();}
  };
 }

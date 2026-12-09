@@ -67,7 +67,7 @@ function previewOf(body: RowBody, locale: Locale): string {
     if (c.type === "pastedsecret") return tr(locale, "A secret was masked in your message");
     if (c.type === "files") return tr(locale, "Files changed: {n}", { n: c.files.length + c.more });
     if (c.type === "goal") return tr(locale, "Goal: {objective}", { objective: c.objective });
-    if (c.type === "failure") return tr(locale, "A problem needs you"); if (c.type === "view" || c.type === "trajectory") return c.title; if (c.type === "poll") return c.question; if (c.type === "pageloss") return tr(locale, "Parts of a page disappeared: {title}", { title: c.title }); if (c.type === "stepguide" || c.type === "boardplan" || c.type === "batch") return c.title; if (c.type === "elicit") return tr(locale, "{app} asks you a question", { app: c.app }); // MCP elicitation; DS-Bot item 8, L158, L184 polls, L157, L99 batches
+    if (c.type === "failure") return tr(locale, "A problem needs you"); if (c.type === "claims") return tr(locale, "Claims to check: {n}", { n: c.total }); if (c.type === "view" || c.type === "trajectory") return c.title; if (c.type === "poll") return c.question; if (c.type === "pageloss") return tr(locale, "Parts of a page disappeared: {title}", { title: c.title }); if (c.type === "stepguide" || c.type === "boardplan" || c.type === "batch") return c.title; if (c.type === "elicit") return tr(locale, "{app} asks you a question", { app: c.app }); if (c.type === "meetingactions") return tr(locale, "Meeting actions to approve: {n}", { n: c.actions.length }); // V1-024; MCP elicitation; DS-Bot item 8, L158, L184 polls, L157, L99 batches
     return tr(locale, "Connect {name}", { name: c.name });
   }
   return "";
@@ -964,6 +964,17 @@ export const botQueue = {
   /** Writes a job; null when it cannot be written (a bot that is not in the database): it then runs from memory only. */
   add(botId: string, trigger: unknown): number | null {
     try { return Number(q.run("INSERT INTO bot_queue (bot_id, trigger, created_at) VALUES (?, ?, ?)", botId, JSON.stringify(trigger), now()).lastInsertRowid); } catch { return null; }
+  },
+  /** Strict inter-agent admission, called inside rows.append's transaction. No memory-only fallback. */
+  addHandoff(from: BotRecord, to: BotRecord, trigger: unknown): number {
+    if (from.userId !== to.userId) throw new Error("Cross-account agent handoff refused");
+    const result = q.run(`INSERT INTO bot_queue (bot_id, trigger, created_at)
+      SELECT target.id, ?, ? FROM bots target JOIN bots sender ON sender.id = ?
+      WHERE target.id = ? AND target.user_id = ? AND sender.user_id = target.user_id
+      AND target.generation = ? AND sender.generation = ? AND target.kind = 'agent' AND sender.kind = 'agent'`,
+      JSON.stringify(trigger), now(), from.id, to.id, to.userId, to.generation, from.generation);
+    if (Number(result.changes) !== 1) throw new Error("Agent handoff admission refused");
+    return Number(result.lastInsertRowid);
   },
   start: (id: number) => q.run("UPDATE bot_queue SET status = 'running', started_at = ? WHERE id = ?", now(), id),
   /** Done, unless it was set aside meanwhile (deferred, or waiting for the subscription: limited). */
