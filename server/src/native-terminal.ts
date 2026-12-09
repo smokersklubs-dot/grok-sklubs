@@ -34,7 +34,8 @@ export async function nativeTerminal(bot: BotRecord, action: "list" | "create" |
   try {
     const result = await withPersonalTerminalComputer(bot.id, bot.userId, workspaceOf(bot.id), action === "create", async name => {
       const run: Command = (argv, stdin) => docker(["exec", ...(stdin === undefined ? [] : ["-i"]), name, ...argv], { timeoutMs: 12_000, maxBytes: 96_000, input: stdin });
-      const sessions = await list(run);
+      const sessions = await list(run).catch(err => { if (action === "list") return null; throw err; });
+      if (!sessions) return { enabled: true, online: true, sessions: [] as string[], unavailable: true };
       if (action === "list") return { enabled: true, online: true, sessions };
       if (action === "create") {
         if (sessions.length >= TERMINAL_LIMIT) return fail(409, "Four terminals at most per computer.");
