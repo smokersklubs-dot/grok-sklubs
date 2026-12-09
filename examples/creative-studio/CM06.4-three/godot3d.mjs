@@ -105,15 +105,33 @@ func _ready() -> void:
 	hud.add_child(label)
 	label.position = Vector2(16,16)
 	label.add_theme_font_size_override("font_size",24)
+	var panel := HBoxContainer.new()
+	hud.add_child(panel)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	panel.offset_left = -152
+	panel.offset_right = 152
+	panel.offset_top = -76
+	panel.offset_bottom = -12
+	for command in ["left","up","down","right"]:
+		var button := Button.new()
+		button.text = {"left":"←","up":"↑","down":"↓","right":"→"}[command]
+		button.custom_minimum_size = Vector2(70,60)
+		button.focus_mode = Control.FOCUS_NONE
+		button.pressed.connect(move_player.bind(command))
+		panel.add_child(button)
 	refresh()
+
+func move_player(command: String) -> void:
+	if rules != null:
+		rules.step(command)
+		refresh()
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if rules == null or not event is InputEventKey or not event.pressed or event.echo:
 		return
 	var commands := {KEY_UP:"up",KEY_DOWN:"down",KEY_LEFT:"left",KEY_RIGHT:"right",KEY_W:"up",KEY_Z:"up",KEY_S:"down",KEY_A:"left",KEY_Q:"left",KEY_D:"right"}
 	if commands.has(event.keycode):
-		rules.step(commands[event.keycode])
-		refresh()
+		move_player(commands[event.keycode])
 
 func refresh() -> void:
 	player_mesh.position = Vector3(rules.player.x,0.4,rules.player.y)
