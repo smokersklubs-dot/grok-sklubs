@@ -21,6 +21,9 @@ async function boot(){
  box((level.width-1)/2,-.12,(level.height-1)/2,level.width,.24,level.height,floorMat);
  for(const p of level.walls)box(p.x,1,p.z,1,2,1,wallMat);
  const grid=new THREE.GridHelper(Math.max(level.width,level.height),Math.max(level.width,level.height),0x466579,0x304756);grid.position.set((level.width-1)/2,.003,(level.height-1)/2);scene.add(grid);
+ // Decorative vegetation placed on wall tops: never changes physics or walkability.
+ const mossGeo=new THREE.ConeGeometry(.18,.5,6),mossMat=material(0x54835e);
+ for(const w of level.walls.filter((v,i)=>i%5===0)){const plant=new THREE.Mesh(mossGeo,mossMat);plant.position.set(w.x,2.25,w.z);scene.add(plant);}
  const crystalMat=new THREE.MeshStandardMaterial({color:0x70e9ff,emissive:0x176c83,metalness:.25,roughness:.25});
  const gems=new Map(level.crystals.map(c=>{const m=new THREE.Mesh(new THREE.OctahedronGeometry(.23),crystalMat);m.position.set(c.x,.6,c.z);scene.add(m);return [c.id,m];}));
  const portal=box(level.exit.x,.025,level.exit.z,.75,.05,.75,material(0xe26e60),false);
@@ -58,7 +61,7 @@ async function boot(){
  const r=advance(level,state,body.translation());state=r.state;for(const e of r.events){if(e.type==='collect')gems.get(e.id).visible=false;tone(e.type==='win');}if(m.x||m.z)avatar.rotation.y=Math.atan2(m.x,m.z);
  character.animate(clock,!!(m.x||m.z));
  if(imported){const desired=imported.clips.find(n=>(m.x||m.z?/walk|run/i:/idle/i).test(n));if(desired)imported.play(desired);imported.update(1/60);}
- if(state.tick-pathTick>=30||!guidePath.length){const gp={x:Math.round(guide.position.x),z:Math.round(guide.position.z)};guidePath=guideTarget(rows,gp,state.inventory).slice(1);pathTick=state.tick;}
+ if(!guidePath.length||(state.tick-pathTick>=30&&Math.abs(guide.position.x-Math.round(guide.position.x))<.001&&Math.abs(guide.position.z-Math.round(guide.position.z))<.001)){const gp={x:Math.round(guide.position.x),z:Math.round(guide.position.z)};guidePath=guideTarget(rows,gp,state.inventory).slice(1);pathTick=state.tick;}
  const next=guidePath[0];guideMoving=!!next;if(next){const dx=next.x-guide.position.x,dz=next.z-guide.position.z,d=Math.hypot(dx,dz);if(d<=.025){guide.position.x=next.x;guide.position.z=next.z;guidePath.shift();}else{guide.position.x+=dx/d*.025;guide.position.z+=dz/d*.025;guide.rotation.y=Math.atan2(dx,dz);}}guideCharacter.animate(clock,guideMoving);
  }
  function frame(now){acc+=Math.min(.1,(now-last)/1000);last=now;while(acc>=1/60){step();acc-=1/60;}
