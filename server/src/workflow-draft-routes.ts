@@ -9,7 +9,8 @@ import { chantiers, tasks } from "./chantiers.js";
 import { projectWorkflowRuntime, type WorkflowRuntimeStatus, type TransferRow } from "./workflow-runtime-status.js";
 import { workflowChantierProposal } from "./workflow-chantier-proposal.js";
 import { bots, type UserRecord } from "./store.js";
-import { universalCapabilities } from "./universal-capability-source.js";
+import { universalCapabilities, universalCapabilitySources } from "./universal-capability-source.js";
+import { describeOperation, preflightOperation } from "./universal-operation-contract.js";
 import { evaluateWorkflowData } from "./workflow-data.js";
 import { inspectOpenApi } from "./workflow-openapi.js";
 import { isPrivateBot } from "./agent/privatebots.js";
@@ -73,6 +74,22 @@ export function registerWorkflowDraftRoutes(api: Hono<E>) {
     c.header("Cache-Control","private, no-store");
     try{const body=await boundedRequest(c);return c.json(inspectOpenApi(body.document));}
     catch(e){if(e instanceof WorkflowStorageError)return error(c,e);return c.json({error:"Invalid or unsupported OpenAPI JSON document."},400);}
+  });
+  api.get("/universal-capabilities/:id/contract",c=>{
+    const ownerId=c.get("user").id,botId=c.req.query("botId")??"";
+    if(!eligibleAgent(ownerId,botId))return c.json({error:"Agent not available."},404);
+    c.header("Cache-Control","private, no-store");
+    try{return c.json(describeOperation(universalCapabilitySources(ownerId,botId),c.req.param("id")));}
+    catch{return c.json({error:"Operation contract unavailable or unsupported."},400);}
+  });
+  api.post("/universal-capabilities/:id/preflight",async c=>{
+    c.header("Cache-Control","private, no-store");
+    try{
+      const body=await boundedRequest(c),ownerId=c.get("user").id;
+      if(typeof body.botId!=="string"||!eligibleAgent(ownerId,body.botId))return c.json({error:"Agent not available."},404);
+      if(typeof body.schemaHash!=="string")return c.json({error:"Expected schema hash required."},400);
+      return c.json(preflightOperation(universalCapabilitySources(ownerId,body.botId),c.req.param("id"),body.schemaHash,body.args));
+    }catch(e){if(e instanceof WorkflowStorageError)return error(c,e);return c.json({error:"Operation contract or arguments unavailable or invalid."},400);}
   });
   api.get("/workflow-capabilities",c=>{
     const ownerId=c.get("user").id,botId=c.req.query("botId")??"";
