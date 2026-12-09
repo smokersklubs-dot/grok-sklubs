@@ -7,6 +7,8 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { gunzipSync } from "node:zlib";
 import { LATEST_VERSION, MIGRATIONS, migrate, NewerDatabaseError, type Migration } from "../src/migrations/index.js";
+import { nativeTerminalRegistry } from "../src/migrations/039-native-terminal-registry.js";
+import { agentAskReceipts } from "../src/migrations/040-agent-ask-receipts.js";
 
 // SK-P0-05: versioned migrations. The fixture is a database written by the schema code of commit b8096fa (before
 // versions existed: user_version 0), with one account, one bot, three chat rows and two usage lines.
@@ -124,4 +126,29 @@ test("only the newest pre-migration copies are kept", () => {
   }
   assert.equal(backups(file).length, 3);
   db.close();
+});
+
+for (const legacy of ["main", "draft"] as const) test("FIN01: upgrade version 38 "+legacy+" without losing existing tables or data", () => {
+  const file = fixtureCopy("fin01-"+legacy+".db");
+  const db = open(file);
+  try {
+    const through36 = MIGRATIONS.filter(m=>m.version<=36);
+    const old = legacy==="main" ? MIGRATIONS.filter(m=>m.version<=38) : [
+      ...through36,
+      {version:37,name:"old-draft-terminal",up:nativeTerminalRegistry},
+      {version:38,name:"old-draft-receipts",up:agentAskReceipts},
+    ];
+    migrate(db,file,old);
+    assert.equal(userVersion(db),38);
+    const before = n(db,"SELECT COUNT(*) AS n FROM rows");
+    const result = migrate(db,file);
+    assert.ok(result.backup);
+    assert.equal(userVersion(db),LATEST_VERSION);
+    for(const table of ["member_prefs","audience_holds","native_terminal_operations","native_terminal_sessions","agent_ask_receipts"])
+      assert.equal(n(db,"SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name='"+table+"'"),1);
+    assert.ok(db.prepare("PRAGMA table_info(agent_ask_receipts)").all().some(c=>c.name==="history_stored_at"));
+    assert.equal(n(db,"SELECT COUNT(*) AS n FROM rows"),before);
+    assert.equal(db.prepare("PRAGMA integrity_check").get()?.integrity_check,"ok");
+    assert.equal(db.prepare("PRAGMA foreign_key_check").all().length,0);
+  } finally {db.close();}
 });
