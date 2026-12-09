@@ -18,7 +18,7 @@ const engines:Partial<Record<CreativeOperation,readonly CreativeEngine[]>>={"ble
 const id=(v:unknown)=>typeof v==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
 const hash=(v:unknown)=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);
 const n=(v:unknown,max=1_000_000_000)=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=0&&v<=max;
-const units=(u:Units)=>!!u&&n(u.cpu)&&n(u.ramMiB)&&n(u.gpu,1)&&n(u.vramMiB)&&((u.gpu===0&&u.vramMiB===0)||(u.gpu===1&&u.vramMiB>0));
+const units=(u:Units)=>!!u&&n(u.cpu)&&n(u.ramMiB)&&n(u.gpu,1024)&&n(u.vramMiB)&&((u.gpu===0&&u.vramMiB===0)||(u.gpu>0&&u.vramMiB>0));
 const fit=(a:Units,b:Units,c:Units)=>a.cpu+b.cpu<=c.cpu&&a.ramMiB+b.ramMiB<=c.ramMiB&&a.gpu+b.gpu<=c.gpu&&a.vramMiB+b.vramMiB<=c.vramMiB;
 const err=():never=>{throw Error("creative-queue-refused");};
 const publicJob=(j:Job)=>{const {fence,...view}=j;return view;};
@@ -38,8 +38,13 @@ export function createCreativeQueue(db:DatabaseSync,limits:QueueLimits,admit:Adm
  CREATE INDEX IF NOT EXISTS cm07_job_state ON cm07_jobs(state,tenant,worker);
  CREATE TABLE IF NOT EXISTS cm07_fair(tenant TEXT PRIMARY KEY,turn INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS cm07_seq(id INTEGER PRIMARY KEY CHECK(id=1),turn INTEGER NOT NULL);
- INSERT OR IGNORE INTO cm07_seq VALUES(1,0);`);
+ INSERT OR IGNORE INTO cm07_seq VALUES(1,0);
+ CREATE TABLE IF NOT EXISTS cm07_config(id INTEGER PRIMARY KEY CHECK(id=1),fingerprint TEXT NOT NULL);`);
  const tx=<T>(fn:()=>T):T=>{db.exec("BEGIN IMMEDIATE");try{const out=fn();db.exec("COMMIT");return out;}catch(e){db.exec("ROLLBACK");throw e;}};
+ // All dispatchers sharing the journal must agree on limits; configuration changes need a drained migration.
+ const fingerprint=JSON.stringify([limits.globalJobs,limits.tenantJobs,limits.tenantActive,limits.maxRecords,limits.capacity.cpu,limits.capacity.ramMiB,limits.capacity.gpu,limits.capacity.vramMiB]);
+ tx(()=>{db.prepare("INSERT OR IGNORE INTO cm07_config VALUES(1,?)").run(fingerprint);
+  if(db.prepare("SELECT fingerprint FROM cm07_config WHERE id=1").get()?.fingerprint!==fingerprint)err();});
  const get=(jobId:string)=>db.prepare("SELECT * FROM cm07_jobs WHERE id=?").get(jobId) as Job|undefined;
  const scoped=(s:QueueScope,jobId:string)=>{if(!id(s.tenantId)||!id(s.projectId)||!id(jobId))return err();const j=get(jobId);if(!j||j.tenant!==s.tenantId||j.project!==s.projectId)return err();return j;};
  const tally=(where:string,...params:string[])=>Number(db.prepare("SELECT count(*) AS n FROM cm07_jobs WHERE "+where).get(...params)?.n??0);
@@ -48,7 +53,7 @@ export function createCreativeQueue(db:DatabaseSync,limits:QueueLimits,admit:Adm
  const owned=(jobId:string,worker:string,token:string,now:number)=>{const j=get(jobId);if(!j||j.worker!==worker||!hash(token)||j.fence!==createHash("sha256").update(token).digest("hex")||j.expires===null||j.expires<=now||!["leased","running","cancel-requested"].includes(j.state))return err();return j;};
  return {
   enqueue(s:QueueScope,spec:JobSpec){return tx(()=>{
-   if(!id(s.tenantId)||!id(s.projectId)||!id(spec.key)||!hash(spec.inputDigest)||!Object.hasOwn(engines,spec.operation)||!engines[spec.operation]?.includes(spec.engine)||![0,1].includes(spec.priority)||!units(spec.units)||spec.units.cpu<1||spec.units.ramMiB<1||((spec.engine.endsWith("-gpu")||spec.engine==="nedo-cuda")!==(spec.units.gpu===1))||!fit(zero,spec.units,limits.capacity))return err();
+   if(!id(s.tenantId)||!id(s.projectId)||!id(spec.key)||!hash(spec.inputDigest)||!Object.hasOwn(engines,spec.operation)||!engines[spec.operation]?.includes(spec.engine)||![0,1].includes(spec.priority)||!units(spec.units)||spec.units.cpu<1||spec.units.ramMiB<1||spec.units.gpu>1||((spec.engine.endsWith("-gpu")||spec.engine==="nedo-cuda")!==(spec.units.gpu===1))||!fit(zero,spec.units,limits.capacity))return err();
    const old=db.prepare("SELECT * FROM cm07_jobs WHERE tenant=? AND project=? AND idem=?").get(s.tenantId,s.projectId,spec.key) as Job|undefined;
    if(old){if(old.digest!==spec.inputDigest||old.operation!==spec.operation||old.engine!==spec.engine||old.priority!==spec.priority||old.cpu!==spec.units.cpu||old.ramMiB!==spec.units.ramMiB||old.gpu!==spec.units.gpu||old.vramMiB!==spec.units.vramMiB)return err();return publicJob(old);}
    if(tally("1=1")>=limits.maxRecords||tally("state IN "+pending)>=limits.globalJobs||tally("tenant=? AND state IN "+pending,s.tenantId)>=limits.tenantJobs)return err();
@@ -75,7 +80,7 @@ export function createCreativeQueue(db:DatabaseSync,limits:QueueLimits,admit:Adm
   });},
   start(jobId:string,worker:WorkerOffer,token:string){return tx(()=>{
    const now=clock(),j=owned(jobId,worker.id,token,now);
-   if(j.state!=="leased"||worker.production!==true||worker.paid!==false||!worker.engines.includes(j.engine)||(worker.privateTenant!==null&&worker.privateTenant!==j.tenant)||admit(publicJob(j),worker)!==true)return err();
+   if(j.state!=="leased"||!units(worker.capacity)||!fit(zero,usage(worker.id),worker.capacity)||worker.production!==true||worker.paid!==false||!worker.engines.includes(j.engine)||(worker.privateTenant!==null&&worker.privateTenant!==j.tenant)||admit(publicJob(j),worker)!==true)return err();
    db.prepare("UPDATE cm07_jobs SET state='running',updated=? WHERE id=?").run(now,jobId);return publicJob(get(jobId)!);
   });},
   heartbeat(jobId:string,worker:string,token:string,progress:number,leaseMs=30000){return tx(()=>{

@@ -1,4 +1,6 @@
-import test from "node:test";
+import test,{type TestContext} from "node:test";
+import {execFile} from "node:child_process";
+import {promisify} from "node:util";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {mkdtempSync,rmSync} from "node:fs";
@@ -10,7 +12,7 @@ const cpu={cpu:1,ramMiB:256,gpu:0,vramMiB:0};
 const limits:QueueLimits={globalJobs:8,tenantJobs:4,tenantActive:1,maxRecords:20,capacity:{cpu:2,ramMiB:512,gpu:1,vramMiB:8192}};
 const worker:WorkerOffer={id:"linux",engines:["blender-cpu"],capacity:limits.capacity,privateTenant:null,production:true,paid:false};
 const spec=(key:string,priority:0|1=0)=>({key,priority,operation:"blender-render" as const,engine:"blender-cpu" as const,inputDigest:"a".repeat(64),units:cpu});
-function fixture(t:Parameters<Parameters<typeof test>[1]>[0]){const db=new DatabaseSync(":memory:");t.after(()=>db.close());let now=10000;return {db,q:createCreativeQueue(db,limits,()=>true,()=>now),advance:(ms:number)=>{now+=ms;}};}
+function fixture(t:TestContext){const db=new DatabaseSync(":memory:");t.after(()=>db.close());let now=10000;return {db,q:createCreativeQueue(db,limits,()=>true,()=>now),advance:(ms:number)=>{now+=ms;}};}
 test("durable queue idempotency and mismatch refusal",t=>{const {q}=fixture(t);const j=q.enqueue(a,spec("x"));assert.equal(q.enqueue(a,spec("x")).id,j.id);assert.throws(()=>q.enqueue(a,{...spec("x"),inputDigest:"b".repeat(64)}));});
 test("project and tenant isolation",t=>{const {q}=fixture(t);const j=q.enqueue(a,spec("x"));for(const s of [b,{...a,projectId:"two"}]){assert.throws(()=>q.read(s,j.id));assert.throws(()=>q.cancel(s,j.id));assert.equal(q.list(s).length,0);}});
 test("per-tenant pending quota",t=>{const {q}=fixture(t);for(let i=0;i<4;i++)q.enqueue(a,spec(String(i)));assert.throws(()=>q.enqueue(a,spec("extra")));assert.ok(q.enqueue(b,spec("ok")));});
@@ -24,3 +26,16 @@ test("expired work quarantined with capacity retained and no automatic replay",t
 test("fencing, monotonic progress and verified output metadata",t=>{const {q}=fixture(t);q.enqueue(a,spec("x"));const x=q.claim(worker)!;assert.throws(()=>q.start(x.job.id,worker,"f".repeat(64)));q.start(x.job.id,worker,x.token);q.heartbeat(x.job.id,worker.id,x.token,50);assert.throws(()=>q.heartbeat(x.job.id,worker.id,x.token,49));assert.throws(()=>q.finish(x.job.id,worker.id,x.token,"succeeded",null,true));const j=q.finish(x.job.id,worker.id,x.token,"succeeded","c".repeat(64),true);assert.equal(j.progress,100);assert.equal(j.artifact,"c".repeat(64));assert.equal(Object.hasOwn(j,"fence"),false);});
 test("unsupported engine and GPU quota mismatch rejected",t=>{const {q}=fixture(t);assert.throws(()=>q.enqueue(a,{...spec("x"),engine:"nedo-cuda"}));assert.throws(()=>q.enqueue(a,{...spec("y"),engine:"blender-gpu"}));});
 test("two SQLite connections share reservation and recover persistent state",t=>{const dir=mkdtempSync(join(tmpdir(),"cm07-"));const file=join(dir,"queue.db");const db1=new DatabaseSync(file),db2=new DatabaseSync(file);t.after(()=>{db1.close();db2.close();rmSync(dir,{recursive:true,force:true});});const lim={...limits,capacity:cpu};const q1=createCreativeQueue(db1,lim,()=>true),q2=createCreativeQueue(db2,lim,()=>true);const j=q1.enqueue(a,spec("a"));q2.enqueue(b,spec("b"));const x=q1.claim(worker)!;assert.equal(q2.read(a,j.id).state,"leased");assert.equal(q2.claim(worker),null);q2.finish(x.job.id,worker.id,x.token,"failed",null,true);assert.equal(q1.claim(worker)?.job.tenant,"bob");});
+
+test("conflicting dispatcher quotas rejected",t=>{const {db}=fixture(t);assert.throws(()=>createCreativeQueue(db,{...limits,tenantActive:2},()=>true));});
+test("independent processes contend for one persisted resource slot",async t=>{
+ const dir=mkdtempSync(join(tmpdir(),"cm07-race-"));const file=join(dir,"queue.db");const db=new DatabaseSync(file);
+ t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true});});
+ const lim={...limits,capacity:cpu};const q=createCreativeQueue(db,lim,()=>true);
+ q.enqueue(a,spec("a"));q.enqueue(b,spec("b"));
+ const mod=new URL("../src/creative-compute-queue.ts",import.meta.url).href;
+ const script='import {DatabaseSync} from "node:sqlite"; const [mod,file,limits,worker]=process.argv.slice(1);const {createCreativeQueue}=await import(mod); const db=new DatabaseSync(file);const q=createCreativeQueue(db,JSON.parse(limits),()=>true);console.log(q.claim(JSON.parse(worker))?"claimed":"blocked");db.close();';
+ const run=()=>promisify(execFile)(process.execPath,["--import","tsx","--input-type=module","-e",script,mod,file,JSON.stringify(lim),JSON.stringify(worker)],{timeout:15000});
+ const out=await Promise.all([run(),run()]);assert.deepEqual(out.map(x=>x.stdout.trim()).sort(),["blocked","claimed"]);assert.equal(q.usage().cpu,1);
+});
+test("queued job persists across connection close and reopen",t=>{const dir=mkdtempSync(join(tmpdir(),"cm07-restart-"));const file=join(dir,"queue.db");t.after(()=>rmSync(dir,{recursive:true,force:true}));const db1=new DatabaseSync(file);const j=createCreativeQueue(db1,limits).enqueue(a,spec("a"));db1.close();const db2=new DatabaseSync(file);try{const q=createCreativeQueue(db2,limits,()=>true);assert.equal(q.read(a,j.id).state,"queued");assert.equal(q.claim(worker)?.job.id,j.id);}finally{db2.close();}});
