@@ -76,14 +76,16 @@ export const timelineStyle = [
 ].join("");
 
 /** A standalone HyperFrames alpha composition. Only the overlay's own duration is rendered. */
-export function timelineComposition(motion: StudioMotion, aspect: string): string {
-  const width = aspect === "vertical" ? 720 : 1280;
-  const height = aspect === "wide" ? 720 : 1280;
+export function timelineComposition(motion: StudioMotion, aspect: string, target?: {width:number;height:number;fps:number}): string {
+  const width = target?.width ?? (aspect === "vertical" ? 720 : 1280);
+  const height = target?.height ?? (aspect === "wide" ? 720 : 1280);
+  const fps = target?.fps ?? 25;
+  if (![width,height,fps].every(Number.isInteger) || width<1 || height<1 || width>4096 || height>4096 || fps<1 || fps>120 || !validStudioMotion(motion,motion.end)) throw new TypeError("Invalid overlay target");
   const length = Math.round((motion.end - motion.start) * 1000000) / 1000000;
   return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Frise Sklubot</title>' +
     '<style>html,body{margin:0;background:transparent}#sklubot-timeline{position:relative;width:' + width +
     'px;height:' + height + 'px;background:transparent}' + timelineStyle + '</style></head><body>' +
     '<main id="sklubot-timeline" class="hf-stage" data-composition-id="sklubot-timeline" data-no-timeline data-start="0" data-duration="' + length +
-    '" data-width="' + width + '" data-height="' + height + '" data-fps="25">' +
+    '" data-width="' + width + '" data-height="' + height + '" data-fps="' + fps + '">' +
     timelineMarkup(motion) + '</main></body></html>';
 }
