@@ -23,7 +23,7 @@ def number(v, lo, hi):
 
 
 def open_media(root, folder, filename):
-    if folder not in {'uploads', 'audio'} or not isinstance(filename, str) or not FILE.fullmatch(filename):
+    if folder not in {'uploads', 'audio', 'exports'} or not isinstance(filename, str) or not FILE.fullmatch(filename):
         raise ValueError('Invalid media reference')
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
     root_fd = os.open(root, flags)
@@ -91,6 +91,8 @@ def analyze(root, request):
     mode = request.get('mode', 'probe')
     if mode not in {'probe', 'silence'}:
         raise ValueError('Invalid operation')
+    if request['folder'] == 'exports' and mode != 'probe':
+        raise ValueError('Export verification is read-only metadata inspection')
     fd = open_media(root, request['folder'], request['filename'])
     try:
         report = inspect(fd)
@@ -109,7 +111,12 @@ def analyze(root, request):
                        '-vn', '-t', str(length), '-ac', '1', '-ar', str(RATE), '-f', 's16le', 'pipe:1'], 40)
         if not pcm or len(pcm) > 2 * RATE * 61 or len(pcm) % 2:
             raise ValueError('Invalid audio decode')
-        report.update(analyzedStart=start, analyzedSeconds=len(pcm)/(2*RATE),
+        samples = array.array('h'); samples.frombytes(pcm)
+        if sys.byteorder != 'little': samples.byteswap()
+        peak = max(abs(x) for x in samples) / 32768
+        rms = math.sqrt(sum(x*x for x in samples) / len(samples)) / 32768
+        dbfs = lambda value: round(20*math.log10(value), 2) if value > 0 else None
+        report.update(peakDbfs=dbfs(peak), rmsDbfs=dbfs(rms), analyzedStart=start, analyzedSeconds=len(pcm)/(2*RATE),
                       thresholdDbfs=threshold, minimumSilence=minimum,
                       silences=silence_ranges(pcm, start, threshold, minimum))
         return report
