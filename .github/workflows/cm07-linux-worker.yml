@@ -55,6 +55,14 @@ jobs:
           sudo install -d -m 0700 -o root -g root "$root"
           image="$(docker image inspect --format '{{.Id}}' cm07-worker:ci)"
           sudo python3 server/creative-worker/qualify_broker_socket.py "$root" "$image"
+      - name: Independent worker recovery against real Docker (synthetic workload)
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/cm07-runtime-guard"
+          sudo install -d -m 0700 -o root -g root "$root"
+          image="$(docker image inspect --format '{{.Id}}' cm07-worker:ci)"
+          sudo python3 server/creative-worker/qualify_runtime_guard.py "$root" "$image"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
