@@ -157,6 +157,44 @@ jobs:
           retention-days: 7
 
 
+  cm064-android-runtime:
+    if: ${{ always() && !cancelled() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]'))) }}
+    needs: cm064-godot
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: cm064-android-game-apk
+          path: android-release
+      - name: Verify APK digest before install
+        run: |
+          python3 -c 'import json,hashlib,pathlib; p=pathlib.Path("android-release"); m=json.loads((p/"manifest.json").read_text()); assert all(hashlib.sha256((p/f["name"]).read_bytes()).hexdigest()==f["sha256"] for f in m["files"])'
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install exact APK and start real game
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash examples/creative-studio/CM06.4-three/android-runtime-qualify.sh android-release/CrystalVault-debug.apk android-runtime-proof
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cm064-android-runtime-proof
+          path: android-runtime-proof/
+          if-no-files-found: warn
+          retention-days: 7
+
   cm064-game:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
