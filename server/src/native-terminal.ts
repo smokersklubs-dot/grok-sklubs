@@ -12,6 +12,7 @@ import { terminalDisplay } from "./competitor/terminal-display.js";
 import { sshProfiles, sshLaunchBinding, terminalLaunchAllowed } from "./competitor/ssh-profile.js";
 import { db } from "./db.js";
 import { terminalRegistry } from "./competitor/terminal-registry.js";
+import { confirmTerminalMutation } from "./competitor/terminal-confirmation.js";
 const registry = terminalRegistry(db);
 export const terminalSshProfiles = (bot:BotRecord) => nativeTerminalEnabled(bot) ? sshProfiles(process.env.SKLUBOT_SSH_PROFILES,bot.userId,bot.id).map(p=>({id:p.id,host:p.host,port:p.port,username:p.username})) : [];
 type Command = (args: string[], input?: string) => ReturnType<typeof docker>;
@@ -66,10 +67,11 @@ export async function nativeTerminal(bot: BotRecord, action: "list" | "create" |
         registry.prepareLaunch(bot,token,created,profile?.id ?? null,profile ? sshLaunchBinding(profile) : "local-v1");
         await mutate(terminalArgs("create", created, "", profile, policy.lifetimeSeconds));
         uncertain = true;
-        registry.observe(bot, token, [...sessions, created], {id:created,profileId:profile?.id ?? null});
+        const observed = await confirmTerminalMutation(created, true, () => list(run)).catch(() => fail(409, "Terminal launch not confirmed; operator review required. No command was replayed."));
+        registry.observe(bot, token, observed, {id:created,profileId:profile?.id ?? null});
         uncertain = false;
         audit(bot.userId, "computer", profile ? "Owner opened authorized SSH terminal: "+profile.id : "Owner opened a native terminal", bot.id);
-        return { policy, enabled: true, online: true, sessions: [...sessions, created], id: created };
+        return { policy, enabled: true, online: true, sessions: observed, id: created };
       }
       if (!sessions.includes(id)) return fail(404, "Terminal does not exist.");
       // Revalidate launch provenance and current SSH endpoint. Close remains allowed.
@@ -86,10 +88,11 @@ export async function nativeTerminal(bot: BotRecord, action: "list" | "create" |
       if (action === "close") {
         await mutate(terminalArgs("close", id));
         uncertain = true;
-        registry.observe(bot, token, sessions.filter(s=>s!==id), undefined, id);
+        const observed = await confirmTerminalMutation(id, false, () => list(run)).catch(() => fail(409, "Terminal closure not confirmed; operator review required. No command was replayed."));
+        registry.observe(bot, token, observed, undefined, id);
         uncertain = false;
         audit(bot.userId, "computer", "Owner closed a native terminal", bot.id);
-        return { policy, enabled: true, online: true, sessions: sessions.filter(s => s !== id) };
+        return { policy, enabled: true, online: true, sessions: observed };
       }
       assertProfileAllowed();
       if (input && "key" in input) await mutate(terminalArgs("key", id, input.key));
