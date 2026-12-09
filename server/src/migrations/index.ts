@@ -42,6 +42,7 @@ import { audienceHolds } from "./038-audience-holds.js";
 import { nativeTerminalRegistry } from "./039-native-terminal-registry.js";
 import { agentAskReceipts, addAskHistoryAck } from "./040-agent-ask-receipts.js";
 import { addAskRecovery } from "./041-agent-ask-recovery.js";
+import { assertNativeMigrationLineage } from "./lineage-guard.js";
 
 /**
  * Versioned migrations (SK-P0-05). The database's version is SQLite's own `PRAGMA user_version` (0 on a database made
@@ -145,6 +146,8 @@ export function migrate(db: DatabaseSync, dbPath: string, steps: Migration[] = M
   const latest = steps[steps.length - 1].version;
   const from = version(db);
   if (from > latest) throw new NewerDatabaseError(from, latest);
+  // Default production path only; custom migration fixtures keep their own contracts.
+  if (steps === MIGRATIONS) assertNativeMigrationLineage(db, from);
   const pending = steps.filter((s) => s.version > from);
   if (!pending.length) return { from, to: from, applied: [], backup: null };
   const existing = hasTables(db);

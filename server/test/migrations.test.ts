@@ -152,3 +152,17 @@ for (const legacy of ["main", "draft"] as const) test("FIN01: upgrade version 38
     assert.equal(db.prepare("PRAGMA foreign_key_check").all().length,0);
   } finally {db.close();}
 });
+
+test("FIN01.4: default migrator refuses a divergent creative lineage before backup or schema change", () => {
+  const file = path.join(dir, "fin014-foreign.db");
+  const db = open(file);
+  try {
+    db.exec("CREATE TABLE creative_director_projects(id TEXT); INSERT INTO creative_director_projects VALUES('preserve'); PRAGMA user_version=37;");
+    const before = schemaOf(db);
+    assert.throws(() => migrate(db,file), /Database schema lineage mismatch at version 37/);
+    assert.equal(userVersion(db),37);
+    assert.deepEqual(schemaOf(db),before);
+    assert.equal(n(db,"SELECT COUNT(*) AS n FROM creative_director_projects"),1);
+    assert.deepEqual(backups(file),[]);
+  } finally {db.close();}
+});
