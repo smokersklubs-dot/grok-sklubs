@@ -19,6 +19,8 @@ jobs:
         with:
           node-version: '22'
       - run: npm test
+      - run: node --test ../timeline/*.test.mjs
+      - run: mkdir -p artifacts && node ../timeline/demo.mjs artifacts/horizon-export
       - run: npm install --workspaces=false --no-audit --no-fund
       - run: npm run build
       - run: npx --no-install playwright install --with-deps chromium
