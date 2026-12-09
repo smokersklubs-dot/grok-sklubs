@@ -69,6 +69,55 @@ def inspect_cpu_envelope(cid, job, image_id):
         raise RuntimeError("worker inspect ambiguous")
     return verify_cpu_envelope(rows[0], cid, job, image_id)
 
+def verify_kernel_envelope(values):
+    """Fixed CPU-only cgroup v2 envelope. Reject unlimited/missing controls."""
+    cpu = values.get("cpu.max", "").split()
+    if (len(cpu) != 2 or not all(v.isascii() and v.isdecimal() for v in cpu)
+            or not 1000 <= int(cpu[1]) <= 1000000 or int(cpu[0]) != int(cpu[1])):
+        raise RuntimeError("kernel CPU limit mismatch")
+    expected = {"memory.max": "2147483648", "memory.swap.max": "0", "pids.max": "128"}
+    if any(values.get(k, "").strip() != v for k, v in expected.items()):
+        raise RuntimeError("kernel memory/swap/pids limit mismatch")
+    return {"cpuQuotaUs": int(cpu[0]), "cpuPeriodUs": int(cpu[1]),
+            "memoryMaxBytes": 2147483648, "swapMaxBytes": 0, "pidsMax": 128,
+            "cgroupVersion": 2}
+
+def inspect_kernel_envelope(cid, pid, *, proc=Path("/proc"), cgroups=Path("/sys/fs/cgroup")):
+    """Read host kernel controls for the exact container process, not Docker flags.
+    Only cgroup v2 on the local Linux host is supported; no caller-provided
+    production paths, no writes. The optional roots permit isolated unit fixtures.
+    """
+    if not HEX.fullmatch(cid) or type(pid) is not int or pid < 2:
+        raise RuntimeError("kernel identity mismatch")
+    def read_small(path):
+        with path.open("r", encoding="ascii") as f:
+            value = f.read(4097)
+        if len(value) > 4096:
+            raise RuntimeError("kernel control too large")
+        return value
+    def locate():
+        lines = read_small(proc / str(pid) / "cgroup").splitlines()
+        if len(lines) != 1 or not lines[0].startswith("0::/"):
+            raise RuntimeError("cgroup v2 required")
+        parts = lines[0][4:].split("/")
+        if (not parts or any(not p or p in (".", "..") for p in parts)
+                or parts[-1] not in (cid, "docker-" + cid + ".scope")):
+            raise RuntimeError("container cgroup identity mismatch")
+        directory = cgroups.joinpath(*parts)
+        if directory.resolve(strict=True) != directory:
+            raise RuntimeError("unexpected cgroup symlink")
+        return directory
+    if not (cgroups / "cgroup.controllers").is_file():
+        raise RuntimeError("cgroup v2 unavailable")
+    directory = locate()
+    if str(pid) not in read_small(directory / "cgroup.procs").split():
+        raise RuntimeError("process not in expected cgroup")
+    evidence = verify_kernel_envelope({k: read_small(directory / k) for k in
+                                      ("cpu.max", "memory.max", "memory.swap.max", "pids.max")})
+    if locate() != directory or str(pid) not in read_small(directory / "cgroup.procs").split():
+        raise RuntimeError("process cgroup changed")
+    return evidence
+
 def stop_confirm(cid, job):
     state = inspect(cid, job)
     if state.get("Running") or state.get("Restarting") or state.get("Paused"):
@@ -107,6 +156,8 @@ def run_native(root, image_id, job, raw, authorize, deadline_seconds=150):
     sha = hashlib.sha256(raw).hexdigest()
     cid = None
     status = "quarantined"
+    kernel_envelope = None
+    last_kernel_check = 0.0
     try:
         # A failed/ambiguous create is retained for operator reconciliation.
         if authorize() is not True:
@@ -139,6 +190,12 @@ def run_native(root, image_id, job, raw, authorize, deadline_seconds=150):
                 if state.get("Status") in ("exited", "dead") and not state.get("Running"):
                     status = "completed" if state.get("ExitCode") == 0 else "failed"
                     break
+                if state.get("Running") is True and (kernel_envelope is None or time.monotonic()-last_kernel_check >= 1):
+                    observed = inspect_kernel_envelope(cid, state.get("Pid"))
+                    if kernel_envelope is not None and observed != kernel_envelope:
+                        raise RuntimeError("kernel envelope changed")
+                    kernel_envelope = observed
+                    last_kernel_check = time.monotonic()
                 if time.monotonic() >= deadline:
                     status = "failed"
                     break
@@ -151,9 +208,11 @@ def run_native(root, image_id, job, raw, authorize, deadline_seconds=150):
             raise RuntimeError("create unconfirmed; quarantine retained")
     evidence = {"job": job, "state": status, "stopConfirmed": True,
                 "imageId": image_id, "inputSha256": sha, "productionQualified": False,
-                "dockerEnvelope": envelope}
+                "dockerEnvelope": envelope, "kernelEnvelope": kernel_envelope}
     if status == "completed":
-        if authorize() is not True:
+        if kernel_envelope is None:
+            evidence["state"] = "failed"  # no live kernel proof, no output publication
+        elif authorize() is not True:
             evidence["state"] = "cancelled"
         else:
             evidence.update(verify(out, sha, p["operation"], p["format"]))
