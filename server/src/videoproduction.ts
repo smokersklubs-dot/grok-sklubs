@@ -14,8 +14,8 @@ export const productionPhases = {
   },
   montage: {
     skills: ["montage-video-mesure", "effets-visuels-proceduraux", "video-github", "frontend-design", "code-sobre"],
-    fr: "Ouvre le montage éditable avec le rush et ses sous-titres réels. Utilise le catalogue pour les sources et effets adaptés. Coupe au rythme mesuré si demandé. Corrige les zones de sécurité, le mixage et les fondus en prévisualisation.",
-    en: "Open the editable timeline with the rush and its measured captions. Use the source and effects catalog. Cut to measured beats when requested. Review safe areas, sound mix and fades.",
+    fr: "Mesure le rush avec video_studio_media_inspect si nécessaire. Pour des passages choisis par le propriétaire, video_studio_assemble_rush crée un montage privé avec pistes audio et vidéo appariées. Ouvre le montage éditable avec le rush et ses sous-titres réels. Utilise le catalogue pour les sources et effets adaptés. Coupe au rythme mesuré si demandé. Corrige les zones de sécurité, le mixage et les fondus en prévisualisation.",
+    en: "Inspect source media with video_studio_media_inspect if needed. For owner-selected passages, video_studio_assemble_rush creates a private timeline with paired audio and video tracks. Open the editable timeline with the rush and its measured captions. Use the source and effects catalog. Cut to measured beats when requested. Review safe areas, sound mix and fades.",
   },
   validation: {
     skills: ["production-creative-verifiable", "guides-composants-web", "accessibilite-mesuree", "testeur-de-site", "relecture-de-code"],
