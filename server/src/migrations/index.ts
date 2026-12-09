@@ -46,6 +46,13 @@ import { missionBoards } from "./042-mission-boards.js";
 import { missionPlans } from "./043-mission-plans.js";
 import { missionReporting } from "./044-mission-reporting.js";
 import { missionReportReceipts } from "./045-mission-report-receipts.js";
+import { creativeDirector } from "./046-creative-director.js";
+import { creativeJobs } from "./047-creative-jobs.js";
+import { creativeDeliveries } from "./048-creative-deliveries.js";
+import { gameProjects } from "./049-game-projects.js";
+import { gameAssetBytes } from "./050-game-asset-bytes.js";
+import { gameCheckpoints } from "./051-game-checkpoints.js";
+import { computeDeliveries } from "./052-compute-deliveries.js";
 import { assertReconciledLineage } from "./lineage-guard.js";
 
 /**
@@ -105,6 +112,13 @@ export const MIGRATIONS: Migration[] = [
   { version: 43, name: "mission-plans", up: missionPlans },
   { version: 44, name: "mission-reporting", up: missionReporting },
   { version: 45, name: "mission-report-receipts", up: missionReportReceipts },
+  { version: 46, name: "creative-director", up: creativeDirector },
+  { version: 47, name: "creative-jobs", up: creativeJobs },
+  { version: 48, name: "creative-deliveries", up: creativeDeliveries },
+  { version: 49, name: "game-projects", up: gameProjects },
+  { version: 50, name: "game-asset-bytes", up: gameAssetBytes },
+  { version: 51, name: "game-checkpoints", up: gameCheckpoints },
+  { version: 52, name: "compute-deliveries", up: computeDeliveries },
 ];
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 
