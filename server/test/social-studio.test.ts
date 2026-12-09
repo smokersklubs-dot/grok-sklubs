@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-process.env.DATA_DIR ??= mkdtempSync(path.join(tmpdir(), "sklubot-social-"));
+process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-social-"));
 process.env.SESSION_SECRET ??= "test-secret-test-secret-test-secret";
 process.env.NO_SCHEDULER = "1";
 const { socialStudio } = await import("../src/migrations/039-social-studio.js");

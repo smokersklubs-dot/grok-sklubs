@@ -1,7 +1,11 @@
 // Social Studio: every network module's requests, against recorded answers (shapes from each network's documentation).
 // No network: the HTTP is a fake that matches method + URL, records what was sent and replays the fixture.
 import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { test } from "node:test";
+process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-social-net-"));
 process.env.SESSION_SECRET ??= "test-secret-test-secret-test-secret";
 const { setSocialTransport, setLocalMediaLoader } = await import("../src/social-http.js");
 const { NETWORKS } = await import("../src/social-registry.js");

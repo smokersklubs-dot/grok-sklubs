@@ -52,7 +52,7 @@ test("038 on a database with board tasks, créations and renders: missions and v
   const file = path.join(dir, "data.db");
   const db = v37WithData(file);
   const r = migrate(db, file);
-  assert.deepEqual(r.applied, ["38-missions-creations"]);
+  assert.equal(r.applied[0], "38-missions-creations", "038 runs first (later steps may follow)");
   assert.ok(r.backup, "a copy is taken before the migration");
   // Nothing lost.
   assert.equal(n(db, "SELECT COUNT(*) AS n FROM board_tasks"), 4);
