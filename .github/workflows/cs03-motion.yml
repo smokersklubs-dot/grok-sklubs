@@ -80,7 +80,7 @@ jobs:
 
   motion-canvas:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       DO_NOT_TRACK: '1'
     steps:
@@ -97,7 +97,7 @@ jobs:
           ln -s "$RUNNER_TEMP/cs03-motion-canvas/node_modules" server/templates/motion-canvas/node_modules
           "$RUNNER_TEMP/cs03-motion-canvas/node_modules/.bin/playwright" install --with-deps chromium
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends ffmpeg
+          sudo apt-get install -y --no-install-recommends ffmpeg python3-websocket fonts-liberation
       - name: Render actual native pack and check decoded frames
         run: |
           mkdir -p "$RUNNER_TEMP/cs03-motion-canvas-evidence"
@@ -115,7 +115,11 @@ jobs:
           npx --no-install tsx server/test/fixtures/cs03-production-fixture.ts "$RUNNER_TEMP/cs03-production-job.json"
           export SKLUBOT_MOTION_DEPS="$RUNNER_TEMP/cs03-motion-canvas/node_modules"
           export SKLUBOT_MOTION_CHROMIUM="$(node -e 'console.log(require(process.env.RUNNER_TEMP+"/cs03-motion-canvas/node_modules/playwright").chromium.executablePath())')"
-          python3 server/templates/motion-canvas/verify_production.py "$RUNNER_TEMP/cs03-production-job.json" "$E"
+          mkdir -p "$RUNNER_TEMP/cs03-browser-bin"
+          printf '#!/bin/sh\nexec "%s" "$@"\n' "$SKLUBOT_MOTION_CHROMIUM" > "$RUNNER_TEMP/cs03-browser-bin/chromium"
+          chmod +x "$RUNNER_TEMP/cs03-browser-bin/chromium"
+          export PATH="$RUNNER_TEMP/cs03-browser-bin:$PATH"
+          /usr/bin/python3 server/templates/motion-canvas/verify_production.py "$RUNNER_TEMP/cs03-production-job.json" "$E"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
