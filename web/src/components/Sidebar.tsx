@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { askConfirm, askText } from "./AskDialog";
 import { ReviewRulesField } from "./ReviewRules"; import { ProjectModelPresetField } from "./ProjectModelPreset"; // L77 project review rules
 import { NotifyBell } from "./NotifyBell";
-import { InboxNavRow } from "./InboxView"; import { LiveDocsNavRow } from "./LiveDocs";
+import { DestinationNav } from "./DestinationNav"; import { useTablet } from "../lib/useMedia";
 import { createPortal } from "react-dom";
 import { api, errText } from "../api";
 import { IDLE_LIVE, primaryBot, sortedBots, useStore } from "../store";
@@ -15,7 +15,7 @@ import { IconButton, Menu, MenuItem, Modal, modKey } from "./ui";
 import { PauseAllNotice, PausedBadge, setPaused } from "./Pause";
 import { AnnouncementBell } from "./AnnouncementCard";
 import { BotActivityFilter, useActivityFilter } from "./BotActivityFilter"; import { FILTER_FROM, matches } from "../lib/botactivity"; // L146
-import { useAnnouncements } from "../lib/announcements"; import { StopCauseChip, WorkingBar, useStopCauseSync } from "./SidebarStatus";
+import { StopCauseChip, WorkingBar, useStopCauseSync } from "./SidebarStatus";
 
 function statusOf(bot: Bot, live: Live): "attention" | "working" | "unread" | null {
   if (live.awaiting) return "attention";
@@ -244,20 +244,18 @@ export function Sidebar() {
   const view = useStore((s) => s.view);
   const collapsedPref = useStore((s) => s.sidebarCollapsed);
   const mobileNav = useStore((s) => s.mobileNav);
-  const tasks = useStore((s) => s.tasks);
-  const todayReport = useStore((s) => s.today);
-  const sentinel = useStore((s) => s.sentinel);
-  const author = useAnnouncements((s) => !!s.state?.canAuthor);
   const user = useStore((s) => s.user);
   const online = useStore((s) => s.online);
   const pausedAll = useStore((s) => !!s.pauses.all);
-  const { toggleSidebar, openModal, setView, selectBot, openAppSettings, logout, setMobileNav } = useStore.getState();
+  const { toggleSidebar, openModal, selectBot, openAppSettings, logout, setMobileNav } = useStore.getState();
   const [menuOpen, setMenuOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [primaryProjects, setPrimaryProjects] = useState(false);
   const t = useT(); useStopCauseSync(); // L142
 
-  const collapsed = collapsedPref && !mobileNav;
+  // A tablet (721–1100 px) shows the compact rail; expanding it lays the full sidebar over the page (like the phone's drawer).
+  const tablet = useTablet();
+  const collapsed = (collapsedPref || tablet) && !mobileNav;
   const primary = useMemo(() => primaryBot(bots), [bots]);
   const sections = useStore((s) => s.sections);
   const others = useMemo(() => sortedBots(bots).filter((b) => !b.primary), [bots]);
@@ -287,11 +285,6 @@ export function Sidebar() {
     if (!name) return;
     try { await api("POST", "/sections", { name }); await useStore.getState().loadSections(); } catch (e) { useStore.getState().showToast(errText(e)); }
   };
-  const waiting = tasks?.filter((t) => t.state === "needs_input").length ?? 0;
-  // "Aujourd'hui": what waits for the user right now (from the last report loaded; its needs are always "now").
-  const needs = todayReport?.needs.length ?? 0;
-  // Critical incidents of the Sentinelle not acknowledged yet (they are among the Today needs of the owner/operators).
-  const critical = todayReport?.needs.filter((n) => n.kind === "incident").length ?? 0;
   const chatActive = view === "chat";
   const primaryLive = primary ? (live[primary.id] ?? IDLE_LIVE) : IDLE_LIVE;
   const primaryStatus = primary ? statusOf(primary, primaryLive) : null;
@@ -299,7 +292,7 @@ export function Sidebar() {
   return (
     <>
       {mobileNav && <div className="sidebar-scrim" onClick={() => setMobileNav(false)} aria-hidden="true" />}
-      <nav className={`sidebar ${collapsed ? "is-collapsed" : ""} ${mobileNav ? "is-mobile-open" : ""}`} aria-label={t("sidebar.bots")}>
+      <nav className={`sidebar ${collapsed ? "is-collapsed" : ""} ${mobileNav ? "is-mobile-open" : ""} ${tablet ? "is-tablet" : ""}`} aria-label={t("dest.nav")}>
         <div className="sidebar-top">
           {!collapsed && <span className="sidebar-brand"><img className="sidebar-logo" src="/icon.svg" width={24} height={24} alt="" />Sklubot</span>}
           <span className="sidebar-top-actions">
@@ -325,90 +318,16 @@ export function Sidebar() {
               className="sidebar-collapse"
               label={t(collapsed ? "sidebar.expand" : "sidebar.collapse")}
               title={`${t(collapsed ? "sidebar.expand" : "sidebar.collapse")} (${modKey}B)`}
-              onClick={toggleSidebar}
+              onClick={tablet ? () => setMobileNav(!mobileNav) : toggleSidebar}
             />
             <IconButton icon="close" className="sidebar-close" label={t("sidebar.closeMenu")} onClick={() => setMobileNav(false)} />
           </span>
         </div>
 
-        <button
-          type="button"
-          className={`nav-row ${view === "today" ? "is-active" : ""}`}
-          onClick={() => setView(view === "today" ? "chat" : "today")}
-          aria-pressed={view === "today"}
-          title={collapsed ? t("sidebar.today") : undefined}
-          aria-label={collapsed ? `${t("sidebar.today")}${needs ? `, ${tn("sidebar.todayNeeds", needs)}` : ""}` : undefined}
-        >
-          <span className="nav-row-icon">
-            <Icon name="sun" size={19} />
-            {collapsed && needs > 0 && <span className="dot dot-attention" />}
-          </span>
-          {!collapsed && <span className="nav-row-label">{t("sidebar.today")}</span>}
-          {!collapsed && needs > 0 && <span className="count-badge is-attention" aria-label={tn("sidebar.todayNeeds", needs)}>{needs}</span>}
-        </button>
-
-        {/* « Centre de commandement » (CommandView.tsx): the whole team, live. */}
-        <button
-          type="button"
-          className={`nav-row ${view === "command" ? "is-active" : "adv-only"}`}
-          onClick={() => setView(view === "command" ? "chat" : "command")}
-          aria-pressed={view === "command"}
-          title={collapsed ? t("sidebar.command") : undefined}
-          aria-label={collapsed ? t("sidebar.command") : undefined}
-        >
-          <span className="nav-row-icon"><Icon name="users" size={19} /></span>
-          {!collapsed && <span className="nav-row-label">{t("sidebar.command")}</span>}
-        </button>
-
-        {sentinel && (
-          <button
-            type="button"
-            className={`nav-row ${view === "surveillance" ? "is-active" : ""}`}
-            onClick={() => setView(view === "surveillance" ? "chat" : "surveillance")}
-            aria-pressed={view === "surveillance"}
-            title={collapsed ? t("sidebar.surveillance") : undefined}
-            aria-label={collapsed ? `${t("sidebar.surveillance")}${critical ? `, ${t("sidebar.surveillanceCritical", { n: critical })}` : ""}` : undefined}
-          >
-            <span className="nav-row-icon">
-              <Icon name="shield" size={19} />
-              {collapsed && critical > 0 && <span className="dot dot-attention" />}
-            </span>
-            {!collapsed && <span className="nav-row-label">{t("sidebar.surveillance")}</span>}
-            {!collapsed && critical > 0 && <span className="count-badge is-attention" aria-label={t("sidebar.surveillanceCritical", { n: critical })}>{critical}</span>}
-          </button>
-        )}
-
-        {author && (
-          <button
-            type="button"
-            className={`nav-row ${view === "announcements" ? "is-active" : ""}`}
-            onClick={() => setView(view === "announcements" ? "chat" : "announcements")}
-            aria-pressed={view === "announcements"}
-            title={collapsed ? t("sidebar.announcements") : undefined}
-            aria-label={collapsed ? t("sidebar.announcements") : undefined}
-          >
-            <span className="nav-row-icon"><Icon name="send" size={19} /></span>
-            {!collapsed && <span className="nav-row-label">{t("sidebar.announcements")}</span>}
-          </button>
-        )}
+        {/* The seven destinations (DestinationNav.tsx, lib/destinations.ts); the conversations' bots below. */}
+        <DestinationNav collapsed={collapsed} />
         {collapsed && <AnnouncementBell row />}
-
-        <InboxNavRow collapsed={collapsed} /><LiveDocsNavRow collapsed={collapsed} />{/* L139 « À valider » (InboxView.tsx) */}
-        <button
-          type="button"
-          className={`nav-row ${view === "tasks" ? "is-active" : ""}`}
-          onClick={() => setView(view === "tasks" ? "chat" : "tasks")}
-          aria-pressed={view === "tasks"}
-          title={collapsed ? t("sidebar.tasks") : undefined}
-          aria-label={collapsed ? `${t("sidebar.tasks")}${waiting ? `, ${tn("sidebar.tasksWaiting", waiting)}` : ""}` : undefined}
-        >
-          <span className="nav-row-icon">
-            <Icon name="tasks" size={19} />
-            {collapsed && waiting > 0 && <span className="dot dot-attention" />}
-          </span>
-          {!collapsed && <span className="nav-row-label">{t("sidebar.tasks")}</span>}
-          {!collapsed && waiting > 0 && <span className="count-badge is-attention" aria-label={tn("sidebar.tasksWaiting", waiting)}>{waiting}</span>}
-        </button>
+        {!collapsed && <h2 className="sidebar-heading sidebar-conv-heading">{t("dest.conversations")}</h2>}
 
         <div className="sidebar-scroll"><WorkingBar collapsed={collapsed} />
           {primary && (

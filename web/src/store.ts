@@ -1,5 +1,5 @@
 import { MAX_UPLOAD_BYTES, MAX_ATTACHMENTS } from "../../server/src/uploadlimits";
-import { changeTab, handleArtifactRows, type ArtifactTab } from "./lib/artifactTabs"; import { setPagesOrigin } from "./lib/pagesOrigin"; import { mayLeaveAllArtifacts } from "./lib/reactArtifact";
+import { changeTab, handleArtifactRows, type ArtifactTab } from "./lib/artifactTabs"; import { setPagesOrigin } from "./lib/pagesOrigin"; import { mayLeaveAllArtifacts } from "./lib/reactArtifact"; import type { View } from "./lib/destinations";
 import { create } from "zustand";
 import { api, apiUpload, errText, setUnauthorizedHandler, type Upload } from "./api";
 import { getLocale, isLocale, setLocale as applyLocale, t } from "./i18n";
@@ -200,7 +200,7 @@ interface Store {
   history: HistoryTarget | null;
 
   selectedId: string | null;
-  view: "chat" | "tasks" | "today" | "surveillance" | "announcements" | "command" | "inbox" | "docs"; // "inbox": « À valider » (L139)
+  view: View; // the screen of the main column, and its destination (lib/destinations.ts); "inbox": « À valider » (L139)
   detailsOpen: boolean;
   sidebarCollapsed: boolean;
   mobileNav: boolean;
@@ -261,7 +261,7 @@ interface Store {
   removeUpload(botId: string, id: string): void;
   clearUploads(botId: string, ids: string[]): void;
   setTheme(theme: Theme): void;
-  setView(view: "chat" | "tasks" | "today" | "surveillance" | "announcements" | "command" | "inbox" | "docs"): void;
+  setView(view: View): void;
   toggleDetails(open?: boolean): void;
   toggleSidebar(): void;
   setMobileNav(open: boolean): void;
@@ -354,7 +354,7 @@ export const useStore = create<Store>((set, get) => ({
   history: null,
 
   selectedId: prefs.selectedId,
-  view: "chat",
+  view: "home", // Accueil first (docs/experience/MISE-EN-OEUVRE.md); an address can ask for another screen (lib/useRoute.ts)
   detailsOpen: prefs.detailsOpen && !narrow,
   sidebarCollapsed: prefs.sidebarCollapsed,
   mobileNav: false,

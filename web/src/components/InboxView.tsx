@@ -105,7 +105,8 @@ function InboxItem({ i, onDone }: { i: Item; onDone: () => Promise<void> }) {
   const decide = (decision: "allow" | "deny") => approval && send(() => api("POST", `/approvals/${encodeURIComponent(approval.approvalId)}`, { decision }));
   const answer = (index: number) => options && send(() => api("POST", `/bots/${enc(i.botId)}/cards/${i.seq}/answer`, { answer: options[index] }));
   const skip = () => send(() => api("POST", `/bots/${enc(i.botId)}/cards/${i.seq}/dismiss`));
-  const open = () => { const s = useStore.getState(); s.selectBot(i.botId); if (i.thread) s.openThreadPanel(i.botId, i.thread); };
+  // The exact message, not only its bot (docs/experience P0): the card's row in the chat, or its thread.
+  const open = () => { const s = useStore.getState(); if (i.thread) { s.jumpTo(i.botId, i.thread); s.openThreadPanel(i.botId, i.thread); } else s.jumpTo(i.botId, i.seq); };
   const keys = useCardKeys(c, { accept: quick ? () => void decide("allow") : undefined, refuse: quick ? () => void decide("deny") : options ? () => void skip() : undefined, option: (n) => void answer(n) }, { disabled: busy || (!quick && !options), label: `${i.botName} · ${title(c) || t("inbox.untitled")}` });
   return (
     <li className="inbox-item card" data-inbox-item tabIndex={0} {...keys}>

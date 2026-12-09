@@ -1,0 +1,175 @@
+/* The seven destinations (docs/experience/MISE-EN-OEUVRE.md, docs/DESIGN.md « Refonte, lot A »): the shared pieces of
+   the design system they introduce (status chip, gradient highlight, soft cards), the navigation (sidebar list, rail,
+   Accueil's tabs, the phone's bottom bar and « Plus » sheet) and the destination pages (Accueil, Agents, Applications,
+   Connaissances). Pearl page, ivory soft cards, charbon ink, display face for headings; colours only from tokens.css;
+   logical properties only (Arabic is right to left); motion stops under prefers-reduced-motion (base.css). */
+
+/* ---------- Primitives ---------- */
+/* A state in a word and an icon, on its soft colour (never the colour alone). */
+.status-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 2px 9px 2px 7px; border-radius: var(--r-pill); font-size: 12px; font-weight: 650; line-height: 18px; white-space: nowrap; background: var(--surface-2); color: var(--text-2); box-shadow: inset 0 0 0 1px var(--border); }
+.status-chip.is-ok { background: var(--ok-soft); color: var(--ok); box-shadow: none; }
+.status-chip.is-warn { background: var(--warn-soft); color: var(--warn); box-shadow: none; }
+.status-chip.is-danger { background: var(--danger-soft); color: var(--danger); box-shadow: none; }
+.status-chip.is-info { background: var(--info-soft); color: var(--info); box-shadow: none; }
+/* The companions' gradient on a heading: an accent (a celebration), with the ink as its fallback colour. */
+.grad-text { color: var(--text); }
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .grad-text { background: var(--grad-accent); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+}
+@media (forced-colors: active) { .grad-text { background: none; color: CanvasText; -webkit-text-fill-color: CanvasText; } }
+/* Headings of every page in the display face, tight. */
+:root :is(.tasks-head h1, .dest-head h1) { font-family: var(--font-display); font-weight: var(--fw-display); letter-spacing: var(--tracking-tight); }
+:root .tasks-head h1 { font-size: 20px; }
+
+/* ---------- Navigation ---------- */
+.dest-nav { display: flex; flex-direction: column; gap: 2px; flex: none; }
+.dest-nav.is-rail { align-items: center; }
+.sidebar-conv-heading { padding-block: 14px 2px; }
+/* Accueil's screens: tabs above the page card. */
+.dest-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.dest-col > .main { flex: 1 1 auto; margin-top: 6px; }
+.dest-tabs { display: flex; gap: 4px; padding-block: 10px 0; padding-inline: 4px 8px; overflow-x: auto; scrollbar-width: none; flex: none; }
+.dest-tabs::-webkit-scrollbar { display: none; }
+.dest-tab { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 34px; padding: 0 14px; border-radius: var(--r-pill); font-size: var(--fs-ui); font-weight: 600; color: var(--text-2); transition: background var(--dur-fast), color var(--dur-fast), box-shadow var(--dur-fast); }
+.dest-tab:hover { background: var(--hover); color: var(--text); }
+.dest-tab.is-active { background: var(--surface); color: var(--text); box-shadow: var(--e-1); }
+.dest-tab .count-badge { min-width: 18px; height: 18px; line-height: 18px; font-size: 11px; }
+
+/* ---------- Destination pages ---------- */
+:root .main.dest-page { background: transparent; border-color: transparent; box-shadow: none; }
+.dest-head { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; padding-block: 22px 10px; padding-inline: var(--gutter); flex: none; }
+.dest-head-text { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.dest-head h1 { font-size: var(--fs-h1); line-height: var(--lh-h1); overflow-wrap: anywhere; }
+.dest-lead { color: var(--text-2); font-size: var(--fs-body); max-width: 70ch; }
+.dest-head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dest-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-block: 8px 48px; padding-inline: var(--gutter); }
+.dest-body > * { max-width: var(--page-w); margin-inline: auto; }
+.dest-body > * + * { margin-top: 16px; }
+.dest-note { display: flex; align-items: flex-start; gap: 6px; color: var(--text-3); font-size: var(--fs-meta); }
+.dest-note .icon { margin-top: 1px; flex: none; }
+
+/* A section of a destination page: an ivory soft card on the pearl page. */
+.home-section { display: flex; flex-direction: column; gap: 12px; padding: 18px 20px 20px; background: var(--surface); border-radius: var(--r-card); box-shadow: var(--shadow-card); }
+.home-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.home-section-head h2 { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-display); font-size: var(--fs-h2); line-height: var(--lh-h2); font-weight: 700; letter-spacing: var(--tracking-tight); }
+.home-section-head h2 .icon { color: var(--text-3); }
+.home-count { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 7px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--text-2); font-family: var(--font); font-size: 12px; font-weight: 700; letter-spacing: 0; }
+.home-section.is-decisions { box-shadow: var(--shadow-card), inset 0 0 0 1px color-mix(in srgb, var(--warn) 28%, transparent); }
+.home-section.is-decisions .home-count { background: var(--warn-soft); color: var(--warn); }
+.home-section.is-incidents .home-count { background: var(--danger-soft); color: var(--danger); }
+.home-section .empty { padding: 14px 8px; }
+.home-calm { margin: 0; }
+.home-offline { display: flex; align-items: flex-start; gap: 8px; padding: 10px 14px; border-radius: 12px; background: var(--warn-soft); color: var(--text); font-size: var(--fs-ui); }
+.home-offline .icon { color: var(--warn); flex: none; margin-top: 2px; }
+.home-error { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.home-error .error-note { flex: 1 1 260px; }
+.home-rows { display: flex; flex-direction: column; gap: 2px; }
+.home-row, .home-limit { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 10px; border-radius: 12px; text-align: start; }
+.home-row:hover:not(:disabled) { background: var(--hover); }
+.home-row:disabled { cursor: default; }
+.home-row-icon { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 10px; background: var(--surface-2); color: var(--text-2); }
+.home-row-text { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
+.home-row-title { font-weight: 600; overflow-wrap: anywhere; }
+.home-row-meta { color: var(--text-2); font-size: var(--fs-meta); overflow-wrap: anywhere; }
+.home-row-go { color: var(--text-3); flex: none; }
+:root[dir="rtl"] .home-row-go { transform: scaleX(-1); }
+.home-limit .home-row-icon { background: var(--warn-soft); color: var(--warn); }
+.home-details { padding: 14px 20px; background: var(--surface); border-radius: var(--r-card); box-shadow: var(--shadow-card); }
+.home-details summary { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; font-weight: 600; color: var(--text-2); }
+.home-details[open] summary { margin-bottom: 8px; }
+.home-details dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 12px; font-size: var(--fs-ui); }
+.home-details dt { color: var(--text-2); }
+.home-details dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+/* The team: a card per agent — the companion first, then its name, role, state and what it does now. */
+.team-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 14px; }
+.team-grid.is-compact { grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 10px; }
+.team-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px; background: var(--surface); border-radius: var(--r-card); box-shadow: var(--shadow-card); }
+.team-card.is-compact { padding: 12px; gap: 8px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--border); border-radius: 16px; }
+.team-card.is-waiting { box-shadow: var(--shadow-card), inset 0 0 0 1.5px color-mix(in srgb, var(--warn) 45%, transparent); }
+.team-card.is-error { box-shadow: var(--shadow-card), inset 0 0 0 1.5px color-mix(in srgb, var(--danger) 45%, transparent); }
+.team-card.is-compact.is-waiting { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--warn) 45%, transparent); }
+.team-card.is-compact.is-error { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--danger) 45%, transparent); }
+.team-card-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.team-card-id { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
+.team-card-name { max-width: 100%; font-family: var(--font-display); font-size: 16px; font-weight: 700; letter-spacing: var(--tracking-tight); }
+.team-card.is-compact .team-card-name { font-size: 14.5px; }
+.team-card-role { max-width: 100%; color: var(--text-2); font-size: var(--fs-meta); }
+.team-card-now { display: flex; align-items: flex-start; gap: 6px; color: var(--text-2); font-size: 13px; line-height: 18px; }
+.team-card-now .icon { flex: none; margin-top: 2px; color: var(--text-3); }
+.team-card-now span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.team-card-details summary { cursor: pointer; color: var(--text-2); font-size: var(--fs-meta); font-weight: 600; min-height: 24px; }
+.team-card-details dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 6px 0 0; font-size: var(--fs-meta); }
+.team-card-details dt { color: var(--text-3); }
+.team-card-details dd { margin: 0; overflow-wrap: anywhere; }
+.team-card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+
+/* Capabilities (Capability.tsx): name, state, reason, the action that resolves it. */
+.cap-list { display: flex; flex-direction: column; gap: 8px; }
+.cap-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--border); }
+.cap-row-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 11px; background: var(--surface); color: var(--text-2); box-shadow: inset 0 0 0 1px var(--border); }
+.cap-row-text { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.cap-row-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cap-row-name { font-weight: 650; overflow-wrap: anywhere; }
+.cap-row-reason { color: var(--text-2); font-size: 13px; overflow-wrap: anywhere; }
+.cap-row .btn { flex: none; }
+
+/* Connaissances: a card per existing screen. */
+.hub-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 14px; }
+.hub-card { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 20px; background: var(--surface); border-radius: var(--r-card); box-shadow: var(--shadow-card); }
+.hub-card-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--accent-soft); color: var(--brand); }
+.hub-card-title { font-family: var(--font-display); font-size: var(--fs-h3); line-height: var(--lh-h3); font-weight: 700; letter-spacing: var(--tracking-tight); }
+.hub-card-text { color: var(--text-2); font-size: 13px; }
+.hub-card-why { display: flex; align-items: center; gap: 6px; color: var(--warn); font-size: var(--fs-meta); font-weight: 600; }
+.hub-card .btn { margin-top: auto; }
+
+/* ---------- Phone: the bottom bar and the « Plus » sheet ---------- */
+.phone-bar { display: none; }
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } }
+@media (max-width: 720px) {
+  .shell { padding-bottom: calc(var(--bottomnav-h) + env(safe-area-inset-bottom)); }
+  .phone-bar { position: fixed; z-index: 45; inset-inline: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); height: calc(var(--bottomnav-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); padding-inline: max(6px, env(safe-area-inset-left)) max(6px, env(safe-area-inset-right)); background: var(--glass); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); box-shadow: 0 -1px 0 var(--border); }
+  .phone-bar-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; min-height: 44px; color: var(--text-2); font-size: 11.5px; font-weight: 600; }
+  .phone-bar-icon { position: relative; display: grid; place-items: center; width: 52px; height: 30px; border-radius: var(--r-pill); transition: background var(--dur-fast), color var(--dur-fast); }
+  .phone-bar-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .phone-bar-item.is-active { color: var(--text); }
+  .phone-bar-item.is-active .phone-bar-icon { background: var(--ink); color: var(--ink-fg); }
+  .phone-bar-badge { position: absolute; top: -3px; inset-inline-end: 4px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: var(--r-pill); background: var(--warn-soft); color: var(--warn); font-size: 10.5px; font-weight: 700; line-height: 17px; text-align: center; box-shadow: 0 0 0 2px var(--bg), inset 0 0 0 1px color-mix(in srgb, var(--warn) 30%, transparent); }
+  .toast { bottom: calc(var(--bottomnav-h) + 14px + env(safe-area-inset-bottom)); }
+  /* The drawer is the conversations' list on a phone: the destinations are in the bottom bar. */
+  .sidebar .dest-nav { display: none; }
+  .dest-head { padding-block: 12px 6px; }
+  .dest-head h1 { font-size: 22px; line-height: 27px; }
+  .dest-head-text { flex-basis: 160px; }
+  .phone-bar-item { font-size: 11px; }
+  .phone-bar-label { letter-spacing: -0.01em; }
+  .dest-body { padding-bottom: 24px; }
+  .dest-tabs { padding-inline: 12px; padding-top: 8px; }
+  .dest-col > .main { margin-top: 4px; }
+  .home-section { padding: 14px 14px 16px; border-radius: 16px; }
+  .cap-row { flex-wrap: wrap; }
+  .cap-row .btn { margin-inline-start: 48px; }
+  .backdrop:has(> .plus-sheet) { align-items: flex-end; padding: 0; }
+  .modal.plus-sheet { max-width: none; border-radius: 24px 24px 0 0; animation: sheet-up var(--dur-enter) var(--ease-out); }
+}
+.plus-sheet-body { display: flex; flex-direction: column; gap: 14px; padding-block: 6px calc(18px + env(safe-area-inset-bottom)); padding-inline: 16px; overflow-y: auto; }
+.plus-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.plus-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 86px; padding: 12px 6px; border-radius: 16px; background: var(--surface-2); font-size: 12.5px; font-weight: 650; text-align: center; }
+.plus-tile:hover { background: var(--surface-3); }
+.plus-tile.is-active { background: var(--ink); color: var(--ink-fg); }
+.plus-tile-icon { display: grid; place-items: center; }
+.plus-heading { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-3); }
+.plus-list { display: flex; flex-direction: column; gap: 2px; }
+.plus-list .menu-item { min-height: 44px; }
+.plus-account { display: flex; align-items: center; gap: 10px; padding-top: 12px; border-top: 1px solid var(--border); }
+.plus-account-text { display: flex; flex-direction: column; flex: 1; min-width: 0; font-weight: 600; }
+
+/* ---------- Tablet: the compact rail; expanding it lays the sidebar over the page ---------- */
+@media (min-width: 721px) and (max-width: 1099px) {
+  .shell:has(> .sidebar.is-tablet.is-mobile-open) { grid-template-columns: var(--rail-w) minmax(0, 1fr); }
+  .sidebar.is-tablet.is-mobile-open { position: fixed; z-index: 50; top: 0; bottom: 0; inset-inline-start: 0; width: var(--sidebar-w-md); background: var(--bg); box-shadow: var(--shadow-lg); }
+  .sidebar-scrim { display: block; position: fixed; inset: 0; z-index: 49; background: var(--scrim); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .modal.plus-sheet { animation: none; }
+}

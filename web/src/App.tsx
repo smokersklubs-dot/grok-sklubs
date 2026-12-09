@@ -27,6 +27,9 @@ import { TasksView } from "./components/TasksView"; import { InboxView } from ".
 import { TodayView } from "./components/TodayView";
 import { SurveillanceView } from "./components/SurveillanceView";
 import { CommandView } from "./components/CommandView";
+import { HomeView } from "./components/HomeView"; import { AgentsView } from "./components/AgentsView"; import { AppsView } from "./components/AppsView"; import { KnowledgeView } from "./components/KnowledgeView";
+import { DestinationTabs, PhoneBar } from "./components/DestinationNav";
+import { DESTINATION_OF, type View } from "./lib/destinations"; import { useRouteSync } from "./lib/useRoute";
 import { AnnouncementsView } from "./components/AnnouncementsView";
 import { SiteAnnouncementBanner } from "./components/AnnouncementCard";
 import { useAnnouncements } from "./lib/announcements";
@@ -126,7 +129,28 @@ function ToastView({ toast }: { toast: Toast | null }) {
   );
 }
 
-function Shell() {
+/**
+ * The main column's screen for a view (lib/destinations.ts). A screen this person may not see (Surveillance, Annonces)
+ * falls back to Accueil rather than to an unrelated page.
+ */
+function MainView({ view, sentinel, author }: { view: View; sentinel: boolean; author: boolean }) {
+  switch (view) {
+    case "chat": return <ChatView />;
+    case "tasks": return <TasksView />;
+    case "inbox": return <InboxView />;
+    case "docs": return <LiveDocsView />;
+    case "today": return <TodayView />;
+    case "command": return <CommandView />;
+    case "agents": return <AgentsView />;
+    case "apps": return <AppsView />;
+    case "knowledge": return <KnowledgeView />;
+    case "surveillance": return sentinel ? <SurveillanceView /> : <HomeView />;
+    case "announcements": return author ? <AnnouncementsView /> : <HomeView />;
+    default: return <HomeView />;
+  }
+}
+
+export function Shell() {
   const view = useStore((s) => s.view);
   const hasBot = useStore((s) => !!(s.selectedId && s.bots[s.selectedId]));
   const detailsOpen = useStore((s) => s.detailsOpen);
@@ -142,6 +166,7 @@ function Shell() {
   const siteBanner = useAnnouncements((s) => !!s.state?.site);
   const openModal = useStore((s) => s.openModal);
   const close = () => openModal(null);
+  useRouteSync(); // the screen in the address, Back / Forward, older addresses redirected (lib/useRoute.ts)
   const openThread = useStore((s) => (s.openThread && s.openThread.botId === s.selectedId ? s.openThread : null));
   const artifact = useStore(s=>s.artifact);
   const activeArtifact = view === "chat" && hasBot ? artifact : null;
@@ -160,7 +185,11 @@ function Shell() {
     <div className={`shell ${activeArtifact ? "has-artifact" : ""} ${showDetails || showThread ? "has-details" : ""} ${showSide ? layoutClass(sideBots.length) : ""} ${siteBanner ? "has-site-banner" : ""}`}>
       <SiteAnnouncementBanner />
       <Sidebar />
-      <ErrorBoundary area="main" resetKey={view}>{view === "tasks" ? <TasksView /> : view === "inbox" ? <InboxView /> : view === "docs" ? <LiveDocsView /> : view === "today" ? <TodayView /> : view === "command" ? <CommandView /> : view === "surveillance" && sentinel ? <SurveillanceView /> : view === "announcements" && author ? <AnnouncementsView /> : <ChatView />}</ErrorBoundary>
+      {/* Accueil's screens share a row of tabs above them (Synthèse, Décisions, Pilotage, Journée…); the others are the
+          main column themselves, as before (side chats and the grid layouts rely on it). */}
+      {DESTINATION_OF[view] === "home"
+        ? <div className="dest-col"><DestinationTabs /><ErrorBoundary area="main" resetKey={view}><MainView view={view} sentinel={sentinel} author={author} /></ErrorBoundary></div>
+        : <ErrorBoundary area="main" resetKey={view}><MainView view={view} sentinel={sentinel} author={author} /></ErrorBoundary>}
       {activeArtifact && <WorkspaceDock active={activeArtifact}/>}
       {modal?.kind === "videoStudio" && <VideoStudio onClose={close}/>}
       {showSide && sideBots.map((id) => <ErrorBoundary key={id} area="side"><SideChat botId={id} /></ErrorBoundary>)}<ChatLayoutsHost />
@@ -186,6 +215,7 @@ function Shell() {
 
       <ChantierOverlay /><WorkBoardOverlay />
       <Onboarding />
+      <PhoneBar />
       <ToastView toast={toast} />
       <AskDialogHost />
     </div>

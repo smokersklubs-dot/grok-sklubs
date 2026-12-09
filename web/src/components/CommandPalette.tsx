@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { plainPreview } from "../../../server/src/clientshared/plaintext";
 import { api, enc, errText } from "../api";
-import { useT } from "../i18n";
+import { useT, type Key } from "../i18n";
+import { DESTINATION_ICON, DESTINATION_KEYWORDS, DESTINATIONS } from "../lib/destinations"; import { openDestination } from "./DestinationNav";
 import { sortedBots, useStore } from "../store";
 import type { Bot, Routine, SearchHit } from "../types";
 import { botTitle, relTime } from "../lib/format";
@@ -41,6 +42,8 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const commands = useMemo<Command[]>(() => {
     const s = useStore.getState();
     const list: Command[] = [
+      // The seven destinations; their keywords hold the older names of the screens inside them (lib/destinations.ts).
+      ...DESTINATIONS.map((d): Command => ({ id: `dest-${d}`, icon: DESTINATION_ICON[d], label: t("palette.cmd.goTo", { place: t(`dest.${d}` as Key) }), keywords: DESTINATION_KEYWORDS[d], run: () => openDestination(d) })),
       { id: "new-bot", icon: "plus", label: t("palette.cmd.newBot"), keywords: "new bot create nouveau créer", run: () => s.openModal({ kind: "createBot" }) },
       { id: "templates", icon: "star", label: t("tpl.open"), keywords: "template modèle modele galerie gallery équipe team import fichier", run: () => s.openModal({ kind: "templates" }) },
       { id: "catalogue", icon: "book", label: t("cat.open"), keywords: "catalogue catalog bots compétences skills prêts ready modèle template installer install", run: () => s.openModal({ kind: "catalogue" }) },
