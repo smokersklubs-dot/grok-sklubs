@@ -83,3 +83,7 @@ Source #124 : 993d1868273b0d9a803762265652843a6d8377fe, delta depuis 21a8281552b
 
 ## MRI01-A — Première intégration runtime Product Master
 Voir [MASTER-RUNTIME-INTEGRATION-MRI01.md](MASTER-RUNTIME-INTEGRATION-MRI01.md), commit ff55883. Six commits de code/tests e189020, 608c8e4, 7c54f47, 11a99ea, be9b349, ffe0128 : import des générateurs Office et route d'export authentifiée, réemploi des helpers natifs et couverture isolation. 3/3 tests locaux du générateur réussis sur octets vérifiés ; DOCX/XLSX relus par bibliothèques indépendantes. Tests Hono, build et CI du candidat non encore qualifiés. Aucun renderer rich-response intégré, aucune nouvelle migration, aucun appel externe. Prochaine tranche MRI01-B : fermeture de dépendances rich-response et réconciliation des nouveaux deltas collaboration. Ne pas traiter les tests locaux comme validation complète de production.
+
+
+## MRI01-B — Rich Response Runtime
+Voir [MASTER-RUNTIME-INTEGRATION-MRI01.md](MASTER-RUNTIME-INTEGRATION-MRI01.md) pour le journal et les preuves. 82 modules source + 29 suites de tests d'origine, rendu natif du transcript et exports avec compte attendu. 109 types candidats, 5/5 nouveaux tests locaux de délimitation réussis ; compilation, tests importés, navigateur et production non validés. Prochaine tranche MRI01-C : qualification UI/CI et réconciliation #124/#143, puis migrations Product Master. Aucun changement de migration, fournisseur, dépendance payante ou main.
