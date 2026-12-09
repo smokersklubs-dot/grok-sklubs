@@ -28,8 +28,8 @@ export function openDestination(dest: Destination): void {
     if (id) s.selectBot(id); else s.setView("chat");
     return;
   }
-  // Missions and Créations open on their list (a mission or a création open there is closed).
-  if (dest === "missions" || dest === "creations") useWorkRoute.setState(NOTHING_OPEN);
+  // Missions, Créations, Agents, Applications and Connaissances open on their list (what was open there is closed).
+  if (dest === "missions" || dest === "creations" || dest === "agents" || dest === "apps" || dest === "knowledge") useWorkRoute.setState(NOTHING_OPEN);
   if (DESTINATION_OF[s.view] !== dest) s.setView(DEFAULT_VIEW[dest]);
 }
 

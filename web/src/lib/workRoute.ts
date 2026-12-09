@@ -36,6 +36,20 @@ export function openAgent(id: string | null): void {
   if (s.view !== "agents") s.setView("agents");
 }
 
+/** Show an app's page in Applications (lot D, `?view=apps&app=<id>`; null: the catalogue). */
+export function openApp(id: string | null): void {
+  useWorkRoute.setState({ ...NOTHING_OPEN, app: id });
+  const s = useStore.getState();
+  if (s.view !== "apps") s.setView("apps");
+}
+
+/** Show a source's page in Connaissances (lot D, `?view=knowledge&source=<id>`; null: every source). */
+export function openSource(id: string | null): void {
+  useWorkRoute.setState({ ...NOTHING_OPEN, source: id });
+  const s = useStore.getState();
+  if (s.view !== "knowledge") s.setView("knowledge");
+}
+
 /**
  * Open the exact place of a conversation: the message in the current conversation of the bot (its thread opened beside),
  * or an earlier conversation in the history viewer. A bot that is gone: nothing opens and the caller says so.

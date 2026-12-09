@@ -1,49 +1,166 @@
-import { useT, type Key } from "../i18n";
+import { useState } from "react";
+import { tn, useT, type Key, type PluralKey } from "../i18n";
 import { useStore } from "../store";
+import { useCapabilities } from "../lib/capabilities";
+import { parseHits, parseSources, readMatrix, sourceGroups } from "../lib/appsKnowledge";
+import { relTime } from "../lib/format";
+import { useServerData } from "../lib/useServerData";
+import { openRef, openSource, useWorkRoute } from "../lib/workRoute";
+import type { KnowledgeHit, KnowledgeKind, KnowledgeSource } from "../../../server/src/knowledgetypes";
+import { capabilityReason, CapabilityStateChip } from "./Capability";
 import { DestinationHeader } from "./DestinationNav";
-import { Icon, type IconName } from "./Icon";
+import { Icon } from "./Icon";
+import { KIND_ICON, KNOWLEDGE_EVENTS, KnowledgeSourcePage, sourceTitle } from "./KnowledgeSource";
+import { Empty, ErrorNote, IconButton, Loading } from "./ui";
+import "./AppsKnowledge.css";
 
 /**
- * Connaissances (docs/experience/MISE-EN-OEUVRE.md): the sources the team can consult, as distinct from what it
- * produced (Créations). Lot A gathers the existing screens here — the shared memory (Réglages → Mémoire), an agent's
- * memory with its imported archives (its settings → Mémoires), and its files with the team folder (the details panel) —
- * each opening the real screen. The dedicated page (collections, sources, search, provenance) is lot D.
+ * Connaissances (docs/experience/MISE-EN-OEUVRE.md, lots A and D): the sources the team can consult, as distinct from what
+ * it produced (Créations) — each agent's memory, the document bases (collections), team notes, imported archives, the
+ * agents' files and the team folder — with a search across them, who reads what, and each source's own page
+ * (`?view=knowledge&source=<id>`, KnowledgeSource.tsx) where a note leads back to the message it was said in.
  */
-interface Entry { id: "memory" | "botMemory" | "files"; icon: IconName; needsBot: boolean; open: (botId: string | null) => void }
-const ENTRIES: Entry[] = [
-  { id: "memory", icon: "brain", needsBot: false, open: () => useStore.getState().openAppSettings("memory") },
-  { id: "botMemory", icon: "book", needsBot: true, open: (id) => { if (id) useStore.getState().openBotSettings(id, "memories"); } },
-  { id: "files", icon: "folder", needsBot: true, open: (id) => { if (!id) return; const s = useStore.getState(); s.selectBot(id); s.toggleDetails(true); } },
-];
-
 export function KnowledgeView() {
+  const source = useWorkRoute((w) => w.source);
+  return source ? <KnowledgeSourcePage id={source} /> : <KnowledgeHome />;
+}
+
+
+function KnowledgeHome() {
   const t = useT();
-  const botId = useStore((s) => {
-    const own = (id: string | null) => !!id && !!s.bots[id] && s.bots[id].kind === "agent" && !s.bots[id].access;
-    return own(s.selectedId) ? s.selectedId : Object.values(s.bots).find((b) => b.primary && !b.access)?.id ?? null;
-  });
-  const botName = useStore((s) => (botId ? s.bots[botId]?.name ?? "" : ""));
+  const caps = useCapabilities();
+  const online = useStore((s) => s.online);
+  const res = useServerData("/knowledge", parseSources, KNOWLEDGE_EVENTS);
+  const [query, setQuery] = useState("");
+  const [asked, setAsked] = useState("");
+  const later = caps.options.filter((c) => c.state === "not_delivered" && c.params?.destination === "knowledge");
+  const sources = res.data ?? [];
   return (
     <section className="main dest-page knowledge-view" aria-labelledby="knowledge-title">
-      <DestinationHeader titleId="knowledge-title" title={t("dest.knowledge")} lead={t("knowledge.lead")} />
+      <DestinationHeader titleId="knowledge-title" title={t("dest.knowledge")} lead={t("knowledge.lead")} actions={<IconButton icon="refresh" label={t("cap.action.retry")} onClick={res.reload} />} />
       <div className="dest-body">
-        <ul className="hub-grid">
-          {ENTRIES.map((e) => {
-            const blocked = e.needsBot && !botId;
-            const title = t(`knowledge.${e.id}.title` as Key, { name: botName });
-            return (
-              <li key={e.id} className="hub-card">
-                <span className="hub-card-icon" aria-hidden="true"><Icon name={e.icon} size={22} /></span>
-                <h2 className="hub-card-title">{title}</h2>
-                <p className="hub-card-text">{t(`knowledge.${e.id}.text` as Key)}</p>
-                {blocked && <p className="hub-card-why"><Icon name="info" size={14} />{t("knowledge.needsBot")}</p>}
-                <button type="button" className="btn btn-small" disabled={blocked} onClick={() => e.open(botId)}>{t("knowledge.open")}<span className="sr-only"> — {title}</span></button>
-              </li>
-            );
-          })}
-        </ul>
-        <p className="dest-note"><Icon name="info" size={14} />{t("knowledge.later")}</p>
+        {!online && <p className="home-offline" role="status"><Icon name="alert" size={14} />{t("apps.offline")}</p>}
+        <form role="search" className="knowledge-search" onSubmit={(e) => { e.preventDefault(); setAsked(query.trim()); }}>
+          <label htmlFor="knowledge-q" className="sr-only">{t("knowledge.search")}</label>
+          <Icon name="search" size={16} />
+          <input id="knowledge-q" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("knowledge.searchPlaceholder")} />
+          <button type="submit" className="btn btn-small btn-primary" disabled={query.trim().length < 2}>{t("knowledge.search")}</button>
+        </form>
+        {asked.length >= 2 && <SearchResults q={asked} onClear={() => { setAsked(""); setQuery(""); }} />}
+        {res.error && !res.data ? <div className="home-error"><ErrorNote>{res.error}</ErrorNote><button type="button" className="btn btn-small" onClick={res.reload}>{t("cap.action.retry")}</button></div>
+          : !res.data ? <Loading label={t("knowledge.loading")} />
+          : !sources.length ? <Empty icon="brain" title={t("knowledge.empty")}>{t("knowledge.needsBot")}</Empty>
+          : (
+            <>
+              {sourceGroups(sources).map((g) => (
+                <section key={g.kind} className="home-section" aria-labelledby={`k-${g.kind}`}>
+                  <header className="home-section-head"><h2 id={`k-${g.kind}`}><Icon name={KIND_ICON[g.kind]} size={18} />{t(`knowledge.kind.${g.kind}` as Key)}</h2><span className="home-count">{g.sources.length}</span></header>
+                  <p className="dest-lead">{t(`knowledge.kindLead.${g.kind}` as Key)}</p>
+                  <ul className="app-grid">{g.sources.map((s) => <SourceCard key={s.id} source={s} />)}</ul>
+                </section>
+              ))}
+              <ReadersTable sources={sources} />
+            </>
+          )}
+        <section className="home-section" aria-labelledby="k-manage">
+          <header className="home-section-head"><h2 id="k-manage">{t("knowledge.manage")}</h2></header>
+          <div className="knowledge-links">
+            <button type="button" className="btn btn-small" onClick={() => useStore.getState().openAppSettings("memory")}><Icon name="brain" size={15} />{t("knowledge.memory.title")}</button>
+            <ImportLink />
+          </div>
+          {later.length > 0 && (
+            <ul className="option-list">
+              {later.map((c) => <li key={c.id} className="option-row"><span className="option-name">{t(`opt.${c.id.slice(4)}` as Key)}</span><span className="option-meta"><CapabilityStateChip state={c.state} /></span></li>)}
+            </ul>
+          )}
+        </section>
       </div>
     </section>
+  );
+}
+
+function ImportLink() {
+  const t = useT();
+  const botId = useStore((s) => Object.values(s.bots).find((b) => b.primary && !b.access && b.kind === "agent")?.id ?? Object.values(s.bots).find((b) => !b.access && b.kind === "agent")?.id ?? null);
+  if (!botId) return null;
+  return <button type="button" className="btn btn-small" onClick={() => useStore.getState().openBotSettings(botId, "memories")}><Icon name="upload" size={15} />{t("knowledge.import")}</button>;
+}
+
+function SourceCard({ source }: { source: KnowledgeSource }) {
+  const t = useT();
+  const title = sourceTitle(source, t);
+  const readers = source.readers.filter((r) => r.reads === "always" || r.reads === "onRequest");
+  return (
+    <li className={`app-card is-${source.capability.state}`}>
+      <div className="app-card-head">
+        <span className="app-card-icon" aria-hidden="true"><Icon name={KIND_ICON[source.kind]} size={20} /></span>
+        <div className="app-card-id">
+          <h3 className="app-card-name">{title}</h3>
+          {source.capability.state !== "available" && <CapabilityStateChip state={source.capability.state} />}
+        </div>
+      </div>
+      {source.count !== null && <p className="app-card-line"><Icon name="layers" size={13} /><span>{tn(`knowledge.count.${source.kind === "teamFolder" ? "files" : source.kind}` as PluralKey, source.count)}</span></p>}
+      {source.updatedAt && <p className="app-card-line"><Icon name="clock" size={13} /><span>{t("knowledge.updated", { when: relTime(source.updatedAt) })}</span></p>}
+      <p className="app-card-line"><Icon name="users" size={13} /><span>{readers.length ? t("knowledge.readBy", { names: readers.map((r) => r.name).join(", ") }) : t("knowledge.readByNone")}</span></p>
+      {source.capability.state !== "available" && <p className="app-card-why">{capabilityReason(source.capability, t)}</p>}
+      <button type="button" className="btn btn-small" onClick={() => openSource(source.id)}>{t("knowledge.open")}<span className="sr-only"> — {title}</span></button>
+    </li>
+  );
+}
+
+const READ_COLS: KnowledgeKind[] = ["memory", "docs", "team", "archives", "files"];
+const READ_ICON = { always: "check", onRequest: "hand", off: "lock", no: "close" } as const;
+
+/** Who reads what: a real table (rows: agents; columns: kinds of sources), each cell in a word and an icon. */
+function ReadersTable({ sources }: { sources: KnowledgeSource[] }) {
+  const t = useT();
+  const rows = readMatrix(sources);
+  if (!rows.length) return null;
+  return (
+    <section className="home-section" aria-labelledby="k-readers">
+      <header className="home-section-head"><h2 id="k-readers">{t("knowledge.readers")}</h2></header>
+      <p className="dest-lead">{t("knowledge.readersLead")}</p>
+      <div className="readers-scroll" role="region" aria-labelledby="k-readers" tabIndex={0}>
+        <table className="readers-table">
+          <thead><tr><th scope="col">{t("knowledge.agent")}</th>{READ_COLS.map((k) => <th key={k} scope="col">{t(`knowledge.kind.${k}` as Key)}</th>)}</tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.botId}>
+                <th scope="row">{r.name}</th>
+                {READ_COLS.map((k) => { const v = r.cells[k] ?? "no"; return <td key={k} className={`reads-${v}`}><Icon name={READ_ICON[v]} size={13} /><span>{t(`knowledge.reads.${v}` as Key)}</span></td>; })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function SearchResults({ q, onClear }: { q: string; onClear: () => void }) {
+  const t = useT();
+  const res = useServerData(`/knowledge/search?q=${encodeURIComponent(q)}`, parseHits);
+  return (
+    <section className="home-section" aria-labelledby="k-results" aria-live="polite">
+      <header className="home-section-head"><h2 id="k-results">{t("knowledge.results", { q })}</h2><button type="button" className="btn btn-small btn-ghost" onClick={onClear}>{t("knowledge.clear")}</button></header>
+      {res.error ? <ErrorNote>{res.error}</ErrorNote> : !res.data ? <Loading /> : !res.data.length ? <p className="muted">{t("knowledge.noResult")}</p> : (
+        <ul className="hit-list">{res.data.map((h, i) => <HitRow key={i} hit={h} />)}</ul>
+      )}
+    </section>
+  );
+}
+
+function HitRow({ hit }: { hit: KnowledgeHit }) {
+  const t = useT();
+  return (
+    <li className="hit-row">
+      <span className="hit-source"><Icon name={KIND_ICON[hit.kind]} size={14} />{t(`knowledge.title.${hit.kind === "teamFolder" ? "files" : hit.kind}` as Key, { name: hit.sourceName })}</span>
+      {hit.title && <strong className="hit-title" dir="auto">{hit.title}</strong>}
+      {hit.excerpt && <p className="hit-excerpt" dir="auto">{hit.excerpt}</p>}
+      <span className="hit-actions">
+        {hit.provenance?.ref && <button type="button" className="btn btn-small btn-ghost" onClick={() => void openRef(hit.provenance!.ref!)}><Icon name="chat" size={14} />{t("knowledge.origin.open")}</button>}
+        <button type="button" className="btn btn-small btn-ghost" onClick={() => openSource(hit.sourceId)}>{t("knowledge.openSource")}</button>
+      </span>
+    </li>
   );
 }
