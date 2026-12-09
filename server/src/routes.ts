@@ -124,7 +124,7 @@ import { registerAutoBackupRoutes } from "./autobackup.js";
 import { createGoal, goalAction, GoalError, goalCommand, goals, pauseGoalsOf } from "./agent/goals.js";
 import { afterMove, setPause } from "./agent/pause.js";
 import { pauses } from "./pauses.js";
-import { publicJobs, stopJob } from "./jobs.js";
+import { publicJobs, stopJob } from "./jobs.js"; import { nativeTerminal } from "./native-terminal.js";
 import { healthReport } from "./monitor.js";
 import { accountCreated, HostedError, hostedMode, hostedSettings, isOperator, isPlanLimit, lentProviderIds, planInviteOpens, signupChoice, subscriptionEnginesFor, suspended, type SignupChoice } from "./hosted.js";
 import { registerHostedPages, registerHostedPrivate, registerHostedPublic, suspendedText } from "./hostedroutes.js";
@@ -929,6 +929,11 @@ const goalCardOf = (g: NonNullable<ReturnType<typeof goals.byId>>) => ({ id: g.i
 
 /** Background jobs on the bot's computer (jobs.ts), for its computer panel, and the Stop button there. */
 api.get("/bots/:id/jobs", (c) => c.json({ jobs: publicJobs(ownAgent(c).id) }));
+api.get("/bots/:id/terminals", async c => { c.header("Cache-Control", "no-store"); return c.json(await nativeTerminal(ownAgent(c), "list")); });
+api.post("/bots/:id/terminals", async c => c.json(await nativeTerminal(ownAgent(c), "create")));
+api.get("/bots/:id/terminals/:terminalId", async c => { c.header("Cache-Control", "no-store"); return c.json(await nativeTerminal(ownAgent(c), "capture", c.req.param("terminalId"))); });
+api.post("/bots/:id/terminals/:terminalId/input", async c => c.json(await nativeTerminal(ownAgent(c), "input", c.req.param("terminalId"), await c.req.json().catch(() => null))));
+api.delete("/bots/:id/terminals/:terminalId", async c => c.json(await nativeTerminal(ownAgent(c), "close", c.req.param("terminalId"))));
 api.post("/bots/:id/jobs/:jobId/stop", async (c) => {
   const bot = ownAgent(c);
   try { await stopJob(bot, workspaceOf(bot.id), c.req.param("jobId"), "stopped by you"); }
