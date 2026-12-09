@@ -20,7 +20,7 @@ concurrency:
 jobs:
   cm064-godot:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: examples/creative-studio/CM06.4-three
@@ -40,6 +40,29 @@ jobs:
           echo "GODOT_BIN=$RUNNER_TEMP/cm064-godot/Godot_v4.4.1-stable_linux.x86_64" >> "$GITHUB_ENV"
       - name: Native scene startup and replay parity
         run: npm run test:godot
+      - name: Install official matching Linux export template (release qualification only)
+        if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]')) }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/godot-templates.tpz"
+          curl --fail --location --retry 2 --max-time 300 'https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz' -o "$archive"
+          echo "7a8d14ade489fd4d22f178193021fe8a876a9e51068ed4dde26dac3ae4c59a88  $archive" | sha256sum --check
+          unzip -p "$archive" templates/linux_release.x86_64 > "$RUNNER_TEMP/linux_release.x86_64"
+          chmod +x "$RUNNER_TEMP/linux_release.x86_64"
+          test -s "$RUNNER_TEMP/linux_release.x86_64"
+          echo "GODOT_LINUX_TEMPLATE=$RUNNER_TEMP/linux_release.x86_64" >> "$GITHUB_ENV"
+      - name: Export and start real Linux x64 executable
+        if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]')) }}
+        run: npm run export:native -- native-release
+      - name: Retain Linux executable qualification
+        if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]')) }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: cm064-linux-executable-qualification
+          path: examples/creative-studio/CM06.4-three/native-release/
+          if-no-files-found: error
+          retention-days: 7
       - name: Retain editable native project
         run: npm run export:godot -- godot3d-export
       - uses: actions/upload-artifact@v4
@@ -93,6 +116,9 @@ jobs:
         env:
           CM064_ARTIFACTS: ${{ github.workspace }}/cm064-artifacts
         run: npm run test:browser
+      - name: Verify actual GLB and Blender production plan
+        working-directory: .
+        run: node --import tsx server/scripts/qualify-game-blender.ts cm064-artifacts
       - name: Preserve qualification evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -104,6 +130,38 @@ jobs:
             examples/creative-studio/CM06.4-three/playtest-report.json
             examples/creative-studio/CM06.4-three/repair-report.json
           if-no-files-found: warn
+          retention-days: 7
+
+  cm064-blender:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]')) }}
+    needs: cm064-game
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: cm064-game-evidence
+          path: qualification-download
+      - name: Install Blender from Ubuntu repository
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends blender
+          blender --version
+      - name: Execute existing Blender production worker on synthetic asset
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/cm064-blender"
+          export TMPDIR="$RUNNER_TEMP/cm064-blender"
+          blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python server/scripts/creative-blender-production.py -- qualification-download/cm064-artifacts/studio-asset.glb qualification-download/cm064-artifacts/blender-cpu-plan.json
+          python3 -c 'import json,pathlib,sys; root=pathlib.Path(sys.argv[1]); reports=list(root.glob("*/report.json")); assert len(reports)==1; p=reports[0].parent; r=json.loads(reports[0].read_text()); assert (p/"scene.blend").stat().st_size>1000; assert len(r["renders"])==1; assert (p/r["renders"][0]).read_bytes().startswith(bytes.fromhex("89504e470d0a1a0a")); print(json.dumps(r))' "$RUNNER_TEMP/cm064-blender"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cm064-blender-render-evidence
+          path: ${{ runner.temp }}/cm064-blender/
+          if-no-files-found: error
           retention-days: 7
 
   # A fast, isolated check of the new vertical journey and report viewer. Model responses are scripted:
