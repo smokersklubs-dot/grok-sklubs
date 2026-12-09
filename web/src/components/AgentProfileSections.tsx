@@ -1,8 +1,9 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { api, enc, errText } from "../api";
 import { useT, type Key } from "../i18n";
-import { agentCapabilities, nightFor, sectionPatch, type AgentCapability, type EditableSection } from "../lib/agentProfile";
-import { useCapabilities } from "../lib/capabilities";
+import { nightFor, sectionPatch, type EditableSection } from "../lib/agentProfile";
+import { useAgentCapabilities } from "../lib/capabilities";
+import { sortCapabilities } from "../../../server/src/clientshared/capabilities";
 import { sortMissions } from "../lib/missionView";
 import { useCreationList, useMissionList } from "../lib/useWorkData";
 import { openConversationTarget } from "../lib/workRoute";
@@ -11,7 +12,7 @@ import type { Autonomy, Bot, BotChannels, Character as CharacterLook, ModelOptio
 import { companionFor, DEFAULT_CHARACTER, TOOL_GROUPS } from "../types";
 import { BotStyleField } from "./BotStyle";
 import { BrainPicker, SubscriptionBadge } from "./Brain";
-import { CapabilityStateChip } from "./Capability";
+import { CapabilityRow } from "./Capability";
 import { CharacterEditor } from "./CharacterEditor";
 import { CompanionPicker, withCompanion } from "./CompanionPicker";
 import { CreationCard } from "./CreationsView";
@@ -182,47 +183,19 @@ export function AgentBrain({ bot }: { bot: Bot }) {
 }
 
 // ── Capacités ────────────────────────────────────────────────────────────────────────────────────────────────────────
-const CAP_ICON: Record<AgentCapability["id"], IconName> = { computer: "monitor", tools: "wrench", telephony: "phone", channels: "chat" };
-
+/** Lot D: the agent's capabilities as the server computes them (its owner sees everything, a member what their role allows). */
 export function AgentCapabilities({ bot }: { bot: Bot }) {
   const t = useT();
-  const caps = useCapabilities();
-  const owned = !bot.access;
-  const [tel, setTel] = useState<{ connected: boolean; numbers: { botId: string | null; number: string }[] } | null | "failed" | "forbidden">(null);
-  const [channels, setChannels] = useState<BotChannels | null>(null);
-  useEffect(() => {
-    if (!owned) return;
-    let live = true;
-    api<{ twilio: { connected: boolean }; numbers: { botId: string | null; number: string }[] }>("GET", "/telephony").then(
-      (r) => { if (live) setTel({ connected: !!r.twilio?.connected, numbers: Array.isArray(r.numbers) ? r.numbers : [] }); },
-      (e: unknown) => { if (live) setTel((e as { status?: number })?.status === 403 ? "forbidden" : "failed"); },
-    );
-    api<BotChannels>("GET", `/bots/${enc(bot.id)}/channels`).then((r) => { if (live) setChannels(r); }, () => undefined);
-    return () => { live = false; };
-  }, [bot.id, owned]);
-  if (!owned) return <Section id="capabilities" icon="bolt" title={t("agentp.section.capabilities")}><p className="muted">{t("agentp.sharedReadOnly")}</p></Section>;
-  const others = channels ? Number(channels.slack?.connected) + Number(channels.discord?.connected) + Number(channels.imap?.connected) : 0;
-  const rows = agentCapabilities(bot, { computer: caps.byId("computer")?.state ?? null, toolGroups: TOOL_GROUPS.length, telephony: tel, channels: { telegram: bot.telegram, others } });
-  const act = (c: AgentCapability) => {
-    const s = useStore.getState();
-    if (!c.action) return;
-    if (c.action.kind === "settings") s.openBotSettings(bot.id, c.action.tab);
-    else s.openAppSettings(c.action.section);
-  };
+  const caps = useAgentCapabilities(bot.id);
   return (
     <Section id="capabilities" icon="bolt" title={t("agentp.section.capabilities")}>
-      <ul className="cap-list">
-        {rows.map((c) => (
-          <li key={c.id} className={`cap-row is-${c.state}`}>
-            <span className="cap-row-icon" aria-hidden="true"><Icon name={CAP_ICON[c.id]} size={18} /></span>
-            <span className="cap-row-text">
-              <span className="cap-row-title"><span className="cap-row-name">{t(`agentp.cap.${c.id}` as Key)}</span><CapabilityStateChip state={c.state} /></span>
-              <span className="cap-row-reason">{t(c.reason as Key, c.params)}</span>
-            </span>
-            {c.action && <button type="button" className="btn btn-small btn-ghost" onClick={() => act(c)}>{t(c.state === "available" ? "agentp.manage" : "agentp.setUp")}<span className="sr-only"> — {t(`agentp.cap.${c.id}` as Key)}</span></button>}
-          </li>
-        ))}
-      </ul>
+      {!caps.ready ? <Loading /> : (
+        <>
+          {caps.failed && <p className="home-offline" role="status">{t("cap.reason.loadFailed")}</p>}
+          {caps.viewer === "member" && <p className="muted">{t("agentp.capMember")}</p>}
+          <ul className="cap-list">{sortCapabilities(caps.list).map((c) => <CapabilityRow key={c.id} cap={c} reload={caps.reload} botId={bot.id} />)}</ul>
+        </>
+      )}
     </Section>
   );
 }

@@ -1,100 +1,81 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, ApiError } from "../api";
+import { api } from "../api";
+import { onServerEvent } from "../events";
 import { useStore } from "../store";
-import type { ModelOption, PushState, RelayDevice, VoiceStatus } from "../types";
-import {
-  appCapability, computerCapability, devicesCapability, imagesCapability, modelsCapability, offline, pushCapability, telephonyCapability, toolCapability, videoCapability, voiceCapability,
-  type Capability, type Loaded,
-} from "../../../server/src/clientshared/capabilities";
+import { offline, refinePush, refineVoice, type Capability, type CapabilityProjection } from "../../../server/src/clientshared/capabilities";
+import { ACCOUNT_IDS, AGENT_IDS, createCapabilityClient, withExpected } from "./capabilityClient";
 import { pushActiveHere, pushSupport } from "./push";
 
 /**
- * The capability contract in the web app (server/src/clientshared/capabilities.ts): the facts it needs, loaded once and
- * shared by every screen that shows them (Accueil, Applications, Connaissances, the shell), then turned into
- * `Capability` values. A fact that could not be loaded makes its capability « temporairement indisponible » with a
- * « Réessayer » — never « disponible » by default.
+ * The capability contract in the web app, lot D: the server computes it (GET /api/capabilities for the account, GET
+ * /api/bots/:id/capabilities for one agent — server/src/capabilityprojection.ts), lib/capabilityClient.ts checks and
+ * keeps the answers, and this file adds what only this device knows (its push support, the browser's own speech) and a
+ * lost connection. A projection that could not be read makes every capability « temporairement indisponible » with
+ * « Réessayer » — never « disponible » by default. The server's `capabilities` event (and the connection coming back)
+ * drops the kept answers: the screens read them again.
  */
-interface Facts {
-  models: Loaded<ModelOption[]>;
-  voice: Loaded<VoiceStatus>;
-  telephony: Loaded<{ twilio: { connected: boolean }; numbers: unknown[]; whatsapp?: { connected?: boolean } }> | { forbidden: true };
-  push: Loaded<PushState>;
-  devices: Loaded<RelayDevice[]>;
-}
-let facts: Facts = { models: null, voice: null, telephony: null, push: null, devices: null };
-let loading: Promise<void> | null = null;
-let loadedAt = 0;
-const listeners = new Set<() => void>();
-
-const shaped = <T,>(value: T, valid: boolean): T => { if (!valid) throw new Error("unexpected answer"); return value; };
-const attempt = async <T,>(call: () => Promise<T>): Promise<Loaded<T>> => {
-  try { return { ok: true, value: await call() }; } catch { return { ok: false }; }
-};
-
-/** Load (or reload) every fact; concurrent callers share one round of requests. */
-export function loadCapabilityFacts(force = false): Promise<void> {
-  if (loading) return loading;
-  if (!force && Date.now() - loadedAt < 30_000 && facts.models) return Promise.resolve();
-  loading = (async () => {
-    const [models, voice, push, devices, telephony] = await Promise.all([
-      // An answer without the expected shape counts as a failed one (never as « available »).
-      attempt(() => api<{ models: ModelOption[] }>("GET", "/models").then((r) => shaped(r?.models, Array.isArray(r?.models)))),
-      attempt(() => api<{ status: VoiceStatus }>("GET", "/voice").then((r) => shaped(r?.status, typeof r?.status?.mode === "string"))),
-      attempt(() => api<PushState>("GET", "/push").then((r) => shaped(r, typeof r?.publicKey === "string"))),
-      attempt(() => api<{ devices: RelayDevice[] }>("GET", "/relay/devices").then((r) => shaped(r?.devices, Array.isArray(r?.devices)))),
-      api<{ twilio: { connected: boolean }; numbers: unknown[]; whatsapp?: { connected?: boolean } }>("GET", "/telephony").then(
-        (value) => shaped(value, typeof value?.twilio?.connected === "boolean" && Array.isArray(value?.numbers)),
-      ).then(
-        (value) => ({ ok: true as const, value }),
-        (e: unknown) => (e instanceof ApiError && e.status === 403 ? { forbidden: true as const } : { ok: false as const }),
-      ),
-    ]);
-    facts = { models, voice, push, devices, telephony };
-    loadedAt = Date.now();
-    void useStore.getState().loadNative();
-    for (const l of listeners) l();
-  })().finally(() => { loading = null; });
-  return loading;
+export const capabilityClient = createCapabilityClient((path) => api("GET", path));
+let wired = false;
+function wire(): void {
+  if (wired || typeof window === "undefined") return;
+  wired = true;
+  onServerEvent((ev) => { if (ev.type === "capabilities" || ev.type === "hello") capabilityClient.invalidate(); });
 }
 
 const browserSpeech = (): boolean => typeof window !== "undefined" && "speechSynthesis" in window && ("SpeechRecognition" in window || "webkitSpeechRecognition" in window);
 
-/** The capabilities of the account and this device, as the shell and the destinations show them. */
-export function useCapabilities(): { list: Capability[]; byId: (id: Capability["id"]) => Capability | undefined; reload: () => void; ready: boolean } {
+/** This device and the connection over the server's answer. */
+export function onThisDevice(list: Capability[], online: boolean): Capability[] {
+  const here = list.map((c) => (c.id === "push" ? refinePush(c, pushSupport(), pushActiveHere()) : c.id === "voice" ? refineVoice(c, browserSpeech()) : c));
+  // The browser lost the server: what needs it waits (this device's own limits stay what they are).
+  return online ? here : here.map((c) => (c.state === "not_supported" ? c : offline(c.id)));
+}
+
+function useSlot(path: string | null, load: (force?: boolean) => Promise<void>): { value: CapabilityProjection | null; failed: boolean; ready: boolean } {
   const [, setTick] = useState(0);
   useEffect(() => {
-    const l = () => setTick((n) => n + 1);
-    listeners.add(l);
-    void loadCapabilityFacts();
-    return () => { listeners.delete(l); };
-  }, []);
+    wire();
+    if (!path) return;
+    const off = capabilityClient.subscribe(() => { setTick((n) => n + 1); void load(); });
+    void load();
+    return off;
+  }, [path]); // eslint-disable-line react-hooks/exhaustive-deps
+  const s = path ? capabilityClient.read(path) : null;
+  return { value: s?.value ?? null, failed: !!s?.failed, ready: !!s && s.at > 0 };
+}
+
+export interface CapabilitiesView {
+  list: Capability[];
+  byId: (id: Capability["id"]) => Capability | undefined;
+  /** The catalogue's options (`opt:<row id>`), account scope. */
+  options: Capability[];
+  /** Each own agent's capabilities, in short (the Agents page). */
+  agents: { botId: string; capabilities: Capability[] }[];
+  reload: () => void;
+  ready: boolean;
+  failed: boolean;
+}
+
+/** The capabilities of the account and this device, as the shell and the destinations show them. */
+export function useCapabilities(): CapabilitiesView {
+  const slot = useSlot("/capabilities", (force) => capabilityClient.account(force));
   const online = useStore((s) => s.online);
-  const computer = useStore((s) => s.computer);
-  const connectors = useStore((s) => s.connectors);
-  const native = useStore((s) => s.native);
-  const images = useStore((s) => s.imageGeneration);
-  const video = useStore((s) => s.video);
-  const f = facts;
-  const list = useMemo(() => {
-    const base: Capability[] = [
-      modelsCapability(f.models),
-      computerCapability(computer),
-      devicesCapability(f.devices),
-      voiceCapability(f.voice, browserSpeech()),
-      telephonyCapability(f.telephony),
-      pushCapability(pushSupport(), f.push, pushActiveHere()),
-      imagesCapability(images),
-      videoCapability(video),
-      ...(connectors ?? []).map(toolCapability),
-      ...(native?.accounts ?? []).map(appCapability),
-    ];
-    // The browser lost the server: what needs it waits (this device's own limits stay what they are).
-    return online ? base : base.map((c) => (c.state === "not_supported" ? c : offline(c.id)));
-  }, [f, online, computer, connectors, native, images, video]);
+  const list = useMemo(() => onThisDevice(withExpected(slot.value, ACCOUNT_IDS), online), [slot.value, online]);
   return {
-    list,
-    byId: (id) => list.find((c) => c.id === id),
-    reload: () => void loadCapabilityFacts(true),
-    ready: !!f.models,
+    list, byId: (id) => list.find((c) => c.id === id),
+    options: slot.value?.options ?? [], agents: slot.value?.agents ?? [],
+    reload: () => void capabilityClient.account(true), ready: slot.ready, failed: slot.failed,
+  };
+}
+
+/** One agent's capabilities from the server (its owner sees everything; a member only what their role allows). */
+export function useAgentCapabilities(botId: string): CapabilitiesView & { viewer: "owner" | "member" } {
+  const path = `/bots/${encodeURIComponent(botId)}/capabilities`;
+  const slot = useSlot(path, (force) => capabilityClient.agent(botId, force));
+  const online = useStore((s) => s.online);
+  const list = useMemo(() => onThisDevice(slot.value ? slot.value.capabilities : withExpected(null, AGENT_IDS), online), [slot.value, online]);
+  return {
+    list, byId: (id) => list.find((c) => c.id === id), options: [], agents: [],
+    reload: () => void capabilityClient.agent(botId, true), ready: slot.ready, failed: slot.failed, viewer: slot.value?.viewer ?? "owner",
   };
 }

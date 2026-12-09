@@ -16,7 +16,8 @@ import { Empty, ErrorNote, Loading, Menu, MenuItem, useTick } from "./ui";
  * companion, role, state in a word and an icon, what it does now; model, computer and consumption folded in
  * « Détails »), the ways to add one (create, team templates, catalogue, import), and the team's shared capabilities
  * (models, computers, voice) with the capability contract. Lot C: « Profil » opens the agent's profile
- * (`?view=agents&agent=<id>`, AgentProfile.tsx); the advanced settings stay in BotSettings.tsx.
+ * (`?view=agents&agent=<id>`, AgentProfile.tsx); the advanced settings stay in BotSettings.tsx. Lot D: each card shows the
+ * agent's capabilities as the server computes them (GET /api/capabilities `agents`).
  */
 export function AgentsView() {
   const agent = useWorkRoute((w) => w.agent);
@@ -55,7 +56,7 @@ function AgentsList() {
         {error && <div className="home-error"><ErrorNote>{error}</ErrorNote><button type="button" className="btn btn-small" onClick={() => void load()}>{t("cap.action.retry")}</button></div>}
         {!cards && !error && <Loading label={t("agents.loading")} />}
         {cards && !cards.length && <Empty icon="users" title={t("home.noTeam")}>{t("home.noTeamHint")}</Empty>}
-        {team.length > 0 && <div className="team-grid">{team.map((c) => <TeamCard key={c.botId} card={c} now={now} />)}</div>}
+        {team.length > 0 && <div className="team-grid">{team.map((c) => <TeamCard key={c.botId} card={c} now={now} caps={caps.agents.find((a) => a.botId === c.botId)?.capabilities} />)}</div>}
         {teamCaps.length > 0 && (
           <section className="home-section" aria-labelledby="agents-caps">
             <header className="home-section-head"><h2 id="agents-caps">{t("agents.capabilities")}</h2></header>

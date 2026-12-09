@@ -4,11 +4,9 @@
  * kept pure so they can be tested (web/scripts/agent-profile.test.mjs):
  *  - each section saves only its own fields: the Cerveau section can never send a name, a look or a role;
  *  - the operational state (working, waiting, error, paused, idle) comes from the work, never from the companion's mood;
- *  - the state of each capability of this agent (computer, tools, telephone number, channels) in the capability
- *    contract's words, with the action that fixes it;
+ *  - (lot D) the state of each capability of this agent comes from the server's projection, not from here;
  *  - whether the night shift holds this agent's heavy work.
  */
-import type { CapabilityState } from "../../../server/src/clientshared/capabilities";
 import type { Bot, CommandState, Live } from "../types";
 
 export const PROFILE_SECTIONS = ["identity", "voice", "brain", "capabilities", "limits", "activity", "memory"] as const;
@@ -66,37 +64,8 @@ export function operationalState(o: { cardState?: CommandState | null; pause?: B
 }
 
 // ── Capabilities of this agent ───────────────────────────────────────────────────────────────────────────────────────
-export type ProfileAction = { kind: "settings"; tab: "general" | "channels" | "telegram" | "localTools" | "reach" } | { kind: "app"; section: "telephony" | "computer" | "voice" } | null;
-export interface AgentCapability { id: "computer" | "tools" | "telephony" | "channels"; state: CapabilityState; reason: string; params?: Record<string, string | number>; action: ProfileAction }
-
-export interface CapabilityFacts {
-  /** The account's computer capability (the shared contract), or null while unknown. */
-  computer: CapabilityState | null;
-  toolGroups: number;
-  /** GET /telephony: null while not read, "failed" when it could not be. */
-  telephony: { connected: boolean; numbers: { botId: string | null; number: string }[] } | null | "failed" | "forbidden";
-  channels: { telegram: string | null; others: number };
-}
-
-export function agentCapabilities(bot: Pick<Bot, "id" | "computerMode" | "disabledTools">, f: CapabilityFacts): AgentCapability[] {
-  const tools = f.toolGroups - (bot.disabledTools?.length ?? 0);
-  const out: AgentCapability[] = [];
-  out.push(f.computer === null ? { id: "computer", state: "temporarily_unavailable", reason: "agentp.cap.unknown", action: null }
-    : { id: "computer", state: f.computer, reason: f.computer === "available" ? (bot.computerMode === "shared" ? "agentp.cap.computerShared" : "agentp.cap.computerOwn") : "agentp.cap.computerSetup", action: f.computer === "available" ? { kind: "settings", tab: "general" } : { kind: "app", section: "computer" } });
-  out.push({ id: "tools", state: tools > 0 ? "available" : "not_allowed", reason: "agentp.cap.toolsAllowed", params: { n: tools, total: f.toolGroups }, action: { kind: "settings", tab: "general" } });
-  const tel = f.telephony;
-  if (tel === "forbidden") out.push({ id: "telephony", state: "not_allowed", reason: "agentp.cap.telForbidden", action: null });
-  else if (tel === null || tel === "failed") out.push({ id: "telephony", state: "temporarily_unavailable", reason: "agentp.cap.unknown", action: null });
-  else {
-    const mine = tel.numbers.find((n) => n.botId === bot.id);
-    out.push(mine ? { id: "telephony", state: "available", reason: "agentp.cap.telNumber", params: { number: mine.number }, action: { kind: "app", section: "telephony" } }
-      : { id: "telephony", state: "needs_setup", reason: tel.connected ? "agentp.cap.telAssign" : "agentp.cap.telConnect", action: { kind: "app", section: "telephony" } });
-  }
-  const n = (f.channels.telegram ? 1 : 0) + f.channels.others;
-  out.push(n ? { id: "channels", state: "available", reason: f.channels.telegram ? "agentp.cap.channelsTelegram" : "agentp.cap.channelsCount", params: { name: f.channels.telegram ?? "" }, action: { kind: "settings", tab: "channels" } }
-    : { id: "channels", state: "needs_setup", reason: "agentp.cap.channelsNone", action: { kind: "settings", tab: "channels" } });
-  return out;
-}
+// Lot D: computed by the server (GET /api/bots/:id/capabilities, server/src/capabilityprojection.ts, the rules in
+// server/src/clientshared/capabilities.ts agentCapabilities) and read with lib/capabilities.ts useAgentCapabilities.
 
 // ── Night shift ──────────────────────────────────────────────────────────────────────────────────────────────────────
 /** Whether the night shift is on and holds this agent's heavy work (no bot chosen: the whole team). */

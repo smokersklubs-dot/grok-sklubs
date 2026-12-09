@@ -4,7 +4,8 @@ import type { CommandCard, CommandState } from "../types";
 import { compactNumber, money } from "../lib/format";
 import { BotAvatar } from "./Avatar";
 import { nowLine, STATE_ICON } from "./CommandView";
-import { StatusChip } from "./Capability";
+import { capabilityName, CapabilityStateChip, StatusChip } from "./Capability";
+import { needsAttention, type Capability } from "../../../server/src/clientshared/capabilities";
 import { Icon } from "./Icon";
 import { openAgent } from "../lib/workRoute";
 
@@ -12,14 +13,14 @@ import { openAgent } from "../lib/workRoute";
  * The team at a glance (Accueil) and the team page (Agents): one card per bot — its plush companion (its identity), its
  * name and role, its state in a word and an icon (never a colour alone, never its expression), what it does now.
  * « Profil » opens the agent's profile (AgentProfile.tsx, lot C: identity, voice, brain, capabilities, limits, activity);
- * today's consumption is one line on the Agents page.
+ * today's consumption is one line on the Agents page. Lot D: on the Agents page, its capabilities from the server in one line.
  * Data: the « Centre de commandement » cards (GET /api/command, CommandView.tsx useCommand).
  */
 export const STATE_TONE: Record<CommandState, "ok" | "warn" | "danger" | "info" | "neutral"> = {
   working: "info", waiting: "warn", error: "danger", paused: "neutral", idle: "neutral",
 };
 
-export function TeamCard({ card: c, now, compact = false }: { card: CommandCard; now: number; compact?: boolean }) {
+export function TeamCard({ card: c, now, compact = false, caps }: { card: CommandCard; now: number; compact?: boolean; caps?: Capability[] }) {
   const t = useT();
   const owned = useStore((s) => !!s.bots[c.botId] && !s.bots[c.botId].access);
   const known = useStore((s) => !!s.bots[c.botId]);
@@ -39,6 +40,7 @@ export function TeamCard({ card: c, now, compact = false }: { card: CommandCard;
       </div>
       <p className="team-card-now"><Icon name={line.icon} size={14} /><span>{c.mission && !compact ? c.mission.title : line.text}</span></p>
       {!compact && c.usage && <p className="team-card-usage muted small">{t("agents.today")} · {money(c.usage.usd)} · {compactNumber(c.usage.tokens)} {t("agents.tokens")}</p>}
+      {!compact && caps && caps.length > 0 && <AgentCapsLine caps={caps} />}
       <div className="team-card-actions">
         <button type="button" className="btn btn-small" disabled={!known || !c.can.chat} onClick={() => selectBot(c.botId)}>
           <Icon name="chat" size={15} />{t("agents.talk")}<span className="sr-only"> — {c.name}</span>
@@ -55,5 +57,19 @@ export function TeamCard({ card: c, now, compact = false }: { card: CommandCard;
         )}
       </div>
     </article>
+  );
+}
+
+/** Lot D: the agent's capabilities from the server, in one line — how many work, and what needs setting up (by name). */
+function AgentCapsLine({ caps }: { caps: Capability[] }) {
+  const t = useT();
+  const counted = caps.filter((x) => !x.id.startsWith("channel:"));
+  const ready = counted.filter((x) => x.state === "available").length;
+  const need = counted.filter(needsAttention);
+  return (
+    <div className="team-card-caps">
+      <span className="muted small"><Icon name="bolt" size={13} />{t("agents.capsLine", { ready, total: counted.length })}</span>
+      {need.length > 0 && <span className="small team-card-need"><CapabilityStateChip state={need[0].state} />{need.slice(0, 3).map((x) => capabilityName(x, t)).join(", ")}</span>}
+    </div>
   );
 }

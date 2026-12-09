@@ -1,13 +1,15 @@
 // Lot C, an agent's profile (src/lib/agentProfile.ts, src/components/AgentProfile*.tsx): the sections kept apart (each
 // saves only its own fields, so a model change never alters the identity), the operational state never taken from the
-// companion's mood, the capabilities of the agent in the contract's words with their action, the night shift, the
+// companion's mood, the capabilities of the agent in the contract's words with their action (lot D: computed by the
+// server, server/src/clientshared/capabilities.ts agentCapabilities), the night shift, the
 // stable address `?view=agents&agent=<id>`, the big companion only on the profile, and the texts in every language.
 //
 //   npm test -w web
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { agentCapabilities, identityOf, nightFor, OPERATIONAL, operationalState, PROFILE_SECTIONS, SECTION_FIELDS, sectionPatch } from "../src/lib/agentProfile.ts";
+import { identityOf, nightFor, OPERATIONAL, operationalState, PROFILE_SECTIONS, SECTION_FIELDS, sectionPatch } from "../src/lib/agentProfile.ts";
+import { agentCapabilities, memberAgentCapabilities } from "../../server/src/clientshared/capabilities.ts";
 import { NOTHING_OPEN, searchFor, workFromSearch } from "../src/lib/destinations.ts";
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
@@ -49,22 +51,35 @@ test("the operational state comes from the work (card, pause, waiting, running),
   assert.doesNotMatch(src, /mood[=:(]/, "the profile never reads the companion's mood for the state");
 });
 
-test("the agent's capabilities in the contract's words, each with the action that fixes it", () => {
-  const facts = { computer: "available", toolGroups: 15, telephony: { connected: true, numbers: [{ botId: "b1", number: "+33 1 23 45 67 89" }] }, channels: { telegram: "juno_bot", others: 0 } };
-  const rows = agentCapabilities(bot({ disabledTools: ["video", "images"] }), facts);
-  assert.deepEqual(rows.map((r) => [r.id, r.state]), [["computer", "available"], ["tools", "available"], ["telephony", "available"], ["channels", "available"]]);
-  assert.deepEqual(rows[1].params, { n: 13, total: 15 });
-  assert.equal(rows[2].params.number, "+33 1 23 45 67 89");
-  const none = agentCapabilities(bot(), { computer: "needs_setup", toolGroups: 15, telephony: { connected: false, numbers: [] }, channels: { telegram: null, others: 0 } });
-  assert.equal(none[0].action.kind, "app");
-  assert.deepEqual([none[2].state, none[2].reason], ["needs_setup", "agentp.cap.telConnect"]);
-  assert.deepEqual([none[3].state, none[3].action.tab], ["needs_setup", "channels"]);
-  const unread = agentCapabilities(bot(), { computer: null, toolGroups: 15, telephony: "failed", channels: { telegram: null, others: 1 } });
-  assert.equal(unread[0].state, "temporarily_unavailable", "not known is never « available »");
-  assert.equal(unread[2].state, "temporarily_unavailable");
-  assert.equal(agentCapabilities(bot(), { ...facts, telephony: "forbidden" })[2].state, "not_allowed");
-  const assigned = agentCapabilities(bot(), { ...facts, telephony: { connected: true, numbers: [{ botId: "other", number: "+1" }] } });
-  assert.equal(assigned[2].reason, "agentp.cap.telAssign");
+test("the agent's capabilities in the contract's words, each with the action that fixes it (lot D: the server's rules)", () => {
+  const account = [
+    { id: "models", state: "available", reason: "ready", action: { kind: "settings", section: "models" } },
+    { id: "computer", state: "available", reason: "computerReady", action: null },
+    { id: "telephony", state: "available", reason: "telephonyReady", action: null },
+    { id: "images", state: "available", reason: "imagesOn", action: null },
+    { id: "video", state: "needs_setup", reason: "videoOff", action: { kind: "connectors" } },
+    { id: "voice", state: "available", reason: "voiceServer", action: null },
+  ];
+  const facts = (extra = {}) => ({ model: "claude-code:sonnet", models: ["claude-code:sonnet"], computerMode: "own", disabledTools: [], families: 15, telephony: { connected: true, number: "+33 1 23 45 67 89" },
+    channels: { telegram: "juno_bot", slack: false, discord: { connected: false, online: false }, email: false }, tools: [], apps: [], ...extra });
+  const rows = agentCapabilities(account, facts({ disabledTools: ["video", "images"] }));
+  const by = (list, id) => list.find((c) => c.id === id);
+  assert.deepEqual(["models", "computer", "tools", "telephony", "channel:telegram"].map((id) => by(rows, id).state), ["available", "available", "available", "available", "available"]);
+  assert.deepEqual(by(rows, "tools").params, { n: 13, total: 15 });
+  assert.equal(by(rows, "telephony").params.number, "+33 1 23 45 67 89");
+  assert.deepEqual([by(rows, "images").state, by(rows, "images").reason], ["not_allowed", "agentFamilyOff"]);
+  assert.deepEqual(by(rows, "channel:slack").action, { kind: "agentSettings", tab: "channels" });
+  const none = agentCapabilities([{ id: "computer", state: "needs_setup", reason: "computerNone", action: null }], facts({ models: null, telephony: { connected: false, number: null } }));
+  assert.equal(by(none, "models").state, "temporarily_unavailable", "not known is never « available »");
+  assert.deepEqual([by(none, "telephony").state, by(none, "telephony").reason], ["needs_setup", "agentTelConnect"]);
+  assert.equal(by(agentCapabilities(account, facts({ telephony: { connected: true, number: null } })), "telephony").reason, "agentTelAssign");
+  assert.equal(by(agentCapabilities(account, facts({ model: "gone:model" })), "models").reason, "agentModelMissing");
+  const member = memberAgentCapabilities(rows);
+  assert.deepEqual([by(member, "telephony").state, by(member, "telephony").reason], ["not_allowed", "sharedHidden"]);
+  assert.equal(member.every((c) => c.action === null), true, "nothing to do on someone else's agent");
+  // The profile reads the server's projection: no capability is computed in the browser any more.
+  assert.doesNotMatch(read("../src/components/AgentProfileSections.tsx"), /api<[^>]*>\("GET", "\/telephony"\)/);
+  assert.match(read("../src/components/AgentProfileSections.tsx"), /useAgentCapabilities\(bot\.id\)/);
 });
 
 test("the night shift holds this agent's heavy work when it is on and the agent is chosen (none chosen: the whole team)", () => {
