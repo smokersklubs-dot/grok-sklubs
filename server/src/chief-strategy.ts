@@ -95,8 +95,8 @@ export function registerChiefStrategyRoutes(api:Hono<Env>){
  });
  api.post("/command/objectives/:id/draft",async c=>{
   const u=c.get("user").id,id=c.req.param("id"),v:unknown=await c.req.json().catch(()=>null);
-  if(!object(v)||!keys(v,["plannerBotId"])||typeof v.plannerBotId!=="string")return c.json({error:"Choose a planner."},400);
   const old=row(u,id);if(!old)return c.json({error:"Objective not found."},404);
+  if(!object(v)||!keys(v,["plannerBotId"])||typeof v.plannerBotId!=="string")return c.json({error:"Choose a planner."},400);
   if(old.chantier_id)return c.json(view(old));
   if(wasDelegated(old))return c.json({error:"Previously linked project unavailable; create a new objective explicitly."},409);
   const planner=eligible(u,v.plannerBotId);
