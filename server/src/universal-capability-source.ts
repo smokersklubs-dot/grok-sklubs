@@ -5,6 +5,7 @@ import { localTools } from "./localtools.js";
 import { apiConnectors } from "./apiconnectors.js";
 import { nativeToolsFor } from "./native/tools.js";
 import { capabilityProjection, type CapabilitySource } from "./universal-capabilities.js";
+import { httpReadSchema } from "./universal-read-binding.js";
 
 /** Only called after authenticating the owner and checking the selected agent.
  * No MCP discovery, HTTP fetch, provider call, or subprocess start on this read path.
@@ -18,7 +19,7 @@ export function universalCapabilitySources(ownerId:string,botId:string){
       effect:t.destructive?"destructive-declared":t.readOnly?"read-declared":"unknown"});
   }
   for(const c of apiConnectors.list(ownerId))for(const e of c.endpoints)sources.push({adapter:"http",connectionId:c.id,connectionName:c.name,connectionState:c.status==="active"?"approved-not-tested":"pending",
-    operation:e.method+" "+e.path,effect:e.method==="GET"?"read-declared":e.method==="DELETE"?"destructive-declared":"write-declared"});
+    operation:e.method+" "+e.path,schema:e.method==="GET"?httpReadSchema(c,e.path):undefined,effect:e.method==="GET"?"read-declared":e.method==="DELETE"?"destructive-declared":"write-declared"});
   for(const t of nativeToolsFor(ownerId))sources.push({adapter:"native",connectionId:t.accountId,connectionName:t.accountName,connectionState:"configured",operation:t.action,schema:t.spec.inputSchema,
     effect:t.risk==="read"?"read-declared":t.risk==="write"?"write-declared":"unknown"});
   return sources;

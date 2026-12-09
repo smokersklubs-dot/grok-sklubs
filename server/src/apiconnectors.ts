@@ -1,4 +1,6 @@
 import { boundedResponseText, httpStructuredResult, ConnectorOutcomeUnknown, type ConnectorStructuredResult } from "./connector-structured-result.js";
+import { httpReadSchema } from "./universal-read-binding.js";
+import { schemaFingerprint } from "./universal-capabilities.js";
 import { unseal } from "./auth.js"; import { noteHost } from "./netjournal.js"; import { netGate } from "./netpolicy.js";
 import { emit } from "./bus.js";
 import { q } from "./db.js";
@@ -100,7 +102,9 @@ const obj = (properties: Record<string, unknown>, required: string[] = []): Tool
 const str = (description: string) => ({ type: "string", description });
 
 async function callApi(c: ToolContext, a: Record<string, any>, method: string): Promise<{ content: string; isError?: boolean; summary?: string; structured?: ConnectorStructuredResult }> {
-  const conn = apiConnectors.byName(c.user.id, String(a.connector ?? ""));
+  const pinned=a.connector_id!==undefined||a.endpoint_hash!==undefined;
+  const conn=pinned&&typeof a.connector_id==="string"?apiConnectors.owned(c.user.id,a.connector_id):pinned?null:apiConnectors.byName(c.user.id,String(a.connector??""));
+  if(pinned&&(!conn||conn.status!=="active"||conn.name!==a.connector||method!=="GET"||typeof a.endpoint_hash!=="string"||!httpReadSchema(conn,String(a.path??""))||schemaFingerprint(httpReadSchema(conn,String(a.path??"")))!==a.endpoint_hash||a.query!==undefined||a.body!==undefined))return {content:"Pinned API contract is unavailable or changed. Nothing was sent.",isError:true};
   if (!conn) return { content: `No approved API connector is called "${a.connector}". Approved: ${apiConnectors.active(c.user.id).map((x) => x.name).join(", ") || "none"}. Propose one with api_connector_propose.`, isError: true };
   const path = String(a.path ?? "");
   if (!path.startsWith("/") || path.includes("..") || /^\/\//.test(path)) return { content: "Give a path starting with / (relative to the connector's base address).", isError: true };

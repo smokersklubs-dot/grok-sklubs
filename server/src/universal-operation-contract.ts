@@ -70,7 +70,7 @@ export function describeOperation(sources:CapabilitySource[],id:string){
 export function preflightOperation(sources:CapabilitySource[],id:string,expectedSchemaHash:string,args:unknown){
  const {capability,check}=resolve(sources,id);
  if(capability.schemaHash!==expectedSchemaHash)throw Error("Operation contract changed.");
- if(!["connected","configured"].includes(capability.connectionState))throw Error("Operation connection unavailable.");
+ if(!["connected","configured"].includes(capability.connectionState)&&!(capability.adapter==="http"&&capability.connectionState==="approved-not-tested"))throw Error("Operation connection unavailable.");
  const input=boundedJson(args);
  if(!check(input))throw Error("Operation arguments rejected.");
  return {capabilityId:id,schemaHash:expectedSchemaHash,valid:true as const,executionAuthorized:false as const};

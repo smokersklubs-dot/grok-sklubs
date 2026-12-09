@@ -58,14 +58,14 @@ export const stepTools: BuiltinTool[] = [
       name: RUN_STEPS,
       description: `Run up to ${MAX_STEPS} read-only tool calls in one step (searches, reads, lookups) and get their results together. Only tools that just read qualify; a step that would need the user's approval stops the batch — then make that call on its own.`,
       inputSchema: obj({
-        steps: { type: "array", description: "The calls, in order", items: { type: "object", properties: { tool: { type: "string" }, input: { type: "object" } }, required: ["tool"] } },
+        steps: { type: "array", description: "The calls, in order. A capability_id and schema_hash can identify a pinned read instead of tool.", items: { type: "object", properties: { tool: { type: "string" }, capability_id:{type:"string"}, schema_hash:{type:"string"}, input: { type: "object" } } } },
       }, ["steps"]),
     },
     activity: "reading", label: "Several reads at once",
     run: async (a, ctx) => {
       const turn = turnOf(ctx);
       if (!turn) return { content: "run_steps is not available here: make the calls one by one.", isError: true };
-      const steps = (Array.isArray(a.steps) ? a.steps : []).slice(0, MAX_STEPS) as { tool?: unknown; input?: unknown }[];
+      const steps = (Array.isArray(a.steps) ? a.steps : []).slice(0, MAX_STEPS) as { tool?: unknown; input?: unknown; capability_id?:unknown; schema_hash?:unknown }[];
       if (!steps.length) return { content: "Give at least one step.", isError: true };
       const { runReserved } = await import("./loop.js");
       const { authorize } = await import("./authorize.js");
@@ -75,6 +75,15 @@ export const stepTools: BuiltinTool[] = [
       let stopped = "";
       let outside = false;
       for (const [i, s] of steps.entries()) {
+        if(s.capability_id!==undefined||s.schema_hash!==undefined){
+          if(typeof s.capability_id!=="string"||typeof s.schema_hash!=="string"||s.tool!==undefined){stopped="Invalid pinned read.";break;}
+          const {dispatchUniversalRead}=await import("./universal-read-dispatch.js");
+          const out=await dispatchUniversalRead(turn,s.capability_id,s.schema_hash,s.input??{});
+          outside=true;ran++;
+          parts.push("### Step "+(i+1)+": pinned read\n"+clip(textOf(out),STEP_CHARS));
+          if(out.isError){stopped="Pinned read failed or was refused; remaining steps not run.";break;}
+          continue;
+        }
         const name = String(s.tool ?? "");
         const input = s.input && typeof s.input === "object" && !Array.isArray(s.input) ? (s.input as Record<string, unknown>) : {};
         if (!(await batchable(turn, name))) { stopped = `Step ${i + 1} (${name || "?"}) is not a read-only tool: call it on its own.`; break; }
