@@ -1,3 +1,4 @@
+import {ControlView} from "./ControlView";
 import {NavigationView} from "./NavigationView";
 import {StandaloneFieldView} from "./StandaloneFieldView";
 import {LayoutView,IndicatorView} from "./LayoutIndicatorsView";
@@ -18,6 +19,22 @@ import type { ReactNode } from "react";
 import { parseRichResponse, type Block } from "./contract";
 type Registry = { [K in Block["type"]]: (block: Extract<Block,{type:K}>) => ReactNode };
 const registry: Registry = {
+ "button": b => <ControlView spec={b}/>,
+ "toggle": b => <ControlView spec={b}/>,
+ "slider": b => <ControlView spec={b}/>,
+ "search": b => <ControlView spec={b}/>,
+ "filter": b => <ControlView spec={b}/>,
+ "sort": b => <ControlView spec={b}/>,
+ "reset": b => <ControlView spec={b}/>,
+ "copy": b => <ControlView spec={b}/>,
+ "download": b => <ControlView spec={b}/>,
+ "expand": b => <ControlView spec={b}/>,
+ "collapse": b => <ControlView spec={b}/>,
+ "refresh": b => <ControlView spec={b}/>,
+ "increment": b => <ControlView spec={b}/>,
+ "decrement": b => <ControlView spec={b}/>,
+ "submit": b => <ControlView spec={b}/>,
+
  "breadcrumb": b => <NavigationView spec={b} render={child=><BlockView block={child}/>}/>,
  "pagination": b => <NavigationView spec={b} render={child=><BlockView block={child}/>}/>,
  "stepper": b => <NavigationView spec={b} render={child=><BlockView block={child}/>}/>,
@@ -111,6 +128,21 @@ const registry: Registry = {
 function BlockView({block}:{block:Block}) {
  switch(block.type) {
   case "text": return registry.text(block);
+  case "button": return registry["button"](block);
+  case "toggle": return registry["toggle"](block);
+  case "slider": return registry["slider"](block);
+  case "search": return registry["search"](block);
+  case "filter": return registry["filter"](block);
+  case "sort": return registry["sort"](block);
+  case "reset": return registry["reset"](block);
+  case "copy": return registry["copy"](block);
+  case "download": return registry["download"](block);
+  case "expand": return registry["expand"](block);
+  case "collapse": return registry["collapse"](block);
+  case "refresh": return registry["refresh"](block);
+  case "increment": return registry["increment"](block);
+  case "decrement": return registry["decrement"](block);
+  case "submit": return registry["submit"](block);
   case "breadcrumb": return registry["breadcrumb"](block);
   case "pagination": return registry["pagination"](block);
   case "stepper": return registry["stepper"](block);
