@@ -19,3 +19,10 @@ Native BoardDelivery UI now offers the owner an explicit independent-workspace a
 
 ## Secure Remote Computer & Persistent Terminal — tranche 1
 Native desktop relay: bounded in-memory background-job output recovery after transient disconnection (15 min, max 20 snapshots, 32 KiB per stream, original bot only after renewed control session); running jobs still receive abort and are never automatically restarted. Explicit Stop, permanent authorization loss and policy change clear the journal; disabling commands aborts current jobs. Random job identifiers, bounded live jobs and stream buffering, session consent revalidation, fail-closed cwd and pre-abort handling. Existing server tool distinguishes interrupted snapshots from verified completion. Four tests written (three unit plus relay reconnect integration). No disk persistence, unattended SSH, PTY, server-restart recovery or live deployment claimed. Existing relay consent remains authoritative.
+
+
+## Advanced Autonomous Agent Engine — mission reconciliation
+- Existing turn watch (stream activity, legitimate waits, CPU sampling and stall notices) and durable bot queue remain authoritative; no additional provider or scheduler engine.
+- The native scheduler now reconciles persisted terminal goal states every 60 seconds when scheduling is enabled. It skips active turns and in-flight reviews, checks account, bot, thread, origin and generation, and quarantines missing/mismatched goals for owner inspection. Reconciliation does not replay agent work. Normal existing review and downstream admission rules remain in force.
+- Prior tranche fences overlapping upstream repair and transitive dependencies. Regression scenarios for transitive repair and missed completion have been written in server/test/chantier.test.ts; execution/full CI pending.
+- Single-process safeguards only: distributed leases, cross-worker recovery, actual provider failover, live CPU/GPU resource admission and supervisor dashboard still require qualification or development. No deployment or paid dependency.
