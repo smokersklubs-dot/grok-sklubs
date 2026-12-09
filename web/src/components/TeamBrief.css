@@ -75,6 +75,11 @@
   .brief-card .brief-assignee { grid-column: 1 / -1; max-width: none; width: 100%; }
   .brief-delay { flex-direction: column; align-items: stretch; gap: 4px; }
   .brief-card .brief-delay .input { width: 100%; }
-  .brief-answer { flex-direction: column; }
+}
+
+/* The answer box stacks where .field-inline does (panels.css, 640 px): full width, never its 120 px default. */
+@media (max-width: 640px) {
+  .field-inline.brief-answer { flex-direction: column; align-items: stretch; }
+  .field-inline.brief-answer .input { flex: none; width: 100%; }
   .brief-answer .btn { align-self: flex-end; }
 }
