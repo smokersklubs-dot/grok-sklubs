@@ -37,7 +37,27 @@ export function createCreativeRuntime(queue:Queue,o:Options){
   if(!glb||!png)throw Error("model attachments unavailable");
   return deliverComputeModel(queue,scope,id,{manifest:stage.manifest,glb:glb.bytes,png:png.bytes},o.authorizeDelivery,signal);
  }
- return {conversation,deliver,
+ // Explicit host recovery pass. Never reacquire, replay, publish or infer stop
+ // from expiry. The central release protocol is idempotent and refuses launch.
+ async function recoverInterrupted(signal:AbortSignal){
+  if(!enabled||signal.aborted)return {state:"disabled" as const,reconciled:0,unresolved:0};
+  let reconciled=0,unresolved=0;
+  for(const entry of queue.recoveryCandidates()){
+   if(signal.aborted)break;
+   try{
+    if(entry.phase==="release-pending"){
+     if(!entry.leaseId||entry.expiresAt===null)throw Error("missing durable lease identity");
+     await central.release({id:entry.leaseId,jobId:entry.jobId,workerId:entry.workerId,expiresAt:entry.expiresAt},signal);
+     signal.throwIfAborted();
+     o.journal.released(entry.jobId,entry.workerId,entry.leaseId);
+    }
+    queue.reconcileJournaled(entry.jobId,entry.workerId);
+    reconciled++;
+   }catch{unresolved++;}
+  }
+  return {state:"checked" as const,reconciled,unresolved};
+ }
+ return {conversation,deliver,recoverInterrupted,
   async runOne(signal:AbortSignal){
    const result=await dispatcher.runOne(worker,signal);
    // Deliberately separate completion and delivery; a failed delivery can be retried from stopped artifact.
