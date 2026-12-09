@@ -45,7 +45,7 @@ import { sweepUncertain } from "./agent/executions.js"; import { sweepUnknownSpe
 import { telegram } from "./telegram.js"; import { channels } from "./channelroutes.js";
 import { closeSlackSockets } from "./native/triggers.js";
 import { receiving, startMailReceiver, stopMailReceiver } from "./botmail.js";
-import { voiceUpgrade } from "./voice/session.js";
+import { voiceUpgrade } from "./voice/session.js"; import { terminalUpgrade } from "./native-terminal-stream.js";
 import { turnstileKeys } from "./publicsignup.js";
 import { appCsp, htmlNoTransform, inlineScriptHashes, limitBodies, openSetupProblem, securityHeaders } from "./hardening.js";
 import { pagesHostGuard, pagesOrigin, pagesOriginProblem } from "./pagesorigin.js";
@@ -160,7 +160,7 @@ const server = serve({ fetch: app.fetch, port: config.port }, () => {
   process.on("unhandledRejection", (err) => console.error("[unhandled rejection]", rowScope.getStore()?.botId ? `(turn of ${rowScope.getStore()!.botId})` : "", err));
 });
 
-attachLiveScreens(server as unknown as import("node:http").Server, [relayUpgrade, voiceUpgrade]);
+attachLiveScreens(server as unknown as import("node:http").Server, [relayUpgrade, voiceUpgrade, terminalUpgrade]);
 // The bots' own email addresses (wave 6): the embedded receiver, only when the operator set MAIL_DOMAIN and MAIL_SMTP_PORT.
 if (receiving()) startMailReceiver().then((port) => console.log(`Receiving mail for @${config.mailDomain} on port ${port}.`), (err) => console.error(`[mail] receiver not started: ${(err as Error).message}`));
 

@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 const TerminalSnapshot = lazy(() => import("./TerminalSnapshot"));
 import { api, enc, errText } from "../api";
 import { useT } from "../i18n";
+import { openTerminalStream } from "../lib/native-terminal-stream";
 type View = { enabled: boolean; online: boolean; sessions: string[]; id?: string; output?: string; styledOutput?: string; unavailable?: boolean };
 
 export function NativeTerminalPanel({ botId }: { botId: string }) {
@@ -15,6 +16,15 @@ export function NativeTerminalPanel({ botId }: { botId: string }) {
   const [error, setError] = useState("");
   const active = useRef(false);
   const request = useRef(false);
+  const stream = useRef<ReturnType<typeof openTerminalStream>|null>(null);
+  const [connected,setConnected]=useState(false);
+  const [reconnect,setReconnect]=useState(0);
+  useEffect(()=>{
+    setConnected(false);
+    if(!selected)return;
+    const s=openTerminalStream(botId,selected,setOutput,setConnected);stream.current=s;
+    return ()=>{stream.current=null;s.dispose();};
+  },[botId,selected,reconnect]);
   useEffect(() => {
     active.current = true;
     const ac = new AbortController();
@@ -32,6 +42,10 @@ export function NativeTerminalPanel({ botId }: { botId: string }) {
     const r = await api<View>("GET", path(id));
     if (active.current) { setView(r); setOutput(r.styledOutput ?? r.output ?? ""); setSelected(id); }
   };
+  const input = async (value:{text:string}|{key:string})=>{
+    if(stream.current?.ready()) await stream.current.input(value);
+    else await api("POST",path(selected)+"/input",value);
+  };
   if (!view?.enabled) return null;
   return <section className="jobs" aria-label={t("terminal.title")}>
     <p className="jobs-head">{t("terminal.title")}</p>
@@ -44,7 +58,7 @@ export function NativeTerminalPanel({ botId }: { botId: string }) {
         const r = await api<View>("GET", base);
         if (!active.current) return;
         setView(r);
-        if (r.sessions.includes(selected)) await capture(selected); else { setSelected(""); setOutput(""); setDraft(""); }
+        if (r.sessions.includes(selected)) { await capture(selected); setReconnect(n=>n+1); } else { setSelected(""); setOutput(""); setDraft(""); }
       })}>{t("terminal.refresh")}</button>
     </div>
     {view.unavailable && <p className="card-error" role="alert">{t("terminal.unavailable")}</p>}
@@ -58,15 +72,16 @@ export function NativeTerminalPanel({ botId }: { botId: string }) {
     {selected && view.sessions.includes(selected) && <>
       <Suspense fallback={<pre aria-label={t("terminal.output")}>{output.replace(/\x1b\[[0-9;:]{0,64}m/g, "") || " "}</pre>}>
         <TerminalSnapshot key={selected} output={output} label={t("terminal.output")}/>
+        <span className="muted wb-small" aria-label="WebSocket">{connected ? "WS · live" : "HTTP"}</span>
       </Suspense>
       <form onSubmit={e => { e.preventDefault(); const text=draft; if(!text.trim()) return; void act(async () => {
-        await api("POST", path(selected)+"/input", {text}); if(active.current) setDraft(""); await capture(selected);
+        await input({text}); if(active.current) setDraft(""); await capture(selected);
       }); }}>
         <input aria-label={t("terminal.input")} placeholder={t("terminal.input")} autoComplete="off" spellCheck={false} value={draft} maxLength={4096} onChange={e=>setDraft(e.target.value)} disabled={busy}/>
         <button type="submit" className="btn btn-small" disabled={busy || !draft.trim()}>{t("terminal.paste")}</button>
       </form>
       <div className="wb-card-actions">
-        {["Enter","C-c","Tab","Up","Down","BSpace"].map(key => <button key={key} type="button" className="btn btn-small" disabled={busy} onClick={()=>void act(async()=>{ await api("POST",path(selected)+"/input",{key}); await capture(selected); })}>{key}</button>)}
+        {["Enter","C-c","Tab","Up","Down","BSpace"].map(key => <button key={key} type="button" className="btn btn-small" disabled={busy} onClick={()=>void act(async()=>{ await input({key}); await capture(selected); })}>{key}</button>)}
         <button type="button" className="btn btn-small btn-ghost-danger" disabled={busy} onClick={()=>void act(async()=>{const r=await api<View>("DELETE",path(selected));if(active.current){setView(r);setSelected("");setOutput("");setDraft("");}})}>{t("terminal.close")}</button>
       </div>
     </>}
