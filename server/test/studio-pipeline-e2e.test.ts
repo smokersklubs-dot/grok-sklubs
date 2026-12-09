@@ -40,7 +40,8 @@ const renderMissing = missing || (!chrome ? "Chrome or Chromium is not installed
 const { config } = await import("../src/config.js");
 const { users, bots } = await import("../src/store.js");
 const { storeBytes, attachmentAt, readLibraryFile } = await import("../src/computer.js");
-const { pageFiles } = await import("../src/pagefiles.js");
+const { pageFiles, pageVersions } = await import("../src/pagefiles.js");
+const { studioReviewSilencesTool, studioAssembleSourcesTool, studioVerifyExportTool } = await import("../src/studio-local-edit.js");
 const { setStudioExecForTests } = await import("../src/studioexec.js");
 const { registerStudioClean } = await import("../src/studioclean.js");
 const { registerVideoStudio } = await import("../src/videostudio.js");
@@ -58,7 +59,7 @@ if (chrome) { writeFileSync(join(shim, "chromium"), `#!/bin/sh\nexec ${chrome} "
 type Opts = { input?: string; signal?: AbortSignal; maxBytes?: number; output?: (chunk: Buffer) => Promise<void> };
 const runs: { template: string; seconds: number }[] = [];
 setStudioExecForTests((async (_bot: string, _user: string, _ws: string, argv: string[], timeoutSec: number, opts: Opts = {}) => {
-  const code = argv.at(-1)!.replaceAll('Path("/root/libraries")', `Path(${JSON.stringify(config.workspaceDir)})`);
+  const code = argv.at(-1)!.replaceAll('Path("/root/libraries")', `Path(${JSON.stringify(config.workspaceDir)})`).replaceAll("Path('/root/libraries')", `Path(${JSON.stringify(config.workspaceDir)})`);
   const started = Date.now();
   const child = spawn(python, ["-I", "-B", "-c", code], { env: { ...process.env, PATH: shim + ":" + process.env.PATH }, stdio: ["pipe", "pipe", "pipe"] });
   const kill = () => child.kill("SIGKILL");
@@ -83,7 +84,7 @@ setStudioExecForTests((async (_bot: string, _user: string, _ws: string, argv: st
   runs.push({ template: kind, seconds: (Date.now() - started) / 1000 });
   if (status !== 0) console.log(`[e2e] ${kind} exit ${status}: ${stderr.trim().split("\n").slice(-4).join(" | ")}`);
   const raw = Buffer.concat(chunks);
-  return { code: failed ? 1 : status, stdout: "", raw, stderr, timedOut: false };
+  return { code: failed ? 1 : status, stdout: code.includes("CS02: inspect a bounded") ? raw.toString("utf8") : "", raw, stderr, timedOut: false };
 }) as never);
 
 // Whisper is mocked: no local Whisper service here. It answers with the timings of the words placed in the speech.
@@ -296,4 +297,54 @@ test("export to TikTok and YouTube with render.py: MP4 at the platform's size, 3
   assert.ok(attachmentAt(bot.id, covered.json.cover.path));
   const renders = runs.filter(r => r.template === "render.py");
   console.log(`[e2e] ${renders.length} renders in ${((Date.now() - started) / 1000).toFixed(0)} s (${renders.map(r => r.seconds.toFixed(0) + " s").join(", ")}) for ${ready.seconds} s of film; estimate shown: ${jobs.map(j => j.estimate).join(", ")} s`);
+});
+
+test("CS02: actual FFmpeg inspection, private multi-rush timeline and metadata-checked native MP4", {skip: renderMissing || undefined, timeout:300_000}, async()=>{
+  const blue=join(work,"cs02-blue.mp4"),red=join(work,"cs02-red.mp4");
+  run("ffmpeg",["-v","error","-y","-f","lavfi","-i","color=c=blue:s=320x180:r=25:d=4",
+    "-f","lavfi","-i","sine=frequency=440:sample_rate=16000:duration=1",
+    "-f","lavfi","-i","anullsrc=r=16000:cl=mono:d=2",
+    "-f","lavfi","-i","sine=frequency=660:sample_rate=16000:duration=1",
+    "-filter_complex","[1:a][2:a][3:a]concat=n=3:v=0:a=1[a]","-map","0:v","-map","[a]","-c:v","libx264","-c:a","aac","-shortest",blue]);
+  run("ffmpeg",["-v","error","-y","-f","lavfi","-i","color=c=red:s=320x180:r=25:d=2","-c:v","libx264",red]);
+  const blueBytes=readFileSync(blue),redBytes=readFileSync(red);
+  const a=storeBytes(bot.id,"uploads","cs02-blue.mp4",blueBytes),b=storeBytes(bot.id,"uploads","cs02-red.mp4",redBytes);
+  const context={bot,user:alice,depth:0,origin:"user",signal:new AbortController().signal};
+  const proposed=await studioReviewSilencesTool.run({file:a.path,length:4,protected:[{start:1.75,end:2.25}]},context);
+  assert.equal(proposed.isError,undefined,String(proposed.content));
+  assert.equal(typeof proposed.content,"string");
+  const proposal=JSON.parse(proposed.content as string);
+  assert.equal(proposal.requiresReview,true);
+  assert.ok(proposal.proposals.length>0);
+  assert.ok(proposal.proposals.every((p:any)=>p.end<=1.75||p.start>=2.25));
+  const other=users.create("cs02-other@studio-e2e.test","Other","unused","en");
+  assert.equal((await studioReviewSilencesTool.run({file:a.path,length:4},{...context,user:other})).isError,true);
+  const foreignBot=bots.create(other.id,{name:"Other editor"});
+  assert.equal((await studioAssembleSourcesTool.run({ranges:[{file:a.path,start:0,end:1}]},{...context,user:other,bot:foreignBot})).isError,true);
+  const result=await studioAssembleSourcesTool.run({title:"CS02 multi source",aspect:"wide",ranges:[{file:a.path,start:0,end:2},{file:b.path,start:0,end:1}]},context);
+  assert.equal(result.isError,undefined,String(result.content));
+  assert.ok(typeof result.content==="string");
+  const project=result.content.match(/artifact-video-[a-f0-9-]{36}/)?.[0];assert.ok(project);
+  const pp="artifacts/"+project+".html";
+  const saved=JSON.parse(pageFiles.get(bot.id,pp,"studio.json")!);
+  assert.equal(pageFiles.get(foreignBot.id,pp,"studio.json"),null);
+  assert.equal(saved.clips.length,3);
+  assert.equal(saved.clips[0].start,0);assert.equal(saved.clips[1].start,0);assert.equal(saved.clips[2].start,2);
+  assert.deepEqual(readLibraryFile(bot.id,a.path),blueBytes);assert.deepEqual(readLibraryFile(bot.id,b.path),redBytes);
+  const version=pageVersions.list(bot.id,pp)[0].id;
+  const queued=await call("POST",`/bots/${bot.id}/studio-mp4`,{name:project,version,narration:false});
+  assert.equal(queued.status,202,JSON.stringify(queued.json));
+  let job=queued.json;
+  for(const end=Date.now()+240_000;Date.now()<end && ["queued","working"].includes(job.state);){
+    await new Promise(r=>setTimeout(r,500));
+    job=(await call("GET",`/bots/${bot.id}/studio-mp4/${job.id}`)).json;
+  }
+  assert.equal(job.state,"ready",job.error);
+  const checked=await studioVerifyExportTool.run({file:job.file.path,duration:3,width:1280,height:720,fps:25,audio:true},context);
+  assert.equal(checked.isError,undefined,String(checked.content));
+  assert.equal(JSON.parse(checked.content as string).metadataPassed,true,String(checked.content));
+  const rendered=join(work,"cs02-multi.mp4");writeFileSync(rendered,readLibraryFile(bot.id,job.file.path));
+  const pixel=(time:string)=>run("ffmpeg",["-v","error","-ss",time,"-i",rendered,"-frames:v","1","-vf","scale=1:1","-pix_fmt","rgb24","-f","rawvideo","pipe:1"]).stdout;
+  const first=pixel("0.5"),last=pixel("2.5");assert.equal(first.length,3);assert.equal(last.length,3);
+  assert.ok(first[2]>first[0]+50,"first source blue");assert.ok(last[0]>last[2]+50,"last source red");
 });
