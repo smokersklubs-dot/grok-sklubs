@@ -76,8 +76,8 @@ class StudioCanvas:
             raise ValueError("The studio could not draw the project media")
         return response["result"].get("value")
 
-    def frame(self, t):
-        jpeg = self.js("""(async t => {
+    def frame(self, t, motion_frame=None):
+        jpeg = self.js("""(async (t, motionPng) => {
             await Promise.all([...timeline.visualTimes(story,t)].map(async ([key,local]) => {
                 const el=assets.get(key);
                 if (!(el instanceof HTMLVideoElement)) return;
@@ -87,9 +87,11 @@ class StudioCanvas:
                     el.currentTime=pos; await done;
                 }
             }));
-            timeline.drawFrame(canvas,story,assets,t);
+            let graphic;
+            if (motionPng) {graphic = new Image();graphic.src = "data:image/png;base64,"+motionPng;await graphic.decode();}
+            timeline.drawFrame(canvas,story,assets,t,graphic);
             return canvas.toDataURL('image/jpeg', .93).split(',')[1];
-        })(""" + str(t) + ")")
+        })(""" + str(t) + "," + json.dumps(base64.b64encode(motion_frame.read_bytes()).decode() if motion_frame else None) + ")")
         return base64.b64decode(jpeg, validate=True)
 
     def close(self):
