@@ -20,7 +20,7 @@ import { ModelsSection } from "./Reliability";
 import { ProfileSection } from "./ProfileSection";
 import { MemorySettingsSection, RulesSection } from "./RulesAndNudges";
 import { JournalView, PageVisibility, SpendSettingsBlock } from "./SpendSkillsFiles";
-import { MailSection, VoiceSection, WorkspacesSection } from "./WorkspacesMailVoice";
+import { MailSection, VoiceSection, WorkspacesSection } from "./WorkspacesMailVoice"; import { TelephonySection } from "./TelephonySettings";
 import { KeysSection, PublicLinksBlock } from "./KeysHealthLinks";
 import { TodaySettingsSection } from "./TodayView";
 import { GrokImportButton } from "./GrokImport";
@@ -1250,7 +1250,7 @@ export function AppSettings({ section }: { section: AppSection }) {
           {section === "activity" && <ActivitySection />}
           {section === "team" && <><TeamSection /><BotTrash /><TeamCare /></>}
           {section === "workspaces" && <WorkspacesSection />}
-          {section === "voice" && <VoiceSection />}
+          {section === "voice" && <VoiceSection />}{section === "telephony" && <TelephonySection />}{/* calls, SMS, WhatsApp (TelephonySettings.tsx) */}
           {section === "email" && <MailSection />}
           {section === "usage" && <UsageSection />}
           {section === "checkins" && <CheckinsSection />}
