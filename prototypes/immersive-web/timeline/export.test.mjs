@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {prepareExport,exportSite} from './export.mjs';
+const fixture=()=>({version:1,clips:[{scene:{version:1,id:'horizon',canvas:{width:1440,height:900},layers:[{id:'far',asset:'assets/far.svg',z:0,opacity:1,anchor:{x:.5,y:.5},travel:{x:0,y:0}}]},timeline:{version:1,duration:4,trigger:'scroll',tracks:[]},overlap:0}]});
+test('export denies assets not in bundle',()=>{const p=fixture();p.clips[0].scene.layers[0].asset='assets/other.svg';assert.throws(()=>prepareExport(p),/not bundled/);});
+test('export denies mixed triggers',()=>{const p=fixture();p.clips.push(structuredClone(p.clips[0]));p.clips[1].timeline.trigger='time';assert.throws(()=>prepareExport(p),/Mixed/);});
+test('static export packages local assets and does not overwrite',async()=>{const temp=await mkdtemp(join(tmpdir(),'wd02-'));try{const out=join(temp,'site');await exportSite(fixture(),out);assert.match(await readFile(join(out,'index.html'),'utf8'),/runtime\.mjs/);assert.match(await readFile(join(out,'timeline.mjs'),'utf8'),/from '\.\/scene\.mjs'/);assert.deepEqual(JSON.parse(await readFile(join(out,'project.json'),'utf8')),fixture());assert.match(await readFile(join(out,'assets/far.svg'),'utf8'),/<svg/);await assert.rejects(exportSite(fixture(),out),{code:'EEXIST'});}finally{await rm(temp,{recursive:true,force:true});}});
