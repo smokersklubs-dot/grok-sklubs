@@ -10,6 +10,7 @@ import signal
 import stat
 import subprocess
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parent
 MAX_INPUT = 8192
@@ -54,11 +55,17 @@ def run_command(argv, timeout, cwd):
     env = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": "/tmp", "TMPDIR": "/tmp",
            "XDG_DATA_HOME": "/tmp", "XDG_CONFIG_HOME": "/tmp", "XDG_CACHE_HOME": "/tmp",
            "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "LANG": "C.UTF-8"}
-    with subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
-                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    # Synthetic qualification only: bounded tail of engine output helps diagnose failures.
+    # No user files are accepted by this worker. Never enable on an arbitrary asset worker.
+    diagnostic = os.environ.get("CM07_SYNTHETIC_DIAGNOSTICS") == "1"
+    with tempfile.TemporaryFile() as log, subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                          stdout=log if diagnostic else subprocess.DEVNULL, stderr=subprocess.STDOUT if diagnostic else subprocess.DEVNULL,
                           start_new_session=True) as child:
         try:
             if child.wait(timeout=timeout) != 0:
+                if diagnostic:
+                    log.seek(max(0, log.seek(0, os.SEEK_END)-8192))
+                    print(log.read(8192).decode("utf-8", "replace"), file=sys.stderr)
                 raise RuntimeError("engine failed")
         except BaseException:
             try:
@@ -154,6 +161,8 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except Exception:
+    except Exception as e:
+        if os.environ.get("CM07_SYNTHETIC_DIAGNOSTICS") == "1":
+            print(type(e).__name__ + ": " + str(e)[:400], file=sys.stderr)
         print("creative worker refused or failed", file=sys.stderr)
         sys.exit(1)

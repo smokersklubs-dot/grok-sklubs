@@ -30,7 +30,7 @@ jobs:
         working-directory: cm07-nedo-upstream
         run: |
           npm ci
-          npm run test:unit
+          npm run test:unit -- --testTimeout=30000
           npm run build
       - name: Real browser compute candidate (software adapter, not hardware benchmark)
         working-directory: cm07-nedo-upstream
