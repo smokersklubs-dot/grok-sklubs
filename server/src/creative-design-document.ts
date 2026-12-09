@@ -34,6 +34,6 @@ export function exportDesignDocument(raw:unknown){return JSON.stringify(parseDes
 export function importDesignDocument(json:unknown){if(typeof json!=="string"||json.length>100000)return fail();return parseDesignDocument(JSON.parse(json));}
 export function reachableScreens(raw:unknown){
  const d=parseDesignDocument(raw),found=new Set([d.start]),queue=[d.start];
- while(queue.length){const s=d.screens.find(s=>s.id===queue.shift())!;for(const l of s.layers)if(l.visible&&l.target&&!found.has(l.target)){found.add(l.target);queue.push(l.target);}}
+ while(queue.length){const next=queue.shift()!;const s=d.screens.find(s=>s.id===next)!;for(const l of s.layers)if(l.visible&&l.target&&!found.has(l.target)){found.add(l.target);queue.push(l.target);}}
  return d.screens.map(s=>({id:s.id,reachable:found.has(s.id)}));
 }
