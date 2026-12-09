@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
-    "test": "node --test rules.test.mjs"
+    "test": "node --test rules.test.mjs world.test.mjs"
   },
   "dependencies": {
     "three": "0.180.0",
