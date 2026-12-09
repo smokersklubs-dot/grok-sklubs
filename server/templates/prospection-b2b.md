@@ -8,6 +8,9 @@ category: sales
 tags: ["prospection", "B2B", "relances", "CRM"]
 language: fr
 author: Sklubot
+featured: oui
+categories: [marketing]
+limits: "Demande avant chaque premier message à un prospect."
 ---
 
 # Prospection B2B

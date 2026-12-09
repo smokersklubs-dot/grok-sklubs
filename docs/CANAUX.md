@@ -1,10 +1,10 @@
-# Canaux : parler à tes bots depuis Slack, Discord, Matrix, Telegram ou une boîte mail
+# Canaux : parler à tes bots depuis Slack, Discord, Matrix, Signal, Telegram ou une boîte mail
 
 Réglages du bot → **Canaux** (seul le propriétaire du bot voit cet onglet). Telegram garde son propre onglet.
 
 ## Qui peut parler à ton bot
 
-Toi d'abord : tu relies **ton** compte Slack, Discord, Matrix ou Telegram avec un code affiché dans Sklubot. Tes messages sont les tiens, comme dans l'appli, et tu peux répondre aux demandes d'accord avec les boutons ✅ / ❌ (sur Matrix, qui n'a pas de boutons : en répondant « oui » ou « non ») (jamais pour un paiement, le coffre ou ton ordinateur : ceux-là se valident dans l'appli).
+Toi d'abord : tu relies **ton** compte Slack, Discord, Matrix, Signal ou Telegram avec un code affiché dans Sklubot. Tes messages sont les tiens, comme dans l'appli, et tu peux répondre aux demandes d'accord avec les boutons ✅ / ❌ (sur Matrix et Signal, qui n'ont pas de boutons : en répondant « oui » ou « non ») (jamais pour un paiement, le coffre ou ton ordinateur : ceux-là se valident dans l'appli).
 
 Quelqu'un d'autre écrit au bot ?
 
@@ -46,7 +46,31 @@ Ensuite, tout marche comme sur Discord :
 
 Seule l'API officielle Matrix Client-Server est utilisée (https://spec.matrix.org/latest/client-server-api/), sans clé ni service tiers.
 
-## Groupes (salons Slack, salons de serveur Discord, groupes Telegram, salons Matrix)
+## Signal
+
+Signal n'a pas d'API pour les bots. Sklubot passe donc par un petit service à part, **signal-cli REST API** (https://github.com/bbernhard/signal-cli-rest-api), que tu fais tourner toi-même à côté de Sklubot. C'est lui qui parle au réseau Signal et qui s'occupe du chiffrement ; Sklubot lui parle seulement par son adresse web.
+
+**Ce qu'il te faut :**
+- un **numéro de téléphone réservé au bot** (une carte SIM ou un numéro virtuel qui reçoit les SMS). **Attention :** une fois enregistré dans le service, ce numéro devient celui du bot. Il ne sert plus pour ton propre Signal : n'utilise jamais ton numéro personnel ;
+- le service **signal-cli REST API** qui tourne sur le même serveur que Sklubot.
+
+**Étapes :**
+1. **Lance le service.** Avec Coolify : **+ Nouveau** → **Docker Image**, image `bbernhard/signal-cli-rest-api`, variable d'environnement `MODE=json-rpc` (le plus rapide ; `native` marche aussi), un **volume persistant** sur `/home/.local/share/signal-cli` (sinon le numéro est perdu à chaque mise à jour), et place-le dans **le même réseau** que Sklubot. **Ne lui donne pas de domaine public** : ce service n'a pas de mot de passe, et quiconque le joint peut écrire au nom du bot. Avec Docker Compose, c'est la même chose : un service `signal-api` sans `ports:` publics, sur le réseau de Sklubot.
+2. **Enregistre le numéro du bot dans le service** (une seule fois), en suivant le guide du service (https://github.com/bbernhard/signal-cli-rest-api/blob/master/doc/EXAMPLES.md) : enregistrement avec le code reçu par SMS (Signal demande parfois un captcha, expliqué dans ce guide), ou liaison comme appareil.
+3. **Colle-le dans Sklubot.** Réglages du bot → **Canaux** → **Signal** : l'adresse du service (par exemple `http://signal-api:8080`, le nom du service dans le réseau Docker) et le numéro du bot au format international (`+33…`), puis **Connecter**. Sklubot vérifie que le service répond et que le numéro y est bien enregistré.
+4. **Relie ton propre compte.** Depuis **ton** Signal, envoie au numéro du bot le code de liaison affiché dans Sklubot.
+
+**Adresse privée :** l'adresse `http://signal-api:8080` est sur le réseau privé du serveur, que Sklubot refuse d'habitude. Elle n'est acceptée que si le bot appartient au **propriétaire du serveur** (ou à un opérateur), et seulement pour cette adresse-là. Les autres comptes doivent donner une adresse publique en `https://` (protégée par leurs soins).
+
+Ensuite, tout marche comme sur Matrix :
+- les **demandes d'accord** arrivent dans ta conversation avec le bot : réponds **« oui »** ou **« non »** (en citant le message s'il y en a plusieurs). Jamais pour un paiement, le coffre ou ton ordinateur : ceux-là se valident dans l'appli. Seul ton compte relié peut répondre ;
+- tes fichiers vont dans la bibliothèque du bot (20 Mo au plus) et ses fichiers te reviennent ; une longue réponse arrive en plusieurs messages (2 000 caractères au plus chacun) ; « … est en train d'écrire » pendant qu'il travaille ; commandes `!etat`, `!taches`, `!stop`, `!usage`, `!memoire`, `!aide` ;
+- quelqu'un d'autre qui écrit au numéro du bot reçoit un **code d'accès** (voir plus haut). Pour l'ajouter à la main : son numéro au format international. Si la personne cache son numéro sur Signal, attends plutôt sa demande ;
+- un **groupe Signal** où quelqu'un ajoute le bot attend dans « Groupes » (voir plus bas) : le bot ne le rejoint qu'une fois le groupe activé (si c'est toi qui l'ajoutes, il le rejoint dès qu'il voit l'invitation ; sinon, active-le dans « Groupes »). Il répond quand on le mentionne (@) ou qu'on cite un de ses messages ; « à chaque message » ne demande aucun réglage de plus.
+
+Sklubot n'utilise que les adresses documentées du service (https://bbernhard.github.io/signal-cli-rest-api/). signal-cli reste un programme séparé : aucun de son code n'est dans Sklubot.
+
+## Groupes (salons Slack, salons de serveur Discord, groupes Telegram, salons Matrix, groupes Signal)
 
 Ajoute le bot dans un groupe, puis appelle-le avec @. Rien ne lui parvient tant que tu n'as pas décidé :
 - le groupe apparaît dans **Réglages du bot → Canaux → Groupes** (« appelé il y a … ») et le groupe lit une seule fois « le propriétaire doit activer le groupe » ;
@@ -77,7 +101,7 @@ Choisis ton **fournisseur** (Gmail, Outlook.com, iCloud, Yahoo, Free, GMX, Fastm
 
 ## Sécurité
 
-Les jetons et le mot de passe sont gardés chiffrés (clé de données du serveur), jamais réaffichés, jamais écrits dans un journal. Seules les API officielles sont utilisées (docs.slack.dev, discord.com/developers, spec.matrix.org, RFC 3501). Le jeton d'accès Matrix est gardé comme celui de Discord.
+Les jetons et le mot de passe sont gardés chiffrés (clé de données du serveur), jamais réaffichés, jamais écrits dans un journal. Seules les API officielles sont utilisées (docs.slack.dev, discord.com/developers, spec.matrix.org, RFC 3501, et l'API documentée du service signal-cli REST API). Le jeton d'accès Matrix est gardé comme celui de Discord. Le service Signal n'a pas de secret : il doit rester sur le réseau privé du serveur.
 
 ## Telegram : envoi vérifié et lien vers la carte (23/11/2026)
 

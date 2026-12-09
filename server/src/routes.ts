@@ -1,5 +1,5 @@
 import { body, fail, HttpError } from "./routeinput.js"; import { knownErrorResponse, refusalText, serverErrorText } from "./apierrors.js"; import { GEM_HUNT, gemHuntCreatedText, gemHuntPrompt } from "./gemhunt.js"; import { isGemHuntPrompt } from "./clientshared/gemhunt.js"; import { effectiveDefaultLabel, labelModels, noAnsweringModel } from "./modellabels.js"; import { ComputerDiskFullError } from "./computerguard.js"; import { isLocale } from "./clientshared/locales.js"; import type { Locale } from "./shared.js";
-import { QWEN_PRIVATE_ID, qwenModelChoice } from "./qwen-private.js"; import { registerContaboPilotRoutes } from "./contabo-pilot-routes.js"; import { registerContaboChatRoutes } from "./contabo-chat-routes.js"; import { registerIntelligenceRoutes } from "./intelcenter.js"; import { registerServerTemplateRoutes } from "./servertemplateroutes.js"; import { registerReviewListRoutes } from "./reviewlists.js";
+import { QWEN_PRIVATE_ID, qwenModelChoice } from "./qwen-private.js"; import { registerContaboPilotRoutes } from "./contabo-pilot-routes.js"; import { registerContaboChatRoutes } from "./contabo-chat-routes.js"; import { registerIntelligenceRoutes } from "./intelcenter.js"; import { registerServerTemplateRoutes } from "./servertemplateroutes.js"; import { registerReviewListRoutes } from "./reviewlists.js"; import { registerTemplatePublishRoutes, teamTemplatesFor } from "./templatepublish.js";
 import { registerSectionRoutes } from "./sectionroutes.js"; import { reopenThread } from "./threadmeta.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { registerBrandKitRoutes } from "./brandkitroutes.js"; import { registerFactsRoutes } from "./factsroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js";
 import { createHash } from "node:crypto";
 import { freeLlmProviderFor, freeLlmRef, registerFreeLlmRoutes } from "./freellmapi.js";
@@ -512,7 +512,7 @@ api.use("*", async (c, next) => {
   await next();
 });
 registerContaboPilotRoutes(api, () => process.env, ownerId); registerContaboChatRoutes(api, () => process.env, ownerId);
-registerHostedPrivate(api); registerIntelligenceRoutes(api); registerServerTemplateRoutes(api); registerReviewListRoutes(api);
+registerHostedPrivate(api); registerIntelligenceRoutes(api); registerServerTemplateRoutes(api); registerReviewListRoutes(api); registerTemplatePublishRoutes(api);
 registerConnectorCatalog(api);
 registerGithubActivity(api,throttle);
 registerGithubIssueRoutes(api,throttle);
@@ -1451,7 +1451,7 @@ api.post("/import/grok/commit", async (c) => {
  * a file's text or an https address (nothing is created); the commit (a safe package, one transaction); and the export
  * of the caller's own bots as a team file (no memory, model, autonomy, connector or key; secrets masked).
  */
-api.get("/templates", (c) => c.json({ templates: templateList() }));
+api.get("/templates", (c) => c.json({ templates: [...teamTemplatesFor(c.get("user").id), ...templateList()] })); // V1-073: + the team's publications (templatepublish.ts)
 api.post("/templates/preview", async (c) => {
   if (Number(c.req.header("content-length") ?? 0) > 1_000_000) fail(413, "This file is too large (200 KB at most).");
   const user = c.get("user");
@@ -1467,7 +1467,7 @@ api.post("/templates/commit", async (c) => {
 });
 api.post("/templates/export", async (c) => {
   const b = await body(c);
-  return c.json(exportTeam(c.get("user"), { botIds: b.botIds, sectionId: b.sectionId, title: b.title, description: b.description, icon: b.icon, category: b.category }));
+  return c.json(exportTeam(c.get("user"), { botIds: b.botIds, sectionId: b.sectionId, title: b.title, description: b.description, icon: b.icon, category: b.category, categories: b.categories, author: b.author, limits: b.limits, setup: b.setup }));
 });
 
 api.get("/usage.csv", (c) => download(c, "sklubot-usage.csv", "text/csv; charset=utf-8", usageCsv(c.get("user").id)));

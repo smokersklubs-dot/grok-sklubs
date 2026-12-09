@@ -8,6 +8,7 @@ import { Avatar } from "./Avatar";
 import { Icon, type IconName } from "./Icon";
 import { ScanFindings } from "./SkillScan";
 import { CopyButton, ErrorNote, Modal } from "./ui";
+import { FeaturedBand, iconOf, MyPublished, PublishPanel, SetupSteps, SetupStepsEditor } from "./TemplatePublish";
 import "./GrokImport.css";
 import "./TeamTemplates.css";
 
@@ -41,7 +42,7 @@ function warningText(t: ReturnType<typeof useT>, w: GrokImportWarning): string {
 /** Lower-case, without accents: for the gallery search. */
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function TemplatesModal({ onClose, tab: initialTab = "gallery" }: { onClose: () => void; tab?: Tab }) {
+export function TemplatesModal({ onClose, tab: initialTab = "gallery", open }: { onClose: () => void; tab?: Tab; open?: string }) {
   const t = useT();
   const loadBots = useStore((s) => s.loadBots);
   const uid = useId();
@@ -84,15 +85,20 @@ export function TemplatesModal({ onClose, tab: initialTab = "gallery" }: { onClo
     return () => { alive = false; };
   }, []);
 
+  // V1-076: a template may sit in several categories; « En avant » shows above the grid while nothing is filtered.
+  const inCat = (tp: TemplateSummary, c: TemplateCategory) => tp.category === c || (tp.categories ?? []).includes(c);
+  const browsing = cat === "all" && !query.trim();
+  const featured = useMemo(() => (templates ?? []).filter((tp) => tp.featured && !tp.published), [templates]);
   const shown = useMemo(() => {
     const words = fold(query).split(/\s+/).filter(Boolean);
     return (templates ?? []).filter((tp) => {
-      if (cat !== "all" && tp.category !== cat) return false;
-      const hay = fold([tp.title, tp.description, tp.tags.join(" "), ...tp.bots.map((b) => `${b.name} ${b.role}`)].join(" "));
+      if (cat !== "all" && !inCat(tp, cat)) return false;
+      if (browsing && tp.featured && !tp.published) return false;
+      const hay = fold([tp.title, tp.description, tp.author, tp.limits ?? "", tp.tags.join(" "), ...tp.bots.map((b) => `${b.name} ${b.role}`)].join(" "));
       return words.every((w) => hay.includes(w));
     });
-  }, [templates, query, cat]);
-  const cats = useMemo(() => TEMPLATE_CATEGORIES.filter((c) => (templates ?? []).some((tp) => tp.category === c)), [templates]);
+  }, [templates, query, cat, browsing]);
+  const cats = useMemo(() => TEMPLATE_CATEGORIES.filter((c) => (templates ?? []).some((tp) => inCat(tp, c))), [templates]);
 
   const read = async (input: { template?: string; text?: string; url?: string; filename?: string }) => {
     setBusy(true);
@@ -110,6 +116,15 @@ export function TemplatesModal({ onClose, tab: initialTab = "gallery" }: { onClo
       setBusy(false);
     }
   };
+
+  // A link (`?template=…`) opens straight on that template's preview.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!open || opened.current) return;
+    opened.current = true;
+    void read({ template: open });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const commit = async () => {
     if (!preview) return;
@@ -158,6 +173,8 @@ export function TemplatesModal({ onClose, tab: initialTab = "gallery" }: { onClo
       <div className="modal-body grok-body">
         {step === "choose" && (
           <>
+            {/* On the gallery, a refusal (a template link that cannot be opened…) shows on top, where it is seen. */}
+            <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
             <div className="seg-tabs tpl-tabs" role="tablist" aria-label={t("tpl.tabsLabel")}>
               {(["gallery", "file", "url"] as Tab[]).map((k) => (
                 <button key={k} type="button" role="tab" aria-selected={tab === k} className={`seg-tab ${tab === k ? "is-active" : ""}`} onClick={() => { setTab(k); setError(null); }}>
@@ -183,28 +200,33 @@ export function TemplatesModal({ onClose, tab: initialTab = "gallery" }: { onClo
                   </div>
                 )}
                 {templates === null && <p className="muted small">{t("tpl.loading")}</p>}
-                {templates !== null && shown.length === 0 && <p className="muted small">{t("tpl.none")}</p>}
+                {browsing && <FeaturedBand items={featured} busy={busy} onOpen={(tp) => void read({ template: tp.id })} />}
+                {templates !== null && shown.length === 0 && !(browsing && featured.length) && <p className="muted small">{t("tpl.none")}</p>}
                 <ul className="tpl-grid">
                   {shown.map((tp) => (
-                    <li key={tp.id} className={tp.fromServer ? "tpl-item is-server" : "tpl-item"}>
+                    <li key={tp.id} className={tp.fromServer ? "tpl-item is-server" : tp.published ? "tpl-item is-team" : "tpl-item"}>
                       <button type="button" className="tpl-card" disabled={busy} onClick={() => void read({ template: tp.id })} aria-label={`${t("tpl.use")} : ${tp.title}`}>
                         <span className="tpl-card-head">
                           <span className="tpl-icon"><Icon name={(TEMPLATE_ICONS as readonly string[]).includes(tp.icon) ? (tp.icon as IconName) : "users"} size={18} /></span>
                           <span className="tpl-card-title">{tp.title}</span>
-                          {tp.fromServer ? <span className="chip tpl-server-chip"><Icon name="users" size={11} /> {t("tpl.fromServer")}</span> : tp.category && <span className="chip">{t(`tpl.cat.${tp.category}` as Key)}</span>}
+                          {tp.fromServer ? <span className="chip tpl-server-chip"><Icon name="users" size={11} /> {t("tpl.fromServer")}</span> : !tp.published && tp.category && <span className="chip">{t(`tpl.cat.${tp.category}` as Key)}</span>}
                         </span>
+                        {tp.published && <span className="tpl-card-team"><Icon name="users" size={11} /> <span>{t("tpl.fromTeam", { name: tp.published.workspace ?? t("tpl.pubTeam") })}</span></span>}
                         <span className="tpl-card-desc">{tp.description}</span>
+                        {tp.limits && <span className="tpl-card-limits"><Icon name="shield" size={12} /> <span>{tp.limits}</span></span>}
                         <span className="tpl-card-foot">
                           <span className="tpl-faces" aria-hidden="true">
                             {tp.bots.slice(0, 4).map((b, i) => <Avatar key={i} shape={b.look.shape ?? "pebble"} color={b.look.color ?? "slate"} name={b.name} character={b.look.character} size={30} />)}
                           </span>
                           <span className="muted small">{t("tpl.counts", { bots: tp.bots.length, skills: tp.skills, routines: tp.routines })}</span>
                         </span>
+                        {tp.author && <span className="tpl-card-by">{t("tpl.by", { name: tp.author })}</span>}
                       </button>
                       {tp.fromServer && owner && <button type="button" className="btn btn-ghost btn-small tpl-unshare" disabled={busy} onClick={() => void unshare(tp)} aria-label={`${t("tpl.serverRemove")} : ${tp.title}`}><Icon name="close" size={12} /> {t("tpl.serverRemove")}</button>}
                     </li>
                   ))}
                 </ul>
+                <MyPublished busy={busy} onOpen={(id) => void read({ template: id })} />
               </section>
             )}
 
@@ -235,10 +257,12 @@ export function TemplatesModal({ onClose, tab: initialTab = "gallery" }: { onClo
         {step === "review" && preview && (
           <section className="grok-section">
             <div className="tpl-source">
-              <span className="tpl-icon"><Icon name={(TEMPLATE_ICONS as readonly string[]).includes(preview.meta.icon) ? (preview.meta.icon as IconName) : "users"} size={18} /></span>
+              <span className="tpl-icon"><Icon name={iconOf(preview.meta.icon)} size={18} /></span>
               <div className="tpl-source-text">
                 <strong>{preview.meta.title || t("tpl.title")}</strong>
                 {preview.meta.description && <span className="muted small">{preview.meta.description}</span>}
+                {preview.meta.author && <span className="tpl-card-by">{t("tpl.by", { name: preview.meta.author })}</span>}
+                {preview.meta.limits && <span className="tpl-card-limits"><Icon name="shield" size={12} /> <span><strong>{t("tpl.limitsLabel")}</strong> {preview.meta.limits}</span></span>}
                 <span className="chip tpl-source-chip">
                   <Icon name={preview.source.kind === "template" ? "star" : preview.source.kind === "url" ? "globe" : "file"} size={12} />
                   {t(`tpl.source.${preview.source.kind}` as Key, { label: preview.source.label })}
@@ -246,6 +270,7 @@ export function TemplatesModal({ onClose, tab: initialTab = "gallery" }: { onClo
               </div>
             </div>
             <p className="callout is-info"><Icon name="shield" size={16} /> <span>{t("tpl.safeNote")}</span></p>
+            <SetupSteps steps={preview.meta.setup ?? []} />
             {preview.removed.length > 0 && (
               <div className="callout is-warn grok-stripped" role="status">
                 <Icon name="alert" size={16} />
@@ -377,11 +402,12 @@ export function TemplatesModal({ onClose, tab: initialTab = "gallery" }: { onClo
               {report.apps.length > 0 && <li>{t("grok.doneApps", { list: report.apps.join(", ") })}</li>}
               {report.unscheduled.length > 0 && <li className="warn-text">{t("grok.doneUnscheduled", { list: report.unscheduled.join(" ; ") })}</li>}
             </ul>
+            <SetupSteps steps={report.setup ?? []} checklist />
             <p className="muted small">{t("tpl.doneHint")}</p>
           </section>
         )}
 
-        <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
+        {step !== "choose" && <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>}
       </div>
       <div className="modal-foot grok-foot">
         {step === "choose" && (
@@ -418,6 +444,10 @@ export function ExportTemplateModal({ onClose, sectionId, botIds }: { onClose: (
   const [description, setDescription] = useState("");
   const [icon, setIcon] = useState<string>("users");
   const [category, setCategory] = useState<string>("");
+  const [moreCats, setMoreCats] = useState<TemplateCategory[]>([]);
+  const [author, setAuthor] = useState(() => useStore.getState().user?.name ?? "");
+  const [limits, setLimits] = useState("");
+  const [setup, setSetup] = useState<string[]>([]);
   const [result, setResult] = useState<TeamFileExport | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -427,7 +457,7 @@ export function ExportTemplateModal({ onClose, sectionId, botIds }: { onClose: (
     setError(null);
     try {
       const ids = agents.filter((b) => picked.has(b.id)).map((b) => b.id);
-      setResult(await api<TeamFileExport>("POST", "/templates/export", { botIds: ids, title, description, icon, category: category || undefined }));
+      setResult(await api<TeamFileExport>("POST", "/templates/export", { botIds: ids, title, description, icon, category: category || undefined, categories: moreCats, author, limits, setup: setup.map((x) => x.trim()).filter(Boolean) }));
     } catch (e) {
       setError(errText(e));
     } finally {
@@ -436,12 +466,13 @@ export function ExportTemplateModal({ onClose, sectionId, botIds }: { onClose: (
   };
   const owner = useStore((s) => s.serverOwner === true || s.hosted?.operator === true);
   const [shared, setShared] = useState(false);
+  const [feature, setFeature] = useState(false);
   const share = async () => {
     if (!result) return;
     setBusy(true);
     setError(null);
     try {
-      await api("POST", "/templates/server", { text: result.text });
+      await api("POST", "/templates/server", { text: result.text, featured: feature });
       setShared(true);
       useStore.getState().showToast(t("tpl.serverShared"));
     } catch (e) {
@@ -509,6 +540,28 @@ export function ExportTemplateModal({ onClose, sectionId, botIds }: { onClose: (
                   </div>
                 </div>
               </div>
+              <div className="field">
+                <span className="field-label">{t("tpl.exportMoreCats")}</span>
+                <div className="tpl-cats" role="group" aria-label={t("tpl.exportMoreCats")}>
+                  {TEMPLATE_CATEGORIES.filter((c) => c !== category).map((c) => (
+                    <button key={c} type="button" className={`tpl-cat ${moreCats.includes(c) ? "is-active" : ""}`} aria-pressed={moreCats.includes(c)}
+                      onClick={() => setMoreCats((cur) => (cur.includes(c) ? cur.filter((x) => x !== c) : cur.length < 4 ? [...cur, c] : cur))}>
+                      {t(`tpl.cat.${c}` as Key)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="tpl-export-pair is-even">
+                <label className="field">
+                  <span className="field-label">{t("tpl.exportAuthor")}</span>
+                  <input className="input" value={author} maxLength={80} onChange={(e) => setAuthor(e.target.value)} />
+                </label>
+                <label className="field">
+                  <span className="field-label">{t("tpl.exportLimits")}</span>
+                  <input className="input" value={limits} maxLength={200} placeholder={t("tpl.exportLimitsPlaceholder")} onChange={(e) => setLimits(e.target.value)} />
+                </label>
+              </div>
+              <SetupStepsEditor steps={setup} onChange={setSetup} />
             </div>
             <p className="note-line small"><Icon name="lock" size={13} /> <span>{t("tpl.exportNever")}</span></p>
           </section>
@@ -517,7 +570,9 @@ export function ExportTemplateModal({ onClose, sectionId, botIds }: { onClose: (
             <p className="callout is-ok"><Icon name="check" size={16} /> <span>{t("tpl.exportReady", { name: result.filename, n: result.bots })}</span></p>
             {result.masked > 0 && <p className="callout is-warn"><Icon name="lock" size={16} /> <span>{t("tpl.exportMasked", { n: result.masked })}</span></p>}
             <pre className="grok-prompt tpl-export-text" tabIndex={0} aria-label={result.filename}>{result.text}</pre>
+            <PublishPanel text={result.text} />
             {owner && <p className="note-line small"><Icon name="users" size={13} /> <span>{t(shared ? "tpl.serverShared" : "tpl.serverShareHint")}</span></p>}
+            {owner && !shared && <label className="check-row tpl-feature-check"><input type="checkbox" checked={feature} onChange={(e) => setFeature(e.target.checked)} /> {t("tpl.serverFeature")}</label>}
             <p className="note-line small"><Icon name="lock" size={13} /> <span>{t("tpl.exportNever")}</span></p>
           </section>
         )}

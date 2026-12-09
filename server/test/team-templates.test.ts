@@ -538,3 +538,170 @@ test("server templates: the owner shares a team with every account, secrets mask
   assert.ok(!(await B("GET", "/templates")).json.templates.some((t: any) => t.id === shared.json.id));
   await A("DELETE", `/templates/server/${shared.json.id}-2`);
 });
+
+// ── Spec 09, V1-075: the author's setup steps ────────────────────────────────────────────────────────────────────
+test("setup steps (V1-075): a section of the whole team, numbered, masked, at most 10, written back, old files still valid", () => {
+  const many = Array.from({ length: 12 }, (_, i) => `${i + 1}. Étape ${i + 1}`).join("\n");
+  const file = `---\nformat: sklubot-equipe\nversion: 1\ntitle: Équipe\n---\n\n## Étapes d'installation\n\n1. Crée un compte chez le transporteur,\n   puis garde son numéro client.\n2) Colle la clé ${SECRET_KEY} dans le coffre\n- [ ] Active les routines\n\nUn paragraphe seul.\n\n## Bot: Léon\n\n- role: Aide\n`;
+  const p = tf.parseTeamFile(file, { locale: "fr" });
+  assert.deepEqual(p.removed, [], "the section is known, not dropped");
+  assert.equal(p.meta.setup.length, 4);
+  assert.equal(p.meta.setup[0], "Crée un compte chez le transporteur, puis garde son numéro client.");
+  assert.ok(!p.meta.setup[1].includes(SECRET_KEY) && p.meta.setup[1].includes("[secret retiré]"), p.meta.setup[1]);
+  assert.equal(p.meta.setup[2], "Active les routines");
+  assert.equal(p.meta.setup[3], "Un paragraphe seul.");
+  assert.equal(p.bots.length, 1, "the bot after the section is still read");
+  // At most 10 steps of 300 characters; more says so.
+  const big = tf.parseTeamFile(`## Setup\n\n${many}\n- ${"x".repeat(400)}\n\n## Bot: Léon\n`, { locale: "en" });
+  assert.equal(big.meta.setup.length, 10);
+  assert.ok(big.warnings.some((w) => w.code === "too_many_items"));
+  assert.ok(tf.parseTeamFile(`## Setup\n\n- ${"y".repeat(400)}\n\n## Bot: L\n`).meta.setup[0].length <= 300);
+  // Written as a numbered section, read back the same; a file without it still reads (no steps).
+  const text = tf.writeTeamFile({ ...SAMPLE, meta: { ...SAMPLE.meta, setup: ["Connecte Gmail.", "Relis les compétences."] } }, "fr");
+  assert.match(text, /\n## Étapes d'installation\n\n1\. Connecte Gmail\.\n2\. Relis les compétences\.\n/);
+  assert.deepEqual(tf.parseTeamFile(text).meta.setup, ["Connecte Gmail.", "Relis les compétences."]);
+  assert.match(tf.writeTeamFile({ ...SAMPLE, meta: { ...SAMPLE.meta, setup: ["Connect Gmail."] } }, "en"), /\n## Setup steps\n\n1\. Connect Gmail\.\n/);
+  assert.deepEqual(tf.parseTeamFile(tf.writeTeamFile(SAMPLE, "fr")).meta.setup, []);
+});
+
+test("setup steps (V1-075): shown in the preview, returned by the commit, and in the first bot's to-do; the export writes them", async () => {
+  const pv = await B("POST", "/templates/preview", { template: "boutique-en-ligne" });
+  assert.equal(pv.status, 200, pv.text);
+  assert.equal(pv.json.meta.setup.length, 3);
+  const r = await B("POST", "/templates/commit", { previewId: pv.json.previewId, bots: [{ index: 0, include: true, name: "Capu B" }] });
+  assert.equal(r.status, 200, r.text);
+  assert.deepEqual(r.json.report.setup, pv.json.meta.setup);
+  const note = rows.all(r.json.report.bots[0].id, 1).filter((row) => row.body.kind === "notice").map((row) => (row.body as any).text).join("\n");
+  assert.ok(note.includes("1. Connecte ta boutique"), note);
+  // The export modal's steps, limits, author and extra categories go into the file (masked).
+  const ex = await B("POST", "/templates/export", { botIds: [r.json.report.bots[0].id], title: "Ma boutique", category: "commerce", categories: ["sales", "commerce", "nope", "sales"], author: "Bob", limits: "Ne paie rien.", setup: ["Connecte Shopify.", `Clé ${SECRET_KEY}`, ""] });
+  assert.equal(ex.status, 200, ex.text);
+  const back = tf.parseTeamFile(ex.json.text);
+  assert.deepEqual(back.meta.categories, ["sales"]);
+  assert.equal(back.meta.author, "Bob");
+  assert.equal(back.meta.limits, "Ne paie rien.");
+  assert.equal(back.meta.setup.length, 2);
+  assert.ok(!ex.json.text.includes(SECRET_KEY));
+  assert.equal(back.meta.featured, false, "an export is never « En avant »");
+});
+
+// ── Spec 09, V1-076: a richer gallery ────────────────────────────────────────────────────────────────────────────
+test("gallery (V1-076): several categories, a limits line, the creator, and « En avant » for built-in and server templates only", async () => {
+  const p = tf.parseTeamFile("---\ntitle: T\ncategories: [Sales, nope, marketing, sales]\nlimites: Ne paie jamais rien.\nfeatured: oui\n---\n## Bot: X\n");
+  assert.equal(p.meta.category, "sales", "without a main category, the first of the others");
+  assert.deepEqual(p.meta.categories, ["marketing"]);
+  assert.equal(p.meta.limits, "Ne paie jamais rien.");
+  assert.equal(p.meta.featured, true);
+  assert.deepEqual(p.removed, []);
+  const g = (await B("GET", "/templates")).json.templates;
+  const shop = g.find((t: any) => t.id === "boutique-en-ligne");
+  assert.equal(shop.featured, true);
+  assert.deepEqual(shop.categories, ["sales"]);
+  assert.ok(shop.limits && shop.author === "Sklubot");
+  assert.ok(g.filter((t: any) => t.featured).length >= 2, "a band to show");
+  // The owner may feature a server template.
+  const file = tf.writeTeamFile({ ...SAMPLE, meta: { ...SAMPLE.meta, title: "Équipe vedette" } });
+  const s = await A("POST", "/templates/server", { text: file, featured: true });
+  assert.equal(s.status, 200, s.text);
+  assert.equal((await B("GET", "/templates")).json.templates.find((t: any) => t.id === s.json.id).featured, true);
+  assert.equal((await A("DELETE", `/templates/server/${s.json.id}`)).status, 200);
+});
+
+// ── Spec 09, V1-073: publish with a link ─────────────────────────────────────────────────────────────────────────
+const C = client();
+test("publish (V1-073): team scope — only the workspace's members list and open it; others get the same 404 as for nothing", async () => {
+  ids.c = (await C("POST", "/auth/signup", { email: "c@example.com", name: "Carole", password: "password123", acceptTerms: true })).json.user.id;
+  const ws = await A("POST", "/workspaces", { name: "Atelier" });
+  assert.equal(ws.status, 200, ws.text);
+  ids.ws = ws.json.workspace.id;
+  q.run("INSERT INTO workspace_members (workspace_id, user_id, role, created_at) VALUES (?, ?, 'member', ?)", ids.ws, ids.b, Date.now());
+  const file = tf.writeTeamFile({ ...SAMPLE, meta: { ...SAMPLE.meta, title: "Équipe partagée", featured: true, setup: ["Connecte Gmail."] } }).replace("## Bot:", `Clé : ${SECRET_KEY}\n\n## Bot:`);
+  const pub = await A("POST", "/templates/published", { text: file, scope: "team", workspaceId: ids.ws });
+  assert.equal(pub.status, 200, pub.text);
+  const id = pub.json.item.id;
+  ids.pubTeam = id;
+  assert.match(id, /^pub-[A-Za-z0-9_-]{24}$/);
+  assert.equal(pub.json.item.path, `/?template=${id}`);
+  assert.equal(pub.json.item.url, `https://bots.example.test/?template=${id}`);
+  assert.equal(pub.json.item.workspace, "Atelier");
+  assert.ok(pub.json.masked >= 1);
+  const stored = q.get<{ text: string }>("SELECT text FROM published_templates WHERE id = ?", id)!.text;
+  assert.ok(!stored.includes(SECRET_KEY), "masked again on the server");
+  assert.ok(!/^featured:/m.test(stored), "never « En avant »");
+  // B (member) lists and opens it; C (stranger) neither, with a plain 404.
+  const gb = (await B("GET", "/templates")).json.templates.find((t: any) => t.id === id);
+  assert.ok(gb, "listed for a member");
+  assert.deepEqual(gb.published, { scope: "team", workspace: "Atelier" });
+  assert.equal(gb.featured, false);
+  assert.equal(gb.author, "Moi");
+  assert.ok(!(await C("GET", "/templates")).json.templates.some((t: any) => t.id === id));
+  const pb = await B("POST", "/templates/preview", { template: id });
+  assert.equal(pb.status, 200, pb.text);
+  assert.ok(!pb.text.includes(SECRET_KEY));
+  // The key pasted under the setup section became a (masked) step of it.
+  assert.deepEqual(pb.json.meta.setup, ["Connecte Gmail.", "Clé : [secret retiré]"]);
+  const pc = await C("POST", "/templates/preview", { template: id });
+  const none = await C("POST", "/templates/preview", { template: "pub-AAAAAAAAAAAAAAAAAAAAAAAA" });
+  assert.equal(pc.status, 404);
+  assert.deepEqual(pc.json, none.json, "the same answer as for an id that does not exist");
+  assert.equal((await Nobody("POST", "/templates/preview", { template: id })).status, 401);
+  // A member creates bots from it.
+  const made = await B("POST", "/templates/commit", { previewId: pb.json.previewId, bots: [{ index: 1, include: true }] });
+  assert.equal(made.status, 200, made.text);
+  ids.madeFromPub = made.json.report.bots[0].id;
+  // Wrong scope, someone else's workspace, a viewer.
+  assert.equal((await A("POST", "/templates/published", { text: file, scope: "everyone" })).status, 400);
+  assert.equal((await C("POST", "/templates/published", { text: file, scope: "team", workspaceId: ids.ws })).status, 404);
+  assert.equal((await C("POST", "/templates/published", { text: file, scope: "team", workspaceId: "ws_nope" })).status, 404);
+  q.run("UPDATE workspace_members SET role = 'viewer' WHERE workspace_id = ? AND user_id = ?", ids.ws, ids.b);
+  assert.equal((await B("POST", "/templates/published", { text: file, scope: "team", workspaceId: ids.ws })).status, 403);
+  q.run("UPDATE workspace_members SET role = 'member' WHERE workspace_id = ? AND user_id = ?", ids.ws, ids.b);
+  assert.equal((await A("POST", "/templates/published", { text: "", scope: "public" })).status, 400);
+  assert.equal((await A("POST", "/templates/published", { text: "---\ntitle: x\n---\nrien", scope: "public" })).status, 400);
+});
+
+test("publish (V1-073): public link — any signed-in account with the link opens it, nobody lists it, not on the landing", async () => {
+  const file = tf.writeTeamFile({ ...SAMPLE, meta: { ...SAMPLE.meta, title: "Équipe publique" } });
+  const pub = await A("POST", "/templates/published", { text: file, scope: "public" });
+  assert.equal(pub.status, 200, pub.text);
+  const id = pub.json.item.id;
+  ids.pubPublic = id;
+  assert.equal((await C("POST", "/templates/preview", { template: id })).status, 200);
+  for (const who of [B, C]) assert.ok(!(await who("GET", "/templates")).json.templates.some((t: any) => t.id === id), "never listed");
+  const landing = await Nobody("GET", "/public/landing");
+  if (landing.status === 200) assert.ok(!JSON.stringify(landing.json).includes("pub-"), "not on the landing");
+  // The author's own list; nobody else's.
+  const mine = await A("GET", "/templates/published");
+  assert.equal(mine.status, 200);
+  assert.deepEqual(mine.json.items.map((x: any) => x.id).sort(), [ids.pubTeam, id].sort());
+  assert.equal(mine.json.max, 20);
+  assert.equal(mine.json.publicLinks, true);
+  assert.deepEqual((await C("GET", "/templates/published")).json.items, []);
+  // The server's owner can turn public links off.
+  process.env.TEMPLATE_PUBLIC_LINKS = "off";
+  try {
+    const off = await A("POST", "/templates/published", { text: file, scope: "public" });
+    assert.equal(off.status, 403);
+    assert.match(off.json.error, /désactivé/);
+    assert.equal((await A("GET", "/templates/published")).json.publicLinks, false);
+  } finally { delete process.env.TEMPLATE_PUBLIC_LINKS; }
+});
+
+test("publish (V1-073): unpublish is the author's alone; the link stops working, the bots made stay; 20 at most; leaving the team closes it", async () => {
+  assert.equal((await B("DELETE", `/templates/published/${ids.pubTeam}`)).status, 404);
+  assert.equal((await C("DELETE", `/templates/published/${ids.pubPublic}`)).status, 404);
+  assert.equal((await A("DELETE", `/templates/published/${ids.pubPublic}`)).status, 200);
+  assert.equal((await C("POST", "/templates/preview", { template: ids.pubPublic })).status, 404);
+  assert.equal((await A("DELETE", `/templates/published/${ids.pubPublic}`)).status, 404);
+  assert.ok(bots.owned(ids.b, ids.madeFromPub), "bots already made stay");
+  // A member who leaves the workspace can no longer open the team link.
+  q.run("DELETE FROM workspace_members WHERE workspace_id = ? AND user_id = ?", ids.ws, ids.b);
+  assert.equal((await B("POST", "/templates/preview", { template: ids.pubTeam })).status, 404);
+  assert.ok(!(await B("GET", "/templates")).json.templates.some((t: any) => t.id === ids.pubTeam));
+  // 20 publications per account at most.
+  for (let i = 0; i < 19; i++) q.run("INSERT INTO published_templates (id, user_id, scope, workspace_id, title, text, created_at) VALUES (?, ?, 'public', NULL, 'x', 'x', ?)", `pub-filler${String(i).padStart(14, "0")}`, ids.a, Date.now());
+  const full = await A("POST", "/templates/published", { text: tf.writeTeamFile(SAMPLE), scope: "public" });
+  assert.equal(full.status, 409);
+  q.run("DELETE FROM published_templates WHERE id LIKE 'pub-filler%'");
+  assert.equal((await A("DELETE", `/templates/published/${ids.pubTeam}`)).status, 200);
+});
