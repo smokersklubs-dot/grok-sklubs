@@ -5,7 +5,7 @@
 import type { ChannelGroup } from "./channelgrouptypes.js";
 
 /** The chat channels where someone other than the owner can ask for access with a short code. */
-export const CONTACT_CHANNELS = ["telegram", "slack", "discord"] as const;
+export const CONTACT_CHANNELS = ["telegram", "slack", "discord", "sms", "whatsapp"] as const; // SMS and WhatsApp: telephony/sms.ts, telephony/whatsapp.ts
 export type ContactChannel = (typeof CONTACT_CHANNELS)[number];
 
 /** `pending`: asked, waits for the owner (1 h at most); `allowed`: on the allow-list; `blocked`: refused by the owner. */

@@ -287,8 +287,10 @@ test("S4: no signed-in GET route can be reached by a navigation from another sit
   // « Se connecter avec OpenRouter » (/openrouter/oauth/callback) consumes its single-use, 10-minute state bound to the
   // session that started it (openrouteroauth.ts); the calendar feed notes when it was read; "Continuer avec Google" (/auth/google/start) keeps a 10-minute sign-in state
   // in memory and redirects; the rest only read (status flags, the landing page's data, the plans, the API description).
+  // Meta's WhatsApp subscription check (/telephony/whatsapp/:hook) only reads: it echoes hub.challenge when the account's
+  // random verify token matches, and changes nothing (telephony/whatsapp.ts verifyWebhook).
   // A new one must be read and added here.
-  const REVIEWED = new Set(["/health", "/downloads", "/me", "/auth/link", "/auth/google/callback", "/auth/google/start", "/auth/google/status", "/auth/password/status", "/public/landing", "/plans", "/v1/openapi.json", "/connectors/oauth/callback", "/openrouter/oauth/callback", "/native/:vendor/callback", "/calendar/:file", "/research-feed/:token", "/metrics", "/conv-share/:token", "/invites/:token", "/plan-invites/:token", "/phone/where/:token", "/team-guest/:token"]);
+  const REVIEWED = new Set(["/telephony/whatsapp/:hook", "/health", "/downloads", "/me", "/auth/link", "/auth/google/callback", "/auth/google/start", "/auth/google/status", "/auth/password/status", "/public/landing", "/plans", "/v1/openapi.json", "/connectors/oauth/callback", "/openrouter/oauth/callback", "/native/:vendor/callback", "/calendar/:file", "/research-feed/:token", "/metrics", "/conv-share/:token", "/invites/:token", "/plan-invites/:token", "/phone/where/:token", "/team-guest/:token"]);
   const unknown = publicGets.filter((p) => !REVIEWED.has(p));
   assert.deepEqual(unknown, [], `public GET routes not reviewed yet: ${unknown.join(", ")}`);
 });

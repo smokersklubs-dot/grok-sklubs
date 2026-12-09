@@ -25,7 +25,7 @@ import { CLOUDFLARE_FREE_MODEL, CLOUDFLARE_FREE_PRESET, CLOUDFLARE_WORKERS_URL }
 import { isNvidiaFreeConnection, NVIDIA_FREE_PRESET } from "./nvidia-build-config.js";
 import { PUBLIC_MODEL_RATES, PUBLIC_MODEL_RATES_DATE } from "./public-model-rates.js";
 import { ask, compactIfNeeded, consolidate, memoryStatus } from "./agent/memory.js";
-import { telegram } from "./telegram.js";
+import { telegram } from "./telegram.js"; import { registerTelephonyPublic } from "./telephony/routes.js";
 import { EngineRestartRefused, engineLogin, engineLogout, engineModelsFor, engineRuntime, engineStatus, restartEngine } from "./agent/engine.js";
 import { handleMcp } from "./agent/mcp.js";
 import { RESPONSE_ALREADY_SENT } from "@hono/node-server/utils/response";
@@ -406,7 +406,7 @@ api.post("/auth/logout", (c) => {
   return c.json({ ok: true });
 });
 
-registerHookRoutes(api, clientIp); registerRoutineIcalPublic(api); registerConvSharePublic(api); /* L143 routines calendar feed; a shared conversation, read-only (convshareroutes.ts) */ registerTeamGuestPublic(api, clientIp); registerPhonePublic(api); /* L177 « Partager ma position » page (extroutes.ts) */ // L171 team memory guest links (workroutes.ts) ; Webhooks: POST /hooks/:token — signature, repeats, bursts, refusals (hookroutes.ts, L20)
+registerHookRoutes(api, clientIp); registerRoutineIcalPublic(api); registerConvSharePublic(api); /* L143 routines calendar feed; a shared conversation, read-only (convshareroutes.ts) */ registerTeamGuestPublic(api, clientIp); registerPhonePublic(api); registerTelephonyPublic(api); /* Twilio and WhatsApp webhooks, each signed (telephony/routes.ts) */ /* L177 « Partager ma position » page (extroutes.ts) */ // L171 team memory guest links (workroutes.ts) ; Webhooks: POST /hooks/:token — signature, repeats, bursts, refusals (hookroutes.ts, L20)
 
 /**
  * "Accès API" (botapi.ts, docs/API-BOT.md): the Bot API and its MCP control server, under /api/v1, authenticated by a

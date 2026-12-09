@@ -33,16 +33,19 @@ q.run("CREATE INDEX IF NOT EXISTS reminder_calls_user ON reminder_calls (user_id
 export const MIN_GAP_MS = 10 * 60_000;
 export const PER_DAY = 5;
 export const MAX_MESSAGE = 300;
-const PHONE = /^\+[1-9]\d{6,14}$/;
-const ACCOUNT = /^AC[0-9a-fA-F]{32}$/;
-const USERNAME = /^(AC|SK)[0-9a-fA-F]{32}$/;
-const twilioBase = () => (process.env.TWILIO_API_BASE || "https://api.twilio.com").replace(/\/+$/, "");
+/** Shared with the telephony channels (telephony/twilio.ts): the same Twilio account, checks and test seam. */
+export const PHONE = /^\+[1-9]\d{6,14}$/;
+export const ACCOUNT = /^AC[0-9a-fA-F]{32}$/;
+export const USERNAME = /^(AC|SK)[0-9a-fA-F]{32}$/;
+export const twilioBase = () => (process.env.TWILIO_API_BASE || "https://api.twilio.com").replace(/\/+$/, "");
 
 export class ReminderError extends Error { constructor(public status: 400 | 404 | 409 | 429 | 502, message: string) { super(message); } }
 export interface ReminderSettingsView { configured: boolean; enabled: boolean; accountSid: string; username: string; from: string; to: string; hasSecret: boolean; callsToday: number; lastCallAt: number | null }
 
 interface Row { user_id: string; account_sid: string; username: string; secret_enc: string; from_number: string; to_number: string; enabled: number }
 const rowOf = (userId: string) => q.get<Row>("SELECT * FROM reminder_call_settings WHERE user_id = ?", userId);
+/** The reminder settings' Twilio account and numbers (telephony/twilio.ts reuses them when no other account is saved). */
+export const reminderAccount = (userId: string) => { const r = rowOf(userId); return r ? { accountSid: r.account_sid, username: r.username, secretEnc: r.secret_enc, from: r.from_number, to: r.to_number } : null; };
 const DAY = 86_400_000;
 
 export function reminderView(userId: string, t = now()): ReminderSettingsView {
