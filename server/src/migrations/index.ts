@@ -44,6 +44,7 @@ import { agentAskReceipts, addAskHistoryAck } from "./040-agent-ask-receipts.js"
 import { addAskRecovery } from "./041-agent-ask-recovery.js";
 import { bindNativeTerminalSessions } from "./042-native-terminal-binding.js";
 import { assertNativeMigrationLineage } from "./lineage-guard.js";
+import { unifiedCreativeSchema, assertCompleteCreativeSchema, assertCreativeCopyLineage } from "./043-unified-creative-schema.js";
 
 /**
  * Versioned migrations (SK-P0-05). The database's version is SQLite's own `PRAGMA user_version` (0 on a database made
@@ -100,6 +101,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 40, name: "agent-ask-receipts", up(db) { audienceHolds(db); agentAskReceipts(db); addAskHistoryAck(db); } },
   { version: 41, name: "agent-ask-recovery", up: addAskRecovery },
   { version: 42, name: "native-terminal-binding", up: bindNativeTerminalSessions },
+  { version: 43, name: "unified-creative-schema", up: unifiedCreativeSchema },
 ];
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 
@@ -149,7 +151,10 @@ export function migrate(db: DatabaseSync, dbPath: string, steps: Migration[] = M
   const from = version(db);
   if (from > latest) throw new NewerDatabaseError(from, latest);
   // Default production path only; custom migration fixtures keep their own contracts.
-  if (steps === MIGRATIONS) assertNativeMigrationLineage(db, from);
+  if (steps === MIGRATIONS) {
+    assertNativeMigrationLineage(db, from);
+    if (from >= 43) assertCompleteCreativeSchema(db);
+  }
   const pending = steps.filter((s) => s.version > from);
   if (!pending.length) return { from, to: from, applied: [], backup: null };
   const existing = hasTables(db);
@@ -168,4 +173,26 @@ export function migrate(db: DatabaseSync, dbPath: string, steps: Migration[] = M
     if (existing) log(`Database migration ${step.version} (${step.name}) applied.`);
   }
   return { from, to: latest, applied: pending.map((s) => `${s.version}-${s.name}`), backup };
+}
+
+/** Operator-only candidate for an isolated, reviewed offline database COPY.
+ * Never called by normal startup; the original database must remain untouched.
+ * Use the existing backup/transaction migrator, replay the additive native
+ * steps 33–42 (the common history 1–32 is identical), then converge at 43.
+ */
+export function reconcileCreativeCopy(db: DatabaseSync, dbPath: string): MigrateResult {
+  const from = version(db);
+  const opened = db.prepare("PRAGMA database_list").all().find(row => row.name === "main")?.file;
+  if (!dbPath.endsWith(".fin01-copy.sqlite") || !existsSync(dbPath) || typeof opened !== "string" ||
+      path.resolve(opened) !== path.resolve(dbPath)) throw new Error("Explicit offline .fin01-copy.sqlite database required");
+  assertCreativeCopyLineage(db, from);
+  const step: Migration = {version:43,name:"unified-creative-copy",up(d) {
+    // All these native migrations are additive and idempotent, including the draft repair steps.
+    for (const native of MIGRATIONS.filter(m => m.version >= 33 && m.version <= 42)) native.up(d);
+    unifiedCreativeSchema(d);
+    assertNativeMigrationLineage(d,43);
+    if (d.prepare("PRAGMA foreign_key_check").all().length) throw new Error("Convergence foreign key violation");
+    if (d.prepare("PRAGMA integrity_check").get()?.integrity_check !== "ok") throw new Error("Convergence integrity check failed");
+  }};
+  return migrate(db, dbPath, [step]);
 }

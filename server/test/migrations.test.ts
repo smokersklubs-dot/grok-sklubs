@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { gunzipSync } from "node:zlib";
-import { LATEST_VERSION, MIGRATIONS, migrate, NewerDatabaseError, type Migration } from "../src/migrations/index.js";
+import { LATEST_VERSION, MIGRATIONS, migrate, reconcileCreativeCopy, NewerDatabaseError, type Migration } from "../src/migrations/index.js";
 import { nativeTerminalRegistry } from "../src/migrations/039-native-terminal-registry.js";
 import { agentAskReceipts } from "../src/migrations/040-agent-ask-receipts.js";
 
@@ -165,4 +165,29 @@ test("FIN01.4: default migrator refuses a divergent creative lineage before back
     assert.equal(n(db,"SELECT COUNT(*) AS n FROM creative_director_projects"),1);
     assert.deepEqual(backups(file),[]);
   } finally {db.close();}
+});
+
+test("FIN01.5: explicit offline creative v37 copy converges to native v43 with existing records", async () => {
+  const { creativeDirector } = await import("../src/migrations/033-creative-director.js");
+  const { creativeJobs } = await import("../src/migrations/034-creative-jobs.js");
+  const { creativeDeliveries } = await import("../src/migrations/035-creative-deliveries.js");
+  const { gameProjects } = await import("../src/migrations/036-game-projects.js");
+  const { computeDeliveries } = await import("../src/migrations/037-compute-deliveries.js");
+  const file=fixtureCopy("fin015.fin01-copy.sqlite"), db=open(file);
+  try {
+    const creative=[creativeDirector,creativeJobs,creativeDeliveries,gameProjects,computeDeliveries];
+    migrate(db,file,[...MIGRATIONS.filter(m=>m.version<=32),...creative.map((up,i)=>({version:33+i,name:"legacy-creative-"+i,up}))]);
+    const bot=db.prepare("SELECT id,user_id,generation FROM bots LIMIT 1").get()!;
+    db.prepare("INSERT INTO creative_director_projects VALUES('fixture',?,?,?,0,1,'opaque',1,1)").run(bot.user_id as string,bot.id as string,bot.generation as number);
+    assert.throws(()=>migrate(db,file),/lineage mismatch/);
+    const before=n(db,"SELECT COUNT(*) AS n FROM rows");
+    const result=reconcileCreativeCopy(db,file);
+    assert.equal(result.to,43); assert.ok(result.backup);
+    assert.equal(n(db,"SELECT COUNT(*) AS n FROM rows"),before);
+    assert.equal(db.prepare("SELECT state_enc FROM creative_director_projects WHERE id='fixture'").get()?.state_enc,"opaque");
+    assert.equal(migrate(db,file).applied.length,0);
+    const old=new DatabaseSync(result.backup!,{readOnly:true});
+    try { assert.equal(userVersion(old),37); assert.equal(old.prepare("SELECT state_enc FROM creative_director_projects WHERE id='fixture'").get()?.state_enc,"opaque"); }
+    finally { old.close(); }
+  } finally { db.close(); }
 });
