@@ -333,6 +333,7 @@ export const pt: PartialDict = {
   "dest.knowledge": "Conhecimento",
   "dest.agents": "Agentes",
   "dest.apps": "Aplicações",
+  "dest.workflows": "Automações",
   "dest.more": "Mais",
   "dest.moreTitle": "Mais espaços e definições",
   "dest.otherSpaces": "Outros espaços",

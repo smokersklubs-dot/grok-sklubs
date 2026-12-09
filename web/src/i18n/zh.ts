@@ -326,6 +326,7 @@ export const zh: PartialDict = {
   "dest.knowledge": "知识",
   "dest.agents": "智能体",
   "dest.apps": "应用",
+  "dest.workflows": "自动化",
   "dest.more": "更多",
   "dest.moreTitle": "更多空间和设置",
   "dest.otherSpaces": "其他空间",

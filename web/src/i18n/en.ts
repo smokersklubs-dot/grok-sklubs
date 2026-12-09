@@ -331,6 +331,7 @@ export const en = {
   "dest.knowledge": "Knowledge",
   "dest.agents": "Agents",
   "dest.apps": "Apps",
+  "dest.workflows": "Automations",
   "dest.more": "More",
   "dest.moreTitle": "More spaces and settings",
   "dest.otherSpaces": "Other spaces",

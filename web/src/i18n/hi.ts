@@ -330,6 +330,7 @@ export const hi: PartialDict = {
   "dest.knowledge": "ज्ञान",
   "dest.agents": "एजेंट",
   "dest.apps": "ऐप्स",
+  "dest.workflows": "ऑटोमेशन",
   "dest.more": "और",
   "dest.moreTitle": "और स्थान तथा सेटिंग्स",
   "dest.otherSpaces": "अन्य स्थान",

@@ -1,6 +1,7 @@
 /**
- * The seven destinations of the app (docs/experience/ARCHITECTURE-ET-PARCOURS.md §3, docs/experience/MISE-EN-OEUVRE.md):
- * Accueil, Conversations, Missions, Créations, Connaissances, Agents, Applications — Réglages and the account stay
+ * The destinations of the app (docs/experience/ARCHITECTURE-ET-PARCOURS.md §3, docs/experience/MISE-EN-OEUVRE.md):
+ * Accueil, Conversations, Missions, Créations, Connaissances, Agents, Applications, then Automatisations (the workflow
+ * studio, docs/architecture/WF01-DS01-NATIVE-STUDIOS.md) — Réglages and the account stay
  * utilities. Every screen of the app (a `View` of the store) belongs to exactly one destination; this file is the one
  * mapping, the address of each screen (`?view=<slug>`), the redirects of the older addresses, and the words the ⌘K
  * palette accepts for each destination (old names and synonyms).
@@ -13,10 +14,10 @@
  * Missions and Créations (docs/experience/MISSIONS-CREATIONS.md), whose destinations keep the older screens as tabs
  * (Tâches, Documents partagés).
  */
-export const VIEWS = ["chat", "tasks", "today", "surveillance", "announcements", "command", "inbox", "docs", "home", "agents", "apps", "knowledge", "missions", "creations"] as const;
+export const VIEWS = ["chat", "tasks", "today", "surveillance", "announcements", "command", "inbox", "docs", "home", "agents", "apps", "knowledge", "missions", "creations", "workflows"] as const;
 export type View = (typeof VIEWS)[number];
 
-export const DESTINATIONS = ["home", "conversations", "missions", "creations", "knowledge", "agents", "apps"] as const;
+export const DESTINATIONS = ["home", "conversations", "missions", "creations", "knowledge", "agents", "apps", "workflows"] as const;
 export type Destination = (typeof DESTINATIONS)[number];
 
 /** Which destination each screen belongs to. */
@@ -28,16 +29,17 @@ export const DESTINATION_OF: Record<View, Destination> = {
   knowledge: "knowledge",
   agents: "agents",
   apps: "apps",
+  workflows: "workflows",
 };
 
 /** The screen a destination opens on. */
 export const DEFAULT_VIEW: Record<Destination, View> = {
-  home: "home", conversations: "chat", missions: "missions", creations: "creations", knowledge: "knowledge", agents: "agents", apps: "apps",
+  home: "home", conversations: "chat", missions: "missions", creations: "creations", knowledge: "knowledge", agents: "agents", apps: "apps", workflows: "workflows",
 };
 
 /** The icon of each destination (components/Icon.tsx). */
-export const DESTINATION_ICON: Record<Destination, "home" | "chat" | "target" | "layers" | "brain" | "users" | "plug"> = {
-  home: "home", conversations: "chat", missions: "target", creations: "layers", knowledge: "brain", agents: "users", apps: "plug",
+export const DESTINATION_ICON: Record<Destination, "home" | "chat" | "target" | "layers" | "brain" | "users" | "plug" | "hook"> = {
+  home: "home", conversations: "chat", missions: "target", creations: "layers", knowledge: "brain", agents: "users", apps: "plug", workflows: "hook",
 };
 
 /**
@@ -47,7 +49,7 @@ export const DESTINATION_ICON: Record<Destination, "home" | "chat" | "target" | 
  */
 export const DESTINATION_TABS: Record<Destination, readonly View[]> = {
   home: ["home", "inbox", "command", "today", "surveillance", "announcements"],
-  conversations: ["chat"], missions: ["missions", "tasks"], creations: ["creations", "docs"], knowledge: ["knowledge"], agents: ["agents"], apps: ["apps"],
+  conversations: ["chat"], missions: ["missions", "tasks"], creations: ["creations", "docs"], knowledge: ["knowledge"], agents: ["agents"], apps: ["apps"], workflows: ["workflows"],
 };
 
 /** On a phone, the bottom bar holds these; the others are in the « Plus » sheet. */
@@ -60,7 +62,7 @@ export const PHONE_MORE: readonly Destination[] = DESTINATIONS.filter((d) => !PH
  */
 export const SLUG: Record<View, string> = {
   home: "home", inbox: "decisions", command: "command", today: "today", surveillance: "surveillance", announcements: "announcements",
-  chat: "conversations", missions: "missions", tasks: "tasks", creations: "creations", docs: "documents", knowledge: "knowledge", agents: "agents", apps: "apps",
+  chat: "conversations", missions: "missions", tasks: "tasks", creations: "creations", docs: "documents", knowledge: "knowledge", agents: "agents", apps: "apps", workflows: "workflows",
 };
 
 /**
@@ -72,7 +74,7 @@ export const ALIASES: Record<string, View> = {
   chat: "chat", inbox: "inbox", docs: "docs",
   accueil: "home", conversation: "chat", discussions: "chat", taches: "tasks", "tâches": "tasks", board: "tasks", tableau: "tasks", mission: "missions",
   creation: "creations", "création": "creations", "créations": "creations",
-  connaissances: "knowledge", applications: "apps", agent: "agents", equipe: "agents", "équipe": "agents",
+  connaissances: "knowledge", applications: "apps", workflow: "workflows", automatisations: "workflows", automations: "workflows", agent: "agents", equipe: "agents", "équipe": "agents",
   aujourdhui: "today", journee: "today", commandement: "command", pilotage: "command", "a-valider": "inbox", valider: "inbox",
 };
 
@@ -148,4 +150,5 @@ export const DESTINATION_KEYWORDS: Record<Destination, string> = {
   knowledge: "connaissances knowledge mémoire memory sources fichiers files archives import base de connaissances",
   agents: "agents équipe equipe team bots personnages companions compagnons rôles roles modèles d'équipe templates catalogue",
   apps: "applications apps intégrations integrations connecteurs connectors outils tools mcp appareils devices ordinateur computer téléphonie telephony notifications voix voice",
+  workflows: "automatisations automations workflows workflow scénarios scenarios déclencheurs triggers studio brouillons drafts simulation",
 };

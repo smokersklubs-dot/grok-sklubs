@@ -1,4 +1,4 @@
-// The seven destinations (src/lib/destinations.ts, docs/experience/MISE-EN-OEUVRE.md): every screen belongs to one
+// The eight destinations (src/lib/destinations.ts, docs/experience/MISE-EN-OEUVRE.md): every screen belongs to one
 // destination, the addresses (?view=) and their redirects, the phone's bar and « Plus » sheet, the ⌘K words.
 //
 //   npm test -w web
@@ -12,8 +12,8 @@ import {
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
 
-test("seven destinations, in the dossier's order; Réglages is not one of them", () => {
-  assert.deepEqual([...DESTINATIONS], ["home", "conversations", "missions", "creations", "knowledge", "agents", "apps"]);
+test("eight destinations, in the dossier's order then Automatisations; Réglages is not one of them", () => {
+  assert.deepEqual([...DESTINATIONS], ["home", "conversations", "missions", "creations", "knowledge", "agents", "apps", "workflows"]);
   assert.ok(!DESTINATIONS.includes("settings"));
 });
 
@@ -63,9 +63,9 @@ test("the address of a screen keeps the other parameters; a conversation keeps i
   assert.equal(searchFor("today", "?dev=gallery&section=app", null), "?dev=gallery&section=app&view=today");
 });
 
-test("on a phone: four destinations in the bar, the other three in « Plus », none lost", () => {
+test("on a phone: four destinations in the bar, the others in « Plus », none lost", () => {
   assert.deepEqual([...PHONE_BAR], ["home", "conversations", "missions", "agents"]);
-  assert.deepEqual([...PHONE_MORE], ["creations", "knowledge", "apps"]);
+  assert.deepEqual([...PHONE_MORE], ["creations", "knowledge", "apps", "workflows"]);
   assert.deepEqual([...PHONE_BAR, ...PHONE_MORE].sort(), [...DESTINATIONS].sort());
 });
 
@@ -77,7 +77,7 @@ test("tabs leave out what this person may not see (Surveillance, Annonces)", () 
 
 test("⌘K: the old names and synonyms find their destination", () => {
   const find = (q) => DESTINATIONS.filter((d) => DESTINATION_KEYWORDS[d].includes(q));
-  for (const [q, d] of [["aujourd'hui", "home"], ["today", "home"], ["commandement", "home"], ["à valider", "home"], ["tâches", "missions"], ["tasks", "missions"], ["documents", "creations"], ["mémoire", "knowledge"], ["connecteurs", "apps"], ["mcp", "apps"], ["équipe", "agents"], ["discussions", "conversations"]]) {
+  for (const [q, d] of [["aujourd'hui", "home"], ["today", "home"], ["commandement", "home"], ["à valider", "home"], ["tâches", "missions"], ["tasks", "missions"], ["documents", "creations"], ["mémoire", "knowledge"], ["connecteurs", "apps"], ["mcp", "apps"], ["équipe", "agents"], ["discussions", "conversations"], ["automatisations", "workflows"]]) {
     assert.ok(find(q).includes(d), `${q} → ${d}`);
   }
   const palette = read("../src/components/CommandPalette.tsx");

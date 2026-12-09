@@ -351,6 +351,7 @@ export const ar: PartialDict = {
   "dest.knowledge": "المعرفة",
   "dest.agents": "الوكلاء",
   "dest.apps": "التطبيقات",
+  "dest.workflows": "الأتمتة",
   "dest.more": "المزيد",
   "dest.moreTitle": "مساحات وإعدادات أخرى",
   "dest.otherSpaces": "مساحات أخرى",
