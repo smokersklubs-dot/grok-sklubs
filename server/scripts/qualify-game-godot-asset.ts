@@ -20,11 +20,14 @@ try{
  await mkdir(join(dir,"assets"));await writeFile(join(dir,"assets",id+".glb"),bytes);
  await writeFile(join(dir,"assets","manifest.json"),JSON.stringify({version:1,projectDigest:projectDigest(raw),avatarId:id,assets:[{id,path:"assets/"+id+".glb",sha256:inspection.sha256,bytes:bytes.length,rights:"original"}],autoInstantiated:true}));
  const check=(r:{stdout:string;stderr:string})=>assert.doesNotMatch(r.stdout+r.stderr,/SCRIPT ERROR|Parse Error|ERROR:/i);
- check(await run(binary,["--headless","--path",dir,"--editor","--import"],opt));
- const start=await run(binary,["--headless","--path",dir,"--quit-after","5"],opt);check(start);assert.match(start.stdout,/CM064_ASSET_INSTANTIATED=registered-avatar/);
+ const withDisplay=process.env.CM064_GODOT_XVFB==="1";
+ const displayArgs=["--path",dir,"--rendering-method","gl_compatibility","--audio-driver","Dummy"];
+ // Import with a real OpenGL context rather than headless dummy texture storage.
+ check(await (withDisplay?run("xvfb-run",["-a",binary,...displayArgs,"--editor","--import"],opt):run(binary,["--headless","--path",dir,"--editor","--import"],opt)));
+ const start=await (withDisplay?run("xvfb-run",["-a",binary,...displayArgs,"--quit-after","5"],opt):run(binary,["--headless","--path",dir,"--quit-after","5"],opt));check(start);assert.match(start.stdout,/CM064_ASSET_INSTANTIATED=registered-avatar/);
  const replay=await run(binary,["--headless","--path",dir,"--script","replay.gd"],opt);check(replay);
  const line=replay.stdout.split(/\r?\n/).find(x=>x.startsWith("CM064_TRACE="));assert.ok(line);
  const expected=JSON.parse(project.files.find(f=>f.path==="replay.json")!.content).expected;assert.deepEqual(JSON.parse(line.slice("CM064_TRACE=".length)),expected);
- const report={assetSha256:inspection.sha256,instantiated:true,nativeReplayParity:true,visualVerified:false};
+ const report={assetSha256:inspection.sha256,instantiated:true,nativeReplayParity:true,softwareGLContextUsed:withDisplay,visualVerified:false};
  await writeFile(resolve(process.argv[3]??"godot-asset-proof.json"),JSON.stringify(report,null,2),{flag:"wx"});console.log(JSON.stringify(report));
 }finally{await rm(dir,{recursive:true,force:true});}

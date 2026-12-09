@@ -81,7 +81,8 @@ import { localTools } from "../localtools.js";
 import { videoPriceEstimate, videoServices } from "../video.js";
 import { writeComputerFile } from "../linux.js";
 import { workspaceOf } from "../computer.js";
-import { JobLimitError, jobLine, jobOutput, jobs, runCommand, stopJob } from "../jobs.js";
+import { JobLimitError, runCommand } from "../jobs.js";
+import { jobTools } from "./tools-jobs.js";
 import { officeAvailable, officeTools } from "../office.js";
 import { mediaAvailable, mediaTools } from "../media.js";
 import { goalTools } from "./goals.js";
@@ -219,7 +220,7 @@ function hostOf(url: unknown): string | undefined {
 }
 
 /** A command that reads a tool result kept whole on the computer (it may be a web page or an app's answer). */
-export const readsKeptOutput = (command: string) => /\.sklubot\/outputs/.test(command);
+import { readsKeptOutput } from "./tool-output-path.js"; export { readsKeptOutput } from "./tool-output-path.js";
 
 /**
  * A long tool result (over SPILL_CHARS) is kept whole on the bot's computer, ~/.sklubot/outputs/<id>.txt, when that
@@ -1160,38 +1161,6 @@ const localServerTools: BuiltinTool[] = [
       const st = localTools.state(c.bot.id, "en").servers.find((x) => x.id === rec.id);
       if (st?.status !== "ready") return { content: `Added "${rec.name}", but it did not start: ${st?.error ?? "unknown reason"} The user can retry it in the bot's settings (Local tools).`, isError: true, summary: "did not start" };
       return { content: `Added "${rec.name}" with ${now?.tools.length ?? 0} tools (${(now?.tools ?? []).slice(0, 20).map((t) => t.name).join(", ")}). They are available from your next turn.`, summary: rec.name };
-    },
-  }),
-];
-
-/** Background jobs on the bot's own Linux computer (jobs.ts): started by shell_run. */
-const jobTools: BuiltinTool[] = [
-  tool("job_output", "Check a background job started by shell_run: its state, exit code once it ended, how long it ran, and the end of its output. wait_seconds: wait up to that long for it to end first (at most 290).", obj({ id: str("The job's id, e.g. j1a2b3c4d5"), wait_seconds: int("Wait up to this many seconds for it to end (default 0)") }, ["id"]), {
-    activity: "shell", label: "Checking a background job", parallel: true, detail: (a) => String(a.id ?? ""),
-    run: async (a, c) => {
-      let r: Awaited<ReturnType<typeof jobOutput>>;
-      try { r = await jobOutput(c.bot, workspaceOf(c.bot.id), String(a.id ?? "").trim(), Math.min(290, Math.max(0, Number(a.wait_seconds) || 0)), c.signal); }
-      catch (err) { return { content: (err as Error).message, isError: true, summary: "no such job" }; }
-      const j = r.job;
-      const head = j.status === "running" ? `[Background job ${j.id} — \`${clip(j.command, 200)}\` — still running after ${Math.round((Date.now() - j.startedAt) / 60_000)} min. Output so far: ${r.size} bytes in ${j.log}]` : jobLine({ id: j.id, command: j.command, status: j.status, exit_code: j.exitCode, started_at: j.startedAt, ended_at: j.endedAt, note: j.note }, "");
-      const outside = (teamEnabledFor(c.bot) && readsTeamFolder(j.command)) || readsKeptOutput(j.command);
-      return { content: `${head}\nEnd of its output:\n${r.tail.trim() || "(no output yet)"}${r.size > 8000 ? `\n(Only the end is shown; read more of ${j.log} with shell_run.)` : ""}`, summary: j.status === "running" ? tr(c.user.locale, "still running") : j.exitCode !== null ? `exit ${j.exitCode}` : tr(c.user.locale, j.status), ...(outside ? { outside: true } : {}) };
-    },
-  }),
-  tool("job_stop", "Stop a background job started by shell_run (the whole command and what it started).", obj({ id: str("The job's id") }, ["id"]), {
-    activity: "shell", label: "Stopping a background job", audited: true, detail: (a) => String(a.id ?? ""),
-    run: async (a, c) => {
-      try {
-        const j = await stopJob(c.bot, workspaceOf(c.bot.id), String(a.id ?? "").trim());
-        return { content: j.status === "stopped" ? `Stopped job ${j.id}.` : `Job ${j.id} had already ended (${j.status}).`, summary: j.id };
-      } catch (err) { return { content: (err as Error).message, isError: true, summary: "no such job" }; }
-    },
-  }),
-  tool("job_list", "List your background jobs (running and recently ended) with their ids and states.", obj({}), {
-    activity: "shell", label: "Listing background jobs", parallel: true,
-    run: async (_a, c) => {
-      const list = jobs.forBot(c.bot.id, 15);
-      return { content: list.length ? list.map((j) => `${j.id} · ${j.status}${j.exitCode !== null ? ` (exit ${j.exitCode})` : ""} · ${clip(j.command, 120)}`).join("\n") : "You have no background jobs.", summary: `${list.length}` };
     },
   }),
 ];
