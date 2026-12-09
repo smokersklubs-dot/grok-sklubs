@@ -158,7 +158,123 @@ jobs:
           path: ${{ runner.temp }}/cs03-motion-canvas-evidence
           if-no-files-found: warn
 
-  creative-native:
-    uses: ./.github/workflows/cs04-cs05-creative.yml
-  local-vision-models:
-    uses: ./.github/workflows/cs05-local-model.yml
+
+  local-vision:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npx --no-install tsx --test test/studio-visual-inspect.test.ts test/studio-color-tracking.test.ts test/studio-visual-framing.test.ts test/studio-effect-recipes.test.ts test/studio-workflows.test.ts
+        working-directory: server
+  shared-effects:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SKLUBOT_REQUIRE_BROWSER: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npm install --no-save playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node --experimental-strip-types --no-warnings --test web/scripts/studio-motion.test.mjs web/scripts/studio-gpu-effects.test.mjs web/scripts/studio-color-mask.test.mjs
+
+  object-tracking:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --only-binary=:all: numpy==2.2.6
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: python server/templates/moneyprinter/qualify_object_track.py
+
+  u2netp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned CPU inference dependencies
+        run: python -m pip install --only-binary=:all: onnxruntime==1.23.2 numpy==2.2.6 Pillow==11.3.0
+      - name: Download public model only and verify exact digest
+        run: |
+          curl --fail --location --retry 2 --max-time 120 -o "$RUNNER_TEMP/u2netp.onnx" https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx
+          echo "309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8  $RUNNER_TEMP/u2netp.onnx" | sha256sum -c -
+      - name: Execute actual offline CPU inference and verify RGBA output
+        run: python server/templates/local-vision/qualify_u2netp.py "$RUNNER_TEMP/u2netp.onnx" "$RUNNER_TEMP/cs05-evidence"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cs05-u2netp-evidence
+          path: ${{ runner.temp }}/cs05-evidence
+          if-no-files-found: warn
+
+  squeezenet:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --only-binary=:all: onnxruntime==1.23.2 numpy==2.2.6 Pillow==11.3.0
+      - name: Fetch pinned public ONNX and vocabulary
+        run: |
+          BASE=https://media.githubusercontent.com/media/onnx/models/c5cae0f1942c8d7727372c7b1f6b485aa39e4421/validated/vision/classification
+          curl --fail --location --retry 2 --max-time 120 -o "$RUNNER_TEMP/squeezenet.onnx" "$BASE/squeezenet/model/squeezenet1.1-7.onnx"
+          curl --fail --location --retry 2 --max-time 60 -o "$RUNNER_TEMP/synset.txt" https://raw.githubusercontent.com/onnx/models/c5cae0f1942c8d7727372c7b1f6b485aa39e4421/validated/vision/classification/synset.txt
+          echo "1eeff551a67ae8d565ca33b572fc4b66e3ef357b0eb2863bb9ff47a918cc4088  $RUNNER_TEMP/squeezenet.onnx" | sha256sum -c -
+          test "$(git hash-object "$RUNNER_TEMP/synset.txt")" = a9e8c7f50d144ef6034d5231709dd3545b10b69c
+      - name: Actual CPU inference and integrity verification
+        run: python server/templates/local-vision/qualify_squeezenet.py "$RUNNER_TEMP/squeezenet.onnx" "$RUNNER_TEMP/synset.txt" "$RUNNER_TEMP/cs05-squeezenet-evidence"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cs05-squeezenet-evidence
+          path: ${{ runner.temp }}/cs05-squeezenet-evidence
+          if-no-files-found: warn
+
+  depth-anything:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --only-binary=:all: onnxruntime==1.23.2 numpy==2.2.6 Pillow==11.3.0
+      - name: Fetch public model and verify exact digest
+        run: |
+          curl --fail --location --retry 2 --max-time 180 --max-filesize 101000000 -o "$RUNNER_TEMP/depth.onnx" https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/main/onnx/model.onnx
+          echo "afb6a5c28f3b6bf1618c6e43f02073ef9dfdc70e937502d51603e57b0a1df10c  $RUNNER_TEMP/depth.onnx" | sha256sum -c -
+      - name: Actual CPU depth inference
+        run: python server/templates/local-vision/qualify_depth.py "$RUNNER_TEMP/depth.onnx" "$RUNNER_TEMP/cs05-depth-evidence"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cs05-depth-evidence
+          path: ${{ runner.temp }}/cs05-depth-evidence
+          if-no-files-found: warn

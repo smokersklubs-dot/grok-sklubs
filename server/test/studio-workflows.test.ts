@@ -479,6 +479,7 @@ test("CS05 semantic classification remains opt-in and private",async()=>{
 });
 
 test("CS05.6 local depth must be explicitly enabled and read-only",async()=>{
+ const {studioReadTool}=await import("../src/studiobottools.js");
  const sharp=(await import("sharp")).default;
  const asset=storeBytes(bot.id,"uploads","cs05-depth-test.png",await sharp({create:{width:24,height:16,channels:3,background:"#445566"}}).png().toBuffer()).path;
  const ctx={bot,user:owner,depth:0,origin:"user",signal:new AbortController().signal};

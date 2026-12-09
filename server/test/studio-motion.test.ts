@@ -49,7 +49,14 @@ test("an old project reads back byte for byte; layers, brand and effects are opt
   assert.equal(storyFor(bot.id, { ...base, effects: [{ id: "grain", amount: 2, seed: 1 }] }), null);
   assert.equal(storyFor(bot.id, { ...base, effects: [{ id: "smoke", amount: 1, seed: 1 }] }), null);
   assert.equal(storyFor(bot.id, { ...base, brand: { colors: ["#000000"] } }), null);
-  for (const id of studioEffectIds) assert.ok(validEffects([newEffect(id, 3)]), id);
+  for (const id of studioEffectIds) {
+    const effect = newEffect(id, 3);
+    if (id === "grade-custom") {
+      // Custom effects must have explicit lattice data; an empty effect must remain invalid.
+      assert.equal(validEffects([effect]), false);
+      assert.ok(validEffects([{ ...effect, lut: { size: 2, rgb: ["000000","ff0000","00ff00","ffff00","0000ff","ff00ff","00ffff","ffffff"].join("") } }]), id);
+    } else assert.ok(validEffects([effect]), id);
+  }
   for (const t of stylizedTransitions) assert.ok(studioTransitions.includes(t), t);
   assert.ok(storyFor(bot.id, { ...base, scenes: [base.scenes[0], { ...base.scenes[0], transition: "glitch" }] }));
 });
