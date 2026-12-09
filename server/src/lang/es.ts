@@ -3119,4 +3119,6 @@ export const es: Record<string, string> = {
   "Creation made: “{title}”.": "Creación hecha: «{title}».",
   "Status changed to {status}.": "Estado cambiado a {status}.",
   "Version {n} saved: {summary}": "Versión {n} guardada: {summary}",
+  "That app is not connected.": "Esta aplicación no está conectada.",
+  "That source does not exist.": "Esta fuente no existe.",
 };

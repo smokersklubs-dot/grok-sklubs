@@ -40,8 +40,13 @@ function audience(botId: string): string[] {
   return users;
 }
 
+/** Server-side readers of every account's events (lot D: the capability projection drops its cache on the relevant ones). */
+const taps = new Set<(userId: string, e: ServerEvent) => void>();
+export const tapEvents = (fn: (userId: string, e: ServerEvent) => void) => { taps.add(fn); return () => { taps.delete(fn); }; };
+
 export function emit(userId: string, event: ServerEvent) {
   deliver(userId, event);
+  for (const fn of taps) { try { fn(userId, event); } catch { /* a reader never breaks the stream */ } }
   if (!FANOUT.has(event.type)) return;
   const botId = event.type === "bot" ? event.bot.id : (event as { botId?: string }).botId;
   if (!botId) return;

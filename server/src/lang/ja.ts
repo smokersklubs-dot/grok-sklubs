@@ -3170,4 +3170,6 @@ export const ja: Record<string, string> = {
   "Creation made: “{title}”.": "制作物を作成しました：「{title}」。",
   "Status changed to {status}.": "ステータスを {status} に変更しました。",
   "Version {n} saved: {summary}": "バージョン {n} を保存しました：{summary}",
+  "That app is not connected.": "このアプリは接続されていません。",
+  "That source does not exist.": "このソースは存在しません。",
 };

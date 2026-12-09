@@ -127,7 +127,7 @@ import { healthReport } from "./monitor.js";
 import { accountCreated, HostedError, hostedMode, hostedSettings, isOperator, isPlanLimit, lentProviderIds, planInviteOpens, signupChoice, subscriptionEnginesFor, suspended, type SignupChoice } from "./hosted.js";
 import { registerHostedPages, registerHostedPrivate, registerHostedPublic, suspendedText } from "./hostedroutes.js";
 import { TodayError, todayReport, todaySettings } from "./today.js";
-import { registerBotClients, registerBotClientSettings } from "./botaccessroutes.js"; import { registerChannelRoutes } from "./channelroutes.js"; import { registerViewRoutes } from "./viewroutes.js"; import { registerChatPlusRoutes, registerMetricsRoute } from "./chatplusroutes.js"; import { registerCreationRoutes } from "./creationroutes.js"; import { registerMissionRoutes } from "./missionroutes.js";
+import { registerCapabilityRoutes } from "./capabilityprojection.js"; import { registerAppsRoutes } from "./appsroutes.js"; import { registerKnowledgeRoutes } from "./knowledgeroutes.js"; import { registerBotClients, registerBotClientSettings } from "./botaccessroutes.js"; import { registerChannelRoutes } from "./channelroutes.js"; import { registerViewRoutes } from "./viewroutes.js"; import { registerChatPlusRoutes, registerMetricsRoute } from "./chatplusroutes.js"; import { registerCreationRoutes } from "./creationroutes.js"; import { registerMissionRoutes } from "./missionroutes.js";
 import { registerSentinelRoutes } from "./sentinel/routes.js"; import { registerHookRoutes, registerHookSettingsRoutes } from "./hookroutes.js"; import { registerReportRoutes } from "./reports.js"; import { registerMobilePushRoutes } from "./mobilepushroutes.js"; import { hideBlocked, registerModerationRoutes } from "./moderation.js"; import { confirmsByEmail, registerAccountDeletionPages } from "./accountdeletion.js"; 
 import { registerAnnouncementRoutes } from "./announceroutes.js"; import { registerModelHealthRoutes } from "./modelhealth.js"; import { registerEngineWarmupRoutes } from "./enginewarmup.js";
 import { registerSkillsLibraryRoutes } from "./skillsroutes.js";
@@ -510,7 +510,7 @@ api.use("*", async (c, next) => {
   c.set("user", user);
   await next();
 });
-registerHostedPrivate(api);
+registerHostedPrivate(api); registerCapabilityRoutes(api, (userId) => availableModels(userId)); registerAppsRoutes(api); registerKnowledgeRoutes(api); // lot D: capabilities (cache dropped after the changes below), Applications, Connaissances (capabilityprojection.ts, appsroutes.ts, knowledgeroutes.ts)
 registerConnectorCatalog(api);
 registerGithubActivity(api,throttle);
 registerGithubIssueRoutes(api,throttle);

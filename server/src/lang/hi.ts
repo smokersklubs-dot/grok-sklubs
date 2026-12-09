@@ -3170,4 +3170,6 @@ export const hi: Record<string, string> = {
   "Creation made: “{title}”.": "रचना बनाई गई: “{title}”।",
   "Status changed to {status}.": "स्थिति {status} में बदली गई।",
   "Version {n} saved: {summary}": "संस्करण {n} सहेजा गया: {summary}",
+  "That app is not connected.": "यह ऐप जुड़ा नहीं है।",
+  "That source does not exist.": "यह स्रोत मौजूद नहीं है।",
 };

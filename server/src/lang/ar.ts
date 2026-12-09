@@ -3170,4 +3170,6 @@ export const ar: Record<string, string> = {
   "Creation made: “{title}”.": "أُنشئ العمل: «{title}».",
   "Status changed to {status}.": "تغيّرت الحالة إلى {status}.",
   "Version {n} saved: {summary}": "حُفظت النسخة {n}: {summary}",
+  "That app is not connected.": "هذا التطبيق غير متصل.",
+  "That source does not exist.": "هذا المصدر غير موجود.",
 };

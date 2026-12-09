@@ -975,7 +975,8 @@ export type ServerEvent =
   /** Wave 7: a bot's reading logins (Agent Reach) changed. */
   | { type: "reach"; botId: string }
   /** « Annonces » (announcements.ts): one was published, changed, started or taken down: reload GET /announcements. */
-  | { type: "announcements" };
+  | { type: "announcements" }
+  | { type: "capabilities" }; // lot D: what the account or its agents can use changed (capabilityprojection.ts): read GET /capabilities again
 
 // ── Wave 7 ──────────────────────────────────────────────────────────────────
 /**

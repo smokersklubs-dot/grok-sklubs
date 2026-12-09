@@ -3119,4 +3119,6 @@ export const zh: Record<string, string> = {
   "Creation made: “{title}”.": "作品已创建：“{title}”。",
   "Status changed to {status}.": "状态已改为 {status}。",
   "Version {n} saved: {summary}": "版本 {n} 已保存：{summary}",
+  "That app is not connected.": "此应用尚未连接。",
+  "That source does not exist.": "此来源不存在。",
 };
