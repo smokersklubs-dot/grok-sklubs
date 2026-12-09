@@ -184,6 +184,7 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
   const b = bot;
   const table: Record<string, string> = {
     "research:report": "alpha-report",
+    "export:format": "docx", // caller-owned input, public format enum
     "clients:id": "b51b76be-8f66-44fb-b464-de31c5c090b5",
     "lookups:key": "bf3d162c-d44b-47d7-87a3-e0533388b53c",
     "studio-mp4:job": "7f72c1e2-97d1-440a-accc-2f672603972a",
@@ -331,6 +332,7 @@ const BOT_CHANNEL = new Set(["POST /mcp/:botId", "GET /mcp/:botId", "DELETE /mcp
  * any lookup, or scoped to the caller. Each with why; the body must match, and A's thing must still be there (last test).
  */
 const NOT_REVEALING: Record<string, { status: number; body?: RegExp; why: string }> = {
+  "POST /rich-response/export/:format": { status: 400, body: /Invalid or unsupported report data/, why: "caller supplies its own report, no lookup of another account; malformed body refused" },
   "PUT /freellmapi/:provider": { status: 400, why: "a missing key is rejected before looking up any account connection" },
   "DELETE /freellmapi/:provider": { status: 200, body: /"id":"openrouter"[^}]+"connected":false/, why: "removes only the caller's key, and returns their connection status" },
   "GET /relay/devices/:id/last": { status: 204, why: "no picture: the same for a device that is not the caller's (listDevices(user) first)" },
