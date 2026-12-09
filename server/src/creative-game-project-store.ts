@@ -2,7 +2,7 @@ import {randomUUID} from "node:crypto";
 import {q} from "./db.js";
 import {sealValue,unsealValue} from "./datakey.js";
 import {bots} from "./store.js";
-import {parseGameProject,projectDigest,editGameLevels,type GameProject} from "./creative-game-project.js";
+import {parseGameProject,projectDigest,editGameLevels,registerGameAsset,type GameProject} from "./creative-game-project.js";
 import type {DirectorScope} from "./creative-director-store.js";
 export const gameProjectsEnabled=()=>process.env.CREATIVE_GAME_PROJECTS_ENABLED==="1";
 const fail=():never=>{throw Error("Game project unavailable");};
@@ -23,6 +23,9 @@ export const gameProjectStore={
  read(s:DirectorScope,id:unknown){return decode(s,row(s,id));},
  edit(s:DirectorScope,id:unknown,expectedRevision:unknown,expectedDigest:unknown,edits:unknown){
   return q.tx(()=>{const r=row(s,id),old=decode(s,r),state=editGameLevels(old.state,expectedRevision,expectedDigest,edits),written=q.run("UPDATE creative_game_projects SET revision=?,state_enc=?,updated_at=? WHERE "+where+" AND revision=?",state.revision,encode(s,r.id,state),Date.now(),...scope(s),r.id,r.revision);if(Number(written.changes)!==1)return fail();return {id:r.id,state,digest:projectDigest(state)};});
+ },
+ registerAsset(s:DirectorScope,id:unknown,expectedRevision:unknown,expectedDigest:unknown,asset:unknown){
+  return q.tx(()=>{const r=row(s,id),old=decode(s,r),state=registerGameAsset(old.state,expectedRevision,expectedDigest,asset),written=q.run("UPDATE creative_game_projects SET revision=?,state_enc=?,updated_at=? WHERE "+where+" AND revision=?",state.revision,encode(s,r.id,state),Date.now(),...scope(s),r.id,r.revision);if(Number(written.changes)!==1)return fail();return {id:r.id,state,digest:projectDigest(state)};});
  },
  remove(s:DirectorScope,id:unknown,expectedRevision:unknown,expectedDigest:unknown){
   return q.tx(()=>{const r=row(s,id),old=decode(s,r);if(r.revision!==expectedRevision||old.digest!==expectedDigest)return fail();const result=q.run("DELETE FROM creative_game_projects WHERE "+where+" AND revision=?",...scope(s),r.id,r.revision);if(Number(result.changes)!==1)return fail();return {deleted:true,notes:"Live game project removed; exported files, messages and backups are unchanged."};});
