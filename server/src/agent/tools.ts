@@ -93,6 +93,8 @@ export interface ToolContext {
   turn?: unknown;
 }
 export interface ToolOutput {
+  /** Internal routing metadata, never included in the model's tool result content. */
+  askReceipt?: import("./ask-receipts.js").AskReceiptScope;
   content: string | Array<TextBlock | ImageBlock>;
   /** One short line shown next to the step in the chat. */
   summary?: string;
@@ -936,7 +938,7 @@ const teamTools: BuiltinTool[] = [
       setLive(c.user.id, c.bot.id, { running: true, activity: { kind: "thinking", since: Date.now() } });
       switch (r.kind) {
         // Its words are as trustworthy as its turn was: outside content when it had read some.
-        case "reply": return { content: `${target.name} answered:\n${clip(r.text, 40_000)}`, summary: tr(c.user.locale, "{bot} answered", { bot: target.name }), outside: r.tainted };
+        case "reply": return { content: `${target.name} answered:\n${clip(r.text, 40_000)}`, summary: tr(c.user.locale, "{bot} answered", { bot: target.name }), outside: r.tainted, askReceipt: r.receipt };
         case "silent": return { content: `${target.name} ended its turn without an answer (it may have run into a problem: its own chat says more).`, isError: true, summary: tr(c.user.locale, "no answer") };
         case "failed": return { content: `${target.name}'s turn failed (${clip(r.reason, 200)}). Nothing more will come from it for this message.`, isError: true, summary: tr(c.user.locale, "failed") };
         case "pending": return { content: `${target.name} stopped to ask its owner for an approval. Its answer will reach you later as a new message; carry on without it for now.`, summary: tr(c.user.locale, "answer later") };
