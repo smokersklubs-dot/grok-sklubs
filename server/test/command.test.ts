@@ -283,3 +283,45 @@ test("Chief of Staff reuses sections and board roles, isolates departments and e
     roles.set(userA,"lead",{botId:null});
   }
 });
+
+
+test("strategic objectives persist, report deadlines, and delegate only one native draft",async()=>{
+ const {setPrivateBot}=await import("../src/agent/privatebots.js");
+ const dept=(await call("a","POST","/sections",{name:"Strategy test"})).json.section;
+ bots.patch(id.ada,{sectionId:dept.id});bots.patch(id.bea,{sectionId:dept.id});
+ await call("a","PUT",`/command/departments/${dept.id}/lead`,{botId:id.ada});
+ const url="/command/objectives";
+ const created=await call("a","POST",url,{title:"Strategic test",brief:"Prepare verified deliverables",priority:1,deadline:Date.now()-1000,sectionId:dept.id});
+ assert.equal(created.status,201,created.text);
+ const o=created.json,one=url+"/"+o.id;
+ assert.equal(o.status,"draft");assert.equal(o.overdue,true);
+ assert.equal(o.executionAuthorized,false);
+ assert.equal((await call("b","GET",url)).json.objectives.length,0);
+ assert.equal((await call("b","PATCH",one,{priority:2})).status,404);
+ assert.equal((await call("a","POST",one+"/draft",{plannerBotId:id.bea})).status,409);
+ assert.equal((await call("a","POST",one+"/draft",{plannerBotId:id.bobBot})).status,404);
+ setPrivateBot(bots.byId(id.ada)!,true);
+ assert.equal((await call("a","POST",one+"/draft",{plannerBotId:id.ada})).status,404);
+ setPrivateBot(bots.byId(id.ada)!,false);
+ const draft=await call("a","POST",one+"/draft",{plannerBotId:id.ada});
+ assert.equal(draft.status,200,draft.text);
+ assert.equal(draft.json.status,"proposed");assert.ok(draft.json.chantierId);
+ const replay=await call("a","POST",one+"/draft",{plannerBotId:id.ada});
+ assert.equal(replay.json.chantierId,draft.json.chantierId);
+ assert.equal(replay.json.history.filter((e:any)=>e.action==="native-draft-created").length,1);
+ const ch=await call("a","GET","/chantiers/"+draft.json.chantierId);
+ assert.equal(ch.json.chantier.status,"proposed");assert.equal(ch.json.tasks.length,0);
+ assert.equal((await call("a","PATCH",one,{brief:"Different scope"})).status,409);
+ const changed=await call("a","PATCH",one,{priority:2,deadline:null});
+ assert.equal(changed.json.overdue,false);assert.equal(changed.json.priority,2);
+ assert.equal(changed.json.history[0].action,"updated");
+ const report=await call("a","GET",url);
+ assert.ok(report.json.objectives.some((x:any)=>x.id===o.id));
+ assert.ok(report.json.report.waitingOwner>=1);
+ setPrivateBot(bots.byId(id.ada)!,true);
+ const restricted=await call("a","GET",url);
+ assert.equal(restricted.json.objectives.find((x:any)=>x.id===o.id).status,"unavailable");
+ assert.equal(restricted.json.objectives.find((x:any)=>x.id===o.id).chantierId,null);
+ setPrivateBot(bots.byId(id.ada)!,false);
+ await call("a","DELETE",`/sections/${dept.id}`);
+});
