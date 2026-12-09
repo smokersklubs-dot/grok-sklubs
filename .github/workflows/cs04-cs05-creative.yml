@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'server/src/studioeffects.ts'
+      - 'server/src/studioops.ts'
+      - 'server/src/studio-effect-recipes.ts'
+      - 'server/test/studio-effect-recipes.test.ts'
       - 'server/src/studio-visual-inspect.ts'
       - 'server/src/studiobottools.ts'
       - 'server/src/agent/imageocr.ts'
@@ -26,7 +29,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
-      - run: npx --no-install tsx --test test/studio-visual-inspect.test.ts test/studio-workflows.test.ts
+      - run: npx --no-install tsx --test test/studio-visual-inspect.test.ts test/studio-effect-recipes.test.ts test/studio-workflows.test.ts
         working-directory: server
   shared-effects:
     runs-on: ubuntu-24.04
