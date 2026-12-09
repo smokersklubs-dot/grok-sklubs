@@ -11,6 +11,9 @@
  *   &plus=1                                        (phone) the « Plus » sheet open
  *   &offline=1                                     the connection to the server lost
  *   &ui=ar                                         the interface in Arabic (right to left)
+ *   &creation=demo_cre_site [&draft=1]             lot C: the Atelier (with a draft kept on v2: banner, conflict)
+ *   &view=agents&agent=cmd_juno                    lot C: an agent's profile
+ *   &sizes=1                                       lot C: the companions at 24, 40 and 80 px with their state
  */
 import { useEffect, useState } from "react";
 import { Shell } from "../App";
@@ -20,6 +23,8 @@ import { chatRows, GALLERY_BOT_ID, NOW, type FixtureOptions } from "./fixtures";
 import { commandFixture, commandStoreState } from "./commandFixtures";
 import { galleryFile, workFixture, workGet } from "./workFixtures"; // lot B: sample missions and créations
 import { setGalleryFileSource } from "../lib/missionView";
+import { seedAtelierDraft } from "./atelierFixtures"; // lot C
+import { GalleryAgentSizes } from "./GalleryAgentSizes";
 
 const MIN = 60_000;
 const JUNO = "cmd_juno";
@@ -39,6 +44,12 @@ function installAppApi(o: FixtureOptions): void {
       if (path === "/voice") return json({ status: { mode: "server", stt: "whisper-cpp", tts: "piper", reason: "" }, settings: {} });
       if (path === "/telephony") return json({ twilio: { connected: false }, numbers: [], whatsapp: { connected: false } });
       if (path === "/push") return json({ publicKey: "gallery", devices: [], settings: {} });
+      // Lot C, an agent's profile: its voice, channels and the night shift (sample answers).
+      if (/^\/bots\/[^/]+\/voice\/choice$/.test(path)) return json({ choice: null, account: { provider: "piper", voice: "" }, fish: { hasKey: false }, kokoro: { available: false }, piper: { available: true }, current: { auto: true, voiceName: "Siwis", gender: null }, status: { mode: "server", stt: "whisper-cpp", tts: "piper", reason: "" } });
+      if (/^\/bots\/[^/]+\/channels$/.test(path)) return json({ slack: { connected: true, team: "Exemple", botUser: "juno" }, discord: { connected: false }, imap: { connected: false }, contacts: [], groups: [] });
+      if (/^\/bots\/[^/]+\/engine$/.test(path)) return json({ engines: [] });
+      if (path === "/usage/caps") return json({ timezone: "Europe/Paris", account: [], bots: Object.keys(useStore.getState().bots).map((botId) => ({ botId, caps: [] })) });
+      if (path === "/night-shift") return json({ enabled: true, start: "22:00", end: "07:00", summaryAt: "07:00", heavy: true, botIds: [], who: "lead", push: true, timezone: "Europe/Paris", inNight: false, nextStart: null });
       { const w = workGet(work, path, url.searchParams); if (w) return json(w); } // Missions and Créations (workFixtures.ts)
       if (path === "/tasks") return json({ tasks: [
         { id: "t1", botId: "cmd_atlas", title: L("Article de blog : guide des tailles", "Blog post: size guide"), state: "needs_input", note: L("Attend ton accord pour publier", "Waiting for your OK to publish"), createdAt: NOW - 3 * 60 * MIN, updatedAt: NOW - 6 * MIN },
@@ -66,7 +77,7 @@ export function GalleryApp({ o }: { o: FixtureOptions }) {
     const team = commandStoreState(commandFixture({ ...o, empty: false }));
     const live = team.live;
     // The command team's bots, completed with what an open conversation reads (voice, tools, generation).
-    const bots = Object.fromEntries(Object.entries(team.bots).map(([id, b]) => [id, { ...b, voice: { lang: "auto" } }]));
+    const bots = Object.fromEntries(Object.entries(team.bots).map(([id, b]) => [id, { ...b, model: b.model ?? "claude-code:sonnet", instructions: b.instructions ?? "", description: b.description ?? "", autonomy: b.autonomy ?? "balanced", disabledTools: b.disabledTools ?? [], fallbackModels: b.fallbackModels ?? null, telegram: b.telegram ?? null, voice: { lang: "auto" } }]));
     const rows = chatRows(o).map((r) => ({ ...r, botId: JUNO }));
     useStore.setState({
       user: { id: "gallery-user", email: "lea@example.com", name: "Léa", locale: o.lang },
@@ -81,10 +92,12 @@ export function GalleryApp({ o }: { o: FixtureOptions }) {
       native: { apps: [], vendors: [], accounts: [{ id: "na_gmail", app: "gmail", label: "", name: "Gmail — lea@example.com", identity: "lea@example.com", status: "ready", error: null, createdAt: NOW - 30 * 24 * 60 * MIN }] },
       imageGeneration: true, video: { provider: null, higgsfield: false },
     } as never);
+    if (p.get("draft") === "1") seedAtelierDraft(o); // lot C: a draft on an older version (the banner, the conflict)
     const settings = p.get("settings");
     if (settings) useStore.getState().openAppSettings(settings as AppSection);
     setReady(true);
     if (p.get("plus") === "1") window.setTimeout(() => document.querySelector<HTMLButtonElement>('.phone-bar [data-dest="more"]')?.click(), 300);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  return ready ? <Shell /> : null;
+  if (!ready) return null;
+  return new URLSearchParams(location.search).get("sizes") === "1" ? <GalleryAgentSizes /> : <Shell />;
 }

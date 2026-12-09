@@ -34,16 +34,17 @@ Ce document suit la réalisation du dossier [README](README.md), [Architecture e
 | Tâches (`TasksView.tsx`) | Missions | Onglet « Tâches » de Missions ; le tableau (kanban) par le bouton « Tableau » | Déplacé (lot B) |
 | Chantiers, tableau de travail (`Chantier.tsx`, `WorkBoard.tsx`) | Missions | Depuis la conversation et l’onglet Pilotage, inchangé | Déplacé — projection commune **lot B** |
 | Routines (réglages d’un agent → Routines) | Missions | Depuis le profil de l’agent | Accès — **lot B** |
-| Créations (`CreationsView.tsx`, `CreationPage.tsx`, `CreationVersion.tsx`) | Créations | Destination « Créations » : catalogue filtrable et page de chaque création, versions (`?view=creations&creation=<id>&version=<id>`, `/creations/<id>/versions/<vid>`) | Nouveau (lot B) |
+| Créations (`CreationsView.tsx`, `CreationPage.tsx`, `CreationVersion.tsx`) | Créations | Destination « Créations » : catalogue filtrable et page de chaque création, versions (`?view=creations&creation=<id>&version=<id>`, `/creations/<id>/versions/<vid>`) ; lot C : l’Atelier Aperçu / Code / Versions (`Atelier.tsx`) | Nouveau (lots B et C) |
 | Documents partagés (`LiveDocs.tsx`) | Créations | Onglet « Documents partagés » de Créations (`?view=documents`) | Déplacé (lot B) |
-| Artifacts et pages (`ArtifactPanel.tsx`, `PageWorkshop.tsx`, Réglages → Pages partagées) | Créations | Depuis la conversation et Réglages | Accès — Atelier (Aperçu / Code / Versions) **lot C** |
+| Artifacts et pages (`ArtifactPanel.tsx`, `PageWorkshop.tsx`, Réglages → Pages partagées) | Créations | Depuis la conversation et Réglages ; dans l’Atelier d’une création, le code d’un artifact React (`ReactArtifactEditor`) et l’atelier d’une page | Accès — réutilisés par l’Atelier (lot C) |
 | Studio vidéo (`VideoStudio.tsx`) | Créations | Depuis la conversation (`?studio=video`) | Accès — **lot C** |
 | Mémoire de l’équipe (Réglages → Mémoire) | Connaissances | Carte « Mémoire de l’équipe » | Accès |
 | Mémoire d’un agent et archives importées (`BotSettings` → Mémoires, `PortableImport.tsx`) | Connaissances | Carte « Mémoire et archives de … » | Accès |
 | Fichiers et dossier d’équipe (panneau de détails, `DiskAndTeamFolder.tsx`) | Connaissances | Carte « Fichiers et dossier d’équipe » | Accès — page Connaissances dédiée (collections, recherche, provenance) **à construire au lot D** |
 | Connaissances (`KnowledgeView.tsx`) | Connaissances | Destination « Connaissances » : les trois cartes ci-dessus | Nouveau (index d’écrans existants) |
-| Équipe (`AgentsView.tsx`, `TeamCards.tsx`) | Agents | Destination « Agents » : une carte par agent, capacités de l’équipe | Nouveau |
-| Réglages d’un agent (`BotSettings.tsx`) | Agents | Bouton « Réglages » d’une carte, menu d’un agent | Accès — profil d’agent recomposé **lot C** |
+| Équipe (`AgentsView.tsx`, `TeamCards.tsx`) | Agents | Destination « Agents » : une carte par agent (bouton « Profil »), capacités de l’équipe | Nouveau |
+| Profil d’un agent (`AgentProfile.tsx`, `AgentProfileSections.tsx`) | Agents | « Profil » d’une carte (`?view=agents&agent=<id>`) | Nouveau (lot C) |
+| Réglages d’un agent (`BotSettings.tsx`) | Agents | Bouton « Réglages » d’une carte, « Réglages avancés » du profil, menu d’un agent | Accès |
 | Créer un agent, modèles d’équipe, catalogue, import `.md`, salon (`Modals.tsx`, `TeamTemplates.tsx`, `Catalogue.tsx`, `TeamMarkdown.tsx`) | Agents | Boutons « Nouveau bot » et « Ajouter autrement » | Accès |
 | Applications (`AppsView.tsx`) | Applications | Destination « Applications » : outils connectés, comptes d’applis, appareils, téléphonie, notifications, services de création | Nouveau |
 | Catalogue d’outils (`ConnectorsModal`) | Applications | « Ajouter une application », action des lignes d’outils | Accès |
@@ -54,7 +55,7 @@ Ce document suit la réalisation du dossier [README](README.md), [Architecture e
 
 ## Adresses
 
-L’écran affiché est dans l’adresse : `?view=<nom>` (`home`, `decisions`, `command`, `today`, `surveillance`, `announcements`, `conversations` avec `&bot=<id>`, `missions` avec `&mission=<id>`, `tasks`, `creations` avec `&creation=<id>&version=<id>`, `documents`, `knowledge`, `agents`, `apps`). Retour et Avance du navigateur passent d’un écran à l’autre ; le rechargement garde l’écran (`web/src/lib/useRoute.ts`).
+L’écran affiché est dans l’adresse : `?view=<nom>` (`home`, `decisions`, `command`, `today`, `surveillance`, `announcements`, `conversations` avec `&bot=<id>`, `missions` avec `&mission=<id>`, `tasks`, `creations` avec `&creation=<id>&version=<id>`, `documents`, `knowledge`, `agents` avec `&agent=<id>` (lot C), `apps`). Retour et Avance du navigateur passent d’un écran à l’autre ; le rechargement garde l’écran (`web/src/lib/useRoute.ts`).
 
 Les anciennes adresses continuent de marcher et sont réécrites : `?view=chat` → `conversations`, `?view=docs` → `documents` (les documents partagés, onglet de Créations ; `?view=tasks` reste l’onglet Tâches de Missions), `?view=inbox` → `decisions`. Celles des e-mails, notifications et alertes (`?view=today`, `?view=surveillance`, `?view=command`, `?bot=<id>`, `?view=security`, `?view=account`, `?artifact=`, `?studio=video`, `?connect=`) gardent leur effet. Des noms français tapés (`?view=accueil`, `connaissances`, `applications`…) sont acceptés.
 
@@ -89,7 +90,7 @@ Le composant `CapabilityRow` montre le nom, la puce d’état (mot + icône), la
 ## Écarts au dossier
 
 - Marque et personnages : voir les décisions ci-dessus.
-- Missions et Créations sont réelles depuis le lot B (voir « Lot B » ci-dessous) ; l’Atelier Aperçu / Code / Versions reste pour le lot C.
+- Missions et Créations sont réelles depuis le lot B (voir « Lot B » ci-dessous) ; l’Atelier Aperçu / Code / Versions et le profil d’agent depuis le lot C.
 - Connaissances est un index d’écrans existants, pas encore la page de sources.
 - Le badge d’Accueil compte les besoins du jour (`/api/today`), l’onglet Décisions les cartes en attente (`/api/inbox`), comme avant.
 - Sur téléphone (lot B), la barre du bas est masquée dans une conversation ; la flèche de l’en-tête ouvre le tiroir (conversations et sept destinations). Il n’y a pas encore d’écran plein de liste des conversations distinct du tiroir.
@@ -107,7 +108,42 @@ Branche `claude/refonte-lot-b` : fusion de `claude/refonte-interface` (lot A) et
 - **Accueil** : « Missions en cours » et « Résultats récents » lisent `GET /api/missions?open=1` et `GET /api/creations` (repli sur les lignes du lot A tant que ces listes ne sont pas lues) ; les décisions gardent leur message exact.
 - **⌘K** trouve les missions et les créations par leur titre. **En direct** : événements `work` (`useWorkData.ts`, `useWorkRevision`), relecture au retour de la connexion ; états chargement, erreur, hors ligne, vide et « il faut d’abord un agent ».
 
+## Lot C — Atelier des créations et profil des agents
+
+Branche `claude/refonte-lot-c` (depuis `claude/refonte-lot-b`).
+
+### Atelier (`Atelier.tsx`, `AtelierPreview.tsx`, `AtelierCode.tsx`, `AtelierVersions.tsx`, `lib/atelier.ts`, `lib/useAtelier.ts`)
+
+- **Un seul contexte de modification** : le brouillon de la personne, posé sur une version de base. Aperçu, Code et Versions sont trois onglets (clavier : flèches, Début, Fin ; sens de lecture respecté en arabe) sur la page de la création, en tête, avant la fiche. Sur téléphone, mêmes onglets (Discussion / Travail / Résultat restent ceux de la conversation).
+- **Aperçu** : le brouillon tel qu’il est tapé — Markdown par le nettoyeur de l’application, HTML dans un cadre `sandbox="allow-scripts"` sans même origine (les règles de l’application empêchent ses scripts d’y tourner ; l’aperçu de la page publiée les fait tourner, et l’écran le dit) ; tout autre fichier avec les visionneuses existantes (`VersionFileView` de `CreationVersion.tsx` : images, vidéos, sons, page épinglée dans son bac à sable).
+- **Code** : l’arbre des fichiers de la version (dossiers d’abord) et un éditeur léger fait ici, faute d’éditeur de code dans l’application (zone de texte, numéros de ligne qui défilent avec elle, police à chasse fixe, sans retour à la ligne, Tab / Maj+Tab indentent les lignes, Échap puis Tab sort de l’éditeur). Une page publiée qui est un artifact React s’ouvre dans **l’éditeur de source existant** (`ReactArtifactEditor` : erreurs de compilation avec leur fichier et leur ligne, « Enregistrer » pour réessayer) ; une fois la page enregistrée, l’Atelier crée la version de la création qui l’épingle, sur la même base ; toute autre page s’ouvre dans **son atelier** (`ArtifactPanel`). Le reste n’est pas du texte et se voit dans Aperçu.
+- **État d’enregistrement** en un mot et une icône : enregistré, modifications non enregistrées, enregistrement…, conflit de version, pas enregistré (avec « Réessayer »), hors ligne (brouillon gardé ici), lecture seule (un membre qui n’est pas propriétaire).
+- **Brouillon local** : `localStorage` sous `atelier:<création>:<version de base>`, écrit à chaque frappe (un quart de seconde après), relu au rechargement, effacé après l’enregistrement ou « Abandonner » ; une mémoire refusée ou cassée ne casse rien. Quitter la page avec un brouillon demande d’abord.
+- **Enregistrer** : la création est relue ; si sa version courante n’est plus la base, rien n’est écrit (conflit) ; sinon chaque fichier modifié est écrit dans la bibliothèque du bot avec la version sur laquelle il a été ouvert (`PUT /bots/:id/files/text`, 409 si le bot l’a changé entre-temps), puis `saveCreationVersion` avec `baseVersionId` et tous les fichiers de la base (bibliothèque et pages ; un rendu de la trajectoire reste dans les versions précédentes). Un 409 `version_conflict` montre la dernière version (qui, quand, résumé) et le choix : **garder mes modifications par-dessus la v{n}** (seuls mes fichiers remplacent les leurs, le reste de la dernière version est gardé), **comparer avec mon brouillon**, ou **abandonner**.
+- **Version d’un bot pendant la modification** : sans brouillon, l’Atelier passe à la nouvelle version et le dit (« Mise à jour : v3 par Atlas ») ; avec un brouillon, un bandeau « Nouvelle version v3 par Atlas » propose comparer, adopter la v3 (abandonne le brouillon) ou continuer — le brouillon n’est jamais remplacé sans geste.
+- **Versions** : liste (auteur, date, résumé, nombre de fichiers), « Restaurer » (nouvelle version ; 409 géré), « Comparer » deux versions ou une version et le brouillon : **Différences** (diff de lignes empilé par fichier, signe, numéro et texte, parties identiques repliées) ou **A / B** (un côté entier à la fois), lisible sur téléphone. Le texte d’une ancienne version vient de `GET /api/creations/:id/versions/:vid/text?path=` (nouveau, propriétaire seulement) : le fichier s’il a encore l’empreinte relevée, sinon la copie gardée par une sauvegarde précédente (les dix dernières, `botfileops.ts` `textAtDigest`) ; sinon l’écran dit que ce texte n’est plus gardé.
+- Lien vers la mission et la conversation d’origine : la fiche de la création (sous l’Atelier).
+
+### Profil d’un agent (`AgentProfile.tsx`, `AgentProfileSections.tsx`, `lib/agentProfile.ts`)
+
+- Adresse stable `?view=agents&agent=<id>` (Retour, rechargement, lien partagé) ; « Profil » sur chaque carte d’Agents remplace les « Détails » provisoires (la consommation du jour reste une ligne). « Réglages avancés » ouvre `BotSettings.tsx`, inchangé.
+- **En-tête** : le grand compagnon (96 px sur sa carte) — la seule grande image ; partout ailleurs, de petites marques (24, 40, 44, 64 px). Nom, rôle, état opérationnel en mot et icône (`command.state.*` : au travail, en attente de toi, erreur, en pause, en veille), jamais déduit de l’humeur du compagnon ; ce qu’il fait maintenant ; « Discuter ».
+- **Identité** : compagnon (sélecteur des compagnons existant), nom, rôle, « À propos », personnalité et ton (instructions), façon de parler (`BotStyleField`). Son bouton n’envoie que ces champs.
+- **Voix** : `BotVoicePicker` (voix actuelle, écouter, changer).
+- **Cerveau** : modèle utilisé, abonnement en cours (`SubscriptionBadge`), choix (`BrainPicker`), santé du modèle, modèles de secours (`BotFallbacks`). « Utiliser ce modèle » n’envoie que `model` : **changer de modèle ne change jamais l’identité** (`sectionPatch`, testé).
+- **Capacités** (mots du contrat de capacités) : ordinateur (propre ou partagé ; à configurer), outils (familles permises sur le total), numéro de téléphone (attribué, à attribuer, téléphonie à relier, refusé par le rôle), canaux (Telegram, Slack, Discord, e-mail) — chacun avec son état et l’action qui le règle. Une réponse non lue donne « Temporairement indisponible », jamais « Disponible ».
+- **Limites** : autonomie, point d’étape de dépense (`BotSpendField`), plafonds (`BotCapsField`), mode nuit (le travail lourd de cet agent attend-il la nuit ? lien vers Réglages → Points quotidiens).
+- **Activité** : missions dont il est responsable, créations récentes, décisions qui t’attendent (chacune ouvre son message exact).
+- **Mémoire** : mémoire de l’agent (Réglages avancés → Mémoires) et mémoire de l’équipe.
+- Agent partagé : lecture seule. Chaque section est protégée : une partie qui échoue à s’afficher ne fait pas tomber le profil.
+
+### Galerie et captures
+
+`node web/scripts/shots-refonte-c.mjs <dossier>` : Atelier (Aperçu, Code, Versions avec comparaison, bandeau d’une nouvelle version, conflit), profil d’agent, Agents, compagnons à 24, 40 et 80 px avec leur état (mouvement réduit), à 1 440 et 390 px, clair et sombre, et en arabe à 390 px. Données d’exemple : `web/src/dev/atelierFixtures.ts` (site en trois versions, `&draft=1` pose un brouillon sur la v2), `GalleryAgentSizes.tsx` (`&sizes=1`).
+
 ## Vérification
+
+Lot C : `web/scripts/atelier.test.mjs` (fichiers modifiables, arbre, brouillon gardé puis effacé, état d’enregistrement, fichiers envoyés, « garder mes modifications », bandeau d’une version d’un bot, diff et repli, touches Tab), `web/scripts/agent-profile.test.mjs` (sections séparées, changement de modèle sans effet sur l’identité, état opérationnel, capacités, mode nuit, adresse, textes), `server/test/missions-creations.test.ts` (texte d’une version tel qu’enregistré, enregistrement de l’Atelier, 409, droits).
 
 Lot B : `web/scripts/missions-ui.test.mjs` (ordre et filtres, mots d’état, conflit, catalogue, adresses et chemins du résolveur, Accueil, mission depuis un message, surfaces du téléphone), `server/test/missions-creations.test.ts` (missions d’une conversation, vignette, chemins servis) ; captures : `node web/scripts/shots-refonte-b.mjs <dossier>` (données d’exemple `web/src/dev/workFixtures.ts`).
 
@@ -116,5 +152,5 @@ Lot B : `web/scripts/missions-ui.test.mjs` (ordre et filtres, mots d’état, co
 ## Lots suivants recommandés
 
 - **Lot B — Missions et contexte** : livré (voir « Lot B » ci-dessus). Reste : un écran plein de liste des conversations sur téléphone, la projection des routines et chantiers comme exécutions visibles sur la page d’une mission.
-- **Lot C — Atelier** : partir de `CreationPage.tsx` / `CreationVersion.tsx` (versions, fichiers, restauration, conflits déjà là) pour l’Atelier Aperçu / Code / Versions avec brouillon et conflits ; profil d’agent recomposé (identité, rôle, capacités, limites) à partir de `BotSettings`.
-- **Lot D — Connaissances et Applications** : page des sources (mémoire, archives, fichiers, collections, provenance, recherche) ; une page par application (comptes, périmètres, journal d’accès) ; projection serveur des capacités par compte et par agent, y compris « non livrée » pour les lignes A_FAIRE du CSV.
+- **Lot C — Atelier et profils** : livré (voir « Lot C » ci-dessus). Reste : un aperçu du brouillon HTML qui fait tourner ses scripts (il faudrait servir le brouillon depuis l’origine des pages), un éditeur de code plus riche si l’usage le demande, les fichiers d’une version qui ne sont pas dans la bibliothèque (rendus) modifiables.
+- **Lot D — Connaissances et Applications** : page des sources (mémoire, archives, fichiers, collections, provenance, recherche) ; une page par application (comptes, périmètres, journal d’accès) ; projection serveur des capacités par compte et par agent, y compris « non livrée » pour les lignes A_FAIRE du CSV. Partir de `lib/agentProfile.ts` `agentCapabilities` (capacités d’un agent calculées côté web aujourd’hui) et de `server/src/clientshared/capabilities.ts` : la projection serveur doit les remplacer, et le profil comme Applications la liront.

@@ -1036,3 +1036,13 @@ Conception : [experience/MISSIONS-CREATIONS.md](experience/MISSIONS-CREATIONS.md
 | Événements et révisions | Fait | Événement `work` avec la révision, aux lecteurs autorisés seulement ; client web `lib/workEvents.ts`, `useWorkRevision` | `server/src/workcore.ts`, `web/src/lib/workEvents.ts` ; test `web/scripts/work-events.test.mjs` |
 | Outils des bots | Fait | `mission_create`, `mission_update`, `creation_save_version` (conflit dit au bot), `creation_link` ; liens automatiques des pages, artifacts et fichiers produits pendant la mission ; `creation_render` enregistre aussi une version | `server/src/agent/missiontools.ts`, `agent/creations.ts` |
 | Migration et reprise | Fait | Migration 034 additive et rejouable sans doublon (cartes → missions, rendus → versions) | `server/src/migrations/034-missions-creations.ts` ; test `server/test/missions-migration.test.ts` |
+
+## Refonte, lot C — Atelier des créations et profil des agents (09/12/2026)
+
+Détail : [experience/MISE-EN-OEUVRE.md](experience/MISE-EN-OEUVRE.md), « Lot C ».
+
+| Fonction | État | Ce qui est fait | Où |
+|---|---|---|---|
+| Atelier Aperçu / Code / Versions | Fait | Un seul contexte de modification (brouillon sur une version de base), état d'enregistrement en mot et icône, brouillon gardé dans le navigateur, enregistrement avec la version de base, conflit 409 (garder mes modifications par-dessus la dernière, comparer, abandonner), version d'un bot montrée en bandeau, comparaison empilée ou A / B. Reste : scripts du brouillon HTML dans l'aperçu, rendus de la trajectoire modifiables | `web/src/components/Atelier*.tsx`, `web/src/lib/atelier.ts`, `useAtelier.ts` ; tests `web/scripts/atelier.test.mjs`, `server/test/missions-creations.test.ts` |
+| Texte d'une ancienne version | Fait | `GET /api/creations/:id/versions/:vid/text` : le fichier s'il a l'empreinte enregistrée, sinon la copie gardée (dix dernières), sinon « plus gardé » | `server/src/botfileops.ts` (`textAtDigest`), `missionroutes.ts` |
+| Profil d'un agent | Fait | `?view=agents&agent=<id>` : identité, voix, cerveau (le modèle seul est envoyé), capacités avec état et action, limites, activité, mémoire ; réglages avancés inchangés | `web/src/components/AgentProfile.tsx`, `AgentProfileSections.tsx`, `web/src/lib/agentProfile.ts` ; test `web/scripts/agent-profile.test.mjs` |

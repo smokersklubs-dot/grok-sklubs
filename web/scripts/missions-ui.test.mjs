@@ -93,7 +93,7 @@ test("conflict flow: only the changed fields are sent with their revision; after
   assert.match(page, /conflictOf\(e\)/);
   assert.match(page, /revision_conflict/);
   assert.match(page, /mission\.conflict\.reapply/);
-  const cr = read("../src/components/CreationPage.tsx");
+  const cr = read("../src/components/AtelierVersions.tsx");
   assert.match(cr, /version_conflict/, "a restore on a stale base shows the latest version");
 });
 
@@ -133,7 +133,7 @@ test("addresses: Missions and Créations are destinations of their own, their ol
   assert.equal(searchFor("missions", "?view=home", null, { ...NOTHING_OPEN, mission: "mis_1" }), "?view=missions&mission=mis_1");
   assert.equal(searchFor("creations", "?view=missions&mission=mis_1", null, { mission: "mis_1", creation: "cre_2", version: "crv_3" }), "?view=creations&creation=cre_2&version=crv_3", "only the destination's own item");
   assert.equal(searchFor("home", "?view=missions&mission=mis_1", null, { ...NOTHING_OPEN, mission: "mis_1" }), "?view=home");
-  assert.deepEqual(workFromSearch("?view=creations&creation=cre_2&version=crv_3"), { mission: null, creation: "cre_2", version: "crv_3" });
+  assert.deepEqual(workFromSearch("?view=creations&creation=cre_2&version=crv_3"), { mission: null, creation: "cre_2", version: "crv_3", agent: null });
   assert.deepEqual(workFromSearch("?mission=../../etc&version=crv_1"), NOTHING_OPEN, "anything that is not an id is ignored; no version without its création");
 });
 

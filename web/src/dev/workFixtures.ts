@@ -7,12 +7,13 @@
 import type { CreationDetail, CreationSummary, CreationVersion, MissionDetail, MissionSummary, WorkEvent } from "../types";
 import { NOW, type FixtureOptions } from "./fixtures";
 import samplePage from "./sample-page.html?url";
+import { atelierFixture } from "./atelierFixtures"; // lot C: the Atelier's sample website
 
 const MIN = 60_000;
 const H = 60 * MIN;
 const JUNO = "cmd_juno", ATLAS = "cmd_atlas", NOVA = "cmd_nova", ORBIT = "cmd_orbit";
 
-export interface WorkFixture { missions: MissionDetail[]; creations: CreationDetail[]; texts: Record<string, string> }
+export interface WorkFixture { missions: MissionDetail[]; creations: CreationDetail[]; texts: Record<string, string>; versionTexts: Record<string, string> }
 
 export function workFixture(o: FixtureOptions): WorkFixture {
   const L = (fr: string, en: string) => (o.lang === "fr" ? fr : en);
@@ -96,7 +97,9 @@ export function workFixture(o: FixtureOptions): WorkFixture {
       "# Supplier comparison (sample data)\n\n| Supplier | Unit price | Lead time | Minimum |\n|---|---|---|---|\n| PackPro | €0.42 | 6 days | 500 |\n| Cartonnages du Rhône | €0.39 | 9 days | 1,000 |\n| Boîtes & Co | €0.47 | 4 days | 250 |\n\n**Recommendation**: Cartonnages du Rhône, 18% cheaper than today."),
     "faq/hiver.md": L("# FAQ hiver (exemple)\n\n1. **Livrez-vous avant Noël ?** Oui, jusqu’au 20 décembre.", "# Winter FAQ (sample)\n\n1. **Do you deliver before Christmas?** Yes, until 20 December."),
   };
-  return { missions, creations, texts };
+  const site = atelierFixture(o);
+  creations.unshift(site.creation);
+  return { missions, creations, texts, versionTexts: site.texts };
 }
 
 /** The sample files of a version, from web/public and the gallery's sample page. */
@@ -130,6 +133,12 @@ export function workGet(w: WorkFixture, path: string, search: URLSearchParams): 
   if (m) { const x = w.creations.find((y) => y.id === decodeURIComponent(m![1])); return x ? { creation: x } : null; }
   m = /^\/creations\/([^/]+)\/versions\/([^/]+)$/.exec(path);
   if (m) { const v = w.creations.flatMap((c) => c.versions).find((y) => y.id === decodeURIComponent(m![2])); return v ? { version: v } : null; }
+  m = /^\/creations\/([^/]+)\/versions\/([^/]+)\/text$/.exec(path);
+  if (m) {
+    const vid = decodeURIComponent(m[2]), p = search.get("path") ?? "";
+    const text = w.versionTexts[`${vid}:${p}`] ?? w.texts[p];
+    return text != null ? { path: p, text, exact: true, libraryVersion: "demo" } : null;
+  }
   m = /^\/bots\/[^/]+\/files\/text$/.exec(path);
   if (m) { const p = search.get("path") ?? ""; return w.texts[p] ? { path: p, text: w.texts[p], version: "demo", size: w.texts[p].length } : null; }
   return null;
