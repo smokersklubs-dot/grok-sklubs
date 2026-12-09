@@ -84,3 +84,9 @@
 .wf-canvas-node[data-runtime="running"],.wf-canvas-node[data-runtime="checking"] { border-color:var(--accent); }
 .wf-canvas-node[data-runtime="accepted"] { border-color:var(--ok); }
 .wf-canvas-node[data-runtime="blocked"] { border-color:var(--danger); }
+
+.wf-canvas-edges g[data-verified="true"] { stroke:var(--ok); }
+.wf-canvas-edges .wf-transfer-pulse { animation:wf-transfer-confirmed 1.2s ease-out 1; }
+@keyframes wf-transfer-confirmed { 0% { opacity:.5; stroke-width:2; } 45% { opacity:1; stroke-width:5; } 100% { opacity:1; stroke-width:2; } }
+.wf-transfer-list { color:var(--text-2); overflow-wrap:anywhere; }
+@media (prefers-reduced-motion:reduce) { .wf-canvas-edges .wf-transfer-pulse { animation:none; } }

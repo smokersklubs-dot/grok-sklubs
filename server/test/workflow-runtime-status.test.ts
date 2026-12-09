@@ -21,3 +21,16 @@ test("WF03: rejects drift and unavailable agents, and never invents task success
  assert.ok(projectWorkflowRuntime(draft,"owner",1,project(),[],()=>true).nodes.every(n=>n.state==="unknown"));
  const p=project();p.status="proposed";assert.ok(projectWorkflowRuntime(draft,"owner",1,p,[],()=>true).nodes.every(n=>n.state==="planned"));
 });
+
+
+test("WF03: verified transfer metadata maps only to matching edges and observed attempts",()=>{
+ const receipts=[{task_key:"wf-2",upstream_key:"wf-1",attempt:1,batch_id:"batch-a",files:2,bytes:25,verified_at:100},
+ {task_key:"wf-2",upstream_key:"wf-1",attempt:2,batch_id:"future",files:1,bytes:2,verified_at:110},
+ {task_key:"wf-2",upstream_key:"unknown",attempt:1,batch_id:"other",files:1,bytes:2,verified_at:110}];
+ const p=projectWorkflowRuntime(draft,"owner",4,project(),tasks,()=>true,123,receipts);
+ assert.equal(p.workflowId,"wf");
+ assert.deepEqual(p.transfers,[{edgeId:"e2",receiptId:"batch-a:e2",attempt:1,files:2,bytes:25,verifiedAt:100}]);
+ const changed=project();changed.plan!.edges=[];
+ assert.deepEqual(projectWorkflowRuntime(draft,"owner",4,changed,tasks,()=>true,123,receipts).transfers,[]);
+ assert.deepEqual(projectWorkflowRuntime(draft,"owner",4,project(),tasks,()=>false,123,receipts).transfers,[]);
+});

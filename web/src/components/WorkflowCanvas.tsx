@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { BotAvatar } from "./Avatar";
 import type { Bot } from "../types";
 import type { WorkflowRuntimeStatus, WorkflowNodeStatus } from "../../../server/src/workflow-runtime-status.js";
@@ -9,9 +9,23 @@ const clamp=(n:number)=>Math.max(0,Math.min(WORKFLOW_POSITION_MAX,Math.round(n))
 type Drag={id:string;pointer:number;startX:number;startY:number;origin:WorkflowPosition;position:WorkflowPosition};
 type Props={draft:WorkflowDraft;selected:string;disabled:boolean;labels:Record<WorkflowNodeKind,string>;agents:Bot[];runtime:WorkflowRuntimeStatus|null;onSelect:(id:string)=>void;onMove:(id:string,position:WorkflowPosition)=>void};
 
-/** A draft canvas, not an execution monitor. Edges display actual saved dependencies only. */
+/** Draft dependencies and observed, verified copy receipts; no fabricated live messages. */
 export function WorkflowCanvas({draft,selected,disabled,labels,agents,runtime,onSelect,onMove}:Props){
   const states=new Map(runtime?.nodes.map(n=>[n.nodeId,n.state])??[]);
+  const transfers=new Map(runtime?.transfers.map(t=>[t.edgeId,t])??[]);
+  const prior=useRef<{scope:string;ids:Set<string>}|null>(null);
+  const [pulses,setPulses]=useState<Set<string>>(new Set());
+  useEffect(()=>{
+    if(!runtime){prior.current=null;setPulses(new Set());return;}
+    const scope=runtime.workflowId+":"+runtime.revision+":"+runtime.chantierId;
+    const ids=new Set(runtime.transfers.map(t=>t.receiptId));
+    const previous=prior.current;
+    prior.current={scope,ids};
+    const fresh=previous?.scope===scope?runtime.transfers.filter(t=>!previous.ids.has(t.receiptId)&&runtime.observedAt-t.verifiedAt<=15000).map(t=>t.edgeId):[];
+    setPulses(new Set(fresh));
+    const timer=window.setTimeout(()=>setPulses(new Set()),1800);
+    return()=>window.clearTimeout(timer);
+  },[runtime]);
   const statusLabels:Record<WorkflowNodeStatus["state"],string>={waiting:"En attente",running:"En cours",checking:"Vérification",accepted:"Accepté",repairing:"Correction",blocked:"Bloqué",stopped:"Arrêté",planned:"À approuver",unknown:"Inconnu"};
   const drag=useRef<Drag|null>(null);
   const [temporary,setTemporary]=useState<{id:string;position:WorkflowPosition}|null>(null);
@@ -45,7 +59,8 @@ export function WorkflowCanvas({draft,selected,disabled,labels,agents,runtime,on
             const a=positions.get(edge.source),b=positions.get(edge.target);if(!a||!b)return null;
             const x1=a.x+NODE_W,y1=a.y+NODE_H/2,x2=b.x,y2=b.y+NODE_H/2;
             const bend=Math.max(36,Math.abs(x2-x1)/2);
-            return <g key={edge.id}><path d={`M${x1} ${y1} C${x1+bend} ${y1} ${x2-bend} ${y2} ${x2} ${y2}`}/><path d={`M${x2-7} ${y2-4} L${x2} ${y2} L${x2-7} ${y2+4}`}/></g>;
+            const receipt=transfers.get(edge.id);
+            return <g key={edge.id} data-verified={receipt?"true":undefined} className={receipt&&pulses.has(edge.id)?"wf-transfer-pulse":undefined}><path d={`M${x1} ${y1} C${x1+bend} ${y1} ${x2-bend} ${y2} ${x2} ${y2}`}/><path d={`M${x2-7} ${y2-4} L${x2} ${y2} L${x2-7} ${y2+4}`}/></g>;
           })}
         </svg>
         {draft.nodes.map(n=>{
@@ -66,6 +81,11 @@ export function WorkflowCanvas({draft,selected,disabled,labels,agents,runtime,on
         })}
       </div>
     </div>
-    <p className="wf-canvas-hint">Les avatars reflètent l’état général de leurs agents. Les libellés de suivi proviennent du chantier associé ; les liens représentent des dépendances, pas des transferts confirmés.</p>
+    <p className="wf-canvas-hint">Les avatars reflètent l’état général des agents. Les liens verts signalent une copie vérifiée enregistrée, et non une lecture confirmée par le destinataire.</p>
+    {!!runtime?.transfers.length&&<ul className="wf-transfer-list" aria-label="Copies vérifiées">{runtime.transfers.map(t=>{
+      const edge=draft.edges.find(e=>e.id===t.edgeId);
+      const label=(id:string|undefined)=>draft.nodes.find(n=>n.id===id)?.label??"Étape";
+      return <li key={t.receiptId}>{label(edge?.source)} → {label(edge?.target)} : {t.files} fichier(s), {t.bytes} octets · tentative {t.attempt} · {new Date(t.verifiedAt).toLocaleTimeString()}</li>;
+    })}</ul>}
   </section>;
 }

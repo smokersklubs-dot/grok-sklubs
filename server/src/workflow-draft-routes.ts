@@ -6,7 +6,7 @@
 import type { Context, Hono } from "hono";
 import { db, q } from "./db.js";
 import { chantiers, tasks } from "./chantiers.js";
-import { projectWorkflowRuntime, type WorkflowRuntimeStatus } from "./workflow-runtime-status.js";
+import { projectWorkflowRuntime, type WorkflowRuntimeStatus, type TransferRow } from "./workflow-runtime-status.js";
 import { workflowChantierProposal } from "./workflow-chantier-proposal.js";
 import { bots, type UserRecord } from "./store.js";
 import { universalCapabilities } from "./universal-capability-source.js";
@@ -131,11 +131,13 @@ export function registerWorkflowDraftRoutes(api: Hono<E>) {
     if(!item)return c.json({error:"Workflow not found."},404);
     if(item.revision!==revision)return c.json({error:"Workflow changed; reload before monitoring."},409);
     const link=q.get<{chantier_id:string;fingerprint:string}>("SELECT chantier_id,fingerprint FROM workflow_chantier_links WHERE owner_id=? AND draft_id=? AND revision=?",ownerId,id,revision);
-    const base={revision,observedAt:Date.now(),chantierId:null,chantierStatus:null,nodes:[]};
+    c.header("Cache-Control","private, no-store");
+    const base={workflowId:id,revision,observedAt:Date.now(),chantierId:null,chantierStatus:null,nodes:[],transfers:[]};
     if(!link)return c.json({ ...base,state:"unlinked"} satisfies WorkflowRuntimeStatus);
     if(link.fingerprint!==planWorkflowDraft(item.draft,ownerId).fingerprint)return c.json({...base,state:"unavailable"} satisfies WorkflowRuntimeStatus);
     const project=chantiers.owned(ownerId,link.chantier_id);
-    return c.json(projectWorkflowRuntime(item.draft,ownerId,revision,project,project?tasks.of(project.id):[],agent=>eligibleAgent(ownerId,agent)));
+    const receipts=project?q.all<TransferRow>("SELECT task_key,upstream_key,attempt,batch_id,files,bytes,verified_at FROM workflow_transfer_receipts WHERE chantier_id=? ORDER BY verified_at DESC,batch_id DESC LIMIT 300",project.id):[];
+    return c.json(projectWorkflowRuntime(item.draft,ownerId,revision,project,project?tasks.of(project.id):[],agent=>eligibleAgent(ownerId,agent),Date.now(),receipts));
   });
   api.post("/workflow-drafts/:id/chantier-proposal", async c=>{
     try {

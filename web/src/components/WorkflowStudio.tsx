@@ -246,7 +246,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
             {runtime?.chantierId&&<button type="button" className="btn btn-small" onClick={()=>openChantiers({kind:"page",id:runtime.chantierId!})}>Ouvrir le chantier associé</button>}
             <button type="button" className="btn btn-small" onClick={()=>setMonitorEpoch(n=>n+1)}>Actualiser</button>
           </section>}
-          <WorkflowCanvas key={edited.id} draft={edited} selected={source?.id ?? ""} disabled={busy} labels={LABELS} agents={eligibleBots} runtime={!dirty&&runtime?.revision===current.revision&&runtime.state==="linked"?runtime:null} onSelect={setSourceId} onMove={moveNode}/>
+          <WorkflowCanvas key={edited.id} draft={edited} selected={source?.id ?? ""} disabled={busy} labels={LABELS} agents={eligibleBots} runtime={!dirty&&runtime?.workflowId===edited.id&&runtime.revision===current.revision&&runtime.state==="linked"?runtime:null} onSelect={setSourceId} onMove={moveNode}/>
           <ol className="wf-steps" aria-label="Étapes du workflow">
             {edited.nodes.map((node, idx) => <li key={node.id} className="wf-step">
               <span className="wf-step-index" aria-hidden="true">{idx + 1}</span>
