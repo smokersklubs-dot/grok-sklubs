@@ -2,6 +2,7 @@ import {randomUUID,createHash} from "node:crypto";
 import {q} from "./db.js";
 import {sealValue,unsealValue} from "./datakey.js";
 import {bots} from "./store.js";
+import {boundedGameCheckpoint} from "./creative-game-checkpoint.js";
 import {parseGameProject,projectDigest,editGameLevels,registerGameAsset,type GameProject} from "./creative-game-project.js";
 import type {DirectorScope} from "./creative-director-store.js";
 export const gameProjectsEnabled=()=>process.env.CREATIVE_GAME_PROJECTS_ENABLED==="1";
@@ -48,6 +49,20 @@ export const gameProjectStore={
   if(JSON.stringify(e.scope)!==JSON.stringify(scope(s))||e.projectId!==r.id||e.assetId!==assetId||e.sha256!==data.sha256||typeof e.base64!=="string"||e.base64.length>2666672)return fail();
   const bytes=Buffer.from(e.base64,"base64");if(bytes.length!==data.size||createHash("sha256").update(bytes).digest("hex")!==data.sha256)return fail();
   return {bytes,asset:a,digest:p.digest};
+ },
+ saveCheckpoint(s:DirectorScope,id:unknown,expectedRevision:unknown,expectedDigest:unknown,raw:unknown){
+  return q.tx(()=>{const r=row(s,id),p=decode(s,r);if(p.state.revision!==expectedRevision||p.digest!==expectedDigest)return fail();const snapshot=boundedGameCheckpoint(p.state,raw),sealed=sealValue(JSON.stringify({scope:scope(s),projectId:r.id,digest:p.digest,snapshot}));
+   q.run("INSERT INTO creative_game_checkpoints(project_id,revision,project_digest,snapshot_enc,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(project_id) DO UPDATE SET revision=excluded.revision,project_digest=excluded.project_digest,snapshot_enc=excluded.snapshot_enc,updated_at=excluded.updated_at",r.id,r.revision,p.digest,sealed,Date.now());
+   return {id:r.id,revision:r.revision,digest:p.digest,stored:true,gameplayVerified:false};
+  });
+ },
+ readCheckpoint(s:DirectorScope,id:unknown,expectedRevision:unknown,expectedDigest:unknown){
+  const r=row(s,id),p=decode(s,r);if(p.state.revision!==expectedRevision||p.digest!==expectedDigest)return fail();
+  const found=q.get<{revision:number;project_digest:string;snapshot_enc:string}>("SELECT revision,project_digest,snapshot_enc FROM creative_game_checkpoints WHERE project_id=?",r.id);
+  if(!found||found.revision!==r.revision||found.project_digest!==p.digest)return fail();
+  const plain=unsealValue(found.snapshot_enc);if(!plain)return fail();const e=JSON.parse(plain);
+  if(e.projectId!==r.id||e.digest!==p.digest||JSON.stringify(e.scope)!==JSON.stringify(scope(s)))return fail();
+  return boundedGameCheckpoint(p.state,e.snapshot);
  },
  remove(s:DirectorScope,id:unknown,expectedRevision:unknown,expectedDigest:unknown){
   return q.tx(()=>{const r=row(s,id),old=decode(s,r);if(r.revision!==expectedRevision||old.digest!==expectedDigest)return fail();const result=q.run("DELETE FROM creative_game_projects WHERE "+where+" AND revision=?",...scope(s),r.id,r.revision);if(Number(result.changes)!==1)return fail();return {deleted:true,notes:"Live game project removed; exported files, messages and backups are unchanged."};});
