@@ -81,14 +81,14 @@ export function registerDesignRoutes(api: Hono<E>) {
     if (r === "conflict") return err(c, 409, "design.err.conflict");
     return c.json({ design: r, creation: await toCreation(user(c).id, r, String(b.note ?? "")) });
   }));
-  api.delete("/design/docs/:id", (c) => c.json({ removed: designs.remove(user(c).id, c.req.param("id")) }));
+  api.delete("/design/docs/:id", (c) => (designs.remove(user(c).id, c.req.param("id")) ? c.json({ removed: true }) : err(c, 404, "design.err.missing")));
   api.put("/design/docs/:id/bot", async (c) => {
     const b = await body(c);
     const botId = b.botId ? String(b.botId) : null;
     if (botId && !bots.owned(user(c).id, botId)) return err(c, 404, "design.err.bot");
     return designs.setBot(user(c).id, c.req.param("id"), botId) ? c.json({ ok: true }) : err(c, 404, "design.err.missing");
   });
-  api.get("/design/docs/:id/versions", (c) => c.json({ versions: designs.versions(user(c).id, c.req.param("id")) }));
+  api.get("/design/docs/:id/versions", (c) => (designs.get(user(c).id, c.req.param("id")) ? c.json({ versions: designs.versions(user(c).id, c.req.param("id")) }) : err(c, 404, "design.err.missing")));
   api.get("/design/docs/:id/versions/:n", (c) => { const v = designs.version(user(c).id, c.req.param("id"), Number(c.req.param("n"))); return v ? c.json({ doc: v }) : err(c, 404, "design.err.missing"); });
   api.post("/design/docs/:id/restore/:n", (c) => guard(c, async () => {
     const id = c.req.param("id"), n = Number(c.req.param("n"));
@@ -116,7 +116,7 @@ export function registerDesignRoutes(api: Hono<E>) {
     }
   });
 
-  api.get("/design/docs/:id/proposals", (c) => c.json({ proposals: proposals.list(user(c).id, c.req.param("id")).map((p) => withPreview(user(c).id, p)) }));
+  api.get("/design/docs/:id/proposals", (c) => (designs.get(user(c).id, c.req.param("id")) ? c.json({ proposals: proposals.list(user(c).id, c.req.param("id")).map((p) => withPreview(user(c).id, p)) }) : err(c, 404, "design.err.missing")));
   api.post("/design/docs/:id/assist", (c) => guard(c, async () => {
     const b = await body(c);
     const d = designs.get(user(c).id, c.req.param("id"));

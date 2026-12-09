@@ -160,7 +160,9 @@ test("routes: versions, creation link, accept/reject, conflicts, isolation betwe
   assert.equal((await B.request(`/design/docs/${id}/export?format=png`)).status, 404);
   assert.equal((await B.request(`/design/docs/${id}`, json("PUT", { doc: sample() }))).status, 404);
   assert.deepEqual(await (await B.request("/design/docs")).json(), { docs: [] });
-  assert.equal((await B.request(`/design/docs/${id}`, json("DELETE"))).status, 200);
+  assert.equal((await B.request(`/design/docs/${id}`, json("DELETE"))).status, 404);
+  assert.equal((await B.request(`/design/docs/${id}/versions`)).status, 404);
+  assert.equal((await B.request(`/design/docs/${id}/proposals`)).status, 404);
   assert.ok(designs.get(alice.id, id), "still there");
   assert.equal((await B.request(`/design/docs/${id}/bot`, json("PUT", { botId: aliceBot.id }))).status, 404, "not Bob's bot");
   // Linked to Alice's bot: a saved version is a render of a « Création ».

@@ -177,6 +177,9 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   // WF01 / SM01 (workflow-draft-routes.ts, social-draft-routes.ts): A's workflow draft and A's social post draft.
   ids.workflow = (await A("POST", "/workflow-drafts", { id: "wf_alpha", ownerId: userA, version: 1, status: "draft", nodes: [{ id: "start", kind: "trigger", label: "ALPHASECRET start" }], edges: [] })).json.item.draft.id;
   ids.social = (await A("POST", "/social/drafts", { id: "social_alpha", ownerId: userA, status: "draft", title: "ALPHASECRET post", text: "ALPHASECRET text", platforms: ["linkedin"], scheduledAt: null, altText: "" })).json.item.draft.id;
+  // Design Studio (design-routes.ts): A's design and a pending proposal of its local assistant.
+  ids.design = (await A("POST", "/design/docs", { title: "ALPHASECRET design", studio: "graphic", systemId: "sklubot", doc: { v: 1, width: 400, height: 300, pages: [{ id: "p1", name: "ALPHASECRET page", background: "#ffffff", nodes: [{ id: "t1", type: "text", text: "ALPHASECRET", x: 3, y: 3, w: 200, h: 40, fill: "#eeeeee" }] }] } })).json.design.id;
+  ids.designProposal = (await A("POST", `/design/docs/${ids.design}/assist`, { kind: "contrast", pageId: "p1" })).json.proposal.id;
   ids.planInvite = (await A("POST", "/admin/invites", { planId: "free", email: "later@example.com" })).json?.invite?.id ?? "pinv_none";
   if (HOSTED) assert.notEqual(ids.planInvite, "pinv_none", "the operator made a plan invitation");
 });
@@ -296,6 +299,8 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "published:id": ids.pub,
     // WF01 / SM01: A's workflow and social drafts (each account has its own drafts: anyone else gets 404).
     "workflow-drafts:id": ids.workflow, "drafts:id": ids.social,
+    // Design Studio: a public design system id; A's design, one of its versions, A's pending proposal.
+    "systems:sid": "sklubot", "docs:id": ids.design, "versions:n": "1", "restore:n": "1", "proposals:pid": ids.designProposal,
   };
   if (param === "action" && prev2 === "reach") return "login";
   if (param === "rid" && prev2 === "resources") return "a_conn";
@@ -337,6 +342,7 @@ const BOT_CHANNEL = new Set(["POST /mcp/:botId", "GET /mcp/:botId", "DELETE /mcp
  * any lookup, or scoped to the caller. Each with why; the body must match, and A's thing must still be there (last test).
  */
 const NOT_REVEALING: Record<string, { status: number; body?: RegExp; why: string }> = {
+  "GET /design/systems/:sid": { status: 200, body: /"id":"sklubot"/, why: "the house design system is the same for every account (no account data); a brand kit is only ever the caller's own" },
   "PUT /freellmapi/:provider": { status: 400, why: "a missing key is rejected before looking up any account connection" },
   "DELETE /freellmapi/:provider": { status: 200, body: /"id":"openrouter"[^}]+"connected":false/, why: "removes only the caller's key, and returns their connection status" },
   "GET /relay/devices/:id/last": { status: 204, why: "no picture: the same for a device that is not the caller's (listDevices(user) first)" },

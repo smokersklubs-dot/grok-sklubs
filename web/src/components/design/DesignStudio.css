@@ -220,3 +220,7 @@ textarea.ds-input { min-height: 72px; resize: vertical; }
   .ds-studio, .ds-studio-icon, .ds-hero-art video { animation: none; transition: none; }
   .ds-studio:hover { transform: none; }
 }
+/* Touch screens: every control of the studio is at least 44 px tall (web/scripts/touch-targets.test.mjs). */
+@media (pointer: coarse) {
+  .ds-btn, .ds-icon-btn, .ds-tab, .ds-art-btn { min-height: 44px; }
+}
