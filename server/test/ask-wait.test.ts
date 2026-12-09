@@ -95,7 +95,13 @@ test("wait: the teammate's answer comes back into the same turn, and its turn is
   assert.ok(mine.some((r) => r.body.kind === "message" && r.body.text.includes("Done: Helper answered")));
   // The message is in the helper's chat as usual, and its queue row kept the route (so a restart still delivers it).
   const queued = q.all<{ trigger: string }>("SELECT trigger FROM bot_queue WHERE bot_id = ?", helper.id).map((r) => JSON.parse(r.trigger));
-  assert.ok(queued.some((t) => t.kind === "bot" && t.ask && t.ask.fromId === asker.id));
+  const routed = queued.find((t) => t.kind === "bot" && t.ask && t.ask.fromId === asker.id);
+  assert.ok(routed);
+  const receipt = q.get<{ disposition: string; history_stored_at: number | null }>(
+    "SELECT disposition, history_stored_at FROM agent_ask_receipts WHERE ask_id = ? AND asker_id = ? AND responder_id = ?",
+    routed.ask.id, asker.id, helper.id);
+  assert.equal(receipt?.disposition, "live_offered");
+  assert.equal(typeof receipt?.history_stored_at, "number", "native tool result must be committed before caller-history ACK");
 });
 
 test("timeout: the wait ends, the tool says so, and the answer arrives later as an ordinary message", async () => {
