@@ -25,3 +25,7 @@ A new capability is not integrated merely because its module, test or design exi
 
 ## Reprise multi-agent
 Pour C01–C04 / OSA04, lire [le point de reprise](docs/intelligence/SKLUBOT-AGENT-HANDOFF.md) puis le fichier STATUS référencé. Actualiser la tête Git avant chaque lot, exécuter les tests réellement et documenter les preuves. Ce guide n'est pas une certification de production.
+
+
+### Réconciliation multi-chantiers et journal obligatoire
+Sur la branche `integration/c01-c04-main-reconciliation` (PR #145), lire en premier [MASTER-INTEGRATION-GATES.md](docs/intelligence/MASTER-INTEGRATION-GATES.md), puis les notes REA qui y sont référencées. Le registre de consolidation est chronologique : les décisions les plus récentes remplacent les réservations de migrations provisoires antérieures. Avant chaque lot, vérifier la tête des branches sources et du candidat. Après chaque lot, ajouter les SHA source/candidat, fichiers et commits, migrations réservées, commandes réellement exécutées, résultats et blocages, puis la prochaine action concrète. Ne jamais présenter un test écrit comme exécuté ; ne jamais écraser des modifications concurrentes ni supprimer la protection de lignée SQLite. Ne pas fusionner main ni déployer avant réception. Respecter les restrictions de données privées SKLUBS déjà énoncées.
