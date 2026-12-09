@@ -107,3 +107,7 @@ On the actual GLB/216-portrait branch claude/tripo-boule-3d, six commits a98860e
 
 ## OSA04.3 — UI policy and blocked-operation first tranche
 Native terminal responses now carry the validated policy; list exposes an explicit operationBlocked result when the registry refuses a token (no Docker call, no automatic retry). The panel consumes the actual limit, shows duration and an FR/EN operator-review notice. Does not distinguish active from abandoned locks, restore sessions, clear a lock or implement multi-host fencing. Build/i18n/UI tests pending. See SKLUBOT-AGENT-HANDOFF.md for verified-state handoff and all outstanding acceptance gates.
+
+
+## C01–C04.5 — strategic objective recovery guard
+The existing native draft creation event is now also a durable guard against implicit recreation after a linked Chantier is deleted (foreign key becomes null). The owner-scoped report shows unavailable objectives and the ChiefStrategy panel displays an explicit unavailable explanation, without offering another draft action. Scope edits and draft retries return conflict for a previously delegated objective with no native link; priority/deadline edits remain possible. No scheduler, extra database, provider call or new permission. Regression scenario added to command.test.ts (actual SQLite FK removal, retry, scope and cross-account rejection); not executed locally in this connector environment. Full CI and live qualification pending. The guard relies on retained creation events; no recovery of deleted projects or replacement mission is claimed.

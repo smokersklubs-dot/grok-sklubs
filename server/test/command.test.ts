@@ -338,3 +338,31 @@ test("strategic objectives persist, report deadlines, and delegate only one nati
  setPrivateBot(bots.byId(id.ada)!,false);
  await call("a","DELETE",`/sections/${dept.id}`);
 });
+
+
+test("strategic objective never recreates a deleted native project implicitly",async()=>{
+ const url="/command/objectives";
+ const created=await call("a","POST",url,{title:"Deleted project guard",brief:"Prepare an isolated draft"});
+ assert.equal(created.status,201,created.text);
+ const idObjective=created.json.id,one=url+"/"+idObjective;
+ const draft=await call("a","POST",one+"/draft",{plannerBotId:id.ada});
+ assert.equal(draft.status,200,draft.text);
+ assert.ok(draft.json.chantierId);
+ try {
+  // Simulate native project removal; the objective FK is ON DELETE SET NULL.
+  q.run("DELETE FROM chantiers WHERE id=?",draft.json.chantierId);
+  const stored=q.get<{chantier_id:string|null}>("SELECT chantier_id FROM chief_objectives WHERE id=?",idObjective);
+  assert.equal(stored?.chantier_id,null);
+  const report=await call("a","GET",url);
+  const objective=report.json.objectives.find((o:any)=>o.id===idObjective);
+  assert.equal(objective.status,"unavailable");assert.equal(objective.chantierId,null);
+  assert.ok(report.json.report.unavailable>=1);
+  assert.equal((await call("a","PATCH",one,{brief:"Change scope"})).status,409);
+  assert.equal((await call("a","POST",one+"/draft",{plannerBotId:id.ada})).status,409);
+  assert.equal((await call("b","POST",one+"/draft",{plannerBotId:id.bobBot})).status,404);
+  const events=q.get<{n:number}>("SELECT COUNT(*) AS n FROM chief_objective_events WHERE objective_id=? AND action='native-draft-created'",idObjective);
+  assert.equal(events?.n,1);
+ } finally {
+  q.run("DELETE FROM chief_objectives WHERE id=?",idObjective);
+ }
+});
