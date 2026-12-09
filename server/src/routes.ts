@@ -35,7 +35,6 @@ import { createRoom, dispatchToRoom, validMembers } from "./agent/team.js"; impo
 import { retireBot } from "./agent/tools.js";
 import { dropSession, hashPasswordAsync, originAllowed, seal, SESSION_COOKIE, setupCodeMatches, setupCodeRequired, signupOpen, userForToken, verifyPasswordAsync } from "./auth.js"; // load fix 5: scrypt off the main thread
 import { emit, getLive, subscribe } from "./bus.js";
-import { workspaceOf } from "./computer.js";
 import { attachmentAt, computerKind, computerState, isInlineAudio, isInlineImage, isInlineVideo, listFiles, listTeamFiles, mimeOf, openLibraryFile, openTeamFile, readLibraryFile, removeTeamFolder, removeWorkspace, resolveInTeam, resolveInWorkspace, screen, storeBytes, teamFolderState } from "./computer.js";
 import { checkDisk, deleteListed } from "./disk.js";
 import { registerConnectorCatalog } from "./connectorcatalogroutes.js";
@@ -124,7 +123,7 @@ import { registerAutoBackupRoutes } from "./autobackup.js";
 import { createGoal, goalAction, GoalError, goalCommand, goals, pauseGoalsOf } from "./agent/goals.js";
 import { afterMove, setPause } from "./agent/pause.js";
 import { pauses } from "./pauses.js";
-import { publicJobs, stopJob } from "./jobs.js"; import { nativeTerminal, terminalSshProfiles } from "./native-terminal.js";
+import { registerComputerJobRoutes } from "./computer-job-routes.js";
 import { healthReport } from "./monitor.js";
 import { accountCreated, HostedError, hostedMode, hostedSettings, isOperator, isPlanLimit, lentProviderIds, planInviteOpens, signupChoice, subscriptionEnginesFor, suspended, type SignupChoice } from "./hosted.js";
 import { registerHostedPages, registerHostedPrivate, registerHostedPublic, suspendedText } from "./hostedroutes.js";
@@ -927,22 +926,7 @@ api.post("/bots/:id/goals/:goalId", async (c) => {
 api.get("/bots/:id/goals", (c) => c.json({ goals: goals.forBot(ownAgent(c).id).map(goalCardOf) }));
 const goalCardOf = (g: NonNullable<ReturnType<typeof goals.byId>>) => ({ id: g.id, objective: g.objective, status: g.status, rounds: g.rounds, maxRounds: g.maxRounds, thread: g.thread, summary: g.summary, reason: g.reason });
 
-/** Background jobs on the bot's computer (jobs.ts), for its computer panel, and the Stop button there. */
-api.get("/bots/:id/jobs", (c) => c.json({ jobs: publicJobs(ownAgent(c).id) }));
-api.get("/bots/:id/terminals", async c => { c.header("Cache-Control", "no-store"); return c.json(await nativeTerminal(ownAgent(c), "list")); });
-api.post("/bots/:id/terminals", async c => c.json(await nativeTerminal(ownAgent(c), "create")));
-api.get("/bots/:id/terminal-ssh-profiles", c => { c.header("Cache-Control", "no-store"); return c.json({profiles:terminalSshProfiles(ownAgent(c))}); });
-api.post("/bots/:id/terminals/ssh", async c => { const bot=ownAgent(c); const b=await c.req.json().catch(()=>null); if(!b||typeof b.profile!=="string")return fail(400,"SSH profile required."); return c.json(await nativeTerminal(bot,"create","",b.profile)); });
-api.get("/bots/:id/terminals/:terminalId", async c => { c.header("Cache-Control", "no-store"); return c.json(await nativeTerminal(ownAgent(c), "capture", c.req.param("terminalId"))); });
-api.post("/bots/:id/terminals/:terminalId/input", async c => c.json(await nativeTerminal(ownAgent(c), "input", c.req.param("terminalId"), await c.req.json().catch(() => null))));
-api.delete("/bots/:id/terminals/:terminalId", async c => c.json(await nativeTerminal(ownAgent(c), "close", c.req.param("terminalId"))));
-api.post("/bots/:id/jobs/:jobId/stop", async (c) => {
-  const bot = ownAgent(c);
-  try { await stopJob(bot, workspaceOf(bot.id), c.req.param("jobId"), "stopped by you"); }
-  catch (err) { return fail(404, (err as Error).message); }
-  audit(bot.userId, "computer", `${bot.name}: background job ${c.req.param("jobId")} stopped`, bot.id);
-  return c.json({ jobs: publicJobs(bot.id) });
-});
+registerComputerJobRoutes(api, ownAgent);
 
 /** "Continue" under a notice that says the bot stopped at its step limit. */
 api.post("/bots/:id/rows/:seq/continue", async (c) => {
