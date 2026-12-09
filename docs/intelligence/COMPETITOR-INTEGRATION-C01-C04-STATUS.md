@@ -103,3 +103,7 @@ Recovery boundary: a crash can leave an operation blocked; **no expiry or automa
 
 ### Living Avatar — persistence follow-up
 On the actual GLB/216-portrait branch claude/tripo-boule-3d, six commits a98860e, 127907c, 1a6c5b2, 88b0bdc, b8b6d20, 1fe216e add owner-scoped account backup/restore for portrait choices, authenticated routes, native panel controls, two test scenarios and documentation. No automatic overwrite of local selection or change to Factory profiles, native appearance or GLB activation. No new provider calls. The branches remain separate; this note is not a merge or a runtime binding. Integrate the reviewed 3D stack before unified studio release; full CI, live browser/device verification, remaining 17 3D masters, phoneme alignment and Guardian coupling are outstanding.
+
+
+## OSA04.3 — UI policy and blocked-operation first tranche
+Native terminal responses now carry the validated policy; list exposes an explicit operationBlocked result when the registry refuses a token (no Docker call, no automatic retry). The panel consumes the actual limit, shows duration and an FR/EN operator-review notice. Does not distinguish active from abandoned locks, restore sessions, clear a lock or implement multi-host fencing. Build/i18n/UI tests pending. See SKLUBOT-AGENT-HANDOFF.md for verified-state handoff and all outstanding acceptance gates.

@@ -3,7 +3,7 @@ const TerminalSnapshot = lazy(() => import("./TerminalSnapshot"));
 import { api, enc, errText } from "../api";
 import { useT } from "../i18n";
 import { openTerminalStream } from "../lib/native-terminal-stream";
-type View = { enabled: boolean; online: boolean; sessions: string[]; id?: string; output?: string; styledOutput?: string; unavailable?: boolean };
+type View = { enabled: boolean; online: boolean; sessions: string[]; id?: string; output?: string; styledOutput?: string; unavailable?: boolean; operationBlocked?: boolean; policy?: {limit:number;lifetimeSeconds:number} };
 
 export function NativeTerminalPanel({ botId }: { botId: string }) {
   const t = useT();
@@ -50,11 +50,14 @@ export function NativeTerminalPanel({ botId }: { botId: string }) {
     else await api("POST",path(selected)+"/input",value);
   };
   if (!view?.enabled) return null;
+  const limit = view.policy?.limit ?? 4;
+  const minutes = (view.policy?.lifetimeSeconds ?? 3600) / 60;
+  const unavailable = !!view.unavailable || !!view.operationBlocked;
   return <section className="jobs" aria-label={t("terminal.title")}>
     <p className="jobs-head">{t("terminal.title")}</p>
-    <p className="muted wb-small">{t("terminal.limit")}</p>
+    <p className="muted wb-small">{t("terminal.limit", {n: String(limit), minutes: String(Math.round(minutes * 100) / 100)})}</p>
     <div className="wb-card-actions">
-      <button type="button" className="btn btn-small" disabled={busy || view.unavailable || view.sessions.length >= 4} onClick={() => void act(async () => {
+      <button type="button" className="btn btn-small" disabled={busy || unavailable || view.sessions.length >= limit} onClick={() => void act(async () => {
         const r = await api<View>("POST", base); if (active.current) { setView(r); setDraft(""); } if (r.id) await capture(r.id);
       })}>{t("terminal.new")}</button>
       <button type="button" className="btn btn-small" disabled={busy} onClick={() => void act(async () => {
@@ -64,13 +67,14 @@ export function NativeTerminalPanel({ botId }: { botId: string }) {
         if (r.sessions.includes(selected)) { await capture(selected); setReconnect(n=>n+1); } else { setSelected(""); setOutput(""); setDraft(""); }
       })}>{t("terminal.refresh")}</button>
     </div>
+    {view.operationBlocked && <p className="card-error" role="alert">{t("terminal.operationBlocked")}</p>}
     {view.unavailable && <p className="card-error" role="alert">{t("terminal.unavailable")}</p>}
-    {!view.online && <p className="muted">{t("terminal.offline")}</p>}
+    {!view.online && !view.operationBlocked && <p className="muted">{t("terminal.offline")}</p>}
     {!!profiles.length && <div className="wb-card-actions">
       <select aria-label="SSH" value={profile} onChange={e=>setProfile(e.target.value)} disabled={busy}>
         <option value="">SSH</option>{profiles.map(p=><option key={p.id} value={p.id}>{p.id} · {p.username}@{p.host}:{p.port}</option>)}
       </select>
-      <button type="button" className="btn btn-small" disabled={busy||!profile||view.unavailable||view.sessions.length>=4} onClick={()=>void act(async()=>{const r=await api<View>("POST",base+"/ssh",{profile});if(active.current){setView(r);setDraft("");}if(r.id)await capture(r.id);})}>{t("terminal.new")} SSH</button>
+      <button type="button" className="btn btn-small" disabled={busy||!profile||unavailable||view.sessions.length>=limit} onClick={()=>void act(async()=>{const r=await api<View>("POST",base+"/ssh",{profile});if(active.current){setView(r);setDraft("");}if(r.id)await capture(r.id);})}>{t("terminal.new")} SSH</button>
     </div>}
     <select aria-label={t("terminal.select")} value={selected} disabled={busy} onChange={e => {
       const id=e.target.value; setSelected(id); setOutput(""); setDraft(""); if(id) void act(() => capture(id));

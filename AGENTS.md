@@ -22,3 +22,6 @@ Owner direction (2026-12-09): all development, including competitor-inspired imp
 
 ## Definition of done
 A new capability is not integrated merely because its module, test or design exists. Record the native call site, authorization and data ownership, UI/API path where applicable, migrations and rollback, and tests for success, failure and isolation. Run typecheck, relevant tests and CI; distinguish written from executed tests. Report any live-provider or deployment qualification still missing. Coordinate parallel PRs before merging and never bypass failed checks. Keep incomplete changes in a draft branch. Do not treat this file as proof of integration.
+
+## Reprise multi-agent
+Pour C01–C04 / OSA04, lire [le point de reprise](docs/intelligence/SKLUBOT-AGENT-HANDOFF.md) puis le fichier STATUS référencé. Actualiser la tête Git avant chaque lot, exécuter les tests réellement et documenter les preuves. Ce guide n'est pas une certification de production.
