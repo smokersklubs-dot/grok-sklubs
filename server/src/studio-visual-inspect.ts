@@ -15,12 +15,14 @@ export async function inspectStudioImage(bytes:Buffer,signal?:AbortSignal){
  signal?.throwIfAborted();
  const w=info.width,h=info.height,n=w*h;
  let weight=0,light=0,square=0,dark=0,bright=0,transparent=0;
+ let minX=w,minY=h,maxX=-1,maxY=-1,occupied=0;
  const histogram=Array(8).fill(0) as number[];
  const buckets=new Map<number,{weight:number;r:number;g:number;b:number}>();
  const ys=new Float32Array(n);
  for(let i=0;i<n;i++){
   const p=i*4,r=data[p],g=data[p+1],b=data[p+2],a=data[p+3]/255;
   if(a<.99)transparent++;
+  if(a>=.5){const x=i%w,y=Math.floor(i/w);minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);occupied++;}
   const l=(.2126*r+.7152*g+.0722*b)/255;ys[i]=l;
   if(a<.05)continue;
   weight+=a;light+=a*l;square+=a*l*l;if(l<.08)dark+=a;if(l>.95)bright+=a;
@@ -36,7 +38,9 @@ export async function inspectStudioImage(bytes:Buffer,signal?:AbortSignal){
  }
  const mean=weight?light/weight:0;
  const swap=[5,6,7,8].includes(meta.orientation??1),width=swap?meta.height:meta.width,height=swap?meta.width:meta.height;
- return {method:"local-pixel-measurements/1",format:meta.format,width,height,aspect:round(width/height),sample:{width:w,height:h},transparency:round(transparent/n),brightness:weight?round(mean):null,contrast:weight?round(Math.sqrt(Math.max(0,square/weight-mean*mean))):null,shadows:weight?round(dark/weight):null,highlights:weight?round(bright/weight):null,edgeDetail:edgeWeight?round(edges/edgeWeight):null,histogram:histogram.map(v=>weight?round(v/weight):0),palette:[...buckets.values()].sort((a,b)=>b.weight-a.weight).slice(0,5).map(v=>({color:"#"+hex(v.r/v.weight)+hex(v.g/v.weight)+hex(v.b/v.weight),share:round(v.weight/weight)})),limitations:"Sampled pixel statistics, not object recognition, identity, OCR, or a calibrated sharpness score."};
+ const alphaBounds=occupied?{x:round(minX/w),y:round(minY/h),width:round((maxX-minX+1)/w),height:round((maxY-minY+1)/h)}:null;
+ const framing=alphaBounds&&transparent>0?{method:"sampled-alpha-bounds/1",bounds:alphaBounds,occupied:round(occupied/n),center:{x:round((minX+maxX+1)/(2*w)),y:round((minY+maxY+1)/(2*h))},note:"Approximate visible-pixel framing at alpha >= 0.5; not semantic subject detection. Use as a suggestion, not an automatic crop."}:null;
+ return {method:"local-pixel-measurements/1",framing,format:meta.format,width,height,aspect:round(width/height),sample:{width:w,height:h},transparency:round(transparent/n),brightness:weight?round(mean):null,contrast:weight?round(Math.sqrt(Math.max(0,square/weight-mean*mean))):null,shadows:weight?round(dark/weight):null,highlights:weight?round(bright/weight):null,edgeDetail:edgeWeight?round(edges/edgeWeight):null,histogram:histogram.map(v=>weight?round(v/weight):0),palette:[...buckets.values()].sort((a,b)=>b.weight-a.weight).slice(0,5).map(v=>({color:"#"+hex(v.r/v.weight)+hex(v.g/v.weight)+hex(v.b/v.weight),share:round(v.weight/weight)})),limitations:"Sampled pixel statistics, not object recognition, identity, OCR, or a calibrated sharpness score."};
 }
 
 /** Compare aligned normalized samples. Not perceptual identity, semantic similarity, or a quality score.
