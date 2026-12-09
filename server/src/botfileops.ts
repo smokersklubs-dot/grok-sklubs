@@ -101,6 +101,32 @@ export function restoreVersion(botId: string, relIn: unknown, id: unknown) {
   writeAtomic(full, readFileSync(path.join(versionsDir(botId, rel), id)));
 }
 
+/**
+ * Refonte lot C, the Atelier of a création: a library file's text as it was when a version recorded it (`digest`, the
+ * SHA-256 relevé à l'enregistrement). The file itself when it still has that content, else the copy kept by an earlier
+ * save, restore or delete (the last 10, outside the library); `exact: false` with the file as it is now when neither
+ * holds it any more (the Atelier says so, never presents it as the old text). `libraryVersion`: the SHA-256 of the file
+ * as it is now (the `base` a save sends, PUT …/files/text), null when it is gone.
+ */
+export function textAtDigest(botId: string, relIn: unknown, digest: string | null): { path: string; text: string | null; exact: boolean; libraryVersion: string | null } {
+  const { rel, full } = inLib(botId, relIn);
+  const st = lst(full);
+  let now: { text: string; version: string } | null = null;
+  if (st?.isFile()) { try { now = readText(botId, rel); } catch (err) { if (!(err instanceof OpError) || err.status === 404) throw err; } }
+  if (now && (!digest || now.version === digest)) return { path: rel, text: now.text, exact: true, libraryVersion: now.version };
+  if (digest) {
+    const dir = versionsDir(botId, rel);
+    for (const v of listVersions(botId, rel)) {
+      if (v.size > LIMITS.textBytes) continue;
+      const buf = readFileSync(path.join(dir, v.id));
+      if (sha(buf) !== digest) continue;
+      try { const text = new TextDecoder("utf-8", { fatal: true }).decode(buf); if (!text.includes("\u0000")) return { path: rel, text, exact: true, libraryVersion: now?.version ?? null }; } catch { /* not text */ }
+    }
+  }
+  return { path: rel, text: now?.text ?? null, exact: false, libraryVersion: now?.version ?? null };
+}
+export { OpError as FileOpError };
+
 // ── Move, new folder, delete ─────────────────────────────────────────────────────────────────────────────────────
 export function moveEntry(botId: string, fromIn: unknown, toIn: unknown) {
   const from = inLib(botId, fromIn), to = inLib(botId, toIn);

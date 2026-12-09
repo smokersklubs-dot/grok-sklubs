@@ -17,6 +17,7 @@
  *  POST   /creations/:creationId/versions { baseVersionId, summary, files, sources }   201 { version, creation } | 409 { code: "version_conflict", latest }
  *  GET    /creations/:creationId/versions/:versionId     { version }
  *  POST   /creations/:creationId/versions/:versionId/restore { baseVersionId }   201 { version, creation } | 409
+ *  GET    /creations/:creationId/versions/:versionId/text?path=   { path, text, exact, libraryVersion } — lot C, Atelier (owner)
  *  GET    /resolve?ref=mission:…|creation:…|version:…|decision:…|message:<bot>:<generation>:<seq>
  */
 import type { Context, Hono } from "hono";
@@ -29,6 +30,8 @@ import { q } from "./db.js";
 import { activityOf, canOpenMessage, messageTarget, WorkError } from "./workcore.js";
 import { createCreation, getCreation, getVersion, listCreations, readableCreation, restoreVersion, saveVersion, updateCreation } from "./workcreations.js";
 import { botAccess } from "./workspaces.js";
+import { FileOpError, textAtDigest } from "./botfileops.js";
+import { tr } from "./i18n.js";
 
 type Env = { Variables: { user: UserRecord } };
 const body = async (c: Context) => ((await c.req.json().catch(() => ({}))) ?? {}) as Record<string, any>;
@@ -114,6 +117,16 @@ export function registerMissionRoutes(api: Hono<Env>, onWaiting: (fn: (e: { type
   api.patch("/creations/:creationId", (c) => guard(c, async () => c.json({ creation: updateCreation(uid(c), c.req.param("creationId"), await body(c)) })));
   api.post("/creations/:creationId/versions", (c) => guard(c, async () => c.json(saveVersion(uid(c), c.req.param("creationId"), await body(c)), 201)));
   api.get("/creations/:creationId/versions/:versionId", (c) => guard(c, () => c.json({ version: getVersion(uid(c), c.req.param("creationId"), c.req.param("versionId")) })));
+  // Lot C (Atelier): a text file of a version as that version recorded it — owner only, like the library it reads.
+  api.get("/creations/:creationId/versions/:versionId/text", (c) => guard(c, () => {
+    const { row, access } = readableCreation(uid(c), c.req.param("creationId"));
+    if (!access.owner) throw new WorkError(404, "That version does not exist.");
+    const v = getVersion(uid(c), row.id, c.req.param("versionId"));
+    const f = v.files.find((x) => x.kind === "library" && x.path === c.req.query("path"));
+    if (!f) throw new WorkError(404, "That file is not in this version.");
+    try { return c.json(textAtDigest(row.bot_id, f.path, f.digest)); }
+    catch (e) { if (e instanceof FileOpError) return c.json({ error: tr(c.get("user").locale, e.message) }, e.status); throw e; }
+  }));
   api.post("/creations/:creationId/versions/:versionId/restore", (c) => guard(c, async () => c.json(restoreVersion(uid(c), c.req.param("creationId"), c.req.param("versionId"), (await body(c)).baseVersionId), 201)));
 
   api.get("/resolve", (c) => guard(c, () => c.json(resolveRef(uid(c), String(c.req.query("ref") ?? "").trim().slice(0, 300)))));

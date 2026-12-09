@@ -360,3 +360,29 @@ test("lot B-UI: the missions of one conversation, a creation's cover, the resolv
   }
   for (const p of ["/missions", "/missions/a/b", "/creations/x/versions", "/conversations/b/x/1", "/missions/..%2Fetc", "/admin"]) assert.equal(isWorkPath(p), false, p);
 });
+
+test("lot C Atelier: a version's text as it was recorded, then the Atelier's save (library write + version on its base)", async () => {
+  put(ids.bot, "atelier/index.html", "<h1>one</h1>");
+  const cr = (await call("a", "POST", "/creations", { botId: ids.bot, title: "Atelier page", kind: "code" })).json.creation;
+  const v1 = (await call("a", "POST", `/creations/${cr.id}/versions`, { summary: "first", files: ["atelier/index.html"] })).json.version;
+  const read1 = await call("a", "GET", `/creations/${cr.id}/versions/${v1.id}/text?path=atelier/index.html`);
+  assert.equal(read1.status, 200);
+  assert.equal(read1.json.text, "<h1>one</h1>");
+  assert.equal(read1.json.exact, true);
+  // The Atelier writes the file with the library's version as its base, then saves a version on v1.
+  const w = await call("a", "PUT", `/bots/${ids.bot}/files/text`, { path: "atelier/index.html", text: "<h1>two</h1>", base: read1.json.libraryVersion });
+  assert.equal(w.status, 200);
+  const v2 = (await call("a", "POST", `/creations/${cr.id}/versions`, { baseVersionId: v1.id, summary: "edited in the Atelier", files: ["atelier/index.html"] })).json.version;
+  assert.equal(v2.n, 2);
+  // v1's text is still found (the copy the save kept), v2's is the file now.
+  const old = (await call("a", "GET", `/creations/${cr.id}/versions/${v1.id}/text?path=atelier/index.html`)).json;
+  assert.deepEqual([old.text, old.exact], ["<h1>one</h1>", true], "the old text comes back from the kept copy");
+  assert.equal((await call("a", "GET", `/creations/${cr.id}/versions/${v2.id}/text?path=atelier/index.html`)).json.text, "<h1>two</h1>");
+  // A stale base: the version is refused (409) with the latest, nothing is written.
+  const stale = await call("a", "POST", `/creations/${cr.id}/versions`, { baseVersionId: v1.id, summary: "late", files: ["atelier/index.html"] });
+  assert.equal(stale.status, 409);
+  assert.equal(stale.json.latest.id, v2.id);
+  // Owner only, and only files of that version.
+  assert.equal((await call("b", "GET", `/creations/${cr.id}/versions/${v1.id}/text?path=atelier/index.html`)).status, 404);
+  assert.equal((await call("a", "GET", `/creations/${cr.id}/versions/${v1.id}/text?path=../../etc/passwd`)).status, 404);
+});
