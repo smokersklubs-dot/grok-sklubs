@@ -17,7 +17,7 @@ import { DetailsPanel } from "./components/DetailsPanel"; import { ErrorBoundary
 import { ConnectorsModal, CreateBotModal, CreateRoomModal } from "./components/Modals";
 import { CommandPalette } from "./components/CommandPalette";
 import { DuplicateBotModal } from "./components/DuplicateBotModal";
-import { ExportTemplateModal, TemplatesModal } from "./components/TeamTemplates";
+import { ExportTemplateModal, TemplatesModal } from "./components/TeamTemplates"; import { useTemplateLink } from "./components/TemplatePublish";
 import { CatalogueModal } from "./components/Catalogue";
 import { TeamMdImportModal, TeamMdShareModal } from "./components/TeamMarkdown";
 import { Sidebar } from "./components/Sidebar";
@@ -49,7 +49,7 @@ function entryFromUrl(): Entry {
   const p = new URLSearchParams(location.search);
   const auth = p.get("auth");
   if (auth === "login" || auth === "signup") return auth;
-  if (p.has("artifact") || p.get("studio") === "video") return "login";
+  if (p.has("artifact") || p.has("template") || p.get("studio") === "video") return "login"; // ?template=: a team template link (V1-073)
   if (p.get("connect") === "github" || p.get("connect") === "sklubs-crm") return "login";
   if (p.get("connect") === "claude" && p.get("bot")) return "login";
   if (p.get("invite") || p.get("plan_invite")) return "signup";
@@ -149,6 +149,7 @@ function Shell() {
   const sideBots = useSideBots(); const showSide = !activeArtifact && view === "chat" && hasBot && sideBots.length > 0; // L146 chats beside, a 2×2 grid from 1 400 px (SideChat.tsx)
   const showThread = !activeArtifact && !showSide && view === "chat" && hasBot && !!openThread;
   const showDetails = !activeArtifact && !showSide && view === "chat" && hasBot && detailsOpen && !showThread;
+  useTemplateLink(); // V1-073: ?template=… opens that template's preview (TemplatePublish.tsx)
   useEffect(() => {
     const url = new URL(location.href);
     if (url.searchParams.get("connect") !== "sklubs-crm") return;
@@ -174,7 +175,7 @@ function Shell() {
       {modal?.kind === "createBot" && <CreateBotModal onClose={close} />}
       {modal?.kind === "createRoom" && <CreateRoomModal onClose={close} />}
       {modal?.kind === "search" && <CommandPalette onClose={close} />}
-      {modal?.kind === "templates" && <TemplatesModal onClose={close} tab={modal.tab} />}
+      {modal?.kind === "templates" && <TemplatesModal key={modal.open ?? "gallery"} onClose={close} tab={modal.tab} open={modal.open} />}
       {modal?.kind === "catalogue" && <CatalogueModal onClose={close} tab={modal.tab} />}
       {modal?.kind === "exportTemplate" && <ExportTemplateModal onClose={close} sectionId={modal.sectionId} botIds={modal.botIds} />}
       {modal?.kind === "teamMdImport" && <TeamMdImportModal onClose={close} />}

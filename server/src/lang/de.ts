@@ -2988,4 +2988,9 @@ export const de: Record<string, string> = {
   "{n} claim(s) not backed by a validated fact: {list}": "{n} Aussage(n) ohne bestätigten Fakt: {list}",
   "{n} claim(s), all backed": "{n} Aussage(n), alle belegt",
   "every claim backed by a validated fact": "jede Aussage durch einen bestätigten Fakt belegt",
+  "Choose who can open it: your team or anyone with the link.": "Wähle, wer sie öffnen darf: dein Team oder jeder mit dem Link.",
+  "The owner of this server has turned off public template links.": "Der Besitzer dieses Servers hat öffentliche Vorlagen-Links ausgeschaltet.",
+  "You already publish 20 templates: stop publishing one first.": "Du veröffentlichst schon 20 Vorlagen: Beende zuerst eine Veröffentlichung.",
+  "follow the author's setup steps: {list}": "die Einrichtungsschritte des Autors befolgen: {list}",
+  "setup steps": "Einrichtungsschritte",
 };

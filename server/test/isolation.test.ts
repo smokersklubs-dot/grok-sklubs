@@ -167,6 +167,8 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   assert.equal((await call(api, "v", "GET", "/bots")).json.bots.some((b: any) => b.id === ids.bot1), true, "V sees the shared bot");
   // Hosted mode (isolation-hosted.test.ts runs this file with HOSTED_MODE=1): A, the owner, is an operator with a plan
   // invitation of its own; B and V are customers. Off, the administration routes do not exist (404) and nothing is made.
+  // V1-073: a template A published with a link (templatepublish.ts).
+  ids.pub = (await A("POST", "/templates/published", { text: "---\ntitle: Alpha publié\n---\n\n## Bot: Alpha\n", scope: "public" })).json.item.id;
   ids.planInvite = (await A("POST", "/admin/invites", { planId: "free", email: "later@example.com" })).json?.invite?.id ?? "pinv_none";
   if (HOSTED) assert.notEqual(ids.planInvite, "pinv_none", "the operator made a plan invitation");
 });
@@ -273,6 +275,8 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "procedures:slug": "a-procedure", ":slug:version": "1",
     // Team templates the owner shares with every account (servertemplateroutes.ts): removing one is the owner's alone.
     "server:id": "srv-alpha",
+    // V1-073 (templatepublish.ts): a template A published with a link (unpublishing is the author's alone; 404 for anyone else).
+    "published:id": ids.pub,
   };
   if (param === "action" && prev2 === "reach") return "login";
   if (param === "rid" && prev2 === "resources") return "a_conn";
@@ -635,6 +639,7 @@ test("A's things are all still there (nothing B or V tried changed them)", async
   assert.equal(q.get<{ limit_value: number }>("SELECT limit_value FROM usage_caps WHERE user_id = ? AND bot_id = ?", userA, ids.bot1)?.limit_value, 7);
   assert.equal(q.get<{ status: string }>("SELECT status FROM usage_cap_stops WHERE id = 'a_capstop'")?.status, "pending");
   assert.equal(n("SELECT COUNT(*) AS n FROM secret_mask_rules WHERE id = 'a_maskrule' AND user_id = ?", userA), 1, "B and V could not remove A's masking rule");
+  assert.equal(n("SELECT COUNT(*) AS n FROM published_templates WHERE id = ? AND user_id = ?", ids.pub, userA), 1, "B and V could not unpublish A's template");
 });
 
 test("usage caps: B can neither read nor set A's caps (nor cap A's bot), nor answer A's cap card", async () => {

@@ -51,6 +51,8 @@ const aliases = (map: Record<string, string[]>) => {
 const META_KEYS = aliases({
   format: [], version: [], title: ["titre", "nom", "name"], description: ["resume"], icon: ["icone"], category: ["categorie"],
   tags: ["etiquettes", "motscles", "keywords"], language: ["langue", "lang"], author: ["auteur", "auteurs"],
+  // V1-076: more categories than the main one, what the team does not do, the « En avant » mark (built-in and server templates only).
+  categories: ["autrescategories"], limits: ["limites", "limite", "nefaitpas"], featured: ["enavant", "misenavant"],
 });
 const BOT_FIELDS = aliases({ role: ["job", "metier", "poste"], look: ["apparence", "allure"], apps: ["applications", "applis", "app"] });
 const SKILL_FIELDS = aliases({ when: ["quand", "declencheur", "trigger"] });
@@ -64,6 +66,11 @@ const FORBIDDEN = /model|modele|autonom|approv|validation|confiance|trust|effort
 const forbidden = (k: string) => FORBIDDEN.test(norm(k));
 
 const HEAD_BOT = /^(?:bot|robot|assistant|assistante)\s*:\s*(.+)$/i;
+/** V1-075: the author's setup steps, a level-2 section of the whole team (not of a bot). */
+const HEAD_SETUP = /^(?:installation|[ée]tapes d['’ ]?installation|mise en place|avant de commencer|setup|setup steps)$/i;
+const SETUP_HEADING: Partial<Record<Locale, string>> = { fr: "Étapes d'installation" };
+export const SETUP_MAX = 10, SETUP_STEP_MAX = 300, CATEGORIES_MAX = 4;
+const YES = /^(yes|oui|true|1|on|vrai)$/i;
 const SUB_KINDS: { kind: "personality" | "instructions" | "skill" | "routine"; re: RegExp }[] = [
   { kind: "personality", re: /^(?:personality|personnalit[ée]|ton|tone)$/i },
   { kind: "instructions", re: /^(?:instructions|consignes)$/i },
@@ -77,9 +84,9 @@ const LABELS: Record<string, string> = {
   file: "header", skill: "skill", routine: "routine",
   section: "section", look: "look", role: "role",
   personality: "personality", instructions: "instructions", app: "app",
-  name: "name",
+  name: "name", setup: "setup steps",
 };
-const TEAMLABEL_FR: Record<string, string> = { "header": "en-tête", "skill": "compétence", "look": "apparence", "role": "rôle", "personality": "personnalité", "instructions": "consignes", "app": "appli", "name": "nom" };
+const TEAMLABEL_FR: Record<string, string> = { "header": "en-tête", "skill": "compétence", "look": "apparence", "role": "rôle", "personality": "personnalité", "instructions": "consignes", "app": "appli", "name": "nom", "setup steps": "étapes d'installation" };
 const label = (k: string, l: Locale) => (LABELS[k] ? localize(l, LABELS[k], TEAMLABEL_FR) : k);
 const tidy = (s: string, n: number) => clip(s.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").replace(/\n{3,}/g, "\n\n").trim(), n);
 const oneLine = (s: string, n: number) => tidy(s.replace(/\s*\n\s*/g, " "), n);
@@ -201,7 +208,8 @@ export function parseTeamFile(raw: string, opts: { locale?: Locale; timezone?: s
   let cur: RawBot | null = null;
   let part: RawBot["parts"][number] | null = null;
   let botLines: string[] = [];
-  let skipping = false;
+  let skipping = false, inSetup = false;
+  const setupLines: string[] = [];
   let fence: string | null = null;
   const closePart = () => {
     if (!cur) return;
@@ -220,9 +228,10 @@ export function parseTeamFile(raw: string, opts: { locale?: Locale; timezone?: s
     if (h && h[1].length === 1) { if (!firstTitle && !cur) firstTitle = h[2]; else if (part) part.text.push(line); continue; }
     if (h && h[1].length === 2) {
       closeBot();
-      skipping = false;
+      skipping = false; inSetup = false;
       const b = HEAD_BOT.exec(h[2]);
       if (b) cur = { name: b[1].trim(), fields: [], parts: [] };
+      else if (HEAD_SETUP.test(h[2].trim())) inSetup = true;
       else { skipping = true; drop(label("section", locale), h[2]); }
       continue;
     }
@@ -235,6 +244,7 @@ export function parseTeamFile(raw: string, opts: { locale?: Locale; timezone?: s
       continue;
     }
     if (skipping) continue;
+    if (inSetup) { setupLines.push(line); continue; }
     if (part) part.text.push(line);
     else if (cur) botLines.push(line);
   }
@@ -298,6 +308,8 @@ export function parseTeamFile(raw: string, opts: { locale?: Locale; timezone?: s
     }
     return { name, role: oneLine(scrub(role, `${name} › ${label("role", locale)}`, cx).text, 500), personality: field("personality", 2000), instructions: field("instructions", 6000), look, skills: sks, routines: rts, apps };
   });
+  const setupAll = parseSetup(setupLines).map((x) => oneLine(scrub(x, label("setup", locale), cx).text, SETUP_STEP_MAX)).filter(Boolean);
+  if (setupAll.length > SETUP_MAX) cut = true;
   if (cut) warnings.push({ code: "too_many_items" });
   const noCron = outBots.reduce((n, b) => n + b.routines.filter((r) => !r.cron).length, 0);
   if (noCron) warnings.push({ code: "routine_no_cron", n: noCron });
@@ -305,14 +317,42 @@ export function parseTeamFile(raw: string, opts: { locale?: Locale; timezone?: s
   const iconRaw = str(metaRaw.icon).trim();
   const catRaw = norm(str(metaRaw.category));
   const tags = (Array.isArray(metaRaw.tags) ? metaRaw.tags : str(metaRaw.tags).split(",")).map((t) => oneLine(t, 30)).filter(Boolean).slice(0, MAX_TAGS);
+  const category = (TEMPLATE_CATEGORIES as readonly string[]).find((c) => c === catRaw) as TemplateCategory | undefined ?? null;
+  const more: TemplateCategory[] = [];
+  for (const c of (Array.isArray(metaRaw.categories) ? metaRaw.categories : str(metaRaw.categories).split(",")).map(norm)) {
+    const known = (TEMPLATE_CATEGORIES as readonly string[]).find((x) => x === c) as TemplateCategory | undefined;
+    if (known && known !== category && !more.includes(known) && more.length < CATEGORIES_MAX) more.push(known);
+  }
   const meta: TeamFileMeta = {
     title: oneLine(scrub(str(metaRaw.title) || firstTitle, label("file", locale), cx).text, 80) || (outBots.length === 1 ? outBots[0].name : ""),
     description: oneLine(scrub(str(metaRaw.description), label("file", locale), cx).text, 400),
     icon: (TEMPLATE_ICONS as readonly string[]).includes(iconRaw) ? (iconRaw as TemplateIcon) : "users",
-    category: (TEMPLATE_CATEGORIES as readonly string[]).find((c) => c === catRaw) as TemplateCategory | undefined ?? null,
+    // Without a main category, the first of the others takes its place.
+    category: category ?? more[0] ?? null, categories: category ? more : more.slice(1),
     tags, language: oneLine(str(metaRaw.language), 10), author: oneLine(scrub(str(metaRaw.author), label("file", locale), cx).text, 80),
+    limits: oneLine(scrub(str(metaRaw.limits), label("file", locale), cx).text, 200), featured: YES.test(str(metaRaw.featured).trim()),
+    setup: setupAll.slice(0, SETUP_MAX),
   };
   return { meta, bots: outBots, masked: cx.stripped, removed, warnings };
+}
+
+/**
+ * V1-075: the lines of the setup section as steps. A numbered or bulleted line ("1.", "2)", "-", "- [ ]") starts a step,
+ * the lines right under it continue it, a blank line ends it; a plain paragraph is a step of its own. Code fences are
+ * dropped (a step is one line of text).
+ */
+export function parseSetup(lines: string[]): string[] {
+  const steps: string[] = [];
+  let open = false;
+  for (const l of lines) {
+    if (!l.trim()) { open = false; continue; }
+    if (/^\s{0,3}(`{3,}|~{3,})/.test(l)) continue;
+    const m = /^\s*(?:\d{1,3}[.)]|[-*+])\s+(.*)$/.exec(l);
+    if (m) { steps.push(m[1].replace(/^\[[ xX]?\]\s*/, "")); open = true; }
+    else if (open && steps.length) steps[steps.length - 1] += ` ${l.trim()}`;
+    else { steps.push(l.trim().replace(/^#+\s*/, "")); open = true; }
+  }
+  return steps.map((x) => x.trim()).filter(Boolean);
 }
 
 /** "shape=pebble color=teal type=mascot eyes=round": known keys and values only; anything else is reported. */
@@ -375,11 +415,14 @@ export function writeTeamFile(input: TeamFileInput, locale: Locale = "fr"): stri
   const fm = [
     "---", `format: ${TEAM_FILE_FORMAT}`, `version: ${TEAM_FILE_VERSION}`, `title: ${yq(m.title ?? "")}`, `description: ${yq(m.description ?? "")}`,
     `icon: ${m.icon ?? "users"}`, ...(m.category ? [`category: ${m.category}`] : []),
+    ...(m.categories?.length ? [`categories: [${m.categories.join(", ")}]`] : []),
     ...(m.tags?.length ? [`tags: [${m.tags.map(yq).join(", ")}]`] : []), `language: ${m.language || locale}`,
-    ...(m.author ? [`author: ${yq(m.author)}`] : []), "---", "",
+    ...(m.author ? [`author: ${yq(m.author)}`] : []), ...(m.limits ? [`limits: ${yq(m.limits)}`] : []), ...(m.featured ? ["featured: yes"] : []), "---", "",
   ];
   const out = [...fm, `# ${fieldSafe(m.title || (fr ? "Équipe" : "Team"))}`, ""];
   if (m.description) out.push(fieldSafe(m.description), "");
+  const setup = (m.setup ?? []).map(fieldSafe).filter(Boolean);
+  if (setup.length) out.push(`## ${SETUP_HEADING[locale] ?? "Setup steps"}`, "", ...setup.map((x, i) => `${i + 1}. ${x}`), "");
   for (const b of input.bots) {
     out.push(`## Bot: ${fieldSafe(b.name)}`, "");
     if (b.role) out.push(`- role: ${fieldSafe(b.role)}`);
@@ -406,7 +449,7 @@ const slug = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
  * "Exporter en modèle": the caller's own bots (a section, chosen bots, or the whole team) as a team file. Memories,
  * models, autonomy, tools, connectors and keys are never read; every text goes through the secret mask.
  */
-export function exportTeam(user: UserRecord, opts: { botIds?: unknown; sectionId?: unknown; title?: unknown; description?: unknown; icon?: unknown; category?: unknown }): TeamFileExport {
+export function exportTeam(user: UserRecord, opts: { botIds?: unknown; sectionId?: unknown; title?: unknown; description?: unknown; icon?: unknown; category?: unknown; categories?: unknown; author?: unknown; limits?: unknown; setup?: unknown }): TeamFileExport {
   const locale = user.locale;
   let list: BotRecord[];
   let sectionName = "";
@@ -431,12 +474,17 @@ export function exportTeam(user: UserRecord, opts: { botIds?: unknown; sectionId
   const mask = (s: string) => { const r = maskSecrets(s, tr(locale, "[secret removed]")); masked += r.secrets.length; return r.text; };
   const str = (v: unknown, n: number) => (typeof v === "string" ? oneLine(v, n) : "");
   const title = mask(str(opts.title, 80) || sectionName || (list.length === 1 ? list[0].name : tr(locale, "My team")));
+  const category = (TEMPLATE_CATEGORIES as readonly string[]).includes(String(opts.category)) ? (opts.category as TemplateCategory) : null;
+  const isCat = (c: unknown): c is TemplateCategory => (TEMPLATE_CATEGORIES as readonly string[]).includes(String(c));
   const input: TeamFileInput = {
     meta: {
       title, description: mask(str(opts.description, 400)),
       icon: (TEMPLATE_ICONS as readonly string[]).includes(String(opts.icon)) ? (opts.icon as TemplateIcon) : "users",
-      category: (TEMPLATE_CATEGORIES as readonly string[]).includes(String(opts.category)) ? (opts.category as TemplateCategory) : null,
-      language: locale,
+      category, language: locale,
+      // V1-075 / V1-076: what the author adds by hand (masked like every other text; never « En avant »).
+      categories: (Array.isArray(opts.categories) ? opts.categories : []).filter(isCat).filter((c, i, a) => c !== category && a.indexOf(c) === i).slice(0, CATEGORIES_MAX),
+      author: mask(str(opts.author, 80)), limits: mask(str(opts.limits, 200)),
+      setup: (Array.isArray(opts.setup) ? opts.setup : []).map((x) => mask(str(x, SETUP_STEP_MAX))).filter(Boolean).slice(0, SETUP_MAX),
     },
     bots: list.map((b) => {
       // The personality that an import appended to the instructions goes back to its own section.
@@ -497,8 +545,10 @@ export function serverTemplates(): { id: string; text: string; parsed: ParsedTea
  * The owner shares a team file with every account of the server: secrets are masked again, the file must read as a
  * team with at least one bot. Returns the new template's id and how many secrets were masked.
  */
-export function shareServerTemplate(text: string): { id: string; masked: number } {
+export function shareServerTemplate(text: string, opts: { featured?: boolean } = {}): { id: string; masked: number } {
   const clean = maskSecrets(text, "[secret removed]");
+  // V1-076: the owner may put it in the « En avant » band (a `featured: yes` line in its header).
+  if (opts.featured) clean.text = /^\uFEFF?---[ \t]*\n/.test(clean.text) ? clean.text.replace(/^(\uFEFF?---[ \t]*\n)/, "$1featured: yes\n") : `---\nfeatured: yes\n---\n\n${clean.text}`;
   const parsed = parseTeamFile(clean.text, { locale: "fr", timezone: "Europe/Paris" });
   if (parsed.bots.length === 0) throw new TeamFileError("empty", "A team template needs at least one bot.");
   const existing = serverTemplates();
@@ -516,12 +566,16 @@ export function removeServerTemplate(id: string): void {
   unlinkSync(path.join(serverTemplateDir(), `${id}.md`));
 }
 
-export function templateList(): TemplateSummary[] {
-  return [...serverTemplates().map((t) => ({ ...t, fromServer: true as const })), ...builtinTemplates()].map(({ id, parsed: p, ...rest }) => ({
-    id, ...("fromServer" in rest ? { fromServer: true } : {}), ...p.meta, bots: p.bots.map((b) => ({ name: b.name, role: b.role, look: b.look })),
+/** A parsed template as the gallery lists it. */
+export function templateSummary(id: string, p: ParsedTeamFile, extra: Partial<TemplateSummary> = {}): TemplateSummary {
+  return {
+    id, ...p.meta, bots: p.bots.map((b) => ({ name: b.name, role: b.role, look: b.look })),
     skills: p.bots.reduce((n, b) => n + b.skills.length, 0), routines: p.bots.reduce((n, b) => n + b.routines.length, 0),
-    apps: [...new Set(p.bots.flatMap((b) => b.apps))],
-  }));
+    apps: [...new Set(p.bots.flatMap((b) => b.apps))], ...extra,
+  };
+}
+export function templateList(): TemplateSummary[] {
+  return [...serverTemplates().map((t) => templateSummary(t.id, t.parsed, { fromServer: true })), ...builtinTemplates().map((t) => templateSummary(t.id, t.parsed))];
 }
 
 // ── Fetching a file from an address ──────────────────────────────────────────────────────────────────────────────
@@ -572,6 +626,10 @@ export async function fetchTeamFile(address: string, signal?: AbortSignal): Prom
 // ── Preview and commit ───────────────────────────────────────────────────────────────────────────────────────────
 
 interface Pending { userId: string; parsed: ParsedTeamFile; source: TeamFileSource; until: number }
+/** V1-073 (templatepublish.ts): a published template the caller may open by its link, or null (never says why). */
+type TemplateLookup = (userId: string, id: string) => string | null;
+let lookupPublished: TemplateLookup = () => null;
+export const setTemplateLookup = (f: TemplateLookup) => { lookupPublished = f; };
 const pending = new Map<string, Pending>();
 const PREVIEW_MS = 15 * 60_000;
 const sweep = () => { for (const [k, v] of pending) if (v.until < now()) pending.delete(k); };
@@ -586,8 +644,9 @@ export async function previewTeamFile(user: UserRecord, input: { template?: unkn
     source = { kind: "template", label: preset.label };
   } else if (typeof input.template === "string" && input.template) {
     const t = builtinTemplates().find((x) => x.id === input.template) ?? serverTemplates().find((x) => x.id === input.template);
-    if (!t) throw new TeamFileError("not_found", "That template does not exist.", {}, 404);
-    parsed = parseTeamFile(t.text, opts);
+    const text = t?.text ?? lookupPublished(user.id, input.template);
+    if (text === null) throw new TeamFileError("not_found", "That template does not exist.", {}, 404);
+    parsed = parseTeamFile(text, opts);
     source = { kind: "template", label: parsed.meta.title };
   } else if (typeof input.url === "string" && input.url.trim()) {
     const got = await fetchTeamFile(input.url);
@@ -632,7 +691,7 @@ export function commitTeamFile(user: UserRecord, previewId: string, choices: Tea
   const locale = user.locale;
   const sectionName = typeof opts.section === "string" ? oneLine(opts.section, 40) : "";
   const usedNames = new Set<string>();
-  const report: TeamFileReport = { bots: [], skills: 0, routines: 0, unscheduled: [], apps: [], section: null };
+  const report: TeamFileReport = { bots: [], skills: 0, routines: 0, unscheduled: [], apps: [], section: null, setup: src.meta.setup };
   const todo: { botId: string; apps: string[]; drafts: number; paused: number; unscheduled: string[] }[] = [];
   q.tx(() => {
     if (sectionName) { const sec = sections.create(user.id, sectionName); report.section = { id: sec.id, name: sec.name }; }
@@ -683,8 +742,10 @@ export function commitTeamFile(user: UserRecord, previewId: string, choices: Tea
   pending.delete(previewId);
 
   const from = p.source.kind === "template" ? tr(locale, "Created from the template “{name}”.", { name: p.source.label }) : tr(locale, "Created from a team file ({name}).", { name: p.source.label });
-  for (const t of todo) {
+  for (const [ti, t] of todo.entries()) {
     const items = [
+      // V1-075: the author's setup steps, once (in the first bot's note), as written (secrets already masked).
+      ti === 0 && src.meta.setup.length ? tr(locale, "follow the author's setup steps: {list}", { list: src.meta.setup.map((x, i) => `${i + 1}. ${x}`).join(" ") }) : "",
       t.apps.length ? tr(locale, "connect {apps} (Settings → Apps); no key or sign-in was imported", { apps: t.apps.join(", ") }) : "",
       t.drafts ? tr(locale, "read its {n} draft skill(s) and activate the ones you keep (its settings → Skills)", { n: t.drafts }) : "",
       t.paused ? tr(locale, "check its {n} paused routine(s), then turn them on", { n: t.paused }) : "",

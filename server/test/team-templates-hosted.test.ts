@@ -95,3 +95,20 @@ test("the operator has no plan limit", async () => {
   assert.equal(r.status, 200, r.text);
   assert.equal(r.json.report.bots.length, 3);
 });
+
+test("publish with a link (V1-073): « Mon équipe » follows the plan's « bots partagés » switch; a public link does not", async () => {
+  const ws = (await free("POST", "/workspaces", { name: "Équipe free" })).json.workspace.id;
+  const file = `---\nformat: sklubot-equipe\nversion: 1\ntitle: Petite équipe\n---\n\n## Bot: Solo\n`;
+  assert.equal((await owner("PUT", "/admin/plans/free", { sharedAgents: false })).status, 200);
+  try {
+    const refused = await free("POST", "/templates/published", { text: file, scope: "team", workspaceId: ws });
+    assert.equal(refused.status, 403);
+    assert.equal(refused.json.code, "plan_feature");
+    assert.equal((await free("GET", "/templates/published")).json.teamPlan, false);
+    const pub = await free("POST", "/templates/published", { text: file, scope: "public" });
+    assert.equal(pub.status, 200, pub.text);
+    assert.equal((await free("DELETE", `/templates/published/${pub.json.item.id}`)).status, 200);
+  } finally { await owner("PUT", "/admin/plans/free", { sharedAgents: true }); }
+  const ok = await free("POST", "/templates/published", { text: file, scope: "team", workspaceId: ws });
+  assert.equal(ok.status, 200, ok.text);
+});

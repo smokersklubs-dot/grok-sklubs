@@ -1,6 +1,6 @@
 /**
  * Team templates the owner shares with every account of the server (docs/MODELES-EQUIPE.md, « Modèles du serveur »):
- *   POST   /api/templates/server        { text }  → { id, masked }   the owner publishes a team file (secrets masked again)
+ *   POST   /api/templates/server        { text, featured? } → { id, masked }   the owner publishes a team file (secrets masked again; featured: « En avant »)
  *   DELETE /api/templates/server/:id              → { ok }           the owner stops sharing it (bots already made stay)
  * Every account sees them in the gallery (GET /api/templates, `fromServer: true`); the public landing does not.
  */
@@ -15,9 +15,9 @@ export function registerServerTemplateRoutes<E extends { Variables: { user: { id
   api.post("/templates/server", async (c) => {
     const user = c.get("user");
     guard(user.id);
-    const text = (await body(c)).text;
+    const b = await body(c), text = b.text;
     if (typeof text !== "string" || !text.trim()) fail(400, "This file is empty.");
-    const r = shareServerTemplate(text as string);
+    const r = shareServerTemplate(text as string, { featured: b.featured === true });
     audit(user.id, "account", `Team template shared with every account of the server: ${r.id}${r.masked ? ` (${r.masked} secret(s) masked)` : ""}`);
     return c.json(r);
   });

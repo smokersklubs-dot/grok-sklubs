@@ -1122,7 +1122,7 @@ export type TemplateCategory = (typeof TEMPLATE_CATEGORIES)[number];
 /** A bot's look as a file carries it: null shape or colour lets Sklubot pick one. */
 export interface TeamFileLook { shape: AvatarShape | null; color: AvatarColor | null; character: Character }
 export interface TeamFileMeta {
-  title: string; description: string; icon: TemplateIcon; category: TemplateCategory | null; tags: string[]; language: string; author: string;
+  title: string; description: string; icon: TemplateIcon; category: TemplateCategory | null; tags: string[]; language: string; author: string; /** V1-076 */ categories: TemplateCategory[]; limits: string; featured: boolean; /** V1-075: the author's setup steps */ setup: string[];
 }
 export interface TeamFileBot {
   name: string; nameTaken: boolean; role: string; personality: string; instructions: string; look: TeamFileLook;
@@ -1133,7 +1133,7 @@ export interface TeamFileRemoved { where: string; field: string; reason: "forbid
 export interface TeamFileSource { kind: "template" | "file" | "url"; label: string; url?: string }
 /** A built-in template, as the gallery lists it. */
 export interface TemplateSummary extends TeamFileMeta {
-  id: string; bots: { name: string; role: string; look: TeamFileLook }[]; skills: number; routines: number; apps: string[]; fromServer?: boolean; // shared by the server's owner
+  id: string; bots: { name: string; role: string; look: TeamFileLook }[]; skills: number; routines: number; apps: string[]; /** V1-073: published by a teammate */ published?: { scope: "team" | "public"; workspace: string | null }; fromServer?: boolean; // shared by the server's owner
 }
 export interface TeamFilePreview {
   previewId: string; source: TeamFileSource; meta: TeamFileMeta; bots: TeamFileBot[];
@@ -1149,7 +1149,7 @@ export interface TeamFilePreview {
 export type TeamFileChoice = Omit<GrokImportChoice, "memories">;
 export interface TeamFileReport {
   bots: { id: string; name: string }[]; skills: number; routines: number; unscheduled: string[]; apps: string[];
-  section: { id: string; name: string } | null;
+  section: { id: string; name: string } | null; /** V1-075 */ setup: string[];
 }
 export interface TeamFileExport { filename: string; text: string; bots: number; masked: number }
 

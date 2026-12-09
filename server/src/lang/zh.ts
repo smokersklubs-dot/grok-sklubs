@@ -2988,4 +2988,9 @@ export const zh: Record<string, string> = {
   "{n} claim(s) not backed by a validated fact: {list}": "{n} 条说法没有已核实的事实：{list}",
   "{n} claim(s), all backed": "{n} 条说法，全部有据",
   "every claim backed by a validated fact": "每条说法都有已核实的事实支持",
+  "Choose who can open it: your team or anyone with the link.": "请选择谁可以打开它：你的团队，或任何拥有链接的人。",
+  "The owner of this server has turned off public template links.": "此服务器的所有者已关闭公开模板链接。",
+  "You already publish 20 templates: stop publishing one first.": "你已经发布了 20 个模板：请先取消发布一个。",
+  "follow the author's setup steps: {list}": "按照作者的安装步骤操作：{list}",
+  "setup steps": "安装步骤",
 };
