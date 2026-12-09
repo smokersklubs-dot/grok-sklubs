@@ -10,6 +10,7 @@ import {createEncounter,encounterStep} from './combat.mjs';
 import {validateTimeline,sampleTimeline} from './cinematic.mjs';
 import {catalog,exportAsset,download} from './assets.mjs';
 import {makeBlenderPlan} from './blender-bridge.mjs';
+import {studioCheckpoint,readStudioCheckpoint} from './studio-save.mjs';
 const status=document.querySelector('#status'),view=document.querySelector('#view');
 async function boot(){
  let rows=demoRows;
@@ -47,7 +48,13 @@ async function boot(){
  let economy=newEconomy(),trace=createTrace(36000),traceStart=null,encounter=null,attack=false,heal=false,cinema=null,cinemaStart=0;
  const enemies=new Map(),combatHud=document.querySelector('#combat-status'),gear=document.querySelector('#gear');
  const combatToggle=document.querySelector('#combat');
- combatToggle.onclick=()=>{if(encounter)return;encounter=createEncounter(rows,level);combatToggle.disabled=true;document.querySelector('#save').disabled=true;document.querySelector('#load').disabled=true;document.querySelector('#export-trace').disabled=true;for(const e of encounter.enemies){const c=createCharacter(0xe27973);scene.add(c.root);enemies.set(e.id,c);}combatHud.textContent='Combat actif — sauvegarde et replay exploration désactivés.';};
+ function syncEncounter(){
+ for(const c of enemies.values()){scene.remove(c.root);const g=new Set(),m=new Set();c.root.traverse(o=>{if(o.geometry)g.add(o.geometry);if(o.material)m.add(o.material);});g.forEach(v=>v.dispose());m.forEach(v=>v.dispose());}enemies.clear();
+ combatToggle.disabled=!!encounter;document.querySelector('#export-trace').disabled=!!encounter;
+ if(encounter){for(const e of encounter.enemies){const c=createCharacter(0xe27973);c.root.position.set(e.x,.65,e.z);c.root.visible=e.hp>0;scene.add(c.root);enemies.set(e.id,c);}for(const o of gear.options)o.disabled=!encounter.unlocked.includes(o.value);gear.value=encounter.weapon;combatHud.textContent='PV '+encounter.hp+' · XP '+encounter.xp+' · potions '+encounter.potions+' · ennemis '+encounter.enemies.filter(e=>e.hp>0).length;}
+ else{combatHud.textContent='';gear.value='staff';for(const o of gear.options)o.disabled=o.value!=='staff';}
+ }
+ combatToggle.onclick=()=>{if(encounter)return;encounter=createEncounter(rows,level);syncEncounter();};
  document.querySelector('#attack').onclick=()=>attack=true;document.querySelector('#heal').onclick=()=>heal=true;
  const library=document.querySelector('#asset');for(const a of catalog){const o=document.createElement('option');o.value=a.id;o.textContent=a.name;library.append(o);}
  for(const [id,binary] of [['export-glb',true],['export-gltf',false]])document.querySelector('#'+id).onclick=async()=>{try{const v=await exportAsset(library.value,binary);download(binary?v:JSON.stringify(v),library.value+(binary?'.glb':'.gltf'),binary?'model/gltf-binary':'model/gltf+json');notice.textContent='Ressource exportée.';}catch(e){notice.textContent='Export refusé : '+e.message;}};
@@ -73,8 +80,8 @@ async function boot(){
  for(const b of document.querySelectorAll('[data-key]')){const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();unlock();b.setPointerCapture(e.pointerId);keys.add(k);});for(const type of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(type,()=>keys.delete(k));}
  document.querySelector('#camera').onclick=()=>overview=!overview;
  document.querySelector('#reset').onclick=()=>location.reload();
- document.querySelector('#save').onclick=()=>{try{const save=checkpoint(rows,level,state,body.translation(),economy);localStorage.setItem('cm064-save',JSON.stringify(save));notice.textContent='Partie sauvegardée localement.';}catch(e){notice.textContent=e.message;}};
- document.querySelector('#load').onclick=()=>{try{const raw=localStorage.getItem('cm064-save');if(!raw||raw.length>20000)throw Error('Sauvegarde absente ou invalide');const saved=readCheckpoint(JSON.parse(raw),rows,level),save=saved.game;physics.restore(save.position);state=save.state;economy=saved.economy;updateEconomy();trace=createTrace(36000);traceStart=saved;keys.clear();for(const [id,g] of gems)g.visible=!state.inventory.includes(id);guide.position.set(level.spawn.x,.65,level.spawn.z);guidePath=[];pathTick=-60;notice.textContent='Partie restaurée.';}catch(e){notice.textContent=e.message;}};
+ document.querySelector('#save').onclick=()=>{try{const save=studioCheckpoint(rows,level,state,body.translation(),economy,encounter,validateTimeline(JSON.parse(edit.value)));localStorage.setItem('cm064-save',JSON.stringify(save));notice.textContent='Partie sauvegardée localement.';}catch(e){notice.textContent=e.message;}};
+ document.querySelector('#load').onclick=()=>{try{const raw=localStorage.getItem('cm064-save');if(!raw||raw.length>100000)throw Error('Sauvegarde absente ou invalide');const studio=readStudioCheckpoint(JSON.parse(raw),rows,level),saved=studio.base,save=saved.game;physics.restore(save.position);state=save.state;economy=saved.economy;updateEconomy();trace=createTrace(36000);traceStart=saved;encounter=studio.encounter;if(studio.timeline)edit.value=JSON.stringify(studio.timeline,null,2);cinema=null;camera.fov=54;camera.updateProjectionMatrix();attack=false;heal=false;syncEncounter();keys.clear();for(const [id,g] of gems)g.visible=!state.inventory.includes(id);guide.position.set(level.spawn.x,.65,level.spawn.z);guidePath=[];pathTick=-60;notice.textContent='Partie restaurée.';}catch(e){notice.textContent=e.message;}};
  
  function resize(){const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}addEventListener('resize',resize);resize();
  traceStart=checkpoint(rows,level,state,body.translation(),economy);
