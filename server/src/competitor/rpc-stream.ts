@@ -6,8 +6,18 @@ export function isRpcFrame(value: unknown): value is RpcMessage {
   const x = value as Record<string, unknown>;
   if (x.jsonrpc !== "2.0") return false;
   const idOk = typeof x.id === "string" || (typeof x.id === "number" && Number.isFinite(x.id)) || x.id === null;
-  if (typeof x.method === "string") return x.method.length > 0 && !("result" in x) && !("error" in x) && (!("id" in x) || idOk);
-  return idOk && ("result" in x) !== ("error" in x);
+  if ("method" in x) {
+    const paramsOk = !("params" in x) || (x.params !== null && typeof x.params === "object");
+    return typeof x.method === "string" && x.method.length > 0 && paramsOk &&
+      !("result" in x) && !("error" in x) && (!("id" in x) || idOk);
+  }
+  if (!("id" in x) || !idOk || "params" in x || ("result" in x) === ("error" in x)) return false;
+  if ("error" in x) {
+    if (!x.error || typeof x.error !== "object" || Array.isArray(x.error)) return false;
+    const error = x.error as Record<string, unknown>;
+    return typeof error.code === "number" && Number.isInteger(error.code) && typeof error.message === "string";
+  }
+  return true;
 }
 export function rpcStream() {
   const decoder = new JsonLineDecoder(isRpcFrame);
