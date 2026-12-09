@@ -75,7 +75,7 @@ function EffectsEditor({ legend, list, onLayer, disabled, onChange }: {
   legend: string; list: StudioEffect[]; onLayer: boolean; disabled: boolean; onChange: (list: StudioEffect[], tag?: string) => void;
 }) {
   const [adding, setAdding] = useState(false);
-  const choices = studioEffectIds.filter(id => (onLayer || !layerOnlyEffects.includes(id)) && !list.some(e => e.id === id));
+  const choices = studioEffectIds.filter(id => id!=="grade-custom" && (onLayer || !layerOnlyEffects.includes(id)) && !list.some(e => e.id === id));
   const set = (i: number, patch: Partial<StudioEffect>, tag: string) => onChange(list.map((e, j) => j === i ? { ...e, ...patch } : e), tag + ":" + i);
   return <fieldset className="studio-panel-group studio-gfx-effects" disabled={disabled}>
     <legend>{legend}</legend>
