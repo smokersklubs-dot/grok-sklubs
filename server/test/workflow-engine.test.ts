@@ -67,7 +67,7 @@ test("node validation: required fields, ranges, options, unknown fields and cron
   assert.deepEqual(fillTemplate("{{a}}", { a: [1, 2] }), [1, 2]);
   assert.equal(fillTemplate("{{__proto__.x}}", {}), undefined);
   assert.ok(testCondition("Urgent!", "contains", "urgent"));
-  assert.equal(JSON.stringify(redact({ apiKey: "abc", h: "Bearer abcdefghijklmnop" })), JSON.stringify({ apiKey: "[masqué]", h: "[masqué]" }));
+  assert.equal(JSON.stringify(redact({ apiKey: "abc", h: "Bearer abcdefghijklmnop", accessToken: "x", maxTokens: 600 })), JSON.stringify({ apiKey: "[masqué]", h: "[masqué]", accessToken: "[masqué]", maxTokens: 600 }));
 });
 
 test("graph validation: one trigger, no cycle, known outputs, bounded loops only", () => {

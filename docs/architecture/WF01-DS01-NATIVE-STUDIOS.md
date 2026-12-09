@@ -75,3 +75,22 @@ npm test
 
 ### Next gate WF01.3
 Add an isolated, pure dry-run planner that produces ordered steps, approval checkpoints, and a trace without running external actions. It must not import or invoke outbound connectors, shell, browser, model endpoints or automations. Only then assess controlled executor wiring behind explicit authenticated approval and per-tenant quotas.
+
+## WF02 — Workflow Studio livré (gates 2 à 7)
+- Registre typé partagé serveur/web : `server/src/clientshared/workflownodes.ts` (23 types : déclencheurs manuel,
+  planification, webhook, e-mail reçu, nouveau fichier, événement ; condition, filtre, aiguillage, boucle bornée,
+  attente, fusion ; demander à un agent, déléguer ; HTTP, JSON, CSV, champs ; application connectée ; validation
+  humaine ; brouillon social ; création ; rapport). Graphe : `server/src/workflow-graph.ts` (les brouillons de #128
+  restent valides).
+- Moteur persistant : `server/src/workflow-engine.ts` + migration `039-workflow-runs.ts` (bail transactionnel, clé
+  d'idempotence par étape, outbox `workflow_effects`, reprise après redémarrage, retries avec backoff, annulation,
+  pause, limites d'étapes / de durée / de boucle, quotas par propriétaire, journaux masqués, coût et durée).
+- Validations liées à run + nœud + étape + empreinte du contenu ; toute modification du brouillon révoque celles en
+  attente ; l'activation (`workflow-service.ts`) fige une version enregistrée.
+- Adaptateurs : `cron.ts` (planification), `internalevents.ts` (événements), `inbound_mail` (e-mail),
+  `routinefolderwatch.ts` (fichiers), `workboard.ts` (déléguer), `connectors.ts` (applications), Social Studio
+  (`social-draft-store.ts`, jamais de publication), Créations (`agent/creations.ts`) : `workflow-live.ts`.
+- Routes : `workflow-run-routes.ts` ; outils d'agent : `workflow-agent-tools.ts` ; composeur : `workflow-composer.ts`.
+- Éditeur : `web/src/components/workflow/` (@xyflow/react MIT, chunk chargé à la demande).
+- Tests : `server/test/workflow-engine.test.ts`, `server/test/workflow-routes.test.ts`, `web/scripts/workflow-editor.test.mjs`.
+

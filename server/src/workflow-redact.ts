@@ -3,7 +3,8 @@
  * like a secret (a key named token / secret / password / authorization / api key / cookie, a bearer value, a long
  * key-like string) is replaced before it is written, and long values are clipped.
  */
-const SECRET_KEY = /(token|secret|password|passwd|authorization|api[_-]?key|cookie|session|private[_-]?key|credential)/i;
+// "token" only as the name's end (accessToken, token) — never a count such as maxTokens.
+const SECRET_KEY = /(token$|secret|password|passwd|authorization|api[_-]?key|cookie|private[_-]?key|credential)/i;
 const SECRET_VALUE = /\b(Bearer\s+[A-Za-z0-9._~+/=-]{8,}|sk-[A-Za-z0-9_-]{12,}|xox[abpr]-[A-Za-z0-9-]{10,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,})/g;
 export const REDACTED = "[masqué]";
 
