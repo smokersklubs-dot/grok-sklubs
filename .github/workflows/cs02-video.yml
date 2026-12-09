@@ -7,6 +7,8 @@ on:
       - 'server/src/studio-cut-plan.ts'
       - 'server/src/studio-local-edit.ts'
       - 'server/test/studio-cut-plan.test.ts'
+      - 'server/src/studio-edit-review.ts'
+      - 'server/test/studio-edit-review.test.ts'
       - '.github/workflows/cs02-video.yml'
 permissions:
   contents: read
@@ -16,6 +18,13 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm ci --no-audit --no-fund
+          cd server
+          npx --no-install tsx --test test/studio-cut-plan.test.ts test/studio-edit-review.test.ts
       - run: |
           if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
             sudo apt-get update
