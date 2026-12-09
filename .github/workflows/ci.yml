@@ -121,6 +121,24 @@ jobs:
       - name: Verify actual GLB and Blender production plan
         working-directory: .
         run: node --import tsx server/scripts/qualify-game-blender.ts cm064-artifacts
+      - name: Prepare downloadable standalone game build
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/cm064-web-release/THIRD_PARTY"
+          cp -a dist/. "$RUNNER_TEMP/cm064-web-release/"
+          cp node_modules/three/LICENSE "$RUNNER_TEMP/cm064-web-release/THIRD_PARTY/three-LICENSE"
+          cp node_modules/@dimforge/rapier3d-compat/LICENSE* "$RUNNER_TEMP/cm064-web-release/THIRD_PARTY/"
+          printf '%s\n' 'SKLUBOT CM06.4 — qualification build. Serve this directory on local HTTP (for example: python3 -m http.server 8080 --bind 127.0.0.1). Open index.html through the server. No production deployment.' > "$RUNNER_TEMP/cm064-web-release/README.txt"
+          cd "$RUNNER_TEMP/cm064-web-release"
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+      - name: Retain standalone game build
+        uses: actions/upload-artifact@v4
+        with:
+          name: cm064-standalone-web-game
+          path: ${{ runner.temp }}/cm064-web-release/
+          if-no-files-found: error
+          retention-days: 7
       - name: Preserve qualification evidence
         if: always()
         uses: actions/upload-artifact@v4
