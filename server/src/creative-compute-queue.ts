@@ -36,6 +36,7 @@ export function createCreativeQueue(db:DatabaseSync,limits:QueueLimits,admit:Adm
  artifact TEXT,created INTEGER NOT NULL,updated INTEGER NOT NULL,
  UNIQUE(tenant,project,idem));
  CREATE TABLE IF NOT EXISTS cm07_inputs(job_id TEXT PRIMARY KEY,bytes BLOB NOT NULL);
+ CREATE TABLE IF NOT EXISTS cm07_arrival(seq INTEGER PRIMARY KEY AUTOINCREMENT,job_id TEXT NOT NULL UNIQUE);
  CREATE INDEX IF NOT EXISTS cm07_job_state ON cm07_jobs(state,tenant,worker);
  CREATE TABLE IF NOT EXISTS cm07_fair(tenant TEXT PRIMARY KEY,turn INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS cm07_seq(id INTEGER PRIMARY KEY CHECK(id=1),turn INTEGER NOT NULL);
@@ -45,7 +46,8 @@ export function createCreativeQueue(db:DatabaseSync,limits:QueueLimits,admit:Adm
  // All dispatchers sharing the journal must agree on limits; configuration changes need a drained migration.
  const fingerprint=JSON.stringify([limits.globalJobs,limits.tenantJobs,limits.tenantActive,limits.maxRecords,limits.capacity.cpu,limits.capacity.ramMiB,limits.capacity.gpu,limits.capacity.vramMiB]);
  tx(()=>{db.prepare("INSERT OR IGNORE INTO cm07_config VALUES(1,?)").run(fingerprint);
-  if(db.prepare("SELECT fingerprint FROM cm07_config WHERE id=1").get()?.fingerprint!==fingerprint)err();});
+  if(db.prepare("SELECT fingerprint FROM cm07_config WHERE id=1").get()?.fingerprint!==fingerprint)err();
+  db.exec("INSERT OR IGNORE INTO cm07_arrival(job_id) SELECT id FROM cm07_jobs WHERE NOT EXISTS (SELECT 1 FROM cm07_arrival a WHERE a.job_id=cm07_jobs.id) ORDER BY rowid");});
  const get=(jobId:string)=>db.prepare("SELECT * FROM cm07_jobs WHERE id=?").get(jobId) as Job|undefined;
  const scoped=(s:QueueScope,jobId:string)=>{if(!id(s.tenantId)||!id(s.projectId)||!id(jobId))return err();const j=get(jobId);if(!j||j.tenant!==s.tenantId||j.project!==s.projectId)return err();return j;};
  const tally=(where:string,...params:string[])=>Number(db.prepare("SELECT count(*) AS n FROM cm07_jobs WHERE "+where).get(...params)?.n??0);
@@ -61,6 +63,7 @@ export function createCreativeQueue(db:DatabaseSync,limits:QueueLimits,admit:Adm
    if(tally("1=1")>=limits.maxRecords||tally("state IN "+pending)>=limits.globalJobs||tally("tenant=? AND state IN "+pending,s.tenantId)>=limits.tenantJobs)return err();
    const jobId=randomUUID(),now=clock(),u=spec.units;
    db.prepare("INSERT INTO cm07_jobs(id,tenant,project,idem,operation,engine,digest,priority,cpu,ramMiB,gpu,vramMiB,state,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'queued',?,?)").run(jobId,s.tenantId,s.projectId,spec.key,spec.operation,spec.engine,spec.inputDigest,spec.priority,u.cpu,u.ramMiB,u.gpu,u.vramMiB,now,now);
+   db.prepare("INSERT INTO cm07_arrival(job_id) VALUES(?)").run(jobId);
    if(input!==undefined)db.prepare("INSERT INTO cm07_inputs(job_id,bytes) VALUES(?,?)").run(jobId,input);
    return publicJob(get(jobId)!);
   });},
@@ -72,7 +75,7 @@ export function createCreativeQueue(db:DatabaseSync,limits:QueueLimits,admit:Adm
    const now=clock();expire(now);
    const total=usage(),local=usage(worker.id);
    // Least recently served eligible tenant, then interactive priority, then FIFO within tenant.
-   const rows=db.prepare("SELECT j.* FROM cm07_jobs j LEFT JOIN cm07_fair f ON f.tenant=j.tenant WHERE j.state='queued' ORDER BY coalesce(f.turn,0),j.priority DESC,j.created,j.id").all() as Job[];
+   const rows=db.prepare("SELECT j.* FROM cm07_jobs j JOIN cm07_arrival a ON a.job_id=j.id LEFT JOIN cm07_fair f ON f.tenant=j.tenant WHERE j.state='queued' ORDER BY coalesce(f.turn,0),j.priority DESC,a.seq").all() as Job[];
    for(const j of rows){
     if(!worker.engines.includes(j.engine)||(worker.privateTenant!==null&&worker.privateTenant!==j.tenant)||tally("tenant=? AND state IN "+active,j.tenant)>=limits.tenantActive||!fit(total,j,limits.capacity)||!fit(local,j,worker.capacity)||admit(publicJob(j),worker)!==true)continue;
     const token=randomBytes(32).toString("hex"),fence=createHash("sha256").update(token).digest("hex");

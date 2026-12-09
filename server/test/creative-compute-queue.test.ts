@@ -61,3 +61,5 @@ test("resource telemetry retains expired reservations, distinguishes priority, a
  q.reconcileStopped(job.id,worker.id,true);
  assert.equal(q.resourceSnapshot().reserved.cpu,0);
 });
+
+test("same-millisecond jobs use persisted arrival sequence rather than random UUID",t=>{const {q}=fixture(t);const first=q.enqueue(a,spec("first"));const second=q.enqueue(b,spec("second"));const c=q.claim(worker)!;assert.equal(c.job.id,first.id);q.finish(c.job.id,worker.id,c.token,"failed",null,true);assert.equal(q.claim(worker)?.job.id,second.id);});
