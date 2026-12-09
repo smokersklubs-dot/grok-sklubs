@@ -20,7 +20,7 @@ concurrency:
 jobs:
   cm064-godot:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: examples/creative-studio/CM06.4-three
@@ -52,6 +52,12 @@ jobs:
           chmod +x "$RUNNER_TEMP/linux_release.x86_64"
           test -s "$RUNNER_TEMP/linux_release.x86_64"
           echo "GODOT_LINUX_TEMPLATE=$RUNNER_TEMP/linux_release.x86_64" >> "$GITHUB_ENV"
+          unzip -p "$archive" templates/windows_release_x86_64.exe > "$RUNNER_TEMP/windows_release_x86_64.exe"
+          unzip -p "$archive" templates/android_debug.apk > "$RUNNER_TEMP/android_debug.apk"
+          test -s "$RUNNER_TEMP/windows_release_x86_64.exe"
+          test -s "$RUNNER_TEMP/android_debug.apk"
+          echo "GODOT_WINDOWS_TEMPLATE=$RUNNER_TEMP/windows_release_x86_64.exe" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_TEMPLATE=$RUNNER_TEMP/android_debug.apk" >> "$GITHUB_ENV"
       - name: Export and start real Linux x64 executable
         if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]')) }}
         run: npm run export:native -- native-release
@@ -71,6 +77,85 @@ jobs:
           path: examples/creative-studio/CM06.4-three/godot3d-export/
           if-no-files-found: error
           retention-days: 7
+      - name: Export Windows x64 executable and separate PCK
+        if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]')) }}
+        run: node native-platform-release.mjs windows windows-release
+      - name: Retain Windows build
+        if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]')) }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: cm064-windows-build
+          path: examples/creative-studio/CM06.4-three/windows-release/
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/setup-java@v4
+        if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]')) }}
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Configure Android SDK and disposable debug signing
+        if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]')) }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install 'platforms;android-34' 'build-tools;34.0.0' 'platform-tools'
+          mkdir -p "$HOME/.config/godot"
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > "$HOME/.config/godot/editor_settings-4.4.tres"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/cm064-debug.jks" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 365 -dname 'CN=CM064 test,O=SKLUBOT,C=FR'
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$RUNNER_TEMP/cm064-debug.jks" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
+          echo "CM064_ANDROID_BUILD_TOOLS=$ANDROID_HOME/build-tools/34.0.0" >> "$GITHUB_ENV"
+      - name: Export and inspect debug-signed game APK
+        if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]')) }}
+        run: node native-platform-release.mjs android android-release
+      - name: Retain Android debug APK
+        if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]')) }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: cm064-android-game-apk
+          path: examples/creative-studio/CM06.4-three/android-release/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Remove disposable test key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/cm064-debug.jks"
+
+  cm064-windows-runtime:
+    if: ${{ always() && !cancelled() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]'))) }}
+    needs: cm064-godot
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cm064-windows-build
+          path: windows-release
+      - name: Start exact unsigned qualification executable headless
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $folder = (Resolve-Path windows-release).Path
+          $manifest = Get-Content "$folder/manifest.json" -Raw | ConvertFrom-Json
+          foreach ($file in $manifest.files) {
+            if ((Get-FileHash "$folder/$($file.name)" -Algorithm SHA256).Hash.ToLowerInvariant() -ne $file.sha256) { throw 'Artifact digest mismatch' }
+          }
+          $process = Start-Process -FilePath "$folder/CrystalVault.exe" -ArgumentList @('--headless','--quit-after','5','--log-file',"$folder/startup.log") -WorkingDirectory $folder -PassThru
+          if (-not $process.WaitForExit(60000)) { $process.Kill(); throw 'Native startup timed out' }
+          if ($process.ExitCode -ne 0) { throw "Native exit $($process.ExitCode)" }
+          if (!(Test-Path "$folder/startup.log")) { throw 'Startup log absent' }
+          if (Select-String -Path "$folder/startup.log" -Pattern 'SCRIPT ERROR|Parse Error|ERROR:') { throw 'Native runtime reported error' }
+          Set-Content "$folder/runtime-proof.json" '{"platform":"windows-x64","startedHeadless":true,"visualVerified":false}'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cm064-windows-runtime-proof
+          path: |
+            windows-release/startup.log
+            windows-release/runtime-proof.json
+          if-no-files-found: warn
+          retention-days: 7
+
 
   cm064-game:
     runs-on: ubuntu-24.04
