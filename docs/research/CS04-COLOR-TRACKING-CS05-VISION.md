@@ -58,3 +58,19 @@ CM07 PR #118 at ecac181340ec75c5abc0a1cec289b6ad3833171e is open/nonmergeable. I
 
 ## CS05.10.4 — bounded HD qualification
 49b553e and e9a3cc5 extend the existing tiled Real-ESRGAN worker for explicit qualification only: maximum 1024 per axis, 786432 source pixels, 20 MB encoded output. Existing production stdin and server remain capped at 512 per axis. Run qualify_semantic_vision.py upscale MODEL OUTPUT --hd (optional --cuda-mib 2048 on authorized idle hardware). Synthetic 768x512 source must yield 3072x2048 RGBA; regression refuses same source on production path. No inference executed in this intervention. Output byte cap does not bound peak process memory. Next: CM07 authenticated reservation and confirmed exit/release, actual model HD benchmark with peak RAM/VRAM, seam and alpha quality checks, then private durable output storage and resumable video pipeline. No automatic GPU admission or video resume implemented. No deployment or main merge.
+
+## CS05.11 — production qualification preflight (read-only)
+Run on the actual authorized Linux bot desktop with its vision Python environment, from the checkout:
+```sh
+/opt/sklubot/vision-tools/bin/python server/templates/local-vision/preflight.py
+(cd server/templates/local-vision && python3 -m unittest -v test_preflight)
+```
+The report checks the default provisioning directory (override --root for staging), five model artifacts plus labels and tokenizer against the existing worker pins and reviewed tokenizer digest from SKLUBOT_OWL_TOKENIZER_SHA256. Reports package metadata only; exit 0 means artifact integrity only, exit 2 means missing/unsafe/mismatched/unreviewed artifact. No download, installation, inference, runtime admission or activation. Keep production flags disabled. Environment-based alternate model paths are not checked automatically: use the default paths or separately verify the actual configuration. The directory must be operator-controlled. Two standalone unit tests executed in an isolated Linux environment (2/2 passed); an empty staging directory correctly returned exit 2. This was not the user's Contabo or GPU host. No real weights present. Expected pins carried forward from the existing worker code, not independently revalidated against upstream here.
+
+Release checklist, all required before production:
+1. Confirm exact-head general, Android and specialized motion/vision workflow results. Missing/cancelled runs are not passes.
+2. Review upstream weight and tokenizer revision, licensing and trusted digests. Stage and verify artifacts on the authorized host; never compute expected tokenizer digest solely from the candidate being validated.
+3. Run existing qualify_u2netp, qualify_squeezenet, qualify_depth and qualify_semantic_vision with actual verified artifacts, CPU first. Record graph/provider outputs, latency, quality and failure reports. For object detection use independently annotated examples, nonempty expected results, and negatives; synthetic shape smoke test alone is insufficient.
+4. On an authorized idle RTX 4060 only, execute CUDA/HD qualification, capture peak RAM/VRAM externally, compare CPU/GPU output, test cancellation and confirmed exit. Do not equate allocator budget to peak VRAM.
+5. Extend CM07 private tenant and vision engine admission in existing central contract; test reservations and release on confirmed stop. No competing scheduler. CM07 PR #118 was nonmergeable at 4063773955bf8ef4c58269807283ccf9f0863a91.
+6. Implement and qualify graphical object ROI selection in existing editor, including preview coordinate mapping, source media time, stale version, mask undo; run native preview/export parity and real output decode on representative clips. No fake production release.
