@@ -33,6 +33,7 @@ import { relayUpgrade } from "./relay.js";
 import { registerWebBotAuthDirectory } from "./botrouteroutes.js"; import "./botforward.js"; // L169: key directory, browser tunnel
 import { closeLeftOpenWatchNotices } from "./agent/watch.js";
 import { continueAfterStepLimit, expireOrphanApprovals, interrupt, isRunning, recoverInterruptedTurns, startJobWatch } from "./agent/loop.js";
+import { recoverUnconfirmedAsks } from "./agent/team.js";
 // D-23 (accountcomputers.ts): a bot with a task running keeps its account's computer; a card goes on by itself once it is free.
 setTaskRunning(isRunning); setAccountResume(continueAfterStepLimit);
 import { startMediaJobs } from "./mediajobs.js";
@@ -141,7 +142,7 @@ startSentinel();
 startAnnouncements();
 // M2: the disk watchdog (DISK_FREE_MIN_MB; Linux computers only).
 startDiskWatchdog();
-if (!config.schedulerOff) { telegram.start(); channels.start(); recoverInterruptedTurns(); startJobWatch(); startLimitWatch(); }
+if (!config.schedulerOff) { recoverUnconfirmedAsks(); telegram.start(); channels.start(); recoverInterruptedTurns(); startJobWatch(); startLimitWatch(); }
 if (!config.schedulerOff) startResearchWorker();
 const server = serve({ fetch: app.fetch, port: config.port }, () => {
   const ready = listProviders().filter((p) => p.available()).map((p) => p.label);
