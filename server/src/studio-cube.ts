@@ -2,7 +2,7 @@
 export const MAX_CUBE_BYTES=512_000;
 export type StudioCube={size:number;rgb:string};
 export function parseStudioCube(source:string):StudioCube{
- if(typeof source!=="string"||Buffer.byteLength(source)>MAX_CUBE_BYTES||source.includes("\0"))throw Error("Invalid LUT document");
+ if(typeof source!=="string"||new TextEncoder().encode(source).byteLength>MAX_CUBE_BYTES||source.includes("\0"))throw Error("Invalid LUT document");
  let size=0,min=false,max=false,title=false;const values:string[]=[];
  const number=/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
  const triple=(parts:string[])=>{

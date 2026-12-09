@@ -6,6 +6,7 @@ import { applyEffect } from "../lib/studioEffects";
 import { defaultBrand, layerFamily, type StudioBrand, type StudioLayer } from "../../../server/src/studiolayers";
 import { effectControls, layerOnlyEffects, MAX_EFFECTS, newEffect, studioEffectIds, type StudioEffect, type StudioEffectId } from "../../../server/src/studioeffects";
 import { buildPreset, gridPlaces, motionPresets, placementOf, presetById, presetCategories, type GridPlace, type MotionPreset, type PresetCategory, type PresetPlacement } from "../../../server/src/studiomotionpresets";
+import { parseStudioCube, MAX_CUBE_BYTES } from "../../../server/src/studio-cube";
 import { safeAreaOf } from "../../../server/src/studioplatforms";
 import "./StudioGraphics.css";
 
@@ -47,7 +48,7 @@ function PresetThumb({ preset, story }: { preset: MotionPreset; story: Story }) 
 }
 
 /** A still of an effect: on a small picture, or on the letters « Aa » for the effects of a drawn layer. */
-function EffectThumb({ id, onLayer }: { id: StudioEffectId; onLayer: boolean }) {
+function EffectThumb({ id, onLayer, effect }: { id: StudioEffectId; onLayer: boolean; effect?:StudioEffect }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current, ctx = canvas?.getContext("2d");
@@ -58,30 +59,54 @@ function EffectThumb({ id, onLayer }: { id: StudioEffectId; onLayer: boolean }) 
     sky.addColorStop(0, "#5a8fd8"); sky.addColorStop(0.6, "#ffe94d"); sky.addColorStop(0.61, "#2f6b4f"); sky.addColorStop(1, "#173528");
     ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
     if (onLayer) {
-      drawLayers(ctx, [{ id: "a", kind: "text", start: 0, length: 2, text: "Aa", size: 0.5, w: 0.9, h: 0.6, color: "#ffffff", weight: 900, effects: [newEffect(id, 3)] }], { time: 0.6 }, W, H);
+      drawLayers(ctx, [{ id: "a", kind: "text", start: 0, length: 2, text: "Aa", size: 0.5, w: 0.9, h: 0.6, color: "#ffffff", weight: 900, effects: [effect??newEffect(id, 3)] }], { time: 0.6 }, W, H);
       return;
     }
     ctx.fillStyle = "#fff4c2"; ctx.beginPath(); ctx.arc(W * 0.68, H * 0.38, W * 0.13, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#0f1d16"; ctx.fillRect(W * 0.18, H * 0.42, W * 0.12, H * 0.3);
     // A strong version, so the difference shows at this small size.
-    const fx = newEffect(id, 3);
+    const fx = effect??newEffect(id, 3);
     applyEffect(ctx, { ...fx, amount: Math.max(fx.amount, 0.85) }, W, H, 0.6);
-  }, [id, onLayer]);
+  }, [id, onLayer,effect]);
   return <canvas ref={ref} className="studio-gfx-fxthumb" width={96} height={96} aria-hidden="true" />;
 }
 
 /** The effects of the film, of a picture layer or of a motion layer: strength, colours, speed, and a gallery to add one. */
-function EffectsEditor({ legend, list, onLayer, disabled, onChange }: {
-  legend: string; list: StudioEffect[]; onLayer: boolean; disabled: boolean; onChange: (list: StudioEffect[], tag?: string) => void;
+function EffectsEditor({ legend, list, onLayer, disabled, onChange, revision }: {
+  revision: Story; legend: string; list: StudioEffect[]; onLayer: boolean; disabled: boolean; onChange: (list: StudioEffect[], tag?: string) => void;
 }) {
   const [adding, setAdding] = useState(false);
+  const [lutNote,setLutNote]=useState("");
+  const [reading,setReading]=useState(false);
+  const latest=useRef({revision,disabled,list,onChange});
+  latest.current={revision,disabled,list,onChange};
+  const generation=useRef(0);
+  useEffect(()=>()=>{generation.current++;},[]);
+  const importLut=async(file:File)=>{
+    const ticket=++generation.current,start=latest.current.revision;
+    setLutNote("");setReading(true);
+    try{
+      if(!/\.cube$/i.test(file.name)||file.size>MAX_CUBE_BYTES||file.size===0)throw Error("Invalid file");
+      const source=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
+      const lut=parseStudioCube(source);
+      if(generation.current!==ticket)return;
+      const current=latest.current;
+      if(current.disabled||current.revision!==start){setLutNote(say("studio.gfx.lutStale"));return;}
+      const existing=current.list.findIndex(f=>f.id==="grade-custom");
+      if(existing<0&&current.list.length>=MAX_EFFECTS){setLutNote(tr("studio.gfx.maxEffects"));return;}
+      const fx:StudioEffect={...newEffect("grade-custom",7+current.list.length*131),lut};
+      current.onChange(existing<0?[...current.list,fx]:current.list.map((f,i)=>i===existing?{...f,lut}:f));
+      setAdding(false);
+    }catch{if(generation.current===ticket)setLutNote(say("studio.gfx.lutInvalid"));}
+    finally{if(generation.current===ticket)setReading(false);}
+  };
   const choices = studioEffectIds.filter(id => id!=="grade-custom" && (onLayer || !layerOnlyEffects.includes(id)) && !list.some(e => e.id === id));
   const set = (i: number, patch: Partial<StudioEffect>, tag: string) => onChange(list.map((e, j) => j === i ? { ...e, ...patch } : e), tag + ":" + i);
   return <fieldset className="studio-panel-group studio-gfx-effects" disabled={disabled}>
     <legend>{legend}</legend>
     {list.length === 0 && <p className="studio-picker-hint">{tr("studio.gfx.noEffect")}</p>}
     {list.map((fx, i) => <div className="studio-gfx-fx" key={fx.id}>
-      <EffectThumb id={fx.id} onLayer={onLayer} />
+      <EffectThumb id={fx.id} onLayer={onLayer} effect={fx} />
       <div className="studio-gfx-fx-body">
         <label>
           <span>{tr(`studio.gfx.effect.${fx.id}`)} · {tr("studio.gfx.strength")}</span>
@@ -99,6 +124,13 @@ function EffectsEditor({ legend, list, onLayer, disabled, onChange }: {
     {list.length < MAX_EFFECTS
       ? <button type="button" className="btn btn-small" aria-expanded={adding} onClick={() => setAdding(a => !a)}>{tr("studio.gfx.addEffect")}</button>
       : <p className="studio-picker-hint">{tr("studio.gfx.maxEffects")}</p>}
+    {(list.length<MAX_EFFECTS||list.some(f=>f.id==="grade-custom"))&&<label className="studio-gfx-inline">
+      <span>{say("studio.gfx.lutImport")}</span>
+      <input type="file" accept=".cube" disabled={disabled||reading} onChange={e=>{
+        const file=e.currentTarget.files?.[0];e.currentTarget.value="";if(file)void importLut(file);
+      }} />
+    </label>}
+    {lutNote&&<p role="status" className="studio-picker-hint">{lutNote}</p>}
     {adding && list.length < MAX_EFFECTS && <div className="studio-gfx-fxgrid">
       {choices.map(id => <button key={id} type="button" className="studio-gfx-card" onClick={() => {
         // The seed only has to differ between effects of a project; it is stored, so the frames never change afterwards.
@@ -231,7 +263,16 @@ export function StudioGraphics({ story, time, editable, busy, clipId, onChange, 
   };
   const removeLayer = (layer: StudioLayer) => {
     const family = layerFamily(layers, layer.id);
-    if (apply(withLayers(story, layers.filter(l => !family.has(l.id))))) setChosen("");
+    if (apply(withLayers(story, layers.filter(l => !family.has(l.id)).map(l=>l.mask&&family.has(l.mask)?without(without(without(l,"mask"),"maskInvert"),"maskFeather"):l)))) setChosen("");
+  };
+  const maskOptions=selected&&!layers.some(l=>l.mask===selected.id)
+    ?layers.filter(l=>l.id!==selected.id&&l.parent===selected.parent&&l.kind==="shape"&&!l.off&&!l.mask)
+    :[];
+  const createMask=()=>{
+    if(!selected||selected.mask||selected.kind==="adjust"||layers.some(l=>l.mask===selected.id))return;
+    const id=freshId(layers,"mask");
+    const mask:StudioLayer={id,kind:"shape",shape:"ellipse",start:selected.start,length:selected.length,x:.5,y:.5,w:.5,h:.5,fill:"#ffffff",...(selected.parent?{parent:selected.parent}:{})};
+    apply(withLayers(story,[...layers.map(l=>l.id===selected.id?{...l,mask:id}:l),mask]));
   };
   const clip = clipId ? story.clips?.find(c => c.id === clipId && c.kind === "visual") : undefined;
   const top = layers.filter(l => !l.parent);
@@ -269,18 +310,34 @@ export function StudioGraphics({ story, time, editable, busy, clipId, onChange, 
       {selected.preset
         ? <PresetSettings story={story} group={selected} total={total} onRebuild={(p, tag) => rebuild(selected, p, tag)} />
         : <LayerSettings story={story} layer={selected} onPatch={(p, tag) => patchLayer(selected, p, tag)} />}
+      {selected.kind!=="adjust"&&!layers.some(l=>l.mask===selected.id)&&<>
+        <label>{say("studio.gfx.maskSelect")}
+          <select className="input" value={selected.mask??""} onChange={e=>patchLayer(selected,e.target.value?{mask:e.target.value}:{mask:undefined,maskInvert:undefined,maskFeather:undefined},"mask")}>
+            <option value="">{say("studio.gfx.maskNone")}</option>
+            {selected.mask&&!maskOptions.some(l=>l.id===selected.mask)&&<option value={selected.mask}>{selected.mask}</option>}
+            {maskOptions.map(l=><option key={l.id} value={l.id}>{layerLabel(l)} · {l.id}</option>)}
+          </select>
+        </label>
+        {!selected.mask&&<button type="button" className="btn btn-small" onClick={createMask}>{say("studio.gfx.maskCreate")}</button>}
+        {selected.mask&&<>
+          <label className="studio-check"><input type="checkbox" checked={!!selected.maskInvert} onChange={e=>patchLayer(selected,{maskInvert:e.target.checked?true:undefined},"maskInvert")} />{say("studio.gfx.maskInvert")}</label>
+          <label>{say("studio.gfx.maskFeather")} · {Math.round((selected.maskFeather??0)*100)}%
+            <input type="range" min="0" max=".1" step=".005" value={selected.maskFeather??0} onChange={e=>patchLayer(selected,{maskFeather:e.target.valueAsNumber||undefined},"maskFeather")} />
+          </label>
+        </>}
+      </>}
       <div className="studio-actions">
         {selected.preset && <button type="button" className="btn btn-small" title={tr("studio.gfx.breakHint")}
           onClick={() => patchLayer(selected, { preset: undefined }, "break")}>{tr("studio.gfx.breakApart")}</button>}
         <button type="button" className="btn btn-small" onClick={() => removeLayer(selected)}>{tr("studio.gfx.delete")}</button>
       </div>
     </fieldset>}
-    {selected && editable && selected.kind !== "group" && <EffectsEditor legend={tr("studio.gfx.effects.layer")} list={selected.effects ?? []}
+    {selected && editable && selected.kind !== "group" && <EffectsEditor key={"layer:"+selected.id} revision={story} legend={tr("studio.gfx.effects.layer")} list={selected.effects ?? []}
       onLayer={selected.kind === "text" || selected.kind === "shape"} disabled={disabled}
       onChange={(list, tag) => apply(withLayers(story, layers.map(l => l.id === selected.id ? withEffects(l, list) : l)), tag && "gfx:" + selected.id + ":" + tag)} />}
-    {clip && editable && <EffectsEditor legend={tr("studio.gfx.effects.clip", { name: clip.name })} list={clip.effects ?? []} onLayer={false} disabled={disabled}
+    {clip && editable && <EffectsEditor key={"clip:"+clip.id} revision={story} legend={tr("studio.gfx.effects.clip", { name: clip.name })} list={clip.effects ?? []} onLayer={false} disabled={disabled}
       onChange={(list, tag) => apply({ ...story, clips: story.clips!.map(c => c.id === clip.id ? withEffects(c, list) : c) }, tag && "clipfx:" + clip.id + ":" + tag)} />}
-    {editable && <EffectsEditor legend={tr("studio.gfx.effects.film")} list={story.effects ?? []} onLayer={false} disabled={disabled}
+    {editable && <EffectsEditor revision={story} legend={tr("studio.gfx.effects.film")} list={story.effects ?? []} onLayer={false} disabled={disabled}
       onChange={(list, tag) => apply(withEffects(story, list), tag && "filmfx:" + tag)} />}
     {editable && <fieldset className="studio-panel-group" disabled={disabled}>
       <legend>{tr("studio.gfx.brand")}</legend>

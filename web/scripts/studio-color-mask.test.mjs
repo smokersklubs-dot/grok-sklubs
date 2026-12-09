@@ -5,13 +5,15 @@ import {fileURLToPath} from "node:url";
 import {mustRun} from "./require-env.mjs";
 let chromium=null;
 try{({chromium}=await import("playwright"));}catch{}
-const entry=buildSync({stdin:{contents:'export {drawLayers} from "./studioLayers.ts"; export {compositeStylized} from "./studioStylized.ts"; export {applyEffect} from "./studioEffects.ts";',resolveDir:fileURLToPath(new URL("../src/lib/",import.meta.url)),sourcefile:"advanced-color-mask.ts"},bundle:true,write:false,format:"esm",platform:"browser",target:"es2022"}).outputFiles[0].text;
+const entry=buildSync({stdin:{contents:'export {parseStudioCube} from "../../../server/src/studio-cube.ts"; export {drawLayers} from "./studioLayers.ts"; export {compositeStylized} from "./studioStylized.ts"; export {applyEffect} from "./studioEffects.ts";',resolveDir:fileURLToPath(new URL("../src/lib/",import.meta.url)),sourcefile:"advanced-color-mask.ts"},bundle:true,write:false,format:"esm",platform:"browser",target:"es2022"}).outputFiles[0].text;
 test("real Chromium: moving masks, feathering, inversion, custom LUT and transition endpoints", {skip:mustRun("SKLUBOT_REQUIRE_BROWSER",!chromium&&"Playwright missing"),timeout:120_000},async()=>{
  const browser=await chromium.launch();
  try{
   const page=await browser.newPage();
   const report=await page.evaluate(async src=>{
-   const {drawLayers,compositeStylized,applyEffect}=await import(src);
+   const {drawLayers,compositeStylized,applyEffect,parseStudioCube}=await import(src);
+   const parsed=parseStudioCube("LUT_3D_SIZE 2\n0 0 0\n1 0 0\n0 1 0\n1 1 0\n0 0 1\n1 0 1\n0 1 1\n1 1 1");
+   let invalid=false;try{parseStudioCube("LUT_3D_SIZE 33");}catch{invalid=true;}
    const W=160,H=100;
    const canvas=()=>Object.assign(document.createElement("canvas"),{width:W,height:H});
    const c=canvas(),ctx=c.getContext("2d");
@@ -34,8 +36,9 @@ test("real Chromium: moving masks, feathering, inversion, custom LUT and transit
     const sample=p=>{ctx.clearRect(0,0,W,H);compositeStylized(ctx,kind,p,from,to,W,H,7);return [pixel(2,50),pixel(80,50),pixel(157,50)];};
     transitions.push({kind,start:sample(0),mid:sample(.5),end:sample(1)});
    }
-   return {left,right,inverted,feather,deterministic:first.every((v,i)=>v===repeated[i]),grade,transitions};
+   return {parsed,invalid,left,right,inverted,feather,deterministic:first.every((v,i)=>v===repeated[i]),grade,transitions};
   },"data:text/javascript;base64,"+Buffer.from(entry).toString("base64"));
+  assert.equal(report.parsed.size,2);assert.equal(report.parsed.rgb.length,48);assert.equal(report.invalid,true);
   assert.deepEqual(report.left,[[255,0,0,255],[0,0,0,0]]);
   assert.deepEqual(report.right,[[0,0,0,0],[255,0,0,255]]);
   assert.deepEqual(report.inverted,[[0,0,0,0],[255,0,0,255]]);
