@@ -1,3 +1,4 @@
+import {MediaView} from "./MediaView";
 import {ControlView} from "./ControlView";
 import {NavigationView} from "./NavigationView";
 import {StandaloneFieldView} from "./StandaloneFieldView";
@@ -19,6 +20,17 @@ import type { ReactNode } from "react";
 import { parseRichResponse, type Block } from "./contract";
 type Registry = { [K in Block["type"]]: (block: Extract<Block,{type:K}>) => ReactNode };
 const registry: Registry = {
+ "image": b => <MediaView spec={b}/>,
+ "gallery": b => <MediaView spec={b}/>,
+ "video": b => <MediaView spec={b}/>,
+ "audio": b => <MediaView spec={b}/>,
+ "document-preview": b => <MediaView spec={b}/>,
+ "code-preview": b => <MediaView spec={b}/>,
+ "svg-preview": b => <MediaView spec={b}/>,
+ "carousel": b => <MediaView spec={b}/>,
+ "media-caption": b => <MediaView spec={b}/>,
+ "file-card": b => <MediaView spec={b}/>,
+
  "button": b => <ControlView spec={b}/>,
  "toggle": b => <ControlView spec={b}/>,
  "slider": b => <ControlView spec={b}/>,
@@ -128,6 +140,16 @@ const registry: Registry = {
 function BlockView({block}:{block:Block}) {
  switch(block.type) {
   case "text": return registry.text(block);
+  case "image": return registry["image"](block);
+  case "gallery": return registry["gallery"](block);
+  case "video": return registry["video"](block);
+  case "audio": return registry["audio"](block);
+  case "document-preview": return registry["document-preview"](block);
+  case "code-preview": return registry["code-preview"](block);
+  case "svg-preview": return registry["svg-preview"](block);
+  case "carousel": return registry["carousel"](block);
+  case "media-caption": return registry["media-caption"](block);
+  case "file-card": return registry["file-card"](block);
   case "button": return registry["button"](block);
   case "toggle": return registry["toggle"](block);
   case "slider": return registry["slider"](block);
