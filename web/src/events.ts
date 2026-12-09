@@ -4,6 +4,7 @@ import { startAnnouncements, useAnnouncements } from "./lib/announcements";
 import { handleExtensionEvent } from "./lib/livedocEvents";
 import { noteLiveForScreen } from "./lib/autoscreen";
 import { botCardsChanged } from "./lib/botcards";
+import { handleWorkEvent } from "./lib/workEvents";
 
 /**
  * One server-sent event stream for the whole app.
@@ -65,6 +66,7 @@ export function dispatchServerEvent(ev: ServerEvent): void {
   if (ev.type === "announcements") { void useAnnouncements.getState().load(); return; }
   if ((ev as { type?: unknown }).type === "dashboardCards") { botCardsChanged(); return; } // cards the bots keep (lib/botcards.ts)
   if (handleExtensionEvent(ev as { type?: unknown })) return; // wave 7: shared documents (lib/livedocEvents.ts)
+  if (handleWorkEvent(ev as { type?: unknown })) return; // Missions and Créations: revisions announced (lib/workEvents.ts)
   const before = ev.type === "live" ? useStore.getState().live[ev.botId] : undefined;
   useStore.getState().applyEvent(ev);
   if (ev.type === "live") noteLiveForScreen(ev.botId, before, ev.live); // L64: the bot's screen comes into view (lib/autoscreen.ts)

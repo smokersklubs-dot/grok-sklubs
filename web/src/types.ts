@@ -21,6 +21,8 @@ export type * from "../../server/src/botcardtypes";
 /** « Catalogue de bots et compétences » (botcatalogue.ts). */
 export type * from "../../server/src/cataloguetypes";
 export type * from "../../server/src/creationtypes";
+/** Missions and Créations (missions.ts, workcreations.ts, docs/experience/MISSIONS-CREATIONS.md). */
+export type * from "../../server/src/missiontypes";
 /** L184 « sondages » (polls.ts). */
 export type * from "../../server/src/polltypes";
 /** L99 « lots en parallèle » (agent/batches.ts). */
