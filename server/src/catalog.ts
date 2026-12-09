@@ -142,6 +142,12 @@ export const CATALOG: CatalogApp[] = [
   },
   // ── Creation ──
   {
+    // https://help.penpot.app/mcp/ (remote OAuth endpoint, checked 2026-12-09; live OAuth compatibility not qualified).
+    id: "penpot", name: "Penpot", category: "Creation", url: "https://design.penpot.app/mcp/stream", auth: "oauth",
+    description: "Create and inspect editable design files, pages, layers, components and prototypes in Penpot.",
+    tokenHelp: "Sign in to Penpot, then explicitly connect the selected design file in its MCP menu. Confirm the session, file and page before each change. Code execution can modify the selected file.",
+  },
+  {
     // https://higgsfield.ai/creator-hub/help-center/integrations/how-do-i-connect-higgsfield-to-ai-agent (remote MCP
     // server https://mcp.higgsfield.ai/mcp, sign-in with the Higgsfield account; "An active paid subscription is required";
     // "Every generation through a connected agent deducts credits"). Dynamic client registration checked on the live
@@ -187,6 +193,8 @@ export const CATALOG: CatalogApp[] = [
 
 /** French for the catalogue texts above, keyed by the English text (other languages: server/src/lang/<code>.ts, docs/LANGUES.md). */
 const CATALOG_FR: Record<string, string> = {
+  "Create and inspect editable design files, pages, layers, components and prototypes in Penpot.": "Crée et inspecte des fichiers de design éditables, des pages, des calques, des composants et des prototypes dans Penpot.",
+  "Sign in to Penpot, then explicitly connect the selected design file in its MCP menu. Confirm the session, file and page before each change. Code execution can modify the selected file.": "Connecte-toi à Penpot, puis relie explicitement le fichier de design choisi dans son menu MCP. Confirme la session, le fichier et la page avant chaque modification. L’exécution de code peut modifier le fichier sélectionné.",
   "Choose a phone number, read incoming messages, send texts and place calls from your AgentPhone account.": "Choisis un numéro, consulte les messages reçus, envoie des SMS et passe des appels depuis ton compte AgentPhone.",
   "Sign in to AgentPhone to see your numbers. Calls, messages and number rental use your AgentPhone plan. Incoming messages can be read from the conversation history.": "Connecte-toi à AgentPhone pour retrouver tes numéros. Les numéros, appels et SMS utilisent ton forfait AgentPhone. Ton bot peut consulter l’historique des messages reçus.",
   "Give your bots access to dedicated mailboxes, conversations, attachments and drafts.": "Donne à tes bots accès à des boîtes e-mail dédiées, aux conversations, aux pièces jointes et aux brouillons.",
