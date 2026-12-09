@@ -19,7 +19,7 @@ export function terminalArgs(op: "list" | "create" | "capture" | "close" | "key"
   if (!validTerminalId(id)) throw Error("Invalid terminal id");
   if (op === "create") return [...prefix, "new-session", "-d", "-s", id, "-x", "100", "-y", "28", "-c", "/root/files",
     "exec env HISTFILE=/dev/null timeout --foreground -k 5s 3600s bash --noprofile --norc -i"];
-  if (op === "capture") return [...prefix, "capture-pane", "-p", "-J", "-S", "-200", "-t", id + ":0.0"];
+  if (op === "capture") return [...prefix, "capture-pane", "-p", "-e", "-J", "-S", "-200", "-t", id + ":0.0"];
   if (op === "close") return [...prefix, "kill-session", "-t", "=" + id];
   if (!keys.has(key)) throw Error("Invalid terminal key");
   return [...prefix, "send-keys", "-t", id + ":0.0", key];

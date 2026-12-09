@@ -4,10 +4,11 @@ import { hostedMode } from "./hosted.js";
 import { withPersonalTerminalComputer, docker, machineOf } from "./linux.js";
 import { audit, type BotRecord } from "./store.js";
 import { fail } from "./routeinput.js";
-import { terminalArgs, terminalId, terminalInput, terminalSessions, validTerminalId, bufferArgs, cleanTerminalOutput, TERMINAL_LIMIT } from "./competitor/terminal-protocol.js";
+import { terminalArgs, terminalId, terminalInput, terminalSessions, validTerminalId, bufferArgs, TERMINAL_LIMIT } from "./competitor/terminal-protocol.js";
 
 export const nativeTerminalEnabled = (bot: BotRecord) => process.env.SKLUBOT_NATIVE_TERMINAL === "1" &&
   !hostedMode() && config.shellEnabled && computerKind() === "linux" && bot.kind === "agent" && machineOf(bot.id) === bot.id;
+import { terminalDisplay } from "./competitor/terminal-display.js";
 const busy = new Set<string>();
 type Command = (args: string[], input?: string) => ReturnType<typeof docker>;
 const checked = async (run: Command, args: string[], input?: string) => {
@@ -45,7 +46,10 @@ export async function nativeTerminal(bot: BotRecord, action: "list" | "create" |
         return { enabled: true, online: true, sessions: [...sessions, created], id: created };
       }
       if (!sessions.includes(id)) return fail(404, "Terminal does not exist.");
-      if (action === "capture") return { enabled: true, online: true, sessions, output: cleanTerminalOutput(await checked(run, terminalArgs("capture", id))) };
+      if (action === "capture") {
+        const display = terminalDisplay(await checked(run, terminalArgs("capture", id)));
+        return { enabled: true, online: true, sessions, output: display.plain, styledOutput: display.styled };
+      }
       if (action === "close") {
         await checked(run, terminalArgs("close", id));
         audit(bot.userId, "computer", "Owner closed a native terminal", bot.id);

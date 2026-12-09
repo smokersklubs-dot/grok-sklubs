@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+const TerminalSnapshot = lazy(() => import("./TerminalSnapshot"));
 import { api, enc, errText } from "../api";
 import { useT } from "../i18n";
-type View = { enabled: boolean; online: boolean; sessions: string[]; id?: string; output?: string; unavailable?: boolean };
+type View = { enabled: boolean; online: boolean; sessions: string[]; id?: string; output?: string; styledOutput?: string; unavailable?: boolean };
 
 export function NativeTerminalPanel({ botId }: { botId: string }) {
   const t = useT();
@@ -29,7 +30,7 @@ export function NativeTerminalPanel({ botId }: { botId: string }) {
   const path = (id: string) => base + "/" + enc(id);
   const capture = async (id: string) => {
     const r = await api<View>("GET", path(id));
-    if (active.current) { setView(r); setOutput(r.output ?? ""); setSelected(id); }
+    if (active.current) { setView(r); setOutput(r.styledOutput ?? r.output ?? ""); setSelected(id); }
   };
   if (!view?.enabled) return null;
   return <section className="jobs" aria-label={t("terminal.title")}>
@@ -55,7 +56,9 @@ export function NativeTerminalPanel({ botId }: { botId: string }) {
       {view.sessions.map(id => <option key={id} value={id}>{id.slice(0, 12)}</option>)}
     </select>
     {selected && view.sessions.includes(selected) && <>
-      <pre aria-label={t("terminal.output")} style={{ maxHeight: 280, overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere", userSelect: "text" }}>{output || " "}</pre>
+      <Suspense fallback={<pre aria-label={t("terminal.output")}>{output.replace(/\x1b\[[0-9;:]{0,64}m/g, "") || " "}</pre>}>
+        <TerminalSnapshot key={selected} output={output} label={t("terminal.output")}/>
+      </Suspense>
       <form onSubmit={e => { e.preventDefault(); const text=draft; if(!text.trim()) return; void act(async () => {
         await api("POST", path(selected)+"/input", {text}); if(active.current) setDraft(""); await capture(selected);
       }); }}>
