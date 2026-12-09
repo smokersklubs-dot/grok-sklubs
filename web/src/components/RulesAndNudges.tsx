@@ -9,6 +9,7 @@ import type { Bot, Card, Grant, MemorySettings, ModelOption, NudgeSettings, Rule
 import { Icon } from "./Icon";
 import { ConfirmButton, ErrorNote, Loading, Toggle } from "./ui";
 import { RuleChanges, RuleScopeChip } from "./SpendSkillsFiles";
+import { ReviewLists } from "./ReviewLists"; // Spec 09 V1-065
 import { SemanticRow } from "./MemoryInsight"; // L71 « Mémoire par le sens » (off by default)
 
 const RULE_TRIGGER_LIST = ["email", "slack", "calendar", "cron", "watch", "webhook", "once"] as const;
@@ -292,6 +293,8 @@ export function RulesSection() {
               <RuleList rules={list} onChange={() => void load()} />
             </div>
           ))}
+
+          <ReviewLists />
 
           <div className="action-row">
             <div>

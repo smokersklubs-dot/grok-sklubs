@@ -235,6 +235,10 @@ function SharedComputers({ computer, onError }: { computer: ComputerState; onErr
     <div className="shared-computers">
       <h3 className="pane-heading">{t("shared.heading")}</h3>
       <p className="muted small">{t("shared.intro")}</p>
+      <div className="purchase-risk" role="note">{/* Spec 09 V1-066: shared sign-ins can buy */}
+        <Icon name="shield" size={15} />
+        <div><p className="small">{t("shared.purchaseRisk")}</p><button type="button" className="btn btn-small" onClick={() => useStore.getState().openAppSettings("rules")}>{t("shared.purchaseRules")}</button></div>
+      </div>
       <p className="muted small">{sharing.length ? t("shared.usedBy", { names: sharing.map((b) => b.name).join(", ") }) : t("shared.nobody")}</p>{list[0]?.waiting?.length ? <p className="muted small" role="status">{t("shared.queue", { names: names(list[0].waiting) })}</p> : null}{/* L161 queue */}
       {list.length === 0 ? (
         <p className="muted small">{t("shared.none")}</p>
