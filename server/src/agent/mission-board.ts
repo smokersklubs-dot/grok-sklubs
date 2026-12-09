@@ -21,6 +21,24 @@ export function createMissionBoards(db:DatabaseSync,check:Check,clock=Date.now){
   return {b,members};
  };
  return {
+  // Owner-only access; the HTTP adapter derives owner from the authenticated session.
+  ownerList(owner:string){
+   if(!id(owner))return refused();
+   return db.prepare("SELECT id,title,lead,created,closed FROM ma03_boards WHERE owner=? ORDER BY created DESC,id LIMIT 100").all(owner);
+  },
+  ownerRead(owner:string,board:string,after=0){
+   if(!id(owner)||!id(board)||!Number.isSafeInteger(after)||after<0)return refused();
+   return tx(()=>{
+    const b=db.prepare("SELECT * FROM ma03_boards WHERE owner=? AND id=?").get(owner,board) as Board|undefined;if(!b)return refused();
+    const members=db.prepare("SELECT bot,generation FROM ma03_members WHERE board=? ORDER BY bot").all(board) as Member[];
+    const all=db.prepare("SELECT seq,author,kind,text,tainted,created FROM ma03_entries WHERE board=? AND seq>? ORDER BY seq LIMIT 51").all(board,after) as Omit<Entry,"idem">[];
+    const entries=all.slice(0,50);return {id:b.id,title:b.title,lead:b.lead,closed:b.closed,participants:members,entries,hasMore:all.length>50,next:entries.at(-1)?.seq??after,agentAccess:check(owner,members)===true};
+   });
+  },
+  ownerDelete(owner:string,board:string){
+   if(!id(owner)||!id(board))return refused();
+   return tx(()=>{if(Number(db.prepare("DELETE FROM ma03_boards WHERE owner=? AND id=?").run(owner,board).changes)!==1)return refused();return {deleted:true};});
+  },
   create(actor:MissionActor,title:unknown,participants:readonly Member[]){
    return tx(()=>{
     const name=clean(title,160),members=[{bot:actor.bot,generation:actor.generation},...participants];
