@@ -41,9 +41,11 @@ def read_regular(path, maximum):
     finally: os.close(fd)
 
 class Broker:
-    def __init__(self,authority,root,image,run=run_reserved,absence=None):
+    def __init__(self,authority,root,image,run=run_reserved,absence=None,*,worker_id="contabo-linux"):
         private_root(root)
         if not re.fullmatch(r"sha256:[0-9a-f]{64}",image): raise ValueError("image pin required")
+        if not isinstance(worker_id,str) or not ID.fullmatch(worker_id):raise ValueError("invalid worker identity")
+        self.worker_id=worker_id
         self.authority,self.root,self.image,self.runner=authority,root,image,run
         self.absence=absence or (lambda job:docker(["ps","-a","--no-trunc","--filter","label=sklubot.cm07.job="+job,"--format","{{.ID}}"])=="")
         self.lock=threading.Lock()
@@ -58,7 +60,7 @@ class Broker:
             raise ValueError("stop unconfirmed")
         return receipt
     def run(self,job,lease,raw,disconnected):
-        if not isinstance(lease,dict) or set(lease)!={"id","jobId","workerId","expiresAt"} or lease["jobId"]!=job or lease["workerId"]!="contabo-linux" or not isinstance(lease["id"],str) or not ID.fullmatch(lease["id"]):
+        if not isinstance(lease,dict) or set(lease)!={"id","jobId","workerId","expiresAt"} or lease["jobId"]!=job or lease["workerId"]!=self.worker_id or not isinstance(lease["id"],str) or not ID.fullmatch(lease["id"]):
             raise ValueError("lease mismatch")
         if type(lease["expiresAt"]) is not int or len(raw)>8192: raise ValueError("invalid input")
         p=parse(raw)
@@ -70,6 +72,7 @@ class Broker:
             self.active[job]=(cancel,done)
         try:
             extra={"output_quota":self.output_quota} if self.output_quota is not None else {}
+            if self.worker_id!="contabo-linux":extra["worker_id"]=self.worker_id
             result=self.runner(self.authority,self.root,self.image,lease,raw,cancelled=lambda:cancel.is_set() or disconnected(),**extra)
             if result.get("job")!=job or result.get("stopConfirmed") is not True or result.get("removed") is not True or self.absence(job) is not True:
                 raise ValueError("stop unconfirmed")
@@ -225,3 +228,13 @@ def bind_central_authority(root, image, db, snapshot, *, cpu_cap=0, ram_cap=0):
     authority = Authority(str(db), lambda: load_power_snapshot(str(snapshot)),
                           cpu_cap=cpu_cap, ram_cap=ram_cap)
     return Broker(authority, root, image)
+
+
+def bind_remote_broker(root,image,*,worker_id,generation,control_socket,control_token,operator_enable=False):
+    """Reuse the existing broker over an operator-provisioned private Unix tunnel.
+    Independent central observation and stop verification are mandatory; no deployment."""
+    from remote_authority import RemoteAuthority
+    if operator_enable is not True or os.geteuid()!=0 or worker_id=="contabo-linux":
+        raise ValueError("remote binding disabled")
+    private_root(root)
+    return Broker(RemoteAuthority(control_socket,control_token,worker_id,generation),root,image,worker_id=worker_id)

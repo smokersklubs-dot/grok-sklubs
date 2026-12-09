@@ -226,12 +226,12 @@ def run_native(root, image_id, job, raw, authorize, deadline_seconds=150, *, out
     return evidence
 
 
-def run_reserved(authority, root, image_id, lease, raw, client="sklubot", cancelled=lambda:False, *, output_quota=None):
+def run_reserved(authority, root, image_id, lease, raw, client="sklubot", cancelled=lambda:False, *, output_quota=None, worker_id="contabo-linux"):
     """Host integration: authority is the Contabo CreativeLeases Authority instance
     configured on the SAME local DB and budget as the Unix reservation service.
     No CLI or remote caller can supply this object. Never release here: dispatcher
     must independently confirm staged output and call central release afterwards."""
-    if client!="sklubot" or not isinstance(lease,dict) or set(lease)!={"id","jobId","workerId","expiresAt"} or lease["workerId"]!="contabo-linux":
+    if client!="sklubot" or not isinstance(lease,dict) or set(lease)!={"id","jobId","workerId","expiresAt"} or lease["workerId"]!=worker_id:
         raise ValueError("invalid reservation")
     job=lease["jobId"]
     if not isinstance(job,str) or not re.fullmatch(r"[a-f0-9-]{36}",job):
