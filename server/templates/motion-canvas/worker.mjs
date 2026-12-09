@@ -1,5 +1,5 @@
 /** Internal CLI; only accepts a validated native motion pack. No imported scripts. */
-import {readFile,mkdir,writeFile,rename,rm,lstat} from "node:fs/promises";
+import {readFile,mkdir,writeFile,rename,rm,lstat,realpath} from "node:fs/promises";
 import {resolve,dirname,join} from "node:path";
 import {fileURLToPath} from "node:url";
 import {randomUUID} from "node:crypto";
@@ -20,7 +20,7 @@ await mkdir(tmp,{recursive:false,mode:0o700});
 let server,browser,completed=false,expected=0;
 try{
  const root=dirname(fileURLToPath(import.meta.url));
- server=await createServer({root,configFile:false,server:{host:"127.0.0.1",port:0,fs:{allow:[resolve(root,"../../..")]}},optimizeDeps:{include:["@motion-canvas/core","@motion-canvas/2d"]}});
+ server=await createServer({root,configFile:false,server:{host:"127.0.0.1",port:0,fs:{allow:[resolve(root,"../../.."),await realpath(join(root,"node_modules"))]}},optimizeDeps:{include:["@motion-canvas/core","@motion-canvas/2d"]}});
  await server.listen();
  const addr=server.httpServer.address(),origin="http://127.0.0.1:"+addr.port;
  browser=await chromium.launch({headless:true});
