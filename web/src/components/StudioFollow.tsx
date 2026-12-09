@@ -4,7 +4,7 @@ import { bakeFixedMaskTrack, bakeSimilarityMaskTrack } from "../../../server/src
 import type { StudioLayer } from "../../../server/src/studiolayers";
 import { studioRoiFromPoints, validStudioRoi, type StudioRoi } from "../lib/studioRoi";
 import { api, errText } from "../api";
-import { mediaUrl, type Scene, type Story } from "../lib/studioStory";
+import { mediaUrl, validStory, type Scene, type Story } from "../lib/studioStory";
 import { trackAt } from "../lib/studioPresets";
 import { platformSpecs } from "../../../server/src/studioplatforms";
 import { studioTrackModes, trackPath, type StudioTrack, type StudioTrackManual, type StudioTrackMode } from "../../../server/src/studioreframe";
@@ -264,9 +264,13 @@ function ObjectSelection({bot,story,scene,disabled,onPatch,onLayers}:{
    if(!r.track||r.track.of!==scene.media||!Array.isArray(r.track.seen)||!r.track.seen.some(s=>s[1]>=0))throw Error(t("lost"));
    if(mask&&scene.focus&&current.onLayers){
     const keys=similarity?bakeSimilarityMaskTrack(mask,r.track.transforms??[],r.track.crop,scene.focus,mediaIn):bakeFixedMaskTrack(mask,r.track.seen,r.track.crop,scene.focus,mediaIn);
-    current.onLayers((story.layers??[]).map(l=>l.id===mask.id?{...l,keys}:l));
+    const layers=(story.layers??[]).map(l=>l.id===mask.id?{...l,keys}:l);
+    if(!validStory({...story,layers}))throw Error(tr("studio.gfx.invalid"));
+    current.onLayers(layers);
    }else{
     const {transforms:_unused,...track}=r.track;
+    const scenes=story.scenes.map(s=>s===scene?{...s,track}:s);
+    if(!validStory({...story,scenes}))throw Error(tr("studio.gfx.invalid"));
     current.onPatch({track});
    }
   }catch(e){if(alive.current)setError(errText(e));}
