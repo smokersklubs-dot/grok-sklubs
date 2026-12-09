@@ -14,6 +14,7 @@ import { agentAskReceipts } from "../src/migrations/040-agent-ask-receipts.js";
 // versions existed: user_version 0), with one account, one bot, three chat rows and two usage lines.
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dir = mkdtempSync(path.join(tmpdir(), "sklubot-mig-"));
+process.env.DATA_DIR = dir;
 const open = (file: string) => { const db = new DatabaseSync(file); db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;"); return db; };
 const userVersion = (db: DatabaseSync) => (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
 const n = (db: DatabaseSync, sql: string) => (db.prepare(sql).get() as { n: number }).n;

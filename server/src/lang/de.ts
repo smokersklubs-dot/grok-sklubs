@@ -1,5 +1,17 @@
 /** Texte auf Deutsch (Du-Form, wie das französische Duzen). Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const de: Record<string, string> = {
+  "Terminal operation failed; check the session or desktop image. No command was replayed.": "Die Terminaloperation ist fehlgeschlagen; prüfe die Sitzung oder das Desktop-Image. Kein Befehl wurde erneut ausgeführt.",
+  "Terminal engine unavailable; the desktop image must include tmux.": "Die Terminal-Engine ist nicht verfügbar; das Desktop-Image muss tmux enthalten.",
+  "Native terminal is not enabled for this computer.": "Das native Terminal ist für diesen Computer nicht aktiviert.",
+  "Terminal does not exist.": "Das Terminal existiert nicht.",
+  "SSH profile does not exist.": "Das SSH-Profil existiert nicht.",
+  "Send one supported key or up to 4096 bytes of plain text.": "Sende eine unterstützte Taste oder bis zu 4096 Byte Klartext.",
+  "A terminal operation is active or awaiting operator recovery.": "Eine Terminaloperation läuft oder wartet auf eine Prüfung durch den Betreiber.",
+  "SSH profile changed before launch.": "Das SSH-Profil wurde vor dem Start geändert.",
+  "Terminal launch authorization cannot be verified. Close and recreate the session.": "Die Startberechtigung des Terminals kann nicht geprüft werden. Schließe die Sitzung und erstelle sie neu.",
+  "Computer is asleep or unavailable; terminal state was not replayed.": "Der Computer schläft oder ist nicht verfügbar; der Terminalzustand wurde nicht erneut abgespielt.",
+  "Terminal launch not confirmed; operator review required. No command was replayed.": "Der Terminalstart wurde nicht bestätigt; eine Betreiberprüfung ist erforderlich. Kein Befehl wurde erneut ausgeführt.",
+  "Terminal closure not confirmed; operator review required. No command was replayed.": "Das Schließen des Terminals wurde nicht bestätigt; eine Betreiberprüfung ist erforderlich. Kein Befehl wurde erneut ausgeführt.",
   "Too many attempts. Wait a few minutes and try again.": "Zu viele Versuche. Warte ein paar Minuten und versuch es noch einmal.",
   "Cross-site request refused.": "Websiteübergreifende Anfrage abgelehnt.",
   "Enter a valid email address.": "Gib eine gültige E-Mail-Adresse ein.",
