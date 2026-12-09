@@ -3,7 +3,7 @@
  * only when the bot's model does not answer: the reason in plain words, and the button that fixes it. A refused key
  * reads "à reconnecter"; model settings live in the web app, opened in the in-app browser.
  */
-import * as WebBrowser from "expo-web-browser";
+import { openWeb, PURCHASE_UI } from "../lib/web";
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { Bot } from "../api/types";
@@ -42,7 +42,8 @@ export function ModelHealthBanner({ bot }: { bot: Bot }) {
       </View>
       {health.reason ? <Text style={{ color: c.text2, fontSize: 13 }}>{health.reason}</Text> : null}
       <View style={styles.actions}>
-        {health.fix && origin ? <Button small label={t(reconnect ? "modelHealth.reconnect" : health.fix === "subscription" ? "modelHealth.addCredit" : "modelHealth.openModels")} onPress={() => void WebBrowser.openBrowserAsync(origin)} /> : null}
+        {/* Store builds: no « Ajouter du crédit » (Apple 3.1.1, Google Play Payments; lib/storeRules.ts). */}
+        {health.fix && origin && (health.fix !== "subscription" || PURCHASE_UI) ? <Button small label={t(reconnect ? "modelHealth.reconnect" : health.fix === "subscription" ? "modelHealth.addCredit" : "modelHealth.openModels")} onPress={() => void openWeb(origin)} /> : null}
         <Button small variant="ghost" busy={busy} label={t("modelHealth.retry")} onPress={() => setNonce((n) => n + 1)} />
       </View>
     </View>

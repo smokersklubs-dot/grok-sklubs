@@ -11,12 +11,13 @@
     { "permission": "android.permission.RECORD_AUDIO", "why": "Parler à un bot pendant un appel vocal.", "when": "Demandée au premier appel ; le micro ne sert que pendant l'appel." },
     { "permission": "android.permission.MODIFY_AUDIO_SETTINGS", "why": "Passer le son d'un appel du haut-parleur à l'écouteur.", "when": "Pendant un appel." },
     { "permission": "android.permission.FOREGROUND_SERVICE", "why": "Garder un appel vocal actif quand l'écran est verrouillé.", "when": "Seulement pendant un appel, avec une notification visible « Appel avec … »." },
+    { "permission": "com.google.android.c2dm.permission.RECEIVE", "why": "Recevoir les notifications de ton serveur par Firebase Cloud Messaging (un bot t'attend, une réponse, un appel d'un bot), même appli fermée.", "when": "Seulement si tu acceptes les notifications ; tu choisis les types et des heures calmes dans Réglages." },
     { "permission": "android.permission.FOREGROUND_SERVICE_MICROPHONE", "why": "Type du service d'appel : le micro reste actif écran verrouillé pendant un appel que tu as lancé.", "when": "Seulement pendant un appel ; s'arrête quand tu raccroches." }
   ],
   "ios": [
     { "key": "NSCameraUsageDescription", "why": "Prendre une photo à joindre à un message pour un bot." },
     { "key": "NSPhotoLibraryUsageDescription", "why": "Choisir une photo à joindre à un message." },
-    { "key": "NSMicrophoneUsageDescription", "why": "Parler à un bot pendant un appel vocal." }
+    { "key": "NSMicrophoneUsageDescription", "why": "Parler à un bot pendant un appel vocal (Android ; sur iPhone le micro n'est jamais demandé tant que les appels n'y existent pas)." }
   ],
   "neverInStore": ["android.permission.BIND_ACCESSIBILITY_SERVICE", "android.permission.FOREGROUND_SERVICE_SPECIAL_USE", "android.permission.SYSTEM_ALERT_WINDOW", "android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION", "android.permission.READ_CONTACTS", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE"]
 }

@@ -1,7 +1,7 @@
 /** A bot's details: Activité (routines, background tasks, members, computer), Tâches, Bibliothèque (web DetailsPanel.tsx). */
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import * as WebBrowser from "expo-web-browser";
+import { openWeb } from "../lib/web";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -96,7 +96,7 @@ function Activity({ bot }: { bot: Bot }) {
           <SectionTitle>{t("details.computer")}</SectionTitle>
           <Card style={{ padding: 0 }}>
             <Row icon="monitor" title={t("details.openComputer")} subtitle={t("details.computerHint")} onPress={() => nav.navigate("Computer", { botId: bot.id })} />
-            {!bot.access ? <Row icon="settings" title={t("details.settingsWeb")} onPress={() => void WebBrowser.openBrowserAsync(origin)} right={<Icon name="external" size={18} color={c.text3} />} /> : null}
+            {!bot.access ? <Row icon="settings" title={t("details.settingsWeb")} onPress={() => void openWeb(origin)} right={<Icon name="external" size={18} color={c.text3} />} /> : null}
           </Card>
         </>
       ) : null}

@@ -92,7 +92,7 @@ test("the whole check: this app passes; a broken copy fails on each problem", ()
 test("L160 permission justifications: every declared permission has its reason, the forbidden ones fail", () => {
   assert.deepEqual(manifestPermissions('<uses-permission android:name="a.B"/>\n<uses-permission android:name="a.C" tools:node="remove"/>'), ["a.B"]);
   assert.deepEqual(aaptPermissions("package: fr.sklubot.app\nuses-permission: name='android.permission.CAMERA'\nuses-permission: name='android.permission.WAKE_LOCK' maxSdkVersion='30'"), ["android.permission.CAMERA", "android.permission.WAKE_LOCK"]);
-  assert.ok(runChecks(ROOT).some((r) => r.level === "OK" && /permissions : 11 justifiées/.test(r.what)));
+  assert.ok(runChecks(ROOT).some((r) => r.level === "OK" && /permissions : 12 justifiées/.test(r.what)));
   const dir = mkdtempSync(join(tmpdir(), "perms-"));
   const list = join(dir, "perms.txt");
   writeFileSync(list, "uses-permission: name='android.permission.INTERNET'\nuses-permission: name='android.permission.READ_CONTACTS'\nuses-permission: name='android.permission.BLUETOOTH_CONNECT'\nuses-permission: name='fr.sklubot.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'");

@@ -3,7 +3,7 @@
  * code ends up in the app bundle. The server's server/src/shared.ts stays the single source of truth.
  */
 export type {
-  Attachment, Bot, BotBundle, BgTask, Card, FileEntry, Live, Locale, Origin, Routine, Row, RowBody, ServerEvent, Task, User, ActivityKind,
+  Attachment, Bot, BotBundle, BgTask, Card, FileEntry, Live, Locale, Origin, PushSettings, Routine, Row, RowBody, ServerEvent, Task, User, ActivityKind,
 } from "../../../server/src/shared";
 
 import type { Card, RowBody } from "../../../server/src/shared";

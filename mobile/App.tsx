@@ -6,13 +6,15 @@ import * as Notifications from "expo-notifications";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo } from "react";
-import { Alert, View } from "react-native";
+import { Alert, Platform, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Icon } from "./src/components/Icon";
 import { ErrorBoundary } from "./src/components/ErrorBoundary";
 import { parseSignInLink } from "./src/lib/qrSignIn";
 import { t, useT } from "./src/i18n";
 import { ensurePermission, setBackgroundCheck } from "./src/notify";
+import { needsPolling, registerPush, runIntent, unregisterPush } from "./src/notify/push";
+import { ACTION, intentOf, parseCallUrl, pushData } from "./src/notify/pushRules";
 import { useLive } from "./src/live";
 import { liveActivities } from "./src/liveActivity";
 import { parseStopUrl } from "../server/src/clientshared/taskactivity";
@@ -32,7 +34,7 @@ import { ServerScreen, SignInScreen } from "./src/screens/Welcome";
 import { usePrefs } from "./src/state/prefs";
 import { useStore } from "./src/state/store";
 import { useTheme } from "./src/theme";
-import { endCall } from "./src/voice/call";
+import { endCall, startCall } from "./src/voice/call";
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -69,8 +71,17 @@ function handleUrl(url: string | null) {
   // L177: « Stop » on the iPhone Live Activity — opens the chat and asks before stopping (never stops on the tap alone).
   const stop = parseStopUrl(url);
   if (stop) { askStop(stop.botId, stop.thread); return; }
+  // A bot's incoming call answered (IncomingCall.kt full-screen notification): open its chat and start the call.
+  const caller = parseCallUrl(url);
+  if (caller) { answerCall(caller); return; }
   const id = parsed.hostname === "bot" ? parsed.path?.split("/")[0] : null;
   if (id && navRef.isReady() && useStore.getState().bots[id]) navRef.navigate("Chat", { botId: id });
+}
+
+function answerCall(botId: string) {
+  if (!navRef.isReady() || !useStore.getState().bots[botId]) return;
+  navRef.navigate("Chat", { botId });
+  void startCall(botId).catch(() => undefined);
 }
 
 function askQrSignIn(server: string, code: string) {
@@ -118,23 +129,37 @@ export default function App() {
   useEffect(() => { if (boot !== "ready") endCall(); }, [boot]);
   // L184: the owner's applied bot theme (a theme belongs to an account: cleared when signed out).
   useEffect(() => { if (boot === "ready") void loadBotTheme(useStore.getState().call); else clearBotTheme(); }, [boot]);
+  useEffect(() => { if (boot === "ready") void useStore.getState().loadBlocked(); else useStore.getState().setBlocked([]); }, [boot]); // « Bloquer »
   useEffect(() => {
     if (boot !== "ready") return;
-    // With the background connection on (complet build), the service notifies at once: no periodic check on top.
-    void setBackgroundCheck(notify && !liveOn);
-    // Asked once, after sign-in, while notifications are on (Android 13+ / iOS show the system prompt).
-    if (notify) void ensurePermission(true);
+    void (async () => {
+      const s = useStore.getState();
+      // Asked once, after sign-in, while notifications are on (Android 13+ POST_NOTIFICATIONS / iOS show the system prompt).
+      if (notify) await ensurePermission(true);
+      // Real push first (src/notify/push.ts); turned off in the app, the server forgets this phone.
+      if (!notify) await unregisterPush((m, p, b) => s.call(m as "POST", p, b));
+      const pushed = notify && s.origin ? await registerPush((m, p, b) => s.call(m as "POST", p, b), s.origin) : false;
+      // Fallback only: the ~15 min check when push is not registered; with the background connection on (complet
+      // build) the service notifies at once, so no periodic check on top either.
+      await setBackgroundCheck(notify && !liveOn && !pushed && (await needsPolling(s.origin)));
+    })();
   }, [boot, notify, liveOn]);
 
-  // A tap on a notification opens that bot's chat.
+  // A tap on a notification opens that bot's chat; its buttons approve, deny, reply or answer a call (src/notify/push.ts).
   useEffect(() => {
-    const open = (data: unknown) => {
-      const id = (data as { botId?: string } | null)?.botId;
-      if (id && navRef.isReady() && useStore.getState().bots[id]) navRef.navigate("Chat", { botId: id });
+    const handle = (r: Notifications.NotificationResponse) => {
+      const d = pushData(r.notification.request.content.data);
+      const intent = intentOf(r.actionIdentifier, d, r.userText);
+      // On Android the buttons that do not open the app run in the background notification task; running them here too
+      // would send a reply twice.
+      const background = Platform.OS === "android" && ([ACTION.allow, ACTION.deny, ACTION.reply, ACTION.decline] as string[]).includes(r.actionIdentifier);
+      if (!background) void runIntent(intent, d, r.notification.request.identifier);
+      if (intent.type === "answer") answerCall(intent.botId);
+      else if ((intent.type === "open" || (Platform.OS === "ios" && intent.type !== "none" && intent.type !== "decline")) && "botId" in intent && intent.botId && navRef.isReady() && useStore.getState().bots[intent.botId]) navRef.navigate("Chat", { botId: intent.botId });
     };
     const last = Notifications.getLastNotificationResponse();
-    if (last && boot === "ready") setTimeout(() => open(last.notification.request.content.data), 300);
-    const sub = Notifications.addNotificationResponseReceivedListener((r) => open(r.notification.request.content.data));
+    if (last && boot === "ready") setTimeout(() => handle(last), 300);
+    const sub = Notifications.addNotificationResponseReceivedListener(handle);
     return () => sub.remove();
   }, [boot]);
 

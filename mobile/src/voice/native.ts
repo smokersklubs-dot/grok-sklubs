@@ -30,6 +30,9 @@ export interface VoiceNative {
   stopListening(): void;
   speak(id: string, text: string, lang: string, rate: number): void;
   stopSpeaking(): void;
+  /** Android incoming call from a bot (IncomingCall.kt): full-screen when allowed, else a heads-up notification. Optional: older builds lack it. */
+  showIncomingCall?(botId: string, title: string, body: string, url: string, answer: string, decline: string, channelName: string): void;
+  cancelIncomingCall?(botId: string): void;
   addListener<K extends keyof VoiceEvents>(name: K, fn: VoiceEvents[K]): Sub;
 }
 

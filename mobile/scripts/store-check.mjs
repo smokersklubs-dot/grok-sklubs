@@ -205,7 +205,7 @@ export function runChecks(root = ROOT, opts = {}) {
     if (text.length < 25 || !/seulement|quand|pendant|pour/i.test(text)) fail(`permission ${label} : texte absent ou sans raison (« ${text} »)`);
   }
   if (perm("photosPermission") && perm("cameraPermission")) ok("textes des permissions photos et appareil photo");
-  if (/appel vocal/i.test(perm("microphonePermission"))) warn("permission micro : le texte parle d'appels vocaux, qui n'existent pas encore sur iPhone (src/voice/call.ts : Android seulement). Avant l'envoi iOS, adapter le texte ou retirer la permission pour iOS (voir STORE.md).");
+  if (/appel vocal/i.test(perm("microphonePermission")) && !/pas encore disponible sur iPhone/i.test(perm("microphonePermission"))) warn("permission micro : le texte parle d'appels vocaux, qui n'existent pas encore sur iPhone (src/voice/call.ts : Android seulement). Avant l'envoi iOS, adapter le texte ou retirer la permission pour iOS (voir STORE.md).");
 
   // Privacy manifest
   let manifest = null;

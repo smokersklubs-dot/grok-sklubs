@@ -14,7 +14,7 @@ import { radius, useTheme } from "../theme";
 import { Icon } from "./Icon";
 import { listenAvailable, listenKey, listenReply, stopListening, useListen } from "../voice/listen";
 import { Markdown } from "./Markdown";
-import { canReport, ReportButton } from "./ReportSheet";
+import { BlockButton, canReport, ReportButton } from "./ReportSheet";
 import { LinkPreview, QuoteButton, quoteMessage } from "./ChatPlus";
 import { tap } from "./ui";
 
@@ -75,6 +75,7 @@ export const MessageBubble = memo(function MessageBubble({ bot, row, body, mine,
   const sender = !mine && first && body.origin && body.origin.kind !== "voice" ? body.origin.name : !mine && first && bot.kind === "room" ? null : null;
   // L184 « citation »: « Citer » under a reply, or a long press on any message, quotes it into the draft.
   const canQuote = !body.streaming && !!body.text.trim() && (!bot.access || bot.access.canTalk);
+  const viewer = useStore((s) => s.user?.id);
   const quotable = !mine && canQuote && body.role === "assistant";
   return (
     <View style={[styles.msgWrap, mine ? { alignItems: "flex-end" } : { alignItems: "flex-start" }, first && { marginTop: 10 }]}>
@@ -99,11 +100,12 @@ export const MessageBubble = memo(function MessageBubble({ bot, row, body, mine,
           {body.attachments.map((a) => <AttachmentView key={a.path} botId={bot.id} file={a} mine={mine} />)}
         </View>
       ) : null}
-      {!mine && (quotable || canReport(bot, body) || (!body.streaming && body.role === "assistant" && body.text.trim() && listenAvailable)) ? (
+      {!mine && (quotable || canReport(bot, body, viewer) || (!body.streaming && body.role === "assistant" && body.text.trim() && listenAvailable)) ? (
         <View style={styles.replyActions}>
           {quotable ? <QuoteButton botId={bot.id} text={body.text} /> : null}
           {!body.streaming && body.role === "assistant" && body.text.trim() && listenAvailable ? <ListenButton bot={bot} row={row} body={body} /> : null}
-          {canReport(bot, body) ? <ReportButton row={row} /> : null}
+          {canReport(bot, body, viewer) ? <ReportButton row={row} /> : null}
+          <BlockButton body={body} />
         </View>
       ) : null}
       {body.sources?.length ? (

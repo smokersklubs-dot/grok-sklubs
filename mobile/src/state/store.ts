@@ -12,6 +12,7 @@ import { errText, getLocale, setLocale, t } from "../i18n";
 import { cardReq } from "../lib/cardActions";
 import { jsShouldNotify, liveClearBot, liveDisable, liveInFront, liveResume, liveSession, useLive } from "../live";
 import { clearBot, notifyBot, rememberSeen } from "../notify";
+import { unregisterPush } from "../notify/push";
 import { relayResume, relaySetServer } from "../relay";
 import { usePrefs } from "./prefs";
 import { applyEvent, applyRowsPage, emptyThread, firstWords, PAGE, type Thread } from "./reducers";
@@ -34,6 +35,10 @@ interface State {
   botsError: string | null;
   /** The chat on screen (no notification for it while the app is in front). */
   openBotId: string | null;
+  /** « Bloquer » (server moderation.ts): people whose messages in shared chats are hidden from this account. */
+  blocked: string[];
+  setBlocked(ids: string[]): void;
+  loadBlocked(): Promise<void>;
 
   init(): Promise<void>;
   setServer(origin: string): Promise<{ ok: true } | { ok: false; reason: "unreachable" | "notSklubot" }>;
@@ -47,7 +52,8 @@ interface State {
   qrSignIn(server: string, code: string): Promise<{ ok: true } | { ok: false; reason: "unreachable" | "notSklubot" | "expired" }>;
   signUp(fields: { email: string; password: string; name?: string; setupCode?: string; botName?: string; botLabel?: string }): Promise<void>;
   signOut(): Promise<void>;
-  deleteAccount(password: string): Promise<void>;
+  /** Apple 5.1.1(v): `password` for an account that has one, else `confirm`, the account's e-mail typed again (server routes.ts DELETE /account). */
+  deleteAccount(proof: { password?: string; confirm?: string }): Promise<void>;
   loadBots(): Promise<void>;
   loadRows(botId: string, force?: boolean): Promise<void>;
   loadEarlier(botId: string): Promise<void>;
@@ -164,6 +170,11 @@ export const useStore = create<State>((set, get) => ({
   tasks: null,
   botsError: null,
   openBotId: null,
+  blocked: [],
+  setBlocked(ids) { set({ blocked: ids }); },
+  async loadBlocked() {
+    try { const r = await needClient().get<{ blocks: { userId: string }[] }>("/blocks"); set({ blocked: r.blocks.map((b) => b.userId) }); } catch { /* an older server: nobody blocked */ }
+  },
 
   async init() {
     await usePrefs.getState().load();
@@ -245,6 +256,7 @@ export const useStore = create<State>((set, get) => ({
 
   async signOut() {
     const { client, origin } = get();
+    await unregisterPush(client ? (m, p, b) => client.request(m, p, b) : null); // this phone stops getting this account's pushes
     stopStream();
     liveDisable();
     try { await client?.post("/auth/logout"); } catch { /* signed out locally anyway */ }
@@ -254,9 +266,10 @@ export const useStore = create<State>((set, get) => ({
     void get().refreshMe();
   },
 
-  async deleteAccount(password) {
+  async deleteAccount(proof) {
     const { client, origin } = get();
-    await needClient().request("DELETE", "/account", { password });
+    await needClient().request("DELETE", "/account", proof);
+    await unregisterPush(null); // the server removed the token with the account
     stopStream();
     liveDisable();
     if (origin) await saveToken(origin, null);

@@ -1,7 +1,7 @@
 /**
- * L31 — « Signaler cette réponse » on a bot's reply (server: server/src/reports.ts; web: ReportMessage.tsx). A short
- * list of reasons and a few words; the report stays on the server, masked, for whoever runs it (Surveillance). Only on
- * the person's own bots.
+ * L31 — « Signaler » on a bot's reply, and in a shared chat on another person's message, with « Bloquer » next to it
+ * (server: server/src/reports.ts, server/src/moderation.ts; web: ReportMessage.tsx). A short list of reasons and a few
+ * words; the report stays on the server, masked, for whoever runs it (Surveillance; docs/STORES.md « Modération »).
  */
 import { useState } from "react";
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
@@ -12,9 +12,35 @@ import { useStore } from "../state/store";
 import { radius, useTheme } from "../theme";
 import { Icon } from "./Icon";
 import { tap } from "./ui";
-import { canReport, REPORT_REASONS, reportRequest, type ReportReason } from "../lib/report";
+import { blockRequest, canReport, isOtherPerson, REPORT_REASONS, reportRequest, type ReportReason } from "../lib/report";
+import type { MessageBody } from "../api/types";
 
 export { canReport };
+
+/** « Bloquer » the author of a message in a shared chat (Apple 1.2): asks first, then hides their messages. */
+export function BlockButton({ body }: { body: MessageBody }) {
+  const { c } = useTheme();
+  const t = useT();
+  const viewer = useStore((s) => s.user?.id);
+  const origin = body.origin;
+  if (!origin || !isOtherPerson(body, viewer)) return null;
+  const go = () => Alert.alert(t("block.confirmTitle", { name: origin.name }), t("block.confirmBody"), [
+    { text: t("common.cancel"), style: "cancel" },
+    { text: t("block.action"), style: "destructive", onPress: async () => {
+      try {
+        const r = blockRequest(origin);
+        const res = await useStore.getState().call<{ blocks: { userId: string }[] }>("POST", r.path, r.body);
+        useStore.getState().setBlocked(res.blocks.map((b) => b.userId));
+      } catch (e) { Alert.alert("", errText(e)); }
+    } },
+  ]);
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={t("block.action")} hitSlop={6} onPress={() => { tap(); go(); }} style={[styles.button, { borderColor: c.border }]}>
+      <Icon name="close" size={16} color={c.text2} />
+      <Text style={{ color: c.text2, fontSize: 13, fontWeight: "600" }}>{t("block.action")}</Text>
+    </Pressable>
+  );
+}
 
 export function ReportButton({ row }: { row: Row }) {
   const { c } = useTheme();

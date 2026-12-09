@@ -4,7 +4,7 @@ Ce document prépare la fiche Google Play (puis App Store) de la variante **stor
 téléphone). La variante **complet** (`fr.sklubot.app.complet`) ne va pas sur les boutiques : elle s’installe depuis un
 fichier APK (le service d’accessibilité utilisé pour piloter le téléphone est soumis à des règles Google Play strictes).
 
-Fichiers à envoyer sur Google Play : `dist/sklubot-store-1.2.0.aab` (version 1.2.0, versionCode 3), icône `store/icon-512.png` et captures `store/*.png`.
+Fichiers à envoyer sur Google Play : `dist/sklubot-store-1.3.0.aab` (version 1.3.0, versionCode 4), icône `store/icon-512.png` et captures `store/*.png`.
 
 ## Fiche Google Play
 
@@ -63,12 +63,12 @@ n’y a pas d’échange entre utilisateurs inconnus (pas de réseau social). At
 |---|---|
 | L’appli collecte ou partage-t-elle des données ? | **Oui, collecte** (envoyées au serveur choisi par l’utilisateur). **Aucun partage** avec des tiers. |
 | Données chiffrées en transit ? | Oui (HTTPS ; le http n’est accepté que pour un serveur local de développement). |
-| L’utilisateur peut-il demander la suppression ? | Oui : dans l’appli (Réglages → Supprimer mon compte) et sur le site (Réglages → Compte). |
+| L’utilisateur peut-il demander la suppression ? | Oui : dans l’appli (Réglages → Supprimer mon compte), sur le site (Réglages → Compte) et sur la page publique `/account-deletion` (URL à donner à Play). |
 | Informations personnelles | **Adresse e-mail**, **Nom** — collectées, obligatoires (e-mail) / facultatif (nom), finalité : *gestion du compte*. |
 | Messages | **Autres messages dans l’appli** (messages aux bots) — collectés, obligatoires, finalité : *fonctionnalités de l’appli*. |
 | Photos et vidéos | Collectées **seulement si l’utilisateur en joint** — facultatif, finalité : *fonctionnalités de l’appli*. |
 | Fichiers et documents | Idem, seulement les pièces jointes choisies — facultatif. |
-| Identifiants de l’appli / appareil | Non (aucun identifiant publicitaire, pas d’identifiant d’appareil envoyé). |
+| Identifiants de l’appli / appareil | **Oui depuis 1.3.0** : le jeton de notification push (FCM via Expo), seulement pour livrer les notifications, effacé à la déconnexion. Aucun identifiant publicitaire. Détails et réponses Apple : [`docs/STORES.md`](../docs/STORES.md). |
 | Audio (enregistrements vocaux) | **Collecté seulement pendant un appel vocal** lancé par l’utilisateur — facultatif, finalité : *fonctionnalités de l’appli*. Avec les services vocaux du serveur, le son du micro est envoyé au serveur de l’utilisateur (transcrit puis jeté, seul le texte de l’appel est gardé) ; sinon la reconnaissance vocale du téléphone le transcrit et seul le texte part au serveur. Chiffré en transit, non partagé. |
 | Position (localisation précise) | **Collectée seulement quand l'utilisateur touche « Partager ma position »** sur une demande d'un de ses bots (L177) : la position est lue par la page du navigateur du téléphone (le système redemande l'autorisation), envoyée une fois au serveur de l'utilisateur. Facultatif, finalité : *fonctionnalités de l'appli*. Jamais en arrière-plan. |
 | Contacts, agenda, santé, finance, historique web | **Non collectés.** |
@@ -110,6 +110,7 @@ demande une justification, et dans les notes pour la relecture Apple.
 | `RECORD_AUDIO` | Parler à un bot pendant un appel vocal. | Demandée au premier appel ; le micro ne sert que pendant l'appel. |
 | `MODIFY_AUDIO_SETTINGS` | Passer le son d'un appel du haut-parleur à l'écouteur. | Pendant un appel. |
 | `FOREGROUND_SERVICE` | Garder un appel vocal actif quand l'écran est verrouillé. | Seulement pendant un appel, avec une notification visible « Appel avec … ». |
+| `com.google.android.c2dm.permission.RECEIVE` | Recevoir les notifications de ton serveur par Firebase Cloud Messaging (un bot t'attend, une réponse, un appel d'un bot), même appli fermée. | Seulement si tu acceptes les notifications ; tu choisis les types et des heures calmes dans Réglages. |
 | `FOREGROUND_SERVICE_MICROPHONE` | Type du service d'appel : le micro reste actif écran verrouillé pendant un appel que tu as lancé. | Seulement pendant un appel ; s'arrête quand tu raccroches. |
 
 | Texte iOS | Pourquoi |
@@ -246,9 +247,9 @@ format Apple est dans `store/PrivacyInfo.xcprivacy` (réécrite par `npm run sto
   ne lit pas toujours ceux des bibliothèques statiques (note d'Expo) — `UserDefaults` CA92.1, `FileTimestamp` C617.1 /
   0A2A.1 / 3B52.1, `DiskSpace` E174.1 / 85F4.1, `SystemBootTime` 35F9.1. Le contrôle échoue si une mise à jour d'une
   bibliothèque en ajoute une nouvelle.
-- **Point à régler avant l'envoi iOS** (signalé « ATTENTION » par le contrôle) : le texte du micro parle d'appels vocaux,
-  absents sur iPhone. Soit écrire un texte vrai sur les deux systèmes, soit retirer la permission micro de la
-  construction iOS.
+- **Micro sur iPhone** (réglé en 1.3.0) : les appels vocaux n'existent pas encore sur iPhone, le micro n'y est donc jamais
+  demandé ; le texte reste (le code photo lié référence la capture audio, contrôle ITMS-90683 à l'envoi) et dit
+  « pas encore disponible sur iPhone », en français et en anglais (`locales/`).
 
 ## Confidentialité de l'app (App Store Connect)
 

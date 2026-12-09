@@ -110,7 +110,7 @@ configuration réseau Android, `plugins/withDevCleartext.js`) ; tout le reste do
 
 ### Numéros de version
 
-Dans `app.config.ts` : `VERSION` (affichée, actuellement 1.1.0, versionCode 2) et `VERSION_CODE` (entier). **Chaque envoi sur Google Play
+Dans `app.config.ts` : `VERSION` (affichée, actuellement 1.3.0, versionCode 4) et `VERSION_CODE` (entier). **Chaque envoi sur Google Play
 doit avoir un `VERSION_CODE` plus grand que le précédent** (1, 2, 3…), même pour une simple correction. Puis
 `prebuild --clean` et rebuild.
 
@@ -223,19 +223,15 @@ vocaux) peut refuser d’écouter écran éteint selon le service installé ; le
   `BOOT_COMPLETED` (https://developer.android.com/about/versions/15/behavior-changes-15#fgs-boot-completed) ;
   `specialUse` n’a ni l’un ni l’autre (https://developer.android.com/develop/background-work/services/fgs/service-types#special-use).
   La session est gardée chiffrée par une clé du Keystore Android, uniquement tant que l’option est active.
-- **Variante store** : pas de connexion permanente ; quand le système a arrêté l’appli, une tâche d’arrière-plan
-  (WorkManager, environ toutes les 15 min) interroge `GET /api/bots` et annonce les nouveaux messages non lus et les
-  bots qui attendent.
-- **Plus tard : vrai push** (instantané même appli fermée, pour la variante store). Le serveur a déjà le Web Push
-  (`server/src/push.ts`, types `PushKind`) ; il faut ajouter un canal natif :
-  1. Créer un projet Firebase (gratuit) avec l’appli `fr.sklubot.app`, télécharger `google-services.json`, l’indiquer dans
-     `app.config.ts` (`android.googleServicesFile`) ; pour iPhone, une clé APNs (compte Apple Developer).
-  2. Dans l’appli : `Notifications.getDevicePushTokenAsync()` (jeton FCM/APNs brut, pas besoin du service Expo) puis
-     l’envoyer au serveur.
-  3. Côté serveur : une route `POST /api/push/native {platform, token}` stockée comme un appareil de `push.ts`, et un
-     envoi via l’API HTTP v1 de FCM (compte de service Google, gardé dans le `.env` du serveur) et APNs (clé .p8).
-     Mêmes réglages qu’aujourd’hui (types, heures calmes), même `notePresence` pour ne pas notifier une appli ouverte.
-  Rien de cela n’est fait ici : il faut les comptes Firebase / Apple de l’utilisateur.
+- **Vrai push (1.3.0, les deux variantes, iPhone et Android)** : instantané même appli fermée, par le service d’Expo
+  (FCM sur Android, APNs sur iPhone). L’appli enregistre son jeton Expo auprès du serveur (`src/notify/push.ts`,
+  `POST /api/push/mobile`) ; le serveur envoie avec les mêmes réglages que le Web Push (types, heures calmes, sourdine :
+  `server/src/push.ts` → `server/src/mobilepush.ts`). Boutons Autoriser / Refuser (action signée, un seul usage),
+  Répondre dans la notification, appels des bots (plein écran Android seulement si permis). Comptes à créer (Firebase,
+  clé APNs, projet Expo) et règles des boutiques : [`docs/STORES.md`](../docs/STORES.md).
+- **Repli** : sans push enregistré (build local sans projet EAS, notifications refusées, serveur ancien), une tâche
+  d’arrière-plan (WorkManager, environ toutes les 15 min) interroge `GET /api/bots` et annonce les nouveaux messages non
+  lus et les bots qui attendent.
 
 ## Ce qui reste sur le site web
 
