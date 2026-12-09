@@ -44,3 +44,18 @@ test("transparent image framing measures visible pixels, not guessed subject sem
  const empty=await sharp({create:{width:20,height:20,channels:4,background:"#00000000"}}).png().toBuffer();
  assert.equal((await inspectStudioImage(empty)).framing,null);
 });
+
+test("composition measures localized opaque edges without inventing a subject",async()=>{
+ const flat=await sharp({create:{width:90,height:90,channels:3,background:"black"}}).png().toBuffer();
+ assert.equal((await inspectStudioImage(flat)).composition,null);
+ const pixels=Buffer.alloc(90*90*3);
+ for(let y=8;y<20;y++)for(let x=8;x<20;x++)pixels.fill(255,(y*90+x)*3,(y*90+x+1)*3);
+ const png=await sharp(pixels,{raw:{width:90,height:90,channels:3}}).png().toBuffer();
+ const r=await inspectStudioImage(png);
+ assert.ok(r.composition);
+ assert.equal(r.composition.thirds.length,9);
+ assert.equal(r.composition.thirds[0],1);
+ assert.ok(r.composition.center.x<.25&&r.composition.center.y<.25);
+ const clear=await sharp({create:{width:90,height:90,channels:4,background:"#ffffff00"}}).png().toBuffer();
+ assert.equal((await inspectStudioImage(clear)).composition,null);
+});
