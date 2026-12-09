@@ -35,7 +35,7 @@ import { BotRulesAndNudges } from "./RulesAndNudges";
 import { NoLearnRow, PromptInspector, SummaryView, ToProfileButton } from "./MemoryInsight"; // L80, L88, L137, L138
 import { runNote } from "./Pause"; import { RoutineSavings } from "./RoutinePrecheck";
 import { BotVoicePicker } from "./VoicePicker";
-import { HookSecurity } from "./HookSecurity";
+import { HookSecurity } from "./HookSecurity"; import { NewStripeTrigger } from "./StripeTrigger";
 import { RoutineMore, WorkModels } from "./RoutineEditor"; import { NewWork } from "./NewWork"; import { RoutineCalendarFeed } from "./RoutineParams";
 import { MemoryEdit } from "./MemoryEdit";
 import { TelegramVoiceText } from "./TelegramVoiceText"; import { BotChannelsTab } from "./BotChannels";
@@ -1009,6 +1009,7 @@ function Routines({ bot, bundle }: { bot: Bot; bundle: BotBundle | undefined }) 
   }, [note]);
   const routines = bundle?.routines;
   const [adding, setAdding] = useState(false);
+  const [stripe, setStripe] = useState(false); // « Paiement Stripe » (StripeTrigger.tsx)
   return (
     <div className="settings-pane">
       <div className="pane-intro">
@@ -1021,6 +1022,10 @@ function Routines({ bot, bundle }: { bot: Bot; bundle: BotBundle | undefined }) 
           <Icon name="chevronRight" size={14} className={adding ? "is-rotated" : ""} /> {t("routine.appTrigger")}
         </button>
         {adding && <NewAppTrigger bot={bot} onDone={(msg) => { setAdding(false); setNote(msg); }} />}
+      </div>
+      <div className="disclosure">
+        <button type="button" className="disclosure-toggle" aria-expanded={stripe} onClick={() => setStripe((v) => !v)}><Icon name="chevronRight" size={14} className={stripe ? "is-rotated" : ""} /> {t("stripe.title")}</button>
+        {stripe && <NewStripeTrigger bot={bot} onDone={(msg) => { setStripe(false); setNote(msg); }} />}
       </div>
       <ErrorNote>{error}</ErrorNote>
       {!routines && <Loading />}
