@@ -4,7 +4,7 @@ import {inspectCreativeImage,compareOutsideRegion,IMAGE_INSPECTION_LIMITS} from 
 import {RateWindow} from "../hardening.js";
 import type {BuiltinTool,ToolContext} from "./tools.js";
 const rate=new RateWindow(8,60_000),active=new Set<string>();
-function readImage(c:ToolContext,ref:unknown){
+export function readCreativeImage(c:ToolContext,ref:unknown){
  if(typeof ref!=="string"||!ref.trim()||ref.length>1000)throw new Error("Invalid image reference");
  const rel=ref.trim().replace(/^(~|\/root)\/files\//,"").replace(/^\.\//,"");
  const att=attachmentAt(c.bot.id,rel);
@@ -26,7 +26,7 @@ async function run(c:ToolContext,work:()=>Promise<unknown>){
 const ref={type:"string",description:"Image path in the current bot's authorized library; use a user-selected project asset only."};
 export const creativeInspectionTools:BuiltinTool[]=[
  {spec:{name:"creative_image_inspect",description:"Inspect a selected image's actual decoded pixels, file format, dimensions, digest and basic alpha/tonal counts locally. Returns only technical statistics, not an aesthetic judgement. Use only a user-requested project asset. No upload or external image analysis.",inputSchema:{type:"object",properties:{image:ref},required:["image"],additionalProperties:false}},activity:"reading",group:"images",label:"Inspecting image pixels",sensitive:true,
- async run(a,c){return run(c,async()=>inspectCreativeImage(readImage(c,a.image)));}},
+ async run(a,c){return run(c,async()=>inspectCreativeImage(readCreativeImage(c,a.image)));}},
  {spec:{name:"creative_image_compare_region",description:"Compare two explicitly selected images of the same dimensions, checking exact decoded RGBA differences inside and outside one pixel-coordinate rectangle. Useful for targeted edit fidelity; not proof of semantic identity or artistic quality. No external service. Use PNG for exact equality tests.",inputSchema:{type:"object",properties:{before:ref,after:ref,region:{type:"object",properties:{x:{type:"integer"},y:{type:"integer"},width:{type:"integer"},height:{type:"integer"}},required:["x","y","width","height"],additionalProperties:false}},required:["before","after","region"],additionalProperties:false}},activity:"reading",group:"images",label:"Checking image edit fidelity",sensitive:true,
- async run(a,c){return run(c,async()=>compareOutsideRegion(readImage(c,a.before),readImage(c,a.after),a.region));}}
+ async run(a,c){return run(c,async()=>compareOutsideRegion(readCreativeImage(c,a.before),readCreativeImage(c,a.after),a.region));}}
 ];
