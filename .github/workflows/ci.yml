@@ -134,6 +134,32 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  cm064-repair-isolation:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: examples/creative-studio/CM06.4-three
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Acquire official Node test image and freeze local identity
+        run: |
+          docker pull node:22-bookworm-slim
+          echo "CM064_REPAIR_IMAGE_ID=$(docker image inspect --format='{{.Id}}' node:22-bookworm-slim)" >> "$GITHUB_ENV"
+      - name: Real isolated regression repair (synthetic known bug)
+        run: node isolated-repair-qualify.mjs isolated-repair-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cm064-isolated-repair-evidence
+          path: examples/creative-studio/CM06.4-three/isolated-repair-report.json
+          if-no-files-found: warn
+          retention-days: 7
+
   cm064-blender:
     if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]')) }}
     needs: cm064-game
