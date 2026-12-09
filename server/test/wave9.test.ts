@@ -251,22 +251,30 @@ setEngineHost({
   },
 });
 
-test("without a backup model, a failed subscription turn stops as before", async () => {
+test("without a backup model, a subscription failure after a completed command waits for the owner", async () => {
   const cx = (await call("POST", "/bots", { name: "Cx" })).json.bot as Bot;
   assert.equal((await call("PATCH", `/bots/${cx.id}`, { model: "codex:default" })).status, 200);
   scriptedSeen.length = 0;
+  apiSeen.length = 0;
   await call("POST", `/bots/${cx.id}/messages`, { text: "Fais le rapport" });
   await idle(cx.id);
   const rows = await rowsOf(cx.id);
   assert.ok(rows.some((r) => r.body.kind === "notice" && r.body.text.includes("stream disconnected")));
   assert.ok(!rows.some((r) => r.body.kind === "notice" && r.body.text.includes("modèle de secours")));
   assert.equal(scriptedSeen.length, 0);
-  // « Entraide entre bots » (agent/failures.ts, on by default) hands the failed request to Deep, the teammate on the
-  // DeepSeek provider. That hand-off runs on its own after this turn: wait for it to end here, so its request to the fake
-  // API never lands among the next test's requests (under load it did, and was read as the backup model's request).
-  await until(() => apiSeen.some((s) => s.path === "/chat/completions" && JSON.stringify(s.body.messages).includes("Cx n'a pas pu finir ce travail")), "hand-off to a teammate");
-  const deep = ((await call("GET", "/bots")).json.bots as Bot[]).find((b) => b.name === "Deep")!;
-  await idle(deep.id);
+  // The fake subscription engine completed a command before disconnecting. Automatic
+  // retry or handoff could repeat that action. The existing failure coordinator
+  // deliberately requires an owner decision when work may already have run.
+  const incident = q.get<{status:string;tried:string}>(
+    "SELECT status,tried FROM bot_failures WHERE bot_id=? ORDER BY last_at DESC LIMIT 1", cx.id);
+  assert.ok(incident, "the failed turn must leave an incident");
+  assert.equal(incident.status, "waiting");
+  assert.ok(!JSON.parse(incident.tried).some((entry: {action:string}) =>
+    ["retry","handoff","provider_wait"].includes(entry.action)));
+  assert.ok(rows.some(r => r.body.kind === "card" && r.body.card.type === "failure"),
+    "the owner must have a way forward");
+  assert.equal(apiSeen.filter(s => s.path === "/chat/completions").length, 0,
+    "no teammate or backup model may automatically replay the task");
 });
 
 test("with a backup model, the turn carries on there, told what was already done", async () => {
