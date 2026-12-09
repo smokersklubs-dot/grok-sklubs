@@ -262,6 +262,21 @@
       "summary": { "fr": "Un chiffre clé toujours à jour sur ton tableau de bord, avec sa tendance et son petit graphique.", "en": "A key figure always up to date on your dashboard, with its trend and small chart.", "es": "Una cifra clave siempre al día en tu panel, con su tendencia y su pequeño gráfico.", "de": "Eine Kennzahl, immer aktuell in deiner Übersicht, mit Trend und kleinem Diagramm.", "it": "Un numero chiave sempre aggiornato sulla dashboard, con tendenza e piccolo grafico.", "pt": "Um número-chave sempre atualizado no seu painel, com tendência e pequeno gráfico.", "zh": "在仪表板上保持一个关键数字最新，附带趋势和小图表。" } },
     {"id": "expliquer-avec-un-graphique", "origin": "sklubot", "category": "writing", "licence": "MIT", "source": "", "starter": true,
       "title": { "fr": "Expliquer avec un graphique", "en": "Explain with a chart", "es": "Explicar con un gráfico", "de": "Mit einem Diagramm erklären", "it": "Spiegare con un grafico", "pt": "Explicar com um gráfico", "zh": "用图表解释" },
-      "summary": { "fr": "Le bon graphique dans la réponse (courbe, barres, camembert, planning) au lieu d'un mur de chiffres.", "en": "The right chart in the reply (line, bars, pie, timeline) instead of a wall of numbers.", "es": "El gráfico adecuado en la respuesta (líneas, barras, circular, cronograma) en lugar de un muro de cifras.", "de": "Das passende Diagramm in der Antwort (Linie, Balken, Kreis, Zeitplan) statt einer Zahlenwand.", "it": "Il grafico giusto nella risposta (linee, barre, torta, cronoprogramma) invece di un muro di numeri.", "pt": "O gráfico certo na resposta (linha, barras, pizza, cronograma) em vez de um monte de números.", "zh": "在回复里用合适的图表（折线、柱状、饼图、时间线）代替一堆数字。" } }
+      "summary": { "fr": "Le bon graphique dans la réponse (courbe, barres, camembert, planning) au lieu d'un mur de chiffres.", "en": "The right chart in the reply (line, bars, pie, timeline) instead of a wall of numbers.", "es": "El gráfico adecuado en la respuesta (líneas, barras, circular, cronograma) en lugar de un muro de cifras.", "de": "Das passende Diagramm in der Antwort (Linie, Balken, Kreis, Zeitplan) statt einer Zahlenwand.", "it": "Il grafico giusto nella risposta (linee, barre, torta, cronoprogramma) invece di un muro di numeri.", "pt": "O gráfico certo na resposta (linha, barras, pizza, cronograma) em vez de um monte de números.", "zh": "在回复里用合适的图表（折线、柱状、饼图、时间线）代替一堆数字。" } },
+    {
+      "id": "design-web-immersif",
+      "origin": "community",
+      "category": "design",
+      "licence": "MIT",
+      "source": "https://github.com/nateherkai/scroll-craft/tree/75d81f74e83692add18cd7a8a8e078b8a887a579/plugins/nateherk-design/skills/scroll-craft",
+      "title": {
+        "fr": "Design web immersif",
+        "en": "Immersive web design"
+      },
+      "summary": {
+        "fr": "Créer des scènes web originales en calques, avec narration, parallax, aperçu privé et contrôles responsive.",
+        "en": "Build original layered web scenes with narrative, parallax, private previews and responsive checks."
+      }
+    }
   ]
 }
