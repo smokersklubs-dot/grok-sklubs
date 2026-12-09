@@ -1,0 +1,33 @@
+name: WD02 editor qualification
+on:
+  pull_request:
+    paths:
+      - 'prototypes/immersive-web/**'
+      - '.github/workflows/wd02-editor.yml'
+permissions:
+  contents: read
+jobs:
+  editor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: prototypes/immersive-web/editor
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test
+      - run: npm install --workspaces=false --no-audit --no-fund
+      - run: npm run build
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: npm run test:browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wd02-editor-evidence
+          path: |
+            prototypes/immersive-web/editor/artifacts/
+            prototypes/immersive-web/editor/package-lock.json
+          if-no-files-found: warn
