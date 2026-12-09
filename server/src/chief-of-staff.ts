@@ -68,11 +68,11 @@ export function registerChiefOfStaffRoutes(api:Hono<Env>){
  registerChiefStrategyRoutes(api);
  api.put("/command/departments/:id/lead",async c=>{
   const user=c.get("user"),id=c.req.param("id");
+  if(!sections.owned(user.id,id))return c.json({error:"Department not found."},404);
   const raw:unknown=await c.req.json().catch(()=>null);
   if(!raw||typeof raw!=="object"||Array.isArray(raw)||Object.keys(raw).length!==1||!("botId" in raw))return c.json({error:"Expected botId or null."},400);
   const botId=raw.botId;
   if(botId!==null&&(typeof botId!=="string"||!botId||botId.length>128))return c.json({error:"Invalid botId."},400);
-  if(!sections.owned(user.id,id))return c.json({error:"Department not found."},404);
   if(botId===null)q.run("DELETE FROM chief_department_leads WHERE section_id=? AND user_id=?",id,user.id);
   else{
    const bot=agentsOf(user.id).find(b=>b.id===botId&&b.sectionId===id);
