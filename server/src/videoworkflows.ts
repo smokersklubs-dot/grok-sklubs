@@ -17,6 +17,13 @@ export const videoWorkflows = [
 ] as const;
 
 const studioSourceCatalog = [
+  {"id":"openmotion-source","repo":"nexu-io/openmotion","rev":"c5c812b2b9bfd41c66e6d4ac0c8b721fb47fd2ee","entry":"README.md","mode":"source","use":"Apache-2.0. Prepare reviewed sources for motion compositions and editable timeline research. Dependencies, telemetry and media rights must be checked before running. Use the existing Studio to deliver."},
+  {"id":"pixelfx-source","repo":"patch-gg/pixelfx","rev":"5294518ce7c72e48b6100a744596e0acf57f2826","entry":"README.md","mode":"source","use":"MIT. Study code-rendered effects, parameter variations and sprite exports. Preserve notices and verify individual media rights. The Studio has its own embers, rain and confetti effects; the full PixelFX engine is not installed."},
+  {"id":"motion-canvas-source","repo":"motion-canvas/motion-canvas","rev":"7b91435c301d530351dcf5ebb91dd139c002e405","entry":"README.md","mode":"source","use":"MIT. Prepare the animation library and editor sources for vector and synchronized motion research. No claim that its runtime or renderer is installed."},
+  {"id":"video-use-source","repo":"browser-use/video-use","rev":"43cfc566833548093455c9d4a46bd69913b7e552","entry":"README.md","mode":"source","use":"MIT. Prepare editing workflow sources for measured cuts, captions and cut-boundary review. Prefer existing Studio tools; external audio or media generation needs separate approval."},
+  {"id":"ffmpeg-skill-source","repo":"kajisho5/ffmpeg-skill","rev":"f282621d55f25e8ded02afb369e7b996918b6854","entry":"README.md","mode":"source","use":"MIT. Prepare local FFmpeg workflow sources for review. Do not execute arbitrary upstream shell or MCP commands; use existing bounded Studio operations."},
+  {"id":"rembg-reference","repo":"danielgatis/rembg","rev":"d62223461d602a5cf4d6d85495873f0f57359bfc","entry":"README.md","mode":"reference","use":"MIT code. Background removal candidate; model weights, CPU/CUDA, worker isolation and offline runtime must be qualified separately (WD03.1). Not installed by this entry."},
+  {"id":"superpowers-reference","repo":"obra/superpowers","rev":"22f0b463e7a5e579904dd6211a520321035526f7","entry":"README.md","mode":"reference","use":"MIT. Adapted development method available as the shared creative-delivery skill. No separate agent orchestrator or automatic plugin installation."},
   { id: "lemo-opuscar", repo: "lemomo-ai/lemo-opuscar", rev: "439b98af08b04400f8fd8a8dd19cd773c0c96532", entry: "LICENSE", mode: "reference", use: "Film styles and code-rendered examples. Most first-party code is MIT. Consult file-specific terms before using documentation or assets in a commercial service. Use the public gallery as a reference and create original scenes." },
   { id: "spark-gaussian-splats", repo: "sparkjsdev/spark", rev: "32a5be7d78f2d39842f8ec29b80ac673aa5f0688", entry: "README.md", mode: "source", use: "MIT Three.js Gaussian-splat renderer for animating viewpoints through an existing scan. Needs an input splat asset and a WebGL composition. Review the asset licence before use." },
   { id: "rapier-motion", repo: "pmndrs/react-three-rapier", rev: "ae5c3fede5ca489fd7eaa8271e9d9c5eabc88e98", entry: "readme.md", mode: "source", use: "MIT React Three Fiber binding for Rapier collision, rigid bodies and joints. Use in a dedicated 3D composition when physical motion is requested." },
@@ -35,7 +42,7 @@ const checkout = readFileSync(new URL("../templates/video-workflow.py", import.m
 export const videoWorkflowTool: BuiltinTool = {
   spec: {
     name: "video_workflow",
-    description: "List native Studio animation techniques, specialist workflows, and requirements for user-supplied video tools. A technique id returns its Studio usage. A source workflow can prepare pinned sources on the bot's Linux desktop. A reference documents external, platform-specific or separately licensed tools. Use phase to plan premium production with the shared skill library; use skill_id to read one of those skills without installing it on the bot.",
+    description: "List native Studio animation techniques, specialist workflows, and requirements for user-supplied video tools. A technique id returns its Studio usage. A source workflow can prepare pinned sources on the bot's Linux desktop; a checkout is not runtime installation. For original Studio particle effects use embers, rain or confetti in the existing effect controls. A reference documents external, platform-specific or separately licensed tools. Use phase to plan premium production with the shared skill library; use skill_id to read one of those skills without installing it on the bot.",
     inputSchema: { type: "object", properties: {
       id: { type: "string", enum: [...animationSources.map(s => s.id), ...videoWorkflows.map(w => w.id), ...studioSourceCatalog.map(w => w.id)] },
       phase: { type: "string", enum: Object.keys(productionPhases), description: "Show production guidance and the relevant shared skills." },
@@ -68,6 +75,7 @@ export const videoWorkflowTool: BuiltinTool = {
         "Premium video production · phase: " + Object.keys(productionPhases).join(", "),
         "Use skill_id for a full shared skill. Phase guidance describes when to use each skill.",
         "",
+        "Native procedural VFX · embers, rain, confetti: apply via Studio effect controls, with intensity, color, speed and seed. Same renderer in preview/export.",
         "Studio animation techniques · apply per scene in the video Studio",
         ...animationSources.map(s => `${s.id}: ${s.use}`),
         "",

@@ -262,6 +262,51 @@
       "summary": { "fr": "Un chiffre clé toujours à jour sur ton tableau de bord, avec sa tendance et son petit graphique.", "en": "A key figure always up to date on your dashboard, with its trend and small chart.", "es": "Una cifra clave siempre al día en tu panel, con su tendencia y su pequeño gráfico.", "de": "Eine Kennzahl, immer aktuell in deiner Übersicht, mit Trend und kleinem Diagramm.", "it": "Un numero chiave sempre aggiornato sulla dashboard, con tendenza e piccolo grafico.", "pt": "Um número-chave sempre atualizado no seu painel, com tendência e pequeno gráfico.", "zh": "在仪表板上保持一个关键数字最新，附带趋势和小图表。" } },
     {"id": "expliquer-avec-un-graphique", "origin": "sklubot", "category": "writing", "licence": "MIT", "source": "", "starter": true,
       "title": { "fr": "Expliquer avec un graphique", "en": "Explain with a chart", "es": "Explicar con un gráfico", "de": "Mit einem Diagramm erklären", "it": "Spiegare con un grafico", "pt": "Explicar com um gráfico", "zh": "用图表解释" },
-      "summary": { "fr": "Le bon graphique dans la réponse (courbe, barres, camembert, planning) au lieu d'un mur de chiffres.", "en": "The right chart in the reply (line, bars, pie, timeline) instead of a wall of numbers.", "es": "El gráfico adecuado en la respuesta (líneas, barras, circular, cronograma) en lugar de un muro de cifras.", "de": "Das passende Diagramm in der Antwort (Linie, Balken, Kreis, Zeitplan) statt einer Zahlenwand.", "it": "Il grafico giusto nella risposta (linee, barre, torta, cronoprogramma) invece di un muro di numeri.", "pt": "O gráfico certo na resposta (linha, barras, pizza, cronograma) em vez de um monte de números.", "zh": "在回复里用合适的图表（折线、柱状、饼图、时间线）代替一堆数字。" } }
+      "summary": { "fr": "Le bon graphique dans la réponse (courbe, barres, camembert, planning) au lieu d'un mur de chiffres.", "en": "The right chart in the reply (line, bars, pie, timeline) instead of a wall of numbers.", "es": "El gráfico adecuado en la respuesta (líneas, barras, circular, cronograma) en lugar de un muro de cifras.", "de": "Das passende Diagramm in der Antwort (Linie, Balken, Kreis, Zeitplan) statt einer Zahlenwand.", "it": "Il grafico giusto nella risposta (linee, barre, torta, cronoprogramma) invece di un muro di numeri.", "pt": "O gráfico certo na resposta (linha, barras, pizza, cronograma) em vez de um monte de números.", "zh": "在回复里用合适的图表（折线、柱状、饼图、时间线）代替一堆数字。" } },
+    {
+      "id": "production-creative-verifiable",
+      "origin": "community",
+      "category": "method",
+      "licence": "MIT",
+      "source": "https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7",
+      "title": {
+        "fr": "Production créative vérifiable",
+        "en": "Verified creative production"
+      },
+      "summary": {
+        "fr": "Planifier, réaliser, déléguer et vérifier les créations avec les agents existants.",
+        "en": "Plan, implement, delegate and verify creative projects with existing agents."
+      }
+    },
+    {
+      "id": "montage-video-mesure",
+      "origin": "community",
+      "category": "animation",
+      "licence": "MIT",
+      "source": "https://github.com/browser-use/video-use/tree/43cfc566833548093455c9d4a46bd69913b7e552",
+      "title": {
+        "fr": "Montage vidéo mesuré",
+        "en": "Measured video editing"
+      },
+      "summary": {
+        "fr": "Monter les rushes privés avec des repères mesurés et une vérification audio-visuelle.",
+        "en": "Edit private rushes with measured timing and frame/audio inspection."
+      }
+    },
+    {
+      "id": "effets-visuels-proceduraux",
+      "origin": "community",
+      "category": "animation",
+      "licence": "MIT",
+      "source": "https://github.com/patch-gg/pixelfx/tree/5294518ce7c72e48b6100a744596e0acf57f2826",
+      "title": {
+        "fr": "Effets visuels procéduraux",
+        "en": "Procedural visual effects"
+      },
+      "summary": {
+        "fr": "Créer des effets reproductibles et vérifier les images rendues.",
+        "en": "Create reproducible effects and verify rendered frames."
+      }
+    }
   ]
 }

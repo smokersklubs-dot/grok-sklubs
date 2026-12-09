@@ -62,7 +62,8 @@ registerProvider({
 test("all supplied production skills open in two accounts without installing them into individual bots", async () => {
   const unrelated = bots.create(other.id, { name: "Video user", model: "workflow-test:review" });
   const ids = [...Object.values(productionPhases).flatMap(phase => phase.skills)];
-  assert.equal(new Set(ids).size, 23);
+  assert.equal(new Set(ids).size, 26);
+  for (const id of ["production-creative-verifiable", "montage-video-mesure", "effets-visuels-proceduraux"]) assert.ok(ids.includes(id as (typeof ids)[number]), id);
   for (const [user, accountBot] of [[owner, bot], [other, unrelated]] as const) {
     const context = { bot: accountBot, user, depth: 0, signal: new AbortController().signal };
     const catalog = await videoWorkflowTool.run({}, context);
