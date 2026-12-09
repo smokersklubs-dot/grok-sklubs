@@ -14,8 +14,8 @@ const record=(v:unknown,keys:string[])=>{
  const o=v as Record<string,unknown>;if(Object.keys(o).length!==keys.length||keys.some(k=>!Object.hasOwn(o,k)))throw Error("Invalid arguments");return o;
 };
 function scope(c:ToolContext):DirectorScope{
- if(!directorEnabled()||c.signal.aborted||c.bot.userId!==c.user.id||bots.byId(c.bot.id)?.userId!==c.user.id)throw Error("Unavailable");
- return {userId:c.user.id,botId:c.bot.id,thread:c.thread??0};
+ if(!directorEnabled()||c.signal.aborted||c.bot.userId!==c.user.id||bots.byId(c.bot.id)?.userId!==c.user.id||bots.byId(c.bot.id)?.generation!==c.bot.generation)throw Error("Unavailable");
+ return {userId:c.user.id,botId:c.bot.id,generation:c.bot.generation,thread:c.thread??0};
 }
 async function bounded(c:ToolContext,work:(s:DirectorScope)=>Promise<ToolOutput>):Promise<ToolOutput>{
  let s:DirectorScope;try{s=scope(c);}catch{return {content:"Creative director is unavailable or not enabled.",isError:true};}
