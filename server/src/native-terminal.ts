@@ -4,7 +4,7 @@ import { hostedMode } from "./hosted.js";
 import { withPersonalTerminalComputer, docker, machineOf } from "./linux.js";
 import { audit, type BotRecord } from "./store.js";
 import { fail } from "./routeinput.js";
-import { terminalArgs, terminalId, terminalInput, terminalSessions, validTerminalId, bufferArgs, TERMINAL_LIMIT } from "./competitor/terminal-protocol.js";
+import { terminalArgs, terminalId, terminalInput, terminalSessions, validTerminalId, bufferArgs, terminalPolicy } from "./competitor/terminal-protocol.js";
 
 export const nativeTerminalEnabled = (bot: BotRecord) => process.env.SKLUBOT_NATIVE_TERMINAL === "1" &&
   !hostedMode() && config.shellEnabled && computerKind() === "linux" && bot.kind === "agent" && machineOf(bot.id) === bot.id;
@@ -43,9 +43,10 @@ export async function nativeTerminal(bot: BotRecord, action: "list" | "create" |
       if (!sessions) return { enabled: true, online: true, sessions: [] as string[], unavailable: true };
       if (action === "list") return { enabled: true, online: true, sessions };
       if (action === "create") {
-        if (sessions.length >= TERMINAL_LIMIT) return fail(409, "Four terminals at most per computer.");
+        const policy = terminalPolicy();
+        if (sessions.length >= policy.limit) return fail(409, `At most ${policy.limit} terminals per computer.`);
         const created = terminalId();
-        await checked(run, terminalArgs("create", created, "", profile));
+        await checked(run, terminalArgs("create", created, "", profile, policy.lifetimeSeconds));
         audit(bot.userId, "computer", profile ? "Owner opened authorized SSH terminal: "+profile.id : "Owner opened a native terminal", bot.id);
         return { enabled: true, online: true, sessions: [...sessions, created], id: created };
       }
