@@ -195,7 +195,7 @@ export const studioMotionSequenceTool: BuiltinTool = {
  }
 };
 
-const motionPackPath=/^(?:exports|uploads)\/[^/\\\x00-\x1f]{1,180}(?:\.motion\.json|\.motion\.md|MOTION(?:_DESIGN)?\.md)$/i;
+const motionPackPath=/^(?:exports|uploads)\/(?:[^/\\\x00-\x1f]{1,180}\.motion\.(?:json|md)|MOTION(?:_DESIGN)?\.md)$/i;
 const projectDuration=(s:StudioStory)=>Math.max(s.scenes.reduce((n,x)=>n+x.seconds,0),...(s.clips??[]).map(x=>x.start+clipLength(x)));
 export const studioExportMotionPackTool: BuiltinTool={
  spec:{name:"video_studio_export_motion_pack",description:"Export selected top-level native graphics or all native graphic layers from a private project to a reusable .motion.json file or Motion.md document with an explicit native extension in the same bot library. Includes editable keyframes and relative timing; no media, external scripts, fonts or brand assets. Destination project brand tokens resolve against its own brand. Use file_send if the owner requests the file.",inputSchema:{type:"object",properties:{name:{type:"string"},version:{type:"integer"},roots:{type:"array",maxItems:120,items:{type:"string"}},format:{type:"string",enum:["json","markdown"]}},required:["name","version"]}},
