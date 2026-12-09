@@ -43,3 +43,24 @@ test("disabled by default; encrypted scoped state and revision guard",()=>{
   assert.throws(()=>directorStore.read(scope,created.id));
  }finally{delete process.env.CREATIVE_DIRECTOR_ENABLED;}
 });
+
+test("native creative director is opt-in and refuses member or API-origin private access",async()=>{
+ const {creativeDirectorTools}=await import("../src/agent/creative-director-tools.js");
+ const {builtinTools}=await import("../src/agent/tools.js");
+ const name="creative_director_project";
+ assert.equal(creativeDirectorTools().length,0);
+ assert.ok(!builtinTools().some(t=>t.spec.name===name));
+ const user=users.create("director-tools@example.test","Synthetic tool owner","unused-test-hash");
+ const bot=bots.create(user.id,{name:"Director tool test",hidden:true});
+ process.env.CREATIVE_DIRECTOR_ENABLED="1";
+ try{
+  const tool=builtinTools({owner:user.id}).find(t=>t.spec.name===name);
+  assert.ok(tool);assert.equal(tool.gate?.({operation:"list",payload:{}},{botId:bot.id,tainted:false})?.strict,true);
+  for(const origin of ["member","api"]){
+   const result=await tool.run({operation:"list",payload:{}},{bot,user,origin,depth:0,signal:new AbortController().signal});
+   assert.equal(result.isError,true);
+  }
+  const foreign=users.create("director-foreign@example.test","Synthetic foreign","unused-test-hash");
+  assert.equal((await tool.run({operation:"list",payload:{}},{bot,user:foreign,origin:"user",depth:0,signal:new AbortController().signal})).isError,true);
+ }finally{delete process.env.CREATIVE_DIRECTOR_ENABLED;}
+});
