@@ -1,6 +1,6 @@
 import {randomUUID,createHash} from "node:crypto";
 import {buildComfyTextWorkflow,type ApprovedCheckpoint} from "./creative-image-workflow.js";
-export type CreativeJobPhase="prepared"|"submitting"|"submitted"|"submission-unknown"|"cancel-requested"|"cancel-unknown"|"failed"|"output-verified";
+export type CreativeJobPhase="prepared"|"submitting"|"submitted"|"submission-unknown"|"cancel-requested"|"cancel-dispatched"|"cancel-unknown"|"failed"|"output-verified";
 export type CreativeJob={version:1;id:string;workerId:string;revision:number;phase:CreativeJobPhase;prefix:string;width:number;height:number;sceneDigest:string;checkpointDigest:string;workflowDigest:string;outputDigest:string|null};
 const fail=():never=>{throw new Error("Invalid creative job");};
 export function validJobId(v:unknown):string{if(typeof v!=="string"||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(v))return fail();return v;}
@@ -13,7 +13,7 @@ export function parseCreativeJob(raw:unknown):CreativeJob{
  if(o.prefix!=="sklubot_"+id.replace(/-/g,"")||typeof o.revision!=="number"||!Number.isSafeInteger(o.revision)||o.revision<1||o.revision>100)return fail();
  if(typeof o.width!=="number"||typeof o.height!=="number"||!Number.isInteger(o.width)||!Number.isInteger(o.height)||o.width<512||o.height<512||o.width>1536||o.height>1536||o.width%64||o.height%64||o.width*o.height>1572864)return fail();
  const phase=o.phase as CreativeJobPhase;
- if(!["prepared","submitting","submitted","submission-unknown","cancel-requested","cancel-unknown","failed","output-verified"].includes(phase))return fail();
+ if(!["prepared","submitting","submitted","submission-unknown","cancel-requested","cancel-dispatched","cancel-unknown","failed","output-verified"].includes(phase))return fail();
  const outputDigest=o.outputDigest===null?null:hash(o.outputDigest);
  if((phase==="output-verified")!==(outputDigest!==null))return fail();
  return {version:1,id,workerId,revision:o.revision,phase,prefix:o.prefix,width:o.width,height:o.height,sceneDigest:hash(o.sceneDigest),checkpointDigest:hash(o.checkpointDigest),workflowDigest:hash(o.workflowDigest),outputDigest};
@@ -27,7 +27,7 @@ export function prepareCreativeJob(input:unknown,approved:ApprovedCheckpoint,wor
 }
 const transitions:Record<CreativeJobPhase,readonly CreativeJobPhase[]>={
  prepared:["submitting"],submitting:["submitted","submission-unknown"],submitted:["cancel-requested","failed","output-verified"],
- "submission-unknown":["submitted","failed","output-verified","cancel-requested"],"cancel-requested":["cancel-unknown","failed","output-verified"],
+ "submission-unknown":["submitted","failed","output-verified","cancel-requested"],"cancel-requested":["cancel-dispatched","cancel-unknown","failed","output-verified"],"cancel-dispatched":["failed","output-verified"],
  "cancel-unknown":["failed","output-verified"],failed:[],"output-verified":[]
 };
 export function transitionCreativeJob(raw:CreativeJob,expected:number,phase:CreativeJobPhase,outputDigest:string|null=null){
