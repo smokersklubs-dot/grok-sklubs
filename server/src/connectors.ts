@@ -1,3 +1,4 @@
+import { mcpResult, type ConnectorToolResult } from "./connector-structured-result.js";
 import { beginGithubSetup, GITHUB_READ_URL, GITHUB_WRITE_URL } from "./githubapp.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport, StreamableHTTPError } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -489,7 +490,7 @@ export const connectors = {
     }
     return out;
   },
-  async call(connectorId: string, tool: string, args: Record<string, unknown>, botId?: string, signal?: AbortSignal): Promise<{ text: string; isError: boolean }> {
+  async call(connectorId: string, tool: string, args: Record<string, unknown>, botId?: string, signal?: AbortSignal): Promise<ConnectorToolResult> {
     if (!connectorAllowedFor(connectorId, botId)) throw new Error("this bot may not use this app: the owner unticked it in Settings → Apps"); // L159
     let found = entries.get(connectorId);
     // A tool offered from the saved list: (re)connect now, without the one-minute pause, and wait for it.
@@ -538,6 +539,6 @@ export const connectors = {
       const saved = saveVoiceResult(botId, text);
       if (saved) return saved;
     }
-    return { text: text.length > 60_000 ? text.slice(0, 60_000) + "\n…[truncated]" : text, isError: res.isError === true };
+    return mcpResult(res);
   },
 };

@@ -94,6 +94,8 @@ export interface ToolContext {
 }
 export interface ToolOutput {
   content: string | Array<TextBlock | ImageBlock>;
+  /** Optional bounded, untrusted connector data. Not an authorization or persisted workflow result. */
+  structured?: import("../connector-structured-result.js").ConnectorStructuredResult;
   /** One short line shown next to the step in the chat. */
   summary?: string;
   isError?: boolean;

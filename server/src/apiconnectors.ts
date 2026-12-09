@@ -1,3 +1,4 @@
+import { boundedResponseText, httpStructuredResult, ConnectorOutcomeUnknown, type ConnectorStructuredResult } from "./connector-structured-result.js";
 import { unseal } from "./auth.js"; import { noteHost } from "./netjournal.js"; import { netGate } from "./netpolicy.js";
 import { emit } from "./bus.js";
 import { q } from "./db.js";
@@ -98,7 +99,7 @@ export function scrubSecret(text: string, secret: string): string {
 const obj = (properties: Record<string, unknown>, required: string[] = []): ToolSpec["inputSchema"] => ({ type: "object", properties, required });
 const str = (description: string) => ({ type: "string", description });
 
-async function callApi(c: ToolContext, a: Record<string, any>, method: string): Promise<{ content: string; isError?: boolean; summary?: string }> {
+async function callApi(c: ToolContext, a: Record<string, any>, method: string): Promise<{ content: string; isError?: boolean; summary?: string; structured?: ConnectorStructuredResult }> {
   const conn = apiConnectors.byName(c.user.id, String(a.connector ?? ""));
   if (!conn) return { content: `No approved API connector is called "${a.connector}". Approved: ${apiConnectors.active(c.user.id).map((x) => x.name).join(", ") || "none"}. Propose one with api_connector_propose.`, isError: true };
   const path = String(a.path ?? "");
@@ -121,11 +122,34 @@ async function callApi(c: ToolContext, a: Record<string, any>, method: string): 
   const net = netGate(c.bot, conn.host, "api_connector"); if (net) return { content: net, isError: true, summary: "blocked" }; // L169 (netpolicy.ts)
   noteHost(c.bot, conn.host, "api", { tainted: c.tainted }); // L39
   try { res = await guardedFetch(url.toString(), { method, headers, body, redirect: "manual", signal: AbortSignal.any([c.signal, AbortSignal.timeout(30_000)]) }); }
-  catch (err) { const why = fetchProblem(err); if (why) return { content: `Could not reach ${conn.host}: ${why}`, isError: true, summary: "not reached" }; throw err; }
-  const type = res.headers.get("content-type") ?? "";
-  const text = /text|json|xml|javascript|html/.test(type) || !type ? await res.text() : `(${type} content, ${res.headers.get("content-length") ?? "?"} bytes, not shown)`;
-  const where = res.headers.get("location");
-  return { content: scrubSecret(`Status ${res.status}${where ? ` (redirect to ${where}, not followed)` : ""}\n\n${clip(text, 40_000)}`, value), summary: `${res.status} · ${conn.name}`, isError: res.status >= 400 };
+  catch (err) {
+    const why=fetchProblem(err);
+    // Let runReserved see the original cause of a write's failed request.
+    if(method!=="GET")throw new Error(why??"API request failed.",{cause:err});
+    if(why)return {content:"Could not reach "+conn.host+": "+why,isError:true,summary:"not reached"};
+    throw err;
+  }
+  if(method!=="GET"&&res.status>=500){
+    await res.body?.cancel().catch(()=>{});
+    throw new ConnectorOutcomeUnknown("API returned HTTP "+res.status+" after a write; verify the outcome before retrying.");
+  }
+  const type=res.headers.get("content-type")??"";
+  let text:string,truncated=false;
+  try{
+    if(/text|json|xml|javascript|html/i.test(type)||!type){
+      const body=await boundedResponseText(res);text=body.text;truncated=body.truncated;
+    }else{
+      await res.body?.cancel().catch(()=>{});
+      text="("+type+" content, not shown)";truncated=true;
+    }
+  }catch(err){
+    if(method!=="GET")throw new ConnectorOutcomeUnknown("API response body was interrupted after a write.",err);
+    throw err;
+  }
+  const where=res.headers.get("location");
+  const structured=value.length>=4?httpStructuredResult(text,type,res.status,truncated,v=>scrubSecret(v,value)):undefined;
+  return {content:scrubSecret(`Status ${res.status}${where?` (redirect to ${where}, not followed)`:""}\n\n${clip(text,40000)}${truncated?"\n…[response truncated]":""}`,value),
+    summary:`${res.status} · ${conn.name}`,isError:!res.ok,...(structured?{structured}:{})};
 }
 
 export const apiTools: BuiltinTool[] = [

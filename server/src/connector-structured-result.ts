@@ -1,0 +1,49 @@
+import { boundedJson, type Json } from "./workflow-data.js";
+
+export type ConnectorStructuredResult={source:"mcp"|"http-json";value:Json;trust:"external-untrusted"};
+export type ConnectorToolResult={text:string;isError:boolean;structured?:ConnectorStructuredResult};
+/** The native tool path keeps its existing text. A separate bounded value is available to future typed consumers.
+ * Never infer structured output from arbitrary MCP text or provider error responses.
+ */
+export function structuredResult(source:ConnectorStructuredResult["source"],value:unknown,isError=false):ConnectorStructuredResult|undefined{
+ if(isError||value===undefined)return undefined;
+ try{return {source,value:boundedJson(value),trust:"external-untrusted"};}catch{return undefined;}
+}
+export function mcpResult(res:{content?:unknown;structuredContent?:unknown;isError?:unknown}):ConnectorToolResult{
+ const parts=Array.isArray(res.content)?res.content:[];
+ const text=parts.map(p=>p&&typeof p==="object"&&p.type==="text"&&typeof p.text==="string"?p.text:"["+String(p?.type??"unknown")+" content]").join("\n")||JSON.stringify(res.structuredContent??{});
+ const isError=res.isError===true;
+ const structured=structuredResult("mcp",res.structuredContent,isError);
+ return {text:text.length>60000?text.slice(0,60000)+"\n…[truncated]":text,isError,...(structured?{structured}:{})};
+}
+/** Bounded response read, including chunked responses. An incomplete body is never parsed as JSON. */
+export async function boundedResponseText(response:Response,maxBytes=256000):Promise<{text:string;truncated:boolean}>{
+ if(!response.body)return {text:"",truncated:false};
+ const reader=response.body.getReader(),chunks:Uint8Array[]=[];
+ let total=0,truncated=false;
+ try{
+  for(;;){
+   const part=await reader.read();if(part.done)break;
+   const available=maxBytes-total;
+   if(part.value.byteLength>available){
+    if(available>0)chunks.push(part.value.subarray(0,available));
+    truncated=true;await reader.cancel().catch(()=>{});break;
+   }
+   chunks.push(part.value);total+=part.value.byteLength;
+  }
+ }finally{reader.releaseLock();}
+ return {text:Buffer.concat(chunks).toString("utf8"),truncated};
+}
+/** A provider may have performed a write even when its response was lost or returned 5xx. */
+export class ConnectorOutcomeUnknown extends Error{
+ constructor(message:string,cause?:unknown){super(message,{cause});this.name="ConnectorOutcomeUnknown";}
+}
+export function httpStructuredResult(text:string,contentType:string,status:number,truncated:boolean,scrub:(value:string)=>string):ConnectorStructuredResult|undefined{
+ if(truncated||status<200||status>=300||!/(?:\/json|\+json)(?:\s*;|$)/i.test(contentType))return undefined;
+ try{
+  if(scrub(text)!==text)return undefined;
+  const value=JSON.parse(text);
+  if(scrub(JSON.stringify(value))!==JSON.stringify(value))return undefined;
+  return structuredResult("http-json",value);
+ }catch{return undefined;}
+}

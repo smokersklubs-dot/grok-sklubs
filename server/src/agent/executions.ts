@@ -64,6 +64,7 @@ export const grants = {
  */
 export function outcomeUnknown(err: unknown, aborted: boolean): boolean {
   if (aborted) return true;
+  if ((err as Error | null)?.name === "ConnectorOutcomeUnknown") return true;
   const codes: string[] = [];
   for (let e: any = err, i = 0; e && i < 5; e = e.cause, i++) { if (e.code) codes.push(String(e.code)); if (e.name) codes.push(String(e.name)); }
   if (codes.some((c) => ["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "EHOSTUNREACH"].includes(c))) return false;
