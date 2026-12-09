@@ -151,6 +151,7 @@ jobs:
         working-directory: .
         env:
           CM064_REQUIRE_RUNTIME: '1'
+          CM064_AVATAR_FIXTURE: cm064-artifacts/studio-asset.glb
         run: node --import tsx --test --test-timeout=120000 server/test/creative-rapier-studio-chat.test.ts
       - name: Preserve qualification evidence
         if: always()
