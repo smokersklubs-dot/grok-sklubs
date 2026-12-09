@@ -63,3 +63,28 @@ test("resource telemetry retains expired reservations, distinguishes priority, a
 });
 
 test("same-millisecond jobs use persisted arrival sequence rather than random UUID",t=>{const {q}=fixture(t);const first=q.enqueue(a,spec("first"));const second=q.enqueue(b,spec("second"));const c=q.claim(worker)!;assert.equal(c.job.id,first.id);q.finish(c.job.id,worker.id,c.token,"failed",null,true);assert.equal(q.claim(worker)?.job.id,second.id);});
+
+test("persistent input byte quotas span tenant projects and survive reopen",t=>{
+ const dir=mkdtempSync(join(tmpdir(),"cm07-input-quota-"));const file=join(dir,"queue.db");
+ const lim={...limits,tenantInputBytes:8};
+ const payload=Buffer.from("12345678");
+ const payloadSpec={...spec("one"),inputDigest:"ef797c8118f02dfb649607dd5d3f8c7623048c9c063d532cc95c5ed7a898a64f"};
+ const db1=new DatabaseSync(file);const q1=createCreativeQueue(db1,lim,()=>true);
+ try{
+  const first=q1.enqueue(a,payloadSpec,payload);
+  assert.equal(q1.enqueue(a,payloadSpec,payload).id,first.id);
+  assert.deepEqual(q1.inputStorage(a),{usedBytes:8,limitBytes:8,remainingBytes:0});
+  assert.throws(()=>q1.enqueue({...a,projectId:"other"},payloadSpec,payload));
+  q1.cancel(a,first.id);
+  assert.equal(q1.inputStorage(a).usedBytes,8);
+  assert.equal(q1.inputStorage(b).usedBytes,0);
+ }finally{db1.close();}
+ const db2=new DatabaseSync(file);
+ try{
+  const q2=createCreativeQueue(db2,lim,()=>true);
+  assert.equal(q2.inputStorage(a).usedBytes,8);
+  assert.throws(()=>q2.enqueue(a,{...payloadSpec,key:"two"},payload));
+  assert.ok(q2.enqueue(b,payloadSpec,payload));
+  assert.throws(()=>createCreativeQueue(db2,{...lim,tenantInputBytes:16}));
+ }finally{db2.close();rmSync(dir,{recursive:true,force:true});}
+});
