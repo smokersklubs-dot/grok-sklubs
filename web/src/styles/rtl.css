@@ -26,3 +26,9 @@
 
 /* Big numbers and amounts ("1 480 €", "12%") keep their order: they read left to right unless they start with Arabic. */
 [dir="rtl"] .bcard-value, [dir="rtl"] .today-stat-value, [dir="rtl"] .today-bar-value { unicode-bidi: plaintext; text-align: right; }
+
+/* The public home and download pages (lx-*.css, dlx.css): arrows in buttons and between figures point forward, and
+   the logo ribbons scroll toward the end of the line. */
+[dir="rtl"] .lx-arr { display: inline-block; scale: -1 1; }
+[dir="rtl"] .lx-mq-track { animation-name: lx-mq-rtl; }
+@keyframes lx-mq-rtl { to { transform: translateX(50%); } }

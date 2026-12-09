@@ -20,7 +20,7 @@ export function Final({ onSignup, go }: { onSignup: () => void; go: (id: string)
         <h2 id="lx-final-t" className="lx-h2">{t("lx.final.title")} <span className="lx-g">{t("lx.final.grad")}</span></h2>
         <p className="lx-lead">{t("lx.final.lead")}</p>
         <div className="lx-ctas">
-          <button type="button" className="lx-btn" onClick={onSignup}>{t("lp.signUpFree")}<span aria-hidden="true">→</span></button>
+          <button type="button" className="lx-btn" onClick={onSignup}>{t("lp.signUpFree")}<span className="lx-arr" aria-hidden="true">→</span></button>
           <a className="lx-btn is-o" href="#app" onClick={(e) => { e.preventDefault(); go("app"); }}>{t("lx.final.again")}</a>
         </div>
       </div>

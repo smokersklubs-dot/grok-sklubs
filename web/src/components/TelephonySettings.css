@@ -11,7 +11,7 @@
 .tel-inline .field { flex: 1 1 180px; min-width: 0; }
 .tel-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .tel-short { max-width: 96px; }
-.tel-indent { margin-left: 26px; }
+.tel-indent { margin-inline-start: 26px; }
 .tel-days { display: flex; flex-wrap: wrap; gap: 4px 14px; border: 0; margin: 0; padding: 0; min-width: 0; }
 .tel-days legend { width: 100%; margin-bottom: 4px; padding: 0; }
 .tel-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-width: 760px; }
@@ -20,7 +20,7 @@
 .tel-chips { display: inline-flex; gap: 4px; }
 .tel-bot { flex: 1 1 160px; min-width: 0; }
 .tel-bot .input { width: 100%; }
-.tel-row .tel-actions { margin-left: auto; }
+.tel-row .tel-actions { margin-inline-start: auto; }
 .tel-buy summary { cursor: pointer; font-weight: 600; font-size: 13.5px; }
 .tel-buy { display: grid; gap: 8px; }
 .tel-buy[open] { padding-bottom: 4px; }
@@ -35,6 +35,6 @@
 .tel-log-top { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; }
 .tel-log-text { overflow-wrap: anywhere; }
 @media (max-width: 560px) {
-  .tel-row .tel-actions { margin-left: 0; }
-  .tel-indent { margin-left: 0; }
+  .tel-row .tel-actions { margin-inline-start: 0; }
+  .tel-indent { margin-inline-start: 0; }
 }

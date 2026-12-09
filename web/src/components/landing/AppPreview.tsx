@@ -84,7 +84,7 @@ function Computer({ run }: { run: number }) {
         <label>{t("lx.app.fAmount")}</label><div className="lx-fi"><span style={{ animationDelay: "2.4s" }}>{euros(1840, loc, 0)}</span></div>
       </div>
       <div className="lx-tk"><div>{t("lx.app.k1")}</div><div>{t("lx.app.k2")}</div><div>{t("lx.app.k3")}</div></div>
-      <svg className="lx-cur" viewBox="0 0 24 24" style={{ left: `${x}%`, top: `${y}%` }} aria-hidden="true"><path d="M3 2l7 19 2.5-7.5L20 11z" fill="#1d1a22" stroke="#fff" strokeWidth="1.5" /></svg>
+      <svg className="lx-cur" viewBox="0 0 24 24" style={{ insetInlineStart: `${x}%`, top: `${y}%` }} aria-hidden="true"><path d="M3 2l7 19 2.5-7.5L20 11z" fill="#1d1a22" stroke="#fff" strokeWidth="1.5" /></svg>
       <span className="lx-live"><i />{t("lp.live")}</span>
       <span className="lx-take">{t("lx.app.take")}</span>
     </div>

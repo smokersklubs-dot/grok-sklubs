@@ -7,7 +7,7 @@
 .dlx-grid { position: relative; display: grid; grid-template-columns: 1fr; gap: 36px; align-items: center; max-width: 1240px; margin: 0 auto; }
 .dlx-h1 { margin: 6px 0 0; font: 800 clamp(44px, 7vw, 104px)/0.94 var(--lx-display); letter-spacing: -0.05em; color: var(--lx-ink); text-wrap: balance; }
 .dlx-h1 .lx-g { display: inline-block; padding-bottom: 0.08em; }
-:root:lang(zh) .dlx-h1 { letter-spacing: 0; line-height: 1.15; }
+:root:lang(zh) .dlx-h1, :root:lang(ja) .dlx-h1 { letter-spacing: 0; line-height: 1.15; }
 .dlx-hero .lx-lead { font-size: clamp(17px, 1.5vw, 20px); }
 .dlx-hero .dlp-honest { margin-top: 18px; }
 .dlx-big { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 26px; }
@@ -21,14 +21,14 @@
 .dlx-pop { position: absolute; width: clamp(80px, 11vw, 150px); cursor: pointer; filter: drop-shadow(0 16px 20px rgba(29, 26, 34, 0.25)); transition: transform 0.35s cubic-bezier(0.2, 1.5, 0.4, 1); }
 .dlx-pop img { display: block; width: 100%; height: auto; }
 .dlx-pop:hover { transform: translateY(-8px) scale(1.06); }
-.dlx-pop.is-a { left: -12px; bottom: -8%; }
-.dlx-pop.is-b { right: -12px; top: -10%; }
+.dlx-pop.is-a { inset-inline-start: -12px; bottom: -8%; }
+.dlx-pop.is-b { inset-inline-end: -12px; top: -10%; }
 .dlx-vis .lx-chipf { display: none; }
-.lx-chipf.is-v1 { left: 6%; top: 6%; }
-.lx-chipf.is-v2 { right: 12%; bottom: 24%; animation-delay: -2s; }
-.dlx-prog { position: absolute; left: 6%; right: 6%; bottom: 6%; margin: 0; padding: 12px 14px; border-radius: 16px; background: rgba(255, 253, 251, 0.96); color: var(--lx-ink); font-size: 13.5px; font-weight: 600; box-shadow: 0 14px 40px rgba(29, 26, 34, 0.2); animation: lx-in 0.4s ease both; }
+.lx-chipf.is-v1 { inset-inline-start: 6%; top: 6%; }
+.lx-chipf.is-v2 { inset-inline-end: 12%; bottom: 24%; animation-delay: -2s; }
+.dlx-prog { position: absolute; inset-inline-start: 6%; inset-inline-end: 6%; bottom: 6%; margin: 0; padding: 12px 14px; border-radius: 16px; background: rgba(255, 253, 251, 0.96); color: var(--lx-ink); font-size: 13.5px; font-weight: 600; box-shadow: 0 14px 40px rgba(29, 26, 34, 0.2); animation: lx-in 0.4s ease both; }
 .dlx-trust { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; max-width: 1240px; margin: 0 auto; padding: 0 16px; list-style: none; color: var(--lx-muted); font-size: 13.5px; font-weight: 600; }
-@media (min-width: 860px) { .dlx-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; } .dlx-vis { margin: 0; } .dlx-pop.is-a { left: -4%; } .dlx-pop.is-b { right: -3%; } }
+@media (min-width: 860px) { .dlx-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; } .dlx-vis { margin: 0; } .dlx-pop.is-a { inset-inline-start: -4%; } .dlx-pop.is-b { inset-inline-end: -3%; } }
 @media (min-width: 1100px) { .dlx-vis .lx-chipf { display: block; } }
 
 /* ---------- Platform cards ---------- */
@@ -37,7 +37,7 @@
 .dlx-pc.is-mine { box-shadow: 0 0 0 3px var(--lx-ink), 0 24px 60px rgba(29, 26, 34, 0.2); }
 .dlx-pc h3 { font: 800 28px var(--lx-display); color: #1e1c22; }
 .dlx-min { margin: 0; max-width: 18em; font-size: 14px; opacity: 0.85; }
-.dlx-rec { position: absolute; top: 18px; right: 18px; padding: 4px 10px; border-radius: 999px; background: var(--lx-ink); color: #fff; font-size: 12.5px; font-weight: 700; }
+.dlx-rec { position: absolute; top: 18px; inset-inline-end: 18px; padding: 4px 10px; border-radius: 999px; background: var(--lx-ink); color: #fff; font-size: 12.5px; font-weight: 700; }
 .dlx-opts { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 8px; max-width: calc(100% - 96px); margin-top: auto; padding-top: 12px; }
 .dlx-opt { display: flex; justify-content: space-between; gap: 8px; min-height: 44px; align-items: center; padding: 10px 12px; border-radius: 12px; background: rgba(255, 253, 251, 0.85); color: #1e1c22; font-size: 14px; font-weight: 700; text-decoration: none; transition: background 0.2s; }
 .lx a.dlx-opt { color: #1e1c22; }
@@ -45,7 +45,7 @@
 .dlx-opt small { font-weight: 600; opacity: 0.65; }
 .dlx-pc .dlp-honest, .dlx-pc .dlp-ios, .dlx-pc .dlp-ways { background: rgba(255, 253, 251, 0.7); border-color: transparent; }
 .dlx-pc .dlp-rel { color: #3a3342; }
-.dlx-pc-pic { position: absolute; right: -10px; bottom: -16px; width: 120px; height: 120px; object-fit: contain; pointer-events: none; transition: transform 0.4s cubic-bezier(0.2, 1.5, 0.4, 1); }
+.dlx-pc-pic { position: absolute; inset-inline-end: -10px; bottom: -16px; width: 120px; height: 120px; object-fit: contain; pointer-events: none; transition: transform 0.4s cubic-bezier(0.2, 1.5, 0.4, 1); }
 .dlx-pc:hover .dlx-pc-pic { transform: translateY(-10px) rotate(-6deg); }
 @media (min-width: 640px) { .dlx-plats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dlx-pc-pic { width: 150px; height: 150px; } .dlx-opts { max-width: 64%; } }
 @media (min-width: 1100px) { .dlx-plats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -59,7 +59,7 @@
 .dlx-code { display: grid; grid-template-columns: repeat(21, 1fr); width: 136px; height: 136px; padding: 10px; border-radius: 18px; background: #fff; box-shadow: 0 0 0 1px var(--lx-line), 0 12px 30px rgba(29, 26, 34, 0.12); }
 .dlx-code i { border-radius: 1px; background: var(--lx-ink); }
 .dlx-code i.is-w { background: transparent; }
-.dlx-mobg .lx-ph .lx-demo { margin-left: auto; }
+.dlx-mobg .lx-ph .lx-demo { margin-inline-start: auto; }
 @media (min-width: 860px) { .dlx-mobg { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } }
 
 /* ---------- Install ---------- */
@@ -88,16 +88,16 @@
 .dlx-conn .is-ok { color: var(--lx-ok); font-size: 13px; font-weight: 700; }
 .dlx-fm .lx-demo { align-self: flex-start; margin-top: 6px; }
 .dlx-miss { display: flex; flex-direction: column; gap: 8px; margin-top: auto; padding-top: 10px; }
-.dlx-u { align-self: flex-end; margin: 0; padding: 9px 12px; border-radius: 16px 16px 5px 16px; background: var(--lx-ink); color: #fff; font-size: 13.5px; }
+.dlx-u { align-self: flex-end; margin: 0; padding: 9px 12px; border-start-start-radius: 16px; border-start-end-radius: 16px; border-end-end-radius: 5px; border-end-start-radius: 16px; background: var(--lx-ink); color: #fff; font-size: 13.5px; }
 .dlx-bt { display: flex; align-items: flex-end; gap: 8px; }
 .dlx-bt img { width: 46px; height: 46px; flex: none; object-fit: contain; }
-.dlx-bt p { margin: 0; padding: 9px 12px; border-radius: 16px 16px 16px 5px; background: var(--lx-pearl); font-size: 13.5px; }
+.dlx-bt p { margin: 0; padding: 9px 12px; border-start-start-radius: 16px; border-start-end-radius: 16px; border-end-end-radius: 16px; border-end-start-radius: 5px; background: var(--lx-pearl); font-size: 13.5px; }
 @media (min-width: 860px) { .dlx-first { grid-template-columns: repeat(3, minmax(0, 1fr)); } .dlx-fm { min-height: 330px; } }
 
 /* ---------- Requirements and what's new ---------- */
 .dlx-spec { display: grid; grid-template-columns: 1fr; gap: 16px; }
 .dlx-tbl { width: 100%; padding: 8px 18px; border-collapse: separate; border-spacing: 0; }
-.dlx-tbl th, .dlx-tbl td { padding: 13px 8px 13px 0; border-bottom: 1px solid var(--lx-line); font-size: 14px; text-align: left; vertical-align: top; }
+.dlx-tbl th, .dlx-tbl td { padding-block: 13px; padding-inline: 0 8px; border-bottom: 1px solid var(--lx-line); font-size: 14px; text-align: start; vertical-align: top; }
 .dlx-tbl tr:last-child > * { border-bottom: 0; }
 .dlx-tbl thead th { color: var(--lx-soft); font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 .dlx-tbl tbody th { color: var(--lx-ink); font-weight: 700; white-space: nowrap; }

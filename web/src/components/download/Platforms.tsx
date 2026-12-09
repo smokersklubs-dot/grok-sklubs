@@ -40,8 +40,8 @@ function Card({ os, who, color, title, min, mine, children }: { os: Target; who:
 export function Platforms({ data, os, releases }: { data: AppDownloads | null | undefined; os: Os | null; releases: string }) {
   const t = useT();
   const body = (target: Target) => {
-    if (target === "web") return <a className="dlx-opt" href="/?auth=login">{t("dlx.web.open")}<small aria-hidden="true">→</small></a>;
-    if (target === "ios") return <><IosSteps /><a className="dlx-opt" href="/?auth=login">{t("lp.dl.online")}<small aria-hidden="true">→</small></a></>;
+    if (target === "web") return <a className="dlx-opt" href="/?auth=login">{t("dlx.web.open")}<small className="lx-arr" aria-hidden="true">→</small></a>;
+    if (target === "ios") return <><IosSteps /><a className="dlx-opt" href="/?auth=login">{t("lp.dl.online")}<small className="lx-arr" aria-hidden="true">→</small></a></>;
     if (data === undefined) return <p className="dlx-min" aria-busy="true">{t("dl.loading")}</p>;
     const files = filesFor(data, target);
     const ways = installFor(data, target);

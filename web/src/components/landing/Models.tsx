@@ -69,7 +69,7 @@ export function Models() {
           <div ref={quotaBox} className="lx-card lx-bcard is-col ln-reveal">
             <h3>{t("lx.mod.qTitle")}</h3>
             <p>{t("lx.mod.qText")}</p>
-            <div className="lx-bline"><Pill m={MODELS[a]} dim={switched} /><b aria-hidden="true">→</b><Pill m={MODELS[b]} dim={!switched} /></div>
+            <div className="lx-bline"><Pill m={MODELS[a]} dim={switched} /><b className="lx-arr" aria-hidden="true">→</b><Pill m={MODELS[b]} dim={!switched} /></div>
             <div className="lx-quota" aria-hidden="true"><i style={{ width: reduced ? "100%" : `${q.fill * 100}%` }} className={q.fill ? "is-run" : ""} /></div>
             <p className="lx-qtxt">{switched ? t("lx.mod.qSwitch", { a: MODELS[a].name, b: MODELS[b].name }) : t("lx.mod.qWork", { model: MODELS[a].name })}</p>
           </div>

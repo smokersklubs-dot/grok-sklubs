@@ -19,9 +19,10 @@ test("Arabic is the right-to-left language; the app sets <html lang dir> on ever
 });
 
 test("the app's style sheets use logical properties: no margin-left, padding-right, text-align: left… (RTL)", () => {
-  // The public home page's sheets are being redrawn elsewhere (landing.css, launch.css, workdemo.css); centring with
-  // left: 50% + translateX(-50%) stays physical on purpose (it is symmetric).
-  const SKIP = new Set(["landing.css", "launch.css", "workdemo.css", "landingwork.css", "rtl.css", "fonts.css"]);
+  // The public home and download pages (lx-*.css, dlx.css, public.css, download.css) are checked like the rest.
+  // Centring with left: 50% + translateX(-50%) stays physical on purpose (it is symmetric), and so does a line marked
+  // `/* physical */`: a position computed on screen by script (the landing's network stage), not text layout.
+  const SKIP = new Set(["rtl.css", "fonts.css"]);
   const PHYSICAL = /(?:^|[;{\s])(margin-left|margin-right|padding-left|padding-right|border-left|border-right|border-(?:top|bottom)-(?:left|right)-radius|text-align:\s*(?:left|right)\b|float:\s*(?:left|right)\b|(?<![\w-])(?:left|right)\s*:(?!\s*(?:50%|calc\(50%)))/;
   // Component sheets too, except the video studio, the remote screens and the image annotator, whose positions are
   // coordinates on a timeline or a picture (inline left/top), not text layout.
@@ -32,7 +33,7 @@ test("the app's style sheets use logical properties: no margin-left, padding-rig
     ...readdirSync(new URL("../src/components/", import.meta.url)).filter((f) => !COORDINATES.test(f)).map((f) => `../src/components/${f}`),
   ].filter((f) => f.endsWith(".css"));
   for (const f of sheets) {
-    read(f).split("\n").forEach((line, i) => { if (PHYSICAL.test(line.replace(/\/\*.*?\*\//g, ""))) left.push(`${f}:${i + 1}: ${line.trim().slice(0, 100)}`); });
+    read(f).split("\n").forEach((line, i) => { if (!line.includes("/* physical */") && PHYSICAL.test(line.replace(/\/\*.*?\*\//g, ""))) left.push(`${f}:${i + 1}: ${line.trim().slice(0, 100)}`); });
   }
   assert.ok(sheets.length > 60);
   assert.deepEqual(left, []);

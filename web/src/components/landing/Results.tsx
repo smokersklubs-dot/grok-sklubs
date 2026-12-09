@@ -25,7 +25,7 @@ export function Results() {
                 <h3>{t(`lx.res.${k}.t` as Key)}</h3>
                 <p>{t(`lx.res.${k}.p` as Key)}</p>
                 <div className="lx-ba">
-                  <div><small>{t("lx.res.before")}</small><b>{t(`lx.res.${k}.b` as Key)}</b></div><i aria-hidden="true">→</i>
+                  <div><small>{t("lx.res.before")}</small><b>{t(`lx.res.${k}.b` as Key)}</b></div><i className="lx-arr" aria-hidden="true">→</i>
                   <div className="is-af"><small>{lt("lx.res.after")}</small><b>{t(`lx.res.${k}.a` as Key)}</b></div>
                 </div>
                 <DemoTag label={t("lp.example")} />

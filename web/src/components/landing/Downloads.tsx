@@ -80,7 +80,7 @@ export function Downloads({ data, os, onOnline }: { data: AppDownloads | null | 
             <p className="lx-dlc-note">{t("ln.dl.iosMeta")}</p>
           </Card>
         </div>
-        <p className="lx-fine is-center"><a href={DOWNLOAD_PATH}>{t("ln.dl.all")} →</a></p>
+        <p className="lx-fine is-center"><a href={DOWNLOAD_PATH}>{t("ln.dl.all")} <span className="lx-arr" aria-hidden="true">→</span></a></p>
       </div>
     </section>
   );

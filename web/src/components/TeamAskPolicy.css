@@ -18,7 +18,7 @@
 .team-ask-table-wrap { overflow-x: auto; max-width: 100%; border: 1px solid var(--border); border-radius: var(--r-md); }
 .team-ask-table-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .team-ask-table { border-collapse: collapse; width: 100%; font-size: 13px; }
-.team-ask-table th, .team-ask-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; white-space: nowrap; }
+.team-ask-table th, .team-ask-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: start; vertical-align: middle; white-space: nowrap; }
 .team-ask-table thead th { background: var(--surface-2); font-weight: 600; }
 .team-ask-table tbody th { font-weight: 500; }
 .team-ask-table td.is-ok { color: var(--ok); }
