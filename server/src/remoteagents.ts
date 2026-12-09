@@ -146,6 +146,7 @@ export async function acpPrompt(io: { write(line: string): void; onLine(fn: (lin
       return;
     }
     if (m?.method === "session/update") {
+      if (!sessionId || m.params?.sessionId !== sessionId) return;
       const u = m.params?.update;
       if (u?.sessionUpdate === "agent_message_chunk" && u.content?.type === "text" && typeof u.content.text === "string") {
         const part = u.content.text.slice(0, Math.max(0, 40_000 - outputChars));
@@ -157,7 +158,7 @@ export async function acpPrompt(io: { write(line: string): void; onLine(fn: (lin
     }
     if (m?.method === "session/request_permission" && m.id !== undefined) {
       const opts: any[] = Array.isArray(m.params?.options) ? m.params.options : [];
-      const pick = permissions.length >= 200 ? null : opts.find((o) => o?.kind === (allow ? "allow_once" : "reject_once")) ?? (allow ? null : opts.find((o) => o?.kind === "reject_always"));
+      const pick = !sessionId || m.params?.sessionId !== sessionId || permissions.length >= 200 ? null : opts.find((o) => o?.kind === (allow ? "allow_once" : "reject_once")) ?? (allow ? null : opts.find((o) => o?.kind === "reject_always"));
       if (permissions.length < 200) permissions.push({ title: clip(String(m.params?.toolCall?.title ?? m.params?.toolCall?.toolCallId ?? "an action"), 120), answer: pick ? String(pick.kind) : "cancelled" });
       send({ jsonrpc: "2.0", id: m.id, result: { outcome: pick ? { outcome: "selected", optionId: pick.optionId } : { outcome: "cancelled" } } });
       return;

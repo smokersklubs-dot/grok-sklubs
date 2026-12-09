@@ -404,6 +404,10 @@ export function answerDecision(userId: string, id: string, decisionId: string, a
   const plan = planOf(c);
   const t = plan.tasks.find((x) => x.key === d.taskKey)!;
   const st = tasks.get(id, d.taskKey)!;
+  if ((answer === "retry" || answer === "redo" || answer === "resume") && st.thread &&
+      runningThreads(st.botId).includes(st.thread)) {
+    throw new ChantierError(409, "The previous agent turn is still running. Wait for it to stop before retrying.");
+  }
   decisions.answer(id, decisionId, answer, note);
   nudges.add(id, "intervention", `${t.key}: ${answer}${note ? ` — ${note}` : ""}`);
   const last = attempts.last(id, t.key);
