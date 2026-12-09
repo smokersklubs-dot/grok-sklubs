@@ -13,6 +13,9 @@ export interface StudioClip {
   scale?: number;
   opacity?: number;
   volume?: number;
+  /** Optional linear fades in timeline seconds, only on audio clips. */
+  fadeIn?: number;
+  fadeOut?: number;
   fit?: "contain" | "cover";
   /** A round picture layer (a presenter in a corner): the largest circle in the layer's rectangle. */
   shape?: "circle";
@@ -46,6 +49,13 @@ export const MAX_ZOOM_KEYS = 120;
 export const clipLength = (c: Pick<StudioClip, "inPoint" | "outPoint" | "speed">) => (c.outPoint - c.inPoint) / (c.speed ?? 1);
 /** The time in the source file shown or heard at timeline time `t`. */
 export const sourceAt = (c: Pick<StudioClip, "inPoint" | "start" | "speed">, t: number) => c.inPoint + (t - c.start) * (c.speed ?? 1);
+/** Shared preview envelope: proportionally shorten overlapping fades after trim or speed changes. */
+export function audioFadeLevel(length:number, local:number, fadeIn=0, fadeOut=0):number {
+  if(length<=0||local<0||local>length)return 0;
+  const sum=fadeIn+fadeOut,scale=sum>length?length/sum:1;
+  const a=fadeIn*scale,b=fadeOut*scale;
+  return Math.max(0,Math.min(1,a?local/a:1,b?(length-local)/b:1));
+}
 export const MAX_CLIP_KEYS = 32;
 export const MAX_MARKERS = 200;
 
@@ -74,6 +84,8 @@ export function validClips(input: unknown): input is StudioClip[] | undefined {
         !between(c.x ?? 0.5, 0, 1) || !between(c.y ?? 0.5, 0, 1) ||
         !between(c.scale ?? 0.5, 0.02, 1) || !between(c.opacity ?? 1, 0, 1) ||
         !between(c.volume ?? 1, 0, 1) ||
+        (c.fadeIn !== undefined && (c.kind !== "audio" || !between(c.fadeIn,0,5))) ||
+        (c.fadeOut !== undefined && (c.kind !== "audio" || !between(c.fadeOut,0,5))) ||
         (c.fit !== undefined && (c.kind !== "visual" || !["contain", "cover"].includes(c.fit))) ||
         (c.shape !== undefined && (c.kind !== "visual" || c.shape !== "circle")) ||
         (c.off !== undefined && c.off !== true) || !validKeys(c) || !validZoom(c) || !validClean(c)) return false;
