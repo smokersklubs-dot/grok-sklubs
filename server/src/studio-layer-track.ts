@@ -13,3 +13,36 @@ export function replaceLayerTrack(layer:StudioLayer,points:unknown):StudioLayerK
  }
  return result;
 }
+
+/** CS04.9: bake a measured ROI trajectory into an existing root mask on a fixed full-bleed shot.
+ * The normalized cover mapping matches drawCover at zoom=1 and zero pan. Decoder crop is approximate.
+ * Do not fabricate positions through occlusions, off-screen targets or insufficient temporal coverage.
+ */
+export function bakeFixedMaskTrack(layer:StudioLayer, seen:readonly (readonly number[])[],
+ crop:readonly [number,number],focus:{x:number;y:number},mediaIn:number):StudioLayerKey[]{
+ const unit=(v:number)=>Number.isFinite(v)&&v>=0&&v<=1;
+ if(layer.kind!=="shape"||layer.parent||layer.off||layer.pulse||layer.ax!==undefined&&layer.ax!==.5||layer.ay!==undefined&&layer.ay!==.5)
+  throw Error("Choose an active root shape mask with a centered anchor and no audio pulse.");
+ if(!Number.isFinite(mediaIn)||mediaIn<0||!Number.isFinite(layer.length)||layer.length<.5||
+    !crop.every(v=>unit(v)&&v>=.01)||!unit(focus.x)||!unit(focus.y)||seen.length<2||seen.length>1200)
+  throw Error("Invalid mask tracking interval or crop.");
+ const origin=(f:number,c:number)=>Math.min(0,Math.max(1-1/c,.5-f/c));
+ const [cx,cy]=crop,ox=origin(focus.x,cx),oy=origin(focus.y,cy);
+ let previous=-Infinity;
+ const points:{t:number;x:number;y:number}[]=[];
+ for(const row of seen){
+  if(row.length!==3||!row.every(Number.isFinite)||row[0]<=previous)throw Error("Invalid tracking samples.");
+  previous=row[0];
+  const t=row[0]-mediaIn;
+  if(t<-.001||t>layer.length+.001)throw Error("Tracking sample outside the shot.");
+  if(!unit(row[1])||!unit(row[2]))throw Error("Object lost or ambiguous; mask unchanged.");
+  const x=ox+row[1]/cx,y=oy+row[2]/cy;
+  if(x< -1e-8||x>1+1e-8||y< -1e-8||y>1+1e-8)throw Error("Object center outside the crop; mask unchanged.");
+  const local=Math.max(0,Math.min(layer.length,Math.round(t*1000)/1000));
+  if(points.length&&local-points[points.length-1].t>.25)throw Error("Tracking gap; mask unchanged.");
+  points.push({t:local,x:Math.max(0,Math.min(1,x)),y:Math.max(0,Math.min(1,y))});
+ }
+ if(points[0].t>.001||layer.length-points[points.length-1].t>.25)throw Error("Incomplete shot analysis; mask unchanged.");
+ // Keep every measurement (no silent temporal decimation). Existing native quota is authoritative.
+ return replaceLayerTrack(layer,points);
+}
