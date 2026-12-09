@@ -173,3 +173,37 @@ def serve(broker,path,group,token):
         os.chown(p,0,group);os.chmod(p,0o660)
         try: server.serve_forever()
         finally: p.unlink(missing_ok=True)
+
+
+def bind_central_authority(root, image, db, snapshot, *, cpu_cap=0, ram_cap=0):
+    """CM07.17-19 host-only assembly of the existing broker and Contabo authority.
+    Operator installs the trusted Contabo power modules on the Python import path.
+    Both processes must use the SAME root-private DB, snapshot and envelope.
+    No listener is started here. Zero capacity remains the default. GPU is unsupported.
+    This assembly is a staging candidate, not permission to enable production.
+    """
+    from creative_leases import Authority, load_power_snapshot
+
+    if os.geteuid() != 0:
+        raise ValueError("operator binding required")
+    private_root(root)
+    db, snapshot = Path(db), Path(snapshot)
+    for p in (db, snapshot):
+        if not p.is_absolute() or p.parent.resolve() != p.parent:
+            raise ValueError("absolute protected authority path required")
+        private_root(p.parent)
+        if p.is_symlink():
+            raise ValueError("unsafe authority file")
+        if p.exists():
+            s = p.lstat()
+            if not stat.S_ISREG(s.st_mode) or s.st_uid != 0 or s.st_mode & 0o077:
+                raise ValueError("unsafe authority file")
+    if db == snapshot or root in db.parents or root in snapshot.parents:
+        raise ValueError("separate authority and worker storage required")
+    if not db.exists() or not snapshot.exists():
+        raise ValueError("initialize central authority and telemetry first")
+    # The central authority verifies the envelope already stored in the database
+    # and fails closed if telemetry is missing, stale or not admissible.
+    authority = Authority(str(db), lambda: load_power_snapshot(str(snapshot)),
+                          cpu_cap=cpu_cap, ram_cap=ram_cap)
+    return Broker(authority, root, image)
