@@ -77,3 +77,10 @@
 .wf-canvas-avatar { flex:none; pointer-events:none; }
 .wf-canvas-node-text { min-width:0; display:grid; gap:2px; }
 .wf-canvas-node-text > * { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+.wf-runtime { margin:var(--sp-5) 0; padding:var(--sp-4); border:1px solid var(--border); border-radius:var(--r-md); }
+.wf-runtime h3 { margin:0; }
+.wf-runtime p { color:var(--text-2); }
+.wf-canvas-node[data-runtime="running"],.wf-canvas-node[data-runtime="checking"] { border-color:var(--accent); }
+.wf-canvas-node[data-runtime="accepted"] { border-color:var(--ok); }
+.wf-canvas-node[data-runtime="blocked"] { border-color:var(--danger); }

@@ -5,6 +5,7 @@ import { Icon } from "./Icon";
 import { WorkflowCanvas } from "./WorkflowCanvas";
 import { openChantiers } from "../lib/chantiers";
 import { addDraftConnection, removeDraftConnection, moveDraftNode, assignDraftAgent, type WorkflowPosition, type WorkflowDraft, type WorkflowNodeKind } from "../../../server/src/workflow-draft.js";
+import type { WorkflowRuntimeStatus } from "../../../server/src/workflow-runtime-status.js";
 import type { WorkflowPreview } from "../../../server/src/workflow-preview.js";
 import "./WorkflowStudio.css";
 
@@ -37,6 +38,9 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
   const [edited, setEdited] = useState<WorkflowDraft | null>(null);
   const [dirty, setDirty] = useState(false);
   const [preview, setPreview] = useState<WorkflowPreview | null>(null);
+  const [runtime,setRuntime]=useState<WorkflowRuntimeStatus|null>(null);
+  const [runtimeError,setRuntimeError]=useState(false);
+  const [monitorEpoch,setMonitorEpoch]=useState(0);
   const [versions, setVersions] = useState<Revision[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -51,6 +55,24 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
     return ()=>{active=false;};
   },[request,current?.revision]);
   const eligibleBots=eligibleIds.flatMap(id=>{const b=roster[id];return b&&b.kind==="agent"&&!b.access&&!b.listHidden?[b]:[];});
+  const monitorId=current?.draft.id, monitorRevision=current?.revision;
+  useEffect(()=>{
+    setRuntime(null);setRuntimeError(false);
+    if(!monitorId||!monitorRevision||dirty)return;
+    const controller=new AbortController();let pending=false;
+    const poll=async()=>{
+      if(pending||controller.signal.aborted||document.visibilityState==="hidden")return;
+      pending=true;
+      try{
+        const result=await api<WorkflowRuntimeStatus>("GET","/workflow-drafts/"+encodeURIComponent(monitorId)+"/runtime?revision="+monitorRevision,undefined,controller.signal,accountId);
+        if(!controller.signal.aborted&&useStore.getState().user?.id===accountId){setRuntime(result);setRuntimeError(false);}
+      }catch{if(!controller.signal.aborted){setRuntime(null);setRuntimeError(true);}}
+      finally{pending=false;}
+    };
+    void poll();const timer=window.setInterval(poll,5000);
+    document.addEventListener("visibilitychange",poll);
+    return()=>{controller.abort();window.clearInterval(timer);document.removeEventListener("visibilitychange",poll);};
+  },[monitorId,monitorRevision,dirty,accountId,monitorEpoch]);
   const source = edited?.nodes.find(n => n.id === sourceId) ?? edited?.nodes[0];
   const target = edited?.nodes.find(n => n.id === targetId && n.kind !== "trigger" && n.id !== source?.id)
     ?? edited?.nodes.find(n => n.kind !== "trigger" && n.id !== source?.id);
@@ -147,7 +169,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
     try{
       const result=await request<{chantierId:string;executionAuthorized:false}>("POST","/workflow-drafts/"+encodeURIComponent(current.draft.id)+"/chantier-proposal",{expectedRevision:current.revision});
       if(useStore.getState().user?.id!==accountId)return;
-      openChantiers({kind:"page",id:result.chantierId});
+      setMonitorEpoch(n=>n+1);openChantiers({kind:"page",id:result.chantierId});
     }catch(e){setError(errText(e));}finally{setBusy(false);}
   }
   async function simulate() {
@@ -218,7 +240,13 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
             </div>
           </div>
           <p>Préparer un chantier importe uniquement les graphes manuels de blocs agents attribués. Complète et approuve les contrats dans le chantier natif ; aucun agent ne démarre ici.</p>
-          <WorkflowCanvas key={edited.id} draft={edited} selected={source?.id ?? ""} disabled={busy} labels={LABELS} agents={eligibleBots} onSelect={setSourceId} onMove={moveNode}/>
+          {!dirty&&<section className="wf-runtime" aria-label="Suivi du chantier">
+            <h3>Suivi natif</h3>
+            <p>{runtimeError?"Suivi indisponible : aucune progression supposée.":!runtime?"Lecture de l’état…":runtime.state==="unlinked"?"Aucun chantier associé à cette version.":runtime.state==="plan-changed"?"Le plan natif a changé : la carte ne peut plus représenter ses tâches.":runtime.state==="unavailable"?"Chantier ou agent indisponible.":"État du chantier : "+runtime.chantierStatus+" · observation à "+new Date(runtime.observedAt).toLocaleTimeString()}</p>
+            {runtime?.chantierId&&<button type="button" className="btn btn-small" onClick={()=>openChantiers({kind:"page",id:runtime.chantierId!})}>Ouvrir le chantier associé</button>}
+            <button type="button" className="btn btn-small" onClick={()=>setMonitorEpoch(n=>n+1)}>Actualiser</button>
+          </section>}
+          <WorkflowCanvas key={edited.id} draft={edited} selected={source?.id ?? ""} disabled={busy} labels={LABELS} agents={eligibleBots} runtime={!dirty&&runtime?.revision===current.revision&&runtime.state==="linked"?runtime:null} onSelect={setSourceId} onMove={moveNode}/>
           <ol className="wf-steps" aria-label="Étapes du workflow">
             {edited.nodes.map((node, idx) => <li key={node.id} className="wf-step">
               <span className="wf-step-index" aria-hidden="true">{idx + 1}</span>

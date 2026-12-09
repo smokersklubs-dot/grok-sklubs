@@ -5,7 +5,8 @@
  */
 import type { Context, Hono } from "hono";
 import { db, q } from "./db.js";
-import { chantiers } from "./chantiers.js";
+import { chantiers, tasks } from "./chantiers.js";
+import { projectWorkflowRuntime, type WorkflowRuntimeStatus } from "./workflow-runtime-status.js";
 import { workflowChantierProposal } from "./workflow-chantier-proposal.js";
 import { bots, type UserRecord } from "./store.js";
 import { isPrivateBot } from "./agent/privatebots.js";
@@ -86,6 +87,19 @@ export function registerWorkflowDraftRoutes(api: Hono<E>) {
     const id = c.req.param("id");
     if (!store.get(ownerId, id)) return c.json({ error: "Workflow not found." }, 404);
     return c.json({ history: store.history(ownerId, id) });
+  });
+  api.get("/workflow-drafts/:id/runtime",c=>{
+    const ownerId=c.get("user").id,id=c.req.param("id"),revision=Number(c.req.query("revision"));
+    if(!Number.isSafeInteger(revision)||revision<1)return c.json({error:"Expected revision required."},400);
+    const item=store.get(ownerId,id);
+    if(!item)return c.json({error:"Workflow not found."},404);
+    if(item.revision!==revision)return c.json({error:"Workflow changed; reload before monitoring."},409);
+    const link=q.get<{chantier_id:string;fingerprint:string}>("SELECT chantier_id,fingerprint FROM workflow_chantier_links WHERE owner_id=? AND draft_id=? AND revision=?",ownerId,id,revision);
+    const base={revision,observedAt:Date.now(),chantierId:null,chantierStatus:null,nodes:[]};
+    if(!link)return c.json({ ...base,state:"unlinked"} satisfies WorkflowRuntimeStatus);
+    if(link.fingerprint!==planWorkflowDraft(item.draft,ownerId).fingerprint)return c.json({...base,state:"unavailable"} satisfies WorkflowRuntimeStatus);
+    const project=chantiers.owned(ownerId,link.chantier_id);
+    return c.json(projectWorkflowRuntime(item.draft,ownerId,revision,project,project?tasks.of(project.id):[],agent=>eligibleAgent(ownerId,agent)));
   });
   api.post("/workflow-drafts/:id/chantier-proposal", async c=>{
     try {

@@ -1,15 +1,18 @@
 import { useRef, useState, type PointerEvent } from "react";
 import { BotAvatar } from "./Avatar";
 import type { Bot } from "../types";
+import type { WorkflowRuntimeStatus, WorkflowNodeStatus } from "../../../server/src/workflow-runtime-status.js";
 import { WORKFLOW_POSITION_MAX, type WorkflowDraft, type WorkflowPosition, type WorkflowNodeKind } from "../../../server/src/workflow-draft.js";
 
 const NODE_W=172, NODE_H=72, GAP_X=220, GAP_Y=116;
 const clamp=(n:number)=>Math.max(0,Math.min(WORKFLOW_POSITION_MAX,Math.round(n)));
 type Drag={id:string;pointer:number;startX:number;startY:number;origin:WorkflowPosition;position:WorkflowPosition};
-type Props={draft:WorkflowDraft;selected:string;disabled:boolean;labels:Record<WorkflowNodeKind,string>;agents:Bot[];onSelect:(id:string)=>void;onMove:(id:string,position:WorkflowPosition)=>void};
+type Props={draft:WorkflowDraft;selected:string;disabled:boolean;labels:Record<WorkflowNodeKind,string>;agents:Bot[];runtime:WorkflowRuntimeStatus|null;onSelect:(id:string)=>void;onMove:(id:string,position:WorkflowPosition)=>void};
 
 /** A draft canvas, not an execution monitor. Edges display actual saved dependencies only. */
-export function WorkflowCanvas({draft,selected,disabled,labels,agents,onSelect,onMove}:Props){
+export function WorkflowCanvas({draft,selected,disabled,labels,agents,runtime,onSelect,onMove}:Props){
+  const states=new Map(runtime?.nodes.map(n=>[n.nodeId,n.state])??[]);
+  const statusLabels:Record<WorkflowNodeStatus["state"],string>={waiting:"En attente",running:"En cours",checking:"Vérification",accepted:"Accepté",repairing:"Correction",blocked:"Bloqué",stopped:"Arrêté",planned:"À approuver",unknown:"Inconnu"};
   const drag=useRef<Drag|null>(null);
   const [temporary,setTemporary]=useState<{id:string;position:WorkflowPosition}|null>(null);
   const positions=new Map(draft.nodes.map((n,i)=>[n.id,temporary?.id===n.id?temporary.position:n.position??{x:24+(i%3)*GAP_X,y:24+Math.floor(i/3)*GAP_Y}]));
@@ -47,9 +50,10 @@ export function WorkflowCanvas({draft,selected,disabled,labels,agents,onSelect,o
         </svg>
         {draft.nodes.map(n=>{
           const p=positions.get(n.id)!;
+          const state=states.get(n.id);
           const bot=n.kind==="agent"&&n.agentId?agents.find(b=>b.id===n.agentId):undefined;
-          return <button type="button" className="wf-canvas-node" key={n.id} style={{left:p.x,top:p.y,width:NODE_W,height:NODE_H}} disabled={disabled}
-            aria-label={labels[n.kind]+": "+n.label} aria-pressed={selected===n.id}
+          return <button type="button" className="wf-canvas-node" data-runtime={state} key={n.id} style={{left:p.x,top:p.y,width:NODE_W,height:NODE_H}} disabled={disabled}
+            aria-label={labels[n.kind]+": "+n.label+(state?" · "+statusLabels[state]:"")} aria-pressed={selected===n.id}
             onClick={()=>onSelect(n.id)} onPointerDown={e=>begin(e,n.id)} onPointerMove={moving}
             onPointerUp={e=>end(e,true)} onPointerCancel={e=>end(e,false)} onLostPointerCapture={e=>end(e,false)}
             onKeyDown={e=>{
@@ -57,11 +61,11 @@ export function WorkflowCanvas({draft,selected,disabled,labels,agents,onSelect,o
               e.preventDefault();onSelect(n.id);
               onMove(n.id,{x:clamp(p.x+(e.key==="ArrowLeft"?-16:e.key==="ArrowRight"?16:0)),y:clamp(p.y+(e.key==="ArrowUp"?-16:e.key==="ArrowDown"?16:0))});
             }}>
-            <span className="wf-canvas-node-content">{bot&&<span className="wf-canvas-avatar"><BotAvatar bot={bot} size={32} named/></span>}<span className="wf-canvas-node-text"><small>{bot?bot.name:labels[n.kind]}</small><strong>{n.label}</strong>{n.kind==="agent"&&<small>{bot?(bot.model||"Modèle par défaut"):n.agentId?"Indisponible":"Non attribué"}</small>}</span></span>
+            <span className="wf-canvas-node-content">{bot&&<span className="wf-canvas-avatar"><BotAvatar bot={bot} size={32} named/></span>}<span className="wf-canvas-node-text"><small>{bot?bot.name:labels[n.kind]}</small><strong>{n.label}</strong>{n.kind==="agent"&&<small>{state?statusLabels[state]:bot?(bot.model||"Modèle par défaut"):n.agentId?"Indisponible":"Non attribué"}</small>}</span></span>
           </button>;
         })}
       </div>
     </div>
-    <p className="wf-canvas-hint">Brouillon · les avatars reflètent l’état général de leurs agents, pas une exécution de ce workflow. Les liens représentent des dépendances.</p>
+    <p className="wf-canvas-hint">Les avatars reflètent l’état général de leurs agents. Les libellés de suivi proviennent du chantier associé ; les liens représentent des dépendances, pas des transferts confirmés.</p>
   </section>;
 }
