@@ -7,7 +7,7 @@ import { safeAreaOf, type StudioPlatform } from "./studioplatforms.js";
 const finite=(v:unknown,lo:number,hi:number):v is number=>typeof v==="number"&&Number.isFinite(v)&&v>=lo&&v<=hi;
 export function compileMotionSequence(input:unknown,duration:number,existing:StudioLayer[],makeId:()=>string,platform?:StudioPlatform){
  if(!finite(duration,.5,300)||!Array.isArray(input)||!input.length||input.length>20)throw new TypeError("Choose 1–20 compositions in a film up to 300 seconds");
- if(!validLayers(existing,duration,validEffects))throw new TypeError("Invalid original layers");
+ if(!Array.isArray(existing)||!validLayers(existing.length?existing:undefined,duration,validEffects))throw new TypeError("Invalid original layers");
  const layers=structuredClone(existing),groups:{id:string;preset:string;start:number;end:number}[]=[];
  const used=new Set(layers.map(l=>l.id));
  for(const item of input){
