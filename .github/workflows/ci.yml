@@ -18,6 +18,37 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  cm064-godot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: examples/creative-studio/CM06.4-three
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pinned Godot test binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/godot.zip"
+          curl --fail --location --retry 2 --max-time 120 'https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip' -o "$archive"
+          echo "d6e382fb531019f85630c1f485a561a0d20c4a2344b6c3847735cfee7da812aa  $archive" | sha256sum --check
+          unzip -q "$archive" -d "$RUNNER_TEMP/cm064-godot"
+          echo "GODOT_BIN=$RUNNER_TEMP/cm064-godot/Godot_v4.4.1-stable_linux.x86_64" >> "$GITHUB_ENV"
+      - name: Native scene startup and replay parity
+        run: npm run test:godot
+      - name: Retain editable native project
+        run: npm run export:godot -- godot3d-export
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cm064-native-godot-source
+          path: examples/creative-studio/CM06.4-three/godot3d-export/
+          if-no-files-found: error
+          retention-days: 7
+
   cm064-game:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
