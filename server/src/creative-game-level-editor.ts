@@ -7,6 +7,7 @@ base.project.game.levels.forEach((l,i)=>{const o=document.createElement("option"
 select.onchange=()=>{level=Number(select.value);draw();};
 function solvable(rows){
  const w=rows[0].length,h=rows.length,all=rows.flat(),start=all.indexOf("S"),exit=all.indexOf("E");
+ if(base.project.version===2&&rows.some((row,y)=>row[0]!=="#"||row[w-1]!=="#"||((y===0||y===h-1)&&row.some(t=>t!=="#"))))return false;
  if(start<0||exit<0||all.lastIndexOf("S")!==start||all.lastIndexOf("E")!==exit)return false;
  const count=all.filter(x=>x==="C").length;if(count<1||count>20)return false;
  const seen=new Set([start]),queue=[start];
