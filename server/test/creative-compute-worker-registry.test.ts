@@ -62,3 +62,26 @@ test("existing routing policy isolates private workers and requires guardian and
  assert.deepEqual(decision,{status:"candidate",engine:"blender-cpu",tier:"vps-cpu",workerId:"private",requiresLease:true,executionAuthorized:false});
  assert.equal(selectCreativeCompute(alice,{...scoped,guardian:{healthy:false,creativeCpuAllowed:false}}).status,"deferred");
 });
+
+test("expired worker cannot revive its generation with a late heartbeat",t=>{
+ const db=new DatabaseSync(":memory:");t.after(()=>db.close());
+ let now=1000;const r=createCreativeWorkerRegistry(db,()=>now,1000);
+ const key=r.provision(profile),first=r.connect(profile.id,key);
+ r.heartbeat(profile.id,key,first,1,true);const generation=r.generation(profile.id);assert.ok(generation);
+ now=2001;assert.equal(r.generation(profile.id),null);
+ assert.throws(()=>r.heartbeat(profile.id,key,first,2,true));
+ assert.equal(r.eligible(profile.id,()=>true),null);
+ const next=r.connect(profile.id,key);assert.notEqual(first,next);
+ assert.throws(()=>r.heartbeat(profile.id,key,first,3,true));
+ r.heartbeat(profile.id,key,next,1,true);assert.notEqual(r.generation(profile.id),generation);
+});
+test("delayed first heartbeat and backward clock are refused",t=>{
+ const db=new DatabaseSync(":memory:");t.after(()=>db.close());
+ let now=1000;const r=createCreativeWorkerRegistry(db,()=>now,1000);
+ const key=r.provision(profile),first=r.connect(profile.id,key);
+ now=2001;assert.throws(()=>r.heartbeat(profile.id,key,first,1,true));
+ const next=r.connect(profile.id,key);
+ now=2000;assert.throws(()=>r.heartbeat(profile.id,key,next,1,true));
+ now=3001;r.heartbeat(profile.id,key,next,1,true);
+ assert.equal(r.status().online,1);
+});

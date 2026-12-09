@@ -51,13 +51,19 @@ export function createCreativeWorkerRegistry(db:DatabaseSync,clock:()=>number=Da
   // Reconnect fences every old session, even after a central restart.
   connect(id:string,key:string){return tx(()=>{
    authenticated(id,key);const session=randomBytes(32).toString("hex");
-   db.prepare("UPDATE cm07_worker_registry SET session=?,seq=0,seen=NULL,ready=0 WHERE id=?").run(session,id);
+   const now=clock();if(!Number.isSafeInteger(now)||now<1)return fail();
+   // A session must deliver its first heartbeat within the same liveness window.
+   db.prepare("UPDATE cm07_worker_registry SET session=?,seq=0,seen=?,ready=0 WHERE id=?").run(session,now,id);
    return session;
   });},
   heartbeat(id:string,key:string,session:string,seq:number,ready:boolean){return tx(()=>{
    const row=authenticated(id,key);
    if(!secret(session)||row.session!==session||!Number.isSafeInteger(seq)||seq<1||seq<=row.seq||typeof ready!=="boolean")return fail();
-   const now=clock();if(!Number.isSafeInteger(now)||now<1||row.seen!==null&&now<row.seen)return fail();
+   const now=clock();
+   // Once a session has expired, a delayed packet must never revive its fence.
+   // Explicit reconnect creates a new generation; the existing dispatcher
+   // then rejects the previous generation. This does not itself prove stop.
+   if(!Number.isSafeInteger(now)||now<1||row.seen===null||now<row.seen||now-row.seen>ttlMs)return fail();
    db.prepare("UPDATE cm07_worker_registry SET seq=?,seen=?,ready=? WHERE id=?").run(seq,now,ready?1:0,id);
   });},
   revoke(id:string){return tx(()=>{
