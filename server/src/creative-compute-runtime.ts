@@ -1,0 +1,51 @@
+import {createCreativeDispatcher,type DispatcherPorts} from "./creative-compute-dispatch.js";
+import {createCentralReservationPorts} from "./creative-compute-central-reservation.js";
+import {createNativeBrokerPorts} from "./creative-compute-native-client.js";
+import {createConversationComputeService,type ConversationComputePorts} from "./creative-compute-live.js";
+import {computeConversationScope,type DeliveryScope} from "./creative-compute-scope.js";
+import {deliverComputeBundle,deliverComputeModel} from "./creative-compute-delivery.js";
+import type {createCreativeQueue,WorkerOffer} from "./creative-compute-queue.js";
+import type {CentralLeaseJournal} from "./creative-compute-lease-journal.js";
+type Queue=ReturnType<typeof createCreativeQueue>;
+type Job=ReturnType<Queue["read"]>;
+type Config={socketPath:string;token:string};
+type Options={enabled?:boolean;central:Config;broker:Config;journal:CentralLeaseJournal;conversation:ConversationComputePorts;
+ // Resolve exact current private conversation and grant from durable authenticated records.
+ resolveDelivery:(job:Job)=>DeliveryScope|null;authorizeDelivery:(scope:DeliveryScope,jobId:string)=>boolean;
+ // Must recheck actual grant/ownership/revocation before launch; not model-provided.
+ authorizeExecution:(job:Job)=>boolean;
+};
+const worker:WorkerOffer={id:"contabo-linux",engines:["blender-cpu","godot-linux"],capacity:{cpu:1,ramMiB:2048,gpu:0,vramMiB:0},privateTenant:null,production:true,paid:false};
+/** Explicit host assembly. No scheduler, public route or production activation here. */
+export function createCreativeRuntime(queue:Queue,o:Options){
+ if(o.central.socketPath===o.broker.socketPath||o.central.token===o.broker.token)throw Error("separate service credentials required");
+ const central=createCentralReservationPorts(o.central),broker=createNativeBrokerPorts(o.broker);
+ const enabled=o.enabled===true;
+ const conversation=createConversationComputeService(queue,o.conversation,{enabled});
+ const ports:DispatcherPorts={...central,...broker,
+  acquire:async(j,w,s)=>{if(o.authorizeExecution(j)!==true)return null;return central.acquire(j,w,s);},
+  readInput:async(j,s)=>{s.throwIfAborted();if(o.authorizeExecution(j)!==true)throw Error("execution revoked");return queue.readInput({tenantId:j.tenant,projectId:j.project},j.id);},
+  run:async(j,w,l,input,s)=>{if(o.authorizeExecution(j)!==true)throw Error("execution revoked");return broker.run(j,w,l,input,s);}};
+ const dispatcher=createCreativeDispatcher(queue,ports,{enabled,journal:o.journal});
+ async function deliver(scope:DeliveryScope,id:string,mode:"model"|"bundle",signal:AbortSignal){
+  if(!enabled||o.authorizeDelivery(scope,id)!==true)throw Error("delivery refused");
+  const j=queue.read(computeConversationScope(scope),id);
+  if(j.state!=="succeeded"||!j.artifact)throw Error("output not verified");
+  const stage=await broker.readBundle(j,signal);
+  if(mode==="bundle")return deliverComputeBundle(queue,scope,id,stage,o.authorizeDelivery,signal);
+  const glb=stage.files.find(f=>f.path==="model.glb"),png=stage.files.find(f=>f.path==="preview.png");
+  if(!glb||!png)throw Error("model attachments unavailable");
+  return deliverComputeModel(queue,scope,id,{manifest:stage.manifest,glb:glb.bytes,png:png.bytes},o.authorizeDelivery,signal);
+ }
+ return {conversation,deliver,
+  async runOne(signal:AbortSignal){
+   const result=await dispatcher.runOne(worker,signal);
+   // Deliberately separate completion and delivery; a failed delivery can be retried from stopped artifact.
+   if(result.state!=="succeeded"||!("jobId" in result)||!result.jobId)return {...result,delivered:false};
+   // Scope is not exposed by dispatcher result; use authenticated durable job->conversation lookup
+   // supplied by the host. The initial caller uses explicit deliver(scope,id) until the
+   // durable lookup and scheduler are bound. Do not infer identity or enumerate tenants.
+   return {...result,delivered:false};
+  }
+ };
+}
