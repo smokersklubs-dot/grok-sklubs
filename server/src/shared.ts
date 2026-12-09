@@ -662,8 +662,8 @@ export interface VaultItem {
 export interface VaultImportResult { imported: number; skipped: number; totp: number; needsMapping?: boolean; headers?: string[] }
 
 // ── Push notifications (Web Push) ──────────────────────────────────────────
-/** What can be pushed: a bot needs the user, a gem, a reply finished while the app was hidden, a routine's result. */
-export const PUSH_KINDS = ["needs", "gem", "reply", "routine", "computer", "nudge", "announce"] as const;
+/** What can be pushed: a bot needs the user, a gem, a reply finished while the app was hidden, a routine's result, a bot calling in the phone app. */
+export const PUSH_KINDS = ["needs", "gem", "reply", "routine", "computer", "nudge", "announce", "call"] as const;
 export type PushKind = (typeof PUSH_KINDS)[number];
 /** One browser or phone that receives push notifications. Its keys never leave the server. */
 export interface PushDevice { id: string; label: string; enabled: boolean; createdAt: number; lastOkAt: number | null; failures: number }

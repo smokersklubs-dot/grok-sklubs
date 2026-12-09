@@ -326,6 +326,8 @@ type AccountRemover = (userId: string) => Promise<void>;
 let removeAccount: AccountRemover = async (userId) => { q.run("DELETE FROM users WHERE id = ?", userId); };
 /** routes.ts gives the full removal (bots, computers, connectors, team folder), the same as DELETE /account. */
 export const setAccountRemover = (fn: AccountRemover) => { removeAccount = fn; };
+/** The full removal, for the web deletion page (accountdeletion.ts). */
+export const removeAccountById = (userId: string) => removeAccount(userId);
 
 /**
  * Deletes every account still unverified UNVERIFIED_ACCOUNT_TTL_HOURS after its creation (scheduler: every 10 minutes).

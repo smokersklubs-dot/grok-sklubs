@@ -27,7 +27,7 @@ function AnnounceMailRow() {
   );
 }
 
-const KINDS: PushKind[] = ["needs", "gem", "reply", "routine", "computer", "announce"];
+const KINDS: PushKind[] = ["needs", "gem", "reply", "call", "routine", "computer", "announce"];
 const browserZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch { return "UTC"; } };
 
 export function NotificationsSection() {

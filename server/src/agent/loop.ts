@@ -179,7 +179,7 @@ const listeners: ((e: TurnEvent) => void)[] = [];
 export const onTurnEvent = (fn: (e: TurnEvent) => void) => { listeners.push(fn); };
 export const tell = (e: TurnEvent) => { for (const fn of listeners) { try { fn(e); } catch (err) { console.error("[turn event]", err); } } };
 // A bot that needs the user (approval, question, hand on its screen, a secret) also reaches their phone and desktop.
-onTurnEvent((e) => { if (e.type === "waiting") pushLater(e.bot.userId, { kind: "needs", title: e.bot.name, body: e.text, botId: e.bot.id }); });
+onTurnEvent((e) => { if (e.type === "waiting") pushLater(e.bot.userId, { kind: "needs", title: e.bot.name, body: e.text, botId: e.bot.id, ...(e.approvalId ? { approvalId: e.approvalId } : {}) }); });
 
 /** After a turn: a routine's result always goes out as a push; a reply to the user, or a report passed on to them, only when they are away from the computer. */
 function pushOutcome(bot: BotRecord, user: UserRecord, trigger: Trigger, said: string) {

@@ -4088,6 +4088,8 @@ export const it: PartialDict = {
   "sidebar.announcements": "Annunci",
   "push.kind.announce": "Annunci",
   "push.kind.announceHint": "Novità da chi gestisce questo server, quando sceglie di avvisare.",
+  "push.kind.call": "Chiamate dei bot",
+  "push.kind.callHint": "Un bot ti chiama nell'app del telefono (quando glielo chiedi o per qualcosa di urgente).",
   "push.kind.announceMail": "Annunci anche via email",
   "push.kind.announceMailHint": "Solo quando chi gestisce questo server lo chiede. Valgono le ore di silenzio.",
   "ann.title": "Annunci",

@@ -4217,6 +4217,8 @@ export const en = {
   "sidebar.announcements": "Announcements",
   "push.kind.announce": "Announcements",
   "push.kind.announceHint": "News from whoever runs this server, when they choose to notify.",
+  "push.kind.call": "Calls from bots",
+  "push.kind.callHint": "A bot rings you in the phone app (when you asked it to, or for something urgent).",
   "push.kind.announceMail": "Announcements by e-mail too",
   "push.kind.announceMailHint": "Only when the person who runs this server asks for it. Quiet hours apply.",
   "ann.title": "Announcements",

@@ -5,6 +5,7 @@ import { screen } from "./pastedsecrets.js";
 import { fail } from "./routeinput.js";
 import { canWatch } from "./sentinel/view.js";
 import { audit, bots, clip, now, rows, users, type UserRecord } from "./store.js";
+import { botAccess } from "./workspaces.js";
 
 /**
  * L31 — « Signaler cette réponse » (web and mobile). Store rules for apps with generated content ask for a way to report
@@ -16,8 +17,10 @@ import { audit, bots, clip, now, rows, users, type UserRecord } from "./store.js
  * is later cleared. It is shown to the server's owner — and, in hosted mode, its operators — on the « Surveillance »
  * page (sentinel/view.ts canWatch), and goes nowhere else: no e-mail, no push, nothing leaves the server.
  *
- *   POST /bots/:id/rows/:seq/report   { reason, note? }   the caller's own bot; a finished reply of a bot. Reporting the
- *                                                          same reply again updates the report.
+ *   POST /bots/:id/rows/:seq/report   { reason, note? }   a finished reply of a bot the caller owns or sees through a
+ *                                                          shared workspace, or — in a shared chat — another person's
+ *                                                          message (Apple 1.2: content other people post). Reporting the
+ *                                                          same message again updates the report.
  *   GET  /reports                                         watchers only (404 for anyone else): open first, then handled
  *   POST /reports/:reportId/done      { done }            watchers only: « Marquer comme traité » / reopen
  */
@@ -25,13 +28,15 @@ q.run(`CREATE TABLE IF NOT EXISTS message_reports (
   id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, bot_id TEXT NOT NULL, bot_name TEXT NOT NULL,
   generation INTEGER NOT NULL, seq INTEGER NOT NULL, thread INTEGER NOT NULL DEFAULT 0, reason TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
   text_masked TEXT NOT NULL, context TEXT NOT NULL DEFAULT '[]', status TEXT NOT NULL DEFAULT 'open', created_at INTEGER NOT NULL,
-  handled_at INTEGER, handled_by TEXT, UNIQUE (bot_id, generation, seq, owner_id))`);
+  handled_at INTEGER, handled_by TEXT, author TEXT NOT NULL DEFAULT '', UNIQUE (bot_id, generation, seq, owner_id))`);
 
 export const REPORT_REASONS = ["wrong", "harmful", "offensive", "private", "other"] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
 export interface ContextLine { who: "user" | "bot"; name: string; text: string }
 export interface MessageReport {
   id: string; botName: string; account: string; reason: ReportReason; note: string; text: string; context: ContextLine[];
+  /** A person's message in a shared chat: who wrote it (empty for a bot's reply). */
+  author: string;
   status: "open" | "done"; createdAt: number; handledAt: number | null;
 }
 
@@ -72,25 +77,25 @@ const toReport = (r: any): MessageReport => {
   try { context = JSON.parse(r.context); } catch { /* none */ }
   const owner = users.byId(r.owner_id);
   return {
-    id: r.id, botName: r.bot_name, account: owner ? `${owner.name || owner.email} <${owner.email}>` : "?", reason: r.reason, note: r.note, text: r.text_masked,
+    id: r.id, botName: r.bot_name, account: owner ? `${owner.name || owner.email} <${owner.email}>` : "?", reason: r.reason, note: r.note, text: r.text_masked, author: r.author ?? "",
     context, status: r.status === "done" ? "done" : "open", createdAt: r.created_at, handledAt: r.handled_at ?? null,
   };
 };
 
 export const reports = {
   /** Files (or updates) the owner's report on one reply. Returns its id. */
-  file(owner: UserRecord, bot: { id: string; name: string; generation: number }, row: { seq: number; thread?: number; text: string }, reason: ReportReason, note: string): string {
+  file(owner: UserRecord, bot: { id: string; name: string; generation: number }, row: { seq: number; thread?: number; text: string; author?: string }, reason: ReportReason, note: string): string {
     const loc = owner.locale;
     const thread = row.thread ?? 0;
     const text = clip(maskForReport(row.text, loc), 4000);
     const ctx = JSON.stringify(contextOf(bot.id, bot.generation, row.seq, thread, loc));
     const cleanNote = clip(maskForReport(note, loc).trim(), 500);
     const id = randomUUID();
-    q.run(`INSERT INTO message_reports (id, owner_id, bot_id, bot_name, generation, seq, thread, reason, note, text_masked, context, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    q.run(`INSERT INTO message_reports (id, owner_id, bot_id, bot_name, generation, seq, thread, reason, note, text_masked, context, created_at, author)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (bot_id, generation, seq, owner_id) DO UPDATE SET reason = excluded.reason, note = excluded.note, text_masked = excluded.text_masked,
-        context = excluded.context, status = 'open', created_at = excluded.created_at, handled_at = NULL, handled_by = NULL`,
-      id, owner.id, bot.id, clip(bot.name, 80), bot.generation, row.seq, thread, reason, cleanNote, text, ctx, now());
+        context = excluded.context, status = 'open', created_at = excluded.created_at, handled_at = NULL, handled_by = NULL, author = excluded.author`,
+      id, owner.id, bot.id, clip(bot.name, 80), bot.generation, row.seq, thread, reason, cleanNote, text, ctx, now(), clip(row.author ?? "", 80));
     return q.get<{ id: string }>("SELECT id FROM message_reports WHERE bot_id = ? AND generation = ? AND seq = ? AND owner_id = ?", bot.id, bot.generation, row.seq, owner.id)!.id;
   },
   list: (): MessageReport[] => q.all("SELECT * FROM message_reports ORDER BY CASE status WHEN 'open' THEN 0 ELSE 1 END, created_at DESC LIMIT 200").map(toReport),
@@ -113,16 +118,19 @@ const m = (c: Context<Env>, en: string) => localize(c.get("user").locale, en, FR
 export function registerReportRoutes(api: Hono<Env>) {
   api.post("/bots/:id/rows/:seq/report", async (c) => {
     const user = c.get("user");
-    const bot = bots.owned(user.id, c.req.param("id") ?? "") ?? fail(404, m(c, "That bot does not exist."));
+    const id0 = c.req.param("id") ?? "";
+    const bot = bots.owned(user.id, id0) ?? (botAccess(user.id, id0)?.canView ? bots.byId(id0) : null) ?? fail(404, m(c, "That bot does not exist."));
     const row = rows.get(bot.id, bot.generation, Number(c.req.param("seq")));
     const b = row?.body;
-    if (!row || b?.kind !== "message" || b.role !== "assistant" || b.streaming) return fail(400, m(c, "Only a reply of a bot can be reported."));
+    // In a shared chat, a message another person wrote can be reported too (never your own).
+    const member = b?.kind === "message" && b.role === "user" && b.origin?.kind === "member" && b.origin.id !== user.id ? b.origin : null;
+    if (!row || b?.kind !== "message" || (b.role !== "assistant" && !member) || b.streaming) return fail(400, m(c, "Only a reply of a bot can be reported."));
     const body = await c.req.json().catch(() => ({})) as { reason?: unknown; note?: unknown };
     const reason = String(body?.reason ?? "") as ReportReason;
     if (!(REPORT_REASONS as readonly string[]).includes(reason)) fail(400, m(c, "Choose a reason."));
     const note = typeof body?.note === "string" ? body.note : "";
-    const id = reports.file(user, bot, { seq: row.seq, thread: row.thread, text: b.text || "(—)" }, reason, note);
-    audit(user.id, "account", `Reported a reply of ${bot.name} (${reason})`, bot.id);
+    const id = reports.file(user, bot, { seq: row.seq, thread: row.thread, text: b.text || "(—)", author: member?.name }, reason, note);
+    audit(user.id, "account", member ? `Reported a message of ${clip(member.name, 60)} in ${bot.name} (${reason})` : `Reported a reply of ${bot.name} (${reason})`, bot.id);
     return c.json({ ok: true, reportId: id });
   });
 

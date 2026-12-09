@@ -4219,6 +4219,8 @@ export const fr: Dict = {
   "sidebar.announcements": "Annonces",
   "push.kind.announce": "Annonces",
   "push.kind.announceHint": "Les nouvelles de la personne qui gère ce serveur, quand elle choisit de prévenir.",
+  "push.kind.call": "Appels des bots",
+  "push.kind.callHint": "Un bot t'appelle dans l'appli du téléphone (quand tu le lui demandes, ou pour une urgence).",
   "push.kind.announceMail": "Annonces aussi par e-mail",
   "push.kind.announceMailHint": "Seulement quand la personne qui gère ce serveur le demande. Les heures calmes s’appliquent.",
   "ann.title": "Annonces",
