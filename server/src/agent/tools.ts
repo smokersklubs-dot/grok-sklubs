@@ -29,7 +29,7 @@ import { DRIVING, releaseControl, takeoverTimeoutMs, userDriving, waitForUser } 
 import { pushLater } from "../push.js";
 import { generatePassword, parseTotp, totpNow } from "../totp.js";
 import { seal } from "../auth.js";
-import { askAndWait, createRoom, deliverBotMessage, dispatchToRoom, MAX_HELPERS, MAX_HOPS, startHelper, waitsOn } from "./team.js"; import { privateMessageGate } from "./privatebots.js";
+import { askAndWait, createRoom, deliverBotMessage, dispatchToRoom, MAX_HELPERS, MAX_HOPS, startHelper, waitsOn } from "./team.js"; import { privateMessageGate, isPrivateBot } from "./privatebots.js"; import { parseParallelDelegations } from "./parallel-delegation.js";
 import { addressesNoBot, BREAKER_LINE, dmChannel, postBudget, roomChannel, type Verdict } from "./roombudget.js";
 import { myComputerTools } from "./mycomputer.js"; import { myUiTools } from "./myui.js"; import { liveDocTools } from "./livedoctools.js"; import { phoneTools } from "./phonetools.js"; import { phoneUsbTools } from "./phoneusb.js"; import { voiceNoteTools } from "../voice/voicenote.js"; import { reminderCallTools } from "../voice/remindercall.js"; import { remoteAgentTools } from "./remoteagenttools.js"; // wave 7: L164 L178 L177 L172 L174
 import { botTools, profileTools, progressTools, skillImportTools, xSearchAvailable, xTools } from "./tools-team.js"; import { roomTools } from "./tools-room.js";
@@ -906,10 +906,38 @@ function loopRefusal(v: Extract<Verdict, { allow: false }>, where: BotRecord, c:
 }
 
 const teamTools: BuiltinTool[] = [
-  tool("bot_message", `Send a message to another bot on the team. Their answer arrives later as a message to you — or, with wait: true, you wait for it (up to wait_seconds, default ${config.botWaitDefaultSec}, at most ${config.botWaitMaxSec}) and get it right here, in this turn. Wait only when you need the answer to go on; if it takes longer, it still arrives later as a message.`,
-    obj({ bot: str("The bot's name"), message: str("What you need, with all the context they need"), wait: { type: "boolean", description: "Wait for their answer and get it as this tool's result" }, wait_seconds: int(`How long to wait at most, in seconds (default ${config.botWaitDefaultSec}, at most ${config.botWaitMaxSec})`) }, ["bot", "message"]), {
-    activity: "messaging", label: "Messaging a teammate", audited: true, detail: (a) => String(a.bot ?? ""), gate: (a, ctx) => privateMessageGate(a, ctx), // « Bot privé » (privatebots.ts)
+  tool("bot_message", `Send a message to another bot on the team. Their answer arrives later as a message to you — or, with wait: true, you wait for it (up to wait_seconds, default ${config.botWaitDefaultSec}, at most ${config.botWaitMaxSec}) and get it right here, in this turn. Wait only when you need the answer to go on; if it takes longer, it still arrives later as a message. For independent tasks for several teammates use delegations (2–8 distinct bots), without bot, message or wait arguments. Assign each its own concrete task and expected report. All accepted requests enter their existing queues without waiting for any answer; continue your own work. Queued does not mean running. Private bots need a separate approved single message.`,
+    obj({ bot: str("The bot's name"), message: str("What you need, with all the context they need"), wait: { type: "boolean", description: "Wait for their answer and get it as this tool's result" }, wait_seconds: int(`How long to wait at most, in seconds (default ${config.botWaitDefaultSec}, at most ${config.botWaitMaxSec})`), delegations: { type: "array", minItems: 2, maxItems: 8, description: "Independent tasks, no waiting", items: { type: "object", properties: { bot: str("The teammate name"), message: str("Distinct task and expected report") }, required: ["bot", "message"], additionalProperties: false } } }), {
+    activity: "messaging", label: "Messaging a teammate", audited: true, detail: (a) => Array.isArray(a.delegations) ? `${a.delegations.length} teammates` : String(a.bot ?? ""), gate: (a, ctx) => Object.hasOwn(a, "delegations") ? null : privateMessageGate(a, ctx), // « Bot privé » (privatebots.ts)
     run: async (a, c) => {
+      if (Object.hasOwn(a, "delegations")) {
+        let batch: ReturnType<typeof parseParallelDelegations>;
+        try { batch = parseParallelDelegations(a); } catch { return { content: "Use 2–8 distinct teammates with nonempty tasks, without bot, message or wait arguments.", isError: true }; }
+        const sender = bots.byId(c.bot.id);
+        if (c.signal.aborted || !sender || sender.userId !== c.user.id || sender.generation !== c.bot.generation || sender.kind !== "agent" || isPrivateBot(sender.id) || isPaused(sender) || c.depth >= MAX_HOPS) return { content: "Parallel delegation refused. Check current scope, privacy, pause or hop limit. Private bots must use the separately approved single-message path.", isError: true };
+        // Preflight every recipient before any writes. Refused targets never enter the queue.
+        const roster = bots.list(c.user.id);
+        const planned = batch.map(item => {
+          const found = roster.filter(b => b.name.trim().toLowerCase() === item.bot.toLowerCase());
+          const target = found.length === 1 ? found[0] : null;
+          const refusal = !target || target.kind !== "agent" || target.userId !== c.user.id || target.id === sender.id || target.hidden || target.parentId ? "Unknown, ambiguous or ineligible teammate" : isPrivateBot(target.id) ? "Private bot: separate approved message required" : isPaused(target) ? "Paused" : askRefusal(sender, target);
+          return { item, target, refusal };
+        });
+        const result: { bot:string; state:"queued"|"refused"|"uncertain"; reason?:string }[] = [];
+        for (const { item, target, refusal } of planned) {
+          if (c.signal.aborted || refusal || !target) { result.push({ bot:item.bot, state:"refused", reason:refusal || "Cancelled" }); continue; }
+          const channel = dmChannel(sender.id, target.id);
+          if (c.origin === "user") postBudget.human(c.user.id, channel);
+          const verdict = postBudget.attempt(c.user.id, { channel, botId:sender.id, text:item.message, now:Date.now() });
+          if (!verdict.allow) { if (verdict.opened) rows.append(sender, { kind:"notice", tone:"warn", text:tr(c.user.locale, BREAKER_LINE) }); result.push({bot:item.bot,state:"refused",reason:verdict.reason}); continue; }
+          // Synchronous enqueue, no awaited recipient turn. Existing lanes and quotas own admission.
+          try { deliverBotMessage(sender,target,item.message,c.depth,!!c.tainted,true); result.push({bot:item.bot,state:"queued"}); }
+          catch { result.push({bot:item.bot,state:"uncertain",reason:"Check the recipient queue before retrying; delivery may already exist."}); }
+        }
+        const accepted = result.filter(r => r.state === "queued").length;
+        return {content:JSON.stringify({results:result,note:"Accepted requests were queued, not proven running. Reports arrive later. Do not retry refused or uncertain messages automatically."}), summary:`${accepted}/${batch.length} teammates queued`,isError:accepted===0};
+      }
+      if (typeof a.bot !== "string" || !a.bot.trim() || typeof a.message !== "string" || !a.message.trim()) return {content:"A bot name and message are required for a single delegation.",isError:true};
       const target = bots.byName(c.user.id, String(a.bot));
       const names = bots.list(c.user.id).filter((b) => b.kind === "agent" && b.id !== c.bot.id).map((b) => b.name);
       if (!target) return { content: `No bot is called "${a.bot}". The team: ${names.join(", ") || "nobody else yet"}.`, isError: true };
