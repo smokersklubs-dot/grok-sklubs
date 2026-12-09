@@ -98,7 +98,7 @@ export function DesignStudio() {
             {shown.map((d) => (
               <li key={d.id} className="ds-doc">
                 <button type="button" className="ds-doc-open" onClick={() => go(d.id)}>
-                  {d.thumb && <img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(d.thumb)}`} alt="" loading="lazy" />}
+                  {d.thumb && <img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(d.thumb)}`} alt="" />}
                   <span className="ds-doc-title">{d.title}</span>
                   <span className="ds-doc-meta">{t(`design.studio.${d.studio}.name` as Key)} · {t("design.version", { n: d.version })} · {new Date(d.updatedAt).toLocaleDateString()}</span>
                 </button>

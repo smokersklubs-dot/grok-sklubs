@@ -124,6 +124,6 @@ export function pageSvg(doc: DesignDocData, index = 0, opts: { animate?: boolean
   const page = doc.pages[Math.max(0, Math.min(doc.pages.length - 1, index))];
   const css = opts.animate ? animationCss(page) : "";
   const title = opts.title ? `<title>${escapeXml(opts.title)}</title>` : "";
-  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${n(doc.width)}" height="${n(doc.height)}" viewBox="0 0 ${n(doc.width)} ${n(doc.height)}">${title}${css ? `<style>${css}</style>` : ""}`
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${n(doc.width)}" height="${n(doc.height)}" viewBox="0 0 ${n(doc.width)} ${n(doc.height)}" direction="ltr">${title}${css ? `<style>${css}</style>` : ""}`
     + `<rect width="100%" height="100%" fill="${paint(page.background)}"/>${page.nodes.map(nodeSvg).join("")}</svg>`;
 }
