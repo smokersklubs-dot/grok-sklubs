@@ -39,6 +39,8 @@ export function reportSections(e:Exchange):ReportSection[]{
    case "delta":add({title:b.label,text:String(b.value)+" "+b.unit});return;
    case "trend":add({title:b.label,columns:["Index","Value"],rows:b.values.map((v,i)=>[i+1,v])});return;
    case "text-input": case "number-input": case "email-input": case "password-input": case "textarea": case "select": case "multiselect": case "checkbox": case "radio": case "date-input": case "time-input": case "file-input": case "range-input": case "color-input": add({title:b.label,note:"Local input definition only; entered values and selected files are never included."});return;
+   case "link":add({title:b.label,note:"Unverified external destination (text only).",text:b.url});return;
+   case "breadcrumb": case "pagination": case "stepper": case "menu": case "sidebar": case "toolbar": case "anchor": case "segmented-navigation": case "command-menu": add({title:b.title,note:"All navigation views from the original definition; local selections are not exported."});b.items.forEach(i=>{add({title:i.label});i.children.forEach(c=>visit(c));});return;
    case "text":add({title,text:b.text});return;
    case "metric":add({title:heading??b.label,text:b.value});return;
    case "table":add({title,columns:b.columns,rows:b.rows});return;
