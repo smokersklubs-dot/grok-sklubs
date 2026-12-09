@@ -165,7 +165,7 @@ func _initialize() -> void:
 	quit(0)
 `;
 export function buildGodotProject(raw:unknown,inputs:unknown=[]){
- const p=parseGameProject(raw);if(p.spec.engine!=="godot")throw Error("Select Godot as project engine");
+ const p=parseGameProject(raw);if(p.version!==1||p.spec.engine!=="godot")throw Error("Select Godot as project engine");
  const reference=recordExploration(p.game,inputs),gameDigest=explorationDigest(p.game);
  const files:GameSourceFile[]=[
  {path:"project.godot",content:'config_version=5\n[application]\nconfig/name="SKLUBOT Game"\nrun/main_scene="res://main.tscn"\n[display]\nwindow/size/viewport_width=800\nwindow/size/viewport_height=640\nwindow/stretch/mode="canvas_items"\n[rendering]\nrenderer/rendering_method="gl_compatibility"\n'},
