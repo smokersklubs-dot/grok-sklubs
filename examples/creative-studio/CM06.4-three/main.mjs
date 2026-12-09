@@ -14,8 +14,12 @@ import {studioCheckpoint,readStudioCheckpoint} from './studio-save.mjs';
 import {createCombatTrace} from './combat-replay.mjs';
 const status=document.querySelector('#status'),view=document.querySelector('#view');
 async function boot(){
- let rows=demoRows;
- try{const candidate=JSON.parse(sessionStorage.getItem('cm064-world'));if(candidate){parseLevel(candidate);rows=candidate;}}catch{}
+ let rows=demoRows,embedded=false,sessionSave=null;
+ const embeddedData=document.getElementById('cm064-project-data');
+ if(embeddedData){const data=JSON.parse(embeddedData.textContent);parseLevel(data.rows);rows=data.rows;embedded=true;}
+ else try{const candidate=JSON.parse(sessionStorage.getItem('cm064-world'));if(candidate){parseLevel(candidate);rows=candidate;}}catch{}
+ const saveText=value=>{if(embedded)sessionSave=value;else localStorage.setItem('cm064-save',value);};
+ const loadText=()=>embedded?sessionSave:localStorage.getItem('cm064-save');
  const level=parseLevel(rows),physics=await makePhysics(level),body=physics.body;
  const scene=new THREE.Scene();scene.background=new THREE.Color(0x101522);scene.fog=new THREE.Fog(0x101522,13,35);
  const camera=new THREE.PerspectiveCamera(54,1,.1,80),renderer=new THREE.WebGLRenderer({antialias:true});
@@ -81,8 +85,8 @@ async function boot(){
  for(const b of document.querySelectorAll('[data-key]')){const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();unlock();b.setPointerCapture(e.pointerId);keys.add(k);});for(const type of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(type,()=>keys.delete(k));}
  document.querySelector('#camera').onclick=()=>overview=!overview;
  document.querySelector('#reset').onclick=()=>location.reload();
- document.querySelector('#save').onclick=()=>{try{const save=studioCheckpoint(rows,level,state,body.translation(),economy,encounter,validateTimeline(JSON.parse(edit.value)));localStorage.setItem('cm064-save',JSON.stringify(save));notice.textContent='Partie sauvegardée localement.';}catch(e){notice.textContent=e.message;}};
- document.querySelector('#load').onclick=()=>{try{const raw=localStorage.getItem('cm064-save');if(!raw||raw.length>100000)throw Error('Sauvegarde absente ou invalide');const studio=readStudioCheckpoint(JSON.parse(raw),rows,level),saved=studio.base,save=saved.game;physics.restore(save.position);state=save.state;economy=saved.economy;updateEconomy();trace=createTrace(36000);traceStart=saved;encounter=studio.encounter;if(studio.timeline)edit.value=JSON.stringify(studio.timeline,null,2);cinema=null;camera.fov=54;camera.updateProjectionMatrix();attack=false;heal=false;combatTrace=encounter&&!state.won&&encounter.hp>0?createCombatTrace(rows,studio,physics.controllerState()):null;syncEncounter();keys.clear();for(const [id,g] of gems)g.visible=!state.inventory.includes(id);guide.position.set(level.spawn.x,.65,level.spawn.z);guidePath=[];pathTick=-60;notice.textContent='Partie restaurée.';}catch(e){notice.textContent=e.message;}};
+ document.querySelector('#save').onclick=()=>{try{const save=studioCheckpoint(rows,level,state,body.translation(),economy,encounter,validateTimeline(JSON.parse(edit.value)));saveText(JSON.stringify(save));notice.textContent=embedded?'Partie sauvegardée pour cette session.':'Partie sauvegardée localement.';}catch(e){notice.textContent=e.message;}};
+ document.querySelector('#load').onclick=()=>{try{const raw=loadText();if(!raw||raw.length>100000)throw Error('Sauvegarde absente ou invalide');const studio=readStudioCheckpoint(JSON.parse(raw),rows,level),saved=studio.base,save=saved.game;physics.restore(save.position);state=save.state;economy=saved.economy;updateEconomy();trace=createTrace(36000);traceStart=saved;encounter=studio.encounter;if(studio.timeline)edit.value=JSON.stringify(studio.timeline,null,2);cinema=null;camera.fov=54;camera.updateProjectionMatrix();attack=false;heal=false;combatTrace=encounter&&!state.won&&encounter.hp>0?createCombatTrace(rows,studio,physics.controllerState()):null;syncEncounter();keys.clear();for(const [id,g] of gems)g.visible=!state.inventory.includes(id);guide.position.set(level.spawn.x,.65,level.spawn.z);guidePath=[];pathTick=-60;notice.textContent='Partie restaurée.';}catch(e){notice.textContent=e.message;}};
  
  function resize(){const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}addEventListener('resize',resize);resize();
  traceStart=checkpoint(rows,level,state,body.translation(),economy);
