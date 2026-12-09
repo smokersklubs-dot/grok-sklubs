@@ -11,6 +11,11 @@ export default defineConfig({
   // browser tests then rewrite the bundles under this one's open page, which stops loading (« Outdated Optimize Dep »,
   // a reload, a blank page) — the browser tests failed now and then that way.
   cacheDir: fileURLToPath(new URL("./.vite-cache", import.meta.url)),
+  // One React only. With more than one installed copy in reach (a checkout of the repository nested in another one,
+  // each with its own node_modules, as the agents' worktrees under .claude/worktrees are), Vite resolved `react` for
+  // react-dom and zustand to another copy than the app's: two Reacts in the pre-bundled dependencies, and every hook
+  // failed with « Cannot read properties of null (reading 'useState') » (web/scripts/ai-accounts.test.mjs).
+  resolve: { dedupe: ["react", "react-dom"] },
   server: {
     port: 5173,
     proxy: {
