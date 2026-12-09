@@ -1,3 +1,4 @@
+import { RichMessage } from "./RichMessage"; import { splitRichMessage, richPreviewText } from "../lib/rich-message";
 import { createContext, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { browserShowsHeic, isHeicFile } from "../lib/attachplus";
 import { QueuedNotes } from "./QueuedNotes"; import { PlannedWaits } from "./PlannedWaits";
@@ -99,9 +100,9 @@ function MdPart({ text }: { text: string }) {
   return <div className="md" ref={ref} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 /** A reply, with its ```chart blocks drawn as charts (ChatChart.tsx, docs/GRAPHIQUES.md) between the Markdown parts. */
-const Markdown = memo(function Markdown({ text }: { text: string }) {
-  const parts = useMemo(() => splitCharts(text), [text]);
-  return <>{parts.map((p, i) => (p.kind === "chart" ? <ChatChart key={i} source={p.source} /> : <MdPart key={i} text={p.text} />))}<LinkPreview text={text} /></>; // L184 link preview (ChatPlus.tsx)
+const Markdown = memo(function Markdown({ text, rich = false }: { text: string; rich?: boolean }) {
+  const parts = useMemo(() => splitRichMessage(text,rich), [text,rich]);
+  return <>{parts.map((p,i)=>p.kind==="rich"?<RichMessage key={i} raw={p.text} source={p.source} ready={p.ready}/>:splitCharts(p.text).map((part,j)=>part.kind==="chart"?<ChatChart key={i+":"+j} source={part.source}/>:<MdPart key={i+":"+j} text={part.text}/>))}<LinkPreview text={richPreviewText(text)}/></>;
 });
 
 function SenderLabel({ origin, role }: { origin: Origin; role: "user" | "assistant" }) {
@@ -338,29 +339,32 @@ function MessageGroup({ item }: { item: Extract<Item, { t: "msgs" }> }) {
   const n = item.rows.length;
   const t = useT();
   const { mode } = useContext(RowContext);
+  const bots=useStore(s=>s.bots);
   return (
     <div className={`group ${item.mine ? "is-mine" : "is-theirs"}`}>
       {item.origin && <SenderLabel origin={item.origin} role={item.role} />}
       {item.rows.map((row, i) => {
         const b = row.body as MessageBody;
+        const previewText=richPreviewText(b.text);
+        const bot=bots[row.botId];const rich=mode!=="readonly"&&!b.streaming&&b.role==="assistant"&&!!bot&&!bot.access;
         const pos = n === 1 ? "only" : i === 0 ? "first" : i === n - 1 ? "last" : "mid";
         return (
           <div key={row.seq} className={`msg is-${pos}${b.pinned ? " is-pinned" : ""}`} data-seq={row.seq}>
             {b.attachments && b.attachments.length > 0 && <Attachments botId={row.botId} files={b.attachments} />}
             {b.deleted ? <p className="msg-deleted muted small">{t("c7.msg.deleted")}</p> : (b.text.trim() || b.streaming) && (
               <div className={`bubble ${b.streaming ? "is-streaming" : ""}`}>
-                {item.mine ? <p className="plain">{ownWordsOf(b.text)}</p> : <Markdown text={b.streaming ? stableMarkdown(b.text) : b.text} />}
+                {item.mine ? <p className="plain">{ownWordsOf(b.text)}</p> : <Markdown text={b.streaming ? stableMarkdown(b.text) : b.text} rich={rich} />}
                 {b.streaming && <span className="stream-dots" aria-label={t("msg.stillWriting")}><i /><i /><i /></span>}
               </div>
             )}
-            {!item.mine && !b.streaming && b.text.includes("~/files/") && <MentionedFiles botId={row.botId} text={b.text} />}
-            {!item.mine && !b.streaming && (b.page || b.text.includes("/p/")) && <PagePreview text={b.text} page={b.page} botId={row.botId} thread={row.thread} readOnly={mode === "readonly"} />}
+            {!item.mine && !b.streaming && previewText.includes("~/files/") && <MentionedFiles botId={row.botId} text={previewText} />}
+            {!item.mine && !b.streaming && (b.page || previewText.includes("/p/")) && <PagePreview text={previewText} page={b.page} botId={row.botId} thread={row.thread} readOnly={mode === "readonly"} />}
             <time className="msg-time" dateTime={new Date(row.createdAt).toISOString()}>{clockTime(row.createdAt)}</time>
             {mode !== "readonly" && !b.streaming && <MessageActions row={row} canThread={mode === "main"} canListen={!item.mine && b.role === "assistant" && !!b.text.trim()} mine={item.mine} />}
             {!item.mine && b.role === "assistant" && <ListenPlayer row={row} />}
             {b.reactions && b.reactions.length > 0 && <ReactionBar row={row} reactions={b.reactions} />}
             {b.replies && b.replies.count > 0 && <RepliesLink row={row} count={b.replies.count} lastAt={b.replies.lastAt} />}
-            {!b.streaming && <SourcePills row={row} text={item.mine ? "" : b.text} sources={b.sources} readOnly={mode === "readonly"} />}
+            {!b.streaming && <SourcePills row={row} text={item.mine ? "" : previewText} sources={b.sources} readOnly={mode === "readonly"} />}
           </div>
         );
       })}

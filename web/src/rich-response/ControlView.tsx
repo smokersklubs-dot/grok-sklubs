@@ -1,5 +1,5 @@
 import {useId,useState} from "react";
-import {countExportSecretMatches} from "../../../server/src/shared";
+import {countExportSecretMatches} from "../../../server/src/rich-export-secrets";
 import {numericChange,queryControls,type ControlBlock,type NumericControl,type LocalSort} from "./control-contract";
 export function ControlView({spec}:{spec:ControlBlock}){
  return <ControlSession key={JSON.stringify(spec)} spec={spec}/>;
