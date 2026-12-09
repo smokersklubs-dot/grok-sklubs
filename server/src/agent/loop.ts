@@ -50,6 +50,7 @@ import { bindCall } from "./bind.js";
 import { rules, type RuleScope } from "../rules.js";
 import { q, db } from "../db.js"; import { persistLinkedQueue } from "./mission-queue-link.js"; import { missionTaskWakeAllowed } from "./mission-supervisor-tools.js"; import { reportWakeAllowed } from "./mission-reporting-runtime.js";
 import { markAskHistoryStored, type AskReceiptScope } from "./ask-receipts.js";
+import { quarantineLinkedMission } from "./mission-interruption.js";
 import { createGoal, goalAfterTurn, goalCommand, goalNote, goals, startRound, type GoalRecord } from "./goals.js";
 import { checkpoints } from "./spend.js";
 import { compactHistory, compactIfLong, contextWindowOf, prepareMessages, turnContextTokens } from "./context.js";
@@ -243,6 +244,8 @@ const runningJob = new LaneMap<number>();
 export const ownsRunningQueue = (botId: string, thread: number, id: number) => runningJob.lanesOf(botId).some(([,t,job]) => t === thread && job === id);
 
 async function runQueued(id: number | null, botId: string, trigger: Trigger) {
+  if (id !== null && (botQueue.status(id) === "running" || trigger.continuation === "restart" || trigger.continuation === "restart_after_action") &&
+      q.tx(() => { if (!quarantineLinkedMission(db,botId,id)) return false; botQueue.done(id); return true; })) { liveJobs.delete(id); return; }
   // "Pause": a paused bot starts nothing. Its work waits in the queue, in order, until it is resumed (or is let go, for
   // the kinds of work that have their own way back: routines, goal rounds, job ends). Checked right before the turn.
   if (isCancelledJob(id) || holdIfPaused(id, botId, trigger) || (holdNoBrain(id, bots.byId(botId), trigger) && (liveJobs.delete(id ?? -1), true))) return; // L63: cancelled by "Tout arrêter" (stopcommand.ts); L59 no model at all: kept (heldfirst.ts)
@@ -1625,6 +1628,10 @@ export function recoverInterruptedTurns() {
     // A mark written before lanes is the bare bot id whatever the thread: it owns the bot's running row no lane claims.
     const row = left.find((r) => r.bot_id === bot_id && r.status === "running" && rowThread(r) === thread) ?? (thread ? undefined : left.find((r) => r.bot_id === bot_id && r.status === "running" && !marks.some((m) => m.bot_id === `${bot_id}~${rowThread(r)}`)));
     if (row) cutOff.add(laneKey(bot_id, rowThread(row)));
+    if (row && q.tx(() => { if (!quarantineLinkedMission(db,bot_id,row.id)) return false; botQueue.done(row.id); activeTurns.end(lk); return true; })) {
+      if (bot && !paused.get(lk)) rows.append(bot, { kind:"notice", tone:"warn", text:tr(users.localeOf(bot.userId), "Interrupted while resuming. Check the last action and tell me what to continue.") }, thread || undefined);
+      continue;
+    }
     const held = bot?.kind === "agent" && !paused.get(lk) && holdAfterRestart(bot, row ? laneKey(bot_id, rowThread(row)) : lk, row); const recovery = held ? null : interruptedTrigger(row?.trigger, !!acted); // L18
     if (!bot || bot.kind !== "agent" || paused.get(lk) || !recovery) {
       activeTurns.end(lk);
