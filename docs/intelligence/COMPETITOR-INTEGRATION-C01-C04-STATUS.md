@@ -1,0 +1,7 @@
+# C01–C04.2 / C01–C04.4 — production-path hardening
+This tranche extends the existing Chantier engine and ACP remote agent path. No second scheduler and no Timon source copied.
+- Existing SQLite missions, goal lanes, dependencies, contract checks, review and owner decisions remain authoritative.
+- Prevent delayed reviewer acceptance of cancelled/replaced attempts; stop downstream running goals when an owner stops a branch; block orphaned goals on restart; block failed/unfinished verification instead of treating it as success. Do not automatically replay uncertain side effects.
+- Wire the previously imported OpenBot JSONL decoder into the existing ACP subprocess transport, with JSON-RPC envelope validation, fail-closed framing, immediate abort/close handling, bounded response storage and per-invocation launcher identity. No new permission granted; existing approval rules preserved.
+- New offline guard/transport tests are in server/test/competitor-supervision.test.ts. Run npm run test -w server and npm run typecheck -w server. CI and full integration qualification required.
+- Remaining: real multi-agent provider qualification, cross-worker durable fencing (coordinate CM07), Orca worktree/SSH/persistent terminals, OpenBot persistent collaboration, OpenMausBot team/departments delta, companion animation/fur (coordinate avatar PRs), unified UI, load/security and Coolify deployment. Do not treat this commit as completing those features. No live calls, production deployment, or paid dependency.

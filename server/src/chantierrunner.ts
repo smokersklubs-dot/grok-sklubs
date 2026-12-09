@@ -14,6 +14,7 @@
  * (publishing, paying, deleting still wait for the owner's own yes). The state lives in SQLite: after a restart,
  * `resumeChantiers` picks up the goals that ended meanwhile and goes on.
  */
+import { currentAttempt } from "./competitor/supervision-guards.js";
 import { createGoal, goalAction, goalRoundPrompt, goals, onGoalStatus, type GoalRecord } from "./agent/goals.js";
 import { enqueue, runningThreads, tell } from "./agent/loop.js";
 import { ask as memoryAsk } from "./agent/memory.js";
@@ -241,7 +242,20 @@ export async function onGoalEnd(goalId: string) {
     try {
       // Let the round's turn end first (the bot may still be writing after goal_update).
       for (let i = 0; bot && i < 2400 && runningThreads(bot.id).includes(st.thread); i++) await sleep(250);
-      await evaluate(chantiers.byId(c.id)!, t, g);
+      const fresh = chantiers.byId(c.id);
+      const current = tasks.get(c.id, t.key);
+      if (!fresh || !["running", "waiting_owner"].includes(fresh.status) || !current ||
+          !ACTIVE.has(current.state) || current.goalId !== goalId) return;
+      if (bot && runningThreads(bot.id).includes(st.thread)) {
+        blockInterrupted(fresh, t, "The agent is still running; review was not started.");
+        return;
+      }
+      await evaluate(fresh, t, g);
+    } catch {
+      const fresh = chantiers.byId(c.id);
+      const current = tasks.get(c.id, t.key);
+      if (fresh && ["running", "waiting_owner"].includes(fresh.status) && current?.goalId === goalId && ACTIVE.has(current.state))
+        blockInterrupted(fresh, t, "The result could not be verified; inspect the attempt before retrying.");
     } finally { evaluating.delete(goalId); }
   } else if (g.status === "blocked") {
     tasks.set(c.id, t.key, { state: "blocked", note: g.reason });
@@ -263,17 +277,28 @@ function askOwner(c: ChantierRecord, t: PlanTask, kind: "escalation" | "blocked"
   if (bot) tell({ type: "waiting", bot, text: clip(`${c.title} — ${question}`, 300) });
 }
 
+/** Never automatically replay an interrupted attempt: it may have already performed external actions. */
+function blockInterrupted(c: ChantierRecord, t: PlanTask, reason: string) {
+  const last = attempts.last(c.id, t.key);
+  if (last?.result === "running") attempts.finish(last.id, { ...last, result: "blocked", summary: reason });
+  tasks.set(c.id, t.key, { state: "blocked", note: reason });
+  askOwner(c, t, "blocked", reason, ["retry", "stop_branch"]);
+  settle(c.id);
+}
+
 /** Checks the attempt that just ended: code checks, then the reviewer, then accept / send back / ask the owner. */
 async function evaluate(c: ChantierRecord, t: PlanTask, g: GoalRecord) {
   const loc = locOf(c);
   const plan = planOf(c);
   const last = attempts.last(c.id, t.key);
-  if (!last || last.result !== "running") return;
+  const st = tasks.get(c.id, t.key);
+  if (!last || last.result !== "running" || !st || st.goalId !== g.id || last.n !== st.attempts || !ACTIVE.has(st.state)) return;
   tasks.set(c.id, t.key, { state: "checking" });
   const code = runCodeChecks(c, plan, t, loc);
   const review = code.every((x) => x.pass) ? await reviewTask(c, t, loc, ask) : [];
   const fresh = chantiers.byId(c.id);
-  if (!fresh || (fresh.status !== "running" && fresh.status !== "waiting_owner")) return; // stopped meanwhile
+  if (!fresh || !currentAttempt(fresh, tasks.get(c.id, t.key), attempts.last(c.id, t.key),
+    { goalId: g.id, n: last.n, attemptId: last.id })) return; // stopped, replaced or settled meanwhile
   const checks = [...code, ...review];
   const u = usageBetween(last.botId, last.startedAt, now());
   const failed = checks.filter((x) => !x.pass);
@@ -401,7 +426,19 @@ export function answerDecision(userId: string, id: string, decisionId: string, a
       accept(c, t, true);
       break;
     case "stop_branch":
-      for (const k of [t.key, ...downstreamOf(plan, t.key)]) if (tasks.get(id, k)?.state !== "accepted") { tasks.set(id, k, { state: "stopped", note: ct(loc, "branch stopped by you") }); decisions.closeFor(id, k); }
+      for (const k of [t.key, ...downstreamOf(plan, t.key)]) {
+        const cur = tasks.get(id, k);
+        if (!cur || cur.state === "accepted" || cur.state === "stopped") continue;
+        tasks.set(id, k, { state: "stopped", endedAt: now(), note: ct(loc, "branch stopped by you") });
+        const g = cur.goalId ? goals.byId(cur.goalId) : null;
+        const bot = bots.byId(cur.botId);
+        if (g && bot?.userId === userId && ["active", "paused", "blocked", "limit", "proposed"].includes(g.status)) {
+          try { goalAction(bot, g.id, "stop"); } catch { /* already over */ }
+        }
+        const attempt = attempts.last(id, k);
+        if (attempt?.result === "running") attempts.finish(attempt.id, { ...attempt, result: "stopped", summary: ct(loc, "branch stopped by you") });
+        decisions.closeFor(id, k);
+      }
       break;
     case "resume": {
       const g = st.goalId ? goals.byId(st.goalId) : null;
@@ -469,7 +506,11 @@ export function resumeChantiers(): number {
       if (!t) continue;
       if (st.state === "checking" && t.integration) { tasks.set(c.id, st.key, { state: "waiting", attempts: Math.max(0, st.attempts - 1) }); const last = attempts.last(c.id, st.key); if (last?.result === "running") attempts.finish(last.id, { result: "stopped", summary: "restart" }); continue; }
       if (st.state === "checking") tasks.set(c.id, st.key, { state: st.attempts > 1 ? "repairing" : "running" });
-      if (ACTIVE.has(st.state) && st.goalId) { void onGoalEnd(st.goalId).catch((err) => console.error("[chantier resume]", err)); n++; }
+      if (ACTIVE.has(st.state)) {
+        if (!st.goalId || !goals.byId(st.goalId)) {
+          blockInterrupted(c, t, "The saved goal is missing after restart. Inspect the attempt before retrying.");
+        } else { void onGoalEnd(st.goalId).catch((err) => console.error("[chantier resume]", err)); n++; }
+      }
     }
     advance(c.id);
   }

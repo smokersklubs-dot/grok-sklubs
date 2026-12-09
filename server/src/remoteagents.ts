@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { rpcStream } from "./competitor/rpc-stream.js";
 import { randomUUID } from "node:crypto";
 import { seal, unseal } from "./auth.js";
 import { q } from "./db.js";
@@ -124,10 +125,16 @@ export async function acpPrompt(io: { write(line: string): void; onLine(fn: (lin
   let next = 0;
   const pending = new Map<number, { ok: (v: any) => void; no: (e: Error) => void }>();
   const chunks: string[] = [];
+  let outputChars = 0;
+  let truncated = false;
   const permissions: AcpRun["permissions"] = [];
   let sessionId = "";
   const send = (msg: object) => io.write(JSON.stringify(msg));
-  const request = (method: string, params: unknown) => new Promise<any>((ok, no) => { const id = next++; pending.set(id, { ok, no }); send({ jsonrpc: "2.0", id, method, params }); });
+  const request = (method: string, params: unknown) => new Promise<any>((ok, no) => {
+    if (signal?.aborted) { no(new RemoteAgentError("The agent call was interrupted.")); return; }
+    const id = next++; pending.set(id, { ok, no });
+    try { send({ jsonrpc: "2.0", id, method, params }); } catch { pending.delete(id); no(new RemoteAgentError("The agent transport closed.")); }
+  });
   io.onLine((line) => {
     let m: any;
     try { m = JSON.parse(line); } catch { return; } // not ACP: ignored (logs belong on stderr)
@@ -140,21 +147,30 @@ export async function acpPrompt(io: { write(line: string): void; onLine(fn: (lin
     }
     if (m?.method === "session/update") {
       const u = m.params?.update;
-      if (u?.sessionUpdate === "agent_message_chunk" && u.content?.type === "text" && typeof u.content.text === "string") chunks.push(u.content.text);
+      if (u?.sessionUpdate === "agent_message_chunk" && u.content?.type === "text" && typeof u.content.text === "string") {
+        const part = u.content.text.slice(0, Math.max(0, 40_000 - outputChars));
+        if (part.length) chunks.push(part);
+        outputChars += part.length;
+        if (part.length < u.content.text.length) truncated = true;
+      }
       return;
     }
     if (m?.method === "session/request_permission" && m.id !== undefined) {
       const opts: any[] = Array.isArray(m.params?.options) ? m.params.options : [];
-      const pick = opts.find((o) => o?.kind === (allow ? "allow_once" : "reject_once")) ?? (allow ? null : opts.find((o) => o?.kind === "reject_always"));
-      permissions.push({ title: clip(String(m.params?.toolCall?.title ?? m.params?.toolCall?.toolCallId ?? "an action"), 120), answer: pick ? String(pick.kind) : "cancelled" });
+      const pick = permissions.length >= 200 ? null : opts.find((o) => o?.kind === (allow ? "allow_once" : "reject_once")) ?? (allow ? null : opts.find((o) => o?.kind === "reject_always"));
+      if (permissions.length < 200) permissions.push({ title: clip(String(m.params?.toolCall?.title ?? m.params?.toolCall?.toolCallId ?? "an action"), 120), answer: pick ? String(pick.kind) : "cancelled" });
       send({ jsonrpc: "2.0", id: m.id, result: { outcome: pick ? { outcome: "selected", optionId: pick.optionId } : { outcome: "cancelled" } } });
       return;
     }
     // Any other request from the agent (files, terminal): not offered (clientCapabilities say so).
     if (m?.method && m.id !== undefined) send({ jsonrpc: "2.0", id: m.id, error: { code: -32601, message: "Method not found" } });
   });
-  const timer = setTimeout(() => { for (const p of pending.values()) p.no(new RemoteAgentError("The agent did not finish in time.")); pending.clear(); }, timeoutMs);
-  const onAbort = () => { if (sessionId) send({ jsonrpc: "2.0", method: "session/cancel", params: { sessionId } }); };
+  const rejectPending = (reason: string) => { for (const p of pending.values()) p.no(new RemoteAgentError(reason)); pending.clear(); };
+  const timer = setTimeout(() => rejectPending("The agent did not finish in time."), timeoutMs);
+  const onAbort = () => {
+    try { if (sessionId) send({ jsonrpc: "2.0", method: "session/cancel", params: { sessionId } }); } catch { /* transport gone */ }
+    rejectPending("The agent call was interrupted.");
+  };
   signal?.addEventListener("abort", onAbort, { once: true });
   try {
     const init = await request("initialize", { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: "sklubot", title: "Sklubot", version: "1.0.0" } });
@@ -162,7 +178,7 @@ export async function acpPrompt(io: { write(line: string): void; onLine(fn: (lin
     sessionId = String((await request("session/new", { cwd: "/root", mcpServers: [] }))?.sessionId ?? "");
     if (!sessionId) throw new RemoteAgentError("The agent did not open a session.");
     const done = await request("session/prompt", { sessionId, prompt: [{ type: "text", text }] });
-    return { text: clip(chunks.join(""), 40_000), stopReason: String(done?.stopReason ?? ""), permissions };
+    return { text: truncated ? chunks.join("").slice(0, 39_980) + "\n[output truncated]" : chunks.join(""), stopReason: String(done?.stopReason ?? ""), permissions };
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener("abort", onAbort);
@@ -175,17 +191,32 @@ async function acpRun(bot: { id: string; userId: string }, agent: RemoteAgent, t
   const l = currentLauncher();
   const why = l.unavailable();
   if (why) throw new RemoteAgentError(why);
-  const params = await l.params(bot, `acp-${agent.id}`, agent.command, agent.args);
+  const runId = `acp-${agent.id}-${randomUUID()}`;
+  const params = await l.params(bot, runId, agent.command, agent.args);
   const child = spawn(params.command, params.args ?? [], { env: params.env, stdio: ["pipe", "pipe", "ignore"], shell: false });
   const release = l.hold(bot.id);
-  let buf = "";
+  const transport = new AbortController();
+  const combined = signal ? AbortSignal.any([signal, transport.signal]) : transport.signal;
+  const decoder = rpcStream();
   const listeners: ((line: string) => void)[] = [];
-  child.stdout!.setEncoding("utf8").on("data", (d: string) => { buf += d; let i; while ((i = buf.indexOf("\n")) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (line) for (const f of listeners) f(line); } });
+  const deliver = (frames: Record<string, unknown>[]) => {
+    for (const frame of frames) for (const f of listeners) f(JSON.stringify(frame));
+  };
+  child.on("error", () => transport.abort());
+  child.stdin!.on("error", () => transport.abort());
+  child.stdout!.on("error", () => transport.abort());
+  child.stdout!.on("data", (d: Buffer) => {
+    try { deliver(decoder.push(d)); } catch { transport.abort(); }
+  });
+  child.stdout!.on("end", () => {
+    try { deliver(decoder.end()); } catch { transport.abort(); }
+  });
+  child.on("close", () => transport.abort());
   try {
-    return await acpPrompt({ write: (line) => child.stdin!.write(`${line}\n`), onLine: (f) => listeners.push(f), close: () => { try { child.stdin!.end(); } catch { /* gone */ } } }, text, agent.permissions === "allow_in_computer", signal);
+    return await acpPrompt({ write: (line) => child.stdin!.write(`${line}\n`), onLine: (f) => listeners.push(f), close: () => { try { child.stdin!.end(); } catch { /* gone */ } } }, text, agent.permissions === "allow_in_computer", combined);
   } finally {
     release();
-    setTimeout(() => { try { child.kill("SIGTERM"); } catch { /* gone */ } void l.stop(bot.id, `acp-${agent.id}`).catch(() => {}); }, 2000).unref?.();
+    setTimeout(() => { try { child.kill("SIGTERM"); } catch { /* gone */ } void l.stop(bot.id, runId).catch(() => {}); }, 2000).unref?.();
   }
 }
 
