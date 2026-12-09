@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs"; import type { Locale } from "./shared.js";
 import { SLIDE_THEMES, themeById, themeCss, type SlideTheme } from "./openman-themes.js";
+import { textDir } from "./clientshared/locales.js";
 
 // OpenMan 12ea5bdd: src/lib/generators/registry.ts and types.ts define these portable project paths.
 // A manifest belongs to the producer of the actual output. Never fabricate one for an empty project.
@@ -62,7 +63,7 @@ function deckFiles(title: string, slides: Slide[], theme: SlideTheme, locale: Lo
   const files: Record<string, string> = {};
   const css = themeCss(theme) + "\n/*!\n" + licence + "\n*/";
   const section = (s: Slide) => `<section class="slide center"><h2>${escape(s.title)}</h2>${s.points.length ? `<ul class="bullets">${s.points.map(p => `<li>${escape(p)}</li>`).join("")}</ul>` : ""}</section>`;
-  const header = (label: string) => `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(label)}</title>`;
+  const header = (label: string) => `<!doctype html><html lang="${locale}" dir="${textDir(locale)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(label)}</title>`;
   const entries = slides.map((s, i) => {
     const file = `${String(i + 1).padStart(2, "0")}.html`;
     files[`slides/${file}`] = header(s.title) + '<link rel="stylesheet" href="theme.css"></head><body>' + section(s) + "</body></html>";

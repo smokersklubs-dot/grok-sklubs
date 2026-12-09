@@ -378,6 +378,9 @@ const KIND_WORD: LocaleTexts<Record<AnnounceKind, string>> = {
   it: { info: "Info", new: "Novità", maintenance: "Manutenzione", important: "Importante" },
   pt: { info: "Info", new: "Novidade", maintenance: "Manutenção", important: "Importante" },
   zh: { info: "信息", new: "新功能", maintenance: "维护", important: "重要" },
+  ja: { info: "お知らせ", new: "新機能", maintenance: "メンテナンス", important: "重要" },
+  ar: { info: "معلومة", new: "جديد", maintenance: "صيانة", important: "مهم" },
+  hi: { info: "जानकारी", new: "नया", maintenance: "मेंटेनेंस", important: "ज़रूरी" },
 };
 export function mailFor(r: AnnRow, loc: Locale, base: string): { subject: string; text: string } {
   const open = `${base.replace(/\/$/, "")}/?view=today`;

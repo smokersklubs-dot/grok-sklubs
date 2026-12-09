@@ -28,6 +28,7 @@ import { pushSettings, sendPush } from "./push.js";
 import type { Locale } from "./shared.js";
 import { audit, now, randomToken, sha256, users } from "./store.js";
 import { onSessionOpened } from "./twofactor.js";
+import { textDir } from "./clientshared/locales.js";
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS known_devices (
@@ -182,7 +183,7 @@ export function signInAlerts(userId: string, currentToken: string | undefined, l
 // ── Pages and routes ─────────────────────────────────────────────────────────────────────────────────────────────
 const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
 function page(c: Context, locale: Locale, title: string, body: string, status: 200 | 400 | 410 = 200) {
-  const html = `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Sklubot</title>
+  const html = `<!doctype html><html lang="${locale}" dir="${textDir(locale)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Sklubot</title>
 <style>body{font-family:system-ui,sans-serif;background:#f6f6f8;color:#1d1d24;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px}main{max-width:440px;background:#fff;border-radius:14px;padding:28px;box-shadow:0 6px 30px rgba(0,0,0,.08)}h1{font-size:1.25rem;margin:0 0 12px}p{line-height:1.5}button,a.btn{display:inline-block;font:inherit;font-weight:600;border:0;border-radius:10px;padding:12px 16px;background:#b3261e;color:#fff;cursor:pointer;text-decoration:none}a.btn{background:#4f46e5}@media(prefers-color-scheme:dark){body{background:#15151a;color:#ececf1}main{background:#1f1f26}}</style></head>
 <body><main><h1>${esc(title)}</h1>${body}</main></body></html>`;
   return c.html(html, status, { "cache-control": "no-store", "referrer-policy": "no-referrer", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" });

@@ -43,6 +43,7 @@ import { invites } from "./workspaces.js";
 import type { SecondStep } from "./twofactor.js";
 import { accountOpened, markVerified, publicSignupChecks } from "./publicsignup.js";
 import { accountCreated, HostedError, hm, hostedMode, planInviteOpens, signupChoice, type SignupChoice } from "./hosted.js";
+import { textDir } from "./clientshared/locales.js";
 
 // ── Storage (additive) ──────────────────────────────────────────────────────
 db.exec(`
@@ -243,7 +244,7 @@ function escHtml(s: string) { return s.replace(/[&<>"']/g, (ch) => ({ "&": "&amp
 
 function errorPage(c: Context, locale: Locale, message: string, status: 400 | 403 | 404 | 409 | 502, back = "/") {
   const title = m(locale, "Google sign-in did not finish");
-  return c.html(`<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Sklubot</title><style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px;background:#f6f6f8;color:#1d1d24}main{max-width:440px;text-align:center;line-height:1.5}h1{font-size:1.15rem}a{color:#4f46e5}@media(prefers-color-scheme:dark){body{background:#15151b;color:#ececf1}a{color:#a5b4fc}}</style></head><body><main><h1>${escHtml(title)}</h1><p>${escHtml(m(locale, message))}</p><p><a href="${escHtml(back)}">${escHtml(m(locale, "Back to Sklubot"))}</a></p></main></body></html>`,
+  return c.html(`<!doctype html><html lang="${locale}" dir="${textDir(locale)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Sklubot</title><style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px;background:#f6f6f8;color:#1d1d24}main{max-width:440px;text-align:center;line-height:1.5}h1{font-size:1.15rem}a{color:#4f46e5}@media(prefers-color-scheme:dark){body{background:#15151b;color:#ececf1}a{color:#a5b4fc}}</style></head><body><main><h1>${escHtml(title)}</h1><p>${escHtml(m(locale, message))}</p><p><a href="${escHtml(back)}">${escHtml(m(locale, "Back to Sklubot"))}</a></p></main></body></html>`,
     status, { "cache-control": "no-store", "referrer-policy": "no-referrer" });
 }
 

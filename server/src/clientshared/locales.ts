@@ -84,3 +84,23 @@ export function pluralForm(locale: Locale, n: number): "one" | "other" {
 
 /** Languages without plural forms: their dictionaries need only the `_other` text of a pair. */
 export const NO_PLURAL: readonly Locale[] = ["zh", "ja"];
+
+/** Languages written right to left: the web app and the server pages set `<html dir="rtl">` for them. */
+export const RTL_LOCALES: readonly Locale[] = ["ar"];
+
+/** The writing direction of a language (`dir` attribute); unknown values read as left to right. */
+export function textDir(locale: unknown): "rtl" | "ltr" {
+  return isLocale(locale) && RTL_LOCALES.includes(locale) ? "rtl" : "ltr";
+}
+
+/** Arabic's plural category for `n` (`Intl.PluralRules("ar")` without `Intl`): zero, one, two, few (3–10), many (11–99), other. */
+export function arabicPlural(n: number): "zero" | "one" | "two" | "few" | "many" | "other" {
+  if (!Number.isInteger(n)) return "other";
+  const a = Math.abs(n), h = a % 100;
+  if (a === 0) return "zero";
+  if (a === 1) return "one";
+  if (a === 2) return "two";
+  if (h >= 3 && h <= 10) return "few";
+  if (h >= 11 && h <= 99) return "many";
+  return "other";
+}

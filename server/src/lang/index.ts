@@ -53,5 +53,5 @@ export const languagesWithDictionary = (): Locale[] => Object.keys(DICTS) as Loc
 export const intlOf = (locale: Locale | string | undefined | null, english = "en-GB"): string =>
   isLocale(locale) && locale !== "en" ? LOCALE_INTL[locale] : english;
 
-/** "label: value" punctuation per language: French puts a space before the colon, Chinese uses a full-width colon. */
-export const colon = (locale: Locale | string | undefined | null): string => (locale === "fr" ? " : " : locale === "zh" ? "：" : ": ");
+/** "label: value" punctuation per language: French puts a space before the colon, Chinese and Japanese use a full-width colon. */
+export const colon = (locale: Locale | string | undefined | null): string => (locale === "fr" ? " : " : locale === "zh" || locale === "ja" ? "：" : ": ");
