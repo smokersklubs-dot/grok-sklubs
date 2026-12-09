@@ -61,7 +61,7 @@ def decode(path_or_fd, start, length):
          "-frames:v", "1", "-vf", f"scale={WIDTH}:-2", "-f", "rawvideo", "-pix_fmt", "gray", "pipe:1"],
         pass_fds=pass_fds, timeout=35)
     height = len(probe) // WIDTH
-    if height < 8:
+    if height < 8 or height > 480:
         raise ValueError("No picture")
     raw = subprocess.check_output(
         ["ffmpeg", "-nostdin", "-v", "error", "-threads", "1", "-protocol_whitelist", "file",
@@ -174,6 +174,117 @@ def two_subjects(frames, height):
     return first, second
 
 
+def object_spots(frames, roi):
+    """Fixed-size appearance matching within a bounded local search. No identity or semantic detection."""
+    if len(frames)==0 or not isinstance(roi,dict) or set(roi)!={"x","y","w","h"}:
+        raise ValueError("Invalid tracking region")
+    vals=[roi[k] for k in ("x","y","w","h")]
+    if any(type(v) not in (int,float) or not math.isfinite(v) for v in vals):
+        raise ValueError("Invalid tracking region")
+    rx,ry,rw,rh=vals
+    if not (0<=rx<1 and 0<=ry<1 and .04<=rw<=.65 and .04<=rh<=.65 and rx+rw<=1.000001 and ry+rh<=1.000001):
+        raise ValueError("Invalid tracking region")
+    height,width=frames.shape[1:3]
+    pw,ph=max(4,round(rw*width)),max(4,round(rh*height))
+    x,y=min(width-pw,round(rx*width)),min(height-ph,round(ry*height))
+    xs=np.linspace(0,pw-1,min(12,pw)).round().astype(int)
+    ys=np.linspace(0,ph-1,min(12,ph)).round().astype(int)
+    def patch(frame,a,b):
+        return frame[b+ys[:,None],a+xs[None,:],:].astype(np.float32)
+    original=patch(frames[0],x,y)
+    # A featureless region has no reliable appearance signature.
+    if float(original.std(axis=(0,1)).mean())<4: raise ValueError("Tracking region needs visible texture")
+    result=[[(x+pw/2)/width,(y+ph/2)/height]]
+    rad_x=max(3,round(width*.12));rad_y=max(3,min(32,round(height*.12)))
+    for frame in frames[1:]:
+        def candidates(step,cx,cy,dx,dy):
+            x0,x1=max(0,cx-dx),min(width-pw,cx+dx)
+            y0,y1=max(0,cy-dy),min(height-ph,cy+dy)
+            for b in sorted(set(range(y0,y1+1,step))|{y1}):
+                for a in sorted(set(range(x0,x1+1,step))|{x1}):
+                    score=float(np.abs(patch(frame,a,b)-original).mean()/255)
+                    yield score,a,b
+        matches=sorted(candidates(1,x,y,rad_x,rad_y))
+        score,nx,ny=matches[0]
+        distant=[s for s,a,b in matches if abs(a-nx)>pw*.6 or abs(b-ny)>ph*.6]
+        if score>.20 or (distant and min(distant)-score<.018):
+            result.append(None)
+            continue
+        x,y=nx,ny
+        result.append([(x+pw/2)/width,(y+ph/2)/height])
+    return result
+
+
+def report_object(frames,height,start,roi):
+    seen=[[round(start+i/FPS,3),-1,-1] if spot is None else [round(start+i/FPS,3),round(spot[0],3),round(spot[1],3)] for i,spot in enumerate(object_spots(frames,roi))]
+    return {"aspect":round(WIDTH/height,4),"fps":FPS,"seen":seen}
+
+
+
+def similarity_spots(frames, roi):
+    """Bounded local similarity search; angle in clockwise image degrees, uniform pixel scale.
+    No identity/reidentification. Fixed original template; fail closed on ambiguous matches.
+    """
+    if len(frames)<2 or len(frames)>60:
+        raise ValueError("Similarity tracking supports up to 10 seconds")
+    if not isinstance(roi,dict) or set(roi)!={"x","y","w","h"}:
+        raise ValueError("Invalid tracking region")
+    rx,ry,rw,rh=(roi[k] for k in ("x","y","w","h"))
+    if any(type(v) not in (int,float) or not math.isfinite(v) for v in (rx,ry,rw,rh)) or not (0<=rx<1 and 0<=ry<1 and .04<=rw<=.65 and .04<=rh<=.65 and rx+rw<=1.000001 and ry+rh<=1.000001):
+        raise ValueError("Invalid tracking region")
+    height,width=frames.shape[1:3]
+    pw,ph=round(rw*width),round(rh*height)
+    if min(pw,ph)<12: raise ValueError("Similarity tracking needs at least 12 analysis pixels per axis")
+    x0,y0=min(width-pw,round(rx*width)),min(height-ph,round(ry*height))
+    cx,cy=x0+(pw-1)/2,y0+(ph-1)/2
+    gx,gy=np.meshgrid(np.linspace(-(pw-1)/2,(pw-1)/2,12),np.linspace(-(ph-1)/2,(ph-1)/2,12))
+    gx,gy=gx.ravel(),gy.ravel()
+    original=frames[0,np.rint(cy+gy).astype(int),np.rint(cx+gx).astype(int),:]
+    if float(original.std(axis=0).mean())<8: raise ValueError("Tracking region needs visible texture")
+    result=[[(cx+.5)/width,(cy+.5)/height,1.,0.]]
+    scale,angle=1.,0.
+    # Bound work: at most 60 frames; 5 x 5 transforms, 9 x 9 local centers, plus a small refinement.
+    for frame in frames[1:]:
+        def search(center_x,center_y,scales,angles,offsets):
+            dx,dy=np.meshgrid(offsets,offsets)
+            xx=center_x+dx.ravel(); yy=center_y+dy.ravel()
+            matches=[]
+            for s in scales:
+                if not .65<=s<=1.6: continue
+                for a in angles:
+                    if not -75<=a<=75: continue
+                    rad=math.radians(a)
+                    u=s*(math.cos(rad)*gx-math.sin(rad)*gy)
+                    v=s*(math.sin(rad)*gx+math.cos(rad)*gy)
+                    xs=np.rint(xx[:,None]+u).astype(int);ys=np.rint(yy[:,None]+v).astype(int)
+                    valid=(xs.min(1)>=0)&(xs.max(1)<width)&(ys.min(1)>=0)&(ys.max(1)<height)
+                    ids=np.flatnonzero(valid)
+                    if len(ids)==0: continue
+                    samples=frame[ys[ids],xs[ids],:]
+                    scores=np.abs(samples-original).mean(axis=(1,2))/255
+                    for i,score in zip(ids,scores):
+                        matches.append((float(score),float(xx[i]),float(yy[i]),float(s),float(a)))
+            return sorted(matches)
+        coarse=search(cx,cy,[round(scale+d,3) for d in (-.2,-.1,0,.1,.2)],[angle+d for d in (-20,-10,0,10,20)],np.arange(-12,13,3))
+        if not coarse: result.append(None);continue
+        _,nx,ny,ns,na=coarse[0]
+        fine=search(nx,ny,[round(ns+d,3) for d in (-.05,0,.05)],[na+d for d in (-5,0,5)],np.arange(-2,3))
+        if not fine: result.append(None);continue
+        score,nx,ny,ns,na=fine[0]
+        # Ambiguity at a substantially different pose/location, including alternative coarse candidates.
+        alternatives=[m[0] for m in coarse+fine if abs(m[1]-nx)>pw*.35 or abs(m[2]-ny)>ph*.35 or abs(m[3]-ns)>.14 or abs(m[4]-na)>15]
+        if score>.17 or (alternatives and min(alternatives)-score<.018):
+            result.append(None);continue
+        cx,cy,scale,angle=nx,ny,ns,na
+        result.append([(cx+.5)/width,(cy+.5)/height,scale,angle])
+    return result
+
+def report_similarity(frames,height,start,roi):
+    samples=similarity_spots(frames,roi)
+    transforms=[[round(start+i/FPS,3),-1,-1,0,0] if p is None else [round(start+i/FPS,3),*[round(v,5) for v in p]] for i,p in enumerate(samples)]
+    return {"aspect":round(WIDTH/height,4),"fps":FPS,"seen":[r[:3] for r in transforms],"transforms":transforms}
+
+
 def analyze(request):
     start, length = float(request["start"]), float(request["length"])
     if not math.isfinite(start) or not math.isfinite(length) or not 0 <= start < 86400 or not 0.5 <= length <= 60:
@@ -183,6 +294,11 @@ def analyze(request):
         frames, height = decode(fd, start, length)
     finally:
         os.close(fd)
+    if request.get("roi") is not None:
+        if request.get("two") is True: raise ValueError("Object tracking and split view are mutually exclusive")
+        if request.get("similarity") is True:
+            return report_similarity(frames,height,start,request["roi"])
+        return report_object(frames,height,start,request["roi"])
     return report_two(frames, height, start) if request.get("two") is True else report(frames, height, start)
 
 

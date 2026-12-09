@@ -20,7 +20,10 @@ function table(id:GradeId){
  tables.set(id,lut);return lut;
 }
 export function gradePixel(id:GradeId,r:number,g:number,b:number,amount:number,out:number[]){
- const lut=table(id),last=size-1;
+ sampleLut(table(id),size,r,g,b,amount,out);
+}
+function sampleLut(lut:Float32Array,size:number,r:number,g:number,b:number,amount:number,out:number[]){
+ const last=size-1;
  const x=clamp(r/255)*last,y=clamp(g/255)*last,z=clamp(b/255)*last;
  const x0=Math.floor(x),y0=Math.floor(y),z0=Math.floor(z),x1=Math.min(last,x0+1),y1=Math.min(last,y0+1),z1=Math.min(last,z0+1);
  const tx=x-x0,ty=y-y0,tz=z-z0,ix=(a:number,c:number,d:number)=>((d*size+c)*size+a)*3;
@@ -32,4 +35,11 @@ export function gradePixel(id:GradeId,r:number,g:number,b:number,amount:number,o
   const original=c===0?r:c===1?g:b;
   out[c]=mix(original,255*mix(lo,hi,tz),clamp(amount));
  }
+}
+
+const customCache=new WeakMap<object,Float32Array>();
+export function customGradePixel(lut:{size:number;rgb:string},r:number,g:number,b:number,amount:number,out:number[]){
+ let table=customCache.get(lut);
+ if(!table){table=new Float32Array(lut.size**3*3);for(let i=0;i<table.length;i++)table[i]=parseInt(lut.rgb.slice(i*2,i*2+2),16)/255;customCache.set(lut,table);}
+ sampleLut(table,lut.size,r,g,b,amount,out);
 }

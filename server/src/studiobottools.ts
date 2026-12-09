@@ -10,6 +10,7 @@ import { readFileSync, readSync, closeSync } from "node:fs";
 import type { BuiltinTool, ToolContext } from "./agent/tools.js";
 import { pageFiles, pageVersions } from "./pagefiles.js";
 import { saveProject, storyFor, type StudioStory } from "./videostudio.js";
+import { parseStudioCube, MAX_CUBE_BYTES } from "./studio-cube.js";
 import { applyOps, describeStory, OpError, type StudioOp } from "./studioops.js";
 import { motionPresets, presetCategories, gridPlaces } from "./studiomotionpresets.js";
 import { resolveMotionVoiceStarts } from "./studio-motion-production.js";
@@ -21,9 +22,9 @@ import { effectControls, studioEffectIds } from "./studioeffects.js";
 import { studioTransitions } from "./studiopresets.js";
 import { layerBackgrounds, layerEases, layerKinds, layerShapes, numericProps, colorProps, validLayers } from "./studiolayers.js";
 import { validEffects } from "./studioeffects.js";
-import { inspectStudioImage, compareStudioImages } from "./studio-visual-inspect.js";
+import { inspectStudioImage, compareStudioImages, combineStudioComposition } from "./studio-visual-inspect.js";
 import { readStudioVisualAsset } from "./studio-visual-assets.js";
-import { prepareStudioCutout } from "./studio-visual-cutout.js";
+import { prepareStudioCutout, classifyStudioImage, estimateStudioDepth, detectStudioObjects, validStudioQueries, upscaleStudioImage } from "./studio-visual-cutout.js";
 import { trimStudioCutout } from "./studio-visual-framing.js";
 import { validClips, playable, clipLength } from "./studioclips.js";
 import { platformSpecs } from "./studioplatforms.js";
@@ -60,13 +61,19 @@ function whyInvalid(s: StudioStory): string {
 export const studioReadTool: BuiltinTool = {
   spec: {
     name: "video_studio_read",
-    description: "Read a studio project (shots, layers, ids, times). item gives one item in detail. Optional asset path measures an image already used in this project locally (palette, brightness, contrast, alpha, dimensions); optional asset_reference compares a second attached image locally; optional asset_ocr explicitly runs existing local Tesseract if available; no external AI or project changes. Edit with video_studio_edit.",
-    inputSchema: { type: "object", properties: { name: { type: "string", description: "The artifact-video-… project name." }, item: { type: "string" }, asset: {type:"string",description:"Exact image path already attached to this private project"}, asset_reference:{type:"string",description:"Second exact image path already attached to this private project; optional aligned pixel comparison"}, asset_ocr:{type:"boolean",description:"Also read image text using existing local Tesseract. No remote fallback."} }, required: ["name"] },
+    description: "Read a studio project (shots, layers, ids, times). item gives one item in detail. Optional asset path measures an image already used in this project locally (palette, brightness, contrast, alpha, dimensions); optional asset_reference compares a second attached image locally; optional asset_classify runs opt-in local ImageNet classification (candidate labels only); optional asset_depth returns a local coarse relative depth grid; optional asset_queries detects objects from 1–4 short English descriptions; optional asset_ocr explicitly runs existing local Tesseract if available; no external AI or project changes. Edit with video_studio_edit.",
+    inputSchema: { type: "object", properties: { name: { type: "string", description: "The artifact-video-… project name." }, item: { type: "string" }, asset: {type:"string",description:"Exact image path already attached to this private project"}, asset_reference:{type:"string",description:"Second exact image path already attached to this private project; optional aligned pixel comparison"}, asset_classify:{type:"boolean",description:"Explicitly request local image classification, no remote fallback."}, asset_depth:{type:"boolean",description:"Explicitly request a local relative depth grid; no remote fallback."}, asset_queries:{type:"array",items:{type:"string"},minItems:1,maxItems:4,description:"Short English object descriptions for local zero-shot detection."}, asset_ocr:{type:"boolean",description:"Also read image text using existing local Tesseract. No remote fallback."} }, required: ["name"] },
   },
   group: "pages", activity: "filming", label: "Lire le montage", parallel: true,
   run: async (a, c) => {
     const p = load(c, a.name);
     if ("error" in p) return { isError: true, content: p.error };
+    if(a.asset_queries!==undefined&&(!validStudioQueries(a.asset_queries)||a.asset===undefined))return {isError:true,content:"Choose a project asset and one to four short object descriptions."};
+    if(a.asset_queries!==undefined&&(process.env.STUDIO_LOCAL_VISION!=="1"||process.env.STUDIO_LOCAL_OBJECTS!=="1"||computerKind()!=="linux"))return {isError:true,content:"Local object detection is not enabled."};
+    if(a.asset_depth!==undefined&&(typeof a.asset_depth!=="boolean"||a.asset===undefined))return {isError:true,content:"Choose a project asset for local depth."};
+    if(a.asset_depth===true&&(process.env.STUDIO_LOCAL_VISION!=="1"||process.env.STUDIO_LOCAL_DEPTH!=="1"||computerKind()!=="linux"))return {isError:true,content:"Local depth runtime is not enabled."};
+    if(a.asset_classify!==undefined&&(typeof a.asset_classify!=="boolean"||a.asset===undefined))return {isError:true,content:"Choose a project asset for local classification."};
+    if(a.asset_classify===true&&(process.env.STUDIO_LOCAL_VISION!=="1"||computerKind()!=="linux"))return {isError:true,content:"Local vision runtime is not enabled."};
     if(a.asset_ocr!==undefined&&(typeof a.asset_ocr!=="boolean"||a.asset===undefined))return {isError:true,content:"Choose an asset for local OCR."};
     if(a.asset_reference!==undefined&&(typeof a.asset_reference!=="string"||a.asset===undefined))return {isError:true,content:"Choose a project asset and a reference image."};
     if(a.asset!==undefined){
@@ -76,6 +83,9 @@ export const studioReadTool: BuiltinTool = {
         const readAsset=(asset:string)=>readStudioVisualAsset(c.bot.id,p.story,asset,c.signal);
         const bytes=readAsset(asset);
         const report=await inspectStudioImage(bytes,c.signal);
+        const classification=a.asset_classify===true?await classifyStudioImage(c.bot.id,c.user.id,bytes,c.signal):undefined;
+        const depth=a.asset_depth===true?await estimateStudioDepth(c.bot.id,c.user.id,bytes,c.signal):undefined;
+        const objects=validStudioQueries(a.asset_queries)?await detectStudioObjects(c.bot.id,c.user.id,bytes,a.asset_queries,c.signal):undefined;
         const comparison=typeof a.asset_reference==="string"?{asset:a.asset_reference,...await compareStudioImages(bytes,readAsset(a.asset_reference),c.signal)}:undefined;
         let ocr: {status:string;text?:string}|undefined;
         if(a.asset_ocr===true){
@@ -91,7 +101,10 @@ export const studioReadTool: BuiltinTool = {
             ocr=text===null?{status:"unavailable"}:{status:"local-tesseract",text:text.slice(0,20000)};
           }
         }
-        return {content:JSON.stringify({asset,...report,...(comparison?{comparison}:{}),...(ocr?{ocr}:{} )}),summary:"Local image measurements"};
+        const semanticComposition=objects||depth?combineStudioComposition(report.composition,objects,depth):undefined;
+        c.signal.throwIfAborted();
+        const current=load(c,p.name);if("error" in current||current.head!==p.head)throw Error("Project changed during local analysis; request the analysis again.");
+        return {content:JSON.stringify({asset,...report,...(semanticComposition?{semanticComposition}:{}),...(classification?{classification}:{}),...(depth?{depth}:{}),...(objects?{objects}:{}),...(comparison?{comparison}:{}),...(ocr?{ocr}:{} )}),summary:"Local image measurements"};
       }catch(e){return {isError:true,content:e instanceof Error?e.message:"Local analysis failed."};}
     }
     if (typeof a.item === "string") {
@@ -105,7 +118,7 @@ export const studioReadTool: BuiltinTool = {
 
 const opSchema = {
   type: "object",
-  description: "One operation. op: add_layer {layer}, add_clip {clip}, add_shot {index?, text, seconds}, update {id, set}, delete {id}, duplicate {id, start?}, move {id, start | index for shots}, trim {id, start?, end? | seconds for shots}, split {id, at}, order {id, to: front|back|forward|backward}, keyframe {id, property, at, value, ease?}, delete_keyframe {id, property, at}, move_keyframe {id, property, at, to}, preset {preset, start, length?, place?, values?, backdrop?}, preset_update {id, values?, length?, place?}, break_apart {id}, effect_add {target: id|\"film\", effect, amount?, color?, color2?, speed?}, effect_set {target, index, amount?...}, effect_remove {target, index}, effect_recipe {target, recipe, strength?, seed?, mode? (append or explicit replace)}, batch {ids? | kind?, match?, set}, captions {set: {look, ink, accent, place, perLine, upper, emoji}}, brand {colors: [3 colours]}, film {set: {title, look}}. Times are seconds of the film (at, start, end); set null to remove a property.",
+  description: "One operation. op: add_layer {layer}, add_clip {clip}, add_shot {index?, text, seconds}, update {id, set}, delete {id}, duplicate {id, start?}, move {id, start | index for shots}, trim {id, start?, end? | seconds for shots}, split {id, at}, order {id, to: front|back|forward|backward}, layer_track {id, points:[{t,x,y}]} (replace x/y keyframes with measured layer-local frame-space points), keyframe {id, property, at, value, ease?}, delete_keyframe {id, property, at}, move_keyframe {id, property, at, to}, preset {preset, start, length?, place?, values?, backdrop?}, preset_update {id, values?, length?, place?}, break_apart {id}, effect_add {target: id|\"film\", effect, amount?, color?, color2?, speed?, file? (private .cube for grade-custom)}, effect_set {target, index, amount?...}, effect_remove {target, index}, effect_recipe {target, recipe, strength?, seed?, mode? (append or explicit replace)}, batch {ids? | kind?, match?, set}, captions {set: {look, ink, accent, place, perLine, upper, emoji}}, brand {colors: [3 colours]}, film {set: {title, look}}. Times are seconds of the film (at, start, end); set null to remove a property.",
   properties: { op: { type: "string" } },
   required: ["op"],
   additionalProperties: true,
@@ -131,7 +144,22 @@ export const studioEditTool: BuiltinTool = {
     if ("error" in p) return { isError: true, content: p.error };
     if (a.version !== p.head) return { isError: true, content: `The timeline has changed (current version ${p.head}). Read it again with video_studio_read, then retry once; if it changes again, ask the user.` };
     let result: { story: StudioStory; done: string[] };
-    try { result = applyOps(p.story, a.operations as StudioOp[], () => "b" + randomUUID().slice(0, 8)); }
+    try {
+      if(!Array.isArray(a.operations)||a.operations.length>60)throw new OpError("Invalid operations.");
+      const ops=a.operations.map((o:StudioOp)=>{
+        if(o?.op!=="effect_add"||o.effect!=="grade-custom")return o;
+        if(typeof o.file!=="string"||!/^uploads\/[^/\\\x00-\x1f]{1,180}\.cube$/i.test(o.file))throw new OpError("Choose a private uploaded .cube file.");
+        const {fd,size}=openLibraryFile(c.bot.id,o.file);
+        try{
+          if(size<1||size>MAX_CUBE_BYTES)throw new OpError("LUT file exceeds limit.");
+          const bytes=Buffer.alloc(size+1);let at=0;
+          while(at<bytes.length){const n=readSync(fd,bytes,at,bytes.length-at,null);if(!n)break;at+=n;}
+          if(at!==size)throw new OpError("LUT changed during read.");
+          return {...o,lut:parseStudioCube(new TextDecoder("utf-8",{fatal:true}).decode(bytes.subarray(0,at)))};
+        }finally{closeSync(fd);}
+      });
+      c.signal.throwIfAborted();result = applyOps(p.story, ops as StudioOp[], () => "b" + randomUUID().slice(0, 8));
+    }
     catch (e) { return { isError: true, content: e instanceof OpError ? e.message : "The operations could not be applied. Nothing was changed." }; }
     const checked = storyFor(c.bot.id, result.story);
     if (!checked) return { isError: true, content: "The result was refused: " + whyInvalid(result.story) + " Nothing was changed." };
@@ -152,7 +180,7 @@ export const studioCatalogTool: BuiltinTool = {
   run: async a => ({ content: JSON.stringify({
     presets: motionPresets.filter(p => !a.category || p.category === a.category).map(p => ({ id: p.id, category: p.category, length: p.length, place: p.place,
       inputs: Object.fromEntries(Object.entries(p.inputs).map(([k, i]) => [k, i.kind === "number" ? `${i.kind} ${i.min}–${i.max} (default ${i.default})` : `${i.kind} (default ${JSON.stringify(i.default)})`])) })),
-    places: gridPlaces, effects: studioEffectIds.map(id => ({ id, controls: effectControls[id] })), effectRecipes:studioEffectRecipes, transitions: studioTransitions,
+    places: gridPlaces, effects: studioEffectIds.map(id => ({ id, controls: effectControls[id], ...(id==="grade-custom"?{requiresPrivateCube:true}:{}) })), effectRecipes:studioEffectRecipes, transitions: studioTransitions,
     layers: { kinds: layerKinds, shapes: layerShapes, backgrounds: layerBackgrounds, animatable: [...numericProps, ...colorProps], eases: layerEases,
       notes: "x, y: anchor position (0–1 of the frame); w, h: box size (share of frame width / height); size: text height (share of frame height); colours #rrggbb or @1 @2 @3 (brand); progress 0–1 with reveal letters|words|rise|wipe; trim 0–1 draws an outline; children of a group use its clock (start relative to the group)." },
   }) }),
@@ -294,4 +322,20 @@ export const studioCutoutTool: BuiltinTool={
   return {summary:"Local transparent image saved",content:JSON.stringify({file:file.path,model:"u2netp",source:a.asset,version:p.head,...(trimmed?{crop:trimmed.crop,originalSize:trimmed.source}:{}),notes:"Review the foreground mask. No project change or remote inference."})};
  }catch(e){return {isError:true,content:e instanceof Error?e.message:"Local cutout failed."};}}
 };
-export const studioLinuxTools: BuiltinTool[] = [studioCutoutTool, studioStillTool, studioRenderStatusTool];
+export const studioUpscaleTool: BuiltinTool={
+ spec:{name:"video_studio_upscale",description:"Create a separate local x4 AI PNG from an attached project image up to 512px per axis, explicit owner request and current version. Original and timeline unchanged. No remote fallback.",inputSchema:{type:"object",properties:{name:{type:"string"},version:{type:"integer"},asset:{type:"string"}},required:["name","version","asset"]}},
+ group:"pages",activity:"filming",label:"Agrandir une image localement",
+ run:async(a,c)=>{try{
+  if((c.origin&&c.origin!=="user")||c.bot.userId!==c.user.id)throw Error("Owner request required.");
+  const p=load(c,a.name);if("error" in p)throw Error(p.error);
+  if(p.head!==a.version)throw Error("Read the current project version first.");
+  if(process.env.STUDIO_LOCAL_VISION!=="1"||process.env.STUDIO_LOCAL_UPSCALE!=="1"||computerKind()!=="linux")throw Error("Local upscale is not enabled.");
+  const bytes=readStudioVisualAsset(c.bot.id,p.story,a.asset,c.signal);
+  const output=await upscaleStudioImage(c.bot.id,c.user.id,bytes,c.signal);
+  c.signal.throwIfAborted();
+  const current=load(c,p.name);if("error" in current||current.head!==p.head)throw Error("Project changed; request the upscale again.");
+  const file=storeBytes(c.bot.id,"uploads","upscale-"+randomUUID()+".png",output);
+  return {summary:"Local x4 image saved",content:JSON.stringify({file:file.path,model:"realesr-general-x4v3",scale:4,source:a.asset,version:p.head,notes:"Review generated details and transparency edges before attaching. Original and timeline unchanged."})};
+ }catch(e){return {isError:true,content:e instanceof Error?e.message:"Local upscale failed."};}}
+};
+export const studioLinuxTools: BuiltinTool[] = [studioCutoutTool, studioUpscaleTool, studioStillTool, studioRenderStatusTool];

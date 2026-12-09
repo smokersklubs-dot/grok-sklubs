@@ -12,7 +12,8 @@
 import type { StudioStory } from "./videostudio.js";
 import { clipLength, MAX_PROJECT_SECONDS, type StudioClip } from "./studioclips.js";
 import { colorProps, layerFamily, numericProps, type StudioLayer, type StudioLayerKey } from "./studiolayers.js";
-import { effectDefaults, studioEffectIds, type StudioEffect, type StudioEffectId } from "./studioeffects.js";
+import { effectDefaults, validCustomLut, studioEffectIds, type StudioEffect, type StudioEffectId } from "./studioeffects.js";
+import { replaceLayerTrack } from "./studio-layer-track.js";
 import { applyEffectRecipe } from "./studio-effect-recipes.js";
 import { buildPreset, placementOf, type GridPlace } from "./studiomotionpresets.js";
 import { safeAreaOf } from "./studioplatforms.js";
@@ -52,7 +53,7 @@ export function absoluteStart(s: StudioStory, l: StudioLayer): number {
 const shotStart = (s: StudioStory, index: number) => s.scenes.slice(0, index).reduce((n, c) => n + c.seconds, 0);
 
 /** Properties a bot may set, per item kind (anything else is refused by name). */
-const layerSettable = new Set(["name", "start", "length", "off", "x", "y", "w", "h", "ax", "ay", "scale", "rotation", "opacity", "blend", "mask", "maskInvert",
+const layerSettable = new Set(["name", "start", "length", "off", "x", "y", "w", "h", "ax", "ay", "scale", "rotation", "opacity", "blend", "mask", "maskInvert", "maskFeather",
   "text", "font", "weight", "size", "color", "align", "upper", "reveal", "progress", "count", "shape", "sides", "radius", "fill", "stroke", "strokeWidth",
   "trim", "points", "bg", "speed", "seed", "pulse"]);
 const clipSettable = new Set(["name", "start", "inPoint", "outPoint", "x", "y", "scale", "opacity", "volume", "fadeIn", "fadeOut", "fit", "off", "speed", "pitch"]);
@@ -238,7 +239,7 @@ function applyOne(s: StudioStory, o: StudioOp, newId: () => string): string {
       else {
         const family = layerFamily(s.layers!, f.layer.id);
         s.layers = s.layers!.filter(l => !family.has(l.id));
-        for (const l of s.layers) if (l.mask && family.has(l.mask)) { delete l.mask; delete l.maskInvert; }
+        for (const l of s.layers) if (l.mask && family.has(l.mask)) { delete l.mask; delete l.maskInvert; delete l.maskFeather; }
       }
       return `Deleted ${o.id}.`;
     }
@@ -315,6 +316,11 @@ function applyOne(s: StudioStory, o: StudioOp, newId: () => string): string {
       } else { list.splice(from, 1); list.splice(list.indexOf(siblings[to] as never) + (to > pos ? 1 : 0), 0, item); }
       return `Moved ${o.id} ${o.to}.`;
     }
+    case "layer_track": {
+      const f=find(s,o.id);if(f.kind!=="layer")fail("Tracking requires a native motion layer.");
+      f.layer.keys=replaceLayerTrack(f.layer,o.points);
+      return `Replaced position keyframes of ${o.id}.`;
+    }
     case "keyframe": addKey(s, find(s, o.id), o); return `Keyframe on ${o.id}: ${o.property} = ${JSON.stringify(o.value)} at ${o.at} s${o.ease ? " (" + o.ease + ")" : ""}.`;
     case "delete_keyframe": removeKey(s, find(s, o.id), o); return `Removed the keyframe of ${o.id} at ${o.at} s.`;
     case "move_keyframe": removeKey(s, find(s, o.id), o, num(o.to, "to")); return `Moved the keyframe of ${o.id} from ${o.at} s to ${o.to} s.`;
@@ -345,7 +351,9 @@ function applyOne(s: StudioStory, o: StudioOp, newId: () => string): string {
       const id = o.effect as StudioEffectId;
       if (!studioEffectIds.includes(id)) fail(`Unknown effect. Use one of: ${studioEffectIds.join(", ")}.`);
       const target = effectsOf(s, o.target);
-      const fx: StudioEffect = { id, ...effectDefaults[id], ...(typeof o.amount === "number" ? { amount: o.amount } : {}),
+      if(id==="grade-custom"&&!validCustomLut(o.lut))fail("Import a validated .cube LUT first.");
+      if(id!=="grade-custom"&&o.lut!==undefined)fail("LUT data only applies to custom grade.");
+      const fx: StudioEffect = { id, ...(id==="grade-custom"?{lut:o.lut}:{}), ...effectDefaults[id], ...(typeof o.amount === "number" ? { amount: o.amount } : {}),
         ...(o.color ? { color: o.color } : {}), ...(o.color2 ? { color2: o.color2 } : {}), ...(typeof o.speed === "number" ? { speed: o.speed } : {}),
         seed: typeof o.seed === "number" ? Math.floor(o.seed) : Math.floor(Math.abs(Math.sin((target.list?.length ?? 0) + id.length * 97 + filmLength(s)) * 1e6)) };
       target.save([...(target.list ?? []), fx]);
@@ -390,7 +398,7 @@ function applyOne(s: StudioStory, o: StudioOp, newId: () => string): string {
       return `Changed the film: ${Object.keys(set).join(", ")}.`;
     }
     default:
-      return fail(`Unknown operation "${o.op}". Operations: add_layer, add_clip, add_shot, update, delete, duplicate, move, trim, split, order, keyframe, delete_keyframe, move_keyframe, preset, preset_update, break_apart, effect_add, effect_set, effect_remove, effect_recipe, batch, captions, brand, film.`);
+      return fail(`Unknown operation "${o.op}". Operations: add_layer, add_clip, add_shot, update, delete, duplicate, move, trim, split, order, layer_track, keyframe, delete_keyframe, move_keyframe, preset, preset_update, break_apart, effect_add, effect_set, effect_remove, effect_recipe, batch, captions, brand, film.`);
   }
 }
 

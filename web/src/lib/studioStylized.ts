@@ -13,7 +13,7 @@ type Ctx = CanvasRenderingContext2D;
 type Surface = HTMLCanvasElement | HTMLImageElement | HTMLVideoElement;
 const clamp01 = (n: number) => (n <= 0 ? 0 : n >= 1 ? 1 : n);
 
-const kinds = new Set(["wipe-circle", "wipe-diamond", "wipe-bars", "dissolve-noise", "glitch", "flash", "fold", "zoom-through", "pixelate", "ripple", "strips"]);
+const kinds = new Set(["wipe-circle", "wipe-diamond", "wipe-bars", "dissolve-noise", "glitch", "flash", "fold", "zoom-through", "pixelate", "ripple", "strips", "sweep", "soft-reveal"]);
 /** Whether a transition is one of these (their lengths are in TRANSITION_SECONDS of studioPresets.ts). */
 export const isStylized = (kind: string) => kinds.has(kind);
 
@@ -132,6 +132,17 @@ export function compositeStylized(ctx: Ctx, kind: string, p: number, from: Surfa
       const dx = Math.sin(i * 0.45 + p * 9) * unit * 0.04 * power;
       ctx.drawImage(mixed.canvas, 0, i * band, w, band + 1, dx, i * band, w, band + 1);
     }
+  } else if(kind==="sweep"){
+    if(e>0)clipped(ctx,()=>ctx.rect(0,0,w*e,h),to,w,h);
+  } else if(kind==="soft-reveal"){
+    const feather=Math.max(1,w*.15),edge=e*(w+2*feather)-feather;
+    const layer=surface("sty:soft-reveal",w,h);
+    layer.ctx.drawImage(to,0,0,w,h);
+    layer.ctx.globalCompositeOperation="destination-in";
+    const g=layer.ctx.createLinearGradient(edge-feather,0,edge+feather,0);
+    g.addColorStop(0,"#000");g.addColorStop(1,"rgba(0,0,0,0)");
+    layer.ctx.fillStyle=g;layer.ctx.fillRect(0,0,w,h);
+    ctx.drawImage(layer.canvas,0,0);
   } else if (kind === "strips") {
     // Vertical strips of the old shot slide out, up and down in turn, each a little after the previous one.
     ctx.drawImage(to, 0, 0, w, h);
