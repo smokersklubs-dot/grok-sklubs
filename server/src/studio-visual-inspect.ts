@@ -38,3 +38,28 @@ export async function inspectStudioImage(bytes:Buffer,signal?:AbortSignal){
  const swap=[5,6,7,8].includes(meta.orientation??1),width=swap?meta.height:meta.width,height=swap?meta.width:meta.height;
  return {method:"local-pixel-measurements/1",format:meta.format,width,height,aspect:round(width/height),sample:{width:w,height:h},transparency:round(transparent/n),brightness:weight?round(mean):null,contrast:weight?round(Math.sqrt(Math.max(0,square/weight-mean*mean))):null,shadows:weight?round(dark/weight):null,highlights:weight?round(bright/weight):null,edgeDetail:edgeWeight?round(edges/edgeWeight):null,histogram:histogram.map(v=>weight?round(v/weight):0),palette:[...buckets.values()].sort((a,b)=>b.weight-a.weight).slice(0,5).map(v=>({color:"#"+hex(v.r/v.weight)+hex(v.g/v.weight)+hex(v.b/v.weight),share:round(v.weight/weight)})),limitations:"Sampled pixel statistics, not object recognition, identity, OCR, or a calibrated sharpness score."};
 }
+
+/** Compare aligned normalized samples. Not perceptual identity, semantic similarity, or a quality score.
+ * Different aspect ratios are reported but not stretched into a misleading pixel comparison. */
+export async function compareStudioImages(source:Buffer,reference:Buffer,signal?:AbortSignal){
+ const first=await inspectStudioImage(source,signal);
+ const second=await inspectStudioImage(reference,signal);
+ const diff=(a:number|null,b:number|null)=>a===null||b===null?null:round(a-b);
+ const sameAspect=Math.abs(first.width/first.height-second.width/second.height)<=.01*Math.max(first.width/first.height,second.width/second.height);
+ let pixelDifference:number|null=null,alphaDifference:number|null=null;
+ if(sameAspect){
+  const sample=(bytes:Buffer)=>sharp(bytes,{limitInputPixels:LIMIT_PIXELS,failOn:"error",animated:false}).rotate().resize(96,96,{fit:"fill"}).toColourspace("srgb").ensureAlpha().raw().toBuffer();
+  const a=await sample(source);signal?.throwIfAborted();const b=await sample(reference);signal?.throwIfAborted();
+  let total=0,weight=0,alpha=0;
+  for(let i=0;i<a.length;i+=4){
+   const aa=a[i+3]/255,bb=b[i+3]/255,w=Math.min(aa,bb);
+   total+=w*(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2]))/(3*255);
+   weight+=w;alpha+=Math.abs(aa-bb);
+  }
+  pixelDifference=weight?round(total/weight):null;
+  alphaDifference=round(alpha/(96*96));
+ }
+ return {method:"local-image-comparison/1",reference:{width:second.width,height:second.height,palette:second.palette},sameAspect,pixelDifference,alphaDifference,
+  delta:{brightness:diff(first.brightness,second.brightness),contrast:diff(first.contrast,second.contrast),transparency:diff(first.transparency,second.transparency),edgeDetail:diff(first.edgeDetail,second.edgeDetail)},
+  limitations:"Aligned sampled pixel differences, not a semantic or identity match. Values are source minus reference; lower pixel difference means closer aligned colors. No pixel comparison for differing aspect ratios."};
+}
