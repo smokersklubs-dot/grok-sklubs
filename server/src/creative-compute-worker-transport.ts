@@ -51,7 +51,7 @@ export async function startCreativeWorkerTransport(registry:CreativeWorkerRegist
     if(!raw.endsWith("\n")||raw.slice(0,-1).includes("\n"))throw fail();
     response=dispatch(registry,JSON.parse(raw));
    }catch{/* no credentials or internal errors in replies */}
-   socket.end(JSON.stringify(response)+"\n");
+   if(!socket.destroyed)socket.end(JSON.stringify(response)+"\n");
   });
  });
  server.maxConnections=MAX_CONNECTIONS;
@@ -84,7 +84,7 @@ export function createCreativeWorkerTransportClient(path:string,id:string,key:st
   const payload=JSON.stringify({...body,id,key})+"\n";
   if(Buffer.byteLength(payload)>MAX)throw fail();
   return new Promise((resolve,reject)=>{
-   const conn=createConnection({path});let done=false,total=0;const chunks:Buffer[]=[];
+   const conn=createConnection({path,allowHalfOpen:true});let done=false,total=0;const chunks:Buffer[]=[];
    const finish=(error?:Error,value?:unknown)=>{if(done)return;done=true;signal.removeEventListener("abort",abort);conn.destroy();if(error)reject(error);else resolve(value);};
    const abort=()=>finish(fail());
    conn.on("error",abort);conn.on("close",()=>{if(!done)abort();});
