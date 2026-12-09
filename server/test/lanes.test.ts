@@ -300,3 +300,49 @@ test("MA03: an interrupted linked mission task is quarantined without another mo
     assert.equal(started.has("NEVERREPLAY"),false);
   } finally {release("NEVERREPLAY");}
 });
+
+test("MA03: constellation reflects exact executing mission, not a queued or finished record",async()=>{
+ const lead=bots.byId((await fresh("MA03LiveLead")).id)!;
+ const worker=bots.byId((await fresh("MA03LiveWorker")).id)!;
+ const {boards}=await import("../src/agent/mission-board-tools.js");
+ const {plans}=await import("../src/agent/mission-supervisor-tools.js");
+ const {deliverBotMessage}=await import("../src/agent/team.js");
+ const {activeMissionCards}=await import("../src/command-missions.js");
+ const {resetCommandCache}=await import("../src/command.js");
+ const mission=boards.create({owner:lead.userId,bot:lead.id,generation:lead.generation},"Live mission fixture",[{bot:worker.id,generation:worker.generation}]);
+ plans.create(mission.id,[{id:"work",bot:worker.id,message:"hold MALIVE",dependsOn:[]}],mission.participants,lead.id);
+ assert.equal(activeMissionCards(lead.userId).some(x=>x.botId===worker.id),false);
+ assert.equal(plans.claim(mission.id,"work"),true);
+ try {
+  deliverBotMessage(lead,worker,"hold MALIVE",0,false,true,id=>plans.queued(mission.id,"work",id),{board:mission.id,task:"work",generation:worker.generation});
+  await until(()=>gates.has("MALIVE"),"linked model turn starts");
+  assert.equal(activeMissionCards(lead.userId).find(x=>x.botId===worker.id)?.mission.title,"Live mission fixture");
+  resetCommandCache();
+  const response=await call("GET","/command");
+  assert.equal(response.status,200);
+  assert.equal(response.json.cards.find((x:{botId:string})=>x.botId===worker.id)?.mission?.title,"Live mission fixture");
+ }finally{release("MALIVE");}
+ await idle(worker.id);
+ assert.equal(activeMissionCards(lead.userId).some(x=>x.botId===worker.id),false);
+});
+test("MA03: cold restart with active marker quarantines exact linked queue before generic recovery",async()=>{
+ const lead=bots.byId((await fresh("MA03ColdLead")).id)!;
+ const worker=bots.byId((await fresh("MA03ColdWorker")).id)!;
+ const {boards}=await import("../src/agent/mission-board-tools.js");
+ const {plans}=await import("../src/agent/mission-supervisor-tools.js");
+ const mission=boards.create({owner:lead.userId,bot:lead.id,generation:lead.generation},"Cold restart fixture",[{bot:worker.id,generation:worker.generation}]);
+ plans.create(mission.id,[{id:"cold",bot:worker.id,message:"hold MACOLD",dependsOn:[]}],mission.participants,lead.id);
+ assert.equal(plans.claim(mission.id,"cold"),true);
+ const id=botQueue.add(worker.id,{kind:"bot",fromName:lead.name,text:"hold MACOLD",depth:1,missionTask:{board:mission.id,task:"cold",generation:worker.generation}})!;
+ plans.queued(mission.id,"cold",id);botQueue.start(id);activeTurns.begin(worker.id);
+ const before=calls;
+ try {
+  loop.recoverInterruptedTurns();
+  await idle(worker.id);
+  assert.equal(botQueue.status(id),"done");
+  assert.equal(plans.status(mission.id).tasks[0].state,"uncertain");
+  assert.equal(calls,before);
+  assert.equal(started.has("MACOLD"),false);
+  assert.equal(activeTurns.leftover().some(x=>x.bot_id===worker.id),false);
+ }finally{release("MACOLD");}
+});
