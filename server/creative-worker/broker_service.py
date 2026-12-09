@@ -17,6 +17,7 @@ import time
 from native_broker import run_reserved, private_root, docker
 from verify_output import verify
 from worker import parse
+from runtime_guard import worker_lock, storage_guard, inventory
 
 JOB=re.compile(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")
 ID=re.compile(r"[A-Za-z0-9_-]{1,128}")
@@ -47,6 +48,7 @@ class Broker:
         self.absence=absence or (lambda job:docker(["ps","-a","--no-trunc","--filter","label=sklubot.cm07.job="+job,"--format","{{.ID}}"])=="")
         self.lock=threading.Lock()
         self.active={}
+        self.storage_check=None
     def receipt(self,job):
         path=self.root/job/"broker-receipt.json"
         if path.parent.is_symlink(): raise ValueError("unsafe root")
@@ -63,6 +65,7 @@ class Broker:
         cancel,done=threading.Event(),threading.Event()
         with self.lock:
             if len(self.active)>=1 or job in self.active or (self.root/job).exists(): raise ValueError("busy or ambiguous job")
+            if self.storage_check is not None: self.storage_check()
             self.active[job]=(cancel,done)
         try:
             result=self.runner(self.authority,self.root,self.image,lease,raw,cancelled=lambda:cancel.is_set() or disconnected())
@@ -150,7 +153,8 @@ def make_handler(broker,token):
     return Handler
 
 class Server(socketserver.ThreadingMixIn,socketserver.UnixStreamServer):
-    daemon_threads=True
+    daemon_threads=False
+    block_on_close=True
     request_queue_size=8
     def __init__(self,*args):
         self.slots=threading.BoundedSemaphore(4)
@@ -164,15 +168,25 @@ class Server(socketserver.ThreadingMixIn,socketserver.UnixStreamServer):
         try: super().process_request_thread(*args)
         finally: self.slots.release()
 
-def serve(broker,path,group,token):
+def serve(broker,path,group,token,*,storage_limit_bytes=0):
+    # Host service only; test fixtures may construct Server directly.
+    # Require an explicit bounded filesystem and refuse to serve after an
+    # interrupted worker until the operator reconciles the durable journals.
     p=Path(path)
     if os.geteuid()!=0 or not p.is_absolute() or p.parent.resolve()!=p.parent: raise ValueError("operator socket required")
     s=p.parent.stat()
     if s.st_uid!=0 or s.st_mode&0o022 or not stat.S_ISDIR(s.st_mode) or p.exists() or p.is_symlink(): raise ValueError("unsafe socket")
-    with Server(str(p),make_handler(broker,token)) as server:
-        os.chown(p,0,group);os.chmod(p,0o660)
-        try: server.serve_forever()
-        finally: p.unlink(missing_ok=True)
+    with worker_lock(broker.root) as acquired:
+        if not acquired: raise RuntimeError("worker runtime already locked")
+        if inventory(broker.root,broker.image): raise RuntimeError("interrupted worker requires reconciliation")
+        broker.storage_check=lambda:storage_guard(broker.root,storage_limit_bytes)
+        broker.storage_check()
+        with Server(str(p),make_handler(broker,token)) as server:
+            os.chown(p,0,group);os.chmod(p,0o660)
+            try: server.serve_forever()
+            finally: p.unlink(missing_ok=True)
+        # No new worker service while any old handler may still launch.
+        # The normal service must run in its own supervised process.
 
 
 def bind_central_authority(root, image, db, snapshot, *, cpu_cap=0, ram_cap=0):
