@@ -21,7 +21,7 @@ import { effectControls, studioEffectIds } from "./studioeffects.js";
 import { studioTransitions } from "./studiopresets.js";
 import { layerBackgrounds, layerEases, layerKinds, layerShapes, numericProps, colorProps, validLayers } from "./studiolayers.js";
 import { validEffects } from "./studioeffects.js";
-import { inspectStudioImage, MAX_VISUAL_BYTES } from "./studio-visual-inspect.js";
+import { inspectStudioImage, compareStudioImages, MAX_VISUAL_BYTES } from "./studio-visual-inspect.js";
 import { validClips, playable, clipLength } from "./studioclips.js";
 import { platformSpecs } from "./studioplatforms.js";
 import { studioCanvasSource } from "./studiocanvassource.js";
@@ -57,18 +57,21 @@ function whyInvalid(s: StudioStory): string {
 export const studioReadTool: BuiltinTool = {
   spec: {
     name: "video_studio_read",
-    description: "Read a studio project (shots, layers, ids, times). item gives one item in detail. Optional asset path measures an image already used in this project locally (palette, brightness, contrast, alpha, dimensions); optional asset_ocr explicitly runs existing local Tesseract if available; no external AI or project changes. Edit with video_studio_edit.",
-    inputSchema: { type: "object", properties: { name: { type: "string", description: "The artifact-video-… project name." }, item: { type: "string" }, asset: {type:"string",description:"Exact image path already attached to this private project"}, asset_ocr:{type:"boolean",description:"Also read image text using existing local Tesseract. No remote fallback."} }, required: ["name"] },
+    description: "Read a studio project (shots, layers, ids, times). item gives one item in detail. Optional asset path measures an image already used in this project locally (palette, brightness, contrast, alpha, dimensions); optional asset_reference compares a second attached image locally; optional asset_ocr explicitly runs existing local Tesseract if available; no external AI or project changes. Edit with video_studio_edit.",
+    inputSchema: { type: "object", properties: { name: { type: "string", description: "The artifact-video-… project name." }, item: { type: "string" }, asset: {type:"string",description:"Exact image path already attached to this private project"}, asset_reference:{type:"string",description:"Second exact image path already attached to this private project; optional aligned pixel comparison"}, asset_ocr:{type:"boolean",description:"Also read image text using existing local Tesseract. No remote fallback."} }, required: ["name"] },
   },
   group: "pages", activity: "filming", label: "Lire le montage", parallel: true,
   run: async (a, c) => {
     const p = load(c, a.name);
     if ("error" in p) return { isError: true, content: p.error };
     if(a.asset_ocr!==undefined&&(typeof a.asset_ocr!=="boolean"||a.asset===undefined))return {isError:true,content:"Choose an asset for local OCR."};
+    if(a.asset_reference!==undefined&&(typeof a.asset_reference!=="string"||a.asset===undefined))return {isError:true,content:"Choose a project asset and a reference image."};
     if(a.asset!==undefined){
       try{
         if(a.item!==undefined||typeof a.asset!=="string"||!/^uploads\/[^/\\\x00-\x1f]{1,180}\.(?:png|jpe?g|webp)$/i.test(a.asset))throw Error("Choose one supported project image.");
         const asset=a.asset;
+        const readAsset=(asset:string)=>{
+          if(!/^uploads\/[^/\\\x00-\x1f]{1,180}\.(?:png|jpe?g|webp)$/i.test(asset))throw Error("Choose one supported project image.");
         if(!p.story.scenes.some(s=>s.media===asset)&&!p.story.clips?.some(s=>s.kind==="visual"&&s.path===asset))throw Error("Image is not attached to this project.");
         c.signal.throwIfAborted();
         const {fd,size}=openLibraryFile(c.bot.id,asset);
@@ -80,7 +83,11 @@ export const studioReadTool: BuiltinTool = {
           if(at!==size)throw Error("Image changed during read");
           bytes=bytes.subarray(0,at);
         }finally{closeSync(fd);}
+        return bytes;
+        };
+        const bytes=readAsset(asset);
         const report=await inspectStudioImage(bytes,c.signal);
+        const comparison=typeof a.asset_reference==="string"?{asset:a.asset_reference,...await compareStudioImages(bytes,readAsset(a.asset_reference),c.signal)}:undefined;
         let ocr: {status:string;text?:string}|undefined;
         if(a.asset_ocr===true){
           if(computerKind()!=="linux")ocr={status:"unavailable"};
@@ -95,7 +102,7 @@ export const studioReadTool: BuiltinTool = {
             ocr=text===null?{status:"unavailable"}:{status:"local-tesseract",text:text.slice(0,20000)};
           }
         }
-        return {content:JSON.stringify({asset,...report,...(ocr?{ocr}:{} )}),summary:"Local image measurements"};
+        return {content:JSON.stringify({asset,...report,...(comparison?{comparison}:{}),...(ocr?{ocr}:{} )}),summary:"Local image measurements"};
       }catch(e){return {isError:true,content:e instanceof Error?e.message:"Local analysis failed."};}
     }
     if (typeof a.item === "string") {
