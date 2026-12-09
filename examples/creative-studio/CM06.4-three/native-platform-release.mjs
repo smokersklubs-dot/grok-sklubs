@@ -7,14 +7,14 @@ assert.match((await run(binary,['--version'],opt)).stdout,/^4\.4\.1\.stable/);
 const dir=await mkdtemp(join(tmpdir(),'cm064-platform-')),out=resolve(process.argv[3]??('release-'+platform));
 const digest=async f=>createHash('sha256').update(await readFile(f)).digest('hex');
 try{
- await mkdir(out,{recursive:false});for(const f of buildGodot3D(demoRows).files)await writeFile(join(dir,f.path),f.content,{flag:'wx'});
+ await mkdir(out,{recursive:false});for(const f of buildGodot3D(demoRows).files)await writeFile(join(dir,f.path),platform==='android'&&f.path==='project.godot'?f.content+'\ntextures/vram_compression/import_etc2_astc=true\n':f.content,{flag:'wx'});
  const windows=platform==='windows',name=windows?'Windows Desktop':'Android',basename=windows?'CrystalVault.exe':'CrystalVault-debug.apk';
  const base='[preset.0]\nname='+JSON.stringify(name)+'\nplatform='+JSON.stringify(name)+'\nrunnable=true\nexport_filter="all_resources"\ninclude_filter="*.json"\nexclude_filter=""\nexport_path=""\n[preset.0.options]\n';
- const options=windows?'custom_template/release='+JSON.stringify(template)+'\nbinary_format/embed_pck=false\nbinary_format/architecture="x86_64"\napplication/modify_resources=false\ncodesign/enable=false\napplication/export_angle=0\napplication/export_d3d12=0\n':'custom_template/debug='+JSON.stringify(template)+'\ngradle_build/use_gradle_build=false\narchitectures/armeabi-v7a=false\narchitectures/arm64-v8a=true\narchitectures/x86=false\narchitectures/x86_64=true\npackage/unique_name="fr.sklubot.crystalvault"\npackage/name="Crystal Vault"\npackage/signed=true\npermissions/internet=false\n';
+ const options=windows?'custom_template/release='+JSON.stringify(template)+'\nbinary_format/embed_pck=false\nbinary_format/architecture="x86_64"\napplication/modify_resources=false\ncodesign/enable=false\napplication/export_angle=0\napplication/export_d3d12=0\n':'custom_template/debug='+JSON.stringify(template)+'\ngradle_build/use_gradle_build=false\ngradle_build/target_sdk="35"\narchitectures/armeabi-v7a=false\narchitectures/arm64-v8a=true\narchitectures/x86=false\narchitectures/x86_64=true\npackage/unique_name="fr.sklubot.crystalvault"\npackage/name="Crystal Vault"\npackage/signed=true\npermissions/internet=false\n';
  await writeFile(join(dir,'export_presets.cfg'),base+options);
  const check=log=>assert.doesNotMatch(log.stdout+log.stderr,/SCRIPT ERROR|Parse Error|ERROR:/i);
  check(await run(binary,['--headless','--path',dir,'--editor','--import'],opt));
- const file=join(out,basename);check(await run(binary,['--headless','--path',dir,windows?'--export-release':'--export-debug',name,file],opt));
+ const file=join(out,basename);check(await run(binary,['--headless','--verbose','--path',dir,windows?'--export-release':'--export-debug',name,file],opt));
  const bytes=await readFile(file);assert.ok(bytes.length>100000);
  const files=[basename];
  if(windows){assert.equal(bytes.toString('ascii',0,2),'MZ');const pe=bytes.readUInt32LE(60);assert.equal(bytes.readUInt32LE(pe),0x4550);assert.equal(bytes.readUInt16LE(pe+4),0x8664);const pack=await readFile(join(out,'CrystalVault.pck'));assert.equal(pack.toString('ascii',0,4),'GDPC');files.push('CrystalVault.pck');}

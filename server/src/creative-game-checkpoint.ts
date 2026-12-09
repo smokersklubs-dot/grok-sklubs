@@ -16,6 +16,6 @@ export function boundedGameCheckpoint(project:unknown,raw:unknown):Record<string
  }
  const result=copy(raw) as Record<string,unknown>;if(!result||Array.isArray(result)||result.version!==3||Object.keys(result).length!==4||!Object.hasOwn(result,"timeline")||!Object.hasOwn(result,"encounter"))return fail();
  const base=result.base as Record<string,unknown>|undefined,game=base?.game as Record<string,unknown>|undefined,state=game?.state as Record<string,unknown>|undefined,position=game?.position as Record<string,unknown>|undefined;
- if(base?.version!==2||game?.version!==1||JSON.stringify(game.rows)!==JSON.stringify(p.game.levels[0].map)||!state||!Array.isArray(state.inventory)||typeof state.won!=="boolean"||!Number.isSafeInteger(state.tick)||!position||![position.x,position.y,position.z].every(x=>typeof x==="number"&&Number.isFinite(x))||Buffer.byteLength(JSON.stringify(result))>100000)return fail();
+ if(base?.version!==2||game?.version!==1||(game.profile??"flat")!==(p.profile??"flat")||JSON.stringify(game.rows)!==JSON.stringify(p.game.levels[0].map)||!state||!Array.isArray(state.inventory)||typeof state.won!=="boolean"||!Number.isSafeInteger(state.tick)||!position||![position.x,position.y,position.z].every(x=>typeof x==="number"&&Number.isFinite(x))||Buffer.byteLength(JSON.stringify(result))>100000)return fail();
  return result;
 }

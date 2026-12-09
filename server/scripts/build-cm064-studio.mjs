@@ -5,7 +5,7 @@ import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {build} from 'esbuild';
 const here=dirname(fileURLToPath(import.meta.url)),root=resolve(here,'../runtime'),studio=resolve(here,'../../examples/creative-studio/CM06.4-three');
-const key='cm064-studio@0.4.0',file='studio.min.js';
+const key='cm064-studio@0.5.0',file='studio.min.js';
 for(const [path,name,version,license] of [['three','three','0.180.0','MIT'],['@dimforge/rapier3d-compat','@dimforge/rapier3d-compat','0.19.0','Apache-2.0']]){
  const p=JSON.parse(readFileSync(join(studio,'node_modules',path,'package.json'),'utf8'));
  if(p.name!==name||p.version!==version||p.license!==license)throw Error('Unexpected game dependency');

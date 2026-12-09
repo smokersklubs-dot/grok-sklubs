@@ -1,11 +1,11 @@
 import {createHash} from "node:crypto";
 import {parseGameProduction,type GameProduction} from "./creative-game-production.js";
 import {parseExplorationGame,type ExplorationGame} from "./creative-game-levels.js";
-export type GameProject={version:1|2;revision:number;spec:GameProduction;game:ExplorationGame};
+export type GameProject={version:1|2;revision:number;spec:GameProduction;game:ExplorationGame;profile?:"relief-v1"};
 export function parseGameProject(raw:unknown):GameProject{
  if(!raw||typeof raw!=="object"||Array.isArray(raw))throw Error("Invalid project");
  const o=raw as Record<string,unknown>;
- if(Object.keys(o).length!==4||!["version","revision","spec","game"].every(k=>Object.hasOwn(o,k))||(o.version!==1&&o.version!==2)||typeof o.revision!=="number"||!Number.isSafeInteger(o.revision)||o.revision<1||o.revision>1000000)throw Error("Invalid revision");
+ if((Object.keys(o).length!==(Object.hasOwn(o,"profile")?5:4))||!["version","revision","spec","game"].every(k=>Object.hasOwn(o,k))||(o.version!==1&&o.version!==2)||typeof o.revision!=="number"||!Number.isSafeInteger(o.revision)||o.revision<1||o.revision>1000000)throw Error("Invalid revision");
  const spec=parseGameProduction(o.spec),game=parseExplorationGame(o.game);
  if(spec.title!==game.title||spec.revision!==o.revision)throw Error("Project does not match exploration slice");
  if(o.version===1&&spec.dimension!=="2d")throw Error("Version 1 requires 2D");
@@ -14,7 +14,8 @@ export function parseGameProject(raw:unknown):GameProject{
   const map=game.levels[0].map;
   if(map.some((row,y)=>row[0]!=="#"||row.at(-1)!=="#"||((y===0||y===map.length-1)&&/[^#]/.test(row))))throw Error("3D level must be enclosed");
  }
- return {version:o.version,revision:o.revision,spec,game};
+ if(Object.hasOwn(o,"profile")&&(o.profile!=="relief-v1"||o.version!==2||spec.engine!=="three-js"))throw Error("Relief requires version 2 Three.js");
+ return {version:o.version,revision:o.revision,spec,game,...(o.profile==="relief-v1"?{profile:"relief-v1" as const}:{})};
 }
 export const projectDigest=(raw:unknown)=>createHash("sha256").update(JSON.stringify(parseGameProject(raw))).digest("hex");
 export function editGameLevels(raw:unknown,expectedRevision:unknown,expectedDigest:unknown,edits:unknown){

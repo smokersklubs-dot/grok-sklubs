@@ -11,16 +11,16 @@ process.env.PUBLIC_URL="https://rapier-chat.example.test";process.env.DEMO_MODE=
 delete process.env.HOSTED_MODE;delete process.env.DB_PATH;
 const spec={version:1,revision:1,title:"Private 3D fixture",genre:"Puzzle",dimension:"3d",engine:"three-js",platform:"chat-web",loop:"Collect and exit",artDirection:"Original synthetic fixture",chapters:[{id:"one",goal:"Collect",assets:[],entry:"Start",exit:"Gate"}],assets:[],acceptance:["Complete level"],budgetCents:0};
 const game={version:1,title:spec.title,theme:"noir",levels:[{title:"One",map:["#####","#S.C#","#.#.#","#..E#","#####"]}]};
-test("stored private Rapier studio moves and saves inside signed sandbox",{timeout:120000},async(t)=>{
+for(const profile of ["flat","relief-v1"] as const)test("stored private Rapier studio moves and saves inside signed sandbox: "+profile,{timeout:120000},async(t)=>{
  const {rapierStudioRuntime}=await import("../src/creative-rapier-studio.js");
  if(!rapierStudioRuntime()){if(process.env.CM064_REQUIRE_RUNTIME==="1")assert.fail("Verified runtime unavailable");t.skip("Verified runtime not installed");return;}
  const {buildRapierStudio}=await import("../src/creative-rapier-studio.js"),{gameProjectStore}=await import("../src/creative-game-project-store.js");
  const {api,site}=await import("../src/routes.js"),{users,bots,pages}=await import("../src/store.js");
  const {signPage,pageVersions}=await import("../src/pagefiles.js"),{publishPage,pathOf}=await import("../src/agent/pagetools.js");
- const signup=await api.request("/auth/signup",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:"rapier-chat@example.test",password:"password123",acceptTerms:true})});assert.equal(signup.status,200);
+ const signup=await api.request("/auth/signup",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:"rapier-chat-"+profile+"@example.test",password:"password123",acceptTerms:true})});assert.equal(signup.status,200);
  const user=users.byId((await signup.json() as any).user.id)!,bot=bots.list(user.id).find(b=>b.kind==="agent")!;
  const scope={userId:user.id,botId:bot.id,generation:bot.generation,thread:0};
- const stored=gameProjectStore.create(scope,{version:2,revision:1,spec,game});assert.throws(()=>gameProjectStore.read({...scope,thread:1},stored.id));
+ const stored=gameProjectStore.create(scope,{version:2,revision:1,spec,game,...(profile==='relief-v1'?{profile}:{})});assert.throws(()=>gameProjectStore.read({...scope,thread:1},stored.id));
  let selected=stored,avatar:undefined|{id:string;bytes:Buffer};
  if(process.env.CM064_AVATAR_FIXTURE){const bytes=readFileSync(process.env.CM064_AVATAR_FIXTURE),{inspectCreativeGLB}=await import("../src/creative-glb-inspect.js");const report=await inspectCreativeGLB(bytes);selected=gameProjectStore.registerAsset(scope,stored.id,stored.state.revision,stored.digest,{id:"fixture-avatar",description:"Original synthetic avatar",sha256:report.sha256,rights:"original"},bytes);const a=gameProjectStore.readAsset(scope,selected.id,selected.state.revision,selected.digest,"fixture-avatar");avatar={id:a.asset.id,bytes:a.bytes};}
  const generated=buildRapierStudio(gameProjectStore.read(scope,selected.id).state,avatar);assert.equal(generated.digest,selected.digest);assert.equal(generated.browserVerified,false);
@@ -46,7 +46,7 @@ test("stored private Rapier studio moves and saves inside signed sandbox",{timeo
  await frame.locator("#save").click();await frame.locator("#notice").filter({hasText:"sauvegardée pour cette session"}).waitFor();
  await frame.locator("#load").click();await frame.locator("#notice").filter({hasText:"restaurée"}).waitFor();
  assert.equal(await frame.locator("#export-trace").isDisabled(),true);
- const raw=JSON.parse(await frame.locator("#checkpoint-text").inputValue());assert.equal(raw.base.game.state.won,true);
+ const raw=JSON.parse(await frame.locator("#checkpoint-text").inputValue());assert.equal(raw.base.game.state.won,true);assert.equal(raw.base.game.profile??"flat",profile);
  assert.equal(gameProjectStore.saveCheckpoint(scope,selected.id,selected.state.revision,selected.digest,raw).stored,true);
  const restored=gameProjectStore.readCheckpoint(scope,selected.id,selected.state.revision,selected.digest),resumed=buildRapierStudio(selected.state,avatar,restored);
  const resumedName="artifact-game-3d-resume-test",resumedPath=pathOf(bot.id,resumedName,true),resumedSave=publishPage({name:resumedName,title:game.title,html:resumed.html,visibility:"private",files:[]},{user,bot},true);assert.equal(!!resumedSave.isError,false);

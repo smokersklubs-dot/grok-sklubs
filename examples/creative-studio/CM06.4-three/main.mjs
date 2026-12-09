@@ -14,11 +14,11 @@ import {studioCheckpoint,readStudioCheckpoint} from './studio-save.mjs';
 import {createCombatTrace} from './combat-replay.mjs';
 const status=document.querySelector('#status'),view=document.querySelector('#view');
 async function boot(){
- let rows=demoRows,embedded=false,sessionSave=null,embeddedModel=null;
+ let rows=demoRows,embedded=false,sessionSave=null,embeddedModel=null,embeddedProfile='flat';
  const embeddedData=document.getElementById('cm064-project-data');
- if(embeddedData){const data=JSON.parse(embeddedData.textContent);parseLevel(data.rows);rows=data.rows;embedded=true;embeddedModel=data.playerAsset??null;sessionSave=data.checkpoint?JSON.stringify(data.checkpoint):null;document.getElementById('cm064-title').textContent=data.title;}
+ if(embeddedData){const data=JSON.parse(embeddedData.textContent);embeddedProfile=data.profile??'flat';parseLevel(data.rows,embeddedProfile);rows=data.rows;embedded=true;embeddedModel=data.playerAsset??null;sessionSave=data.checkpoint?JSON.stringify(data.checkpoint):null;document.getElementById('cm064-title').textContent=data.title;}
  else try{const candidate=JSON.parse(sessionStorage.getItem('cm064-world'));if(candidate){parseLevel(candidate);rows=candidate;}}catch{}
- const profile=!embedded&&new URLSearchParams(location.search).get('relief')==='1'?'relief-v1':'flat',saveKey=profile==='flat'?'cm064-save':'cm064-save-relief-v1';
+ const profile=embedded?embeddedProfile:new URLSearchParams(location.search).get('relief')==='1'?'relief-v1':'flat',saveKey=profile==='flat'?'cm064-save':'cm064-save-relief-v1';
  const saveText=value=>{if(embedded)sessionSave=value;else localStorage.setItem(saveKey,value);};
  const loadText=()=>embedded?sessionSave:localStorage.getItem(saveKey);
  const level=parseLevel(rows,profile),physics=await makePhysics(level),body=physics.body,ground=(x,z)=>groundHeight(level,x,z);
