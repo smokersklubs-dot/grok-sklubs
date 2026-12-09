@@ -233,6 +233,12 @@ def prepare_motion_frames(job, temp, width, height, fps, total):
     target = temp / "motion-frames"
     process = None
     completed = False
+    # SIGTERM must unwind this function rather than kill Python before its finally.
+    # This is the single-threaded desktop render entry point, not the web server.
+    def cancelled(signum, _frame):
+        raise SystemExit(128 + signum)
+    previous_term = signal.signal(signal.SIGTERM, cancelled)
+    previous_int = signal.signal(signal.SIGINT, cancelled)
     try:
         root.mkdir(mode=0o700)
         names = {"index.html", "worker.mjs", "runtime.ts", "pack.mjs", "graphics.mjs"}
@@ -276,6 +282,8 @@ def prepare_motion_frames(job, temp, width, height, fps, total):
             shutil.rmtree(target, ignore_errors=True)
             for partial in temp.glob("motion-frames.partial-*"):
                 shutil.rmtree(partial, ignore_errors=True)
+        signal.signal(signal.SIGTERM, previous_term)
+        signal.signal(signal.SIGINT, previous_int)
 
 
 def render(job, temp):
