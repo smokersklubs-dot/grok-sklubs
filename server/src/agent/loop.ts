@@ -46,6 +46,7 @@ import { addJournal } from "../journal.js";
 import { bindCall } from "./bind.js";
 import { rules, type RuleScope } from "../rules.js";
 import { q } from "../db.js";
+import { beginWorkflowReceipt,finishWorkflowReceipt } from "../workflow-result-runtime.js";
 import { createGoal, goalAfterTurn, goalCommand, goalNote, goals, startRound, type GoalRecord } from "./goals.js";
 import { checkpoints } from "./spend.js";
 import { compactHistory, compactIfLong, contextWindowOf, prepareMessages, turnContextTokens } from "./context.js";
@@ -1584,6 +1585,7 @@ export async function runReserved(turn: Turn, call: ToolUseBlock, grant: Grant |
   const label = labelOf(turn, call.name);
   const decision = journalDecision(turn, call.name, grant);
   const exec = reserved ? executions.begin(bot, { tool: call.name, label, detail: describeArgs(withoutQuote(call.input)), hash, approvalId: approvalId || null, grant, thread: turn.thread }) : ""; beginUnprotected(turn, call, !!reserved, label); // L18 (restartguard.ts)
+  const workflowReceipt=beginWorkflowReceipt(turn,call,exec);
   let out: ToolOutput;
   // A tool at work (a command, a background job, an office conversion, a screen action) is not silence (watch.ts).
   watchTool(bot.id, call.id, true);
@@ -1591,6 +1593,7 @@ export async function runReserved(turn: Turn, call: ToolUseBlock, grant: Grant |
     out = await execute(turn, call);
     activeTurns.acted(bot.id);
     if (exec) executions.finish(exec, out.isError ? "failed" : "done");
+    finishWorkflowReceipt(turn,workflowReceipt,out.isError?"failed":"done",out.structured);
     if (grant && (grant.quote || grant.reason)) audit(user.id, "approval", `${bot.name} : ${label} — ${grant.by === "words" ? tr(loc, "because you said “{quote}”", { quote: clip(grant.quote ?? "", 200) }) : grant.by === "reviewer" ? tr(loc, "reviewer allowed: {reason}", { reason: clip(grant.reason ?? "", 200) }) : grant.by === "conversation" ? clip(grant.reason ?? "", 200) : grant.by}`, bot.id);
     out = await shrinkImages(afterTool(turn, call, out)); // L90 big pictures reduced (turnbudget.ts)
     onStatus(out.isError ? "error" : "done", out.summary);
@@ -1600,6 +1603,7 @@ export async function runReserved(turn: Turn, call: ToolUseBlock, grant: Grant |
     const message = String((err as Error)?.message ?? err);
     const unknown = !!exec && outcomeUnknown(err, turn.signal.aborted);
     if (exec) { if (unknown) markUncertain(exec); else executions.finish(exec, "failed"); }
+    finishWorkflowReceipt(turn,workflowReceipt,unknown||outcomeUnknown(err,turn.signal.aborted)?"uncertain":"failed");
     if (approvalId) noteOutcome(bot, approvalId, unknown ? "uncertain" : "failed");
     out = unknown
       ? { content: `Tool error: ${message}. The outcome is UNKNOWN: it may or may not have gone through. Do not try it again; the user was asked to check.`, isError: true }

@@ -10,6 +10,7 @@ import { projectWorkflowRuntime, type WorkflowRuntimeStatus, type TransferRow } 
 import { workflowChantierProposal } from "./workflow-chantier-proposal.js";
 import { bots, type UserRecord } from "./store.js";
 import { universalCapabilities, universalCapabilitySources } from "./universal-capability-source.js";
+import { workflowResults } from "./workflow-result-runtime.js";
 import { describeOperation, preflightOperation } from "./universal-operation-contract.js";
 import { evaluateWorkflowData } from "./workflow-data.js";
 import { inspectOpenApi } from "./workflow-openapi.js";
@@ -140,6 +141,39 @@ export function registerWorkflowDraftRoutes(api: Hono<E>) {
     const id = c.req.param("id");
     if (!store.get(ownerId, id)) return c.json({ error: "Workflow not found." }, 404);
     return c.json({ history: store.history(ownerId, id) });
+  });
+  // Owner-only result history; a changed or inaccessible graph cannot expose the old result.
+  function resultProject(c:Context<E>){
+    const owner=c.get("user").id,id=c.req.param("id"),revision=Number(c.req.query("revision"));
+    const item=store.get(owner,id);
+    if(!item||item.revision!==revision)return null;
+    const link=q.get<{chantier_id:string;fingerprint:string}>("SELECT chantier_id,fingerprint FROM workflow_chantier_links WHERE owner_id=? AND draft_id=? AND revision=?",owner,id,revision);
+    if(!link||link.fingerprint!==planWorkflowDraft(item.draft,owner).fingerprint)return null;
+    const project=chantiers.owned(owner,link.chantier_id);
+    if(!project||projectWorkflowRuntime(item.draft,owner,revision,project,tasks.of(project.id),agent=>eligibleAgent(owner,agent)).state!=="linked")return null;
+    return {owner,project};
+  }
+  api.get("/workflow-drafts/:id/tool-results",c=>{
+    c.header("Cache-Control","private, no-store");
+    const scope=resultProject(c);if(!scope)return c.json({error:"Workflow results unavailable."},404);
+    return c.json({captureEnabled:workflowResults.policy(scope.owner,scope.project.id),receipts:workflowResults.history(scope.owner,scope.project.id,Date.now())});
+  });
+  api.put("/workflow-drafts/:id/tool-results/policy",async c=>{
+    c.header("Cache-Control","private, no-store");
+    try{
+      const body=await boundedRequest(c),scope=resultProject(c);
+      if(!scope)return c.json({error:"Workflow results unavailable."},404);
+      if(typeof body.enabled!=="boolean")return c.json({error:"Explicit capture preference required."},400);
+      if(body.enabled&&scope.project.status!=="proposed")return c.json({error:"Enable result capture before native approval."},409);
+      workflowResults.setPolicy(scope.owner,scope.project.id,body.enabled);
+      return c.json({captureEnabled:body.enabled});
+    }catch(e){if(e instanceof WorkflowStorageError)return error(c,e);return c.json({error:"Result policy unavailable."},400);}
+  });
+  api.get("/workflow-drafts/:id/tool-results/:receipt",c=>{
+    c.header("Cache-Control","private, no-store");
+    const scope=resultProject(c);if(!scope)return c.json({error:"Workflow result unavailable."},404);
+    const result=workflowResults.read(scope.owner,scope.project.id,c.req.param("receipt"),Date.now());
+    return result?c.json({result}):c.json({error:"Workflow result unavailable."},404);
   });
   api.get("/workflow-drafts/:id/runtime",c=>{
     const ownerId=c.get("user").id,id=c.req.param("id"),revision=Number(c.req.query("revision"));
