@@ -120,8 +120,8 @@
 .lx-cb img { display: block; width: 100%; height: auto; pointer-events: none; -webkit-user-drag: none; filter: drop-shadow(0 18px 24px rgba(29, 26, 34, 0.18)); }
 .lx-cb:hover { transform: translateY(-10px) scale(1.04); }
 .lx-cb .lx-bub { bottom: 96%; }
-.lx-cb.is-big { width: clamp(150px, 17vw, 250px); }
-.lx-cb.is-mid { width: clamp(110px, 12.5vw, 190px); margin-bottom: 14px; }
+.lx-cb.is-big { width: clamp(124px, 17vw, 250px); }
+.lx-cb.is-mid { width: clamp(96px, 12.5vw, 190px); margin-bottom: 14px; }
 .lx-cb.is-sm { width: clamp(92px, 10vw, 160px); margin-bottom: 30px; }
 .lx-chipf { position: absolute; z-index: 2; padding: 8px 12px; border-radius: 14px; background: rgba(255, 253, 251, 0.95); color: var(--lx-ink); font-size: 13px; font-weight: 600; white-space: nowrap; box-shadow: 0 12px 30px rgba(29, 26, 34, 0.12); animation: lx-bob 5s ease-in-out infinite; }
 .lx-chipf.is-gold { background: var(--lx-gold); color: #1e1c22; }

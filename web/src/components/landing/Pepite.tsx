@@ -60,7 +60,7 @@ export function Pepite() {
             </table>
             <div className="lx-tbl-foot"><button type="button" className="lx-btn" onClick={run}>{t("lx.pep.rescan")}</button><DemoTag label={t("lp.example")} /></div>
           </div>
-          <div ref={box} className={`lx-card lx-pbox ln-reveal${won ? " is-on" : ""}`}>
+          <div ref={box} className={`lx-card lx-pbox lx-clip ln-reveal${won ? " is-on" : ""}`}>
             <div className="lx-ring" aria-hidden="true" />
             <Companion id={CAST.lumo.id} mood={won ? "joy" : "idle"} size={200} alt={t("lx.pep.alt")} className={won ? "lx-rbw" : ""} />
             <p className="lx-score">{score ?? "–"}<small>/100</small></p>
