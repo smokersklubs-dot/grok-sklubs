@@ -1,0 +1,21 @@
+/* Token-only premium depth: protects the friendly SKLUBOT palette. */
+.premium-xfield {
+  position:absolute;
+  z-index:0;
+  top:0;
+  right:0;
+  left:0;
+  height:min(440px,65vh);
+  pointer-events:none;
+  background:
+    radial-gradient(ellipse at 75% 4%, var(--halo), transparent 60%),
+    radial-gradient(ellipse at 22% 10%, var(--halo-2), transparent 65%),
+    linear-gradient(128deg, transparent 53%, var(--halo) 55%, transparent 62%),
+    linear-gradient(52deg, transparent 72%, var(--halo-2) 74%, transparent 82%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .premium-xfield { animation:none!important; transition:none!important; }
+}
+@media (forced-colors: active) {
+  .premium-xfield { display:none; }
+}
