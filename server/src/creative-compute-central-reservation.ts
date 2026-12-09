@@ -54,3 +54,20 @@ export function createCentralReservationPorts(config:Config,clock:()=>number=Dat
   }
  };
 }
+
+/** Qualification only: an accounting candidate has no launch, renew or release port.
+ * Callers must resolve scope and grant from the authenticated native queue/registry.
+ * On ambiguous failure retain the job identity; no automatic retry or fallback launch. */
+export type HeldVisionReservationRequest={version:1;engine:"vision-cpu";jobId:string;workerId:string;tenantId:string;projectId:string;grantId:string;generation:string;inputDigest:string};
+const visionHash=(v:unknown):v is string=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);
+export function createHeldVisionReservationPort(config:Config,clock:()=>number=Date.now){
+ const c=readCentralLeaseConfig({CM07_CENTRAL_SOCKET:config.socketPath,CM07_CENTRAL_TOKEN:config.token});
+ if(!c)throw refused();
+ return async(raw:HeldVisionReservationRequest,signal:AbortSignal)=>{
+  if(!object(raw)||Object.keys(raw).sort().join(",")!=="engine,generation,grantId,inputDigest,jobId,projectId,tenantId,version,workerId"||raw.version!==1||raw.engine!=="vision-cpu"||
+     ![raw.jobId,raw.workerId,raw.tenantId,raw.projectId,raw.grantId].every(id)||raw.workerId==="contabo-linux"||!visionHash(raw.generation)||!visionHash(raw.inputDigest))throw refused();
+  const v=await request(c,{op:"reserve-vision-held",request:raw},signal);
+  const accounting=lease(v,raw.jobId,raw.workerId,clock());
+  return accounting?{status:"held" as const,lease:accounting,executionAuthorized:false as const}:{status:"denied" as const,executionAuthorized:false as const};
+ };
+}
