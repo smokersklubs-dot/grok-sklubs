@@ -1,3 +1,4 @@
+import {NavigationView} from "./NavigationView";
 import {StandaloneFieldView} from "./StandaloneFieldView";
 import {LayoutView,IndicatorView} from "./LayoutIndicatorsView";
 import {ExchangePanel} from "./ExchangePanel";
@@ -17,6 +18,17 @@ import type { ReactNode } from "react";
 import { parseRichResponse, type Block } from "./contract";
 type Registry = { [K in Block["type"]]: (block: Extract<Block,{type:K}>) => ReactNode };
 const registry: Registry = {
+ "breadcrumb": b => <NavigationView spec={b} render={child=><BlockView block={child}/>}/>,
+ "pagination": b => <NavigationView spec={b} render={child=><BlockView block={child}/>}/>,
+ "stepper": b => <NavigationView spec={b} render={child=><BlockView block={child}/>}/>,
+ "menu": b => <NavigationView spec={b} render={child=><BlockView block={child}/>}/>,
+ "sidebar": b => <NavigationView spec={b} render={child=><BlockView block={child}/>}/>,
+ "toolbar": b => <NavigationView spec={b} render={child=><BlockView block={child}/>}/>,
+ "link": b => <NavigationView spec={b} render={child=><BlockView block={child}/>}/>,
+ "anchor": b => <NavigationView spec={b} render={child=><BlockView block={child}/>}/>,
+ "segmented-navigation": b => <NavigationView spec={b} render={child=><BlockView block={child}/>}/>,
+ "command-menu": b => <NavigationView spec={b} render={child=><BlockView block={child}/>}/>,
+
  "text-input": b => <StandaloneFieldView spec={b}/>,
  "number-input": b => <StandaloneFieldView spec={b}/>,
  "email-input": b => <StandaloneFieldView spec={b}/>,
@@ -99,6 +111,16 @@ const registry: Registry = {
 function BlockView({block}:{block:Block}) {
  switch(block.type) {
   case "text": return registry.text(block);
+  case "breadcrumb": return registry["breadcrumb"](block);
+  case "pagination": return registry["pagination"](block);
+  case "stepper": return registry["stepper"](block);
+  case "menu": return registry["menu"](block);
+  case "sidebar": return registry["sidebar"](block);
+  case "toolbar": return registry["toolbar"](block);
+  case "link": return registry["link"](block);
+  case "anchor": return registry["anchor"](block);
+  case "segmented-navigation": return registry["segmented-navigation"](block);
+  case "command-menu": return registry["command-menu"](block);
   case "text-input": return registry["text-input"](block);
   case "number-input": return registry["number-input"](block);
   case "email-input": return registry["email-input"](block);
