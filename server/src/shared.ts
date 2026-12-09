@@ -1231,7 +1231,7 @@ export type PlanLimitKind = "bots" | "routines" | "computers" | "storage";
 export interface HostedPlan {
   id: string; kind: PlanKind; nameFr: string; nameEn: string; descriptionFr: string; descriptionEn: string;
   priceEur: number; aiBudgetEur: number; maxBots: number | null; maxAwakeComputers: number | null; storageGb: number | null; maxRoutines: number | null;
-  public: boolean; position: number; archived: boolean;
+  public: boolean; position: number; archived: boolean; /** V1-002 switches */ sharedAgents: boolean; meetings: boolean;
 }
 /** The operator's estimates for paid services without a price per call (USD). They are estimates, not provider prices. */
 export interface HostedEstimates { imageUsd: number; videoUsd: number; sttUsdPerMinute: number; ttsUsdPer1kChars: number }

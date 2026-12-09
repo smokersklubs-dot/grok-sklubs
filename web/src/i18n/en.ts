@@ -4466,6 +4466,8 @@ export const en = {
   "lp.price.ownKeys": "With your own API keys",
   "lp.price.bots_one": "{n} bot",
   "lp.price.bots_other": "Up to {n} bots",
+  "lp.price.shared": "Bots shared with your team",
+  "lp.price.meetings": "Your bots join your video meetings",
   "lp.price.routines": "{n} active routines",
   "lp.price.storage": "{n} GB of files",
   "lp.price.pcPool": "A computer lent for each task",

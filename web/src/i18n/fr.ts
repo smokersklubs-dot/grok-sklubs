@@ -4468,6 +4468,8 @@ export const fr: Dict = {
   "lp.price.ownKeys": "Avec tes propres clés d'API",
   "lp.price.bots_one": "{n} bot",
   "lp.price.bots_other": "Jusqu'à {n} bots",
+  "lp.price.shared": "Bots partagés avec ton équipe",
+  "lp.price.meetings": "Tes bots rejoignent tes réunions en visio",
   "lp.price.routines": "{n} routines actives",
   "lp.price.storage": "{n} Go de fichiers",
   "lp.price.pcPool": "Ordinateur prêté pour chaque tâche",
