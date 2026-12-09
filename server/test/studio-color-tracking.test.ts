@@ -51,6 +51,34 @@ test("automatic mask refuses occlusion, out-of-frame centers, missing time, nest
  assert.throws(()=>run(seen,{...l,parent:"g"}),/root shape/);
  assert.throws(()=>run(seen,{...l,ax:0}),/centered anchor/);
  assert.throws(()=>run(seen,{...l,length:1}),/Incomplete/);
- const tooMany=Array.from({length:49},(_,i)=>[i/6,.5,.5]);
- assert.throws(()=>run(tooMany,{...l,length:8}),/2–48/);
+ const tooMany=Array.from({length:49},(_,i)=>[i/6,i%2?.6:.4,.5]);
+ assert.throws(()=>run(tooMany,{...l,length:8}),/quota/);
+});
+
+test("long mask tracks fit existing quota without dropping endpoints or exceeding measured error",()=>{
+ const layer:StudioLayer={id:"m",kind:"shape",start:0,length:60,keys:[{p:"rotation",t:0,v:12}]};
+ const seen=Array.from({length:361},(_,i)=>[i/6,.2+.6*i/360,.5+.02*Math.sin(i/360*Math.PI*2)]);
+ const keys=bakeFixedMaskTrack(layer,seen,[1,1],{x:.5,y:.5},0);
+ assert.equal(keys[0].p,"rotation");assert.ok(keys.length<=96);
+ for(const axis of ["x","y"] as const){
+  const series=keys.filter(k=>k.p===axis);
+  assert.equal(series[0].t,0);assert.equal(series.at(-1)?.t,60);
+  for(const sample of seen){
+   const t=Math.round(sample[0]*1000)/1000;
+   const j=series.findIndex(k=>k.t>=t);
+   assert.ok(j>=0);
+   const b=series[j],a=series[Math.max(0,j-1)];
+   const f=a.t===b.t?0:(t-a.t)/(b.t-a.t);
+   const v=Number(a.v)+(Number(b.v)-Number(a.v))*f;
+   assert.ok(Math.abs(v-sample[axis==="x"?1:2])<=.001000001);
+  }
+ }
+ assert.equal(layer.keys?.length,1);
+});
+test("track simplification never bridges lost or duplicate rounded observations",()=>{
+ const layer:StudioLayer={id:"m",kind:"shape",start:0,length:60};
+ const seen=Array.from({length:361},(_,i)=>[i/6,.5,.5]);
+ seen[180]=[30,-1,-1];
+ assert.throws(()=>bakeFixedMaskTrack(layer,seen,[1,1],{x:.5,y:.5},0),/lost/);
+ assert.throws(()=>bakeFixedMaskTrack({...layer,length:.5},[[0,.5,.5],[.0001,.5,.5],[.167,.5,.5],[.333,.5,.5]],[1,1],{x:.5,y:.5},0),/Duplicate/);
 });

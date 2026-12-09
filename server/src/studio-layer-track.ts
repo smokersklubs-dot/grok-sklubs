@@ -14,6 +14,31 @@ export function replaceLayerTrack(layer:StudioLayer,points:unknown):StudioLayerK
  return result;
 }
 
+type TrackPoint={t:number;x:number;y:number};
+const MASK_TRACK_ERROR=.001; // per-axis share of output frame, at measured timestamps
+/** Time-aware linear simplification; preserve endpoints and reject rather than loosen tolerance. */
+function fitMaskTrack(points:TrackPoint[],limit:number):TrackPoint[]{
+ if(limit<2)throw Error("Mask keyframe quota reached");
+ if(points.length<=limit)return points;
+ const keep=new Set<number>([0,points.length-1]);
+ const pending:[number,number][]=[[0,points.length-1]];
+ while(pending.length){
+  const [a,b]=pending.pop()!;
+  const start=points[a],end=points[b];
+  let worst=MASK_TRACK_ERROR,index=-1;
+  for(let i=a+1;i<b;i++){
+   const p=points[i],f=(p.t-start.t)/(end.t-start.t);
+   const error=Math.max(Math.abs(p.x-(start.x+(end.x-start.x)*f)),Math.abs(p.y-(start.y+(end.y-start.y)*f)));
+   if(error>worst){worst=error;index=i;}
+  }
+  if(index!==-1){
+   if(keep.size>=limit)throw Error("Mask keyframe quota cannot preserve measured trajectory; shorten the shot.");
+   keep.add(index);pending.push([a,index],[index,b]);
+  }
+ }
+ return [...keep].sort((a,b)=>a-b).map(i=>points[i]);
+}
+
 /** CS04.9: bake a measured ROI trajectory into an existing root mask on a fixed full-bleed shot.
  * The normalized cover mapping matches drawCover at zoom=1 and zero pan. Decoder crop is approximate.
  * Do not fabricate positions through occlusions, off-screen targets or insufficient temporal coverage.
@@ -39,10 +64,13 @@ export function bakeFixedMaskTrack(layer:StudioLayer, seen:readonly (readonly nu
   const x=ox+row[1]/cx,y=oy+row[2]/cy;
   if(x< -1e-8||x>1+1e-8||y< -1e-8||y>1+1e-8)throw Error("Object center outside the crop; mask unchanged.");
   const local=Math.max(0,Math.min(layer.length,Math.round(t*1000)/1000));
+  if(points.length&&local<=points[points.length-1].t)throw Error("Duplicate tracking time; mask unchanged.");
   if(points.length&&local-points[points.length-1].t>.25)throw Error("Tracking gap; mask unchanged.");
   points.push({t:local,x:Math.max(0,Math.min(1,x)),y:Math.max(0,Math.min(1,y))});
  }
  if(points[0].t>.001||layer.length-points[points.length-1].t>.25)throw Error("Incomplete shot analysis; mask unchanged.");
- // Keep every measurement (no silent temporal decimation). Existing native quota is authoritative.
- return replaceLayerTrack(layer,points);
+ // Preserve all observations when possible; otherwise fit within the native quota at a fixed error bound.
+ const retained=(layer.keys??[]).filter(k=>k.p!=="x"&&k.p!=="y").length;
+ const limit=Math.min(48,Math.floor((MAX_LAYER_KEYS-retained)/2));
+ return replaceLayerTrack(layer,fitMaskTrack(points,limit));
 }
