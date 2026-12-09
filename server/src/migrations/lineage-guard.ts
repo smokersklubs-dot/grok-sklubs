@@ -8,6 +8,10 @@ export function assertReconciledLineage(db:DatabaseSync,version:number):void{
  if(version>=33)required.push("validated_facts","fact_settings");
  if(version>=35)required.push("review_lists");
  if(version>=36)required.push("published_templates");
+ if(version>=42)required.push("ma03_boards","ma03_members","ma03_entries");
+ if(version>=43)required.push("ma03_plan","ma03_tasks");
+ if(version>=44)required.push("ma03_reporting","ma03_report_batches");
+ if(version>=45)required.push("ma03_report_receipts");
  const missing=required.filter(name=>!has(name));
  if(version>=34){
   const cols=new Set((db.prepare("PRAGMA table_info(plans)").all() as {name:string}[]).map(c=>c.name));
