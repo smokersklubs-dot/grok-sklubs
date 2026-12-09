@@ -5,7 +5,7 @@ import { describeRoutine, routines } from "../routines.js";
 import { bots, memories, rows, sections, settings, skills, type BotRecord, type UserRecord } from "../store.js";
 import { sharedForPrompt, skillsPromptBlock } from "../skillhealth.js";
 import { xSearchProvider } from "../xsearch.js";
-import { rules } from "../rules.js"; import { teamMemoryBlock } from "../teammemory.js";
+import { rules } from "../rules.js"; import { teamMemoryBlock } from "../teammemory.js"; import { teamBriefBlock } from "../teambrief.js";
 import { guideIndex } from "./guides.js";
 import { apiConnectors } from "../apiconnectors.js";
 import { libraryLines } from "./recruit.js";
@@ -234,7 +234,7 @@ export function buildSystemPrompt(bot: BotRecord, user: UserRecord, extras: Prom
   if (apis.length) out.push(["## Your API connectors (api_get / api_send)", ...apis.map((a) => `- ${a.name} (${a.baseUrl}): ${a.endpoints.slice(0, 15).map((e) => `${e.method} ${e.path}${e.description ? ` — ${e.description}` : ""}`).join("; ")}`)].join("\n"));
   const sectionId = bot.sectionId ?? parent?.sectionId;
   const project = sectionId ? sections.owned(bot.userId, sectionId) : null;
-  if (project?.instructions) out.push(`## Project instructions — ${project.name}\n${project.instructions}`); const teamNotesBlock = teamMemoryBlock(bot); if (teamNotesBlock) out.push(teamNotesBlock); // L171 team memory (teammemory.ts)
+  if (project?.instructions) out.push(`## Project instructions — ${project.name}\n${project.instructions}`); const teamNotesBlock = teamMemoryBlock(bot); if (teamNotesBlock) out.push(teamNotesBlock); const briefBlock = teamBriefBlock(bot); if (briefBlock) out.push(briefBlock); // L171 team memory (teammemory.ts), V1-034 team brief (teambrief.ts)
   out.push(METHOD_BLOCK, CLOSING_RULES); // L55 « Méthode », L61 the closing rules (conversationrules.ts)
 
   // L57 (prompt caching): what changes from turn to turn — the team, connectors that are down, routines, the notes picked

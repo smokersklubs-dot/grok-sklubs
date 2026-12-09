@@ -1,0 +1,23 @@
+/* Spec 09, V1-062 / V1-063 (components/ShareCheck.tsx): what the check before sharing found. Tokens only. */
+.share-box { display: flex; flex-direction: column; gap: 6px; padding: 9px 11px; border-radius: var(--r-md); background: var(--warn-soft); border: 1px solid var(--border); }
+.share-title { display: flex; gap: 6px; align-items: center; font-size: 13px; font-weight: 650; color: var(--text); }
+.share-title svg { flex: none; color: var(--warn); }
+.share-findings { display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--text); }
+.share-findings li { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; min-width: 0; }
+.share-kind { font-weight: 550; }
+.share-example { font-family: var(--mono); font-size: 12px; color: var(--text-2); overflow-wrap: anywhere; min-width: 0; }
+.share-sub { font-size: 12.5px; color: var(--text-2); overflow-wrap: anywhere; }
+.share-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.share-on { display: inline-flex; gap: 5px; align-items: center; font-size: 12.5px; font-weight: 600; color: var(--ok); }
+.share-label { font-size: 12px; font-weight: 600; color: var(--text-2); }
+
+/* The held group message sits under its notice, as wide as the chat column. */
+.notice .audience-hold { flex: 1 1 100%; align-self: stretch; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 8px; max-width: 620px; margin: 2px auto 0; padding: 12px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--border); text-align: left; }
+.audience-texts { display: flex; flex-direction: column; gap: 6px; }
+.audience-text pre { margin: 4px 0 0; max-height: 200px; padding: 9px 11px; border-radius: var(--r-md); background: var(--surface-2); font-family: inherit; font-size: 13px; white-space: pre-wrap; overflow: auto; overflow-wrap: anywhere; color: var(--text); }
+.audience-text summary { cursor: pointer; }
+.audience-edit { display: flex; flex-direction: column; gap: 4px; }
+.audience-edit textarea { width: 100%; resize: vertical; }
+/* The notice's pill style (chat.css `.notice span`) is not for the spans inside the panel. */
+.notice.has-action .audience-hold span { padding: 0; background: none; border-radius: 0; color: inherit; font-size: inherit; text-align: left; max-width: none; }
+.notice.has-action .audience-hold .share-on { color: var(--ok); }

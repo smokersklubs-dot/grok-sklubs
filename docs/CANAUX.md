@@ -86,6 +86,20 @@ Règles qui ne changent pas :
 - au plus 30 messages par minute par groupe et 8 par personne ; les fichiers ne sont pas pris dans un groupe (envoie-les en privé) ; un secret collé est masqué ;
 - **Telegram** : en mode privé (par défaut), un bot ne reçoit que les commandes qui lui sont adressées et les réponses à ses messages. Pour qu'il réponde à @, ou à chaque message, désactive le mode privé avec `/setprivacy` chez BotFather (ou fais du bot un admin), puis ajoute-le de nouveau au groupe (https://core.telegram.org/bots/features#privacy-mode).
 
+### Un bot passe la main à un autre bot dans un fil, ou appelle un groupe de personnes (Slack, Discord — 09/12/2026)
+
+Quand plusieurs de **tes** bots sont activés dans le même salon Slack ou salon de serveur Discord (chacun avec son app Slack ou son bot Discord, chacun activé dans **Groupes**), un bot qui répond là peut passer la demande à un autre de ces bots :
+- le passage s'affiche dans le fil : « Léa passe la main à @Marc : … », après la même vérification d'audience que tout message dans un groupe (si elle retient le message, rien n'est passé : tu choisis quoi poster) ;
+- Marc ne lit pas le message de Léa sur Slack ou Discord (les messages écrits par un bot restent ignorés) : c'est Sklubot qui lui transmet la demande, avec qui a demandé quoi et la note de Léa ; Marc répond dans le même fil (sur Discord, en réponse au même message) ;
+- la demande reste celle de la personne : Marc la reçoit comme le message d'un membre (chaque action te demande ton accord, en privé), et seulement si cette personne a le droit de lui parler dans ce salon (son réglage **Pour qui**) ;
+- pas de boucle : au plus 3 passages à la suite, jamais vers un bot qui a déjà eu la demande (il faut qu'une personne réécrive dans le fil), au plus 6 passages en 10 minutes par salon. Ces règles se décident sur ce que Sklubot a enregistré, jamais sur un texte que n'importe qui pourrait écrire.
+
+Sous chaque groupe Slack ou Discord actif, **Relais entre bots, personnes à appeler** montre les derniers relais (qui a demandé quoi, à qui, et la réponse) et la liste des **personnes à appeler** : un nom (« Compta ») et des identifiants. Le bot peut alors appeler ce groupe dans le fil (outil `channel_mention`, au plus 5 fois en 10 minutes par salon), par exemple pour demander une décision :
+- **Slack** : un groupe d'utilisateurs (identifiant `S…`, mentionné `<!subteam^S…>`) ou quelques personnes (`U…`). Sklubot ne demande pas l'autorisation `usergroups:read` : il ne lit pas la liste des groupes, tu colles l'identifiant (https://docs.slack.dev/messaging/formatting-message-text#mentioning-groups) ;
+- **Discord** : un rôle (`<@&…>`) ou quelques personnes. Le message ne prévient que ces personnes ou ce rôle (`allowed_mentions`) ; un rôle ne prévient ses membres que s'il autorise les mentions par tout le monde, ou si le bot a la permission « Mentionner @everyone » (https://discord.com/developers/docs/resources/message#allowed-mentions-object).
+
+Pas encore fait : un passage retenu par la vérification d'audience n'est pas relancé quand tu postes le message ; Telegram, Matrix et Signal n'ont pas de passage entre bots.
+
 ## Graphiques, tableaux et formulaires
 
 Le bot peut montrer dans la discussion des chiffres clés, un tableau, un graphique en barres ou en courbe, une barre de progression ou un petit formulaire (outil `show_view`). L'appli les dessine elle-même à partir de données vérifiées : jamais de code ni de page venant du bot. La réponse à un formulaire arrive au bot comme ton message suivant. Sur le téléphone et sur Slack, Discord et Telegram, la même chose arrive en texte (« Voir en texte » dans l'appli).

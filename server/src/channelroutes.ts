@@ -12,7 +12,7 @@ import { checkMailbox, imap, ImapSetupError } from "./imapwatch.js";
 import { matrix, MatrixError } from "./matrix.js";
 import { signal, SignalError } from "./signal.js";
 import { slack, SlackError } from "./slack.js";
-import { body } from "./routeinput.js"; import { registerChannelPlusRoutes } from "./channelplusroutes.js";
+import { body } from "./routeinput.js"; import { registerChannelPlusRoutes } from "./channelplusroutes.js"; import { registerRelayRoutes } from "./channelhandoff.js";
 import type { BotRecord, UserRecord } from "./store.js";
 
 const ID_FORMAT: Record<ContactChannel, RegExp> = { telegram: /^\d{1,20}$/, slack: /^[UW][A-Z0-9]{6,20}$/, discord: /^\d{15,25}$/, matrix: /^@[^\s:]{1,255}:[A-Za-z0-9.\-[\]:]{1,255}$/, signal: /^(\+[1-9]\d{6,14}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i };
@@ -57,6 +57,7 @@ export function registerChannelRoutes(api: Hono<any>, ownAgent: (c: Context) => 
 
   api.get("/bots/:id/channels", (c) => c.json(all(ownAgent(c))));
   registerChannelPlusRoutes(api, ownAgent); // « Tester la connexion » Slack, « Renvoyer »
+  registerRelayRoutes(api, ownAgent); // V1-013: hand-offs between bots in a thread, named groups of people to call
   api.put("/bots/:id/channels/slack", async (c) => { const bot = ownAgent(c); try { await slack.connect(bot, await body(c)); return c.json(all(bot)); } catch (err) { return refuse(c, err); } });
   api.delete("/bots/:id/channels/slack", (c) => { const bot = ownAgent(c); slack.disconnect(bot); return c.json(all(bot)); });
   api.put("/bots/:id/channels/discord", async (c) => { const bot = ownAgent(c); try { await discord.connect(bot, await body(c)); return c.json(all(bot)); } catch (err) { return refuse(c, err); } });

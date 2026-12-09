@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { operatorHints } from "../lib/operator";
-import { MemberChatsSetting } from "./MemberChats";
+import { MemberChatsSetting } from "./MemberChats"; import { TeamBriefPanel } from "./TeamBrief"; import { MemberPrefsOwner } from "./AboutMe";
 import { RealtimeVoice } from "./RealtimeVoice"; // L167
 import { VoicePlus } from "./VoicePlus"; // L154 wake word, reminder calls
 import { api, enc, errText } from "../api";
@@ -121,6 +121,7 @@ function WorkspacePanel({ ws, meId, onChange, onGone }: { ws: Workspace; meId: s
         {ROLES.map((r) => <p key={r} className="small"><span className={`chip role-${r}`}>{t(`ws.role.${r}`)}</span> {t(`ws.perm.${r}`)}</p>)}
       </div>
 
+      <TeamBriefPanel ws={ws} meId={meId} members={members} />
       <h4 className="pane-subheading">{t("ws.members")}</h4>
       {!members ? <Loading /> : (
         <div className="table-wrap">
@@ -299,6 +300,7 @@ export function BotSharingTab({ bot }: { bot: Bot }) {
         <label className="radio-row"><input type="radio" checked={approvals === "owner_or_admins"} onChange={() => setApprovals("owner_or_admins")} /> {t("share.approvals.owner_or_admins")}</label>
       </fieldset>
       {bot.sharing && <MemberChatsSetting bot={bot} />}{/* EQU07 (MemberChats.tsx) */}
+      {bot.sharing && <MemberPrefsOwner bot={bot} />}{/* V1-040: counts only (AboutMe.tsx) */}
       <p className="muted small"><Icon name="shield" size={13} /> {t("share.safety")}</p>
       <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
       <div className="row-end">
