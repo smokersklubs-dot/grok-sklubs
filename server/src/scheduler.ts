@@ -429,6 +429,7 @@ export function startScheduler() {
   for (const id of routines.enabledIds()) schedule(id);
   const guard = (fn: () => unknown) => () => { try { void Promise.resolve(fn()).catch((e) => console.error("[scheduler]", e)); } catch (e) { console.error("[scheduler]", e); } };
   setInterval(guard(() => { lastBeat = Date.now(); return tickRoutines(); }), 15_000).unref();
+  setInterval(guard(async()=>{if(process.env.MA03_REPORTING_ENABLED==="1")await (await import("./agent/mission-reporting-runtime.js")).sweepMissionReports();}), 15_000).unref();
   setInterval(guard(tickCheckins), 60_000).unref();
   setInterval(guard(tickDigests), 60_000).unref();
   setInterval(guard(consolidationSweep), 60_000).unref();
