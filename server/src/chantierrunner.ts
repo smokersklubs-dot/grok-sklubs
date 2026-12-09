@@ -18,6 +18,10 @@ import { createGoal, goalAction, goalRoundPrompt, goals, onGoalStatus, type Goal
 import { enqueue, runningThreads, tell } from "./agent/loop.js";
 import { ask as memoryAsk } from "./agent/memory.js";
 import { listFiles, readLibraryFile, storeBytes } from "./computer.js";
+import { randomUUID } from "node:crypto";
+import { q } from "./db.js";
+import { isPrivateBot } from "./agent/privatebots.js";
+import { verifiedInputCopy, newTransferBudget, type TransferReceipt } from "./workflow-verified-transfer.js";
 import { audit, bots, clip, now, rows, users, type BotRecord } from "./store.js";
 import { ct } from "./chantieri18n.js";
 import {
@@ -128,6 +132,34 @@ function canStart(c: ChantierRecord, key: string): boolean {
 }
 
 /** Copies the artifacts of the tasks `t` waits on into its bot's library, for this attempt. Bounded; text and binary. */
+function linkedWorkflow(c:ChantierRecord):boolean {
+  return !!q.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='workflow_chantier_links'") &&
+    !!q.get("SELECT 1 FROM workflow_chantier_links WHERE owner_id=? AND chantier_id=?",c.userId,c.id);
+}
+function workflowBotEligible(c:ChantierRecord,id:string):boolean {
+  const b=ownBot(c,id);
+  return !!b&&!b.hidden&&!b.parentId&&!b.listHidden&&!isPrivateBot(id);
+}
+function strictWorkflowInputs(c:ChantierRecord,plan:ChantierPlan,t:PlanTask,n:number):string[]{
+  if(!workflowBotEligible(c,c.plannerBotId)||plan.tasks.some(x=>!workflowBotEligible(c,x.botId)||(x.reviewerBotId&&!workflowBotEligible(c,x.reviewerBotId))))
+    throw Error("Workflow agent unavailable");
+  const batch=randomUUID();
+  const lines:string[]=[];
+  const budget=newTransferBudget();
+  const receipts:{upstream:string;receipt:TransferReceipt}[]=[];
+  for(const e of plan.edges.filter(x=>x.to===t.key)){
+    const up=plan.tasks.find(x=>x.key===e.from);
+    if(!up||tasks.get(c.id,up.key)?.state!=="accepted")throw Error("Required upstream not accepted");
+    const dest=inputDir(c.id,t.key,n)+"/batch-"+batch+"/"+up.key;
+    const receipt=verifiedInputCopy({list:listFiles,read:readLibraryFile,write:storeBytes},up.botId,outputDir(c.id,up.key),t.botId,dest,budget);
+    receipts.push({upstream:up.key,receipt});
+    lines.push("- "+dest+"/ — "+e.artifact+" ("+receipt.files+" verified files)");
+  }
+  if(receipts.length)q.tx(()=>{
+    for(const {upstream,receipt} of receipts)q.run("INSERT INTO workflow_transfer_receipts(chantier_id,task_key,attempt,batch_id,upstream_key,files,bytes,manifest_hash,verified_at) VALUES(?,?,?,?,?,?,?,?,?)",c.id,t.key,n,batch,upstream,receipt.files,receipt.bytes,receipt.manifestHash,now());
+  });
+  return lines;
+}
 function copyInputs(c: ChantierRecord, plan: ChantierPlan, t: PlanTask, n: number): string[] {
   const to = ownBot(c, t.botId)!;
   const lines: string[] = [];
@@ -192,12 +224,21 @@ function dispatch(c: ChantierRecord, t: PlanTask, report: FailureReport | null =
     return;
   }
   const n = st.attempts + 1;
+  let strictInputs:string[]|null=null;
+  if(linkedWorkflow(c)){
+    try{strictInputs=strictWorkflowInputs(c,plan,t,n);}
+    catch{
+      tasks.set(c.id,t.key,{state:"blocked",note:"Workflow input transfer or agent verification failed. No new goal dispatched."});
+      decisions.open(c.id,t.key,"blocked","Workflow input verification failed. Review the upstream files and agent permissions before retrying.",["retry","stop_branch"]);
+      return;
+    }
+  }
   let thread = st.thread;
   if (!thread || !rows.get(bot.id, bot.generation, thread)) {
     thread = rows.append(bot, { kind: "message", role: "assistant", text: ct(loc, "Chantier “{title}” — task “{task}”: running…", { title: c.title, task: t.title }) }, 0).seq;
     bots.bumpUnread(bot.id);
   }
-  const inputs = copyInputs(c, plan, t, n);
+  const inputs = strictInputs ?? copyInputs(c, plan, t, n);
   const g = createGoal(bot, { objective: ct(loc, "Chantier “{title}” — task “{task}” (attempt {n}/{max})", { title: clip(c.title, 80), task: t.title, n, max: plan.maxAttempts }), thread, origin: "chantier" });
   attempts.start(c.id, t.key, n, bot.id, g.id);
   tasks.set(c.id, t.key, { state: n > 1 ? "repairing" : "running", thread, goalId: g.id, attempts: n, note: "", ...(st.startedAt ? {} : { startedAt: now() }), endedAt: null });

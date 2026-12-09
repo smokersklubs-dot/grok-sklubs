@@ -23,6 +23,11 @@ q.run(`CREATE TABLE IF NOT EXISTS workflow_chantier_links (
  draft_id TEXT NOT NULL, revision INTEGER NOT NULL, fingerprint TEXT NOT NULL,
  chantier_id TEXT NOT NULL UNIQUE,
  PRIMARY KEY(owner_id,draft_id,revision))`);
+q.run(`CREATE TABLE IF NOT EXISTS workflow_transfer_receipts (
+ chantier_id TEXT NOT NULL REFERENCES chantiers(id) ON DELETE CASCADE,
+ task_key TEXT NOT NULL, attempt INTEGER NOT NULL, batch_id TEXT NOT NULL, upstream_key TEXT NOT NULL,
+ files INTEGER NOT NULL, bytes INTEGER NOT NULL, manifest_hash TEXT NOT NULL, verified_at INTEGER NOT NULL,
+ PRIMARY KEY(chantier_id,task_key,attempt,batch_id,upstream_key))`);
 function error(c: Context<E>, e: unknown) {
   if (e instanceof WorkflowStorageError) return c.json({ error: e.message }, e.status);
   if (e instanceof Error && (e.message.includes("Workflow") || e.message.includes("trigger") || e.message.includes("node")))
