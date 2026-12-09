@@ -9,6 +9,8 @@ export function NativeTerminalPanel({ botId }: { botId: string }) {
   const t = useT();
   const base = "/bots/" + enc(botId) + "/terminals";
   const [view, setView] = useState<View | null>(null);
+  const [profiles,setProfiles]=useState<{id:string;host:string;port:number;username:string}[]>([]);
+  const [profile,setProfile]=useState("");
   const [selected, setSelected] = useState("");
   const [output, setOutput] = useState("");
   const [draft, setDraft] = useState("");
@@ -29,8 +31,9 @@ export function NativeTerminalPanel({ botId }: { botId: string }) {
     active.current = true;
     const ac = new AbortController();
     api<View>("GET", base, undefined, ac.signal).then(r => { if (!ac.signal.aborted) setView(r); }).catch(() => {});
+    api<{profiles:{id:string;host:string;port:number;username:string}[]}>("GET","/bots/"+enc(botId)+"/terminal-ssh-profiles",undefined,ac.signal).then(r=>{if(!ac.signal.aborted)setProfiles(r.profiles);}).catch(()=>{});
     return () => { active.current = false; ac.abort(); };
-  }, [base]);
+  }, [base,botId]);
   const act = async (work: () => Promise<void>) => {
     if (request.current) return;
     request.current = true; setBusy(true); setError("");
@@ -63,6 +66,12 @@ export function NativeTerminalPanel({ botId }: { botId: string }) {
     </div>
     {view.unavailable && <p className="card-error" role="alert">{t("terminal.unavailable")}</p>}
     {!view.online && <p className="muted">{t("terminal.offline")}</p>}
+    {!!profiles.length && <div className="wb-card-actions">
+      <select aria-label="SSH" value={profile} onChange={e=>setProfile(e.target.value)} disabled={busy}>
+        <option value="">SSH</option>{profiles.map(p=><option key={p.id} value={p.id}>{p.id} · {p.username}@{p.host}:{p.port}</option>)}
+      </select>
+      <button type="button" className="btn btn-small" disabled={busy||!profile||view.unavailable||view.sessions.length>=4} onClick={()=>void act(async()=>{const r=await api<View>("POST",base+"/ssh",{profile});if(active.current){setView(r);setDraft("");}if(r.id)await capture(r.id);})}>{t("terminal.new")} SSH</button>
+    </div>}
     <select aria-label={t("terminal.select")} value={selected} disabled={busy} onChange={e => {
       const id=e.target.value; setSelected(id); setOutput(""); setDraft(""); if(id) void act(() => capture(id));
     }}>

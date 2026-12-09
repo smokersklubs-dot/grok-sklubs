@@ -9,7 +9,9 @@ import { terminalArgs, terminalId, terminalInput, terminalSessions, validTermina
 export const nativeTerminalEnabled = (bot: BotRecord) => process.env.SKLUBOT_NATIVE_TERMINAL === "1" &&
   !hostedMode() && config.shellEnabled && computerKind() === "linux" && bot.kind === "agent" && machineOf(bot.id) === bot.id;
 import { terminalDisplay } from "./competitor/terminal-display.js";
+import { sshProfiles } from "./competitor/ssh-profile.js";
 const busy = new Set<string>();
+export const terminalSshProfiles = (bot:BotRecord) => nativeTerminalEnabled(bot) ? sshProfiles(process.env.SKLUBOT_SSH_PROFILES,bot.userId,bot.id).map(p=>({id:p.id,host:p.host,port:p.port,username:p.username})) : [];
 type Command = (args: string[], input?: string) => ReturnType<typeof docker>;
 const checked = async (run: Command, args: string[], input?: string) => {
   const result = await run(args, input);
@@ -28,6 +30,8 @@ export async function nativeTerminal(bot: BotRecord, action: "list" | "create" |
     return fail(404, "Native terminal is not enabled for this computer.");
   }
   if (action !== "list" && action !== "create" && !validTerminalId(id)) return fail(404, "Terminal does not exist.");
+  const profile = action === "create" && value !== undefined ? sshProfiles(process.env.SKLUBOT_SSH_PROFILES,bot.userId,bot.id).find(p=>p.id===value) : undefined;
+  if(action==="create" && value!==undefined && !profile) return fail(404,"SSH profile does not exist.");
   const input = action === "input" ? terminalInput(value) : null;
   if (action === "input" && !input) return fail(400, "Send one supported key or up to 4096 bytes of plain text.");
   if (busy.has(bot.id)) return fail(409, "A terminal operation is already in progress.");
@@ -41,8 +45,8 @@ export async function nativeTerminal(bot: BotRecord, action: "list" | "create" |
       if (action === "create") {
         if (sessions.length >= TERMINAL_LIMIT) return fail(409, "Four terminals at most per computer.");
         const created = terminalId();
-        await checked(run, terminalArgs("create", created));
-        audit(bot.userId, "computer", "Owner opened a native terminal", bot.id);
+        await checked(run, terminalArgs("create", created, "", profile));
+        audit(bot.userId, "computer", profile ? "Owner opened authorized SSH terminal: "+profile.id : "Owner opened a native terminal", bot.id);
         return { enabled: true, online: true, sessions: [...sessions, created], id: created };
       }
       if (!sessions.includes(id)) return fail(404, "Terminal does not exist.");

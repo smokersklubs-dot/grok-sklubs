@@ -14,11 +14,12 @@ export function terminalInput(value: unknown): { text: string } | { key: string 
   if (typeof o.text === "string" && o.text.length > 0 && Buffer.byteLength(o.text) <= 4096 && !/[\x00-\x1f\x7f-\x9f]/.test(o.text)) return { text: o.text };
   return null;
 }
-export function terminalArgs(op: "list" | "create" | "capture" | "close" | "key", id = "", key = ""): string[] {
+import { sshCommand, type SshProfile } from "./ssh-profile.js";
+export function terminalArgs(op: "list" | "create" | "capture" | "close" | "key", id = "", key = "", profile?: SshProfile): string[] {
   if (op === "list") return [...prefix, "list-sessions", "-F", "#{session_name}"];
   if (!validTerminalId(id)) throw Error("Invalid terminal id");
   if (op === "create") return [...prefix, "new-session", "-d", "-s", id, "-x", "100", "-y", "28", "-c", "/root/files",
-    "exec env HISTFILE=/dev/null timeout --foreground -k 5s 3600s bash --noprofile --norc -i"];
+    profile ? sshCommand(profile) : "exec env HISTFILE=/dev/null timeout --foreground -k 5s 3600s bash --noprofile --norc -i"];
   if (op === "capture") return [...prefix, "capture-pane", "-p", "-e", "-J", "-S", "-200", "-t", id + ":0.0"];
   if (op === "close") return [...prefix, "kill-session", "-t", "=" + id];
   if (!keys.has(key)) throw Error("Invalid terminal key");

@@ -33,7 +33,7 @@ export function terminalUpgrade(req:IncomingMessage,socket:Duplex,head:Buffer):b
 }
 function pipe(ws:WebSocket,botId:string,id:string,uid:string,token:string) {
   open.add(botId);
-  let closed=false,busy=false,last="",lastId=0,alive=true;
+  let closed=false,busy=false,last="",lastId=0,alive=true,windowStart=Date.now(),frames=0;
   const cleanup=()=>{if(closed)return;closed=true;clearInterval(timer);clearInterval(heartbeat);open.delete(botId);};
   const close=(code=1008)=>{cleanup();ws.close(code);};
   const authorized=()=>{const u=userForToken(token);const b=u?.id===uid&&!emailGateBlocks(uid)?bots.owned(uid,botId):null;return b&&nativeTerminalEnabled(b)?b:null;};
@@ -51,6 +51,8 @@ function pipe(ws:WebSocket,botId:string,id:string,uid:string,token:string) {
   ws.on("close",cleanup);ws.on("error",()=>{cleanup();ws.terminate();});
   ws.on("message",(data,isBinary)=>{
     if(closed)return;
+    if(Date.now()-windowStart>=1000){windowStart=Date.now();frames=0;}
+    if(++frames>20){close(1008);return;}
     const b=authorized();if(!b){close();return;}
     const frame=isBinary?null:parseTerminalFrame(data.toString());if(!frame){close();return;}
     if(frame.type==="refresh"){return;} // fixed polling cadence; client cannot amplify Docker calls
