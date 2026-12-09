@@ -17,9 +17,11 @@ import type { UserRecord } from "./store.js";
 import { teamQuestions } from "./teamask.js";
 import { teamBrief } from "./teambrief.js";
 import { followedTasks, setAssignee, startFollowUps } from "./teamfollowup.js";
+import { registerTeamWatchRoutes } from "./teamwatch.js";
 
 export function registerTeamBriefRoutes<E extends { Variables: { user: UserRecord } }>(api: Hono<E>) {
   startFollowUps();
+  registerTeamWatchRoutes(api); // V1-030 « Alertes de projet » (teamwatch.ts)
   api.get("/workspaces/:wid/brief", (c) => c.json(teamBrief.view(c.get("user").id, c.req.param("wid"))));
   api.put("/workspaces/:wid/brief", async (c) => c.json(teamBrief.save(c.get("user").id, c.req.param("wid"), (await body(c)).text)));
   api.get("/workspaces/:wid/brief/versions/:id", (c) => c.json(teamBrief.version(c.get("user").id, c.req.param("wid"), Number(c.req.param("id")))));

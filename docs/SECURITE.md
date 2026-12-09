@@ -178,6 +178,24 @@ Le panneau dit aussi, sans rien cacher, ce que le bot utilise d'autre : tes cons
 
 Limites connues : c'est une relecture par règles, pas une compréhension. Une information privée reformulée avec d'autres mots n'est pas reconnue ; une adresse ou un numéro publics peuvent être signalés à tort. La décision reste la tienne.
 
+## Alertes de projet envoyées à un membre (09/12/2026)
+
+Un bot partagé peut prévenir un membre de l'espace qu'un projet a besoin de lui (docs/TABLEAU.md, « Alertes de
+projet »). Ce que ce membre reçoit est limité :
+
+- il doit **avoir accès au bot** (sa liste d'accès dans l'espace) ; sinon l'alerte va au propriétaire ;
+- l'argent, les suppressions, le coffre, l'ordinateur du propriétaire, ce qui ne s'annule pas et les publications ne
+  partent **jamais** chez un membre ;
+- le texte passe par la relecture « avant de poster dans un groupe » (sans modèle) : secrets, valeurs du coffre,
+  cartes, IBAN, adresses e-mail et téléphones, montants avec un coût, lignes de la mémoire du bot ou des préférences
+  d'une autre personne, et **8 mots de suite** de ce que le propriétaire ou un autre membre a écrit au bot, ou de ce
+  que la veille a lu dans les e-mails, fichiers et messages du propriétaire, sont **retirés** avant l'envoi ;
+- la veille a pour consigne d'écrire au niveau du projet (ce qui est en jeu, la prochaine étape), jamais de recopier ;
+- le propriétaire voit à qui chaque alerte est partie, et si des détails ont été retirés.
+
+Limite : comme pour les groupes, une information privée reformulée avec d'autres mots n'est pas reconnue par la
+relecture ; seule la consigne de la veille l'évite.
+
 ## Code QR du téléphone, code par e-mail (29/11/2026)
 
 - **Connecter mon téléphone** (Réglages → Sécurité) : un code QR à usage unique, valable 2 minutes, jamais le mot de passe ; l'appli demande « Se connecter à <adresse> ? » avant de s'en servir ; l'alerte « nouvel appareil » part comme pour toute connexion ; chaque téléphone connecté ainsi est listé et peut être déconnecté.

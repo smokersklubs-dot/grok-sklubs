@@ -8,6 +8,7 @@ import { Icon } from "./Icon";
 import { ConfirmButton, ErrorNote, Loading, Toggle } from "./ui";
 import type { FollowedTask, FollowUpSettings, TeamBriefSaved, TeamBriefView, TeamQuestion } from "../../../server/src/clientshared/teambrief";
 import "./TeamBrief.css";
+import { TeamWatchPanel } from "./TeamWatch";
 
 /* =====================================================================================
  * Spec 09 — « Fiche objectifs et priorités » (V1-034), relance du travail en suspens (V1-032) and
@@ -146,6 +147,7 @@ export function TeamBriefPanel({ ws, meId, members }: { ws: Workspace; meId: str
       </section>
       <FollowUps ws={ws} meId={meId} members={members} settings={brief.followUp} canEdit={brief.canEdit} onSettings={(followUp) => setBrief({ ...brief, followUp })} />
       <Decisions ws={ws} />
+      <TeamWatchPanel ws={ws} />
     </>
   );
 }

@@ -206,6 +206,42 @@ Code : `server/src/teambrief.ts`, `teamfollowup.ts`, `teamask.ts`, `teambriefrou
 Pas encore vérifié : le refus d'une offre hébergée sans bots partagés dans l'interface, et l'envoi réel des
 notifications sur téléphone.
 
+## Alertes de projet : le bot prévient la bonne personne (Spec 09 : V1-030)
+
+Dans Réglages → **Espaces d'équipe**, sous « Décisions qui t'attendent ». Comme la fiche, cela ne vaut que pour les bots
+**partagés** dans l'espace.
+
+- **Ce que le bot surveille** : le tableau de travail du bot (sans appel à un modèle, toutes les 30 minutes) et, si
+  les relances proactives du bot sont allumées, sa veille, qui lit maintenant aussi le tableau et la fiche de l'équipe.
+  Il repère : une tâche **bloquée** que d'autres tâches attendent ; une tâche **à relire depuis plus d'un jour** dont
+  d'autres dépendent ; une tâche lancée dont la **date de début est passée** depuis un jour et qui attend toujours ;
+  une tâche nommée dans les **« Priorités »** de la fiche que personne n'a lancée pendant que d'autres travaux du bot
+  tournent. La veille peut aussi signaler une échéance en danger ou un message client resté sans réponse sur une
+  priorité (outil `team_alert`).
+- **Qui est prévenu** : la personne choisie pour la tâche (« Responsable », voir les relances), sinon la personne que
+  la partie **« Qui décide quoi »** de la fiche nomme pour ce sujet (une ligne qui nomme une seule personne ayant accès
+  au bot et qui partage un mot avec la tâche), sinon le propriétaire du bot. L'argent, les suppressions, le coffre,
+  l'ordinateur du propriétaire, ce qui ne s'annule pas et les publications vont **toujours au propriétaire** (depuis
+  la veille, sous forme de relance proactive, comme avant).
+- **Comment** : un message du bot dans **la conversation privée** de cette personne avec lui, plus une notification.
+  Il dit ce qui est en jeu, la **prochaine étape**, et comment répondre dans la carte « Alertes de projet » :
+  « C'est noté », « Plus tard » (l'alerte revient un jour plus tard) ou « Pas pour moi » (elle passe au propriétaire,
+  et la suite de ce sujet ira chez lui).
+- **Ce que la personne voit** : seulement ce dont le projet a besoin. Le texte passe par la même relecture que pour un
+  groupe (voir docs/SECURITE.md, « Alertes de projet ») : rien de la boîte mail du propriétaire, de ses messages ou de
+  ceux des autres membres n'est recopié.
+- **Limites** : au plus **N alertes par personne et par jour** (3 par défaut, de 1 à 10, réglé par le propriétaire ou
+  un admin de l'espace, avec un interrupteur qui coupe tout). Une alerte non envoyée à cause de la limite repart le
+  lendemain. Le même sujet n'est **jamais renvoyé** tant qu'il ne change pas (nouvelle raison de blocage, nouvelle
+  date…). La veille envoie au plus 3 alertes par passage.
+- **Le propriétaire** reçoit, dans le chat du bot, un court **résumé** de chaque passage : à qui, quel titre (rien des
+  conversations des membres). La carte lui montre aussi « Envoyées par tes bots » avec l'état de chaque alerte.
+
+Code : `server/src/teamwatch.ts`, `teamwatchi18n.ts`, `clientshared/teamwatch.ts`, la veille dans
+`server/src/agent/nudges.ts` ; web `TeamWatch.tsx`. Test : `server/test/team-watch.test.ts`.
+Pas encore vérifié : une vraie veille avec un modèle et de vrais e-mails (le test utilise un modèle simulé), et l'envoi
+réel des notifications sur téléphone.
+
 ## Limites connues
 
 - Le rejeu d'un parcours utilise le navigateur du bot : s'il travaille en même temps dans ce navigateur, les deux se

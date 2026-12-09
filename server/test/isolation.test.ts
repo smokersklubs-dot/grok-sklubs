@@ -285,6 +285,8 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     // Spec 09 V1-032/V1-034 (teambriefroutes.ts) reuse "versions:id" (version 1 of A's team brief) and "tasks:taskId" above.
     // V1-040/045 (memberprefs.ts): a preference line (only its person may change it), a person whose lines the owner deletes.
     "prefs:prefId": "mp_alpha", "member-prefs:uid": userA,
+    // V1-030 (teamwatch.ts): a project alert sent to A (only the person alerted may answer it).
+    "alerts:aid": "ta_alpha",
   };
   if (param === "action" && prev2 === "reach") return "login";
   if (param === "rid" && prev2 === "resources") return "a_conn";
@@ -372,6 +374,8 @@ const VIEWER_WORKSPACE: Record<string, number> = {
   // Spec 09 (teambriefroutes.ts): the team brief is read by every member, viewers too; the follow-ups and the questions
   // they list are the caller's own (none here). Writing the brief or its follow-ups is the owner's and admins' (403).
   "GET /workspaces/:wid/brief": 200, "GET /workspaces/:wid/brief/versions/:id": 200, "GET /workspaces/:wid/followup/tasks": 200, "GET /workspaces/:wid/questions": 200,
+  // V1-030 (teamwatch.ts): the project alerts' settings and the caller's own alerts (none here); changing them is the managers'.
+  "GET /workspaces/:wid/watch": 200,
 };
 
 interface RouteRef { app: typeof api | typeof site; method: string; path: string; key: string }
