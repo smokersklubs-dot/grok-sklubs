@@ -10,6 +10,7 @@
 import type { StudioEffect } from "../../../server/src/studioeffects.ts";
 import { surface } from "./studioPresets.ts";
 import { gradePixel } from "./studioColorGrade.ts";
+import { tryGpuColorEffect } from "./studioGpuEffects.ts";
 
 type Ctx = CanvasRenderingContext2D;
 const clamp01 = (n: number) => (n <= 0 ? 0 : n >= 1 ? 1 : n);
@@ -275,6 +276,7 @@ export function applyEffect(ctx: Ctx, fx: StudioEffect, w: number, h: number, t:
     }
     case "exposure": case "contrast": case "saturation": case "temperature": {
       const tint = rgbOf(fx.color ?? "#ffb36b");
+      if(tryGpuColorEffect(ctx,fx.id,w,h,a,tint))break;
       const factor = fx.id === "exposure" ? Math.pow(2, a) : 1 + a;
       perPixel(ctx, w, h, (r,g,b,out) => {
         const channels = [r,g,b], light = luma(r,g,b);
