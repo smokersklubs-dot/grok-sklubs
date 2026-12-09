@@ -32,3 +32,29 @@ test("UC04.6 rejects ambiguous tools and local command execution",()=>{
  const l=capabilityProjection([local])[0]!;
  assert.throws(()=>bindUniversalRead([local],l.id,l.schemaHash!,{limit:2},inv));
 });
+
+test("UC04.6 template GET parameters are bound to an exact approved endpoint",()=>{
+ const conn={id:"api-a",name:"API",baseUrl:"https://example.test/v1",host:"example.test",secret:"key-ref",status:"active",endpoints:[{method:"GET",path:"/customers/{id}/orders/{order}"}]};
+ const schema=httpReadSchema(conn,conn.endpoints[0]!.path)!;
+ const source:CapabilitySource={adapter:"http",connectionId:conn.id,connectionName:conn.name,connectionState:"approved-not-tested",operation:"GET "+conn.endpoints[0]!.path,effect:"read-declared",schema};
+ const cap=capabilityProjection([source])[0]!;
+ const i={...inv,builtin:new Map([["api_get",{}]])};
+ const args={id:"customer-123",order:"A_42"};
+ const binding=bindUniversalRead([source],cap.id,cap.schemaHash!,args,i);
+ assert.equal(binding.input.path,"/customers/customer-123/orders/A_42");
+ assert.equal(binding.input.endpoint_template,conn.endpoints[0]!.path);
+ assert.deepEqual(JSON.parse(JSON.stringify(binding.input.path_params)),args);
+ for(const id of ["../admin","%2f","a/b","a?b","a#b","a\\b","..","https://example.test",""]){
+  assert.throws(()=>bindUniversalRead([source],cap.id,cap.schemaHash!,{id,order:"A_42"},i));
+ }
+ assert.throws(()=>bindUniversalRead([source],cap.id,cap.schemaHash!,{id:12,order:"A_42"},i));
+ assert.throws(()=>bindUniversalRead([source],cap.id,cap.schemaHash!,{id:"A"},i));
+ assert.throws(()=>bindUniversalRead([source],cap.id,cap.schemaHash!,{...args,query:"x"},i));
+});
+test("UC04.6 refuses unsupported template syntax and undeclared endpoint",()=>{
+ const conn={id:"api-a",name:"API",baseUrl:"https://example.test/v1",host:"example.test",secret:"key-ref",status:"active",endpoints:[{method:"GET",path:"/items/{id}"}]};
+ assert.equal(httpReadSchema(conn,"/other/{id}"),undefined);
+ for(const path of ["/items/{id}/{id}","/items/pre-{id}","/items/{constructor}","/items/../{id}","/items/{id}?q=x"]){
+  assert.equal(httpReadSchema({...conn,endpoints:[{method:"GET",path}]},path),undefined);
+ }
+});
