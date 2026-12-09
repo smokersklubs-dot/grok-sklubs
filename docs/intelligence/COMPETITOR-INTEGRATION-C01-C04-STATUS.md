@@ -60,3 +60,29 @@ The existing CommandView now contains a collapsible organization panel, with the
 
 ## Strategic Chief of Staff Engine — tranche 2
 Persistent owner-scoped objectives, department assignment, P1–P5 priority, deadline and overdue projection, native Chantier progress, current summary and durable metadata-event history. New authenticated routes GET/POST /command/objectives, PATCH /command/objectives/:id and POST /command/objectives/:id/draft. Draft creation is transactional and idempotent per objective; department assignment requires its current eligible lead. No agent starts and no model call is made by draft creation; the existing Chantier page lets the owner request the native AI planner, inspect requirements/dependencies/checks and explicitly approve execution. Strategy has no independent scheduler or execution grants. UI integrated into the existing Chief of Staff with real APIs, FR/EN copy, account fencing and manual refresh; other locales fall back to English. Strategic plans exclude private/hidden/child/foreign agents in the planner roster, proposal validation, approval, dispatch, review and decision retry paths. Existing in-flight turns are not forcibly cancelled by this change; full revocation/goal-resume qualification remains required. Strategic plans do not consume unscoped learned lessons or create new general lessons. This does not certify all existing memory paths or collective-data isolation. Priority and deadlines are strategic metadata, not new global execution ordering. Current report is on demand, not scheduled daily/weekly. Resource Guardian remains explicitly not-connected until CM07 integration. Tests for ownership, persistent metadata, deadline, idempotency and strategic private-agent restrictions written; compilation and CI not established here. No main merge, deployment, paid call or live provider execution in this tranche.
+
+
+## OSA04 — registre de reprise et critères de réception (2026-12-09)
+
+Référence de code : 4720be56fcdc041db23fe22db4d0423c9b218e34. La publication des quatre fichiers de politique terminal a réussi. Le serveur natif utilise SQLite (db.ts, migrations versionnées), tandis que PostgreSQL appartient au chantier de l'orchestrateur central : ne pas créer un deuxième moteur ou une nouvelle base sans décision d'architecture. Le chemin Git API /git/commits/{sha} expose tree.sha ; la publication atomique reste à qualifier. Les travaux suivants sont explicitement ouverts.
+
+| Module | Travail | État au point de reprise |
+| --- | --- | --- |
+| OSA04.1 | Registre persistant natif, propriétaire/bot/session, réconciliation tmux, migration et sauvegarde | Architecture identifiée, non codé |
+| OSA04.2 | Verrouillage distribué, fencing, prévention de la double exécution et reprise sûre des opérations incertaines | À coder |
+| OSA04.3 | Reconnexion sécurisée, réautorisation, révocation, aucun rejeu automatique | Partiel |
+| OSA04.4 | Récupération après redémarrage, état inconnu explicite, checkpoints des missions | À coder |
+| OSA04.5 | Resource Guardian et réservations CPU/GPU/RAM via CM07 PR #118 | À raccorder, aucun second ledger |
+| OSA04.6 | Sessions longues, politique opérateur | Code publié : 1–16 sessions, 60–86400 secondes, défauts 4/3600 ; tests à qualifier |
+| OSA04.7 | Historique privé, rétention, suppression, isolation, aucun secret en clair | À coder |
+| OSA04.8 | SFTP autorisé et isolé, limites, validation chemins, host keys | À coder |
+| OSA04.9 | Streaming PTY intégral, flux borné et backpressure | Partiel : snapshots WebSocket, pas de PTY brut |
+| OSA04.10 | Qualification complète, CI, Android, Docker, navigateur, SSH réel, Coolify, rollback | À réaliser |
+
+### Conditions impératives de livraison
+- Fermer le navigateur pendant une mission, redémarrer le serveur Coolify, déconnecter le PC GPU, basculer vers Contabo seulement si admissible, interrompre SSH, reconnecter un terminal, exécuter des agents concurrents, récupérer une erreur sans répéter une action incertaine, refuser les accès inter-comptes.
+- Distinguer une session tmux encore vivante de la restauration de métadonnées et d'une mission reprise depuis un checkpoint ; ne jamais annoncer la restauration d'un processus perdu.
+- Respecter AGENTS.md : intégration native, identité graphique, services réels, licences, aucune fonctionnalité fictive, aucune dépendance payante, aucune collecte/indexation des données privées SKLUBS par Deep Scanner ou mémoire collective sans autorisation distincte pour un espace privé.
+- Coordonner les PR parallèles et les numéros de migrations, vérifier intégrité, isolation et sauvegarde avant migration ; retour arrière testé. Aucun merge ni déploiement avant qualification. Ne pas confondre tests écrits, tests exécutés et preuve de production.
+
+Dernière observation CI au commit de référence : CI générale et Android en cours ; aucun résultat final établi à ce point de reprise. Aucun nouveau code fonctionnel OSA04.1/04.2 ni déploiement n'est revendiqué par cette note. Coût supplémentaire : 0 €.
