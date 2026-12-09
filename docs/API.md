@@ -632,6 +632,8 @@ Spec: `docs/cleanroom/07-n8n-nod.md` (A1, A2, A3, A4, A6, A8, A11). Contract: `s
 | PATCH | `/rules/:id` | `{ text?, enabled? }` | `{ rule }` |
 | DELETE | `/rules/:id` | – | `{ ok }` |
 | PUT | `/rules/reviewer` | `{ model }` (`""` = AUX_MODEL / the bot's model) | `RulesState` |
+| GET | `/rules/lists` | — | `{ allow, block }`: the reviewer's « autoriser / bloquer » lists (Spec 09 V1-065, `server/src/reviewlists.ts`) |
+| PUT | `/rules/lists` | `{ allow?, block? }` (lines; 30 at most, 200 characters each) | `{ allow, block }`. A reviewer's "deny" is a real block: the action does not run, the bot says why and how to undo it |
 
 Rules also go into every concerned bot's system prompt ("a rule that says to ask first wins over everything").
 

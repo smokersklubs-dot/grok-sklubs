@@ -37,9 +37,18 @@ const FR: Record<string, string> = {
   "🔒 Files are not taken in a group: send them to {bot} in a direct message.": "🔒 Les fichiers ne sont pas pris dans un groupe : envoie-les à {bot} en message privé.",
   "Conversation with {name} on {channel}": "Conversation avec {name} sur {channel}",
   "{name} asks to talk to {bot} on {channel} (code {code}).": "{name} demande à parler à {bot} sur {channel} (code {code}).",
+  // Matrix (matrix.ts): no buttons, no end-to-end encryption, the homeserver and access token typed in the settings.
+  "Answer “yes” or “no” (as a reply to this message if several questions wait).": "Réponds « oui » ou « non » (en réponse à ce message si plusieurs questions attendent).",
+  "🔒 This room is end-to-end encrypted: {bot} cannot read it. Create a room with encryption turned off, invite {bot} there and write to it in that room.":
+    "🔒 Ce salon est chiffré de bout en bout : {bot} ne peut pas le lire. Crée un salon sans chiffrement, invites-y {bot} et écris-lui dans ce salon.",
+  "Enter the homeserver address (for example https://matrix.org).": "Indique l'adresse du serveur d'accueil (par exemple https://matrix.org).",
+  "That does not look like a Matrix access token (Element → Settings → Help & About → Advanced → Access token).": "Ce n'est pas un jeton d'accès Matrix (Element → Paramètres → Aide et à propos → Avancé → Jeton d'accès).",
+  "The homeserver refused this access token ({why}).": "Le serveur d'accueil refuse ce jeton d'accès ({why}).",
+  "The homeserver address points to a private or local network: refused.": "L'adresse du serveur d'accueil pointe vers un réseau privé ou local : refusé.",
+  "Could not reach the homeserver ({why}).": "Impossible de joindre le serveur d'accueil ({why}).",
 };
 
 export const chText = (locale: Locale | undefined, en: string, vars: Record<string, string | number> = {}) =>
   localize(locale, en, FR).replace(/\{(\w+)\}/g, (_m, k) => String(vars[k] ?? ""));
 
-export const CHANNEL_LABEL: Record<string, string> = { telegram: "Telegram", slack: "Slack", discord: "Discord", imap: "IMAP" };
+export const CHANNEL_LABEL: Record<string, string> = { telegram: "Telegram", slack: "Slack", discord: "Discord", matrix: "Matrix", imap: "IMAP" };

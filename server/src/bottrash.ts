@@ -8,7 +8,7 @@ import { audit, bots, clip, newId, now, type BotRecord } from "./store.js";
  * new bot from that copy (the usual limits apply: plan, team size), « Supprimer pour de bon » forgets it, and a copy is
  * forgotten by itself after TRASH_DAYS days.
  *
- * Never copied (and so never given back): secrets and channel tokens (Telegram, Slack, Discord, mail, webhooks, API
+ * Never copied (and so never given back): secrets and channel tokens (Telegram, Slack, Discord, Matrix, mail, webhooks, API
  * keys of the bot), approvals and runtime state, its computer and its files (they are deleted with the bot, and the
  * preview says so before the owner confirms).
  */

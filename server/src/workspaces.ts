@@ -3,6 +3,7 @@ import { setAudience } from "./bus.js"; import { isPrivateMemberText, memberChat
 import { config } from "./config.js";
 import { bots, newId, now, publicBot, randomToken, rows, sha256, users, type BotRecord } from "./store.js";
 import { ROLE_PERMISSIONS, WORKSPACE_ROLES, type ApprovalRule, type Bot, type BotShare, type MemberUsage, type SharedAccess, type Workspace, type WorkspaceAdmin, type WorkspaceAuditEntry, type WorkspaceInvite, type WorkspaceMember, type WorkspaceResource, type WorkspaceRole } from "./shared.js";
+import { requirePlanFeature } from "./hosted.js";
 
 /**
  * Workspaces (wave 6): bots shared among several people.
@@ -245,6 +246,7 @@ export const shares = {
   set(bot: BotRecord, actorId: string, f: { workspaceId?: unknown; access?: unknown; memberIds?: unknown; approvals?: unknown }): BotShare {
     if (bot.userId !== actorId) deny("That bot does not exist.");
     if (bot.kind !== "agent" || bot.hidden) throw new WorkspaceError(400, "Only one of your own bots can be shared.");
+    requirePlanFeature(actorId, "sharedAgents"); // V1-002: the plan's « bots partagés » switch
     const { ws } = requireRole(String(f.workspaceId ?? ""), actorId, (p) => p.botSettings || p.talk);
     const members = new Set(workspaces.memberIds(ws.id));
     const list = Array.isArray(f.memberIds) ? [...new Set(f.memberIds.filter((m): m is string => typeof m === "string" && members.has(m) && m !== actorId))].slice(0, 500) : [];

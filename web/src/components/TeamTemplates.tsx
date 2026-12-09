@@ -61,6 +61,20 @@ export function TemplatesModal({ onClose, tab: initialTab = "gallery" }: { onClo
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const owner = useStore((s) => s.serverOwner === true || s.hosted?.operator === true);
+  const unshare = async (tp: TemplateSummary) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api("DELETE", `/templates/server/${encodeURIComponent(tp.id)}`);
+      setTemplates((cur) => (cur ?? []).filter((x) => x.id !== tp.id));
+      useStore.getState().showToast(t("tpl.serverRemoved"));
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   useEffect(() => {
     let alive = true;
@@ -172,12 +186,12 @@ export function TemplatesModal({ onClose, tab: initialTab = "gallery" }: { onClo
                 {templates !== null && shown.length === 0 && <p className="muted small">{t("tpl.none")}</p>}
                 <ul className="tpl-grid">
                   {shown.map((tp) => (
-                    <li key={tp.id}>
+                    <li key={tp.id} className={tp.fromServer ? "tpl-item is-server" : "tpl-item"}>
                       <button type="button" className="tpl-card" disabled={busy} onClick={() => void read({ template: tp.id })} aria-label={`${t("tpl.use")} : ${tp.title}`}>
                         <span className="tpl-card-head">
                           <span className="tpl-icon"><Icon name={(TEMPLATE_ICONS as readonly string[]).includes(tp.icon) ? (tp.icon as IconName) : "users"} size={18} /></span>
                           <span className="tpl-card-title">{tp.title}</span>
-                          {tp.category && <span className="chip">{t(`tpl.cat.${tp.category}` as Key)}</span>}
+                          {tp.fromServer ? <span className="chip tpl-server-chip"><Icon name="users" size={11} /> {t("tpl.fromServer")}</span> : tp.category && <span className="chip">{t(`tpl.cat.${tp.category}` as Key)}</span>}
                         </span>
                         <span className="tpl-card-desc">{tp.description}</span>
                         <span className="tpl-card-foot">
@@ -187,6 +201,7 @@ export function TemplatesModal({ onClose, tab: initialTab = "gallery" }: { onClo
                           <span className="muted small">{t("tpl.counts", { bots: tp.bots.length, skills: tp.skills, routines: tp.routines })}</span>
                         </span>
                       </button>
+                      {tp.fromServer && owner && <button type="button" className="btn btn-ghost btn-small tpl-unshare" disabled={busy} onClick={() => void unshare(tp)} aria-label={`${t("tpl.serverRemove")} : ${tp.title}`}><Icon name="close" size={12} /> {t("tpl.serverRemove")}</button>}
                     </li>
                   ))}
                 </ul>
@@ -419,6 +434,22 @@ export function ExportTemplateModal({ onClose, sectionId, botIds }: { onClose: (
       setBusy(false);
     }
   };
+  const owner = useStore((s) => s.serverOwner === true || s.hosted?.operator === true);
+  const [shared, setShared] = useState(false);
+  const share = async () => {
+    if (!result) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api("POST", "/templates/server", { text: result.text });
+      setShared(true);
+      useStore.getState().showToast(t("tpl.serverShared"));
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
   const download = () => {
     if (!result) return;
     const a = document.createElement("a");
@@ -486,6 +517,7 @@ export function ExportTemplateModal({ onClose, sectionId, botIds }: { onClose: (
             <p className="callout is-ok"><Icon name="check" size={16} /> <span>{t("tpl.exportReady", { name: result.filename, n: result.bots })}</span></p>
             {result.masked > 0 && <p className="callout is-warn"><Icon name="lock" size={16} /> <span>{t("tpl.exportMasked", { n: result.masked })}</span></p>}
             <pre className="grok-prompt tpl-export-text" tabIndex={0} aria-label={result.filename}>{result.text}</pre>
+            {owner && <p className="note-line small"><Icon name="users" size={13} /> <span>{t(shared ? "tpl.serverShared" : "tpl.serverShareHint")}</span></p>}
             <p className="note-line small"><Icon name="lock" size={13} /> <span>{t("tpl.exportNever")}</span></p>
           </section>
         )}
@@ -499,8 +531,9 @@ export function ExportTemplateModal({ onClose, sectionId, botIds }: { onClose: (
           </>
         ) : (
           <>
-            <button type="button" className="btn btn-ghost" onClick={() => setResult(null)}><Icon name="arrowLeft" size={14} /> {t("tpl.exportEdit")}</button>
+            <button type="button" className="btn btn-ghost" onClick={() => { setResult(null); setShared(false); }}><Icon name="arrowLeft" size={14} /> {t("tpl.exportEdit")}</button>
             <CopyButton text={result.text} label={t("tpl.exportCopy")} className="btn" />
+            {owner && <button type="button" className="btn" disabled={busy || shared} onClick={() => void share()}><Icon name="users" size={14} /> {t(shared ? "tpl.serverDone" : "tpl.serverShare")}</button>}
             <button type="button" className="btn btn-primary" onClick={download}><Icon name="download" size={14} /> {t("tpl.exportDownload")}</button>
           </>
         )}

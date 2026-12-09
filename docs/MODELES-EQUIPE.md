@@ -10,6 +10,12 @@ assistant IA), que l'on peut partager, mettre sur GitHub, ou réimporter sur un 
   https, par exemple un lien brut GitHub).
 - **Exporter en modèle** : menu d'une section ou d'un bot dans la barre latérale, ou Réglages → Équipe. On coche les bots,
   on donne un titre ; Sklubot montre le fichier puis le télécharge.
+- **Modèles du serveur** (propriétaire seulement) : après *Exporter en modèle*, le bouton *Partager avec tous les
+  comptes* publie l'équipe dans la galerie de **chaque compte de ce serveur**, en tête, avec le badge « Ce serveur ».
+  Les clés et secrets sont masqués une seconde fois ; 40 modèles au plus. *Ne plus partager* (sur la carte) le retire ;
+  les bots déjà créés restent. Ces modèles n'apparaissent pas sur la page d'accueil publique. Fichiers :
+  `DATA_DIR/server-templates/srv-*.md` ; routes `POST /api/templates/server`, `DELETE /api/templates/server/:id`
+  (`server/src/servertemplateroutes.ts`).
 
 Code : `server/src/teamfile.ts` (lecture, écriture, aperçu, création), `server/templates/*.md` (la galerie),
 `web/src/components/TeamTemplates.tsx` (galerie, relecture, export). Tests : `server/test/team-templates.test.ts` et

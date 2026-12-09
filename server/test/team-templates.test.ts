@@ -505,3 +505,36 @@ test("address: fetched as it arrives, 200 KB at most, a web page refused, the so
     await new Promise<void>((ok) => server.close(() => ok()));
   }
 });
+
+test("server templates: the owner shares a team with every account, secrets masked; only the owner shares or removes; not on the public landing", async () => {
+  const file = tf.writeTeamFile({ ...SAMPLE, meta: { ...SAMPLE.meta, title: "Équipe du serveur" } }).replace("## Bot:", `Clé : ${SECRET_KEY}\n\n## Bot:`);
+  // B (not the owner) may not share.
+  assert.equal((await B("POST", "/templates/server", { text: file })).status, 403);
+  const shared = await A("POST", "/templates/server", { text: file });
+  assert.equal(shared.status, 200, shared.text);
+  assert.match(shared.json.id, /^srv-equipe-du-serveur$/);
+  assert.ok(shared.json.masked >= 1);
+  const onDisk = readdirSync(path.join(process.env.DATA_DIR!, "server-templates"));
+  assert.deepEqual(onDisk, [`${shared.json.id}.md`]);
+  // Every account sees it, marked, and can preview it; the key never comes back.
+  const gal = await B("GET", "/templates");
+  const mine = gal.json.templates.find((t: any) => t.id === shared.json.id);
+  assert.ok(mine?.fromServer, "B sees the shared template");
+  assert.ok(gal.json.templates.filter((t: any) => !t.fromServer).length >= 6, "the built-in ones are still there");
+  const pv = await B("POST", "/templates/preview", { template: shared.json.id });
+  assert.equal(pv.status, 200, pv.text);
+  assert.ok(!JSON.stringify(pv.json).includes(SECRET_KEY));
+  // A second share of the same title gets its own id; an empty team is refused.
+  assert.equal((await A("POST", "/templates/server", { text: file })).json.id, `${shared.json.id}-2`);
+  assert.equal((await A("POST", "/templates/server", { text: "" })).status, 400);
+  // The public landing lists the built-in gallery only.
+  const landing = await Nobody("GET", "/public/landing");
+  if (landing.status === 200) assert.ok(!landing.json.templates.some((t: any) => String(t.id).startsWith("srv-")));
+  // Removing: B may not; A may; then it is gone.
+  assert.equal((await B("DELETE", `/templates/server/${shared.json.id}`)).status, 403);
+  assert.equal((await A("DELETE", `/templates/server/${shared.json.id}`)).status, 200);
+  assert.equal((await A("DELETE", `/templates/server/${shared.json.id}`)).status, 404);
+  assert.equal((await A("DELETE", "/templates/server/../../etc")).status === 200, false);
+  assert.ok(!(await B("GET", "/templates")).json.templates.some((t: any) => t.id === shared.json.id));
+  await A("DELETE", `/templates/server/${shared.json.id}-2`);
+});

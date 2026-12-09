@@ -107,6 +107,8 @@ function PlanCard({ p, loc, onPick, index }: { p: HostedPlan; loc: string; onPic
     tn("ln.plan.pcAt", p.maxAwakeComputers ?? 1),
     ...(p.maxRoutines !== null ? [t("lp.price.routines", { n: p.maxRoutines })] : []),
     ...(p.storageGb !== null ? [t("lp.price.storage", { n: p.storageGb })] : []),
+    ...(p.sharedAgents ? [t("lp.price.shared")] : []),
+    ...(p.meetings ? [t("lp.price.meetings")] : []),
   ];
   return (
     <article className={`ln-plan pub-glow ln-reveal ${free ? "is-free" : ""}`} style={{ "--d": index } as React.CSSProperties}>

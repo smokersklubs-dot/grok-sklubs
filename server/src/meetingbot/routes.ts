@@ -6,6 +6,7 @@ import { body, fail } from "../routeinput.js";
 import { bots, type BotRecord, type UserRecord } from "../store.js";
 import { meetingLink, PLATFORM_LABEL, REFUSAL_WORDS } from "./links.js";
 import { guestNameFor, meetings, meetingSettings, MAX_MINUTES, MIN_MINUTES } from "./session.js";
+import { requirePlanFeature } from "../hosted.js";
 
 /**
  * L177 — the meeting dialog (web MeetingBotDialog.tsx). Owner only: every route checks that the bot is the caller's
@@ -49,6 +50,7 @@ export function registerMeetingBotRoutes(api: Hono<any>) {
     const b = own(c);
     const u = user(c);
     if (!mediaAvailable()) fail(400, tr(u.locale, "Meetings need the bot's own Linux computer, which this server does not give its bots."));
+    requirePlanFeature(u.id, "meetings"); // V1-002: the plan's « réunions » switch (off by default)
     const f = await body(c);
     if (f.confirm !== true) fail(400, tr(u.locale, "Confirm the card first."));
     const link = checked(c, b, f.url);

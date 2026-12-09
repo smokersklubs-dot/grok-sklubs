@@ -59,7 +59,7 @@ const TEXT = {
     newPlan: "Nouvelle offre", planId: "Identifiant (ex. pro)", kind: "Type", kFree: "Gratuit · clés du service", kIncluded: "Payant · clés du service", kByok: "Payant · clés du client",
     nameFr: "Nom (français)", nameEn: "Nom (anglais)", descFr: "Description (français)", descEn: "Description (anglais)",
     price: "Prix par mois (€)", aiBudget: "Budget IA par mois (€)", maxBots: "Bots max", maxAwake: "Ordinateurs allumés max", storageGb: "Stockage (Go)", maxRoutines: "Routines actives max",
-    emptyNoLimit: "vide = sans limite", publicPlan: "Proposée à l'inscription et sur la page Tarifs", archived: "Archivée (n'est plus proposée ; les comptes qui l'ont la gardent)", position: "Ordre",
+    emptyNoLimit: "vide = sans limite", featShared: "Bots partagés avec une équipe", featMeetings: "Réunions (les bots rejoignent une visio ; désactivé par défaut)", publicPlan: "Proposée à l'inscription et sur la page Tarifs", archived: "Archivée (n'est plus proposée ; les comptes qui l'ont la gardent)", position: "Ordre",
     savePlan: "Enregistrer l'offre", createPlan: "Créer l'offre",
     invIntro: "Un lien d'invitation crée un compte directement sur une offre (même quand les inscriptions sont fermées). Il ne sert qu'une fois. Lié à une adresse, seule cette adresse peut l'utiliser.",
     invEmail: "Adresse e-mail (facultatif)", invDays: "Valable (jours)", invCreate: "Créer le lien", invLink: "Lien (affiché une seule fois) :", invUsed: "utilisé", invExpires: "expire le {date}", invAny: "n'importe quelle adresse", invRemove: "Supprimer",
@@ -125,7 +125,7 @@ const TEXT = {
     newPlan: "New plan", planId: "Id (e.g. pro)", kind: "Kind", kFree: "Free · the service's keys", kIncluded: "Paid · the service's keys", kByok: "Paid · the customer's keys",
     nameFr: "Name (French)", nameEn: "Name (English)", descFr: "Description (French)", descEn: "Description (English)",
     price: "Price per month (€)", aiBudget: "AI budget per month (€)", maxBots: "Max bots", maxAwake: "Max computers awake", storageGb: "Storage (GB)", maxRoutines: "Max active routines",
-    emptyNoLimit: "empty = no limit", publicPlan: "Offered at sign-up and on the pricing page", archived: "Archived (no longer offered; accounts that have it keep it)", position: "Order",
+    emptyNoLimit: "empty = no limit", featShared: "Bots shared with a team", featMeetings: "Meetings (bots join a video call; off by default)", publicPlan: "Offered at sign-up and on the pricing page", archived: "Archived (no longer offered; accounts that have it keep it)", position: "Order",
     savePlan: "Save the plan", createPlan: "Create the plan",
     invIntro: "An invitation link creates an account directly on a plan (even when sign-ups are closed). It works once. Bound to an address, only that address can use it.",
     invEmail: "E-mail address (optional)", invDays: "Valid (days)", invCreate: "Create the link", invLink: "Link (shown only once):", invUsed: "used", invExpires: "expires on {date}", invAny: "any address", invRemove: "Remove",
@@ -587,7 +587,7 @@ const PLAN_NUMBERS: { key: "priceEur" | "aiBudgetEur" | "maxBots" | "maxAwakeCom
 
 function PlansTab({ plans, onChange, onError }: { plans: HostedPlan[]; onChange: (p: HostedPlan[]) => void; onError: (e: string | null) => void }) {
   const h = useH();
-  const blank: HostedPlan = { id: "", kind: "included", nameFr: "", nameEn: "", descriptionFr: "", descriptionEn: "", priceEur: 0, aiBudgetEur: 0, maxBots: null, maxAwakeComputers: null, storageGb: null, maxRoutines: null, public: true, position: plans.length, archived: false };
+  const blank: HostedPlan = { id: "", kind: "included", nameFr: "", nameEn: "", descriptionFr: "", descriptionEn: "", priceEur: 0, aiBudgetEur: 0, maxBots: null, maxAwakeComputers: null, storageGb: null, maxRoutines: null, public: true, position: plans.length, archived: false, sharedAgents: true, meetings: false };
   return (
     <div className="hosted-plan-editors">
       {plans.map((p) => <PlanEditor key={p.id} plan={p} onSaved={onChange} onError={onError} />)}
@@ -605,7 +605,7 @@ function PlanEditor({ plan, create, onSaved, onError }: { plan: HostedPlan; crea
   const base = useId();
   const [f, setF] = useState<Record<string, string | boolean>>(() => ({
     id: plan.id, kind: plan.kind, nameFr: plan.nameFr, nameEn: plan.nameEn, descriptionFr: plan.descriptionFr, descriptionEn: plan.descriptionEn,
-    ...Object.fromEntries(PLAN_NUMBERS.map((n) => [n.key, plan[n.key] === null ? "" : String(plan[n.key])])), public: plan.public, archived: plan.archived, position: String(plan.position),
+    ...Object.fromEntries(PLAN_NUMBERS.map((n) => [n.key, plan[n.key] === null ? "" : String(plan[n.key])])), public: plan.public, archived: plan.archived, position: String(plan.position), sharedAgents: plan.sharedAgents, meetings: plan.meetings,
   }));
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -651,6 +651,8 @@ function PlanEditor({ plan, create, onSaved, onError }: { plan: HostedPlan; crea
         </div>
       </div>
       <p className="field-hint">{h("emptyNoLimit")}</p>
+      <label className="hosted-check"><input type="checkbox" checked={!!f.sharedAgents} onChange={(e) => set("sharedAgents", e.target.checked)} /> {h("featShared")}</label>
+      <label className="hosted-check"><input type="checkbox" checked={!!f.meetings} onChange={(e) => set("meetings", e.target.checked)} /> {h("featMeetings")}</label>
       <label className="hosted-check"><input type="checkbox" checked={!!f.public} onChange={(e) => set("public", e.target.checked)} /> {h("publicPlan")}</label>
       {!create && <label className="hosted-check"><input type="checkbox" checked={!!f.archived} onChange={(e) => set("archived", e.target.checked)} /> {h("archived")}</label>}
       <div className="hosted-actions">
