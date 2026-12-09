@@ -109,7 +109,11 @@ let botId = "";
 const ctx = (extra: Record<string, unknown> = {}) => ({ bot: bots.byId(botId)!, user: users.byId(lea.id)!, depth: 0, signal: new AbortController().signal, thread: 0, ...extra }) as any;
 const tool = (name: string) => telephonyTools.find((t) => t.spec.name === name)!;
 const formOf = (s: Seen) => new URLSearchParams(s.body);
-const settle = () => new Promise((r) => setTimeout(r, 80));
+/** Waits (3 s at most) for an SMS sent to Twilio after index `from` (replies leave a moment after the webhook answered). */
+async function smsAfter(from: number): Promise<Seen> {
+  for (let i = 0; i < 60; i++) { const s = twilioSeen.slice(from).find((x) => x.url.endsWith("/Messages.json")); if (s) return s; await new Promise((r) => setTimeout(r, 50)); }
+  throw new Error("no SMS was sent");
+}
 /** A Monday at 11:00 in Paris, and a Sunday. */
 const MONDAY_11 = Date.UTC(2026, 11, 7, 10, 0);
 
@@ -279,26 +283,24 @@ test("SMS: STOP honoured at once; a stranger gets an access code; the owner's SM
   assert.match(String(refused.content), /STOP/);
   const before = twilioSeen.length;
   await hook("twilio/sms", { ...base, From: "+33633333333", Body: "Bonjour, c'est pour un devis", MessageSid: "SM2" });
-  const code = twilioSeen.slice(before).find((s) => s.url.endsWith("/Messages.json"));
+  const code = await smsAfter(before);
   assert.ok(code, "a reply SMS went out");
   assert.equal(formOf(code!).get("To"), "+33633333333");
   assert.match(formOf(code!).get("Body")!, /code/);
   assert.equal(access.list(botId).find((c: any) => c.externalId === "+33633333333")?.status, "pending");
   const n = twilioSeen.length;
   await hook("twilio/sms", { ...base, From: "+33600000001", Body: "!etat", MessageSid: "SM3" });
-  await settle();
-  assert.match(formOf(twilioSeen.slice(n).find((s) => s.url.endsWith("/Messages.json"))!).get("Body")!, /Réglages → Téléphonie/, "off by default: the sender of an SMS can be faked");
+  assert.match(formOf(await smsAfter(n)).get("Body")!, /Réglages → Téléphonie/, "off by default: the sender of an SMS can be faked");
   await call("PUT", "/telephony/rules", { ownerSmsCommands: true });
   const m = twilioSeen.length;
   await hook("twilio/sms", { ...base, From: "+33600000001", Body: "!etat", MessageSid: "SM4" });
-  await settle();
-  assert.match(formOf(twilioSeen.slice(m).find((s) => s.url.endsWith("/Messages.json"))!).get("Body")!, /Juno/);
+  assert.match(formOf(await smsAfter(m)).get("Body")!, /Juno/);
   // sms_send: the floor, signed as the owner's AI assistant.
   const s = tool("sms_send");
   assert.equal(s.gate!({ to: "+33612345678", text: "x" }, { botId, tainted: false })!.strict, true);
   const k = twilioSeen.length;
   assert.equal((await s.run({ to: "+33612345678", text: "Votre rendez-vous est confirmé." }, ctx())).isError, undefined);
-  assert.match(formOf(twilioSeen.slice(k).find((x) => x.url.endsWith("/Messages.json"))!).get("Body")!, /Votre rendez-vous est confirmé\.\n— Juno, assistant IA de Léa/);
+  assert.match(formOf(await smsAfter(k)).get("Body")!, /Votre rendez-vous est confirmé\.\n— Juno, assistant IA de Léa/);
 });
 
 test("approval by phone: only on the call we placed, one-time token, 1 = yes; never for an irreversible card", async () => {

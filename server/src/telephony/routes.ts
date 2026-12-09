@@ -154,7 +154,7 @@ export function registerTelephonyRoutes(api: Hono<E>) {
   }));
   api.put("/telephony/rules", (c) => run(c, async () => { savePhoneRules(user(c).id, await json(c)); return view(user(c).id); }));
   api.post("/telephony/dnc", (c) => run(c, async () => { const b = await json(c); dnc.add(user(c).id, b.number, b.note); return view(user(c).id); }));
-  api.delete("/telephony/dnc/:number", (c) => run(c, () => { dnc.remove(user(c).id, decodeURIComponent(c.req.param("number"))); return view(user(c).id); }));
+  api.delete("/telephony/dnc/:number", (c) => run(c, () => { if (!dnc.remove(user(c).id, decodeURIComponent(c.req.param("number")))) throw new TelephonyError(404, "This number is not in your list."); return view(user(c).id); }));
   api.put("/telephony/whatsapp", (c) => run(c, async () => {
     const u = user(c);
     saveWhatsApp(u.id, await json(c), (id) => bots.owned(u.id, id)?.kind === "agent");

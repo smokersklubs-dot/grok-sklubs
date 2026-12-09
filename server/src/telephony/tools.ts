@@ -4,12 +4,14 @@ import type { ToolSpec } from "../llm/types.js";
 import { access } from "../channelaccess.js";
 import { q } from "../db.js";
 import { audit, clip, users } from "../store.js";
-import { bindTicket, issueTicket } from "./phonebridge.js";
-import { liveCallOf } from "./phoneline.js";
+import { bindTicket, issueTicket } from "./tickets.js";
 import { phoneLog, phoneNumbers, phoneRules, refusalFor } from "./phonestore.js";
-import { sendSms } from "./sms.js";
 import { createTwilioCall, e164, streamUrl, TelephonyError, twilioCreds, twiml, xml } from "./twilio.js";
-import { inWindow, sendWhatsApp, whatsappView } from "./whatsapp.js";
+// The live call, SMS and WhatsApp modules are loaded when a tool runs: agent/loop.ts imports this file, and those
+// modules import the agent loop and the channels back (an import cycle at start-up otherwise).
+const live = () => import("./phoneline.js");
+const sms = () => import("./sms.js");
+const wa = () => import("./whatsapp.js");
 
 /**
  * The bot's phone tools (docs/TELEPHONIE.md). Every call or message to someone else is the deterministic floor: a card
@@ -30,7 +32,7 @@ const str = (description: string) => ({ type: "string", description });
 export function telephonyOffered(botId: string, userId: string, name: string): boolean {
   if (name === "phone_call") return !!phoneNumbers.lineOf(botId, "voice");
   if (name === "sms_send") return !!phoneNumbers.lineOf(botId, "sms");
-  if (name === "whatsapp_send") return whatsappView(userId).botId === botId;
+  if (name === "whatsapp_send") { try { return !!q.get("SELECT 1 FROM whatsapp_accounts WHERE user_id = ? AND bot_id = ?", userId, botId); } catch { return false; } }
   return !!q.get("SELECT 1 FROM phone_numbers WHERE bot_id = ? AND voice = 1", botId);
 }
 
@@ -87,7 +89,7 @@ export const telephonyTools: BuiltinTool[] = [
     spec: { name: "phone_call_transfer", description: "On a phone call you are on (in this thread): hand the caller over to your owner's own phone, when they ask to speak to your owner. Only to your owner's number, set by your owner.", inputSchema: obj({}) },
     activity: "messaging", label: "Transferring the call", group: "reach", audited: true,
     run: async (_a, c) => {
-      const call = liveCallOf(c.bot.id, c.thread ?? 0);
+      const call = (await live()).liveCallOf(c.bot.id, c.thread ?? 0);
       if (!call) return { isError: true, content: "You are not on a phone call in this thread." };
       try { return (await call.transfer()) ? { content: "The call is being transferred to your owner's phone.", summary: tr(c.user.locale, "transferred") } : { isError: true, content: "Transfers are off, or your owner set no number of their own (Settings → Telephony). Offer to take a message instead." }; }
       catch (err) { return fail(err); }
@@ -97,7 +99,7 @@ export const telephonyTools: BuiltinTool[] = [
     spec: { name: "phone_call_end", description: "On a phone call you are on (in this thread): hang up, after your goodbye has been heard.", inputSchema: obj({}) },
     activity: "messaging", label: "Hanging up", group: "reach",
     run: async (_a, c) => {
-      const call = liveCallOf(c.bot.id, c.thread ?? 0);
+      const call = (await live()).liveCallOf(c.bot.id, c.thread ?? 0);
       if (!call) return { isError: true, content: "You are not on a phone call in this thread." };
       void call.end();
       return { content: "The call ends once your last words are heard.", summary: tr(c.user.locale, "hung up"), endTurn: true };
@@ -122,7 +124,7 @@ export const telephonyTools: BuiltinTool[] = [
       if (!line) return { isError: true, content: "This bot has no phone number for SMS (Settings → Telephony)." };
       const owner = users.byId(c.bot.userId)?.name ?? "";
       const body = `${String(a.text ?? "").trim()}\n— ${tr(c.user.locale, "{bot}, AI assistant of {owner}", { bot: c.bot.name, owner })}`;
-      try { await sendSms(c.bot.userId, { botId: c.bot.id, from: line.number, to, body, kind: "message" }); return { content: `SMS sent to ${to}.`, summary: tr(c.user.locale, "sent") }; }
+      try { await (await sms()).sendSms(c.bot.userId, { botId: c.bot.id, from: line.number, to, body, kind: "message" }); return { content: `SMS sent to ${to}.`, summary: tr(c.user.locale, "sent") }; }
       catch (err) { return fail(err); }
     },
   },
@@ -140,9 +142,10 @@ export const telephonyTools: BuiltinTool[] = [
     }),
     run: async (a, c) => {
       const to = String(a.to ?? "").replace(/[^\d]/g, "");
-      const wa = whatsappView(c.bot.userId);
-      if (wa.botId !== c.bot.id) return { isError: true, content: "WhatsApp is not given to you (Settings → Telephony)." };
-      const known = `+${to}` === wa.ownerNumber || access.isAllowed(c.bot.id, "whatsapp", to);
+      const { inWindow, sendWhatsApp, whatsappView } = await wa();
+      const view = whatsappView(c.bot.userId);
+      if (view.botId !== c.bot.id) return { isError: true, content: "WhatsApp is not given to you (Settings → Telephony)." };
+      const known = `+${to}` === view.ownerNumber || access.isAllowed(c.bot.id, "whatsapp", to);
       if (!known) return { isError: true, content: "This person has not written to you on WhatsApp, or your owner has not approved them: WhatsApp does not let you start the conversation." };
       if (!inWindow(c.bot.userId, to)) return { isError: true, content: "Their last message is more than 24 hours old: WhatsApp only allows a reply within 24 hours. Wait for them to write again." };
       try { await sendWhatsApp(c.bot.userId, c.bot.id, to, { type: "text", text: String(a.text ?? "") }); return { content: `WhatsApp message sent to +${to}.`, summary: tr(c.user.locale, "sent") }; }

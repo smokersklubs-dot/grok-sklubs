@@ -57,7 +57,7 @@ async function call(method: string, url: string, body?: unknown, as = leaCookie)
 const SECRET = "0123456789abcdef0123456789abcdef";
 const OWNER = "33600000001";
 let botId = "", hookPath = "", verify = "";
-const settle = () => new Promise((r) => setTimeout(r, 80));
+const settle = () => new Promise((r) => setTimeout(r, 300)); // Meta gets its 200 first; the message is handled right after
 async function inbound(messages: unknown[], contacts: unknown[] = [], secret = SECRET) {
   const raw = JSON.stringify({ object: "whatsapp_business_account", entry: [{ id: "WABA", changes: [{ field: "messages", value: { messaging_product: "whatsapp", contacts, messages } }] }] });
   const sig = `sha256=${createHmac("sha256", secret).update(raw).digest("hex")}`;
