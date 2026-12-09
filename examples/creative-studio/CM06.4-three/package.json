@@ -12,7 +12,8 @@
     "export:godot": "node godot3d-cli.mjs",
     "test:godot": "node godot3d-qualify.mjs",
     "test:repair": "node repair-qualify.mjs",
-    "export:native": "node native-release.mjs"
+    "export:native": "node native-release.mjs",
+    "test:repair-candidate": "node isolated-repair.mjs"
   },
   "dependencies": {
     "three": "0.180.0",
