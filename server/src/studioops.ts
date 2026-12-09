@@ -145,7 +145,11 @@ function presetLayers(s: StudioStory, o: StudioOp, gid: string) {
   if (end > total + 0.0005) {
     const room = r3(total - layers[0].start);
     if (room < 0.3) fail(`The film ends at ${r3(total)} s: start the preset earlier.`);
-    return presetLayers(s, { ...o, length: room }, gid);
+    if (room >= layers[0].length - .0005) fail("The preset cannot fit before the end of the film.");
+    const shorter = buildPreset({ id: o.preset, start: layers[0].start, length: room, place: o.place, values: o.values, backdrop: o.backdrop === true, seed: typeof o.seed === "number" ? o.seed : undefined }, gid, safeAreaOf(s.platform));
+    if ("error" in shorter) return fail(shorter.error);
+    if (shorter.layers[0].start + shorter.layers[0].length > total + .0005) fail("The preset's minimum entrance and exit do not fit before the end of the film.");
+    return shorter.layers;
   }
   return layers;
 }

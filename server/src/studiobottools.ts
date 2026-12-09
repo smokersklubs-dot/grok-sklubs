@@ -12,6 +12,7 @@ import { pageFiles, pageVersions } from "./pagefiles.js";
 import { saveProject, storyFor, type StudioStory } from "./videostudio.js";
 import { applyOps, describeStory, OpError, type StudioOp } from "./studioops.js";
 import { motionPresets, presetCategories, gridPlaces } from "./studiomotionpresets.js";
+import { compileMotionSequence } from "./studio-motion-sequence.js";
 import { effectControls, studioEffectIds } from "./studioeffects.js";
 import { studioTransitions } from "./studiopresets.js";
 import { layerBackgrounds, layerEases, layerKinds, layerShapes, numericProps, colorProps, validLayers } from "./studiolayers.js";
@@ -164,5 +165,33 @@ export const studioRenderStatusTool: BuiltinTool = {
   },
 };
 
-export const studioBotTools: BuiltinTool[] = [studioReadTool, studioEditTool, studioCatalogTool];
+export const studioMotionSequenceTool: BuiltinTool = {
+ spec:{
+  name:"video_studio_compose_motion",
+  description:"Build 1–20 editable animated graphic compositions in an existing private video project. Read the current project and catalogue first. Supply explicit timeline starts, lengths and approved text/data. Supports overlapping or consecutive presets, safe margins and brand colours. Saves all new groups atomically as one version; preserves existing layers and source media. No arbitrary HTML/JS, no external generation, no automatic publication. Inspect frames and render separately.",
+  inputSchema:{type:"object",properties:{
+    name:{type:"string"},version:{type:"integer"},
+    compositions:{type:"array",minItems:1,maxItems:20,items:{type:"object",additionalProperties:false,properties:{
+      preset:{type:"string"},start:{type:"number",minimum:0},length:{type:"number",minimum:.3,maximum:60},
+      place:{type:"string",enum:[...gridPlaces]},backdrop:{type:"boolean"},seed:{type:"integer",minimum:0,maximum:99999},
+      values:{type:"object",description:"Editable values from video_studio_catalog for this preset."}
+    },required:["preset","start"]}}
+  },required:["name","version","compositions"]}
+ },
+ group:"pages",activity:"filming",label:"Composer les animations",
+ run:async(a,c)=>{
+  try{
+   const p=load(c,a.name);if("error" in p)throw Error(p.error);
+   if(a.version!==p.head)throw Error("The project version changed. Read the current version first.");
+   const duration=Math.max(p.story.scenes.reduce((n,s)=>n+s.seconds,0),...(p.story.clips??[]).map(x=>x.start+clipLength(x)));
+   const result=compileMotionSequence(a.compositions,duration,p.story.layers??[],()=>"cs03-"+randomUUID().replace(/-/g,"").slice(0,20),p.story.platform);
+   const checked=storyFor(c.bot.id,{...p.story,layers:result.layers});if(!checked)throw Error("Studio rejected the composition. Nothing was saved.");
+   c.signal.throwIfAborted();const out=saveProject(p.name,checked,c);if(out.isError)return out;
+   const version=pageVersions.list(c.bot.id,"artifacts/"+p.name+".html")[0]?.id;
+   return {summary:result.groups.length+" animated compositions",content:JSON.stringify({version,groups:result.groups,layerCount:result.layers.length,notes:"Editable native groups saved. Inspect actual frames and export separately."})};
+  }catch(e){return {isError:true,content:e instanceof Error?e.message:"Motion composition failed."};}
+ }
+};
+
+export const studioBotTools: BuiltinTool[] = [studioReadTool, studioEditTool, studioCatalogTool, studioMotionSequenceTool];
 export const studioLinuxTools: BuiltinTool[] = [studioStillTool, studioRenderStatusTool];

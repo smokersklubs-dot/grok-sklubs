@@ -330,3 +330,24 @@ test("private Actions uses only the owning account's official connection and obs
   );
   assert.equal(n, 1);
 });
+
+
+test("CS03: compose several editable graphic groups as one private version", async () => {
+  const {studioMotionSequenceTool}=await import("../src/studiobottools.js");
+  const ctx={bot,user:owner,depth:0,origin:"user",signal:new AbortController().signal};
+  const created=await videoStudioTool.run({...story,scenes:[{...story.scenes[0],seconds:13}]},ctx);
+  assert.equal(created.isError,undefined);
+  const name=String(created.content).match(/artifact-video-[a-f0-9-]{36}/)?.[0];assert.ok(name);
+  const path="artifacts/"+name+".html",version=pageVersions.list(bot.id,path)[0].id;
+  const before=JSON.parse(pageFiles.get(bot.id,path,"studio.json")!);
+  const compositions=[{preset:"title-cinema",start:0,length:4,values:{title:"Demo"}},{preset:"list-flow",start:4,length:5},{preset:"social-launch",start:9,length:4}];
+  const made=await studioMotionSequenceTool.run({name,version,compositions},ctx);
+  assert.equal(made.isError,undefined,String(made.content));
+  const saved=JSON.parse(pageFiles.get(bot.id,path,"studio.json")!);
+  assert.deepEqual(saved.scenes,before.scenes);assert.equal(saved.layers.filter((l:any)=>l.preset).length,3);
+  assert.equal((await studioMotionSequenceTool.run({name,version,compositions},ctx)).isError,true);
+  assert.equal((await studioMotionSequenceTool.run({name,version,compositions},{...ctx,user:other})).isError,true);
+  const current=pageVersions.list(bot.id,path)[0].id;
+  const invalid=await studioMotionSequenceTool.run({name,version:current,compositions:[...compositions,{preset:"missing",start:0}]},ctx);
+  assert.equal(invalid.isError,true);assert.equal(pageVersions.list(bot.id,path)[0].id,current);
+});

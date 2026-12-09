@@ -1,0 +1,29 @@
+name: CS03 motion qualification
+on:
+  pull_request:
+    paths:
+      - 'server/src/studio-motion-sequence.ts'
+      - 'server/src/studiomotionpresets.ts'
+      - 'server/src/studiomotion.ts'
+      - 'server/src/studioops.ts'
+      - 'server/src/studiobottools.ts'
+      - 'server/src/studiomp4.ts'
+      - 'server/test/studio-motion-sequence.test.ts'
+      - 'web/scripts/studio-motion.test.mjs'
+      - '.github/workflows/cs03-motion.yml'
+permissions:
+  contents: read
+jobs:
+  motion:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npx --no-install tsx --test test/studio-motion-sequence.test.ts
+        working-directory: server
+      - run: npx --no-install tsx --test test/studio-workflows.test.ts
+        working-directory: server

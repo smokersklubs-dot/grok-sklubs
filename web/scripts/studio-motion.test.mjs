@@ -55,7 +55,7 @@ test("the Graphismes panel has a name for every template, input, family, place a
 });
 
 test("in Chromium, layers, presets, effects and stylised transitions draw the same frame for the same instant", { skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed") }, async () => {
-  const presets = motionPresets.filter((_, i) => i % 4 === 0)
+  const presets = motionPresets.filter((p, i) => i % 4 === 0 || ["title-cinema", "list-flow", "social-launch"].includes(p.id))
     .flatMap((p, i) => buildPreset({ id: p.id, start: Math.max(0, Math.min(i * 0.6, 6 - p.length - 0.01)) }, "p" + i, safe).layers);
   const browser = await chromium.launch();
   try {

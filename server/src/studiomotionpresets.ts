@@ -412,7 +412,46 @@ const loops: MotionPreset[] = [
     }) },
 ];
 
-export const motionPresets: MotionPreset[] = [...titles, ...lower, ...cta, ...lists, ...data, ...callouts, ...quotes, ...social, ...wipes, ...loops];
+// CS03.1: original editable motion recipes, using the native renderer.
+const advanced: MotionPreset[] = [
+  { id: "title-cinema", category: "titles", enter: .8, exit: .45, length: 4, place: "mc", extent: [.43,.18],
+    inputs: { title: txt("Un nouveau chapitre", 55), label: txt("Présentation", 45), accent: col("@2"), ink: col("@3") },
+    build: b => [
+      shape(b,{shape:"rect",w:.86,h:.28,fill:"@1",opacity:.88,radius:.05},inOut("opacity",0,.88,0,b)),
+      shape(b,{shape:"rect",y:.395,w:.12,h:.007,fill:s(b,"accent")},inOut("w",0,.12,0,b,.1)),
+      text(b,s(b,"label"),{y:.43,w:.78,h:.045,size:.025,weight:600,color:s(b,"accent"),upper:true},fade(b,.12)),
+      text(b,s(b,"title"),{y:.505,w:.78,h:.10,size:.07,weight:800,color:s(b,"ink"),font:"serif",reveal:"rise"},inOut("progress",0,1,1,b,.18).concat(fade(b,.18))),
+      shape(b,{shape:"rect",y:.60,w:.36,h:.004,fill:s(b,"accent")},inOut("w",0,.36,0,b,.3))
+    ] },
+  { id: "list-flow", category:"lists", enter:1.2, exit:.4, length:5, place:"mc", extent:[.4,.23],
+    inputs:{title:txt("Le processus",45),items:list(["Préparer","Composer","Livrer"],4,30),accent:col("@2"),ink:col("@3")},
+    build:b=>{
+      const items=listItems(b,4),top=.40,step=.085;
+      return [
+        text(b,s(b,"title"),{y:.30,w:.8,h:.06,size:.04,weight:800,color:s(b,"ink")},fade(b)),
+        ...items.flatMap((item,i)=>{
+          const y=top+i*step,delay=.15+i*.18;
+          return [
+            ...(i? [shape(b,{shape:"line",x:.18,y:y-step/2,w:.01,h:step-.035,points:[[.5,0],[.5,1]],stroke:s(b,"accent"),strokeWidth:.005},inOut("trim",0,1,1,b,delay).concat(fade(b,delay)))]:[]),
+            shape(b,{shape:"ellipse",x:.18,y,w:.045,h:.045,fill:s(b,"accent")},inOut("scale",0,1,0,b,delay,"out")),
+            text(b,String(i+1),{x:.18,y,w:.05,h:.035,size:.022,weight:800,color:"#141414"},fade(b,delay)),
+            shape(b,{shape:"rect",x:.54,y,w:.63,h:.064,fill:"@1",radius:.12},fade(b,delay)),
+            text(b,item,{x:.54,y,w:.57,h:.052,size:.03,color:s(b,"ink"),align:"left",weight:600},fade(b,delay+.08))
+          ];
+        })
+      ];
+    } },
+  { id:"social-launch", category:"social", enter:.75, exit:.45, length:4, place:"mc", extent:[.41,.2],
+    inputs:{name:txt("Nom du produit",45),message:txt("Votre promesse",65),label:txt("Découvrir",24),accent:col("@2"),ink:col("@3")},
+    build:b=>[
+      shape(b,{shape:"rect",w:.80,h:.34,radius:.06,fill:"@1"},inOut("scale",.94,1,.97,b).concat(fade(b))),
+      text(b,s(b,"name"),{y:.40,w:.70,h:.075,size:.055,color:s(b,"ink"),weight:800},fade(b,.1)),
+      text(b,s(b,"message"),{y:.49,w:.68,h:.075,size:.032,color:s(b,"ink"),weight:500},fade(b,.25)),
+      shape(b,{shape:"rect",y:.60,w:.42,h:.065,radius:.3,fill:s(b,"accent")},inOut("scale",.85,1,.9,b,.35).concat(fade(b,.35))),
+      text(b,s(b,"label"),{y:.60,w:.38,h:.054,size:.03,color:"#141414",weight:800},fade(b,.4))
+    ] }
+];
+export const motionPresets: MotionPreset[] = [...titles, ...lower, ...cta, ...lists, ...data, ...callouts, ...quotes, ...social, ...wipes, ...loops, ...advanced];
 export const presetById = (id: string) => motionPresets.find(p => p.id === id);
 
 /** The inputs of one use of a preset: missing ones take their default, wrong ones are refused with a message (English, for the bot). */
