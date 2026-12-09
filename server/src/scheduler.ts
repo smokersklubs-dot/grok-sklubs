@@ -33,6 +33,7 @@ import { conditionGate } from "./agent/routinecondition.js"; import { stateGate 
 import { runWithoutAi } from "./automations.js";
 import { fillParams } from "./clientshared/routineparams.js"; import { skipForDemoModel, skipForFailingModel } from "./routinemodelguard.js"; import { readOnlyNote } from "./routinedelivery.js";
 import { stopOrphanComputers, tickComputerHours } from "./computerhours.js";
+import { nightDeferral, runNightSummaries } from "./nightshift.js";
 
 /** Next due time per routine. One timer walks this map; nothing is scheduled twice. */
 const due = new Map<string, number>();
@@ -108,6 +109,14 @@ export function fireRoutine(r: RoutineRecord, payload?: unknown, opts: { outside
   if (quota) {
     const at = deferForQuota(r.id, bot.userId, quota.until);
     runs.skipped(r.id, `Heavy routine: waits for the subscription's quota window (starts at ${new Date(at).toISOString().slice(0, 16).replace("T", " ")} UTC).`);
+    emit(bot.userId, { type: "routines", botId: bot.id });
+    return "capped";
+  }
+  // « Mode nuit » (nightshift.ts): a routine marked « la nuit » (or heavy work) waits for the night window.
+  const night = nightDeferral(r, bot, !!opts.byHand);
+  if (night) {
+    const at = deferForQuota(r.id, bot.userId, night, "night");
+    runs.skipped(r.id, `Night shift: waits for the night (starts at ${new Date(at).toISOString().slice(0, 16).replace("T", " ")} UTC).`);
     emit(bot.userId, { type: "routines", botId: bot.id });
     return "capped";
   }
@@ -258,6 +267,7 @@ export function tickRoutines(t = now()) {
     const bot = bots.byId(r.botId);
     const note = d.kind === "retry"
       ? `[New try ${d.attempt}/${RETRY_DELAYS_MS.length} after the last run failed${d.note ? ` (${clip(d.note, 200)})` : ""}. Check what the failed run already did before redoing anything.]`
+      : d.kind === "night" ? "[This routine waited for the night shift, which has just started.]"
       : "[This heavy routine waited for the subscription's quota window, which has just reset.]";
     if (bot && d.kind === "retry") rows.append(bot, { kind: "event", event: "routine", text: lt(users.localeOf(bot.userId), "New try {n}/{max} of the routine “{name}” after a failure.", { n: d.attempt, max: RETRY_DELAYS_MS.length, name: r.name }) });
     fireRoutine(r, undefined, { note });
@@ -415,6 +425,8 @@ export const digestSender: DigestSender = {
   mailReady: () => mailConfigured(),
 };
 const tickDigests = () => runDigests(now(), digestSender, config.publicUrl);
+/** « Mode nuit »: the morning summary (nightshift.ts), in the chat and by push. */
+const tickNightSummaries = () => runNightSummaries(now(), (userId, title, body, botId) => sendPush(userId, { kind: "digest", title, body, botId, tag: "night-summary" }));
 
 /** When the scheduler last ran its routine tick (monitor.ts: a scheduler that stopped ticking makes /api/health degraded). */
 let lastBeat = 0;
@@ -430,6 +442,7 @@ export function startScheduler() {
   setInterval(guard(() => { lastBeat = Date.now(); return tickRoutines(); }), 15_000).unref();
   setInterval(guard(tickCheckins), 60_000).unref();
   setInterval(guard(tickDigests), 60_000).unref();
+  setInterval(guard(tickNightSummaries), 60_000).unref();
   setInterval(guard(consolidationSweep), 60_000).unref();
   setInterval(guard(sweepIdleDesktops), 60_000).unref();
   // L95 (computerhours.ts): computer hours counted each minute (cap enforced); computers no bot owns stopped hourly.

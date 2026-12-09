@@ -25,7 +25,7 @@ import { audit, bots, type BotRecord, type UserRecord } from "./store.js";
 import { publicRoutine } from "./routines.js";
 import { registerRoutineOptionRoutes } from "./routineoptions.js";
 import { cleanParamValues } from "./clientshared/routineparams.js";
-import { registerRoutineIcalRoutes } from "./routineical.js"; import { registerStripeRoutes } from "./stripetrigger.js"; import { registerUsageDaily } from "./usagedaily.js"; import { registerStepDetailRoutes } from "./stepdetail.js";
+import { registerRoutineIcalRoutes } from "./routineical.js"; import { registerStripeRoutes } from "./stripetrigger.js"; import { registerNightShiftRoutes } from "./nightshift.js"; import { registerUsageDaily } from "./usagedaily.js"; import { registerStepDetailRoutes } from "./stepdetail.js";
 
 type Env = { Variables: { user: UserRecord } };
 
@@ -57,6 +57,7 @@ export async function runNowGuard(c: Context<Env>, r: RoutineRecord): Promise<Re
 export function registerRoutinePlusRoutes(api: Hono<Env>) {
   registerRoutineOptionRoutes(api); // L54 / L86 / L183 options (routineoptions.ts)
   registerStripeRoutes(api); // « Paiement Stripe »: a ready-made signed webhook (stripetrigger.ts)
+  registerNightShiftRoutes(api); // « Mode nuit » and the morning summary (nightshift.ts)
   registerPrecheckRoutes(api, inputsFingerprint); // routines économes: a pre-check before the model is woken (routineprecheck.ts)
   registerRoutineIcalRoutes(api); registerUsageDaily(api); registerStepDetailRoutes(api); // L142 task cost and step detail (stepdetail.ts); // L143: the calendar feed's link (routineical.ts); L142: 30 days of spending (usagedaily.ts)
   api.get("/routines/:id/extras", (c) => {

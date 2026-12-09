@@ -1,0 +1,10 @@
+/* « Mode nuit » (NightShift.tsx). */
+.night-shift { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); min-width: 0; }
+.night-shift .pane-heading { display: inline-flex; align-items: center; gap: 6px; }
+.night-times { display: flex; flex-wrap: wrap; gap: 12px; }
+.night-times .field { margin: 0; }
+.night-fieldset { border: 1px solid var(--border); border-radius: var(--r-md); padding: 10px 12px; margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.night-fieldset legend { padding: 0 4px; }
+.night-bots ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.night-who { display: flex; flex-direction: column; gap: 4px; }
+.night-preview { margin: 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--surface-2); white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 13px; }

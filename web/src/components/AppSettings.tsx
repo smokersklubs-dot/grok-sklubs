@@ -30,7 +30,7 @@ import { TwoFactorSettings } from "./TwoFactor";
 import { AdminSection, SubscriptionSection } from "./Hosted";
 import { BackupSettings } from "./BackupSettings";
 import { SurveillanceSettingsSection } from "./SurveillanceView";
-import { TeamAskPolicy } from "./TeamAskPolicy";
+import { TeamAskPolicy } from "./TeamAskPolicy"; import { NightShift } from "./NightShift";
 import { SkillsLibrarySection } from "./SkillsLibrary";
 import { SettingsNavigation, KeyboardShortcuts } from "./SettingsNavigation";
 import { PageVersions } from "./PageVersions"; import { OpenInWorkshop } from "./PageWorkshop"; import { DesignJournal } from "./PageKeep"; import { ConversationGrantsBlock } from "./ConversationGrants"; import { SecuritySettingsBlock } from "./SecurityLot1";
@@ -769,6 +769,7 @@ function CheckinsSection() {
           </div>
         </>
       )}
+      <NightShift />{/* « Mode nuit » and « Résumé de 7 h » (NightShift.tsx, server nightshift.ts) */}
     </>
   );
 }

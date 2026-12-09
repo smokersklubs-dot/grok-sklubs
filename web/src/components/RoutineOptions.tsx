@@ -9,13 +9,14 @@ import { ErrorNote } from "./ui";
  * Wave 6 options of a routine (server routineoptions.ts):
  *  - L54 « Où l'annoncer » : dans son propre fil (default) or dans la discussion;
  *  - L86 « Condition » : a plain-language condition a small model checks on each new item before the bot is woken;
- *  - L183 « Travail lourd » : waits for the subscription's quota window instead of running while it is at its limit.
+ *  - L183 « Travail lourd » : waits for the subscription's quota window instead of running while it is at its limit;
+ *  - « La nuit » : waits for the night window of the « Mode nuit » (nightshift.ts, Réglages → Points quotidiens).
  */
-interface Options { announce: "thread" | "chat"; condition: string; heavy: boolean; skipMissed: boolean }
+interface Options { announce: "thread" | "chat"; condition: string; heavy: boolean; skipMissed: boolean; night: boolean }
 
 export function RoutineOptions({ r, startOpen }: { r: Routine; startOpen?: boolean }) {
   const t = useT();
-  const ids = { announce: useId(), condition: useId(), heavy: useId(), skipMissed: useId() };
+  const ids = { announce: useId(), condition: useId(), heavy: useId(), skipMissed: useId(), night: useId() };
   const [open, setOpen] = useState(!!startOpen);
   const [saved, setSaved] = useState<Options | null>(null);
   const [form, setForm] = useState<Options | null>(null);
@@ -27,7 +28,7 @@ export function RoutineOptions({ r, startOpen }: { r: Routine; startOpen?: boole
     api<Options>("GET", `/routines/${enc(r.id)}/options`).then((o) => { if (!dead) { setSaved(o); setForm(o); } }, (e: unknown) => { if (!dead) setError(errText(e)); });
     return () => { dead = true; };
   }, [open, r.id]);
-  const dirty = !!form && !!saved && (form.announce !== saved.announce || form.condition !== saved.condition || form.heavy !== saved.heavy || form.skipMissed !== saved.skipMissed);
+  const dirty = !!form && !!saved && (form.announce !== saved.announce || form.condition !== saved.condition || form.heavy !== saved.heavy || form.skipMissed !== saved.skipMissed || form.night !== saved.night);
   const changes = r.trigger !== "cron" && r.trigger !== "once";
   const save = async () => {
     if (!form) return;
@@ -62,6 +63,12 @@ export function RoutineOptions({ r, startOpen }: { r: Routine; startOpen?: boole
                 <input id={ids.heavy} type="checkbox" checked={form.heavy} onChange={(e) => setForm({ ...form, heavy: e.target.checked })} />
                 <span><strong>{t("routineOpt.heavy")}</strong><br /><span className="small muted">{t("routineOpt.heavyHint")}</span></span>
               </label>
+              {!changes && (
+                <label className="check-row" htmlFor={ids.night}>
+                  <input id={ids.night} type="checkbox" checked={form.night} onChange={(e) => setForm({ ...form, night: e.target.checked })} />
+                  <span><strong>{t("routineOpt.night")}</strong><br /><span className="small muted">{t("routineOpt.nightHint")}</span></span>
+                </label>
+              )}
               {r.trigger === "cron" && (
                 <label className="check-row" htmlFor={ids.skipMissed}>
                   <input id={ids.skipMissed} type="checkbox" checked={form.skipMissed} onChange={(e) => setForm({ ...form, skipMissed: e.target.checked })} />
