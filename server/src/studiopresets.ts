@@ -8,7 +8,7 @@ import type { StudioTrack } from "./studioreframe.js";
 
 export const studioTransitions = ["fade", "fade-black", "slide", "zoom", "blur", "fade-white", "slide-right", "slide-up", "slide-down", "zoom-out", "blur-dissolve",
   // Stylised transitions (studioeffects.ts stylizedTransitions, drawn by web/src/lib/studioStylized.ts).
-  "wipe-circle", "wipe-diamond", "wipe-bars", "dissolve-noise", "glitch", "flash", "fold", "zoom-through", "pixelate", "ripple", "strips"] as const;
+  "wipe-circle", "wipe-diamond", "wipe-bars", "dissolve-noise", "glitch", "flash", "fold", "zoom-through", "pixelate", "ripple", "strips", "sweep", "soft-reveal"] as const;
 export const studioCameras = ["ken-burns", "push-in", "parallax"] as const;
 export const studioTextStyles = ["words", "mask", "letters", "lower-third"] as const;
 export const studioLooks = ["neutral", "warm", "cine", "soft-bw"] as const;
@@ -96,7 +96,7 @@ export function snapCutsToBeats<T extends { seconds: number }>(scenes: T[], beat
 const described = <T extends string>(list: readonly T[], description: string) => ({ type: "string", enum: [...list], description });
 /** Extra per-shot properties of the bot tools (video_studio_create / video_studio_update). */
 export const studioShotPresetSchema = {
-  transition: described(studioTransitions, "How this shot enters from the previous one: fade (cross-dissolve), fade-black (dip to black), fade-white (dip to white), slide (push from the right), slide-right / slide-up / slide-down (push in that direction), zoom (scale through), zoom-out (pull back), blur (fast whip with light motion blur), blur-dissolve (soft dissolve through a blur); stylised: wipe-circle, wipe-diamond, wipe-bars (shape wipes), dissolve-noise (liquid dissolve), glitch (short block-noise burst), flash (light flash), fold (page fold), zoom-through (radial zoom blur), pixelate, ripple, strips (slices slide). Omit for a straight cut. Use cuts for fast rhythm, fades for calm moments."),
+  transition: described(studioTransitions, "How this shot enters from the previous one: fade (cross-dissolve), fade-black (dip to black), fade-white (dip to white), slide (push from the right), slide-right / slide-up / slide-down (push in that direction), zoom (scale through), zoom-out (pull back), blur (fast whip with light motion blur), blur-dissolve (soft dissolve through a blur); stylised: wipe-circle, wipe-diamond, wipe-bars (shape wipes), dissolve-noise (liquid dissolve), glitch (short block-noise burst), flash (light flash), fold (page fold), zoom-through (radial zoom blur), pixelate, ripple, strips (slices slide), sweep (linear reveal), soft-reveal (feathered reveal). Omit for a straight cut. Use cuts for fast rhythm, fades for calm moments."),
   camera: described(studioCameras, "Camera move on a still image: ken-burns (slow pan and zoom), push-in (gentle move towards the subject), parallax (sharp picture floating over a soft backdrop — best when the image orientation differs from the video format)."),
   textStyle: described(studioTextStyles, "Animation of the shot title: words (word by word), mask (lines rise from behind a mask), letters (staggered letters), lower-third (elegant name/caption bar near the bottom)."),
   focus: {
