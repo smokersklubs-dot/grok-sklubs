@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {buildGodot3D,gridReplay} from './godot3d.mjs';import {demoRows} from './rules.mjs';import {generateWorld} from './world.mjs';
+test('native 3D sources and deterministic grid replay',()=>{const p=buildGodot3D(demoRows);assert.equal(p.files.length,8);assert.equal(p.expected.at(-1).won,true);assert.equal(p.engineVerified,false);assert.deepEqual(p,buildGodot3D(demoRows));assert.ok(p.files.some(f=>f.path==='main.gd'&&f.content.includes('MeshInstance3D')));});
+test('grid fixture reaches victory on generated maps',()=>{for(let i=0;i<32;i++)assert.equal(gridReplay(generateWorld(i)).expected.at(-1).won,true);});
