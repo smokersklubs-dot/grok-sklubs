@@ -52,6 +52,7 @@ function CompanionPanel({ bot, accountId, onClose }: { bot: Bot; accountId: stri
   const [expanded,setExpanded] = useState(false);
   const [collectionId,setCollectionId] = useState("");
   const plush=usePlushSelection(accountId,bot.id);
+  const french=useStore(s=>s.locale)==="fr";
   const illustrated=!!plush.active;
   const [pilotEnabled,setPilotEnabled]=useState(false);
   const pilotActive=pilotEnabled&&plush.active?.shapeId==="01";
@@ -124,13 +125,20 @@ function CompanionPanel({ bot, accountId, onClose }: { bot: Bot; accountId: stri
     </div>
     <div className="companion-actions">
       <button type="button" className="btn btn-small" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{t(expanded?"companion.compact":"companion.expand")}</button>
-      {accountId&&<button type="button" className="btn btn-small" onClick={plush.openPicker} data-testid="plush-open">{t("plush.open")}</button>}
+      {accountId&&<button type="button" className="btn btn-small" disabled={plush.syncBusy} onClick={plush.openPicker} data-testid="plush-open">{t("plush.open")}</button>}
       <button type="button" className="btn btn-small companion-close" onClick={onClose}>{t("common.close")}</button>
     </div>
+    {accountId&&!bot.access&&<div className="companion-plush-settings">
+      <button type="button" className="btn btn-small" disabled={plush.syncBusy||plush.open} onClick={()=>void plush.sync('save')}>{french?'Sauvegarder sur le compte':'Save to account'}</button>
+      <button type="button" className="btn btn-small" disabled={plush.syncBusy||plush.open} onClick={()=>void plush.sync('restore')}>{french?'Restaurer depuis le compte':'Restore from account'}</button>
+      <span className="companion-caption">{french?'Synchronisation volontaire du portrait uniquement.':'Optional sync of the portrait only.'}</span>
+      {plush.syncNotice&&<span role="status" className="companion-caption">{french?({saved:'Sauvegardé sur le compte.',restored:'Choix restauré.',empty:'Aucun choix sauvegardé.'}[plush.syncNotice]):({saved:'Saved to account.',restored:'Selection restored.',empty:'No saved selection.'}[plush.syncNotice])}</span>}
+      {plush.syncError&&<span role="alert" className="companion-caption">{plush.syncError}</span>}
+    </div>}
     {illustrated&&<div className="companion-plush-settings">
       {plush.active?.shapeId==="01"&&<button type="button" className="btn btn-small" aria-pressed={pilotActive}
         onClick={()=>setPilotEnabled(value=>!value)} data-testid="plush-pilot-toggle">{t(pilotActive?"plush3d.return":"plush3d.open")}</button>}
-      <button type="button" className="btn btn-small" onClick={plush.clear} data-testid="plush-back-3d">{t("plush.backTo3d")}</button><span className="companion-caption">{t("plush.localOnly")}</span></div>}
+      <button type="button" className="btn btn-small" disabled={plush.syncBusy} onClick={plush.clear} data-testid="plush-back-3d">{t("plush.backTo3d")}</button><span className="companion-caption">{t("plush.localOnly")}</span></div>}
     {accountId&&!illustrated&&<details className="companion-settings">
       <summary>{t("companion.profile")}{custom.profile&&<span className="companion-caption"> · {t("companion.custom")}</span>}</summary>
       <div className="companion-collection"><label>{t("companion.collection")}<select className="input" value={collectionId} onChange={event=>setCollectionId(event.target.value)}><option value="">{t("companion.chooseDesign")}</option>{COLLECTION.map(entry=><option key={entry.id} value={entry.id}>{entry.name}</option>)}</select></label><button type="button" className="btn btn-small" disabled={!collectionId} onClick={applyCollection}>{t("companion.applyDesign")}</button></div>
