@@ -464,6 +464,10 @@ export function createWorkflowEngine(o: { db: Db; deps: ExecutorDeps; instanceId
         : db.prepare("SELECT * FROM workflow_runs WHERE owner_id = ? ORDER BY created_at DESC LIMIT ?").all(ownerId, limit)) as unknown as RunRow[];
       return rows.map((r) => view(r));
     },
+    approvalOf(ownerId: string, id: string): ApprovalView | null {
+      const a = db.prepare("SELECT * FROM workflow_approvals WHERE id = ? AND owner_id = ?").get(id, ownerId) as ApprovalRow | undefined;
+      return a ? approvalView(a) : null;
+    },
     pendingApprovals(ownerId: string): ApprovalView[] {
       return (db.prepare("SELECT * FROM workflow_approvals WHERE owner_id = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 100").all(ownerId) as unknown as ApprovalRow[]).map(approvalView);
     },

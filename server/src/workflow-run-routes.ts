@@ -69,8 +69,10 @@ export function registerWorkflowRunRoutes(api: Hono<E>) {
   api.post("/workflow-drafts/:id/activate", (c) => {
     try { return c.json({ activation: workflowService.activate(c.get("user").id, c.req.param("id")) }); } catch (e) { return fail(c, e); }
   });
-  api.delete("/workflow-drafts/:id/activate", (c) => c.json({ deactivated: workflowService.deactivate(c.get("user").id, c.req.param("id")) }));
-  api.get("/workflow-drafts/:id/activation", (c) => c.json({ activation: workflowService.activationOf(c.get("user").id, c.req.param("id")) }));
+  // Someone else's workflow (or none) is not found: 404 before anything else.
+  const notMine = (c: Context<E>) => !workflowDrafts.get(c.get("user").id, c.req.param("id") ?? "");
+  api.delete("/workflow-drafts/:id/activate", (c) => notMine(c) ? c.json({ error: "Workflow not found." }, 404) : c.json({ deactivated: workflowService.deactivate(c.get("user").id, c.req.param("id")) }));
+  api.get("/workflow-drafts/:id/activation", (c) => notMine(c) ? c.json({ error: "Workflow not found." }, 404) : c.json({ activation: workflowService.activationOf(c.get("user").id, c.req.param("id")) }));
 
   api.get("/workflow-runs", (c) => c.json({ runs: workflowEngine.listRuns(c.get("user").id, c.req.query("workflowId") || undefined, Math.min(100, Number(c.req.query("limit")) || 30)) }));
   api.get("/workflow-runs/:id", (c) => {
@@ -85,6 +87,7 @@ export function registerWorkflowRunRoutes(api: Hono<E>) {
   api.get("/workflow-approvals", (c) => c.json({ approvals: workflowEngine.pendingApprovals(c.get("user").id) }));
   api.post("/workflow-approvals/:id", async (c) => {
     try {
+      if (!workflowEngine.approvalOf(c.get("user").id, c.req.param("id"))) throw new WorkflowRunError(404, "Approval not found.");
       const b = await body(c);
       if (typeof b.approve !== "boolean" || typeof b.payloadHash !== "string") throw new WorkflowRunError(400, "approve and payloadHash are required.");
       return c.json({ approval: workflowEngine.decide(c.get("user").id, c.req.param("id"), b.approve, b.payloadHash) });

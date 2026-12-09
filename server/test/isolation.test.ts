@@ -176,6 +176,11 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   ids.pub = (await A("POST", "/templates/published", { text: "---\ntitle: Alpha publié\n---\n\n## Bot: Alpha\n", scope: "public" })).json.item.id;
   // WF01 / SM01 (workflow-draft-routes.ts, social-draft-routes.ts): A's workflow draft and A's social post draft.
   ids.workflow = (await A("POST", "/workflow-drafts", { id: "wf_alpha", ownerId: userA, version: 1, status: "draft", nodes: [{ id: "start", kind: "trigger", label: "ALPHASECRET start" }], edges: [] })).json.item.draft.id;
+  // WF02 (workflow-run-routes.ts): a run of A's workflow, waiting for A's approval.
+  const wfRun = (await A("POST", "/workflow-drafts/from-template", { templateId: "manual-check", botId: ids.bot1 })).json.item.draft.id;
+  ids.workflowRun = (await A("POST", `/workflow-drafts/${wfRun}/run`, { payload: { request: "ALPHASECRET request" } })).json.run.id;
+  await (await import("../src/workflow-runtime.js")).workflowEngine.drain();
+  ids.workflowApproval = (await A("GET", "/workflow-approvals")).json.approvals[0]?.id ?? "wfa_none";
   ids.social = (await A("POST", "/social/drafts", { id: "social_alpha", ownerId: userA, status: "draft", title: "ALPHASECRET post", text: "ALPHASECRET text", platforms: ["linkedin"], scheduledAt: null, altText: "" })).json.item.draft.id;
   ids.planInvite = (await A("POST", "/admin/invites", { planId: "free", email: "later@example.com" })).json?.invite?.id ?? "pinv_none";
   if (HOSTED) assert.notEqual(ids.planInvite, "pinv_none", "the operator made a plan invitation");
@@ -296,6 +301,8 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "published:id": ids.pub,
     // WF01 / SM01: A's workflow and social drafts (each account has its own drafts: anyone else gets 404).
     "workflow-drafts:id": ids.workflow, "drafts:id": ids.social,
+    // WF02: A's workflow run and its pending approval; a webhook token that is not one (the token is the credential).
+    "workflow-runs:id": ids.workflowRun, "workflow-approvals:id": ids.workflowApproval, "workflow-hooks:token": "wh_notarealtokennotarealtoken0",
   };
   if (param === "action" && prev2 === "reach") return "login";
   if (param === "rid" && prev2 === "resources") return "a_conn";
@@ -322,7 +329,7 @@ function fill(routePath: string, bot: "bot1" | "bot2"): string {
  * "GET /openrouter/oauth/callback": OpenRouter sends the browser back there (openrouteroauth.ts); it acts only on a
  * one-time `state` made by the same session in the last 10 minutes, and its answer is a page that names no one.
  */
-const PUBLIC = new Set(["GET /openrouter/oauth/callback", "POST /hooks/:token", "GET /invites/:token", "GET /native/:vendor/callback", "GET /p/:token", "GET /p/:token/", "GET /p/:token/*", "GET /p/:token/s/:sig/*", "GET /p/:token/v/:id/:sig/*", "GET /l/:token", "HEAD /l/:token", "GET /plan-invites/:token", "POST /billing/webhook/:provider", "GET /phone/where/:token", "POST /phone/where/:token", "GET /team-guest/:token", "POST /team-guest/:token", "GET /calendar/:file", "GET /research-feed/:token", "GET /metrics", "GET /conv-share/:token", "GET /runtime/:lib/:file", "GET /telephony/whatsapp/:hook", "POST /telephony/whatsapp/:hook"]); // telephony: Meta's webhook, its hook id + verify token / signature are the credential (telephony/whatsapp.ts)
+const PUBLIC = new Set(["GET /openrouter/oauth/callback", "POST /hooks/:token", "GET /invites/:token", "GET /native/:vendor/callback", "GET /p/:token", "GET /p/:token/", "GET /p/:token/*", "GET /p/:token/s/:sig/*", "GET /p/:token/v/:id/:sig/*", "GET /l/:token", "HEAD /l/:token", "GET /plan-invites/:token", "POST /billing/webhook/:provider", "GET /phone/where/:token", "POST /phone/where/:token", "GET /team-guest/:token", "POST /team-guest/:token", "GET /calendar/:file", "GET /research-feed/:token", "GET /metrics", "GET /conv-share/:token", "GET /runtime/:lib/:file", "GET /telephony/whatsapp/:hook", "POST /telephony/whatsapp/:hook", "POST /workflow-hooks/:token"]); // telephony: Meta's webhook, its hook id + verify token / signature are the credential (telephony/whatsapp.ts)
 /** Whether this run is the hosted-mode one (isolation-hosted.test.ts). */
 const HOSTED = process.env.HOSTED_MODE === "1";
 /**
@@ -578,7 +585,8 @@ test("Annonces (announcements.ts): authors' routes are the owner's only (404 for
 });
 
 test("Pause (agent/pause.ts): owner only — B and V get 404 on A's bots and section, and 'everything' pauses only their own", async () => {
-  const routes = discover().filter((r) => r.app === api && /pause|resume/.test(r.path)).map((r) => r.key).sort();
+  // A workflow run's pause / resume (workflow-run-routes.ts) is checked with every other owner-only route above.
+  const routes = discover().filter((r) => r.app === api && /pause|resume/.test(r.path) && !r.path.startsWith("/workflow-runs/")).map((r) => r.key).sort();
   assert.deepEqual(routes, ["GET /pauses", "POST /bots/:id/pause", "POST /bots/:id/resume", "POST /pauses/all", "POST /sections/:id/pause", "POST /sections/:id/resume"]);
   for (const who of ["b", "v"] as const) {
     for (const bot of ["bot1", "bot2"] as const) {
