@@ -62,3 +62,42 @@ mesuré : seul le nombre de passages sautés est compté.
   `POST /routines/:id/precheck/try`), branché dans `dueRoutine` de `server/src/scheduler.ts`.
 - Interface : `web/src/components/RoutinePrecheck.tsx`.
 - Tests : `server/test/routine-precheck.test.ts`, `web/scripts/routine-precheck.test.mjs`.
+
+## Mode nuit et résumé du matin
+
+Où : Réglages → Points quotidiens → « Mode nuit ».
+
+- Tu choisis la nuit (par défaut **22 h → 7 h**, dans ton fuseau horaire : celui de ton profil, sinon celui des points
+  quotidiens).
+- Une routine planifiée ou ponctuelle où tu as coché **« La nuit »** (réglages de la routine → Options) attend la nuit :
+  si elle tombe le jour, le passage est noté « attend la nuit » et part au début de la prochaine nuit. Plusieurs routines
+  qui attendent démarrent à 10 minutes d'écart.
+- **« Le travail lourd aussi »** (allumé par défaut) : les routines marquées « Travail lourd » attendent la nuit de la même
+  façon, pour toute l'équipe ou seulement pour les bots cochés.
+- « Lancer maintenant » part tout de suite. Les routines lancées par un webhook ou une appli (e-mail, Slack, agenda) ne
+  sont jamais retenues : leurs données seraient perdues.
+- À l'heure du **résumé du matin** (par défaut 7 h), ton bot principal écrit « Résumé de 7 h » dans sa discussion : ce
+  que chaque bot a fini depuis le début de la nuit (routines, tâches, objectifs, tâches de fond, fichiers…), les routines
+  en échec, et combien de choses t'attendent dans Aujourd'hui. Ou bien chaque bot résume son propre travail. Une
+  notification part aussi si tu l'as laissée cochée et que la nuit n'a pas été calme. Une fois par jour, sans appel au
+  modèle.
+- « Voir un exemple » montre le résumé tel qu'il serait maintenant, sans l'envoyer.
+
+Pour les développeurs : `server/src/nightshift.ts` (table `night_shift`, routes `GET/PUT /night-shift`,
+`POST /night-shift/preview`), option `night` de `server/src/routineoptions.ts`, attente posée par
+`server/src/routinepacing.ts` (genre `night`), branchée dans `fireRoutine` de `server/src/scheduler.ts` ; interface
+`web/src/components/NightShift.tsx` ; test `server/test/night-shift.test.ts`.
+
+## La semaine de l'équipe
+
+Où : Réglages du bot → Routines → **Semaine**.
+
+Toutes les routines planifiées et ponctuelles de **tous tes bots** sur une semaine : les jours en colonnes, les heures en
+lignes ; chaque passage avec la tête, le nom et la couleur de son bot, et une lune pour celles qui attendent la nuit. Un
+clic ouvre la routine dans les réglages de son bot. Les routines qui guettent un événement (un e-mail, un paiement Stripe,
+une page qui change, un webhook) sont listées à part, avec ce qu'elles attendent. Sur téléphone, la semaine devient une
+liste par jour. Les heures sont celles de ton appareil ; ce sont les mêmes que dans le flux d'agenda (`.ics`).
+
+Pour les développeurs : `server/src/routineweek.ts` (`GET /routines/week?from=<ms>&days=7`, mêmes horaires que
+`runTimes` de `server/src/routineical.ts`) ; interface `web/src/components/RoutineWeek.tsx` ; test
+`server/test/routine-week.test.ts`.
