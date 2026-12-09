@@ -20,6 +20,12 @@ import { cropOf, studioTrackModes, trackPath, type StudioTrack, type StudioTrack
 
 const python = "/opt/sklubot/audio-tools/bin/python";
 const script = readFileSync(new URL("../templates/moneyprinter/reframe.py", import.meta.url), "utf8");
+type TrackingRegion={x:number;y:number;w:number;h:number};
+function validRegion(v:unknown):v is TrackingRegion {
+ if(!v||typeof v!=="object"||Array.isArray(v)||Object.keys(v).sort().join(",")!=="h,w,x,y")return false;
+ const {x,y,w,h}=v as TrackingRegion;
+ return [x,y,w,h].every(Number.isFinite)&&x>=0&&y>=0&&w>=.04&&h>=.04&&w<=.65&&h<=.65&&x+w<=1.000001&&y+h<=1.000001;
+}
 const rush = /^uploads\/([^/\\\x00-\x1f]{1,180}\.(?:mp4|mov|webm))$/i;
 
 /** Width / height of the film: its platform preset, or its format. */
@@ -31,14 +37,15 @@ export function filmRatio(story: Pick<StudioStory, "aspect" | "platform">): numb
 
 /** Analyse `length` seconds of the rush from `start` and make its track (or a reason in French). */
 export async function analyseRush(botId: string, userId: string, media: string, start: number, length: number, ratio: number,
-  mode: StudioTrackMode, fallback: { x: number; y: number } | undefined, signal?: AbortSignal, split = false): Promise<StudioTrack | { error: string }> {
+  mode: StudioTrackMode, fallback: { x: number; y: number } | undefined, signal?: AbortSignal, split = false, roi?: TrackingRegion): Promise<StudioTrack | { error: string }> {
   if (computerKind() !== "linux") return { error: "Le suivi du visage a besoin du bureau Linux du bot." };
+  if(roi!==undefined&&(!validRegion(roi)||split))return {error:"Choisis une zone de suivi valide, sans écran partagé."};
   const match = rush.exec(media);
   if (!match || !Number.isFinite(start) || start < 0 || start >= 86_400 || !Number.isFinite(length) || length < 0.5 || length > 60 ||
     !Number.isFinite(ratio) || ratio < 0.3 || ratio > 3.5) return { error: "Choisis un plan vidéo de ce bot (60 secondes au plus)." };
   try { closeSync(openLibraryFile(botId, media).fd); } catch { return { error: "Cette vidéo est introuvable dans la bibliothèque du bot." }; }
   const result = await linuxExec(botId, userId, workspaceOf(botId), [python, "-I", "-B", "-c", script], 140, {
-    input: JSON.stringify({ bot: botId, folder: "uploads", filename: match[1], start, length, ...(split ? { two: true } : {}) }), signal, maxBytes: 131_072,
+    input: JSON.stringify({ bot: botId, folder: "uploads", filename: match[1], start, length, ...(split ? { two: true } : {}), ...(roi ? {roi} : {}) }), signal, maxBytes: 131_072,
   });
   if (result.code !== 0) return { error: /numpy|audio-tools/.test(result.stderr) ? "Le moteur d’analyse est indisponible sur ce bureau Linux." : "Le studio n’a pas pu lire les images de ce passage." };
   const report = JSON.parse(result.stdout) as { aspect: number; seen: [number, number, number][]; second?: [number, number, number][] };
@@ -56,7 +63,7 @@ export async function analyseRush(botId: string, userId: string, media: string, 
 export const studioReframeTool: BuiltinTool = {
   spec: {
     name: "video_studio_reframe",
-    description: "Keep the person in frame when a shot is shown in another format (e.g. 16:9 rush in 9:16); analysed on the Linux desktop. Use when asked to reframe or follow the face. Saves one version.",
+    description: "Keep the person or explicitly selected textured object in frame when a shot is shown in another format (e.g. 16:9 rush in 9:16); analysed on the Linux desktop. Use when asked to reframe or follow the face. Saves one version.",
     inputSchema: {
       type: "object",
       properties: {
@@ -66,6 +73,7 @@ export const studioReframeTool: BuiltinTool = {
         mode: { type: "string", enum: [...studioTrackModes], description: "auto (default: glide for small moves, cut for big jumps), glide, or cut." },
         remove: { type: "boolean", description: "Stop following (the shot goes back to its fixed framing)." },
         split: { type: "boolean", description: "Two people: two stacked crops, one per person." },
+        roi: {type:"object",additionalProperties:false,properties:{x:{type:"number"},y:{type:"number"},w:{type:"number"},h:{type:"number"}},required:["x","y","w","h"],description:"Object rectangle in normalized first source frame; fixed-size appearance matching, not identity or semantic detection. Not with split."},
       },
       required: ["name", "version", "shot"],
     },
@@ -80,13 +88,16 @@ export const studioReframeTool: BuiltinTool = {
     const index = Number(a.shot) - 1, scene = p.story.scenes[index];
     if (!scene) return { isError: true, content: `There is no shot ${a.shot}.` };
     const mode = studioTrackModes.find(m => m === a.mode) ?? "auto";
+    if(a.roi!==undefined&&(!validRegion(a.roi)||a.split===true||a.remove===true))return {isError:true,content:"Invalid object tracking region or conflicting mode."};
     let track: StudioTrack | undefined;
     if (!a.remove) {
       if (!rush.test(scene.media)) return { isError: true, content: `Shot ${a.shot} has no video rush to follow.` };
-      const made = await analyseRush(c.bot.id, c.user.id, scene.media, scene.mediaIn ?? 0, scene.seconds, filmRatio(p.story), mode, scene.focus, c.signal, a.split === true);
+      const made = await analyseRush(c.bot.id, c.user.id, scene.media, scene.mediaIn ?? 0, scene.seconds, filmRatio(p.story), mode, scene.focus, c.signal, a.split === true, a.roi as TrackingRegion|undefined);
       if ("error" in made) return { isError: true, content: made.error };
       track = made;
     }
+    c.signal.throwIfAborted();
+    const current=load(c,p.name);if("error" in current||current.head!==p.head)return {isError:true,content:"The timeline changed during analysis; nothing was saved."};
     const scenes = p.story.scenes.map((s, i) => {
       if (i !== index) return s;
       const { track: _old, ...rest } = s;
@@ -117,7 +128,8 @@ export function registerStudioReframe(api: Hono<any>) {
       b.focus.x >= 0 && b.focus.x <= 1 && b.focus.y >= 0 && b.focus.y <= 1 ? { x: b.focus.x, y: b.focus.y } : undefined;
     if (!b || typeof b.media !== "string" || typeof b.start !== "number" || typeof b.length !== "number" || typeof b.ratio !== "number" ||
       (b.mode !== undefined && !studioTrackModes.includes(b.mode)) || (b.split !== undefined && typeof b.split !== "boolean")) return c.json({ error: "Demande invalide." }, 400);
-    const made = await analyseRush(bot.id, user.id, b.media, b.start, b.length, b.ratio, b.mode ?? "auto", focus, c.req.raw.signal, b.split === true);
+    if(b.roi!==undefined&&(!validRegion(b.roi)||b.split===true))return c.json({error:"Zone de suivi invalide."},400);
+    const made = await analyseRush(bot.id, user.id, b.media, b.start, b.length, b.ratio, b.mode ?? "auto", focus, c.req.raw.signal, b.split === true,b.roi);
     if ("error" in made) return c.json({ error: made.error }, 400);
     return c.json({ track: made });
   });
