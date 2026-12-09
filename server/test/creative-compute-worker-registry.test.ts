@@ -85,3 +85,19 @@ test("delayed first heartbeat and backward clock are refused",t=>{
  now=3001;r.heartbeat(profile.id,key,next,1,true);
  assert.equal(r.status().online,1);
 });
+
+test("reservation observation binds trusted hardware to current registry generation",t=>{
+ const db=new DatabaseSync(":memory:");t.after(()=>db.close());
+ let now=10000;const r=createCreativeWorkerRegistry(db,()=>now,15000);
+ const key=r.provision(profile),session=r.connect(profile.id,key);
+ const measure=(id:string)=>({worker:id,observed_at_ms:now,guardian_green:true,cpu:8,ram:16384,storage:512});
+ assert.equal(r.reservationObservation(profile.id,()=>true,measure),null);
+ r.heartbeat(profile.id,key,session,1,true);
+ const observed=r.reservationObservation(profile.id,()=>true,measure);
+ assert.ok(observed);assert.equal(observed.generation,r.generation(profile.id));
+ assert.deepEqual([observed.cpu,observed.ram,observed.gpu,observed.vram,observed.storage],[1,2048,0,0,512]);
+ assert.equal(r.reservationObservation(profile.id,()=>false,measure),null);
+ assert.equal(r.reservationObservation(profile.id,()=>true,id=>({...measure(id),observed_at_ms:now-5001})),null);
+ assert.equal(r.reservationObservation(profile.id,()=>true,id=>({...measure(id),worker:"other"})),null);
+ assert.equal(r.reservationObservation(profile.id,()=>true,id=>{r.connect(profile.id,key);return measure(id);}),null);
+});
