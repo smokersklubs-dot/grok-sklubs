@@ -37,11 +37,21 @@ export function createCreativeDispatcher(queue:Queue,ports:DispatcherPorts,optio
   const claim=queue.claim(worker,30000);if(!claim)return {state:"idle" as const};
   const {job,token}=claim,scope={tenantId:job.tenant,projectId:job.project};
   let lease:Lease|null=null,acquireUncertain=true,launchAttempted=false,stopped=false,terminal=false;
-  const controller=new AbortController(),signal=AbortSignal.any([external,controller.signal,AbortSignal.timeout(180000)]);
+  const controller=new AbortController(),deadline=AbortSignal.timeout(180000);
+  const completion=AbortSignal.any([external,deadline]),signal=AbortSignal.any([completion,controller.signal]);
   let result:RunResult|undefined;
   const current=()=>queue.read(scope,job.id);
   const quarantine=()=>{try{queue.quarantine(job.id,worker.id,token);}catch{/* persistent expiry remains fail-closed */}return {state:"quarantined" as const,jobId:job.id};};
   const finish=(state:"succeeded"|"failed"|"cancelled",artifact:string|null)=>{const j=queue.finish(job.id,worker.id,token,state,artifact,true);terminal=true;return {state:j.state,jobId:j.id};};
+  const refreshLease=async(parent:AbortSignal)=>{
+   parent.throwIfAborted();
+   const previous=lease;
+   if(!previous||!valid(previous,job,worker,clock()))throw Error("lease expired");
+   const renewed=await bounded(s=>ports.renew(previous,s),parent,3000);
+   parent.throwIfAborted();
+   if(!renewed||renewed.id!==previous.id||!valid(renewed,job,worker,clock()))throw Error("lease revoked");
+   lease=renewed;
+  };
   try{
    lease=await bounded(s=>ports.acquire(job,worker,s),signal,3000);acquireUncertain=false;
    if(lease===null)return finish(current().state==="cancel-requested"?"cancelled":"failed",null);
@@ -52,6 +62,8 @@ export function createCreativeDispatcher(queue:Queue,ports:DispatcherPorts,optio
    if(!((job.engine==="blender-cpu"&&["blender-render","blender-cloth"].includes(job.operation))||(job.engine==="godot-linux"&&job.operation==="godot-export")))throw Error("unsupported dispatch");
    const p=JSON.parse(Buffer.from(input).toString("utf8"));
    if(p?.operation!==job.operation)throw Error("operation mismatch");
+   // Admission can change while the immutable input is being read.
+   await refreshLease(signal);
    signal.throwIfAborted();queue.start(job.id,worker,token);
    if(!valid(lease,job,worker,clock()))throw Error("lease expired");
    launchAttempted=true;
@@ -65,9 +77,7 @@ export function createCreativeDispatcher(queue:Queue,ports:DispatcherPorts,optio
     if(event.kind==="done"){result=event.value;break;}
     if(event.kind==="error")throw Error("worker failed");
     if(current().state==="cancel-requested")throw Error("cancelled");
-    const renewed=await bounded(s=>ports.renew(lease!,s),signal,3000);
-    if(!renewed||renewed.id!==lease.id||!valid(renewed,job,worker,clock()))throw Error("lease revoked");
-    lease=renewed;
+    await refreshLease(signal);
     const j=queue.heartbeat(job.id,worker.id,token,current().progress);
     if(j.state==="cancel-requested")throw Error("cancelled");
    }
@@ -77,8 +87,14 @@ export function createCreativeDispatcher(queue:Queue,ports:DispatcherPorts,optio
    if(stopped!==true)return quarantine();
    if(current().state==="cancel-requested")return finish("cancelled",null);
    if(result.exitCode!==0||external.aborted)return finish("failed",null);
-   const artifact=await bounded(s=>ports.verifyAndStage(job,s),external,10000);
+   // A fast worker may finish between heartbeats. Revalidate before staging
+   // and again before committing success; the staging port is not a publication API.
+   await refreshLease(completion);
+   const artifact=await bounded(s=>ports.verifyAndStage(job,s),completion,10000);
    if(!hash(artifact))throw Error("artifact invalid");
+   if(current().state==="cancel-requested")return finish("cancelled",null);
+   await refreshLease(completion);
+   completion.throwIfAborted();
    if(current().state==="cancel-requested")return finish("cancelled",null);
    return finish("succeeded",artifact);
   }catch{
