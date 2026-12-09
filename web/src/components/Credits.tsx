@@ -11,6 +11,7 @@ import type { CreditsView } from "../types";
 import { Icon, type IconName } from "./Icon";
 import { AiAccountCards } from "./AiAccounts";
 import { ErrorNote, Loading } from "./ui";
+import { storeApp } from "../lib/storeApp";
 import "./Credits.css";
 
 const TEXT = {
@@ -150,7 +151,8 @@ export function CreditsSection() {
       <div className="credit-ways">
         <WayCard icon="bolt" title={c("creditsTitle")} text={c("creditsText")}>
           <p className="credit-balance"><span className="muted small">{c("balance")}</span><b>{money(view.balanceEur, loc)}</b></p>
-          {!view.operatorKeys ? <p className="muted small">{c("byok")}</p> : (
+          {/* Opened from the App Store / Google Play app: no packs and no buy button there (lib/storeApp.ts). */}
+          {!view.operatorKeys || storeApp() ? (storeApp() ? null : <p className="muted small">{c("byok")}</p>) : (
             <>
               <div className="credit-packs">
                 {view.packs.map((p) => (
