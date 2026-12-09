@@ -117,6 +117,10 @@ COPY video-tools/package.json video-tools/package-lock.json /opt/sklubot/video-t
 RUN cd /opt/sklubot/video-tools && npm ci --ignore-scripts --omit=dev --no-audit --no-fund --no-update-notifier \
     && node_modules/.bin/hyperframes --version && npm cache clean --force
 
+# Motion Canvas uses the same local Chromium. Isolated prefix, no API or browser downloads.
+RUN PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --prefix /opt/sklubot/motion-tools --ignore-scripts --no-audit --no-fund @motion-canvas/core@3.17.2 @motion-canvas/2d@3.17.2 vite@5.4.21 playwright@1.56.1 \
+    && npm cache clean --force
+
 # Librosa analyzes privately owned Studio media with the desktop's FFmpeg and a pinned local Python environment.
 COPY audio-tools/requirements.txt /opt/sklubot/audio-tools.lock
 RUN uv venv --python /usr/bin/python3 /opt/sklubot/audio-tools \

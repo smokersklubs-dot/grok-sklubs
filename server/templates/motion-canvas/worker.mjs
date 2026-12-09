@@ -8,7 +8,7 @@ import {chromium} from "playwright";
 import {MAX_PACK_BYTES,validateMotionPack} from "../../src/studio-motion-pack.ts";
 const [input,destination,w,h,f]=process.argv.slice(2);
 const width=Number(w),height=Number(h),fps=Number(f);
-if(!input||!destination||![width,height,fps].every(Number.isInteger)||width<16||height<16||width>1920||height>1920||fps<1||fps>60)throw Error("Invalid worker arguments");
+if(!input||!destination||![width,height,fps].every(Number.isInteger)||width<16||height<16||width>3840||height>3840||fps<1||fps>60)throw Error("Invalid worker arguments");
 const stat=await lstat(input);if(!stat.isFile()||stat.size>MAX_PACK_BYTES)throw Error("Invalid pack file");
 const bytes=await readFile(input);if(bytes.length>MAX_PACK_BYTES)throw Error("Pack too large");
 const pack=validateMotionPack(JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes)));
@@ -18,12 +18,15 @@ const target=resolve(destination),tmp=target+".partial-"+randomUUID();
 try{await lstat(target);throw Error("Output already exists");}catch(e){if(e.code!=="ENOENT")throw e;}
 await mkdir(tmp,{recursive:false,mode:0o700});
 let server,browser,completed=false,expected=0;
+let stopping=false;
+const stop=async()=>{if(stopping)return;stopping=true;try{await browser?.close();}finally{try{await server?.close();}finally{await rm(tmp,{recursive:true,force:true});process.exit(143);}}};
+process.once("SIGTERM",()=>{void stop();});process.once("SIGINT",()=>{void stop();});
 try{
  const root=dirname(fileURLToPath(import.meta.url));
- server=await createServer({root,configFile:false,server:{host:"127.0.0.1",port:0,fs:{allow:[resolve(root,"../../.."),await realpath(join(root,"node_modules"))]}},optimizeDeps:{include:["@motion-canvas/core","@motion-canvas/2d"]}});
+ server=await createServer({root,cacheDir:join(root,".vite-cache"),configFile:false,server:{host:"127.0.0.1",port:0,fs:{allow:[process.env.SKLUBOT_MOTION_STAGED==="1"?root:resolve(root,"../../.."),await realpath(join(root,"node_modules"))]}},optimizeDeps:{include:["@motion-canvas/core","@motion-canvas/2d"]}});
  await server.listen();
  const addr=server.httpServer.address(),origin="http://127.0.0.1:"+addr.port;
- browser=await chromium.launch({headless:true});
+ browser=await chromium.launch({headless:true,...(process.env.SKLUBOT_MOTION_CHROMIUM?{executablePath:process.env.SKLUBOT_MOTION_CHROMIUM}:{}),args:["--disable-dev-shm-usage"]});
  const page=await browser.newPage({viewport:{width,height}});
  page.setDefaultTimeout(30_000);
  await page.route("**/*",route=>{const url=new URL(route.request().url());return url.origin===origin||url.protocol==="data:"||url.protocol==="blob:"?route.continue():route.abort();});

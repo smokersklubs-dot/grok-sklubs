@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { publishStagedFile } from "./stagedfile.js";
 import { COMPOSITE_SOURCE_TYPE, labelAiVideoFile } from "./aivideo.js";
 import { MAX_UPLOAD_BYTES } from "./uploadlimits.js";
+import { motionWorkerPayload } from "./studio-motion-worker.js";
 import { studioCanvasSource } from "./studiocanvassource.js";
 import { timelineComposition } from "./studiomotion.js";
 import {
@@ -96,6 +97,7 @@ async function encode(
     story,
     voices,
     javascript,
+    motionWorker: motionWorkerPayload(story, seconds),
     ...(story.motion ? { motionHtml: timelineComposition(story.motion, story.aspect, story.platform ? platformSpecs[story.platform] : undefined) } : {}),
     // Export preset (size, bitrate, loudness) and the music ducking curve: the same tables and maths as the preview.
     ...(story.platform ? { platform: platformSpecs[story.platform] } : {}),

@@ -7,7 +7,7 @@ import { stripTypeScriptTypes } from "node:module";
 // and a few shared tables of server/src), each inlined as a data URL. Type-only imports are stripped.
 // Every inlined module must stay inside web/src/lib or server/src.
 const webLib = new URL("../../web/src/lib/", import.meta.url);
-const serverSrc = new URL("./", import.meta.url);
+const serverSrc = new URL("../src/", import.meta.url);
 const runtimeImport = /\bfrom\s*["'](\.{1,2}\/[^"']+)["']/g;
 
 function inline(file: URL, seen: string[]): string {
@@ -20,6 +20,8 @@ function inline(file: URL, seen: string[]): string {
     return 'from "data:text/javascript;base64,' + inlined + '"';
   });
 }
+
+export function studioGraphicsSource() { return inline(new URL("studioLayers.ts", webLib), []); }
 
 export function studioCanvasSource() {
   const timeline = inline(new URL("studioStory.ts", webLib), []);

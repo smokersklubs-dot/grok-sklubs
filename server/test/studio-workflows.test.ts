@@ -389,4 +389,15 @@ test("CS03.2: private motion pack export, import, isolation and stale-version re
  assert.equal(mdSaved.layers[0].start,3);
  assert.equal(mdSaved.layers[0].preset.id,"title-cinema");
  assert.equal((await studioImportMotionPackTool.run(mdArgs,ctx)).isError,true);
+ const brief=storeBytes(bot.id,"uploads","MOTION.md",Buffer.from("# Brief\n\n| Time | Intent |\n| --- | --- |\n| 0–4 s | Title |\n")).path;
+ const briefTarget=await create(),briefVersion=version(briefTarget);
+ const briefArgs={name:briefTarget,version:briefVersion,file:brief,start:2,shotMappings:[{preset:"title-cinema"}]};
+ assert.equal((await studioImportMotionPackTool.run(briefArgs,{...ctx,user:other})).isError,true);
+ assert.equal(version(briefTarget),briefVersion);
+ const mapped=await studioImportMotionPackTool.run(briefArgs,ctx);
+ assert.equal(mapped.isError,undefined,String(mapped.content));
+ const mappedStory=JSON.parse(pageFiles.get(bot.id,"artifacts/"+briefTarget+".html","studio.json")!);
+ assert.equal(mappedStory.layers[0].start,2);
+ assert.equal(mappedStory.layers[0].length,4);
+ assert.equal((await studioImportMotionPackTool.run(briefArgs,ctx)).isError,true);
 });

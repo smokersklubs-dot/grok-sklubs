@@ -1,5 +1,6 @@
 """Render one immutable Sklubot timeline using MoneyPrinterTurbo's local VideoProject."""
 import base64
+import ctypes
 from contextlib import ExitStack, closing
 import json
 import math
@@ -7,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -204,6 +206,86 @@ def finish_for_platform(source, preset, seconds, temp):
     return output
 
 
+def _motion_parent_guard():
+    # Linux desktop: do not leave a worker running when its Python render is cancelled.
+    parent = os.getppid()
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.prctl(1, signal.SIGTERM, 0, 0, 0) != 0:
+        os._exit(125)
+    if os.getppid() != parent or parent == 1:
+        os._exit(125)
+
+
+def prepare_motion_frames(job, temp, width, height, fps, total):
+    payload = job.get("motionWorker")
+    if not payload:
+        return None
+    # Fixed provisioned desktop path; environment override is for a trusted test runner only.
+    deps = Path(os.environ.get("SKLUBOT_MOTION_DEPS", "/opt/sklubot/motion-tools/node_modules"))
+    if not deps.is_dir():
+        print("[studio-motion] local worker unavailable; native renderer selected", file=sys.stderr)
+        return None
+    # Worst-case raw RGBA frame budget plus space for the existing MP4 pipeline.
+    if shutil.disk_usage(temp).free < math.ceil(total * fps) * width * height * 4 + 256_000_000:
+        print("[studio-motion] insufficient staging space; native renderer selected", file=sys.stderr)
+        return None
+    root = temp / "motion-worker"
+    target = temp / "motion-frames"
+    process = None
+    completed = False
+    # SIGTERM must unwind this function rather than kill Python before its finally.
+    # This is the single-threaded desktop render entry point, not the web server.
+    def cancelled(signum, _frame):
+        raise SystemExit(128 + signum)
+    previous_term = signal.signal(signal.SIGTERM, cancelled)
+    previous_int = signal.signal(signal.SIGINT, cancelled)
+    try:
+        root.mkdir(mode=0o700)
+        names = {"index.html", "worker.mjs", "runtime.ts", "pack.mjs", "graphics.mjs"}
+        if set(payload["sources"]) != names:
+            raise ValueError("Invalid trusted worker bundle")
+        for name in names:
+            (root / name).write_text(payload["sources"][name], encoding="utf-8")
+        (root / "node_modules").symlink_to(deps.resolve(), target_is_directory=True)
+        (root / "input.json").write_text(json.dumps(payload["pack"]), encoding="utf-8")
+        env = dict(os.environ, SKLUBOT_MOTION_STAGED="1", DO_NOT_TRACK="1")
+        env.setdefault("SKLUBOT_MOTION_CHROMIUM", "/usr/bin/chromium")
+        with (root / "worker.log").open("wb") as log:
+            process = subprocess.Popen(["node", str(root / "worker.mjs"), str(root / "input.json"), str(target),
+                                        str(width), str(height), str(fps)], stdout=log, stderr=log, env=env, start_new_session=True, preexec_fn=_motion_parent_guard)
+            if process.wait(timeout=150) != 0:
+                raise ValueError("Motion worker failed")
+        count = math.ceil(total * fps)
+        meta = json.loads((target / "manifest.json").read_text())
+        if (meta["width"], meta["height"], meta["fps"], meta["frames"]) != (width, height, fps, count):
+            raise ValueError("Motion worker timeline mismatch")
+        if any(not (target / f"{n:06}.png").is_file() for n in range(count)):
+            raise ValueError("Missing motion frame")
+        print("[studio-motion] motion-canvas selected", file=sys.stderr)
+        completed = True
+        return target
+    except Exception:
+        print("[studio-motion] worker failed; native renderer selected", file=sys.stderr)
+        return None
+    finally:
+        if process and process.poll() is None:
+            try:
+                os.killpg(process.pid, signal.SIGTERM)
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                os.killpg(process.pid, signal.SIGKILL)
+                process.wait()
+            except ProcessLookupError:
+                pass
+        if not completed:
+            shutil.rmtree(root, ignore_errors=True)
+            shutil.rmtree(target, ignore_errors=True)
+            for partial in temp.glob("motion-frames.partial-*"):
+                shutil.rmtree(partial, ignore_errors=True)
+        signal.signal(signal.SIGTERM, previous_term)
+        signal.signal(signal.SIGINT, previous_int)
+
+
 def render(job, temp):
     from frames import StudioCanvas
     from video_project import VideoProject
@@ -217,6 +299,7 @@ def render(job, temp):
     clips = story.get("clips", [])
     base_seconds = sum(scene["seconds"] for scene in story["scenes"])
     total = max([base_seconds] + [c["start"] + clip_seconds(c) for c in clips])
+    motion_frames = prepare_motion_frames(job, temp, width, height, fps, total)
     visuals = {s["media"]: s["media"] for s in story["scenes"] if s["media"]}
     visuals.update({"clip:" + c["id"]: c["path"] for c in clips if c["kind"] == "visual"})
     audio = story["audio"] if not story["muted"] and story["offset"] < total else ""
@@ -255,7 +338,7 @@ def render(job, temp):
             with subprocess.Popen(command, stdin=subprocess.PIPE) as encoder:
                 try:
                     for frame in range(math.ceil(seconds * fps)):
-                        encoder.stdin.write(canvas.frame(elapsed + frame / fps))
+                        encoder.stdin.write(canvas.frame(elapsed + frame / fps, motion_frames / f"{frame:06}.png" if motion_frames else None))
                 finally:
                     encoder.stdin.close()
                 if encoder.wait() != 0:

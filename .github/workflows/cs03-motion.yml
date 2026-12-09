@@ -3,6 +3,15 @@ on:
   pull_request:
     paths:
       - 'server/src/studio-motion-sequence.ts'
+      - 'server/src/studio-motion-production.ts'
+      - 'server/src/studio-motion-worker.ts'
+      - 'server/src/studiocanvassource.ts'
+      - 'server/test/studio-motion-production.test.ts'
+      - 'server/test/fixtures/cs03-production-fixture.ts'
+      - 'server/templates/moneyprinter/frames.py'
+      - 'web/src/lib/studioStory.ts'
+      - 'Dockerfile.production'
+      - 'docker/desktop/Dockerfile'
       - 'server/src/studio-motion-pack.ts'
       - 'server/src/studio-motion-document.ts'
       - 'server/test/studio-motion-document.test.ts'
@@ -32,7 +41,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
-      - run: npx --no-install tsx --test test/studio-motion-sequence.test.ts test/studio-motion-pack.test.ts test/studio-motion-document.test.ts
+      - run: npx --no-install tsx --test test/studio-motion-sequence.test.ts test/studio-motion-pack.test.ts test/studio-motion-document.test.ts test/studio-motion-production.test.ts
         working-directory: server
       - run: npx --no-install tsx --test test/studio-workflows.test.ts
         working-directory: server
@@ -71,7 +80,7 @@ jobs:
 
   motion-canvas:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       DO_NOT_TRACK: '1'
     steps:
@@ -88,7 +97,7 @@ jobs:
           ln -s "$RUNNER_TEMP/cs03-motion-canvas/node_modules" server/templates/motion-canvas/node_modules
           "$RUNNER_TEMP/cs03-motion-canvas/node_modules/.bin/playwright" install --with-deps chromium
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends ffmpeg
+          sudo apt-get install -y --no-install-recommends ffmpeg python3-websocket fonts-liberation
       - name: Render actual native pack and check decoded frames
         run: |
           mkdir -p "$RUNNER_TEMP/cs03-motion-canvas-evidence"
@@ -100,6 +109,17 @@ jobs:
           python3 server/templates/motion-canvas/verify.py "$E/frames"
           ffmpeg -v error -framerate 30 -i "$E/frames/%06d.png" -c:v libx264 -pix_fmt yuv420p "$E/proof.mp4"
           ffmpeg -v error -i "$E/proof.mp4" -f null -
+      - name: Qualify staged production worker in HD and UHD
+        run: |
+          E="$RUNNER_TEMP/cs03-motion-canvas-evidence"
+          npx --no-install tsx server/test/fixtures/cs03-production-fixture.ts "$RUNNER_TEMP/cs03-production-job.json"
+          export SKLUBOT_MOTION_DEPS="$RUNNER_TEMP/cs03-motion-canvas/node_modules"
+          export SKLUBOT_MOTION_CHROMIUM="$(node -e 'console.log(require(process.env.RUNNER_TEMP+"/cs03-motion-canvas/node_modules/playwright").chromium.executablePath())')"
+          mkdir -p "$RUNNER_TEMP/cs03-browser-bin"
+          printf '#!/bin/sh\nexec "%s" "$@"\n' "$SKLUBOT_MOTION_CHROMIUM" > "$RUNNER_TEMP/cs03-browser-bin/chromium"
+          chmod +x "$RUNNER_TEMP/cs03-browser-bin/chromium"
+          export PATH="$RUNNER_TEMP/cs03-browser-bin:$PATH"
+          /usr/bin/python3 server/templates/motion-canvas/verify_production.py "$RUNNER_TEMP/cs03-production-job.json" "$E"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
