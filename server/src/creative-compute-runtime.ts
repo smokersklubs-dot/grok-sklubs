@@ -6,6 +6,7 @@ import {computeConversationScope,type DeliveryScope} from "./creative-compute-sc
 import {deliverComputeBundle,deliverComputeModel} from "./creative-compute-delivery.js";
 import type {createCreativeQueue,WorkerOffer} from "./creative-compute-queue.js";
 import type {CentralLeaseJournal} from "./creative-compute-lease-journal.js";
+import type {CreativeWorkerRegistry} from "./creative-compute-worker-registry.js";
 type Queue=ReturnType<typeof createCreativeQueue>;
 type Job=ReturnType<Queue["read"]>;
 type Config={socketPath:string;token:string};
@@ -14,6 +15,8 @@ type Options={enabled?:boolean;central:Config;broker:Config;journal:CentralLease
  resolveDelivery:(jobId:string)=>{scope:DeliveryScope;mode:"model"|"bundle"}|null;authorizeDelivery:(scope:DeliveryScope,jobId:string)=>boolean;
  // Must recheck actual grant/ownership/revocation before launch; not model-provided.
  authorizeExecution:(job:Job)=>boolean;
+ // Optional host-only registry gate; no remote transport is enabled by registration.
+ registry?:{store:CreativeWorkerRegistry;qualified:(id:string)=>boolean};
 };
 const worker:WorkerOffer={id:"contabo-linux",engines:["blender-cpu","godot-linux"],capacity:{cpu:1,ramMiB:2048,gpu:0,vramMiB:0},privateTenant:null,production:true,paid:false};
 /** Explicit host assembly. No scheduler, public route or production activation here. */
@@ -26,7 +29,7 @@ export function createCreativeRuntime(queue:Queue,o:Options){
   acquire:async(j,w,s)=>{if(o.authorizeExecution(j)!==true)return null;return central.acquire(j,w,s);},
   readInput:async(j,s)=>{s.throwIfAborted();if(o.authorizeExecution(j)!==true)throw Error("execution revoked");return queue.readInput({tenantId:j.tenant,projectId:j.project},j.id);},
   run:async(j,w,l,input,s)=>{if(o.authorizeExecution(j)!==true)throw Error("execution revoked");return broker.run(j,w,l,input,s);}};
- const dispatcher=createCreativeDispatcher(queue,ports,{enabled,journal:o.journal,authorizeExecution:o.authorizeExecution});
+
  async function deliver(scope:DeliveryScope,id:string,mode:"model"|"bundle",signal:AbortSignal){
   if(!enabled||o.authorizeDelivery(scope,id)!==true)throw Error("delivery refused");
   const j=queue.read(computeConversationScope(scope),id);
@@ -59,6 +62,19 @@ export function createCreativeRuntime(queue:Queue,o:Options){
  }
  return {conversation,deliver,recoverInterrupted,
   async runOne(signal:AbortSignal){
+   const gate=o.registry;
+   const generation=gate?.store.generation(worker.id);
+   const live=()=>{
+    if(!gate)return true; // legacy explicit host assembly; still central CPU-only lease
+    const offer=gate.store.eligible(worker.id,gate.qualified);
+    return !!generation&&gate.store.generation(worker.id)===generation&&!!offer&&
+      offer.privateTenant===null&&offer.capacity.cpu>=worker.capacity.cpu&&offer.capacity.ramMiB>=worker.capacity.ramMiB&&
+      worker.engines.every(e=>offer.engines.includes(e));
+   };
+   if(!live())return {state:"disabled" as const,delivered:false};
+   // Bind this dispatch to the same worker session; stale heartbeat or reconnect
+   // revokes execution and uses the existing dispatcher's stop/quarantine path.
+   const dispatcher=createCreativeDispatcher(queue,ports,{enabled,journal:o.journal,authorizeExecution:j=>live()&&o.authorizeExecution(j)});
    const result=await dispatcher.runOne(worker,signal);
    // Deliberately separate completion and delivery; a failed delivery can be retried from stopped artifact.
    if(result.state!=="succeeded"||!("jobId" in result)||!result.jobId)return {...result,delivered:false};
