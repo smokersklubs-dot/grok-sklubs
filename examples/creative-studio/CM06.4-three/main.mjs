@@ -14,9 +14,9 @@ import {studioCheckpoint,readStudioCheckpoint} from './studio-save.mjs';
 import {createCombatTrace} from './combat-replay.mjs';
 const status=document.querySelector('#status'),view=document.querySelector('#view');
 async function boot(){
- let rows=demoRows,embedded=false,sessionSave=null;
+ let rows=demoRows,embedded=false,sessionSave=null,embeddedModel=null;
  const embeddedData=document.getElementById('cm064-project-data');
- if(embeddedData){const data=JSON.parse(embeddedData.textContent);parseLevel(data.rows);rows=data.rows;embedded=true;document.getElementById('cm064-title').textContent=data.title;}
+ if(embeddedData){const data=JSON.parse(embeddedData.textContent);parseLevel(data.rows);rows=data.rows;embedded=true;embeddedModel=data.playerAsset??null;document.getElementById('cm064-title').textContent=data.title;}
  else try{const candidate=JSON.parse(sessionStorage.getItem('cm064-world'));if(candidate){parseLevel(candidate);rows=candidate;}}catch{}
  const saveText=value=>{if(embedded)sessionSave=value;else localStorage.setItem('cm064-save',value);};
  const loadText=()=>embedded?sessionSave:localStorage.getItem('cm064-save');
@@ -46,7 +46,10 @@ async function boot(){
  let imported=null,guidePath=[],pathTick=-60,guideMoving=false;
  const notice=document.querySelector('#notice');
  const file=document.querySelector('#character-file');let loading=false;
- file.onchange=async()=>{if(loading||!file.files[0]||imported)return;loading=true;try{const a=await loadLocalCharacter(file.files[0]);avatar.remove(character.root);avatar.add(a.root);imported=a;const clip=a.clips.find(n=>/idle/i.test(n))??a.clips[0];if(clip)a.play(clip);notice.textContent='Personnage chargé · '+a.bones+' os · '+a.clips.length+' animations';file.disabled=true;}catch(e){notice.textContent='Import refusé : '+e.message;}finally{loading=false;}};
+ const applyCharacter=async source=>{if(loading||!source||imported)return;loading=true;try{const a=await loadLocalCharacter(source);avatar.remove(character.root);avatar.add(a.root);imported=a;const clip=a.clips.find(n=>/idle/i.test(n))??a.clips[0];if(clip)a.play(clip);notice.textContent='Personnage chargé · '+a.bones+' os · '+a.clips.length+' animations';file.disabled=true;}catch(e){notice.textContent='Import refusé : '+e.message;}finally{loading=false;}};
+ file.onchange=()=>applyCharacter(file.files[0]);
+ if(embeddedModel){try{if(typeof embeddedModel.base64!=='string'||embeddedModel.base64.length>700000)throw Error('Asset limit');const bytes=Uint8Array.from(atob(embeddedModel.base64),c=>c.charCodeAt(0));await applyCharacter(new File([bytes],'registered.glb',{type:'model/gltf-binary'}));}catch(e){notice.textContent='Ressource privée refusée : '+e.message;}}
+
  
  const keys=new Set(),allowed=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','KeyZ','KeyQ','Space','KeyC']);
  let state=initialState(),overview=false,clock=0,acc=0,last=performance.now(),audio=null;
