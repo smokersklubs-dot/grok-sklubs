@@ -1,0 +1,15 @@
+# CS03.2 — Native motion interchange and actual HyperFrames qualification
+
+Base: CS03.1 PR #139, 831a5ce79e0455aa79874204905ff81ae02125f5. Parent dedicated CI succeeded (48361308506), general CI still in progress at initial review.
+
+## Native graphic pack
+Format sklubot-motion-pack/1: duration and native editable layers, no assets or external scripts. Export all or selected top-level groups/layers, preserve exact edited keyframes, timings, effects, masks and nested group clocks; normalize root time to zero. Import at explicit target start, reassign IDs including group parents and mask links, validate limits and reject cycles, unknown fields, invalid preset metadata, missing mask references or insufficient target duration. Uses destination brand tokens and existing layer coordinates (no automatic reframe); does not transport source brand kit, footage, external assets or third-party project code. 120 layers and 256 KiB per pack, native combined limit 240 layers. Source and target projects remain private.
+
+Two agent tools use the existing private library: video_studio_export_motion_pack (creates exports/*.motion.json) and video_studio_import_motion_pack (reads uploads/ or exports/ pack; saves one new version, stale-version guard). No new editor screen required for use through chat. The file can be sent with existing file_send when requested. A graphical import/export button is not implemented. No new application dependency. No claim of support for arbitrary Motion.md/OpenMotion or Motion Canvas files. These adapters require separately verified source schemas and isolated runtime tests.
+
+## HyperFrames
+The native renderer already invokes a pinned HyperFrames CLI on the Linux desktop. The CI harness now installs hyperframes@0.10.15 and Playwright@1.56.1 in an isolated CI prefix, uses generated HTML from the actual timelineComposition code, and invokes the actual shipped add_hyperframes_overlay function with trusted CI executable paths. Production defaults unchanged; no executable path accepted from an agent or project.
+A synthetic 3-second 1080x1920, 30 fps source with AAC is used. It checks the resulting H.264 dimensions, cadence, audio, duration, real alpha inside/outside the card, active interval by decoded pixel comparison, preservation of original bytes and full output decode. On success it preserves three PNG frames, metrics and the MP4 artifact. Telemetry opt-out environment, no customer media, no paid generation. Direct CI package versions pinned; transitive npm resolution is not locked in this test prefix. Package downloads and existing GitHub CI quota remain prerequisites. This test is intentionally mandatory, not a skipped mock. No actual success claimed before CI results.
+
+## Tests and remaining work
+Five pure pack tests plus native private-file integration coverage authored, existing CS03 suite extended. New CI pending. Actual OpenMotion and Motion Canvas workers, foreign-format adapters, broader motion templates, voice sync and full production certification remain open. No merge into main, no deployment, no paid API or external customer-data transfer.

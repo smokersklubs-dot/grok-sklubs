@@ -6,13 +6,14 @@
  * are in studioops.ts.
  */
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, readSync, closeSync } from "node:fs";
 import type { BuiltinTool, ToolContext } from "./agent/tools.js";
 import { pageFiles, pageVersions } from "./pagefiles.js";
 import { saveProject, storyFor, type StudioStory } from "./videostudio.js";
 import { applyOps, describeStory, OpError, type StudioOp } from "./studioops.js";
 import { motionPresets, presetCategories, gridPlaces } from "./studiomotionpresets.js";
 import { compileMotionSequence } from "./studio-motion-sequence.js";
+import { exportMotionPack, importMotionPack, MAX_PACK_BYTES } from "./studio-motion-pack.js";
 import { effectControls, studioEffectIds } from "./studioeffects.js";
 import { studioTransitions } from "./studiopresets.js";
 import { layerBackgrounds, layerEases, layerKinds, layerShapes, numericProps, colorProps, validLayers } from "./studiolayers.js";
@@ -20,7 +21,7 @@ import { validEffects } from "./studioeffects.js";
 import { validClips, playable, clipLength } from "./studioclips.js";
 import { platformSpecs } from "./studioplatforms.js";
 import { studioCanvasSource } from "./studiocanvassource.js";
-import { computerKind, workspaceOf } from "./computer.js";
+import { computerKind, workspaceOf, storeBytes, openLibraryFile } from "./computer.js";
 import { linuxExec } from "./linux.js";
 import { latestExport, exportStatus } from "./studioqueue.js";
 
@@ -193,5 +194,41 @@ export const studioMotionSequenceTool: BuiltinTool = {
  }
 };
 
-export const studioBotTools: BuiltinTool[] = [studioReadTool, studioEditTool, studioCatalogTool, studioMotionSequenceTool];
+const motionPackPath=/^(?:exports|uploads)\/[^/\\\x00-\x1f]{1,180}\.motion\.json$/i;
+const projectDuration=(s:StudioStory)=>Math.max(s.scenes.reduce((n,x)=>n+x.seconds,0),...(s.clips??[]).map(x=>x.start+clipLength(x)));
+export const studioExportMotionPackTool: BuiltinTool={
+ spec:{name:"video_studio_export_motion_pack",description:"Export selected top-level native graphics or all native graphic layers from a private project to a reusable .motion.json file in the same bot library. Includes editable keyframes and relative timing; no media, external scripts, fonts or brand assets. Destination project brand tokens resolve against its own brand. Use file_send if the owner requests the file.",inputSchema:{type:"object",properties:{name:{type:"string"},version:{type:"integer"},roots:{type:"array",maxItems:120,items:{type:"string"}}},required:["name","version"]}},
+ group:"pages",activity:"filming",label:"Exporter les graphismes animés",
+ run:async(a,c)=>{try{
+  const p=load(c,a.name);if("error" in p)throw Error(p.error);
+  if(a.version!==p.head)throw Error("Read the current version first.");
+  const pack=exportMotionPack(p.story.layers??[],projectDuration(p.story),a.roots);
+  c.signal.throwIfAborted();
+  const file=storeBytes(c.bot.id,"exports","motion-"+randomUUID()+".motion.json",Buffer.from(JSON.stringify(pack)));
+  return {summary:"Editable motion pack saved",content:JSON.stringify({file:file.path,duration:pack.duration,layers:pack.layers.length,format:pack.format})};
+ }catch(e){return {isError:true,content:e instanceof Error?e.message:"Motion pack export failed."};}}
+};
+export const studioImportMotionPackTool: BuiltinTool={
+ spec:{name:"video_studio_import_motion_pack",description:"Import an existing private .motion.json native SKLUBOT pack from uploads/ or exports/ at an explicit timeline start. Validates data-only schema, remaps layer/group/mask IDs, preserves original layers and saves as one undoable version. Not an OpenMotion or Motion Canvas code importer. Rejects external executables.",inputSchema:{type:"object",properties:{name:{type:"string"},version:{type:"integer"},file:{type:"string"},start:{type:"number",minimum:0}},required:["name","version","file","start"]}},
+ group:"pages",activity:"filming",label:"Importer des graphismes animés",
+ run:async(a,c)=>{try{
+  const p=load(c,a.name);if("error" in p)throw Error(p.error);
+  if(a.version!==p.head)throw Error("Read the current version first.");
+  if(typeof a.file!=="string"||!motionPackPath.test(a.file))throw Error("Select a native motion pack in this bot's library.");
+  const {fd,size}=openLibraryFile(c.bot.id,a.file);
+  let bytes:Buffer;
+  try{
+   if(size<1||size>MAX_PACK_BYTES)throw Error("Invalid motion pack size");
+   bytes=Buffer.alloc(MAX_PACK_BYTES+1);let at=0;
+   while(at<bytes.length){const n=readSync(fd,bytes,at,bytes.length-at,null);if(!n)break;at+=n;}
+   if(at>MAX_PACK_BYTES)throw Error("Motion pack too large");
+   bytes=bytes.subarray(0,at);
+  }finally{closeSync(fd);}
+  const result=importMotionPack(JSON.parse(bytes.toString("utf8")),projectDuration(p.story),p.story.layers??[],a.start,()=>"pack-"+randomUUID().replace(/-/g,"").slice(0,20));
+  const checked=storyFor(c.bot.id,{...p.story,layers:result.layers});if(!checked)throw Error("Studio rejected the import. Nothing was saved.");
+  c.signal.throwIfAborted();const out=saveProject(p.name,checked,c);if(out.isError)return out;
+  return {summary:"Editable motion pack imported",content:JSON.stringify({version:pageVersions.list(c.bot.id,"artifacts/"+p.name+".html")[0]?.id,imported:result.imported,roots:result.roots})};
+ }catch(e){return {isError:true,content:e instanceof Error?e.message:"Motion pack import failed."};}}
+};
+export const studioBotTools: BuiltinTool[] = [studioReadTool, studioEditTool, studioCatalogTool, studioMotionSequenceTool, studioExportMotionPackTool, studioImportMotionPackTool];
 export const studioLinuxTools: BuiltinTool[] = [studioStillTool, studioRenderStatusTool];

@@ -351,3 +351,28 @@ test("CS03: compose several editable graphic groups as one private version", asy
   const invalid=await studioMotionSequenceTool.run({name,version:current,compositions:[...compositions,{preset:"missing",start:0}]},ctx);
   assert.equal(invalid.isError,true);assert.equal(pageVersions.list(bot.id,path)[0].id,current);
 });
+
+
+test("CS03.2: private motion pack export, import, isolation and stale-version rejection",async()=>{
+ const {studioMotionSequenceTool,studioExportMotionPackTool,studioImportMotionPackTool}=await import("../src/studiobottools.js");
+ const ctx={bot,user:owner,depth:0,origin:"user",signal:new AbortController().signal};
+ const create=async()=>{const r=await videoStudioTool.run({...story,scenes:[{...story.scenes[0],seconds:10}]},ctx);assert.equal(r.isError,undefined,String(r.content));const name=String(r.content).match(/artifact-video-[a-f0-9-]{36}/)?.[0];assert.ok(name);return name;};
+ const version=(name:string)=>pageVersions.list(bot.id,"artifacts/"+name+".html")[0].id;
+ const source=await create(),target=await create();
+ const made=await studioMotionSequenceTool.run({name:source,version:version(source),compositions:[{preset:"title-cinema",start:2,length:4}]},ctx);
+ assert.equal(made.isError,undefined,String(made.content));
+ const exported=await studioExportMotionPackTool.run({name:source,version:version(source)},ctx);
+ assert.equal(exported.isError,undefined,String(exported.content));
+ const file=JSON.parse(exported.content as string).file;
+ assert.match(file,/^exports\/.*\.motion\.json$/);
+ const old=version(target),args={name:target,version:old,file,start:3};
+ assert.equal((await studioImportMotionPackTool.run(args,{...ctx,user:other})).isError,true);
+ const foreign=bots.create(other.id,{name:"Foreign motion project"});
+ assert.equal((await studioImportMotionPackTool.run(args,{...ctx,user:other,bot:foreign})).isError,true);
+ assert.equal(version(target),old);
+ const imported=await studioImportMotionPackTool.run(args,ctx);
+ assert.equal(imported.isError,undefined,String(imported.content));
+ const saved=JSON.parse(pageFiles.get(bot.id,"artifacts/"+target+".html","studio.json")!);
+ assert.equal(saved.layers[0].start,3);assert.equal(saved.layers[0].preset.id,"title-cinema");
+ assert.equal((await studioImportMotionPackTool.run(args,ctx)).isError,true);
+});
