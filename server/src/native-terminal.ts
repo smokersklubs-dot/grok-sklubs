@@ -12,16 +12,18 @@ import { terminalDisplay } from "./competitor/terminal-display.js";
 import { sshProfiles, sshLaunchBinding, terminalLaunchAllowed } from "./competitor/ssh-profile.js";
 import { db } from "./db.js";
 import { terminalRegistry } from "./competitor/terminal-registry.js";
+import { confirmTerminalMutation } from "./competitor/terminal-confirmation.js";
+import { collectTerminalInventory, TERMINAL_INVENTORY_BYTES } from "./competitor/terminal-inventory.js";
 const registry = terminalRegistry(db);
 export const terminalSshProfiles = (bot:BotRecord) => nativeTerminalEnabled(bot) ? sshProfiles(process.env.SKLUBOT_SSH_PROFILES,bot.userId,bot.id).map(p=>({id:p.id,host:p.host,port:p.port,username:p.username})) : [];
-type Command = (args: string[], input?: string) => ReturnType<typeof docker>;
+type Command = (args: string[], input?: string, complete?: boolean) => ReturnType<typeof docker>;
 const checked = async (run: Command, args: string[], input?: string) => {
   const result = await run(args, input);
   if (result.code !== 0 || result.timedOut) fail(409, "Terminal operation failed; check the session or desktop image. No command was replayed.");
   return result.stdout.toString("utf8");
 };
 async function list(run: Command) {
-  const result = await run(terminalArgs("list"));
+  const result = await run(terminalArgs("list"), undefined, true).catch(() => fail(409, "Terminal engine unavailable; the desktop image must include tmux."));
   if (result.code === 0 && !result.timedOut) return terminalSessions(result.stdout.toString("utf8"));
   if (result.code === 1 && !result.timedOut && /no server running|no sessions|error connecting.*No such file or directory/i.test(result.stderr)) return [];
   return fail(409, "Terminal engine unavailable; the desktop image must include tmux.");
@@ -45,7 +47,11 @@ export async function nativeTerminal(bot: BotRecord, action: "list" | "create" |
   let uncertain = false;
   try {
     const result = await withPersonalTerminalComputer(bot.id, bot.userId, workspaceOf(bot.id), action === "create", async name => {
-      const run: Command = (argv, stdin) => docker(["exec", ...(stdin === undefined ? [] : ["-i"]), name, ...argv], { timeoutMs: 12_000, maxBytes: 96_000, input: stdin });
+      const run: Command = (argv, stdin, complete = false) => {
+        const args = ["exec", ...(stdin === undefined ? [] : ["-i"]), name, ...argv];
+        const options = { timeoutMs: 12_000, maxBytes: TERMINAL_INVENTORY_BYTES, input: stdin };
+        return complete ? collectTerminalInventory(sink => docker(args, { ...options, output: sink })) : docker(args, options);
+      };
       const mutate = async (args: string[], stdin?: string) => {
         registry.assertHeld(bot, token);
         uncertain = true;
@@ -66,10 +72,11 @@ export async function nativeTerminal(bot: BotRecord, action: "list" | "create" |
         registry.prepareLaunch(bot,token,created,profile?.id ?? null,profile ? sshLaunchBinding(profile) : "local-v1");
         await mutate(terminalArgs("create", created, "", profile, policy.lifetimeSeconds));
         uncertain = true;
-        registry.observe(bot, token, [...sessions, created], {id:created,profileId:profile?.id ?? null});
+        const observed = await confirmTerminalMutation(created, true, () => list(run)).catch(() => fail(409, "Terminal launch not confirmed; operator review required. No command was replayed."));
+        registry.observe(bot, token, observed, {id:created,profileId:profile?.id ?? null});
         uncertain = false;
         audit(bot.userId, "computer", profile ? "Owner opened authorized SSH terminal: "+profile.id : "Owner opened a native terminal", bot.id);
-        return { policy, enabled: true, online: true, sessions: [...sessions, created], id: created };
+        return { policy, enabled: true, online: true, sessions: observed, id: created };
       }
       if (!sessions.includes(id)) return fail(404, "Terminal does not exist.");
       // Revalidate launch provenance and current SSH endpoint. Close remains allowed.
@@ -86,10 +93,11 @@ export async function nativeTerminal(bot: BotRecord, action: "list" | "create" |
       if (action === "close") {
         await mutate(terminalArgs("close", id));
         uncertain = true;
-        registry.observe(bot, token, sessions.filter(s=>s!==id), undefined, id);
+        const observed = await confirmTerminalMutation(id, false, () => list(run)).catch(() => fail(409, "Terminal closure not confirmed; operator review required. No command was replayed."));
+        registry.observe(bot, token, observed, undefined, id);
         uncertain = false;
         audit(bot.userId, "computer", "Owner closed a native terminal", bot.id);
-        return { policy, enabled: true, online: true, sessions: sessions.filter(s => s !== id) };
+        return { policy, enabled: true, online: true, sessions: observed };
       }
       assertProfileAllowed();
       if (input && "key" in input) await mutate(terminalArgs("key", id, input.key));
