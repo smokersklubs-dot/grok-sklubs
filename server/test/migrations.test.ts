@@ -133,8 +133,9 @@ test("candidate v39 upgrades to durable ask receipts without replacing terminal 
     migrate(db,file,MIGRATIONS.filter(m=>m.version<=39));
     const before=schemaOf(db);
     const r=migrate(db,file);
-    assert.deepEqual(r.applied,["40-agent-ask-receipts"]);
-    assert.equal(userVersion(db),40);
+    assert.deepEqual(r.applied,MIGRATIONS.filter(m=>m.version>39).map(m=>`${m.version}-${m.name}`));
+    assert.equal(MIGRATIONS.find(m=>m.version===40)?.name,"agent-ask-receipts");
+    assert.equal(userVersion(db),LATEST_VERSION);
     assert.ok(r.backup);
     assert.ok(before.every(line=>schemaOf(db).includes(line)));
     assert.equal(n(db,"SELECT COUNT(*) AS n FROM sqlite_master WHERE name='agent_ask_receipts'"),1);
@@ -142,6 +143,33 @@ test("candidate v39 upgrades to durable ask receipts without replacing terminal 
     assert.equal(migrate(db,file).applied.length,0);
     db.exec("DROP TABLE agent_ask_receipts");
     assert.throws(()=>migrate(db,file),/Unrecognized database migration lineage.*agent_ask_receipts/);
-    assert.equal(userVersion(db),40);
+    assert.equal(userVersion(db),LATEST_VERSION);
   } finally {db.close();}
+});
+
+
+test("recovery v41 upgrades a disk-backed v40 schema and reopens without replay", () => {
+  const file=path.join(dir,"candidate-v40-recovery.db");
+  const old=open(file);
+  try {
+    migrate(old,file,MIGRATIONS.filter(m=>m.version<=40));
+    const before=schemaOf(old);
+    const recovery=MIGRATIONS.find(m=>m.version===41);
+    assert.equal(recovery?.name,"agent-ask-recovery");
+    const r=migrate(old,file);
+    assert.ok(r.applied.includes("41-agent-ask-recovery"));
+    assert.ok(r.backup);
+    assert.ok(before.every(line=>schemaOf(old).includes(line)));
+    for (const name of ["history_stored_at","recovery_text","recovery_checked_at","recovery_status"]) {
+      assert.ok(old.prepare("PRAGMA table_info(agent_ask_receipts)").all().some(c=>c.name===name),name);
+    }
+    assert.equal(n(old,"SELECT COUNT(*) AS n FROM agent_ask_receipts"),0);
+  } finally {old.close();}
+  const reopened=open(file);
+  try {
+    assert.equal(userVersion(reopened),LATEST_VERSION);
+    assert.equal(migrate(reopened,file).applied.length,0);
+    assert.equal(n(reopened,"SELECT COUNT(*) AS n FROM agent_ask_receipts"),0);
+    assert.equal(reopened.prepare("PRAGMA foreign_key_check").all().length,0);
+  } finally {reopened.close();}
 });
