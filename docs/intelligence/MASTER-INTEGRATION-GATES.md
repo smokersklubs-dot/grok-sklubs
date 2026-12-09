@@ -59,3 +59,15 @@ Le registre n'est pas une preuve d'exécution ou de certification. Les tests de 
 
 ## Correction du premier échec CI de #145
 Le run 48378837374 sur 421ad8c a échoué au contrôle des langues (19/20 contrôles réussis) : quatre branches FR/EN locales dans ChiefOfStaff, ChiefStrategy et UnifiedStudio. Le job mobile a réussi et web-browser a été annulé. Les cinq commits 4763030, 5837a37, 6c0c2f4, 1141732 et dae582e déplacent les 86 clés françaises/anglaises dans les dictionnaires natifs et utilisent useT / intlLocale. Aucun changement de plancher ni d'allowlist. Les autres langues bénéficient du mécanisme de repli existant ; traduction complète et nouvelle CI à vérifier. Cette correction ne valide pas les types, les tests serveur ou le navigateur.
+
+
+## Lot suivant — réconciliation des communications persistantes (2026-12-09)
+
+Source #124 : 993d1868273b0d9a803762265652843a6d8377fe, delta depuis 21a8281552b323fb92feb2ab87adfebf79aa407d (2 commits). Candidat avant intervention : 617f53542b842840702f355bb6b44a8d43a17c9b.
+- 815fa3b : assistant ask receipts ; 8e6da17 : migration importée et renommée 040 ; f91ffae : tests SQL adaptés au nom de migration ; 3fa853f et dc78967 : notes sources reprises.
+- 0c24739 : team.ts ; b4b7cb1 : ask-wait.test.ts ; f1e0343 et cb87c06 : application des hunks uniques vérifiés dans loop.ts et store.ts, sans remplacement des autres modifications du candidat.
+- 95aaa5e et 5b44a16 : migration 40 et garde de lignée. 96196c7 : test de mise à niveau v39 et refus d'une v40 sans reçu.
+- **Nouvelle réservation effective : v40 = agent-ask-receipts.** L'ancienne proposition v40–48 de ce document est caduque : si l'audit ultérieur confirme l'ordre, les six migrations Product Master occuperaient v41–46, compute-deliveries v47, mission-boards v48, tripo-tasks v49. Aucun de ces neuf numéros n'est encore attribué en code. Ne pas modifier les versions 1–40 du candidat.
+- Les documents REA sources mentionnent la migration v38 de #124 ; cette version ne doit pas être rejouée comme v38 dans le candidat. Une base source déjà modifiée doit être réconciliée hors ligne et qualifiée avant ouverture ; ne pas déduire la lignée du seul user_version.
+- Limites conservées : live_offered n'est pas un ACK de consommation ; réception persistante et admission message/file atomique ne garantissent pas des effets externes exactement une fois. Le travail de MA03 #143 doit être rapproché de ce code et non recréer un moteur concurrent. Vérifier en particulier agent/tools.ts, team.ts, store.ts, loop.ts, migration index et tests. Ne pas étendre le partage de données privées ni réutiliser les données SKLUBS.
+- À rejouer : npm ci, npm run typecheck, npm run check:size, npm run check:i18n, tests serveur ask-wait, agent-ask-receipts, migrations et isolation (lanceur exact selon server/package.json), CI, Android, navigateur. Aucun test de cette tranche n'est annoncé exécuté. Aucun merge main, déploiement ou appel payant.
