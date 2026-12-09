@@ -16,10 +16,14 @@ import { resolveMotionVoiceStarts } from "./studio-motion-production.js";
 import { compileMotionSequence } from "./studio-motion-sequence.js";
 import { exportMotionPack, importMotionPack } from "./studio-motion-pack.js";
 import { decodeMotionImport, exportMotionDocument, motionBriefPlacements, MAX_MOTION_DOCUMENT_BYTES } from "./studio-motion-document.js";
+import { studioEffectRecipes } from "./studio-effect-recipes.js";
 import { effectControls, studioEffectIds } from "./studioeffects.js";
 import { studioTransitions } from "./studiopresets.js";
 import { layerBackgrounds, layerEases, layerKinds, layerShapes, numericProps, colorProps, validLayers } from "./studiolayers.js";
 import { validEffects } from "./studioeffects.js";
+import { inspectStudioImage, compareStudioImages } from "./studio-visual-inspect.js";
+import { readStudioVisualAsset } from "./studio-visual-assets.js";
+import { prepareStudioCutout } from "./studio-visual-cutout.js";
 import { validClips, playable, clipLength } from "./studioclips.js";
 import { platformSpecs } from "./studioplatforms.js";
 import { studioCanvasSource } from "./studiocanvassource.js";
@@ -55,13 +59,40 @@ function whyInvalid(s: StudioStory): string {
 export const studioReadTool: BuiltinTool = {
   spec: {
     name: "video_studio_read",
-    description: "Read a studio project (shots, layers, ids, times). item gives one item in detail. Edit with video_studio_edit.",
-    inputSchema: { type: "object", properties: { name: { type: "string", description: "The artifact-video-… project name." }, item: { type: "string" } }, required: ["name"] },
+    description: "Read a studio project (shots, layers, ids, times). item gives one item in detail. Optional asset path measures an image already used in this project locally (palette, brightness, contrast, alpha, dimensions); optional asset_reference compares a second attached image locally; optional asset_ocr explicitly runs existing local Tesseract if available; no external AI or project changes. Edit with video_studio_edit.",
+    inputSchema: { type: "object", properties: { name: { type: "string", description: "The artifact-video-… project name." }, item: { type: "string" }, asset: {type:"string",description:"Exact image path already attached to this private project"}, asset_reference:{type:"string",description:"Second exact image path already attached to this private project; optional aligned pixel comparison"}, asset_ocr:{type:"boolean",description:"Also read image text using existing local Tesseract. No remote fallback."} }, required: ["name"] },
   },
   group: "pages", activity: "filming", label: "Lire le montage", parallel: true,
   run: async (a, c) => {
     const p = load(c, a.name);
     if ("error" in p) return { isError: true, content: p.error };
+    if(a.asset_ocr!==undefined&&(typeof a.asset_ocr!=="boolean"||a.asset===undefined))return {isError:true,content:"Choose an asset for local OCR."};
+    if(a.asset_reference!==undefined&&(typeof a.asset_reference!=="string"||a.asset===undefined))return {isError:true,content:"Choose a project asset and a reference image."};
+    if(a.asset!==undefined){
+      try{
+        if(a.item!==undefined||typeof a.asset!=="string"||!/^uploads\/[^/\\\x00-\x1f]{1,180}\.(?:png|jpe?g|webp)$/i.test(a.asset))throw Error("Choose one supported project image.");
+        const asset=a.asset;
+        const readAsset=(asset:string)=>readStudioVisualAsset(c.bot.id,p.story,asset,c.signal);
+        const bytes=readAsset(asset);
+        const report=await inspectStudioImage(bytes,c.signal);
+        const comparison=typeof a.asset_reference==="string"?{asset:a.asset_reference,...await compareStudioImages(bytes,readAsset(a.asset_reference),c.signal)}:undefined;
+        let ocr: {status:string;text?:string}|undefined;
+        if(a.asset_ocr===true){
+          if(computerKind()!=="linux")ocr={status:"unavailable"};
+          else{
+            // Decode and cap resolution before OCR, using the existing Sharp dependency.
+            const sharp=(await import("sharp")).default;
+            const png=await sharp(bytes,{limitInputPixels:24_000_000,failOn:"error"}).rotate().resize({width:1600,height:1600,fit:"inside",withoutEnlargement:true}).png().toBuffer();
+            c.signal.throwIfAborted();
+            const {readLocalImageText}=await import("./agent/imageocr.js");
+            const text=await readLocalImageText(c.bot.id,c.user.id,png.toString("base64"),c.signal);
+            c.signal.throwIfAborted();
+            ocr=text===null?{status:"unavailable"}:{status:"local-tesseract",text:text.slice(0,20000)};
+          }
+        }
+        return {content:JSON.stringify({asset,...report,...(comparison?{comparison}:{}),...(ocr?{ocr}:{} )}),summary:"Local image measurements"};
+      }catch(e){return {isError:true,content:e instanceof Error?e.message:"Local analysis failed."};}
+    }
     if (typeof a.item === "string") {
       const shot = /^shot-(\d+)$/.exec(a.item);
       const item = shot ? p.story.scenes[Number(shot[1]) - 1] : p.story.clips?.find(x => x.id === a.item) ?? p.story.layers?.find(x => x.id === a.item);
@@ -73,7 +104,7 @@ export const studioReadTool: BuiltinTool = {
 
 const opSchema = {
   type: "object",
-  description: "One operation. op: add_layer {layer}, add_clip {clip}, add_shot {index?, text, seconds}, update {id, set}, delete {id}, duplicate {id, start?}, move {id, start | index for shots}, trim {id, start?, end? | seconds for shots}, split {id, at}, order {id, to: front|back|forward|backward}, keyframe {id, property, at, value, ease?}, delete_keyframe {id, property, at}, move_keyframe {id, property, at, to}, preset {preset, start, length?, place?, values?, backdrop?}, preset_update {id, values?, length?, place?}, break_apart {id}, effect_add {target: id|\"film\", effect, amount?, color?, color2?, speed?}, effect_set {target, index, amount?...}, effect_remove {target, index}, batch {ids? | kind?, match?, set}, captions {set: {look, ink, accent, place, perLine, upper, emoji}}, brand {colors: [3 colours]}, film {set: {title, look}}. Times are seconds of the film (at, start, end); set null to remove a property.",
+  description: "One operation. op: add_layer {layer}, add_clip {clip}, add_shot {index?, text, seconds}, update {id, set}, delete {id}, duplicate {id, start?}, move {id, start | index for shots}, trim {id, start?, end? | seconds for shots}, split {id, at}, order {id, to: front|back|forward|backward}, keyframe {id, property, at, value, ease?}, delete_keyframe {id, property, at}, move_keyframe {id, property, at, to}, preset {preset, start, length?, place?, values?, backdrop?}, preset_update {id, values?, length?, place?}, break_apart {id}, effect_add {target: id|\"film\", effect, amount?, color?, color2?, speed?}, effect_set {target, index, amount?...}, effect_remove {target, index}, effect_recipe {target, recipe, strength?, seed?, mode? (append or explicit replace)}, batch {ids? | kind?, match?, set}, captions {set: {look, ink, accent, place, perLine, upper, emoji}}, brand {colors: [3 colours]}, film {set: {title, look}}. Times are seconds of the film (at, start, end); set null to remove a property.",
   properties: { op: { type: "string" } },
   required: ["op"],
   additionalProperties: true,
@@ -120,7 +151,7 @@ export const studioCatalogTool: BuiltinTool = {
   run: async a => ({ content: JSON.stringify({
     presets: motionPresets.filter(p => !a.category || p.category === a.category).map(p => ({ id: p.id, category: p.category, length: p.length, place: p.place,
       inputs: Object.fromEntries(Object.entries(p.inputs).map(([k, i]) => [k, i.kind === "number" ? `${i.kind} ${i.min}–${i.max} (default ${i.default})` : `${i.kind} (default ${JSON.stringify(i.default)})`])) })),
-    places: gridPlaces, effects: studioEffectIds.map(id => ({ id, controls: effectControls[id] })), transitions: studioTransitions,
+    places: gridPlaces, effects: studioEffectIds.map(id => ({ id, controls: effectControls[id] })), effectRecipes:studioEffectRecipes, transitions: studioTransitions,
     layers: { kinds: layerKinds, shapes: layerShapes, backgrounds: layerBackgrounds, animatable: [...numericProps, ...colorProps], eases: layerEases,
       notes: "x, y: anchor position (0–1 of the frame); w, h: box size (share of frame width / height); size: text height (share of frame height); colours #rrggbb or @1 @2 @3 (brand); progress 0–1 with reveal letters|words|rise|wipe; trim 0–1 draws an outline; children of a group use its clock (start relative to the group)." },
   }) }),
@@ -243,4 +274,21 @@ export const studioImportMotionPackTool: BuiltinTool={
  }catch(e){return {isError:true,content:e instanceof Error?e.message:"Motion pack import failed."};}}
 };
 export const studioBotTools: BuiltinTool[] = [studioReadTool, studioEditTool, studioCatalogTool, studioMotionSequenceTool, studioExportMotionPackTool, studioImportMotionPackTool];
-export const studioLinuxTools: BuiltinTool[] = [studioStillTool, studioRenderStatusTool];
+/** Local segmentation is opt-in and does not change the project or call remote providers. */
+export const studioCutoutTool: BuiltinTool={
+ spec:{name:"video_studio_prepare_cutout",description:"Create a new transparent PNG from an attached project image using the provisioned local U2NetP model. Requires explicit owner request, current project version, and enabled local vision runtime. No remote fallback; original and timeline remain unchanged. Review output, then attach it through the existing edit workflow if approved.",
+ inputSchema:{type:"object",properties:{name:{type:"string"},version:{type:"integer"},asset:{type:"string"}},required:["name","version","asset"]}},
+ group:"pages",activity:"filming",label:"Détourer une image localement",
+ run:async(a,c)=>{try{
+  const p=load(c,a.name);if("error" in p)throw Error(p.error);
+  if(p.head!==a.version)throw Error("Read the current project version first.");
+  if(process.env.STUDIO_LOCAL_VISION!=="1"||computerKind()!=="linux")throw Error("Local vision runtime is not enabled.");
+  const bytes=readStudioVisualAsset(c.bot.id,p.story,a.asset,c.signal);
+  const output=await prepareStudioCutout(c.bot.id,c.user.id,bytes,c.signal);
+  c.signal.throwIfAborted();
+  const current=load(c,p.name);if("error" in current||current.head!==p.head)throw Error("Project changed; request the cutout again.");
+  const file=storeBytes(c.bot.id,"uploads","cutout-"+randomUUID()+".png",output);
+  return {summary:"Local transparent image saved",content:JSON.stringify({file:file.path,model:"u2netp",source:a.asset,version:p.head,notes:"Review the foreground mask. No project change or remote inference."})};
+ }catch(e){return {isError:true,content:e instanceof Error?e.message:"Local cutout failed."};}}
+};
+export const studioLinuxTools: BuiltinTool[] = [studioCutoutTool, studioStillTool, studioRenderStatusTool];

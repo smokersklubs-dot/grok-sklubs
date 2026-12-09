@@ -13,6 +13,7 @@ import type { StudioStory } from "./videostudio.js";
 import { clipLength, MAX_PROJECT_SECONDS, type StudioClip } from "./studioclips.js";
 import { colorProps, layerFamily, numericProps, type StudioLayer, type StudioLayerKey } from "./studiolayers.js";
 import { effectDefaults, studioEffectIds, type StudioEffect, type StudioEffectId } from "./studioeffects.js";
+import { applyEffectRecipe } from "./studio-effect-recipes.js";
 import { buildPreset, placementOf, type GridPlace } from "./studiomotionpresets.js";
 import { safeAreaOf } from "./studioplatforms.js";
 import { studioTransitions, studioLooks, studioCameras, studioTextStyles } from "./studiopresets.js";
@@ -335,6 +336,11 @@ function applyOne(s: StudioStory, o: StudioOp, newId: () => string): string {
       delete (f as { layer: StudioLayer }).layer.preset;
       return `Broke ${o.id} apart: its layers can now be edited one by one.`;
     }
+    case "effect_recipe": {
+      const target=effectsOf(s,o.target);
+      target.save(applyEffectRecipe(target.list,o.recipe,o.strength??1,o.seed??0,o.mode??"append"));
+      return `Applied effect recipe ${o.recipe} to ${o.target}.`;
+    }
     case "effect_add": {
       const id = o.effect as StudioEffectId;
       if (!studioEffectIds.includes(id)) fail(`Unknown effect. Use one of: ${studioEffectIds.join(", ")}.`);
@@ -384,7 +390,7 @@ function applyOne(s: StudioStory, o: StudioOp, newId: () => string): string {
       return `Changed the film: ${Object.keys(set).join(", ")}.`;
     }
     default:
-      return fail(`Unknown operation "${o.op}". Operations: add_layer, add_clip, add_shot, update, delete, duplicate, move, trim, split, order, keyframe, delete_keyframe, move_keyframe, preset, preset_update, break_apart, effect_add, effect_set, effect_remove, batch, captions, brand, film.`);
+      return fail(`Unknown operation "${o.op}". Operations: add_layer, add_clip, add_shot, update, delete, duplicate, move, trim, split, order, keyframe, delete_keyframe, move_keyframe, preset, preset_update, break_apart, effect_add, effect_set, effect_remove, effect_recipe, batch, captions, brand, film.`);
   }
 }
 

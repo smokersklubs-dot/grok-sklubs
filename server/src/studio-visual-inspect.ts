@@ -1,0 +1,65 @@
+/** CS05: bounded, offline image measurements, not semantic AI recognition.
+ * Existing Sharp decoder only. No model download, external service, or persistent index. */
+import sharp from "sharp";
+export const MAX_VISUAL_BYTES=12_000_000;
+const LIMIT_PIXELS=24_000_000;
+const round=(v:number)=>Math.round(v*1000)/1000;
+const hex=(n:number)=>Math.round(n).toString(16).padStart(2,"0");
+export async function inspectStudioImage(bytes:Buffer,signal?:AbortSignal){
+ signal?.throwIfAborted();
+ if(!bytes.length||bytes.length>MAX_VISUAL_BYTES)throw Error("Image exceeds local analysis byte limit");
+ const input=sharp(bytes,{limitInputPixels:LIMIT_PIXELS,failOn:"error",animated:false});
+ const meta=await input.metadata();
+ if(!meta.width||!meta.height||!["jpeg","png","webp"].includes(meta.format??"")||meta.width*meta.height>LIMIT_PIXELS||(meta.pages??1)>1)throw Error("Unsupported or oversized still image");
+ const {data,info}=await input.rotate().resize({width:192,height:192,fit:"inside",withoutEnlargement:true}).toColourspace("srgb").ensureAlpha().raw().toBuffer({resolveWithObject:true});
+ signal?.throwIfAborted();
+ const w=info.width,h=info.height,n=w*h;
+ let weight=0,light=0,square=0,dark=0,bright=0,transparent=0;
+ const histogram=Array(8).fill(0) as number[];
+ const buckets=new Map<number,{weight:number;r:number;g:number;b:number}>();
+ const ys=new Float32Array(n);
+ for(let i=0;i<n;i++){
+  const p=i*4,r=data[p],g=data[p+1],b=data[p+2],a=data[p+3]/255;
+  if(a<.99)transparent++;
+  const l=(.2126*r+.7152*g+.0722*b)/255;ys[i]=l;
+  if(a<.05)continue;
+  weight+=a;light+=a*l;square+=a*l*l;if(l<.08)dark+=a;if(l>.95)bright+=a;
+  histogram[Math.min(7,Math.floor(l*8))]+=a;
+  const key=(r>>5)*64+(g>>5)*8+(b>>5),v=buckets.get(key)??{weight:0,r:0,g:0,b:0};
+  v.weight+=a;v.r+=r*a;v.g+=g*a;v.b+=b*a;buckets.set(key,v);
+ }
+ let edges=0,edgeWeight=0;
+ for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+  const i=y*w+x;
+  if([i,i-1,i+1,i-w,i+w].some(k=>data[k*4+3]<250))continue;
+  edges+=Math.abs(4*ys[i]-ys[i-1]-ys[i+1]-ys[i-w]-ys[i+w]);edgeWeight++;
+ }
+ const mean=weight?light/weight:0;
+ const swap=[5,6,7,8].includes(meta.orientation??1),width=swap?meta.height:meta.width,height=swap?meta.width:meta.height;
+ return {method:"local-pixel-measurements/1",format:meta.format,width,height,aspect:round(width/height),sample:{width:w,height:h},transparency:round(transparent/n),brightness:weight?round(mean):null,contrast:weight?round(Math.sqrt(Math.max(0,square/weight-mean*mean))):null,shadows:weight?round(dark/weight):null,highlights:weight?round(bright/weight):null,edgeDetail:edgeWeight?round(edges/edgeWeight):null,histogram:histogram.map(v=>weight?round(v/weight):0),palette:[...buckets.values()].sort((a,b)=>b.weight-a.weight).slice(0,5).map(v=>({color:"#"+hex(v.r/v.weight)+hex(v.g/v.weight)+hex(v.b/v.weight),share:round(v.weight/weight)})),limitations:"Sampled pixel statistics, not object recognition, identity, OCR, or a calibrated sharpness score."};
+}
+
+/** Compare aligned normalized samples. Not perceptual identity, semantic similarity, or a quality score.
+ * Different aspect ratios are reported but not stretched into a misleading pixel comparison. */
+export async function compareStudioImages(source:Buffer,reference:Buffer,signal?:AbortSignal){
+ const first=await inspectStudioImage(source,signal);
+ const second=await inspectStudioImage(reference,signal);
+ const diff=(a:number|null,b:number|null)=>a===null||b===null?null:round(a-b);
+ const sameAspect=Math.abs(first.width/first.height-second.width/second.height)<=.01*Math.max(first.width/first.height,second.width/second.height);
+ let pixelDifference:number|null=null,alphaDifference:number|null=null;
+ if(sameAspect){
+  const sample=(bytes:Buffer)=>sharp(bytes,{limitInputPixels:LIMIT_PIXELS,failOn:"error",animated:false}).rotate().resize(96,96,{fit:"fill"}).toColourspace("srgb").ensureAlpha().raw().toBuffer();
+  const a=await sample(source);signal?.throwIfAborted();const b=await sample(reference);signal?.throwIfAborted();
+  let total=0,weight=0,alpha=0;
+  for(let i=0;i<a.length;i+=4){
+   const aa=a[i+3]/255,bb=b[i+3]/255,w=Math.min(aa,bb);
+   total+=w*(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2]))/(3*255);
+   weight+=w;alpha+=Math.abs(aa-bb);
+  }
+  pixelDifference=weight?round(total/weight):null;
+  alphaDifference=round(alpha/(96*96));
+ }
+ return {method:"local-image-comparison/1",reference:{width:second.width,height:second.height,palette:second.palette},sameAspect,pixelDifference,alphaDifference,
+  delta:{brightness:diff(first.brightness,second.brightness),contrast:diff(first.contrast,second.contrast),transparency:diff(first.transparency,second.transparency),edgeDetail:diff(first.edgeDetail,second.edgeDetail)},
+  limitations:"Aligned sampled pixel differences, not a semantic or identity match. Values are source minus reference; lower pixel difference means closer aligned colors. No pixel comparison for differing aspect ratios."};
+}

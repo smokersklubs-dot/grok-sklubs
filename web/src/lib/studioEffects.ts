@@ -9,6 +9,7 @@
  */
 import type { StudioEffect } from "../../../server/src/studioeffects.ts";
 import { surface } from "./studioPresets.ts";
+import { gradePixel } from "./studioColorGrade.ts";
 
 type Ctx = CanvasRenderingContext2D;
 const clamp01 = (n: number) => (n <= 0 ? 0 : n >= 1 ? 1 : n);
@@ -266,6 +267,37 @@ export function applyEffect(ctx: Ctx, fx: StudioEffect, w: number, h: number, t:
         const l = luma(r, g, b), v = Math.max(0, Math.min(255, (l - 128) * k + 128));
         out[0] = r + (v - r) * Math.min(1, a * 1.25); out[1] = g + (v - g) * Math.min(1, a * 1.25); out[2] = b + (v - b) * Math.min(1, a * 1.25);
       });
+      break;
+    }
+    case "grade-cinema": case "grade-faded": case "grade-cool": {
+      perPixel(ctx,w,h,(r,g,b,out)=>gradePixel(fx.id as "grade-cinema"|"grade-faded"|"grade-cool",r,g,b,a,out));
+      break;
+    }
+    case "exposure": case "contrast": case "saturation": case "temperature": {
+      const tint = rgbOf(fx.color ?? "#ffb36b");
+      const factor = fx.id === "exposure" ? Math.pow(2, a) : 1 + a;
+      perPixel(ctx, w, h, (r,g,b,out) => {
+        const channels = [r,g,b], light = luma(r,g,b);
+        for(let i=0;i<3;i++){
+          const v=channels[i];
+          out[i]=fx.id==="exposure" ? v*factor : fx.id==="contrast" ? (v-128)*factor+128 :
+            fx.id==="saturation" ? light+(v-light)*factor : v+(tint[i]-128)*a*.45;
+        }
+      });
+      break;
+    }
+    case "snow": case "dust": {
+      const phase=Math.max(0,t)*speed, wrap=(v:number)=>((v%1)+1)%1;
+      ctx.globalCompositeOperation="source-atop";
+      ctx.fillStyle=fx.color??(fx.id==="snow"?"#ffffff":"#f5d6a5");
+      for(let i=0;i<96;i++){
+        const u=hash01(i,seed,101),v=hash01(i,seed,102),k=hash01(i,seed,103);
+        const fall=fx.id==="snow"?.06+k*.12:.012+k*.025;
+        const x=wrap(u+Math.sin(phase*.5+i)*.04)*w,y=wrap(v+phase*fall)*h;
+        const radius=Math.max(.65,unit*(fx.id==="snow"?.002+k*.006:.001+k*.003));
+        ctx.globalAlpha=a*(.2+.65*k)*(fx.id==="dust"?.65+.35*Math.sin(phase+i):1);
+        ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();
+      }
       break;
     }
     case "sharpen": {

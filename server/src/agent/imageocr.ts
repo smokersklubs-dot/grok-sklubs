@@ -34,8 +34,9 @@ base64 -d > "$tmp/in" || exit 41
 convert "$tmp/in[0]" -colorspace Gray -resize 200% "png:$tmp/a.png" 2>/dev/null || exit 42
 tesseract "$tmp/a.png" stdout -l fra+eng 2>/dev/null || exit 44`;
 
-setImageOcr(async (botId, userId, img, signal) => {
+export async function readLocalImageText(botId:string,userId:string,base64:string,signal:AbortSignal){
   if (computerKind() !== "linux") return null;
-  const r = await linuxExec(botId, userId, workspaceOf(botId), ["bash", "-c", OCR_STDIN], 90, { signal, input: img.data, maxBytes: 400_000 });
+  const r = await linuxExec(botId, userId, workspaceOf(botId), ["bash", "-c", OCR_STDIN], 90, { signal, input: base64, maxBytes: 400_000 });
   return r.code === 0 ? r.stdout : null;
-});
+}
+setImageOcr((botId,userId,img,signal)=>readLocalImageText(botId,userId,img.data,signal));
