@@ -1,0 +1,11 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {parseExplorationGame} from "../src/creative-game-levels.js";
+import {buildExplorationGame} from "../src/creative-game-exploration.js";
+const level={title:"One",map:["#####","#S.C#","#.#.#","#..E#","#####"]};
+const game={version:1,title:"Synthetic",theme:"noir",levels:[level]};
+test("valid solvable level",()=>assert.deepEqual(parseExplorationGame(game),game));
+test("unreachable collectible",()=>assert.throws(()=>parseExplorationGame({...game,levels:[{...level,map:["#####","#S#C#","#.#.#","#E#.#","#####"]}]})));
+test("exit cannot block path to crystal",()=>assert.throws(()=>parseExplorationGame({...game,levels:[{...level,map:["#####","#SEC#","#####","#####","#####"]}]})));
+test("reject malformed rows, duplicates, injected fields",()=>{for(const map of [["#####","#S.C#","#.#.#","#S.E#","#####"],["#####","#S.C#","#.#.#","#..E#","####"],["#####","#S.X#","#.#.#","#..E#","#####"]])assert.throws(()=>parseExplorationGame({...game,levels:[{...level,map}]}));assert.throws(()=>parseExplorationGame({...game,script:"x"}));});
+test("generated artifact embeds escaped game data without external dependencies",()=>{const title="</script><script>unexpected()</script>";const r=buildExplorationGame({...game,title});assert.ok(!r.html.includes(title));assert.ok(!r.html.includes("https://"));const match=r.html.match(/<script id="game-data" type="application\/json">([\s\S]*?)<\/script>/);assert.equal(JSON.parse(match![1]).title,title);});
