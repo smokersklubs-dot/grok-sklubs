@@ -213,8 +213,15 @@ export function inQueue<T>(botId: string, job: () => Promise<T>, lane = MAIN_LAN
  * persisted job status (superbot server/src/db.rs, runner.rs:368-381).
  */
 export function enqueue(botId: string, trigger: Trigger) {
-  const id = botQueue.add(botId, trigger);
-  if (id !== null) { liveJobs.add(id); jobOf.set(trigger, id); }
+  scheduleStoredTurn(botQueue.add(botId, trigger), botId, trigger);
+}
+
+/** Schedule an already committed native queue row without inserting it a second time. */
+export function scheduleStoredTurn(id: number | null, botId: string, trigger: Trigger) {
+  if (id !== null) {
+    if (liveJobs.has(id)) return;
+    liveJobs.add(id); jobOf.set(trigger, id);
+  }
   void inQueue(botId, () => runQueued(id, botId, trigger), laneOf(botId, trigger)).catch(() => {});
 }
 

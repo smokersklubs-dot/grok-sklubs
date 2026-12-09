@@ -1,7 +1,7 @@
 import { emit } from "../bus.js";
 import { tr } from "../i18n.js";
-import { bots, clip, newId, rows, users, type BotRecord, type UserRecord } from "../store.js";
-import { enqueue, isPaused } from "./loop.js"; import { laneCap } from "./lanes.js";
+import { botQueue, bots, clip, newId, rows, users, type BotRecord, type UserRecord } from "../store.js";
+import { enqueue, isPaused, scheduleStoredTurn, type Trigger } from "./loop.js"; import { laneCap } from "./lanes.js";
 import { BREAKER_LINE, dmChannel, postBudget, roomChannel } from "./roombudget.js";
 import "./budgetstore.js"; // L53: the anti-loop state survives a restart
 import { gt } from "./guardtext.js"; import { scrubHandoff } from "./handoffscrub.js"; // L46
@@ -18,11 +18,27 @@ export const MAX_HELPERS = 4;
  */
 export function deliverBotMessage(from: BotRecord, to: BotRecord, raw: string, depth: number, tainted = false, request = false) {
   if (from.userId !== to.userId) throw new Error("Cross-account agent handoff refused");
-  const text = scrubHandoff(from.userId, raw); const row = rows.append(to, { kind: "message", role: "user", text, origin: { kind: "bot", id: from.id, name: from.name } });
+  const text = scrubHandoff(from.userId, raw);
+  const ownThread = request && laneCap(to.id) > 1 && !to.parentId;
   // Lanes (lanes.ts): where the bot runs several tasks at once, a teammate's REQUEST is worked on in the thread under its
   // message, so it never holds the owner's main chat. A report coming back (a helper's, an answer) stays in the main chat:
   // the bot passes it on to the owner there.
-  enqueue(to.id, { kind: "bot", fromName: from.name, text, depth: depth + 1, tainted, ...(request ? {} : { report: true }), ...(request && laneCap(to.id) > 1 && !to.parentId ? { thread: row.seq } : {}) });
+  persistHandoff(from, to, text, seq => ({ kind: "bot", fromName: from.name, text, depth: depth + 1, tainted, ...(request ? {} : { report: true }), ...(ownThread ? { thread: seq } : {}) }));
+}
+
+/** One native SQLite transaction for the visible message and its durable queue row.
+ * Schedule only after commit; the existing restart recovery owns pending rows.
+ */
+function persistHandoff(from: BotRecord, to: BotRecord, text: string, makeTrigger: (seq: number) => Trigger) {
+  let saved: { id: number; trigger: Trigger } | undefined;
+  const row = rows.append(to, { kind: "message", role: "user", text, origin: { kind: "bot", id: from.id, name: from.name } }, undefined, seq => {
+    const trigger = makeTrigger(seq);
+    saved = { id: botQueue.addHandoff(from, to, trigger), trigger };
+  });
+  if (!saved) throw new Error("Agent handoff was not persisted");
+  const job = saved as { id: number; trigger: Trigger };
+  scheduleStoredTurn(job.id, to.id, job.trigger);
+  return row;
 }
 
 /**
@@ -121,14 +137,15 @@ export async function askAndWait(from: BotRecord, to: BotRecord, text: string, d
   try {
     const answer = new Promise<WaitResult>((resolve) => {
       askWaiters.set(route.id, resolve);
-      timer = setTimeout(() => resolve({ kind: "timeout" }), timeoutMs);
-      onAbort = () => resolve({ kind: "stopped" });
+      const finishWait = (outcome: WaitResult) => { askWaiters.delete(route.id); resolve(outcome); };
+      timer = setTimeout(() => finishWait({ kind: "timeout" }), timeoutMs);
+      onAbort = () => finishWait({ kind: "stopped" });
       if (signal.aborted) onAbort(); else signal.addEventListener("abort", onAbort, { once: true });
     });
-    const row = rows.append(to, { kind: "message", role: "user", text, origin: { kind: "bot", id: from.id, name: from.name } });
-    const thread = laneCap(to.id) > 1 && !to.parentId ? row.seq : 0;
-    if (thread) askLanes.set(route.id, { fromId: from.id, toId: to.id, thread });
-    enqueue(to.id, { kind: "bot", fromName: from.name, text, depth: depth + 1, tainted, ask: route, ...(thread ? { thread } : {}) });
+    if (signal.aborted) return { kind: "stopped" };
+    const ownThread = laneCap(to.id) > 1 && !to.parentId;
+    const row = persistHandoff(from, to, text, seq => ({ kind: "bot", fromName: from.name, text, depth: depth + 1, tainted, ask: route, ...(ownThread ? { thread: seq } : {}) }));
+    if (ownThread) askLanes.set(route.id, { fromId: from.id, toId: to.id, thread: row.seq });
     return await answer;
   } finally {
     askWaiters.delete(route.id); askLanes.delete(route.id);
