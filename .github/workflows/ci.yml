@@ -100,7 +100,7 @@ jobs:
         run: npm ci
       - name: Private game project and native source regression
         working-directory: .
-        run: node --import tsx --test --test-timeout=120000 server/test/creative-game-project.test.ts server/test/creative-game-project-3d.test.ts server/test/creative-game-project-store.test.ts server/test/creative-closed-tool-schema.test.ts server/test/creative-game-repair.test.ts server/test/migrations.test.ts
+        run: node --import tsx --test --test-timeout=120000 server/test/creative-game-project.test.ts server/test/creative-game-project-3d.test.ts server/test/creative-game-project-store.test.ts server/test/creative-closed-tool-schema.test.ts server/test/creative-game-repair.test.ts server/test/migrations.test.ts server/test/creative-rapier-document.test.ts
       - name: Chromium
         working-directory: .
         run: npx --no-install playwright install --with-deps chromium
