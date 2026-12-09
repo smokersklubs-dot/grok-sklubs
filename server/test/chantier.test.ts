@@ -437,3 +437,48 @@ test("shared resources: two independent tasks naming the same file never run at 
   await until(async () => (await view(cid)).chantier.status === "done", "both done, one after the other", 2400);
   holds.clear();
 });
+
+
+test("transitive dependency under repair fences sibling integration checks", async () => {
+  const plan = answered(examplePlan());
+  const [research, spec, , integration] = plan.tasks;
+  const check = { id: "marker", kind: "file_exists" as const, label: "repair marker", path: "repair-marker.txt", task: "recherche" };
+  const first = { ...integration, contract: { ...integration.contract, checks: [check] } };
+  const second = { ...first, key: "ensemble-b", title: "Second integration check" };
+  plan.tasks = [research, spec, first, second];
+  plan.edges = [
+    { from: "recherche", to: "exigences", artifact: "sources.md" },
+    { from: "exigences", to: first.key, artifact: "specification" },
+    { from: "exigences", to: second.key, artifact: "specification" },
+  ];
+  let release: () => void = () => undefined;
+  const hold = new Promise<void>((r) => { release = r; });
+  work = { ...goodWork, recherche: async (o) => {
+    await goodWork.recherche(o);
+    if (o.n > 1) { await hold; write(o.botId, `${o.out}/repair-marker.txt`, "repaired"); }
+  } };
+  const cid = await create(plan, "Transitive repair");
+  try {
+    assert.equal((await call("a", "POST", `/chantiers/${cid}/approve`, {})).status, 200);
+    const during = await until(async () => {
+      const v = await view(cid);
+      return v.tasks.find((t) => t.key === "recherche")?.attempts === 2 ? v : null;
+    }, "the upstream repair");
+    assert.equal(during.tasks.find((t) => t.key === "exigences")?.state, "accepted");
+    assert.equal(during.tasks.find((t) => t.key === second.key)?.state, "waiting");
+    assert.equal(during.attempts.filter((a) => a.taskKey === second.key).length, 0);
+    release();
+    const final = await until(async () => {
+      const v = await view(cid);
+      return v.chantier.status === "done" ? v : null;
+    }, "both integration checks after repair", 2400);
+    assert.equal(final.attempts.filter((a) => a.taskKey === "recherche").length, 2);
+    assert.equal(final.attempts.filter((a) => a.taskKey === second.key).length, 1);
+    assert.ok(final.tasks.every((t) => t.state === "accepted"));
+  } finally {
+    release();
+    if ((await view(cid)).chantier.status !== "done") await call("a", "POST", `/chantiers/${cid}/stop`, {});
+    await quiet();
+    work = goodWork;
+  }
+});
