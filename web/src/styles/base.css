@@ -51,7 +51,7 @@ kbd { padding: 1px 5px; border: 1px solid var(--border); border-radius: 5px; col
 }
 @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.8); } }
 
-/* Buttons (docs/DESIGN.md « Composants »): the landing's buttons at the app's density — charbon primary with a soft
+/* Buttons (docs/DESIGN.md « Composants »): the landing's buttons at the app's density — bleu nuit primary with a soft
    lift, ivory secondary with a hairline, ghost, danger. Rounded 12 px, never a pill except chips. */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;

@@ -513,8 +513,7 @@ api.use("*", async (c, next) => {
   await next();
 });
 registerContaboPilotRoutes(api, () => process.env, ownerId); registerContaboChatRoutes(api, () => process.env, ownerId);
-registerHostedPrivate(api); registerIntelligenceRoutes(api); registerServerTemplateRoutes(api); registerReviewListRoutes(api); registerTemplatePublishRoutes(api);
-registerCapabilityRoutes(api, (userId) => availableModels(userId)); registerAppsRoutes(api); registerKnowledgeRoutes(api); // lot D: capabilities (cache dropped after the changes below), Applications, Connaissances (capabilityprojection.ts, appsroutes.ts, knowledgeroutes.ts)
+registerHostedPrivate(api); registerIntelligenceRoutes(api); registerServerTemplateRoutes(api); registerReviewListRoutes(api); registerTemplatePublishRoutes(api); registerCapabilityRoutes(api, (userId) => availableModels(userId)); registerAppsRoutes(api); registerKnowledgeRoutes(api); // lot D: capabilities (cache dropped after the changes below), Applications, Connaissances (capabilityprojection.ts, appsroutes.ts, knowledgeroutes.ts)
 registerConnectorCatalog(api);
 registerGithubActivity(api,throttle);
 registerGithubIssueRoutes(api,throttle);

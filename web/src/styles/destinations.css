@@ -1,7 +1,7 @@
 /* The seven destinations (docs/experience/MISE-EN-OEUVRE.md, docs/DESIGN.md « Refonte, lot A »): the shared pieces of
    the design system they introduce (status chip, gradient highlight, soft cards), the navigation (sidebar list, rail,
    Accueil's tabs, the phone's bottom bar and « Plus » sheet) and the destination pages (Accueil, Agents, Applications,
-   Connaissances). Pearl page, ivory soft cards, charbon ink, display face for headings; colours only from tokens.css;
+   Connaissances). Pearl page, ivory soft cards, bleu nuit ink, display face for headings; colours only from tokens.css;
    logical properties only (Arabic is right to left); motion stops under prefers-reduced-motion (base.css). */
 
 /* ---------- Primitives ---------- */

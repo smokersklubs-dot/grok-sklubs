@@ -3,10 +3,10 @@
    and « contrastes » sheets), and every role (surfaces, action, states, charts) is built from them.
    Light is the default; dark is applied with data-theme="dark" on <html>.
    - Neutrals: blanc perle (warm off-white surfaces of the light theme) and charbon (the dark theme's surfaces, the text).
-   - Ink and action: charbon #1d1a22 (primary button, accent button, active navigation, my messages), as on the
-     owner-approved landing (lx-base.css); in dark, blanc perle with charbon text. Bleu nuit is no longer the main colour
-     (owner decision, December 2026, docs/DESIGN.md « Refonte, lot A »): it stays a companion colour and a chart colour.
-   - The companions' multicolour gradient (--grad-accent: violet → rose → orange → or) is an accent only: a heading's
+   - Ink and action: bleu nuit (primary button, accent button, active navigation, my messages); in dark, blanc perle
+     (with charbon text) and bleu ciel take those roles. The owner kept the product's bleu nuit for the app (December
+     2026); the landing keeps its own charbon (lx-base.css, its --lx-* variables).
+   - The accent gradient (--grad-accent: bleu nuit → bleu; bleu ciel in dark) is an accent only: a heading's
      highlighted words, a celebration, never a state and never a button.
    - States: émeraude/menthe = ok, jaune soleil = warning and highlight, rouge cerise = danger, turquoise = info, violet
      = what stands out (--highlight). Charts: the companions' colours, in order (--viz-1 … --viz-8).
@@ -46,23 +46,23 @@
   --active: rgba(49, 42, 56, 0.09);
   --border: #e7e1da;
   --border-strong: #cec6be;
-  --text: #1d1a22;
+  --text: #1e1c22;
   --text-2: #4c4852;
   --text-3: #605b66;
-  /* Charbon: the primary button, the toast, the active navigation pill, my messages (the landing's ink). */
-  --ink: #1d1a22;
+  /* Bleu nuit: the primary button, the toast, the active navigation pill, my messages. */
+  --ink: #1b2f5c;
   --ink-fg: #fffdfb;
-  /* An icon on the ink pill (active navigation): lilas on charbon, the gradient's first colour softened. */
-  --ink-accent: #cb9be4;
-  /* The action colour (accent button, toggle on, send, links that act): charbon itself, like the primary button
-     (the landing's « Commencer »); a lifted charbon on hover. */
-  --accent: #1d1a22;
-  --accent-fg: #fffdfb;
-  --accent-hover: #3a3342;
-  --accent-soft: #ece8ee;
-  /* Text and icons that stand out quietly (active icon, kickers, eyebrows): a violet-grey charbon; --brand-soft its fill. */
-  --brand: #4a3f57;
-  --brand-soft: #ece8ee;
+  /* An icon on the ink pill (active navigation): bleu ciel on bleu nuit. */
+  --ink-accent: #8ab9ea;
+  /* The action colour (accent button, toggle on, send, links that act): bleu nuit itself, like the primary button
+     (the DA boards' « Commencer »); a lifted bleu nuit on hover. */
+  --accent: #1b2f5c;
+  --accent-fg: #ffffff;
+  --accent-hover: #2a4785;
+  --accent-soft: #e8edf7;
+  /* Blue for text and icons (active icon, kickers, highlights); --brand-soft its soft fill. */
+  --brand: #2f4f94;
+  --brand-soft: #e8edf7;
   /* Émeraude: alive, new, unread (badges, « nouveau » dots, pinned rule, the active arrow). */
   --signature: #0d7f48;
   --signature-fg: #ffffff;
@@ -84,8 +84,7 @@
   --info-soft: #dcf2ef;
   /* Text and icons on a solid status colour (red button, count badges). */
   --on-strong: #ffffff;
-  /* Focus ring: the companions' violet, distinct from the charbon ink so it never reads as a selection. */
-  --focus: #8a48b4;
+  --focus: #34569f;
   --scrim: rgba(27, 24, 33, 0.45);
   /* Floating things only (phone header, scrolled page header, ⌘K, status chips): with backdrop-filter blur(14px). */
   --glass: rgba(255, 253, 251, 0.76);
@@ -100,9 +99,9 @@
   /* The tagline's soft gradient (the landing hero): the pastel fur colours, bleu ciel → lilas → rose → pêche → jaune.
      Text painted with it needs a dark ground (every stop is ≥ 7:1 on charbon) and a solid `color` fallback. */
   --grad-tagline: linear-gradient(100deg, var(--bot-bleu-ciel) 0%, var(--bot-lilas) 32%, var(--bot-rose) 62%, var(--bot-peche) 80%, var(--bot-jaune) 100%);
-  /* The landing's multicolour gradient (lx-base.css --lx-grad): an accent only (a heading's highlighted words, a
-     celebration). Text painted with it keeps a solid `color` fallback and is large (≥ 24 px). */
-  --grad-accent: linear-gradient(90deg, #b46ddb, #f1829f, #f17322, #e0a400);
+  /* The accent gradient, from the ink: bleu nuit → bleu (bleu ciel in dark). An accent only (a heading's highlighted
+     words, a celebration). Text painted with it keeps a solid `color` fallback and is large (≥ 24 px). */
+  --grad-accent: linear-gradient(90deg, #1b2f5c, #2f4f94);
   /* Warm, soft shadows (charbon with a touch of violet), never pure black. --shadow-sm is the cards' gentle lift
      (the bento tiles of the DA boards): a hairline plus a wide, faint, warm haze. */
   --shadow-sm: 0 1px 2px rgba(43, 33, 48, 0.05), 0 12px 30px -16px rgba(92, 62, 44, 0.26);
@@ -174,16 +173,17 @@
   --text: #f5f1ec;
   --text-2: #bab4bf;
   --text-3: #9e98a4;
-  /* Blanc perle ink and action with charbon text (the light theme's charbon, inverted); the active row's icon violet. */
+  /* Blanc perle ink with charbon text (the DA boards' « Bouton principal »); the active row's icon in bleu nuit. */
   --ink: #f2eeea;
-  --ink-fg: #1d1a22;
-  --ink-accent: #8a48b4;
-  --accent: #f2eeea;
-  --accent-fg: #1d1a22;
-  --accent-hover: #fffdfb;
-  --accent-soft: #2a2530;
-  --brand: #ddd3e6;
-  --brand-soft: #2a2530;
+  --ink-fg: #1e1c22;
+  --ink-accent: #1b2f5c;
+  --accent: #8ab9ea;
+  --accent-fg: #0f1b38;
+  --accent-hover: #a9ccf1;
+  --accent-soft: #1c2742;
+  --brand: #9cc4f0;
+  --brand-soft: #1c2742;
+  --grad-accent: linear-gradient(90deg, #8ab9ea, #9cc4f0);
   --signature: #85d6a5;
   --signature-fg: #0b2216;
   --sun: #f6cd58;
@@ -201,7 +201,7 @@
   --info: #5fcfc7;
   --info-soft: #102b2a;
   --on-strong: #121115;
-  --focus: #cb9be4;
+  --focus: #9cc4f0;
   --scrim: rgba(0, 0, 0, 0.62);
   --glass: rgba(26, 25, 29, 0.76);
   --halo: rgba(203, 155, 228, 0.12);

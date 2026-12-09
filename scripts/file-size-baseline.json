@@ -1,8 +1,8 @@
 {
   "server/src/agent/loop.ts": 1887,
   "server/src/agent/tools.ts": 1209,
-  "server/src/routes.ts": 2857,
-  "server/src/shared.ts": 1332,
+  "server/src/routes.ts": 2884,
+  "server/src/shared.ts": 1358,
   "web/src/components/AppSettings.tsx": 1295,
   "web/src/components/BotSettings.tsx": 1376,
   "web/src/components/Transcript.tsx": 1032,
