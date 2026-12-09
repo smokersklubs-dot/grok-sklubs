@@ -178,7 +178,8 @@ export function WorkflowStudio() {
           {preview && <section className="wf-preview" aria-live="polite">
             <h3>Simulation sécurisée · {preview.steps.length} étapes</h3>
             <p>Aucune API, aucun message, aucun paiement et aucune publication n’ont été déclenchés.</p>
-            <ol>{preview.steps.map(s => <li key={s.nodeId}><strong>{s.label}</strong> — {s.requiresOwnerApproval ? "Accord propriétaire requis" : "Prévu"} <small>{s.advisory}</small></li>)}</ol>
+            <p>Groupes de dépendances théoriques : aucune exécution, condition ni disponibilité de machine évaluée.</p>
+            <ol>{preview.waves.map((wave, index) => <li key={index}><strong>Groupe {index + 1} · {wave.length} étape(s)</strong><ul>{wave.map(id => { const s = preview.steps.find(step => step.nodeId === id)!; return <li key={id}><strong>{s.label}</strong> — {s.requiresOwnerApproval ? "Accord propriétaire requis" : "Prévu"} <small>{s.advisory}</small></li>; })}</ul></li>)}</ol>
           </section>}
           {versions.length > 0 && <section className="wf-history">
             <h3>Historique enregistré</h3>

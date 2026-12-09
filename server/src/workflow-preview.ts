@@ -11,6 +11,8 @@ export type PreviewStep = {
   kind: WorkflowNodeKind;
   label: string;
   dependsOn: string[];
+  /** Earliest structural wave; not a claim that execution is permitted. */
+  wave: number;
   requiresOwnerApproval: boolean;
   advisory: string;
   state: "planned";
@@ -24,6 +26,7 @@ export type WorkflowPreview = {
   executable: false;
   approvalNodes: string[];
   steps: PreviewStep[];
+  waves: string[][];
 };
 
 const ADVISORY: Record<WorkflowNodeKind, string> = {
@@ -47,13 +50,20 @@ export function planWorkflowDraft(draft: WorkflowDraft, ownerId: string, created
   const byId = new Map(snapshot.nodes.map(n => [n.id, n]));
   const parents = new Map(snapshot.nodes.map(n => [n.id, [] as string[]]));
   for (const edge of snapshot.edges) parents.get(edge.target)!.push(edge.source);
+  const waveOf = new Map<string, number>();
+  const waves: string[][] = [];
   const steps = validation.order.map(id => {
     const node = byId.get(id)!;
+    const dependsOn = [...new Set(parents.get(id)!)].sort();
+    const wave = dependsOn.length ? 1 + Math.max(...dependsOn.map(parent => waveOf.get(parent)!)) : 0;
+    waveOf.set(id, wave);
+    (waves[wave] ??= []).push(id);
     return {
       nodeId: id,
       kind: node.kind,
       label: node.label,
-      dependsOn: parents.get(id)!.slice().sort(),
+      dependsOn,
+      wave,
       requiresOwnerApproval: node.kind === "approval" || node.kind === "action",
       advisory: ADVISORY[node.kind],
       state: "planned" as const,
@@ -65,5 +75,6 @@ export function planWorkflowDraft(draft: WorkflowDraft, ownerId: string, created
     mode: "dry-run", executable: false,
     approvalNodes: steps.filter(s => s.requiresOwnerApproval).map(s => s.nodeId),
     steps,
+    waves,
   };
 }

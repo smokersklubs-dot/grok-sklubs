@@ -75,3 +75,7 @@ npm test
 
 ### Next gate WF01.3
 Add an isolated, pure dry-run planner that produces ordered steps, approval checkpoints, and a trace without running external actions. It must not import or invoke outbound connectors, shell, browser, model endpoints or automations. Only then assess controlled executor wiring behind explicit authenticated approval and per-tenant quotas.
+
+
+## WF01 — structural parallel preview (2026-12-09)
+The existing authenticated preview route now returns structural dependency waves and a wave index per step, computed from the validated DAG. The native WorkflowStudio renders the groups and explicitly says no condition, execution or machine availability is evaluated. Joins wait structurally for all parents; duplicated parent references are deduplicated in the preview. No executor, model call, external action or new grant. Two regression cases added; full typecheck and browser CI pending. See [functional clean-room specification](../cleanroom/08-n8n-workflow-studio.md). Do not confuse the existing linear draft UI with a free graph editor or these waves with a real parallel scheduler.

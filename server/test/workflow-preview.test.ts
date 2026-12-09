@@ -61,3 +61,32 @@ test("WF01.3: preview is a snapshot, not mutable with original input", () => {
   source.nodes[0]!.label = "Modified later";
   assert.equal(p.steps[0]!.label, "Every Monday");
 });
+
+
+test("WF01: dry-run waves expose parallel branches and wait for every parent at a join", () => {
+  const d: WorkflowDraft = { id:"parallel", ownerId:"owner_1", version:1, status:"draft", nodes:[
+    {id:"start",kind:"trigger",label:"Start"},
+    {id:"a",kind:"agent",label:"Research"},
+    {id:"b",kind:"agent",label:"Analyse"},
+    {id:"c",kind:"approval",label:"Review"},
+    {id:"join",kind:"report",label:"Report"},
+  ],edges:[
+    {id:"e1",source:"start",target:"a"},{id:"e2",source:"start",target:"b"},
+    {id:"e3",source:"a",target:"c"},{id:"e4",source:"c",target:"join"},
+    {id:"e5",source:"b",target:"join"},
+  ]};
+  const p=planWorkflowDraft(d,"owner_1",0);
+  assert.deepEqual(p.waves,[["start"],["a","b"],["c"],["join"]]);
+  assert.deepEqual(p.steps.find(s=>s.nodeId==="join")?.dependsOn,["b","c"]);
+  assert.equal(p.steps.find(s=>s.nodeId==="join")?.wave,3);
+  assert.equal(p.executable,false);
+  assert.deepEqual(p.approvalNodes,["c"]);
+});
+test("WF01: condition paths are structural only, never executed by preview", () => {
+  const d=draft();
+  d.nodes[1]!.kind="condition";
+  const p=planWorkflowDraft(d,"owner_1");
+  assert.match(p.steps[1]!.advisory,/not evaluated/);
+  assert.equal(p.steps[1]!.wave,1);
+  assert.equal(p.executable,false);
+});
