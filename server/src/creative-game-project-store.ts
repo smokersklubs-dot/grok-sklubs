@@ -1,4 +1,4 @@
-import {randomUUID} from "node:crypto";
+import {randomUUID,createHash} from "node:crypto";
 import {q} from "./db.js";
 import {sealValue,unsealValue} from "./datakey.js";
 import {bots} from "./store.js";
@@ -24,8 +24,30 @@ export const gameProjectStore={
  edit(s:DirectorScope,id:unknown,expectedRevision:unknown,expectedDigest:unknown,edits:unknown){
   return q.tx(()=>{const r=row(s,id),old=decode(s,r),state=editGameLevels(old.state,expectedRevision,expectedDigest,edits),written=q.run("UPDATE creative_game_projects SET revision=?,state_enc=?,updated_at=? WHERE "+where+" AND revision=?",state.revision,encode(s,r.id,state),Date.now(),...scope(s),r.id,r.revision);if(Number(written.changes)!==1)return fail();return {id:r.id,state,digest:projectDigest(state)};});
  },
- registerAsset(s:DirectorScope,id:unknown,expectedRevision:unknown,expectedDigest:unknown,asset:unknown){
-  return q.tx(()=>{const r=row(s,id),old=decode(s,r),state=registerGameAsset(old.state,expectedRevision,expectedDigest,asset),written=q.run("UPDATE creative_game_projects SET revision=?,state_enc=?,updated_at=? WHERE "+where+" AND revision=?",state.revision,encode(s,r.id,state),Date.now(),...scope(s),r.id,r.revision);if(Number(written.changes)!==1)return fail();return {id:r.id,state,digest:projectDigest(state)};});
+ registerAsset(s:DirectorScope,id:unknown,expectedRevision:unknown,expectedDigest:unknown,asset:unknown,bytes?:Buffer){
+  return q.tx(()=>{const r=row(s,id),old=decode(s,r),state=registerGameAsset(old.state,expectedRevision,expectedDigest,asset),added=state.spec.assets.at(-1)!;
+   if(bytes!==undefined){
+    if(!Buffer.isBuffer(bytes)||bytes.length<28||bytes.length>2000000||createHash("sha256").update(bytes).digest("hex")!==added.sha256)throw Error("Asset bytes mismatch or limit");
+    const total=q.get<{n:number}>("SELECT coalesce(sum(a.size),0) AS n FROM creative_game_asset_bytes a JOIN creative_game_projects p ON p.id=a.project_id WHERE p.user_id=?",s.userId)?.n??0;
+    if(total+bytes.length>16000000)throw Error("Private asset quota");
+    const global=q.get<{n:number}>("SELECT coalesce(sum(size),0) AS n FROM creative_game_asset_bytes")?.n??0;
+    if(global+bytes.length>128000000)throw Error("Instance asset quota");
+    const envelope=sealValue(JSON.stringify({scope:scope(s),projectId:r.id,assetId:added.id,sha256:added.sha256,base64:bytes.toString("base64")}));
+    q.run("INSERT INTO creative_game_asset_bytes(project_id,asset_id,sha256,size,bytes_enc) VALUES(?,?,?,?,?)",r.id,added.id,added.sha256!,bytes.length,envelope);
+   }
+   const written=q.run("UPDATE creative_game_projects SET revision=?,state_enc=?,updated_at=? WHERE "+where+" AND revision=?",state.revision,encode(s,r.id,state),Date.now(),...scope(s),r.id,r.revision);if(Number(written.changes)!==1)return fail();return {id:r.id,state,digest:projectDigest(state),bytesPersisted:bytes!==undefined};
+  });
+ },
+ readAsset(s:DirectorScope,id:unknown,expectedRevision:unknown,expectedDigest:unknown,assetId:unknown){
+  const r=row(s,id),p=decode(s,r);
+  if(p.state.revision!==expectedRevision||p.digest!==expectedDigest||typeof assetId!=="string")return fail();
+  const a=p.state.spec.assets.find(x=>x.id===assetId&&x.kind==="mesh"&&x.status==="approved");
+  const data=q.get<{sha256:string;size:number;bytes_enc:string}>("SELECT sha256,size,bytes_enc FROM creative_game_asset_bytes WHERE project_id=? AND asset_id=?",r.id,assetId);
+  if(!a||!data||a.sha256!==data.sha256||data.size<28||data.size>2000000)return fail();
+  const raw=unsealValue(data.bytes_enc);if(!raw)return fail();const e=JSON.parse(raw);
+  if(JSON.stringify(e.scope)!==JSON.stringify(scope(s))||e.projectId!==r.id||e.assetId!==assetId||e.sha256!==data.sha256||typeof e.base64!=="string"||e.base64.length>2666672)return fail();
+  const bytes=Buffer.from(e.base64,"base64");if(bytes.length!==data.size||createHash("sha256").update(bytes).digest("hex")!==data.sha256)return fail();
+  return {bytes,asset:a,digest:p.digest};
  },
  remove(s:DirectorScope,id:unknown,expectedRevision:unknown,expectedDigest:unknown){
   return q.tx(()=>{const r=row(s,id),old=decode(s,r);if(r.revision!==expectedRevision||old.digest!==expectedDigest)return fail();const result=q.run("DELETE FROM creative_game_projects WHERE "+where+" AND revision=?",...scope(s),r.id,r.revision);if(Number(result.changes)!==1)return fail();return {deleted:true,notes:"Live game project removed; exported files, messages and backups are unchanged."};});
