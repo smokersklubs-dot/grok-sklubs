@@ -74,3 +74,29 @@ test("queued and stale caller receipts cannot be marked as a live history ACK",(
   db.exec("UPDATE bots SET generation=2 WHERE id='a'");
   assert.equal(markAskHistoryStored(db,next),false);
 }));
+
+test("committed history ACK survives reopen; a second connection cannot overwrite it",()=>fixture((db,file)=>{
+  recordAskReceipt(db,scope,"live_offered");
+  db.exec("BEGIN IMMEDIATE");
+  assert.equal(markAskHistoryStored(db,scope),true);
+  db.exec("COMMIT");
+  const first=db.prepare("SELECT history_stored_at FROM agent_ask_receipts").get()?.history_stored_at;
+  const peer=new DatabaseSync(file);
+  try {
+    assert.equal(peer.prepare("SELECT history_stored_at FROM agent_ask_receipts").get()?.history_stored_at,first);
+    assert.equal(markAskHistoryStored(peer,scope),false);
+    assert.equal(peer.prepare("SELECT history_stored_at FROM agent_ask_receipts").get()?.history_stored_at,first);
+  } finally {peer.close();}
+}));
+test("identical ask IDs are isolated by account and ACK requires the original responder scope",()=>fixture(db=>{
+  db.exec("INSERT INTO bots VALUES('d','u2',1,'agent'); INSERT INTO bots VALUES('e','u1',1,'agent')");
+  const foreign={...scope,userId:"u2",askerId:"c",responderId:"d"};
+  recordAskReceipt(db,scope,"live_offered");
+  assert.equal(hasAskReceipt(db,foreign),false);
+  recordAskReceipt(db,foreign,"live_offered");
+  assert.equal(markAskHistoryStored(db,{...scope,responderId:"e"}),false);
+  assert.equal(markAskHistoryStored(db,{...scope,responderGeneration:2}),false);
+  assert.equal(markAskHistoryStored(db,foreign),true);
+  assert.equal(db.prepare("SELECT history_stored_at FROM agent_ask_receipts WHERE user_id='u1'").get()?.history_stored_at,null);
+  assert.equal(markAskHistoryStored(db,scope),true);
+}));
