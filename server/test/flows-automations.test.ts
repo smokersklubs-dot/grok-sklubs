@@ -224,3 +224,24 @@ test("no-AI routine does not use a model health check or semantic condition fall
   await wait(()=>runs.list(r.id)[0]?.status==="done");
   assert.equal(modelCalls,before);
 });
+
+test("owner-pinned JSON workflow runs through existing scheduler without a model and refuses revision drift",async()=>{
+ const owner=bots.byId(botA.id)!.userId;
+ const draft={id:"routine-json",ownerId:owner,version:1,status:"draft",nodes:[{id:"start",kind:"trigger",label:"Input",config:{input:[1,2,3]}},{id:"step",kind:"action",label:"Select",config:{operation:{kind:"select",path:"/1"}}},{id:"report",kind:"report",label:"Report"}],edges:[{id:"e1",source:"start",target:"step"},{id:"e2",source:"step",target:"report"}]};
+ assert.equal((await call("a","POST","/workflow-drafts",draft)).status,201);
+ mkRoutine("rJson","JSON workflow");
+ const set=await call("a","PUT","/routines/rJson/automation",{mode:"workflow",target:"routine-json@1"});
+ assert.equal(set.status,200,JSON.stringify(set.json));
+ assert.match(set.json.automation.target,/^routine-json@1@[a-f0-9]{64}$/);
+ assert.equal((await call("b","PUT","/routines/rJson/automation",{mode:"workflow",target:"routine-json@1"})).status,404);
+ const {routines,runs}=await import("../src/routines.js");
+ const before=modelCalls;
+ assert.equal(fireRoutine(routines.byId("rJson")!),"fired");
+ await wait(()=>runs.list("rJson")[0]?.status==="done");
+ assert.match(runs.list("rJson")[0]!.note,/Workflow JSON completed: 3 nodes/);
+ assert.equal(modelCalls,before);
+ assert.equal((await call("a","PUT","/workflow-drafts/routine-json",{draft:{...draft,nodes:draft.nodes.map(n=>({...n,label:n.label+" changed"}))},expectedRevision:1})).status,200);
+ assert.equal(fireRoutine(routines.byId("rJson")!),"fired");
+ await wait(()=>runs.list("rJson")[0]?.status==="error");
+ assert.equal(modelCalls,before);
+});

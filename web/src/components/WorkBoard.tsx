@@ -397,6 +397,7 @@ function TargetField({ kind, value, onChange, flows, routines }: { kind: string;
   if (kind === "script") return <label className="field"><span>{t("auto.target.script")}</span><textarea rows={4} className="input mono" value={value} onChange={(e) => onChange(e.target.value)} /></label>;
   if (kind === "webhook") return <label className="field"><span>{t("auto.target.webhook")}</span><input value={value} onChange={(e) => onChange(e.target.value)} placeholder="owh_…" /></label>;
   if (kind === "ai") return null;
+  if (kind === "workflow") return <label className="field"><span>Workflow JSON · ID@revision</span><input value={value} onChange={(e) => onChange(e.target.value)} placeholder="workflow-id@1" maxLength={160} /></label>;
   return <label className="field"><span>{t("auto.target.notice")}</span><input value={value} onChange={(e) => onChange(e.target.value)} maxLength={1000} /></label>;
 }
 
@@ -418,7 +419,7 @@ function RoutineModes({ routines, flows }: { routines: { id: string; name: strin
       <form className="wb-form" onSubmit={async (e) => { e.preventDefault(); try { await api("PUT", `/routines/${id}/automation`, { mode, target, afterRoutineId: after || null, afterWhen: when }); useStore.getState().showToast(t("auto.saved")); } catch (err) { toast(err); } }}>
         <div className="wb-form-grid">
           <label className="field"><span>{t("auto.routine")}</span><select value={id} onChange={(e) => setId(e.target.value)}><option value="" />{routines.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
-          <label className="field"><span>{t("auto.mode")}</span><select value={mode} onChange={(e) => { setMode(e.target.value); setTarget(""); }}>{MODES.map((m) => <option key={m} value={m}>{t(`auto.mode.${m}` as Key)}</option>)}</select></label>
+          <label className="field"><span>{t("auto.mode")}</span><select value={mode} onChange={(e) => { setMode(e.target.value); setTarget(""); }}>{MODES.map((m) => <option key={m} value={m}>{t(`auto.mode.${m}` as Key)}</option>)}<option value="workflow">Workflow JSON</option></select></label>
           <label className="field"><span>{t("auto.after")}</span><select value={after} onChange={(e) => setAfter(e.target.value)}><option value="">{t("auto.afterNone")}</option>{routines.filter((r) => r.id !== id).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
           {after && <label className="field"><span>{t("auto.afterWhen")}</span><select value={when} onChange={(e) => setWhen(e.target.value)}><option value="ok">{t("auto.afterOk")}</option><option value="any">{t("auto.afterAny")}</option></select></label>}
         </div>

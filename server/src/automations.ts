@@ -24,6 +24,7 @@ import { onRunEnded, routines, runs, type RoutineRecord } from "./routines.js"; 
 import { flows, startReplay } from "./flows.js";
 import { audit, bots, clip, newId, now, rows, users, type BotRecord } from "./store.js";
 import { wt } from "./worki18n.js";
+import { pinDataRoutine,runDataRoutine } from "./workflow-routine-runtime.js";
 
 q.run(`CREATE TABLE IF NOT EXISTS routine_automation (
   routine_id TEXT PRIMARY KEY REFERENCES routines(id) ON DELETE CASCADE, mode TEXT NOT NULL DEFAULT 'ai', target TEXT NOT NULL DEFAULT '',
@@ -34,7 +35,7 @@ q.run(`CREATE TABLE IF NOT EXISTS event_triggers (
   last_fired_at INTEGER, last_note TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL)`);
 q.run("CREATE INDEX IF NOT EXISTS event_triggers_user ON event_triggers(user_id, event)");
 
-export const ROUTINE_MODES = ["ai", "flow", "webhook", "notice", "script"] as const;
+export const ROUTINE_MODES = ["ai", "flow", "webhook", "notice", "script", "workflow"] as const;
 export type RoutineMode = (typeof ROUTINE_MODES)[number];
 export const TRIGGER_ACTIONS = ["routine", "flow", "webhook", "notice"] as const;
 export type TriggerAction = (typeof TRIGGER_ACTIONS)[number];
@@ -85,7 +86,11 @@ export function setRoutineAutomation(userId: string, routineId: string, o: { mod
   const bot = bots.byId(r.botId)!;
   const cur = automationOf(r.id);
   const mode = o.mode === undefined ? cur.mode : (ROUTINE_MODES as readonly string[]).includes(String(o.mode)) ? (o.mode as RoutineMode) : bad("Unknown way of running.");
-  const target = o.mode === undefined && o.target === undefined ? cur.target : cleanTarget(userId, bot, mode, o.target ?? cur.target);
+  let target:string;
+  if(mode==="workflow"){
+    try{target=pinDataRoutine(r,bot,String(o.target??cur.target).trim());}
+    catch(err){throw new AutomationError(400,(err as Error).message);}
+  }else target=o.mode===undefined&&o.target===undefined?cur.target:cleanTarget(userId,bot,mode,o.target??cur.target);
   let after = cur.afterRoutineId;
   if (o.afterRoutineId !== undefined) {
     after = o.afterRoutineId ? String(o.afterRoutineId) : null;
@@ -121,6 +126,11 @@ export function runWithoutAi(r: RoutineRecord, runId: string): boolean {
 async function doAction(bot: BotRecord, mode: RoutineMode | TriggerAction, target: string, ctx: { label: string; routineId?: string; event?: InternalEvent; fromTrigger?: boolean }): Promise<string> {
   const loc = users.localeOf(bot.userId);
   switch (mode) {
+    case "workflow": {
+      const r=ctx.routineId?routines.owned(bot.userId,ctx.routineId):null;
+      if(!r||!r.enabled)throw Error("Workflow routine unavailable.");
+      return runDataRoutine(r,bot,target);
+    }
     case "flow": { const run = startReplay(bot.userId, target, ctx.event || ctx.fromTrigger ? "trigger" : "routine"); return `flow run ${run.id} started`; }
     case "webhook": {
       const ok = queueAutomationEvent(bot, target, `auto:${newId("k")}`, { source: ctx.event ? "trigger" : "routine", label: ctx.label, ...(ctx.event ? { event: ctx.event.type, subject: ctx.event.subjectId, about: ctx.event.label, data: ctx.event.data ?? {} } : {}) });
