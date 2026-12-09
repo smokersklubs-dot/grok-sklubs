@@ -11,9 +11,9 @@ process.env.PUBLIC_URL="https://game-chat.example.test";process.env.DEMO_MODE="1
 delete process.env.HOSTED_MODE;delete process.env.DB_PATH;
 const spec={version:1,revision:1,title:"Private 3D fixture",genre:"Puzzle",dimension:"3d",engine:"three-js",platform:"chat-web",loop:"Collect and exit",artDirection:"Original synthetic fixture",chapters:[{id:"one",goal:"Collect",assets:[],entry:"Start",exit:"Gate"}],assets:[],acceptance:["Complete level"],budgetCents:0};
 const game={version:1,title:spec.title,theme:"noir",levels:[{title:"One",map:["#####","#S.C#","#.#.#","#..E#","#####"]}]};
-test("stored private 3D project plays to victory in the signed artifact sandbox",{timeout:90000},async()=>{
+test("stored private 3D project plays to victory in the signed artifact sandbox",{timeout:90000},async(t)=>{
  const {threeRuntime}=await import("../src/creative-three-view.js");
- if(!threeRuntime()){if(process.env.CM064_REQUIRE_RUNTIME==="1")assert.fail("Verified runtime unavailable");return;}
+ if(!threeRuntime()){if(process.env.CM064_REQUIRE_RUNTIME==="1")assert.fail("Verified runtime unavailable");t.skip("Verified runtime not installed");return;}
  const {buildThreeGameView}=await import("../src/creative-three-game-view.js"),{gameProjectStore}=await import("../src/creative-game-project-store.js");
  const {api,site}=await import("../src/routes.js"),{users,bots,pages}=await import("../src/store.js");
  const {signPage,pageVersions}=await import("../src/pagefiles.js"),{publishPage,pathOf}=await import("../src/agent/pagetools.js");
