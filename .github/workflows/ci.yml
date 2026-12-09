@@ -42,6 +42,9 @@ jobs:
       - name: Install root Playwright
         working-directory: .
         run: npm ci
+      - name: Private game project and native source regression
+        working-directory: .
+        run: node --import tsx --test --test-timeout=120000 server/test/creative-game-project.test.ts server/test/creative-game-project-3d.test.ts server/test/creative-game-project-store.test.ts server/test/creative-closed-tool-schema.test.ts
       - name: Chromium
         working-directory: .
         run: npx --no-install playwright install --with-deps chromium
