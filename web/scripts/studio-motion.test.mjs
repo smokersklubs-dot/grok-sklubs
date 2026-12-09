@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { validStory } from "../src/lib/studioStory.ts";
+import { gradeIds, gradePixel } from "../src/lib/studioColorGrade.ts";
 import { valueAt } from "../src/lib/studioLayers.ts";
 import { studioCanvasSource } from "../../server/src/studiocanvassource.ts";
 import { motionPresets, buildPreset } from "../../server/src/studiomotionpresets.ts";
@@ -166,4 +167,17 @@ test("in the editor, the Graphismes panel adds, edits and breaks apart a templat
   story = await lastStory();
   assert.ok(story.layers.length > 1 && !story.layers[0].preset, "undo removed the look only");
   assert.deepEqual(errors, []);
+});
+
+test("built-in 3D LUT grades have bounded output, deterministic interpolation and identity at zero",()=>{
+ for(const id of gradeIds){
+  for(const rgb of [[0,0,0],[255,255,255],[123,46,217],[255,0,128]]){
+   const zero=[],full=[],again=[],half=[];
+   gradePixel(id,...rgb,0,zero);assert.deepEqual(zero,rgb);
+   gradePixel(id,...rgb,1,full);gradePixel(id,...rgb,1,again);assert.deepEqual(full,again);
+   assert.ok(full.every(v=>Number.isFinite(v)&&v>=0&&v<=255));
+   gradePixel(id,...rgb,.5,half);
+   for(let i=0;i<3;i++)assert.ok(Math.abs(half[i]-(full[i]+rgb[i])/2)<1e-8);
+  }
+ }
 });
