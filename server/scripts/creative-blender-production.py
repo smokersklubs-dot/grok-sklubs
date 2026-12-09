@@ -130,6 +130,8 @@ def main():
     if p["renderer"]=="cycles":
         s.cycles.device="CPU"
         s.cycles.samples=24
+        # Ubuntu CPU build can lack OpenImageDenoise; no dependency on optional denoising.
+        s.cycles.use_denoising=False
     s.render.resolution_x=p["width"]
     s.render.resolution_y=p["height"]
     s.render.resolution_percentage=100
@@ -145,7 +147,7 @@ def main():
         bpy.ops.render.render(write_still=True)
         if not path.is_file():raise RuntimeError("Missing still")
         renders.append(path.name)
-    (out/"report.json").write_text(json.dumps({"inputSha256":p["assetSha256"],"blenderVersion":bpy.app.version_string,"engine":s.render.engine,"renders":renders,"artisticQualityVerified":False},indent=2))
+    (out/"report.json").write_text(json.dumps({"inputSha256":p["assetSha256"],"blenderVersion":bpy.app.version_string,"engine":s.render.engine,"renders":renders,"artisticQualityVerified":False,"denoising":False if p["renderer"]=="cycles" else None},indent=2))
     print(str(out))
 if __name__=="__main__":
     main()
