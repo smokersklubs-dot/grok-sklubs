@@ -58,8 +58,13 @@ def upscale(raw,path,*,qualification_cuda_bytes=None,qualification_hd=False):
     im=rgba(raw,1024 if qualification_hd is True else 512)
     if im.width*im.height>(1024*768 if qualification_hd is True else 512*512):
         raise ValueError("SR_PIXEL_BUDGET")
-    w,h=im.size
     s=session(path,SR_SHA,5_000_000,qualification_cuda_bytes=qualification_cuda_bytes)
+    return upscale_frame(im,s)
+
+def upscale_frame(im,s):
+    # Internal shared inference path for bounded, sequential frame processing.
+    w,h=im.size
+    if im.mode!="RGBA" or max(w,h)>1024 or w*h>1024*768: raise ValueError("SR_PIXEL_BUDGET")
     if len(s.get_inputs())!=1: raise ValueError("SR_INPUT_SCHEMA")
     # Keep tile memory bounded; overlap context is cropped, not independently blended.
     rgb=np.asarray(rgb_on_white(im),dtype=np.float32)/255
