@@ -10,6 +10,8 @@ import { projectWorkflowRuntime, type WorkflowRuntimeStatus } from "./workflow-r
 import { workflowChantierProposal } from "./workflow-chantier-proposal.js";
 import { bots, type UserRecord } from "./store.js";
 import { universalCapabilities } from "./universal-capability-source.js";
+import { evaluateWorkflowData } from "./workflow-data.js";
+import { inspectOpenApi } from "./workflow-openapi.js";
 import { isPrivateBot } from "./agent/privatebots.js";
 import { createWorkflowDraftStore, WorkflowStorageError } from "./workflow-draft-store.js";
 import { planWorkflowDraft } from "./workflow-preview.js";
@@ -49,7 +51,29 @@ function checkReferences(ownerId:string,draft:unknown) {
   if(validateWorkflowDraft(draft).ok && !eligibleDraftAgents(draft as WorkflowDraft,id=>eligibleAgent(ownerId,id)))
     throw new WorkflowStorageError(400,"Workflow contains an unavailable agent. Remove or replace its assignment.");
 }
+/** Hard body limit for these local, deterministic utilities, including chunked requests. */
+async function boundedRequest(c:Context<E>):Promise<Record<string,unknown>>{
+ const reader=c.req.raw.body?.getReader();
+ if(!reader)throw new WorkflowStorageError(400,"JSON body required.");
+ const chunks:Uint8Array[]=[];let total=0;
+ try{
+  for(;;){const part=await reader.read();if(part.done)break;total+=part.value.byteLength;if(total>300000){await reader.cancel();throw new WorkflowStorageError(413,"Request too large.");}chunks.push(part.value);}
+ }finally{reader.releaseLock();}
+ let value:unknown;try{value=JSON.parse(Buffer.concat(chunks).toString("utf8"));}catch{throw new WorkflowStorageError(400,"JSON body required.");}
+ if(!value||typeof value!=="object"||Array.isArray(value))throw new WorkflowStorageError(400,"JSON object required.");
+ return value as Record<string,unknown>;
+}
 export function registerWorkflowDraftRoutes(api: Hono<E>) {
+  api.post("/workflow-data/evaluate",async c=>{
+    c.header("Cache-Control","private, no-store");
+    try{const body=await boundedRequest(c);return c.json({result:evaluateWorkflowData(body.input,body.operation),externalExecution:false});}
+    catch(e){if(e instanceof WorkflowStorageError)return error(c,e);return c.json({error:"Invalid or unsupported workflow data operation."},400);}
+  });
+  api.post("/workflow-capabilities/openapi-inspect",async c=>{
+    c.header("Cache-Control","private, no-store");
+    try{const body=await boundedRequest(c);return c.json(inspectOpenApi(body.document));}
+    catch(e){if(e instanceof WorkflowStorageError)return error(c,e);return c.json({error:"Invalid or unsupported OpenAPI JSON document."},400);}
+  });
   api.get("/workflow-capabilities",c=>{
     const ownerId=c.get("user").id,botId=c.req.query("botId")??"";
     if(!eligibleAgent(ownerId,botId))return c.json({error:"Agent not available."},404);
