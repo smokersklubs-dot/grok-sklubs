@@ -75,6 +75,7 @@ export const videoWorkflowTool: BuiltinTool = {
         "Premium video production · phase: " + Object.keys(productionPhases).join(", "),
         "Use skill_id for a full shared skill. Phase guidance describes when to use each skill.",
         "",
+        "Native procedural VFX · embers, rain, confetti: apply via Studio effect controls, with intensity, color, speed and seed. Same renderer in preview/export.",
         "Studio animation techniques · apply per scene in the video Studio",
         ...animationSources.map(s => `${s.id}: ${s.use}`),
         "",
