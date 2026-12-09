@@ -80,3 +80,23 @@ export function validateWorkflowDraft(value: unknown): WorkflowValidation {
 export function assertWorkflowOwner(draft: WorkflowDraft, authenticatedUserId: string): void {
   if (!authenticatedUserId || draft.ownerId !== authenticatedUserId) throw new Error("Workflow does not belong to this account.");
 }
+
+
+/** Pure graph editing: refuse changes that would leave a disconnected or cyclic saved draft.
+ * Existing drafts with repeated legacy pairs can still be opened; new duplicate pairs are forbidden.
+ */
+export function addDraftConnection(draft: WorkflowDraft, edge: WorkflowEdge): WorkflowDraft {
+  if (draft.edges.some(e => e.source === edge.source && e.target === edge.target))
+    throw new Error("Cette connexion existe déjà.");
+  const next = { ...draft, edges: [...draft.edges, { ...edge }] };
+  const result = validateWorkflowDraft(next);
+  if (!result.ok) throw new Error(result.errors.join("; "));
+  return next;
+}
+export function removeDraftConnection(draft: WorkflowDraft, edgeId: string): WorkflowDraft {
+  if (!draft.edges.some(e => e.id === edgeId)) throw new Error("Connexion introuvable.");
+  const next = { ...draft, edges: draft.edges.filter(e => e.id !== edgeId) };
+  const result = validateWorkflowDraft(next);
+  if (!result.ok) throw new Error(result.errors.join("; "));
+  return next;
+}

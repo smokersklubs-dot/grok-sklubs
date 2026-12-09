@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { assertWorkflowOwner, validateWorkflowDraft, type WorkflowDraft } from "../src/workflow-draft.js";
+import { addDraftConnection, removeDraftConnection, assertWorkflowOwner, validateWorkflowDraft, type WorkflowDraft } from "../src/workflow-draft.js";
 
 const draft = (): WorkflowDraft => ({
   id: "workflow_1", ownerId: "user_1", version: 1, status: "draft",
@@ -39,4 +39,25 @@ test("WF01: activation through the draft schema is rejected", () => {
 test("WF01: invalid input is rejected without throwing", () => {
   assert.equal(validateWorkflowDraft(null).ok, false);
   assert.equal(validateWorkflowDraft({}).ok, false);
+});
+
+
+test("WF01: a new connection may create an additional dependency but never mutate the original", () => {
+  const d = draft();
+  const next = addDraftConnection(d, { id: "edge_3", source: "start", target: "report" });
+  assert.equal(d.edges.length, 2);
+  assert.equal(next.edges.length, 3);
+  assert.equal(validateWorkflowDraft(next).ok, true);
+  assert.equal(removeDraftConnection(next, "edge_3").edges.length, 2);
+  assert.equal(next.edges.length, 3);
+});
+test("WF01: connection editing rejects duplicate pairs, cycles, trigger inputs and orphaned nodes", () => {
+  const d = draft();
+  assert.throws(() => addDraftConnection(d, { id: "edge_3", source: "start", target: "approval" }));
+  assert.throws(() => addDraftConnection(d, { id: "edge_3", source: "report", target: "approval" }));
+  assert.throws(() => addDraftConnection(d, { id: "edge_3", source: "report", target: "start" }));
+  assert.throws(() => addDraftConnection(d, { id: "edge_3", source: "start", target: "missing" }));
+  assert.throws(() => removeDraftConnection(d, "edge_1"));
+  assert.throws(() => removeDraftConnection(d, "missing"));
+  assert.equal(d.edges.length, 2);
 });

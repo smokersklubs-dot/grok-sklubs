@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, errText } from "../api";
 import { useStore } from "../store";
 import { Icon } from "./Icon";
-import type { WorkflowDraft, WorkflowNodeKind } from "../../../server/src/workflow-draft.js";
+import { addDraftConnection, removeDraftConnection, type WorkflowDraft, type WorkflowNodeKind } from "../../../server/src/workflow-draft.js";
 import type { WorkflowPreview } from "../../../server/src/workflow-preview.js";
 import "./WorkflowStudio.css";
 
@@ -24,6 +24,9 @@ function newDraft(ownerId: string): WorkflowDraft {
 /** A genuine CRUD + server-side preview interface. No client-side publishing or execution endpoint exists. */
 export function WorkflowStudio() {
   const accountId = useStore(s => s.user?.id || "");
+  return accountId ? <AccountWorkflowStudio key={accountId} accountId={accountId}/> : null;
+}
+function AccountWorkflowStudio({ accountId }: { accountId: string }) {
   const mobile = useStore(s => s.setMobileNav);
   const [drafts, setDrafts] = useState<Stored[]>([]);
   const [current, setCurrent] = useState<Stored | null>(null);
@@ -34,21 +37,29 @@ export function WorkflowStudio() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [sourceId, setSourceId] = useState("");
+  const [targetId, setTargetId] = useState("");
+  const request = useCallback(<T,>(method: string, path: string, body?: unknown) =>
+    api<T>(method, path, body, undefined, accountId), [accountId]);
+  const source = edited?.nodes.find(n => n.id === sourceId) ?? edited?.nodes[0];
+  const target = edited?.nodes.find(n => n.id === targetId && n.kind !== "trigger" && n.id !== source?.id)
+    ?? edited?.nodes.find(n => n.kind !== "trigger" && n.id !== source?.id);
 
   const refresh = useCallback(async () => {
-    const data = await api<{ drafts: Stored[] }>("GET", "/workflow-drafts");
+    const data = await request<{ drafts: Stored[] }>("GET", "/workflow-drafts");
     setDrafts(data.drafts);
     return data.drafts;
-  }, []);
+  }, [request]);
   useEffect(() => {
     let active = true;
-    api<{ drafts: Stored[] }>("GET", "/workflow-drafts").then(d => {
+    request<{ drafts: Stored[] }>("GET", "/workflow-drafts").then(d => {
       if (!active) return;
       setDrafts(d.drafts);
     }).catch(e => { if (active) setError(errText(e)); });
     return () => { active = false; };
-  }, []);
+  }, [request]);
   const select = (item: Stored) => {
+    setSourceId(""); setTargetId("");
     setCurrent(item);
     setEdited(structuredClone(item.draft));
     setDirty(false); setPreview(null); setVersions([]); setError(""); setNotice("");
@@ -57,7 +68,7 @@ export function WorkflowStudio() {
     if (!accountId || busy) return;
     setBusy(true); setError("");
     try {
-      const result = await api<{ item: Stored }>("POST", "/workflow-drafts", newDraft(accountId));
+      const result = await request<{ item: Stored }>("POST", "/workflow-drafts", newDraft(accountId));
       await refresh();
       select(result.item);
       setNotice("Brouillon créé et enregistré.");
@@ -69,27 +80,40 @@ export function WorkflowStudio() {
     setDirty(true); setPreview(null); setNotice("");
   }
   function addNode(kind: WorkflowNodeKind) {
-    if (!edited || edited.nodes.length >= 100) return;
+    if (!edited || !source || busy || edited.nodes.length >= 100 || edited.edges.length >= 300) return;
     const id = "node_" + uuid();
-    const previous = edited.nodes[edited.nodes.length - 1]!;
+    const previous = source;
     setEdited({
       ...edited,
       nodes: [...edited.nodes, { id, kind, label: LABELS[kind] }],
       edges: [...edited.edges, { id: "edge_" + uuid(), source: previous.id, target: id }],
     });
+    setSourceId(id);
     setDirty(true); setPreview(null); setNotice("");
   }
+  function changeConnection(edgeId?: string) {
+    if (!edited || busy) return;
+    try {
+      const next = edgeId ? removeDraftConnection(edited, edgeId) : source && target
+        ? addDraftConnection(edited, {id:"edge_" + uuid(), source:source.id, target:target.id}) : null;
+      if (!next) return;
+      setEdited(next); setDirty(true); setPreview(null); setNotice(""); setError("");
+    } catch (e) { setError(errText(e)); }
+  }
   function removeLast() {
-    if (!edited || edited.nodes.length <= 1) return;
-    const removed = edited.nodes[edited.nodes.length - 1]!.id;
-    setEdited({ ...edited, nodes: edited.nodes.slice(0, -1), edges: edited.edges.filter(e => e.target !== removed && e.source !== removed) });
+    if (!edited || busy || edited.nodes.length <= 1) return;
+    const removed = edited.nodes[edited.nodes.length - 1]!;
+    if (removed.kind === "trigger" || edited.edges.some(e => e.source === removed.id)) {
+      setError("Retire d’abord les dépendances sortantes sans isoler les étapes."); return;
+    }
+    setEdited({ ...edited, nodes: edited.nodes.slice(0, -1), edges: edited.edges.filter(e => e.target !== removed.id && e.source !== removed.id) });
     setDirty(true); setPreview(null); setNotice("");
   }
   async function save() {
     if (!current || !edited || !dirty || busy) return;
     setBusy(true); setError("");
     try {
-      const result = await api<{ item: Stored }>("PUT", "/workflow-drafts/" + encodeURIComponent(current.draft.id), {
+      const result = await request<{ item: Stored }>("PUT", "/workflow-drafts/" + encodeURIComponent(current.draft.id), {
         draft: edited, expectedRevision: current.revision,
       });
       setCurrent(result.item); setEdited(structuredClone(result.item.draft)); setDirty(false);
@@ -101,22 +125,24 @@ export function WorkflowStudio() {
     if (!current || dirty || busy) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      const result = await api<{ preview: WorkflowPreview }>("POST", "/workflow-drafts/" + encodeURIComponent(current.draft.id) + "/preview");
+      const result = await request<{ preview: WorkflowPreview; revision: number }>("POST", "/workflow-drafts/" + encodeURIComponent(current.draft.id) + "/preview");
+      if (result.revision !== current.revision) { setError("Le brouillon a changé. Recharge-le avant de simuler."); return; }
       setPreview(result.preview);
     } catch (e) { setError(errText(e)); } finally { setBusy(false); }
   }
   async function history() {
-    if (!current) return;
+    if (!current || busy) return;
+    setBusy(true); setError("");
     try {
-      const r = await api<{ history: Revision[] }>("GET", "/workflow-drafts/" + encodeURIComponent(current.draft.id) + "/history");
+      const r = await request<{ history: Revision[] }>("GET", "/workflow-drafts/" + encodeURIComponent(current.draft.id) + "/history");
       setVersions(r.history);
-    } catch (e) { setError(errText(e)); }
+    } catch (e) { setError(errText(e)); } finally { setBusy(false); }
   }
   async function remove() {
     if (!current || busy || !window.confirm("Supprimer définitivement ce brouillon et son historique ?")) return;
     setBusy(true); setError("");
     try {
-      await api("DELETE", "/workflow-drafts/" + encodeURIComponent(current.draft.id) + "?revision=" + current.revision);
+      await request("DELETE", "/workflow-drafts/" + encodeURIComponent(current.draft.id) + "?revision=" + current.revision);
       setCurrent(null); setEdited(null); setDirty(false); setPreview(null); setVersions([]);
       await refresh(); setNotice("Brouillon supprimé.");
     } catch (e) { setError(errText(e)); } finally { setBusy(false); }
@@ -131,7 +157,7 @@ export function WorkflowStudio() {
         <h1 id="wf-title">Automatisations</h1>
         <p>Construis des workflows avec tes agents. Cette version enregistre et simule, elle ne publie rien.</p>
       </div>
-      <button className="btn btn-primary" type="button" onClick={() => void create()} disabled={busy || !accountId}>
+      <button className="btn btn-primary" type="button" onClick={() => void create()} disabled={busy || dirty || !accountId}>
         <Icon name="plus" size={16}/> Nouveau workflow
       </button>
     </header>
@@ -143,7 +169,7 @@ export function WorkflowStudio() {
         {drafts.length === 0 && <p className="wf-empty">Aucun workflow. Utilise « Nouveau workflow » pour commencer.</p>}
         {drafts.map(item => <button key={item.draft.id} type="button"
           className={"wf-list-item" + (item.draft.id === current?.draft.id ? " is-active" : "")}
-          onClick={() => select(item)} aria-pressed={item.draft.id === current?.draft.id}>
+          onClick={() => select(item)} disabled={busy || dirty} aria-pressed={item.draft.id === current?.draft.id}>
           <Icon name="hook" size={18}/><span><strong>{item.draft.nodes[0]?.label || "Workflow"}</strong><small>Version {item.revision} · {item.draft.nodes.length} blocs</small></span>
         </button>)}
       </aside>
@@ -155,9 +181,10 @@ export function WorkflowStudio() {
           <div className="wf-editor-head">
             <div><h2>Éditeur de scénario</h2><p>Version {current.revision}{dirty ? " · Modifications non enregistrées" : " · Enregistré"}</p></div>
             <div className="wf-actions">
-              <button className="btn" type="button" onClick={() => void history()}>Versions</button>
+              <button className="btn" type="button" onClick={() => void history()} disabled={busy}>Versions</button>
               <button className="btn" type="button" onClick={() => void simulate()} disabled={dirty || busy}><Icon name="eye" size={16}/> Simuler</button>
               <button className="btn btn-primary" type="button" onClick={() => void save()} disabled={!dirty || busy}>Enregistrer</button>
+              {dirty && <button className="btn" type="button" disabled={busy} onClick={() => select(current)}>Annuler les modifications</button>}
             </div>
           </div>
           <ol className="wf-steps" aria-label="Étapes du workflow">
@@ -165,15 +192,25 @@ export function WorkflowStudio() {
               <span className="wf-step-index" aria-hidden="true">{idx + 1}</span>
               <label>
                 <span>{LABELS[node.kind]} {node.kind === "action" ? "· Validation obligatoire" : ""}</span>
-                <input className="input" aria-label={"Nom de l'étape " + (idx + 1)} value={node.label} maxLength={120} onChange={e => changeLabel(node.id, e.target.value)}/>
+                <input className="input" aria-label={"Nom de l'étape " + (idx + 1)} value={node.label} maxLength={120} disabled={busy} onChange={e => changeLabel(node.id, e.target.value)}/>
               </label>
               <span className="wf-step-kind">{node.kind}</span>
             </li>)}
           </ol>
+          <section className="wf-connections" aria-label="Connexions du workflow">
+            <h3>Connexions et branches</h3>
+            <p>Choisis une étape source et relie-la à une autre étape. Le déclencheur ne reçoit aucune connexion.</p>
+            <div className="wf-connection-controls">
+              <label>Source / parent du prochain bloc<select className="input" value={source?.id ?? ""} disabled={busy} onChange={e => setSourceId(e.target.value)}>{edited.nodes.map(n => <option key={n.id} value={n.id}>{n.label}</option>)}</select></label>
+              <label>Cible<select className="input" value={target?.id ?? ""} disabled={busy || !target} onChange={e => setTargetId(e.target.value)}>{!target && <option value="">Aucune cible</option>}{edited.nodes.filter(n => n.kind !== "trigger" && n.id !== source?.id).map(n => <option key={n.id} value={n.id}>{n.label}</option>)}</select></label>
+              <button type="button" className="btn" disabled={busy || !source || !target || edited.edges.length >= 300} onClick={() => changeConnection()}>Relier les étapes</button>
+            </div>
+            <ul>{edited.edges.map(e => <li key={e.id}><span>{edited.nodes.find(n => n.id === e.source)?.label} → {edited.nodes.find(n => n.id === e.target)?.label}</span><button className="btn btn-small" type="button" disabled={busy} onClick={() => changeConnection(e.id)} aria-label={"Retirer la connexion " + e.id}>Retirer</button></li>)}</ul>
+          </section>
           <div className="wf-add">
-            <span>Ajouter un bloc :</span>
-            {CREATE_KINDS.map(kind => <button key={kind} type="button" className="btn btn-small" onClick={() => addNode(kind)} disabled={edited.nodes.length >= 100}>{LABELS[kind]}</button>)}
-            <button type="button" className="btn btn-small" onClick={removeLast} disabled={edited.nodes.length <= 1}>Retirer le dernier</button>
+            <span>Ajouter un bloc à la source choisie :</span>
+            {CREATE_KINDS.map(kind => <button key={kind} type="button" className="btn btn-small" onClick={() => addNode(kind)} disabled={busy || edited.nodes.length >= 100 || edited.edges.length >= 300}>{LABELS[kind]}</button>)}
+            <button type="button" className="btn btn-small" onClick={removeLast} disabled={busy || edited.nodes.length <= 1}>Retirer le dernier</button>
           </div>
           {preview && <section className="wf-preview" aria-live="polite">
             <h3>Simulation sécurisée · {preview.steps.length} étapes</h3>
