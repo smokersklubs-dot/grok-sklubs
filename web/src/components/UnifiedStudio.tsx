@@ -1,3 +1,4 @@
+import { useT } from "../i18n";
 import { useId, useState } from "react";
 import { useStore } from "../store";
 import { openChantiers } from "../lib/chantiers";
@@ -10,10 +11,7 @@ import { LibraryTab } from "./DetailsPanel";
 import { studioAgents, studioAgent, studioTarget } from "../lib/studioNavigation";
 import "./UnifiedStudio.css";
 
-const COPY={
- fr:{title:"SKLUBOT Studio",intro:"Un espace de travail, tes agents et leurs outils.",agent:"Agent de travail",none:"Aucun agent disponible",open:"Ouvrir",chat:"Conversation",chatDesc:"Échanger avec l’agent sélectionné.",missions:"Missions",missionsDesc:"Plans, dépendances et contrôles qualité.",dev:"Developer Studio",devDesc:"Tableau de travail, code et livraisons.",creative:"Creative Studio",creativeDesc:"Montage et production vidéo.",avatar:"Apparence",avatarDesc:"Personnaliser le compagnon de l’agent.",auto:"Automatisations",autoDesc:"Déclencheurs et flux natifs.",flows:"Flux de travail",flowsDesc:"Configurer les procédures de l’équipe.",files:"Fichiers",filesDesc:"Bibliothèque de l’agent sélectionné.",docs:"Documents",docsDesc:"Édition collaborative de documents.",computer:"Ordinateur",computerDesc:"Ouvrir le poste de travail autorisé.",apps:"Applications",appsDesc:"Gérer les connexions existantes.",intelligence:"Intelligence centrale",intelligenceDesc:"État de l’orchestrateur et évaluations.",today:"Rapport d’activité",todayDesc:"Travaux et décisions du jour.",create:"Créer un agent",limitations:"Raccordements en cours",pending:"n8n et Postiz dédiés, avatars GLB complets et Resource Guardian distribué ne sont pas déclarés opérationnels par ce panneau."},
- en:{title:"SKLUBOT Studio",intro:"One workspace, your agents and their tools.",agent:"Working agent",none:"No available agent",open:"Open",chat:"Conversation",chatDesc:"Talk to the selected agent.",missions:"Projects",missionsDesc:"Plans, dependencies and quality checks.",dev:"Developer Studio",devDesc:"Work board, code and deliveries.",creative:"Creative Studio",creativeDesc:"Video editing and production.",avatar:"Appearance",avatarDesc:"Customize the agent’s companion.",auto:"Automations",autoDesc:"Native triggers and automation.",flows:"Workflows",flowsDesc:"Configure team procedures.",files:"Files",filesDesc:"Selected agent’s file library.",docs:"Documents",docsDesc:"Collaborative document editing.",computer:"Computer",computerDesc:"Open the authorized workstation.",apps:"Applications",appsDesc:"Manage existing connections.",intelligence:"Central intelligence",intelligenceDesc:"Orchestrator status and evaluations.",today:"Activity report",todayDesc:"Today’s work and decisions.",create:"Create an agent",limitations:"Integrations in progress",pending:"Dedicated n8n and Postiz integration, full GLB avatars and distributed Resource Guardian are not claimed operational by this panel."}
-};
+
 type Entry={id:string;title:string;description:string;icon:IconName;action:()=>void;disabled?:boolean};
 
 /** Native navigation only: no parallel shell, fake data, provider calls or execution on mount. */
@@ -23,7 +21,8 @@ export function UnifiedStudio(){
 }
 function StudioPanel({accountId}:{accountId:string}){
  const heading=useId();
- const locale=useStore(s=>s.locale),t=locale==="fr"?COPY.fr:COPY.en;
+ const translate=useT();
+ const t={title:translate("finStudio.title"),intro:translate("finStudio.intro"),agent:translate("finStudio.agent"),none:translate("finStudio.none"),open:translate("finStudio.open"),chat:translate("finStudio.chat"),chatDesc:translate("finStudio.chatDesc"),missions:translate("finStudio.missions"),missionsDesc:translate("finStudio.missionsDesc"),dev:translate("finStudio.dev"),devDesc:translate("finStudio.devDesc"),creative:translate("finStudio.creative"),creativeDesc:translate("finStudio.creativeDesc"),avatar:translate("finStudio.avatar"),avatarDesc:translate("finStudio.avatarDesc"),auto:translate("finStudio.auto"),autoDesc:translate("finStudio.autoDesc"),flows:translate("finStudio.flows"),flowsDesc:translate("finStudio.flowsDesc"),files:translate("finStudio.files"),filesDesc:translate("finStudio.filesDesc"),docs:translate("finStudio.docs"),docsDesc:translate("finStudio.docsDesc"),computer:translate("finStudio.computer"),computerDesc:translate("finStudio.computerDesc"),apps:translate("finStudio.apps"),appsDesc:translate("finStudio.appsDesc"),intelligence:translate("finStudio.intelligence"),intelligenceDesc:translate("finStudio.intelligenceDesc"),today:translate("finStudio.today"),todayDesc:translate("finStudio.todayDesc"),create:translate("finStudio.create"),limitations:translate("finStudio.limitations"),pending:translate("finStudio.pending")};
  const bots=useStore(s=>s.bots),selected=useStore(s=>s.selectedId);
  const operator=useStore(s=>s.serverOwner===true||s.hosted?.operator===true);
  const computer=useStore(s=>s.computer);

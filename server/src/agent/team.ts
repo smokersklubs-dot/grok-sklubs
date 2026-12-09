@@ -155,12 +155,10 @@ export function recoverUnconfirmedAsks(): void {
     if (caller && paused.lanes<{ askReceipts?: AskReceiptScope[] }>(caller.id).some(l => l.state.askReceipts?.some(s =>
       s.userId === receipt.userId && s.askId === receipt.askId && s.askerId === receipt.askerId &&
       s.responderId === receipt.responderId && s.askerGeneration === receipt.askerGeneration && s.responderGeneration === receipt.responderGeneration))) continue;
-    const french = users.localeOf(receipt.userId) === "fr";
+    const locale = users.localeOf(receipt.userId);
     if (caller?.userId === receipt.userId && caller.generation === receipt.askerGeneration && receipt.recoveryText) {
       try {
-        const heading = french
-          ? "Réponse inter-agent récupérée après interruption. Réception initiale non confirmée. Aucune action n'a été relancée. Vérifiez le résultat :"
-          : "Inter-agent reply recovered after interruption. Original receipt unconfirmed. No action was replayed. Review the result:";
+        const heading = tr(locale, "Inter-agent reply recovered after interruption. Original receipt unconfirmed. No action was replayed. Review the result:");
         rows.append(caller, { kind:"notice", tone:"warn", text:heading+"\n\n"+scrubHandoff(caller.userId,receipt.recoveryText) }, 0, () => {
           if (!finishAskRecovery(db,receipt,"notice")) throw new AskReceiptConflict();
         });
@@ -174,8 +172,7 @@ export function recoverUnconfirmedAsks(): void {
       q.tx(() => {
         if (!finishAskRecovery(db,receipt,"unavailable")) return;
         q.run("INSERT INTO audit (user_id, at, bot_id, kind, text) VALUES (?, ?, NULL, 'system', ?)", receipt.userId, Date.now(),
-          french ? "Une réception inter-agent reste non confirmée après interruption. Consultez vos conversations. Aucun résultat n'a été rejoué."
-            : "An inter-agent receipt remains unconfirmed after interruption. Review your conversations. No result was replayed.");
+          tr(locale, "An inter-agent receipt remains unconfirmed after interruption. Review your conversations. No result was replayed."));
       });
     } catch (error) { console.error("[ask recovery audit]",error); }
   }
