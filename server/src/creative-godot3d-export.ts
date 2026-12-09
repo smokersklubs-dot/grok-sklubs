@@ -81,6 +81,7 @@ func _ready() -> void:
 		gems[c] = cube(Vector3(c.x,0.3,c.y),Vector3(0.35,0.6,0.35),Color("#65e5ff"))
 	portal = cube(Vector3(rules.exit_cell.x,0.03,rules.exit_cell.y),Vector3(0.8,0.06,0.8),Color("#ef7869"))
 	player_mesh = cube(Vector3(rules.player.x,0.4,rules.player.y),Vector3(0.45,0.8,0.45),Color("#91e6a4"))
+	load_registered_avatar()
 	var sun := DirectionalLight3D.new()
 	add_child(sun)
 	sun.rotation_degrees = Vector3(-55,-35,0)
@@ -120,6 +121,48 @@ func _ready() -> void:
 		button.pressed.connect(move_player.bind(command))
 		panel.add_child(button)
 	refresh()
+
+func load_registered_avatar() -> void:
+	if not FileAccess.file_exists("res://assets/manifest.json"):
+		return
+	var manifest = JSON.parse_string(FileAccess.get_file_as_string("res://assets/manifest.json"))
+	if not manifest is Dictionary or not manifest.has("avatarId"):
+		push_error("Invalid asset manifest")
+		return
+	var avatar_id: String = manifest.avatarId
+	var path := "res://assets/" + avatar_id + ".glb"
+	var resource := ResourceLoader.load(path) as PackedScene
+	if resource == null:
+		push_error("Registered avatar could not be loaded")
+		return
+	var holder := Node3D.new()
+	player_mesh.add_child(holder)
+	var model := resource.instantiate()
+	holder.add_child(model)
+	var meshes := holder.find_children("*","MeshInstance3D",true,false)
+	if meshes.is_empty():
+		holder.queue_free()
+		push_error("Registered avatar has no meshes")
+		return
+	var bounds := AABB()
+	var first := true
+	for item in meshes:
+		var mesh := item as MeshInstance3D
+		if mesh.mesh == null:
+			continue
+		var b: AABB = (holder.global_transform.affine_inverse() * mesh.global_transform) * mesh.get_aabb()
+		bounds = b if first else bounds.merge(b)
+		first = false
+	var extent := maxf(bounds.size.x,maxf(bounds.size.y,bounds.size.z))
+	if first or not is_finite(extent) or extent <= 0.00001:
+		holder.queue_free()
+		push_error("Invalid avatar bounds")
+		return
+	var factor := 0.8 / extent
+	holder.scale = Vector3.ONE * factor
+	holder.position = -bounds.get_center() * factor
+	player_mesh.mesh = null
+	print("CM064_ASSET_INSTANTIATED=" + avatar_id)
 
 func move_player(command: String) -> void:
 	if rules != null:

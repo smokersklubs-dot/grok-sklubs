@@ -326,6 +326,38 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  cm064-godot-assets:
+    if: ${{ always() && !cancelled() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]'))) }}
+    needs: cm064-game
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: cm064-game-evidence
+          path: qualification-download
+      - name: Install pinned Godot test binary
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/godot.zip"
+          curl --fail --location --retry 2 --max-time 120 'https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip' -o "$archive"
+          echo "d6e382fb531019f85630c1f485a561a0d20c4a2344b6c3847735cfee7da812aa  $archive" | sha256sum --check
+          unzip -q "$archive" -d "$RUNNER_TEMP/cm064-godot"
+          echo "GODOT_BIN=$RUNNER_TEMP/cm064-godot/Godot_v4.4.1-stable_linux.x86_64" >> "$GITHUB_ENV"
+      - name: Import registered GLB in actual generated native scene
+        run: node --import tsx server/scripts/qualify-game-godot-asset.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cm064-godot-asset-proof
+          path: godot-asset-proof.json
+          if-no-files-found: error
+          retention-days: 7
+
   cm064-blender:
     if: ${{ always() && !cancelled() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]'))) }}
     needs: cm064-game
@@ -340,7 +372,7 @@ jobs:
       - name: Install Blender from Ubuntu repository
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends blender python3-numpy
+          sudo apt-get install -y --no-install-recommends blender python3-numpy ffmpeg
           blender --version
           blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python-expr 'import numpy; print(numpy.__version__)'
       - name: Execute existing Blender production worker on synthetic asset
@@ -349,8 +381,12 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/cm064-blender"
           export TMPDIR="$RUNNER_TEMP/cm064-blender"
-          blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python server/scripts/creative-blender-production.py -- qualification-download/cm064-artifacts/studio-asset.glb qualification-download/cm064-artifacts/blender-cpu-plan.json
+          blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python server/scripts/creative-blender-production.py -- qualification-download/cm064-artifacts/studio-asset.glb qualification-download/cm064-artifacts/blender-cpu-plan.json --animation-frames 24
           python3 -c 'import json,pathlib,sys; root=pathlib.Path(sys.argv[1]); reports=list(root.glob("*/report.json")); assert len(reports)==1; p=reports[0].parent; r=json.loads(reports[0].read_text()); assert (p/"scene.blend").stat().st_size>1000; assert len(r["renders"])==1; assert (p/r["renders"][0]).read_bytes().startswith(bytes.fromhex("89504e470d0a1a0a")); print(json.dumps(r))' "$RUNNER_TEMP/cm064-blender"
+          python3 -c 'import json,pathlib,sys,hashlib; p=next(pathlib.Path(sys.argv[1]).glob("*/report.json")); r=json.loads(p.read_text()); a=r["animation"]; assert len(a)==24 and r["importedActions"]>0; assert len({f["sha256"] for f in a})>1; assert all(hashlib.sha256((p.parent/f["file"]).read_bytes()).hexdigest()==f["sha256"] for f in a)' "$RUNNER_TEMP/cm064-blender"
+          out="$(find "$RUNNER_TEMP/cm064-blender" -name report.json -printf '%h\n' | head -n 1)"
+          ffmpeg -v error -framerate 30 -i "$out/frame-%03d.png" -c:v libx264 -pix_fmt yuv420p "$out/animation.mp4"
+          test "$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 "$out/animation.mp4")" = 24
       - uses: actions/upload-artifact@v4
         if: always()
         with:

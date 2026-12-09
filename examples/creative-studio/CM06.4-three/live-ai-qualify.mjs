@@ -24,8 +24,17 @@ try{
  assert.match((await run(godot,['--version'],{timeout:30000})).stdout,/^4\./);
  const generated=await ask([{role:'system',content:'Return JSON only, exact keys title and rows. No code. Use a closed rectangular 9x9 grid, # walls, . floor, exactly one S spawn, one E exit, and three C crystals. All crystals must be accessible without crossing E. All rows same length.'},{role:'user',content:'Create a new synthetic puzzle called Moon Relay; a route must reach all crystals and then the exit.'}],'creation-response');
  assert.equal(Object.keys(generated).length,2);assert.equal(generated.title,'Moon Relay');assert.ok(Array.isArray(generated.rows)&&generated.rows.length===9&&generated.rows.every(r=>typeof r==='string'&&r.length===9));
+ // Preserve the model-generated project identity through a deliberate data-level regression and repair.
  const level=parseLevel(generated.rows);assert.equal(level.crystals.length,3);
- const played=await playtest(generated.rows);assert.equal(played.status,'passed',JSON.stringify({reason:played.reason,ticks:played.ticks}));
+ const originalRows=[...generated.rows],brokenRows=originalRows.map(row=>row.replace('E','.'));
+ assert.throws(()=>parseLevel(brokenRows),/Missing level entities/);
+ const defect={title:generated.title,rows:brokenRows,diagnostic:'Missing level entities: exactly one exit is required'};
+ await writeFile(join(out,'level-defect.json'),JSON.stringify(defect,null,2));
+ const corrected=await ask([{role:'system',content:'Return JSON only with exact keys title and rows. Repair the supplied 9x9 grid by changing exactly one interior floor tile to E. Do not change any other tile or the title. All three crystals must be accessible without crossing E.'},{role:'user',content:JSON.stringify(defect)}],'level-repair-response');
+ assert.equal(Object.keys(corrected).length,2);assert.equal(corrected.title,generated.title);assert.ok(Array.isArray(corrected.rows)&&corrected.rows.length===9&&corrected.rows.every(r=>typeof r==='string'&&r.length===9));
+ let edits=0;for(let z=0;z<9;z++)for(let x=0;x<9;x++)if(brokenRows[z][x]!==corrected.rows[z][x]){assert.equal(brokenRows[z][x],'.');assert.equal(corrected.rows[z][x],'E');edits++;}
+ assert.equal(edits,1);assert.equal(parseLevel(corrected.rows).crystals.length,3);
+ const played=await playtest(corrected.rows);assert.equal(played.status,'passed',JSON.stringify({reason:played.reason,ticks:played.ticks}));
  await writeFile(join(out,'playtest.json'),JSON.stringify({status:played.status,ticks:played.ticks,comparison:played.comparison},null,2));
  for(const f of files)await copyFile(new URL('./'+f,import.meta.url),join(dir,f));
  // Unseen by this harness's prior known-bug fixture; deliberately inject one synthetic combat regression.
@@ -37,12 +46,12 @@ try{
  await writeFile(join(dir,'candidate.json'),JSON.stringify(candidate));await writeFile(join(out,'candidate.json'),JSON.stringify(candidate,null,2));
  await run(process.execPath,[join(dir,'isolated-repair.mjs'),join(dir,'candidate.json'),join(out,'repair-report.json')],{timeout:600000,maxBuffer:1000000});
  const report=JSON.parse(await readFile(join(out,'repair-report.json'),'utf8'));assert.equal(report.verdict.candidateAcceptedForReview,true);assert.ok(report.verdict.fixed.includes('combat.test.mjs'));assert.deepEqual(report.verdict.regressed,[]);
- const delivery=join(out,'godot-source');await mkdir(delivery);const project=buildGodot3D(generated.rows);
+ const delivery=join(out,'godot-source');await mkdir(delivery);const project=buildGodot3D(corrected.rows);
  for(const f of project.files)await writeFile(join(delivery,f.path),f.content,{flag:'wx'});
  const native=await run(godot,['--headless','--path',delivery,'--quit-after','5'],{timeout:60000,maxBuffer:2000000});assert.doesNotMatch(native.stdout+native.stderr,/SCRIPT ERROR|Parse Error|ERROR:/i);
  const replay=await run(godot,['--headless','--path',delivery,'--script','replay.gd'],{timeout:60000,maxBuffer:2000000});assert.doesNotMatch(replay.stdout+replay.stderr,/SCRIPT ERROR|Parse Error|ERROR:/i);
  const line=replay.stdout.split(/\r?\n/).find(x=>x.startsWith('CM064_TRACE='));assert.ok(line,'Native trace missing');assert.deepEqual(JSON.parse(line.slice('CM064_TRACE='.length)),project.expected);
  await writeFile(join(out,'native-proof.json'),JSON.stringify({states:project.expected.length,parity:true,startedHeadless:true,visualVerified:false},null,2));
- await writeFile(join(out,'summary.json'),JSON.stringify({modelRequested:model,modelCalls:2,generatedLevelValidated:true,physicalPlaytestPassed:true,syntheticRepairPassed:true,deliverySourceGenerated:true,repairApplied:false,deliveredNativeExecutionVerified:true,liveChatToolAuthorizationVerified:false,notes:'Local model calls and independent isolated tests only. Source delivery is generated from model level, not from arbitrary model code; no claim of full chat or production release.'},null,2));
+ await writeFile(join(out,'summary.json'),JSON.stringify({modelRequested:model,modelCalls:3,generatedLevelValidated:true,sameGameDataRepairPassed:true,deliveredLevelSha256:sha(JSON.stringify(corrected.rows)),physicalPlaytestPassed:true,syntheticRepairPassed:true,deliverySourceGenerated:true,repairApplied:false,deliveredNativeExecutionVerified:true,liveChatToolAuthorizationVerified:false,notes:'Local model calls and independent isolated tests only. Source delivery is generated from the same corrected model level; separately repaired code is not applied; no claim of full chat or production release.'},null,2));
  console.log('Live qualification evidence saved:',out);
 }finally{await rm(dir,{recursive:true,force:true});}
