@@ -26,7 +26,7 @@ export type CapabilityState = (typeof CAPABILITY_STATES)[number];
 /** The capabilities the shell, Accueil and Applications show. A connected tool is `tool:<id>`, a built-in app account `app:<id>`. */
 export type CapabilityId =
   | "models" | "computer" | "devices" | "voice" | "telephony" | "push" | "images" | "video" | "network"
-  | `tool:${string}` | `app:${string}`;
+  | "tools" | `channel:${string}` | `tool:${string}` | `app:${string}` | `opt:${string}`;
 
 /** Why it is not available (or how it is available), as a code: the web app words it (`cap.reason.<code>`). */
 export type CapabilityReason =
@@ -40,13 +40,28 @@ export type CapabilityReason =
   | "imagesOff" | "imagesOn" | "videoOff" | "videoOn"
   | "toolSignIn" | "toolError" | "toolConnecting" | "toolReady" | "toolKey"
   | "appSignIn" | "appReady"
-  | "ownerOnly";
+  | "ownerOnly"
+  // Lot D: the server's projection (account, agent, options of the catalogue).
+  | "suspended" | "serverOwnerOnly" | "sharedHidden"
+  | "agentModelMissing" | "agentModelReady"
+  | "agentComputerOwn" | "agentComputerShared" | "agentFamilyOff"
+  | "agentToolsAllowed" | "agentToolsNone"
+  | "agentTelNumber" | "agentTelAssign" | "agentTelConnect"
+  | "channelReady" | "channelNone" | "channelOffline"
+  | "agentToolUnticked"
+  | "optReady" | "optPartial" | "optNotDelivered" | "optExternal" | "optDepends"
+  | "appNotConnected" | "channelNoAgent" | "triggerReady";
 
-/** What resolves it. `settings`: a section of Réglages; `connectors`: the tool catalogue (one tool when `catalogId`); `retry`: load again. */
+/**
+ * What resolves it. `settings`: a section of Réglages; `connectors`: the tool catalogue (one tool when `catalogId`);
+ * `retry`: load again; `agentSettings`: a tab of the agent's advanced settings; `app`: an app's page in Applications.
+ */
 export type CapabilityAction =
   | { kind: "settings"; section: "models" | "computer" | "devices" | "voice" | "telephony" | "notifications" | "connectors" | "keys" | "subscription" }
   | { kind: "connectors"; catalogId?: string }
-  | { kind: "retry" };
+  | { kind: "retry" }
+  | { kind: "agentSettings"; tab: "general" | "channels" | "telegram" | "localTools" | "reach" }
+  | { kind: "app"; app: string };
 
 export interface Capability {
   id: CapabilityId;
@@ -151,11 +166,12 @@ export function toolCapability(c: { id: string; name: string; status: "ready" | 
 }
 
 /** A signed-in built-in app account (NativeAccount: Gmail, Outlook, Slack…). */
-export function appCapability(a: { id: string; name: string; status: "ready" | "needs_auth" }): Capability {
+export function appCapability(a: { id: string; name: string; status: "ready" | "needs_auth"; app?: string }): Capability {
   const id = `app:${a.id}` as const;
+  const params: Record<string, string> = a.app ? { name: a.name, app: a.app } : { name: a.name };
   return a.status === "ready"
-    ? cap(id, "available", "appReady", { kind: "connectors" }, { name: a.name })
-    : cap(id, "needs_setup", "appSignIn", { kind: "connectors" }, { name: a.name });
+    ? cap(id, "available", "appReady", { kind: "connectors" }, params)
+    : cap(id, "needs_setup", "appSignIn", { kind: "connectors" }, params);
 }
 
 /** The order to list capabilities by: what needs the person first, what works last. */
@@ -165,3 +181,185 @@ export function sortCapabilities<T extends Capability>(list: T[]): T[] {
 }
 /** Whether a capability asks something of the person (a setup to do, a failure to look at). */
 export const needsAttention = (c: Capability): boolean => c.state === "needs_setup" || c.state === "temporarily_unavailable";
+
+// ── Lot D: the projection computed by the server ─────────────────────────────────────────────────────────────────────
+// GET /api/capabilities (the account) and GET /api/bots/:id/capabilities (one agent) answer a CapabilityProjection
+// (server/src/capabilityprojection.ts). The functions below are the rules it applies, kept pure so both the server's
+// tests and the web app's tests read them. The web app adds only what the server cannot know: this device's limits
+// (push support, the browser's own speech) and a lost connection.
+
+export interface CapabilityProjection {
+  scope: "account" | "agent";
+  /** The agent, for `scope: "agent"`. */
+  botId: string | null;
+  /** "member": a workspace member looking at someone else's shared agent — only what their role lets them see. */
+  viewer: "owner" | "member";
+  computedAt: number;
+  capabilities: Capability[];
+  /** The 142 rows of docs/experience/OPTIONS-INTERFACE.csv as capabilities `opt:<row id>` (account scope only). */
+  options: Capability[];
+  /** Account scope: each of the account's own agents, in short (what the Agents page shows on each card). */
+  agents: { botId: string; capabilities: Capability[] }[];
+}
+
+/** Push on the server's side: its key, then how many devices of this account receive notifications. */
+export function pushServerCapability(s: { publicKey: string; devices: number }): Capability {
+  if (!s.publicKey) return cap("push", "not_supported", "pushNoKey", null);
+  return s.devices > 0
+    ? cap("push", "available", "pushOn", { kind: "settings", section: "notifications" }, { n: s.devices })
+    : cap("push", "needs_setup", "pushOff", { kind: "settings", section: "notifications" });
+}
+
+/** This device's push limits over the server's answer (lib/push.ts pushSupport(), and whether this device is subscribed). */
+export function refinePush(server: Capability, support: "ok" | "unsupported" | "ios-home-screen" | "denied", subscribedHere: boolean): Capability {
+  if (support === "unsupported") return cap("push", "not_supported", "pushUnsupported", null);
+  if (support === "ios-home-screen") return cap("push", "needs_setup", "pushHomeScreen", null);
+  if (support === "denied") return cap("push", "not_allowed", "pushDenied", null);
+  if (server.state !== "available" && server.reason !== "pushOff") return server;
+  return subscribedHere
+    ? cap("push", "available", "pushOn", { kind: "settings", section: "notifications" })
+    : cap("push", "needs_setup", "pushOff", { kind: "settings", section: "notifications" });
+}
+
+/** The server has no speech services: this browser's own speech, when it has it, still makes voice available. */
+export function refineVoice(server: Capability, browserSpeech: boolean): Capability {
+  return server.reason === "voiceNone" && browserSpeech ? cap("voice", "available", "voiceBrowser", { kind: "settings", section: "voice" }) : server;
+}
+
+/** A suspended hosted account (hosted.ts): nothing runs until the subscription is settled — its own words, never « available ». */
+export function suspendedCapability(c: Capability): Capability {
+  return cap(c.id, "not_allowed", "suspended", { kind: "settings", section: "subscription" }, c.params);
+}
+
+// ── One agent ────────────────────────────────────────────────────────────────────────────────────────────────────────
+export interface AgentFacts {
+  /** The agent's model ref ("" = the account's default). */
+  model: string;
+  /** The refs of the models this account may use (null: the list could not be read). */
+  models: string[] | null;
+  computerMode: string;
+  disabledTools: string[];
+  /** How many tool families exist (server shared.ts TOOL_GROUPS). */
+  families: number;
+  telephony: { connected: boolean; number: string | null };
+  channels: { telegram: string | null; slack: boolean; discord: { connected: boolean; online: boolean }; email: boolean };
+  /** Connected tools (MCP) with whether this agent may use them (connectorbots.ts). */
+  tools: { capability: Capability; allowed: boolean }[];
+  /** Signed-in app accounts (Gmail, Outlook, Slack…): every agent of the account may use them, unless its « apps » family is off. */
+  apps: Capability[];
+}
+
+/** A capability the account has, as this agent gets it: switched off when its tool family is off for this agent. */
+function forAgent(c: Capability | undefined, id: CapabilityId, family: string | null, f: AgentFacts): Capability {
+  const base = c ?? cap(id, "temporarily_unavailable", "loadFailed", { kind: "retry" });
+  if (family && f.disabledTools.includes(family) && base.state !== "not_supported") return cap(base.id, "not_allowed", "agentFamilyOff", { kind: "agentSettings", tab: "general" }, { ...base.params, family });
+  return base;
+}
+
+/**
+ * Everything one agent can use, for its owner: its model, its computer, its tool families, its phone number, its channels,
+ * the connected tools and app accounts it may use, voice, images and video. `account` is the account's own projection.
+ */
+export function agentCapabilities(account: Capability[], f: AgentFacts): Capability[] {
+  const by = (id: CapabilityId) => account.find((c) => c.id === id);
+  const out: Capability[] = [];
+  // Model: the agent's own when the account can use it; else the account's state (no model at all, or not read).
+  const models = by("models");
+  if (f.models === null || !models || models.state !== "available") out.push(models ?? cap("models", "temporarily_unavailable", "loadFailed", { kind: "retry" }));
+  else if (f.model && !f.models.includes(f.model)) out.push(cap("models", "needs_setup", "agentModelMissing", { kind: "agentSettings", tab: "general" }, { model: f.model }));
+  else out.push(cap("models", "available", "agentModelReady", { kind: "agentSettings", tab: "general" }, { model: f.model }));
+  const computer = forAgent(by("computer"), "computer", "computer", f);
+  out.push(computer.state === "available" ? cap("computer", "available", f.computerMode === "shared" ? "agentComputerShared" : "agentComputerOwn", { kind: "agentSettings", tab: "general" }) : computer);
+  const allowed = Math.max(0, f.families - f.disabledTools.length);
+  out.push(allowed > 0
+    ? cap("tools", "available", "agentToolsAllowed", { kind: "agentSettings", tab: "general" }, { n: allowed, total: f.families })
+    : cap("tools", "not_allowed", "agentToolsNone", { kind: "agentSettings", tab: "general" }, { n: 0, total: f.families }));
+  const tel = by("telephony");
+  if (tel && (tel.state === "not_allowed" || tel.state === "temporarily_unavailable")) out.push(tel);
+  else if (f.telephony.number) out.push(cap("telephony", "available", "agentTelNumber", { kind: "settings", section: "telephony" }, { number: f.telephony.number }));
+  else out.push(cap("telephony", "needs_setup", f.telephony.connected ? "agentTelAssign" : "agentTelConnect", { kind: "settings", section: "telephony" }));
+  const ch = f.channels;
+  const channel = (name: string, tab: "telegram" | "channels", on: boolean, online = true, handle?: string): Capability => {
+    const id = `channel:${name.toLowerCase().replace(/[^a-z]/g, "")}` as const;
+    const params: Record<string, string> = handle ? { name, handle } : { name };
+    if (!on) return cap(id, "needs_setup", "channelNone", { kind: "agentSettings", tab }, params);
+    return online ? cap(id, "available", "channelReady", { kind: "agentSettings", tab }, params) : cap(id, "temporarily_unavailable", "channelOffline", { kind: "agentSettings", tab }, params);
+  };
+  out.push(channel("Telegram", "telegram", !!ch.telegram, true, ch.telegram ? `@${ch.telegram}` : undefined), channel("Slack", "channels", ch.slack),
+    channel("Discord", "channels", ch.discord.connected, ch.discord.online), channel("E-mail", "channels", ch.email));
+  for (const t of f.tools) {
+    const c = forAgent(t.capability, t.capability.id, "apps", f);
+    out.push(c.state !== "not_allowed" && !t.allowed ? cap(c.id, "not_allowed", "agentToolUnticked", { kind: "connectors" }, c.params) : c);
+  }
+  for (const a of f.apps) out.push(forAgent(a, a.id, "apps", f));
+  out.push(forAgent(by("voice"), "voice", null, f), forAgent(by("images"), "images", "images", f), forAgent(by("video"), "video", "video", f));
+  return out;
+}
+
+/**
+ * Someone else's agent shared with a workspace member: what it can do in general (model, computer, tool families), never
+ * the owner's accounts, numbers or channels — those say so (« réservé au propriétaire »), with no action to run.
+ */
+export function memberAgentCapabilities(own: Capability[]): Capability[] {
+  const keep = new Set<CapabilityId>(["models", "computer", "tools"]);
+  return [
+    ...own.filter((c) => keep.has(c.id)).map((c) => ({ ...c, action: null })),
+    cap("telephony", "not_allowed", "sharedHidden", null),
+    cap("channel:telegram", "not_allowed", "sharedHidden", null, { name: "Telegram" }),
+  ];
+}
+
+// ── The options of the catalogue (docs/experience/OPTIONS-INTERFACE.csv) ────────────────────────────────────────────
+/** built: done and checked in the code; partial: done in part (the CSV's limit says what is missing); todo: not built yet; external: a provider's or the deployment's limit. */
+export type OptionDelivery = "built" | "partial" | "todo" | "external";
+/** What a built option needs from the account before it works (a model, a computer, an app account…). */
+export type OptionDependency = "models" | "computer" | "devices" | "voice" | "images" | "video" | "push" | "mail" | "calendar" | "drive" | "slack" | "github";
+export type OptionDestination = "home" | "conversations" | "missions" | "creations" | "knowledge" | "agents" | "apps" | "settings";
+export interface OptionRow {
+  id: string;
+  destination: OptionDestination;
+  delivery: OptionDelivery;
+  dep: OptionDependency | null;
+  /** Server administration (backups, migrations, updates…): the server's owner only. */
+  admin: boolean;
+}
+
+const APP_OF: Partial<Record<OptionDependency, string[]>> = { mail: ["gmail", "outlook"], calendar: ["gcalendar", "outlook"], drive: ["gdrive"], slack: ["slack"] };
+
+/** What a dependency is worth for this account: the capability itself, or an app account / tool of that kind. */
+export function dependencyState(dep: OptionDependency, caps: Capability[]): CapabilityState {
+  const apps = APP_OF[dep];
+  const pick = (mine: Capability[]): CapabilityState => (mine.some((c) => c.state === "available") ? "available" : mine.length ? mine[0].state : "needs_setup");
+  if (apps) return pick(caps.filter((c) => c.id.startsWith("app:") && apps.includes(String(c.params?.app ?? ""))));
+  if (dep === "github") return pick(caps.filter((c) => c.id.startsWith("tool:") && /github/i.test(String(c.params?.name ?? ""))));
+  return caps.find((c) => c.id === dep)?.state ?? "temporarily_unavailable";
+}
+
+/**
+ * One row of the catalogue for this account. Not built: « non livrée », never an active command. A provider's or the
+ * deployment's limit: « non prise en charge ». Server administration for anyone but the server's owner: « non autorisée ».
+ * Built: available when what it needs is there, else the state of what it needs (with the place that sets it up).
+ */
+export function optionCapability(row: OptionRow, caps: Capability[], serverOwner: boolean): Capability {
+  const id = `opt:${row.id}` as const;
+  const params = { destination: row.destination };
+  if (row.delivery === "todo") return cap(id, "not_delivered", "optNotDelivered", null, params);
+  if (row.delivery === "external") return cap(id, "not_supported", "optExternal", null, params);
+  if (row.admin && !serverOwner) return cap(id, "not_allowed", "serverOwnerOnly", null, params);
+  if (row.dep) {
+    const state = dependencyState(row.dep, caps);
+    if (state !== "available") {
+      const base = caps.find((c) => c.id === row.dep);
+      const action: CapabilityAction | null = base?.action ?? (APP_OF[row.dep] || row.dep === "github" ? { kind: "connectors" } : null);
+      return cap(id, state, "optDepends", action, { ...params, dep: row.dep });
+    }
+  }
+  return cap(id, "available", row.delivery === "partial" ? "optPartial" : "optReady", null, params);
+}
+
+/** How many capabilities are in each state (the summary Applications shows). */
+export function countStates(list: Capability[]): Record<CapabilityState, number> {
+  const out = Object.fromEntries(CAPABILITY_STATES.map((s) => [s, 0])) as Record<CapabilityState, number>;
+  for (const c of list) out[c.state]++;
+  return out;
+}
