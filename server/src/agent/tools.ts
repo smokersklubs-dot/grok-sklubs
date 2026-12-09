@@ -1,3 +1,4 @@
+import { creativeMaskTools } from "./creative-mask-tools.js";
 import { creativeInspectionTools } from "./creative-inspection-tools.js";
 import { creativeDirectionTools } from "./creative-direction-tools.js";
 import { creativeGraphicTools } from "./creative-graphic-tools.js";
@@ -1222,6 +1223,6 @@ function assemble(opts: { owner?: string; nativeSearch?: boolean; modelSearch?: 
     ...(opts.video ? inGroup("video", videoTools) : []),
     // The user's own computers (Sklubot Relais): offered by newTurn only to users who linked one.
     ...myComputerTools, ...myComputerPlusTools, ...myWindowTools, ...myUiTools, ...phoneTools, ...phoneUsbTools, ...liveDocTools, ...remoteAgentTools, ...voiceNoteTools, ...reminderCallTools, // L154
-    ...inGroup("memory", [...memoryTools, ...roomMemoryTools, ...skillFeedbackTools, ...portableArchiveTools]), ...inGroup("routines", [...routineTools, ...routineFrameTools, ...routineOptionTools]), ...inGroup("tasks", taskTools), ...(opts.bgTasks === false ? [] : inGroup("tasks", [...bgTaskTools, ...batchTools])), ...goalTools, ...themeTools, ...recapTools, ...waitTools, ...planTools, ...viewTools, ...dashboardTools, ...creationTools, ...creativePlanTools, ...creativeGraphicTools, ...creativeGameTools, ...creativeDirectionTools, ...creativeInspectionTools, ...inGroup("team", [...teamTools, ...roomTools]), ...userTools.filter((t) => t.spec.name !== "ask_takeover" || browserAvailable()), ...(computerKind() === "linux" ? [...codeTools, ...teamFolderTools] : []), ...(codeHost.available() ? toolCodeTools : []), ...reactTools,
+    ...inGroup("memory", [...memoryTools, ...roomMemoryTools, ...skillFeedbackTools, ...portableArchiveTools]), ...inGroup("routines", [...routineTools, ...routineFrameTools, ...routineOptionTools]), ...inGroup("tasks", taskTools), ...(opts.bgTasks === false ? [] : inGroup("tasks", [...bgTaskTools, ...batchTools])), ...goalTools, ...themeTools, ...recapTools, ...waitTools, ...planTools, ...viewTools, ...dashboardTools, ...creationTools, ...creativePlanTools, ...creativeGraphicTools, ...creativeGameTools, ...creativeDirectionTools, ...creativeInspectionTools, ...creativeMaskTools, ...inGroup("team", [...teamTools, ...roomTools]), ...userTools.filter((t) => t.spec.name !== "ask_takeover" || browserAvailable()), ...(computerKind() === "linux" ? [...codeTools, ...teamFolderTools] : []), ...(codeHost.available() ? toolCodeTools : []), ...reactTools,
   ];
 }
