@@ -63,6 +63,15 @@ const loopOf = (id: string, mood: CompanionMood): CompanionMood | null => {
   return !has ? null : has.includes(mood) ? mood : has.includes("idle") ? "idle" : null;
 };
 
+/**
+ * The picture of a companion in a mood: its animated loop when this companion has one (any mood it lacks plays its
+ * idle loop), else its still picture. Used by the public landing page so companions move when loops exist.
+ */
+export function companionLoop(id: string, mood: CompanionMood, px: (typeof COMPANION_PX)[number] = 256): string {
+  const loop = loopOf(id, mood);
+  return loop ? animSrc(id, loop, px) : companionSrc(id, px);
+}
+
 /** Warms the browser cache with all the loops of a companion that plays, so a reaction starts at once. */
 const warmed = new Set<string>();
 export function warmCompanionLoops(id: string, size: number) {
