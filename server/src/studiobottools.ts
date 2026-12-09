@@ -21,7 +21,9 @@ import { effectControls, studioEffectIds } from "./studioeffects.js";
 import { studioTransitions } from "./studiopresets.js";
 import { layerBackgrounds, layerEases, layerKinds, layerShapes, numericProps, colorProps, validLayers } from "./studiolayers.js";
 import { validEffects } from "./studioeffects.js";
-import { inspectStudioImage, compareStudioImages, MAX_VISUAL_BYTES } from "./studio-visual-inspect.js";
+import { inspectStudioImage, compareStudioImages } from "./studio-visual-inspect.js";
+import { readStudioVisualAsset } from "./studio-visual-assets.js";
+import { prepareStudioCutout } from "./studio-visual-cutout.js";
 import { validClips, playable, clipLength } from "./studioclips.js";
 import { platformSpecs } from "./studioplatforms.js";
 import { studioCanvasSource } from "./studiocanvassource.js";
@@ -70,21 +72,7 @@ export const studioReadTool: BuiltinTool = {
       try{
         if(a.item!==undefined||typeof a.asset!=="string"||!/^uploads\/[^/\\\x00-\x1f]{1,180}\.(?:png|jpe?g|webp)$/i.test(a.asset))throw Error("Choose one supported project image.");
         const asset=a.asset;
-        const readAsset=(asset:string)=>{
-          if(!/^uploads\/[^/\\\x00-\x1f]{1,180}\.(?:png|jpe?g|webp)$/i.test(asset))throw Error("Choose one supported project image.");
-        if(!p.story.scenes.some(s=>s.media===asset)&&!p.story.clips?.some(s=>s.kind==="visual"&&s.path===asset))throw Error("Image is not attached to this project.");
-        c.signal.throwIfAborted();
-        const {fd,size}=openLibraryFile(c.bot.id,asset);
-        let bytes:Buffer;
-        try{
-          if(size<1||size>MAX_VISUAL_BYTES)throw Error("Image exceeds analysis limit");
-          bytes=Buffer.alloc(size+1);let at=0;
-          while(at<bytes.length){const n=readSync(fd,bytes,at,bytes.length-at,null);if(!n)break;at+=n;}
-          if(at!==size)throw Error("Image changed during read");
-          bytes=bytes.subarray(0,at);
-        }finally{closeSync(fd);}
-        return bytes;
-        };
+        const readAsset=(asset:string)=>readStudioVisualAsset(c.bot.id,p.story,asset,c.signal);
         const bytes=readAsset(asset);
         const report=await inspectStudioImage(bytes,c.signal);
         const comparison=typeof a.asset_reference==="string"?{asset:a.asset_reference,...await compareStudioImages(bytes,readAsset(a.asset_reference),c.signal)}:undefined;
@@ -286,4 +274,21 @@ export const studioImportMotionPackTool: BuiltinTool={
  }catch(e){return {isError:true,content:e instanceof Error?e.message:"Motion pack import failed."};}}
 };
 export const studioBotTools: BuiltinTool[] = [studioReadTool, studioEditTool, studioCatalogTool, studioMotionSequenceTool, studioExportMotionPackTool, studioImportMotionPackTool];
-export const studioLinuxTools: BuiltinTool[] = [studioStillTool, studioRenderStatusTool];
+/** Local segmentation is opt-in and does not change the project or call remote providers. */
+export const studioCutoutTool: BuiltinTool={
+ spec:{name:"video_studio_prepare_cutout",description:"Create a new transparent PNG from an attached project image using the provisioned local U2NetP model. Requires explicit owner request, current project version, and enabled local vision runtime. No remote fallback; original and timeline remain unchanged. Review output, then attach it through the existing edit workflow if approved.",
+ inputSchema:{type:"object",properties:{name:{type:"string"},version:{type:"integer"},asset:{type:"string"}},required:["name","version","asset"]}},
+ group:"pages",activity:"filming",label:"Détourer une image localement",
+ run:async(a,c)=>{try{
+  const p=load(c,a.name);if("error" in p)throw Error(p.error);
+  if(p.head!==a.version)throw Error("Read the current project version first.");
+  if(process.env.STUDIO_LOCAL_VISION!=="1"||computerKind()!=="linux")throw Error("Local vision runtime is not enabled.");
+  const bytes=readStudioVisualAsset(c.bot.id,p.story,a.asset,c.signal);
+  const output=await prepareStudioCutout(c.bot.id,c.user.id,bytes,c.signal);
+  c.signal.throwIfAborted();
+  const current=load(c,p.name);if("error" in current||current.head!==p.head)throw Error("Project changed; request the cutout again.");
+  const file=storeBytes(c.bot.id,"uploads","cutout-"+randomUUID()+".png",output);
+  return {summary:"Local transparent image saved",content:JSON.stringify({file:file.path,model:"u2netp",source:a.asset,version:p.head,notes:"Review the foreground mask. No project change or remote inference."})};
+ }catch(e){return {isError:true,content:e instanceof Error?e.message:"Local cutout failed."};}}
+};
+export const studioLinuxTools: BuiltinTool[] = [studioCutoutTool, studioStillTool, studioRenderStatusTool];
