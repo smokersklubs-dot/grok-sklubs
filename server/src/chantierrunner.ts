@@ -234,7 +234,7 @@ export async function onGoalEnd(goalId: string) {
   if (!ACTIVE.has(st.state)) return;
   const plan = planOf(c);
   const t = plan.tasks.find((x) => x.key === st.key);
-  if (!t) return;
+  if (!t || g.botId !== t.botId || g.userId !== c.userId || g.thread !== st.thread || g.origin !== "chantier") return;
   const loc = locOf(c);
   const bot = ownBot(c, t.botId);
   if (g.status === "complete" || g.status === "limit") {
@@ -250,7 +250,9 @@ export async function onGoalEnd(goalId: string) {
         blockInterrupted(fresh, t, "The agent is still running; review was not started.");
         return;
       }
-      await evaluate(fresh, t, g);
+      const latestGoal = goals.byId(goalId);
+      if (!latestGoal || !["complete", "limit"].includes(latestGoal.status)) return;
+      await evaluate(fresh, t, latestGoal);
     } catch {
       const fresh = chantiers.byId(c.id);
       const current = tasks.get(c.id, t.key);
@@ -522,4 +524,39 @@ export function resumeChantiers(): number {
     advance(c.id);
   }
   return n;
+}
+
+
+/** Reconcile missed goal events in the native scheduler, without replaying any agent work.
+ * Active/paused goals and legitimate waits remain under the existing turn watchdog.
+ * A missing or mismatched goal is quarantined only after its lane has stopped.
+ * Single-server reconciliation; distributed fencing belongs to CM07.
+ */
+export async function reconcileChantierGoals(): Promise<number> {
+  let reconciled = 0;
+  for (const c of chantiers.live()) {
+    for (const snapshot of tasks.of(c.id)) {
+      const fresh = chantiers.byId(c.id);
+      if (!fresh || !["running", "waiting_owner"].includes(fresh.status)) break;
+      const st = tasks.get(c.id, snapshot.key);
+      const t = planOf(fresh).tasks.find((p) => p.key === snapshot.key);
+      if (!st || !t || t.integration || !ACTIVE.has(st.state)) continue;
+      const g = st.goalId ? goals.byId(st.goalId) : null;
+      const bot = ownBot(fresh, t.botId);
+      if (!g || !bot || g.botId !== t.botId || g.userId !== fresh.userId ||
+          g.thread !== st.thread || g.origin !== "chantier" || g.generation !== bot.generation) {
+        if (runningThreads(st.botId).includes(st.thread)) continue;
+        blockInterrupted(fresh, t, "Mission goal is missing or no longer belongs to this agent session. Inspect before retrying.");
+        reconciled++;
+        continue;
+      }
+      if (!["complete", "limit", "blocked", "stopped"].includes(g.status) ||
+          evaluating.has(g.id) || runningThreads(st.botId).includes(st.thread)) continue;
+      // Do not wait on a provider review here: onGoalEnd claims its goal synchronously,
+      // so another scheduler tick cannot run the same review in this process.
+      void onGoalEnd(g.id).catch((err) => console.error("[chantier reconcile]", err));
+      reconciled++;
+    }
+  }
+  return reconciled;
 }
