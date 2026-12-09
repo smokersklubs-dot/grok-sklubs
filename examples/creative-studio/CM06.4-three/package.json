@@ -14,7 +14,8 @@
     "test:repair": "node repair-qualify.mjs",
     "export:native": "node native-release.mjs",
     "test:repair-candidate": "node isolated-repair.mjs",
-    "test:live-ai": "node live-ai-qualify.mjs"
+    "test:live-ai": "node live-ai-qualify.mjs",
+    "benchmark:hardware": "node hardware-benchmark.mjs"
   },
   "dependencies": {
     "three": "0.180.0",

@@ -1,11 +1,12 @@
 // Operator-only live qualification. Synthetic inputs only; no provider fallback and no paid API.
 import {mkdir,mkdtemp,readFile,writeFile,copyFile,rm} from 'node:fs/promises';
-import {resolve,join} from 'node:path';import {tmpdir} from 'node:os';import {createHash} from 'node:crypto';
+import {resolve,join,isAbsolute} from 'node:path';import {tmpdir} from 'node:os';import {createHash} from 'node:crypto';
 import {execFile} from 'node:child_process';import {promisify} from 'node:util';import assert from 'node:assert/strict';
 import {parseLevel} from './rules.mjs';import {playtest} from './playtest.mjs';import {buildGodot3D} from './godot3d.mjs';
 const endpoint=new URL(process.env.CM064_MODEL_ENDPOINT??'http://127.0.0.1:8000/v1/chat/completions'),model=process.env.CM064_MODEL_NAME;
 if(process.env.CM064_LIVE_APPROVED!=='1'||!model||endpoint.protocol!=='http:'||!['127.0.0.1','[::1]','localhost'].includes(endpoint.hostname)||endpoint.pathname!=='/v1/chat/completions'||endpoint.username||endpoint.password||endpoint.search||endpoint.hash)throw Error('Explicit approval and local OpenAI-compatible endpoint required; use authorized SSH forwarding if remote.');
 if(!/^sha256:[a-f0-9]{64}$/.test(process.env.CM064_REPAIR_IMAGE_ID??''))throw Error('Reviewed local Docker image ID required');
+const godot=process.env.GODOT_BIN;if(!godot||!isAbsolute(godot))throw Error('Explicit local Godot 4 executable required for delivery qualification');
 const run=promisify(execFile),out=resolve(process.argv[2]??'live-ai-evidence'),sha=s=>createHash('sha256').update(s).digest('hex');
 await mkdir(out,{recursive:false});const dir=await mkdtemp(join(tmpdir(),'cm064-live-'));
 const files=['rules.mjs','world.mjs','simulation.mjs','godot3d.mjs','combat.mjs','cinematic.mjs','project-bridge.mjs','studio-save.mjs','rules.test.mjs','world.test.mjs','simulation.test.mjs','godot3d.test.mjs','combat.test.mjs','cinematic.test.mjs','project-bridge.test.mjs','studio-save.test.mjs','candidate-repair.mjs','isolated-repair.mjs'];
@@ -20,6 +21,7 @@ async function ask(messages,name){
  return JSON.parse(raw.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,''));
 }
 try{
+ assert.match((await run(godot,['--version'],{timeout:30000})).stdout,/^4\./);
  const generated=await ask([{role:'system',content:'Return JSON only, exact keys title and rows. No code. Use a closed rectangular 9x9 grid, # walls, . floor, exactly one S spawn, one E exit, and three C crystals. All crystals must be accessible without crossing E. All rows same length.'},{role:'user',content:'Create a new synthetic puzzle called Moon Relay; a route must reach all crystals and then the exit.'}],'creation-response');
  assert.equal(Object.keys(generated).length,2);assert.equal(generated.title,'Moon Relay');assert.ok(Array.isArray(generated.rows)&&generated.rows.length===9&&generated.rows.every(r=>typeof r==='string'&&r.length===9));
  const level=parseLevel(generated.rows);assert.equal(level.crystals.length,3);
@@ -37,6 +39,10 @@ try{
  const report=JSON.parse(await readFile(join(out,'repair-report.json'),'utf8'));assert.equal(report.verdict.candidateAcceptedForReview,true);assert.ok(report.verdict.fixed.includes('combat.test.mjs'));assert.deepEqual(report.verdict.regressed,[]);
  const delivery=join(out,'godot-source');await mkdir(delivery);const project=buildGodot3D(generated.rows);
  for(const f of project.files)await writeFile(join(delivery,f.path),f.content,{flag:'wx'});
- await writeFile(join(out,'summary.json'),JSON.stringify({modelRequested:model,modelCalls:2,generatedLevelValidated:true,physicalPlaytestPassed:true,syntheticRepairPassed:true,deliverySourceGenerated:true,repairApplied:false,deliveredNativeExecutionVerified:false,liveChatToolAuthorizationVerified:false,notes:'Local model calls and independent isolated tests only. Source delivery is generated from model level, not from arbitrary model code; no claim of full chat or production release.'},null,2));
+ const native=await run(godot,['--headless','--path',delivery,'--quit-after','5'],{timeout:60000,maxBuffer:2000000});assert.doesNotMatch(native.stdout+native.stderr,/SCRIPT ERROR|Parse Error|ERROR:/i);
+ const replay=await run(godot,['--headless','--path',delivery,'--script','replay.gd'],{timeout:60000,maxBuffer:2000000});assert.doesNotMatch(replay.stdout+replay.stderr,/SCRIPT ERROR|Parse Error|ERROR:/i);
+ const line=replay.stdout.split(/\r?\n/).find(x=>x.startsWith('CM064_TRACE='));assert.ok(line,'Native trace missing');assert.deepEqual(JSON.parse(line.slice('CM064_TRACE='.length)),project.expected);
+ await writeFile(join(out,'native-proof.json'),JSON.stringify({states:project.expected.length,parity:true,startedHeadless:true,visualVerified:false},null,2));
+ await writeFile(join(out,'summary.json'),JSON.stringify({modelRequested:model,modelCalls:2,generatedLevelValidated:true,physicalPlaytestPassed:true,syntheticRepairPassed:true,deliverySourceGenerated:true,repairApplied:false,deliveredNativeExecutionVerified:true,liveChatToolAuthorizationVerified:false,notes:'Local model calls and independent isolated tests only. Source delivery is generated from model level, not from arbitrary model code; no claim of full chat or production release.'},null,2));
  console.log('Live qualification evidence saved:',out);
 }finally{await rm(dir,{recursive:true,force:true});}
