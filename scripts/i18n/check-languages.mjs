@@ -19,7 +19,7 @@ import { NO_PLURAL_LOCALES, ROOT, SURFACES, extraPluralForms, locales } from "./
  * Lowest coverage (%) accepted per language, all surfaces together. French and English are complete by type.
  * A new language starts at 0 and raises its floor as it is translated (docs/LANGUES.md, step 5).
  */
-export const COVERAGE_FLOOR = { fr: 100, en: 100, es: 95, de: 95, it: 95, pt: 95, zh: 95 };
+export const COVERAGE_FLOOR = { fr: 100, en: 100, es: 95, de: 95, it: 95, pt: 95, zh: 95, ja: 95, ar: 95, hi: 95 };
 
 const placeholders = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
 // Link hosts only: example paths may be translated (github.com/owner/repository → github.com/proprietaire/depot).
@@ -57,7 +57,9 @@ export function compare(source, dict, lang) {
     if (!source.has(k) && !pluralOf) { res.problems.push(`${k}: not a key of the reference (English) — remove it or rename it`); continue; }
     const en = source.get(pluralOf ?? k);
     if (typeof v !== "string" || !v.trim()) { res.problems.push(`${k}: empty text`); continue; }
-    if (placeholders(v) !== placeholders(en)) res.problems.push(`${k}: placeholders {${placeholders(v)}} instead of {${placeholders(en)}}`);
+    // An extra plural form may leave out the count itself ("خطوتان", two steps).
+    const ph = (s) => (pluralOf ? placeholders(s).split(",").filter((x) => x && x !== "n").join(",") : placeholders(s));
+    if (ph(v) !== ph(en)) res.problems.push(`${k}: placeholders {${placeholders(v)}} instead of {${placeholders(en)}}`);
     if (links(v) !== links(en)) res.problems.push(`${k}: links changed (${links(v) || "none"} instead of ${links(en) || "none"})`);
     const plural = pluralSlotProblem(v);
     if (plural) res.problems.push(`${k}: plural slot ${plural}`);
