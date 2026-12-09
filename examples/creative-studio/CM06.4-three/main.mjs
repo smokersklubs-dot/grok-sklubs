@@ -9,6 +9,7 @@ import {checkpoint,readCheckpoint,portableProject} from './project-bridge.mjs';
 import {createEncounter,encounterStep} from './combat.mjs';
 import {validateTimeline,sampleTimeline} from './cinematic.mjs';
 import {catalog,exportAsset,download} from './assets.mjs';
+import {makeBlenderPlan} from './blender-bridge.mjs';
 const status=document.querySelector('#status'),view=document.querySelector('#view');
 async function boot(){
  let rows=demoRows;
@@ -55,6 +56,7 @@ async function boot(){
  edit.value=JSON.stringify([{time:0,position:[center[0]+5,7,center[2]+5],target:center,fov:54},{time:4,position:[center[0]-5,6,center[2]+3],target:center,fov:45},{time:8,position:[center[0],10,center[2]+5],target:center,fov:54}],null,2);
  document.querySelector('#play-cinema').onclick=()=>{try{cinema=validateTimeline(JSON.parse(edit.value));cinemaStart=performance.now();keys.clear();notice.textContent='Lecture cinématique.';}catch(e){notice.textContent=e.message;}};
  document.querySelector('#stop-cinema').onclick=()=>{cinema=null;camera.fov=54;camera.updateProjectionMatrix();};
+ document.querySelector('#export-blender').onclick=async()=>{try{const keys=validateTimeline(JSON.parse(edit.value)),glb=await exportAsset(library.value,true),plan=await makeBlenderPlan(glb,keys);download(glb,library.value+'.glb','model/gltf-binary');download(JSON.stringify(plan,null,2),'blender-plan.json','application/json');notice.textContent='GLB et plan Blender exportés. Exécution Blender séparée.';}catch(e){notice.textContent=e.message;}};
  document.querySelector('#export-cinema').onclick=()=>{try{download(JSON.stringify(validateTimeline(JSON.parse(edit.value)),null,2),'camera-timeline.json','application/json');}catch(e){notice.textContent=e.message;}};
  
  const hudWorld=document.querySelector('#world-stats'),shop=document.querySelector('#shop'),quality=document.querySelector('#quality');
