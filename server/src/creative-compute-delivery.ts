@@ -6,20 +6,16 @@ import {attachmentAt,openLibraryFile,storeBytes,checkLibraryUpload} from "./comp
 import {inspectCreativeGLB} from "./creative-glb-inspect.js";
 import {inspectCreativeImage} from "./creative-image-inspection.js";
 import {prepareComputeBundle,type StagedBundle} from "./creative-compute-bundle.js";
-import type {createCreativeQueue,QueueScope} from "./creative-compute-queue.js";
+import type {createCreativeQueue} from "./creative-compute-queue.js";
+import {computeConversationScope,type DeliveryScope} from "./creative-compute-scope.js";
+export {computeConversationScope,type DeliveryScope} from "./creative-compute-scope.js";
 
 type Queue=ReturnType<typeof createCreativeQueue>;
 type Job=ReturnType<Queue["read"]>;
-export type DeliveryScope={userId:string;botId:string;generation:number;thread:number};
 export type StagedModel={manifest:Buffer;glb:Buffer;png:Buffer};
 const sha=(b:Buffer)=>createHash("sha256").update(b).digest("hex");
 const isHash=(v:unknown)=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);
 const fail=():never=>{throw Error("compute-delivery-refused");};
-// Deterministic scope; submission must use this identical derivation, never model-provided IDs.
-export function computeConversationScope(s:DeliveryScope):QueueScope{
- if(!s.userId||!s.botId||!Number.isSafeInteger(s.generation)||s.generation<0||!Number.isSafeInteger(s.thread)||s.thread<0)return fail();
- return {tenantId:s.userId,projectId:sha(Buffer.from(JSON.stringify([s.botId,s.generation,s.thread])))};
-}
 export async function prepareComputeModelDelivery(job:Job,stage:StagedModel){
  if(job.state!=="succeeded"||!isHash(job.artifact)||job.engine!=="blender-cpu"||!["blender-render","blender-cloth"].includes(job.operation))return fail();
  if(!Buffer.isBuffer(stage.manifest)||stage.manifest.length<1||stage.manifest.length>65536||

@@ -35,6 +35,7 @@ export function createCreativeQueue(db:DatabaseSync,limits:QueueLimits,admit:Adm
  state TEXT NOT NULL,worker TEXT,fence TEXT,expires INTEGER,progress INTEGER NOT NULL DEFAULT 0,
  artifact TEXT,created INTEGER NOT NULL,updated INTEGER NOT NULL,
  UNIQUE(tenant,project,idem));
+ CREATE TABLE IF NOT EXISTS cm07_inputs(job_id TEXT PRIMARY KEY,bytes BLOB NOT NULL);
  CREATE INDEX IF NOT EXISTS cm07_job_state ON cm07_jobs(state,tenant,worker);
  CREATE TABLE IF NOT EXISTS cm07_fair(tenant TEXT PRIMARY KEY,turn INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS cm07_seq(id INTEGER PRIMARY KEY CHECK(id=1),turn INTEGER NOT NULL);
@@ -52,15 +53,18 @@ export function createCreativeQueue(db:DatabaseSync,limits:QueueLimits,admit:Adm
  const expire=(now:number)=>db.prepare("UPDATE cm07_jobs SET state='quarantined',updated=? WHERE state IN ('leased','running','cancel-requested') AND expires<=?").run(now,now);
  const owned=(jobId:string,worker:string,token:string,now:number)=>{const j=get(jobId);if(!j||j.worker!==worker||!hash(token)||j.fence!==createHash("sha256").update(token).digest("hex")||j.expires===null||j.expires<=now||!["leased","running","cancel-requested"].includes(j.state))return err();return j;};
  return {
-  enqueue(s:QueueScope,spec:JobSpec){return tx(()=>{
+  enqueue(s:QueueScope,spec:JobSpec,input?:Buffer){return tx(()=>{
+   if(input!==undefined&&(!Buffer.isBuffer(input)||input.length<1||input.length>8192||createHash("sha256").update(input).digest("hex")!==spec.inputDigest))return err();
    if(!id(s.tenantId)||!id(s.projectId)||!id(spec.key)||!hash(spec.inputDigest)||!Object.hasOwn(engines,spec.operation)||!engines[spec.operation]?.includes(spec.engine)||![0,1].includes(spec.priority)||!units(spec.units)||spec.units.cpu<1||spec.units.ramMiB<1||spec.units.gpu>1||((spec.engine.endsWith("-gpu")||spec.engine==="nedo-cuda")!==(spec.units.gpu===1))||!fit(zero,spec.units,limits.capacity))return err();
    const old=db.prepare("SELECT * FROM cm07_jobs WHERE tenant=? AND project=? AND idem=?").get(s.tenantId,s.projectId,spec.key) as Job|undefined;
-   if(old){if(old.digest!==spec.inputDigest||old.operation!==spec.operation||old.engine!==spec.engine||old.priority!==spec.priority||old.cpu!==spec.units.cpu||old.ramMiB!==spec.units.ramMiB||old.gpu!==spec.units.gpu||old.vramMiB!==spec.units.vramMiB)return err();return publicJob(old);}
+   if(old){if(old.digest!==spec.inputDigest||old.operation!==spec.operation||old.engine!==spec.engine||old.priority!==spec.priority||old.cpu!==spec.units.cpu||old.ramMiB!==spec.units.ramMiB||old.gpu!==spec.units.gpu||old.vramMiB!==spec.units.vramMiB)return err();if(input!==undefined){const stored=db.prepare("SELECT bytes FROM cm07_inputs WHERE job_id=?").get(old.id)?.bytes;if(!(stored instanceof Uint8Array)||!Buffer.from(stored).equals(input))return err();}return publicJob(old);}
    if(tally("1=1")>=limits.maxRecords||tally("state IN "+pending)>=limits.globalJobs||tally("tenant=? AND state IN "+pending,s.tenantId)>=limits.tenantJobs)return err();
    const jobId=randomUUID(),now=clock(),u=spec.units;
    db.prepare("INSERT INTO cm07_jobs(id,tenant,project,idem,operation,engine,digest,priority,cpu,ramMiB,gpu,vramMiB,state,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'queued',?,?)").run(jobId,s.tenantId,s.projectId,spec.key,spec.operation,spec.engine,spec.inputDigest,spec.priority,u.cpu,u.ramMiB,u.gpu,u.vramMiB,now,now);
+   if(input!==undefined)db.prepare("INSERT INTO cm07_inputs(job_id,bytes) VALUES(?,?)").run(jobId,input);
    return publicJob(get(jobId)!);
   });},
+  readInput(s:QueueScope,jobId:string){const j=scoped(s,jobId),row=db.prepare("SELECT bytes FROM cm07_inputs WHERE job_id=?").get(j.id);if(!(row?.bytes instanceof Uint8Array))return err();const bytes=Buffer.from(row.bytes);if(bytes.length<1||bytes.length>8192||createHash("sha256").update(bytes).digest("hex")!==j.digest)return err();return bytes;},
   read(s:QueueScope,jobId:string){return publicJob(scoped(s,jobId));},
   list(s:QueueScope){if(!id(s.tenantId)||!id(s.projectId))return err();return (db.prepare("SELECT * FROM cm07_jobs WHERE tenant=? AND project=? ORDER BY created DESC,id LIMIT 100").all(s.tenantId,s.projectId) as Job[]).map(publicJob);},
   claim(worker:WorkerOffer,leaseMs=30000){return tx(()=>{
