@@ -5,18 +5,18 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { MIGRATIONS, migrate } from "../src/migrations/index.js";
-import { missionsCreations } from "../src/migrations/034-missions-creations.js";
+import { missionsCreations } from "../src/migrations/038-missions-creations.js";
 
-// Migration 034 (docs/experience/MISSIONS-CREATIONS.md §8) on a database that already holds board tasks, créations and
+// Migration 038 (docs/experience/MISSIONS-CREATIONS.md §8) on a database that already holds board tasks, créations and
 // their renders, as the previous version made them (tables created at load by workboard.ts and agent/creations.ts):
 // nothing is lost, board tasks become missions, renders become versions, and running the step again changes nothing.
-const dir = mkdtempSync(path.join(tmpdir(), "sklubot-mig34-"));
+const dir = mkdtempSync(path.join(tmpdir(), "sklubot-mig38-"));
 const n = (db: DatabaseSync, sql: string, ...p: string[]) => (db.prepare(sql).get(...p) as { n: number }).n;
 
-function v33WithData(file: string): DatabaseSync {
+function v37WithData(file: string): DatabaseSync {
   const db = new DatabaseSync(file);
   db.exec("PRAGMA foreign_keys = ON;");
-  migrate(db, file, MIGRATIONS.filter((m) => m.version <= 33));
+  migrate(db, file, MIGRATIONS.filter((m) => m.version <= 37));
   const t = 1_765_000_000_000;
   db.prepare("INSERT INTO users (id, email, name, pass_hash, created_at) VALUES ('u1', 'a@example.com', 'A', 'x', ?)").run(t);
   db.prepare("INSERT INTO bots (id, user_id, name, shape, color, created_at, updated_at) VALUES ('b1', 'u1', 'Bot', 'pebble', 'indigo', ?, ?)").run(t, t);
@@ -48,11 +48,11 @@ function v33WithData(file: string): DatabaseSync {
   return db;
 }
 
-test("034 on a database with board tasks, créations and renders: missions and versions made, nothing lost", () => {
+test("038 on a database with board tasks, créations and renders: missions and versions made, nothing lost", () => {
   const file = path.join(dir, "data.db");
-  const db = v33WithData(file);
+  const db = v37WithData(file);
   const r = migrate(db, file);
-  assert.deepEqual(r.applied, ["34-missions-creations"]);
+  assert.deepEqual(r.applied, ["38-missions-creations"]);
   assert.ok(r.backup, "a copy is taken before the migration");
   // Nothing lost.
   assert.equal(n(db, "SELECT COUNT(*) AS n FROM board_tasks"), 4);
@@ -89,7 +89,7 @@ test("034 on a database with board tasks, créations and renders: missions and v
   db.close();
 });
 
-test("034 on a new database: the créations tables are made with every column (the same schema both ways)", () => {
+test("038 on a new database: the créations tables are made with every column (the same schema both ways)", () => {
   const fresh = new DatabaseSync(path.join(dir, "fresh.db"));
   migrate(fresh, path.join(dir, "fresh.db"));
   const upgraded = new DatabaseSync(path.join(dir, "data.db"));

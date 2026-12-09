@@ -1,5 +1,6 @@
 import { body, fail, HttpError } from "./routeinput.js"; import { knownErrorResponse, refusalText, serverErrorText } from "./apierrors.js"; import { GEM_HUNT, gemHuntCreatedText, gemHuntPrompt } from "./gemhunt.js"; import { isGemHuntPrompt } from "./clientshared/gemhunt.js"; import { effectiveDefaultLabel, labelModels, noAnsweringModel } from "./modellabels.js"; import { ComputerDiskFullError } from "./computerguard.js"; import { isLocale } from "./clientshared/locales.js"; import type { Locale } from "./shared.js";
-import { registerSectionRoutes } from "./sectionroutes.js"; import { reopenThread } from "./threadmeta.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { registerBrandKitRoutes } from "./brandkitroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js";
+import { QWEN_PRIVATE_ID, qwenModelChoice } from "./qwen-private.js"; import { registerContaboPilotRoutes } from "./contabo-pilot-routes.js"; import { registerContaboChatRoutes } from "./contabo-chat-routes.js"; import { registerIntelligenceRoutes } from "./intelcenter.js"; import { registerServerTemplateRoutes } from "./servertemplateroutes.js"; import { registerReviewListRoutes } from "./reviewlists.js"; import { registerTemplatePublishRoutes, teamTemplatesFor } from "./templatepublish.js";
+import { registerSectionRoutes } from "./sectionroutes.js"; import { reopenThread } from "./threadmeta.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { registerBrandKitRoutes } from "./brandkitroutes.js"; import { registerFactsRoutes } from "./factsroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js";
 import { createHash } from "node:crypto";
 import { freeLlmProviderFor, freeLlmRef, registerFreeLlmRoutes } from "./freellmapi.js";
 import { defaultFreeBackups, freeModelFamily } from "./free-model-relay.js";
@@ -54,6 +55,7 @@ import { dayBound, searchMessages } from "./convsearch.js"; import { searchFiles
 import { registerMemoryNoteRoutes } from "./memoryroutes.js";
 import { approvals, account, audit, auditList, bots, clip, feedback, history, memories, pages, policies, publicBot, publicVault, rows, sections, settings, sha256, skills, skillText, tasks, users, vault, type BotRecord, type UserRecord, type VaultFields } from "./store.js";
 import { controlRequest, finishTakeover, holdControl, releaseControl } from "./takeover.js";
+import { fitScreen, resetScreen } from "./screenfit.js";
 import { deskRun, deskShot, startDeskTest } from "./desktest.js";
 import { notePresence, push, pushSettings, savePushSettings, sendPush } from "./push.js";
 import { deskIdleSecOf } from "./notifyrules.js";
@@ -114,7 +116,7 @@ import { botEmail, mailFor, MailError, receiving as mailReceiving, relays, relea
 import { onTurnEvent, submitMemberMessage } from "./agent/loop.js";
 import { privacyPage } from "./privacy.js";
 import { closeBotLink } from "./botlink.js";
-import { SharedComputerInUseError } from "./linux.js";
+import { SharedComputerInUseError, linuxScreen } from "./linux.js";
 import { sharedComputers, sharedHolder, SharedLimitError } from "./sharedcomputers.js";
 import { hasPassword, ownerId, registerGooglePrivate, registerGooglePublic, type GoogleDeps } from "./googlelogin.js";
 import { dropResetLinks, mailConfigured, registerAccountMailPrivate, registerAccountMailPublic } from "./accountmail.js";
@@ -510,7 +512,9 @@ api.use("*", async (c, next) => {
   c.set("user", user);
   await next();
 });
-registerHostedPrivate(api); registerCapabilityRoutes(api, (userId) => availableModels(userId)); registerAppsRoutes(api); registerKnowledgeRoutes(api); // lot D: capabilities (cache dropped after the changes below), Applications, Connaissances (capabilityprojection.ts, appsroutes.ts, knowledgeroutes.ts)
+registerContaboPilotRoutes(api, () => process.env, ownerId); registerContaboChatRoutes(api, () => process.env, ownerId);
+registerHostedPrivate(api); registerIntelligenceRoutes(api); registerServerTemplateRoutes(api); registerReviewListRoutes(api); registerTemplatePublishRoutes(api);
+registerCapabilityRoutes(api, (userId) => availableModels(userId)); registerAppsRoutes(api); registerKnowledgeRoutes(api); // lot D: capabilities (cache dropped after the changes below), Applications, Connaissances (capabilityprojection.ts, appsroutes.ts, knowledgeroutes.ts)
 registerConnectorCatalog(api);
 registerGithubActivity(api,throttle);
 registerGithubIssueRoutes(api,throttle);
@@ -548,20 +552,25 @@ api.put("/prefs", async (c) => {
 });
 
 // `bot`: the bot whose settings are open; the subscription tools' real model list is read on its computer first (if on).
-const availableModels = async (userId: string, botId?: string) => [
+const availableModels = async (userId: string, botId?: string, locale = "en") => withQwenChoice([
     // Hosted mode: the server's own models only for plans that use the operator's keys (never "bring your own key").
-    ...providersFor(userId).filter((p) => p.available() && modelAvailable(`${p.id}:${p.models[0] ?? ""}`, userId)).flatMap((p) => p.models.map((m) => ({ ref: `${p.id}:${m}`, provider: p.label, model: m, kind: "api" as const }))),
+    ...providersFor(userId).filter((p) => p.id !== QWEN_PRIVATE_ID && p.available() && modelAvailable(`${p.id}:${p.models[0] ?? ""}`, userId)).flatMap((p) => p.models.map((m) => ({ ref: `${p.id}:${m}`, provider: p.label, model: m, kind: "api" as const }))),
     // The user's own providers (Settings → Models): theirs only.
     ...apiProviders.list(userId).filter((p) => p.hasKey && p.preset !== "monservice").flatMap((p) => p.models.map((m) => ({ ref: `${p.id}:${m.id}`, provider: p.name, model: m.id, kind: "api" as const }))),
     ...(freeLlmProviderFor(userId)?.models ?? []).map((model) => ({ ref: freeLlmRef(model), provider: "FreeLLMAPI", model, kind: "api" as const })),
     // Hosted mode: an operator's providers lent to this account's plan (by name and models only).
     ...(lentProviderIds(userId).length ? apiProviders.lentTo(userId).flatMap((p) => p.models.map((m) => ({ ref: `${p.id}:${m}`, provider: p.name, model: m, kind: "api" as const }))) : []),
     ...(subscriptionEnginesFor(userId) ? await engineModelsFor(userId, botId) : []),
-  ].map((model) => ({ ...model, free: model.kind === "api" && !!freeModelFamily(model.ref, userId) }));
+  ].map((model) => ({ ...model, free: model.kind === "api" && !!freeModelFamily(model.ref, userId) })), userId, locale);
+/** « Qwen (serveur privé) » (qwen-private.ts): listed for the accounts that may use it, greyed out with the reason while it does not answer. */
+async function withQwenChoice<T extends { ref: string }>(list: T[], userId: string, locale: string): Promise<Array<T | NonNullable<Awaited<ReturnType<typeof qwenModelChoice>>>>> {
+  const qwen = await qwenModelChoice(userId, locale);
+  return qwen ? [...list, qwen] : list;
+}
 api.get("/models", async (c) => {
   const userId = c.get("user").id;
   await refreshFreePickerModels(userId);
-  return c.json({ models: labelModels(await availableModels(userId, c.req.query("bot")), userId, c.get("user").locale), defaultRef: defaultModelRef(), defaultLabel: effectiveDefaultLabel(userId, c.get("user").locale) }); // P7, P8 (modellabels.ts)
+  return c.json({ models: labelModels(await availableModels(userId, c.req.query("bot"), c.get("user").locale), userId, c.get("user").locale), defaultRef: defaultModelRef(), defaultLabel: effectiveDefaultLabel(userId, c.get("user").locale) }); // P7, P8 (modellabels.ts)
 });
 registerFreeLlmRoutes(api);
 
@@ -758,7 +767,7 @@ api.post("/bots/:id/duplicate", async (c) => {
 });
 
 // ── Sidebar sections ─────────────────────────────────────────────────────────
-registerSectionRoutes(api); registerChatComfortRoutes(api, ownBot, ownAgent); registerBrandKitRoutes(api); registerStopCauseRoutes(api); registerPersonalCommandRoutes(api); registerDoctorRoutes(api); registerComputerHoursRoutes(api); registerMailSignatureRoutes(api); registerCodeBoxRoutes(api, ownAgent); registerLiveActivityRoutes(api, ownBot); // L177 iPhone Live Activity push (liveactivity.ts) ; L91 hidden code box (codeboxroutes.ts) ; L95 computer hours (computerhoursroutes.ts) ; L83 mail signature (native/mailsignatureroutes.ts) ; L142 stop-cause chips (stopcauseroutes.ts) ; L152 personal / commands ; L153 « Docteur » (doctorroutes.ts)
+registerSectionRoutes(api); registerChatComfortRoutes(api, ownBot, ownAgent); registerBrandKitRoutes(api); registerFactsRoutes(api, ownAgent); registerStopCauseRoutes(api); registerPersonalCommandRoutes(api); registerDoctorRoutes(api); registerComputerHoursRoutes(api); registerMailSignatureRoutes(api); registerCodeBoxRoutes(api, ownAgent); registerLiveActivityRoutes(api, ownBot); // L177 iPhone Live Activity push (liveactivity.ts) ; L91 hidden code box (codeboxroutes.ts) ; L95 computer hours (computerhoursroutes.ts) ; L83 mail signature (native/mailsignatureroutes.ts) ; L142 stop-cause chips (stopcauseroutes.ts) ; L152 personal / commands ; L153 « Docteur » (doctorroutes.ts)
 
 // ── Pause (agent/pause.ts) ───────────────────────────────────────────────────
 // Owner only: pausing decides about the owner's bots, spend and subscriptions. Someone of a workspace a bot is shared
@@ -1446,7 +1455,7 @@ api.post("/import/grok/commit", async (c) => {
  * a file's text or an https address (nothing is created); the commit (a safe package, one transaction); and the export
  * of the caller's own bots as a team file (no memory, model, autonomy, connector or key; secrets masked).
  */
-api.get("/templates", (c) => c.json({ templates: templateList() }));
+api.get("/templates", (c) => c.json({ templates: [...teamTemplatesFor(c.get("user").id), ...templateList()] })); // V1-073: + the team's publications (templatepublish.ts)
 api.post("/templates/preview", async (c) => {
   if (Number(c.req.header("content-length") ?? 0) > 1_000_000) fail(413, "This file is too large (200 KB at most).");
   const user = c.get("user");
@@ -1462,7 +1471,7 @@ api.post("/templates/commit", async (c) => {
 });
 api.post("/templates/export", async (c) => {
   const b = await body(c);
-  return c.json(exportTeam(c.get("user"), { botIds: b.botIds, sectionId: b.sectionId, title: b.title, description: b.description, icon: b.icon, category: b.category }));
+  return c.json(exportTeam(c.get("user"), { botIds: b.botIds, sectionId: b.sectionId, title: b.title, description: b.description, icon: b.icon, category: b.category, categories: b.categories, author: b.author, limits: b.limits, setup: b.setup }));
 });
 
 api.get("/usage.csv", (c) => download(c, "sklubot-usage.csv", "text/csv; charset=utf-8", usageCsv(c.get("user").id)));
@@ -1572,8 +1581,10 @@ api.post("/bots/:id/desktop/tidy", async (c) => {
 });
 // "Show me how": record a demonstration on the bot's screen, then review the skill the bot drafts from it.
 api.get("/bots/:id/teach", (c) => c.json({ recording: recording(ownAgent(c).id) }));
-api.post("/bots/:id/teach/start", (c) => {
+api.post("/bots/:id/teach/start", async (c) => {
   const bot = ownAgent(c);
+  // A demonstration keeps the computer's coordinates: a phone-sized screen (screenfit.ts) goes back first.
+  await resetScreen(bot.id).catch(() => undefined);
   try { return c.json({ recording: startRecording(bot) }); } catch (err) { return fail(409, (err as Error).message); }
 });
 api.post("/bots/:id/teach/stop", async (c) => {
@@ -1592,6 +1603,15 @@ api.post("/bots/:id/teach/save", async (c) => {
 });
 api.post("/bots/:id/teach/discard", (c) => { dropRecording(ownAgent(c).id); return c.json({ ok: true }); });
 api.post("/bots/:id/desktop/handback", async (c) => { const bot = ownAgent(c); releaseControl(bot.id, (await body(c)).epoch); noteHandBack(bot.id); return c.json({ ok: true }); });
+/**
+ * « Prendre la main » from a phone (screenfit.ts): { width, height } puts the bot's screen at the phone's size while a
+ * control stream is open; { reset: true } puts the computer size back. Answers { ok, … } or { ok: false, reason }.
+ */
+api.post("/bots/:id/desktop/fit", async (c) => {
+  const bot = ownAgent(c);
+  if (computerKind() !== "linux" || !linuxScreen.isOpen(bot.id)) return c.json({ ok: false, reason: "unsupported" });
+  return c.json(await fitScreen(bot.id, await body(c)));
+});
 /** The viewer is in control mode ({ on: true }, renewed every 30 s) or left it: the bot's screen actions wait meanwhile. */
 api.post("/bots/:id/desktop/control", async (c) => {
   const bot = ownAgent(c);

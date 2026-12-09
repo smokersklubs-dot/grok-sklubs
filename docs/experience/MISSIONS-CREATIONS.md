@@ -133,9 +133,9 @@ Liens automatiques (`server/src/agent/missionlinks.ts`), quand le tour travaille
 - une demande d’accord devient une décision de la mission (son message exact) ;
 - `creation_render` crée aussi une version de la création (le rendu référencé).
 
-## 8. Migration 034 et reprise de l’existant
+## 8. Migration 038 et reprise de l’existant
 
-`server/src/migrations/034-missions-creations.ts` :
+`server/src/migrations/038-missions-creations.ts` :
 1. crée `missions`, `work_links`, `work_events`, `creation_versions` et leurs déclencheurs ;
 2. crée `creations` / `creation_renders` s’ils n’existent pas encore (base neuve), sinon ajoute les colonnes ;
 3. convertit chaque carte de `board_tasks` en mission `mis_bt_<id>` (état du tableau, lien d’exécution) ;

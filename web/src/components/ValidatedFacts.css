@@ -1,0 +1,38 @@
+/* « Faits validés » (ValidatedFacts.tsx): Réglages → Pages, and the « allégations » card. Tokens only: light and dark come from tokens.css. */
+.facts { margin-top: 24px; display: flex; flex-direction: column; gap: 12px; }
+.facts-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.facts-toggle-label { margin: 0; font-size: 13.5px; font-weight: 550; }
+.facts-toggle .field-hint { margin: 2px 0 0; }
+.facts-group { display: flex; flex-direction: column; gap: 6px; }
+.facts-group-title { margin: 0; font-size: 12.5px; font-weight: 650; color: var(--text-2); text-transform: uppercase; letter-spacing: .04em; display: inline-flex; align-items: center; gap: 6px; }
+details.facts-group > summary.facts-group-title { cursor: pointer; display: list-item; }
+.facts-group.is-proposed .facts-group-title { color: var(--warn); }
+.facts-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.facts-item { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); min-width: 0; }
+.facts-item.is-proposed { border-color: color-mix(in srgb, var(--warn) 45%, var(--border)); background: color-mix(in srgb, var(--warn-soft) 55%, var(--surface)); }
+.facts-item.is-retracted .facts-item-text { color: var(--text-3); text-decoration: line-through; }
+.facts-item > .facts-form { flex: 1 1 100%; }
+.facts-item-main { flex: 1 1 18rem; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.facts-item-text { margin: 0; font-size: 14px; font-weight: 550; color: var(--text); overflow-wrap: anywhere; }
+.facts-item-meta { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 12.5px; color: var(--text-2); }
+.facts-item-source { margin: 0; font-size: 12.5px; color: var(--text-2); overflow-wrap: anywhere; display: inline-flex; align-items: baseline; gap: 4px; }
+.facts-item-source.is-missing { color: var(--text-3); font-style: italic; }
+.facts-item-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: none; }
+.facts-add { display: flex; flex-direction: column; gap: 6px; padding-top: 4px; }
+.facts-form { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 10px; align-items: center; }
+.facts-form-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 640px) { .facts-form { grid-template-columns: minmax(0, 1fr); } }
+.facts-check { border: 1px solid var(--border); border-radius: var(--r-md); padding: 8px 12px; background: var(--surface); }
+.facts-check > summary { cursor: pointer; font-size: 13.5px; font-weight: 550; }
+.facts-check-form { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.facts-check-result { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.facts-check-result p { margin: 0; }
+.facts-claims { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.facts-claim { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 13.5px; color: var(--text); }
+.facts-claim > svg { align-self: center; flex: none; }
+.facts-claim.is-bad > svg { color: var(--warn); }
+.facts-claim.is-ok > svg { color: var(--ok); }
+.facts-claim-text { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.claims-validated { color: var(--ok); font-weight: 550; }
+.claims-validate { flex: 1 1 100%; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; align-items: center; padding: 8px 10px; margin-top: 2px; border-radius: var(--r-md); background: var(--surface-2); }
+@media (max-width: 640px) { .claims-validate { grid-template-columns: minmax(0, 1fr); } }

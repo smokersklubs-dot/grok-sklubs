@@ -44,7 +44,7 @@ import { guideIndex, guideTools } from "./guides.js"; import { careTools } from 
 import { anonymise } from "./anonymise.js"; import { evidenceFields, evidenceNote, proposalEvidence } from "../skillevidence.js";
 import { apiTools, scrubSecret } from "../apiconnectors.js";
 import { botMailTools } from "../botmail.js"; import { guardVault } from "../vaultaccess.js"; import { noteLoginTyped } from "../siteregistry.js"; import { contactTools } from "../vaultcontacts.js"; import { pollTools } from "../polls.js"; import { noteHost } from "../netjournal.js"; import { applyBrowserPolicy, netGate } from "../netpolicy.js"; import { offensiveRefusal } from "../offensive.js"; import { decodedText } from "../textdecode.js"; import { afterClick, hostBeforeClick } from "./clickhosts.js";
-import { ruleTools } from "./ruletools.js";
+import { ruleTools } from "./ruletools.js"; import { factTools } from "./facttools.js";
 import { botNote } from "../skillscan.js"; import { extractSeoTags, seoTagsReport } from "../seotags.js"; import { guideSearchTools } from "./guidesearch.js"; import { contactSheetTools } from "../contactsheet.js"; import { afterSave, saveRefusal, skillFeedbackTools, skillReadOutput, skillSectionParam } from "./skilltools.js";
 import { pageTools } from "./pagetools.js";
 import { pastReportsTool, researchTool } from "../researchroutes.js"; import { scholarTool } from "../researchscholar.js"; import { placeTools, withSiteNotes } from "./memoryplaces.js"; import { myComputerPlusTools } from "./mycomputerplus.js"; import { myWindowTools } from "./mywindows.js"; import { reactArtifactTools } from "./reactartifact-tools.js"; import { portableArchiveTools } from "./portablearchivetools.js";
@@ -1205,7 +1205,7 @@ function assemble(opts: { owner?: string; nativeSearch?: boolean; modelSearch?: 
     ...(reachAvailable() ? inGroup("reach", reachTools) : []),
     ...(computerKind() === "linux" || reachAvailable() ? transcribeTools : []),
     githubSearch, githubRead, videoWorkflowTool, videoStudioTool, updateVideoStudio, ...studioBotTools, ...studioPlanTools, studioCutawaysTool, ...(computerKind() === "linux" ? [videoRushTool, studioMp4Tool, studioRhythmTool, studioReframeTool, ...studioLinuxTools] : []), ...publicLinkTools,
-    ...knowledgeTools, ...guideTools, ...careTools, ...guideSearchTools, ...(browserAvailable() ? contactSheetTools : []), ...ruleTools, ...pageTools, ...reactArtifactTools, ...progressTools, ...profileTools, ...skillImportTools, ...botTools, ...recruitTools, ...stepGuideTools, ...boardPlanTools, ...inGroup("team", teamMdTools),
+    ...knowledgeTools, ...guideTools, ...careTools, ...guideSearchTools, ...(browserAvailable() ? contactSheetTools : []), ...ruleTools, ...factTools, ...pageTools, ...reactArtifactTools, ...progressTools, ...profileTools, ...skillImportTools, ...botTools, ...recruitTools, ...stepGuideTools, ...boardPlanTools, ...inGroup("team", teamMdTools),
     researchTool, scholarTool, pastReportsTool, ...(xSearchAvailable(opts.owner) ? xTools : []), ...stepTools, ...secondOpinionTools, // secondopinion.ts
     ...shareTools.map((t): BuiltinTool => ({ ...t, group: "files" })), ...(imageServiceFor(opts.owner) || (opts.owner && wan2gpTarget(opts.owner)) ? [{ ...imageTool, group: "images" as const }] : []), ...imageEditTools(opts.owner),
     ...inGroup("vault", vaultTools),

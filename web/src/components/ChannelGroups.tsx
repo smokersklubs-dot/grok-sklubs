@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { enc } from "../api";
-import { useT } from "../i18n";
+import { useT, type Key } from "../i18n";
 import { relTime } from "../lib/format";
 import type { ChannelGroup, ContactChannel } from "../types";
 import { ConfirmButton } from "./ui";
@@ -11,7 +11,9 @@ import { ConfirmButton } from "./ui";
  * answers there (when called, or every message) and for whom (approved people, or anyone in the group). Approvals never
  * go to a group: they stay in the app and the owner's private messages.
  */
-const LABEL: Record<ContactChannel, string> = { telegram: "Telegram", slack: "Slack", discord: "Discord", sms: "SMS", whatsapp: "WhatsApp" };
+// SMS and WhatsApp have no groups: no hint for them.
+const ALL_HINT: Partial<Record<ContactChannel, Key>> = { telegram: "channels.groups.allHintTelegram", slack: "channels.groups.allHintSlack", discord: "channels.groups.allHintDiscord", matrix: "channels.groups.allHintMatrix", signal: "channels.groups.allHintSignal" };
+const LABEL: Record<ContactChannel, string> = { telegram: "Telegram", slack: "Slack", discord: "Discord", matrix: "Matrix", signal: "Signal", sms: "SMS", whatsapp: "WhatsApp" };
 
 export type GroupAct = (method: "PATCH" | "DELETE", path: string, body?: unknown) => Promise<boolean>;
 
@@ -64,7 +66,7 @@ export function ChannelGroups({ groups, act }: { groups: ChannelGroup[]; act: Gr
                   <option value="approved">{t("channels.groups.whoApproved")}</option>
                   <option value="everyone">{t("channels.groups.whoEveryone")}</option>
                 </select>
-                {g.trigger === "all" && <p className="field-hint">{t(g.channel === "discord" ? "channels.groups.allHintDiscord" : g.channel === "slack" ? "channels.groups.allHintSlack" : "channels.groups.allHintTelegram")}</p>}
+                {g.trigger === "all" && ALL_HINT[g.channel] && <p className="field-hint">{t(ALL_HINT[g.channel]!)}</p>}
               </div>
               <div className="channels-item-actions">
                 <ConfirmButton className="btn btn-small btn-ghost-danger" label={t("channels.groups.turnOff")} confirmLabel={t("channels.groups.turnOffConfirm")} busyLabel={t("channels.groups.refusing")} onConfirm={async () => { await set(g, { status: "blocked" }); }} ariaLabel={t("channels.groups.turnOffAria", { name: g.name })} />

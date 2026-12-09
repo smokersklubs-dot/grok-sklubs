@@ -12,13 +12,13 @@ import { SubscriptionLaunchButtons } from "./AiAccounts";
 const POLL_MS = 5000;
 const WAIT_MAX_MS = 5 * 60 * 1000;
 
-interface Card { ref: string; title: string; text: string }
+interface Card { ref: string; title: string; text: string; disabled?: boolean }
 
 function Cards({ label, value, cards, onChange }: { label: string; value: string; cards: Card[]; onChange: (ref: string) => void }) {
   return (
     <div className="choice-grid" role="radiogroup" aria-label={label}>
       {cards.map((c) => (
-        <button key={c.ref || "default"} type="button" role="radio" aria-checked={value === c.ref} className={`choice ${value === c.ref ? "is-selected" : ""}`} onClick={() => onChange(c.ref)}>
+        <button key={c.ref || "default"} type="button" role="radio" aria-checked={value === c.ref} disabled={c.disabled} className={`choice ${value === c.ref ? "is-selected" : ""}`} onClick={() => onChange(c.ref)}>
           <span className="choice-title">{c.title}</span>
           <span className="choice-text">{c.text}</span>
         </button>
@@ -52,7 +52,8 @@ export function BrainPicker({ bot, value, onChange, models }: {
     return { ref: m.ref, title: `${ENGINE_BRAND[engine]} — ${prettyModel(name)}`, text: t("brain.subscriptionText", { tool: ENGINE_TOOL[engine] }) };
   };
   const subCards = subs.map(subCard);
-  const apiCard = (m: ModelOption): Card => ({ ref: m.ref, title: m.model, text: m.provider || t("brain.apiText") });
+  // « Qwen (serveur privé) » and the like: the server's note (cost, where it runs, or why it is unavailable now) under the name.
+  const apiCard = (m: ModelOption): Card => ({ ref: m.ref, title: m.model, text: m.note ? `${m.provider} — ${m.note}` : m.provider || t("brain.apiText"), disabled: !!m.unavailable });
   const freeCards = apis.filter((m) => m.free).map(apiCard);
   const apiCards = apis.filter((m) => !m.free).map(apiCard);
   if (orphan) {

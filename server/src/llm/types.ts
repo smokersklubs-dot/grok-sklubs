@@ -36,6 +36,10 @@ export type StopReason = "end" | "tool_use" | "max_tokens" | "refusal" | "pause"
 export interface TurnUsage { inputTokens: number; outputTokens: number; cachedTokens: number; via?: string;
   /** The call's cost in USD as the provider itself reported it (OpenRouter `usage.cost`), used instead of our price list. */
   costUsd?: number;
+  /** Tokens of the model's reasoning, included in outputTokens (reported by the provider, or estimated: qwen-private.ts). */
+  reasoningTokens?: number;
+  /** How long the call took, in ms (llm/timeouts.ts measures every API call). */
+  durationMs?: number;
   /** This call used an endpoint whose published trial has no token charge. */
   freeTrial?: boolean;
   /** The NAME of the key that paid for the call (providerkeys.ts key ring, freemodels.ts), never its value: the usage page's « Clé utilisée ». */
@@ -83,6 +87,8 @@ export interface LlmProvider {
   readonly models: string[];
   available(): boolean;
   runTurn(req: TurnRequest): Promise<TurnResult>;
+  /** Only these accounts may use this provider (absent: everyone the server allows). Such a provider is never an implicit choice. */
+  allowedFor?(userId: string): boolean;
 }
 
 /** Minimal structural check of a tool input against its declared schema. Returns an error string or null. */

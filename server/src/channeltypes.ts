@@ -1,11 +1,11 @@
 /**
- * L162 (+ OpenClaw I2, I3, I8, E11): wire types of a bot's extra channels — Slack, Discord, an existing mailbox read over
+ * L162 (+ OpenClaw I2, I3, I8, E11): wire types of a bot's extra channels — Slack, Discord, Matrix, Signal, an existing mailbox read over
  * IMAP — and of the people other than the owner who may talk to it there (access requests and allow-list).
  */
 import type { ChannelGroup } from "./channelgrouptypes.js";
 
 /** The chat channels where someone other than the owner can ask for access with a short code. */
-export const CONTACT_CHANNELS = ["telegram", "slack", "discord", "sms", "whatsapp"] as const; // SMS and WhatsApp: telephony/sms.ts, telephony/whatsapp.ts
+export const CONTACT_CHANNELS = ["telegram", "slack", "discord", "matrix", "signal", "sms", "whatsapp"] as const; // SMS and WhatsApp: telephony/sms.ts, telephony/whatsapp.ts
 export type ContactChannel = (typeof CONTACT_CHANNELS)[number];
 
 /** `pending`: asked, waits for the owner (1 h at most); `allowed`: on the allow-list; `blocked`: refused by the owner. */
@@ -14,7 +14,7 @@ export type ContactStatus = "pending" | "allowed" | "blocked";
 export interface ChannelContact {
   id: string;
   channel: ContactChannel;
-  /** The person's id on that service (Telegram user id, Slack user id U…, Discord user id). */
+  /** The person's id on that service (Telegram user id, Slack user id U…, Discord user id, Matrix user id @name:server, Signal phone number +… or ACI UUID). */
   externalId: string;
   name: string;
   status: ContactStatus;
@@ -51,6 +51,30 @@ export interface DiscordChannelStatus {
   inviteUrl: string | null;
 }
 
+export interface MatrixChannelStatus {
+  connected: boolean;
+  /** The homeserver's client address (never the access token). */
+  homeserver: string | null;
+  /** The bot's Matrix user id (@name:server). */
+  botUser: string | null;
+  linked: boolean;
+  linkCode: string | null;
+  online: boolean;
+  error: string | null;
+}
+
+export interface SignalChannelStatus {
+  connected: boolean;
+  /** The signal-cli REST service's address (http://signal-api:8080). */
+  service: string | null;
+  /** The bot's own Signal number (E.164). */
+  number: string | null;
+  linked: boolean;
+  linkCode: string | null;
+  online: boolean;
+  error: string | null;
+}
+
 export interface ImapChannelStatus {
   connected: boolean;
   host: string | null;
@@ -70,9 +94,11 @@ export interface ImapChannelStatus {
 export interface BotChannels {
   slack: SlackChannelStatus;
   discord: DiscordChannelStatus;
+  matrix: MatrixChannelStatus;
+  signal: SignalChannelStatus;
   imap: ImapChannelStatus;
   contacts: ChannelContact[];
-  /** DS-Bot item 4: the group chats (Slack channels, Discord server channels, Telegram groups) where the bot was called. */
+  /** DS-Bot item 4: the group chats (Slack channels, Discord server channels, Telegram groups, Matrix rooms, Signal groups) where the bot was called. */
   groups: ChannelGroup[];
 }
 

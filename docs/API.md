@@ -205,10 +205,13 @@ any route. Tokens are refreshed before they expire and on a 401; when the refres
 | POST | `/import/team` | the JSON from `/export/team` | `{ created: number }` |
 | POST | `/import/grok/preview` | `{ text }`: the reply pasted from the other assistant (200 KB at most) | `GrokImportPreview`: bots, apps, what was stripped, warnings, room left on the plan — nothing is created (see `docs/IMPORT-GROK.md`) |
 | POST | `/import/grok/commit` | `{ previewId, bots: [{ index, include, name?, skills?: [{ index, include, name? }], routines?: [{ index, include, name?, cron? }], memories?: number[] }] }` | `{ report }`: bots created (careful, draft skills, paused routines); 400 `{ code }` when the preview expired or nothing is ticked; 403 `plan_limit` / 409 when the bots do not fit — nothing is created then |
-| GET | `/templates` | – | `{ templates: TemplateSummary[] }`: the built-in gallery (`server/templates/*.md`): title, description, icon, category, tags, bots (name, role, look), counts |
+| GET | `/templates` | – | `{ templates: TemplateSummary[] }`: the built-in gallery (`server/templates/*.md`), the server's templates and the team publications of the caller's workspaces (`published`): title, description, icon, category, `categories`, `limits`, `author`, `featured` (built-in and server only), `setup`, tags, bots (name, role, look), counts |
 | POST | `/templates/preview` | `{ template }` (a gallery id), or `{ text, filename? }` (a team file, 200 KB at most), or `{ url }` (an https address, fetched through the network guard, 200 KB at most; a GitHub `…/blob/…` page becomes its raw file) | `TeamFilePreview`: source, meta, bots, apps, `removed` (fields outside the allowlist), `masked` (secret-looking values), warnings, room left on the plan — nothing is created (see `docs/MODELES-EQUIPE.md`) |
 | POST | `/templates/commit` | `{ previewId, section?: name, bots: [{ index, include, name?, skills?: [{ index, include, name? }], routines?: [{ index, include, name?, cron? }], apps?: number[] }] }` | `{ report }`: bots created in one transaction (careful, default model, draft skills, paused routines, optional new section); 400 `{ code }` when the preview expired or nothing is ticked; 403 `plan_limit` / 409 when the bots do not fit — nothing is created then |
-| POST | `/templates/export` | `{ sectionId? \| botIds?, title?, description?, icon?, category? }` (neither: every bot) | `TeamFileExport`: `{ filename, text, bots, masked }` — the caller's own bots as a team file; never memories, models, autonomy, tools, connectors or keys; 404 for a bot or section that is not the caller's |
+| POST | `/templates/export` | `{ sectionId? \| botIds?, title?, description?, icon?, category?, categories?, author?, limits?, setup?: string[] }` (neither: every bot) | `TeamFileExport`: `{ filename, text, bots, masked }` — the caller's own bots as a team file; never memories, models, autonomy, tools, connectors or keys; 404 for a bot or section that is not the caller's |
+| GET | `/templates/published` | – | `PublishedList`: the caller's own publications (`id`, `scope`, `workspace`, `title`, `bots`, `path`, `url`), `max` (20), `publicLinks`, `teamPlan` (Spec 09 V1-073, `server/src/templatepublish.ts`) |
+| POST | `/templates/published` | `{ text, scope: "team" \| "public", workspaceId? }` | `{ item, masked }`: the team file published with an unguessable link (`/?template=pub-…`), secrets masked again; 400 bad scope or file, 404 a workspace the caller is not in, 403 viewer / plan switch « bots partagés » / public links off, 409 over 20 |
+| DELETE | `/templates/published/:id` | – | `{ ok }`: stop publishing (the author's alone; 404 for anyone else); bots already made stay |
 | GET | `/usage.csv` | – | CSV download of this month's usage, one line per model call |
 
 Notes:
@@ -639,6 +642,8 @@ Spec: `docs/cleanroom/07-n8n-nod.md` (A1, A2, A3, A4, A6, A8, A11). Contract: `s
 | PATCH | `/rules/:id` | `{ text?, enabled? }` | `{ rule }` |
 | DELETE | `/rules/:id` | – | `{ ok }` |
 | PUT | `/rules/reviewer` | `{ model }` (`""` = AUX_MODEL / the bot's model) | `RulesState` |
+| GET | `/rules/lists` | — | `{ allow, block }`: the reviewer's « autoriser / bloquer » lists (Spec 09 V1-065, `server/src/reviewlists.ts`) |
+| PUT | `/rules/lists` | `{ allow?, block? }` (lines; 30 at most, 200 characters each) | `{ allow, block }`. A reviewer's "deny" is a real block: the action does not run, the bot says why and how to undo it |
 
 Rules also go into every concerned bot's system prompt ("a rule that says to ask first wins over everything").
 

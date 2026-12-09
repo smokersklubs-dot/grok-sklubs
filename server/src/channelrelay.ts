@@ -88,7 +88,7 @@ export function groupSaid(bot: BotRecord, channel: ContactChannel, m: GroupMessa
 }
 
 /** The owner's own message from a channel: their words, as in the app; the replies come back through `sink`. */
-export function ownerMessage(bot: BotRecord, channel: "slack" | "discord" | "sms" | "whatsapp", raw: string, attachments: Attachment[], sink: Sink): { paused: boolean; seq?: number } {
+export function ownerMessage(bot: BotRecord, channel: "slack" | "discord" | "matrix" | "signal" | "sms" | "whatsapp", raw: string, attachments: Attachment[], sink: Sink): { paused: boolean; seq?: number } {
   const loc = users.localeOf(bot.userId);
   // A pasted secret is masked before it is stored or sent to a model; the card to save it waits in the web chat.
   const screened = screenSecrets(raw.trim(), loc);
@@ -103,7 +103,7 @@ export function ownerMessage(bot: BotRecord, channel: "slack" | "discord" | "sms
 }
 
 /**
- * ✅ / ❌ pressed under an approval question on Slack or Discord. Only the linked owner may answer (checked by the caller
+ * ✅ / ❌ pressed under an approval question on Slack or Discord, or « oui » / « non » answered on Matrix or Signal. Only the linked owner may answer (checked by the caller
  * and again here by the account), never a payment, a vault value or the owner's own computer (telegram.ts privateApproval).
  */
 export function answerApproval(bot: BotRecord, approvalId: string, allow: boolean, channel: string, isPrivate: (tool: string) => boolean): string {

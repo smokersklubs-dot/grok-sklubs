@@ -1,0 +1,116 @@
+/* Spec 09 V1-073/075/076 (TemplatePublish.tsx): « En avant », the creator and limits on cards, the author's setup steps,
+   publishing with a link and the author's own publications. Same tokens as TeamTemplates.css. */
+
+/* « En avant » */
+.tpl-featured { display: flex; flex-direction: column; gap: 8px; }
+.tpl-featured-title, .tpl-mine-title, .tpl-publish-title {
+  display: flex; align-items: center; gap: 7px; margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--text-2);
+}
+.tpl-featured-title .icon { color: var(--accent); }
+.tpl-featured-row { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.tpl-feature-card {
+  position: relative; width: 100%; height: 100%; text-align: left; display: flex; flex-direction: column; gap: 7px; padding: 14px 15px 13px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border)); border-radius: var(--r-lg); color: var(--text); font: inherit; cursor: pointer;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 9%, var(--surface)) 0%, var(--surface) 62%);
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+.tpl-feature-card:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); box-shadow: var(--shadow-md); transform: translateY(-1px); }
+.tpl-feature-card:focus-visible { outline: 2px solid var(--focus, var(--info)); outline-offset: 2px; }
+.tpl-feature-card:disabled { cursor: progress; opacity: 0.7; }
+.tpl-feature-card .tpl-icon { background: var(--accent-soft, var(--info-soft)); color: var(--accent); }
+.tpl-feature-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tpl-feature-card .tpl-card-title { flex: none; font-size: 14.5px; }
+.tpl-feature-card .tpl-card-desc { flex: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tpl-feature-card .tpl-card-by { margin-top: auto; padding-top: 2px; }
+
+/* Cards: creator, limits, a teammate's publication */
+.tpl-card-by { font-size: 12px; color: var(--text-3); font-weight: 600; }
+.tpl-card-limits { display: flex; align-items: flex-start; gap: 6px; font-size: 12px; line-height: 1.4; color: var(--text-2); }
+.tpl-card-limits .icon { flex: none; margin-top: 2px; color: var(--ok); }
+.tpl-item.is-team > .tpl-card { border-color: color-mix(in srgb, var(--info) 35%, var(--border)); }
+.tpl-card-team { display: inline-flex; align-items: center; gap: 5px; align-self: flex-start; max-width: 100%; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; color: var(--info); background: var(--info-soft); }
+.tpl-card-team > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The author's setup steps */
+.tpl-setup { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface-2); }
+.tpl-setup-head { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.tpl-setup-head .icon { color: var(--info); }
+.tpl-setup-head .muted { margin-left: auto; font-variant-numeric: tabular-nums; }
+.tpl-setup-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.tpl-setup-list > li { display: flex; align-items: flex-start; gap: 9px; font-size: 13.2px; line-height: 1.45; }
+.tpl-step-num {
+  flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 999px; margin-top: 1px;
+  background: var(--surface); border: 1px solid var(--border-strong, var(--border)); color: var(--text-2); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.tpl-setup.is-checklist { background: var(--surface); }
+.tpl-setup-check { display: flex; align-items: flex-start; gap: 9px; cursor: pointer; }
+.tpl-setup-check input { margin-top: 3px; flex: none; }
+.tpl-setup-list > li.is-done span { color: var(--text-3); text-decoration: line-through; text-decoration-color: var(--text-3); }
+.tpl-setup .note-line { margin: 0; }
+
+.tpl-setup-edit { display: flex; flex-direction: column; gap: 8px; }
+.tpl-setup-edit > p { margin: 0; }
+.tpl-setup-inputs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.tpl-setup-inputs > li { display: flex; align-items: center; gap: 8px; }
+.tpl-modal .tpl-setup-inputs .input { flex: 1 1 auto; width: auto; max-width: none; min-width: 0; }
+.tpl-setup-inputs .btn { flex: none; padding-inline: 7px; }
+.tpl-setup-add { align-self: flex-start; }
+.tpl-export-pair.is-even { grid-template-columns: 1fr 1fr; }
+.tpl-feature-check { width: auto; font-size: 13.5px; }
+
+/* Publishing with a link */
+.tpl-publish {
+  display: flex; flex-direction: column; gap: 10px; padding: 14px 15px; border-radius: var(--r-lg);
+  border: 1px solid var(--border); background: var(--surface-2);
+}
+.tpl-publish-title { color: var(--text); font-size: 12.5px; }
+.tpl-publish-title .icon { color: var(--accent); }
+.tpl-publish > p { margin: 0; }
+.tpl-scope { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tpl-scope-opt {
+  display: flex; align-items: flex-start; gap: 10px; text-align: left; padding: 11px 12px; border-radius: var(--r-md);
+  border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.tpl-scope-opt:hover { border-color: var(--text-3); }
+.tpl-scope-opt:focus-visible { outline: 2px solid var(--focus, var(--info)); outline-offset: 2px; }
+.tpl-scope-opt.is-active { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
+.tpl-scope-text { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; font-size: 13.5px; }
+.tpl-scope-text .muted { line-height: 1.4; }
+.tpl-scope-dot { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; }
+.tpl-scope-dot.is-team { background: var(--info-soft); color: var(--info); }
+.tpl-scope-dot.is-public { background: var(--ok-soft); color: var(--ok); }
+.tpl-scope-tick {
+  flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 999px;
+  border: 1px solid var(--border-strong, var(--border));
+}
+.tpl-scope-opt.is-active .tpl-scope-tick { background: var(--text); border-color: var(--text); color: var(--surface); }
+.tpl-publish-ws { max-width: 320px; }
+.tpl-publish-go { display: flex; justify-content: flex-end; }
+.tpl-published { display: flex; flex-direction: column; gap: 9px; }
+.tpl-published > p { margin: 0; }
+.tpl-published-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-weight: 600; font-size: 13.5px; }
+.tpl-published-head > .icon { color: var(--ok); }
+.tpl-link-row { display: flex; gap: 8px; }
+.tpl-link { flex: 1; min-width: 0; font-family: var(--mono); font-size: 12.5px; }
+
+/* The author's own publications */
+.tpl-mine { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--border); }
+.tpl-mine-title .muted { font-weight: 600; letter-spacing: 0; text-transform: none; }
+.tpl-mine-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.tpl-mine-row { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
+.tpl-mine-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; font-size: 13.5px; }
+.tpl-mine-actions { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; flex: none; }
+
+@media (max-width: 520px) {
+  .tpl-scope { grid-template-columns: 1fr; }
+  .tpl-export-pair.is-even { grid-template-columns: 1fr; }
+  /* « En avant » scrolls sideways on a phone instead of filling the screen. */
+  .tpl-featured-row { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 8px; margin-inline: -2px; padding: 2px 2px 6px; scrollbar-width: none; }
+  .tpl-featured-row::-webkit-scrollbar { display: none; }
+  .tpl-featured-row > li { flex: 0 0 78%; scroll-snap-align: start; }
+  .tpl-mine-row { flex-wrap: wrap; }
+  .tpl-mine-actions { width: 100%; justify-content: flex-start; }
+  .tpl-link-row { flex-direction: column; }
+}

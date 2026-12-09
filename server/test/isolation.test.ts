@@ -172,6 +172,8 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   assert.equal((await call(api, "v", "GET", "/bots")).json.bots.some((b: any) => b.id === ids.bot1), true, "V sees the shared bot");
   // Hosted mode (isolation-hosted.test.ts runs this file with HOSTED_MODE=1): A, the owner, is an operator with a plan
   // invitation of its own; B and V are customers. Off, the administration routes do not exist (404) and nothing is made.
+  // V1-073: a template A published with a link (templatepublish.ts).
+  ids.pub = (await A("POST", "/templates/published", { text: "---\ntitle: Alpha publié\n---\n\n## Bot: Alpha\n", scope: "public" })).json.item.id;
   ids.planInvite = (await A("POST", "/admin/invites", { planId: "free", email: "later@example.com" })).json?.invite?.id ?? "pinv_none";
   if (HOSTED) assert.notEqual(ids.planInvite, "pinv_none", "the operator made a plan invitation");
 });
@@ -244,7 +246,7 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     // Wave 7 comfort (chatcomfortroutes.ts): a trashed bot, a conversation of A's bot (restore, rename, reopen are the owner's alone).
     "bot-trash:trashId": "a_trash", "conversations:gen": "1",
     // Wave 7 extensions (extroutes.ts): a shared document and one of its versions, a phone request, another agent, a plugin; the one-time location page.
-    "livedocs:id": "a_livedoc", "at:rev": "1", "requests:id": "a_phonereq", "remote-agents:id": "a_ragent", "plugins:pid": "a_plugin", "where:token": "not-a-real-token-for-the-location-page", "team-guest:token": "not-a-real-guest-link-token", "calendar:file": "not-a-real-calendar-token.ics", "research-feed:token": "not-a-real-feed-token.atom", "docbase:id": "a_docbaseid", "site-notes:id": "a_site-notesid", "media-keys:provider": "a_media-keysprovider", "code:codeId": "a_codecodeId", "journal:id": "a_journalid", "renders:rid": "a_rendersrid", "creations:cid": "a_creationscid", "tasks:id": "a_boardtask", "ideas:id": "a_boardidea", "files:fid": "a_boardfile", "flows:id": "a_flow", "team-memory:kind": "workspace", "workspace:id": "a_workspace", "guests:gid": "a_guest", "flow-runs:rid": "a_flowrun", "shots:n": "0", "proposals:key": "a_proposalskey", "team-notes:nid": "a_team-notesnid", "triggers:id": "a_trigger", ":botId:host": "a_:botIdhost", "sites:botId": "a_bot", "model-sets:id": "a_model-setsid", "roles:role": "a_rolesrole", "contacts:id": "a_contactsid", "questions:qid": "a_questionsqid", "pins:id": "a_pinsid", "cards:id": "a_cardsid", "polls:pollId": "a_pollspollId", "steps:seq": "999999", "design-journal:id": "a_designdecision", "meeting-bots:mid": "a_meetingbot",
+    "livedocs:id": "a_livedoc", "at:rev": "1", "requests:id": "a_phonereq", "remote-agents:id": "a_ragent", "plugins:pid": "a_plugin", "where:token": "not-a-real-token-for-the-location-page", "team-guest:token": "not-a-real-guest-link-token", "calendar:file": "not-a-real-calendar-token.ics", "research-feed:token": "not-a-real-feed-token.atom", "docbase:id": "a_docbaseid", "site-notes:id": "a_site-notesid", "media-keys:provider": "a_media-keysprovider", "code:codeId": "a_codecodeId", "journal:id": "a_journalid", "renders:rid": "a_rendersrid", "creations:cid": "a_creationscid", "tasks:id": "a_boardtask", "ideas:id": "a_boardidea", "files:fid": "a_boardfile", "flows:id": "a_flow", "team-memory:kind": "workspace", "workspace:id": "a_workspace", "guests:gid": "a_guest", "flow-runs:rid": "a_flowrun", "shots:n": "0", "proposals:key": "a_proposalskey", "team-notes:nid": "a_team-notesnid", "triggers:id": "a_trigger", ":botId:host": "a_:botIdhost", "sites:botId": "a_bot", "model-sets:id": "a_model-setsid", "roles:role": "a_rolesrole", "contacts:id": "a_contactsid", "questions:qid": "a_questionsqid", "pins:id": "a_pinsid", "cards:id": "a_cardsid", "polls:pollId": "a_pollspollId", "steps:seq": "999999", "design-journal:id": "a_designdecision", "facts:id": "a_fact", "meeting-bots:mid": "a_meetingbot",
     // L161 (botcareroutes.ts): A's shared role, a document of A's bot, a shortcut and a missing capability noted by A's bot.
     "shared-roles:rid": "a_role", "identity:docId": "a_idoc", "bot-shortcuts:sid": "a_shortcut", "capability-gaps:gid": "a_gap",
     // L161 (finishroutes.ts): a colour theme proposed by A's bot (apply, remove are the owner's alone).
@@ -283,6 +285,12 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     // Lot D (appsroutes.ts, knowledgeroutes.ts): A's tool server, the memory of A's bot.
     "apps:appId": "a_conn", "sources:sourceId": `memory-${ids[b]}`,
     "whatsapp:hook": "not-a-real-whatsapp-hook", "numbers:id": "a_phonenumber", "dnc:number": "+33600000999",
+    // Intelligence Center (intelcenter.ts): an L2 procedure of the central server (deciding is the owner's alone).
+    "procedures:slug": "a-procedure", ":slug:version": "1",
+    // Team templates the owner shares with every account (servertemplateroutes.ts): removing one is the owner's alone.
+    "server:id": "srv-alpha",
+    // V1-073 (templatepublish.ts): a template A published with a link (unpublishing is the author's alone; 404 for anyone else).
+    "published:id": ids.pub,
   };
   if (param === "action" && prev2 === "reach") return "login";
   if (param === "rid" && prev2 === "resources") return "a_conn";
@@ -650,6 +658,7 @@ test("A's things are all still there (nothing B or V tried changed them)", async
   assert.equal(q.get<{ limit_value: number }>("SELECT limit_value FROM usage_caps WHERE user_id = ? AND bot_id = ?", userA, ids.bot1)?.limit_value, 7);
   assert.equal(q.get<{ status: string }>("SELECT status FROM usage_cap_stops WHERE id = 'a_capstop'")?.status, "pending");
   assert.equal(n("SELECT COUNT(*) AS n FROM secret_mask_rules WHERE id = 'a_maskrule' AND user_id = ?", userA), 1, "B and V could not remove A's masking rule");
+  assert.equal(n("SELECT COUNT(*) AS n FROM published_templates WHERE id = ? AND user_id = ?", ids.pub, userA), 1, "B and V could not unpublish A's template");
 });
 
 test("usage caps: B can neither read nor set A's caps (nor cap A's bot), nor answer A's cap card", async () => {

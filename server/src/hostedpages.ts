@@ -1,4 +1,4 @@
-import type { HostedLegal, HostedPlan, HostedSettings } from "./shared.js"; import { intlOf } from "./lang/index.js";
+import type { HostedLegal, HostedPlan, HostedSettings } from "./shared.js"; import { intlOf } from "./lang/index.js"; import { hm } from "./hosted.js";
 import { textDir } from "./clientshared/locales.js";
 
 /**
@@ -56,6 +56,8 @@ export function pricingPage(loc: Loc, plans: HostedPlan[], s: HostedSettings): s
       limitLine(p.maxAwakeComputers, loc, ["ordinateur allumé à la fois", "computer awake at a time"], ["ordinateurs allumés à la fois", "computers awake at a time"], ["Ordinateurs sans limite du plan", "Computers: no plan limit"]),
       p.storageGb === null ? (fr ? "Stockage sans limite du plan" : "Storage: no plan limit") : (fr ? `${money(p.storageGb, loc)} Go de stockage` : `${money(p.storageGb, loc)} GB of storage`),
       limitLine(p.maxRoutines, loc, ["routine active", "active routine"], ["routines actives", "active routines"], ["Routines illimitées", "Unlimited routines"]),
+      ...(p.sharedAgents ? [hm(loc, "Bots shared with your team")] : []),
+      ...(p.meetings ? [hm(loc, "Your bots join your video meetings")] : []),
     ];
     const trial = p.kind !== "free" && s.trialDays > 0 ? `<span class="tag">${fr ? `${s.trialDays} jours d'essai` : `${s.trialDays}-day trial`}</span>` : "";
     return `<section class="plan"><h3>${esc(fr ? p.nameFr : p.nameEn)}</h3>${trial}<div class="price">${fr ? `${money(p.priceEur, loc)} €` : `€${money(p.priceEur, loc)}`} <small>${fr ? "/ mois" : "/ month"}</small></div>

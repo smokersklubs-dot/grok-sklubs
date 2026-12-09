@@ -28,7 +28,7 @@ export const registerResender = (channel: ContactChannel, fn: Resender) => { res
 export const RESEND_TTL_MS = 7 * 86400_000;
 const MAX_TEXT = 40_000;
 
-const LABEL: Record<ContactChannel, string> = { telegram: "Telegram", slack: "Slack", discord: "Discord", sms: "SMS", whatsapp: "WhatsApp" };
+const LABEL: Record<ContactChannel, string> = { telegram: "Telegram", slack: "Slack", discord: "Discord", matrix: "Matrix", signal: "Signal", sms: "SMS", whatsapp: "WhatsApp" };
 
 /**
  * A text that could not go out. Returns the entry's id, and whether a notice must be written for it (false when it was

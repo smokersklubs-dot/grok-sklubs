@@ -11,7 +11,8 @@ import { modeModels, modeOf } from "./modelmodes.js";
  *
  * A turn never changes model between its steps: the provider's reasoning blocks and its prompt cache belong to the model
  * the turn started on (modelmodes.ts). What CAN go to a smaller model is a separate request that is not part of the
- * turn's own conversation — it shares neither its reasoning nor its cached prefix. Exactly two such passes use it:
+ * turn's own conversation — it shares neither its reasoning nor its cached prefix. These passes use it (the third only
+ * when a bot asks for it):
  *
  *  1. "summary" — the summary written between turns when a conversation outgrows its budget (memory.ts compactIfNeeded,
  *     via writeSummary). Not the checkpoint written INSIDE a turn (context.ts compactHistory): that one re-sends the
@@ -21,6 +22,9 @@ import { modeModels, modeOf } from "./modelmodes.js";
  *     tail, a few lines written by the small model say what the whole result contains. The turn's model then reads that
  *     like any tool output; the full text is still on the computer (or clipped as before). It is outside content as
  *     before (the tool's own `outside` mark is unchanged), and the condensed lines are labelled as such.
+ *  3. claims_check with deep: true (agent/facttools.ts, « Faits validés »): a few lines listing the implicit commercial
+ *     claims of a marketing text; only lines that occur in the text are kept, then matched against the validated facts
+ *     by code (claimcheck.ts deepClaims). Without a side model the check uses its patterns only.
  *
  * Routing a group-chat message (roomrouting.ts routingModelRef) already uses the cheapest priced model, or AUX_MODEL:
  * it is not changed here. Never used for: the approval reviewer (authorize.ts — safety first, it keeps its model), the

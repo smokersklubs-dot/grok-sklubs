@@ -40,7 +40,11 @@ before(async () => {
 after(async () => { await browser?.close(); await server?.close(); });
 
 /** The large view on a phone, the fake remote connected and drawn. */
-async function open({ viewer = "live", control = true, width = 390, height = 844, init = null } = {}) {
+/**
+ * The viewer on a phone. Opened in control mode a phone goes straight to full screen (ComputerViewer.tsx, lib/phoneFit.ts);
+ * most tests start from the page view, so that full screen is left first unless `phoneFull` keeps it.
+ */
+async function open({ viewer = "live", control = true, width = 390, height = 844, init = null, phoneFull = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, locale: "fr-FR", userAgent: ANDROID });
   if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage();
@@ -50,6 +54,12 @@ async function open({ viewer = "live", control = true, width = 390, height = 844
   if (viewer === "live") await page.waitForFunction(() => { const c = document.querySelector(".live-screen canvas"); return !!c && c.width === 1280 && (window.__sklubotRealScreen || (!!window.__vnc && window.__vnc.encodings.length > 0)); }, null, { timeout: 15000 });
   else await page.waitForFunction(() => { const i = document.querySelector(".viewer-shot img"); return !!i && i.naturalWidth > 0; }, null, { timeout: 15000 });
   await page.waitForTimeout(300);
+  if (control && !phoneFull && (await page.locator(".screen-frame.is-full").count())) {
+    await page.getByRole("button", { name: "Afficher les commandes" }).click();
+    await page.locator(".ts-float").getByRole("button", { name: "Quitter le plein écran" }).click();
+    await page.waitForFunction(() => !document.querySelector(".screen-frame.is-full"));
+    await page.waitForTimeout(200);
+  }
   const cdp = await ctx.newCDPSession(page);
   return { ctx, page, cdp, errors };
 }
@@ -434,6 +444,52 @@ test("taking control from watching keeps the live stream (the old stream's late 
   const from = await count(page);
   await tap(cdp, await at(page, BTN1.x, BTN1.y));
   near((await presses(page, from))[0], BTN1, 3, "tap after taking control");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("« Prendre la main » on a phone: straight to full screen, and the bot's screen is asked for the phone's size (upright)", { skip }, async () => {
+  const fits = (page) => page.evaluate(() => window.__viewerCalls.filter((c) => c.path.endsWith("/desktop/fit")).map((c) => c.body));
+  // Opened in control mode (the details panel's « Prendre la main »).
+  {
+    const { ctx, page } = await open({ phoneFull: true });
+    await page.waitForSelector(".screen-frame.is-full");
+    const frame = await page.evaluate(() => { const r = document.querySelector(".screen-frame.is-full").getBoundingClientRect(); return [r.width, r.height].map(Math.round); });
+    assert.deepEqual(frame, [390, 844], "the whole phone");
+    await page.waitForFunction(() => window.__viewerCalls.some((c) => c.path.endsWith("/desktop/fit")), null, { timeout: 4000 });
+    const [size] = await fits(page);
+    assert.equal(size.width, 390, "the phone's width");
+    assert.ok(size.height >= 800 && size.height <= 844 && size.height % 2 === 0, `the phone's height (${size.height})`);
+    await shot(page, "10-phone-takeover");
+    await ctx.close();
+  }
+  // From watching: the tap on « Prendre la main » carries the full screen.
+  {
+    const { ctx, page } = await open({ control: false });
+    assert.equal((await fits(page)).length, 0, "watching never resizes the bot's screen");
+    await page.locator(".viewer-foot").getByRole("button", { name: "Prendre la main" }).click();
+    await page.waitForSelector(".screen-frame.is-full");
+    await page.waitForFunction(() => window.__viewerCalls.some((c) => c.path.endsWith("/desktop/fit")), null, { timeout: 5000 });
+    assert.equal((await fits(page))[0].width, 390);
+    await ctx.close();
+  }
+});
+
+test("an older computer (made before the screen could change size): said over the screen, restarted in one tap, then the phone size is asked again", { skip }, async () => {
+  const { ctx, page, errors } = await open({ phoneFull: true, init: () => { window.__fitAnswer = { ok: false, reason: "outdated" }; } });
+  await page.waitForSelector(".screen-frame.is-full");
+  const notice = page.locator(".ts-notice");
+  await notice.waitFor({ timeout: 5000 });
+  assert.match(await notice.textContent(), /avant la dernière mise à jour/);
+  await shot(page, "11-old-computer");
+  const box = await notice.boundingBox();
+  assert.ok(box.x >= 0 && box.x + box.width <= 390, "within the phone");
+  await page.evaluate(() => { delete window.__fitAnswer; window.__viewerCalls.length = 0; });
+  await notice.getByRole("button", { name: "Redémarrer l’ordinateur" }).click();
+  await page.waitForFunction(() => window.__viewerCalls.some((c) => c.path.endsWith("/desktop/fit")), null, { timeout: 15000 });
+  const order = await page.evaluate(() => window.__viewerCalls.map((c) => c.path.split("/").pop()).filter((p) => p === "sleep" || p === "wake" || p === "fit"));
+  assert.deepEqual(order.slice(0, 3), ["sleep", "wake", "fit"], "put to sleep, woken (made again from the new image), then the phone size");
+  assert.equal(await notice.count(), 0, "the notice is gone");
   assert.deepEqual(errors, []);
   await ctx.close();
 });

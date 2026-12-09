@@ -13,6 +13,8 @@ function PlanCard({ p, loc, onPick, featured }: { p: HostedPlan; loc: string; on
     tn("ln.plan.pcAt", p.maxAwakeComputers ?? 1),
     ...(p.maxRoutines !== null ? [t("lp.price.routines", { n: p.maxRoutines })] : []),
     ...(p.storageGb !== null ? [t("lp.price.storage", { n: p.storageGb })] : []),
+    ...(p.sharedAgents ? [t("lp.price.shared")] : []),
+    ...(p.meetings ? [t("lp.price.meetings")] : []),
   ];
   return (
     <article className={`lx-card lx-pr ln-reveal${featured ? " is-pop" : ""}`}>
