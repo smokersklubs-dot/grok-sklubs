@@ -280,6 +280,8 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     // Telephony (telephony/routes.ts): Meta's webhook of an account that does not exist.
     // Missions and Créations (missionroutes.ts): A's mission, one of its links, A's creation and its version.
     "missions:missionId": ids.mission, "links:linkId": ids.missionLink, "creations:creationId": ids.creation, "versions:versionId": ids.creationVersion,
+    // Lot D (appsroutes.ts, knowledgeroutes.ts): A's tool server, the memory of A's bot.
+    "apps:appId": "a_conn", "sources:sourceId": `memory-${ids[b]}`,
     "whatsapp:hook": "not-a-real-whatsapp-hook", "numbers:id": "a_phonenumber", "dnc:number": "+33600000999",
   };
   if (param === "action" && prev2 === "reach") return "login";
@@ -362,6 +364,8 @@ const VIEWER_SHARED: Record<string, number> = {
   // « Signaler » (reports.ts, store rules): who may read the chat may report a bot's reply or another person's message.
   // Row 1 is A's own message, neither: refused with 400.
   "POST /bots/:id/rows/:seq/report": 400,
+  // Lot D (capabilityprojection.ts): the shared agent's general capabilities, never the owner's accounts (capability-projection.test.ts).
+  "GET /bots/:id/capabilities": 200,
 };
 /** Workspace routes a viewer of A's workspace may read (the workspace itself, not A's private things). */
 const VIEWER_WORKSPACE: Record<string, number> = {

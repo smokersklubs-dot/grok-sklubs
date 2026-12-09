@@ -190,10 +190,13 @@ export function isInvalidating(method: string, path: string): boolean {
 export function registerCapabilityRoutes(api: Hono<Env>, modelsOf: ModelsOf): void {
   tapEvents((userId, e) => { if (INVALIDATING_EVENTS.has(e.type)) invalidateCapabilities(userId); });
   // After a change that succeeded, the account's projection is read again (registered before the routes it watches).
-  api.use("*", async (c: Context<Env>, next: Next) => {
-    await next();
-    const user = c.get("user");
-    if (user && c.res.status < 400 && isInvalidating(c.req.method, c.req.path)) invalidateCapabilities(user.id);
+  // Only the requests that change something wait for their answer here; every other one goes straight on (no extra step).
+  api.use("*", (c: Context<Env>, next: Next) => {
+    if (!isInvalidating(c.req.method, c.req.path)) return next();
+    return next().then(() => {
+      const user = c.get("user");
+      if (user && c.res.status < 400) invalidateCapabilities(user.id);
+    });
   });
   api.get("/capabilities", async (c) => {
     const user = c.get("user");

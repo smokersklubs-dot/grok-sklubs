@@ -91,7 +91,7 @@
 .team-card.is-compact.is-waiting { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--warn) 45%, transparent); }
 .team-card.is-compact.is-error { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--danger) 45%, transparent); }
 .team-card-caps { display: flex; flex-direction: column; gap: 4px; }
-.team-card-caps .icon { margin-inline-end: 4px; vertical-align: -2px; }
+.team-card-caps > span:first-child { display: inline-flex; align-items: center; gap: 5px; }
 .team-card-need { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--text-2); }
 .team-card-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .team-card-id { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
