@@ -7,7 +7,7 @@ from fractions import Fraction
 from frame_checkpoint import FrameCheckpoint
 from preview_mux import encode_preview, probe
 from video_timing import source_cfr, frame_times
-from semantic_vision import session, SR_SHA, rgba, upscale_frame
+from semantic_vision import session, SR_SHA, rgba, upscale_frame, verified
 
 def run(source,root,model,*,preserve_cfr=False):
     source,root,model=map(Path,(source,root,model))
@@ -16,14 +16,17 @@ def run(source,root,model,*,preserve_cfr=False):
     fd=os.open(root/"video.lock",os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
     try:
         fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        # Check the model even when all frames can be reused without inference.
+        verified(model,SR_SHA,5_000_000)
         rate,count=Fraction(4),8
         if preserve_cfr:
             streams=[s for s in probe(source)["streams"] if s.get("codec_type")=="video"]
             if len(streams)!=1: raise ValueError("CFR_VIDEO_STREAM")
             rate,count=source_cfr(source,streams[0])
-        source_digest=hashlib.sha256(source.read_bytes()).digest()
+        source_bytes=source.read_bytes()
+        source_digest=hashlib.sha256(source_bytes).digest()
         # Separate cache identity for source-rate mode; never reuse sampled 4fps frames.
-        identity=hashlib.sha256(source.read_bytes()+SR_SHA.encode()+b"video-qual-v1:4fps:8frames").hexdigest() if not preserve_cfr else hashlib.sha256(source_digest+SR_SHA.encode()+f"video-cfr-v1:{rate}:{count}".encode()).hexdigest()
+        identity=hashlib.sha256(source_bytes+SR_SHA.encode()+b"video-qual-v1:4fps:8frames").hexdigest() if not preserve_cfr else hashlib.sha256(source_digest+SR_SHA.encode()+f"video-cfr-v1:{rate}:{count}".encode()).hexdigest()
         cache=FrameCheckpoint(root,identity,count)
         engine=None
         reused=0
