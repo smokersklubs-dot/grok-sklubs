@@ -234,3 +234,52 @@ test("the answer is cached briefly, so polls and bursts of events cost one build
   assert.equal(second.generatedAt, first.generatedAt);
   assert.equal(card((await view("a")).v, id.cid).mission?.title, "Fresh task");
 });
+
+
+test("Chief of Staff reuses sections and board roles, isolates departments and excludes private agents", async () => {
+  const { setPrivateBot } = await import("../src/agent/privatebots.js");
+  const { roles } = await import("../src/workboardroles.js");
+  const { board } = await import("../src/workboard.js");
+  const dept = (await call("a", "POST", "/sections", { name: "Engineering" })).json.section;
+  assert.ok(dept?.id);
+  bots.patch(id.ada, { sectionId: dept.id });
+  bots.patch(id.bea, { sectionId: dept.id });
+  roles.set(userA, "lead", { botId: id.ada });
+  const result = await call("a", "PUT", `/command/departments/${dept.id}/lead`, { botId: id.ada });
+  assert.equal(result.status, 200, result.text);
+  assert.equal(result.json.chiefId, id.ada);
+  assert.equal(result.json.departments.find((d: any) => d.id === dept.id).leadId, id.ada);
+  assert.deepEqual(result.json.departments.find((d: any) => d.id === dept.id).memberIds.sort(), [id.ada,id.bea].sort());
+  assert.equal(result.json.executionAuthorized,false);
+  assert.equal(result.json.resourceGuardian.status,"not-connected");
+  const task = board.create(userA,{title:"Chief test",botId:id.bea,priority:1}).task;
+  try {
+    assert.equal((await call("a","PUT",`/command/departments/${dept.id}/lead`,{botId:id.cid})).status,404);
+    assert.equal((await call("a","PUT",`/command/departments/${dept.id}/lead`,{botId:id.bobBot})).status,404);
+    assert.equal((await call("b","PUT",`/command/departments/${dept.id}/lead`,{botId:id.bobBot})).status,404);
+    const stranger = await call("b","GET","/command/chief-of-staff");
+    assert.equal(stranger.status,200);
+    assert.ok(!stranger.text.includes(dept.id)&&!stranger.text.includes(id.ada));
+    const viewer = await call("v","GET","/command/chief-of-staff");
+    assert.equal(viewer.status,200);
+    assert.ok(!viewer.text.includes(id.ada));
+    const read = await call("a","GET","/command/chief-of-staff");
+    assert.ok(read.json.members.find((m:any)=>m.id===id.bea).work.boardWaiting>=1);
+    setPrivateBot(bots.byId(id.ada)!,true);
+    const privateView = await call("a","GET","/command/chief-of-staff");
+    assert.equal(privateView.json.chiefId,null);
+    assert.equal(privateView.json.departments.find((d:any)=>d.id===dept.id).leadId,null);
+    assert.ok(!privateView.text.includes(id.ada));
+    assert.equal((await call("a","PUT",`/command/departments/${dept.id}/lead`,{botId:id.ada})).status,404);
+    setPrivateBot(bots.byId(id.ada)!,false);
+    bots.patch(id.ada,{sectionId:null});
+    const moved = await call("a","GET","/command/chief-of-staff");
+    assert.equal(moved.json.departments.find((d:any)=>d.id===dept.id).leadId,null);
+    assert.equal((await call("a","PUT",`/command/departments/${dept.id}/lead`,{botId:null})).status,200);
+  } finally {
+    setPrivateBot(bots.byId(id.ada)!,false);
+    board.remove(userA,task.id);
+    await call("a","DELETE",`/sections/${dept.id}`);
+    roles.set(userA,"lead",{botId:null});
+  }
+});
