@@ -60,3 +60,27 @@ jobs:
           name: cs05-squeezenet-evidence
           path: ${{ runner.temp }}/cs05-squeezenet-evidence
           if-no-files-found: warn
+
+  depth-anything:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --only-binary=:all: onnxruntime==1.23.2 numpy==2.2.6 Pillow==11.3.0
+      - name: Fetch public model and verify exact digest
+        run: |
+          curl --fail --location --retry 2 --max-time 180 --max-filesize 101000000 -o "$RUNNER_TEMP/depth.onnx" https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/main/onnx/model.onnx
+          echo "afb6a5c28f3b6bf1618c6e43f02073ef9dfdc70e937502d51603e57b0a1df10c  $RUNNER_TEMP/depth.onnx" | sha256sum -c -
+      - name: Actual CPU depth inference
+        run: python server/templates/local-vision/qualify_depth.py "$RUNNER_TEMP/depth.onnx" "$RUNNER_TEMP/cs05-depth-evidence"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cs05-depth-evidence
+          path: ${{ runner.temp }}/cs05-depth-evidence
+          if-no-files-found: warn

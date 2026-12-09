@@ -24,7 +24,7 @@ import { layerBackgrounds, layerEases, layerKinds, layerShapes, numericProps, co
 import { validEffects } from "./studioeffects.js";
 import { inspectStudioImage, compareStudioImages } from "./studio-visual-inspect.js";
 import { readStudioVisualAsset } from "./studio-visual-assets.js";
-import { prepareStudioCutout, classifyStudioImage } from "./studio-visual-cutout.js";
+import { prepareStudioCutout, classifyStudioImage, estimateStudioDepth } from "./studio-visual-cutout.js";
 import { trimStudioCutout } from "./studio-visual-framing.js";
 import { validClips, playable, clipLength } from "./studioclips.js";
 import { platformSpecs } from "./studioplatforms.js";
@@ -61,13 +61,15 @@ function whyInvalid(s: StudioStory): string {
 export const studioReadTool: BuiltinTool = {
   spec: {
     name: "video_studio_read",
-    description: "Read a studio project (shots, layers, ids, times). item gives one item in detail. Optional asset path measures an image already used in this project locally (palette, brightness, contrast, alpha, dimensions); optional asset_reference compares a second attached image locally; optional asset_classify runs opt-in local ImageNet classification (candidate labels only); optional asset_ocr explicitly runs existing local Tesseract if available; no external AI or project changes. Edit with video_studio_edit.",
-    inputSchema: { type: "object", properties: { name: { type: "string", description: "The artifact-video-… project name." }, item: { type: "string" }, asset: {type:"string",description:"Exact image path already attached to this private project"}, asset_reference:{type:"string",description:"Second exact image path already attached to this private project; optional aligned pixel comparison"}, asset_classify:{type:"boolean",description:"Explicitly request local image classification, no remote fallback."}, asset_ocr:{type:"boolean",description:"Also read image text using existing local Tesseract. No remote fallback."} }, required: ["name"] },
+    description: "Read a studio project (shots, layers, ids, times). item gives one item in detail. Optional asset path measures an image already used in this project locally (palette, brightness, contrast, alpha, dimensions); optional asset_reference compares a second attached image locally; optional asset_classify runs opt-in local ImageNet classification (candidate labels only); optional asset_depth returns a local coarse relative depth grid; optional asset_ocr explicitly runs existing local Tesseract if available; no external AI or project changes. Edit with video_studio_edit.",
+    inputSchema: { type: "object", properties: { name: { type: "string", description: "The artifact-video-… project name." }, item: { type: "string" }, asset: {type:"string",description:"Exact image path already attached to this private project"}, asset_reference:{type:"string",description:"Second exact image path already attached to this private project; optional aligned pixel comparison"}, asset_classify:{type:"boolean",description:"Explicitly request local image classification, no remote fallback."}, asset_depth:{type:"boolean",description:"Explicitly request a local relative depth grid; no remote fallback."}, asset_ocr:{type:"boolean",description:"Also read image text using existing local Tesseract. No remote fallback."} }, required: ["name"] },
   },
   group: "pages", activity: "filming", label: "Lire le montage", parallel: true,
   run: async (a, c) => {
     const p = load(c, a.name);
     if ("error" in p) return { isError: true, content: p.error };
+    if(a.asset_depth!==undefined&&(typeof a.asset_depth!=="boolean"||a.asset===undefined))return {isError:true,content:"Choose a project asset for local depth."};
+    if(a.asset_depth===true&&(process.env.STUDIO_LOCAL_VISION!=="1"||process.env.STUDIO_LOCAL_DEPTH!=="1"||computerKind()!=="linux"))return {isError:true,content:"Local depth runtime is not enabled."};
     if(a.asset_classify!==undefined&&(typeof a.asset_classify!=="boolean"||a.asset===undefined))return {isError:true,content:"Choose a project asset for local classification."};
     if(a.asset_classify===true&&(process.env.STUDIO_LOCAL_VISION!=="1"||computerKind()!=="linux"))return {isError:true,content:"Local vision runtime is not enabled."};
     if(a.asset_ocr!==undefined&&(typeof a.asset_ocr!=="boolean"||a.asset===undefined))return {isError:true,content:"Choose an asset for local OCR."};
@@ -80,6 +82,7 @@ export const studioReadTool: BuiltinTool = {
         const bytes=readAsset(asset);
         const report=await inspectStudioImage(bytes,c.signal);
         const classification=a.asset_classify===true?await classifyStudioImage(c.bot.id,c.user.id,bytes,c.signal):undefined;
+        const depth=a.asset_depth===true?await estimateStudioDepth(c.bot.id,c.user.id,bytes,c.signal):undefined;
         const comparison=typeof a.asset_reference==="string"?{asset:a.asset_reference,...await compareStudioImages(bytes,readAsset(a.asset_reference),c.signal)}:undefined;
         let ocr: {status:string;text?:string}|undefined;
         if(a.asset_ocr===true){
@@ -95,7 +98,7 @@ export const studioReadTool: BuiltinTool = {
             ocr=text===null?{status:"unavailable"}:{status:"local-tesseract",text:text.slice(0,20000)};
           }
         }
-        return {content:JSON.stringify({asset,...report,...(classification?{classification}:{}),...(comparison?{comparison}:{}),...(ocr?{ocr}:{} )}),summary:"Local image measurements"};
+        return {content:JSON.stringify({asset,...report,...(classification?{classification}:{}),...(depth?{depth}:{}),...(comparison?{comparison}:{}),...(ocr?{ocr}:{} )}),summary:"Local image measurements"};
       }catch(e){return {isError:true,content:e instanceof Error?e.message:"Local analysis failed."};}
     }
     if (typeof a.item === "string") {
