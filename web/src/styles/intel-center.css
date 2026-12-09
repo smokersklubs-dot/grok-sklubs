@@ -36,10 +36,10 @@
 .ic-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); -webkit-overflow-scrolling: touch; }
 .ic-table-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ic-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; min-width: 880px; }
-.ic-table th, .ic-table td { padding: 11px 12px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.ic-table th, .ic-table td { padding: 11px 12px; text-align: start; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .ic-table thead th { font-size: 11.5px; font-weight: 600; color: var(--text-3); background: var(--surface-2); letter-spacing: 0.01em; }
 .ic-table tbody tr:last-child > * { border-bottom: 0; }
-.ic-model-col { position: sticky; left: 0; z-index: 1; background: var(--surface); min-width: 168px; border-right: 1px solid var(--border); }
+.ic-model-col { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--surface); min-width: 168px; border-inline-end: 1px solid var(--border); }
 .ic-table thead .ic-model-col { background: var(--surface-2); }
 .ic-table tbody th { font-weight: 600; color: var(--text); }
 .ic-model-name { display: block; }
@@ -74,7 +74,7 @@
 .ic-note.is-offline, .ic-note.is-unavailable { background: var(--warn-soft); color: var(--text); }
 .ic-data { min-width: 760px; }
 .ic-data.ic-compact { min-width: 460px; }
-.ic-num { text-align: right !important; font-variant-numeric: tabular-nums; }
+.ic-num { text-align: end !important; font-variant-numeric: tabular-nums; }
 .ic-mono { font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 12px; }
 .ic-sub { display: block; margin-top: 3px; font-size: 11.5px; font-weight: 500; color: var(--text-3); }
 .ic-procs { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
@@ -90,4 +90,4 @@
 .ic-badge.is-proposed { background: var(--accent-soft); color: var(--accent); }
 .ic-badge.is-active { background: var(--ok-soft); color: var(--ok); }
 .ic-more { align-self: flex-start; }
-@media (max-width: 420px) { .ic-proc-head { flex-direction: column; gap: 6px; } .ic-data.ic-compact { min-width: 0; } .ic-compact th, .ic-compact td { padding-left: 8px; padding-right: 8px; } }
+@media (max-width: 420px) { .ic-proc-head { flex-direction: column; gap: 6px; } .ic-data.ic-compact { min-width: 0; } .ic-compact th, .ic-compact td { padding-inline: 8px; } }

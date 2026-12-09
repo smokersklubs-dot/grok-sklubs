@@ -15,7 +15,7 @@
 .wf-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--r-xl); box-shadow:var(--e-1); padding:var(--sp-8); }
 .wf-card h2 { font-size:var(--fs-heading); margin:0 0 var(--sp-7); }
 .wf-card h2 span { color:var(--text-3); font-weight:500; }
-.wf-list-item { display:flex; gap:var(--sp-4); align-items:center; width:100%; text-align:left; cursor:pointer; padding:var(--sp-5); margin-bottom:var(--sp-3); border:1px solid var(--border); border-radius:var(--r-md); background:var(--surface); color:var(--text); transition:background var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
+.wf-list-item { display:flex; gap:var(--sp-4); align-items:center; width:100%; text-align:start; cursor:pointer; padding:var(--sp-5); margin-bottom:var(--sp-3); border:1px solid var(--border); border-radius:var(--r-md); background:var(--surface); color:var(--text); transition:background var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
 .wf-list-item:hover { background:var(--surface-2); }
 .wf-list-item.is-active { border-color:var(--highlight); box-shadow:0 0 0 2px var(--highlight-soft); background:var(--highlight-soft); }
 .wf-list-item span { min-width:0; }
