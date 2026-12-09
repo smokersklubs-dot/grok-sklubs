@@ -27,6 +27,7 @@ try {
 const WIDTHS = [[360, 740], [390, 844], [768, 1024], [1440, 900]]; // 1440: a normal computer screen (« doit marcher »: every screen scrolls)
 const PAGES = [
   "section=chat",
+  "section=app&mock=xfield&view=home", "section=app&mock=xfield&view=missions", "section=app&mock=xfield&view=agents", "section=app&mock=xfield&view=apps", "section=app&mock=xfield&view=knowledge", "section=app&mock=xfield&view=creations&creation=demo_cre_site", "section=app&mock=xfield&view=studio-3d&theme=dark&lang=en", // X-Field pages (docs/experience/XFIELD-PAGES.md)
   "section=confort6&long=1", "section=confort6&nav=1&long=1", "section=confort6&view=doctor&theme=dark&lang=en", "section=confort6&view=commands&long=1", "section=confort6&slash=1&long=1", // wave 6 comfort (GalleryComfort6.tsx)
   "section=confort7&long=1", "section=confort7&view=welcome&long=1", "section=confort7&view=convs&long=1", "section=confort7&view=trash&long=1&theme=dark&lang=en", "section=confort7&view=office&long=1", "section=confort7&view=pages&long=1", "section=confort7&view=pages&theme=dark&lang=en", "section=confort7&bell=1&long=1&nav=1", // wave 7 comfort (GalleryComfort7.tsx)
   "section=confort9&long=1", "section=confort9&view=annotate", "section=confort9&view=show", "section=confort9&view=step&long=1&theme=dark&lang=en", "section=confort9&view=selfcheck", "section=confort9&view=settings", // wave 9 web rows L140 L142 L145 L153 (GalleryComfort9.tsx)

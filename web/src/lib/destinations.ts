@@ -15,13 +15,14 @@
  * Missions and Créations (docs/experience/MISSIONS-CREATIONS.md), whose destinations keep the older screens as tabs
  * (Tâches, Documents partagés).
  */
-export const VIEWS = ["chat", "tasks", "today", "surveillance", "announcements", "command", "inbox", "docs", "home", "agents", "apps", "knowledge", "missions", "creations", "workflows", "social"] as const;
+export const VIEWS = ["chat", "tasks", "today", "surveillance", "announcements", "command", "inbox", "docs", "home", "agents", "apps", "knowledge", "missions", "creations", "workflows", "social", "design", "studio3d", "developer"] as const;
 export type View = (typeof VIEWS)[number];
 
-export const DESTINATIONS = ["home", "conversations", "missions", "creations", "knowledge", "agents", "apps", "workflows", "social"] as const;
+export const DESTINATIONS = ["home", "conversations", "missions", "creations", "knowledge", "agents", "apps", "workflows", "social", "design", "studio3d", "developer"] as const;
 
 /** The destinations shown apart, under a « Production » heading (the native studios). */
-export const PRODUCTION: readonly Destination[] = ["workflows", "social"];
+/** X-Field pages: Design Studio, 3D & Jeu and Developer Studio join them (lib/production.ts; Vidéo & Motion opens its window). */
+export const PRODUCTION: readonly Destination[] = ["workflows", "social", "design", "studio3d", "developer"];
 export type Destination = (typeof DESTINATIONS)[number];
 
 /** Which destination each screen belongs to. */
@@ -33,17 +34,25 @@ export const DESTINATION_OF: Record<View, Destination> = {
   knowledge: "knowledge",
   agents: "agents",
   apps: "apps",
-  workflows: "workflows", social: "social",
+  workflows: "workflows", social: "social", design: "design", studio3d: "studio3d", developer: "developer",
 };
 
 /** The screen a destination opens on. */
 export const DEFAULT_VIEW: Record<Destination, View> = {
-  home: "home", conversations: "chat", missions: "missions", creations: "creations", knowledge: "knowledge", agents: "agents", apps: "apps", workflows: "workflows", social: "social",
+  home: "home", conversations: "chat", missions: "missions", creations: "creations", knowledge: "knowledge", agents: "agents", apps: "apps", workflows: "workflows", social: "social", design: "design", studio3d: "studio3d", developer: "developer",
 };
 
 /** The icon of each destination (components/Icon.tsx). */
-export const DESTINATION_ICON: Record<Destination, "home" | "chat" | "target" | "layers" | "brain" | "users" | "plug" | "hook" | "send"> = {
+export const DESTINATION_ICON: Record<Destination, "home" | "chat" | "target" | "layers" | "brain" | "users" | "plug" | "hook" | "send" | "edit" | "terminal"> = {
   home: "home", conversations: "chat", missions: "target", creations: "layers", knowledge: "brain", agents: "users", apps: "plug", workflows: "hook", social: "send",
+  design: "edit", studio3d: "layers", developer: "terminal",
+};
+
+/** The icon of each tab (Accueil's Synthèse, Décisions, Pilotage…), as on the mockups (docs/experience/XFIELD-PAGES.md). */
+export const TAB_ICON: Record<View, "sparkle" | "hand" | "target" | "calendar" | "layers" | "bell" | "chat" | "tasks" | "file" | "users" | "plug" | "brain" | "hook" | "send" | "edit" | "terminal"> = {
+  home: "sparkle", inbox: "hand", command: "target", today: "calendar", surveillance: "layers", announcements: "bell",
+  chat: "chat", missions: "target", tasks: "tasks", creations: "layers", docs: "file", knowledge: "brain", agents: "users", apps: "plug",
+  workflows: "hook", social: "send", design: "edit", studio3d: "layers", developer: "terminal",
 };
 
 /**
@@ -54,6 +63,7 @@ export const DESTINATION_ICON: Record<Destination, "home" | "chat" | "target" | 
 export const DESTINATION_TABS: Record<Destination, readonly View[]> = {
   home: ["home", "inbox", "command", "today", "surveillance", "announcements"],
   conversations: ["chat"], missions: ["missions", "tasks"], creations: ["creations", "docs"], knowledge: ["knowledge"], agents: ["agents"], apps: ["apps"], workflows: ["workflows"], social: ["social"],
+  design: ["design"], studio3d: ["studio3d"], developer: ["developer"],
 };
 
 /** On a phone, the bottom bar holds these; the others are in the « Plus » sheet. */
@@ -67,6 +77,7 @@ export const PHONE_MORE: readonly Destination[] = DESTINATIONS.filter((d) => !PH
 export const SLUG: Record<View, string> = {
   home: "home", inbox: "decisions", command: "command", today: "today", surveillance: "surveillance", announcements: "announcements",
   chat: "conversations", missions: "missions", tasks: "tasks", creations: "creations", docs: "documents", knowledge: "knowledge", agents: "agents", apps: "apps", workflows: "workflows", social: "social",
+  design: "design", studio3d: "studio-3d", developer: "developer",
 };
 
 /**
@@ -80,6 +91,7 @@ export const ALIASES: Record<string, View> = {
   creation: "creations", "création": "creations", "créations": "creations",
   connaissances: "knowledge", applications: "apps", workflow: "workflows", automatisations: "workflows", automations: "workflows", "social-studio": "social", reseaux: "social", "réseaux": "social", agent: "agents", equipe: "agents", "équipe": "agents",
   aujourdhui: "today", journee: "today", commandement: "command", pilotage: "command", "a-valider": "inbox", valider: "inbox",
+  "design-studio": "design", "3d": "studio3d", jeu: "studio3d", game: "studio3d", dev: "developer", developpeur: "developer", "développeur": "developer",
 };
 
 /** `?view=` values that open something other than a main-column screen (kept as they were: the store handles them). */
@@ -156,4 +168,7 @@ export const DESTINATION_KEYWORDS: Record<Destination, string> = {
   apps: "applications apps intégrations integrations connecteurs connectors outils tools mcp appareils devices ordinateur computer téléphonie telephony notifications voix voice",
   workflows: "automatisations automations workflows workflow scénarios scenarios déclencheurs triggers studio brouillons drafts simulation",
   social: "social studio réseaux sociaux reseaux social media posts publications calendrier calendar postiz instagram linkedin tiktok brouillons drafts",
+  design: "design studio visuels maquettes brand marque charte affiches images",
+  studio3d: "3d jeu game three webgl scène modèle",
+  developer: "développeur developer code ide terminal github dépôt",
 };

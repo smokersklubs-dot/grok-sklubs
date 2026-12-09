@@ -103,9 +103,9 @@ test("the sections are separate, the big companion is on the profile only, BotSe
   assert.match(profile, /BotAvatar bot=\{bot\} size=\{96\}/, "the large image on the profile header");
   assert.match(profile, /openBotSettings\(bot\.id\)/, "« Réglages avancés »");
   const card = read("../src/components/TeamCards.tsx");
-  assert.doesNotMatch(card, /team-card-details/, "the temporary « Détails » are gone");
+  assert.match(card, /<details className="team-card-details">/, "« Détails » folds the consumption and the capabilities, as on the owner's mockup (X-Field)");
   assert.match(card, /openAgent\(c\.botId\)/);
-  assert.match(card, /size=\{compact \? 44 : 64\}/, "a small mark on the cards");
+  assert.match(card, /BotAvatar bot=\{avatar\} size=\{78\} interactive/, "the companion big and alive on the card (X-Field mockup), the profile keeps the largest");
   const sections = read("../src/components/AgentProfileSections.tsx");
   for (const reuse of ["CompanionPicker", "BotVoicePicker", "BrainPicker", "BotFallbacks", "SubscriptionBadge", "BotCapsField", "BotSpendField"]) assert.match(sections, new RegExp(`<${reuse}\\b`), reuse);
   assert.match(sections, /s\.save\(\{ model \}\)/, "Cerveau saves the model alone");

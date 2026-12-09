@@ -12,9 +12,9 @@ import {
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
 
-test("nine destinations, in the dossier's order then the Production group; Réglages is not one of them", () => {
-  assert.deepEqual([...DESTINATIONS], ["home", "conversations", "missions", "creations", "knowledge", "agents", "apps", "workflows", "social"]);
-  assert.deepEqual([...PRODUCTION], ["workflows", "social"]);
+test("the seven destinations in the dossier's order, then the Production group; Réglages is not one of them", () => {
+  assert.deepEqual([...DESTINATIONS], ["home", "conversations", "missions", "creations", "knowledge", "agents", "apps", "workflows", "social", "design", "studio3d", "developer"]);
+  assert.deepEqual([...PRODUCTION], ["workflows", "social", "design", "studio3d", "developer"]);
   assert.ok(!DESTINATIONS.includes("settings"));
 });
 
@@ -66,7 +66,7 @@ test("the address of a screen keeps the other parameters; a conversation keeps i
 
 test("on a phone: four destinations in the bar, the others in « Plus », none lost", () => {
   assert.deepEqual([...PHONE_BAR], ["home", "conversations", "missions", "agents"]);
-  assert.deepEqual([...PHONE_MORE], ["creations", "knowledge", "apps", "workflows", "social"]);
+  assert.deepEqual([...PHONE_MORE], ["creations", "knowledge", "apps", "workflows", "social", "design", "studio3d", "developer"]);
   assert.deepEqual([...PHONE_BAR, ...PHONE_MORE].sort(), [...DESTINATIONS].sort());
 });
 
@@ -93,7 +93,8 @@ test("the shell: Accueil first, the address in sync, a real navigation with aria
   const nav = read("../src/components/DestinationNav.tsx");
   assert.match(nav, /aria-current=\{current === d \? "page" : undefined\}/);
   assert.match(nav, /className="plus-sheet"/);
-  assert.match(nav, /PHONE_MORE\.map/);
+  assert.match(nav, /PHONE_MORE\.filter\(\(d\) => !PRODUCTION\.includes\(d\)\)\.map/, "the other destinations as tiles");
+  assert.match(nav, /<ProductionTiles onPick=\{onClose\} \/>/, "then the studios (ProductionNav.tsx), Vidéo & Motion included");
   assert.doesNotMatch(read("../src/components/Sidebar.tsx"), /setView\(view === "\w+" \? "chat"/, "a destination no longer flips back to the chat");
   const css = read("../src/styles/destinations.css");
   assert.match(css, /@media \(max-width: 720px\)[\s\S]*\.phone-bar \{ position: fixed/);

@@ -2,7 +2,8 @@ import { useState, type ReactNode } from "react";
 import { tn, useT, type Key } from "../i18n";
 import { useStore } from "../store";
 import { useAnnouncements } from "../lib/announcements";
-import { DEFAULT_VIEW, DESTINATION_ICON, DESTINATION_OF, DESTINATIONS, PHONE_BAR, PHONE_MORE, PRODUCTION, tabsFor, type Destination, type View } from "../lib/destinations";
+import { DEFAULT_VIEW, DESTINATION_ICON, TAB_ICON, DESTINATION_OF, DESTINATIONS, PHONE_BAR, PHONE_MORE, PRODUCTION, tabsFor, type Destination, type View } from "../lib/destinations";
+import { ProductionNav, ProductionTiles } from "./ProductionNav";
 import { initials } from "../lib/format";
 import { setPaused } from "./Pause";
 import { useInbox } from "./InboxView";
@@ -62,16 +63,13 @@ export function DestinationNav({ collapsed }: { collapsed: boolean }) {
       </li>
     );
   };
-  // The native studios (Automatisations, Social Studio) sit apart, under « Production ».
+  // The studios sit apart, under « Production » (ProductionNav.tsx: their Higgsfield 3D icons, Vidéo & Motion's window).
   return (
     <>
       <ul className={`dest-nav ${collapsed ? "is-rail" : ""}`} aria-label={t("dest.nav")}>
         {DESTINATIONS.filter((d) => !PRODUCTION.includes(d)).map(row)}
       </ul>
-      {!collapsed && <h2 className="sidebar-heading dest-group-heading">{t("dest.production")}</h2>}
-      <ul className={`dest-nav dest-group ${collapsed ? "is-rail" : ""}`} aria-label={t("dest.production")}>
-        {PRODUCTION.map(row)}
-      </ul>
+      <ProductionNav collapsed={collapsed} />
     </>
   );
 }
@@ -95,12 +93,14 @@ export function DestinationTabs() {
   const detail = useWorkRoute((w) => (view === "missions" && !!w.mission) || (view === "creations" && !!w.creation));
   if (detail) return null;
   if (tabs.length < 2) return null;
+  // Missions and Créations open on their own X-Field page (its header links to Tâches / Documents): no row of tabs above.
+  if (view === "missions" || view === "creations") return null;
   return (
     <nav className="dest-tabs" aria-label={t(`dest.${dest}` as Key)}>
       {tabs.map((v) => (
         <button key={v} type="button" className={`dest-tab ${view === v ? "is-active" : ""}`} aria-current={view === v ? "page" : undefined}
           onClick={() => { if (view !== v) useStore.getState().setView(v); }}>
-          {t(`dest.tab.${v}` as Key)}
+          <Icon name={TAB_ICON[v]} size={17} />{t(`dest.tab.${v}` as Key)}
           {v === "inbox" && !!items?.length && <span className="count-badge is-attention" aria-label={t("inbox.waiting", { n: items.length })}>{items.length}</span>}
         </button>
       ))}
@@ -130,7 +130,7 @@ export function PhoneBar() {
   const current = DESTINATION_OF[view];
   const badges = useBadges();
   const [more, setMore] = useState(false);
-  const inMore = PHONE_MORE.includes(current);
+  const inMore = PHONE_MORE.includes(current) || PRODUCTION.includes(current);
   // Inside a conversation the phone shows the conversation alone (its header leads back to the list).
   if (view === "chat") return null;
   return (
@@ -167,7 +167,7 @@ export function PlusSheet({ onClose }: { onClose: () => void }) {
     <Modal title={t("dest.moreTitle")} onClose={onClose} size="sm" className="plus-sheet">
       <div className="plus-sheet-body">
         <ul className="plus-grid" aria-label={t("dest.otherSpaces")}>
-          {PHONE_MORE.map((d) => (
+          {PHONE_MORE.filter((d) => !PRODUCTION.includes(d)).map((d) => (
             <li key={d}>
               <button type="button" className={`plus-tile ${DESTINATION_OF[view] === d ? "is-active" : ""}`} aria-current={DESTINATION_OF[view] === d ? "page" : undefined} data-dest={d} onClick={() => go(() => openDestination(d))}>
                 <span className="plus-tile-icon"><Icon name={DESTINATION_ICON[d]} size={22} /></span>
@@ -176,6 +176,7 @@ export function PlusSheet({ onClose }: { onClose: () => void }) {
             </li>
           ))}
         </ul>
+        <ProductionTiles onPick={onClose} />
         <h3 className="plus-heading">{t("dest.utilities")}</h3>
         <ul className="plus-list">
           <li><button type="button" className="menu-item" onClick={() => go(() => s.openModal({ kind: "search" }))}><Icon name="search" size={17} /><span className="menu-item-label">{t("palette.open")}</span><kbd>{modKey}K</kbd></button></li>

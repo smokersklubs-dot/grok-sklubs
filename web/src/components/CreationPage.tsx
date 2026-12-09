@@ -10,7 +10,8 @@ import { CREATION_STATUSES } from "../../../server/src/missiontypes";
 import { Atelier } from "./Atelier";
 import { Icon } from "./Icon";
 import { BotName, CreationStatusChip, KindLabel, WorkPageHead, WorkSection } from "./WorkParts";
-import { ErrorNote, Loading } from "./ui";
+import { copyText, ErrorNote, Loading } from "./ui";
+import { XHeader, XPage } from "./XField";
 
 /**
  * A création's page (`?view=creations&creation=<id>[&version=<id>]`, resolver `/creations/<id>[/versions/<id>]`): its
@@ -41,20 +42,26 @@ export function CreationPage({ id, versionId, embedded = false }: { id: string; 
   // The version shown: the one in the address, else the current one. Embedded pages keep their own choice.
   const shownId = (embedded ? localVersion : versionId) ?? cr.currentVersionId;
   const show = (vid: string) => (embedded ? setLocalVersion(vid) : useWorkRoute.setState({ version: vid }));
-  return (
-    <section className={`main dest-page work-view creation-page${embedded ? " is-embedded" : ""}`} aria-labelledby="creation-title" data-creation={cr.id}>
-      {embedded ? <h2 id="creation-title" className="mission-embedded-title">{cr.title}</h2> : (
-        <WorkPageHead backLabel={t("creation.back")} onBack={back} titleId="creation-title" title={cr.title}>
-          <KindLabel kind={cr.kind} />
-          <CreationStatusChip status={cr.status} />
-          <BotName botId={cr.botId} />
-        </WorkPageHead>
-      )}
+  if (embedded) return (
+    <section className="main dest-page work-view creation-page is-embedded" aria-labelledby="creation-title" data-creation={cr.id}>
+      <h2 id="creation-title" className="mission-embedded-title">{cr.title}</h2>
       <div className="dest-body">
         <Atelier cr={cr} onChange={c.set} versionId={shownId} onShowVersion={show} />
         <CreationHeader cr={cr} onChange={c.set} />
       </div>
     </section>
+  );
+  // X-Field (docs/experience/XFIELD-PAGES.md): the Higgsfield header, the title with its kind, status and agent, « Partager ».
+  return (
+    <XPage className="work-view creation-page" labelledBy="creation-title">
+      <XHeader titleId="creation-title" title={cr.title} back={{ label: t("creation.back"), run: back }}
+        lead={<span className="xf-creation-meta"><KindLabel kind={cr.kind} /><CreationStatusChip status={cr.status} /><BotName botId={cr.botId} size={24} /></span>}
+        actions={<button type="button" className="btn xf-btn-soft" onClick={() => void copyText(`${location.origin}/creations/${encodeURIComponent(cr.id)}`).then((ok) => useStore.getState().showToast(t(ok ? "xf.atelier.linkCopied" : "xf.atelier.linkFailed")))}><Icon name="send" size={17} />{t("xf.atelier.share")}</button>} />
+      <div className="dest-body">
+        <Atelier cr={cr} onChange={c.set} versionId={shownId} onShowVersion={show} />
+        <CreationHeader cr={cr} onChange={c.set} />
+      </div>
+    </XPage>
   );
 }
 

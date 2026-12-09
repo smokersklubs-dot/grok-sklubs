@@ -13,8 +13,41 @@
     linear-gradient(128deg, transparent 53%, var(--halo) 55%, transparent 62%),
     linear-gradient(52deg, transparent 72%, var(--halo-2) 74%, transparent 82%);
 }
+
+/* The pages' header picture (Higgsfield, static): the X and the mountains on the right, the left kept clear for the
+   title. 1200 px wide under 900 px of screen, 2400 px above; the dark picture in the dark theme. */
+.premium-xfield.is-page {
+  /* The picture's own proportions, as wide as the column, raised by 14 % of the width (a margin in % is a share of
+     the width) so the X's crossing sits beside the title, as on the mockups. */
+  height: auto;
+  aspect-ratio: 1200 / 671;
+  margin-top: -9%;
+  background: var(--xf-header-img, none) center top / 100% auto no-repeat;
+  --xf-header-img: image-set(url("/xfield/xfield-light-1200.webp") 1x, url("/xfield/xfield-light-2400.webp") 2x);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 50%, transparent 78%), linear-gradient(to right, transparent 0%, #000 30%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to bottom, #000 0%, #000 50%, transparent 78%), linear-gradient(to right, transparent 0%, #000 30%);
+  mask-composite: intersect;
+  opacity: 1;
+}
+@media (min-width: 900px) and (min-resolution: 1.5dppx) {
+  .premium-xfield.is-page { --xf-header-img: url("/xfield/xfield-light-2400.webp"); }
+}
+:root[data-theme="dark"] .premium-xfield.is-page { --xf-header-img: image-set(url("/xfield/xfield-dark-1200.webp") 1x, url("/xfield/xfield-dark-2400.webp") 2x); opacity: 0.8; }
+@media (min-width: 900px) and (min-resolution: 1.5dppx) {
+  :root[data-theme="dark"] .premium-xfield.is-page { --xf-header-img: url("/xfield/xfield-dark-2400.webp"); }
+}
+@media (max-width: 720px) {
+  .premium-xfield.is-page { margin-top: -6%; opacity: 0.85; }
+}
+/* The Higgsfield loop over the still picture: same box, fades in once it plays (the still stays as its poster). */
+.premium-xfield-loop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top; opacity: 0; transition: opacity 900ms var(--ease-out); }
+.premium-xfield-loop.is-ready { opacity: 1; }
+[dir="rtl"] .premium-xfield.is-page { transform: scaleX(-1); }
+
 @media (prefers-reduced-motion: reduce) {
   .premium-xfield { animation:none!important; transition:none!important; }
+  .premium-xfield-loop { display: none; }
 }
 @media (forced-colors: active) {
   .premium-xfield { display:none; }

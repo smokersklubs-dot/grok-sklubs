@@ -33,6 +33,13 @@ export const PAIRS = [
   ["--text", "--ok-soft", "text", "landing: the Windows warning note on the apps card"],
   ["--brand", "--surface-2", "text", "launch page (launch.css): kickers on the tinted bands"],
   ["--text-2", "--surface-2", "text", "launch page: lead text on the tinted bands"],
+  // X-Field pages (styles/xfield.css): pills, badges, tiles and icons on the mockups' pastels.
+  ["--xf-violet-ink", "--xf-violet-soft", "text", "X-Field: lavender pill badge, active filter, violet pills"],
+  ["--danger", "--xf-rose-soft", "text", "X-Field: rose pills (« À traiter »), incident tiles"],
+  ["--xf-sky-ink", "--xf-sky-soft", "text", "X-Field: sky pills and tiles"],
+  ["--text", "--xf-violet-soft", "text", "X-Field: an agent's current task, the primary quick action"],
+  ["--ok", "--ok-soft", "text", "X-Field: mint pills (« Opérationnel »)"],
+  ["--warn", "--sun-soft", "text", "X-Field: sun pills (« Requise », « À décider »)"],
   // Body text and secondary text on every surface.
   ["--text", "--bg", "text", "page text"],
   ["--text", "--surface", "text", "text in cards, panels, modals"],

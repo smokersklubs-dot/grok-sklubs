@@ -28,7 +28,7 @@ import { TodayView } from "./components/TodayView";
 import { SurveillanceView } from "./components/SurveillanceView";
 import { CommandView } from "./components/CommandView";
 import { HomeView } from "./components/HomeView"; import { AgentsView } from "./components/AgentsView"; import { AppsView } from "./components/AppsView"; import { KnowledgeView } from "./components/KnowledgeView";
-import { DestinationTabs, PhoneBar } from "./components/DestinationNav";
+import { DestinationTabs, PhoneBar } from "./components/DestinationNav"; import { PremiumXField } from "./components/PremiumXField"; import { StudioHub } from "./components/StudioHub"; import { DesignStudio } from "./components/designStudioRoute";
 import { DESTINATION_OF, type View } from "./lib/destinations"; import { useRouteSync } from "./lib/useRoute";
 import { MissionsView } from "./components/MissionsView"; import { CreationsView } from "./components/CreationsView"; // lot B: Missions and Créations
 import { AnnouncementsView } from "./components/AnnouncementsView";
@@ -155,6 +155,8 @@ function MainView({ view, sentinel, author }: { view: View; sentinel: boolean; a
     case "knowledge": return <KnowledgeView />;
     case "workflows": return <Suspense fallback={null}><WorkflowStudio /></Suspense>; // Automatisations (WF01): its own chunk
     case "social": return <Suspense fallback={null}><SocialStudio /></Suspense>; // Social Studio (SM01): its own chunk
+    case "design": return DesignStudio ? <Suspense fallback={null}><DesignStudio /></Suspense> : <StudioHub studio="design" />; // Design Studio (components/design/DesignStudio.tsx): its own chunk
+    case "studio3d": case "developer": return <StudioHub studio={view === "studio3d" ? "game3d" : view} />; // Production studios without a module of their own yet (StudioHub.tsx)
     case "surveillance": return sentinel ? <SurveillanceView /> : <HomeView />;
     case "announcements": return author ? <AnnouncementsView /> : <HomeView />;
     default: return <HomeView />;
@@ -201,7 +203,7 @@ export function Shell() {
       {/* Accueil's screens share a row of tabs above them (Synthèse, Décisions, Pilotage, Journée…), Missions (Missions, Tâches) and Créations (Créations, Documents) too; the others are the
           main column themselves, as before (side chats and the grid layouts rely on it). */}
       {TABBED.has(DESTINATION_OF[view])
-        ? <div className="dest-col"><DestinationTabs /><ErrorBoundary area="main" resetKey={view}><MainView view={view} sentinel={sentinel} author={author} /></ErrorBoundary></div>
+        ? <div className="dest-col"><PremiumXField variant="page" /><DestinationTabs /><ErrorBoundary area="main" resetKey={view}><MainView view={view} sentinel={sentinel} author={author} /></ErrorBoundary></div>
         : <ErrorBoundary area="main" resetKey={view}><MainView view={view} sentinel={sentinel} author={author} /></ErrorBoundary>}
       {activeArtifact && <WorkspaceDock active={activeArtifact}/>}
       {modal?.kind === "videoStudio" && <VideoStudio onClose={close}/>}

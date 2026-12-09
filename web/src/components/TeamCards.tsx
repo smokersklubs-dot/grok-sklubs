@@ -1,59 +1,78 @@
+import { useState, type CSSProperties } from "react";
 import { useT, type Key } from "../i18n";
 import { useStore } from "../store";
 import type { CommandCard, CommandState } from "../types";
 import { compactNumber, money } from "../lib/format";
 import { BotAvatar } from "./Avatar";
 import { nowLine, STATE_ICON } from "./CommandView";
-import { capabilityName, CapabilityStateChip, StatusChip } from "./Capability";
+import { capabilityName, CapabilityStateChip } from "./Capability";
 import { needsAttention, type Capability } from "../../../server/src/clientshared/capabilities";
 import { Icon } from "./Icon";
+import { Menu, MenuItem } from "./ui";
+import { XPill, type XTone } from "./XField";
 import { openAgent } from "../lib/workRoute";
 
 /**
- * The team at a glance (Accueil) and the team page (Agents): one card per bot — its plush companion (its identity), its
- * name and role, its state in a word and an icon (never a colour alone, never its expression), what it does now.
- * « Profil » opens the agent's profile (AgentProfile.tsx, lot C: identity, voice, brain, capabilities, limits, activity);
- * today's consumption is one line on the Agents page. Lot D: on the Agents page, its capabilities from the server in one line.
+ * The team page (Agents), drawn after the owner's mockup (docs/experience/XFIELD-PAGES.md): one card per bot — its plush
+ * companion, big and alive (its identity; it plays when touched), its name and role, its state in a word and an icon
+ * (never a colour alone, never its expression), what it does now on a soft line, « Détails » folding today's consumption
+ * and its capabilities (lot D, from the server), then « Discuter », « Réglages » and « … » (the profile, lot C).
  * Data: the « Centre de commandement » cards (GET /api/command, CommandView.tsx useCommand).
  */
 export const STATE_TONE: Record<CommandState, "ok" | "warn" | "danger" | "info" | "neutral"> = {
   working: "info", waiting: "warn", error: "danger", paused: "neutral", idle: "neutral",
 };
+const STATE_PILL: Record<CommandState, XTone> = { working: "mint", waiting: "sun", error: "danger", paused: "neutral", idle: "neutral" };
 
-export function TeamCard({ card: c, now, compact = false, caps }: { card: CommandCard; now: number; compact?: boolean; caps?: Capability[] }) {
+export function TeamCard({ card: c, now, caps, index = 0 }: { card: CommandCard; now: number; caps?: Capability[]; index?: number }) {
   const t = useT();
   const owned = useStore((s) => !!s.bots[c.botId] && !s.bots[c.botId].access);
   const known = useStore((s) => !!s.bots[c.botId]);
   const { selectBot, openBotSettings } = useStore.getState();
+  const [menu, setMenu] = useState(false);
   const line = nowLine(c, now, t);
   const avatar = { id: c.botId, shape: c.shape, color: c.color, name: c.name, primary: c.primary, character: c.character };
-  const titleId = `team-card-${compact ? "c" : "f"}-${c.botId}`;
+  const titleId = `team-card-${c.botId}`;
+  const hasDetails = !!c.usage || (caps && caps.length > 0);
   return (
-    <article className={`team-card is-${c.state} ${compact ? "is-compact" : ""}`} aria-labelledby={titleId}>
+    <article className={`team-card xf-card xf-agent is-${c.state} ${c.primary ? "is-primary" : ""}`} aria-labelledby={titleId} style={{ "--i": index + 5 } as CSSProperties}>
       <div className="team-card-head">
-        <BotAvatar bot={avatar} size={compact ? 44 : 64} badge />
+        <span className="xf-agent-mascot"><BotAvatar bot={avatar} size={78} interactive /></span>
         <div className="team-card-id">
-          <h3 id={titleId} className="team-card-name truncate">{c.name}</h3>
+          <h3 id={titleId} className="team-card-name truncate">{c.name}{c.primary && <span className="xf-star" title={t("xf.agents.lead")}><Icon name="star" size={13} /><span className="sr-only">{t("xf.agents.lead")}</span></span>}</h3>
           {(c.label || c.shared) && <p className="team-card-role truncate">{c.label || t("command.sharedBy", { owner: c.shared!.ownerName, ws: c.shared!.workspaceName })}</p>}
-          <StatusChip tone={STATE_TONE[c.state]} icon={STATE_ICON[c.state]}>{t(`command.state.${c.state}` as Key)}</StatusChip>
+          <XPill tone={STATE_PILL[c.state]} icon={STATE_ICON[c.state]}>{t(`command.state.${c.state}` as Key)}</XPill>
         </div>
       </div>
-      <p className="team-card-now"><Icon name={line.icon} size={14} /><span>{c.mission && !compact ? c.mission.title : line.text}</span></p>
-      {!compact && c.usage && <p className="team-card-usage muted small">{t("agents.today")} · {money(c.usage.usd)} · {compactNumber(c.usage.tokens)} {t("agents.tokens")}</p>}
-      {!compact && caps && caps.length > 0 && <AgentCapsLine caps={caps} />}
+      <p className={`team-card-now xf-agent-now is-${c.state}`}><Icon name={line.icon} size={16} /><span>{c.mission ? c.mission.title : line.text}</span></p>
+      {hasDetails && (
+        <details className="team-card-details">
+          <summary><Icon name="chevronRight" size={14} />{t("xf.agents.details")}</summary>
+          {c.usage && <p className="team-card-usage muted small">{t("agents.today")} · {money(c.usage.usd)} · {compactNumber(c.usage.tokens)} {t("agents.tokens")}</p>}
+          {caps && caps.length > 0 && <AgentCapsLine caps={caps} />}
+        </details>
+      )}
       <div className="team-card-actions">
-        <button type="button" className="btn btn-small" disabled={!known || !c.can.chat} onClick={() => selectBot(c.botId)}>
-          <Icon name="chat" size={15} />{t("agents.talk")}<span className="sr-only"> — {c.name}</span>
+        <button type="button" className="btn btn-small xf-agent-talk" disabled={!known || !c.can.chat} onClick={() => selectBot(c.botId)}>
+          <Icon name="chat" size={16} />{t("agents.talk")}<span className="sr-only"> — {c.name}</span>
         </button>
-        {known && (
-          <button type="button" className="btn btn-small btn-ghost" onClick={() => openAgent(c.botId)}>
-            <Icon name="user" size={15} />{t("agents.profile")}<span className="sr-only"> — {c.name}</span>
+        {owned ? (
+          <button type="button" className="btn btn-small xf-btn-soft" onClick={() => openBotSettings(c.botId)}>
+            <Icon name="settings" size={16} />{t("agents.settings")}<span className="sr-only"> — {c.name}</span>
+          </button>
+        ) : known && (
+          <button type="button" className="btn btn-small xf-btn-soft" onClick={() => openAgent(c.botId)}>
+            <Icon name="user" size={16} />{t("agents.profile")}<span className="sr-only"> — {c.name}</span>
           </button>
         )}
-        {!compact && owned && (
-          <button type="button" className="btn btn-small btn-ghost" onClick={() => openBotSettings(c.botId)}>
-            <Icon name="settings" size={15} />{t("agents.settings")}<span className="sr-only"> — {c.name}</span>
-          </button>
+        {known && (
+          <span className="menu-wrap xf-agent-more">
+            <button type="button" className="icon-btn" aria-haspopup="menu" aria-expanded={menu} aria-label={t("xf.agents.more", { name: c.name })} onClick={() => setMenu((v) => !v)}><Icon name="more" size={18} /></button>
+            <Menu open={menu} onClose={() => setMenu(false)} align="right" label={t("xf.agents.more", { name: c.name })}>
+              <MenuItem icon="user" onClick={() => { setMenu(false); openAgent(c.botId); }}>{t("agents.profile")}</MenuItem>
+              {owned && <MenuItem icon="settings" onClick={() => { setMenu(false); openBotSettings(c.botId); }}>{t("agents.settings")}</MenuItem>}
+            </Menu>
+          </span>
         )}
       </div>
     </article>

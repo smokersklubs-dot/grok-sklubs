@@ -91,7 +91,7 @@ test("the pages: real states, the existing flows reused, the exact message of a 
   assert.match(page, /apps\.page\.noLogKept/, "no journal kept: said");
   assert.match(source, /openRef\(item\.provenance!\.ref!\)/, "the exact message through the resolver");
   assert.match(source, /knowledge\.origin\.\$\{item\.provenance\.kind\}/, "an origin not kept: said");
-  assert.match(know, /<table className="readers-table">/, "who reads what: a real table");
+  assert.match(know, /<table className="readers-table[ "]/, "who reads what: a real table");
   assert.match(know, /scope="col"/);
   assert.match(apps, /not_delivered/, "what is not built yet, from the projection");
 });
