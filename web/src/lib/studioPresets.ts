@@ -26,7 +26,7 @@ export const TRANSITION_SECONDS: Record<string, number> = { fade: 0.6, "fade-bla
   "fade-white": 0.8, "slide-right": 0.55, "slide-up": 0.55, "slide-down": 0.55, "zoom-out": 0.6, "blur-dissolve": 0.6,
   // Stylised transitions (studioStylized.ts).
   "wipe-circle": 0.6, "wipe-diamond": 0.6, "wipe-bars": 0.7, "dissolve-noise": 0.8, glitch: 0.35, flash: 0.5, fold: 0.7, "zoom-through": 0.5,
-  pixelate: 0.6, ripple: 0.7, strips: 0.6 };
+  pixelate: 0.6, ripple: 0.7, strips: 0.6, sweep: 0.65, "soft-reveal": 0.8 };
 /** `preferred`: the platform's length (export presets); without it, each transition keeps its own length. */
 export function transitionLength(kind: string, before: number, after: number, preferred?: number) {
   return Math.min(preferred ?? TRANSITION_SECONDS[kind] ?? 0.6, before * 0.45, after * 0.45);
@@ -352,7 +352,7 @@ export function seedOf(text: string) {
 /** The preset names, mirrored from server/src/studiopresets.ts (studio-presets.test.mjs checks they match). */
 export const presetIds = {
   transition: ["fade", "fade-black", "slide", "zoom", "blur", "fade-white", "slide-right", "slide-up", "slide-down", "zoom-out", "blur-dissolve",
-    "wipe-circle", "wipe-diamond", "wipe-bars", "dissolve-noise", "glitch", "flash", "fold", "zoom-through", "pixelate", "ripple", "strips"],
+    "wipe-circle", "wipe-diamond", "wipe-bars", "dissolve-noise", "glitch", "flash", "fold", "zoom-through", "pixelate", "ripple", "strips", "sweep", "soft-reveal"],
   camera: ["ken-burns", "push-in", "parallax"],
   textStyle: ["words", "mask", "letters", "lower-third"],
   look: ["neutral", "warm", "cine", "soft-bw"],
