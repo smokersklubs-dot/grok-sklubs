@@ -74,3 +74,39 @@ export function bakeFixedMaskTrack(layer:StudioLayer, seen:readonly (readonly nu
  const limit=Math.min(48,Math.floor((MAX_LAYER_KEYS-retained)/2));
  return replaceLayerTrack(layer,fitMaskTrack(points,limit));
 }
+
+/** CS04.10: measured similarity transforms on a fixed cover shot. Uses native keyframes only.
+ * Existing scale/rotation animation is refused rather than silently overwritten. */
+export function bakeSimilarityMaskTrack(layer:StudioLayer,rows:readonly (readonly number[])[],
+ crop:readonly [number,number],focus:{x:number;y:number},mediaIn:number):StudioLayerKey[]{
+ if(rows.length<2||rows.length>60||rows.some(r=>r.length!==5||!r.every(Number.isFinite)||r[3]<.65||r[3]>1.6||Math.abs(r[4])>75))
+  throw Error("Invalid or lost similarity sample; mask unchanged.");
+ if(layer.keys?.some(k=>k.p==="scale"||k.p==="rotation"))throw Error("Remove existing scale/rotation animation before similarity tracking.");
+ if(Math.abs(rows[0][3]-1)>1e-6||Math.abs(rows[0][4])>1e-6)throw Error("Invalid initial similarity pose.");
+ const baseScale=layer.scale??1,baseRotation=layer.rotation??0;
+ if(baseScale<=0||rows.some(r=>baseScale*r[3]>20||Math.abs(baseRotation+r[4])>3600))throw Error("Mask transform outside native bounds.");
+ // Validate all timestamps and cover positions with the existing engine.
+ const position=bakeFixedMaskTrack(layer,rows.map(r=>r.slice(0,3)),crop,focus,mediaIn);
+ const retained=position.filter(k=>k.p!=="x"&&k.p!=="y");
+ const limit=Math.floor((MAX_LAYER_KEYS-retained.length)/4);
+ if(limit<2)throw Error("Mask keyframe quota reached");
+ // Fit all four properties together; normalized per-property tolerance at measured timestamps.
+ const points=rows.map(r=>({t:Math.max(0,Math.min(layer.length,Math.round((r[0]-mediaIn)*1000)/1000)),
+  values:[Math.min(1,Math.max(0,Math.min(0,Math.max(1-1/crop[0],.5-focus.x/crop[0]))+r[1]/crop[0])),
+    Math.min(1,Math.max(0,Math.min(0,Math.max(1-1/crop[1],.5-focus.y/crop[1]))+r[2]/crop[1])),
+    baseScale*r[3],baseRotation+r[4]]}));
+ const tolerance=[.001,.001,.02,2];
+ const keep=new Set([0,points.length-1]);const pending:[number,number][]=[[0,points.length-1]];
+ while(pending.length){
+  const [a,b]=pending.pop()!,start=points[a],end=points[b];
+  let worst=1,index=-1;
+  for(let i=a+1;i<b;i++){
+   const p=points[i],f=(p.t-start.t)/(end.t-start.t);
+   const err=Math.max(...p.values.map((v,j)=>Math.abs(v-(start.values[j]+(end.values[j]-start.values[j])*f))/tolerance[j]));
+   if(err>worst){worst=err;index=i;}
+  }
+  if(index>=0){if(keep.size>=limit)throw Error("Similarity keyframe quota cannot preserve measured trajectory.");keep.add(index);pending.push([a,index],[index,b]);}
+ }
+ const props=["x","y","scale","rotation"] as const;
+ return [...retained,...[...keep].sort((a,b)=>a-b).flatMap(i=>props.map((p,j):StudioLayerKey=>({p,t:points[i].t,v:points[i].values[j],e:"linear"})))];
+}

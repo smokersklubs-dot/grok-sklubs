@@ -24,3 +24,10 @@ with tempfile.TemporaryDirectory() as td:
         if i==6:continue
         assert abs(x-(25+i*4+12)/WIDTH)<.04 and abs(y-(25+i+12)/height)<.05,(i,seen)
 print("Actual FFmpeg decoding and local appearance tracking verified, including lost-frame reporting.")
+
+# Exercise the new bounded matcher on textured, translated frames and a lost frame.
+from reframe import report_similarity
+similar=report_similarity(frames.astype(np.float32),height,0,roi)["transforms"]
+assert len(similar)==12 and similar[6][1:]==[-1,-1,0,0],similar
+assert abs(similar[1][1]-(25+4+12)/WIDTH)<.04,similar
+assert abs(similar[1][3]-1)<=.1 and abs(similar[1][4])<=10,similar

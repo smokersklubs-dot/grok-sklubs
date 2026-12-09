@@ -220,6 +220,71 @@ def report_object(frames,height,start,roi):
     return {"aspect":round(WIDTH/height,4),"fps":FPS,"seen":seen}
 
 
+
+def similarity_spots(frames, roi):
+    """Bounded local similarity search; angle in clockwise image degrees, uniform pixel scale.
+    No identity/reidentification. Fixed original template; fail closed on ambiguous matches.
+    """
+    if len(frames)<2 or len(frames)>60:
+        raise ValueError("Similarity tracking supports up to 10 seconds")
+    if not isinstance(roi,dict) or set(roi)!={"x","y","w","h"}:
+        raise ValueError("Invalid tracking region")
+    rx,ry,rw,rh=(roi[k] for k in ("x","y","w","h"))
+    if any(type(v) not in (int,float) or not math.isfinite(v) for v in (rx,ry,rw,rh)) or not (0<=rx<1 and 0<=ry<1 and .04<=rw<=.65 and .04<=rh<=.65 and rx+rw<=1.000001 and ry+rh<=1.000001):
+        raise ValueError("Invalid tracking region")
+    height,width=frames.shape[1:3]
+    pw,ph=round(rw*width),round(rh*height)
+    if min(pw,ph)<12: raise ValueError("Similarity tracking needs at least 12 analysis pixels per axis")
+    x0,y0=min(width-pw,round(rx*width)),min(height-ph,round(ry*height))
+    cx,cy=x0+(pw-1)/2,y0+(ph-1)/2
+    gx,gy=np.meshgrid(np.linspace(-(pw-1)/2,(pw-1)/2,12),np.linspace(-(ph-1)/2,(ph-1)/2,12))
+    gx,gy=gx.ravel(),gy.ravel()
+    original=frames[0,np.rint(cy+gy).astype(int),np.rint(cx+gx).astype(int),:]
+    if float(original.std(axis=0).mean())<8: raise ValueError("Tracking region needs visible texture")
+    result=[[(cx+.5)/width,(cy+.5)/height,1.,0.]]
+    scale,angle=1.,0.
+    # Bound work: at most 60 frames; 5 x 5 transforms, 9 x 9 local centers, plus a small refinement.
+    for frame in frames[1:]:
+        def search(center_x,center_y,scales,angles,offsets):
+            dx,dy=np.meshgrid(offsets,offsets)
+            xx=center_x+dx.ravel(); yy=center_y+dy.ravel()
+            matches=[]
+            for s in scales:
+                if not .65<=s<=1.6: continue
+                for a in angles:
+                    if not -75<=a<=75: continue
+                    rad=math.radians(a)
+                    u=s*(math.cos(rad)*gx-math.sin(rad)*gy)
+                    v=s*(math.sin(rad)*gx+math.cos(rad)*gy)
+                    xs=np.rint(xx[:,None]+u).astype(int);ys=np.rint(yy[:,None]+v).astype(int)
+                    valid=(xs.min(1)>=0)&(xs.max(1)<width)&(ys.min(1)>=0)&(ys.max(1)<height)
+                    ids=np.flatnonzero(valid)
+                    if len(ids)==0: continue
+                    samples=frame[ys[ids],xs[ids],:]
+                    scores=np.abs(samples-original).mean(axis=(1,2))/255
+                    for i,score in zip(ids,scores):
+                        matches.append((float(score),float(xx[i]),float(yy[i]),float(s),float(a)))
+            return sorted(matches)
+        coarse=search(cx,cy,[round(scale+d,3) for d in (-.2,-.1,0,.1,.2)],[angle+d for d in (-20,-10,0,10,20)],np.arange(-12,13,3))
+        if not coarse: result.append(None);continue
+        _,nx,ny,ns,na=coarse[0]
+        fine=search(nx,ny,[round(ns+d,3) for d in (-.05,0,.05)],[na+d for d in (-5,0,5)],np.arange(-2,3))
+        if not fine: result.append(None);continue
+        score,nx,ny,ns,na=fine[0]
+        # Ambiguity at a substantially different pose/location, including alternative coarse candidates.
+        alternatives=[m[0] for m in coarse+fine if abs(m[1]-nx)>pw*.35 or abs(m[2]-ny)>ph*.35 or abs(m[3]-ns)>.14 or abs(m[4]-na)>15]
+        if score>.17 or (alternatives and min(alternatives)-score<.018):
+            result.append(None);continue
+        cx,cy,scale,angle=nx,ny,ns,na
+        result.append([(cx+.5)/width,(cy+.5)/height,scale,angle])
+    return result
+
+def report_similarity(frames,height,start,roi):
+    samples=similarity_spots(frames,roi)
+    transforms=[[round(start+i/FPS,3),-1,-1,0,0] if p is None else [round(start+i/FPS,3),*[round(v,5) for v in p]] for i,p in enumerate(samples)]
+    return {"aspect":round(WIDTH/height,4),"fps":FPS,"seen":[r[:3] for r in transforms],"transforms":transforms}
+
+
 def analyze(request):
     start, length = float(request["start"]), float(request["length"])
     if not math.isfinite(start) or not math.isfinite(length) or not 0 <= start < 86400 or not 0.5 <= length <= 60:
@@ -231,6 +296,8 @@ def analyze(request):
         os.close(fd)
     if request.get("roi") is not None:
         if request.get("two") is True: raise ValueError("Object tracking and split view are mutually exclusive")
+        if request.get("similarity") is True:
+            return report_similarity(frames,height,start,request["roi"])
         return report_object(frames,height,start,request["roi"])
     return report_two(frames, height, start) if request.get("two") is True else report(frames, height, start)
 

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {parseStudioCube} from "../src/studio-cube.js";
 import {validEffects,cleanEffects} from "../src/studioeffects.js";
-import {replaceLayerTrack,bakeFixedMaskTrack} from "../src/studio-layer-track.js";
+import {replaceLayerTrack,bakeFixedMaskTrack,bakeSimilarityMaskTrack} from "../src/studio-layer-track.js";
 import {validLayers,type StudioLayer} from "../src/studiolayers.js";
 import {applyOps} from "../src/studioops.js";
 import type {StudioStory} from "../src/videostudio.js";
@@ -81,4 +81,15 @@ test("track simplification never bridges lost or duplicate rounded observations"
  seen[180]=[30,-1,-1];
  assert.throws(()=>bakeFixedMaskTrack(layer,seen,[1,1],{x:.5,y:.5},0),/lost/);
  assert.throws(()=>bakeFixedMaskTrack({...layer,length:.5},[[0,.5,.5],[.0001,.5,.5],[.167,.5,.5],[.333,.5,.5]],[1,1],{x:.5,y:.5},0),/Duplicate/);
+});
+
+test("similarity tracking emits native rotation and scale and preserves other keys",()=>{
+ const l:StudioLayer={id:"m",kind:"shape",start:0,length:.5,scale:2,rotation:10,keys:[{p:"opacity",t:0,v:.5}]};
+ const rows=[[0,.4,.4,1,0],[.167,.5,.5,1.1,10],[.333,.6,.6,1.2,20]];
+ const keys=bakeSimilarityMaskTrack(l,rows,[1,1],{x:.5,y:.5},0);
+ assert.equal(keys[0].p,"opacity");
+ assert.ok(Math.abs(Number(keys.filter(k=>k.p==="scale").at(-1)?.v)-2.4)<1e-8);
+ assert.equal(keys.filter(k=>k.p==="rotation").at(-1)?.v,30);
+ assert.throws(()=>bakeSimilarityMaskTrack(l,[[0,.4,.4,1,0],[.167,-1,-1,0,0],[.333,.6,.6,1.2,20]],[1,1],{x:.5,y:.5},0),/lost/);
+ assert.throws(()=>bakeSimilarityMaskTrack({...l,keys:[{p:"rotation",t:0,v:0}]},rows,[1,1],{x:.5,y:.5},0),/existing/);
 });
