@@ -82,6 +82,11 @@ export function createCreativeWorkerRegistry(db:DatabaseSync,clock:()=>number=Da
   eligible(id:string,qualified:(id:string)=>boolean):WorkerOffer|null{
    if(!ident(id))return null;const row=get(id);
    return row&&live(row,clock())&&qualified(id)===true?offer(row):null;
+  },
+  // Host-only opaque generation, not returned in status or user-facing tools.
+  generation(id:string):string|null{
+   if(!ident(id))return null;const row=get(id);
+   return row&&live(row,clock())&&row.session?digest(row.session):null;
   }
  };
 }
