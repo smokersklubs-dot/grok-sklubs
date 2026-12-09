@@ -61,7 +61,7 @@ def decode(path_or_fd, start, length):
          "-frames:v", "1", "-vf", f"scale={WIDTH}:-2", "-f", "rawvideo", "-pix_fmt", "gray", "pipe:1"],
         pass_fds=pass_fds, timeout=35)
     height = len(probe) // WIDTH
-    if height < 8:
+    if height < 8 or height > 480:
         raise ValueError("No picture")
     raw = subprocess.check_output(
         ["ffmpeg", "-nostdin", "-v", "error", "-threads", "1", "-protocol_whitelist", "file",
@@ -174,6 +174,54 @@ def two_subjects(frames, height):
     return first, second
 
 
+def object_spots(frames, roi):
+    """Fixed-size appearance matching within a bounded local search. No identity or semantic detection."""
+    if len(frames)==0 or not isinstance(roi,dict) or set(roi)!={"x","y","w","h"}:
+        raise ValueError("Invalid tracking region")
+    vals=[roi[k] for k in ("x","y","w","h")]
+    if any(type(v) not in (int,float) or not math.isfinite(v) for v in vals):
+        raise ValueError("Invalid tracking region")
+    rx,ry,rw,rh=vals
+    if not (0<=rx<1 and 0<=ry<1 and .04<=rw<=.65 and .04<=rh<=.65 and rx+rw<=1.000001 and ry+rh<=1.000001):
+        raise ValueError("Invalid tracking region")
+    height,width=frames.shape[1:3]
+    pw,ph=max(4,round(rw*width)),max(4,round(rh*height))
+    x,y=min(width-pw,round(rx*width)),min(height-ph,round(ry*height))
+    xs=np.linspace(0,pw-1,min(12,pw)).round().astype(int)
+    ys=np.linspace(0,ph-1,min(12,ph)).round().astype(int)
+    def patch(frame,a,b):
+        return frame[b+ys[:,None],a+xs[None,:],:].astype(np.float32)
+    original=patch(frames[0],x,y)
+    # A featureless region has no reliable appearance signature.
+    if float(original.std(axis=(0,1)).mean())<4: raise ValueError("Tracking region needs visible texture")
+    result=[[(x+pw/2)/width,(y+ph/2)/height]]
+    rad_x=max(3,round(width*.12));rad_y=max(3,min(32,round(height*.12)))
+    for frame in frames[1:]:
+        def candidates(step,cx,cy,dx,dy):
+            x0,x1=max(0,cx-dx),min(width-pw,cx+dx)
+            y0,y1=max(0,cy-dy),min(height-ph,cy+dy)
+            for b in sorted(set(range(y0,y1+1,step))|{y1}):
+                for a in sorted(set(range(x0,x1+1,step))|{x1}):
+                    score=float(np.abs(patch(frame,a,b)-original).mean()/255)
+                    yield score,a,b
+        coarse=sorted(candidates(3,x,y,rad_x,rad_y))
+        best=coarse[0]
+        refined=sorted(candidates(1,best[1],best[2],3,3))
+        score,nx,ny=refined[0]
+        distant=[s for s,a,b in coarse if abs(a-nx)>pw*.6 or abs(b-ny)>ph*.6]
+        if score>.20 or (distant and min(distant)-score<.018):
+            result.append(None)
+            continue
+        x,y=nx,ny
+        result.append([(x+pw/2)/width,(y+ph/2)/height])
+    return result
+
+
+def report_object(frames,height,start,roi):
+    seen=[[round(start+i/FPS,3),-1,-1] if spot is None else [round(start+i/FPS,3),round(spot[0],3),round(spot[1],3)] for i,spot in enumerate(object_spots(frames,roi))]
+    return {"aspect":round(WIDTH/height,4),"fps":FPS,"seen":seen}
+
+
 def analyze(request):
     start, length = float(request["start"]), float(request["length"])
     if not math.isfinite(start) or not math.isfinite(length) or not 0 <= start < 86400 or not 0.5 <= length <= 60:
@@ -183,6 +231,9 @@ def analyze(request):
         frames, height = decode(fd, start, length)
     finally:
         os.close(fd)
+    if request.get("roi") is not None:
+        if request.get("two") is True: raise ValueError("Object tracking and split view are mutually exclusive")
+        return report_object(frames,height,start,request["roi"])
     return report_two(frames, height, start) if request.get("two") is True else report(frames, height, start)
 
 
