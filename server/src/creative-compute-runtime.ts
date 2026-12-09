@@ -26,7 +26,7 @@ export function createCreativeRuntime(queue:Queue,o:Options){
   acquire:async(j,w,s)=>{if(o.authorizeExecution(j)!==true)return null;return central.acquire(j,w,s);},
   readInput:async(j,s)=>{s.throwIfAborted();if(o.authorizeExecution(j)!==true)throw Error("execution revoked");return queue.readInput({tenantId:j.tenant,projectId:j.project},j.id);},
   run:async(j,w,l,input,s)=>{if(o.authorizeExecution(j)!==true)throw Error("execution revoked");return broker.run(j,w,l,input,s);}};
- const dispatcher=createCreativeDispatcher(queue,ports,{enabled,journal:o.journal});
+ const dispatcher=createCreativeDispatcher(queue,ports,{enabled,journal:o.journal,authorizeExecution:o.authorizeExecution});
  async function deliver(scope:DeliveryScope,id:string,mode:"model"|"bundle",signal:AbortSignal){
   if(!enabled||o.authorizeDelivery(scope,id)!==true)throw Error("delivery refused");
   const j=queue.read(computeConversationScope(scope),id);

@@ -30,7 +30,7 @@ const bounded=async<T>(fn:(s:AbortSignal)=>Promise<T>,parent:AbortSignal,ms:numb
  signal.throwIfAborted();let listener=()=>{};
  try{return await Promise.race([Promise.resolve().then(()=>{signal.throwIfAborted();return fn(signal);}),new Promise<never>((_,reject)=>{listener=()=>reject(Error("dispatch-deadline"));signal.addEventListener("abort",listener,{once:true});if(signal.aborted)listener();})]);}finally{signal.removeEventListener("abort",listener);}
 };
-export function createCreativeDispatcher(queue:Queue,ports:DispatcherPorts,options:{enabled?:boolean;clock?:()=>number;tickMs?:number;journal?:CentralLeaseJournal}={}){
+export function createCreativeDispatcher(queue:Queue,ports:DispatcherPorts,options:{enabled?:boolean;clock?:()=>number;tickMs?:number;journal?:CentralLeaseJournal;authorizeExecution?:(job:Readonly<Job>)=>boolean}={}){
  const clock=options.clock??Date.now;
  const tick=options.tickMs??5000;
  if(!Number.isSafeInteger(tick)||tick<10||tick>5000)throw Error("invalid dispatch tick");
@@ -44,6 +44,9 @@ export function createCreativeDispatcher(queue:Queue,ports:DispatcherPorts,optio
   const completion=AbortSignal.any([external,deadline]),signal=AbortSignal.any([completion,controller.signal]);
   let result:RunResult|undefined;
   const current=()=>queue.read(scope,job.id);
+  // Re-read current authenticated execution grant at every admission boundary.
+  // Host runtime always supplies the callback; standalone queue tests may omit it.
+  const authorized=()=>{try{return !options.authorizeExecution||options.authorizeExecution(current())===true;}catch{return false;}};
   const quarantine=()=>{try{queue.quarantine(job.id,worker.id,token);}catch{/* persistent expiry remains fail-closed */}return {state:"quarantined" as const,jobId:job.id};};
   const finish=async(state:"succeeded"|"failed"|"cancelled",artifact:string|null)=>{
    // Central release must be acknowledged durably BEFORE local capacity is returned.
@@ -55,21 +58,23 @@ export function createCreativeDispatcher(queue:Queue,ports:DispatcherPorts,optio
     journal.released(job.id,worker.id,lease.id);
    }
    if(current().state==="cancel-requested"){state="cancelled";artifact=null;}
-   else if(completion.aborted&&state==="succeeded"){state="failed";artifact=null;}
+   else if(state==="succeeded"&&(completion.aborted||!authorized())){state="failed";artifact=null;}
    const j=queue.finish(job.id,worker.id,token,state,artifact,true);return {state:j.state,jobId:j.id};
   };
   const refreshLease=async(parent:AbortSignal)=>{
    parent.throwIfAborted();
+   if(!authorized())throw Error("execution revoked");
    const previous=lease;
    if(!previous||!valid(previous,job,worker,clock()))throw Error("lease expired");
    const renewed=await bounded(s=>ports.renew(previous,s),parent,3000);
    parent.throwIfAborted();
    if(!renewed||renewed.id!==previous.id||!valid(renewed,job,worker,clock()))throw Error("lease revoked");
    journal.renewed(renewed);lease=renewed;
+   if(!authorized())throw Error("execution revoked");
   };
   try{
    journal.intent(job.id,worker.id);
-   lease=await bounded(s=>ports.acquire(job,worker,s),signal,3000);
+   lease=authorized()?await bounded(s=>ports.acquire(job,worker,s),signal,3000):null;
    if(lease===null){journal.denied(job.id,worker.id);acquireUncertain=false;return await finish(current().state==="cancel-requested"?"cancelled":"failed",null);}
    if(!valid(lease,job,worker,clock()))return quarantine();
    journal.held(lease);acquireUncertain=false;
@@ -82,10 +87,11 @@ export function createCreativeDispatcher(queue:Queue,ports:DispatcherPorts,optio
    await refreshLease(signal);
    signal.throwIfAborted();queue.start(job.id,worker,token);
    if(!valid(lease,job,worker,clock()))throw Error("lease expired");
+   if(!authorized())throw Error("execution revoked");
    journal.launchIntent(job.id,worker.id,lease.id);
    launchAttempted=true;
    // Attach handlers immediately. A timed-out run is never treated as proof of stop.
-   const run=Promise.resolve().then(()=>ports.run(job,worker,lease!,input,signal)).then(value=>({kind:"done" as const,value}),()=>({kind:"error" as const}));
+   const run=Promise.resolve().then(()=>{if(!authorized())throw Error("execution revoked");return ports.run(job,worker,lease!,input,signal);}).then(value=>({kind:"done" as const,value}),()=>({kind:"error" as const}));
    while(true){
     const event=await bounded(async s=>{
      let timer:ReturnType<typeof setTimeout>|undefined;
