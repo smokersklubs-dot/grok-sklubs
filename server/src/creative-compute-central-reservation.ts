@@ -24,7 +24,7 @@ function request(config:Config,body:Record<string,unknown>,parent:AbortSignal):P
   signal.addEventListener("abort",abort,{once:true});if(signal.aborted){abort();return;}
   conn.on("error",()=>finish(refused()));
   conn.on("connect",()=>{if(signal.aborted){abort();return;}conn.write(payload);});
-  conn.on("data",chunk=>{size+=chunk.length;if(size>4096){finish(refused());return;}chunks.push(chunk);});
+  conn.on("data",chunk=>{if(!Buffer.isBuffer(chunk)){finish(refused());return;}size+=chunk.length;if(size>4096){finish(refused());return;}chunks.push(chunk);});
   conn.on("end",()=>{try{const raw=Buffer.concat(chunks).toString("utf8");if(!raw.endsWith("\n")||raw.trim().includes("\n"))throw refused();const result:unknown=JSON.parse(raw);if(!object(result)||result.ok!==true||!Object.hasOwn(result,"value"))throw refused();finish(undefined,result.value);}catch{finish(refused());}});
   conn.on("close",()=>{if(!done)finish(refused());});
  });

@@ -41,7 +41,7 @@ export async function startCreativeWorkerTransport(registry:CreativeWorkerRegist
   const timer=setTimeout(()=>socket.destroy(),DEADLINE);
   socket.on("error",()=>socket.destroy());
   socket.on("close",()=>{clearTimeout(timer);sockets.delete(socket);});
-  socket.on("data",b=>{total+=b.length;if(total>MAX){socket.destroy();return;}chunks.push(b);});
+  socket.on("data",b=>{if(!Buffer.isBuffer(b)){socket.destroy();return;}total+=b.length;if(total>MAX){socket.destroy();return;}chunks.push(b);});
   // Require EOF after one frame, so trailing requests cannot execute.
   socket.on("end",()=>{
    if(handled)return;handled=true;
@@ -90,7 +90,7 @@ export function createCreativeWorkerTransportClient(path:string,id:string,key:st
    conn.on("error",abort);conn.on("close",()=>{if(!done)abort();});
    signal.addEventListener("abort",abort,{once:true});if(signal.aborted){abort();return;}
    conn.on("connect",()=>{if(signal.aborted){abort();return;}conn.end(payload);});
-   conn.on("data",b=>{total+=b.length;if(total>MAX){abort();return;}chunks.push(b);});
+   conn.on("data",b=>{if(!Buffer.isBuffer(b)){abort();return;}total+=b.length;if(total>MAX){abort();return;}chunks.push(b);});
    conn.on("end",()=>{try{const raw=Buffer.concat(chunks).toString("utf8");if(!raw.endsWith("\n")||raw.slice(0,-1).includes("\n"))throw fail();const x:unknown=JSON.parse(raw);if(!record(x)||x.ok!==true)throw fail();finish(undefined,x);}catch{abort();}});
   });
  }

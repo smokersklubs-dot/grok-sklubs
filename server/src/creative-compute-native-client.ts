@@ -22,7 +22,7 @@ export function createNativeBrokerPorts(c:Config){
    conn.on("error",()=>finish(fail()));conn.on("close",()=>{if(!ended)finish(fail());});
    signal.addEventListener("abort",abort,{once:true});if(signal.aborted){abort();return;}
    conn.on("connect",()=>{if(signal.aborted){abort();return;}conn.write(payload);});
-   conn.on("data",b=>{total+=b.length;if(total>cap){finish(fail());return;}chunks.push(b);});
+   conn.on("data",b=>{if(!Buffer.isBuffer(b)){finish(fail());return;}total+=b.length;if(total>cap){finish(fail());return;}chunks.push(b);});
    conn.on("end",()=>{try{const raw=Buffer.concat(chunks).toString("utf8");if(!raw.endsWith("\n")||raw.trim().includes("\n"))throw fail();const x:unknown=JSON.parse(raw);if(!record(x)||x.ok!==true||!Object.hasOwn(x,"value"))throw fail();finish(undefined,x.value);}catch{finish(fail());}});
   });
  }
