@@ -3,6 +3,9 @@
 Ce guide explique, étape par étape et sans Mac, comment envoyer l'appli mobile Sklubot (dossier `mobile/`) sur les deux
 boutiques. Tout ce qui peut être préparé à l'avance l'est déjà : il ne reste que ce qui demande **tes** comptes.
 
+Notifications push, règles des boutiques (suppression de compte, achats, signalement, confidentialité) et comptes à
+créer pour le push : [`STORES.md`](STORES.md).
+
 Ce qui est prêt dans le dépôt :
 
 | Quoi | Où |
