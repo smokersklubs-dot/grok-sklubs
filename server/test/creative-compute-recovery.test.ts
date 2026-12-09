@@ -1,0 +1,67 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {DatabaseSync} from "node:sqlite";
+import {mkdtempSync,rmSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {createCreativeQueue,type WorkerOffer} from "../src/creative-compute-queue.js";
+import {createCentralLeaseJournal} from "../src/creative-compute-lease-journal.js";
+
+const units={cpu:1,ramMiB:2048,gpu:0,vramMiB:0};
+const worker:WorkerOffer={id:"contabo-linux",engines:["blender-cpu"],capacity:units,privateTenant:null,production:true,paid:false};
+const scope={tenantId:"alice",projectId:"one"};
+const limits={globalJobs:4,tenantJobs:4,tenantActive:1,maxRecords:10,capacity:units};
+function setup(db:DatabaseSync,clock:()=>number){
+ const q=createCreativeQueue(db,limits,()=>true,clock);
+ const j=createCentralLeaseJournal(db,clock);
+ return {q,j};
+}
+function claim(q:ReturnType<typeof createCreativeQueue>,key:string){
+ const job=q.enqueue(scope,{key,operation:"blender-render",engine:"blender-cpu",inputDigest:"a".repeat(64),priority:0,units});
+ assert.equal(q.claim(worker,1000)?.job.id,job.id);
+ return job;
+}
+test("restart after central release reconciles only failed, never replay or success",t=>{
+ const dir=mkdtempSync(join(tmpdir(),"cm07-recover-"));t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ const file=join(dir,"queue.db");let now=1000;
+ let db=new DatabaseSync(file);const {q,j}=setup(db,()=>now);
+ const a=claim(q,"one");
+ j.intent(a.id,worker.id);j.held({id:"lease",jobId:a.id,workerId:worker.id,expiresAt:30000});
+ j.launchIntent(a.id,worker.id,"lease");j.stopped(a.id,worker.id,"lease");
+ j.beginRelease(a.id,worker.id,"lease");j.released(a.id,worker.id,"lease");
+ db.close();now=5000;db=new DatabaseSync(file);try{
+ const {q:k}=setup(db,()=>now);
+ assert.equal(k.recoveryCandidates()[0]?.phase,"released");
+ assert.equal(k.usage().cpu,1);
+ assert.throws(()=>k.reconcileJournaled(a.id,"wrong-worker"));
+ const recovered=k.reconcileJournaled(a.id,worker.id);
+ assert.equal(recovered.state,"failed");assert.equal(recovered.artifact,null);
+ assert.equal(k.usage().cpu,0);assert.equal(k.claim(worker),null);
+ assert.throws(()=>k.reconcileJournaled(a.id,worker.id));
+ }finally{db.close();}
+});
+test("ambiguous intent, held and launch-intent never free resources",t=>{
+ for(const phase of ["intent","held","launch-intent"]){
+  const db=new DatabaseSync(":memory:");try{
+   let now=1000;const {q,j}=setup(db,()=>now);const a=claim(q,"one");
+   j.intent(a.id,worker.id);
+   if(phase!=="intent")j.held({id:"lease",jobId:a.id,workerId:worker.id,expiresAt:30000});
+   if(phase==="launch-intent")j.launchIntent(a.id,worker.id,"lease");
+   now=5000;assert.equal(q.recoveryCandidates().length,0);
+   assert.throws(()=>q.reconcileJournaled(a.id,worker.id));assert.equal(q.usage().cpu,1);
+  }finally{db.close();}
+ }
+});
+test("pending release requires recorded acknowledgement; denied claims can reconcile",t=>{
+ const db=new DatabaseSync(":memory:");t.after(()=>db.close());
+ let now=1000;const {q,j}=setup(db,()=>now);const a=claim(q,"one");
+ j.intent(a.id,worker.id);j.held({id:"lease",jobId:a.id,workerId:worker.id,expiresAt:30000});j.beginRelease(a.id,worker.id,"lease");
+ now=5000;assert.equal(q.recoveryCandidates()[0]?.phase,"release-pending");
+ assert.throws(()=>q.reconcileJournaled(a.id,worker.id));assert.equal(q.usage().cpu,1);
+ j.released(a.id,worker.id,"lease");q.reconcileJournaled(a.id,worker.id);
+ const b=claim(q,"two");j.intent(b.id,worker.id);j.denied(b.id,worker.id);
+ assert.equal(q.recoveryCandidates().length,0);
+ now=9000;assert.equal(q.recoveryCandidates()[0]?.phase,"denied");
+ assert.equal(q.reconcileJournaled(b.id,worker.id).state,"failed");
+ assert.equal(q.usage().cpu,0);
+});
