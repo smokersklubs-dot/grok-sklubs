@@ -23,11 +23,18 @@ test("the app's style sheets use logical properties: no margin-left, padding-rig
   // left: 50% + translateX(-50%) stays physical on purpose (it is symmetric).
   const SKIP = new Set(["landing.css", "launch.css", "workdemo.css", "landingwork.css", "rtl.css", "fonts.css"]);
   const PHYSICAL = /(?:^|[;{\s])(margin-left|margin-right|padding-left|padding-right|border-left|border-right|border-(?:top|bottom)-(?:left|right)-radius|text-align:\s*(?:left|right)\b|float:\s*(?:left|right)\b|(?<![\w-])(?:left|right)\s*:(?!\s*(?:50%|calc\(50%)))/;
+  // Component sheets too, except the video studio, the remote screens and the image annotator, whose positions are
+  // coordinates on a timeline or a picture (inline left/top), not text layout.
+  const COORDINATES = /^(Landing|Studio|VideoStudio|TouchScreen|Computer|ImageAnnotate)/;
   const left = [];
-  for (const f of readdirSync(new URL("../src/styles/", import.meta.url))) {
-    if (!f.endsWith(".css") || SKIP.has(f)) continue;
-    read(`../src/styles/${f}`).split("\n").forEach((line, i) => { if (PHYSICAL.test(line.replace(/\/\*.*?\*\//g, ""))) left.push(`${f}:${i + 1}: ${line.trim().slice(0, 100)}`); });
+  const sheets = [
+    ...readdirSync(new URL("../src/styles/", import.meta.url)).filter((f) => !SKIP.has(f)).map((f) => `../src/styles/${f}`),
+    ...readdirSync(new URL("../src/components/", import.meta.url)).filter((f) => !COORDINATES.test(f)).map((f) => `../src/components/${f}`),
+  ].filter((f) => f.endsWith(".css"));
+  for (const f of sheets) {
+    read(f).split("\n").forEach((line, i) => { if (PHYSICAL.test(line.replace(/\/\*.*?\*\//g, ""))) left.push(`${f}:${i + 1}: ${line.trim().slice(0, 100)}`); });
   }
+  assert.ok(sheets.length > 60);
   assert.deepEqual(left, []);
 });
 

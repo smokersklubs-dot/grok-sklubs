@@ -14,7 +14,7 @@
 .tmd-item .warn-text { display: flex; gap: 5px; align-items: flex-start; }
 .tmd-item .warn-text .icon { flex: none; margin-top: 2px; }
 .tmd-block { border: 1px solid var(--border); border-radius: var(--r-lg); padding: 12px 14px; background: var(--surface); }
-.tmd-block legend { float: left; width: 100%; }
+.tmd-block legend { float: inline-start; width: 100%; }
 .tmd-block legend + * { clear: both; }
 .tmd-members { display: flex; flex-wrap: wrap; gap: 4px; }
 .tmd-connectors { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }

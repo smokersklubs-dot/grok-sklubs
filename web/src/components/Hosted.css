@@ -45,7 +45,7 @@
 
 /* Administration. */
 .app-settings-content.is-wide { max-width: 1060px; }
-.hosted-table .pill { margin-left: 0; }
+.hosted-table .pill { margin-inline-start: 0; }
 .hosted-cell-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
 .hosted-tabs { flex-wrap: wrap; max-width: 100%; }
 .hosted-table td, .hosted-table th { vertical-align: middle; }
@@ -63,7 +63,7 @@
 .hosted-plan-editors { display: flex; flex-direction: column; gap: 12px; }
 .hosted-plan-editor { display: flex; flex-direction: column; gap: 10px; }
 .hosted-plan-editor-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.hosted-plan-editor-head code { font-weight: 400; margin-left: 6px; }
+.hosted-plan-editor-head code { font-weight: 400; margin-inline-start: 6px; }
 .hosted-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 12px; }
 .hosted-form-grid.is-numbers { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end; }
 .hosted-form-grid .field { margin: 0; min-width: 0; }
@@ -73,7 +73,7 @@
 .hosted-link { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .hosted-link code { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; padding: 6px 9px; border-radius: var(--r-sm, 6px); background: var(--hover); font-size: 12.5px; }
 .hosted-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.hosted-list .pill { margin-left: 8px; }
+.hosted-list .pill { margin-inline-start: 8px; }
 .hosted-engines { margin-top: 12px; }
 .hosted-settings { display: flex; flex-direction: column; gap: 12px; }
 .hosted-settings .field-hint { margin: -4px 0 0; }

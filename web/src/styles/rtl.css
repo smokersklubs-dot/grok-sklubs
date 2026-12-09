@@ -23,3 +23,6 @@
 
 /* Small movements on hover / entrance that point forward. */
 [dir="rtl"] .pub-btn:hover .pub-btn-arrow { transform: translateX(-4px); }
+
+/* Big numbers and amounts ("1 480 €", "12%") keep their order: they read left to right unless they start with Arabic. */
+[dir="rtl"] .bcard-value, [dir="rtl"] .today-stat-value, [dir="rtl"] .today-bar-value { unicode-bidi: plaintext; text-align: right; }

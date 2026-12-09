@@ -1,6 +1,6 @@
 /* The chat's preview card of a published page (PagePreview.tsx). */
 .page-preview { margin: 6px 0 0; width: min(100%, 640px); border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); overflow: hidden; }
-.page-preview-head { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; color: var(--text); font-size: 13.5px; font-weight: 600; border-bottom: 1px solid var(--border); }
+.page-preview-head { display: flex; align-items: center; gap: 8px; padding-block: 6px; padding-inline: 12px 6px; color: var(--text); font-size: 13.5px; font-weight: 600; border-bottom: 1px solid var(--border); }
 .page-preview-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .page-preview-toggle { flex: none; min-height: 36px; }
 .page-preview-frame { position: relative; height: 340px; background: var(--surface-2); }

@@ -14,7 +14,7 @@
 .portable-detail summary { cursor: pointer; min-height: 44px; padding: 10px 0; }
 .portable-detail pre, .portable-source code { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
 .portable-detail pre { padding: 10px; border: 1px solid var(--border); border-radius: 8px; max-height: 360px; overflow: auto; }
-.portable-messages { padding-left: 20px; }
+.portable-messages { padding-inline-start: 20px; }
 .portable-messages > li { margin: 14px 0; }
 .portable-message-text { font: inherit; line-height: 1.5; }
 .portable-provenance { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(0, 3fr); gap: 8px; }

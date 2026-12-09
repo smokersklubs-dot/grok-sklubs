@@ -1,9 +1,9 @@
 /* « Contrôle de sécurité des compétences » (SkillScan.tsx): what the check found in a skill's text, and the list of
    « Vérifier mes compétences ». */
-.scan-box { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 4px 0 0; padding: 8px 10px; border-radius: var(--r-md); border: 1px solid var(--border); border-left-width: 3px; background: var(--surface); color: var(--text); font-size: 13px; font-weight: 400; text-align: left; }
-.scan-box.is-danger { border-left-color: var(--danger); }
-.scan-box.is-warning { border-left-color: var(--warn); }
-.scan-box.is-info { border-left-color: var(--info); }
+.scan-box { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 4px 0 0; padding: 8px 10px; border-radius: var(--r-md); border: 1px solid var(--border); border-inline-start-width: 3px; background: var(--surface); color: var(--text); font-size: 13px; font-weight: 400; text-align: start; }
+.scan-box.is-danger { border-inline-start-color: var(--danger); }
+.scan-box.is-warning { border-inline-start-color: var(--warn); }
+.scan-box.is-info { border-inline-start-color: var(--info); }
 .scan-head { display: flex; gap: 6px; align-items: flex-start; margin: 0; font-weight: 650; line-height: 1.4; }
 .scan-head .icon { flex: none; margin-top: 2px; }
 .is-danger > .scan-head .icon { color: var(--danger); }
@@ -41,12 +41,12 @@
 .scan-entry-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
 .scan-entry-name { margin: 0; font-size: 15px; font-weight: 650; color: var(--text); overflow-wrap: anywhere; }
 .scan-entry-bot { font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
-.scan-entry .scan-box { margin-top: 0; border: 0; border-left: 3px solid var(--border); border-radius: 0; padding: 2px 0 2px 10px; background: none; }
-.scan-entry .scan-box.is-danger { border-left-color: var(--danger); }
-.scan-entry .scan-box.is-warning { border-left-color: var(--warn); }
-.scan-entry .scan-box.is-info { border-left-color: var(--info); }
+.scan-entry .scan-box { margin-top: 0; border: 0; border-inline-start: 3px solid var(--border); border-radius: 0; padding-block: 2px; padding-inline: 10px 0; background: none; }
+.scan-entry .scan-box.is-danger { border-inline-start-color: var(--danger); }
+.scan-entry .scan-box.is-warning { border-inline-start-color: var(--warn); }
+.scan-entry .scan-box.is-info { border-inline-start-color: var(--info); }
 .scan-limits { display: flex; gap: 6px; align-items: flex-start; margin: 12px 0 0; }
 .scan-limits .icon { flex: none; margin-top: 2px; }
 .skill-import .scan-found { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
-.skl-found-row > .scan-box { margin: 0 10px 10px 38px; }
-@media (max-width: 520px) { .skl-found-row > .scan-box { margin-left: 10px; } }
+.skl-found-row > .scan-box { margin-block: 0 10px; margin-inline: 38px 10px; }
+@media (max-width: 520px) { .skl-found-row > .scan-box { margin-inline-start: 10px; } }

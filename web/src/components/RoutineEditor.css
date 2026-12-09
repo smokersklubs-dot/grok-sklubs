@@ -11,7 +11,7 @@
 .routine-preview .is-error { color: var(--danger); }
 .routine-edit-form .row-end, .routine-approve-form .row-end { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .routine-approve-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.routine-approve-quote { margin: 0; padding: 6px 10px; border-left: 3px solid var(--border-strong); color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 140px; overflow: auto; }
+.routine-approve-quote { margin: 0; padding: 6px 10px; border-inline-start: 3px solid var(--border-strong); color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 140px; overflow: auto; }
 .work-models { display: grid; gap: 6px; margin-top: 10px; }
 .work-models p { margin: 0; }
 @media (max-width: 560px) { .routine-edit-form .form-cols, .routine-approve-form .form-cols, .work-models-cols { grid-template-columns: 1fr; } }
