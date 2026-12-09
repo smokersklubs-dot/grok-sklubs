@@ -6,6 +6,9 @@ import {createCharacter,loadLocalCharacter} from './character.mjs';
 import {createEnvironment,cameraShot,spatialTone} from './environment.mjs';
 import {newEconomy,action,createTrace} from './simulation.mjs';
 import {checkpoint,readCheckpoint,portableProject} from './project-bridge.mjs';
+import {createEncounter,encounterStep} from './combat.mjs';
+import {validateTimeline,sampleTimeline} from './cinematic.mjs';
+import {catalog,exportAsset,download} from './assets.mjs';
 const status=document.querySelector('#status'),view=document.querySelector('#view');
 async function boot(){
  let rows=demoRows;
@@ -40,7 +43,20 @@ async function boot(){
  
  const keys=new Set(),allowed=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','KeyZ','KeyQ','Space','KeyC']);
  let state=initialState(),overview=false,clock=0,acc=0,last=performance.now(),audio=null;
- let economy=newEconomy(),trace=createTrace(36000),traceStart=null;
+ let economy=newEconomy(),trace=createTrace(36000),traceStart=null,encounter=null,attack=false,heal=false,cinema=null,cinemaStart=0;
+ const enemies=new Map(),combatHud=document.querySelector('#combat-status'),gear=document.querySelector('#gear');
+ const combatToggle=document.querySelector('#combat');
+ combatToggle.onclick=()=>{if(encounter)return;encounter=createEncounter(rows,level);combatToggle.disabled=true;document.querySelector('#save').disabled=true;document.querySelector('#load').disabled=true;document.querySelector('#export-trace').disabled=true;for(const e of encounter.enemies){const c=createCharacter(0xe27973);scene.add(c.root);enemies.set(e.id,c);}combatHud.textContent='Combat actif — sauvegarde et replay exploration désactivés.';};
+ document.querySelector('#attack').onclick=()=>attack=true;document.querySelector('#heal').onclick=()=>heal=true;
+ const library=document.querySelector('#asset');for(const a of catalog){const o=document.createElement('option');o.value=a.id;o.textContent=a.name;library.append(o);}
+ for(const [id,binary] of [['export-glb',true],['export-gltf',false]])document.querySelector('#'+id).onclick=async()=>{try{const v=await exportAsset(library.value,binary);download(binary?v:JSON.stringify(v),library.value+(binary?'.glb':'.gltf'),binary?'model/gltf-binary':'model/gltf+json');notice.textContent='Ressource exportée.';}catch(e){notice.textContent='Export refusé : '+e.message;}};
+ const edit=document.querySelector('#timeline');
+ const center=[(level.width-1)/2,0,(level.height-1)/2];
+ edit.value=JSON.stringify([{time:0,position:[center[0]+5,7,center[2]+5],target:center,fov:54},{time:4,position:[center[0]-5,6,center[2]+3],target:center,fov:45},{time:8,position:[center[0],10,center[2]+5],target:center,fov:54}],null,2);
+ document.querySelector('#play-cinema').onclick=()=>{try{cinema=validateTimeline(JSON.parse(edit.value));cinemaStart=performance.now();keys.clear();notice.textContent='Lecture cinématique.';}catch(e){notice.textContent=e.message;}};
+ document.querySelector('#stop-cinema').onclick=()=>{cinema=null;camera.fov=54;camera.updateProjectionMatrix();};
+ document.querySelector('#export-cinema').onclick=()=>{try{download(JSON.stringify(validateTimeline(JSON.parse(edit.value)),null,2),'camera-timeline.json','application/json');}catch(e){notice.textContent=e.message;}};
+ 
  const hudWorld=document.querySelector('#world-stats'),shop=document.querySelector('#shop'),quality=document.querySelector('#quality');
  const updateEconomy=()=>{shop.textContent='Pièces : '+economy.coins+' · Potions : '+economy.potions+' · Santé : '+economy.health;};
  document.querySelector('#buy').onclick=()=>{try{economy=action(economy,{type:'buy'});updateEconomy();notice.textContent='Potion achetée.';}catch(e){notice.textContent=e.message;}};
@@ -61,9 +77,10 @@ async function boot(){
  function resize(){const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}addEventListener('resize',resize);resize();
  traceStart=checkpoint(rows,level,state,body.translation(),economy);
  const on=(...k)=>k.some(x=>keys.has(x));
- function step(){clock+=1/60;if(state.won)return;const m=movement(Number(on('ArrowRight','KeyD'))-Number(on('ArrowLeft','KeyA','KeyQ')),Number(on('ArrowDown','KeyS'))-Number(on('ArrowUp','KeyW','KeyZ')));
+ function step(){clock+=1/60;if(state.won||cinema||encounter?.hp===0)return;const m=movement(Number(on('ArrowRight','KeyD'))-Number(on('ArrowLeft','KeyA','KeyQ')),Number(on('ArrowDown','KeyS'))-Number(on('ArrowUp','KeyW','KeyZ')));
  const jump=on('Space');physics.step({x:m.x,z:m.z,jump});
- const r=advance(level,state,body.translation());state=r.state;trace.record({x:m.x,z:m.z,jump},body.translation());for(const e of r.events){if(e.type==='collect'){gems.get(e.id).visible=false;economy=action(economy,{type:'reward',id:e.id});updateEconomy();}try{spatialTone(audio,e.type==='collect'?gems.get(e.id).position:portal.position,camera,e.type==='win');}catch{tone(e.type==='win');}}if(m.x||m.z)avatar.rotation.y=Math.atan2(m.x,m.z);
+ if(encounter){const e=encounterStep(rows,encounter,body.translation(),{attack,heal,equip:gear.value});encounter=e.state;attack=false;heal=false;for(const n of encounter.enemies){const c=enemies.get(n.id);c.root.visible=n.hp>0;c.root.position.set(n.x,.65,n.z);c.animate(clock,n.mode==='pursue'||n.mode==='retreat'||n.mode==='patrol');}for(const o of gear.options)o.disabled=!encounter.unlocked.includes(o.value);combatHud.textContent='PV '+encounter.hp+' · XP '+encounter.xp+' · potions '+encounter.potions+' · ennemis '+encounter.enemies.filter(e=>e.hp>0).length+(encounter.hp===0?' · Défaite':'');}
+ const r=advance(level,state,body.translation());state=r.state;if(!encounter)trace.record({x:m.x,z:m.z,jump},body.translation());for(const e of r.events){if(e.type==='collect'){gems.get(e.id).visible=false;economy=action(economy,{type:'reward',id:e.id});updateEconomy();}try{spatialTone(audio,e.type==='collect'?gems.get(e.id).position:portal.position,camera,e.type==='win');}catch{tone(e.type==='win');}}if(m.x||m.z)avatar.rotation.y=Math.atan2(m.x,m.z);
  character.animate(clock,!!(m.x||m.z));
  if(imported){const desired=imported.clips.find(n=>(m.x||m.z?/walk|run/i:/idle/i).test(n));if(desired)imported.play(desired);imported.update(1/60);}
  if(!guidePath.length||(state.tick-pathTick>=30&&Math.abs(guide.position.x-Math.round(guide.position.x))<.001&&Math.abs(guide.position.z-Math.round(guide.position.z))<.001)){const gp={x:Math.round(guide.position.x),z:Math.round(guide.position.z)};guidePath=guideTarget(rows,gp,state.inventory).slice(1);pathTick=state.tick;}
@@ -74,7 +91,7 @@ async function boot(){
  
  const open=state.inventory.length===level.crystals.length;portal.material.color.setHex(open?0x57e6a1:0xe26e60);
  status.textContent=state.won?'Victoire ! Tous les cristaux récupérés.':('Inventaire : '+state.inventory.length+'/'+level.crystals.length+' · '+(open?'Sortie ouverte': 'Sortie verrouillée')+(Math.hypot(p.x-guide.position.x,p.z-guide.position.z)<2?' · Guide : '+questState(level,state).dialogue:''));
- const target=overview?new THREE.Vector3((level.width-1)/2,Math.max(level.width,level.height)*1.6,level.height*1.35):new THREE.Vector3(p.x+3.3,p.y+5,p.z+5.8);const look=overview?new THREE.Vector3((level.width-1)/2,0,(level.height-1)/2):new THREE.Vector3(p.x,p.y+.5,p.z);cameraShot(camera,target,look,overview?[]:walls,dt);const a=environment.update(Math.floor(clock*60),dt,light,hemi);hudWorld.textContent=Math.floor(a.hour)+' h · '+({clear:'Soleil',cloudy:'Nuages',rain:'Pluie'}[a.weather])+' · '+renderer.info.render.calls+' appels GPU';renderer.render(scene,camera);requestAnimationFrame(frame);}
+ const target=overview?new THREE.Vector3((level.width-1)/2,Math.max(level.width,level.height)*1.6,level.height*1.35):new THREE.Vector3(p.x+3.3,p.y+5,p.z+5.8);const look=overview?new THREE.Vector3((level.width-1)/2,0,(level.height-1)/2):new THREE.Vector3(p.x,p.y+.5,p.z);if(cinema){const t=(now-cinemaStart)/1000,k=sampleTimeline(cinema,t);camera.position.fromArray(k.position);camera.lookAt(new THREE.Vector3().fromArray(k.target));camera.fov=k.fov;camera.updateProjectionMatrix();if(t>=cinema.at(-1).time){cinema=null;camera.fov=54;camera.updateProjectionMatrix();}}else cameraShot(camera,target,look,overview?[]:walls,dt);const a=environment.update(Math.floor(clock*60),dt,light,hemi);hudWorld.textContent=Math.floor(a.hour)+' h · '+({clear:'Soleil',cloudy:'Nuages',rain:'Pluie'}[a.weather])+' · '+renderer.info.render.calls+' appels GPU';renderer.render(scene,camera);requestAnimationFrame(frame);}
  camera.position.set(level.spawn.x+3,6,level.spawn.z+6);requestAnimationFrame(frame);
 }
 boot().catch(err=>{console.error(err);status.textContent='Échec de démarrage du moteur 3D : '+String(err.message||err);});
