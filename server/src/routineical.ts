@@ -72,6 +72,24 @@ const stamp = (t: number) => new Date(t).toISOString().replace(/[-:]/g, "").repl
 
 export interface FeedEvent { uid: string; start: number; summary: string; description: string }
 
+/**
+ * When a scheduled or one-off routine runs between `from` and `end` (at most `max` times): the feed below and the
+ * week view of the web app (routineweek.ts) read the same times.
+ */
+export function runTimes(r: { trigger: string; schedule: string; timezone: string; runAt: number | null; lastRunAt: number | null }, from: number, end: number, max = MAX_PER_ROUTINE): number[] {
+  if (r.trigger === "once") return r.runAt && !r.lastRunAt && r.runAt >= from && r.runAt <= end ? [r.runAt] : [];
+  if (r.trigger !== "cron") return [];
+  const out: number[] = [];
+  let t = from;
+  for (let i = 0; i < max; i++) {
+    const next = nextRun(r.schedule, r.timezone, t);
+    if (!next || next > end) break;
+    out.push(next);
+    t = next;
+  }
+  return out;
+}
+
 /** The next DAYS days of runs of this account's routines that run at set times (scheduled, once), on bots not paused. */
 export function feedEvents(userId: string, from = Date.now()): FeedEvent[] {
   const locale = users.localeOf(userId);
@@ -83,17 +101,7 @@ export function feedEvents(userId: string, from = Date.now()): FeedEvent[] {
       if (!r.enabled || (r.trigger !== "cron" && r.trigger !== "once")) continue;
       const summary = `${bot.name} — ${r.name}`;
       const description = describeRoutine(r, locale);
-      if (r.trigger === "once") {
-        if (r.runAt && !r.lastRunAt && r.runAt >= from && r.runAt <= end) out.push({ uid: `${r.id}-${r.runAt}@sklubot`, start: r.runAt, summary, description });
-        continue;
-      }
-      let t = from;
-      for (let i = 0; i < MAX_PER_ROUTINE; i++) {
-        const next = nextRun(r.schedule, r.timezone, t);
-        if (!next || next > end) break;
-        out.push({ uid: `${r.id}-${next}@sklubot`, start: next, summary, description });
-        t = next;
-      }
+      for (const start of runTimes(r, from, end)) out.push({ uid: `${r.id}-${start}@sklubot`, start, summary, description });
     }
   }
   return out.sort((a, b) => a.start - b.start).slice(0, MAX_EVENTS);
