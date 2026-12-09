@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import RAPIER from '@dimforge/rapier3d-compat';
+import {makePhysics} from './physics.mjs';
 import {parseLevel,movement,initialState,advance,demoRows} from './rules.mjs';
 import {guideTarget,questState,makeSave,validateSave} from './world.mjs';
 import {createCharacter,loadLocalCharacter} from './character.mjs';
@@ -8,11 +8,9 @@ import {newEconomy,action,createTrace} from './simulation.mjs';
 import {checkpoint,readCheckpoint,portableProject} from './project-bridge.mjs';
 const status=document.querySelector('#status'),view=document.querySelector('#view');
 async function boot(){
- await RAPIER.init();
  let rows=demoRows;
  try{const candidate=JSON.parse(sessionStorage.getItem('cm064-world'));if(candidate){parseLevel(candidate);rows=candidate;}}catch{}
- const level=parseLevel(rows),world=new RAPIER.World({x:0,y:-9.81,z:0});
- world.timestep=1/60;
+ const level=parseLevel(rows),physics=await makePhysics(level),body=physics.body;
  const scene=new THREE.Scene();scene.background=new THREE.Color(0x101522);scene.fog=new THREE.Fog(0x101522,13,35);
  const camera=new THREE.PerspectiveCamera(54,1,.1,80),renderer=new THREE.WebGLRenderer({antialias:true});
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.shadowMap.enabled=true;view.append(renderer.domElement);
@@ -20,7 +18,7 @@ async function boot(){
  const light=new THREE.DirectionalLight(0xffe6bf,2.8);light.position.set(6,12,4);light.castShadow=true;light.shadow.mapSize.set(1024,1024);light.target.position.set(4,0,3);scene.add(light,light.target);
  const material=c=>new THREE.MeshStandardMaterial({color:c,roughness:.65});
  const wallMat=material(0x35485c),floorMat=material(0x233541);
- function box(x,y,z,w,h,d,mat,collide=true){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);if(collide)world.createCollider(RAPIER.ColliderDesc.cuboid(w/2,h/2,d/2).setTranslation(x,y,z));return m;}
+ function box(x,y,z,w,h,d,mat){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m;}
  box((level.width-1)/2,-.12,(level.height-1)/2,level.width,.24,level.height,floorMat);
  const walls=level.walls.map(p=>box(p.x,1,p.z,1,2,1,wallMat));const environment=createEnvironment(scene,level,42);
  const grid=new THREE.GridHelper(Math.max(level.width,level.height),Math.max(level.width,level.height),0x466579,0x304756);grid.position.set((level.width-1)/2,.003,(level.height-1)/2);scene.add(grid);
@@ -30,8 +28,6 @@ async function boot(){
  const crystalMat=new THREE.MeshStandardMaterial({color:0x70e9ff,emissive:0x176c83,metalness:.25,roughness:.25});
  const gems=new Map(level.crystals.map(c=>{const m=new THREE.Mesh(new THREE.OctahedronGeometry(.23),crystalMat);m.position.set(c.x,.6,c.z);scene.add(m);return [c.id,m];}));
  const portal=box(level.exit.x,.025,level.exit.z,.75,.05,.75,material(0xe26e60),false);
- const body=world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(level.spawn.x,.65,level.spawn.z));
- const collider=world.createCollider(RAPIER.ColliderDesc.capsule(.35,.25),body),controller=world.createCharacterController(.02);
  const avatar=new THREE.Group(),torso=new THREE.Mesh(new THREE.CapsuleGeometry(.25,.7,6,12),material(0x81d8aa));torso.castShadow=true;avatar.add(torso);
  const eye=new THREE.Mesh(new THREE.SphereGeometry(.085,12,8),material(0x152832));eye.position.set(0,.27,.25);avatar.add(eye);scene.add(avatar);
  const character=createCharacter(),guideCharacter=createCharacter(0xe8c06a),guide=guideCharacter.root;
@@ -43,7 +39,7 @@ async function boot(){
  file.onchange=async()=>{if(loading||!file.files[0]||imported)return;loading=true;try{const a=await loadLocalCharacter(file.files[0]);avatar.remove(character.root);avatar.add(a.root);imported=a;const clip=a.clips.find(n=>/idle/i.test(n))??a.clips[0];if(clip)a.play(clip);notice.textContent='Personnage chargé · '+a.bones+' os · '+a.clips.length+' animations';file.disabled=true;}catch(e){notice.textContent='Import refusé : '+e.message;}finally{loading=false;}};
  
  const keys=new Set(),allowed=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','KeyZ','KeyQ','Space','KeyC']);
- let state=initialState(),vy=0,grounded=false,overview=false,jumpWas=false,clock=0,acc=0,last=performance.now(),audio=null;
+ let state=initialState(),overview=false,clock=0,acc=0,last=performance.now(),audio=null;
  let economy=newEconomy(),trace=createTrace(36000),traceStart=null;
  const hudWorld=document.querySelector('#world-stats'),shop=document.querySelector('#shop'),quality=document.querySelector('#quality');
  const updateEconomy=()=>{shop.textContent='Pièces : '+economy.coins+' · Potions : '+economy.potions+' · Santé : '+economy.health;};
@@ -60,15 +56,13 @@ async function boot(){
  document.querySelector('#camera').onclick=()=>overview=!overview;
  document.querySelector('#reset').onclick=()=>location.reload();
  document.querySelector('#save').onclick=()=>{try{const save=checkpoint(rows,level,state,body.translation(),economy);localStorage.setItem('cm064-save',JSON.stringify(save));notice.textContent='Partie sauvegardée localement.';}catch(e){notice.textContent=e.message;}};
- document.querySelector('#load').onclick=()=>{try{const raw=localStorage.getItem('cm064-save');if(!raw||raw.length>20000)throw Error('Sauvegarde absente ou invalide');const saved=readCheckpoint(JSON.parse(raw),rows,level),save=saved.game;body.setTranslation(save.position,true);body.setNextKinematicTranslation(save.position);state=save.state;economy=saved.economy;updateEconomy();trace=createTrace(36000);traceStart=saved;vy=0;grounded=false;jumpWas=false;keys.clear();for(const [id,g] of gems)g.visible=!state.inventory.includes(id);guide.position.set(level.spawn.x,.65,level.spawn.z);guidePath=[];pathTick=-60;world.step();notice.textContent='Partie restaurée.';}catch(e){notice.textContent=e.message;}};
+ document.querySelector('#load').onclick=()=>{try{const raw=localStorage.getItem('cm064-save');if(!raw||raw.length>20000)throw Error('Sauvegarde absente ou invalide');const saved=readCheckpoint(JSON.parse(raw),rows,level),save=saved.game;physics.restore(save.position);state=save.state;economy=saved.economy;updateEconomy();trace=createTrace(36000);traceStart=saved;keys.clear();for(const [id,g] of gems)g.visible=!state.inventory.includes(id);guide.position.set(level.spawn.x,.65,level.spawn.z);guidePath=[];pathTick=-60;notice.textContent='Partie restaurée.';}catch(e){notice.textContent=e.message;}};
  
  function resize(){const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}addEventListener('resize',resize);resize();
- world.step();traceStart=checkpoint(rows,level,state,body.translation(),economy);
+ traceStart=checkpoint(rows,level,state,body.translation(),economy);
  const on=(...k)=>k.some(x=>keys.has(x));
  function step(){clock+=1/60;if(state.won)return;const m=movement(Number(on('ArrowRight','KeyD'))-Number(on('ArrowLeft','KeyA','KeyQ')),Number(on('ArrowDown','KeyS'))-Number(on('ArrowUp','KeyW','KeyZ')));
- const jump=on('Space');if(jump&&!jumpWas&&grounded)vy=4.2;jumpWas=jump;vy=Math.max(-12,vy-9.81/60);
- controller.computeColliderMovement(collider,{x:m.x*2.7/60,y:vy/60,z:m.z*2.7/60});
- const v=controller.computedMovement(),p=body.translation();body.setNextKinematicTranslation({x:p.x+v.x,y:p.y+v.y,z:p.z+v.z});grounded=controller.computedGrounded();if(grounded&&vy<0)vy=0;if(vy>0&&v.y<vy/60-.001)vy=0;world.step();
+ const jump=on('Space');physics.step({x:m.x,z:m.z,jump});
  const r=advance(level,state,body.translation());state=r.state;trace.record({x:m.x,z:m.z,jump},body.translation());for(const e of r.events){if(e.type==='collect'){gems.get(e.id).visible=false;economy=action(economy,{type:'reward',id:e.id});updateEconomy();}try{spatialTone(audio,e.type==='collect'?gems.get(e.id).position:portal.position,camera,e.type==='win');}catch{tone(e.type==='win');}}if(m.x||m.z)avatar.rotation.y=Math.atan2(m.x,m.z);
  character.animate(clock,!!(m.x||m.z));
  if(imported){const desired=imported.clips.find(n=>(m.x||m.z?/walk|run/i:/idle/i).test(n));if(desired)imported.play(desired);imported.update(1/60);}
