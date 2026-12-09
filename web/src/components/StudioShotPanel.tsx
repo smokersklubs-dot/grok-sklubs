@@ -7,15 +7,17 @@ import { MAX_PROJECT_SECONDS, MAX_SHOTS } from "../../../server/src/studioclips"
 import { StudioPresetPicker } from "./StudioPresetPicker";
 import { StudioSpeech } from "./StudioSpeech";
 import { StudioFollow } from "./StudioFollow";
+import type { StudioLayer } from "../../../server/src/studiolayers";
 
 const styleKeys = { editorial: "studio.style.editorial", capture: "studio.style.product", draw: "studio.style.drawing", diagram: "studio.style.diagram", type: "studio.style.kinetic" } as const;
 // The 3 × 3 grid of subject positions (centres of each third of the picture).
 const cells = [0.18, 0.5, 0.82].flatMap(y => [0.18, 0.5, 0.82].map(x => ({ x, y })));
 
 /** Everything about the shot under the playhead: its picture, title, timing, presets, voice and order. */
-export function StudioShotPanel({ bot, story, index, time = 0, fr, version, busy, onPatch, onReplace, onSpeech, onMove, onAdd, onRemove }: {
+export function StudioShotPanel({ bot, story, index, time = 0, fr, version, busy, onPatch, onReplace, onSpeech, onMove, onAdd, onRemove, onLayers }: {
   bot: string; story: Story; index: number; time?: number; fr: boolean; version: number; busy: boolean;
   onPatch: (patch: Partial<Scene>) => void; onReplace: (file: File) => void; onSpeech: (take?: SpeechTake) => void;
+  onLayers?:(layers:StudioLayer[])=>void;
   onMove: (delta: number) => void; onAdd: () => void; onRemove: () => void;
 }) {
   const s = story.scenes[index];
@@ -68,7 +70,7 @@ export function StudioShotPanel({ bot, story, index, time = 0, fr, version, busy
           </div>
         </div>
       </div>
-      {/\.(?:mp4|webm|mov)$/i.test(s.media) && <StudioFollow bot={bot} story={story} scene={s} onPatch={onPatch}
+      {/\.(?:mp4|webm|mov)$/i.test(s.media) && <StudioFollow key={bot+"/"+index+"/"+s.media} bot={bot} story={story} scene={s} onPatch={onPatch} disabled={busy} onLayers={onLayers}
         local={time - story.scenes.slice(0, index).reduce((n, c) => n + c.seconds, 0)} />}
     </>}
     <StudioSpeech key={bot + "/" + index + "/" + version + "/" + (s.speech?.path ?? "")} bot={bot} fr={fr} scene={s} cast={cast} onChange={onSpeech} />

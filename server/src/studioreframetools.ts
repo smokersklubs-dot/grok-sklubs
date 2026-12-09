@@ -157,8 +157,9 @@ export function registerStudioReframe(api: Hono<any>) {
       b.focus.x >= 0 && b.focus.x <= 1 && b.focus.y >= 0 && b.focus.y <= 1 ? { x: b.focus.x, y: b.focus.y } : undefined;
     if (!b || typeof b.media !== "string" || typeof b.start !== "number" || typeof b.length !== "number" || typeof b.ratio !== "number" ||
       (b.mode !== undefined && !studioTrackModes.includes(b.mode)) || (b.split !== undefined && typeof b.split !== "boolean")) return c.json({ error: "Demande invalide." }, 400);
+    if(b.similarity!==undefined&&(typeof b.similarity!=="boolean"||b.similarity===true&&(!b.roi||b.split===true)))return c.json({error:"Option de suivi invalide."},400);
     if(b.roi!==undefined&&(!validRegion(b.roi)||b.split===true))return c.json({error:"Zone de suivi invalide."},400);
-    const made = await analyseRush(bot.id, user.id, b.media, b.start, b.length, b.ratio, b.mode ?? "auto", focus, c.req.raw.signal, b.split === true,b.roi);
+    const made = await analyseRush(bot.id, user.id, b.media, b.start, b.length, b.ratio, b.mode ?? "auto", focus, c.req.raw.signal, b.split === true,b.roi,b.similarity===true);
     if ("error" in made) return c.json({ error: made.error }, 400);
     return c.json({ track: made });
   });
