@@ -23,3 +23,22 @@ export function buildRushPlan(file: string, info: RushInfo, input: unknown, volu
   }
   return { scenes, clips, duration: at };
 }
+
+/** Multiple files, one chronological timeline. No media is copied or changed. */
+export function buildMultiRushPlan(sources: ReadonlyMap<string, RushInfo>, input: unknown) {
+  if (!Array.isArray(input) || !input.length || input.length > MAX_RANGES || sources.size > 8) throw new TypeError("Choose 1 to 24 passages from up to 8 videos");
+  const scenes: ReturnType<typeof buildRushPlan>["scenes"] = [];
+  const clips: ReturnType<typeof buildRushPlan>["clips"] = [];
+  let duration=0;
+  for (const [i,r] of input.entries()) {
+    if (!r || typeof r.file!=="string" || !videoPath.test(r.file)) throw new TypeError("Invalid media reference");
+    const info=sources.get(r.file);
+    if (!info) throw new TypeError("Source not inspected");
+    const part=buildRushPlan(r.file,info,[{start:r.start,end:r.end}],r.volume===undefined?1:r.volume);
+    if(duration+part.duration>300)throw new TypeError("Montage at most 300 seconds");
+    scenes.push(...part.scenes);
+    clips.push(...part.clips.map(c=>({...c,id:"cut-"+(i+1)+"-"+(c.kind==="visual"?"video":"audio"),name:"Passage "+(i+1),start:duration})));
+    duration+=part.duration;
+  }
+  return {scenes,clips,duration};
+}
