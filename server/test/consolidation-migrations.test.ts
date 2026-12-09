@@ -46,3 +46,27 @@ test("unknown v33 lineage refuses without writing or stamping",()=>{
   assert.equal(version(db),33);assert.equal(has(db,"native_terminal_sessions"),false);
  }finally{db.close();}
 });
+
+test("canonical v41 upgrades to the MA03 schema without altering existing schema or receipt tables",()=>{
+ const db=open();try{
+  migrate(db,":memory:",upto(41));
+  const before=db.prepare("SELECT name,sql FROM sqlite_master WHERE type='table' ORDER BY name").all();
+  const r=migrate(db,":memory:");
+  assert.deepEqual(r.applied,["42-mission-boards","43-mission-plans","44-mission-reporting","45-mission-report-receipts"]);
+  assert.equal(version(db),45);
+  for(const entry of before)assert.deepEqual(db.prepare("SELECT name,sql FROM sqlite_master WHERE type='table' AND name=?").get(String(entry.name)),entry);
+  for(const table of ["ma03_boards","ma03_members","ma03_entries","ma03_plan","ma03_tasks","ma03_reporting","ma03_report_batches","ma03_report_receipts"])assert.ok(has(db,table),table);
+  assert.equal(db.prepare("PRAGMA foreign_key_check").all().length,0);
+  assert.equal(migrate(db,":memory:").applied.length,0);
+ }finally{db.close();}
+});
+test("a database falsely stamped v45 without mission tables is refused without writes",()=>{
+ const db=open();try{
+  migrate(db,":memory:",upto(41));
+  db.exec("PRAGMA user_version=45");
+  const before=db.prepare("SELECT name,sql FROM sqlite_master ORDER BY name").all();
+  assert.throws(()=>migrate(db,":memory:"),/Unrecognized database migration lineage.*ma03_boards/);
+  assert.equal(version(db),45);
+  assert.deepEqual(db.prepare("SELECT name,sql FROM sqlite_master ORDER BY name").all(),before);
+ }finally{db.close();}
+});
