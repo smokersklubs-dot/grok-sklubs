@@ -225,6 +225,46 @@ test("no-AI routine does not use a model health check or semantic condition fall
   assert.equal(modelCalls,before);
 });
 
+test("scheduled one-off JSON workflow fires through the native due queue exactly once without a model", async () => {
+  const { config } = await import("../src/config.js");
+  const { schedule, dueAt, tickRoutines, unschedule } = await import("../src/scheduler.js");
+  const { routines, runs } = await import("../src/routines.js");
+  const ownerId = bots.byId(botA.id)!.userId;
+  const draft = { id: "routine-json-once", ownerId, version: 1, status: "draft",
+    nodes: [{ id: "start", kind: "trigger", label: "Input", config: { input: [1, 2, 3] } },
+      { id: "step", kind: "action", label: "Select", config: { operation: { kind: "select", path: "/1" } } },
+      { id: "report", kind: "report", label: "Report" }],
+    edges: [{ id: "e1", source: "start", target: "step" }, { id: "e2", source: "step", target: "report" }] };
+  assert.equal((await call("a", "POST", "/workflow-drafts", draft)).status, 201);
+  const id = "rJsonOnce";
+  const slot = Date.now() + 1000;
+  q.run("INSERT INTO routines (id, bot_id, name, prompt, trigger, schedule, timezone, run_at, created_at) VALUES (?, ?, ?, 'x', 'once', '', 'UTC', ?, ?)", id, botA.id, "Scheduled JSON", slot, Date.now());
+  const original = config.schedulerOff;
+  try {
+    const set = await call("a", "PUT", "/routines/" + id + "/automation", { mode: "workflow", target: draft.id + "@1" });
+    assert.equal(set.status, 200, JSON.stringify(set.json));
+    const before = modelCalls;
+    config.schedulerOff = false;
+    schedule(id);
+    assert.equal(dueAt(id), slot);
+    tickRoutines(slot - 1);
+    assert.equal(runs.list(id).length, 0, "must not run before due time");
+    tickRoutines(slot);
+    await wait(() => runs.list(id)[0]?.status === "done");
+    assert.match(runs.list(id)[0]!.note, /Workflow JSON completed: 3 nodes/);
+    assert.ok(routines.byId(id)!.lastRunAt);
+    schedule(id); // reloading the persisted routine must not recreate its consumed one-off slot
+    assert.equal(dueAt(id), undefined);
+    tickRoutines(slot + 1);
+    assert.equal(runs.list(id).length, 1);
+    assert.equal(modelCalls, before);
+  } finally {
+    unschedule(id);
+    config.schedulerOff = original;
+    routines.remove(id);
+  }
+});
+
 test("owner-pinned JSON workflow runs through existing scheduler without a model and refuses revision drift",async()=>{
  const owner=bots.byId(botA.id)!.userId;
  const draft={id:"routine-json",ownerId:owner,version:1,status:"draft",nodes:[{id:"start",kind:"trigger",label:"Input",config:{input:[1,2,3]}},{id:"step",kind:"action",label:"Select",config:{operation:{kind:"select",path:"/1"}}},{id:"report",kind:"report",label:"Report"}],edges:[{id:"e1",source:"start",target:"step"},{id:"e2",source:"step",target:"report"}]};
