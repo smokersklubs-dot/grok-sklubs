@@ -332,6 +332,7 @@ function drawList(ctx: Ctx, list: StudioLayer[], family: StudioLayer[], clock: n
       drawContent(m.ctx, mask, mLocal, lc, mPose, W, H, family, depth);
       own.ctx.save();
       own.ctx.globalCompositeOperation = l.maskInvert ? "destination-out" : "destination-in";
+      if(l.maskFeather)own.ctx.filter=`blur(${Math.max(.5,Math.min(W,H)*l.maskFeather)}px)`;
       own.ctx.drawImage(m.canvas, 0, 0);
       own.ctx.restore();
     } else if (mask && !l.maskInvert) continue;
