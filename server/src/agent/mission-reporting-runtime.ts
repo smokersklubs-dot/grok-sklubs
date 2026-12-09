@@ -34,7 +34,7 @@ export async function sweepMissionReports(){
   const b=bots.byId(candidate.lead);
   if(!b||b.userId!==candidate.owner||!primary(b,candidate.board)||isPaused(b)||isBusy(b.id)||paused.get(b.id)||getLive(b.id).awaiting||checkpoints.pendingFor(b.id)||hostedHoldsBot(b)||capHolds(b))continue;
   const batch=reporting.claim(candidate.board,b.id,b.generation);if(!batch)continue;
-  try{enqueue(b.id,{kind:"system",text:"Important mission updates available. Call mission_supervisor_brief with mission "+batch.board+" and after "+batch.after_seq+". Summarize only material changes through entry "+batch.through_seq+" for the owner, with evidence and unresolved blockers. Do not copy raw logs or repeat ordinary progress. This notice is not authorization for new external actions. Do not repeat previous side effects.",missionReport:{board:batch.board,batch:batch.id,generation:b.generation},tainted:true,unattended:true,report:true},id=>reporting.queued(batch.id,id));}
+  try{enqueue(b.id,{kind:"system",text:"Important mission updates available. Call mission_supervisor_brief with mission "+batch.board+" and batch "+batch.id+". Summarize only the returned batch of material changes through entry "+batch.through_seq+" for the owner, with evidence and unresolved blockers. Do not copy raw logs or repeat ordinary progress. This notice is not authorization for new external actions. Do not repeat previous side effects.",missionReport:{board:batch.board,batch:batch.id,generation:b.generation},tainted:true,unattended:true,report:true},id=>reporting.queued(batch.id,id));}
   catch{reporting.uncertain(batch.id);}
   break;
  }
