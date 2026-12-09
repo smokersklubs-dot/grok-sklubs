@@ -34,7 +34,8 @@ test("3D preview renders and responds inside signed private artifact sandbox",{s
   await context.route("**/*",async(route:any)=>{const u=new URL(route.request().url());if(u.origin!==process.env.PUBLIC_URL){outside++;return route.abort();}if(u.pathname==="/test-host")return route.fulfill({contentType:"text/html",body:`<iframe style="width:100%;height:800px" sandbox="allow-scripts" src="${preview}"></iframe>`});const r=await site.request(u.pathname+u.search);await route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:await r.text()});});
   const page=await context.newPage();page.on("pageerror",(e:Error)=>errors.push(e.message));await page.goto(process.env.PUBLIC_URL+"/test-host");
   const frame=page.frameLocator("iframe"),canvas=frame.locator("canvas"),status=frame.locator("#status");
-  await frame.getByText(/geometry preview/).waitFor();
+  await status.waitFor({state:"visible"});
+  assert.match(await status.innerText(),/geometry preview/);
   const a=await canvas.screenshot();await frame.locator("#az").evaluate((el:HTMLInputElement)=>{el.value="90";el.dispatchEvent(new Event("input"));});
   const b=await canvas.screenshot();assert.ok(!a.equals(b));
   await frame.locator("#play").click();await page.waitForTimeout(500);assert.ok(Number(await frame.locator("#time").inputValue())>0);

@@ -20,7 +20,7 @@ concurrency:
 jobs:
   cm064-godot:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: examples/creative-studio/CM06.4-three
@@ -40,6 +40,35 @@ jobs:
           echo "GODOT_BIN=$RUNNER_TEMP/cm064-godot/Godot_v4.4.1-stable_linux.x86_64" >> "$GITHUB_ENV"
       - name: Native scene startup and replay parity
         run: npm run test:godot
+      - name: Install official matching Linux export template (release qualification only)
+        if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]')) }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/godot-templates.tpz"
+          curl --fail --location --retry 2 --max-time 300 'https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz' -o "$archive"
+          echo "7a8d14ade489fd4d22f178193021fe8a876a9e51068ed4dde26dac3ae4c59a88  $archive" | sha256sum --check
+          unzip -p "$archive" templates/linux_release.x86_64 > "$RUNNER_TEMP/linux_release.x86_64"
+          chmod +x "$RUNNER_TEMP/linux_release.x86_64"
+          test -s "$RUNNER_TEMP/linux_release.x86_64"
+          echo "GODOT_LINUX_TEMPLATE=$RUNNER_TEMP/linux_release.x86_64" >> "$GITHUB_ENV"
+          unzip -p "$archive" templates/windows_release_x86_64.exe > "$RUNNER_TEMP/windows_release_x86_64.exe"
+          unzip -p "$archive" templates/android_debug.apk > "$RUNNER_TEMP/android_debug.apk"
+          test -s "$RUNNER_TEMP/windows_release_x86_64.exe"
+          test -s "$RUNNER_TEMP/android_debug.apk"
+          echo "GODOT_WINDOWS_TEMPLATE=$RUNNER_TEMP/windows_release_x86_64.exe" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_TEMPLATE=$RUNNER_TEMP/android_debug.apk" >> "$GITHUB_ENV"
+      - name: Export and start real Linux x64 executable
+        if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]')) }}
+        run: npm run export:native -- native-release
+      - name: Retain Linux executable qualification
+        if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]')) }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: cm064-linux-executable-qualification
+          path: examples/creative-studio/CM06.4-three/native-release/
+          if-no-files-found: error
+          retention-days: 7
       - name: Retain editable native project
         run: npm run export:godot -- godot3d-export
       - uses: actions/upload-artifact@v4
@@ -47,6 +76,132 @@ jobs:
           name: cm064-native-godot-source
           path: examples/creative-studio/CM06.4-three/godot3d-export/
           if-no-files-found: error
+          retention-days: 7
+      - name: Export Windows x64 executable and separate PCK
+        if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]')) }}
+        run: node native-platform-release.mjs windows windows-release
+      - name: Retain Windows build
+        if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]')) }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: cm064-windows-build
+          path: examples/creative-studio/CM06.4-three/windows-release/
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/setup-java@v4
+        if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]')) }}
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Set up Android SDK command-line tools
+        if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]')) }}
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        with:
+          packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
+      - name: Configure Android SDK and disposable debug signing
+        if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]')) }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v sdkmanager
+          "$ANDROID_HOME/platform-tools/adb" start-server
+          test -x "$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          test -x "$ANDROID_HOME/build-tools/34.0.0/aapt2"
+          test -f "$ANDROID_HOME/platforms/android-34/android.jar"
+          mkdir -p "$HOME/.config/godot"
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > "$HOME/.config/godot/editor_settings-4.4.tres"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/cm064-debug.jks" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 365 -dname 'CN=CM064 test,O=SKLUBOT,C=FR'
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$RUNNER_TEMP/cm064-debug.jks" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
+          echo "CM064_ANDROID_BUILD_TOOLS=$ANDROID_HOME/build-tools/34.0.0" >> "$GITHUB_ENV"
+      - name: Export and inspect debug-signed game APK
+        if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]')) }}
+        run: node native-platform-release.mjs android android-release
+      - name: Retain Android debug APK
+        if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]')) }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: cm064-android-game-apk
+          path: examples/creative-studio/CM06.4-three/android-release/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Remove disposable test key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/cm064-debug.jks"
+
+  cm064-windows-runtime:
+    if: ${{ always() && !cancelled() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]'))) }}
+    needs: cm064-godot
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cm064-windows-build
+          path: windows-release
+      - name: Start exact unsigned qualification executable headless
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $folder = (Resolve-Path windows-release).Path
+          $manifest = Get-Content "$folder/manifest.json" -Raw | ConvertFrom-Json
+          foreach ($file in $manifest.files) {
+            if ((Get-FileHash "$folder/$($file.name)" -Algorithm SHA256).Hash.ToLowerInvariant() -ne $file.sha256) { throw 'Artifact digest mismatch' }
+          }
+          $process = Start-Process -FilePath "$folder/CrystalVault.exe" -ArgumentList @('--headless','--quit-after','5','--log-file',"$folder/startup.log") -WorkingDirectory $folder -PassThru
+          if (-not $process.WaitForExit(60000)) { $process.Kill(); throw 'Native startup timed out' }
+          if ($process.ExitCode -ne 0) { throw "Native exit $($process.ExitCode)" }
+          if (!(Test-Path "$folder/startup.log")) { throw 'Startup log absent' }
+          if (Select-String -Path "$folder/startup.log" -Pattern 'SCRIPT ERROR|Parse Error|ERROR:') { throw 'Native runtime reported error' }
+          Set-Content "$folder/runtime-proof.json" '{"platform":"windows-x64","startedHeadless":true,"visualVerified":false}'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cm064-windows-runtime-proof
+          path: |
+            windows-release/startup.log
+            windows-release/runtime-proof.json
+          if-no-files-found: warn
+          retention-days: 7
+
+
+  cm064-android-runtime:
+    if: ${{ always() && !cancelled() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]'))) }}
+    needs: cm064-godot
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: cm064-android-game-apk
+          path: android-release
+      - name: Verify APK digest before install
+        run: |
+          python3 -c 'import json,hashlib,pathlib; p=pathlib.Path("android-release"); m=json.loads((p/"manifest.json").read_text()); assert all(hashlib.sha256((p/f["name"]).read_bytes()).hexdigest()==f["sha256"] for f in m["files"])'
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install exact APK and start real game
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash examples/creative-studio/CM06.4-three/android-runtime-qualify.sh android-release/CrystalVault-debug.apk android-runtime-proof
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cm064-android-runtime-proof
+          path: android-runtime-proof/
+          if-no-files-found: warn
           retention-days: 7
 
   cm064-game:
@@ -77,14 +232,61 @@ jobs:
         run: npm ci
       - name: Private game project and native source regression
         working-directory: .
-        run: node --import tsx --test --test-timeout=120000 server/test/creative-game-project.test.ts server/test/creative-game-project-3d.test.ts server/test/creative-game-project-store.test.ts server/test/creative-closed-tool-schema.test.ts
+        run: node --import tsx --test --test-timeout=120000 server/test/creative-game-project.test.ts server/test/creative-game-project-3d.test.ts server/test/creative-game-project-store.test.ts server/test/creative-closed-tool-schema.test.ts server/test/creative-game-repair.test.ts server/test/migrations.test.ts server/test/creative-rapier-document.test.ts
       - name: Chromium
         working-directory: .
         run: npx --no-install playwright install --with-deps chromium
+      - name: Build verified local Three.js runtime for isolated chat test
+        working-directory: .
+        run: node server/scripts/build-creative-three.mjs examples/creative-studio/CM06.4-three/node_modules/three
+      - name: Private 3D game plays inside signed chat artifact
+        working-directory: .
+        env:
+          CM064_REQUIRE_RUNTIME: '1'
+        run: node --import tsx --test --test-timeout=120000 server/test/creative-three-game-chat.test.ts
       - name: Real WebGL browser qualification
         env:
           CM064_ARTIFACTS: ${{ github.workspace }}/cm064-artifacts
         run: npm run test:browser
+      - name: Independently re-execute browser combat trace
+        run: |
+          node combat-replay-qualify.mjs "${{ github.workspace }}/cm064-artifacts/combat-trace.json"
+          node combat-replay-qualify.mjs "${{ github.workspace }}/cm064-artifacts/relief-combat-trace.json"
+      - name: Verify actual GLB and Blender production plan
+        working-directory: .
+        run: node --import tsx server/scripts/qualify-game-blender.ts cm064-artifacts
+      - name: Prepare downloadable standalone game build
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/cm064-web-release/THIRD_PARTY"
+          cp -a dist/. "$RUNNER_TEMP/cm064-web-release/"
+          cp node_modules/three/LICENSE "$RUNNER_TEMP/cm064-web-release/THIRD_PARTY/three-LICENSE"
+          node -e 'const p=require("./node_modules/@dimforge/rapier3d-compat/package.json");if(p.version!=="0.19.0"||p.license!=="Apache-2.0")throw Error("Unexpected Rapier package");'
+          cp /usr/share/common-licenses/Apache-2.0 "$RUNNER_TEMP/cm064-web-release/THIRD_PARTY/rapier-APACHE-2.0"
+          printf '%s\n' 'Rapier JavaScript bindings @dimforge/rapier3d-compat 0.19.0 — Copyright 2020 Dimforge EURL; Apache-2.0. Upstream: https://github.com/dimforge/rapier.js' > "$RUNNER_TEMP/cm064-web-release/THIRD_PARTY/rapier-NOTICE"
+          for file in node_modules/@dimforge/rapier3d-compat/LICENSE* node_modules/@dimforge/rapier3d-compat/NOTICE*; do
+            if test -f "$file"; then cp "$file" "$RUNNER_TEMP/cm064-web-release/THIRD_PARTY/rapier-$(basename "$file")"; fi
+          done
+          printf '%s\n' 'SKLUBOT CM06.4 — qualification build. Serve this directory on local HTTP (for example: python3 -m http.server 8080 --bind 127.0.0.1). Open index.html through the server. No production deployment.' > "$RUNNER_TEMP/cm064-web-release/README.txt"
+          cd "$RUNNER_TEMP/cm064-web-release"
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+      - name: Retain standalone game build
+        uses: actions/upload-artifact@v4
+        with:
+          name: cm064-standalone-web-game
+          path: ${{ runner.temp }}/cm064-web-release/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Build local Rapier studio runtime
+        working-directory: .
+        run: node server/scripts/build-cm064-studio.mjs
+      - name: Real Rapier studio inside signed private chat artifact
+        working-directory: .
+        env:
+          CM064_REQUIRE_RUNTIME: '1'
+          CM064_AVATAR_FIXTURE: cm064-artifacts/studio-asset.glb
+        run: node --import tsx --test --test-timeout=120000 server/test/creative-rapier-studio-chat.test.ts
       - name: Preserve qualification evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -96,6 +298,120 @@ jobs:
             examples/creative-studio/CM06.4-three/playtest-report.json
             examples/creative-studio/CM06.4-three/repair-report.json
           if-no-files-found: warn
+          retention-days: 7
+
+  cm064-repair-isolation:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: examples/creative-studio/CM06.4-three
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Acquire official Node test image and freeze local identity
+        run: |
+          docker pull node:22-bookworm-slim
+          echo "CM064_REPAIR_IMAGE_ID=$(docker image inspect --format='{{.Id}}' node:22-bookworm-slim)" >> "$GITHUB_ENV"
+      - name: Real isolated regression repair (synthetic known bug)
+        run: node isolated-repair-qualify.mjs isolated-repair-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cm064-isolated-repair-evidence
+          path: examples/creative-studio/CM06.4-three/isolated-repair-report.json
+          if-no-files-found: warn
+          retention-days: 7
+
+  cm064-godot-assets:
+    if: ${{ always() && !cancelled() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]'))) }}
+    needs: cm064-game
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: cm064-game-evidence
+          path: qualification-download
+      - name: Install pinned Godot test binary
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/godot.zip"
+          curl --fail --location --retry 2 --max-time 120 'https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip' -o "$archive"
+          echo "d6e382fb531019f85630c1f485a561a0d20c4a2344b6c3847735cfee7da812aa  $archive" | sha256sum --check
+          unzip -q "$archive" -d "$RUNNER_TEMP/cm064-godot"
+          echo "GODOT_BIN=$RUNNER_TEMP/cm064-godot/Godot_v4.4.1-stable_linux.x86_64" >> "$GITHUB_ENV"
+      - name: Install virtual display and Mesa software GL and Vulkan
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libvulkan1 mesa-vulkan-drivers vulkan-tools
+          mkdir -p "$RUNNER_TEMP/cm064-xdg"
+          chmod 700 "$RUNNER_TEMP/cm064-xdg"
+          echo "XDG_RUNTIME_DIR=$RUNNER_TEMP/cm064-xdg" >> "$GITHUB_ENV"
+      - name: Verify software Vulkan context for the Godot editor importer
+        shell: bash
+        run: |
+          set -euo pipefail
+          xvfb-run -a vulkaninfo --summary > "$RUNNER_TEMP/cm064-vulkan.txt" 2>&1 || { cat "$RUNNER_TEMP/cm064-vulkan.txt"; exit 1; }
+          cat "$RUNNER_TEMP/cm064-vulkan.txt"
+          grep -q 'VK_KHR_surface' "$RUNNER_TEMP/cm064-vulkan.txt"
+          grep -q 'deviceName' "$RUNNER_TEMP/cm064-vulkan.txt"
+      - name: Import registered GLB in actual generated native scene
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          CM064_GODOT_XVFB: '1'
+        run: node --import tsx server/scripts/qualify-game-godot-asset.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cm064-godot-asset-proof
+          path: godot-asset-proof.json
+          if-no-files-found: error
+          retention-days: 7
+
+  cm064-blender:
+    if: ${{ always() && !cancelled() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]'))) }}
+    needs: cm064-game
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: cm064-game-evidence
+          path: qualification-download
+      - name: Install Blender from Ubuntu repository
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends blender python3-numpy ffmpeg
+          blender --version
+          blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python-expr 'import numpy; print(numpy.__version__)'
+      - name: Execute existing Blender production worker on synthetic asset
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/cm064-blender"
+          export TMPDIR="$RUNNER_TEMP/cm064-blender"
+          blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python server/scripts/creative-blender-production.py -- qualification-download/cm064-artifacts/studio-asset.glb qualification-download/cm064-artifacts/blender-cpu-plan.json --animation-frames 24
+          python3 -c 'import json,pathlib,sys; root=pathlib.Path(sys.argv[1]); reports=list(root.glob("*/report.json")); assert len(reports)==1; p=reports[0].parent; r=json.loads(reports[0].read_text()); assert (p/"scene.blend").stat().st_size>1000; assert len(r["renders"])==1; assert (p/r["renders"][0]).read_bytes().startswith(bytes.fromhex("89504e470d0a1a0a")); print(json.dumps(r))' "$RUNNER_TEMP/cm064-blender"
+          python3 -c 'import json,pathlib,sys,hashlib; p=next(pathlib.Path(sys.argv[1]).glob("*/report.json")); r=json.loads(p.read_text()); a=r["animation"]; assert len(a)==24 and r["importedActions"]>0; assert len({f["sha256"] for f in a})>1; assert all(hashlib.sha256((p.parent/f["file"]).read_bytes()).hexdigest()==f["sha256"] for f in a)' "$RUNNER_TEMP/cm064-blender"
+          out="$(find "$RUNNER_TEMP/cm064-blender" -name report.json -printf '%h\n' | head -n 1)"
+          ffmpeg -v error -framerate 30 -i "$out/frame-%03d.png" -c:v libx264 -pix_fmt yuv420p "$out/animation.mp4"
+          test "$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 "$out/animation.mp4")" = 24
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cm064-blender-render-evidence
+          path: ${{ runner.temp }}/cm064-blender/
+          if-no-files-found: error
           retention-days: 7
 
   # A fast, isolated check of the new vertical journey and report viewer. Model responses are scripted:

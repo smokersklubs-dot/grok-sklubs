@@ -14,9 +14,12 @@ def main():
     import bpy
     from mathutils import Vector
     args = sys.argv[sys.argv.index("--") + 1:]
-    if len(args) != 2:
-        raise ValueError("Provide GLB and typed production plan")
-    asset, plan = map(pathlib.Path, args)
+    if len(args) not in (2,4) or (len(args)==4 and args[2]!="--animation-frames"):
+        raise ValueError("Provide GLB and typed production plan, optionally --animation-frames N")
+    animation_frames=int(args[3]) if len(args)==4 else 0
+    if not 0<=animation_frames<=24:
+        raise ValueError("Qualification animation limit")
+    asset, plan = map(pathlib.Path, args[:2])
     if asset.suffix.lower() != ".glb" or asset.stat().st_size > 8_000_000 or plan.stat().st_size > 200_000:
         raise ValueError("Input limit")
     p = json.loads(plan.read_text(encoding="utf-8"))
@@ -61,6 +64,7 @@ def main():
     if "FINISHED" not in bpy.ops.import_scene.gltf(filepath=str(verified)):
         raise RuntimeError("Import failed")
     imported=list(s.objects)
+    imported_actions=len(bpy.data.actions)
     # Plans use GLTF Y-up; Blender imports into Z-up. Convert stage positions.
     def xyz(v):return Vector((v[0],-v[2],v[1]))
     def find(name,kind):
@@ -130,6 +134,8 @@ def main():
     if p["renderer"]=="cycles":
         s.cycles.device="CPU"
         s.cycles.samples=24
+        # Ubuntu CPU build can lack OpenImageDenoise; no dependency on optional denoising.
+        s.cycles.use_denoising=False
     s.render.resolution_x=p["width"]
     s.render.resolution_y=p["height"]
     s.render.resolution_percentage=100
@@ -145,7 +151,20 @@ def main():
         bpy.ops.render.render(write_still=True)
         if not path.is_file():raise RuntimeError("Missing still")
         renders.append(path.name)
-    (out/"report.json").write_text(json.dumps({"inputSha256":p["assetSha256"],"blenderVersion":bpy.app.version_string,"engine":s.render.engine,"renders":renders,"artisticQualityVerified":False},indent=2))
+    animation=[]
+    if animation_frames:
+        if imported_actions<1 or p["shots"][0]["end"]-p["shots"][0]["start"]+1<animation_frames:
+            raise ValueError("Animation qualification requires imported action and sufficient shot duration")
+        s.camera=cameras[0][1]
+        start=p["shots"][0]["start"]
+        for i in range(animation_frames):
+            s.frame_set(start+i)
+            path=out/("frame-%03d.png"%i)
+            s.render.filepath=str(path)
+            bpy.ops.render.render(write_still=True)
+            if not path.is_file():raise RuntimeError("Missing animation frame")
+            animation.append({"file":path.name,"frame":start+i,"sha256":hashlib.sha256(path.read_bytes()).hexdigest()})
+    (out/"report.json").write_text(json.dumps({"inputSha256":p["assetSha256"],"blenderVersion":bpy.app.version_string,"engine":s.render.engine,"renders":renders,"importedActions":imported_actions,"animation":animation,"fps":p["fps"],"artisticQualityVerified":False,"denoising":False if p["renderer"]=="cycles" else None},indent=2))
     print(str(out))
 if __name__=="__main__":
     main()

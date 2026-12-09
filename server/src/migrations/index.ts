@@ -37,7 +37,9 @@ import { creativeDirector } from "./033-creative-director.js";
 import { creativeJobs } from "./034-creative-jobs.js";
 import { creativeDeliveries } from "./035-creative-deliveries.js";
 import { gameProjects } from "./036-game-projects.js";
-import { computeDeliveries } from "./037-compute-deliveries.js";
+import { gameAssetBytes } from "./037-game-asset-bytes.js";
+import { gameCheckpoints } from "./038-game-checkpoints.js";
+import { computeDeliveries } from "./039-compute-deliveries.js";
 
 /**
  * Versioned migrations (SK-P0-05). The database's version is SQLite's own `PRAGMA user_version` (0 on a database made
@@ -87,7 +89,9 @@ export const MIGRATIONS: Migration[] = [
   { version: 34, name: "creative-jobs", up: creativeJobs },
   { version: 35, name: "creative-deliveries", up: creativeDeliveries },
   { version: 36, name: "game-projects", up: gameProjects },
-  { version: 37, name: "compute-deliveries", up: computeDeliveries },
+  { version: 37, name: "game-asset-bytes", up: gameAssetBytes },
+  { version: 38, name: "game-checkpoints", up: gameCheckpoints },
+  { version: 39, name: "compute-deliveries", up: computeDeliveries },
 ];
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 

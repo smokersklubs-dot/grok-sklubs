@@ -7,9 +7,9 @@ export function scenarios(count=8,seed=0){
  if(!Number.isInteger(count)||count<1||count>32||!Number.isSafeInteger(seed)||seed<0||seed>4294967295)throw Error('Invalid campaign');
  return [{id:'reference',rows:demoRows},...Array.from({length:count},(_,i)=>({id:'seed-'+((seed+i)>>>0),rows:generateWorld((seed+i)>>>0,7+(i%6)*2)}))];
 }
-export async function playtest(rows,{maxTicks=18000,signal}={}){
+export async function playtest(rows,{maxTicks=18000,signal,profile='flat'}={}){
  if(!Number.isInteger(maxTicks)||maxTicks<1||maxTicks>36000)throw Error('Invalid tick budget');
- const level=parseLevel(rows),sim=await makePhysics(level),t=createTrace(maxTicks);let state=initialState(),ticks=0;
+ const level=parseLevel(rows,profile),sim=await makePhysics(level),t=createTrace(maxTicks);let state=initialState(),ticks=0;
  const start=checkpoint(rows,level,state,sim.position(),newEconomy());
  const result=(status,reason)=>({status,reason,ticks,inventory:state.inventory.length,required:level.crystals.length,position:sim.position(),trace:t.export(),start});
  try{

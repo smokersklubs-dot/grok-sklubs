@@ -1,5 +1,5 @@
 import type {DatabaseSync} from "node:sqlite";
-// Additive candidate migration; reconcile number with other development branches before merging.
+// Additive CM07 receipt migration, after release migrations 037 and 038.
 export function computeDeliveries(db:DatabaseSync){
  db.exec(`CREATE TABLE IF NOT EXISTS cm07_deliveries(
  job_id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
