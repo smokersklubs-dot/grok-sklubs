@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { t as tr } from "../i18n";
+import { t as tr, useLocale, getLocale } from "../i18n";
+import { studioControlText, type StudioControlKey } from "../lib/studioControlText";
 import { duration, validStory, type Story } from "../lib/studioStory";
 import { drawLayers, colorOf } from "../lib/studioLayers";
 import { applyEffect } from "../lib/studioEffects";
@@ -13,6 +14,7 @@ import "./StudioGraphics.css";
 type Change = (next: Story, tag?: string) => void;
 /** Keys built from catalogue ids (presets, their inputs): all present in every locale (studio.gfx.*). */
 const say = (key: string, vars?: Record<string, string | number>) => tr(key as Parameters<typeof tr>[0], vars);
+const control=(key:StudioControlKey)=>studioControlText(getLocale(),key);
 const round = (n: number) => Math.round(n * 1000) / 1000;
 const sizes = { vertical: [54, 96], square: [72, 72], wide: [96, 54] } as const;
 const hexOf = (c: string | undefined, brand: StudioBrand | undefined, fallback: string) => {
@@ -91,13 +93,13 @@ function EffectsEditor({ legend, list, onLayer, disabled, onChange, revision }: 
       const lut=parseStudioCube(source);
       if(generation.current!==ticket)return;
       const current=latest.current;
-      if(current.disabled||current.revision!==start){setLutNote(say("studio.gfx.lutStale"));return;}
+      if(current.disabled||current.revision!==start){setLutNote(control("lutStale"));return;}
       const existing=current.list.findIndex(f=>f.id==="grade-custom");
       if(existing<0&&current.list.length>=MAX_EFFECTS){setLutNote(tr("studio.gfx.maxEffects"));return;}
       const fx:StudioEffect={...newEffect("grade-custom",7+current.list.length*131),lut};
       current.onChange(existing<0?[...current.list,fx]:current.list.map((f,i)=>i===existing?{...f,lut}:f));
       setAdding(false);
-    }catch{if(generation.current===ticket)setLutNote(say("studio.gfx.lutInvalid"));}
+    }catch{if(generation.current===ticket)setLutNote(control("lutInvalid"));}
     finally{if(generation.current===ticket)setReading(false);}
   };
   const choices = studioEffectIds.filter(id => id!=="grade-custom" && (onLayer || !layerOnlyEffects.includes(id)) && !list.some(e => e.id === id));
@@ -125,7 +127,7 @@ function EffectsEditor({ legend, list, onLayer, disabled, onChange, revision }: 
       ? <button type="button" className="btn btn-small" aria-expanded={adding} onClick={() => setAdding(a => !a)}>{tr("studio.gfx.addEffect")}</button>
       : <p className="studio-picker-hint">{tr("studio.gfx.maxEffects")}</p>}
     {(list.length<MAX_EFFECTS||list.some(f=>f.id==="grade-custom"))&&<label className="studio-gfx-inline">
-      <span>{say("studio.gfx.lutImport")}</span>
+      <span>{control("lutImport")}</span>
       <input type="file" accept=".cube" disabled={disabled||reading} onChange={e=>{
         const file=e.currentTarget.files?.[0];e.currentTarget.value="";if(file)void importLut(file);
       }} />
@@ -211,6 +213,16 @@ function LayerSettings({ story, layer, onPatch }: { story: Story; layer: StudioL
     </div>
     {layer.kind !== "group" && layer.kind !== "adjust" && <div className="studio-pair">{num("x", 0.5, "0.01")}{num("y", 0.5, "0.01")}</div>}
     {num("opacity", 1, "0.05")}
+    {layer.kind==="shape"&&<div className="studio-pair">
+      {(["w","h"] as const).map(key=><label key={key}>{control(key==="w"?"maskWidth":"maskHeight")}
+        <input className="input" type="number" min=".01" max="4" step=".01" value={layer[key]??.5}
+          onChange={e=>{const n=e.target.valueAsNumber;if(Number.isFinite(n)&&n>=.01&&n<=4)onPatch({[key]:round(n)},key);}}/>
+      </label>)}
+      <label>{control("maskRotation")}
+        <input className="input" type="number" min="-3600" max="3600" step="1" value={layer.rotation??0}
+          onChange={e=>{const n=e.target.valueAsNumber;if(Number.isFinite(n)&&Math.abs(n)<=3600)onPatch({rotation:round(n)},"rotation");}}/>
+      </label>
+    </div>}
     {(layer.kind === "text" || layer.kind === "solid") && <ColorField label={tr("studio.gfx.color")} value={layer.color} brand={story.brand} onChange={color => onPatch({ color }, "color")} />}
     {layer.kind === "shape" && layer.fill !== "none" && <ColorField label={tr("studio.gfx.fill")} value={layer.fill} brand={story.brand} onChange={fill => onPatch({ fill }, "fill")} />}
   </>;
@@ -227,6 +239,7 @@ const layerLabel = (l: StudioLayer) => l.preset ? say(`studio.gfx.preset.${l.pre
 export function StudioGraphics({ story, time, editable, busy, clipId, onChange, onSeek }: {
   story: Story; time: number; editable: boolean; busy: boolean; clipId?: string; onChange: Change; onSeek: (t: number) => void;
 }) {
+  useLocale();
   const [category, setCategory] = useState<PresetCategory>("titles");
   const [chosen, setChosen] = useState("");
   const [note, setNote] = useState("");
@@ -311,17 +324,17 @@ export function StudioGraphics({ story, time, editable, busy, clipId, onChange, 
         ? <PresetSettings story={story} group={selected} total={total} onRebuild={(p, tag) => rebuild(selected, p, tag)} />
         : <LayerSettings story={story} layer={selected} onPatch={(p, tag) => patchLayer(selected, p, tag)} />}
       {selected.kind!=="adjust"&&!layers.some(l=>l.mask===selected.id)&&<>
-        <label>{say("studio.gfx.maskSelect")}
+        <label>{control("maskSelect")}
           <select className="input" value={selected.mask??""} onChange={e=>patchLayer(selected,e.target.value?{mask:e.target.value}:{mask:undefined,maskInvert:undefined,maskFeather:undefined},"mask")}>
-            <option value="">{say("studio.gfx.maskNone")}</option>
+            <option value="">{control("maskNone")}</option>
             {selected.mask&&!maskOptions.some(l=>l.id===selected.mask)&&<option value={selected.mask}>{selected.mask}</option>}
             {maskOptions.map(l=><option key={l.id} value={l.id}>{layerLabel(l)} · {l.id}</option>)}
           </select>
         </label>
-        {!selected.mask&&<button type="button" className="btn btn-small" onClick={createMask}>{say("studio.gfx.maskCreate")}</button>}
+        {!selected.mask&&<button type="button" className="btn btn-small" onClick={createMask}>{control("maskCreate")}</button>}
         {selected.mask&&<>
-          <label className="studio-check"><input type="checkbox" checked={!!selected.maskInvert} onChange={e=>patchLayer(selected,{maskInvert:e.target.checked?true:undefined},"maskInvert")} />{say("studio.gfx.maskInvert")}</label>
-          <label>{say("studio.gfx.maskFeather")} · {Math.round((selected.maskFeather??0)*100)}%
+          <label className="studio-check"><input type="checkbox" checked={!!selected.maskInvert} onChange={e=>patchLayer(selected,{maskInvert:e.target.checked?true:undefined},"maskInvert")} />{control("maskInvert")}</label>
+          <label>{control("maskFeather")} · {Math.round((selected.maskFeather??0)*100)}%
             <input type="range" min="0" max=".1" step=".005" value={selected.maskFeather??0} onChange={e=>patchLayer(selected,{maskFeather:e.target.valueAsNumber||undefined},"maskFeather")} />
           </label>
         </>}
