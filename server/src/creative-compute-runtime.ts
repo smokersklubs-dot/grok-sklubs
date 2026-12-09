@@ -25,8 +25,18 @@ export function createCreativeRuntime(queue:Queue,o:Options){
  if(o.central.socketPath===o.broker.socketPath||o.central.token===o.broker.token)throw Error("separate service credentials required");
  const central=createCentralReservationPorts(o.central),broker=createNativeBrokerPorts(o.broker);
  const enabled=o.enabled===true;
+ const currentWorker=()=>{
+  const gate=o.registry;
+  if(!gate)return false;
+  try{
+   const offer=gate.store.eligible(worker.id,gate.qualified);
+   return !!offer&&offer.privateTenant===null&&offer.capacity.cpu>=worker.capacity.cpu&&
+    offer.capacity.ramMiB>=worker.capacity.ramMiB&&offer.capacity.gpu===0&&offer.capacity.vramMiB===0&&
+    worker.engines.every(e=>offer.engines.includes(e));
+  }catch{return false;}
+ };
  const conversation=createConversationComputeService(queue,{
-  ...o.conversation,ready:()=>!!o.registry&&o.conversation.ready()===true&&!!o.registry.store.eligible(worker.id,o.registry.qualified)
+  ...o.conversation,ready:()=>currentWorker()&&o.conversation.ready()===true
  },{enabled});
  const ports:DispatcherPorts={...central,...broker,
   acquire:async(j,w,s)=>{if(o.authorizeExecution(j)!==true)return null;return central.acquire(j,w,s);},
@@ -73,10 +83,7 @@ export function createCreativeRuntime(queue:Queue,o:Options){
    const generation=gate?.store.generation(worker.id);
    const live=()=>{
     if(!gate)return false;
-    const offer=gate.store.eligible(worker.id,gate.qualified);
-    return !!generation&&gate.store.generation(worker.id)===generation&&!!offer&&
-      offer.privateTenant===null&&offer.capacity.cpu>=worker.capacity.cpu&&offer.capacity.ramMiB>=worker.capacity.ramMiB&&
-      worker.engines.every(e=>offer.engines.includes(e));
+    return !!generation&&currentWorker()&&gate.store.generation(worker.id)===generation;
    };
    if(!live())return {state:"disabled" as const,delivered:false};
    // Bind this dispatch to the same worker session; stale heartbeat or reconnect
