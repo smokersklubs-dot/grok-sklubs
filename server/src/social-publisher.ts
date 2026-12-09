@@ -45,7 +45,8 @@ export function createPublisher(store: SocialStore, http: Http = socialHttp, clo
     const mod = NETWORKS[acct.network as NetworkId];
     const issues = pub.issues(p, d);
     if (blocking(issues)) return fail(`Refused before sending: ${issues.filter((i) => i.blocking).map((i) => i.code).join(", ")}`);
-    const payload = { ...pub.payload(p, d), stableTime: p.scheduled_at ?? undefined };
+    // Sent at its time by this scheduler: the network is not asked to schedule it again (YouTube, WordPress, Mastodon).
+    const payload = { ...pub.payload(p, d), scheduledAt: null, stableTime: p.scheduled_at ?? undefined };
     const since = pub.firstTry(d) ?? clock();
 
     // 4. After an ambiguous outcome: ask the network before anything is sent again.

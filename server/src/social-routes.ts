@@ -116,11 +116,11 @@ export function registerSocialRoutes(api: Hono<E>) {
 
   // Media: the owner's library (bots' files) and chosen media.
   api.get("/social/library", wrap((c) => c.json({ files: libraryMedia(uid(c)) })));
-  api.get("/social/media", wrap((c) => c.json({ media: social.media.list(uid(c)).map((m) => ({ id: m.id, name: m.name, mime: m.mime, kind: m.kind, bytes: m.bytes, source: m.source })) })));
+  api.get("/social/media", wrap((c) => c.json({ media: social.media.list(uid(c)).map((m) => ({ id: m.id, name: m.name, mime: m.mime, kind: m.kind, bytes: m.bytes, source: m.source, url: social.mediaUrl(m) })) })));
   api.post("/social/media", wrap(async (c) => {
     const b = await body(c), owner = uid(c);
     const m = typeof b.url === "string" ? addUrlMedia(owner, b.url) : addLibraryMedia(owner, String(b.botId ?? ""), String(b.path ?? ""));
-    return c.json({ media: { id: m.id, name: m.name, mime: m.mime, kind: m.kind, bytes: m.bytes, source: m.source } }, 201);
+    return c.json({ media: { id: m.id, name: m.name, mime: m.mime, kind: m.kind, bytes: m.bytes, source: m.source, url: social.mediaUrl(m) } }, 201);
   }));
 
   // Campaigns.

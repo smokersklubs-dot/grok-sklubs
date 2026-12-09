@@ -540,6 +540,6 @@ export function createSocialStore(db: Db) {
     };
   }
 
-  return { apps, accounts, oauth, media, posts, campaigns, pub, metrics, audit, auditLog, stats, setPublicUrl, mediaRefs };
+  return { apps, accounts, oauth, media, posts, campaigns, pub, metrics, audit, auditLog, stats, setPublicUrl, mediaRefs, mediaUrl: (m: MediaRow) => publicUrl(m) };
 }
 export type SocialStore = ReturnType<typeof createSocialStore>;

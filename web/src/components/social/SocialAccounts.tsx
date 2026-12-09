@@ -1,0 +1,127 @@
+/**
+ * Social Studio — the networks and the accounts. Each network says what it needs (the owner's own developer app at that
+ * network, or a token / app password / webhook), what it allows (scopes asked, capabilities, official API and version),
+ * and what still blocks it. A network without its app keys says « à configurer » and links to the step-by-step guide;
+ * its connect button stays off. Connected accounts show their handle, scopes and state, and can be disconnected
+ * (future posts on that account are cancelled; the token is revoked at the network where its API allows it).
+ */
+import { useState } from "react";
+import { api, errText } from "../../api";
+import { useT, type Key } from "../../i18n";
+import { Icon } from "../Icon";
+import { NetworkLogo } from "./SocialBits";
+import { GUIDE_URL, type Account, type NetworkInfo, type Overview } from "./socialApi";
+
+function Setup({ n, overview, onDone }: { n: NetworkInfo; overview: Overview; onDone: (notice: string) => void }) {
+  const t = useT();
+  const [keys, setKeys] = useState<Record<string, string>>({});
+  const [fields, setFields] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const saveKeys = async () => {
+    setBusy(true); setError("");
+    try { await api("PUT", `/social/apps/${n.id}`, keys); setKeys({}); onDone(t("social.notice.appSaved")); } catch (e) { setError(errText(e)); } finally { setBusy(false); }
+  };
+  const connect = async () => {
+    setBusy(true); setError("");
+    try {
+      const r = await api<{ url?: string; accounts?: Account[] }>("POST", `/social/connect/${n.id}`, fields);
+      if (r.url) { window.location.assign(r.url); return; }
+      setFields({}); onDone(t("social.notice.connected", { n: r.accounts?.length ?? 0 }));
+    } catch (e) { setError(errText(e)); } finally { setBusy(false); }
+  };
+  const anchor = n.id.replace(/_/g, "-");
+  return (
+    <div className="sx-setup">
+      <p className="sx-setup-what">{t(`social.net.${n.id}` as Key)}</p>
+      {n.note && <p className="sx-warn"><Icon name="alert" size={14} />{t(`social.note.${n.note}` as Key)}</p>}
+      <dl className="sx-setup-facts">
+        <dt>{t("social.setup.api")}</dt><dd>{n.api.version} · <a href={n.api.docs[0]} target="_blank" rel="noopener noreferrer">{t("social.setup.docs")}</a></dd>
+        {n.scopes.length > 0 && <><dt>{t("social.setup.scopes")}</dt><dd className="sx-scopes">{n.scopes.map((s) => <code key={s}>{s}</code>)}{n.pkce && <span className="status-chip is-info">PKCE</span>}</dd></>}
+        <dt>{t("social.setup.rate")}</dt><dd>{t("social.setup.rateValue", { n: n.rate.perDay })}</dd>
+        {n.auth === "oauth2" && <><dt>{t("social.setup.redirect")}</dt><dd><code className="sx-copy">{overview.redirectUri}</code></dd></>}
+      </dl>
+      {n.appFields.length > 0 && (
+        <form className="sx-setup-form" onSubmit={(e) => { e.preventDefault(); void saveKeys(); }}>
+          <p className="sx-setup-step">{t("social.setup.step1")}</p>
+          {n.appFields.map((f) => (
+            <label key={f.key} className="sx-field"><span>{t(`social.field.${f.key}` as Key)}{f.required ? " *" : ""}</span>
+              <input className="input" type={f.secret ? "password" : "text"} autoComplete="off" placeholder={n.appKeys[f.key] || f.placeholder} value={keys[f.key] ?? ""} onChange={(e) => setKeys((k) => ({ ...k, [f.key]: e.target.value }))} /></label>
+          ))}
+          <button type="submit" className="btn btn-small" disabled={busy}>{t("social.setup.saveKeys")}</button>
+        </form>
+      )}
+      {n.connectFields.length > 0 && (
+        <form className="sx-setup-form" onSubmit={(e) => { e.preventDefault(); void connect(); }}>
+          {n.connectFields.map((f) => f.key === "fromBot" ? (
+            <label key={f.key} className="sx-field"><span>{t("social.field.fromBot")}</span>
+              <select className="input" value={fields.fromBot ?? ""} onChange={(e) => setFields((x) => ({ ...x, fromBot: e.target.value }))}>
+                <option value="">{overview.telegramBots.length ? "—" : t("social.field.noTelegramBot")}</option>
+                {overview.telegramBots.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </select></label>
+          ) : (
+            <label key={f.key} className="sx-field"><span>{t(`social.field.${f.key}` as Key)}{f.required ? " *" : ""}</span>
+              {f.kind === "textarea" ? <textarea className="input" rows={2} placeholder={f.placeholder} value={fields[f.key] ?? ""} onChange={(e) => setFields((x) => ({ ...x, [f.key]: e.target.value }))} />
+                : <input className="input" type={f.secret ? "password" : f.kind === "url" ? "url" : "text"} autoComplete="off" placeholder={f.placeholder} value={fields[f.key] ?? ""} onChange={(e) => setFields((x) => ({ ...x, [f.key]: e.target.value }))} />}
+            </label>
+          ))}
+          <button type="submit" className="btn btn-small btn-primary" disabled={busy}><Icon name="plug" size={14} />{t("social.account.connect")}</button>
+        </form>
+      )}
+      {n.auth === "oauth2" && (
+        <button type="button" className="btn btn-small btn-primary" disabled={busy || !n.appConfigured} onClick={() => void connect()}>
+          <Icon name="plug" size={14} />{n.appConfigured ? t("social.account.signIn", { network: n.label }) : t("social.account.toConfigure")}
+        </button>
+      )}
+      {error && <p className="sx-error" role="alert">{error}</p>}
+      <a className="sx-guide" href={`${GUIDE_URL}#${anchor}`} target="_blank" rel="noopener noreferrer"><Icon name="book" size={14} />{t("social.setup.guide")}</a>
+    </div>
+  );
+}
+
+export function SocialAccounts({ overview, onChanged }: { overview: Overview; onChanged: (notice: string) => void }) {
+  const t = useT();
+  const [open, setOpen] = useState<string>("");
+  const [error, setError] = useState("");
+  const disconnect = async (a: Account) => {
+    if (!window.confirm(t("social.confirm.disconnect", { handle: a.handle }))) return;
+    try { const r = await api<{ cancelled: number }>("DELETE", `/social/accounts/${a.id}`); onChanged(t("social.notice.disconnected", { n: r.cancelled })); } catch (e) { setError(errText(e)); }
+  };
+  return (
+    <section className="home-section" aria-labelledby="sx-acc-title">
+      <div className="home-section-head"><h2 id="sx-acc-title"><Icon name="plug" size={18} />{t("social.accounts.title")}</h2></div>
+      <p className="dest-note"><Icon name="lock" size={14} />{t("social.accounts.rule")}</p>
+      {error && <p className="sx-error" role="alert">{error}</p>}
+      <ul className="sx-net-grid">
+        {overview.networks.map((n) => {
+          const accts = overview.accounts.filter((a) => a.network === n.id);
+          const ready = n.appConfigured;
+          return (
+            <li key={n.id} className={`sx-net${accts.length ? " is-connected" : ""}${open === n.id ? " is-open" : ""}`}>
+              <div className="sx-net-head">
+                <NetworkLogo id={n.id} size={36} />
+                <div className="sx-net-name"><strong>{n.label}</strong>
+                  <small>{accts.length ? t("social.accounts.count", { n: accts.length }) : ready ? t("social.accounts.ready") : t("social.accounts.toConfigure")}</small></div>
+                <span className={`status-chip ${accts.length ? "is-ok" : ready ? "is-info" : "is-warn"}`}>
+                  {accts.length ? t("social.accounts.connected") : ready ? t("social.accounts.notConnected") : t("social.account.toConfigure")}
+                </span>
+              </div>
+              {accts.map((a) => (
+                <div key={a.id} className="sx-acct">
+                  <span className="sx-acct-handle">{a.handle}</span>
+                  {a.status !== "connected" && <span className="status-chip is-warn" title={a.lastError ?? ""}>{t("social.account.reauth")}</span>}
+                  <span className="sx-scopes">{a.scopes.slice(0, 4).map((s) => <code key={s}>{s}</code>)}</span>
+                  <button type="button" className="btn btn-small btn-ghost" onClick={() => void disconnect(a)} aria-label={t("social.account.disconnectOf", { handle: a.handle })}><Icon name="logout" size={14} /></button>
+                </div>
+              ))}
+              <button type="button" className="btn btn-small sx-net-toggle" aria-expanded={open === n.id} onClick={() => setOpen(open === n.id ? "" : n.id)}>
+                {accts.length ? t("social.account.add") : ready ? t("social.account.connect") : t("social.account.configure")}<Icon name="chevronDown" size={14} />
+              </button>
+              {open === n.id && <Setup n={n} overview={overview} onDone={(notice) => { onChanged(notice); }} />}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
