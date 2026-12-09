@@ -30,7 +30,7 @@ jobs:
       - run: npm ci
       - name: Local vision integrity and frame checkpoint tests
         working-directory: server/templates/local-vision
-        run: python3 -m unittest -v test_preflight test_frame_checkpoint
+        run: python3 -m unittest -v test_preflight test_frame_checkpoint test_checkpoint_transfer
       - name: Types
         run: npm run typecheck
       # docs/DESIGN.md: text contrast of the tokens (light and dark), no orange or violet hue (palette H), file-size ratchet; the 7 languages; links of the docs.
