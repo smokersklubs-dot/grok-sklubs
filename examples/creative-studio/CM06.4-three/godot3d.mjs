@@ -140,7 +140,8 @@ export function gridReplay(rows){
  const snapshot=()=>({x:player.x,z:player.z,remaining:remaining.length,won});
  const inputs=[],expected=[snapshot()];
  for(let i=0;i<=l.crystals.length&&!won;i++){
-  const path=guideTarget(rows,player,remaining);if(path.length<2)throw Error('Missing grid route');
+  const collected=l.crystals.filter(c=>!remaining.includes(c.id)).map(c=>c.id);
+  const path=guideTarget(rows,player,collected);if(path.length<2)throw Error('Missing grid route');
   for(const p of path.slice(1)){const dx=p.x-player.x,dz=p.z-player.z;inputs.push(dx===1?'right':dx===-1?'left':dz===1?'down':'up');player={...p};remaining=remaining.filter(id=>id!==p.x+':'+p.z);won=player.x===l.exit.x&&player.z===l.exit.z&&!remaining.length;expected.push(snapshot());}
  }
  if(!won)throw Error('Grid replay failed');return {inputs,expected};
