@@ -112,14 +112,6 @@ jobs:
         env:
           CM064_REQUIRE_RUNTIME: '1'
         run: node --import tsx --test --test-timeout=120000 server/test/creative-three-game-chat.test.ts
-      - name: Build local Rapier studio runtime
-        working-directory: .
-        run: node server/scripts/build-cm064-studio.mjs
-      - name: Real Rapier studio inside signed private chat artifact
-        working-directory: .
-        env:
-          CM064_REQUIRE_RUNTIME: '1'
-        run: node --import tsx --test --test-timeout=120000 server/test/creative-rapier-studio-chat.test.ts
       - name: Real WebGL browser qualification
         env:
           CM064_ARTIFACTS: ${{ github.workspace }}/cm064-artifacts
@@ -152,6 +144,14 @@ jobs:
           path: ${{ runner.temp }}/cm064-web-release/
           if-no-files-found: error
           retention-days: 7
+      - name: Build local Rapier studio runtime
+        working-directory: .
+        run: node server/scripts/build-cm064-studio.mjs
+      - name: Real Rapier studio inside signed private chat artifact
+        working-directory: .
+        env:
+          CM064_REQUIRE_RUNTIME: '1'
+        run: node --import tsx --test --test-timeout=120000 server/test/creative-rapier-studio-chat.test.ts
       - name: Preserve qualification evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -192,7 +192,7 @@ jobs:
           retention-days: 7
 
   cm064-blender:
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]')) }}
+    if: ${{ always() && !cancelled() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[cm064-release]'))) }}
     needs: cm064-game
     runs-on: ubuntu-24.04
     timeout-minutes: 20
