@@ -36,6 +36,39 @@ def inspect(cid, job):
         raise RuntimeError("container identity mismatch")
     return data[0]["State"]
 
+def verify_cpu_envelope(record, cid, job, image_id):
+    """Check actual Docker configuration before starting the fixed CPU worker.
+    This is daemon configuration evidence, not proof of kernel enforcement.
+    Missing or unexpected settings fail closed. GPU workers remain disabled.
+    """
+    if not isinstance(record, dict) or record.get("Id") != cid or record.get("Image") != image_id:
+        raise RuntimeError("worker identity mismatch")
+    config, host = record.get("Config"), record.get("HostConfig")
+    if not isinstance(config, dict) or not isinstance(host, dict):
+        raise RuntimeError("worker envelope missing")
+    labels = config.get("Labels") or {}
+    if labels.get("sklubot.cm07.job") != job or config.get("User") != "10001:10001":
+        raise RuntimeError("worker identity mismatch")
+    expected = {"NanoCpus": 1000000000, "Memory": 2147483648,
+                "MemorySwap": 2147483648, "PidsLimit": 128}
+    for key, value in expected.items():
+        if type(host.get(key)) is not int or host[key] != value:
+            raise RuntimeError("worker resource envelope mismatch: " + key)
+    if (host.get("Privileged") is not False or host.get("ReadonlyRootfs") is not True
+            or host.get("NetworkMode") != "none" or host.get("Devices")
+            or host.get("DeviceRequests") or host.get("DeviceCgroupRules")
+            or (host.get("RestartPolicy") or {}).get("Name") != "no"):
+        raise RuntimeError("worker isolation mismatch")
+    return {"cpuNano": expected["NanoCpus"], "ramBytes": expected["Memory"],
+            "ramSwapBytes": expected["MemorySwap"], "pids": expected["PidsLimit"],
+            "gpuRequested": False}
+
+def inspect_cpu_envelope(cid, job, image_id):
+    rows = json.loads(docker(["inspect", "--type", "container", cid]))
+    if not isinstance(rows, list) or len(rows) != 1:
+        raise RuntimeError("worker inspect ambiguous")
+    return verify_cpu_envelope(rows[0], cid, job, image_id)
+
 def stop_confirm(cid, job):
     state = inspect(cid, job)
     if state.get("Running") or state.get("Restarting") or state.get("Paused"):
@@ -92,6 +125,7 @@ def run_native(root, image_id, job, raw, authorize, deadline_seconds=150):
         if not HEX.fullmatch(cid):
             raise RuntimeError("unverified container ID")
         (directory / "container-id").write_text(cid)
+        envelope = inspect_cpu_envelope(cid, job, image_id)
         if authorize() is not True:
             status = "cancelled"
         else:
@@ -116,7 +150,8 @@ def run_native(root, image_id, job, raw, authorize, deadline_seconds=150):
         else:
             raise RuntimeError("create unconfirmed; quarantine retained")
     evidence = {"job": job, "state": status, "stopConfirmed": True,
-                "imageId": image_id, "inputSha256": sha, "productionQualified": False}
+                "imageId": image_id, "inputSha256": sha, "productionQualified": False,
+                "dockerEnvelope": envelope}
     if status == "completed":
         if authorize() is not True:
             evidence["state"] = "cancelled"
