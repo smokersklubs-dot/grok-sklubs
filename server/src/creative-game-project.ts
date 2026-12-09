@@ -32,3 +32,13 @@ export function editGameLevels(raw:unknown,expectedRevision:unknown,expectedDige
  // Validate the entire batch after applying it, allowing a spawn or exit to move atomically.
  return parseGameProject({...p,revision:p.revision+1,spec:{...p.spec,revision:p.revision+1}});
 }
+
+/** Register inspected metadata only. The caller must independently verify actual bytes and obtain owner rights confirmation. */
+export function registerGameAsset(raw:unknown,expectedRevision:unknown,expectedDigest:unknown,asset:unknown){
+ const p=parseGameProject(raw);
+ if(p.revision!==expectedRevision||projectDigest(p)!==expectedDigest)throw Error("Project changed");
+ if(!asset||typeof asset!=="object"||Array.isArray(asset))throw Error("Invalid asset");
+ const a=asset as Record<string,unknown>;
+ if(Object.keys(a).length!==4||!["id","description","sha256","rights"].every(k=>Object.hasOwn(a,k))||typeof a.id!=="string"||p.spec.assets.some(x=>x.id===a.id||x.sha256===a.sha256)||!["original","licensed"].includes(a.rights as string))throw Error("Invalid or duplicate asset");
+ return parseGameProject({...p,revision:p.revision+1,spec:{...p.spec,revision:p.revision+1,assets:[...p.spec.assets,{...a,kind:"mesh",status:"approved"}]}});
+}
