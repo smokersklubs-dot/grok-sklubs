@@ -1,4 +1,5 @@
 import { registerChiefOfStaffRoutes } from "./chief-of-staff.js";
+import { activeMissionCards } from "./command-missions.js";
 import type { Hono } from "hono";
 import { computerState } from "./computer.js";
 import { isValidTimezone } from "./cron.js";
@@ -113,6 +114,8 @@ function build(userId: string, t: number): CommandView {
       addMission(j.bot_id, { kind: "job", title: flat(j.command, 200), since: j.started_at, link: botLink(j.bot_id) });
     }
   }
+
+  for(const {botId,mission} of activeMissionCards(userId)) addMission(botId,mission);
 
   // ── Incidents (owner only) and today's consumption (the account's own usage lines) ──
   const incidents = new Map<string, { open: number; waiting: number }>();
