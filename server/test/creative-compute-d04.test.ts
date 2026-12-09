@@ -1,0 +1,9 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {parseD04Observation,d04AllowsCandidate,parseCentralCapabilities,createD04GuardianPort} from "../src/creative-compute-integration.js";
+const now=100000;
+const raw={enabled:true,state:"green",since:99,idle:.4,mem_available_gib:21,load1:3,sampled_at_ms:now-15000,sample_interval_ms:15000};
+test("actual D04 sample clock, not state-change time",()=>{const g=parseD04Observation(raw)!;assert.equal(g.observedAt,85000);assert.equal(d04AllowsCandidate(g,now),true);assert.equal(d04AllowsCandidate(g,now+15001),false);});
+test("legacy unclocked, disabled, stale and non-green snapshots deny admission",()=>{for(const patch of [{sampled_at_ms:undefined},{sample_interval_ms:undefined},{sampled_at_ms:now+1},{enabled:false},{state:"orange"},{state:"red"},{idle:null},{mem_available_gib:null},{sample_interval_ms:90000}])assert.equal(d04AllowsCandidate(parseD04Observation({...raw,...patch})??undefined,now),false);});
+test("existing authenticated capability response exposes optional actual Guardian data",async()=>{const snapshot=parseCentralCapabilities({version:"0.9.4",api_version:"1",client:"sklubot",engine_reachable:true,queued:0,active:0,concurrency:1,guard:raw},"sklubot");const result=await createD04GuardianPort(async()=>snapshot,()=>now)(new AbortController().signal);assert.equal(result.creativeCpuAllowed,true);assert.equal(result.observedAt,85000);assert.equal(result.maxAgeMs,30000);});
+test("no fabricated fresh time for legacy Guardian",async()=>{const snapshot=parseCentralCapabilities({version:"0.9.4",api_version:"1",client:"sklubot",engine_reachable:true,queued:0,active:0,concurrency:1,guard:{...raw,sampled_at_ms:undefined}},"sklubot");const result=await createD04GuardianPort(async()=>snapshot,()=>now)(new AbortController().signal);assert.equal(result.creativeCpuAllowed,false);assert.equal(result.observedAt,0);});

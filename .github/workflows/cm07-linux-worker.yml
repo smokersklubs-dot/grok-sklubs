@@ -39,6 +39,14 @@ jobs:
             python3 server/creative-worker/verify_output.py "$root/$op/out" "$sha" "$op" glb
             trap - EXIT
           done
+      - name: Native broker real launch and cancellation (synthetic only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/cm07-broker"
+          sudo install -d -m 0700 -o root -g root "$root"
+          image="$(docker image inspect --format '{{.Id}}' cm07-worker:ci)"
+          sudo python3 server/creative-worker/native_broker.py --qualification --root "$root" --image-id "$image"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

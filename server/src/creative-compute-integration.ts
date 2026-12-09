@@ -3,7 +3,8 @@
 import {selectCreativeCompute,type AdmissionFacts,type Request,type Decision} from "./creative-compute-policy.js";
 
 type CentralConfig={host:string;port:number;token:string;expectedClient:string};
-export type CentralSnapshot={version:string;queued:number;active:number;concurrency:number};
+export type CentralSnapshot={version:string;queued:number;active:number;concurrency:number;guard?:D04Observation};
+export type D04Observation={state:"green"|"orange"|"red";enabled:boolean;observedAt:number|null;sampleIntervalMs:number|null;idle:number|null;availableGiB:number|null};
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==="object"&&!Array.isArray(v);
 const count=(v:unknown):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=0;
 export function parseCentralCapabilities(raw:unknown,expectedClient:string):CentralSnapshot{
@@ -11,7 +12,8 @@ export function parseCentralCapabilities(raw:unknown,expectedClient:string):Cent
     typeof raw.version!=="string"||!/^\d+\.\d+\.\d+$/.test(raw.version)||
     !count(raw.queued)||!count(raw.active)||!count(raw.concurrency)||raw.concurrency<1)
    throw Error("central-capabilities-invalid");
- return {version:raw.version,queued:raw.queued,active:raw.active,concurrency:raw.concurrency};
+ const guard=parseD04Observation(raw.guard);
+ return {version:raw.version,queued:raw.queued,active:raw.active,concurrency:raw.concurrency,...(guard?{guard}:{})};
 }
 export function readCreativeCentralConfig(env:Record<string,string|undefined>):CentralConfig|null{
  const host=env.CONTABO_ORCHESTRATOR_HOST;
@@ -41,7 +43,25 @@ export function createCentralCapabilityProbe(config:CentralConfig,transport:type
   }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
  };
 }
-type GuardianSnapshot={observedAt:number;healthy:boolean;creativeCpuAllowed:boolean};
+// Actual Contabo /v1/capabilities.guard shape. "since" is a state-change timestamp, NOT freshness.
+export function parseD04Observation(raw:unknown):D04Observation|null{
+ if(!record(raw)||typeof raw.enabled!=="boolean"||!["green","orange","red"].includes(String(raw.state)))return null;
+ const finite=(v:unknown,min:number,max:number)=>typeof v==="number"&&Number.isFinite(v)&&v>=min&&v<=max?v:null;
+ const stamp=count(raw.sampled_at_ms)&&raw.sampled_at_ms>0?raw.sampled_at_ms:null;
+ const interval=count(raw.sample_interval_ms)&&raw.sample_interval_ms>=1000&&raw.sample_interval_ms<=15000?raw.sample_interval_ms:null;
+ return {state:raw.state as D04Observation["state"],enabled:raw.enabled,observedAt:stamp,sampleIntervalMs:interval,idle:finite(raw.idle,0,1),availableGiB:finite(raw.mem_available_gib,0,100000)};
+}
+export function d04AllowsCandidate(g:D04Observation|undefined,now=Date.now()){
+ return !!g&&g.enabled===true&&g.state==="green"&&g.observedAt!==null&&g.sampleIntervalMs!==null&&g.idle!==null&&g.availableGiB!==null&&g.observedAt<=now&&now-g.observedAt<=Math.min(30000,g.sampleIntervalMs*2);
+}
+// Read-only D04 adapter; a positive observation is NOT a central lease or resource budget.
+export function createD04GuardianPort(probe:(signal:AbortSignal)=>Promise<CentralSnapshot>,clock:()=>number=Date.now){
+ return async(signal:AbortSignal):Promise<GuardianSnapshot>=>{
+  const g=(await probe(signal)).guard,allowed=d04AllowsCandidate(g,clock());
+  return {observedAt:g?.observedAt??0,healthy:allowed,creativeCpuAllowed:allowed,maxAgeMs:g?.sampleIntervalMs?Math.min(30000,g.sampleIntervalMs*2):5000};
+ };
+}
+type GuardianSnapshot={observedAt:number;healthy:boolean;creativeCpuAllowed:boolean;maxAgeMs?:number};
 type PowerSnapshot={observedAt:number;healthy:boolean;gpuAllowed:boolean};
 export type IntegrationPorts={
  central:(signal:AbortSignal)=>Promise<CentralSnapshot>;
@@ -51,7 +71,8 @@ export type IntegrationPorts={
 };
 type HostFacts=Omit<AdmissionFacts,"guardian"|"power">;
 const deferred=(reason:string):Decision=>({status:"deferred",reason,executionAuthorized:false});
-const fresh=(v:unknown,now:number)=>typeof v==="number"&&Number.isSafeInteger(v)&&v<=now&&now-v<=5000;
+const fresh=(v:unknown,now:number,maxAge=5000)=>typeof v==="number"&&Number.isSafeInteger(v)&&v<=now&&now-v<=maxAge;
+const guardAge=(g:GuardianSnapshot)=>Number.isSafeInteger(g.maxAgeMs)&&g.maxAgeMs!>=1000&&g.maxAgeMs!<=30000?g.maxAgeMs!:5000;
 async function boundedRead<T>(fn:((signal:AbortSignal)=>Promise<T>)|undefined,signal:AbortSignal):Promise<T|null>{
  if(!fn||signal.aborted)return null;
  let stop:()=>void=()=>{};
@@ -66,7 +87,7 @@ export async function planCreativeCompute(request:Request,host:HostFacts,ports:I
  const [central,g,p]=await Promise.all([boundedRead(ports.central,signal),boundedRead(ports.guardian,signal),boundedRead(ports.power,signal)]);
  if(signal.aborted||!central)return deferred("central-unavailable");
  const now=(options.now??Date.now)();
- const guardian={healthy:!!g&&fresh(g.observedAt,now)&&g.healthy===true,creativeCpuAllowed:!!g&&fresh(g.observedAt,now)&&g.creativeCpuAllowed===true};
+ const guardian={healthy:!!g&&fresh(g.observedAt,now,guardAge(g))&&g.healthy===true,creativeCpuAllowed:!!g&&fresh(g.observedAt,now,guardAge(g))&&g.creativeCpuAllowed===true};
  const power={healthy:!!p&&fresh(p.observedAt,now)&&p.healthy===true,gpuAllowed:!!p&&fresh(p.observedAt,now)&&p.gpuAllowed===true};
  // A capability response describes LLM queue activity, not CPU/GPU availability.
  // Never infer Guardian/Power authorization from central.queued or central.active.
