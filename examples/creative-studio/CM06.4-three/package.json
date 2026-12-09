@@ -13,7 +13,8 @@
     "test:godot": "node godot3d-qualify.mjs",
     "test:repair": "node repair-qualify.mjs",
     "export:native": "node native-release.mjs",
-    "test:repair-candidate": "node isolated-repair.mjs"
+    "test:repair-candidate": "node isolated-repair.mjs",
+    "test:live-ai": "node live-ai-qualify.mjs"
   },
   "dependencies": {
     "three": "0.180.0",
