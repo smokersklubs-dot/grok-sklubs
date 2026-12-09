@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {parseComparison,normalizePreferences,selectRows,viewportBox} from '../src/rich-response/chart-controls.ts';
+import {joinRegions} from '../src/rich-response/choropleth.ts';
+const input={version:1,title:'Example',kind:'line',unit:'EUR',labels:['Jan','Feb'],series:[{id:'a',label:'A',values:[1,2]},{id:'b',label:'B',values:[3,4]}]};
+test('comparison validates aligned series',()=>{assert.deepEqual(parseComparison(input),input);assert.throws(()=>parseComparison({...input,series:[{id:'a',label:'A',values:[1]}]}));});
+test('preferences clamp viewport and reject unsafe colors',()=>{const p=normalizePreferences({zoom:20,panX:-4,filter:'Jan',hidden:['b','unknown'],colors:{a:'url(evil)',b:'#123456'}},['a','b']);assert.equal(p.zoom,8);assert.equal(p.panX,-1);assert.equal(p.colors.a,undefined);assert.equal(p.colors.b,'#123456');assert.deepEqual(selectRows(input,p),{indices:[0],series:[input.series[0]]});assert.equal(viewportBox(p,480,240).split(' ')[2],'60');});
+const regions=[{id:'a',label:'A',rings:[[[0,0],[10,0],[10,10],[0,0]]]},{id:'b',label:'B',rings:[[[20,20],[30,20],[30,30],[20,20]]]}];
+test('join preserves missing values and rejects unknown region',()=>{const r=joinRegions(regions,[{id:'a',value:0}]);assert.equal(r.regions[0].value,0);assert.equal(r.regions[1].intensity,null);assert.throws(()=>joinRegions(regions,[{id:'c',value:1}]));});
+test('invalid geometry rejected',()=>assert.throws(()=>joinRegions([{id:'a',label:'A',rings:[[[0,0],[1,0],[1,1],[2,2]]]}],[])));

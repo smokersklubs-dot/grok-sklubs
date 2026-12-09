@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {parseRichResponse} from '../src/rich-response/contract.ts';
+import {calculate,sweepValues} from '../src/rich-response/calculator-contract.ts';
+import {evaluate,parseExpr} from '../src/rich-response/calculator-math.ts';
+import {calculatorPreset,convertUnit} from '../src/rich-response/calculator-presets.ts';
+test('commercial calculator registers and calculates dependent outputs',()=>{const s=calculatorPreset('commercial-margin');assert.deepEqual(parseRichResponse({version:1,blocks:[s]}).blocks[0],s);assert.deepEqual(calculate(s,{}).outputs.map(o=>o.value),[2000,900,45]);});
+test('scientific domain errors and unsafe expressions',()=>{const n=value=>({kind:'number',value});const e=parseExpr({kind:'unary',op:'sqrt',arg:n(-1)},new Set());assert.equal(evaluate(e,new Map()),null);assert.throws(()=>parseExpr({kind:'eval',code:'x'},new Set()));assert.throws(()=>parseExpr({kind:'ref',id:'unknown'},new Set()));});
+test('scenario and sweep limits',()=>{const s=calculatorPreset('compound-growth');assert.equal(calculate(s,{rate:0}).outputs[0].value,10000);assert.equal(sweepValues(s,{},41).length,41);assert.throws(()=>sweepValues(s,{},102));assert.equal(calculate(s,{years:99}).inputs.years,30);});
+test('probability and units',()=>{assert.ok(Math.abs(calculate(calculatorPreset('independent-events'),{}).outputs[0].value-67.232)<1e-8);assert.equal(convertUnit(1,'m','cm'),100);assert.ok(Math.abs(convertUnit(32,'F','C'))<1e-10);assert.throws(()=>convertUnit(1,'kg','m'));assert.throws(()=>convertUnit(-1,'K','C'));});

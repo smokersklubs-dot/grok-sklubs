@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {parseRichResponse} from '../src/rich-response/contract.ts';
+import {autoLayout,nodeWidth,nodeHeight} from '../src/rich-response/diagram-contract.ts';
+import {createDiagramState,applyDiagram,previewDiagram,moveDiagramHistory,exportDiagramSvg} from '../src/rich-response/diagram-state.ts';
+const node=(id,label=id)=>({id,label,shape:'box',x:0,y:0});
+const graph={type:'flowchart',mode:'flow',title:'Flow',nodes:[node('a'),node('b')],edges:[{id:'e',from:'a',to:'b',label:'Next'}]};
+test('three registered graph types',()=>{for(const [type,mode] of [['flowchart','flow'],['mindmap','mindmap'],['orgchart','organization']]){const g={...graph,type,mode};assert.deepEqual(parseRichResponse({version:1,blocks:[g]}).blocks[0],g);}});
+test('reject dangling edges and invalid trees',()=>{assert.throws(()=>createDiagramState({...graph,edges:[{id:'e',from:'a',to:'missing',label:''}]}));assert.throws(()=>createDiagramState({...graph,type:'orgchart',mode:'organization',edges:[]}));});
+test('wrapped layers do not overlap',()=>{const nodes=[...Array.from({length:25},(_,i)=>node('n'+i)),node('end')];const g=autoLayout({...graph,nodes,edges:[{id:'e',from:'n0',to:'end',label:''}]});for(let i=0;i<g.nodes.length;i++)for(let j=i+1;j<g.nodes.length;j++){const a=g.nodes[i],b=g.nodes[j];assert.ok(Math.abs(a.x-b.x)>=nodeWidth||Math.abs(a.y-b.y)>=nodeHeight);}});
+test('preview, commit, undo, redo and conflicts',()=>{const s=createDiagramState(graph);const cmd=[{kind:'move',id:'a',x:40,y:20}];assert.equal(previewDiagram(s,0,cmd).nodes[0].x,40);assert.equal(s.graph.nodes[0].x,0);const n=applyDiagram(s,0,cmd);assert.throws(()=>applyDiagram(n,0,cmd));const u=moveDiagramHistory(n,'undo');assert.equal(u.graph.nodes[0].x,0);assert.equal(moveDiagramHistory(u,'redo').graph.nodes[0].x,40);});
+test('SVG escapes user text',()=>{const svg=exportDiagramSvg({...graph,title:'<script>alert(1)</script>',nodes:[node('a','<img>'),node('b')]});assert.ok(svg.includes('&lt;script&gt;'));assert.ok(!svg.includes('<script>'));assert.ok(!svg.includes('<img>'));});
