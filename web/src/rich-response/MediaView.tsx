@@ -1,15 +1,27 @@
-import {useEffect,useId,useRef,useState} from "react";
-import {assetMimeTypes,validateAssetMetadata,moveCarousel,type AssetKind,type MediaItem,type MediaBlock} from "./media-contract";
+import {createContext,useContext,useEffect,useId,useRef,useState,type ReactNode} from "react";
+import {createMediaBudget,assetMimeTypes,validateAssetMetadata,moveCarousel,type AssetKind,type MediaItem,type MediaBlock} from "./media-contract";
+type MediaContextValue={budget:ReturnType<typeof createMediaBudget>;assets?:ReadonlyMap<string,Blob>};
+const MediaContext=createContext<MediaContextValue|null>(null);
+// Assets are supplied by the trusted host, not by the declarative payload. Only explicit user selection loads a blob.
+export function MediaScope({assets,children}:{assets?:ReadonlyMap<string,Blob>;children:ReactNode}){
+ const [budget]=useState(createMediaBudget);
+ return <MediaContext.Provider value={{budget,assets}}>{children}</MediaContext.Provider>;
+}
 function LocalAsset({kind,item}:{kind:AssetKind;item:MediaItem}){
- const id=useId(),picker=useRef<HTMLInputElement>(null),[file,setFile]=useState<File|null>(null),[source,setSource]=useState<{file:File;url:string}|null>(null),[error,setError]=useState("");
+ const id=useId(),picker=useRef<HTMLInputElement>(null),[file,setFile]=useState<Blob|null>(null),[source,setSource]=useState<{file:Blob;url:string}|null>(null),[error,setError]=useState("");
+ const scope=useContext(MediaContext),[fallbackBudget]=useState(createMediaBudget),budget=scope?.budget??fallbackBudget,key=useRef(Symbol("media"));
+ useEffect(()=>()=>budget.release(key.current),[budget]);
  useEffect(()=>{if(!file){setSource(null);return;}const url=URL.createObjectURL(file);setSource({file,url});return ()=>URL.revokeObjectURL(url);},[file]);
  const src=source?.file===file?source?.url:undefined;
- function clear(){setFile(null);setError("");if(picker.current)picker.current.value="";}
+ function clear(){budget.release(key.current);setFile(null);setError("");if(picker.current)picker.current.value="";}
+ function choose(next:Blob|undefined){clear();if(!next)return;try{validateAssetMetadata(kind,next);budget.reserve(key.current,next.size);setFile(next);}catch{setError("Unsupported media type, size or session quota.");}}
+ const trustedAsset=scope?.assets?.get(item.id);
  return <figure style={{margin:0,minWidth:0,display:"grid",gap:6}}>
  <figcaption><strong>{item.label}</strong>{item.caption&&<p>{item.caption}</p>}</figcaption>
  <label htmlFor={id}>Choose a local {kind} file</label>
- <input id={id} ref={picker} type="file" accept={assetMimeTypes[kind].join(",")} onChange={e=>{const next=e.target.files?.[0];clear();if(!next)return;try{validateAssetMetadata(kind,next);setFile(next);}catch{setError("Unsupported media type or size.");}}}/>
- <small>Local preview only. No upload or external URL. The file is not included in exports.</small>
+ <input id={id} ref={picker} type="file" accept={assetMimeTypes[kind].join(",")} onChange={e=>choose(e.target.files?.[0])}/>
+ {trustedAsset&&<button type="button" onClick={()=>choose(trustedAsset)}>Preview host-provided resource</button>}
+ <small>Local preview only. No upload or external URL. Up to 12 selected assets and 100 MB per response session. Files are not included in exports.</small>
  {src&&kind==="image"&&<img src={src} alt={item.alt} loading="lazy" decoding="async" style={{width:"100%",maxHeight:420,objectFit:"contain"}} onError={()=>setError("Image could not be decoded.")}/>}
  {src&&kind==="video"&&<video src={src} aria-label={item.alt} controls playsInline preload="none" style={{width:"100%",maxHeight:420}} onError={()=>setError("Video playback unavailable for this file.")}/>}
  {src&&kind==="audio"&&<audio src={src} aria-label={item.alt} controls preload="none" style={{maxWidth:"100%"}} onError={()=>setError("Audio playback unavailable for this file.")}/>}
