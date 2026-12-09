@@ -30,17 +30,27 @@ export async function inspectStudioImage(bytes:Buffer,signal?:AbortSignal){
   const key=(r>>5)*64+(g>>5)*8+(b>>5),v=buckets.get(key)??{weight:0,r:0,g:0,b:0};
   v.weight+=a;v.r+=r*a;v.g+=g*a;v.b+=b*a;buckets.set(key,v);
  }
- let edges=0,edgeWeight=0;
+ let edges=0,edgeWeight=0,ex=0,ey=0;
+ const thirds=Array(9).fill(0) as number[];
  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
   const i=y*w+x;
   if([i,i-1,i+1,i-w,i+w].some(k=>data[k*4+3]<250))continue;
-  edges+=Math.abs(4*ys[i]-ys[i-1]-ys[i+1]-ys[i-w]-ys[i+w]);edgeWeight++;
+  const energy=Math.abs(4*ys[i]-ys[i-1]-ys[i+1]-ys[i-w]-ys[i+w]);
+  const nx=(x+.5)/w,ny=(y+.5)/h;
+  edges+=energy;edgeWeight++;ex+=energy*nx;ey+=energy*ny;
+  thirds[Math.floor(ny*3)*3+Math.floor(nx*3)]+=energy;
  }
  const mean=weight?light/weight:0;
  const swap=[5,6,7,8].includes(meta.orientation??1),width=swap?meta.height:meta.width,height=swap?meta.width:meta.height;
  const alphaBounds=occupied?{x:round(minX/w),y:round(minY/h),width:round((maxX-minX+1)/w),height:round((maxY-minY+1)/h)}:null;
  const framing=alphaBounds&&transparent>0?{method:"sampled-alpha-bounds/1",bounds:alphaBounds,occupied:round(occupied/n),center:{x:round((minX+maxX+1)/(2*w)),y:round((minY+maxY+1)/(2*h))},note:"Approximate visible-pixel framing at alpha >= 0.5; not semantic subject detection. Use as a suggestion, not an automatic crop."}:null;
- return {method:"local-pixel-measurements/1",framing,format:meta.format,width,height,aspect:round(width/height),sample:{width:w,height:h},transparency:round(transparent/n),brightness:weight?round(mean):null,contrast:weight?round(Math.sqrt(Math.max(0,square/weight-mean*mean))):null,shadows:weight?round(dark/weight):null,highlights:weight?round(bright/weight):null,edgeDetail:edgeWeight?round(edges/edgeWeight):null,histogram:histogram.map(v=>weight?round(v/weight):0),palette:[...buckets.values()].sort((a,b)=>b.weight-a.weight).slice(0,5).map(v=>({color:"#"+hex(v.r/v.weight)+hex(v.g/v.weight)+hex(v.b/v.weight),share:round(v.weight/weight)})),limitations:"Sampled pixel statistics, not object recognition, identity, OCR, or a calibrated sharpness score."};
+ // Do not assign a composition center to flat or transparent-only images.
+ const composition=edges>1e-6&&edgeWeight>0?{
+  method:"sampled-luminance-edge-distribution/1",center:{x:round(ex/edges),y:round(ey/edges)},
+  thirds:thirds.map(v=>round(v/edges)),sampleCoverage:round(edgeWeight/n),
+  note:"Row-major 3x3 share of opaque luminance-edge energy; not a saliency, subject or aesthetic score."
+ }:null;
+ return {method:"local-pixel-measurements/1",framing,composition,format:meta.format,width,height,aspect:round(width/height),sample:{width:w,height:h},transparency:round(transparent/n),brightness:weight?round(mean):null,contrast:weight?round(Math.sqrt(Math.max(0,square/weight-mean*mean))):null,shadows:weight?round(dark/weight):null,highlights:weight?round(bright/weight):null,edgeDetail:edgeWeight?round(edges/edgeWeight):null,histogram:histogram.map(v=>weight?round(v/weight):0),palette:[...buckets.values()].sort((a,b)=>b.weight-a.weight).slice(0,5).map(v=>({color:"#"+hex(v.r/v.weight)+hex(v.g/v.weight)+hex(v.b/v.weight),share:round(v.weight/weight)})),limitations:"Sampled pixel statistics, not object recognition, identity, OCR, or a calibrated sharpness score."};
 }
 
 /** Compare aligned normalized samples. Not perceptual identity, semantic similarity, or a quality score.
