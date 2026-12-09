@@ -75,7 +75,7 @@ test("in Chromium, layers, presets, effects and stylised transitions draw the sa
       };
       const assets = new Map([["uploads/a.png", await picture(180, 320, 20)], ["uploads/b.png", await picture(180, 320, 200)], ["clip:z", await picture(160, 90, 300)]]);
       const shot = (o) => ({ text: "", seconds: 2, style: "capture", media: "uploads/a.png", ...o });
-      const fx = (id, seed) => ({ id, amount: 0.8, seed, ...(id==="grade-custom"?{lut:{size:2,rgb:"ffffff00ffffffff0000ff00ffff00000000ff0000000000".slice(0,48)}}:{}) });
+      const fx = (id, seed) => ({ id, amount: 0.8, seed, ...(id==="grade-custom"?{lut:{size:2,rgb:["ffffff","00ffff","ff00ff","0000ff","ffff00","00ff00","ff0000","000000"].join("")}}:{}) });
       const legacy = { title: "Essai", aspect: "vertical", audio: "", offset: 0, muted: false,
         scenes: [shot({ text: "Bonjour" }), shot({ media: "uploads/b.png", transition: "slide-up" }), shot({ transition: "fade-white" })] };
       const story = {
