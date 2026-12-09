@@ -16,7 +16,7 @@
 .sm-panel h2{margin:0 0 var(--sp-6);font-size:var(--fs-heading)}
 .sm-panel h2 span{color:var(--text-3)}
 .sm-panel p{line-height:1.55}
-.sm-draft{width:100%;display:grid;gap:var(--sp-2);text-align:left;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--sp-5);margin:0 0 var(--sp-3);color:var(--text);cursor:pointer}
+.sm-draft{width:100%;display:grid;gap:var(--sp-2);text-align:start;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--sp-5);margin:0 0 var(--sp-3);color:var(--text);cursor:pointer}
 .sm-draft:hover{background:var(--surface-2)}
 .sm-draft.is-selected{border-color:var(--highlight);background:var(--highlight-soft)}
 .sm-draft strong,.sm-draft small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
