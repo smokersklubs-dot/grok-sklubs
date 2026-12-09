@@ -6,6 +6,9 @@ on:
       - 'server/src/studio-cube.ts'
       - 'server/src/studio-layer-track.ts'
       - 'server/src/studiolayers.ts'
+      - 'server/src/studioreframetools.ts'
+      - 'server/templates/moneyprinter/reframe.py'
+      - 'server/templates/moneyprinter/qualify_object_track.py'
       - 'server/src/studiopresets.ts'
       - 'server/src/studio-visual-cutout.ts'
       - 'server/test/studio-color-tracking.test.ts'
@@ -62,3 +65,17 @@ jobs:
       - run: npm install --no-save playwright@1.56.1
       - run: npx playwright install --with-deps chromium
       - run: node --experimental-strip-types --no-warnings --test web/scripts/studio-motion.test.mjs web/scripts/studio-gpu-effects.test.mjs
+
+  object-tracking:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --only-binary=:all: numpy==2.2.6
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: python server/templates/moneyprinter/qualify_object_track.py
