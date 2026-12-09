@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { mustRun } from "./require-env.js";
 import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -195,7 +196,7 @@ const projectPath = "artifacts/" + name + ".html";
 const story = () => JSON.parse(pageFiles.get(bot.id, projectPath, "studio.json")!);
 let ready: { version: number; seconds: number } | null = null;
 
-test("rush → word timings → proposed cuts → cuts applied, captions, music, ducking → voice cleaning (real ffmpeg, mocked Whisper)", { skip: missing || undefined, timeout: 600_000 }, async () => {
+test("rush → word timings → proposed cuts → cuts applied, captions, music, ducking → voice cleaning (real ffmpeg, mocked Whisper)", { skip: mustRun("tools", missing), timeout: 600_000 }, async () => {
   const { seconds, rush, music } = makeRush();
   storeBytes(bot.id, "uploads", "rush.mp4", rush);
   storeBytes(bot.id, "audio", "musique.wav", music);
@@ -256,7 +257,7 @@ test("rush → word timings → proposed cuts → cuts applied, captions, music,
   console.log(`[e2e] rush ${seconds} s → film ${length} s, ${review.cuts.length} cuts (${[...new Set(review.cuts.map((c: any) => c.reason))].join(", ")}); runs: ${runs.map(r => r.template + " " + r.seconds.toFixed(1) + " s").join(", ")}`);
 });
 
-test("export to TikTok and YouTube with render.py: MP4 at the platform's size, 30 fps, −14 LUFS, cover kept next to it", { skip: renderMissing || undefined, timeout: 1_200_000 }, async () => {
+test("export to TikTok and YouTube with render.py: MP4 at the platform's size, 30 fps, −14 LUFS, cover kept next to it", { skip: mustRun("tools", renderMissing), timeout: 1_200_000 }, async () => {
   assert.ok(ready, "the edit of the previous test is saved");
   const batch = await call("POST", `/bots/${bot.id}/studio-mp4-batch`, { name, version: ready.version, platforms: ["tiktok", "youtube"], narration: false });
   assert.equal(batch.status, 202, JSON.stringify(batch.json));

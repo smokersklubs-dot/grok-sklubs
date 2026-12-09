@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { mustRun } from "./require-env.js";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -93,15 +94,16 @@ test("a library video is read in the background; a link, another bot or a missin
   assert.equal(JSON.stringify(job.result).includes("reference"), false, "the file's name is not part of the pace");
 });
 
-const tools = (() => { try { execFileSync("ffmpeg", ["-version"], { stdio: "ignore" }); execFileSync("python3", ["-c", "import numpy"], { stdio: "ignore" }); return true; } catch { return false; } })();
-test("pacing.py finds the cuts (even between shots of the same brightness) and the text changes", { skip: !tools && "needs ffmpeg and numpy" }, () => {
+const python = process.env.STUDIO_E2E_PYTHON || "python3";
+const tools = (() => { try { execFileSync("ffmpeg", ["-version"], { stdio: "ignore" }); execFileSync(python, ["-I", "-c", "import numpy"], { stdio: "ignore" }); return true; } catch { return false; } })();
+test("pacing.py finds the cuts (even between shots of the same brightness) and the text changes", { skip: mustRun("tools", !tools && "needs ffmpeg and numpy") }, () => {
   const dir = mkdtempSync(join(tmpdir(), "sklubot-pacing-video-")), file = join(dir, "ref.mp4");
   execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x2a3d55:s=320x568:d=2:r=25", "-f", "lavfi", "-i", "color=c=0xc45c6a:s=320x568:d=1.5:r=25",
     "-f", "lavfi", "-i", "color=c=0x5f8f4a:s=320x568:d=2.5:r=25", "-f", "lavfi", "-i", "color=c=black:s=220x24:d=6:r=25", "-filter_complex",
     "[3]format=gray,geq=lum='if(lt(mod(X\\,12)\\,6)*lt(mod(Y\\,12)\\,9)\\,255\\,0)',format=yuv420p,split[t1][t2];[0][1][2]concat=n=3:v=1:a=0[v];" +
     "[v][t1]overlay=x=50:y=400:enable='between(t,1,3.9)'[a];[a][t2]overlay=x=50:y=150:enable='gte(t,4.6)'", "-c:v", "libx264", "-pix_fmt", "yuv420p", file]);
   const script = new URL("../templates/moneyprinter/pacing.py", import.meta.url).pathname;
-  const out = execFileSync("python3", ["-I", "-B", "-c", `import sys,json,importlib.util as u;s=u.spec_from_file_location("p",sys.argv[1]);m=u.module_from_spec(s);s.loader.exec_module(m);print(json.dumps(m.report(m.frames_of(sys.argv[2],(),60),None)))`, script, file], { encoding: "utf8" });
+  const out = execFileSync(python, ["-I", "-B", "-c", `import sys,json,importlib.util as u;s=u.spec_from_file_location("p",sys.argv[1]);m=u.module_from_spec(s);s.loader.exec_module(m);print(json.dumps(m.report(m.frames_of(sys.argv[2],(),60),None)))`, script, file], { encoding: "utf8" });
   const measured = JSON.parse(out);
   assert.equal(measured.duration, 6);
   assert.deepEqual(measured.cuts, [2, 3.5]);

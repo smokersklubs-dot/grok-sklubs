@@ -52,24 +52,33 @@ jobs:
         run: |
           npm install --no-save playwright@1.56.1
           npx playwright install --with-deps chromium
+      # Existing desktop/media prerequisites, installed on the isolated CI runner only.
+      - name: Desktop and media test prerequisites
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y age ffmpeg python3-numpy python3-websocket tigervnc-standalone-server x11-xserver-utils x11-utils wmctrl openbox xterm
+          /usr/bin/python3 -I -c 'import numpy, websocket'
+          command -v Xvnc
+          ffmpeg -version
+          docker info --format '{{.ServerVersion}}'
+      # The bots' computer image: the Linux, desk, jobs and office tests use it (SKLUBOT_REQUIRE_DOCKER below).
+      - name: Bots' computer image
+        run: npm run computer:build
       # After the build and the browser: the chat's browser tests (sending, streaming, scroll, drafts, touch keyboard,
       # cards, connect flow) and the build checks run here. A skip is a failure (web/scripts/require-env.mjs).
       - name: Web tests (browser and build required)
         env:
           SKLUBOT_REQUIRE_BROWSER: '1'
           SKLUBOT_REQUIRE_BUILD: '1'
+          SKLUBOT_REQUIRE_DOCKER: '1'
+          SKLUBOT_REQUIRE_TOOLS: '1'
         run: npm run test -w web
       - name: Release check tool
         run: npm run test:release
-      # The bots' computer image: the Linux, desk, jobs and office tests use it (SKLUBOT_REQUIRE_DOCKER below).
-      - name: Bots' computer image
-        run: npm run computer:build
       # The server image is built with this commit (Dockerfile.production SOURCE_COMMIT → GET /api/health "commit").
       # github.sha: https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#github-context
       - name: Backup, restore and media prerequisites
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y age ffmpeg
           docker build --build-arg SOURCE_COMMIT=${{ github.sha }} -t sklubot-server -f Dockerfile.production .
           docker run --rm --network none --entrypoint test sklubot-server -f /app/server/dist/backupcheck.js
           docker run --rm --network none --entrypoint cat sklubot-server /app/build-info.json | grep -q '"commit":"${{ github.sha }}"'
@@ -83,6 +92,7 @@ jobs:
           SKLUBOT_REQUIRE_DOCKER: '1'
           SKLUBOT_REQUIRE_TOOLS: '1'
           SKLUBOT_A11Y_IMAGE: sklubot-desktop
+          STUDIO_E2E_PYTHON: /usr/bin/python3
         run: npm run test -w server
 
   # The whole dev gallery in Chromium at 4 widths (no page wider than the screen, every end reachable) and the
