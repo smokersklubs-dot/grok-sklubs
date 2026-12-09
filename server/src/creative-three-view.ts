@@ -23,18 +23,18 @@ export async function buildThreeView(bytes:Buffer){
  const bytes=Uint8Array.from(atob(document.getElementById("model-data").textContent),c=>c.charCodeAt(0));
  const manager=new THREE.LoadingManager();manager.setURLModifier(url=>{if(url.startsWith("blob:")||url.startsWith("data:image/"))return url;throw Error("External GLB resources refused");});
  const gltf=await new GLTFLoader(manager).parseAsync(bytes.buffer,"");
- if(disposed)return;model=gltf.scene;scene.add(model);
- const box=new THREE.Box3().setFromObject(model),center=box.getCenter(new THREE.Vector3()),radius=Math.max(.01,box.getSize(new THREE.Vector3()).length()/2);
+ model=gltf.scene;if(disposed){dispose();return;}scene.add(model);
+ const box=new THREE.Box3().setFromObject(model);if(box.isEmpty())throw Error("Empty model");const center=box.getCenter(new THREE.Vector3()),radius=Math.max(.01,box.getSize(new THREE.Vector3()).length()/2);
  function reset(){controls.target.copy(center);camera.position.copy(center).add(new THREE.Vector3(1,.7,1.5).normalize().multiplyScalar(radius*3.5));camera.near=Math.max(.0001,radius/1000);camera.far=radius*100;camera.updateProjectionMatrix();controls.update();}
  reset();document.getElementById("reset").onclick=reset;
  mixer=new THREE.AnimationMixer(model);
  gltf.animations.forEach((a,i)=>{const o=document.createElement("option");o.value=String(i);o.textContent=a.name||"Clip "+(i+1);clip.append(o);});
- function select(){mixer.stopAllAction();const a=gltf.animations[Number(clip.value)];if(!a){timeline.disabled=play.disabled=true;return;}action=mixer.clipAction(a);action.play();action.paused=true;timeline.max=String(a.duration);timeline.value="0";playing=false;play.textContent="Play";mixer.update(0);}
+ function select(){mixer.stopAllAction();const a=gltf.animations[Number(clip.value)];if(!a){timeline.disabled=play.disabled=true;return;}timeline.disabled=play.disabled=false;action=mixer.clipAction(a);action.play();action.paused=true;timeline.max=String(a.duration);timeline.value="0";playing=false;play.textContent="Play";mixer.update(0);}
  clip.disabled=!gltf.animations.length;clip.onchange=select;select();
  play.onclick=()=>{if(!action)return;playing=!playing;action.paused=!playing;play.textContent=playing?"Pause":"Play";};
  timeline.oninput=()=>{if(!action)return;playing=false;action.paused=true;action.time=Number(timeline.value);mixer.update(0);play.textContent="Play";};
  document.addEventListener("visibilitychange",()=>{if(document.hidden&&action){playing=false;action.paused=true;play.textContent="Play";}});
- let last=performance.now();function frame(now){if(disposed)return;const w=Math.min(1600,Math.max(1,canvas.clientWidth)),h=Math.min(1000,Math.max(1,canvas.clientHeight));renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();if(playing&&action){mixer.update(Math.min(.05,(now-last)/1000));timeline.value=String(action.time);}last=now;controls.update();renderer.render(scene,camera);raf=requestAnimationFrame(frame);}raf=requestAnimationFrame(frame);
+ let last=performance.now();let lastWidth=0,lastHeight=0;function frame(now){if(disposed)return;const w=Math.min(1600,Math.max(1,canvas.clientWidth)),h=Math.min(1000,Math.max(1,canvas.clientHeight));if(w!==lastWidth||h!==lastHeight){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();lastWidth=w;lastHeight=h;}if(playing&&action){mixer.update(Math.min(.05,(now-last)/1000));timeline.value=String(action.time);}last=now;if(!document.hidden){controls.update();renderer.render(scene,camera);}raf=requestAnimationFrame(frame);}raf=requestAnimationFrame(frame);
  canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();dispose();state.textContent="Graphics context lost. Reopen or download GLB.";});
  state.textContent="Three.js / WebGL2 · "+gltf.animations.length+" animation clips";
  }catch(e){dispose();state.textContent="Three.js or WebGL2 unavailable, or model could not load. Use the GLB export or existing procedural fallback.";console.error(e);}})();
