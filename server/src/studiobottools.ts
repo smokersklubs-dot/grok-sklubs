@@ -15,7 +15,7 @@ import { motionPresets, presetCategories, gridPlaces } from "./studiomotionprese
 import { resolveMotionVoiceStarts } from "./studio-motion-production.js";
 import { compileMotionSequence } from "./studio-motion-sequence.js";
 import { exportMotionPack, importMotionPack } from "./studio-motion-pack.js";
-import { decodeMotionImport, exportMotionDocument, MAX_MOTION_DOCUMENT_BYTES } from "./studio-motion-document.js";
+import { decodeMotionImport, exportMotionDocument, motionBriefPlacements, MAX_MOTION_DOCUMENT_BYTES } from "./studio-motion-document.js";
 import { effectControls, studioEffectIds } from "./studioeffects.js";
 import { studioTransitions } from "./studiopresets.js";
 import { layerBackgrounds, layerEases, layerKinds, layerShapes, numericProps, colorProps, validLayers } from "./studiolayers.js";
@@ -213,7 +213,7 @@ export const studioExportMotionPackTool: BuiltinTool={
  }catch(e){return {isError:true,content:e instanceof Error?e.message:"Motion pack export failed."};}}
 };
 export const studioImportMotionPackTool: BuiltinTool={
- spec:{name:"video_studio_import_motion_pack",description:"Import an existing private .motion.json native SKLUBOT pack from uploads/ or exports/ at an explicit timeline start. Validates data-only schema, remaps layer/group/mask IDs, preserves original layers and saves as one undoable version. Also accepts a Motion.md document with the explicit SKLUBOT native extension. Prose-only documents must be reconstructed using compose_motion. Never executes foreign code.",inputSchema:{type:"object",properties:{name:{type:"string"},version:{type:"integer"},file:{type:"string"},start:{type:"number",minimum:0}},required:["name","version","file","start"]}},
+ spec:{name:"video_studio_import_motion_pack",description:"Import an existing private .motion.json native SKLUBOT pack from uploads/ or exports/ at an explicit timeline start. Validates data-only schema, remaps layer/group/mask IDs, preserves original layers and saves as one undoable version. Also accepts a Motion.md document with the explicit SKLUBOT native extension. For OpenMotion-style Markdown time tables, provide shotMappings (one native preset and approved values per timed row); arbitrary prose requires reconstruction. Never executes foreign code.",inputSchema:{type:"object",properties:{name:{type:"string"},version:{type:"integer"},file:{type:"string"},start:{type:"number",minimum:0},shotMappings:{type:"array",minItems:1,maxItems:20,items:{type:"object",additionalProperties:false,properties:{preset:{type:"string"},values:{type:"object"},place:{type:"string",enum:[...gridPlaces]},backdrop:{type:"boolean"},seed:{type:"integer"}},required:["preset"]}}},required:["name","version","file","start"]}},
  group:"pages",activity:"filming",label:"Importer des graphismes animés",
  run:async(a,c)=>{try{
   const p=load(c,a.name);if("error" in p)throw Error(p.error);
@@ -228,7 +228,15 @@ export const studioImportMotionPackTool: BuiltinTool={
    if(at>MAX_MOTION_DOCUMENT_BYTES)throw Error("Motion pack too large");
    bytes=bytes.subarray(0,at);
   }finally{closeSync(fd);}
-  const result=importMotionPack(decodeMotionImport(a.file,bytes),projectDuration(p.story),p.story.layers??[],a.start,()=>"pack-"+randomUUID().replace(/-/g,"").slice(0,20));
+  const makeId=()=>"pack-"+randomUUID().replace(/-/g,"").slice(0,20);
+  const duration=projectDuration(p.story);
+  const result=(()=>{
+   if(a.shotMappings===undefined)return importMotionPack(decodeMotionImport(a.file as string,bytes),duration,p.story.layers??[],a.start,makeId);
+   if(!/\.md$/i.test(a.file as string)||typeof a.start!=="number")throw Error("Shot mappings require a Markdown brief and explicit start.");
+   const placements=motionBriefPlacements(new TextDecoder("utf-8",{fatal:true}).decode(bytes),a.shotMappings,a.start);
+   const built=compileMotionSequence(placements,duration,p.story.layers??[],makeId,p.story.platform);
+   return {layers:built.layers,roots:built.groups.map(g=>g.id),imported:built.layers.length-(p.story.layers?.length??0)};
+  })();
   const checked=storyFor(c.bot.id,{...p.story,layers:result.layers});if(!checked)throw Error("Studio rejected the import. Nothing was saved.");
   c.signal.throwIfAborted();const out=saveProject(p.name,checked,c);if(out.isError)return out;
   return {summary:"Editable motion pack imported",content:JSON.stringify({version:pageVersions.list(c.bot.id,"artifacts/"+p.name+".html")[0]?.id,imported:result.imported,roots:result.roots})};
