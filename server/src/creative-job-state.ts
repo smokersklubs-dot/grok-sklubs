@@ -1,13 +1,13 @@
-import {randomUUID} from "node:crypto";
+import {randomUUID,createHash} from "node:crypto";
 import {buildComfyTextWorkflow,type ApprovedCheckpoint} from "./creative-image-workflow.js";
 export type CreativeJobPhase="prepared"|"submitting"|"submitted"|"submission-unknown"|"cancel-requested"|"cancel-unknown"|"failed"|"output-verified";
-export type CreativeJob={version:1;id:string;workerId:string;revision:number;phase:CreativeJobPhase;prefix:string;width:number;height:number;sceneDigest:string;checkpointDigest:string;outputDigest:string|null};
+export type CreativeJob={version:1;id:string;workerId:string;revision:number;phase:CreativeJobPhase;prefix:string;width:number;height:number;sceneDigest:string;checkpointDigest:string;workflowDigest:string;outputDigest:string|null};
 const fail=():never=>{throw new Error("Invalid creative job");};
 export function validJobId(v:unknown):string{if(typeof v!=="string"||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(v))return fail();return v;}
 const hash=(v:unknown)=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v)?v:fail();
 export function parseCreativeJob(raw:unknown):CreativeJob{
  if(!raw||typeof raw!=="object"||Array.isArray(raw))return fail();
- const o=raw as Record<string,unknown>,keys=["version","id","workerId","revision","phase","prefix","width","height","sceneDigest","checkpointDigest","outputDigest"];
+ const o=raw as Record<string,unknown>,keys=["version","id","workerId","revision","phase","prefix","width","height","sceneDigest","checkpointDigest","workflowDigest","outputDigest"];
  if(Object.keys(o).length!==keys.length||keys.some(k=>!Object.hasOwn(o,k))||o.version!==1)return fail();
  const id=validJobId(o.id),workerId=validJobId(o.workerId);
  if(o.prefix!=="sklubot_"+id.replace(/-/g,"")||typeof o.revision!=="number"||!Number.isSafeInteger(o.revision)||o.revision<1||o.revision>100)return fail();
@@ -16,12 +16,13 @@ export function parseCreativeJob(raw:unknown):CreativeJob{
  if(!["prepared","submitting","submitted","submission-unknown","cancel-requested","cancel-unknown","failed","output-verified"].includes(phase))return fail();
  const outputDigest=o.outputDigest===null?null:hash(o.outputDigest);
  if((phase==="output-verified")!==(outputDigest!==null))return fail();
- return {version:1,id,workerId,revision:o.revision,phase,prefix:o.prefix,width:o.width,height:o.height,sceneDigest:hash(o.sceneDigest),checkpointDigest:hash(o.checkpointDigest),outputDigest};
+ return {version:1,id,workerId,revision:o.revision,phase,prefix:o.prefix,width:o.width,height:o.height,sceneDigest:hash(o.sceneDigest),checkpointDigest:hash(o.checkpointDigest),workflowDigest:hash(o.workflowDigest),outputDigest};
 }
+export const workflowHash=(prompt:unknown)=>createHash("sha256").update(JSON.stringify(prompt)).digest("hex");
 export function prepareCreativeJob(input:unknown,approved:ApprovedCheckpoint,workerId:string,id=randomUUID()){
  validJobId(id);validJobId(workerId);
  const workflow=buildComfyTextWorkflow(input,approved,id.replace(/-/g,""));
- const state:CreativeJob=parseCreativeJob({version:1,id,workerId,revision:1,phase:"prepared",prefix:workflow.prefix,width:workflow.width,height:workflow.height,sceneDigest:workflow.sceneDigest,checkpointDigest:workflow.checkpointDigest,outputDigest:null});
+ const state:CreativeJob=parseCreativeJob({version:1,id,workerId,revision:1,phase:"prepared",prefix:workflow.prefix,width:workflow.width,height:workflow.height,sceneDigest:workflow.sceneDigest,checkpointDigest:workflow.checkpointDigest,workflowDigest:workflowHash(workflow.prompt),outputDigest:null});
  return {state,workflow};
 }
 const transitions:Record<CreativeJobPhase,readonly CreativeJobPhase[]>={
