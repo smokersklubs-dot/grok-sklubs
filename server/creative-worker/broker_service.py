@@ -49,6 +49,7 @@ class Broker:
         self.lock=threading.Lock()
         self.active={}
         self.storage_check=None
+        self.output_quota=None
     def receipt(self,job):
         path=self.root/job/"broker-receipt.json"
         if path.parent.is_symlink(): raise ValueError("unsafe root")
@@ -68,7 +69,8 @@ class Broker:
             if self.storage_check is not None: self.storage_check()
             self.active[job]=(cancel,done)
         try:
-            result=self.runner(self.authority,self.root,self.image,lease,raw,cancelled=lambda:cancel.is_set() or disconnected())
+            extra={"output_quota":self.output_quota} if self.output_quota is not None else {}
+            result=self.runner(self.authority,self.root,self.image,lease,raw,cancelled=lambda:cancel.is_set() or disconnected(),**extra)
             if result.get("job")!=job or result.get("stopConfirmed") is not True or result.get("removed") is not True or self.absence(job) is not True:
                 raise ValueError("stop unconfirmed")
             if result.get("inputSha256")!=hashlib.sha256(raw).hexdigest(): raise ValueError("input mismatch")
@@ -181,6 +183,8 @@ def serve(broker,path,group,token,*,storage_limit_bytes=0):
         if inventory(broker.root,broker.image): raise RuntimeError("interrupted worker requires reconciliation")
         broker.storage_check=lambda:storage_guard(broker.root,storage_limit_bytes)
         broker.storage_check()
+        from project_quota import ProjectQuota
+        broker.output_quota=ProjectQuota(broker.root).prepare
         with Server(str(p),make_handler(broker,token)) as server:
             os.chown(p,0,group);os.chmod(p,0o660)
             try: server.serve_forever()

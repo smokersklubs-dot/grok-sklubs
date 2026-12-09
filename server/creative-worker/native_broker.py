@@ -130,7 +130,7 @@ def stop_confirm(cid, job):
     state = inspect(cid, job)
     return state.get("Running") is False and state.get("Restarting") is False and state.get("Paused") is False and state.get("Pid") == 0 and state.get("Status") in ("created", "exited", "dead")
 
-def run_native(root, image_id, job, raw, authorize, deadline_seconds=150):
+def run_native(root, image_id, job, raw, authorize, deadline_seconds=150, *, output_quota=None):
     """Trusted local caller only. authorize() must consult live, fenced central lease.
     This candidate cannot survive host process death autonomously; never enable
     production until watchdog/reconciliation and aggregate filesystem quotas exist."""
@@ -149,6 +149,9 @@ def run_native(root, image_id, job, raw, authorize, deadline_seconds=150):
     inp, out = directory / "in", directory / "out"
     inp.mkdir(mode=0o755)
     out.mkdir(mode=0o700)
+    quota_evidence = output_quota(out) if output_quota is not None else None
+    if output_quota is not None and (not isinstance(quota_evidence,dict) or quota_evidence.get("enforced") is not True):
+        raise RuntimeError("hard output quota not demonstrated")
     os.chown(out, 10001, 10001)
     request = inp / "request.json"
     request.write_bytes(raw)
@@ -208,7 +211,7 @@ def run_native(root, image_id, job, raw, authorize, deadline_seconds=150):
             raise RuntimeError("create unconfirmed; quarantine retained")
     evidence = {"job": job, "state": status, "stopConfirmed": True,
                 "imageId": image_id, "inputSha256": sha, "productionQualified": False,
-                "dockerEnvelope": envelope, "kernelEnvelope": kernel_envelope}
+                "dockerEnvelope": envelope, "kernelEnvelope": kernel_envelope, "outputQuota": quota_evidence}
     if status == "completed":
         if kernel_envelope is None:
             evidence["state"] = "failed"  # no live kernel proof, no output publication
@@ -223,7 +226,7 @@ def run_native(root, image_id, job, raw, authorize, deadline_seconds=150):
     return evidence
 
 
-def run_reserved(authority, root, image_id, lease, raw, client="sklubot", cancelled=lambda:False):
+def run_reserved(authority, root, image_id, lease, raw, client="sklubot", cancelled=lambda:False, *, output_quota=None):
     """Host integration: authority is the Contabo CreativeLeases Authority instance
     configured on the SAME local DB and budget as the Unix reservation service.
     No CLI or remote caller can supply this object. Never release here: dispatcher
@@ -250,7 +253,7 @@ def run_reserved(authority, root, image_id, lease, raw, client="sklubot", cancel
             except Exception: allowed=False
             last=now
         return allowed
-    result=run_native(root,image_id,job,raw,permit)
+    result=run_native(root,image_id,job,raw,permit,output_quota=output_quota)
     # run_native independently inspected stopped state and removed the exact container.
     # No retry or release on any exception; a crash leaves central launch hold intact.
     def proof(row):
