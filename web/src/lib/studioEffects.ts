@@ -280,6 +280,36 @@ export function applyEffect(ctx: Ctx, fx: StudioEffect, w: number, h: number, t:
       ctx.putImageData(img, 0, 0);
       break;
     }
+    case "embers": case "rain": case "confetti": {
+      // Original time-addressed particles: no mutable simulation, no media downloads.
+      // Bound the draw count, use the stored seed, and preserve the layer's alpha.
+      const count = fx.id === "rain" ? 96 : 72;
+      const phase = Math.max(0, t) * speed;
+      const wrap = (n: number) => ((n % 1) + 1) % 1;
+      const primary = fx.color ?? (fx.id === "rain" ? "#c5e1ff" : fx.id === "embers" ? "#ff9452" : "#ffcb68");
+      ctx.globalCompositeOperation = "source-atop";
+      for (let i = 0; i < count; i++) {
+        const u = hash01(i, seed, 11), v = hash01(i, seed, 12), k = hash01(i, seed, 13);
+        const travel = phase * (fx.id === "rain" ? 0.55 + k * 0.45 : 0.08 + k * 0.2);
+        const y = wrap(v + (fx.id === "embers" ? -travel : travel)) * h;
+        const x = wrap(u + (fx.id === "rain" ? -travel * 0.12 : 0.025 * Math.sin(phase * 2 + i))) * w;
+        ctx.globalAlpha = a * (0.25 + 0.65 * k);
+        ctx.fillStyle = primary;
+        if (fx.id === "rain") {
+          ctx.strokeStyle = primary; ctx.lineWidth = Math.max(1, unit * 0.0015);
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - unit * 0.012, y + unit * (0.035 + k * 0.05)); ctx.stroke();
+        } else if (fx.id === "embers") {
+          const r = Math.max(1, unit * (0.0015 + k * 0.004));
+          ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+        } else {
+          ctx.fillStyle = i % 2 ? primary : fx.color2 ?? "#67d2cf";
+          ctx.save(); ctx.translate(x, y); ctx.rotate(u * Math.PI * 2 + phase * (k - 0.5) * 4);
+          const size = Math.max(1.5, unit * (0.004 + k * 0.008));
+          ctx.fillRect(-size / 2, -size, size, size * 2); ctx.restore();
+        }
+      }
+      break;
+    }
     case "shine": {
       // A bright diagonal band sweeping across what is drawn (only where something is drawn).
       const pos = ((t * 0.45 * Math.max(0.05, speed) + hash01(seed)) % 1.6) - 0.3;
