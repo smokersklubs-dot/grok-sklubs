@@ -20,5 +20,6 @@ export function assertReconciledLineage(db:DatabaseSync,version:number):void{
  if(version>=37&&!has("member_prefs")&&!terminalLineage)missing.push("member_prefs");
  if(version>=38&&!has("audience_holds"))missing.push("audience_holds");
  if(version>=39&&!terminal)missing.push("native_terminal_registry");
+ if(version>=40&&!has("agent_ask_receipts"))missing.push("agent_ask_receipts");
  if(missing.length)throw Error("Unrecognized database migration lineage at version "+version+"; restore a matching backup or reconcile offline. Missing schema markers: "+missing.join(", ")+". Nothing was migrated.");
 }
