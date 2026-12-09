@@ -89,8 +89,40 @@ test("runtime retries only release-pending on private central socket, refusal st
  assert.equal((await runtime.recoverInterrupted(signal)).reconciled,0);
  assert.equal(q.read(scope,a.id).state,"quarantined");assert.equal(q.usage().cpu,1);
  accepted=true;
- assert.equal((await runtime.recoverInterrupted(signal)).reconciled,1);
+ // Recovery is automatic before dispatch, even with no registered worker.
+ assert.equal((await runtime.runOne(signal)).state,"disabled");
  assert.equal(q.read(scope,a.id).state,"failed");assert.equal(q.usage().cpu,0);
  assert.deepEqual(seen.map(x=>x.op),["release","release"]);
  assert.ok(seen.every(x=>x.leaseId==="lease"&&x.jobId===a.id));
+});
+
+test("runtime cannot claim work without a fresh qualified matching Contabo session",async t=>{
+ const dir=mkdtempSync(join(tmpdir(),"cm07-mandatory-registry-"));
+ const previous=process.env.DATA_DIR;process.env.DATA_DIR=dir;
+ t.after(()=>{if(previous===undefined)delete process.env.DATA_DIR;else process.env.DATA_DIR=previous;rmSync(dir,{recursive:true,force:true});});
+ const {createCreativeRuntime}=await import("../src/creative-compute-runtime.js");
+ const {createCreativeWorkerRegistry}=await import("../src/creative-compute-worker-registry.js");
+ const db=new DatabaseSync(":memory:");t.after(()=>db.close());
+ let now=1000;const {q,j}=setup(db,()=>now);
+ const store=createCreativeWorkerRegistry(db,()=>now,1000);
+ const config={enabled:true,central:{socketPath:join(dir,"authority.sock"),token:"c".repeat(32)},broker:{socketPath:join(dir,"broker.sock"),token:"b".repeat(32)},journal:j,conversation:{authorize:()=>false,grant:()=>null,ready:()=>true},resolveDelivery:()=>null,authorizeDelivery:()=>false,authorizeExecution:()=>false};
+ const job=q.enqueue(scope,{key:"gate",operation:"blender-render",engine:"blender-cpu",inputDigest:"a".repeat(64),priority:0,units});
+ const signal=new AbortController().signal;
+ const absent=createCreativeRuntime(q,config);
+ assert.equal((await absent.runOne(signal)).state,"disabled");
+ let qualified=false;
+ const runtime=createCreativeRuntime(q,{...config,registry:{store,qualified:()=>qualified}});
+ assert.equal((await runtime.runOne(signal)).state,"disabled");
+ const key=store.provision({...worker,engines:["blender-cpu","godot-linux"]});
+ const session=store.connect(worker.id,key);store.heartbeat(worker.id,key,session,1,true);
+ assert.equal((await runtime.runOne(signal)).state,"disabled");
+ qualified=true;now=2001;
+ assert.equal((await runtime.runOne(signal)).state,"disabled");
+ const next=store.connect(worker.id,key);
+ assert.equal((await runtime.runOne(signal)).state,"disabled");
+ store.heartbeat(worker.id,key,next,1,true);
+ store.revoke(worker.id);
+ assert.equal((await runtime.runOne(signal)).state,"disabled");
+ assert.equal(q.read(scope,job.id).state,"queued");
+ assert.equal(q.usage().cpu,0);
 });
