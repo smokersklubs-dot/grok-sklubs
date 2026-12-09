@@ -278,3 +278,25 @@ test("MA03: one parallel delegation queues three independent agents before any f
   } finally {for(const k of ["MAalpha","MAbeta","MAgamma"])release(k);}
   for(const teammate of [a,b,c,leader])await idle(teammate.id);
 });
+
+test("MA03: an interrupted linked mission task is quarantined without another model call", async () => {
+  const lead=bots.byId((await fresh("MA03RecoveryLead")).id)!;
+  const worker=bots.byId((await fresh("MA03RecoveryWorker")).id)!;
+  const {boards}=await import("../src/agent/mission-board-tools.js");
+  const {plans}=await import("../src/agent/mission-supervisor-tools.js");
+  const mission=boards.create({owner:lead.userId,bot:lead.id,generation:lead.generation},"Recovery fixture",[{bot:worker.id,generation:worker.generation}]);
+  plans.create(mission.id,[{id:"recover",bot:worker.id,message:"hold NEVERREPLAY",dependsOn:[]}],mission.participants,lead.id);
+  assert.equal(plans.claim(mission.id,"recover"),true);
+  const trigger: import("../src/agent/turn-request.js").Trigger={kind:"bot",fromName:lead.name,text:"hold NEVERREPLAY",depth:1,missionTask:{board:mission.id,task:"recover",generation:worker.generation}};
+  const id=botQueue.add(worker.id,trigger)!;
+  plans.queued(mission.id,"recover",id);botQueue.start(id);
+  const before=calls;
+  try {
+    loop.scheduleStoredTurn(id,worker.id,trigger);
+    await until(()=>botQueue.status(id)==="done","interrupted mission quarantined");
+    await idle(worker.id);
+    assert.equal(plans.status(mission.id).tasks[0].state,"uncertain");
+    assert.equal(calls,before);
+    assert.equal(started.has("NEVERREPLAY"),false);
+  } finally {release("NEVERREPLAY");}
+});
