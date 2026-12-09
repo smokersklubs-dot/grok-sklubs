@@ -225,9 +225,14 @@ def prepare_motion_frames(job, temp, width, height, fps, total):
     if not deps.is_dir():
         print("[studio-motion] local worker unavailable; native renderer selected", file=sys.stderr)
         return None
+    # Worst-case raw RGBA frame budget plus space for the existing MP4 pipeline.
+    if shutil.disk_usage(temp).free < math.ceil(total * fps) * width * height * 4 + 256_000_000:
+        print("[studio-motion] insufficient staging space; native renderer selected", file=sys.stderr)
+        return None
     root = temp / "motion-worker"
     target = temp / "motion-frames"
     process = None
+    completed = False
     try:
         root.mkdir(mode=0o700)
         names = {"index.html", "worker.mjs", "runtime.ts", "pack.mjs", "graphics.mjs"}
@@ -251,6 +256,7 @@ def prepare_motion_frames(job, temp, width, height, fps, total):
         if any(not (target / f"{n:06}.png").is_file() for n in range(count)):
             raise ValueError("Missing motion frame")
         print("[studio-motion] motion-canvas selected", file=sys.stderr)
+        completed = True
         return target
     except Exception:
         print("[studio-motion] worker failed; native renderer selected", file=sys.stderr)
@@ -265,6 +271,11 @@ def prepare_motion_frames(job, temp, width, height, fps, total):
                 process.wait()
             except ProcessLookupError:
                 pass
+        if not completed:
+            shutil.rmtree(root, ignore_errors=True)
+            shutil.rmtree(target, ignore_errors=True)
+            for partial in temp.glob("motion-frames.partial-*"):
+                shutil.rmtree(partial, ignore_errors=True)
 
 
 def render(job, temp):
