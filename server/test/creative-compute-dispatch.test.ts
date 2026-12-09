@@ -1,0 +1,27 @@
+import test,{type TestContext} from "node:test";
+import assert from "node:assert/strict";
+import {DatabaseSync} from "node:sqlite";
+import {createHash} from "node:crypto";
+import {createCreativeQueue,type WorkerOffer} from "../src/creative-compute-queue.js";
+import {createCreativeDispatcher,type DispatcherPorts} from "../src/creative-compute-dispatch.js";
+const scope={tenantId:"alice",projectId:"one"};
+const capacity={cpu:1,ramMiB:256,gpu:0,vramMiB:0};
+const worker:WorkerOffer={id:"linux",engines:["blender-cpu"],capacity,privateTenant:null,production:true,paid:false};
+const input=Buffer.from(JSON.stringify({version:1,operation:"blender-render",shape:"sphere",color:"#aaccee",size:128,frames:4,format:"glb"}));
+function fixture(t:TestContext){
+ const db=new DatabaseSync(":memory:");t.after(()=>db.close());
+ const q=createCreativeQueue(db,{globalJobs:2,tenantJobs:2,tenantActive:1,maxRecords:10,capacity},()=>true);
+ const j=q.enqueue(scope,{key:"one",operation:"blender-render",engine:"blender-cpu",inputDigest:createHash("sha256").update(input).digest("hex"),priority:0,units:capacity});
+ const calls:string[]=[];
+ const ports:DispatcherPorts={acquire:async(job,w)=>{calls.push("acquire");return {id:"lease",jobId:job.id,workerId:w.id,expiresAt:Date.now()+60000};},renew:async l=>({...l,expiresAt:Date.now()+60000}),release:async()=>{calls.push("release");},readInput:async()=>input,run:async()=>{calls.push("run");return {exitCode:0};},stopAndConfirm:async()=>{calls.push("stop");return true;},verifyAndStage:async()=>{calls.push("verify");return "f".repeat(64);}};
+ return {q,j,ports,calls,run:()=>createCreativeDispatcher(q,ports,{enabled:true,tickMs:10}).runOne(worker)};
+}
+test("disabled by default",async t=>{const f=fixture(t);assert.equal((await createCreativeDispatcher(f.q,f.ports).runOne(worker)).state,"disabled");assert.equal(f.q.read(scope,f.j.id).state,"queued");});
+test("success only after stop and independent artifact verification",async t=>{const f=fixture(t);assert.equal((await f.run()).state,"succeeded");assert.deepEqual(f.calls,["acquire","run","stop","verify","release"]);assert.equal(f.q.usage().cpu,0);});
+test("central denial does not run",async t=>{const f=fixture(t);f.ports.acquire=async()=>null;assert.equal((await f.run()).state,"failed");assert.deepEqual(f.calls,[]);});
+test("ambiguous central acquisition quarantines",async t=>{const f=fixture(t);f.ports.acquire=async()=>{throw Error("lost");};assert.equal((await f.run()).state,"quarantined");assert.equal(f.q.usage().cpu,1);});
+test("wrong input digest blocks launch",async t=>{const f=fixture(t);f.ports.readInput=async()=>Buffer.from("other");assert.equal((await f.run()).state,"failed");assert.deepEqual(f.calls,["acquire","release"]);});
+test("unconfirmed stop retains reservation",async t=>{const f=fixture(t);f.ports.stopAndConfirm=async()=>false;assert.equal((await f.run()).state,"quarantined");assert.equal(f.q.usage().cpu,1);assert.deepEqual(f.calls,["acquire","run"]);});
+test("verification failure never succeeds",async t=>{const f=fixture(t);f.ports.verifyAndStage=async()=>{throw Error("invalid");};assert.equal((await f.run()).state,"failed");assert.equal(f.q.read(scope,f.j.id).artifact,null);assert.ok(f.calls.includes("release"));});
+test("cancel during execution stops and does not deliver",async t=>{const f=fixture(t);f.ports.run=async()=>{f.q.cancel(scope,f.j.id);return {exitCode:0};};assert.equal((await f.run()).state,"cancelled");assert.deepEqual(f.calls,["acquire","stop","release"]);});
+test("lease identity mismatch is not trusted",async t=>{const f=fixture(t);f.ports.acquire=async()=>({id:"lease",jobId:"other",workerId:worker.id,expiresAt:Date.now()+60000});assert.equal((await f.run()).state,"quarantined");assert.equal(f.q.usage().cpu,1);});

@@ -100,6 +100,12 @@ export function createCreativeQueue(db:DatabaseSync,limits:QueueLimits,admit:Adm
    if(stopped!==true||!["succeeded","failed","cancelled"].includes(state)||(state==="succeeded"?(j.state!=="running"||!hash(artifact)):artifact!==null)||(j.state==="cancel-requested"&&state!=="cancelled")||(j.state==="leased"&&state==="succeeded"))return err();
    db.prepare("UPDATE cm07_jobs SET state=?,artifact=?,progress=?,fence=NULL,expires=NULL,updated=? WHERE id=?").run(state,artifact,state==="succeeded"?100:j.progress,now,jobId);return publicJob(get(jobId)!);
   });},
+  // Trusted dispatcher: hold resources on ambiguous launch/stop, including expired claims.
+  quarantine(jobId:string,worker:string,token:string){return tx(()=>{
+   const j=get(jobId);if(!j||j.worker!==worker||!hash(token)||j.fence!==createHash("sha256").update(token).digest("hex")||!["leased","running","cancel-requested","quarantined"].includes(j.state))return err();
+   db.prepare("UPDATE cm07_jobs SET state='quarantined',updated=? WHERE id=?").run(clock(),jobId);
+   return publicJob(get(jobId)!);
+  });},
   recover(){return tx(()=>{expire(clock());return tally("state='quarantined'");});},
   // Operator-only after independent proof of stop; never replay an uncertain job automatically.
   reconcileStopped(jobId:string,worker:string,confirmedStopped:boolean){return tx(()=>{
