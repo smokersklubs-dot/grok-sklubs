@@ -4,6 +4,7 @@ export const ASSETS = Object.freeze(['assets/far.svg','assets/mid.svg','assets/n
 const allowed = new Set(ASSETS);
 export function checked(input) {
   const scene = validateScene(input);
+  if (scene.canvas.width / scene.canvas.height < .25 || scene.canvas.width / scene.canvas.height > 4) throw new TypeError("Unsupported preview aspect ratio");
   if (scene.layers.some(l => !allowed.has(l.asset))) throw new TypeError('Unknown asset');
   return scene;
 }
