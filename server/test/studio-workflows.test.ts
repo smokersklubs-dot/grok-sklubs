@@ -445,3 +445,35 @@ test("CS05 local cutout is off by default and rejects wrong owner/stale version"
   assert.equal(pageVersions.list(bot.id,"artifacts/"+name+".html")[0].id,version);
  }finally{if(previous===undefined)delete process.env.STUDIO_LOCAL_VISION;else process.env.STUDIO_LOCAL_VISION=previous;}
 });
+
+test("CS04 custom LUT is loaded from the private library as one undoable native edit",async()=>{
+ const {studioEditTool}=await import("../src/studiobottools.js");
+ const ctx={bot,user:owner,depth:0,origin:"user",signal:new AbortController().signal};
+ const file=storeBytes(bot.id,"uploads","cs04-identity.cube",Buffer.from("LUT_3D_SIZE 2\n0 0 0\n1 0 0\n0 1 0\n1 1 0\n0 0 1\n1 0 1\n0 1 1\n1 1 1\n")).path;
+ const made=await videoStudioTool.run(story,ctx);assert.equal(made.isError,undefined,String(made.content));
+ const name=String(made.content).match(/artifact-video-[a-f0-9-]{36}/)?.[0];assert.ok(name);
+ const version=pageVersions.list(bot.id,"artifacts/"+name+".html")[0].id;
+ const args={name,version,operations:[{op:"effect_add",target:"film",effect:"grade-custom",file,amount:.5}]};
+ assert.equal((await studioEditTool.run(args,{...ctx,user:other})).isError,true);
+ assert.equal((await studioEditTool.run({...args,operations:[{...args.operations[0],file:"../outside.cube"}]},ctx)).isError,true);
+ assert.equal(pageVersions.list(bot.id,"artifacts/"+name+".html")[0].id,version);
+ const edited=await studioEditTool.run(args,ctx);assert.equal(edited.isError,undefined,String(edited.content));
+ const saved=JSON.parse(pageFiles.get(bot.id,"artifacts/"+name+".html","studio.json")!);
+ assert.equal(saved.effects[0].lut.size,2);assert.equal(saved.effects[0].amount,.5);
+ assert.equal((await studioEditTool.run(args,ctx)).isError,true);
+});
+test("CS05 semantic classification remains opt-in and private",async()=>{
+ const {studioReadTool}=await import("../src/studiobottools.js");
+ const sharp=(await import("sharp")).default;
+ const asset=storeBytes(bot.id,"uploads","cs05-semantic.png",await sharp({create:{width:24,height:16,channels:3,background:"red"}}).png().toBuffer()).path;
+ const ctx={bot,user:owner,depth:0,origin:"user",signal:new AbortController().signal};
+ const made=await videoStudioTool.run({...story,scenes:[{...story.scenes[0],media:asset}]},ctx);assert.equal(made.isError,undefined,String(made.content));
+ const name=String(made.content).match(/artifact-video-[a-f0-9-]{36}/)?.[0];assert.ok(name);
+ const previous=process.env.STUDIO_LOCAL_VISION;
+ try{
+  delete process.env.STUDIO_LOCAL_VISION;
+  const args={name,asset,asset_classify:true};
+  const disabled=await studioReadTool.run(args,ctx);assert.equal(disabled.isError,true);assert.match(String(disabled.content),/not enabled/);
+  assert.equal((await studioReadTool.run(args,{...ctx,user:other})).isError,true);
+ }finally{if(previous===undefined)delete process.env.STUDIO_LOCAL_VISION;else process.env.STUDIO_LOCAL_VISION=previous;}
+});
