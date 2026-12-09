@@ -1,6 +1,6 @@
 import { emit } from "../bus.js";
 import { db, q } from "../db.js";
-import { hasAskReceipt, recordAskReceipt, stageAskRecovery, pendingAskRecoveries, finishAskRecovery, AskReceiptConflict, type AskReceiptScope } from "./ask-receipts.js";
+import { hasAskReceipt, recordAskReceipt, stageAskRecovery, iteratePendingAskRecoveries, finishAskRecovery, AskReceiptConflict, type AskReceiptScope } from "./ask-receipts.js";
 import { tr } from "../i18n.js";
 import { botQueue, bots, clip, newId, paused, rows, users, type BotRecord, type UserRecord } from "../store.js";
 import { enqueue, isPaused, scheduleStoredTurn, type Trigger } from "./loop.js"; import { laneCap } from "./lanes.js";
@@ -150,7 +150,7 @@ export function settleAsk(to: BotRecord, route: AskRoute, o: { lastText: string;
  * Never re-run a teammate or an external action. A persisted paused batch still owns its pending receipt.
  */
 export function recoverUnconfirmedAsks(): void {
-  for (const receipt of pendingAskRecoveries(db)) {
+  for (const receipt of iteratePendingAskRecoveries(db)) {
     const caller = bots.byId(receipt.askerId);
     if (caller && paused.lanes<{ askReceipts?: AskReceiptScope[] }>(caller.id).some(l => l.state.askReceipts?.some(s =>
       s.userId === receipt.userId && s.askId === receipt.askId && s.askerId === receipt.askerId &&

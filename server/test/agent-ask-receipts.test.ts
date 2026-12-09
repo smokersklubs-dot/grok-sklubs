@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { agentAskReceipts, addAskHistoryAck } from "../src/migrations/040-agent-ask-receipts.js";
 import { addAskRecovery } from "../src/migrations/041-agent-ask-recovery.js";
-import { hasAskReceipt, recordAskReceipt, markAskHistoryStored, stageAskRecovery, pendingAskRecoveries, finishAskRecovery, AskReceiptConflict, type AskReceiptScope } from "../src/agent/ask-receipts.js";
+import { hasAskReceipt, recordAskReceipt, markAskHistoryStored, stageAskRecovery, pendingAskRecoveries, iteratePendingAskRecoveries, finishAskRecovery, AskReceiptConflict, type AskReceiptScope } from "../src/agent/ask-receipts.js";
 
 const scope: AskReceiptScope = { userId:"u1", askId:"ask-1", askerId:"a", responderId:"b", askerGeneration:1, responderGeneration:1 };
 function fixture(run: (db: DatabaseSync, file: string) => void) {
@@ -148,4 +148,24 @@ test("a rolled-back notice recovery stays pending and an oversized result is bou
   assert.equal(pendingAskRecoveries(db).length,1);
   addAskRecovery(db);
   assert.equal(pendingAskRecoveries(db).length,1);
+}));
+
+test("cold-start scan reaches later replies despite deferred rows and identical timestamps",()=>fixture(db=>{
+  for (const askId of ["a","b","c","d","e"]) recordAskReceipt(db,{...scope,askId},"live_offered");
+  db.exec("UPDATE agent_ask_receipts SET created_at=1");
+  const seen:string[]=[];
+  for (const receipt of iteratePendingAskRecoveries(db,2)) {
+    seen.push(receipt.askId);
+    // Simulate paused batches still owning the first page; finalize only later receipts.
+    if (receipt.askId > "b") assert.equal(finishAskRecovery(db,receipt,"unavailable"),true);
+  }
+  assert.deepEqual(seen,["a","b","c","d","e"]);
+  assert.deepEqual(pendingAskRecoveries(db).map(r=>r.askId),["a","b"]);
+}));
+test("keyset scan distinguishes accounts with same ask ID and tied creation times",()=>fixture(db=>{
+  db.exec("INSERT INTO bots(id,user_id,generation,kind) VALUES('d','u2',1,'agent')");
+  recordAskReceipt(db,scope,"live_offered");
+  recordAskReceipt(db,{...scope,userId:"u2",askerId:"c",responderId:"d"},"live_offered");
+  db.exec("UPDATE agent_ask_receipts SET created_at=1");
+  assert.deepEqual([...iteratePendingAskRecoveries(db,1)].map(r=>r.userId),["u1","u2"]);
 }));

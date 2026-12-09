@@ -57,13 +57,32 @@ export function stageAskRecovery(db: DatabaseSync, scope: AskReceiptScope, scrub
   return Number(r.changes) === 1;
 }
 
-export type PendingAskRecovery = AskReceiptScope & { recoveryText: string | null };
+export type PendingAskRecovery = AskReceiptScope & { recoveryText: string | null; createdAt: number };
+type RecoveryCursor = Pick<PendingAskRecovery, "createdAt" | "userId" | "askId">;
+const recoveryPageSize = (limit: number) => Number.isFinite(limit) ? Math.min(1000,Math.max(1,Math.floor(limit))) : 1000;
 /** Internal cold-start scan only, never expose temporary payloads through an API. */
-export function pendingAskRecoveries(db: DatabaseSync, limit = 1000): PendingAskRecovery[] {
+export function pendingAskRecoveries(db: DatabaseSync, limit = 1000, after?: RecoveryCursor): PendingAskRecovery[] {
+  const cursor = after ? " AND (created_at, user_id, ask_id) > (?, ?, ?)" : "";
+  const args = after ? [after.createdAt,after.userId,after.askId,recoveryPageSize(limit)] : [recoveryPageSize(limit)];
   return db.prepare(`SELECT user_id AS userId, ask_id AS askId, asker_id AS askerId, responder_id AS responderId,
-    asker_generation AS askerGeneration, responder_generation AS responderGeneration, recovery_text AS recoveryText
-    FROM agent_ask_receipts WHERE ${pendingWhere} ORDER BY created_at, user_id, ask_id LIMIT ?`)
-    .all(Math.min(1000,Math.max(1,Math.floor(limit)))) as PendingAskRecovery[];
+    asker_generation AS askerGeneration, responder_generation AS responderGeneration, recovery_text AS recoveryText,
+    created_at AS createdAt
+    FROM agent_ask_receipts WHERE ${pendingWhere}${cursor} ORDER BY created_at, user_id, ask_id LIMIT ?`)
+    .all(...args) as PendingAskRecovery[];
+}
+
+/** Keyset traversal: deferred paused batches cannot hide later receipts, even with tied timestamps.
+ * Cold start under the existing single-server data lock only; no action is replayed.
+ */
+export function* iteratePendingAskRecoveries(db: DatabaseSync, limit = 1000): Generator<PendingAskRecovery> {
+  const size = recoveryPageSize(limit);
+  let after: RecoveryCursor | undefined;
+  for (;;) {
+    const page = pendingAskRecoveries(db,size,after);
+    for (const receipt of page) yield receipt;
+    if (page.length < size) return;
+    after = page[page.length-1];
+  }
 }
 
 /** Mark within the same transaction as the native notice or owner audit. Clears staged text in either case. */
