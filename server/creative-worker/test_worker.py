@@ -58,7 +58,7 @@ class WorkerTests(unittest.TestCase):
     def test_independent_verification(self):
         with tempfile.TemporaryDirectory() as d:
             out=Path(d); raw=request(operation="ffmpeg-video")
-            def fake(argv,timeout,cwd):(out/"preview.mp4").write_bytes(b"\\x00\\x00\\x00\\x10ftypmp42")
+            def fake(argv,timeout,cwd):(out/"preview.mp4").write_bytes(bytes.fromhex("00000010667479706d703432"))
             with patch("worker.run_command",side_effect=fake):worker.execute(raw,out)
             self.assertEqual(verify_output.verify(out,worker.digest(raw),"ffmpeg-video","glb")["files"],1)
             (out/"preview.mp4").write_bytes(b"tampered")
@@ -66,7 +66,7 @@ class WorkerTests(unittest.TestCase):
     def test_independent_verification_rejects_extra_files(self):
         with tempfile.TemporaryDirectory() as d:
             out=Path(d);raw=request(operation="ffmpeg-video")
-            with patch("worker.run_command",side_effect=lambda *args:(out/"preview.mp4").write_bytes(b"\\x00\\x00\\x00\\x10ftypmp42")):worker.execute(raw,out)
+            with patch("worker.run_command",side_effect=lambda *args:(out/"preview.mp4").write_bytes(bytes.fromhex("00000010667479706d703432"))):worker.execute(raw,out)
             (out/"other").write_text("extra")
             with self.assertRaises(ValueError):verify_output.verify(out,worker.digest(raw),"ffmpeg-video","glb")
 if __name__=="__main__":
