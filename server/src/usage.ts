@@ -7,6 +7,16 @@ import type { Engine, SubscriptionUsage, UsageSummary } from "./shared.js";
 import { addSpend } from "./agent/spend.js";
 import { noteCost } from "./journal.js";
 import { afterUsage } from "./usagecaps.js";
+import { equivalentOf } from "./equivcost.js";
+
+/**
+ * « Coût équivalent » (equivcost.ts) and the measures of each call, on its usage line: equiv_usd (NULL: no public price
+ * known), reasoning_tokens (included in output_tokens) and duration_ms. Additive columns, like usagekeys.ts key_name.
+ */
+for (const [name, type] of [["equiv_usd", "REAL"], ["reasoning_tokens", "INTEGER NOT NULL DEFAULT 0"], ["duration_ms", "INTEGER NOT NULL DEFAULT 0"]] as const) {
+  if (!q.all<{ name: string }>("PRAGMA table_info(usage)").some((c) => c.name === name)) q.run(`ALTER TABLE usage ADD COLUMN ${name} ${type}`);
+}
+const count = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.round(v) : 0);
 
 /**
  * Latest known use of each account's subscription windows (Claude Code, Codex), as the tools report it. Kept in the
@@ -203,10 +213,14 @@ export function record(userId: string, botId: string, model: string, u: TurnUsag
   const e = reported !== undefined ? { cost: reported, status: "reported" as const, estimate: 0 } : costEstimate(model, u, userId);
   const payer = payerHook(userId, model, u, e.status);
   // actor_id (wave 6): the workspace member whose message started the turn, for per-member usage (null: the owner).
-  if (payer) q.run("INSERT INTO usage (user_id, bot_id, at, model, input_tokens, output_tokens, cached_tokens, cost_usd, actor_id, price_status, est_cost_usd, payer) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    userId, botId, now(), model, u.inputTokens, u.outputTokens, u.cachedTokens, e.cost, actorHook(botId), e.status, e.estimate, payer);
-  else q.run("INSERT INTO usage (user_id, bot_id, at, model, input_tokens, output_tokens, cached_tokens, cost_usd, actor_id, price_status, est_cost_usd) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  const inserted = payer ? q.run("INSERT INTO usage (user_id, bot_id, at, model, input_tokens, output_tokens, cached_tokens, cost_usd, actor_id, price_status, est_cost_usd, payer) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    userId, botId, now(), model, u.inputTokens, u.outputTokens, u.cachedTokens, e.cost, actorHook(botId), e.status, e.estimate, payer)
+  : q.run("INSERT INTO usage (user_id, bot_id, at, model, input_tokens, output_tokens, cached_tokens, cost_usd, actor_id, price_status, est_cost_usd) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     userId, botId, now(), model, u.inputTokens, u.outputTokens, u.cachedTokens, e.cost, actorHook(botId), e.status, e.estimate);
+  try {
+    q.run("UPDATE usage SET equiv_usd = ?, reasoning_tokens = ?, duration_ms = ? WHERE rowid = ?",
+      equivalentOf(model, u, e.cost), count(u.reasoningTokens), count(u.durationMs), inserted.lastInsertRowid);
+  } catch (err) { console.error("[usage equivalent]", err); } // the line itself is never lost for its extra measures
   try { keyHook(model, u); } catch (err) { console.error("[usage key]", err); } // « Clé utilisée » (usagekeys.ts)
   // The task's spend checkpoint (A5) counts the same money — for an unknown price, the conservative estimate, so a
   // checkpoint still stops the work. The journal's per-action cost (A14) only ever shows real, known costs.
@@ -271,13 +285,20 @@ function monthStart(): { start: number; label: string } {
 export function summary(userId: string): UsageSummary {
   const { start, label } = monthStart();
   const names = new Map(bots.list(userId, true).map((b) => [b.id, b.name]));
-  const per = q.all<{ bot_id: string; i: number; o: number; n: number; c: number; ut: number; e: number }>(
+  // equiv: « coût équivalent » (equivcost.ts; a line without a known public price counts its real cost), saved: what the
+  // free and private models saved against it, noeq: tokens of free lines with no public price known.
+  const per = q.all<{ bot_id: string; i: number; o: number; n: number; c: number; ut: number; e: number; q: number; s: number; r: number; d: number; ne: number }>(
     `SELECT bot_id, SUM(input_tokens) AS i, SUM(output_tokens) AS o, COUNT(*) AS n, SUM(cost_usd) AS c,
-       SUM(CASE WHEN price_status = 'unknown' THEN input_tokens + output_tokens ELSE 0 END) AS ut, SUM(est_cost_usd) AS e
+       SUM(CASE WHEN price_status = 'unknown' THEN input_tokens + output_tokens ELSE 0 END) AS ut, SUM(est_cost_usd) AS e,
+       SUM(COALESCE(equiv_usd, cost_usd)) AS q, SUM(CASE WHEN equiv_usd > cost_usd THEN equiv_usd - cost_usd ELSE 0 END) AS s,
+       SUM(reasoning_tokens) AS r, SUM(duration_ms) AS d,
+       SUM(CASE WHEN equiv_usd IS NULL AND cost_usd = 0 THEN input_tokens + output_tokens ELSE 0 END) AS ne
      FROM usage WHERE user_id = ? AND at >= ? GROUP BY bot_id ORDER BY c DESC, o DESC`, userId, start);
-  const byBot = per.map((r) => ({ botId: r.bot_id, name: names.get(r.bot_id) ?? "Removed bot", inputTokens: r.i, outputTokens: r.o, turns: r.n, costUsd: r.c, unknownTokens: r.ut ?? 0, estimatedUsd: r.e ?? 0 }));
-  const totals = byBot.reduce((a, b) => ({ inputTokens: a.inputTokens + b.inputTokens, outputTokens: a.outputTokens + b.outputTokens, turns: a.turns + b.turns, costUsd: a.costUsd + b.costUsd, unknownTokens: a.unknownTokens + b.unknownTokens, estimatedUsd: a.estimatedUsd + b.estimatedUsd }),
-    { inputTokens: 0, outputTokens: 0, turns: 0, costUsd: 0, unknownTokens: 0, estimatedUsd: 0 });
+  const byBot = per.map((r) => ({ botId: r.bot_id, name: names.get(r.bot_id) ?? "Removed bot", inputTokens: r.i, outputTokens: r.o, turns: r.n, costUsd: r.c, unknownTokens: r.ut ?? 0, estimatedUsd: r.e ?? 0,
+    equivalentUsd: r.q ?? 0, savedUsd: r.s ?? 0, reasoningTokens: r.r ?? 0, durationMs: r.d ?? 0, noEquivalentTokens: r.ne ?? 0 }));
+  const totals = byBot.reduce((a, b) => ({ inputTokens: a.inputTokens + b.inputTokens, outputTokens: a.outputTokens + b.outputTokens, turns: a.turns + b.turns, costUsd: a.costUsd + b.costUsd, unknownTokens: a.unknownTokens + b.unknownTokens, estimatedUsd: a.estimatedUsd + b.estimatedUsd,
+    equivalentUsd: a.equivalentUsd + b.equivalentUsd, savedUsd: a.savedUsd + b.savedUsd, reasoningTokens: a.reasoningTokens + b.reasoningTokens, durationMs: a.durationMs + b.durationMs, noEquivalentTokens: a.noEquivalentTokens + b.noEquivalentTokens }),
+    { inputTokens: 0, outputTokens: 0, turns: 0, costUsd: 0, unknownTokens: 0, estimatedUsd: 0, equivalentUsd: 0, savedUsd: 0, reasoningTokens: 0, durationMs: 0, noEquivalentTokens: 0 });
   const unknownModels = q.all<{ model: string }>("SELECT DISTINCT model FROM usage WHERE user_id = ? AND at >= ? AND price_status = 'unknown' ORDER BY model", userId, start).map((r) => r.model);
   const budgetUsd = settings.budget(userId);
   // The budget meter counts the conservative estimate of unknown prices too (see UNKNOWN_ESTIMATE).
@@ -296,8 +317,8 @@ export function budgetJustNeared(userId: string): boolean {
 export function csv(userId: string): string {
   const names = new Map(bots.list(userId, true).map((b) => [b.id, b.name]));
   const lines = q.all<any>("SELECT * FROM usage WHERE user_id = ? AND at >= ? ORDER BY at", userId, monthStart().start)
-    .map((r) => [new Date(r.at).toISOString(), `"${(names.get(r.bot_id) ?? "Removed bot").replace(/"/g, '""')}"`, r.model, r.input_tokens, r.output_tokens, r.cached_tokens, r.cost_usd.toFixed(6), r.price_status || "", (r.est_cost_usd ?? 0).toFixed(6)].join(","));
-  return ["time,bot,model,input_tokens,output_tokens,cached_tokens,cost_usd,price_status,estimated_usd_if_unknown", ...lines].join("\n") + "\n";
+    .map((r) => [new Date(r.at).toISOString(), `"${(names.get(r.bot_id) ?? "Removed bot").replace(/"/g, '""')}"`, r.model, r.input_tokens, r.output_tokens, r.cached_tokens, r.cost_usd.toFixed(6), r.price_status || "", (r.est_cost_usd ?? 0).toFixed(6), r.equiv_usd === null || r.equiv_usd === undefined ? "" : Number(r.equiv_usd).toFixed(6), r.reasoning_tokens ?? 0, r.duration_ms ?? 0].join(","));
+  return ["time,bot,model,input_tokens,output_tokens,cached_tokens,cost_usd,price_status,estimated_usd_if_unknown,equivalent_usd,reasoning_tokens,duration_ms", ...lines].join("\n") + "\n";
 }
 
 /**

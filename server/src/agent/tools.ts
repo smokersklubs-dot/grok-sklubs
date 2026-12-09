@@ -15,7 +15,7 @@ import { creativeGraphicTools } from "./creative-graphic-tools.js";
 import { creativeGameTools } from "./creative-game-tools.js";
 import { creativePlanTools } from "./creative-plan-tools.js";
 import { htmlToMarkdown, isMarkdown, MARKDOWN_ACCEPT, markdownExtras } from "./webfetchmd.js"; import { codeTools } from "./codebox.js"; // L75 web_fetch in Markdown, llms.txt ; L91 hidden code box
-import { routeQuestion } from "./delegatedask.js";
+import { routeQuestion } from "./delegatedask.js"; import { askNamedPerson } from "../teamask.js";
 import { unseal } from "../auth.js";
 import { emit, getLive, setLive } from "../bus.js";
 import { attachmentAt, botPathOf, browserAvailable, computerKind, isInlineImage, lastKnownUrl, readLibraryFile, readsTeamFolder, resolveInWorkspace, runShell, saveFile, screen, shellAvailable, storeBytes, teamEnabledFor, type Shot } from "../computer.js";
@@ -60,7 +60,7 @@ import { guideIndex, guideTools } from "./guides.js"; import { careTools } from 
 import { anonymise } from "./anonymise.js"; import { evidenceFields, evidenceNote, proposalEvidence } from "../skillevidence.js";
 import { apiTools, scrubSecret } from "../apiconnectors.js";
 import { botMailTools } from "../botmail.js"; import { guardVault } from "../vaultaccess.js"; import { noteLoginTyped } from "../siteregistry.js"; import { contactTools } from "../vaultcontacts.js"; import { pollTools } from "../polls.js"; import { noteHost } from "../netjournal.js"; import { applyBrowserPolicy, netGate } from "../netpolicy.js"; import { offensiveRefusal } from "../offensive.js"; import { decodedText } from "../textdecode.js"; import { afterClick, hostBeforeClick } from "./clickhosts.js";
-import { ruleTools } from "./ruletools.js";
+import { ruleTools } from "./ruletools.js"; import { factTools } from "./facttools.js"; import { memberPrefTools } from "../memberprefs.js"; import { memberOfThread } from "../memberchats.js"; // V1-040
 import { botNote } from "../skillscan.js"; import { extractSeoTags, seoTagsReport } from "../seotags.js"; import { guideSearchTools } from "./guidesearch.js"; import { contactSheetTools } from "../contactsheet.js"; import { afterSave, saveRefusal, skillFeedbackTools, skillReadOutput, skillSectionParam } from "./skilltools.js";
 import { pageTools } from "./pagetools.js";
 import { pastReportsTool, researchTool } from "../researchroutes.js"; import { scholarTool } from "../researchscholar.js"; import { placeTools, withSiteNotes } from "./memoryplaces.js"; import { myComputerPlusTools } from "./mycomputerplus.js"; import { myWindowTools } from "./mywindows.js"; import { reactArtifactTools } from "./reactartifact-tools.js"; import { portableArchiveTools } from "./portablearchivetools.js";
@@ -111,6 +111,8 @@ export interface ToolContext {
 }
 export interface ToolOutput {
   content: string | Array<TextBlock | ImageBlock>;
+  /** Internal routing metadata, never included in the model's tool result content. */
+  askReceipt?: import("./ask-receipts.js").AskReceiptScope;
   /** One short line shown next to the step in the chat. */
   summary?: string;
   isError?: boolean;
@@ -686,6 +688,7 @@ const memoryTools: BuiltinTool[] = [
   tool("memory_save", "Remember a lasting fact or preference. Write one short, self-contained sentence.", obj({ text: str("The fact to remember"), until: str("Optional: the last day it holds, YYYY-MM-DD, when the user says it is only until a date") }, ["text"]), {
     activity: "remembering", label: "Saving a note",
     run: async (a, c) => {
+      if (c.origin === "member" && memberOfThread(c.bot, c.thread)) return { content: "Not kept: your memory is your owner's and is used for everyone. In this person's private conversation, keep what they want for themselves with member_pref_save.", isError: true, summary: "not kept" }; // V1-040 (memberprefs.ts)
       const text = clip(cleanInvisible(String(a.text)), 500); // L67 invisible characters removed (memorysave.ts)
       if (!text) return { content: "Nothing to remember.", isError: true };
       // Sensitive topics (health, religion, politics…) and anything that looks like a secret are not kept, unless the user
@@ -948,7 +951,7 @@ const teamTools: BuiltinTool[] = [
       setLive(c.user.id, c.bot.id, { running: true, activity: { kind: "thinking", since: Date.now() } });
       switch (r.kind) {
         // Its words are as trustworthy as its turn was: outside content when it had read some.
-        case "reply": return { content: `${target.name} answered:\n${clip(r.text, 40_000)}`, summary: tr(c.user.locale, "{bot} answered", { bot: target.name }), outside: r.tainted };
+        case "reply": return { content: `${target.name} answered:\n${clip(r.text, 40_000)}`, summary: tr(c.user.locale, "{bot} answered", { bot: target.name }), outside: r.tainted, askReceipt: r.receipt };
         case "silent": return { content: `${target.name} ended its turn without an answer (it may have run into a problem: its own chat says more).`, isError: true, summary: tr(c.user.locale, "no answer") };
         case "failed": return { content: `${target.name}'s turn failed (${clip(r.reason, 200)}). Nothing more will come from it for this message.`, isError: true, summary: tr(c.user.locale, "failed") };
         case "pending": return { content: `${target.name} stopped to ask its owner for an approval. Its answer will reach you later as a new message; carry on without it for now.`, summary: tr(c.user.locale, "answer later") };
@@ -1044,10 +1047,10 @@ const GEM_LABEL: Record<GemKind, string> = { lead: "New lead", seo: "SEO", data:
 
 const userTools: BuiltinTool[] = [
   tool("ask_user", "Ask the user a question that only they can answer. Offer a few ready-made answers. This ends your turn; their answer arrives as their next message.",
-    obj({ question: str("The question"), options: { type: "array", items: { type: "string" }, description: "Up to six suggested answers" }, ...QUESTION_PROPS }, ["question"]), {
+    obj({ question: str("The question"), options: { type: "array", items: { type: "string" }, description: "Up to six suggested answers" }, ...QUESTION_PROPS, person: str("Only when you are shared with a team, for a judgement call: the name of the workspace member who decides (as the team brief says). Leave it out to ask your owner.") }, ["question"]), {
     activity: "waiting", label: "Asking you",
     run: async (a, c) => {
-      const routed = await routeQuestion(a, c); if (routed) return routed; // L25: the bot that gave the work answers first (delegatedask.ts)
+      const named = await askNamedPerson(a, c); if (named) return named; const routed = await routeQuestion(a, c); if (routed) return routed; // V1-033 a named person of the team first (teamask.ts); L25: the bot that gave the work answers first (delegatedask.ts)
       const card = questionCard(a); if ("error" in card) return { content: card.error, isError: true }; // L79: why, recommended, irreversible, several answers, pictures, 2-4 questions (richquestion.ts)
       rows.append(c.bot, { kind: "card", card });
       return { content: "The question is in front of the user. Stop here and wait for their answer.", summary: clip(String(a.question), 80), endTurn: true };
@@ -1184,7 +1187,7 @@ function assemble(opts: { owner?: string; nativeSearch?: boolean; modelSearch?: 
     ...(reachAvailable() ? inGroup("reach", reachTools) : []),
     ...(computerKind() === "linux" || reachAvailable() ? transcribeTools : []),
     githubSearch, githubRead, videoWorkflowTool, videoStudioTool, updateVideoStudio, ...studioBotTools, ...studioPlanTools, studioCutawaysTool, ...(computerKind() === "linux" ? [videoRushTool, studioMp4Tool, studioRhythmTool, studioReframeTool, ...studioLinuxTools] : []), ...publicLinkTools,
-    ...knowledgeTools, ...guideTools, ...careTools, ...guideSearchTools, ...(browserAvailable() ? contactSheetTools : []), ...ruleTools, ...pageTools, ...reactArtifactTools, ...progressTools, ...profileTools, ...skillImportTools, ...botTools, ...recruitTools, ...stepGuideTools, ...boardPlanTools, ...inGroup("team", teamMdTools),
+    ...knowledgeTools, ...guideTools, ...careTools, ...guideSearchTools, ...(browserAvailable() ? contactSheetTools : []), ...ruleTools, ...factTools, ...memberPrefTools, ...pageTools, ...reactArtifactTools, ...progressTools, ...profileTools, ...skillImportTools, ...botTools, ...recruitTools, ...stepGuideTools, ...boardPlanTools, ...inGroup("team", teamMdTools),
     researchTool, scholarTool, pastReportsTool, ...(xSearchAvailable(opts.owner) ? xTools : []), ...stepTools, ...secondOpinionTools, // secondopinion.ts
     ...shareTools.map((t): BuiltinTool => ({ ...t, group: "files" })), ...(imageServiceFor(opts.owner) || (opts.owner && wan2gpTarget(opts.owner)) ? [{ ...imageTool, group: "images" as const }] : []), ...imageEditTools(opts.owner),
     ...inGroup("vault", vaultTools),

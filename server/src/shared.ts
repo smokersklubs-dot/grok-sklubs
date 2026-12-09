@@ -1,9 +1,9 @@
-export * from "./failuretypes.js"; export type * from "./downloadtypes.js"; export type * from "./recruittypes.js"; export type * from "./roomroutingtypes.js"; // « Coordinateur d'échecs », « Bot recruteur », « Qui répond »
+export * from "./failuretypes.js"; export type * from "./facttypes.js"; export type * from "./downloadtypes.js"; export type * from "./recruittypes.js"; export type * from "./roomroutingtypes.js"; // « Coordinateur d'échecs », « Bot recruteur », « Qui répond »
 /**
  * Wire contract between the Sklubot server and web app.
  * Type-only: the web app imports this file with `import type`.
  */
-import type { TodayKind } from "./todayminutes.js"; import type { RecruitCard } from "./recruittypes.js"; import type { RouteNoticeAction } from "./roomroutingtypes.js"; import type { ResendNoticeAction } from "./channeltypes.js"; import type { SecretFound } from "./shared-secrets.js"; import type { PeerReviewResult } from "./peerreviewtypes.js"; import type { ViewCard } from "./viewtypes.js"; import type { TrajectoryCard } from "./creationtypes.js"; import type { CodeCard } from "./codecardtypes.js"; import type { PollCard } from "./polltypes.js"; import type { BatchCard } from "./batchtypes.js"; import type { PageLossCard } from "./pagekeeptypes.js"; export type * from "./pagekeeptypes.js";
+import type { TodayKind } from "./todayminutes.js"; import type { RecruitCard } from "./recruittypes.js"; import type { RouteNoticeAction } from "./roomroutingtypes.js"; import type { ResendNoticeAction } from "./channeltypes.js"; import type { SecretFound } from "./shared-secrets.js"; import type { PeerReviewResult } from "./peerreviewtypes.js"; import type { ViewCard } from "./viewtypes.js"; import type { TrajectoryCard } from "./creationtypes.js"; import type { CodeCard } from "./codecardtypes.js"; import type { PollCard } from "./polltypes.js"; import type { BatchCard } from "./batchtypes.js"; import type { PageLossCard } from "./pagekeeptypes.js"; export type * from "./pagekeeptypes.js"; import type { AudienceNoticeAction, RedactionOffer } from "./sharechecktypes.js"; export type * from "./sharechecktypes.js";
 
 export const AVATAR_SHAPES = ["pebble", "egg", "mochi", "bean", "cloud", "cat", "bear", "ghost", "circle", "squircle", "hexagon", "diamond", "shield", "drop", "arch", "star", "clover", "pill", "triangle", "octagon"] as const;
 export const AVATAR_COLORS = ["ink", "clay", "ember", "amber", "moss", "teal", "sky", "indigo", "plum", "rose", "slate"] as const;
@@ -329,7 +329,7 @@ export type RowBody =
    * pick the work back up; `reason: "gone"`, the subscription tool's process ended without finishing the turn.
    * "watch": the turn watch (agent/watch.ts), see WatchNoticeAction.
    */
-  | { kind: "notice"; tone: "info" | "warn" | "error"; text: string; action?: { kind: "continue"; status: "pending" | "done"; reason?: "timeout" | "busy" | "gone" | "restart"; /** L72: "continue on my own until done" is offered too */ auto?: boolean } | { kind: "settings"; section: string } | HostedNoticeAction | WatchNoticeAction | SubLimitNoticeAction | RouteNoticeAction | ResendNoticeAction | /** L94 */ { kind: "note"; noteId: number; status: "pending" | "done" } | /** L98 */ { kind: "undo"; undoId: string; status: "pending" | "done" | "expired"; expiresAt: number } | /** OBT-183 native/sendhold.ts */ { kind: "hold"; holdId: string; status: "pending" | "cancelled" | "sent"; expiresAt: number } };
+  | { kind: "notice"; tone: "info" | "warn" | "error"; text: string; action?: { kind: "continue"; status: "pending" | "done"; reason?: "timeout" | "busy" | "gone" | "restart"; /** L72: "continue on my own until done" is offered too */ auto?: boolean } | { kind: "settings"; section: string } | HostedNoticeAction | WatchNoticeAction | SubLimitNoticeAction | RouteNoticeAction | ResendNoticeAction | /** L94 */ { kind: "note"; noteId: number; status: "pending" | "done" } | /** L98 */ { kind: "undo"; undoId: string; status: "pending" | "done" | "expired"; expiresAt: number } | /** OBT-183 native/sendhold.ts */ { kind: "hold"; holdId: string; status: "pending" | "cancelled" | "sent"; expiresAt: number } | /** V1-062 audiencecheck.ts */ AudienceNoticeAction };
 
 /**
  * The turn watch's notice (agent/watch.ts), at most one of each per turn. `watch`: "silent" — the AI has sent nothing yet
@@ -370,7 +370,7 @@ export type Card =
    * form confirmed…), as the server decided from the tool and its arguments (agent/irreversible.ts); `irreversibleReason`
    * says why, in the user's language. Such a card is always `once`: "Always" is never offered for it.
    */
-  | { type: "approval"; approvalId: string; title: string; detail: string; tool: string; source: string; status: "pending" | "allowed" | "always" | "denied" | "expired"; once?: boolean; why?: string; quote?: string; outcome?: "done" | "failed" | "uncertain"; irreversible?: boolean; irreversibleReason?: string; /** The card offers "for this conversation"; `grantedFor`: it was answered that way (agent/conversationgrants.ts). */ conversation?: boolean; grantedFor?: "conversation"; /** The bot stopped waiting for the answer; answering still works (agent/approval-wait.ts). */ parked?: boolean; /** L83: the words the owner may correct on the card (agent/draftedit.ts); `edited`: they did */ draft?: Record<string, string>; edited?: boolean; /** L139 countdown: the card lapses at `expiresAt`; at `parksAt` the bot stops waiting (the answer still counts) */ expiresAt?: number; parksAt?: number }
+  | { type: "approval"; approvalId: string; title: string; detail: string; tool: string; source: string; status: "pending" | "allowed" | "always" | "denied" | "expired"; once?: boolean; why?: string; quote?: string; outcome?: "done" | "failed" | "uncertain"; irreversible?: boolean; irreversibleReason?: string; /** The card offers "for this conversation"; `grantedFor`: it was answered that way (agent/conversationgrants.ts). */ conversation?: boolean; grantedFor?: "conversation"; /** The bot stopped waiting for the answer; answering still works (agent/approval-wait.ts). */ parked?: boolean; /** L83: the words the owner may correct on the card (agent/draftedit.ts); `edited`: they did */ draft?: Record<string, string>; edited?: boolean; /** L139 countdown: the card lapses at `expiresAt`; at `parksAt` the bot stops waiting (the answer still counts) */ expiresAt?: number; parksAt?: number; /** V1-063 (agent/sharegate.ts): what the check before an outside share found, and the « version expurgée » */ redaction?: RedactionOffer }
   /**
    * An action whose outcome is unknown (the server stopped, or the call timed out, while it ran). It is never replayed on
    * its own: the user says it went through, asks the bot to check, or retries it once.
@@ -384,7 +384,7 @@ export type Card =
   /** A nudge from a quiet preparation pass: "Do it", "Later" (snoozed) or "Never for this" (the matter never comes back). */
   | { type: "nudge"; nudgeId: string; title: string; body: string; status: "pending" | "doing" | "later" | "never" }
   | { type: "question"; question: string; options: string[]; status: "pending" | "answered" | "dismissed"; answer?: string; /** L79 rich card (agent/richquestion.ts) */ why?: string; recommended?: string; irreversible?: boolean; multiple?: boolean; images?: string[]; questions?: { question: string; options: string[]; recommended?: string; multiple?: boolean; why?: string }[]; plan?: { steps: string[]; version: number; added?: string[]; removed?: string[] } }
-  | { type: "connect"; name: string; hint: string; reason: string; status: "pending" | "connected" | "skipped" } | /** L99 lots en parallèle (agent/batches.ts) */ BatchCard | /** DS-Bot item 8: data drawn in the chat (agent/viewcard.ts) */ ViewCard | /** L158 « Créations » (agent/creations.ts) */ TrajectoryCard | /** L91 hidden code box (agent/codebox.ts) */ CodeCard | /** L184 polls (polls.ts) */ PollCard | /** L157 « rien de perdu » (pagekeep.ts) */ PageLossCard | /** L153/L145 « pas à pas » (stepguide.ts) */ import("./guidetypes.js").StepGuideCard | /** L163 plan → tableau (boardplan.ts) */ import("./boardplantypes.js").BoardPlanCard | /** MCP elicitation (mcpelicit.ts) */ import("./elicittypes.js").ElicitCard
+  | { type: "connect"; name: string; hint: string; reason: string; status: "pending" | "connected" | "skipped" } | /** L99 lots en parallèle (agent/batches.ts) */ BatchCard | /** DS-Bot item 8: data drawn in the chat (agent/viewcard.ts) */ ViewCard | /** L158 « Créations » (agent/creations.ts) */ TrajectoryCard | /** L91 hidden code box (agent/codebox.ts) */ CodeCard | /** L184 polls (polls.ts) */ PollCard | /** L157 « rien de perdu » (pagekeep.ts) */ PageLossCard | /** L153/L145 « pas à pas » (stepguide.ts) */ import("./guidetypes.js").StepGuideCard | /** L163 plan → tableau (boardplan.ts) */ import("./boardplantypes.js").BoardPlanCard | /** MCP elicitation (mcpelicit.ts) */ import("./elicittypes.js").ElicitCard | /** « Faits validés » (agent/facttools.ts) */ import("./facttypes.js").ClaimsCard | /** V1-024 meeting actions (meetingbot/live.ts) */ import("./meetingbot/types.js").MeetingActionsCard
   /** The bot needs the user on its screen (CAPTCHA, 2FA code, login, payment…) and waits until they hand it back, or `expiresAt`. */
   | { type: "takeover"; takeoverId: string; reason: TakeoverReason; detail: string; status: "pending" | "done" | "timeout" | "cancelled"; expiresAt: number }
   /**
@@ -719,7 +719,7 @@ export interface CheckinSettings { enabled: boolean; times: string[]; timezone: 
  * "subscription": runs through the official command-line tool of the provider inside the bot's own
  * computer, signed in with the user's personal subscription (Claude Pro/Max, ChatGPT Plus/Pro).
  */
-export interface ModelOption { ref: string; provider: string; model: string; kind: "api" | "subscription"; engine?: Engine; free?: boolean }
+export interface ModelOption { ref: string; provider: string; model: string; kind: "api" | "subscription"; engine?: Engine; free?: boolean; note?: string; unavailable?: true; costPerMessage?: number; privateServer?: true }
 
 /**
  * A model of a provider the user set up (Settings → Models → API providers). `contextWindow` in tokens; prices in $ per
@@ -770,11 +770,12 @@ export interface DeskTestRun {
 }
 /** A subscription tool's windows (fractions 0–1) and, in a summary, this month's tokens of its turns (from `usage`). */
 export interface SubscriptionUsage { engine: Engine; fiveHour: number | null; sevenDay: number | null; resetsAt: number | null; at: number; inputTokens?: number; outputTokens?: number; turns?: number }
+import type { UsageFigures } from "./usagefigures.js"; export type { UsageFigures };
 export interface UsageSummary {
   month: string;
   /** costUsd: known costs only. unknownTokens: tokens of calls to a model without a price; estimatedUsd: their conservative estimate (counted by budgets). */
-  totals: { inputTokens: number; outputTokens: number; turns: number; costUsd: number; unknownTokens: number; estimatedUsd: number };
-  byBot: { botId: string; name: string; inputTokens: number; outputTokens: number; turns: number; costUsd: number; unknownTokens: number; estimatedUsd: number }[];
+  totals: UsageFigures;
+  byBot: ({ botId: string; name: string } & UsageFigures)[];
   /** Models used this month without a known price ("coût inconnu"). */
   unknownModels: string[];
   budgetUsd: number | null;
@@ -1121,7 +1122,7 @@ export type TemplateCategory = (typeof TEMPLATE_CATEGORIES)[number];
 /** A bot's look as a file carries it: null shape or colour lets Sklubot pick one. */
 export interface TeamFileLook { shape: AvatarShape | null; color: AvatarColor | null; character: Character }
 export interface TeamFileMeta {
-  title: string; description: string; icon: TemplateIcon; category: TemplateCategory | null; tags: string[]; language: string; author: string;
+  title: string; description: string; icon: TemplateIcon; category: TemplateCategory | null; tags: string[]; language: string; author: string; /** V1-076 */ categories: TemplateCategory[]; limits: string; featured: boolean; /** V1-075: the author's setup steps */ setup: string[];
 }
 export interface TeamFileBot {
   name: string; nameTaken: boolean; role: string; personality: string; instructions: string; look: TeamFileLook;
@@ -1132,7 +1133,7 @@ export interface TeamFileRemoved { where: string; field: string; reason: "forbid
 export interface TeamFileSource { kind: "template" | "file" | "url"; label: string; url?: string }
 /** A built-in template, as the gallery lists it. */
 export interface TemplateSummary extends TeamFileMeta {
-  id: string; bots: { name: string; role: string; look: TeamFileLook }[]; skills: number; routines: number; apps: string[];
+  id: string; bots: { name: string; role: string; look: TeamFileLook }[]; skills: number; routines: number; apps: string[]; /** V1-073: published by a teammate */ published?: { scope: "team" | "public"; workspace: string | null }; fromServer?: boolean; // shared by the server's owner
 }
 export interface TeamFilePreview {
   previewId: string; source: TeamFileSource; meta: TeamFileMeta; bots: TeamFileBot[];
@@ -1148,7 +1149,7 @@ export interface TeamFilePreview {
 export type TeamFileChoice = Omit<GrokImportChoice, "memories">;
 export interface TeamFileReport {
   bots: { id: string; name: string }[]; skills: number; routines: number; unscheduled: string[]; apps: string[];
-  section: { id: string; name: string } | null;
+  section: { id: string; name: string } | null; /** V1-075 */ setup: string[];
 }
 export interface TeamFileExport { filename: string; text: string; bots: number; masked: number }
 
@@ -1168,7 +1169,7 @@ export type PlanLimitKind = "bots" | "routines" | "computers" | "storage";
 export interface HostedPlan {
   id: string; kind: PlanKind; nameFr: string; nameEn: string; descriptionFr: string; descriptionEn: string;
   priceEur: number; aiBudgetEur: number; maxBots: number | null; maxAwakeComputers: number | null; storageGb: number | null; maxRoutines: number | null;
-  public: boolean; position: number; archived: boolean;
+  public: boolean; position: number; archived: boolean; /** V1-002 switches */ sharedAgents: boolean; meetings: boolean;
 }
 /** The operator's estimates for paid services without a price per call (USD). They are estimates, not provider prices. */
 export interface HostedEstimates { imageUsd: number; videoUsd: number; sttUsdPerMinute: number; ttsUsdPer1kChars: number }
