@@ -1,9 +1,10 @@
 import {createHash,randomBytes,timingSafeEqual} from "node:crypto";
 import type {DatabaseSync} from "node:sqlite";
 import type {WorkerOffer} from "./creative-compute-queue.js";
-import type {AdmissionFacts,CreativeEngine} from "./creative-compute-policy.js";
+import type {AdmissionFacts,CreativeEngine,VisionFacts,VisionRequest} from "./creative-compute-policy.js";
 
 type Profile={id:string;privateTenant:string|null;capacity:WorkerOffer["capacity"];engines:readonly CreativeEngine[]};
+export type VisionCpuObservation={worker:string;generation:string;tenantId:string;inputDigest:string;engine:"vision-cpu";qualified:boolean;guardianGreen:boolean;paid:boolean;observedAt:number;cpu:number;ramMiB:number;storageMiB:number};
 type RecordRow={id:string;profile:string;secretHash:string;enabled:number;session:string|null;seq:number;seen:number|null;ready:number};
 const ident=(x:unknown):x is string=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
 const secret=(x:unknown):x is string=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
@@ -82,6 +83,29 @@ export function createCreativeWorkerRegistry(db:DatabaseSync,clock:()=>number=Da
    return rows.filter(r=>live(r,now)&&qualified(r.id)===true).map(r=>{
     const p=profile(r);return {id:p.id,tier:"vps-cpu" as const,qualifiedEngines:p.engines,healthy:true,capacityAvailable:capacityAvailable(p.id)===true,privateTenantId:p.privateTenant,paid:false,production:true};
    });
+  },
+  // Private CPU vision candidates only. The operator's independent qualification
+  // observation must bind the current authenticated session and exact mission input.
+  // Existing executable offers and central reservation allowlists are unchanged.
+  visionCandidates(request:Pick<VisionRequest,"tenantId"|"inputDigest">,measure:(worker:string,generation:string)=>VisionCpuObservation|null):VisionFacts["workers"]{
+   if(!ident(request.tenantId)||!secret(request.inputDigest))return [];
+   const rows=db.prepare("SELECT * FROM cm07_worker_registry ORDER BY id").all() as RecordRow[];
+   const result:VisionFacts["workers"][number][]=[];
+   for(const before of rows){
+    try{
+     const now=clock(),p=profile(before);
+     if(!Number.isSafeInteger(now)||now<1||!live(before,now)||!before.session||p.privateTenant!==request.tenantId)continue;
+     const generation=digest(before.session),m=measure(before.id,generation),after=get(before.id),current=clock();
+     if(!after||after.session!==before.session||!live(after,current)||!Number.isSafeInteger(current)||current<now||
+        !m||m.worker!==before.id||m.generation!==generation||m.tenantId!==request.tenantId||m.inputDigest!==request.inputDigest||
+        m.engine!=="vision-cpu"||m.qualified!==true||m.guardianGreen!==true||m.paid!==false||
+        !Number.isSafeInteger(m.observedAt)||m.observedAt<1||m.observedAt>current||current-m.observedAt>5000||
+        ![m.cpu,m.ramMiB,m.storageMiB].every(v=>Number.isSafeInteger(v)&&v>=0)||m.storageMiB>1048576||
+        Math.min(p.capacity.cpu,m.cpu)<1||Math.min(p.capacity.ramMiB,m.ramMiB)<2048||m.storageMiB<3072)continue;
+     result.push({id:p.id,tier:"vps-cpu",qualifiedEngines:["vision-cpu"],healthy:true,capacityAvailable:true,privateTenantId:p.privateTenant,paid:false,production:true});
+    }catch{/* Unknown or changed qualification is never a candidate. */}
+   }
+   return result;
   },
   // The actual runtime must revalidate exact provisioned offer and independent
   // qualification; never let registration itself authorize a dispatch.

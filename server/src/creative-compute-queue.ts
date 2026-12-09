@@ -1,19 +1,23 @@
 import {randomUUID,randomBytes,createHash} from "node:crypto";
 import type {DatabaseSync} from "node:sqlite";
-import type {CreativeOperation,CreativeEngine} from "./creative-compute-policy.js";
+import type {CreativeOperation,CreativeEngine,VisionRequest,VisionFacts} from "./creative-compute-policy.js";
+import {authorizeVisionHold,canonicalVisionInput} from "./creative-compute-vision-hold.js";
 
 // CM07.3: internal queue core, no public API or worker launch. One durable SQLite authority.
 // Callers must authenticate user/project and worker identities before invoking these methods.
 export type QueueScope={tenantId:string;projectId:string};
 type Units={cpu:number;ramMiB:number;gpu:number;vramMiB:number};
 type JobSpec={key:string;operation:CreativeOperation;engine:CreativeEngine;inputDigest:string;priority:0|1;units:Units};
+type VisionHeldJob={id:string;tenant:string;project:string;idem:string;operation:"vision-video";engine:"vision-cpu";digest:string;state:"vision-held"|"cancelled";created:number;updated:number};
+const visionColumns="id,tenant,project,idem,operation,engine,digest,state,created,updated";
+const visionView=(j:VisionHeldJob)=>({...j,executionAuthorized:false as const});
 type State="queued"|"leased"|"running"|"cancel-requested"|"quarantined"|"succeeded"|"failed"|"cancelled";
 type Job={id:string;tenant:string;project:string;idem:string;operation:CreativeOperation;engine:CreativeEngine;digest:string;priority:number;cpu:number;ramMiB:number;gpu:number;vramMiB:number;state:State;worker:string|null;fence:string|null;expires:number|null;progress:number;artifact:string|null;created:number;updated:number};
 export type QueueLimits={globalJobs:number;tenantJobs:number;tenantActive:number;maxRecords:number;capacity:Units;tenantInputBytes?:number;tenantOutputBytes?:number;globalOutputBytes?:number};
 export type WorkerOffer={id:string;engines:readonly CreativeEngine[];capacity:Units;privateTenant:string|null;production:boolean;paid:boolean};
 export type Admission=(job:Readonly<Omit<Job,"fence">>,worker:Readonly<WorkerOffer>)=>boolean;
 const active="('leased','running','cancel-requested','quarantined')";
-const pending="('queued','leased','running','cancel-requested','quarantined')";
+const pending="('queued','vision-held','leased','running','cancel-requested','quarantined')";
 const engines:Partial<Record<CreativeOperation,readonly CreativeEngine[]>>={"blender-cloth":["blender-cpu"],"blender-render":["blender-cpu","blender-gpu"],"nedo-cloth":["nedo-cuda"],"godot-export":["godot-linux"]};
 const id=(v:unknown)=>typeof v==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
 const hash=(v:unknown)=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);
@@ -66,15 +70,48 @@ export function createCreativeQueue(db:DatabaseSync,limits:QueueLimits,admit:Adm
   // Existing dispatched jobs may have retained output. Charge them conservatively, including failed jobs.
   db.prepare("INSERT OR IGNORE INTO cm07_output_holds(job_id,bytes,created) SELECT id,?,created FROM cm07_jobs WHERE worker IS NOT NULL").run(CM07_OUTPUT_RESERVATION_BYTES);
   db.exec("INSERT OR IGNORE INTO cm07_arrival(job_id) SELECT id FROM cm07_jobs WHERE NOT EXISTS (SELECT 1 FROM cm07_arrival a WHERE a.job_id=cm07_jobs.id) ORDER BY rowid");});
- const get=(jobId:string)=>db.prepare("SELECT * FROM cm07_jobs WHERE id=?").get(jobId) as Job|undefined;
+ const get=(jobId:string)=>db.prepare("SELECT * FROM cm07_jobs WHERE id=? AND operation<>\'vision-video\'").get(jobId) as Job|undefined;
+ const scopedVision=(s:QueueScope,jobId:string)=>{if(!id(s.tenantId)||!id(s.projectId)||!id(jobId))return err();const row=db.prepare("SELECT "+visionColumns+" FROM cm07_jobs WHERE id=? AND tenant=? AND project=? AND operation=\'vision-video\' AND engine=\'vision-cpu\' AND state IN (\'vision-held\',\'cancelled\')").get(jobId,s.tenantId,s.projectId) as VisionHeldJob|undefined;if(!row)return err();return visionView(row);};
  const scoped=(s:QueueScope,jobId:string)=>{if(!id(s.tenantId)||!id(s.projectId)||!id(jobId))return err();const j=get(jobId);if(!j||j.tenant!==s.tenantId||j.project!==s.projectId)return err();return j;};
  const tally=(where:string,...params:string[])=>Number(db.prepare("SELECT count(*) AS n FROM cm07_jobs WHERE "+where).get(...params)?.n??0);
- const usage=(worker?:string):Units=>{const row=db.prepare("SELECT coalesce(sum(cpu),0) AS cpu,coalesce(sum(ramMiB),0) AS ramMiB,coalesce(sum(gpu),0) AS gpu,coalesce(sum(vramMiB),0) AS vramMiB FROM cm07_jobs WHERE state IN "+active+(worker?" AND worker=?":"")).get(...(worker?[worker]:[]));return (row??zero) as Units;};
+ const usage=(worker?:string):Units=>{const row=db.prepare("SELECT coalesce(sum(cpu),0) AS cpu,coalesce(sum(ramMiB),0) AS ramMiB,coalesce(sum(gpu),0) AS gpu,coalesce(sum(vramMiB),0) AS vramMiB FROM cm07_jobs WHERE state IN "+active+(worker?" AND worker=?":"")).get(...(worker?[worker]:[]));return row ? {cpu:Number(row.cpu),ramMiB:Number(row.ramMiB),gpu:Number(row.gpu),vramMiB:Number(row.vramMiB)} : {...zero};};
  const inputUsage=(tenant:string)=>Number(db.prepare("SELECT coalesce(sum(length(i.bytes)),0) AS bytes FROM cm07_inputs i JOIN cm07_jobs j ON j.id=i.job_id WHERE j.tenant=?").get(tenant)?.bytes??0);
  const outputUsage=(tenant?:string)=>Number(db.prepare("SELECT coalesce(sum(h.bytes),0) AS bytes FROM cm07_output_holds h JOIN cm07_jobs j ON j.id=h.job_id"+(tenant?" WHERE j.tenant=?":"")).get(...(tenant?[tenant]:[]))?.bytes??0);
  const expire=(now:number)=>db.prepare("UPDATE cm07_jobs SET state='quarantined',updated=? WHERE state IN ('leased','running','cancel-requested') AND expires<=?").run(now,now);
  const owned=(jobId:string,worker:string,token:string,now:number)=>{const j=get(jobId);if(!j||j.worker!==worker||!hash(token)||j.fence!==createHash("sha256").update(token).digest("hex")||j.expires===null||j.expires<=now||!["leased","running","cancel-requested"].includes(j.state))return err();return j;};
  return {
+  // CS05.11.4: store an approved private vision descriptor in the SAME journal.
+  // Held is deliberately not queued or executable. There is no release-to-dispatch API.
+  enqueueHeldVision(s:QueueScope,request:VisionRequest,facts:VisionFacts,raw:unknown){return tx(()=>{
+   const now=clock(),v=authorizeVisionHold(s,request,facts,raw,now);
+   if(!fit(zero,v.units,limits.capacity))return err();
+   const old=db.prepare("SELECT operation,engine,digest,id FROM cm07_jobs WHERE tenant=? AND project=? AND idem=?").get(s.tenantId,s.projectId,v.key);
+   if(old){if(old.operation!=="vision-video"||old.engine!=="vision-cpu"||old.digest!==v.inputDigest||typeof old.id!=="string")return err();
+    const stored=db.prepare("SELECT bytes FROM cm07_inputs WHERE job_id=?").get(old.id)?.bytes;
+    if(!(stored instanceof Uint8Array)||!Buffer.from(stored).equals(v.input))return err();return scopedVision(s,old.id);}
+   if(tally("1=1")>=limits.maxRecords||tally("state IN "+pending)>=limits.globalJobs||tally("tenant=? AND state IN "+pending,s.tenantId)>=limits.tenantJobs||inputUsage(s.tenantId)+v.input.length>inputCap)return err();
+   const jobId=randomUUID(),u=v.units;
+   db.prepare("INSERT INTO cm07_jobs(id,tenant,project,idem,operation,engine,digest,priority,cpu,ramMiB,gpu,vramMiB,state,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'vision-held',?,?)").run(jobId,s.tenantId,s.projectId,v.key,"vision-video","vision-cpu",v.inputDigest,0,u.cpu,u.ramMiB,u.gpu,u.vramMiB,now,now);
+   db.prepare("INSERT INTO cm07_arrival(job_id) VALUES(?)").run(jobId);
+   db.prepare("INSERT INTO cm07_inputs(job_id,bytes) VALUES(?,?)").run(jobId,v.input);
+   return scopedVision(s,jobId);
+  });},
+  readVision(s:QueueScope,jobId:string){return scopedVision(s,jobId);},
+  // Host-only: verify persisted canonical descriptor before reservation, even after restart.
+  readHeldVisionInput(s:QueueScope,jobId:string){
+   const j=scopedVision(s,jobId);if(j.state!=="vision-held")return err();
+   const row=db.prepare("SELECT bytes FROM cm07_inputs WHERE job_id=?").get(jobId);
+   if(!(row?.bytes instanceof Uint8Array))return err();
+   const bytes=Buffer.from(row.bytes);
+   if(bytes.length<1||bytes.length>8192||createHash("sha256").update(bytes).digest("hex")!==j.digest||!canonicalVisionInput(JSON.parse(bytes.toString("utf8"))).equals(bytes))return err();
+   return bytes;
+  },
+  listVision(s:QueueScope){if(!id(s.tenantId)||!id(s.projectId))return err();return (db.prepare("SELECT "+visionColumns+" FROM cm07_jobs WHERE tenant=? AND project=? AND operation='vision-video' AND engine='vision-cpu' AND state IN ('vision-held','cancelled') ORDER BY created DESC,id LIMIT 100").all(s.tenantId,s.projectId) as VisionHeldJob[]).map(visionView);},
+  cancelVision(s:QueueScope,jobId:string){return tx(()=>{
+   const j=scopedVision(s,jobId);
+   if(j.state==="vision-held")db.prepare("UPDATE cm07_jobs SET state='cancelled',updated=? WHERE id=? AND state='vision-held'").run(clock(),j.id);
+   return scopedVision(s,jobId);
+  });},
   enqueue(s:QueueScope,spec:JobSpec,input?:Buffer){return tx(()=>{
    if(input!==undefined&&(!Buffer.isBuffer(input)||input.length<1||input.length>8192||createHash("sha256").update(input).digest("hex")!==spec.inputDigest))return err();
    if(!id(s.tenantId)||!id(s.projectId)||!id(spec.key)||!hash(spec.inputDigest)||!Object.hasOwn(engines,spec.operation)||!engines[spec.operation]?.includes(spec.engine)||![0,1].includes(spec.priority)||!units(spec.units)||spec.units.cpu<1||spec.units.ramMiB<1||spec.units.gpu>1||((spec.engine.endsWith("-gpu")||spec.engine==="nedo-cuda")!==(spec.units.gpu===1))||!fit(zero,spec.units,limits.capacity))return err();
@@ -98,13 +135,13 @@ export function createCreativeQueue(db:DatabaseSync,limits:QueueLimits,admit:Adm
   // Legacy queue callers are compatible; production runtime MUST request storage admission.
   readInput(s:QueueScope,jobId:string){const j=scoped(s,jobId),row=db.prepare("SELECT bytes FROM cm07_inputs WHERE job_id=?").get(j.id);if(!(row?.bytes instanceof Uint8Array))return err();const bytes=Buffer.from(row.bytes);if(bytes.length<1||bytes.length>8192||createHash("sha256").update(bytes).digest("hex")!==j.digest)return err();return bytes;},
   read(s:QueueScope,jobId:string){return publicJob(scoped(s,jobId));},
-  list(s:QueueScope){if(!id(s.tenantId)||!id(s.projectId))return err();return (db.prepare("SELECT * FROM cm07_jobs WHERE tenant=? AND project=? ORDER BY created DESC,id LIMIT 100").all(s.tenantId,s.projectId) as Job[]).map(publicJob);},
+  list(s:QueueScope){if(!id(s.tenantId)||!id(s.projectId))return err();return (db.prepare("SELECT * FROM cm07_jobs WHERE tenant=? AND project=? AND operation<>'vision-video' ORDER BY created DESC,id LIMIT 100").all(s.tenantId,s.projectId) as Job[]).map(publicJob);},
   claim(worker:WorkerOffer,leaseMs=30000,requireOutputQuota=false){return tx(()=>{
    if(!id(worker.id)||!units(worker.capacity)||worker.production!==true||worker.paid!==false||!(worker.privateTenant===null||id(worker.privateTenant))||!n(leaseMs,120000)||leaseMs<1000)return err();
    const now=clock();expire(now);
    const total=usage(),local=usage(worker.id);
    // Least recently served eligible tenant, then interactive priority, then FIFO within tenant.
-   const rows=db.prepare("SELECT j.* FROM cm07_jobs j JOIN cm07_arrival a ON a.job_id=j.id LEFT JOIN cm07_fair f ON f.tenant=j.tenant WHERE j.state='queued' ORDER BY coalesce(f.turn,0),j.priority DESC,a.seq").all() as Job[];
+   const rows=db.prepare("SELECT j.* FROM cm07_jobs j JOIN cm07_arrival a ON a.job_id=j.id LEFT JOIN cm07_fair f ON f.tenant=j.tenant WHERE j.state='queued' AND j.operation<>'vision-video' ORDER BY coalesce(f.turn,0),j.priority DESC,a.seq").all() as Job[];
    for(const j of rows){
     if(!worker.engines.includes(j.engine)||(worker.privateTenant!==null&&worker.privateTenant!==j.tenant)||tally("tenant=? AND state IN "+active,j.tenant)>=limits.tenantActive||!fit(total,j,limits.capacity)||!fit(local,j,worker.capacity)||admit(publicJob(j),worker)!==true)continue;
     if(requireOutputQuota&&(outputUsage(j.tenant)+CM07_OUTPUT_RESERVATION_BYTES>outputCap||outputUsage()+CM07_OUTPUT_RESERVATION_BYTES>globalOutputCap))continue;

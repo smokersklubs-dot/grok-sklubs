@@ -28,9 +28,23 @@ if __name__=="__main__":
     for p in workers:p.join()
 """
 OOM_LOAD = """
-data=bytearray(128*1024*1024)
-for i in range(0,len(data),4096):
-    data[i]=1
+import subprocess,sys,time
+# The supervisor stays small and alive so the host can read the SAME cgroup
+# after the child is killed. Never infer OOM from SIGKILL alone.
+time.sleep(3)
+child_code = '''import os
+with open("/proc/self/oom_score_adj","w") as f: f.write("500")
+chunks=[]
+for i in range(128):
+    b=bytearray(1024*1024)
+    for j in range(0,len(b),4096): b[j]=1
+    chunks.append(b)
+'''
+child=subprocess.Popen([sys.executable,"-B","-c",child_code])
+code=child.wait(timeout=12)
+print("oom-child-exit="+str(code),flush=True)
+time.sleep(5)
+if code!=-9: raise RuntimeError("child did not receive SIGKILL")
 """
 STORAGE_LOAD = """
 import errno
@@ -120,13 +134,44 @@ def cpu_and_memory(image):
     finally:
         docker(["rm","-f",cid])
 
+def memory_events(root):
+    fields=dict(line.split() for line in (root/"memory.events.local").read_text().splitlines())
+    return int(fields["oom"]),int(fields["oom_kill"])
+
 def oom(image):
     cid=create(image,"64m",OOM_LOAD)
     try:
-        docker(["start",cid]);s=wait_exit(cid,15)
-        if s["OOMKilled"] is not True or s["ExitCode"]!=137:
-            raise RuntimeError("cgroup OOM denial not demonstrated")
-        return {"memoryLimitBytes":64*1024*1024,"oomKilled":True,"exitCode":s["ExitCode"]}
+        docker(["start",cid])
+        before=state(cid)
+        if not before["Running"] or before["Pid"]<=0:
+            raise RuntimeError("OOM supervisor not observable")
+        pid=before["Pid"];root=cg_path(cid,pid)
+        maximum=int((root/"memory.max").read_text().strip())
+        swap=int((root/"memory.swap.max").read_text().strip())
+        if maximum!=64*1024*1024 or swap!=0 or (root/"memory.oom.group").read_text().strip()!="0":
+            raise RuntimeError("unexpected OOM cgroup envelope")
+        oom0,kill0=memory_events(root)
+        deadline=time.monotonic()+15
+        delta=None
+        while time.monotonic()<deadline:
+            live=state(cid)
+            if not live["Running"] or live["Pid"]!=pid:
+                break
+            if cg_path(cid,pid)!=root:
+                raise RuntimeError("OOM cgroup identity changed")
+            o,k=memory_events(root)
+            if o>oom0 and k>kill0:
+                delta=(o-oom0,k-kill0)
+                break
+            time.sleep(.1)
+        if delta is None:
+            raise RuntimeError("kernel OOM counter increase not demonstrated")
+        s=wait_exit(cid,20)
+        if s["ExitCode"]!=0 or "oom-child-exit=-9" not in docker(["logs",cid]).splitlines():
+            raise RuntimeError("OOM child termination or supervisor exit not demonstrated")
+        return {"memoryLimitBytes":maximum,"swapMaxBytes":swap,
+                "oomEventsDelta":delta[0],"oomKillEventsDelta":delta[1],
+                "childExitCode":-9,"supervisorExitCode":s["ExitCode"],"kernelOomVerified":True}
     finally:
         docker(["rm","-f",cid])
 

@@ -2,13 +2,15 @@ import {createConnection} from "node:net";
 import {createHash} from "node:crypto";
 import type {DispatcherPorts} from "./creative-compute-dispatch.js";
 import type {StagedBundle} from "./creative-compute-bundle.js";
-type Config={socketPath:string;token:string};
+type Config={socketPath:string;token:string;workerId?:string};
 type Job=Parameters<DispatcherPorts["verifyAndStage"]>[0];
 const fail=()=>Error("native-broker-unavailable");
 const hash=(b:Buffer)=>createHash("sha256").update(b).digest("hex");
 const id=(s:unknown)=>typeof s==="string"&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(s);
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==="object"&&!Array.isArray(v);
 export function createNativeBrokerPorts(c:Config){
+ const workerId=c.workerId??"contabo-linux";
+ if(!/^[A-Za-z0-9_-]{1,128}$/.test(workerId))throw fail();
  if(!/^\/[A-Za-z0-9_/-]+\.sock$/.test(c.socketPath)||c.socketPath.length>100||!/^[!-~]{32,128}$/.test(c.token))throw fail();
  function request(op:string,jobId:string,extra:Record<string,unknown>,parent:AbortSignal,ms:number,cap:number):Promise<unknown>{
   if(!id(jobId))throw fail();
@@ -31,6 +33,7 @@ export function createNativeBrokerPorts(c:Config){
   const b=Buffer.from(value,"base64");if(!b.length||b.length>cap||b.toString("base64")!==value)throw fail();return b;
  }
  const manifest=async(job:Job,signal:AbortSignal)=>{
+  if(job.worker!==workerId)throw fail();
   const raw=decode(await request("manifest",job.id,{},signal,5000,100000),65536);
   const x:unknown=JSON.parse(raw.toString("utf8"));
   if(!record(x)||x.version!==1||x.operation!==job.operation||x.inputSha256!==job.digest||!Array.isArray(x.artifacts)||x.artifacts.length!==3)throw fail();
@@ -53,12 +56,12 @@ export function createNativeBrokerPorts(c:Config){
  };
  const ports:Pick<DispatcherPorts,"run"|"stopAndConfirm"|"verifyAndStage">={
   async run(job,worker,lease,input,signal){
-   if(worker.id!=="contabo-linux"||job.worker!==worker.id||lease.jobId!==job.id||lease.workerId!==worker.id||hash(Buffer.from(input))!==job.digest)throw fail();
+   if(worker.id!==workerId||job.worker!==worker.id||lease.jobId!==job.id||lease.workerId!==worker.id||hash(Buffer.from(input))!==job.digest)throw fail();
    const x=await request("run",job.id,{lease,input:Buffer.from(input).toString("base64")},signal,175000,4096);
    if(!record(x)||typeof x.exitCode!=="number"||![0,1].includes(x.exitCode))throw fail();
    return {exitCode:x.exitCode};
   },
-  async stopAndConfirm(job,worker,signal){if(worker.id!=="contabo-linux"||job.worker!==worker.id)return false;return await request("stop",job.id,{},signal,9000,4096)===true;},
+  async stopAndConfirm(job,worker,signal){if(worker.id!==workerId||job.worker!==worker.id)return false;return await request("stop",job.id,{},signal,9000,4096)===true;},
   async verifyAndStage(job,signal){const m=await manifest(job,signal);return hash(m.raw);}
  };
  return {...ports,readBundle};
