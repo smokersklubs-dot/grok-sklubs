@@ -59,9 +59,9 @@ for name, use_worker in [("native",False),("motion-canvas",True)]:
     subprocess.run(["ffmpeg","-v","error","-i",str(output),"-f","null","-"],check=True)
     metadata=json.loads(subprocess.check_output(["ffprobe","-v","error","-show_streams","-show_format","-of","json",str(output)]))
     video=next(x for x in metadata["streams"] if x["codec_type"]=="video")
-    assert (video["codec_name"],video["width"],video["height"],video["r_frame_rate"])==("h264",1920,1080,"30/1")
+    assert (video["codec_name"],video["width"],video["height"],video["r_frame_rate"])==("h264",1920,1080,"30/1"), (name,video)
     assert any(x["codec_name"]=="aac" for x in metadata["streams"])
     assert abs(float(metadata["format"]["duration"])-1)<.15
     for frame,x in [(0,480),(24,1440)]:
-        assert red(pix(rgba(output,frame),1920,x,540)),(name,frame)
+        assert red(pix(rgba(output,frame),1920,x,540)),(name,frame,pix(rgba(output,frame),1920,x,540))
 print("Actual native and Motion Canvas production MP4 outputs decoded and verified")
