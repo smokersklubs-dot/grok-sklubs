@@ -14,7 +14,7 @@ const {users,bots,rows}=await import("../src/store.js");
 const {q}=await import("../src/db.js");
 const {creativeJobStore}=await import("../src/creative-job-store.js");
 const {deliverCreativeOutput}=await import("../src/creative-output-delivery.js");
-const {storeExactBytes,attachmentAt}=await import("../src/computer.js");
+const {storeExactBytes,attachmentAt,readLibraryFile}=await import("../src/computer.js");
 const workerId="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",checkpoint={file:"synthetic.safetensors",family:"sdxl" as const,licenseReviewed:true,sha256:"a".repeat(64)};
 const scene={version:1,revision:1,references:[],locked:[],brief:{purpose:"photography",objective:"Synthetic fixture",audience:"Testers",subject:"Matte sphere",concept:"Minimal",composition:"One subject",lighting:"Softbox",materials:"Ceramic",palette:"Grey",typography:"",exactCopy:[],preserve:[],avoid:[],aspect:"1:1",quality:"draft"}};
 test("verified output delivers only once into its scoped conversation",async()=>{
@@ -51,4 +51,5 @@ test("exact native artifact write never overwrites or chooses a collision suffix
  assert.equal(storeExactBytes(bot.id,rel,Buffer.from("one")).path,rel);
  assert.throws(()=>storeExactBytes(bot.id,rel,Buffer.from("two")));
  assert.equal(attachmentAt(bot.id,"images/exact-2.json"),null);
+ assert.equal(readLibraryFile(bot.id,rel).toString(),"one");
 });
