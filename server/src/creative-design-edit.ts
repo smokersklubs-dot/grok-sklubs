@@ -31,7 +31,7 @@ export function patchDesignDocument(raw:unknown,expectedRevision:unknown,expecte
  d.revision++;
  return {document:parseDesignDocument(d),changes,appliedToSavedArtifact:false};
 }
-export function auditDesignDocument(raw:unknown){
+export function auditDesignDocument(raw:unknown,importedIds:readonly string[]=[]){
  const d=parseDesignDocument(raw),tokens=auditDesignSystem(d.system),reachability=reachableScreens(d);
  const issues:{code:string;screen:string|null;layer:string|null;detail:string}[]=[];
  for(const s of d.screens){
@@ -40,7 +40,7 @@ export function auditDesignDocument(raw:unknown){
   for(const l of s.layers.filter(l=>l.visible)){
    const c=d.components.find(c=>c.id===l.component)!;
    if(c.kind==="button"&&!l.target)issues.push({code:"local-action-only",screen:s.id,layer:l.id,detail:"No navigation target; only local prototype acknowledgement"});
-   if(c.kind==="image-slot")issues.push({code:"asset-placeholder",screen:s.id,layer:l.id,detail:"Reference slot is not an actual imported image"});
+   if(c.kind==="image-slot"&&!importedIds.includes(l.detail))issues.push({code:"asset-placeholder",screen:s.id,layer:l.id,detail:"Reference slot has no imported preview"});
    if((c.kind==="field"||c.kind==="button")&&l.span[0]<6)issues.push({code:"mobile-width",screen:s.id,layer:l.id,detail:"Review touch width on narrow screens"});
   }
  }
