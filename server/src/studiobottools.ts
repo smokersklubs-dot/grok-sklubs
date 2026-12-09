@@ -10,6 +10,7 @@ import { readFileSync, readSync, closeSync } from "node:fs";
 import type { BuiltinTool, ToolContext } from "./agent/tools.js";
 import { pageFiles, pageVersions } from "./pagefiles.js";
 import { saveProject, storyFor, type StudioStory } from "./videostudio.js";
+import { parseStudioCube, MAX_CUBE_BYTES } from "./studio-cube.js";
 import { applyOps, describeStory, OpError, type StudioOp } from "./studioops.js";
 import { motionPresets, presetCategories, gridPlaces } from "./studiomotionpresets.js";
 import { resolveMotionVoiceStarts } from "./studio-motion-production.js";
@@ -105,7 +106,7 @@ export const studioReadTool: BuiltinTool = {
 
 const opSchema = {
   type: "object",
-  description: "One operation. op: add_layer {layer}, add_clip {clip}, add_shot {index?, text, seconds}, update {id, set}, delete {id}, duplicate {id, start?}, move {id, start | index for shots}, trim {id, start?, end? | seconds for shots}, split {id, at}, order {id, to: front|back|forward|backward}, keyframe {id, property, at, value, ease?}, delete_keyframe {id, property, at}, move_keyframe {id, property, at, to}, preset {preset, start, length?, place?, values?, backdrop?}, preset_update {id, values?, length?, place?}, break_apart {id}, effect_add {target: id|\"film\", effect, amount?, color?, color2?, speed?}, effect_set {target, index, amount?...}, effect_remove {target, index}, effect_recipe {target, recipe, strength?, seed?, mode? (append or explicit replace)}, batch {ids? | kind?, match?, set}, captions {set: {look, ink, accent, place, perLine, upper, emoji}}, brand {colors: [3 colours]}, film {set: {title, look}}. Times are seconds of the film (at, start, end); set null to remove a property.",
+  description: "One operation. op: add_layer {layer}, add_clip {clip}, add_shot {index?, text, seconds}, update {id, set}, delete {id}, duplicate {id, start?}, move {id, start | index for shots}, trim {id, start?, end? | seconds for shots}, split {id, at}, order {id, to: front|back|forward|backward}, keyframe {id, property, at, value, ease?}, delete_keyframe {id, property, at}, move_keyframe {id, property, at, to}, preset {preset, start, length?, place?, values?, backdrop?}, preset_update {id, values?, length?, place?}, break_apart {id}, effect_add {target: id|\"film\", effect, amount?, color?, color2?, speed?, file? (private .cube for grade-custom)}, effect_set {target, index, amount?...}, effect_remove {target, index}, effect_recipe {target, recipe, strength?, seed?, mode? (append or explicit replace)}, batch {ids? | kind?, match?, set}, captions {set: {look, ink, accent, place, perLine, upper, emoji}}, brand {colors: [3 colours]}, film {set: {title, look}}. Times are seconds of the film (at, start, end); set null to remove a property.",
   properties: { op: { type: "string" } },
   required: ["op"],
   additionalProperties: true,
@@ -131,7 +132,22 @@ export const studioEditTool: BuiltinTool = {
     if ("error" in p) return { isError: true, content: p.error };
     if (a.version !== p.head) return { isError: true, content: `The timeline has changed (current version ${p.head}). Read it again with video_studio_read, then retry once; if it changes again, ask the user.` };
     let result: { story: StudioStory; done: string[] };
-    try { result = applyOps(p.story, a.operations as StudioOp[], () => "b" + randomUUID().slice(0, 8)); }
+    try {
+      if(!Array.isArray(a.operations)||a.operations.length>60)throw new OpError("Invalid operations.");
+      const ops=a.operations.map((o:StudioOp)=>{
+        if(o?.op!=="effect_add"||o.effect!=="grade-custom")return o;
+        if(typeof o.file!=="string"||!/^uploads\/[^/\\\x00-\x1f]{1,180}\.cube$/i.test(o.file))throw new OpError("Choose a private uploaded .cube file.");
+        const {fd,size}=openLibraryFile(c.bot.id,o.file);
+        try{
+          if(size<1||size>MAX_CUBE_BYTES)throw new OpError("LUT file exceeds limit.");
+          const bytes=Buffer.alloc(size+1);let at=0;
+          while(at<bytes.length){const n=readSync(fd,bytes,at,bytes.length-at,null);if(!n)break;at+=n;}
+          if(at!==size)throw new OpError("LUT changed during read.");
+          return {...o,lut:parseStudioCube(new TextDecoder("utf-8",{fatal:true}).decode(bytes.subarray(0,at)))};
+        }finally{closeSync(fd);}
+      });
+      c.signal.throwIfAborted();result = applyOps(p.story, ops as StudioOp[], () => "b" + randomUUID().slice(0, 8));
+    }
     catch (e) { return { isError: true, content: e instanceof OpError ? e.message : "The operations could not be applied. Nothing was changed." }; }
     const checked = storyFor(c.bot.id, result.story);
     if (!checked) return { isError: true, content: "The result was refused: " + whyInvalid(result.story) + " Nothing was changed." };
