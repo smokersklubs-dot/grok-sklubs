@@ -146,8 +146,9 @@ jobs:
       - name: Install Blender from Ubuntu repository
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends blender
+          sudo apt-get install -y --no-install-recommends blender python3-numpy
           blender --version
+          blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python-expr 'import numpy; print(numpy.__version__)'
       - name: Execute existing Blender production worker on synthetic asset
         shell: bash
         run: |
