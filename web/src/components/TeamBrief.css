@@ -1,0 +1,80 @@
+/* Spec 09 (TeamBrief.tsx): « Fiche objectifs et priorités », relances du travail en suspens, décisions qui t'attendent. */
+.brief-card {
+  border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface);
+  padding: 14px 16px; margin: 14px 0 0; display: flex; flex-direction: column; gap: 10px;
+  box-shadow: var(--shadow-sm);
+}
+.brief-card.brief-sub { box-shadow: none; background: linear-gradient(180deg, var(--surface) 0%, var(--surface-2) 100%); }
+.brief-head { display: flex; align-items: flex-start; gap: 12px; }
+.brief-head-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.brief-head-text p { margin: 0; line-height: 1.45; }
+.brief-title { margin: 0; font-family: var(--font-display); font-size: 16px; font-weight: 700; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+.brief-icon {
+  flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 11px;
+  background: var(--accent-soft); color: var(--accent);
+}
+.brief-icon.is-warm { background: var(--warn-soft); color: var(--warn); }
+.brief-icon.is-cool { background: var(--info-soft); color: var(--info); }
+.brief-head > .btn, .brief-head > .toggle { align-self: center; }
+
+.brief-text { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--border); }
+.brief-h { margin: 8px 0 2px; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-3); }
+.brief-text > .brief-h:first-child { margin-top: 0; }
+.brief-p { margin: 0; font-size: 13.8px; line-height: 1.5; }
+.brief-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; font-size: 13.8px; line-height: 1.45; }
+.brief-list { list-style: disc; }
+.brief-list li::marker { color: var(--accent); }
+.brief-inline-ok { display: flex; align-items: center; gap: 6px; }
+.brief-inline-ok svg { flex: none; color: var(--accent); }
+.brief-meta { margin: 0; }
+.brief-note { margin: 0; display: inline-flex; align-items: center; gap: 6px; color: var(--ok); font-weight: 600; }
+
+.brief-editor { display: flex; flex-direction: column; gap: 8px; }
+.brief-area { width: 100%; min-height: 260px; resize: vertical; font-family: var(--mono); font-size: 13px; line-height: 1.55; padding: 12px 14px; }
+.brief-editor-foot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.brief-count { color: var(--text-3); font-variant-numeric: tabular-nums; }
+.brief-count.is-low { color: var(--warn); font-weight: 600; }
+
+.brief-empty { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px dashed var(--border-strong); border-radius: var(--r-md); }
+.brief-empty-title { margin: 0; font-weight: 600; font-size: 14px; }
+.brief-sample { opacity: 0.78; position: relative; max-height: 220px; overflow: hidden; }
+.brief-sample::after { content: ""; position: absolute; inset: auto 0 0 0; height: 44px; background: linear-gradient(180deg, transparent, var(--surface)); pointer-events: none; }
+.brief-sample .brief-text { background: transparent; }
+
+.brief-versions summary { cursor: pointer; color: var(--text-2); font-weight: 600; padding: 2px 0; }
+.brief-versions[open] summary { margin-bottom: 6px; }
+.brief-peek { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.brief-peek p { margin: 0; }
+
+.brief-delay { display: flex; align-items: center; gap: 10px; color: var(--text-2); }
+.brief-card .brief-delay .input { width: auto; max-width: none; }
+.brief-tasks .list-row { gap: 10px; }
+.brief-state { flex: none; }
+.brief-state.state-blocked { background: var(--danger-soft); color: var(--danger); }
+.brief-state.state-review { background: var(--info-soft); color: var(--info); }
+.brief-state.state-running { background: var(--ok-soft); color: var(--ok); }
+.brief-card .brief-assignee { width: auto; max-width: 180px; flex: none; }
+.brief-count-chip { background: var(--accent); color: var(--accent-fg); font-family: var(--font); }
+
+.brief-questions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.brief-question { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--surface); }
+.brief-question p { margin: 0; }
+.brief-question.is-done { opacity: 0.8; background: transparent; }
+.brief-q-text { font-weight: 600; font-size: 14.5px; line-height: 1.4; }
+.brief-q-empty { margin: 0; }
+.brief-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.brief-answer { display: flex; gap: 8px; }
+.brief-answer .input { flex: 1; min-width: 0; }
+
+@media (max-width: 520px) {
+  .brief-card { padding: 12px; }
+  .brief-head { flex-wrap: wrap; }
+  .brief-head:has(> .btn) .brief-head-text { flex-basis: calc(100% - 48px); }
+  .brief-head > .btn { margin-left: 48px; }
+  .brief-tasks .list-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+  .brief-card .brief-assignee { grid-column: 1 / -1; max-width: none; width: 100%; }
+  .brief-delay { flex-direction: column; align-items: stretch; gap: 4px; }
+  .brief-card .brief-delay .input { width: 100%; }
+  .brief-answer { flex-direction: column; }
+  .brief-answer .btn { align-self: flex-end; }
+}

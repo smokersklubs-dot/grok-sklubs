@@ -160,6 +160,52 @@ Code : `server/src/workboardpr.ts`, `workboardprroutes.ts`, `workboardpri18n.ts`
 `docs/screenshots/tableau/livraison-*.png`. Pas encore essayé avec un vrai compte GitHub ; la relecture se fait par
 interrogation régulière (pas de webhook).
 
+## Fiche de l'équipe, relances et décisions déléguées (Spec 09 : V1-032, V1-033, V1-034)
+
+On les trouve dans Réglages → **Espaces d'équipe**, au-dessus des membres, une carte chacune. Tout ceci ne vaut que
+pour les bots **partagés** dans cet espace (offres qui permettent les bots partagés, `planAllows(…, "sharedAgents")`).
+
+### Fiche objectifs et priorités (V1-034)
+
+- **Une fiche par espace**, en texte simple : un titre avec `##`, une idée par ligne avec `-`. 6 000 caractères au
+  plus. Une clé ou un mot de passe collé par erreur est **masqué** (`[secret]`) à l'enregistrement.
+- **Qui peut écrire** : le propriétaire et les admins. Les membres et les lecteurs la lisent.
+- Fiche vide : la carte propose un exemple (objectifs, priorités, façons de faire, qui décide quoi) ; « Partir de cet
+  exemple » ou « Page blanche ».
+- **Versions** : chaque enregistrement garde qui et quand ; les **20 dernières** restent. « Versions précédentes » :
+  voir une version, la remettre (cela crée une nouvelle version). Le même texte enregistré deux fois ne crée rien.
+- **Les bots la lisent** : elle est ajoutée à la consigne de chaque bot partagé dans l'espace, et au début de chaque
+  veille (passage des relances proactives), avec la liste des personnes de l'espace qui peuvent parler au bot.
+
+### Relance du travail en suspens (V1-032)
+
+- Une tâche du tableau **commencée** (en cours, à relire, bloquée ou en livraison) par un bot partagé dans l'espace,
+  et que **rien n'a touchée depuis N jours**, déclenche **une relance**, une seule fois tant qu'elle ne bouge pas.
+  Si elle bouge puis s'arrête de nouveau, une nouvelle relance part N jours plus tard.
+- **N** se règle par espace : 3 jours par défaut, de 1 à 30. Un interrupteur coupe tout (propriétaire et admins).
+- **Qui la reçoit** : la personne choisie dans « Tes tâches suivies » (un membre qui peut parler au bot), sinon le
+  propriétaire du bot. Elle arrive dans **sa** conversation avec le bot, plus une notification.
+- La relance liste ce qui n'est pas fini et propose une étape suivante. Les tâches qui reprennent un mot de la partie
+  « Priorités » de la fiche passent en premier.
+- Le passage est calculé à partir d'une horloge donnée (testable), toutes les 30 minutes ; rien ne tourne avec
+  `NO_SCHEDULER`.
+
+### Décisions qui t'attendent (V1-033)
+
+- Quand un bot partagé doit trancher une question de jugement, il peut la poser à **une personne nommée** de
+  l'espace (la fiche peut dire « qui décide quoi »). Sans nom, la question va au propriétaire, comme avant.
+- La personne voit la question dans sa conversation avec le bot et dans cette carte, avec les choix proposés et une
+  réponse libre. Sa réponse revient au bot comme **un avis extérieur** (jamais comme un ordre du propriétaire).
+- **Jamais délégué** : l'argent, les suppressions, les secrets, les signatures, ce qui ne s'annule pas, les
+  publications, le coffre et l'ordinateur du propriétaire. Ces questions vont toujours au propriétaire.
+- Nom inconnu ou ambigu, personne sans accès au bot, plus de 20 questions en attente : le bot reçoit un refus clair
+  (avec les noms possibles) et peut demander au propriétaire.
+
+Code : `server/src/teambrief.ts`, `teamfollowup.ts`, `teamask.ts`, `teambriefroutes.ts`, `teambriefi18n.ts`,
+`clientshared/teambrief.ts` ; web `TeamBrief.tsx`. Test : `server/test/team-brief.test.ts`.
+Pas encore vérifié : le refus d'une offre hébergée sans bots partagés dans l'interface, et l'envoi réel des
+notifications sur téléphone.
+
 ## Limites connues
 
 - Le rejeu d'un parcours utilise le navigateur du bot : s'il travaille en même temps dans ce navigateur, les deux se

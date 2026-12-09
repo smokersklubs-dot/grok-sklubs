@@ -1,5 +1,5 @@
 import { htmlToMarkdown, isMarkdown, MARKDOWN_ACCEPT, markdownExtras } from "./webfetchmd.js"; import { codeTools } from "./codebox.js"; // L75 web_fetch in Markdown, llms.txt ; L91 hidden code box
-import { routeQuestion } from "./delegatedask.js";
+import { routeQuestion } from "./delegatedask.js"; import { askNamedPerson } from "../teamask.js";
 import { unseal } from "../auth.js";
 import { emit, getLive, setLive } from "../bus.js";
 import { attachmentAt, botPathOf, browserAvailable, computerKind, isInlineImage, lastKnownUrl, readLibraryFile, readsTeamFolder, resolveInWorkspace, runShell, saveFile, screen, shellAvailable, storeBytes, teamEnabledFor, type Shot } from "../computer.js";
@@ -1031,10 +1031,10 @@ const GEM_LABEL: Record<GemKind, string> = { lead: "New lead", seo: "SEO", data:
 
 const userTools: BuiltinTool[] = [
   tool("ask_user", "Ask the user a question that only they can answer. Offer a few ready-made answers. This ends your turn; their answer arrives as their next message.",
-    obj({ question: str("The question"), options: { type: "array", items: { type: "string" }, description: "Up to six suggested answers" }, ...QUESTION_PROPS }, ["question"]), {
+    obj({ question: str("The question"), options: { type: "array", items: { type: "string" }, description: "Up to six suggested answers" }, ...QUESTION_PROPS, person: str("Only when you are shared with a team, for a judgement call: the name of the workspace member who decides (as the team brief says). Leave it out to ask your owner.") }, ["question"]), {
     activity: "waiting", label: "Asking you",
     run: async (a, c) => {
-      const routed = await routeQuestion(a, c); if (routed) return routed; // L25: the bot that gave the work answers first (delegatedask.ts)
+      const named = await askNamedPerson(a, c); if (named) return named; const routed = await routeQuestion(a, c); if (routed) return routed; // V1-033 a named person of the team first (teamask.ts); L25: the bot that gave the work answers first (delegatedask.ts)
       const card = questionCard(a); if ("error" in card) return { content: card.error, isError: true }; // L79: why, recommended, irreversible, several answers, pictures, 2-4 questions (richquestion.ts)
       rows.append(c.bot, { kind: "card", card });
       return { content: "The question is in front of the user. Stop here and wait for their answer.", summary: clip(String(a.question), 80), endTurn: true };

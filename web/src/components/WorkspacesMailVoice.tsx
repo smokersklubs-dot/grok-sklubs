@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { operatorHints } from "../lib/operator";
-import { MemberChatsSetting } from "./MemberChats";
+import { MemberChatsSetting } from "./MemberChats"; import { TeamBriefPanel } from "./TeamBrief";
 import { RealtimeVoice } from "./RealtimeVoice"; // L167
 import { VoicePlus } from "./VoicePlus"; // L154 wake word, reminder calls
 import { api, enc, errText } from "../api";
@@ -121,6 +121,7 @@ function WorkspacePanel({ ws, meId, onChange, onGone }: { ws: Workspace; meId: s
         {ROLES.map((r) => <p key={r} className="small"><span className={`chip role-${r}`}>{t(`ws.role.${r}`)}</span> {t(`ws.perm.${r}`)}</p>)}
       </div>
 
+      <TeamBriefPanel ws={ws} meId={meId} members={members} />
       <h4 className="pane-subheading">{t("ws.members")}</h4>
       {!members ? <Loading /> : (
         <div className="table-wrap">
