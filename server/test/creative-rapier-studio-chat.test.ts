@@ -25,12 +25,13 @@ test("stored private Rapier studio moves and saves inside signed sandbox",{timeo
  const name="artifact-game-3d-chat-test",target=pathOf(bot.id,name,true),saved=publishPage({name,title:game.title,html:generated.html,visibility:"private",files:[]},{user,bot},true);assert.equal(!!saved.isError,false);
  const record=pages.forPath(bot.id,target,process.env.PUBLIC_URL!)!;assert.equal(record.visibility,"private");
  const version=pageVersions.list(bot.id,target)[0].id,preview="/p/"+record.token+"/v/"+version+"/"+signPage("version:"+record.token+":"+version)+"/";
+ const policy=(await site.request(preview)).headers.get("content-security-policy")??"";assert.match(policy,/script-src[^;]*\x27wasm-unsafe-eval\x27/);assert.doesNotMatch(policy,/\x27unsafe-eval\x27/);assert.match(policy,/sandbox allow-scripts allow-forms/);assert.doesNotMatch(policy,/allow-same-origin/);
  const {chromium}=createRequire(import.meta.url)("playwright");const browser=await chromium.launch({headless:true,args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
- const errors:string[]=[];let outside=0;
+ const errors:string[]=[],consoleErrors:string[]=[];let outside=0;
  try{const context=await browser.newContext({viewport:{width:1000,height:800}});
  await context.route("**/*",async(route:any)=>{const u=new URL(route.request().url());if(u.origin!==process.env.PUBLIC_URL){outside++;return route.abort();}if(u.pathname==="/test-host")return route.fulfill({contentType:"text/html",body:`<iframe style="width:100%;height:780px" sandbox="allow-scripts" src="${preview}"></iframe>`});const response=await site.request(u.pathname+u.search);return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});});
- const page=await context.newPage();page.on("pageerror",(e:Error)=>errors.push(e.message));await page.goto(process.env.PUBLIC_URL+"/test-host");
- const frame=page.frameLocator("iframe"),status=frame.locator("#status");await status.filter({hasText:"Inventaire : 0/1"}).waitFor({timeout:30000});
+ const page=await context.newPage();page.on("pageerror",(e:Error)=>errors.push(e.message));page.on("console",(m:any)=>{if(m.type()==="error")consoleErrors.push(m.text().slice(0,500));});await page.goto(process.env.PUBLIC_URL+"/test-host");
+ const frame=page.frameLocator("iframe"),status=frame.locator("#status");try{await status.filter({hasText:"Inventaire : 0/1"}).waitFor({timeout:30000});}catch(e){throw Error("Rapier startup: "+await status.textContent()+"; console: "+JSON.stringify(consoleErrors)+"; errors: "+JSON.stringify(errors),{cause:e});}
  const canvas=frame.locator("canvas");assert.equal(await canvas.count(),1);
  await canvas.click({position:{x:500,y:400}});await page.keyboard.down("ArrowRight");
  try{await status.filter({hasText:"Inventaire : 1/1"}).waitFor({timeout:20000});}finally{await page.keyboard.up("ArrowRight");}
