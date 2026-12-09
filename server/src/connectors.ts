@@ -327,6 +327,15 @@ export const connectors = {
     setManualClient(id, clientId, secret, true);
   },
   list: (userId: string): Connector[] => recordsFor(userId).map((r) => view(ensure(r))),
+  /** Metadata only: do not connect, refresh tokens, call tools, or start a model. */
+  capabilitySnapshot(userId:string,botId:string) {
+    return recordsFor(userId).filter(r=>connectorAllowedFor(r.id,botId)).map(r=>{
+      const e=entries.get(r.id);
+      const status=e?.live?"connected":e?.needsAuth?"needs_auth":e?.connecting?"connecting":e?.error?"unavailable":"unknown";
+      const tools=e?.live?.tools??(!e||savedToolsUsable(e)?savedTools(r.id):[]);
+      return {id:r.id,name:r.name,status,tools:tools.map(t=>({name:t.name,schema:t.schema,readOnly:t.readOnly,destructive:t.destructive}))};
+    });
+  },
   /** L51: the user's apps that are down right now (they failed to connect or stopped answering), for the bot's prompt. Never starts a connection. */
   down: (userId: string) => recordsFor(userId).map((r) => entries.get(r.id)).filter((e): e is Entry => !!e && !e.live && !e.connecting && !e.needsAuth && !!e.error).map((e) => ({ name: e.record.name, error: e.error!, since: e.failedAt ?? 0 })),
   async add(userId: string, name: string, url: string, opts: AddOptions | string = {}): Promise<Connector> {

@@ -240,6 +240,12 @@ export interface LocalRemoteTool { spec: ToolSpec; connectorId: string; connecto
 
 export const localTools = {
   available: () => launcher.unavailable() === null,
+  /** No subprocess launch: only inspect existing, owner-scoped cached declarations. */
+  capabilitySnapshot(botId:string) {
+    const unavailable=!!launcher.unavailable();
+    return recsOf(botId).map(r=>({id:r.id,name:r.name,status:unavailable?"unavailable":entries.get(r.id)?.status==="ready"?"connected":"unknown",
+      tools:r.tools.map(t=>({name:t.name,schema:t.schema,readOnly:t.readOnly,destructive:t.destructive}))}));
+  },
   state(botId: string, locale: Locale): LocalToolsState {
     const why = launcher.unavailable();
     return { available: !why, reason: why ? tr(locale, why) : null, servers: recsOf(botId).map((r) => view(r, locale)) };

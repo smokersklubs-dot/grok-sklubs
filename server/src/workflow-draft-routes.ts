@@ -9,6 +9,7 @@ import { chantiers, tasks } from "./chantiers.js";
 import { projectWorkflowRuntime, type WorkflowRuntimeStatus } from "./workflow-runtime-status.js";
 import { workflowChantierProposal } from "./workflow-chantier-proposal.js";
 import { bots, type UserRecord } from "./store.js";
+import { universalCapabilities } from "./universal-capability-source.js";
 import { isPrivateBot } from "./agent/privatebots.js";
 import { createWorkflowDraftStore, WorkflowStorageError } from "./workflow-draft-store.js";
 import { planWorkflowDraft } from "./workflow-preview.js";
@@ -44,6 +45,12 @@ function checkReferences(ownerId:string,draft:unknown) {
     throw new WorkflowStorageError(400,"Workflow contains an unavailable agent. Remove or replace its assignment.");
 }
 export function registerWorkflowDraftRoutes(api: Hono<E>) {
+  api.get("/workflow-capabilities",c=>{
+    const ownerId=c.get("user").id,botId=c.req.query("botId")??"";
+    if(!eligibleAgent(ownerId,botId))return c.json({error:"Agent not available."},404);
+    c.header("Cache-Control","private, no-store");
+    return c.json(universalCapabilities(ownerId,botId));
+  });
   api.get("/workflow-draft-agents", c=>{
     const ownerId=c.get("user").id;
     return c.json({ids:bots.list(ownerId).filter(b=>eligibleAgent(ownerId,b.id)).map(b=>b.id)});
