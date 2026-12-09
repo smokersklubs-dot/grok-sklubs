@@ -42,6 +42,8 @@ def parse(raw):
     if p["shape"] not in ("cube", "sphere", "torus") or not isinstance(p["color"], str) or not re.fullmatch(r"#[a-fA-F0-9]{6}", p["color"]):
         raise ValueError("invalid shape or color")
     integer(p["size"], 128, 512)
+    if p["size"] % 2:
+        raise ValueError("size must be even")
     integer(p["frames"], 2, 24)
     if p["format"] not in ("glb", "gltf", "obj", "fbx"):
         raise ValueError("invalid format")
@@ -94,6 +96,7 @@ def godot_project(out, p):
     (project / "project.godot").write_text('config_version=5\n[application]\nconfig/name="SKLUBOT Creative Demo"\nrun/main_scene="res://main.tscn"\n[rendering]\nrenderer/rendering_method="gl_compatibility"\n', encoding="utf-8")
     (project / "main.tscn").write_text('[gd_scene load_steps=2 format=3]\n[ext_resource type="Script" path="res://main.gd" id="1"]\n[node name="Demo" type="Node3D"]\nscript = ExtResource("1")\n', encoding="utf-8")
     (project / "main.gd").write_text('extends Node3D\nfunc _ready():\n\tvar m = MeshInstance3D.new()\n\tm.mesh = BoxMesh.new()\n\tvar mat = StandardMaterial3D.new()\n\tmat.albedo_color = Color("' + p["color"] + '")\n\tm.material_override = mat\n\tadd_child(m)\n\tvar c = Camera3D.new()\n\tadd_child(c)\n\tc.position = Vector3(3, 3, 5)\n\tc.look_at(Vector3.ZERO)\n\tc.current = true\n\tvar light = DirectionalLight3D.new()\n\tadd_child(light)\n\tlight.rotation_degrees = Vector3(-45, -30, 0)\n', encoding="utf-8")
+    run_command(["/usr/local/bin/godot", "--headless", "--path", str(project), "--script", "res://main.gd", "--check-only"], 30, out)
     run_command(["/usr/local/bin/godot", "--headless", "--path", str(project), "--quit-after", "3"], 30, out)
     # Godot cache is not a deliverable and may contain generated metadata.
     import shutil

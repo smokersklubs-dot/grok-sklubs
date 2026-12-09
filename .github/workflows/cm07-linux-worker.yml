@@ -36,14 +36,7 @@ jobs:
             trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
             timeout --kill-after=10s 150s docker run --name "$name" --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --cpus 1 --memory 2g --memory-swap 2g --pids-limit 128 --ulimit fsize=67108864:67108864 --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m --mount "type=bind,src=$root/$op/in,dst=/input,readonly" --mount "type=bind,src=$root/$op/out,dst=/out" cm07-worker:ci --expected-sha256 "$sha"
             sudo chmod -R a+rX "$root/$op/out"
-            python3 - "$root/$op/out" "$sha" <<'PY'
-          import hashlib,json,pathlib,sys
-          root=pathlib.Path(sys.argv[1]); m=json.loads((root/"manifest.json").read_text())
-          assert m["inputSha256"]==sys.argv[2] and m["artifacts"]
-          for a in m["artifacts"]:
-              data=(root/a["path"]).read_bytes()
-              assert len(data)==a["bytes"] and hashlib.sha256(data).hexdigest()==a["sha256"]
-          PY
+            python3 server/creative-worker/verify_output.py "$root/$op/out" "$sha" "$op" glb
             trap - EXIT
           done
       - uses: actions/upload-artifact@v4
