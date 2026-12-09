@@ -157,6 +157,11 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   ins("INSERT INTO conversation_grants (id, user_id, bot_id, generation, thread, tool, place, label, state, created_at, granted_at) VALUES ('a_convgrant', ?, ?, (SELECT generation FROM bots WHERE id = ?), 0, 'shell_run', 'shell_run', 'ALPHASECRET grant', 'active', ?, ?)", userA, ids.bot1, ids.bot1, t, t);
   // The instance's automatic backup (autobackup.ts), set by A, the owner: bucket keys sealed, owner-only routes.
   ins("INSERT INTO instance_backup (id, endpoint, region, bucket, access_key_enc, secret_key_enc, prefix, recipient, updated_at, updated_by) VALUES (1, 'https://s3.gra.io.cloud.ovh.net', 'gra', 'alphasecret-bucket', ?, ?, 'alphasecret/', 'age1zvkyg2lqzraa2lnjvqej32nkuu0ues2s82hzrye869xeexvn73equnujwj', ?, ?)", seal("ALPHASECRET-AK"), seal("ALPHASECRET-SK"), t, userA);
+  // Missions and Créations (missionroutes.ts): A's mission on bot1 with a link, A's creation with one version (a library file).
+  ids.mission = (await A("POST", "/missions", { title: "ALPHASECRET mission", botId: ids.bot1 })).json.mission.id;
+  ids.missionLink = String((await A("POST", `/missions/${ids.mission}/links`, { kind: "source", ref: "https://alphasecret.example.test/brief" })).json.mission.links.at(-1).id);
+  ids.creation = (await A("POST", "/creations", { botId: ids.bot1, title: "ALPHASECRET creation", kind: "document" })).json.creation.id;
+  ids.creationVersion = (await A("POST", `/creations/${ids.creation}/versions`, { summary: "ALPHASECRET v1", files: ["ALPHA.txt"] })).json.version.id;
   // The workspace: V is a viewer, bot1 is shared with everyone of it, bot2 is not shared.
   ids.ws = (await A("POST", "/workspaces", { name: "ALPHASECRET Studio" })).json.workspace.id;
   const inv = (await A("POST", `/workspaces/${ids.ws}/invites`, { email: "vera@example.com", role: "viewer" })).json.invite;
@@ -273,6 +278,8 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     // (moderation.ts): unblocking acts on the caller's own list only.
     "mobile:id": "mph_alpha", "blocks:userId": "a_user",
     // Telephony (telephony/routes.ts): Meta's webhook of an account that does not exist.
+    // Missions and Créations (missionroutes.ts): A's mission, one of its links, A's creation and its version.
+    "missions:missionId": ids.mission, "links:linkId": ids.missionLink, "creations:creationId": ids.creation, "versions:versionId": ids.creationVersion,
     "whatsapp:hook": "not-a-real-whatsapp-hook", "numbers:id": "a_phonenumber", "dnc:number": "+33600000999",
   };
   if (param === "action" && prev2 === "reach") return "login";

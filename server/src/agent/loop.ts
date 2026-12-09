@@ -42,7 +42,7 @@ import { QUOTE_ARG, QUOTE_SCHEMA } from "./grounding.js";
 import { bgTaskHooks, bgTasks } from "./bgtasks.js";
 import type { Grant } from "../shared.js";
 import { activeScope, beginScope, endScope, overCheckpoint, raiseCheckpoint, resetScope, scopeKey } from "./spend.js";
-import { addJournal } from "../journal.js";
+import { addJournal } from "../journal.js"; import { noteDecisionAnswered, noteMissionOutput } from "./missiontools.js"; // missions: activity, outputs and decisions (MISSIONS-CREATIONS.md)
 import { bindCall } from "./bind.js";
 import { rules, type RuleScope } from "../rules.js";
 import { q } from "../db.js";
@@ -1651,7 +1651,7 @@ export function afterTool(turn: Turn, call: ToolUseBlock, out: ToolOutput): Tool
   if (!out.isError && typeof call.input?.url === "string") { const h = hostOf(call.input.url); if (h) { if (call.name === "web_fetch" || call.name === "browser_open") turn.hosts.add(h); noteOpened(turn, h); } } // any tool that read the link counts as opening it (L64); only these two widen the turn's sites
   if (call.name === "search_web" && !out.isError && typeof out.content === "string") for (const m of out.content.matchAll(/https?:\/\/\S+/g)) { const h = hostOf(m[0]); if (h) turn.hosts.add(h); }
   if (remote && !out.isError && typeof out.content === "string") for (const u of urlsIn(out.content)) turn.appUrls.add(u);
-  noteToolForReceipt(turn, call, out); if (out.isError) noteDiskTrouble(turn.bot, typeof out.content === "string" ? out.content : out.content.map((b) => (b.type === "text" ? b.text : "")).join(" "));
+  noteToolForReceipt(turn, call, out); noteMissionOutput(turn, call, out); if (out.isError) noteDiskTrouble(turn.bot, typeof out.content === "string" ? out.content : out.content.map((b) => (b.type === "text" ? b.text : "")).join(" "));
   // A result marked outside by the tool itself (e.g. a command that may have read the team folder) stays outside even when
   // it failed: a failing command still printed what it read.
   if (!(builtin?.outside || remote || out.outside) || (out.isError && !out.outside)) return out;
@@ -1882,7 +1882,7 @@ export function decideApproval(userId: string, approvalId: string, decision: "al
   const card = rows.get(bot.id, approval.generation, approval.seq);
   if (decision === "always" && card?.body.kind === "card" && card.body.card.type === "approval" && card.body.card.once) decision = "allow";
   const status = decision === "allow" ? "allowed" : decision === "always" ? "always" : "denied";
-  approvals.resolve(approvalId, status);
+  approvals.resolve(approvalId, status); noteDecisionAnswered(approvalId);
   if (decision === "always") policies.set(userId, approval.tool, "always_allow");
   const loc = users.localeOf(userId);
   audit(userId, "approval", `${bot.name} : ${approval.tool} — ${tr(loc, decision === "allow" ? "allowed once" : decision === "always" ? "always allowed" : "refused")}${actor && actor.id !== userId ? ` (${actor.name})` : ""}`, bot.id);

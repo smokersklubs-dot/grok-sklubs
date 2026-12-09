@@ -867,3 +867,24 @@ Owner only. `GET /bots/:id/deletion-preview`, `GET /bot-trash`, `POST /bot-trash
 | `POST /api/bots/:id/files/move` `{ from, to }` · `…/files/folder` `{ path }` · `…/files/delete` `{ path, confirm }` · `…/files/extract` `{ path, confirm }` | Rename / move, new folder, delete (a copy kept), extract a zip / tar / tgz with guards. |
 | `GET/POST /api/server/update` `{ confirm \| cancel }` | Server owner: deployed version vs main, last attempt of `deploy/auto-update.sh`; ask for an update when it is set up. |
 | `GET/PUT /api/bots/:id/member-chats` `{ mode: private\|shared }` | Conversations of the workspace with a shared bot: private per person (default) or shared. |
+
+## Missions and Créations (09/12/2026, server/src/missionroutes.ts)
+
+Design, data model and rules: [experience/MISSIONS-CREATIONS.md](experience/MISSIONS-CREATIONS.md). Types: `server/src/missiontypes.ts`. Someone who may not read an object gets 404; a workspace member reads a mission or a création of a shared bot when its chats are shared (or they made it), and changes it with the right to manage the bot (or when they made it and may talk to the bot).
+
+| Method and path | What it does |
+|---|---|
+| `GET /api/missions?status=&botId=&open=1&limit=` | Missions the caller may read (board tasks are brought in as missions `mis_bt_<task>`). Each: `state` (`decision` while an approval waits), `status`, `progress`, `constraints`, `origin`, `pendingDecisions`, `rev`. |
+| `POST /api/missions` `{ title, goal?, botId, helpers?, status?, constraints?: { budgetUsd, deadline, approvals }, origin?: { botId, seq, generation? } }` | Create (from a message with `origin`). |
+| `GET /api/missions/:missionId` | Detail: `links`, `decisions` (approval state read live, exact card), `creations`, `activity`, `access`. |
+| `PATCH /api/missions/:missionId` `{ title?, goal?, status?, progress?, progressNote?, botId?, helpers?, constraints?, expectedRev? }` | Change; a stale `expectedRev` → 409 `{ code: "revision_conflict", mission }`. |
+| `POST /api/missions/:missionId/links` `{ kind, ref, label? }` · `DELETE /api/missions/:missionId/links/:linkId` | Link a message (`bot:generation:seq`), a decision (approval id), an execution (`board:`, `goal:`, `bgtask:`, `chantier:`), a création, a page token, a library file, a web source. |
+| `GET /api/missions/:missionId/activity?before=&limit=` | Activity, newest first (each line with the revision after the change). |
+| `GET /api/creations?missionId=&botId=&kind=&status=&q=&limit=` | The Créations catalogue. |
+| `POST /api/creations` `{ botId, title, kind?, status?, missionId? }` · `GET /api/creations/:creationId` · `PATCH /api/creations/:creationId` `{ title?, kind?, status?, missionId?, expectedRev? }` | Create, read (versions newest first, sources, links, activity), change. |
+| `POST /api/creations/:creationId/versions` `{ baseVersionId, summary?, files: [path or { path }], sources? }` | 201 `{ version, creation }`; files are references (library file with SHA-256 and size, published page pinned to a page version); a stale base → 409 `{ code: "version_conflict", latest }`, nothing written. |
+| `GET /api/creations/:creationId/versions/:versionId` | One version; each file says whether it is still `available`. |
+| `POST /api/creations/:creationId/versions/:versionId/restore` `{ baseVersionId }` | A new version with the old one's files (nothing erased). |
+| `GET /api/resolve?ref=` | `mission:<id>`, `creation:<id>`, `version:<id>`, `decision:<approval id>`, `message:<bot>:<generation>:<seq>` → `{ kind, path, conversation: { botId, generation, thread, seq } or null, missionId, creationId, versionId, decision? }`. |
+
+Live event (SSE `GET /api/events`): `{ type: "work", object: "mission" | "creation", id, rev, change, versionId? }` to everyone who may read the object (web: `web/src/lib/workEvents.ts`). Bot tools (family `tasks`): `mission_create`, `mission_update`, `creation_save_version`, `creation_link`; `creation_render` also saves a version.
