@@ -39,7 +39,7 @@ import { creativeDeliveries } from "./035-creative-deliveries.js";
 import { gameProjects } from "./036-game-projects.js";
 import { gameAssetBytes } from "./037-game-asset-bytes.js";
 import { gameCheckpoints } from "./038-game-checkpoints.js";
-import { computeDeliveries } from "./039-compute-deliveries.js";
+import { assertCm07MigrationLineage, consolidateCm07Deliveries } from "./039-cm07-consolidation.js";
 
 /**
  * Versioned migrations (SK-P0-05). The database's version is SQLite's own `PRAGMA user_version` (0 on a database made
@@ -91,7 +91,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 36, name: "game-projects", up: gameProjects },
   { version: 37, name: "game-asset-bytes", up: gameAssetBytes },
   { version: 38, name: "game-checkpoints", up: gameCheckpoints },
-  { version: 39, name: "compute-deliveries", up: computeDeliveries },
+  { version: 39, name: "compute-deliveries", up: consolidateCm07Deliveries },
 ];
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 
@@ -140,6 +140,7 @@ export function migrate(db: DatabaseSync, dbPath: string, steps: Migration[] = M
   const latest = steps[steps.length - 1].version;
   const from = version(db);
   if (from > latest) throw new NewerDatabaseError(from, latest);
+  if (steps === MIGRATIONS) assertCm07MigrationLineage(db, from);
   const pending = steps.filter((s) => s.version > from);
   if (!pending.length) return { from, to: from, applied: [], backup: null };
   const existing = hasTables(db);
