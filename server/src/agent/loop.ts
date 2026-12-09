@@ -950,7 +950,7 @@ async function modelLoop(turn: Turn) {
     carry = null;
     const call = () => provider.runTurn({
       // The turn's stop, and "Switch AI" for this call only (watch.ts).
-      model, system: turn.system, tools: requestingReport ? [] : turn.tools, effort: bot.effort as Effort, conversationKey: `${bot.id}-${turn.thread || 0}`, webSearch: !requestingReport && !bot.disabledTools.includes("web"), signal: callSignal(bot.id, turn.signal),
+      model, system: turn.system, tools: requestingReport ? [] : turn.tools, effort: bot.effort as Effort, conversationKey: `${bot.id}-${turn.thread || 0}`, userId: turn.user.id, webSearch: !requestingReport && !bot.disabledTools.includes("web"), signal: callSignal(bot.id, turn.signal),
       freeRelay: freeRelay && nextFree() >= 0,
       // Old pictures dropped (only the latest screenshots of this turn are sent again), old long tool results pruned.
       messages: prepareMessages(history.load(bot.id, turn.generation, turn.thread)),
