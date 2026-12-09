@@ -1,0 +1,9 @@
+# WD02.4 — Local visual asset processing, tranche 1
+
+This module uses Sharp 0.35.5 already declared by the server workspace. It exposes bounded Buffer-only functions for PNG/JPEG/WebP identification, validated decode, auto-orientation, resize without enlargement, PNG/WebP/AVIF encoding, alpha mask composition, output size and content SHA-256. No remote URL fetch, shell, upload endpoint, filesystem persistence, provider keys or model installation. It is not yet wired to any public API, editor asset upload or account library. Tests use synthetic images only.
+
+Security: 16 MiB encoded input, 24 MP decoded pixel limit, dimensions no larger than 8192, output max 4096 per side, 8 MP mask limit. Reject unsupported magic signatures and metadata-reported multiple frames. Source metadata stripped by default, never trust extension or supplied MIME. The mask is a supplied one-byte-per-pixel alpha map in oriented image coordinates; this does NOT itself segment objects or remove backgrounds automatically. Add per-account authorization, content isolation, rate and concurrent resource limits before exposing the processor as a service. Do not treat raster decode limits as a full malware defense.
+
+WD03 candidates: Rembg, SAM and Depth Anything Small for local segmentation/depth; ComfyUI as an optional isolated local worker. Model licences, version pins, resource benchmarks and explicit authorization for external transfers remain separate gates. Never send proprietary data to shared learning or commit customer files to this public repository.
+
+Qualification: npm registry DNS EAI_AGAIN prevents Sharp install locally here. Nine focused synthetic tests are authored; actual native Sharp tests and typecheck must pass in Linux CI before claiming runtime support. No dependency added to root or server. No merge or deployment.
