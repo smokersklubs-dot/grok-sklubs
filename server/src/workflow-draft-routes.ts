@@ -41,8 +41,10 @@ export function registerWorkflowDraftRoutes(api: Hono<E>) {
   });
   api.put("/workflow-drafts/:id", async c => {
     try {
-      const payload = await requestJson(c);
       const ownerId = c.get("user").id;
+      // Someone else's draft (or none) is not found, whatever the body says: 404 before any check of the body.
+      if (!store.get(ownerId, c.req.param("id"))) return c.json({ error: "Workflow not found." }, 404);
+      const payload = await requestJson(c);
       const raw = payload.draft;
       if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new WorkflowStorageError(400, "Draft object required.");
       const expectedRevision = payload.expectedRevision;
@@ -52,6 +54,7 @@ export function registerWorkflowDraftRoutes(api: Hono<E>) {
   });
   api.delete("/workflow-drafts/:id", c => {
     try {
+      if (!store.get(c.get("user").id, c.req.param("id"))) return c.json({ error: "Workflow not found." }, 404);
       const expected = Number(c.req.query("revision"));
       if (!Number.isSafeInteger(expected) || expected < 1) throw new WorkflowStorageError(400, "Expected revision required.");
       store.remove(c.get("user").id, c.req.param("id"), expected);

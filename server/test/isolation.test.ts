@@ -174,6 +174,9 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   // invitation of its own; B and V are customers. Off, the administration routes do not exist (404) and nothing is made.
   // V1-073: a template A published with a link (templatepublish.ts).
   ids.pub = (await A("POST", "/templates/published", { text: "---\ntitle: Alpha publié\n---\n\n## Bot: Alpha\n", scope: "public" })).json.item.id;
+  // WF01 / SM01 (workflow-draft-routes.ts, social-draft-routes.ts): A's workflow draft and A's social post draft.
+  ids.workflow = (await A("POST", "/workflow-drafts", { id: "wf_alpha", ownerId: userA, version: 1, status: "draft", nodes: [{ id: "start", kind: "trigger", label: "ALPHASECRET start" }], edges: [] })).json.item.draft.id;
+  ids.social = (await A("POST", "/social/drafts", { id: "social_alpha", ownerId: userA, status: "draft", title: "ALPHASECRET post", text: "ALPHASECRET text", platforms: ["linkedin"], scheduledAt: null, altText: "" })).json.item.draft.id;
   ids.planInvite = (await A("POST", "/admin/invites", { planId: "free", email: "later@example.com" })).json?.invite?.id ?? "pinv_none";
   if (HOSTED) assert.notEqual(ids.planInvite, "pinv_none", "the operator made a plan invitation");
 });
@@ -291,6 +294,8 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "server:id": "srv-alpha",
     // V1-073 (templatepublish.ts): a template A published with a link (unpublishing is the author's alone; 404 for anyone else).
     "published:id": ids.pub,
+    // WF01 / SM01: A's workflow and social drafts (each account has its own drafts: anyone else gets 404).
+    "workflow-drafts:id": ids.workflow, "drafts:id": ids.social,
   };
   if (param === "action" && prev2 === "reach") return "login";
   if (param === "rid" && prev2 === "resources") return "a_conn";

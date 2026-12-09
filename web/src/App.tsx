@@ -48,6 +48,7 @@ const Landing = lazy(() => import("./components/Landing"));
 // The public download page (/telecharger): its own chunk too, it shares the landing page's styles and videos.
 const DownloadPage = lazy(() => import("./components/DownloadPage"));
 const WorkflowStudio = lazy(() => import("./components/WorkflowStudio").then((m) => ({ default: m.WorkflowStudio })));
+const SocialStudio = lazy(() => import("./components/SocialStudio").then((m) => ({ default: m.SocialStudio })));
 type Entry = "landing" | "login" | "signup";
 /** Where a signed-out visitor starts: ?auth=login|signup, or a link that needs the form (invitation, plan, expired link). */
 function entryFromUrl(): Entry {
@@ -153,6 +154,7 @@ function MainView({ view, sentinel, author }: { view: View; sentinel: boolean; a
     case "apps": return <AppsView />;
     case "knowledge": return <KnowledgeView />;
     case "workflows": return <Suspense fallback={null}><WorkflowStudio /></Suspense>; // Automatisations (WF01): its own chunk
+    case "social": return <Suspense fallback={null}><SocialStudio /></Suspense>; // Social Studio (SM01): its own chunk
     case "surveillance": return sentinel ? <SurveillanceView /> : <HomeView />;
     case "announcements": return author ? <AnnouncementsView /> : <HomeView />;
     default: return <HomeView />;

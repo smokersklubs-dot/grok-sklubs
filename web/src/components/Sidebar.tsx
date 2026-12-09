@@ -324,7 +324,7 @@ export function Sidebar() {
           </span>
         </div>
 
-        {/* The seven destinations (DestinationNav.tsx, lib/destinations.ts); the conversations' bots below. */}
+        {/* The destinations, then the Production group (DestinationNav.tsx, lib/destinations.ts); the conversations' bots below. */}
         <DestinationNav collapsed={collapsed} />
         {collapsed && <AnnouncementBell row />}
         {!collapsed && <h2 className="sidebar-heading sidebar-conv-heading">{t("dest.conversations")}</h2>}

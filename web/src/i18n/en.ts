@@ -332,6 +332,8 @@ export const en = {
   "dest.agents": "Agents",
   "dest.apps": "Apps",
   "dest.workflows": "Automations",
+  "dest.social": "Social Studio",
+  "dest.production": "Production",
   "dest.more": "More",
   "dest.moreTitle": "More spaces and settings",
   "dest.otherSpaces": "Other spaces",

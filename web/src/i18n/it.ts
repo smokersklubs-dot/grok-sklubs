@@ -334,6 +334,8 @@ export const it: PartialDict = {
   "dest.agents": "Agenti",
   "dest.apps": "App",
   "dest.workflows": "Automazioni",
+  "dest.social": "Social Studio",
+  "dest.production": "Produzione",
   "dest.more": "Altro",
   "dest.moreTitle": "Altri spazi e impostazioni",
   "dest.otherSpaces": "Altri spazi",

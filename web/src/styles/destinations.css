@@ -24,6 +24,9 @@
 /* ---------- Navigation ---------- */
 .dest-nav { display: flex; flex-direction: column; gap: 2px; flex: none; }
 .dest-nav.is-rail { align-items: center; }
+/* The Production group (Automatisations, Social Studio): its heading, or a hairline on the rail. */
+.dest-group-heading { margin-block: var(--sp-5) var(--sp-2); }
+.dest-group.is-rail { margin-block-start: var(--sp-3); padding-block-start: var(--sp-3); border-block-start: 1px solid var(--border); }
 .sidebar-conv-heading { padding-block: 14px 2px; }
 /* Accueil's screens: tabs above the page card. */
 .dest-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; }

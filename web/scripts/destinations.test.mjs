@@ -1,4 +1,4 @@
-// The eight destinations (src/lib/destinations.ts, docs/experience/MISE-EN-OEUVRE.md): every screen belongs to one
+// The nine destinations (src/lib/destinations.ts, docs/experience/MISE-EN-OEUVRE.md): every screen belongs to one
 // destination, the addresses (?view=) and their redirects, the phone's bar and « Plus » sheet, the ⌘K words.
 //
 //   npm test -w web
@@ -6,14 +6,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  ALIASES, DEFAULT_VIEW, DESTINATION_KEYWORDS, DESTINATION_OF, DESTINATION_TABS, DESTINATIONS, PHONE_BAR, PHONE_MORE, SLUG, VIEWS,
+  ALIASES, DEFAULT_VIEW, PRODUCTION, DESTINATION_KEYWORDS, DESTINATION_OF, DESTINATION_TABS, DESTINATIONS, PHONE_BAR, PHONE_MORE, SLUG, VIEWS,
   NOTHING_OPEN, isLegacyAddress, searchFor, tabsFor, viewFromSearch, workFromSearch,
 } from "../src/lib/destinations.ts";
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
 
-test("eight destinations, in the dossier's order then Automatisations; Réglages is not one of them", () => {
-  assert.deepEqual([...DESTINATIONS], ["home", "conversations", "missions", "creations", "knowledge", "agents", "apps", "workflows"]);
+test("nine destinations, in the dossier's order then the Production group; Réglages is not one of them", () => {
+  assert.deepEqual([...DESTINATIONS], ["home", "conversations", "missions", "creations", "knowledge", "agents", "apps", "workflows", "social"]);
+  assert.deepEqual([...PRODUCTION], ["workflows", "social"]);
   assert.ok(!DESTINATIONS.includes("settings"));
 });
 
@@ -65,7 +66,7 @@ test("the address of a screen keeps the other parameters; a conversation keeps i
 
 test("on a phone: four destinations in the bar, the others in « Plus », none lost", () => {
   assert.deepEqual([...PHONE_BAR], ["home", "conversations", "missions", "agents"]);
-  assert.deepEqual([...PHONE_MORE], ["creations", "knowledge", "apps", "workflows"]);
+  assert.deepEqual([...PHONE_MORE], ["creations", "knowledge", "apps", "workflows", "social"]);
   assert.deepEqual([...PHONE_BAR, ...PHONE_MORE].sort(), [...DESTINATIONS].sort());
 });
 
@@ -77,7 +78,7 @@ test("tabs leave out what this person may not see (Surveillance, Annonces)", () 
 
 test("⌘K: the old names and synonyms find their destination", () => {
   const find = (q) => DESTINATIONS.filter((d) => DESTINATION_KEYWORDS[d].includes(q));
-  for (const [q, d] of [["aujourd'hui", "home"], ["today", "home"], ["commandement", "home"], ["à valider", "home"], ["tâches", "missions"], ["tasks", "missions"], ["documents", "creations"], ["mémoire", "knowledge"], ["connecteurs", "apps"], ["mcp", "apps"], ["équipe", "agents"], ["discussions", "conversations"], ["automatisations", "workflows"]]) {
+  for (const [q, d] of [["aujourd'hui", "home"], ["today", "home"], ["commandement", "home"], ["à valider", "home"], ["tâches", "missions"], ["tasks", "missions"], ["documents", "creations"], ["mémoire", "knowledge"], ["connecteurs", "apps"], ["mcp", "apps"], ["équipe", "agents"], ["discussions", "conversations"], ["automatisations", "workflows"], ["postiz", "social"]]) {
     assert.ok(find(q).includes(d), `${q} → ${d}`);
   }
   const palette = read("../src/components/CommandPalette.tsx");

@@ -334,6 +334,8 @@ export const fr: Dict = {
   "dest.agents": "Agents",
   "dest.apps": "Applications",
   "dest.workflows": "Automatisations",
+  "dest.social": "Social Studio",
+  "dest.production": "Production",
   "dest.more": "Plus",
   "dest.moreTitle": "Plus d’espaces et réglages",
   "dest.otherSpaces": "Autres espaces",

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { tn, useT, type Key } from "../i18n";
 import { useStore } from "../store";
 import { useAnnouncements } from "../lib/announcements";
-import { DEFAULT_VIEW, DESTINATION_ICON, DESTINATION_OF, DESTINATIONS, PHONE_BAR, PHONE_MORE, tabsFor, type Destination, type View } from "../lib/destinations";
+import { DEFAULT_VIEW, DESTINATION_ICON, DESTINATION_OF, DESTINATIONS, PHONE_BAR, PHONE_MORE, PRODUCTION, tabsFor, type Destination, type View } from "../lib/destinations";
 import { initials } from "../lib/format";
 import { setPaused } from "./Pause";
 import { useInbox } from "./InboxView";
@@ -48,23 +48,31 @@ export function DestinationNav({ collapsed }: { collapsed: boolean }) {
   const view = useStore((s) => s.view);
   const current = DESTINATION_OF[view];
   const badges = useBadges();
+  const row = (d: Destination) => {
+    const badge = badges[d];
+    const label = t(`dest.${d}` as Key);
+    return (
+      <li key={d}>
+        <button type="button" className={`nav-row dest-row ${current === d ? "is-active" : ""}`} data-dest={d} aria-current={current === d ? "page" : undefined}
+          onClick={() => openDestination(d)} title={collapsed ? label : undefined} aria-label={collapsed ? `${label}${badge ? `, ${badge.label}` : ""}` : undefined}>
+          <span className="nav-row-icon"><Icon name={DESTINATION_ICON[d]} size={19} />{collapsed && badge && <span className="dot dot-attention" />}</span>
+          {!collapsed && <span className="nav-row-label">{label}</span>}
+          {!collapsed && badge && <span className="count-badge is-attention" aria-label={badge.label}>{badge.n}</span>}
+        </button>
+      </li>
+    );
+  };
+  // The native studios (Automatisations, Social Studio) sit apart, under « Production ».
   return (
-    <ul className={`dest-nav ${collapsed ? "is-rail" : ""}`} aria-label={t("dest.nav")}>
-      {DESTINATIONS.map((d) => {
-        const badge = badges[d];
-        const label = t(`dest.${d}` as Key);
-        return (
-          <li key={d}>
-            <button type="button" className={`nav-row dest-row ${current === d ? "is-active" : ""}`} data-dest={d} aria-current={current === d ? "page" : undefined}
-              onClick={() => openDestination(d)} title={collapsed ? label : undefined} aria-label={collapsed ? `${label}${badge ? `, ${badge.label}` : ""}` : undefined}>
-              <span className="nav-row-icon"><Icon name={DESTINATION_ICON[d]} size={19} />{collapsed && badge && <span className="dot dot-attention" />}</span>
-              {!collapsed && <span className="nav-row-label">{label}</span>}
-              {!collapsed && badge && <span className="count-badge is-attention" aria-label={badge.label}>{badge.n}</span>}
-            </button>
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      <ul className={`dest-nav ${collapsed ? "is-rail" : ""}`} aria-label={t("dest.nav")}>
+        {DESTINATIONS.filter((d) => !PRODUCTION.includes(d)).map(row)}
+      </ul>
+      {!collapsed && <h2 className="sidebar-heading dest-group-heading">{t("dest.production")}</h2>}
+      <ul className={`dest-nav dest-group ${collapsed ? "is-rail" : ""}`} aria-label={t("dest.production")}>
+        {PRODUCTION.map(row)}
+      </ul>
+    </>
   );
 }
 

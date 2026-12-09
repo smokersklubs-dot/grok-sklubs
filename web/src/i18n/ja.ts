@@ -324,6 +324,8 @@ export const ja: PartialDict = {
   "dest.agents": "エージェント",
   "dest.apps": "アプリ",
   "dest.workflows": "オートメーション",
+  "dest.social": "Social Studio",
+  "dest.production": "制作",
   "dest.more": "その他",
   "dest.moreTitle": "その他のスペースと設定",
   "dest.otherSpaces": "その他のスペース",
