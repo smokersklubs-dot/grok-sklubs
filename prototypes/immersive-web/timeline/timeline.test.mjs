@@ -9,7 +9,7 @@ test('multi-track sampling and units',()=>{const f=sample(scene,timeline(),2);as
 test('hold and endpoints',()=>{const t=timeline();assert.equal(sample(scene,t,4)[1].opacity,0);assert.deepEqual(sample(scene,t,-1),sample(scene,t,0));assert.deepEqual(sample(scene,t,9),sample(scene,t,4));});
 test('ease inOut is symmetric',()=>{const k=track('near','x',0,1,'inOut').keys;assert.equal(valueAt(k,1),.125);assert.equal(valueAt(k,3),.875);});
 test('reduced motion is static',()=>assert.deepEqual(sample(scene,timeline(),3,{reducedMotion:true}),sample(scene,timeline(),0)));
-test('scroll mapping clamps',()=>{assert.equal(scrollTime(.25,4),1);assert.equal(scrollTime(-1,4),0);assert.equal(scrollTime(2,4),4);assert.throws(()=>scrollTime(NaN,4));});
+test('scroll mapping clamps',()=>{assert.equal(scrollTime(.25,4),1);assert.equal(scrollTime(.5,600),300);assert.equal(scrollTime(-1,4),0);assert.equal(scrollTime(2,4),4);assert.throws(()=>scrollTime(NaN,4));});
 test('key upsert replaces and inserts immutably',()=>{const t=timeline();let n=upsertKey(t,scene,'near','x',{time:2,value:.3,ease:'linear'});assert.equal(n.tracks[0].keys.length,3);n=upsertKey(n,scene,'near','x',{time:2,value:.2,ease:'out'});assert.equal(n.tracks[0].keys[1].value,.2);assert.equal(t.tracks[0].keys.length,2);});
 test('new track and invalid key',()=>{const t=upsertKey(timeline(),scene,'far','rotation',{time:1,value:20,ease:'linear'});assert.equal(t.tracks.length,5);assert.throws(()=>upsertKey(t,scene,'far','rotation',{time:5,value:20,ease:'linear'}));});
 test('invalid track identity and duplicates',()=>{for(const edit of [t=>t.tracks[0].layer='absent',t=>t.tracks[0].property='__proto__',t=>t.tracks.push(t.tracks[0])]){const t=timeline();edit(t);assert.throws(()=>validateTimeline(t,scene));}});
