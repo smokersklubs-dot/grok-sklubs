@@ -15,7 +15,7 @@ function checkMasks(layers:StudioLayer[]){
  }
 }
 function canonical(layers:StudioLayer[]){
- const cleaned=cleanLayers(layers,cleanEffects);
+ const cleaned=structuredClone(cleanLayers(layers,cleanEffects));
  for(const l of cleaned){
   if(l.count){
    const {from,to,decimals,prefix,suffix}=l.count;
