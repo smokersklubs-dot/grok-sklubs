@@ -53,7 +53,7 @@ import { openmanWorkspace } from "./openman-tool.js";
 import { meetingTranscribe } from "../meetings.js"; import { meetingBotTools } from "../meetingbot/tools.js"; // L177 bot in a meeting
 import { videoRushTool, videoStudioTool, updateVideoStudio } from "../videostudio.js";
 import { studioMp4Tool } from "../studiomp4.js";
-import { studioRhythmTool } from "../studiorhythm.js"; import { studioBotTools, studioLinuxTools } from "../studiobottools.js"; import { studioPlanTools } from "../studioplantools.js"; import { studioCutawaysTool } from "../studiocutawaytool.js"; import { studioReframeTool } from "../studioreframetools.js";
+import { workflowTools } from "../workflow-agent-tools.js"; import { studioRhythmTool } from "../studiorhythm.js"; import { studioBotTools, studioLinuxTools } from "../studiobottools.js"; import { studioPlanTools } from "../studioplantools.js"; import { studioCutawaysTool } from "../studiocutawaytool.js"; import { studioReframeTool } from "../studioreframetools.js";
 import { videoWorkflowTool } from "../videoworkflows.js";
 import { findProductionSkill } from "../videoproduction.js";
 import { readLibrarySkill } from "../skillslibrary.js";
@@ -1219,6 +1219,6 @@ function assemble(opts: { owner?: string; nativeSearch?: boolean; modelSearch?: 
     ...(opts.video ? inGroup("video", videoTools) : []),
     // The user's own computers (Sklubot Relais): offered by newTurn only to users who linked one.
     ...myComputerTools, ...myComputerPlusTools, ...myWindowTools, ...myUiTools, ...phoneTools, ...phoneUsbTools, ...liveDocTools, ...remoteAgentTools, ...voiceNoteTools, ...reminderCallTools, ...appCallTools, ...telephonyTools, // L154; ring in the phone app (voice/appcall.ts); telephony/tools.ts
-    ...inGroup("memory", [...memoryTools, ...roomMemoryTools, ...skillFeedbackTools, ...portableArchiveTools]), ...inGroup("routines", [...routineTools, ...routineFrameTools, ...routineOptionTools]), ...inGroup("tasks", taskTools), ...(opts.bgTasks === false ? [] : inGroup("tasks", [...bgTaskTools, ...batchTools])), ...goalTools, ...themeTools, ...recapTools, ...waitTools, ...planTools, ...viewTools, ...dashboardTools, ...creationTools, ...inGroup("tasks", missionTools), ...inGroup("team", [...teamTools, ...roomTools]), ...userTools.filter((t) => t.spec.name !== "ask_takeover" || browserAvailable()), ...(computerKind() === "linux" ? [...codeTools, ...teamFolderTools] : []), ...(codeHost.available() ? toolCodeTools : []), ...reactTools,
+    ...inGroup("memory", [...memoryTools, ...roomMemoryTools, ...skillFeedbackTools, ...portableArchiveTools]), ...inGroup("routines", [...routineTools, ...routineFrameTools, ...routineOptionTools, ...workflowTools]), ...inGroup("tasks", taskTools), ...(opts.bgTasks === false ? [] : inGroup("tasks", [...bgTaskTools, ...batchTools])), ...goalTools, ...themeTools, ...recapTools, ...waitTools, ...planTools, ...viewTools, ...dashboardTools, ...creationTools, ...inGroup("tasks", missionTools), ...inGroup("team", [...teamTools, ...roomTools]), ...userTools.filter((t) => t.spec.name !== "ask_takeover" || browserAvailable()), ...(computerKind() === "linux" ? [...codeTools, ...teamFolderTools] : []), ...(codeHost.available() ? toolCodeTools : []), ...reactTools,
   ];
 }
