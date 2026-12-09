@@ -31,6 +31,8 @@ export function StudioRoughCut({ story, bot, project, version, busy, dirty, onSe
   const [kept, setKept] = useState<Set<number>>(() => new Set());
   const [deleted, setDeleted] = useState<Set<number>>(() => new Set());
   const [error, setError] = useState("");
+  // A new saved project revision can contain agent-prepared proposals. Never keep selections from an old revision.
+  useEffect(() => { setReview(story.roughCut); setKept(new Set()); setDeleted(new Set()); setError(""); }, [project, version, story.roughCut]);
   // Finding the cuts reads the whole rush on the bot's desktop: a background job (server/src/studiorushtasks.ts).
   const found = (next: RoughReview) => { setReview(next); setKept(new Set()); };
   const rough = useStudioJob<RoughReview>(bot, "rough", project, done => {

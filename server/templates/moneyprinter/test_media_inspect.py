@@ -70,6 +70,25 @@ class MediaTests(unittest.TestCase):
         self.assertEqual(r['video']['codec_name'],'h264')
         with self.assertRaises(ValueError): self.req(folder='exports',filename='render.mp4',mode='silence')
 
+    def test_integrated_loudness(self):
+        r=self.req(mode='loudness',length=3)
+        self.assertIsInstance(r['integratedLufs'],float)
+        self.assertIsInstance(r['truePeakDbtp'],float)
+        self.assertGreater(r['integratedLufs'],-60)
+        self.assertLess(r['truePeakDbtp'],0)
+        self.assertEqual(r['requestedSeconds'],3)
+        with self.assertRaises(ValueError): self.req(filename='silent.mp4',mode='loudness')
+        with self.assertRaises(ValueError): self.req(mode='loudness',length=301)
+
+    def test_full_export_decode(self):
+        r=self.req(folder='exports',filename='render.mp4',mode='decode')
+        self.assertTrue(r['decodePassed'])
+        self.assertTrue(r['visualInspectionRequired'])
+        with self.assertRaises(ValueError): self.req(mode='decode')
+        (self.root/'exports'/'broken.mp4').write_bytes(b'broken media')
+        with self.assertRaises((ValueError, KeyError, subprocess.CalledProcessError)):
+            self.req(folder='exports',filename='broken.mp4',mode='decode')
+
     def test_read_only(self):
         original=self.file.read_bytes();self.req(mode='silence',length=3)
         self.assertEqual(self.file.read_bytes(),original)

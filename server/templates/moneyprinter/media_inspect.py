@@ -87,16 +87,63 @@ def silence_ranges(pcm, start, threshold, minimum):
     return ranges
 
 
+def loudness(fd, start, length):
+    args = ['ffmpeg', '-nostdin', '-hide_banner', '-nostats', '-threads', '1',
+            '-protocol_whitelist', 'file', '-format_whitelist', FORMATS,
+            '-ss', str(start), '-i', f'/proc/self/fd/{fd}', '-map', '0:a:0',
+            '-vn', '-t', str(length), '-af', 'loudnorm=I=-14:TP=-1:LRA=11:print_format=json',
+            '-f', 'null', '-']
+    result = subprocess.run(args, pass_fds=(fd,), stdout=subprocess.DEVNULL,
+                            stderr=subprocess.PIPE, check=True, timeout=60)
+    # loudnorm writes one small JSON report at the end of stderr.
+    raw = result.stderr.decode('utf-8', 'replace')
+    data = json.loads(raw[raw.rfind('{'):raw.rfind('}')+1])
+    def metric(key):
+        value = float(data[key])
+        return round(value, 2) if math.isfinite(value) else None
+    return {'integratedLufs': metric('input_i'), 'truePeakDbtp': metric('input_tp'),
+            'rangeLu': metric('input_lra'), 'thresholdLufs': metric('input_thresh'),
+            'analyzedStart': start, 'requestedSeconds': length}
+
+
+def decode_check(fd, report):
+    if report['duration'] > 300.2 or not report['video']:
+        raise ValueError('Decode check requires a video no longer than five minutes')
+    video = report['video']
+    if not 1 <= video.get('width', 0) <= 4096 or not 1 <= video.get('height', 0) <= 4096:
+        raise ValueError('Decode dimensions exceed the qualification limit')
+    args = ['ffmpeg', '-nostdin', '-v', 'error', '-xerror', '-err_detect', 'explode',
+            '-threads', '1', '-protocol_whitelist', 'file', '-format_whitelist', FORMATS,
+            '-i', f'/proc/self/fd/{fd}', '-map', '0:v:0', '-map', '0:a:0?',
+            '-f', 'null', '-']
+    subprocess.run(args, pass_fds=(fd,), stdout=subprocess.DEVNULL,
+                   stderr=subprocess.DEVNULL, check=True, timeout=120)
+    return {'decodePassed': True, 'scope': 'first-video-and-optional-first-audio',
+            'visualInspectionRequired': True}
+
+
 def analyze(root, request):
     mode = request.get('mode', 'probe')
-    if mode not in {'probe', 'silence'}:
+    if mode not in {'probe', 'silence', 'loudness', 'decode'}:
         raise ValueError('Invalid operation')
-    if request['folder'] == 'exports' and mode != 'probe':
-        raise ValueError('Export verification is read-only metadata inspection')
+    if request['folder'] == 'exports' and mode == 'silence':
+        raise ValueError('Silence proposals are for source media, not finished exports')
     fd = open_media(root, request['folder'], request['filename'])
     try:
         report = inspect(fd)
         if mode == 'probe':
+            return report
+        if mode == 'decode':
+            if request['folder'] != 'exports':
+                raise ValueError('Decode check requires an exported video')
+            report.update(decode_check(fd, report))
+            return report
+        if mode == 'loudness':
+            start = number(request.get('start', 0), 0, 86399)
+            length = number(request.get('length', 60), .5, 300.2)
+            if not report['audio'] or start >= report['duration']:
+                raise ValueError('No audio in requested interval')
+            report.update(loudness(fd, start, min(length, report['duration']-start)))
             return report
         start = number(request.get('start', 0), 0, 86399)
         length = number(request.get('length', 60), .5, 60)

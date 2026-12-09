@@ -12,6 +12,8 @@ on:
       - 'server/templates/moneyprinter/render.py'
       - 'server/templates/moneyprinter/test_clip_fades.py'
       - 'server/test/studio-audio-fades.test.ts'
+      - 'server/src/studio-highlight-ranking.ts'
+      - 'server/test/studio-highlight-ranking.test.ts'
       - 'server/test/studio-edit-review.test.ts'
       - '.github/workflows/cs02-video.yml'
 permissions:
@@ -28,7 +30,7 @@ jobs:
       - run: |
           npm ci --no-audit --no-fund
           cd server
-          npx --no-install tsx --test test/studio-cut-plan.test.ts test/studio-edit-review.test.ts test/studio-audio-fades.test.ts
+          npx --no-install tsx --test test/studio-cut-plan.test.ts test/studio-edit-review.test.ts test/studio-audio-fades.test.ts test/studio-highlight-ranking.test.ts
       - run: |
           if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
             sudo apt-get update
