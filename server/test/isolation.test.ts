@@ -158,6 +158,13 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   ins("INSERT INTO conversation_grants (id, user_id, bot_id, generation, thread, tool, place, label, state, created_at, granted_at) VALUES ('a_convgrant', ?, ?, (SELECT generation FROM bots WHERE id = ?), 0, 'shell_run', 'shell_run', 'ALPHASECRET grant', 'active', ?, ?)", userA, ids.bot1, ids.bot1, t, t);
   // The instance's automatic backup (autobackup.ts), set by A, the owner: bucket keys sealed, owner-only routes.
   ins("INSERT INTO instance_backup (id, endpoint, region, bucket, access_key_enc, secret_key_enc, prefix, recipient, updated_at, updated_by) VALUES (1, 'https://s3.gra.io.cloud.ovh.net', 'gra', 'alphasecret-bucket', ?, ?, 'alphasecret/', 'age1zvkyg2lqzraa2lnjvqej32nkuu0ues2s82hzrye869xeexvn73equnujwj', ?, ?)", seal("ALPHASECRET-AK"), seal("ALPHASECRET-SK"), t, userA);
+  // MA03: real owned mission, not a nonexistent ID.
+  ids.mission = "a_mission";
+  const missionLead = q.get<{id:string}>("SELECT id FROM bots WHERE user_id=? AND is_primary=1",userA)?.id ?? ids.bot2;
+  ins("INSERT INTO ma03_boards(id,owner,lead,title,created) VALUES(?,?,?,'ALPHASECRET mission',?)",ids.mission,userA,missionLead,t);
+  for(const id of new Set([missionLead,ids.bot1,ids.bot2])) ins("INSERT INTO ma03_members(board,bot,generation) SELECT ?,id,generation FROM bots WHERE id=?",ids.mission,id);
+  ins("INSERT INTO ma03_entries(board,author,idem,kind,text,tainted,created) VALUES(?,?,'iso','finding','ALPHASECRET mission report',0,?)",ids.mission,ids.bot1,t);
+  assert.match((await A("GET","/mission-boards/"+ids.mission)).text,MARK);
   // The workspace: V is a viewer, bot1 is shared with everyone of it, bot2 is not shared.
   ids.ws = (await A("POST", "/workspaces", { name: "ALPHASECRET Studio" })).json.workspace.id;
   const inv = (await A("POST", `/workspaces/${ids.ws}/invites`, { email: "vera@example.com", role: "viewer" })).json.invite;
@@ -183,6 +190,7 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
   const prev2 = segs[i - 2] ?? "";
   const b = bot;
   const table: Record<string, string> = {
+    "mission-boards:id": ids.mission,
     "research:report": "alpha-report",
     "export:format": "docx", // caller-owned input, public format enum
     "clients:id": "b51b76be-8f66-44fb-b464-de31c5c090b5",
@@ -872,4 +880,18 @@ test("no two routes share the same method and path (a later one would be shadowe
   const seen = new Map<string, number>();
   for (const r of discover()) { const k = `${r.app === api ? "api" : "site"} ${r.key}`; seen.set(k, (seen.get(k) ?? 0) + 1); }
   assert.deepEqual([...seen].filter(([, n]) => n > 1).map(([k]) => k), []);
+});
+
+
+test("MA03 owner mission routes refuse foreign reads/deletion even for a shared participant", async () => {
+  const path = "/mission-boards/" + ids.mission;
+  for (const who of ["b","v"] as const) {
+    for (const list of ["/mission-boards","/mission-briefs"]) {
+      const res = await call(api,who,"GET",list);
+      assert.equal(res.status,200);assert.ok(!res.text.includes(ids.mission));assert.ok(!leakIn(res.text));
+    }
+    assert.equal((await call(api,who,"GET",path)).status,404);
+    assert.equal((await call(api,who,"DELETE",path,{})).status,404);
+  }
+  const owner=await A("GET",path);assert.equal(owner.status,200);assert.match(owner.text,MARK);
 });
