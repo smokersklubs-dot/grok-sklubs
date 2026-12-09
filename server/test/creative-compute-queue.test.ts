@@ -39,3 +39,25 @@ test("independent processes contend for one persisted resource slot",async t=>{
  const out=await Promise.all([run(),run()]);assert.deepEqual(out.map(x=>x.stdout.trim()).sort(),["blocked","claimed"]);assert.equal(q.usage().cpu,1);
 });
 test("queued job persists across connection close and reopen",t=>{const dir=mkdtempSync(join(tmpdir(),"cm07-restart-"));const file=join(dir,"queue.db");t.after(()=>rmSync(dir,{recursive:true,force:true}));const db1=new DatabaseSync(file);const j=createCreativeQueue(db1,limits).enqueue(a,spec("a"));db1.close();const db2=new DatabaseSync(file);try{const q=createCreativeQueue(db2,limits,()=>true);assert.equal(q.read(a,j.id).state,"queued");assert.equal(q.claim(worker)?.job.id,j.id);}finally{db2.close();}});
+
+
+test("resource telemetry retains expired reservations, distinguishes priority, and exposes no tenant identifiers",t=>{
+ const {q,advance}=fixture(t);
+ const job=q.enqueue(a,spec("private-job"));q.enqueue(b,spec("priority",1));
+ const claim=q.claim(worker,1000)!;
+ assert.equal(claim.job.id,job.id);
+ advance(1001);
+ const snapshot=q.resourceSnapshot();
+ assert.equal(snapshot.queued,1);assert.equal(snapshot.priorityQueued,1);
+ assert.equal(snapshot.reservedJobs,1);assert.equal(snapshot.expiredUnreconciled,1);
+ assert.equal(snapshot.quarantined,0);assert.equal(snapshot.reserved.cpu,1);
+ assert.equal(snapshot.remaining.cpu,1);assert.equal(snapshot.executionAuthorized,false);
+ assert.equal(q.read(a,job.id).state,"leased","telemetry never mutates the queue");
+ for(const secret of [job.id,claim.token,a.tenantId,b.tenantId,worker.id,"private-job"])
+  assert.equal(JSON.stringify(snapshot).includes(secret),false);
+ q.recover();
+ assert.equal(q.resourceSnapshot().quarantined,1);
+ assert.equal(q.resourceSnapshot().reserved.cpu,1);
+ q.reconcileStopped(job.id,worker.id,true);
+ assert.equal(q.resourceSnapshot().reserved.cpu,0);
+});
