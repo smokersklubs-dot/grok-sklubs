@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
+import { askRecoveryEligible, askRecoveryFresh, askRecoveryWindow } from "./ask-recovery-retention.js";
 
 export type AskReceiptScope = { userId: string; askId: string; askerId: string; responderId: string; askerGeneration: number; responderGeneration: number };
 export type AskDisposition = "live_offered" | "queued" | "no_reply" | "blocked";
@@ -40,20 +41,12 @@ export function markAskHistoryStored(db: DatabaseSync, scope: AskReceiptScope): 
 const scopeWhere = "user_id = ? AND ask_id = ? AND asker_id = ? AND responder_id = ? AND asker_generation = ? AND responder_generation = ?";
 const scopeValues = (s: AskReceiptScope) => [s.userId,s.askId,s.askerId,s.responderId,s.askerGeneration,s.responderGeneration] as const;
 const pendingWhere = "disposition = 'live_offered' AND history_stored_at IS NULL AND recovery_checked_at IS NULL";
-// Re-evaluate account, generation, and private/share boundaries inside the write transaction.
-const eligible = `EXISTS (SELECT 1 FROM bots a JOIN bots b ON b.id = agent_ask_receipts.responder_id
-  WHERE a.id = agent_ask_receipts.asker_id AND a.user_id = agent_ask_receipts.user_id AND b.user_id = a.user_id
-    AND a.generation = agent_ask_receipts.asker_generation AND b.generation = agent_ask_receipts.responder_generation
-    AND a.kind = 'agent' AND b.kind = 'agent' AND a.hidden = 0 AND b.hidden = 0
-    AND NOT EXISTS (SELECT 1 FROM private_bots p WHERE p.bot_id IN (a.id,b.id))
-    AND NOT EXISTS (SELECT 1 FROM bot_shares s WHERE s.bot_id IN (a.id,b.id)))`;
-
 /** Caller must scrub secrets before staging. Bound the temporary result, never retain it for shared/private bots. */
 export function stageAskRecovery(db: DatabaseSync, scope: AskReceiptScope, scrubbed: string): boolean {
   const bounded = scrubbed.length > 12000 ? scrubbed.slice(0,11980) + "\n[truncated]" : scrubbed;
   if (!bounded.trim()) return false;
   const r = db.prepare(`UPDATE agent_ask_receipts SET recovery_text = ? WHERE ${scopeWhere}
-    AND ${pendingWhere} AND recovery_text IS NULL AND ${eligible}`).run(bounded,...scopeValues(scope));
+    AND ${pendingWhere} AND recovery_text IS NULL AND ${askRecoveryEligible} AND ${askRecoveryFresh}`).run(bounded,...scopeValues(scope),...askRecoveryWindow(Date.now()));
   return Number(r.changes) === 1;
 }
 
@@ -87,8 +80,10 @@ export function* iteratePendingAskRecoveries(db: DatabaseSync, limit = 1000): Ge
 
 /** Mark within the same transaction as the native notice or owner audit. Clears staged text in either case. */
 export function finishAskRecovery(db: DatabaseSync, scope: AskReceiptScope, status: "notice" | "unavailable"): boolean {
-  const gate = status === "notice" ? ` AND recovery_text IS NOT NULL AND ${eligible}` : "";
+  const now = Date.now();
+  const gate = status === "notice" ? ` AND recovery_text IS NOT NULL AND ${askRecoveryEligible} AND ${askRecoveryFresh}` : "";
+  const window = status === "notice" ? askRecoveryWindow(now) : [];
   const result = db.prepare(`UPDATE agent_ask_receipts SET recovery_checked_at = ?, recovery_status = ?, recovery_text = NULL
-    WHERE ${scopeWhere} AND ${pendingWhere}${gate}`).run(Date.now(),status,...scopeValues(scope));
+    WHERE ${scopeWhere} AND ${pendingWhere}${gate}`).run(now,status,...scopeValues(scope),...window);
   return Number(result.changes) === 1;
 }
