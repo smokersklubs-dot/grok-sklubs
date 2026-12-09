@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {parseRichResponse} from '../src/rich-response/contract.ts';
+import {day} from '../src/rich-response/planning-contract.ts';
+import {analyzePlanning,reschedule,monthGrid,createPlanningState,previewPlanning,applyPlanning,historyPlanning} from '../src/rich-response/planning-engine.ts';
+const task=(id,start,end,dependencies=[])=>({id,label:id,owner:'Team',start,end,actualStart:null,actualEnd:null,progress:0,status:'todo',milestone:false,dependencies});
+const plan={type:'timeline',title:'Synthetic project',tasks:[task('a','2027-01-01','2027-01-03'),task('b','2027-01-02','2027-01-04',['a'])]};
+test('three planning registry types',()=>{for(const type of ['timeline','calendar','kanban'])assert.deepEqual(parseRichResponse({version:1,blocks:[{...plan,type}]}).blocks[0],{...plan,type});});
+test('reject invalid calendar days and cycles',()=>{assert.throws(()=>day('2027-02-29'));assert.doesNotThrow(()=>day('2028-02-29'));assert.throws(()=>createPlanningState({...plan,tasks:[{...plan.tasks[0],dependencies:['b']},plan.tasks[1]]}));});
+test('dependency conflict, reschedule and actual variance',()=>{const r=analyzePlanning(plan,'2027-01-05');assert.equal(r.overdue,2);assert.deepEqual(r.tasks[1].conflicts,['a']);const next=reschedule(plan);assert.equal(next.tasks[1].start,'2027-01-04');assert.equal(next.tasks[1].end,'2027-01-06');const actual={...plan,tasks:[{...plan.tasks[0],actualStart:'2027-01-01',actualEnd:'2027-01-04',status:'done',progress:100},plan.tasks[1]]};assert.equal(analyzePlanning(actual,'2027-01-05').tasks[0].finishVariance,1);});
+test('revision preview, undo and redo',()=>{const s=createPlanningState(plan),edits=[{kind:'reschedule'}];assert.equal(previewPlanning(s,0,edits).tasks[1].start,'2027-01-04');assert.deepEqual(s.plan,plan);const n=applyPlanning(s,0,edits);assert.throws(()=>applyPlanning(n,0,edits));const u=historyPlanning(n,'undo');assert.deepEqual(u.plan,plan);assert.deepEqual(historyPlanning(u,'redo').plan,n.plan);});
+test('calendar grids use Monday first and leap years',()=>{const g=monthGrid(2028,2);assert.equal(g.length%7,0);assert.equal(g.filter(Boolean).length,29);assert.equal(g[0],null);assert.equal(g[1],'2028-02-01');});
