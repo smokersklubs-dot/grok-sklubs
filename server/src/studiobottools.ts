@@ -16,6 +16,7 @@ import { resolveMotionVoiceStarts } from "./studio-motion-production.js";
 import { compileMotionSequence } from "./studio-motion-sequence.js";
 import { exportMotionPack, importMotionPack } from "./studio-motion-pack.js";
 import { decodeMotionImport, exportMotionDocument, motionBriefPlacements, MAX_MOTION_DOCUMENT_BYTES } from "./studio-motion-document.js";
+import { studioEffectRecipes } from "./studio-effect-recipes.js";
 import { effectControls, studioEffectIds } from "./studioeffects.js";
 import { studioTransitions } from "./studiopresets.js";
 import { layerBackgrounds, layerEases, layerKinds, layerShapes, numericProps, colorProps, validLayers } from "./studiolayers.js";
@@ -108,7 +109,7 @@ export const studioReadTool: BuiltinTool = {
 
 const opSchema = {
   type: "object",
-  description: "One operation. op: add_layer {layer}, add_clip {clip}, add_shot {index?, text, seconds}, update {id, set}, delete {id}, duplicate {id, start?}, move {id, start | index for shots}, trim {id, start?, end? | seconds for shots}, split {id, at}, order {id, to: front|back|forward|backward}, keyframe {id, property, at, value, ease?}, delete_keyframe {id, property, at}, move_keyframe {id, property, at, to}, preset {preset, start, length?, place?, values?, backdrop?}, preset_update {id, values?, length?, place?}, break_apart {id}, effect_add {target: id|\"film\", effect, amount?, color?, color2?, speed?}, effect_set {target, index, amount?...}, effect_remove {target, index}, batch {ids? | kind?, match?, set}, captions {set: {look, ink, accent, place, perLine, upper, emoji}}, brand {colors: [3 colours]}, film {set: {title, look}}. Times are seconds of the film (at, start, end); set null to remove a property.",
+  description: "One operation. op: add_layer {layer}, add_clip {clip}, add_shot {index?, text, seconds}, update {id, set}, delete {id}, duplicate {id, start?}, move {id, start | index for shots}, trim {id, start?, end? | seconds for shots}, split {id, at}, order {id, to: front|back|forward|backward}, keyframe {id, property, at, value, ease?}, delete_keyframe {id, property, at}, move_keyframe {id, property, at, to}, preset {preset, start, length?, place?, values?, backdrop?}, preset_update {id, values?, length?, place?}, break_apart {id}, effect_add {target: id|\"film\", effect, amount?, color?, color2?, speed?}, effect_set {target, index, amount?...}, effect_remove {target, index}, effect_recipe {target, recipe, strength?, seed?, mode? (append or explicit replace)}, batch {ids? | kind?, match?, set}, captions {set: {look, ink, accent, place, perLine, upper, emoji}}, brand {colors: [3 colours]}, film {set: {title, look}}. Times are seconds of the film (at, start, end); set null to remove a property.",
   properties: { op: { type: "string" } },
   required: ["op"],
   additionalProperties: true,
@@ -155,7 +156,7 @@ export const studioCatalogTool: BuiltinTool = {
   run: async a => ({ content: JSON.stringify({
     presets: motionPresets.filter(p => !a.category || p.category === a.category).map(p => ({ id: p.id, category: p.category, length: p.length, place: p.place,
       inputs: Object.fromEntries(Object.entries(p.inputs).map(([k, i]) => [k, i.kind === "number" ? `${i.kind} ${i.min}–${i.max} (default ${i.default})` : `${i.kind} (default ${JSON.stringify(i.default)})`])) })),
-    places: gridPlaces, effects: studioEffectIds.map(id => ({ id, controls: effectControls[id] })), transitions: studioTransitions,
+    places: gridPlaces, effects: studioEffectIds.map(id => ({ id, controls: effectControls[id] })), effectRecipes:studioEffectRecipes, transitions: studioTransitions,
     layers: { kinds: layerKinds, shapes: layerShapes, backgrounds: layerBackgrounds, animatable: [...numericProps, ...colorProps], eases: layerEases,
       notes: "x, y: anchor position (0–1 of the frame); w, h: box size (share of frame width / height); size: text height (share of frame height); colours #rrggbb or @1 @2 @3 (brand); progress 0–1 with reveal letters|words|rise|wipe; trim 0–1 draws an outline; children of a group use its clock (start relative to the group)." },
   }) }),
