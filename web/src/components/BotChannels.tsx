@@ -56,7 +56,7 @@ export function BotChannelsTab({ bot }: { bot: Bot }) {
         <>
           <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
           <Contacts contacts={view.contacts} act={act} />
-          <ChannelGroups groups={view.groups ?? []} act={act} />
+          <ChannelGroups groups={view.groups ?? []} act={act} botId={bot.id} />
           <SlackCard view={view} act={act} botId={bot.id} />
           <DiscordCard view={view} act={act} />
           <MatrixCard view={view} act={act} />
