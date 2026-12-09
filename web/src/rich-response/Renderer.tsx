@@ -1,4 +1,4 @@
-import {MediaView} from "./MediaView";
+import {MediaView,MediaScope} from "./MediaView";
 import {ControlView} from "./ControlView";
 import {NavigationView} from "./NavigationView";
 import {StandaloneFieldView} from "./StandaloneFieldView";
@@ -250,8 +250,8 @@ function BlockView({block}:{block:Block}) {
   case "group": return registry.group(block);
  }
 }
-export function RichResponseRenderer({payload,fallback}:{payload:unknown;fallback:ReactNode}) {
+export function RichResponseRenderer({payload,fallback,mediaAssets}:{payload:unknown;fallback:ReactNode;mediaAssets?:ReadonlyMap<string,Blob>}) {
  let response;
  try { response=parseRichResponse(payload); } catch { return <>{fallback}</>; }
- return <div style={{display:"grid",gap:12,minWidth:0}}>{response.blocks.map((block,i)=><BlockView key={i} block={block}/>)}<ExchangePanel key={JSON.stringify(response)} response={response} renderImported={r=><div style={{display:"grid",gap:12,minWidth:0}}>{r.blocks.map((block,i)=><BlockView key={i} block={block}/>)}</div>}/></div>;
+ return <div style={{display:"grid",gap:12,minWidth:0}}><MediaScope key={JSON.stringify(response)} assets={mediaAssets}>{response.blocks.map((block,i)=><BlockView key={i} block={block}/>)}</MediaScope><ExchangePanel key={JSON.stringify(response)} response={response} renderImported={r=><MediaScope key={JSON.stringify(r)}><div style={{display:"grid",gap:12,minWidth:0}}>{r.blocks.map((block,i)=><BlockView key={i} block={block}/>)}</div></MediaScope>}/></div>;
 }
