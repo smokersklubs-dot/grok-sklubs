@@ -12,7 +12,7 @@
 import type { StudioStory } from "./videostudio.js";
 import { clipLength, MAX_PROJECT_SECONDS, type StudioClip } from "./studioclips.js";
 import { colorProps, layerFamily, numericProps, type StudioLayer, type StudioLayerKey } from "./studiolayers.js";
-import { effectDefaults, studioEffectIds, type StudioEffect, type StudioEffectId } from "./studioeffects.js";
+import { effectDefaults, validCustomLut, studioEffectIds, type StudioEffect, type StudioEffectId } from "./studioeffects.js";
 import { applyEffectRecipe } from "./studio-effect-recipes.js";
 import { buildPreset, placementOf, type GridPlace } from "./studiomotionpresets.js";
 import { safeAreaOf } from "./studioplatforms.js";
@@ -345,7 +345,9 @@ function applyOne(s: StudioStory, o: StudioOp, newId: () => string): string {
       const id = o.effect as StudioEffectId;
       if (!studioEffectIds.includes(id)) fail(`Unknown effect. Use one of: ${studioEffectIds.join(", ")}.`);
       const target = effectsOf(s, o.target);
-      const fx: StudioEffect = { id, ...effectDefaults[id], ...(typeof o.amount === "number" ? { amount: o.amount } : {}),
+      if(id==="grade-custom"&&!validCustomLut(o.lut))fail("Import a validated .cube LUT first.");
+      if(id!=="grade-custom"&&o.lut!==undefined)fail("LUT data only applies to custom grade.");
+      const fx: StudioEffect = { id, ...(id==="grade-custom"?{lut:o.lut}:{}), ...effectDefaults[id], ...(typeof o.amount === "number" ? { amount: o.amount } : {}),
         ...(o.color ? { color: o.color } : {}), ...(o.color2 ? { color2: o.color2 } : {}), ...(typeof o.speed === "number" ? { speed: o.speed } : {}),
         seed: typeof o.seed === "number" ? Math.floor(o.seed) : Math.floor(Math.abs(Math.sin((target.list?.length ?? 0) + id.length * 97 + filmLength(s)) * 1e6)) };
       target.save([...(target.list ?? []), fx]);
