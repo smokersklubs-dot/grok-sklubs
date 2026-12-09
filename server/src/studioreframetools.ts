@@ -15,6 +15,7 @@ import { linuxExec } from "./linux.js";
 import { pageVersions } from "./pagefiles.js";
 import { saveProject, storyFor, type StudioStory } from "./videostudio.js";
 import { load } from "./studiobottools.js";
+import { bakeFixedMaskTrack } from "./studio-layer-track.js";
 import { platformSpecs } from "./studioplatforms.js";
 import { cropOf, studioTrackModes, trackPath, type StudioTrack, type StudioTrackMode } from "./studioreframe.js";
 
@@ -73,6 +74,7 @@ export const studioReframeTool: BuiltinTool = {
         mode: { type: "string", enum: [...studioTrackModes], description: "auto (default: glide for small moves, cut for big jumps), glide, or cut." },
         remove: { type: "boolean", description: "Stop following (the shot goes back to its fixed framing)." },
         split: { type: "boolean", description: "Two people: two stacked crops, one per person." },
+        maskLayer: {type:"string",description:"Optional ID of an existing root shape used as a mask. With roi, bake measured positions into native mask keyframes on a fixed full-bleed shot (explicit focus, no transition/camera/follow). Does not change the camera. Refuses lost, cropped-out or incomplete tracks."},
         roi: {type:"object",additionalProperties:false,properties:{x:{type:"number"},y:{type:"number"},w:{type:"number"},h:{type:"number"}},required:["x","y","w","h"],description:"Object rectangle in normalized first source frame; fixed-size appearance matching, not identity or semantic detection. Not with split."},
       },
       required: ["name", "version", "shot"],
@@ -89,6 +91,16 @@ export const studioReframeTool: BuiltinTool = {
     if (!scene) return { isError: true, content: `There is no shot ${a.shot}.` };
     const mode = studioTrackModes.find(m => m === a.mode) ?? "auto";
     if(a.roi!==undefined&&(!validRegion(a.roi)||a.split===true||a.remove===true))return {isError:true,content:"Invalid object tracking region or conflicting mode."};
+    const maskId=a.maskLayer;
+    const mask=maskId===undefined?undefined:p.story.layers?.find(layer=>layer.id===maskId);
+    if(maskId!==undefined){
+      const shotStart=p.story.scenes.slice(0,index).reduce((sum,s)=>sum+s.seconds,0);
+      if(typeof maskId!=="string"||!mask||!p.story.layers?.some(layer=>layer.mask===maskId&&layer.kind!=="adjust")||
+        !validRegion(a.roi)||a.remove===true||a.split===true||!scene.focus||scene.track||scene.camera||scene.technique||
+        scene.transition||p.story.scenes[index+1]?.transition||p.story.motion||
+        mask.parent||mask.kind!=="shape"||mask.off||Math.abs(mask.start-shotStart)>.001||Math.abs(mask.length-scene.seconds)>.001)
+        return {isError:true,content:"Choose an existing active root shape mask covering exactly a fixed full-bleed shot with explicit focus, no camera motion or adjacent transition, and a valid ROI."};
+    }
     let track: StudioTrack | undefined;
     if (!a.remove) {
       if (!rush.test(scene.media)) return { isError: true, content: `Shot ${a.shot} has no video rush to follow.` };
@@ -98,6 +110,18 @@ export const studioReframeTool: BuiltinTool = {
     }
     c.signal.throwIfAborted();
     const current=load(c,p.name);if("error" in current||current.head!==p.head)return {isError:true,content:"The timeline changed during analysis; nothing was saved."};
+    if(mask&&track&&scene.focus){
+      let keys;
+      try{keys=bakeFixedMaskTrack(mask,track.seen,track.crop,scene.focus,scene.mediaIn??0);}
+      catch(e){return {isError:true,content:e instanceof Error?e.message:"Mask tracking failed; nothing was saved."};}
+      const layers=p.story.layers!.map(layer=>layer.id===mask.id?{...layer,keys}:layer);
+      const checked=storyFor(c.bot.id,{...p.story,layers});
+      if(!checked)return {isError:true,content:"Mask edit refused; nothing was changed."};
+      const out=saveProject(p.name,checked,c);
+      if(out.isError)return out;
+      const head=pageVersions.list(c.bot.id,"artifacts/"+p.name+".html")[0]?.id;
+      return {summary:"Masque animé",content:`Saved as version ${head}. Mask ${mask.id}: ${track.seen.length} measured positions baked into native keyframes. Camera unchanged. Fixed-size appearance tracking only.`};
+    }
     const scenes = p.story.scenes.map((s, i) => {
       if (i !== index) return s;
       const { track: _old, ...rest } = s;
