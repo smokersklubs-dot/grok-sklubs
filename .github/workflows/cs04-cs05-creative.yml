@@ -31,6 +31,7 @@ on:
       - 'server/src/studio-visual-framing.ts'
       - 'server/test/studio-visual-framing.test.ts'
       - 'web/src/i18n/**'
+      - 'web/scripts/studio-color-mask.test.mjs'
       - 'web/scripts/studio-motion.test.mjs'
       - '.github/workflows/cs04-cs05-creative.yml'
 permissions:
@@ -64,7 +65,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm install --no-save playwright@1.56.1
       - run: npx playwright install --with-deps chromium
-      - run: node --experimental-strip-types --no-warnings --test web/scripts/studio-motion.test.mjs web/scripts/studio-gpu-effects.test.mjs
+      - run: node --experimental-strip-types --no-warnings --test web/scripts/studio-motion.test.mjs web/scripts/studio-gpu-effects.test.mjs web/scripts/studio-color-mask.test.mjs
 
   object-tracking:
     runs-on: ubuntu-24.04
