@@ -327,6 +327,14 @@ export const connectors = {
     setManualClient(id, clientId, secret, true);
   },
   list: (userId: string): Connector[] => recordsFor(userId).map((r) => view(ensure(r))),
+  /** Creative diagnostics: no reconnect, network request, secret, URL or untrusted tool description. */
+  creativeSnapshot(userId: string, botId: string) {
+    return recordsFor(userId).filter(r => connectorAllowedFor(r.id, botId)).slice(0,100).map(r => {
+      const e = entries.get(r.id);
+      const status = !e ? "not_checked" as const : e.live ? "ready" as const : e.connecting ? "connecting" as const : e.needsAuth ? "needs_auth" as const : e.error ? "error" as const : "not_checked" as const;
+      return { name: r.name, status, tools: (e?.live?.tools ?? []).slice(0,200).map(t => ({ name:t.name, readOnly:t.readOnly })) };
+    });
+  },
   /** L51: the user's apps that are down right now (they failed to connect or stopped answering), for the bot's prompt. Never starts a connection. */
   down: (userId: string) => recordsFor(userId).map((r) => entries.get(r.id)).filter((e): e is Entry => !!e && !e.live && !e.connecting && !e.needsAuth && !!e.error).map((e) => ({ name: e.record.name, error: e.error!, since: e.failedAt ?? 0 })),
   async add(userId: string, name: string, url: string, opts: AddOptions | string = {}): Promise<Connector> {
