@@ -12,6 +12,7 @@ import { pageFiles, pageVersions } from "./pagefiles.js";
 import { saveProject, storyFor, type StudioStory } from "./videostudio.js";
 import { applyOps, describeStory, OpError, type StudioOp } from "./studioops.js";
 import { motionPresets, presetCategories, gridPlaces } from "./studiomotionpresets.js";
+import { resolveMotionVoiceStarts } from "./studio-motion-production.js";
 import { compileMotionSequence } from "./studio-motion-sequence.js";
 import { exportMotionPack, importMotionPack } from "./studio-motion-pack.js";
 import { decodeMotionImport, exportMotionDocument, MAX_MOTION_DOCUMENT_BYTES } from "./studio-motion-document.js";
@@ -170,14 +171,14 @@ export const studioRenderStatusTool: BuiltinTool = {
 export const studioMotionSequenceTool: BuiltinTool = {
  spec:{
   name:"video_studio_compose_motion",
-  description:"Build 1–20 editable animated graphic compositions in an existing private video project. Read the current project and catalogue first. Supply explicit timeline starts, lengths and approved text/data. Supports overlapping or consecutive presets, safe margins and brand colours. Saves all new groups atomically as one version; preserves existing layers and source media. No arbitrary HTML/JS, no external generation, no automatic publication. Inspect frames and render separately.",
+  description:"Build 1–20 editable animated graphic compositions in an existing private video project. Read the current project and catalogue first. Supply explicit timeline starts or zero-based wordIndex from existing speech timings, lengths and approved text/data. Supports overlapping or consecutive presets, safe margins and brand colours. Saves all new groups atomically as one version; preserves existing layers and source media. No arbitrary HTML/JS, no external generation, no automatic publication. Inspect frames and render separately.",
   inputSchema:{type:"object",properties:{
     name:{type:"string"},version:{type:"integer"},
     compositions:{type:"array",minItems:1,maxItems:20,items:{type:"object",additionalProperties:false,properties:{
-      preset:{type:"string"},start:{type:"number",minimum:0},length:{type:"number",minimum:.3,maximum:60},
+      preset:{type:"string"},start:{type:"number",minimum:0},wordIndex:{type:"integer",minimum:0,description:"Existing transcript word index, instead of start."},length:{type:"number",minimum:.3,maximum:60},
       place:{type:"string",enum:[...gridPlaces]},backdrop:{type:"boolean"},seed:{type:"integer",minimum:0,maximum:99999},
       values:{type:"object",description:"Editable values from video_studio_catalog for this preset."}
-    },required:["preset","start"]}}
+    },required:["preset"]}}
   },required:["name","version","compositions"]}
  },
  group:"pages",activity:"filming",label:"Composer les animations",
@@ -186,7 +187,7 @@ export const studioMotionSequenceTool: BuiltinTool = {
    const p=load(c,a.name);if("error" in p)throw Error(p.error);
    if(a.version!==p.head)throw Error("The project version changed. Read the current version first.");
    const duration=Math.max(p.story.scenes.reduce((n,s)=>n+s.seconds,0),...(p.story.clips??[]).map(x=>x.start+clipLength(x)));
-   const result=compileMotionSequence(a.compositions,duration,p.story.layers??[],()=>"cs03-"+randomUUID().replace(/-/g,"").slice(0,20),p.story.platform);
+   const result=compileMotionSequence(resolveMotionVoiceStarts(a.compositions,p.story.words,duration),duration,p.story.layers??[],()=>"cs03-"+randomUUID().replace(/-/g,"").slice(0,20),p.story.platform);
    const checked=storyFor(c.bot.id,{...p.story,layers:result.layers});if(!checked)throw Error("Studio rejected the composition. Nothing was saved.");
    c.signal.throwIfAborted();const out=saveProject(p.name,checked,c);if(out.isError)return out;
    const version=pageVersions.list(c.bot.id,"artifacts/"+p.name+".html")[0]?.id;
