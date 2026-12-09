@@ -16,13 +16,29 @@ def verified(path,digest,limit):
         raise ValueError("LOCAL_VISION_ARTIFACT_INTEGRITY")
     return data
 
-def session(path,digest,limit):
+def session(path,digest,limit,*,qualification_cuda_bytes=None):
     opts=ort.SessionOptions()
     opts.intra_op_num_threads=1
     opts.inter_op_num_threads=1
     opts.execution_mode=ort.ExecutionMode.ORT_SEQUENTIAL
-    s=ort.InferenceSession(verified(path,digest,limit),sess_options=opts,providers=["CPUExecutionProvider"])
-    if s.get_providers()!=["CPUExecutionProvider"]: raise ValueError("LOCAL_VISION_PROVIDER")
+    # Explicit qualification-only argument. The production stdin protocol cannot select CUDA.
+    providers=["CPUExecutionProvider"]
+    if qualification_cuda_bytes is not None:
+        if type(qualification_cuda_bytes) is not int or not 256*1024**2<=qualification_cuda_bytes<=4*1024**3:
+            raise ValueError("LOCAL_VISION_GPU_BUDGET")
+        if "CUDAExecutionProvider" not in ort.get_available_providers():
+            raise ValueError("LOCAL_VISION_CUDA_UNAVAILABLE")
+        opts.add_session_config_entry("session.disable_cpu_ep_fallback","1")
+        providers=[("CUDAExecutionProvider",{"device_id":0,"gpu_mem_limit":qualification_cuda_bytes,
+                   "arena_extend_strategy":"kSameAsRequested","cudnn_conv_algo_search":"DEFAULT",
+                   "cudnn_conv_use_max_workspace":"0","use_tf32":"0"})]
+    s=ort.InferenceSession(verified(path,digest,limit),sess_options=opts,providers=providers)
+    s.disable_fallback()
+    actual=s.get_providers()
+    if qualification_cuda_bytes is None:
+        if actual!=["CPUExecutionProvider"]: raise ValueError("LOCAL_VISION_PROVIDER")
+    elif not actual or actual[0]!="CUDAExecutionProvider":
+        raise ValueError("LOCAL_VISION_CUDA_FALLBACK")
     return s
 
 def rgba(raw,limit):
@@ -37,10 +53,10 @@ def rgb_on_white(im):
     bg.alpha_composite(im)
     return bg.convert("RGB")
 
-def upscale(raw,path):
+def upscale(raw,path,*,qualification_cuda_bytes=None):
     im=rgba(raw,512)
     w,h=im.size
-    s=session(path,SR_SHA,5_000_000)
+    s=session(path,SR_SHA,5_000_000,qualification_cuda_bytes=qualification_cuda_bytes)
     if len(s.get_inputs())!=1: raise ValueError("SR_INPUT_SCHEMA")
     # Keep tile memory bounded; overlap context is cropped, not independently blended.
     rgb=np.asarray(rgb_on_white(im),dtype=np.float32)/255
@@ -59,7 +75,7 @@ def upscale(raw,path):
     out=io.BytesIO();result.save(out,format="PNG")
     return out.getvalue()
 
-def detect(raw,queries,path,tokenizer_path,tokenizer_digest):
+def detect(raw,queries,path,tokenizer_path,tokenizer_digest,*,qualification_cuda_bytes=None):
     from tokenizers import Tokenizer
     if not isinstance(queries,list) or not 1<=len(queries)<=4 or any(not isinstance(q,str) or not 1<=len(q.strip())<=80 for q in queries):
         raise ValueError("OWL_QUERY_LIMIT")
@@ -73,7 +89,7 @@ def detect(raw,queries,path,tokenizer_path,tokenizer_digest):
         ids.append(t+[0]*(16-len(t)));masks.append([1]*len(t)+[0]*(16-len(t)))
     rgb=np.asarray(rgb_on_white(im).resize((768,768),Image.Resampling.BICUBIC),dtype=np.float32)/255
     rgb=(rgb-np.array([.48145466,.4578275,.40821073],dtype=np.float32))/np.array([.26862954,.26130258,.27577711],dtype=np.float32)
-    s=session(path,OWL_SHA,160_000_000)
+    s=session(path,OWL_SHA,160_000_000,qualification_cuda_bytes=qualification_cuda_bytes)
     feed={"input_ids":np.array(ids,dtype=np.int64),"attention_mask":np.array(masks,dtype=np.int64),"pixel_values":np.ascontiguousarray(rgb.transpose(2,0,1)[None])}
     if set(feed)!=set(i.name for i in s.get_inputs()): raise ValueError("OWL_INPUT_SCHEMA")
     out=dict(zip((o.name for o in s.get_outputs()),s.run(None,feed)))
