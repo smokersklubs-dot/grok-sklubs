@@ -208,7 +208,7 @@ export function fitWords(s: Story): Story {
   return words.length ? { ...rest, words } : rest;
 }
 
-export function drawFrame(canvas: HTMLCanvasElement, story: Story, assets: Map<string, Visual>, time: number) {
+export function drawFrame(canvas: HTMLCanvasElement, story: Story, assets: Map<string, Visual>, time: number, motionFrame?: CanvasImageSource) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const { scene, local, index } = locate(story, time),
@@ -270,7 +270,8 @@ export function drawFrame(canvas: HTMLCanvasElement, story: Story, assets: Map<s
   }
   if (crossing) drawTitle(ctx, story, assets, index - 1, previous.seconds + local, w, h, 1 - ease.inOutCubic(crossing.p * 1.6));
   drawTitle(ctx, story, assets, index, local, w, h, 1);
-  if (story.layers) drawLayers(ctx, story.layers, { brand: story.brand, beats: story.beats, offset: story.offset, time }, w, h);
+  if (motionFrame) ctx.drawImage(motionFrame, 0, 0, w, h);
+  else if (story.layers) drawLayers(ctx, story.layers, { brand: story.brand, beats: story.beats, offset: story.offset, time }, w, h);
   if (story.effects) applyEffects(ctx, story.effects, w, h, time);
   if (story.captions === undefined) {
     ctx.fillStyle = accent;
