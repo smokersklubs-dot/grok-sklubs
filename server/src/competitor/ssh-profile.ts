@@ -21,11 +21,12 @@ export function sshProfiles(raw:string|undefined,userId:string,botId:string):Ssh
 }
 /** The SSH session runs in the existing private bot container, never in the SKLUBOT server process.
  * Keys and host pins must be explicitly provisioned by the operator inside that container. */
-export function sshCommand(p:SshProfile):string {
+export function sshCommand(p:SshProfile,lifetimeSeconds=3600):string {
   if(!slug.test(p.id)||!login.test(p.username)||!isIP(p.host)||p.host.includes("%")||
      !Number.isInteger(p.port)||p.port<1||p.port>65535)throw Error("Invalid SSH profile");
+  if(!Number.isSafeInteger(lifetimeSeconds)||lifetimeSeconds<60||lifetimeSeconds>86400)throw Error("Invalid SSH lifetime");
   const base="/root/.ssh/sklubot-"+p.id;
-  return ["exec","timeout","--foreground","-k","5s","3600s","ssh","-F","/dev/null","-tt",
+  return ["exec","timeout","--foreground","-k","5s",String(lifetimeSeconds)+"s","ssh","-F","/dev/null","-tt",
     "-o","BatchMode=yes","-o","StrictHostKeyChecking=yes","-o","UserKnownHostsFile="+base+".known_hosts",
     "-o","GlobalKnownHostsFile=/dev/null","-o","UpdateHostKeys=no","-o","IdentitiesOnly=yes",
     "-o","IdentityAgent=none","-o","PasswordAuthentication=no","-o","KbdInteractiveAuthentication=no",
