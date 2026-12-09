@@ -6,11 +6,13 @@ import { BotAvatar } from "./Avatar";
 import { nowLine, STATE_ICON } from "./CommandView";
 import { StatusChip } from "./Capability";
 import { Icon } from "./Icon";
+import { openAgent } from "../lib/workRoute";
 
 /**
  * The team at a glance (Accueil) and the team page (Agents): one card per bot — its plush companion (its identity), its
- * name and role, its state in a word and an icon (never a colour alone, never its expression), what it does now. The
- * model, its computer and today's consumption are details, folded away on the Agents page and absent from Accueil.
+ * name and role, its state in a word and an icon (never a colour alone, never its expression), what it does now.
+ * « Profil » opens the agent's profile (AgentProfile.tsx, lot C: identity, voice, brain, capabilities, limits, activity);
+ * today's consumption is one line on the Agents page.
  * Data: the « Centre de commandement » cards (GET /api/command, CommandView.tsx useCommand).
  */
 export const STATE_TONE: Record<CommandState, "ok" | "warn" | "danger" | "info" | "neutral"> = {
@@ -36,20 +38,16 @@ export function TeamCard({ card: c, now, compact = false }: { card: CommandCard;
         </div>
       </div>
       <p className="team-card-now"><Icon name={line.icon} size={14} /><span>{c.mission && !compact ? c.mission.title : line.text}</span></p>
-      {!compact && (c.model || c.computer || c.usage) && (
-        <details className="team-card-details">
-          <summary>{t("agents.details")}</summary>
-          <dl>
-            {c.model && <div><dt>{t("agents.model")}</dt><dd>{c.model.ref}</dd></div>}
-            {c.computer && <div><dt>{t("agents.computer")}</dt><dd>{t(`agents.power.${c.computer.power}` as Key)}</dd></div>}
-            {c.usage && <div><dt>{t("agents.today")}</dt><dd>{money(c.usage.usd)} · {compactNumber(c.usage.tokens)} {t("agents.tokens")}</dd></div>}
-          </dl>
-        </details>
-      )}
+      {!compact && c.usage && <p className="team-card-usage muted small">{t("agents.today")} · {money(c.usage.usd)} · {compactNumber(c.usage.tokens)} {t("agents.tokens")}</p>}
       <div className="team-card-actions">
         <button type="button" className="btn btn-small" disabled={!known || !c.can.chat} onClick={() => selectBot(c.botId)}>
           <Icon name="chat" size={15} />{t("agents.talk")}<span className="sr-only"> — {c.name}</span>
         </button>
+        {known && (
+          <button type="button" className="btn btn-small btn-ghost" onClick={() => openAgent(c.botId)}>
+            <Icon name="user" size={15} />{t("agents.profile")}<span className="sr-only"> — {c.name}</span>
+          </button>
+        )}
         {!compact && owned && (
           <button type="button" className="btn btn-small btn-ghost" onClick={() => openBotSettings(c.botId)}>
             <Icon name="settings" size={15} />{t("agents.settings")}<span className="sr-only"> — {c.name}</span>

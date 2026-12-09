@@ -95,14 +95,14 @@ export function isLegacyAddress(search: string): boolean {
   return !!raw && !!view && raw !== SLUG[view];
 }
 
-/** What is open inside Missions or Créations (lib/workRoute.ts): a mission, a création and one of its versions. */
-export interface WorkOpen { mission: string | null; creation: string | null; version: string | null }
-export const NOTHING_OPEN: WorkOpen = { mission: null, creation: null, version: null };
+/** What is open inside Missions, Créations or Agents (lib/workRoute.ts): a mission, a création and one of its versions, an agent's profile (lot C). */
+export interface WorkOpen { mission: string | null; creation: string | null; version: string | null; agent: string | null }
+export const NOTHING_OPEN: WorkOpen = { mission: null, creation: null, version: null, agent: null };
 
 /**
  * The address of a screen, keeping the other parameters of `search` that are not routing ones. A conversation keeps its
  * bot (`&bot=<id>`) so a reload or a shared link opens the same one; Missions its mission (`&mission=<id>`), Créations its
- * création and version (`&creation=<id>&version=<id>`).
+ * création and version (`&creation=<id>&version=<id>`), Agents an agent's profile (`&agent=<id>`, lot C).
  */
 export function searchFor(view: View, search: string, botId: string | null, open: WorkOpen = NOTHING_OPEN): string {
   const p = new URLSearchParams(search);
@@ -111,6 +111,7 @@ export function searchFor(view: View, search: string, botId: string | null, open
   if (view === "missions" && open.mission) p.set("mission", open.mission); else p.delete("mission");
   if (view === "creations" && open.creation) p.set("creation", open.creation); else p.delete("creation");
   if (view === "creations" && open.creation && open.version) p.set("version", open.version); else p.delete("version");
+  if (view === "agents" && open.agent) p.set("agent", open.agent); else p.delete("agent");
   const s = p.toString();
   return s ? `?${s}` : "";
 }
@@ -120,7 +121,7 @@ export function workFromSearch(search: string): WorkOpen {
   const p = new URLSearchParams(search);
   const id = (k: string) => { const v = p.get(k); return v && /^[A-Za-z0-9_-]{1,80}$/.test(v) ? v : null; };
   const creation = id("creation");
-  return { mission: id("mission"), creation, version: creation ? id("version") : null };
+  return { mission: id("mission"), creation, version: creation ? id("version") : null, agent: id("agent") };
 }
 
 /** Which screen a tab click shows: a tab not available to this person (Surveillance, Annonces) is left out by the caller. */

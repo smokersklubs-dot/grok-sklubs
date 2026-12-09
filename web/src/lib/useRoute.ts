@@ -27,7 +27,7 @@ export function useRouteSync(): void {
     const s = useStore.getState();
     // 1. The screen the address asked for (once), unless the start-up already opened it.
     const wanted = INITIAL?.view;
-    if (wanted === "missions" || wanted === "creations") useWorkRoute.setState(INITIAL!.work);
+    if (wanted === "missions" || wanted === "creations" || wanted === "agents") useWorkRoute.setState(INITIAL!.work);
     if (wanted && wanted !== s.view && allowed(wanted) && wanted !== "chat") s.setView(wanted);
     if (wanted === "chat" && s.view !== "chat" && s.selectedId) s.selectBot(s.selectedId);
     if (INITIAL_WORK_PATH) openWorkPath(INITIAL_WORK_PATH);
@@ -52,7 +52,7 @@ export function useRouteSync(): void {
     });
     // Opening or closing a mission, a création or a version is a step of the history too.
     const offWork = useWorkRoute.subscribe((w, prev) => {
-      if (popping || (w.mission === prev.mission && w.creation === prev.creation && w.version === prev.version)) return;
+      if (popping || (w.mission === prev.mission && w.creation === prev.creation && w.version === prev.version && w.agent === prev.agent)) return;
       write(true);
     });
     const onPop = () => {
@@ -62,7 +62,7 @@ export function useRouteSync(): void {
       const bot = new URLSearchParams(window.location.search).get("bot");
       popping = true;
       try {
-        useWorkRoute.setState(view === "missions" || view === "creations" ? workFromSearch(window.location.search) : NOTHING_OPEN);
+        useWorkRoute.setState(view === "missions" || view === "creations" || view === "agents" ? workFromSearch(window.location.search) : NOTHING_OPEN);
         if (view === "chat") st.selectBot(bot && st.bots[bot] ? bot : st.selectedId ?? "");
         else if (view !== st.view && allowed(view)) st.setView(view);
       } finally { popping = false; }

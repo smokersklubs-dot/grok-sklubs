@@ -7,16 +7,23 @@ import { useCommand } from "./CommandView";
 import { CapabilityRow } from "./Capability";
 import { DestinationHeader } from "./DestinationNav";
 import { TeamCard } from "./TeamCards";
+import { AgentProfile } from "./AgentProfile";
+import { useWorkRoute } from "../lib/workRoute";
 import { Empty, ErrorNote, Loading, Menu, MenuItem, useTick } from "./ui";
 
 /**
  * Agents (docs/experience/MISE-EN-OEUVRE.md): who is in the team and what it can use — a card per agent (its plush
  * companion, role, state in a word and an icon, what it does now; model, computer and consumption folded in
  * « Détails »), the ways to add one (create, team templates, catalogue, import), and the team's shared capabilities
- * (models, computers, voice) with the capability contract. Each agent's full profile stays its settings (BotSettings.tsx);
- * the profile rework is lot C.
+ * (models, computers, voice) with the capability contract. Lot C: « Profil » opens the agent's profile
+ * (`?view=agents&agent=<id>`, AgentProfile.tsx); the advanced settings stay in BotSettings.tsx.
  */
 export function AgentsView() {
+  const agent = useWorkRoute((w) => w.agent);
+  return agent ? <AgentProfile id={agent} /> : <AgentsList />;
+}
+
+function AgentsList() {
   const t = useT();
   const { view, error, load } = useCommand();
   const caps = useCapabilities();
