@@ -12,6 +12,7 @@ import { resolveModel } from "../llm/index.js";
 import { record } from "../usage.js";
 import { runs, type RoutineRecord } from "../routines.js";
 import { routineOptions } from "../routineoptions.js";
+import { automationOf } from "../automations.js";
 import { bots, clip, users } from "../store.js";
 import { routingModelRef } from "./roomrouting.js";
 import { isEngineRef } from "./engine.js";
@@ -47,6 +48,12 @@ export async function conditionGate(r: RoutineRecord, item: string): Promise<boo
   if (parseStateCondition(condition)) return stateGate(r); // a condition over time: the server's own records, no model call (routinestate.ts)
   const bot = bots.byId(r.botId);
   if (!bot) return true;
+  // A no-model routine cannot evaluate a semantic predicate without a model. Never silently ignore it.
+  if (automationOf(r.id).mode !== "ai") {
+    runs.skipped(r.id, "Condition requires AI; use a deterministic state condition or explicitly choose AI mode.");
+    emit(bot.userId, { type: "routines", botId: bot.id });
+    return false;
+  }
   const verdict = await checkCondition(bot.userId, bot.id, condition, item || "(no content)");
   if (!verdict || verdict.match) return true;
   runs.skipped(r.id, lt(users.localeOf(bot.userId), "Condition not met: {why}", { why: verdict.why || "—" }));

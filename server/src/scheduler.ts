@@ -30,7 +30,7 @@ import { routineOptions } from "./routineoptions.js";
 import { subLimitFor } from "./agent/sublimit.js";
 import { lt } from "./agent/looptext.js";
 import { conditionGate } from "./agent/routinecondition.js"; import { stateGate } from "./routinestate.js"; import { precheckGate } from "./routineprecheck.js";
-import { runWithoutAi } from "./automations.js";
+import { automationOf, runWithoutAi } from "./automations.js";
 import { fillParams } from "./clientshared/routineparams.js"; import { skipForDemoModel, skipForFailingModel } from "./routinemodelguard.js"; import { readOnlyNote } from "./routinedelivery.js";
 import { stopOrphanComputers, tickComputerHours } from "./computerhours.js";
 
@@ -104,7 +104,7 @@ export function fireRoutine(r: RoutineRecord, payload?: unknown, opts: { outside
     return "capped";
   }
   // L183: heavy work waits for the subscription's quota window instead of running while it is at its limit (routinepacing.ts).
-  const quota = !opts.byHand && routineOptions(r.id).heavy ? subLimitFor(bot) : null;
+  const quota = automationOf(r.id).mode === "ai" && !opts.byHand && routineOptions(r.id).heavy ? subLimitFor(bot) : null;
   if (quota) {
     const at = deferForQuota(r.id, bot.userId, quota.until);
     runs.skipped(r.id, `Heavy routine: waits for the subscription's quota window (starts at ${new Date(at).toISOString().slice(0, 16).replace("T", " ")} UTC).`);
