@@ -22,7 +22,7 @@ import { listFiles, readLibraryFile, storeBytes } from "./computer.js";
 import { audit, bots, clip, now, rows, users, type BotRecord } from "./store.js";
 import { ct } from "./chantieri18n.js";
 import {
-  applyLessons, attempts, chantiers, checkPlan, decisions, downstreamOf, upstreamOf, lessons, nudges, tasks, usageBetween, type ChantierRecord,
+  applyLessons, attempts, chantiers, checkPlan, decisions, downstreamOf, upstreamOf, lessons, nudges, tasks, usageBetween, isStrategicChantier, strategicPlanAllowed, type ChantierRecord,
 } from "./chantiers.js";
 import { failureReport, inputDir, outputDir, reviewTask, runCodeChecks } from "./chantierchecks.js";
 import type { ChantierPlan, CheckResult, DecisionAnswer, FailureReport, PlanTask } from "./chantiertypes.js";
@@ -53,7 +53,8 @@ export function approveChantier(userId: string, id: string, raw?: unknown): stri
   if (c.status !== "proposed") throw new ChantierError(409, ct(locOf(c), "This chantier is not waiting for your approval."));
   const loc = locOf(c);
   const { plan, problems } = readiness(raw ?? c.plan, userId, loc);
-  applyLessons(userId, plan);
+  if (!strategicPlanAllowed(c,plan)) problems.push("Strategic plans require eligible non-private agents and reviewers.");
+  if (!isStrategicChantier(c)) applyLessons(userId, plan);
   if (problems.length) { chantiers.set(id, { plan }); return problems; }
   chantiers.set(id, { status: "running", plan, approvedAt: now(), note: "" });
   for (const t of plan.tasks) tasks.create(id, t);
@@ -77,6 +78,7 @@ export function saveDraft(userId: string, id: string, raw: unknown): string[] {
   if (!c) throw new ChantierError(404, "That chantier does not exist.");
   if (c.status !== "proposed") throw new ChantierError(409, ct(locOf(c), "This chantier is not waiting for your approval."));
   const { plan, problems } = readiness(raw, userId, locOf(c));
+  if (!strategicPlanAllowed(c,plan)) problems.push("Strategic plans require eligible non-private agents and reviewers.");
   chantiers.set(id, { plan });
   return problems;
 }
@@ -186,6 +188,7 @@ function dispatch(c: ChantierRecord, t: PlanTask, report: FailureReport | null =
   const loc = locOf(c);
   const plan = planOf(c);
   const st = tasks.get(c.id, t.key)!;
+  if (!strategicPlanAllowed(c,plan)) { blockInterrupted(c,t,"Strategic plan agent eligibility changed; inspect the plan before retrying."); return; }
   const bot = ownBot(c, t.botId);
   if (!bot) {
     tasks.set(c.id, t.key, { state: "blocked", note: ct(loc, "its bot is gone") });
@@ -295,12 +298,14 @@ async function evaluate(c: ChantierRecord, t: PlanTask, g: GoalRecord) {
   const last = attempts.last(c.id, t.key);
   const st = tasks.get(c.id, t.key);
   if (!last || last.result !== "running" || !st || st.goalId !== g.id || last.n !== st.attempts || !ACTIVE.has(st.state)) return;
+  if (!strategicPlanAllowed(c,plan)) { blockInterrupted(c,t,"Strategic plan agent eligibility changed; review blocked."); return; }
   tasks.set(c.id, t.key, { state: "checking" });
   const code = runCodeChecks(c, plan, t, loc);
   const review = code.every((x) => x.pass) ? await reviewTask(c, t, loc, ask) : [];
   const fresh = chantiers.byId(c.id);
   if (!fresh || !currentAttempt(fresh, tasks.get(c.id, t.key), attempts.last(c.id, t.key),
     { goalId: g.id, n: last.n, attemptId: last.id })) return; // stopped, replaced or settled meanwhile
+  if (!strategicPlanAllowed(fresh,plan)) { blockInterrupted(fresh,t,"Strategic plan agent eligibility changed during review."); return; }
   const checks = [...code, ...review];
   const u = usageBetween(last.botId, last.startedAt, now());
   const failed = checks.filter((x) => !x.pass);
@@ -349,7 +354,7 @@ function accept(c: ChantierRecord, t: PlanTask, byOwner = false) {
   const st = tasks.get(c.id, t.key)!;
   tasks.set(c.id, t.key, { state: "accepted", endedAt: now(), note: byOwner ? ct(loc, "accepted by you") : "" });
   decisions.closeFor(c.id, t.key);
-  if (!byOwner) learn(c, t);
+  if (!byOwner && !isStrategicChantier(c)) learn(c, t);
   const bot = ownBot(c, t.botId);
   const parent = bot && st.thread ? rows.get(bot.id, bot.generation, st.thread) : null;
   if (bot && parent && parent.body.kind === "message") rows.rewrite(bot, parent.generation, parent.seq, { ...parent.body, text: ct(loc, "Chantier “{title}” — task “{task}”: accepted after {n} attempt(s).", { title: c.title, task: t.title, n: st.attempts }) });
@@ -384,6 +389,7 @@ async function recheck(c: ChantierRecord, t: PlanTask) {
   const loc = locOf(c);
   const plan = planOf(c);
   const st = tasks.get(c.id, t.key)!;
+  if (!strategicPlanAllowed(c,plan)) { blockInterrupted(c,t,"Strategic plan agent eligibility changed; integration review blocked."); return; }
   const n = st.attempts + 1;
   const bot = ownBot(c, t.botId);
   tasks.set(c.id, t.key, { state: "checking", attempts: n, ...(st.startedAt ? {} : { startedAt: now() }) });
@@ -413,6 +419,7 @@ export function answerDecision(userId: string, id: string, decisionId: string, a
       runningThreads(st.botId).includes(st.thread)) {
     throw new ChantierError(409, "The previous agent turn is still running. Wait for it to stop before retrying.");
   }
+  if (answer !== "stop_branch" && !strategicPlanAllowed(c,plan)) throw new ChantierError(409,"Strategic plan agent eligibility changed.");
   decisions.answer(id, decisionId, answer, note);
   nudges.add(id, "intervention", `${t.key}: ${answer}${note ? ` — ${note}` : ""}`);
   const last = attempts.last(id, t.key);
