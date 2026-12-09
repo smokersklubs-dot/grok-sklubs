@@ -117,6 +117,7 @@ test("in Chromium, layers, presets, effects and stylised transitions draw the sa
       assert.ok(e.shows, e.id + ": the effect changes the picture");
     }
     assert.ok(result.effects.filter(e => e.seeded).length >= 4, "the noisy effects follow their seed");
+    for (const id of ["embers", "rain", "confetti"]) assert.ok(result.effects.find(e => e.id === id)?.seeded, id + ": follows its stored seed");
     for (const t of result.transitions) {
       assert.ok(t.same && t.moves && t.shows, JSON.stringify(t));
     }
