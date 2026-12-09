@@ -3,6 +3,7 @@ import { api, errText } from "../api";
 import { useStore } from "../store";
 import { Icon } from "./Icon";
 import { WorkflowCanvas } from "./WorkflowCanvas";
+import { WorkflowResultHistory } from "./WorkflowResultHistory";
 import { openChantiers } from "../lib/chantiers";
 import { addDraftConnection, removeDraftConnection, moveDraftNode, assignDraftAgent, type WorkflowPosition, type WorkflowDraft, type WorkflowNodeKind } from "../../../server/src/workflow-draft.js";
 import type { WorkflowRuntimeStatus } from "../../../server/src/workflow-runtime-status.js";
@@ -246,6 +247,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
             {runtime?.chantierId&&<button type="button" className="btn btn-small" onClick={()=>openChantiers({kind:"page",id:runtime.chantierId!})}>Ouvrir le chantier associé</button>}
             <button type="button" className="btn btn-small" onClick={()=>setMonitorEpoch(n=>n+1)}>Actualiser</button>
           </section>}
+          {!dirty&&runtime?.workflowId===edited.id&&runtime.revision===current.revision&&runtime.state==="linked"&&runtime.chantierId&&<WorkflowResultHistory key={accountId+":"+edited.id+":"+current.revision+":"+runtime.chantierId} accountId={accountId} workflowId={edited.id} revision={current.revision} canEnable={runtime.chantierStatus==="proposed"}/>}
           <WorkflowCanvas key={edited.id} draft={edited} selected={source?.id ?? ""} disabled={busy} labels={LABELS} agents={eligibleBots} runtime={!dirty&&runtime?.workflowId===edited.id&&runtime.revision===current.revision&&runtime.state==="linked"?runtime:null} onSelect={setSourceId} onMove={moveNode}/>
           <ol className="wf-steps" aria-label="Étapes du workflow">
             {edited.nodes.map((node, idx) => <li key={node.id} className="wf-step">

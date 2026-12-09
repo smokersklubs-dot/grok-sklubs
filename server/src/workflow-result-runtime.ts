@@ -13,11 +13,12 @@ function eligible(owner:string,id:string){
  return !!b&&b.kind==="agent"&&!b.hidden&&!b.parentId&&!b.listHidden&&!isPrivateBot(id);
 }
 function scopeOf(turn:Turn):ReceiptScope|null{
- if(!turn.goalId||turn.user.id!==turn.bot.userId||!eligible(turn.user.id,turn.bot.id))return null;
+ if(!turn.goalId||turn.user.id!==turn.bot.userId||!eligible(turn.user.id,turn.bot.id)||bots.owned(turn.user.id,turn.bot.id)?.generation!==turn.generation)return null;
  if(!q.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='workflow_chantier_links'"))return null;
  const row=q.get<ScopeRow>(`SELECT t.chantier_id,t.task_key,t.attempts FROM chantier_tasks t
  JOIN chantiers c ON c.id=t.chantier_id
  JOIN workflow_chantier_links l ON l.chantier_id=c.id AND l.owner_id=c.user_id
+ JOIN workflow_drafts w ON w.owner_id=l.owner_id AND w.id=l.draft_id AND w.revision=l.revision
  JOIN bot_goals g ON g.id=t.goal_id AND g.bot_id=t.bot_id AND g.user_id=c.user_id
  WHERE t.goal_id=? AND t.bot_id=? AND c.user_id=? AND t.thread=? AND g.thread=t.thread AND g.generation=?
  AND g.origin='chantier' AND c.status IN ('running','waiting_owner') AND t.state IN ('running','repairing') AND t.attempts>0`,

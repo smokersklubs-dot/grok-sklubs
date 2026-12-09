@@ -161,9 +161,18 @@ export function registerWorkflowDraftRoutes(api: Hono<E>) {
   api.put("/workflow-drafts/:id/tool-results/policy",async c=>{
     c.header("Cache-Control","private, no-store");
     try{
-      const body=await boundedRequest(c),scope=resultProject(c);
-      if(!scope)return c.json({error:"Workflow results unavailable."},404);
+      const body=await boundedRequest(c);
       if(typeof body.enabled!=="boolean")return c.json({error:"Explicit capture preference required."},400);
+      // Revocation remains possible for an owner even if the workflow revision or plan changed.
+      if(!body.enabled){
+        const owner=c.get("user").id,id=c.req.param("id"),revision=Number(c.req.query("revision"));
+        if(!Number.isSafeInteger(revision)||revision<1)return c.json({error:"Expected revision required."},400);
+        const link=q.get<{chantier_id:string}>("SELECT chantier_id FROM workflow_chantier_links WHERE owner_id=? AND draft_id=? AND revision=?",owner,id,revision);
+        if(!link||!workflowResults.setPolicy(owner,link.chantier_id,false))return c.json({error:"Workflow results unavailable."},404);
+        return c.json({captureEnabled:false});
+      }
+      const scope=resultProject(c);
+      if(!scope)return c.json({error:"Workflow results unavailable."},404);
       if(body.enabled&&scope.project.status!=="proposed")return c.json({error:"Enable result capture before native approval."},409);
       workflowResults.setPolicy(scope.owner,scope.project.id,body.enabled);
       return c.json({captureEnabled:body.enabled});
