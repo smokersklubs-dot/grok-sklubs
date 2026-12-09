@@ -12,6 +12,7 @@ class MediaTests(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         cls.root = Path(cls.tmp.name)
         (cls.root/'uploads').mkdir()
+        (cls.root/'exports').mkdir()
         cls.file = cls.root/'uploads'/'test.mp4'
         subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','color=c=blue:s=160x90:r=30:d=3',
                         '-f','lavfi','-i','sine=frequency=440:sample_rate=16000:duration=1',
@@ -21,6 +22,7 @@ class MediaTests(unittest.TestCase):
                         '-map','0:v','-map','[a]','-c:v','libx264','-c:a','aac','-shortest',str(cls.file)],check=True)
         subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','color=c=red:s=160x90:r=30:d=1','-c:v','libx264',str(cls.root/'uploads'/'silent.mp4')],check=True)
         os.symlink(cls.file,cls.root/'uploads'/'link.mp4')
+        (cls.root/'exports'/'render.mp4').write_bytes(cls.file.read_bytes())
 
     @classmethod
     def tearDownClass(cls):
@@ -57,6 +59,16 @@ class MediaTests(unittest.TestCase):
     def test_bounds(self):
         for values in [{'length':61},{'start':3},{'threshold':-100},{'minimum':0},{'mode':'shell'}]:
             with self.assertRaises(ValueError): self.req(**{'mode':'silence',**values})
+
+    def test_audio_levels(self):
+        r=self.req(mode='silence',length=3)
+        self.assertLessEqual(r['peakDbfs'],0)
+        self.assertLess(r['rmsDbfs'],r['peakDbfs'])
+
+    def test_export_probe_only(self):
+        r=self.req(folder='exports',filename='render.mp4')
+        self.assertEqual(r['video']['codec_name'],'h264')
+        with self.assertRaises(ValueError): self.req(folder='exports',filename='render.mp4',mode='silence')
 
     def test_read_only(self):
         original=self.file.read_bytes();self.req(mode='silence',length=3)
