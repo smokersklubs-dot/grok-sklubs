@@ -81,6 +81,14 @@ jobs:
       - name: Chromium
         working-directory: .
         run: npx --no-install playwright install --with-deps chromium
+      - name: Build verified local Three.js runtime for isolated chat test
+        working-directory: .
+        run: node server/scripts/build-creative-three.mjs examples/creative-studio/CM06.4-three/node_modules/three
+      - name: Private 3D game plays inside signed chat artifact
+        working-directory: .
+        env:
+          CM064_REQUIRE_RUNTIME: '1'
+        run: node --import tsx --test --test-timeout=120000 server/test/creative-three-game-chat.test.ts
       - name: Real WebGL browser qualification
         env:
           CM064_ARTIFACTS: ${{ github.workspace }}/cm064-artifacts
