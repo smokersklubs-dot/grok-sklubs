@@ -4,6 +4,7 @@ Two-second sampled preview only; not original timestamp preservation or producti
 import argparse, fcntl, hashlib, json, os, subprocess, tempfile
 from pathlib import Path
 from frame_checkpoint import FrameCheckpoint
+from preview_mux import encode_preview
 from semantic_vision import session, SR_SHA, rgba, upscale_frame
 
 def run(source,root,model):
@@ -38,25 +39,14 @@ def run(source,root,model):
         fd_out,tmp=tempfile.mkstemp(prefix=".preview-",suffix=".mp4",dir=root)
         os.close(fd_out)
         try:
-            subprocess.run(["ffmpeg","-nostdin","-v","error","-y","-protocol_whitelist","file,pipe",
-                "-framerate","4","-start_number","0","-i",str(root/"frame-%06d.png"),
-                "-protocol_whitelist","file,pipe","-i",str(source.resolve()),
-                "-map","0:v:0","-map","1:a:0?","-frames:v","8","-t","2",
-                "-c:v","libx264","-pix_fmt","yuv420p","-threads","1","-c:a","aac",
-                "-movflags","+faststart","-fs","16000000",tmp],check=True,timeout=60)
-            probe=json.loads(subprocess.run(["ffprobe","-v","error","-show_streams","-show_format","-of","json",tmp],
-                check=True,stdout=subprocess.PIPE,timeout=10).stdout)
-            video=[s for s in probe["streams"] if s["codec_type"]=="video"]
-            if len(video)!=1 or int(video[0].get("nb_frames",0))!=8 or abs(float(video[0]["duration"])-2)>.05:
-                raise ValueError("PREVIEW_TIMING")
-            if not 0<os.path.getsize(tmp)<16_000_000: raise ValueError("PREVIEW_SIZE")
+            evidence=encode_preview(source,root,tmp,geometry)
             with open(tmp,"rb") as f: os.fsync(f.fileno())
             os.replace(tmp,root/"preview.mp4")
             dfd=os.open(root,os.O_RDONLY|os.O_DIRECTORY)
             try: os.fsync(dfd)
             finally: os.close(dfd)
             return {"frames":8,"reused":reused,"sample_fps":4,"duration_seconds":2,
-                    "audio_present":any(s["codec_type"]=="audio" for s in probe["streams"]),
+                    **evidence,
                     "original_timestamps_preserved":False,"qualification_only":True}
         finally:
             if os.path.exists(tmp): os.unlink(tmp)

@@ -73,6 +73,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y age ffmpeg
+          (cd server/templates/local-vision && python3 -m unittest -v test_preview_mux)
           docker build --build-arg SOURCE_COMMIT=${{ github.sha }} -t sklubot-server -f Dockerfile.production .
           docker run --rm --network none --entrypoint test sklubot-server -f /app/server/dist/backupcheck.js
           docker run --rm --network none --entrypoint cat sklubot-server /app/build-info.json | grep -q '"commit":"${{ github.sha }}"'
