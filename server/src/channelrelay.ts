@@ -14,7 +14,7 @@ import { subscribe } from "./bus.js";
 import { decideApproval, isPaused, runningThreads, submitMemberMessage, submitUserMessage } from "./agent/loop.js"; import { relayToHelpers } from "./agent/helperrelay.js";
 import { holdAndOffer, screen as screenSecrets } from "./pastedsecrets.js";
 import { access, type ContactRecord } from "./channelaccess.js";
-import { groupMessage, groupSinkFor, groups, type GroupMessage } from "./channelgroups.js";
+import { groupMessage, groupSinkFor, groups, type GroupMessage } from "./channelgroups.js"; import { guardGroupPost } from "./audiencecheck.js";
 import { CHANNEL_LABEL, chText } from "./channeltext.js";
 import type { ContactChannel } from "./channeltypes.js";
 import { readLibraryFile } from "./computer.js";
@@ -156,7 +156,7 @@ async function route(botId: string, raw: Row) {
     if (!finished(r)) return;
     // DS-Bot item 4: a group chat's thread — the reply goes back into that group (text only), once.
     const g = groups.byThread(bot.id, r.generation, r.thread);
-    if (g) { if (r.seq <= g.lastSentSeq) return; const gs = groupSinkFor(bot, g); if (!gs) return; groups.markSent(g.id, r.seq); await deliver(bot, { text: gs.text }, r); return; }
+    if (g) { if (r.seq <= g.lastSentSeq) return; const gs = groupSinkFor(bot, g); if (!gs) return; groups.markSent(g.id, r.seq); await deliver(bot, { text: async (t) => { await guardGroupPost(bot, g, t, gs.text); } }, r); return; } // V1-062: checked for the audience first (audiencecheck.ts)
     const c = access.byThread(bot.id, r.generation, r.thread);
     if (!c || r.seq <= c.lastSentSeq) return;
     const sink = contactSinks.get(c.channel)?.(bot, c);

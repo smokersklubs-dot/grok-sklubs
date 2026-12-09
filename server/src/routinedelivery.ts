@@ -32,7 +32,7 @@ import { tr } from "./i18n.js";
 import { body, fail } from "./routeinput.js";
 import { onRunEnded, routines, type RoutineRecord } from "./routines.js";
 import { routineOptions, setRoutineOptions } from "./routineoptions.js";
-import { groups, groupSinkFor } from "./channelgroups.js";
+import { groups, groupSinkFor } from "./channelgroups.js"; import { guardGroupPost } from "./audiencecheck.js";
 import { channelStore } from "./channelstore.js";
 import { storeBytes } from "./computer.js";
 import { queueAutomationEvent } from "./outwebhooks.js";
@@ -133,7 +133,7 @@ export async function deliverResult(r: RoutineRecord, status: string, note: stri
       const g = groups.byId(bot.id, d.target);
       const sink = g && g.status === "allowed" ? groupSinkFor(bot, g) : null;
       if (!sink) throw new Error("group");
-      await sink.text(text);
+      await guardGroupPost(bot, g!, text, (t) => sink.text(t), "routine"); // V1-062 (audiencecheck.ts): held for the owner when it may show private information
     } else if (d.dest === "file") {
       const day = new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-");
       const slug = r.name.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "routine";

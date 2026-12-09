@@ -161,6 +161,23 @@ Avec un bot partagé en **conversations privées**, chaque personne de l'espace 
 
 Le panneau dit aussi, sans rien cacher, ce que le bot utilise d'autre : tes consignes, sa mémoire (la tienne, dont il ne doit pas révéler le contenu privé) et la conversation elle-même.
 
+## Avant de poster dans un groupe, avant d'envoyer dehors (09/12/2026)
+
+**Dans un groupe** (salon Slack, salon Discord, groupe Telegram où tu as activé le bot), tout le monde lit ce que le bot poste. Juste avant qu'une réponse du bot (ou le résultat d'une routine) parte dans le groupe, Sklubot la relit, **sans appel à un modèle** (règles fixes, gratuites) :
+
+- il cherche : un secret (clé, jeton, mot de passe) ou une valeur de ton coffre ; un numéro de carte ou un IBAN ; une adresse e-mail ou un numéro de téléphone **que le groupe n'a pas donné lui-même** ; une ligne de la **mémoire privée** du bot ou une **préférence privée** d'une personne, recopiée mot pour mot (8 mots de suite, ou la ligne entière si elle est courte) ; des mots d'une **conversation privée** (ta conversation avec le bot, la conversation privée d'un membre, celle d'un contact extérieur) ; un **coût interne** (un montant avec « coût », « budget », « dépensé »…) ; un passage marqué **« confidentiel » / « usage interne »** ;
+- rien trouvé : le message part comme avant ;
+- quelque chose trouvé : **rien ne part encore**. Le groupe lit « ⏳ … vérifie cette réponse avec son propriétaire » (au plus une fois toutes les 10 minutes) et toi, tu reçois un avis dans le chat du bot (et sur ton téléphone) avec **la version sûre** (les passages en cause remplacés par « [retiré] ») et **le message d'origine**. Tu choisis : poster la version sûre, poster l'original quand même, modifier puis poster, ou ne rien poster. Le choix reste ouvert, même après un redémarrage ; un double clic ne poste jamais deux fois.
+
+**Vers l'extérieur** : un e-mail (Gmail, Outlook ou l'adresse du bot) dont **au moins un destinataire est hors de ton équipe** (ni toi, ni une personne de tes espaces, ni ton domaine d'entreprise — un domaine public comme gmail.com ne compte pas), un message Slack (`slack_post`) ou une page publiée à une adresse publique sont relus de la même façon, pièces jointes texte comprises (.txt, .md, .csv, .json, .html…). Un PDF, une image ou un autre fichier illisible ici est **signalé** : vérifie-le toi-même.
+
+- Ce qui est trouvé s'affiche sur la carte d'accord, avec les destinataires hors équipe, et une **« version expurgée »** est prête : un clic sur « Utiliser la version expurgée » remplace le texte de la carte (et les pièces jointes texte par une copie expurgée, rangée dans le dossier `expurge` des fichiers du bot). Tu peux encore modifier, revenir à l'original, ou refuser. Ce qui part est alors exactement ce que tu as validé (même empreinte que pour L29).
+- Les mots que tu as toi-même dictés pour cet envoi ne comptent pas (un IBAN que tu as donné dans ta demande n'est pas signalé).
+- Un envoi qui serait parti sans carte (bot de confiance, tes propres mots, « toujours autoriser ») reçoit une carte **à usage unique** seulement pour un point sérieux (secret, coffre, carte, IBAN, mémoire privée, préférence d'une personne). Une adresse, un téléphone ou un marquage « interne » s'ajoutent seulement à une carte qui demandait déjà. Un « Réessayer » ou un accord déjà donné pour cette action exacte ne redemande rien.
+- Un document marqué « confidentiel » n'est pas rendu partageable en effaçant le mot : il est signalé, pas expurgé.
+
+Limites connues : c'est une relecture par règles, pas une compréhension. Une information privée reformulée avec d'autres mots n'est pas reconnue ; une adresse ou un numéro publics peuvent être signalés à tort. La décision reste la tienne.
+
 ## Code QR du téléphone, code par e-mail (29/11/2026)
 
 - **Connecter mon téléphone** (Réglages → Sécurité) : un code QR à usage unique, valable 2 minutes, jamais le mot de passe ; l'appli demande « Se connecter à <adresse> ? » avant de s'en servir ; l'alerte « nouvel appareil » part comme pour toute connexion ; chaque téléphone connecté ainsi est listé et peut être déconnecté.

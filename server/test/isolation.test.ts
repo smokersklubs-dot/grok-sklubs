@@ -257,6 +257,8 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "live-activity:token": "a1".repeat(32),
     // DS-Bot row 127 (channelresend.ts): a kept failed send (« Renvoyer » is the owner's alone).
     "resend:rid": "rsd_alpha",
+    // Spec 09 V1-062 (audiencecheck.ts): a group message held for A (choosing what is posted is A's alone).
+    "audience-holds:hid": "aud_alpha",
     // Chat and interface (convshareroutes.ts): a share link of A's conversation (stopping it is A's alone); the public read-only page.
     "conversation-shares:shareId": "cs_alpha", "conv-share:token": "not-a-real-conversation-share-token",
     // Atelier S4 (pageroutes.ts): a signed address of A's page (revoking it is A's alone); S3 (runtimelibs.ts): a library that does not exist.
