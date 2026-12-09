@@ -53,6 +53,7 @@ import { openmanWorkspace } from "./openman-tool.js";
 import { meetingTranscribe } from "../meetings.js"; import { meetingBotTools } from "../meetingbot/tools.js"; // L177 bot in a meeting
 import { videoRushTool, videoStudioTool, updateVideoStudio } from "../videostudio.js";
 import { studioMp4Tool } from "../studiomp4.js";
+import { studioMediaInspectTool, studioAssembleRushTool } from "../studio-local-edit.js";
 import { studioRhythmTool } from "../studiorhythm.js"; import { studioBotTools, studioLinuxTools } from "../studiobottools.js"; import { studioPlanTools } from "../studioplantools.js"; import { studioCutawaysTool } from "../studiocutawaytool.js"; import { studioReframeTool } from "../studioreframetools.js";
 import { videoWorkflowTool } from "../videoworkflows.js";
 import { findProductionSkill } from "../videoproduction.js";
@@ -1202,7 +1203,7 @@ function assemble(opts: { owner?: string; nativeSearch?: boolean; modelSearch?: 
     // Wave 7: Agent Reach (read-only) on the bot's Linux computer, transcription, temporary public links.
     ...(reachAvailable() ? inGroup("reach", reachTools) : []),
     ...(computerKind() === "linux" || reachAvailable() ? transcribeTools : []),
-    githubSearch, githubRead, videoWorkflowTool, videoStudioTool, updateVideoStudio, ...studioBotTools, ...studioPlanTools, studioCutawaysTool, ...(computerKind() === "linux" ? [videoRushTool, studioMp4Tool, studioRhythmTool, studioReframeTool, ...studioLinuxTools] : []), ...publicLinkTools,
+    githubSearch, githubRead, videoWorkflowTool, videoStudioTool, updateVideoStudio, ...studioBotTools, ...studioPlanTools, studioCutawaysTool, ...(computerKind() === "linux" ? [videoRushTool, studioMp4Tool, studioRhythmTool, studioReframeTool, studioMediaInspectTool, studioAssembleRushTool, ...studioLinuxTools] : []), ...publicLinkTools,
     ...knowledgeTools, ...guideTools, ...careTools, ...guideSearchTools, ...(browserAvailable() ? contactSheetTools : []), ...ruleTools, ...factTools, ...pageTools, ...reactArtifactTools, ...progressTools, ...profileTools, ...skillImportTools, ...botTools, ...recruitTools, ...stepGuideTools, ...boardPlanTools, ...inGroup("team", teamMdTools),
     researchTool, scholarTool, pastReportsTool, ...(xSearchAvailable(opts.owner) ? xTools : []), ...stepTools, ...secondOpinionTools, // secondopinion.ts
     ...shareTools.map((t): BuiltinTool => ({ ...t, group: "files" })), ...(imageServiceFor(opts.owner) || (opts.owner && wan2gpTarget(opts.owner)) ? [{ ...imageTool, group: "images" as const }] : []), ...imageEditTools(opts.owner),

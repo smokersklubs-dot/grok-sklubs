@@ -1,0 +1,26 @@
+name: CS02 local video qualification
+on:
+  pull_request:
+    paths:
+      - 'server/templates/moneyprinter/media_inspect.py'
+      - 'server/templates/moneyprinter/test_media_inspect.py'
+      - 'server/src/studio-cut-plan.ts'
+      - 'server/src/studio-local-edit.ts'
+      - 'server/test/studio-cut-plan.test.ts'
+      - '.github/workflows/cs02-video.yml'
+permissions:
+  contents: read
+jobs:
+  ffmpeg:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version | head -n 1
+      - run: python3 -m unittest -v test_media_inspect
+        working-directory: server/templates/moneyprinter
