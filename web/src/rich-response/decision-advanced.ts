@@ -36,7 +36,7 @@ export function intervalScores(spec:ComparisonBlock,weights:unknown,intervals:In
 }
 export function compareScenarios(spec:ComparisonBlock,scenarios:Scenario[],gates:Gate[]=[]){
  if(!Array.isArray(scenarios)||!scenarios.length||scenarios.length>20||scenarios.some(s=>typeof s.label!=="string"||!s.label.trim()||s.label.length>120))throw new Error("Invalid scenarios");
- return scenarios.map(s=>({label:s.label,weights:s.weights,...constrainedRanking(spec,s.weights,gates)}));
+ return scenarios.map(s=>({label:s.label,...constrainedRanking(spec,s.weights,gates)}));
 }
 export function tradeoffs(spec:ComparisonBlock,aId:string,bId:string){
  const a=spec.alternatives.find(a=>a.id===aId),b=spec.alternatives.find(a=>a.id===bId);if(!a||!b||a===b)throw new Error("Select distinct alternatives");

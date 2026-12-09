@@ -13,6 +13,8 @@ s = bpy.context.scene
 s.render.engine = "CYCLES"
 s.cycles.device = "CPU"
 s.cycles.samples = 8
+# Ubuntu's Blender build may lack OpenImageDenoise. Keep CPU rendering independent of it.
+s.cycles.use_denoising = False
 s.render.threads_mode = "FIXED"
 s.render.threads = 1
 s.render.resolution_x = s.render.resolution_y = p["size"]
