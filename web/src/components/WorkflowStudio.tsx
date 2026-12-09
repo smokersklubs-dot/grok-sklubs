@@ -3,6 +3,7 @@ import { api, errText } from "../api";
 import { useStore } from "../store";
 import { Icon } from "./Icon";
 import { WorkflowCanvas } from "./WorkflowCanvas";
+import { openChantiers } from "../lib/chantiers";
 import { addDraftConnection, removeDraftConnection, moveDraftNode, assignDraftAgent, type WorkflowPosition, type WorkflowDraft, type WorkflowNodeKind } from "../../../server/src/workflow-draft.js";
 import type { WorkflowPreview } from "../../../server/src/workflow-preview.js";
 import "./WorkflowStudio.css";
@@ -140,6 +141,15 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
       await refresh();
     } catch (e) { setError(errText(e)); } finally { setBusy(false); }
   }
+  async function prepareChantier(){
+    if(!current||dirty||busy)return;
+    setBusy(true);setError("");setNotice("");
+    try{
+      const result=await request<{chantierId:string;executionAuthorized:false}>("POST","/workflow-drafts/"+encodeURIComponent(current.draft.id)+"/chantier-proposal",{expectedRevision:current.revision});
+      if(useStore.getState().user?.id!==accountId)return;
+      openChantiers({kind:"page",id:result.chantierId});
+    }catch(e){setError(errText(e));}finally{setBusy(false);}
+  }
   async function simulate() {
     if (!current || dirty || busy) return;
     setBusy(true); setError(""); setNotice("");
@@ -202,10 +212,12 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
             <div className="wf-actions">
               <button className="btn" type="button" onClick={() => void history()} disabled={busy}>Versions</button>
               <button className="btn" type="button" onClick={() => void simulate()} disabled={dirty || busy}><Icon name="eye" size={16}/> Simuler</button>
+              <button className="btn" type="button" onClick={()=>void prepareChantier()} disabled={dirty||busy}>Préparer un chantier</button>
               <button className="btn btn-primary" type="button" onClick={() => void save()} disabled={!dirty || busy}>Enregistrer</button>
               {dirty && <button className="btn" type="button" disabled={busy} onClick={() => select(current)}>Annuler les modifications</button>}
             </div>
           </div>
+          <p>Préparer un chantier importe uniquement les graphes manuels de blocs agents attribués. Complète et approuve les contrats dans le chantier natif ; aucun agent ne démarre ici.</p>
           <WorkflowCanvas key={edited.id} draft={edited} selected={source?.id ?? ""} disabled={busy} labels={LABELS} agents={eligibleBots} onSelect={setSourceId} onMove={moveNode}/>
           <ol className="wf-steps" aria-label="Étapes du workflow">
             {edited.nodes.map((node, idx) => <li key={node.id} className="wf-step">

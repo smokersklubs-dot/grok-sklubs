@@ -4,7 +4,9 @@
  * Never exposes public execution, connector credentials or approval bypasses.
  */
 import type { Context, Hono } from "hono";
-import { db } from "./db.js";
+import { db, q } from "./db.js";
+import { chantiers } from "./chantiers.js";
+import { workflowChantierProposal } from "./workflow-chantier-proposal.js";
 import { bots, type UserRecord } from "./store.js";
 import { isPrivateBot } from "./agent/privatebots.js";
 import { createWorkflowDraftStore, WorkflowStorageError } from "./workflow-draft-store.js";
@@ -13,6 +15,12 @@ import { eligibleDraftAgents, validateWorkflowDraft, type WorkflowDraft } from "
 
 type E = { Variables: { user: UserRecord } };
 const store = createWorkflowDraftStore(db);
+// Keep the link even if a native project is removed; do not silently recreate work.
+q.run(`CREATE TABLE IF NOT EXISTS workflow_chantier_links (
+ owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ draft_id TEXT NOT NULL, revision INTEGER NOT NULL, fingerprint TEXT NOT NULL,
+ chantier_id TEXT NOT NULL UNIQUE,
+ PRIMARY KEY(owner_id,draft_id,revision))`);
 function error(c: Context<E>, e: unknown) {
   if (e instanceof WorkflowStorageError) return c.json({ error: e.message }, e.status);
   if (e instanceof Error && (e.message.includes("Workflow") || e.message.includes("trigger") || e.message.includes("node")))
@@ -78,6 +86,32 @@ export function registerWorkflowDraftRoutes(api: Hono<E>) {
     const id = c.req.param("id");
     if (!store.get(ownerId, id)) return c.json({ error: "Workflow not found." }, 404);
     return c.json({ history: store.history(ownerId, id) });
+  });
+  api.post("/workflow-drafts/:id/chantier-proposal", async c=>{
+    try {
+      const ownerId=c.get("user").id, id=c.req.param("id"), body=await requestJson(c);
+      if(!Number.isSafeInteger(body.expectedRevision))throw new WorkflowStorageError(400,"Expected revision required.");
+      const out=q.tx(()=>{
+        const item=store.get(ownerId,id);
+        if(!item)throw new WorkflowStorageError(404,"Workflow not found.");
+        if(item.revision!==body.expectedRevision)throw new WorkflowStorageError(409,"Workflow changed; reload before preparing.");
+        const p=workflowChantierProposal(item.draft,ownerId,agent=>eligibleAgent(ownerId,agent));
+        const fingerprint=planWorkflowDraft(item.draft,ownerId).fingerprint;
+        const old=q.get<{chantier_id:string;fingerprint:string}>("SELECT chantier_id,fingerprint FROM workflow_chantier_links WHERE owner_id=? AND draft_id=? AND revision=?",ownerId,id,item.revision);
+        if(old){
+          const c=chantiers.owned(ownerId,old.chantier_id);
+          if(!c||old.fingerprint!==fingerprint)throw new WorkflowStorageError(409,"Previous workflow proposal is unavailable; no duplicate was created.");
+          return {chantierId:c.id,status:c.status,created:false,executionAuthorized:false};
+        }
+        const count=q.get<{n:number}>("SELECT COUNT(*) AS n FROM workflow_chantier_links WHERE owner_id=?",ownerId)?.n??0;
+        if(count>=200)throw new WorkflowStorageError(409,"Workflow proposal limit reached.");
+        const project=chantiers.create(ownerId,{title:"Workflow "+id,brief:"Review the imported manual agent graph and complete its task contracts before approval. No execution was requested by this import.",plannerBotId:p.plannerBotId});
+        chantiers.set(project.id,{status:"proposed",plan:p.plan});
+        q.run("INSERT INTO workflow_chantier_links(owner_id,draft_id,revision,fingerprint,chantier_id) VALUES(?,?,?,?,?)",ownerId,id,item.revision,fingerprint,project.id);
+        return {chantierId:project.id,status:"proposed",created:true,executionAuthorized:false};
+      });
+      return c.json(out,out.created?201:200);
+    }catch(e){return error(c,e);}
   });
   api.post("/workflow-drafts/:id/preview", c => {
     try {
