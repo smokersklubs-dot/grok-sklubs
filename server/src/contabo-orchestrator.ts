@@ -30,7 +30,9 @@ export const INSTRUCTIONS_CHARS = 8000;
 export const HISTORY_TURNS = 40;
 export const HISTORY_CHARS = 48_000;
 /** Options of one turn: the application's instructions, a token cap, the workspace the job is filed under. */
-export type TurnOptions = { instructions?: string; maxTokens?: number; workspace?: string; onActivity?: () => void };
+export type TurnOptions = { instructions?: string; maxTokens?: number; workspace?: string; onActivity?: () => void;
+  /** Who is speaking, as the orchestrator's Model Router reads it: "owner" opens the owner's own GPU (GPU_CLIENTS sklubot:owner). */
+  subject?: "owner" };
 
 const ERROR_STATUS = {
   orchestrator_configuration_invalid: 503,
@@ -212,6 +214,7 @@ export async function orchestratorTurn(
       ...(instructions ? { instructions } : {}),
       ...(options.maxTokens ? { max_tokens: Math.max(64, Math.min(32_768, Math.floor(options.maxTokens))) } : {}),
       ...(options.workspace ? { workspace_id: options.workspace } : {}),
+      ...(options.subject ? { subject: options.subject } : {}),
     };
     const created = await call(config, "POST", "/v1/jobs", controller.signal, job);
     if (created.status !== 202 || !isRecord(created.body) || typeof created.body.id !== "string" || !/^[0-9a-f]{32}$/.test(created.body.id)) throw httpError(created);

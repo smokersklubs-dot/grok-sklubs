@@ -34,3 +34,37 @@
   .mb-facts dd { margin-bottom: 6px; }
   .mb-when { margin-left: 0; flex-basis: 100%; }
 }
+/* Spec 09 V1-024 running list, V1-020 planned meetings, the end card of actions (MeetingActions.tsx). */
+.mb-muted { color: var(--text-2); font-size: 13.5px; line-height: 1.45; }
+.mb-live { display: grid; gap: 6px; border-top: 1px solid var(--border); padding-top: 8px; min-width: 0; }
+.mb-live h4 { margin: 0; font-size: 13.5px; }
+.mb-items { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.mb-item { display: flex; gap: 8px; align-items: baseline; line-height: 1.4; min-width: 0; }
+.mb-item-kind { flex: none; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 1px 8px; background: var(--surface); color: var(--text-2); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.mb-item.is-action .mb-item-kind { color: var(--text); box-shadow: inset 0 0 0 1px var(--ok); }
+.mb-item-text { min-width: 0; overflow-wrap: anywhere; }
+.mb-item-who { color: var(--text-2); }
+.mb-planned { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; border: 1px solid var(--border); border-radius: var(--r-md); padding: 10px 12px; min-width: 0; }
+.mb-planned.is-waiting { border-color: var(--border-strong); }
+.mb-planned-text { display: grid; gap: 2px; min-width: 0; flex: 1 1 14rem; }
+.mb-planned-text span { color: var(--text-2); font-size: 13.5px; overflow-wrap: anywhere; }
+.mactions-decisions { display: grid; gap: 4px; margin: 6px 0 2px; }
+.mactions-decisions ul { margin: 0; padding-left: 20px; list-style: disc; display: grid; gap: 2px; line-height: 1.4; }
+.mactions-label { margin: 0; font-weight: 600; font-size: 13px; color: var(--text-2); }
+.mactions-list { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.mactions-item { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--border); border-radius: var(--r-md); padding: 10px; min-width: 0; }
+.mactions-item.is-off { opacity: .55; }
+.mactions-check { margin-top: 26px; flex: none; width: 18px; height: 18px; }
+.mactions-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; flex: 1; min-width: 0; align-items: end; }
+.mactions-fields.is-read { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.mactions-fields.is-read p { margin: 0; }
+.mactions-text { overflow-wrap: anywhere; }
+.mactions-field { display: grid; gap: 3px; min-width: 0; font-size: 12.5px; color: var(--text-2); }
+.mactions-field .input { min-width: 0; width: 100%; }
+.mactions-tag { grid-column: 1 / -1; justify-self: start; }
+.mactions-launch { margin-top: 10px; }
+@media (max-width: 560px) {
+  .mactions-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .mactions-what { grid-column: 1 / -1; }
+  .mactions-check { margin-top: 24px; }
+}

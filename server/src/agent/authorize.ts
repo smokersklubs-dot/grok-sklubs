@@ -18,6 +18,8 @@ import { actionFacts, floorReason, ground, QUOTE_ARG, userWordsFor, type Groundi
 import { CARRIES_FURTHER, describeArgs, judge, type Turn, type Verdict } from "./loop.js";
 import { readOnlyBlock } from "../routinedelivery.js";
 import { listsForReviewer } from "../reviewlists.js";
+import { shareGate } from "./sharegate.js";
+import type { RedactionOffer } from "../sharechecktypes.js";
 
 /**
  * The permission layer of wave 5, in front of the existing approval logic (judge in loop.ts, which keeps policies,
@@ -83,7 +85,7 @@ export function actionName(turn: Pick<Turn, "remote">, name: string, input: Reco
 }
 
 /** `irreversible`: why the action cannot be undone (translated), when it cannot (irreversible.ts). `conversation`: the card offers "for this conversation". */
-export type Ask = Extract<Verdict, { kind: "ask" }> & { why?: string; quote?: string; irreversible?: string; conversation?: boolean };
+export type Ask = Extract<Verdict, { kind: "ask" }> & { why?: string; quote?: string; irreversible?: string; conversation?: boolean; /** V1-063: what the check before an outside share found, and the redacted version (sharegate.ts) */ redaction?: RedactionOffer };
 export type Decision = { kind: "allow"; grant?: Grant } | { kind: "block"; reason?: string } | Ask;
 
 export interface ReviewAnswer { decision: "allow" | "ask" | "deny"; reason: string }
@@ -94,6 +96,10 @@ export interface ReviewAnswer { decision: "allow" | "ask" | "deny"; reason: stri
  * reviewer) is not changed here; this only makes the card say it and keeps it from becoming a standing permission.
  */
 export async function authorize(turn: Turn, call: ToolUseBlock): Promise<Decision> {
+  return shareGate(turn, call, await authorizeBase(turn, call)); // V1-063: checked before it leaves for an outside audience (sharegate.ts)
+}
+
+async function authorizeBase(turn: Turn, call: ToolUseBlock): Promise<Decision> {
   const d = await decide(turn, call);
   const consent = cloneConsent(turn, call, d); if (consent) return consent; const privateRead = privateReadGate(turn, call, d); if (privateRead) return privateRead; // L30 consent.ts (voice or face copy), L36 privatejudge.ts (private read after outside content)
   const irr = irreversibility(turn, call.name, call.input);

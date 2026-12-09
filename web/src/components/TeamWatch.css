@@ -1,0 +1,22 @@
+/* Spec 09 V1-030 (TeamWatch.tsx): « Alertes de projet », on top of the TeamBrief.css cards. */
+.brief-icon.is-alert { background: var(--danger-soft); color: var(--danger); }
+.watch-alert { border-left: 3px solid var(--danger); }
+.watch-body { color: var(--text-2); line-height: 1.45; white-space: pre-line; }
+.watch-next {
+  display: flex; align-items: flex-start; gap: 6px; padding: 8px 10px; border-radius: var(--r-md);
+  background: var(--accent-soft); color: var(--text); line-height: 1.45;
+}
+.watch-next svg { flex: none; margin-top: 2px; color: var(--accent); }
+.watch-actions { margin-top: 2px; }
+.watch-sent .list-row { gap: 10px; }
+.watch-status { flex: none; }
+.watch-status.status-sent { background: var(--info-soft); color: var(--info); }
+.watch-status.status-later { background: var(--warn-soft); color: var(--warn); }
+.watch-status.status-seen { background: var(--ok-soft); color: var(--ok); }
+.watch-status.status-not_mine { background: var(--surface-2); color: var(--text-2); }
+
+@media (max-width: 520px) {
+  .watch-actions .btn { flex: 1 1 auto; justify-content: center; }
+  .watch-sent .list-row { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .watch-status { justify-self: start; }
+}

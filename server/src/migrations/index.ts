@@ -37,6 +37,8 @@ import { validatedFacts } from "./033-validated-facts.js";
 import { planFeatures } from "./034-plan-features.js";
 import { reviewLists } from "./035-review-lists.js";
 import { publishedTemplates } from "./036-published-templates.js";
+import { memberPrefs } from "./037-member-prefs.js";
+import { audienceHolds } from "./038-audience-holds.js";
 
 /**
  * Versioned migrations (SK-P0-05). The database's version is SQLite's own `PRAGMA user_version` (0 on a database made
@@ -86,6 +88,8 @@ export const MIGRATIONS: Migration[] = [
   { version: 34, name: "plan-features", up: planFeatures },
   { version: 35, name: "review-lists", up: reviewLists },
   { version: 36, name: "published-templates", up: publishedTemplates },
+  { version: 37, name: "member-prefs", up: memberPrefs },
+  { version: 38, name: "audience-holds", up: audienceHolds },
 ];
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 

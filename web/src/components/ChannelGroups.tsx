@@ -4,6 +4,7 @@ import { useT, type Key } from "../i18n";
 import { relTime } from "../lib/format";
 import type { ChannelGroup, ContactChannel } from "../types";
 import { ConfirmButton } from "./ui";
+import { GroupRelays } from "./GroupRelays";
 
 /**
  * Bot settings → "Canaux" → "Groupes" (server channelgroups.ts, DS-Bot item 4): the Slack channels, Discord server channels
@@ -16,7 +17,7 @@ const LABEL: Record<ContactChannel, string> = { telegram: "Telegram", slack: "Sl
 
 export type GroupAct = (method: "PATCH" | "DELETE", path: string, body?: unknown) => Promise<boolean>;
 
-export function ChannelGroups({ groups, act }: { groups: ChannelGroup[]; act: GroupAct }) {
+export function ChannelGroups({ groups, act, botId }: { groups: ChannelGroup[]; act: GroupAct; botId?: string }) {
   const t = useT();
   const uid = useId();
   const pending = groups.filter((g) => g.status === "pending");
@@ -70,6 +71,7 @@ export function ChannelGroups({ groups, act }: { groups: ChannelGroup[]; act: Gr
               <div className="channels-item-actions">
                 <ConfirmButton className="btn btn-small btn-ghost-danger" label={t("channels.groups.turnOff")} confirmLabel={t("channels.groups.turnOffConfirm")} busyLabel={t("channels.groups.refusing")} onConfirm={async () => { await set(g, { status: "blocked" }); }} ariaLabel={t("channels.groups.turnOffAria", { name: g.name })} />
               </div>
+              {botId && (g.channel === "slack" || g.channel === "discord") && <GroupRelays botId={botId} group={g} />}
             </li>
           ))}
         </ul>

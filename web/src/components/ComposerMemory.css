@@ -1,0 +1,19 @@
+/* V1-081 « mémoire » indicator above the composer (ComposerMemory.tsx). Tokens only: light and dark come from tokens.css. */
+.composer-memory { position: relative; display: inline-flex; min-width: 0; }
+.composer-memory-chip { min-height: 32px; gap: 5px; color: var(--text-3); font-weight: 500; }
+.composer-memory-chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.composer-memory[data-state="on"] .composer-memory-chip { border-color: transparent; background: transparent; }
+.composer-memory[data-state="on"] .composer-memory-chip:hover { border-color: var(--border); }
+.composer-memory[data-state="reduced"] .composer-memory-chip { color: var(--text-2); }
+.composer-memory[data-state="off"] .composer-memory-chip { color: var(--text); background: var(--accent-soft); border-color: transparent; }
+.composer-memory-tip { position: absolute; left: 0; bottom: 100%; z-index: 60; display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  width: max-content; max-width: min(300px, calc(100vw - 32px)); padding: 8px 10px; margin-bottom: 4px; border-radius: var(--r-md); background: var(--surface); color: var(--text);
+  border: 1px solid var(--border-strong); box-shadow: var(--shadow-md); font-size: 13px; line-height: 1.4; font-weight: 400; white-space: normal; }
+.composer-memory-tip.is-end { left: auto; right: 0; }
+/* A bridge under the bubble so the pointer can travel from the chip to the button without closing it. */
+.composer-memory-tip::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 6px; }
+.composer-memory-tip .link { min-height: 32px; padding: 0; }
+/* On a phone the label of the usual state gives way to its icon (the meaning stays in the button's name and the bubble). */
+@media (max-width: 480px) {
+  .composer-memory[data-state="on"] .composer-memory-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}

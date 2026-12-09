@@ -247,6 +247,8 @@ jobs:
     if: ${{ startsWith(github.ref, 'refs/tags/android-v') || inputs.release }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: write # on a tag: create the GitHub Release and attach the APK (last step)
     steps:
       - uses: actions/checkout@v4
 
@@ -355,3 +357,30 @@ jobs:
             mobile/release-out/manifest.txt
           if-no-files-found: error
           retention-days: 30
+
+      # On a tag only: publish the tested, release-signed APK as a GitHub Release, named the way the server's download
+      # page expects (server/src/relay.ts, ANDROID_FILE = sklubot-android-X.Y.Z.apk). The AAB stays in the artifact:
+      # it goes to Google Play, not to the download page.
+      - name: Files for the download page
+        id: publish
+        if: startsWith(github.ref, 'refs/tags/android-v')
+        working-directory: mobile/release-out
+        run: |
+          v="${GITHUB_REF_NAME#android-v}"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          mkdir -p ../publish
+          cp sklubot-android.apk "../publish/sklubot-android-$v.apk"
+          (cd ../publish && sha256sum "sklubot-android-$v.apk" > SHA256SUMS.txt && cat SHA256SUMS.txt)
+      # https://github.com/softprops/action-gh-release
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/android-v')
+        with:
+          name: Sklubot Android ${{ steps.publish.outputs.version }}
+          body: |
+            Appli Sklubot pour téléphone Android.
+            Installer : ouvrir le fichier sklubot-android-….apk sur le téléphone et accepter l'installation.
+            Vérifier le fichier : comparer son empreinte SHA-256 avec SHA256SUMS.txt.
+          files: |
+            mobile/publish/sklubot-android-*.apk
+            mobile/publish/SHA256SUMS.txt
+          fail_on_unmatched_files: true
