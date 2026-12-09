@@ -6,6 +6,7 @@ import {inspectCreativeImage,IMAGE_INSPECTION_LIMITS} from "../creative-image-in
 import {readCreativeImage} from "./creative-inspection-tools.js";
 import {RateWindow} from "../hardening.js";
 import {bots} from "../store.js";
+import {shares} from "../workspaces.js";
 import type {BuiltinTool,ToolContext,ToolOutput} from "./tools.js";
 const rate=new RateWindow(8,60000),active=new Set<string>();
 const ops=["create","list","read","review","preference","propose-repair","delete"] as const;
@@ -14,7 +15,7 @@ const record=(v:unknown,keys:string[])=>{
  const o=v as Record<string,unknown>;if(Object.keys(o).length!==keys.length||keys.some(k=>!Object.hasOwn(o,k)))throw Error("Invalid arguments");return o;
 };
 function scope(c:ToolContext):DirectorScope{
- if(!directorEnabled()||c.signal.aborted||c.bot.userId!==c.user.id||bots.byId(c.bot.id)?.userId!==c.user.id||bots.byId(c.bot.id)?.generation!==c.bot.generation)throw Error("Unavailable");
+ if(!directorEnabled()||c.signal.aborted||c.origin==="member"||c.origin==="api"||shares.of(c.bot.id)||c.bot.userId!==c.user.id||bots.byId(c.bot.id)?.userId!==c.user.id||bots.byId(c.bot.id)?.generation!==c.bot.generation)throw Error("Unavailable");
  return {userId:c.user.id,botId:c.bot.id,generation:c.bot.generation,thread:c.thread??0};
 }
 async function bounded(c:ToolContext,work:(s:DirectorScope)=>Promise<ToolOutput>):Promise<ToolOutput>{
