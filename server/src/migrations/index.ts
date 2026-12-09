@@ -42,6 +42,10 @@ import { audienceHolds } from "./038-audience-holds.js";
 import { reconcileNativeTerminal } from "./039-native-terminal-registry.js";
 import { agentAskReceipts } from "./040-agent-ask-receipts.js";
 import { addAskRecovery } from "./041-agent-ask-recovery.js";
+import { missionBoards } from "./042-mission-boards.js";
+import { missionPlans } from "./043-mission-plans.js";
+import { missionReporting } from "./044-mission-reporting.js";
+import { missionReportReceipts } from "./045-mission-report-receipts.js";
 import { assertReconciledLineage } from "./lineage-guard.js";
 
 /**
@@ -97,6 +101,10 @@ export const MIGRATIONS: Migration[] = [
   { version: 39, name: "native-terminal-registry", up: reconcileNativeTerminal },
   { version: 40, name: "agent-ask-receipts", up: agentAskReceipts },
   { version: 41, name: "agent-ask-recovery", up: addAskRecovery },
+  { version: 42, name: "mission-boards", up: missionBoards },
+  { version: 43, name: "mission-plans", up: missionPlans },
+  { version: 44, name: "mission-reporting", up: missionReporting },
+  { version: 45, name: "mission-report-receipts", up: missionReportReceipts },
 ];
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 
