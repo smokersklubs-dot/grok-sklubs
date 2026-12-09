@@ -65,3 +65,55 @@ for name, use_worker in [("native",False),("motion-canvas",True)]:
     for frame,x in [(0,480),(24,1440)]:
         assert red(pix(rgba(output,frame),1920,x,540)),(name,frame,pix(rgba(output,frame),1920,x,540))
 print("Actual native and Motion Canvas production MP4 outputs decoded and verified")
+
+# Exercise real parent cancellation after the worker has begun producing frames.
+import time
+with tempfile.TemporaryDirectory() as d:
+    cancel_root=Path(d)
+    job=json.loads(json.dumps(source))
+    job["motionWorker"]["pack"]["duration"]=1.8
+    for layer in job["motionWorker"]["pack"]["layers"]:
+        layer["length"]=1.8
+    jobfile=cancel_root/"job.json"
+    jobfile.write_text(json.dumps(job))
+    parent=subprocess.Popen([sys.executable,"-c",
+        "import sys,json;from pathlib import Path;sys.path.insert(0,sys.argv[1]);from render import prepare_motion_frames;prepare_motion_frames(json.loads(Path(sys.argv[2]).read_text()),Path(sys.argv[3]),3840,2160,24,1.8)",
+        str(root/"moneyprinter"),str(jobfile),str(cancel_root)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    worker=None
+    def stopped(pid):
+        try:
+            return Path(f"/proc/{pid}/stat").read_text().split(") ",1)[1].startswith("Z ")
+        except FileNotFoundError:
+            return True
+    try:
+        until=time.monotonic()+40
+        while time.monotonic()<until and parent.poll() is None:
+            children=Path(f"/proc/{parent.pid}/task/{parent.pid}/children")
+            try:
+                ids=children.read_text().split()
+            except FileNotFoundError:
+                break
+            if ids and any(p.is_file() for p in cancel_root.glob("motion-frames.partial-*/*.png")):
+                worker=int(ids[0])
+                break
+            time.sleep(.025)
+        assert worker is not None, "No live worker frame before cancellation"
+        parent.terminate()
+        parent.wait(timeout=10)
+        until=time.monotonic()+15
+        while time.monotonic()<until and not stopped(worker):
+            time.sleep(.05)
+        assert stopped(worker), "Worker remained alive after parent cancellation"
+        assert not (cancel_root/"motion-frames").exists(), "Cancelled output was published"
+        assert not list(cancel_root.glob("motion-frames.partial-*")), "Cancelled frame staging was not removed"
+    finally:
+        if parent.poll() is None:
+            parent.kill()
+            parent.wait()
+        if worker and not stopped(worker):
+            import signal
+            try:
+                os.killpg(worker,signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+print("Actual Motion Canvas worker stopped after parent cancellation, no published or partial frame output")
