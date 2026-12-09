@@ -375,4 +375,18 @@ test("CS03.2: private motion pack export, import, isolation and stale-version re
  const saved=JSON.parse(pageFiles.get(bot.id,"artifacts/"+target+".html","studio.json")!);
  assert.equal(saved.layers[0].start,3);assert.equal(saved.layers[0].preset.id,"title-cinema");
  assert.equal((await studioImportMotionPackTool.run(args,ctx)).isError,true);
+ const markdown=await studioExportMotionPackTool.run({name:source,version:version(source),format:"markdown"},ctx);
+ assert.equal(markdown.isError,undefined,String(markdown.content));
+ const mdFile=JSON.parse(markdown.content as string).file;
+ assert.match(mdFile,/^exports\/.*\.motion\.md$/);
+ const mdTarget=await create(),mdVersion=version(mdTarget),mdArgs={name:mdTarget,version:mdVersion,file:mdFile,start:3};
+ assert.equal((await studioImportMotionPackTool.run(mdArgs,{...ctx,user:other})).isError,true);
+ assert.equal(version(mdTarget),mdVersion);
+ const mdImported=await studioImportMotionPackTool.run(mdArgs,ctx);
+ assert.equal(mdImported.isError,undefined,String(mdImported.content));
+ const mdSaved=JSON.parse(pageFiles.get(bot.id,"artifacts/"+mdTarget+".html","studio.json")!);
+ assert.equal(mdSaved.layers.length,saved.layers.length);
+ assert.equal(mdSaved.layers[0].start,3);
+ assert.equal(mdSaved.layers[0].preset.id,"title-cinema");
+ assert.equal((await studioImportMotionPackTool.run(mdArgs,ctx)).isError,true);
 });
