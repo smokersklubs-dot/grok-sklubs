@@ -1,3 +1,4 @@
+import { registerChiefStrategyRoutes } from "./chief-strategy.js";
 /** Native Chief of Staff: department leads and a read-only organization projection.
  * Sections, board roles, the board and Chantier remain authoritative. A lead is
  * organizational metadata, NOT a permission, model switch or agent execution grant.
@@ -64,6 +65,7 @@ export function chiefOfStaffView(userId: string) {
 type Env={Variables:{user:UserRecord}};
 export function registerChiefOfStaffRoutes(api:Hono<Env>){
  api.get("/command/chief-of-staff",c=>c.json(chiefOfStaffView(c.get("user").id)));
+ registerChiefStrategyRoutes(api);
  api.put("/command/departments/:id/lead",async c=>{
   const user=c.get("user"),id=c.req.param("id");
   const raw:unknown=await c.req.json().catch(()=>null);
