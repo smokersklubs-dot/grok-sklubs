@@ -46,7 +46,7 @@ export const MAX_EFFECTS = 6;
 
 /** Stylised transitions between shots, added to the classic ones of studiopresets.ts. */
 export const stylizedTransitions = ["wipe-circle", "wipe-diamond", "wipe-bars", "dissolve-noise", "glitch", "flash", "fold",
-  "zoom-through", "pixelate", "ripple", "strips"] as const;
+  "zoom-through", "pixelate", "ripple", "strips", "sweep", "soft-reveal"] as const;
 export type StylizedTransition = (typeof stylizedTransitions)[number];
 
 const between = (n: unknown, low: number, high: number): n is number => typeof n === "number" && Number.isFinite(n) && n >= low && n <= high;
