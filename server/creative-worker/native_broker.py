@@ -128,6 +128,45 @@ def run_native(root, image_id, job, raw, authorize, deadline_seconds=150):
     evidence["removed"] = True
     return evidence
 
+
+def run_reserved(authority, root, image_id, lease, raw, client="sklubot", cancelled=lambda:False):
+    """Host integration: authority is the Contabo CreativeLeases Authority instance
+    configured on the SAME local DB and budget as the Unix reservation service.
+    No CLI or remote caller can supply this object. Never release here: dispatcher
+    must independently confirm staged output and call central release afterwards."""
+    if client!="sklubot" or not isinstance(lease,dict) or set(lease)!={"id","jobId","workerId","expiresAt"} or lease["workerId"]!="contabo-linux":
+        raise ValueError("invalid reservation")
+    job=lease["jobId"]
+    if not isinstance(job,str) or not re.fullmatch(r"[a-f0-9-]{36}",job):
+        raise ValueError("invalid job")
+    args=(client,job,lease["workerId"],lease["id"])
+    if cancelled() or authority.renew(*args) is None:
+        raise PermissionError("reservation unavailable")
+    authority.mark_launch(*args)
+    # Renew from the host, independently of the web dispatcher's heartbeat.
+    # Check cancellation every poll, bound admission cache to one second.
+    last=0.0
+    allowed=False
+    def permit():
+        nonlocal last,allowed
+        if cancelled(): return False
+        now=time.monotonic()
+        if now-last>=1 or not allowed:
+            try: allowed=authority.renew(*args) is not None
+            except Exception: allowed=False
+            last=now
+        return allowed
+    result=run_native(root,image_id,job,raw,permit)
+    # run_native independently inspected stopped state and removed the exact container.
+    # No retry or release on any exception; a crash leaves central launch hold intact.
+    def proof(row):
+        return (row["job"]==job and row["lease"]==lease["id"]
+                and result.get("stopConfirmed") is True and result.get("removed") is True
+                and docker(["ps","-a","--no-trunc","--filter","label=sklubot.cm07.job="+job,"--format","{{.ID}}"])=="")
+    authority.mark_stopped(*args,proof)
+    return result
+
+
 def qualification(root, image):
     raw = json.dumps({"version":1,"operation":"blender-render","shape":"sphere","color":"#aaccee","size":128,"frames":4,"format":"glb"}).encode()
     completed = run_native(root, image, str(uuid.uuid4()), raw, lambda: True)
