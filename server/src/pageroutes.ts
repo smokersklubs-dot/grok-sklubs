@@ -10,6 +10,7 @@ import { cleanFileName, contentTypeOf, pageFiles, pageHeaders, pageLinks, pageVe
 import { currentHtml, libraryChanged, makeVersionFromLibrary } from "./pagestore.js";
 import { legacyPages } from "./pagelegacy.js";
 import { onPagesHost, pageFrameAncestors, pageFrameOptions, pagesBase, pagesOrigin, toAppHost, toPagesHost } from "./pagesorigin.js";
+import { verifiedRapierDocument } from "./creative-rapier-document.js";
 import { registerRuntimeLibs } from "./runtimelibs.js";
 import { registerVideoStudio } from "./videostudio.js";
 import { registerStudioPlan } from "./studioplantools.js";
@@ -61,12 +62,13 @@ export function revisionTarget(userId: string, botId: string, token: string) {
       : `Revise the open artifact ${name} from version ${version.id}. Read its saved source (page_source), then change only the files concerned in one artifact_update call with version ${version.id}; files you do not list stay as they are, at the same address.`;
   return { version: version.id, instruction };
 }
-function documentHeaders(page: PageRow, directory: string) {
+function documentHeaders(page: PageRow, directory: string, raw?: string) {
   if (!isArtifact(page)) return pageHeaders({}, { legacy: !!legacyPages.get(page.botId, page.path) });
   const assets = new URL(directory, pagesBase()).href;
+  const wasm = page.visibility === "private" && verifiedRapierDocument(raw) ? " 'wasm-unsafe-eval'" : "";
   const runtime = `${pagesBase()}/runtime/`; // Sklubot's own libraries (runtimelibs.ts), never a CDN
   return pageHeaders({ "content-security-policy": [
-    "sandbox allow-scripts allow-forms", "default-src 'none'", `script-src 'unsafe-inline' ${assets} ${runtime}`,
+    "sandbox allow-scripts allow-forms", "default-src 'none'", `script-src 'unsafe-inline'${wasm} ${assets} ${runtime}`,
     `style-src 'unsafe-inline' ${assets}`, `img-src data: blob: ${assets}`,
     `font-src data: ${assets}`, `connect-src ${assets}`, `media-src data: blob: ${assets}`,
     "form-action 'none'", "base-uri 'none'", `frame-ancestors ${pageFrameAncestors()}`,
@@ -75,7 +77,7 @@ function documentHeaders(page: PageRow, directory: string) {
 // L140: the chat's preview asks for the comment layer (clientshared/pagecomment.ts); the page keeps its sandbox and CSP.
 const commenting = (c: Context) => c.req.query(PAGE_COMMENT_PARAM) === "1";
 const html = (c: Context, page: PageRow, raw: string, body = withWebglFallback(raw, pageFiles.list(page.botId, page.path))) => // L157: visitors without WebGL get a clear message (pagewebgl.ts)
-  c.body(commenting(c) ? withCommentLayer(body) : body, 200, { ...documentHeaders(page, c.req.path.endsWith("/") ? c.req.path : `${c.req.path}/`), "content-type": "text/html; charset=utf-8", ...pageFrameOptions(), "cache-control": page.visibility === "private" ? "private, no-store" : "no-cache" });
+  c.body(commenting(c) ? withCommentLayer(body) : body, 200, { ...documentHeaders(page, c.req.path.endsWith("/") ? c.req.path : `${c.req.path}/`, raw), "content-type": "text/html; charset=utf-8", ...pageFrameOptions(), "cache-control": page.visibility === "private" ? "private, no-store" : "no-cache" });
 
 // S1: the stored version, never the library copy a program of the bot's computer could rewrite (pagestore.ts).
 const readHtml = (page: PageRow): string | null => currentHtml(page);
@@ -120,7 +122,7 @@ export function registerPageSite(site: Hono<any>) {
     const file = rest ? snapshot.files.find((f) => f.file === cleanFileName(rest)) : null;
     if (rest && !file) return c.text("Not found.", 404, pageHeaders());
     return c.body(file ? file.content : snapshot.html, 200, {
-      ...documentHeaders(page, dir), "content-type": file ? contentTypeOf(file.file) : "text/html; charset=utf-8",
+      ...documentHeaders(page, dir, file ? undefined : snapshot.html), "content-type": file ? contentTypeOf(file.file) : "text/html; charset=utf-8",
       ...pageFrameOptions(), "cache-control": "private, no-store", ...(file ? { "access-control-allow-origin": "*" } : {}),
     });
   });
