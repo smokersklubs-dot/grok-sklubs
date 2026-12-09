@@ -2,6 +2,7 @@ import { emit } from "../bus.js";
 import { db, q } from "../db.js";
 import { hasAskReceipt, recordAskReceipt, stageAskRecovery, iteratePendingAskRecoveries, finishAskRecovery, AskReceiptConflict, type AskReceiptScope } from "./ask-receipts.js";
 import { tr } from "../i18n.js";
+import { byLocale, type LocaleTexts } from "../lang/index.js";
 import { botQueue, bots, clip, newId, paused, rows, users, type BotRecord, type UserRecord } from "../store.js";
 import { enqueue, isPaused, scheduleStoredTurn, type Trigger } from "./loop.js"; import { laneCap } from "./lanes.js";
 import { BREAKER_LINE, dmChannel, postBudget, roomChannel } from "./roombudget.js";
@@ -146,6 +147,26 @@ export function settleAsk(to: BotRecord, route: AskRoute, o: { lastText: string;
   }
 }
 
+const RECOVERY_NOTICE: LocaleTexts<string> = {
+  en: "Inter-agent reply recovered after interruption. Original receipt unconfirmed. No action was replayed. Review the result:",
+  fr: "Réponse inter-agent récupérée après interruption. Réception initiale non confirmée. Aucune action n'a été relancée. Vérifiez le résultat :",
+  es: "Respuesta entre agentes recuperada tras una interrupción. La recepción original no está confirmada. No se repitió ninguna acción. Revisa el resultado:",
+  de: "Antwort zwischen Agenten nach einer Unterbrechung wiederhergestellt. Der ursprüngliche Empfang ist nicht bestätigt. Keine Aktion wurde erneut ausgeführt. Prüfe das Ergebnis:",
+  it: "Risposta tra agenti recuperata dopo un’interruzione. Ricezione originale non confermata. Nessuna azione è stata rieseguita. Verifica il risultato:",
+  pt: "Resposta entre agentes recuperada após uma interrupção. Recebimento original não confirmado. Nenhuma ação foi repetida. Confira o resultado:",
+  zh: "中断后已恢复智能体之间的回复。原始接收状态尚未确认。未重新执行任何操作。请检查结果：",
+};
+
+const RECOVERY_UNAVAILABLE: LocaleTexts<string> = {
+  en: "An inter-agent receipt remains unconfirmed after interruption. Review your conversations. No result was replayed.",
+  fr: "Une réception inter-agent reste non confirmée après interruption. Consultez vos conversations. Aucun résultat n'a été rejoué.",
+  es: "Una recepción entre agentes sigue sin confirmarse tras una interrupción. Revisa tus conversaciones. No se reprodujo ningún resultado.",
+  de: "Ein Empfang zwischen Agenten bleibt nach einer Unterbrechung unbestätigt. Prüfe deine Unterhaltungen. Kein Ergebnis wurde erneut abgespielt.",
+  it: "Una ricezione tra agenti resta non confermata dopo un’interruzione. Controlla le tue conversazioni. Nessun risultato è stato riprodotto.",
+  pt: "Um recebimento entre agentes continua sem confirmação após uma interrupção. Confira suas conversas. Nenhum resultado foi reproduzido.",
+  zh: "中断后仍有一条智能体间的接收记录未确认。请查看你的对话。未重放任何结果。",
+};
+
 /** Cold start only. Restore an admissible reply as a notice for the owner, not a model turn.
  * Never re-run a teammate or an external action. A persisted paused batch still owns its pending receipt.
  */
@@ -155,12 +176,10 @@ export function recoverUnconfirmedAsks(): void {
     if (caller && paused.lanes<{ askReceipts?: AskReceiptScope[] }>(caller.id).some(l => l.state.askReceipts?.some(s =>
       s.userId === receipt.userId && s.askId === receipt.askId && s.askerId === receipt.askerId &&
       s.responderId === receipt.responderId && s.askerGeneration === receipt.askerGeneration && s.responderGeneration === receipt.responderGeneration))) continue;
-    const french = users.localeOf(receipt.userId) === "fr";
+    const locale = users.localeOf(receipt.userId);
     if (caller?.userId === receipt.userId && caller.generation === receipt.askerGeneration && receipt.recoveryText) {
       try {
-        const heading = french
-          ? "Réponse inter-agent récupérée après interruption. Réception initiale non confirmée. Aucune action n'a été relancée. Vérifiez le résultat :"
-          : "Inter-agent reply recovered after interruption. Original receipt unconfirmed. No action was replayed. Review the result:";
+        const heading = byLocale(locale, RECOVERY_NOTICE);
         rows.append(caller, { kind:"notice", tone:"warn", text:heading+"\n\n"+scrubHandoff(caller.userId,receipt.recoveryText) }, 0, () => {
           if (!finishAskRecovery(db,receipt,"notice")) throw new AskReceiptConflict();
         });
@@ -174,8 +193,7 @@ export function recoverUnconfirmedAsks(): void {
       q.tx(() => {
         if (!finishAskRecovery(db,receipt,"unavailable")) return;
         q.run("INSERT INTO audit (user_id, at, bot_id, kind, text) VALUES (?, ?, NULL, 'system', ?)", receipt.userId, Date.now(),
-          french ? "Une réception inter-agent reste non confirmée après interruption. Consultez vos conversations. Aucun résultat n'a été rejoué."
-            : "An inter-agent receipt remains unconfirmed after interruption. Review your conversations. No result was replayed.");
+          byLocale(locale, RECOVERY_UNAVAILABLE));
       });
     } catch (error) { console.error("[ask recovery audit]",error); }
   }
