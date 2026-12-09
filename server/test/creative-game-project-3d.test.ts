@@ -1,0 +1,6 @@
+import test from "node:test";import assert from "node:assert/strict";
+import {parseGameProject,projectDigest,editGameLevels} from "../src/creative-game-project.js";
+const spec={version:1,revision:1,title:"3D Synthetic",genre:"Puzzle",dimension:"3d",engine:"godot",platform:"desktop",loop:"Collect and exit",artDirection:"Original synthetic fixture",chapters:[{id:"one",goal:"Collect",assets:[],entry:"Start",exit:"Gate"}],assets:[],acceptance:["Complete level"],budgetCents:0};
+const game={version:1,title:spec.title,theme:"noir",levels:[{title:"One",map:["#####","#S.C#","#.#.#","#..E#","#####"]}]};
+const p={version:2,revision:1,spec,game};
+test("version 2 persists editable bounded 3D grid while v1 remains 2D",()=>{assert.equal(parseGameProject(p).version,2);assert.throws(()=>parseGameProject({...p,version:1}));assert.throws(()=>parseGameProject({...p,spec:{...spec,engine:"unity"}}));assert.throws(()=>parseGameProject({...p,game:{...game,levels:[...game.levels,...game.levels]}}));const next=editGameLevels(p,1,projectDigest(p),[{level:0,x:1,y:1,tile:"."},{level:0,x:2,y:1,tile:"S"}]);assert.equal(next.version,2);assert.equal(next.revision,2);assert.throws(()=>editGameLevels(p,1,projectDigest(p),[{level:0,x:0,y:1,tile:"."}]));});
