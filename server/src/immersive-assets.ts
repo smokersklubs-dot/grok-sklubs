@@ -20,7 +20,7 @@ export function validateImageOptions(o: ImageOptions): Required<ImageOptions> {
   if (!o || !["png","webp","avif"].includes(o.format) || !integer(o.width,1,IMAGE_LIMITS.output) || !integer(o.height,1,IMAGE_LIMITS.output) || (o.quality !== undefined && !integer(o.quality,1,100))) throw new TypeError("Invalid image options");
   return {format:o.format,width:o.width,height:o.height,quality:o.quality ?? 82};
 }
-async function validatedImage(input: Buffer, maxPixels=IMAGE_LIMITS.pixels) {
+async function validatedImage(input: Buffer, maxPixels:number=IMAGE_LIMITS.pixels) {
   const format=identifyRaster(input);
   const bytes=Buffer.from(input); // isolate caller mutations while asynchronous decode is running
   const image=sharp(bytes,{limitInputPixels:maxPixels,failOn:"error",sequentialRead:true});
@@ -39,7 +39,7 @@ export async function optimizeRaster(input: Buffer, options: ImageOptions) {
   else if(o.format==="webp")image=image.webp({quality:o.quality,alphaQuality:100});
   else image=image.avif({quality:o.quality,effort:4});
   const {data,info}=await image.toBuffer({resolveWithObject:true});
-  return result(data,info);
+  return result(data,{...info,format:o.format});
 }
 export function multiplyAlpha(rgba: Buffer, mask: Uint8Array, width: number, height: number): Buffer {
   if(!integer(width,1,IMAGE_LIMITS.dimension)||!integer(height,1,IMAGE_LIMITS.dimension)||width*height>IMAGE_LIMITS.maskPixels||!Buffer.isBuffer(rgba)||!(mask instanceof Uint8Array)||rgba.length!==width*height*4||mask.length!==width*height)throw new TypeError("Invalid mask geometry");
