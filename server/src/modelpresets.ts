@@ -21,6 +21,11 @@ import { NVIDIA_BUILD_URL, NVIDIA_FREE_MODEL_SPECS, NVIDIA_FREE_PRESET } from ".
  * credits for free accounts, https://huggingface.co/docs/inference-providers/pricing), Cerebras (a 30-day trial, not a free
  * tier, https://inference-docs.cerebras.ai/support/rate-limits), and subscription logins (ChatGPT, Copilot, coding plans:
  * personal use only). No code from free-claude-code is copied here (its licence would not fit this MIT project).
+ * Not marked although often called free: Google Gemini (its terms: "You may use only Paid Services when making API Clients
+ * available to users in the European Economic Area", Switzerland or the UK — https://ai.google.dev/gemini-api/terms), Mistral
+ * (« Free mode includes only Vibe usage », no API — https://docs.mistral.ai/admin/billing-usage/subscriptions, read 2026-12-09),
+ * Cohere (trial keys, 1,000 calls a month, not for production — https://docs.cohere.com/docs/rate-limits), GitHub Models
+ * (retired on 2026-07-30).
  */
 export interface ModelPreset {
   preset: string;
@@ -40,12 +45,10 @@ export interface ModelPreset {
   /** A program on the owner's own machine (http://localhost): offered only on a self-hosted server that allows private addresses. */
   local?: boolean;
   /**
-   * A free tier usable with a key, without a card, read on the vendor's own page (freeSource, checked on freeCheckedOn).
+   * A free tier usable with a key, without a card, read on the vendor's own page (freeSource).
    * Its limits are set by the vendor and change: the tile says « Gratuit », never a number.
    */
   free?: boolean;
-  /** The vendor says requests on the free tier may be used to train or improve its models: the form says so. */
-  freeTrains?: boolean;
   freeSource?: string;
 }
 
@@ -79,9 +82,6 @@ export const MODEL_PRESETS: ModelPreset[] = [
     // (https://docs.mistral.ai/api/endpoint/models).
     preset: "mistral", name: "Mistral AI", baseUrl: "https://api.mistral.ai/v1", images: false, models: [],
     keysUrl: "https://console.mistral.ai/api-keys", source: "https://docs.mistral.ai/inference/quickstarts/send-your-first-request", checkedOn: CHECKED, listsModels: true,
-    // Experiment plan, read 2026-12-09: "try Mistral's API for free", no card, a verified phone number, and requests "may be used
-    // to train" Mistral's models (https://help.mistral.ai/en/articles/450104-how-can-i-try-the-api-for-free-with-the-experiment-plan).
-    free: true, freeTrains: true, freeSource: "https://help.mistral.ai/en/articles/450104-how-can-i-try-the-api-for-free-with-the-experiment-plan",
   },
   {
     // https://console.groq.com/docs/openai — base_url "https://api.groq.com/openai/v1"; keys at /keys of the console
@@ -113,9 +113,6 @@ export const MODEL_PRESETS: ModelPreset[] = [
     // through the same address (…/v1beta/openai/models).
     preset: "gemini", name: "Google Gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", images: false, models: [],
     keysUrl: "https://aistudio.google.com/apikey", source: "https://ai.google.dev/gemini-api/docs/openai", checkedOn: CHECKED, listsModels: true,
-    // « Free » usage tier listed on https://aistudio.google.com/docs/rate-limits (read 2026-12-09); on the free tier Google may use
-    // the content to improve its products (https://ai.google.dev/gemini-api/terms, « Unpaid Services »).
-    free: true, freeTrains: true, freeSource: "https://aistudio.google.com/docs/rate-limits",
   },
   {
     // https://inference-docs.cerebras.ai/resources/openai — base_url "https://api.cerebras.ai/v1"; key from the Cloud Console's
@@ -146,9 +143,17 @@ export const MODEL_PRESETS: ModelPreset[] = [
     // Z.AI (GLM): https://docs.z.ai/guides/develop/openai/python — base_url "https://api.z.ai/api/paas/v4/", keys at
     // https://z.ai/manage-apikey/apikey-list; "Authorization: Bearer" (https://docs.z.ai/api-reference/introduction). No model
     // list endpoint documented there: names typed by hand.
-    preset: "zai", name: "Z.AI (GLM)", baseUrl: "https://api.z.ai/api/paas/v4", images: false, models: [],
+    preset: "zai", name: "Z.AI (GLM)", baseUrl: "https://api.z.ai/api/paas/v4", images: false,
     keysUrl: "https://z.ai/manage-apikey/apikey-list", source: "https://docs.z.ai/guides/develop/openai/python", checkedOn: CHECKED,
     listsModels: false, modelsUrl: "https://docs.z.ai/api-reference/introduction",
+    // Free models, read 2026-12-09 on the official price list (https://docs.z.ai/guides/overview/pricing): "GLM-4.7-Flash | Free |
+    // Free | Free | Free", same for GLM-4.5-Flash. Context of GLM-4.7-Flash: 131072 (the model card already used for Cloudflare,
+    // cloudflare-config.ts); GLM-4.5-Flash's is not on the pages read.
+    models: [
+      { id: "glm-4.7-flash", contextWindow: 131072, input: 0, output: 0, cached: 0 },
+      { id: "glm-4.5-flash", contextWindow: null, input: 0, output: 0, cached: 0 },
+    ],
+    free: true, freeSource: "https://docs.z.ai/guides/overview/pricing",
   },
   {
     // Ollama on the owner's machine: https://docs.ollama.com/api/openai-compatibility — base_url "http://localhost:11434/v1/";

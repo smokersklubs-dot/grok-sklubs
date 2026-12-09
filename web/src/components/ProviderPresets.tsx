@@ -11,7 +11,7 @@ import "./SecretMasking.css";
 export interface PresetInfo {
   preset: string; name: string; baseUrl: string; images: boolean; models: ApiProviderModel[];
   keysUrl?: string; source?: string; checkedOn?: string; listsModels?: boolean; modelsUrl?: string; local?: boolean;
-  free?: boolean; freeTrains?: boolean; freeSource?: string;
+  free?: boolean; freeSource?: string;
 }
 export type Presets = Record<string, PresetInfo>;
 
@@ -53,7 +53,7 @@ export function PresetHints({ p }: { p: PresetInfo | undefined }) {
       {p.keysUrl && !p.local && <a href={p.keysUrl} target="_blank" rel="noopener noreferrer"><Icon name="key" size={13} /> {t("presets.createKeyAt", { name: p.name })}</a>}
       {p.local && <span className="field-hint">{t("presets.localKey")}</span>}
       {p.free && !p.local && (
-        <span className="field-hint">{t("presets.freeTitle")}{p.freeTrains && <> {t("presets.freeTrains")}</>} {p.freeSource && <a href={p.freeSource} target="_blank" rel="noopener noreferrer">{host(p.freeSource)}</a>}</span>
+        <span className="field-hint">{t("presets.freeTitle")} {p.freeSource && <a href={p.freeSource} target="_blank" rel="noopener noreferrer">{host(p.freeSource)}</a>}</span>
       )}
       {p.listsModels === false && (
         <span className="field-hint">{t("presets.typeModel")} {p.modelsUrl && <a href={p.modelsUrl} target="_blank" rel="noopener noreferrer">{t("presets.modelsPage")}</a>}</span>
