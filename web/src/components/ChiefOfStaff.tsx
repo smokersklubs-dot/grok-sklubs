@@ -1,3 +1,4 @@
+import { useT } from "../i18n";
 import { ChiefStrategy } from "./ChiefStrategy";
 import { useEffect, useRef, useState } from "react";
 import { api, enc, errText } from "../api";
@@ -6,16 +7,13 @@ import { useStore } from "../store";
 type Member = {id:string;name:string;label:string;departmentId:string|null;roles:string[];paused:boolean;lanes:{running:number;waiting:number;limit:number};work:{boardWaiting:number;boardActive:number;boardBlocked:number;boardReview:number;urgentWaiting:number;chantierActive:number;chantierBlocked:number;incidents:number}};
 type Department = {id:string;name:string;paused:boolean;leadId:string|null;memberIds:string[]};
 type Organization = {chiefId:string|null;departments:Department[];members:Member[];unassigned:number;resourceGuardian:{status:"not-connected"}};
-const copy={
- fr:{title:"Chief of Staff — Organisation",chief:"Direction centrale",none:"Non affecté",departments:"Départements",unassigned:"Tâches sans agent",lead:"Responsable",active:"Travaux actifs",waiting:"En attente",blocked:"Bloqués",incidents:"Incidents",lanes:"Sessions",urgent:"Urgences en attente",paused:"En pause",outside:"Sans département",refresh:"Actualiser",loading:"Chargement…",empty:"Crée tes départements dans les sections de l'équipe.",resource:"Resource Guardian : connexion non établie.",roleNote:"Le responsable organise l'équipe ; ce rôle ne donne aucune autorisation d'exécution.",retry:"Réessayer"},
- en:{title:"Chief of Staff — Organization",chief:"Central lead",none:"Unassigned",departments:"Departments",unassigned:"Unassigned tasks",lead:"Department lead",active:"Active work",waiting:"Waiting",blocked:"Blocked",incidents:"Incidents",lanes:"Sessions",urgent:"Urgent waiting",paused:"Paused",outside:"No department",refresh:"Refresh",loading:"Loading…",empty:"Create departments in your team's sections.",resource:"Resource Guardian: not connected.",roleNote:"A lead organizes the team; this role grants no execution permissions.",retry:"Retry"}
-};
+
 export function ChiefOfStaff(){
  const userId=useStore(s=>s.user?.id);
  return userId?<ChiefPanel key={userId} userId={userId}/>:null;
 }
 function ChiefPanel({userId}:{userId:string}){
- const locale=useStore(s=>s.locale),t=locale==="fr"?copy.fr:copy.en;
+ const tr=useT(),t={title:tr("chief.organization.title"),chief:tr("chief.organization.chief"),none:tr("chief.organization.none"),departments:tr("chief.organization.departments"),unassigned:tr("chief.organization.unassigned"),lead:tr("chief.organization.lead"),active:tr("chief.organization.active"),waiting:tr("chief.organization.waiting"),blocked:tr("chief.organization.blocked"),incidents:tr("chief.organization.incidents"),lanes:tr("chief.organization.lanes"),urgent:tr("chief.organization.urgent"),paused:tr("chief.organization.paused"),outside:tr("chief.organization.outside"),refresh:tr("chief.organization.refresh"),loading:tr("chief.organization.loading"),empty:tr("chief.organization.empty"),resource:tr("chief.organization.resource"),roleNote:tr("chief.organization.roleNote"),retry:tr("chief.organization.retry")};
  const [open,setOpen]=useState(false),[view,setView]=useState<Organization|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const flight=useRef<AbortController|null>(null);
  async function request(department?:string,botId?:string|null){
