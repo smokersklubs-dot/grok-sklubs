@@ -1,0 +1,14 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {validateScene,frameAt,scrollProgress} from './scene.mjs';
+const layer=(id,z,y)=>({id,z,asset:`assets/${id}.svg`,opacity:1,anchor:{x:.5,y:.5},travel:{x:0,y}});
+const fixture=()=>({version:1,id:'ridge',canvas:{width:1440,height:900},layers:[layer('near',3,-.2),layer('far',1,-.05),layer('mid',2,-.1)]});
+test('canonical ordering without input mutation',()=>{const s=fixture();assert.deepEqual(validateScene(s).layers.map(l=>l.id),['far','mid','near']);assert.equal(s.layers[0].id,'near');});
+test('independent deterministic frames',()=>{const s=validateScene(fixture());assert.deepEqual(frameAt(s,0).map(l=>Math.abs(l.y)),[0,0,0]);assert.deepEqual(frameAt(s,.5).map(l=>l.y),[-2.5,-5,-10]);assert.deepEqual(frameAt(s,1).map(l=>l.y),[-5,-10,-20]);});
+test('clamping and reduced motion',()=>{const s=validateScene(fixture());assert.deepEqual(frameAt(s,-1),frameAt(s,0));assert.deepEqual(frameAt(s,2),frameAt(s,1));assert.deepEqual(frameAt(s,.8,{reducedMotion:true}),frameAt(s,0));assert.throws(()=>frameAt(s,NaN));});
+test('reject duplicate ids and z-order',()=>{for(const key of ['id','z']){const s=fixture();s.layers[1][key]=s.layers[0][key];assert.throws(()=>validateScene(s));}});
+test('reject external and traversal asset paths',()=>{for(const asset of ['https://example.com/a.png','//example.com/a.png','assets/../a.png','assets/%2e%2e/a.png','data:image/png;base64,abc','assets/a.svg?x=1','assets/a\\b.png']){const s=fixture();s.layers[0].asset=asset;assert.throws(()=>validateScene(s),asset);}});
+test('reject invalid dimensions, versions, layer limits',()=>{for(const edit of [s=>s.canvas.width=0,s=>s.canvas.height=8193,s=>s.version=2,s=>s.layers=[],s=>s.layers=Array(65).fill(s.layers[0])]){const s=fixture();edit(s);assert.throws(()=>validateScene(s));}});
+test('reject invalid alpha, anchor and travel',()=>{for(const edit of [l=>l.opacity=2,l=>l.anchor.x=-.1,l=>l.travel.y=Infinity,l=>l.travel.x=1.1]){const s=fixture();edit(s.layers[0]);assert.throws(()=>validateScene(s));}});
+test('scroll geometry deterministic and bounded',()=>{assert.equal(scrollProgress(200,1800,900),0);assert.equal(scrollProgress(-450,1800,900),.5);assert.equal(scrollProgress(-900,1800,900),1);assert.equal(scrollProgress(-1800,1800,900),1);assert.throws(()=>scrollProgress(0,0,900));});
+test('strips extra fields and copies nested input',()=>{const s=fixture();s.extra='ignore';s.layers[0].secret='ignore';const c=validateScene(s);assert.equal(c.extra,undefined);assert.equal(c.layers[2].secret,undefined);s.layers[0].travel.y=0;assert.equal(c.layers[2].travel.y,-.2);});
