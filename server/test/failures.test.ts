@@ -418,3 +418,13 @@ test("model, desktop and recovery evidence belong to the same owner's bot and pr
   assert.equal(f.failures.byId(size.id)?.status, "resolved");
   assert.equal(f.failures.byId(quota.id)?.status, "waiting");
 });
+
+
+test("uncertain actions cannot trigger automatic handoff to another agent", () => {
+  for (const cls of ["provider_down", "rate_limited", "timeout", "auth_expired", "out_of_budget"] as const) {
+    const d = f.decideFailure({ cls, retries: f.MAX_AUTO_RETRIES, uncertain: true, teammate: { id: "other", name: "Other" } });
+    assert.equal(d.auto, null, cls);
+    assert.equal(d.notify, true, cls);
+    assert.ok(d.remedies.includes("handoff"), "explicit owner choice remains possible");
+  }
+});
