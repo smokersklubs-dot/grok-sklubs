@@ -1,3 +1,4 @@
+import { registerPlushPreferenceRoutes } from "./plush-preferences.js";
 import { body, fail, HttpError } from "./routeinput.js"; import { isLocale } from "./clientshared/locales.js"; import type { Locale } from "./shared.js";
 import { registerSectionRoutes } from "./sectionroutes.js"; import { reopenThread } from "./threadmeta.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { registerBrandKitRoutes } from "./brandkitroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js";
 import { createHash } from "node:crypto";
@@ -510,7 +511,7 @@ api.use("*", async (c, next) => {
   await next();
 });
 registerHostedPrivate(api);
-registerTripoRoutes(api); // Tripo 3D production studio, owner only (tripo/routes.ts, docs/TRIPO-PRODUCTION.md)
+registerPlushPreferenceRoutes(api); registerTripoRoutes(api); // Tripo 3D production studio, owner only (tripo/routes.ts, docs/TRIPO-PRODUCTION.md)
 registerConnectorCatalog(api);
 registerGithubActivity(api,throttle);
 registerGithubIssueRoutes(api,throttle);
