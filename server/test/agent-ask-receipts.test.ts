@@ -5,16 +5,18 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { agentAskReceipts, addAskHistoryAck } from "../src/migrations/040-agent-ask-receipts.js";
-import { hasAskReceipt, recordAskReceipt, markAskHistoryStored, AskReceiptConflict, type AskReceiptScope } from "../src/agent/ask-receipts.js";
+import { addAskRecovery } from "../src/migrations/041-agent-ask-recovery.js";
+import { hasAskReceipt, recordAskReceipt, markAskHistoryStored, stageAskRecovery, pendingAskRecoveries, finishAskRecovery, AskReceiptConflict, type AskReceiptScope } from "../src/agent/ask-receipts.js";
 
 const scope: AskReceiptScope = { userId:"u1", askId:"ask-1", askerId:"a", responderId:"b", askerGeneration:1, responderGeneration:1 };
 function fixture(run: (db: DatabaseSync, file: string) => void) {
   const dir = mkdtempSync(join(tmpdir(),"ask-receipt-")), file = join(dir,"db.sqlite");
   const db = new DatabaseSync(file);
   try {
-    db.exec("PRAGMA foreign_keys=ON; CREATE TABLE users(id TEXT PRIMARY KEY); CREATE TABLE bots(id TEXT PRIMARY KEY,user_id TEXT,generation INTEGER,kind TEXT); CREATE TABLE bot_queue(id INTEGER PRIMARY KEY,bot_id TEXT); INSERT INTO users VALUES('u1'),('u2'); INSERT INTO bots VALUES('a','u1',1,'agent'),('b','u1',1,'agent'),('c','u2',1,'agent');");
+    db.exec("PRAGMA foreign_keys=ON; CREATE TABLE users(id TEXT PRIMARY KEY); CREATE TABLE bots(id TEXT PRIMARY KEY,user_id TEXT,generation INTEGER,kind TEXT,hidden INTEGER DEFAULT 0); CREATE TABLE private_bots(bot_id TEXT PRIMARY KEY); CREATE TABLE bot_shares(bot_id TEXT PRIMARY KEY); CREATE TABLE bot_queue(id INTEGER PRIMARY KEY,bot_id TEXT); INSERT INTO users VALUES('u1'),('u2'); INSERT INTO bots(id,user_id,generation,kind) VALUES('a','u1',1,'agent'),('b','u1',1,'agent'),('c','u2',1,'agent');");
     agentAskReceipts(db);
     addAskHistoryAck(db);
+    addAskRecovery(db);
     run(db,file);
   } finally { db.close(); rmSync(dir,{recursive:true,force:true}); }
 }
@@ -89,7 +91,7 @@ test("committed history ACK survives reopen; a second connection cannot overwrit
   } finally {peer.close();}
 }));
 test("identical ask IDs are isolated by account and ACK requires the original responder scope",()=>fixture(db=>{
-  db.exec("INSERT INTO bots VALUES('d','u2',1,'agent'); INSERT INTO bots VALUES('e','u1',1,'agent')");
+  db.exec("INSERT INTO bots(id,user_id,generation,kind) VALUES('d','u2',1,'agent'); INSERT INTO bots(id,user_id,generation,kind) VALUES('e','u1',1,'agent')");
   const foreign={...scope,userId:"u2",askerId:"c",responderId:"d"};
   recordAskReceipt(db,scope,"live_offered");
   assert.equal(hasAskReceipt(db,foreign),false);
@@ -99,4 +101,51 @@ test("identical ask IDs are isolated by account and ACK requires the original re
   assert.equal(markAskHistoryStored(db,foreign),true);
   assert.equal(db.prepare("SELECT history_stored_at FROM agent_ask_receipts WHERE user_id='u1'").get()?.history_stored_at,null);
   assert.equal(markAskHistoryStored(db,scope),true);
+}));
+
+test("temporary reply survives reopening, one recovery wins, and staged content is cleared",()=>fixture((db,file)=>{
+  recordAskReceipt(db,scope,"live_offered");
+  assert.equal(stageAskRecovery(db,scope,"scrubbed result"),true);
+  const peer = new DatabaseSync(file);
+  try {
+    assert.equal(pendingAskRecoveries(peer)[0].recoveryText,"scrubbed result");
+    assert.equal(finishAskRecovery(peer,scope,"notice"),true);
+    assert.equal(finishAskRecovery(db,scope,"notice"),false);
+    assert.deepEqual(pendingAskRecoveries(db),[]);
+    assert.equal(db.prepare("SELECT recovery_text FROM agent_ask_receipts").get()?.recovery_text,null);
+  } finally {peer.close();}
+}));
+test("confirmation clears the temporary result; recovery cannot override ACK",()=>fixture(db=>{
+  recordAskReceipt(db,scope,"live_offered");
+  assert.equal(stageAskRecovery(db,scope,"result"),true);
+  assert.equal(markAskHistoryStored(db,scope),true);
+  assert.equal(finishAskRecovery(db,scope,"notice"),false);
+  assert.deepEqual(pendingAskRecoveries(db),[]);
+  assert.equal(db.prepare("SELECT recovery_text FROM agent_ask_receipts").get()?.recovery_text,null);
+}));
+test("private, shared, hidden and stale agents cannot stage or restore a reply",()=>fixture(db=>{
+  recordAskReceipt(db,scope,"live_offered");
+  db.exec("INSERT INTO private_bots VALUES('b')");
+  assert.equal(stageAskRecovery(db,scope,"private"),false);
+  db.exec("DELETE FROM private_bots; INSERT INTO bot_shares VALUES('a')");
+  assert.equal(stageAskRecovery(db,scope,"shared"),false);
+  db.exec("DELETE FROM bot_shares; UPDATE bots SET hidden=1 WHERE id='b'");
+  assert.equal(stageAskRecovery(db,scope,"hidden"),false);
+  db.exec("UPDATE bots SET hidden=0 WHERE id='b'");
+  assert.equal(stageAskRecovery(db,scope,"allowed"),true);
+  db.exec("UPDATE bots SET generation=2 WHERE id='a'");
+  assert.equal(finishAskRecovery(db,scope,"notice"),false);
+  assert.equal(finishAskRecovery(db,scope,"unavailable"),true);
+  assert.equal(db.prepare("SELECT recovery_text FROM agent_ask_receipts").get()?.recovery_text,null);
+}));
+test("a rolled-back notice recovery stays pending and an oversized result is bounded",()=>fixture(db=>{
+  recordAskReceipt(db,scope,"live_offered");
+  assert.equal(stageAskRecovery(db,scope,"x".repeat(20000)),true);
+  assert.ok(pendingAskRecoveries(db)[0].recoveryText!.length<=12000);
+  db.exec("BEGIN IMMEDIATE");
+  assert.equal(finishAskRecovery(db,scope,"notice"),true);
+  db.exec("ROLLBACK");
+  assert.equal(pendingAskRecoveries(db).length,1);
+  addAskRecovery(db);
+  assert.equal(pendingAskRecoveries(db).length,1);
 }));

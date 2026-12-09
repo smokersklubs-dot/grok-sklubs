@@ -27,12 +27,49 @@ export function recordAskReceipt(db: DatabaseSync, scope: AskReceiptScope, dispo
  * Invoke in the same SQLite transaction as the caller's history write.
  */
 export function markAskHistoryStored(db: DatabaseSync, scope: AskReceiptScope): boolean {
-  const result = db.prepare(`UPDATE agent_ask_receipts SET history_stored_at = ?
+  const result = db.prepare(`UPDATE agent_ask_receipts SET history_stored_at = ?, recovery_text = NULL
     WHERE user_id = ? AND ask_id = ? AND asker_id = ? AND responder_id = ?
       AND asker_generation = ? AND responder_generation = ? AND disposition = 'live_offered'
       AND history_stored_at IS NULL
       AND EXISTS (SELECT 1 FROM bots b WHERE b.id = asker_id AND b.user_id = agent_ask_receipts.user_id
         AND b.generation = asker_generation AND b.kind = 'agent')`)
     .run(Date.now(),scope.userId,scope.askId,scope.askerId,scope.responderId,scope.askerGeneration,scope.responderGeneration);
+  return Number(result.changes) === 1;
+}
+
+const scopeWhere = "user_id = ? AND ask_id = ? AND asker_id = ? AND responder_id = ? AND asker_generation = ? AND responder_generation = ?";
+const scopeValues = (s: AskReceiptScope) => [s.userId,s.askId,s.askerId,s.responderId,s.askerGeneration,s.responderGeneration] as const;
+const pendingWhere = "disposition = 'live_offered' AND history_stored_at IS NULL AND recovery_checked_at IS NULL";
+// Re-evaluate account, generation, and private/share boundaries inside the write transaction.
+const eligible = `EXISTS (SELECT 1 FROM bots a JOIN bots b ON b.id = agent_ask_receipts.responder_id
+  WHERE a.id = agent_ask_receipts.asker_id AND a.user_id = agent_ask_receipts.user_id AND b.user_id = a.user_id
+    AND a.generation = agent_ask_receipts.asker_generation AND b.generation = agent_ask_receipts.responder_generation
+    AND a.kind = 'agent' AND b.kind = 'agent' AND a.hidden = 0 AND b.hidden = 0
+    AND NOT EXISTS (SELECT 1 FROM private_bots p WHERE p.bot_id IN (a.id,b.id))
+    AND NOT EXISTS (SELECT 1 FROM bot_shares s WHERE s.bot_id IN (a.id,b.id)))`;
+
+/** Caller must scrub secrets before staging. Bound the temporary result, never retain it for shared/private bots. */
+export function stageAskRecovery(db: DatabaseSync, scope: AskReceiptScope, scrubbed: string): boolean {
+  const bounded = scrubbed.length > 12000 ? scrubbed.slice(0,11980) + "\n[truncated]" : scrubbed;
+  if (!bounded.trim()) return false;
+  const r = db.prepare(`UPDATE agent_ask_receipts SET recovery_text = ? WHERE ${scopeWhere}
+    AND ${pendingWhere} AND recovery_text IS NULL AND ${eligible}`).run(bounded,...scopeValues(scope));
+  return Number(r.changes) === 1;
+}
+
+export type PendingAskRecovery = AskReceiptScope & { recoveryText: string | null };
+/** Internal cold-start scan only, never expose temporary payloads through an API. */
+export function pendingAskRecoveries(db: DatabaseSync, limit = 1000): PendingAskRecovery[] {
+  return db.prepare(`SELECT user_id AS userId, ask_id AS askId, asker_id AS askerId, responder_id AS responderId,
+    asker_generation AS askerGeneration, responder_generation AS responderGeneration, recovery_text AS recoveryText
+    FROM agent_ask_receipts WHERE ${pendingWhere} ORDER BY created_at, user_id, ask_id LIMIT ?`)
+    .all(Math.min(1000,Math.max(1,Math.floor(limit)))) as PendingAskRecovery[];
+}
+
+/** Mark within the same transaction as the native notice or owner audit. Clears staged text in either case. */
+export function finishAskRecovery(db: DatabaseSync, scope: AskReceiptScope, status: "notice" | "unavailable"): boolean {
+  const gate = status === "notice" ? ` AND recovery_text IS NOT NULL AND ${eligible}` : "";
+  const result = db.prepare(`UPDATE agent_ask_receipts SET recovery_checked_at = ?, recovery_status = ?, recovery_text = NULL
+    WHERE ${scopeWhere} AND ${pendingWhere}${gate}`).run(Date.now(),status,...scopeValues(scope));
   return Number(result.changes) === 1;
 }

@@ -41,6 +41,7 @@ import { memberPrefs } from "./037-member-prefs.js";
 import { audienceHolds } from "./038-audience-holds.js";
 import { nativeTerminalRegistry } from "./039-native-terminal-registry.js";
 import { agentAskReceipts, addAskHistoryAck } from "./040-agent-ask-receipts.js";
+import { addAskRecovery } from "./041-agent-ask-recovery.js";
 
 /**
  * Versioned migrations (SK-P0-05). The database's version is SQLite's own `PRAGMA user_version` (0 on a database made
@@ -95,6 +96,7 @@ export const MIGRATIONS: Migration[] = [
   // Re-run the additive main migrations idempotently for pre-release databases that used draft numbers 37/38.
   { version: 39, name: "native-terminal-registry", up(db) { memberPrefs(db); nativeTerminalRegistry(db); } },
   { version: 40, name: "agent-ask-receipts", up(db) { audienceHolds(db); agentAskReceipts(db); addAskHistoryAck(db); } },
+  { version: 41, name: "agent-ask-recovery", up: addAskRecovery },
 ];
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 
