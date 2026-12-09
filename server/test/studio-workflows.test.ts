@@ -408,13 +408,17 @@ test("CS05: existing Studio reader inspects only its owner's attached image, wit
  const png=await sharp({create:{width:64,height:32,channels:3,background:"#445566"}}).png().toBuffer();
  const asset=storeBytes(bot.id,"uploads","cs05-local.png",png).path;
  const unrelated=storeBytes(bot.id,"uploads","cs05-unrelated.png",png).path;
+ const reference=storeBytes(bot.id,"uploads","cs05-reference.png",await sharp({create:{width:64,height:32,channels:3,background:"#445566"}}).png().toBuffer()).path;
  const ctx={bot,user:owner,depth:0,origin:"user",signal:new AbortController().signal};
- const made=await videoStudioTool.run({...story,scenes:[{...story.scenes[0],media:asset}]},ctx);
+ const made=await videoStudioTool.run({...story,scenes:[{...story.scenes[0],media:asset},{...story.scenes[0],media:reference}]},ctx);
  assert.equal(made.isError,undefined,String(made.content));
  const name=String(made.content).match(/artifact-video-[a-f0-9-]{36}/)?.[0];assert.ok(name);
  const version=pageVersions.list(bot.id,"artifacts/"+name+".html")[0].id;
  const read=await studioReadTool.run({name,asset},ctx);assert.equal(read.isError,undefined,String(read.content));
  const report=JSON.parse(String(read.content));assert.equal(report.width,64);assert.equal(report.palette[0].color,"#445566");
+ const compared=await studioReadTool.run({name,asset,asset_reference:reference},ctx);
+ assert.equal(compared.isError,undefined,String(compared.content));assert.equal(JSON.parse(String(compared.content)).comparison.pixelDifference,0);
+ assert.equal((await studioReadTool.run({name,asset,asset_reference:unrelated},ctx)).isError,true);
  assert.equal((await studioReadTool.run({name,asset:unrelated},ctx)).isError,true);
  assert.equal((await studioReadTool.run({name,asset},{...ctx,user:other})).isError,true);
  assert.equal((await studioReadTool.run({name,asset,item:"shot-1"},ctx)).isError,true);
