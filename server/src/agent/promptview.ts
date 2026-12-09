@@ -54,5 +54,6 @@ export function promptView(bot: BotRecord, user: UserRecord): PromptView {
     context: { chars, tokens: tokens(chars), compactAt, percent: compactAt > 0 ? Math.min(100, Math.round((chars / compactAt) * 100)) : 0 },
     profileShared: !!(p.name || p.timezone || p.company || p.preferences),
     noLearn: memoryPrefs.noLearn(bot.id),
+    autoLearn: settings.memory(user.id).autoCapture,
   };
 }

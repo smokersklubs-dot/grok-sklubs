@@ -154,6 +154,7 @@ any route. Tokens are refreshed before they expire and on a 401; when the refres
 | PUT | `/checkins` | partial `CheckinSettings` | `CheckinSettings` |
 | POST | `/checkins/now` | – | `{ ok }` |
 | GET | `/usage` | – | `UsageSummary` |
+| GET | `/usage/per-task` | – | V1-058 « Par tâche terminée » (`usagepertask.ts`): `{ windowDays: 7, minTasks: 3, current, previous, trend, days[14] }`. `current` / `previous` (last 7 UTC days / the 7 before): `{ tasks, kinds: { routine, background, board }, time, cost, tokens }`, each average `{ value (ms, USD, tokens; null under minTasks), n }`. Only what is recorded: routine runs ended done/quiet (time, cost), background tasks done (time; tokens and cost from their helper's usage lines), work-board tasks done (time only). `trend`: change of each average (0.25 = +25 %), null when either side is too thin. `days`: `{ day, tasks, ms, usd, tokens }`, null on a day with nothing measured |
 | GET | `/usage/cache` | – | `{ days: 30, total, byModel[], byBot[] }`, each with `inputTokens`, `cachedTokens`, `rate` (0–1): the share of the prompt the providers served again from their cache over the last 30 days, for the account, per model and per bot (12 rows each at most; `usagecache.ts`) |
 | PUT | `/usage/budget` | `{ budgetUsd: number \| null }` | `UsageSummary` |
 | GET | `/usage/caps` | – | `UsageCapsView` (today / this month per bot and account, caps measured; see docs/PLAFONDS.md) |

@@ -114,6 +114,16 @@ recherche (accents, pluriels, formes collées). Chaque ligne finit par la date d
 - **« Ne rien retenir »** (Réglages du bot → Mémoire) : tant que c'est activé, ce bot n'apprend plus rien de sa
   conversation et `memory_save` refuse — sauf si tu lui demandes toi-même, en toutes lettres, de retenir quelque chose
   (« retiens que… »). Les notes déjà là restent.
+- **Retenu ou non, sous les yeux (V1-081)** : au-dessus de la zone de saisie, à côté de la jauge de contexte, une petite
+  étiquette dit ce que le bot garde de cette conversation, lu sur le serveur (`noLearn` et `autoLearn` de
+  `GET /bots/:id/prompt-view`) : **« Mémoire active »** (discrète ; sur téléphone, seulement son icône), **« Mémoire
+  réduite »** (l'apprentissage automatique est coupé pour le compte, Réglages → Mémoire : le bot ne garde que ce qu'il
+  note lui-même ou ce que tu lui demandes) ou **« Ne retient rien »** (« Ne rien retenir » est activé pour ce bot). Au
+  survol ou au clavier, une bulle explique, et rappelle que les messages restent dans l'historique de la conversation.
+  Un clic ouvre le bon réglage : l'onglet Mémoire du bot, déroulé jusqu'à « Ne rien retenir », ou Réglages → Mémoire
+  pour l'apprentissage automatique. Au doigt, le premier toucher montre la bulle, avec le même bouton dedans.
+  L'étiquette suit tout de suite un changement de « Ne rien retenir » fait dans les réglages
+  (`web/src/components/ComposerMemory.tsx`, `web/src/lib/memoryindicator.ts`).
 
 ## La fiche sur moi, commune à tous tes bots
 
