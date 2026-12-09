@@ -28,15 +28,15 @@ export function Final({ onSignup, go }: { onSignup: () => void; go: (id: string)
   );
 }
 
-/** The dark footer: the name and promise, the page's sections, downloads, legal links, the notices. */
-export function Foot({ product, legal }: { product: ReactNode; legal: ReactNode }) {
+/** The dark footer of the public pages (landing and /telecharger): the name and promise, sections, downloads, legal links, the notices. */
+export function Foot({ product, legal, get }: { product: ReactNode; legal: ReactNode; get?: ReactNode }) {
   const t = useT();
   return (
     <footer className="lx-foot">
       <div className="lx-fg">
         <div><p className="lx-flogo">{BRAND}</p><p>{t("lp.foot.tag")}</p><p className="lx-fine">{t("ln.foot.indep")}</p></div>
         <nav aria-label={t("lx.foot.product")}><h2>{t("lx.foot.product")}</h2>{product}</nav>
-        <nav aria-label={t("ln.nav.download")}><h2>{t("ln.nav.download")}</h2><a href="#download">{t("lx.foot.apps")}</a><a href="/telecharger">{t("lp.foot.apps")}</a></nav>
+        <nav aria-label={t("ln.nav.download")}><h2>{t("ln.nav.download")}</h2>{get ?? <><a href="#download">{t("lx.foot.apps")}</a><a href="/telecharger">{t("lp.foot.apps")}</a></>}</nav>
         <nav aria-label={t("lx.foot.legal")}><h2>{t("lx.foot.legal")}</h2>{legal}</nav>
       </div>
       <div className="lx-fb"><span>© {new Date().getFullYear()} {BRAND}</span><span>{t("lx.foot.notice")}</span></div>

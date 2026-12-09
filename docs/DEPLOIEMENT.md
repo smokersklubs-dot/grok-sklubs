@@ -374,7 +374,7 @@ bouton en avant et liste :
   [page des versions GitHub](https://github.com/smokersklubs-dot/grok-sklubs/releases) ;
 - les étapes pour l'**iPhone et l'iPad** (écran d'accueil, pas d'application native).
 
-La liste vient de `GET /api/downloads` (public, aucune donnée personnelle). Les mêmes fichiers d'ordinateur sont aussi
+La liste vient de `GET /api/downloads` (public, aucune donnée personnelle) ; rien n'est inventé : une plateforme sans fichier le dit, et la commande d'installation Linux en une ligne n'apparaît que si le serveur en déclare une (`install`). La page suit la DA de la page d'accueil (`web/src/components/DownloadPage.tsx`, sections dans `web/src/components/download/`, styles `lx-*.css`, `download.css`, `dlx.css`). Les mêmes fichiers d'ordinateur sont aussi
 proposés dans **Réglages › Ordinateurs** pour installer le Relais.
 
 Les fichiers pour ordinateur pèsent 100 à 160 Mo : GitHub refuse tout fichier de plus de 100 Mo dans un dépôt, donc

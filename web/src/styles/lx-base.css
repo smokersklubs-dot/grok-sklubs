@@ -25,7 +25,7 @@
   --lx-display: "Bricolage Grotesque", "Inter", system-ui, sans-serif;
   /* The app's tokens, light, for the shared parts (PublicNav, AndroidInstall's buttons). */
   --pub-bg: #f7f4f0; --pub-tint: #efeae4; --pub-card: rgba(255, 253, 251, 0.8); --pub-card-solid: #fffdfb;
-  --pub-line: rgba(29, 26, 34, 0.08); --pub-line-2: rgba(29, 26, 34, 0.15);
+  --pub-line: rgba(29, 26, 34, 0.08); --pub-line-2: rgba(29, 26, 34, 0.15); --pub-shadow: 0 1px 1px rgba(43, 33, 48, 0.04), 0 8px 24px -8px rgba(43, 33, 48, 0.12);
   --bg: #f7f4f0; --surface: #fffdfb; --surface-2: #f3efea; --surface-3: #e9e4de; --border: #e7e1da; --border-strong: #cec6be;
   --text: #1e1c22; --text-2: #4c4852; --text-3: #5a5560; --ink: #1d1a22; --ink-fg: #fffdfb; --accent: #1d1a22; --accent-fg: #fffdfb;
   --accent-hover: #3a3342; --accent-soft: #ece8ee; --brand: #4a3f57; --brand-soft: #ece8ee; --focus: #4a3f57;
