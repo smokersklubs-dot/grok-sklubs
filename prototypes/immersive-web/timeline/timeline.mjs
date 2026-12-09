@@ -33,7 +33,7 @@ export function sample(sceneInput,timelineInput,time,{reducedMotion=false}={}){
   for(const t of timeline.tracks)byId.get(t.layer)[t.property]=valueAt(t.keys,at);
   return frames;
 }
-export function scrollTime(progress,duration){if(!Number.isFinite(progress)||!num(duration,.1,120))fail('Invalid scroll time');return clamp(progress,0,1)*duration;}
+export function scrollTime(progress,duration){if(!Number.isFinite(progress)||!num(duration,.1,600))fail('Invalid scroll time');return clamp(progress,0,1)*duration;}
 export function upsertKey(input,scene,layer,property,key){
   const t=validateTimeline(input,scene),tracks=t.tracks.slice();let i=tracks.findIndex(x=>x.layer===layer&&x.property===property);
   if(i<0){i=tracks.length;tracks.push({layer,property,keys:[]});}
