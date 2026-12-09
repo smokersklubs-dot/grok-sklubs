@@ -180,7 +180,11 @@ export async function prepareDeliveryWorkspace(userId: string, taskId: string): 
           fresh.bot_id !== bot.id || !workspaceCanPrepare({state: fresh.state, armed: armedOf(taskId), botId: fresh.bot_id}, {phase: current.phase, prNumber: current.pr_number}) ||
           branchInUse(d.repo, target.branch, taskId))
         throw new DeliveryError(409, "The task changed while preparing its clone. The new files were kept; no task was switched.");
-      q.run("UPDATE board_pr SET folder = ?, branch = ?, phase = 'idle', note = '', pending = '', pushed_sha = '', updated_at = ? WHERE task_id = ? AND user_id = ?", target.folder, target.branch, now(), taskId, userId);
+      // A clone does not inherit local Git identity. Preserve the configured/source identity
+      // in the existing delivery record; the first push approval remains unchanged.
+      const name = d.ident_name || cfg["user.name"] || "", email = d.ident_email || cfg["user.email"] || "";
+      const usable = !!name && !!email && !/[<>\n]/.test(name) && /^[^\s@<>]+@[^\s@<>]+$/.test(email);
+      q.run("UPDATE board_pr SET folder = ?, branch = ?, ident_name = ?, ident_email = ?, phase = 'idle', note = '', pending = '', pushed_sha = '', updated_at = ? WHERE task_id = ? AND user_id = ?", target.folder, target.branch, usable ? name : "", usable ? email : "", now(), taskId, userId);
     });
     return deliveryView(taskId)!;
   } finally { preparing.delete(taskId); }
