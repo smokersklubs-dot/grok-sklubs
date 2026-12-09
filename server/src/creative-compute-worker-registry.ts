@@ -89,6 +89,27 @@ export function createCreativeWorkerRegistry(db:DatabaseSync,clock:()=>number=Da
    if(!ident(id))return null;const row=get(id);
    return row&&live(row,clock())&&qualified(id)===true?offer(row):null;
   },
+  // Host-only bridge contract for Contabo reserve_machine. The callback must
+  // be an independently authenticated hardware/Guardian provider, not a worker
+  // heartbeat, browser or model value. No transport or execution is enabled.
+  reservationObservation(id:string,qualified:(id:string)=>boolean,measure:(id:string)=>{worker:string;observed_at_ms:number;guardian_green:boolean;cpu:number;ram:number;storage:number}|null){
+   try{
+    if(!ident(id))return null;
+    const before=get(id),now=clock();
+    if(!before||!live(before,now)||qualified(id)!==true||!before.session)return null;
+    const measured=measure(id),after=get(id),current=clock();
+    if(!after||after.session!==before.session||!live(after,current)||qualified(id)!==true||
+       !measured||measured.worker!==id||measured.guardian_green!==true||
+       !Number.isSafeInteger(measured.observed_at_ms)||measured.observed_at_ms<1||
+       measured.observed_at_ms>current||current-measured.observed_at_ms>5000||
+       ![measured.cpu,measured.ram,measured.storage].every(v=>Number.isSafeInteger(v)&&v>=0)||
+       measured.storage>1048576)return null;
+    const p=profile(after);
+    return {worker:id,generation:digest(after.session!),observed_at_ms:measured.observed_at_ms,
+     qualified:true,guardian_green:true,gpu_qualified:false,cpu:Math.min(p.capacity.cpu,measured.cpu),
+     ram:Math.min(p.capacity.ramMiB,measured.ram),gpu:0,vram:0,storage:measured.storage};
+   }catch{return null;}
+  },
   // Host-only opaque generation, not returned in status or user-facing tools.
   generation(id:string):string|null{
    if(!ident(id))return null;const row=get(id);
