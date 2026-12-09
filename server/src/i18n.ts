@@ -757,6 +757,15 @@ const FR: Record<string, string> = {
   "The text colour is not readable enough on the background (contrast under 4.5:1). Choose a darker or lighter one.": "La couleur du texte n’est pas assez lisible sur le fond (contraste sous 4,5:1). Choisis-en une plus foncée ou plus claire.",
   "A font name has letters, digits, spaces and dashes only.": "Un nom de police contient seulement des lettres, des chiffres, des espaces et des tirets.",
   "The logo must be a file of the library, such as brand/logo.svg.": "Le logo doit être un fichier de la bibliothèque, par exemple brand/logo.svg.",
+  // V1-040/045 « Ce que le bot sait de moi » (memberprefs.ts)
+  "Saving a preference for this person": "Note une préférence de cette personne",
+  "Forgetting a preference of this person": "Oublie une préférence de cette personne",
+  "Write the preference first.": "Écris d'abord la préférence.",
+  "A preference is 300 characters at most.": "Une préférence fait 300 caractères au maximum.",
+  "This bot already keeps 40 preferences for you: delete one first.": "Ce bot garde déjà 40 préférences pour toi : supprimes-en une d'abord.",
+  "That preference does not exist.": "Cette préférence n'existe pas.",
+  "This page is for the people the bot is shared with: as its owner, you manage its memory in its settings.": "Cette page est pour les personnes avec qui le bot est partagé : comme tu en es le propriétaire, tu gères sa mémoire dans ses réglages.",
+  "That person has no preference with this bot.": "Cette personne n'a aucune préférence avec ce bot.",
 };
 
 Object.assign(FR, { ...INLINE_FR, ...FR }, BEHAVIOUR_FR, SECURITY_FR, COMFORT_FR, TURN_FR, COMFORT7_FR, WAVE7_FR, LOOPPLUS_FR, MEDIA_FR, FINISH_FR, BOTCARE_FR, MODELVOICE_FR, COMPUTERSHARE_FR, PACE_FR, MEETINGBOT_FR, ANDROIDUSB_FR, CHANNELS_FR, CHATUI_FR, DESKTOP_FR, MEMRESEARCH_FR, PAGESAFETY_FR, LOADFIX_FR, ERRORS_FR, PRECHECK_FR, TABLEAU_FR, FACTS_FR, BRIEF_FR); // Lot 1 security texts (securityi18n.ts); comfort batch (comforti18n.ts); turn control (turni18n.ts)

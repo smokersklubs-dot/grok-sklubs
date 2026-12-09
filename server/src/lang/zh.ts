@@ -3028,4 +3028,12 @@ export const zh: Record<string, string> = {
   "Question sent to {name}: “{question}”. Their answer comes back here.": "问题已发送给 {name}：「{question}」。回答会回到这里。",
   "{name}, I need your decision: “{question}”. Answer under « Decisions waiting for you » in the workspace {workspace}.": "{name}，我需要你的决定：「{question}」。请在工作区 {workspace} 的「等你决定的事项」中回答。",
   "{name} answered: “{answer}”": "{name} 回答：「{answer}」",
+  "Saving a preference for this person": "正在保存此人的偏好",
+  "Forgetting a preference of this person": "正在忘记此人的一项偏好",
+  "Write the preference first.": "请先写下偏好。",
+  "A preference is 300 characters at most.": "一条偏好最多 300 个字符。",
+  "This bot already keeps 40 preferences for you: delete one first.": "这个机器人已为你保存了 40 条偏好：请先删除一条。",
+  "That preference does not exist.": "那条偏好不存在。",
+  "This page is for the people the bot is shared with: as its owner, you manage its memory in its settings.": "此页面供共享此机器人的成员使用：作为所有者，你在它的设置里管理它的记忆。",
+  "That person has no preference with this bot.": "此人在这个机器人上没有任何偏好。",
 };

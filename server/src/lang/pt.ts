@@ -3028,4 +3028,12 @@ export const pt: Record<string, string> = {
   "Question sent to {name}: “{question}”. Their answer comes back here.": "Pergunta enviada a {name}: «{question}». A resposta volta para aqui.",
   "{name}, I need your decision: “{question}”. Answer under « Decisions waiting for you » in the workspace {workspace}.": "{name}, preciso da tua decisão: «{question}». Responde em «Decisões à tua espera» no espaço {workspace}.",
   "{name} answered: “{answer}”": "{name} respondeu: «{answer}»",
+  "Saving a preference for this person": "Guarda uma preferência desta pessoa",
+  "Forgetting a preference of this person": "Esquece uma preferência desta pessoa",
+  "Write the preference first.": "Escreve primeiro a preferência.",
+  "A preference is 300 characters at most.": "Uma preferência tem no máximo 300 caracteres.",
+  "This bot already keeps 40 preferences for you: delete one first.": "Este bot já guarda 40 preferências para ti: apaga uma primeiro.",
+  "That preference does not exist.": "Essa preferência não existe.",
+  "This page is for the people the bot is shared with: as its owner, you manage its memory in its settings.": "Esta página é para as pessoas com quem o bot é partilhado: como dono, geres a memória dele nas definições.",
+  "That person has no preference with this bot.": "Essa pessoa não tem nenhuma preferência com este bot.",
 };

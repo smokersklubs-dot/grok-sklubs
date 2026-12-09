@@ -279,6 +279,8 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     // V1-073 (templatepublish.ts): a template A published with a link (unpublishing is the author's alone; 404 for anyone else).
     "published:id": ids.pub,
     // Spec 09 V1-032/V1-034 (teambriefroutes.ts) reuse "versions:id" (version 1 of A's team brief) and "tasks:taskId" above.
+    // V1-040/045 (memberprefs.ts): a preference line (only its person may change it), a person whose lines the owner deletes.
+    "prefs:prefId": "mp_alpha", "member-prefs:uid": userA,
   };
   if (param === "action" && prev2 === "reach") return "login";
   if (param === "rid" && prev2 === "resources") return "a_conn";
@@ -357,6 +359,8 @@ const VIEWER_SHARED: Record<string, number> = {
   "POST /bots/:id/read": 200, // answers ok without changing anything: the unread mark is the owner's
   // « Écouter les réponses » (voice/speak.ts): who may read the chat may listen to it. Row 1 is A's own message, not a reply.
   "POST /bots/:id/rows/:seq/speak": 400,
+  // « Ce que le bot sait de moi » (memberprefs.ts): their own lines only (none here); deleting all of them deletes only theirs.
+  "GET /bots/:id/about-me": 200, "DELETE /bots/:id/about-me/prefs": 200,
 };
 /** Workspace routes a viewer of A's workspace may read (the workspace itself, not A's private things). */
 const VIEWER_WORKSPACE: Record<string, number> = {

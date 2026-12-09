@@ -149,6 +149,18 @@ Quand tu partages un bot avec un espace de travail, **chaque personne a sa propr
 
 En mode privé, le membre peut envoyer des messages par la reconnaissance vocale du navigateur dans sa propre conversation. L’enregistrement d’appel et la voix gérée par le serveur utilisent le chat principal. Ils sont réservés au propriétaire en mode privé. Ce qu’un membre demande au bot de retenir va dans la mémoire du bot. Voir `server/src/memberchats.ts` et `server/test/member-private-chats.test.ts`.
 
+## Préférences par personne avec un bot partagé (09/12/2026)
+
+Avec un bot partagé en **conversations privées**, chaque personne de l'espace peut avoir **ses propres préférences** (« réponses courtes », « tutoiement », « m'envoyer les comptes rendus le lundi »…) :
+
+- **Qui les écrit** : la personne elle-même, dans le panneau « Ce que le bot sait de moi » (à droite du chat du bot partagé), ou le bot, quand elle le lui demande dans sa conversation (outil `member_pref_save`, visible comme une étape ; pas de carte d'accord : c'est sans risque). 40 lignes au plus, 300 caractères chacune ; un mot de passe ou une clé collés sont masqués.
+- **Quand elles servent** : seulement quand le bot répond à **cette personne**, dans **sa** conversation privée. Jamais quand il travaille pour toi, pour un autre membre, pour une routine ou un autre bot. Elles ne sont pas mises dans la mémoire du bot : dans la conversation d'un membre, le bot ne peut pas enregistrer de note dans sa mémoire (`memory_save` refuse), car sa mémoire est la tienne et sert à tout le monde.
+- **Qui les voit** : la personne (elle peut les modifier, en supprimer une ou tout effacer). **Toi, propriétaire du bot**, tu vois combien chaque personne en a (Réglages du bot → Partage), **pas ce qu'elles disent** : c'est leur liste. Tu peux tout effacer pour une personne (par exemple quand elle part). Les administrateurs et les autres membres n'en voient rien. Rappel : tu peux toujours lire les conversations privées (règle ci-dessus) ; le panneau le dit à la personne.
+- **Quand elles disparaissent** : quand la personne quitte l'espace ou en est retirée, quand tu arrêtes de partager le bot (ou le partages avec un autre espace), quand le bot ou l'espace est supprimé.
+- En conversation **« Communes »**, les préférences sont gardées mais **pas utilisées** (tout le monde lirait ce qui en découle).
+
+Le panneau dit aussi, sans rien cacher, ce que le bot utilise d'autre : tes consignes, sa mémoire (la tienne, dont il ne doit pas révéler le contenu privé) et la conversation elle-même.
+
 ## Code QR du téléphone, code par e-mail (29/11/2026)
 
 - **Connecter mon téléphone** (Réglages → Sécurité) : un code QR à usage unique, valable 2 minutes, jamais le mot de passe ; l'appli demande « Se connecter à <adresse> ? » avant de s'en servir ; l'alerte « nouvel appareil » part comme pour toute connexion ; chaque téléphone connecté ainsi est listé et peut être déconnecté.

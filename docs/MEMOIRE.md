@@ -251,6 +251,10 @@ Réglages → **Activité** : une ligne « Notes recalled for … » par message
 en anglais, comme le reste de ce journal). Les notes rappelées sont aussi marquées « utilisées » (date de dernier
 usage).
 
+## Les préférences de chaque personne d'un bot partagé
+
+La mémoire d'un bot est celle de son propriétaire. Quand le bot est partagé avec un espace (conversations privées), chaque personne a en plus **sa propre petite liste de préférences** avec lui, qu'elle voit et gère dans « Ce que le bot sait de moi ». Le bot ne s'en sert que quand il répond à cette personne, et ne les copie jamais dans sa mémoire. Le propriétaire voit seulement combien chaque personne en a. Détails et règles : [SECURITE.md](SECURITE.md), section « Préférences par personne avec un bot partagé ».
+
 ## Ajouts du 23/11/2026
 
 - **Doublons** : quand un bot veut retenir une chose qu'il sait déjà, il te le dit (« déjà retenu ») au lieu de l'écrire deux fois.
