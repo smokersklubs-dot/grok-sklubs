@@ -29,7 +29,7 @@ function refresh(){
   const l=getLayer();$('opacity').value=l.opacity;$('x').value=l.travel.x;$('y').value=l.travel.y;
   $('undo').disabled=!h.canUndo;$('redo').disabled=!h.canRedo;
   $('up').disabled=s.layers.at(-1).id===selected;$('down').disabled=s.layers[0].id===selected;
-  if(stage){const w=$('canvas').clientWidth,scale=w/s.canvas.width;stage.width(w);stage.height(s.canvas.height*scale);stage.scale({x:scale,y:scale});$('canvas').style.aspectRatio=s.canvas.width+'/'+s.canvas.height;}
+  if(stage){const w=$('canvas').clientWidth,scale=Math.min(w/s.canvas.width,1000/s.canvas.height);stage.width(s.canvas.width*scale);stage.height(s.canvas.height*scale);stage.scale({x:scale,y:scale});$('canvas').style.aspectRatio='auto';$('canvas').style.height=Math.ceil(s.canvas.height*scale)+'px';}
   if(ready){
     for(const [id,n] of nodes){if(!s.layers.some(l=>l.id===id)){n.destroy();nodes.delete(id);}}
     for(const l of s.layers){
