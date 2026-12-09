@@ -1,4 +1,5 @@
 import { isIP } from "node:net";
+import { createHash } from "node:crypto";
 
 export interface SshProfile { id:string; userId:string; botId:string; host:string; port:number; username:string }
 const slug=/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$/;
@@ -18,6 +19,15 @@ export function sshProfiles(raw:string|undefined,userId:string,botId:string):Ssh
     }
     return result;
   }catch{return [];}
+}
+/** Bind a session to the authorized endpoint and principal, not just a reusable profile ID. */
+export function sshLaunchBinding(p:SshProfile):string {
+  return "ssh-v1:"+createHash("sha256").update(JSON.stringify([p.userId,p.botId,p.id,p.host,p.port,p.username])).digest("hex");
+}
+export function terminalLaunchAllowed(binding:string|null,profileId:string|null,profiles:SshProfile[]):boolean {
+  if(binding==="local-v1") return profileId===null;
+  if(!binding||!profileId)return false;
+  return profiles.some(p=>p.id===profileId && sshLaunchBinding(p)===binding);
 }
 /** The SSH session runs in the existing private bot container, never in the SKLUBOT server process.
  * Keys and host pins must be explicitly provisioned by the operator inside that container. */

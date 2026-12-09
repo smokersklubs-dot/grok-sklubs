@@ -9,7 +9,7 @@ import { terminalArgs, terminalId, terminalInput, terminalSessions, validTermina
 export const nativeTerminalEnabled = (bot: BotRecord) => process.env.SKLUBOT_NATIVE_TERMINAL === "1" &&
   !hostedMode() && config.shellEnabled && computerKind() === "linux" && bot.kind === "agent" && machineOf(bot.id) === bot.id;
 import { terminalDisplay } from "./competitor/terminal-display.js";
-import { sshProfiles } from "./competitor/ssh-profile.js";
+import { sshProfiles, sshLaunchBinding, terminalLaunchAllowed } from "./competitor/ssh-profile.js";
 import { db } from "./db.js";
 import { terminalRegistry } from "./competitor/terminal-registry.js";
 const registry = terminalRegistry(db);
@@ -60,6 +60,10 @@ export async function nativeTerminal(bot: BotRecord, action: "list" | "create" |
       if (action === "create") {
         if (sessions.length >= policy.limit) return fail(409, `At most ${policy.limit} terminals per computer.`);
         const created = terminalId();
+        // Record provenance BEFORE a command that might outlive this server or lose its response.
+        if (profile && !sshProfiles(process.env.SKLUBOT_SSH_PROFILES,bot.userId,bot.id).some(p=>sshLaunchBinding(p)===sshLaunchBinding(profile)))
+          return fail(403,"SSH profile changed before launch.");
+        registry.prepareLaunch(bot,token,created,profile?.id ?? null,profile ? sshLaunchBinding(profile) : "local-v1");
         await mutate(terminalArgs("create", created, "", profile, policy.lifetimeSeconds));
         uncertain = true;
         registry.observe(bot, token, [...sessions, created], {id:created,profileId:profile?.id ?? null});
@@ -68,11 +72,11 @@ export async function nativeTerminal(bot: BotRecord, action: "list" | "create" |
         return { policy, enabled: true, online: true, sessions: [...sessions, created], id: created };
       }
       if (!sessions.includes(id)) return fail(404, "Terminal does not exist.");
-      // Known SSH sessions are re-authorized at every new request. Close remains allowed.
+      // Revalidate launch provenance and current SSH endpoint. Close remains allowed.
       const currentProfile = sessionMetadata.find(s=>s.session_id===id)?.profile_id;
       const assertProfileAllowed = () => {
-        if (currentProfile && !sshProfiles(process.env.SKLUBOT_SSH_PROFILES,bot.userId,bot.id).some(p=>p.id===currentProfile))
-          fail(403, "SSH profile is no longer authorized. Close the session.");
+        if (!terminalLaunchAllowed(registry.launchBinding(bot,id),currentProfile ?? null,sshProfiles(process.env.SKLUBOT_SSH_PROFILES,bot.userId,bot.id)))
+          fail(403, "Terminal launch authorization cannot be verified. Close and recreate the session.");
       };
       if (action === "capture") {
         assertProfileAllowed();

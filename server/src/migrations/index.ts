@@ -42,6 +42,7 @@ import { audienceHolds } from "./038-audience-holds.js";
 import { nativeTerminalRegistry } from "./039-native-terminal-registry.js";
 import { agentAskReceipts, addAskHistoryAck } from "./040-agent-ask-receipts.js";
 import { addAskRecovery } from "./041-agent-ask-recovery.js";
+import { bindNativeTerminalSessions } from "./042-native-terminal-binding.js";
 import { assertNativeMigrationLineage } from "./lineage-guard.js";
 
 /**
@@ -98,6 +99,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 39, name: "native-terminal-registry", up(db) { memberPrefs(db); nativeTerminalRegistry(db); } },
   { version: 40, name: "agent-ask-receipts", up(db) { audienceHolds(db); agentAskReceipts(db); addAskHistoryAck(db); } },
   { version: 41, name: "agent-ask-recovery", up: addAskRecovery },
+  { version: 42, name: "native-terminal-binding", up: bindNativeTerminalSessions },
 ];
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 

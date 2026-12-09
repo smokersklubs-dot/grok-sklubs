@@ -33,6 +33,21 @@ export function terminalRegistry(db:DatabaseSync) {
     return Number(db.prepare("DELETE FROM native_terminal_operations WHERE bot_id=? AND user_id=? AND token=?")
       .run(owner.id,owner.userId,token).changes)===1;
   }
+  function prepareLaunch(owner:Owner,token:string,id:string,profileId:string|null,binding:string) {
+    if(!validTerminalId(id) || !/^(local-v1|ssh-v1:[a-f0-9]{64})$/.test(binding) ||
+      (profileId===null)!==(binding==="local-v1")) throw Error("Invalid terminal launch binding");
+    transaction(()=>{
+      assertHeld(owner,token);
+      const now=Date.now();
+      db.prepare(`INSERT INTO native_terminal_sessions(bot_id,user_id,session_id,state,profile_id,created_at,observed_at,launch_binding)
+        VALUES(?,?,?,'missing',?,?,?,?)`).run(owner.id,owner.userId,id,profileId,now,now,binding);
+    });
+  }
+  function launchBinding(owner:Owner,id:string):string|null {
+    const row=db.prepare(`SELECT s.launch_binding FROM native_terminal_sessions s JOIN bots b ON b.id=s.bot_id AND b.user_id=s.user_id
+      WHERE s.bot_id=? AND s.user_id=? AND s.session_id=?`).get(owner.id,owner.userId,id) as {launch_binding:string|null}|undefined;
+    return row?.launch_binding ?? null;
+  }
   function snapshot(owner:Owner):SessionMetadata[] {
     return db.prepare(`SELECT s.session_id,s.state,s.profile_id,s.created_at,s.observed_at
       FROM native_terminal_sessions s JOIN bots b ON b.id=s.bot_id AND b.user_id=s.user_id
@@ -59,5 +74,5 @@ export function terminalRegistry(db:DatabaseSync) {
       return db.prepare("SELECT session_id,state,profile_id,created_at,observed_at FROM native_terminal_sessions WHERE bot_id=? AND user_id=? ORDER BY observed_at DESC,session_id").all(...scope) as SessionMetadata[];
     });
   }
-  return {acquire,assertHeld,release,observe,snapshot};
+  return {acquire,assertHeld,release,observe,snapshot,prepareLaunch,launchBinding};
 }

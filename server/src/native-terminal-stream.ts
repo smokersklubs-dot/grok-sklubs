@@ -42,7 +42,7 @@ function pipe(ws:WebSocket,botId:string,id:string,uid:string,token:string) {
     try{const r=await nativeTerminal(b,"capture",id);if(!authorized()){close();return;}
       if(!("styledOutput" in r)||typeof r.styledOutput!=="string"){close();return;}
       const s=r.styledOutput;if(s!==last){last=s;send({type:"snapshot",output:s});}
-    }catch(e){if(e instanceof HttpError&&e.status===404){close();return;}send({type:"unavailable"});}
+    }catch(e){if(e instanceof HttpError&&(e.status===404||e.status===403)){close();return;}send({type:"unavailable"});}
     finally{busy=false;}
   };
   const timer=setInterval(()=>void capture(),2000);
@@ -60,7 +60,7 @@ function pipe(ws:WebSocket,botId:string,id:string,uid:string,token:string) {
     lastId=frame.id;
     if(busy){send({type:"ack",id:frame.id,ok:false});return;}
     busy=true;
-    void nativeTerminal(b,"input",id,frame.value).then(()=>{if(authorized())send({type:"ack",id:frame.id,ok:true});else close();},()=>send({type:"ack",id:frame.id,ok:false})).finally(()=>{busy=false;});
+    void nativeTerminal(b,"input",id,frame.value).then(()=>{if(authorized())send({type:"ack",id:frame.id,ok:true});else close();},e=>{send({type:"ack",id:frame.id,ok:false});if(e instanceof HttpError&&(e.status===403||e.status===404))close();}).finally(()=>{busy=false;});
   });
   void capture();
 }
