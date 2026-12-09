@@ -144,14 +144,16 @@ def mix_tracks(clips, inputs, total, temp, ducking=None):
     return str(result)
 
 
-def add_hyperframes_overlay(source, composition, motion, fps, temp):
+def add_hyperframes_overlay(source, composition, motion, fps, temp, *,
+                            cli="/opt/sklubot/video-tools/node_modules/.bin/hyperframes",
+                            browser="/usr/bin/chromium"):
+    """Trusted runtime paths are overridable by the local qualification harness only."""
     folder = temp / "hyperframes"
     folder.mkdir()
     (folder / "index.html").write_text(composition, encoding="utf-8")
     overlay = temp / "timeline.mov"
-    environment = dict(os.environ, HYPERFRAMES_BROWSER_PATH="/usr/bin/chromium",
+    environment = dict(os.environ, HYPERFRAMES_BROWSER_PATH=browser,
                        HYPERFRAMES_NO_TELEMETRY="1", DO_NOT_TRACK="1")
-    cli = "/opt/sklubot/video-tools/node_modules/.bin/hyperframes"
     if not os.access(cli, os.X_OK):
         raise RuntimeError("HYPERFRAMES_UNAVAILABLE")
     check = subprocess.run(
