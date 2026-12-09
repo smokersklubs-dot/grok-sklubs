@@ -14,6 +14,13 @@ import { NVIDIA_BUILD_URL, NVIDIA_FREE_MODEL_SPECS, NVIDIA_FREE_PRESET } from ".
  *    (https://www.alibabacloud.com/help/en/model-studio/compatibility-of-openai-with-dashscope) — no single preset address.
  *  - Perplexity: the pages read did not give both an OpenAI-compatible base address and the page where a key is created
  *    (https://docs.perplexity.ai/guides/chat-completions-guide).
+ *
+ * Free tiers (2026-12-09, after reading free-claude-code, AGPL-3.0, a proxy for coding agents on one's own computer whose
+ * « free » models are these same vendors' free tiers with one's own keys): presets with `free` carry a « Gratuit » mark.
+ * Left out: Ollama Cloud (pay as you go only, https://ollama.com/pricing), Hugging Face Inference Providers (no monthly
+ * credits for free accounts, https://huggingface.co/docs/inference-providers/pricing), Cerebras (a 30-day trial, not a free
+ * tier, https://inference-docs.cerebras.ai/support/rate-limits), and subscription logins (ChatGPT, Copilot, coding plans:
+ * personal use only). No code from free-claude-code is copied here (its licence would not fit this MIT project).
  */
 export interface ModelPreset {
   preset: string;
@@ -32,6 +39,14 @@ export interface ModelPreset {
   modelsUrl?: string;
   /** A program on the owner's own machine (http://localhost): offered only on a self-hosted server that allows private addresses. */
   local?: boolean;
+  /**
+   * A free tier usable with a key, without a card, read on the vendor's own page (freeSource, checked on freeCheckedOn).
+   * Its limits are set by the vendor and change: the tile says « Gratuit », never a number.
+   */
+  free?: boolean;
+  /** The vendor says requests on the free tier may be used to train or improve its models: the form says so. */
+  freeTrains?: boolean;
+  freeSource?: string;
 }
 
 const CHECKED = "2026-11-30";
@@ -40,7 +55,7 @@ export const MODEL_PRESETS: ModelPreset[] = [
   {
     preset: NVIDIA_FREE_PRESET, name: "NVIDIA Build", baseUrl: NVIDIA_BUILD_URL, images: false,
     keysUrl: "https://build.nvidia.com/settings/api-keys", source: "https://docs.api.nvidia.com/nim/reference/llm-apis",
-    checkedOn: "2026-12-05", listsModels: true,
+    checkedOn: "2026-12-05", listsModels: true, free: true, freeSource: "https://build.nvidia.com/settings/api-keys",
     models: NVIDIA_FREE_MODEL_SPECS.map((model) => ({ ...model, input: null, output: null, cached: null })),
   },
   {
@@ -64,12 +79,17 @@ export const MODEL_PRESETS: ModelPreset[] = [
     // (https://docs.mistral.ai/api/endpoint/models).
     preset: "mistral", name: "Mistral AI", baseUrl: "https://api.mistral.ai/v1", images: false, models: [],
     keysUrl: "https://console.mistral.ai/api-keys", source: "https://docs.mistral.ai/inference/quickstarts/send-your-first-request", checkedOn: CHECKED, listsModels: true,
+    // Experiment plan, read 2026-12-09: "try Mistral's API for free", no card, a verified phone number, and requests "may be used
+    // to train" Mistral's models (https://help.mistral.ai/en/articles/450104-how-can-i-try-the-api-for-free-with-the-experiment-plan).
+    free: true, freeTrains: true, freeSource: "https://help.mistral.ai/en/articles/450104-how-can-i-try-the-api-for-free-with-the-experiment-plan",
   },
   {
     // https://console.groq.com/docs/openai — base_url "https://api.groq.com/openai/v1"; keys at /keys of the console
     // (https://console.groq.com/docs/quickstart); models listed at https://api.groq.com/openai/v1/models (https://console.groq.com/docs/models).
     preset: "groq", name: "Groq", baseUrl: "https://api.groq.com/openai/v1", images: false, models: [],
     keysUrl: "https://console.groq.com/keys", source: "https://console.groq.com/docs/openai", checkedOn: CHECKED, listsModels: true,
+    // Free plan with per-model limits (https://community.groq.com/t/is-there-a-free-tier-and-what-are-its-limits/790, read 2026-12-09).
+    free: true, freeSource: "https://console.groq.com/docs/rate-limits",
   },
   {
     // https://docs.together.ai/docs/openai-api-compatibility — base_url "https://api.together.ai/v1"; keys at
@@ -93,6 +113,9 @@ export const MODEL_PRESETS: ModelPreset[] = [
     // through the same address (…/v1beta/openai/models).
     preset: "gemini", name: "Google Gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", images: false, models: [],
     keysUrl: "https://aistudio.google.com/apikey", source: "https://ai.google.dev/gemini-api/docs/openai", checkedOn: CHECKED, listsModels: true,
+    // « Free » usage tier listed on https://aistudio.google.com/docs/rate-limits (read 2026-12-09); on the free tier Google may use
+    // the content to improve its products (https://ai.google.dev/gemini-api/terms, « Unpaid Services »).
+    free: true, freeTrains: true, freeSource: "https://aistudio.google.com/docs/rate-limits",
   },
   {
     // https://inference-docs.cerebras.ai/resources/openai — base_url "https://api.cerebras.ai/v1"; key from the Cloud Console's
@@ -100,6 +123,17 @@ export const MODEL_PRESETS: ModelPreset[] = [
     // (https://inference-docs.cerebras.ai/api-reference/models).
     preset: "cerebras", name: "Cerebras", baseUrl: "https://api.cerebras.ai/v1", images: false, models: [],
     keysUrl: "https://cloud.cerebras.ai", source: "https://inference-docs.cerebras.ai/resources/openai", checkedOn: CHECKED, listsModels: true,
+  },
+  {
+    // SambaNova (SambaCloud), read 2026-12-09 on https://docs.sambanova.ai/docs/en/get-started/api-keys-urls — base URL
+    // "https://api.sambanova.ai/v1" (to be used with the OpenAI client), keys in "the API section of the SambaCloud portal"
+    // (https://cloud.sambanova.ai/apis). No model-list endpoint on the pages read: names typed by hand, from the rate-limits page,
+    // which also gives the free tier: "Applied when there is no payment method linked with your account"
+    // (https://docs.sambanova.ai/docs/en/models/rate-limits).
+    preset: "sambanova", name: "SambaNova", baseUrl: "https://api.sambanova.ai/v1", images: false, models: [],
+    keysUrl: "https://cloud.sambanova.ai/apis", source: "https://docs.sambanova.ai/docs/en/get-started/api-keys-urls", checkedOn: "2026-12-09",
+    listsModels: false, modelsUrl: "https://docs.sambanova.ai/docs/en/models/rate-limits",
+    free: true, freeSource: "https://docs.sambanova.ai/docs/en/models/rate-limits",
   },
   {
     // Kimi (Moonshot AI): https://platform.moonshot.ai/docs/guide/start-using-kimi-api (now platform.kimi.ai) — base_url
@@ -120,13 +154,13 @@ export const MODEL_PRESETS: ModelPreset[] = [
     // Ollama on the owner's machine: https://docs.ollama.com/api/openai-compatibility — base_url "http://localhost:11434/v1/";
     // "The client requires an API key value, but Ollama ignores it"; /v1/models supported.
     preset: "ollama", name: "Ollama (local)", baseUrl: "http://localhost:11434/v1", images: false, models: [],
-    keysUrl: "https://docs.ollama.com/api/openai-compatibility", source: "https://docs.ollama.com/api/openai-compatibility", checkedOn: CHECKED, listsModels: true, local: true,
+    keysUrl: "https://docs.ollama.com/api/openai-compatibility", source: "https://docs.ollama.com/api/openai-compatibility", checkedOn: CHECKED, listsModels: true, local: true, free: true,
   },
   {
     // LM Studio on the owner's machine: https://lmstudio.ai/docs/app/api/endpoints/openai — base_url "http://localhost:1234/v1",
     // GET /v1/models and POST /v1/chat/completions listed; its examples send no key (any value is typed here).
     preset: "lmstudio", name: "LM Studio (local)", baseUrl: "http://localhost:1234/v1", images: false, models: [],
-    keysUrl: "https://lmstudio.ai/docs/app/api/endpoints/openai", source: "https://lmstudio.ai/docs/app/api/endpoints/openai", checkedOn: CHECKED, listsModels: true, local: true,
+    keysUrl: "https://lmstudio.ai/docs/app/api/endpoints/openai", source: "https://lmstudio.ai/docs/app/api/endpoints/openai", checkedOn: CHECKED, listsModels: true, local: true, free: true,
   },
 ];
 
