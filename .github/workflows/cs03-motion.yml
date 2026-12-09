@@ -29,6 +29,37 @@ on:
       - 'server/test/studio-motion-sequence.test.ts'
       - 'web/scripts/studio-motion.test.mjs'
       - '.github/workflows/cs03-motion.yml'
+      - 'server/src/studioeffects.ts'
+      - 'server/src/studio-cube.ts'
+      - 'server/src/studio-layer-track.ts'
+      - 'server/src/studiolayers.ts'
+      - 'server/src/studioreframetools.ts'
+      - 'server/templates/moneyprinter/reframe.py'
+      - 'server/templates/moneyprinter/qualify_object_track.py'
+      - 'server/src/studiopresets.ts'
+      - 'server/src/studio-visual-cutout.ts'
+      - 'server/test/studio-color-tracking.test.ts'
+      - 'web/src/lib/studioLayers.ts'
+      - 'web/src/lib/studioStylized.ts'
+      - 'web/src/lib/studioPresets.ts'
+      - 'web/src/components/StudioGraphics.tsx'
+      - 'server/src/studio-effect-recipes.ts'
+      - 'server/test/studio-effect-recipes.test.ts'
+      - 'server/src/studio-visual-inspect.ts'
+      - 'server/src/agent/imageocr.ts'
+      - 'server/test/studio-visual-inspect.test.ts'
+      - 'web/src/lib/studioEffects.ts'
+      - 'web/src/lib/studioColorGrade.ts'
+      - 'web/src/lib/studioGpuEffects.ts'
+      - 'web/scripts/studio-gpu-effects.test.mjs'
+      - 'server/src/studio-visual-framing.ts'
+      - 'server/test/studio-visual-framing.test.ts'
+      - 'web/src/i18n/**'
+      - 'web/scripts/studio-color-mask.test.mjs'
+      - '.github/workflows/cs04-cs05-creative.yml'
+      - 'server/templates/local-vision/**'
+      - 'server/src/studio-visual-assets.ts'
+      - '.github/workflows/cs05-local-model.yml'
 permissions:
   contents: read
 jobs:
@@ -126,3 +157,8 @@ jobs:
           name: cs03-motion-canvas-evidence
           path: ${{ runner.temp }}/cs03-motion-canvas-evidence
           if-no-files-found: warn
+
+  creative-native:
+    uses: ./.github/workflows/cs04-cs05-creative.yml
+  local-vision-models:
+    uses: ./.github/workflows/cs05-local-model.yml

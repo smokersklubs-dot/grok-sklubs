@@ -477,3 +477,29 @@ test("CS05 semantic classification remains opt-in and private",async()=>{
   assert.equal((await studioReadTool.run(args,{...ctx,user:other})).isError,true);
  }finally{if(previous===undefined)delete process.env.STUDIO_LOCAL_VISION;else process.env.STUDIO_LOCAL_VISION=previous;}
 });
+
+test("CS05.6 local depth must be explicitly enabled and read-only",async()=>{
+ const sharp=(await import("sharp")).default;
+ const asset=storeBytes(bot.id,"uploads","cs05-depth-test.png",await sharp({create:{width:24,height:16,channels:3,background:"#445566"}}).png().toBuffer()).path;
+ const ctx={bot,user:owner,depth:0,origin:"user",signal:new AbortController().signal};
+ const made=await videoStudioTool.run({...story,scenes:[{...story.scenes[0],media:asset}]},ctx);
+ assert.equal(made.isError,undefined,String(made.content));
+ const name=String(made.content).match(/artifact-video-[a-f0-9-]{36}/)?.[0];assert.ok(name);
+ const version=pageVersions.list(bot.id,"artifacts/"+name+".html")[0].id;
+ const vision=process.env.STUDIO_LOCAL_VISION,depth=process.env.STUDIO_LOCAL_DEPTH;
+ try{
+  process.env.STUDIO_LOCAL_VISION="1";delete process.env.STUDIO_LOCAL_DEPTH;
+  const disabled=await studioReadTool.run({name,asset,asset_depth:true},ctx);
+  assert.equal(disabled.isError,true);assert.match(String(disabled.content),/not enabled/);
+  assert.equal((await studioReadTool.run({name,asset_depth:true},ctx)).isError,true);
+  assert.equal((await studioReadTool.run({name,asset,asset_depth:"yes"},ctx)).isError,true);
+  assert.equal((await studioReadTool.run({name,asset,asset_depth:true},{...ctx,user:other})).isError,true);
+  const normal=await studioReadTool.run({name,asset,asset_depth:false},ctx);
+  assert.equal(normal.isError,undefined,String(normal.content));
+  assert.equal("depth" in JSON.parse(String(normal.content)),false);
+  assert.equal(pageVersions.list(bot.id,"artifacts/"+name+".html")[0].id,version);
+ }finally{
+  if(vision===undefined)delete process.env.STUDIO_LOCAL_VISION;else process.env.STUDIO_LOCAL_VISION=vision;
+  if(depth===undefined)delete process.env.STUDIO_LOCAL_DEPTH;else process.env.STUDIO_LOCAL_DEPTH=depth;
+ }
+});

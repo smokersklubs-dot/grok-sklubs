@@ -1,11 +1,6 @@
 name: CS05 local model qualification
 on:
-  pull_request:
-    paths:
-      - 'server/templates/local-vision/**'
-      - 'server/src/studio-visual-cutout.ts'
-      - 'server/src/studio-visual-assets.ts'
-      - '.github/workflows/cs05-local-model.yml'
+  workflow_call:
 permissions:
   contents: read
 jobs:
