@@ -53,8 +53,11 @@ def rgb_on_white(im):
     bg.alpha_composite(im)
     return bg.convert("RGB")
 
-def upscale(raw,path,*,qualification_cuda_bytes=None):
-    im=rgba(raw,512)
+def upscale(raw,path,*,qualification_cuda_bytes=None,qualification_hd=False):
+    # HD is qualification-only until central resource admission and output storage are verified.
+    im=rgba(raw,1024 if qualification_hd is True else 512)
+    if im.width*im.height>(1024*768 if qualification_hd is True else 512*512):
+        raise ValueError("SR_PIXEL_BUDGET")
     w,h=im.size
     s=session(path,SR_SHA,5_000_000,qualification_cuda_bytes=qualification_cuda_bytes)
     if len(s.get_inputs())!=1: raise ValueError("SR_INPUT_SCHEMA")
@@ -73,6 +76,7 @@ def upscale(raw,path,*,qualification_cuda_bytes=None):
     result=Image.fromarray(output,"RGB").convert("RGBA")
     result.putalpha(im.getchannel("A").resize((w*4,h*4),Image.Resampling.LANCZOS))
     out=io.BytesIO();result.save(out,format="PNG")
+    if out.tell()>20_000_000: raise ValueError("SR_OUTPUT_BYTE_BUDGET")
     return out.getvalue()
 
 def detect(raw,queries,path,tokenizer_path,tokenizer_digest,*,qualification_cuda_bytes=None):
