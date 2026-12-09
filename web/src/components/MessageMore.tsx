@@ -7,6 +7,7 @@ import { Icon } from "./Icon";
 import { RowContext } from "./Transcript";
 import { Modal } from "./ui";
 import { MessagePinDelete } from "./MessagePinDelete";
+import { MissionFromMessageAction } from "./MissionFromMessage";
 
 /**
  * Lot 4 comfort (L136 / L141 in part): « Copier » the whole message (its Markdown text), « Partager » it with the
@@ -81,6 +82,7 @@ export function MessageMore({ row, mine }: { row: Row; mine: boolean }) {
           <Icon name="thread" size={15} />
         </button>
       )}
+      <MissionFromMessageAction row={row} />{/* lot B: « Créer une mission depuis ce message » */}
       {editing !== null && (
         <Modal title={t("msg.editTitle")} onClose={() => setEditing(null)} size="md">
           <div className="modal-body">

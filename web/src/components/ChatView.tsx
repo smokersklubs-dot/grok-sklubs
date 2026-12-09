@@ -11,6 +11,7 @@ import { CallHeadButton } from "./CallHeadButton";
 import { Composer } from "./Composer";
 import { ModelHealthBanner } from "./ModelHealth";
 import { WorkContext } from "./WorkContext";
+import { MissionChip, SurfaceBody, SurfaceTabs, useConversationMissions, useSurface } from "./ConversationMission";
 import { Icon } from "./Icon";
 import { Transcript } from "./Transcript"; import { SideChatMenuItem } from "./SideChat"; import { EngineWarmupLine } from "./EngineWarmup"; import { SelfCheckHost, SelfCheckMenuItem } from "./BotSelfCheck"; import { PassageBar } from "./PassageComment"; import { ExportMenuItems } from "./ChatExport";
 import { TaskLanes } from "./TaskLanes"; import { InboxHeadButton } from "./InboxView";
@@ -34,6 +35,9 @@ export function ChatView() {
   const [convs, setConvs] = useState(false); // L146 « Conversations » (Conversations.tsx)
   const t = useT();
   useReadAloud(bot, thread); useEffect(() => trackUnread(useStore.subscribe), []); // L147 « NOUVEAU »
+  // Lot B: the mission this conversation works for (chip in the header; Discussion / Travail / Résultat on a phone).
+  const missions = useConversationMissions(bot, thread?.generation ?? bot?.generation ?? 0);
+  const [surface, setSurface] = useSurface(bot?.id ?? "", missions.length > 0);
 
   if (!bot) {
     return (
@@ -62,7 +66,8 @@ export function ChatView() {
   return (
     <section className={`main chat ${tint?.className ?? ""}`} data-chat-bot={bot.id} style={{ ...accentStyle(bot.color, bot.character?.customColor), ...tint?.style }} aria-label={t("chat.with", { name: bot.name })}>
       <header className="chat-head">
-        <IconButton icon="menu" label={t("common.openMenu")} className="only-mobile" onClick={() => setMobileNav(true)} />
+        {/* Phone: the conversation is a screen of its own (no bottom bar); back to the list of conversations and spaces. */}
+        <IconButton icon="arrowLeft" label={t("chat.backToList")} className="only-mobile chat-back" onClick={() => setMobileNav(true)} />
         <div className="menu-wrap chat-head-center">
           <button type="button" className="bot-pill" onClick={() => (menu ? close() : setMenu(true))} aria-haspopup="menu" aria-expanded={menu}>
             <BotAvatar bot={bot} size={24} badge named />
@@ -138,6 +143,7 @@ export function ChatView() {
           </Menu>
         </div>
         <span className="chat-head-right">
+          <MissionChip missions={missions} />
           <InboxHeadButton />{/* « À valider » on a phone, while something waits */}
           <SharedBadge bot={bot} />
           {bot.kind === "agent" && !bot.access && <TaskLanes bot={bot} live={live} />}
@@ -153,6 +159,10 @@ export function ChatView() {
           {!detailsOpen && <IconButton icon="panel" label={t("chat.showDetails")} onClick={() => toggleDetails(true)} />}
         </span>
       </header>
+      {missions[0] && <div className="surface-strip"><SurfaceTabs surface={surface} onChange={setSurface} results={missions[0].creationCount} /></div>}
+      {missions[0] && surface !== "discussion" && <SurfaceBody surface={surface} mission={missions[0]} />}
+      {/* Discussion: kept mounted under Travail / Résultat (phone), so the reading place is not lost. */}
+      <div className={`chat-discussion${surface !== "discussion" ? " is-hidden" : ""}`} id="surface-discussion" role={missions[0] ? "tabpanel" : undefined} aria-labelledby={missions[0] ? "surface-tab-discussion" : undefined}>
       {bot.kind === "agent" && !bot.access && <WorkContext key={bot.id + ":" + bot.model} bot={bot} />}
       {finding && <FindBar key={bot.id} botId={bot.id} />}
       <PinnedStrip rows={thread?.rows ?? []} />
@@ -165,6 +175,7 @@ export function ChatView() {
       {bot.access && !bot.access.canTalk ? (
         <div className="composer-readonly" role="note"><Icon name="eye" size={15} /> {t("ws.readOnly", { owner: bot.access.ownerName })}</div>
       ) : <>{bot.kind === "agent" && !bot.access && <ModelHealthBanner key={bot.id + ":" + bot.model} bot={bot} />}{!bot.access && <EngineWarmupLine key={"w" + bot.id + ":" + bot.model} bot={bot} />/* L145 */}<Composer bot={bot} live={live} /></>}
+      </div>
     </section>
   );
 }
