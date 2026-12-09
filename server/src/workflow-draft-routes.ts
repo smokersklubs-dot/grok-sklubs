@@ -118,8 +118,9 @@ export function registerWorkflowDraftRoutes(api: Hono<E>) {
   });
   api.put("/workflow-drafts/:id", async c => {
     try {
-      const payload = await requestJson(c);
       const ownerId = c.get("user").id;
+      if(!store.get(ownerId,c.req.param("id")))throw new WorkflowStorageError(404,"Workflow not found.");
+      const payload = await requestJson(c);
       const raw = payload.draft;
       if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new WorkflowStorageError(400, "Draft object required.");
       const expectedRevision = payload.expectedRevision;
@@ -130,6 +131,7 @@ export function registerWorkflowDraftRoutes(api: Hono<E>) {
   });
   api.delete("/workflow-drafts/:id", c => {
     try {
+      if(!store.get(c.get("user").id,c.req.param("id")))throw new WorkflowStorageError(404,"Workflow not found.");
       const expected = Number(c.req.query("revision"));
       if (!Number.isSafeInteger(expected) || expected < 1) throw new WorkflowStorageError(400, "Expected revision required.");
       store.remove(c.get("user").id, c.req.param("id"), expected);
@@ -162,6 +164,9 @@ export function registerWorkflowDraftRoutes(api: Hono<E>) {
   api.put("/workflow-drafts/:id/tool-results/policy",async c=>{
     c.header("Cache-Control","private, no-store");
     try{
+      const owner=c.get("user").id,id=c.req.param("id"),revision=Number(c.req.query("revision"));
+      const knownLink=q.get<{chantier_id:string}>("SELECT chantier_id FROM workflow_chantier_links WHERE owner_id=? AND draft_id=? AND revision=?",owner,id,revision);
+      if(!knownLink||!chantiers.owned(owner,knownLink.chantier_id))return c.json({error:"Workflow results unavailable."},404);
       const body=await boundedRequest(c);
       if(typeof body.enabled!=="boolean")return c.json({error:"Explicit capture preference required."},400);
       // Revocation remains possible for an owner even if the workflow revision or plan changed.
@@ -187,9 +192,9 @@ export function registerWorkflowDraftRoutes(api: Hono<E>) {
   });
   api.get("/workflow-drafts/:id/runtime",c=>{
     const ownerId=c.get("user").id,id=c.req.param("id"),revision=Number(c.req.query("revision"));
-    if(!Number.isSafeInteger(revision)||revision<1)return c.json({error:"Expected revision required."},400);
     const item=store.get(ownerId,id);
     if(!item)return c.json({error:"Workflow not found."},404);
+    if(!Number.isSafeInteger(revision)||revision<1)return c.json({error:"Expected revision required."},400);
     if(item.revision!==revision)return c.json({error:"Workflow changed; reload before monitoring."},409);
     const link=q.get<{chantier_id:string;fingerprint:string}>("SELECT chantier_id,fingerprint FROM workflow_chantier_links WHERE owner_id=? AND draft_id=? AND revision=?",ownerId,id,revision);
     c.header("Cache-Control","private, no-store");
@@ -202,7 +207,9 @@ export function registerWorkflowDraftRoutes(api: Hono<E>) {
   });
   api.post("/workflow-drafts/:id/chantier-proposal", async c=>{
     try {
-      const ownerId=c.get("user").id, id=c.req.param("id"), body=await requestJson(c);
+      const ownerId=c.get("user").id, id=c.req.param("id");
+      if(!store.get(ownerId,id))throw new WorkflowStorageError(404,"Workflow not found.");
+      const body=await requestJson(c);
       if(!Number.isSafeInteger(body.expectedRevision))throw new WorkflowStorageError(400,"Expected revision required.");
       const out=q.tx(()=>{
         const item=store.get(ownerId,id);
