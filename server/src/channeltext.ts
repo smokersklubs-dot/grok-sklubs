@@ -42,4 +42,4 @@ const FR: Record<string, string> = {
 export const chText = (locale: Locale | undefined, en: string, vars: Record<string, string | number> = {}) =>
   localize(locale, en, FR).replace(/\{(\w+)\}/g, (_m, k) => String(vars[k] ?? ""));
 
-export const CHANNEL_LABEL: Record<string, string> = { telegram: "Telegram", slack: "Slack", discord: "Discord", imap: "IMAP" };
+export const CHANNEL_LABEL: Record<string, string> = { telegram: "Telegram", slack: "Slack", discord: "Discord", imap: "IMAP", sms: "SMS", whatsapp: "WhatsApp" };

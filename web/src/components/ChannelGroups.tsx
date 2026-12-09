@@ -11,7 +11,7 @@ import { ConfirmButton } from "./ui";
  * answers there (when called, or every message) and for whom (approved people, or anyone in the group). Approvals never
  * go to a group: they stay in the app and the owner's private messages.
  */
-const LABEL: Record<ContactChannel, string> = { telegram: "Telegram", slack: "Slack", discord: "Discord" };
+const LABEL: Record<ContactChannel, string> = { telegram: "Telegram", slack: "Slack", discord: "Discord", sms: "SMS", whatsapp: "WhatsApp" };
 
 export type GroupAct = (method: "PATCH" | "DELETE", path: string, body?: unknown) => Promise<boolean>;
 

@@ -13,7 +13,7 @@ import "./BotChannels.css";
  * Bot settings → "Canaux" (server channelroutes.ts, L162): who besides the owner may talk to the bot (access requests
  * with their code, the allow-list, blocked people), and the bot's Slack, Discord and IMAP connections. Owner only.
  */
-const LABEL: Record<ContactChannel | "imap", string> = { telegram: "Telegram", slack: "Slack", discord: "Discord", imap: "IMAP" };
+const LABEL: Record<ContactChannel | "imap", string> = { telegram: "Telegram", slack: "Slack", discord: "Discord", imap: "IMAP", sms: "SMS", whatsapp: "WhatsApp" };
 
 type Act = (method: "PUT" | "POST" | "DELETE" | "PATCH", path: string, body?: unknown) => Promise<boolean>;
 
@@ -154,7 +154,7 @@ function Contacts({ contacts, act }: { contacts: ChannelContact[]; act: Act }) {
             <div className="field">
               <label className="field-label" htmlFor={`${uid}s`}>{t("channels.access.service")}</label>
               <select id={`${uid}s`} className="input" value={channel} onChange={(e) => setChannel(e.target.value as ContactChannel)}>
-                {(["telegram", "slack", "discord"] as const).map((x) => <option key={x} value={x}>{LABEL[x]}</option>)}
+                {(["telegram", "slack", "discord", "sms", "whatsapp"] as const).map((x) => <option key={x} value={x}>{LABEL[x]}</option>)}
               </select>
             </div>
             <div className="field">

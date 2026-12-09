@@ -13,7 +13,7 @@ import { slack, SlackError } from "./slack.js";
 import { body } from "./routeinput.js"; import { registerChannelPlusRoutes } from "./channelplusroutes.js";
 import type { BotRecord, UserRecord } from "./store.js";
 
-const ID_FORMAT: Record<ContactChannel, RegExp> = { telegram: /^\d{1,20}$/, slack: /^[UW][A-Z0-9]{6,20}$/, discord: /^\d{15,25}$/ };
+const ID_FORMAT: Record<ContactChannel, RegExp> = { telegram: /^\d{1,20}$/, slack: /^[UW][A-Z0-9]{6,20}$/, discord: /^\d{15,25}$/, sms: /^\+[1-9]\d{6,14}$/, whatsapp: /^[1-9]\d{6,14}$/ };
 
 const FR: [RegExp, string][] = [
   [/^The bot token starts with xoxb-/, "Le jeton du bot commence par xoxb- (OAuth & Permissions → Bot User OAuth Token)."],

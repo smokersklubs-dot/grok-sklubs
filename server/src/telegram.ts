@@ -29,8 +29,8 @@ import { approvals, audit, bots, clip, feedback, memories, now, randomToken, row
  * by the server itself without calling the model; reactions both ways: 👍/👎 on an approval request answers it (never
  * for a payment or a file on the user's computer: those must be answered in the app), any other reaction on a bot's
  * reply becomes feedback for the bot, as in the app; and the bot puts 👀 on a message that arrives while it works.
- * WhatsApp is not implemented: its official Cloud API needs a Meta business account and a paid, template-bound setup,
- * and unofficial QR clients break WhatsApp's terms (the number can be banned) — see docs/COUVERTURE.md.
+ * WhatsApp goes through Meta's official Cloud API only (telephony/whatsapp.ts, docs/TELEPHONIE.md): unofficial QR clients
+ * break WhatsApp's terms (the number can be banned) and are never used.
  *
  * nod item 5 (telegramplus.ts, partly adapted from n8n-io/nod, Apache-2.0): ✅/❌ buttons under an approval question,
  * photos / voice notes / files received into the bot's library, files the bot attaches sent back, long replies split at

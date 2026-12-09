@@ -88,7 +88,7 @@ export function groupSaid(bot: BotRecord, channel: ContactChannel, m: GroupMessa
 }
 
 /** The owner's own message from a channel: their words, as in the app; the replies come back through `sink`. */
-export function ownerMessage(bot: BotRecord, channel: "slack" | "discord", raw: string, attachments: Attachment[], sink: Sink): { paused: boolean; seq?: number } {
+export function ownerMessage(bot: BotRecord, channel: "slack" | "discord" | "sms" | "whatsapp", raw: string, attachments: Attachment[], sink: Sink): { paused: boolean; seq?: number } {
   const loc = users.localeOf(bot.userId);
   // A pasted secret is masked before it is stored or sent to a model; the card to save it waits in the web chat.
   const screened = screenSecrets(raw.trim(), loc);
