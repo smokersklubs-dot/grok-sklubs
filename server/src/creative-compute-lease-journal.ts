@@ -1,7 +1,7 @@
 import type {DatabaseSync} from "node:sqlite";
 export type CentralLease={id:string;jobId:string;workerId:string;expiresAt:number};
 type Phase="intent"|"held"|"launch-intent"|"stopped"|"release-pending"|"released"|"denied";
-type Entry={jobId:string;workerId:string;leaseId:string|null;expiresAt:number|null;phase:Phase;updatedAt:number};
+type Entry={jobId:string;workerId:string;leaseId:string|null;expiresAt:number|null;phase:Phase;updatedAt:number;sessionGeneration:string|null};
 const ident=(v:unknown)=>typeof v==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
 const fail=():never=>{throw Error("central-lease-journal-refused");};
 // Same durable SQLite file as CM07 queue. Host-only journal, no authority to allocate resources.
@@ -11,8 +11,15 @@ export function createCentralLeaseJournal(db:DatabaseSync,clock:()=>number=Date.
  db.exec(`CREATE TABLE IF NOT EXISTS cm07_central_leases(
  jobId TEXT PRIMARY KEY,workerId TEXT NOT NULL,leaseId TEXT,expiresAt INTEGER,
  phase TEXT NOT NULL CHECK(phase IN ('intent','held','launch-intent','stopped','release-pending','released','denied')),
- updatedAt INTEGER NOT NULL);
+ updatedAt INTEGER NOT NULL, sessionGeneration TEXT);
  CREATE INDEX IF NOT EXISTS cm07_central_pending ON cm07_central_leases(phase,updatedAt);`);
+ // Additive migration of this dedicated journal, serialized across openers.
+ db.exec("BEGIN IMMEDIATE");
+ try{
+  if(!db.prepare("PRAGMA table_info(cm07_central_leases)").all().some(c=>c.name==="sessionGeneration"))
+   db.exec("ALTER TABLE cm07_central_leases ADD COLUMN sessionGeneration TEXT");
+  db.exec("COMMIT");
+ }catch(e){db.exec("ROLLBACK");throw e;}
  const change=(jobId:string,workerId:string,leaseId:string,from:Phase,to:Phase)=>{
   if(!ident(jobId)||!ident(workerId)||!ident(leaseId))return fail();
   const r=db.prepare("UPDATE cm07_central_leases SET phase=?,updatedAt=? WHERE jobId=? AND workerId=? AND leaseId=? AND phase=?").run(to,clock(),jobId,workerId,leaseId,from);
@@ -21,7 +28,13 @@ export function createCentralLeaseJournal(db:DatabaseSync,clock:()=>number=Date.
  const validate=(l:CentralLease)=>{if(!ident(l.id)||!ident(l.jobId)||!ident(l.workerId)||!Number.isSafeInteger(l.expiresAt)||l.expiresAt<=clock())return fail();};
  const read=(id:string)=>db.prepare("SELECT * FROM cm07_central_leases WHERE jobId=?").get(id) as Entry|undefined;
  return {
-  intent(jobId:string,workerId:string){if(!ident(jobId)||!ident(workerId))return fail();db.prepare("INSERT INTO cm07_central_leases(jobId,workerId,phase,updatedAt) VALUES(?,?,'intent',?)").run(jobId,workerId,clock());},
+  intent(jobId:string,workerId:string,sessionGeneration:string|null=null){if(!ident(jobId)||!ident(workerId)||(sessionGeneration!==null&&!/^[a-f0-9]{64}$/.test(sessionGeneration)))return fail();db.prepare("INSERT INTO cm07_central_leases(jobId,workerId,phase,updatedAt,sessionGeneration) VALUES(?,?,'intent',?,?)").run(jobId,workerId,clock(),sessionGeneration);},
+  recoveryGeneration(jobId:string,workerId:string,leaseId:string){
+   if(!ident(jobId)||!ident(workerId)||!ident(leaseId))return fail();
+   const old=read(jobId);
+   if(!old||old.workerId!==workerId||old.leaseId!==leaseId||old.phase!=="release-pending")return fail();
+   return old.sessionGeneration;
+  },
   denied(jobId:string,workerId:string){const r=db.prepare("UPDATE cm07_central_leases SET phase='denied',updatedAt=? WHERE jobId=? AND workerId=? AND phase='intent'").run(clock(),jobId,workerId);if(Number(r.changes)!==1)return fail();},
   held(l:CentralLease){validate(l);const r=db.prepare("UPDATE cm07_central_leases SET leaseId=?,expiresAt=?,phase='held',updatedAt=? WHERE jobId=? AND workerId=? AND phase='intent'").run(l.id,l.expiresAt,clock(),l.jobId,l.workerId);if(Number(r.changes)!==1)return fail();},
   launchIntent(jobId:string,workerId:string,leaseId:string){change(jobId,workerId,leaseId,"held","launch-intent");},
