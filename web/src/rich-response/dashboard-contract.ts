@@ -1,3 +1,4 @@
+import {controlKinds} from "./control-contract.ts";
 import {navigationKinds} from "./navigation-contract.ts";
 import {standaloneFieldKinds} from "./standalone-fields.ts";
 import type {Block} from "./contract.ts";
@@ -23,7 +24,7 @@ export function parseDashboard(raw:unknown,str:(v:unknown)=>string,parseChild:(v
  const widgets=arr(o.widgets,24,1).map(v=>{if(!v||typeof v!=="object")return fail();const kind=(v as Record<string,unknown>).kind;
  const w=obj(v,kind==="embedded"?["id","title","span","kind","block"]:["id","title","span","kind","sourceId","aggregate","groupBy"]);
  if(w.span!==1&&w.span!==2)return fail();const base={id:id(w.id),title:short(w.title,200,1),span:w.span as 1|2};
- if(kind==="embedded"){const child=parseChild(w.block);if(["dashboard","group","form","quiz","poll","row","column","grid","card","section","split","stack","tabs","accordion"].includes(child.type)||standaloneFieldKinds.some(k=>k===child.type)||navigationKinds.some(k=>k===child.type))return fail();return {...base,kind,block:child} as EmbeddedWidget;}
+ if(kind==="embedded"){const child=parseChild(w.block);if(["dashboard","group","form","quiz","poll","row","column","grid","card","section","split","stack","tabs","accordion"].includes(child.type)||standaloneFieldKinds.some(k=>k===child.type)||navigationKinds.some(k=>k===child.type)||controlKinds.some(k=>k===child.type))return fail();return {...base,kind,block:child} as EmbeddedWidget;}
  if(!["kpi","bar","line","table"].includes(String(kind))||typeof w.sourceId!=="string"||!sourceIds.has(w.sourceId)||!["sum","mean","count"].includes(String(w.aggregate))||!["date","category"].includes(String(w.groupBy))||kind==="line"&&w.groupBy!=="date")return fail();
  return {...base,kind,sourceId:w.sourceId,aggregate:w.aggregate,groupBy:w.groupBy} as BoundWidget;
  });
