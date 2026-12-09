@@ -41,6 +41,11 @@ export function reportSections(e:Exchange):ReportSection[]{
    case "text-input": case "number-input": case "email-input": case "password-input": case "textarea": case "select": case "multiselect": case "checkbox": case "radio": case "date-input": case "time-input": case "file-input": case "range-input": case "color-input": add({title:b.label,note:"Local input definition only; entered values and selected files are never included."});return;
    case "link":add({title:b.label,note:"Unverified external destination (text only).",text:b.url});return;
    case "breadcrumb": case "pagination": case "stepper": case "menu": case "sidebar": case "toolbar": case "anchor": case "segmented-navigation": case "command-menu": add({title:b.title,note:"All navigation views from the original definition; local selections are not exported."});b.items.forEach(i=>{add({title:i.label});i.children.forEach(c=>visit(c));});return;
+   case "search":case "filter":case "sort":case "refresh":add({title:b.label,note:"Original local data; not the live filtered view.",columns:["Label","Category","Value"],rows:b.items.map(i=>[i.label,i.category,i.value])});return;
+   case "slider":case "increment":case "decrement":case "reset":add({title:b.label,text:String(b.initial),note:"Initial value, not live session state."});return;
+   case "toggle":add({title:b.label,text:b.initial?"On":"Off",note:"Initial state only."});return;
+   case "button":case "expand":case "collapse":case "copy":case "download":add({title:b.label,text:b.text,note:"Static text; no action executed."});return;
+   case "submit":add({title:b.label,text:b.confirmation,note:"Local acknowledgement definition; no submission performed."});return;
    case "text":add({title,text:b.text});return;
    case "metric":add({title:heading??b.label,text:b.value});return;
    case "table":add({title,columns:b.columns,rows:b.rows});return;
