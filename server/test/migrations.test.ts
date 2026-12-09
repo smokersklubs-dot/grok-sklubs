@@ -125,3 +125,23 @@ test("only the newest pre-migration copies are kept", () => {
   assert.equal(backups(file).length, 3);
   db.close();
 });
+
+
+test("candidate v39 upgrades to durable ask receipts without replacing terminal or audience tables", () => {
+  const file=path.join(dir,"candidate-v39.db"),db=open(file);
+  try {
+    migrate(db,file,MIGRATIONS.filter(m=>m.version<=39));
+    const before=schemaOf(db);
+    const r=migrate(db,file);
+    assert.deepEqual(r.applied,["40-agent-ask-receipts"]);
+    assert.equal(userVersion(db),40);
+    assert.ok(r.backup);
+    assert.ok(before.every(line=>schemaOf(db).includes(line)));
+    assert.equal(n(db,"SELECT COUNT(*) AS n FROM sqlite_master WHERE name='agent_ask_receipts'"),1);
+    assert.equal(db.prepare("PRAGMA foreign_key_check").all().length,0);
+    assert.equal(migrate(db,file).applied.length,0);
+    db.exec("DROP TABLE agent_ask_receipts");
+    assert.throws(()=>migrate(db,file),/Unrecognized database migration lineage.*agent_ask_receipts/);
+    assert.equal(userVersion(db),40);
+  } finally {db.close();}
+});
