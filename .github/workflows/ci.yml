@@ -128,7 +128,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/cm064-web-release/THIRD_PARTY"
           cp -a dist/. "$RUNNER_TEMP/cm064-web-release/"
           cp node_modules/three/LICENSE "$RUNNER_TEMP/cm064-web-release/THIRD_PARTY/three-LICENSE"
-          cp node_modules/@dimforge/rapier3d-compat/LICENSE* "$RUNNER_TEMP/cm064-web-release/THIRD_PARTY/"
+          node -e 'const p=require("./node_modules/@dimforge/rapier3d-compat/package.json");if(p.version!=="0.19.0"||p.license!=="Apache-2.0")throw Error("Unexpected Rapier package");'
+          cp /usr/share/common-licenses/Apache-2.0 "$RUNNER_TEMP/cm064-web-release/THIRD_PARTY/rapier-APACHE-2.0"
+          printf '%s\n' 'Rapier JavaScript bindings @dimforge/rapier3d-compat 0.19.0 — Copyright 2020 Dimforge EURL; Apache-2.0. Upstream: https://github.com/dimforge/rapier.js' > "$RUNNER_TEMP/cm064-web-release/THIRD_PARTY/rapier-NOTICE"
+          for file in node_modules/@dimforge/rapier3d-compat/LICENSE* node_modules/@dimforge/rapier3d-compat/NOTICE*; do
+            if test -f "$file"; then cp "$file" "$RUNNER_TEMP/cm064-web-release/THIRD_PARTY/rapier-$(basename "$file")"; fi
+          done
           printf '%s\n' 'SKLUBOT CM06.4 — qualification build. Serve this directory on local HTTP (for example: python3 -m http.server 8080 --bind 127.0.0.1). Open index.html through the server. No production deployment.' > "$RUNNER_TEMP/cm064-web-release/README.txt"
           cd "$RUNNER_TEMP/cm064-web-release"
           find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
