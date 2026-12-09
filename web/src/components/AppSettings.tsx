@@ -1,7 +1,7 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react"; import { BotTrash } from "./BotLifecycle"; import { TeamCare } from "./TeamCare"; import { HistoryRetention } from "./HistoryRetention"; import { BotThemes } from "./BotThemes"; import { BrandKitSection } from "./BrandKit";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react"; import { BotTrash } from "./BotLifecycle"; import { TeamCare } from "./TeamCare"; import { HistoryRetention } from "./HistoryRetention"; import { BotThemes } from "./BotThemes"; import { BrandKitSection } from "./BrandKit"; import { ValidatedFactsSection } from "./ValidatedFacts";
 import { ServerUpdateSettings } from "./ServerUpdate";
 import { PersonalCommandsSection } from "./ComposerSlash"; import { DoctorSection } from "./DoctorSection"; // L152, L153
-import { UsageCapsBlock } from "./UsageCaps"; import { UsageKeysBlock } from "./UsageKeys"; import { UsageMetricsPanel } from "./ChatPlus"; import { UsageChart } from "./UsageChart"; import { CacheReuse } from "./CacheReuse"; import { ComputerHoursBlock } from "./ComputerHours"; // L142 30 days ; L95 computer hours
+import { UsageCapsBlock } from "./UsageCaps"; import { UsageKeysBlock } from "./UsageKeys"; import { UsageMetricsPanel } from "./ChatPlus"; import { UsageChart } from "./UsageChart"; import { UsagePerTask } from "./UsagePerTask"; import { CacheReuse } from "./CacheReuse"; import { ComputerHoursBlock } from "./ComputerHours"; // L142 30 days ; L95 computer hours
 import { api, ApiError, enc, errText } from "../api";
 import { LOCALES, tn, useT, type Key } from "../i18n";
 import { useStore, type AppSection, type Theme } from "../store";
@@ -236,6 +236,10 @@ function SharedComputers({ computer, onError }: { computer: ComputerState; onErr
     <div className="shared-computers">
       <h3 className="pane-heading">{t("shared.heading")}</h3>
       <p className="muted small">{t("shared.intro")}</p>
+      <div className="purchase-risk" role="note">{/* Spec 09 V1-066: shared sign-ins can buy */}
+        <Icon name="shield" size={15} />
+        <div><p className="small">{t("shared.purchaseRisk")}</p><button type="button" className="btn btn-small" onClick={() => useStore.getState().openAppSettings("rules")}>{t("shared.purchaseRules")}</button></div>
+      </div>
       <p className="muted small">{sharing.length ? t("shared.usedBy", { names: sharing.map((b) => b.name).join(", ") }) : t("shared.nobody")}</p>{list[0]?.waiting?.length ? <p className="muted small" role="status">{t("shared.queue", { names: names(list[0].waiting) })}</p> : null}{/* L161 queue */}
       {list.length === 0 ? (
         <p className="muted small">{t("shared.none")}</p>
@@ -514,6 +518,9 @@ function SubscriptionUsageBlock({ subs }: { subs: SubscriptionUsage[] }) {
   );
 }
 
+/** A model time as minutes (or seconds under a minute), for the usage figures. */
+const minutesText = (ms: number) => (ms < 60_000 ? `${Math.round(ms / 1000)} s` : `${Math.round(ms / 60_000)} min`);
+
 function UsageSection() {
   const tick = useStore((s) => s.usageTick);
   const t = useT();
@@ -587,14 +594,22 @@ function UsageSection() {
             <div className="stat"><span className="stat-value">{compactNumber(usage.totals.inputTokens)}</span><span className="stat-label">{t("usage.input")}</span></div>
             <div className="stat"><span className="stat-value">{compactNumber(usage.totals.outputTokens)}</span><span className="stat-label">{t("usage.output")}</span></div>
             <div className="stat"><span className="stat-value">{compactNumber(usage.totals.turns)}</span><span className="stat-label">{t("usage.turns")}</span></div>
+            {/* « Coût équivalent » (server equivcost.ts): the same work at the public API price of each model, even when it cost 0 €. */}
+            <div className="stat"><span className="stat-value">{money(usage.totals.equivalentUsd ?? usage.totals.costUsd)}</span><span className="stat-label">{t("usage.equivalent")}</span></div>
+            {(usage.totals.reasoningTokens ?? 0) > 0 && <div className="stat"><span className="stat-value">{compactNumber(usage.totals.reasoningTokens)}</span><span className="stat-label">{t("usage.reasoning")}</span></div>}
+            {(usage.totals.durationMs ?? 0) > 0 && <div className="stat"><span className="stat-value">{minutesText(usage.totals.durationMs)}</span><span className="stat-label">{t("usage.modelTime")}</span></div>}
           </div>
+          <p className="muted small" role="status">
+            {t("usage.saved", { amount: money(usage.totals.savedUsd ?? 0) })} {t("usage.savedHint")}
+            {(usage.totals.noEquivalentTokens ?? 0) > 0 && <> {t("usage.noEquivalent", { tokens: compactNumber(usage.totals.noEquivalentTokens) })}</>}
+          </p>
           {(usage.totals.unknownTokens ?? 0) > 0 && (
             <div className="callout is-warn" role="status">
               <Icon name="alert" size={16} />
               <span>{t("usage.unknownCost", { tokens: compactNumber(usage.totals.unknownTokens), models: (usage.unknownModels ?? []).join(", "), estimate: money(usage.totals.estimatedUsd) })}</span>
             </div>
           )}
-          <UsageChart /><CacheReuse /><UsageMetricsPanel />{/* L184 metrics (ChatPlus.tsx). L142. The monthly budget's bar is with the caps (UsageCapsBlock): one place for every limit. */}
+          <UsageChart /><UsagePerTask /><CacheReuse /><UsageMetricsPanel />{/* L184 metrics (ChatPlus.tsx). L142. The monthly budget's bar is with the caps (UsageCapsBlock): one place for every limit. */}
           <UsageCapsBlock /><ComputerHoursBlock />
           {(usage.subscriptions ?? []).length > 0 && <SubscriptionUsageBlock subs={usage.subscriptions} />}
           <h3 className="pane-heading">{t("usage.byBot")}</h3>
@@ -604,7 +619,7 @@ function UsageSection() {
             <div className="table-wrap">
               <table className="table">
                 <thead>
-                  <tr><th scope="col">{t("usage.colBot")}</th><th scope="col" className="num">{t("usage.turns")}</th><th scope="col" className="num">{t("usage.colInput")}</th><th scope="col" className="num">{t("usage.colOutput")}</th><th scope="col" className="num">{t("usage.colCost")}</th></tr>
+                  <tr><th scope="col">{t("usage.colBot")}</th><th scope="col" className="num">{t("usage.turns")}</th><th scope="col" className="num">{t("usage.colInput")}</th><th scope="col" className="num">{t("usage.colOutput")}</th><th scope="col" className="num">{t("usage.colCost")}</th><th scope="col" className="num">{t("usage.colEquivalent")}</th></tr>
                 </thead>
                 <tbody>
                   {usage.byBot.map((b) => (
@@ -614,6 +629,7 @@ function UsageSection() {
                       <td className="num">{compactNumber(b.inputTokens)}</td>
                       <td className="num">{compactNumber(b.outputTokens)}</td>
                       <td className="num">{money(b.costUsd)}{(b.unknownTokens ?? 0) > 0 && <span className="muted small" title={t("usage.unknownCostHint")}> + {t("usage.unknownShort")}</span>}</td>
+                      <td className="num">{money(b.equivalentUsd ?? b.costUsd)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1249,7 +1265,7 @@ export function AppSettings({ section }: { section: AppSection }) {
           {section === "vault" && <VaultSection />}
           {section === "masking" && <SecretMaskingSection />}{/* magpie audit item 5 (SecretMasking.tsx) */}
           {section === "keys" && <KeysSection />}
-          {section === "pages" && <><BrandKitSection /><PagesSection /></>}{/* charte de marque (BrandKit.tsx) */}
+          {section === "pages" && <><BrandKitSection /><ValidatedFactsSection /><PagesSection /></>}{/* charte de marque (BrandKit.tsx), faits validés (ValidatedFacts.tsx) */}
           {section === "activity" && <ActivitySection />}
           {section === "team" && <><TeamSection /><BotTrash /><TeamCare /></>}
           {section === "workspaces" && <WorkspacesSection />}

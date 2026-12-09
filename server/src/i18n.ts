@@ -1,4 +1,4 @@
-import type { Locale } from "./shared.js"; import { localize, localizeVars, pickLocale } from "./lang/index.js"; import { SECURITY_FR } from "./securityi18n.js"; import { COMFORT_FR } from "./comforti18n.js"; import { BEHAVIOUR_FR } from "./behaviouri18n.js"; import { TURN_FR } from "./turni18n.js"; import { COMFORT7_FR } from "./comfort7i18n.js"; import { WAVE7_FR } from "./wave7i18n.js"; import { LOOPPLUS_FR } from "./loopplusi18n.js"; import { MEDIA_FR } from "./mediai18n.js"; import { BOTCARE_FR } from "./botcarei18n.js"; import { FINISH_FR } from "./finishi18n.js"; import { MODELVOICE_FR } from "./modelvoicei18n.js"; import { COMPUTERSHARE_FR } from "./computersharei18n.js"; import { ANDROIDUSB_FR } from "./androidusbi18n.js"; import { PACE_FR } from "./pacei18n.js"; import { MEETINGBOT_FR } from "./meetingbot/i18n.js"; import { INLINE_FR } from "./inlinei18n.js"; import { CHANNELS_FR } from "./channelsi18n.js"; import { CHATUI_FR } from "./chatuii18n.js"; import { MEMRESEARCH_FR } from "./memresearchi18n.js"; import { DESKTOP_FR } from "./desktopi18n.js"; import { PAGESAFETY_FR } from "./pagesi18n.js"; import { LOADFIX_FR } from "./loadfixi18n.js"; import { ERRORS_FR } from "./errorsi18n.js"; import { PRECHECK_FR } from "./routineprechecki18n.js"; import { TABLEAU_FR } from "./tableaui18n.js";
+import type { Locale } from "./shared.js"; import { localize, localizeVars, pickLocale } from "./lang/index.js"; import { SECURITY_FR } from "./securityi18n.js"; import { COMFORT_FR } from "./comforti18n.js"; import { BEHAVIOUR_FR } from "./behaviouri18n.js"; import { TURN_FR } from "./turni18n.js"; import { COMFORT7_FR } from "./comfort7i18n.js"; import { WAVE7_FR } from "./wave7i18n.js"; import { LOOPPLUS_FR } from "./loopplusi18n.js"; import { MEDIA_FR } from "./mediai18n.js"; import { BOTCARE_FR } from "./botcarei18n.js"; import { FINISH_FR } from "./finishi18n.js"; import { MODELVOICE_FR } from "./modelvoicei18n.js"; import { COMPUTERSHARE_FR } from "./computersharei18n.js"; import { ANDROIDUSB_FR } from "./androidusbi18n.js"; import { PACE_FR } from "./pacei18n.js"; import { MEETINGBOT_FR } from "./meetingbot/i18n.js"; import { INLINE_FR } from "./inlinei18n.js"; import { CHANNELS_FR } from "./channelsi18n.js"; import { CHATUI_FR } from "./chatuii18n.js"; import { MEMRESEARCH_FR } from "./memresearchi18n.js"; import { DESKTOP_FR } from "./desktopi18n.js"; import { PAGESAFETY_FR } from "./pagesi18n.js"; import { LOADFIX_FR } from "./loadfixi18n.js"; import { ERRORS_FR } from "./errorsi18n.js"; import { PRECHECK_FR } from "./routineprechecki18n.js"; import { TABLEAU_FR } from "./tableaui18n.js"; import { FACTS_FR } from "./factsi18n.js"; import { BRIEF_FR } from "./teambriefi18n.js"; import { SHARECHECK_FR } from "./sharechecki18n.js"; import { CHANNELHANDOFF_FR } from "./channelhandoffi18n.js"; import { WATCH_FR } from "./teamwatchi18n.js";
 
 /**
  * Texts the server itself writes into a chat (notices, event lines, step labels, approval titles).
@@ -361,6 +361,10 @@ const FR: Record<string, string> = {
   "A rule only changes when your own words ask for it: the bot must quote them.": "Une règle ne change que si tes propres mots le demandent : le bot doit les citer.",
   "Outside content was read in this turn: accept only if you asked for this rule yourself.": "Du contenu extérieur a été lu pendant ce tour : n'accepte que si c'est toi qui as demandé cette règle.",
   "Sklubot did not find these words in your recent messages: read the rule before you accept.": "Sklubot n'a pas retrouvé ces mots dans tes messages récents : relis la règle avant d'accepter.",
+  "Blocked by your rules: {reason} Do not try again; tell the user. To allow it, they remove the line from their block list or change the rule (Settings → Rules).": "Bloqué par tes règles : {reason} Ne réessaie pas ; dis-le à la personne. Pour l'autoriser, elle retire la ligne de sa liste « bloquer » ou change la règle (Réglages → Règles).",
+  "A line of the list is too long (200 characters at most).": "Une ligne de la liste est trop longue (200 caractères au plus).",
+  "A list holds 30 lines at most.": "Une liste contient 30 lignes au plus.",
+  "A list is a list of lines.": "Une liste est une liste de lignes.",
   "The reviewer advises against it: {reason}": "Le relecteur le déconseille : {reason}",
   "Which is right? {text}": "Laquelle est juste ? {text}",
   "Allow {bot} to delete {path} through {connector}?": "Autoriser {bot} à supprimer {path} via {connector} ?",
@@ -636,6 +640,12 @@ const FR: Record<string, string> = {
   "When its web address is called": "Quand son adresse web est appelée", "When what it watches changes": "Quand ce qu'elle surveille change", "Once on {date}": "Une fois, le {date}", "Once": "Une fois",
   // Security review and shared computers (Part B)
   "Only the owner of this server can run the desk test.": "Seule la personne qui gère ce serveur peut lancer le banc d'essai.",
+  "The Intelligence Center is for the owner of this server.": "L'Intelligence Center est réservé à la personne qui gère ce serveur.",
+  "This procedure does not exist.": "Cette procédure n'existe pas.",
+  "Sklubot is not connected to the central brain.": "Sklubot n'est pas relié au cerveau central.",
+  "The central brain has not enabled its memory for Sklubot.": "Le cerveau central n'a pas ouvert sa mémoire à Sklubot.",
+  "The central brain did not take the decision. Try again in a moment.": "Le cerveau central n'a pas pris la décision en compte. Réessaie dans un moment.",
+  "Choose activate or retire.": "Choisis activer ou retirer.",
   "Too many requests. Wait a minute and try again.": "Trop de demandes. Attends une minute et réessaie.",
   "This shared computer is being used by another bot right now. Try again when it has finished.": "Un autre bot se sert de cet ordinateur partagé en ce moment. Réessaie quand il aura fini.",
   "This bot uses a shared computer. To start it afresh, reset the shared computer in Settings → Bot desktops (it affects every bot that uses it).": "Ce bot utilise un ordinateur partagé. Pour repartir de zéro, efface l'ordinateur partagé dans Réglages → Ordinateur (cela touche tous les bots qui s'en servent).",
@@ -654,6 +664,10 @@ const FR: Record<string, string> = {
   "Personality and tone: {text}": "Personnalité et ton : {text}",
   "Imported bot. It starts careful: it asks before acting.": "Bot importé. Il démarre en mode prudent : il demande avant d'agir.",
   "To do:": "À faire :",
+  "Choose who can open it: your team or anyone with the link.": "Choisis qui peut l’ouvrir : ton équipe, ou toute personne qui a le lien.",
+  "The owner of this server has turned off public template links.": "Le propriétaire de ce serveur a désactivé les liens publics de modèles.",
+  "You already publish 20 templates: stop publishing one first.": "Tu publies déjà 20 modèles : arrête d’en publier un d’abord.",
+  "follow the author's setup steps: {list}": "suivre les étapes d’installation de l’auteur : {list}",
   "connect {apps} (Settings → Apps); no key or sign-in was imported": "connecte {apps} (Réglages → Applis) ; aucune clé ni connexion n'a été importée",
   "read its {n} draft skill(s) and activate the ones you keep (its settings → Skills)": "relis ses {n} compétence(s) en brouillon et active celles que tu gardes (ses réglages → Compétences)",
   "check its {n} paused routine(s), then turn them on": "vérifie ses {n} routine(s) en pause, puis active-les",
@@ -676,6 +690,9 @@ const FR: Record<string, string> = {
   "The request took too long.": "La demande a pris trop de temps.", "That address could not be found.": "Cette adresse est introuvable.",
   "That server could not be reached.": "Ce serveur ne répond pas.",
   "That template does not exist.": "Ce modèle n'existe pas.",
+  "Only the owner of this server can share a template with every account.": "Seul le propriétaire de ce serveur peut partager un modèle avec tous les comptes.",
+  "A team template needs at least one bot.": "Un modèle d'équipe doit contenir au moins un bot.",
+  "This server already shares 40 templates: remove one first.": "Ce serveur partage déjà 40 modèles : retires-en un d'abord.",
   "This preview has expired. Open the template or the file again.": "Cet aperçu a expiré. Rouvre le modèle ou le fichier.",
   // « Équipe Sklubot (.md) » (teammdimport.ts).
   "Pasted text": "Texte collé", "Created from the team file “{name}”.": "Créé à partir du fichier d'équipe « {name} ».", "Updated from the team file “{name}”.": "Mis à jour à partir du fichier d'équipe « {name} ».",
@@ -742,9 +759,18 @@ const FR: Record<string, string> = {
   "The text colour is not readable enough on the background (contrast under 4.5:1). Choose a darker or lighter one.": "La couleur du texte n’est pas assez lisible sur le fond (contraste sous 4,5:1). Choisis-en une plus foncée ou plus claire.",
   "A font name has letters, digits, spaces and dashes only.": "Un nom de police contient seulement des lettres, des chiffres, des espaces et des tirets.",
   "The logo must be a file of the library, such as brand/logo.svg.": "Le logo doit être un fichier de la bibliothèque, par exemple brand/logo.svg.",
+  // V1-040/045 « Ce que le bot sait de moi » (memberprefs.ts)
+  "Saving a preference for this person": "Note une préférence de cette personne",
+  "Forgetting a preference of this person": "Oublie une préférence de cette personne",
+  "Write the preference first.": "Écris d'abord la préférence.",
+  "A preference is 300 characters at most.": "Une préférence fait 300 caractères au maximum.",
+  "This bot already keeps 40 preferences for you: delete one first.": "Ce bot garde déjà 40 préférences pour toi : supprimes-en une d'abord.",
+  "That preference does not exist.": "Cette préférence n'existe pas.",
+  "This page is for the people the bot is shared with: as its owner, you manage its memory in its settings.": "Cette page est pour les personnes avec qui le bot est partagé : comme tu en es le propriétaire, tu gères sa mémoire dans ses réglages.",
+  "That person has no preference with this bot.": "Cette personne n'a aucune préférence avec ce bot.",
 };
 
-Object.assign(FR, { ...INLINE_FR, ...FR }, BEHAVIOUR_FR, SECURITY_FR, COMFORT_FR, TURN_FR, COMFORT7_FR, WAVE7_FR, LOOPPLUS_FR, MEDIA_FR, FINISH_FR, BOTCARE_FR, MODELVOICE_FR, COMPUTERSHARE_FR, PACE_FR, MEETINGBOT_FR, ANDROIDUSB_FR, CHANNELS_FR, CHATUI_FR, DESKTOP_FR, MEMRESEARCH_FR, PAGESAFETY_FR, LOADFIX_FR, ERRORS_FR, PRECHECK_FR, TABLEAU_FR); // Lot 1 security texts (securityi18n.ts); comfort batch (comforti18n.ts); turn control (turni18n.ts)
+Object.assign(FR, { ...INLINE_FR, ...FR }, BEHAVIOUR_FR, SECURITY_FR, COMFORT_FR, TURN_FR, COMFORT7_FR, WAVE7_FR, LOOPPLUS_FR, MEDIA_FR, FINISH_FR, BOTCARE_FR, MODELVOICE_FR, COMPUTERSHARE_FR, PACE_FR, MEETINGBOT_FR, ANDROIDUSB_FR, CHANNELS_FR, CHATUI_FR, DESKTOP_FR, MEMRESEARCH_FR, PAGESAFETY_FR, LOADFIX_FR, ERRORS_FR, PRECHECK_FR, TABLEAU_FR, FACTS_FR, BRIEF_FR, SHARECHECK_FR, CHANNELHANDOFF_FR, WATCH_FR); // Lot 1 security texts (securityi18n.ts); comfort batch (comforti18n.ts); turn control (turni18n.ts)
 export function tr(locale: Locale | string | undefined | null, english: string, vars: Record<string, string | number> = {}): string {
   return localizeVars(locale, english, FR, vars); // other languages: lang/<code>.ts (docs/LANGUES.md)
 }

@@ -91,12 +91,14 @@ export function Onboarding() {
   const [closed, setClosed] = useState(false);
   const [pushAnswered, setPushAnswered] = useState(false);
   const pending = !!user?.onboarding;
+  const linked = useStore((s) => s.modal?.kind === "templates" && !!s.modal.open);
   useEffect(() => {
     if (!pending) return;
     api<{ templates: TemplateSummary[] }>("GET", "/templates").then((r) => setTemplates(r.templates), () => setTemplates([]));
     if (customer) api<CreditsView>("GET", "/billing/credits").then(setCredits, () => setCredits(null));
   }, [pending, customer]);
-  if (!user?.onboarding || closed) return null;
+  // Opened from a template link (V1-073): that template comes first; the welcome waits until its window is closed.
+  if (!user?.onboarding || closed || linked) return null;
 
   const chosen = pick ? templates?.find((x) => x.id === pick) ?? null : null;
   const placeholder = chosen?.bots[0]?.name ?? primary?.name ?? "";
