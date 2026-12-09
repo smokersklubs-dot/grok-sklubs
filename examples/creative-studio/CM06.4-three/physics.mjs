@@ -17,7 +17,7 @@ export async function makePhysics(level,start={...level.spawn,y:.65}){
    controller.computeColliderMovement(collider,{x:input.x*2.7/60,y:vy/60,z:input.z*2.7/60});
    const v=controller.computedMovement(),p=body.translation();body.setNextKinematicTranslation({x:p.x+v.x,y:p.y+v.y,z:p.z+v.z});
    grounded=controller.computedGrounded();if(grounded&&vy<0)vy=0;if(vy>0&&v.y<vy/60-.001)vy=0;world.step();return this.position();
- },position(){const p=body.translation();return {x:p.x,y:p.y,z:p.z};},restore(p){body.setTranslation(p,true);body.setNextKinematicTranslation(p);vy=0;grounded=false;jumpWas=false;world.step();},dispose(){if(!closed){closed=true;world.removeCharacterController(controller);world.free();}}};
+ },position(){const p=body.translation();return {x:p.x,y:p.y,z:p.z};},controllerState(){return {vy,grounded,jumpWas};},restoreController(raw){if(!raw||!Number.isFinite(raw.vy)||raw.vy< -12||raw.vy>4.2||typeof raw.grounded!=='boolean'||typeof raw.jumpWas!=='boolean')throw Error('Invalid controller state');vy=raw.vy;grounded=raw.grounded;jumpWas=raw.jumpWas;},restore(p){body.setTranslation(p,true);body.setNextKinematicTranslation(p);vy=0;grounded=false;jumpWas=false;world.step();},dispose(){if(!closed){closed=true;world.removeCharacterController(controller);world.free();}}};
 }
 export async function replayPhysics(rows,start,trace){
  const level=parseLevel(rows),checkpoint=readCheckpoint(start,rows,level);
