@@ -68,8 +68,11 @@ test("pending release requires recorded acknowledgement; denied claims can recon
 
 test("runtime retries only release-pending on private central socket, refusal stays quarantined",async t=>{
  const {createServer}=await import("node:net");
+ const dir=mkdtempSync(join(tmpdir(),"cm07-retry-"));
+ const previous=process.env.DATA_DIR;
+ process.env.DATA_DIR=dir;
+ t.after(()=>{if(previous===undefined)delete process.env.DATA_DIR;else process.env.DATA_DIR=previous;rmSync(dir,{recursive:true,force:true});});
  const {createCreativeRuntime}=await import("../src/creative-compute-runtime.js");
- const dir=mkdtempSync(join(tmpdir(),"cm07-retry-"));t.after(()=>rmSync(dir,{recursive:true,force:true}));
  const db=new DatabaseSync(":memory:");t.after(()=>db.close());
  let now=1000;const {q,j}=setup(db,()=>now);const a=claim(q,"one");
  j.intent(a.id,worker.id);j.held({id:"lease",jobId:a.id,workerId:worker.id,expiresAt:30000});
