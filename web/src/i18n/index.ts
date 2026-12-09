@@ -34,6 +34,9 @@ const LOADERS: Partial<Record<Locale, () => Promise<LangModule>>> = {
   it: () => import("./it").then((m) => ({ dict: m.it, side: m.side })),
   pt: () => import("./pt").then((m) => ({ dict: m.pt, side: m.side })),
   zh: () => import("./zh").then((m) => ({ dict: m.zh, side: m.side })),
+  ja: () => import("./ja").then((m) => ({ dict: m.ja, side: m.side })),
+  ar: () => import("./ar").then((m) => ({ dict: m.ar, side: m.side })),
+  hi: () => import("./hi").then((m) => ({ dict: m.hi, side: m.side })),
 };
 
 /** A language file: its main texts, and its part of the component-local tables (`side`, see `sideText`). */

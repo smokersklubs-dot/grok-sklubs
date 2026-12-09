@@ -4,7 +4,7 @@
  *
  * English is the fallback everywhere: a text missing in a language is shown in English, never as a raw key.
  */
-export const LOCALES = ["fr", "en", "es", "de", "it", "pt", "zh"] as const;
+export const LOCALES = ["fr", "en", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"] as const;
 export type Locale = (typeof LOCALES)[number];
 
 /** The language's own name, as shown in the language pickers. */
@@ -16,6 +16,9 @@ export const LOCALE_LABELS: Record<Locale, string> = {
   it: "Italiano",
   pt: "Português",
   zh: "简体中文",
+  ja: "日本語",
+  ar: "العربية",
+  hi: "हिन्दी",
 };
 
 /** The language's name in English, for the AI prompts ("Write … in Spanish"). */
@@ -27,6 +30,9 @@ export const LOCALE_ENGLISH_NAMES: Record<Locale, string> = {
   it: "Italian",
   pt: "Portuguese",
   zh: "Simplified Chinese",
+  ja: "Japanese",
+  ar: "Arabic",
+  hi: "Hindi",
 };
 
 /** The `Intl` tag to format dates and numbers when no browser region is known. */
@@ -38,6 +44,9 @@ export const LOCALE_INTL: Record<Locale, string> = {
   it: "it-IT",
   pt: "pt-BR",
   zh: "zh-CN",
+  ja: "ja-JP",
+  ar: "ar",
+  hi: "hi-IN",
 };
 
 export function isLocale(v: unknown): v is Locale {
@@ -63,13 +72,15 @@ export function localeFromTag(tag: string | null | undefined): Locale | null {
 
 /**
  * Plural form for `_one` / `_other` texts without `Intl.PluralRules` (the mobile app's engine may lack it).
- * French and Portuguese count 0 and 1 as singular; Chinese has no plural form (always `_other`).
+ * French and Portuguese count 0 and 1 as singular, Hindi 0 to 1 (`Intl`: "one" for 0 and 1); Chinese and Japanese have no
+ * plural form (always `_other`).
  */
 export function pluralForm(locale: Locale, n: number): "one" | "other" {
-  if (locale === "zh") return "other";
+  if (NO_PLURAL.includes(locale)) return "other";
   if (locale === "fr" || locale === "pt") return Math.abs(n) < 2 ? "one" : "other";
+  if (locale === "hi") return Math.abs(n) <= 1 ? "one" : "other";
   return n === 1 ? "one" : "other";
 }
 
 /** Languages without plural forms: their dictionaries need only the `_other` text of a pair. */
-export const NO_PLURAL: readonly Locale[] = ["zh"];
+export const NO_PLURAL: readonly Locale[] = ["zh", "ja"];
