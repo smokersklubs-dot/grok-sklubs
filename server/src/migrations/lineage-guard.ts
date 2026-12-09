@@ -22,5 +22,6 @@ export function assertNativeMigrationLineage(db: DatabaseSync, version: number):
   if (version >= 39) { table("native_terminal_operations"); table("native_terminal_sessions"); }
   if (version >= 40) { table("agent_ask_receipts"); column("agent_ask_receipts", "history_stored_at"); }
   if (version >= 41) for (const field of ["recovery_text", "recovery_checked_at", "recovery_status"]) column("agent_ask_receipts", field);
+  if (version >= 42) column("native_terminal_sessions", "launch_binding");
   if (missing.length) throw new Error(`Database schema lineage mismatch at version ${version}: missing ${missing.join(", ")}. Use a reviewed consolidation migration on a backup; no database changes were made.`);
 }
