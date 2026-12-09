@@ -33,6 +33,7 @@
  * Isolation: every entry point takes the owner's id and reads the task with it (another account's task: 404). Tables at load.
  */
 import { execFile } from "node:child_process";
+import { CloneDeliveryQueue, deliveryBaseRef, isDeliveryBranch } from "./competitor/delivery-isolation.js";
 import { lstatSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -116,7 +117,7 @@ export async function setDelivery(userId: string, taskId: string, o: DeliveryInp
   const folder = cleanFolder(o.folder);
   const base = String(o.base ?? "").trim();
   const branch = String(o.branch ?? "").trim();
-  if ((base && !validBranch(base)) || (branch && !validBranch(branch))) throw new DeliveryError(400, "That branch name is not valid.");
+  if ((base && !validBranch(base)) || (branch && !validBranch(branch)) || (base && branch && base === branch)) throw new DeliveryError(400, "That branch name is not valid.");
   const connector = String(o.connectorId ?? "");
   if (!(await deps.accounts(userId)).some((a) => a.id === connector)) throw new DeliveryError(400, "Choose one of your GitHub Code accounts (Apps).");
   const name = clip(String(o.identityName ?? "").trim(), 100), email = clip(String(o.identityEmail ?? "").trim(), 200);
@@ -267,11 +268,20 @@ async function gh(token: string, method: "GET" | "POST", p: string, body?: objec
 
 // ── Delivery ──────────────────────────────────────────────────────────────────────────────────────────────────
 const running = new Map<string, Promise<void>>();
+const cloneQueue = new CloneDeliveryQueue();
 /** Runs (once at a time per task) the next step of a task's delivery. Never throws: a refusal stops the task with the reason. */
 export function deliver(taskId: string): Promise<void> {
   const cur = running.get(taskId);
   if (cur) return cur;
-  const p = step(taskId).catch((e) => {
+  const record = prRow(taskId), task = taskLite(taskId);
+  const run = async () => {
+    if (!record || !task?.bot_id || record.phase === "open") return step(taskId);
+    // Resolve the real clone before queueing. Recheck all task/owner state when the queue releases.
+    if (task.state !== "delivering") return;
+    const dir = projectDir(task.bot_id, record.folder);
+    return cloneQueue.run(dir, () => step(taskId));
+  };
+  const p = run().catch((e) => {
     const t = taskLite(taskId);
     if (!t) return;
     const loc = users.localeOf(t.user_id);
@@ -335,11 +345,16 @@ async function step(taskId: string) {
     const root = slug(withoutInternalRefs(t.title));
     for (let i = 1; i <= 20 && !branch; i++) {
       const name = i === 1 ? root : `${root}-${i}`;
-      if (!(await lsRemote(dir, remote, name, token))) branch = name;
+      if (isDeliveryBranch(name, base, String(info.json.default_branch ?? "")) && !branchInUse(d.repo, name, taskId) &&
+          !(await lsRemote(dir, remote, name, token))) branch = name;
     }
     if (!branch) throw new DeliveryError(400, "That branch name is not valid.");
   }
-  setPr(taskId, { base, branch });
+  if (!isDeliveryBranch(branch, base, String(info.json.default_branch ?? ""))) throw new DeliveryError(400, "That branch name is not valid.");
+  q.tx(() => {
+    if (branchInUse(d.repo, branch, taskId)) throw new DeliveryError(409, "This delivery branch is already reserved by another task. Choose another branch.");
+    setPr(taskId, { base, branch });
+  });
 
   // 3. The owner's go-ahead: first push to this repository, or another account / identity than the one allowed.
   const ok = q.get<{ login: string; ident_name: string; ident_email: string }>("SELECT login, ident_name, ident_email FROM board_pr_repos WHERE user_id = ? AND repo = ?", t.user_id, d.repo);
@@ -355,13 +370,14 @@ async function step(taskId: string) {
 
   // 4. What GitHub has: the base (to know what is new) and our branch (never overwritten if it moved on its own).
   setPr(taskId, { phase: "pushing", note: "" });
-  await git(dir, ["fetch", "--no-tags", "--no-write-fetch-head", remote, `+refs/heads/${base}:refs/sklubot/base`], token, remote);
+  const baseRef = deliveryBaseRef(taskId);
+  await git(dir, ["fetch", "--no-tags", "--no-write-fetch-head", remote, `+refs/heads/${base}:${baseRef}`], token, remote);
   const remoteSha = await lsRemote(dir, remote, branch, token);
   // The same commit as ours is not a move (a restart between the push and its record).
   if (remoteSha && remoteSha !== d.pushed_sha && remoteSha !== head) throw new DeliveryError(409, "The branch “{branch}” on GitHub moved without Sklubot (now {sha}): nothing was overwritten. Look at it on GitHub, then retry or choose another branch.", { branch, sha: remoteSha.slice(0, 8) });
 
   // 5. Every commit sent: the repository identity, no internal reference.
-  const excl = ["^refs/sklubot/base", ...(remoteSha ? [`^${remoteSha}`] : [])];
+  const excl = [`^${baseRef}`, ...(remoteSha ? [`^${remoteSha}`] : [])];
   const log = remoteSha === head ? "" : await git(dir, ["log", "-z", `--max-count=${MAX_COMMITS + 1}`, "--format=%H%x1f%an%x1f%ae%x1f%cn%x1f%ce%x1f%B", head, ...excl]);
   const commits = log.split("\0").filter((x) => x.trim()).map((x) => { const [sha, an, ae, cn, ce, msg] = x.split("\x1f"); return { sha: sha.trim(), an, ae, cn, ce, msg: msg ?? "" }; });
   if (!commits.length && remoteSha !== head) throw new DeliveryError(400, "There is nothing new to deliver: the project folder has no commit that {base} does not already have.", { base });
@@ -376,6 +392,7 @@ async function step(taskId: string) {
   }
 
   // 6. Push one branch — never "+", never --force: git itself refuses a push that would not be a fast-forward.
+  if (taskLite(taskId)?.state !== "delivering" || prRow(taskId)?.phase !== "pushing") return;
   if (remoteSha !== head) {
     try { await git(dir, ["push", "--no-verify", "--porcelain", remote, `${head}:refs/heads/${branch}`], token, remote); }
     catch (e) { throw new DeliveryError(409, "GitHub refused the push (the branch may have moved): nothing was overwritten. {detail}", { detail: clip((e as Error).message, 200) }); }
@@ -400,6 +417,11 @@ async function step(taskId: string) {
   setPr(taskId, { phase: "open", pr_number: number, pr_url: url, pr_state: "open", note: "", pending: "", checked_at: now() });
   q.run("UPDATE board_tasks SET note = ?, updated_at = ? WHERE id = ? AND state = 'delivering'", dt(loc, "Pull request open: done when it is merged."), now(), taskId);
   say(t, dt(loc, "Board task “{title}”: pull request opened — {url}", { title: t.title, url: url || `#${number}` }));
+}
+
+/** Reserve a remote branch across tasks sharing this database; never expose another task's identity. */
+function branchInUse(repo: string, branch: string, taskId: string): boolean {
+  return !!q.get("SELECT p.task_id FROM board_pr p JOIN board_tasks t ON t.id = p.task_id WHERE p.repo = ? AND p.branch = ? AND p.task_id <> ? AND (p.phase = 'open' OR (t.state = 'delivering' AND p.phase IN ('idle','approval','pushing'))) LIMIT 1", repo, branch, taskId);
 }
 
 async function lsRemote(dir: string, remote: string, branch: string, token: string): Promise<string> {

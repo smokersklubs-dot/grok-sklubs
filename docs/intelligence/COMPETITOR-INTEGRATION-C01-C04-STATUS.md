@@ -8,3 +8,6 @@ This tranche extends the existing Chantier engine and ACP remote agent path. No 
 
 ## Owner integration rule (2026-12-09)
 See repository-root AGENTS.md. All competitor-inspired capabilities must extend native SKLUBOT engines and share their authorization, persistence, interfaces, resource controls and private-data boundaries. No competitor app or separate product is installed. This is a requirement for remaining work, not a claim that the outstanding integrations are complete.
+
+## C01–C04.3 — native Git delivery isolation
+The existing workboard delivery engine now serializes Git operations per resolved clone in one server process, uses task-specific base refs, rejects direct delivery to base/default branches and checks reservations for remote branches across tasks sharing its database. Existing owner approvals and non-forced push remain authoritative. Four unit tests written. This is not a full Git worktree, SSH or persistent terminal implementation; cross-process clone locking and full end-to-end qualification remain open.
