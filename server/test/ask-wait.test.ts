@@ -198,3 +198,22 @@ test("replayed ask settlement queues one late reply and rejects stale generation
   assert.equal(q.get("SELECT 1 FROM agent_ask_receipts WHERE ask_id = ?","ask_stale_regression"),undefined);
   await idle(from.id);
 });
+
+test("cold-start recovery shows a staged reply once, without enqueuing a second agent turn", async () => {
+  const { recoverUnconfirmedAsks } = await import("../src/agent/team.js");
+  const { bots } = await import("../src/store.js");
+  const { db } = await import("../src/db.js");
+  const { recordAskReceipt, stageAskRecovery } = await import("../src/agent/ask-receipts.js");
+  await idle(asker.id); await idle(helper.id);
+  const from=bots.byId(asker.id)!, to=bots.byId(helper.id)!;
+  const scope={userId:from.userId,askId:"cold_start_fixture",askerId:from.id,responderId:to.id,askerGeneration:from.generation,responderGeneration:to.generation};
+  const before=q.get<{n:number}>("SELECT COUNT(*) AS n FROM bot_queue WHERE bot_id = ?",from.id)!.n;
+  recordAskReceipt(db,scope,"live_offered");
+  assert.equal(stageAskRecovery(db,scope,"cold-start unique reply"),true);
+  recoverUnconfirmedAsks();
+  recoverUnconfirmedAsks();
+  const recovered=(await rowsOf(from.id)).filter(r=>r.body.kind==="notice" && r.body.text.includes("cold-start unique reply"));
+  assert.equal(recovered.length,1);
+  assert.equal(q.get<{n:number}>("SELECT COUNT(*) AS n FROM bot_queue WHERE bot_id = ?",from.id)!.n,before);
+  assert.equal(q.get<{recovery_text:string|null}>("SELECT recovery_text FROM agent_ask_receipts WHERE ask_id = ?",scope.askId)?.recovery_text,null);
+});
