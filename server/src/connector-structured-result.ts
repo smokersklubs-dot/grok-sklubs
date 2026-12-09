@@ -9,7 +9,11 @@ export function structuredResult(source:ConnectorStructuredResult["source"],valu
  if(isError||value===undefined)return undefined;
  try{return {source,value:boundedJson(value),trust:"external-untrusted"};}catch{return undefined;}
 }
-export function mcpResult(res:{content?:unknown;structuredContent?:unknown;isError?:unknown}):ConnectorToolResult{
+export function mcpResult(value:unknown):ConnectorToolResult{
+ if(!value||typeof value!=="object"||Array.isArray(value))return {text:"Unsupported MCP result.",isError:true};
+ const res=value as Record<string,unknown>;
+ // The SDK may return a legacy toolResult envelope. Do not silently interpret it as a successful empty result.
+ if(!Array.isArray(res.content)&&res.structuredContent===undefined)return {text:"Unsupported MCP result.",isError:true};
  const parts=Array.isArray(res.content)?res.content:[];
  const text=parts.map(p=>p&&typeof p==="object"&&p.type==="text"&&typeof p.text==="string"?p.text:"["+String(p?.type??"unknown")+" content]").join("\n")||JSON.stringify(res.structuredContent??{});
  const isError=res.isError===true;

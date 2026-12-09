@@ -145,6 +145,7 @@ export function registerWorkflowDraftRoutes(api: Hono<E>) {
   // Owner-only result history; a changed or inaccessible graph cannot expose the old result.
   function resultProject(c:Context<E>){
     const owner=c.get("user").id,id=c.req.param("id"),revision=Number(c.req.query("revision"));
+    if(!id||!Number.isSafeInteger(revision)||revision<1)return null;
     const item=store.get(owner,id);
     if(!item||item.revision!==revision)return null;
     const link=q.get<{chantier_id:string;fingerprint:string}>("SELECT chantier_id,fingerprint FROM workflow_chantier_links WHERE owner_id=? AND draft_id=? AND revision=?",owner,id,revision);

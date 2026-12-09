@@ -23,3 +23,11 @@ test("UC04: streamed HTTP results are bounded and truncated data is explicit",as
  const long=await boundedResponseText(new Response("abcdef"),5);
  assert.deepEqual(long,{text:"abcde",truncated:true});
 });
+
+
+test("UC04: unknown SDK envelopes fail closed instead of reporting an empty success",()=>{
+ for(const value of [null,undefined,[],42,{toolResult:{count:2}},{}]){
+  const r=mcpResult(value);assert.equal(r.isError,true);assert.equal(r.structured,undefined);
+ }
+ assert.equal(mcpResult({content:[]}).isError,false);
+});
