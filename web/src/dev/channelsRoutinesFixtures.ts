@@ -11,7 +11,7 @@ export function channelsRoutinesGet(path: string, s: S): unknown {
   const fr = s.lang === "fr";
   if (/^\/routines\/[^/]+\/delivery$/.test(path)) return {
     dest: s.empty ? "thread" : "group", target: s.empty ? "" : "grp_2", readOnly: !s.empty,
-    choices: { telegram: true, slack: true, discord: false, groups: [{ id: "grp_2", label: s.long ? "#general-annonces-de-l-atelier-et-de-la-logistique (slack)" : "#general (slack)" }], webhooks: s.empty ? [] : [{ id: "owh_1", label: "hooks.example.com" }] },
+    choices: { telegram: true, slack: true, discord: false, matrix: false, groups: [{ id: "grp_2", label: s.long ? "#general-annonces-de-l-atelier-et-de-la-logistique (slack)" : "#general (slack)" }], webhooks: s.empty ? [] : [{ id: "owh_1", label: "hooks.example.com" }] },
   };
   if (/^\/bots\/[^/]+\/routines\/live$/.test(path)) return { live: s.empty ? [] : [{ routineId: "rtn_gallery_nod", steps: 4, caption: null, activity: null, since: Date.now() - 120_000, awaiting: fr ? "ton accord pour envoyer l'e-mail" : "your approval to send the email", thread: 12 }] };
   if (/^\/routines\/[^/]+\/checklist$/.test(path)) return s.empty ? { parts: null, last: null } : {

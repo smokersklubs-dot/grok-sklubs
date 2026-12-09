@@ -1,10 +1,10 @@
-# Canaux : parler à tes bots depuis Slack, Discord, Telegram ou une boîte mail
+# Canaux : parler à tes bots depuis Slack, Discord, Matrix, Telegram ou une boîte mail
 
 Réglages du bot → **Canaux** (seul le propriétaire du bot voit cet onglet). Telegram garde son propre onglet.
 
 ## Qui peut parler à ton bot
 
-Toi d'abord : tu relies **ton** compte Slack, Discord ou Telegram avec un code affiché dans Sklubot. Tes messages sont les tiens, comme dans l'appli, et tu peux répondre aux demandes d'accord avec les boutons ✅ / ❌ (jamais pour un paiement, le coffre ou ton ordinateur : ceux-là se valident dans l'appli).
+Toi d'abord : tu relies **ton** compte Slack, Discord, Matrix ou Telegram avec un code affiché dans Sklubot. Tes messages sont les tiens, comme dans l'appli, et tu peux répondre aux demandes d'accord avec les boutons ✅ / ❌ (sur Matrix, qui n'a pas de boutons : en répondant « oui » ou « non ») (jamais pour un paiement, le coffre ou ton ordinateur : ceux-là se valident dans l'appli).
 
 Quelqu'un d'autre écrit au bot ?
 
@@ -27,7 +27,26 @@ Colle les deux jetons, puis envoie le code de liaison au bot en message privé. 
 
 Crée une application sur le portail des développeurs Discord, onglet **Bot** → **Reset Token**, colle le jeton. Ajoute le bot à un de tes serveurs avec le lien affiché (pour écrire à un bot en privé, il faut partager un serveur avec lui), puis envoie-lui le code en message privé. Dans un salon de serveur, il ne répond qu'une fois le salon activé (voir « Groupes »). Pour « à chaque message », active **Message Content Intent** dans l'onglet Bot ; sans lui, le bot lit quand même les messages qui le mentionnent, et l'écran Canaux te le signale.
 
-## Groupes (salons Slack, salons de serveur Discord, groupes Telegram)
+## Matrix
+
+Matrix est un réseau de discussion ouvert : tu y parles au bot depuis **Element** (ou toute autre appli Matrix), sur le serveur de ton choix.
+
+1. **Crée un compte pour le bot.** Va sur https://app.element.io (ou l'appli Element de ton serveur), choisis **Créer un compte**, puis le serveur d'accueil (matrix.org, ou le tien si tu en as un) et un nom, par exemple `mon-bot`. Utilise un compte séparé du tien : c'est le bot qui parlera avec.
+2. **Copie son jeton d'accès.** Toujours connecté avec le compte du bot dans Element : **Paramètres** → **Aide et à propos** → **Avancé** → **Jeton d'accès** (clique pour l'afficher, puis copie-le). Ensuite, **ferme l'onglet sans te déconnecter** : se déconnecter annule le jeton.
+3. **Colle-le dans Sklubot.** Réglages du bot → **Canaux** → **Matrix** : l'adresse du serveur d'accueil (par exemple `https://matrix.org`) et le jeton, puis **Connecter**. Sklubot vérifie le jeton et le garde chiffré.
+4. **Relie ton propre compte.** Depuis **ton** compte Matrix, crée un salon **sans chiffrement** (dans Element : **+** → **Nouveau salon**, et désactive « Activer le chiffrement de bout en bout »), invite le bot (`@mon-bot:matrix.org`), puis envoie-lui le code de liaison affiché dans Sklubot. Le bot rejoint tout seul ce salon.
+
+**Salons sans chiffrement seulement.** Le bot ne sait pas lire les messages chiffrés de bout en bout. Les messages privés « Démarrer une discussion » d'Element sont chiffrés par défaut : utilise un salon créé sans chiffrement. Si un message chiffré arrive quand même, le bot répond une fois dans ce salon pour expliquer quoi faire. Le chiffrement d'un salon ne se retire pas : crée-en un nouveau.
+
+Ensuite, tout marche comme sur Discord :
+- les **demandes d'accord** arrivent dans ton salon avec le bot : réponds **« oui »** ou **« non »** (en réponse au message s'il y en a plusieurs). Jamais pour un paiement, le coffre ou ton ordinateur : ceux-là se valident dans l'appli. Seul ton compte relié peut répondre ;
+- tes fichiers vont dans la bibliothèque du bot (20 Mo au plus) et ses fichiers te reviennent ; une longue réponse arrive en plusieurs messages ; « … est en train d'écrire » pendant qu'il travaille ; commandes `!etat`, `!taches`, `!stop`, `!usage`, `!memoire`, `!aide` ;
+- quelqu'un d'autre qui invite le bot dans un salon à deux et lui écrit reçoit un **code d'accès** (voir plus haut). Pour l'ajouter à la main, son identifiant Matrix complet : `@nom:serveur` ;
+- un salon à **plus de deux personnes** est un **groupe** (voir « Groupes ») : si quelqu'un d'autre que toi y invite le bot, le salon attend dans « Groupes », et le bot ne le rejoint qu'une fois le groupe activé. Si c'est toi qui l'invites, il rejoint tout de suite, mais n'y répond qu'une fois le groupe activé. Il répond quand on le mentionne ou qu'on répond à un de ses messages ; « à chaque message » ne demande aucun réglage de plus.
+
+Seule l'API officielle Matrix Client-Server est utilisée (https://spec.matrix.org/latest/client-server-api/), sans clé ni service tiers.
+
+## Groupes (salons Slack, salons de serveur Discord, groupes Telegram, salons Matrix)
 
 Ajoute le bot dans un groupe, puis appelle-le avec @. Rien ne lui parvient tant que tu n'as pas décidé :
 - le groupe apparaît dans **Réglages du bot → Canaux → Groupes** (« appelé il y a … ») et le groupe lit une seule fois « le propriétaire doit activer le groupe » ;
@@ -58,7 +77,7 @@ Choisis ton **fournisseur** (Gmail, Outlook.com, iCloud, Yahoo, Free, GMX, Fastm
 
 ## Sécurité
 
-Les jetons et le mot de passe sont gardés chiffrés (clé de données du serveur), jamais réaffichés, jamais écrits dans un journal. Seules les API officielles sont utilisées (docs.slack.dev, discord.com/developers, RFC 3501).
+Les jetons et le mot de passe sont gardés chiffrés (clé de données du serveur), jamais réaffichés, jamais écrits dans un journal. Seules les API officielles sont utilisées (docs.slack.dev, discord.com/developers, spec.matrix.org, RFC 3501). Le jeton d'accès Matrix est gardé comme celui de Discord.
 
 ## Telegram : envoi vérifié et lien vers la carte (23/11/2026)
 
