@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addDraftConnection, removeDraftConnection, assertWorkflowOwner, validateWorkflowDraft, moveDraftNode, type WorkflowDraft } from "../src/workflow-draft.js";
+import { addDraftConnection, removeDraftConnection, assertWorkflowOwner, validateWorkflowDraft, moveDraftNode, assignDraftAgent, eligibleDraftAgents, type WorkflowDraft } from "../src/workflow-draft.js";
 
 const draft = (): WorkflowDraft => ({
   id: "workflow_1", ownerId: "user_1", version: 1, status: "draft",
@@ -78,4 +78,21 @@ test("WF01: graph positions reject non-finite, negative, fractional, oversized a
     assert.throws(()=>moveDraftNode(d,"start",p));
   }
   assert.throws(()=>moveDraftNode(draft(),"missing",{x:0,y:0}));
+});
+
+
+test("WF01: agent assignment is a draft reference, immutable and removable",()=>{
+ const d=draft();d.nodes[1]!.kind="agent";
+ const assigned=assignDraftAgent(d,"approval","agent_a");
+ assert.equal(d.nodes[1]!.agentId,undefined);
+ assert.equal(assigned.nodes[1]!.agentId,"agent_a");
+ assert.equal(eligibleDraftAgents(assigned,id=>id==="agent_a"),true);
+ assert.equal(eligibleDraftAgents(assigned,()=>false),false);
+ assert.equal(eligibleDraftAgents(assignDraftAgent(assigned,"approval",null),()=>false),true);
+ assert.throws(()=>assignDraftAgent(d,"start","agent_a"));
+ assert.throws(()=>assignDraftAgent(d,"approval","../invalid"));
+});
+test("WF01: non-agent and malformed references are rejected",()=>{
+ const d=draft();d.nodes[0]!.agentId="agent_a";assert.equal(validateWorkflowDraft(d).ok,false);
+ d.nodes[0]!.agentId=undefined;d.nodes[1]!.kind="agent";d.nodes[1]!.agentId="";assert.equal(validateWorkflowDraft(d).ok,false);
 });

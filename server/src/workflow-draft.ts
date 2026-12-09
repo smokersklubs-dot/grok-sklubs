@@ -7,7 +7,7 @@ export const WORKFLOW_NODE_KINDS = ["trigger", "condition", "agent", "approval",
 export type WorkflowNodeKind = (typeof WORKFLOW_NODE_KINDS)[number];
 export type WorkflowPosition = { x: number; y: number };
 export const WORKFLOW_POSITION_MAX = 4000;
-export type WorkflowNode = { id: string; kind: WorkflowNodeKind; label: string; config?: Record<string, unknown>; position?: WorkflowPosition };
+export type WorkflowNode = { id: string; kind: WorkflowNodeKind; label: string; config?: Record<string, unknown>; position?: WorkflowPosition; agentId?: string };
 export type WorkflowEdge = { id: string; source: string; target: string };
 export type WorkflowDraft = { id: string; ownerId: string; version: number; status: "draft"; nodes: WorkflowNode[]; edges: WorkflowEdge[] };
 export type WorkflowValidation = { ok: boolean; errors: string[]; order: string[] };
@@ -50,6 +50,7 @@ export function validateWorkflowDraft(value: unknown): WorkflowValidation {
     if (typeof n.label !== "string" || !n.label.trim() || n.label.length > 120) fail(`Invalid node label: ${n.id}`);
     if (n.config !== undefined && (!n.config || typeof n.config !== "object" || Array.isArray(n.config))) fail(`Invalid node config: ${n.id}`);
     if (n.position !== undefined && !validWorkflowPosition(n.position)) fail(`Invalid node position: ${n.id}`);
+    if (n.agentId !== undefined && (n.kind !== "agent" || typeof n.agentId !== "string" || !ID.test(n.agentId))) fail(`Invalid agent reference: ${n.id}`);
   }
   if (nodes.filter(n => n?.kind === "trigger").length !== 1) fail("Exactly one trigger is required.");
   const outgoing = new Map<string, string[]>();
@@ -111,4 +112,17 @@ export function removeDraftConnection(draft: WorkflowDraft, edgeId: string): Wor
   const result = validateWorkflowDraft(next);
   if (!result.ok) throw new Error(result.errors.join("; "));
   return next;
+}
+
+/** A reference grants no execution authority. Recheck eligibility at every future dispatch. */
+export function assignDraftAgent(draft: WorkflowDraft, nodeId: string, agentId: string | null): WorkflowDraft {
+  if (!draft.nodes.some(n => n.id === nodeId && n.kind === "agent") || (agentId !== null && !ID.test(agentId))) throw new Error("Invalid workflow agent assignment.");
+  return {...draft,nodes:draft.nodes.map(n=>{
+    if(n.id!==nodeId)return n;
+    const {agentId: _old,...rest}=n;
+    return agentId===null?rest:{...rest,agentId};
+  })};
+}
+export function eligibleDraftAgents(draft: WorkflowDraft, eligible: (id:string)=>boolean): boolean {
+  return validateWorkflowDraft(draft).ok && draft.nodes.every(n=>n.agentId===undefined||eligible(n.agentId));
 }

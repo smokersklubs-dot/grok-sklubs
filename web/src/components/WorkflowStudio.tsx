@@ -3,7 +3,7 @@ import { api, errText } from "../api";
 import { useStore } from "../store";
 import { Icon } from "./Icon";
 import { WorkflowCanvas } from "./WorkflowCanvas";
-import { addDraftConnection, removeDraftConnection, moveDraftNode, type WorkflowPosition, type WorkflowDraft, type WorkflowNodeKind } from "../../../server/src/workflow-draft.js";
+import { addDraftConnection, removeDraftConnection, moveDraftNode, assignDraftAgent, type WorkflowPosition, type WorkflowDraft, type WorkflowNodeKind } from "../../../server/src/workflow-draft.js";
 import type { WorkflowPreview } from "../../../server/src/workflow-preview.js";
 import "./WorkflowStudio.css";
 
@@ -29,6 +29,8 @@ export function WorkflowStudio() {
 }
 function AccountWorkflowStudio({ accountId }: { accountId: string }) {
   const mobile = useStore(s => s.setMobileNav);
+  const roster=useStore(s=>s.bots);
+  const [eligibleIds,setEligibleIds]=useState<string[]>([]);
   const [drafts, setDrafts] = useState<Stored[]>([]);
   const [current, setCurrent] = useState<Stored | null>(null);
   const [edited, setEdited] = useState<WorkflowDraft | null>(null);
@@ -42,6 +44,12 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
   const [targetId, setTargetId] = useState("");
   const request = useCallback(<T,>(method: string, path: string, body?: unknown) =>
     api<T>(method, path, body, undefined, accountId), [accountId]);
+  useEffect(()=>{
+    let active=true;
+    request<{ids:string[]}>("GET","/workflow-draft-agents").then(r=>{if(active)setEligibleIds(r.ids);}).catch(()=>{if(active)setEligibleIds([]);});
+    return ()=>{active=false;};
+  },[request,current?.revision]);
+  const eligibleBots=eligibleIds.flatMap(id=>{const b=roster[id];return b&&b.kind==="agent"&&!b.access&&!b.listHidden?[b]:[];});
   const source = edited?.nodes.find(n => n.id === sourceId) ?? edited?.nodes[0];
   const target = edited?.nodes.find(n => n.id === targetId && n.kind !== "trigger" && n.id !== source?.id)
     ?? edited?.nodes.find(n => n.kind !== "trigger" && n.id !== source?.id);
@@ -74,6 +82,11 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
       select(result.item);
       setNotice("Brouillon créé et enregistré.");
     } catch (e) { setError(errText(e)); } finally { setBusy(false); }
+  }
+  function assignAgent(id:string,agentId:string){
+    if(!edited||busy|| (agentId&&!eligibleBots.some(b=>b.id===agentId)))return;
+    try{setEdited(assignDraftAgent(edited,id,agentId||null));setDirty(true);setPreview(null);setNotice("");}
+    catch(e){setError(errText(e));}
   }
   function moveNode(id: string, position: WorkflowPosition) {
     if (!edited || busy) return;
@@ -193,7 +206,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
               {dirty && <button className="btn" type="button" disabled={busy} onClick={() => select(current)}>Annuler les modifications</button>}
             </div>
           </div>
-          <WorkflowCanvas key={edited.id} draft={edited} selected={source?.id ?? ""} disabled={busy} labels={LABELS} onSelect={setSourceId} onMove={moveNode}/>
+          <WorkflowCanvas key={edited.id} draft={edited} selected={source?.id ?? ""} disabled={busy} labels={LABELS} agents={eligibleBots} onSelect={setSourceId} onMove={moveNode}/>
           <ol className="wf-steps" aria-label="Étapes du workflow">
             {edited.nodes.map((node, idx) => <li key={node.id} className="wf-step">
               <span className="wf-step-index" aria-hidden="true">{idx + 1}</span>
@@ -202,6 +215,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
                 <input className="input" aria-label={"Nom de l'étape " + (idx + 1)} value={node.label} maxLength={120} disabled={busy} onChange={e => changeLabel(node.id, e.target.value)}/>
               </label>
               <span className="wf-step-kind">{node.kind}</span>
+              {node.kind==="agent"&&<label className="wf-agent-picker">Agent associé<select className="input" value={node.agentId??""} disabled={busy} onChange={e=>assignAgent(node.id,e.target.value)}><option value="">Non attribué</option>{node.agentId&&!eligibleBots.some(b=>b.id===node.agentId)&&<option value={node.agentId} disabled>Agent indisponible</option>}{eligibleBots.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>}
             </li>)}
           </ol>
           <section className="wf-connections" aria-label="Connexions du workflow">
