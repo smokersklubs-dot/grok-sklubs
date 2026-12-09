@@ -207,3 +207,22 @@
   --display: "Bricolage Grotesque", "Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", "Source Han Serif SC", sans-serif;
 }
 
+/* Japanese, Arabic, Hindi: the system's fonts for the script after Inter's Latin (no download: the CSP allows no font
+   from elsewhere). Inter and Bricolage have no Japanese, Arabic or Devanagari glyphs. docs/LANGUES.md. */
+:root:lang(ja) {
+  --font: "Inter", -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Meiryo", "Segoe UI", Roboto, "Noto Sans JP", "Noto Sans CJK JP", "Source Han Sans JP", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --display: "Bricolage Grotesque", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", "Noto Sans JP", "Noto Sans CJK JP", sans-serif;
+}
+:root:lang(ar) {
+  --font: "Inter", -apple-system, BlinkMacSystemFont, "SF Arabic", "Geeza Pro", "Segoe UI", "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, Roboto, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --display: "Bricolage Grotesque", "SF Arabic", "Geeza Pro", "Segoe UI", "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, sans-serif;
+}
+:root:lang(hi) {
+  --font: "Inter", -apple-system, BlinkMacSystemFont, "Kohinoor Devanagari", "Devanagari Sangam MN", "Nirmala UI", "Segoe UI", "Noto Sans Devanagari", "Mangal", Roboto, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --display: "Bricolage Grotesque", "Kohinoor Devanagari", "Devanagari Sangam MN", "Nirmala UI", "Noto Sans Devanagari", sans-serif;
+}
+/* Arabic letters join and Devanagari hangs from a headline: spacing letters apart breaks both. */
+:root:lang(ar) *, :root:lang(hi) * { letter-spacing: 0 !important; }
+/* Taller marks above and below the line (Devanagari matras, Arabic vowels): a little more room between lines. */
+:root:lang(hi) body, :root:lang(ar) body { line-height: 1.6; }
+

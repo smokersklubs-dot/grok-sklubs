@@ -1,0 +1,25 @@
+/* Right-to-left languages (Arabic: <html dir="rtl">, set by web/src/i18n/index.ts). Most of the layout follows by
+   itself (flex, grid and logical properties: margin-inline-start, inset-inline-end, text-align: start…); this file
+   holds what cannot: movements along the line, directional icons, and code that stays left to right.
+   docs/LANGUES.md. */
+
+/* Icons that point along the line (arrows, chevrons, send, undo…): mirrored. `scale` adds to any `transform`. */
+[dir="rtl"] .icon-dir { scale: -1 1; }
+
+/* Code, commands, addresses and numbers typed by hand read left to right inside Arabic text. */
+[dir="rtl"] pre, [dir="rtl"] code, [dir="rtl"] kbd, [dir="rtl"] samp { direction: ltr; unicode-bidi: isolate; }
+[dir="rtl"] pre { text-align: left; }
+[dir="rtl"] input[type="email"], [dir="rtl"] input[type="url"], [dir="rtl"] input[type="password"],
+[dir="rtl"] input[type="tel"], [dir="rtl"] input[type="number"] { direction: ltr; text-align: right; }
+
+/* Switches: the knob slides toward the end of the line. */
+[dir="rtl"] .toggle.is-on .toggle-knob { transform: translateX(-14px); }
+
+/* The phone sidebar slides in from the start side (the right). */
+@media (max-width: 720px) {
+  [dir="rtl"] .sidebar, [dir="rtl"] .sidebar.is-collapsed { transform: translateX(102%); }
+  [dir="rtl"] .sidebar.is-mobile-open { transform: none; }
+}
+
+/* Small movements on hover / entrance that point forward. */
+[dir="rtl"] .pub-btn:hover .pub-btn-arrow { transform: translateX(-4px); }

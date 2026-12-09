@@ -1,6 +1,6 @@
 /* « Installer Sklubot sur ton téléphone » (AndroidInstall.tsx): the web app's install, its drawn steps, and the APK folded
    under « Fichier APK (avancé) ». App tokens only (tokens.css), light and dark; 390 px first. */
-.pwi { display: grid; gap: 10px; text-align: left; }
+.pwi { display: grid; gap: 10px; text-align: start; }
 .pwi > .btn-primary { min-height: 48px; }
 .pwi-meta { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-3); text-align: center; }
 .pwi-ok { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--ok-soft); color: var(--text); font-size: 14px; line-height: 1.45; }
@@ -29,7 +29,7 @@
 .pwi-what { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-2); }
 
 /* The APK, folded. */
-.pwi-apk { border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); text-align: left; }
+.pwi-apk { border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); text-align: start; }
 .pwi-apk summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px; cursor: pointer; font-size: 14px; font-weight: 700; color: var(--text); list-style: none; }
 .pwi-apk summary::-webkit-details-marker { display: none; }
 .pwi-apk summary svg { flex: none; transition: transform 0.15s ease; }
@@ -45,7 +45,7 @@
 @media (prefers-reduced-motion: reduce) { .pwi-apk summary svg { transition: none; } }
 
 /* /telecharger (DownloadPage.tsx): the Android visitor's card at the top, and the Android line of the list. */
-.dlp-pick.dlp-android { display: grid; gap: 12px; max-width: 480px; margin: 26px auto 0; padding: 18px; border-radius: var(--r-xl); background: var(--surface); border: 1px solid var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); text-align: left; }
+.dlp-pick.dlp-android { display: grid; gap: 12px; max-width: 480px; margin: 26px auto 0; padding: 18px; border-radius: var(--r-xl); background: var(--surface); border: 1px solid var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); text-align: start; }
 .dlp-android-title { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; color: var(--text); }
 .dlp-pick.dlp-android .lp-cta-alt { justify-content: center; min-height: 44px; }
 .dlp-pick.dlp-android .dlp-meta { margin: 0; text-align: center; }

@@ -8,7 +8,7 @@
 .cmd-sub { display: flex; align-items: center; gap: 6px; margin: 1px 0 0; font-size: 12.5px; color: var(--text-3); }
 .cmd-live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); flex: none; }
 .cmd-live-dot.is-on { background: var(--ok); box-shadow: 0 0 0 0 var(--ok); animation: cmd-beat 2.4s ease-out infinite; }
-.cmd-pause-all .icon { margin-right: 2px; }
+.cmd-pause-all .icon { margin-inline-end: 2px; }
 .cmd-body { display: flex; flex-direction: column; gap: 16px; }
 .cmd-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 24px; }
 
@@ -26,10 +26,10 @@
 /* ── Filters ── */
 .cmd-toolbar { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; width: 100%; margin-inline: auto; }
 .cmd-search { position: relative; display: flex; align-items: center; flex: 1 1 200px; max-width: 300px; min-width: 0; }
-.cmd-search > .icon { position: absolute; left: 10px; color: var(--text-3); pointer-events: none; }
-.cmd-search .input { width: 100%; padding-left: 32px; }
+.cmd-search > .icon { position: absolute; inset-inline-start: 10px; color: var(--text-3); pointer-events: none; }
+.cmd-search .input { width: 100%; padding-inline-start: 32px; }
 .cmd-toolbar .cmd-team { width: auto; min-width: 180px; max-width: 240px; }
-.cmd-states { display: flex; gap: 4px; flex-wrap: wrap; margin-left: auto; }
+.cmd-states { display: flex; gap: 4px; flex-wrap: wrap; margin-inline-start: auto; }
 .cmd-state-btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); font-size: 12.5px; font-weight: 600; white-space: nowrap; transition: background 0.12s, border-color 0.12s, color 0.12s; }
 .cmd-state-btn:hover:not(:disabled) { border-color: var(--border-strong); color: var(--text); }
 .cmd-state-btn:disabled { opacity: 0.5; cursor: default; }
@@ -52,7 +52,7 @@
 .cmd-lane { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; pointer-events: none; }
 .cmd-lane > * { pointer-events: auto; }
 .cmd-lane-head { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; font-size: 12.5px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); }
-.cmd-canvas.is-wide .cmd-lane-head { padding: 3px 10px 3px 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); }
+.cmd-canvas.is-wide .cmd-lane-head { padding-block: 3px; padding-inline: 12px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); }
 .cmd-lane-count { font-variant-numeric: tabular-nums; color: var(--text-3); font-weight: 600; }
 .cmd-chip-paused { background: var(--info-soft); color: var(--info); text-transform: none; letter-spacing: 0; }
 .cmd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 272px), 1fr)); gap: var(--cmd-gap-y) var(--cmd-gap-x); pointer-events: none; }
@@ -70,7 +70,7 @@
 .cmd-card-id { flex: 1; min-width: 0; }
 .cmd-card-name { font-size: 15.5px; font-weight: 650; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cmd-card-role { margin-top: 1px; font-size: 12.5px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cmd-state { flex: none; align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px 3px 7px; border-radius: 999px; background: var(--st-soft); color: var(--st); font-size: 11.5px; font-weight: 650; white-space: nowrap; }
+.cmd-state { flex: none; align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; padding-block: 3px; padding-inline: 7px 9px; border-radius: 999px; background: var(--st-soft); color: var(--st); font-size: 11.5px; font-weight: 650; white-space: nowrap; }
 .cmd-state.is-idle { color: var(--text-2); }
 
 .cmd-now { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: var(--r-md); background: var(--surface-2); font-size: 13px; color: var(--text); min-height: 36px; }
@@ -111,11 +111,11 @@
 .cmd-result { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 
 .cmd-actions { display: flex; align-items: center; gap: 8px; padding-top: 10px; margin-top: auto; border-top: 1px solid var(--border); }
-.cmd-open .icon { margin-right: 2px; }
-.cmd-actions-tools { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+.cmd-open .icon { margin-inline-end: 2px; }
+.cmd-actions-tools { display: flex; align-items: center; gap: 2px; margin-inline-start: auto; }
 .cmd-incidents-btn { position: relative; }
 .cmd-incidents-btn.has-count { color: var(--danger); }
-.cmd-incidents-n { position: absolute; top: 1px; right: 0; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 999px; background: var(--danger); color: var(--on-strong); font-size: 11.5px; font-weight: 700; line-height: 15px; text-align: center; }
+.cmd-incidents-n { position: absolute; top: 1px; inset-inline-end: 0; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 999px; background: var(--danger); color: var(--on-strong); font-size: 11.5px; font-weight: 700; line-height: 15px; text-align: center; }
 
 /* ── Connectors (wide screens) ── */
 .cmd-links { position: absolute; inset: 0; z-index: 0; overflow: visible; pointer-events: none; }
@@ -143,18 +143,18 @@
 .cmd-collab-head h2 { display: inline-flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 650; }
 .cmd-collab-head h2 .icon { color: var(--text-3); }
 .cmd-collab-hint { font-size: 12.5px; color: var(--text-3); }
-.cmd-legend { display: flex; gap: 12px; flex-wrap: wrap; margin-left: auto; font-size: 12.5px; color: var(--text-2); }
+.cmd-legend { display: flex; gap: 12px; flex-wrap: wrap; margin-inline-start: auto; font-size: 12.5px; color: var(--text-2); }
 .cmd-legend li { display: inline-flex; align-items: center; gap: 6px; }
 .cmd-legend-line { width: 18px; height: 0; border-top: 2px solid var(--info); }
 .cmd-legend .is-handoff .cmd-legend-line { border-top-color: var(--warn); }
 .cmd-legend .is-room .cmd-legend-line { border-top: 2px dotted var(--text-3); }
 .cmd-collab-empty { font-size: 13px; color: var(--text-2); padding: 12px 14px; border-radius: var(--r-md); background: var(--surface-2); }
 .cmd-collab-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 6px 10px; }
-.cmd-collab-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: var(--r-md); text-align: left; color: var(--text-3); transition: background 0.12s; }
+.cmd-collab-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: var(--r-md); text-align: start; color: var(--text-3); transition: background 0.12s; }
 .cmd-collab-row:hover { background: var(--hover); }
 .cmd-collab-pair { flex: none; display: inline-flex; align-items: center; }
 .cmd-collab-wire { position: relative; display: inline-grid; place-items: center; width: 30px; height: 18px; color: var(--info); }
-.cmd-collab-wire::before { content: ""; position: absolute; left: 2px; right: 2px; top: 50%; border-top: 2px solid currentColor; opacity: 0.45; }
+.cmd-collab-wire::before { content: ""; position: absolute; inset-inline-start: 2px; inset-inline-end: 2px; top: 50%; border-top: 2px solid currentColor; opacity: 0.45; }
 .cmd-collab-wire .icon { position: relative; padding: 1px; border-radius: 50%; background: var(--surface); }
 .cmd-collab-wire.is-handoff { color: var(--warn); }
 .cmd-collab-wire.is-room { color: var(--text-3); }
@@ -171,7 +171,7 @@
 .cmd-exchange-note { font-size: 13.5px; color: var(--text-2); }
 .cmd-exchange-list { display: flex; flex-direction: column; gap: 12px; }
 .cmd-exchange-list li { display: flex; align-items: flex-start; gap: 10px; }
-.cmd-exchange-line { flex: 1; min-width: 0; padding: 9px 12px; border-radius: 4px var(--r-md) var(--r-md) var(--r-md); background: var(--surface-2); }
+.cmd-exchange-line { flex: 1; min-width: 0; padding: 9px 12px; border-radius: var(--r-md); border-start-start-radius: 4px; background: var(--surface-2); }
 .cmd-exchange-meta { font-size: 12.5px; color: var(--text-3); }
 .cmd-exchange-meta strong { color: var(--text); font-weight: 600; }
 .cmd-exchange-text { margin-top: 2px; font-size: 13.5px; overflow-wrap: anywhere; white-space: pre-wrap; }
@@ -200,14 +200,14 @@
   .cmd-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 900px) {
-  .cmd-states { margin-left: 0; }
+  .cmd-states { margin-inline-start: 0; }
 }
 /* Phone: a list, one card per row, the same facts and actions. */
 @media (max-width: 720px) {
   .cmd-heading h1 { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cmd-sub-extra, .cmd-kpi-sub { display: none; }
   .cmd-pause-all-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .cmd-pause-all .icon { margin-right: 0; }
+  .cmd-pause-all .icon { margin-inline-end: 0; }
   .cmd-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .cmd-kpi:last-child { grid-column: 1 / -1; }
   .cmd-kpi { padding: 10px 12px; }
@@ -221,7 +221,7 @@
   .cmd-card { padding: 14px 12px 10px; gap: 10px; }
   .cmd-screen { width: 76px; height: 48px; }
   .cmd-collab { padding: 12px; }
-  .cmd-legend { margin-left: 0; }
+  .cmd-legend { margin-inline-start: 0; }
 }
 
 /* Tabs « Cartes » / « Constellation » in the header (ConstellationView.tsx). */
