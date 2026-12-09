@@ -124,6 +124,7 @@ test("the line diff: unchanged, removed and added lines with their numbers; long
   assert.deepEqual(diffStats(d), { added: 2, removed: 1 });
   assert.deepEqual(d.find((l) => l.op === "del"), { op: "del", text: "<h1>Old title</h1>", a: 2, b: null });
   assert.deepEqual(d.find((l) => l.op === "add"), { op: "add", text: "<h1>New title</h1>", a: null, b: 2 });
+  assert.ok(d.findIndex((l) => l.op === "del") < d.findIndex((l) => l.op === "add"), "the removed line comes before its replacement");
   const chunks = foldDiff(d, 3);
   assert.ok(chunks.some((c) => c.kind === "fold" && c.count === 14), "the 20 identical lines minus 3 of context on each side");
   assert.deepEqual(diffStats(lineDiff("same\ntext", "same\ntext")), { added: 0, removed: 0 });

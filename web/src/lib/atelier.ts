@@ -180,8 +180,9 @@ export function lineDiff(aText: string, bText: string): DiffLine[] {
     let i = 0, j = 0;
     while (i < n || j < m) {
       if (i < n && j < m && ma[i] === mb[j]) { out.push({ op: "same", text: ma[i], a: start + i + 1, b: start + j + 1 }); i++; j++; }
-      else if (j < m && (i >= n || L[i][j + 1] >= L[i + 1][j])) { out.push({ op: "add", text: mb[j], a: null, b: start + j + 1 }); j++; }
-      else { out.push({ op: "del", text: ma[i], a: start + i + 1, b: null }); i++; }
+      // Removed before added, as a reader expects (« − old », then « + new »).
+      else if (i < n && (j >= m || L[i + 1][j] >= L[i][j + 1])) { out.push({ op: "del", text: ma[i], a: start + i + 1, b: null }); i++; }
+      else { out.push({ op: "add", text: mb[j], a: null, b: start + j + 1 }); j++; }
     }
   }
   for (let i = endA, j = endB; i < a.length; i++, j++) out.push({ op: "same", text: a[i], a: i + 1, b: j + 1 });
