@@ -53,3 +53,25 @@ Tests are written but not executed by this connector. Required commands:
 `cd server && npm run typecheck && npm test -- --test-name-pattern=WF01`
 Check actual test runner argument handling; if pattern forwarding is unsupported, use `npx tsx --test test/workflow-draft.test.ts`.
 Do not merge or deploy until CI and regression checks pass.
+
+
+## WF01.2 — persistent draft store (added in this tranche)
+- `server/src/workflow-draft-store.ts` defines `createWorkflowDraftStore(database)`, explicitly initialized to avoid touching production tables on import.
+- SQLite persisted draft records are keyed by both `owner_id` and `id`; per-draft revision history is transactionally recorded and cascade-deleted.
+- Optimistic concurrency rejects outdated revisions (409), cross-owner reads are not disclosed, draft schema refuses status `active`.
+- At most 100 drafts per owner, 30 retained history versions per draft, and 64 KiB JSON per workflow.
+- Public HTTP routes and real execution have NOT been connected; no automatic enablement, publishing or server deployment.
+- Tests: `server/test/workflow-draft-store.test.ts` (7 new cases; persistence after restart, tenant isolation, optimistic concurrency, invalid activation and cycles, deleted history, size limit, create/list/read).
+- Existing `server/test/workflow-draft.test.ts` contains 7 draft-validation tests.
+- Total new tests written across WF01: 14. They are **not reported as passing** until executed.
+
+### Execution to verify
+```bash
+cd server
+npx tsx --test test/workflow-draft.test.ts test/workflow-draft-store.test.ts
+npm run typecheck
+npm test
+```
+
+### Next gate WF01.3
+Add an isolated, pure dry-run planner that produces ordered steps, approval checkpoints, and a trace without running external actions. It must not import or invoke outbound connectors, shell, browser, model endpoints or automations. Only then assess controlled executor wiring behind explicit authenticated approval and per-tenant quotas.
