@@ -21,7 +21,21 @@ async function json(r:Response){return JSON.parse((await readBounded(r,1_000_000
 export function createComfyImageClient(transport:ComfyTransport,approved:ApprovedCheckpoint){
  const jobs=new Map<string,Job>();const active=new Set<string>();let submitting=false;
  const request=(path:string,method:"GET"|"POST",signal:AbortSignal,body?:string)=>transport(path,{method,signal:AbortSignal.any([signal,AbortSignal.timeout(30000)]),...(body===undefined?{}:{body})});
+ const requiredNodes=["CheckpointLoaderSimple","CLIPTextEncode","EmptyLatentImage","KSampler","VAEDecode","SaveImage"] as const;
  return {
+  async preflight(signal:AbortSignal){
+   signal.throwIfAborted();
+   const missing:string[]=[];let checkpointListed=false;
+   for(const node of requiredNodes){
+    const value=await json(await request("/object_info/"+node,"GET",signal));
+    if(!isRecord(value)||!Object.hasOwn(value,node)||!isRecord(value[node])){missing.push(node);continue;}
+    if(node==="CheckpointLoaderSimple"){
+     const entry=value[node] as Record<string,unknown>,input=entry.input;
+     if(isRecord(input)&&isRecord(input.required)&&Array.isArray(input.required.ckpt_name)&&Array.isArray(input.required.ckpt_name[0]))checkpointListed=input.required.ckpt_name[0].includes(approved.file);
+    }
+   }
+   return {nodesPresent:missing.length===0,missing,checkpointListed,compatibleCandidate:missing.length===0&&checkpointListed,checkpointDigestVerified:false,executionAuthorized:false};
+  },
   async submit(input:unknown,signal:AbortSignal){
    signal.throwIfAborted();if(submitting||jobs.size>=10)throw new Error("Worker session limit");
    const workflow=buildComfyTextWorkflow(input,approved,randomBytes(16).toString("hex"));
