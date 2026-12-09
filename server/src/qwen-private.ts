@@ -4,7 +4,7 @@ import { ContaboPilotError, validateConfig, type PilotConfig } from "./contabo-p
 import { pilotModel } from "./contabo-chat.js";
 import { streamCompletion } from "./contabo-chat-stream.js";
 import { HISTORY_TURNS, OrchestratorError, orchestratorCapabilities, orchestratorTurn, readOrchestratorConfig, type OrchestratorConfig } from "./contabo-orchestrator.js";
-import { isOperator } from "./hosted.js";
+import { isOperator, ownerAccountId } from "./hosted.js";
 import { localize } from "./lang/index.js";
 import { appendProvider, ProviderError, QWEN_PRIVATE_ID, type ChatMessage, type LlmProvider, type TurnRequest, type TurnResult } from "./llm/index.js";
 
@@ -341,7 +341,10 @@ async function runThroughOrchestrator(config: OrchestratorConfig, s: QwenSetting
     const sum = await orchestratorTurn(config, turns as { role: "user" | "assistant"; content: string }[], thinking ? "think" : "fast", (e) => {
       if (e.type === "answer") req.onText?.(e.text);
       else if (e.type === "thinking") { reasoningChars += e.text.length; req.onReasoning?.(e.text); }
-    }, signal, { instructions: system.content, maxTokens, workspace: "grokbot", onActivity: () => req.onActivity?.() });
+    }, signal, { instructions: system.content, maxTokens, workspace: "grokbot", onActivity: () => req.onActivity?.(),
+      // Only the instance owner's own turns may run on the owner's GPU (the orchestrator still keeps SKLUBS/MEKOpack data,
+      // the other modes and any unavailable GPU on Contabo); operators and customers stay on the server.
+      ...(req.userId && req.userId === ownerAccountId() ? { subject: "owner" as const } : {}) });
     note("ready");
     const sentChars = system.content.length + turns.reduce((n, m) => n + m.content.length, 0);
     const outputTokens = sum.completionTokens ?? Math.ceil((sum.answer.length + reasoningChars) / 4);

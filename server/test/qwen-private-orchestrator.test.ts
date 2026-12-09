@@ -118,6 +118,14 @@ test("a bot's turn becomes a job of the central orchestrator: persona as instruc
     await qp.qwenProvider.runTurn({ model: "qwen4-35b-a3b", system: "", effort: "low", tools: [], messages: [{ role: "user", content: [{ type: "text", text: "Vite" }] }] });
     assert.equal(o.jobs[1].mode, "FAST");
     assert.equal(o.jobs[1].instructions, undefined);
+    assert.equal(job.subject, undefined, "no account given: never the owner's GPU");
+    // The owner's own turn is marked for the owner's GPU; another account's turn is not.
+    const other = users.create("member-orch@example.com", "Member", "unused", "fr");
+    const quick = (userId: string) => qp.qwenProvider.runTurn({ model: "qwen4-35b-a3b", system: "", effort: "low", tools: [], userId, messages: [{ role: "user", content: [{ type: "text", text: "Vite" }] }] });
+    await quick(owner.id);
+    await quick(other.id);
+    assert.equal(o.jobs[2].subject, "owner");
+    assert.equal(o.jobs[3].subject, undefined);
   } finally { stop(o); }
 });
 
