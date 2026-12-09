@@ -20,7 +20,7 @@ export interface ChatMessage { role: "user" | "assistant"; content: Block[] }
 export interface ToolSpec {
   name: string;
   description: string;
-  inputSchema: { type: "object"; properties: Record<string, unknown>; required?: string[] };
+  inputSchema: { type: "object"; properties: Record<string, unknown>; required?: string[]; additionalProperties?: boolean };
 }
 
 /** "pause" means the provider stopped mid-turn (e.g. a long hosted search) and expects the same turn to be continued. */
@@ -101,6 +101,9 @@ export function validateToolInput(spec: ToolSpec, input: unknown): string | null
     if (obj[key] === undefined || obj[key] === null) return `missing required field "${key}"`;
   }
   for (const [key, value] of Object.entries(obj)) {
+    if (spec.inputSchema.additionalProperties === false && !Object.hasOwn(spec.inputSchema.properties, key)) {
+      return `unexpected field "${key}"`;
+    }
     const decl = spec.inputSchema.properties[key] as { type?: string } | undefined;
     if (!decl?.type) continue;
     const actual = Array.isArray(value) ? "array" : value === null ? "null" : typeof value;
