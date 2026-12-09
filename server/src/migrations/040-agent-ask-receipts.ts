@@ -16,3 +16,11 @@ export function agentAskReceipts(db: DatabaseSync) {
     CHECK((disposition = 'queued' AND queue_id IS NOT NULL) OR (disposition != 'queued' AND queue_id IS NULL))
   )`);
 }
+
+/** Additive even for a draft database that already contains the old receipt table. */
+export function addAskHistoryAck(db: DatabaseSync) {
+  const columns = db.prepare("PRAGMA table_info(agent_ask_receipts)").all();
+  if (!columns.some(column => column.name === "history_stored_at")) {
+    db.exec("ALTER TABLE agent_ask_receipts ADD COLUMN history_stored_at INTEGER");
+  }
+}

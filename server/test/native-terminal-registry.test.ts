@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { nativeTerminalRegistry } from "../src/migrations/037-native-terminal-registry.js";
+import { nativeTerminalRegistry } from "../src/migrations/039-native-terminal-registry.js";
 import { terminalRegistry } from "../src/competitor/terminal-registry.js";
 import { terminalId } from "../src/competitor/terminal-protocol.js";
 

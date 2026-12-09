@@ -4,8 +4,8 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { agentAskReceipts } from "../src/migrations/038-agent-ask-receipts.js";
-import { hasAskReceipt, recordAskReceipt, AskReceiptConflict, type AskReceiptScope } from "../src/agent/ask-receipts.js";
+import { agentAskReceipts, addAskHistoryAck } from "../src/migrations/040-agent-ask-receipts.js";
+import { hasAskReceipt, recordAskReceipt, markAskHistoryStored, AskReceiptConflict, type AskReceiptScope } from "../src/agent/ask-receipts.js";
 
 const scope: AskReceiptScope = { userId:"u1", askId:"ask-1", askerId:"a", responderId:"b", askerGeneration:1, responderGeneration:1 };
 function fixture(run: (db: DatabaseSync, file: string) => void) {
@@ -14,6 +14,7 @@ function fixture(run: (db: DatabaseSync, file: string) => void) {
   try {
     db.exec("PRAGMA foreign_keys=ON; CREATE TABLE users(id TEXT PRIMARY KEY); CREATE TABLE bots(id TEXT PRIMARY KEY,user_id TEXT,generation INTEGER,kind TEXT); CREATE TABLE bot_queue(id INTEGER PRIMARY KEY,bot_id TEXT); INSERT INTO users VALUES('u1'),('u2'); INSERT INTO bots VALUES('a','u1',1,'agent'),('b','u1',1,'agent'),('c','u2',1,'agent');");
     agentAskReceipts(db);
+    addAskHistoryAck(db);
     run(db,file);
   } finally { db.close(); rmSync(dir,{recursive:true,force:true}); }
 }
@@ -42,4 +43,34 @@ test("duplicate receipt rolls back the second queue insert in the same transacti
   db.exec("ROLLBACK");
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM bot_queue").get()?.n,1);
   assert.equal(db.prepare("SELECT queue_id FROM agent_ask_receipts").get()?.queue_id,1);
+}));
+
+test("live offer is not an ACK; only a scoped caller history transaction may mark it",()=>fixture(db=>{
+  recordAskReceipt(db,scope,"live_offered");
+  const stamp=()=>db.prepare("SELECT history_stored_at FROM agent_ask_receipts").get()?.history_stored_at;
+  assert.equal(stamp(),null);
+  assert.equal(markAskHistoryStored(db,{...scope,userId:"u2"}),false);
+  assert.equal(markAskHistoryStored(db,{...scope,askerGeneration:2}),false);
+  db.exec("BEGIN IMMEDIATE");
+  assert.equal(markAskHistoryStored(db,scope),true);
+  db.exec("ROLLBACK");
+  assert.equal(stamp(),null);
+  db.exec("BEGIN IMMEDIATE");
+  assert.equal(markAskHistoryStored(db,scope),true);
+  db.exec("COMMIT");
+  const first=stamp();
+  assert.equal(typeof first,"number");
+  assert.equal(markAskHistoryStored(db,scope),false);
+  assert.equal(stamp(),first);
+  addAskHistoryAck(db);
+  assert.equal(stamp(),first);
+}));
+test("queued and stale caller receipts cannot be marked as a live history ACK",()=>fixture(db=>{
+  db.exec("INSERT INTO bot_queue VALUES(1,'a')");
+  recordAskReceipt(db,scope,"queued",1);
+  assert.equal(markAskHistoryStored(db,scope),false);
+  const next={...scope,askId:"live2"};
+  recordAskReceipt(db,next,"live_offered");
+  db.exec("UPDATE bots SET generation=2 WHERE id='a'");
+  assert.equal(markAskHistoryStored(db,next),false);
 }));

@@ -22,3 +22,17 @@ export function recordAskReceipt(db: DatabaseSync, scope: AskReceiptScope, dispo
       scope.responderId, scope.askerId, scope.userId, scope.askerGeneration, scope.responderGeneration, queueId, queueId);
   if (Number(result.changes) !== 1) throw new AskReceiptConflict();
 }
+
+/** Mark only durable caller-history admission, not model processing or task completion.
+ * Invoke in the same SQLite transaction as the caller's history write.
+ */
+export function markAskHistoryStored(db: DatabaseSync, scope: AskReceiptScope): boolean {
+  const result = db.prepare(`UPDATE agent_ask_receipts SET history_stored_at = ?
+    WHERE user_id = ? AND ask_id = ? AND asker_id = ? AND responder_id = ?
+      AND asker_generation = ? AND responder_generation = ? AND disposition = 'live_offered'
+      AND history_stored_at IS NULL
+      AND EXISTS (SELECT 1 FROM bots b WHERE b.id = asker_id AND b.user_id = agent_ask_receipts.user_id
+        AND b.generation = asker_generation AND b.kind = 'agent')`)
+    .run(Date.now(),scope.userId,scope.askId,scope.askerId,scope.responderId,scope.askerGeneration,scope.responderGeneration);
+  return Number(result.changes) === 1;
+}

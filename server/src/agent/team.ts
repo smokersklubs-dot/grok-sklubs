@@ -71,7 +71,7 @@ export function deliverCounted(from: BotRecord, to: BotRecord, text: string, dep
 export interface AskRoute { id: string; fromId: string; fromGeneration?: number; toId?: string; toGeneration?: number }
 
 export type AskOutcome =
-  | { kind: "reply"; text: string; tainted: boolean }
+  | { kind: "reply"; text: string; tainted: boolean; receipt?: AskReceiptScope }
   /** The answering turn ended without words (stay_quiet, or a failure it reported in its own chat). */
   | { kind: "silent" }
   /** The answering turn stopped to ask its owner for an approval: its answer will come later, as a message. */
@@ -128,7 +128,12 @@ export function settleAsk(to: BotRecord, route: AskRoute, o: { lastText: string;
   const outcome: AskOutcome = o.failed ? { kind: "failed", reason: o.failed } : text ? { kind: "reply", text, tainted: o.tainted } : { kind: "silent" };
   try {
     // An in-process offer is deliberately not called a durable consumer acknowledgement.
-    if (waiter) { recordAskReceipt(db, scope, "live_offered"); askWaiters.delete(route.id); waiter(outcome); return; }
+    if (waiter) {
+      recordAskReceipt(db, scope, "live_offered");
+      askWaiters.delete(route.id);
+      waiter(outcome.kind === "reply" ? { ...outcome, receipt: scope } : outcome);
+      return;
+    }
     if (outcome.kind !== "reply") { recordAskReceipt(db, scope, "no_reply"); return; }
     const delivered = deliverCounted(to, from, text, o.depth, o.tainted, id => recordAskReceipt(db, scope, "queued", id));
     if (!delivered) recordAskReceipt(db, scope, "blocked");

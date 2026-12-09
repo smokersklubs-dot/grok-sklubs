@@ -45,7 +45,8 @@ import { activeScope, beginScope, endScope, overCheckpoint, raiseCheckpoint, res
 import { addJournal } from "../journal.js";
 import { bindCall } from "./bind.js";
 import { rules, type RuleScope } from "../rules.js";
-import { q } from "../db.js";
+import { q, db } from "../db.js";
+import { markAskHistoryStored, type AskReceiptScope } from "./ask-receipts.js";
 import { createGoal, goalAfterTurn, goalCommand, goalNote, goals, startRound, type GoalRecord } from "./goals.js";
 import { checkpoints } from "./spend.js";
 import { compactHistory, compactIfLong, contextWindowOf, prepareMessages, turnContextTokens } from "./context.js";
@@ -81,6 +82,8 @@ interface PausedTurn {
   modelRef: string;
   pending: ToolUseBlock[];
   results: ToolResultBlock[];
+  /** Persisted with paused batches; marked only when their results enter native history. */
+  askReceipts?: AskReceiptScope[];
   stepSeq: Record<string, number>;
   generation: number;
   approvalId: string;
@@ -1453,7 +1456,7 @@ async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "e
       // Record what we have so the next turn starts from a consistent transcript.
       for (const call of st.pending) { st.results.push({ type: "tool_result", toolUseId: call.id, isError: true, content: [text("Not run: the user stopped the turn.")] }); setStep(turn, st, call, "denied", tr(user.locale, "stopped")); }
       st.pending = [];
-      history.append(bot.id, st.generation, { role: "user", content: st.results }, st.thread ?? 0);
+      storeBatchHistory(bot, st, st.results);
       paused.clear(bot.id);
       throw new Error("aborted");
     }
@@ -1516,14 +1519,27 @@ async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "e
   }
   // Anything the user typed meanwhile rides along with the results, so the model sees it at once.
   const extra = st.endTurn ? [] : await drainSteering(bot, turn);
-  history.append(bot.id, st.generation, { role: "user", content: [...st.results, ...extra] }, st.thread ?? 0);
+  storeBatchHistory(bot, st, [...st.results, ...extra]);
   paused.clear(bot.id);
   return st.endTurn ? "end" : "continue";
+}
+
+/** History and acknowledgement share one durable write boundary. */
+function storeBatchHistory(bot: BotRecord, st: PausedTurn, content: Block[]) {
+  q.tx(() => {
+    history.append(bot.id, st.generation, { role: "user", content }, st.thread ?? 0);
+    for (const receipt of st.askReceipts ?? []) {
+      if (receipt.userId === bot.userId && receipt.askerId === bot.id && receipt.askerGeneration === st.generation)
+        markAskHistoryStored(db, receipt);
+    }
+  });
+  st.askReceipts = undefined;
 }
 
 function pushResult(turn: Turn, st: PausedTurn, call: ToolUseBlock, out: ToolOutput) {
   const parts = capParts(turn, typeof out.content === "string" ? [text(out.content)] : out.content); // L90 size cap tied to the model window
   st.results.push({ type: "tool_result", toolUseId: call.id, isError: out.isError || undefined, content: parts.map((p) => (p.type === "text" ? text(hideSecrets(turn.user.id, p.text)) : p)) });
+  if (call.name === "bot_message" && !out.isError && out.askReceipt) (st.askReceipts ??= []).push(out.askReceipt);
   st.endTurn ||= !!out.endTurn;
 }
 
@@ -1759,7 +1775,7 @@ function supersede(bot: BotRecord, st: PausedTurn) {
     const row = seq ? rows.get(bot.id, st.generation, seq) : null;
     if (row?.body.kind === "step") rows.rewrite(bot, st.generation, seq, { ...row.body, status: "denied", summary: tr(users.localeOf(bot.userId), "skipped") });
   }
-  if (st.generation === bot.generation) history.append(bot.id, st.generation, { role: "user", content: st.results }, st.thread ?? 0);
+  if (st.generation === bot.generation) storeBatchHistory(bot, st, st.results);
   paused.clear(laneKey(bot.id, st.thread ?? 0));
 }
 
