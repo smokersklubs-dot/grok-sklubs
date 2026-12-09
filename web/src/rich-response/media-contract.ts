@@ -45,3 +45,17 @@ export function validateAssetMetadata(kind:AssetKind,asset:{type:string;size:num
  if(!Object.hasOwn(assetMimeTypes,kind)||!assetMimeTypes[kind].some(m=>m===asset.type)||!Number.isSafeInteger(asset.size)||asset.size<=0||asset.size>assetMaxBytes[kind])return invalid();
 }
 export function moveCarousel(count:number,index:number,delta:-1|1){if(!Number.isInteger(count)||count<1||count>12||!Number.isInteger(index)||index<0||index>=count||(delta!==-1&&delta!==1))return invalid();return Math.max(0,Math.min(count-1,index+delta));}
+
+export function createMediaBudget(maxBytes=100_000_000,maxAssets=12){
+ if(!Number.isSafeInteger(maxBytes)||maxBytes<1||!Number.isSafeInteger(maxAssets)||maxAssets<1)throw new Error("Invalid media budget");
+ const reservations=new Map<symbol,number>();
+ const total=()=>[...reservations.values()].reduce((s,n)=>s+n,0);
+ return {
+  reserve(key:symbol,size:number){if(typeof key!=="symbol"||!Number.isSafeInteger(size)||size<=0)throw new Error("Invalid reservation");
+   if(total()-(reservations.get(key)??0)+size>maxBytes||!reservations.has(key)&&reservations.size>=maxAssets)throw new Error("Preview session quota exceeded");
+   reservations.set(key,size);
+  },
+  release(key:symbol){reservations.delete(key);},
+  usage(){return {bytes:total(),assets:reservations.size};}
+ };
+}
