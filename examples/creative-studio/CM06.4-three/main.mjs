@@ -16,7 +16,7 @@ const status=document.querySelector('#status'),view=document.querySelector('#vie
 async function boot(){
  let rows=demoRows,embedded=false,sessionSave=null;
  const embeddedData=document.getElementById('cm064-project-data');
- if(embeddedData){const data=JSON.parse(embeddedData.textContent);parseLevel(data.rows);rows=data.rows;embedded=true;}
+ if(embeddedData){const data=JSON.parse(embeddedData.textContent);parseLevel(data.rows);rows=data.rows;embedded=true;document.getElementById('cm064-title').textContent=data.title;}
  else try{const candidate=JSON.parse(sessionStorage.getItem('cm064-world'));if(candidate){parseLevel(candidate);rows=candidate;}}catch{}
  const saveText=value=>{if(embedded)sessionSave=value;else localStorage.setItem('cm064-save',value);};
  const loadText=()=>embedded?sessionSave:localStorage.getItem('cm064-save');
@@ -55,7 +55,7 @@ async function boot(){
  const combatToggle=document.querySelector('#combat');
  function syncEncounter(){
  for(const c of enemies.values()){scene.remove(c.root);const g=new Set(),m=new Set();c.root.traverse(o=>{if(o.geometry)g.add(o.geometry);if(o.material)m.add(o.material);});g.forEach(v=>v.dispose());m.forEach(v=>v.dispose());}enemies.clear();
- combatToggle.disabled=!!encounter;document.querySelector('#export-trace').disabled=!!encounter&&!combatTrace;
+ combatToggle.disabled=!!encounter;document.querySelector('#export-trace').disabled=embedded||!!encounter&&!combatTrace;
  if(encounter){for(const e of encounter.enemies){const c=createCharacter(0xe27973);c.root.position.set(e.x,.65,e.z);c.root.visible=e.hp>0;scene.add(c.root);enemies.set(e.id,c);}for(const o of gear.options)o.disabled=!encounter.unlocked.includes(o.value);gear.value=encounter.weapon;combatHud.textContent='PV '+encounter.hp+' · XP '+encounter.xp+' · potions '+encounter.potions+' · ennemis '+encounter.enemies.filter(e=>e.hp>0).length;}
  else{combatHud.textContent='';gear.value='staff';for(const o of gear.options)o.disabled=o.value!=='staff';}
  }
@@ -80,7 +80,7 @@ async function boot(){
  updateEconomy();
  const unlock=()=>{try{if(!audio)audio=new AudioContext();if(audio.state==='suspended')audio.resume().catch(()=>{});}catch{}};
  function tone(win){if(!audio||audio.state!=='running')return;const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=win?880:520;g.gain.setValueAtTime(.055,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.17);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.18);}
- addEventListener('keydown',e=>{if(!allowed.has(e.code))return;e.preventDefault();unlock();if(e.code==='KeyC'&&!e.repeat)overview=!overview;keys.add(e.code);});
+ addEventListener('keydown',e=>{if(e.target instanceof HTMLElement&&(e.target.matches('input,textarea,select')||e.target.isContentEditable))return;if(!allowed.has(e.code))return;e.preventDefault();unlock();if(e.code==='KeyC'&&!e.repeat)overview=!overview;keys.add(e.code);});
  addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>keys.clear());document.addEventListener('visibilitychange',()=>keys.clear());
  for(const b of document.querySelectorAll('[data-key]')){const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();unlock();b.setPointerCapture(e.pointerId);keys.add(k);});for(const type of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(type,()=>keys.delete(k));}
  document.querySelector('#camera').onclick=()=>overview=!overview;
