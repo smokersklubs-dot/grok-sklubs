@@ -423,6 +423,19 @@ export function Sidebar() {
           {!collapsed && <span className="nav-row-label">Automatisations</span>}
         </button>
 
+        {/* SM01: native Social Studio with persisted drafts, never fake publishing. */}
+        <button
+          type="button"
+          className={`nav-row ${view === "social" ? "is-active" : ""}`}
+          onClick={() => setView(view === "social" ? "chat" : "social")}
+          aria-pressed={view === "social"}
+          title={collapsed ? "Social Studio" : undefined}
+          aria-label={collapsed ? "Social Studio" : undefined}
+        >
+          <span className="nav-row-icon"><Icon name="send" size={19} /></span>
+          {!collapsed && <span className="nav-row-label">Social Studio</span>}
+        </button>
+
         <div className="sidebar-scroll"><WorkingBar collapsed={collapsed} />
           {primary && (
             <div className="primary-project-wrap">
