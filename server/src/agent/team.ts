@@ -1,8 +1,8 @@
 import { emit } from "../bus.js";
-import { db } from "../db.js";
-import { hasAskReceipt, recordAskReceipt, AskReceiptConflict, type AskReceiptScope } from "./ask-receipts.js";
+import { db, q } from "../db.js";
+import { hasAskReceipt, recordAskReceipt, stageAskRecovery, iteratePendingAskRecoveries, finishAskRecovery, AskReceiptConflict, type AskReceiptScope } from "./ask-receipts.js";
 import { tr } from "../i18n.js";
-import { botQueue, bots, clip, newId, rows, users, type BotRecord, type UserRecord } from "../store.js";
+import { botQueue, bots, clip, newId, paused, rows, users, type BotRecord, type UserRecord } from "../store.js";
 import { enqueue, isPaused, scheduleStoredTurn, type Trigger } from "./loop.js"; import { laneCap } from "./lanes.js";
 import { BREAKER_LINE, dmChannel, postBudget, roomChannel } from "./roombudget.js";
 import "./budgetstore.js"; // L53: the anti-loop state survives a restart
@@ -71,7 +71,7 @@ export function deliverCounted(from: BotRecord, to: BotRecord, text: string, dep
 export interface AskRoute { id: string; fromId: string; fromGeneration?: number; toId?: string; toGeneration?: number }
 
 export type AskOutcome =
-  | { kind: "reply"; text: string; tainted: boolean }
+  | { kind: "reply"; text: string; tainted: boolean; receipt?: AskReceiptScope }
   /** The answering turn ended without words (stay_quiet, or a failure it reported in its own chat). */
   | { kind: "silent" }
   /** The answering turn stopped to ask its owner for an approval: its answer will come later, as a message. */
@@ -124,17 +124,60 @@ export function settleAsk(to: BotRecord, route: AskRoute, o: { lastText: string;
   if (hasAskReceipt(db, scope)) return;
   const waiter = askWaiters.get(route.id);
   if (o.paused) { if (waiter) { askWaiters.delete(route.id); waiter({ kind: "pending" }); } return; }
-  const text = o.lastText.trim();
+  const text = scrubHandoff(to.userId, o.lastText.trim());
   const outcome: AskOutcome = o.failed ? { kind: "failed", reason: o.failed } : text ? { kind: "reply", text, tainted: o.tainted } : { kind: "silent" };
   try {
     // An in-process offer is deliberately not called a durable consumer acknowledgement.
-    if (waiter) { recordAskReceipt(db, scope, "live_offered"); askWaiters.delete(route.id); waiter(outcome); return; }
+    if (waiter) {
+      q.tx(() => {
+        recordAskReceipt(db, scope, outcome.kind === "reply" ? "live_offered" : "no_reply");
+        if (outcome.kind === "reply") stageAskRecovery(db, scope, text);
+      });
+      askWaiters.delete(route.id);
+      waiter(outcome.kind === "reply" ? { ...outcome, receipt: scope } : outcome);
+      return;
+    }
     if (outcome.kind !== "reply") { recordAskReceipt(db, scope, "no_reply"); return; }
     const delivered = deliverCounted(to, from, text, o.depth, o.tainted, id => recordAskReceipt(db, scope, "queued", id));
     if (!delivered) recordAskReceipt(db, scope, "blocked");
   } catch (error) {
     // A racing duplicate rolls back the message + queue insertion; never enqueue it again here.
     if (!(error instanceof AskReceiptConflict)) throw error;
+  }
+}
+
+/** Cold start only. Restore an admissible reply as a notice for the owner, not a model turn.
+ * Never re-run a teammate or an external action. A persisted paused batch still owns its pending receipt.
+ */
+export function recoverUnconfirmedAsks(): void {
+  for (const receipt of iteratePendingAskRecoveries(db)) {
+    const caller = bots.byId(receipt.askerId);
+    if (caller && paused.lanes<{ askReceipts?: AskReceiptScope[] }>(caller.id).some(l => l.state.askReceipts?.some(s =>
+      s.userId === receipt.userId && s.askId === receipt.askId && s.askerId === receipt.askerId &&
+      s.responderId === receipt.responderId && s.askerGeneration === receipt.askerGeneration && s.responderGeneration === receipt.responderGeneration))) continue;
+    const french = users.localeOf(receipt.userId) === "fr";
+    if (caller?.userId === receipt.userId && caller.generation === receipt.askerGeneration && receipt.recoveryText) {
+      try {
+        const heading = french
+          ? "Réponse inter-agent récupérée après interruption. Réception initiale non confirmée. Aucune action n'a été relancée. Vérifiez le résultat :"
+          : "Inter-agent reply recovered after interruption. Original receipt unconfirmed. No action was replayed. Review the result:";
+        rows.append(caller, { kind:"notice", tone:"warn", text:heading+"\n\n"+scrubHandoff(caller.userId,receipt.recoveryText) }, 0, () => {
+          if (!finishAskRecovery(db,receipt,"notice")) throw new AskReceiptConflict();
+        });
+        continue;
+      } catch (error) {
+        if (!(error instanceof AskReceiptConflict)) { console.error("[ask recovery]",error); continue; }
+      }
+    }
+    // A revoked/stale/private/shared or legacy reply must not cross chat boundaries. Owner-only audit, no content.
+    try {
+      q.tx(() => {
+        if (!finishAskRecovery(db,receipt,"unavailable")) return;
+        q.run("INSERT INTO audit (user_id, at, bot_id, kind, text) VALUES (?, ?, NULL, 'system', ?)", receipt.userId, Date.now(),
+          french ? "Une réception inter-agent reste non confirmée après interruption. Consultez vos conversations. Aucun résultat n'a été rejoué."
+            : "An inter-agent receipt remains unconfirmed after interruption. Review your conversations. No result was replayed.");
+      });
+    } catch (error) { console.error("[ask recovery audit]",error); }
   }
 }
 
