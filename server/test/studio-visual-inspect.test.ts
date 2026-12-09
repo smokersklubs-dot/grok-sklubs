@@ -30,3 +30,17 @@ test("comparison is deterministic, reports color and alpha differences, refuses 
  assert.equal((await compareStudioImages(red,wide)).pixelDifference,null);
  const clear=await make("#00000000");const alpha=await compareStudioImages(red,clear);assert.equal(alpha.pixelDifference,null);assert.equal(alpha.alphaDifference,1);
 });
+
+test("transparent image framing measures visible pixels, not guessed subject semantics",async()=>{
+ const rgba=Buffer.alloc(100*80*4);
+ for(let y=20;y<60;y++)for(let x=10;x<40;x++){const i=(y*100+x)*4;rgba[i]=200;rgba[i+3]=255;}
+ const png=await sharp(rgba,{raw:{width:100,height:80,channels:4}}).png().toBuffer();
+ const r=await inspectStudioImage(png);
+ assert.deepEqual(r.framing?.bounds,{x:.1,y:.25,width:.3,height:.5});
+ assert.deepEqual(r.framing?.center,{x:.25,y:.5});
+ assert.equal(r.framing?.occupied,.15);
+ const opaque=await sharp({create:{width:20,height:20,channels:3,background:"red"}}).png().toBuffer();
+ assert.equal((await inspectStudioImage(opaque)).framing,null);
+ const empty=await sharp({create:{width:20,height:20,channels:4,background:"#00000000"}}).png().toBuffer();
+ assert.equal((await inspectStudioImage(empty)).framing,null);
+});
