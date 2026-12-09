@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Offline contract tests
         working-directory: server/creative-worker
-        run: python3 -m unittest -v test_worker
+        run: python3 -m unittest -v test_worker test_runtime_guard
       - name: Build candidate worker
         run: docker build -t cm07-worker:ci server/creative-worker
       - name: Execute actual isolated Linux engines
