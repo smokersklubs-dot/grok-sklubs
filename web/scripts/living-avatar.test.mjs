@@ -49,3 +49,19 @@ test("catalog audit counts existing art separately from inspected GLB models",t=
  assert.equal(report.rejected.length,1);assert.equal(report.missing.length,COMPANION_IDS.length-1);
  assert.equal(report.productionQualified,false);
 });
+
+
+test("meshopt preflight checks compressed range and decoded budget without claiming decode",()=>{
+ const ext={buffer:0,byteOffset:0,byteLength:4,count:2,byteStride:4,mode:"ATTRIBUTES"};
+ const data={extensionsRequired:["EXT_meshopt_compression","KHR_mesh_quantization"],buffers:[{byteLength:4},{byteLength:8,extensions:{EXT_meshopt_compression:{fallback:true}}}],bufferViews:[{buffer:1,byteLength:8,extensions:{EXT_meshopt_compression:ext}}]};
+ const r=inspectGlb(glb(data));assert.equal(r.requiresDecoder,true);
+ assert.equal(r.decodedBytes,8);assert.equal(r.productionQualified,false);
+ assert.throws(()=>inspectGlb(glb({...data,bufferViews:[{buffer:1,byteLength:8,extensions:{EXT_meshopt_compression:{...ext,byteLength:99}}}]})),/meshopt/);
+});
+test("shared shape LOD names are audited separately from illustrated variants",t=>{
+ const dir=mkdtempSync(join(tmpdir(),"sklubot-avatar-lod-"));t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ writeFileSync(join(dir,"boule-01-mobile.glb"),glb());writeFileSync(join(dir,"boule-01-desktop.glb"),glb());
+ const report=inspectDirectory(dir);assert.deepEqual(report.shapeLods.find(x=>x.shape==="boule").tiers.sort(),["desktop","mobile"]);
+ assert.equal(report.models.length,2);assert.equal(report.rejected.length,0);
+ assert.equal(report.missing.length,COMPANION_IDS.length);assert.equal(report.productionQualified,false);
+});
