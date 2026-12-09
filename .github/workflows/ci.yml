@@ -18,6 +18,46 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  cm064-game:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: examples/creative-studio/CM06.4-three
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Pure Node rules
+        run: npm test
+      - name: Install game dependencies
+        run: npm install --no-audit --no-fund --workspaces=false
+      - name: Real Rapier collisions and replay
+        run: npm run test:physics
+      - name: Build editable game and editor
+        run: npm run build
+      - name: Install root Playwright
+        working-directory: .
+        run: npm ci
+      - name: Chromium
+        working-directory: .
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Real WebGL browser qualification
+        env:
+          CM064_ARTIFACTS: ${{ github.workspace }}/cm064-artifacts
+        run: npm run test:browser
+      - name: Preserve qualification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cm064-game-evidence
+          path: |
+            cm064-artifacts/
+            examples/creative-studio/CM06.4-three/package-lock.json
+          if-no-files-found: warn
+          retention-days: 7
+
   # A fast, isolated check of the new vertical journey and report viewer. Model responses are scripted:
   # Chromium and the SKLUBOT memory handlers are real, but this job never consumes a provider API or subscription.
   qualification:
