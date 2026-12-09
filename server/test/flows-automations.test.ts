@@ -200,3 +200,27 @@ test("an event an automation caused never feeds a trigger (two triggers cannot f
   onEvent({ type: "board.task_done", userId: user, subjectId: "x", label: "x" });
   await wait(() => q.get<{ fired: number }>("SELECT fired FROM event_triggers WHERE id = ?", t.id)!.fired === 1);
 });
+
+
+test("no-AI routine does not use a model health check or semantic condition fallback", async () => {
+  const { routines, runs } = await import("../src/routines.js");
+  const { skipForFailingModel } = await import("../src/routinemodelguard.js");
+  const { conditionGate } = await import("../src/agent/routinecondition.js");
+  const { setRoutineOptions } = await import("../src/routineoptions.js");
+  const { resetModelHealth } = await import("../src/modelhealth.js");
+  mkRoutine("rNoAiFinal", "No model");
+  const set = await call("a", "PUT", "/routines/rNoAiFinal/automation", {mode:"notice",target:"Deterministic notice."});
+  assert.equal(set.status,200);
+  resetModelHealth();
+  const r=routines.byId("rNoAiFinal")!;
+  const before=modelCalls;
+  assert.equal(skipForFailingModel({...r,failures:1},bots.byId(botA.id)!,false),false);
+  setRoutineOptions(r.id,{condition:"Does this text describe a happy customer?"});
+  assert.equal(await conditionGate(r,"a customer message"),false);
+  assert.match(runs.list(r.id)[0]!.note,/Condition requires AI/);
+  setRoutineOptions(r.id,{condition:""});
+  assert.equal(await conditionGate(r,""),true);
+  assert.equal(fireRoutine(r),"fired");
+  await wait(()=>runs.list(r.id)[0]?.status==="done");
+  assert.equal(modelCalls,before);
+});
