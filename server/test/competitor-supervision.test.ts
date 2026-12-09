@@ -41,3 +41,23 @@ test("RPC stream fails closed without leaking raw provider content", () => {
   assert.throws(()=>s.push(Buffer.from("{}\n")),/closed/);
   assert.throws(()=>rpcStream().push(Buffer.alloc(1024*1024+1, 120)),/Invalid provider RPC stream/);
 });
+
+test("ACP rejects malformed error replies and ambiguous method frames", () => {
+  for (const bad of [
+    {jsonrpc:"2.0",id:2,error:null},
+    {jsonrpc:"2.0",id:2,error:"failed"},
+    {jsonrpc:"2.0",id:2,error:{code:-1.5,message:"failed"}},
+    {jsonrpc:"2.0",id:2,error:{code:-1,message:42}},
+    {jsonrpc:"2.0",id:2,error:{}},
+    {jsonrpc:"2.0",id:2,method:1,result:"wrong"},
+    {jsonrpc:"2.0",id:2,result:null,params:{}},
+    {jsonrpc:"2.0",method:"session/update",params:null},
+    {jsonrpc:"2.0",method:"session/update",params:"wrong"},
+  ]) assert.equal(isRpcFrame(bad),false);
+  assert.equal(isRpcFrame({jsonrpc:"2.0",id:2,error:{code:-32603,message:"failed",data:null}}),true);
+  assert.equal(isRpcFrame({jsonrpc:"2.0",id:null,error:{code:-32700,message:"parse error"}}),true);
+  assert.equal(isRpcFrame({jsonrpc:"2.0",id:2,method:"test",params:[]}),true);
+  const s = rpcStream();
+  assert.throws(()=>s.push(Buffer.from(JSON.stringify({jsonrpc:"2.0",id:2,error:"private"})+"\n")),/^Error: Invalid provider RPC stream$/);
+  assert.throws(()=>s.push(Buffer.from('{"jsonrpc":"2.0","id":2,"result":null}\n')),/closed/);
+});
