@@ -119,6 +119,20 @@ export function createCreativeQueue(db:DatabaseSync,limits:QueueLimits,admit:Adm
    const j=get(jobId);if(confirmedStopped!==true||!j||j.worker!==worker||j.state!=="quarantined")return err();
    db.prepare("UPDATE cm07_jobs SET state='failed',fence=NULL,expires=NULL,updated=? WHERE id=?").run(clock(),jobId);return publicJob(get(jobId)!);
   });},
+  // Host-only recovery: derive proof from the same durable central journal,
+  // never from a caller boolean, a clock expiry or a worker-provided assertion.
+  reconcileJournaled(jobId:string,worker:string){return tx(()=>{
+   if(!id(jobId)||!id(worker))return err();
+   const j=get(jobId);if(!j||j.worker!==worker||j.state!=="quarantined")return err();
+   const proof=db.prepare("SELECT phase,leaseId FROM cm07_central_leases WHERE jobId=? AND workerId=?").get(jobId,worker);
+   if(!proof||!(proof.phase==="released"&&id(proof.leaseId)||proof.phase==="denied"&&proof.leaseId===null))return err();
+   db.prepare("UPDATE cm07_jobs SET state='failed',artifact=NULL,fence=NULL,expires=NULL,updated=? WHERE id=? AND state='quarantined'").run(clock(),jobId);
+   return publicJob(get(jobId)!);
+  });},
+  recoveryCandidates(){return tx(()=>{
+   expire(clock());
+   return db.prepare("SELECT j.id AS jobId,j.worker AS workerId,l.leaseId,l.expiresAt,l.phase FROM cm07_jobs j JOIN cm07_central_leases l ON l.jobId=j.id AND l.workerId=j.worker WHERE j.state='quarantined' AND l.phase IN ('denied','released','release-pending') ORDER BY j.updated,j.id LIMIT 100").all() as {jobId:string;workerId:string;leaseId:string|null;expiresAt:number|null;phase:"denied"|"released"|"release-pending"}[];
+  });},
   // Host/operator only: one consistent aggregate query, no tenant, job, worker or fence identifiers.
   // Expired claims still consume capacity until independent stop confirmation.
   resourceSnapshot(){
