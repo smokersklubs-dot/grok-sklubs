@@ -9,7 +9,7 @@ export function createMissionReporting(db:DatabaseSync,clock=Date.now){
  const tx=<T>(fn:()=>T):T=>{db.exec("BEGIN IMMEDIATE");try{const v=fn();db.exec("COMMIT");return v;}catch(e){db.exec("ROLLBACK");throw e;}};
  const config=(board:string)=>db.prepare("SELECT enabled,cursor FROM ma03_reporting WHERE board=?").get(board);
  const batch=(id:string)=>db.prepare("SELECT * FROM ma03_report_batches WHERE id=?").get(id) as Batch|undefined;
- const receipt=(id:string)=>db.prepare("SELECT loaded_at FROM ma03_report_receipts WHERE batch=?").get(id)?.loaded_at??null;
+ const receipt=(id:string)=>{const row=db.prepare("SELECT loaded_at FROM ma03_report_receipts WHERE batch=?").get(id);return row?Number(row.loaded_at):null;};
  const queue=(b:Batch)=>b.queue_id===null?null:db.prepare("SELECT status FROM bot_queue WHERE id=? AND bot_id=?").get(b.queue_id,b.lead)?.status??"unknown";
  const last=(board:string)=>db.prepare("SELECT * FROM ma03_report_batches WHERE board=? ORDER BY created DESC,rowid DESC LIMIT 1").get(board) as Batch|undefined;
  return {
