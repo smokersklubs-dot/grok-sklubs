@@ -1,9 +1,10 @@
 import {createHash} from "node:crypto";
+import type {CentralLeaseJournal,CentralLease} from "./creative-compute-lease-journal.js";
 import {createCreativeQueue,type WorkerOffer} from "./creative-compute-queue.js";
 type Queue=ReturnType<typeof createCreativeQueue>;
 type Claim=NonNullable<ReturnType<Queue["claim"]>>;
 type Job=Claim["job"];
-type Lease={id:string;jobId:string;workerId:string;expiresAt:number};
+type Lease=CentralLease;
 type RunResult={exitCode:number};
 export type DispatcherPorts={
  // All ports are trusted host-only; no user/model-provided transport or credentials.
@@ -22,27 +23,41 @@ export type DispatcherPorts={
  verifyAndStage:(job:Readonly<Job>,signal:AbortSignal)=>Promise<string>;
 };
 const hash=(v:unknown)=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);
-const valid=(l:Lease|null,job:Job,worker:WorkerOffer,now:number)=>!!l&&typeof l.id==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(l.id)&&l.jobId===job.id&&l.workerId===worker.id&&Number.isSafeInteger(l.expiresAt)&&l.expiresAt>now+1000&&l.expiresAt<=now+120000;
+const validIdentity=(l:Lease|null,job:Job,worker:WorkerOffer)=>!!l&&typeof l.id==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(l.id)&&l.jobId===job.id&&l.workerId===worker.id;
+const valid=(l:Lease|null,job:Job,worker:WorkerOffer,now:number)=>validIdentity(l,job,worker)&&Number.isSafeInteger(l!.expiresAt)&&l!.expiresAt>now+1000&&l!.expiresAt<=now+120000;
 const bounded=async<T>(fn:(s:AbortSignal)=>Promise<T>,parent:AbortSignal,ms:number):Promise<T>=>{
  const signal=AbortSignal.any([parent,AbortSignal.timeout(ms)]);
  signal.throwIfAborted();let listener=()=>{};
  try{return await Promise.race([Promise.resolve().then(()=>{signal.throwIfAborted();return fn(signal);}),new Promise<never>((_,reject)=>{listener=()=>reject(Error("dispatch-deadline"));signal.addEventListener("abort",listener,{once:true});if(signal.aborted)listener();})]);}finally{signal.removeEventListener("abort",listener);}
 };
-export function createCreativeDispatcher(queue:Queue,ports:DispatcherPorts,options:{enabled?:boolean;clock?:()=>number;tickMs?:number}={}){
+export function createCreativeDispatcher(queue:Queue,ports:DispatcherPorts,options:{enabled?:boolean;clock?:()=>number;tickMs?:number;journal?:CentralLeaseJournal}={}){
  const clock=options.clock??Date.now;
  const tick=options.tickMs??5000;
  if(!Number.isSafeInteger(tick)||tick<10||tick>5000)throw Error("invalid dispatch tick");
  return {async runOne(worker:WorkerOffer,external:AbortSignal=new AbortController().signal){
-  if(options.enabled!==true||external.aborted)return {state:"disabled" as const};
+  if(options.enabled!==true||!options.journal||external.aborted)return {state:"disabled" as const};
+  const journal=options.journal;
   const claim=queue.claim(worker,30000);if(!claim)return {state:"idle" as const};
   const {job,token}=claim,scope={tenantId:job.tenant,projectId:job.project};
-  let lease:Lease|null=null,acquireUncertain=true,launchAttempted=false,stopped=false,terminal=false;
+  let lease:Lease|null=null,acquireUncertain=true,launchAttempted=false,stopped=false,releaseAttempted=false;
   const controller=new AbortController(),deadline=AbortSignal.timeout(180000);
   const completion=AbortSignal.any([external,deadline]),signal=AbortSignal.any([completion,controller.signal]);
   let result:RunResult|undefined;
   const current=()=>queue.read(scope,job.id);
   const quarantine=()=>{try{queue.quarantine(job.id,worker.id,token);}catch{/* persistent expiry remains fail-closed */}return {state:"quarantined" as const,jobId:job.id};};
-  const finish=(state:"succeeded"|"failed"|"cancelled",artifact:string|null)=>{const j=queue.finish(job.id,worker.id,token,state,artifact,true);terminal=true;return {state:j.state,jobId:j.id};};
+  const finish=async(state:"succeeded"|"failed"|"cancelled",artifact:string|null)=>{
+   // Central release must be acknowledged durably BEFORE local capacity is returned.
+   if(lease){
+    if(releaseAttempted||!validIdentity(lease,job,worker)||launchAttempted&&!stopped)return quarantine();
+    releaseAttempted=true;
+    journal.beginRelease(job.id,worker.id,lease.id);
+    try{await bounded(s=>ports.release(lease!,s),new AbortController().signal,3000);}catch{return quarantine();}
+    journal.released(job.id,worker.id,lease.id);
+   }
+   if(current().state==="cancel-requested"){state="cancelled";artifact=null;}
+   else if(completion.aborted&&state==="succeeded"){state="failed";artifact=null;}
+   const j=queue.finish(job.id,worker.id,token,state,artifact,true);return {state:j.state,jobId:j.id};
+  };
   const refreshLease=async(parent:AbortSignal)=>{
    parent.throwIfAborted();
    const previous=lease;
@@ -50,22 +65,24 @@ export function createCreativeDispatcher(queue:Queue,ports:DispatcherPorts,optio
    const renewed=await bounded(s=>ports.renew(previous,s),parent,3000);
    parent.throwIfAborted();
    if(!renewed||renewed.id!==previous.id||!valid(renewed,job,worker,clock()))throw Error("lease revoked");
-   lease=renewed;
+   journal.renewed(renewed);lease=renewed;
   };
   try{
-   lease=await bounded(s=>ports.acquire(job,worker,s),signal,3000);acquireUncertain=false;
-   if(lease===null)return finish(current().state==="cancel-requested"?"cancelled":"failed",null);
+   journal.intent(job.id,worker.id);
+   lease=await bounded(s=>ports.acquire(job,worker,s),signal,3000);
+   if(lease===null){journal.denied(job.id,worker.id);acquireUncertain=false;return await finish(current().state==="cancel-requested"?"cancelled":"failed",null);}
    if(!valid(lease,job,worker,clock()))return quarantine();
+   journal.held(lease);acquireUncertain=false;
    const input=await bounded(s=>ports.readInput(job,s),signal,3000);
    if(!(input instanceof Uint8Array)||input.byteLength<1||input.byteLength>8192||createHash("sha256").update(input).digest("hex")!==job.digest)throw Error("input mismatch");
    // Only the three fixed Linux worker operations are wired in this candidate.
    if(!((job.engine==="blender-cpu"&&["blender-render","blender-cloth"].includes(job.operation))||(job.engine==="godot-linux"&&job.operation==="godot-export")))throw Error("unsupported dispatch");
    const p=JSON.parse(Buffer.from(input).toString("utf8"));
    if(p?.operation!==job.operation)throw Error("operation mismatch");
-   // Admission can change while the immutable input is being read.
    await refreshLease(signal);
    signal.throwIfAborted();queue.start(job.id,worker,token);
    if(!valid(lease,job,worker,clock()))throw Error("lease expired");
+   journal.launchIntent(job.id,worker.id,lease.id);
    launchAttempted=true;
    // Attach handlers immediately. A timed-out run is never treated as proof of stop.
    const run=Promise.resolve().then(()=>ports.run(job,worker,lease!,input,signal)).then(value=>({kind:"done" as const,value}),()=>({kind:"error" as const}));
@@ -85,28 +102,28 @@ export function createCreativeDispatcher(queue:Queue,ports:DispatcherPorts,optio
    // Cleanup has an independent deadline even if the request was cancelled.
    stopped=await bounded(s=>ports.stopAndConfirm(job,worker,s),new AbortController().signal,10000);
    if(stopped!==true)return quarantine();
-   if(current().state==="cancel-requested")return finish("cancelled",null);
-   if(result.exitCode!==0||external.aborted)return finish("failed",null);
-   // A fast worker may finish between heartbeats. Revalidate before staging
-   // and again before committing success; the staging port is not a publication API.
+   journal.stopped(job.id,worker.id,lease.id);
+   if(current().state==="cancel-requested")return await finish("cancelled",null);
+   if(result.exitCode!==0||external.aborted)return await finish("failed",null);
    await refreshLease(completion);
    const artifact=await bounded(s=>ports.verifyAndStage(job,s),completion,10000);
    if(!hash(artifact))throw Error("artifact invalid");
-   if(current().state==="cancel-requested")return finish("cancelled",null);
+   if(current().state==="cancel-requested")return await finish("cancelled",null);
    await refreshLease(completion);
    completion.throwIfAborted();
-   if(current().state==="cancel-requested")return finish("cancelled",null);
-   return finish("succeeded",artifact);
+   if(current().state==="cancel-requested")return await finish("cancelled",null);
+   return await finish("succeeded",artifact);
   }catch{
    controller.abort();
    if(acquireUncertain)return quarantine();
    if(launchAttempted&&!stopped){try{stopped=await bounded(s=>ports.stopAndConfirm(job,worker,s),new AbortController().signal,10000);}catch{return quarantine();}}
    if(launchAttempted&&stopped!==true)return quarantine();
-   try{return finish(current().state==="cancel-requested"?"cancelled":"failed",null);}catch{return quarantine();}
+   if(launchAttempted&&stopped&&lease){try{journal.stopped(job.id,worker.id,lease.id);}catch{return quarantine();}}
+   if(releaseAttempted)return quarantine();
+   try{return await finish(current().state==="cancel-requested"?"cancelled":"failed",null);}catch{return quarantine();}
   }finally{
    controller.abort();
-   // A release failure retains the central reservation; production requires reconciliation.
-   if(terminal&&lease&&(!launchAttempted||stopped===true)){try{await bounded(s=>ports.release(lease!,s),new AbortController().signal,3000);}catch{/* central hold remains; operator must reconcile */}}
+   // No implicit release on exception: the durable journal is the reconciliation source.
   }
  }};
 }
