@@ -3,9 +3,10 @@ import { api, errText } from "../api";
 import { useStore } from "../store";
 import { Icon } from "./Icon";
 import { PremiumXField } from "./PremiumXField";
-import { SOCIAL_PLATFORMS, type SocialDraft, type SocialPlatform, type StoredSocialDraft } from "../../../server/src/social-draft-store.js";
+import type { SocialDraft, SocialPlatform, StoredSocialDraft } from "../../../server/src/social-draft-store.js";
 import "./SocialStudio.css";
 
+const SOCIAL_PLATFORMS:SocialPlatform[] = ["instagram","facebook","linkedin","threads","x","tiktok","youtube","pinterest","bluesky","mastodon"];
 type Tab = "drafts" | "calendar" | "accounts" | "campaigns" | "analytics";
 type ProviderStatus = {publishingEnabled:boolean;connected:boolean;provider:string;message:string};
 type Revision = {revision:number;savedAt:number;draft:SocialDraft};
