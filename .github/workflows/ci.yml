@@ -62,6 +62,8 @@ jobs:
           node-version: 22
       - name: Pure Node rules
         run: npm test
+      - name: Known bug repair and independent regression execution
+        run: npm run test:repair
       - name: Install game dependencies
         run: npm install --no-audit --no-fund --workspaces=false
       - name: Real Rapier collisions and replay
@@ -92,6 +94,7 @@ jobs:
             cm064-artifacts/
             examples/creative-studio/CM06.4-three/package-lock.json
             examples/creative-studio/CM06.4-three/playtest-report.json
+            examples/creative-studio/CM06.4-three/repair-report.json
           if-no-files-found: warn
           retention-days: 7
 
