@@ -1,0 +1,55 @@
+name: CM07 Linux worker qualification
+on:
+  push:
+    branches: ['feature/cm07-distributed-compute']
+    paths: ['server/creative-worker/**', '.github/workflows/cm07-linux-worker.yml']
+  pull_request:
+    paths: ['server/creative-worker/**', '.github/workflows/cm07-linux-worker.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Offline contract tests
+        working-directory: server/creative-worker
+        run: python3 -m unittest -v test_worker
+      - name: Build candidate worker
+        run: docker build -t cm07-worker:ci server/creative-worker
+      - name: Execute actual isolated Linux engines
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/cm07"
+          mkdir -p "$root"
+          for op in blender-model blender-render blender-cloth blender-animation godot-export ffmpeg-video; do
+            mkdir -p "$root/$op/in" "$root/$op/out"
+            printf '{"version":1,"operation":"%s","shape":"sphere","color":"#aaccee","size":128,"frames":8,"format":"glb"}' "$op" > "$root/$op/in/request.json"
+            chmod 755 "$root/$op/in"
+            sudo chown 10001:10001 "$root/$op/out"
+            chmod 700 "$root/$op/out" || sudo chmod 700 "$root/$op/out"
+            sha="$(sha256sum "$root/$op/in/request.json" | cut -d' ' -f1)"
+            name="cm07-${op}"
+            trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+            timeout --kill-after=10s 150s docker run --name "$name" --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --cpus 1 --memory 2g --memory-swap 2g --pids-limit 128 --ulimit fsize=67108864:67108864 --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m --mount "type=bind,src=$root/$op/in,dst=/input,readonly" --mount "type=bind,src=$root/$op/out,dst=/out" cm07-worker:ci --expected-sha256 "$sha"
+            sudo chmod -R a+rX "$root/$op/out"
+            python3 - "$root/$op/out" "$sha" <<'PY'
+          import hashlib,json,pathlib,sys
+          root=pathlib.Path(sys.argv[1]); m=json.loads((root/"manifest.json").read_text())
+          assert m["inputSha256"]==sys.argv[2] and m["artifacts"]
+          for a in m["artifacts"]:
+              data=(root/a["path"]).read_bytes()
+              assert len(data)==a["bytes"] and hashlib.sha256(data).hexdigest()==a["sha256"]
+          PY
+            trap - EXIT
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cm07-linux-qualification
+          path: ${{ runner.temp }}/cm07/*/out/
+          if-no-files-found: warn
+          retention-days: 7
