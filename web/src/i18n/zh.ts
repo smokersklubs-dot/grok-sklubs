@@ -1437,6 +1437,7 @@ export const zh: PartialDict = {
   "presets.localKey": "这是你电脑上的程序：随便输入一个密钥即可（例如「ollama」）。",
   "presets.typeModel": "该服务商不提供模型列表：请在下方输入一个模型名称。",
   "presets.modelsPage": "模型名称",
+  "presets.modelIds": "其文档给出的名称：{names}。第一个已经填好。",
   "presets.readList": "粘贴密钥后，点「获取模型列表」即可填好模型。",
   "presets.source": "地址核对日期 {date}：",
   "prices.live": "官方价格，自动更新",

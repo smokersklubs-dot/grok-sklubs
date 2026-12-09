@@ -1564,6 +1564,7 @@ export const fr: Dict = {
   "presets.localKey": "Un programme sur ton propre ordinateur : tape n'importe quelle clé (par exemple « ollama »).",
   "presets.typeModel": "Ce fournisseur ne donne pas la liste de ses modèles : tape un nom de modèle ci-dessous.",
   "presets.modelsPage": "Noms des modèles",
+  "presets.modelIds": "Noms donnés par sa documentation : {names}. Le premier est déjà écrit.",
   "presets.readList": "Colle la clé, puis « Récupérer la liste des modèles » remplit les modèles.",
   "presets.source": "Adresse vérifiée le {date} :",
   "prices.live": "prix officiel, mis à jour tout seul",

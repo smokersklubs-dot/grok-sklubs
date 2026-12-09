@@ -11,6 +11,8 @@ import "./SecretMasking.css";
 export interface PresetInfo {
   preset: string; name: string; baseUrl: string; images: boolean; models: ApiProviderModel[];
   keysUrl?: string; source?: string; checkedOn?: string; listsModels?: boolean; modelsUrl?: string; local?: boolean;
+  /** Model names read on the provider's page (Perplexity, Qwen, MiniMax): suggestions, the first one prefilled. */
+  modelIds?: string[];
 }
 export type Presets = Record<string, PresetInfo>;
 
@@ -53,6 +55,7 @@ export function PresetHints({ p }: { p: PresetInfo | undefined }) {
       {p.listsModels === false && (
         <span className="field-hint">{t("presets.typeModel")} {p.modelsUrl && <a href={p.modelsUrl} target="_blank" rel="noopener noreferrer">{t("presets.modelsPage")}</a>}</span>
       )}
+      {!!p.modelIds?.length && <span className="field-hint">{t("presets.modelIds", { names: p.modelIds.join(", ") })}</span>}
       {p.listsModels && !p.models.length && <span className="field-hint">{t("presets.readList")}</span>}
       {p.source && <span className="field-hint">{t("presets.source", { date: p.checkedOn ?? "" })} <a href={p.source} target="_blank" rel="noopener noreferrer">{host(p.source)}</a></span>}
     </div>

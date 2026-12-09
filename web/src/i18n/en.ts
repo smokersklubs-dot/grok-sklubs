@@ -1562,6 +1562,7 @@ export const en = {
   "presets.localKey": "A program on your own computer: type any key (for example « ollama »).",
   "presets.typeModel": "This provider does not list its models: type one model name below.",
   "presets.modelsPage": "Model names",
+  "presets.modelIds": "Names given in its documentation: {names}. The first one is already filled in.",
   "presets.readList": "Paste the key, then « Get the model list » fills in the models.",
   "presets.source": "Address checked on {date}:",
   "prices.live": "official price, updated automatically",

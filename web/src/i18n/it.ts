@@ -1453,6 +1453,7 @@ export const it: PartialDict = {
   "presets.localKey": "Un programma sul tuo computer: inserisci una chiave qualsiasi (per esempio « ollama »).",
   "presets.typeModel": "Questo fornitore non elenca i suoi modelli: inserisci il nome di un modello qui sotto.",
   "presets.modelsPage": "Nomi dei modelli",
+  "presets.modelIds": "Nomi indicati nella sua documentazione: {names}. Il primo è già scritto.",
   "presets.readList": "Incolla la chiave, poi « Ottieni l'elenco dei modelli » compila i modelli.",
   "presets.source": "Indirizzo verificato il {date}:",
   "prices.live": "prezzo ufficiale, aggiornato automaticamente",
