@@ -269,6 +269,9 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "send-hold:holdId": "hold_alpha",
     // A thread of A's bot (threadmeta.ts): the message it hangs on.
     "threads:seq": "1",
+    // The phone app's push (mobilepushroutes.ts): a phone of A's (pausing, forgetting are A's alone); « Bloquer »
+    // (moderation.ts): unblocking acts on the caller's own list only.
+    "mobile:id": "mph_alpha", "blocks:userId": "a_user",
   };
   if (param === "action" && prev2 === "reach") return "login";
   if (param === "rid" && prev2 === "resources") return "a_conn";
@@ -347,6 +350,9 @@ const VIEWER_SHARED: Record<string, number> = {
   "POST /bots/:id/read": 200, // answers ok without changing anything: the unread mark is the owner's
   // « Écouter les réponses » (voice/speak.ts): who may read the chat may listen to it. Row 1 is A's own message, not a reply.
   "POST /bots/:id/rows/:seq/speak": 400,
+  // « Signaler » (reports.ts, store rules): who may read the chat may report a bot's reply or another person's message.
+  // Row 1 is A's own message, neither: refused with 400.
+  "POST /bots/:id/rows/:seq/report": 400,
 };
 /** Workspace routes a viewer of A's workspace may read (the workspace itself, not A's private things). */
 const VIEWER_WORKSPACE: Record<string, number> = {

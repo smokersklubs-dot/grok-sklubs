@@ -67,5 +67,11 @@ class SklubotVoiceModule : Module() {
         Function("stopListening") { speech?.stopListening(); Unit }
         Function("speak") { id: String, text: String, lang: String, rate: Double -> speech().speak(id, text, lang, rate.toFloat()); Unit }
         Function("stopSpeaking") { speech?.stopSpeaking(); Unit }
+
+        /** A bot rings the owner (IncomingCall.kt): full-screen when Android allows it, else a heads-up notification. */
+        Function("showIncomingCall") { botId: String, title: String, body: String, url: String, answer: String, decline: String, channelName: String ->
+            IncomingCall.show(context, botId, title, body, url, answer, decline, channelName)
+        }
+        Function("cancelIncomingCall") { botId: String -> IncomingCall.cancel(context, botId) }
     }
 }

@@ -15,6 +15,7 @@ export const ERRORS_FR: Record<string, string> = {
   "The setup code is missing or wrong. It was shown at the end of the installation, and is in the server's .env file (SKLUBOT_SETUP_CODE).": "Le code d'installation manque ou est faux. Il a été affiché à la fin de l'installation et se trouve dans le fichier .env du serveur (SKLUBOT_SETUP_CODE).",
   "The current password is wrong.": "Le mot de passe actuel est faux.",
   "The password is wrong.": "Le mot de passe est faux.",
+  "Type your account's e-mail address to confirm.": "Tape l'adresse e-mail de ton compte pour confirmer.",
   "That code is not right (or was already used). Type the current code of your two-factor app, or use your passkey again.": "Ce code n'est pas bon (ou a déjà servi). Tape le code actuel de ton appli de double authentification, ou utilise à nouveau ta clé d'accès.",
   "Turn on two-factor sign-in (Settings → Account) or add a passkey first.": "Active d'abord la connexion en deux étapes (Réglages → Compte) ou ajoute une clé d'accès.",
   "Type the code of your two-factor app (or use your passkey) to approve this action.": "Tape le code de ton appli de double authentification (ou utilise ta clé d'accès) pour approuver cette action.",

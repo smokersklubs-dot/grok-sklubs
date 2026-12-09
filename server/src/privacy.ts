@@ -7,7 +7,7 @@
 const css = "body{font-family:system-ui,-apple-system,sans-serif;background:#f5f6f7;color:#1e2024;margin:0;padding:24px 16px;line-height:1.6}main{max-width:720px;margin:0 auto;background:#fff;border:1px solid #e0e3e7;border-radius:14px;padding:24px 28px}h1{font-size:1.6rem;margin-top:0}h2{font-size:1.15rem;margin-top:1.6em}a{color:#2a6fb8}.muted{color:#5a5f67;font-size:.95rem}@media(prefers-color-scheme:dark){body{background:#131416;color:#eceef1}main{background:#1a1c1f;border-color:#2b2e32}.muted{color:#a7adb5}a{color:#79b0ee}}";
 
 const FR = `<h1>Politique de confidentialité de Sklubot</h1>
-<p class="muted">Applis Sklubot (Android, iPhone) et site web Sklubot. Dernière mise à jour : 16 novembre 2026.</p>
+<p class="muted">Applis Sklubot (Android, iPhone) et site web Sklubot. Dernière mise à jour : 9 décembre 2026.</p>
 <h2>En bref</h2>
 <p>Sklubot est un logiciel libre que chacun héberge sur son propre serveur. L’appli est un client de <strong>ton</strong> serveur Sklubot : elle ne parle qu’à l’adresse que tu saisis, et tes données restent sur ce serveur. Il n’y a ni publicité, ni mesure d’audience, ni traceur, et aucune donnée n’est vendue ni partagée à des fins commerciales.</p>
 <h2>Qui est responsable de tes données</h2>
@@ -17,7 +17,7 @@ const FR = `<h1>Politique de confidentialité de Sklubot</h1>
 <li><strong>Compte</strong> : ton adresse e-mail, ton nom et ton mot de passe, envoyés à ton serveur pour créer ton compte ou te connecter. Le mot de passe n’est jamais enregistré sur le téléphone.</li>
 <li><strong>Session</strong> : après la connexion, un jeton de session est gardé sur le téléphone dans le stockage sécurisé du système (Android Keystore, trousseau iOS) et n’est envoyé qu’à ton serveur.</li>
 <li><strong>Messages et fichiers</strong> : ce que tu écris à tes bots, et les photos ou fichiers que tu choisis de joindre, sont envoyés à ton serveur. L’appli n’accède à tes photos, à l’appareil photo ou à tes fichiers que lorsque tu le demandes, pour une pièce jointe.</li>
-<li><strong>Notifications</strong> : l’appli affiche des notifications locales (un bot t’attend, une réponse est arrivée). Elles sont créées sur le téléphone à partir de ton serveur ; aucun service de notification tiers n’est utilisé.</li>
+<li><strong>Notifications</strong> : si tu les acceptes, l’appli donne à ton serveur un jeton de notification (un identifiant de l’appli installée, sans lien avec ton identité ni avec la publicité). Ton serveur envoie alors ses notifications (un bot t’attend, une réponse, un appel d’un bot, le résumé du matin) par le service de notification d’Expo, qui les transmet à Firebase Cloud Messaging de Google (Android) ou au service de notification d’Apple (iPhone) : le titre et le texte de la notification passent par ces services, qui ne les gardent que le temps de la livraison. Tu choisis les types de notification et des heures calmes dans les réglages ; le jeton est effacé quand tu te déconnectes ou supprimes ton compte. Les boutons « Autoriser » / « Refuser » d’une notification n’envoient qu’un jeton signé, valable 15 minutes, pour cette seule demande.</li>
 <li><strong>Appels vocaux</strong> : le micro n’est utilisé que pendant un appel que tu lances avec un bot (autorisation demandée au premier appel). Si ton serveur a des services vocaux, le son est envoyé à ton serveur, qui le transcrit puis ne garde que le texte de l’appel ; sinon, la reconnaissance vocale du téléphone le transcrit et seul le texte part à ton serveur. Pendant l’appel, une notification indique qu’il est en cours.</li>
 <li><strong>Clés et secrets demandés par un bot</strong> : ce que tu saisis dans la carte d’un secret part directement dans le coffre chiffré de ton serveur ; rien n’est gardé sur le téléphone.</li>
 <li><strong>Préférences</strong> : langue, thème et choix de notifications restent sur le téléphone.</li>
@@ -31,14 +31,16 @@ const FR = `<h1>Politique de confidentialité de Sklubot</h1>
 <h2>Sécurité</h2>
 <p>Les échanges avec ton serveur sont chiffrés (HTTPS). Le jeton de session est stocké chiffré sur le téléphone.</p>
 <h2>Durée de conservation et suppression</h2>
-<p>Tes données sont gardées sur ton serveur tant que ton compte existe. Tu peux supprimer ton compte et tout ce qu’il contient depuis l’appli (Réglages → Supprimer mon compte) ou depuis le site (Réglages → Compte). Se déconnecter efface le jeton de session du téléphone ; désinstaller l’appli efface tout ce qu’elle gardait sur le téléphone.</p>
+<p>Tes données sont gardées sur ton serveur tant que ton compte existe. Tu peux supprimer ton compte et tout ce qu’il contient depuis l’appli (Réglages → Supprimer mon compte) ou depuis le site (Réglages → Compte). Se déconnecter efface le jeton de session du téléphone ; désinstaller l’appli efface tout ce qu’elle gardait sur le téléphone. Sans accès à l’appli ni au site : <a href="/suppression-compte">demander la suppression de ton compte</a>.</p>
+<h2>Signalements et blocage</h2>
+<p>Tu peux signaler une réponse d’un bot, ou un message d’une autre personne dans un salon partagé, et bloquer une personne dans les salons partagés. Un signalement garde une copie masquée du message (adresses, numéros et secrets cachés) pour la personne qui gère le serveur ; rien ne part ailleurs.</p>
 <h2>Enfants</h2>
 <p>Sklubot n’est pas destiné aux enfants de moins de 13 ans.</p>
 <h2>Contact</h2>
 <p>Pour toute question sur tes données, contacte la personne qui gère ton serveur Sklubot.</p>`;
 
 const EN = `<h1>Sklubot privacy policy</h1>
-<p class="muted">Sklubot apps (Android, iPhone) and the Sklubot website. Last updated: November 16, 2026.</p>
+<p class="muted">Sklubot apps (Android, iPhone) and the Sklubot website. Last updated: December 9, 2026.</p>
 <h2>In short</h2>
 <p>Sklubot is free software that people host on their own server. The app is a client of <strong>your</strong> Sklubot server: it only talks to the address you enter, and your data stays on that server. There are no ads, no analytics, no trackers, and no data is sold or shared for commercial purposes.</p>
 <h2>Who is responsible for your data</h2>
@@ -48,7 +50,7 @@ const EN = `<h1>Sklubot privacy policy</h1>
 <li><strong>Account</strong>: your email address, name and password, sent to your server to create your account or sign in. The password is never stored on the phone.</li>
 <li><strong>Session</strong>: after signing in, a session token is kept on the phone in the system’s secure storage (Android Keystore, iOS Keychain) and is only ever sent to your server.</li>
 <li><strong>Messages and files</strong>: what you write to your bots, and the photos or files you choose to attach, are sent to your server. The app only opens your photos, camera or files when you ask, for an attachment.</li>
-<li><strong>Notifications</strong>: the app shows local notifications (a bot needs you, a reply arrived). They are created on the phone from your server; no third-party notification service is used.</li>
+<li><strong>Notifications</strong>: if you allow them, the app gives your server a notification token (an identifier of the installed app, not linked to your identity or to advertising). Your server then sends its notifications (a bot needs you, a reply, a call from a bot, the morning summary) through Expo’s push service, which hands them to Google’s Firebase Cloud Messaging (Android) or Apple’s push notification service (iPhone): the notification’s title and text pass through these services, which keep them only to deliver them. You choose the kinds of notification and quiet hours in the settings; the token is erased when you sign out or delete your account. The “Allow” / “Deny” buttons of a notification only send a signed token, valid 15 minutes, for that one request.</li>
 <li><strong>Voice calls</strong>: the microphone is only used during a call you start with a bot (permission asked at the first call). If your server has voice services, the sound goes to your server, which transcribes it and keeps only the text of the call; otherwise the phone’s own speech recognition transcribes it and only the text goes to your server. A notification shows while the call is on.</li>
 <li><strong>Keys and secrets a bot asks for</strong>: what you type into a secret card goes straight into your server’s encrypted vault; nothing is kept on the phone.</li>
 <li><strong>Preferences</strong>: language, theme and notification choices stay on the phone.</li>
@@ -62,7 +64,9 @@ const EN = `<h1>Sklubot privacy policy</h1>
 <h2>Security</h2>
 <p>Traffic with your server is encrypted (HTTPS). The session token is stored encrypted on the phone.</p>
 <h2>Retention and deletion</h2>
-<p>Your data is kept on your server as long as your account exists. You can delete your account and everything in it from the app (Settings → Delete my account) or from the website (Settings → Account). Signing out erases the session token from the phone; uninstalling the app erases everything it kept on the phone.</p>
+<p>Your data is kept on your server as long as your account exists. You can delete your account and everything in it from the app (Settings → Delete my account) or from the website (Settings → Account). Signing out erases the session token from the phone; uninstalling the app erases everything it kept on the phone. Without access to the app or the website: <a href="/account-deletion">request the deletion of your account</a>.</p>
+<h2>Reports and blocking</h2>
+<p>You can report a bot’s reply, or another person’s message in a shared chat, and block a person in shared chats. A report keeps a masked copy of the message (addresses, numbers and secrets hidden) for whoever runs the server; nothing goes anywhere else.</p>
 <h2>Children</h2>
 <p>Sklubot is not intended for children under 13.</p>
 <h2>Contact</h2>

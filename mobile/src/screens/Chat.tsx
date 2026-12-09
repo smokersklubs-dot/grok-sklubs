@@ -42,7 +42,9 @@ export function ChatScreen() {
   }, [botId]));
   useEffect(() => { if (bot?.unread && useStore.getState().openBotId === botId) void useStore.getState().markRead(botId); }, [bot?.unread, botId]);
 
-  const items = useMemo(() => buildItems(thread?.rows ?? [], !!live?.running, bot?.access ? user?.id : undefined).reverse(), [thread?.rows, live?.running, bot?.access, user?.id]);
+  const blocked = useStore((s) => s.blocked);
+  const hidden = useMemo(() => new Set(blocked), [blocked]);
+  const items = useMemo(() => buildItems(thread?.rows ?? [], !!live?.running, bot?.access ? user?.id : undefined, hidden).reverse(), [thread?.rows, live?.running, bot?.access, user?.id, hidden]);
 
   if (!bot) return <View style={{ flex: 1, backgroundColor: c.bg }}><Empty icon="bots" text={t("common.removedBot")} action={<Button label={t("common.back")} onPress={() => nav.goBack()} />} /></View>;
 

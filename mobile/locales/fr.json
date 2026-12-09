@@ -1,0 +1,6 @@
+{
+  "CFBundleDisplayName": "Sklubot",
+  "NSCameraUsageDescription": "Sklubot utilise l’appareil photo seulement quand tu prends une photo pour un bot.",
+  "NSPhotoLibraryUsageDescription": "Sklubot accède à tes photos seulement quand tu en joins une à un message.",
+  "NSMicrophoneUsageDescription": "Sklubot utilise le micro seulement pendant un appel vocal que tu lances avec un bot (pas encore disponible sur iPhone)."
+}

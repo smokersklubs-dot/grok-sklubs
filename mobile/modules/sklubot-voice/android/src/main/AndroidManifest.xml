@@ -25,5 +25,10 @@
             android:name="app.sklubot.voice.CallService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
+        <!-- « Refuser » on a bot's incoming call (IncomingCall.kt). USE_FULL_SCREEN_INTENT is NOT declared here: only the
+             « complet » build (or SKLUBOT_FULL_SCREEN_CALLS=1) adds it, plugins/withIncomingCalls.js. -->
+        <receiver
+            android:name="app.sklubot.voice.IncomingCallReceiver"
+            android:exported="false" />
     </application>
 </manifest>

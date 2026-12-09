@@ -4019,6 +4019,8 @@ export const zh: PartialDict = {
   "sidebar.announcements": "公告",
   "push.kind.announce": "公告",
   "push.kind.announceHint": "服务器管理员选择发布通知时的最新消息。",
+  "push.kind.call": "机器人来电",
+  "push.kind.callHint": "机器人在手机应用中呼叫你（在你要求时，或有紧急事项时）。",
   "push.kind.announceMail": "公告也通过邮件发送",
   "push.kind.announceMailHint": "只在服务器管理员要求时。适用免打扰时段。",
   "ann.title": "公告",

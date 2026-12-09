@@ -14,6 +14,7 @@ import type { AdminAuditEntry, AdminCustomer, HostedAccountView, HostedNoticeAct
 import { Icon } from "./Icon";
 import { CopyButton, ErrorNote, Loading, Toggle } from "./ui";
 import "./Hosted.css";
+import { storeApp } from "../lib/storeApp";
 
 const TEXT = {
   fr: {
@@ -183,7 +184,7 @@ export function HostedLinks({ className = "signin-links" }: { className?: string
   if (!hosted) return null;
   return (
     <p className={`${className} hosted-links`}>
-      <a href={hosted.links.pricing}>{h("pricing")}</a>
+      {!storeApp() && <a href={hosted.links.pricing}>{h("pricing")}</a>}{/* no prices in the store apps (lib/storeApp.ts) */}
       <a href={hosted.links.terms}>{h("terms")}</a>
       <a href={hosted.links.legal}>{h("legal")}</a>
       <a href={hosted.links.privacy}>{h("privacy")}</a>
