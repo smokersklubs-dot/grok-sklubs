@@ -709,7 +709,37 @@ test("Aujourd'hui (today.ts): B sees nothing of A; V sees only the shared bot's 
 
 test("Centre de commandement (command.ts): B sees nothing of A; V only the shared bot, without A's tasks, costs, incidents, computer or owner actions", async () => {
   const routes = discover().filter((r) => r.app === api && r.path.startsWith("/command")).map((r) => r.key).sort();
-  assert.deepEqual(routes, ["GET /command"]);
+  assert.deepEqual(routes, ["GET /command", "GET /command/chief-of-staff", "GET /command/objectives", "PATCH /command/objectives/:id", "POST /command/objectives", "POST /command/objectives/:id/draft", "PUT /command/departments/:id/lead"]);
+  const objective = "a_objective", department = "a_section";
+  const before = q.get("SELECT * FROM chief_objectives WHERE id=?", objective);
+  assert.ok(before, "real owner objective must exist");
+  const ownerObjectives = await A("GET", "/command/objectives");
+  assert.equal(ownerObjectives.status, 200);
+  assert.ok(ownerObjectives.json.objectives.some((o: any) => o.id === objective));
+  const ownerChief = await A("GET", "/command/chief-of-staff");
+  assert.equal(ownerChief.status, 200);
+  assert.ok(ownerChief.json.departments.some((d: any) => d.id === department));
+  for (const who of ["b", "v"] as const) {
+    for (const url of ["/command/chief-of-staff", "/command/objectives"]) {
+      const result = await call(api, who, "GET", url);
+      assert.equal(result.status, 200);
+      for (const privateId of [objective, department, ids.bot1, ids.bot2]) assert.ok(!result.text.includes(privateId), `${who} saw ${privateId}`);
+      assert.ok(!leakIn(result.text));
+      assert.equal(result.json.executionAuthorized, false);
+    }
+    for (const [method, url, body, status] of [
+      ["PATCH", "/command/objectives/" + objective, {title:"changed"}, 404],
+      ["POST", "/command/objectives/" + objective + "/draft", {plannerBotId:ids.bot1}, 404],
+      ["POST", "/command/objectives", {title:"other objective",brief:"test",sectionId:department}, 400],
+      ["PUT", "/command/departments/" + department + "/lead", {botId:ids.bot1}, 404],
+      ["PUT", "/command/departments/" + department + "/lead", {botId:null}, 404],
+    ] as const) {
+      const result = await call(api, who, method, url, body);
+      assert.equal(result.status, status, result.text);
+      assert.ok(!leakIn(result.text));
+    }
+  }
+  assert.deepEqual(q.get("SELECT * FROM chief_objectives WHERE id=?", objective), before);
   const own = await A("GET", "/command");
   assert.equal(own.status, 200);
   const ownIds = own.json.cards.map((c: any) => c.botId);
