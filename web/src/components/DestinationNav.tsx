@@ -8,6 +8,8 @@ import { setPaused } from "./Pause";
 import { useInbox } from "./InboxView";
 import { Icon } from "./Icon";
 import { IconButton, Modal, modKey } from "./ui";
+import { NOTHING_OPEN } from "../lib/destinations";
+import { useWorkRoute } from "../lib/workRoute";
 
 /**
  * The navigation of the seven destinations (lib/destinations.ts, docs/experience/MISE-EN-OEUVRE.md): the sidebar's list
@@ -26,6 +28,8 @@ export function openDestination(dest: Destination): void {
     if (id) s.selectBot(id); else s.setView("chat");
     return;
   }
+  // Missions and Créations open on their list (a mission or a création open there is closed).
+  if (dest === "missions" || dest === "creations") useWorkRoute.setState(NOTHING_OPEN);
   if (DESTINATION_OF[s.view] !== dest) s.setView(DEFAULT_VIEW[dest]);
 }
 
@@ -79,6 +83,9 @@ export function DestinationTabs() {
   const { items } = useInbox();
   const dest = DESTINATION_OF[view];
   const tabs = tabsFor(dest, allowed);
+  // A mission's or a création's page has its own way back to the list: no tabs above it.
+  const detail = useWorkRoute((w) => (view === "missions" && !!w.mission) || (view === "creations" && !!w.creation));
+  if (detail) return null;
   if (tabs.length < 2) return null;
   return (
     <nav className="dest-tabs" aria-label={t(`dest.${dest}` as Key)}>
@@ -116,6 +123,8 @@ export function PhoneBar() {
   const badges = useBadges();
   const [more, setMore] = useState(false);
   const inMore = PHONE_MORE.includes(current);
+  // Inside a conversation the phone shows the conversation alone (its header leads back to the list).
+  if (view === "chat") return null;
   return (
     <>
       <nav className="phone-bar" aria-label={t("dest.nav")}>
@@ -124,7 +133,7 @@ export function PhoneBar() {
           return (
             <button key={d} type="button" className={`phone-bar-item ${current === d ? "is-active" : ""}`} data-dest={d} aria-current={current === d ? "page" : undefined} onClick={() => openDestination(d)}>
               <span className="phone-bar-icon"><Icon name={DESTINATION_ICON[d]} size={21} />{badge && <span className="phone-bar-badge" aria-label={badge.label}>{badge.n > 9 ? "9+" : badge.n}</span>}</span>
-              <span className="phone-bar-label">{t(`dest.${d}` as Key)}</span>
+              <span className="phone-bar-label">{t(d === "conversations" ? "dest.phone.conversations" : (`dest.${d}` as Key))}</span>
             </button>
           );
         })}

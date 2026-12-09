@@ -10,6 +10,7 @@ import { Avatar, BotAvatar } from "./Avatar";
 import { Icon, Spinner, type IconName } from "./Icon";
 import { Snippet } from "./Modals";
 import { Modal, modKey, useTick } from "./ui";
+import { activateWork, useWorkMatches, WorkRow, type WorkItem } from "./PaletteWork"; // lot B: missions and créations by title
 
 /**
  * Quick search and commands (Ctrl/Cmd+K, or the button in the header on a phone): jump to a bot, search messages
@@ -21,7 +22,7 @@ interface Command { id: string; icon: IconName; label: string; hint?: string; ke
 /** Server globalsearch.ts (OBT-088). */
 interface RoutineHit { routineId: string; botId: string; botName: string; name: string; enabled: boolean }
 interface FileHit { botId: string; botName: string; path: string; size: number; modifiedAt: number; dir: boolean }
-type Item = { kind: "command"; command: Command } | { kind: "bot"; bot: Bot } | { kind: "hit"; hit: SearchHit } | { kind: "routine"; routine: RoutineHit } | { kind: "file"; file: FileHit };
+type Item = { kind: "command"; command: Command } | { kind: "bot"; bot: Bot } | { kind: "hit"; hit: SearchHit } | { kind: "routine"; routine: RoutineHit } | { kind: "file"; file: FileHit } | WorkItem;
 
 export function CommandPalette({ onClose }: { onClose: () => void }) {
   const bots = useStore((s) => s.bots);
@@ -79,6 +80,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   }, [t, theme, current, computer?.browser]);
 
   const matched = useMemo(() => (lower ? commands.filter((c) => `${c.label} ${c.keywords}`.toLowerCase().includes(lower)) : commands), [commands, lower]);
+  const workMatches = useWorkMatches(lower);
   const botResults = useMemo(() => {
     const all = sortedBots(bots).sort((a, b) => Number(b.primary) - Number(a.primary) || Number(b.pinned) - Number(a.pinned));
     return lower ? all.filter((b) => `${b.name} ${b.label} ${b.description}`.toLowerCase().includes(lower)) : all.filter((b) => !b.listHidden).slice(0, 8);
@@ -106,6 +108,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const items: Item[] = [
     ...(findHere ? [{ kind: "command", command: findHere } as Item] : []),
     ...(lower ? botResults.map((bot) => ({ kind: "bot", bot }) as Item) : []),
+    ...workMatches,
     ...matched.map((command) => ({ kind: "command", command }) as Item),
     ...(lower ? [] : botResults.map((bot) => ({ kind: "bot", bot }) as Item)),
     ...(extra?.routines ?? []).map((routine) => ({ kind: "routine", routine }) as Item),
@@ -122,6 +125,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     onClose();
     if (item.kind === "bot") s.selectBot(item.bot.id);
     else if (item.kind === "command") Promise.resolve().then(() => item.command.run()).catch((e: unknown) => s.showToast(errText(e)));
+    else if (item.kind === "mission" || item.kind === "creation") activateWork(item);
     else if (item.kind === "routine") { s.selectBot(item.routine.botId); s.openBotSettings(item.routine.botId, "routines"); }
     else if (item.kind === "file") { s.selectBot(item.file.botId); s.toggleDetails(true); s.showToast(t("palette.fileAt", { path: item.file.path })); }
     else {
@@ -134,7 +138,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
   const optionId = (i: number) => `palette-opt-${i}`;
   let groupShown = "";
-  const groupOf = (it: Item) => (it.kind === "hit" ? "messages" : it.kind === "bot" ? "bots" : it.kind === "routine" ? "routines" : it.kind === "file" ? "files" : "commands");
+  const groupOf = (it: Item) => (it.kind === "mission" ? "missions" : it.kind === "creation" ? "creations" : it.kind === "hit" ? "messages" : it.kind === "bot" ? "bots" : it.kind === "routine" ? "routines" : it.kind === "file" ? "files" : "commands");
 
   return (
     <Modal title={t("palette.title")} onClose={onClose} size="md" hideTitle className="search-modal palette">
@@ -186,6 +190,8 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
                 </span>
               </>
             );
+          } else if (it.kind === "mission" || it.kind === "creation") {
+            inner = <WorkRow item={it} />;
           } else if (it.kind === "routine" || it.kind === "file") {
             const name = it.kind === "routine" ? it.routine.name : it.file.path;
             const owner = it.kind === "routine" ? it.routine.botName : it.file.botName;

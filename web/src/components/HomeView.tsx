@@ -2,7 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { errText } from "../api";
 import { tn, useT, type Key } from "../i18n";
 import { useStore } from "../store";
-import { buildHome, type HomeIncident } from "../lib/home";
+import { buildHome, HOME_WORK_SHOWN, homeWork, type HomeIncident } from "../lib/home";
+import { useCreationList, useMissionList } from "../lib/useWorkData";
+import { MissionCard } from "./MissionsView";
+import { CreationCard } from "./CreationsView";
 import { useCapabilities } from "../lib/capabilities";
 import { ENGINE_BRAND } from "../lib/engines";
 import { money, relTime } from "../lib/format";
@@ -13,7 +16,7 @@ import { CapabilityRow, StatusChip } from "./Capability";
 import { TeamCard } from "./TeamCards";
 import { Icon, type IconName } from "./Icon";
 import { Empty, ErrorNote, IconButton, Loading, useTick } from "./ui";
-import { DestinationHeader } from "./DestinationNav";
+import { DestinationHeader, openDestination } from "./DestinationNav";
 
 /**
  * Accueil, « Synthèse » (docs/experience/MISE-EN-OEUVRE.md): what waits for the person first — the decisions, each
@@ -46,6 +49,9 @@ export function HomeView() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const model = useMemo(() => buildHome(report, view?.cards ?? null), [report, view]);
+  const openMissions = useMissionList({ open: true });
+  const recent = useCreationList({ limit: HOME_WORK_SHOWN });
+  const work = useMemo(() => homeWork(openMissions.data, recent.data), [openMissions.data, recent.data]);
   // The models are the one thing without which nothing works: « à configurer » is an incident of the page.
   const models = caps.byId("models");
   const setup = models && models.state !== "available" && caps.ready ? [models] : [];
@@ -53,7 +59,7 @@ export function HomeView() {
   const waiting = model.decisions.length;
   const troubles = model.incidents.length + setup.length;
   const calm = !loading && !waiting && !troubles && !todayError;
-  const retry = () => { void loadDay(); void loadCommand(); };
+  const retry = () => { void loadDay(); void loadCommand(); openMissions.reload(); recent.reload(); };
   const computersOn = (view?.cards ?? []).filter((c) => c.computer?.power === "on").length;
 
   return (
@@ -95,10 +101,18 @@ export function HomeView() {
           </HomeSectionBlock>
         )}
 
-        {/* 3. Missions in progress. */}
-        {!loading && (
+        {/* 3. Missions in progress: the real missions (lot B), else lot A's lines from each bot's state. */}
+        {!loading && work.missions && (
+          <HomeSectionBlock id="missions" icon="target" title={t("home.missions")} count={work.missions.length}
+            more={{ label: t("home.allMissions"), run: () => openDestination("missions") }}>
+            {work.missions.length ? (
+              <ul className="work-list is-compact">{work.missions.map((m) => <li key={m.id}><MissionCard m={m} now={now} compact /></li>)}</ul>
+            ) : <Empty icon="target" title={t("home.noMission")}>{t("home.noMissionHint")}</Empty>}
+          </HomeSectionBlock>
+        )}
+        {!loading && !work.missions && (
           <HomeSectionBlock id="missions" icon="target" title={t("home.missions")} count={model.missions.length}
-            more={{ label: t("home.allMissions"), run: () => setView("tasks") }}>
+            more={{ label: t("home.allMissions"), run: () => openDestination("missions") }}>
             {model.missions.length ? (
               <ul className="home-rows">
                 {model.missions.map((m) => (
@@ -111,8 +125,14 @@ export function HomeView() {
           </HomeSectionBlock>
         )}
 
-        {/* 4. Recent results. */}
-        {!loading && model.results.length > 0 && (
+        {/* 4. Recent results: the créations changed last (lot B), else what the bots finished today. */}
+        {!loading && !!work.results?.length && (
+          <HomeSectionBlock id="results" icon="layers" title={t("home.results")} count={work.results.length}
+            more={{ label: t("home.allResults"), run: () => openDestination("creations") }}>
+            <ul className="creation-grid is-compact">{work.results.map((c) => <li key={c.id}><CreationCard c={c} now={now} /></li>)}</ul>
+          </HomeSectionBlock>
+        )}
+        {!loading && !work.results?.length && model.results.length > 0 && (
           <HomeSectionBlock id="results" icon="check" title={t("home.results")} count={model.results.length}
             more={{ label: t("home.dayDetail"), run: () => setView("today") }}>
             <ul className="home-rows">

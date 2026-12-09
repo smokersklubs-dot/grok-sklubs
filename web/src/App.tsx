@@ -30,6 +30,7 @@ import { CommandView } from "./components/CommandView";
 import { HomeView } from "./components/HomeView"; import { AgentsView } from "./components/AgentsView"; import { AppsView } from "./components/AppsView"; import { KnowledgeView } from "./components/KnowledgeView";
 import { DestinationTabs, PhoneBar } from "./components/DestinationNav";
 import { DESTINATION_OF, type View } from "./lib/destinations"; import { useRouteSync } from "./lib/useRoute";
+import { MissionsView } from "./components/MissionsView"; import { CreationsView } from "./components/CreationsView"; // lot B: Missions and Créations
 import { AnnouncementsView } from "./components/AnnouncementsView";
 import { SiteAnnouncementBanner } from "./components/AnnouncementCard";
 import { useAnnouncements } from "./lib/announcements";
@@ -133,9 +134,14 @@ function ToastView({ toast }: { toast: Toast | null }) {
  * The main column's screen for a view (lib/destinations.ts). A screen this person may not see (Surveillance, Annonces)
  * falls back to Accueil rather than to an unrelated page.
  */
+/** The destinations whose screens are tabs (lib/destinations.ts DESTINATION_TABS). */
+const TABBED = new Set(["home", "missions", "creations"]);
+
 function MainView({ view, sentinel, author }: { view: View; sentinel: boolean; author: boolean }) {
   switch (view) {
     case "chat": return <ChatView />;
+    case "missions": return <MissionsView />;
+    case "creations": return <CreationsView />;
     case "tasks": return <TasksView />;
     case "inbox": return <InboxView />;
     case "docs": return <LiveDocsView />;
@@ -182,12 +188,12 @@ export function Shell() {
   }, [openModal]);
 
   return (
-    <div className={`shell ${activeArtifact ? "has-artifact" : ""} ${showDetails || showThread ? "has-details" : ""} ${showSide ? layoutClass(sideBots.length) : ""} ${siteBanner ? "has-site-banner" : ""}`}>
+    <div className={`shell ${view === "chat" ? "is-conversation" : ""} ${activeArtifact ? "has-artifact" : ""} ${showDetails || showThread ? "has-details" : ""} ${showSide ? layoutClass(sideBots.length) : ""} ${siteBanner ? "has-site-banner" : ""}`}>
       <SiteAnnouncementBanner />
       <Sidebar />
-      {/* Accueil's screens share a row of tabs above them (Synthèse, Décisions, Pilotage, Journée…); the others are the
+      {/* Accueil's screens share a row of tabs above them (Synthèse, Décisions, Pilotage, Journée…), Missions (Missions, Tâches) and Créations (Créations, Documents) too; the others are the
           main column themselves, as before (side chats and the grid layouts rely on it). */}
-      {DESTINATION_OF[view] === "home"
+      {TABBED.has(DESTINATION_OF[view])
         ? <div className="dest-col"><DestinationTabs /><ErrorBoundary area="main" resetKey={view}><MainView view={view} sentinel={sentinel} author={author} /></ErrorBoundary></div>
         : <ErrorBoundary area="main" resetKey={view}><MainView view={view} sentinel={sentinel} author={author} /></ErrorBoundary>}
       {activeArtifact && <WorkspaceDock active={activeArtifact}/>}
