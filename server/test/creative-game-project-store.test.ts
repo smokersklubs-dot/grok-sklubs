@@ -1,0 +1,35 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {mkdtempSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+process.env.DATA_DIR=mkdtempSync(join(tmpdir(),"sklubot-game-project-"));
+process.env.SESSION_SECRET="synthetic-game-project-test-secret";
+process.env.NO_SCHEDULER="1";process.env.COMPUTER="browser";
+delete process.env.DB_PATH;delete process.env.CREATIVE_GAME_PROJECTS_ENABLED;
+const {users,bots}=await import("../src/store.js");
+const {q}=await import("../src/db.js");
+const {gameProjectStore}=await import("../src/creative-game-project-store.js");
+const spec={version:1,revision:1,title:"Synthetic",genre:"Puzzle",dimension:"2d",engine:"godot",platform:"desktop",loop:"Collect and exit",artDirection:"Original technical fixture",chapters:[{id:"one",goal:"Collect",assets:[],entry:"Start",exit:"Gate"}],assets:[],acceptance:["Complete level"],budgetCents:0};
+const game={version:1,title:"Synthetic",theme:"noir",levels:[{title:"One",map:["#####","#S.C#","#.#.#","#..E#","#####"]}]};
+test("disabled by default, encrypted state and scoped revision changes",()=>{
+ const a=users.create("game-a@example.test","Synthetic A","unused-test-hash"),b=users.create("game-b@example.test","Synthetic B","unused-test-hash");
+ const bot=bots.create(a.id,{name:"Game",hidden:true}),other=bots.create(b.id,{name:"Other",hidden:true});
+ const scope={userId:a.id,botId:bot.id,generation:bot.generation,thread:0};
+ const project={version:1,revision:1,spec,game};
+ assert.throws(()=>gameProjectStore.create(scope,project));process.env.CREATIVE_GAME_PROJECTS_ENABLED="1";
+ try{
+  const c=gameProjectStore.create(scope,project);assert.equal(gameProjectStore.list(scope).length,1);
+  const enc=q.get<{state_enc:string}>("SELECT state_enc FROM creative_game_projects WHERE id=?",c.id)!;
+  assert.ok(enc.state_enc.startsWith("v2:"));assert.ok(!enc.state_enc.includes("Collect and exit"));
+  assert.throws(()=>gameProjectStore.read({...scope,thread:1},c.id));assert.throws(()=>gameProjectStore.read({userId:b.id,botId:other.id,generation:other.generation,thread:0},c.id));
+  const edits=[{level:0,x:1,y:1,tile:"."},{level:0,x:2,y:1,tile:"S"}];
+  const r=gameProjectStore.edit(scope,c.id,1,c.digest,edits);assert.equal(r.state.revision,2);
+  assert.throws(()=>gameProjectStore.edit(scope,c.id,1,c.digest,edits));assert.equal(gameProjectStore.read(scope,c.id).digest,r.digest);
+  q.run("UPDATE bots SET generation=generation+1 WHERE id=?",bot.id);
+  assert.throws(()=>gameProjectStore.read(scope,c.id));assert.equal(gameProjectStore.list({...scope,generation:scope.generation+1}).length,0);
+  q.run("UPDATE bots SET generation=? WHERE id=?",scope.generation,bot.id);
+  assert.throws(()=>gameProjectStore.remove(scope,c.id,1,c.digest));assert.equal(gameProjectStore.remove(scope,c.id,2,r.digest).deleted,true);
+  assert.throws(()=>gameProjectStore.read(scope,c.id));
+ }finally{delete process.env.CREATIVE_GAME_PROJECTS_ENABLED;}
+});
