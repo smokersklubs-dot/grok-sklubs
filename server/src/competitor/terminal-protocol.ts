@@ -1,6 +1,15 @@
 import { randomUUID } from "node:crypto";
 
 export const TERMINAL_LIMIT = 4;
+export const TERMINAL_LIFETIME_SECONDS = 3600;
+function boundedInteger(raw: string | undefined, fallback: number, min: number, max: number): number {
+  if (!raw || !/^[0-9]+$/.test(raw)) return fallback;
+  const n = Number(raw);
+  return Number.isSafeInteger(n) && n >= min && n <= max ? n : fallback;
+}
+export function terminalPolicy(env: Record<string, string | undefined> = process.env) {
+  return { limit: boundedInteger(env.SKLUBOT_TERMINAL_LIMIT, TERMINAL_LIMIT, 1, 16), lifetimeSeconds: boundedInteger(env.SKLUBOT_TERMINAL_LIFETIME_SECONDS, TERMINAL_LIFETIME_SECONDS, 60, 86400) };
+}
 const prefix = ["tmux", "-L", "sklubot-owner-pty", "-f", "/dev/null"];
 const idPattern = /^pty-[a-f0-9]{32}$/;
 const keys = new Set(["Enter", "C-c", "C-d", "BSpace", "Tab", "Up", "Down", "Left", "Right", "Escape"]);
@@ -15,11 +24,12 @@ export function terminalInput(value: unknown): { text: string } | { key: string 
   return null;
 }
 import { sshCommand, type SshProfile } from "./ssh-profile.js";
-export function terminalArgs(op: "list" | "create" | "capture" | "close" | "key", id = "", key = "", profile?: SshProfile): string[] {
+export function terminalArgs(op: "list" | "create" | "capture" | "close" | "key", id = "", key = "", profile?: SshProfile, lifetimeSeconds = TERMINAL_LIFETIME_SECONDS): string[] {
   if (op === "list") return [...prefix, "list-sessions", "-F", "#{session_name}"];
   if (!validTerminalId(id)) throw Error("Invalid terminal id");
+  if (op === "create" && (!Number.isSafeInteger(lifetimeSeconds) || lifetimeSeconds < 60 || lifetimeSeconds > 86400)) throw Error("Invalid terminal lifetime");
   if (op === "create") return [...prefix, "new-session", "-d", "-s", id, "-x", "100", "-y", "28", "-c", "/root/files",
-    profile ? sshCommand(profile) : "exec env HISTFILE=/dev/null timeout --foreground -k 5s 3600s bash --noprofile --norc -i"];
+    profile ? sshCommand(profile, lifetimeSeconds) : `exec env HISTFILE=/dev/null timeout --foreground -k 5s ${lifetimeSeconds}s bash --noprofile --norc -i`];
   if (op === "capture") return [...prefix, "capture-pane", "-p", "-e", "-J", "-S", "-200", "-t", id + ":0.0"];
   if (op === "close") return [...prefix, "kill-session", "-t", "=" + id];
   if (!keys.has(key)) throw Error("Invalid terminal key");
