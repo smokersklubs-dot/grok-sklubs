@@ -204,11 +204,9 @@ def object_spots(frames, roi):
                 for a in sorted(set(range(x0,x1+1,step))|{x1}):
                     score=float(np.abs(patch(frame,a,b)-original).mean()/255)
                     yield score,a,b
-        coarse=sorted(candidates(3,x,y,rad_x,rad_y))
-        best=coarse[0]
-        refined=sorted(candidates(1,best[1],best[2],3,3))
-        score,nx,ny=refined[0]
-        distant=[s for s,a,b in coarse if abs(a-nx)>pw*.6 or abs(b-ny)>ph*.6]
+        matches=sorted(candidates(1,x,y,rad_x,rad_y))
+        score,nx,ny=matches[0]
+        distant=[s for s,a,b in matches if abs(a-nx)>pw*.6 or abs(b-ny)>ph*.6]
         if score>.20 or (distant and min(distant)-score<.018):
             result.append(None)
             continue
