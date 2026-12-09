@@ -179,3 +179,22 @@ test("stale sender or recipient generation cannot enqueue a handoff", async () =
   assert.equal(count(),before);
   assert.equal(bots.byId(to.id)!.nextSeq,to.nextSeq);
 });
+
+test("replayed ask settlement queues one late reply and rejects stale generations", async () => {
+  const { settleAsk } = await import("../src/agent/team.js");
+  const { bots } = await import("../src/store.js");
+  const from = bots.byId(asker.id)!, to = bots.byId(helper.id)!;
+  const route = { id:"ask_receipt_regression",fromId:from.id,fromGeneration:from.generation,toId:to.id,toGeneration:to.generation };
+  const outcome = { lastText:"receipt regression unique reply",tainted:false,depth:1,failed:"",paused:false };
+  settleAsk(to,route,outcome);
+  settleAsk(to,route,outcome);
+  settleAsk(to,{...route,id:"ask_stale_regression",fromGeneration:from.generation+1},outcome);
+  const receipts = q.all<{disposition:string,queue_id:number}>("SELECT disposition,queue_id FROM agent_ask_receipts WHERE user_id = ? AND ask_id = ?",from.userId,route.id);
+  assert.equal(receipts.length,1);
+  assert.equal(receipts[0].disposition,"queued");
+  assert.ok(receipts[0].queue_id);
+  const replies = (await rowsOf(from.id)).filter(r=>r.body.kind==="message" && r.body.role==="user" && r.body.text===outcome.lastText);
+  assert.equal(replies.length,1);
+  assert.equal(q.get("SELECT 1 FROM agent_ask_receipts WHERE ask_id = ?","ask_stale_regression"),undefined);
+  await idle(from.id);
+});

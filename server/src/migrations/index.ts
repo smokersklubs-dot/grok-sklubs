@@ -38,6 +38,7 @@ import { planFeatures } from "./034-plan-features.js";
 import { reviewLists } from "./035-review-lists.js";
 import { publishedTemplates } from "./036-published-templates.js";
 import { nativeTerminalRegistry } from "./037-native-terminal-registry.js";
+import { agentAskReceipts } from "./038-agent-ask-receipts.js";
 
 /**
  * Versioned migrations (SK-P0-05). The database's version is SQLite's own `PRAGMA user_version` (0 on a database made
@@ -88,6 +89,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 35, name: "review-lists", up: reviewLists },
   { version: 36, name: "published-templates", up: publishedTemplates },
   { version: 37, name: "native-terminal-registry", up: nativeTerminalRegistry },
+  { version: 38, name: "agent-ask-receipts", up: agentAskReceipts },
 ];
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 

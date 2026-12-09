@@ -1,0 +1,45 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { agentAskReceipts } from "../src/migrations/038-agent-ask-receipts.js";
+import { hasAskReceipt, recordAskReceipt, AskReceiptConflict, type AskReceiptScope } from "../src/agent/ask-receipts.js";
+
+const scope: AskReceiptScope = { userId:"u1", askId:"ask-1", askerId:"a", responderId:"b", askerGeneration:1, responderGeneration:1 };
+function fixture(run: (db: DatabaseSync, file: string) => void) {
+  const dir = mkdtempSync(join(tmpdir(),"ask-receipt-")), file = join(dir,"db.sqlite");
+  const db = new DatabaseSync(file);
+  try {
+    db.exec("PRAGMA foreign_keys=ON; CREATE TABLE users(id TEXT PRIMARY KEY); CREATE TABLE bots(id TEXT PRIMARY KEY,user_id TEXT,generation INTEGER,kind TEXT); CREATE TABLE bot_queue(id INTEGER PRIMARY KEY,bot_id TEXT); INSERT INTO users VALUES('u1'),('u2'); INSERT INTO bots VALUES('a','u1',1,'agent'),('b','u1',1,'agent'),('c','u2',1,'agent');");
+    agentAskReceipts(db);
+    run(db,file);
+  } finally { db.close(); rmSync(dir,{recursive:true,force:true}); }
+}
+test("a persisted receipt rejects repeats after reopening and contains no payload",()=>fixture((db,file)=>{
+  recordAskReceipt(db,scope,"live_offered");
+  const peer = new DatabaseSync(file);
+  try {
+    assert.equal(hasAskReceipt(peer,scope),true);
+    assert.throws(()=>recordAskReceipt(peer,scope,"no_reply"),AskReceiptConflict);
+    assert.equal(peer.prepare("SELECT disposition FROM agent_ask_receipts").get()?.disposition,"live_offered");
+  } finally {peer.close();}
+}));
+test("foreign accounts, stale generations and unrelated queue ids are refused",()=>fixture(db=>{
+  assert.throws(()=>recordAskReceipt(db,{...scope,responderId:"c"},"no_reply"),AskReceiptConflict);
+  assert.throws(()=>recordAskReceipt(db,{...scope,askerGeneration:2},"no_reply"),AskReceiptConflict);
+  assert.throws(()=>recordAskReceipt(db,{...scope,responderGeneration:2},"no_reply"),AskReceiptConflict);
+  db.exec("INSERT INTO bot_queue VALUES(1,'b')");
+  assert.throws(()=>recordAskReceipt(db,scope,"queued",1),AskReceiptConflict);
+  assert.equal(hasAskReceipt(db,scope),false);
+}));
+test("duplicate receipt rolls back the second queue insert in the same transaction",()=>fixture(db=>{
+  db.exec("BEGIN IMMEDIATE; INSERT INTO bot_queue VALUES(1,'a')");
+  recordAskReceipt(db,scope,"queued",1);
+  db.exec("COMMIT; BEGIN IMMEDIATE; INSERT INTO bot_queue VALUES(2,'a')");
+  assert.throws(()=>recordAskReceipt(db,scope,"queued",2),AskReceiptConflict);
+  db.exec("ROLLBACK");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM bot_queue").get()?.n,1);
+  assert.equal(db.prepare("SELECT queue_id FROM agent_ask_receipts").get()?.queue_id,1);
+}));
