@@ -46,3 +46,6 @@
 @media(max-width:520px){.sm-studio{padding:var(--sp-5)}.sm-panel{padding:var(--sp-5)}.sm-header{gap:var(--sp-4)}.sm-tabs{padding-bottom:var(--sp-4)}.sm-tab{min-height:44px}.sm-footer .btn{width:100%;justify-content:center}}
 @media(prefers-reduced-motion:reduce){.sm-studio *{scroll-behavior:auto!important;animation-duration:0.01ms!important;transition-duration:0.01ms!important}}
 @media(forced-colors:active){.sm-tab.is-active,.sm-draft.is-selected{border:2px solid Highlight}}
+
+/* Touch targets: cover tablets and other coarse-pointer devices, not just narrow screens. */
+@media (pointer: coarse){.sm-tab{min-height:44px;min-width:44px}}
