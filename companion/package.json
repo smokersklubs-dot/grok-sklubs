@@ -1,7 +1,7 @@
 {
   "name": "sklubot-desktop",
   "productName": "Sklubot",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "description": "Sklubot : ton équipe de bots dans une fenêtre, avec le Relais intégré pour qu'ils pilotent ton ordinateur, avec ton accord.",
   "license": "MIT",
   "private": true,
