@@ -1,5 +1,6 @@
 """Render one immutable Sklubot timeline using MoneyPrinterTurbo's local VideoProject."""
 import base64
+import ctypes
 from contextlib import ExitStack, closing
 import json
 import math
@@ -205,6 +206,16 @@ def finish_for_platform(source, preset, seconds, temp):
     return output
 
 
+def _motion_parent_guard():
+    # Linux desktop: do not leave a worker running when its Python render is cancelled.
+    parent = os.getppid()
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.prctl(1, signal.SIGTERM, 0, 0, 0) != 0:
+        os._exit(125)
+    if os.getppid() != parent or parent == 1:
+        os._exit(125)
+
+
 def prepare_motion_frames(job, temp, width, height, fps, total):
     payload = job.get("motionWorker")
     if not payload:
@@ -230,7 +241,7 @@ def prepare_motion_frames(job, temp, width, height, fps, total):
         env.setdefault("SKLUBOT_MOTION_CHROMIUM", "/usr/bin/chromium")
         with (root / "worker.log").open("wb") as log:
             process = subprocess.Popen(["node", str(root / "worker.mjs"), str(root / "input.json"), str(target),
-                                        str(width), str(height), str(fps)], stdout=log, stderr=log, env=env, start_new_session=True)
+                                        str(width), str(height), str(fps)], stdout=log, stderr=log, env=env, start_new_session=True, preexec_fn=_motion_parent_guard)
             if process.wait(timeout=150) != 0:
                 raise ValueError("Motion worker failed")
         count = math.ceil(total * fps)
