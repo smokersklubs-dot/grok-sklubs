@@ -1,0 +1,28 @@
+import {createHash} from "node:crypto";
+import {parseGameProduction,type GameProduction} from "./creative-game-production.js";
+import {parseExplorationGame,type ExplorationGame} from "./creative-game-levels.js";
+export type GameProject={version:1;revision:number;spec:GameProduction;game:ExplorationGame};
+export function parseGameProject(raw:unknown):GameProject{
+ if(!raw||typeof raw!=="object"||Array.isArray(raw))throw Error("Invalid project");
+ const o=raw as Record<string,unknown>;
+ if(Object.keys(o).length!==4||!["version","revision","spec","game"].every(k=>Object.hasOwn(o,k))||o.version!==1||typeof o.revision!=="number"||!Number.isSafeInteger(o.revision)||o.revision<1||o.revision>1000000)throw Error("Invalid revision");
+ const spec=parseGameProduction(o.spec),game=parseExplorationGame(o.game);
+ if(spec.dimension!=="2d"||spec.title!==game.title||spec.revision!==o.revision)throw Error("Project does not match exploration slice");
+ return {version:1,revision:o.revision,spec,game};
+}
+export const projectDigest=(raw:unknown)=>createHash("sha256").update(JSON.stringify(parseGameProject(raw))).digest("hex");
+export function editGameLevels(raw:unknown,expectedRevision:unknown,expectedDigest:unknown,edits:unknown){
+ const p=parseGameProject(raw);
+ if(p.revision!==expectedRevision||projectDigest(p)!==expectedDigest)throw Error("Project changed");
+ if(!Array.isArray(edits)||edits.length<1||edits.length>100)throw Error("Invalid edits");
+ const seen=new Set<string>();
+ for(const e of edits){
+  if(!e||typeof e!=="object"||Array.isArray(e)||Object.keys(e).length!==4||!["level","x","y","tile"].every(k=>Object.hasOwn(e,k)))throw Error("Invalid edit");
+  const {level,x,y,tile}=e;
+  if(![level,x,y].every(Number.isSafeInteger)||level<0||level>=p.game.levels.length||y<0||y>=p.game.levels[level].map.length||x<0||x>=p.game.levels[level].map[y].length||typeof tile!=="string"||! /^[#.SCE]$/.test(tile))throw Error("Invalid tile");
+  const key=level+":"+x+":"+y;if(seen.has(key))throw Error("Duplicate tile edit");seen.add(key);
+  const rows=p.game.levels[level].map,row=rows[y];rows[y]=row.slice(0,x)+tile+row.slice(x+1);
+ }
+ // Validate the entire batch after applying it, allowing a spawn or exit to move atomically.
+ return parseGameProject({...p,revision:p.revision+1,spec:{...p.spec,revision:p.revision+1}});
+}
