@@ -235,7 +235,7 @@ class RelayConnection extends EventEmitter {
         await this.o.onRevoked();
         this.wanted = false;
         this.closeSocket(CLOSE.NORMAL, 'revoked');
-        this.o.core.onDisconnected();
+        this.o.core.onDisconnected('revoked');
         this.setStatus('unauthorized', 'revoked');
         return;
       }
@@ -266,7 +266,8 @@ class RelayConnection extends EventEmitter {
     this.ws = null;
     this.authenticated = false;
     this.pairing = null;
-    this.o.core.onDisconnected();
+    const permanent = !this.wanted || [CLOSE.UNAUTHORIZED, CLOSE.REVOKED, CLOSE.VERSION_UNSUPPORTED, CLOSE.REPLACED].includes(code);
+    this.o.core.onDisconnected(permanent ? 'authorization_ended' : 'disconnected');
     this.o.log({ kind: 'conn.closed', code, reason: reason.slice(0, 100) });
     if (!this.wanted) return;
     if (code === CLOSE.UNAUTHORIZED) { this.wanted = false; return this.setStatus('unauthorized', 'unauthorized'); }
