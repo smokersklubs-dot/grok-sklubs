@@ -11,6 +11,7 @@ import {validateTimeline,sampleTimeline} from './cinematic.mjs';
 import {catalog,exportAsset,download} from './assets.mjs';
 import {makeBlenderPlan} from './blender-bridge.mjs';
 import {studioCheckpoint,readStudioCheckpoint} from './studio-save.mjs';
+import {createCombatTrace} from './combat-replay.mjs';
 const status=document.querySelector('#status'),view=document.querySelector('#view');
 async function boot(){
  let rows=demoRows;
@@ -45,16 +46,16 @@ async function boot(){
  
  const keys=new Set(),allowed=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','KeyZ','KeyQ','Space','KeyC']);
  let state=initialState(),overview=false,clock=0,acc=0,last=performance.now(),audio=null;
- let economy=newEconomy(),trace=createTrace(36000),traceStart=null,encounter=null,attack=false,heal=false,cinema=null,cinemaStart=0;
+ let economy=newEconomy(),trace=createTrace(36000),traceStart=null,encounter=null,combatTrace=null,attack=false,heal=false,cinema=null,cinemaStart=0;
  const enemies=new Map(),combatHud=document.querySelector('#combat-status'),gear=document.querySelector('#gear');
  const combatToggle=document.querySelector('#combat');
  function syncEncounter(){
  for(const c of enemies.values()){scene.remove(c.root);const g=new Set(),m=new Set();c.root.traverse(o=>{if(o.geometry)g.add(o.geometry);if(o.material)m.add(o.material);});g.forEach(v=>v.dispose());m.forEach(v=>v.dispose());}enemies.clear();
- combatToggle.disabled=!!encounter;document.querySelector('#export-trace').disabled=!!encounter;
+ combatToggle.disabled=!!encounter;document.querySelector('#export-trace').disabled=!!encounter&&!combatTrace;
  if(encounter){for(const e of encounter.enemies){const c=createCharacter(0xe27973);c.root.position.set(e.x,.65,e.z);c.root.visible=e.hp>0;scene.add(c.root);enemies.set(e.id,c);}for(const o of gear.options)o.disabled=!encounter.unlocked.includes(o.value);gear.value=encounter.weapon;combatHud.textContent='PV '+encounter.hp+' · XP '+encounter.xp+' · potions '+encounter.potions+' · ennemis '+encounter.enemies.filter(e=>e.hp>0).length;}
  else{combatHud.textContent='';gear.value='staff';for(const o of gear.options)o.disabled=o.value!=='staff';}
  }
- combatToggle.onclick=()=>{if(encounter)return;encounter=createEncounter(rows,level);syncEncounter();};
+ combatToggle.onclick=()=>{if(encounter||state.won)return;try{const next=createEncounter(rows,level),start=studioCheckpoint(rows,level,state,body.translation(),economy,next,null);combatTrace=createCombatTrace(rows,start,physics.controllerState());encounter=next;attack=false;heal=false;syncEncounter();}catch(e){notice.textContent=e.message;}};
  document.querySelector('#attack').onclick=()=>attack=true;document.querySelector('#heal').onclick=()=>heal=true;
  const library=document.querySelector('#asset');for(const a of catalog){const o=document.createElement('option');o.value=a.id;o.textContent=a.name;library.append(o);}
  for(const [id,binary] of [['export-glb',true],['export-gltf',false]])document.querySelector('#'+id).onclick=async()=>{try{const v=await exportAsset(library.value,binary);download(binary?v:JSON.stringify(v),library.value+(binary?'.glb':'.gltf'),binary?'model/gltf-binary':'model/gltf+json');notice.textContent='Ressource exportée.';}catch(e){notice.textContent='Export refusé : '+e.message;}};
@@ -69,7 +70,7 @@ async function boot(){
  const hudWorld=document.querySelector('#world-stats'),shop=document.querySelector('#shop'),quality=document.querySelector('#quality');
  const updateEconomy=()=>{shop.textContent='Pièces : '+economy.coins+' · Potions : '+economy.potions+' · Santé : '+economy.health;};
  document.querySelector('#buy').onclick=()=>{try{economy=action(economy,{type:'buy'});updateEconomy();notice.textContent='Potion achetée.';}catch(e){notice.textContent=e.message;}};
- document.querySelector('#export-trace').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({project:portableProject(rows),start:traceStart,trace:trace.export()})],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='crystal-vault-trace.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+ document.querySelector('#export-trace').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(encounter?combatTrace.export({state,encounter}):{project:portableProject(rows),start:traceStart,trace:trace.export()})],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='crystal-vault-trace.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
  document.querySelector('#export-project').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(portableProject(rows),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='sklubot-world-3d.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
  quality.onchange=()=>{renderer.setPixelRatio(quality.value==='low'?1:Math.min(devicePixelRatio,1.75));renderer.shadowMap.enabled=quality.value!=='low';renderer.setSize(view.clientWidth,view.clientHeight,false);};
  updateEconomy();
@@ -81,14 +82,14 @@ async function boot(){
  document.querySelector('#camera').onclick=()=>overview=!overview;
  document.querySelector('#reset').onclick=()=>location.reload();
  document.querySelector('#save').onclick=()=>{try{const save=studioCheckpoint(rows,level,state,body.translation(),economy,encounter,validateTimeline(JSON.parse(edit.value)));localStorage.setItem('cm064-save',JSON.stringify(save));notice.textContent='Partie sauvegardée localement.';}catch(e){notice.textContent=e.message;}};
- document.querySelector('#load').onclick=()=>{try{const raw=localStorage.getItem('cm064-save');if(!raw||raw.length>100000)throw Error('Sauvegarde absente ou invalide');const studio=readStudioCheckpoint(JSON.parse(raw),rows,level),saved=studio.base,save=saved.game;physics.restore(save.position);state=save.state;economy=saved.economy;updateEconomy();trace=createTrace(36000);traceStart=saved;encounter=studio.encounter;if(studio.timeline)edit.value=JSON.stringify(studio.timeline,null,2);cinema=null;camera.fov=54;camera.updateProjectionMatrix();attack=false;heal=false;syncEncounter();keys.clear();for(const [id,g] of gems)g.visible=!state.inventory.includes(id);guide.position.set(level.spawn.x,.65,level.spawn.z);guidePath=[];pathTick=-60;notice.textContent='Partie restaurée.';}catch(e){notice.textContent=e.message;}};
+ document.querySelector('#load').onclick=()=>{try{const raw=localStorage.getItem('cm064-save');if(!raw||raw.length>100000)throw Error('Sauvegarde absente ou invalide');const studio=readStudioCheckpoint(JSON.parse(raw),rows,level),saved=studio.base,save=saved.game;physics.restore(save.position);state=save.state;economy=saved.economy;updateEconomy();trace=createTrace(36000);traceStart=saved;encounter=studio.encounter;if(studio.timeline)edit.value=JSON.stringify(studio.timeline,null,2);cinema=null;camera.fov=54;camera.updateProjectionMatrix();attack=false;heal=false;combatTrace=encounter&&!state.won&&encounter.hp>0?createCombatTrace(rows,studio,physics.controllerState()):null;syncEncounter();keys.clear();for(const [id,g] of gems)g.visible=!state.inventory.includes(id);guide.position.set(level.spawn.x,.65,level.spawn.z);guidePath=[];pathTick=-60;notice.textContent='Partie restaurée.';}catch(e){notice.textContent=e.message;}};
  
  function resize(){const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}addEventListener('resize',resize);resize();
  traceStart=checkpoint(rows,level,state,body.translation(),economy);
  const on=(...k)=>k.some(x=>keys.has(x));
  function step(){clock+=1/60;if(state.won||cinema||encounter?.hp===0)return;const m=movement(Number(on('ArrowRight','KeyD'))-Number(on('ArrowLeft','KeyA','KeyQ')),Number(on('ArrowDown','KeyS'))-Number(on('ArrowUp','KeyW','KeyZ')));
  const jump=on('Space');physics.step({x:m.x,z:m.z,jump});
- if(encounter){const e=encounterStep(rows,encounter,body.translation(),{attack,heal,equip:gear.value});encounter=e.state;attack=false;heal=false;for(const n of encounter.enemies){const c=enemies.get(n.id);c.root.visible=n.hp>0;c.root.position.set(n.x,.65,n.z);c.animate(clock,n.mode==='pursue'||n.mode==='retreat'||n.mode==='patrol');}for(const o of gear.options)o.disabled=!encounter.unlocked.includes(o.value);combatHud.textContent='PV '+encounter.hp+' · XP '+encounter.xp+' · potions '+encounter.potions+' · ennemis '+encounter.enemies.filter(e=>e.hp>0).length+(encounter.hp===0?' · Défaite':'');}
+ if(encounter){const command={attack,heal,equip:gear.value},position=body.translation(),e=encounterStep(rows,encounter,position,command);encounter=e.state;combatTrace?.record({x:m.x,z:m.z,jump},command,position,e.events);attack=false;heal=false;for(const n of encounter.enemies){const c=enemies.get(n.id);c.root.visible=n.hp>0;c.root.position.set(n.x,.65,n.z);c.animate(clock,n.mode==='pursue'||n.mode==='retreat'||n.mode==='patrol');}for(const o of gear.options)o.disabled=!encounter.unlocked.includes(o.value);combatHud.textContent='PV '+encounter.hp+' · XP '+encounter.xp+' · potions '+encounter.potions+' · ennemis '+encounter.enemies.filter(e=>e.hp>0).length+(encounter.hp===0?' · Défaite':'');}
  const r=advance(level,state,body.translation());state=r.state;if(!encounter)trace.record({x:m.x,z:m.z,jump},body.translation());for(const e of r.events){if(e.type==='collect'){gems.get(e.id).visible=false;economy=action(economy,{type:'reward',id:e.id});updateEconomy();}try{spatialTone(audio,e.type==='collect'?gems.get(e.id).position:portal.position,camera,e.type==='win');}catch{tone(e.type==='win');}}if(m.x||m.z)avatar.rotation.y=Math.atan2(m.x,m.z);
  character.animate(clock,!!(m.x||m.z));
  if(imported){const desired=imported.clips.find(n=>(m.x||m.z?/walk|run/i:/idle/i).test(n));if(desired)imported.play(desired);imported.update(1/60);}
