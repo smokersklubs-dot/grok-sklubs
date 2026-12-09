@@ -140,6 +140,7 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   ins("INSERT INTO vault (id, user_id, name, username, password_enc, created_at) VALUES ('a_vault', ?, 'ALPHASECRET vault', 'alice', ?, ?)", userA, seal("ALPHASECRET password"), t);
   ins("INSERT INTO connectors (id, user_id, name, url, token_enc, created_at) VALUES ('a_conn', ?, 'ALPHASECRET connector', 'https://mcp.example.com', ?, ?)", userA, seal("ALPHASECRET token"), t);
   ins("INSERT INTO bot_sections (id, user_id, name, created_at) VALUES ('a_section', ?, 'ALPHASECRET section', ?)", userA, t);
+  ins("INSERT INTO chief_objectives (id,user_id,title,brief,priority,section_id,created_at,updated_at) VALUES ('a_chief_objective',?,'ALPHASECRET objective','ALPHASECRET brief',3,'a_section',?,?)",userA,t,t);
   ins("INSERT INTO rules (id, user_id, text, created_at) VALUES ('a_rule', ?, 'ALPHASECRET rule', ?)", userA, t);
   ins("INSERT INTO rule_changes (id, user_id, action, rule_id, text, created_at) VALUES ('a_rulechange', ?, 'add', 'a_rule', 'ALPHASECRET rule', ?)", userA, t);
   ins("INSERT INTO relay_devices (id, user_id, name, token_hash, rotated_at, created_at) VALUES ('a_relay', ?, 'ALPHASECRET laptop', 'h', ?, ?)", userA, t, t);
@@ -182,6 +183,8 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
   const prev2 = segs[i - 2] ?? "";
   const b = bot;
   const table: Record<string, string> = {
+    "terminals:terminalId": "pty-" + "a".repeat(32),
+    "objectives:id": "a_chief_objective", "departments:id": "a_section",
     "research:report": "alpha-report",
     "clients:id": "b51b76be-8f66-44fb-b464-de31c5c090b5",
     "lookups:key": "bf3d162c-d44b-47d7-87a3-e0533388b53c",
@@ -354,7 +357,7 @@ const NOT_REVEALING: Record<string, { status: number; body?: RegExp; why: string
   "POST /mcp/:botId": { status: 503, why: "no socket in an in-process request; the engine token check is covered in security.test.ts" },
 };
 /** Bodies for routes that validate their input before looking the resource up, so the lookup itself is reached. */
-const BODY: Record<string, unknown> = { "POST /approvals/:approvalId": { decision: "deny" } };
+const BODY: Record<string, unknown> = { "POST /approvals/:approvalId": { decision: "deny" }, "PUT /command/departments/:id/lead": { botId: null }, "POST /command/objectives/:id/draft": { plannerBotId: "a_foreign_planner" } };
 
 /**
  * Routes a workspace VIEWER may use on a bot shared with their workspace (accessBot(c, "view") in routes.ts), with the
@@ -704,7 +707,7 @@ test("Aujourd'hui (today.ts): B sees nothing of A; V sees only the shared bot's 
 
 test("Centre de commandement (command.ts): B sees nothing of A; V only the shared bot, without A's tasks, costs, incidents, computer or owner actions", async () => {
   const routes = discover().filter((r) => r.app === api && r.path.startsWith("/command")).map((r) => r.key).sort();
-  assert.deepEqual(routes, ["GET /command"]);
+  assert.deepEqual(routes, ["GET /command", "GET /command/chief-of-staff", "GET /command/objectives", "PATCH /command/objectives/:id", "POST /command/objectives", "POST /command/objectives/:id/draft", "PUT /command/departments/:id/lead"]);
   const own = await A("GET", "/command");
   assert.equal(own.status, 200);
   const ownIds = own.json.cards.map((c: any) => c.botId);

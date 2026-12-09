@@ -1,5 +1,17 @@
 /** Textos em português do Brasil (você informal, como o tu do francês). Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const pt: Record<string, string> = {
+  "Terminal operation failed; check the session or desktop image. No command was replayed.": "A operação do terminal falhou; verifica a sessão ou a imagem do ambiente de trabalho. Nenhum comando foi repetido.",
+  "Terminal engine unavailable; the desktop image must include tmux.": "O motor do terminal está indisponível; a imagem do ambiente de trabalho deve incluir tmux.",
+  "Native terminal is not enabled for this computer.": "O terminal nativo não está ativado para este computador.",
+  "Terminal does not exist.": "O terminal não existe.",
+  "SSH profile does not exist.": "O perfil SSH não existe.",
+  "Send one supported key or up to 4096 bytes of plain text.": "Envia uma tecla suportada ou até 4096 bytes de texto simples.",
+  "A terminal operation is active or awaiting operator recovery.": "Uma operação do terminal está ativa ou aguarda revisão do operador.",
+  "SSH profile changed before launch.": "O perfil SSH mudou antes do arranque.",
+  "Terminal launch authorization cannot be verified. Close and recreate the session.": "Não é possível verificar a autorização de arranque do terminal. Fecha e recria a sessão.",
+  "Computer is asleep or unavailable; terminal state was not replayed.": "O computador está suspenso ou indisponível; o estado do terminal não foi reproduzido.",
+  "Terminal launch not confirmed; operator review required. No command was replayed.": "O arranque do terminal não foi confirmado; é necessária uma revisão do operador. Nenhum comando foi repetido.",
+  "Terminal closure not confirmed; operator review required. No command was replayed.": "O encerramento do terminal não foi confirmado; é necessária uma revisão do operador. Nenhum comando foi repetido.",
   "Too many attempts. Wait a few minutes and try again.": "Tentativas demais. Espere alguns minutos e tente de novo.",
   "Cross-site request refused.": "Pedido entre sites recusado.",
   "Enter a valid email address.": "Digite um endereço de e-mail válido.",
