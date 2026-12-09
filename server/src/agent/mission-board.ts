@@ -59,6 +59,13 @@ export function createMissionBoards(db:DatabaseSync,check:Check,clock=Date.now){
     return {id:b.id,title:b.title,lead:b.lead,closed:b.closed,participants:members.map(m=>m.bot),entries,hasMore:all.length>50,next:entries.at(-1)?.seq??after};
    });
   },
+  briefing(actor:MissionActor,board:string,after=0){
+   if(!Number.isSafeInteger(after)||after<0)return refused();
+   return tx(()=>{const {b}=get(actor,board);if(b.lead!==actor.bot)return refused();
+    const all=db.prepare("SELECT seq,author,kind,text,tainted,created FROM ma03_entries WHERE board=? AND seq>? AND kind IN ('finding','question','blocker','result') ORDER BY seq LIMIT 13").all(board,after) as Omit<Entry,"idem">[];
+    const entries=all.slice(0,12);return {id:b.id,title:b.title,closed:b.closed,entries,hasMore:all.length>12,next:entries.at(-1)?.seq??after};
+   });
+  },
   post(actor:MissionActor,board:string,key:unknown,kind:unknown,text:unknown,tainted:boolean){
    return tx(()=>{
     const {b}=get(actor,board);if(b.closed!==null||!id(key)||typeof kind!=="string"||!kinds.has(kind)||typeof tainted!=="boolean")return refused();
