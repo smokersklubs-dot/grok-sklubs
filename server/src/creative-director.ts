@@ -15,8 +15,10 @@ function current(s:DirectorState,expected:unknown){if(s.revision!==expected)thro
 function append(s:DirectorState,event:DirectorEvent):DirectorState{return {...s,revision:s.revision+1,events:[...s.events,event]};}
 export function recordDirectorReview(s:DirectorState,expected:unknown,output:ImageProof,raw:unknown){
  current(s,expected);const p=proof(output);
- // Each candidate is reviewed once; a later generation must have distinct bytes.
- if(s.events.some(e=>e.kind==="review"&&e.output.sha256===p.sha256))throw new Error("Candidate already reviewed");
+ // Permit completion of the latest incomplete review; retain history. Never reset a repair budget.
+ const previous=s.events.filter((e):e is Extract<DirectorEvent,{kind:"review"}>=>e.kind==="review");
+ const prior=previous.find(e=>e.output.sha256===p.sha256);
+ if(prior&&(previous.at(-1)?.output.sha256!==p.sha256||!previous.at(-1)?.review.observations.some(o=>o.score===null)))throw new Error("Candidate already reviewed");
  return append(s,{kind:"review",output:p,review:assessArt(raw)});
 }
 export function recordDirectorPreference(s:DirectorState,expected:unknown,preference:unknown){
@@ -38,7 +40,7 @@ export function nextCreativeDecision(s:DirectorState){
  if(latest.review.blockers.length)return {...base,state:"resolve-blockers" as const,blockers:latest.review.blockers};
  const sorted=[...latest.review.observations].filter(o=>o.correction.trim()).sort((a,b)=>a.score!-b.score!);
  if(!sorted.length)return {...base,state:"request-specific-correction" as const};
- const prior=reviews.at(-2);
+ const prior=[...reviews].reverse().find(e=>e.output.sha256!==latest.output.sha256);
  if(prior&&prior.review.score!==null&&latest.review.score!==null&&latest.review.score<=prior.review.score)return {...base,state:"no-improvement-review" as const};
  const target=sorted[0];
  return {...base,state:"propose-repair" as const,outputDigest:latest.output.sha256,axis:target.axis,changes:[target.correction],preserve:[...new Set([...s.scene.locked,...s.scene.brief.preserve,...s.scene.references.flatMap(r=>r.preserve)])]};
