@@ -1,3 +1,4 @@
+import { ChiefOfStaff } from "./ChiefOfStaff";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { askConfirm } from "./AskDialog";
 import { api, errText } from "../api";
@@ -149,7 +150,7 @@ export function CommandView() {
         {view && (
           <>
             <Kpis view={view} />
-            {owned && <><ChantiersCommandStrip /><WorkBoardCommandStrip /><IntelligenceCommandStrip /><BotCardsSection compact /></>}
+            {owned && <><ChiefOfStaff /><ChantiersCommandStrip /><WorkBoardCommandStrip /><IntelligenceCommandStrip /><BotCardsSection compact /></>}
             {cards.length === 0 ? (
               <div className="cmd-empty">
                 <Empty icon="users" title={t("command.empty.title")}>{t("command.empty.text")}</Empty>
