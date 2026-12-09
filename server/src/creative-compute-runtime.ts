@@ -1,4 +1,5 @@
 import {createCreativeDispatcher,type DispatcherPorts} from "./creative-compute-dispatch.js";
+import {readDistributedResourceStatus,type IntegrationPorts} from "./creative-compute-integration.js";
 import {createCentralReservationPorts} from "./creative-compute-central-reservation.js";
 import {createNativeBrokerPorts} from "./creative-compute-native-client.js";
 import {createConversationComputeService,type ConversationComputePorts} from "./creative-compute-live.js";
@@ -74,6 +75,11 @@ export function createCreativeRuntime(queue:Queue,o:Options){
   return {state:"checked" as const,reconciled,unresolved};
  }
  return {conversation,deliver,recoverInterrupted,
+  // Host-only, read-only view over the exact queue and registry used by this runtime.
+  // Central/Power observations still come from authenticated host ports; no public route.
+  readSupervisorStatus(ports:Pick<IntegrationPorts,"central"|"power">,signal:AbortSignal){
+   return readDistributedResourceStatus(queue,ports,{signal,registry:o.registry?.store});
+  },
   async runOne(signal:AbortSignal){
    if(!enabled||signal.aborted)return {state:"disabled" as const,delivered:false};
    // Safe recovery precedes admission, even while no worker is connected.

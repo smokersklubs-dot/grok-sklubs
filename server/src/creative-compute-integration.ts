@@ -1,6 +1,7 @@
 // CM07.2: authenticated central capability probe and fail-closed admission bridge.
 // Host-only. No job dispatch, no resource lease, no user-provided network destinations.
 import {selectCreativeCompute,type AdmissionFacts,type Request,type Decision} from "./creative-compute-policy.js";
+import {readSupervisorWorkers} from "./creative-compute-supervisor-workers.js";
 
 type CentralConfig={host:string;port:number;token:string;expectedClient:string};
 export type CentralSnapshot={version:string;queued:number;active:number;concurrency:number;guard?:D04Observation};
@@ -101,7 +102,7 @@ export async function planCreativeCompute(request:Request,host:HostFacts,ports:I
 export async function readDistributedResourceStatus(
  queue:Pick<ReturnType<typeof import("./creative-compute-queue.js").createCreativeQueue>,"resourceSnapshot">,
  ports:Pick<IntegrationPorts,"central"|"power">,
- options:{signal?:AbortSignal;now?:()=>number}={}
+ options:{signal?:AbortSignal;now?:()=>number;registry?:{status():unknown}}={}
 ){
  const signal=AbortSignal.any([options.signal??new AbortController().signal,AbortSignal.timeout(3000)]);
  const [central,power]=await Promise.all([boundedRead(ports.central,signal),boundedRead(ports.power,signal)]);
@@ -114,6 +115,7 @@ export async function readDistributedResourceStatus(
   guardian:!signal.aborted&&freshGuard&&guard?{state:guard.state,enabled:guard.enabled,observedAt:guard.observedAt,idle:guard.idle,availableGiB:guard.availableGiB,cpuCandidate:d04AllowsCandidate(guard,now)}:{state:"unknown" as const,enabled:false,observedAt:null,idle:null,availableGiB:null,cpuCandidate:false},
   power:!signal.aborted&&freshPower&&power?{state:power.healthy?"reachable" as const:"unhealthy" as const,observedAt:power.observedAt,gpuCandidate:power.healthy===true&&power.gpuAllowed===true}:{state:"unknown" as const,observedAt:null,gpuCandidate:false},
   queue:queue.resourceSnapshot(),
+  workers:readSupervisorWorkers(options.registry,signal),
   physicalInventoryVerified:false as const,
   executionAuthorized:false as const
  };

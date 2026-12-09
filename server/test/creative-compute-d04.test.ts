@@ -24,3 +24,13 @@ test("central outage cannot fabricate a healthy resource snapshot",async()=>{
  assert.equal(v.central.status,"unknown");assert.equal(v.guardian.cpuCandidate,false);assert.equal(v.executionAuthorized,false);
  assert.equal(v.queue.queued,2);
 });
+
+test("supervisor uses the supplied native registry aggregate, never grants resources",async()=>{
+ const central=async()=>parseCentralCapabilities({version:"0.9.4",api_version:"1",client:"sklubot",engine_reachable:true,queued:0,active:0,concurrency:1,guard:raw},"sklubot");
+ const registry={status:()=>({registered:2,online:1,revoked:0,executionAuthorized:false,tenant:"private"})};
+ const view=await readDistributedResourceStatus(queue,{central},{now:()=>now,registry});
+ assert.deepEqual(view.workers,{status:"available",registered:2,online:1,revoked:0,executionAuthorized:false});
+ assert.equal(view.executionAuthorized,false);assert.equal(view.physicalInventoryVerified,false);
+ const missing=await readDistributedResourceStatus(queue,{central},{now:()=>now});
+ assert.equal(missing.workers.status,"unknown");assert.equal(missing.workers.online,null);
+});
