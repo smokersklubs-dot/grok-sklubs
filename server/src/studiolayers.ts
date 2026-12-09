@@ -148,7 +148,7 @@ function validLayer(l: StudioLayer, duration: number, validEffects: (v: unknown)
     optional(l.w, v => between(v, 0, 4)) && optional(l.h, v => between(v, 0, 4)) &&
     optional(l.ax, v => between(v, 0, 1)) && optional(l.ay, v => between(v, 0, 1)) &&
     optional(l.scale, v => between(v, 0, 20)) && optional(l.rotation, v => between(v, -3600, 3600)) && optional(l.opacity, v => between(v, 0, 1)) &&
-    optional(l.blend, v => among(layerBlends, v)) && optional(l.maskInvert, v => v === true) && optional(l.maskFeather,v=>!!l.mask&&between(v,0,.1)) &&
+    optional(l.blend, v => among(layerBlends, v)) && optional(l.maskInvert, v => v === true) && optional(l.maskFeather,v=>between(v,0,.1)) &&
     optional(l.text, text(300)) && optional(l.font, v => among(layerFonts, v)) &&
     optional(l.weight, v => Number.isInteger(v) && between(v, 100, 900)) && optional(l.size, v => between(v, 0.005, 0.6)) &&
     optional(l.color, validColor) && optional(l.align, v => v === "left" || v === "center" || v === "right") &&
