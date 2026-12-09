@@ -37,7 +37,7 @@ const PHONE_LESS = new Set(["my_command", "my_command_output", "my_command_stop"
 import { errorDetail, LoopGuard, loopStopText, modelChain, repeatLimit, retryBudget, retryWait, sleep, type LoopStop } from "./reliability.js"; import { backupVerdict, nextBackupIndex, nextFreeBackupIndex, promoteBackup, rememberToolMismatch, turnHasImages, warmBackups } from "./backupmodels.js"; import { answered, restAndTell, skipRetries, startOnBackup } from "./primaryrest.js"; // L60
 import { forgetCall, isParked, noteMessageBehindApproval, parkApproval, parkedOf, parkedResume, rememberCall } from "./approval-wait.js"; import { crashOf, guardTurn } from "./crashguard.js";
 import { authorize, external, groundable, withoutQuote, type Decision } from "./authorize.js";
-import { actionHash, executions, markUncertain, outcomeUnknown } from "./executions.js"; import { rememberAction, repeatedAction } from "./sameaction.js"; import { promiseNudge } from "./promises.js"; import { gt } from "./guardtext.js"; import { withWorkModel } from "./workmodel.js"; import { closeRoutineThread, openRoutineThread } from "./routinethread.js"; import { beginUnprotected, clearUnprotected, clearUnprotectedMarkers, endUnprotected, holdAfterRestart, RESTART_CHECK_TEXT, safePoint } from "./restartguard.js";
+import { actionHash, executions, markUncertain, outcomeUnknown, noteOutcome } from "./executions.js"; import { rememberAction, repeatedAction } from "./sameaction.js"; import { promiseNudge } from "./promises.js"; import { gt } from "./guardtext.js"; import { withWorkModel } from "./workmodel.js"; import { closeRoutineThread, openRoutineThread } from "./routinethread.js"; import { beginUnprotected, clearUnprotected, clearUnprotectedMarkers, endUnprotected, holdAfterRestart, RESTART_CHECK_TEXT, safePoint } from "./restartguard.js";
 import { QUOTE_ARG, QUOTE_SCHEMA } from "./grounding.js";
 import { bgTaskHooks, bgTasks } from "./bgtasks.js";
 import type { Grant } from "../shared.js";
@@ -1627,12 +1627,6 @@ function labelOf(turn: Turn, name: string): string {
 function journalDecision(turn: Turn, name: string, grant: Grant | undefined): "words" | "reviewer" | "approval" | "retry" | "conversation" | "policy" | "free" {
   if (grant) return grant.by;
   return groundable(turn, name) ? "policy" : "free";
-}
-
-/** The approval card says what became of the single execution it allowed. */
-function noteOutcome(bot: BotRecord, approvalId: string, outcome: "done" | "failed" | "uncertain") {
-  const a = approvals.byId(approvalId);
-  if (a) rows.updateCard(bot, a.generation, a.seq, (c) => (c.type === "approval" ? { ...c, outcome } : c));
 }
 
 /** Tools that end the turn on something only the user can answer: an active goal waits for them (goals.ts). */

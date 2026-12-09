@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { q } from "../db.js";
 import { tr } from "../i18n.js";
 import type { Grant } from "../shared.js";
-import { audit, bots, clip, newId, now, rows, users, type BotRecord } from "../store.js";
+import { approvals, audit, bots, clip, newId, now, rows, users, type BotRecord } from "../store.js";
 import { QUOTE_ARG } from "./grounding.js";
 
 /**
@@ -94,4 +94,10 @@ export function sweepUncertain(): number {
   let n = 0;
   for (const e of executions.running()) if (markUncertain(e.id)) n++;
   return n;
+}
+
+/** The approval card says what became of the single execution it allowed. */
+export function noteOutcome(bot: BotRecord, approvalId: string, outcome: "done" | "failed" | "uncertain") {
+  const a = approvals.byId(approvalId);
+  if (a) rows.updateCard(bot, a.generation, a.seq, (c) => (c.type === "approval" ? { ...c, outcome } : c));
 }
