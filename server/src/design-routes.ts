@@ -1,0 +1,175 @@
+/**
+ * Design Studio routes (DS02–DS05), all under the signed-in owner (`/api/design/...`). Every read and write is scoped
+ * to the account (design-store.ts); a bot is only ever one of the owner's own (bots.owned).
+ *
+ *  - systems: the library (brand kit, house look, Open Design systems with attribution) and the licence texts;
+ *  - docs: create, read, save a version (optimistic: `expected` version), restore a version, link to a bot so each
+ *    version is also a render of a « Création » (agent/creations.ts), delete;
+ *  - export: PNG, SVG, PDF, HTML, PPTX, each verified (design-export.ts); the check is returned in `x-design-check`;
+ *  - proposals: what agents (and the free local assistant) propose, with the diff and a preview; the owner accepts
+ *    (a new version, author "agent") or rejects — never applied before;
+ *  - image: the OPTIONAL paid picture. Status first (service, estimated cost, Higgsfield connected or not); the
+ *    generation itself needs `confirm: true` and `acceptUsd` at least the estimate, for that one call, and goes through
+ *    the same budget reservation as the bots' image_generate (thirdparty.ts). The free path (upload, shapes, templates)
+ *    never needs it.
+ */
+import type { Context, Hono } from "hono";
+import { recordRender, slugOf } from "./agent/creations.js";
+import { higgsfieldFor } from "./agent/tools.js";
+import { DesignDocError } from "./design-doc.js";
+import { exportDesign, ExportCheckError, isExportFormat, renderPng } from "./design-export.js";
+import { applyOps, assist, ASSIST_KINDS, checkOps, diffOps, type AssistKind } from "./design-ops.js";
+import { designs, proposals, type DesignView, type ProposalView } from "./design-store.js";
+import { designSystem, designSystems, openDesignLicense, openDesignNotice } from "./design-systems.js";
+import { storeBytes } from "./computer.js";
+import { imageCapRefusal, countImage } from "./imagecap.js";
+import { generateImage } from "./images.js";
+import { imageCost } from "./mediacost.js";
+import { imageServiceFor } from "./mediakeys.js";
+import { bots, type UserRecord } from "./store.js";
+import { idemKeyOf, release, reserve, settle, unknownSpend } from "./thirdparty.js";
+
+type E = { Variables: { user: UserRecord } };
+const err = (c: Context<E>, status: 400 | 404 | 409 | 402 | 500, code: string) => c.json({ error: code }, status);
+const body = async (c: Context<E>) => (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+
+/** A saved version also becomes a render of the linked bot's « Création » (PNG in its library, designs/…). */
+async function toCreation(userId: string, d: DesignView, note: string): Promise<{ creationId: string } | { error: string } | null> {
+  if (!d.botId) return null;
+  const bot = bots.owned(userId, d.botId);
+  if (!bot) return { error: "design.err.bot" };
+  try {
+    const png = await renderPng(d.doc, 0, 1);
+    const att = storeBytes(bot.id, "designs", `${slugOf(d.title) || "design"}-v${d.version}.png`, png);
+    const r = recordRender(bot, { title: d.title, stage: "build", path: att.path, note: note || `Design Studio v${d.version}` });
+    if ("error" in r) return { error: "design.err.creation" };
+    designs.markCreation(d.id, d.version, r.creation.id);
+    return { creationId: r.creation.id };
+  } catch { return { error: "design.err.creation" }; }
+}
+
+function withPreview(userId: string, p: ProposalView) {
+  const d = designs.get(userId, p.docId);
+  if (!d) return { ...p, diff: [], preview: null };
+  if (p.status === "pending" && p.baseVersion !== d.version) p = { ...p, status: "stale" };
+  let preview = null;
+  try { preview = p.status === "pending" ? applyOps(d.doc, p.pageId, p.ops) : null; } catch { p = { ...p, status: "stale" }; }
+  return { ...p, diff: diffOps(d.doc, p.pageId, p.ops), preview };
+}
+
+export function registerDesignRoutes(api: Hono<E>) {
+  const user = (c: Context<E>) => c.get("user");
+  const guard = async <T>(c: Context<E>, fn: () => Promise<T> | T) => {
+    try { return await fn(); } catch (e) {
+      if (e instanceof DesignDocError) return err(c, 400, e.message);
+      if (e instanceof Error && e.message.startsWith("design.err.")) return err(c, 400, e.message);
+      throw e;
+    }
+  };
+
+  api.get("/design/systems", (c) => c.json({ systems: designSystems(user(c).id) }));
+  api.get("/design/systems/:sid", (c) => { const s = designSystem(user(c).id, c.req.param("sid")); return s ? c.json({ system: s }) : err(c, 404, "design.err.system"); });
+  api.get("/design/attribution", (c) => c.json({ license: openDesignLicense(), notice: openDesignNotice() }));
+
+  api.get("/design/docs", (c) => c.json({ docs: designs.list(user(c).id) }));
+  api.post("/design/docs", (c) => guard(c, async () => { const b = await body(c); return c.json({ design: designs.create(user(c).id, { title: b.title, studio: b.studio, systemId: b.systemId, doc: b.doc }) }); }));
+  api.get("/design/docs/:id", (c) => { const d = designs.get(user(c).id, c.req.param("id")); return d ? c.json({ design: d }) : err(c, 404, "design.err.missing"); });
+  api.put("/design/docs/:id", (c) => guard(c, async () => {
+    const b = await body(c);
+    const r = designs.save(user(c).id, c.req.param("id"), { doc: b.doc, note: b.note, title: b.title, systemId: b.systemId, expected: b.expected });
+    if (r === "missing") return err(c, 404, "design.err.missing");
+    if (r === "conflict") return err(c, 409, "design.err.conflict");
+    return c.json({ design: r, creation: await toCreation(user(c).id, r, String(b.note ?? "")) });
+  }));
+  api.delete("/design/docs/:id", (c) => c.json({ removed: designs.remove(user(c).id, c.req.param("id")) }));
+  api.put("/design/docs/:id/bot", async (c) => {
+    const b = await body(c);
+    const botId = b.botId ? String(b.botId) : null;
+    if (botId && !bots.owned(user(c).id, botId)) return err(c, 404, "design.err.bot");
+    return designs.setBot(user(c).id, c.req.param("id"), botId) ? c.json({ ok: true }) : err(c, 404, "design.err.missing");
+  });
+  api.get("/design/docs/:id/versions", (c) => c.json({ versions: designs.versions(user(c).id, c.req.param("id")) }));
+  api.get("/design/docs/:id/versions/:n", (c) => { const v = designs.version(user(c).id, c.req.param("id"), Number(c.req.param("n"))); return v ? c.json({ doc: v }) : err(c, 404, "design.err.missing"); });
+  api.post("/design/docs/:id/restore/:n", (c) => guard(c, async () => {
+    const id = c.req.param("id"), n = Number(c.req.param("n"));
+    const v = designs.version(user(c).id, id, n);
+    if (!v) return err(c, 404, "design.err.missing");
+    const r = designs.save(user(c).id, id, { doc: v, note: `restore v${n}` });
+    return typeof r === "string" ? err(c, 404, "design.err.missing") : c.json({ design: r });
+  }));
+
+  api.get("/design/docs/:id/export", async (c) => {
+    const d = designs.get(user(c).id, c.req.param("id"));
+    if (!d) return err(c, 404, "design.err.missing");
+    const format = c.req.query("format");
+    if (!isExportFormat(format)) return err(c, 400, "design.err.format");
+    try {
+      const out = await exportDesign(d.doc, format, d.title, Number(c.req.query("page") ?? 0) || 0, Math.min(4, Math.max(0.25, Number(c.req.query("scale") ?? 1) || 1)));
+      const name = (slugOf(d.title) || "design") + "." + out.ext;
+      return c.body(new Uint8Array(out.bytes), 200, {
+        "content-type": out.mime, "content-length": String(out.bytes.length), "content-disposition": `attachment; filename="${name}"`,
+        "x-design-check": out.check, "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox", "cache-control": "private, no-store",
+      });
+    } catch (e) {
+      if (e instanceof ExportCheckError) return err(c, 500, "design.err.export_check");
+      throw e;
+    }
+  });
+
+  api.get("/design/docs/:id/proposals", (c) => c.json({ proposals: proposals.list(user(c).id, c.req.param("id")).map((p) => withPreview(user(c).id, p)) }));
+  api.post("/design/docs/:id/assist", (c) => guard(c, async () => {
+    const b = await body(c);
+    const d = designs.get(user(c).id, c.req.param("id"));
+    if (!d) return err(c, 404, "design.err.missing");
+    const kind = String(b.kind) as AssistKind;
+    if (!ASSIST_KINDS.includes(kind)) return err(c, 400, "design.err.assist");
+    const pageId = String(b.pageId ?? d.doc.pages[0].id);
+    const sys = kind === "system" ? designSystem(user(c).id, String(b.systemId ?? d.systemId ?? "sklubot")) : null;
+    if (kind === "system" && !sys) return err(c, 404, "design.err.system");
+    const ops = assist(kind, d.doc, pageId, sys?.tokens);
+    if (!ops.length) return c.json({ proposal: null });
+    const p = proposals.add(user(c).id, d.id, { pageId, ops, summary: `assist:${kind}${sys ? `:${sys.name}` : ""}`, author: "assistant" })!;
+    return c.json({ proposal: withPreview(user(c).id, p) });
+  }));
+  api.post("/design/proposals/:pid/accept", (c) => guard(c, async () => {
+    const p = proposals.get(user(c).id, c.req.param("pid"));
+    if (!p) return err(c, 404, "design.err.missing");
+    const d = designs.get(user(c).id, p.docId)!;
+    if (p.status !== "pending" || p.baseVersion !== d.version) return err(c, 409, "design.err.stale");
+    const doc = applyOps(d.doc, p.pageId, p.ops);
+    proposals.decide(user(c).id, p.id, "accepted");
+    const r = designs.save(user(c).id, d.id, { doc, note: p.summary, author: p.author === "assistant" ? "assistant" : `agent:${p.author}`, expected: d.version });
+    if (typeof r === "string") return err(c, 409, "design.err.conflict");
+    return c.json({ design: r, creation: await toCreation(user(c).id, r, p.summary) });
+  }));
+  api.post("/design/proposals/:pid/reject", (c) => proposals.decide(user(c).id, c.req.param("pid"), "rejected") ? c.json({ ok: true }) : err(c, 404, "design.err.missing"));
+
+  // ── Optional paid picture ──
+  api.get("/design/image/status", (c) => {
+    const svc = imageServiceFor(user(c).id);
+    return c.json({ configured: !!svc, model: svc?.model ?? null, ownKey: !!svc?.ownKey, cost: imageCost(), higgsfield: !!higgsfieldFor(user(c).id) });
+  });
+  api.post("/design/image", async (c) => {
+    const u = user(c);
+    const b = await body(c);
+    const prompt = String(b.prompt ?? "").trim().slice(0, 1500);
+    if (!prompt) return err(c, 400, "design.err.prompt");
+    const bot = bots.owned(u.id, String(b.botId ?? ""));
+    if (!bot) return err(c, 400, "design.err.bot");
+    const svc = imageServiceFor(u.id);
+    if (!svc) return err(c, 400, "design.err.image_unconfigured");
+    const cost = imageCost();
+    // Explicit opt-in for THIS call, at the price shown.
+    if (b.confirm !== true || !(Number(b.acceptUsd) >= cost.usd)) return c.json({ error: "design.err.confirm", cost }, 402);
+    const capped = imageCapRefusal(u.id);
+    if (capped) return err(c, 400, "design.err.image_cap");
+    const r = reserve({ userId: u.id, botId: bot.id, tool: "image", provider: svc.ownKey ? "own" : "api", maxUsd: cost.usd, ownKey: svc.ownKey, idemKey: idemKeyOf(bot.id, "image", "design", { prompt, nonce: String(b.nonce ?? "") }) });
+    if (r.kind !== "reserved") return c.json({ error: r.kind === "refused" ? "design.err.budget" : "design.err.busy", message: r.kind === "refused" ? r.message : undefined }, 402);
+    let img: { bytes: Buffer; mime: string };
+    try { img = await generateImage(prompt, c.req.raw.signal, svc); }
+    catch (e) { if (!unknownSpend(r.id, e, c.req.raw.signal.aborted)) release(r.id); return err(c, 500, "design.err.image_failed"); }
+    countImage(u.id);
+    settle(r.id, cost.usd, "Design Studio picture", svc.model, !!svc.ownKey);
+    return c.json({ src: `data:${img.mime};base64,${img.bytes.toString("base64")}`, cost });
+  });
+}
