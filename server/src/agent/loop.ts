@@ -212,9 +212,9 @@ export function inQueue<T>(botId: string, job: () => Promise<T>, lane = MAIN_LAN
  * it runs again in order then (replayQueue), and a job that already ran is never run twice. Same idea as SuperBot's
  * persisted job status (superbot server/src/db.rs, runner.rs:368-381).
  */
-export function enqueue(botId: string, trigger: Trigger) {
+export function enqueue(botId: string, trigger: Trigger, onPersisted?: (id: number) => void) {
   const id = botQueue.add(botId, trigger);
-  if (id !== null) { liveJobs.add(id); jobOf.set(trigger, id); }
+  if (onPersisted) { if (id === null) throw Error("Durable queue unavailable"); onPersisted(id); } if (id !== null) { liveJobs.add(id); jobOf.set(trigger, id); }
   void inQueue(botId, () => runQueued(id, botId, trigger), laneOf(botId, trigger)).catch(() => {});
 }
 

@@ -1,0 +1,48 @@
+import type { DatabaseSync } from "node:sqlite";
+export type MissionTask={id:string;bot:string;message:string;dependsOn:string[]};
+type State="planned"|"dispatching"|"queued"|"uncertain"|"accepted"|"rejected";
+type Row={task:string;bot:string;message:string;dependencies:string;state:State;queue_id:number|null;dispatched:number|null;evidence:number|null};
+const fail=():never=>{throw Error("Mission plan unavailable");};
+const key=(x:unknown):x is string=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,80}$/.test(x);
+export function validateMissionPlan(raw:unknown,participants:readonly string[],lead:string):MissionTask[]{
+ if(!Array.isArray(raw)||raw.length<1||raw.length>24)return fail();
+ const tasks:MissionTask[]=raw.map(x=>{
+  if(!x||typeof x!=="object"||Array.isArray(x)||Object.keys(x).sort().join(",")!=="bot,dependsOn,id,message"||!key(x.id)||typeof x.bot!=="string"||x.bot===lead||!participants.includes(x.bot)||typeof x.message!=="string"||!x.message.trim()||x.message.length>2000||!Array.isArray(x.dependsOn)||!x.dependsOn.every(key)||new Set(x.dependsOn).size!==x.dependsOn.length)return fail();
+  return {id:x.id,bot:x.bot,message:x.message.trim(),dependsOn:[...x.dependsOn]};
+ });
+ const byId=new Map(tasks.map(t=>[t.id,t]));if(byId.size!==tasks.length)return fail();
+ const seen=new Set<string>(),active=new Set<string>();
+ const visit=(id:string)=>{if(active.has(id))return fail();if(seen.has(id))return;const t=byId.get(id);if(!t)return fail();active.add(id);for(const d of t.dependsOn)visit(d);active.delete(id);seen.add(id);};
+ for(const t of tasks)visit(t.id);
+ return tasks;
+}
+export function createMissionPlanStore(db:DatabaseSync,clock=Date.now){
+ const tx=<T>(fn:()=>T):T=>{db.exec("BEGIN IMMEDIATE");try{const v=fn();db.exec("COMMIT");return v;}catch(e){db.exec("ROLLBACK");throw e;}};
+ const rows=(board:string)=>db.prepare("SELECT * FROM ma03_tasks WHERE board=? ORDER BY rowid").all(board) as Row[];
+ const has=(board:string)=>!!db.prepare("SELECT 1 FROM ma03_plan WHERE board=?").get(board);
+ const queue=(r:Row)=>r.queue_id===null?null:(db.prepare("SELECT status FROM bot_queue WHERE id=? AND bot_id=?").get(r.queue_id,r.bot)?.status??"unknown");
+ const ready=(board:string)=>{
+  const all=rows(board),accepted=new Set(all.filter(r=>r.state==="accepted").map(r=>r.task)),busy=new Set(all.filter(r=>["dispatching","queued","uncertain"].includes(r.state)).map(r=>r.bot));
+  const result:Row[]=[];for(const r of all){if(r.state==="planned"&&!busy.has(r.bot)&&(JSON.parse(r.dependencies) as string[]).every(d=>accepted.has(d))){result.push(r);busy.add(r.bot);}}
+  return result.slice(0,8);
+ };
+ return {
+  has,
+  create(board:string,raw:unknown,participants:readonly string[],lead:string){
+   const tasks=validateMissionPlan(raw,participants,lead);
+   return tx(()=>{if(has(board))return fail();db.prepare("INSERT INTO ma03_plan VALUES(?,?)").run(board,clock());for(const t of tasks)db.prepare("INSERT INTO ma03_tasks(board,task,bot,message,dependencies,state) VALUES(?,?,?,?,?,'planned')").run(board,t.id,t.bot,t.message,JSON.stringify(t.dependsOn));return tasks.length;});
+  },
+  status(board:string){const all=rows(board),readyIds=new Set(ready(board).map(r=>r.task));return {exists:has(board),allAccepted:all.length>0&&all.every(r=>r.state==="accepted"),tasks:all.map(r=>({id:r.task,bot:r.bot,dependsOn:JSON.parse(r.dependencies) as string[],state:r.state,queueStatus:queue(r),ready:readyIds.has(r.task),evidence:r.evidence}))};},
+  ready(board:string){return ready(board).map(r=>({id:r.task,bot:r.bot,message:r.message,dependsOn:JSON.parse(r.dependencies) as string[]}));},
+  claim(board:string,task:string){return tx(()=>{if(!ready(board).some(r=>r.task===task))return false;return Number(db.prepare("UPDATE ma03_tasks SET state='dispatching',dispatched=? WHERE board=? AND task=? AND state='planned'").run(clock(),board,task).changes)===1;});},
+  queued(board:string,task:string,id:number){return tx(()=>{const r=rows(board).find(x=>x.task===task);if(!r||r.state!=="dispatching"||!Number.isSafeInteger(id)||id<1||!db.prepare("SELECT 1 FROM bot_queue WHERE id=? AND bot_id=? AND status='pending'").get(id,r.bot))return fail();if(db.prepare("SELECT 1 FROM ma03_tasks WHERE queue_id=?").get(id))return fail();db.prepare("UPDATE ma03_tasks SET state='queued',queue_id=? WHERE board=? AND task=?").run(id,board,task);});},
+  uncertain(board:string,task:string){db.prepare("UPDATE ma03_tasks SET state='uncertain' WHERE board=? AND task=? AND state='dispatching'").run(board,task);},
+  review(board:string,task:string,evidence:number,accept:boolean){return tx(()=>{
+   const r=rows(board).find(x=>x.task===task);if(!r||r.state!=="queued"||queue(r)!=="done"||!Number.isSafeInteger(evidence)||evidence<1||typeof accept!=="boolean")return fail();
+   const e=db.prepare("SELECT author,kind,text,created FROM ma03_entries WHERE board=? AND seq=?").get(board,evidence);
+   if(!e||e.author!==r.bot||e.kind!=="result"||typeof e.created!=="number"||r.dispatched===null||e.created<r.dispatched||typeof e.text!=="string"||!e.text.includes("[Task ID: "+r.task+"]"))return fail();
+   db.prepare("UPDATE ma03_tasks SET state=?,evidence=? WHERE board=? AND task=?").run(accept?"accepted":"rejected",evidence,board,task);
+   return {id:task,state:accept?"accepted":"rejected",evidence};
+  });}
+ };
+}

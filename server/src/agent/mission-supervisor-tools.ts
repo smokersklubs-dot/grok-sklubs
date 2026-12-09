@@ -1,0 +1,19 @@
+import {db} from "../db.js";
+import {bots} from "../store.js";
+import {boards,missionActor,missionText} from "./mission-board-tools.js";
+import {createMissionPlanStore,validateMissionPlan} from "./mission-supervisor.js";
+import type {BuiltinTool,ToolContext} from "./tools.js";
+export const plans=createMissionPlanStore(db);
+const fail=()=>({content:"Mission plan unavailable, not authorized or invalid. No automatic retry.",isError:true});
+const str=(description:string)=>({type:"string",description});
+const obj=(properties:Record<string,unknown>,required:string[])=>({type:"object" as const,properties,required,additionalProperties:false});
+export function leadMission(c:ToolContext,id:unknown){if(typeof id!=="string")throw Error("invalid mission");const actor=missionActor(c),m=boards.read(actor,id);if(m.lead!==actor.bot||m.closed!==null)throw Error("not active coordinator");return m;}
+export const missionSupervisorTools:BuiltinTool[]=[
+ {spec:{name:"mission_supervisor_plan",description:"Coordinator: create one immutable dependency plan for an open private mission, after owner approval. Choose teammates from the board participant IDs by role and skills; each task has a stable ID, concrete message, exact teammate bot ID, and dependsOn task IDs (empty for independent work). Does not start tasks. Use bot_message with mission and advance:true to dispatch ready work.",inputSchema:obj({mission:str("Exact mission ID"),tasks:{type:"array",minItems:1,maxItems:24,items:obj({id:str("Stable task ID"),bot:str("Exact teammate bot ID"),message:str("Concrete task and expected evidence"),dependsOn:{type:"array",items:{type:"string"}}},["id","bot","message","dependsOn"])}},["mission","tasks"])},activity:"messaging",label:"Planning a team mission",audited:true,
+ gate:a=>({key:"mission_supervisor_plan",title:"Allow {bot} to prepare this team mission plan?",reason:"Approve the named task assignments and dependencies, not external actions",source:"Private mission board",vars:{plan:JSON.stringify(a.tasks??[]).slice(0,3000)},note:"{plan}",strict:true,once:true}),
+ run:async(a,c)=>{try{const m=leadMission(c,a.mission);const tasks=validateMissionPlan(a.tasks,m.participants,m.lead).map(t=>({...t,message:missionText(c,t.message,2000)}));const count=plans.create(m.id,tasks,m.participants,m.lead);return {content:JSON.stringify({mission:m.id,count,started:false}),summary:"Dependency plan stored"};}catch{return fail();}}},
+ {spec:{name:"mission_supervisor_status",description:"Read the approved mission plan, dependencies and actual persisted bot queue state. Queue done is only turn termination, not verified task success. Accepted means coordinator reviewed the report, not external proof. Use the existing mission board to inspect reports.",inputSchema:obj({mission:str("Exact mission ID")},["mission"])},activity:"remembering",label:"Reading team mission plan",outside:true,
+ run:async(a,c)=>{try{const m=boards.read(missionActor(c),a.mission);return {content:JSON.stringify(plans.status(m.id)),outside:true,summary:"Mission plan status"};}catch{return fail();}}},
+ {spec:{name:"mission_supervisor_review",description:"Coordinator: accept or reject a finished task only after examining its matching result entry on the mission board and checking available evidence. Accepting unlocks dependencies; it does not prove external side effects. Exact result entry sequence required. Never accept a missing or unverified report.",inputSchema:obj({mission:str("Exact mission ID"),task:str("Exact task ID"),evidence:{type:"integer",minimum:1},accept:{type:"boolean"}},["mission","task","evidence","accept"])},activity:"messaging",label:"Reviewing team task evidence",audited:true,
+ run:async(a,c)=>{try{const m=leadMission(c,a.mission);return {content:JSON.stringify(plans.review(m.id,a.task,a.evidence,a.accept)),summary:"Coordinator review recorded"};}catch{return fail();}}}
+];
