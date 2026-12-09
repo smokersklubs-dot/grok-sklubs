@@ -122,6 +122,11 @@ export interface CreationSummary {
   versionCount: number;
   /** The trajectory stage (study, build, check, ready) when it came from creation_render. */
   stage: string;
+  /**
+   * A file of the current version the catalogue can show as a thumbnail, with what it is: a picture or a video (library
+   * file or render), a page (pinned version). Null: nothing to show (the card shows the kind's icon).
+   */
+  cover: (VersionFile & { media: "image" | "video" | "page" }) | null;
   rev: number;
   createdAt: number;
   updatedAt: number;

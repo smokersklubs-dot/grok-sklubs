@@ -15,7 +15,8 @@ const query = (params: Record<string, string | number | boolean | undefined | nu
 };
 
 // ── Missions ─────────────────────────────────────────────────────────────────────────────────────────────────────────
-export interface MissionListFilter { status?: MissionStatus; botId?: string; open?: boolean; limit?: number }
+/** `conversation`: "<bot>:<generation>", the missions linked to that conversation (the chip in its header). */
+export interface MissionListFilter { status?: MissionStatus; botId?: string; open?: boolean; limit?: number; conversation?: string }
 export const listMissions = async (f: MissionListFilter = {}) => (await api<{ missions: MissionSummary[] }>("GET", `/missions${query({ ...f })}`)).missions;
 export const getMission = async (id: string) => (await api<{ mission: MissionDetail }>("GET", `/missions/${enc(id)}`)).mission;
 

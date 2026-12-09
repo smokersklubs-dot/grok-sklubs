@@ -3,7 +3,7 @@
  * route. Someone who may not read an object gets 404 (its existence is never confirmed); a member without the right to
  * change it gets 403. A stale `expectedRev` or `baseVersionId` gets 409 with the latest state.
  *
- *  GET    /missions?status=&botId=&open=1&limit=        { missions }
+ *  GET    /missions?status=&botId=&open=1&conversation=<bot>:<generation>&limit=   { missions }
  *  POST   /missions                                      { mission }
  *  GET    /missions/:missionId                           { mission }
  *  PATCH  /missions/:missionId                           { mission } | 409 { code: "revision_conflict", mission }
@@ -97,7 +97,7 @@ export function registerMissionRoutes(api: Hono<Env>, onWaiting: (fn: (e: { type
   // A board task moved: its mission follows at once (the same rule as when missions are read).
   onInternalEvent((e) => { if (e.type === "board.task_done" || e.type === "board.task_blocked") syncBoard(e.userId); });
 
-  api.get("/missions", (c) => guard(c, () => c.json({ missions: listMissions(uid(c), { status: c.req.query("status") || undefined, botId: c.req.query("botId") || undefined, open: c.req.query("open") === "1", limit: Number(c.req.query("limit") ?? 200) }) })));
+  api.get("/missions", (c) => guard(c, () => c.json({ missions: listMissions(uid(c), { status: c.req.query("status") || undefined, botId: c.req.query("botId") || undefined, open: c.req.query("open") === "1", conversation: c.req.query("conversation") || undefined, limit: Number(c.req.query("limit") ?? 200) }) })));
   api.post("/missions", (c) => guard(c, async () => c.json({ mission: createMission(uid(c), (await body(c)) as any) })));
   api.get("/missions/:missionId", (c) => guard(c, () => c.json({ mission: getMission(uid(c), c.req.param("missionId")) })));
   api.patch("/missions/:missionId", (c) => guard(c, async () => c.json({ mission: updateMission(uid(c), c.req.param("missionId"), await body(c)) })));

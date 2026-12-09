@@ -110,7 +110,18 @@ export function detailOf(userId: string, r: MissionRow, access: WorkAccess): Mis
 }
 
 // ── Reading ──────────────────────────────────────────────────────────────────────────────────────────────────────────
-export interface MissionFilter { status?: string; botId?: string; open?: boolean; limit?: number }
+/** `conversation`: "<bot>:<generation>" — the missions linked to that conversation (its origin, a message, a decision, the chat). */
+export interface MissionFilter { status?: string; botId?: string; open?: boolean; limit?: number; conversation?: string }
+
+/** The ids of the missions linked to one conversation of a bot (any thread): the mission chip of the conversation. */
+function missionsOfConversation(spec: string): Set<string> {
+  const at = spec.lastIndexOf(":");
+  const botId = spec.slice(0, at), generation = Number(spec.slice(at + 1));
+  if (at < 1 || !Number.isInteger(generation)) return new Set();
+  const linked = q.all<{ id: string }>("SELECT DISTINCT object_id AS id FROM work_links WHERE object_kind = 'mission' AND kind IN ('conversation', 'message', 'decision') AND bot_id = ? AND generation = ?", botId, generation);
+  const origin = q.all<{ id: string }>("SELECT id FROM missions WHERE origin_bot_id = ? AND origin_generation = ?", botId, generation);
+  return new Set([...linked, ...origin].map((r) => r.id));
+}
 
 export function listMissions(userId: string, f: MissionFilter = {}): MissionSummary[] {
   syncBoard(userId);
@@ -118,8 +129,9 @@ export function listMissions(userId: string, f: MissionFilter = {}): MissionSumm
   const own = q.all<MissionRow>("SELECT * FROM missions WHERE user_id = ? ORDER BY updated_at DESC LIMIT ?", userId, limit);
   const shared = sharedBotsFor(userId).filter((a) => a.canView).flatMap((a) => q.all<MissionRow>("SELECT * FROM missions WHERE bot_id = ? AND user_id = ? ORDER BY updated_at DESC LIMIT ?", a.bot.id, a.bot.userId, limit))
     .filter((r) => !!accessToMission(userId, r));
+  const place = f.conversation ? missionsOfConversation(f.conversation) : null;
   return [...own, ...shared]
-    .filter((r) => (!f.status || r.status === f.status) && (!f.botId || r.bot_id === f.botId || helpersOf(r).includes(f.botId)) && (!f.open || isOpen(r.status)))
+    .filter((r) => (!place || place.has(r.id)) && (!f.status || r.status === f.status) && (!f.botId || r.bot_id === f.botId || helpersOf(r).includes(f.botId)) && (!f.open || isOpen(r.status)))
     .sort((a, b) => b.updated_at - a.updated_at).slice(0, limit).map(summaryOf);
 }
 

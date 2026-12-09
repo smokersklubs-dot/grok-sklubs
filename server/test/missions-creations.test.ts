@@ -335,3 +335,28 @@ test("board tasks are missions: brought in when read, state followed until chang
   assert.equal(kept.statusSource, "own");
   assert.equal((await call("b", "GET", "/missions/mis_bt_bt_one")).status, 404);
 });
+
+test("lot B-UI: the missions of one conversation, a creation's cover, the resolver's paths served as the app", async () => {
+  const gen = bots.byId(ids.bot)!.generation;
+  const here = (await call("a", "GET", `/missions?conversation=${encodeURIComponent(`${ids.bot}:1`)}`)).json.missions.map((x: any) => x.id);
+  assert.ok(here.includes(ids.mission), "the mission made from a message of that conversation");
+  assert.equal(here.includes("mis_bt_bt_one"), false, "a board card without a link to the chat is not");
+  assert.deepEqual((await call("a", "GET", `/missions?conversation=${encodeURIComponent(`${ids.bot}:${gen + 50}`)}`)).json.missions, []);
+  assert.deepEqual((await call("a", "GET", "/missions?conversation=nonsense")).json.missions, []);
+  assert.deepEqual((await call("b", "GET", `/missions?conversation=${encodeURIComponent(`${ids.bot}:1`)}`)).json.missions, [], "another account sees none");
+
+  const poster = (await call("a", "GET", "/creations?q=Affiche")).json.creations[0];
+  assert.equal(poster.cover?.kind, "render");
+  assert.equal(poster.cover?.media, "image", "a picture render is the catalogue's thumbnail");
+  put(ids.bot, "docs/memo.md", "words");
+  const memo = (await call("a", "POST", "/creations", { botId: ids.bot, title: "Memo", kind: "document" })).json.creation;
+  await call("a", "POST", `/creations/${memo.id}/versions`, { summary: "text", files: ["docs/memo.md"] });
+  assert.equal((await call("a", "GET", "/creations?q=Memo")).json.creations[0].cover, null, "a text file has no thumbnail");
+
+  const { isWorkPath, parseWorkPath, workPathOf } = await import("../src/clientshared/workpaths.js");
+  for (const p of [`/missions/${ids.mission}`, `/creations/${ids.creation}`, `/creations/${ids.creation}/versions/${ids.v1}`, "/decisions/apr_1", `/conversations/${ids.bot}/1/12`]) {
+    assert.ok(isWorkPath(p), p);
+    assert.equal(workPathOf(parseWorkPath(p)!), p);
+  }
+  for (const p of ["/missions", "/missions/a/b", "/creations/x/versions", "/conversations/b/x/1", "/missions/..%2Fetc", "/admin"]) assert.equal(isWorkPath(p), false, p);
+});

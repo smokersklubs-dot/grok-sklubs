@@ -66,8 +66,25 @@ function toVersion(r: VersionRow, botId: string, withAvailability: boolean): Cre
   return { id: r.id, creationId: r.creation_id, n: r.n, baseVersionId: r.base_version_id, author, summary: r.summary, files, sources: json<CreationSource[]>(r.sources, []), missionId: r.mission_id, origin, createdAt: r.created_at };
 }
 
+const IMAGE_EXT = /\.(png|jpe?g|gif|webp|avif|svg)$/i;
+const VIDEO_EXT = /\.(mp4|webm|mov|m4v)$/i;
+/** The first file of the current version that can be shown as a thumbnail (no copy, no file read: names and kinds only). */
+function coverOf(r: CreationRow): CreationSummary["cover"] {
+  if (!r.current_version_id) return null;
+  const v = q.get<{ files: string }>("SELECT files FROM creation_versions WHERE id = ?", r.current_version_id);
+  for (const f of json<VersionFile[]>(v?.files ?? "[]", [])) {
+    if (f.kind === "page" && f.pageToken && f.pageVersion != null) return { ...f, media: "page" };
+    const kind = f.kind === "render" && f.renderId != null ? q.get<{ kind: string }>("SELECT kind FROM creation_renders WHERE id = ?", f.renderId)?.kind : null;
+    if (kind === "image" || kind === "video" || kind === "page") return { ...f, media: kind };
+    if (f.kind === "library" && IMAGE_EXT.test(f.path)) return { ...f, media: "image" };
+    if (f.kind === "library" && VIDEO_EXT.test(f.path)) return { ...f, media: "video" };
+  }
+  return null;
+}
+
 export function creationSummary(r: CreationRow): CreationSummary {
   return {
+    cover: coverOf(r),
     id: r.id, title: r.title, kind: isKind(r.kind) ? r.kind : "other", status: isStatus(r.status) ? r.status : "draft", botId: r.bot_id, missionId: r.mission_id,
     currentVersionId: r.current_version_id, versionCount: q.get<{ n: number }>("SELECT COUNT(*) AS n FROM creation_versions WHERE creation_id = ?", r.id)!.n,
     stage: r.stage, rev: r.rev, createdAt: r.created_at, updatedAt: r.updated_at,

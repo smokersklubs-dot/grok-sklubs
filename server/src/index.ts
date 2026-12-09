@@ -50,6 +50,7 @@ import { turnstileKeys } from "./publicsignup.js";
 import { appCsp, htmlNoTransform, inlineScriptHashes, limitBodies, openSetupProblem, securityHeaders } from "./hardening.js";
 import { pagesHostGuard, pagesOrigin, pagesOriginProblem } from "./pagesorigin.js";
 import { apkRedirect } from "./apkdownload.js";
+import { isWorkPath } from "./clientshared/workpaths.js";
 
 // The Sentinelle's error counter (sentinel/signals.ts): from here on, every console.error line counts.
 installErrorCounter();
@@ -91,7 +92,8 @@ if (builtIndex) {
   app.use("*", serveStatic({ root: path.relative(process.cwd(), config.webDist) || "." }));
   // Audit 14: an address the app does not have is answered with the app (it shows « page introuvable », web/src/components/
   // NotFound.tsx) and the 404 status, so links checkers and search engines see it too.
-  app.get("*", (c) => c.html(index, ["", "/index.html", "/telecharger"].includes(c.req.path.replace(/\/+$/, "")) ? 200 : 404));
+  // The resolver's durable paths (/missions/<id>, /creations/<id>…, clientshared/workpaths.ts) are the app's too.
+  app.get("*", (c) => c.html(index, ["", "/index.html", "/telecharger"].includes(c.req.path.replace(/\/+$/, "")) || isWorkPath(c.req.path) ? 200 : 404));
 }
 
 setLookSource((key) => {

@@ -70,13 +70,13 @@ Une référence de fichier est l’une de :
 
 | Méthode et chemin | Effet |
 |---|---|
-| `GET /missions?status=&botId=&open=1&limit=` | Missions visibles (les siennes et celles des bots partagés lisibles). |
+| `GET /missions?status=&botId=&open=1&conversation=<bot>:<génération>&limit=` | Missions visibles (les siennes et celles des bots partagés lisibles) ; `conversation` : celles liées à cette conversation (origine, message, décision, discussion) — la puce de mission de la conversation (lot B-UI). |
 | `POST /missions` | Crée : `{ title, goal?, botId, helpers?, status?, constraints?, origin?: { botId, seq } }` (origine = un message de conversation, « Créer une mission depuis ce message »). |
 | `GET /missions/:missionId` | Détail : liens, décisions (état relu), créations, 50 dernières activités, droits. |
 | `PATCH /missions/:missionId` | Change titre, but, état, avancement, responsable, aides, contraintes ; `expectedRev` → **409** `revision_conflict` avec la mission à jour. |
 | `POST /missions/:missionId/links` · `DELETE /missions/:missionId/links/:linkId` | Ajoute ou retire un lien. |
 | `GET /missions/:missionId/activity?before=` | Activité, plus ancienne page par page. |
-| `GET /creations?missionId=&botId=&kind=&status=&q=&limit=` | Catalogue Créations (titre, mission, bot, type, date). |
+| `GET /creations?missionId=&botId=&kind=&status=&q=&limit=` | Catalogue Créations (titre, mission, bot, type, date ; `cover` : le fichier de la version courante montrable en vignette — image, vidéo ou page —, ou `null`). |
 | `POST /creations` | Crée : `{ botId, title, kind, missionId?, status? }`. |
 | `GET /creations/:creationId` | Détail : versions (récente d’abord), sources, liens, activité, droits. |
 | `PATCH /creations/:creationId` | Titre, type, statut, mission ; `expectedRev` → 409. |
@@ -96,7 +96,7 @@ Références : `mission:<id>`, `creation:<id>`, `version:<id>`, `decision:<id d�
   "decision": { "approvalId": "apr_…", "status": "pending" } }
 ```
 
-`path` est le chemin web durable proposé au lot B-UI : `/missions/<id>`, `/creations/<id>`, `/creations/<id>/versions/<vid>`, `/decisions/<id>`, `/conversations/<bot>/<génération>/<seq>`. Le résolveur ne dépend d’aucun état local : il marche après rechargement ou reconnexion, et une décision déjà résolue est rendue avec son état courant. Pour un membre d’un espace, la cible d’un message n’est rendue que s’il peut lire ce message (discussion partagée, ou son propre fil privé) ; sinon `conversation` vaut `null`.
+`path` est le chemin web durable proposé au lot B-UI : `/missions/<id>`, `/creations/<id>`, `/creations/<id>/versions/<vid>`, `/decisions/<id>`, `/conversations/<bot>/<génération>/<seq>`. Le résolveur ne dépend d’aucun état local : il marche après rechargement ou reconnexion, et une décision déjà résolue est rendue avec son état courant. Pour un membre d’un espace, la cible d’un message n’est rendue que s’il peut lire ce message (discussion partagée, ou son propre fil privé) ; sinon `conversation` vaut `null`. Le serveur répond à ces chemins avec l’application (statut 200, `server/src/clientshared/workpaths.ts`), qui ouvre l’écran voulu (`web/src/lib/workRoute.ts`).
 
 ## 5. Droits
 
