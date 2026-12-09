@@ -1,6 +1,7 @@
 import { getLocales } from "expo-localization";
 import { useSyncExternalStore } from "react";
-import { LOCALE_LABELS, localeFromTag, pluralForm, type Locale } from "../../../server/src/clientshared/locales";
+import { I18nManager } from "react-native";
+import { LOCALE_LABELS, localeFromTag, pluralForm, textDir, type Locale } from "../../../server/src/clientshared/locales";
 import { en } from "./en";
 import { de, serverDe } from "./de";
 import { es, serverEs } from "./es";
@@ -39,7 +40,22 @@ export function deviceLocale(): Locale {
   }
 }
 
+/**
+ * Arabic reads right to left: React Native mirrors the whole layout (rows, margins, icons that use `start`/`end`), but
+ * only from the next start of the app (I18nManager). Texts themselves follow their own direction at once.
+ */
+function applyDirection(l: Locale): void {
+  const rtl = textDir(l) === "rtl";
+  try {
+    I18nManager.allowRTL(rtl);
+    if (I18nManager.isRTL !== rtl) I18nManager.forceRTL(rtl);
+  } catch {
+    /* not available (tests, web): the layout stays left to right */
+  }
+}
+
 let current: Locale = deviceLocale();
+applyDirection(current);
 const listeners = new Set<() => void>();
 
 export const getLocale = () => current;
@@ -47,6 +63,7 @@ export function setLocale(l: Locale) {
   if (!offered(l)) l = "en";
   if (l === current) return;
   current = l;
+  applyDirection(l);
   for (const fn of listeners) fn();
 }
 

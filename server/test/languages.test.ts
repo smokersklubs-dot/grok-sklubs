@@ -22,15 +22,15 @@ const { es } = await import("../src/lang/es.js");
 const { tr } = await import("../src/i18n.js");
 
 test("one list of languages; tags and Accept-Language map to them; unknown ones read as English", () => {
-  assert.deepEqual([...locales.LOCALES], ["fr", "en", "es", "de", "it", "pt", "zh"]);
+  assert.deepEqual([...locales.LOCALES], ["fr", "en", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"]);
   assert.equal(locales.localeFromTag("es-MX"), "es");
   assert.equal(locales.localeFromTag("pt_BR"), "pt");
   assert.equal(locales.localeFromTag("zh-Hans-CN"), "zh");
-  assert.equal(locales.localeFromTag("ja-JP,de;q=0.8"), "de");
-  assert.equal(locales.localeFromTag("ja"), null);
+  assert.equal(locales.localeFromTag("ko-KR,de;q=0.8"), "de");
+  assert.equal(locales.localeFromTag("ko"), null);
   assert.equal(lang.pickLocale(undefined, "es-ES,es;q=0.9,en;q=0.8"), "es");
   assert.equal(lang.pickLocale("it", "fr"), "it");
-  assert.equal(lang.pickLocale("xx", "ja"), "en");
+  assert.equal(lang.pickLocale("xx", "ko"), "en");
   assert.equal(lang.asLocale("de"), "de");
   assert.equal(lang.asLocale("klingon"), "en");
   assert.equal(locales.languageName("es"), "Spanish");
@@ -39,6 +39,53 @@ test("one list of languages; tags and Accept-Language map to them; unknown ones 
   assert.equal(locales.pluralForm("zh", 1), "other");
   assert.equal(locales.pluralForm("fr", 0), "one");
   assert.equal(locales.pluralForm("es", 0), "other");
+});
+
+test("Japanese, Arabic and Hindi: tags, Accept-Language, names, plural forms, writing direction", () => {
+  assert.equal(locales.localeFromTag("ja-JP"), "ja");
+  assert.equal(locales.localeFromTag("ar-EG"), "ar");
+  assert.equal(locales.localeFromTag("ar_SA"), "ar");
+  assert.equal(locales.localeFromTag("hi-IN"), "hi");
+  assert.equal(lang.pickLocale(undefined, "ko-KR,ja;q=0.9,en;q=0.8"), "ja");
+  assert.equal(lang.pickLocale(undefined, "ar-MA,fr;q=0.8"), "ar");
+  assert.equal(lang.pickLocale(undefined, "hi-IN,en-IN;q=0.9"), "hi");
+  assert.equal(lang.asLocale("hi"), "hi");
+  assert.equal(locales.LOCALE_LABELS.ja, "日本語");
+  assert.equal(locales.LOCALE_LABELS.ar, "العربية");
+  assert.equal(locales.LOCALE_LABELS.hi, "हिन्दी");
+  assert.equal(locales.languageName("ar"), "Arabic");
+  assert.equal(lang.intlOf("hi"), "hi-IN");
+  assert.equal(lang.colon("ja"), "：");
+  // Japanese has no plural; Hindi counts 0 and 1 as singular (like Intl); Arabic's one/other pair is for 1 and the rest.
+  assert.equal(locales.pluralForm("ja", 1), "other");
+  assert.equal(locales.pluralForm("hi", 0), "one");
+  assert.equal(locales.pluralForm("hi", 2), "other");
+  assert.equal(locales.pluralForm("ar", 1), "one");
+  assert.equal(locales.pluralForm("ar", 3), "other");
+  assert.ok(locales.NO_PLURAL.includes("ja"));
+  // Arabic's six categories, the same as Intl.PluralRules("ar").
+  const ar = new Intl.PluralRules("ar");
+  for (const n of [0, 1, 2, 3, 10, 11, 99, 100, 101, 102, 103, 111, 1000, 1.5]) assert.equal(locales.arabicPlural(n), ar.select(n), `n=${n}`);
+  assert.equal(locales.textDir("ar"), "rtl");
+  for (const l of ["fr", "en", "ja", "hi", "zh", undefined, "xx"]) assert.equal(locales.textDir(l), "ltr");
+});
+
+test("Japanese, Arabic and Hindi server texts and e-mails", async () => {
+  const { ja } = await import("../src/lang/ja.js");
+  const { ar } = await import("../src/lang/ar.js");
+  const { hi } = await import("../src/lang/hi.js");
+  for (const [code, dict] of [["ja", ja], ["ar", ar], ["hi", hi]] as const) {
+    assert.ok(Object.keys(dict).length > 2500, `${code}: server texts translated`);
+    assert.equal(tr(code, "Backup failed"), dict["Backup failed"]);
+    assert.notEqual(tr(code, "Backup failed"), "Backup failed");
+  }
+  // The HTML e-mail: Arabic is written right to left, its button in Arabic; Japanese and Hindi stay left to right.
+  const { linkMailHtml } = await import("../src/accountmail.js");
+  const arMail = linkMailHtml("مرحبًا", "https://sklubot.example/x", "signIn", "ar");
+  assert.match(arMail, /<html lang="ar" dir="rtl">/);
+  assert.match(arMail, /تسجيل الدخول/);
+  assert.match(linkMailHtml("こんにちは", "https://sklubot.example/x", "signIn", "ja"), /<html lang="ja" dir="ltr">[\s\S]*ログイン/);
+  assert.match(linkMailHtml("नमस्ते", "https://sklubot.example/x", "reset", "hi"), /<html lang="hi" dir="ltr">[\s\S]*पासवर्ड चुनें/);
 });
 
 test("server texts: French from its map, Spanish from lang/es.ts, English for a missing text or a language without a file", () => {
@@ -97,8 +144,13 @@ test("an error before sign-in follows the browser language: Spanish for es-*, En
   const es1 = await call("POST", "/auth/email-link", { lang: "es-MX,es;q=0.9", body: { email: "not-an-address" } });
   assert.equal(es1.status, 400);
   assert.equal(es1.json.error, "Introduce una dirección de correo válida.");
-  const ja = await call("POST", "/auth/email-link", { lang: "ja-JP", body: { email: "not-an-address" } });
-  assert.equal(ja.json.error, "Enter a valid email address.");
+  const ko = await call("POST", "/auth/email-link", { lang: "ko-KR", body: { email: "not-an-address" } });
+  assert.equal(ko.json.error, "Enter a valid email address.");
+  for (const [tag, code] of [["ja-JP", "ja"], ["ar-EG,ar;q=0.9", "ar"], ["hi-IN", "hi"]] as const) {
+    const r = await call("POST", "/auth/email-link", { lang: tag, body: { email: "not-an-address" } });
+    assert.equal(r.json.error, tr(code, "Enter a valid email address."));
+    assert.notEqual(r.json.error, "Enter a valid email address.", `${code}: translated`);
+  }
   const fr = await call("POST", "/auth/email-link", { body: { email: "not-an-address", locale: "fr" } });
   assert.equal(fr.json.error, "Indique une adresse e-mail valide.");
 });
@@ -120,7 +172,7 @@ test("every API refusal written as fail(status, \"…\") has its text in every l
     for (const m of readFileSync(file, "utf8").matchAll(/fail\((\d{3}), "((?:[^"\\]|\\.)*)"\)/g)) {
       const en = JSON.parse(`"${m[2]}"`) as string;
       if (en === "…") continue; // apierrors.ts: the ellipsis of a cut message, not a refusal
-      for (const l of ["fr", "es", "de", "it", "pt", "zh"] as const) if (trPlain(l, en) === en) left.push(`${l} ${path.relative(src, file)}: ${en}`);
+      for (const l of ["fr", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"] as const) if (trPlain(l, en) === en) left.push(`${l} ${path.relative(src, file)}: ${en}`);
     }
   }
   assert.deepEqual(left, []);

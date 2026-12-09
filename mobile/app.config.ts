@@ -100,7 +100,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   plugins: [
     "expo-secure-store",
     "expo-sharing",
-    "expo-localization",
+    // Arabic: let the app mirror its layout (src/i18n/index.ts applyDirection, from the next start of the app).
+    ["expo-localization", { supportsRTL: true }],
     "expo-web-browser",
     ["expo-splash-screen", { image: "./assets/splash-icon.png", imageWidth: 120, backgroundColor: "#f7f4f0", dark: { image: "./assets/splash-icon.png", backgroundColor: "#121115" } }],
     "expo-image",

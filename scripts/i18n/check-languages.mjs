@@ -8,12 +8,12 @@
 //
 // A problem (always fails): a key the reference (English) does not have, an empty text, a `{name}` placeholder added
 // or lost, a link host changed, a different number of backticks (Markdown code), a broken `_one`/`_other` pair, a
-// broken `{n|one|other}` plural slot.
+// broken `{n|one|other}` plural slot, an extra plural form (`_two`, `_few`…) the language does not have.
 // A missing text is NOT a problem: it shows in English (the documented fallback). Only the coverage floor below fails.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
-import { NO_PLURAL_LOCALES, ROOT, SURFACES, locales } from "./dicts.mjs";
+import { NO_PLURAL_LOCALES, ROOT, SURFACES, extraPluralForms, locales } from "./dicts.mjs";
 
 /**
  * Lowest coverage (%) accepted per language, all surfaces together. French and English are complete by type.
@@ -50,8 +50,12 @@ export function compare(source, dict, lang) {
   const required = requiredKeys(source, lang);
   const res = { total: required.length, done: 0, missing: [], problems: [], sameAsEnglish: 0 };
   for (const [k, v] of dict) {
-    if (!source.has(k)) { res.problems.push(`${k}: not a key of the reference (English) — remove it or rename it`); continue; }
-    const en = source.get(k);
+    // Arabic's extra plural forms (`x_two`, `x_few`…): checked against the English `x_other`, not counted.
+    const extra = /^(.+)_(zero|two|few|many)$/.exec(k);
+    const pluralOf = !source.has(k) && extra && source.has(`${extra[1]}_other`) ? `${extra[1]}_other` : null;
+    if (pluralOf && !extraPluralForms(lang).includes(extra[2])) { res.problems.push(`${k}: ${lang} has no "${extra[2]}" plural form`); continue; }
+    if (!source.has(k) && !pluralOf) { res.problems.push(`${k}: not a key of the reference (English) — remove it or rename it`); continue; }
+    const en = source.get(pluralOf ?? k);
     if (typeof v !== "string" || !v.trim()) { res.problems.push(`${k}: empty text`); continue; }
     if (placeholders(v) !== placeholders(en)) res.problems.push(`${k}: placeholders {${placeholders(v)}} instead of {${placeholders(en)}}`);
     if (links(v) !== links(en)) res.problems.push(`${k}: links changed (${links(v) || "none"} instead of ${links(en) || "none"})`);
