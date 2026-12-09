@@ -55,3 +55,7 @@ https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/48362693936
 6. Pour fonctions restantes non réutilisables, suivre REA-CLEAN-ROOM-CONSOLIDATION.md ; aucun code incompatible, secret ou donnée SKLUBS indexé/partagé. Aucun déploiement, nouvelle dépense ou fusion main.
 
 Le registre n'est pas une preuve d'exécution ou de certification. Les tests de la tranche actuelle sont à exécuter. Ne pas annoncer la clôture du chantier.
+
+
+## Correction du premier échec CI de #145
+Le run 48378837374 sur 421ad8c a échoué au contrôle des langues (19/20 contrôles réussis) : quatre branches FR/EN locales dans ChiefOfStaff, ChiefStrategy et UnifiedStudio. Le job mobile a réussi et web-browser a été annulé. Les cinq commits 4763030, 5837a37, 6c0c2f4, 1141732 et dae582e déplacent les 86 clés françaises/anglaises dans les dictionnaires natifs et utilisent useT / intlLocale. Aucun changement de plancher ni d'allowlist. Les autres langues bénéficient du mécanisme de repli existant ; traduction complète et nouvelle CI à vérifier. Cette correction ne valide pas les types, les tests serveur ou le navigateur.
