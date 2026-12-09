@@ -167,7 +167,7 @@ test("FIN01.4: default migrator refuses a divergent creative lineage before back
   } finally {db.close();}
 });
 
-test("FIN01.5: explicit offline creative v37 copy converges to native v43 with existing records", async () => {
+test("FIN01.5: explicit offline creative v37 copy converges to native v44 with existing records", async () => {
   const { creativeDirector } = await import("../src/migrations/033-creative-director.js");
   const { creativeJobs } = await import("../src/migrations/034-creative-jobs.js");
   const { creativeDeliveries } = await import("../src/migrations/035-creative-deliveries.js");
@@ -182,7 +182,7 @@ test("FIN01.5: explicit offline creative v37 copy converges to native v43 with e
     assert.throws(()=>migrate(db,file),/lineage mismatch/);
     const before=n(db,"SELECT COUNT(*) AS n FROM rows");
     const result=reconcileCreativeCopy(db,file);
-    assert.equal(result.to,43); assert.ok(result.backup);
+    assert.equal(result.to,44); assert.ok(result.backup);
     assert.equal(n(db,"SELECT COUNT(*) AS n FROM rows"),before);
     assert.equal(db.prepare("SELECT state_enc FROM creative_director_projects WHERE id='fixture'").get()?.state_enc,"opaque");
     assert.equal(migrate(db,file).applied.length,0);
