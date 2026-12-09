@@ -27,10 +27,10 @@ export function parseDesignDocument(raw:unknown):DesignDocument{
  return {id:id(l.id),component,text:short(l.text,160),detail:short(l.detail,500,true),variant:vr,visible:l.visible,locked:l.locked,span,target};}));return {id:id(s.id),title:short(s.title,100),description:short(s.description,300),layers};}));
  const start=id(o.start),screenIds=new Set(screens.map(s=>s.id));if(!screenIds.has(start)||screens.some(s=>s.layers.some(l=>l.target!==null&&!screenIds.has(l.target))))return fail();
  const result:DesignDocument={version:1,revision:integer(o.revision,1,1000000),system:parseDesignSystem(o.system),brief:{audience:short(b.audience,300),task:short(b.task,300),direction:short(b.direction,500),references},components,screens,start};
- if(JSON.stringify(result).length>85000)return fail();
+ if(Buffer.byteLength(JSON.stringify(result))>85000)return fail();
  return result;
 }
-export function exportDesignDocument(raw:unknown){return JSON.stringify(parseDesignDocument(raw),null,2);}
+export function exportDesignDocument(raw:unknown){return JSON.stringify(parseDesignDocument(raw));}
 export function importDesignDocument(json:unknown){if(typeof json!=="string"||json.length>100000)return fail();return parseDesignDocument(JSON.parse(json));}
 export function reachableScreens(raw:unknown){
  const d=parseDesignDocument(raw),found=new Set([d.start]),queue=[d.start];
