@@ -11,7 +11,7 @@ process.env.PUBLIC_URL="https://rapier-chat.example.test";process.env.DEMO_MODE=
 delete process.env.HOSTED_MODE;delete process.env.DB_PATH;
 const spec={version:1,revision:1,title:"Private 3D fixture",genre:"Puzzle",dimension:"3d",engine:"three-js",platform:"chat-web",loop:"Collect and exit",artDirection:"Original synthetic fixture",chapters:[{id:"one",goal:"Collect",assets:[],entry:"Start",exit:"Gate"}],assets:[],acceptance:["Complete level"],budgetCents:0};
 const game={version:1,title:spec.title,theme:"noir",levels:[{title:"One",map:["#####","#S.C#","#.#.#","#..E#","#####"]}]};
-test("stored private Rapier studio moves and saves inside signed sandbox",{timeout:90000},async(t)=>{
+test("stored private Rapier studio moves and saves inside signed sandbox",{timeout:120000},async(t)=>{
  const {rapierStudioRuntime}=await import("../src/creative-rapier-studio.js");
  if(!rapierStudioRuntime()){if(process.env.CM064_REQUIRE_RUNTIME==="1")assert.fail("Verified runtime unavailable");t.skip("Verified runtime not installed");return;}
  const {buildRapierStudio}=await import("../src/creative-rapier-studio.js"),{gameProjectStore}=await import("../src/creative-game-project-store.js");
@@ -26,7 +26,7 @@ test("stored private Rapier studio moves and saves inside signed sandbox",{timeo
  const generated=buildRapierStudio(gameProjectStore.read(scope,selected.id).state,avatar);assert.equal(generated.digest,selected.digest);assert.equal(generated.browserVerified,false);
  const name="artifact-game-3d-chat-test",target=pathOf(bot.id,name,true),saved=publishPage({name,title:game.title,html:generated.html,visibility:"private",files:[]},{user,bot},true);assert.equal(!!saved.isError,false);
  const record=pages.forPath(bot.id,target,process.env.PUBLIC_URL!)!;assert.equal(record.visibility,"private");
- const version=pageVersions.list(bot.id,target)[0].id,preview="/p/"+record.token+"/v/"+version+"/"+signPage("version:"+record.token+":"+version)+"/";
+ const version=pageVersions.list(bot.id,target)[0].id;let preview="/p/"+record.token+"/v/"+version+"/"+signPage("version:"+record.token+":"+version)+"/";
  const policy=(await site.request(preview)).headers.get("content-security-policy")??"";assert.match(policy,/script-src[^;]*\x27wasm-unsafe-eval\x27/);assert.doesNotMatch(policy,/\x27unsafe-eval\x27/);assert.match(policy,/sandbox allow-scripts allow-forms/);assert.doesNotMatch(policy,/allow-same-origin/);
  const {chromium}=createRequire(import.meta.url)("playwright");const browser=await chromium.launch({headless:true,args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
  const errors:string[]=[],consoleErrors:string[]=[];let outside=0;
@@ -42,6 +42,14 @@ test("stored private Rapier studio moves and saves inside signed sandbox",{timeo
  await frame.getByText("Projet et personnage",{exact:true}).click();
  await frame.locator("#save").click();await frame.locator("#notice").filter({hasText:"sauvegardée pour cette session"}).waitFor();
  await frame.locator("#load").click();await frame.locator("#notice").filter({hasText:"restaurée"}).waitFor();
- assert.equal(await frame.locator("#export-trace").isDisabled(),true);assert.deepEqual(errors,[]);assert.equal(outside,0);
+ assert.equal(await frame.locator("#export-trace").isDisabled(),true);
+ const raw=JSON.parse(await frame.locator("#checkpoint-text").inputValue());assert.equal(raw.base.game.state.won,true);
+ assert.equal(gameProjectStore.saveCheckpoint(scope,selected.id,selected.state.revision,selected.digest,raw).stored,true);
+ const restored=gameProjectStore.readCheckpoint(scope,selected.id,selected.state.revision,selected.digest),resumed=buildRapierStudio(selected.state,avatar,restored);
+ const resumedName="artifact-game-3d-resume-test",resumedPath=pathOf(bot.id,resumedName,true),resumedSave=publishPage({name:resumedName,title:game.title,html:resumed.html,visibility:"private",files:[]},{user,bot},true);assert.equal(!!resumedSave.isError,false);
+ const resumedPage=pages.forPath(bot.id,resumedPath,process.env.PUBLIC_URL!)!,resumedVersion=pageVersions.list(bot.id,resumedPath)[0].id;
+ preview="/p/"+resumedPage.token+"/v/"+resumedVersion+"/"+signPage("version:"+resumedPage.token+":"+resumedVersion)+"/";
+ await page.goto(process.env.PUBLIC_URL+"/test-host");await page.frameLocator("iframe").locator("#status").filter({hasText:"Victoire"}).waitFor({timeout:30000});
+ assert.deepEqual(errors,[]);assert.equal(outside,0);
  }finally{await browser.close();}
 });
