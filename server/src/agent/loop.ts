@@ -48,7 +48,7 @@ import { activeScope, beginScope, endScope, overCheckpoint, raiseCheckpoint, res
 import { addJournal } from "../journal.js";
 import { bindCall } from "./bind.js";
 import { rules, type RuleScope } from "../rules.js";
-import { q, db } from "../db.js";
+import { q, db } from "../db.js"; import { persistLinkedQueue } from "./mission-queue-link.js"; import { missionTaskWakeAllowed } from "./mission-supervisor-tools.js"; import { reportWakeAllowed } from "./mission-reporting-runtime.js";
 import { markAskHistoryStored, type AskReceiptScope } from "./ask-receipts.js";
 import { createGoal, goalAfterTurn, goalCommand, goalNote, goals, startRound, type GoalRecord } from "./goals.js";
 import { checkpoints } from "./spend.js";
@@ -218,8 +218,9 @@ export function inQueue<T>(botId: string, job: () => Promise<T>, lane = MAIN_LAN
  * it runs again in order then (replayQueue), and a job that already ran is never run twice. Same idea as SuperBot's
  * persisted job status (superbot server/src/db.rs, runner.rs:368-381).
  */
-export function enqueue(botId: string, trigger: Trigger) {
-  scheduleStoredTurn(botQueue.add(botId, trigger), botId, trigger);
+export function enqueue(botId: string, trigger: Trigger, onStored?: (id: number) => void) {
+  const id = onStored ? persistLinkedQueue(db, () => botQueue.add(botId, trigger), onStored) : botQueue.add(botId, trigger);
+  scheduleStoredTurn(id, botId, trigger);
 }
 
 /** Schedule an already committed native queue row without inserting it a second time. */
@@ -245,6 +246,8 @@ async function runQueued(id: number | null, botId: string, trigger: Trigger) {
   if (isCancelledJob(id) || holdIfPaused(id, botId, trigger) || (holdNoBrain(id, bots.byId(botId), trigger) && (liveJobs.delete(id ?? -1), true))) return; // L63: cancelled by "Tout arrêter" (stopcommand.ts); L59 no model at all: kept (heldfirst.ts)
   // The bot's subscription is at its usage limit and it has no backup model: the work waits for it (sublimit.ts).
   if (holdForLimit(id, bots.byId(botId), trigger)) { liveJobs.delete(id!); return; }
+  if (trigger.kind === "bot" && trigger.missionTask && !missionTaskWakeAllowed(botId,id,trigger.missionTask,trigger.continuation === "restart" || trigger.continuation === "restart_after_action" || (id !== null && botQueue.status(id) === "running"))) { if(id!==null){botQueue.done(id);liveJobs.delete(id);} return; }
+  if (trigger.kind === "system" && trigger.missionReport) { const b=bots.byId(botId); if(!b || trigger.continuation || (id!==null && botQueue.status(id)==="running") || !reportWakeAllowed(b,trigger.missionReport,id)){if(id!==null){botQueue.done(id);liveJobs.delete(id);}return;} }
   if (id !== null) botQueue.start(id);
   try { await runTurn(botId, trigger); } finally {
     if (id !== null) {
