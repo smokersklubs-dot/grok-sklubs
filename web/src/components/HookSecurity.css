@@ -22,3 +22,11 @@
 .hook-filter-rows { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
 .hook-filter-rows li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; align-items: center; }
 .hook-filter-rows .input { min-width: 0; width: 100%; }
+/* « Paiement Stripe » (StripeTrigger.tsx): the one step in Stripe, the event and the smallest amount. */
+.stripe-setup { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); min-width: 0; }
+.stripe-setup .action-title { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.stripe-steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; overflow-wrap: anywhere; }
+.stripe-steps code { font-size: 12px; }
+.stripe-amount { display: flex; gap: 6px; min-width: 0; }
+.stripe-amount input { flex: 1 1 auto; min-width: 0; }
+.stripe-amount select { flex: 0 0 auto; width: auto; }

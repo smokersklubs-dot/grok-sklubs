@@ -3,7 +3,7 @@ import { isPaused } from "./agent/loop.js";
 import { hookLimits } from "./hardening.js";
 import { deliveryKeys, GROUP_CHOICES, GROUP_MAX_CALLS, hookTrust, newSecret, signSample, verifySignature, type HookSettings, type RefusalReason } from "./hooktrust.js";
 import { fail } from "./routeinput.js";
-import { cleanFilters, hookFilters, type HookFilterSettings } from "./hookfilters.js";
+import { cleanFilters, hookFilters, type HookFilterSettings } from "./hookfilters.js"; import { stripeMismatch, stripePresets, type StripePreset } from "./stripetrigger.js";
 import { routines, type RoutineRecord } from "./routines.js";
 import { fireRoutine } from "./scheduler.js";
 import { audit, bots, clip, type UserRecord } from "./store.js";
@@ -18,7 +18,7 @@ import { audit, bots, clip, type UserRecord } from "./store.js";
  *                                           { ok, skipped: "paused" | "usage_cap" } · { ok, ignored: "filter" } ·
  *                                           401 signature · 404 · 413 · 429
  * Behind the session (the routine's owner; anyone else 404):
- *   GET    /routines/:id/hook               { signed, secretSetAt, previousUntil, groupSec, refusals, pending, eventType, filters }
+ *   GET    /routines/:id/hook               { signed, secretSetAt, previousUntil, groupSec, refusals, pending, eventType, filters, stripe }
  *   PUT    /routines/:id/hook/filters       { eventType, filters: [{ path, equals }] }  OBT-146 (hookfilters.ts)
  *   POST   /routines/:id/hook/secret        { secret? }  a pasted secret, or a new one — returned ONCE in { secret }
  *   DELETE /routines/:id/hook/secret        back to unsigned (the address alone)
@@ -83,6 +83,9 @@ export function registerHookRoutes(api: Hono<Env>, clientIp: (c: Context) => str
     // A signed webhook: an unsigned or wrongly signed call is refused before it uses the hook's rate budget.
     const secrets = hookTrust.secrets(r.id);
     if (secrets === null) refuse("secret_unreadable", 401, "This webhook's signing secret cannot be read on the server: its owner must set it again.");
+    // « Paiement Stripe » (stripetrigger.ts): never an unsigned call — refused until Stripe's signing secret is pasted.
+    const stripe = stripePresets.get(r.id);
+    if (stripe && !secrets!.length) refuse("no_signature", 401, "This Stripe routine needs its signing secret (whsec_…) first.");
     if (secrets!.length) {
       const v = verifySignature(secrets!, header, bytes);
       if (!v.ok) refuse(v.reason, 401, v.reason === "no_signature" ? "This webhook requires a signature." : v.reason === "stale_timestamp" ? "Signature timestamp out of range." : "Invalid signature.");
@@ -98,7 +101,7 @@ export function registerHookRoutes(api: Hono<Env>, clientIp: (c: Context) => str
     }
     // OBT-146: an event that is not of the awaited type, or whose data does not match the filters, is kept as ignored
     // with its reason — answered 2xx, so its sender does not retry it.
-    const off = hookFilters.mismatch(r.id, header, payload);
+    const off = hookFilters.mismatch(r.id, header, payload) ?? (stripe ? stripeMismatch(stripe, payload) : null); // Stripe: event, currency, amount
     if (off) { hookTrust.refuse(r.id, "filtered", off, ip); return c.json({ ok: true, ignored: "filter" }); }
     // Burst grouping: the call waits for its window to close, then one run handles every call of the window.
     const group = hookTrust.settings(r.id).groupSec;
@@ -120,7 +123,7 @@ export function registerHookSettingsRoutes(api: Hono<Env>) {
     if (r.trigger !== "webhook") fail(400, m(c, "Only a routine started by a web address has these settings."));
     return r;
   };
-  const view = (r: RoutineRecord): HookSettings & HookFilterSettings => ({ ...hookTrust.settings(r.id), ...hookFilters.get(r.id) });
+  const view = (r: RoutineRecord): HookSettings & HookFilterSettings & { stripe: StripePreset | null } => ({ ...hookTrust.settings(r.id), ...hookFilters.get(r.id), stripe: stripePresets.get(r.id) });
 
   api.get("/routines/:id/hook", (c) => c.json(view(own(c)), 200, { "cache-control": "no-store" }));
 
@@ -176,7 +179,7 @@ export function registerHookSettingsRoutes(api: Hono<Env>) {
     const checks = [
       { id: "address", ok: true },
       { id: "active", ok: r.enabled },
-      { id: "signature", ok: secrets === null ? false : verdict ? verdict.ok : true, unsigned: !!secrets && !secrets.length, unreadable: secrets === null },
+      { id: "signature", ok: secrets === null ? false : verdict ? verdict.ok : !stripePresets.get(r.id) /* a Stripe routine needs its secret */, unsigned: !!secrets && !secrets.length, unreadable: secrets === null },
       { id: "bot", ok: !!bot && !isPaused(bot) },
     ];
     const group = hookTrust.settings(r.id).groupSec;

@@ -42,23 +42,29 @@ export function setSectionLead(userId: string, sectionId: string, botId: string)
   q.run("INSERT INTO section_leads (section_id, user_id, bot_id) VALUES (?, ?, ?) ON CONFLICT(section_id) DO UPDATE SET bot_id = excluded.bot_id, user_id = excluded.user_id", sectionId, userId, botId);
 }
 
-/** Why `from` may not write to `to` under the account's rule, with whom to ask instead; null when it may. */
-export function askRefusal(from: BotRecord, to: BotRecord): string | null {
-  if (askMode(from.userId) !== "hierarchy") return null;
-  if (from.parentId) {
-    if (to.id === from.parentId) return null;
-    const parent = bots.byId(from.parentId);
-    return `As a helper you only report to ${parent?.name ?? "the bot that started you"}. Put what you need from ${to.name} in your report.`;
-  }
-  if (from.primary || to.primary) return null;
-  if (from.sectionId && from.sectionId === to.sectionId) return null;
+/**
+ * Whether `from` may write to `to` under the account's rule; when not, whom to go through instead (`via`, null: nobody
+ * to name) and whether `from` is a helper (it only reports to the bot that started it). Also read by askmatrix.ts.
+ */
+export type AskPath = { ok: true } | { ok: false; via: BotRecord | null; helper: boolean };
+export function askPath(from: BotRecord, to: BotRecord): AskPath {
+  if (askMode(from.userId) !== "hierarchy") return { ok: true };
+  if (from.parentId) return to.id === from.parentId ? { ok: true } : { ok: false, via: bots.byId(from.parentId) ?? null, helper: true };
+  if (from.primary || to.primary) return { ok: true };
+  if (from.sectionId && from.sectionId === to.sectionId) return { ok: true };
   const myLead = from.sectionId ? sectionLead(from.userId, from.sectionId) : null;
   const theirLead = to.sectionId ? sectionLead(to.userId, to.sectionId) : null;
   const iAmLead = !!myLead && myLead.id === from.id;
-  if (iAmLead && theirLead && theirLead.id === to.id) return null;
-  const main = bots.primary(from.userId);
-  const via = iAmLead ? theirLead ?? main : myLead ?? main;
-  return `The team works by hierarchy: you do not write to ${to.name} directly. Ask ${via?.name ?? "the main bot"}, who can pass it on.`;
+  if (iAmLead && theirLead && theirLead.id === to.id) return { ok: true };
+  return { ok: false, via: (iAmLead ? theirLead : myLead) ?? bots.primary(from.userId) ?? null, helper: false };
+}
+
+/** Why `from` may not write to `to` under the account's rule, with whom to ask instead; null when it may. */
+export function askRefusal(from: BotRecord, to: BotRecord): string | null {
+  const p = askPath(from, to);
+  if (p.ok) return null;
+  if (p.helper) return `As a helper you only report to ${p.via?.name ?? "the bot that started you"}. Put what you need from ${to.name} in your report.`;
+  return `The team works by hierarchy: you do not write to ${to.name} directly. Ask ${p.via?.name ?? "the main bot"}, who can pass it on.`;
 }
 
 /** The goal given to a helper, with the form its report must take. */

@@ -151,6 +151,32 @@ et si possible `GET {adresse}/models` pour la liste des modèles).
   modèles s'appellent `monservice:<modèle>` (par exemple dans `DEFAULT_MODEL`) et apparaissent dans le choix du modèle
   de chaque bot. Code : `server/src/monservice.ts`, `server/src/monserviceroutes.ts`.
 
+### Fournisseurs prêts à l'emploi (Réglages → Modèles)
+
+Une tuile par fournisseur compatible OpenAI : « Ajouter » remplit l'adresse, « Créer une clé » ouvre la page de clés du
+fournisseur, tu colles la clé puis « Tester ». Chaque adresse est lue sur la documentation officielle (source et date
+dans `server/src/modelpresets.ts`, test `server/test/provider-presets.test.ts`) : OpenAI, xAI, Mistral, Groq, Together,
+Fireworks, Gemini, Cerebras, Kimi (Moonshot), Z.AI (GLM), NVIDIA Build, Cloudflare, DeepSeek, OpenRouter, Ollama et
+LM Studio (en local), et depuis le 09/12/2026 :
+
+| Fournisseur | Adresse | Clé (nom donné par sa doc) | Modèles proposés (tapés à la main, le premier pré-rempli) | Où lu |
+|---|---|---|---|---|
+| Perplexity | `https://api.perplexity.ai` (sans `/v1`) | `PERPLEXITY_API_KEY`, [console](https://console.perplexity.ai/project/keys) | `sonar`, `sonar-pro`, `sonar-reasoning-pro`, `sonar-deep-research` | [docs.perplexity.ai](https://docs.perplexity.ai/docs/sonar/openai-compatibility) |
+| Qwen (Alibaba Model Studio, région Singapour) | `https://dashscope-intl.aliyuncs.com/compatible-mode/v1` | `DASHSCOPE_API_KEY`, [console](https://modelstudio.console.alibabacloud.com/model/settings/api-key) | `qwen-plus`, `qwen-max`, `qwen-flash` | [alibabacloud.com](https://www.alibabacloud.com/help/en/model-studio/compatibility-of-openai-with-dashscope) |
+| MiniMax (international) | `https://api.minimax.io/v1` | `MINIMAX_API_KEY`, [console](https://platform.minimax.io/user-center/basic-information/interface-key) | `MiniMax-M4`, `MiniMax-M3.1-Flash`, `MiniMax-M3` | [platform.minimax.io](https://platform.minimax.io/docs/api-reference/text-openai-api) |
+
+**À vérifier** (lu le 09/12/2026, ces fournisseurs changent vite) :
+
+- Aucun des trois ne documente de liste des modèles (`GET /models`) : le nom du modèle se tape, les noms ci-dessus ne sont
+  que des suggestions. Vérifie-les sur la page des modèles du fournisseur avant de t'en servir.
+- Perplexity annonce la fin du « Sonar Chat Completions » au 27/09/2026 : les appels continuent, reformulés vers son
+  « Agent API ». Si un modèle `sonar…` est refusé, regarde sa page des modèles.
+- Qwen : Alibaba recommande maintenant une adresse propre à ton espace de travail
+  (`https://{WorkspaceId}.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1`) ; l'ancienne adresse ci-dessus « reste
+  utilisable » selon sa doc. Une clé ne marche que dans sa région (Singapour ici ; Pékin : `dashscope.aliyuncs.com`, à
+  taper toi-même). Tu peux remplacer l'adresse après avoir ajouté la tuile.
+- MiniMax : pour la Chine, l'adresse est `https://api.minimaxi.com/v1` (à taper toi-même).
+
 ### Pages des bots sur leur propre adresse (facultatif, recommandé)
 
 Les pages et les créations de l'atelier que les bots publient (`/p/…`) sont du code écrit par un bot. Elles tournent

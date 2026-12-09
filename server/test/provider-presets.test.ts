@@ -44,7 +44,9 @@ after(() => http.close());
 
 const { NVIDIA_BUILD_URL, NVIDIA_FREE_MODELS, NVIDIA_FREE_PRESET } = await import("../src/nvidia-build-config.js");
 
-const IDS = ["deepseek", "openrouter", "openai", "xai", "mistral", "groq", "together", "fireworks", "gemini", "cerebras", "moonshot", "zai", "ollama", "lmstudio"];
+const IDS = ["deepseek", "openrouter", "openai", "xai", "mistral", "groq", "together", "fireworks", "gemini", "cerebras", "moonshot", "zai", "perplexity", "qwen", "minimax", "ollama", "lmstudio"];
+/** Added on 2026-12-09 (Perplexity, Qwen, MiniMax): no model list documented, names suggested from the official page. */
+const ADDED = new Set(["perplexity", "qwen", "minimax"]);
 
 test("ten or more verified presets: an official address, a key page, a cited source and date, no invented model or price", () => {
   assert.deepEqual(Object.keys(PRESETS).sort(), [...IDS, CLOUDFLARE_FREE_PRESET, NVIDIA_FREE_PRESET].sort());
@@ -54,13 +56,21 @@ test("ten or more verified presets: an official address, a key page, a cited sou
     assert.equal(p.preset, id);
     assert.match(p.keysUrl, /^https:\/\//, `${id}: « Créer une clé »`);
     assert.match(p.source, /^https:\/\//, `${id}: the official page it was read on`);
-    assert.equal(p.checkedOn, "2026-11-30");
+    assert.equal(p.checkedOn, ADDED.has(id) ? "2026-12-09" : "2026-11-30");
     assert.deepEqual(p.models, [], `${id}: models come from the provider's own list, never written here`);
     assert.equal(typeof p.listsModels, "boolean");
     if (!p.listsModels) assert.match(p.modelsUrl, /^https:\/\//, `${id}: where to read the model names`);
     if (p.local) assert.match(p.baseUrl, /^http:\/\/localhost:\d+\/v1$/);
+    else if (id === "perplexity") assert.equal(p.baseUrl, "https://api.perplexity.ai", "Perplexity documents POST https://api.perplexity.ai/chat/completions");
     else assert.match(p.baseUrl, /^https:\/\/[a-z0-9.-]+\//);
+    if (ADDED.has(id)) {
+      assert.equal(p.listsModels, false, `${id}: no documented model list, the name is typed`);
+      assert.ok(p.modelIds.length >= 2 && p.modelIds.every((m: string) => /^[A-Za-z0-9._-]+$/.test(m)), `${id}: suggested names, never a price`);
+      assert.match(p.keyName, /^[A-Z_]+_API_KEY$/);
+    } else assert.equal(p.modelIds, undefined, `${id}: names come from its own list`);
   }
+  assert.equal(PRESETS.qwen.baseUrl, "https://dashscope-intl.aliyuncs.com/compatible-mode/v1");
+  assert.equal(PRESETS.minimax.baseUrl, "https://api.minimax.io/v1");
   // The one model eligible for Cloudflare's free relay is prefilled from its official model card.
   const cloudflare = PRESETS[CLOUDFLARE_FREE_PRESET];
   assert.ok(CLOUDFLARE_WORKERS_URL.test(cloudflare.baseUrl.replace("ACCOUNT_ID", "a".repeat(32))));

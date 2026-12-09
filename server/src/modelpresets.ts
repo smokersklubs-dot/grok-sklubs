@@ -9,11 +9,12 @@ import { NVIDIA_BUILD_URL, NVIDIA_FREE_MODEL_SPECS, NVIDIA_FREE_PRESET } from ".
  * Every address and link below was checked against official vendor documentation (page and date cited per entry).
  * Models usually come from the provider's own list. A model without a price counts
  * at the cautious estimate (usage.ts UNKNOWN_ESTIMATE) until a price is typed. Consumer-subscription logins are not
- * offered (audit § 2, « NON REPRIS »). Providers that were looked at and left out, and why:
- *  - Alibaba Model Studio (DashScope): its OpenAI-compatible address carries a per-customer workspace id
- *    (https://www.alibabacloud.com/help/en/model-studio/compatibility-of-openai-with-dashscope) — no single preset address.
- *  - Perplexity: the pages read did not give both an OpenAI-compatible base address and the page where a key is created
- *    (https://docs.perplexity.ai/guides/chat-completions-guide).
+ * offered (audit § 2, « NON REPRIS »).
+ *
+ * 2026-12-09: Perplexity, Qwen (Alibaba Model Studio / DashScope) and MiniMax added. None of the three documents a
+ * GET {base}/models list, so the model name is typed by hand; `modelIds` only SUGGESTS the names read on the official
+ * page that day (the field is filled with the first one, never a price). Each is marked « à vérifier » in
+ * docs/DEPLOIEMENT.md (« Fournisseurs prêts à l'emploi »): names move fast at these providers.
  */
 export interface ModelPreset {
   preset: string;
@@ -32,9 +33,15 @@ export interface ModelPreset {
   modelsUrl?: string;
   /** A program on the owner's own machine (http://localhost): offered only on a self-hosted server that allows private addresses. */
   local?: boolean;
+  /** Model names read on the official page (suggestions for the typed field, first one prefilled; no price). */
+  modelIds?: string[];
+  /** The environment variable the provider's own documentation names for the key (shown in the docs, never read by the server). */
+  keyName?: string;
 }
 
 const CHECKED = "2026-11-30";
+/** Perplexity, Qwen and MiniMax: read on their official pages that day. */
+const ADDED = "2026-12-09";
 
 export const MODEL_PRESETS: ModelPreset[] = [
   {
@@ -115,6 +122,37 @@ export const MODEL_PRESETS: ModelPreset[] = [
     preset: "zai", name: "Z.AI (GLM)", baseUrl: "https://api.z.ai/api/paas/v4", images: false, models: [],
     keysUrl: "https://z.ai/manage-apikey/apikey-list", source: "https://docs.z.ai/guides/develop/openai/python", checkedOn: CHECKED,
     listsModels: false, modelsUrl: "https://docs.z.ai/api-reference/introduction",
+  },
+  {
+    // Perplexity: https://docs.perplexity.ai/docs/sonar/openai-compatibility — "POST https://api.perplexity.ai/chat/completions"
+    // with the OpenAI SDK (base address without /v1), key in PERPLEXITY_API_KEY; keys on the API Console's « API Keys » page
+    // (https://console.perplexity.ai/project/keys, https://docs.perplexity.ai/docs/getting-started/quickstart). Sonar models
+    // listed there: sonar, sonar-pro, sonar-reasoning-pro, sonar-deep-research. No model-list endpoint documented.
+    preset: "perplexity", name: "Perplexity", baseUrl: "https://api.perplexity.ai", images: false, models: [],
+    keysUrl: "https://console.perplexity.ai/project/keys", source: "https://docs.perplexity.ai/docs/sonar/openai-compatibility", checkedOn: ADDED,
+    listsModels: false, modelsUrl: "https://docs.perplexity.ai/docs/sonar/openai-compatibility",
+    modelIds: ["sonar", "sonar-pro", "sonar-reasoning-pro", "sonar-deep-research"], keyName: "PERPLEXITY_API_KEY",
+  },
+  {
+    // Qwen — Alibaba Cloud Model Studio (DashScope), international (Singapore) region:
+    // https://www.alibabacloud.com/help/en/model-studio/compatibility-of-openai-with-dashscope — the recommended address now
+    // carries the workspace id (https://{WorkspaceId}.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1); "the existing
+    // domains remain usable": https://dashscope-intl.aliyuncs.com/compatible-mode/v1 (no id needed, kept here). Keys are
+    // bound to a region: https://modelstudio.console.alibabacloud.com/model/settings/api-key. Key in DASHSCOPE_API_KEY.
+    preset: "qwen", name: "Qwen (Alibaba Model Studio)", baseUrl: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", images: false, models: [],
+    keysUrl: "https://modelstudio.console.alibabacloud.com/model/settings/api-key", source: "https://www.alibabacloud.com/help/en/model-studio/compatibility-of-openai-with-dashscope", checkedOn: ADDED,
+    listsModels: false, modelsUrl: "https://www.alibabacloud.com/help/en/model-studio/models",
+    modelIds: ["qwen-plus", "qwen-max", "qwen-flash"], keyName: "DASHSCOPE_API_KEY",
+  },
+  {
+    // MiniMax (international): https://platform.minimax.io/docs/api-reference/text-openai-api — OPENAI_BASE_URL
+    // "https://api.minimax.io/v1"; models listed there: MiniMax-M4, MiniMax-M3.1-Flash, MiniMax-M3. Keys: « API Keys > Create
+    // new secret key » at https://platform.minimax.io/user-center/basic-information/interface-key
+    // (https://platform.minimax.io/docs/guides/quickstart-preparation). No model-list endpoint documented.
+    preset: "minimax", name: "MiniMax", baseUrl: "https://api.minimax.io/v1", images: false, models: [],
+    keysUrl: "https://platform.minimax.io/user-center/basic-information/interface-key", source: "https://platform.minimax.io/docs/api-reference/text-openai-api", checkedOn: ADDED,
+    listsModels: false, modelsUrl: "https://platform.minimax.io/docs/api-reference/text-openai-api",
+    modelIds: ["MiniMax-M4", "MiniMax-M3.1-Flash", "MiniMax-M3"], keyName: "MINIMAX_API_KEY",
   },
   {
     // Ollama on the owner's machine: https://docs.ollama.com/api/openai-compatibility — base_url "http://localhost:11434/v1/";

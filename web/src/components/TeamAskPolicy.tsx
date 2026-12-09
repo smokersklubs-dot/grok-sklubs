@@ -3,6 +3,7 @@ import { api, enc, errText } from "../api";
 import { useT } from "../i18n";
 import { useStore } from "../store";
 import { ErrorNote, Toggle } from "./ui";
+import { TeamAskMatrix } from "./TeamAskMatrix";
 import "./TeamAskPolicy.css";
 
 /**
@@ -20,6 +21,7 @@ export function TeamAskPolicy() {
   const [inherit, setInherit] = useState<boolean | null>(null);
   const [leads, setLeads] = useState<Record<string, string | null>>({});
   const [error, setError] = useState<string | null>(null);
+  const [revision, setRevision] = useState(0); // « qui peut demander quoi à qui » reloads after a change (TeamAskMatrix.tsx)
   useEffect(() => {
     let dead = false;
     Promise.all([
@@ -31,7 +33,7 @@ export function TeamAskPolicy() {
   }, []);
   const saveMode = async (next: Mode) => {
     const before = mode; setMode(next); setError(null);
-    try { setMode((await api<{ mode: Mode }>("PUT", "/team/ask-policy", { mode: next })).mode); } catch (e) { setMode(before); setError(errText(e)); }
+    try { setMode((await api<{ mode: Mode }>("PUT", "/team/ask-policy", { mode: next })).mode); setRevision((n) => n + 1); } catch (e) { setMode(before); setError(errText(e)); }
   };
   const saveInherit = async (on: boolean) => {
     const before = inherit; setInherit(on); setError(null);
@@ -39,7 +41,7 @@ export function TeamAskPolicy() {
   };
   const saveLead = async (sectionId: string, botId: string) => {
     setError(null);
-    try { await api("PUT", `/sections/${enc(sectionId)}/lead`, { botId }); setLeads((l) => ({ ...l, [sectionId]: botId })); } catch (e) { setError(errText(e)); }
+    try { await api("PUT", `/sections/${enc(sectionId)}/lead`, { botId }); setLeads((l) => ({ ...l, [sectionId]: botId })); setRevision((n) => n + 1); } catch (e) { setError(errText(e)); }
   };
   const members = (sectionId: string) => Object.values(bots).filter((b) => b.kind === "agent" && b.sectionId === sectionId && !b.access);
   return (
@@ -74,6 +76,7 @@ export function TeamAskPolicy() {
           </div>
         ) : <p className="muted small">{t("teamAsk.noSections")}</p>
       )}
+      <TeamAskMatrix revision={revision} />
       <div className="team-ask-inherit">
         <div>
           <p className="action-title">{t("teamAsk.inherit")}</p>

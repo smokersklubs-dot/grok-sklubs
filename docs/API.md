@@ -71,6 +71,10 @@ Authentication is an HTTP-only session cookie; every route except the auth route
 | POST | `/routines/:id/run` | – | `{ ok }` |
 | DELETE | `/routines/:id` | – | `{ ok }` |
 | GET / PUT | `/routines/:id/options` | `{ announce?: "thread" \| "chat", condition?, heavy? }` | `{ announce, condition, heavy }` — vague 6 : où voir son travail (L54), condition vérifiée par un petit modèle (L86), travail lourd placé à la remise à zéro du quota (L183) |
+| GET / PUT | `/routines/:id/options` (suite) | `{ skipMissed?, night? }` | `night` : « La nuit », la routine attend la fenêtre du mode nuit (`nightshift.ts`) |
+| GET | `/routines/week?from=<ms>&days=7` | – | `{ from, end, slots: [{ routineId, botId, name, at, night }], events: [{ routineId, botId, name, trigger, describe }], cut }` — « Semaine » : les passages planifiés et ponctuels de tous les bots du compte (pas en pause), les routines à événement à part (`routineweek.ts`) |
+| GET / PUT | `/night-shift` | `{ enabled?, start?, end?, summaryAt?, heavy?, botIds?, who?: "lead" \| "each", push? }` | la vue `{ …, timezone, inNight, nextStart }` — mode nuit et résumé du matin (`nightshift.ts`) ; heures `HH:MM`, début ≠ fin |
+| POST | `/night-shift/preview` | – | `{ title, text }` — le résumé du matin tel qu'il serait maintenant, rien n'est posté |
 | GET | `/routines/:id/state-check` | — | `{ check, met, why }` — condition dans le temps comprise par le serveur (« n'a pas répondu depuis 3 jours », « aucune nouvelle commande depuis lundi »), vérifiée sans modèle (`routinestate.ts`) |
 | GET | `/bots/:id/memories/search` | `?q=&status=&source=&from=&to=&offset=&limit=` | `{ notes, total, offset, limit, counts }` — recherche de l'écran Mémoire côté serveur, toutes les notes, par pages (`memorysearchroutes.ts`) |
 | POST | `/bots/:id/memories/forget-all` | `{ confirm: true }` | `{ forgotten, ids }` ; sans `confirm` : 409 `{ count, exportPath }` — « Tout oublier pour ce bot », notes à la corbeille |
@@ -78,6 +82,7 @@ Authentication is an HTTP-only session cookie; every route except the auth route
 | DELETE | `/bots/:id/notes/:noteId` | – | `{ ok, notes }` — « Retirer » ; 404 si le bot l'a déjà lu |
 | POST | `/bots/:id/notes/:noteId/thread` | – | `{ ok, thread, notes }` — « Dans un fil » : le message en attente du chat principal part dans un fil à lui, traité tout de suite en parallèle ; 404 si déjà lu, 409 s'il attend déjà dans un fil ou réunit plusieurs messages |
 | GET / PUT | `/team/ask-policy` | `{ mode: "open" \| "hierarchy" }` | `{ mode }` — « qui peut demander à qui » (L96) |
+| GET | `/team/ask-matrix` | – | `{ mode, bots: [{ id, name, sectionId, lead, primary }], cells: { [from]: { [to]: { ok, via } } }, maxHelpers, queued }` — « qui peut demander quoi à qui » : la règle lue pour chaque paire de bots, `via` = le bot par qui passer (`agent/askmatrix.ts`) |
 | PUT | `/sections/:id/lead` | `{ botId }` | `{ lead }` — le chef d'une section (L96) |
 | POST | `/bots/:id/notes/:noteId/send-now` | – | `{ ok, state: "sent" \| "idle", notes }` — « Envoyer maintenant » : arrête l'étape en cours, ce qui est fait est gardé (L58) ; 404 si déjà lu |
 | GET / PUT | `/bots/:id/plan-mode` | `{ on, thread? }` | `{ on }` — mode Plan d'une conversation (L79) ; aussi « /plan <demande> », « /plan off » |
@@ -93,6 +98,8 @@ Authentication is an HTTP-only session cookie; every route except the auth route
 | DELETE | `/routines/:id/hook/secret` | – | back to unsigned |
 | PUT | `/routines/:id/hook` | `{ groupSec }` | 0, 10, 30, 60, 300 or 600; 0 runs what waited at once |
 | PUT | `/routines/:id/hook/filters` | `{ eventType, filters: [{ path, equals }] }` | what the webhook accepts (`hookfilters.ts`): one event type (header `X-GitHub-Event`, `X-Gitlab-Event`, `X-Event-Type`, else the data's `type`, `event` or `event_type`; case ignored) and up to 128 « field equals value » filters on dotted paths. A call that does not fit answers `{ ok: true, ignored: "filter" }`, runs nothing and is listed in `refusals` with reason `filtered`. `GET /routines/:id/hook` returns `eventType` and `filters` too |
+| GET / PUT | `/routines/:id/hook/stripe` | `{ event?, minAmount?, currency? }` | `{ event: "payment" \| "subscription_canceled" \| "invoice_failed", minAmount, currency }` — « Paiement Stripe » (`stripetrigger.ts`, `docs/STRIPE-ROUTINE.md`) ; 404 pour un webhook sans réglage Stripe. Un tel webhook refuse tout appel non signé (401) tant que la clé `whsec_` n'est pas collée ; autre événement, devise ou montant plus petit : `{ ok: true, ignored: "filter" }`. `GET /routines/:id/hook` renvoie aussi `stripe` |
+| POST | `/bots/:id/routines/stripe` | `{ name, prompt, event, minAmount?, currency? }` | `{ routine }` — crée la routine Stripe (aussi `routine_create` genre `stripe`, `stripe_event`, `min_amount`, `currency`) |
 | POST | `/routines/:id/hook/test` | – | « Envoyer un exemple » dry run: `{ wouldRun, grouped, checks[{ id: address\|active\|signature\|bot, ok }], sample, headers, preview }` — nothing is recorded or run |
 | POST | `/bots/:id/rows/:seq/report` | `{ reason: wrong\|harmful\|offensive\|private\|other, note? }` | `{ ok, reportId }` — L31 « Signaler cette réponse » (`reports.ts`): the caller's own bot, a finished bot reply; stores a masked copy of the reply and of the 4 messages before it; reporting again updates it |
 | GET | `/reports` | – | `{ reports: MessageReport[], open }` — server owner and hosted operators only (404 otherwise); nothing is sent outside the server |

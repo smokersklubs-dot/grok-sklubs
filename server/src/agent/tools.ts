@@ -10,7 +10,7 @@ import { config } from "../config.js";
 import { isValidTimezone, parseCron } from "../cron.js"; import { belowFloor, floorRefusalForBot, ROUTINE_FLOOR_MIN } from "../routinefloor.js";
 import { tr } from "../i18n.js";
 import type { ImageBlock, TextBlock, ToolSpec } from "../llm/types.js";
-import { describeRoutine, routines, type RoutineInput } from "../routines.js";
+import { describeRoutine, routines, type RoutineInput } from "../routines.js"; import { stripeFromTool } from "../stripetrigger.js";
 import { accounts as nativeAccounts } from "../native/accounts.js";
 import { appOf } from "../native/vendors.js";
 import { schedule, unschedule } from "../scheduler.js";
@@ -714,10 +714,11 @@ function checkSchedule(scheduleExpr: string, tz: string, floor = true): string |
 
 const routineTools: BuiltinTool[] = [
   tool("routine_create",
-    "Create a routine: an instruction you will carry out later without being asked. Kinds — 'cron' repeats on a schedule (use it for 'every N minutes' too), 'once' runs a single time, 'webhook' runs whenever an outside system calls its web address, 'watch' runs only when a web page, a file or a folder changes (checking costs nothing while nothing changes). With a built-in app account: 'email' runs once per new email matching `query`, 'slack' once per new Slack message in `channel` (or '@dm' for direct messages; mentions_only for mentions of the app), 'calendar' a few minutes (`lead_minutes`) before each event.",
+    "Create a routine: an instruction you will carry out later without being asked. Kinds — 'cron' repeats on a schedule (use it for 'every N minutes' too), 'once' runs a single time, 'webhook' runs whenever an outside system calls its web address, 'stripe' runs on a Stripe event (stripe_event: payment succeeded, subscription_canceled, invoice_failed; min_amount and currency for 'only above X', e.g. 'if a customer pays more than 1,000 €' → payment, 1000, eur), 'watch' runs only when a web page, a file or a folder changes (checking costs nothing while nothing changes). With a built-in app account: 'email' runs once per new email matching `query`, 'slack' once per new Slack message in `channel` (or '@dm' for direct messages; mentions_only for mentions of the app), 'calendar' a few minutes (`lead_minutes`) before each event.",
     obj({
       name: str("Short name"), prompt: str("What to do on each run, written as a complete instruction to yourself, in the user's language"),
-      kind: { type: "string", enum: ["cron", "once", "webhook", "watch", "email", "slack", "calendar"] },
+      kind: { type: "string", enum: ["cron", "once", "webhook", "watch", "email", "slack", "calendar", "stripe"] },
+      stripe_event: { type: "string", enum: ["payment", "subscription_canceled", "invoice_failed"] }, min_amount: { type: "number", description: "For stripe: smallest amount that wakes you, in currency units (1000 = 1,000 €)" }, currency: str("For stripe: three-letter currency of min_amount, default eur"),
       account: str("For email, slack and calendar: the account's exact name, e.g. \"Gmail — perso\""),
       query: str("For email: which emails (Gmail search syntax; for Outlook words, from: and subject:). Empty: every new email in the inbox"),
       channel: str("For slack: #channel or channel id, or @dm"),
@@ -736,7 +737,8 @@ const routineTools: BuiltinTool[] = [
     run: async (a, c) => {
       // A routine cannot create routines (spec 07 A7): only work the user started can set one up.
       if (c.origin === "routine") return { content: "A routine cannot create other routines. Tell the user what you would set up, and let them ask for it.", isError: true };
-      const kind = a.kind as "cron" | "once" | "webhook" | "watch" | "email" | "slack" | "calendar";
+      const kind = a.kind as "cron" | "once" | "webhook" | "watch" | "email" | "slack" | "calendar" | "stripe";
+      if (kind === "stripe") return stripeFromTool(a, c.bot.id); // « Paiement Stripe » (stripetrigger.ts): a signed webhook with its preset
       if (kind === "email" || kind === "slack" || kind === "calendar") {
         const all = nativeAccounts.list(c.user.id);
         const acc = all.find((x) => x.name.toLowerCase() === String(a.account ?? "").trim().toLowerCase());
