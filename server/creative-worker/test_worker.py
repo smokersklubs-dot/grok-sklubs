@@ -97,5 +97,39 @@ class NativeEnvelopeTests(unittest.TestCase):
         record,*ids=self.fixture();record["Image"]="sha256:"+"c"*64
         with self.assertRaises(RuntimeError):verify_cpu_envelope(record,*ids)
 
+class KernelEnvelopeTests(unittest.TestCase):
+    def values(self):
+        return {"cpu.max":"100000 100000","memory.max":"2147483648",
+                "memory.swap.max":"0","pids.max":"128"}
+    def test_kernel_limits(self):
+        from native_broker import verify_kernel_envelope
+        self.assertEqual(verify_kernel_envelope(self.values())["cgroupVersion"],2)
+        for key,value in (("cpu.max","max 100000"),("cpu.max","200000 100000"),
+                          ("memory.max","max"),("memory.max","4294967296"),
+                          ("memory.swap.max","max"),("pids.max","max")):
+            with self.subTest(key=key):
+                v=self.values();v[key]=value
+                with self.assertRaises(RuntimeError):verify_kernel_envelope(v)
+        for key in self.values():
+            v=self.values();del v[key]
+            with self.assertRaises(RuntimeError):verify_kernel_envelope(v)
+    def test_exact_host_cgroup_identity(self):
+        from native_broker import inspect_kernel_envelope
+        with tempfile.TemporaryDirectory() as root:
+            root=Path(root);proc=root/"proc";cg=root/"cg";cid="a"*64;pid=1234
+            (proc/str(pid)).mkdir(parents=True)
+            directory=cg/"system.slice"/("docker-"+cid+".scope")
+            directory.mkdir(parents=True)
+            (cg/"cgroup.controllers").write_text("cpu memory pids")
+            (proc/str(pid)/"cgroup").write_text("0::/system.slice/docker-"+cid+".scope\n")
+            (directory/"cgroup.procs").write_text(str(pid)+"\n")
+            for k,v in self.values().items():(directory/k).write_text(v+"\n")
+            self.assertEqual(inspect_kernel_envelope(cid,pid,proc=proc,cgroups=cg)["memoryMaxBytes"],2147483648)
+            with self.assertRaises(RuntimeError):inspect_kernel_envelope("b"*64,pid,proc=proc,cgroups=cg)
+            (directory/"cgroup.procs").write_text("9999\n")
+            with self.assertRaises(RuntimeError):inspect_kernel_envelope(cid,pid,proc=proc,cgroups=cg)
+            (proc/str(pid)/"cgroup").write_text("2:cpu:/docker/"+cid+"\n")
+            with self.assertRaises(RuntimeError):inspect_kernel_envelope(cid,pid,proc=proc,cgroups=cg)
+
 if __name__=="__main__":
     unittest.main()
