@@ -5,13 +5,14 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
-    "test": "node --test rules.test.mjs world.test.mjs simulation.test.mjs project-bridge.test.mjs godot3d.test.mjs repair.test.mjs",
-    "test:physics": "node --test physics.test.mjs playtest.test.mjs",
+    "test": "node --test rules.test.mjs world.test.mjs simulation.test.mjs project-bridge.test.mjs godot3d.test.mjs repair.test.mjs combat.test.mjs cinematic.test.mjs candidate-repair.test.mjs",
+    "test:physics": "node --test physics.test.mjs playtest.test.mjs terrain.test.mjs",
     "test:browser": "node --test browser.test.mjs",
     "playtest": "node playtest-cli.mjs",
     "export:godot": "node godot3d-cli.mjs",
     "test:godot": "node godot3d-qualify.mjs",
-    "test:repair": "node repair-qualify.mjs"
+    "test:repair": "node repair-qualify.mjs",
+    "export:native": "node native-release.mjs"
   },
   "dependencies": {
     "three": "0.180.0",
