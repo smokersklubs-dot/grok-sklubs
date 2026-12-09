@@ -52,6 +52,8 @@ export interface StudioLayer {
   /** Another layer of the same group used as a mask (its shape and opacity cut this one); `maskInvert` keeps the outside. */
   mask?: string;
   maskInvert?: true;
+  /** Feather radius as a share of the shorter frame dimension. */
+  maskFeather?: number;
   // Text
   text?: string;
   font?: (typeof layerFonts)[number];
@@ -146,7 +148,7 @@ function validLayer(l: StudioLayer, duration: number, validEffects: (v: unknown)
     optional(l.w, v => between(v, 0, 4)) && optional(l.h, v => between(v, 0, 4)) &&
     optional(l.ax, v => between(v, 0, 1)) && optional(l.ay, v => between(v, 0, 1)) &&
     optional(l.scale, v => between(v, 0, 20)) && optional(l.rotation, v => between(v, -3600, 3600)) && optional(l.opacity, v => between(v, 0, 1)) &&
-    optional(l.blend, v => among(layerBlends, v)) && optional(l.maskInvert, v => v === true) &&
+    optional(l.blend, v => among(layerBlends, v)) && optional(l.maskInvert, v => v === true) && optional(l.maskFeather,v=>!!l.mask&&between(v,0,.1)) &&
     optional(l.text, text(300)) && optional(l.font, v => among(layerFonts, v)) &&
     optional(l.weight, v => Number.isInteger(v) && between(v, 100, 900)) && optional(l.size, v => between(v, 0.005, 0.6)) &&
     optional(l.color, validColor) && optional(l.align, v => v === "left" || v === "center" || v === "right") &&
@@ -194,7 +196,7 @@ export function validLayers(input: unknown, duration: number, validEffects: (v: 
 }
 
 const fields = ["id", "kind", "name", "start", "length", "parent", "off", "x", "y", "w", "h", "ax", "ay", "scale", "rotation", "opacity", "blend",
-  "mask", "maskInvert", "text", "font", "weight", "size", "color", "align", "upper", "reveal", "progress", "count", "shape", "sides", "radius",
+  "mask", "maskInvert", "maskFeather", "text", "font", "weight", "size", "color", "align", "upper", "reveal", "progress", "count", "shape", "sides", "radius",
   "fill", "stroke", "strokeWidth", "trim", "points", "bg", "speed", "seed", "pulse"] as const;
 
 /** A clean copy of valid layers: known fields only, in a fixed order (the same project always gives the same file). */
