@@ -63,10 +63,18 @@ jobs:
           sudo install -d -m 0700 -o root -g root "$root"
           image="$(docker image inspect --format '{{.Id}}' cm07-worker:ci)"
           sudo python3 server/creative-worker/qualify_runtime_guard.py "$root" "$image"
+      - name: Bounded CPU contention, memory denial and temporary filesystem qualification
+        shell: bash
+        run: |
+          set -euo pipefail
+          image="$(docker image inspect --format '{{.Id}}' cm07-worker:ci)"
+          timeout --kill-after=10s 100s sudo python3 server/creative-worker/qualify_resource_stress.py --isolated-ci "$image" | tee cm07-resource-stress.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: cm07-linux-qualification
-          path: ${{ runner.temp }}/cm07/*/out/
+          path: |
+            ${{ runner.temp }}/cm07/*/out/
+            cm07-resource-stress.json
           if-no-files-found: warn
           retention-days: 7
