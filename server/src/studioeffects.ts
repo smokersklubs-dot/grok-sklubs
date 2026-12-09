@@ -15,6 +15,7 @@ export const studioEffectIds = [
   // Procedural atmosphere and celebration
   "embers", "rain", "confetti",
   "exposure", "contrast", "saturation", "temperature", "snow", "dust",
+  "grade-cinema", "grade-faded", "grade-cool",
 ] as const;
 export type StudioEffectId = (typeof studioEffectIds)[number];
 /** The sliders each effect shows besides its strength. */
@@ -22,6 +23,7 @@ export const effectControls: Record<StudioEffectId, ("color" | "color2" | "speed
   grain: ["speed"], vignette: [], leaks: ["color", "speed"], glow: [], chroma: [], vhs: ["speed"], mosaic: [],
   duotone: ["color", "color2"], halftone: ["color"], poster: [], dream: [], mono: [], sharpen: [],
   blur: [], shine: ["color", "speed"], shadow: ["color"],
+  "grade-cinema": [], "grade-faded": [], "grade-cool": [],
   exposure: [], contrast: [], saturation: [], temperature: ["color"], snow: ["color", "speed"], dust: ["color", "speed"],
   embers: ["color", "speed"], rain: ["color", "speed"], confetti: ["color", "color2", "speed"],
 };
@@ -31,6 +33,7 @@ export const effectDefaults: Record<StudioEffectId, { amount: number; color?: st
   chroma: { amount: 0.4 }, vhs: { amount: 0.5, speed: 1 }, mosaic: { amount: 0.4 }, duotone: { amount: 1, color: "#1d1647", color2: "#ffcf3d" },
   halftone: { amount: 0.6, color: "#111111" }, poster: { amount: 0.6 }, dream: { amount: 0.5 }, mono: { amount: 0.8 }, sharpen: { amount: 0.4 },
   blur: { amount: 0.4 }, shine: { amount: 0.6, color: "#ffffff", speed: 1 }, shadow: { amount: 0.5, color: "#000000" },
+  "grade-cinema": { amount: .65 }, "grade-faded": { amount: .65 }, "grade-cool": { amount: .65 },
   exposure: { amount: 0.25 }, contrast: { amount: 0.35 }, saturation: { amount: 0.35 }, temperature: { amount: 0.3, color: "#ffb36b" },
   snow: { amount: 0.45, color: "#ffffff", speed: 1 }, dust: { amount: 0.35, color: "#f5d6a5", speed: 1 },
   embers: { amount: 0.4, color: "#ff9452", speed: 1 }, rain: { amount: 0.45, color: "#c5e1ff", speed: 1 }, confetti: { amount: 0.5, color: "#ffcb68", color2: "#67d2cf", speed: 1 },
