@@ -35,6 +35,8 @@ jobs:
         run: npm install --no-audit --no-fund --workspaces=false
       - name: Real Rapier collisions and replay
         run: npm run test:physics
+      - name: Autonomous campaign and diagnostic evidence
+        run: npm run playtest -- 8 42
       - name: Build editable game and editor
         run: npm run build
       - name: Install root Playwright
@@ -55,6 +57,7 @@ jobs:
           path: |
             cm064-artifacts/
             examples/creative-studio/CM06.4-three/package-lock.json
+            examples/creative-studio/CM06.4-three/playtest-report.json
           if-no-files-found: warn
           retention-days: 7
 
