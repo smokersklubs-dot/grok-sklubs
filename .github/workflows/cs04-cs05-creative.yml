@@ -12,6 +12,7 @@ on:
       - 'server/test/studio-visual-inspect.test.ts'
       - 'server/test/studio-workflows.test.ts'
       - 'web/src/lib/studioEffects.ts'
+      - 'web/src/lib/studioColorGrade.ts'
       - 'web/src/i18n/**'
       - 'web/scripts/studio-motion.test.mjs'
       - '.github/workflows/cs04-cs05-creative.yml'
