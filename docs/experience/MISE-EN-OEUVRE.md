@@ -1,4 +1,4 @@
-# Mise en œuvre de la refonte — lot A
+# Mise en œuvre de la refonte — lots A à D
 
 Ce document suit la réalisation du dossier [README](README.md), [Architecture et parcours](ARCHITECTURE-ET-PARCOURS.md) et [Brief de réalisation](BRIEF-REALISATION.md) dans l’application. Branche : `claude/refonte-interface` (depuis `claude/integration`, décembre 2026).
 
@@ -141,7 +141,53 @@ Branche `claude/refonte-lot-c` (depuis `claude/refonte-lot-b`).
 
 `node web/scripts/shots-refonte-c.mjs <dossier>` : Atelier (Aperçu, Code, Versions avec comparaison, bandeau d’une nouvelle version, conflit), profil d’agent, Agents, compagnons à 24, 40 et 80 px avec leur état (mouvement réduit), à 1 440 et 390 px, clair et sombre, et en arabe à 390 px. Données d’exemple : `web/src/dev/atelierFixtures.ts` (site en trois versions, `&draft=1` pose un brouillon sur la v2), `GalleryAgentSizes.tsx` (`&sizes=1`).
 
+## Lot D — Capacités calculées par le serveur, Applications et Connaissances
+
+Branche `claude/refonte-lot-d` (depuis `claude/refonte-lot-c`).
+
+### Projection des capacités (`server/src/capabilityprojection.ts`)
+
+- `GET /api/capabilities` (le compte) et `GET /api/bots/:id/capabilities` (un agent) rendent une `CapabilityProjection` (`server/src/clientshared/capabilities.ts`) : `{ scope, botId, viewer, computedAt, capabilities, options, agents }`, chaque capacité `{ id, state, reason, params?, action }` dans les six états du dossier. Les faits sont lus **sur le serveur** dans les données du compte (modèles, ordinateurs, ordinateurs reliés, voix, notifications, téléphonie, outils MCP, comptes d’applis, canaux, familles d’outils de chaque agent, numéros attribués, outils permis à chaque agent) ; un fait illisible donne « temporairement indisponible ». Compte hébergé suspendu : tout « non autorisé » avec la sortie (abonnement).
+- **Agent** : modèle (le sien, ou « à choisir » s’il n’est plus disponible), ordinateur (le sien ou partagé), familles d’outils permises, numéro, Telegram, Slack, Discord, e-mail, chaque outil et compte d’appli (« non autorisé » quand la famille « apps » est coupée ou l’outil décoché pour lui), voix, images, vidéo. Un **membre** d’un espace qui regarde l’agent partagé d’un autre ne voit que ses capacités générales (modèle, ordinateur, familles), jamais les comptes, numéros ou canaux du propriétaire (« réservé au propriétaire de l’agent »), sans action ; un inconnu reçoit 404.
+- **Les 142 options du catalogue** (`options`, `opt:<ligne>`) : `server/src/clientshared/optionscatalog.ts` est **écrit depuis le CSV** par `node scripts/options-catalog.mjs` (le test `web/scripts/capability-client.test.mjs` échoue s’ils diffèrent). Non construite → « non livrée » (aucune commande active) ; limite d’un fournisseur ou du déploiement → « non prise en charge » ; administration du serveur (sauvegardes, migrations…) pour un autre que le propriétaire du serveur → « non autorisée » ; construite → disponible quand ce qu’elle demande est là (un modèle, un ordinateur, un compte Gmail ou Outlook…), sinon l’état de ce qui manque et l’endroit qui le règle.
+- **Cache et invalidation** : 15 s par compte (et par agent et lecteur). Vidé à l’instant par une requête réussie qui change une clé, la téléphonie (numéro attribué compris), les notifications, la voix, un compte d’appli ou un outil, un ordinateur relié, un abonnement, un espace, les réglages ou canaux d’un agent (`INVALIDATING_PATH`), et par les événements du compte (`connectors`, `native`, `computer`, `relay`, `health`, `roster`, `workspaces`, `apiConnectors`, `pauses`, `localtools`, `reach` — `bus.ts tapEvents`). Chaque vidage envoie `{ type: "capabilities" }` (regroupé 250 ms) : l’application relit.
+- **Client** (`web/src/lib/capabilityClient.ts`, `lib/capabilities.ts`) : la réponse est vérifiée (une forme fausse = lecture échouée ; un état, une raison ou une action inconnus = « temporairement indisponible ») ; ce que les écrans attendent et qui manque est « temporairement indisponible » avec « Réessayer » ; gardée 10 s, relue sur l’événement `capabilities`, au retour de la connexion et sur « Réessayer ». Seules les limites de l’appareil s’ajoutent dans le navigateur (prise en charge des notifications, voix du navigateur) et la perte de connexion. `agentCapabilities` de `lib/agentProfile.ts` a disparu : le profil et les cartes d’Agents lisent le serveur.
+
+### CSV revérifié (`docs/experience/OPTIONS-INTERFACE.csv`)
+
+16 lignes passent à `LIVRE` avec leurs preuves (`MED03`, `MED08`, `MED09`, `EQU07` — anciennes `A_FAIRE` ; `INT05`, `MEM07`–`MEM10`, `MEM13`, `MEM14`, `SEC08`, `ART05`–`ART08` — ajouts de PR10 présents dans le code) ; `CLI05` passe à `PARTIEL` (brouillons et file d’envoi du téléphone) ; 4 ajouts jamais fusionnés repassent à `A_FAIRE` avec la raison (`INT04`, `MED02`, `MED10`, `COUT07`). Bilan : 91 `BASE`, 16 `LIVRE`, 10 `PARTIEL`, 8 `EXTERNE`, 17 `A_FAIRE`. Les lignes `telephony`, notifications, déclencheur Stripe, mode nuit, semaine des routines, missions, créations, Atelier et dix langues ne sont pas des lignes du CSV : elles apparaissent comme capacités ou écrans.
+
+### Applications (`AppsView.tsx`, `AppPage.tsx`, `server/src/appsroutes.ts`)
+
+- `?view=apps` : les applications **connectées** (comptes Gmail, Agenda, Drive, Outlook, Slack, Search Console ; serveurs MCP et outils du catalogue — GitHub, Stripe, Composio, Notion… ; téléphonie Twilio et WhatsApp ; canaux Telegram, Slack, Discord, e-mail ; routines « Paiement Stripe »), chacune avec son état, son compte et le nombre d’agents qui s’en servent ; appareils et services (projection) ; **à connecter** (le catalogue des applis et canaux non reliés, « à configurer », avec le parcours existant) ; **ce que fait l’application** : les 142 options en nombres par état, et par destination les non livrées, celles livrées en partie et les limites des fournisseurs.
+- `?view=apps&app=<id>` : état et raison ; comptes (qui les a reliés, quand, état) ; autorisations (périmètres OAuth exacts, outils annoncés en lecture seule ou en écriture, numéros et leurs usages, groupes où l’agent répond) ; agents qui peuvent s’en servir (lien vers leur profil) ; **journal d’accès réel** : les lignes du journal d’utilisation des outils de cette appli (`action_journal`), le journal de téléphonie pour la téléphonie, ou « aucun journal n’est tenu » (canaux, déclencheurs). Reconnecter / gérer / déconnecter passent par l’existant : `ConnectorsModal` (avec l’appli choisie), `TelephonySettings`, les canaux d’un agent (`BotSettings`), ses routines.
+
+### Connaissances (`KnowledgeView.tsx`, `KnowledgeSource.tsx`, `server/src/knowledgeroutes.ts`)
+
+- `?view=knowledge` : recherche dans toutes les sources (`GET /api/knowledge/search` réutilise la recherche de la mémoire, des archives, des fichiers, des notes d’équipe et des documents) ; sources par sorte — mémoire de chaque agent, collections de documents (d’un agent ou d’un projet), notes d’équipe (espace ou projet), archives importées (ChatGPT, dot…), fichiers de chaque agent et dossier d’équipe ; **qui lit quoi** (tableau : toujours, sur demande, coupé, non) ; ce qui n’est pas livré (collections et fichiers gérés par xAI).
+- `?view=knowledge&source=<id>` : contenu page par page avec recherche, dossiers et téléchargements pour les fichiers, agents qui la lisent ; pour une note de mémoire, **sa provenance** : le message où elle a été dite (retrouvé par les mots de la personne, ouvert au message exact par le résolveur `message:<bot>:<génération>:<seq>`), ou « origine non conservée », « importée », « apprise après une tâche » — jamais devinée. Modifier reste dans les réglages de l’agent (Mémoires, import d’archives).
+
+### Galerie et captures
+
+`node web/scripts/shots-refonte-d.mjs <dossier>` : Applications (catalogue, Gmail, téléphonie), Connaissances (sources, mémoire de Juno avec provenance), capacités d’un agent depuis le serveur, Agents, à 1 440 et 390 px, clair et sombre, arabe à 390 px. Données d’exemple : `web/src/dev/appsKnowledgeFixtures.ts` (états calculés avec les règles du serveur).
+
+### Tableau final des écrans (lots A à D)
+
+| Destination | Écran | Adresse | Lot |
+|---|---|---|---|
+| Accueil | Synthèse, Décisions, Pilotage, Journée, Surveillance, Annonces | `?view=home`, `decisions`, `command`, `today`, `surveillance`, `announcements` | A |
+| Conversations | Conversation, fils, appel, réunion, historique | `?view=conversations&bot=<id>`, `/conversations/<bot>/<gén>/<seq>` | A (B : puce de mission, surfaces téléphone) |
+| Missions | Liste, page d’une mission, Tâches, Tableau | `?view=missions&mission=<id>`, `/missions/<id>`, `?view=tasks` | B |
+| Créations | Catalogue, page d’une création, Atelier, versions, documents partagés | `?view=creations&creation=<id>&version=<id>`, `/creations/<id>/versions/<vid>`, `?view=documents` | B, C |
+| Connaissances | Sources, recherche, qui lit quoi, page d’une source avec provenance | `?view=knowledge&source=<id>` | A (index), **D** |
+| Agents | Équipe avec capacités par agent, profil d’un agent | `?view=agents&agent=<id>` | A, C, **D** (capacités du serveur) |
+| Applications | Connectées, à connecter, ce que fait l’application, page d’une application | `?view=apps&app=<id>` | A, **D** |
+| Utilitaires | Réglages, réglages d’un agent, palette, compte | menu du compte, ⌘, , ⌘K | inchangés |
+
 ## Vérification
+
+Lot D : `server/test/capability-projection.test.ts` (états par scénario, 142 options, non livrées, réservé au propriétaire du serveur, membre et inconnu, cache et invalidation par route et par événement, Applications, Connaissances et provenance jusqu’au résolveur), `web/scripts/capability-client.test.mjs` (formes fausses jamais « disponibles », client et cache, limites de l’appareil, catalogue écrit depuis le CSV, textes), `web/scripts/apps-knowledge.test.mjs` (adresses, réponses vérifiées, catalogue, journal, qui lit quoi, états des pages, textes, propriétés logiques), `web/scripts/agent-profile.test.mjs` (règles d’agent du serveur).
+
 
 Lot C : `web/scripts/atelier.test.mjs` (fichiers modifiables, arbre, brouillon gardé puis effacé, état d’enregistrement, fichiers envoyés, « garder mes modifications », bandeau d’une version d’un bot, diff et repli, touches Tab), `web/scripts/agent-profile.test.mjs` (sections séparées, changement de modèle sans effet sur l’identité, état opérationnel, capacités, mode nuit, adresse, textes), `server/test/missions-creations.test.ts` (texte d’une version tel qu’enregistré, enregistrement de l’Atelier, 409, droits).
 
@@ -153,4 +199,12 @@ Lot B : `web/scripts/missions-ui.test.mjs` (ordre et filtres, mots d’état, co
 
 - **Lot B — Missions et contexte** : livré (voir « Lot B » ci-dessus). Reste : un écran plein de liste des conversations sur téléphone, la projection des routines et chantiers comme exécutions visibles sur la page d’une mission.
 - **Lot C — Atelier et profils** : livré (voir « Lot C » ci-dessus). Reste : un aperçu du brouillon HTML qui fait tourner ses scripts (il faudrait servir le brouillon depuis l’origine des pages), un éditeur de code plus riche si l’usage le demande, les fichiers d’une version qui ne sont pas dans la bibliothèque (rendus) modifiables.
-- **Lot D — Connaissances et Applications** : page des sources (mémoire, archives, fichiers, collections, provenance, recherche) ; une page par application (comptes, périmètres, journal d’accès) ; projection serveur des capacités par compte et par agent, y compris « non livrée » pour les lignes A_FAIRE du CSV. Partir de `lib/agentProfile.ts` `agentCapabilities` (capacités d’un agent calculées côté web aujourd’hui) et de `server/src/clientshared/capabilities.ts` : la projection serveur doit les remplacer, et le profil comme Applications la liront.
+- **Lot D — Connaissances et Applications** : livré (voir « Lot D » ci-dessus).
+
+### Ce qui reste du dossier après les lots A à D
+
+- Les 17 options « non livrées » du CSV (xAI : transport Responses, collections, fichiers, voix temps réel, STT et TTS natifs, Imagine par défaut, bases médias ; réponses orales en réunion ; dépendances et serveur des mini-applications ; évaluation comparative des modèles ; haute disponibilité ; SSO, SCIM, contrôles d’inférence d’entreprise ; budget de la recherche X), et les 10 « livrées en partie ».
+- Un écran plein de liste des conversations sur téléphone ; les routines et chantiers comme exécutions sur la page d’une mission ; l’aperçu du brouillon HTML qui fait tourner ses scripts.
+- La provenance d’une note de mémoire n’est retrouvée que par les mots gardés (`quote`) : enregistrer le message d’origine au moment où la note est écrite la rendrait exacte pour les notes apprises.
+- Le journal d’accès des canaux (Telegram, Slack, Discord, e-mail) et des déclencheurs Stripe : pas de journal dédié aujourd’hui (l’écran le dit).
+- La marque et les personnages du dossier restent non adoptés (décision du propriétaire).

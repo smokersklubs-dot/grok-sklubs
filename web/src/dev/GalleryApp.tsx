@@ -14,6 +14,7 @@
  *   &creation=demo_cre_site [&draft=1]             lot C: the Atelier (with a draft kept on v2: banner, conflict)
  *   &view=agents&agent=cmd_juno                    lot C: an agent's profile
  *   &sizes=1                                       lot C: the companions at 24, 40 and 80 px with their state
+ *   &view=apps[&app=demo_nac_gmail], &view=knowledge[&source=memory-cmd_juno]   lot D (appsKnowledgeFixtures.ts)
  */
 import { useEffect, useState } from "react";
 import { Shell } from "../App";
@@ -25,6 +26,7 @@ import { galleryFile, workFixture, workGet } from "./workFixtures"; // lot B: sa
 import { setGalleryFileSource } from "../lib/missionView";
 import { seedAtelierDraft } from "./atelierFixtures"; // lot C
 import { GalleryAgentSizes } from "./GalleryAgentSizes";
+import { appsKnowledgeGet } from "./appsKnowledgeFixtures"; // lot D
 
 const MIN = 60_000;
 const JUNO = "cmd_juno";
@@ -40,6 +42,7 @@ function installAppApi(o: FixtureOptions): void {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, location.href);
     const path = url.pathname.slice(4);
     if ((init?.method ?? "GET").toUpperCase() === "GET" && url.pathname.startsWith("/api/")) {
+      { const ak = appsKnowledgeGet(o, path, url.searchParams); if (ak !== undefined) return ak === null ? new Response(JSON.stringify({ error: "not found" }), { status: 404, headers: { "Content-Type": "application/json" } }) : json(ak); } // lot D (appsKnowledgeFixtures.ts)
       if (path === "/models") return json({ models: [{ ref: "claude-code:sonnet", provider: "claude-code", model: "sonnet", kind: "subscription", engine: "claude-code" }, { ref: "openrouter:google/gemini-2.5-flash", provider: "openrouter", model: "google/gemini-2.5-flash", kind: "api" }] });
       if (path === "/voice") return json({ status: { mode: "server", stt: "whisper-cpp", tts: "piper", reason: "" }, settings: {} });
       if (path === "/telephony") return json({ twilio: { connected: false }, numbers: [], whatsapp: { connected: false } });

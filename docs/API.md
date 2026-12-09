@@ -888,3 +888,17 @@ Design, data model and rules: [experience/MISSIONS-CREATIONS.md](experience/MISS
 | `GET /api/resolve?ref=` | `mission:<id>`, `creation:<id>`, `version:<id>`, `decision:<approval id>`, `message:<bot>:<generation>:<seq>` → `{ kind, path, conversation: { botId, generation, thread, seq } or null, missionId, creationId, versionId, decision? }`. |
 
 Live event (SSE `GET /api/events`): `{ type: "work", object: "mission" | "creation", id, rev, change, versionId? }` to everyone who may read the object (web: `web/src/lib/workEvents.ts`). Bot tools (family `tasks`): `mission_create`, `mission_update`, `creation_save_version`, `creation_link`; `creation_render` also saves a version.
+
+## Capacités, Applications et Connaissances (lot D, 09/12/2026)
+
+Contrat : `server/src/clientshared/capabilities.ts` ; détail : [experience/MISE-EN-OEUVRE.md](experience/MISE-EN-OEUVRE.md), « Lot D ».
+
+| Method and path | What it does |
+|---|---|
+| `GET /api/capabilities` | `{ scope: "account", botId: null, viewer: "owner", computedAt, capabilities, options, agents }` — every capability `{ id, state, reason, params?, action }` (`state`: `available`, `needs_setup`, `not_allowed`, `temporarily_unavailable`, `not_delivered`, `not_supported`); `options`: the 142 rows of `docs/experience/OPTIONS-INTERFACE.csv` as `opt:<row>`; `agents`: each own agent in short. Kept 15 s, dropped by changes (keys, telephony, push, voice, apps, devices, an agent's settings and channels) and by the account's events; then `{ type: "capabilities" }` on `GET /api/events`. |
+| `GET /api/bots/:id/capabilities` | `{ scope: "agent", botId, viewer: "owner" \| "member", capabilities }` — the owner sees everything (model, computer, tool families, number, channels, tools and app accounts it may use, voice, images, video); a workspace member only model, computer and families, the rest `not_allowed` / `sharedHidden`, no action; anyone else 404. |
+| `GET /api/apps` | `{ apps: AppEntry[], catalog: AppCatalogEntry[] }` (`server/src/apptypes.ts`): connected tools, app accounts, telephony, channels, Stripe payment routines — accounts, scopes, agents; the apps not connected yet. |
+| `GET /api/apps/:id` | `{ app }` with `log`: the usage journal's calls of this app's tools, the telephony log, or `null` when no journal is kept; 404 when not connected. |
+| `GET /api/knowledge` | `{ sources: KnowledgeSource[] }` (`server/src/knowledgetypes.ts`): memory, archives, files, document bases, team notes, team folder — count, state, `readers` (`always`, `onRequest`, `off`, `no`). |
+| `GET /api/knowledge/sources/:id?q=&offset=&path=` | `{ source, items, total, offset, limit }` — a memory note carries `provenance: { kind: "message" \| "import" \| "learned" \| "unknown", ref: "message:<bot>:<generation>:<seq>" \| null, at, quote }` (open `ref` with `GET /api/resolve`); 404 when not the account's. |
+| `GET /api/knowledge/search?q=` | `{ hits }` across memory, archives, team notes, documents and files. |

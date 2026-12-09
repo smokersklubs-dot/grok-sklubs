@@ -122,7 +122,16 @@ L’Atelier des créations et le profil des agents (voir [MISE-EN-OEUVRE.md](exp
 - **Comparaison** : empilée, jamais deux vignettes côte à côte ; lignes ajoutées sur `--ok-soft` avec « + » vert, retirées sur `--danger-soft` avec « − » rouge (et « ajouté » / « retiré » pour les lecteurs d’écran), parties identiques repliées en italique ; bascule Différences / A / B en boutons pressables.
 - **Profil d’agent** : le grand compagnon (96 px dans une tuile ivoire de 120 px, 104 px sur téléphone) est la seule grande image de l’application ; les cartes, listes et puces gardent de petites marques (24 à 64 px), vérifiées à 24, 40 et 80 px en clair et en sombre (galerie `&sizes=1`). L’état opérationnel est une puce (mot + icône) à côté du nom ; avec le mouvement réduit, les compagnons s’arrêtent et la puce reste lisible. Sections en cartes douces (920–980 px de large au plus), barre de saut vers chaque section, lignes de capacité `.cap-row` du lot A.
 
-## Composants
+### Refonte, lot D (décembre 2026)
+
+Applications, Connaissances et capacités calculées par le serveur (voir [MISE-EN-OEUVRE.md](experience/MISE-EN-OEUVRE.md), « Lot D »). Styles : `web/src/components/AppsKnowledge.css`, mêmes jetons, propriétés logiques seulement.
+
+- **Cartes d’application et de source** : tuiles perle bordées dans les sections ivoire (`.app-card`), icône de 40 px sur ivoire, nom en titre court, puce d’état du contrat (mot + icône) ; filet ambre quand il faut configurer, rouge quand c’est indisponible ; lignes de détail en `--text-2` avec une petite icône (compte, agents, date).
+- **Page d’une application** : en-tête de page de travail (retour, icône, titre, puce et raison), sections Comptes, Autorisations (périmètres en `code`, puces « Lecture seule » / « Peut modifier » en ambre), Agents (puce « Peut s’en servir » / « Pas autorisé »), Accès récents (lignes datées, statut en puce ; « aucun journal n’est tenu » dit en clair).
+- **Options du catalogue** : nombres par état en puces, listes repliables (la première ouverte) groupées par destination, nom de l’option, puce et identifiant de la ligne du CSV en petit.
+- **Connaissances** : recherche en pilule ivoire ombrée ; sources groupées par sorte ; « Qui lit quoi » est un vrai tableau défilant horizontalement sur téléphone (en-têtes de colonnes et de lignes, chaque cellule un mot et une icône, vert pour toujours, bleu pour sur demande) ; provenance d’une note en bouton discret « Voir le message d’origine » suivi des mots gardés en italique, ou une phrase avec une icône d’information.
+- **Agents** : chaque carte ajoute une ligne « Capacités disponibles : n sur m » et, s’il y a lieu, la première puce à régler avec les noms concernés.
+
 
 - **Cartes** (`.card`, `web/src/components/Cards.tsx`) : en-tête (tuile de logo + titre en 650 + sous-titre `--text-2`), détail éventuel (`.card-detail`, police mono), raison (`.card-reason`), puis `.card-actions` (refus à gauche, action principale à droite). Une fois répondue, la carte garde sa trace en une ligne `.card-outcome` (« Autorisé une fois · fait »), sans boutons. Largeur max 480 px. Chaque type et chaque état sont dans la galerie.
 - **Avis** (`.notice`, dans la discussion) : une pilule centrée `info` / `warn` / `error`, avec ses choix dessous (`.notice-actions`, petits boutons). Une fois traité, l'avis ne fait plus que dire (`.notice-done`).
