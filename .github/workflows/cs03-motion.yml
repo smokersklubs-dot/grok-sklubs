@@ -278,3 +278,47 @@ jobs:
           name: cs05-depth-evidence
           path: ${{ runner.temp }}/cs05-depth-evidence
           if-no-files-found: warn
+
+  semantic-super-resolution:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --only-binary=:all: onnxruntime==1.23.2 numpy==2.2.6 Pillow==11.3.0
+      - name: Fetch and verify public SR model
+        run: |
+          curl --fail --location --retry 2 --max-time 120 --max-filesize 5000000 -o "$RUNNER_TEMP/sr.onnx" https://huggingface.co/CoderViking/realesr-general-x4v3-onnx/resolve/c6a9717/realesr-general-x4v3.onnx
+          echo "1940a93ee08283a0a7286183186357b1688fe9fa8ede74604b424586aaddf112  $RUNNER_TEMP/sr.onnx" | sha256sum -c -
+          python server/templates/local-vision/qualify_semantic_vision.py upscale "$RUNNER_TEMP/sr.onnx" "$RUNNER_TEMP/cs05-sr.png"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cs05-sr-evidence
+          path: ${{ runner.temp }}/cs05-sr.png
+
+  semantic-open-vocabulary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --only-binary=:all: onnxruntime==1.23.2 numpy==2.2.6 Pillow==11.3.0 tokenizers==0.21.4
+      - name: Fetch exact public OWL-ViT revision and verify model digest
+        run: |
+          BASE=https://huggingface.co/onnx-community/owlvit-base-patch32-ONNX/resolve/4cba1467c378f89779ae66c7eff8f0f64985a0e3
+          curl --fail --location --retry 2 --max-time 180 --max-filesize 160000000 -o "$RUNNER_TEMP/owl.onnx" "$BASE/onnx/model_int8.onnx"
+          curl --fail --location --retry 2 --max-time 60 --max-filesize 10000000 -o "$RUNNER_TEMP/owl-tokenizer.json" "$BASE/tokenizer.json"
+          echo "da62dbb5589017825d5ccd1e369c90ac967430d7963a7f6001f1c374ab44e852  $RUNNER_TEMP/owl.onnx" | sha256sum -c -
+          python server/templates/local-vision/qualify_semantic_vision.py detect "$RUNNER_TEMP/owl.onnx" "$RUNNER_TEMP/owl-tokenizer.json" "$RUNNER_TEMP/cs05-owl.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cs05-owl-evidence
+          path: ${{ runner.temp }}/cs05-owl.json
