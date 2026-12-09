@@ -21,5 +21,9 @@ export function assertReconciledLineage(db:DatabaseSync,version:number):void{
  if(version>=38&&!has("audience_holds"))missing.push("audience_holds");
  if(version>=39&&!terminal)missing.push("native_terminal_registry");
  if(version>=40&&!has("agent_ask_receipts"))missing.push("agent_ask_receipts");
+ if(version>=41&&has("agent_ask_receipts")){
+  const cols=new Set(db.prepare("PRAGMA table_info(agent_ask_receipts)").all().map(c=>c.name));
+  for(const name of ["history_stored_at","recovery_text","recovery_checked_at","recovery_status"])if(!cols.has(name))missing.push("agent_ask_receipts."+name);
+ }
  if(missing.length)throw Error("Unrecognized database migration lineage at version "+version+"; restore a matching backup or reconcile offline. Missing schema markers: "+missing.join(", ")+". Nothing was migrated.");
 }
