@@ -13,7 +13,7 @@ import { DiskCardView } from "./DiskAndTeamFolder";
 import { FilesCardView, PastedSecretCardView } from "./SecretsFilesProviders";
 import { GoalCardView } from "./GoalsAndJobs";
 import { FailureCardView } from "./Incidents"; import { ElicitCardView } from "./ElicitCard";
-import { PollCardView } from "./ChatPlus"; import { PageLossCardView } from "./PageKeep"; import { StepGuideCardView } from "./StepGuide"; import { BoardPlanCardView } from "./BoardPlan"; import { RecruitCardView } from "./RecruitCard"; import { ViewCardView } from "./ViewCard"; import { TrajectoryCardView } from "./TrajectoryCard"; import { CodeBoxCard } from "./CodeBox"; import { ClaimsCardView } from "./ValidatedFacts";
+import { PollCardView } from "./ChatPlus"; import { PageLossCardView } from "./PageKeep"; import { StepGuideCardView } from "./StepGuide"; import { BoardPlanCardView } from "./BoardPlan"; import { MeetingActionsCardView } from "./MeetingActions"; import { RecruitCardView } from "./RecruitCard"; import { ViewCardView } from "./ViewCard"; import { TrajectoryCardView } from "./TrajectoryCard"; import { CodeBoxCard } from "./CodeBox"; import { ClaimsCardView } from "./ValidatedFacts";
 import { sendKeysFor } from "../../../mobile/shared/sendKey";
 import { CardCountdown, detailWithout, DraftEditor, isRichQuestion, RichQuestion } from "./TurnCards"; import { CardKeyHint, useCardKeys } from "./CardKeys"; import { RedactionPanel } from "./ShareCheck";
 
@@ -453,6 +453,8 @@ export function CardView({ card, botId, seq }: { card: Card; botId: string; seq:
       return <StepGuideCardView card={card} botId={botId} seq={seq} />; // L153 / L145 « pas à pas »
     case "boardplan":
       return <BoardPlanCardView card={card} botId={botId} seq={seq} />; // L163 plan → tableau
+    case "meetingactions":
+      return <MeetingActionsCardView card={card} botId={botId} seq={seq} />; // V1-024 meeting actions → tableau
     case "batch":
       return <BatchCardView card={card} botId={botId} />; // L99 lots en parallèle
     default:

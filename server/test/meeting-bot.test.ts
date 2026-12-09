@@ -64,7 +64,7 @@ function tone(seconds: number): Buffer {
 }
 const fast = { chunkSeconds: 1, pollMs: 20, stepMs: 10, joinMs: 1500, lobbyMs: 300 };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const quiet = { stt: () => "free" as const, transcribe: async () => "On valide le budget. Marie envoie le devis vendredi.", summarize: async () => "Résumé : budget validé.\n\nActions :\n- Marie — envoyer le devis — vendredi", sleep, timing: fast };
+const quiet = { stt: () => "free" as const, transcribe: async () => "On valide le budget. Marie envoie le devis vendredi.", summarize: async () => "Résumé : budget validé.\n\nActions :\n- Marie — envoyer le devis — vendredi", extract: async () => "[]", sleep, timing: fast };
 
 test("setup: two accounts", async () => {
   assert.equal((await call("a", "POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "password123", locale: "fr" })).status, 200);
