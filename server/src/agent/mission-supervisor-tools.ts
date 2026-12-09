@@ -5,6 +5,16 @@ import {boards,missionActor,missionText} from "./mission-board-tools.js";
 import {createMissionPlanStore,validateMissionPlan} from "./mission-supervisor.js";
 import type {BuiltinTool,ToolContext} from "./tools.js";
 export const plans=createMissionPlanStore(db);
+/** A persisted supervised task must still belong to this exact queue row and current mission before execution. */
+export function missionTaskWakeAllowed(botId:string,queueId:number|null,ref:import("./turn-request.js").MissionTaskRef,interruptedAfterAction:boolean){
+ if(queueId===null)return false;
+ try{
+  if(!plans.linked(ref.board,ref.task,botId,queueId))return false;
+  const bot=bots.byId(botId);
+  if(!bot||bot.generation!==ref.generation||interruptedAfterAction||bot.disabledTools.includes("team")||boards.read({owner:bot.userId,bot:bot.id,generation:bot.generation},ref.board).closed!==null)throw Error("Mission requires review");
+  return true;
+ }catch{plans.holdLinked(ref.board,ref.task,botId,queueId);return false;}
+}
 const fail=()=>({content:"Mission plan unavailable, not authorized or invalid. No automatic retry.",isError:true});
 const str=(description:string)=>({type:"string",description});
 const obj=(properties:Record<string,unknown>,required:string[])=>({type:"object" as const,properties,required,additionalProperties:false});
