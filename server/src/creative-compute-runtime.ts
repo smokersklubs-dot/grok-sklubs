@@ -94,7 +94,7 @@ export function createCreativeRuntime(queue:Queue,o:Options){
    if(!live())return {state:"disabled" as const,delivered:false};
    // Bind this dispatch to the same worker session; stale heartbeat or reconnect
    // revokes execution and uses the existing dispatcher's stop/quarantine path.
-   const dispatcher=createCreativeDispatcher(queue,ports,{enabled,journal:o.journal,authorizeExecution:j=>live()&&o.authorizeExecution(j)});
+   const dispatcher=createCreativeDispatcher(queue,ports,{enabled,journal:o.journal,requireOutputQuota:true,authorizeExecution:j=>live()&&o.authorizeExecution(j)});
    const result=await dispatcher.runOne(worker,signal);
    // Deliberately separate completion and delivery; a failed delivery can be retried from stopped artifact.
    if(result.state!=="succeeded"||!("jobId" in result)||!result.jobId)return {...result,delivered:false};
