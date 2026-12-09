@@ -77,3 +77,39 @@ export async function compareStudioImages(source:Buffer,reference:Buffer,signal?
   delta:{brightness:diff(first.brightness,second.brightness),contrast:diff(first.contrast,second.contrast),transparency:diff(first.transparency,second.transparency),edgeDetail:diff(first.edgeDetail,second.edgeDetail)},
   limitations:"Aligned sampled pixel differences, not a semantic or identity match. Values are source minus reference; lower pixel difference means closer aligned colors. No pixel comparison for differing aspect ratios."};
 }
+
+/** CS05.9: join evidence already obtained for the same oriented still.
+ * No extra inference, no aesthetic rating, no guessed object identity, no project mutation.
+ * Grid-cell centers approximate relative inverse depth; boxes can include background. */
+export function combineStudioComposition(
+ composition:{center:{x:number;y:number};thirds:number[]}|null,
+ objects:{detections:{label:string;score:number;box:number[]}[]}|undefined,
+ depth:{width:number;height:number;grid:unknown}|undefined,
+){
+ const unit=(v:unknown):v is number=>typeof v==="number"&&Number.isFinite(v)&&v>=0&&v<=1;
+ const round=(v:number)=>Math.round(v*1000)/1000;
+ const grid=depth?.grid;
+ const validGrid=depth?.width===16&&depth.height===16&&Array.isArray(grid)&&grid.length===256&&grid.every(unit);
+ const proposals=(objects?.detections??[]).slice(0,20).flatMap(d=>{
+  if(typeof d.label!=="string"||!unit(d.score)||!Array.isArray(d.box)||d.box.length!==4||!d.box.every(unit))return [];
+  const [x0,y0,x1,y1]=d.box;
+  if(x1<=x0||y1<=y0)return [];
+  const x=(x0+x1)/2,y=(y0+y1)/2;
+  const samples:number[]=[];
+  if(validGrid)for(let row=0;row<16;row++)for(let col=0;col<16;col++){
+   const gx=(col+.5)/16,gy=(row+.5)/16;
+   if(gx>=x0&&gx<=x1&&gy>=y0&&gy<=y1)samples.push(grid[row*16+col] as number);
+  }
+  samples.sort((a,b)=>a-b);
+  const mid=Math.floor(samples.length/2);
+  const median=samples.length>=4?round(samples.length%2?samples[mid]:(samples[mid-1]+samples[mid])/2):null;
+  const edgeCenter=composition?.center;
+  return [{label:d.label,score:d.score,center:{x:round(x),y:round(y)},area:round((x1-x0)*(y1-y0)),
+   third:{column:Math.min(2,Math.floor(x*3)),row:Math.min(2,Math.floor(y*3))},
+   touchesBorder:x0<=.01||y0<=.01||x1>=.99||y1>=.99,
+   detailCenterDistance:edgeCenter&&unit(edgeCenter.x)&&unit(edgeCenter.y)?round(Math.hypot(x-edgeCenter.x,y-edgeCenter.y)):null,
+   boxRelativeInverseDepth:median,depthSamples:samples.length}];
+ });
+ return {method:"local-composition-evidence/1",evidence:{pixelComposition:!!composition,objectProposals:objects!==undefined,relativeDepth:validGrid},
+  proposals,limitations:"Unverified text-conditioned proposals; depth samples describe box contents, not segmented objects or meters. No aesthetic score or automatic edit."};
+}

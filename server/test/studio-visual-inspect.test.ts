@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import sharp from "sharp";
-import {inspectStudioImage,compareStudioImages,MAX_VISUAL_BYTES} from "../src/studio-visual-inspect.js";
+import {inspectStudioImage,compareStudioImages,MAX_VISUAL_BYTES,combineStudioComposition} from "../src/studio-visual-inspect.js";
 test("local image analysis reports dimensions, dominant color, alpha and light",async()=>{
  const png=await sharp({create:{width:320,height:180,channels:4,background:{r:255,g:0,b:0,alpha:1}}}).png().toBuffer();
  const r=await inspectStudioImage(png);
@@ -58,4 +58,19 @@ test("composition measures localized opaque edges without inventing a subject",a
  assert.ok(r.composition.center.x<.25&&r.composition.center.y<.25);
  const clear=await sharp({create:{width:90,height:90,channels:4,background:"#ffffff00"}}).png().toBuffer();
  assert.equal((await inspectStudioImage(clear)).composition,null);
+});
+
+test("combined composition uses measured boxes and relative depth without inventing evidence",()=>{
+ const composition={center:{x:.25,y:.25},thirds:[1,0,0,0,0,0,0,0,0]};
+ const grid=Array.from({length:256},(_,i)=>i<128?.8:.2);
+ const objects={detections:[{label:"box",score:.42,box:[0,0,.5,.5]},{label:"small",score:.2,box:[.9,.9,.91,.91]}]};
+ const r=combineStudioComposition(composition,objects,{width:16,height:16,grid});
+ assert.equal(r.proposals.length,2);
+ assert.equal(r.proposals[0].boxRelativeInverseDepth,.8);
+ assert.equal(r.proposals[0].depthSamples,64);
+ assert.equal(r.proposals[0].detailCenterDistance,0);
+ assert.equal(r.proposals[0].touchesBorder,true);
+ assert.equal(r.proposals[1].boxRelativeInverseDepth,null);
+ assert.equal(combineStudioComposition(null,undefined,undefined).proposals.length,0);
+ assert.equal(combineStudioComposition(null,objects,{width:16,height:16,grid:Array(256).fill(NaN)}).proposals[0].boxRelativeInverseDepth,null);
 });

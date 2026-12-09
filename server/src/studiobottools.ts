@@ -22,7 +22,7 @@ import { effectControls, studioEffectIds } from "./studioeffects.js";
 import { studioTransitions } from "./studiopresets.js";
 import { layerBackgrounds, layerEases, layerKinds, layerShapes, numericProps, colorProps, validLayers } from "./studiolayers.js";
 import { validEffects } from "./studioeffects.js";
-import { inspectStudioImage, compareStudioImages } from "./studio-visual-inspect.js";
+import { inspectStudioImage, compareStudioImages, combineStudioComposition } from "./studio-visual-inspect.js";
 import { readStudioVisualAsset } from "./studio-visual-assets.js";
 import { prepareStudioCutout, classifyStudioImage, estimateStudioDepth, detectStudioObjects, validStudioQueries, upscaleStudioImage } from "./studio-visual-cutout.js";
 import { trimStudioCutout } from "./studio-visual-framing.js";
@@ -101,7 +101,10 @@ export const studioReadTool: BuiltinTool = {
             ocr=text===null?{status:"unavailable"}:{status:"local-tesseract",text:text.slice(0,20000)};
           }
         }
-        return {content:JSON.stringify({asset,...report,...(classification?{classification}:{}),...(depth?{depth}:{}),...(objects?{objects}:{}),...(comparison?{comparison}:{}),...(ocr?{ocr}:{} )}),summary:"Local image measurements"};
+        const semanticComposition=objects||depth?combineStudioComposition(report.composition,objects,depth):undefined;
+        c.signal.throwIfAborted();
+        const current=load(c,p.name);if("error" in current||current.head!==p.head)throw Error("Project changed during local analysis; request the analysis again.");
+        return {content:JSON.stringify({asset,...report,...(semanticComposition?{semanticComposition}:{}),...(classification?{classification}:{}),...(depth?{depth}:{}),...(objects?{objects}:{}),...(comparison?{comparison}:{}),...(ocr?{ocr}:{} )}),summary:"Local image measurements"};
       }catch(e){return {isError:true,content:e instanceof Error?e.message:"Local analysis failed."};}
     }
     if (typeof a.item === "string") {
