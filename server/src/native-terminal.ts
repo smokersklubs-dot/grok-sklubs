@@ -39,7 +39,7 @@ export async function nativeTerminal(bot: BotRecord, action: "list" | "create" |
   const policy = terminalPolicy();
   const token = registry.acquire(bot, action);
   if (!token) {
-    if (action === "list") return { policy, enabled: true, online: false, sessions: [] as string[], operationBlocked: true };
+    if (action === "list") return { policy, enabled: true, online: false, sessions: [] as string[], operationBlocked: true, sessionMetadata: registry.snapshot(bot), metadataStale: true };
     return fail(409, "A terminal operation is active or awaiting operator recovery.");
   }
   let uncertain = false;
@@ -54,7 +54,7 @@ export async function nativeTerminal(bot: BotRecord, action: "list" | "create" |
         return output;
       };
       const sessions = await list(run).catch(err => { if (action === "list") return null; throw err; });
-      if (!sessions) return { policy, enabled: true, online: true, sessions: [] as string[], unavailable: true };
+      if (!sessions) return { policy, enabled: true, online: true, sessions: [] as string[], unavailable: true, sessionMetadata: registry.snapshot(bot), metadataStale: true };
       const sessionMetadata = registry.observe(bot, token, sessions);
       if (action === "list") return { policy, enabled: true, online: true, sessions, sessionMetadata };
       if (action === "create") {
@@ -68,7 +68,14 @@ export async function nativeTerminal(bot: BotRecord, action: "list" | "create" |
         return { policy, enabled: true, online: true, sessions: [...sessions, created], id: created };
       }
       if (!sessions.includes(id)) return fail(404, "Terminal does not exist.");
+      // Known SSH sessions are re-authorized at every new request. Close remains allowed.
+      const currentProfile = sessionMetadata.find(s=>s.session_id===id)?.profile_id;
+      const assertProfileAllowed = () => {
+        if (currentProfile && !sshProfiles(process.env.SKLUBOT_SSH_PROFILES,bot.userId,bot.id).some(p=>p.id===currentProfile))
+          fail(403, "SSH profile is no longer authorized. Close the session.");
+      };
       if (action === "capture") {
+        assertProfileAllowed();
         const display = terminalDisplay(await checked(run, terminalArgs("capture", id)));
         return { policy, enabled: true, online: true, sessions, output: display.plain, styledOutput: display.styled };
       }
@@ -80,18 +87,23 @@ export async function nativeTerminal(bot: BotRecord, action: "list" | "create" |
         audit(bot.userId, "computer", "Owner closed a native terminal", bot.id);
         return { policy, enabled: true, online: true, sessions: sessions.filter(s => s !== id) };
       }
+      assertProfileAllowed();
       if (input && "key" in input) await mutate(terminalArgs("key", id, input.key));
       else if (input && "text" in input) {
         const buffer = "buf-" + terminalId().slice(4);
         try {
           await mutate(bufferArgs("load", id, buffer), input.text);
+          assertProfileAllowed();
           await mutate(bufferArgs("paste", id, buffer));
-        } finally { await run(bufferArgs("delete", id, buffer)).catch(() => {}); }
+        } finally {
+          registry.assertHeld(bot, token);
+          await run(bufferArgs("delete", id, buffer)).catch(() => {});
+        }
       }
       return { policy, enabled: true, online: true, sessions };
     });
     if (result) return result;
-    if (action === "list") return { policy, enabled: true, online: false, sessions: [] as string[] };
+    if (action === "list") return { policy, enabled: true, online: false, sessions: [] as string[], sessionMetadata: registry.snapshot(bot), metadataStale: true };
     return fail(409, "Computer is asleep or unavailable; terminal state was not replayed.");
   } finally { if (!uncertain) registry.release(bot, token); }
 }

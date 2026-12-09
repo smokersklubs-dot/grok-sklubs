@@ -33,6 +33,12 @@ export function terminalRegistry(db:DatabaseSync) {
     return Number(db.prepare("DELETE FROM native_terminal_operations WHERE bot_id=? AND user_id=? AND token=?")
       .run(owner.id,owner.userId,token).changes)===1;
   }
+  function snapshot(owner:Owner):SessionMetadata[] {
+    return db.prepare(`SELECT s.session_id,s.state,s.profile_id,s.created_at,s.observed_at
+      FROM native_terminal_sessions s JOIN bots b ON b.id=s.bot_id AND b.user_id=s.user_id
+      WHERE s.bot_id=? AND s.user_id=? ORDER BY s.observed_at DESC,s.session_id`)
+      .all(owner.id,owner.userId) as SessionMetadata[];
+  }
   function observe(owner:Owner,token:string,ids:string[],created?:{id:string;profileId:string|null},closed?:string):SessionMetadata[] {
     if(ids.some(id=>!validTerminalId(id)) || (created&&!validTerminalId(created.id)) || (closed&&!validTerminalId(closed)))throw Error("Invalid terminal identity");
     return transaction(()=>{
@@ -53,5 +59,5 @@ export function terminalRegistry(db:DatabaseSync) {
       return db.prepare("SELECT session_id,state,profile_id,created_at,observed_at FROM native_terminal_sessions WHERE bot_id=? AND user_id=? ORDER BY observed_at DESC,session_id").all(...scope) as SessionMetadata[];
     });
   }
-  return {acquire,assertHeld,release,observe};
+  return {acquire,assertHeld,release,observe,snapshot};
 }

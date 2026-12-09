@@ -25,6 +25,9 @@ test("native terminal metadata and exclusive operation survive connection restar
     const second=terminalRegistry(peer);
     assert.equal(second.acquire(owner,"input"),null);
     assert.equal(second.acquire(foreign,"input"),null);
+    assert.deepEqual(second.snapshot(foreign),[]);
+    assert.deepEqual(second.snapshot(other),[]);
+    assert.equal(second.snapshot(owner)[0].session_id,id);
     assert.equal(second.release(foreign,token),false);
     assert.throws(()=>second.observe(foreign,token,[id]));
     const otherToken=second.acquire(other,"list")!;
@@ -34,9 +37,12 @@ test("native terminal metadata and exclusive operation survive connection restar
     peer.close();peer=undefined;db.close();
     db=new DatabaseSync(file);r=terminalRegistry(db);
     assert.equal(r.acquire(owner,"input"),null);
+    assert.equal(r.snapshot(owner)[0].state,"live");
+    assert.deepEqual(r.snapshot(foreign),[]);
     assert.equal(r.release(owner,"stale-token"),false);
     assert.equal(r.observe(owner,token,[id])[0].profile_id,"p1");
     assert.equal(r.observe(owner,token,[])[0].state,"missing");
+    assert.equal(r.snapshot(owner)[0].state,"missing");
     assert.equal(r.observe(owner,token,[id])[0].state,"live");
     assert.equal(r.observe(owner,token,[],undefined,id)[0].state,"closed");
     assert.equal(r.release(owner,token),true);

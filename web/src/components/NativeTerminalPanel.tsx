@@ -6,6 +6,10 @@ import { openTerminalStream } from "../lib/native-terminal-stream";
 type View = { enabled: boolean; online: boolean; sessions: string[]; id?: string; output?: string; styledOutput?: string; unavailable?: boolean; operationBlocked?: boolean; policy?: {limit:number;lifetimeSeconds:number} };
 
 export function NativeTerminalPanel({ botId }: { botId: string }) {
+  return <ScopedTerminalPanel key={botId} botId={botId}/>;
+}
+
+function ScopedTerminalPanel({ botId }: { botId: string }) {
   const t = useT();
   const base = "/bots/" + enc(botId) + "/terminals";
   const [view, setView] = useState<View | null>(null);
@@ -30,7 +34,7 @@ export function NativeTerminalPanel({ botId }: { botId: string }) {
   useEffect(() => {
     active.current = true;
     const ac = new AbortController();
-    api<View>("GET", base, undefined, ac.signal).then(r => { if (!ac.signal.aborted) setView(r); }).catch(() => {});
+    api<View>("GET", base, undefined, ac.signal).then(r => { if (!ac.signal.aborted) setView(r); }).catch(e => { if (!ac.signal.aborted) setError(errText(e)); });
     api<{profiles:{id:string;host:string;port:number;username:string}[]}>("GET","/bots/"+enc(botId)+"/terminal-ssh-profiles",undefined,ac.signal).then(r=>{if(!ac.signal.aborted)setProfiles(r.profiles);}).catch(()=>{});
     return () => { active.current = false; ac.abort(); };
   }, [base,botId]);
@@ -42,14 +46,16 @@ export function NativeTerminalPanel({ botId }: { botId: string }) {
   };
   const path = (id: string) => base + "/" + enc(id);
   const capture = async (id: string) => {
+    if (!active.current) return;
     const r = await api<View>("GET", path(id));
     if (active.current) { setView(r); setOutput(r.styledOutput ?? r.output ?? ""); setSelected(id); }
   };
   const input = async (value:{text:string}|{key:string})=>{
+    if (!active.current) throw Error("Terminal view closed.");
     if(stream.current?.ready()) await stream.current.input(value);
     else await api("POST",path(selected)+"/input",value);
   };
-  if (!view?.enabled) return null;
+  if (!view?.enabled) return error ? <p role="alert" className="card-error">{error}</p> : null;
   const limit = view.policy?.limit ?? 4;
   const minutes = (view.policy?.lifetimeSeconds ?? 3600) / 60;
   const unavailable = !!view.unavailable || !!view.operationBlocked;
@@ -58,13 +64,13 @@ export function NativeTerminalPanel({ botId }: { botId: string }) {
     <p className="muted wb-small">{t("terminal.limit", {n: String(limit), minutes: String(Math.round(minutes * 100) / 100)})}</p>
     <div className="wb-card-actions">
       <button type="button" className="btn btn-small" disabled={busy || unavailable || view.sessions.length >= limit} onClick={() => void act(async () => {
-        const r = await api<View>("POST", base); if (active.current) { setView(r); setDraft(""); } if (r.id) await capture(r.id);
+        const r = await api<View>("POST", base); if (active.current) { setView(r); setDraft(""); } if (active.current && r.id) await capture(r.id);
       })}>{t("terminal.new")}</button>
       <button type="button" className="btn btn-small" disabled={busy} onClick={() => void act(async () => {
         const r = await api<View>("GET", base);
         if (!active.current) return;
         setView(r);
-        if (r.sessions.includes(selected)) { await capture(selected); setReconnect(n=>n+1); } else { setSelected(""); setOutput(""); setDraft(""); }
+        if (r.sessions.includes(selected)) { await capture(selected); if(active.current)setReconnect(n=>n+1); } else { setSelected(""); setOutput(""); setDraft(""); }
       })}>{t("terminal.refresh")}</button>
     </div>
     {view.operationBlocked && <p className="card-error" role="alert">{t("terminal.operationBlocked")}</p>}
@@ -74,7 +80,7 @@ export function NativeTerminalPanel({ botId }: { botId: string }) {
       <select aria-label="SSH" value={profile} onChange={e=>setProfile(e.target.value)} disabled={busy}>
         <option value="">SSH</option>{profiles.map(p=><option key={p.id} value={p.id}>{p.id} · {p.username}@{p.host}:{p.port}</option>)}
       </select>
-      <button type="button" className="btn btn-small" disabled={busy||!profile||unavailable||view.sessions.length>=limit} onClick={()=>void act(async()=>{const r=await api<View>("POST",base+"/ssh",{profile});if(active.current){setView(r);setDraft("");}if(r.id)await capture(r.id);})}>{t("terminal.new")} SSH</button>
+      <button type="button" className="btn btn-small" disabled={busy||!profile||unavailable||view.sessions.length>=limit} onClick={()=>void act(async()=>{const r=await api<View>("POST",base+"/ssh",{profile});if(active.current){setView(r);setDraft("");}if(active.current&&r.id)await capture(r.id);})}>{t("terminal.new")} SSH</button>
     </div>}
     <select aria-label={t("terminal.select")} value={selected} disabled={busy} onChange={e => {
       const id=e.target.value; setSelected(id); setOutput(""); setDraft(""); if(id) void act(() => capture(id));
