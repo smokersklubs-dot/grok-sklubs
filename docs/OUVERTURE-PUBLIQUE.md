@@ -11,7 +11,7 @@ d'ordinateurs gratuits (`server/test/public-signup-off.test.ts` le vérifie).
 Code : `server/src/publicsignup.ts` (page d'accueil, Turnstile, limites, vérification obligatoire, nettoyage des comptes
 non confirmés, première prise en main), `server/src/freecomputers.ts` (ordinateurs gratuits),
 `server/src/migrations/013-public-signup.ts`, `014-email-gate.ts`,
-`web/src/components/Landing.tsx`, `Turnstile.tsx`, `VerifyEmail.tsx`, `Onboarding.tsx`.
+`web/src/components/Landing.tsx` (sections dans `web/src/components/landing/`, DA décrite dans [DESIGN.md](DESIGN.md)), `Turnstile.tsx`, `VerifyEmail.tsx`, `Onboarding.tsx`.
 Tests : `server/test/public-signup.test.ts`, `public-signup-off.test.ts`, `google-login.test.ts`, `free-computers.test.ts`,
 et la suite d'isolation (`isolation.test.ts`, rejouée en mode hébergé : elle vérifie route par route qu'un compte non
 confirmé reçoit 403 partout sauf sur les routes permises). Captures : `docs/screenshots/ouverture-publique/`.
