@@ -41,6 +41,7 @@ import { memberPrefs } from "./037-member-prefs.js";
 import { audienceHolds } from "./038-audience-holds.js";
 import { missionBoards } from "./039-mission-boards.js";
 import { missionPlans } from "./040-mission-plans.js";
+import { missionReporting } from "./041-mission-reporting.js";
 
 /**
  * Versioned migrations (SK-P0-05). The database's version is SQLite's own `PRAGMA user_version` (0 on a database made
@@ -94,6 +95,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 38, name: "audience-holds", up: audienceHolds },
   { version: 39, name: "mission-boards", up: missionBoards },
   { version: 40, name: "mission-plans", up: missionPlans },
+  { version: 41, name: "mission-reporting", up: missionReporting },
 ];
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 

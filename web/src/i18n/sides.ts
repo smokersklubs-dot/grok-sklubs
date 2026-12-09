@@ -14,4 +14,5 @@ export const SIDE_TABLES = {
   gloss: "web/src/lib/glossary.ts",
   work: "web/src/components/WorkContext.tsx",
   mission: "web/src/components/MissionWorkspace.tsx",
+  missionbrief: "web/src/components/PrimaryMissionBriefs.tsx",
 };

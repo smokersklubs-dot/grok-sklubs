@@ -1,3 +1,4 @@
+import { PrimaryMissionBriefs } from "./PrimaryMissionBriefs";
 import { MuteMenuItems } from "./ChatMute";
 import { ConversationsModal } from "./Conversations"; import { PinnedStrip } from "./MessagePinDelete";
 import { useEffect, useState } from "react"; import { trackUnread } from "../lib/chatreading";
@@ -154,6 +155,7 @@ export function ChatView() {
         </span>
       </header>
       {bot.kind === "agent" && !bot.access && <WorkContext key={bot.id + ":" + bot.model} bot={bot} />}
+      {bot.kind==="agent"&&bot.primary&&!bot.access&&<PrimaryMissionBriefs key={bot.id} botId={bot.id}/>}
       {finding && <FindBar key={bot.id} botId={bot.id} />}
       <PinnedStrip rows={thread?.rows ?? []} />
       {convs && <ConversationsModal bot={bot} onClose={() => setConvs(false)} />}<SelfCheckHost />

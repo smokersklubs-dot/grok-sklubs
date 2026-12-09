@@ -2,9 +2,11 @@ import type { Hono } from "hono";
 import { bots, rows, type UserRecord } from "./store.js";
 import { plans } from "./agent/mission-supervisor-tools.js";
 import { boards } from "./agent/mission-board-tools.js";
+import { reporting } from "./agent/mission-reporting-runtime.js";
 // Register only after session/account middleware.
 export function registerMissionBoardRoutes(api:Hono<any>){
  api.get("/mission-boards",c=>{c.header("Cache-Control","no-store");return c.json({boards:boards.ownerList((c.get("user") as UserRecord).id)});});
+ api.get("/mission-briefs",c=>{c.header("Cache-Control","no-store");const owner=(c.get("user") as UserRecord).id,primary=bots.primary(owner);return c.json({cards:primary?reporting.cards(owner,primary.id):[],available:process.env.MA03_REPORTING_ENABLED==="1"});});
  api.get("/mission-boards/:id",c=>{
   c.header("Cache-Control","no-store");
   try{const owner=(c.get("user") as UserRecord).id,after=c.req.query("after"),detail=boards.ownerRead(owner,c.req.param("id"),after===undefined?0:Number(after));

@@ -21,7 +21,7 @@ type WorkTrigger =
    * `resumeOf`: "steps" when it picks up work stopped at the step limit (a routine does that once, by itself); "spend"
    * when the user chose to continue at a spend checkpoint. `spendScope`: the piece of work it goes on billing to.
    */
-  | { kind: "system"; text: string; depth?: number; tainted?: boolean; thread?: number; resumeOf?: "steps" | "spend"; spendScope?: string; /** The origin of the work it continues (see Turn.origin). */ origin?: string;
+  | { kind: "system"; text: string; missionReport?: {board:string;batch:string;generation:number}; depth?: number; tainted?: boolean; thread?: number; resumeOf?: "steps" | "spend"; spendScope?: string; /** The origin of the work it continues (see Turn.origin). */ origin?: string;
       /** Goal mode: a round of that goal (goals.ts); skipped if the goal was paused or stopped meanwhile. */ goalRound?: string;
       /** The background jobs this message reports the end of (jobs.ts); sent again later if the bot waits on the user. */ jobIds?: string[];
       /** Usage caps (usagecaps.ts): no person started this (a check-in, mail to the bot, a bot's post or report). */ unattended?: boolean;
