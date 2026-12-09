@@ -10,7 +10,8 @@
     "test:browser": "node --test browser.test.mjs",
     "playtest": "node playtest-cli.mjs",
     "export:godot": "node godot3d-cli.mjs",
-    "test:godot": "node godot3d-qualify.mjs"
+    "test:godot": "node godot3d-qualify.mjs",
+    "test:repair": "node repair-qualify.mjs"
   },
   "dependencies": {
     "three": "0.180.0",
