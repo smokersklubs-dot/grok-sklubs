@@ -33,6 +33,21 @@ services:
       MONSERVICE_BASE_URL: "${MONSERVICE_BASE_URL:-}"
       MONSERVICE_API_KEY: "${MONSERVICE_API_KEY:-}"
       MONSERVICE_MODELS: "${MONSERVICE_MODELS:-}"
+      # « Qwen (serveur privé) » : ton Qwen auto-hébergé (service qwen4-pilote), 0 € par message, voir docs/intelligence/QWEN-PRIVE.md.
+      # Trouvé tout seul à son adresse interne « qwen-gateway:8000 » dès que Sklubot est sur le réseau « sklubot-qwen-private »
+      # (bloc « networks » plus bas). La passerelle exige sa clé : QWEN_GATEWAY_TOKEN = la valeur de GATEWAY_TOKEN de qwen4-pilote.
+      QWEN_GATEWAY_TOKEN: "${QWEN_GATEWAY_TOKEN:-}"
+      # Facultatifs : autre adresse/port (QWEN_GATEWAY_HOST=off pour l'éteindre) ; 1 pour l'ouvrir aussi aux clients (CPU limité).
+      QWEN_GATEWAY_HOST: "${SKLUBOT_QWEN_GATEWAY_HOST:-}"
+      QWEN_GATEWAY_PORT: "${SKLUBOT_QWEN_GATEWAY_PORT:-}"
+      QWEN_PRIVATE_FOR_CUSTOMERS: "${SKLUBOT_QWEN_PRIVATE_FOR_CUSTOMERS:-0}"
+      # Intelligence centrale (SKLUBOT AI OS, D02) : avec ces deux valeurs, chaque réponse Qwen passe par l'orchestrateur
+      # central (« ai-orchestrator:8000 » sur le même réseau privé) : file unique, droits et budget de cette application.
+      # Vides : appel direct de la passerelle, comme avant. CONTABO_ORCHESTRATOR_TOKEN = la clé client « sklubot ».
+      CONTABO_ORCHESTRATOR_HOST: "${SKLUBOT_CONTABO_ORCHESTRATOR_HOST:-}"
+      CONTABO_ORCHESTRATOR_PORT: "${SKLUBOT_CONTABO_ORCHESTRATOR_PORT:-8000}"
+      CONTABO_ORCHESTRATOR_TOKEN: "${CONTABO_ORCHESTRATOR_TOKEN:-}"
+      CONTABO_ORCHESTRATOR_TIMEOUT_MS: "${SKLUBOT_CONTABO_ORCHESTRATOR_TIMEOUT_MS:-900000}"
       # Comptes gratuits (docs/DEPLOIEMENT.md) : clé OpenRouter du serveur, utilisée seulement avec des modèles gratuits.
       OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
       FREE_MODELS: "${SKLUBOT_FREE_MODELS:-}"
@@ -150,6 +165,9 @@ services:
       - default
       - docker
       - voice
+      # Qwen privé : réseau interne partagé avec la passerelle de qwen4-pilote (il existe sur ce serveur : la passerelle
+      # en dépend). Sur une installation sans qwen4-pilote, retirer cette ligne et le réseau « qwen-private » plus bas.
+      - qwen-private
     expose:
       - "3000"
     healthcheck:
@@ -313,6 +331,10 @@ services:
       - voice
 
 networks:
+  # Qwen privé (docs/intelligence/QWEN-PRIVE.md) : réseau interne partagé avec la seule passerelle Qwen (alias qwen-gateway).
+  qwen-private:
+    external: true
+    name: sklubot-qwen-private
   default:
     name: sklubot_net
   # Interne : l'application et le proxy Docker seulement (pas les ordinateurs des bots, pas Internet).

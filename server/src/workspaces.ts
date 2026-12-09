@@ -3,6 +3,8 @@ import { setAudience } from "./bus.js"; import { isPrivateMemberText, memberChat
 import { config } from "./config.js";
 import { bots, newId, now, publicBot, randomToken, rows, sha256, users, type BotRecord } from "./store.js";
 import { ROLE_PERMISSIONS, WORKSPACE_ROLES, type ApprovalRule, type Bot, type BotShare, type MemberUsage, type SharedAccess, type Workspace, type WorkspaceAdmin, type WorkspaceAuditEntry, type WorkspaceInvite, type WorkspaceMember, type WorkspaceResource, type WorkspaceRole } from "./shared.js";
+import { requirePlanFeature } from "./hosted.js";
+import { memberPrefs } from "./memberprefsstore.js";
 
 /**
  * Workspaces (wave 6): bots shared among several people.
@@ -157,6 +159,8 @@ export const workspaces = {
       }
       // Resources they shared stop being shared.
       q.run("DELETE FROM workspace_resources WHERE workspace_id = ? AND shared_by = ?", ws.id, targetId);
+      // V1-040: what the workspace's bots kept about them (memberprefs.ts) goes with them.
+      memberPrefs.forgetInWorkspace(ws.id, targetId);
     });
     const redacted = purge ? purgeMemberMessages(ws.id, targetId) : 0;
     wsAudit(ws.id, actorId, "member", self ? `${email} left` : purge ? `${email} removed and their data deleted (${redacted} message(s))` : `${email} removed`);
@@ -245,6 +249,7 @@ export const shares = {
   set(bot: BotRecord, actorId: string, f: { workspaceId?: unknown; access?: unknown; memberIds?: unknown; approvals?: unknown }): BotShare {
     if (bot.userId !== actorId) deny("That bot does not exist.");
     if (bot.kind !== "agent" || bot.hidden) throw new WorkspaceError(400, "Only one of your own bots can be shared.");
+    requirePlanFeature(actorId, "sharedAgents"); // V1-002: the plan's « bots partagés » switch
     const { ws } = requireRole(String(f.workspaceId ?? ""), actorId, (p) => p.botSettings || p.talk);
     const members = new Set(workspaces.memberIds(ws.id));
     const list = Array.isArray(f.memberIds) ? [...new Set(f.memberIds.filter((m): m is string => typeof m === "string" && members.has(m) && m !== actorId))].slice(0, 500) : [];
@@ -253,6 +258,7 @@ export const shares = {
     q.run(`INSERT INTO bot_shares (bot_id, workspace_id, access, members, approvals, created_at) VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT(bot_id) DO UPDATE SET workspace_id = excluded.workspace_id, access = excluded.access, members = excluded.members, approvals = excluded.approvals`,
       bot.id, ws.id, access, JSON.stringify(list), approvals, now());
+    memberPrefs.forgetBotOutside(bot.id, ws.id); // V1-040: lines kept through another workspace go
     wsAudit(ws.id, actorId, "share", `${bot.name} shared (${access === "all" ? "everyone" : `${list.length} member(s)`}, approvals: ${approvals})`);
     return shares.of(bot.id)!;
   },
@@ -260,6 +266,7 @@ export const shares = {
     const r = shareRow(bot.id);
     if (!r) return;
     q.run("DELETE FROM bot_shares WHERE bot_id = ?", bot.id);
+    memberPrefs.forgetBotOutside(bot.id, null); // V1-040: no one of a workspace uses it any more
     wsAudit(r.workspace_id, actorId, "share", `${bot.name} is private again`);
   },
 };

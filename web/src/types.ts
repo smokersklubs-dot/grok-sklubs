@@ -15,6 +15,7 @@ export type * from "../../server/src/skillhealthtypes";
 /** L162 « Canaux »: Slack, Discord, IMAP and who besides the owner may talk to a bot (channelroutes.ts). */
 export type * from "../../server/src/channeltypes";
 export type * from "../../server/src/channelgrouptypes";
+export type * from "../../server/src/channelhandofftypes";
 export type * from "../../server/src/viewtypes";
 /** Cards the bots keep on the dashboard (botcards.ts). */
 export type * from "../../server/src/botcardtypes";

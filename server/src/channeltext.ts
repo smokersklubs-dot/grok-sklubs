@@ -37,9 +37,26 @@ const FR: Record<string, string> = {
   "🔒 Files are not taken in a group: send them to {bot} in a direct message.": "🔒 Les fichiers ne sont pas pris dans un groupe : envoie-les à {bot} en message privé.",
   "Conversation with {name} on {channel}": "Conversation avec {name} sur {channel}",
   "{name} asks to talk to {bot} on {channel} (code {code}).": "{name} demande à parler à {bot} sur {channel} (code {code}).",
+  // Matrix (matrix.ts): no buttons, no end-to-end encryption, the homeserver and access token typed in the settings.
+  "Answer “yes” or “no” (as a reply to this message if several questions wait).": "Réponds « oui » ou « non » (en réponse à ce message si plusieurs questions attendent).",
+  "🔒 This room is end-to-end encrypted: {bot} cannot read it. Create a room with encryption turned off, invite {bot} there and write to it in that room.":
+    "🔒 Ce salon est chiffré de bout en bout : {bot} ne peut pas le lire. Crée un salon sans chiffrement, invites-y {bot} et écris-lui dans ce salon.",
+  "Enter the homeserver address (for example https://matrix.org).": "Indique l'adresse du serveur d'accueil (par exemple https://matrix.org).",
+  "That does not look like a Matrix access token (Element → Settings → Help & About → Advanced → Access token).": "Ce n'est pas un jeton d'accès Matrix (Element → Paramètres → Aide et à propos → Avancé → Jeton d'accès).",
+  "The homeserver refused this access token ({why}).": "Le serveur d'accueil refuse ce jeton d'accès ({why}).",
+  "The homeserver address points to a private or local network: refused.": "L'adresse du serveur d'accueil pointe vers un réseau privé ou local : refusé.",
+  "Could not reach the homeserver ({why}).": "Impossible de joindre le serveur d'accueil ({why}).",
+  // Signal (signal.ts): the owner's signal-cli REST service and the bot's number, typed in the settings.
+  "Enter the bot's Signal number in international format (for example +33600000000).": "Indique le numéro Signal du bot au format international (par exemple +33600000000).",
+  "Enter the address of the Signal service (for example http://signal-api:8080).": "Indique l'adresse du service Signal (par exemple http://signal-api:8080).",
+  "The Signal service is on a private network: only the owner of this server can connect one. Use a public https:// address instead.": "Le service Signal est sur un réseau privé : seul le propriétaire de ce serveur peut en relier un. Utilise plutôt une adresse publique en https://.",
+  "A Signal service on the internet must use an https:// address.": "Un service Signal sur Internet doit avoir une adresse en https://.",
+  "Could not reach the Signal service ({why}).": "Impossible de joindre le service Signal ({why}).",
+  "This address does not answer like the signal-cli REST API ({why}).": "Cette adresse ne répond pas comme l'API REST signal-cli ({why}).",
+  "The number {number} is not registered in this Signal service: register or link it there first.": "Le numéro {number} n'est pas enregistré dans ce service Signal : enregistre-le ou relie-le d'abord dans le service.",
 };
 
 export const chText = (locale: Locale | undefined, en: string, vars: Record<string, string | number> = {}) =>
   localize(locale, en, FR).replace(/\{(\w+)\}/g, (_m, k) => String(vars[k] ?? ""));
 
-export const CHANNEL_LABEL: Record<string, string> = { telegram: "Telegram", slack: "Slack", discord: "Discord", imap: "IMAP" };
+export const CHANNEL_LABEL: Record<string, string> = { telegram: "Telegram", slack: "Slack", discord: "Discord", matrix: "Matrix", signal: "Signal", imap: "IMAP" };

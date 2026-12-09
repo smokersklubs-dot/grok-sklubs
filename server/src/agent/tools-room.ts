@@ -4,7 +4,7 @@ import { audit, bots, clip, rows, type BotRecord } from "../store.js";
 import { isPaused } from "./loop.js";
 import { addressesNoBot, postBudget, roomChannel } from "./roombudget.js";
 import { MAX_HOPS, wakeInRoom } from "./team.js";
-import type { BuiltinTool } from "./tools.js"; import { scrubHandoff } from "./handoffscrub.js";
+import type { BuiltinTool } from "./tools.js"; import { scrubHandoff } from "./handoffscrub.js"; import { channelHandoffTools } from "./tools-handoff.js"; // V1-013 in Slack / Discord threads
 
 /**
  * Hand-off between members of a group chat (spec 09 V1-013 / V1-014), kept apart from tools.ts: a member hands the
@@ -58,4 +58,5 @@ export const roomTools: BuiltinTool[] = [
       return { content: `Handed over to ${to.name}.`, summary: `${room.name} → ${to.name}`, endTurn: true };
     },
   },
+  ...channelHandoffTools,
 ];

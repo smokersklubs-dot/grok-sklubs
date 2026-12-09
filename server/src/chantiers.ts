@@ -1,3 +1,4 @@
+import { isPrivateBot } from "./agent/privatebots.js";
 /**
  * « Chantier » — the data model (tables created at module load, the house pattern), the plan check, the graph helpers,
  * the lessons and the metrics. The runner (chantierrunner.ts) moves tasks along; the planner (chantierplanner.ts) writes
@@ -253,6 +254,7 @@ function checkProblem(c: CodeCheck, keys: Set<string>): string | null {
     case "same_order": return !c.path || !c.field || !c.other?.path || !c.other.field ? "needs path, field, other.path and other.field" : null;
     case "text_present": return !c.path || (!c.texts?.length && !c.textsOf?.path) ? "needs a path and texts or textsOf" : null;
     case "image_size": return !c.width || !c.height ? "needs width and height" : null;
+    case "claims_supported": return c.path ? null : "no path";
   }
   return null;
 }
@@ -400,4 +402,20 @@ export function viewOf(c: ChantierRecord): ChantierView {
 export function summaryOf(c: ChantierRecord): ChantierSummary {
   const ts = tasks.of(c.id);
   return { id: c.id, title: c.title, status: c.status, tasks: c.plan?.tasks.length ?? ts.length, accepted: ts.filter((t) => t.state === "accepted").length, blocked: ts.filter((t) => t.state === "blocked").length, openDecisions: decisions.openCount(c.id), createdAt: c.createdAt };
+}
+
+
+/** Chief of Staff proposals may only use the owner's visible, non-private agents.
+ * Ordinary Chantiers retain their existing policy. A lookup never grants execution. */
+export function isStrategicChantier(c: Pick<ChantierRecord,"id"|"userId">): boolean {
+  if (!q.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='chief_objectives'")) return false;
+  return !!q.get("SELECT 1 FROM chief_objectives WHERE user_id=? AND chantier_id=?", c.userId,c.id);
+}
+export function strategicAgentAllowed(userId:string,id:string):boolean {
+  const b=bots.owned(userId,id);
+  return !!b && b.kind==="agent" && !b.hidden && !b.parentId && !isPrivateBot(id);
+}
+export function strategicPlanAllowed(c:Pick<ChantierRecord,"id"|"userId"|"plannerBotId">,plan:ChantierPlan):boolean{
+  return !isStrategicChantier(c) || (strategicAgentAllowed(c.userId,c.plannerBotId) &&
+    plan.tasks.every(t=>strategicAgentAllowed(c.userId,t.botId)&&(!t.reviewerBotId||strategicAgentAllowed(c.userId,t.reviewerBotId))));
 }

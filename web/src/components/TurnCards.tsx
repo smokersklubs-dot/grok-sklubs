@@ -2,7 +2,7 @@ import { useState, type ReactElement } from "react";
 import { api, errText } from "../api";
 import { useT } from "../i18n";
 import type { Card, RowBody } from "../types";
-import { Icon } from "./Icon";
+import { Icon } from "./Icon"; import { AudienceHoldPanel } from "./ShareCheck";
 import { useTick } from "./ui";
 import "./TurnCards.css";
 
@@ -176,6 +176,7 @@ export function TurnNoticeActions({ action, botId, seq, readOnly }: { action: No
     setBusy(true); setFailed(null);
     try { await api(method, path, body); } catch (e) { setFailed(errText(e)); setBusy(false); }
   };
+  if (action.kind === "audience") return <AudienceHoldPanel action={action} botId={botId} readOnly={readOnly} />; // V1-062 (server audiencecheck.ts)
   if (readOnly) return null;
   let button: ReactElement | null = null;
   if (action.kind === "continue" && action.auto && action.status === "pending")

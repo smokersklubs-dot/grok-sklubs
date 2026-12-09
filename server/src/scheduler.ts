@@ -3,7 +3,8 @@ import { emit } from "./bus.js";
 import { computerKind, sweepIdleDesktops } from "./computer.js";
 import { config } from "./config.js";
 import { isValidTimezone, localParts, nextRun } from "./cron.js"; import { belowFloor, lastScheduled, nextFlooredRun, tooSoon, watchEvery } from "./routinefloor.js";
-import { q } from "./db.js";
+import { q, db } from "./db.js";
+import { purgeAskRecoveryText } from "./agent/ask-recovery-retention.js";
 import { enqueue, hostedHoldsBot, isPaused } from "./agent/loop.js";
 import { hostedTick, postStopNotice } from "./hosted.js";
 import { sweepUnverified } from "./publicsignup.js";
@@ -431,6 +432,9 @@ export function startScheduler() {
   setInterval(guard(tickCheckins), 60_000).unref();
   setInterval(guard(tickDigests), 60_000).unref();
   setInterval(guard(consolidationSweep), 60_000).unref();
+  // Reuse the native scheduler; cleanup has no execution or communication side effects.
+  guard(() => purgeAskRecoveryText(db))();
+  setInterval(guard(() => purgeAskRecoveryText(db)), 60_000).unref();
   setInterval(guard(sweepIdleDesktops), 60_000).unref();
   // L95 (computerhours.ts): computer hours counted each minute (cap enforced); computers no bot owns stopped hourly.
   if (computerKind() === "linux") { setInterval(guard(() => tickComputerHours()), 60_000).unref(); guard(() => stopOrphanComputers())(); setInterval(guard(() => stopOrphanComputers()), 3_600_000).unref(); }
@@ -439,6 +443,8 @@ export function startScheduler() {
   setInterval(guard(async () => (await import("./engineauthwatch.js")).checkEngineSignIns(dueEntries())), 5 * 60_000).unref();
   // Work left waiting for hours (an approval, a running turn) gets one reminder.
   setInterval(guard(() => { remindStuck(); }), 60_000).unref();
+  // Reconcile missed mission events; do not restart or duplicate agent turns.
+  setInterval(guard(async () => (await import("./chantierrunner.js")).reconcileChantierGoals()), 60_000).unref();
   // Proactive nudges: quiet read-only preparation passes for the bots that have them on, and snoozed nudges coming back.
   setInterval(guard(nudgeSweep), 5 * 60_000).unref();
   // Hosted mode: subscription statuses move by date (trial → active / past_due → suspended); nothing when it is off.

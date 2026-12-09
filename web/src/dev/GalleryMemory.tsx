@@ -38,7 +38,7 @@ export function promptViewFixture(o: FixtureOptions, empty: boolean): PromptView
   const memTokens = empty ? 0 : 31;
   return { parts, totalChars: parts.reduce((n, p) => n + p.chars, 0), totalTokens: parts.reduce((n, p) => n + p.tokens, 0),
     memory: { total: empty ? 0 : 212, shown: empty ? 0 : 37, hidden: empty ? 0 : 175, chars: memTokens * 4, tokens: memTokens, lines: [] },
-    context: { chars: 120_000, tokens: 30_000, compactAt: 300_000, percent: 40 }, profileShared: true, noLearn: false };
+    context: { chars: 120_000, tokens: 30_000, compactAt: 300_000, percent: 40 }, profileShared: true, noLearn: false, autoLearn: true };
 }
 
 export const semanticFixture = (empty: boolean): SemanticSetting => (empty ? { enabled: false, provider: null, model: null } : { enabled: false, provider: "OpenAI", model: "text-embedding-3-small" });

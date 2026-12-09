@@ -50,6 +50,9 @@ export function controlSocket(botId: string, open: boolean) {
   announce(botId, before);
 }
 
+/** Live screens open in control mode right now (vnc.ts): the phone size (screenfit.ts) is only for an open one. */
+export const controlStreams = (botId: string) => sockets.get(botId) ?? 0;
+
 /** The viewer is in control mode (renewed while it stays there). */
 export function holdControl(botId: string) {
   const before = userDriving(botId);

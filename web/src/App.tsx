@@ -17,7 +17,7 @@ import { DetailsPanel } from "./components/DetailsPanel"; import { ErrorBoundary
 import { ConnectorsModal, CreateBotModal, CreateRoomModal } from "./components/Modals";
 import { CommandPalette } from "./components/CommandPalette";
 import { DuplicateBotModal } from "./components/DuplicateBotModal";
-import { ExportTemplateModal, TemplatesModal } from "./components/TeamTemplates";
+import { ExportTemplateModal, TemplatesModal } from "./components/TeamTemplates"; import { useTemplateLink } from "./components/TemplatePublish";
 import { CatalogueModal } from "./components/Catalogue";
 import { TeamMdImportModal, TeamMdShareModal } from "./components/TeamMarkdown";
 import { Sidebar } from "./components/Sidebar";
@@ -29,6 +29,7 @@ import { SurveillanceView } from "./components/SurveillanceView";
 import { CommandView } from "./components/CommandView";
 import { AnnouncementsView } from "./components/AnnouncementsView";
 import { SiteAnnouncementBanner } from "./components/AnnouncementCard";
+import { UpdateReady } from "./components/UpdateReady";
 import { useAnnouncements } from "./lib/announcements";
 import { ThreadPanel } from "./components/ThreadPanel"; import { SideChat, useSideBots } from "./components/SideChat"; import { ChatLayoutsHost } from "./components/ChatLayouts"; import { layoutClass } from "./lib/sidechat";
 import { ChantierOverlay } from "./components/Chantier"; import { WorkBoardOverlay } from "./components/WorkBoard";
@@ -48,7 +49,7 @@ function entryFromUrl(): Entry {
   const p = new URLSearchParams(location.search);
   const auth = p.get("auth");
   if (auth === "login" || auth === "signup") return auth;
-  if (p.has("artifact") || p.get("studio") === "video") return "login";
+  if (p.has("artifact") || p.has("template") || p.get("studio") === "video") return "login"; // ?template=: a team template link (V1-073)
   if (p.get("connect") === "github" || p.get("connect") === "sklubs-crm") return "login";
   if (p.get("connect") === "claude" && p.get("bot")) return "login";
   if (p.get("invite") || p.get("plan_invite")) return "signup";
@@ -148,6 +149,7 @@ function Shell() {
   const sideBots = useSideBots(); const showSide = !activeArtifact && view === "chat" && hasBot && sideBots.length > 0; // L146 chats beside, a 2×2 grid from 1 400 px (SideChat.tsx)
   const showThread = !activeArtifact && !showSide && view === "chat" && hasBot && !!openThread;
   const showDetails = !activeArtifact && !showSide && view === "chat" && hasBot && detailsOpen && !showThread;
+  useTemplateLink(); // V1-073: ?template=… opens that template's preview (TemplatePublish.tsx)
   useEffect(() => {
     const url = new URL(location.href);
     if (url.searchParams.get("connect") !== "sklubs-crm") return;
@@ -159,6 +161,7 @@ function Shell() {
   return (
     <div className={`shell ${activeArtifact ? "has-artifact" : ""} ${showDetails || showThread ? "has-details" : ""} ${showSide ? layoutClass(sideBots.length) : ""} ${siteBanner ? "has-site-banner" : ""}`}>
       <SiteAnnouncementBanner />
+      <UpdateReady />
       <Sidebar />
       <ErrorBoundary area="main" resetKey={view}>{view === "tasks" ? <TasksView /> : view === "inbox" ? <InboxView /> : view === "docs" ? <LiveDocsView /> : view === "today" ? <TodayView /> : view === "command" ? <CommandView /> : view === "surveillance" && sentinel ? <SurveillanceView /> : view === "announcements" && author ? <AnnouncementsView /> : <ChatView />}</ErrorBoundary>
       {activeArtifact && <WorkspaceDock active={activeArtifact}/>}
@@ -172,7 +175,7 @@ function Shell() {
       {modal?.kind === "createBot" && <CreateBotModal onClose={close} />}
       {modal?.kind === "createRoom" && <CreateRoomModal onClose={close} />}
       {modal?.kind === "search" && <CommandPalette onClose={close} />}
-      {modal?.kind === "templates" && <TemplatesModal onClose={close} tab={modal.tab} />}
+      {modal?.kind === "templates" && <TemplatesModal key={modal.open ?? "gallery"} onClose={close} tab={modal.tab} open={modal.open} />}
       {modal?.kind === "catalogue" && <CatalogueModal onClose={close} tab={modal.tab} />}
       {modal?.kind === "exportTemplate" && <ExportTemplateModal onClose={close} sectionId={modal.sectionId} botIds={modal.botIds} />}
       {modal?.kind === "teamMdImport" && <TeamMdImportModal onClose={close} />}

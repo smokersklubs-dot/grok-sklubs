@@ -242,6 +242,13 @@ test("L88: « Ne rien retenir » stops learning and memory_save (an explicit « 
   const b = await fresh("Discret");
   assert.equal((await call("PUT", `/bots/${b.id}/memory-prefs`, { noLearn: true })).json.noLearn, true);
   assert.equal((await call("PUT", `/bots/${b.id}/memory-prefs`, { noLearn: true }, other)).status, 404);
+  // V1-081: the composer's indicator reads both flags from « Ce que reçoit ce bot »
+  const view = (await call("GET", `/bots/${b.id}/prompt-view`)).json;
+  assert.equal(view.noLearn, true);
+  assert.equal(view.autoLearn, true);
+  assert.equal((await call("PUT", "/memory-settings", { autoCapture: false })).status, 200);
+  assert.equal((await call("GET", `/bots/${b.id}/prompt-view`)).json.autoLearn, false);
+  assert.equal((await call("PUT", "/memory-settings", { autoCapture: true })).status, 200);
   user(b.id, "Je préfère les réunions le matin.");
   sidePrompts.length = 0;
   learnAnswer = JSON.stringify({ facts: [{ text: "Préfère les réunions le matin.", quote: "Je préfère les réunions le matin" }] });

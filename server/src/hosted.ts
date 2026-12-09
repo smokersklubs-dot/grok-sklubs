@@ -4,7 +4,7 @@ import path from "node:path";
 import { emit } from "./bus.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
-import { setProviderGate, type LlmProvider, type TurnResult } from "./llm/index.js"; import { FREE_ID, freeStopNotice } from "./freemodels.js";
+import { QWEN_PRIVATE_ID, setProviderGate, type LlmProvider, type TurnResult } from "./llm/index.js"; import { FREE_ID, freeStopNotice } from "./freemodels.js";
 import { NATIVE_FREE_LLM_ID } from "./llm/freellmapi-models.js";
 import type {
   AdminAuditEntry, AdminCustomer, HostedAccountView, HostedEstimates, HostedLegal, HostedNoticeAction, HostedPlan, HostedSettings,
@@ -41,6 +41,12 @@ export const hostedMode = () => process.env.HOSTED_MODE === "1" || process.env.H
 
 // ── Texts (English is the key; French below) ─────────────────────────────────────────────────────────────────────
 const FR: Record<string, string> = {
+  "Bots shared with your team": "Bots partagés avec ton équipe",
+  "Your bots join your video meetings": "Tes bots rejoignent tes réunions en visio",
+  "Your plan does not include sharing bots with a team. Change plan (the plans: /pricing), or ask the owner of this server to turn it on.":
+    "Ton offre ne comprend pas le partage de bots avec une équipe. Change d'offre (les offres : /pricing), ou demande à la personne qui gère ce serveur de l'activer.",
+  "Your plan does not include meetings: your bots cannot join one. Change plan (the plans: /pricing), or ask the owner of this server to turn it on.":
+    "Ton offre ne comprend pas les réunions : tes bots ne peuvent pas en rejoindre. Change d'offre (les offres : /pricing), ou demande à la personne qui gère ce serveur de l'activer.",
   "This month's AI budget of your plan ({budget} €) is used up on the service's AI keys. Top up your budget, switch this bot to your own API key (Settings → Models), or wait until {date}, when it starts again.":
     "Le budget IA du mois de ton offre ({budget} €) est épuisé sur les clés d'IA du service. Recharge ton budget, passe ce bot sur ta propre clé d'API (Réglages → Modèles), ou attends le {date}, quand il repart à zéro.",
   "Your account is suspended, so your bots are paused and nothing runs. You can still sign in, look at and export your data, or delete your account. To reactivate it, settle your subscription (Settings → Credits).":
@@ -199,7 +205,7 @@ const toPlan = (r: any): HostedPlan => ({
   id: r.id, kind: (["free", "included", "byok"].includes(r.kind) ? r.kind : "included") as PlanKind, nameFr: r.name_fr, nameEn: r.name_en,
   descriptionFr: r.description_fr, descriptionEn: r.description_en, priceEur: r.price_eur, aiBudgetEur: r.ai_budget_eur,
   maxBots: r.max_bots ?? null, maxAwakeComputers: oneAwake(r.max_awake_computers), storageGb: r.storage_gb ?? null, maxRoutines: r.max_routines ?? null,
-  public: !!r.public, position: r.position, archived: !!r.archived,
+  public: !!r.public, position: r.position, archived: !!r.archived, sharedAgents: r.shared_agents !== 0, meetings: r.meetings === 1,
 });
 const limitOrNull = (v: unknown, max: number, integer: boolean): number | null => {
   if (v === null || v === undefined || v === "") return null;
@@ -228,16 +234,17 @@ export const plans = {
       maxBots: pick("maxBots", (v) => limitOrNull(v, 10_000, true), null), maxAwakeComputers: oneAwake(pick("maxAwakeComputers", (v) => limitOrNull(v, 1000, true), null)),
       storageGb: pick("storageGb", (v) => limitOrNull(v, 100_000, false), null), maxRoutines: pick("maxRoutines", (v) => limitOrNull(v, 100_000, true), null),
       public: pick("public", (v) => !!v, true), position: pick("position", (v) => Math.round(num(v, 0, 1000, 0)), 0), archived: pick("archived", (v) => !!v, false),
+      sharedAgents: pick("sharedAgents", (v) => !!v, true), meetings: pick("meetings", (v) => !!v, false),
     };
     if (!p.nameFr || !p.nameEn) throw new HostedError(400, "Give the plan a name in French and in English.");
     const t = now();
-    q.run(`INSERT INTO plans (id, kind, name_fr, name_en, description_fr, description_en, price_eur, ai_budget_eur, max_bots, max_awake_computers, storage_gb, max_routines, public, position, archived, created_at, updated_at, updated_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET kind = excluded.kind, name_fr = excluded.name_fr, name_en = excluded.name_en,
+    q.run(`INSERT INTO plans (id, kind, name_fr, name_en, description_fr, description_en, price_eur, ai_budget_eur, max_bots, max_awake_computers, storage_gb, max_routines, public, position, archived, shared_agents, meetings, created_at, updated_at, updated_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET kind = excluded.kind, name_fr = excluded.name_fr, name_en = excluded.name_en,
       description_fr = excluded.description_fr, description_en = excluded.description_en, price_eur = excluded.price_eur, ai_budget_eur = excluded.ai_budget_eur,
       max_bots = excluded.max_bots, max_awake_computers = excluded.max_awake_computers, storage_gb = excluded.storage_gb, max_routines = excluded.max_routines,
-      public = excluded.public, position = excluded.position, archived = excluded.archived, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+      public = excluded.public, position = excluded.position, archived = excluded.archived, shared_agents = excluded.shared_agents, meetings = excluded.meetings, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
       p.id, p.kind, p.nameFr, p.nameEn, p.descriptionFr, p.descriptionEn, p.priceEur, p.aiBudgetEur, p.maxBots, p.maxAwakeComputers, p.storageGb, p.maxRoutines,
-      p.public ? 1 : 0, p.position, p.archived ? 1 : 0, t, t, by);
+      p.public ? 1 : 0, p.position, p.archived ? 1 : 0, p.sharedAgents ? 1 : 0, p.meetings ? 1 : 0, t, t, by);
     return plans.get(p.id)!;
   },
 };
@@ -492,7 +499,8 @@ export function operatorBlock(userId: string, extraUsd = 0): "budget" | "suspend
 // ── Model providers: who pays, and the gate ──────────────────────────────────────────────────────────────────────
 const providerOwner = (id: string) => q.get<{ user_id: string }>("SELECT user_id FROM user_providers WHERE id = ?", id)?.user_id ?? null;
 /** A provider the operator pays for, as seen by `userId`: the server's own, or someone else's provider lent to hosted accounts. */
-export const operatorPaid = (userId: string, providerId: string) => providerId !== FREE_ID && providerId !== NATIVE_FREE_LLM_ID && providerId !== "group" && (!providerId.startsWith("up-") || providerOwner(providerId) !== userId);
+// The owner's own Qwen server (qwen-private.ts) costs nothing per message: never counted against a customer's budget.
+export const operatorPaid = (userId: string, providerId: string) => providerId !== FREE_ID && providerId !== NATIVE_FREE_LLM_ID && providerId !== QWEN_PRIVATE_ID && providerId !== "group" && (!providerId.startsWith("up-") || providerOwner(providerId) !== userId);
 
 setProviderGate({
   allowed: (userId) => operatorKeysAllowed(userId),
@@ -648,6 +656,18 @@ export function planRoom(userId: string): { bots: number | null; maxBots: number
     maxBots, bots: maxBots === null ? null : Math.max(0, maxBots - countBots(userId)),
     maxRoutines, activeRoutines: maxRoutines === null ? null : Math.max(0, maxRoutines - countRoutines(userId)),
   };
+}
+/**
+ * Spec 09, V1-002: what the account's plan switches on. Off only in hosted mode, for a customer whose plan turns the
+ * feature off (an operator, a self-hosted server, an account without a plan: everything on). Throws the refusal.
+ */
+export const PLAN_FEATURE_REFUSAL = {
+  sharedAgents: "Your plan does not include sharing bots with a team. Change plan (the plans: /pricing), or ask the owner of this server to turn it on.",
+  meetings: "Your plan does not include meetings: your bots cannot join one. Change plan (the plans: /pricing), or ask the owner of this server to turn it on.",
+} as const;
+export const planAllows = (userId: string, feature: "sharedAgents" | "meetings"): boolean => limited(userId)?.[feature] !== false;
+export function requirePlanFeature(userId: string, feature: "sharedAgents" | "meetings"): void {
+  if (!planAllows(userId, feature)) throw new HostedError(403, PLAN_FEATURE_REFUSAL[feature], {}, "plan_feature");
 }
 /** The plan's refusal for `kind`, as the guards above throw it (for a check made before anything is created). */
 export const planLimitError = (kind: "bots" | "routines", n: number) => kind === "bots"

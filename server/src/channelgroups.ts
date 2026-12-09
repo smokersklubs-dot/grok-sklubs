@@ -81,10 +81,26 @@ function sayOnce(key: string): boolean {
 }
 
 /** How a service posts into one group chat. */
-export interface GroupSink { text(text: string): Promise<void> }
+export interface GroupSink {
+  text(text: string): Promise<void>;
+  /** V1-013 (channelhandoff.ts): where the next reply goes (Slack thread ts, Discord message answered), for another bot to follow. */
+  place?: string;
+  follow?(place: string): void;
+  /** How this bot is mentioned on its service (« <@U…> »). */
+  handle?: string;
+  /**
+   * Posts `text` with the first occurrence of each `plain` swapped for the service's own mention syntax (`raw`, built by
+   * Sklubot, never from the model's words: Slack escapes « < » in what the bot writes), notifying only `who` (Discord).
+   */
+  mention?(text: string, swaps: { plain: string; raw: string }[], who: { users: string[]; roles: string[] }): Promise<void>;
+}
 const sinks = new Map<ContactChannel, (bot: BotRecord, g: GroupRecord) => GroupSink | null>();
 export const registerGroupSink = (channel: ContactChannel, fn: (bot: BotRecord, g: GroupRecord) => GroupSink | null) => { sinks.set(channel, fn); };
 export const groupSinkFor = (bot: BotRecord, g: GroupRecord) => sinks.get(g.channel)?.(bot, g) ?? null;
+
+/** V1-013: what the bot is told about the channel on each message (its owner's other bots there, groups to call). */
+let hint: ((bot: BotRecord, g: GroupRecord) => string) | null = null;
+export const setGroupHint = (fn: (bot: BotRecord, g: GroupRecord) => string) => { hint = fn; };
 
 /** Services that must reconnect when a group's trigger changes (Discord asks for message content only when needed). */
 const changedHooks = new Map<ContactChannel, (botId: string) => void>();
@@ -161,7 +177,9 @@ export async function groupMessage(bot: BotRecord, channel: ContactChannel, m: G
   const role = m.isOwner
     ? `your owner, writing in the shared group chat "${g.name}" on ${CHANNEL_LABEL[channel]}: everyone in that group reads your reply; anything you do still asks your owner privately`
     : `someone in the group chat "${g.name}" on ${CHANNEL_LABEL[channel]} where your owner turned you on; everyone in that group reads your reply`;
-  submitMemberMessage(fresh, text, { id, name: who, role, workspace: `${CHANNEL_LABEL[channel]} · ${g.name}` }, false, thread);
+  let extra = "";
+  try { extra = hint?.(fresh, g) ?? ""; } catch (err) { console.error("[group hint]", (err as Error).message); }
+  submitMemberMessage(fresh, text, { id, name: who, role: role + extra, workspace: `${CHANNEL_LABEL[channel]} · ${g.name}` }, false, thread);
   if (isPaused(fresh)) await reply(chText(loc, "⏸ {bot} is paused: your message is kept and will be handled when it is resumed.", { bot: bot.name }));
   return "taken";
 }

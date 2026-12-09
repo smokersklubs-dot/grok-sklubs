@@ -33,13 +33,18 @@ import { portableArchives } from "./029-portable-archives.js";
 import { freeLlmApi } from "./030-freellmapi.js";
 import { studioJobs } from "./031-studio-jobs.js";
 import { connectorToolsCache } from "./032-connector-tools-cache.js";
-import { creativeDirector } from "./033-creative-director.js";
-import { creativeJobs } from "./034-creative-jobs.js";
-import { creativeDeliveries } from "./035-creative-deliveries.js";
-import { gameProjects } from "./036-game-projects.js";
-import { gameAssetBytes } from "./037-game-asset-bytes.js";
-import { gameCheckpoints } from "./038-game-checkpoints.js";
-import { assertCm07MigrationLineage, consolidateCm07Deliveries } from "./039-cm07-consolidation.js";
+import { validatedFacts } from "./033-validated-facts.js";
+import { planFeatures } from "./034-plan-features.js";
+import { reviewLists } from "./035-review-lists.js";
+import { publishedTemplates } from "./036-published-templates.js";
+import { memberPrefs } from "./037-member-prefs.js";
+import { audienceHolds } from "./038-audience-holds.js";
+import { nativeTerminalRegistry } from "./039-native-terminal-registry.js";
+import { agentAskReceipts, addAskHistoryAck } from "./040-agent-ask-receipts.js";
+import { addAskRecovery } from "./041-agent-ask-recovery.js";
+import { bindNativeTerminalSessions } from "./042-native-terminal-binding.js";
+import { assertNativeMigrationLineage } from "./lineage-guard.js";
+import { unifiedCreativeSchema, assertCompleteCreativeSchema, assertCreativeCopyLineage, unifiedCurrentCreativeSchema, assertCompleteCurrentCreativeSchema } from "./043-unified-creative-schema.js";
 
 /**
  * Versioned migrations (SK-P0-05). The database's version is SQLite's own `PRAGMA user_version` (0 on a database made
@@ -85,13 +90,19 @@ export const MIGRATIONS: Migration[] = [
   { version: 30, name: "freellmapi", up: freeLlmApi },
   { version: 31, name: "studio-jobs", up: studioJobs },
   { version: 32, name: "connector-tools-cache", up: connectorToolsCache },
-  { version: 33, name: "creative-director", up: creativeDirector },
-  { version: 34, name: "creative-jobs", up: creativeJobs },
-  { version: 35, name: "creative-deliveries", up: creativeDeliveries },
-  { version: 36, name: "game-projects", up: gameProjects },
-  { version: 37, name: "game-asset-bytes", up: gameAssetBytes },
-  { version: 38, name: "game-checkpoints", up: gameCheckpoints },
-  { version: 39, name: "compute-deliveries", up: consolidateCm07Deliveries },
+  { version: 33, name: "validated-facts", up: validatedFacts },
+  { version: 34, name: "plan-features", up: planFeatures },
+  { version: 35, name: "review-lists", up: reviewLists },
+  { version: 36, name: "published-templates", up: publishedTemplates },
+  { version: 37, name: "member-prefs", up: memberPrefs },
+  { version: 38, name: "audience-holds", up: audienceHolds },
+  // Re-run the additive main migrations idempotently for pre-release databases that used draft numbers 37/38.
+  { version: 39, name: "native-terminal-registry", up(db) { memberPrefs(db); nativeTerminalRegistry(db); } },
+  { version: 40, name: "agent-ask-receipts", up(db) { audienceHolds(db); agentAskReceipts(db); addAskHistoryAck(db); } },
+  { version: 41, name: "agent-ask-recovery", up: addAskRecovery },
+  { version: 42, name: "native-terminal-binding", up: bindNativeTerminalSessions },
+  { version: 43, name: "unified-creative-schema", up: unifiedCreativeSchema },
+  { version: 44, name: "unified-current-creative-schema", up: unifiedCurrentCreativeSchema },
 ];
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 
@@ -140,7 +151,12 @@ export function migrate(db: DatabaseSync, dbPath: string, steps: Migration[] = M
   const latest = steps[steps.length - 1].version;
   const from = version(db);
   if (from > latest) throw new NewerDatabaseError(from, latest);
-  if (steps === MIGRATIONS) assertCm07MigrationLineage(db, from);
+  // Default production path only; custom migration fixtures keep their own contracts.
+  if (steps === MIGRATIONS) {
+    assertNativeMigrationLineage(db, from);
+    if (from >= 44) assertCompleteCurrentCreativeSchema(db);
+    else if (from >= 43) assertCompleteCreativeSchema(db);
+  }
   const pending = steps.filter((s) => s.version > from);
   if (!pending.length) return { from, to: from, applied: [], backup: null };
   const existing = hasTables(db);
@@ -159,4 +175,26 @@ export function migrate(db: DatabaseSync, dbPath: string, steps: Migration[] = M
     if (existing) log(`Database migration ${step.version} (${step.name}) applied.`);
   }
   return { from, to: latest, applied: pending.map((s) => `${s.version}-${s.name}`), backup };
+}
+
+/** Operator-only candidate for an isolated, reviewed offline database COPY.
+ * Never called by normal startup; the original database must remain untouched.
+ * Use the existing backup/transaction migrator, replay the additive native
+ * steps 33–42 (the common history 1–32 is identical), then converge at 44.
+ */
+export function reconcileCreativeCopy(db: DatabaseSync, dbPath: string): MigrateResult {
+  const from = version(db);
+  const opened = db.prepare("PRAGMA database_list").all().find(row => row.name === "main")?.file;
+  if (!dbPath.endsWith(".fin01-copy.sqlite") || !existsSync(dbPath) || typeof opened !== "string" ||
+      path.resolve(opened) !== path.resolve(dbPath)) throw new Error("Explicit offline .fin01-copy.sqlite database required");
+  assertCreativeCopyLineage(db, from);
+  const step: Migration = {version:44,name:"unified-creative-copy",up(d) {
+    // All these native migrations are additive and idempotent, including the draft repair steps.
+    for (const native of MIGRATIONS.filter(m => m.version >= 33 && m.version <= 42)) native.up(d);
+    unifiedCurrentCreativeSchema(d);
+    assertNativeMigrationLineage(d,44);
+    if (d.prepare("PRAGMA foreign_key_check").all().length) throw new Error("Convergence foreign key violation");
+    if (d.prepare("PRAGMA integrity_check").get()?.integrity_check !== "ok") throw new Error("Convergence integrity check failed");
+  }};
+  return migrate(db, dbPath, [step]);
 }

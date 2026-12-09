@@ -56,6 +56,16 @@ Exemple de planning :
   s'affiche tel qu'il a été écrit, avec une petite note qui dit pourquoi. Un bloc pas encore fermé (réponse en cours
   d'écriture) reste du texte jusqu'à sa fin. Un exemple de bloc placé **dans un autre bloc de code** n'est pas dessiné.
 - Tout le texte (titre, libellés) est affiché comme du texte, jamais comme du HTML.
+- **Interactif (V1-052)** : survoler un graphique à la souris, le **toucher** du doigt ou y aller au **clavier** (Tab,
+  puis les flèches, Début, Fin ; Échap ferme) affiche une bulle avec la valeur exacte : le libellé (avec le nom de l'axe
+  horizontal s'il y en a un), puis chaque série avec sa couleur, son nom et sa valeur avec l'unité. Camembert et anneau :
+  la part, sa valeur et son pourcentage (pas répété quand l'unité est déjà « % »). Planning : la tâche, son début et sa
+  fin. La colonne, la part ou la ligne visée est mise en avant, les autres sont estompées. Sur un graphique en barres ou
+  en courbe, la bulle se place **à côté** de la colonne, jamais par-dessus ses barres, et s'ouvre vers l'intérieur sur
+  les bords (390 px compris). Un lecteur d'écran entend le même texte (zone annoncée poliment). Un deuxième toucher au
+  même endroit, ou un toucher ailleurs, ferme la bulle.
+- Une réponse faite **seulement de graphiques** garde des graphiques en pleine largeur (avant : ils se réduisaient à
+  ~120 px dans une bulle aussi large que son contenu).
 
 ## Ce que savent les bots
 
@@ -66,6 +76,9 @@ quelle forme.
 ## Où est le code
 
 - `web/src/lib/chartspec.ts` : repérer les blocs dans un message, vérifier le JSON, échelles et parts (pur, sans React).
-- `web/src/components/ChatChart.tsx` (+ `.css`) : le dessin, la légende, le tableau, l'affichage d'un bloc refusé.
+- `web/src/components/ChatChart.tsx` (+ `.css`) : le dessin, la légende, le tableau, l'affichage d'un bloc refusé, la
+  bulle de survol (`Plot`).
+- `web/src/lib/charthover.ts` : quel point, quelle part ou quelle ligne est sous le pointeur, les touches, la place de la
+  bulle (pur, sans React).
 - `web/src/components/Transcript.tsx` : un message qui contient un bloc `chart` est découpé en Markdown et graphiques.
-- Tests : `web/scripts/chat-chart.test.mjs` ; galerie : `?dev=gallery&section=chat` (une réponse avec quatre graphiques).
+- Tests : `web/scripts/chat-chart.test.mjs`, `web/scripts/chat-chart-hover.test.mjs` ; galerie : `?dev=gallery&section=chat` (une réponse avec quatre graphiques).

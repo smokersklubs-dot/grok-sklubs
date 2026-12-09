@@ -1,3 +1,5 @@
+import { UnifiedStudio } from "./UnifiedStudio";
+import { ChiefOfStaff } from "./ChiefOfStaff";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { askConfirm } from "./AskDialog";
 import { api, errText } from "../api";
@@ -11,7 +13,7 @@ import { activityPhrase } from "./Transcript";
 import { BotAvatar } from "./Avatar";
 import { Icon, type IconName } from "./Icon";
 import { ExchangeModal, LinkLayer, LinkList } from "./CommandLinks";
-import { IncidentsSection } from "./Incidents"; import { ChantiersCommandStrip } from "./Chantier"; import { WorkBoardCommandStrip } from "./WorkBoard"; import { BotCardsSection } from "./BotCards";
+import { IncidentsSection } from "./Incidents"; import { ChantiersCommandStrip } from "./Chantier"; import { WorkBoardCommandStrip } from "./WorkBoard"; import { IntelligenceCommandStrip } from "./IntelligenceCenter"; import { BotCardsSection } from "./BotCards";
 import { resumeWidest, setPaused } from "./Pause";
 import { Empty, ErrorNote, IconButton, Loading, Modal, useTick } from "./ui";
 import "../styles/command.css";
@@ -149,7 +151,8 @@ export function CommandView() {
         {view && (
           <>
             <Kpis view={view} />
-            {owned && <><ChantiersCommandStrip /><WorkBoardCommandStrip /><BotCardsSection compact /></>}
+            <UnifiedStudio />
+            {owned && <><ChiefOfStaff /><ChantiersCommandStrip /><WorkBoardCommandStrip /><IntelligenceCommandStrip /><BotCardsSection compact /></>}
             {cards.length === 0 ? (
               <div className="cmd-empty">
                 <Empty icon="users" title={t("command.empty.title")}>{t("command.empty.text")}</Empty>
@@ -298,7 +301,7 @@ function BotCard({ card: c, view, now, onIncidents }: { card: CommandCard; view:
   return (
     <article className={`cmd-card is-${c.state}`} data-card={c.botId} aria-labelledby={titleId}>
       <header className="cmd-card-head">
-        <BotAvatar bot={avatar} size={46} badge />
+        <BotAvatar bot={avatar} size={46} badge missionState={c.state} />
         <div className="cmd-card-id">
           <h3 id={titleId} className="cmd-card-name">{c.name}</h3>
           {(c.label || c.shared) && <p className="cmd-card-role">{c.label || t("command.sharedBy", { owner: c.shared!.ownerName, ws: c.shared!.workspaceName })}</p>}

@@ -10,12 +10,12 @@ import "./RoutineDelivery.css";
  * Where a routine's result goes and « lire et préparer seulement » (server routinedelivery.ts), and the last run's
  * checklist Done / Blocked / Skipped (server agent/routinechecklist.ts). Shown under a routine in Settings → Routines.
  */
-const DESTS = ["thread", "chat", "telegram", "slack", "discord", "group", "file", "webhook", "none"] as const;
+const DESTS = ["thread", "chat", "telegram", "slack", "discord", "matrix", "signal", "group", "file", "webhook", "none"] as const;
 type Dest = (typeof DESTS)[number];
-interface Choices { telegram: boolean; slack: boolean; discord: boolean; groups: { id: string; label: string }[]; webhooks: { id: string; label: string }[] }
+interface Choices { telegram: boolean; slack: boolean; discord: boolean; matrix: boolean; signal: boolean; groups: { id: string; label: string }[]; webhooks: { id: string; label: string }[] }
 interface Delivery { dest: Dest; target: string; readOnly: boolean; choices: Choices }
 
-const available = (d: Dest, c: Choices) => (d === "telegram" || d === "slack" || d === "discord" ? c[d] : d === "group" ? c.groups.length > 0 : d === "webhook" ? c.webhooks.length > 0 : true);
+const available = (d: Dest, c: Choices) => (d === "telegram" || d === "slack" || d === "discord" || d === "matrix" || d === "signal" ? c[d] : d === "group" ? c.groups.length > 0 : d === "webhook" ? c.webhooks.length > 0 : true);
 
 export function RoutineDelivery({ r, startOpen }: { r: Routine; startOpen?: boolean }) {
   const t = useT();

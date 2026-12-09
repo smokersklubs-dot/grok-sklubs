@@ -14,7 +14,7 @@ import { subscribe } from "./bus.js";
 import { decideApproval, isPaused, runningThreads, submitMemberMessage, submitUserMessage } from "./agent/loop.js"; import { relayToHelpers } from "./agent/helperrelay.js";
 import { holdAndOffer, screen as screenSecrets } from "./pastedsecrets.js";
 import { access, type ContactRecord } from "./channelaccess.js";
-import { groupMessage, groupSinkFor, groups, type GroupMessage } from "./channelgroups.js";
+import { groupMessage, groupSinkFor, groups, type GroupMessage } from "./channelgroups.js"; import { guardGroupPost } from "./audiencecheck.js"; import { noteRelayReply } from "./channelhandoff.js";
 import { CHANNEL_LABEL, chText } from "./channeltext.js";
 import type { ContactChannel } from "./channeltypes.js";
 import { readLibraryFile } from "./computer.js";
@@ -88,7 +88,7 @@ export function groupSaid(bot: BotRecord, channel: ContactChannel, m: GroupMessa
 }
 
 /** The owner's own message from a channel: their words, as in the app; the replies come back through `sink`. */
-export function ownerMessage(bot: BotRecord, channel: "slack" | "discord", raw: string, attachments: Attachment[], sink: Sink): { paused: boolean; seq?: number } {
+export function ownerMessage(bot: BotRecord, channel: "slack" | "discord" | "matrix" | "signal", raw: string, attachments: Attachment[], sink: Sink): { paused: boolean; seq?: number } {
   const loc = users.localeOf(bot.userId);
   // A pasted secret is masked before it is stored or sent to a model; the card to save it waits in the web chat.
   const screened = screenSecrets(raw.trim(), loc);
@@ -103,7 +103,7 @@ export function ownerMessage(bot: BotRecord, channel: "slack" | "discord", raw: 
 }
 
 /**
- * ✅ / ❌ pressed under an approval question on Slack or Discord. Only the linked owner may answer (checked by the caller
+ * ✅ / ❌ pressed under an approval question on Slack or Discord, or « oui » / « non » answered on Matrix or Signal. Only the linked owner may answer (checked by the caller
  * and again here by the account), never a payment, a vault value or the owner's own computer (telegram.ts privateApproval).
  */
 export function answerApproval(bot: BotRecord, approvalId: string, allow: boolean, channel: string, isPrivate: (tool: string) => boolean): string {
@@ -156,7 +156,7 @@ async function route(botId: string, raw: Row) {
     if (!finished(r)) return;
     // DS-Bot item 4: a group chat's thread — the reply goes back into that group (text only), once.
     const g = groups.byThread(bot.id, r.generation, r.thread);
-    if (g) { if (r.seq <= g.lastSentSeq) return; const gs = groupSinkFor(bot, g); if (!gs) return; groups.markSent(g.id, r.seq); await deliver(bot, { text: gs.text }, r); return; }
+    if (g) { if (r.seq <= g.lastSentSeq) return; const gs = groupSinkFor(bot, g); if (!gs) return; groups.markSent(g.id, r.seq); noteRelayReply(bot.id, g, r.body.text); await deliver(bot, { text: async (t) => { await guardGroupPost(bot, g, t, gs.text); } }, r); return; } // V1-062: checked for the audience first (audiencecheck.ts)
     const c = access.byThread(bot.id, r.generation, r.thread);
     if (!c || r.seq <= c.lastSentSeq) return;
     const sink = contactSinks.get(c.channel)?.(bot, c);

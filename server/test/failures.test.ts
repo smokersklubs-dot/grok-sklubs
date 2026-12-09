@@ -418,3 +418,45 @@ test("model, desktop and recovery evidence belong to the same owner's bot and pr
   assert.equal(f.failures.byId(size.id)?.status, "resolved");
   assert.equal(f.failures.byId(quota.id)?.status, "waiting");
 });
+
+
+test("uncertain actions cannot trigger automatic handoff to another agent", () => {
+  for (const cls of ["provider_down", "rate_limited", "timeout", "auth_expired", "out_of_budget"] as const) {
+    const d = f.decideFailure({ cls, retries: f.MAX_AUTO_RETRIES, uncertain: true, teammate: { id: "other", name: "Other" } });
+    assert.equal(d.auto, null, cls);
+    assert.equal(d.notify, true, cls);
+    assert.ok(d.remedies.includes("handoff"), "explicit owner choice remains possible");
+  }
+});
+
+
+test("recovery routing prefers a matching skill, then available background capacity, never a private bot", async () => {
+  f.resetFailureState();
+  const { schedule, laneCap } = await import("../src/agent/lanes.js");
+  const { setPrivateBot } = await import("../src/agent/privatebots.js");
+  const specialist = (await call("A", "POST", "/bots", { name: "Dispatch specialist" })).json.bot as Bot;
+  const generalist = (await call("A", "POST", "/bots", { name: "Dispatch generalist" })).json.bot as Bot;
+  let release: () => void = () => undefined;
+  const hold = new Promise<void>((resolve) => { release = resolve; });
+  const jobs: Promise<void>[] = [];
+  try {
+    for (const [b, label] of [[specialist, "Comptabilite facturation"], [generalist, "Recherche generaliste"]] as const) {
+      assert.equal((await call("A", "PATCH", `/bots/${b.id}`, { model: "alt:alt-1", label })).status, 200);
+    }
+    const source = bots.byId(a.id)!;
+    const task = "Comptabilite facturation";
+    assert.equal(f.findTeammate(source, "script", task)?.id, specialist.id);
+    const cap = laneCap(specialist.id);
+    for (let i = 0; i < Math.max(1, cap - 1); i++) jobs.push(schedule(specialist.id, String(100 + i), () => hold));
+    assert.notEqual(f.findTeammate(source, "script", task)?.id, specialist.id);
+    release();
+    await Promise.all(jobs);
+    setPrivateBot(bots.byId(specialist.id)!, true);
+    assert.notEqual(f.findTeammate(source, "script", task)?.id, specialist.id);
+  } finally {
+    release();
+    await Promise.all(jobs);
+    await call("A", "DELETE", `/bots/${specialist.id}`);
+    await call("A", "DELETE", `/bots/${generalist.id}`);
+  }
+});

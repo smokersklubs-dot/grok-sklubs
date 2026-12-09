@@ -13,11 +13,13 @@ import { ConversationModelPicker } from "./ConversationModelPicker";
 import "./Comfort7.css";
 import { OPEN_MODEL_MENU } from "../lib/slashbuiltins";
 import { ComposerReasoning } from "./ComposerReasoning"; // L150 reasoning per conversation
+import { ComposerMemory } from "./ComposerMemory"; import { memoryState, NO_LEARN_EVENT } from "../lib/memoryindicator"; // V1-081 kept or not
 
 /**
  * Above the composer (backlog A-FAIRE L150 / L138): the model of this conversation, changed in two clicks (the bot's own
  * model stays its default), and how full the conversation's context is, with « Compacter » one tap away in the bot's
  * memory settings. Both read from the server; nothing is guessed: an unknown value shows « — », never 0 %.
+ * V1-081: whether the bot keeps something of this conversation (ComposerMemory.tsx), from the same reading.
  */
 const FAVS_KEY = "sklubot.models.favs";
 
@@ -25,6 +27,7 @@ export function ComposerMeta({ bot, live }: { bot: Bot; live: Live }) {
   const t = useT();
   const [chosen, setChosen] = useState<string>("");
   const [percent, setPercent] = useState<number | null>(null);
+  const [learn, setLearn] = useState<{ noLearn: boolean; autoLearn: boolean } | null>(null);
   const [menu, setMenu] = useState(false);
   // L150: starred models first (kept in this browser), and a model no longer offered shown greyed (lib/modelfavs.ts).
   const [favs, setFavs] = useState<string[]>(() => { try { return parseFavs(localStorage.getItem(FAVS_KEY)); } catch { return []; } });
@@ -39,9 +42,18 @@ export function ComposerMeta({ bot, live }: { bot: Bot; live: Live }) {
   useEffect(() => {
     if (running) return;
     let dead = false;
-    api<PromptView>("GET", `/bots/${enc(bot.id)}/prompt-view`).then((r) => !dead && setPercent(Number.isFinite(r.context?.percent) ? r.context.percent : null), () => !dead && setPercent(null));
+    api<PromptView>("GET", `/bots/${enc(bot.id)}/prompt-view`).then((r) => {
+      if (dead) return;
+      setPercent(Number.isFinite(r.context?.percent) ? r.context.percent : null);
+      setLearn(typeof r.noLearn === "boolean" ? { noLearn: r.noLearn, autoLearn: r.autoLearn !== false } : null);
+    }, () => { if (!dead) { setPercent(null); setLearn(null); } });
     return () => { dead = true; };
   }, [bot.id, bot.generation, running]);
+  useEffect(() => {
+    const on = (e: Event) => { const d = (e as CustomEvent<{ botId: string; noLearn: boolean }>).detail; if (d?.botId === bot.id) setLearn((l) => (l ? { ...l, noLearn: d.noLearn } : l)); };
+    window.addEventListener(NO_LEARN_EVENT, on);
+    return () => window.removeEventListener(NO_LEARN_EVENT, on);
+  }, [bot.id]);
   // « /modele » typed in the box opens this menu (lib/slashbuiltins.ts).
   useEffect(() => {
     const on = (e: Event) => { if ((e as CustomEvent).detail === bot.id) setMenu(true); };
@@ -71,6 +83,7 @@ export function ComposerMeta({ bot, live }: { bot: Bot; live: Live }) {
           favorites={favs} onFavorite={star} onPick={(ref) => void pick(ref)} onClose={() => setMenu(false)} />, document.body)}
       </div>
       {bot.kind === "agent" && <ComposerReasoning bot={bot} />}
+      {learn && <ComposerMemory bot={bot} state={memoryState(learn.noLearn, learn.autoLearn)} />}
       <span className="composer-gauge" data-level={level}>
         <Gloss term="context" />
         <span className="gauge-bar" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent ?? undefined} aria-valuetext={percent === null ? t("c7.ctx.unknown") : `${percent} %`} aria-label={t("c7.ctx.label")}>

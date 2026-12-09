@@ -121,8 +121,9 @@ export async function gcalEvents(acc: AccountRecord, from: Date, to: Date, max: 
   return check(await callApi(acc, "GET", gcal(`/calendars/primary/events?${qs}`))).json?.items ?? [];
 }
 export async function outlookEvents(acc: AccountRecord, from: Date, to: Date, max: number): Promise<any[]> {
-  // calendarView: occurrences between two times (https://learn.microsoft.com/en-us/graph/api/user-list-calendarview).
-  const qs = new URLSearchParams({ startDateTime: from.toISOString(), endDateTime: to.toISOString(), $top: String(max), $orderby: "start/dateTime", $select: "id,subject,start,end,location,attendees,organizer,bodyPreview,isAllDay" });
+  // calendarView: occurrences between two times (https://learn.microsoft.com/en-us/graph/api/user-list-calendarview);
+  // onlineMeeting: its join link, for the meeting bot (https://learn.microsoft.com/en-us/graph/api/resources/event).
+  const qs = new URLSearchParams({ startDateTime: from.toISOString(), endDateTime: to.toISOString(), $top: String(max), $orderby: "start/dateTime", $select: "id,subject,start,end,location,attendees,organizer,bodyPreview,isAllDay,onlineMeeting" });
   return check(await callApi(acc, "GET", graph(`/calendarView?${qs}`))).json?.value ?? [];
 }
 export const eventStart = (acc: AccountRecord, e: any): Date | null => (acc.app === "outlook" ? graphWhen(e.start) : gcalWhen(e.start));
