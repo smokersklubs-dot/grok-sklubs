@@ -1,0 +1,106 @@
+import {randomUUID,randomBytes,createHash} from "node:crypto";
+import type {DatabaseSync} from "node:sqlite";
+import type {CreativeOperation,CreativeEngine} from "./creative-compute-policy.js";
+
+// CM07.3: internal queue core, no public API or worker launch. One durable SQLite authority.
+// Callers must authenticate user/project and worker identities before invoking these methods.
+export type QueueScope={tenantId:string;projectId:string};
+type Units={cpu:number;ramMiB:number;gpu:number;vramMiB:number};
+type JobSpec={key:string;operation:CreativeOperation;engine:CreativeEngine;inputDigest:string;priority:0|1;units:Units};
+type State="queued"|"leased"|"running"|"cancel-requested"|"quarantined"|"succeeded"|"failed"|"cancelled";
+type Job={id:string;tenant:string;project:string;idem:string;operation:CreativeOperation;engine:CreativeEngine;digest:string;priority:number;cpu:number;ramMiB:number;gpu:number;vramMiB:number;state:State;worker:string|null;fence:string|null;expires:number|null;progress:number;artifact:string|null;created:number;updated:number};
+export type QueueLimits={globalJobs:number;tenantJobs:number;tenantActive:number;maxRecords:number;capacity:Units};
+export type WorkerOffer={id:string;engines:readonly CreativeEngine[];capacity:Units;privateTenant:string|null;production:boolean;paid:boolean};
+export type Admission=(job:Readonly<Omit<Job,"fence">>,worker:Readonly<WorkerOffer>)=>boolean;
+const active="('leased','running','cancel-requested','quarantined')";
+const pending="('queued','leased','running','cancel-requested','quarantined')";
+const engines:Partial<Record<CreativeOperation,readonly CreativeEngine[]>>={"blender-cloth":["blender-cpu"],"blender-render":["blender-cpu","blender-gpu"],"nedo-cloth":["nedo-cuda"],"godot-export":["godot-linux"]};
+const id=(v:unknown)=>typeof v==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
+const hash=(v:unknown)=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);
+const n=(v:unknown,max=1_000_000_000)=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=0&&v<=max;
+const units=(u:Units)=>!!u&&n(u.cpu)&&n(u.ramMiB)&&n(u.gpu,1)&&n(u.vramMiB)&&((u.gpu===0&&u.vramMiB===0)||(u.gpu===1&&u.vramMiB>0));
+const fit=(a:Units,b:Units,c:Units)=>a.cpu+b.cpu<=c.cpu&&a.ramMiB+b.ramMiB<=c.ramMiB&&a.gpu+b.gpu<=c.gpu&&a.vramMiB+b.vramMiB<=c.vramMiB;
+const err=():never=>{throw Error("creative-queue-refused");};
+const publicJob=(j:Job)=>{const {fence,...view}=j;return view;};
+const zero:Units={cpu:0,ramMiB:0,gpu:0,vramMiB:0};
+
+export function createCreativeQueue(db:DatabaseSync,limits:QueueLimits,admit:Admission=()=>false,clock:()=>number=Date.now){
+ if(!units(limits.capacity)||![limits.globalJobs,limits.tenantJobs,limits.tenantActive,limits.maxRecords].every(v=>n(v,100000)&&v>0)||limits.tenantActive>limits.tenantJobs||limits.tenantJobs>limits.globalJobs||limits.globalJobs>limits.maxRecords)err();
+ // Dedicated journal; use the same path for all dispatcher processes. Never use a user's path.
+ db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=5000;");
+ db.exec(`CREATE TABLE IF NOT EXISTS cm07_jobs(
+ id TEXT PRIMARY KEY,tenant TEXT NOT NULL,project TEXT NOT NULL,idem TEXT NOT NULL,
+ operation TEXT NOT NULL,engine TEXT NOT NULL,digest TEXT NOT NULL,priority INTEGER NOT NULL,
+ cpu INTEGER NOT NULL,ramMiB INTEGER NOT NULL,gpu INTEGER NOT NULL,vramMiB INTEGER NOT NULL,
+ state TEXT NOT NULL,worker TEXT,fence TEXT,expires INTEGER,progress INTEGER NOT NULL DEFAULT 0,
+ artifact TEXT,created INTEGER NOT NULL,updated INTEGER NOT NULL,
+ UNIQUE(tenant,project,idem));
+ CREATE INDEX IF NOT EXISTS cm07_job_state ON cm07_jobs(state,tenant,worker);
+ CREATE TABLE IF NOT EXISTS cm07_fair(tenant TEXT PRIMARY KEY,turn INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS cm07_seq(id INTEGER PRIMARY KEY CHECK(id=1),turn INTEGER NOT NULL);
+ INSERT OR IGNORE INTO cm07_seq VALUES(1,0);`);
+ const tx=<T>(fn:()=>T):T=>{db.exec("BEGIN IMMEDIATE");try{const out=fn();db.exec("COMMIT");return out;}catch(e){db.exec("ROLLBACK");throw e;}};
+ const get=(jobId:string)=>db.prepare("SELECT * FROM cm07_jobs WHERE id=?").get(jobId) as Job|undefined;
+ const scoped=(s:QueueScope,jobId:string)=>{if(!id(s.tenantId)||!id(s.projectId)||!id(jobId))return err();const j=get(jobId);if(!j||j.tenant!==s.tenantId||j.project!==s.projectId)return err();return j;};
+ const tally=(where:string,...params:string[])=>Number(db.prepare("SELECT count(*) AS n FROM cm07_jobs WHERE "+where).get(...params)?.n??0);
+ const usage=(worker?:string):Units=>{const row=db.prepare("SELECT coalesce(sum(cpu),0) AS cpu,coalesce(sum(ramMiB),0) AS ramMiB,coalesce(sum(gpu),0) AS gpu,coalesce(sum(vramMiB),0) AS vramMiB FROM cm07_jobs WHERE state IN "+active+(worker?" AND worker=?":"")).get(...(worker?[worker]:[]));return (row??zero) as Units;};
+ const expire=(now:number)=>db.prepare("UPDATE cm07_jobs SET state='quarantined',updated=? WHERE state IN ('leased','running','cancel-requested') AND expires<=?").run(now,now);
+ const owned=(jobId:string,worker:string,token:string,now:number)=>{const j=get(jobId);if(!j||j.worker!==worker||!hash(token)||j.fence!==createHash("sha256").update(token).digest("hex")||j.expires===null||j.expires<=now||!["leased","running","cancel-requested"].includes(j.state))return err();return j;};
+ return {
+  enqueue(s:QueueScope,spec:JobSpec){return tx(()=>{
+   if(!id(s.tenantId)||!id(s.projectId)||!id(spec.key)||!hash(spec.inputDigest)||!Object.hasOwn(engines,spec.operation)||!engines[spec.operation]?.includes(spec.engine)||![0,1].includes(spec.priority)||!units(spec.units)||spec.units.cpu<1||spec.units.ramMiB<1||((spec.engine.endsWith("-gpu")||spec.engine==="nedo-cuda")!==(spec.units.gpu===1))||!fit(zero,spec.units,limits.capacity))return err();
+   const old=db.prepare("SELECT * FROM cm07_jobs WHERE tenant=? AND project=? AND idem=?").get(s.tenantId,s.projectId,spec.key) as Job|undefined;
+   if(old){if(old.digest!==spec.inputDigest||old.operation!==spec.operation||old.engine!==spec.engine||old.priority!==spec.priority||old.cpu!==spec.units.cpu||old.ramMiB!==spec.units.ramMiB||old.gpu!==spec.units.gpu||old.vramMiB!==spec.units.vramMiB)return err();return publicJob(old);}
+   if(tally("1=1")>=limits.maxRecords||tally("state IN "+pending)>=limits.globalJobs||tally("tenant=? AND state IN "+pending,s.tenantId)>=limits.tenantJobs)return err();
+   const jobId=randomUUID(),now=clock(),u=spec.units;
+   db.prepare("INSERT INTO cm07_jobs(id,tenant,project,idem,operation,engine,digest,priority,cpu,ramMiB,gpu,vramMiB,state,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'queued',?,?)").run(jobId,s.tenantId,s.projectId,spec.key,spec.operation,spec.engine,spec.inputDigest,spec.priority,u.cpu,u.ramMiB,u.gpu,u.vramMiB,now,now);
+   return publicJob(get(jobId)!);
+  });},
+  read(s:QueueScope,jobId:string){return publicJob(scoped(s,jobId));},
+  list(s:QueueScope){if(!id(s.tenantId)||!id(s.projectId))return err();return (db.prepare("SELECT * FROM cm07_jobs WHERE tenant=? AND project=? ORDER BY created DESC,id LIMIT 100").all(s.tenantId,s.projectId) as Job[]).map(publicJob);},
+  claim(worker:WorkerOffer,leaseMs=30000){return tx(()=>{
+   if(!id(worker.id)||!units(worker.capacity)||worker.production!==true||worker.paid!==false||!(worker.privateTenant===null||id(worker.privateTenant))||!n(leaseMs,120000)||leaseMs<1000)return err();
+   const now=clock();expire(now);
+   const total=usage(),local=usage(worker.id);
+   // Least recently served eligible tenant, then interactive priority, then FIFO within tenant.
+   const rows=db.prepare("SELECT j.* FROM cm07_jobs j LEFT JOIN cm07_fair f ON f.tenant=j.tenant WHERE j.state='queued' ORDER BY coalesce(f.turn,0),j.priority DESC,j.created,j.id").all() as Job[];
+   for(const j of rows){
+    if(!worker.engines.includes(j.engine)||(worker.privateTenant!==null&&worker.privateTenant!==j.tenant)||tally("tenant=? AND state IN "+active,j.tenant)>=limits.tenantActive||!fit(total,j,limits.capacity)||!fit(local,j,worker.capacity)||admit(publicJob(j),worker)!==true)continue;
+    const token=randomBytes(32).toString("hex"),fence=createHash("sha256").update(token).digest("hex");
+    db.prepare("UPDATE cm07_jobs SET state='leased',worker=?,fence=?,expires=?,updated=? WHERE id=? AND state='queued'").run(worker.id,fence,now+leaseMs,now,j.id);
+    db.exec("UPDATE cm07_seq SET turn=turn+1 WHERE id=1");
+    db.prepare("INSERT INTO cm07_fair(tenant,turn) VALUES(?,(SELECT turn FROM cm07_seq WHERE id=1)) ON CONFLICT(tenant) DO UPDATE SET turn=excluded.turn").run(j.tenant);
+    return {job:publicJob(get(j.id)!),token};
+   }return null;
+  });},
+  start(jobId:string,worker:WorkerOffer,token:string){return tx(()=>{
+   const now=clock(),j=owned(jobId,worker.id,token,now);
+   if(j.state!=="leased"||worker.production!==true||worker.paid!==false||!worker.engines.includes(j.engine)||(worker.privateTenant!==null&&worker.privateTenant!==j.tenant)||admit(publicJob(j),worker)!==true)return err();
+   db.prepare("UPDATE cm07_jobs SET state='running',updated=? WHERE id=?").run(now,jobId);return publicJob(get(jobId)!);
+  });},
+  heartbeat(jobId:string,worker:string,token:string,progress:number,leaseMs=30000){return tx(()=>{
+   const now=clock(),j=owned(jobId,worker,token,now);
+   if(!["running","cancel-requested"].includes(j.state)||!n(progress,99)||progress<j.progress||!n(leaseMs,120000)||leaseMs<1000)return err();
+   db.prepare("UPDATE cm07_jobs SET progress=?,expires=?,updated=? WHERE id=?").run(progress,now+leaseMs,now,jobId);return publicJob(get(jobId)!);
+  });},
+  cancel(s:QueueScope,jobId:string){return tx(()=>{
+   const j=scoped(s,jobId),now=clock();expire(now);const current=get(j.id)!;
+   if(current.state==="queued")db.prepare("UPDATE cm07_jobs SET state='cancelled',updated=? WHERE id=?").run(now,j.id);
+   else if(["leased","running"].includes(current.state))db.prepare("UPDATE cm07_jobs SET state='cancel-requested',updated=? WHERE id=?").run(now,j.id);
+   return publicJob(get(j.id)!);
+  });},
+  // Trusted worker acknowledgement only after process stop; success requires verified scoped artifact digest.
+  finish(jobId:string,worker:string,token:string,state:"succeeded"|"failed"|"cancelled",artifact:string|null,stopped:boolean){return tx(()=>{
+   const now=clock(),j=owned(jobId,worker,token,now);
+   if(stopped!==true||!["succeeded","failed","cancelled"].includes(state)||(state==="succeeded"?(j.state!=="running"||!hash(artifact)):artifact!==null)||(j.state==="cancel-requested"&&state!=="cancelled")||(j.state==="leased"&&state==="succeeded"))return err();
+   db.prepare("UPDATE cm07_jobs SET state=?,artifact=?,progress=?,fence=NULL,expires=NULL,updated=? WHERE id=?").run(state,artifact,state==="succeeded"?100:j.progress,now,jobId);return publicJob(get(jobId)!);
+  });},
+  recover(){return tx(()=>{expire(clock());return tally("state='quarantined'");});},
+  // Operator-only after independent proof of stop; never replay an uncertain job automatically.
+  reconcileStopped(jobId:string,worker:string,confirmedStopped:boolean){return tx(()=>{
+   const j=get(jobId);if(confirmedStopped!==true||!j||j.worker!==worker||j.state!=="quarantined")return err();
+   db.prepare("UPDATE cm07_jobs SET state='failed',fence=NULL,expires=NULL,updated=? WHERE id=?").run(clock(),jobId);return publicJob(get(jobId)!);
+  });},
+  usage(){return usage();}
+ };
+}
