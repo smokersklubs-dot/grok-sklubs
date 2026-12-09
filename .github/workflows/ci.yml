@@ -248,7 +248,9 @@ jobs:
           CM064_ARTIFACTS: ${{ github.workspace }}/cm064-artifacts
         run: npm run test:browser
       - name: Independently re-execute browser combat trace
-        run: node combat-replay-qualify.mjs "${{ github.workspace }}/cm064-artifacts/combat-trace.json"
+        run: |
+          node combat-replay-qualify.mjs "${{ github.workspace }}/cm064-artifacts/combat-trace.json"
+          node combat-replay-qualify.mjs "${{ github.workspace }}/cm064-artifacts/relief-combat-trace.json"
       - name: Verify actual GLB and Blender production plan
         working-directory: .
         run: node --import tsx server/scripts/qualify-game-blender.ts cm064-artifacts

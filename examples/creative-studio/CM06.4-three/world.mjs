@@ -37,7 +37,7 @@ export function makeSave(rows,level,state,position){
 export function validateSave(raw,rows,level){
  if(!raw||raw.version!==1||(raw.profile??'flat')!==(level.profile??'flat')||JSON.stringify(raw.rows)!==JSON.stringify(rows))throw Error("Save world mismatch");const s=raw.state,p=raw.position;
  if(!s||!Array.isArray(s.inventory)||s.inventory.length>level.crystals.length||new Set(s.inventory).size!==s.inventory.length||s.inventory.some(id=>!level.crystals.some(c=>c.id===id))||typeof s.won!=="boolean"||!Number.isSafeInteger(s.tick)||s.tick<0||s.tick>100000000||s.tick<s.inventory.length||s.won&&s.inventory.length!==level.crystals.length)throw Error("Invalid save state");
- if(!p||![p.x,p.y,p.z].every(Number.isFinite)||p.x<.75||p.z<.75||p.x>level.width-1.75||p.z>level.height-1.75||p.y<(level.profile?.startsWith('relief')?.54+groundHeight(level,p.x,p.z):.59)||p.y>4||level.walls.some(w=>{const dx=Math.max(0,Math.abs(w.x-p.x)-.5),dz=Math.max(0,Math.abs(w.z-p.z)-.5);return Math.hypot(dx,dz)<.27;}))throw Error("Unsafe saved position");
+ if(!p||![p.x,p.y,p.z].every(Number.isFinite)||p.x<.75||p.z<.75||p.x>level.width-1.75||p.z>level.height-1.75||p.y<(level.profile==='relief-v1' ? .54+groundHeight(level,p.x,p.z) : .59)||p.y>4||level.walls.some(w=>{const dx=Math.max(0,Math.abs(w.x-p.x)-.5),dz=Math.max(0,Math.abs(w.z-p.z)-.5);return Math.hypot(dx,dz)<.27;}))throw Error("Unsafe saved position");
  if(s.won&&Math.hypot(p.x-level.exit.x,p.z-level.exit.z)>=.38)throw Error("Invalid victory position");
  return {version:1,rows:[...rows],...(level.profile?{profile:level.profile}:{}),state:{inventory:[...s.inventory],won:s.won,tick:s.tick},position:{x:p.x,y:p.y,z:p.z}};
 }

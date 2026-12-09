@@ -7,7 +7,7 @@ import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
 import {createHash} from 'node:crypto';
 const cwd=fileURLToPath(new URL('.',import.meta.url));
-test('production build: actual WebGL game, input, checkpoint, trace, editor', {timeout:90000}, async()=>{
+test('production build: actual WebGL game, input, checkpoint, trace, editor', {timeout:120000}, async()=>{
  const port=4177,base='http://127.0.0.1:'+port;
  const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port',String(port),'--strictPort'],{cwd,stdio:'ignore'});
  let browser;
@@ -37,6 +37,11 @@ test('production build: actual WebGL game, input, checkpoint, trace, editor', {t
   await page.locator('#play-cinema').click();await delay(400);await page.locator('#stop-cinema').click();
   await page.getByText('Projet et personnage',{exact:true}).click();await page.locator('#combat').click();await page.locator('#combat-status').filter({hasText:'PV'}).waitFor();assert.equal(await page.locator('#save').isDisabled(),false);await page.locator('#save').click();await page.locator('#notice').filter({hasText:'sauvegardée'}).waitFor();await page.locator('#load').click();await page.locator('#notice').filter({hasText:'restaurée'}).waitFor();assert.equal(await page.locator('#export-trace').isDisabled(),false);await delay(400);const combatPending=page.waitForEvent('download');await page.locator('#export-trace').click();const combatDownload=await combatPending,combatTrace=JSON.parse(await readFile(await combatDownload.path(),'utf8'));assert.equal(combatTrace.kind,'combat-physics');assert.ok(combatTrace.frames.length>0);if(process.env.CM064_ARTIFACTS)await writeFile(process.env.CM064_ARTIFACTS+'/combat-trace.json',JSON.stringify(combatTrace));
   await page.goto(base+'/terrain.html');await page.locator('#status').filter({hasText:'Position'}).waitFor({timeout:30000});assert.equal(await page.locator('canvas').count(),1);
+  await page.goto(base+'/?relief=1');await page.locator('#status').filter({hasText:'Inventaire'}).waitFor({timeout:30000});await page.locator('#world-stats').filter({hasText:'Relief physique'}).waitFor();
+  await page.getByText('Projet et personnage',{exact:true}).click();await page.locator('#combat').click();await page.locator('#combat-status').filter({hasText:'PV'}).waitFor();
+  await page.locator('#save').click();await page.locator('#notice').filter({hasText:'sauvegardée'}).waitFor();await page.locator('#load').click();await page.locator('#notice').filter({hasText:'restaurée'}).waitFor();await delay(400);
+  const reliefPending=page.waitForEvent('download');await page.locator('#export-trace').click();const reliefDownload=await reliefPending,reliefTrace=JSON.parse(await readFile(await reliefDownload.path(),'utf8'));assert.equal(reliefTrace.start.base.game.profile,'relief-v1');assert.ok(reliefTrace.frames.length>0);
+  if(process.env.CM064_ARTIFACTS)await writeFile(process.env.CM064_ARTIFACTS+'/relief-combat-trace.json',JSON.stringify(reliefTrace));
   assert.deepEqual(errors,[]);
  }finally{await browser?.close();server.kill();}
 });
