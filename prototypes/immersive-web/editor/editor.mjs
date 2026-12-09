@@ -22,7 +22,7 @@ function render(){
   }
   layer.batchDraw();
   $('progress').value=String(progress);$('time').value=cinematic?(progress*timeline.duration).toFixed(2)+' s':Math.round(progress*100)+' %';
-  if(cinematic){for(const rail of document.querySelectorAll('.track-playhead'))rail.style.left=progress*100+'%';for(const b of document.querySelectorAll('[data-key-time]'))b.setAttribute('aria-current',String(Math.abs(Number(b.dataset.keyTime)-keyTime())<.005));}
+  if(cinematic){for(const rail of document.querySelectorAll('.track-playhead'))rail.style.left=progress*100+'%';for(const b of document.querySelectorAll('[data-key-time]'))b.setAttribute('aria-current',String(Math.abs(Number(b.dataset.keyTime)-progress*timeline.duration)<1e-8));}
 }
 function setProgress(p){progress=Math.max(0,Math.min(1,p));render();}
 function refresh(){
@@ -52,7 +52,7 @@ function refresh(){
   }
   render();
 }
-function keyTime(){return Math.round(progress*timeline.duration*100)/100;}
+function keyTime(){const at=progress*timeline.duration;const track=timeline.tracks.find(t=>t.layer===selected&&t.property===$('key-property').value);const existing=track?.keys.find(k=>Math.abs(k.time-at)<1e-8);return existing?existing.time:Math.min(timeline.duration,Math.round(at*1e6)/1e6);}
 function drawTracks(){
   const rows=timeline.tracks.map(t=>{const row=document.createElement('div');row.className='track-row';const label=document.createElement('span');label.textContent=t.layer+' / '+t.property;const rail=document.createElement('div');rail.className='track-rail';const head=document.createElement('i');head.className='track-playhead';rail.append(head);for(const k of t.keys){const b=document.createElement('button');b.textContent='◆';b.dataset.keyTime=k.time;b.title=k.time+' s · '+k.value;b.setAttribute('aria-label',t.layer+' '+t.property+' '+k.time+' s');b.style.left=k.time/timeline.duration*100+'%';b.onclick=()=>{stop();selected=t.layer;$('key-property').value=t.property;$('key-value').value=k.value;$('key-ease').value=k.ease;setProgress(k.time/timeline.duration);refresh();};rail.append(b);}row.append(label,rail);return row;});$('tracks').replaceChildren(...rows);
 }
@@ -60,7 +60,7 @@ function downloadProject(text,name){const url=URL.createObjectURL(new Blob([text
 $('cinematic').onchange=()=>{stop();cinematic=$('cinematic').checked;refresh();};
 $('duration').onchange=()=>safe(()=>{stop();const d=$('duration').valueAsNumber;timeline=validateTimeline({...timeline,duration:d,tracks:timeline.tracks.map(t=>({...t,keys:t.keys.map(k=>({...k,time:k.time*d/timeline.duration}))}))},h.scene);refresh();});
 $('key-add').onclick=()=>safe(()=>{stop();timeline=upsertKey(timeline,h.scene,selected,$('key-property').value,{time:Math.min(timeline.duration,keyTime()),value:$('key-value').valueAsNumber,ease:$('key-ease').value});refresh();status('Image clé enregistrée.');});
-$('key-remove').onclick=()=>safe(()=>{stop();timeline=validateTimeline({...timeline,tracks:timeline.tracks.map(t=>t.layer===selected&&t.property===$('key-property').value?{...t,keys:t.keys.filter(k=>Math.abs(k.time-keyTime())>=.005)}:t).filter(t=>t.keys.length)},h.scene);refresh();status('Image clé supprimée.');});
+$('key-remove').onclick=()=>safe(()=>{stop();timeline=validateTimeline({...timeline,tracks:timeline.tracks.map(t=>t.layer===selected&&t.property===$('key-property').value?{...t,keys:t.keys.filter(k=>Math.abs(k.time-keyTime())>=1e-8)}:t).filter(t=>t.keys.length)},h.scene);refresh();status('Image clé supprimée.');});
 $('timeline-export').onclick=()=>safe(()=>downloadProject(saveProject(h.scene,timeline),'horizon.animated.json'));
 $('timeline-import').onchange=async()=>{const f=$('timeline-import').files[0];if(!f)return;try{if(f.size>2000000)throw Error('Fichier trop volumineux');const p=loadProject(await f.text());const scene=parseScene(JSON.stringify(p.scene));const t=validateTimeline(p.timeline,scene);stop();h=history(scene);timeline=t;progress=0;refresh();status('Projet animé importé.');}catch(e){status(e.message);}finally{$('timeline-import').value='';}};
 function commit(s){stop();h.commit(s);refresh();status('Projet modifié. Exporter JSON pour conserver les changements.');}
