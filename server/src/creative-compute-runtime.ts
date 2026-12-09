@@ -1,6 +1,6 @@
 import {createCreativeDispatcher,type DispatcherPorts} from "./creative-compute-dispatch.js";
 import {readDistributedResourceStatus,type IntegrationPorts} from "./creative-compute-integration.js";
-import {createCentralReservationPorts} from "./creative-compute-central-reservation.js";
+import {createCentralReservationPorts,createRemoteReservationPorts} from "./creative-compute-central-reservation.js";
 import {createNativeBrokerPorts} from "./creative-compute-native-client.js";
 import {createConversationComputeService,type ConversationComputePorts} from "./creative-compute-live.js";
 import {computeConversationScope,type DeliveryScope} from "./creative-compute-scope.js";
@@ -19,6 +19,8 @@ type Options={enabled?:boolean;central:Config;broker:Config;journal:CentralLease
  // Mandatory for dispatch and new submissions; recovery and private delivery may
  // still operate while the worker is disconnected.
  registry?:{store:CreativeWorkerRegistry;qualified:(id:string)=>boolean};
+ // Operator-pinned route, never supplied by a conversation or heartbeat. No automatic enrollment.
+ remote?:readonly {id:string;generation:string;broker:Config}[];
 };
 const worker:WorkerOffer={id:"contabo-linux",engines:["blender-cpu","godot-linux"],capacity:{cpu:1,ramMiB:2048,gpu:0,vramMiB:0},privateTenant:null,production:true,paid:false};
 /** Explicit host assembly. No scheduler, public route or production activation here. */
@@ -26,29 +28,46 @@ export function createCreativeRuntime(queue:Queue,o:Options){
  if(o.central.socketPath===o.broker.socketPath||o.central.token===o.broker.token)throw Error("separate service credentials required");
  const central=createCentralReservationPorts(o.central),broker=createNativeBrokerPorts(o.broker);
  const enabled=o.enabled===true;
- const currentWorker=()=>{
-  const gate=o.registry;
-  if(!gate)return false;
+ const routes=new Map<string,{generation:string|null;broker:ReturnType<typeof createNativeBrokerPorts>;central:Pick<DispatcherPorts,"acquire"|"renew"|"release">}>();
+ routes.set(worker.id,{generation:null,broker,central});
+ if((o.remote?.length??0)>16)throw Error("too many remote routes");
+ const paths=new Set([o.central.socketPath,o.broker.socketPath]),tokens=new Set([o.central.token,o.broker.token]);
+ for(const r of o.remote??[]){
+  if(routes.has(r.id)||paths.has(r.broker.socketPath)||tokens.has(r.broker.token)||!/^[a-f0-9]{64}$/.test(r.generation))throw Error("invalid remote route");
+  paths.add(r.broker.socketPath);tokens.add(r.broker.token);
+  routes.set(r.id,{generation:r.generation,broker:createNativeBrokerPorts({...r.broker,workerId:r.id}),central:createRemoteReservationPorts(o.central,r.id,r.generation)});
+ }
+ const currentWorker=(id:string):WorkerOffer|null=>{
+  const gate=o.registry,route=routes.get(id);
+  if(!gate||!route)return null;
   try{
-   const offer=gate.store.eligible(worker.id,gate.qualified);
-   return !!offer&&offer.privateTenant===null&&offer.capacity.cpu>=worker.capacity.cpu&&
-    offer.capacity.ramMiB>=worker.capacity.ramMiB&&offer.capacity.gpu===0&&offer.capacity.vramMiB===0&&
-    worker.engines.every(e=>offer.engines.includes(e));
-  }catch{return false;}
+   const offer=gate.store.eligible(id,gate.qualified);
+   if(!offer||(id===worker.id&&offer.privateTenant!==null)||offer.capacity.cpu<1||offer.capacity.ramMiB<2048||
+      offer.capacity.gpu!==0||offer.capacity.vramMiB!==0||!worker.engines.every(e=>offer.engines.includes(e))||
+      (route.generation!==null&&gate.store.generation(id)!==route.generation))return null;
+   // Use fixed physically qualified profile; registry capacity is an upper bound.
+   return {...worker,id,privateTenant:offer.privateTenant};
+  }catch{return null;}
  };
  const conversation=createConversationComputeService(queue,{
-  ...o.conversation,ready:()=>currentWorker()&&o.conversation.ready()===true
+  ...o.conversation,ready:()=>[...routes.keys()].some(id=>currentWorker(id)!==null)&&o.conversation.ready()===true
  },{enabled});
- const ports:DispatcherPorts={...central,...broker,
-  acquire:async(j,w,s)=>{if(o.authorizeExecution(j)!==true)return null;return central.acquire(j,w,s);},
-  readInput:async(j,s)=>{s.throwIfAborted();if(o.authorizeExecution(j)!==true)throw Error("execution revoked");return queue.readInput({tenantId:j.tenant,projectId:j.project},j.id);},
-  run:async(j,w,l,input,s)=>{if(o.authorizeExecution(j)!==true)throw Error("execution revoked");return broker.run(j,w,l,input,s);}};
+ function portsFor(id:string):DispatcherPorts{
+  const route=routes.get(id);
+  if(!route)throw Error("unconfigured worker");
+  return {...route.central,...route.broker,
+   acquire:async(j,w,s)=>{if(o.authorizeExecution(j)!==true)return null;return route.central.acquire(j,w,s);},
+   readInput:async(j,s)=>{s.throwIfAborted();if(o.authorizeExecution(j)!==true)throw Error("execution revoked");return queue.readInput({tenantId:j.tenant,projectId:j.project},j.id);},
+   run:async(j,w,l,input,s)=>{if(o.authorizeExecution(j)!==true)throw Error("execution revoked");return route.broker.run(j,w,l,input,s);}};
+ }
 
  async function deliver(scope:DeliveryScope,id:string,mode:"model"|"bundle",signal:AbortSignal){
   if(!enabled||o.authorizeDelivery(scope,id)!==true)throw Error("delivery refused");
   const j=queue.read(computeConversationScope(scope),id);
   if(j.state!=="succeeded"||!j.artifact)throw Error("output not verified");
-  const stage=await broker.readBundle(j,signal);
+  const route=j.worker?routes.get(j.worker):undefined;
+  if(!route)throw Error("original worker route unavailable");
+  const stage=await route.broker.readBundle(j,signal);
   if(mode==="bundle")return deliverComputeBundle(queue,scope,id,stage,o.authorizeDelivery,signal);
   const glb=stage.files.find(f=>f.path==="model.glb"),png=stage.files.find(f=>f.path==="preview.png");
   if(!glb||!png)throw Error("model attachments unavailable");
@@ -64,7 +83,9 @@ export function createCreativeRuntime(queue:Queue,o:Options){
    try{
     if(entry.phase==="release-pending"){
      if(!entry.leaseId||entry.expiresAt===null)throw Error("missing durable lease identity");
-     await central.release({id:entry.leaseId,jobId:entry.jobId,workerId:entry.workerId,expiresAt:entry.expiresAt},signal);
+     const route=routes.get(entry.workerId);
+     if(!route)throw Error("original reservation route unavailable");
+     await route.central.release({id:entry.leaseId,jobId:entry.jobId,workerId:entry.workerId,expiresAt:entry.expiresAt},signal);
      signal.throwIfAborted();
      o.journal.released(entry.jobId,entry.workerId,entry.leaseId);
     }
@@ -86,16 +107,17 @@ export function createCreativeRuntime(queue:Queue,o:Options){
    await recoverInterrupted(signal);
    if(signal.aborted)return {state:"disabled" as const,delivered:false};
    const gate=o.registry;
-   const generation=gate?.store.generation(worker.id);
-   const live=()=>{
-    if(!gate)return false;
-    return !!generation&&currentWorker()&&gate.store.generation(worker.id)===generation;
-   };
-   if(!live())return {state:"disabled" as const,delivered:false};
-   // Bind this dispatch to the same worker session; stale heartbeat or reconnect
-   // revokes execution and uses the existing dispatcher's stop/quarantine path.
-   const dispatcher=createCreativeDispatcher(queue,ports,{enabled,journal:o.journal,requireOutputQuota:true,authorizeExecution:j=>live()&&o.authorizeExecution(j)});
-   const result=await dispatcher.runOne(worker,signal);
+   // Prefer existing local worker; only try another for an unclaimed queue.
+   // Never retry a failed, cancelled or uncertain execution on another host.
+   let selected=false;
+   for(const id of routes.keys()){
+    const offer=currentWorker(id),generation=gate?.store.generation(id);
+    if(!offer||!generation||!gate)continue;
+    selected=true;
+    const live=()=>!!currentWorker(id)&&gate.store.generation(id)===generation;
+    const dispatcher=createCreativeDispatcher(queue,portsFor(id),{enabled,journal:o.journal,requireOutputQuota:true,authorizeExecution:j=>live()&&o.authorizeExecution(j)});
+    const result=await dispatcher.runOne(offer,signal);
+    if(result.state==="idle")continue;
    // Deliberately separate completion and delivery; a failed delivery can be retried from stopped artifact.
    if(result.state!=="succeeded"||!("jobId" in result)||!result.jobId)return {...result,delivered:false};
    // A trusted durable lookup is mandatory. Delivery reads the exact scoped successful job again.
@@ -105,6 +127,8 @@ export function createCreativeRuntime(queue:Queue,o:Options){
     const receipt=await deliver(target.scope,result.jobId,target.mode,signal);
     return {...result,delivered:true,rowSeq:receipt.rowSeq};
    }catch{return {...result,delivered:false};}
+   }
+   return {state:selected?"idle" as const:"disabled" as const,delivered:false};
   }
  };
 }
