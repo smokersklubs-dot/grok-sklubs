@@ -299,7 +299,7 @@ function BotCard({ card: c, view, now, onIncidents }: { card: CommandCard; view:
   return (
     <article className={`cmd-card is-${c.state}`} data-card={c.botId} aria-labelledby={titleId}>
       <header className="cmd-card-head">
-        <BotAvatar bot={avatar} size={46} badge />
+        <BotAvatar bot={avatar} size={46} badge missionState={c.state} />
         <div className="cmd-card-id">
           <h3 id={titleId} className="cmd-card-name">{c.name}</h3>
           {(c.label || c.shared) && <p className="cmd-card-role">{c.label || t("command.sharedBy", { owner: c.shared!.ownerName, ws: c.shared!.workspaceName })}</p>}
