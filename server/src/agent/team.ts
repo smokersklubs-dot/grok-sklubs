@@ -17,6 +17,7 @@ export const MAX_HELPERS = 4;
  * read outside content, so the recipient's turn is careful from the start (the message may carry it).
  */
 export function deliverBotMessage(from: BotRecord, to: BotRecord, raw: string, depth: number, tainted = false, request = false) {
+  if (from.userId !== to.userId) throw new Error("Cross-account agent handoff refused");
   const text = scrubHandoff(from.userId, raw); const row = rows.append(to, { kind: "message", role: "user", text, origin: { kind: "bot", id: from.id, name: from.name } });
   // Lanes (lanes.ts): where the bot runs several tasks at once, a teammate's REQUEST is worked on in the thread under its
   // message, so it never holds the owner's main chat. A report coming back (a helper's, an answer) stays in the main chat:
@@ -31,6 +32,7 @@ export function deliverBotMessage(from: BotRecord, to: BotRecord, raw: string, d
  * says why, once. Returns whether it was delivered.
  */
 export function deliverCounted(from: BotRecord, to: BotRecord, text: string, depth: number, tainted = false): boolean {
+  if (from.userId !== to.userId) return false;
   const v = postBudget.attempt(to.userId, { channel: dmChannel(from.id, to.id), botId: from.id, text, now: Date.now() });
   if (v.allow) { deliverBotMessage(from, to, text, depth, tainted); return true; }
   const loc = users.localeOf(to.userId);
@@ -108,6 +110,10 @@ export type WaitResult = AskOutcome | { kind: "timeout" } | { kind: "stopped" };
  * time limit). On timeout or stop the wait simply ends: the answer will arrive later as a message (settleAsk).
  */
 export async function askAndWait(from: BotRecord, to: BotRecord, text: string, depth: number, tainted: boolean, timeoutMs: number, signal: AbortSignal): Promise<WaitResult> {
+  if (from.userId !== to.userId) return { kind: "failed", reason: "Cross-account agent handoff refused" };
+  if (signal.aborted) return { kind: "stopped" };
+  if (from.id === to.id || waitsOn(to.id, from.id)) return { kind: "failed", reason: "Circular agent handoff refused" };
+  text = scrubHandoff(from.userId, text);
   const route: AskRoute = { id: newId("ask"), fromId: from.id };
   addEdge(from.id, to.id, 1);
   let timer: NodeJS.Timeout | null = null;

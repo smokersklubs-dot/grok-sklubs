@@ -38,7 +38,9 @@ import { lstatSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { q } from "./db.js";
-import { resolveInWorkspace, botPathOf } from "./computer.js";
+import { resolveInWorkspace, botPathOf, workspaceOf, shellAvailable, shellOnHost } from "./computer.js";
+import { linuxExec } from "./linux.js";
+import { workspaceIdentity, workspaceCanPrepare, WORKSPACE_SCRIPT } from "./competitor/native-workspace.js";
 import { bots, clip, now, rows, users } from "./store.js";
 import { dt } from "./workboardpri18n.js";
 import { DELIVERY_PHASES, type BoardDelivery, type DeliveryPhase } from "./workboardtypes.js";
@@ -111,6 +113,7 @@ export interface DeliveryInput { repo?: unknown; folder?: unknown; base?: unknow
 /** « Livrer par demande d'intégration »: set (or change) how this task is delivered. The card is looked up first. */
 export async function setDelivery(userId: string, taskId: string, o: DeliveryInput): Promise<BoardDelivery> {
   const t = ownedTask(userId, taskId);
+  if (workspacePreparing(taskId)) throw new DeliveryError(409, "The independent workspace is being prepared.");
   if (t.state === "delivering") throw new DeliveryError(409, "This task is being delivered: wait for the end or stop it first.");
   const repo = String(o.repo ?? "").trim().replace(/^https:\/\/github\.com\//i, "").replace(/\.git$/i, "").replace(/\/+$/, "").toLowerCase();
   if (!validRepo(repo)) throw new DeliveryError(400, "Give the GitHub repository as owner/name.");
@@ -120,6 +123,7 @@ export async function setDelivery(userId: string, taskId: string, o: DeliveryInp
   if ((base && !validBranch(base)) || (branch && !validBranch(branch)) || (base && branch && base === branch)) throw new DeliveryError(400, "That branch name is not valid.");
   const connector = String(o.connectorId ?? "");
   if (!(await deps.accounts(userId)).some((a) => a.id === connector)) throw new DeliveryError(400, "Choose one of your GitHub Code accounts (Apps).");
+  if (workspacePreparing(taskId)) throw new DeliveryError(409, "The independent workspace is being prepared.");
   const name = clip(String(o.identityName ?? "").trim(), 100), email = clip(String(o.identityEmail ?? "").trim(), 200);
   if (!!name !== !!email || (email && !/^[^\s@<>]+@[^\s@<>]+$/.test(email)) || /[<>\n]/.test(name)) throw new DeliveryError(400, "Give both the name and the e-mail of the identity, or neither.");
   const old = prRow(taskId);
@@ -135,8 +139,51 @@ export async function setDelivery(userId: string, taskId: string, o: DeliveryInp
 /** Back to a local delivery. Refused while it is being delivered. */
 export function clearDelivery(userId: string, taskId: string) {
   const t = ownedTask(userId, taskId);
+  if (workspacePreparing(taskId)) throw new DeliveryError(409, "The independent workspace is being prepared.");
   if (t.state === "delivering") throw new DeliveryError(409, "This task is being delivered: wait for the end or stop it first.");
   q.run("DELETE FROM board_pr WHERE task_id = ?", taskId);
+}
+
+// ── Native independent workspaces (explicit owner action, never on host) ──
+const preparing = new Set<string>();
+export const workspacePreparing = (taskId: string) => preparing.has(taskId);
+const armedOf = (taskId: string) => q.get<{ armed: number }>("SELECT armed FROM board_tasks WHERE id = ?", taskId)?.armed ?? 1;
+
+export async function prepareDeliveryWorkspace(userId: string, taskId: string): Promise<BoardDelivery> {
+  const t = ownedTask(userId, taskId), d = prRow(taskId);
+  if (!d || d.user_id !== userId || !workspaceCanPrepare({ state: t.state, armed: armedOf(taskId), botId: t.bot_id }, { phase: d.phase, prNumber: d.pr_number }))
+    throw new DeliveryError(409, "Prepare a workspace on an unarmed waiting task with a configured Git delivery.");
+  if (!shellAvailable() || shellOnHost()) throw new DeliveryError(409, "An independent workspace requires the bot's Linux computer.");
+  if (preparing.has(taskId)) throw new DeliveryError(409, "The independent workspace is being prepared.");
+  const bot = bots.byId(t.bot_id!);
+  if (!bot || bot.userId !== userId || bot.kind !== "agent") throw new DeliveryError(404, "That bot does not exist.");
+  if (!validRepo(d.repo)) throw new DeliveryError(400, "Give the GitHub repository as owner/name.");
+  const target = workspaceIdentity(taskId);
+  if (d.folder === target.folder) return deliveryView(taskId)!;
+  if (d.folder.startsWith("developer-workspaces/")) throw new DeliveryError(409, "Choose the original project clone first.");
+  projectDir(bot.id, d.folder);
+  resolveInWorkspace(bot.id, target.folder);
+  preparing.add(taskId);
+  try {
+    const source = projectDir(bot.id, d.folder);
+    const cfg = await localConfig(source);
+    if (!sameRemote(cfg["remote.origin.url"] ?? "", d.repo)) throw new DeliveryError(400, "The source clone does not point at the configured repository.");
+    const result = await linuxExec(bot.id, userId, workspaceOf(bot.id),
+      ["sh", "-c", WORKSPACE_SCRIPT, "sh", "/root/files/" + d.folder, "/root/files/" + target.folder, target.branch, "https://github.com/" + d.repo + ".git"],
+      120, { maxBytes: 64_000 });
+    if (result.code !== 0 || result.timedOut) throw new DeliveryError(409, "The independent clone could not be prepared. Existing files were not removed.");
+    projectDir(bot.id, target.folder);
+    // Compare the task and delivery again after the asynchronous clone. Never switch an active or changed task.
+    q.tx(() => {
+      const fresh = ownedTask(userId, taskId), current = prRow(taskId);
+      if (!current || current.user_id !== userId || current.updated_at !== d.updated_at || current.folder !== d.folder ||
+          fresh.bot_id !== bot.id || !workspaceCanPrepare({state: fresh.state, armed: armedOf(taskId), botId: fresh.bot_id}, {phase: current.phase, prNumber: current.pr_number}) ||
+          branchInUse(d.repo, target.branch, taskId))
+        throw new DeliveryError(409, "The task changed while preparing its clone. The new files were kept; no task was switched.");
+      q.run("UPDATE board_pr SET folder = ?, branch = ?, phase = 'idle', note = '', pending = '', pushed_sha = '', updated_at = ? WHERE task_id = ? AND user_id = ?", target.folder, target.branch, now(), taskId, userId);
+    });
+    return deliveryView(taskId)!;
+  } finally { preparing.delete(taskId); }
 }
 
 // ── Hooks to the board (workboard.ts registers them; no import back) ─────────────────────────────────────────────
