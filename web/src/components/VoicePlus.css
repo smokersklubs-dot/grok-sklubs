@@ -6,7 +6,7 @@
 .voice-plus-form .input { width: 100%; min-width: 0; }
 .voice-plus-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .composer-reason { max-width: min(200px, 40vw); }
-.composer-meta > .menu-wrap + .menu-wrap { margin-right: auto; }
+.composer-meta > .menu-wrap + .menu-wrap { margin-inline-end: auto; }
 .credit-alert { margin-top: 10px; display: grid; gap: 4px; }
 .credit-alert-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .credit-alert-row .input { width: 96px; }

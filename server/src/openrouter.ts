@@ -162,6 +162,9 @@ const TEXT: LocaleTexts<{ credit: string; wait: string }> = {
   it: { credit: "Il tuo credito OpenRouter è esaurito (o è stato raggiunto il limite della tua chiave): ricaricalo su openrouter.ai (https://openrouter.ai/settings/credits), poi chiedi di nuovo.", wait: "OpenRouter sta limitando le richieste in corso sul tuo credito: nuovo tentativo tra un momento." },
   pt: { credit: "Seu crédito do OpenRouter acabou (ou o limite da sua chave foi atingido): recarregue em openrouter.ai (https://openrouter.ai/settings/credits) e peça de novo.", wait: "O OpenRouter está limitando os pedidos em andamento no seu crédito: nova tentativa daqui a pouco." },
   zh: { credit: "你的 OpenRouter 额度已用完（或已达到密钥上限）：请在 openrouter.ai（https://openrouter.ai/settings/credits）充值，然后再问一次。", wait: "OpenRouter 正在限制使用你额度的进行中请求：稍后重试。" },
+  ja: { credit: "OpenRouter のクレジットを使い切りました（またはキーの上限に達しました）。openrouter.ai（https://openrouter.ai/settings/credits）でチャージしてから、もう一度聞いてください。", wait: "OpenRouter があなたのクレジットで実行中のリクエストを制限しています。少ししたら再試行します。" },
+  ar: { credit: "نفد رصيدك في OpenRouter (أو بلغ مفتاحك حده): اشحن رصيدك على openrouter.ai (https://openrouter.ai/settings/credits)، ثم اسأل مرة أخرى.", wait: "يحدّ OpenRouter من الطلبات الجارية على رصيدك: ستتم المحاولة مرة أخرى بعد قليل." },
+  hi: { credit: "आपका OpenRouter क्रेडिट खत्म हो गया है (या आपकी key की सीमा पूरी हो गई है): openrouter.ai (https://openrouter.ai/settings/credits) पर रिचार्ज करें, फिर दोबारा पूछें।", wait: "OpenRouter आपके क्रेडिट पर चल रही रिक्वेस्ट को सीमित कर रहा है: थोड़ी देर में फिर कोशिश होगी।" },
 };
 export const outOfCreditText = (loc: Locale) => byLocale(loc, TEXT).credit;
 

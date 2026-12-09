@@ -1,4 +1,5 @@
 import type { HostedLegal, HostedPlan, HostedSettings } from "./shared.js"; import { intlOf } from "./lang/index.js";
+import { textDir } from "./clientshared/locales.js";
 
 /**
  * Hosted mode's public pages (no session, no script, strict CSP like /confidentialite): the prices, generated from the
@@ -34,7 +35,7 @@ function footer(loc: Loc): string {
   return `<footer>${l.map(([h, t]) => `<a href="${h}">${t}</a>`).join("")}</footer>`;
 }
 function page(loc: Loc, title: string, body: string, other: [string, string]): string {
-  return `<!doctype html><html lang="${loc}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} — Sklubot</title><style>${css}</style></head><body><main>${body}<p class="muted"><a href="${other[0]}">${other[1]}</a></p></main>${footer(loc)}</body></html>`;
+  return `<!doctype html><html lang="${loc}" dir="${textDir(loc)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} — Sklubot</title><style>${css}</style></head><body><main>${body}<p class="muted"><a href="${other[0]}">${other[1]}</a></p></main>${footer(loc)}</body></html>`;
 }
 const draftBanner = (loc: Loc) => loc === "fr"
   ? `<p class="draft">Brouillon — à faire valider par un professionnel. Ce modèle n'est pas un conseil juridique ; les passages ${TODO} doivent être remplis avant toute mise en ligne commerciale.</p>`

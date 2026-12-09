@@ -144,7 +144,8 @@ test("audit 3: a refusal is sent in the caller's language (account, else browser
   assert.equal(fr.status, 401);
   assert.equal(fr.json.error, "E-mail ou mot de passe incorrect.");
   assert.equal((await call("POST", "/auth/login", { email: "nobody@example.com", password: "x" }, "de-DE")).json.error, "E-Mail oder Passwort falsch.");
-  assert.equal((await call("POST", "/auth/login", { email: "nobody@example.com", password: "x" }, "ja-JP")).json.error, "Wrong email or password.");
+  assert.equal((await call("POST", "/auth/login", { email: "nobody@example.com", password: "x" }, "ko-KR")).json.error, "Wrong email or password.");
+  assert.equal((await call("POST", "/auth/login", { email: "nobody@example.com", password: "x" }, "ja-JP")).json.error, "メールアドレスかパスワードが違います。");
   const es = (await call("GET", "/bots", undefined, "es")).json.error;
   cookie = saved;
   assert.equal(es, "Inicia sesión.");

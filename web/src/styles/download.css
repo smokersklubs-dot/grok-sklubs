@@ -28,14 +28,14 @@
 .dlp-table-wrap { display: grid; gap: 0; border-radius: 28px; overflow: hidden; background: var(--pub-card-solid); border: 1px solid var(--pub-line); box-shadow: var(--pub-shadow); }
 .dlp-table-wrap > .dlp-honest { margin: 20px; }
 .dlp-table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
-.dlp-table th, .dlp-table td { padding: 14px 18px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--pub-line); }
+.dlp-table th, .dlp-table td { padding: 14px 18px; text-align: start; vertical-align: middle; border-bottom: 1px solid var(--pub-line); }
 .dlp-table thead th { font-size: 12.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); background: color-mix(in srgb, var(--text) 2.5%, transparent); }
 .dlp-table tbody th { font-weight: 650; white-space: nowrap; }
 .dlp-table tbody tr { transition: background-color 0.2s ease; }
 .dlp-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 4%, transparent); }
 .dlp-t-file { display: block; font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 13px; overflow-wrap: anywhere; }
 .dlp-t-kind { display: block; margin-top: 2px; font-size: 12.5px; color: var(--text-3); }
-.dlp-t-get { text-align: right !important; }
+.dlp-t-get { text-align: end !important; }
 .dlp-t-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 14px; border-radius: 999px; font-size: 13.5px; font-weight: 650; text-decoration: none; color: var(--text); border: 1px solid var(--pub-line-2); background: var(--pub-card-solid); transition: transform 0.3s var(--pub-ease), border-color 0.2s ease; }
 .dlp-t-btn:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--text) 30%, transparent); }
 @media (max-width: 719px) {

@@ -32,6 +32,9 @@ const TEXT: LocaleTexts<Record<ModelSwitchReason, string>> = {
   it: { limit: "Risposta di {to} ({from} aveva raggiunto il suo limite).", down: "Risposta di {to} ({from} non rispondeva).", gone: "Risposta di {to} ({from} non è più disponibile)." },
   pt: { limit: "Resposta de {to} ({from} tinha atingido o limite).", down: "Resposta de {to} ({from} não estava respondendo).", gone: "Resposta de {to} ({from} não está mais disponível)." },
   zh: { limit: "由 {to} 回答（{from} 已达到上限）。", down: "由 {to} 回答（{from} 没有响应）。", gone: "由 {to} 回答（{from} 已不可用）。" },
+  ja: { limit: "{to} が回答しました（{from} が上限に達しました）。", down: "{to} が回答しました（{from} が応答しませんでした）。", gone: "{to} が回答しました（{from} はもう使えません）。" },
+  ar: { limit: "الرد من {to} (وصل {from} إلى حده).", down: "الرد من {to} ({from} لم يكن يستجيب).", gone: "الرد من {to} ({from} لم يعد متاحًا)." },
+  hi: { limit: "जवाब {to} से ({from} अपनी सीमा तक पहुँच गया था)।", down: "जवाब {to} से ({from} जवाब नहीं दे रहा था)।", gone: "जवाब {to} से ({from} अब उपलब्ध नहीं है)।" },
 };
 /** The line, in the reader's language. */
 export function switchText(locale: Locale, reason: ModelSwitchReason, from: string, to: string): string {

@@ -24,4 +24,4 @@
 @media (max-width: 520px) {
   .model-health-banner { width: calc(100% - 20px); }
 }
-.model-health-line .model-health-actions { flex-basis: 100%; padding-left: 23px; }
+.model-health-line .model-health-actions { flex-basis: 100%; padding-inline-start: 23px; }

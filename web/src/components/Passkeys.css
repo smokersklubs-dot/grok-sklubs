@@ -7,7 +7,7 @@
 .pk-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .pk-row > svg { flex: none; color: var(--text-2); align-self: center; }
 .pk-row .list-row-text { flex: 1 1 160px; min-width: 0; }
-.pk-row > .pk-actions, .pk-row > .btn { flex: 0 1 auto; margin-left: auto; }
+.pk-row > .pk-actions, .pk-row > .btn { flex: 0 1 auto; margin-inline-start: auto; }
 .pk-row .list-row-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .pk-row .list-row-sub { overflow-wrap: anywhere; }
 .pk-row .error-note, .pk-row .error { flex-basis: 100%; }

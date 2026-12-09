@@ -20,13 +20,13 @@
 .today-block { border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); padding: 14px 16px 16px; min-width: 0; }
 .today-block-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; color: var(--text-2); }
 .today-block-head h2 { font-size: 15px; font-weight: 650; color: var(--text); }
-.today-block-hint { margin-left: auto; font-size: 12.5px; color: var(--text-3); }
+.today-block-hint { margin-inline-start: auto; font-size: 12.5px; color: var(--text-3); }
 .today-estimate { background: var(--info-soft); color: var(--info); }
 .chip-ok { background: var(--ok-soft); color: var(--ok); }
 
 .today-list { display: flex; flex-direction: column; gap: 6px; }
 .today-list.is-compact { gap: 2px; }
-.today-row { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-md); text-align: left; transition: border-color 0.12s, background 0.12s; }
+.today-row { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-md); text-align: start; transition: border-color 0.12s, background 0.12s; }
 .today-row:hover:not(:disabled) { border-color: var(--border-strong); background: var(--surface-2); }
 .today-row:disabled { cursor: default; }
 .today-row.is-done { border-color: transparent; padding: 7px 8px; }
@@ -46,11 +46,11 @@
 
 .today-groups { display: flex; flex-direction: column; gap: 14px; }
 .today-group + .today-group { padding-top: 12px; border-top: 1px solid var(--border); }
-.today-group-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 2px 4px 6px; border-radius: var(--r-sm); text-align: left; }
+.today-group-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 2px 4px 6px; border-radius: var(--r-sm); text-align: start; }
 .today-group-head:hover:not(:disabled) .today-group-name { text-decoration: underline; text-underline-offset: 3px; }
 .today-group-name { font-weight: 650; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.today-group-count { margin-left: auto; font-size: 12.5px; color: var(--text-3); white-space: nowrap; }
-.today-more { margin: 4px 0 0 44px; }
+.today-group-count { margin-inline-start: auto; font-size: 12.5px; color: var(--text-3); white-space: nowrap; }
+.today-more { margin-block: 4px 0; margin-inline: 44px 0; }
 
 .today-empty { display: flex; align-items: flex-start; gap: 12px; padding: 14px; border-radius: var(--r-md); background: var(--surface-2); color: var(--text-3); }
 .today-empty-title { font-weight: 600; color: var(--text); }
@@ -61,8 +61,8 @@
 .today-cost-top { display: flex; flex-direction: column; gap: 2px; }
 .today-note { font-size: 12.5px; color: var(--text-3); }
 .today-formula { width: 100%; border-collapse: collapse; font-size: 13px; }
-.today-formula th { text-align: left; font-weight: 500; color: var(--text-2); padding: 5px 0; }
-.today-formula td { padding: 5px 0 5px 10px; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--text-3); text-align: right; }
+.today-formula th { text-align: start; font-weight: 500; color: var(--text-2); padding: 5px 0; }
+.today-formula td { padding-block: 5px; padding-inline: 10px 0; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--text-3); text-align: end; }
 .today-formula tr + tr th, .today-formula tr + tr td { border-top: 1px solid var(--border); }
 .today-formula .today-formula-sum { color: var(--text); font-weight: 600; }
 .today-own { color: var(--info); }
@@ -77,7 +77,7 @@
 /* Settings → Aujourd'hui */
 .today-settings-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 12px; }
 .today-minutes-table { width: 100%; border-collapse: collapse; margin: 8px 0 14px; font-size: 13.5px; }
-.today-minutes-table th, .today-minutes-table td { padding: 7px 6px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+.today-minutes-table th, .today-minutes-table td { padding: 7px 6px; border-bottom: 1px solid var(--border); text-align: start; vertical-align: middle; }
 .today-minutes-table thead th { font-size: 12.5px; font-weight: 600; color: var(--text-3); }
 .today-minutes-table tbody th { font-weight: 550; }
 .today-minutes-table .input-narrow { width: 84px; }

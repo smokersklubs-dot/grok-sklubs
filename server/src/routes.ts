@@ -146,6 +146,7 @@ import { MAX_ATTACHMENTS } from "./uploadlimits.js"; import { limitJsonDepth } f
 import { registerUploadRoutes } from "./uploads.js"; import { noteBrowserTimezone } from "./agent/turnstamp.js"; import { registerTurnControl, typedControl } from "./turncontrolroutes.js"; import { registerMessageActions } from "./messageactionroutes.js"; import { registerInbox } from "./inboxroutes.js"; import { grantAuto } from "./agent/autocontinue.js"; import { applyDraftEdit } from "./agent/draftedit.js"; import { thumbsGo } from "./agent/thumbsgo.js";
 import { personalResponses } from "./personalresponses.js"; import { checkFloorApproval } from "./floorapproval.js"; import { registerSecurityRoutes } from "./securityroutes.js"; // Lot 1 security
 type Env = { Variables: { user: UserRecord } };
+import { textDir } from "./clientshared/locales.js";
 export const api = new Hono<Env>(); api.use("*", limitJsonDepth); // mission § 7: a JSON body nested too deeply is a 400 (hardening.ts)
 
 
@@ -393,7 +394,7 @@ api.get("/auth/link", (c) => {
   if (!row || row.expires_at < Date.now() || !users.byId(row.user_id)) {
     const loc = pickLocale(undefined, c.req.header("accept-language"));
     const text = tr(loc, "This sign-in link has expired or was already used. Ask for a new one (it is valid 15 minutes and works once).");
-    return c.html(`<!doctype html><html lang="${loc}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Sklubot</title><style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px;background:#f6f6f8;color:#1d1d24}main{max-width:420px;text-align:center;line-height:1.5}a{color:#4f46e5}</style></head><body><main><p>${escHtml(text)}</p><p><a href="/?link=expired">${escHtml(tr(loc, "Back to Sklubot"))}</a></p></main></body></html>`, 410, { "cache-control": "no-store", "referrer-policy": "no-referrer" });
+    return c.html(`<!doctype html><html lang="${loc}" dir="${textDir(loc)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Sklubot</title><style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px;background:#f6f6f8;color:#1d1d24}main{max-width:420px;text-align:center;line-height:1.5}a{color:#4f46e5}</style></head><body><main><p>${escHtml(text)}</p><p><a href="/?link=expired">${escHtml(tr(loc, "Back to Sklubot"))}</a></p></main></body></html>`, 410, { "cache-control": "no-store", "referrer-policy": "no-referrer" });
   }
   if (startSession(c, row.user_id, "one-time link")) return c.redirect("/?second=1");
   audit(row.user_id, "account", "Signed in with a one-time link");
@@ -445,7 +446,7 @@ function signInPage(c: Context, locale: Locale, ok: boolean, message: string) {
   const back = tr(locale, "Back to Sklubot");
   // Tell the app (any open tab, via BroadcastChannel; the opener when it still exists), then close or go back to the app.
   const script = `try{new BroadcastChannel("sklubot-oauth").postMessage({ok:${ok}})}catch(e){}try{window.opener&&window.opener.postMessage({type:"sklubot-oauth",ok:${ok}},${JSON.stringify(config.publicUrl)})}catch(e){}${ok ? 'setTimeout(function(){window.close();setTimeout(function(){location.replace("/")},400)},1200)' : ""}`;
-  const html = `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Sklubot</title>
+  const html = `<!doctype html><html lang="${locale}" dir="${textDir(locale)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Sklubot</title>
 <style>body{font-family:system-ui,sans-serif;background:#f6f6f8;color:#1d1d24;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px}main{max-width:420px;background:#fff;border-radius:14px;padding:28px;box-shadow:0 6px 30px rgba(0,0,0,.08);text-align:center}p{line-height:1.5}.ok{color:#137a3f}.ko{color:#b3261e}a{color:#4f46e5}@media(prefers-color-scheme:dark){body{background:#15151a;color:#ececf1}main{background:#1f1f26}}</style></head>
 <body><main><p class="${ok ? "ok" : "ko"}">${escHtml(message)}</p><p><a href="/">${escHtml(back)}</a></p></main><script>${script}</script></body></html>`;
   // Its own policy (M3): the app's CSP allows only the app's inline script; this page's one is allowed by its hash.

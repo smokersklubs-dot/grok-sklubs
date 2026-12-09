@@ -26,7 +26,7 @@
 .chat-chart-data table { font-size: 0.85rem; }
 .chat-chart-raw { margin: 8px 0; min-width: 0; }
 .chat-chart-raw pre { max-width: 100%; overflow-x: auto; margin: 4px 0 0; }
-.chat-chart-notice { margin: 0; font-size: 0.82rem; color: var(--text-2); border-left: 3px solid var(--border-strong); padding-left: 8px; }
+.chat-chart-notice { margin: 0; font-size: 0.82rem; color: var(--text-2); border-inline-start: 3px solid var(--border-strong); padding-inline-start: 8px; }
 
 /* On a narrow screen the drawing scales down: bigger text in drawing units keeps it readable (about 10 px at 390 px). */
 .chat-chart { container-type: inline-size; }

@@ -8,7 +8,7 @@
  * How to add a language: docs/LANGUES.md.
  */
 import { useSyncExternalStore } from "react";
-import { LOCALE_INTL, LOCALE_LABELS, isLocale as isKnownLocale, localeFromTag, type Locale } from "../../../server/src/clientshared/locales";
+import { LOCALE_INTL, LOCALE_LABELS, isLocale as isKnownLocale, localeFromTag, textDir, type Locale } from "../../../server/src/clientshared/locales";
 import { en, type Dict } from "./en";
 import { fr } from "./fr";
 import { fill, setLookup } from "./lookup";
@@ -22,7 +22,12 @@ export type PluralKey = { [K in Key]: K extends `${infer Base}_one` ? Base : nev
 export const PLURALS_COMPLETE: `${PluralKey}_other` extends Key ? true : false = true;
 
 /** A language's texts; only French and English must be complete (the others fall back to English, key by key). */
-export type PartialDict = Partial<Dict>;
+export type PartialDict = Partial<Dict> & ExtraPlurals;
+/**
+ * Plural forms beyond `_one` / `_other` for languages that have them (Arabic: `_zero`, `_two`, `_few`, `_many`), picked
+ * by `tn()` from `Intl.PluralRules`; a missing form falls back to `_other`. docs/LANGUES.md.
+ */
+export type ExtraPlurals = Partial<Record<`${PluralKey}_${"zero" | "two" | "few" | "many"}`, string>>;
 
 /**
  * The languages loaded on demand: register a new dictionary here (one line), see docs/LANGUES.md.
@@ -34,6 +39,9 @@ const LOADERS: Partial<Record<Locale, () => Promise<LangModule>>> = {
   it: () => import("./it").then((m) => ({ dict: m.it, side: m.side })),
   pt: () => import("./pt").then((m) => ({ dict: m.pt, side: m.side })),
   zh: () => import("./zh").then((m) => ({ dict: m.zh, side: m.side })),
+  ja: () => import("./ja").then((m) => ({ dict: m.ja, side: m.side })),
+  ar: () => import("./ar").then((m) => ({ dict: m.ar, side: m.side })),
+  hi: () => import("./hi").then((m) => ({ dict: m.hi, side: m.side })),
 };
 
 /** A language file: its main texts, and its part of the component-local tables (`side`, see `sideText`). */
@@ -75,7 +83,13 @@ let current: Locale = initialLocale();
 /** Bumped when the current language's texts arrive, so `useT()` redraws. */
 let version = 0;
 const listeners = new Set<() => void>();
-if (typeof document !== "undefined") document.documentElement.lang = current;
+/** `<html lang dir>`: the language for fonts and screen readers, the writing direction for Arabic (right to left). */
+function markDocument(locale: Locale): void {
+  if (typeof document === "undefined") return;
+  document.documentElement.lang = locale;
+  document.documentElement.dir = textDir(locale);
+}
+markDocument(current);
 
 /** Loads a language's dictionary once (French and English are always there). Never throws: on failure, English shows. */
 function load(locale: Locale): Promise<void> {
@@ -109,7 +123,7 @@ export async function setLocale(next: Locale): Promise<void> {
   const ticket = ++switching;
   await load(next);
   if (ticket !== switching) return; // a later choice won
-  if (typeof document !== "undefined") document.documentElement.lang = next;
+  markDocument(next);
   if (next === current) return;
   current = next;
   for (const fn of listeners) fn();
@@ -140,7 +154,13 @@ const rules = new Map<Locale, Intl.PluralRules>();
 export function tn(key: PluralKey, n: number, vars?: Vars): string {
   let pr = rules.get(current);
   if (!pr) rules.set(current, (pr = new Intl.PluralRules(current)));
-  const form = pr.select(n) === "one" ? "one" : "other";
+  const category = pr.select(n);
+  // Arabic and others: a dedicated form (`_two`, `_few`, `_many`, `_zero`) when the dictionary has it.
+  if (category !== "one" && category !== "other") {
+    const extra = (DICTS[current] as Record<string, string> | undefined)?.[`${key}_${category}`];
+    if (extra !== undefined) return fill(extra, { n, ...vars }, current);
+  }
+  const form = category === "one" ? "one" : "other";
   return translate(current, `${key}_${form}` as Key, { n, ...vars });
 }
 
@@ -153,8 +173,8 @@ export function intlLocale(): string {
 /** The `Intl` tag of a language (es → es-ES, pt → pt-BR…), for dates and numbers shown in that language. */
 export const intlTag = (locale: Locale | string | undefined | null): string => (isKnownLocale(locale) ? LOCALE_INTL[locale] : "en-GB");
 
-/** "label: value" punctuation: French puts a space before the colon, Chinese uses a full-width one. */
-export const colon = (locale: Locale | string | undefined | null): string => (locale === "fr" ? " : " : locale === "zh" ? "：" : ": ");
+/** "label: value" punctuation: French puts a space before the colon, Chinese and Japanese use a full-width one. */
+export const colon = (locale: Locale | string | undefined | null): string => (locale === "fr" ? " : " : locale === "zh" || locale === "ja" ? "：" : ": ");
 /** An amount in euros in the reader's language ("12 €", "€12", "12,50 €"…). */
 export const euros = (n: number, locale: Locale | string | undefined | null, digits = 2): string =>
   n.toLocaleString(intlTag(locale), { style: "currency", currency: "EUR", minimumFractionDigits: Number.isInteger(n) ? 0 : digits, maximumFractionDigits: digits });

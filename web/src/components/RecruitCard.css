@@ -17,7 +17,7 @@
 .recruit-routines li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
 .recruit-routines li > svg { flex: none; color: var(--text-2); }
 .recruit-routine-name { font-weight: 550; min-width: 0; overflow-wrap: anywhere; }
-.recruit-routine-when { flex-basis: 100%; padding-left: 19px; font-size: 12.5px; }
+.recruit-routine-when { flex-basis: 100%; padding-inline-start: 19px; font-size: 12.5px; }
 .recruit-edit { display: grid; gap: 6px; }
 .recruit-instructions-input { resize: vertical; min-height: 96px; }
 .recruit-limit { display: grid; gap: 8px; justify-items: start; padding: 10px 12px; border-radius: var(--r-md); background: var(--warn-soft); color: var(--text); font-size: 13.5px; }

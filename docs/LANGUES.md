@@ -1,6 +1,6 @@
 # Langues de Sklubot
 
-Sklubot parle **français** et **anglais** (complets), et **espagnol** (complet le 25/11/2026). Le **portugais** (du Brésil) et le **chinois simplifié** sont complets depuis le 25/11/2026 (web, mobile, serveur, e-mails du compte). L'**allemand** (*du*) et l'**italien** (*tu*) sont complets depuis le 25/11/2026 (web, mobile, serveur, e-mails du compte ; plancher 95 %). Sur l'accueil à 390 px, la fin colorée du titre allemand peut passer à la ligne (`:lang(de) .lp-h1 em` dans `web/src/styles/landing.css`).
+Sklubot parle **français** et **anglais** (complets), et **espagnol** (complet le 25/11/2026). Le **portugais** (du Brésil) et le **chinois simplifié** sont complets depuis le 25/11/2026 (web, mobile, serveur, e-mails du compte). L'**allemand** (*du*) et l'**italien** (*tu*) sont complets depuis le 25/11/2026 (web, mobile, serveur, e-mails du compte ; plancher 95 %). Sur l'accueil à 390 px, la fin colorée du titre allemand peut passer à la ligne (`:lang(de) .lp-h1 em` dans `web/src/styles/landing.css`). Le **japonais**, l'**arabe** (écrit de droite à gauche) et le **hindi** sont complets depuis le 09/12/2026 (web, mobile, serveur, e-mails du compte, catalogue des compétences ; plancher 95 %) : **10 langues**.
 
 Règle d'or : **un texte qui manque dans une langue s'affiche en anglais**, jamais une clé brute, jamais un plantage. Une langue peut donc arriver petit à petit.
 
@@ -15,7 +15,7 @@ Règle d'or : **un texte qui manque dans une langue s'affiche en anglais**, jama
 | Serveur (avis dans le chat, erreurs, cartes, e-mails) | les textes anglais eux-mêmes ; le français est dans les tables `FR` / `…_FR` à côté du code | `server/src/lang/<code>.ts`, export `<code>`, **clé = texte anglais** | au démarrage |
 | E-mails du compte (lien de connexion, mot de passe, adresse, test, confirmation) | `server/src/accountmail.ts` (`MAILS`), `server/src/publicsignup.ts` (`MAIL`) | une entrée `<code>: (…) => ({ subject, text })` par e-mail | — |
 
-La langue du compte (`users.locale`) accepte toutes les langues de la liste. Avant connexion, le web suit la langue du navigateur (`es-MX` → `es`, `pt-BR` → `pt`, `zh-Hans` → `zh`), le serveur l'en-tête `Accept-Language` parmi les 7 langues (y compris les e-mails envoyés avant connexion : lien de connexion, mot de passe oublié, Google), le mobile la langue du téléphone.
+La langue du compte (`users.locale`) accepte toutes les langues de la liste. Avant connexion, le web suit la langue du navigateur (`es-MX` → `es`, `pt-BR` → `pt`, `zh-Hans` → `zh`, `ja-JP` → `ja`, `ar-EG` → `ar`, `hi-IN` → `hi`), le serveur l'en-tête `Accept-Language` parmi les 10 langues (y compris les e-mails envoyés avant connexion : lien de connexion, mot de passe oublié, Google), le mobile la langue du téléphone.
 
 Les bots répondent dans la langue de la conversation ; quand elle n'est pas encore connue, dans la langue du compte (`languageName()` de `locales.ts` donne « Spanish », « Simplified Chinese »… aux consignes des modèles).
 
@@ -54,6 +54,25 @@ La langue est déjà déclarée dans `server/src/clientshared/locales.ts` (`LOCA
    Le test échoue sur : une clé inconnue de la référence, un texte vide, une `{variable}` ajoutée ou perdue, un domaine de lien changé, un nombre de `` ` `` différent, une paire `_one` / `_other` cassée. Un texte manquant **n'échoue pas** (repli anglais), sauf sous le plancher de la langue : relever `COVERAGE_FLOOR` dans `scripts/i18n/check-languages.mjs` quand la langue est traduite (l'espagnol est à 95 % : les nouveautés peuvent arriver d'abord en anglais).
 6. **E-mails** : ajouter l'entrée `de` à chaque e-mail de `MAILS` (`server/src/accountmail.ts`) et de `MAIL` (`server/src/publicsignup.ts`), et les petites tables `{ en, fr, es }` lues par `byLocale()` (`grep -rn "byLocale(" server/src` : annonces, OpenRouter). Les étapes OAuth des applis intégrées (`server/src/native/vendors.ts`), le catalogue (`catalog.ts`) et la Sentinelle (`sentinel/texts.ts`) passent par les fichiers de langue (clé = texte anglais) ; les titres et résumés de la bibliothèque de compétences se traduisent dans `server/skills-library/catalog.json` (une entrée par langue).
 7. **Regarder** : `UI=de node web/scripts/shots-langues.mjs` (connexion, chat, Aujourd'hui, accueil, création de bot à 390 et 1440 px dans `docs/screenshots/langues/` ; la galerie accepte `?ui=de`). Les sélecteurs de langue (connexion, accueil) passent à la ligne au-delà de 3 langues : vérifier l'en-tête de l'accueil à 390 px. Puis `npm run build -w web`, `npm run check:bundle -w web` (vérifie que le dictionnaire est bien dans son propre fichier), captures à 390 et 1440 px dans la langue (les mots allemands sont longs : boutons, onglets, menus).
+
+## Japonais, arabe et hindi : choix faits
+
+- **Japonais** (`ja`, `Intl` : `ja-JP`) : ton amical et court, です/ます léger (jamais de keigo raide) ; ponctuation pleine chasse (、。：「」), deux-points `：` (`colon()`) ; **pas de pluriel** (`NO_PLURAL`, seules les clés `_other` ; dans `{n|…|…}` les deux formes sont identiques : `{n|件|件}`). « bot » = ボット, « app » = アプリ.
+- **Arabe** (`ar`, `Intl` : `ar`, chiffres occidentaux) : arabe standard moderne simple et chaleureux, tutoiement au masculin singulier (usage des applis) ; ponctuation arabe (، ؛ ؟). « bot » = بوت (pl. بوتات).
+- **Hindi** (`hi`, `Intl` : `hi-IN`) : hindi de tous les jours en devanagari, **आप** (le *tu* hindi तुम sonne trop familier dans une appli), mots techniques anglais courants écrits en devanagari (ऐप, बॉट, सेटिंग्स, लॉग इन, ईमेल) plutôt que des mots sanskrits savants ; `।` en fin de phrase. Le hindi compte 0 et 1 au singulier (`pluralForm`, comme `Intl`).
+- **Traduits en parallèle** : 24 sessions (8 morceaux par langue, `chunks.mjs` à 12 000 caractères), chacune validée (variables, liens, `` ` ``, `{n|…|…}`) avant le merge. À faire relire par des locuteurs natifs : les textes longs du serveur (guides, consignes des bots) et la page d'accueil.
+
+### Écrire de droite à gauche (arabe)
+
+- **Web** : `<html lang="ar" dir="rtl">` (`markDocument()` de `web/src/i18n/index.ts`, à chaque changement de langue ; `textDir()` de `locales.ts`, liste `RTL_LOCALES`). Les feuilles de style emploient les **propriétés logiques** : `margin-inline-start`, `padding-inline-end`, `inset-inline-start`, `text-align: start`, `border-inline-start`, `border-start-start-radius`, `margin-block` / `margin-inline` pour les raccourcis à quatre valeurs. `web/scripts/langues-rtl.test.mjs` refuse un `margin-left`, `padding-right`, `left:`, `text-align: left`… dans `web/src/styles/` et `web/src/components/` (exceptions : centrage `left: 50%` + `translateX(-50%)`, symétrique ; le studio vidéo, les écrans distants et l'annotation d'images, faits de coordonnées ; les feuilles de l'accueil public, en cours de refonte).
+- `web/src/styles/rtl.css` garde ce qui ne se retourne pas tout seul : icônes directionnelles en miroir (`DIRECTIONAL` dans `Icon.tsx` → classe `icon-dir`, `scale: -1 1`), le code, les commandes, les e-mails et mots de passe saisis restent de gauche à droite (`pre`, `code`, `kbd`, `input[type=email|url|password|tel|number]`), les interrupteurs, le tiroir du téléphone qui glisse depuis la droite, les grands nombres des cartes (`unicode-bidi: plaintext`). Pour un nouveau mouvement horizontal (`translateX`), ajouter son inverse là.
+- **Pages du serveur** (OAuth, nouvel appareil, conversation partagée, pages hébergées, e-mails HTML…) : `<html lang="${locale}" dir="${textDir(locale)}">`.
+- **Mobile** : `I18nManager.forceRTL()` pour l'arabe (`applyDirection()` de `mobile/src/i18n/index.ts`, `supportsRTL` du plugin `expo-localization` dans `app.config.ts`). React Native ne retourne la mise en page qu'**au prochain démarrage de l'appli** ; les textes, eux, suivent tout de suite leur sens.
+- **Polices** : celles du système, rien à télécharger (`:root:lang(ja|ar|hi)` dans `web/src/styles/tokens.css` : Hiragino Sans / Yu Gothic / Noto Sans JP, SF Arabic / Geeza Pro / Segoe UI / Noto Sans Arabic, Kohinoor Devanagari / Nirmala UI / Noto Sans Devanagari). Pas d'espacement de lettres en arabe ni en hindi (`letter-spacing: 0`, il casse les liaisons et la barre du devanagari), interligne 1,6.
+
+### Pluriels de l'arabe
+
+L'arabe a six formes (`Intl.PluralRules("ar")` : zero, one, two, few 3–10, many 11–99, other 100+). Les dictionnaires web arabes ont, pour chaque nombre, `_one`, `_two` (duel, le `{n}` peut manquer : « خطوتان »), `_few` (pluriel), `_many` (singulier) et `_other` (singulier, pour 100 et plus) ; `tn()` prend la forme de la catégorie quand elle existe, sinon `_other`. Le contrôle accepte ces clés en plus (`extraPluralForms()` de `scripts/i18n/dicts.mjs`) seulement pour une langue qui a ces catégories, et le merge les garde après leur `_other`. Le mobile (4 nombres) n'a que `_one` / `_other` (pluriel 3–10) ; `arabicPlural()` de `locales.ts` donne la catégorie sans `Intl`.
 
 ## Taille des fichiers (`npm run check:size`)
 
@@ -95,4 +114,5 @@ Outils pour ne pas en réécrire : `intlOf(locale)` et `colon(locale)` (`server/
 - `web/src/i18n/index.ts` — `LOADERS`, `t()`, `tn()`, `useT()`, `sideText()`, `localeReady` (attendu par `main.tsx` avant le premier affichage).
 - `mobile/src/i18n/index.ts`, `mobile/src/components/LanguageChoice.tsx`.
 - `scripts/i18n/dicts.mjs` (lecture des dictionnaires sans exécuter de code), `check-languages.mjs` (+ test), `chunks.mjs` (export / merge).
-- Tests : `scripts/i18n/check-languages.test.mjs`, `server/test/languages.test.ts`.
+- `web/src/styles/rtl.css` (droite à gauche), `web/src/styles/tokens.css` (polices par écriture).
+- Tests : `scripts/i18n/check-languages.test.mjs`, `server/test/languages.test.ts`, `web/scripts/langues-rtl.test.mjs`, `web/scripts/plural-fill.test.mjs`.

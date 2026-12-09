@@ -9,6 +9,7 @@ import { crmApprovalsPage } from "./sklubs-crm-approvals-page.js";
 import { registerCrmApprovalDeviceRoutes } from "./sklubs-crm-approvals-device.js";
 import { registerCrmOperationRoutes } from "./sklubs-crm-operations.js";
 import { users, type UserRecord } from "./store.js";
+import { textDir } from "./clientshared/locales.js";
 
 type Env = { Variables: { user: UserRecord } };
 const userId = /^usr_[a-f0-9]{20}$/;
@@ -293,7 +294,7 @@ export function registerSklubsCrmRoutes(api: Hono<Env>, crm = sklubsCrm) {
       const { client, verifiedAt, proposal } = await crm.open(user, c.req.param("key"), c.req.raw.signal);
       const label = (english: string) => tr(user.locale, english);
       const date = (at: string) => new Intl.DateTimeFormat(user.locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(at));
-      return c.html(html`<!doctype html><html lang="${user.locale}"><head>
+      return c.html(html`<!doctype html><html lang="${user.locale}" dir="${textDir(user.locale)}"><head>
         <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
         <title>${label("Private CRM record")}</title>
         <style>body{font:1rem/1.5 system-ui,sans-serif;max-width:42rem;margin:3rem auto;padding:0 1rem;color:CanvasText;background:Canvas}dt{font-weight:600}dd{margin:0 0 1rem;overflow-wrap:anywhere}time{font-variant-numeric:tabular-nums}</style>

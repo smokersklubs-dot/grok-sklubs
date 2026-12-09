@@ -86,9 +86,10 @@ const SAMPLES: Record<string, string> = {
   de: "Hallo, ich bin {name}. Das ist meine Stimme: gefällt sie dir?",
   it: "Ciao, sono {name}. Questa è la mia voce: ti piace?",
   pt: "Olá, eu sou {name}. Esta é a minha voz: você gosta?",
-  ja: "こんにちは、{name}です。これが私の声です。",
+  ja: "こんにちは、{name}です。これが私の声です。気に入ってもらえるかな？",
   zh: "你好，我是{name}。这是我的声音，你喜欢吗？",
-  hi: "नमस्ते, मैं {name} हूँ। यह मेरी आवाज़ है।",
+  ar: "مرحبًا، أنا {name}. هذا صوتي: هل يعجبك؟",
+  hi: "नमस्ते, मैं {name} हूँ। यह मेरी आवाज़ है: क्या आपको पसंद आई?",
 };
 export const sampleText = (lang: string, name: string) => (SAMPLES[lang.slice(0, 2).toLowerCase()] ?? SAMPLES.en).replace("{name}", name.slice(0, 40));
 

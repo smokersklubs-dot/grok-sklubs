@@ -143,7 +143,7 @@ export function moveOnReason(err: unknown): ModelSwitchReason | null {
   return null;
 }
 
-const LABEL = { fr: "Groupe de modèles", en: "Model group", es: "Grupo de modelos", de: "Modellgruppe", it: "Gruppo di modelli", pt: "Grupo de modelos", zh: "模型组" };
+const LABEL = { fr: "Groupe de modèles", en: "Model group", es: "Grupo de modelos", de: "Modellgruppe", it: "Gruppo di modelli", pt: "Grupo de modelos", zh: "模型组", ja: "モデルグループ", ar: "مجموعة نماذج", hi: "मॉडल ग्रुप" };
 
 /** The groups of one account, as one provider whose "models" are the group names (pickers list them like models). */
 class GroupProvider implements LlmProvider {

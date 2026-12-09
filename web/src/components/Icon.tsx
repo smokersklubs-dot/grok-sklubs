@@ -120,10 +120,13 @@ export const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
+/** Icons that point along the line of text: mirrored in right-to-left languages (Arabic), see styles/rtl.css. */
+const DIRECTIONAL: ReadonlySet<IconName> = new Set(["chevronRight", "arrowLeft", "send", "logout", "undo", "redo", "sidebar", "panel"]);
+
 export function Icon({ name, size = 18, className }: { name: IconName; size?: number; className?: string }) {
   return (
     <svg
-      className={className ? `icon ${className}` : "icon"}
+      className={["icon", DIRECTIONAL.has(name) && "icon-dir", className].filter(Boolean).join(" ")}
       width={size}
       height={size}
       viewBox="0 0 24 24"
