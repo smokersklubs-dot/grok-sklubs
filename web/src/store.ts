@@ -200,7 +200,7 @@ interface Store {
   history: HistoryTarget | null;
 
   selectedId: string | null;
-  view: "chat" | "tasks" | "today" | "surveillance" | "announcements" | "command" | "inbox" | "docs" | "workflow"; // "inbox": « À valider » (L139)
+  view: "chat" | "tasks" | "today" | "surveillance" | "announcements" | "command" | "inbox" | "docs" | "workflow" | "social"; // "inbox": « À valider » (L139)
   detailsOpen: boolean;
   sidebarCollapsed: boolean;
   mobileNav: boolean;
@@ -261,7 +261,7 @@ interface Store {
   removeUpload(botId: string, id: string): void;
   clearUploads(botId: string, ids: string[]): void;
   setTheme(theme: Theme): void;
-  setView(view: "chat" | "tasks" | "today" | "surveillance" | "announcements" | "command" | "inbox" | "docs" | "workflow"): void;
+  setView(view: "chat" | "tasks" | "today" | "surveillance" | "announcements" | "command" | "inbox" | "docs" | "workflow" | "social"): void;
   toggleDetails(open?: boolean): void;
   toggleSidebar(): void;
   setMobileNav(open: boolean): void;
