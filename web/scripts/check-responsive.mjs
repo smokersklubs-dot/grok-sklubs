@@ -113,7 +113,7 @@ const PAGES = [
   "section=ecran&long=1", "section=ecran&theme=dark&lang=en", "section=salons&long=1", // L149, L155, L167 (GalleryScreen.tsx, GalleryRooms.tsx)
   "section=studio", "section=studio&tab=film&long=1&theme=dark&lang=en", "section=studio&tab=text", "section=studio&tab=layers", // video editor (GalleryStudio.tsx)
 ];
-const SCROLLERS = "pre, .md-table, .card-detail, .segmented, .tabs, .gallery-bar, .cmd-states, .sheet-wrap, .traj-strip, .studio-timeline-scroll, .studio-tabs, .studio-phone-actions, .pub-aurora, .ln-mq"; // .studio-phone-actions: the editor's phone bottom bar scrolls sideways on purpose (faded edge); .traj-strip: the renders of a creation scroll sideways on purpose (L158); .pub-aurora, .ln-mq: decorative boxes of the public pages that clip their glow / scrolling ribbon on purpose (overflow: hidden)
+const SCROLLERS = "pre, .md-table, .card-detail, .segmented, .tabs, .gallery-bar, .cmd-states, .sheet-wrap, .traj-strip, .studio-timeline-scroll, .studio-tabs, .studio-phone-actions, .pub-aurora, .ln-mq, .lx-clip"; // .lx-clip: the landing page's ribbons, scene strip, calendar and companion rows clip or scroll their own overflow on purpose; .studio-phone-actions: the editor's phone bottom bar scrolls sideways on purpose (faded edge); .traj-strip: the renders of a creation scroll sideways on purpose (L158); .pub-aurora, .ln-mq: decorative boxes of the public pages that clip their glow / scrolling ribbon on purpose (overflow: hidden)
 
 const server = await createServer({ root: ROOT, logLevel: "error", server: { port: 0, strictPort: false } });
 await server.listen();

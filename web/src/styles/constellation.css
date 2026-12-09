@@ -104,3 +104,10 @@
 @media (pointer: coarse) {
   .cst-chip { height: 36px; }
 }
+
+@media (min-width: 1100px) { .lp-ways { grid-template-columns: repeat(4, 1fr); } }
+
+/* The quiet, self-running version (LandingConstellation.tsx, dev gallery: section=constellation&landing=1). */
+.ln-cst { position: relative; height: clamp(380px, 52vw, 560px); border-radius: var(--r-xl); overflow: hidden; border: 1px solid var(--border); background:
+  radial-gradient(ellipse 60% 55% at 50% 48%, var(--halo), transparent 70%), var(--canvas); }
+.ln-cst-note { margin: 14px 0 0; text-align: center; font-size: var(--fs-meta); color: var(--text-2); }
