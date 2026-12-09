@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {initialScene,editLayer,reorder,history,parseScene,endpoint} from './model.mjs';
+test('valid default and round trip',()=>{const s=initialScene();assert.deepEqual(parseScene(JSON.stringify(s)),s);});
+test('edit is immutable and validated',()=>{const s=initialScene(),n=editLayer(s,'near',{opacity:.4});assert.equal(n.layers[2].opacity,.4);assert.equal(s.layers[2].opacity,1);assert.throws(()=>editLayer(s,'near',{opacity:2}));assert.throws(()=>editLayer(s,'absent',{opacity:.5}));assert.throws(()=>editLayer(s,'near',{asset:'assets/far.svg'}));});
+test('reorder both directions and boundary',()=>{const s=initialScene(),n=reorder(s,'near',-1);assert.deepEqual(n.layers.map(l=>l.id),['far','near','mid']);assert.deepEqual(reorder(n,'near',1),s);assert.equal(reorder(s,'near',1),s);assert.throws(()=>reorder(s,'near',2));});
+test('history undo redo and invalidation',()=>{const s=initialScene(),h=history(s);h.commit(editLayer(s,'near',{opacity:.5}));assert.equal(h.undo().layers[2].opacity,1);assert.equal(h.redo().layers[2].opacity,.5);h.undo();h.commit(editLayer(s,'near',{opacity:.2}));assert.equal(h.canRedo,false);assert.equal(h.commit(h.scene),false);});
+test('history snapshots are isolated',()=>{const h=history(initialScene());const s=h.scene;s.layers[0].opacity=0;assert.equal(h.scene.layers[0].opacity,1);});
+test('history capped at fifty',()=>{const h=history(initialScene());for(let i=1;i<=60;i++)h.commit(editLayer(h.scene,'near',{opacity:i/100}));let n=0;while(h.canUndo){h.undo();n++;}assert.equal(n,50);});
+test('import denies unknown assets and malformed text',()=>{const s=initialScene();s.layers[0].asset='assets/unknown.svg';assert.throws(()=>parseScene(JSON.stringify(s)));assert.throws(()=>parseScene('{'));assert.throws(()=>parseScene(' '.repeat(100001)));});
+test('drag translates endpoint and clamps',()=>{assert.deepEqual(endpoint(50,-25,100,100),{x:.5,y:-.25});assert.deepEqual(endpoint(200,-200,100,100),{x:1,y:-1});assert.throws(()=>endpoint(0,0,0,100));});
+test('import rejects extreme preview aspect ratio',()=>{const s=initialScene();s.canvas.width=1;assert.throws(()=>parseScene(JSON.stringify(s)),/aspect ratio/);});
