@@ -21,10 +21,11 @@ jobs:
       - run: npm test
       - run: node --test ../timeline/*.test.mjs
       - run: mkdir -p artifacts && node ../timeline/demo.mjs artifacts/horizon-export
-      - run: npm install --workspaces=false --no-audit --no-fund
+      - run: npm ci --workspaces=false --no-audit --no-fund
       - run: npm run build
       - run: npx --no-install playwright install --with-deps chromium
       - run: npm run test:browser
+      - run: node export-browser.test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
