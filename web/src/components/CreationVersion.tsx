@@ -36,7 +36,7 @@ export function CreationVersionView({ creationId, botId, versionId }: { creation
   );
 }
 
-function VersionFileView({ botId, creationId, f }: { botId: string; creationId: string; f: VersionFile }) {
+export function VersionFileView({ botId, creationId, f }: { botId: string; creationId: string; f: VersionFile }) {
   const t = useT();
   const shape = fileShape(f);
   const src = fileSource(botId, creationId, f);
