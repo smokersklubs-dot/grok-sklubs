@@ -465,6 +465,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Diagnostic only: retain the existing CI tests even if advisories are reported.
+      # Do not publish a release until high/critical findings are reviewed separately.
+      - name: Dependency audit details
+        run: |
+          npm audit --json > "$RUNNER_TEMP/sklubot-npm-audit.json" || true
+          node -e 'const fs=require("node:fs");let r;try{r=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/sklubot-npm-audit.json","utf8"))}catch{console.log("::warning::npm audit report unavailable");process.exit(0)}if(r.error||!r.vulnerabilities){console.log("::warning::npm audit report unavailable");process.exit(0)}console.log(JSON.stringify({counts:r.metadata?.vulnerabilities,packages:Object.entries(r.vulnerabilities).map(([name,v])=>({name,severity:v.severity,range:v.range,via:v.via.map(a=>typeof a==="string"?a:{title:a.title,url:a.url,severity:a.severity,range:a.range}),fixAvailable:v.fixAvailable}))},null,2))'
       - name: Intelligence evaluation tests (offline)
         run: npm run test:intelligence
       - name: Types
