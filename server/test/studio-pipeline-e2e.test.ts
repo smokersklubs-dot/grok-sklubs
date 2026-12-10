@@ -34,7 +34,9 @@ const found = (cmd: string, args = ["-version"]) => { try { return spawnSync(cmd
 const python = process.env.STUDIO_E2E_PYTHON || "python3";
 // Resolve the real launcher before adding our chromium shim to PATH. A bare
 // "chromium" would otherwise exec the shim itself forever.
-const chrome = ["chromium", "google-chrome", "google-chrome-stable", "chromium-browser"].map(c => {
+// The real fixture uses H.264/AAC. Prefer full Google Chrome on the CI runner
+// rather than a Chromium build whose media codecs may be missing.
+const chrome = ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"].map(c => {
   const resolved = spawnSync("sh", ["-c", 'command -v "$1"', "sh", c], { encoding: "utf8", timeout: 20_000 });
   const executable = resolved.stdout?.trim();
   return resolved.status === 0 && executable && isAbsolute(executable) && found(executable, ["--version"]) ? executable : undefined;
@@ -64,6 +66,7 @@ mkdirSync(shim, { recursive: true });
 const chromeLog = join(work, "chromium.stderr");
 const shellQuote = (value: string) => "'" + value.replaceAll("'", "'\\''") + "'";
 if (chrome) {
+  console.log("[e2e] browser:", chrome, spawnSync(chrome, ["--version"], { encoding: "utf8", timeout: 20_000 }).stdout?.trim());
   writeFileSync(join(shim, "chromium"), `#!/bin/sh\nexec ${shellQuote(chrome)} "$@" 2>>${shellQuote(chromeLog)}\n`);
   chmodSync(join(shim, "chromium"), 0o755);
 }
