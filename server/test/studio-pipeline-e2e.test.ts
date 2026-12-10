@@ -48,7 +48,8 @@ const studioBrowser = (override: string | undefined, searchPath = process.env.PA
     if (!found(executable, ["--version"])) throw new Error("STUDIO_E2E_BROWSER failed its --version check.");
     return executable;
   }
-  return ["chromium", "google-chrome", "google-chrome-stable", "chromium-browser"]
+  // Full Chrome first: the real fixture uses H.264/AAC, which some Chromium builds lack.
+  return ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"]
     .map(c => executableIn(c, searchPath)).find((c): c is string => !!c && found(c, ["--version"]));
 };
 const python = process.env.STUDIO_E2E_PYTHON || "python3";
