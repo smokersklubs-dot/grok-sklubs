@@ -281,11 +281,12 @@
         "flamme-violet",
         "flamme-orange"
       ],
-      "status": "partially_recovered",
+      "status": "recovered",
       "workflowCommit": "d9c53e02434d9526be6c697a6c05086a4c970ff3",
       "confirmedShapes": [
         "losange",
-        "fantome"
+        "fantome",
+        "flamme"
       ],
       "runId": 48663712576
     }
@@ -920,6 +921,28 @@
     },
     {
       "runId": 48663712576,
+      "artifactId": 16465135027,
+      "name": "fin03-original-flamme-02",
+      "bytes": 103288885,
+      "sha256": "sha256:67dbf15ba1a64e04734ae131728e79cc516383de79df523308ee82c0bb84c583",
+      "expiresAt": "2026-12-17T22:40:10Z",
+      "expired": false,
+      "headSha": "d9c53e02434d9526be6c697a6c05086a4c970ff3",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16465135027/zip"
+    },
+    {
+      "runId": 48663712576,
+      "artifactId": 16464905861,
+      "name": "fin03-review-flamme-01",
+      "bytes": 2025029,
+      "sha256": "sha256:6694a399d1b9fa69b2feda82259e1bab874d1228664d2c0a681b21e15073c211",
+      "expiresAt": "2026-12-17T22:40:37Z",
+      "expired": false,
+      "headSha": "d9c53e02434d9526be6c697a6c05086a4c970ff3",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16464905861/zip"
+    },
+    {
+      "runId": 48663712576,
       "artifactId": 16464683423,
       "name": "fin03-review-fantome-02",
       "bytes": 1609087,
@@ -986,6 +1009,17 @@
     },
     {
       "runId": 48663712576,
+      "artifactId": 16463849779,
+      "name": "fin03-review-flamme-02",
+      "bytes": 1633863,
+      "sha256": "sha256:7946823fd81671ef797465f50eddeb1527b19c2bc19751e51c9f00a94388920b",
+      "expiresAt": "2026-12-17T22:40:30Z",
+      "expired": false,
+      "headSha": "d9c53e02434d9526be6c697a6c05086a4c970ff3",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16463849779/zip"
+    },
+    {
+      "runId": 48663712576,
       "artifactId": 16463758681,
       "name": "fin03-original-losange-01",
       "bytes": 90029314,
@@ -1005,9 +1039,20 @@
       "expired": false,
       "headSha": "d9c53e02434d9526be6c697a6c05086a4c970ff3",
       "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16463419022/zip"
+    },
+    {
+      "runId": 48663712576,
+      "artifactId": 16462628955,
+      "name": "fin03-original-flamme-01",
+      "bytes": 133272693,
+      "sha256": "sha256:a3ae2db7efd3fce99e6f1a8b329577144cdad9ab44e42130aec93e23aafa0659",
+      "expiresAt": "2026-12-17T22:40:12Z",
+      "expired": false,
+      "headSha": "d9c53e02434d9526be6c697a6c05086a4c970ff3",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16462628955/zip"
     }
   ],
-  "archiveTotalBytes": 4291432657,
+  "archiveTotalBytes": 4531653127,
   "policy": {
     "maxConcurrentJobs": 2,
     "backup": "Copy original and converted archives to owner-approved private storage before expiry; verify SHA-256 after transfer. Do not equate references with backup.",
@@ -1015,10 +1060,10 @@
     "quota": "Actions billing quota has not been verified."
   },
   "confirmed": {
-    "variants": 168,
-    "essentialGIFs": 2688,
-    "candidateWebPs": 5376,
-    "sourcePortraits": 168,
+    "variants": 177,
+    "essentialGIFs": 2832,
+    "candidateWebPs": 5664,
+    "sourcePortraits": 177,
     "permanentBackup": false,
     "artisticApproval": false
   },
@@ -1139,14 +1184,16 @@
       ]
     },
     "batch07": {
-      "variantsConfirmed": 17,
-      "essentialMoods": 272,
-      "contactSheetsExpected": 34,
-      "status": "Completed family jobs include source frame comparison; individual and motion approval remain separate",
+      "variantsConfirmed": 26,
+      "essentialMoods": 416,
+      "contactSheetsExpected": 52,
+      "status": "All six jobs passed source frame comparison; individual and motion approval remain separate",
       "artifactIds": [
+        16464905861,
         16464683423,
         16464598180,
         16464533724,
+        16463849779,
         16463419022
       ]
     }
@@ -1161,6 +1208,7 @@
     "expected": 18,
     "scriptCommit": "bf07390571b7edd82937c54b52e316241314329e",
     "mode": "--bonus",
-    "status": "Prepared, not executed"
+    "status": "Workflow committed; awaiting run result",
+    "workflowCommit": "322106468b85ee5ab0873a15dbbf50653b9c8f4c"
   }
 }
