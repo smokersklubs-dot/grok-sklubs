@@ -60,7 +60,7 @@
         "cube-menthe",
         "cube-bleu-ciel"
       ],
-      "status": "partially_recovered"
+      "status": "recovered"
     },
     {
       "stage": 3,
@@ -108,7 +108,8 @@
         "haricot-cerise",
         "haricot-violet"
       ],
-      "status": "planned"
+      "status": "workflow_committed",
+      "workflowCommit": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc"
     },
     {
       "stage": 4,
@@ -314,6 +315,28 @@
     },
     {
       "runId": 48654121110,
+      "artifactId": 16460455285,
+      "name": "fin03-original-cube-02",
+      "bytes": 163925440,
+      "sha256": "sha256:569b32ba48a43c76c0657fda5c56ef49d4f80abcf94cb8ec94a24243add7ed99",
+      "expiresAt": "2026-12-17T21:45:23Z",
+      "expired": false,
+      "headSha": "3ecdbee1e12dc6f625213bfab70026fbcb6395a0",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460455285/zip"
+    },
+    {
+      "runId": 48654121110,
+      "artifactId": 16459752898,
+      "name": "fin03-original-cube-01",
+      "bytes": 198683085,
+      "sha256": "sha256:ce1bcf177fbd7ba9332f9b31f126fe8349facc8920ea1487705b7abd8aec0684",
+      "expiresAt": "2026-12-17T21:46:07Z",
+      "expired": false,
+      "headSha": "3ecdbee1e12dc6f625213bfab70026fbcb6395a0",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16459752898/zip"
+    },
+    {
+      "runId": 48654121110,
       "artifactId": 16459193881,
       "name": "fin03-original-poire-02",
       "bytes": 141603008,
@@ -335,11 +358,19 @@
       "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16457499640/zip"
     }
   ],
-  "archiveTotalBytes": 659665590,
+  "archiveTotalBytes": 1022274115,
   "policy": {
     "maxConcurrentJobs": 2,
     "backup": "Copy original and converted archives to owner-approved private storage before expiry; verify SHA-256 after transfer. Do not equate references with backup.",
     "promotion": "No automatic catalogue promotion; visually qualify and verify playback.",
     "quota": "Actions billing quota has not been verified."
+  },
+  "confirmed": {
+    "variants": 39,
+    "essentialGIFs": 624,
+    "candidateWebPs": 1248,
+    "sourcePortraits": 39,
+    "permanentBackup": false,
+    "artisticApproval": false
   }
 }
