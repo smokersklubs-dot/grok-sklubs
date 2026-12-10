@@ -5,10 +5,11 @@
  */
 import { useMemo, useState } from "react";
 import { useT } from "../../i18n";
-import { designApi, type DesignSystem } from "./designApi";
+import { useDesignApi, type DesignSystem } from "./designApi";
 
 export function DesignLibrary({ systems }: { systems: DesignSystem[] }) {
   const t = useT();
+  const designApi=useDesignApi();
   const [q, setQ] = useState("");
   const [reading, setReading] = useState<DesignSystem | null>(null);
   const [licence, setLicence] = useState<{ license: string; notice: string } | null>(null);

@@ -13,12 +13,13 @@ import { DesignProps } from "./DesignProps";
 import { DesignSidebar } from "./DesignSidebar";
 import { DesignPanels, type PanelId } from "./DesignPanels";
 import { DesignMascot } from "./DesignMascot";
-import { designApi, errText, type DesignFull, type DesignSystem } from "./designApi";
+import { useDesignApi, errText, type DesignFull, type DesignSystem } from "./designApi";
 import { addNode, commit, duplicate, historyOf, moveBy, pageOf, redo, removeNodes, reorder, undo, type DesignDocData, type DesignNode, type History } from "./designModel.ts";
 import { pageSvg } from "./designSvg.ts";
 import { HOUSE_TOKENS, STUDIOS } from "./designTemplates.ts";
 
 export function DesignEditor({ id, onClose }: { id: string; onClose: () => void }) {
+  const designApi=useDesignApi();
   const t = useT();
   const [design, setDesign] = useState<DesignFull | null>(null);
   const [hist, setHist] = useState<History | null>(null);
@@ -41,7 +42,7 @@ export function DesignEditor({ id, onClose }: { id: string; onClose: () => void 
       setDesign(d); setHist(historyOf(d.doc)); setLive(null); setSavedDoc(d.doc); setTitle(d.title);
       setPageId((p) => (d.doc.pages.some((x) => x.id === p) ? p : d.doc.pages[0].id));
     } catch (e) { setMessage(errText(t, e)); }
-  }, [id, t]);
+  }, [id, t, designApi]);
   useEffect(() => { void load(); designApi.systems().then(setSystems).catch(() => setSystems([])); }, [load]);
 
   const doc = live ?? hist?.present ?? null;
@@ -76,14 +77,14 @@ export function DesignEditor({ id, onClose }: { id: string; onClose: () => void 
     setSaving("saving"); setMessage("");
     try {
       const r = await designApi.save(design.id, { doc, expected: design.version, title });
-      setDesign(r.design); setSavedDoc(doc); setHist((h) => (h ? { ...h, present: doc } : h)); setSaving("saved");
+      setDesign(r.design); setSavedDoc(doc); setSaving("saved");
       if (r.creation && "creationId" in r.creation) setMessage(t("design.save.creation", { n: r.design.version }));
       else if (r.creation && "error" in r.creation) setMessage(t(r.creation.error as Key));
     } catch (e) {
       setSaving("error");
       setMessage((e as ApiError).status === 409 ? t("design.err.conflict") : errText(t, e));
     }
-  }, [design, doc, title, t]);
+  }, [design, doc, title, t, designApi]);
 
   const page = doc ? pageOf(doc, pageId) : null;
   const add = (node: DesignNode) => { if (!doc) return; change(addNode(doc, page!.id, node)); setSelection([node.id]); };

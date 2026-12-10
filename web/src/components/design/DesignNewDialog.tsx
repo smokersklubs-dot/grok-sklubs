@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useT, type Key } from "../../i18n";
-import { designApi, errText, type DesignFull, type DesignSystem } from "./designApi";
+import { useDesignApi, errText, type DesignFull, type DesignSystem } from "./designApi";
 import { blankDoc, HOUSE_TOKENS, TEMPLATES, type StudioId, type Texts } from "./designTemplates.ts";
 import { pageSvg } from "./designSvg.ts";
 
@@ -22,6 +22,7 @@ export function useTemplateTexts(): Texts {
 
 export function DesignNewDialog({ studio, systems, initialSystem, onClose, onCreated }: { studio: StudioId; systems: DesignSystem[]; initialSystem: string; onClose: () => void; onCreated: (d: DesignFull) => void }) {
   const t = useT();
+  const designApi=useDesignApi();
   const tx = useTemplateTexts();
   const ref = useRef<HTMLDialogElement>(null);
   const templates = TEMPLATES.filter((x) => x.studio === studio);

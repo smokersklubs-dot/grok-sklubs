@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import { useStore } from "../../store";
 import { useT } from "../../i18n";
-import { designApi, errText, fileToDataUrl, type DesignFull, type ImageStatus } from "./designApi";
+import { useDesignApi, errText, fileToDataUrl, type DesignFull, type ImageStatus } from "./designApi";
 import { makeNode, type DesignDocData, type DesignNode } from "./designModel.ts";
 import type { SystemTokens } from "./designTemplates.ts";
 
@@ -16,6 +16,7 @@ const ART = ["xfield-light-1200", "xfield-dark-1200", "card-lavender-800", "card
 
 export function DesignImagePanel({ doc, design, tokens, onAdd }: { doc: DesignDocData; design: DesignFull; tokens: SystemTokens; onAdd: (n: DesignNode) => void }) {
   const t = useT();
+  const designApi=useDesignApi();
   const bots = Object.values(useStore((s) => s.bots)).filter((b) => b.kind === "agent");
   const [status, setStatus] = useState<ImageStatus | null>(null);
   const [prompt, setPrompt] = useState("");
@@ -23,7 +24,7 @@ export function DesignImagePanel({ doc, design, tokens, onAdd }: { doc: DesignDo
   const [accept, setAccept] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
-  useEffect(() => { designApi.imageStatus().then(setStatus).catch(() => setStatus(null)); }, []);
+  useEffect(() => { designApi.imageStatus().then(setStatus).catch(() => setStatus(null)); }, [designApi]);
   const defaults = { fill: tokens.accent, text: "", fontFamily: tokens.fontBody };
 
   const place = (src: string, w: number, h: number, name: string) => {

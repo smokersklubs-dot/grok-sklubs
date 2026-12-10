@@ -26,6 +26,7 @@ export function NativeDestinationNav({collapsed}:{collapsed:boolean}){
    {!collapsed&&<h2 className="sidebar-heading">{destinationLabel(locale,"production")}</h2>}
    {row("workflow",t("finStudio.auto"),"hook","workflow",view==="workflow")}
    {row("social","Social Studio","send","social",view==="social")}
+   {row("design",t("design.home.title"),"layers","design",view==="design")}
    <div className="fin-dest-secondary" aria-label={t("sidebar.today")}>
      <InboxNavRow collapsed={collapsed}/>
      {sentinel&&row("surveillance",t("sidebar.surveillance"),"shield","surveillance",view==="surveillance",critical?{n:critical,label:t("sidebar.surveillanceCritical",{n:critical})}:undefined)}

@@ -1,7 +1,7 @@
 /** FIN03 navigation: seven destinations, backed exclusively by native views.
  * Aliases preserve legacy notification links. No navigation starts a task or publishes anything.
  */
-export const NATIVE_VIEWS = ["chat","tasks","today","surveillance","announcements","command","inbox","docs","workflow","knowledge","apps","social"] as const;
+export const NATIVE_VIEWS = ["chat","tasks","today","surveillance","announcements","command","inbox","docs","workflow","knowledge","apps","social","design"] as const;
 export type NativeView = (typeof NATIVE_VIEWS)[number];
 export const CORE_DESTINATIONS = [
   {id:"home",view:"today",icon:"sun"},

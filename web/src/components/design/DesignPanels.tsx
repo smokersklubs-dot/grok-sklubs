@@ -13,7 +13,7 @@ import { tn, useT, type Key } from "../../i18n";
 import { Character } from "../Character";
 import { DesignMascot } from "./DesignMascot";
 import { DesignImagePanel } from "./DesignImagePanel";
-import { designApi, downloadExport, errText, type DesignFull, type DesignVersion, type Proposal } from "./designApi";
+import { useDesignApi, errText, type DesignFull, type DesignVersion, type Proposal } from "./designApi";
 import { pageSvg } from "./designSvg.ts";
 import type { DesignDocData, DesignNode } from "./designModel.ts";
 import type { StudioDef, SystemTokens } from "./designTemplates.ts";
@@ -34,13 +34,14 @@ function SaveFirst({ onSave }: { onSave: () => Promise<void> }) {
 
 function AgentPanel({ design, doc, pageId, dirty, onSave, onReplaced, onBot }: Props) {
   const t = useT();
+  const designApi=useDesignApi();
   const bots = useStore((s) => s.bots);
   const own = Object.values(bots).filter((b) => b.kind === "agent");
   const [list, setList] = useState<Proposal[]>([]);
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState("");
   const [mood, setMood] = useState<"idle" | "working" | "happy" | "waiting">("idle");
-  const refresh = useCallback(() => designApi.proposals(design.id).then(setList).catch(() => setList([])), [design.id]);
+  const refresh = useCallback(() => designApi.proposals(design.id).then(setList).catch(() => setList([])), [design.id, designApi]);
   useEffect(() => { void refresh(); }, [refresh, design.version]);
   const page = doc.pages.findIndex((p) => p.id === pageId);
 
@@ -129,10 +130,11 @@ function AgentPanel({ design, doc, pageId, dirty, onSave, onReplaced, onBot }: P
 
 function VersionsPanel({ design, dirty, onSave, onReplaced }: Props) {
   const t = useT();
+  const designApi=useDesignApi();
   const [list, setList] = useState<DesignVersion[]>([]);
   const [shown, setShown] = useState<{ n: number; doc: DesignDocData } | null>(null);
   const [msg, setMsg] = useState("");
-  useEffect(() => { designApi.versions(design.id).then(setList).catch(() => setList([])); }, [design.id, design.version]);
+  useEffect(() => { designApi.versions(design.id).then(setList).catch(() => setList([])); }, [design.id, design.version, designApi]);
   const author = (a: string) => (a === "owner" ? t("design.version.owner") : a === "assistant" ? t("design.agent.assistant") : a.replace(/^agent:/, ""));
   return (
     <div>
@@ -150,7 +152,7 @@ function VersionsPanel({ design, dirty, onSave, onReplaced }: Props) {
             {shown?.n === v.n && (
               <div className="ds-version-preview">
                 <img src={svgSrc(shown.doc)} alt={t("design.version.alt", { n: v.n })} />
-                {v.n !== design.version && <button type="button" className="ds-btn" disabled={dirty} onClick={async () => { try { onReplaced(await designApi.restore(design.id, v.n)); setMsg(t("design.version.restored", { n: v.n })); } catch (e) { setMsg(errText(t, e)); } }}>{t("design.version.restore")}</button>}
+                {v.n !== design.version && <button type="button" className="ds-btn" disabled={dirty} onClick={async () => { try { onReplaced(await designApi.restore(design.id, v.n, design.version)); setMsg(t("design.version.restored", { n: v.n })); } catch (e) { setMsg(errText(t, e)); } }}>{t("design.version.restore")}</button>}
               </div>
             )}
           </li>
@@ -163,6 +165,7 @@ function VersionsPanel({ design, dirty, onSave, onReplaced }: Props) {
 const FORMATS = ["png", "svg", "pdf", "html", "pptx"] as const;
 function ExportPanel({ design, doc, pageId, dirty, studio, onSave }: Props) {
   const t = useT();
+  const designApi=useDesignApi();
   const [page, setPage] = useState(Math.max(0, doc.pages.findIndex((p) => p.id === pageId)));
   const [scale, setScale] = useState(1);
   const [busy, setBusy] = useState("");
@@ -171,7 +174,7 @@ function ExportPanel({ design, doc, pageId, dirty, studio, onSave }: Props) {
   const go = async (format: string) => {
     setBusy(format);
     try {
-      const r = await downloadExport(design.id, format, page, scale);
+      const r = await designApi.downloadExport(design.id, format, page, scale);
       setResults((x) => [{ format, ok: true, text: t("design.export.checked", { check: r.check, size: Math.max(1, Math.round(r.bytes / 1024)), name: r.name }) }, ...x].slice(0, 6));
     } catch (e) { setResults((x) => [{ format, ok: false, text: errText(t, e) }, ...x].slice(0, 6)); } finally { setBusy(""); }
   };

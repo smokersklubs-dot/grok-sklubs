@@ -30,7 +30,7 @@ import { bots, type UserRecord } from "./store.js";
 import { idemKeyOf, release, reserve, settle, unknownSpend } from "./thirdparty.js";
 
 type E = { Variables: { user: UserRecord } };
-const err = (c: Context<E>, status: 400 | 404 | 409 | 402 | 500, code: string) => c.json({ error: code }, status);
+const err = (c: Context<E>, status: 400 | 404 | 409 | 402 | 500 | 403, code: string) => c.json({ error: code }, status);
 const body = async (c: Context<E>) => (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
 
 /** A saved version also becomes a render of the linked bot's « Création » (PNG in its library, designs/…). */
@@ -57,7 +57,12 @@ function withPreview(userId: string, p: ProposalView) {
   return { ...p, diff: diffOps(d.doc, p.pageId, p.ops), preview };
 }
 
-export function registerDesignRoutes(api: Hono<E>) {
+export function registerDesignRoutes(api: Hono<E>, {localOnly = false}: {localOnly?:boolean} = {}) {
+  api.use("/design/*",async(c,next)=>{
+    c.header("Cache-Control","private, no-store");
+    if(localOnly && c.req.method==="POST" && c.req.path.replace(/^\/api(?=\/)/,"")==="/design/image")return err(c,403,"design.err.image_unconfigured");
+    await next();
+  });
   const user = (c: Context<E>) => c.get("user");
   const guard = async <T>(c: Context<E>, fn: () => Promise<T> | T) => {
     try { return await fn(); } catch (e) {
@@ -76,6 +81,8 @@ export function registerDesignRoutes(api: Hono<E>) {
   api.get("/design/docs/:id", (c) => { const d = designs.get(user(c).id, c.req.param("id")); return d ? c.json({ design: d }) : err(c, 404, "design.err.missing"); });
   api.put("/design/docs/:id", (c) => guard(c, async () => {
     const b = await body(c);
+    if(localOnly && !designs.get(user(c).id,c.req.param("id")))return err(c,404,"design.err.missing");
+    if(localOnly && (typeof b.expected!=="number"||!Number.isSafeInteger(b.expected)||b.expected<1))return err(c,409,"design.err.conflict");
     const r = designs.save(user(c).id, c.req.param("id"), { doc: b.doc, note: b.note, title: b.title, systemId: b.systemId, expected: b.expected });
     if (r === "missing") return err(c, 404, "design.err.missing");
     if (r === "conflict") return err(c, 409, "design.err.conflict");
@@ -94,8 +101,10 @@ export function registerDesignRoutes(api: Hono<E>) {
     const id = c.req.param("id"), n = Number(c.req.param("n"));
     const v = designs.version(user(c).id, id, n);
     if (!v) return err(c, 404, "design.err.missing");
-    const r = designs.save(user(c).id, id, { doc: v, note: `restore v${n}` });
-    return typeof r === "string" ? err(c, 404, "design.err.missing") : c.json({ design: r });
+    const b:Record<string,unknown>=localOnly?await body(c):{};
+    if(localOnly && (typeof b.expected!=="number"||!Number.isSafeInteger(b.expected)||b.expected<1))return err(c,409,"design.err.conflict");
+    const r = designs.save(user(c).id, id, { doc: v, note: `restore v${n}`, expected:b.expected });
+    return r==="conflict"?err(c,409,"design.err.conflict"):r==="missing"?err(c,404,"design.err.missing"):c.json({design:r});
   }));
 
   api.get("/design/docs/:id/export", async (c) => {
@@ -137,8 +146,7 @@ export function registerDesignRoutes(api: Hono<E>) {
     const d = designs.get(user(c).id, p.docId)!;
     if (p.status !== "pending" || p.baseVersion !== d.version) return err(c, 409, "design.err.stale");
     const doc = applyOps(d.doc, p.pageId, p.ops);
-    proposals.decide(user(c).id, p.id, "accepted");
-    const r = designs.save(user(c).id, d.id, { doc, note: p.summary, author: p.author === "assistant" ? "assistant" : `agent:${p.author}`, expected: d.version });
+    const r = designs.save(user(c).id, d.id, { doc, note: p.summary, author: p.author === "assistant" ? "assistant" : `agent:${p.author}`, expected: d.version, acceptedProposalId:p.id });
     if (typeof r === "string") return err(c, 409, "design.err.conflict");
     return c.json({ design: r, creation: await toCreation(user(c).id, r, p.summary) });
   }));
@@ -146,6 +154,7 @@ export function registerDesignRoutes(api: Hono<E>) {
 
   // ── Optional paid picture ──
   api.get("/design/image/status", (c) => {
+    if(localOnly)return c.json({configured:false,model:null,ownKey:false,cost:{usd:0,known:false,free:false},higgsfield:false,localOnly:true});
     const svc = imageServiceFor(user(c).id);
     return c.json({ configured: !!svc, model: svc?.model ?? null, ownKey: !!svc?.ownKey, cost: imageCost(), higgsfield: !!higgsfieldFor(user(c).id) });
   });

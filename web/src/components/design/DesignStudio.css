@@ -289,3 +289,9 @@ textarea.ds-input { min-height: 72px; resize: vertical; }
   .ds-stat, .ds-section, .ds-card, .ds-panel, .ds-studio { box-shadow: none; }
   .ds-tab[aria-selected="true"] { outline: 1px solid currentColor; outline-offset: -2px; }
 }
+
+/* FIN03: same shell as Social Studio, one readable primary scrolling surface. */
+.ds-native-shell.main { overflow-x:hidden; overflow-y:auto; overscroll-behavior-y:contain; scrollbar-width:thin; background:var(--bg); }
+.ds-native-shell > .ds-page { flex:none; inline-size:100%; box-sizing:border-box; }
+.ds-native-shell > .ds-editor { flex:none; min-inline-size:0; }
+.ds-mobile-menu { padding:8px 16px; background:var(--surface); }

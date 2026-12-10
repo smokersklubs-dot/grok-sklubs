@@ -57,13 +57,15 @@ export const designs = {
     if (count >= DOCS_PER_USER) throw new Error("design.err.too_many");
     const id = newId("dsg");
     const at = now();
+    q.tx(()=>{
     q.run("INSERT INTO design_docs (id, user_id, title, studio, system_id, data, version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)",
       id, userId, title(input.title) || "Sans titre", studio, String(input.systemId ?? "").slice(0, 80), JSON.stringify(doc), at, at);
     q.run("INSERT INTO design_versions (doc_id, n, data, note, author, created_at) VALUES (?, 1, ?, ?, 'owner', ?)", id, JSON.stringify(doc), "", at);
+    });
     return designs.get(userId, id)!;
   },
   /** Saves a new version. `expected`: the version the editor started from (a newer one in between → "conflict"). */
-  save(userId: string, id: string, input: { doc: unknown; note?: unknown; title?: unknown; systemId?: unknown; expected?: unknown; author?: string }): DesignView | "missing" | "conflict" {
+  save(userId: string, id: string, input: { doc: unknown; note?: unknown; title?: unknown; systemId?: unknown; expected?: unknown; author?: string; acceptedProposalId?:string }): DesignView | "missing" | "conflict" {
     const cur = designs.get(userId, id);
     if (!cur) return "missing";
     if (input.expected !== undefined && Number(input.expected) !== cur.version) return "conflict";
@@ -71,6 +73,10 @@ export const designs = {
     const n = cur.version + 1;
     const at = now();
     q.tx(() => {
+      if(input.acceptedProposalId){
+        const changed=q.run("UPDATE design_proposals SET status='accepted', decided_at=? WHERE id=? AND doc_id=? AND base_version=? AND status='pending' AND EXISTS (SELECT 1 FROM design_docs WHERE id=? AND user_id=?)",at,input.acceptedProposalId,id,cur.version,id,userId).changes;
+        if(!changed)throw new Error("design.err.stale");
+      }
       q.run("UPDATE design_docs SET data = ?, version = ?, title = ?, system_id = ?, updated_at = ? WHERE id = ? AND user_id = ?",
         JSON.stringify(doc), n, title(input.title) || cur.title, input.systemId === undefined ? cur.systemId : String(input.systemId).slice(0, 80), at, id, userId);
       q.run("INSERT INTO design_versions (doc_id, n, data, note, author, created_at) VALUES (?, ?, ?, ?, ?, ?)", id, n, JSON.stringify(doc), String(input.note ?? "").slice(0, 200), input.author ?? "owner", at);
