@@ -1,5 +1,6 @@
 // L50: first of all, the « un seul serveur » lock on the data folder (datalock.ts), before the database opens.
 import "./datalockboot.js"; import { tr } from "./i18n.js";
+import { workflowResults } from "./workflow-result-runtime.js";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { serve } from "@hono/node-server";
@@ -126,6 +127,7 @@ if (lapsed) console.log(`${lapsed} approval(s) left from before the restart coul
 // Notices of the turn watch that still asked something belong to turns the restart ended: they are history now.
 closeLeftOpenWatchNotices();
 const uncertain = sweepUncertain();
+workflowResults.recover(Date.now());
 if (uncertain) console.log(`${uncertain} action(s) cut off by the restart are marked uncertain.`);
 sweepUnknownSpend(); // paid calls cut off by the stop: counted, outcome unknown, retryable (thirdparty.ts, mission § 7)
 startScheduler();
