@@ -224,3 +224,68 @@ textarea.ds-input { min-height: 72px; resize: vertical; }
 @media (pointer: coarse) {
   .ds-btn, .ds-icon-btn, .ds-tab, .ds-art-btn { min-height: 44px; }
 }
+
+/* FINAL RELEASE — shared original X-Field art, same surfaces and interaction
+   language as the native Social Studio. The editor remains the original engine. */
+.ds-page, .ds-editor { min-inline-size: 0; color: var(--text); }
+.ds-hero { isolation: isolate; border-block-end: 1px solid var(--border); }
+.ds-hero-art::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, var(--bg) 8%, color-mix(in srgb, var(--bg) 88%, transparent) 38%, transparent 76%);
+}
+[dir="rtl"] .ds-hero-art { transform: scaleX(-1); }
+.ds-stat, .ds-section, .ds-card, .ds-panel { box-shadow: var(--e-1); }
+.ds-stat > div, .ds-studio, .ds-system, .ds-doc, .ds-card, .ds-panel,
+.ds-topbar-title, .ds-topbar-actions, .ds-stage, .ds-left, .ds-right { min-inline-size: 0; }
+.ds-stat strong { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ds-stat h2, .ds-stat-word, .ds-studio h3, .ds-studio p,
+.ds-system h3, .ds-doc-meta { overflow-wrap: anywhere; }
+.ds-studio { position: relative; animation: none; background: linear-gradient(160deg, var(--surface), var(--surface-2)); }
+.ds-studio:hover { transform: none; box-shadow: var(--e-1); }
+.ds-studio:hover .ds-studio-icon { transform: none; }
+.ds-studio .ds-btn { align-self: end; }
+.ds-doc-open { min-inline-size: 0; }
+.ds-doc-title { padding-inline-end: 48px; }
+.ds-docs { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
+.ds-systems { grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); scrollbar-width: auto; }
+.ds-system { min-inline-size: 0; }
+.ds-editor { grid-template-rows: auto auto minmax(0, 1fr); align-content: start; }
+.ds-topbar { border-block-end: 1px solid var(--border); box-shadow: var(--e-1); }
+.ds-topbar-title { flex: 1 1 200px; min-inline-size: 0; }
+.ds-topbar-actions { flex-wrap: wrap; }
+.ds-topbar-actions .ds-btn, .ds-studio .ds-btn { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+.ds-tabs { grid-template-columns: repeat(auto-fit, minmax(min(100%, 76px), 1fr)); border: 1px solid var(--border); }
+.ds-tab { min-inline-size: 44px; overflow-wrap: anywhere; }
+.ds-tab[aria-selected="true"] { background: var(--accent-soft); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
+.ds-stage-scroll { scrollbar-width: auto; min-inline-size: 0; }
+.ds-panel, .ds-layers-card { scrollbar-width: auto; }
+.ds-grid2, .ds-grid3, .ds-tools { grid-template-columns: repeat(auto-fit, minmax(min(100%, 100px), 1fr)); }
+.ds-swatches { flex-wrap: wrap; }
+.ds-zoom { flex-wrap: wrap; min-inline-size: 0; }
+.ds-zoom input { max-inline-size: 100%; }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .ds-studio { transition: transform var(--dur-fast, 120ms) var(--ease-out), box-shadow var(--dur-fast, 120ms); }
+  .ds-studio:hover { transform: translateY(-2px); box-shadow: var(--e-2); }
+  .ds-studio:hover .ds-studio-icon { transform: rotate(-3deg) scale(1.03); }
+}
+@media (max-width: 860px) {
+  /* No little scrolling property/layer boxes on phones: the workspace flows
+     vertically; the artboard alone remains a deliberately pannable surface. */
+  .ds-editor { grid-template-rows: auto; }
+  .ds-panel, .ds-layers-card, .ds-systems { max-height: none; overflow: visible; }
+  .ds-stage-scroll { max-height: min(60dvh, 640px); min-height: 200px; }
+  .ds-topbar-actions { inline-size: 100%; }
+  .ds-topbar-actions .ds-btn { flex: 1 1 120px; }
+  .ds-hero-body { min-inline-size: 0; }
+}
+@media (max-width: 520px) {
+  .ds-section { padding: 14px; }
+  .ds-choices { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); }
+  .ds-compare, .ds-exports li { grid-template-columns: minmax(0, 1fr); }
+  .ds-proposal-head { grid-template-columns: auto minmax(0, 1fr); }
+}
+@media (forced-colors: active), (prefers-contrast: more) {
+  .ds-hero-art { display: none; }
+  .ds-stat, .ds-section, .ds-card, .ds-panel, .ds-studio { box-shadow: none; }
+  .ds-tab[aria-selected="true"] { outline: 1px solid currentColor; outline-offset: -2px; }
+}
