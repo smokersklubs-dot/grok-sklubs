@@ -194,8 +194,12 @@
         "galet-peche",
         "galet-violet"
       ],
-      "status": "workflow_committed",
-      "workflowCommit": "2a639a259869192fc1ca798d11ab122d5a7f156a"
+      "status": "partially_recovered",
+      "workflowCommit": "2a639a259869192fc1ca798d11ab122d5a7f156a",
+      "confirmedShapes": [
+        "triangle"
+      ],
+      "runId": 48661343809
     },
     {
       "stage": 6,
@@ -634,9 +638,64 @@
       "expired": false,
       "headSha": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113",
       "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460137633/zip"
+    },
+    {
+      "runId": 48661343809,
+      "artifactId": 16464065090,
+      "name": "fin03-review-triangle-01",
+      "bytes": 1434317,
+      "sha256": "sha256:fd4b22197d45c9c6be9e08390952f69c446119cd5b88798a036de5fb251485d6",
+      "expiresAt": "2026-12-17T22:22:32Z",
+      "expired": false,
+      "headSha": "2a639a259869192fc1ca798d11ab122d5a7f156a",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16464065090/zip"
+    },
+    {
+      "runId": 48661343809,
+      "artifactId": 16463845691,
+      "name": "fin03-original-triangle-01",
+      "bytes": 104938088,
+      "sha256": "sha256:fca1b132c9d0ff8bcee2bac27e4e6ac238331a8a00d7471b1f86a72685da2fb9",
+      "expiresAt": "2026-12-17T22:22:13Z",
+      "expired": false,
+      "headSha": "2a639a259869192fc1ca798d11ab122d5a7f156a",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16463845691/zip"
+    },
+    {
+      "runId": 48661343809,
+      "artifactId": 16463670227,
+      "name": "fin03-original-triangle-02",
+      "bytes": 98115458,
+      "sha256": "sha256:5886f16dba3e11c68738055f569ef37f857f9ece38dda3ba0588e89e362b1e8c",
+      "expiresAt": "2026-12-17T22:22:03Z",
+      "expired": false,
+      "headSha": "2a639a259869192fc1ca798d11ab122d5a7f156a",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16463670227/zip"
+    },
+    {
+      "runId": 48661343809,
+      "artifactId": 16462726127,
+      "name": "fin03-original-trefle-01",
+      "bytes": 114383939,
+      "sha256": "sha256:916ee320356c5a1b002feb95872ff8d210c20f752a398249269e8f7a828a0f49",
+      "expiresAt": "2026-12-17T22:23:54Z",
+      "expired": false,
+      "headSha": "2a639a259869192fc1ca798d11ab122d5a7f156a",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16462726127/zip"
+    },
+    {
+      "runId": 48661343809,
+      "artifactId": 16460639534,
+      "name": "fin03-review-triangle-02",
+      "bytes": 1512698,
+      "sha256": "sha256:8cd39a259ad23bc6107189c3a0124f864b2219839c8325a5f6e0f94b2eda53e9",
+      "expiresAt": "2026-12-17T22:22:21Z",
+      "expired": false,
+      "headSha": "2a639a259869192fc1ca798d11ab122d5a7f156a",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460639534/zip"
     }
   ],
-  "archiveTotalBytes": 2557059215,
+  "archiveTotalBytes": 2877443715,
   "policy": {
     "maxConcurrentJobs": 2,
     "backup": "Copy original and converted archives to owner-approved private storage before expiry; verify SHA-256 after transfer. Do not equate references with backup.",
@@ -644,10 +703,10 @@
     "quota": "Actions billing quota has not been verified."
   },
   "confirmed": {
-    "variants": 101,
-    "essentialGIFs": 1616,
-    "candidateWebPs": 3232,
-    "sourcePortraits": 101,
+    "variants": 109,
+    "essentialGIFs": 1744,
+    "candidateWebPs": 3488,
+    "sourcePortraits": 109,
     "permanentBackup": false,
     "artisticApproval": false
   },
@@ -708,6 +767,25 @@
         16460192282,
         16460137633
       ]
+    },
+    "starMoon": {
+      "variants": 17,
+      "essentialMoods": 272,
+      "contactSheets": 34,
+      "sourceFramesReferenced": 4352,
+      "overviewInspected": true,
+      "status": "Dark overview of five middle-frame moods per variant examined; full size and motion approval remain separate",
+      "artifactIds": [
+        16462306470,
+        16460192282,
+        16460137633,
+        16462370607
+      ]
     }
+  },
+  "backupProcedure": {
+    "path": "scripts/companions/higgsfield-recovery/backup-archives.py",
+    "commit": "fb278b790098d4dbbef472343f9641dcf1057331",
+    "status": "Published; not executed. Private owner-authorized destination and authenticated gh required."
   }
 }
