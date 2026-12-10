@@ -9,6 +9,13 @@ jobs:
   recover:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        companion: [boule-cerise, coeur-menthe, anneau-menthe]
+    env:
+      COMPANION: ${{ matrix.companion }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -17,8 +24,8 @@ jobs:
         with:
           node-version: '22.16.0'
       - run: npm ci --ignore-scripts --no-audit --fund=false
-      - name: Recover original Boule cerise reference and 16 animations
-        run: node scripts/companions/recover-higgsfield-loops.mjs boule-cerise "$RUNNER_TEMP/fin03-original-boule-cerise"
+      - name: Recover original portrait and 16 animations
+        run: node scripts/companions/recover-higgsfield-loops.mjs "$COMPANION" "$RUNNER_TEMP/fin03-original-$COMPANION"
       - name: Check that the release checkout remains untouched
         if: always()
         run: |
@@ -28,7 +35,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: fin03-original-boule-cerise
-          path: ${{ runner.temp }}/fin03-original-boule-cerise/
+          name: fin03-original-${{ matrix.companion }}
+          path: ${{ runner.temp }}/fin03-original-${{ matrix.companion }}/
           if-no-files-found: warn
           retention-days: 7
