@@ -7,26 +7,14 @@
  * stored in that bot's library (designs/…) and recorded as a render of the creation (agent/creations.ts recordRender),
  * so the existing trajectory card, versions and side-by-side compare show it (design-routes.ts).
  *
- * Additive tables created at module load (house pattern, like creations.ts), deleted with the account (ON DELETE CASCADE).
+ * Tables are registered by native V47; deleted with the account (ON DELETE CASCADE).
  */
 import { q } from "./db.js";
 import { checkDoc, isStudio, type DesignStudio } from "./design-doc.js";
 import { pageSvg, type DesignDocData, type DesignNode } from "./design-svg.js";
 import { newId, now } from "./store.js";
 
-q.run(`CREATE TABLE IF NOT EXISTS design_docs (
-  id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, title TEXT NOT NULL, studio TEXT NOT NULL,
-  system_id TEXT NOT NULL DEFAULT '', bot_id TEXT, data TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 0,
-  created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`);
-q.run("CREATE INDEX IF NOT EXISTS design_docs_by_user ON design_docs (user_id, updated_at)");
-q.run(`CREATE TABLE IF NOT EXISTS design_versions (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, doc_id TEXT NOT NULL REFERENCES design_docs(id) ON DELETE CASCADE, n INTEGER NOT NULL,
-  data TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', author TEXT NOT NULL DEFAULT 'owner', creation_id TEXT, created_at INTEGER NOT NULL)`);
-q.run("CREATE INDEX IF NOT EXISTS design_versions_by_doc ON design_versions (doc_id, n)");
-q.run(`CREATE TABLE IF NOT EXISTS design_proposals (
-  id TEXT PRIMARY KEY, doc_id TEXT NOT NULL REFERENCES design_docs(id) ON DELETE CASCADE, base_version INTEGER NOT NULL,
-  page_id TEXT NOT NULL, ops TEXT NOT NULL, summary TEXT NOT NULL, author TEXT NOT NULL, author_bot TEXT,
-  status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, decided_at INTEGER)`);
+
 
 export const DOCS_PER_USER = 300;
 export const VERSIONS_KEPT = 60;

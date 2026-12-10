@@ -67,7 +67,7 @@ test("detached V52 candidate converts to canonical native V45 without touching s
   unchanged(f);
   const db=new DatabaseSync(f.dst);
   try {
-    assert.equal(LATEST_VERSION,46);
+    assert.equal(LATEST_VERSION,47);
     assert.equal(db.prepare("PRAGMA user_version").get()?.user_version,45);
     assert.equal(db.prepare("SELECT launch_binding FROM native_terminal_sessions").get()?.launch_binding,null);
     assert.equal(db.prepare("SELECT title FROM ma03_boards").get()?.title,"Fixture");
@@ -78,8 +78,8 @@ test("detached V52 candidate converts to canonical native V45 without touching s
       assert.deepEqual(current,prior,"preserve rows of "+name);
     }
     assert.equal(db.prepare("PRAGMA integrity_check").get()?.integrity_check,"ok");
-    assert.deepEqual(migrate(db,f.dst).applied,["46-unified-social-schema"]);
-    assert.equal(db.prepare("PRAGMA user_version").get()?.user_version,46);
+    assert.deepEqual(migrate(db,f.dst).applied,["46-unified-social-schema","47-unified-design-schema"]);
+    assert.equal(db.prepare("PRAGMA user_version").get()?.user_version,47);
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM social_posts").get()?.n,0);
     assert.equal(migrate(db,f.dst).applied.length,0);
     assert.equal(db.prepare("PRAGMA foreign_key_check").all().length,0);

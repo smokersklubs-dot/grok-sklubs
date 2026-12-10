@@ -1,11 +1,13 @@
 import type { DatabaseSync } from "node:sqlite";
 import { assertMissionSchema } from "./045-unified-mission-schema.js";
 import { assertSocialSchema } from "./046-unified-social-schema.js";
+import { assertDesignSchema } from "./047-unified-design-schema.js";
 
 /** Read-only preflight for the known main/C01–C04 migration lineage. A version
  * number alone is not proof of schema identity across parallel branches. */
 export function assertNativeMigrationLineage(db: DatabaseSync, version: number): void {
   assertSocialSchema(db, version >= 46);
+  assertDesignSchema(db, version >= 47);
   if (version < 33) { assertMissionSchema(db, false); return; }
   const exists = (name: string) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name);
   const columns = (name: string) => new Set(db.prepare("SELECT name FROM pragma_table_info(?)").all(name).map(r => r.name));
