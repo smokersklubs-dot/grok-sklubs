@@ -44,6 +44,7 @@ import { agentAskReceipts, addAskHistoryAck } from "./040-agent-ask-receipts.js"
 import { addAskRecovery } from "./041-agent-ask-recovery.js";
 import { bindNativeTerminalSessions } from "./042-native-terminal-binding.js";
 import { assertNativeMigrationLineage } from "./lineage-guard.js";
+import { unifiedMissionSchema } from "./045-unified-mission-schema.js";
 import { unifiedCreativeSchema, assertCompleteCreativeSchema, assertCreativeCopyLineage, unifiedCurrentCreativeSchema, assertCompleteCurrentCreativeSchema } from "./043-unified-creative-schema.js";
 
 /**
@@ -103,6 +104,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 42, name: "native-terminal-binding", up: bindNativeTerminalSessions },
   { version: 43, name: "unified-creative-schema", up: unifiedCreativeSchema },
   { version: 44, name: "unified-current-creative-schema", up: unifiedCurrentCreativeSchema },
+  { version: 45, name: "unified-mission-schema", up: unifiedMissionSchema },
 ];
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 

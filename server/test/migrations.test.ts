@@ -187,6 +187,8 @@ test("FIN01.5: explicit offline creative v37 copy converges to native v44 with e
     assert.equal(result.to,44); assert.ok(result.backup);
     assert.equal(n(db,"SELECT COUNT(*) AS n FROM rows"),before);
     assert.equal(db.prepare("SELECT state_enc FROM creative_director_projects WHERE id='fixture'").get()?.state_enc,"opaque");
+    assert.deepEqual(migrate(db,file).applied,["45-unified-mission-schema"]);
+    assert.equal(userVersion(db),LATEST_VERSION);
     assert.equal(migrate(db,file).applied.length,0);
     const old=new DatabaseSync(result.backup!,{readOnly:true});
     try { assert.equal(userVersion(old),37); assert.equal(old.prepare("SELECT state_enc FROM creative_director_projects WHERE id='fixture'").get()?.state_enc,"opaque"); }
@@ -194,7 +196,7 @@ test("FIN01.5: explicit offline creative v37 copy converges to native v44 with e
   } finally { db.close(); }
 });
 
-test("release convergence: native v43 upgrades to v44 without replacing prior rows", () => {
+test("release convergence: native v43 upgrades through v44 to v45 without replacing prior rows", () => {
   const file=fixtureCopy("fin-native43.db"), db=open(file);
   try {
     migrate(db,file,MIGRATIONS.filter(m=>m.version<=43));
@@ -203,8 +205,8 @@ test("release convergence: native v43 upgrades to v44 without replacing prior ro
     const bot=db.prepare("SELECT id,user_id,generation FROM bots LIMIT 1").get()!;
     db.prepare("INSERT INTO creative_game_projects VALUES('native43',?,?,?,0,1,'opaque-state',1,1)").run(bot.user_id as string,bot.id as string,bot.generation as number);
     const result=migrate(db,file);
-    assert.deepEqual(result.applied,["44-unified-current-creative-schema"]);
-    assert.equal(userVersion(db),44); assert.ok(result.backup);
+    assert.deepEqual(result.applied,["44-unified-current-creative-schema","45-unified-mission-schema"]);
+    assert.equal(userVersion(db),LATEST_VERSION); assert.ok(result.backup);
     assert.equal(n(db,"SELECT COUNT(*) AS n FROM rows"),before);
     assert.equal(db.prepare("SELECT state_enc FROM creative_game_projects WHERE id='native43'").get()?.state_enc,"opaque-state");
     for(const table of ["creative_game_asset_bytes","creative_game_checkpoints"])
@@ -258,6 +260,9 @@ for (const sourceVersion of [37,38,39]) test("release convergence: current creat
     const backup=new DatabaseSync(result.backup!,{readOnly:true});
     try {assert.equal(userVersion(backup),sourceVersion);verifyRows(backup);}
     finally {backup.close();}
+    assert.deepEqual(migrate(db,file).applied,["45-unified-mission-schema"]);
+    verifyRows(db);
+    assert.equal(userVersion(db),LATEST_VERSION);
     assert.equal(migrate(db,file).applied.length,0);
   } finally {db.close();}
 });

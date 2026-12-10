@@ -1,9 +1,10 @@
 import type { DatabaseSync } from "node:sqlite";
+import { assertMissionSchema } from "./045-unified-mission-schema.js";
 
 /** Read-only preflight for the known main/C01–C04 migration lineage. A version
  * number alone is not proof of schema identity across parallel branches. */
 export function assertNativeMigrationLineage(db: DatabaseSync, version: number): void {
-  if (version < 33) return;
+  if (version < 33) { assertMissionSchema(db, false); return; }
   const exists = (name: string) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name);
   const columns = (name: string) => new Set(db.prepare("SELECT name FROM pragma_table_info(?)").all(name).map(r => r.name));
   const missing: string[] = [];
@@ -24,4 +25,5 @@ export function assertNativeMigrationLineage(db: DatabaseSync, version: number):
   if (version >= 41) for (const field of ["recovery_text", "recovery_checked_at", "recovery_status"]) column("agent_ask_receipts", field);
   if (version >= 42) column("native_terminal_sessions", "launch_binding");
   if (missing.length) throw new Error(`Database schema lineage mismatch at version ${version}: missing ${missing.join(", ")}. Use a reviewed consolidation migration on a backup; no database changes were made.`);
+  assertMissionSchema(db, version >= 45);
 }
