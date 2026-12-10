@@ -187,7 +187,7 @@ test("FIN01.5: explicit offline creative v37 copy converges to native v44 with e
     assert.equal(result.to,44); assert.ok(result.backup);
     assert.equal(n(db,"SELECT COUNT(*) AS n FROM rows"),before);
     assert.equal(db.prepare("SELECT state_enc FROM creative_director_projects WHERE id='fixture'").get()?.state_enc,"opaque");
-    assert.deepEqual(migrate(db,file).applied,["45-unified-mission-schema"]);
+    assert.deepEqual(migrate(db,file).applied,["45-unified-mission-schema","46-unified-social-schema"]);
     assert.equal(userVersion(db),LATEST_VERSION);
     assert.equal(migrate(db,file).applied.length,0);
     const old=new DatabaseSync(result.backup!,{readOnly:true});
@@ -205,7 +205,7 @@ test("release convergence: native v43 upgrades through v44 to v45 without replac
     const bot=db.prepare("SELECT id,user_id,generation FROM bots LIMIT 1").get()!;
     db.prepare("INSERT INTO creative_game_projects VALUES('native43',?,?,?,0,1,'opaque-state',1,1)").run(bot.user_id as string,bot.id as string,bot.generation as number);
     const result=migrate(db,file);
-    assert.deepEqual(result.applied,["44-unified-current-creative-schema","45-unified-mission-schema"]);
+    assert.deepEqual(result.applied,["44-unified-current-creative-schema","45-unified-mission-schema","46-unified-social-schema"]);
     assert.equal(userVersion(db),LATEST_VERSION); assert.ok(result.backup);
     assert.equal(n(db,"SELECT COUNT(*) AS n FROM rows"),before);
     assert.equal(db.prepare("SELECT state_enc FROM creative_game_projects WHERE id='native43'").get()?.state_enc,"opaque-state");
@@ -260,7 +260,7 @@ for (const sourceVersion of [37,38,39]) test("release convergence: current creat
     const backup=new DatabaseSync(result.backup!,{readOnly:true});
     try {assert.equal(userVersion(backup),sourceVersion);verifyRows(backup);}
     finally {backup.close();}
-    assert.deepEqual(migrate(db,file).applied,["45-unified-mission-schema"]);
+    assert.deepEqual(migrate(db,file).applied,["45-unified-mission-schema","46-unified-social-schema"]);
     verifyRows(db);
     assert.equal(userVersion(db),LATEST_VERSION);
     assert.equal(migrate(db,file).applied.length,0);

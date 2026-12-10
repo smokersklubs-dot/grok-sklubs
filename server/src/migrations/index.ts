@@ -46,6 +46,7 @@ import { bindNativeTerminalSessions } from "./042-native-terminal-binding.js";
 import { assertNativeMigrationLineage } from "./lineage-guard.js";
 import { convertDetachedV52 } from "./offline-v52.js";
 import { unifiedMissionSchema } from "./045-unified-mission-schema.js";
+import { unifiedSocialSchema } from "./046-unified-social-schema.js";
 import { unifiedCreativeSchema, assertCompleteCreativeSchema, assertCreativeCopyLineage, unifiedCurrentCreativeSchema, assertCompleteCurrentCreativeSchema } from "./043-unified-creative-schema.js";
 
 /**
@@ -106,6 +107,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 43, name: "unified-creative-schema", up: unifiedCreativeSchema },
   { version: 44, name: "unified-current-creative-schema", up: unifiedCurrentCreativeSchema },
   { version: 45, name: "unified-mission-schema", up: unifiedMissionSchema },
+  { version: 46, name: "unified-social-schema", up: unifiedSocialSchema },
 ];
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 
@@ -207,7 +209,9 @@ export function reconcileCreativeCopy(db: DatabaseSync, dbPath: string): Migrate
  * An unknown or runtime-extended schema is deliberately refused, not guessed or restamped in place.
  */
 export function reconcileV52Copy(source: string, destination: string) {
-  if (LATEST_VERSION !== 45) throw new Error("Review offline V52 conversion for the new native version");
+  // The detached conversion still targets the exact V45 schema; newer steps run separately through the normal migrator.
+  const native45 = MIGRATIONS.filter(m => m.version <= 45);
+  if (native45.at(-1)?.version !== 45) throw new Error("Exact native V45 conversion steps required");
   const sourceSteps = [...MIGRATIONS.filter(m => m.version <= 41).map(m => m.up), unifiedMissionSchema, unifiedCurrentCreativeSchema];
-  return convertDetachedV52(source, destination, sourceSteps, MIGRATIONS.map(m => m.up), bindNativeTerminalSessions);
+  return convertDetachedV52(source, destination, sourceSteps, native45.map(m => m.up), bindNativeTerminalSessions);
 }
