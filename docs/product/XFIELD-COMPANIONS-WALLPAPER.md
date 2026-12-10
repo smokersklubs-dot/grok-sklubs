@@ -1,0 +1,7 @@
+# X-Field Companions World 01 — built-in chat wallpaper candidate
+- Original owner-owned eight companion portraits; offline composition in Higgsfield sandbox, no paid generation.
+- Bundled video: web/public/wallpapers/xfield-companions.mp4, H.264, 1280x720, 24 fps, 12 s, silent, 122198 bytes; SHA256 3a6acf36be5feaec2d236619704f244072d933417d2837c73f647fc2c8e5cb41.
+- WebP poster: 22170 bytes; SHA256 50f727d2e75dd7b15170dedc0bc74a68b6c0e6179ceb90dfffd51bdaad587c2e.
+- Chat menu: built-in image or video, per conversation generation / agent / all chats, explicit none or inherit, intensity and blur. Viewer-account-scoped localStorage; device-only, not synced or bot settings. No arbitrary URL, file upload, runtime provider request or new dependency. Video only when active and visible, muted, loop, reduced motion/data saver/forced colors fallback. Settings have ten localized labels.
+- This is a first web integration candidate, not full FINAL-UI-INTEGRATION-ACCEPTANCE completion. Personal uploads, synced preferences, full browser/native Android/Windows verification, contrast testing, cross-tab behavior, video playback and integration into unified release remain required. Preview uses the still poster; choosing image stops video. No deployment.
+- Offline renderer scripts/companions/render-xfield-wallpaper.py. Compact export uses ffmpeg -i wallpaper.mp4 -an -c:v libx264 -preset slow -crf 31 -pix_fmt yuv420p -movflags +faststart wallpaper-compact.mp4; poster converted with Pillow WebP quality 84.
