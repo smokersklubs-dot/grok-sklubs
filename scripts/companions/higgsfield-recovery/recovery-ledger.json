@@ -194,10 +194,12 @@
         "galet-peche",
         "galet-violet"
       ],
-      "status": "partially_recovered",
+      "status": "recovered",
       "workflowCommit": "2a639a259869192fc1ca798d11ab122d5a7f156a",
       "confirmedShapes": [
-        "triangle"
+        "triangle",
+        "trefle",
+        "galet"
       ],
       "runId": 48661343809
     },
@@ -235,7 +237,8 @@
         "anneau-rose",
         "anneau-orange"
       ],
-      "status": "planned"
+      "status": "workflow_committed",
+      "workflowCommit": "a8bd8dc4ea613ddbcc51cf11f5d1c4d4db81dd12"
     },
     {
       "stage": 7,
@@ -641,6 +644,39 @@
     },
     {
       "runId": 48661343809,
+      "artifactId": 16464710375,
+      "name": "fin03-review-galet-01",
+      "bytes": 1772520,
+      "sha256": "sha256:1f4d5882e4bab20d5a5fd72ed46349bacc46fb72c830976858d6afa57b7f2fe2",
+      "expiresAt": "2026-12-17T22:26:12Z",
+      "expired": false,
+      "headSha": "2a639a259869192fc1ca798d11ab122d5a7f156a",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16464710375/zip"
+    },
+    {
+      "runId": 48661343809,
+      "artifactId": 16464565697,
+      "name": "fin03-original-galet-01",
+      "bytes": 118925158,
+      "sha256": "sha256:af495f09c8e03284a65561138aad541b58343935326186e1b4b0eb5b4bda5493",
+      "expiresAt": "2026-12-17T22:25:51Z",
+      "expired": false,
+      "headSha": "2a639a259869192fc1ca798d11ab122d5a7f156a",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16464565697/zip"
+    },
+    {
+      "runId": 48661343809,
+      "artifactId": 16464500398,
+      "name": "fin03-original-trefle-02",
+      "bytes": 110317393,
+      "sha256": "sha256:bb6ed7b0b0c1a44f1ff21b95ad02eefbe34af734fd7e634e1feb2b36841f4869",
+      "expiresAt": "2026-12-17T22:24:12Z",
+      "expired": false,
+      "headSha": "2a639a259869192fc1ca798d11ab122d5a7f156a",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16464500398/zip"
+    },
+    {
+      "runId": 48661343809,
       "artifactId": 16464065090,
       "name": "fin03-review-triangle-01",
       "bytes": 1434317,
@@ -674,6 +710,28 @@
     },
     {
       "runId": 48661343809,
+      "artifactId": 16463400839,
+      "name": "fin03-review-trefle-02",
+      "bytes": 1657262,
+      "sha256": "sha256:ce8f1d37b2af9781dde95e0ebc78bad53ea577a9c4c04be7e4f48f63a48c5b99",
+      "expiresAt": "2026-12-17T22:24:31Z",
+      "expired": false,
+      "headSha": "2a639a259869192fc1ca798d11ab122d5a7f156a",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16463400839/zip"
+    },
+    {
+      "runId": 48661343809,
+      "artifactId": 16463145954,
+      "name": "fin03-original-galet-02",
+      "bytes": 96590188,
+      "sha256": "sha256:fede13ac0be67e784a8b347d158c4cd1415fb0b989080e0f228d33abcf4bbf55",
+      "expiresAt": "2026-12-17T22:26:28Z",
+      "expired": false,
+      "headSha": "2a639a259869192fc1ca798d11ab122d5a7f156a",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16463145954/zip"
+    },
+    {
+      "runId": 48661343809,
       "artifactId": 16462726127,
       "name": "fin03-original-trefle-01",
       "bytes": 114383939,
@@ -682,6 +740,28 @@
       "expired": false,
       "headSha": "2a639a259869192fc1ca798d11ab122d5a7f156a",
       "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16462726127/zip"
+    },
+    {
+      "runId": 48661343809,
+      "artifactId": 16462666367,
+      "name": "fin03-review-trefle-01",
+      "bytes": 1581855,
+      "sha256": "sha256:782eb0dd99948763842cba7c9838e72e93f7dbc94963f1c9645c8777ba1a7f43",
+      "expiresAt": "2026-12-17T22:24:13Z",
+      "expired": false,
+      "headSha": "2a639a259869192fc1ca798d11ab122d5a7f156a",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16462666367/zip"
+    },
+    {
+      "runId": 48661343809,
+      "artifactId": 16461804464,
+      "name": "fin03-review-galet-02",
+      "bytes": 1423218,
+      "sha256": "sha256:6c7e843cb7ef4831fd8e93e6759916f6c545a6a6d627baae860351f2cd8b8df0",
+      "expiresAt": "2026-12-17T22:26:47Z",
+      "expired": false,
+      "headSha": "2a639a259869192fc1ca798d11ab122d5a7f156a",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16461804464/zip"
     },
     {
       "runId": 48661343809,
@@ -695,7 +775,7 @@
       "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460639534/zip"
     }
   ],
-  "archiveTotalBytes": 2877443715,
+  "archiveTotalBytes": 3209711309,
   "policy": {
     "maxConcurrentJobs": 2,
     "backup": "Copy original and converted archives to owner-approved private storage before expiry; verify SHA-256 after transfer. Do not equate references with backup.",
@@ -703,10 +783,10 @@
     "quota": "Actions billing quota has not been verified."
   },
   "confirmed": {
-    "variants": 109,
-    "essentialGIFs": 1744,
-    "candidateWebPs": 3488,
-    "sourcePortraits": 109,
+    "variants": 126,
+    "essentialGIFs": 2016,
+    "candidateWebPs": 4032,
+    "sourcePortraits": 126,
     "permanentBackup": false,
     "artisticApproval": false
   },
@@ -780,6 +860,20 @@
         16460192282,
         16460137633,
         16462370607
+      ]
+    },
+    "batch05": {
+      "variants": 25,
+      "essentialMoods": 400,
+      "contactSheetsExpected": 50,
+      "status": "All six jobs including frame comparison steps passed; individual visual and playback review pending",
+      "artifactIds": [
+        16464710375,
+        16464065090,
+        16463400839,
+        16462666367,
+        16461804464,
+        16460639534
       ]
     }
   },
