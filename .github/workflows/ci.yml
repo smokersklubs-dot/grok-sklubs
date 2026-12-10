@@ -551,7 +551,7 @@ jobs:
       - name: Media and isolated Python test prerequisites
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y age ffmpeg python3-venv python3-numpy python3-websocket
+          sudo apt-get install -y age ffmpeg python3-venv python3-numpy python3-websocket tigervnc-standalone-server x11-xserver-utils x11-utils wmctrl openbox xterm
           /usr/bin/python3 -m venv --system-site-packages "$RUNNER_TEMP/sklubot-test-python"
           echo "$RUNNER_TEMP/sklubot-test-python/bin" >> "$GITHUB_PATH"
           echo "STUDIO_E2E_PYTHON=$RUNNER_TEMP/sklubot-test-python/bin/python3" >> "$GITHUB_ENV"

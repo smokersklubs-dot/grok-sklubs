@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { mustRun } from "./require-env.js";
 import { spawn, spawnSync } from "node:child_process";
 import { accessSync, chmodSync, constants, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -38,7 +39,8 @@ const executableIn = (name: string, searchPath = process.env.PATH ?? ""): string
   }
   return undefined;
 };
-const chromeShim = (executable: string) => "#!/bin/sh\nexec '" + executable.replaceAll("'", "'\\''") + "' \"$@\"\n";
+const shellQuote = (value: string) => "'" + value.replaceAll("'", "'\\''") + "'";
+const chromeShim = (executable: string, log?: string) => "#!/bin/sh\nexec " + shellQuote(executable) + " \"$@\"" + (log ? " 2>>" + shellQuote(log) : "") + "\n";
 const studioBrowser = (override: string | undefined, searchPath = process.env.PATH ?? ""): string | undefined => {
   if (override !== undefined) {
     const executable = override ? executableIn(override, searchPath) : undefined;
@@ -74,9 +76,10 @@ const bot = bots.create(alice.id, { name: "Monteur" });
 // The desktop: the same template, run here; its library is this test's library folder instead of /root/libraries.
 const shim = join(work, "bin");
 mkdirSync(shim, { recursive: true });
+const chromeLog = join(work, "chromium.stderr");
 if (chrome) {
-  writeFileSync(join(shim, "chromium"), chromeShim(chrome)); chmodSync(join(shim, "chromium"), 0o755);
-  console.log("[e2e] browser executable:", chrome);
+  writeFileSync(join(shim, "chromium"), chromeShim(chrome, chromeLog)); chmodSync(join(shim, "chromium"), 0o755);
+  console.log("[e2e] browser executable:", chrome, spawnSync(chrome, ["--version"], { encoding: "utf8", timeout: 20_000 }).stdout?.trim());
 }
 test("the browser shim reaches the original executable with quoted paths and intact arguments", () => {
   const directory = mkdtempSync(join(tmpdir(), "sklubot-browser-shim-"));
@@ -145,7 +148,12 @@ setStudioExecForTests((async (_bot: string, _user: string, _ws: string, argv: st
   opts.signal?.removeEventListener("abort", kill);
   const kind = /render the studio|StudioCanvas/.test(code) ? "render.py" : /Clean the voice/.test(code) ? "clean.py" : "rush.py";
   runs.push({ template: kind, seconds: (Date.now() - started) / 1000 });
-  if (status !== 0) console.log(`[e2e] ${kind} exit ${status}: ${stderr.trim().split("\n").slice(-4).join(" | ")}`);
+  if (status !== 0) {
+    console.log(`[e2e] ${kind} exit ${status}: ${stderr.trim().split("\n").slice(-4).join(" | ")}`);
+    if (kind === "render.py") {
+      try { console.log("[e2e] Chromium stderr:", readFileSync(chromeLog, "utf8").slice(-4000)); } catch { /* launcher may not have started */ }
+    }
+  }
   const raw = Buffer.concat(chunks);
   return { code: failed ? 1 : status, stdout: "", raw, stderr, timedOut: false };
 }) as never);
@@ -259,7 +267,7 @@ const projectPath = "artifacts/" + name + ".html";
 const story = () => JSON.parse(pageFiles.get(bot.id, projectPath, "studio.json")!);
 let ready: { version: number; seconds: number } | null = null;
 
-test("rush → word timings → proposed cuts → cuts applied, captions, music, ducking → voice cleaning (real ffmpeg, mocked Whisper)", { skip: missing || undefined, timeout: 600_000 }, async () => {
+test("rush → word timings → proposed cuts → cuts applied, captions, music, ducking → voice cleaning (real ffmpeg, mocked Whisper)", { skip: mustRun("tools", missing), timeout: 600_000 }, async () => {
   const { seconds, rush, music } = makeRush();
   storeBytes(bot.id, "uploads", "rush.mp4", rush);
   storeBytes(bot.id, "audio", "musique.wav", music);
@@ -320,7 +328,7 @@ test("rush → word timings → proposed cuts → cuts applied, captions, music,
   console.log(`[e2e] rush ${seconds} s → film ${length} s, ${review.cuts.length} cuts (${[...new Set(review.cuts.map((c: any) => c.reason))].join(", ")}); runs: ${runs.map(r => r.template + " " + r.seconds.toFixed(1) + " s").join(", ")}`);
 });
 
-test("export to TikTok and YouTube with render.py: MP4 at the platform's size, 30 fps, −14 LUFS, cover kept next to it", { skip: renderMissing || undefined, timeout: 1_200_000 }, async () => {
+test("export to TikTok and YouTube with render.py: MP4 at the platform's size, 30 fps, −14 LUFS, cover kept next to it", { skip: mustRun("tools", renderMissing), timeout: 1_200_000 }, async () => {
   assert.ok(ready, "the edit of the previous test is saved");
   const batch = await call("POST", `/bots/${bot.id}/studio-mp4-batch`, { name, version: ready.version, platforms: ["tiktok", "youtube"], narration: false });
   assert.equal(batch.status, 202, JSON.stringify(batch.json));
