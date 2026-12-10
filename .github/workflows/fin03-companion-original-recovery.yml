@@ -63,3 +63,15 @@ jobs:
           path: ${{ runner.temp }}/fin03-original-crops/
           if-no-files-found: error
           retention-days: 7
+      - name: Produce missing pastel candidates from approved artwork
+        run: |
+          node --experimental-strip-types scripts/companions/stage-missing-pastels.mjs "$RUNNER_TEMP/fin03-pastel-candidates"
+          git diff --exit-code
+          test -z "$(git status --porcelain --untracked-files=normal)"
+      - name: Retain pastel candidates for visual review
+        uses: actions/upload-artifact@v4
+        with:
+          name: fin03-pastel-candidates-63
+          path: ${{ runner.temp }}/fin03-pastel-candidates/
+          if-no-files-found: error
+          retention-days: 7
