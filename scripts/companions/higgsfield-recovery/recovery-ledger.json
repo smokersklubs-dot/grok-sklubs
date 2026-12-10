@@ -1245,8 +1245,24 @@
   },
   "backupProcedure": {
     "path": "scripts/companions/higgsfield-recovery/backup-archives.py",
-    "commit": "fb278b790098d4dbbef472343f9641dcf1057331",
-    "status": "Not executed; two connected Drive accounts searched by SKLUBOT folder name with no matching folder. No authorized private destination selected. No R2 writes."
+    "commit": "b4d194ff72fe367e7d085a3082e785fd95edd947",
+    "status": "Resumable copy and offline verification tested locally, permanent destination not selected",
+    "scriptSHA256": "bc406a311a6db3db240372f36683d8517e45afcf9c945bc382d26c71a9226b21",
+    "localTest": {
+      "archiveIds": [
+        16467222783,
+        16454700370,
+        16453023345,
+        16464167792
+      ],
+      "bytes": 36851868,
+      "copyPassed": true,
+      "offlineVerifyPassed": true,
+      "repeatPassed": true,
+      "corruptionRefusedWithoutOverwrite": true,
+      "remoteDownloadNotTested": true,
+      "storage": "Temporary test directory; not a permanent backup"
+    }
   },
   "bonusRecovery": {
     "variant": "coeur-menthe",
@@ -1315,7 +1331,33 @@
         "companions": 3,
         "moods": 6,
         "maxRequests": 18,
-        "status": "Proposed; target portrait approval and credit authorization pending"
+        "status": "Three references selected and checked on dark and light backgrounds; not approved. Ground shadows and edge contamination remain; no generation authorized.",
+        "targets": [
+          {
+            "id": "coeur-cerise",
+            "portraitSha256": "7ac087ec35e87a532fbe725a5a0ae3691f89762d728fb95d8a9d335de99191e3",
+            "issue": "Ground shadow remains"
+          },
+          {
+            "id": "anneau-turquoise",
+            "portraitSha256": "faae92afac13b01ef59dc6c28e4ae592bbb48a6061127bb1ee4f8d7dd6e75c75",
+            "issue": "Ground shadow and pale inter-foot residue"
+          },
+          {
+            "id": "flamme-lilas",
+            "portraitSha256": "716880415519c78c777a71db51cd54d8d6425b18d151b2dd7722742bd0bc789e",
+            "issue": "Visible pale ground matte and edge halo"
+          }
+        ],
+        "moodIds": [
+          "idle",
+          "wave",
+          "think",
+          "talk",
+          "joy",
+          "ninja_poof"
+        ],
+        "submitted": 0
       }
     }
   },
