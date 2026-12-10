@@ -258,3 +258,57 @@
 .sx-studio .dest-note { display:flex; gap:var(--sp-2); align-items:center; color:var(--text-2); }
 @media (max-width:720px) { .sx-studio { --gutter:var(--sp-4); } .sx-studio .home-section{padding:var(--sp-4);} }
 @media (prefers-contrast:more) { .sx-studio .sx-hero-bg{display:none;} }
+
+/* FINAL RELEASE — original Higgsfield X-Field visual continuity.
+   Keep the shared tokens, static original art, genuine data and native actions.
+   A single page scroll keeps the header, calendar and editor reachable. */
+.sx-studio.main { overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: thin; }
+.sx-studio .dest-body { flex: 1 0 auto; overflow: visible; min-inline-size: 0; }
+.sx-stats { flex: none; }
+.sx-stats > li { min-inline-size: 0; }
+.sx-hero { border-block-end: 1px solid var(--border); }
+.sx-stat { border: 1px solid var(--border); min-inline-size: 0; min-block-size: 84px; background: var(--surface); }
+.sx-stat-n { font-variant-numeric: tabular-nums; min-inline-size: 0; }
+.sx-stat-label { min-inline-size: 0; overflow-wrap: anywhere; }
+.sx-studio .home-section { box-shadow: var(--e-1); }
+.sx-tabs {
+  flex-wrap: wrap; overflow: visible; padding: 5px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-lg);
+}
+.sx-studio .dest-tab { flex: 0 1 auto; min-inline-size: 44px; max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+.sx-studio .dest-tab.is-active { background: var(--accent-soft); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
+.sx-cal-day, .sx-cal-post, .sx-preview, .sx-net { min-inline-size: 0; }
+.sx-cal-date { flex-wrap: wrap; gap: 2px; }
+.sx-cal-title, .sx-q-title, .sx-picker-name { overflow-wrap: anywhere; }
+.sx-q-title { white-space: normal; }
+.sx-net-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); }
+.sx-picker-grid { scrollbar-width: auto; }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .sx-stat:not(:disabled), .sx-cal-post { transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+  .sx-stat:not(:disabled):hover, .sx-cal-post:hover { transform: translateY(-2px); box-shadow: var(--e-2); }
+  .sx-cal-post:active { transform: none; }
+}
+@media (hover: none), (pointer: coarse) {
+  .sx-stat:hover { transform: none; }
+}
+@media (max-width: 720px) {
+  .sx-studio .dest-tab { flex: 1 1 125px; justify-content: flex-start; }
+  .sx-hero-actions { min-inline-size: 0; max-inline-size: 100%; }
+  .sx-hero-actions > .btn { max-inline-size: 100%; white-space: normal; }
+  /* A readable agenda on small screens rather than seven clipped columns.
+     All dates, post titles, network marks and add actions remain available. */
+  .sx-cal-grid.is-month { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .sx-cal-grid.is-month .sx-cal-dow { display: none; }
+  .sx-cal-grid.is-month .sx-cal-wd { display: inline; }
+  .sx-cal-grid.is-month .sx-cal-day { min-height: 0; }
+  .sx-cal-grid.is-month .sx-cal-post .sx-cal-title { display: block; overflow: visible; -webkit-line-clamp: unset; }
+  .sx-cal-grid.is-month .sx-cal-logos { display: flex; flex-wrap: wrap; }
+  .sx-picker-grid { max-block-size: none; overflow: visible; }
+}
+@media (max-width: 390px) {
+  .sx-cal-grid.is-month { grid-template-columns: minmax(0, 1fr); }
+}
+@media (forced-colors: active), (prefers-contrast: more) {
+  .sx-studio .home-section, .sx-studio .dest-tab.is-active { box-shadow: none; }
+  .sx-studio .dest-tab.is-active { outline: 1px solid currentColor; outline-offset: -2px; }
+}
