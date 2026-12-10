@@ -25,6 +25,7 @@ export function NativeDestinationNav({collapsed}:{collapsed:boolean}){
    {CORE_DESTINATIONS.map(d=>row(d.id,destinationLabel(locale,d.id),d.icon,d.view,current===d.id,d.id==="home"&&needs?{n:needs,label:tn("sidebar.todayNeeds",needs)}:d.id==="missions"&&waiting?{n:waiting,label:tn("sidebar.tasksWaiting",waiting)}:undefined))}
    {!collapsed&&<h2 className="sidebar-heading">{destinationLabel(locale,"production")}</h2>}
    {row("workflow",t("finStudio.auto"),"hook","workflow",view==="workflow")}
+   {row("social","Social Studio","send","social",view==="social")}
    <div className="fin-dest-secondary" aria-label={t("sidebar.today")}>
      <InboxNavRow collapsed={collapsed}/>
      {sentinel&&row("surveillance",t("sidebar.surveillance"),"shield","surveillance",view==="surveillance",critical?{n:critical,label:t("sidebar.surveillanceCritical",{n:critical})}:undefined)}

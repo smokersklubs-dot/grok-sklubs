@@ -4,10 +4,12 @@
  * tools, the Workflow Studio node): `createSocialDraft`, `socialStatus`.
  */
 import { createHash } from "node:crypto";
+import { closeSync, readSync } from "node:fs";
+import { isLocalSocialMime, SOCIAL_LOCAL_MEDIA_MAX } from "./social-local-policy.js";
 import { config } from "./config.js";
 import { openValue } from "./datakey.js";
 import { db } from "./db.js";
-import { listFiles, mimeOf, readLibraryFile } from "./computer.js";
+import { listFiles, mimeOf, openLibraryFile, readLibraryFile } from "./computer.js";
 import { setTelegramTokenSource } from "./social-net-chat.js";
 import { setLocalMediaLoader } from "./social-http.js";
 import { createPublisher, startSocialPublisher } from "./social-publisher.js";
@@ -70,6 +72,7 @@ export function addLibraryMedia(ownerId: string, botId: string, path: string) {
   if (!b || b.userId !== ownerId) throw new SocialError(404, "That bot does not exist.");
   const item = libraryMedia(ownerId).find((m) => m.botId === botId && m.path === path);
   if (!item) throw new SocialError(404, "That file is not an image or a video of this library.");
+  if(!isLocalSocialMime(item.mime)||item.size>SOCIAL_LOCAL_MEDIA_MAX)throw new SocialError(400,"Unsupported or oversized local media.");
   return social.media.add(ownerId, { source: "library", ref: `${botId}:${path}`, name: item.name, mime: item.mime, kind: item.kind, bytes: item.size });
 }
 export function addUrlMedia(ownerId: string, url: string, alt?: string) {
@@ -113,3 +116,20 @@ export function importSm01Drafts(ownerId: string): number {
 }
 
 export function startSocial() { startSocialPublisher(publisher); }
+
+/** Owner-scoped local preview. Bound reads to the actual verified file size and never expose the public token. */
+export function privateSocialMedia(ownerId:string,id:string):{bytes:Buffer;type:string}|null {
+ const m=social.media.one(ownerId,id);
+ if(!m||m.source!=="library"||!isLocalSocialMime(m.mime))return null;
+ const [botId,...rest]=m.ref.split(":");const bot=bots.byId(botId);
+ if(!bot||bot.userId!==ownerId)return null;
+ try{
+  const {fd,size}=openLibraryFile(botId,rest.join(":"));
+  try{
+   if(size<1||size>SOCIAL_LOCAL_MEDIA_MAX)return null;
+   const bytes=Buffer.alloc(size);let offset=0;
+   while(offset<size){const n=readSync(fd,bytes,offset,size-offset,offset);if(n===0)return null;offset+=n;}
+   return {bytes,type:m.mime};
+  }finally{closeSync(fd);}
+ }catch{return null;}
+}
