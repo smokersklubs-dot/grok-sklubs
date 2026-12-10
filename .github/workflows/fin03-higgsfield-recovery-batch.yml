@@ -1,4 +1,4 @@
-name: FIN03 Higgsfield original animation recovery batch 01
+name: FIN03 Higgsfield original animation recovery batch 02
 on:
   push:
     branches: [qualification/fin03-higgsfield-original-loops]
@@ -14,10 +14,14 @@ jobs:
       max-parallel: 2
       matrix:
         include:
-          - batch: boule-01
-            companions: 'boule-nuit boule-charbon boule-soleil boule-perle boule-orange boule-turquoise'
-          - batch: boule-02
-            companions: 'boule-emeraude boule-menthe boule-rose boule-bleu-ciel boule-violet'
+          - batch: poire-01
+            companions: 'poire-charbon poire-emeraude poire-turquoise poire-nuit poire-orange poire-rose'
+          - batch: poire-02
+            companions: 'poire-perle poire-cerise poire-menthe poire-soleil poire-violet poire-bleu-ciel'
+          - batch: cube-01
+            companions: 'cube-perle cube-soleil cube-emeraude cube-rose cube-turquoise cube-charbon cube-nuit'
+          - batch: cube-02
+            companions: 'cube-peche cube-cerise cube-orange cube-violet cube-menthe cube-bleu-ciel'
     env:
       COMPANIONS: ${{ matrix.companions }}
       BATCH: ${{ matrix.batch }}
