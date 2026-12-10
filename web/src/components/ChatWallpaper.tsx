@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { useStore } from "../store";
 import { useMedia } from "../lib/useMedia";
-import { DEFAULT_WALLPAPER, WALLPAPER_POSTER, WALLPAPER_VIDEO, readWallpaper, resolveWallpaper, writeWallpaper, type Wallpaper, type WallpaperIdentity, type WallpaperScope } from "../lib/chatWallpaper";
+import { DEFAULT_WALLPAPER, WALLPAPER_ASSETS, wallpaperMedia, type WallpaperAsset, readWallpaper, resolveWallpaper, writeWallpaper, type Wallpaper, type WallpaperIdentity, type WallpaperScope } from "../lib/chatWallpaper";
 import { wallpaperLabels } from "../lib/wallpaperLabels";
 import { Modal } from "./ui";
 import "./ChatWallpaper.css";
@@ -43,6 +43,8 @@ export function ChatWallpaperLayer({ value, active }: { value: Wallpaper; active
   const [visible, setVisible] = useState(() => document.visibilityState === "visible");
   const [saveData, setSaveData] = useState(dataSaving);
   const [failed, setFailed] = useState(false);
+  const media = wallpaperMedia(value.asset);
+  useEffect(() => { setFailed(false); }, [media.video]);
   useEffect(() => {
     const sync = () => { setVisible(document.visibilityState === "visible"); setSaveData(dataSaving()); };
     document.addEventListener("visibilitychange", sync);
@@ -54,8 +56,8 @@ export function ChatWallpaperLayer({ value, active }: { value: Wallpaper; active
   const animate = value.kind === "video" && visible && !reduced && !reducedData && !saveData && !failed && value.intensity > 0;
   const style = { "--wallpaper-opacity": value.intensity / 100, "--wallpaper-blur": value.blur + "px" } as CSSProperties;
   return <div className="chat-wallpaper-layer" style={style} aria-hidden="true">
-    <img src={WALLPAPER_POSTER} alt="" draggable={false} />
-    {animate && <video src={WALLPAPER_VIDEO} poster={WALLPAPER_POSTER} autoPlay muted loop playsInline preload="none" tabIndex={-1} onError={() => setFailed(true)} />}
+    <img src={media.poster} alt="" draggable={false} />
+    {animate && <video key={media.video} src={media.video} poster={media.poster} autoPlay muted loop playsInline preload="none" tabIndex={-1} onError={() => setFailed(true)} />}
   </div>;
 }
 
@@ -84,7 +86,13 @@ export function ChatWallpaperDialog({ identity, onClose, onSave }: {
         <option value="inherit">{l[6]}</option><option value="none">{l[7]}</option><option value="image">{l[8]}</option><option value="video">{l[9]}</option>
       </select></label>
       {draft && draft.kind !== "none" && <>
-        <img className="wallpaper-preview" src={WALLPAPER_POSTER} alt="" style={{ opacity: draft.intensity / 100, filter: "blur(" + draft.blur + "px)" }} />
+        <div className="wallpaper-gallery" role="group" aria-label="X-Field">
+          {WALLPAPER_ASSETS.map(asset => <button key={asset} type="button" className="wallpaper-tile" aria-pressed={(draft.asset ?? "companions") === asset} onClick={() => setDraft({ ...draft, asset: asset as WallpaperAsset })}>
+            <img src={wallpaperMedia(asset).poster} alt="" loading="lazy" />
+            <span>{asset === "companions" ? "Companions" : asset === "light" ? "X-Field Light" : "X-Field Dark"}</span>
+          </button>)}
+        </div>
+        <img className="wallpaper-preview" src={wallpaperMedia(draft.asset).poster} alt="" style={{ opacity: draft.intensity / 100, filter: "blur(" + draft.blur + "px)" }} />
         <label className="field">{l[10]} · {draft.intensity}%<input type="range" min="0" max="100" value={draft.intensity} onChange={e => setDraft({ ...draft, intensity: Number(e.target.value) })} /></label>
         <label className="field">{l[11]} · {draft.blur}px<input type="range" min="0" max="16" value={draft.blur} onChange={e => setDraft({ ...draft, blur: Number(e.target.value) })} /></label>
         {draft.kind === "video" && <p className="muted small">{l[15]}</p>}

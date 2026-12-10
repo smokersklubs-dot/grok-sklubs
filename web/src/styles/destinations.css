@@ -180,40 +180,78 @@
   .modal.plus-sheet { animation: none; }
 }
 
-/* Premium Light X-Field — shared destination header. Scoped to the existing shell,
-   using the approved companion palette; no media requests, GPU canvas or new UI state.
-   The artwork is decorative and never paints behind the leading title region. */
+/* X-Field: original Higgsfield artwork, bundled locally. Decorative only.
+   No live provider requests, no automatic video on dashboards, no new routes. */
+:root {
+  --xfield-art: url("/xfield/xfield-light-1200.webp");
+  --xfield-card-art: url("/xfield/card-lavender-800.webp");
+  --xfield-direction: to right;
+  --xfield-position: right center;
+}
+:root[data-theme="dark"] {
+  --xfield-art: url("/xfield/xfield-dark-1200.webp");
+  --xfield-card-art: none;
+}
+:root[dir="rtl"] { --xfield-direction: to left; --xfield-position: left center; }
+:root .main:is(.dest-page, .tasks-view, .wf-studio, .sm-studio) {
+  --xfield-art-width: min(45%, 530px);
+}
+:root .main:is(.dest-page, .tasks-view) > :is(.dest-head, .tasks-head, .work-page-head) {
+  background-image: linear-gradient(var(--xfield-direction), var(--bg) 0%, transparent 36%), var(--xfield-art);
+  background-repeat: no-repeat;
+  background-size: var(--xfield-art-width) 100%, var(--xfield-art-width) 100%;
+  background-position: var(--xfield-position);
+}
+:root .main.tasks-view > .tasks-head {
+  background-color: var(--surface);
+  background-image: linear-gradient(var(--xfield-direction), var(--surface) 0%, transparent 36%), var(--xfield-art);
+}
+:root .main:is(.wf-studio,.sm-studio) > :is(.wf-xfield,.premium-xfield) {
+  background-image: linear-gradient(var(--xfield-direction), var(--bg) 0%, transparent 36%), var(--xfield-art);
+  background-repeat: no-repeat;
+  background-size: min(65%, 800px) 100%, min(65%, 800px) 100%;
+  background-position: var(--xfield-position);
+  height: min(250px, 30vh);
+  opacity: .65;
+}
+/* Readable ink and controls even if a translated heading wraps over the artwork. */
+:root .main:is(.dest-page,.tasks-view,.wf-studio,.sm-studio) :is(.dest-head-text,.today-heading,.cmd-heading,.dest-head-actions,.wf-header,.sm-head) {
+  position: relative;
+}
 @supports (color: color-mix(in srgb, currentColor 50%, transparent)) {
-  .dest-page > .dest-head {
-    background-image:
-      linear-gradient(132deg, transparent 39%, color-mix(in srgb, var(--bot-lilas) 17%, transparent) 48%, color-mix(in srgb, var(--surface) 72%, transparent) 49%, transparent 52%),
-      linear-gradient(48deg, transparent 42%, color-mix(in srgb, var(--bot-bleu-ciel) 14%, transparent) 48%, color-mix(in srgb, var(--surface) 65%, transparent) 49%, transparent 54%),
-      radial-gradient(ellipse at 68% 32%, var(--halo), transparent 68%),
-      radial-gradient(ellipse at 92% 70%, var(--halo-2), transparent 70%);
+  :root .main:is(.dest-page,.tasks-view,.wf-studio,.sm-studio) :is(.dest-head-text,.today-heading,.cmd-heading) {
+    background: linear-gradient(var(--xfield-direction), color-mix(in srgb, var(--bg) 94%, transparent), transparent);
+    border-radius: var(--r-md);
+  }
+  :root .main:is(.dest-page,.tasks-view) :is(.dest-head-actions,.tasks-head > :last-child:not(:first-child)) {
+    background-color: color-mix(in srgb, var(--surface) 94%, transparent);
+    border-radius: var(--r-md);
+  }
+  /* Use the actual card textures on neutral catalogue tiles only. Preserve warning/error semantics. */
+  :root:not([data-theme="dark"]) .dest-page .hub-card {
+    background-image: linear-gradient(90deg, var(--surface) 48%, transparent), var(--xfield-card-art);
+    background-size: cover;
     background-repeat: no-repeat;
-    background-size: min(43%, 480px) 100%;
-    background-position: right center;
-  }
-  :root[dir="rtl"] .dest-page > .dest-head { background-position: left center; }
-  /* A soft top rim, without overriding semantic warning/error borders. */
-  .dest-page :is(.home-section:not(.is-decisions):not(.is-incidents), .hub-card, .team-card:not(.is-compact):not(.is-waiting):not(.is-error)) {
-    box-shadow: var(--shadow-card), inset 0 1px 0 color-mix(in srgb, var(--surface) 80%, var(--bot-lilas));
   }
 }
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .dest-page :is(.hub-card, .team-card:not(.is-compact)) {
-    transition: transform var(--dur-base) var(--ease-out);
-  }
-  .dest-page :is(.hub-card, .team-card:not(.is-compact)):hover {
-    transform: translateY(-2px);
-  }
+:root .main:is(.tasks-view,.wf-studio,.sm-studio) :is(.today-block,.wf-card,.sm-panel) {
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-card);
 }
+:root .main .atelier { border-radius: var(--r-card); }
+:root .main .atelier-head { background-color: var(--surface); }
+:root .main:is(.dest-page,.tasks-view,.wf-studio,.sm-studio) :is(.dest-head,.tasks-head,.work-page-head,.wf-header,.sm-head) h1 {
+  font-family: var(--font-display);
+  letter-spacing: var(--tracking-tight);
+}
+/* Brand artwork is optional and never replaces an accessible control. */
+.xfield-decoration { width: 42px; height: 42px; flex: none; object-fit: contain; pointer-events: none; }
 @media (max-width: 720px), (forced-colors: active), (prefers-contrast: more) {
-  .dest-page > .dest-head { background-image: none; }
+  :root .main:is(.dest-page,.tasks-view) > :is(.dest-head,.tasks-head,.work-page-head),
+  :root .main:is(.wf-studio,.sm-studio) > :is(.wf-xfield,.premium-xfield),
+  :root .dest-page .hub-card { background-image: none; }
 }
 @media (forced-colors: active) {
-  .dest-page :is(.home-section, .hub-card, .team-card) { box-shadow: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .dest-page :is(.hub-card, .team-card) { transition: none; transform: none; }
+  .xfield-decoration { display: none; }
+  :root .main:is(.tasks-view,.wf-studio,.sm-studio) :is(.today-block,.wf-card,.sm-panel) { box-shadow: none; }
 }

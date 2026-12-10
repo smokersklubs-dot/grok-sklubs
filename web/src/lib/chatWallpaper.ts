@@ -1,10 +1,19 @@
 /** Local, viewer-scoped wallpaper settings. No remote URLs or user media are accepted here. */
 export type WallpaperKind = "none" | "image" | "video";
 export type WallpaperScope = "conversation" | "agent" | "global";
-export type Wallpaper = { kind: WallpaperKind; intensity: number; blur: number };
+export const WALLPAPER_ASSETS = ["companions", "light", "dark"] as const;
+export type WallpaperAsset = (typeof WALLPAPER_ASSETS)[number];
+export type Wallpaper = { kind: WallpaperKind; intensity: number; blur: number; asset?: WallpaperAsset };
 export const DEFAULT_WALLPAPER: Wallpaper = { kind: "none", intensity: 70, blur: 0 };
 export const WALLPAPER_POSTER = "/wallpapers/xfield-companions.webp";
 export const WALLPAPER_VIDEO = "/wallpapers/xfield-companions.mp4";
+export function wallpaperMedia(asset: WallpaperAsset = "companions") {
+  switch (asset) {
+    case "light": return { poster: "/xfield/xfield-light-1200.webp", video: "/xfield/xfield-light-loop.mp4" };
+    case "dark": return { poster: "/xfield/xfield-dark-1200.webp", video: "/xfield/xfield-dark-loop.mp4" };
+    default: return { poster: WALLPAPER_POSTER, video: WALLPAPER_VIDEO };
+  }
+}
 export interface WallpaperIdentity { viewer: string; bot: string; generation: number }
 export interface PreferenceStorage {
   getItem(key: string): string | null;
@@ -26,7 +35,8 @@ export function parseWallpaper(raw: string | null): Wallpaper | undefined {
     if (o.kind !== "none" && o.kind !== "image" && o.kind !== "video") return undefined;
     if (typeof o.intensity !== "number" || !Number.isFinite(o.intensity) || o.intensity < 0 || o.intensity > 100 ||
         typeof o.blur !== "number" || !Number.isFinite(o.blur) || o.blur < 0 || o.blur > 16) return undefined;
-    return { kind: o.kind, intensity: o.intensity, blur: o.blur };
+    if (o.asset !== undefined && !WALLPAPER_ASSETS.includes(o.asset as WallpaperAsset)) return undefined;
+    return { kind: o.kind, intensity: o.intensity, blur: o.blur, ...(o.asset !== undefined ? { asset: o.asset as WallpaperAsset } : {}) };
   } catch { return undefined; }
 }
 export function readWallpaper(storage: PreferenceStorage | undefined, identity: WallpaperIdentity, scope: WallpaperScope): Wallpaper | undefined {

@@ -9,3 +9,10 @@
 .wallpaper-actions { display: flex; justify-content: flex-end; gap: var(--sp-2); flex-wrap: wrap; }
 @media (max-width: 720px) { .chat-wallpaper-layer > :is(img, video) { object-fit: contain; object-position: center bottom; } }
 @media (forced-colors: active) { .chat-wallpaper-layer { display: none; } .chat-body-row.has-wallpaper .transcript-inner { background: var(--surface); } }
+
+.wallpaper-gallery { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: var(--sp-2); }
+.wallpaper-tile { min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 5px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--r-md); font-size: var(--fs-meta); text-align: center; }
+.wallpaper-tile img { width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: var(--r-sm); }
+.wallpaper-tile[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.wallpaper-tile:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (max-width: 360px) { .wallpaper-gallery { grid-template-columns: repeat(2,minmax(0,1fr)); } }
