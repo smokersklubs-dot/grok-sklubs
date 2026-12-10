@@ -4,7 +4,9 @@ import { tn, useT } from "../i18n";
 import { useStore } from "../store";
 import { Avatar } from "./Avatar";
 import { Icon } from "./Icon";
-import { ErrorNote } from "./ui";
+import { ErrorNote, Loading } from "./ui";
+import { isAskMatrix, type AskMatrixView } from "../lib/askMatrix";
+export type { AskMatrixView } from "../lib/askMatrix";
 import "./TeamAskPolicy.css";
 
 /**
@@ -13,25 +15,26 @@ import "./TeamAskPolicy.css";
  * (rows: who asks, columns: whom), one card per bot on a phone. `revision` reloads it after a change above.
  */
 interface Cell { ok: boolean; via: string | null }
-export interface AskMatrixView {
-  mode: "open" | "hierarchy";
-  bots: { id: string; name: string; sectionId: string | null; lead: boolean; primary: boolean }[];
-  cells: Record<string, Record<string, Cell>>;
-  maxHelpers: number; queued: number;
-}
 
 export function TeamAskMatrix({ revision = 0, initial }: { revision?: number; /** Gallery: a fixed state, no server call. */ initial?: AskMatrixView }) {
   const t = useT();
   const all = useStore((s) => s.bots);
-  const [m, setM] = useState<AskMatrixView | null>(initial ?? null);
+  const [m, setM] = useState<AskMatrixView | null>(isAskMatrix(initial) ? initial : null);
   const [error, setError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
-    if (initial) return;
     let dead = false;
-    api<AskMatrixView>("GET", "/team/ask-matrix").then((v) => { if (!dead) setM(v); }, (e) => { if (!dead) setError(errText(e)); });
+    setM(null); setError(null);
+    const accept = (v: unknown) => {
+      if (dead) return;
+      if (isAskMatrix(v)) setM(v);
+      else setError(t("cap.reason.loadFailed"));
+    };
+    if (initial) accept(initial);
+    else api<unknown>("GET", "/team/ask-matrix").then(accept, (e) => { if (!dead) setError(errText(e)); });
     return () => { dead = true; };
-  }, [revision, initial]);
-  if (!m) return <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>;
+  }, [revision, initial, retry, t]);
+  if (!m) return error ? <div className="home-error"><ErrorNote>{error}</ErrorNote><button type="button" className="btn btn-small" onClick={()=>setRetry(n=>n+1)}>{t("cap.action.retry")}</button></div> : <Loading />;
   const name = (id: string | null) => m.bots.find((b) => b.id === id)?.name ?? t("teamAsk.matrix.main");
   const avatar = (id: string, nm: string) => { const b = all[id]; return <Avatar shape={b?.shape ?? "circle"} color={b?.color ?? "blue"} character={b?.character} name={nm} size={22} />; };
   const tag = (b: AskMatrixView["bots"][number]) => b.primary ? t("teamAsk.matrix.mainTag") : b.lead ? t("teamAsk.matrix.leadTag") : "";

@@ -422,23 +422,36 @@ function RoutineModes({ routines, flows }: { routines: { id: string; name: strin
   const [target, setTarget] = useState("");
   const [after, setAfter] = useState("");
   const [when, setWhen] = useState("ok");
+  const [readyId, setReadyId] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
+    let cancelled = false;
+    setReadyId(""); setError(null);
     if (!id) return;
-    api<{ automation: { mode: string; target: string; afterRoutineId: string | null; afterWhen: string } }>("GET", `/routines/${id}/automation`).then((r) => { setMode(r.automation.mode); setTarget(r.automation.target); setAfter(r.automation.afterRoutineId ?? ""); setWhen(r.automation.afterWhen); }, toast);
-  }, [id]);
+    api<{ automation: { mode: string; target: string; afterRoutineId: string | null; afterWhen: string } }>("GET", `/routines/${id}/automation`).then((r) => {
+      if (cancelled) return;
+      if (!r?.automation || !MODES.includes(r.automation.mode as typeof MODES[number])) { setError(t("cap.reason.loadFailed")); return; }
+      setMode(r.automation.mode); setTarget(r.automation.target); setAfter(r.automation.afterRoutineId ?? ""); setWhen(r.automation.afterWhen); setReadyId(id);
+    }, e => { if (!cancelled) setError(errText(e)); });
+    return () => { cancelled = true; };
+  }, [id, retry, t]);
   return (
     <section className="chantier-section">
       <h4>{t("auto.routines")}</h4>
       <p className="muted wb-small">{t("auto.routinesIntro")}</p>
-      <form className="wb-form" onSubmit={async (e) => { e.preventDefault(); try { await api("PUT", `/routines/${id}/automation`, { mode, target, afterRoutineId: after || null, afterWhen: when }); useStore.getState().showToast(t("auto.saved")); } catch (err) { toast(err); } }}>
+      <form className="wb-form" onSubmit={async (e) => { e.preventDefault(); if (!id || readyId !== id || saving) return; setSaving(true); setError(null); try { await api("PUT", `/routines/${id}/automation`, { mode, target, afterRoutineId: after || null, afterWhen: when }); useStore.getState().showToast(t("auto.saved")); } catch (err) { setError(errText(err)); } finally { setSaving(false); } }}>
         <div className="wb-form-grid">
-          <label className="field"><span>{t("auto.routine")}</span><select value={id} onChange={(e) => setId(e.target.value)}><option value="" />{routines.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
-          <label className="field"><span>{t("auto.mode")}</span><select value={mode} onChange={(e) => { setMode(e.target.value); setTarget(""); }}>{MODES.map((m) => <option key={m} value={m}>{t(`auto.mode.${m}` as Key)}</option>)}</select></label>
-          <label className="field"><span>{t("auto.after")}</span><select value={after} onChange={(e) => setAfter(e.target.value)}><option value="">{t("auto.afterNone")}</option>{routines.filter((r) => r.id !== id).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
-          {after && <label className="field"><span>{t("auto.afterWhen")}</span><select value={when} onChange={(e) => setWhen(e.target.value)}><option value="ok">{t("auto.afterOk")}</option><option value="any">{t("auto.afterAny")}</option></select></label>}
+          <label className="field"><span>{t("auto.routine")}</span><select value={id} disabled={saving} onChange={(e) => {setReadyId("");setId(e.target.value);}}><option value="" />{routines.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+          <label className="field"><span>{t("auto.mode")}</span><select value={mode} disabled={!id || readyId !== id || saving} onChange={(e) => { setMode(e.target.value); setTarget(""); }}>{MODES.map((m) => <option key={m} value={m}>{t(`auto.mode.${m}` as Key)}</option>)}</select></label>
+          <label className="field"><span>{t("auto.after")}</span><select value={after} disabled={!id || readyId !== id || saving} onChange={(e) => setAfter(e.target.value)}><option value="">{t("auto.afterNone")}</option>{routines.filter((r) => r.id !== id).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+          {after && <label className="field"><span>{t("auto.afterWhen")}</span><select value={when} disabled={!id || readyId !== id || saving} onChange={(e) => setWhen(e.target.value)}><option value="ok">{t("auto.afterOk")}</option><option value="any">{t("auto.afterAny")}</option></select></label>}
         </div>
-        <TargetField kind={mode} value={target} onChange={setTarget} flows={flows} routines={routines} />
-        <div className="chantier-actions"><button type="submit" className="btn btn-small btn-primary" disabled={!id}>{t("auto.save")}</button></div>
+        {id && readyId === id && <fieldset disabled={saving} className="wb-task-actions"><TargetField kind={mode} value={target} onChange={setTarget} flows={flows} routines={routines} /></fieldset>}
+        {id && readyId !== id && !error && <Loading />}
+        {error && <div className="home-error"><ErrorNote>{error}</ErrorNote><button type="button" className="btn btn-small" onClick={() => setRetry(n => n+1)} disabled={saving}>{t("cap.action.retry")}</button></div>}
+        <div className="chantier-actions"><button type="submit" className="btn btn-small btn-primary" disabled={!id || readyId !== id || saving}>{t("auto.save")}</button></div>
       </form>
     </section>
   );

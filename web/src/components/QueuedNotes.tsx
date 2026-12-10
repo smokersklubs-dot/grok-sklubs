@@ -30,7 +30,7 @@ export function QueuedNotes({ botId, queued }: { botId: string; queued: number }
       const r = await api<{ notes: Note[] }>("DELETE", `/bots/${enc(botId)}/notes/${id}`);
       setNotes(r.notes);
       useStore.getState().showToast(t("notes.removed"));
-    } catch (e) { useStore.getState().showToast(errText(e)); setNotes((l) => l.filter((n) => n.id !== id)); }
+    } catch (e) { useStore.getState().showToast(errText(e));  }
     finally { setBusy(null); }
   };
   // OBT-025 / OBT-029: rewrite a waiting message, or move it one place, before the bot reads it.
@@ -49,7 +49,7 @@ export function QueuedNotes({ botId, queued }: { botId: string; queued: number }
       const r = await api<{ notes: Note[]; state: "sent" | "idle" }>("POST", `/bots/${enc(botId)}/notes/${id}/send-now`);
       setNotes(r.notes);
       useStore.getState().showToast(t(r.state === "sent" ? "notes.sentNow" : "notes.sentSoon"));
-    } catch (e) { useStore.getState().showToast(errText(e)); setNotes((l) => l.filter((n) => n.id !== id)); }
+    } catch (e) { useStore.getState().showToast(errText(e));  }
     finally { setBusy(null); }
   };
   // OBT-030: the message leaves the queue for a thread of its own, worked on at once alongside the current work.

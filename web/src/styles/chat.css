@@ -621,3 +621,7 @@ button.captions:hover { box-shadow: 0 0 0 1px var(--border-strong); }
   --accent-hover: var(--bot-accent-hover-d);
   --accent-soft: var(--bot-accent-soft-d);
 }
+
+/* Message controls must fit within the message, including the expanded action set. */
+.msg-actions { flex: 0 1 auto; min-inline-size: 0; max-inline-size: 100%; flex-wrap: wrap; }
+.msg-actions > .msg-action { flex: 0 0 26px; }
