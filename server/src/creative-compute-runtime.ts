@@ -87,9 +87,13 @@ export function createCreativeRuntime(queue:Queue,o:Options){
    try{
     if(entry.phase==="release-pending"){
      if(!entry.leaseId||entry.expiresAt===null)throw Error("missing durable lease identity");
-     const route=routes.get(entry.workerId);
-     if(!route)throw Error("original reservation route unavailable");
-     await route.central.release({id:entry.leaseId,jobId:entry.jobId,workerId:entry.workerId,expiresAt:entry.expiresAt},signal);
+     const gen=o.journal.recoveryGeneration(entry.jobId,entry.workerId,entry.leaseId);
+     // Historical generation is durable, not derived from the newly connected worker.
+     // The central authority still refuses any launched hold without independent stop.
+     const release=entry.workerId===worker.id?central.release:
+      gen?createRemoteReservationPorts(o.central,entry.workerId,gen).release:null;
+     if(!release)throw Error("historical reservation generation unavailable");
+     await release({id:entry.leaseId,jobId:entry.jobId,workerId:entry.workerId,expiresAt:entry.expiresAt},signal);
      signal.throwIfAborted();
      o.journal.released(entry.jobId,entry.workerId,entry.leaseId);
     }
@@ -129,7 +133,7 @@ export function createCreativeRuntime(queue:Queue,o:Options){
    const workerId=candidate.workerId,generation=generations.get(workerId);
    if(!generation||!current()||gate.store.generation(workerId)!==generation||signal.aborted)return {state:"denied" as const,executionAuthorized:false as const};
    // Persist before touching the socket. Duplicate intent is a refusal, not replay.
-   o.journal.intent(jobId,workerId);
+   o.journal.intent(jobId,workerId,generation);
    try{
     const response=await heldVisionPort({version:1,engine:"vision-cpu",jobId,workerId,tenantId:job.tenant,projectId:job.project,grantId:job.idem,generation,inputDigest:job.digest},signal);
     if(response.status==="denied"){
@@ -161,7 +165,7 @@ export function createCreativeRuntime(queue:Queue,o:Options){
     if(!offer||!generation||!gate)continue;
     selected=true;
     const live=()=>!!currentWorker(id)&&gate.store.generation(id)===generation;
-    const dispatcher=createCreativeDispatcher(queue,portsFor(id),{enabled,journal:o.journal,requireOutputQuota:true,authorizeExecution:j=>live()&&o.authorizeExecution(j)});
+    const dispatcher=createCreativeDispatcher(queue,portsFor(id),{enabled,journal:o.journal,requireOutputQuota:true,sessionGeneration:id===worker.id?undefined:generation,authorizeExecution:j=>live()&&o.authorizeExecution(j)});
     const result=await dispatcher.runOne(offer,signal);
     if(result.state==="idle")continue;
    // Deliberately separate completion and delivery; a failed delivery can be retried from stopped artifact.

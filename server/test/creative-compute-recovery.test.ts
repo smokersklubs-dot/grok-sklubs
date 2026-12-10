@@ -126,3 +126,37 @@ test("runtime cannot claim work without a fresh qualified matching Contabo sessi
  assert.equal(q.read(scope,job.id).state,"queued");
  assert.equal(q.usage().cpu,0);
 });
+
+test("remote release recovery uses original durable generation after restart, never current session",async t=>{
+ const {createServer}=await import("node:net");
+ const dir=mkdtempSync(join(tmpdir(),"cm07-old-session-"));
+ t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ const {createCreativeRuntime}=await import("../src/creative-compute-runtime.js");
+ const db=new DatabaseSync(join(dir,"queue.db"));t.after(()=>db.close());
+ let now=1000;const {q,j}=setup(db,()=>now);
+ const remote={...worker,id:"linux-a"};
+ const old="a".repeat(64),next="b".repeat(64);
+ const add=(key:string,gen:string|null)=>{
+  const job=q.enqueue(scope,{key,operation:"blender-render",engine:"blender-cpu",inputDigest:"a".repeat(64),priority:0,units});
+  assert.equal(q.claim(remote,1000)?.job.id,job.id);
+  j.intent(job.id,remote.id,gen);j.held({id:"lease-"+key,jobId:job.id,workerId:remote.id,expiresAt:30000});
+  j.beginRelease(job.id,remote.id,"lease-"+key);return job;
+ };
+ const a=add("old",old);now=5000;
+ let accepted=false;const seen:Record<string,unknown>[]=[];const path=join(dir,"authority.sock");
+ const server=createServer(conn=>{let input="";conn.on("data",b=>{input+=b.toString();if(input.endsWith("\n")){
+  seen.push(JSON.parse(input));conn.end(JSON.stringify(accepted?{ok:true,value:true}:{ok:false,error:"refused"})+"\n");
+ }});});
+ await new Promise<void>((resolve,reject)=>{server.once("error",reject);server.listen(path,resolve);});
+ t.after(async()=>{await new Promise<void>(resolve=>server.close(()=>resolve()));});
+ const runtime=createCreativeRuntime(q,{enabled:true,central:{socketPath:path,token:"c".repeat(32)},broker:{socketPath:join(dir,"local.sock"),token:"b".repeat(32)},journal:j,conversation:{authorize:()=>false,grant:()=>null,ready:()=>false},resolveDelivery:()=>null,authorizeDelivery:()=>false,authorizeExecution:()=>false,remote:[{id:remote.id,generation:next,broker:{socketPath:join(dir,"remote.sock"),token:"r".repeat(32)}}]});
+ const signal=new AbortController().signal;
+ assert.equal((await runtime.recoverInterrupted(signal)).reconciled,0);assert.equal(q.usage().cpu,1);
+ accepted=true;
+ assert.equal((await runtime.recoverInterrupted(signal)).reconciled,1);assert.equal(q.usage().cpu,0);
+ assert.equal(q.read(scope,a.id).state,"failed");
+ assert.ok(seen.length===2&&seen.every(x=>x.generation===old&&x.op==="release-remote"));
+ const legacy=add("legacy",null);now=9000;
+ assert.equal((await runtime.recoverInterrupted(signal)).reconciled,0);
+ assert.equal(q.read(scope,legacy.id).state,"quarantined");assert.equal(q.usage().cpu,1);assert.equal(seen.length,2);
+});
