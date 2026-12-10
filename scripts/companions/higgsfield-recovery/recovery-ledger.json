@@ -1287,6 +1287,36 @@
       "artisticApproved": 0,
       "pastelSourceHashes": "recorded but not independently reverified",
       "notes": "48 original source crops are opaque; existing v3 cutouts and 63 pastel recolor candidates checked, no runtime promotion. Visible residual light fringes and ground shadows need artistic review."
+    },
+    "historicalTemplates": {
+      "commit": "c5621988d9f7e59fd9ae848e3960224e74a5bcd6",
+      "templates": 288,
+      "variants": 111,
+      "requests": 1776,
+      "frameDurationCounts": {
+        "80": 555,
+        "90": 222,
+        "100": 777,
+        "110": 111,
+        "140": 111
+      },
+      "status": "Prepared from exact historical job prompts; only target color substituted; no generation submitted",
+      "costQuotes": {
+        "model": "gpt_image_2_6",
+        "allFiveDurationsCreditsPerLoop": 1,
+        "observedBalance": 1404.69,
+        "projectedCredits": 1776,
+        "minimumShortfall": 371.31,
+        "quoteLimit": "No media imported; revalidate actual reference-based requests before generation",
+        "unlimitedAvailable": false,
+        "authorizedMaxCredits": 0
+      },
+      "pilot": {
+        "companions": 3,
+        "moods": 6,
+        "maxRequests": 18,
+        "status": "Proposed; target portrait approval and credit authorization pending"
+      }
     }
   },
   "originalAssembly": {
