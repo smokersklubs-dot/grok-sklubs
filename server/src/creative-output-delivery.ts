@@ -2,7 +2,8 @@ import {createHash} from "node:crypto";
 import {closeSync,readSync} from "node:fs";
 import {q} from "./db.js";
 import {bots,rows} from "./store.js";
-import {attachmentAt,openLibraryFile,storeBytes,checkLibraryUpload} from "./computer.js";
+import {attachmentAt,openLibraryFile,storeExactBytes,checkLibraryUpload} from "./computer.js";
+import {shares} from "./workspaces.js";
 import {creativeJobStore,type CreativeJobScope} from "./creative-job-store.js";
 import {prepareCreativeOutput} from "./creative-output.js";
 const hash=(bytes:Buffer)=>createHash("sha256").update(bytes).digest("hex");
@@ -22,7 +23,7 @@ function existingFile(botId:string,name:string,expected:Buffer){
 }
 function keepFile(botId:string,name:string,bytes:Buffer){
  const existing=existingFile(botId,name,bytes);if(existing)return existing;
- const created=storeBytes(botId,"images",name,bytes);
+ const created=storeExactBytes(botId,"images/"+name,bytes);
  if(created.path!=="images/"+name)throw Error("Output name collision; operator reconciliation required");
  const checked=existingFile(botId,name,bytes);if(!checked)throw Error("Output not saved");
  return checked;
@@ -36,10 +37,17 @@ export async function deliverCreativeOutput(scope:CreativeJobScope,id:string,byt
  active.add(id);
  try{
   signal.throwIfAborted();
+  const assertPrivateScope=()=>{
+   const bot=bots.byId(scope.botId);
+   if(!bot||bot.userId!==scope.userId||bot.generation!==scope.generation||shares.of(bot.id))throw Error("Creative delivery scope changed or shared");
+   if(scope.thread!==0&&!rows.get(bot.id,bot.generation,scope.thread))throw Error("Creative delivery thread unavailable");
+   return bot;
+  };
+  assertPrivateScope();
   const job=creativeJobStore.read(scope,id);
   const output=await prepareCreativeOutput(job,bytes);
   signal.throwIfAborted();
-  const current=()=>{const j=creativeJobStore.read(scope,id);if(j.revision!==job.revision||j.outputDigest!==job.outputDigest)throw Error("Creative output changed");return j;};
+  const current=()=>{assertPrivateScope();const j=creativeJobStore.read(scope,id);if(j.revision!==job.revision||j.outputDigest!==job.outputDigest)throw Error("Creative output changed");return j;};
   current();
   const receipt=()=>q.get<Receipt>("SELECT job_id,output_digest,row_seq,image_path,report_path FROM creative_deliveries WHERE job_id=?",id);
   const replay=(r:Receipt)=>{
@@ -56,14 +64,13 @@ export async function deliverCreativeOutput(scope:CreativeJobScope,id:string,byt
   checkLibraryUpload(scope.botId,(imageExists?0:output.image.length)+(reportExists?0:output.metadata.length),true);
   const image=keepFile(scope.botId,output.imageName,output.image),report=keepFile(scope.botId,output.metadataName,output.metadata);
   signal.throwIfAborted();current();
-  const bot=bots.byId(scope.botId);
-  if(!bot||bot.userId!==scope.userId||bot.generation!==scope.generation)throw Error("Creative delivery scope changed");
+  const bot=assertPrivateScope();
   try{
    const row=rows.append(bot,{kind:"message",role:"assistant",text:"AI-generated image — original worker bytes and technical lineage report. Artistic review is still required.",attachments:[image,report]},scope.thread,seq=>{
     current();
     q.run("INSERT INTO creative_deliveries(job_id,output_digest,row_seq,image_path,report_path,created_at) VALUES(?,?,?,?,?,?)",id,hash(output.image),seq,image.path,report.path,Date.now());
    });
-   bots.bumpUnread(bot.id);
+   if(scope.thread===0)bots.bumpUnread(bot.id);
    return {delivered:true as const,replayed:false,rowSeq:row.seq,outputDigest:output.manifest.outputDigest};
   }catch(e){const committed=receipt();if(committed)return replay(committed);throw e;}
  }finally{active.delete(id);}

@@ -14,6 +14,7 @@ const {users,bots,rows}=await import("../src/store.js");
 const {q}=await import("../src/db.js");
 const {creativeJobStore}=await import("../src/creative-job-store.js");
 const {deliverCreativeOutput}=await import("../src/creative-output-delivery.js");
+const {storeExactBytes,attachmentAt,readLibraryFile}=await import("../src/computer.js");
 const workerId="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",checkpoint={file:"synthetic.safetensors",family:"sdxl" as const,licenseReviewed:true,sha256:"a".repeat(64)};
 const scene={version:1,revision:1,references:[],locked:[],brief:{purpose:"photography",objective:"Synthetic fixture",audience:"Testers",subject:"Matte sphere",concept:"Minimal",composition:"One subject",lighting:"Softbox",materials:"Ceramic",palette:"Grey",typography:"",exactCopy:[],preserve:[],avoid:[],aspect:"1:1",quality:"draft"}};
 test("verified output delivers only once into its scoped conversation",async()=>{
@@ -41,4 +42,14 @@ test("verified output delivers only once into its scoped conversation",async()=>
   const wrong=await sharp({create:{width:512,height:512,channels:3,background:"#112233"}}).png().toBuffer();
   await assert.rejects(deliverCreativeOutput(scope,s.id,wrong,signal));
  }finally{delete process.env.CREATIVE_JOBS_ENABLED;}
+});
+
+test("exact native artifact write never overwrites or chooses a collision suffix",()=>{
+ const user=users.create("delivery-exact@example.test","Synthetic exact","unused-test-hash");
+ const bot=bots.create(user.id,{name:"Exact",hidden:true});
+ const rel="images/exact.json";
+ assert.equal(storeExactBytes(bot.id,rel,Buffer.from("one")).path,rel);
+ assert.throws(()=>storeExactBytes(bot.id,rel,Buffer.from("two")));
+ assert.equal(attachmentAt(bot.id,"images/exact-2.json"),null);
+ assert.equal(readLibraryFile(bot.id,rel).toString(),"one");
 });

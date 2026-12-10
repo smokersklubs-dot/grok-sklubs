@@ -582,6 +582,16 @@ export function storeBytes(botId: string, folder: string, name: string, bytes: B
   return storeLibraryFile(botId, folder, name, target => { writeLibraryFile(botId, target, bytes, true); });
 }
 
+/** Trusted host delivery: preserve the exact artifact identity, never choose a new collision suffix.
+ * The existing exclusive library writer enforces storage quota and safe paths.
+ */
+export function storeExactBytes(botId: string, rel: string, bytes: Buffer): Attachment {
+  writeLibraryFile(botId, rel, bytes, true);
+  const stored = attachmentAt(botId, rel);
+  if (!stored || stored.path !== rel) throw new Error("Exact artifact not available");
+  return stored;
+}
+
 /** Where a library file sits from the bot's own point of view. */
 export const botPathOf = (rel: string) => (kind === "linux" ? `~/files/${rel}` : rel);
 

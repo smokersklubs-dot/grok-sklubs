@@ -2,7 +2,8 @@ import {createHash} from "node:crypto";
 import {closeSync,readFileSync} from "node:fs";
 import {q} from "./db.js";
 import {bots,rows} from "./store.js";
-import {attachmentAt,openLibraryFile,storeBytes,checkLibraryUpload} from "./computer.js";
+import {attachmentAt,openLibraryFile,storeExactBytes,checkLibraryUpload} from "./computer.js";
+import {shares} from "./workspaces.js";
 import {inspectCreativeGLB} from "./creative-glb-inspect.js";
 import {inspectCreativeImage} from "./creative-image-inspection.js";
 import {prepareComputeBundle,type StagedBundle} from "./creative-compute-bundle.js";
@@ -60,7 +61,7 @@ async function deliverComputeItems(queue:Queue,s:DeliveryScope,id:string,prepare
   const scope=computeConversationScope(s);
   const check=()=>{
    signal.throwIfAborted();const bot=bots.byId(s.botId);
-   if(s.thread!==0||!bot||bot.userId!==s.userId||bot.generation!==s.generation||authorize(s,id)!==true)return fail();
+   if(s.thread!==0||!bot||bot.userId!==s.userId||bot.generation!==s.generation||shares.of(bot.id)||authorize(s,id)!==true)return fail();
    return bot;
   };
   check();const job=queue.read(scope,id),out=await prepare(job);
@@ -80,7 +81,7 @@ async function deliverComputeItems(queue:Queue,s:DeliveryScope,id:string,prepare
   checkLibraryUpload(bot.id,items.reduce((sum,f,i)=>sum+(before[i]?0:f.bytes.length),0),true);
   const attachments=items.map((f,i)=>{
    current();if(before[i])return before[i]!;
-   const a=storeBytes(bot.id,f.folder,f.name,f.bytes);
+   const a=storeExactBytes(bot.id,f.folder+"/"+f.name,f.bytes);
    if(a.path!==f.folder+"/"+f.name)return fail();
    return existing(bot.id,f.folder,f.name,f.bytes)??fail();
   });
