@@ -179,3 +179,41 @@
 @media (prefers-reduced-motion: reduce) {
   .modal.plus-sheet { animation: none; }
 }
+
+/* Premium Light X-Field — shared destination header. Scoped to the existing shell,
+   using the approved companion palette; no media requests, GPU canvas or new UI state.
+   The artwork is decorative and never paints behind the leading title region. */
+@supports (color: color-mix(in srgb, currentColor 50%, transparent)) {
+  .dest-page > .dest-head {
+    background-image:
+      linear-gradient(132deg, transparent 39%, color-mix(in srgb, var(--bot-lilas) 17%, transparent) 48%, color-mix(in srgb, var(--surface) 72%, transparent) 49%, transparent 52%),
+      linear-gradient(48deg, transparent 42%, color-mix(in srgb, var(--bot-bleu-ciel) 14%, transparent) 48%, color-mix(in srgb, var(--surface) 65%, transparent) 49%, transparent 54%),
+      radial-gradient(ellipse at 68% 32%, var(--halo), transparent 68%),
+      radial-gradient(ellipse at 92% 70%, var(--halo-2), transparent 70%);
+    background-repeat: no-repeat;
+    background-size: min(43%, 480px) 100%;
+    background-position: right center;
+  }
+  :root[dir="rtl"] .dest-page > .dest-head { background-position: left center; }
+  /* A soft top rim, without overriding semantic warning/error borders. */
+  .dest-page :is(.home-section:not(.is-decisions):not(.is-incidents), .hub-card, .team-card:not(.is-compact):not(.is-waiting):not(.is-error)) {
+    box-shadow: var(--shadow-card), inset 0 1px 0 color-mix(in srgb, var(--surface) 80%, var(--bot-lilas));
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .dest-page :is(.hub-card, .team-card:not(.is-compact)) {
+    transition: transform var(--dur-base) var(--ease-out);
+  }
+  .dest-page :is(.hub-card, .team-card:not(.is-compact)):hover {
+    transform: translateY(-2px);
+  }
+}
+@media (max-width: 720px), (forced-colors: active), (prefers-contrast: more) {
+  .dest-page > .dest-head { background-image: none; }
+}
+@media (forced-colors: active) {
+  .dest-page :is(.home-section, .hub-card, .team-card) { box-shadow: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dest-page :is(.hub-card, .team-card) { transition: none; transform: none; }
+}
