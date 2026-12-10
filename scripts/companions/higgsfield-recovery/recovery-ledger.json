@@ -108,10 +108,12 @@
         "haricot-cerise",
         "haricot-violet"
       ],
-      "status": "partially_recovered",
+      "status": "recovered",
       "workflowCommit": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc",
       "confirmedShapes": [
-        "nuage"
+        "nuage",
+        "capsule",
+        "haricot"
       ],
       "runId": 48655530436
     },
@@ -149,7 +151,8 @@
         "lune-turquoise",
         "lune-violet"
       ],
-      "status": "planned"
+      "status": "workflow_committed",
+      "workflowCommit": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113"
     },
     {
       "stage": 5,
@@ -363,6 +366,28 @@
     },
     {
       "runId": 48655530436,
+      "artifactId": 16462330036,
+      "name": "fin03-original-haricot-02",
+      "bytes": 154359489,
+      "sha256": "sha256:1000a717280ff81915bf2197389ce646e30dcde2864a0a3fad89ea55d6d84f4d",
+      "expiresAt": "2026-12-17T21:57:15Z",
+      "expired": false,
+      "headSha": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16462330036/zip"
+    },
+    {
+      "runId": 48655530436,
+      "artifactId": 16462245235,
+      "name": "fin03-review-haricot-02",
+      "bytes": 2307352,
+      "sha256": "sha256:e862d10e0fe4e952c37461796e93565bb2336e362489264f069b32ba8bb13361",
+      "expiresAt": "2026-12-17T21:57:32Z",
+      "expired": false,
+      "headSha": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16462245235/zip"
+    },
+    {
+      "runId": 48655530436,
       "artifactId": 16460865418,
       "name": "fin03-review-nuage-02",
       "bytes": 2165883,
@@ -374,6 +399,17 @@
     },
     {
       "runId": 48655530436,
+      "artifactId": 16460517536,
+      "name": "fin03-review-capsule-01",
+      "bytes": 2249423,
+      "sha256": "sha256:6723b20bf197a4aa55d5803470db158b2dca9f0c5eec6a3238e7a174b77d8978",
+      "expiresAt": "2026-12-17T21:54:14Z",
+      "expired": false,
+      "headSha": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460517536/zip"
+    },
+    {
+      "runId": 48655530436,
       "artifactId": 16460490386,
       "name": "fin03-original-nuage-01",
       "bytes": 130611138,
@@ -382,6 +418,61 @@
       "expired": false,
       "headSha": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc",
       "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460490386/zip"
+    },
+    {
+      "runId": 48655530436,
+      "artifactId": 16460468381,
+      "name": "fin03-original-haricot-01",
+      "bytes": 159980789,
+      "sha256": "sha256:deb6e84ce5e0a44b98fde3386a8ca9b10950ccc9f294c0d5a2fc588927668794",
+      "expiresAt": "2026-12-17T21:57:13Z",
+      "expired": false,
+      "headSha": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460468381/zip"
+    },
+    {
+      "runId": 48655530436,
+      "artifactId": 16460453558,
+      "name": "fin03-review-haricot-01",
+      "bytes": 2240011,
+      "sha256": "sha256:5d435a149133078ec95d98b9710020c6b1b9bf8d1901e2f8adcbe459789356c9",
+      "expiresAt": "2026-12-17T21:57:41Z",
+      "expired": false,
+      "headSha": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460453558/zip"
+    },
+    {
+      "runId": 48655530436,
+      "artifactId": 16460317850,
+      "name": "fin03-original-capsule-01",
+      "bytes": 152181038,
+      "sha256": "sha256:b32d51b3b22db2694eea6026c3308146692c278fb2c74e4b577d33cf2221aafc",
+      "expiresAt": "2026-12-17T21:53:49Z",
+      "expired": false,
+      "headSha": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460317850/zip"
+    },
+    {
+      "runId": 48655530436,
+      "artifactId": 16460001891,
+      "name": "fin03-review-capsule-02",
+      "bytes": 2060750,
+      "sha256": "sha256:27a45f7be71a9dbb051031f1992b3929761fee5b83a09f07872297f62a60e141",
+      "expiresAt": "2026-12-17T21:54:37Z",
+      "expired": false,
+      "headSha": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460001891/zip"
+    },
+    {
+      "runId": 48655530436,
+      "artifactId": 16459634878,
+      "name": "fin03-original-capsule-02",
+      "bytes": 133740961,
+      "sha256": "sha256:81400a30421e57ecf40ad2dc9fc1b4943cc09b8f2ab8b4252b418838f5e86d1e",
+      "expiresAt": "2026-12-17T21:54:10Z",
+      "expired": false,
+      "headSha": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16459634878/zip"
     },
     {
       "runId": 48655530436,
@@ -406,7 +497,7 @@
       "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16458214607/zip"
     }
   ],
-  "archiveTotalBytes": 1294441833,
+  "archiveTotalBytes": 1903561646,
   "policy": {
     "maxConcurrentJobs": 2,
     "backup": "Copy original and converted archives to owner-approved private storage before expiry; verify SHA-256 after transfer. Do not equate references with backup.",
@@ -414,10 +505,10 @@
     "quota": "Actions billing quota has not been verified."
   },
   "confirmed": {
-    "variants": 51,
-    "essentialGIFs": 816,
-    "candidateWebPs": 1632,
-    "sourcePortraits": 51,
+    "variants": 76,
+    "essentialGIFs": 1216,
+    "candidateWebPs": 2432,
+    "sourcePortraits": 76,
     "permanentBackup": false,
     "artisticApproval": false
   },
@@ -433,6 +524,20 @@
       "artifactIds": [
         16458894254,
         16460865418
+      ]
+    },
+    "batch03": {
+      "variants": 37,
+      "essentialMoods": 592,
+      "contactSheetsExpected": 74,
+      "status": "All six workflow jobs including frame comparison steps passed; capsule and haricot sheets not yet individually inspected",
+      "artifactIds": [
+        16462245235,
+        16460865418,
+        16460517536,
+        16460453558,
+        16460001891,
+        16458894254
       ]
     }
   }
