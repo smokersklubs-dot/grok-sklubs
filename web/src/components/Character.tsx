@@ -6,12 +6,12 @@
  * JS (components/character/life.ts) only for blinks, glances, pointer-following eyes, jiggles, the hand-over between
  * expressions and the speaking level — Web Animations and CSS variables, never a React re-render.
  */
-import { memo, useEffect, useId, useRef } from "react";
+import { memo, useEffect, useId, useRef, useState } from "react";
 import { DEFAULT_CHARACTER } from "../types";
 import type { AvatarShape, Character as CharacterLook } from "../types";
 import { useReducedMotion } from "../lib/useReducedMotion";
 import { usePageVisible } from "../lib/usePageVisible";
-import { watchOnScreen } from "../lib/onScreen";
+import { watchOnScreen, onScreenChange } from "../lib/onScreen";
 import type { CharacterState } from "../lib/botState";
 import { useT } from "../i18n";
 import { Icon } from "./Icon";
@@ -24,7 +24,8 @@ import { DotsArt, MuseArt, Stack, type StackRefs } from "./character/abstract";
 import { Layer } from "./character/Layer";
 import { useBlinks, useFollow, useGlances, useHandOver, useSpeaking } from "./character/life";
 import { useDrive } from "./character/drive";
-import { CompanionImg, companionIdOf } from "./character/companion";
+import { ANIMATED_COMPANIONS, CompanionImg, companionIdOf, companionMood, isAnimatedCompanion } from "./character/companion";
+import { useCompanionPlay } from "./character/companionPlay";
 import "../styles/character.css";
 
 export type { CharacterState };
@@ -63,6 +64,7 @@ const JIGGLE_STATES: CharacterState[] = ["idle", "listening"];
 const SMALL = 32;
 /** Bubbles, dots and "z"s only where they can be read. */
 const OVERLAY_MIN = 44;
+const NO_MOODS: readonly never[] = [];
 
 function CharacterView({ bot, size = 36, state = "idle", level, levelSource, interactive = false, badge = false, ring = false, className, label }: CharacterProps) {
   const t = useT();
@@ -96,10 +98,18 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
   const followed = useRef<{ x: number; y: number } | null>(null);
 
   // Off screen, its CSS animations pause (lib/onScreen.ts).
-  useEffect(() => (root.current ? watchOnScreen(root.current) : undefined), []);
+  const [onScreen,setOnScreen]=useState(false);
+  useEffect(()=>{
+    const el=root.current;
+    if(!el)return;
+    const unlisten=onScreenChange(el,away=>setOnScreen(!away));
+    const unwatch=watchOnScreen(el);
+    setOnScreen(!el.hasAttribute("data-away"));
+    return ()=>{unlisten();unwatch();};
+  },[]);
 
   const alive = !calmSystem && inFront;
-  const cls = ["avatar", "chr", `type-${type}`, `st-${state}`, `idle-${look.idle}`, small ? "is-small" : "", ring ? "is-ring" : "", className ?? ""].filter(Boolean).join(" ");
+  const cls = ["avatar", "chr", `type-${type}`, companion && interactive && alive && onScreen && size >= OVERLAY_MIN && FOLLOW_STATES.includes(state) && isAnimatedCompanion(companionIdOf(bot)) ? "is-play" : "", `st-${state}`, `idle-${look.idle}`, small ? "is-small" : "", ring ? "is-ring" : "", className ?? ""].filter(Boolean).join(" ");
   // The CSS motion, replayed as Web Animations whenever what it depends on changes (character/drive.ts).
   useDrive(root, [cls, amp, size, calmSystem, bot.shape, companion ? companionIdOf(bot) : "", look.eyes, look.accessory, look.cheeks, look.mouth, custom, state === "speaking" ? level : ""].join("|"));
   const { tx, ty } = type === "dots" ? { tx: 5, ty: 4 } : type === "muse" ? { tx: 4, ty: 3 } : EYES[eyes];
@@ -114,6 +124,12 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
   useGlances({ root, face, accent, glances, jiggles, canFollow, followed, tx, ty, amp, gaze }, alive);
   useSpeaking({ root, mouth, squash: type === "muse" ? level$ : squash, family: companion ? "mascot" : type, amp, vu, small, calm: calmSystem }, state === "speaking", levelSource && !small && alive ? levelSource : undefined, level);
 
+  // An animated companion on a large, interactive placement plays with the person (character/companionPlay.ts).
+  const companionId = companion ? companionIdOf(bot) : "";
+  // Operational work, waiting and speech always take precedence over playful reactions.
+  const plays = companion && interactive && alive && onScreen && size >= OVERLAY_MIN && FOLLOW_STATES.includes(state) && isAnimatedCompanion(companionId);
+  const playMood = useCompanionPlay(root, plays, !FOLLOW_STATES.includes(state), ANIMATED_COMPANIONS[companionId] ?? NO_MOODS);
+
   const name = bot.name?.trim() || "";
   const aria = label === null ? undefined : label ?? (name ? t("character.aria", { name, state: t(`character.state.${state}`) }) : t(`character.state.${state}`));
   const euphoric = state === "euphoric";
@@ -126,7 +142,7 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
       {euphoric && <Layer className="chr-eu-glow" />}
       {companion ? (
         <Stack refs={stack}>
-          <Layer className="cmp-art"><CompanionImg id={companionIdOf(bot)} size={size} /></Layer>
+          <Layer className="cmp-art"><CompanionImg id={companionId} size={size} mood={alive && onScreen && size >= OVERLAY_MIN ? playMood ?? companionMood(state) : undefined} /></Layer>
         </Stack>
       ) : type === "dots" ? (
         <DotsArt state={state} uid={uid} faceRef={face} mouthRef={mouth} stack={stack} backdrop={size >= 20} />
