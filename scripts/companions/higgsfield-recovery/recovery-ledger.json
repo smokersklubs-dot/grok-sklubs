@@ -237,11 +237,12 @@
         "anneau-rose",
         "anneau-orange"
       ],
-      "status": "partially_recovered",
+      "status": "recovered",
       "workflowCommit": "a8bd8dc4ea613ddbcc51cf11f5d1c4d4db81dd12",
       "confirmedShapes": [
         "champignon",
-        "eclair"
+        "eclair",
+        "anneau"
       ],
       "runId": 48662585285
     },
@@ -280,7 +281,8 @@
         "flamme-violet",
         "flamme-orange"
       ],
-      "status": "planned"
+      "status": "workflow_committed",
+      "workflowCommit": "d9c53e02434d9526be6c697a6c05086a4c970ff3"
     }
   ],
   "archiveIndex": [
@@ -781,6 +783,17 @@
     },
     {
       "runId": 48662585285,
+      "artifactId": 16464925042,
+      "name": "fin03-review-anneau-02",
+      "bytes": 1281784,
+      "sha256": "sha256:b06215cb538c1d762f61a894c880cf63ed0da11b0b4842078f97fb460e7b2075",
+      "expiresAt": "2026-12-17T22:33:49Z",
+      "expired": false,
+      "headSha": "a8bd8dc4ea613ddbcc51cf11f5d1c4d4db81dd12",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16464925042/zip"
+    },
+    {
+      "runId": 48662585285,
       "artifactId": 16464751679,
       "name": "fin03-original-eclair-02",
       "bytes": 95749643,
@@ -858,6 +871,28 @@
     },
     {
       "runId": 48662585285,
+      "artifactId": 16463601800,
+      "name": "fin03-original-anneau-01",
+      "bytes": 100638354,
+      "sha256": "sha256:49544b63e7487b79be2ae9236df9cfa4fa26bf5f71829e22f6dfbd1c2b13440b",
+      "expiresAt": "2026-12-17T22:32:43Z",
+      "expired": false,
+      "headSha": "a8bd8dc4ea613ddbcc51cf11f5d1c4d4db81dd12",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16463601800/zip"
+    },
+    {
+      "runId": 48662585285,
+      "artifactId": 16463422051,
+      "name": "fin03-original-anneau-02",
+      "bytes": 76153271,
+      "sha256": "sha256:33fe09fcffc318d2655b3f1e0013e38c7372e2cc989aa4e34d17e603d1dd22ce",
+      "expiresAt": "2026-12-17T22:33:34Z",
+      "expired": false,
+      "headSha": "a8bd8dc4ea613ddbcc51cf11f5d1c4d4db81dd12",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16463422051/zip"
+    },
+    {
+      "runId": 48662585285,
       "artifactId": 16463421362,
       "name": "fin03-original-champignon-02",
       "bytes": 104428952,
@@ -866,9 +901,20 @@
       "expired": false,
       "headSha": "a8bd8dc4ea613ddbcc51cf11f5d1c4d4db81dd12",
       "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16463421362/zip"
+    },
+    {
+      "runId": 48662585285,
+      "artifactId": 16462642917,
+      "name": "fin03-review-anneau-01",
+      "bytes": 1687096,
+      "sha256": "sha256:262e9c334133481ac2169f4936a2e8566e447efa2cf54f7d4e904a00e4f8c43a",
+      "expiresAt": "2026-12-17T22:32:56Z",
+      "expired": false,
+      "headSha": "a8bd8dc4ea613ddbcc51cf11f5d1c4d4db81dd12",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16462642917/zip"
     }
   ],
-  "archiveTotalBytes": 3681995824,
+  "archiveTotalBytes": 3861756329,
   "policy": {
     "maxConcurrentJobs": 2,
     "backup": "Copy original and converted archives to owner-approved private storage before expiry; verify SHA-256 after transfer. Do not equate references with backup.",
@@ -876,10 +922,10 @@
     "quota": "Actions billing quota has not been verified."
   },
   "confirmed": {
-    "variants": 144,
-    "essentialGIFs": 2304,
-    "candidateWebPs": 4608,
-    "sourcePortraits": 144,
+    "variants": 151,
+    "essentialGIFs": 2416,
+    "candidateWebPs": 4832,
+    "sourcePortraits": 151,
     "permanentBackup": false,
     "artisticApproval": false
   },
@@ -983,6 +1029,20 @@
         16463400839,
         16464710375,
         16461804464
+      ]
+    },
+    "batch06": {
+      "variants": 25,
+      "essentialMoods": 400,
+      "contactSheetsExpected": 50,
+      "status": "All six jobs including frame comparison steps passed; individual visual and playback review pending",
+      "artifactIds": [
+        16464925042,
+        16464705457,
+        16464325569,
+        16464066180,
+        16463711893,
+        16462642917
       ]
     }
   },
