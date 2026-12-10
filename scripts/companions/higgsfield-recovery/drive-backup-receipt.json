@@ -1,0 +1,1065 @@
+{
+  "scope": "Owner-authorized professional Google Drive private backup. Partial, not a release.",
+  "folderId": "1uuooZlj7jv59betYBZekrsBe7f5V54CJ",
+  "folderUrl": "https://drive.google.com/drive/folders/1uuooZlj7jv59betYBZekrsBe7f5V54CJ",
+  "summary": {
+    "expectedArchives": 73,
+    "verifiedArchives": 43,
+    "verifiedOriginalBytes": 1111740138,
+    "remainingArchives": 30,
+    "verifiedDriveFiles": 76,
+    "extraCandidatePackages": 2,
+    "complete": false
+  },
+  "records": [
+    {
+      "artifactId": 16459341805,
+      "name": "16459341805-fin03-original-boule-cerise.zip",
+      "bytes": 26221616,
+      "sha256": "sha256:38a2c6a5cd3c8d571d088e1f79dc0f64fdb489a05b570d1baf70fe1211eb3468",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16459341805-fin03-original-boule-cerise.zip",
+          "driveId": "1xRUySmYoa6TUN14o3qztfO7ski1DwIcl",
+          "bytes": 26221616
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16458467372,
+      "name": "16458467372-fin03-original-anneau-menthe.zip",
+      "bytes": 23709986,
+      "sha256": "sha256:15f53bc74dfbd921647f985a886e0e344a8079a5b2a44ef6322d9d20cda2db45",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16458467372-fin03-original-anneau-menthe.zip",
+          "driveId": "1QQxFo-LaxQnrklCeAygDmXKyn86UdnG_",
+          "bytes": 23709986
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16457619726,
+      "name": "16457619726-fin03-original-coeur-menthe.zip",
+      "bytes": 26895735,
+      "sha256": "sha256:bfc1389d4054d89f1dfb8b1350faf1e9c1641a6b4e8552d129a9e456b1d09f14",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16457619726-fin03-original-coeur-menthe.zip",
+          "driveId": "1jJlkDWPp4t8VDZ7QXQFqme-r4VxKcc54",
+          "bytes": 26895735
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16459711191,
+      "name": "16459711191-fin03-original-boule-01.zip",
+      "bytes": 153609969,
+      "sha256": "sha256:c4596b3451fa78932dced0d624cd4a1904d45fb045c23b86ef4a090d9ab2c120",
+      "storage": "split",
+      "manifest": {
+        "name": "16459711191-fin03-original-boule-01.zip.manifest.json",
+        "driveId": "1wIM8dxmxDs15WWqjtm0SJodgi1T9UibK",
+        "bytes": 1205,
+        "sha256": "c11b61ea16099158e9e34c7702615b92c3543bc86da0d3ee01892a6386b6d0eb"
+      },
+      "files": [
+        {
+          "name": "16459711191-fin03-original-boule-01.zip.part001",
+          "driveId": "1hOlTrfANmhs-54RdeXuJ8vU1mq1YHd4i",
+          "bytes": 31457280
+        },
+        {
+          "name": "16459711191-fin03-original-boule-01.zip.part002",
+          "driveId": "10yHHhAhnk7EzHSYYT70KM9rjdgkF6vrB",
+          "bytes": 31457280
+        },
+        {
+          "name": "16459711191-fin03-original-boule-01.zip.part003",
+          "driveId": "16oYV2VSLBPKLeRG37odjMFU8zthMdVkG",
+          "bytes": 31457280
+        },
+        {
+          "name": "16459711191-fin03-original-boule-01.zip.part004",
+          "driveId": "1zx1Qge5w7XVognJLNN8VdK6o9zD7lqEJ",
+          "bytes": 31457280
+        },
+        {
+          "name": "16459711191-fin03-original-boule-01.zip.part005",
+          "driveId": "1ovhgYrKTM9b7R_nWMPAbKJAWC8RpMZ2V",
+          "bytes": 27780849
+        }
+      ],
+      "verification": "Source ZIP matched GitHub, local concatenated chunks reproduced original SHA256, Drive per-part and manifest SHA256 matched local; owner-only access"
+    },
+    {
+      "artifactId": 16457398753,
+      "name": "16457398753-fin03-original-boule-02.zip",
+      "bytes": 134267226,
+      "sha256": "sha256:e72332fdacb5c9f66cf9ad72e5780b816c548b8ff26df59c0853c756595a5f49",
+      "storage": "split",
+      "manifest": {
+        "name": "16457398753-fin03-original-boule-02.zip.manifest.json",
+        "driveId": "1ZryYxhaw-oDw0i8jxAfMzrckiETM4fDC",
+        "bytes": 1204,
+        "sha256": "eef68000c8e10315f9a934b3ea307ffebcd727cc2e0dfee63d6c4b8717f3e95d"
+      },
+      "files": [
+        {
+          "name": "16457398753-fin03-original-boule-02.zip.part001",
+          "driveId": "1H_j6Vz404sKZ9Uz_kkk-Cac3IKUqhf7P",
+          "bytes": 31457280
+        },
+        {
+          "name": "16457398753-fin03-original-boule-02.zip.part002",
+          "driveId": "19VGcY4kPH7QYnCE1UQHu5tCz3lX33wQY",
+          "bytes": 31457280
+        },
+        {
+          "name": "16457398753-fin03-original-boule-02.zip.part003",
+          "driveId": "19c2oCT7-fAu5VVA8ibF0Dx5tJvqajMr0",
+          "bytes": 31457280
+        },
+        {
+          "name": "16457398753-fin03-original-boule-02.zip.part004",
+          "driveId": "1dg7gCmMClCAQ-Zb9uIwuSfpgjAcaNioF",
+          "bytes": 31457280
+        },
+        {
+          "name": "16457398753-fin03-original-boule-02.zip.part005",
+          "driveId": "1EH4SJqw9sKkmDEGegrC8R5gJw3r3jScA",
+          "bytes": 8438106
+        }
+      ],
+      "verification": "Source ZIP matched GitHub, local concatenated chunks reproduced original SHA256, Drive per-part and manifest SHA256 matched local; owner-only access"
+    },
+    {
+      "artifactId": 16460455285,
+      "name": "16460455285-fin03-original-cube-02.zip",
+      "bytes": 163925440,
+      "sha256": "sha256:569b32ba48a43c76c0657fda5c56ef49d4f80abcf94cb8ec94a24243add7ed99",
+      "storage": "split",
+      "manifest": {
+        "name": "16460455285-fin03-original-cube-02.zip.manifest.json",
+        "driveId": "1If3A6ZR34UEcP_mAgdoxuJjQTlg0TK1-",
+        "bytes": 1383,
+        "sha256": "76ab380a28ad652ae17baa3a58665d3f25338cb0e4dd7a567a1b9723e85c31c5"
+      },
+      "files": [
+        {
+          "name": "16460455285-fin03-original-cube-02.zip.part001",
+          "driveId": "18RQl4JvhTcW0uXDW9EBBiXN9F-jR3xMp",
+          "bytes": 31457280
+        },
+        {
+          "name": "16460455285-fin03-original-cube-02.zip.part002",
+          "driveId": "1pT359cozDCRxSTiHzIgd5BVUBcD8yv-Q",
+          "bytes": 31457280
+        },
+        {
+          "name": "16460455285-fin03-original-cube-02.zip.part003",
+          "driveId": "1-ooE0xCw0t6lxOZ4LPZBHMnZuBlIM2Rs",
+          "bytes": 31457280
+        },
+        {
+          "name": "16460455285-fin03-original-cube-02.zip.part004",
+          "driveId": "1dy9zO7C1yygTqke4G78Tgtf5gt-NCYe0",
+          "bytes": 31457280
+        },
+        {
+          "name": "16460455285-fin03-original-cube-02.zip.part005",
+          "driveId": "1UfzSoehbKQM631LsQWrkQL-k99Wfy65r",
+          "bytes": 31457280
+        },
+        {
+          "name": "16460455285-fin03-original-cube-02.zip.part006",
+          "driveId": "1SA3nJGgSwrJmWIVSHfL2VB4JmrgTyL9m",
+          "bytes": 6639040
+        }
+      ],
+      "verification": "Source ZIP matched GitHub, local concatenated chunks reproduced original SHA256, Drive per-part and manifest SHA256 matched local; owner-only access"
+    },
+    {
+      "artifactId": 16459752898,
+      "name": "16459752898-fin03-original-cube-01.zip",
+      "bytes": 198683085,
+      "sha256": "sha256:ce1bcf177fbd7ba9332f9b31f126fe8349facc8920ea1487705b7abd8aec0684",
+      "storage": "split",
+      "manifest": {
+        "name": "16459752898-fin03-original-cube-01.zip.manifest.json",
+        "driveId": "13lWgWYH-ULqx6tmQnKYLW4DLgJ029Eq1",
+        "bytes": 1568,
+        "sha256": "cbdf2943a94091ee9e2956d170e0058748491d8f6df7b53089a1feb4259afe11"
+      },
+      "files": [
+        {
+          "name": "16459752898-fin03-original-cube-01.zip.part001",
+          "driveId": "1cZZ3VAZy78C_7C1G-r704v37cMu_jlIK",
+          "bytes": 31457280
+        },
+        {
+          "name": "16459752898-fin03-original-cube-01.zip.part002",
+          "driveId": "1X4GT4KFMjntJjn-azmCtTSVYdic1_2ps",
+          "bytes": 31457280
+        },
+        {
+          "name": "16459752898-fin03-original-cube-01.zip.part003",
+          "driveId": "1FCInnwFD-L4yDIBgIJGNZtgjAURClF3I",
+          "bytes": 31457280
+        },
+        {
+          "name": "16459752898-fin03-original-cube-01.zip.part004",
+          "driveId": "1RLeGXx465hgPP93SCogrScrK7kMoI69E",
+          "bytes": 31457280
+        },
+        {
+          "name": "16459752898-fin03-original-cube-01.zip.part005",
+          "driveId": "1cb-4cMEQrkFbu3aGU5Itu0sVlJOBASVj",
+          "bytes": 31457280
+        },
+        {
+          "name": "16459752898-fin03-original-cube-01.zip.part006",
+          "driveId": "1LhMxbHP2YKeFhcMl0qfcRHoAerIXfH08",
+          "bytes": 31457280
+        },
+        {
+          "name": "16459752898-fin03-original-cube-01.zip.part007",
+          "driveId": "1zHzw5B-VA7uIXFG75vDqK6PWD1pl-rha",
+          "bytes": 9939405
+        }
+      ],
+      "verification": "Source ZIP matched GitHub, local concatenated chunks reproduced original SHA256, Drive per-part and manifest SHA256 matched local; owner-only access"
+    },
+    {
+      "artifactId": 16459193881,
+      "name": "16459193881-fin03-original-poire-02.zip",
+      "bytes": 141603008,
+      "sha256": "sha256:b82a89a6650a4c548be228d85994b7f48fccaebb280f664ec2d11473dcfe9ebf",
+      "storage": "split",
+      "manifest": {
+        "name": "16459193881-fin03-original-poire-02.zip.manifest.json",
+        "driveId": "12w5yEHPadQagEK9TBdytkLzFCGDBkCWH",
+        "bytes": 1205,
+        "sha256": "24b198e50481a3d038fe37445f14f3197e18e6bc3bafde49f9aba2a070b341fb"
+      },
+      "files": [
+        {
+          "name": "16459193881-fin03-original-poire-02.zip.part001",
+          "driveId": "1t2sEoVPN83iER1S9OsLzNBHRQKYu_kdY",
+          "bytes": 31457280
+        },
+        {
+          "name": "16459193881-fin03-original-poire-02.zip.part002",
+          "driveId": "1y17c0pv5XdJ0kOeNJik5JZhk1skbR0rn",
+          "bytes": 31457280
+        },
+        {
+          "name": "16459193881-fin03-original-poire-02.zip.part003",
+          "driveId": "1SSWjVy3fgAAozw1ERM50skRCvCYmHTaW",
+          "bytes": 31457280
+        },
+        {
+          "name": "16459193881-fin03-original-poire-02.zip.part004",
+          "driveId": "1SbepfLBiukCAjHL6eogoehQFFesMfnVV",
+          "bytes": 31457280
+        },
+        {
+          "name": "16459193881-fin03-original-poire-02.zip.part005",
+          "driveId": "1p4tk8qLUWyhr0mcK-1UKKw--gvkT1l-8",
+          "bytes": 15773888
+        }
+      ],
+      "verification": "Source ZIP matched GitHub, local concatenated chunks reproduced original SHA256, Drive per-part and manifest SHA256 matched local; owner-only access"
+    },
+    {
+      "artifactId": 16457499640,
+      "name": "16457499640-fin03-original-poire-01.zip",
+      "bytes": 153358050,
+      "sha256": "sha256:40724094862403fd32ce87cffe728aaacb601a038662467f0f54fe65b07dfb4a",
+      "storage": "split",
+      "manifest": {
+        "name": "16457499640-fin03-original-poire-01.zip.manifest.json",
+        "driveId": "1xTqV0WE59w5RfeMFZ5kEfhmv6ninUvYa",
+        "bytes": 1205,
+        "sha256": "bf0d7b300f49515ed140c7b2b95edad9e3170ac666ba0dc132c5cec5a50c4bbe"
+      },
+      "files": [
+        {
+          "name": "16457499640-fin03-original-poire-01.zip.part001",
+          "driveId": "1AvDecojq0oauB6iNDqG8Q3P3Q_b9OZW0",
+          "bytes": 31457280
+        },
+        {
+          "name": "16457499640-fin03-original-poire-01.zip.part002",
+          "driveId": "1WFQuP-0uRtqwY_bmZ6sdCqdGs9bkDmv-",
+          "bytes": 31457280
+        },
+        {
+          "name": "16457499640-fin03-original-poire-01.zip.part003",
+          "driveId": "1lp-FATCs42EIWX3G5ALCwH-fxd6oIozN",
+          "bytes": 31457280
+        },
+        {
+          "name": "16457499640-fin03-original-poire-01.zip.part004",
+          "driveId": "1CLqiLHkYhMdbrm_nCzsaNQqIbwA933zy",
+          "bytes": 31457280
+        },
+        {
+          "name": "16457499640-fin03-original-poire-01.zip.part005",
+          "driveId": "1i6m09_pwv48cbnn8fY9skdoA2OiHlXd8",
+          "bytes": 27528930
+        }
+      ],
+      "verification": "Source ZIP matched GitHub, local concatenated chunks reproduced original SHA256, Drive per-part and manifest SHA256 matched local; owner-only access"
+    },
+    {
+      "artifactId": 16462245235,
+      "name": "16462245235-fin03-review-haricot-02.zip",
+      "bytes": 2307352,
+      "sha256": "sha256:e862d10e0fe4e952c37461796e93565bb2336e362489264f069b32ba8bb13361",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16462245235-fin03-review-haricot-02.zip",
+          "driveId": "1pDKolXdyh7APXM4gxBrqRXbo8dHxN117",
+          "bytes": 2307352
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16460865418,
+      "name": "16460865418-fin03-review-nuage-02.zip",
+      "bytes": 2165883,
+      "sha256": "sha256:b66428e7779845349beaac263db713cce5825fa13df398ac0ee07c28f0832d7a",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16460865418-fin03-review-nuage-02.zip",
+          "driveId": "1Ux3i5lhCLUU6WqlLHUgUZt0LhV9VF5AZ",
+          "bytes": 2165883
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16460517536,
+      "name": "16460517536-fin03-review-capsule-01.zip",
+      "bytes": 2249423,
+      "sha256": "sha256:6723b20bf197a4aa55d5803470db158b2dca9f0c5eec6a3238e7a174b77d8978",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16460517536-fin03-review-capsule-01.zip",
+          "driveId": "1g3l95R1Pk5SdWfrSJtiB6apkYANziJy-",
+          "bytes": 2249423
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16460453558,
+      "name": "16460453558-fin03-review-haricot-01.zip",
+      "bytes": 2240011,
+      "sha256": "sha256:5d435a149133078ec95d98b9710020c6b1b9bf8d1901e2f8adcbe459789356c9",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16460453558-fin03-review-haricot-01.zip",
+          "driveId": "16lbSTd9cbqrE9tfF_HXZctHpbrQtuHCP",
+          "bytes": 2240011
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16460001891,
+      "name": "16460001891-fin03-review-capsule-02.zip",
+      "bytes": 2060750,
+      "sha256": "sha256:27a45f7be71a9dbb051031f1992b3929761fee5b83a09f07872297f62a60e141",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16460001891-fin03-review-capsule-02.zip",
+          "driveId": "1EkAQ-lya_oZLsdQY3mW8a4sqppbgc5BH",
+          "bytes": 2060750
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16458894254,
+      "name": "16458894254-fin03-review-nuage-01.zip",
+      "bytes": 2084410,
+      "sha256": "sha256:083886591c22b8207dd4ac45b85043014b69cc906fee03b51f89d0bf47fa04af",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16458894254-fin03-review-nuage-01.zip",
+          "driveId": "1tMQFV8M7uNQO3Av1MyU5FOqfWRkSe9T7",
+          "bytes": 2084410
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16462370607,
+      "name": "16462370607-fin03-review-lune-02.zip",
+      "bytes": 1542682,
+      "sha256": "sha256:bc49497a325c41ecb76dff6ccdc947e01c829033e1a1a3a7e10d0b575277914e",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16462370607-fin03-review-lune-02.zip",
+          "driveId": "1nDKOinml0C-E3LTlVHp6UFCYywk0B4se",
+          "bytes": 1542682
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16462306470,
+      "name": "16462306470-fin03-review-etoile-01.zip",
+      "bytes": 1806523,
+      "sha256": "sha256:9000c7a15123bfbe7fb6743cf545fa494f11f4ed29a8fd13da0deb55232c2bb9",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16462306470-fin03-review-etoile-01.zip",
+          "driveId": "1aU4xulfk6LQR3Y9RVPOnNCZMJUbpORtN",
+          "bytes": 1806523
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16462295691,
+      "name": "16462295691-fin03-review-coeur-01.zip",
+      "bytes": 1530202,
+      "sha256": "sha256:49c5b935e94d86ddc5b6d1bd1ab18b88dcf7201f867cc6703212ea82d31a7cd0",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16462295691-fin03-review-coeur-01.zip",
+          "driveId": "1PVuOO7QOreJP7QmL5oJZFCZbMbC-c9bb",
+          "bytes": 1530202
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16461081713,
+      "name": "16461081713-fin03-review-coeur-02.zip",
+      "bytes": 1588360,
+      "sha256": "sha256:ad92cc7d272d7d2cbf0de57a4ac4b493a4d1fdd7a2b38a53c8820bfd892e6c6f",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16461081713-fin03-review-coeur-02.zip",
+          "driveId": "1nPDrq2kWkKBydh4pYJAS7ccYt_My6O5B",
+          "bytes": 1588360
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16460192282,
+      "name": "16460192282-fin03-review-etoile-02.zip",
+      "bytes": 1634959,
+      "sha256": "sha256:c3000a54ff80f2b0e2c9e9aa9179514777603b0a6f89a5746bcc68aaf15b3dbf",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16460192282-fin03-review-etoile-02.zip",
+          "driveId": "1Qrkuez_gxTm6KJL5pI39Sar42CZESra5",
+          "bytes": 1634959
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16460137633,
+      "name": "16460137633-fin03-review-lune-01.zip",
+      "bytes": 1467484,
+      "sha256": "sha256:16e610c76c72c8cddf01d26b687ef2abb0b26ff968116455c230c28a88af6c84",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16460137633-fin03-review-lune-01.zip",
+          "driveId": "1J9_m5PxLA6PFzrHGIjidrOHZhtg569dM",
+          "bytes": 1467484
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16464710375,
+      "name": "16464710375-fin03-review-galet-01.zip",
+      "bytes": 1772520,
+      "sha256": "sha256:1f4d5882e4bab20d5a5fd72ed46349bacc46fb72c830976858d6afa57b7f2fe2",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16464710375-fin03-review-galet-01.zip",
+          "driveId": "1S2etlbH3lUouYKu_mW-WTwUB4fiLWHVY",
+          "bytes": 1772520
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16464065090,
+      "name": "16464065090-fin03-review-triangle-01.zip",
+      "bytes": 1434317,
+      "sha256": "sha256:fd4b22197d45c9c6be9e08390952f69c446119cd5b88798a036de5fb251485d6",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16464065090-fin03-review-triangle-01.zip",
+          "driveId": "13aFyPrOxZrt8MoRunaR9wtCvvlC4dE-N",
+          "bytes": 1434317
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16463400839,
+      "name": "16463400839-fin03-review-trefle-02.zip",
+      "bytes": 1657262,
+      "sha256": "sha256:ce8f1d37b2af9781dde95e0ebc78bad53ea577a9c4c04be7e4f48f63a48c5b99",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16463400839-fin03-review-trefle-02.zip",
+          "driveId": "1rUzBNAwXBq5Zthc_A0k6DsCB_ETH0xbd",
+          "bytes": 1657262
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16462666367,
+      "name": "16462666367-fin03-review-trefle-01.zip",
+      "bytes": 1581855,
+      "sha256": "sha256:782eb0dd99948763842cba7c9838e72e93f7dbc94963f1c9645c8777ba1a7f43",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16462666367-fin03-review-trefle-01.zip",
+          "driveId": "1aVyZjzw7o_-oTjGy4QInadxJJzrngSNW",
+          "bytes": 1581855
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16461804464,
+      "name": "16461804464-fin03-review-galet-02.zip",
+      "bytes": 1423218,
+      "sha256": "sha256:6c7e843cb7ef4831fd8e93e6759916f6c545a6a6d627baae860351f2cd8b8df0",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16461804464-fin03-review-galet-02.zip",
+          "driveId": "121WI9HRqZHl23kAoGT4vsJztPNEJwRCa",
+          "bytes": 1423218
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16460639534,
+      "name": "16460639534-fin03-review-triangle-02.zip",
+      "bytes": 1512698,
+      "sha256": "sha256:8cd39a259ad23bc6107189c3a0124f864b2219839c8325a5f6e0f94b2eda53e9",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16460639534-fin03-review-triangle-02.zip",
+          "driveId": "1czVYzFBy9rQkYWuQBCU6z-82t4yYwwNX",
+          "bytes": 1512698
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16464925042,
+      "name": "16464925042-fin03-review-anneau-02.zip",
+      "bytes": 1281784,
+      "sha256": "sha256:b06215cb538c1d762f61a894c880cf63ed0da11b0b4842078f97fb460e7b2075",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16464925042-fin03-review-anneau-02.zip",
+          "driveId": "1o6IPpnV3P82PpwgqsVx8Ov8APgHYqerE",
+          "bytes": 1281784
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16464705457,
+      "name": "16464705457-fin03-review-eclair-01.zip",
+      "bytes": 1971699,
+      "sha256": "sha256:5694bf13ba138ef0bd3010926764160b330f8c2781a77bfd53dc2ad232d15778",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16464705457-fin03-review-eclair-01.zip",
+          "driveId": "1mR_PBHGA56HRUQ87cmRmIoTCbq1hySt3",
+          "bytes": 1971699
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16464325569,
+      "name": "16464325569-fin03-review-champignon-02.zip",
+      "bytes": 1597221,
+      "sha256": "sha256:48cc3cb39ecfa521145ad9153b0af95b9baacf90473db1683b4d45c81f24f53d",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16464325569-fin03-review-champignon-02.zip",
+          "driveId": "1QTIlM25P9dagbIyCS3wae-KKCn_sf0sv",
+          "bytes": 1597221
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16464066180,
+      "name": "16464066180-fin03-review-champignon-01.zip",
+      "bytes": 2047668,
+      "sha256": "sha256:d4762558833013dae9319395062b4cd0e46e6050b600c486148421a971bbefca",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16464066180-fin03-review-champignon-01.zip",
+          "driveId": "1RLnu_cxERxuPIVy3X0RRv8dR45Hb24Vh",
+          "bytes": 2047668
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16463711893,
+      "name": "16463711893-fin03-review-eclair-02.zip",
+      "bytes": 1576968,
+      "sha256": "sha256:25b4dd9240f912f1feed784fbb2ae1e243ca6a9942bb5e17baa22ddc4eeb1779",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16463711893-fin03-review-eclair-02.zip",
+          "driveId": "1s-wiBL3Ooe3cO_a3kehanP_YNWfmHmnd",
+          "bytes": 1576968
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16462642917,
+      "name": "16462642917-fin03-review-anneau-01.zip",
+      "bytes": 1687096,
+      "sha256": "sha256:262e9c334133481ac2169f4936a2e8566e447efa2cf54f7d4e904a00e4f8c43a",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16462642917-fin03-review-anneau-01.zip",
+          "driveId": "1K9-Zo-6MeayM5MCbHYG3v2ES74NegU6O",
+          "bytes": 1687096
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16464905861,
+      "name": "16464905861-fin03-review-flamme-01.zip",
+      "bytes": 2025029,
+      "sha256": "sha256:6694a399d1b9fa69b2feda82259e1bab874d1228664d2c0a681b21e15073c211",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16464905861-fin03-review-flamme-01.zip",
+          "driveId": "1RDj_3ze1cY-QNv1m-CKCFOuGG5I-IFzv",
+          "bytes": 2025029
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16464683423,
+      "name": "16464683423-fin03-review-fantome-02.zip",
+      "bytes": 1609087,
+      "sha256": "sha256:dc213857dd99e5a84e0886b5066ee47ce9fb9d3acce0d5cea72290d775eeaae9",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16464683423-fin03-review-fantome-02.zip",
+          "driveId": "17xesG_i6R1canBbdovD86VucCdcspJEu",
+          "bytes": 1609087
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16464598180,
+      "name": "16464598180-fin03-review-losange-02.zip",
+      "bytes": 1544384,
+      "sha256": "sha256:d4b03c35c3fffb02f09e52b4ea9fcefd9b50d203ca154dc0bacdf9a97f457a18",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16464598180-fin03-review-losange-02.zip",
+          "driveId": "1LXZ3N1i-PpcgRUCKq4s_vln_o-w58Bx_",
+          "bytes": 1544384
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16464533724,
+      "name": "16464533724-fin03-review-fantome-01.zip",
+      "bytes": 2038719,
+      "sha256": "sha256:ff104605b5795990ec170f3bdd1122a2646e53f2a153651ca9c864b16976d4a3",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16464533724-fin03-review-fantome-01.zip",
+          "driveId": "1m7nwXC2fHPqg52IgiRlqivwJmsFeZCw-",
+          "bytes": 2038719
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16463849779,
+      "name": "16463849779-fin03-review-flamme-02.zip",
+      "bytes": 1633863,
+      "sha256": "sha256:7946823fd81671ef797465f50eddeb1527b19c2bc19751e51c9f00a94388920b",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16463849779-fin03-review-flamme-02.zip",
+          "driveId": "1DJ4Kgz6SBy6YgJPPwzyN3E394wF7fwZL",
+          "bytes": 1633863
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16463419022,
+      "name": "16463419022-fin03-review-losange-01.zip",
+      "bytes": 1540728,
+      "sha256": "sha256:bbeeb069231a98a176d1852eb33b11c8139b1af8a4c6f48342dc653172599b7d",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16463419022-fin03-review-losange-01.zip",
+          "driveId": "1A9DPHnRss_ZYjRowj06yV6Kxf2IpZPSC",
+          "bytes": 1540728
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16464167792,
+      "name": "16464167792-fin03-original-coeur-menthe-bonus.zip",
+      "bytes": 31548252,
+      "sha256": "sha256:e4250a0f61ed447748e2894c639936e44d1c20921e835cc4b6cdda8a9b96bda5",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16464167792-fin03-original-coeur-menthe-bonus.zip",
+          "driveId": "1k4x5mZnSbAYHCbIlAtuKaBH5eMWsM54W",
+          "bytes": 31548252
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16454700370,
+      "name": "16454700370-fin03-original-crops-48.zip",
+      "bytes": 4428398,
+      "sha256": "sha256:79c8983af03f3e44f491da81e68c31d5544fa6d4c7c127e9aa2f0582c21c5772",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16454700370-fin03-original-crops-48.zip",
+          "driveId": "1G7fRStSbQFnekNPEU3l1ibQgnJIhP1df",
+          "bytes": 4428398
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16453023345,
+      "name": "16453023345-fin03-pastel-candidates-63.zip",
+      "bytes": 848065,
+      "sha256": "sha256:c0ee9e892812be247cfaf71ed34e9deefc0891dfd8d1fec0f551e062b0d299dc",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16453023345-fin03-pastel-candidates-63.zip",
+          "driveId": "14xyTj24s_F9zIIpDBLfNL_4uN3w9UY3z",
+          "bytes": 848065
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16467222783,
+      "name": "16467222783-fin03-original-assembly-proof.zip",
+      "bytes": 27153,
+      "sha256": "sha256:92adf90d812919746c2256bfd8287b1ba95ca42c40c5b2189181a9a09c7bc3da",
+      "storage": "direct",
+      "files": [
+        {
+          "name": "16467222783-fin03-original-assembly-proof.zip",
+          "driveId": "1GwrWQgkUYosTvHmIpCJ1HyoCCM0FUSS3",
+          "bytes": 27153
+        }
+      ],
+      "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    }
+  ],
+  "extras": [
+    {
+      "name": "fin03-pilot-matte-candidates.zip",
+      "driveId": "1SnuamP9wXTssrnxMCwttMZMbsDMI3Mhg",
+      "bytes": 201760,
+      "sha256": "46c71a3cb80085540d005fd0fed9cdedbcffae2a3641e984fc9fbf406d42d377",
+      "private": true
+    },
+    {
+      "name": "fin03-111-portraits-candidats.zip",
+      "driveId": "1C6c0GqPSw82x1K7wdXJXLB67B7-q-r-d",
+      "bytes": 1559960,
+      "sha256": "c7a461551e47292e64714e263d84512e6f925261ed99a7d177c3ef8cac51ac0b",
+      "private": true
+    }
+  ],
+  "remaining": [
+    {
+      "artifactId": 16462330036,
+      "name": "fin03-original-haricot-02",
+      "bytes": 154359489,
+      "sha256": "sha256:1000a717280ff81915bf2197389ce646e30dcde2864a0a3fad89ea55d6d84f4d",
+      "expiresAt": "2026-12-17T21:57:15Z"
+    },
+    {
+      "artifactId": 16460490386,
+      "name": "fin03-original-nuage-01",
+      "bytes": 130611138,
+      "sha256": "sha256:249c9beeabddb3595e020839531acced20aec7325062217f2d4f3594db15d6f9",
+      "expiresAt": "2026-12-17T21:50:57Z"
+    },
+    {
+      "artifactId": 16460468381,
+      "name": "fin03-original-haricot-01",
+      "bytes": 159980789,
+      "sha256": "sha256:deb6e84ce5e0a44b98fde3386a8ca9b10950ccc9f294c0d5a2fc588927668794",
+      "expiresAt": "2026-12-17T21:57:13Z"
+    },
+    {
+      "artifactId": 16460317850,
+      "name": "fin03-original-capsule-01",
+      "bytes": 152181038,
+      "sha256": "sha256:b32d51b3b22db2694eea6026c3308146692c278fb2c74e4b577d33cf2221aafc",
+      "expiresAt": "2026-12-17T21:53:49Z"
+    },
+    {
+      "artifactId": 16459634878,
+      "name": "fin03-original-capsule-02",
+      "bytes": 133740961,
+      "sha256": "sha256:81400a30421e57ecf40ad2dc9fc1b4943cc09b8f2ab8b4252b418838f5e86d1e",
+      "expiresAt": "2026-12-17T21:54:10Z"
+    },
+    {
+      "artifactId": 16458214607,
+      "name": "fin03-original-nuage-02",
+      "bytes": 137306287,
+      "sha256": "sha256:af8e771f44e8cf1d5287d615a7ed3267a73dee72fe6d05a60a87bd16c9496339",
+      "expiresAt": "2026-12-17T21:51:34Z"
+    },
+    {
+      "artifactId": 16462295647,
+      "name": "fin03-original-coeur-01",
+      "bytes": 108978172,
+      "sha256": "sha256:07ee5c1c8e7552d6103e07151b8e1758eff3cab065e11aa09a8ce2c87a50f794",
+      "expiresAt": "2026-12-17T21:59:40Z"
+    },
+    {
+      "artifactId": 16462246408,
+      "name": "fin03-original-etoile-01",
+      "bytes": 128520581,
+      "sha256": "sha256:845eca59e89c6892bc50e66de921ea62abe5f9e7196b0aec8b316ad589042d1f",
+      "expiresAt": "2026-12-17T22:02:39Z"
+    },
+    {
+      "artifactId": 16461202751,
+      "name": "fin03-original-lune-02",
+      "bytes": 97981313,
+      "sha256": "sha256:3e5f9ff11d9a8bedae6a143ba6e89463694d1eb39345553eac200b3716df5e42",
+      "expiresAt": "2026-12-17T22:05:01Z"
+    },
+    {
+      "artifactId": 16461107093,
+      "name": "fin03-original-lune-01",
+      "bytes": 103916355,
+      "sha256": "sha256:8ecd4ae7619eecc2bade1456101ec3947bb13daba836fd06c46d0c33f7875257",
+      "expiresAt": "2026-12-17T22:04:02Z"
+    },
+    {
+      "artifactId": 16460662037,
+      "name": "fin03-original-etoile-02",
+      "bytes": 97544997,
+      "sha256": "sha256:5c5fab6ec2a714e53e228b776c118e10d523d9514c5b5e05077f6a32cbd67fe4",
+      "expiresAt": "2026-12-17T22:02:11Z"
+    },
+    {
+      "artifactId": 16460618882,
+      "name": "fin03-original-coeur-02",
+      "bytes": 106985941,
+      "sha256": "sha256:98b0827a78ccbf0ab7c2c23464cd555aceebd74ff14ba71c6ea78be446b15916",
+      "expiresAt": "2026-12-17T21:59:51Z"
+    },
+    {
+      "artifactId": 16464565697,
+      "name": "fin03-original-galet-01",
+      "bytes": 118925158,
+      "sha256": "sha256:af495f09c8e03284a65561138aad541b58343935326186e1b4b0eb5b4bda5493",
+      "expiresAt": "2026-12-17T22:25:51Z"
+    },
+    {
+      "artifactId": 16464500398,
+      "name": "fin03-original-trefle-02",
+      "bytes": 110317393,
+      "sha256": "sha256:bb6ed7b0b0c1a44f1ff21b95ad02eefbe34af734fd7e634e1feb2b36841f4869",
+      "expiresAt": "2026-12-17T22:24:12Z"
+    },
+    {
+      "artifactId": 16463845691,
+      "name": "fin03-original-triangle-01",
+      "bytes": 104938088,
+      "sha256": "sha256:fca1b132c9d0ff8bcee2bac27e4e6ac238331a8a00d7471b1f86a72685da2fb9",
+      "expiresAt": "2026-12-17T22:22:13Z"
+    },
+    {
+      "artifactId": 16463670227,
+      "name": "fin03-original-triangle-02",
+      "bytes": 98115458,
+      "sha256": "sha256:5886f16dba3e11c68738055f569ef37f857f9ece38dda3ba0588e89e362b1e8c",
+      "expiresAt": "2026-12-17T22:22:03Z"
+    },
+    {
+      "artifactId": 16463145954,
+      "name": "fin03-original-galet-02",
+      "bytes": 96590188,
+      "sha256": "sha256:fede13ac0be67e784a8b347d158c4cd1415fb0b989080e0f228d33abcf4bbf55",
+      "expiresAt": "2026-12-17T22:26:28Z"
+    },
+    {
+      "artifactId": 16462726127,
+      "name": "fin03-original-trefle-01",
+      "bytes": 114383939,
+      "sha256": "sha256:916ee320356c5a1b002feb95872ff8d210c20f752a398249269e8f7a828a0f49",
+      "expiresAt": "2026-12-17T22:23:54Z"
+    },
+    {
+      "artifactId": 16464751679,
+      "name": "fin03-original-eclair-02",
+      "bytes": 95749643,
+      "sha256": "sha256:2285e3f197a3d2597d5616ce6844c942f199fc8e8aa29e51b00a8148b391b7e0",
+      "expiresAt": "2026-12-17T22:31:51Z"
+    },
+    {
+      "artifactId": 16464046113,
+      "name": "fin03-original-champignon-01",
+      "bytes": 135565091,
+      "sha256": "sha256:0fa89a004b09aa7b99b9768aebbd2656cc178b96d8bb29ab82707b8195777dea",
+      "expiresAt": "2026-12-17T22:29:30Z"
+    },
+    {
+      "artifactId": 16464026295,
+      "name": "fin03-original-eclair-01",
+      "bytes": 129347273,
+      "sha256": "sha256:5ab349fabcb7da3644b3be751d727e56eaa82bc607f0a3bc4e25f908aea29d4b",
+      "expiresAt": "2026-12-17T22:31:04Z"
+    },
+    {
+      "artifactId": 16463601800,
+      "name": "fin03-original-anneau-01",
+      "bytes": 100638354,
+      "sha256": "sha256:49544b63e7487b79be2ae9236df9cfa4fa26bf5f71829e22f6dfbd1c2b13440b",
+      "expiresAt": "2026-12-17T22:32:43Z"
+    },
+    {
+      "artifactId": 16463422051,
+      "name": "fin03-original-anneau-02",
+      "bytes": 76153271,
+      "sha256": "sha256:33fe09fcffc318d2655b3f1e0013e38c7372e2cc989aa4e34d17e603d1dd22ce",
+      "expiresAt": "2026-12-17T22:33:34Z"
+    },
+    {
+      "artifactId": 16463421362,
+      "name": "fin03-original-champignon-02",
+      "bytes": 104428952,
+      "sha256": "sha256:9217913b83b3dacd21ec4cf1fc59a80d9f854cc9e3a79b075212b8e3eb0bc70a",
+      "expiresAt": "2026-12-17T22:29:05Z"
+    },
+    {
+      "artifactId": 16465135027,
+      "name": "fin03-original-flamme-02",
+      "bytes": 103288885,
+      "sha256": "sha256:67dbf15ba1a64e04734ae131728e79cc516383de79df523308ee82c0bb84c583",
+      "expiresAt": "2026-12-17T22:40:10Z"
+    },
+    {
+      "artifactId": 16464623522,
+      "name": "fin03-original-fantome-01",
+      "bytes": 133557148,
+      "sha256": "sha256:95eb09eadc0a4caa8155bf69573910bfea2d398aa209062336bbd17eabf3ad84",
+      "expiresAt": "2026-12-17T22:37:44Z"
+    },
+    {
+      "artifactId": 16464388455,
+      "name": "fin03-original-losange-02",
+      "bytes": 95738769,
+      "sha256": "sha256:520218a25023ce7f47c6bc2487a164aea946ea5d424f9a72e7d44bbeb90e6a60",
+      "expiresAt": "2026-12-17T22:36:11Z"
+    },
+    {
+      "artifactId": 16463862688,
+      "name": "fin03-original-fantome-02",
+      "bytes": 103618179,
+      "sha256": "sha256:efa7f8945dce0b8c9445cdc5563b083ab651160001d1c50ae58ae61c253e6dd8",
+      "expiresAt": "2026-12-17T22:38:05Z"
+    },
+    {
+      "artifactId": 16463758681,
+      "name": "fin03-original-losange-01",
+      "bytes": 90029314,
+      "sha256": "sha256:f2ffed27bc0e7b482ebd0688bab55af7023b505b6fe333f605242e78b499ba83",
+      "expiresAt": "2026-12-17T22:35:38Z"
+    },
+    {
+      "artifactId": 16462628955,
+      "name": "fin03-original-flamme-01",
+      "bytes": 133272693,
+      "sha256": "sha256:a3ae2db7efd3fce99e6f1a8b329577144cdad9ab44e42130aec93e23aafa0659",
+      "expiresAt": "2026-12-17T22:40:12Z"
+    }
+  ],
+  "notes": [
+    "Large individual uploads rejected as too large; binary chunks of at most 30 MiB preserve original archive exactly.",
+    "Do not upload an already verified artifact or overwrite a part.",
+    "No external public sharing. Permanent location owner-only; no R2 writes."
+  ]
+}
