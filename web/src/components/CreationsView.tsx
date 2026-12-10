@@ -80,13 +80,19 @@ function CreationCatalogue() {
 }
 
 /** A thumbnail of the current version when it has a picture (or a render of one); the kind's icon otherwise. */
-export function CreationThumb({ c }: { c: CreationSummary }) {
+export const CREATION_ART: Partial<Record<CreationKind, string>> = {
+  code: "web", app: "apps", artifact: "layers", page: "web", image: "image", video: "video",
+};
+
+function CreationThumb({ c }: { c: CreationSummary }) {
   const [failed, setFailed] = useState(false);
+  const [artFailed, setArtFailed] = useState(false);
+  const art = c.cover?.media === "video" ? "video" : c.cover?.media === "page" ? "web" : CREATION_ART[c.kind];
   const src = c.cover && c.cover.media === "image" ? fileSource(c.botId, c.id, c.cover) : null;
   const icon: IconName = c.cover?.media === "video" ? "film" : c.cover?.media === "page" ? "globe" : (CREATION_KIND_ICON[c.kind] as IconName);
   return (
     <span className={`creation-thumb is-${c.kind}`} aria-hidden="true">
-      {src && !failed ? <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} /> : <Icon name={icon} size={26} />}
+      {src && !failed ? <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} /> : art && !artFailed ? <img className="xfield-thumb-art" src={`/xfield/icons/${art}-192.webp`} alt="" loading="lazy" decoding="async" onError={() => setArtFailed(true)} /> : <Icon name={icon} size={26} />}
     </span>
   );
 }

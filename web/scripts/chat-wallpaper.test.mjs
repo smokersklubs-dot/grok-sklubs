@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { DEFAULT_WALLPAPER, parseWallpaper, wallpaperMedia, resolveWallpaper, wallpaperKey, writeWallpaper } from "../src/lib/chatWallpaper.ts";
 function store() { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k,v) => m.set(k,v), removeItem: k => m.delete(k) }; }
 const id = { viewer:"alice", bot:"agent", generation:1 };
@@ -36,4 +37,13 @@ test("Higgsfield built-in backgrounds resolve locally and old preferences remain
   }
   assert.deepEqual(parseWallpaper(JSON.stringify(image)),image);
   assert.equal(parseWallpaper(JSON.stringify({...image,asset:"https://untrusted.invalid"})),undefined);
+});
+
+test("every bundled wallpaper points to existing local media", () => {
+  for (const asset of ["light", "dark", "companions"]) {
+    const {poster,video} = wallpaperMedia(asset);
+    for(const path of [poster,video]) assert.ok(existsSync(new URL("../public"+path,import.meta.url)),path);
+  }
+  for(const name of ["web","apps","layers","image","video"]) assert.ok(existsSync(new URL("../public/xfield/icons/"+name+"-192.webp",import.meta.url)));
+  assert.ok(existsSync(new URL("../public/xfield/icons/wallpaper-96.webp",import.meta.url)));
 });

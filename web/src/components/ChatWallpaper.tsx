@@ -76,9 +76,9 @@ export function ChatWallpaperDialog({ identity, onClose, onSave }: {
     if (kind === "inherit") setDraft(undefined);
     else if (kind === "none" || kind === "image" || kind === "video") setDraft({ ...(draft ?? DEFAULT_WALLPAPER), kind });
   };
-  return <Modal title={l[0]} onClose={onClose} size="sm">
+  return <Modal title={l[0]} onClose={onClose} size="sm" className="xfield-wallpaper-modal">
     <div className="wallpaper-settings">
-      <p className="muted small">{l[1]}</p>
+      <div className="wallpaper-intro"><img src="/xfield/icons/wallpaper-96.webp" alt="" width={44} height={44}/><p className="muted small">{l[1]}</p></div>
       <label className="field">{l[2]}<select value={scope} onChange={e => selectScope(e.target.value as WallpaperScope)}>
         <option value="conversation">{l[3]}</option><option value="agent">{l[4]}</option><option value="global">{l[5]}</option>
       </select></label>

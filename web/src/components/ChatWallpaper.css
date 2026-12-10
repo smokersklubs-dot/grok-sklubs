@@ -16,3 +16,7 @@
 .wallpaper-tile[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .wallpaper-tile:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @media (max-width: 360px) { .wallpaper-gallery { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+
+.wallpaper-intro { display: flex; align-items: center; gap: var(--sp-3); }
+.wallpaper-intro img { object-fit: contain; flex: none; }
+:root .xfield-wallpaper-modal > .modal-head { background: var(--surface); }

@@ -219,11 +219,11 @@
   position: relative;
 }
 @supports (color: color-mix(in srgb, currentColor 50%, transparent)) {
-  :root .main:is(.dest-page,.tasks-view,.wf-studio,.sm-studio) :is(.dest-head-text,.today-heading,.cmd-heading) {
+  :root .main:is(.dest-page,.tasks-view,.wf-studio,.sm-studio) :is(.dest-head-text,.today-heading,.cmd-heading,.work-page-title) {
     background: linear-gradient(var(--xfield-direction), color-mix(in srgb, var(--bg) 94%, transparent), transparent);
     border-radius: var(--r-md);
   }
-  :root .main:is(.dest-page,.tasks-view) :is(.dest-head-actions,.tasks-head > :last-child:not(:first-child)) {
+  :root .main:is(.dest-page,.tasks-view) :is(.dest-head-actions,.work-page-actions) {
     background-color: color-mix(in srgb, var(--surface) 94%, transparent);
     border-radius: var(--r-md);
   }
@@ -254,4 +254,24 @@
 @media (forced-colors: active) {
   .xfield-decoration { display: none; }
   :root .main:is(.tasks-view,.wf-studio,.sm-studio) :is(.today-block,.wf-card,.sm-panel) { box-shadow: none; }
+}
+
+/* Studio, settings and detail chrome: keep their editors, controls and preview surfaces intact. */
+:root .app-settings-main { background-image: linear-gradient(var(--xfield-direction), var(--surface) 0%, transparent 36%), var(--xfield-art); background-position: var(--xfield-position); background-repeat: no-repeat; background-size: min(45%, 460px) 140px; background-position-y: top; }
+:root .app-settings-content > h2 { font-family: var(--font-display); letter-spacing: var(--tracking-tight); }
+:root .xfield-video-modal > .modal-head,
+:root .artifact-dock > .dock-head { background-image: linear-gradient(var(--xfield-direction), var(--surface) 0%, transparent 36%), var(--xfield-art); background-position: var(--xfield-position); background-repeat: no-repeat; background-size: min(42%, 260px) 100%; }
+:root .xfield-video-modal > .modal-head h2, :root .artifact-dock > .dock-head strong { font-family: var(--font-display); }
+:root .creation-thumb img.xfield-thumb-art { width: min(70%, 76px); height: min(70%, 76px); object-fit: contain; margin: auto; }
+:root .main:not(.chat) :is(.wf-header, .sm-head) h1,
+:root .main .atelier-title { letter-spacing: var(--tracking-tight); }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :root .dest-page :is(button.hub-card,button.creation-card) { transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base); }
+  :root .dest-page :is(button.hub-card,button.creation-card):hover { transform: translateY(-2px); }
+}
+@media (max-width: 720px), (forced-colors: active), (prefers-contrast: more) {
+  :root .app-settings-main, :root .xfield-video-modal > .modal-head, :root .artifact-dock > .dock-head { background-image: none; }
+}
+@media (forced-colors: active) {
+  :root .creation-thumb img.xfield-thumb-art { background: Canvas; }
 }
