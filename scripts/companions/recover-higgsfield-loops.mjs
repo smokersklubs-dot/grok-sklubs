@@ -39,9 +39,13 @@ for(const [id,url] of Object.entries(coverage.sourcePortraitReferences[variant]?
  try{
   assert.match(id,/^[a-f0-9-]{36}$/);
   const bytes=await download(url,'d2ol7oe51mr4n9.cloudfront.net');
-  const m=await sharp(bytes).metadata();assert.equal(m.format,'png');
-  await writeFile(join(dest,'reference',id+'.png'),bytes,{flag:'wx'});
-  report.references.push({id,status:'recovered',sha256:hash(bytes),width:m.width,height:m.height});
+  const m=await sharp(bytes).metadata();
+  // Higgsfield's CDN can serve WebP bytes at a PNG-labelled URL. Trust decoded format, not suffix.
+  assert.ok(['png','webp','jpeg'].includes(m.format),'Unsupported reference format: '+m.format);
+  assert.ok((m.pages??1)===1&&m.width>0&&m.height>0&&m.width<=4096&&m.height<=4096);
+  const filename=id+'.'+(m.format==='jpeg'?'jpg':m.format);
+  await writeFile(join(dest,'reference',filename),bytes,{flag:'wx'});
+  report.references.push({id,status:'recovered',filename,format:m.format,sha256:hash(bytes),width:m.width,height:m.height,alpha:m.hasAlpha});
  }catch(e){report.references.push({id,status:'failed',error:String(e.message)});}
 }
 for(const mood of coverage.keyMoods){
