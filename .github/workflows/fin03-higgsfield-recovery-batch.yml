@@ -1,4 +1,4 @@
-name: FIN03 Higgsfield original animation recovery batch 02
+name: FIN03 Higgsfield original animation recovery batch 03
 on:
   push:
     branches: [qualification/fin03-higgsfield-original-loops]
@@ -14,14 +14,18 @@ jobs:
       max-parallel: 2
       matrix:
         include:
-          - batch: poire-01
-            companions: 'poire-charbon poire-emeraude poire-turquoise poire-nuit poire-orange poire-rose'
-          - batch: poire-02
-            companions: 'poire-perle poire-cerise poire-menthe poire-soleil poire-violet poire-bleu-ciel'
-          - batch: cube-01
-            companions: 'cube-perle cube-soleil cube-emeraude cube-rose cube-turquoise cube-charbon cube-nuit'
-          - batch: cube-02
-            companions: 'cube-peche cube-cerise cube-orange cube-violet cube-menthe cube-bleu-ciel'
+          - batch: nuage-01
+            companions: 'nuage-soleil nuage-perle nuage-turquoise nuage-bleu-ciel nuage-cerise nuage-charbon'
+          - batch: nuage-02
+            companions: 'nuage-emeraude nuage-menthe nuage-nuit nuage-violet nuage-rose nuage-orange'
+          - batch: capsule-01
+            companions: 'capsule-nuit capsule-orange capsule-charbon capsule-bleu-ciel capsule-emeraude capsule-jaune capsule-perle'
+          - batch: capsule-02
+            companions: 'capsule-soleil capsule-violet capsule-rose capsule-menthe capsule-turquoise capsule-cerise'
+          - batch: haricot-01
+            companions: 'haricot-nuit haricot-orange haricot-menthe haricot-charbon haricot-emeraude haricot-rose'
+          - batch: haricot-02
+            companions: 'haricot-perle haricot-soleil haricot-turquoise haricot-bleu-ciel haricot-cerise haricot-violet'
     env:
       COMPANIONS: ${{ matrix.companions }}
       BATCH: ${{ matrix.batch }}
@@ -55,5 +59,29 @@ jobs:
         with:
           name: fin03-original-${{ matrix.batch }}
           path: ${{ runner.temp }}/fin03-original-${{ matrix.batch }}/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Produce source and WebP frame comparison sheets
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/fin03-original-$BATCH"
+          REVIEW="$RUNNER_TEMP/fin03-review-$BATCH"
+          mkdir "$REVIEW"
+          failed=0
+          for variant in $COMPANIONS; do
+            if ! node scripts/companions/review-recovered-loops.mjs "$OUT/$variant" "$REVIEW/$variant"; then
+              echo "::error::Frame review incomplete for $variant"
+              failed=1
+            fi
+          done
+          exit "$failed"
+      - name: Preserve comparison sheets for artistic reception
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fin03-review-${{ matrix.batch }}
+          path: ${{ runner.temp }}/fin03-review-${{ matrix.batch }}/
           if-no-files-found: warn
           retention-days: 7
