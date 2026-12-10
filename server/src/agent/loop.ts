@@ -39,7 +39,7 @@ const PHONE_LESS = new Set(["my_command", "my_command_output", "my_command_stop"
 import { errorDetail, LoopGuard, loopStopText, modelChain, repeatLimit, retryBudget, retryWait, sleep, type LoopStop } from "./reliability.js"; import { backupVerdict, nextBackupIndex, nextFreeBackupIndex, promoteBackup, rememberToolMismatch, turnHasImages, warmBackups } from "./backupmodels.js"; import { answered, restAndTell, skipRetries, startOnBackup } from "./primaryrest.js"; // L60
 import { forgetCall, isParked, noteMessageBehindApproval, parkApproval, parkedOf, parkedResume, rememberCall } from "./approval-wait.js"; import { crashOf, guardTurn } from "./crashguard.js";
 import { authorize, external, groundable, withoutQuote, type Decision } from "./authorize.js";
-import { actionHash, executions, markUncertain, outcomeUnknown } from "./executions.js"; import { rememberAction, repeatedAction } from "./sameaction.js"; import { promiseNudge } from "./promises.js"; import { gt } from "./guardtext.js"; import { withWorkModel } from "./workmodel.js"; import { closeRoutineThread, openRoutineThread } from "./routinethread.js"; import { beginUnprotected, clearUnprotected, clearUnprotectedMarkers, endUnprotected, holdAfterRestart, RESTART_CHECK_TEXT, safePoint } from "./restartguard.js";
+import { actionHash, executions, markUncertain, outcomeUnknown, noteOutcome } from "./executions.js"; import { rememberAction, repeatedAction } from "./sameaction.js"; import { promiseNudge } from "./promises.js"; import { gt } from "./guardtext.js"; import { withWorkModel } from "./workmodel.js"; import { closeRoutineThread, openRoutineThread } from "./routinethread.js"; import { beginUnprotected, clearUnprotected, clearUnprotectedMarkers, endUnprotected, holdAfterRestart, RESTART_CHECK_TEXT, safePoint } from "./restartguard.js";
 import { QUOTE_ARG, QUOTE_SCHEMA } from "./grounding.js";
 import { bgTaskHooks, bgTasks } from "./bgtasks.js";
 import type { Grant } from "../shared.js";
@@ -48,9 +48,14 @@ import { addJournal } from "../journal.js";
 import { bindCall } from "./bind.js";
 import { rules, type RuleScope } from "../rules.js";
 import { q, db } from "../db.js";
+import { persistLinkedQueue } from "./mission-queue-link.js";
+import { missionTaskWakeAllowed } from "./mission-supervisor-tools.js";
+import { beginWorkflowReceipt,finishWorkflowReceipt } from "../workflow-result-runtime.js";
 import { markAskHistoryStored, type AskReceiptScope } from "./ask-receipts.js";
 import { createGoal, goalAfterTurn, goalCommand, goalNote, goals, startRound, type GoalRecord } from "./goals.js";
 import { checkpoints } from "./spend.js";
+import { priorityForOrigin } from "./mission-resource-policy.js";
+import { reportWakeAllowed } from "./mission-reporting-runtime.js";
 import { compactHistory, compactIfLong, contextWindowOf, prepareMessages, turnContextTokens } from "./context.js";
 import { jobs, setJobBlocked, setJobWaker, startJobWatch } from "../jobs.js";
 import { engineBlock, hostedMode, isHostedStop, isPlanLimit, operatorBlock, operatorPaid, postStopNotice } from "../hosted.js";
@@ -217,8 +222,9 @@ export function inQueue<T>(botId: string, job: () => Promise<T>, lane = MAIN_LAN
  * it runs again in order then (replayQueue), and a job that already ran is never run twice. Same idea as SuperBot's
  * persisted job status (superbot server/src/db.rs, runner.rs:368-381).
  */
-export function enqueue(botId: string, trigger: Trigger) {
-  scheduleStoredTurn(botQueue.add(botId, trigger), botId, trigger);
+export function enqueue(botId: string, trigger: Trigger, onPersisted?: (id: number) => void) {
+  const id = onPersisted ? persistLinkedQueue(db,()=>botQueue.add(botId,trigger),onPersisted) : botQueue.add(botId,trigger);
+  scheduleStoredTurn(id, botId, trigger);
 }
 
 /** Schedule an already committed native queue row without inserting it a second time. */
@@ -244,6 +250,7 @@ async function runQueued(id: number | null, botId: string, trigger: Trigger) {
   if (isCancelledJob(id) || holdIfPaused(id, botId, trigger) || (holdNoBrain(id, bots.byId(botId), trigger) && (liveJobs.delete(id ?? -1), true))) return; // L63: cancelled by "Tout arrêter" (stopcommand.ts); L59 no model at all: kept (heldfirst.ts)
   // The bot's subscription is at its usage limit and it has no backup model: the work waits for it (sublimit.ts).
   if (holdForLimit(id, bots.byId(botId), trigger)) { liveJobs.delete(id!); return; }
+  if (trigger.kind==="bot" && trigger.missionTask && !missionTaskWakeAllowed(botId,id,trigger.missionTask,trigger.continuation==="restart_after_action")) { if(id!==null){botQueue.done(id);liveJobs.delete(id);} return; }
   if (id !== null) botQueue.start(id);
   try { await runTurn(botId, trigger); } finally {
     if (id !== null) {
@@ -537,6 +544,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
   if (!bot || bot.kind !== "agent") return;
   const user = users.byId(bot.userId);
   if (!user) return;
+  if (trigger.kind==="system" && trigger.missionReport && !reportWakeAllowed(bot,trigger.missionReport,jobOf.get(trigger)??null)) return;
   // Goal mode (goals.ts). A round queued for a goal that was paused or stopped meanwhile does not run, nor one that would
   // land on an approval or a spend checkpoint the bot waits on (it would supersede the approval): the goal goes on once
   // that is settled.
@@ -963,7 +971,7 @@ async function modelLoop(turn: Turn) {
     const call = () => provider.runTurn({
       // The turn's stop, and "Switch AI" for this call only (watch.ts).
       model, system: turn.system, tools: requestingReport ? [] : turn.tools, effort: bot.effort as Effort, conversationKey: `${bot.id}-${turn.thread || 0}`, userId: turn.user.id, webSearch: !requestingReport && !bot.disabledTools.includes("web"), signal: callSignal(bot.id, turn.signal),
-      freeRelay: freeRelay && nextFree() >= 0,
+      freeRelay: freeRelay && nextFree() >= 0, executionPriority: priorityForOrigin(turn.origin),
       // Old pictures dropped (only the latest screenshots of this turn are sent again), old long tool results pruned.
       messages: prepareMessages(history.load(bot.id, turn.generation, turn.thread)),
       onText: (delta) => { if (!stream.started) activity(turn, "writing"); stream.push(delta); },
@@ -1347,12 +1355,12 @@ export async function execute(turn: Turn, raw: ToolUseBlock): Promise<ToolOutput
   if (remote?.command) {
     activity(turn, "connector", remote.connectorName);
     const r = await localTools.call(remote.connectorId, remote.remoteName, call.input, turn.signal);
-    return { content: r.text, isError: r.isError, summary: r.isError ? "failed" : "done" };
+    return { content: r.text, isError: r.isError, summary: r.isError ? "failed" : "done", ...(r.structured ? { structured:r.structured } : {}) };
   }
   if (remote) {
     activity(turn, "connector", remote.connectorName);
     const r = await connectors.call(remote.connectorId, remote.remoteName, call.input, turn.bot.id, turn.signal);
-    return { content: r.text, isError: r.isError, summary: r.isError ? "failed" : "done" };
+    return { content: r.text, isError: r.isError, summary: r.isError ? "failed" : "done", ...(r.structured ? { structured:r.structured } : {}) };
   }
   return { content: `There is no tool called "${call.name}".`, isError: true, summary: "unknown tool" };
 }
@@ -1532,6 +1540,7 @@ export async function runReserved(turn: Turn, call: ToolUseBlock, grant: Grant |
   const label = labelOf(turn, call.name);
   const decision = journalDecision(turn, call.name, grant);
   const exec = reserved ? executions.begin(bot, { tool: call.name, label, detail: describeArgs(withoutQuote(call.input)), hash, approvalId: approvalId || null, grant, thread: turn.thread }) : ""; beginUnprotected(turn, call, !!reserved, label); // L18 (restartguard.ts)
+  const workflowReceipt=beginWorkflowReceipt(turn,call,exec);
   let out: ToolOutput;
   // A tool at work (a command, a background job, an office conversion, a screen action) is not silence (watch.ts).
   watchTool(bot.id, call.id, true);
@@ -1539,6 +1548,7 @@ export async function runReserved(turn: Turn, call: ToolUseBlock, grant: Grant |
     out = await execute(turn, call);
     activeTurns.acted(bot.id);
     if (exec) executions.finish(exec, out.isError ? "failed" : "done");
+    finishWorkflowReceipt(turn,workflowReceipt,out.isError?"failed":"done",out.structured);
     if (grant && (grant.quote || grant.reason)) audit(user.id, "approval", `${bot.name} : ${label} — ${grant.by === "words" ? tr(loc, "because you said “{quote}”", { quote: clip(grant.quote ?? "", 200) }) : grant.by === "reviewer" ? tr(loc, "reviewer allowed: {reason}", { reason: clip(grant.reason ?? "", 200) }) : grant.by === "conversation" ? clip(grant.reason ?? "", 200) : grant.by}`, bot.id);
     out = await shrinkImages(afterTool(turn, call, out)); // L90 big pictures reduced (turnbudget.ts)
     onStatus(out.isError ? "error" : "done", out.summary);
@@ -1548,6 +1558,7 @@ export async function runReserved(turn: Turn, call: ToolUseBlock, grant: Grant |
     const message = String((err as Error)?.message ?? err);
     const unknown = !!exec && outcomeUnknown(err, turn.signal.aborted);
     if (exec) { if (unknown) markUncertain(exec); else executions.finish(exec, "failed"); }
+    finishWorkflowReceipt(turn,workflowReceipt,unknown||outcomeUnknown(err,turn.signal.aborted)?"uncertain":"failed");
     if (approvalId) noteOutcome(bot, approvalId, unknown ? "uncertain" : "failed");
     out = unknown
       ? { content: `Tool error: ${message}. The outcome is UNKNOWN: it may or may not have gone through. Do not try it again; the user was asked to check.`, isError: true }
@@ -1571,12 +1582,6 @@ function labelOf(turn: Turn, name: string): string {
 function journalDecision(turn: Turn, name: string, grant: Grant | undefined): "words" | "reviewer" | "approval" | "retry" | "conversation" | "policy" | "free" {
   if (grant) return grant.by;
   return groundable(turn, name) ? "policy" : "free";
-}
-
-/** The approval card says what became of the single execution it allowed. */
-function noteOutcome(bot: BotRecord, approvalId: string, outcome: "done" | "failed" | "uncertain") {
-  const a = approvals.byId(approvalId);
-  if (a) rows.updateCard(bot, a.generation, a.seq, (c) => (c.type === "approval" ? { ...c, outcome } : c));
 }
 
 /** Tools that end the turn on something only the user can answer: an active goal waits for them (goals.ts). */
