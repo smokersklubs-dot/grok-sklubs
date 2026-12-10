@@ -151,11 +151,12 @@
         "lune-turquoise",
         "lune-violet"
       ],
-      "status": "partially_recovered",
+      "status": "recovered",
       "workflowCommit": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113",
       "confirmedShapes": [
         "coeur",
-        "etoile"
+        "etoile",
+        "lune"
       ],
       "runId": 48657245727
     },
@@ -193,7 +194,8 @@
         "galet-peche",
         "galet-violet"
       ],
-      "status": "planned"
+      "status": "workflow_committed",
+      "workflowCommit": "2a639a259869192fc1ca798d11ab122d5a7f156a"
     },
     {
       "stage": 6,
@@ -503,6 +505,17 @@
     },
     {
       "runId": 48657245727,
+      "artifactId": 16462370607,
+      "name": "fin03-review-lune-02",
+      "bytes": 1542682,
+      "sha256": "sha256:bc49497a325c41ecb76dff6ccdc947e01c829033e1a1a3a7e10d0b575277914e",
+      "expiresAt": "2026-12-17T22:05:13Z",
+      "expired": false,
+      "headSha": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16462370607/zip"
+    },
+    {
+      "runId": 48657245727,
       "artifactId": 16462306470,
       "name": "fin03-review-etoile-01",
       "bytes": 1806523,
@@ -547,6 +560,28 @@
     },
     {
       "runId": 48657245727,
+      "artifactId": 16461202751,
+      "name": "fin03-original-lune-02",
+      "bytes": 97981313,
+      "sha256": "sha256:3e5f9ff11d9a8bedae6a143ba6e89463694d1eb39345553eac200b3716df5e42",
+      "expiresAt": "2026-12-17T22:05:01Z",
+      "expired": false,
+      "headSha": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16461202751/zip"
+    },
+    {
+      "runId": 48657245727,
+      "artifactId": 16461107093,
+      "name": "fin03-original-lune-01",
+      "bytes": 103916355,
+      "sha256": "sha256:8ecd4ae7619eecc2bade1456101ec3947bb13daba836fd06c46d0c33f7875257",
+      "expiresAt": "2026-12-17T22:04:02Z",
+      "expired": false,
+      "headSha": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16461107093/zip"
+    },
+    {
+      "runId": 48657245727,
       "artifactId": 16461081713,
       "name": "fin03-review-coeur-02",
       "bytes": 1588360,
@@ -588,9 +623,20 @@
       "expired": false,
       "headSha": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113",
       "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460192282/zip"
+    },
+    {
+      "runId": 48657245727,
+      "artifactId": 16460137633,
+      "name": "fin03-review-lune-01",
+      "bytes": 1467484,
+      "sha256": "sha256:16e610c76c72c8cddf01d26b687ef2abb0b26ff968116455c230c28a88af6c84",
+      "expiresAt": "2026-12-17T22:04:17Z",
+      "expired": false,
+      "headSha": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460137633/zip"
     }
   ],
-  "archiveTotalBytes": 2352151381,
+  "archiveTotalBytes": 2557059215,
   "policy": {
     "maxConcurrentJobs": 2,
     "backup": "Copy original and converted archives to owner-approved private storage before expiry; verify SHA-256 after transfer. Do not equate references with backup.",
@@ -598,10 +644,10 @@
     "quota": "Actions billing quota has not been verified."
   },
   "confirmed": {
-    "variants": 93,
-    "essentialGIFs": 1488,
-    "candidateWebPs": 2976,
-    "sourcePortraits": 93,
+    "variants": 101,
+    "essentialGIFs": 1616,
+    "candidateWebPs": 3232,
+    "sourcePortraits": 101,
     "permanentBackup": false,
     "artisticApproval": false
   },
@@ -647,6 +693,20 @@
         16462245235,
         16462295691,
         16461081713
+      ]
+    },
+    "batch04": {
+      "variants": 25,
+      "essentialMoods": 400,
+      "contactSheetsExpected": 50,
+      "status": "All six jobs including frame comparison steps passed; star and moon visual review pending",
+      "artifactIds": [
+        16462370607,
+        16462306470,
+        16462295691,
+        16461081713,
+        16460192282,
+        16460137633
       ]
     }
   }
