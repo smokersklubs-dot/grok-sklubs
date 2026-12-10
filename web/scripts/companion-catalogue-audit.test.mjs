@@ -4,6 +4,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { COMPANION_SHAPES, COMPANION_COLORS, COMPANION_IDS, COMPANION_COLOR_FAMILIES, companionColorsOf, companionOf, splitCompanion } from "../../server/src/companions.ts";
 
+import { ANIMATED_COMPANIONS, COMPANION_MOODS, KEY_MOODS, companionLoop, companionMood } from "../../server/src/clientshared/companionAnimation.ts";
+
 const base = new URL("../public/companions/", import.meta.url);
 
 test("companion catalogue: exact identity, palette coverage and explicit fallback audit", (t) => {
@@ -73,4 +75,25 @@ test("animated assets: actual identity coverage across both resolutions", (t) =>
   t.diagnostic(`${moods.size}/${COMPANION_IDS.length} variants have loops; ${complete.length} have all 16 key moods; ${a.length} distinct loops`);
   for (const [id, set] of moods) t.diagnostic(`${id}: ${set.size} moods; missing key moods: ${keyMoods.filter(m => !set.has(m)).join(", ") || "none"}`);
   t.diagnostic("Without any enriched loops: " + COMPANION_IDS.filter(id => !moods.has(id)).join(", "));
+});
+
+test("shared Web and Android manifest matches every bundled loop exactly", () => {
+  const expected = Object.entries(ANIMATED_COMPANIONS).flatMap(([id, moods]) => {
+    assert.ok(COMPANION_IDS.includes(id), id);
+    for (const mood of moods) {
+      assert.ok(COMPANION_MOODS.includes(mood), mood);
+      assert.equal(companionLoop(id, mood), mood);
+    }
+    for (const mood of KEY_MOODS) assert.ok(moods.includes(mood), id + ":" + mood);
+    return moods.map(mood => id + "-" + mood + ".webp");
+  }).sort();
+  for (const px of [96, 256]) {
+    const actual = readdirSync(new URL("anim/" + px + "/", base)).filter(x => x.endsWith(".webp")).sort();
+    assert.deepEqual(actual, expected);
+  }
+  assert.equal(companionLoop("coeur-rose", "idle"), null);
+  assert.equal(companionLoop("boule-violet", "look_up"), null);
+  assert.equal(companionLoop("etoile-jaune", companionMood("speaking")), "talk");
+  assert.equal(companionMood("working"), "think");
+  assert.equal(companionMood("sleeping"), "sleep");
 });
