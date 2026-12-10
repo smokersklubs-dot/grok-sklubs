@@ -1,4 +1,4 @@
-name: FIN03 Higgsfield original animation recovery batch 06
+name: FIN03 Higgsfield original animation recovery batch 07
 on:
   push:
     branches: [qualification/fin03-higgsfield-original-loops]
@@ -14,18 +14,18 @@ jobs:
       max-parallel: 2
       matrix:
         include:
-          - batch: champignon-01
-            companions: 'champignon-emeraude champignon-lilas champignon-violet champignon-orange champignon-bleu-ciel'
-          - batch: champignon-02
-            companions: 'champignon-cerise champignon-menthe champignon-soleil champignon-rose'
-          - batch: eclair-01
-            companions: 'eclair-rose eclair-soleil eclair-cerise eclair-menthe eclair-emeraude'
-          - batch: eclair-02
-            companions: 'eclair-jaune eclair-violet eclair-orange eclair-bleu-ciel'
-          - batch: anneau-01
-            companions: 'anneau-soleil anneau-bleu-ciel anneau-cerise anneau-violet'
-          - batch: anneau-02
-            companions: 'anneau-emeraude anneau-rose anneau-orange'
+          - batch: losange-01
+            companions: 'losange-soleil losange-bleu-ciel losange-cerise losange-violet'
+          - batch: losange-02
+            companions: 'losange-emeraude losange-rose losange-orange losange-menthe'
+          - batch: fantome-01
+            companions: 'fantome-orange fantome-bleu-ciel fantome-emeraude fantome-violet fantome-lilas'
+          - batch: fantome-02
+            companions: 'fantome-rose fantome-soleil fantome-cerise fantome-menthe'
+          - batch: flamme-01
+            companions: 'flamme-cerise flamme-menthe flamme-emeraude flamme-rose flamme-soleil'
+          - batch: flamme-02
+            companions: 'flamme-bleu-ciel flamme-corail flamme-violet flamme-orange'
     env:
       COMPANIONS: ${{ matrix.companions }}
       BATCH: ${{ matrix.batch }}
