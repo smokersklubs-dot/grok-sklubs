@@ -1,0 +1,55 @@
+{
+  "scope": "Three static pilot candidates; no generation, no commercial promotion",
+  "method": "Conservative alpha-only suppression of low-chroma ground matte in the lower part of decoded 256px candidates. Original RGB arrays and all pixels above target region are unchanged before lossless encoding; 96px derivative uses Lanczos.",
+  "results": [
+    {
+      "id": "coeur-cerise",
+      "sourceSha256": "7ac087ec35e87a532fbe725a5a0ae3691f89762d728fb95d8a9d335de99191e3",
+      "changedAlphaPixels": 1806,
+      "parameters": {
+        "startY": 214,
+        "lowChroma": 12,
+        "highChroma": 35
+      },
+      "outputs": {
+        "96": "7c51c226123752a5576767a1ed579a4a591877c119d1b0f145e40c8429645d50",
+        "256": "b1aee30ee1982e4729878fb2e23528144e8e5a932070b8890b602199b79e0595"
+      }
+    },
+    {
+      "id": "anneau-turquoise",
+      "sourceSha256": "faae92afac13b01ef59dc6c28e4ae592bbb48a6061127bb1ee4f8d7dd6e75c75",
+      "changedAlphaPixels": 1750,
+      "parameters": {
+        "startY": 215,
+        "lowChroma": 10,
+        "highChroma": 30
+      },
+      "outputs": {
+        "96": "98f1fc1f4e007a74858749df5f88f14e4b1ca18a9dfe75c3324a5938dc551b5c",
+        "256": "2150d97e7a48dfa0535d0f61c6b983da673afabe710451c8df891c9a740cbab3"
+      }
+    },
+    {
+      "id": "flamme-lilas",
+      "sourceSha256": "716880415519c78c777a71db51cd54d8d6425b18d151b2dd7722742bd0bc789e",
+      "changedAlphaPixels": 2187,
+      "parameters": {
+        "startY": 222,
+        "lowChroma": 9,
+        "highChroma": 29
+      },
+      "outputs": {
+        "96": "a8c17a58451fc44dd587ddc76fe9514463bf26056941c2189fdecb29473d8787",
+        "256": "5c53347eb3bf5c0f3e226e4a49f3b0c904c556254cc693e8ed131a5955471609"
+      }
+    }
+  ],
+  "limitations": [
+    "Visual comparison on dark background performed; residual between-feet matte and rim artifacts remain.",
+    "Outputs stored in current conversation workspace, not permanent storage.",
+    "No artistic approval, no generation or publication."
+  ],
+  "approved": 0,
+  "submitted": 0
+}
