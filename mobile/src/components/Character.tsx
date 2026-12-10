@@ -1,5 +1,6 @@
 /** The existing bot identity on mobile: same silhouettes, families and accessory anchors as the web. */
-import { memo, useId } from "react";
+import { memo, useId, useState } from "react";
+import { companionLoop, companionMood } from "../../../server/src/clientshared/companionAnimation";
 import { Animated, PixelRatio, View } from "react-native";
 import { Image } from "expo-image";
 import { useStore } from "../state/store";
@@ -48,13 +49,17 @@ function CharacterImpl({ bot, size = 40, state = "idle" }: Props) {
   </G> : null;
   const origin = useStore((s) => s.origin);
   const uri = family === "companion" ? companionUri(origin, look.companion, size, PixelRatio.get()) : null;
+  const mood = allowed && size >= 44 && typeof look.companion === "string" ? companionLoop(look.companion, companionMood(state)) : null;
+  const animatedUri = uri && mood ? uri.replace("/companions/", "/companions/anim/").replace(/\.webp$/, "-" + mood + ".webp") : null;
+  const [failedAnimation, setFailedAnimation] = useState<string | null>(null);
+  const imageUri = animatedUri && failedAnimation !== animatedUri ? animatedUri : uri;
   return (
     <View style={{ width: size, height: size }} accessible={false} importantForAccessibility="no-hide-descendants">
       <Animated.View style={[{ width: size, height: size }, motion]}>
         {family === "companion" ? (
           // « Compagnons »: the bot's plush companion, a picture its server serves (cached on the phone).
           <View style={{ width: size, height: size }}>
-            {uri ? <Image source={{ uri }} style={{ width: size, height: size, opacity: state === "sleeping" ? 0.72 : 1 }} contentFit="contain" cachePolicy="memory-disk" transition={0} /> : null}
+            {imageUri ? <Image source={{ uri: imageUri }} onError={() => { if (animatedUri && imageUri === animatedUri) setFailedAnimation(animatedUri); }} style={{ width: size, height: size, opacity: state === "sleeping" ? 0.72 : 1 }} contentFit="contain" cachePolicy="memory-disk" transition={0} /> : null}
             {bubble ? <Svg width={size} height={size} viewBox={VIEWBOX} style={{ position: "absolute", left: 0, top: 0 }}>{bubble}</Svg> : null}
           </View>
         ) : family === "dots" ? <DotsArt {...shared} size={size} overlay={bubble} surface={c.surface} dark={dark} backdrop={size >= 20} /> : family === "muse" ? <MuseArt {...shared} size={size} overlay={bubble} /> : (
