@@ -39,3 +39,13 @@ export function destinationLabel(locale:string,id:CoreDestination|"production"):
   const index=id==="production"?7:CORE_DESTINATIONS.findIndex(d=>d.id===id);
   return (names[locale]??names.en)[index]??id;
 }
+
+/** Consume only the recognized view parameter; preserve other query parameters and hash. */
+export function consumeNativeView(raw:string|null,open:(view:NativeView)=>void):boolean {
+  const view=nativeViewFromAddress(raw);
+  if(!view)return false;
+  open(view);
+  const url=new URL(window.location.href);url.searchParams.delete("view");
+  window.history.replaceState(null,"",url);
+  return true;
+}
