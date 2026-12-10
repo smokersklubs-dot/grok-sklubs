@@ -1083,9 +1083,20 @@
       "expired": false,
       "headSha": "943d82223feaae83793926029c0ef9ddee4dcf39",
       "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16453023345/zip"
+    },
+    {
+      "runId": 48670040520,
+      "artifactId": 16467222783,
+      "name": "fin03-original-assembly-proof",
+      "bytes": 27153,
+      "sha256": "sha256:92adf90d812919746c2256bfd8287b1ba95ca42c40c5b2189181a9a09c7bc3da",
+      "expiresAt": "2026-12-17T23:14:15Z",
+      "expired": false,
+      "headSha": "59b838e3c27ed7348f988f6836cbe8c3a19c43e5",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16467222783/zip"
     }
   ],
-  "archiveTotalBytes": 4568477842,
+  "archiveTotalBytes": 4568504995,
   "policy": {
     "maxConcurrentJobs": 2,
     "backup": "Copy original and converted archives to owner-approved private storage before expiry; verify SHA-256 after transfer. Do not equate references with backup.",
@@ -1263,6 +1274,38 @@
     "expectedNewAnimatedWebPs": 3552,
     "originalCropArtifactId": 16454700370,
     "pastelCandidateArtifactId": 16453023345,
-    "artisticApproval": false
+    "artisticApproval": false,
+    "candidateAudit": {
+      "variants": 111,
+      "staticWebPs": 222,
+      "verifiedOriginalCropSources": 48,
+      "dimensionsAndAlpha": "passed",
+      "transparentOuterBorder": "passed",
+      "fileHashes": "passed",
+      "candidatePackageSHA256": "c7a461551e47292e64714e263d84512e6f925261ed99a7d177c3ef8cac51ac0b",
+      "candidatePackageStorage": "conversation workspace only; not permanent",
+      "artisticApproved": 0,
+      "pastelSourceHashes": "recorded but not independently reverified",
+      "notes": "48 original source crops are opaque; existing v3 cutouts and 63 pastel recolor candidates checked, no runtime promotion. Visible residual light fringes and ground shadows need artistic review."
+    }
+  },
+  "originalAssembly": {
+    "runId": 48670040520,
+    "jobId": 149593353192,
+    "workflowCommit": "59b838e3c27ed7348f988f6836cbe8c3a19c43e5",
+    "artifactId": 16467222783,
+    "status": "passed in disposable qualification checkout",
+    "verifiedOriginalArchives": 40,
+    "variants": 177,
+    "staticPairs": 177,
+    "staticWebPs": 354,
+    "essentialLoops": 2832,
+    "bonusLoops": 18,
+    "animatedWebPs": 5700,
+    "declaredMissingLoops": 0,
+    "declaredMissingStatic": 0,
+    "typecheck": "passed",
+    "webBuild": "passed",
+    "permanentRuntimeIntegration": false
   }
 }
