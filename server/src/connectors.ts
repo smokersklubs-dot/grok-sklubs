@@ -1,3 +1,4 @@
+import { mcpResult, type ConnectorToolResult } from "./connector-structured-result.js";
 import { beginGithubSetup, GITHUB_READ_URL, GITHUB_WRITE_URL } from "./githubapp.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport, StreamableHTTPError } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -337,6 +338,15 @@ export const connectors = {
       return { name: r.name, status, tools: (e?.live?.tools ?? []).slice(0,200).map(t => ({ name:t.name, readOnly:t.readOnly })) };
     });
   },
+  /** Metadata only: do not connect, refresh tokens, call tools, or start a model. */
+  capabilitySnapshot(userId:string,botId:string) {
+    return recordsFor(userId).filter(r=>connectorAllowedFor(r.id,botId)).map(r=>{
+      const e=entries.get(r.id);
+      const status=e?.live?"connected":e?.needsAuth?"needs_auth":e?.connecting?"connecting":e?.error?"unavailable":"unknown";
+      const tools=e?.live?.tools??(!e||savedToolsUsable(e)?savedTools(r.id):[]);
+      return {id:r.id,name:r.name,status,tools:tools.map(t=>({name:t.name,schema:t.schema,readOnly:t.readOnly,destructive:t.destructive}))};
+    });
+  },
   /** L51: the user's apps that are down right now (they failed to connect or stopped answering), for the bot's prompt. Never starts a connection. */
   down: (userId: string) => recordsFor(userId).map((r) => entries.get(r.id)).filter((e): e is Entry => !!e && !e.live && !e.connecting && !e.needsAuth && !!e.error).map((e) => ({ name: e.record.name, error: e.error!, since: e.failedAt ?? 0 })),
   async add(userId: string, name: string, url: string, opts: AddOptions | string = {}): Promise<Connector> {
@@ -490,7 +500,7 @@ export const connectors = {
     }
     return out;
   },
-  async call(connectorId: string, tool: string, args: Record<string, unknown>, botId?: string, signal?: AbortSignal): Promise<{ text: string; isError: boolean }> {
+  async call(connectorId: string, tool: string, args: Record<string, unknown>, botId?: string, signal?: AbortSignal): Promise<ConnectorToolResult> {
     if (!connectorAllowedFor(connectorId, botId)) throw new Error("this bot may not use this app: the owner unticked it in Settings → Apps"); // L159
     let found = entries.get(connectorId);
     // A tool offered from the saved list: (re)connect now, without the one-minute pause, and wait for it.
@@ -539,6 +549,6 @@ export const connectors = {
       const saved = saveVoiceResult(botId, text);
       if (saved) return saved;
     }
-    return { text: text.length > 60_000 ? text.slice(0, 60_000) + "\n…[truncated]" : text, isError: res.isError === true };
+    return mcpResult(res);
   },
 };
