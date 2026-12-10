@@ -5,6 +5,9 @@ import { Icon } from "./Icon";
 import { WorkflowCanvas } from "./WorkflowCanvas";
 import { WorkflowResultHistory } from "./WorkflowResultHistory";
 import { openChantiers } from "../lib/chantiers";
+import { openBoard } from "../lib/workboard";
+import { useT } from "../i18n";
+import { runtimeFor, preparedChantierId } from "../lib/workflowObservation";
 import { addDraftConnection, removeDraftConnection, moveDraftNode, assignDraftAgent, type WorkflowPosition, type WorkflowDraft, type WorkflowNodeKind } from "../../../server/src/workflow-draft.js";
 import type { WorkflowRuntimeStatus } from "../../../server/src/workflow-runtime-status.js";
 import type { WorkflowPreview } from "../../../server/src/workflow-preview.js";
@@ -31,15 +34,16 @@ export function WorkflowStudio() {
   return accountId ? <AccountWorkflowStudio key={accountId} accountId={accountId}/> : null;
 }
 function AccountWorkflowStudio({ accountId }: { accountId: string }) {
+  const t = useT();
   const mobile = useStore(s => s.setMobileNav);
   const roster=useStore(s=>s.bots);
   const [eligibleIds,setEligibleIds]=useState<string[]>([]);
-  const [drafts, setDrafts] = useState<Stored[]>([]);
+  const [drafts, setDrafts] = useState<Stored[] | null>(null);
   const [current, setCurrent] = useState<Stored | null>(null);
   const [edited, setEdited] = useState<WorkflowDraft | null>(null);
   const [dirty, setDirty] = useState(false);
   const [preview, setPreview] = useState<WorkflowPreview | null>(null);
-  const [runtime,setRuntime]=useState<WorkflowRuntimeStatus|null>(null);
+  const [observation,setRuntime]=useState<WorkflowRuntimeStatus|null>(null);
   const [runtimeError,setRuntimeError]=useState(false);
   const [monitorEpoch,setMonitorEpoch]=useState(0);
   const [versions, setVersions] = useState<Revision[]>([]);
@@ -57,6 +61,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
   },[request,current?.revision]);
   const eligibleBots=eligibleIds.flatMap(id=>{const b=roster[id];return b&&b.kind==="agent"&&!b.access&&!b.listHidden?[b]:[];});
   const monitorId=current?.draft.id, monitorRevision=current?.revision;
+  const runtime = !dirty && monitorId && monitorRevision ? runtimeFor(observation, monitorId, monitorRevision) : null;
   useEffect(()=>{
     setRuntime(null);setRuntimeError(false);
     if(!monitorId||!monitorRevision||dirty)return;
@@ -66,7 +71,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
       pending=true;
       try{
         const result=await api<WorkflowRuntimeStatus>("GET","/workflow-drafts/"+encodeURIComponent(monitorId)+"/runtime?revision="+monitorRevision,undefined,controller.signal,accountId);
-        if(!controller.signal.aborted&&useStore.getState().user?.id===accountId){setRuntime(result);setRuntimeError(false);}
+        if(!controller.signal.aborted&&useStore.getState().user?.id===accountId){const scoped=runtimeFor(result,monitorId,monitorRevision);setRuntime(scoped);setRuntimeError(!scoped);}
       }catch{if(!controller.signal.aborted){setRuntime(null);setRuntimeError(true);}}
       finally{pending=false;}
     };
@@ -98,13 +103,14 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
     setDirty(false); setPreview(null); setVersions([]); setError(""); setNotice("");
   };
   async function create() {
-    if (!accountId || busy) return;
+    if (!accountId || busy || dirty) return;
     setBusy(true); setError("");
     try {
       const result = await request<{ item: Stored }>("POST", "/workflow-drafts", newDraft(accountId));
-      await refresh();
       select(result.item);
+      setDrafts(prev => [...(prev ?? []).filter(x => x.draft.id !== result.item.draft.id), result.item]);
       setNotice("Brouillon créé et enregistré.");
+      try { await refresh(); } catch (e) { setError(errText(e)); }
     } catch (e) { setError(errText(e)); } finally { setBusy(false); }
   }
   function assignAgent(id:string,agentId:string){
@@ -118,7 +124,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
     catch (e) { setError(errText(e)); }
   }
   function changeLabel(nodeId: string, label: string) {
-    if (!edited) return;
+    if (!edited || busy) return;
     setEdited({ ...edited, nodes: edited.nodes.map(n => n.id === nodeId ? { ...n, label } : n) });
     setDirty(true); setPreview(null); setNotice("");
   }
@@ -161,7 +167,8 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
       });
       setCurrent(result.item); setEdited(structuredClone(result.item.draft)); setDirty(false);
       setVersions([]); setNotice("Brouillon enregistré : version " + result.item.revision);
-      await refresh();
+      setDrafts(prev => (prev ?? []).map(x => x.draft.id === result.item.draft.id ? result.item : x));
+      try { await refresh(); } catch (e) { setError(errText(e)); }
     } catch (e) { setError(errText(e)); } finally { setBusy(false); }
   }
   async function prepareChantier(){
@@ -170,7 +177,9 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
     try{
       const result=await request<{chantierId:string;executionAuthorized:false}>("POST","/workflow-drafts/"+encodeURIComponent(current.draft.id)+"/chantier-proposal",{expectedRevision:current.revision});
       if(useStore.getState().user?.id!==accountId)return;
-      setMonitorEpoch(n=>n+1);openChantiers({kind:"page",id:result.chantierId});
+      const id=preparedChantierId(result);
+      if(!id){setError(t("cap.reason.loadFailed"));return;}
+      setMonitorEpoch(n=>n+1);openChantiers({kind:"page",id});
     }catch(e){setError(errText(e));}finally{setBusy(false);}
   }
   async function simulate() {
@@ -196,7 +205,9 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
     try {
       await request("DELETE", "/workflow-drafts/" + encodeURIComponent(current.draft.id) + "?revision=" + current.revision);
       setCurrent(null); setEdited(null); setDirty(false); setPreview(null); setVersions([]);
-      await refresh(); setNotice("Brouillon supprimé.");
+      setDrafts(prev => (prev ?? []).filter(x => x.draft.id !== current.draft.id));
+      setNotice("Brouillon supprimé.");
+      try { await refresh(); } catch (e) { setError(errText(e)); }
     } catch (e) { setError(errText(e)); } finally { setBusy(false); }
   }
 
@@ -213,13 +224,19 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
         <Icon name="plus" size={16}/> Nouveau workflow
       </button>
     </header>
+    <div className="wf-actions wf-runtime-links">
+      <button type="button" className="btn" onClick={()=>openBoard("automations")}><Icon name="bolt" size={16}/>{t("board.tab.automations")}</button>
+      <button type="button" className="btn" onClick={()=>openBoard("flows")}><Icon name="hook" size={16}/>{t("board.tab.flows")}</button>
+    </div>
     {error && <div className="wf-alert" role="alert">{error}</div>}
+    {!drafts && error && <button className="btn btn-small" type="button" disabled={busy} onClick={()=>{setBusy(true);setError("");void refresh().catch(e=>setError(errText(e))).finally(()=>setBusy(false));}}>{t("cap.action.retry")}</button>}
     {notice && <div className="wf-success" role="status">{notice}</div>}
     <div className="wf-layout">
       <aside className="wf-list wf-card" aria-label="Mes workflows">
-        <h2>Mes brouillons <span>{drafts.length}</span></h2>
-        {drafts.length === 0 && <p className="wf-empty">Aucun workflow. Utilise « Nouveau workflow » pour commencer.</p>}
-        {drafts.map(item => <button key={item.draft.id} type="button"
+        <h2>Mes brouillons {drafts && <span>{drafts.length}</span>}</h2>
+        {!drafts && !error && <p role="status">{t("common.loading")}</p>}
+        {drafts?.length === 0 && <p className="wf-empty">Aucun workflow. Utilise « Nouveau workflow » pour commencer.</p>}
+        {(drafts ?? []).map(item => <button key={item.draft.id} type="button"
           className={"wf-list-item" + (item.draft.id === current?.draft.id ? " is-active" : "")}
           onClick={() => select(item)} disabled={busy || dirty} aria-pressed={item.draft.id === current?.draft.id}>
           <Icon name="hook" size={18}/><span><strong>{item.draft.nodes[0]?.label || "Workflow"}</strong><small>Version {item.revision} · {item.draft.nodes.length} blocs</small></span>
