@@ -1,7 +1,7 @@
 /** The "Look" editor: a live character preview, its states, and every look option. */
 import { useEffect, useState } from "react";
 import { useT } from "../i18n";
-import { ACCESSORIES, AVATAR_SHAPES, CHARACTER_TYPES, EYE_STYLES, IDLE_MOTIONS } from "../types";
+import { ACCESSORIES, AVATAR_SHAPES, EYE_STYLES, IDLE_MOTIONS } from "../types";
 import { PICKER_COLORS, colorOf } from "../lib/colors";
 import type { AvatarColor, AvatarShape, Character as CharacterLook } from "../types";
 import type { CharacterState } from "../lib/botState";
@@ -47,7 +47,7 @@ export function LookPicker({
   const t = useT();
   const custom = validHex(character?.customColor);
   // « Compagnons »: a shape among 18, then one of its colours.
-  if (character && onCharacter && (character.type ?? "companion") === "companion") {
+  if (character && onCharacter) {
     return <CompanionPicker value={companionFor({ shape, color, character })} onChange={(id) => onCharacter(withCompanion(character, id))} />;
   }
   const showShapes = (character?.type ?? "mascot") === "mascot";
@@ -98,20 +98,21 @@ export function LookPicker({
   );
 }
 
-/** Mascot, dots or muse: three cards, each with a small live preview. */
+/** Only the official companion collection is offered. A legacy bot can explicitly adopt it. */
 export function TypeCards({ shape, color, character, onChange, compact = false }: { shape: AvatarShape; color: AvatarColor; character: CharacterLook; onChange: (c: CharacterLook) => void; compact?: boolean }) {
   const t = useT();
+  const id = companionFor({ shape, color, character });
+  const selected = character.type === "companion";
+  const next = withCompanion(character, id);
   return (
     <div className={`type-cards ${compact ? "is-compact" : ""}`} role="radiogroup" aria-label={t("look.type")}>
-      {CHARACTER_TYPES.map((ty) => (
-        <button key={ty} type="button" role="radio" aria-checked={character.type === ty} title={compact ? t(`type.${ty}.text`) : undefined} className={`type-card ${character.type === ty ? "is-selected" : ""}`} onClick={() => onChange({ ...character, type: ty })}>
-          <Character bot={{ shape, color, character: { ...character, type: ty, companion: companionFor({ shape, color, character }) } }} size={52} label={null} />
-          <span className="type-card-text">
-            <span className="choice-title">{t(`type.${ty}.title`)}</span>
-            {!compact && <span className="choice-text">{t(`type.${ty}.text`)}</span>}
-          </span>
-        </button>
-      ))}
+      <button type="button" role="radio" aria-checked={selected} title={compact ? t("type.companion.text") : undefined} className={`type-card ${selected ? "is-selected" : ""}`} onClick={() => onChange(next)}>
+        <Character bot={{ shape, color, character: next }} size={52} label={null} />
+        <span className="type-card-text">
+          <span className="choice-title">{t("type.companion.title")}</span>
+          {!compact && <span className="choice-text">{t("type.companion.text")}</span>}
+        </span>
+      </button>
     </div>
   );
 }
