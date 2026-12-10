@@ -8,8 +8,8 @@ import assert from 'node:assert/strict';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../..');
 const sharp=createRequire(join(root,'server/package.json'))('sharp');
 const dir=join(root,'scripts/companions/higgsfield-recovery');
-const [variant,output]=process.argv.slice(2);
-assert.ok(variant&&output,'Usage: script <variant> <new directory outside checkout>');
+const [variant,output,mode='--essential']=process.argv.slice(2);
+assert.ok(variant&&output&&['--essential','--bonus'].includes(mode),'Usage: script <variant> <new directory outside checkout> [--essential|--bonus]');
 const dest=resolve(output), rel=relative(root,dest);
 assert.ok(isAbsolute(rel)||rel==='..'||rel.startsWith('..'+sep));
 const coverage=JSON.parse(await readFile(join(dir,'coverage-index.json'),'utf8'));
@@ -20,6 +20,11 @@ for(let i=1;i<=6;i++){
 }
 const mapping=coverage.byVariant[variant];
 assert.ok(mapping,'Unknown variant');
+const bonus=mode==='--bonus';
+const moods=bonus?Object.keys(mapping).filter(m=>!coverage.keyMoods.includes(m)):coverage.keyMoods;
+if(bonus) { assert.equal(variant,'coeur-menthe','Only the documented original bonus series is supported'); assert.equal(moods.length,18); }
+else assert.equal(moods.length,16);
+assert.ok(moods.every(m=>/^[a-z_]+$/.test(m)));
 const hash=b=>createHash('sha256').update(b).digest('hex');
 async function download(url,host){
  const u=new URL(url);
@@ -34,7 +39,7 @@ async function download(url,host){
 }
 await mkdir(dest,{recursive:false});
 for(const p of ['original','96','256','reference'])await mkdir(join(dest,p));
-const report={variant,source:'Higgsfield completed original jobs',items:[],references:[],limitations:'Technical checks only; artistic approval and runtime integration remain separate.'};
+const report={variant,mode,source:'Higgsfield completed original jobs',items:[],references:[],limitations:'Technical checks only; artistic approval and runtime integration remain separate.'};
 for(const [id,url] of Object.entries(coverage.sourcePortraitReferences[variant]??{})){
  try{
   assert.match(id,/^[a-f0-9-]{36}$/);
@@ -48,7 +53,7 @@ for(const [id,url] of Object.entries(coverage.sourcePortraitReferences[variant]?
   report.references.push({id,status:'recovered',filename,format:m.format,sha256:hash(bytes),width:m.width,height:m.height,alpha:m.hasAlpha});
  }catch(e){report.references.push({id,status:'failed',error:String(e.message)});}
 }
-for(const mood of coverage.keyMoods){
+for(const mood of moods){
  const ids=mapping[mood]??[];
  const row={mood,candidates:[],status:'missing'};report.items.push(row);
  for(const id of ids){
@@ -85,7 +90,8 @@ for(const mood of coverage.keyMoods){
   }catch(e){c.status='failed';c.error=String(e.message);}
  }
 }
-report.summary={essentialConverted:report.items.filter(x=>x.status==='converted').length,essentialExpected:coverage.keyMoods.length,referencesRecovered:report.references.filter(x=>x.status==='recovered').length};
+const convertedCount=report.items.filter(x=>x.status==='converted').length;
+report.summary=bonus?{bonusConverted:convertedCount,bonusExpected:moods.length,referencesRecovered:report.references.filter(x=>x.status==='recovered').length}:{essentialConverted:convertedCount,essentialExpected:moods.length,referencesRecovered:report.references.filter(x=>x.status==='recovered').length};
 await writeFile(join(dest,'report.json'),JSON.stringify(report,null,2)+'\n',{flag:'wx'});
 console.log(JSON.stringify(report.summary));
-if(report.summary.essentialConverted!==coverage.keyMoods.length||report.summary.referencesRecovered===0)process.exitCode=1;
+if(convertedCount!==moods.length||report.summary.referencesRecovered===0)process.exitCode=1;
