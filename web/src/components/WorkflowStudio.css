@@ -48,3 +48,6 @@
 @media (max-width: 550px) { .wf-header h1 { font-size:var(--fs-title); } .wf-studio { padding:var(--sp-5); } .wf-card { padding:var(--sp-5); border-radius:var(--r-lg); } }
 @media (prefers-reduced-motion: reduce) { .wf-list-item { transition:none; } .wf-xfield { background:var(--bg); } }
 @media (forced-colors: active) { .wf-xfield { display:none; } .wf-list-item.is-active { outline:2px solid Highlight; } }
+
+.wf-runtime-links { display:flex; flex-wrap:wrap; gap:var(--sp-3); margin-block-end:var(--sp-6); }
+.wf-alert { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--sp-3); }

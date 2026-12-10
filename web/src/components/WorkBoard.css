@@ -99,3 +99,9 @@
 .wb-set .muted { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
 .wb-run { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; overflow-wrap: anywhere; }
 @media (max-width: 560px) { .wb-role { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .wb-role-name { grid-column: 1 / -1; } }
+
+.wb-filterbar { display:flex; flex-wrap:wrap; gap:var(--sp-3); align-items:end; padding:var(--sp-4); background:var(--surface); border-radius:var(--r-card); border:1px solid var(--border); }
+.wb-filterbar .field { flex:1 1 160px; min-width:0; }
+.wb-task-actions { border:0; padding:0; margin:0; min-inline-size:0; }
+:root .wb-modal > .modal-head { background-image:linear-gradient(var(--xfield-direction,to right),var(--surface),transparent),var(--xfield-art,none); background-position:var(--xfield-position,right center); background-size:min(40%,320px) 100%; background-repeat:no-repeat; }
+@media (max-width:720px),(forced-colors:active),(prefers-contrast:more) { :root .wb-modal > .modal-head { background-image:none; } }

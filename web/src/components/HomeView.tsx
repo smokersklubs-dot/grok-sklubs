@@ -58,14 +58,17 @@ export function HomeView() {
   const loading = !report && !view && !todayError && !commandError;
   const waiting = model.decisions.length;
   const troubles = model.incidents.length + setup.length;
-  const calm = !loading && !waiting && !troubles && !todayError;
+  const decisionsKnown = online && !!report && !todayError;
+  const teamKnown = online && !!view && !commandError;
+  const calm = decisionsKnown && teamKnown && caps.ready && !waiting && !troubles;
+  const incomplete = !decisionsKnown || !teamKnown || !caps.ready;
   const retry = () => { void loadDay(); void loadCommand(); openMissions.reload(); recent.reload(); };
   const computersOn = (view?.cards ?? []).filter((c) => c.computer?.power === "on").length;
 
   return (
     <section className="main dest-page home-view" aria-labelledby="home-title">
       <DestinationHeader titleId="home-title" title={t("home.title")} highlight={calm} lead={
-        loading ? t("home.lead.loading") : calm ? t("home.lead.calm") : [waiting ? tn("home.lead.decisions", waiting) : "", troubles ? tn("home.lead.incidents", troubles) : ""].filter(Boolean).join(" · ")
+        loading ? t("home.lead.loading") : calm ? t("home.lead.calm") : [waiting ? tn("home.lead.decisions", waiting) : "", troubles ? tn("home.lead.incidents", troubles) : "", incomplete ? t(!online ? "cap.reason.offline" : todayError || commandError ? "cap.reason.loadFailed" : "home.lead.loading") : ""].filter(Boolean).join(" · ")
       } actions={<IconButton icon="refresh" label={t("home.refresh")} onClick={retry} />} />
       <div className="dest-body">
         {!online && (
@@ -87,7 +90,7 @@ export function HomeView() {
               <ul className="today-list">
                 {model.decisions.map((n, i) => <NeedRow key={`${n.kind}:${n.botId}:${n.at}:${i}`} need={n} now={now} hasBot={!n.botId || !!bots[n.botId]} />)}
               </ul>
-            ) : <p className="home-calm"><StatusChip tone="ok" icon="check">{t("home.noDecision")}</StatusChip></p>}
+            ) : decisionsKnown ? <p className="home-calm"><StatusChip tone="ok" icon="check">{t("home.noDecision")}</StatusChip></p> : <p className="muted" role="status">{t(!online ? "cap.reason.offline" : todayError ? "cap.reason.loadFailed" : "home.lead.loading")}</p>}
           </HomeSectionBlock>
         )}
 
@@ -107,10 +110,10 @@ export function HomeView() {
             more={{ label: t("home.allMissions"), run: () => openDestination("missions") }}>
             {work.missions.length ? (
               <ul className="work-list is-compact">{work.missions.map((m) => <li key={m.id}><MissionCard m={m} now={now} compact /></li>)}</ul>
-            ) : <Empty icon="target" title={t("home.noMission")}>{t("home.noMissionHint")}</Empty>}
+            ) : openMissions.error || !online ? <p className="muted" role="status">{t(!online ? "cap.reason.offline" : "cap.reason.loadFailed")}</p> : <Empty icon="target" title={t("home.noMission")}>{t("home.noMissionHint")}</Empty>}
           </HomeSectionBlock>
         )}
-        {!loading && !work.missions && (
+        {!loading && !work.missions && !!view && (
           <HomeSectionBlock id="missions" icon="target" title={t("home.missions")} count={model.missions.length}
             more={{ label: t("home.allMissions"), run: () => openDestination("missions") }}>
             {model.missions.length ? (
@@ -153,7 +156,7 @@ export function HomeView() {
               <div className="team-grid is-compact">
                 {model.team.slice(0, TEAM_SHOWN).map((c) => <TeamCard key={c.botId} card={c} now={now} compact />)}
               </div>
-            ) : <Empty icon="users" title={t("home.noTeam")}>{t("home.noTeamHint")}</Empty>}
+            ) : teamKnown ? <Empty icon="users" title={t("home.noTeam")}>{t("home.noTeamHint")}</Empty> : <p className="muted" role="status">{t(!online ? "cap.reason.offline" : commandError ? "cap.reason.loadFailed" : "home.lead.loading")}</p>}
           </HomeSectionBlock>
         )}
 

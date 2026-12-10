@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, errText } from "../api";
 import { useStore } from "../store";
+import { useT } from "../i18n";
+import { openBoard } from "../lib/workboard";
 import { Icon } from "./Icon";
 import type { WorkflowDraft, WorkflowNodeKind } from "../../../server/src/workflow-draft.js";
 import type { WorkflowPreview } from "../../../server/src/workflow-preview.js";
@@ -23,9 +25,10 @@ function newDraft(ownerId: string): WorkflowDraft {
 }
 /** A genuine CRUD + server-side preview interface. No client-side publishing or execution endpoint exists. */
 export function WorkflowStudio() {
+  const t = useT();
   const accountId = useStore(s => s.user?.id || "");
   const mobile = useStore(s => s.setMobileNav);
-  const [drafts, setDrafts] = useState<Stored[]>([]);
+  const [drafts, setDrafts] = useState<Stored[] | null>(null);
   const [current, setCurrent] = useState<Stored | null>(null);
   const [edited, setEdited] = useState<WorkflowDraft | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -53,23 +56,25 @@ export function WorkflowStudio() {
     setEdited(structuredClone(item.draft));
     setDirty(false); setPreview(null); setVersions([]); setError(""); setNotice("");
   };
+  const canDiscard = () => !dirty || window.confirm("Abandonner les modifications non enregistrées ?");
   async function create() {
-    if (!accountId || busy) return;
+    if (!accountId || busy || !canDiscard()) return;
     setBusy(true); setError("");
     try {
       const result = await api<{ item: Stored }>("POST", "/workflow-drafts", newDraft(accountId));
-      await refresh();
       select(result.item);
+      setDrafts(prev => [...(prev ?? []).filter(x => x.draft.id !== result.item.draft.id), result.item]);
       setNotice("Brouillon créé et enregistré.");
+      try { await refresh(); } catch (e) { setError(errText(e)); }
     } catch (e) { setError(errText(e)); } finally { setBusy(false); }
   }
   function changeLabel(nodeId: string, label: string) {
-    if (!edited) return;
+    if (!edited || busy) return;
     setEdited({ ...edited, nodes: edited.nodes.map(n => n.id === nodeId ? { ...n, label } : n) });
     setDirty(true); setPreview(null); setNotice("");
   }
   function addNode(kind: WorkflowNodeKind) {
-    if (!edited || edited.nodes.length >= 100) return;
+    if (!edited || busy || edited.nodes.length >= 100) return;
     const id = "node_" + uuid();
     const previous = edited.nodes[edited.nodes.length - 1]!;
     setEdited({
@@ -80,7 +85,7 @@ export function WorkflowStudio() {
     setDirty(true); setPreview(null); setNotice("");
   }
   function removeLast() {
-    if (!edited || edited.nodes.length <= 1) return;
+    if (!edited || busy || edited.nodes.length <= 1) return;
     const removed = edited.nodes[edited.nodes.length - 1]!.id;
     setEdited({ ...edited, nodes: edited.nodes.slice(0, -1), edges: edited.edges.filter(e => e.target !== removed && e.source !== removed) });
     setDirty(true); setPreview(null); setNotice("");
@@ -94,7 +99,8 @@ export function WorkflowStudio() {
       });
       setCurrent(result.item); setEdited(structuredClone(result.item.draft)); setDirty(false);
       setVersions([]); setNotice("Brouillon enregistré : version " + result.item.revision);
-      await refresh();
+      setDrafts(prev => (prev ?? []).map(x => x.draft.id === result.item.draft.id ? result.item : x));
+      try { await refresh(); } catch (e) { setError(errText(e)); }
     } catch (e) { setError(errText(e)); } finally { setBusy(false); }
   }
   async function simulate() {
@@ -106,11 +112,12 @@ export function WorkflowStudio() {
     } catch (e) { setError(errText(e)); } finally { setBusy(false); }
   }
   async function history() {
-    if (!current) return;
+    if (!current || busy) return;
+    setBusy(true); setError("");
     try {
       const r = await api<{ history: Revision[] }>("GET", "/workflow-drafts/" + encodeURIComponent(current.draft.id) + "/history");
       setVersions(r.history);
-    } catch (e) { setError(errText(e)); }
+    } catch (e) { setError(errText(e)); } finally { setBusy(false); }
   }
   async function remove() {
     if (!current || busy || !window.confirm("Supprimer définitivement ce brouillon et son historique ?")) return;
@@ -118,7 +125,9 @@ export function WorkflowStudio() {
     try {
       await api("DELETE", "/workflow-drafts/" + encodeURIComponent(current.draft.id) + "?revision=" + current.revision);
       setCurrent(null); setEdited(null); setDirty(false); setPreview(null); setVersions([]);
-      await refresh(); setNotice("Brouillon supprimé.");
+      setDrafts(prev => (prev ?? []).filter(x => x.draft.id !== current.draft.id));
+      setNotice("Brouillon supprimé.");
+      try { await refresh(); } catch (e) { setError(errText(e)); }
     } catch (e) { setError(errText(e)); } finally { setBusy(false); }
   }
 
@@ -135,15 +144,20 @@ export function WorkflowStudio() {
         <Icon name="plus" size={16}/> Nouveau workflow
       </button>
     </header>
-    {error && <div className="wf-alert" role="alert">{error}</div>}
+    <div className="wf-runtime-links">
+      <button type="button" className="btn" onClick={() => openBoard("automations")}><Icon name="bolt" size={16}/>{t("board.tab.automations")}</button>
+      <button type="button" className="btn" onClick={() => openBoard("flows")}><Icon name="hook" size={16}/>{t("board.tab.flows")}</button>
+    </div>
+    {error && <div className="wf-alert" role="alert">{error}<button type="button" className="btn btn-small" disabled={busy} onClick={() => {setError(""); void refresh().catch(e => setError(errText(e)));}}>{t("cap.action.retry")}</button></div>}
     {notice && <div className="wf-success" role="status">{notice}</div>}
     <div className="wf-layout">
       <aside className="wf-list wf-card" aria-label="Mes workflows">
-        <h2>Mes brouillons <span>{drafts.length}</span></h2>
-        {drafts.length === 0 && <p className="wf-empty">Aucun workflow. Utilise « Nouveau workflow » pour commencer.</p>}
-        {drafts.map(item => <button key={item.draft.id} type="button"
+        <h2>Mes brouillons {drafts && <span>{drafts.length}</span>}</h2>
+        {!drafts && !error && <p role="status">{t("common.loading")}</p>}
+        {drafts?.length === 0 && <p className="wf-empty">Aucun workflow. Utilise « Nouveau workflow » pour commencer.</p>}
+        {(drafts ?? []).map(item => <button key={item.draft.id} type="button"
           className={"wf-list-item" + (item.draft.id === current?.draft.id ? " is-active" : "")}
-          onClick={() => select(item)} aria-pressed={item.draft.id === current?.draft.id}>
+          disabled={busy} onClick={() => { if (item.draft.id !== current?.draft.id && canDiscard()) select(item); }} aria-pressed={item.draft.id === current?.draft.id}>
           <Icon name="hook" size={18}/><span><strong>{item.draft.nodes[0]?.label || "Workflow"}</strong><small>Version {item.revision} · {item.draft.nodes.length} blocs</small></span>
         </button>)}
       </aside>
@@ -155,7 +169,7 @@ export function WorkflowStudio() {
           <div className="wf-editor-head">
             <div><h2>Éditeur de scénario</h2><p>Version {current.revision}{dirty ? " · Modifications non enregistrées" : " · Enregistré"}</p></div>
             <div className="wf-actions">
-              <button className="btn" type="button" onClick={() => void history()}>Versions</button>
+              <button className="btn" type="button" onClick={() => void history()} disabled={busy}>Versions</button>
               <button className="btn" type="button" onClick={() => void simulate()} disabled={dirty || busy}><Icon name="eye" size={16}/> Simuler</button>
               <button className="btn btn-primary" type="button" onClick={() => void save()} disabled={!dirty || busy}>Enregistrer</button>
             </div>
@@ -165,15 +179,15 @@ export function WorkflowStudio() {
               <span className="wf-step-index" aria-hidden="true">{idx + 1}</span>
               <label>
                 <span>{LABELS[node.kind]} {node.kind === "action" ? "· Validation obligatoire" : ""}</span>
-                <input className="input" aria-label={"Nom de l'étape " + (idx + 1)} value={node.label} maxLength={120} onChange={e => changeLabel(node.id, e.target.value)}/>
+                <input className="input" aria-label={"Nom de l'étape " + (idx + 1)} value={node.label} disabled={busy} maxLength={120} onChange={e => changeLabel(node.id, e.target.value)}/>
               </label>
               <span className="wf-step-kind">{node.kind}</span>
             </li>)}
           </ol>
           <div className="wf-add">
             <span>Ajouter un bloc :</span>
-            {CREATE_KINDS.map(kind => <button key={kind} type="button" className="btn btn-small" onClick={() => addNode(kind)} disabled={edited.nodes.length >= 100}>{LABELS[kind]}</button>)}
-            <button type="button" className="btn btn-small" onClick={removeLast} disabled={edited.nodes.length <= 1}>Retirer le dernier</button>
+            {CREATE_KINDS.map(kind => <button key={kind} type="button" className="btn btn-small" onClick={() => addNode(kind)} disabled={busy || edited.nodes.length >= 100}>{LABELS[kind]}</button>)}
+            <button type="button" className="btn btn-small" onClick={removeLast} disabled={busy || edited.nodes.length <= 1}>Retirer le dernier</button>
           </div>
           {preview && <section className="wf-preview" aria-live="polite">
             <h3>Simulation sécurisée · {preview.steps.length} étapes</h3>
