@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { MIGRATIONS,LATEST_VERSION,migrate } from "../src/migrations/index.js";
 import { socialStudio } from "../src/migrations/social-studio-candidate.js";
 const v45=MIGRATIONS.filter(m=>m.version<=45);
+const v46=MIGRATIONS.filter(m=>m.version<=46);
 const stamp=(db:DatabaseSync)=>db.prepare("PRAGMA user_version").get()?.user_version;
 const ddl=(db:DatabaseSync)=>db.prepare("SELECT name,type,sql FROM sqlite_master ORDER BY name").all();
 test("canonical native V45 gains V46 social schema, preserves rows and old SM01 drafts, no publication queued",()=>{
@@ -11,8 +12,8 @@ test("canonical native V45 gains V46 social schema, preserves rows and old SM01 
   migrate(db,":memory:",v45);
   db.exec("CREATE TABLE fixture_preserve(id TEXT PRIMARY KEY,payload TEXT); INSERT INTO fixture_preserve VALUES('old','keep'); CREATE TABLE social_drafts(owner_id TEXT,id TEXT,json TEXT,PRIMARY KEY(owner_id,id)); INSERT INTO social_drafts VALUES('old','draft','opaque');");
   const prior=ddl(db);
-  assert.deepEqual(migrate(db,":memory:").applied,["46-unified-social-schema"]);
-  assert.equal(stamp(db),LATEST_VERSION);assert.equal(LATEST_VERSION,46);
+  assert.deepEqual(migrate(db,":memory:").applied,["46-unified-social-schema","47-unified-design-schema"]);
+  assert.equal(stamp(db),LATEST_VERSION);assert.equal(LATEST_VERSION,47);
   for(const row of prior)assert.deepEqual(db.prepare("SELECT name,type,sql FROM sqlite_master WHERE name=?").get(String(row.name)),row);
   assert.equal(db.prepare("SELECT payload FROM fixture_preserve").get()?.payload,"keep");
   assert.equal(db.prepare("SELECT json FROM social_drafts").get()?.json,"opaque");
@@ -32,7 +33,7 @@ test("foreign/partially created Social Studio is not adopted before V46, even if
  }
 });
 test("false V46 stamp and divergent social objects refuse before writes",()=>{
- for(const change of [(db:DatabaseSync)=>db.exec("PRAGMA user_version=46"),(db:DatabaseSync)=>{migrate(db,":memory:");db.exec("CREATE INDEX unexpected_social ON social_posts(title)");}]){
+ for(const change of [(db:DatabaseSync)=>db.exec("PRAGMA user_version=46"),(db:DatabaseSync)=>{migrate(db,":memory:",v46);db.exec("CREATE INDEX unexpected_social ON social_posts(title)");}]){
   const db=new DatabaseSync(":memory:");try{
    migrate(db,":memory:",v45);change(db);const prior=ddl(db);
    assert.throws(()=>migrate(db,":memory:"),/Social schema (missing|mismatch)/);

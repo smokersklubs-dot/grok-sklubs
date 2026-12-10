@@ -185,6 +185,22 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   BODY["PUT /workflow-drafts/:id"]={draft:wf,expectedRevision:1};
   BODY["POST /workflow-drafts/:id/chantier-proposal"]={expectedRevision:1};
   BODY["PUT /workflow-drafts/:id/tool-results/policy"]={enabled:false};
+  // FIN03: real owner A fixtures for Social and Design; no external calls.
+  const {social}=await import("../src/social-service.js");
+  const {designs,proposals:designProposals}=await import("../src/design-store.js");
+  const {storeBytes}=await import("../src/computer.js");
+  const pic=storeBytes(ids.bot1,"isolation","fixture.png",Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==","base64"));
+  const media=social.media.add(userA,{source:"library",ref:ids.bot1+":"+pic.path,name:"ALPHASECRET fixture.png",mime:"image/png",kind:"image"});
+  ids.socialMedia=media.id;
+  assert.equal((await A("GET","/social/media/"+media.id+"/preview")).status,200);
+  ids.socialCampaign=social.campaigns.save(userA,{name:"ALPHASECRET campaign"});
+  const acct=social.accounts.upsert(userA,"sandbox",{externalId:"sb_iso",handle:"@alpha",displayName:"ALPHASECRET",creds:{token:"fixture"}});
+  ids.socialAccount=acct.id;
+  ids.socialPost=social.posts.create(userA,{text:"ALPHASECRET social",campaignId:ids.socialCampaign,media:[{id:media.id,alt:"fixture"}],accounts:[acct.id]},"user").id;
+  const design=designs.create(userA,{title:"ALPHASECRET design",studio:"graphic",systemId:"sklubot",doc:{v:1,width:800,height:600,pages:[{id:"p1",name:"Cover",background:"#ffffff",nodes:[]}]}});
+  ids.designDoc=design.id;
+  ids.designProposal=designProposals.add(userA,design.id,{pageId:"p1",ops:[{op:"background",color:"#eeeeee"}],summary:"ALPHASECRET proposal",author:"assistant"})!.id;
+  assert.equal((await A("GET","/design/docs/"+design.id)).status,200);
   // MA03: real owned mission, not a nonexistent ID.
   ids.mission = "a_mission";
   const lead = q.get<{id:string}>("SELECT id FROM bots WHERE user_id=? AND is_primary=1",userA)?.id ?? ids.bot2;
@@ -329,6 +345,14 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "alerts:aid": "ta_alpha",
     "universal-capabilities:id": ids.capability, "workflow-drafts:id": ids.workflow, "tool-results:receipt": ids.receipt,
   };
+  if(routePath.startsWith("/social/")){
+    const socialValues:Record<string,string>={id:ids.socialMedia,network:"postiz",accountId:ids.socialAccount,postId:ids.socialPost,campaignId:ids.socialCampaign};
+    return socialValues[param];
+  }
+  if(routePath.startsWith("/design/")){
+    const designValues:Record<string,string>={id:ids.designDoc,pid:ids.designProposal,n:"1",sid:"sklubot"};
+    return designValues[param];
+  }
   if (param === "action" && prev2 === "reach") return "login";
   if (param === "rid" && prev2 === "resources") return "a_conn";
   if (prev === "devices" && param === "id") return prev2 === "relay" ? "a_relay" : prev2 === "push" ? "a_push" : undefined;
@@ -369,6 +393,7 @@ const BOT_CHANNEL = new Set(["POST /mcp/:botId", "GET /mcp/:botId", "DELETE /mcp
  * any lookup, or scoped to the caller. Each with why; the body must match, and A's thing must still be there (last test).
  */
 const NOT_REVEALING: Record<string, { status: number; body?: RegExp; why: string }> = {
+  "GET /design/systems/:sid": {status:200,body:/"id":"sklubot"/,why:"the bundled house system is shared catalogue data, not an account's design or brand kit"},
   "POST /rich-response/export/:format": { status: 400, body: /Invalid or unsupported report data/, why: "authenticated caller submits its own report, no lookup of another account; empty test body is rejected" },
   "PUT /freellmapi/:provider": { status: 400, why: "a missing key is rejected before looking up any account connection" },
   "DELETE /freellmapi/:provider": { status: 200, body: /"id":"openrouter"[^}]+"connected":false/, why: "removes only the caller's key, and returns their connection status" },
