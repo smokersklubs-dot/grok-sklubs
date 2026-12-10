@@ -151,8 +151,13 @@
         "lune-turquoise",
         "lune-violet"
       ],
-      "status": "workflow_committed",
-      "workflowCommit": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113"
+      "status": "partially_recovered",
+      "workflowCommit": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113",
+      "confirmedShapes": [
+        "coeur",
+        "etoile"
+      ],
+      "runId": 48657245727
     },
     {
       "stage": 5,
@@ -495,9 +500,97 @@
       "expired": false,
       "headSha": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc",
       "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16458214607/zip"
+    },
+    {
+      "runId": 48657245727,
+      "artifactId": 16462306470,
+      "name": "fin03-review-etoile-01",
+      "bytes": 1806523,
+      "sha256": "sha256:9000c7a15123bfbe7fb6743cf545fa494f11f4ed29a8fd13da0deb55232c2bb9",
+      "expiresAt": "2026-12-17T22:03:04Z",
+      "expired": false,
+      "headSha": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16462306470/zip"
+    },
+    {
+      "runId": 48657245727,
+      "artifactId": 16462295691,
+      "name": "fin03-review-coeur-01",
+      "bytes": 1530202,
+      "sha256": "sha256:49c5b935e94d86ddc5b6d1bd1ab18b88dcf7201f867cc6703212ea82d31a7cd0",
+      "expiresAt": "2026-12-17T21:59:55Z",
+      "expired": false,
+      "headSha": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16462295691/zip"
+    },
+    {
+      "runId": 48657245727,
+      "artifactId": 16462295647,
+      "name": "fin03-original-coeur-01",
+      "bytes": 108978172,
+      "sha256": "sha256:07ee5c1c8e7552d6103e07151b8e1758eff3cab065e11aa09a8ce2c87a50f794",
+      "expiresAt": "2026-12-17T21:59:40Z",
+      "expired": false,
+      "headSha": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16462295647/zip"
+    },
+    {
+      "runId": 48657245727,
+      "artifactId": 16462246408,
+      "name": "fin03-original-etoile-01",
+      "bytes": 128520581,
+      "sha256": "sha256:845eca59e89c6892bc50e66de921ea62abe5f9e7196b0aec8b316ad589042d1f",
+      "expiresAt": "2026-12-17T22:02:39Z",
+      "expired": false,
+      "headSha": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16462246408/zip"
+    },
+    {
+      "runId": 48657245727,
+      "artifactId": 16461081713,
+      "name": "fin03-review-coeur-02",
+      "bytes": 1588360,
+      "sha256": "sha256:ad92cc7d272d7d2cbf0de57a4ac4b493a4d1fdd7a2b38a53c8820bfd892e6c6f",
+      "expiresAt": "2026-12-17T22:00:10Z",
+      "expired": false,
+      "headSha": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16461081713/zip"
+    },
+    {
+      "runId": 48657245727,
+      "artifactId": 16460662037,
+      "name": "fin03-original-etoile-02",
+      "bytes": 97544997,
+      "sha256": "sha256:5c5fab6ec2a714e53e228b776c118e10d523d9514c5b5e05077f6a32cbd67fe4",
+      "expiresAt": "2026-12-17T22:02:11Z",
+      "expired": false,
+      "headSha": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460662037/zip"
+    },
+    {
+      "runId": 48657245727,
+      "artifactId": 16460618882,
+      "name": "fin03-original-coeur-02",
+      "bytes": 106985941,
+      "sha256": "sha256:98b0827a78ccbf0ab7c2c23464cd555aceebd74ff14ba71c6ea78be446b15916",
+      "expiresAt": "2026-12-17T21:59:51Z",
+      "expired": false,
+      "headSha": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460618882/zip"
+    },
+    {
+      "runId": 48657245727,
+      "artifactId": 16460192282,
+      "name": "fin03-review-etoile-02",
+      "bytes": 1634959,
+      "sha256": "sha256:c3000a54ff80f2b0e2c9e9aa9179514777603b0a6f89a5746bcc68aaf15b3dbf",
+      "expiresAt": "2026-12-17T22:02:30Z",
+      "expired": false,
+      "headSha": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460192282/zip"
     }
   ],
-  "archiveTotalBytes": 1903561646,
+  "archiveTotalBytes": 2352151381,
   "policy": {
     "maxConcurrentJobs": 2,
     "backup": "Copy original and converted archives to owner-approved private storage before expiry; verify SHA-256 after transfer. Do not equate references with backup.",
@@ -505,10 +598,10 @@
     "quota": "Actions billing quota has not been verified."
   },
   "confirmed": {
-    "variants": 76,
-    "essentialGIFs": 1216,
-    "candidateWebPs": 2432,
-    "sourcePortraits": 76,
+    "variants": 93,
+    "essentialGIFs": 1488,
+    "candidateWebPs": 2976,
+    "sourcePortraits": 93,
     "permanentBackup": false,
     "artisticApproval": false
   },
@@ -538,6 +631,22 @@
         16460453558,
         16460001891,
         16458894254
+      ]
+    },
+    "sampledAdditional": {
+      "variants": 33,
+      "essentialMoods": 528,
+      "contactSheets": 66,
+      "sourceFramesReferenced": 8448,
+      "overviewInspected": true,
+      "status": "Three dark overview sheets examined for five middle-frame moods per variant; full-sized and motion approval remain separate",
+      "artifactIds": [
+        16460517536,
+        16460001891,
+        16460453558,
+        16462245235,
+        16462295691,
+        16461081713
       ]
     }
   }
