@@ -44,6 +44,7 @@ import { agentAskReceipts, addAskHistoryAck } from "./040-agent-ask-receipts.js"
 import { addAskRecovery } from "./041-agent-ask-recovery.js";
 import { bindNativeTerminalSessions } from "./042-native-terminal-binding.js";
 import { assertNativeMigrationLineage } from "./lineage-guard.js";
+import { convertDetachedV52 } from "./offline-v52.js";
 import { unifiedMissionSchema } from "./045-unified-mission-schema.js";
 import { unifiedCreativeSchema, assertCompleteCreativeSchema, assertCreativeCopyLineage, unifiedCurrentCreativeSchema, assertCompleteCurrentCreativeSchema } from "./043-unified-creative-schema.js";
 
@@ -199,4 +200,14 @@ export function reconcileCreativeCopy(db: DatabaseSync, dbPath: string): Migrate
     if (d.prepare("PRAGMA integrity_check").get()?.integrity_check !== "ok") throw new Error("Convergence integrity check failed");
   }};
   return migrate(db, dbPath, [step]);
+}
+
+/** Offline-only conversion of the exact MRI01-E/F V52 lineage, preserving the detached input.
+ * The native V45 schema includes its mission/creative DDL; only the terminal binding column is missing.
+ * An unknown or runtime-extended schema is deliberately refused, not guessed or restamped in place.
+ */
+export function reconcileV52Copy(source: string, destination: string) {
+  if (LATEST_VERSION !== 45) throw new Error("Review offline V52 conversion for the new native version");
+  const sourceSteps = [...MIGRATIONS.filter(m => m.version <= 41).map(m => m.up), unifiedMissionSchema, unifiedCurrentCreativeSchema];
+  return convertDetachedV52(source, destination, sourceSteps, MIGRATIONS.map(m => m.up), bindNativeTerminalSessions);
 }
