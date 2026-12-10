@@ -39,27 +39,44 @@ async function openCreate(width = 1280) {
   return { ctx, page, errors, pictures };
 }
 
-test("the picker: 18 shapes, then only the colours of the chosen shape, in French", { skip }, async () => {
+test("the picker: 18 shapes, all 16 labelled colours, explicit unavailable choices in French", { skip }, async () => {
   const { ctx, page, errors } = await openCreate();
   try {
     const shapes = page.locator(".cmp-shapes [role=radio]");
     assert.equal(await shapes.count(), 18);
     const names = await shapes.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
-    assert.deepEqual(names, ["Boule", "Poire", "Cube", "Nuage", "Capsule", "Haricot", "Cœur", "Étoile", "Lune", "Triangle", "Trèfle", "Galet", "Champignon", "Éclair", "Anneau", "Losange", "Fantôme", "Flamme"]);
-    await page.getByRole("radio", { name: "Étoile" }).click();
-    const colours = () => page.locator(".cmp-colors [role=radio]").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
-    assert.deepEqual(await colours(), ["Violet", "Menthe", "Bleu ciel", "Rose", "Jaune", "Turquoise", "Bleu nuit", "Blanc perle", "Charbon"]);
-    // Families are marked: the contrasts start after a gap.
-    assert.equal(await page.locator(".cmp-colors .swatch.is-family-start").getAttribute("aria-label"), "Turquoise");
-    await page.getByRole("radio", { name: "Jaune" }).click();
-    assert.equal(await page.getByRole("radio", { name: "Étoile" }).getAttribute("aria-checked"), "true");
+    const shapeNames = ["Boule", "Poire", "Cube", "Nuage", "Capsule", "Haricot", "Cœur", "Étoile", "Lune", "Triangle", "Trèfle", "Galet", "Champignon", "Éclair", "Anneau", "Losange", "Fantôme", "Flamme"];
+    assert.deepEqual(names.map(n => n.split(" · ")[0]), shapeNames);
+    assert.ok(names.every(n => n.split(" · ").length === 2), "each preview identifies its actual colour");
+    const shape = name => page.locator(".cmp-shapes").getByRole("radio", { name: new RegExp("^" + name + " · ") });
+    const colours = () => page.locator(".cmp-colors [role=radio]").evaluateAll(els => els.map(e => ({ name: e.getAttribute("aria-label"), disabled: e.disabled })));
+    const palette = ["Violet", "Menthe", "Bleu ciel", "Rose", "Jaune", "Pêche", "Corail", "Lilas", "Rouge cerise", "Orange", "Jaune soleil", "Émeraude", "Turquoise", "Bleu nuit", "Blanc perle", "Charbon"];
+    const available = async expected => {
+      const actual = await colours();
+      assert.deepEqual(actual.map(c => c.name), palette);
+      assert.deepEqual(actual.filter(c => !c.disabled).map(c => c.name), expected);
+      assert.deepEqual(actual.filter(c => c.disabled).map(c => c.name), palette.filter(c => !expected.includes(c)));
+    };
+    const preview = id => page.waitForFunction(id => [...document.querySelectorAll(".create-preview img")].some(i => i.currentSrc.endsWith("/" + id + ".webp") && i.complete && i.naturalWidth > 0), id);
+    await shape("Étoile").click();
+    await available(["Violet", "Menthe", "Bleu ciel", "Rose", "Jaune", "Turquoise", "Bleu nuit", "Blanc perle", "Charbon"]);
+    assert.deepEqual(await page.locator(".cmp-colors .swatch.is-family-start").evaluateAll(els => els.map(e => e.getAttribute("aria-label"))), ["Rouge cerise", "Turquoise"]);
+    await page.locator(".cmp-colors").getByRole("radio", { name: "Jaune", exact: true }).click();
+    assert.equal(await shape("Étoile").getAttribute("aria-checked"), "true");
     assert.match(await page.locator(".cmp-name").textContent(), /Étoile · Jaune/);
-    // The big preview follows the choice.
-    await page.waitForFunction(() => [...document.querySelectorAll(".create-preview img")].some((i) => /etoile-jaune\.webp$/.test(i.currentSrc) && i.complete && i.naturalWidth > 0));
-    // A shape without yellow: the nearest colour it has.
-    await page.getByRole("radio", { name: "Lune" }).click();
-    assert.deepEqual(await colours(), ["Violet", "Menthe", "Bleu ciel", "Rose", "Turquoise", "Bleu nuit", "Blanc perle", "Charbon"]);
+    await preview("etoile-jaune");
+    // Selecting a shape with no yellow does NOT save or display a different companion.
+    await shape("Lune").click();
+    await available(["Violet", "Menthe", "Bleu ciel", "Rose", "Turquoise", "Bleu nuit", "Blanc perle", "Charbon"]);
+    assert.equal(await shape("Lune").getAttribute("aria-checked"), "true");
+    assert.equal((await page.locator(".cmp-name").textContent()).trim(), "Lune");
+    assert.equal(await page.locator(".cmp-colors [aria-checked=true]").count(), 0);
+    assert.equal(await page.locator(".cmp-colors").getByRole("radio", { name: "Jaune", exact: true }).isDisabled(), true);
+    await preview("etoile-jaune");
+    // Only the explicit choice changes the identity.
+    await page.locator(".cmp-colors").getByRole("radio", { name: "Rose", exact: true }).click();
     assert.match(await page.locator(".cmp-name").textContent(), /Lune · Rose/);
+    await preview("lune-rose");
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 });
