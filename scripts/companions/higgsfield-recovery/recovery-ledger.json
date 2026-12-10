@@ -108,8 +108,12 @@
         "haricot-cerise",
         "haricot-violet"
       ],
-      "status": "workflow_committed",
-      "workflowCommit": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc"
+      "status": "partially_recovered",
+      "workflowCommit": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc",
+      "confirmedShapes": [
+        "nuage"
+      ],
+      "runId": 48655530436
     },
     {
       "stage": 4,
@@ -356,9 +360,53 @@
       "expired": false,
       "headSha": "3ecdbee1e12dc6f625213bfab70026fbcb6395a0",
       "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16457499640/zip"
+    },
+    {
+      "runId": 48655530436,
+      "artifactId": 16460865418,
+      "name": "fin03-review-nuage-02",
+      "bytes": 2165883,
+      "sha256": "sha256:b66428e7779845349beaac263db713cce5825fa13df398ac0ee07c28f0832d7a",
+      "expiresAt": "2026-12-17T21:52:00Z",
+      "expired": false,
+      "headSha": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460865418/zip"
+    },
+    {
+      "runId": 48655530436,
+      "artifactId": 16460490386,
+      "name": "fin03-original-nuage-01",
+      "bytes": 130611138,
+      "sha256": "sha256:249c9beeabddb3595e020839531acced20aec7325062217f2d4f3594db15d6f9",
+      "expiresAt": "2026-12-17T21:50:57Z",
+      "expired": false,
+      "headSha": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460490386/zip"
+    },
+    {
+      "runId": 48655530436,
+      "artifactId": 16458894254,
+      "name": "fin03-review-nuage-01",
+      "bytes": 2084410,
+      "sha256": "sha256:083886591c22b8207dd4ac45b85043014b69cc906fee03b51f89d0bf47fa04af",
+      "expiresAt": "2026-12-17T21:51:18Z",
+      "expired": false,
+      "headSha": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16458894254/zip"
+    },
+    {
+      "runId": 48655530436,
+      "artifactId": 16458214607,
+      "name": "fin03-original-nuage-02",
+      "bytes": 137306287,
+      "sha256": "sha256:af8e771f44e8cf1d5287d615a7ed3267a73dee72fe6d05a60a87bd16c9496339",
+      "expiresAt": "2026-12-17T21:51:34Z",
+      "expired": false,
+      "headSha": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16458214607/zip"
     }
   ],
-  "archiveTotalBytes": 1022274115,
+  "archiveTotalBytes": 1294441833,
   "policy": {
     "maxConcurrentJobs": 2,
     "backup": "Copy original and converted archives to owner-approved private storage before expiry; verify SHA-256 after transfer. Do not equate references with backup.",
@@ -366,11 +414,26 @@
     "quota": "Actions billing quota has not been verified."
   },
   "confirmed": {
-    "variants": 39,
-    "essentialGIFs": 624,
-    "candidateWebPs": 1248,
-    "sourcePortraits": 39,
+    "variants": 51,
+    "essentialGIFs": 816,
+    "candidateWebPs": 1632,
+    "sourcePortraits": 51,
     "permanentBackup": false,
     "artisticApproval": false
+  },
+  "reviewEvidence": {
+    "nuage": {
+      "variants": 12,
+      "essentialMoods": 192,
+      "sourceFramesReferenced": 3072,
+      "contactSheets": 24,
+      "comparisonSamplePairs": 576,
+      "overviewInspected": true,
+      "status": "Visual overview on light and dark backgrounds checked; full size and motion approval remain separate",
+      "artifactIds": [
+        16458894254,
+        16460865418
+      ]
+    }
   }
 }
