@@ -1246,7 +1246,7 @@
   "backupProcedure": {
     "path": "scripts/companions/higgsfield-recovery/backup-archives.py",
     "commit": "b4d194ff72fe367e7d085a3082e785fd95edd947",
-    "status": "Resumable copy and offline verification tested locally, permanent destination not selected",
+    "status": "Owner-authorized private Google Drive partial backup",
     "scriptSHA256": "bc406a311a6db3db240372f36683d8517e45afcf9c945bc382d26c71a9226b21",
     "localTest": {
       "archiveIds": [
@@ -1262,6 +1262,33 @@
       "corruptionRefusedWithoutOverwrite": true,
       "remoteDownloadNotTested": true,
       "storage": "Temporary test directory; not a permanent backup"
+    },
+    "drive": {
+      "folderId": "1uuooZlj7jv59betYBZekrsBe7f5V54CJ",
+      "folderUrl": "https://drive.google.com/drive/folders/1uuooZlj7jv59betYBZekrsBe7f5V54CJ",
+      "verifiedArchives": 43,
+      "expectedArchives": 73,
+      "verifiedOriginalBytes": 1111740138,
+      "remainingArchives": 30,
+      "receiptCommit": "795c0e7260c11f06b8f8c67af40fbae759c4d72f",
+      "receiptPath": "scripts/companions/higgsfield-recovery/drive-backup-receipt.json",
+      "extras": [
+        {
+          "name": "fin03-pilot-matte-candidates.zip",
+          "driveId": "1SnuamP9wXTssrnxMCwttMZMbsDMI3Mhg",
+          "bytes": 201760,
+          "sha256": "46c71a3cb80085540d005fd0fed9cdedbcffae2a3641e984fc9fbf406d42d377",
+          "private": true
+        },
+        {
+          "name": "fin03-111-portraits-candidats.zip",
+          "driveId": "1C6c0GqPSw82x1K7wdXJXLB67B7-q-r-d",
+          "bytes": 1559960,
+          "sha256": "c7a461551e47292e64714e263d84512e6f925261ed99a7d177c3ef8cac51ac0b",
+          "private": true
+        }
+      ],
+      "complete": false
     }
   },
   "bonusRecovery": {
@@ -1325,13 +1352,13 @@
         "minimumShortfall": 371.31,
         "quoteLimit": "No media imported; revalidate actual reference-based requests before generation",
         "unlimitedAvailable": false,
-        "authorizedMaxCredits": 0
+        "authorizedMaxCredits": 18
       },
       "pilot": {
         "companions": 3,
         "moods": 6,
         "maxRequests": 18,
-        "status": "Three references selected and checked on dark and light backgrounds; not approved. Ground shadows and edge contamination remain; no generation authorized.",
+        "status": "Owner authorizes maximum 18 credits only after artistic validation; residual portrait artifacts still block generation.",
         "targets": [
           {
             "id": "coeur-cerise",
@@ -1357,7 +1384,9 @@
           "joy",
           "ninja_poof"
         ],
-        "submitted": 0
+        "submitted": 0,
+        "budgetAuthorized": 18,
+        "spentCredits": 0
       }
     }
   },
