@@ -237,8 +237,13 @@
         "anneau-rose",
         "anneau-orange"
       ],
-      "status": "workflow_committed",
-      "workflowCommit": "a8bd8dc4ea613ddbcc51cf11f5d1c4d4db81dd12"
+      "status": "partially_recovered",
+      "workflowCommit": "a8bd8dc4ea613ddbcc51cf11f5d1c4d4db81dd12",
+      "confirmedShapes": [
+        "champignon",
+        "eclair"
+      ],
+      "runId": 48662585285
     },
     {
       "stage": 7,
@@ -773,9 +778,97 @@
       "expired": false,
       "headSha": "2a639a259869192fc1ca798d11ab122d5a7f156a",
       "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460639534/zip"
+    },
+    {
+      "runId": 48662585285,
+      "artifactId": 16464751679,
+      "name": "fin03-original-eclair-02",
+      "bytes": 95749643,
+      "sha256": "sha256:2285e3f197a3d2597d5616ce6844c942f199fc8e8aa29e51b00a8148b391b7e0",
+      "expiresAt": "2026-12-17T22:31:51Z",
+      "expired": false,
+      "headSha": "a8bd8dc4ea613ddbcc51cf11f5d1c4d4db81dd12",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16464751679/zip"
+    },
+    {
+      "runId": 48662585285,
+      "artifactId": 16464705457,
+      "name": "fin03-review-eclair-01",
+      "bytes": 1971699,
+      "sha256": "sha256:5694bf13ba138ef0bd3010926764160b330f8c2781a77bfd53dc2ad232d15778",
+      "expiresAt": "2026-12-17T22:31:22Z",
+      "expired": false,
+      "headSha": "a8bd8dc4ea613ddbcc51cf11f5d1c4d4db81dd12",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16464705457/zip"
+    },
+    {
+      "runId": 48662585285,
+      "artifactId": 16464325569,
+      "name": "fin03-review-champignon-02",
+      "bytes": 1597221,
+      "sha256": "sha256:48cc3cb39ecfa521145ad9153b0af95b9baacf90473db1683b4d45c81f24f53d",
+      "expiresAt": "2026-12-17T22:29:19Z",
+      "expired": false,
+      "headSha": "a8bd8dc4ea613ddbcc51cf11f5d1c4d4db81dd12",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16464325569/zip"
+    },
+    {
+      "runId": 48662585285,
+      "artifactId": 16464066180,
+      "name": "fin03-review-champignon-01",
+      "bytes": 2047668,
+      "sha256": "sha256:d4762558833013dae9319395062b4cd0e46e6050b600c486148421a971bbefca",
+      "expiresAt": "2026-12-17T22:29:53Z",
+      "expired": false,
+      "headSha": "a8bd8dc4ea613ddbcc51cf11f5d1c4d4db81dd12",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16464066180/zip"
+    },
+    {
+      "runId": 48662585285,
+      "artifactId": 16464046113,
+      "name": "fin03-original-champignon-01",
+      "bytes": 135565091,
+      "sha256": "sha256:0fa89a004b09aa7b99b9768aebbd2656cc178b96d8bb29ab82707b8195777dea",
+      "expiresAt": "2026-12-17T22:29:30Z",
+      "expired": false,
+      "headSha": "a8bd8dc4ea613ddbcc51cf11f5d1c4d4db81dd12",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16464046113/zip"
+    },
+    {
+      "runId": 48662585285,
+      "artifactId": 16464026295,
+      "name": "fin03-original-eclair-01",
+      "bytes": 129347273,
+      "sha256": "sha256:5ab349fabcb7da3644b3be751d727e56eaa82bc607f0a3bc4e25f908aea29d4b",
+      "expiresAt": "2026-12-17T22:31:04Z",
+      "expired": false,
+      "headSha": "a8bd8dc4ea613ddbcc51cf11f5d1c4d4db81dd12",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16464026295/zip"
+    },
+    {
+      "runId": 48662585285,
+      "artifactId": 16463711893,
+      "name": "fin03-review-eclair-02",
+      "bytes": 1576968,
+      "sha256": "sha256:25b4dd9240f912f1feed784fbb2ae1e243ca6a9942bb5e17baa22ddc4eeb1779",
+      "expiresAt": "2026-12-17T22:32:10Z",
+      "expired": false,
+      "headSha": "a8bd8dc4ea613ddbcc51cf11f5d1c4d4db81dd12",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16463711893/zip"
+    },
+    {
+      "runId": 48662585285,
+      "artifactId": 16463421362,
+      "name": "fin03-original-champignon-02",
+      "bytes": 104428952,
+      "sha256": "sha256:9217913b83b3dacd21ec4cf1fc59a80d9f854cc9e3a79b075212b8e3eb0bc70a",
+      "expiresAt": "2026-12-17T22:29:05Z",
+      "expired": false,
+      "headSha": "a8bd8dc4ea613ddbcc51cf11f5d1c4d4db81dd12",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16463421362/zip"
     }
   ],
-  "archiveTotalBytes": 3209711309,
+  "archiveTotalBytes": 3681995824,
   "policy": {
     "maxConcurrentJobs": 2,
     "backup": "Copy original and converted archives to owner-approved private storage before expiry; verify SHA-256 after transfer. Do not equate references with backup.",
@@ -783,10 +876,10 @@
     "quota": "Actions billing quota has not been verified."
   },
   "confirmed": {
-    "variants": 126,
-    "essentialGIFs": 2016,
-    "candidateWebPs": 4032,
-    "sourcePortraits": 126,
+    "variants": 144,
+    "essentialGIFs": 2304,
+    "candidateWebPs": 4608,
+    "sourcePortraits": 144,
     "permanentBackup": false,
     "artisticApproval": false
   },
@@ -874,6 +967,22 @@
         16462666367,
         16461804464,
         16460639534
+      ]
+    },
+    "triangleCloverPebble": {
+      "variants": 25,
+      "essentialMoods": 400,
+      "contactSheets": 50,
+      "sourceFramesReferenced": 6400,
+      "overviewInspected": true,
+      "status": "All three dark overview sheets examined for five middle-frame moods per variant; full-sized and motion approval remain separate",
+      "artifactIds": [
+        16464065090,
+        16460639534,
+        16462666367,
+        16463400839,
+        16464710375,
+        16461804464
       ]
     }
   },
