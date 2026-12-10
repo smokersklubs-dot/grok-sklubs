@@ -419,8 +419,9 @@ function PermissionsSection() {
 
 /* ---------- Connectors ---------- */
 
-function ConnectorsSection() {
+export function ConnectorsSection() {
   const connectors = useStore((s) => s.connectors);
+  const connectorsError = useStore((s) => s.connectorsError);
   const native = useNative();
   const { loadConnectors, closeAppSettings, openModal } = useStore.getState();
   const t = useT();
@@ -441,7 +442,8 @@ function ConnectorsSection() {
         </div>
         <button type="button" className="btn btn-small" onClick={manage}>{t("apps.manage")}</button>
       </div>
-      {!connectors && <Loading />}
+      {connectorsError && <div className="fin-dest-actions"><ErrorNote>{connectorsError}</ErrorNote><button type="button" className="btn btn-small" onClick={()=>void loadConnectors()}>{t("common.tryAgain")}</button></div>}
+      {!connectors && !connectorsError && <Loading />}
       {native && native.accounts.length > 0 && (
         <ul className="list">
           {native.accounts.map((a) => (

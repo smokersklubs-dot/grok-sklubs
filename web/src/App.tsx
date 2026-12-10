@@ -1,5 +1,6 @@
 import { VideoStudio } from "./components/VideoStudio";
 import { WorkflowStudio } from "./components/WorkflowStudio";
+import { KnowledgeDestination, AppsDestination } from "./components/NativeResourceDestinations";
 import { isAppPath, NotFound } from "./components/NotFound";
 import { AskDialogHost } from "./components/AskDialog";
 import { WorkspaceDock } from "./components/WorkspaceDock";
@@ -164,7 +165,7 @@ function Shell() {
       <SiteAnnouncementBanner />
       <UpdateReady />
       <Sidebar />
-      <ErrorBoundary area="main" resetKey={view}>{view === "workflow" ? <WorkflowStudio /> : view === "tasks" ? <TasksView /> : view === "inbox" ? <InboxView /> : view === "docs" ? <LiveDocsView /> : view === "today" ? <TodayView /> : view === "command" ? <CommandView /> : view === "surveillance" && sentinel ? <SurveillanceView /> : view === "announcements" && author ? <AnnouncementsView /> : <ChatView />}</ErrorBoundary>
+      <ErrorBoundary area="main" resetKey={view}>{view === "workflow" ? <WorkflowStudio /> : view === "knowledge" ? <KnowledgeDestination /> : view === "apps" ? <AppsDestination /> : view === "tasks" ? <TasksView /> : view === "inbox" ? <InboxView /> : view === "docs" ? <LiveDocsView /> : view === "today" ? <TodayView /> : view === "command" ? <CommandView /> : view === "surveillance" && sentinel ? <SurveillanceView /> : view === "announcements" && author ? <AnnouncementsView /> : <ChatView />}</ErrorBoundary>
       {activeArtifact && <WorkspaceDock active={activeArtifact}/>}
       {modal?.kind === "videoStudio" && <VideoStudio onClose={close}/>}
       {showSide && sideBots.map((id) => <ErrorBoundary key={id} area="side"><SideChat botId={id} /></ErrorBoundary>)}<ChatLayoutsHost />

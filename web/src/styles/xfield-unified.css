@@ -50,3 +50,14 @@
   :root .main.wf-studio > .wf-xfield, :root .unified-studio .us-head { background-image: none; }
 }
 @media (forced-colors:active) { :root .unified-studio .us-entry { box-shadow: none; } }
+
+/* Seven destinations mapped onto existing FIN03 native views; the original conversations list stays separate. */
+.fin-dest-nav { flex:0 1 auto; min-height:0; max-height: min(58vh, 500px); overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.fin-dest-nav .nav-row-label { min-width:0; text-align:start; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.fin-dest-secondary { border-block-start:1px solid var(--border); margin-block-start:5px; padding-block-start:5px; }
+.fin-dest-row.is-active { font-weight:650; }
+.fin-dest-actions { display:flex; flex-wrap:wrap; gap:var(--sp-3); align-items:center; margin-block-end:var(--sp-6); }
+.fin-dest-actions .btn { display:inline-flex; align-items:center; gap:var(--sp-2); }
+.fin-resource-view .fin-resource-card { border:1px solid var(--border); border-radius:var(--r-lg); background:var(--surface); box-shadow:var(--e-1); min-width:0; }
+@media (max-width:720px) { .fin-dest-nav { max-height: min(55dvh, 500px); } .fin-resource-view .fin-resource-card { padding:var(--sp-5); } }
+@media (forced-colors:active) { .fin-resource-view .fin-resource-card { box-shadow:none; } }

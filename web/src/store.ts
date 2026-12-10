@@ -1,6 +1,7 @@
 import { MAX_UPLOAD_BYTES, MAX_ATTACHMENTS } from "../../server/src/uploadlimits";
 import { changeTab, handleArtifactRows, type ArtifactTab } from "./lib/artifactTabs"; import { setPagesOrigin } from "./lib/pagesOrigin"; import { mayLeaveAllArtifacts } from "./lib/reactArtifact";
 import { create } from "zustand";
+import { nativeViewFromAddress, type NativeView } from "./lib/nativeDestinations";
 import { api, apiUpload, errText, setUnauthorizedHandler, type Upload } from "./api";
 import { getLocale, isLocale, setLocale as applyLocale, t } from "./i18n";
 import { notifyBot } from "./lib/notify";
@@ -200,7 +201,7 @@ interface Store {
   history: HistoryTarget | null;
 
   selectedId: string | null;
-  view: "chat" | "tasks" | "today" | "surveillance" | "announcements" | "command" | "inbox" | "docs" | "workflow"; // "inbox": « À valider » (L139)
+  view: NativeView; // "inbox": « À valider » (L139)
   detailsOpen: boolean;
   sidebarCollapsed: boolean;
   mobileNav: boolean;
@@ -261,7 +262,7 @@ interface Store {
   removeUpload(botId: string, id: string): void;
   clearUploads(botId: string, ids: string[]): void;
   setTheme(theme: Theme): void;
-  setView(view: "chat" | "tasks" | "today" | "surveillance" | "announcements" | "command" | "inbox" | "docs" | "workflow"): void;
+  setView(view: NativeView): void;
   toggleDetails(open?: boolean): void;
   toggleSidebar(): void;
   setMobileNav(open: boolean): void;
@@ -434,9 +435,10 @@ export const useStore = create<Store>((set, get) => ({
     // Opened from the daily digest (/?view=today): the Today page; from a Sentinelle alert (/?view=surveillance): Surveillance.
     const wantedView = new URLSearchParams(window.location.search).get("view");
     // « Centre de commandement »: /?view=command.
-    if (wantedView === "today" || wantedView === "surveillance" || wantedView === "command" || wantedView === "docs") { // "docs": L178 shared documents
-      get().setView(wantedView);
-      window.history.replaceState(null, "", window.location.pathname);
+    const destinationView = nativeViewFromAddress(wantedView);
+    if (destinationView) {
+      get().setView(destinationView);
+      const url = new URL(window.location.href); url.searchParams.delete("view"); window.history.replaceState(null, "", url);
     }
     // L44: a security notification (/?view=security) opens Settings → Permissions → Sécurité; « Ce n'est pas moi » (/?view=account) the password.
     if (wantedView === "security" || wantedView === "account") { get().openAppSettings(wantedView === "security" ? "permissions" : "account"); window.history.replaceState(null, "", window.location.pathname); }
