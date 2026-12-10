@@ -18,14 +18,14 @@ export const MAX_HELPERS = 4;
  * Puts a message from one bot into another bot's chat and wakes the recipient. `tainted`: the sender had
  * read outside content, so the recipient's turn is careful from the start (the message may carry it).
  */
-export function deliverBotMessage(from: BotRecord, to: BotRecord, raw: string, depth: number, tainted = false, request = false, onStored?: (jobId: number) => void) {
+export function deliverBotMessage(from: BotRecord, to: BotRecord, raw: string, depth: number, tainted = false, request = false, onStored?: (jobId: number) => void, missionTask?: import("./turn-request.js").MissionTaskRef) {
   if (from.userId !== to.userId) throw new Error("Cross-account agent handoff refused");
   const text = scrubHandoff(from.userId, raw);
   const ownThread = request && laneCap(to.id) > 1 && !to.parentId;
   // Lanes (lanes.ts): where the bot runs several tasks at once, a teammate's REQUEST is worked on in the thread under its
   // message, so it never holds the owner's main chat. A report coming back (a helper's, an answer) stays in the main chat:
   // the bot passes it on to the owner there.
-  persistHandoff(from, to, text, seq => ({ kind: "bot", fromName: from.name, text, depth: depth + 1, tainted, ...(request ? {} : { report: true }), ...(ownThread ? { thread: seq } : {}) }), onStored);
+  persistHandoff(from, to, text, seq => ({ kind: "bot", fromName: from.name, text, depth: depth + 1, tainted, ...(missionTask?{missionTask}:{}), ...(request ? {} : { report: true }), ...(ownThread ? { thread: seq } : {}) }), onStored);
 }
 
 /** One native SQLite transaction for the visible message and its durable queue row.
