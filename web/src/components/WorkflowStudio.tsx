@@ -178,7 +178,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
       const result=await request<{chantierId:string;executionAuthorized:false}>("POST","/workflow-drafts/"+encodeURIComponent(current.draft.id)+"/chantier-proposal",{expectedRevision:current.revision});
       if(useStore.getState().user?.id!==accountId)return;
       const id=preparedChantierId(result);
-      if(!id){setError(t("cap.reason.loadFailed"));return;}
+      if(!id){setError(t("localTools.status.unavailable"));return;}
       setMonitorEpoch(n=>n+1);openChantiers({kind:"page",id});
     }catch(e){setError(errText(e));}finally{setBusy(false);}
   }
@@ -229,7 +229,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
       <button type="button" className="btn" onClick={()=>openBoard("flows")}><Icon name="hook" size={16}/>{t("board.tab.flows")}</button>
     </div>
     {error && <div className="wf-alert" role="alert">{error}</div>}
-    {!drafts && error && <button className="btn btn-small" type="button" disabled={busy} onClick={()=>{setBusy(true);setError("");void refresh().catch(e=>setError(errText(e))).finally(()=>setBusy(false));}}>{t("cap.action.retry")}</button>}
+    {!drafts && error && <button className="btn btn-small" type="button" disabled={busy} onClick={()=>{setBusy(true);setError("");void refresh().catch(e=>setError(errText(e))).finally(()=>setBusy(false));}}>{t("localTools.retry")}</button>}
     {notice && <div className="wf-success" role="status">{notice}</div>}
     <div className="wf-layout">
       <aside className="wf-list wf-card" aria-label="Mes workflows">
