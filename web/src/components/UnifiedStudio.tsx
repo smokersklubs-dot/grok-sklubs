@@ -40,7 +40,7 @@ function StudioPanel({accountId}:{accountId:string}){
  const entries:Entry[]=[
   {id:"chat",title:t.chat,description:t.chatDesc,icon:"thread",action:chat,disabled:!bot},
   {id:"missions",title:t.missions,description:t.missionsDesc,icon:"target",action:()=>openChantiers({kind:"list"}),disabled:!bot},
-  {id:"developer",title:t.dev,description:t.devDesc,icon:"terminal",action:()=>openBoard("board"),disabled:!bot},
+  {id:"developer",title:t.dev,description:t.devDesc,icon:"terminal",action:()=>useStore.getState().setView("developer"),disabled:!bot},
   {id:"creative",title:t.creative,description:t.creativeDesc,icon:"play",action:()=>useStore.getState().openModal({kind:"videoStudio"}),disabled:!bot},
   {id:"avatar",title:t.avatar,description:t.avatarDesc,icon:"smile",action:()=>withBot(id=>useStore.getState().openBotSettings(id,"general")),disabled:!bot},
   {id:"automations",title:t.auto,description:t.autoDesc,icon:"clock",action:()=>openBoard("automations"),disabled:!bot},

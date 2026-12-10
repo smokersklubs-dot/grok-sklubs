@@ -2,6 +2,7 @@ import { VideoStudio } from "./components/VideoStudio";
 import { WorkflowStudio } from "./components/WorkflowStudio";
 import { SocialStudio } from "./components/SocialStudio";
 import { DesignStudio } from "./components/design/DesignStudio";
+import { DeveloperStudio } from "./components/DeveloperStudio";
 import { KnowledgeDestination, AppsDestination } from "./components/NativeResourceDestinations";
 import { isAppPath, NotFound } from "./components/NotFound";
 import { AskDialogHost } from "./components/AskDialog";
@@ -167,7 +168,7 @@ function Shell() {
       <SiteAnnouncementBanner />
       <UpdateReady />
       <Sidebar />
-      <ErrorBoundary area="main" resetKey={view}>{view === "design" ? <DesignStudio /> : view === "social" ? <SocialStudio /> : view === "workflow" ? <WorkflowStudio /> : view === "knowledge" ? <KnowledgeDestination /> : view === "apps" ? <AppsDestination /> : view === "tasks" ? <TasksView /> : view === "inbox" ? <InboxView /> : view === "docs" ? <LiveDocsView /> : view === "today" ? <TodayView /> : view === "command" ? <CommandView /> : view === "surveillance" && sentinel ? <SurveillanceView /> : view === "announcements" && author ? <AnnouncementsView /> : <ChatView />}</ErrorBoundary>
+      <ErrorBoundary area="main" resetKey={view}>{view === "developer" ? <DeveloperStudio /> : view === "design" ? <DesignStudio /> : view === "social" ? <SocialStudio /> : view === "workflow" ? <WorkflowStudio /> : view === "knowledge" ? <KnowledgeDestination /> : view === "apps" ? <AppsDestination /> : view === "tasks" ? <TasksView /> : view === "inbox" ? <InboxView /> : view === "docs" ? <LiveDocsView /> : view === "today" ? <TodayView /> : view === "command" ? <CommandView /> : view === "surveillance" && sentinel ? <SurveillanceView /> : view === "announcements" && author ? <AnnouncementsView /> : <ChatView />}</ErrorBoundary>
       {activeArtifact && <WorkspaceDock active={activeArtifact}/>}
       {modal?.kind === "videoStudio" && <VideoStudio onClose={close}/>}
       {showSide && sideBots.map((id) => <ErrorBoundary key={id} area="side"><SideChat botId={id} /></ErrorBoundary>)}<ChatLayoutsHost />

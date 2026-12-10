@@ -1,15 +1,23 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 const TerminalSnapshot = lazy(() => import("./TerminalSnapshot"));
-import { api, enc, errText } from "../api";
+import { api as nativeApi, enc, errText } from "../api";
+import { useStore } from "../store";
 import { useT } from "../i18n";
 import { openTerminalStream } from "../lib/native-terminal-stream";
 type View = { enabled: boolean; online: boolean; sessions: string[]; id?: string; output?: string; styledOutput?: string; unavailable?: boolean; operationBlocked?: boolean; policy?: {limit:number;lifetimeSeconds:number} };
 
-export function NativeTerminalPanel({ botId }: { botId: string }) {
-  return <ScopedTerminalPanel key={botId} botId={botId}/>;
+export function NativeTerminalPanel({ botId, showUnavailable=false }: { botId: string; showUnavailable?:boolean }) {
+  const account=useStore(s=>s.user?.id);
+  return account?<ScopedTerminalPanel key={account+":"+botId} botId={botId} account={account} showUnavailable={showUnavailable}/>:null;
 }
 
-function ScopedTerminalPanel({ botId }: { botId: string }) {
+function ScopedTerminalPanel({ botId, account, showUnavailable }: { botId: string; account:string; showUnavailable:boolean }) {
+  const api=async<T=unknown>(method:string,path:string,body?:unknown,signal?:AbortSignal):Promise<T>=>{
+    if(useStore.getState().user?.id!==account)throw Error("Account changed.");
+    const result=await nativeApi<T>(method,path,body,signal,account);
+    if(useStore.getState().user?.id!==account)throw Error("Account changed.");
+    return result;
+  };
   const t = useT();
   const base = "/bots/" + enc(botId) + "/terminals";
   const [view, setView] = useState<View | null>(null);
@@ -27,10 +35,10 @@ function ScopedTerminalPanel({ botId }: { botId: string }) {
   const [reconnect,setReconnect]=useState(0);
   useEffect(()=>{
     setConnected(false);
-    if(!selected)return;
+    if(!selected||useStore.getState().user?.id!==account)return;
     const s=openTerminalStream(botId,selected,setOutput,setConnected);stream.current=s;
     return ()=>{stream.current=null;s.dispose();};
-  },[botId,selected,reconnect]);
+  },[botId,account,selected,reconnect]);
   useEffect(() => {
     active.current = true;
     const ac = new AbortController();
@@ -51,15 +59,15 @@ function ScopedTerminalPanel({ botId }: { botId: string }) {
     if (active.current) { setView(r); setOutput(r.styledOutput ?? r.output ?? ""); setSelected(id); }
   };
   const input = async (value:{text:string}|{key:string})=>{
-    if (!active.current) throw Error("Terminal view closed.");
+    if (!active.current || useStore.getState().user?.id!==account) throw Error("Terminal view closed.");
     if(stream.current?.ready()) await stream.current.input(value);
     else await api("POST",path(selected)+"/input",value);
   };
-  if (!view?.enabled) return error ? <p role="alert" className="card-error">{error}</p> : null;
+  if (!view?.enabled) return error ? <p role="alert" className="card-error">{error}</p> : showUnavailable ? <p role="status" className="muted">{view ? t("localTools.status.unavailable") : t("common.loading")}</p> : null;
   const limit = view.policy?.limit ?? 4;
   const minutes = (view.policy?.lifetimeSeconds ?? 3600) / 60;
   const unavailable = !!view.unavailable || !!view.operationBlocked;
-  return <section className="jobs" aria-label={t("terminal.title")}>
+  return <section className="jobs dev-terminal" aria-label={t("terminal.title")}>
     <p className="jobs-head">{t("terminal.title")}</p>
     <p className="muted wb-small">{t("terminal.limit", {n: String(limit), minutes: String(Math.round(minutes * 100) / 100)})}</p>
     <div className="wb-card-actions">
@@ -93,7 +101,7 @@ function ScopedTerminalPanel({ botId }: { botId: string }) {
         <TerminalSnapshot key={selected} output={output} label={t("terminal.output")}/>
         <span className="muted wb-small" aria-label="WebSocket">{connected ? "WS · live" : "HTTP"}</span>
       </Suspense>
-      <form onSubmit={e => { e.preventDefault(); const text=draft; if(!text.trim()) return; void act(async () => {
+      <form className="dev-terminal-input" onSubmit={e => { e.preventDefault(); const text=draft; if(!text.trim()) return; void act(async () => {
         await input({text}); if(active.current) setDraft(""); await capture(selected);
       }); }}>
         <input aria-label={t("terminal.input")} placeholder={t("terminal.input")} autoComplete="off" spellCheck={false} value={draft} maxLength={4096} onChange={e=>setDraft(e.target.value)} disabled={busy}/>
