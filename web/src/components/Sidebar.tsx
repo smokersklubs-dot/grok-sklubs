@@ -425,6 +425,19 @@ export function Sidebar() {
           {!collapsed && waiting > 0 && <span className="count-badge is-attention" aria-label={tn("sidebar.tasksWaiting", waiting)}>{waiting}</span>}
         </button>
 
+        {/* WF01: real draft CRUD + dry-run page, mounted inside the existing app shell. */}
+        <button
+          type="button"
+          className={`nav-row ${view === "workflow" ? "is-active" : ""}`}
+          onClick={() => setView(view === "workflow" ? "chat" : "workflow")}
+          aria-pressed={view === "workflow"}
+          title={collapsed ? "Automatisations" : undefined}
+          aria-label={collapsed ? "Automatisations" : undefined}
+        >
+          <span className="nav-row-icon"><Icon name="hook" size={19} /></span>
+          {!collapsed && <span className="nav-row-label">Automatisations</span>}
+        </button>
+
         <div className="sidebar-scroll"><WorkingBar collapsed={collapsed} />
           {primary && (
             <div className="primary-project-wrap">
