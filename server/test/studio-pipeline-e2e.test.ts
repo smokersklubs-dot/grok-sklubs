@@ -4,7 +4,7 @@ import { mustRun } from "./require-env.js";
 import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { Hono } from "hono";
 
 /**
@@ -32,7 +32,13 @@ delete process.env.VOICE_LOCAL;
 
 const found = (cmd: string, args = ["-version"]) => { try { return spawnSync(cmd, args, { stdio: "ignore", timeout: 20_000 }).status === 0; } catch { return false; } };
 const python = process.env.STUDIO_E2E_PYTHON || "python3";
-const chrome = ["chromium", "google-chrome", "google-chrome-stable", "chromium-browser"].find(c => found(c, ["--version"]));
+// Resolve the real launcher before adding our chromium shim to PATH. A bare
+// "chromium" would otherwise exec the shim itself forever.
+const chrome = ["chromium", "google-chrome", "google-chrome-stable", "chromium-browser"].map(c => {
+  const resolved = spawnSync("sh", ["-c", 'command -v "$1"', "sh", c], { encoding: "utf8", timeout: 20_000 });
+  const executable = resolved.stdout?.trim();
+  return resolved.status === 0 && executable && isAbsolute(executable) && found(executable, ["--version"]) ? executable : undefined;
+}).find(Boolean);
 const missing = !found("ffmpeg") ? "ffmpeg is not installed" : !found("ffprobe") ? "ffprobe is not installed"
   : !found(python, ["-c", "import json"]) ? python + " is not installed" : "";
 const renderMissing = missing || (!chrome ? "Chrome or Chromium is not installed"
@@ -55,7 +61,12 @@ const bot = bots.create(alice.id, { name: "Monteur" });
 // The desktop: the same template, run here; its library is this test's library folder instead of /root/libraries.
 const shim = join(work, "bin");
 mkdirSync(shim, { recursive: true });
-if (chrome) { writeFileSync(join(shim, "chromium"), `#!/bin/sh\nexec ${chrome} "$@"\n`); chmodSync(join(shim, "chromium"), 0o755); }
+const chromeLog = join(work, "chromium.stderr");
+const shellQuote = (value: string) => "'" + value.replaceAll("'", "'\\''") + "'";
+if (chrome) {
+  writeFileSync(join(shim, "chromium"), `#!/bin/sh\nexec ${shellQuote(chrome)} "$@" 2>>${shellQuote(chromeLog)}\n`);
+  chmodSync(join(shim, "chromium"), 0o755);
+}
 type Opts = { input?: string; signal?: AbortSignal; maxBytes?: number; output?: (chunk: Buffer) => Promise<void> };
 const runs: { template: string; seconds: number }[] = [];
 setStudioExecForTests((async (_bot: string, _user: string, _ws: string, argv: string[], timeoutSec: number, opts: Opts = {}) => {
@@ -82,7 +93,12 @@ setStudioExecForTests((async (_bot: string, _user: string, _ws: string, argv: st
   opts.signal?.removeEventListener("abort", kill);
   const kind = /render the studio|StudioCanvas/.test(code) ? "render.py" : /Clean the voice/.test(code) ? "clean.py" : "rush.py";
   runs.push({ template: kind, seconds: (Date.now() - started) / 1000 });
-  if (status !== 0) console.log(`[e2e] ${kind} exit ${status}: ${stderr.trim().split("\n").slice(-4).join(" | ")}`);
+  if (status !== 0) {
+    console.log(`[e2e] ${kind} exit ${status}: ${stderr.trim().split("\n").slice(-4).join(" | ")}`);
+    if (kind === "render.py") {
+      try { console.log("[e2e] Chromium stderr:", readFileSync(chromeLog, "utf8").slice(-4000)); } catch { /* launcher may not have started */ }
+    }
+  }
   const raw = Buffer.concat(chunks);
   return { code: failed ? 1 : status, stdout: "", raw, stderr, timedOut: false };
 }) as never);
