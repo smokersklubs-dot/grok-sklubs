@@ -158,6 +158,40 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   ins("INSERT INTO conversation_grants (id, user_id, bot_id, generation, thread, tool, place, label, state, created_at, granted_at) VALUES ('a_convgrant', ?, ?, (SELECT generation FROM bots WHERE id = ?), 0, 'shell_run', 'shell_run', 'ALPHASECRET grant', 'active', ?, ?)", userA, ids.bot1, ids.bot1, t, t);
   // The instance's automatic backup (autobackup.ts), set by A, the owner: bucket keys sealed, owner-only routes.
   ins("INSERT INTO instance_backup (id, endpoint, region, bucket, access_key_enc, secret_key_enc, prefix, recipient, updated_at, updated_by) VALUES (1, 'https://s3.gra.io.cloud.ovh.net', 'gra', 'alphasecret-bucket', ?, ?, 'alphasecret/', 'age1zvkyg2lqzraa2lnjvqej32nkuu0ues2s82hzrye869xeexvn73equnujwj', ?, ?)", seal("ALPHASECRET-AK"), seal("ALPHASECRET-SK"), t, userA);
+  // Universal Workflow routes must be tested with actual A-owned records, not arbitrary absent IDs.
+  const wf={id:"a_workflow",ownerId:userA,version:1,status:"draft",nodes:[{id:"start",kind:"trigger",label:"ALPHASECRET trigger"},{id:"agent",kind:"agent",label:"ALPHASECRET task",agentId:ids.bot1}],edges:[{id:"e1",source:"start",target:"agent"}]};
+  const made=await A("POST","/workflow-drafts",wf);
+  assert.equal(made.status,201,made.text);ids.workflow=made.json.item.draft.id;
+  const proposal=await A("POST","/workflow-drafts/"+ids.workflow+"/chantier-proposal",{expectedRevision:1});
+  assert.equal(proposal.status,201,proposal.text);
+  const scope="/workflow-drafts/"+ids.workflow+"/tool-results";
+  const policy=await A("PUT",scope+"/policy?revision=1",{enabled:true});
+  assert.equal(policy.status,200,policy.text);
+  const {workflowResults}=await import("../src/workflow-result-runtime.js");
+  const receipt=workflowResults.begin("a_wfr",{ownerId:userA,chantierId:proposal.json.chantierId,goalId:ids.goal_bot1,botId:ids.bot1,taskKey:"wf-1",attempt:1,generation:1,thread:0},"a_call","fixture_read",null,Date.now());
+  assert.ok(receipt);ids.receipt=receipt.id;
+  assert.equal(workflowResults.finish(receipt,"done",{source:"mcp",trust:"external-untrusted",value:{message:"ALPHASECRET result"}},Date.now(),true),true);
+  const ownResult=await A("GET",scope+"/"+ids.receipt+"?revision=1");
+  assert.equal(ownResult.status,200,ownResult.text);assert.equal(ownResult.json.result.value.message,"ALPHASECRET result");
+  // An approved HTTP metadata fixture, no network call.
+  q.run("UPDATE api_connectors SET status='active',endpoints=? WHERE id='a_apiconn' AND user_id=?",JSON.stringify([{method:"GET",path:"/items",description:"Fixture"}]),userA);
+  const caps=await A("GET","/workflow-capabilities?botId="+ids.bot1);
+  assert.equal(caps.status,200,caps.text);
+  const cap=caps.json.operations.find((x:any)=>x.adapter==="http"&&x.connectionId==="a_apiconn");
+  assert.ok(cap?.id&&cap.schemaHash);ids.capability=cap.id;ids.capabilityHash=cap.schemaHash;
+  const contract=await A("GET","/universal-capabilities/"+ids.capability+"/contract?botId="+ids.bot1);
+  assert.equal(contract.status,200,contract.text);
+  BODY["POST /universal-capabilities/:id/preflight"]={botId:ids.bot1,schemaHash:ids.capabilityHash,args:{}};
+  BODY["PUT /workflow-drafts/:id"]={draft:wf,expectedRevision:1};
+  BODY["POST /workflow-drafts/:id/chantier-proposal"]={expectedRevision:1};
+  BODY["PUT /workflow-drafts/:id/tool-results/policy"]={enabled:false};
+  // MA03: real owned mission, not a nonexistent ID.
+  ids.mission = "a_mission";
+  const lead = q.get<{id:string}>("SELECT id FROM bots WHERE user_id=? AND is_primary=1",userA)?.id ?? ids.bot2;
+  ins("INSERT INTO ma03_boards(id,owner,lead,title,created) VALUES(?,?,?,'ALPHASECRET mission',?)",ids.mission,userA,lead,t);
+  for(const id of new Set([lead,ids.bot1,ids.bot2])) ins("INSERT INTO ma03_members(board,bot,generation) SELECT ?,id,generation FROM bots WHERE id=?",ids.mission,id);
+  ins("INSERT INTO ma03_entries(board,author,idem,kind,text,tainted,created) VALUES(?,?,'iso','finding','ALPHASECRET mission report',0,?)",ids.mission,ids.bot1,t);
+  assert.match((await A("GET","/mission-boards/"+ids.mission)).text,MARK);
   // The workspace: V is a viewer, bot1 is shared with everyone of it, bot2 is not shared.
   ids.ws = (await A("POST", "/workspaces", { name: "ALPHASECRET Studio" })).json.workspace.id;
   const inv = (await A("POST", `/workspaces/${ids.ws}/invites`, { email: "vera@example.com", role: "viewer" })).json.invite;
@@ -185,6 +219,7 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
   const table: Record<string, string> = {
     "terminals:terminalId": "pty-" + "a".repeat(32),
     "objectives:id": "a_chief_objective", "departments:id": "a_section",
+    "mission-boards:id": ids.mission,
     "research:report": "alpha-report",
     // Format is a public enum, not a resource ID. Invalid body must not expose another account.
     "export:format": "docx",
@@ -292,6 +327,7 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "prefs:prefId": "mp_alpha", "member-prefs:uid": userA,
     // V1-030 (teamwatch.ts): a project alert sent to A (only the person alerted may answer it).
     "alerts:aid": "ta_alpha",
+    "universal-capabilities:id": ids.capability, "workflow-drafts:id": ids.workflow, "tool-results:receipt": ids.receipt,
   };
   if (param === "action" && prev2 === "reach") return "login";
   if (param === "rid" && prev2 === "resources") return "a_conn";
@@ -308,7 +344,7 @@ function fill(routePath: string, bot: "bot1" | "bot2"): string {
     out = out.replace(`:${m[1]}`, encodeURIComponent(v));
   }
   // Query parameters some routes read (?bot=, ?path=, ?q=…), always pointing at A's things.
-  return `${out}${out.includes("?") ? "&" : "?"}bot=${ids[bot]}&path=ALPHA.txt&q=ALPHASECRET&thread=0`;
+  return `${out}${out.includes("?") ? "&" : "?"}bot=${ids[bot]}&path=ALPHA.txt&q=ALPHASECRET&thread=0${/^\/(workflow|universal-capabilities)/.test(routePath)?`&botId=${ids[bot]}&revision=1`:""}`;
 }
 
 /**
