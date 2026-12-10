@@ -33,6 +33,11 @@
     "eval:verify": "node --import tsx scripts/intelligence/verify-report.mjs",
     "eval": "npm run eval -w server --"
   },
+  "overrides": {
+    "mailauth@8.0.6": {
+      "fast-xml-parser": "5.12.1"
+    }
+  },
   "engines": {
     "node": ">=22.13"
   },

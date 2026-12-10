@@ -18,6 +18,62 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  security-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # Qualify the exact committed lock, without running package install scripts.
+      - name: Validate locked security override
+        run: |
+          npm ci --ignore-scripts --no-audit --fund=false
+          npm ls mailauth fast-xml-parser --all
+          node -e 'const p=require("./package-lock.json");const a=require("node:assert/strict");a.equal(p.packages["node_modules/mailauth"].version,"8.0.6");a.equal(p.packages["node_modules/fast-xml-parser"].version,"5.12.1");a.ok(Object.entries(p.packages).filter(([k])=>k.endsWith("/fast-xml-parser")).every(([,v])=>v.version==="5.12.1"));'
+      - name: Audit full and production dependency trees
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/sklubot-security-audit"
+          set +e
+          npm audit --json > "$RUNNER_TEMP/sklubot-security-audit/all.json"
+          full_status=$?
+          npm audit --omit=dev --json > "$RUNNER_TEMP/sklubot-security-audit/production.json"
+          prod_status=$?
+          set -e
+          node --input-type=module - "$full_status" "$prod_status" <<'NODE'
+          import { readFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          const statuses = process.argv.slice(2).map(Number);
+          let failed = false;
+          for (const [i, name] of ['all', 'production'].entries()) {
+            try {
+              const report = JSON.parse(readFileSync(join(process.env.RUNNER_TEMP, 'sklubot-security-audit', name + '.json'), 'utf8'));
+              const counts = report.metadata?.vulnerabilities;
+              if (report.error || !Number.isSafeInteger(counts?.total) || counts.total < 0 || !report.vulnerabilities || typeof report.vulnerabilities !== 'object') throw new Error('incomplete npm audit response');
+              console.log(name + ': ' + JSON.stringify(counts));
+              for (const [pkg, v] of Object.entries(report.vulnerabilities)) console.log(JSON.stringify({ package: pkg, severity: v.severity, range: v.range, fixAvailable: v.fixAvailable }));
+              if (statuses[i] !== 0 || counts.total !== 0) failed = true;
+            } catch (e) {
+              console.error(name + ': audit unavailable or invalid — ' + e.message);
+              failed = true;
+            }
+          }
+          if (failed) process.exitCode = 1;
+          NODE
+      - name: Preserve audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-security-audit
+          path: ${{ runner.temp }}/sklubot-security-audit/*.json
+          if-no-files-found: warn
+          retention-days: 14
+
   cm064-godot:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
