@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import { companionFor } from "../../types";
 import { usePageVisible } from "../../lib/usePageVisible";
 import { useReducedMotion } from "../../lib/useReducedMotion";
-import type { CharacterState } from "../../lib/characterState";
+import { companionLoop, type CompanionMood } from "../../../../server/src/clientshared/companionAnimation";
 
 /** The two sizes built (scripts/companions/build-companions.mjs). */
 export const COMPANION_PX = [96, 256] as const;
@@ -20,46 +20,10 @@ export const COMPANION_PX = [96, 256] as const;
 export const companionSrc = (id: string, px: (typeof COMPANION_PX)[number] = 96) => `/companions/${px}/${id}.webp`;
 
 /** Every loop an animated companion can have: the states' moods, then the gaze, the emotions, the speaking mouth, and the fun gestures (street poses, little-ninja seals). */
-export const COMPANION_MOODS = [
-  "idle", "wave", "joy", "think", "sleep",
-  "look_left", "look_right", "look_up", "look_down",
-  "surprised", "love", "laugh", "shy", "curious", "sad", "pout", "wink", "dizzy", "yawn", "excited", "peekaboo", "giggle",
-  "talk", "talk_happy",
-  "peace", "rock", "finger_guns", "shaka", "dab", "swagger", "heart_hands", "ninja_seals", "ninja_poof", "ninja_zen",
-] as const;
-export type CompanionMood = (typeof COMPANION_MOODS)[number];
-
-/** The companions whose loops are built (web/public/companions/anim), with the loops each has. */
-/** The 16 key loops every other companion gets (owner decision, 8 December 2026): states, gaze, the main reactions. */
-export const KEY_MOODS: readonly CompanionMood[] = [
-  "idle", "wave", "joy", "think", "sleep", "talk", "look_left", "look_right",
-  "surprised", "love", "laugh", "wink", "giggle", "dizzy", "peace", "ninja_poof",
-];
-// FIN03 only advertises assets actually bundled in this candidate. No R2 or remote fallback.
-const COMMITTED = ["coeur-menthe", "boule-violet", "flamme-orange", "etoile-jaune"];
-export const ANIMATED_COMPANIONS: Readonly<Record<string, readonly CompanionMood[]>> = Object.fromEntries(
-  COMMITTED.map((id) => [id, id === "coeur-menthe" ? COMPANION_MOODS : KEY_MOODS]),
-);
-export const isAnimatedCompanion = (id: string) => id in ANIMATED_COMPANIONS;
-
-/** Which loop a character state plays: euphoria laughs (and the CSS adds the rainbow), a fresh reply waves, a voice talks. */
-export function companionMood(state: CharacterState): CompanionMood {
-  switch (state) {
-    case "euphoric": return "joy";
-    case "happy": return "wave";
-    case "thinking": case "working": return "think";
-    case "sleeping": return "sleep";
-    case "speaking": return "talk";
-    default: return "idle";
-  }
-}
+export { COMPANION_MOODS, KEY_MOODS, ANIMATED_COMPANIONS, isAnimatedCompanion, companionMood } from "../../../../server/src/clientshared/companionAnimation";
+export type { CompanionMood } from "../../../../server/src/clientshared/companionAnimation";
 
 const animSrc = (id: string, mood: CompanionMood, px: (typeof COMPANION_PX)[number]) => `/companions/anim/${px}/${id}-${mood}.webp`;
-/** The loop actually played: the one asked if this companion has it, else its idle loop. */
-const loopOf = (id: string, mood: CompanionMood): CompanionMood | null => {
-  const has = ANIMATED_COMPANIONS[id];
-  return !has ? null : has.includes(mood) ? mood : has.includes("idle") ? "idle" : null;
-};
 
 /** The companion a bot shows (its own, else the one its old shape and colour map to). */
 export const companionIdOf = companionFor;
@@ -70,7 +34,7 @@ export function CompanionImg({ id, size, className, mood }: { id: string; size: 
   const visible=usePageVisible(), reduced=useReducedMotion();
   const [inView,setInView]=useState(false);
   const [failed,setFailed]=useState<string|null>(null);
-  const desired=mood===undefined?null:loopOf(id,mood);
+  const desired=mood===undefined?null:companionLoop(id,mood);
   const key=id+":"+desired;
   useEffect(()=>{
     const el=ref.current;
