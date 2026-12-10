@@ -1,4 +1,4 @@
-name: FIN03 Higgsfield original animation recovery batch 03
+name: FIN03 Higgsfield original animation recovery batch 04
 on:
   push:
     branches: [qualification/fin03-higgsfield-original-loops]
@@ -14,18 +14,18 @@ jobs:
       max-parallel: 2
       matrix:
         include:
-          - batch: nuage-01
-            companions: 'nuage-soleil nuage-perle nuage-turquoise nuage-bleu-ciel nuage-cerise nuage-charbon'
-          - batch: nuage-02
-            companions: 'nuage-emeraude nuage-menthe nuage-nuit nuage-violet nuage-rose nuage-orange'
-          - batch: capsule-01
-            companions: 'capsule-nuit capsule-orange capsule-charbon capsule-bleu-ciel capsule-emeraude capsule-jaune capsule-perle'
-          - batch: capsule-02
-            companions: 'capsule-soleil capsule-violet capsule-rose capsule-menthe capsule-turquoise capsule-cerise'
-          - batch: haricot-01
-            companions: 'haricot-nuit haricot-orange haricot-menthe haricot-charbon haricot-emeraude haricot-rose'
-          - batch: haricot-02
-            companions: 'haricot-perle haricot-soleil haricot-turquoise haricot-bleu-ciel haricot-cerise haricot-violet'
+          - batch: coeur-01
+            companions: 'coeur-nuit coeur-bleu-ciel coeur-charbon coeur-corail'
+          - batch: coeur-02
+            companions: 'coeur-perle coeur-rose coeur-turquoise coeur-violet'
+          - batch: etoile-01
+            companions: 'etoile-nuit etoile-menthe etoile-charbon etoile-rose etoile-perle'
+          - batch: etoile-02
+            companions: 'etoile-turquoise etoile-bleu-ciel etoile-violet etoile-jaune'
+          - batch: lune-01
+            companions: 'lune-nuit lune-menthe lune-charbon lune-rose'
+          - batch: lune-02
+            companions: 'lune-perle lune-bleu-ciel lune-turquoise lune-violet'
     env:
       COMPANIONS: ${{ matrix.companions }}
       BATCH: ${{ matrix.batch }}
