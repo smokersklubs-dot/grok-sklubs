@@ -1,0 +1,9 @@
+Open Design design systems
+Copyright the Open Design contributors — https://github.com/nexu-io/open-design
+Licensed under the Apache License, Version 2.0 (see LICENSE in this folder).
+
+Taken from commit 7a50edc86d8bfc64dd702b3ebf33b438c4c22ac5: design-systems/<id>/DESIGN.md (unchanged text) and design-systems/<id>/tokens.css
+for the 50 ids listed in catalog.json.
+Modified by Sklubot (scripts/design/import-open-design.mjs): the files were gathered into one catalog.json; from each
+tokens.css only seven values were kept (bg, surface, fg, accent, muted, font-display, font-body), quotes removed from
+font names; the one-line description is the DESIGN.md summary line. Nothing else was changed.

@@ -1,0 +1,119 @@
+/**
+ * « Design Studio » (DS02, `?view=design`): the native creative studio of Sklubot, in the Premium Light X-Field set.
+ * Header (Higgsfield art + its loop, title + pill, the assisting companion), real counters, the gallery of studios
+ * (graphic design, UI/UX, web, presentations, motion, image, brand, wallpaper — each opens « Nouveau design » with its
+ * templates and a working editor), the owner's designs, and the design-systems library (brand kit, house look and
+ * the Open Design systems with their Apache-2.0 attribution). `&design=<id>` in the address opens that design.
+ */
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { tn, useT, type Key } from "../../i18n";
+import { DesignEditor } from "./DesignEditor";
+import { DesignHero } from "./DesignHero";
+import { DesignLibrary } from "./DesignLibrary";
+import { DesignMascot } from "./DesignMascot";
+import { DesignNewDialog } from "./DesignNewDialog";
+import { designApi, errText, type DesignSummary, type DesignSystem, type ImageStatus } from "./designApi";
+import { STUDIOS, type StudioId } from "./designTemplates.ts";
+import "./DesignStudio.css";
+
+const param = () => (typeof location !== "undefined" ? new URLSearchParams(location.search).get("design") : null);
+function setParam(id: string | null) {
+  const u = new URL(location.href);
+  if (id) u.searchParams.set("design", id); else u.searchParams.delete("design");
+  history.replaceState(history.state, "", u);
+}
+
+export function DesignStudio() {
+  const t = useT();
+  const [open, setOpen] = useState<string | null>(param);
+  const [docs, setDocs] = useState<DesignSummary[] | null>(null);
+  const [systems, setSystems] = useState<DesignSystem[]>([]);
+  const [image, setImage] = useState<ImageStatus | null>(null);
+  const [creating, setCreating] = useState<StudioId | null>(null);
+  const [filter, setFilter] = useState<StudioId | "all">("all");
+  const [msg, setMsg] = useState("");
+
+  const refresh = useCallback(() => {
+    designApi.list().then(setDocs).catch((e) => { setDocs([]); setMsg(errText(t, e)); });
+    designApi.systems().then(setSystems).catch(() => setSystems([]));
+    designApi.imageStatus().then(setImage).catch(() => setImage(null));
+  }, [t]);
+  useEffect(() => { if (!open) refresh(); }, [open, refresh]);
+
+  const go = (id: string | null) => { setParam(id); setOpen(id); };
+  const shown = useMemo(() => (docs ?? []).filter((d) => filter === "all" || d.studio === filter), [docs, filter]);
+  const odCount = systems.filter((s) => s.source === "open-design").length;
+  const brand = systems.some((s) => s.source === "brand");
+
+  if (open) return <DesignEditor id={open} onClose={() => go(null)} />;
+
+  return (
+    <div className="ds-page">
+      <DesignHero mascot={<DesignMascot mood={docs === null ? "working" : "idle"} text={t("design.home.mascot")} size={72} />}>
+        <div className="ds-hero-title">
+          <h1>{t("design.home.title")}</h1>
+          <span className="ds-badge">{t("design.home.badge")}</span>
+        </div>
+        <p className="ds-hero-sub">{t("design.home.subtitle")}</p>
+        <button type="button" className="ds-btn is-primary ds-hero-cta" onClick={() => setCreating("graphic")}>＋ {t("design.home.new")}</button>
+      </DesignHero>
+
+      {msg && <p className="ds-note is-error" role="alert">{msg}</p>}
+
+      <section className="ds-stats" aria-label={t("design.home.stats")}>
+        <article className="ds-stat"><img src="/xfield/icons/design-96.webp" alt="" width={48} height={48} /><div><h2>{t("design.stat.designs")}</h2><strong>{docs?.length ?? "—"}</strong></div></article>
+        <article className="ds-stat"><img src="/xfield/icons/layers-96.webp" alt="" width={48} height={48} /><div><h2>{t("design.stat.systems")}</h2><strong>{systems.length || "—"}</strong><span className="ds-pill is-soft">{tn("design.stat.od", odCount)}</span></div></article>
+        <article className="ds-stat"><img src="/xfield/icons/brand-96.webp" alt="" width={48} height={48} /><div><h2>{t("design.stat.brand")}</h2><strong className="ds-stat-word">{brand ? t("design.stat.brand.on") : t("design.stat.brand.off")}</strong>{!brand && <span className="ds-pill is-warn">{t("design.toConfigure")}</span>}</div></article>
+        <article className="ds-stat"><img src="/xfield/icons/image-96.webp" alt="" width={48} height={48} /><div><h2>{t("design.stat.ai")}</h2><strong className="ds-stat-word">{image?.configured ? t("design.stat.ai.on") : t("design.stat.ai.off")}</strong><span className={`ds-pill ${image?.configured ? "is-ok" : "is-warn"}`}>{image?.configured ? t("design.image.optional") : t("design.toConfigure")}</span></div></article>
+      </section>
+
+      <section className="ds-section" aria-labelledby="ds-studios-h">
+        <h2 id="ds-studios-h" className="ds-h2">{t("design.home.studios")} <span className="ds-count">{STUDIOS.length}</span></h2>
+        <ul className="ds-studios">
+          {STUDIOS.map((s, i) => (
+            <li key={s.id} className="ds-studio" style={{ ["--i" as string]: i }}>
+              <img className="ds-studio-icon" src={`/xfield/icons/${s.icon}-192.webp`} alt="" width={72} height={72} loading="lazy" />
+              <h3>{t(`design.studio.${s.id}.name` as Key)}</h3>
+              <p>{t(`design.studio.${s.id}.desc` as Key)}</p>
+              <p className="ds-formats">{s.exports.map((f) => f.toUpperCase()).join(" · ")}</p>
+              <button type="button" className="ds-btn" onClick={() => setCreating(s.id)} aria-label={t("design.home.newIn", { studio: t(`design.studio.${s.id}.name` as Key) })}>{t("design.home.open")}</button>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="ds-section" aria-labelledby="ds-mine-h">
+        <div className="ds-section-head">
+          <h2 id="ds-mine-h" className="ds-h2">{t("design.home.mine")} <span className="ds-count">{docs?.length ?? 0}</span></h2>
+          <div className="ds-chips" role="group" aria-label={t("design.home.filter")}>
+            {(["all", ...STUDIOS.map((s) => s.id)] as const).map((f) => (
+              <button key={f} type="button" className="ds-chip" aria-pressed={filter === f} onClick={() => setFilter(f)}>{f === "all" ? t("design.home.all") : t(`design.studio.${f}.name` as Key)}</button>
+            ))}
+          </div>
+        </div>
+        {docs === null ? <p className="ds-muted" role="status">{t("design.loading")}</p> : !shown.length ? (
+          <div className="ds-empty"><img src="/xfield/icons/design-192.webp" alt="" width={96} height={96} /><p>{t("design.home.empty")}</p><button type="button" className="ds-btn is-primary" onClick={() => setCreating(filter === "all" ? "graphic" : filter)}>{t("design.home.new")}</button></div>
+        ) : (
+          <ul className="ds-docs">
+            {shown.map((d) => (
+              <li key={d.id} className="ds-doc">
+                <button type="button" className="ds-doc-open" onClick={() => go(d.id)}>
+                  {d.thumb && <img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(d.thumb)}`} alt="" />}
+                  <span className="ds-doc-title">{d.title}</span>
+                  <span className="ds-doc-meta">{t(`design.studio.${d.studio}.name` as Key)} · {t("design.version", { n: d.version })} · {new Date(d.updatedAt).toLocaleDateString()}</span>
+                </button>
+                <button type="button" className="ds-mini" aria-label={t("design.home.delete", { title: d.title })} onClick={async () => { if (window.confirm(t("design.home.deleteConfirm", { title: d.title }))) { await designApi.remove(d.id); refresh(); } }}>✕</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <DesignLibrary systems={systems} />
+
+      {creating && <DesignNewDialog studio={creating} systems={systems} initialSystem={brand ? "brand" : "sklubot"} onClose={() => setCreating(null)} onCreated={(d) => { setCreating(null); go(d.id); }} />}
+    </div>
+  );
+}
+
+export default DesignStudio;
