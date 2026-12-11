@@ -2,8 +2,8 @@
   "scope": "Owner-authorized bounded pilot, not release approval",
   "authorizedCredits": 18,
   "initialBalance": 1404.69,
-  "observedBalance": 1398.69,
-  "quotedCreditsSubmitted": 12,
+  "observedBalance": 1386.69,
+  "quotedCreditsSubmitted": 18,
   "model": "gpt_image_2_6",
   "artisticReferenceGate": {
     "decision": "Approved for pilot input after manual alpha-only correction and visual inspection on light and dark backgrounds; final animation and static commercial acceptance remain open",
@@ -111,6 +111,48 @@
       "variant": "anneau-turquoise",
       "mood": "ninja_poof",
       "jobId": "a6fa2e4b-1bde-4b7c-ae0b-6339274ad8db",
+      "status": "pending",
+      "quotedCredits": 1
+    },
+    {
+      "variant": "flamme-lilas",
+      "mood": "idle",
+      "jobId": "9a3890c1-6390-4192-a515-873cea244c40",
+      "status": "pending",
+      "quotedCredits": 1
+    },
+    {
+      "variant": "flamme-lilas",
+      "mood": "wave",
+      "jobId": "34e91e14-b26e-4a9e-b90b-e017d4c371b3",
+      "status": "pending",
+      "quotedCredits": 1
+    },
+    {
+      "variant": "flamme-lilas",
+      "mood": "think",
+      "jobId": "999abb27-131c-4290-9df7-e73772745da3",
+      "status": "pending",
+      "quotedCredits": 1
+    },
+    {
+      "variant": "flamme-lilas",
+      "mood": "talk",
+      "jobId": "c0739d4f-a9c7-4789-b245-4a0fbf7378bf",
+      "status": "pending",
+      "quotedCredits": 1
+    },
+    {
+      "variant": "flamme-lilas",
+      "mood": "joy",
+      "jobId": "84bdf4c3-fba7-40c8-8971-cf4c868ad2f5",
+      "status": "pending",
+      "quotedCredits": 1
+    },
+    {
+      "variant": "flamme-lilas",
+      "mood": "ninja_poof",
+      "jobId": "e3fd5b61-ea38-4707-b63f-0a70a8cdfa99",
       "status": "pending",
       "quotedCredits": 1
     }
