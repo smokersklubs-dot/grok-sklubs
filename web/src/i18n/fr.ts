@@ -9780,4 +9780,9 @@ export const fr: Dict = {
   "finStudio.create": "Créer un agent",
   "finStudio.limitations": "Raccordements en cours",
   "finStudio.pending": "n8n et Postiz dédiés, avatars GLB complets et Resource Guardian distribué ne sont pas déclarés opérationnels par ce panneau.",
+  "cap.action.retry": "Réessayer",
+  "missions.search": "Chercher une mission",
+  "missions.filter.agent": "Agent",
+  "work.filter.any": "Tous",
+  "work.filter.clear": "Effacer les filtres",
 };

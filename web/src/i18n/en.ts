@@ -9778,6 +9778,11 @@ export const en = {
   "finStudio.create": "Create an agent",
   "finStudio.limitations": "Integrations in progress",
   "finStudio.pending": "Dedicated n8n and Postiz integration, full GLB avatars and distributed Resource Guardian are not claimed operational by this panel.",
+  "cap.action.retry": "Try again",
+  "missions.search": "Search missions",
+  "missions.filter.agent": "Agent",
+  "work.filter.any": "All",
+  "work.filter.clear": "Clear filters",
 } as const;
 
 export type Dict = Record<keyof typeof en, string>;
