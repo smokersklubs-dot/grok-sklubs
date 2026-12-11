@@ -1318,7 +1318,7 @@
     "originalAtlasPortraits": 48,
     "pastelCandidatePortraits": 63,
     "missingEssentialAnimations": 1776,
-    "submitted": 0,
+    "submitted": 18,
     "expectedNewAnimatedWebPs": 3552,
     "originalCropArtifactId": 16454700370,
     "pastelCandidateArtifactId": 16453023345,
@@ -1357,13 +1357,14 @@
         "minimumShortfall": 371.31,
         "quoteLimit": "No media imported; revalidate actual reference-based requests before generation",
         "unlimitedAvailable": false,
-        "authorizedMaxCredits": 18
+        "authorizedMaxCredits": 18,
+        "observedBalanceAfterPilot": 1386.69
       },
       "pilot": {
         "companions": 3,
         "moods": 6,
         "maxRequests": 18,
-        "status": "Owner authorizes maximum 18 credits only after artistic validation; residual portrait artifacts still block generation.",
+        "status": "All 18 genuine GPT Image 2.6 GIFs completed and technically validated. Static inputs approved for pilot only after manual alpha-only correction. Visual frame samples inspected; full playback and commercial integration pending.",
         "targets": [
           {
             "id": "coeur-cerise",
@@ -1389,11 +1390,25 @@
           "joy",
           "ninja_poof"
         ],
-        "submitted": 0,
+        "submitted": 18,
         "budgetAuthorized": 18,
-        "spentCredits": 0
+        "spentCredits": 18,
+        "completed": 18,
+        "failed": 0,
+        "technicalPass": 18,
+        "animatedWebps": 36,
+        "receiptCommit": "5992d60e253473f7d4b242dd97cec97c05913819",
+        "receiptPath": "scripts/companions/higgsfield-recovery/pilot-generation-receipt.json",
+        "recoveryScriptCommit": "2e7b2690fd5bdbd7d3fbfe57170bc8a690008a03",
+        "referenceVersion": "v3",
+        "finalArtisticApproval": false,
+        "permanentBackup": false
       }
-    }
+    },
+    "generatedEssentialAnimations": 18,
+    "technicalPass": 18,
+    "remainingUngeneratedEssentialAnimations": 1758,
+    "generatedWebpCandidates": 36
   },
   "originalAssembly": {
     "runId": 48670040520,
