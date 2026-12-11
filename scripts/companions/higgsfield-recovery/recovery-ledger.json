@@ -1246,7 +1246,7 @@
   "backupProcedure": {
     "path": "scripts/companions/higgsfield-recovery/backup-archives.py",
     "commit": "b4d194ff72fe367e7d085a3082e785fd95edd947",
-    "status": "Owner-authorized private Google Drive partial backup",
+    "status": "Partial backup; further transfers suspended after Drive write denials and unexpected folder permission change",
     "scriptSHA256": "bc406a311a6db3db240372f36683d8517e45afcf9c945bc382d26c71a9226b21",
     "localTest": {
       "archiveIds": [
@@ -1266,11 +1266,11 @@
     "drive": {
       "folderId": "1uuooZlj7jv59betYBZekrsBe7f5V54CJ",
       "folderUrl": "https://drive.google.com/drive/folders/1uuooZlj7jv59betYBZekrsBe7f5V54CJ",
-      "verifiedArchives": 43,
+      "verifiedArchives": 59,
       "expectedArchives": 73,
-      "verifiedOriginalBytes": 1111740138,
-      "remainingArchives": 30,
-      "receiptCommit": "795c0e7260c11f06b8f8c67af40fbae759c4d72f",
+      "verifiedOriginalBytes": 3056143296,
+      "remainingArchives": 14,
+      "receiptCommit": "3e2e9f80af947c4098450e4dc9041604a67aa523",
       "receiptPath": "scripts/companions/higgsfield-recovery/drive-backup-receipt.json",
       "extras": [
         {
@@ -1288,7 +1288,12 @@
           "private": true
         }
       ],
-      "complete": false
+      "complete": false,
+      "partialArchives": 2,
+      "verifiedDriveFiles": 164,
+      "partialDriveFiles": 4,
+      "extraCandidatePackages": 2,
+      "ownerOnly": false
     }
   },
   "bonusRecovery": {
