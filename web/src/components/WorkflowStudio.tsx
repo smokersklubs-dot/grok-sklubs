@@ -103,7 +103,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
     setDirty(false); setPreview(null); setVersions([]); setError(""); setNotice("");
   };
   async function create() {
-    if (!accountId || busy || dirty) return;
+    if (!accountId || busy || (dirty && !window.confirm("Abandonner les modifications non enregistrées ?"))) return;
     setBusy(true); setError("");
     try {
       const result = await request<{ item: Stored }>("POST", "/workflow-drafts", newDraft(accountId));
