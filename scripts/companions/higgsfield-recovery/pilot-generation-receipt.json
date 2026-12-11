@@ -130,43 +130,49 @@
       "variant": "flamme-lilas",
       "mood": "idle",
       "jobId": "9a3890c1-6390-4192-a515-873cea244c40",
-      "status": "in_progress",
-      "quotedCredits": 1
+      "status": "completed",
+      "quotedCredits": 1,
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3DAxx6t2fQsSeBz75UaAsxCJ6QA/hf_20261211_004851_9a3890c1-6390-4192-a515-873cea244c40.gif"
     },
     {
       "variant": "flamme-lilas",
       "mood": "wave",
       "jobId": "34e91e14-b26e-4a9e-b90b-e017d4c371b3",
-      "status": "in_progress",
-      "quotedCredits": 1
+      "status": "completed",
+      "quotedCredits": 1,
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3DAxx6t2fQsSeBz75UaAsxCJ6QA/hf_20261211_004852_34e91e14-b26e-4a9e-b90b-e017d4c371b3.gif"
     },
     {
       "variant": "flamme-lilas",
       "mood": "think",
       "jobId": "999abb27-131c-4290-9df7-e73772745da3",
-      "status": "in_progress",
-      "quotedCredits": 1
+      "status": "completed",
+      "quotedCredits": 1,
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3DAxx6t2fQsSeBz75UaAsxCJ6QA/hf_20261211_004849_999abb27-131c-4290-9df7-e73772745da3.gif"
     },
     {
       "variant": "flamme-lilas",
       "mood": "talk",
       "jobId": "c0739d4f-a9c7-4789-b245-4a0fbf7378bf",
-      "status": "in_progress",
-      "quotedCredits": 1
+      "status": "completed",
+      "quotedCredits": 1,
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3DAxx6t2fQsSeBz75UaAsxCJ6QA/hf_20261211_004852_c0739d4f-a9c7-4789-b245-4a0fbf7378bf.gif"
     },
     {
       "variant": "flamme-lilas",
       "mood": "joy",
       "jobId": "84bdf4c3-fba7-40c8-8971-cf4c868ad2f5",
-      "status": "in_progress",
-      "quotedCredits": 1
+      "status": "completed",
+      "quotedCredits": 1,
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3DAxx6t2fQsSeBz75UaAsxCJ6QA/hf_20261211_004849_84bdf4c3-fba7-40c8-8971-cf4c868ad2f5.gif"
     },
     {
       "variant": "flamme-lilas",
       "mood": "ninja_poof",
       "jobId": "e3fd5b61-ea38-4707-b63f-0a70a8cdfa99",
-      "status": "in_progress",
-      "quotedCredits": 1
+      "status": "completed",
+      "quotedCredits": 1,
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3DAxx6t2fQsSeBz75UaAsxCJ6QA/hf_20261211_004852_e3fd5b61-ea38-4707-b63f-0a70a8cdfa99.gif"
     }
   ],
   "rules": [
@@ -176,8 +182,8 @@
   ],
   "submissionFailures": [],
   "latestStatus": {
-    "completed": 12,
-    "active": 6,
+    "completed": 18,
+    "active": 0,
     "failed": 0
   }
 }
