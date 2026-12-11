@@ -1,0 +1,81 @@
+{
+  "scope": "Owner-authorized bounded pilot, not release approval",
+  "authorizedCredits": 18,
+  "initialBalance": 1404.69,
+  "observedBalance": 1398.69,
+  "quotedCreditsSubmitted": 6,
+  "model": "gpt_image_2_6",
+  "artisticReferenceGate": {
+    "decision": "Approved for pilot input after manual alpha-only correction and visual inspection on light and dark backgrounds; final animation and static commercial acceptance remain open",
+    "referenceVersion": "v3",
+    "references": [
+      {
+        "id": "coeur-cerise",
+        "sha256": "71c65f8fbe5eb6bdaecc4657503e785257c93d2c8dcd6327ce078f958d07c822",
+        "mediaId": "299f0966-6732-4d9e-a3b1-490148ca4b18",
+        "driveId": "1hP7p6MkaHlxaQK58SrMz5gE2sKnUp5-I"
+      },
+      {
+        "id": "anneau-turquoise",
+        "sha256": "fbe18530a314491ee81fad54bdcea6d5afffce83b1243aefcd18896d8f29782b",
+        "mediaId": "f34028de-0ddd-4cc0-8953-bb0b59548489",
+        "driveId": "1oOeHJUrFM4PFTH2VyalZokLGiQvLAtpl"
+      },
+      {
+        "id": "flamme-lilas",
+        "sha256": "d7bd0fb833708a17a7825f00a1f99d1568b423a54c0c839cfdf58cef2e0d441e",
+        "mediaId": "e61524b1-d4d2-41cc-a595-1bcb9071f01d",
+        "driveId": "1hI3kARpzzgYtC1teTx-xwZ6gi0c5d7bH"
+      }
+    ]
+  },
+  "jobs": [
+    {
+      "variant": "coeur-cerise",
+      "mood": "idle",
+      "jobId": "510b7ed2-e81a-4b26-a078-2d44e6234e88",
+      "status": "pending",
+      "quotedCredits": 1
+    },
+    {
+      "variant": "coeur-cerise",
+      "mood": "wave",
+      "jobId": "9a7e487e-16eb-4b6b-bbba-64b3504122d0",
+      "status": "pending",
+      "quotedCredits": 1
+    },
+    {
+      "variant": "coeur-cerise",
+      "mood": "think",
+      "jobId": "979760d3-f8e9-45b3-85bf-97fa3c53c033",
+      "status": "pending",
+      "quotedCredits": 1
+    },
+    {
+      "variant": "coeur-cerise",
+      "mood": "talk",
+      "jobId": "ec95b2c4-871b-4615-a0c7-e94171c219f2",
+      "status": "pending",
+      "quotedCredits": 1
+    },
+    {
+      "variant": "coeur-cerise",
+      "mood": "joy",
+      "jobId": "1dd40202-e4b8-4b7a-b21e-c1952206cd20",
+      "status": "pending",
+      "quotedCredits": 1
+    },
+    {
+      "variant": "coeur-cerise",
+      "mood": "ninja_poof",
+      "jobId": "da6fcbf9-fef0-4e3a-b3f1-0bf0bdff41f0",
+      "status": "pending",
+      "quotedCredits": 1
+    }
+  ],
+  "rules": [
+    "Never resubmit unknown outcome",
+    "Never exceed 18 total authorized credits",
+    "No promotion or R2 writes; actual GIF frame and artistic review mandatory"
+  ]
+}
