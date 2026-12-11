@@ -10,7 +10,8 @@
     "verifiedDriveFiles": 164,
     "extraCandidatePackages": 2,
     "complete": false,
-    "partialDriveFiles": 4
+    "partialDriveFiles": 4,
+    "additionalPartialDriveFiles": 3
   },
   "records": [
     {
@@ -1629,5 +1630,82 @@
       }
     ],
     "status": "Unexpected additional named writer observed during transfer; no permission changes made by assistant. Transfers suspended after explicit forbidden errors. Owner must confirm or restore authorized access before resumption."
+  },
+  "additionalDestination": {
+    "folderId": "1-ZTY6uFoN6lTcWHg2ViHq_R2CNSz5Eld",
+    "folderUrl": "https://drive.google.com/drive/folders/1-ZTY6uFoN6lTcWHg2ViHq_R2CNSz5Eld",
+    "ownerOnly": true,
+    "status": "Created and verified private, but 7 of 10 uploads explicitly refused; no additional complete archive. No further writes attempted.",
+    "verifiedFiles": [
+      {
+        "id": "1vvOM42Ydk8VStKqNBH2xl1Egb0fVEBV9",
+        "name": "16463145954-fin03-original-galet-02.zip.part004",
+        "bytes": 2218348,
+        "sha256": "a6cc1e02fdde1056c4c87a48f8444ca59601e81921e28ba5de7f4e9c1fe1d113"
+      },
+      {
+        "id": "1gv6gRjfIJZstGDcUNHvjPkFt4BZfOFcH",
+        "name": "16463145954-fin03-original-galet-02.zip.manifest.json",
+        "bytes": 921,
+        "sha256": "61e9e481b09f7c4de5e64006db0d1f2f13ffc87fa40f7c7ee3a72c88107386a3"
+      },
+      {
+        "id": "1SsAtC2xuWGDL1t6AXCf4PUXfMhjrNppF",
+        "name": "16462726127-fin03-original-trefle-01.zip.manifest.json",
+        "bytes": 928,
+        "sha256": "b855f9e5799ea90ba7f9c1aca14e9494b6fbf532e6f27906908bb5515d829369"
+      }
+    ]
+  },
+  "remainingStage": {
+    "location": "temporary conversation working storage, not permanent",
+    "verifiedArchives": 14,
+    "verifiedOriginalBytes": 1512361699,
+    "checks": [
+      "SHA256 and exact size compared to GitHub receipt",
+      "ZIP CRC verified for every member",
+      "58 binary parts and 14 manifests prepared; concatenation hash matches original",
+      "Four downloadable bundles produced, each embedded original verified against SHA256"
+    ],
+    "bundles": [
+      {
+        "name": "SKLUBOT-archives-restantes-01-galet-trefle.zip",
+        "bytes": 210975222,
+        "ids": [
+          16463145954,
+          16462726127
+        ]
+      },
+      {
+        "name": "SKLUBOT-archives-restantes-02-eclair-champignon.zip",
+        "bytes": 465092956,
+        "ids": [
+          16464751679,
+          16464046113,
+          16464026295,
+          16463421362
+        ]
+      },
+      {
+        "name": "SKLUBOT-archives-restantes-03-anneau-losange.zip",
+        "bytes": 362561679,
+        "ids": [
+          16463601800,
+          16463422051,
+          16464388455,
+          16463758681
+        ]
+      },
+      {
+        "name": "SKLUBOT-archives-restantes-04-fantome-flamme.zip",
+        "bytes": 473738879,
+        "ids": [
+          16465135027,
+          16464623522,
+          16463862688,
+          16462628955
+        ]
+      }
+    ]
   }
 }
