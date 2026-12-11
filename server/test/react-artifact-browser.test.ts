@@ -41,7 +41,7 @@ test("compiled React is interactive inside the real native artifact sandbox", { 
   const saved = await saveReactArtifact({ title: "Counter", project: { format: "sklubot-react-project", version: 1, entry: "App.tsx", files: [{ path: "App.tsx", content: source }, { path: "style.css", content: "button{color:rgb(0,0,128)}" }] } }, { user, bot });
   const artifact = pages.byToken(saved.token, process.env.PUBLIC_URL!)!;
   const version = pageVersions.list(bot.id, artifact.path)[0].id;
-  const preview = `/p/${saved.token}/v/${version}/${signPage(`version:${saved.token}:${version}`)}/`;
+  let preview = `/p/${saved.token}/v/${version}/${signPage(`version:${saved.token}:${version}`)}/`;
   const browser = await chromium.launch({ headless: true, args: ["--disable-dev-shm-usage"] });
   let outsideRequests = 0;
   try {
@@ -63,5 +63,11 @@ test("compiled React is interactive inside the real native artifact sandbox", { 
     await frame.getByRole("button", { name: "Check isolation" }).click();
     await frame.getByText("Isolated", { exact: true }).waitFor();
     assert.equal(outsideRequests, 0, "CSP blocks the request before the network route");
+    const broken = await saveReactArtifact({ title: "Runtime failure fixture", project: { format: "sklubot-react-project", version: 1, entry: "App.tsx", files: [{ path: "App.tsx", content: 'export default function App(){throw new Error("Synthetic render failure")}' }] } }, { user, bot });
+    preview = `/p/${broken.token}/v/${broken.versionId}/${signPage(`version:${broken.token}:${broken.versionId}`)}/`;
+    await page.reload();
+    await frame.getByRole("alert").getByRole("heading", { name: "Application preview failed" }).waitFor();
+    assert.equal(await frame.getByText("Synthetic render failure", {exact:true}).count(), 0, "fallback does not show the raw error");
+    assert.equal(outsideRequests, 0);
   } finally { await browser.close(); }
 });

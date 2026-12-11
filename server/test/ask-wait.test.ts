@@ -95,7 +95,13 @@ test("wait: the teammate's answer comes back into the same turn, and its turn is
   assert.ok(mine.some((r) => r.body.kind === "message" && r.body.text.includes("Done: Helper answered")));
   // The message is in the helper's chat as usual, and its queue row kept the route (so a restart still delivers it).
   const queued = q.all<{ trigger: string }>("SELECT trigger FROM bot_queue WHERE bot_id = ?", helper.id).map((r) => JSON.parse(r.trigger));
-  assert.ok(queued.some((t) => t.kind === "bot" && t.ask && t.ask.fromId === asker.id));
+  const routed = queued.find((t) => t.kind === "bot" && t.ask && t.ask.fromId === asker.id);
+  assert.ok(routed);
+  const receipt = q.get<{ disposition: string; history_stored_at: number | null }>(
+    "SELECT disposition, history_stored_at FROM agent_ask_receipts WHERE ask_id = ? AND asker_id = ? AND responder_id = ?",
+    routed.ask.id, asker.id, helper.id);
+  assert.equal(receipt?.disposition, "live_offered");
+  assert.equal(typeof receipt?.history_stored_at, "number", "native tool result must be committed before caller-history ACK");
 });
 
 test("timeout: the wait ends, the tool says so, and the answer arrives later as an ordinary message", async () => {
@@ -149,4 +155,71 @@ test("after a restart (nobody waits any more), the answer of a replayed turn sti
   settleAsk(bots.byId(helper.id)!, { id: "x", fromId: foreign.id }, { lastText: "leak?", tainted: false, depth: 1, failed: "", paused: false });
   await sleep(100);
   assert.equal((await import("../src/store.js")).rows.list(foreign.id, foreign.generation, 50).some((r) => r.body.kind === "message" && r.body.text === "leak?"), false);
+});
+
+test("handoff admission is atomic: failed queue insert rolls back chat and sequence", async () => {
+  const { deliverBotMessage, askAndWait } = await import("../src/agent/team.js");
+  const { bots } = await import("../src/store.js");
+  const from = bots.byId(asker.id)!, to = bots.byId(helper.id)!;
+  const count = () => q.get<{n:number}>("SELECT COUNT(*) AS n FROM bot_queue WHERE bot_id = ?", to.id)!.n;
+  const before = count(), seq = to.nextSeq;
+  q.run("CREATE TEMP TRIGGER fail_handoff_fixture BEFORE INSERT ON bot_queue BEGIN SELECT RAISE(ABORT, 'fixture admission failed'); END");
+  try {
+    assert.throws(() => deliverBotMessage(from, to, "atomic failure fixture", 0), /fixture admission failed/);
+    await assert.rejects(askAndWait(from, to, "atomic wait fixture", 0, false, 1000, new AbortController().signal), /fixture admission failed/);
+    assert.equal(waitsOn(from.id, to.id), false);
+    assert.equal(count(), before);
+    assert.equal(bots.byId(to.id)!.nextSeq, seq);
+    assert.equal((await rowsOf(to.id)).some(r => r.body.kind === "message" && /atomic (failure|wait) fixture/.test(r.body.text)), false);
+  } finally { q.run("DROP TRIGGER fail_handoff_fixture"); }
+});
+
+test("stale sender or recipient generation cannot enqueue a handoff", async () => {
+  const { deliverBotMessage } = await import("../src/agent/team.js");
+  const { bots } = await import("../src/store.js");
+  const from = bots.byId(asker.id)!, to = bots.byId(helper.id)!;
+  const count = () => q.get<{n:number}>("SELECT COUNT(*) AS n FROM bot_queue WHERE bot_id = ?", to.id)!.n;
+  const before = count();
+  assert.throws(() => deliverBotMessage({...from,generation:from.generation+1},to,"stale sender",0), /admission refused/);
+  assert.throws(() => deliverBotMessage(from,{...to,generation:to.generation+1},"stale recipient",0), /admission refused/);
+  assert.equal(count(),before);
+  assert.equal(bots.byId(to.id)!.nextSeq,to.nextSeq);
+});
+
+test("replayed ask settlement queues one late reply and rejects stale generations", async () => {
+  const { settleAsk } = await import("../src/agent/team.js");
+  const { bots } = await import("../src/store.js");
+  const from = bots.byId(asker.id)!, to = bots.byId(helper.id)!;
+  const route = { id:"ask_receipt_regression",fromId:from.id,fromGeneration:from.generation,toId:to.id,toGeneration:to.generation };
+  const outcome = { lastText:"receipt regression unique reply",tainted:false,depth:1,failed:"",paused:false };
+  settleAsk(to,route,outcome);
+  settleAsk(to,route,outcome);
+  settleAsk(to,{...route,id:"ask_stale_regression",fromGeneration:from.generation+1},outcome);
+  const receipts = q.all<{disposition:string,queue_id:number}>("SELECT disposition,queue_id FROM agent_ask_receipts WHERE user_id = ? AND ask_id = ?",from.userId,route.id);
+  assert.equal(receipts.length,1);
+  assert.equal(receipts[0].disposition,"queued");
+  assert.ok(receipts[0].queue_id);
+  const replies = (await rowsOf(from.id)).filter(r=>r.body.kind==="message" && r.body.role==="user" && r.body.text===outcome.lastText);
+  assert.equal(replies.length,1);
+  assert.equal(q.get("SELECT 1 FROM agent_ask_receipts WHERE ask_id = ?","ask_stale_regression"),undefined);
+  await idle(from.id);
+});
+
+test("cold-start recovery shows a staged reply once, without enqueuing a second agent turn", async () => {
+  const { recoverUnconfirmedAsks } = await import("../src/agent/team.js");
+  const { bots } = await import("../src/store.js");
+  const { db } = await import("../src/db.js");
+  const { recordAskReceipt, stageAskRecovery } = await import("../src/agent/ask-receipts.js");
+  await idle(asker.id); await idle(helper.id);
+  const from=bots.byId(asker.id)!, to=bots.byId(helper.id)!;
+  const scope={userId:from.userId,askId:"cold_start_fixture",askerId:from.id,responderId:to.id,askerGeneration:from.generation,responderGeneration:to.generation};
+  const before=q.get<{n:number}>("SELECT COUNT(*) AS n FROM bot_queue WHERE bot_id = ?",from.id)!.n;
+  recordAskReceipt(db,scope,"live_offered");
+  assert.equal(stageAskRecovery(db,scope,"cold-start unique reply"),true);
+  recoverUnconfirmedAsks();
+  recoverUnconfirmedAsks();
+  const recovered=(await rowsOf(from.id)).filter(r=>r.body.kind==="notice" && r.body.text.includes("cold-start unique reply"));
+  assert.equal(recovered.length,1);
+  assert.equal(q.get<{n:number}>("SELECT COUNT(*) AS n FROM bot_queue WHERE bot_id = ?",from.id)!.n,before);
+  assert.equal(q.get<{recovery_text:string|null}>("SELECT recovery_text FROM agent_ask_receipts WHERE ask_id = ?",scope.askId)?.recovery_text,null);
 });

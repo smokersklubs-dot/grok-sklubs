@@ -332,7 +332,7 @@ export function ApiProvidersSection({ onChanged }: { onChanged: () => void }) {
         </div>
       )}
       {editing ? (
-        <ProviderForm start={editing} preset={editing.preset ? state.presets[editing.preset] : undefined} onDone={done} onCancel={() => setEditing(null)} />
+        <ProviderForm key={editing.id ?? `new:${editing.preset}`} start={editing} preset={editing.preset ? state.presets[editing.preset] : undefined} onDone={done} onCancel={() => setEditing(null)} />
       ) : (
         <div className="provider-actions">
           {!orOpen && !state.providers.some((p) => p.preset === "openrouter") && (

@@ -66,7 +66,7 @@ export function InboxNavRow({ collapsed }: { collapsed: boolean }) {
   const { items } = useInbox();
   const n = items?.length ?? 0;
   return (
-    <button type="button" className={`nav-row ${view === "inbox" ? "is-active" : ""}`} onClick={() => setView(view === "inbox" ? "chat" : "inbox")} aria-pressed={view === "inbox"}
+    <button type="button" className={`nav-row ${view === "inbox" ? "is-active" : ""}`} onClick={() => setView("inbox")} aria-pressed={view === "inbox"}
       title={collapsed ? t("inbox.title") : undefined} aria-label={collapsed ? `${t("inbox.title")}${n ? `, ${t("inbox.waiting", { n })}` : ""}` : undefined}>
       <span className="nav-row-icon"><Icon name="bell" size={19} />{collapsed && n > 0 && <span className="dot dot-attention" />}</span>
       {!collapsed && <span className="nav-row-label">{t("inbox.title")}</span>}

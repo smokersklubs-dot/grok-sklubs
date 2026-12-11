@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {parseRichResponse} from '../src/rich-response/contract.ts';
+import {queryGrid,editCell,stats,groupRows,pivotSum} from '../src/rich-response/data-grid.ts';
+const grid={type:'data-grid',title:'Test',columns:[{id:'category',label:'Category',kind:'text',editable:false},{id:'product',label:'Product',kind:'text',editable:true},{id:'amount',label:'Amount',kind:'number',editable:true}],rows:[{id:'a',cells:['A','X',2]},{id:'b',cells:['A','Y',3]},{id:'c',cells:['B','X',-1]},{id:'d',cells:['A','X',null]}]};
+const parse=b=>parseRichResponse({version:1,blocks:[b]});
+test('grid contract and invalid cells',()=>{assert.deepEqual(parse(grid).blocks[0],grid);assert.throws(()=>parse({...grid,rows:[{id:'a',cells:['A','X',Infinity]}]}));assert.throws(()=>parse({...grid,rows:[grid.rows[0],grid.rows[0]]}));});
+test('multicolumn sort, search and numeric filters',()=>{assert.deepEqual(queryGrid(grid,'',[{column:'amount',op:'gte',value:0}],[{column:'category',direction:'asc'},{column:'amount',direction:'desc'}]).map(r=>r.id),['b','a']);assert.deepEqual(queryGrid(grid,'X',[],[]).map(r=>r.id),['a','c','d']);});
+test('immutable edits and column permissions',()=>{assert.equal(editCell(grid,'a','amount',5).rows[0].cells[2],5);assert.equal(grid.rows[0].cells[2],2);assert.throws(()=>editCell(grid,'a','category','B'));assert.throws(()=>editCell(grid,'a','amount','bad'));});
+test('stats, groups and pivot',()=>{assert.deepEqual(stats(grid.rows,2),{count:3,sum:4,mean:4/3,min:-1,max:3});assert.equal(groupRows(grid.rows,0).get('A').length,3);assert.equal(pivotSum(grid.rows,0,1,2).get('A').get('X'),2);});

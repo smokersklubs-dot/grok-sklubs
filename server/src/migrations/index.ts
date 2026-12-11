@@ -39,6 +39,16 @@ import { reviewLists } from "./035-review-lists.js";
 import { publishedTemplates } from "./036-published-templates.js";
 import { memberPrefs } from "./037-member-prefs.js";
 import { audienceHolds } from "./038-audience-holds.js";
+import { nativeTerminalRegistry } from "./039-native-terminal-registry.js";
+import { agentAskReceipts, addAskHistoryAck } from "./040-agent-ask-receipts.js";
+import { addAskRecovery } from "./041-agent-ask-recovery.js";
+import { bindNativeTerminalSessions } from "./042-native-terminal-binding.js";
+import { assertNativeMigrationLineage } from "./lineage-guard.js";
+import { convertDetachedV52 } from "./offline-v52.js";
+import { unifiedMissionSchema } from "./045-unified-mission-schema.js";
+import { unifiedSocialSchema } from "./046-unified-social-schema.js";
+import { unifiedDesignSchema } from "./047-unified-design-schema.js";
+import { unifiedCreativeSchema, assertCompleteCreativeSchema, assertCreativeCopyLineage, unifiedCurrentCreativeSchema, assertCompleteCurrentCreativeSchema } from "./043-unified-creative-schema.js";
 
 /**
  * Versioned migrations (SK-P0-05). The database's version is SQLite's own `PRAGMA user_version` (0 on a database made
@@ -90,6 +100,16 @@ export const MIGRATIONS: Migration[] = [
   { version: 36, name: "published-templates", up: publishedTemplates },
   { version: 37, name: "member-prefs", up: memberPrefs },
   { version: 38, name: "audience-holds", up: audienceHolds },
+  // Re-run the additive main migrations idempotently for pre-release databases that used draft numbers 37/38.
+  { version: 39, name: "native-terminal-registry", up(db) { memberPrefs(db); nativeTerminalRegistry(db); } },
+  { version: 40, name: "agent-ask-receipts", up(db) { audienceHolds(db); agentAskReceipts(db); addAskHistoryAck(db); } },
+  { version: 41, name: "agent-ask-recovery", up: addAskRecovery },
+  { version: 42, name: "native-terminal-binding", up: bindNativeTerminalSessions },
+  { version: 43, name: "unified-creative-schema", up: unifiedCreativeSchema },
+  { version: 44, name: "unified-current-creative-schema", up: unifiedCurrentCreativeSchema },
+  { version: 45, name: "unified-mission-schema", up: unifiedMissionSchema },
+  { version: 46, name: "unified-social-schema", up: unifiedSocialSchema },
+  { version: 47, name: "unified-design-schema", up: unifiedDesignSchema },
 ];
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 
@@ -138,6 +158,12 @@ export function migrate(db: DatabaseSync, dbPath: string, steps: Migration[] = M
   const latest = steps[steps.length - 1].version;
   const from = version(db);
   if (from > latest) throw new NewerDatabaseError(from, latest);
+  // Default production path only; custom migration fixtures keep their own contracts.
+  if (steps === MIGRATIONS) {
+    assertNativeMigrationLineage(db, from);
+    if (from >= 44) assertCompleteCurrentCreativeSchema(db);
+    else if (from >= 43) assertCompleteCreativeSchema(db);
+  }
   const pending = steps.filter((s) => s.version > from);
   if (!pending.length) return { from, to: from, applied: [], backup: null };
   const existing = hasTables(db);
@@ -156,4 +182,38 @@ export function migrate(db: DatabaseSync, dbPath: string, steps: Migration[] = M
     if (existing) log(`Database migration ${step.version} (${step.name}) applied.`);
   }
   return { from, to: latest, applied: pending.map((s) => `${s.version}-${s.name}`), backup };
+}
+
+/** Operator-only candidate for an isolated, reviewed offline database COPY.
+ * Never called by normal startup; the original database must remain untouched.
+ * Use the existing backup/transaction migrator, replay the additive native
+ * steps 33–42 (the common history 1–32 is identical), then converge at 44.
+ */
+export function reconcileCreativeCopy(db: DatabaseSync, dbPath: string): MigrateResult {
+  const from = version(db);
+  const opened = db.prepare("PRAGMA database_list").all().find(row => row.name === "main")?.file;
+  if (!dbPath.endsWith(".fin01-copy.sqlite") || !existsSync(dbPath) || typeof opened !== "string" ||
+      path.resolve(opened) !== path.resolve(dbPath)) throw new Error("Explicit offline .fin01-copy.sqlite database required");
+  assertCreativeCopyLineage(db, from);
+  const step: Migration = {version:44,name:"unified-creative-copy",up(d) {
+    // All these native migrations are additive and idempotent, including the draft repair steps.
+    for (const native of MIGRATIONS.filter(m => m.version >= 33 && m.version <= 42)) native.up(d);
+    unifiedCurrentCreativeSchema(d);
+    assertNativeMigrationLineage(d,44);
+    if (d.prepare("PRAGMA foreign_key_check").all().length) throw new Error("Convergence foreign key violation");
+    if (d.prepare("PRAGMA integrity_check").get()?.integrity_check !== "ok") throw new Error("Convergence integrity check failed");
+  }};
+  return migrate(db, dbPath, [step]);
+}
+
+/** Offline-only conversion of the exact MRI01-E/F V52 lineage, preserving the detached input.
+ * The native V45 schema includes its mission/creative DDL; only the terminal binding column is missing.
+ * An unknown or runtime-extended schema is deliberately refused, not guessed or restamped in place.
+ */
+export function reconcileV52Copy(source: string, destination: string) {
+  // The detached conversion still targets the exact V45 schema; newer steps run separately through the normal migrator.
+  const native45 = MIGRATIONS.filter(m => m.version <= 45);
+  if (native45.at(-1)?.version !== 45) throw new Error("Exact native V45 conversion steps required");
+  const sourceSteps = [...MIGRATIONS.filter(m => m.version <= 41).map(m => m.up), unifiedMissionSchema, unifiedCurrentCreativeSchema];
+  return convertDetachedV52(source, destination, sourceSteps, native45.map(m => m.up), bindNativeTerminalSessions);
 }

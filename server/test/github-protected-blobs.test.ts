@@ -163,3 +163,31 @@ test("a repeated credential in another selected file is also hidden", () => {
   assert.ok(!p.before.includes(value));
   assert.ok(p.protectedLines);
 });
+
+
+test("large workflow evidence remains read-only and bounded", async () => {
+  const evidence = "# synthetic workflow comment\n".repeat(1200);
+  assert.ok(Buffer.byteLength(evidence) > 24000 && Buffer.byteLength(evidence) < 48000);
+  const writable = "const x = 1;\n", evidenceHash = gitBlobSha(evidence), writableHash = gitBlobSha(writable);
+  const get: GitRequest = async (route) => {
+    if (route.startsWith("/git/trees/")) return { tree: [
+      { path: workflow, sha: evidenceHash, type: "blob", mode: "100644", size: Buffer.byteLength(evidence) },
+      { path: "src/example.ts", sha: writableHash, type: "blob", mode: "100644", size: Buffer.byteLength(writable) },
+    ] };
+    if (route === "/git/blobs/" + evidenceHash) return { encoding:"base64", content:Buffer.from(evidence).toString("base64") };
+    if (route === "/git/blobs/" + writableHash) return { encoding:"base64", content:Buffer.from(writable).toString("base64") };
+    throw Error("Unexpected request");
+  };
+  await assert.rejects(prepareChange(get, context(), async (system, data: any) => {
+    if(system.startsWith("Select"))return {paths:[workflow,"src/example.ts"]};
+    assert.equal(data.files.find((f:any)=>f.path===workflow).readOnly,true);
+    return {files:[{path:workflow,edits:[{oldText:"# synthetic workflow comment",newText:"# modified"}]}]};
+  }, clean), /hors de la sélection/);
+  const patch = await prepareChange(get, context(), async (system) =>
+    system.startsWith("Select") ? {paths:[workflow,"src/example.ts"]} :
+    {files:[{path:"src/example.ts",edits:[{oldText:"const x = 1;",newText:"const x = 2;"}]}]}, clean);
+  assert.equal(patch.length,1);assert.equal(patch[0].path,"src/example.ts");
+  const oversized: GitRequest = async (route, body) => route.startsWith("/git/trees/")
+    ? {tree:[{path:workflow,sha:evidenceHash,type:"blob",mode:"100644",size:48001}]} : get(route,body);
+  await assert.rejects(prepareChange(oversized,context(),async()=>({paths:[workflow]}),clean),/trop grand/);
+});

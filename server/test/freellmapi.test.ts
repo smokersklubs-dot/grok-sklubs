@@ -70,8 +70,10 @@ test("free models call each service's own API directly: Kilo without a key, Open
   const calls: Array<{ url: string; auth: string | null; model: unknown; redirect: unknown }> = [];
   _setFreeLlmFetch(async (url, init) => {
     const body = JSON.parse(String(init.body));
+    assert.equal(body.stream, true, "the direct provider requests a streaming completion");
     calls.push({ url, auth: new Headers(init.headers).get("authorization"), model: body.model, redirect: init.redirect });
-    return new Response(JSON.stringify({ choices: [{ message: { role: "assistant", content: "ok" }, finish_reason: "stop" }], usage: { prompt_tokens: 3, completion_tokens: 1 } }), { headers: { "content-type": "application/json" } });
+    const answer = { choices: [{ index: 0, delta: { role: "assistant", content: "ok" }, finish_reason: "stop" }], usage: { prompt_tokens: 3, completion_tokens: 1 } };
+    return new Response(`data: ${JSON.stringify(answer)}\n\ndata: [DONE]\n\n`, { headers: { "content-type": "text/event-stream" } });
   });
   try {
     const app = new Hono<{ Variables: { user: UserRecord } }>();
@@ -82,6 +84,11 @@ test("free models call each service's own API directly: Kilo without a key, Open
     const ask = (model: string) => p.runTurn({ model, system: "s", messages: [{ role: "user", content: [{ type: "text", text: "hi" }] }], tools: [], effort: "medium" } as any);
     const free = await ask("kilo-auto/free");
     const own = await ask("openrouter/free");
+    for (const result of [free, own]) {
+      assert.deepEqual(result.content, [{ type: "text", text: "ok" }], "the provider must actually parse the streamed answer");
+      assert.equal(result.usage.inputTokens, 3);
+      assert.equal(result.usage.outputTokens, 1);
+    }
     assert.equal(free.usage.costUsd, 0);
     assert.equal(own.usage.costUsd, 0);
     assert.equal(calls.length, 2);

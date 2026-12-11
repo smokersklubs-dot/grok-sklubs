@@ -363,7 +363,7 @@ export function registerAccountMailPrivate(api: Hono<any>, deps: AccountMailDeps
   // ── The account's address ──
   api.get("/account/email", (c) => {
     const user = c.get("user") as UserRecord;
-    return c.json({ email: user.email, pending: pendingChange(user.id), mail: mailConfigured(), hasPassword: hasPassword(user) });
+    return c.json({ email: user.email, pending: pendingChange(user.id), mail: mailConfigured(), hasPassword: hasPassword(user), twoFactor: twoFactorOn(user.id) });
   });
 
   api.post("/account/email", handle(userLoc, (c, _locale, b) => {

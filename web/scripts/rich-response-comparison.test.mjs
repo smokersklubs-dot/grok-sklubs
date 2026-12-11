@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {parseRichResponse} from '../src/rich-response/contract.ts';
+import {rankAlternatives,sensitivity,valueForMoney} from '../src/rich-response/comparison-engine.ts';
+const obs=value=>({value,source:'Synthetic fixture'});
+const spec={type:'comparison',title:'Test',description:'Synthetic',criteria:[{id:'quality',label:'Quality',unit:'points',direction:'higher',min:0,max:100,weight:50},{id:'price',label:'Price',unit:'EUR',direction:'lower',min:0,max:100,weight:50}],alternatives:[{id:'a',label:'A',observations:[obs(90),obs(80)],pros:[],cons:[]},{id:'b',label:'B',observations:[obs(60),obs(20)],pros:[],cons:[]},{id:'c',label:'C',observations:[obs(null),obs(10)],pros:[],cons:[]}]};
+test('registered comparison and strict ranges',()=>{assert.deepEqual(parseRichResponse({version:1,blocks:[spec]}).blocks[0],spec);assert.throws(()=>parseRichResponse({version:1,blocks:[{...spec,criteria:[{...spec.criteria[0],max:20},spec.criteria[1]]}]}));});
+test('weighted ranking, missing data and disabled criteria',()=>{const r=rankAlternatives(spec);assert.deepEqual(r.leaders,['b']);assert.equal(r.rows[2].score,null);assert.equal(r.rows[2].coverage,50);assert.deepEqual(rankAlternatives(spec,{quality:100,price:0}).leaders,['a']);assert.deepEqual(rankAlternatives(spec,{quality:0,price:100}).leaders,['c']);assert.throws(()=>rankAlternatives(spec,{quality:0,price:0}));});
+test('ties retain shared first place',()=>{const s={...spec,alternatives:[spec.alternatives[0],{...spec.alternatives[0],id:'b'}]};assert.deepEqual(rankAlternatives(s).leaders,['a','b']);});
+test('sensitivity and quality-to-price ratio',()=>{const cases=sensitivity(spec,{quality:50,price:50},'price');assert.equal(cases.length,21);assert.deepEqual(cases[0].leaders,['a']);assert.deepEqual(cases[20].leaders,['b']);const ratios=valueForMoney(spec,{quality:50,price:50},'price');assert.equal(ratios[1].ratio,3);assert.equal(ratios[2].ratio,null);});

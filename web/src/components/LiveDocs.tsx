@@ -51,6 +51,7 @@ export function LiveDocsView({ initialOpen = null }: { initialOpen?: string | nu
         {!openId && <button type="button" className="btn btn-small" onClick={create}><Icon name="plus" size={14} /> {t("livedoc.new")}</button>}
       </header>
       <div className="tasks-body">
+        {!openId && <div className="fin-dest-actions"><button type="button" className="btn" onClick={()=>useStore.getState().openModal({kind:"videoStudio"})}><img src="/xfield/icons/video-96.webp" width={26} height={26} alt=""/>{t("finStudio.creative")}</button><button type="button" className="btn" onClick={()=>useStore.getState().openAppSettings("pages")}>{t("settings.section.pages")}</button></div>}
         <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
         {openId ? <LiveDocEditor key={openId} id={openId} onDeleted={() => { setOpenId(null); void load(); }} /> : (
           <>

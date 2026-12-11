@@ -1,3 +1,4 @@
+import { PrimaryMissionBriefs } from "./PrimaryMissionBriefs";
 import { MuteMenuItems } from "./ChatMute";
 import { ConversationsModal } from "./Conversations"; import { PinnedStrip } from "./MessagePinDelete";
 import { useEffect, useState } from "react"; import { trackUnread } from "../lib/chatreading";
@@ -20,6 +21,7 @@ import { PausedBadge, resumeWidest, setPaused } from "./Pause";
 import { SharedBadge } from "./WorkspacesMailVoice";
 import { IconButton, Menu, MenuItem, isMac, modKey } from "./ui";
 import { ReadAloudChip, ReadAloudMenuItem, useReadAloud } from "./ListenControls";
+import { ChatWallpaperDialog, ChatWallpaperLayer, useChatWallpaper } from "./ChatWallpaper";
 
 export function ChatView() {
   const bot = useStore((s) => (s.selectedId ? s.bots[s.selectedId] : undefined));
@@ -33,7 +35,9 @@ export function ChatView() {
   const [confirmNew, setConfirmNew] = useState(false);
   const [convs, setConvs] = useState(false); // L146 « Conversations » (Conversations.tsx)
   const t = useT();
+  const wallpaper = useChatWallpaper(bot?.id ?? "", thread?.generation ?? bot?.generation ?? 0);
   useReadAloud(bot, thread); useEffect(() => trackUnread(useStore.subscribe), []); // L147 « NOUVEAU »
+  useEffect(() => { setMenu(false); setConfirmNew(false); setConvs(false); }, [bot?.id]);
 
   if (!bot) {
     return (
@@ -81,6 +85,7 @@ export function ChatView() {
             >
               {t(detailsOpen ? "chat.hideDetails" : "chat.showDetails")}
             </MenuItem>
+            {wallpaper.available && <MenuItem icon="image" onClick={() => {close();wallpaper.show();}}>{wallpaper.labels[0]}</MenuItem>}
             {bot.kind !== "room" && !bot.access && (
               <MenuItem
                 icon="monitor"
@@ -154,17 +159,20 @@ export function ChatView() {
         </span>
       </header>
       {bot.kind === "agent" && !bot.access && <WorkContext key={bot.id + ":" + bot.model} bot={bot} />}
+      {bot.kind==="agent"&&bot.primary&&!bot.access&&<PrimaryMissionBriefs key={bot.id} botId={bot.id}/>}
       {finding && <FindBar key={bot.id} botId={bot.id} />}
       <PinnedStrip rows={thread?.rows ?? []} />
       {convs && <ConversationsModal bot={bot} onClose={() => setConvs(false)} />}<SelfCheckHost />
-      <div className="chat-body-row">
+      <div className={`chat-body-row${wallpaper.value.kind !== "none" ? " has-wallpaper" : ""}`}>
+        <ChatWallpaperLayer key={wallpaper.value.kind} value={wallpaper.value} active />
         <Transcript bot={bot} thread={thread} live={live} /><PassageBar bot={bot} />
         <FilePreviewPanel />
       </div>
       <CallBar botId={bot.id} />
       {bot.access && !bot.access.canTalk ? (
         <div className="composer-readonly" role="note"><Icon name="eye" size={15} /> {t("ws.readOnly", { owner: bot.access.ownerName })}</div>
-      ) : <>{bot.kind === "agent" && !bot.access && <ModelHealthBanner key={bot.id + ":" + bot.model} bot={bot} />}{!bot.access && <EngineWarmupLine key={"w" + bot.id + ":" + bot.model} bot={bot} />/* L145 */}<Composer bot={bot} live={live} /></>}
+      ) : <>{bot.kind === "agent" && !bot.access && <ModelHealthBanner key={bot.id + ":" + bot.model} bot={bot} />}{!bot.access && <EngineWarmupLine key={"w" + bot.id + ":" + bot.model} bot={bot} />/* L145 */}<Composer key={`${bot.id}:${bot.generation}`} bot={bot} live={live} /></>}
+      {wallpaper.open && <ChatWallpaperDialog key={JSON.stringify(wallpaper.identity)} identity={wallpaper.identity} onClose={wallpaper.close} onSave={wallpaper.save}/>}
     </section>
   );
 }

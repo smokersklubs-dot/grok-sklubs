@@ -151,3 +151,58 @@
 @media (prefers-reduced-motion: reduce) {
   .studio-bin-item, .studio-split::before, .studio-split i, .studio-bin-add { transition: none; }
 }
+
+/* FIN03 — Premium X-Field, original Higgsfield assets and native film editor.
+   A deliberately dark grading surface in either app theme; match the shared
+   obsidian palette, keep clip hues and the mint playhead meaningful. */
+.studio-room.studio-workspace {
+  --studio-ink: #f5f1ec;
+  --studio-muted: #bab4bf;
+  --studio-bg: #121115;
+  --studio-surface: #1a191d;
+  --studio-raise: #232127;
+  --studio-line: #46434c;
+  --studio-accent: var(--bot-menthe);
+  color: var(--studio-ink);
+  color-scheme: dark;
+}
+.studio-room .studio-topbar {
+  background: linear-gradient(90deg, var(--studio-surface) 0%, var(--studio-surface) 58%, transparent 100%),
+    url("/xfield/xfield-dark-1200.webp") right center / auto 100% no-repeat, var(--studio-surface);
+}
+[dir="rtl"] .studio-room .studio-topbar {
+  background: linear-gradient(270deg, var(--studio-surface) 0%, var(--studio-surface) 58%, transparent 100%),
+    url("/xfield/xfield-dark-1200.webp") left center / auto 100% no-repeat, var(--studio-surface);
+}
+.studio-room .studio-topbar-title { font-family: var(--font-display); letter-spacing: -.01em; }
+.studio-room .studio-topbar-name, .studio-room .studio-workspace-actions { min-inline-size: 0; }
+.studio-room .studio-bin-item, .studio-room .studio-panel-group, .studio-room .studio-tabs {
+  border-radius: var(--r-md);
+}
+.studio-room .studio-bin-item:hover, .studio-room .btn:not(.btn-primary):hover { background: var(--studio-raise); border-color: var(--studio-line); }
+.studio-room .studio-ruler { background: linear-gradient(var(--studio-raise),var(--studio-surface)); }
+.studio-room .studio-lane:not(.is-locked) { background-image: linear-gradient(90deg,var(--studio-line) 1px,transparent 1px); }
+.studio-room .studio-lane, .studio-room .studio-lane-labels > span { border-block-end-color: var(--studio-line); }
+.studio-room .studio-playhead { box-shadow: 0 0 7px color-mix(in srgb,var(--studio-accent) 42%,transparent); }
+.studio-room .studio-tabs { scrollbar-width: thin; }
+.studio-room .studio-stage canvas { background: #000; border-radius: var(--r-sm); }
+.studio-room .studio-picker-row, .studio-room .studio-bin-grid { grid-template-columns: repeat(auto-fill,minmax(min(100%,6.6rem),1fr)); }
+.studio-room :is(.studio-pane,.studio-bin-pane,.studio-timeline-scroll) { scrollbar-width: thin; }
+.studio-room.is-phone .studio-tabs { flex-wrap: wrap; overflow: visible; }
+.studio-room.is-phone .studio-tabs button { flex: 1 1 100px; white-space: normal; overflow-wrap: anywhere; min-height:44px; }
+@media (hover: none), (pointer: coarse) {
+  .studio-room .studio-bin-add { opacity:1; }
+  .studio-room .studio-bin-item:active { transform:none; }
+}
+@media (max-width:720px),(prefers-contrast:more),(forced-colors:active) {
+  .studio-room .studio-topbar { background:var(--studio-surface); }
+}
+@media (forced-colors:active) {
+  .studio-room .studio-playhead { background: Highlight; box-shadow:none; }
+  .studio-room .studio-seg.is-selected .studio-seg-body { outline:2px solid Highlight; box-shadow:none; }
+  .studio-room .studio-tabs button[aria-selected="true"] { outline:2px solid Highlight; box-shadow:none; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .studio-room :is(.studio-bin-item,.studio-chip,.studio-tool,.studio-bin-add) { transition:none; }
+  .studio-room :is(.studio-bin-item,.studio-chip):active { transform:none; }
+}

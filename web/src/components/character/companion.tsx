@@ -2,24 +2,56 @@
  * « Compagnons »: the plush companions of the official collection (server/src/companions.ts, docs/COMPAGNONS.md).
  * Each is a static picture served by the app (/companions/<px>/<id>.webp, never bundled into the scripts); Character.tsx
  * puts it in the same moving layers as the other characters, so it breathes, works, hops and sleeps the same way.
+ *
+ * Animated companions (8 December 2026): a companion listed in ANIMATED_COMPANIONS also has one looping animated WebP
+ * per mood (/companions/anim/<px>/<id>-<mood>.webp): the states' moods (breathes and blinks, waves, laughs, thinks,
+ * sleeps, talks), plus gaze and emotion loops that companionPlay.ts plays when the person touches or clicks it.
+ * Without a loop, or when the device asks for less motion, the still picture is shown.
  */
+import { useEffect, useRef, useState } from "react";
 import { companionFor } from "../../types";
+import { usePageVisible } from "../../lib/usePageVisible";
+import { useReducedMotion } from "../../lib/useReducedMotion";
+import { companionLoop, type CompanionMood } from "../../../../server/src/clientshared/companionAnimation";
 
 /** The two sizes built (scripts/companions/build-companions.mjs). */
 export const COMPANION_PX = [96, 256] as const;
 
 export const companionSrc = (id: string, px: (typeof COMPANION_PX)[number] = 96) => `/companions/${px}/${id}.webp`;
 
+/** Every loop an animated companion can have: the states' moods, then the gaze, the emotions, the speaking mouth, and the fun gestures (street poses, little-ninja seals). */
+export { COMPANION_MOODS, KEY_MOODS, ANIMATED_COMPANIONS, isAnimatedCompanion, companionMood } from "../../../../server/src/clientshared/companionAnimation";
+export type { CompanionMood } from "../../../../server/src/clientshared/companionAnimation";
+
+const animSrc = (id: string, mood: CompanionMood, px: (typeof COMPANION_PX)[number]) => `/companions/anim/${px}/${id}-${mood}.webp`;
+
 /** The companion a bot shows (its own, else the one its old shape and colour map to). */
 export const companionIdOf = companionFor;
 
-/** The picture, sized for `size` CSS pixels (the browser takes the 256 px file on large or sharp screens). */
-export function CompanionImg({ id, size, className }: { id: string; size: number; className?: string }) {
+/** The picture, sized for `size` CSS pixels (the browser takes the 256 px file on large or sharp screens); `mood` plays its loop when it has one. */
+export function CompanionImg({ id, size, className, mood }: { id: string; size: number; className?: string; mood?: CompanionMood }) {
+  const ref=useRef<HTMLImageElement>(null);
+  const visible=usePageVisible(), reduced=useReducedMotion();
+  const [inView,setInView]=useState(false);
+  const [failed,setFailed]=useState<string|null>(null);
+  const desired=mood===undefined?null:companionLoop(id,mood);
+  const key=id+":"+desired;
+  useEffect(()=>{
+    const el=ref.current;
+    if(!el||!desired)return;
+    if(typeof IntersectionObserver==="undefined"){setInView(true);return;}
+    const io=new IntersectionObserver(([entry])=>setInView(entry.isIntersecting));
+    io.observe(el);return ()=>io.disconnect();
+  },[id,!!desired]);
+  const loop=visible&&!reduced&&inView&&failed!==key?desired:null;
+  const src = (px: (typeof COMPANION_PX)[number]) => (loop ? animSrc(id, loop, px) : companionSrc(id, px));
   return (
     <img
+      ref={ref}
+      onError={()=>{if(loop)setFailed(key);}}
       className={className}
-      src={companionSrc(id, 96)}
-      srcSet={`${companionSrc(id, 96)} 96w, ${companionSrc(id, 256)} 256w`}
+      src={src(96)}
+      srcSet={`${src(96)} 96w, ${src(256)} 256w`}
       sizes={`${Math.round(size)}px`}
       width={Math.round(size)}
       height={Math.round(size)}

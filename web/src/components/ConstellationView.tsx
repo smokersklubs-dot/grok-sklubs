@@ -232,7 +232,7 @@ export default function ConstellationView({ view, cards }: { view: CommandView; 
           {tipRow && at && (
             <div className={`cst-tip ${pinned && focus === tipRow.id ? "is-pinned" : ""} ${at.y < 150 ? "is-below" : ""}`} style={{ left: at.x, top: at.y < 150 ? at.y + at.r + 10 : at.y - at.r - 10 }} role={pinned ? "dialog" : "tooltip"} aria-label={tipRow.name}>
               <div className="cst-tip-head">
-                <BotAvatar bot={{ id: tipRow.id, shape: tipRow.card.shape, color: tipRow.card.color, name: tipRow.name, primary: tipRow.primary, character: tipRow.card.character }} size={28} />
+                <BotAvatar bot={{ id: tipRow.id, shape: tipRow.card.shape, color: tipRow.card.color, name: tipRow.name, primary: tipRow.primary, character: tipRow.card.character }} size={28} missionState={tipRow.card.state} />
                 <div className="cst-tip-id">
                   <p className="cst-tip-name">{tipRow.name}</p>
                   {(tipRow.label || groupName(tipRow.group)) && <p className="cst-tip-role">{[tipRow.label, groupName(tipRow.group)].filter(Boolean).join(" · ")}</p>}
@@ -303,7 +303,7 @@ export function ConstellationList({ rows, groupOrder, filter, query, groupName, 
             {g.rows.map((r) => (
               <li key={r.id}>
                 <button type="button" className="cst-row" onClick={() => onOpen(r.id)}>
-                  <BotAvatar bot={{ id: r.id, shape: r.card.shape, color: r.card.color, name: r.name, primary: r.primary, character: r.card.character }} size={34} badge={r.primary} />
+                  <BotAvatar bot={{ id: r.id, shape: r.card.shape, color: r.card.color, name: r.name, primary: r.primary, character: r.card.character }} size={34} badge={r.primary} missionState={r.card.state} />
                   <span className="cst-row-main">
                     <span className="cst-row-name">{r.name}{r.label && <span className="cst-row-role"> · {r.label}</span>}</span>
                     {r.model && <span className="cst-row-model"><ModelMark model={r.model} size={16} /><span aria-hidden="true">{modelWords(r.model)}</span></span>}

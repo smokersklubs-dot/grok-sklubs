@@ -1,0 +1,27 @@
+{
+  "name": "sklubot-cm064-three-slice",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "test": "node --test rules.test.mjs world.test.mjs simulation.test.mjs project-bridge.test.mjs godot3d.test.mjs repair.test.mjs combat.test.mjs cinematic.test.mjs candidate-repair.test.mjs studio-save.test.mjs",
+    "test:physics": "node --test physics.test.mjs playtest.test.mjs terrain.test.mjs combat-replay.test.mjs relief-combat.test.mjs",
+    "test:browser": "node --test browser.test.mjs",
+    "playtest": "node playtest-cli.mjs",
+    "export:godot": "node godot3d-cli.mjs",
+    "test:godot": "node godot3d-qualify.mjs",
+    "test:repair": "node repair-qualify.mjs",
+    "export:native": "node native-release.mjs",
+    "test:repair-candidate": "node isolated-repair.mjs",
+    "test:live-ai": "node live-ai-qualify.mjs",
+    "benchmark:hardware": "node hardware-benchmark.mjs"
+  },
+  "dependencies": {
+    "three": "0.180.0",
+    "@dimforge/rapier3d-compat": "0.19.0"
+  },
+  "devDependencies": {
+    "vite": "^7.0.0"
+  }
+}

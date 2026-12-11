@@ -515,7 +515,7 @@ test("accessibility of the viewer on a phone (the same audit as check:a11y): wat
 let dockerWhy = "";
 try { execFileSync("docker", ["image", "inspect", "sklubot-desktop"], { stdio: "ignore", timeout: 10000 }); } catch { dockerWhy = "Docker or the sklubot-desktop image (npm run computer:build) is not available"; }
 
-test("a real bot computer (Docker): a tap, at fit and at real size, puts the remote pointer on the tapped pixel", { skip: skip || dockerWhy || false, timeout: 120000 }, async () => {
+test("a real bot computer (Docker): a tap, at fit and at real size, puts the remote pointer on the tapped pixel", { skip: skip || mustRun("SKLUBOT_REQUIRE_DOCKER", dockerWhy), timeout: 120000 }, async () => {
   const name = `sk-touch-${process.pid}`;
   execFileSync("docker", ["run", "-d", "--rm", "--name", name, "--init", "--shm-size", "256m", "sklubot-desktop"], { stdio: "ignore", timeout: 60000 });
   const { WebSocketServer } = await import("ws");

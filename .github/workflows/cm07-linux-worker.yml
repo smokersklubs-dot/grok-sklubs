@@ -1,0 +1,107 @@
+name: CM07 Linux worker qualification
+on:
+  push:
+    branches: ['feature/cm07-distributed-compute']
+    paths: ['server/creative-worker/**', '.github/workflows/cm07-linux-worker.yml']
+  pull_request:
+    paths: ['server/creative-worker/**', '.github/workflows/cm07-linux-worker.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Offline contract tests
+        working-directory: server/creative-worker
+        run: python3 -m unittest -v test_worker test_runtime_guard test_remote_authority
+      - name: Build candidate worker
+        run: docker build -t cm07-worker:ci server/creative-worker
+      - name: Execute actual isolated Linux engines
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/cm07"
+          mkdir -p "$root"
+          for op in blender-model blender-render blender-cloth blender-animation godot-export ffmpeg-video; do
+            mkdir -p "$root/$op/in" "$root/$op/out"
+            printf '{"version":1,"operation":"%s","shape":"sphere","color":"#aaccee","size":128,"frames":8,"format":"glb"}' "$op" > "$root/$op/in/request.json"
+            chmod 755 "$root/$op/in"
+            sudo chown 10001:10001 "$root/$op/out"
+            chmod 700 "$root/$op/out" || sudo chmod 700 "$root/$op/out"
+            sha="$(sha256sum "$root/$op/in/request.json" | cut -d' ' -f1)"
+            name="cm07-${op}"
+            trap 'docker rm -f "$name" >/dev/null 2>&1 || true; sudo chmod -R a+rX "$root/$op/out" || true' EXIT
+            timeout --kill-after=10s 150s docker run --name "$name" --rm --network none --env CM07_SYNTHETIC_DIAGNOSTICS=1 --read-only --cap-drop ALL --security-opt no-new-privileges --cpus 1 --memory 2g --memory-swap 2g --pids-limit 128 --ulimit fsize=67108864:67108864 --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m --mount "type=bind,src=$root/$op/in,dst=/input,readonly" --mount "type=bind,src=$root/$op/out,dst=/out" cm07-worker:ci --expected-sha256 "$sha"
+            sudo chmod -R a+rX "$root/$op/out"
+            python3 server/creative-worker/verify_output.py "$root/$op/out" "$sha" "$op" glb
+            trap - EXIT
+          done
+      - name: Native broker real launch and cancellation (synthetic only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/cm07-broker"
+          sudo install -d -m 0700 -o root -g root "$root"
+          image="$(docker image inspect --format '{{.Id}}' cm07-worker:ci)"
+          sudo python3 server/creative-worker/native_broker.py --qualification --root "$root" --image-id "$image"
+      - name: Native private socket real Docker and artifact transfer
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/cm07-broker-socket"
+          sudo install -d -m 0700 -o root -g root "$root"
+          image="$(docker image inspect --format '{{.Id}}' cm07-worker:ci)"
+          sudo python3 server/creative-worker/qualify_broker_socket.py "$root" "$image"
+      - name: Independent worker recovery against real Docker (synthetic workload)
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/cm07-runtime-guard"
+          sudo install -d -m 0700 -o root -g root "$root"
+          image="$(docker image inspect --format '{{.Id}}' cm07-worker:ci)"
+          sudo python3 server/creative-worker/qualify_runtime_guard.py "$root" "$image"
+      - name: Bounded CPU contention, memory denial and temporary filesystem qualification
+        shell: bash
+        run: |
+          set -euo pipefail
+          image="$(docker image inspect --format '{{.Id}}' cm07-worker:ci)"
+          timeout --kill-after=10s 100s sudo python3 server/creative-worker/qualify_resource_stress.py --isolated-ci "$image" | tee cm07-resource-stress.json
+      - name: Persistent XFS project quota on disposable filesystem
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends xfsprogs
+          (cd server/creative-worker && python3 -m unittest -v test_quota_evidence)
+          tmp="$(mktemp -d "$RUNNER_TEMP/cm07-xfs-XXXXXX")"
+          root="$tmp/mount"
+          mkdir "$root"
+          image="$tmp/disposable.img"
+          truncate -s 1G "$image"
+          loop="$(sudo losetup --find --show "$image")"
+          cleanup() {
+            if mountpoint -q "$root"; then sudo umount "$root" || return; fi
+            sudo losetup -d "$loop"
+          }
+          trap cleanup EXIT
+          sudo mkfs.xfs -f "$loop"
+          sudo mount -o prjquota,nosuid,nodev,noexec "$loop" "$root"
+          sudo chmod 700 "$root"
+          sudo python3 server/creative-worker/qualify_project_quota.py --isolated-ci "$root" prepare
+          sudo umount "$root"
+          sudo mount -o prjquota,nosuid,nodev,noexec "$loop" "$root"
+          sudo python3 server/creative-worker/qualify_project_quota.py --isolated-ci "$root" reopen | tee cm07-persistent-quota.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cm07-linux-qualification
+          path: |
+            ${{ runner.temp }}/cm07/*/out/
+            cm07-resource-stress.json
+            cm07-persistent-quota.json
+          if-no-files-found: warn
+          retention-days: 7

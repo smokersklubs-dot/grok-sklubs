@@ -13,6 +13,7 @@ import { useEffect, useId, useState } from "react";
 import { api, errText } from "../api";
 import { useT } from "../i18n";
 import { useStore } from "../store";
+import { mergeStarterDraft } from "../lib/starterDraft";
 import type { CreditsView, PushState, TaskIdea, TemplateSummary } from "../types";
 import { enablePush, pushActiveHere, pushSupport } from "../lib/push";
 import { AiAccountCards } from "./AiAccounts";
@@ -120,7 +121,7 @@ export function Onboarding() {
     if (!done) return;
     const s = useStore.getState();
     s.selectBot(done.botId);
-    s.setDraft(done.botId, idea.prompt);
+    s.setDraft(done.botId, mergeStarterDraft(s.drafts[done.botId] ?? "", idea.prompt));
     s.focusComposer();
     finish();
   };

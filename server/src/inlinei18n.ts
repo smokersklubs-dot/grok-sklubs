@@ -180,4 +180,6 @@ export const INLINE_FR: Record<string, string> = {
   "0 things finished": "0 chose finie",
   "0 waiting for you.": "0 t'attend.",
   "0 finished": "0 finie",
+  "Inter-agent reply recovered after interruption. Original receipt unconfirmed. No action was replayed. Review the result:": "Réponse inter-agent récupérée après interruption. Réception initiale non confirmée. Aucune action n'a été relancée. Vérifiez le résultat :",
+  "An inter-agent receipt remains unconfirmed after interruption. Review your conversations. No result was replayed.": "Une réception inter-agent reste non confirmée après interruption. Consultez vos conversations. Aucun résultat n'a été rejoué.",
 };

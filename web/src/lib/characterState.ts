@@ -9,3 +9,15 @@ export function resolveCharacterState(base: CharacterState, happy: boolean, euph
   if (happy && (base === "idle" || base === "sleeping" || base === "listening")) return "happy";
   return base;
 }
+
+
+/** A persisted mission can be active even between model turns. This is presentation only:
+ * never turn a stale mission snapshot into an actual speaking or success event. */
+export type CharacterMissionState = "working" | "waiting" | "error" | "paused" | "idle";
+export function characterMissionState(base: CharacterState, mission?: CharacterMissionState): CharacterState {
+  if (base === "waiting" || mission === "waiting" || mission === "error") return "waiting";
+  if (base === "speaking" || base === "listening") return base;
+  if (mission === "paused") return "sleeping";
+  if (base === "working" || base === "thinking" || base === "euphoric" || base === "happy") return base;
+  return mission === "working" ? "working" : base;
+}

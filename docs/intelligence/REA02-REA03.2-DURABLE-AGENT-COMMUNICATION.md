@@ -1,0 +1,9 @@
+# REA02–REA03.2 — durable ask settlement receipts (first tranche)
+Base 136d2766ac93d6d7e8451a963ddc6be2507213a9. Native SQLite and bot_queue remain authoritative; no independent service, provider or scheduler.
+
+- Migration 38 (coordinate numbering against other PRs before merging) records metadata-only terminal routing dispositions for waited asks, uniquely by account and ask id. New routes bind both agents and their conversation generations. Legacy routes without generation fields remain compatible and cannot provide historical generation fencing.
+- Late successful replies use the existing atomic chat/queue transaction with the receipt inserted inside it. A duplicate or stale identity rolls back admission. Existing anti-loop policy still applies; denied deliveries are recorded as blocked. Failure or silent late results record no_reply, not a successful delivery.
+- A live reply is recorded as live_offered before resolving the in-process waiter. This prevents a second delivery but is NOT consumer ACK. A crash between offer and durable consumer history can still lose the live result; no automatic replay of uncertain actions. True consumption ACK and recovery remain open. No result payload is stored in this receipt table.
+- Paused asks stay unsettled. Receipt retention and operator reconciliation, general direct-message idempotency, cross-worker ownership/fencing, 3D event projection, and real multi-agent/Coolify qualification remain open. This tranche does not create exactly-once external effects.
+- Three file-backed SQLite helper tests and one native integration scenario are added. Execution evidence must be separately recorded; no claim of full application build, deployed migration or live providers.
+- No new third-party source import, no new paid dependency. Keep receipt metadata private, never feed Deep Scanner or collective memory. Rollback before deployment via the native migration backup process, not by deleting operational data.

@@ -538,7 +538,7 @@ const MIME: Record<string, string> = {
   txt: "text/plain", md: "text/markdown", csv: "text/csv", json: "application/json", html: "text/html", zip: "application/zip",
   doc: "application/msword", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   xls: "application/vnd.ms-excel", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  mp3: "audio/mpeg", wav: "audio/wav", mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm",
+  glb: "model/gltf-binary", mp3: "audio/mpeg", wav: "audio/wav", mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm",
 };
 export const mimeOf = (name: string) => MIME[name.split(".").pop()?.toLowerCase() ?? ""] ?? "application/octet-stream";
 /** Picture formats that are safe to show inline and that models can look at. */
@@ -580,6 +580,16 @@ export function storeLibraryFile(botId: string, folder: string, name: string, wr
 
 export function storeBytes(botId: string, folder: string, name: string, bytes: Buffer): Attachment {
   return storeLibraryFile(botId, folder, name, target => { writeLibraryFile(botId, target, bytes, true); });
+}
+
+/** Trusted host delivery: preserve the exact artifact identity, never choose a new collision suffix.
+ * The existing exclusive library writer enforces storage quota and safe paths.
+ */
+export function storeExactBytes(botId: string, rel: string, bytes: Buffer): Attachment {
+  writeLibraryFile(botId, rel, bytes, true);
+  const stored = attachmentAt(botId, rel);
+  if (!stored || stored.path !== rel) throw new Error("Exact artifact not available");
+  return stored;
 }
 
 /** Where a library file sits from the bot's own point of view. */

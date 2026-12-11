@@ -1,5 +1,17 @@
 /** Textos en español (tuteo, como el francés). Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const es: Record<string, string> = {
+  "Terminal operation failed; check the session or desktop image. No command was replayed.": "La operación del terminal ha fallado; comprueba la sesión o la imagen del escritorio. No se ha repetido ningún comando.",
+  "Terminal engine unavailable; the desktop image must include tmux.": "El motor del terminal no está disponible; la imagen del escritorio debe incluir tmux.",
+  "Native terminal is not enabled for this computer.": "El terminal nativo no está habilitado para este ordenador.",
+  "Terminal does not exist.": "El terminal no existe.",
+  "SSH profile does not exist.": "El perfil SSH no existe.",
+  "Send one supported key or up to 4096 bytes of plain text.": "Envía una tecla compatible o hasta 4096 bytes de texto sin formato.",
+  "A terminal operation is active or awaiting operator recovery.": "Hay una operación del terminal activa o pendiente de revisión por el operador.",
+  "SSH profile changed before launch.": "El perfil SSH cambió antes del inicio.",
+  "Terminal launch authorization cannot be verified. Close and recreate the session.": "No se puede verificar la autorización de inicio del terminal. Cierra y vuelve a crear la sesión.",
+  "Computer is asleep or unavailable; terminal state was not replayed.": "El ordenador está suspendido o no disponible; no se ha reproducido el estado del terminal.",
+  "Terminal launch not confirmed; operator review required. No command was replayed.": "No se ha confirmado el inicio del terminal; se requiere revisión del operador. No se ha repetido ningún comando.",
+  "Terminal closure not confirmed; operator review required. No command was replayed.": "No se ha confirmado el cierre del terminal; se requiere revisión del operador. No se ha repetido ningún comando.",
   "Too many attempts. Wait a few minutes and try again.": "Demasiados intentos. Espera unos minutos y vuelve a intentarlo.",
   "Cross-site request refused.": "Solicitud entre sitios rechazada.",
   "Enter a valid email address.": "Introduce una dirección de correo válida.",

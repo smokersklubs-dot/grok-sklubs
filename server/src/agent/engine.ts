@@ -19,6 +19,7 @@ import { buildSystemPrompt } from "./prompt.js";
 import { imageService } from "../images.js";
 import { browserAvailable } from "../computer.js"; import { browserReadyFor, claudeToolList, NO_WEBFETCH_NOTE } from "./enginetools.js";
 import { collectSideReply } from "./sidereply.js";
+import { waitWithEngineAbort } from "./engine-ask-wait.js";
 import { noteDiskTrouble } from "../disk.js";
 import { claudeLimitFrom, claudeLimitFromText, codexLimitFrom, noteEngineLimit, type LimitHit } from "./sublimit.js";
 import { CODEX_TOOLS_MISSING, claudeErrorText, claudeFailureClass, claudeSessionMissing, claudeTurnTokens, sklubotToolsMissing } from "./engine-failure.js";
@@ -705,7 +706,7 @@ export async function runEngineTurn(turn: Turn, prompt: string, attachments: Att
  * as long as it takes (a turn); otherwise give up after that long (a side request).
  */
 const engineLocks = new Map<string, Promise<void>>();
-export async function withEngineLock<T>(bot: BotRecord, waitMs: number, fn: () => Promise<T>): Promise<T> {
+export async function withEngineLock<T>(bot: BotRecord, waitMs: number, fn: () => Promise<T>, signal?: AbortSignal): Promise<T> {
   const key = host.machineOf?.(bot.id) ?? bot.id;
   const before = engineLocks.get(key) ?? Promise.resolve();
   let free!: () => void;
@@ -716,14 +717,19 @@ export async function withEngineLock<T>(bot: BotRecord, waitMs: number, fn: () =
     if (waitMs > 0) {
       let timer: NodeJS.Timeout | undefined;
       const late = new Promise<"late">((r) => { timer = setTimeout(() => r("late"), waitMs); });
-      const got = await Promise.race([before.then(() => "ok" as const), late]);
-      clearTimeout(timer);
+      let got: "ok" | "late";
+      try {
+        const wait = Promise.race([before.then(() => "ok" as const), late]);
+        got = await (signal ? waitWithEngineAbort(wait, signal) : wait);
+      } finally { clearTimeout(timer); }
       if (got === "late") throw new Error("the computer's subscription tool is busy with another request");
-    } else await before;
+    } else await (signal ? waitWithEngineAbort(before, signal) : before);
+    signal?.throwIfAborted();
     return await fn();
   } finally {
     free();
-    if (engineLocks.get(key) === chain) engineLocks.delete(key);
+    // A cancelled/timed-out waiter must leave its predecessor's lock visible until that work exits.
+    void chain.then(() => { if (engineLocks.get(key) === chain) engineLocks.delete(key); });
   }
 }
 
@@ -1011,26 +1017,39 @@ const signInHint = (turn: Turn, engine: Engine) =>
     : "I am not signed in to Claude on this desktop. Open Settings → Models and check my connection.");
 
 // ── A short side request (memory, summaries) through the subscription ───────
-export async function engineAsk(bot: BotRecord, system: string, prompt: string, isolated = false): Promise<string> {
-  await ensureComputer(bot);
-  const release = (await host.hold?.(bot)) ?? (() => {});
-  try { return await withEngineLock(bot, 60_000, () => engineAskOn(bot, system, prompt, isolated)); } finally { release(); }
+export interface EngineAskOptions { signal?: AbortSignal; timeoutMs?: number }
+export async function engineAsk(bot: BotRecord, system: string, prompt: string, isolated = false, options: EngineAskOptions = {}): Promise<string> {
+  const timeoutMs = options.timeoutMs ?? 180_000;
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 180_000) throw new Error("Engine request timeout must be between 1 and 180000 ms");
+  const stop = new AbortController();
+  const signal = options.signal ? AbortSignal.any([options.signal, stop.signal]) : stop.signal;
+  const timer = setTimeout(() => stop.abort(new Error("Engine request timed out")), timeoutMs);
+  try {
+    signal.throwIfAborted();
+    await waitWithEngineAbort(ensureComputer(bot), signal);
+    signal.throwIfAborted();
+    const release = await waitWithEngineAbort(Promise.resolve(host.hold?.(bot)), signal, (late) => late?.());
+    const work = withEngineLock(bot, 60_000, () => engineAskOn(bot, system, prompt, isolated, signal), signal).finally(() => release?.());
+    return await waitWithEngineAbort(work, signal);
+  } finally { clearTimeout(timer); }
 }
-async function engineAskOn(bot: BotRecord, system: string, prompt: string, isolated: boolean): Promise<string> {
+async function engineAskOn(bot: BotRecord, system: string, prompt: string, isolated: boolean, ctrl: AbortSignal): Promise<string> {
   {
     const engine = engineOf(bot.model);
     const response = collectSideReply(engine);
     let result: { code: number | null; stderr: string };
-    const ctrl = AbortSignal.timeout(180_000);
+    ctrl.throwIfAborted();
     if (engine === "claude-code") {
       await writeFile(bot.id, "/root/.sklubot/side-prompt.md", system);
+      ctrl.throwIfAborted();
       result = await host.exec(bot, ["claude", "-p", "--output-format", "stream-json", "--verbose", "--tools", "", ...(isolated ? ["--strict-mcp-config","--mcp-config",'{"mcpServers":{}}'] : []), "--no-session-persistence", "--append-system-prompt-file", "/root/.sklubot/side-prompt.md", ...(modelOf(bot.model) !== "default" ? ["--model", modelOf(bot.model)] : []), ...effortArgs("claude-code", bot.effort)],
-        { IS_SANDBOX: "1" }, "/root", prompt, ctrl, response.line);
+        { IS_SANDBOX: "1" }, isolated ? "/tmp" : "/root", prompt, ctrl, response.line);
     } else {
       const personal = personalCodexArgs(bot);
       const proof = personal.length ? issueEngineToken(bot.id) : null;
       try {
         if (proof) await writeFile(bot.id, SECRET_ENV_FILE, secretEnvFile({ SKLUBOT_MCP_TOKEN: proof }));
+        ctrl.throwIfAborted();
         result = await host.exec(bot, ["codex", "exec", "--json", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only", ...(isolated ? ["--ignore-user-config","-c","features.shell_tool=false","-c","features.unified_exec=false","-c","features.apps=false","-c","features.plugins=false","-c",'web_search="disabled"', ...(modelOf(bot.model) !== "default" ? ["--model", modelOf(bot.model)] : [])] : []), ...personal, ...effortArgs("codex", bot.effort), "-"], {}, "/tmp", `${system}\n\n${prompt}`, ctrl,
           response.line);
       } finally { if (proof) revokeEngineToken(bot.id); }

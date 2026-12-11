@@ -1,0 +1,46 @@
+name: CM07 NeDO browser candidate
+on:
+  push:
+    branches: ['feature/cm07-distributed-compute']
+    paths: ['examples/creative-studio/CM07.5/**', '.github/workflows/cm07-nedo.yml']
+  pull_request:
+    paths: ['examples/creative-studio/CM07.5/**', '.github/workflows/cm07-nedo.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Local request contract
+        run: node --test examples/creative-studio/CM07.5/preview.test.mjs
+      - name: Fetch pinned upstream candidate
+        uses: actions/checkout@v4
+        with:
+          repository: scottstts/NeDO-Web-Sim
+          ref: 76ad05e1356d355ffb8021b12d06c27f6dcb3119
+          path: cm07-nedo-upstream
+          persist-credentials: false
+      - name: Build and verify upstream
+        working-directory: cm07-nedo-upstream
+        run: |
+          npm ci
+          npm run test:unit -- --testTimeout=30000
+          npm run build
+      - name: Real browser compute candidate (software adapter, not hardware benchmark)
+        working-directory: cm07-nedo-upstream
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp ../examples/creative-studio/CM07.5/{preview.html,nedo-browser.mjs,browser-smoke.mjs} .
+          npx --no-install playwright install --with-deps chromium
+          npx --no-install vite --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/cm07-vite.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do if curl -fsS http://127.0.0.1:4173/preview.html >/dev/null; then break; fi; sleep 1; done
+          node browser-smoke.mjs

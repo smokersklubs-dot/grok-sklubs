@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+import {existsSync,mkdtempSync} from "node:fs";
+import {createRequire} from "node:module";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {test} from "node:test";
+import {createHash} from "node:crypto";
+import sharp from "sharp";
+import {mustRun} from "./require-env.js";
+import {makeDesignPreview} from "../src/creative-design-assets.js";
+import {designStudioProject} from "../src/creative-design-studio.js";
+import {designDigest} from "../src/creative-design-edit.js";
+process.env.DATA_DIR=mkdtempSync(join(tmpdir(),"sklubot-design-browser-"));
+process.env.SESSION_SECRET="synthetic-design-browser-test-secret";
+process.env.NO_SCHEDULER="1";process.env.COMPUTER="browser";
+process.env.OPEN_SIGNUP="1";process.env.EMAIL_VERIFICATION="0";
+process.env.PUBLIC_URL="https://design-browser.example.test";process.env.DEMO_MODE="1";
+delete process.env.HOSTED_MODE;delete process.env.DB_PATH;
+const require=createRequire(import.meta.url);
+let chromium:any;try{chromium=require("playwright").chromium;}catch{}
+const available=chromium&&existsSync(chromium.executablePath());
+const system={version:1,title:"Synthetic interface",intent:"Clear task flow",typography:{heading:"serif",body:"sans",baseSize:16,ratio:1.25},spacing:[4,8,12,24,40,64],radius:8,light:{canvas:"#ffffff",surface:"#f5f5f5",text:"#111111",muted:"#444444",accent:"#173c72",onAccent:"#ffffff",border:"#767676",focus:"#173c72",danger:"#9b1234",onDanger:"#ffffff"},dark:{canvas:"#101010",surface:"#202020",text:"#ffffff",muted:"#cccccc",accent:"#b0c9ee",onAccent:"#101010",border:"#909090",focus:"#b0c9ee",danger:"#ffb0bd",onDanger:"#101010"}};
+const layer=(id:string,component:string,text:string,extra:Record<string,unknown>={})=>({id,component,text,detail:"",variant:"primary",visible:true,locked:false,span:[12,6,6],target:null,...extra});
+test("design studio renders in native sandbox and supports edits, responsive preview and revisions",{skip:mustRun("browser",!available&&"Chromium and Playwright are not installed; CI must run this")},async()=>{
+ const {api,site}=await import("../src/routes.js");
+ const {users,bots}=await import("../src/store.js");
+ const {signPage}=await import("../src/pagefiles.js");
+ const {saveReactArtifact}=await import("../src/reactartifacts.js");
+ const {creativeDesignStudioTools}=await import("../src/agent/creative-design-studio-tools.js");
+ const {looksReadOnly}=await import("../src/connectors.js");
+ assert.equal(looksReadOnly("execute_code",true),false);
+ const signup=await api.request("/auth/signup",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:"design@example.test",password:"password123",acceptTerms:true})});
+ assert.equal(signup.status,200);const user=users.byId((await signup.json() as any).user.id)!,bot=bots.list(user.id).find(b=>b.kind==="agent")!;
+ const bytes=await sharp({create:{width:64,height:64,channels:3,background:"#ccddee"}}).png().toBuffer(),hash=createHash("sha256").update(bytes).digest("hex");
+ const doc={version:1,revision:1,system,brief:{audience:"Reviewers",task:"Continue to details",direction:"Editorial",references:[{id:"hero",sha256:hash,note:"Synthetic"}]},components:["heading","button","image-slot"].map(k=>({id:k,kind:k,label:k,variants:["primary","secondary","quiet"]})),screens:[{id:"home",title:"Home",description:"Start here",layers:[layer("title","heading","Locked title",{locked:true}),layer("go","button","Continue",{target:"detail",span:[3,6,4]}),layer("hero","image-slot","Synthetic reference",{detail:"hero"})]},{id:"detail",title:"Detail",description:"Second screen",layers:[layer("back","button","Back",{target:"home"})]}],start:"home"};
+ const asset=await makeDesignPreview(bytes,"hero",hash),generated=designStudioProject(doc,[asset]);
+ const saved=await saveReactArtifact({title:generated.title,project:generated.project},{user,bot});
+ const preview="/p/"+saved.token+"/v/"+saved.versionId+"/"+signPage("version:"+saved.token+":"+saved.versionId)+"/";
+ const browser=await chromium.launch({headless:true,args:["--disable-dev-shm-usage"]});
+ let outside=0;
+ try{
+  const context=await browser.newContext({viewport:{width:1440,height:1000}});
+  await context.route("**/*",async(route:any)=>{const u=new URL(route.request().url());if(u.origin!==process.env.PUBLIC_URL){outside++;return route.abort();}if(u.pathname==="/test-host")return route.fulfill({contentType:"text/html",body:`<iframe style="width:100%;height:900px" sandbox="allow-scripts" src="${preview}"></iframe>`});const r=await site.request(u.pathname+u.search);await route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:await r.text()});});
+  const page=await context.newPage();await page.goto(process.env.PUBLIC_URL+"/test-host");const frame=page.frameLocator("iframe");
+  await frame.getByRole("button",{name:"mobile",exact:true}).click();
+  assert.equal(await frame.locator(".frame").evaluate((el:HTMLElement)=>Math.round(el.getBoundingClientRect().width)),390);
+  assert.equal(await frame.locator(".composition .block").nth(1).evaluate((el:HTMLElement)=>getComputedStyle(el).gridColumnStart),"span 3");
+  const img=frame.getByRole("img",{name:"Synthetic reference",exact:true});await img.waitFor();assert.equal(await img.evaluate((el:HTMLImageElement)=>el.naturalWidth),64);
+  await frame.getByRole("button",{name:"Locked · Locked title",exact:true}).click();assert.equal(await frame.getByLabel("Text",{exact:true}).isDisabled(),true);
+  await frame.locator("aside").first().getByRole("button",{name:"Continue",exact:true}).click();
+  await frame.getByLabel("Text",{exact:true}).fill("Proceed");
+  await frame.getByRole("button",{name:"Undo",exact:true}).click();
+  await frame.getByRole("button",{name:"Preview",exact:true}).click();
+  await frame.getByRole("button",{name:"Continue",exact:true}).click();await frame.getByRole("heading",{name:"Detail",exact:true}).waitFor();
+  await frame.getByRole("button",{name:"Back",exact:true}).click();await frame.getByRole("heading",{name:"Home",exact:true}).waitFor();
+  assert.equal(outside,0);
+  // Synthetic direct tool call tests storage/version guard; not an approval-flow test.
+  const tool=creativeDesignStudioTools.find(t=>t.spec.name==="creative_design_studio_update")!;
+  const args={name:saved.name,expectedVersionId:saved.versionId,expectedRevision:1,expectedDigest:designDigest(doc),mode:"patch",operations:[{kind:"text",screen:"home",layer:"go",value:"Proceed"}]};
+  const ctx={user,bot,depth:0,signal:new AbortController().signal};
+  const revised=await tool.run(args,ctx);assert.equal(revised.isError,undefined);
+  assert.ok(JSON.parse(revised.content as string).versionId!==saved.versionId);
+  assert.equal((await tool.run(args,ctx)).isError,true);
+ }finally{await browser.close();}
+});

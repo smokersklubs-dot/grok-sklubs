@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useT } from "../i18n";
+import { errText } from "../api";
+import { useStore } from "../store";
 import { Icon, Spinner, type IconName } from "./Icon";
 
 /* ---------- Escape handling: only the top-most overlay reacts ---------- */
@@ -36,31 +38,34 @@ export function useEscape(handler: () => void, enabled = true): void {
 
 /* ---------- Focus helpers ---------- */
 
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled):not([type="hidden"]), textarea:not(:disabled), select:not(:disabled), [tabindex]';
 
 /** Focus the first field on mount, keep Tab inside, and restore focus on unmount. */
 export function useDialogFocus(ref: { current: HTMLElement | null }): void {
   useEffect(() => {
     const root = ref.current;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const items = () => [...(root?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].filter((el) =>
+      el.tabIndex >= 0 && !el.matches(":disabled") && el.getClientRects().length > 0 && getComputedStyle(el).visibility === "visible" && !el.closest("[inert]"));
     if (root) {
+      const available = items();
       const first =
-        root.querySelector<HTMLElement>("[data-autofocus]") ??
-        root.querySelector<HTMLElement>("input:not([disabled]):not([type=hidden]), textarea:not([disabled])") ??
-        root.querySelector<HTMLElement>(FOCUSABLE) ??
+        available.find((el) => el.hasAttribute("data-autofocus")) ??
+        available.find((el) => el.matches("input, textarea")) ??
+        available[0] ??
         root;
       first.focus({ preventScroll: true });
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Tab" || !root) return;
-      const items = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent !== null);
-      if (items.length === 0) return;
-      const first = items[0];
-      const last = items[items.length - 1];
+      if (e.key !== "Tab" || e.defaultPrevented || !root) return;
+      const available = items();
+      if (available.length === 0) { e.preventDefault(); root.focus({ preventScroll: true }); return; }
+      const first = available[0];
+      const last = available[available.length - 1];
       const active = document.activeElement;
-      if (!root.contains(active)) {
+      if (!root.contains(active) || active === root) {
         e.preventDefault();
-        first.focus();
+        (e.shiftKey ? last : first).focus();
       } else if (e.shiftKey && active === first) {
         e.preventDefault();
         last.focus();
@@ -205,6 +210,8 @@ export function ConfirmButton({
     setBusy(true);
     try {
       await onConfirm();
+    } catch (error) {
+      useStore.getState().showToast(errText(error));
     } finally {
       if (alive.current) setBusy(false);
     }
@@ -404,7 +411,12 @@ export function CopyButton({ text, label, className = "btn btn-small", onFail }:
           setCopied(true);
           window.clearTimeout(timer.current);
           timer.current = window.setTimeout(() => setCopied(false), 1500);
-        } else onFail?.();
+        } else {
+          setCopied(false);
+          window.clearTimeout(timer.current);
+          if (onFail) onFail();
+          else useStore.getState().showToast(t("msg.copyFailed"));
+        }
       }}
     >
       <Icon name={copied ? "check" : "copy"} size={13} /> <span role="status">{t(copied ? "common.copied" : "common.copy")}</span>

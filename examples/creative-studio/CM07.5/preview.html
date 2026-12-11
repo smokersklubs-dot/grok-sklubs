@@ -1,0 +1,23 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CM07.5 NeDO qualification</title>
+<style>body{margin:2rem;font:16px system-ui;background:#111827;color:#eee}canvas{width:min(90vw,640px);height:auto;background:#182334;border-radius:12px}button{padding:.75rem}pre{white-space:pre-wrap}</style>
+<h1>NeDO — essai navigateur</h1><p>Simulation locale, explicite et bornée. Aucun envoi de fichiers.</p><button id="run">Simuler un tissu</button><button id="soft">Simuler un corps mou</button><canvas id="view" width="640" height="420"></canvas><pre id="status">En attente.</pre>
+<script type="module">
+import * as lib from "nedo-web-sim";
+import {inspectBrowser,runPreview} from "./nedo-browser.mjs";
+const status=document.querySelector("#status"),canvas=document.querySelector("#view"),ctx=canvas.getContext("2d");
+let busy=false;
+window.cm07Run=async(scene="cloth")=>{
+ if(busy)throw Error("busy");busy=true;
+ try{
+  const cap=await inspectBrowser();if(!cap.available)throw Error(cap.reason);
+  const result=await runPreview(lib,{scene,segments:12,steps:30});
+  ctx.clearRect(0,0,640,420);ctx.fillStyle="#77d7ff";
+  const pos=result.positions;
+  for(let i=0;i<pos.length;i+=3){const x=320+260*(pos[i]+.35*pos[i+2]),y=360-380*pos[i+1]+55*pos[i+2];ctx.fillRect(x,y,3,3);}
+  const report={engine:result.engine,vertices:result.vertices,steps:result.steps,maxMovement:result.maxMovement,productionQualified:false};
+  status.textContent=JSON.stringify(report,null,2);return report;
+ }catch(e){status.textContent=String(e);throw e;}finally{busy=false;}
+};
+document.querySelector("#run").onclick=()=>window.cm07Run("cloth").catch(()=>{});
+document.querySelector("#soft").onclick=()=>window.cm07Run("soft-body").catch(()=>{});
+</script></html>

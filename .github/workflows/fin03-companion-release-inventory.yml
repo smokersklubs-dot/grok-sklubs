@@ -1,0 +1,35 @@
+name: FIN03 companion release inventory
+on:
+  pull_request:
+    paths:
+      - 'scripts/companions/**'
+      - 'server/src/companions.ts'
+      - 'server/src/clientshared/companionAnimation.ts'
+      - 'web/public/companions/**'
+      - '.github/workflows/fin03-companion-release-inventory.yml'
+permissions:
+  contents: read
+concurrency:
+  group: fin03-companion-inventory-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm ci --ignore-scripts --no-audit --fund=false
+      - name: Inventory actual portrait and animation files
+        run: node --experimental-strip-types scripts/companions/audit-release-inventory.mjs --report="$RUNNER_TEMP/fin03-companion-inventory.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fin03-companion-inventory
+          path: ${{ runner.temp }}/fin03-companion-inventory.json
+          if-no-files-found: error
+          retention-days: 7

@@ -3,7 +3,7 @@ export * from "./failuretypes.js"; export type * from "./facttypes.js"; export t
  * Wire contract between the Sklubot server and web app.
  * Type-only: the web app imports this file with `import type`.
  */
-import type { TodayKind } from "./todayminutes.js"; import type { RecruitCard } from "./recruittypes.js"; import type { RouteNoticeAction } from "./roomroutingtypes.js"; import type { ResendNoticeAction } from "./channeltypes.js"; import { EXTRA_SECRET_FORMATS } from "./secretformats.js"; import type { PeerReviewResult } from "./peerreviewtypes.js"; import type { ViewCard } from "./viewtypes.js"; import type { TrajectoryCard } from "./creationtypes.js"; import type { CodeCard } from "./codecardtypes.js"; import type { PollCard } from "./polltypes.js"; import type { BatchCard } from "./batchtypes.js"; import type { PageLossCard } from "./pagekeeptypes.js"; export type * from "./pagekeeptypes.js"; import type { AudienceNoticeAction, RedactionOffer } from "./sharechecktypes.js"; export type * from "./sharechecktypes.js";
+import type { TodayKind } from "./todayminutes.js"; import type { RecruitCard } from "./recruittypes.js"; import type { RouteNoticeAction } from "./roomroutingtypes.js"; import type { ResendNoticeAction } from "./channeltypes.js"; import { EXTRA_SECRET_FORMATS } from "./secretformats.js"; import type { SecretFound } from "./shared-secrets.js"; import type { PeerReviewResult } from "./peerreviewtypes.js"; import type { ViewCard } from "./viewtypes.js"; import type { TrajectoryCard } from "./creationtypes.js"; import type { CodeCard } from "./codecardtypes.js"; import type { PollCard } from "./polltypes.js"; import type { BatchCard } from "./batchtypes.js"; import type { PageLossCard } from "./pagekeeptypes.js"; export type * from "./pagekeeptypes.js"; import type { AudienceNoticeAction, RedactionOffer } from "./sharechecktypes.js"; export type * from "./sharechecktypes.js";
 
 export const AVATAR_SHAPES = ["pebble", "egg", "mochi", "bean", "cloud", "cat", "bear", "ghost", "circle", "squircle", "hexagon", "diamond", "shield", "drop", "arch", "star", "clover", "pill", "triangle", "octagon"] as const;
 export const AVATAR_COLORS = ["ink", "clay", "ember", "amber", "moss", "teal", "sky", "indigo", "plum", "rose", "slate"] as const;
@@ -1158,69 +1158,7 @@ export interface ThirdPartySpend { todayUsd: number; capUsd: number | null; mont
 /** One step of a provider chain (spec 08 A3): who was tried and why it was set aside. */
 export interface ProviderAttempt { provider: string; tier: "owned" | "free" | "paid"; outcome: "served" | "empty" | "error" | "skipped" | "too_expensive" | "needs_consent"; detail: string; costUsd: number }
 
-// ── A secret pasted in a chat message ────────────────────────────────────────
-/**
- * Formats that are a key, a token or a password and almost never anything else (low false positives): provider key
- * prefixes (sk-…, sk_live_…, ghp_…, github_pat_…, glpat-…, xox?-…, AKIA…, AIza…, xai-…, hf_…), Telegram bot tokens,
- * JWTs, PEM private keys, and a labelled value ("password: …", "mot de passe = …", "api key: …", "token: …"). A long
- * random string alone is not enough (document ids, hashes and URLs look like that). Shared by the server (which masks
- * them before anything is stored or sent to a model) and the composer (which warns before sending).
- */
-const SECRET_FORMATS: { kind: "key" | "token" | "password" | "private-key"; re: RegExp; group?: number }[] = [
-  { kind: "private-key", re: /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g },
-  { kind: "key", re: /\bsk-(?:ant-|proj-|or-|svcacct-)?[A-Za-z0-9_-]{20,}/g },
-  { kind: "key", re: /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}/g },
-  { kind: "token", re: /\bgh[pousr]_[A-Za-z0-9]{36,}/g },
-  { kind: "token", re: /\bgithub_pat_[A-Za-z0-9_]{40,}/g },
-  { kind: "token", re: /\bglpat-[A-Za-z0-9_-]{20,}/g },
-  { kind: "token", re: /\bxox[abeprs]-[A-Za-z0-9-]{10,}/g },
-  { kind: "key", re: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g },
-  { kind: "key", re: /\bAIza[0-9A-Za-z_-]{35}/g },
-  { kind: "key", re: /\bxai-[A-Za-z0-9]{20,}/g },
-  { kind: "token", re: /\bhf_[A-Za-z0-9]{30,}/g },
-  { kind: "token", re: /\b\d{8,10}:AA[A-Za-z0-9_-]{33}\b/g },
-  { kind: "token", re: /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g },
-  {
-    kind: "password", group: 2,
-    re: /(?<![\p{L}\p{N}_])(password|passwd|pwd|passcode|mot de passe|mdp|api[_ -]?key|cl[eé] (?:d'|de l'|d')?api|access[_ -]?token|auth[_ -]?token|bearer token|secret|token)\s*(?:[:=]|=>)\s*["'«]?\s*([^\s"'»]{4,300})/giu,
-  }, ...EXTRA_SECRET_FORMATS, // L46: patterns adapted from ECC (secretformats.ts)
-];
-/** Values that are clearly not a secret even after "password:" (a placeholder, stars, an earlier mask). */
-const NOT_A_SECRET = /^(?:\*+|x+|\.+|•+|<[^>]*>?|\[.*|\{\{.*|null|none|undefined|aucun|vide|empty|changeme|example|exemple)$/i;
-
-export interface SecretFound { start: number; end: number; value: string; kind: "key" | "token" | "password" | "private-key" }
-
-/** The secrets in a text, in order, without overlaps. */
-export function findSecrets(text: string): SecretFound[] {
-  if (!text || text.length < 8) return [];
-  const all: SecretFound[] = [];
-  for (const f of SECRET_FORMATS) {
-    f.re.lastIndex = 0;
-    for (const m of text.matchAll(f.re)) {
-      const value = f.group ? m[f.group] : m[0];
-      if (!value || NOT_A_SECRET.test(value)) continue;
-      // "secret: …" and "token: …" also open ordinary sentences: only a value that looks generated counts there.
-      if (f.group && /^(?:secret|token)$/i.test(m[1]) && !(/\d/.test(value) && /[A-Za-z]/.test(value)) && value.length < 16) continue;
-      const start = (m.index ?? 0) + (f.group ? m[0].lastIndexOf(value) : 0);
-      all.push({ start, end: start + value.length, value, kind: f.kind });
-    }
-  }
-  all.sort((a, b) => a.start - b.start || b.end - a.end);
-  const out: SecretFound[] = [];
-  for (const s of all) if (!out.length || s.start >= out[out.length - 1].end) out.push(s);
-  return out;
-}
-
-/** The text with every secret replaced by `placeholder`, and the secrets taken out. */
-export function maskSecrets(text: string, placeholder: string): { text: string; secrets: SecretFound[] } {
-  const secrets = findSecrets(text);
-  if (!secrets.length) return { text, secrets };
-  let out = "";
-  let at = 0;
-  for (const s of secrets) { out += text.slice(at, s.start) + placeholder; at = s.end; }
-  return { text: out + text.slice(at), secrets };
-}
-
+export { findSecrets, maskSecrets, countExportSecretMatches, type SecretFound } from "./shared-secrets.js";
 
 // ── Hosted mode (hosted.ts; only when HOSTED_MODE=1) ─────────────────────────────────────────────────────────────────
 export type PlanKind = "free" | "included" | "byok";
@@ -1311,47 +1249,4 @@ export interface TodaySettingsView {
   defaults: Record<TodayKind, number>; timezone: string; mailConfigured: boolean; pushDevices: number; lastSent: string | null;
 }
 
-// ── "Sentinelle" / page Surveillance (sentinel/) ─────────────────────────────────────────────────────────────────
-export const SENTINEL_SEVERITIES = ["info", "warn", "critical"] as const;
-export type SentinelSeverity = (typeof SENTINEL_SEVERITIES)[number];
-/** open: first seen; ongoing: seen again; acknowledged: an operator said they know (still active); resolved: quiet since. */
-export type SentinelState = "open" | "ongoing" | "acknowledged" | "resolved";
-/** What "Ouvrir" opens: a settings section, a bot or its settings (only the viewer's own bots), or the health checks. */
-export type SentinelLink =
-  | { kind: "settings"; section: "account" | "connectors" | "usage" | "models" | "admin" | "notifications" }
-  | { kind: "bot"; botId: string }
-  | { kind: "botSettings"; botId: string; tab: "general" | "routines" }
-  | { kind: "health" };
-export interface SentinelIncidentView {
-  id: string; fingerprint: string; kind: string; severity: SentinelSeverity; state: SentinelState;
-  /** In the viewer's language. */
-  title: string; explanation: string; fix: string;
-  count: number; peak: number; seen: number; firstAt: number; lastAt: number; resolvedAt: number | null;
-  ackedAt: number | null; ackedBy: string | null;
-  /** The measure per hour over the last 24 hours (oldest first, 24 values). */
-  sparkline: number[];
-  link: SentinelLink | null;
-  /** The account it concerns (its e-mail), when it is not the viewer's own. */
-  account: string | null;
-}
-export interface SentinelDetectorRun { name: string; ok: boolean; ms: number; skipped?: boolean; error?: string }
-export interface SentinelScanInfo { at: number; durationMs: number; detectors: SentinelDetectorRun[]; opened: number; resolved: number }
-/** The /api/health/deep checks, as the page shows them (monitor.ts). */
-export interface SentinelHealth { status: "ok" | "degraded" | "down"; code: string; at: number; checks: { name: string; state: "ok" | "degraded" | "down" | "off" | "unknown"; code: string; detail?: Record<string, unknown> }[] }
-export interface SentinelOverview {
-  incidents: SentinelIncidentView[];
-  /** Resolved incidents, the most recent first. */
-  history: SentinelIncidentView[];
-  health: SentinelHealth | null;
-  counts: Record<SentinelSeverity, number>;
-  lastScan: SentinelScanInfo | null;
-  nextScanAt: number | null;
-  everyMin: number;
-  /** Subscriptions at their usage limit now, on every account (agent/sublimit.ts). */
-  limits?: SubscriptionLimitView[];
-}
-export interface SentinelQuiet { enabled: boolean; start: string; end: string }
-export interface SentinelSettings {
-  push: boolean; email: boolean; minSeverity: SentinelSeverity; digest: boolean; digestHour: number; quiet: SentinelQuiet; timezone: string;
-}
-export interface SentinelSettingsView { settings: SentinelSettings; mailConfigured: boolean; pushDevices: number; email: string }
+export * from "./sentineltypes.js";

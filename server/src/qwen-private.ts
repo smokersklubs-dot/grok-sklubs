@@ -363,7 +363,7 @@ async function runThroughOrchestrator(config: OrchestratorConfig, s: QwenSetting
     const sum = await orchestratorTurn(config, turns as { role: "user" | "assistant"; content: string }[], thinking ? "think" : "fast", (e) => {
       if (e.type === "answer") req.onText?.(e.text);
       else if (e.type === "thinking") { reasoningChars += e.text.length; req.onReasoning?.(e.text); }
-    }, signal, { instructions: system.content, maxTokens, workspace: "grokbot", model, onActivity: () => req.onActivity?.(),
+    }, signal, { instructions: system.content, maxTokens, workspace: "grokbot", model, priority: req.executionPriority, onActivity: () => req.onActivity?.(),
       // Only the instance owner's own turns may run on the owner's GPU (the orchestrator still keeps SKLUBS/MEKOpack data,
       // the other modes and any unavailable GPU on Contabo); operators and customers stay on the server.
       ...(req.userId && req.userId === ownerAccountId() ? { subject: "owner" as const } : {}) });

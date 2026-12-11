@@ -1,3 +1,19 @@
+import { creativeGameProjectTools } from "./creative-game-project-tools.js";
+import { creativeGameProductionTools } from "./creative-game-production-tools.js";
+import { creativeExplorationTools } from "./creative-exploration-tools.js";
+import { creativeThreeTools } from "./creative-three-tools.js";
+import { creativeComputeConversationTools } from "./creative-compute-conversation-tools.js";
+import { hostOf } from "./tool-output-links.js";
+import { creativeScene3DTools } from "./creative-scene3d-tools.js";
+import { creativeDesignStudioTools } from "./creative-design-studio-tools.js";
+import { creativeDesignSystemTools } from "./creative-design-system-tools.js";
+import { creativeDirectorTools } from "./creative-director-tools.js";
+import { creativeMaskTools } from "./creative-mask-tools.js";
+import { creativeInspectionTools } from "./creative-inspection-tools.js";
+import { creativeDirectionTools } from "./creative-direction-tools.js";
+import { creativeGraphicTools } from "./creative-graphic-tools.js";
+import { creativeGameTools } from "./creative-game-tools.js";
+import { creativePlanTools } from "./creative-plan-tools.js";
 import { htmlToMarkdown, isMarkdown, MARKDOWN_ACCEPT, markdownExtras } from "./webfetchmd.js"; import { codeTools } from "./codebox.js"; // L75 web_fetch in Markdown, llms.txt ; L91 hidden code box
 import { routeQuestion } from "./delegatedask.js"; import { askNamedPerson } from "../teamask.js";
 import { unseal } from "../auth.js";
@@ -29,7 +45,7 @@ import { DRIVING, releaseControl, takeoverTimeoutMs, userDriving, waitForUser } 
 import { pushLater } from "../push.js";
 import { generatePassword, parseTotp, totpNow } from "../totp.js";
 import { seal } from "../auth.js";
-import { askAndWait, createRoom, deliverBotMessage, dispatchToRoom, MAX_HELPERS, MAX_HOPS, startHelper, waitsOn } from "./team.js"; import { privateMessageGate } from "./privatebots.js";
+import { askAndWait, createRoom, deliverBotMessage, dispatchToRoom, MAX_HELPERS, MAX_HOPS, startHelper, waitsOn } from "./team.js"; import { privateMessageGate } from "./privatebots.js"; import { delegateParallel } from "./parallel-delegation-runtime.js"; import { missionBoardTools } from "./mission-board-tools.js"; import { missionSupervisorTools } from "./mission-supervisor-tools.js";
 import { addressesNoBot, BREAKER_LINE, dmChannel, postBudget, roomChannel, type Verdict } from "./roombudget.js";
 import { myComputerTools } from "./mycomputer.js"; import { myUiTools } from "./myui.js"; import { liveDocTools } from "./livedoctools.js"; import { phoneTools } from "./phonetools.js"; import { phoneUsbTools } from "./phoneusb.js"; import { voiceNoteTools } from "../voice/voicenote.js"; import { reminderCallTools } from "../voice/remindercall.js"; import { remoteAgentTools } from "./remoteagenttools.js"; // wave 7: L164 L178 L177 L172 L174
 import { botTools, profileTools, progressTools, skillImportTools, xSearchAvailable, xTools } from "./tools-team.js"; import { roomTools } from "./tools-room.js";
@@ -67,7 +83,8 @@ import { localTools } from "../localtools.js";
 import { videoPriceEstimate, videoServices } from "../video.js";
 import { writeComputerFile } from "../linux.js";
 import { workspaceOf } from "../computer.js";
-import { JobLimitError, jobLine, jobOutput, jobs, runCommand, stopJob } from "../jobs.js";
+import { JobLimitError, runCommand } from "../jobs.js";
+import { jobTools } from "./tools-jobs.js";
 import { officeAvailable, officeTools } from "../office.js";
 import { mediaAvailable, mediaTools } from "../media.js";
 import { goalTools } from "./goals.js";
@@ -94,6 +111,10 @@ export interface ToolContext {
 }
 export interface ToolOutput {
   content: string | Array<TextBlock | ImageBlock>;
+  /** Optional bounded, untrusted connector data. Not an authorization or persisted workflow result. */
+  structured?: import("../connector-structured-result.js").ConnectorStructuredResult;
+  /** Internal routing metadata, never included in the model's tool result content. */
+  askReceipt?: import("./ask-receipts.js").AskReceiptScope;
   /** One short line shown next to the step in the chat. */
   summary?: string;
   isError?: boolean;
@@ -200,12 +221,8 @@ function respectDriver(t: BuiltinTool): BuiltinTool {
   return { ...t, run: async (a, c) => (userDriving(c.bot.id) ? { content: DRIVING, isError: true, summary: "the user is driving" } : t.run(a, c)) };
 }
 
-function hostOf(url: unknown): string | undefined {
-  try { return new URL(/^[a-z]+:/i.test(String(url)) ? String(url) : `https://${url}`).hostname.replace(/^www\./, ""); } catch { return undefined; }
-}
-
 /** A command that reads a tool result kept whole on the computer (it may be a web page or an app's answer). */
-export const readsKeptOutput = (command: string) => /\.sklubot\/outputs/.test(command);
+import { readsKeptOutput } from "./tool-output-path.js"; export { readsKeptOutput } from "./tool-output-path.js";
 
 /**
  * A long tool result (over SPILL_CHARS) is kept whole on the bot's computer, ~/.sklubot/outputs/<id>.txt, when that
@@ -906,10 +923,12 @@ function loopRefusal(v: Extract<Verdict, { allow: false }>, where: BotRecord, c:
 }
 
 const teamTools: BuiltinTool[] = [
-  tool("bot_message", `Send a message to another bot on the team. Their answer arrives later as a message to you — or, with wait: true, you wait for it (up to wait_seconds, default ${config.botWaitDefaultSec}, at most ${config.botWaitMaxSec}) and get it right here, in this turn. Wait only when you need the answer to go on; if it takes longer, it still arrives later as a message.`,
-    obj({ bot: str("The bot's name"), message: str("What you need, with all the context they need"), wait: { type: "boolean", description: "Wait for their answer and get it as this tool's result" }, wait_seconds: int(`How long to wait at most, in seconds (default ${config.botWaitDefaultSec}, at most ${config.botWaitMaxSec})`) }, ["bot", "message"]), {
-    activity: "messaging", label: "Messaging a teammate", audited: true, detail: (a) => String(a.bot ?? ""), gate: (a, ctx) => privateMessageGate(a, ctx), // « Bot privé » (privatebots.ts)
+  tool("bot_message", `Send a message to another bot on the team. Their answer arrives later as a message to you — or, with wait: true, you wait for it (up to wait_seconds, default ${config.botWaitDefaultSec}, at most ${config.botWaitMaxSec}) and get it right here, in this turn. Wait only when you need the answer to go on; if it takes longer, it still arrives later as a message. For independent tasks for several teammates use delegations (2–8 distinct bots), without bot, message or wait arguments. Assign each its own concrete task and expected report. All accepted requests enter their existing queues without waiting for any answer; continue your own work. Queued does not mean running. Private bots need a separate approved single message. For shared missions pass the exact mission ID. To advance an approved dependency plan use mission and advance:true only; the server selects ready tasks. Never bypass blocked dependencies by sending an ordinary delegation.`,
+    obj({ bot: str("The bot's name"), message: str("What you need, with all the context they need"), wait: { type: "boolean", description: "Wait for their answer and get it as this tool's result" }, wait_seconds: int(`How long to wait at most, in seconds (default ${config.botWaitDefaultSec}, at most ${config.botWaitMaxSec})`), mission: str("Optional exact private mission ID for batch delegation"), advance: {type:"boolean",description:"Dispatch ready tasks of this approved mission plan, without delegations or wait"}, delegations: { type: "array", minItems: 2, maxItems: 8, description: "Independent tasks, no waiting", items: { type: "object", properties: { bot: str("The teammate name"), message: str("Distinct task and expected report") }, required: ["bot", "message"], additionalProperties: false } } }), {
+    activity: "messaging", label: "Messaging a teammate", audited: true, detail: (a) => Array.isArray(a.delegations) ? `${a.delegations.length} teammates` : String(a.bot ?? ""), gate: (a, ctx) => Object.hasOwn(a, "delegations") || a.advance===true ? null : privateMessageGate(a, ctx), // « Bot privé » (privatebots.ts)
     run: async (a, c) => {
+      if (Object.hasOwn(a, "delegations") || a.advance===true) return delegateParallel(a, c);
+      if (a.mission !== undefined || typeof a.bot !== "string" || !a.bot.trim() || typeof a.message !== "string" || !a.message.trim()) return {content:"A bot name and message are required for a single delegation.",isError:true};
       const target = bots.byName(c.user.id, String(a.bot));
       const names = bots.list(c.user.id).filter((b) => b.kind === "agent" && b.id !== c.bot.id).map((b) => b.name);
       if (!target) return { content: `No bot is called "${a.bot}". The team: ${names.join(", ") || "nobody else yet"}.`, isError: true };
@@ -936,7 +955,7 @@ const teamTools: BuiltinTool[] = [
       setLive(c.user.id, c.bot.id, { running: true, activity: { kind: "thinking", since: Date.now() } });
       switch (r.kind) {
         // Its words are as trustworthy as its turn was: outside content when it had read some.
-        case "reply": return { content: `${target.name} answered:\n${clip(r.text, 40_000)}`, summary: tr(c.user.locale, "{bot} answered", { bot: target.name }), outside: r.tainted };
+        case "reply": return { content: `${target.name} answered:\n${clip(r.text, 40_000)}`, summary: tr(c.user.locale, "{bot} answered", { bot: target.name }), outside: r.tainted, askReceipt: r.receipt };
         case "silent": return { content: `${target.name} ended its turn without an answer (it may have run into a problem: its own chat says more).`, isError: true, summary: tr(c.user.locale, "no answer") };
         case "failed": return { content: `${target.name}'s turn failed (${clip(r.reason, 200)}). Nothing more will come from it for this message.`, isError: true, summary: tr(c.user.locale, "failed") };
         case "pending": return { content: `${target.name} stopped to ask its owner for an approval. Its answer will reach you later as a new message; carry on without it for now.`, summary: tr(c.user.locale, "answer later") };
@@ -1151,38 +1170,6 @@ const localServerTools: BuiltinTool[] = [
   }),
 ];
 
-/** Background jobs on the bot's own Linux computer (jobs.ts): started by shell_run. */
-const jobTools: BuiltinTool[] = [
-  tool("job_output", "Check a background job started by shell_run: its state, exit code once it ended, how long it ran, and the end of its output. wait_seconds: wait up to that long for it to end first (at most 290).", obj({ id: str("The job's id, e.g. j1a2b3c4d5"), wait_seconds: int("Wait up to this many seconds for it to end (default 0)") }, ["id"]), {
-    activity: "shell", label: "Checking a background job", parallel: true, detail: (a) => String(a.id ?? ""),
-    run: async (a, c) => {
-      let r: Awaited<ReturnType<typeof jobOutput>>;
-      try { r = await jobOutput(c.bot, workspaceOf(c.bot.id), String(a.id ?? "").trim(), Math.min(290, Math.max(0, Number(a.wait_seconds) || 0)), c.signal); }
-      catch (err) { return { content: (err as Error).message, isError: true, summary: "no such job" }; }
-      const j = r.job;
-      const head = j.status === "running" ? `[Background job ${j.id} — \`${clip(j.command, 200)}\` — still running after ${Math.round((Date.now() - j.startedAt) / 60_000)} min. Output so far: ${r.size} bytes in ${j.log}]` : jobLine({ id: j.id, command: j.command, status: j.status, exit_code: j.exitCode, started_at: j.startedAt, ended_at: j.endedAt, note: j.note }, "");
-      const outside = (teamEnabledFor(c.bot) && readsTeamFolder(j.command)) || readsKeptOutput(j.command);
-      return { content: `${head}\nEnd of its output:\n${r.tail.trim() || "(no output yet)"}${r.size > 8000 ? `\n(Only the end is shown; read more of ${j.log} with shell_run.)` : ""}`, summary: j.status === "running" ? tr(c.user.locale, "still running") : j.exitCode !== null ? `exit ${j.exitCode}` : tr(c.user.locale, j.status), ...(outside ? { outside: true } : {}) };
-    },
-  }),
-  tool("job_stop", "Stop a background job started by shell_run (the whole command and what it started).", obj({ id: str("The job's id") }, ["id"]), {
-    activity: "shell", label: "Stopping a background job", audited: true, detail: (a) => String(a.id ?? ""),
-    run: async (a, c) => {
-      try {
-        const j = await stopJob(c.bot, workspaceOf(c.bot.id), String(a.id ?? "").trim());
-        return { content: j.status === "stopped" ? `Stopped job ${j.id}.` : `Job ${j.id} had already ended (${j.status}).`, summary: j.id };
-      } catch (err) { return { content: (err as Error).message, isError: true, summary: "no such job" }; }
-    },
-  }),
-  tool("job_list", "List your background jobs (running and recently ended) with their ids and states.", obj({}), {
-    activity: "shell", label: "Listing background jobs", parallel: true,
-    run: async (_a, c) => {
-      const list = jobs.forBot(c.bot.id, 15);
-      return { content: list.length ? list.map((j) => `${j.id} · ${j.status}${j.exitCode !== null ? ` (exit ${j.exitCode})` : ""} · ${clip(j.command, 120)}`).join("\n") : "You have no background jobs.", summary: `${list.length}` };
-    },
-  }),
-];
-
 export function builtinTools(opts: { owner?: string; nativeSearch?: boolean; /** The bot's own model offers a documented web search (nativesearch.ts). */ modelSearch?: boolean; disabled?: readonly string[]; video?: "connector" | "api" | null; bgTasks?: boolean } = {}): BuiltinTool[] {
   return [...assemble(opts), ...placeTools].map(withSiteNotes).filter((t) => !t.group || !(opts.disabled ?? []).includes(t.group)); // L88 site notes, documents, project memory (memoryplaces.ts)
 }
@@ -1218,6 +1205,6 @@ function assemble(opts: { owner?: string; nativeSearch?: boolean; modelSearch?: 
     ...(opts.video ? inGroup("video", videoTools) : []),
     // The user's own computers (Sklubot Relais): offered by newTurn only to users who linked one.
     ...myComputerTools, ...myComputerPlusTools, ...myWindowTools, ...myUiTools, ...phoneTools, ...phoneUsbTools, ...liveDocTools, ...remoteAgentTools, ...voiceNoteTools, ...reminderCallTools, // L154
-    ...inGroup("memory", [...memoryTools, ...roomMemoryTools, ...skillFeedbackTools, ...portableArchiveTools]), ...inGroup("routines", [...routineTools, ...routineFrameTools, ...routineOptionTools]), ...inGroup("tasks", taskTools), ...(opts.bgTasks === false ? [] : inGroup("tasks", [...bgTaskTools, ...batchTools])), ...goalTools, ...themeTools, ...recapTools, ...waitTools, ...planTools, ...viewTools, ...dashboardTools, ...creationTools, ...inGroup("team", [...teamTools, ...roomTools]), ...userTools.filter((t) => t.spec.name !== "ask_takeover" || browserAvailable()), ...(computerKind() === "linux" ? [...codeTools, ...teamFolderTools] : []), ...(codeHost.available() ? toolCodeTools : []), ...reactTools,
+    ...inGroup("memory", [...memoryTools, ...roomMemoryTools, ...skillFeedbackTools, ...portableArchiveTools]), ...inGroup("routines", [...routineTools, ...routineFrameTools, ...routineOptionTools]), ...inGroup("tasks", taskTools), ...(opts.bgTasks === false ? [] : inGroup("tasks", [...bgTaskTools, ...batchTools])), ...goalTools, ...themeTools, ...recapTools, ...waitTools, ...planTools, ...viewTools, ...dashboardTools, ...creationTools, ...creativePlanTools, ...creativeGraphicTools, ...creativeGameTools, ...creativeDirectionTools, ...creativeInspectionTools, ...creativeMaskTools, ...creativeDirectorTools(), ...creativeDesignSystemTools, ...creativeDesignStudioTools, ...creativeScene3DTools, ...creativeThreeTools, ...creativeComputeConversationTools(), ...creativeExplorationTools, ...creativeGameProductionTools, ...creativeGameProjectTools(), ...inGroup("team", [...teamTools, ...roomTools, ...missionBoardTools, ...missionSupervisorTools]), ...userTools.filter((t) => t.spec.name !== "ask_takeover" || browserAvailable()), ...(computerKind() === "linux" ? [...codeTools, ...teamFolderTools] : []), ...(codeHost.available() ? toolCodeTools : []), ...reactTools,
   ];
 }

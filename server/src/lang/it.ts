@@ -1,5 +1,17 @@
 /** Testi in italiano (dare del tu, come in francese). Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const it: Record<string, string> = {
+  "Terminal operation failed; check the session or desktop image. No command was replayed.": "L’operazione del terminale non è riuscita; controlla la sessione o l’immagine del desktop. Nessun comando è stato rieseguito.",
+  "Terminal engine unavailable; the desktop image must include tmux.": "Il motore del terminale non è disponibile; l’immagine del desktop deve includere tmux.",
+  "Native terminal is not enabled for this computer.": "Il terminale nativo non è abilitato per questo computer.",
+  "Terminal does not exist.": "Il terminale non esiste.",
+  "SSH profile does not exist.": "Il profilo SSH non esiste.",
+  "Send one supported key or up to 4096 bytes of plain text.": "Invia un tasto supportato o fino a 4096 byte di testo semplice.",
+  "A terminal operation is active or awaiting operator recovery.": "Un’operazione del terminale è in corso o attende la verifica dell’operatore.",
+  "SSH profile changed before launch.": "Il profilo SSH è cambiato prima dell’avvio.",
+  "Terminal launch authorization cannot be verified. Close and recreate the session.": "Impossibile verificare l’autorizzazione di avvio del terminale. Chiudi e ricrea la sessione.",
+  "Computer is asleep or unavailable; terminal state was not replayed.": "Il computer è in sospensione o non disponibile; lo stato del terminale non è stato riprodotto.",
+  "Terminal launch not confirmed; operator review required. No command was replayed.": "L’avvio del terminale non è confermato; è necessaria la verifica dell’operatore. Nessun comando è stato rieseguito.",
+  "Terminal closure not confirmed; operator review required. No command was replayed.": "La chiusura del terminale non è confermata; è necessaria la verifica dell’operatore. Nessun comando è stato rieseguito.",
   "Too many attempts. Wait a few minutes and try again.": "Troppi tentativi. Aspetta qualche minuto e riprova.",
   "Cross-site request refused.": "Richiesta tra siti rifiutata.",
   "Enter a valid email address.": "Inserisci un indirizzo email valido.",

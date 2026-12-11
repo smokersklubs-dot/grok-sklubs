@@ -1,3 +1,5 @@
+import { registerChiefOfStaffRoutes } from "./chief-of-staff.js";
+import { addDirectExchange } from "./command-link-history.js";
 import type { Hono } from "hono";
 import { computerState } from "./computer.js";
 import { isValidTimezone } from "./cron.js";
@@ -242,8 +244,7 @@ function linksOf(userId: string, entries: Entry[], rooms: BotRecord[], visible: 
     for (const m of botMessages(top)) {
       if (m.from === top.id) continue;
       const l = linkOf("message", m.from, top.id);
-      l.count++; l.lastAt = Math.max(l.lastAt, m.row.created_at);
-      if (l.exchange.length < EXCHANGE_LINES) l.exchange.push(lineOf(m, top.id));
+      addDirectExchange(l, lineOf(m, top.id), EXCHANGE_LINES);
     }
   }
   // Work handed to a teammate after a failure (agent/failures.ts): the incident names the teammate it went to.
@@ -285,6 +286,7 @@ type Env = { Variables: { user: UserRecord } };
 /** GET /command: the caller's command view (read-only; behind the session like every /api route). */
 export function registerCommandRoutes(api: Hono<Env>) {
   api.get("/command", (c) => c.json(commandView(c.get("user").id)));
+  registerChiefOfStaffRoutes(api);
 }
 
 const LOCAL_PRESETS = new Set(["ollama", "lmstudio"]);

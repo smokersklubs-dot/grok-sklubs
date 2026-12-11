@@ -5,14 +5,13 @@ import { ConvError, listConversations } from "./convs.js";
 import { archiveConversation, createShare, deleteConversation, eraseHistory, listShares, revokeShare, sharedConversation, sharedPage } from "./convshare.js";
 import { holdAndOffer, screen as screenSecrets } from "./pastedsecrets.js";
 import { archiveThread, deleteThread, listThreads, markThread, renameThread, undeleteThread, searchThreads } from "./threadmeta.js";
-import { fail } from "./routeinput.js";
+import { body as json, fail } from "./routeinput.js";
 import { tr } from "./i18n.js";
 import { pickLocale } from "./lang/index.js";
 import { bots, rows, type BotRecord, type UserRecord } from "./store.js";
 import { MAX_PARALLEL_TASKS, laneCap } from "./agent/lanes.js";
 
 type E = { Variables: { user: UserRecord } };
-const json = async (c: Context<E>) => (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
 const guard = <T>(c: Context<E>, run: () => T): T => {
   try { return run(); } catch (err) { if (err instanceof ConvError) return fail(err.status, tr(c.get("user").locale, err.message)); throw err; }
 };

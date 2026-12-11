@@ -215,6 +215,31 @@ test("L136: editing a sent message keeps the old one and gives the bot the new v
   assert.equal((await call("POST", `/bots/${bot.id}/rows/${reply.seq}/edit`, { text: "x" })).status, 400, "not the bot's words");
 });
 
+test("editing a message screens pasted secrets before storage and offers the vault in the same thread", async () => {
+  const other: Bot = (await call("POST", "/bots", { name: "Private edit" })).json.bot;
+  const rec = bots.byId(other.id)!;
+  const parent = rows.append(rec, { kind: "message", role: "user", text: "Discuss this in a thread" });
+  const original = rows.append(rec, { kind: "message", role: "user", text: "Use the connection later" }, parent.seq);
+  // Deliberately fake format fixture, never a real credential.
+  const secret = "sk-proj-edit-only-fake-0123456789ABCDEF1234";
+  const before = seen.length;
+  const res = await call("POST", `/bots/${other.id}/rows/${original.seq}/edit`, { text: `Use this connection: ${secret}` });
+  assert.equal(res.status, 200);
+  assert.equal(res.json.row.body.text, "Use this connection: [secret hidden]");
+  await until(() => seen.slice(before).some((s) => /Use this connection: \[secret hidden\]/.test(s.last)), "the screened edited turn");
+  await idle(other.id);
+  const thread = await rowsOf(other.id, parent.seq);
+  const offer = thread.find((r) => r.body.kind === "card" && r.body.card.type === "pastedsecret");
+  assert.ok(offer, "the secret can be saved or forgotten through the usual vault card");
+  assert.equal(offer.thread, parent.seq);
+  const stored = JSON.stringify({
+    rows: q.all("SELECT body FROM rows WHERE bot_id = ?", other.id),
+    history: q.all("SELECT content FROM history WHERE bot_id = ?", other.id),
+  });
+  assert.ok(!stored.includes(secret), "the pasted value is never saved in the conversation or model history");
+  assert.ok(!JSON.stringify(seen.slice(before)).includes(secret), "the provider receives only the screened text");
+});
+
 test("L136: write the latest reply again; an older one is refused", async () => {
   const replies = (await rowsOf(bot.id)).filter((r) => r.body.kind === "message" && r.body.role === "assistant");
   const before = seen.length;
