@@ -7,6 +7,7 @@ import { useT } from "../i18n";
 import { COMPANION_COLOR_FAMILIES, COMPANION_SHAPES, companionColorsOf, companionOf, splitCompanion } from "../types";
 import type { Character as CharacterLook, CompanionColor, CompanionShape } from "../types";
 import { CompanionImg } from "./character/companion";
+import { useReducedMotion } from "../lib/useReducedMotion";
 import { COMPANION_TINT } from "../lib/colors";
 
 /** A swatch tint per colour, taken from the art (the fur's mid tone): lib/colors.ts. */
@@ -14,6 +15,8 @@ export { COMPANION_TINT };
 
 export function CompanionPicker({ value, onChange, size = 44 }: { value: string; onChange: (id: string) => void; size?: number }) {
   const t = useT();
+  // Animated companions breathe and blink here too (their idle loop), unless the device asks for less motion.
+  const mood = useReducedMotion() ? undefined : "idle";
   const cur = splitCompanion(value) ?? { shape: "boule" as CompanionShape, color: "violet" as CompanionColor };
   const colors = companionColorsOf(cur.shape);
   // Pastels, vivid, contrasts: each family on its own little row segment.
@@ -29,7 +32,7 @@ export function CompanionPicker({ value, onChange, size = 44 }: { value: string;
           const name = t(`companion.shape.${s}`);
           return (
             <button key={s} type="button" role="radio" aria-checked={on} aria-label={name} title={name} className={`cmp-shape ${on ? "is-selected" : ""}`} onClick={() => onChange(id)}>
-              <CompanionImg id={id} size={size} />
+              <CompanionImg id={id} size={size} mood={mood} />
             </button>
           );
         })}
