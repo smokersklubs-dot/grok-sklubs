@@ -3,7 +3,7 @@
   "authorizedCredits": 18,
   "initialBalance": 1404.69,
   "observedBalance": 1398.69,
-  "quotedCreditsSubmitted": 6,
+  "quotedCreditsSubmitted": 12,
   "model": "gpt_image_2_6",
   "artisticReferenceGate": {
     "decision": "Approved for pilot input after manual alpha-only correction and visual inspection on light and dark backgrounds; final animation and static commercial acceptance remain open",
@@ -71,11 +71,54 @@
       "jobId": "da6fcbf9-fef0-4e3a-b3f1-0bf0bdff41f0",
       "status": "pending",
       "quotedCredits": 1
+    },
+    {
+      "variant": "anneau-turquoise",
+      "mood": "idle",
+      "jobId": "1e01ada8-0aa9-43a9-860c-cdd54901de20",
+      "status": "pending",
+      "quotedCredits": 1
+    },
+    {
+      "variant": "anneau-turquoise",
+      "mood": "wave",
+      "jobId": "7eee719c-6a1c-44cb-905e-c59ba07f1b42",
+      "status": "pending",
+      "quotedCredits": 1
+    },
+    {
+      "variant": "anneau-turquoise",
+      "mood": "think",
+      "jobId": "52d1ac13-7890-4f9d-9342-e987685b336e",
+      "status": "pending",
+      "quotedCredits": 1
+    },
+    {
+      "variant": "anneau-turquoise",
+      "mood": "talk",
+      "jobId": "f0a349d9-4280-431c-b79f-c94a0d5171f5",
+      "status": "pending",
+      "quotedCredits": 1
+    },
+    {
+      "variant": "anneau-turquoise",
+      "mood": "joy",
+      "jobId": "bc0780a7-b1fd-4a55-a07d-64b8a971ef1b",
+      "status": "pending",
+      "quotedCredits": 1
+    },
+    {
+      "variant": "anneau-turquoise",
+      "mood": "ninja_poof",
+      "jobId": "a6fa2e4b-1bde-4b7c-ae0b-6339274ad8db",
+      "status": "pending",
+      "quotedCredits": 1
     }
   ],
   "rules": [
     "Never resubmit unknown outcome",
     "Never exceed 18 total authorized credits",
     "No promotion or R2 writes; actual GIF frame and artistic review mandatory"
-  ]
+  ],
+  "submissionFailures": []
 }
