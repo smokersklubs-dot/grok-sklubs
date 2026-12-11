@@ -95,14 +95,14 @@ test("avatars are the static pictures, loaded, the small file for small faces", 
   } finally { await ctx.close(); }
 });
 
-test("the classic types stay available: Mascotte switches the picker back to shapes and colours", { skip }, async () => {
+test("only the official companion type is offered, with its shape and colour picker", { skip }, async () => {
+  // Unified creation (FIN03): TypeCards offers the official companion collection only; a legacy bot can
+  // explicitly adopt it, and old shape/colour looks map to their companion (companions.ts companionFor).
   const { ctx, page } = await openCreate();
   try {
-    await page.getByRole("radio", { name: /Mascotte/ }).click();
-    await page.waitForSelector(".look-grid");
-    assert.equal(await page.locator(".cmp-picker").count(), 0);
-    assert.ok(await page.locator(".create-preview .chr.type-mascot").count() > 0);
+    assert.equal(await page.getByRole("radio", { name: /Mascotte/ }).count(), 0, "the retired Mascotte type is not offered for new bots");
     await page.getByRole("radio", { name: /Compagnon/ }).click();
     await page.waitForSelector(".cmp-picker");
+    assert.ok(await page.locator(".create-preview .chr.type-companion").count() > 0);
   } finally { await ctx.close(); }
 });
