@@ -4,12 +4,13 @@
   "folderUrl": "https://drive.google.com/drive/folders/1uuooZlj7jv59betYBZekrsBe7f5V54CJ",
   "summary": {
     "expectedArchives": 73,
-    "verifiedArchives": 43,
-    "verifiedOriginalBytes": 1111740138,
-    "remainingArchives": 30,
-    "verifiedDriveFiles": 76,
+    "verifiedArchives": 59,
+    "verifiedOriginalBytes": 3056143296,
+    "remainingArchives": 14,
+    "verifiedDriveFiles": 164,
     "extraCandidatePackages": 2,
-    "complete": false
+    "complete": false,
+    "partialDriveFiles": 4
   },
   "records": [
     {
@@ -827,6 +828,622 @@
         }
       ],
       "verification": "Drive SHA256 and size matched GitHub; owner-only access"
+    },
+    {
+      "artifactId": 16462330036,
+      "name": "16462330036-fin03-original-haricot-02.zip",
+      "bytes": 154359489,
+      "sha256": "sha256:1000a717280ff81915bf2197389ce646e30dcde2864a0a3fad89ea55d6d84f4d",
+      "storage": "split",
+      "manifest": {
+        "name": "16462330036-fin03-original-haricot-02.zip.manifest.json",
+        "driveId": "1eT_JzA1Q05MTNJIMJFcknt6Az_5_Uc_m",
+        "bytes": 1217,
+        "sha256": "691954207e4284e49155c8fab63ba35a4fe6464371155557e6ddc81ea9dbb993"
+      },
+      "files": [
+        {
+          "name": "16462330036-fin03-original-haricot-02.zip.part001",
+          "driveId": "1zXjI-7jjq8mtRNjJT8OeCiezpeR_EX3m",
+          "bytes": 31457280
+        },
+        {
+          "name": "16462330036-fin03-original-haricot-02.zip.part002",
+          "driveId": "16S5uAsKcSM0EI2AkItVQW85EuJIEpaN8",
+          "bytes": 31457280
+        },
+        {
+          "name": "16462330036-fin03-original-haricot-02.zip.part003",
+          "driveId": "1tkPyz4SHK9Ncg7gH4jGDWdqRXzx0OQ9R",
+          "bytes": 31457280
+        },
+        {
+          "name": "16462330036-fin03-original-haricot-02.zip.part004",
+          "driveId": "10reX4RgTzp0Ud32Sp9iA7_FChUSwUrl1",
+          "bytes": 31457280
+        },
+        {
+          "name": "16462330036-fin03-original-haricot-02.zip.part005",
+          "driveId": "1IrYe4mV0qvhURlUSHnrZ1mp3IS_hHEYf",
+          "bytes": 28530369
+        }
+      ],
+      "verification": "Downloaded original ZIP SHA256 matched GitHub; every local part and manifest SHA256 matched Drive metadata. Folder sharing changed externally; files are reported shared."
+    },
+    {
+      "artifactId": 16460490386,
+      "name": "16460490386-fin03-original-nuage-01.zip",
+      "bytes": 130611138,
+      "sha256": "sha256:249c9beeabddb3595e020839531acced20aec7325062217f2d4f3594db15d6f9",
+      "storage": "split",
+      "manifest": {
+        "name": "16460490386-fin03-original-nuage-01.zip.manifest.json",
+        "driveId": "10TQ62u5mCcBOK4Qh1NcKfGeo6-9TNgDx",
+        "bytes": 1204,
+        "sha256": "b613aedf3d20181876504b0e7425f52e41b438df6ed62d8a1c4b6f702dab54ba"
+      },
+      "files": [
+        {
+          "name": "16460490386-fin03-original-nuage-01.zip.part001",
+          "driveId": "1mWKskuJHw7Uoiny0GDRoHQu6ni2_dTsf",
+          "bytes": 31457280
+        },
+        {
+          "name": "16460490386-fin03-original-nuage-01.zip.part002",
+          "driveId": "1nnAOI-p6RvaaDdoO-76qyQWgNedwjhiU",
+          "bytes": 31457280
+        },
+        {
+          "name": "16460490386-fin03-original-nuage-01.zip.part003",
+          "driveId": "176HazNdfk2VIz-g_3asg54bVtg0bkuKF",
+          "bytes": 31457280
+        },
+        {
+          "name": "16460490386-fin03-original-nuage-01.zip.part004",
+          "driveId": "1pXdPo3aoMMohUzT8kWBVVWtLOqn7SxyX",
+          "bytes": 31457280
+        },
+        {
+          "name": "16460490386-fin03-original-nuage-01.zip.part005",
+          "driveId": "1YRx4QxYPZl46i8ILW3rCc6RPhEMLlEzO",
+          "bytes": 4782018
+        }
+      ],
+      "verification": "Downloaded original ZIP SHA256 matched GitHub; every local part and manifest SHA256 matched Drive metadata. Folder sharing changed externally; files are reported shared."
+    },
+    {
+      "artifactId": 16460468381,
+      "name": "16460468381-fin03-original-haricot-01.zip",
+      "bytes": 159980789,
+      "sha256": "sha256:deb6e84ce5e0a44b98fde3386a8ca9b10950ccc9f294c0d5a2fc588927668794",
+      "storage": "split",
+      "manifest": {
+        "name": "16460468381-fin03-original-haricot-01.zip.manifest.json",
+        "driveId": "1pJWp-P4GIatnOW-mNeTzR_ioD-nmPvxG",
+        "bytes": 1404,
+        "sha256": "981cacb200ca441928ae2199339cd934890e4f8a6393cdff5db23f042e8e9101"
+      },
+      "files": [
+        {
+          "name": "16460468381-fin03-original-haricot-01.zip.part001",
+          "driveId": "1Q_HR1ORD1VGm3B7oYjQZE55SE04n8_u-",
+          "bytes": 31457280
+        },
+        {
+          "name": "16460468381-fin03-original-haricot-01.zip.part002",
+          "driveId": "1lYky5l9enGUoZOuo2cl2qFRpIejRAy3w",
+          "bytes": 31457280
+        },
+        {
+          "name": "16460468381-fin03-original-haricot-01.zip.part003",
+          "driveId": "1OqozQ6aMZ3iJlD92j2QOkrakzUbmcNDq",
+          "bytes": 31457280
+        },
+        {
+          "name": "16460468381-fin03-original-haricot-01.zip.part004",
+          "driveId": "1xkHmXGSsaE86AP_p_E4kqyeGct_OSUeZ",
+          "bytes": 31457280
+        },
+        {
+          "name": "16460468381-fin03-original-haricot-01.zip.part005",
+          "driveId": "1BHaUVMAVD7V3ESUl6wgulNvZHB6hVt-D",
+          "bytes": 31457280
+        },
+        {
+          "name": "16460468381-fin03-original-haricot-01.zip.part006",
+          "driveId": "1EfL5gI8Fs2cY8KwybGnfQYK5NYdCNcX2",
+          "bytes": 2694389
+        }
+      ],
+      "verification": "Downloaded original ZIP SHA256 matched GitHub; every local part and manifest SHA256 matched Drive metadata. Folder sharing changed externally; files are reported shared."
+    },
+    {
+      "artifactId": 16460317850,
+      "name": "16460317850-fin03-original-capsule-01.zip",
+      "bytes": 152181038,
+      "sha256": "sha256:b32d51b3b22db2694eea6026c3308146692c278fb2c74e4b577d33cf2221aafc",
+      "storage": "split",
+      "manifest": {
+        "name": "16460317850-fin03-original-capsule-01.zip.manifest.json",
+        "driveId": "1R_EgIGUy97pUAaSGDLrqG6cnvUdxmbYC",
+        "bytes": 1217,
+        "sha256": "07ea9f6b19de9029ba0c11d75e139a6842b885f4df44a6bb01cd7abc47520bcf"
+      },
+      "files": [
+        {
+          "name": "16460317850-fin03-original-capsule-01.zip.part001",
+          "driveId": "1zlSEW1nxp45AZf521BezXOR0--KHrLXP",
+          "bytes": 31457280
+        },
+        {
+          "name": "16460317850-fin03-original-capsule-01.zip.part002",
+          "driveId": "1LVq6Dy8j8Ff6p39GECUrfhG0pwMnqWpW",
+          "bytes": 31457280
+        },
+        {
+          "name": "16460317850-fin03-original-capsule-01.zip.part003",
+          "driveId": "1OoFXZeo3IZv2tYqhs3CB2gSLY7uXsdhv",
+          "bytes": 31457280
+        },
+        {
+          "name": "16460317850-fin03-original-capsule-01.zip.part004",
+          "driveId": "1oBISWwhLFC4SZZVubrhDSFOTDqs4l3gm",
+          "bytes": 31457280
+        },
+        {
+          "name": "16460317850-fin03-original-capsule-01.zip.part005",
+          "driveId": "1_wp8xBYSVtWr6akA5fVlTmXhF8vi0097",
+          "bytes": 26351918
+        }
+      ],
+      "verification": "Downloaded original ZIP SHA256 matched GitHub; every local part and manifest SHA256 matched Drive metadata. Folder sharing changed externally; files are reported shared."
+    },
+    {
+      "artifactId": 16459634878,
+      "name": "16459634878-fin03-original-capsule-02.zip",
+      "bytes": 133740961,
+      "sha256": "sha256:81400a30421e57ecf40ad2dc9fc1b4943cc09b8f2ab8b4252b418838f5e86d1e",
+      "storage": "split",
+      "manifest": {
+        "name": "16459634878-fin03-original-capsule-02.zip.manifest.json",
+        "driveId": "10vXfYumYFswCL0My1uSwTudQKxoZbZPH",
+        "bytes": 1216,
+        "sha256": "1eca57684d44265bc07ca8600fb9efd53a5618b02760217ce4b90d1eec987bd1"
+      },
+      "files": [
+        {
+          "name": "16459634878-fin03-original-capsule-02.zip.part001",
+          "driveId": "1_EdoXI12lq5fz5En_f0LDfm_4nhcDFKe",
+          "bytes": 31457280
+        },
+        {
+          "name": "16459634878-fin03-original-capsule-02.zip.part002",
+          "driveId": "1HKze0uhZb53wc37gKZQSsn5n7B81vAfn",
+          "bytes": 31457280
+        },
+        {
+          "name": "16459634878-fin03-original-capsule-02.zip.part003",
+          "driveId": "1KdKJ9TFR3WsFnwpufm8i5eJ21mQ2ggBO",
+          "bytes": 31457280
+        },
+        {
+          "name": "16459634878-fin03-original-capsule-02.zip.part004",
+          "driveId": "1qfmbBajAXG_nstUErZSscbeJgs6Opqou",
+          "bytes": 31457280
+        },
+        {
+          "name": "16459634878-fin03-original-capsule-02.zip.part005",
+          "driveId": "1FGEF0tPlXFiwVHiXLH6F4lRqSTgxLpC_",
+          "bytes": 7911841
+        }
+      ],
+      "verification": "Downloaded original ZIP SHA256 matched GitHub; every local part and manifest SHA256 matched Drive metadata. Folder sharing changed externally; files are reported shared."
+    },
+    {
+      "artifactId": 16458214607,
+      "name": "16458214607-fin03-original-nuage-02.zip",
+      "bytes": 137306287,
+      "sha256": "sha256:af8e771f44e8cf1d5287d615a7ed3267a73dee72fe6d05a60a87bd16c9496339",
+      "storage": "split",
+      "manifest": {
+        "name": "16458214607-fin03-original-nuage-02.zip.manifest.json",
+        "driveId": "1KGZ4CZb4zO37j13ke_Oi3R1q52S0QOQT",
+        "bytes": 1205,
+        "sha256": "a8015f7424a7491a9ccfec397b965e00a70f22f5dbaeccea6ed97121b8a99d51"
+      },
+      "files": [
+        {
+          "name": "16458214607-fin03-original-nuage-02.zip.part001",
+          "driveId": "1DG7LuVKBHN4LEL78PV0Vlvk4hLEFgXan",
+          "bytes": 31457280
+        },
+        {
+          "name": "16458214607-fin03-original-nuage-02.zip.part002",
+          "driveId": "1dIA9WxXEEEYBQqd7muLI2wpdln6MS3Io",
+          "bytes": 31457280
+        },
+        {
+          "name": "16458214607-fin03-original-nuage-02.zip.part003",
+          "driveId": "1ZCH9GfrEaanlRb7AQzKB9HuZQ_KZSpmh",
+          "bytes": 31457280
+        },
+        {
+          "name": "16458214607-fin03-original-nuage-02.zip.part004",
+          "driveId": "1uMUWgcuVGhtL34i_YK4gIV8WFLYF3_G3",
+          "bytes": 31457280
+        },
+        {
+          "name": "16458214607-fin03-original-nuage-02.zip.part005",
+          "driveId": "1WZ6dkyUvPTfQMmm-IjCFbHhRDm7z9SEx",
+          "bytes": 11477167
+        }
+      ],
+      "verification": "Downloaded original ZIP SHA256 matched GitHub; every local part and manifest SHA256 matched Drive metadata. Folder sharing changed externally; files are reported shared."
+    },
+    {
+      "artifactId": 16462295647,
+      "name": "16462295647-fin03-original-coeur-01.zip",
+      "bytes": 108978172,
+      "sha256": "sha256:07ee5c1c8e7552d6103e07151b8e1758eff3cab065e11aa09a8ce2c87a50f794",
+      "storage": "split",
+      "manifest": {
+        "name": "16462295647-fin03-original-coeur-01.zip.manifest.json",
+        "driveId": "1CO6gnpYs8oUqzp6YS4lnXx2fAWzm0N5x",
+        "bytes": 1019,
+        "sha256": "6de581ba1bde50ec8cf423a8f5a5d3f761f56dfaf069af24c06f4f868bae44b5"
+      },
+      "files": [
+        {
+          "name": "16462295647-fin03-original-coeur-01.zip.part001",
+          "driveId": "1nYFpiDNlyX_VyzMpG3seQWk41_usEPOW",
+          "bytes": 31457280
+        },
+        {
+          "name": "16462295647-fin03-original-coeur-01.zip.part002",
+          "driveId": "1pWiXhxX0PLBxyj0nnJHudUR3dy4oTOBL",
+          "bytes": 31457280
+        },
+        {
+          "name": "16462295647-fin03-original-coeur-01.zip.part003",
+          "driveId": "1osC7otjWFpRP1pKbl1fPNZw-8wTDSdsa",
+          "bytes": 31457280
+        },
+        {
+          "name": "16462295647-fin03-original-coeur-01.zip.part004",
+          "driveId": "12Qk9p2MnRwXmRxZ7jcn4NTctV3R3A9g1",
+          "bytes": 14606332
+        }
+      ],
+      "verification": "Downloaded original ZIP SHA256 matched GitHub; every local part and manifest SHA256 matched Drive metadata. Folder sharing changed externally; files are reported shared."
+    },
+    {
+      "artifactId": 16462246408,
+      "name": "16462246408-fin03-original-etoile-01.zip",
+      "bytes": 128520581,
+      "sha256": "sha256:845eca59e89c6892bc50e66de921ea62abe5f9e7196b0aec8b316ad589042d1f",
+      "storage": "split",
+      "manifest": {
+        "name": "16462246408-fin03-original-etoile-01.zip.manifest.json",
+        "driveId": "1Or6meE-jKv6XP6th5d5Q2xu2l2_DsQ0G",
+        "bytes": 1210,
+        "sha256": "588e5431e6497e9b21d3fd17407719ea60f90fdd6ef05705ee5329c072bb2163"
+      },
+      "files": [
+        {
+          "name": "16462246408-fin03-original-etoile-01.zip.part001",
+          "driveId": "1zO8k5nxytJDnpzz5a0DGP9wWyEBzSBR3",
+          "bytes": 31457280
+        },
+        {
+          "name": "16462246408-fin03-original-etoile-01.zip.part002",
+          "driveId": "1VKE0D3yNWd2zEoQ_wSis54ajl0Z5H6BP",
+          "bytes": 31457280
+        },
+        {
+          "name": "16462246408-fin03-original-etoile-01.zip.part003",
+          "driveId": "1HiAKnM9taEx6BGjHi3cEUbf9VnXl5m9q",
+          "bytes": 31457280
+        },
+        {
+          "name": "16462246408-fin03-original-etoile-01.zip.part004",
+          "driveId": "1CBlf3t385mCv4xnffcTm3wmKjJmxXp_P",
+          "bytes": 31457280
+        },
+        {
+          "name": "16462246408-fin03-original-etoile-01.zip.part005",
+          "driveId": "1hOTmUi3XPhxeXWg35biCEFr7YoZW9SBM",
+          "bytes": 2691461
+        }
+      ],
+      "verification": "Downloaded original ZIP SHA256 matched GitHub; every local part and manifest SHA256 matched Drive metadata. Folder sharing changed externally; files are reported shared."
+    },
+    {
+      "artifactId": 16461202751,
+      "name": "16461202751-fin03-original-lune-02.zip",
+      "bytes": 97981313,
+      "sha256": "sha256:3e5f9ff11d9a8bedae6a143ba6e89463694d1eb39345553eac200b3716df5e42",
+      "storage": "split",
+      "manifest": {
+        "name": "16461202751-fin03-original-lune-02.zip.manifest.json",
+        "driveId": "11kW6MEGfkorV0ln0zW5pSojpWaXvoww3",
+        "bytes": 1012,
+        "sha256": "a153328f6a2b915bdc60eb56d4f254c00de5af0a182d66e108fa70f2d1215984"
+      },
+      "files": [
+        {
+          "name": "16461202751-fin03-original-lune-02.zip.part001",
+          "driveId": "1_ZSYMPFiN17YhLW0e7Z4IiUgl4PdOtlC",
+          "bytes": 31457280
+        },
+        {
+          "name": "16461202751-fin03-original-lune-02.zip.part002",
+          "driveId": "1XEpE0xGsJxC2PTQe0dPkSfvQccxKhvk7",
+          "bytes": 31457280
+        },
+        {
+          "name": "16461202751-fin03-original-lune-02.zip.part003",
+          "driveId": "1qMULyDOFvCNW-pL-uZLqKvc81ssIgc-2",
+          "bytes": 31457280
+        },
+        {
+          "name": "16461202751-fin03-original-lune-02.zip.part004",
+          "driveId": "1wCZm2wb8IDZMOLZMRN5SvQUaumz4R3Bl",
+          "bytes": 3609473
+        }
+      ],
+      "verification": "Downloaded original ZIP SHA256 matched GitHub; every local part and manifest SHA256 matched Drive metadata. Folder sharing changed externally; files are reported shared."
+    },
+    {
+      "artifactId": 16461107093,
+      "name": "16461107093-fin03-original-lune-01.zip",
+      "bytes": 103916355,
+      "sha256": "sha256:8ecd4ae7619eecc2bade1456101ec3947bb13daba836fd06c46d0c33f7875257",
+      "storage": "split",
+      "manifest": {
+        "name": "16461107093-fin03-original-lune-01.zip.manifest.json",
+        "driveId": "1GDpL29yiBul9byPOuJs-WXm56FXDxK2b",
+        "bytes": 1013,
+        "sha256": "5afcc398b27d44110a73e19e626e0c0ce9707427dd2cc2eba2d3a9bea5696106"
+      },
+      "files": [
+        {
+          "name": "16461107093-fin03-original-lune-01.zip.part001",
+          "driveId": "11fsu5VaXziEMHcAxpw7D_SJum8HIdx1F",
+          "bytes": 31457280
+        },
+        {
+          "name": "16461107093-fin03-original-lune-01.zip.part002",
+          "driveId": "1tdvsWadTgx9T-4kKIfX-UEOeHDUXRgE6",
+          "bytes": 31457280
+        },
+        {
+          "name": "16461107093-fin03-original-lune-01.zip.part003",
+          "driveId": "1AHGBWurDyMjoF496pc64nErOjzKAhWiR",
+          "bytes": 31457280
+        },
+        {
+          "name": "16461107093-fin03-original-lune-01.zip.part004",
+          "driveId": "12JwJCtJ90HJfzOXzr89l4S2_DSMT6LDD",
+          "bytes": 9544515
+        }
+      ],
+      "verification": "Downloaded original ZIP SHA256 matched GitHub; every local part and manifest SHA256 matched Drive metadata. Folder sharing changed externally; files are reported shared."
+    },
+    {
+      "artifactId": 16460662037,
+      "name": "16460662037-fin03-original-etoile-02.zip",
+      "bytes": 97544997,
+      "sha256": "sha256:5c5fab6ec2a714e53e228b776c118e10d523d9514c5b5e05077f6a32cbd67fe4",
+      "storage": "split",
+      "manifest": {
+        "name": "16460662037-fin03-original-etoile-02.zip.manifest.json",
+        "driveId": "1wv6DNOKpFcqva2Z84KLYBXLLLhlUuBrK",
+        "bytes": 1022,
+        "sha256": "5e5964dbbb62995d70329f49c5c524cae4b80c85822553d661e3f71fff657c8d"
+      },
+      "files": [
+        {
+          "name": "16460662037-fin03-original-etoile-02.zip.part001",
+          "driveId": "19D_HJQbLAYk6VgOVlXHVWwUgIFhlR_1c",
+          "bytes": 31457280
+        },
+        {
+          "name": "16460662037-fin03-original-etoile-02.zip.part002",
+          "driveId": "1Nyk0OjWEX4TpocYhTFFy_M59d-ZAMAbi",
+          "bytes": 31457280
+        },
+        {
+          "name": "16460662037-fin03-original-etoile-02.zip.part003",
+          "driveId": "1aAhrO-EzsRALMOz9gy3p4PkEEwYRrg1u",
+          "bytes": 31457280
+        },
+        {
+          "name": "16460662037-fin03-original-etoile-02.zip.part004",
+          "driveId": "1qfeHyKxSJfa6vyo2j7KNzyonhEnkuN_0",
+          "bytes": 3173157
+        }
+      ],
+      "verification": "Downloaded original ZIP SHA256 matched GitHub; every local part and manifest SHA256 matched Drive metadata. Folder sharing changed externally; files are reported shared."
+    },
+    {
+      "artifactId": 16460618882,
+      "name": "16460618882-fin03-original-coeur-02.zip",
+      "bytes": 106985941,
+      "sha256": "sha256:98b0827a78ccbf0ab7c2c23464cd555aceebd74ff14ba71c6ea78be446b15916",
+      "storage": "split",
+      "manifest": {
+        "name": "16460618882-fin03-original-coeur-02.zip.manifest.json",
+        "driveId": "1_HcreUWw7wiUKioZZQTUmx_eViZCsqbl",
+        "bytes": 1019,
+        "sha256": "701ed25ea290e0b48a9a9f724a4542c2953624e353c9eb7aefae1174d07bb4cd"
+      },
+      "files": [
+        {
+          "name": "16460618882-fin03-original-coeur-02.zip.part001",
+          "driveId": "1Gl6n_gW-7eF_OUp1v1ItpqFmznOL3HQJ",
+          "bytes": 31457280
+        },
+        {
+          "name": "16460618882-fin03-original-coeur-02.zip.part002",
+          "driveId": "1knRW0n90sr_-DYBfBFRX5aFGzQROODPh",
+          "bytes": 31457280
+        },
+        {
+          "name": "16460618882-fin03-original-coeur-02.zip.part003",
+          "driveId": "1ynoPrZPaK7FSt8Rmup0hlY4zAlAJbHtG",
+          "bytes": 31457280
+        },
+        {
+          "name": "16460618882-fin03-original-coeur-02.zip.part004",
+          "driveId": "1kmMuEDMf-8KZOYfbKlxjFGIBEOLw0OsG",
+          "bytes": 12614101
+        }
+      ],
+      "verification": "Downloaded original ZIP SHA256 matched GitHub; every local part and manifest SHA256 matched Drive metadata. Folder sharing changed externally; files are reported shared."
+    },
+    {
+      "artifactId": 16464565697,
+      "name": "16464565697-fin03-original-galet-01.zip",
+      "bytes": 118925158,
+      "sha256": "sha256:af495f09c8e03284a65561138aad541b58343935326186e1b4b0eb5b4bda5493",
+      "storage": "split",
+      "manifest": {
+        "name": "16464565697-fin03-original-galet-01.zip.manifest.json",
+        "driveId": "1gB3MCZPS8RWw_jqk7Rya0EMP_ShFFfRJ",
+        "bytes": 1019,
+        "sha256": "3f8114f0e95880a94f776d33ebcf32ba50446db22740f515ff3968dd0e645d0d"
+      },
+      "files": [
+        {
+          "name": "16464565697-fin03-original-galet-01.zip.part001",
+          "driveId": "1mWb7myURdFwONtj-zQNd7ubvPDJYT3kQ",
+          "bytes": 31457280
+        },
+        {
+          "name": "16464565697-fin03-original-galet-01.zip.part002",
+          "driveId": "1pfOTKzrVfHMYEagTcaO17gbSzjI4OPWv",
+          "bytes": 31457280
+        },
+        {
+          "name": "16464565697-fin03-original-galet-01.zip.part003",
+          "driveId": "1YXKSr7rpt6Un0wTN97Ki8jOf8nYRGSUo",
+          "bytes": 31457280
+        },
+        {
+          "name": "16464565697-fin03-original-galet-01.zip.part004",
+          "driveId": "1KMM2SbEjnnTgvEb977z-nzkqW6YLN-k6",
+          "bytes": 24553318
+        }
+      ],
+      "verification": "Downloaded original ZIP SHA256 matched GitHub; every local part and manifest SHA256 matched Drive metadata. Folder sharing changed externally; files are reported shared."
+    },
+    {
+      "artifactId": 16464500398,
+      "name": "16464500398-fin03-original-trefle-02.zip",
+      "bytes": 110317393,
+      "sha256": "sha256:bb6ed7b0b0c1a44f1ff21b95ad02eefbe34af734fd7e634e1feb2b36841f4869",
+      "storage": "split",
+      "manifest": {
+        "name": "16464500398-fin03-original-trefle-02.zip.manifest.json",
+        "driveId": "1NVjSaFVS0TcD7SlNLZ9jcBGC2YvsuEo2",
+        "bytes": 1024,
+        "sha256": "3395a88a291c7270498a4ec5d1fd442373a790caabd8ab2245e5406c290c7636"
+      },
+      "files": [
+        {
+          "name": "16464500398-fin03-original-trefle-02.zip.part001",
+          "driveId": "1ztJUChYyvjXJMYKjSgwrkwbvDZX3tJhD",
+          "bytes": 31457280
+        },
+        {
+          "name": "16464500398-fin03-original-trefle-02.zip.part002",
+          "driveId": "1-mDy9c7bVwcyhypQSiDfGaXadtH89NkJ",
+          "bytes": 31457280
+        },
+        {
+          "name": "16464500398-fin03-original-trefle-02.zip.part003",
+          "driveId": "1nV2DTgFH-lQ0U8C3X3QEVSFjSkpcM46X",
+          "bytes": 31457280
+        },
+        {
+          "name": "16464500398-fin03-original-trefle-02.zip.part004",
+          "driveId": "1_85sfFoE29linPp3y5mukTc3Dg0nXSkd",
+          "bytes": 15945553
+        }
+      ],
+      "verification": "Downloaded original ZIP SHA256 matched GitHub; every local part and manifest SHA256 matched Drive metadata. Folder sharing changed externally; files are reported shared."
+    },
+    {
+      "artifactId": 16463845691,
+      "name": "16463845691-fin03-original-triangle-01.zip",
+      "bytes": 104938088,
+      "sha256": "sha256:fca1b132c9d0ff8bcee2bac27e4e6ac238331a8a00d7471b1f86a72685da2fb9",
+      "storage": "split",
+      "manifest": {
+        "name": "16463845691-fin03-original-triangle-01.zip.manifest.json",
+        "driveId": "1jBdH0iO1WIdAeSpG6ijPvlZWl9i_3sfZ",
+        "bytes": 1034,
+        "sha256": "7b90586985a84be0ea2032f20c47b9bf098b4cff60cdddf5baf9a3f37f5e07f2"
+      },
+      "files": [
+        {
+          "name": "16463845691-fin03-original-triangle-01.zip.part001",
+          "driveId": "1un7UuIKbS5Ie3tyy3aoCLDNsmi1S3taw",
+          "bytes": 31457280
+        },
+        {
+          "name": "16463845691-fin03-original-triangle-01.zip.part002",
+          "driveId": "1Um6iJxn85uc88NH4zDANx-toD-MZw01e",
+          "bytes": 31457280
+        },
+        {
+          "name": "16463845691-fin03-original-triangle-01.zip.part003",
+          "driveId": "1mXDBwnWp_eVWcf5p_a3wxN8iCD-XXJGe",
+          "bytes": 31457280
+        },
+        {
+          "name": "16463845691-fin03-original-triangle-01.zip.part004",
+          "driveId": "14JsWGoXzG1hZcNLE15qDYQqZ3BmjtCrH",
+          "bytes": 10566248
+        }
+      ],
+      "verification": "Downloaded original ZIP SHA256 matched GitHub; every local part and manifest SHA256 matched Drive metadata. Folder sharing changed externally; files are reported shared."
+    },
+    {
+      "artifactId": 16463670227,
+      "name": "16463670227-fin03-original-triangle-02.zip",
+      "bytes": 98115458,
+      "sha256": "sha256:5886f16dba3e11c68738055f569ef37f857f9ece38dda3ba0588e89e362b1e8c",
+      "storage": "split",
+      "manifest": {
+        "name": "16463670227-fin03-original-triangle-02.zip.manifest.json",
+        "driveId": "1sSY2wQZAgs48rQpJVOPokIFFCyanEv2f",
+        "bytes": 1032,
+        "sha256": "bc8fdc9bf7742c4ccc9e7c6c9a8818ccbf4ef5ac5e073fdc33f81db7c42f74c7"
+      },
+      "files": [
+        {
+          "name": "16463670227-fin03-original-triangle-02.zip.part001",
+          "driveId": "1kiQLCiTamOYAsAWbvCbVyLSRc1t-nfqU",
+          "bytes": 31457280
+        },
+        {
+          "name": "16463670227-fin03-original-triangle-02.zip.part002",
+          "driveId": "16L4RXu3lcxfmBYdBeIKH3bDFLNj9dS-O",
+          "bytes": 31457280
+        },
+        {
+          "name": "16463670227-fin03-original-triangle-02.zip.part003",
+          "driveId": "1vFOd0B7Ixs3T_38cwxySkN9V9TmOBwNa",
+          "bytes": 31457280
+        },
+        {
+          "name": "16463670227-fin03-original-triangle-02.zip.part004",
+          "driveId": "1NcoE8ntzOjqDD1ENyoAZ_zKRcPzMLo3Z",
+          "bytes": 3743618
+        }
+      ],
+      "verification": "Downloaded original ZIP SHA256 matched GitHub; every local part and manifest SHA256 matched Drive metadata. Folder sharing changed externally; files are reported shared."
     }
   ],
   "extras": [
@@ -846,118 +1463,6 @@
     }
   ],
   "remaining": [
-    {
-      "artifactId": 16462330036,
-      "name": "fin03-original-haricot-02",
-      "bytes": 154359489,
-      "sha256": "sha256:1000a717280ff81915bf2197389ce646e30dcde2864a0a3fad89ea55d6d84f4d",
-      "expiresAt": "2026-12-17T21:57:15Z"
-    },
-    {
-      "artifactId": 16460490386,
-      "name": "fin03-original-nuage-01",
-      "bytes": 130611138,
-      "sha256": "sha256:249c9beeabddb3595e020839531acced20aec7325062217f2d4f3594db15d6f9",
-      "expiresAt": "2026-12-17T21:50:57Z"
-    },
-    {
-      "artifactId": 16460468381,
-      "name": "fin03-original-haricot-01",
-      "bytes": 159980789,
-      "sha256": "sha256:deb6e84ce5e0a44b98fde3386a8ca9b10950ccc9f294c0d5a2fc588927668794",
-      "expiresAt": "2026-12-17T21:57:13Z"
-    },
-    {
-      "artifactId": 16460317850,
-      "name": "fin03-original-capsule-01",
-      "bytes": 152181038,
-      "sha256": "sha256:b32d51b3b22db2694eea6026c3308146692c278fb2c74e4b577d33cf2221aafc",
-      "expiresAt": "2026-12-17T21:53:49Z"
-    },
-    {
-      "artifactId": 16459634878,
-      "name": "fin03-original-capsule-02",
-      "bytes": 133740961,
-      "sha256": "sha256:81400a30421e57ecf40ad2dc9fc1b4943cc09b8f2ab8b4252b418838f5e86d1e",
-      "expiresAt": "2026-12-17T21:54:10Z"
-    },
-    {
-      "artifactId": 16458214607,
-      "name": "fin03-original-nuage-02",
-      "bytes": 137306287,
-      "sha256": "sha256:af8e771f44e8cf1d5287d615a7ed3267a73dee72fe6d05a60a87bd16c9496339",
-      "expiresAt": "2026-12-17T21:51:34Z"
-    },
-    {
-      "artifactId": 16462295647,
-      "name": "fin03-original-coeur-01",
-      "bytes": 108978172,
-      "sha256": "sha256:07ee5c1c8e7552d6103e07151b8e1758eff3cab065e11aa09a8ce2c87a50f794",
-      "expiresAt": "2026-12-17T21:59:40Z"
-    },
-    {
-      "artifactId": 16462246408,
-      "name": "fin03-original-etoile-01",
-      "bytes": 128520581,
-      "sha256": "sha256:845eca59e89c6892bc50e66de921ea62abe5f9e7196b0aec8b316ad589042d1f",
-      "expiresAt": "2026-12-17T22:02:39Z"
-    },
-    {
-      "artifactId": 16461202751,
-      "name": "fin03-original-lune-02",
-      "bytes": 97981313,
-      "sha256": "sha256:3e5f9ff11d9a8bedae6a143ba6e89463694d1eb39345553eac200b3716df5e42",
-      "expiresAt": "2026-12-17T22:05:01Z"
-    },
-    {
-      "artifactId": 16461107093,
-      "name": "fin03-original-lune-01",
-      "bytes": 103916355,
-      "sha256": "sha256:8ecd4ae7619eecc2bade1456101ec3947bb13daba836fd06c46d0c33f7875257",
-      "expiresAt": "2026-12-17T22:04:02Z"
-    },
-    {
-      "artifactId": 16460662037,
-      "name": "fin03-original-etoile-02",
-      "bytes": 97544997,
-      "sha256": "sha256:5c5fab6ec2a714e53e228b776c118e10d523d9514c5b5e05077f6a32cbd67fe4",
-      "expiresAt": "2026-12-17T22:02:11Z"
-    },
-    {
-      "artifactId": 16460618882,
-      "name": "fin03-original-coeur-02",
-      "bytes": 106985941,
-      "sha256": "sha256:98b0827a78ccbf0ab7c2c23464cd555aceebd74ff14ba71c6ea78be446b15916",
-      "expiresAt": "2026-12-17T21:59:51Z"
-    },
-    {
-      "artifactId": 16464565697,
-      "name": "fin03-original-galet-01",
-      "bytes": 118925158,
-      "sha256": "sha256:af495f09c8e03284a65561138aad541b58343935326186e1b4b0eb5b4bda5493",
-      "expiresAt": "2026-12-17T22:25:51Z"
-    },
-    {
-      "artifactId": 16464500398,
-      "name": "fin03-original-trefle-02",
-      "bytes": 110317393,
-      "sha256": "sha256:bb6ed7b0b0c1a44f1ff21b95ad02eefbe34af734fd7e634e1feb2b36841f4869",
-      "expiresAt": "2026-12-17T22:24:12Z"
-    },
-    {
-      "artifactId": 16463845691,
-      "name": "fin03-original-triangle-01",
-      "bytes": 104938088,
-      "sha256": "sha256:fca1b132c9d0ff8bcee2bac27e4e6ac238331a8a00d7471b1f86a72685da2fb9",
-      "expiresAt": "2026-12-17T22:22:13Z"
-    },
-    {
-      "artifactId": 16463670227,
-      "name": "fin03-original-triangle-02",
-      "bytes": 98115458,
-      "sha256": "sha256:5886f16dba3e11c68738055f569ef37f857f9ece38dda3ba0588e89e362b1e8c",
-      "expiresAt": "2026-12-17T22:22:03Z"
-    },
     {
       "artifactId": 16463145954,
       "name": "fin03-original-galet-02",
@@ -1060,6 +1565,69 @@
   "notes": [
     "Large individual uploads rejected as too large; binary chunks of at most 30 MiB preserve original archive exactly.",
     "Do not upload an already verified artifact or overwrite a part.",
-    "No external public sharing. Permanent location owner-only; no R2 writes."
-  ]
+    "No external public sharing. Permanent location owner-only; no R2 writes.",
+    "Earlier owner-only permissions were verified at the time of the initial transfer; no longer assume that status. New transfers stopped after folder permission change and forbidden errors."
+  ],
+  "partialArchives": [
+    {
+      "artifactId": 16463145954,
+      "expectedParts": 4,
+      "present": [
+        {
+          "name": "16463145954-fin03-original-galet-02.zip.manifest.json",
+          "driveId": "1mb8mH3UKcxpSjC8xa08S0HVJBXCYyIuJ",
+          "bytes": 1017
+        },
+        {
+          "name": "16463145954-fin03-original-galet-02.zip.part004",
+          "driveId": "112qkQcdjsujRa-w3yeD7RGWZmSx2hTFO",
+          "bytes": 2218348
+        }
+      ],
+      "missingParts": [
+        1,
+        2,
+        3
+      ],
+      "verification": "Present part004 and manifest SHA256 match local; incomplete, not counted as saved."
+    },
+    {
+      "artifactId": 16462726127,
+      "expectedParts": 4,
+      "present": [
+        {
+          "name": "16462726127-fin03-original-trefle-01.zip.manifest.json",
+          "driveId": "1pKt4x44ugR3s7YctVTfz1dC1RMEV3teF",
+          "bytes": 1024
+        },
+        {
+          "name": "16462726127-fin03-original-trefle-01.zip.part004",
+          "driveId": "1Ybp-0weDRIXyUjvCfWsaXucm39k7fLUL",
+          "bytes": 20012099
+        }
+      ],
+      "missingParts": [
+        1,
+        2,
+        3
+      ],
+      "verification": "Present part004 and manifest SHA256 match local; incomplete, not counted as saved."
+    }
+  ],
+  "accessStatus": {
+    "shared": true,
+    "permissions": [
+      {
+        "type": "user",
+        "role": "writer",
+        "email": "stickersklubs@gmail.com"
+      },
+      {
+        "type": "user",
+        "role": "owner",
+        "email": "sklubspack@gmail.com"
+      }
+    ],
+    "status": "Unexpected additional named writer observed during transfer; no permission changes made by assistant. Transfers suspended after explicit forbidden errors. Owner must confirm or restore authorized access before resumption."
+  }
 }
