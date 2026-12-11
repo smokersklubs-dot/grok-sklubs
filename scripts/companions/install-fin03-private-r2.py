@@ -66,10 +66,12 @@ def r2_copy(path, key, sha, size, base, token):
 
 def stage(z, root, coverage):
     for name in z.namelist():
-        m = re.fullmatch(r"([a-z0-9-]+)/(96|256)/\1-([a-z_]+)\.webp", name)
+        m = re.fullmatch(r"(?:([a-z0-9-]+)/)?(96|256)/([a-z0-9-]+)-([a-z_]+)\.webp", name)
         if not m:
             continue
-        cid, px, mood = m.groups()
+        folder, px, cid, mood = m.groups()
+        if folder is not None and folder != cid:
+            raise ValueError("Mismatched companion directory: " + name)
         if mood not in ALL_MOODS:
             raise ValueError("Unknown animation: " + name)
         data = z.read(name)
