@@ -31,7 +31,7 @@ async function fakeOrchestrator(mode: Mode = "ok"): Promise<Fake> {
       for await (const c of req) body += String(c);
       if (mode === "deny" || req.headers.authorization !== `Bearer ${KEY}`) { res.writeHead(401, { "content-type": "application/json" }).end('{"error":"unauthorized"}'); return; }
       if (req.url === "/v1/capabilities") {
-        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ version: "0.8.1", model: "qwen4-35b-a3b", modes: ["DEEP_THINK", "FAST", "THINK", "WORK"], tools: [], queued: 0, active: 0 }));
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ version: "0.9.9", model: "qwen4-35b-a3b", models: ["deepseek-9b", "kimi-k3-9b", "qwen4-35b-a3b"], modes: ["DEEP_THINK", "FAST", "THINK", "WORK"], tools: [], queued: 0, active: 0 }));
         return;
       }
       if (req.method === "POST" && req.url === "/v1/jobs") {
@@ -84,7 +84,10 @@ test("a bot's turn becomes a job of the central orchestrator: persona as instruc
     assert.equal(qp.qwenProvider.available(), true);
     const status = await qp.qwenStatus(true);
     assert.equal(status.state, "ready");
-    const choice = await qp.qwenModelChoice(owner.id, "fr");
+    assert.deepEqual(status.models, ["deepseek-9b", "kimi-k3-9b", "qwen4-35b-a3b"]);
+    const choices = await qp.qwenModelChoices(owner.id, "fr");
+    assert.deepEqual(choices.map((c) => c.ref), ["qwenprive:qwen4-35b-a3b", "qwenprive:deepseek-9b", "qwenprive:kimi-k3-9b"]);
+    const choice = choices[0];
     assert.equal(choice?.unavailable, undefined);
     const texts: string[] = [], thoughts: string[] = [];
     let alive = 0;
@@ -109,6 +112,8 @@ test("a bot's turn becomes a job of the central orchestrator: persona as instruc
     assert.equal(job.objective, "Salue-moi.");
     assert.equal(job.priority, "interactive");
     assert.equal(job.workspace_id, "grokbot");
+    assert.equal(job.model, "qwen4-35b-a3b");
+    assert.equal(res.model, "qwen4-35b-a3b");
     assert.ok(job.max_tokens >= 64 && job.max_tokens <= 2048);
     assert.match(job.instructions, /^Tu es Grok, un bot de démonstration\./);
     assert.match(job.instructions, /no tools/);
@@ -126,6 +131,20 @@ test("a bot's turn becomes a job of the central orchestrator: persona as instruc
     await quick(other.id);
     assert.equal(o.jobs[2].subject, "owner");
     assert.equal(o.jobs[3].subject, undefined);
+  } finally { stop(o); }
+});
+
+test("the chosen model goes into the job; an unknown id keeps the default", async () => {
+  const o = await fakeOrchestrator();
+  try {
+    via(o.port);
+    const base = { system: "", effort: "low" as const, tools: [], messages: [{ role: "user" as const, content: [{ type: "text" as const, text: "?" }] }] };
+    const chosen = await qp.qwenProvider.runTurn({ ...base, model: "kimi-k3-9b" });
+    assert.equal(chosen.model, "kimi-k3-9b");
+    assert.equal(o.jobs[0].model, "kimi-k3-9b");
+    const fallback = await qp.qwenProvider.runTurn({ ...base, model: "inconnu" });
+    assert.equal(fallback.model, "qwen4-35b-a3b");
+    assert.equal(o.jobs[1].model, "qwen4-35b-a3b");
   } finally { stop(o); }
 });
 

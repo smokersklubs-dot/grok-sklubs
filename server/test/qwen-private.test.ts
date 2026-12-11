@@ -31,7 +31,7 @@ async function fakeGateway(mode: "ok" | "busy" | "deny" = "ok"): Promise<{ serve
       seen.push({ path: req.url ?? "", auth, body: raw ? JSON.parse(raw) : null });
       if (req.url === "/healthz") { res.writeHead(200, { "content-type": "application/json" }); res.end('{"status":"gateway alive"}'); return; }
       if (mode === "deny" || auth !== `Bearer ${TOKEN}`) { res.writeHead(401, { "content-type": "application/json" }); res.end('{"error":"unauthorized"}'); return; }
-      if (req.url === "/v1/models") { const b = '{"data":[{"id":"qwen4-35b-a3b"}]}'; res.writeHead(200, { "content-type": "application/json", "content-length": Buffer.byteLength(b) }); res.end(b); return; }
+      if (req.url === "/v1/models") { const b = '{"data":[{"id":"deepseek-9b"},{"id":"kimi-k3-9b"},{"id":"qwen4-35b-a3b"}]}'; res.writeHead(200, { "content-type": "application/json", "content-length": Buffer.byteLength(b) }); res.end(b); return; }
       if (mode === "busy") { res.writeHead(429, { "content-type": "application/json" }); res.end('{"error":"pilot busy; retry later"}'); return; }
       res.writeHead(200, { "content-type": "text/event-stream" });
       const send = (o: unknown) => res.write(`data: ${JSON.stringify(o)}\n\n`);
@@ -73,35 +73,39 @@ test("who may use it: the owner always, other accounts only when shared; never a
     assert.equal(modelAvailable(qp.QWEN_PRIVATE_REF, null), false);
     assert.notEqual(defaultModelRef(), qp.QWEN_PRIVATE_REF);
     assert.equal(resolveModel(qp.QWEN_PRIVATE_REF, owner.id).model, "qwen4-35b-a3b");
-    assert.equal(await qp.qwenModelChoice(customer.id, "fr"), null);
+    assert.equal((await qp.qwenModelChoices(customer.id, "fr")).length, 0);
     useGateway(g.port, { QWEN_PRIVATE_FOR_CUSTOMERS: "1" });
     assert.equal(modelAvailable(qp.QWEN_PRIVATE_REF, customer.id), true);
     assert.equal(operatorPaid(customer.id, qp.QWEN_PRIVATE_ID), false, "0 per message: never counted on the operator's budget");
   } finally { g.server.close(); qp._setQwenEnv(null); }
 });
 
-test("picker entry: ready with no developer note; greyed out with a clear French reason otherwise", async () => {
+test("picker entries: one per model the engine serves, ready with no developer note; greyed out with a clear French reason otherwise", async () => {
   const g = await fakeGateway();
   try {
     useGateway(g.port);
-    const ready = await qp.qwenModelChoice(owner.id, "fr");
-    assert.equal(ready?.provider, "Qwen (serveur privé)");
-    assert.equal(ready?.costPerMessage, 0);
-    assert.equal(ready?.unavailable, undefined);
-    assert.equal(ready?.note, undefined);
+    const ready = await qp.qwenModelChoices(owner.id, "fr");
+    assert.deepEqual(ready.map((m) => m.ref), ["qwenprive:qwen4-35b-a3b", "qwenprive:deepseek-9b", "qwenprive:kimi-k3-9b"]);
+    assert.equal(ready[0].provider, "Qwen (serveur privé)");
+    assert.equal(ready[1].model, "DeepSeek V4.1 Flash 9B");
+    for (const m of ready) {
+      assert.equal(m.costPerMessage, 0);
+      assert.equal(m.unavailable, undefined);
+      assert.equal(m.note, undefined);
+    }
     assert.ok(g.seen.some((s) => s.path === "/v1/models" && s.auth === `Bearer ${TOKEN}`));
     // Found without its key: detected through /healthz (no token sent), and the missing variable is named.
     qp._setQwenEnv(() => ({ QWEN_GATEWAY_HOST: "127.0.0.1", QWEN_GATEWAY_PORT: String(g.port) }));
-    const noKey = await qp.qwenModelChoice(owner.id, "fr");
-    assert.equal(noKey?.unavailable, true);
-    assert.match(noKey!.note, /QWEN_GATEWAY_TOKEN/);
+    const noKey = await qp.qwenModelChoices(owner.id, "fr");
+    assert.equal(noKey[0]?.unavailable, true);
+    assert.match(noKey[0]!.note!, /QWEN_GATEWAY_TOKEN/);
     assert.equal(g.seen.filter((s) => s.path === "/healthz").every((s) => s.auth === ""), true);
   } finally { g.server.close(); qp._setQwenEnv(null); }
   // Nothing listens: unavailable, with the fallback said.
   useGateway(g.port);
-  const down = await qp.qwenModelChoice(owner.id, "fr");
-  assert.equal(down?.unavailable, true);
-  assert.match(down!.note, /Indisponible pour le moment.*modèle de secours/);
+  const down = await qp.qwenModelChoices(owner.id, "fr");
+  assert.equal(down[0]?.unavailable, true);
+  assert.match(down[0]!.note!, /Indisponible pour le moment.*modèle de secours/);
   qp._setQwenEnv(null);
 });
 
@@ -128,7 +132,9 @@ test("a bot's turn: text only, no tools sent, streamed, usage at 0 $ with tokens
     assert.equal(res.usage.reasoningTokens, Math.round(20 * 12 / 21));
     assert.ok((res.usage.durationMs ?? -1) >= 0);
     const call = g.seen.find((s) => s.path === "/v1/chat/completions")!;
-    assert.deepEqual(Object.keys(call.body).sort(), ["max_tokens", "messages", "stream"]);
+    assert.deepEqual(Object.keys(call.body).sort(), ["max_tokens", "messages", "model", "stream"]);
+    assert.equal(call.body.model, "qwen4-35b-a3b");
+    assert.equal(res.model, "qwen4-35b-a3b");
     assert.equal(call.body.stream, true);
     assert.ok(call.body.max_tokens <= 2048);
     for (const m of call.body.messages) assert.deepEqual(Object.keys(m).sort(), ["content", "role"]);
@@ -136,6 +142,20 @@ test("a bot's turn: text only, no tools sent, streamed, usage at 0 $ with tokens
     assert.match(call.body.messages[0].content, /no tools/);
     assert.equal(call.body.messages.at(-1).role, "user");
     assert.doesNotMatch(JSON.stringify(call.body), /AAAA/, "an image is never sent");
+  } finally { g.server.close(); qp._setQwenEnv(null); }
+});
+
+test("the chosen model is sent to the router; an unknown or shard id keeps the default", async () => {
+  const g = await fakeGateway();
+  try {
+    useGateway(g.port);
+    const base = { system: "", effort: "low" as const, tools: [], messages: [{ role: "user" as const, content: [{ type: "text" as const, text: "?" }] }] };
+    const chosen = await qp.qwenProvider.runTurn({ ...base, model: "deepseek-9b" });
+    assert.equal(chosen.model, "deepseek-9b");
+    assert.equal(g.seen.at(-1)!.body.model, "deepseek-9b");
+    const fallback = await qp.qwenProvider.runTurn({ ...base, model: "Qwen4-35B-A3B-UD-Q3_K_XL-00002-of-00002" });
+    assert.equal(fallback.model, "qwen4-35b-a3b");
+    assert.equal(g.seen.at(-1)!.body.model, "qwen4-35b-a3b");
   } finally { g.server.close(); qp._setQwenEnv(null); }
 });
 

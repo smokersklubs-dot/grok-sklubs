@@ -46,6 +46,8 @@ export const EQUIVALENT_RATES: Readonly<Record<string, EquivalentRate>> = {
   "qwen4-35b-a3b": QWEN4_35B,
   "qwen/qwen4-35b-a3b": QWEN4_35B,
   "qwenprive:qwen4-35b-a3b": QWEN4_35B,
+  // The 9B distillation models (qwenprive:deepseek-9b, qwenprive:kimi-k3-9b) have no known public price: they stay
+  // "unknown" rather than being given an invented equivalent rate.
 };
 
 /** A subscription tool's model, by name, to the official API model it stands for (usage.ts BUILTIN). */

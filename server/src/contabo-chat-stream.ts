@@ -1,7 +1,7 @@
 import { request, type ClientRequest, type IncomingMessage } from "node:http";
 import { performance } from "node:perf_hooks";
 import { ContaboPilotError, invalidResponse, isRecord, statusError, validateConfig, type PilotConfig } from "./contabo-pilot.js";
-import { finalAnswer, SYSTEM_PROMPT, type ChatTurn } from "./contabo-chat.js";
+import { finalAnswer, pilotModel, SYSTEM_PROMPT, type ChatTurn } from "./contabo-chat.js";
 
 /**
  * Streamed answers from the Qwen pilot (server-sent events relayed by the private gateway) and the three modes:
@@ -44,11 +44,12 @@ const count = (v: unknown): number | null => (typeof v === "number" && Number.is
 
 /** One streamed completion. `onEvent` receives the reasoning and answer pieces as they arrive. */
 export function streamCompletion(
-  config: PilotConfig, messages: { role: string; content: string }[], opts: { thinking: boolean; maxTokens: number },
+  config: PilotConfig, messages: { role: string; content: string }[], opts: { thinking: boolean; maxTokens: number; model?: string },
   onEvent: (e: StreamEvent) => void, signal: AbortSignal, onOpen?: () => void,
 ): Promise<StreamSummary> {
   const safe = validateConfig(config);
   const payload = JSON.stringify({
+    ...(opts.model ? { model: opts.model } : {}),
     messages, max_tokens: opts.maxTokens, stream: true,
     ...(opts.thinking ? {} : { chat_template_kwargs: { enable_thinking: false } }),
   });
@@ -141,6 +142,9 @@ export async function streamTurn(
 ): Promise<StreamSummary & { mode: ChatMode; draftMs: number | null }> {
   const safe = validateConfig(config);
   const m = CHAT_MODES[mode];
+  // The router picks the model per request; a single-model engine needs none named. If the list cannot be read,
+  // stream without naming one (the pre-router behaviour) instead of failing a turn the engine may still answer.
+  const model = await pilotModel(safe, 8000).catch(() => undefined);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort("timeout"), safe.timeoutMs);
   const cancel = () => controller.abort("cancelled");
@@ -150,12 +154,12 @@ export async function streamTurn(
   try {
     if (!m.verify) {
       onEvent({ type: "phase", phase: "answer" });
-      return { ...(await streamCompletion(safe, base, m, onEvent, controller.signal)), mode, draftMs: null };
+      return { ...(await streamCompletion(safe, base, { thinking: m.thinking, maxTokens: m.maxTokens, model }, onEvent, controller.signal)), mode, draftMs: null };
     }
     onEvent({ type: "phase", phase: "draft" });
-    const draft = await streamCompletion(safe, base, m, onEvent, controller.signal);
+    const draft = await streamCompletion(safe, base, { thinking: m.thinking, maxTokens: m.maxTokens, model }, onEvent, controller.signal);
     onEvent({ type: "phase", phase: "verify" });
-    const final = await streamCompletion(safe, [...base, { role: "assistant", content: draft.answer || "…" }, { role: "user", content: VERIFY_PROMPT }], m, onEvent, controller.signal);
+    const final = await streamCompletion(safe, [...base, { role: "assistant", content: draft.answer || "…" }, { role: "user", content: VERIFY_PROMPT }], { thinking: m.thinking, maxTokens: m.maxTokens, model }, onEvent, controller.signal);
     return { ...final, elapsedMs: draft.elapsedMs + final.elapsedMs, firstTokenMs: draft.firstTokenMs, mode, draftMs: draft.elapsedMs };
   } finally {
     clearTimeout(timer);

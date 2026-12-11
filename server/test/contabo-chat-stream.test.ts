@@ -43,6 +43,7 @@ async function gateway(t: TestContext) {
       let body = "";
       for await (const chunk of req) body += String(chunk);
       if (req.headers.authorization !== `Bearer ${TOKEN}`) { res.writeHead(401).end(); return; }
+      if (req.url === "/v1/models") { res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ data: [{ id: "deepseek-9b" }, { id: "qwen4-35b-a3b" }] })); return; }
       bodies.push(JSON.parse(body));
       handler(res, bodies.length);
     })().catch(() => res.destroy());
@@ -76,6 +77,7 @@ test("THINK streams the reasoning apart from the answer and reports speed", asyn
   assert.ok(r.firstTokenMs !== null && r.firstTokenMs >= 0);
   assert.deepEqual(seen, [{ type: "phase", phase: "answer" }, { type: "thinking", text: "je calcule" }, { type: "answer", text: "Bon" }, { type: "answer", text: "jour" }]);
   assert.equal(g.bodies[0].stream, true);
+  assert.equal(g.bodies[0].model, "qwen4-35b-a3b"); // the preferred alias, not the router list's first
   assert.equal(g.bodies[0].chat_template_kwargs, undefined);
   assert.equal(g.bodies[0].max_tokens, CHAT_MODES.think.maxTokens);
 });

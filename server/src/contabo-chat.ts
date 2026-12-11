@@ -1,6 +1,6 @@
 import { performance } from "node:perf_hooks";
 import {
-  ContaboPilotError, invalidResponse, isRecord, onlyModel, requestJson, validateConfig, type PilotConfig,
+  ContaboPilotError, chooseModel, invalidResponse, isRecord, modelIds, PILOT_DEFAULT_MODEL, requestJson, validateConfig, type PilotConfig,
 } from "./contabo-pilot.js";
 
 /**
@@ -92,15 +92,23 @@ export function readReply(value: unknown, model: string, elapsedMs: number): Cha
   };
 }
 
-/** Whether the gateway answers with its single model now (short deadline): for the page's "ready" state. */
-export async function pilotModel(config: PilotConfig, timeoutMs = 8000): Promise<string> {
+/** The model ids the gateway lists now (short deadline): one on a single-model engine, several in router mode. */
+export async function pilotModels(config: PilotConfig, timeoutMs = 8000): Promise<string[]> {
   const safe = validateConfig(config);
   const controller = new AbortController();
   let code: "gateway_timeout" | "probe_cancelled" = "probe_cancelled";
   const timer = setTimeout(() => { code = "gateway_timeout"; controller.abort(); }, timeoutMs);
   try {
-    return onlyModel(await requestJson(safe, "/v1/models", controller.signal, () => new ContaboPilotError(code)));
+    return modelIds(await requestJson(safe, "/v1/models", controller.signal, () => new ContaboPilotError(code)));
   } finally { clearTimeout(timer); }
+}
+
+/**
+ * Which model the gateway answers with now: for the page's "ready" state. A single-model engine returns its model; a
+ * router serving several returns `preferred` when it lists it, else its first model.
+ */
+export async function pilotModel(config: PilotConfig, timeoutMs = 8000, preferred = PILOT_DEFAULT_MODEL): Promise<string> {
+  return chooseModel(await pilotModels(config, timeoutMs), preferred);
 }
 
 /** One answer from Qwen for this conversation. `maxTokens` includes the model's reasoning. */
@@ -116,7 +124,7 @@ export async function chatContaboPilot(config: PilotConfig, turns: ChatTurn[], m
   signal?.addEventListener("abort", cancel, { once: true });
   if (signal?.aborted) cancel();
   try {
-    const model = onlyModel(await requestJson(safe, "/v1/models", controller.signal, abortError));
+    const model = chooseModel(modelIds(await requestJson(safe, "/v1/models", controller.signal, abortError)));
     const response = await requestJson(safe, "/v1/chat/completions", controller.signal, abortError, JSON.stringify({
       model,
       messages: [{ role: "system", content: SYSTEM_PROMPT }, ...turns],
