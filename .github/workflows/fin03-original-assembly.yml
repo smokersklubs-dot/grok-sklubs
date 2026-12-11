@@ -1,0 +1,60 @@
+name: FIN03 original companion assembly qualification
+on:
+  push:
+    branches: [qualification/fin03-higgsfield-original-loops]
+    paths: ['.github/workflows/fin03-original-assembly.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: fin03-original-assembly
+  cancel-in-progress: false
+jobs:
+  assemble:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Install existing locked dependencies
+        run: npm ci --ignore-scripts --no-audit --fund=false
+      - name: Verify and assemble 40 original archives in disposable checkout
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/companions/higgsfield-recovery/assemble-original-candidate.py --stage "$RUNNER_TEMP/fin03-original-assembly" --apply-in-ci
+      - name: Validate actual shared manifest and animation inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --experimental-strip-types scripts/companions/audit-release-inventory.mjs --report="$RUNNER_TEMP/fin03-original-assembly/inventory.json"
+          node --input-type=module - "$RUNNER_TEMP/fin03-original-assembly/inventory.json" <<'NODE'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          const {summary:s}=JSON.parse(readFileSync(process.argv[2],'utf8'));
+          assert.equal(s.declaredVariants,177);
+          assert.equal(s.staticPairs,177);
+          assert.equal(s.declaredAndCompleteEssentialPairs,2832);
+          assert.equal(s.bonusPairs,18);
+          assert.equal(s.declaredMissingLoops,0);
+          assert.equal(s.declaredMissingStatic,0);
+          console.log('Original inventory validated; full 288-variant release remains incomplete.');
+          NODE
+      - name: Typecheck Web and server
+        run: npm run typecheck
+      - name: Build Web candidate
+        run: npm run build -w web
+      - name: Preserve assembly proof without duplicating multi-gigabyte archives
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fin03-original-assembly-proof
+          path: |
+            ${{ runner.temp }}/fin03-original-assembly/assembly-report.json
+            ${{ runner.temp }}/fin03-original-assembly/companionAnimation.ts
+            ${{ runner.temp }}/fin03-original-assembly/inventory.json
+          if-no-files-found: warn
+          retention-days: 7

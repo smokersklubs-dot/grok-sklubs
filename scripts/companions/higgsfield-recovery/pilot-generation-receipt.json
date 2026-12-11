@@ -1,0 +1,617 @@
+{
+  "scope": "Owner-authorized bounded pilot, not release approval",
+  "authorizedCredits": 18,
+  "initialBalance": 1404.69,
+  "observedBalance": 1386.69,
+  "quotedCreditsSubmitted": 18,
+  "model": "gpt_image_2_6",
+  "artisticReferenceGate": {
+    "decision": "Approved for pilot input after manual alpha-only correction and visual inspection on light and dark backgrounds; final animation and static commercial acceptance remain open",
+    "referenceVersion": "v3",
+    "references": [
+      {
+        "id": "coeur-cerise",
+        "sha256": "71c65f8fbe5eb6bdaecc4657503e785257c93d2c8dcd6327ce078f958d07c822",
+        "mediaId": "299f0966-6732-4d9e-a3b1-490148ca4b18",
+        "driveId": "1hP7p6MkaHlxaQK58SrMz5gE2sKnUp5-I"
+      },
+      {
+        "id": "anneau-turquoise",
+        "sha256": "fbe18530a314491ee81fad54bdcea6d5afffce83b1243aefcd18896d8f29782b",
+        "mediaId": "f34028de-0ddd-4cc0-8953-bb0b59548489",
+        "driveId": "1oOeHJUrFM4PFTH2VyalZokLGiQvLAtpl"
+      },
+      {
+        "id": "flamme-lilas",
+        "sha256": "d7bd0fb833708a17a7825f00a1f99d1568b423a54c0c839cfdf58cef2e0d441e",
+        "mediaId": "e61524b1-d4d2-41cc-a595-1bcb9071f01d",
+        "driveId": "1hI3kARpzzgYtC1teTx-xwZ6gi0c5d7bH"
+      }
+    ]
+  },
+  "jobs": [
+    {
+      "variant": "coeur-cerise",
+      "mood": "idle",
+      "jobId": "510b7ed2-e81a-4b26-a078-2d44e6234e88",
+      "status": "completed",
+      "quotedCredits": 1,
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3DAxx6t2fQsSeBz75UaAsxCJ6QA/hf_20261211_004711_510b7ed2-e81a-4b26-a078-2d44e6234e88.gif",
+      "qualification": {
+        "sourceSHA256": "7300f11a031bdf57f6c85c23ac5389e394b0285c8573d878aed642666b14f7c2",
+        "sourceBytes": 1259757,
+        "frames": 16,
+        "distinctFrames": 16,
+        "frameDurationMs": 90,
+        "alpha": true,
+        "technicalPass": true,
+        "outputs": {
+          "96": {
+            "sha256": "a0a0db43b276ef8a528f1606c71409254197f790306dbd448a7680d188ca5872",
+            "bytes": 66692,
+            "frames": 16,
+            "timingsMatch": true
+          },
+          "256": {
+            "sha256": "f02411c9133f4797ecee48153fd4b2f40f1e282424a91b7a6835c35a627f2962",
+            "bytes": 255786,
+            "frames": 16,
+            "timingsMatch": true
+          }
+        }
+      }
+    },
+    {
+      "variant": "coeur-cerise",
+      "mood": "wave",
+      "jobId": "9a7e487e-16eb-4b6b-bbba-64b3504122d0",
+      "status": "completed",
+      "quotedCredits": 1,
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3DAxx6t2fQsSeBz75UaAsxCJ6QA/hf_20261211_004711_9a7e487e-16eb-4b6b-bbba-64b3504122d0.gif",
+      "qualification": {
+        "sourceSHA256": "3d67b6688f55f318946bc2ccebc5a413815c221ee380967c318ea6d8f3881f1e",
+        "sourceBytes": 1294419,
+        "frames": 16,
+        "distinctFrames": 16,
+        "frameDurationMs": 90,
+        "alpha": true,
+        "technicalPass": true,
+        "outputs": {
+          "96": {
+            "sha256": "047c4c4c755f031c2c19a3d9915b7b87188889f27224e58876bcea774b2917d6",
+            "bytes": 68290,
+            "frames": 16,
+            "timingsMatch": true
+          },
+          "256": {
+            "sha256": "30fb7d524c2e4f35a4de9889d0b505a1d2eebdc5a86d08391a44ba79eb3163e0",
+            "bytes": 255292,
+            "frames": 16,
+            "timingsMatch": true
+          }
+        }
+      }
+    },
+    {
+      "variant": "coeur-cerise",
+      "mood": "think",
+      "jobId": "979760d3-f8e9-45b3-85bf-97fa3c53c033",
+      "status": "completed",
+      "quotedCredits": 1,
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3DAxx6t2fQsSeBz75UaAsxCJ6QA/hf_20261211_004710_979760d3-f8e9-45b3-85bf-97fa3c53c033.gif",
+      "qualification": {
+        "sourceSHA256": "bf95523f6abaa293df7a6d1ab018125dd8a4d6c0ec5d4064901ce2c31bed7f8f",
+        "sourceBytes": 1409652,
+        "frames": 16,
+        "distinctFrames": 16,
+        "frameDurationMs": 110,
+        "alpha": true,
+        "technicalPass": true,
+        "outputs": {
+          "96": {
+            "sha256": "3dc52aef79fd9e60c3e3e4ad4b2b62bb82256dabf1464c7c7f9bfac52f911cdf",
+            "bytes": 71094,
+            "frames": 16,
+            "timingsMatch": true
+          },
+          "256": {
+            "sha256": "b17ad17d6fdfc8666601cac86a84ac17e3958cf737f9f4ced33433cd0698725b",
+            "bytes": 268964,
+            "frames": 16,
+            "timingsMatch": true
+          }
+        }
+      }
+    },
+    {
+      "variant": "coeur-cerise",
+      "mood": "talk",
+      "jobId": "ec95b2c4-871b-4615-a0c7-e94171c219f2",
+      "status": "completed",
+      "quotedCredits": 1,
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3DAxx6t2fQsSeBz75UaAsxCJ6QA/hf_20261211_004710_ec95b2c4-871b-4615-a0c7-e94171c219f2.gif",
+      "qualification": {
+        "sourceSHA256": "c0473ff653982245ea7c34b9653bfe549b23c4ffa5b44bd0a5648e4a3ee06f63",
+        "sourceBytes": 1628998,
+        "frames": 16,
+        "distinctFrames": 16,
+        "frameDurationMs": 80,
+        "alpha": true,
+        "technicalPass": true,
+        "outputs": {
+          "96": {
+            "sha256": "69a075d7359c1751fde0c55bcfa5650b1e501093ba21201d6132ffcf8bfba684",
+            "bytes": 75804,
+            "frames": 16,
+            "timingsMatch": true
+          },
+          "256": {
+            "sha256": "1439628c228528459f4b4034dbdd3005255cfa6ed6aca0e6d2145dc905c05297",
+            "bytes": 309194,
+            "frames": 16,
+            "timingsMatch": true
+          }
+        }
+      }
+    },
+    {
+      "variant": "coeur-cerise",
+      "mood": "joy",
+      "jobId": "1dd40202-e4b8-4b7a-b21e-c1952206cd20",
+      "status": "completed",
+      "quotedCredits": 1,
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3DAxx6t2fQsSeBz75UaAsxCJ6QA/hf_20261211_004709_1dd40202-e4b8-4b7a-b21e-c1952206cd20.gif",
+      "qualification": {
+        "sourceSHA256": "f963d6f9e2bcca51ac97b3740b4dd72abd83952e3c85e2d788733a89fd6d5fdc",
+        "sourceBytes": 1242924,
+        "frames": 16,
+        "distinctFrames": 16,
+        "frameDurationMs": 80,
+        "alpha": true,
+        "technicalPass": true,
+        "outputs": {
+          "96": {
+            "sha256": "178c04f45a6825ef19062903f1b0b0342bb36f785465e85c8e1fda1108fa19c2",
+            "bytes": 63662,
+            "frames": 16,
+            "timingsMatch": true
+          },
+          "256": {
+            "sha256": "289d96c0c3f5605312f669dd2f8ed7397b5dff7ff180d8f2e149222d3c2c7949",
+            "bytes": 242760,
+            "frames": 16,
+            "timingsMatch": true
+          }
+        }
+      }
+    },
+    {
+      "variant": "coeur-cerise",
+      "mood": "ninja_poof",
+      "jobId": "da6fcbf9-fef0-4e3a-b3f1-0bf0bdff41f0",
+      "status": "completed",
+      "quotedCredits": 1,
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3DAxx6t2fQsSeBz75UaAsxCJ6QA/hf_20261211_004709_da6fcbf9-fef0-4e3a-b3f1-0bf0bdff41f0.gif",
+      "qualification": {
+        "sourceSHA256": "8ef02e2c5b254af9f93cac40627472a24f4327680b10ce2cc9aa3a9a433f3d66",
+        "sourceBytes": 1196006,
+        "frames": 16,
+        "distinctFrames": 16,
+        "frameDurationMs": 100,
+        "alpha": true,
+        "technicalPass": true,
+        "outputs": {
+          "96": {
+            "sha256": "f1509097790ed1d886a74b7345786a287997fcd6c11fc86bd6e9288778ec1474",
+            "bytes": 68336,
+            "frames": 16,
+            "timingsMatch": true
+          },
+          "256": {
+            "sha256": "aaff591ca3d21211e31e906d7c0edec6746c79e8de874cf6fa2c7c2dcb8f36be",
+            "bytes": 249468,
+            "frames": 16,
+            "timingsMatch": true
+          }
+        }
+      }
+    },
+    {
+      "variant": "anneau-turquoise",
+      "mood": "idle",
+      "jobId": "1e01ada8-0aa9-43a9-860c-cdd54901de20",
+      "status": "completed",
+      "quotedCredits": 1,
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3DAxx6t2fQsSeBz75UaAsxCJ6QA/hf_20261211_004810_1e01ada8-0aa9-43a9-860c-cdd54901de20.gif",
+      "qualification": {
+        "sourceSHA256": "84d0b7fa5b068d9e17e34117604ccf68a60009d46dc0d03c02a5ca858457eeb6",
+        "sourceBytes": 1181786,
+        "frames": 16,
+        "distinctFrames": 16,
+        "frameDurationMs": 90,
+        "alpha": true,
+        "technicalPass": true,
+        "outputs": {
+          "96": {
+            "sha256": "7f68ba4ea398a513b06b544998b2c606d92b8de237ac79fa8718d456e6926782",
+            "bytes": 72334,
+            "frames": 16,
+            "timingsMatch": true
+          },
+          "256": {
+            "sha256": "f94d2eb3cb1abfe89e02943572d8df4921ba7c012af20d27217a330b6ee22f4b",
+            "bytes": 254066,
+            "frames": 16,
+            "timingsMatch": true
+          }
+        }
+      }
+    },
+    {
+      "variant": "anneau-turquoise",
+      "mood": "wave",
+      "jobId": "7eee719c-6a1c-44cb-905e-c59ba07f1b42",
+      "status": "completed",
+      "quotedCredits": 1,
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3DAxx6t2fQsSeBz75UaAsxCJ6QA/hf_20261211_004809_7eee719c-6a1c-44cb-905e-c59ba07f1b42.gif",
+      "qualification": {
+        "sourceSHA256": "854d28f97e923524f165cb5cb93d384f659312e98d0fa0bbecbe80cb3b17250d",
+        "sourceBytes": 1156235,
+        "frames": 16,
+        "distinctFrames": 16,
+        "frameDurationMs": 90,
+        "alpha": true,
+        "technicalPass": true,
+        "outputs": {
+          "96": {
+            "sha256": "7389112b87d428c8013d142c31c54c99f16e1b6e474ef8e4f9fb137073001372",
+            "bytes": 72722,
+            "frames": 16,
+            "timingsMatch": true
+          },
+          "256": {
+            "sha256": "a5ce494d35b679c6747e251e4241a793f1a375c76fde76d44352bf7bf1113f05",
+            "bytes": 254354,
+            "frames": 16,
+            "timingsMatch": true
+          }
+        }
+      }
+    },
+    {
+      "variant": "anneau-turquoise",
+      "mood": "think",
+      "jobId": "52d1ac13-7890-4f9d-9342-e987685b336e",
+      "status": "completed",
+      "quotedCredits": 1,
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3DAxx6t2fQsSeBz75UaAsxCJ6QA/hf_20261211_004809_52d1ac13-7890-4f9d-9342-e987685b336e.gif",
+      "qualification": {
+        "sourceSHA256": "d8253109016be578f99ce6046d3e179afe37ae7e41937b1908a861cab6d3fe73",
+        "sourceBytes": 1296606,
+        "frames": 16,
+        "distinctFrames": 16,
+        "frameDurationMs": 110,
+        "alpha": true,
+        "technicalPass": true,
+        "outputs": {
+          "96": {
+            "sha256": "7e96c5bff5419df3fdc9379bb8299993e16933277acfed3d52997b86f8180aca",
+            "bytes": 73254,
+            "frames": 16,
+            "timingsMatch": true
+          },
+          "256": {
+            "sha256": "df4d1a0ddf18ba4946445d47bc40f210541ad095d8439b0932ab09c0dc59a476",
+            "bytes": 270952,
+            "frames": 16,
+            "timingsMatch": true
+          }
+        }
+      }
+    },
+    {
+      "variant": "anneau-turquoise",
+      "mood": "talk",
+      "jobId": "f0a349d9-4280-431c-b79f-c94a0d5171f5",
+      "status": "completed",
+      "quotedCredits": 1,
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3DAxx6t2fQsSeBz75UaAsxCJ6QA/hf_20261211_004809_f0a349d9-4280-431c-b79f-c94a0d5171f5.gif",
+      "qualification": {
+        "sourceSHA256": "82c1c36395ed861317c23a7f4717a52765082048a53a65a8d99f6fe7b87ad9ce",
+        "sourceBytes": 1219727,
+        "frames": 16,
+        "distinctFrames": 16,
+        "frameDurationMs": 80,
+        "alpha": true,
+        "technicalPass": true,
+        "outputs": {
+          "96": {
+            "sha256": "1625fa2a6fc95f9eaf98a993e853583b4239e823f8a2ba0f72983d54f03f9da4",
+            "bytes": 74216,
+            "frames": 16,
+            "timingsMatch": true
+          },
+          "256": {
+            "sha256": "aa4a946caeb2b45b3e5394498241a3034df3c8a1db39c33855468f5be39154b9",
+            "bytes": 268524,
+            "frames": 16,
+            "timingsMatch": true
+          }
+        }
+      }
+    },
+    {
+      "variant": "anneau-turquoise",
+      "mood": "joy",
+      "jobId": "bc0780a7-b1fd-4a55-a07d-64b8a971ef1b",
+      "status": "completed",
+      "quotedCredits": 1,
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3DAxx6t2fQsSeBz75UaAsxCJ6QA/hf_20261211_004810_bc0780a7-b1fd-4a55-a07d-64b8a971ef1b.gif",
+      "qualification": {
+        "sourceSHA256": "02fa812a18036b4ec059ba69c5e0b00a00b7591c8b431dc47caf75f0a1a08d74",
+        "sourceBytes": 1122618,
+        "frames": 16,
+        "distinctFrames": 16,
+        "frameDurationMs": 80,
+        "alpha": true,
+        "technicalPass": true,
+        "outputs": {
+          "96": {
+            "sha256": "9a43aa8eccae6bb46ce874fab6466116b9ecdecc5280f2a593d1d6c3089af919",
+            "bytes": 69436,
+            "frames": 16,
+            "timingsMatch": true
+          },
+          "256": {
+            "sha256": "4f1ccd2c48910292c29adcce27851ed8d7b0c43d344c3c7dde2b90759e18b6f2",
+            "bytes": 252894,
+            "frames": 16,
+            "timingsMatch": true
+          }
+        }
+      }
+    },
+    {
+      "variant": "anneau-turquoise",
+      "mood": "ninja_poof",
+      "jobId": "a6fa2e4b-1bde-4b7c-ae0b-6339274ad8db",
+      "status": "completed",
+      "quotedCredits": 1,
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3DAxx6t2fQsSeBz75UaAsxCJ6QA/hf_20261211_004807_a6fa2e4b-1bde-4b7c-ae0b-6339274ad8db.gif",
+      "qualification": {
+        "sourceSHA256": "2dfb9abadac83bb6c5be54db01459baf2aabdcfccf9aa59c38c5744c6c7d49f5",
+        "sourceBytes": 1030808,
+        "frames": 16,
+        "distinctFrames": 16,
+        "frameDurationMs": 100,
+        "alpha": true,
+        "technicalPass": true,
+        "outputs": {
+          "96": {
+            "sha256": "86d345195aa42e8c852a9c550d5f91ebd9bf97c1d2f6f1ad621fa95edc70d1ee",
+            "bytes": 74380,
+            "frames": 16,
+            "timingsMatch": true
+          },
+          "256": {
+            "sha256": "23075b15465edc07b4c20c983bc43fed66196e06ee4ddf419fb20ed60ff0db50",
+            "bytes": 260578,
+            "frames": 16,
+            "timingsMatch": true
+          }
+        }
+      }
+    },
+    {
+      "variant": "flamme-lilas",
+      "mood": "idle",
+      "jobId": "9a3890c1-6390-4192-a515-873cea244c40",
+      "status": "completed",
+      "quotedCredits": 1,
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3DAxx6t2fQsSeBz75UaAsxCJ6QA/hf_20261211_004851_9a3890c1-6390-4192-a515-873cea244c40.gif",
+      "qualification": {
+        "sourceSHA256": "4f0b28f842e14b88e698e9b75d1916b08d3813fc5dffc0e02b9455f6d75c7664",
+        "sourceBytes": 1212028,
+        "frames": 16,
+        "distinctFrames": 16,
+        "frameDurationMs": 90,
+        "alpha": true,
+        "technicalPass": true,
+        "outputs": {
+          "96": {
+            "sha256": "550a4eb5e38f28a34b09180dc27c31bdc32e597b4a933b0b89be26cf6e2a58ea",
+            "bytes": 66330,
+            "frames": 16,
+            "timingsMatch": true
+          },
+          "256": {
+            "sha256": "36b7e207b190415dd308dd9ee5b1882d0e5165799382a51e266d0c3b73a6d801",
+            "bytes": 245222,
+            "frames": 16,
+            "timingsMatch": true
+          }
+        }
+      }
+    },
+    {
+      "variant": "flamme-lilas",
+      "mood": "wave",
+      "jobId": "34e91e14-b26e-4a9e-b90b-e017d4c371b3",
+      "status": "completed",
+      "quotedCredits": 1,
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3DAxx6t2fQsSeBz75UaAsxCJ6QA/hf_20261211_004852_34e91e14-b26e-4a9e-b90b-e017d4c371b3.gif",
+      "qualification": {
+        "sourceSHA256": "279be2595473589747107d97ca532e66d4c6c2d61da438a051bfc620caf5a847",
+        "sourceBytes": 1193262,
+        "frames": 16,
+        "distinctFrames": 16,
+        "frameDurationMs": 90,
+        "alpha": true,
+        "technicalPass": true,
+        "outputs": {
+          "96": {
+            "sha256": "4bfc818cedfe743cc85e0d794d29e25f4b3fcbd881b07568e8f258b0c094e240",
+            "bytes": 62236,
+            "frames": 16,
+            "timingsMatch": true
+          },
+          "256": {
+            "sha256": "1214dd0cb0707060968b66b5009bbfe42b192121d3e8270d70b156d1e2643a78",
+            "bytes": 222056,
+            "frames": 16,
+            "timingsMatch": true
+          }
+        }
+      }
+    },
+    {
+      "variant": "flamme-lilas",
+      "mood": "think",
+      "jobId": "999abb27-131c-4290-9df7-e73772745da3",
+      "status": "completed",
+      "quotedCredits": 1,
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3DAxx6t2fQsSeBz75UaAsxCJ6QA/hf_20261211_004849_999abb27-131c-4290-9df7-e73772745da3.gif",
+      "qualification": {
+        "sourceSHA256": "783d15e0b23461a3f4dba98456a69206738216174102a591d26c806e33b92c37",
+        "sourceBytes": 1359421,
+        "frames": 16,
+        "distinctFrames": 16,
+        "frameDurationMs": 110,
+        "alpha": true,
+        "technicalPass": true,
+        "outputs": {
+          "96": {
+            "sha256": "f840975bd6147ee87c0351ac367bc9437a72f0b8dcaacd7c1c62612f90e3a54b",
+            "bytes": 67310,
+            "frames": 16,
+            "timingsMatch": true
+          },
+          "256": {
+            "sha256": "74e3f8007de4afd5bb2fa5a0288d1b5bd365ffe830b7f3cad3a0ac95d1fac6ce",
+            "bytes": 255376,
+            "frames": 16,
+            "timingsMatch": true
+          }
+        }
+      }
+    },
+    {
+      "variant": "flamme-lilas",
+      "mood": "talk",
+      "jobId": "c0739d4f-a9c7-4789-b245-4a0fbf7378bf",
+      "status": "completed",
+      "quotedCredits": 1,
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3DAxx6t2fQsSeBz75UaAsxCJ6QA/hf_20261211_004852_c0739d4f-a9c7-4789-b245-4a0fbf7378bf.gif",
+      "qualification": {
+        "sourceSHA256": "1e29d6439bc9e63fea867cbbf23e973f4b9a0609f897a9c0d2af929be3b0de7a",
+        "sourceBytes": 1095456,
+        "frames": 16,
+        "distinctFrames": 16,
+        "frameDurationMs": 80,
+        "alpha": true,
+        "technicalPass": true,
+        "outputs": {
+          "96": {
+            "sha256": "ef11af25f714ad0ae16f12908cba819a6bd01b230194a96fc39f95eb1ef63ef4",
+            "bytes": 63384,
+            "frames": 16,
+            "timingsMatch": true
+          },
+          "256": {
+            "sha256": "578e19bce8daf42e9cc04b7194035da8580dd44aa91ba11b0063c7e4e414a89b",
+            "bytes": 234860,
+            "frames": 16,
+            "timingsMatch": true
+          }
+        }
+      }
+    },
+    {
+      "variant": "flamme-lilas",
+      "mood": "joy",
+      "jobId": "84bdf4c3-fba7-40c8-8971-cf4c868ad2f5",
+      "status": "completed",
+      "quotedCredits": 1,
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3DAxx6t2fQsSeBz75UaAsxCJ6QA/hf_20261211_004849_84bdf4c3-fba7-40c8-8971-cf4c868ad2f5.gif",
+      "qualification": {
+        "sourceSHA256": "237d8ea4e5ea91fb4142b5359cb4f56a68bd194e60169e4d120cfecac2bcd79c",
+        "sourceBytes": 1010311,
+        "frames": 16,
+        "distinctFrames": 16,
+        "frameDurationMs": 80,
+        "alpha": true,
+        "technicalPass": true,
+        "outputs": {
+          "96": {
+            "sha256": "4e402793cf1c8c0e023274f7eeeab970396fd0745d98a0548635746d2eb3e82f",
+            "bytes": 61066,
+            "frames": 16,
+            "timingsMatch": true
+          },
+          "256": {
+            "sha256": "260028061566729bed76c4c8b3692a1f721871491e3a4974a67e61a09faa067c",
+            "bytes": 221440,
+            "frames": 16,
+            "timingsMatch": true
+          }
+        }
+      }
+    },
+    {
+      "variant": "flamme-lilas",
+      "mood": "ninja_poof",
+      "jobId": "e3fd5b61-ea38-4707-b63f-0a70a8cdfa99",
+      "status": "completed",
+      "quotedCredits": 1,
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3DAxx6t2fQsSeBz75UaAsxCJ6QA/hf_20261211_004852_e3fd5b61-ea38-4707-b63f-0a70a8cdfa99.gif",
+      "qualification": {
+        "sourceSHA256": "a22d0484643b9d0750579a6e89a609a04cc4e9cff15b38cd4fc4ac3e30fcf8b4",
+        "sourceBytes": 1000738,
+        "frames": 16,
+        "distinctFrames": 16,
+        "frameDurationMs": 100,
+        "alpha": true,
+        "technicalPass": true,
+        "outputs": {
+          "96": {
+            "sha256": "a2941fc8ccea006dd8a35f56eca92bed864bbae9b110a604296aa9678f29ab6f",
+            "bytes": 64748,
+            "frames": 16,
+            "timingsMatch": true
+          },
+          "256": {
+            "sha256": "43a0e1182745f2e575fcbaec3e8ecd15b82439cb255e73c3d76cfaa0109462f1",
+            "bytes": 233316,
+            "frames": 16,
+            "timingsMatch": true
+          }
+        }
+      }
+    }
+  ],
+  "rules": [
+    "Never resubmit unknown outcome",
+    "Never exceed 18 total authorized credits",
+    "No promotion or R2 writes; actual GIF frame and artistic review mandatory"
+  ],
+  "submissionFailures": [],
+  "latestStatus": {
+    "completed": 18,
+    "active": 0,
+    "failed": 0
+  },
+  "qualification": {
+    "technicalPass": 18,
+    "animatedWebps": 36,
+    "sourceFrames": 288,
+    "visualSample": {
+      "reviewedVariants": 3,
+      "reviewedLoops": 18,
+      "sampledFramesPerLoop": 5,
+      "observations": "Shape, color, fur and expression preserved in sampled frames. All six moods visible. Flame ninja disappearance and loop continuity still require full playback; no final artistic promotion."
+    },
+    "storage": "Original GIF result URLs retained in Higgsfield; WebP candidates generated in temporary Higgsfield sandbox. Not permanently copied to Drive.",
+    "finalArtisticApproval": false
+  },
+  "actualSpentCredits": 18
+}
