@@ -48,7 +48,7 @@ export async function videoScore(brief: string, seconds: number, c: ToolContext)
         body: body ? JSON.stringify(body) : undefined,
       });
       if (!response.ok || !response.body) throw Error();
-      const limit = body ? 1024 * 1024 : 64 * 1024 * 1024;
+      const limit = body ? 1024 * 1024 : Math.ceil(Math.max(12, seconds + 3) * 384000) + 65536;
       const reader = response.body.getReader(),
         chunks: Buffer[] = [];
       let size = 0;
@@ -87,8 +87,8 @@ export async function videoScore(brief: string, seconds: number, c: ToolContext)
       if (job.status !== 1) throw Error();
       const [item] = typeof job.result === "string" ? JSON.parse(job.result) : job.result;
       if (typeof item?.file !== "string" || !item.file.startsWith("/v1/audio?path=")) throw Error();
-      const wav = await request(item.file);
-      if (!usable(wav, seconds)) return { error: "Generated soundtrack invalid, silent or too short. No video saved." };
+      const wav = scoreWav(await request(item.file), seconds);
+      if (!wav) return { error: "Generated soundtrack invalid, silent or too short. No video saved." };
       signal.throwIfAborted();
       const track = storeBytes(c.bot.id, "audio", "score-" + randomUUID() + ".wav", labelAiAudio(wav).bytes);
       return { path: track.path };
@@ -102,31 +102,54 @@ export async function videoScore(brief: string, seconds: number, c: ToolContext)
   }
 }
 
-// ACE-Step wav is PCM16. Check the actual data chunk, not a duration claimed by the service.
-function usable(b: Buffer, seconds: number) {
-  if (b.toString("latin1", 0, 4) !== "RIFF" || b.toString("latin1", 8, 12) !== "WAVE") return false;
-  let rate = 0;
+// The same ACE-Step wav option returns PCM16 or float32 depending on the audio backend.
+// Keep channels and sample rate, fit the timeline and avoid a click at the cut.
+function scoreWav(b: Buffer, seconds: number): Buffer | null {
+  if (b.toString("latin1", 0, 4) !== "RIFF" || b.toString("latin1", 8, 12) !== "WAVE") return null;
+  let hz = 0, channels = 0, step = 0;
   for (let p = 12; p + 8 <= b.length;) {
-    const id = b.toString("latin1", p, p + 4),
-      size = b.readUInt32LE(p + 4);
+    const id = b.toString("latin1", p, p + 4), size = b.readUInt32LE(p + 4);
     p += 8;
-    if (p + size > b.length) return false;
+    if (p + size > b.length) return null;
     if (id === "fmt ") {
-      if (size < 16 || b.readUInt16LE(p) !== 1 || b.readUInt16LE(p + 14) !== 16) return false;
-      const channels = b.readUInt16LE(p + 2),
-        hz = b.readUInt32LE(p + 4);
-      if (![1, 2].includes(channels) || hz < 16000 || hz > 48000) return false;
-      rate = channels * hz * 2;
+      if (size < 16 || step) return null;
+      const format = b.readUInt16LE(p), bits = b.readUInt16LE(p + 14);
+      step = format === 3 && bits === 32 ? 4 : format === 1 && bits === 16 ? 2 : 0;
+      channels = b.readUInt16LE(p + 2);
+      hz = b.readUInt32LE(p + 4);
+      if (!step || ![1, 2].includes(channels) || hz < 16000 || hz > 48000 || b.readUInt16LE(p+12) !== channels*step) return null;
     } else if (id === "data") {
-      if (!rate || size < Math.round(rate * seconds)) return false;
+      const frames = Math.round(seconds * hz), samples = frames * channels;
+      if (!step || size < samples * step) return null;
+      const out = Buffer.alloc(44 + samples * 2);
+      out.write("RIFF");
+      out.writeUInt32LE(out.length - 8, 4);
+      out.write("WAVEfmt ", 8);
+      out.writeUInt32LE(16, 16);
+      out.writeUInt16LE(1, 20);
+      out.writeUInt16LE(channels, 22);
+      out.writeUInt32LE(hz, 24);
+      out.writeUInt32LE(hz * channels * 2, 28);
+      out.writeUInt16LE(channels * 2, 32);
+      out.writeUInt16LE(16, 34);
+      out.write("data", 36);
+      out.writeUInt32LE(samples * 2, 40);
       let active = 0;
-      for (let i = p; i + 1 < p + Math.round(rate * seconds); i += 2)
-        if (Math.abs(b.readInt16LE(i)) > 64 && ++active > 100) return true;
-      return false;
+      const fade = Math.min(Math.round(hz * .65), Math.round(frames / 5));
+      for (let i = 0; i < samples; i++) {
+        const pos = p + i * step;
+        const v = step === 4 ? b.readFloatLE(pos) * 32768 : b.readInt16LE(pos);
+        if (!Number.isFinite(v)) return null;
+        const gain = Math.min(1, (frames - 1 - Math.floor(i / channels)) / fade);
+        const pcm = Math.max(-32768, Math.min(32767, Math.round(v * gain)));
+        if (Math.abs(pcm) > 64) active++;
+        out.writeInt16LE(pcm, 44 + i * 2);
+      }
+      return active > 100 ? out : null;
     }
     p += size + (size % 2);
   }
-  return false;
+  return null;
 }
 
 export async function scoreStory(story: StudioStory, brief: string, c: ToolContext) {

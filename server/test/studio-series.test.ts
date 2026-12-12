@@ -184,6 +184,14 @@ test("music lives inside the video tools: one local render per edit, no generati
       data.write("data", 36);
       data.writeUInt32LE(data.length - 44, 40);
       if (mode !== "silent") for (let i = 44; i < data.length; i += 2) data.writeInt16LE((i % 1000) - 500, i);
+      if (mode === "float" || mode === "nan") {
+        data.writeUInt16LE(3, 20);
+        data.writeUInt32LE(64000, 28);
+        data.writeUInt16LE(4, 32);
+        data.writeUInt16LE(32, 34);
+        for (let i = 44; i < data.length; i += 4) data.writeFloatLE(0.25, i);
+        if (mode === "nan") data.writeFloatLE(NaN, 4444);
+      }
       res.end(data);
     }
   });
@@ -238,14 +246,20 @@ test("music lives inside the video tools: one local render per edit, no generati
     const update = { name, version, compose_music };
     assert.equal((await updateVideoStudio.run(update, ctx)).isError, true);
     assert.equal(calls, 2);
+    mode = "float";
     const response = await preview(version);
     assert.equal(response.status,200);
     const take = await response.json() as {path:string};
     assert.ok(attachmentAt(bot.id,take.path));
+    const pcm = (await import("../src/computer.js")).readLibraryFile(bot.id,take.path);
+    assert.equal(pcm.readUInt16LE(20),1);
+    assert.equal(pcm.readUInt32LE(40),18*32000);
+    assert.equal(pcm.readInt16LE(44),8192);
+    assert.equal(pcm.readInt16LE(44+18*32000-2),0);
     assert.notEqual(take.path,saved.audio);
     assert.equal(storedStory(bot.id,key)!.audio,saved.audio);
     assert.equal(pageVersions.list(bot.id,key)[0]!.id,version);
-    for (mode of ["short", "silent", "badurl"]) {
+    for (mode of ["short", "silent", "nan", "badurl"]) {
       assert.equal((await updateVideoStudio.run({ ...update, replace_music: true }, ctx)).isError, true);
       assert.equal(storedStory(bot.id, key)!.audio, saved.audio);
     }
