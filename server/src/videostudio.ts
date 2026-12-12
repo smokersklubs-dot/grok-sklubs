@@ -1,3 +1,4 @@
+import { composeSchema, scoreStory } from "./studioscore.js";
 import { editSheet } from "./studioeditsheet.js";
 import { randomUUID } from "node:crypto";
 import type { BuiltinTool } from "./agent/tools.js";
@@ -399,6 +400,7 @@ export const videoStudioTool: BuiltinTool = {
       properties: {
         title: { type: "string" },
         aspect: { type: "string", enum: ["wide", "vertical", "square"] },
+        compose_music: composeSchema,
         audio: { type: "string", description: "Soundtrack from this bot's uploads/ or audio/ library, including a WAV returned by VoiceStudio generate_speech." },
         motion: studioMotionSchema,
         captionStyle: { type: "string", enum: [...studioCaptionStyles], description: "Visual preset for timed subtitles, applied to preview and MP4." },
@@ -460,6 +462,11 @@ export const videoStudioTool: BuiltinTool = {
         content: "Check the media paths and timing. Use 0.5–60 seconds per shot, up to 60 shots, 48 independent clips and 5 minutes overall.",
         isError: true,
       };
+    if (a.compose_music !== undefined) {
+      if (story.audio) return { isError: true, content: "Choose an audio file or compose music." };
+      const error = await scoreStory(story, a.compose_music, c);
+      if (error) return { isError: true, content: error };
+    }
     const name = "artifact-video-" + randomUUID();
     const out = saveProject(name, story, c);
     return out.isError
@@ -485,6 +492,7 @@ export const updateVideoStudio: BuiltinTool = {
       type: "object",
       properties: {
         ...videoStudioTool.spec.inputSchema.properties,
+        replace_music: { type: "boolean", description: "Only if the owner asks to replace the current soundtrack." },
         name: { type: "string" },
         version: { type: "integer" },
         offset: { type: "number" },
@@ -519,6 +527,14 @@ export const updateVideoStudio: BuiltinTool = {
       scenes: montage.scenes,
     });
     if (!story) return { content: "Invalid scenes or media.", isError: true };
+    if (a.compose_music !== undefined) {
+      if (a.audio !== undefined || (original.audio && a.replace_music !== true))
+        return { isError: true, content: "A track already exists. Replace it only on explicit request." };
+      const error = await scoreStory(story, a.compose_music, c);
+      if (error) return { isError: true, content: error };
+      if (pageVersions.list(c.bot.id, path)[0]?.id !== head.id)
+        return { isError: true, content: "Timeline changed during composition. Reload it before applying " + story.audio };
+    }
     return saveProject(a.name, story, c);
   },
 };

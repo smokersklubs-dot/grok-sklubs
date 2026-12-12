@@ -5,7 +5,7 @@ description: Cut industrial footage into short films with layered titles, beat s
 
 # Edit an industrial visit
 
-Before scoring, read composition.md with video_workflow, skill_id montage-usine, skill_file composition.md. Supply an approved score, use finish produced and listen to the actual MP4. An assembly without backing music is a rough cut unless direct sound is intentional.
+Before scoring, read composition.md with video_workflow, skill_id montage-usine, skill_file composition.md. Only when explicitly requested, compose an instrumental in the video tools with compose_music or attach an approved track. In series use finish produced and listen to the actual MP4. An assembly without backing music is a rough cut unless direct sound is intentional.
 
 1. Work on copies in a new output directory. Use ffprobe -v error -show_streams -show_format -of json on each clip to check orientation, duration, frame rate, resolution and transfer. Separate trips and duplicates. Exclude private documents, conversations, minors and shipping labels. Keep exports private.
 2. Review numbered contact sheets and sample the start, middle and end of shortlisted clips. Group by location, machine and visible operation. Keep showroom and factory footage distinct. Never infer certifications or production claims from footage.

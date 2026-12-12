@@ -104,3 +104,17 @@ Dans video_studio_series, choisir `finish: "produced"` et joindre la piste music
 Ouvrir montage-usine avec video_workflow puis lire composition.md, samples.py.txt et orchestra.py.txt via skill_file. Le bot écrit les notes et les nuances selon le film. Le moteur local interprète la partition avec des échantillons. Le téléchargement de la banque est séparé. La commande scout de media.py fournit des suggestions de coupes à revoir sur les images.
 
 Validation locale sur b6afc4ea sous Windows avec TypeScript et 28 tests ciblés. Vérifier les interactions avec la PR 136 avant intégration. Le parcours dans le Studio Linux reste à tester avec deux comptes. Aucune migration de données. Pour revenir en arrière, annuler le commit de cette fonctionnalité et redéployer la version précédente. Conserver les projets privés existants.
+
+## Option de composition dans le Studio vidéo
+
+Exemple de commande dans le chat du bot propriétaire
+
+> Monte cette visite en Reel de 30 secondes et compose une instru hip-hop au piano. Laisse respirer les passages parlés et termine sur le produit.
+
+Le champ facultatif `compose_music` reçoit une direction musicale dans les outils existants video_studio_create, video_studio_update, video_studio_plan et, par épisode, video_studio_series. La piste principale éditable ou le clip de série reste dans le Studio vidéo. Aucun nouvel écran ou service musical public. Pas de génération pour le simple aperçu de série. Un fichier fourni et la composition sont exclusifs. Le remplacement de la bande principale nécessite `replace_music: true` et la version courante. Une série utilise un fichier par épisode partagé entre formats et chapitres. Pour un clip de série déjà monté, refaire l’épisode avec sa nouvelle direction musicale.
+
+L’opérateur peut relier le serveur à une instance locale de [l’API ACE-Step](https://github.com/ACE-Music/ACE-Step-1.5/blob/main/docs/en/API.md) sur la même interface de boucle locale. Définir STUDIO_ACESTEP_PORT au port de cette instance et, si nécessaire, STUDIO_ACESTEP_KEY dans les secrets serveur. Sans port, la génération reste désactivée. Le moteur et ses poids sont à installer séparément. Ne pas exposer l’API publiquement. Aucun envoi de rushes ni de données de compte au moteur. Seuls le brief musical, la durée et les paramètres instrumentaux sont transmis. Un calcul à la fois par processus, délai de trois minutes par demande. Un arrêt côté client n’annule pas forcément le calcul sur le moteur.
+
+Seules les demandes directes du propriétaire sont admises. La piste WAV PCM 16 bits est vérifiée puis marquée comme audio IA et conservée dans audio/ du bot. Les fichiers déjà produits restent privés dans la bibliothèque si un autre épisode échoue. Instrumental de cinq minutes maximum. Sur les formats très courts le moteur produit au minimum dix secondes et le montage en utilise la partie nécessaire. La précision des accents, la fin et le mix restent à contrôler sur le rendu. Aucune migration. Désactiver la génération en retirant le port puis redémarrer le serveur. Les pistes enregistrées restent lisibles. Pour retirer l’option, annuler le commit d’intégration.
+
+Tests locaux avec serveur HTTP simulé pour les quatre commandes, absence de moteur, aperçu, cloisonnement des comptes, piste trop courte ou muette et refus de redirection vers une adresse externe. Qualification réelle du moteur et export Linux à effectuer avant déploiement.

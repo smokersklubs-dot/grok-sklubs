@@ -5,7 +5,7 @@ description: Du dérushage aux Reels avec titres en profondeur, musique au tempo
 
 # Monter une visite d’usine
 
-Pour la musique, lire composition.md avec video_workflow, skill_id montage-usine et skill_file composition.md. Joindre une vraie composition, utiliser finish produced et écouter le rendu. Un raccord sans musique est un brouillon sauf demande de son direct.
+Pour la musique, lire composition.md avec video_workflow, skill_id montage-usine et skill_file composition.md. Sur demande de musique uniquement, composer avec compose_music dans les outils vidéo ou joindre une piste autorisée. En série, utiliser finish produced et écouter le rendu. Un raccord sans musique est un brouillon sauf demande de son direct.
 
 1. Travaille sur des copies dans un dossier de sortie neuf. Inventorie chaque voyage séparément. Avec ffprobe -v error -show_streams -show_format -of json, relève rotation, durée, cadence, taille et transfert. Regroupe les doublons par date et contenu. Écarte les conversations, écrans, mineurs, étiquettes d’expédition et documents privés. Ne publie rien sans demande.
 2. Fais des planches numérotées puis examine le début, le milieu et la fin des prises retenues. Regroupe par lieu, machine et opération visible. Distingue clairement exposition, échantillon et production. Une visite ne prouve ni certification, ni origine commerciale, ni capacité. N’invente aucune étape manquante.

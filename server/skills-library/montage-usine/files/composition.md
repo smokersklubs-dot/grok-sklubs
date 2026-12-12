@@ -2,6 +2,12 @@
 
 Procédure commune à tous les bots du Studio. Pour une commande musicale, préparer une partition originale ou une piste autorisée avant de présenter un résultat fini. Si aucun moyen de produire une piste de qualité n’est disponible, nommer clairement le brouillon et le travail manquant. Une piste audio ou un niveau sonore mesuré ne prouvent pas la présence de musique.
 
+## Dans le Studio vidéo
+
+Si le propriétaire demande de créer une musique pour sa vidéo, utiliser compose_music dans video_studio_create, video_studio_plan (music activé), video_studio_update ou dans chaque épisode concerné de video_studio_series. Décrire le style, les instruments, les respirations et la fin. Ne fournir ni paroles ni informations confidentielles. Une demande de son direct, une musique fournie ou un simple montage sans demande musicale ne déclenchent aucune composition. Pour une piste principale déjà présente, utiliser replace_music uniquement si son remplacement est demandé.
+
+La prévisualisation de série ne lance aucun calcul musical. Si le moteur local est indisponible, signaler le problème et proposer une piste fournie. Ne pas appeler de service payant par défaut. La durée du montage détermine la durée demandée. Écouter la fin et ajuster le fondu avant livraison.
+
 ## Intention et repères
 - Chronométrer la première image, le geste central, les paroles utiles, les changements de lieu et la dernière image. Choisir les moments où le son direct doit prendre la place de la musique.
 - Consigner durée, mesure, tempo, tonalité, caractère, effectif, intensité, droits et provenance. Définir les secondes à viser avant de calculer les temps. Pour un tempo fixe, compter les temps depuis l’origine et traiter la fin comme une phrase musicale.

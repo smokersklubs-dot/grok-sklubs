@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { BuiltinTool } from "./agent/tools.js";
 
+import { composeSchema, scoreProblem, videoScore } from "./studioscore.js";
 import { compileSeries, directions } from "./studioseries.js";
 import { studioPlatforms } from "./studioplatforms.js";
 
@@ -20,7 +21,8 @@ const shot = {
     sound: {
       type: "string",
       enum: ["voice", "room", "silent"],
-      description: "Voice by default. Voice and room preserve the exact range. Silent inserts can be shortened for rhythm.",
+      description:
+        "Voice by default. Voice and room preserve the exact range. Silent inserts can be shortened for rhythm.",
     },
     chapter: { type: "boolean", description: "Start a new editable chapter here." },
     focus: { type: "object", properties: { x: number, y: number }, required: ["x", "y"] },
@@ -33,7 +35,11 @@ const shot = {
         required: ["start", "end", "text"],
       },
     },
-    sfx: { type: "object", properties: { path: string, seconds: number, volume: number }, required: ["path", "seconds"] },
+    sfx: {
+      type: "object",
+      properties: { path: string, seconds: number, volume: number },
+      required: ["path", "seconds"],
+    },
   },
 };
 const episode = {
@@ -43,11 +49,12 @@ const episode = {
     title: string,
     direction: { type: "string", enum: Object.keys(directions) },
     platforms: { type: "array", items: { type: "string", enum: [...studioPlatforms] } },
+    compose_music: composeSchema,
     finish: {
       type: "string",
       enum: ["produced", "direct"],
       description:
-        "Use produced for finished music edits. Attach a composed or licensed track first. Use direct only for intentional location sound. Omission without music is a rough draft.",
+        "Use produced for finished music edits. Use compose_music or attach a licensed track. Use direct only for intentional location sound. Omission without music is a rough draft.",
     },
     music: {
       type: "object",
@@ -79,7 +86,7 @@ export const studioSeriesTool: BuiltinTool = {
   },
   group: "pages",
   activity: "filming",
-  label: "Studio · SÃ©rie",
+  label: "Studio · Série",
   audited: true,
   run: async (a, c) => {
     if (c.bot.userId !== c.user.id || (c.origin && c.origin !== "user"))
@@ -93,17 +100,45 @@ export const studioSeriesTool: BuiltinTool = {
     if (!["preview", "create"].includes(a.action)) return { isError: true, content: "Use catalog, preview or create." };
     let batch;
     try {
-      batch = compileSeries(a.episodes);
+      batch = compileSeries(
+        Array.isArray(a.episodes)
+          ? a.episodes.map((ep: any) => {
+              if (ep?.compose_music === undefined) return ep;
+              if (ep.music !== undefined || ep.finish === "direct")
+                throw Error("Choose one soundtrack source or direct sound.");
+              // Reserve a clip for the score so chapter boundaries include it in the track limit.
+              return { ...ep, music: { path: "audio/pending.wav", seconds: 86400 } };
+            })
+          : a.episodes,
+      );
     } catch (e) {
       return { isError: true, content: e instanceof Error ? e.message : "Invalid episode." };
     }
     const { saveProject, storyFor } = await import("./videostudio.js");
-    const checked = batch.drafts.map((d) => storyFor(c.bot.id, d.story));
+    const pending = new Map<number, number>();
+    for (const d of batch.drafts) {
+      if (a.episodes[d.episode - 1].compose_music !== undefined)
+        pending.set(d.episode, Math.max(pending.get(d.episode) ?? 0, d.start + d.duration));
+    }
+    for (const [id, seconds] of pending) {
+      const error = scoreProblem(a.episodes[id - 1].compose_music, seconds, c);
+      if (error) return { isError: true, content: error };
+    }
+    let checked = batch.drafts.map((d) =>
+      storyFor(
+        c.bot.id,
+        pending.has(d.episode)
+          ? { ...d.story, clips: d.story.clips?.filter((x) => x.id !== "score"), ducking: undefined }
+          : d.story,
+      ),
+    );
     if (checked.some((s) => !s))
       return { isError: true, content: "No draft saved. Check files of this bot, captions, timing and audio paths." };
     if (
       a.action === "create" &&
-      a.episodes.some((ep: import("./studioseries.js").Episode) => ep.finish === "produced" && !ep.music)
+      a.episodes.some(
+        (ep: import("./studioseries.js").Episode) => ep.finish === "produced" && !ep.music && !("compose_music" in ep),
+      )
     ) {
       return {
         isError: true,
@@ -111,16 +146,32 @@ export const studioSeriesTool: BuiltinTool = {
           "Music missing. Prepare and listen to a licensed or original score with video_workflow skill_id montage-usine, skill_file composition.md, then attach it. No projects saved.",
       };
     }
+    if (a.action === "create" && pending.size) {
+      for (const [id, seconds] of pending) {
+        const result = await videoScore(a.episodes[id - 1].compose_music, seconds, c);
+        if (!result.path) return { isError: true, content: result.error ?? "Music generation failed." };
+        for (const d of batch.drafts)
+          if (d.episode === id)
+            for (const clip of d.story.clips ?? []) if (clip.id === "score") clip.path = result.path;
+      }
+      checked = batch.drafts.map((d) => storyFor(c.bot.id, d.story));
+      if (checked.some((s) => !s))
+        return { isError: true, content: "Media changed during scoring. No projects saved." };
+    }
     const lines: string[] = [];
 
     for (const [i, d] of batch.drafts.entries()) {
       const story = checked[i]!;
       const ep = a.episodes[d.episode - 1] as import("./studioseries.js").Episode;
-      const music = ep.music
-        ? "music track attached"
-        : ep.finish === "direct"
-          ? "direct sound requested"
-          : "ROUGH CUT - NO MUSIC";
+      const music = pending.has(d.episode)
+        ? a.action === "preview"
+          ? "music planned, not generated"
+          : "original AI score attached"
+        : ep.music
+          ? "music track attached"
+          : ep.finish === "direct"
+            ? "direct sound requested"
+            : "ROUGH CUT - NO MUSIC";
       const treatment =
         music +
         " · " +
@@ -136,7 +187,8 @@ export const studioSeriesTool: BuiltinTool = {
       }
       const name = "artifact-video-" + randomUUID();
       const saved = saveProject(name, story, c);
-      if (saved.isError) return { isError: true, content: [...lines, "Stopped at " + summary, saved.content].join("\n") };
+      if (saved.isError)
+        return { isError: true, content: [...lines, "Stopped at " + summary, saved.content].join("\n") };
       lines.push(summary + " · " + name);
     }
     return {
