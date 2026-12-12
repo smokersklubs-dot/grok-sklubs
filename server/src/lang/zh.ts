@@ -1,6 +1,8 @@
 /** 简体中文文本（语气亲切，与法语的 tu 对应）。 Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const zh: Record<string, string> = {
   "Your private montage is ready to edit in the Studio. Open it to export the MP4.": "你的私人剪辑已可在工作室中编辑。打开项目即可导出 MP4。",
+  "Pages read: {read}/{total} · Pages cited: {cited}": "已读页面：{read}/{total} · 已引用页面：{cited}",
+  "Research paused. {n}/{total} questions saved. Open Deep research to resume from the last checkpoint.": "研究已中断，已保存 {n}/{total} 个问题。打开深度研究，从上次的进度继续。",
   "Research queued. Follow it in Deep research. The report will appear here.": "研究已加入队列。请在深度研究中查看进度。报告将显示在这里。",
   "Invalid action.": "操作无效。",
   "Request unavailable.": "请求不可用。",

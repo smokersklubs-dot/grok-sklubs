@@ -1,7 +1,8 @@
 import { bots, type BotRecord } from "./store.js"; import { tr } from "./i18n.js"; import { localize } from "./lang/index.js"; import type { Locale } from "./shared.js";
+import { netGate } from "./netpolicy.js";
 import { readPublicPage } from "./webreading.js";
 import { xSearch } from "./xsearch.js";
-import { checkedFindings, extractEvidence, publicAddress, MAX_FINDINGS, type ResearchBrief, type ResearchSection, type ResearchSource } from "./researchevidence.js";
+import { checkedFindings, extractEvidence, publicAddress, pageAddress, MAX_FINDINGS, type ResearchBrief, type ResearchSection, type ResearchSource } from "./researchevidence.js";
 import { engagementLabel, inWindow, rankScore, relevance, RELEVANCE_FLOOR, type ResearchWindow, type SourceState } from "./researchsignals.js";
 import { searchExtra } from "./researchsources.js"; import { enrichCommunity } from "./researchcommunity.js"; import { diversify, groupStories, trendScore } from "./researchstories.js";
 
@@ -47,7 +48,9 @@ export async function browseSection(bot: BotRecord, brief: ResearchBrief, questi
   const notes: string[] = [], states: SourceState[] = [];
   const urls = new Set(brief.seeds);
   let sources: ResearchSource[] = [];
-  const query = (brief.subject + " " + question).slice(0, 400);
+  // Do not dilute one question with the other questions of a CPU command.
+  const query = brief.subject.split("|").map(s => s.trim()).join("|") === brief.plan.join("|")
+    ? question : (brief.subject + " " + question).slice(0, 400);
   let webState: SourceState["state"] = "ok";
   if (brief.discover) {
     try {
@@ -64,7 +67,12 @@ export async function browseSection(bot: BotRecord, brief: ResearchBrief, questi
   }
   const attempted = urls.size;
   const extras = (brief.extras ?? []).map((x) => searchExtra(x, bot, query, window, AbortSignal.timeout(100_000), loc));
-  const pages = await Promise.allSettled([...urls].map((url) => readPublicPage(url, AbortSignal.timeout(16_000))));
+  const pages = await Promise.allSettled([...urls].map((url) => readPublicPage(url, AbortSignal.timeout(16_000), next => {
+    const current = bots.byId(bot.id);
+    return !!current && current.generation === bot.generation && !current.hidden && !current.disabledTools.includes("web") &&
+      (brief.mode !== "pages" || (!!pageAddress(next.href) && next.origin === new URL(url).origin)) &&
+      !netGate(current, next.href, "deep_research_start");
+  })));
   let webRead = 0;
   for (const p of pages)
     if (p.status === "fulfilled" && p.value.text.trim().length >= 20 && !sources.some((x) => x.url === p.value.url)) {
@@ -176,13 +184,16 @@ export function reportMessage(brief: ResearchBrief, sections: ResearchSection[])
   const loc = brief.locale, covered = sections.filter((s) => s.findings.length).length;
   const safe = (s: string) => s.replace(/[<>()\[\]_*#`\\]/g, " ").replace(/\s+/g, " ").trim();
   const window = brief.window ?? "any";
+  const singlePageQuestion = brief.mode === "pages" && sections.length === 1 && brief.plan.length === 1;
   const lines = [
     (brief.mode === "trending" ? tr(loc, "What is rising right now: ") : "") + safe(brief.subject),
-    tr(loc, "{covered}/{total} questions with sourced evidence.", { covered, total: brief.plan.length }) +
+    (singlePageQuestion ? tr(loc, "Pages read: {read}/{total} · Pages cited: {cited}", {
+      read: sections[0].read, total: brief.seeds.length, cited: new Set(sections[0].findings.map(f => f.url)).size,
+    }) : tr(loc, "{covered}/{total} questions with sourced evidence.", { covered, total: brief.plan.length })) +
       (window !== "any" ? tr(loc, " Period: {period}.", { period: lab(loc, WINDOW_LABEL[window]) }) : ""),
   ];
   for (const s of sections) {
-    lines.push("\n" + safe(s.question));
+    if (!singlePageQuestion || s.question !== brief.subject) lines.push("\n" + safe(s.question));
     for (const f of s.findings) {
       const url = f.url.replaceAll("(", "%28").replaceAll(")", "%29");
       const when = f.published ? tr(loc, " — published {date}", { date: f.published }) : window !== "any" ? tr(loc, " — date unknown") : "";
@@ -191,7 +202,7 @@ export function reportMessage(brief: ResearchBrief, sections: ResearchSection[])
     }
     lines.push(...s.notes);
     const src = sourcesLine(s.sources, loc);
-    if (src) lines.push(src);
+    if (src && !singlePageQuestion) lines.push(src);
   }
   return lines.join("\n");
 }

@@ -27,6 +27,10 @@ const fixture = createServer((req, res) => {
       );
     return;
   }
+  if (req.url === "/redirect") {
+    res.writeHead(302, { Location: "/page" }).end();
+    return;
+  }
   if (req.url === "/none") {
     res.writeHead(404).end();
     return;
@@ -116,6 +120,9 @@ test("report checkpoints survive connection loss and worker interruption, and pu
   );
   const partial = ((await (await call("GET", path)).json()) as any).reports[0];
   assert.equal(partial.state, "interrupted");
+  const notices = rows.list(bot.id, bot.generation).filter(r => r.body.kind === "notice" && r.body.text.includes("1/2"));
+  assert.equal(notices.length, 1);
+  assert.ok(notices[0].body.kind === "notice" && notices[0].body.text.includes("last checkpoint"));
   assert.equal(partial.sections.length, 1);
   assert.equal(partial.sections[0].findings[0].url, site + "/page");
   assert.ok(partial.sections[0].notes.some((s: string) => s.includes("inaccessible")));
@@ -143,6 +150,7 @@ test("report checkpoints survive connection loss and worker interruption, and pu
     .list(bot.id, bot.generation, 100)
     .filter((r) => r.body.kind === "message" && r.body.text.includes("1/2 questions"));
   assert.equal(messages.length, 1);
+  assert.ok(messages[0].body.kind === "message" && messages[0].body.researchReport);
   assert.equal((await call("GET", path, undefined, "other")).status, 404);
 });
 test("account-specific X settings are encrypted, can be revoked and never returned as credentials", async () => {
@@ -207,4 +215,43 @@ test("retry only gaps, preserve sourced checkpoints through a second interruptio
   assert.deepEqual(seen, [plan[0], plan[2]]);
   assert.ok(completed.sections.every((s: any) => s.findings.length && !s.retryPending));
   assert.equal((await call("POST", endpoint + "/gaps", { updated: completed.updated })).status, 409);
+});
+
+test("scoped page reads stay on the supplied pages, ignore other sources and reject ambiguous input", async () => {
+  const { directCpuCommand } = await import("../src/agent/cpucommand.js");
+  const { briefFrom } = await import("../src/researchevidence.js");
+  const prompt = "Lis cette page : lunar dust | ";
+  const direct = (text: string) => directCpuCommand({ kind: "user", text });
+  for (const url of ["https://localhost/a", "https://127.0.0.1", "https://[::1]/", "http://example.org",
+    "https://example.org:8080/a", "https://a:b@example.org", "https://example.org/?sig=test",
+    "file:///etc/hosts", "https://example.org/#test", "https://example.org/ | "])
+    assert.equal(direct(prompt + url), undefined, url);
+  assert.equal(direct(prompt + Array(7).fill("https://example.org/a").join(" | ")), undefined);
+  const text = prompt + "https://example.org/a";
+  assert.equal(directCpuCommand({ kind: "user", text, attachments: [{}] } as any), undefined);
+  const cmd = direct(text)!;
+  assert.equal(cmd.name, "deep_research_start");
+  const brief = briefFrom({ ...cmd.input, discover: true, model: true, includeX: true, extras: ["hn"] });
+  assert.equal(brief.model || brief.discover || brief.includeX || brief.extras.length !== 0, false);
+  assert.throws(() => briefFrom({ ...brief, seeds: [] }));
+  const { netPolicy } = await import("../src/netpolicy.js");
+  netPolicy.setBlocked(owner.id, ["example.org"]);
+  try {
+    const blocked = await browseSection(bot, brief, "lunar dust");
+    assert.equal(blocked.read, 0);
+    assert.equal(blocked.sources?.[0].state, "failed");
+    assert.deepEqual(blocked.findings, []);
+    const { reportMessage } = await import("../src/researchsection.js");
+    assert.match(reportMessage({ ...brief, locale: "en" }, [blocked]), /Pages read: 0\/1 · Pages cited: 0/);
+  } finally { netPolicy.setBlocked(owner.id, []); }
+});
+
+test("recheck the network policy before following a redirect", async () => {
+  const { readPublicPage } = await import("../src/webreading.js");
+  const seen: string[] = [];
+  await assert.rejects(readPublicPage(site + "/redirect", AbortSignal.timeout(2000), u => {
+    seen.push(u.pathname);
+    return u.pathname === "/redirect";
+  }), /non autorisée/);
+  assert.deepEqual(seen, ["/redirect", "/page"]);
 });

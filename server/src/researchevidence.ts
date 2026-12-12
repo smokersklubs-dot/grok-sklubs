@@ -14,7 +14,7 @@ export interface ResearchBrief {
   /** L87: free sources besides the web (Hacker News, Polymarket, Reddit and YouTube through Agent Reach). */
   extras?: ResearchExtra[];
   /** « Ce qui monte en ce moment » (researchstories.ts trendScore): ranked by what people do with it per day. */
-  mode?: "trending";
+  mode?: "trending" | "pages";
 }
 export interface ResearchSource {
   url: string;
@@ -67,6 +67,16 @@ export function publicAddress(value: unknown) {
     return null;
   }
 }
+/** A scoped page read is never a search query. Only clean public HTTPS links
+ * without credentials, signed query strings or non-standard ports enter it.
+ * The reader additionally validates all resolved addresses at connection time. */
+export function pageAddress(raw: unknown) {
+  if (typeof raw !== "string" || !/^https:\/\/[^/?#@\s:]+(?:\/[^?#\s\\]*)?$/i.test(raw)) return null;
+  const href = publicAddress(raw);
+  if (!href) return null;
+  const { hostname } = new URL(href);
+  return /^[a-z0-9.-]+\.[a-z][a-z0-9-]+$/i.test(hostname) && !/\.(?:local|localhost|internal|lan)$/i.test(hostname) ? href : null;
+}
 export function briefFrom(value: Partial<ResearchBrief>) {
   const clean = (v: unknown, max: number) =>
     typeof v === "string" && v.trim().length <= max ? v.trim() : "";
@@ -80,7 +90,10 @@ export function briefFrom(value: Partial<ResearchBrief>) {
   const seeds = value.seeds ?? [];
   if (!Array.isArray(seeds) || seeds.length > 6 || seeds.some((v) => !publicAddress(v)))
     throw Error("Indique jusqu’à six adresses web valides.");
-  const discover = value.discover !== false;
+  const pages = value.mode === "pages";
+  if (pages && (!seeds.length || seeds.some(url => !pageAddress(url))))
+    throw Error("Indique de une à six pages publiques HTTPS, sans paramètres.");
+  const discover = !pages && value.discover !== false;
   const extras = Array.isArray(value.extras) ? [...new Set(value.extras.filter((x) => RESEARCH_EXTRAS.includes(x)))] : [];
   if (!seeds.length && !discover && !value.includeX && !extras.length)
     throw Error("Ajoute une source ou active la recherche web.");
@@ -92,12 +105,12 @@ export function briefFrom(value: Partial<ResearchBrief>) {
     plan,
     seeds: [...new Set(seeds.map((v) => publicAddress(v)!))],
     discover,
-    includeX: value.includeX === true,
-    model: value.model === true,
+    includeX: !pages && value.includeX === true,
+    model: !pages && value.model === true,
     locale: isLocale(value.locale) ? value.locale : "fr",
     window: value.mode === "trending" && window === "any" ? "week" : window,
-    extras: value.mode === "trending" && !extras.length && !seeds.length ? (["hn", "reddit", "youtube"] as ResearchExtra[]) : extras,
-    ...(value.mode === "trending" ? { mode: "trending" as const } : {}),
+    extras: pages ? [] : value.mode === "trending" && !extras.length && !seeds.length ? (["hn", "reddit", "youtube"] as ResearchExtra[]) : extras,
+    ...(pages ? { mode: "pages" as const } : value.mode === "trending" ? { mode: "trending" as const } : {}),
   } satisfies ResearchBrief;
 }
 const compact = (value: string) => value.replace(/\s+/g, " ").trim();

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { tr } from "./i18n.js";
 import { q } from "./db.js";
 import { bots, rows, type BotRecord } from "./store.js";
 import { xSearchProvider } from "./xsearch.js";
@@ -132,10 +133,8 @@ export async function nextResearchSection(work = browseSection) {
       !q.get("SELECT id FROM research_reports WHERE id=? AND state='queued' AND lease=?", job.id, token)
     )
       return true;
-    if (
-      bots.byId(bot.id)?.generation !== selected.generation ||
-      bots.byId(bot.id)?.disabledTools.includes("web")
-    ) {
+    const current = bots.byId(bot.id);
+    if (!current || current.generation !== selected.generation || current.hidden || current.disabledTools.includes("web")) {
       save(job.sections, "stopped");
       return true;
     }
@@ -147,14 +146,22 @@ export async function nextResearchSection(work = browseSection) {
     else
       rows.append(
         bot,
-        { kind: "message", role: "assistant", text: message(job.brief, complete) + changesBlock(job.brief, complete, previousReport(bot.id, job.brief.subject, job.id)) }, // L87 « ce qui a changé » (researchwatch.ts)
+        { kind: "message", role: "assistant", researchReport: true, text: message(job.brief, complete) + changesBlock(job.brief, complete, previousReport(bot.id, job.brief.subject, job.id)) }, // L87 « ce qui a changé » (researchwatch.ts)
         selected.thread,
         () => {
           if (!save(complete, "done")) throw Error("Lease expired.");
         },
       );
   } catch {
-    save(job.sections, "interrupted");
+    const current = bots.byId(bot.id);
+    if (!current || current.generation !== selected.generation || current.hidden || current.disabledTools.includes("web")) {
+      save(job.sections, "stopped");
+    } else if (save(job.sections, "interrupted")) {
+      // Only the worker that still owns the lease may announce this interruption.
+      const n = job.sections.filter(section => !section.retryPending).length;
+      rows.append(current, { kind: "notice", tone: "warn", text:
+        tr(job.brief.locale, "Research paused. {n}/{total} questions saved. Open Deep research to resume from the last checkpoint.", { n, total: job.brief.plan.length }) }, selected.thread);
+    }
   } finally {
     clearInterval(heartbeat);
   }

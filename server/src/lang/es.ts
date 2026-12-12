@@ -1,6 +1,8 @@
 /** Textos en español (tuteo, como el francés). Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const es: Record<string, string> = {
   "Your private montage is ready to edit in the Studio. Open it to export the MP4.": "Tu montaje privado está listo para editar en el Estudio. Ábrelo para exportar el MP4.",
+  "Pages read: {read}/{total} · Pages cited: {cited}": "Páginas leídas: {read}/{total} · Páginas citadas: {cited}",
+  "Research paused. {n}/{total} questions saved. Open Deep research to resume from the last checkpoint.": "Investigación interrumpida. {n}/{total} preguntas guardadas. Abre Investigación en profundidad para retomar el último paso.",
   "Research queued. Follow it in Deep research. The report will appear here.": "Investigación en cola. Sigue su progreso en Investigación en profundidad. El informe aparecerá aquí.",
   "Invalid action.": "Acción no válida.",
   "Request unavailable.": "Solicitud no disponible.",
