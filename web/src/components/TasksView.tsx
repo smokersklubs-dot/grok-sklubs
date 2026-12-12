@@ -8,6 +8,8 @@ import { BotAvatar } from "./Avatar";
 import { Icon } from "./Icon";
 import { Empty, IconButton, Loading, useTick } from "./ui";
 
+import { useContinuity, useTaskLabel, TaskFollow, Follow } from "./Continuity";
+
 type Filter = "open" | "done" | "all";
 
 export function TasksView() {
@@ -17,6 +19,8 @@ export function TasksView() {
   const [filter, setFilter] = useState<Filter>("open");
   const now = useTick(30_000);
   const t = useT();
+  const ctx=useContinuity(), label=useTaskLabel();
+  const index=new Map(ctx.data?.items.map(item=>[item.id,item]));
 
   useEffect(() => {
     void loadTasks();
@@ -49,6 +53,7 @@ export function TasksView() {
       </header>
       <div className="tasks-body">
         <div className="fin-dest-actions"><button type="button" className="btn" onClick={()=>openChantiers({kind:"list"})}><Icon name="target" size={16}/>{t("chantier.list.open")}</button><button type="button" className="btn" onClick={()=>openBoard("board")}><Icon name="tasks" size={16}/>{t("board.tab.board")}</button></div>
+        <Follow ctx={ctx}/>
         {!shown && <Loading label={t("tasks.loading")} />}
         {shown && shown.length === 0 && (
           <Empty icon="tasks" title={t(filter === "done" ? "tasks.emptyDoneTitle" : "tasks.emptyOpenTitle")}>
@@ -58,7 +63,7 @@ export function TasksView() {
         {shown && shown.length > 0 && (
           <ul className="task-list">
             {shown.map((task) => {
-              const bot = bots[task.botId];
+              const bot = bots[task.botId], follow=index.get(task.id);
               return (
                 <li key={task.id}>
                   <button type="button" className={`task-row is-${task.state}`} onClick={() => bot && selectBot(bot.id)} disabled={!bot}>
@@ -77,11 +82,12 @@ export function TasksView() {
                           t("common.removedBot")
                         )}
                         <span aria-hidden="true">·</span>
-                        {t(`task.verb.${task.state}`, { when: relTime(task.updatedAt, now) })}
+                        {follow ? relTime(task.updatedAt,now) : t(`task.verb.${task.state}`, { when: relTime(task.updatedAt, now) })}
                       </span>
                     </span>
-                    <span className={`chip state-${task.state}`}>{t(`task.chip.${task.state}`)}</span>
+                    <span className={`chip state-${task.state}`}>{follow?label(follow):t(`task.chip.${task.state}`)}</span>
                   </button>
+                  {follow&&<TaskFollow v={follow} ctx={ctx}/>}
                 </li>
               );
             })}

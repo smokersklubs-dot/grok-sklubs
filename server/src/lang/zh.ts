@@ -1,5 +1,18 @@
 /** 简体中文文本（语气亲切，与法语的 tu 对应）。 Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const zh: Record<string, string> = {
+  "Invalid action.": "操作无效。",
+  "Request unavailable.": "请求不可用。",
+  "Check the pending decisions or the conversation first.": "请先检查待处理的决定或对话。",
+  "Task unavailable.": "任务不可用。",
+  "Check the date.": "请检查日期。",
+  "Invalid text.": "文本无效。",
+  "Store credentials in the vault.": "请将凭据保存在保险库中。",
+  "Task changed. Refresh first.": "任务已更改。请先刷新。",
+  "Check the result first.": "请先检查结果并等待机器人完成。",
+  "Resolve pending decisions and check the bot, schedule and next step first.": "请先处理待定事项，再检查机器人的可用性、时间和下一步。",
+  "Project unavailable.": "项目不可用。",
+  "Choose a note type.": "请选择笔记类型。",
+  "Review this bot’s pending decisions in Today before scheduling it.": "请先在“今天”中处理此机器人的待定事项，再设置计划。",
   "Terminal operation failed; check the session or desktop image. No command was replayed.": "终端操作失败；请检查会话或桌面镜像。没有重新执行任何命令。",
   "Terminal engine unavailable; the desktop image must include tmux.": "终端引擎不可用；桌面镜像必须包含 tmux。",
   "Native terminal is not enabled for this computer.": "此计算机未启用原生终端。",

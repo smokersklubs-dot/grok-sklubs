@@ -1,5 +1,18 @@
 /** Textos en español (tuteo, como el francés). Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const es: Record<string, string> = {
+  "Invalid action.": "Acción no válida.",
+  "Request unavailable.": "Solicitud no disponible.",
+  "Check the pending decisions or the conversation first.": "Revisa primero las decisiones pendientes o la conversación.",
+  "Task unavailable.": "Tarea no disponible.",
+  "Check the date.": "Comprueba la fecha.",
+  "Invalid text.": "Texto no válido.",
+  "Store credentials in the vault.": "Guarda las credenciales en la bóveda.",
+  "Task changed. Refresh first.": "La tarea ha cambiado. Actualiza la página.",
+  "Check the result first.": "Verifica el resultado y espera a que el bot termine.",
+  "Resolve pending decisions and check the bot, schedule and next step first.": "Resuelve las decisiones pendientes y comprueba la disponibilidad del bot, la hora y el siguiente paso.",
+  "Project unavailable.": "Proyecto no disponible.",
+  "Choose a note type.": "Elige un tipo de nota.",
+  "Review this bot’s pending decisions in Today before scheduling it.": "Revisa las decisiones pendientes del bot en Hoy antes de programarlo.",
   "Terminal operation failed; check the session or desktop image. No command was replayed.": "La operación del terminal ha fallado; comprueba la sesión o la imagen del escritorio. No se ha repetido ningún comando.",
   "Terminal engine unavailable; the desktop image must include tmux.": "El motor del terminal no está disponible; la imagen del escritorio debe incluir tmux.",
   "Native terminal is not enabled for this computer.": "El terminal nativo no está habilitado para este ordenador.",
