@@ -135,6 +135,13 @@ function ToastView({ toast }: { toast: Toast | null }) {
   );
 }
 
+// Explicit build-time qualification switch. Off in the existing release build until owner receipts pass.
+// This never enables fixture data, and does not change server authorization.
+const PIXEL_CLOSE_CANDIDATE = import.meta.env.VITE_FIN03_PIXEL_CLOSE_CANDIDATE === "1";
+const PixelAppsView = lazy(() => import("./components/AppsView").then(m => ({ default: m.AppsView })));
+const PixelKnowledgeView = lazy(() => import("./components/KnowledgeView").then(m => ({ default: m.KnowledgeView })));
+const PixelAgentsView = lazy(() => import("./components/AgentsView").then(m => ({ default: m.AgentsView })));
+
 function Shell() {
   const view = useStore((s) => s.view);
   const hasBot = useStore((s) => !!(s.selectedId && s.bots[s.selectedId]));
@@ -173,7 +180,7 @@ function Shell() {
       <UpdateReady />
       <Sidebar />
       <PhoneBar />
-      <ErrorBoundary area="main" resetKey={view}>{view === "home" ? <HomeView /> : view === "developer" ? <DeveloperStudio /> : view === "design" ? <DesignStudio /> : view === "social" ? <SocialStudio /> : view === "workflow" ? <WorkflowStudio /> : view === "knowledge" ? <KnowledgeDestination /> : view === "apps" ? <AppsDestination /> : view === "tasks" ? <TasksView /> : view === "inbox" ? <InboxView /> : view === "docs" ? <LiveDocsView /> : view === "today" ? <TodayView /> : view === "command" ? <CommandView /> : view === "surveillance" && sentinel ? <SurveillanceView /> : view === "announcements" && author ? <AnnouncementsView /> : <ChatView />}</ErrorBoundary>
+      <ErrorBoundary area="main" resetKey={view}>{view === "home" ? <HomeView /> : view === "developer" ? <DeveloperStudio /> : view === "design" ? <DesignStudio /> : view === "social" ? <SocialStudio /> : view === "workflow" ? <WorkflowStudio /> : view === "knowledge" ? (PIXEL_CLOSE_CANDIDATE ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelKnowledgeView /></Suspense> : <KnowledgeDestination />) : view === "apps" ? (PIXEL_CLOSE_CANDIDATE ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAppsView /></Suspense> : <AppsDestination />) : view === "agents" ? (PIXEL_CLOSE_CANDIDATE ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAgentsView /></Suspense> : <CommandView />) : view === "tasks" ? <TasksView /> : view === "inbox" ? <InboxView /> : view === "docs" ? <LiveDocsView /> : view === "today" ? <TodayView /> : view === "command" ? <CommandView /> : view === "surveillance" && sentinel ? <SurveillanceView /> : view === "announcements" && author ? <AnnouncementsView /> : <ChatView />}</ErrorBoundary>
       {activeArtifact && <WorkspaceDock active={activeArtifact}/>}
       {modal?.kind === "videoStudio" && <VideoStudio onClose={close}/>}
       {showSide && sideBots.map((id) => <ErrorBoundary key={id} area="side"><SideChat botId={id} /></ErrorBoundary>)}<ChatLayoutsHost />

@@ -4,6 +4,7 @@ import { useAnnouncements } from "../lib/announcements";
 import { CORE_DESTINATIONS, coreDestination, destinationLabel, type NativeView } from "../lib/nativeDestinations";
 import { Icon, type IconName } from "./Icon";
 import { InboxNavRow } from "./InboxView";
+import { openApp, openSource, openAgent } from "../lib/workRoute";
 
 /** A single navigation spine, on desktop, collapsed rail and mobile drawer. */
 export function NativeDestinationNav({collapsed}:{collapsed:boolean}){
@@ -13,7 +14,12 @@ export function NativeDestinationNav({collapsed}:{collapsed:boolean}){
  const needs=report?.needs.length??0,waiting=tasks?.filter(x=>x.state==="needs_input").length??0;
  const critical=report?.needs.filter(n=>n.kind==="incident").length??0;
  const current=coreDestination(view);
- const go=(target:NativeView)=>useStore.getState().setView(target);
+ const go=(target:NativeView)=>{
+  if(target==="apps")return openApp(null);
+  if(target==="knowledge")return openSource(null);
+  if(target==="agents")return openAgent(null);
+  useStore.getState().setView(target);
+ };
  function row(id:string,label:string,icon:IconName,target:NativeView,active:boolean,badge?:{n:number;label:string}){
   return <button key={id} type="button" className={`nav-row fin-dest-row ${active?"is-active":""}`} data-dest={id} aria-current={active?"page":undefined} aria-label={collapsed?label+(badge?.n?", "+badge.label:""):undefined} title={collapsed?label:undefined} onClick={()=>go(target)}>
     <span className="nav-row-icon"><Icon name={icon} size={19}/>{collapsed&&!!badge?.n&&<span className="dot dot-attention"/>}</span>

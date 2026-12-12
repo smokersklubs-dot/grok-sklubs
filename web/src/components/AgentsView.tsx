@@ -24,7 +24,7 @@ import { Empty, ErrorNote, Loading, Menu, MenuItem, useTick } from "./ui";
  */
 export function AgentsView() {
   const agent = useWorkRoute((w) => w.agent);
-  return agent ? <AgentProfile id={agent} /> : <AgentsList />;
+  return agent ? <AgentProfile key={agent} id={agent} /> : <AgentsList />;
 }
 
 function AgentsList() {
