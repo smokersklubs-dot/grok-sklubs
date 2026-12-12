@@ -124,6 +124,15 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
     ids[`apikey_${b}`] = made.json.key.id;
     ids[`apisecret_${b}`] = made.json.secret;
   }
+  // Missions et Créations (missionroutes.ts): A's mission on the shared bot1 (with a file link) and a creation with one version.
+  ids.workMission = (await A("POST", "/missions", { title: "ALPHASECRET mission", goal: "ALPHASECRET goal", botId: ids.bot1 })).json.mission.id;
+  const mlink = await A("POST", `/missions/${ids.workMission}/links`, { kind: "file", ref: "ALPHA.txt", label: "ALPHASECRET link" });
+  assert.equal(mlink.status, 201, mlink.text);
+  ids.missionLink = String(mlink.json.mission.links.find((l: any) => l.kind === "file").id);
+  ids.workCreation = (await A("POST", "/creations", { botId: ids.bot1, title: "ALPHASECRET creation", kind: "document" })).json.creation.id;
+  const cver = await A("POST", `/creations/${ids.workCreation}/versions`, { baseVersionId: null, summary: "ALPHASECRET version", files: [{ path: "ALPHA.txt" }] });
+  assert.equal(cver.status, 201, cver.text);
+  ids.workVersion = cver.json.version.id;
   // "Surveillance" (sentinel/): an incident about A's bot1 — only the server's owner (A) may see or acknowledge it.
   ins("INSERT INTO sentinel_incidents (id, fingerprint, kind, severity, status, params, user_id, bot_id, count, peak, seen, first_at, last_at) VALUES ('a_incident', ?, 'tool_errors', 'critical', 'open', ?, ?, ?, 25, 25, 1, ?, ?)",
     `tool_errors:${ids.bot1}:alphasecret_tool`, JSON.stringify({ tool: "alphasecret_tool", failed: 25, total: 25 }), userA, ids.bot1, t, t);
@@ -344,6 +353,8 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     // V1-030 (teamwatch.ts): a project alert sent to A (only the person alerted may answer it).
     "alerts:aid": "ta_alpha",
     "universal-capabilities:id": ids.capability, "workflow-drafts:id": ids.workflow, "tool-results:receipt": ids.receipt,
+    // Missions et Créations (missionroutes.ts): A's mission on the shared bot1, its file link, creation and version.
+    "missions:missionId": ids.workMission, "links:linkId": ids.missionLink, "creations:creationId": ids.workCreation, "versions:versionId": ids.workVersion,
   };
   if(routePath.startsWith("/social/")){
     const socialValues:Record<string,string>={id:ids.socialMedia,network:"postiz",accountId:ids.socialAccount,postId:ids.socialPost,campaignId:ids.socialCampaign};
@@ -440,6 +451,16 @@ const VIEWER_SHARED: Record<string, number> = {
   // Capabilities projection (capabilityprojection.ts): a member viewing a shared bot gets its filtered
   // member view (memberAgentCapabilities), never the owner's full projection.
   "GET /bots/:id/capabilities": 200,
+};
+/**
+ * Mission/creation reads (§5 of MISSIONS-CREATIONS.md): a viewer who may view the shared bot reads its mission and
+ * creation (detail, activity, one version) but may not change them — writes answer 404 like everything unlisted.
+ * The fixture objects belong to bot1 in both bot iterations (these routes carry no bot parameter), hence no leak
+ * check on the bot2 pass for these keys.
+ */
+const VIEWER_WORK: Record<string, number> = {
+  "GET /missions/:missionId": 200, "GET /missions/:missionId/activity": 200,
+  "GET /creations/:creationId": 200, "GET /creations/:creationId/versions/:versionId": 200,
 };
 /** Workspace routes a viewer of A's workspace may read (the workspace itself, not A's private things). */
 const VIEWER_WORKSPACE: Record<string, number> = {
@@ -540,7 +561,7 @@ test("V, a viewer of A's workspace: the shared bot only through the allowed rout
     for (const r of discover().filter((x) => x.app === api && x.path.includes(":") && !PUBLIC.has(x.key))) {
       const res = await call(api, "v", methodOf(r.method), fill(r.path, bot), BODY[r.key] ?? {});
       const onBot = r.path.startsWith("/bots/:id");
-      const expected = bot === "bot1" && onBot ? VIEWER_SHARED[r.key] : r.path.startsWith("/workspaces/:wid") ? VIEWER_WORKSPACE[r.key] : undefined;
+      const expected = bot === "bot1" && onBot ? VIEWER_SHARED[r.key] : r.path.startsWith("/workspaces/:wid") ? VIEWER_WORKSPACE[r.key] : VIEWER_WORK[r.key];
       if (expected !== undefined) {
         if (res.status !== expected) problems.push(`${r.key} (${bot}) allowed for a viewer: expected ${expected}, got ${res.status}`);
         continue;
@@ -549,7 +570,7 @@ test("V, a viewer of A's workspace: the shared bot only through the allowed rout
       const nr = NOT_REVEALING[r.key];
       if (nr ? res.status !== nr.status || (nr.body && !nr.body.test(res.text)) : ![403, 404].includes(res.status)) problems.push(`${r.key} (${bot}) → ${res.status} ${res.text.slice(0, 120)}`);
       // On the unshared bot, nothing at all may come back, not even its name.
-      if (bot === "bot2" && leakIn(res.text)) problems.push(`${r.key} (bot2) LEAKS: ${res.text.slice(0, 160)}`);
+      if (bot === "bot2" && VIEWER_WORK[r.key] === undefined && leakIn(res.text)) problems.push(`${r.key} (bot2) LEAKS: ${res.text.slice(0, 160)}`);
     }
   }
   assert.deepEqual(problems, []);
