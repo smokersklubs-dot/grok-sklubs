@@ -5,6 +5,8 @@
  */
 export const INLINE_FR: Record<string, string> = {
   "Your private montage is ready to edit in the Studio. Open it to export the MP4.": "Ton montage privé est prêt à modifier dans le Studio. Ouvre-le pour exporter le MP4.",
+  "Pages read: {read}/{total} · Pages cited: {cited}": "Pages lues : {read}/{total} · Pages citées : {cited}",
+  "Research paused. {n}/{total} questions saved. Open Deep research to resume from the last checkpoint.": "Recherche interrompue. {n}/{total} questions enregistrées. Ouvre Recherche approfondie pour reprendre à la dernière étape.",
   "Research queued. Follow it in Deep research. The report will appear here.": "Recherche en file d’attente. Suis son avancement dans Recherche approfondie. Le rapport apparaîtra ici.",
   "Unknown check.": "Vérification inconnue.",
   "The owner blocked {site} for all their bots: nothing was sent. Do not try another way.": "Le propriétaire a interdit le site {site} à tous ses bots : rien n'a été envoyé. N'essaie pas un autre chemin.",

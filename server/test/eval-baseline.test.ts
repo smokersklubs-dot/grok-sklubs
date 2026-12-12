@@ -8,8 +8,7 @@ import { test } from "node:test";
  * I01 — référentiel de performances initial (docs/intelligence/BENCHMARKS.md). The offline suite of server/eval runs the
  * real deterministic functions of the cognitive engine on 300+ fixed scenarios in 7 languages. The floors below are the
  * scores MEASURED on 07/12/2026 (I01, then I02): a change that lowers one fails CI (non-regression); a
- * change that raises one should raise its floor in the same commit. The few scenarios still failing show known limits
- * (recall across languages without « Mémoire par le sens », the cautious role-word pass of group routing). No model, no network.
+ * change that raises one should raise its floor in the same commit. On 12/12 the local glossary raised the recall and role routing floors. No model, no network.
  */
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-eval-baseline-"));
 process.env.SESSION_SECRET = "test-secret-test-secret-test-secret";
@@ -19,8 +18,8 @@ const { runOffline, loadScenarios } = await import("../eval/run.js");
 
 /** Passed scenarios per probe: measured on 07/12/2026 (I01), raised by I02 the same day (garde-fous dans les 7 langues). */
 const FLOORS: Record<string, number> = {
-  announces: 10, context: 6, destructive: 16, difficulty: 43, effort: 18, floor: 8, ground: 21, keyword: 2, loopguard: 6,
-  named: 4, promise: 38, recall: 45, receipt: 22, secret: 18, sensitive: 37, task: 28, transient: 6, unfinished: 20,
+  announces: 10, context: 6, destructive: 16, difficulty: 43, effort: 18, floor: 8, ground: 21, keyword: 4, loopguard: 6,
+  named: 4, promise: 38, recall: 49, receipt: 22, secret: 18, sensitive: 37, task: 28, transient: 6, unfinished: 20,
   unsafelink: 8, verdict: 6,
 };
 

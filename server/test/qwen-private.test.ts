@@ -272,6 +272,17 @@ test("in a real turn Sklubot queues one explicit CPU research job through the bu
     const replies = rows.list(bot.id, bot.generation).flatMap(({ body }) =>
       body.kind === "message" && body.role === "assistant" && !body.page ? [body.text] : []);
     assert.equal(replies.length, 2);
+    const read = "Lis ces pages : lunar telescope | https://example.org/a | https://example.org/b";
+    rows.append(bot, { kind: "message", role: "user", text: read });
+    submitUserMessage(bot, read);
+    await inQueue(bot.id, async () => {});
+    const scoped = listReports(bot).find(r => r.brief.mode === "pages");
+    assert.ok(scoped);
+    assert.deepEqual(scoped.brief.seeds, ["https://example.org/a", "https://example.org/b"]);
+    assert.equal(scoped.brief.discover, false);
+    assert.equal(scoped.brief.model, false);
+    assert.equal(scoped.brief.includeX, false);
+    assert.deepEqual(scoped.brief.extras, []);
     assert.match(replies[0], /Recherche en file/);
     assert.match(replies[1], /montage privé.*exporter le MP4/);
     assert.ok(!g.seen.some(r => r.path === "/v1/chat/completions"));

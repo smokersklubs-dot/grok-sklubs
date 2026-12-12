@@ -3,6 +3,7 @@ import type { Trigger } from "./turn-request.js";
 import { tr } from "../i18n.js";
 import type { ToolUseBlock, ToolResultBlock } from "../llm/index.js";
 import { amethystDraft } from "../studiotechniques.js";
+import { pageAddress } from "../researchevidence.js";
 import { screen } from "../pastedsecrets.js";
 
 /** Only an explicit, direct request can propose a report or a private video draft.
@@ -11,6 +12,14 @@ import { screen } from "../pastedsecrets.js";
 export function directCpuCommand(trigger: Trigger): ToolUseBlock | undefined {
   if (trigger.kind !== "user" || trigger.continuation || trigger.channel || trigger.api ||
       trigger.member || trigger.goal || trigger.skill || trigger.voice || trigger.attachments?.length) return;
+  const read = /^(?:lis (?:cette page|ces pages)|read (?:this page|these pages))[ \t]*:[ \t]*(.{1,4096})$/iu.exec(trigger.text.trim());
+  if (read) {
+    const [subject, ...urls] = read[1].split("|").map(part => part.trim());
+    if (subject.length < 3 || subject.length > 350 || /[@:/\\<>{}\[\]\x00-\x1f]/u.test(subject) ||
+        !urls.length || urls.length > 6 || urls.some(u => !pageAddress(u)) || screen(read[1], "fr").secrets.length) return;
+    return { type: "tool_use", id: "research_" + randomUUID(), name: "deep_research_start",
+      input: { subject, plan: [subject], seeds: urls, mode: "pages" } };
+  }
   const video = /^(?:cr[ée]e (?:une? )?(?:vid[ée]o|clip) am[ée]thyste?|(?:create|make) (?:an? )?amethyst (?:video|short))[ \t]*:[ \t]*(.{1,2400})$/iu.exec(trigger.text.trim());
   if (video) {
     if (/[@:/\\<>{}\[\]\x00-\x1f]/u.test(video[1]) || screen(video[1], "fr").secrets.length) return;

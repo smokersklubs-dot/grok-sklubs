@@ -1,3 +1,4 @@
+import { conceptIndex } from "./workterms.js";
 import { q } from "../db.js";
 import { CJK, cjkBigrams, hasCjk } from "./cjk.js";
 import type { Memory } from "../shared.js";
@@ -12,7 +13,7 @@ import { looksSecret, sensitiveCategory } from "./sensitive.js"; import { applyN
  *
  * Everything here is deterministic: no model call, no embedding, no network. The ranking is the textbook Okapi BM25
  * formula over the bot's own notes, with a small French + English tokeniser, then a light boost for recent and
- * confirmed notes. It is keyword-based: a note that shares no word with the message is not found (no synonyms).
+ * confirmed notes. If the keyword pass finds nothing, try a bounded local glossary on the same notes.
  */
 
 // ── Constants ────────────────────────────────────────────────────────────────
@@ -106,7 +107,7 @@ export interface RankedNote<N extends RankableNote = Memory> {
   score: number;
   /** 0–1: the weighted share of the query's key words found in the note (what the recall threshold is compared to). */
   relevance: number;
-  /** The words of the query found in the note (as the user wrote them, without accents). */
+  /** Literal query terms found in the note (folded). Empty for related terms or semantic recall. */
   matched: string[];
   /** Contested note: to be used with caution. */
   uncertain: boolean;
@@ -114,12 +115,22 @@ export interface RankedNote<N extends RankableNote = Memory> {
 
 /**
  * Ranks notes against a query. Archived notes are never returned; contested ones are, flagged `uncertain`.
- * Only notes that share at least one meaningful word with the query are returned, best first; at equal relevance the
+ * Only notes that share a meaningful term or a known equivalent are returned, best first; at equal relevance the
  * newer note comes first.
  */
 export function rankNotes<N extends RankableNote>(notes: readonly N[], query: string, opts: { now?: number; limit?: number; minRelevance?: number } = {}): RankedNote<N>[] {
+  const queryWords = words(query);
+  const hits = rankTerms(notes, queryWords, opts, false);
+  if (hits.length || !queryWords.some(([s]) => equivalents.has(s))) return hits;
+  return rankTerms(notes, queryWords, opts, true);
+}
+
+const equivalents = conceptIndex(stem, true);
+function rankTerms<N extends RankableNote>(notes: readonly N[], queryWords: [string, string][],
+  opts: { now?: number; limit?: number; minRelevance?: number }, glossary: boolean): RankedNote<N>[] {
+  const key = (s: string) => glossary ? equivalents.get(s) ?? s : s;
   const asked = new Map<string, string>();
-  for (const [s, w] of words(query)) if (!asked.has(s)) asked.set(s, w);
+  for (const [s, w] of queryWords) if (!asked.has(key(s))) asked.set(key(s), w);
   if (!asked.size) return [];
   const terms = [...asked.keys()];
   const index = new Map(terms.map((t, i) => [t, i] as const));
@@ -135,7 +146,7 @@ export function rankNotes<N extends RankableNote>(notes: readonly N[], query: st
     total += tokens.length;
     let tf: Uint16Array | null = null;
     for (const tok of tokens) {
-      const i = index.get(tok);
+      const i = index.get(key(tok));
       if (i === undefined) continue;
       tf ??= new Uint16Array(terms.length);
       tf[i]++;
@@ -170,7 +181,7 @@ export function rankNotes<N extends RankableNote>(notes: readonly N[], query: st
     const recency = Math.pow(0.5, ageDays / RECENCY_HALF_LIFE_DAYS);
     const uncertain = note.status === "contested";
     const score = (bm25 / ideal) * (1 + RECENCY_WEIGHT * recency + (note.confidence === "confirmed" ? CONFIRMED_BOOST : 0) - (uncertain ? CONTESTED_PENALTY : 0));
-    ranked.push({ note, score, relevance, matched, uncertain });
+    ranked.push({ note, score, relevance, matched: glossary ? [] : matched, uncertain });
   }
   ranked.sort((a, b) => b.score - a.score || b.note.createdAt - a.note.createdAt || (a.note.id < b.note.id ? -1 : 1));
   return opts.limit ? ranked.slice(0, opts.limit) : ranked;
@@ -193,7 +204,7 @@ export function searchNotes(botId: string, query: string, limit = SEARCH_LIMIT, 
     return { content: recent.map((m) => `- ${flag(m)}${m.text} (${day(m.createdAt)})`).join("\n"), count: recent.length, ids: [] };
   }
   const ranked = rankNotes(all, query, { limit });
-  if (ranked.length) return { content: ranked.map((r) => `- ${flag(r.note)}${r.note.text} (${day(r.note.createdAt)}; matched: ${r.matched.join(", ")})`).join("\n"), count: ranked.length, ids: ranked.map((r) => r.note.id) };
+  if (ranked.length) return { content: ranked.map((r) => `- ${flag(r.note)}${r.note.text} (${day(r.note.createdAt)}${r.matched.length ? "; matched: " + r.matched.join(", ") : "; related terms"})`).join("\n"), count: ranked.length, ids: ranked.map((r) => r.note.id) };
   const pieces = fold(query).split(/\s+/).filter((w) => w.length > 2);
   const hits = pieces.length ? all.filter((m) => { const t = fold(m.text); return pieces.some((p) => t.includes(p)); }).slice(0, limit) : [];
   return { content: hits.map((m) => `- ${flag(m)}${m.text} (${day(m.createdAt)})`).join("\n"), count: hits.length, ids: hits.map((m) => m.id) };
