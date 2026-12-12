@@ -314,6 +314,6 @@ test("production registration remains after the existing authenticated middlewar
   const source = readFileSync(new URL("../src/routes.ts", import.meta.url), "utf8");
   assert.equal(source.match(/registerContaboPilotRoutes\(api, /g)?.length, 1);
   assert.equal(source.match(/registerContaboChatRoutes\(api, /g)?.length, 1);
-  assert.match(source, /c\.set\("user", user\);\s*await next\(\);\s*\}\);\s*registerContaboPilotRoutes\(api, \(\) => process\.env, ownerId\); registerContaboChatRoutes\(api, \(\) => process\.env, ownerId\);\s*registerHostedPrivate\(api\);/);
+  assert.match(source, /c\.set\("user", user\);\s*await next\(\);\s*\}\);\s*registerContaboPilotRoutes\(api, \(\) => process\.env, ownerId\); registerContaboChatRoutes\(api, \(\) => process\.env, ownerId, query => textMethodBrief\(appMethodBrief\(query, "fr"\)\)\);\s*registerHostedPrivate\(api\);/);
   // This is a source-registration regression only; it does not execute production auth.
 });
