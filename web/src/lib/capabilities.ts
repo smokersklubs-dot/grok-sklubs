@@ -14,7 +14,7 @@ import { pushActiveHere, pushSupport } from "./push";
  * « Réessayer » — never « disponible » by default. The server's `capabilities` event (and the connection coming back)
  * drops the kept answers: the screens read them again.
  */
-export const capabilityClient = createCapabilityClient((path) => api("GET", path));
+export const capabilityClient = createCapabilityClient((path, account) => api("GET", path, undefined, undefined, account), Date.now, () => useStore.getState().user?.id ?? null);
 let wired = false;
 function wire(): void {
   if (wired || typeof window === "undefined") return;
@@ -34,14 +34,15 @@ export function onThisDevice(list: Capability[], online: boolean): Capability[] 
 
 function useSlot(path: string | null, load: (force?: boolean) => Promise<void>): { value: CapabilityProjection | null; failed: boolean; ready: boolean } {
   const [, setTick] = useState(0);
+  const accountId = useStore((s) => s.user?.id ?? null);
   useEffect(() => {
     wire();
-    if (!path) return;
+    if (!path || !accountId) return;
     const off = capabilityClient.subscribe(() => { setTick((n) => n + 1); void load(); });
     void load();
     return off;
-  }, [path]); // eslint-disable-line react-hooks/exhaustive-deps
-  const s = path ? capabilityClient.read(path) : null;
+  }, [path, accountId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const s = path && accountId ? capabilityClient.read(path) : null;
   return { value: s?.value ?? null, failed: !!s?.failed, ready: !!s && s.at > 0 };
 }
 
