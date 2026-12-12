@@ -24,7 +24,7 @@ import "./AppsKnowledge.css";
  */
 export function KnowledgeView() {
   const source = useWorkRoute((w) => w.source);
-  return source ? <KnowledgeSourcePage id={source} /> : <KnowledgeHome />;
+  return source ? <KnowledgeSourcePage key={source} id={source} /> : <KnowledgeHome />;
 }
 
 
