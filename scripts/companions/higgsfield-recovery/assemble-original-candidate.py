@@ -30,9 +30,11 @@ def read_checked(z, name, expected, size=None):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--stage", type=Path, required=True)
+    p.add_argument("--stage", type=Path, help="New private staging directory outside checkout")
     p.add_argument("--archive-dir", type=Path, help="Use verified local ZIPs (no network, even after Actions expiry)")
     mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--list-original-archives", action="store_true",
+                      help="Print the exact 40-payload ledger without downloading or writing anything")
     mode.add_argument("--apply-in-ci", action="store_true")
     mode.add_argument("--apply-release", action="store_true",
                       help="Prepare a clean disposable release checkout using local archives only")
@@ -41,9 +43,6 @@ def main():
     archive_dir = args.archive_dir.resolve(strict=True) if args.archive_dir else None
     if archive_dir:
         require(archive_dir.is_dir(), "archive directory is not a directory")
-    stage = args.stage.resolve()
-    require(not stage.is_relative_to(ROOT), "staging must be outside checkout")
-    require(not stage.exists(), "staging already exists")
     coverage = json.loads((HERE / "coverage-index.json").read_text())
     ledger = json.loads((HERE / "recovery-ledger.json").read_text())
     key = coverage["keyMoods"]
@@ -62,11 +61,22 @@ def main():
     rows = [r for r in ledger["archiveIndex"] if r["name"] in names]
     require(len(rows) == 40 and {r["name"] for r in rows} == names
             and len({r["artifactId"] for r in rows}) == 40, "unexpected original payload inventory")
+    if args.list_original_archives:
+        require(args.stage is None and args.archive_dir is None, "listing does not use a staging or archive directory")
+        print(json.dumps({"archiveIndex": rows}, indent=2))
+        return
+    require(args.stage is not None, "assembly requires --stage")
+    stage = args.stage.resolve()
+    require(not stage.is_relative_to(ROOT), "staging must be outside checkout")
+    require(not stage.exists(), "staging already exists")
     if archive_dir is None:
         require(not any(r.get("expired") for r in rows), "expired original archive; use --archive-dir")
     if args.apply_in_ci:
         require(os.environ.get("GITHUB_ACTIONS") == "true", "apply is CI-only")
-        require(os.environ.get("GITHUB_REF") == "refs/heads/qualification/fin03-higgsfield-original-loops", "wrong qualification branch")
+        require(os.environ.get("GITHUB_REF") in {
+            "refs/heads/qualification/fin03-higgsfield-original-loops",
+            "refs/heads/fix/fin03-official-177-offline-release",
+        }, "wrong qualification branch")
     if args.apply_in_ci or args.apply_release:
         require(not subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT).strip(),
                 "checkout not clean; use a disposable worktree")
