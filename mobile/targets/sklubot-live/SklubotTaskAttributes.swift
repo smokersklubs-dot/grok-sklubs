@@ -13,6 +13,9 @@ struct SklubotTaskAttributes: ActivityAttributes {
     var startedAt: Double
     var awaiting: Bool
     var companionId: String?
+    var teamPortraits: String?
+    var teamRunning: Int?
+    var teamWaiting: Int?
   }
 
   var botId: String

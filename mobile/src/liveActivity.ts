@@ -15,9 +15,9 @@ import { requireOptionalNativeModule } from "expo";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 import { companionFor } from "../../server/src/companions";
-import { sameState, stopUrl, taskActivityState, type LiveLike, type TaskActivityState } from "../../server/src/clientshared/taskactivity";
+import { sameState, stopUrl, taskActivityState, teamActivityState, endedActivityState, TEAM_ACTIVITY_ID, type LiveLike, type TaskActivityState } from "../../server/src/clientshared/taskactivity";
 
-type ActivityBot = { name: string; shape?: string | null; color?: string | null; character?: { companion?: unknown } | null };
+type ActivityBot = { name: string; kind?: string; listHidden?: boolean; access?: unknown; shape?: string | null; color?: string | null; character?: { companion?: unknown } | null };
 
 export interface StartAttributes { botId: string; botName: string; thread: number; stopUrl: string; stopLabel: string; runningLabel: string; waitingLabel: string }
 interface Sub { remove(): void }
@@ -76,6 +76,21 @@ export function plan(shown: Map<string, Shown>, bots: Record<string, ActivityBot
   return out;
 }
 
+export function planGrouped(shown: Map<string, Shown>, bots: Record<string, ActivityBot>, lives: Record<string, LiveLike>): Action[] {
+  const key=keyOf(TEAM_ACTIVITY_ID,0);
+  const state=teamActivityState(Object.entries(lives).flatMap(([id,live])=>{
+    const bot=bots[id];
+    return bot && bot.kind!=="room" && !bot.listHidden && !bot.access ? [{id,companionId:companionFor(bot),live}] : [];
+  }));
+  const out:Action[]=[];
+  for (const [k,s] of shown) if (k!==key || !state) out.push({kind:"end",key:k,id:s.id,state:endedActivityState(s.state)});
+  if (!state) return out;
+  const current=shown.get(key);
+  if (!current) out.push({kind:"start",key,botId:TEAM_ACTIVITY_ID,thread:0,botName:"SKLUBOT",state});
+  else if (!sameState(current.state,state)) out.push({kind:"update",key,id:current.id,state});
+  return out;
+}
+
 type Call = <T = unknown>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown) => Promise<T>;
 export interface Texts { stop: string; running: string; waiting: string; label: (kind: string) => string }
 
@@ -87,6 +102,8 @@ export function createLiveActivities(nat: LiveActivityNative | null = native, bu
   const shown = new Map<string, Shown>();
   const tokens = new Map<string, string>(); // activity id → last token sent
   let serverOn: boolean | null = null;
+  let grouped = false;
+  let epoch = 0;
   let call: Call | null = null;
   let busy: Promise<void> = Promise.resolve();
   let sub: Sub | null = null;
@@ -96,32 +113,47 @@ export function createLiveActivities(nat: LiveActivityNative | null = native, bu
     if (!call) return;
     const replaces = tokens.get(e.id);
     tokens.set(e.id, e.token);
-    try { await call("POST", `/bots/${encodeURIComponent(e.botId)}/live-activity`, { token: e.token, thread: e.thread, ...(replaces ? { replaces } : {}) }); } catch { /* the app keeps updating it while open */ }
+    try { await call("POST", e.botId===TEAM_ACTIVITY_ID ? "/live-activity/team" : `/bots/${encodeURIComponent(e.botId)}/live-activity`, { token: e.token, thread: e.thread, ...(replaces ? { replaces } : {}) }); } catch { /* the app keeps updating it while open */ }
   }
 
   return {
     /** Signed in: ask the server once, take back the Live Activities left from a previous run. */
     async connect(api: Call): Promise<boolean> {
+      const generation=++epoch;
       call = api;
       if (!on()) return false;
-      try { serverOn = (await api<{ enabled: boolean }>("GET", "/live-activity")).enabled === true; } catch { serverOn = false; }
+      let config:{enabled:boolean;team?:boolean}={enabled:false};
+      try { config=await api<{enabled:boolean;team?:boolean}>("GET","/live-activity"); } catch { /* disabled */ }
+      if (generation!==epoch) return false;
+      serverOn=config.enabled===true;
+      grouped=serverOn && config.team===true;
       if (!sub && nat) sub = nat.addListener("onPushToken", (e) => void onToken(e));
-      try { for (const a of nat!.list()) shown.set(keyOf(a.botId, a.thread), { id: a.id, botId: a.botId, thread: a.thread, state: { step: "", steps: -1, startedAt: 0, awaiting: false } }); } catch { /* none */ }
+      try { for (const a of nat!.list()) {
+        const state={step:"",steps:-1,startedAt:0,awaiting:false};
+        if (a.botId===TEAM_ACTIVITY_ID) await nat!.end(a.id,endedActivityState({...state,teamRunning:0,teamWaiting:0}));
+        else shown.set(keyOf(a.botId,a.thread),{id:a.id,botId:a.botId,thread:a.thread,state});
+      } } catch { /* none */ }
       return serverOn;
     },
     /** Applies `plan`; one pass at a time, in order. */
     sync(bots: Record<string, ActivityBot>, lives: Record<string, LiveLike>, texts: Texts): Promise<void> {
       if (!on() || !serverOn) return busy;
-      busy = busy.then(async () => {
+      const generation=epoch;
+      busy = busy.catch(()=>undefined).then(async () => {
+        if (generation!==epoch || !serverOn) return;
         try { if (!nat!.areEnabled()) return; } catch { return; }
-        for (const a of plan(shown, bots, lives, texts.label)) {
+        for (const a of grouped ? planGrouped(shown,bots,lives) : plan(shown,bots,lives,texts.label)) {
+          if (generation!==epoch) return;
           try {
             if (a.kind === "start") {
-              const attrs: StartAttributes = { botId: a.botId, botName: a.botName, thread: a.thread, stopUrl: stopUrl(a.botId, a.thread), stopLabel: texts.stop, runningLabel: texts.running, waitingLabel: texts.waiting };
+              const attrs: StartAttributes = { botId: a.botId, botName: a.botName, thread: a.thread, stopUrl: a.botId===TEAM_ACTIVITY_ID ? "sklubot://widget/tasks" : stopUrl(a.botId, a.thread), stopLabel: texts.stop, runningLabel: texts.running, waitingLabel: texts.waiting };
               const id = await nat!.start(attrs, a.state, true);
+              if (generation!==epoch) { await nat!.end(id,endedActivityState(a.state)); return; }
               shown.set(a.key, { id, botId: a.botId, thread: a.thread, state: a.state });
             } else if (a.kind === "update") {
-              await nat!.update(a.id, a.state);
+              const updated=await nat!.update(a.id, a.state);
+              if (generation!==epoch) return;
+              if (!updated) { shown.delete(a.key); continue; }
               shown.set(a.key, { ...shown.get(a.key)!, state: a.state });
             } else {
               await nat!.end(a.id, a.state);
@@ -137,13 +169,15 @@ export function createLiveActivities(nat: LiveActivityNative | null = native, bu
     },
     /** Signed out: every Live Activity ends; nothing is sent any more. */
     async reset(): Promise<void> {
+      ++epoch;
       const all = [...shown.values()];
       shown.clear();
       tokens.clear();
       serverOn = null;
+      grouped = false;
       call = null;
       sub?.remove(); sub = null;
-      for (const s of all) await nat?.end(s.id, { ...s.state, awaiting: false }).catch(() => false);
+      for (const s of all) await nat?.end(s.id, endedActivityState(s.state)).catch(() => false);
     },
     shownCount: () => shown.size,
   };

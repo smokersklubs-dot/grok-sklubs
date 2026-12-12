@@ -45,7 +45,7 @@ test("Live Activity content state: TypeScript and both Swift copies agree; a ren
   const ts = tsStateFields(readFileSync(join(ROOT, "../server/src/clientshared/taskactivity.ts"), "utf8"));
   const w = swiftStateFields(readFileSync(join(ROOT, "targets/sklubot-live/SklubotTaskAttributes.swift"), "utf8"));
   const m = swiftStateFields(readFileSync(join(ROOT, "modules/sklubot-liveactivity/ios/SklubotLiveActivityModule.swift"), "utf8"));
-  assert.deepEqual(ts, ["step:string", "steps:number", "startedAt:number", "awaiting:boolean", "companionId:string?"]);
+  assert.deepEqual(ts, ["step:string", "steps:number", "startedAt:number", "awaiting:boolean", "companionId:string?", "teamPortraits:string?", "teamRunning:number?", "teamWaiting:number?"]);
   assert.ok(stateFieldsMatch(ts, w, m));
   assert.ok(!stateFieldsMatch(ts, w, m.map((f) => f.replace("awaiting", "waiting"))));
   assert.ok(!stateFieldsMatch(ts, w.map((f) => f.replace("startedAt:Double", "startedAt:String")), m));

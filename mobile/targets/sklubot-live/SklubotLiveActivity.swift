@@ -68,6 +68,77 @@ private struct CompanionPortrait: View {
   }
 }
 
+/// One group activity, compact and expanded, no private task text or bot names.
+private struct TeamFace {
+  let id: String
+  let mood: String
+  var waiting: Bool { mood == "surprised" }
+}
+private func isTeam(_ c: ActivityViewContext<SklubotTaskAttributes>) -> Bool { c.attributes.botId == "__team__" }
+private func teamFaces(_ c: ActivityViewContext<SklubotTaskAttributes>) -> [TeamFace] {
+  guard !c.isStale else { return [] }
+  return (c.state.teamPortraits ?? "").split(separator: "|").prefix(3).compactMap { part in
+    let fields = part.split(separator: ":")
+    guard fields.count == 2, fields[0].count <= 64,
+          fields[0].range(of: "^[a-z]+-[a-z-]+$", options: .regularExpression) != nil,
+          fields[1] == "think" || fields[1] == "surprised" else { return nil }
+    return TeamFace(id: String(fields[0]), mood: String(fields[1]))
+  }
+}
+private struct TeamPortrait: View {
+  let face: TeamFace
+  let size: CGFloat
+  let px: Int
+  private var image: UIImage? {
+    UIImage(named: "companion-\(face.id)-\(face.mood)-\(px)", in: .main, compatibleWith: nil)
+      ?? UIImage(named: "companion-\(face.id)-\(px)", in: .main, compatibleWith: nil)
+  }
+  var body: some View {
+    ZStack(alignment: .bottomTrailing) {
+      if let image { Image(uiImage: image).resizable().scaledToFit() }
+      else { Image(systemName: "person.crop.circle").resizable().scaledToFit().foregroundColor(.secondary) }
+      if face.waiting {
+        Image(systemName: "exclamationmark.circle.fill")
+          .font(.system(size: max(8, size * 0.32), weight: .semibold))
+          .foregroundColor(waitColor)
+          .background(Circle().fill(.black))
+      }
+    }.frame(width: size, height: size).accessibilityHidden(true)
+  }
+}
+private struct TeamFacesView: View {
+  let context: ActivityViewContext<SklubotTaskAttributes>
+  let compact: Bool
+  var body: some View {
+    let faces = Array(teamFaces(context).prefix(compact ? 1 : 3))
+    HStack(spacing: compact ? 1 : 3) {
+      if faces.isEmpty { Image(systemName: context.isStale ? "clock" : "sparkles").foregroundColor(.secondary) }
+      ForEach(faces.indices, id: \.self) { i in
+        TeamPortrait(face: faces[i], size: compact ? 18 : 28, px: compact ? 54 : 96)
+      }
+    }.privacySensitive()
+  }
+}
+private struct TeamMetrics: View {
+  let context: ActivityViewContext<SklubotTaskAttributes>
+  var compact = false
+  var body: some View {
+    if context.isStale {
+      if compact { Image(systemName: "clock") }
+      else { Text("Open SKLUBOT to refresh").font(.caption).lineLimit(2) }
+    } else if compact {
+      Text((context.state.teamRunning ?? 0) + (context.state.teamWaiting ?? 0), format: .number)
+        .font(.caption2.monospacedDigit()).foregroundColor(context.state.awaiting ? waitColor : .primary).privacySensitive()
+    } else {
+      HStack(spacing: 8) {
+        Label { Text(context.state.teamRunning ?? 0, format: .number) + Text(" ") + Text("Working") } icon: { Image(systemName: "sparkles") }
+        Label { Text(context.state.teamWaiting ?? 0, format: .number) + Text(" ") + Text("Waiting") } icon: { Image(systemName: "hand.raised") }
+          .foregroundColor(context.state.awaiting ? waitColor : .secondary)
+      }.font(.caption).lineLimit(1).minimumScaleFactor(0.65).privacySensitive()
+    }
+  }
+}
+
 struct StopLink: View {
   let context: ActivityViewContext<SklubotTaskAttributes>
   var body: some View {
@@ -87,6 +158,17 @@ struct StopLink: View {
 struct LockScreenView: View {
   let context: ActivityViewContext<SklubotTaskAttributes>
   var body: some View {
+    if isTeam(context) {
+      HStack(spacing: 12) {
+        TeamFacesView(context: context, compact: false)
+        VStack(alignment: .leading, spacing: 5) {
+          Text("SKLUBOT").font(.headline)
+          TeamMetrics(context: context)
+        }
+        Spacer(minLength: 0)
+        Image(systemName: "chevron.right").foregroundColor(.secondary)
+      }.padding(14)
+    } else {
     HStack(alignment: .center, spacing: 12) {
       CompanionPortrait(context: context, size: 32, compact: false)
       VStack(alignment: .leading, spacing: 2) {
@@ -101,6 +183,7 @@ struct LockScreenView: View {
       StopLink(context: context)
     }
     .padding(14)
+    }
   }
 }
 
@@ -108,33 +191,39 @@ struct SklubotTaskLiveActivity: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: SklubotTaskAttributes.self) { context in
       LockScreenView(context: context)
-        .widgetURL(URL(string: "sklubot://bot/\(context.attributes.botId)"))
+        .widgetURL(URL(string: isTeam(context) ? "sklubot://widget/tasks" : "sklubot://bot/\(context.attributes.botId)"))
     } dynamicIsland: { context in
       DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
-          HStack(spacing: 4) {
+          if isTeam(context) { TeamFacesView(context: context, compact: false) }
+          else { HStack(spacing: 4) {
             CompanionPortrait(context: context, size: 28, compact: false)
             Text(context.attributes.botName).font(.headline).lineLimit(1).privacySensitive()
-          }
+          } }
         }
         DynamicIslandExpandedRegion(.trailing) {
-          Text(started(context.state), style: .timer).font(.body.monospacedDigit()).frame(maxWidth: 70)
+          if isTeam(context) { Text("SKLUBOT").font(.caption.weight(.semibold)) }
+          else { Text(started(context.state), style: .timer).font(.body.monospacedDigit()).frame(maxWidth: 70) }
         }
         DynamicIslandExpandedRegion(.bottom) {
-          HStack {
+          if isTeam(context) { TeamMetrics(context: context) }
+          else { HStack {
             Text(stepText(context)).font(.subheadline).lineLimit(2).privacySensitive()
             Spacer(minLength: 8)
             StopLink(context: context)
-          }
+          } }
         }
       } compactLeading: {
-        CompanionPortrait(context: context, size: 18, compact: true)
+        if isTeam(context) { TeamFacesView(context: context, compact: true) }
+        else { CompanionPortrait(context: context, size: 18, compact: true) }
       } compactTrailing: {
-        Text(started(context.state), style: .timer).font(.caption2.monospacedDigit()).frame(maxWidth: 44)
+        if isTeam(context) { TeamMetrics(context: context, compact: true) }
+        else { Text(started(context.state), style: .timer).font(.caption2.monospacedDigit()).frame(maxWidth: 44) }
       } minimal: {
-        CompanionPortrait(context: context, size: 18, compact: true)
+        if isTeam(context) { TeamFacesView(context: context, compact: true) }
+        else { CompanionPortrait(context: context, size: 18, compact: true) }
       }
-      .widgetURL(URL(string: "sklubot://bot/\(context.attributes.botId)"))
+      .widgetURL(URL(string: isTeam(context) ? "sklubot://widget/tasks" : "sklubot://bot/\(context.attributes.botId)"))
     }
   }
 }

@@ -2,12 +2,14 @@ import { createPrivateKey, sign as signData } from "node:crypto";
 import { readFileSync } from "node:fs";
 import http2 from "node:http2";
 import type { Context, Hono } from "hono";
-import { subscribe } from "./bus.js";
-import { sameState, taskActivityState, type TaskActivityState } from "./clientshared/taskactivity.js";
+import { subscribe, liveEntries } from "./bus.js";
+import { sameState, taskActivityState, teamActivityState, endedActivityState, type TaskActivityState } from "./clientshared/taskactivity.js";
+import { getCookie } from "hono/cookie";
+import { SESSION_COOKIE } from "./auth.js";
 import { q } from "./db.js";
 import { fail } from "./routeinput.js";
 import type { BotRecord, UserRecord } from "./store.js";
-import { bots, now } from "./store.js";
+import { bots, now, sha256 } from "./store.js";
 import { companionFor } from "./companions.js";
 
 /**
@@ -65,7 +67,8 @@ export function providerToken(s: ApnsSettings, at = now()): string {
 export const DISMISS_AFTER_S = 10 * 60;
 export function activityPayload(event: "update" | "end", state: TaskActivityState, at = now()): { aps: Record<string, unknown> } {
   const ts = Math.floor(at / 1000);
-  return { aps: { timestamp: ts, event, "content-state": state, ...(event === "end" ? { "dismissal-date": ts + DISMISS_AFTER_S } : {}) } };
+  const team = state.teamRunning !== undefined || state.teamWaiting !== undefined;
+  return { aps: { timestamp: ts, event, "content-state": state, ...(event === "end" ? { "dismissal-date": ts + (team ? 0 : DISMISS_AFTER_S) } : team ? { "stale-date": ts + 900 } : {}) } };
 }
 export function apnsHeaders(s: Pick<ApnsSettings, "bundleId">, priority: 5 | 10, jwt: string): Record<string, string> {
   return { ":method": "POST", "apns-push-type": "liveactivity", "apns-topic": `${s.bundleId}.push-type.liveactivity`, "apns-priority": String(priority), authorization: `bearer ${jwt}`, "content-type": "application/json" };
@@ -121,7 +124,7 @@ export function decide(prev: { state: TaskActivityState; at: number } | undefine
   { kind: "none" } | { kind: "wait"; ms: number } | { kind: "update"; priority: 5 | 10 } | { kind: "end" } {
   if (!next) return { kind: "end" };
   if (prev && sameState(prev.state, next)) return { kind: "none" };
-  if (!prev || prev.state.awaiting !== next.awaiting) return { kind: "update", priority: 10 };
+  if (!prev || prev.state.awaiting !== next.awaiting || prev.state.teamWaiting !== next.teamWaiting) return { kind: "update", priority: 10 };
   const gap = at - prev.at;
   return gap >= MIN_GAP_MS ? { kind: "update", priority: 5 } : { kind: "wait", ms: MIN_GAP_MS - gap };
 }
@@ -139,7 +142,7 @@ async function send(row: TokenRow, event: "update" | "end", state: TaskActivityS
 function forget(token: string) {
   const t = held.get(token);
   if (t) clearTimeout(t);
-  held.delete(token); sent.delete(token);
+  held.delete(token); sent.delete(token); latest.delete(token);
   const row = q.get<TokenRow>("SELECT * FROM live_activity_tokens WHERE token = ?", token);
   q.run("DELETE FROM live_activity_tokens WHERE token = ?", token);
   if (row) dropWatchIfIdle(row.user_id);
@@ -148,6 +151,7 @@ function forget(token: string) {
 /** One token, one live state: applies `decide` (the last state is kept so a held update sends what is current). */
 async function sync(row: TokenRow, state: TaskActivityState | null): Promise<void> {
   const at = now();
+  if (row.bot_id.startsWith(TEAM_PREFIX) && !teamSessionValid(row)) state = null;
   if (at - row.created_at > TOKEN_MAX_AGE_MS) { forget(row.token); return; }
   const d = decide(sent.get(row.token), state, at);
   if (d.kind === "none") return;
@@ -164,7 +168,9 @@ async function sync(row: TokenRow, state: TaskActivityState | null): Promise<voi
   if (t) { clearTimeout(t); held.delete(row.token); }
   if (d.kind === "end") {
     const last = sent.get(row.token)?.state ?? { step: "", steps: 0, startedAt: Math.floor(at / 1000), awaiting: false };
-    await send(row, "end", { ...last, awaiting: false }, 10).catch(() => false);
+    const finalState = row.bot_id.startsWith(TEAM_PREFIX)
+      ? endedActivityState({ ...last, teamRunning: 0, teamWaiting: 0 }) : endedActivityState(last);
+    await send(row, "end", finalState, 10).catch(() => false);
     forget(row.token);
     return;
   }
@@ -172,11 +178,29 @@ async function sync(row: TokenRow, state: TaskActivityState | null): Promise<voi
   await send(row, "update", state!, d.priority).catch(() => false);
 }
 
+// Team tokens are bound to an existing authenticated session without modifying the legacy table.
+const TEAM_PREFIX = "team:";
+function teamSessionValid(row: TokenRow): boolean {
+  return !!q.get("SELECT 1 FROM sessions WHERE token_hash=? AND user_id=? AND expires_at>?", row.bot_id.slice(TEAM_PREFIX.length), row.user_id, now());
+}
+function accountTeamState(userId: string): TaskActivityState | null {
+  const agents = new Map(bots.list(userId).filter(b=>b.kind==="agent" && !b.listHidden && !b.hidden).map(b=>[b.id,b]));
+  return teamActivityState(liveEntries().flatMap(([id,live])=>{
+    const bot=agents.get(id);
+    return bot ? [{id,companionId:companionFor(bot),live}] : [];
+  }));
+}
 // ── Watching the bots' live state (bus.ts), only for accounts with a Live Activity ──────────────────────────────
 const watches = new Map<string, () => void>();
 function watch(userId: string) {
   if (watches.has(userId)) return;
   watches.set(userId, subscribe(userId, (e) => {
+    if (e.type !== "live" && e.type !== "bot") return;
+    const grouped = q.all<TokenRow>("SELECT * FROM live_activity_tokens WHERE user_id = ? AND bot_id LIKE 'team:%'", userId);
+    if (grouped.length) {
+      const state = accountTeamState(userId);
+      for (const row of grouped) void sync(row, state);
+    }
     if (e.type !== "live") return;
     const bot = bots.owned(userId, e.botId);
     for (const row of q.all<TokenRow>("SELECT * FROM live_activity_tokens WHERE user_id = ? AND bot_id = ?", userId, e.botId)) {
@@ -204,7 +228,33 @@ export const validToken = (t: unknown): t is string => typeof t === "string" && 
 
 export function registerLiveActivityRoutes<E extends { Variables: { user: UserRecord } }>(api: Hono<E>, ownBot: (c: Context<E>) => BotRecord) {
   /** The app asks once whether to send its tokens here. */
-  api.get("/live-activity", (c) => c.json({ enabled: liveActivitySettings().enabled }));
+  api.get("/live-activity", (c) => {
+    const enabled=liveActivitySettings().enabled;
+    return c.json({enabled,...(enabled?{team:true}:{})});
+  });
+  api.post("/live-activity/team", async (c) => {
+    if (!liveActivitySettings().enabled) return fail(409,"Live Activities are off on this server.");
+    const cookie=getCookie(c,SESSION_COOKIE), userId=c.get("user").id;
+    if (!cookie) return fail(401,"Please sign in.");
+    const scope=TEAM_PREFIX+sha256(cookie);
+    const b=(await c.req.json().catch(()=>({}))) as {token?:unknown;replaces?:unknown};
+    if (!validToken(b.token)) return fail(400,"That is not a Live Activity token.");
+    const token=b.token.toLowerCase();
+    const row:TokenRow={token,user_id:userId,bot_id:scope,thread:0,created_at:now()};
+    if (!teamSessionValid(row)) return fail(401,"Please sign in.");
+    const other=q.get<TokenRow>("SELECT * FROM live_activity_tokens WHERE token=?",token);
+    if (other && (other.user_id!==userId || other.bot_id!==scope)) return fail(409,"That token is already used.");
+    if (validToken(b.replaces) && b.replaces.toLowerCase()!==token) {
+      const old=b.replaces.toLowerCase();
+      if (q.get("SELECT 1 FROM live_activity_tokens WHERE token=? AND user_id=? AND bot_id=?",old,userId,scope)) forget(old);
+    }
+    const prior=q.all<TokenRow>("SELECT * FROM live_activity_tokens WHERE user_id=? AND bot_id=? AND token<>?",userId,scope,token);
+    for (const old of prior) { void sync(old,null); }
+    q.run("INSERT OR REPLACE INTO live_activity_tokens (token,user_id,bot_id,thread,created_at) VALUES (?,?,?,?,?)",token,userId,scope,0,other?.created_at??row.created_at);
+    watch(userId);
+    void sync(row,accountTeamState(userId));
+    return c.json({ok:true});
+  });
   /** A token for the task `thread` of one of the user's bots (a new token for the same Live Activity replaces `replaces`). */
   api.post("/bots/:id/live-activity", async (c) => {
     const bot = ownBot(c);

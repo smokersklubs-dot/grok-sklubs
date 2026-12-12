@@ -101,6 +101,7 @@ demande une justification, et dans les notes pour la relecture Apple.
 | Permission Android | Pourquoi | Quand |
 |---|---|---|
 | `INTERNET` | Parler au serveur Sklubot dont tu as tapé l'adresse (messages, fichiers, appels). | Toujours ; aucune autre adresse n'est contactée. |
+| `com.google.android.c2dm.permission.RECEIVE` | Recevoir les alertes distantes Firebase. | Seulement dans la version configurée pour FCM, après activation volontaire. |
 | `POST_NOTIFICATIONS` | Te prévenir qu'un bot a répondu ou attend ton accord, et afficher la notification d'un appel en cours. | Demandée la première fois que l'appli veut te prévenir ; tu peux refuser. |
 | `VIBRATE` | Faire vibrer le téléphone avec une notification. | Seulement avec une notification. |
 | `RECEIVE_BOOT_COMPLETED` | Reprogrammer la vérification en arrière-plan (nouveaux messages) après un redémarrage du téléphone. | Au démarrage du téléphone, sans rien afficher ni envoyer d'autre. |

@@ -116,7 +116,7 @@ test("routes: refused while off, then a token follows the bot's live state to th
   assert.deepEqual((await call("GET", "/live-activity")).json, { enabled: false });
   assert.equal((await call("POST", `/bots/${botId}/live-activity`, { token: TOKEN })).status, 409);
   setOn(true);
-  assert.deepEqual((await call("GET", "/live-activity")).json, { enabled: true });
+  assert.deepEqual((await call("GET", "/live-activity")).json, { enabled: true, team: true });
   assert.equal((await call("POST", `/bots/${botId}/live-activity`, { token: "not-hex" })).status, 400);
   assert.equal((await call("POST", `/bots/${botId}/live-activity`, { token: TOKEN, thread: 0 })).status, 200);
   setLive(userId, botId, { running: true, startedAt: Date.now(), activity: { kind: "reading", detail: "Lit la page", since: Date.now() }, steps: 1 });

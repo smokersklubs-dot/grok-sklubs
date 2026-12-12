@@ -30,11 +30,33 @@ function readIds(repo) {
   return JSON.parse(execFileSync(process.execPath, ["--experimental-strip-types", "--input-type=module", "-e", script, path.join(repo, "server/src/companions.ts")], { encoding: "utf8" }));
 }
 
+/** Select only expressions that really exist in the recovered official catalogue. */
+function expressionPlan(ids, animationDir, outputDir, targetDir, exists = fs.existsSync) {
+  return ids.flatMap(id => ["think", "surprised"].flatMap(mood => {
+    const source = path.join(animationDir, id + "-" + mood + ".webp");
+    if (!exists(source)) return [];
+    return SIZES.map(px => {
+      const name = "companion-" + id + "-" + mood + "-" + px;
+      const output = path.join(outputDir, name + ".png");
+      return { name, px, source, output, relative: path.relative(targetDir, output) };
+    });
+  }));
+}
+function extractExpressions(rows, repo, targetDir) {
+  if (!rows.length) return;
+  // Same pinned sharp dependency as the existing server; the iOS build installs it locally.
+  const sharp = require.resolve("sharp", { paths: [path.join(repo,"mobile"),path.join(repo,"server"),repo] });
+  const script = 'const fs=require("node:fs");const sharp=require(process.argv[1]);const rows=JSON.parse(fs.readFileSync(0,"utf8"));(async()=>{for(const r of rows){const m=await sharp(r.source,{animated:true}).metadata();if(m.format!=="webp"||m.width!==96||m.pageHeight!==96||!m.hasAlpha||!m.pages||m.pages<2)throw Error("Invalid original animation: "+r.source);const page=Math.floor(m.pages/2);await sharp(r.source,{page,pages:1}).resize(r.px,r.px,{fit:"fill"}).png().toFile(r.output)}})().catch(e=>{console.error(e.message);process.exitCode=1})';
+  execFileSync(process.execPath, ["-e", script, sharp], { input: JSON.stringify(rows), cwd: targetDir, stdio: ["pipe","pipe","pipe"] });
+  for (const row of rows) validatePng(fs.readFileSync(row.output),row.px);
+}
+
 function prepareCompanionImages(targetDir) {
   const repo = path.resolve(targetDir, "../../..");
   const source = path.join(repo, "web/public/companions/96");
   const output = path.join(repo, "mobile/.live-companions-generated");
-  const rows = makeAssetPlan(readIds(repo), source, output, targetDir);
+  const ids = readIds(repo);
+  const rows = makeAssetPlan(ids, source, output, targetDir);
   // Fail closed rather than silently produce a build with substitute mascots.
   for (const row of rows) {
     if (!fs.statSync(row.source, { throwIfNoEntry: false })?.isFile()) {
@@ -46,6 +68,8 @@ function prepareCompanionImages(targetDir) {
     execFileSync("/usr/bin/sips", ["-s", "format", "png", "-z", String(row.px), String(row.px), row.source, "--out", row.output], { stdio: "pipe" });
     validatePng(fs.readFileSync(row.output), row.px);
   }
-  return Object.fromEntries(rows.map(row => [row.name, row.relative]));
+  const expressions = expressionPlan(ids, path.join(repo,"web/public/companions/anim/96"), output, targetDir);
+  extractExpressions(expressions, repo, targetDir);
+  return Object.fromEntries([...rows,...expressions].map(row => [row.name, row.relative]));
 }
-module.exports = { makeAssetPlan, validatePng, prepareCompanionImages };
+module.exports = { makeAssetPlan, expressionPlan, validatePng, prepareCompanionImages };
