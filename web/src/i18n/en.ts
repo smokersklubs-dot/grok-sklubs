@@ -10555,6 +10555,7 @@ export const en = {
   "ownerUI.button": "Button",
   "ownerUI.apply": "Apply to draft",
   "ownerUI.more": "View all",
+  "teamAsk.invalidData": "The server returned unexpected data (settings unchanged).",
 } as const;
 
 export type Dict = Record<keyof typeof en, string>;

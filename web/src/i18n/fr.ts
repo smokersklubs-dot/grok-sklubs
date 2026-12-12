@@ -10557,4 +10557,5 @@ export const fr: Dict = {
   "ownerUI.button": "Bouton",
   "ownerUI.apply": "Appliquer au brouillon",
   "ownerUI.more": "Tout voir",
+  "teamAsk.invalidData": "Le serveur a renvoyé des données inattendues (réglages inchangés).",
 };

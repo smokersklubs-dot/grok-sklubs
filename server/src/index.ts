@@ -26,6 +26,7 @@ import { startScheduler } from "./scheduler.js";
 import { startAutoBackup } from "./autobackup.js";
 import { startGithubIssueWorker } from "./githubissues.js";
 import { startStudioExports } from "./studiomp4.js";
+import { startSocial } from "./social-service.js";
 import { startHealthChecks } from "./health.js";
 import { startSentinel } from "./sentinel/index.js";
 import { startAnnouncements } from "./announcements.js";
@@ -145,7 +146,7 @@ startSentinel();
 startAnnouncements();
 // M2: the disk watchdog (DISK_FREE_MIN_MB; Linux computers only).
 startDiskWatchdog();
-if (!config.schedulerOff) { recoverUnconfirmedAsks(); telegram.start(); channels.start(); recoverInterruptedTurns(); startJobWatch(); startLimitWatch(); }
+if (!config.schedulerOff) { recoverUnconfirmedAsks(); telegram.start(); channels.start(); recoverInterruptedTurns(); startJobWatch(); startLimitWatch(); startSocial(); }
 if (!config.schedulerOff) startResearchWorker();
 const server = serve({ fetch: app.fetch, port: config.port }, () => {
   const ready = listProviders().filter((p) => p.available()).map((p) => p.label);
