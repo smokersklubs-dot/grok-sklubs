@@ -191,7 +191,15 @@ export function history(owner: string, id: string) {
       if (paths.length) files.push({ seq: hit.seq, paths, missing, empty });
     }
   }
-  return { entries, files };
+  // Other lanes can hold this bot too. Link only live decisions the owner may open.
+  const decisions = q.all<{thread:number;seq:number;at:number}>(`
+    WITH waits AS (SELECT bot_id,state FROM paused WHERE bot_id=? UNION ALL
+      SELECT bot_id,state FROM lane_paused WHERE bot_id=?)
+    SELECT coalesce(json_extract(w.state,'$.thread'),0) thread,a.seq,a.created_at at
+    FROM waits w JOIN approvals a ON a.bot_id=w.bot_id AND a.id=json_extract(w.state,'$.approvalId')
+    WHERE a.generation=? AND a.status='pending' ORDER BY a.created_at`, bot.id,bot.id,bot.generation)
+    .filter(x => !memberOfThread(bot,x.thread));
+  return { entries, files, decisions };
 }
 
 // Recheck at execution time, including after a queue replay or subscription hold.

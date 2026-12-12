@@ -1,5 +1,18 @@
 /** Textos en español (tuteo, como el francés). Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const es: Record<string, string> = {
+  "Invalid action.": "Acción no válida.",
+  "Request unavailable.": "Solicitud no disponible.",
+  "Check the pending decisions or the conversation first.": "Revisa primero las decisiones pendientes o la conversación.",
+  "Task unavailable.": "Tarea no disponible.",
+  "Check the date.": "Comprueba la fecha.",
+  "Invalid text.": "Texto no válido.",
+  "Store credentials in the vault.": "Guarda las credenciales en la bóveda.",
+  "Task changed. Refresh first.": "La tarea ha cambiado. Actualiza la página.",
+  "Check the result first.": "Verifica el resultado y espera a que el bot termine.",
+  "Resolve pending decisions and check the bot, schedule and next step first.": "Resuelve las decisiones pendientes y comprueba la disponibilidad del bot, la hora y el siguiente paso.",
+  "Project unavailable.": "Proyecto no disponible.",
+  "Choose a note type.": "Elige un tipo de nota.",
+  "Review this bot’s pending decisions in Today before scheduling it.": "Revisa las decisiones pendientes del bot en Hoy antes de programarlo.",
   "Too many attempts. Wait a few minutes and try again.": "Demasiados intentos. Espera unos minutos y vuelve a intentarlo.",
   "Cross-site request refused.": "Solicitud entre sitios rechazada.",
   "Enter a valid email address.": "Introduce una dirección de correo válida.",

@@ -1,5 +1,18 @@
 /** Texte auf Deutsch (Du-Form, wie das französische Duzen). Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const de: Record<string, string> = {
+  "Invalid action.": "Ungültige Aktion.",
+  "Request unavailable.": "Anfrage nicht verfügbar.",
+  "Check the pending decisions or the conversation first.": "Prüfe zuerst offene Entscheidungen oder den Chat.",
+  "Task unavailable.": "Aufgabe nicht verfügbar.",
+  "Check the date.": "Prüfe das Datum.",
+  "Invalid text.": "Ungültiger Text.",
+  "Store credentials in the vault.": "Speichere die Zugangsdaten im Tresor.",
+  "Task changed. Refresh first.": "Die Aufgabe wurde geändert. Lade die Seite neu.",
+  "Check the result first.": "Prüfe das Ergebnis und warte, bis der Bot fertig ist.",
+  "Resolve pending decisions and check the bot, schedule and next step first.": "Kläre ausstehende Entscheidungen und prüfe die Verfügbarkeit des Bots, die Uhrzeit und den nächsten Schritt.",
+  "Project unavailable.": "Projekt nicht verfügbar.",
+  "Choose a note type.": "Wähle einen Notiztyp.",
+  "Review this bot’s pending decisions in Today before scheduling it.": "Prüfe vor der Planung die offenen Entscheidungen des Bots unter Heute.",
   "Too many attempts. Wait a few minutes and try again.": "Zu viele Versuche. Warte ein paar Minuten und versuch es noch einmal.",
   "Cross-site request refused.": "Websiteübergreifende Anfrage abgelehnt.",
   "Enter a valid email address.": "Gib eine gültige E-Mail-Adresse ein.",

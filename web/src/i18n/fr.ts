@@ -2,6 +2,7 @@ import type { Dict } from "./en";
 
 /** Textes français (tutoiement). Le type `Dict` impose exactement les mêmes clés que en.ts. */
 export const fr: Dict = {
+  "follow.BeforeResume": "Décisions du bot à traiter avant une reprise",
   "follow.CheckFiles": "Fichiers absents ou vides",
   "follow.Verified": "Vérifié",
   "follow.CheckResult": "À vérifier",

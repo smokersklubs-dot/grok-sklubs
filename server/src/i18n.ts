@@ -769,6 +769,12 @@ const FR: Record<string, string> = {
 };
 
 Object.assign(FR, {
+  "Invalid action.": "Action invalide.",
+  "Task unavailable.": "Tâche indisponible.",
+  "Invalid text.": "Texte invalide.",
+  "Project unavailable.": "Projet indisponible.",
+  "Choose a note type.": "Choisis un type de note.",
+  "Review this bot’s pending decisions in Today before scheduling it.": "Traite les décisions en attente de ce bot dans Aujourd’hui avant de programmer sa reprise.",
   "Next step · ": "Suite prévue · ",
   "Unavailable files": "Fichiers indisponibles",
   "Bot busy. Retrying in one minute.": "Bot occupé. Nouvel essai dans une minute.",

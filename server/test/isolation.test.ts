@@ -95,6 +95,7 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
     ids[`archive_${b}`] = imported.json.ids[0];
     ins("INSERT INTO memories (id, bot_id, text, created_at) VALUES (?, ?, 'ALPHASECRET memory', ?)", ids[`mem_${b}`] = `a_mem_${b}`, bot, t);
     ins("INSERT INTO skills (id, bot_id, name, body, created_at, updated_at) VALUES (?, ?, 'alphasecret-skill', 'ALPHASECRET body', ?, ?)", ids[`skill_${b}`] = `a_skill_${b}`, bot, t, t);
+    ids[`queue_${b}`] = String(ins("INSERT INTO bot_queue (bot_id,trigger,status,created_at) VALUES (?,?,'review',?)",bot,JSON.stringify({kind:"user",text:"ALPHASECRET waiting"}),t).lastInsertRowid);
     ins("INSERT INTO tasks (id, bot_id, title, created_at, updated_at) VALUES (?, ?, 'ALPHASECRET task', ?, ?)", `a_task_${b}`, bot, t, t);
     ins("INSERT INTO routines (id, bot_id, name, prompt, trigger, hook_token, created_at) VALUES (?, ?, 'ALPHASECRET routine', 'ALPHASECRET prompt', 'webhook', ?, ?)", ids[`routine_${b}`] = `a_routine_${b}`, bot, `hooktoken_${b}`, t);
     ins("INSERT INTO routine_runs (id, routine_id, at, note) VALUES (?, ?, ?, 'ALPHASECRET run')", `a_run_${b}`, `a_routine_${b}`, t);
@@ -182,6 +183,7 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
   const prev2 = segs[i - 2] ?? "";
   const b = bot;
   const table: Record<string, string> = {
+    "tasks:task": `a_task_${b}`, "queue:job": ids[`queue_${b}`], "project:bot": ids[b],
     "research:report": "alpha-report",
     "clients:id": "b51b76be-8f66-44fb-b464-de31c5c090b5",
     "lookups:key": "bf3d162c-d44b-47d7-87a3-e0533388b53c",
@@ -354,7 +356,7 @@ const NOT_REVEALING: Record<string, { status: number; body?: RegExp; why: string
   "POST /mcp/:botId": { status: 503, why: "no socket in an in-process request; the engine token check is covered in security.test.ts" },
 };
 /** Bodies for routes that validate their input before looking the resource up, so the lookup itself is reached. */
-const BODY: Record<string, unknown> = { "POST /approvals/:approvalId": { decision: "deny" } };
+const BODY: Record<string, unknown> = { "POST /continuity/queue/:job": { action: "dismiss" }, "POST /approvals/:approvalId": { decision: "deny" } };
 
 /**
  * Routes a workspace VIEWER may use on a bot shared with their workspace (accessBot(c, "view") in routes.ts), with the

@@ -1,5 +1,6 @@
 /** English texts. This file defines the set of keys; fr.ts must have exactly the same ones. */
 export const en = {
+  "follow.BeforeResume": "Bot decisions to review before resuming",
   "follow.CheckFiles": "Missing or empty files",
   "follow.Verified": "Verified",
   "follow.CheckResult": "Check result",

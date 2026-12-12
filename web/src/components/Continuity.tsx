@@ -33,6 +33,7 @@ type Waiting = {
 };
 type Feed = { items: Item[]; queues: Waiting[]; scheduler: boolean };
 type Log = {
+  decisions: { thread: number; seq: number; at: number }[];
   entries: { state: string; note: string; seq: number | null; at: number }[];
   files: { seq: number; paths: string[]; missing: string[]; empty: string[] }[];
 };
@@ -328,6 +329,18 @@ function TaskPlan({ v, ctx, reopen }: { v: Item; ctx: Context; reopen: (n: numbe
   };
   return (
     <div className="follow-grid">
+      {!v.checked && v.state !== "done" && !!log?.decisions?.length && (
+        <details className="follow-queue">
+          <summary>{l("follow.BeforeResume")} · {log.decisions.length}</summary>
+          <div className="follow-actions">
+            {log.decisions.map((d) => (
+              <button type="button" className="btn" key={d.seq} onClick={() => go(v.bot,d.thread,d.seq)}>
+                {l("follow.ViewDecision")} · {stamp(d.at)}
+              </button>
+            ))}
+          </div>
+        </details>
+      )}
       {v.reason && <p role="status">{v.reason}</p>}
       {v.proof && (
         <p>
