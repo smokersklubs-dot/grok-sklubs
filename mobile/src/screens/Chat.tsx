@@ -1,8 +1,7 @@
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useCallback, useEffect, useMemo } from "react";
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useWindowDimensions } from "react-native";
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { readingInsets } from "../readingInsets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CallPanel } from "../components/CallPanel";
@@ -89,7 +88,8 @@ export function ChatScreen() {
           <Icon name="info" size={22} color={c.text2} />
         </Pressable>
       </View>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }} keyboardVerticalOffset={0}>
+      {/* Android edge-to-edge can keep the window full-height even with adjustResize. */}
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }} keyboardVerticalOffset={0}>
         {!thread?.loaded && thread?.error ? (
           <View style={{ padding: 16, gap: 12 }}><ErrorNote>{thread.error}</ErrorNote><Button variant="ghost" label={t("common.tryAgain")} onPress={() => void useStore.getState().loadRows(botId, true)} /></View>
         ) : !thread?.loaded ? <View style={{ flex: 1 }}><Loading /></View> : items.length === 0 ? (
