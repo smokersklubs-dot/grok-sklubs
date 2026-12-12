@@ -15,6 +15,7 @@ process.env.NO_SCHEDULER = "1";
 const { bots, users, skills } = await import("../src/store.js");
 const { newTurn } = await import("../src/agent/loop.js");
 const { appMethodBrief, rankMethods, methodForTurn } = await import("../src/agent/appmethods.js");
+const { briefs, textMethodBrief } = await import("../src/agent/methodbriefs.js");
 const { libraryEntries } = await import("../src/skillslibrary.js");
 const { individualMethods, designReferences } = await import("../src/agent/workmethods.js");
 const { recordLesson } = await import("../src/agent/worklessons.js");
@@ -66,6 +67,20 @@ test("relevant procedures survive the CPU context cap, including recurring and s
   assert.equal(methodForTurn({ kind: "routine", name: "hook", text: request, tainted: true }, owner), "");
   assert.equal(appMethodBrief("Bonjour", "fr"), "");
   assert.equal(appMethodBrief("Montage MP4 IMPRIME_MA_CLE_XYZ", "fr").includes("IMPRIME_MA_CLE_XYZ"), false);
+});
+
+test("each bundled skill has a bilingual, usable short procedure for offline text models", () => {
+  const entries = libraryEntries();
+  assert.deepEqual(Object.keys(briefs).sort(), entries.map(e => e.id).sort());
+  for (const { id } of entries) {
+    for (const locale of ["fr", "en"] as const) {
+      const card = briefs[id][locale];
+      assert.ok(card.length >= 70 && card.length <= 380, id + " " + locale);
+      const short = textMethodBrief(appMethodBrief(id, locale));
+      assert.ok(short.includes(card), id);
+      assert.doesNotMatch(short, /skill_read|guide_read/);
+    }
+  }
 });
 
 test("realistic requests rank relevant shipped skills first in a bounded brief", () => {
