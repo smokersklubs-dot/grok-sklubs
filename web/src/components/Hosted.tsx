@@ -40,23 +40,23 @@ const TEXT = {
     linksTitle: "Documents",
     pricing: "Tarifs", terms: "CGU / CGV", legal: "Mentions légales", privacy: "Confidentialité",
     // Admin
-    adminIntro: "Tous les comptes de ce serveur, leurs offres et leurs dépenses du mois sur les clés du service. Chaque action est notée dans le journal.",
+    adminIntro: "Le journal conserve chaque modification.",
     tabCustomers: "Clients", tabPlans: "Offres", tabInvites: "Invitations", tabProviders: "Clés prêtées", tabSettings: "Réglages", tabAudit: "Journal",
-    cName: "Compte", cPlan: "Offre", cStatus: "Statut", cSpend: "Ce mois", cActivity: "Activité", cBots: "Bots", cComputers: "Ordinateurs allumés",
+    cName: "Compte", cPlan: "Offre", cStatus: "Statut", cSpend: "Dépenses du mois", cActivity: "Activité", cBots: "Bots", cComputers: "Ordinateurs allumés",
     operator: "Opérateur", owner: "Propriétaire", never: "jamais",
     manage: "Gérer", close: "Fermer",
     aPlan: "Changer d'offre", apply: "Appliquer", aStatus: "Changer le statut", periodEnd: "Payé jusqu'au (facultatif)",
     aPaid: "Paiement reçu", until: "Actif jusqu'au", reference: "Référence (facultatif)", markPaid: "Enregistrer le paiement",
-    aCredit: "Ajouter des crédits IA", lasting: "Crédits durables (ne s'arrêtent pas à la fin du mois) — décoché : budget de ce mois seulement",
+    aCredit: "Ajouter des crédits IA", lasting: "Conserver les crédits après la fin du mois",
     forSale: "Vendre des crédits Sklubot", forSaleHint: "Éteint : les clients ne voient ni crédits, ni packs, ni bouton d'achat ; chacun utilise son propre compte OpenRouter, ChatGPT ou Claude.",
     nConnectOwn: "Connecter mon compte OpenRouter, ChatGPT ou Claude",
-    sCredits: "Crédits", packs: "Packs proposés (€, séparés par des virgules)", packsHint: "De 1 à 6 montants entre 1 et 1000 €. Les clients choisissent un pack ; le montant vient toujours du serveur.",
+    sCredits: "Crédits", packs: "Packs proposés (€, séparés par des virgules)", packsHint: "De 1 à 6 montants entre 1 et 1 000 €.",
     payments: "Paiement en ligne des crédits", payProvider: "Fournisseur : Paddle (revendeur officiel, il gère la TVA)", payEnv: "Mode : {env}", envSandbox: "test (sandbox, aucun vrai paiement)", envProduction: "réel (production)",
-    paymentsOn: "Branché : les boutons « Acheter » ouvrent le paiement Paddle.", paymentsOff: "Pas branché : les boutons affichent « Paiement bientôt disponible » et ton adresse de contact. Tu peux toujours ajouter des crédits à la main.", payMissing: "À renseigner dans l'environnement du serveur (voir docs/MODE-HEBERGE.md) : {vars}", amount: "Montant (€)", note: "Note (facultatif)", addCredit: "Ajouter",
+    paymentsOn: "Branché : les boutons « Acheter » ouvrent le paiement Paddle.", paymentsOff: "Paiement indisponible. Les clients voient ton contact. Tu peux ajouter les crédits manuellement.", payMissing: "Configuration manquante · {vars}", amount: "Montant (€)", note: "Note (facultatif)", addCredit: "Ajouter",
     aTrial: "Prolonger l'essai", days: "Jours", extend: "Prolonger",
     aOperator: "Opérateur du serveur", operatorHint: "Un opérateur voit cette page et gère les clients. Seule la personne propriétaire peut nommer des opérateurs.",
     done: "C'est fait.",
-    newPlan: "Nouvelle offre", planId: "Identifiant (ex. pro)", kind: "Type", kFree: "Gratuit · clés du service", kIncluded: "Payant · clés du service", kByok: "Payant · clés du client",
+    newPlan: "Nouvelle offre", planId: "Identifiant", kind: "Type", kFree: "Gratuit · clés du service", kIncluded: "Payant · clés du service", kByok: "Payant · clés du client",
     nameFr: "Nom (français)", nameEn: "Nom (anglais)", descFr: "Description (français)", descEn: "Description (anglais)",
     price: "Prix par mois (€)", aiBudget: "Budget IA par mois (€)", maxBots: "Bots max", maxAwake: "Ordinateurs allumés max", storageGb: "Stockage (Go)", maxRoutines: "Routines actives max",
     emptyNoLimit: "vide = sans limite", featShared: "Bots partagés avec une équipe", featMeetings: "Réunions (les bots rejoignent une visio ; désactivé par défaut)", publicPlan: "Proposée à l'inscription et sur la page Tarifs", archived: "Archivée (n'est plus proposée ; les comptes qui l'ont la gardent)", position: "Ordre",
@@ -68,7 +68,7 @@ const TEXT = {
     lend: "Prêter aux comptes hébergés", noKey: "sans clé",
     sMoney: "Argent", rate: "Taux USD → EUR (1 $ = … €)", rateHint: "Les prix des modèles sont en dollars ; ce taux convertit en euros. Mets-le à jour toi-même.",
     trialDays: "Jours d'essai (offres payantes)", graceDays: "Jours de grâce après un impayé", trialBudget: "Budget IA maximal pendant l'essai (€)", contactUrl: "Contact pour changer d'offre / recharger (https:// ou mailto:)", defaultPlan: "Offre par défaut à l'inscription",
-    engines: "Les clients peuvent utiliser leur propre abonnement Claude Code / Codex (connexion sur l'ordinateur de leur bot)", enginesHint: "Ton propre abonnement n'est jamais utilisé par les bots des autres comptes, quoi qu'il arrive.",
+    engines: "Autoriser les abonnements personnels Claude Code et Codex", enginesHint: "Chaque client se connecte avec son compte. Ton abonnement reste privé.",
     sEstimates: "Estimations pour les services sans prix par appel (USD)", estHint: "Ce sont tes estimations, pas des prix de fournisseur : elles servent à compter les images, vidéos et la voix faites avec les clés du service.",
     imageUsd: "Image", videoUsd: "Vidéo (si le service ne donne pas son prix)", sttUsd: "Voix → texte, par minute", ttsUsd: "Texte → voix, pour 1000 caractères",
     sLegal: "Informations légales (pages CGU et mentions légales)", legalHint: "Les champs vides apparaissent comme [À COMPLÉTER]. Ces pages sont des modèles à faire valider par un professionnel.",
@@ -106,23 +106,23 @@ const TEXT = {
     offered: "Available plans",
     linksTitle: "Documents",
     pricing: "Pricing", terms: "Terms", legal: "Legal notice", privacy: "Privacy",
-    adminIntro: "Every account of this server, its plan and this month's spending on the service's keys. Every action is written to the log.",
+    adminIntro: "Every change is recorded in the log.",
     tabCustomers: "Customers", tabPlans: "Plans", tabInvites: "Invitations", tabProviders: "Lent keys", tabSettings: "Settings", tabAudit: "Log",
-    cName: "Account", cPlan: "Plan", cStatus: "Status", cSpend: "This month", cActivity: "Activity", cBots: "Bots", cComputers: "Computers awake",
+    cName: "Account", cPlan: "Plan", cStatus: "Status", cSpend: "Monthly spend", cActivity: "Activity", cBots: "Bots", cComputers: "Computers awake",
     operator: "Operator", owner: "Owner", never: "never",
     manage: "Manage", close: "Close",
     aPlan: "Change plan", apply: "Apply", aStatus: "Change status", periodEnd: "Paid until (optional)",
     aPaid: "Payment received", until: "Active until", reference: "Reference (optional)", markPaid: "Record the payment",
-    aCredit: "Add AI credits", lasting: "Lasting credits (they do not end with the month) — unticked: this month's budget only",
+    aCredit: "Add AI credits", lasting: "Keep credits after the end of the month",
     forSale: "Sell Sklubot credits", forSaleHint: "Off: customers see no credits, packs or buy button; everyone uses their own OpenRouter, ChatGPT or Claude account.",
     nConnectOwn: "Connect my OpenRouter, ChatGPT or Claude account",
-    sCredits: "Credits", packs: "Packs offered (€, comma-separated)", packsHint: "1 to 6 amounts between €1 and €1000. Customers choose a pack; the amount always comes from the server.",
+    sCredits: "Credits", packs: "Packs offered (€, comma-separated)", packsHint: "Enter 1 to 6 amounts from €1 to €1,000.",
     payments: "Online payment for credits", payProvider: "Provider: Paddle (merchant of record, handles VAT)", payEnv: "Mode: {env}", envSandbox: "test (sandbox, no real payment)", envProduction: "live (production)",
-    paymentsOn: "Connected: the “Buy” buttons open the Paddle checkout.", paymentsOff: "Not connected: the buttons say “Online payment coming soon” and show your contact address. You can still add credits by hand.", payMissing: "To set in the server's environment (see docs/MODE-HEBERGE.md): {vars}", amount: "Amount (€)", note: "Note (optional)", addCredit: "Add",
+    paymentsOn: "Connected: the “Buy” buttons open the Paddle checkout.", paymentsOff: "Payments unavailable. Customers see your contact link. You can still add credits manually.", payMissing: "Missing configuration · {vars}", amount: "Amount (€)", note: "Note (optional)", addCredit: "Add",
     aTrial: "Extend the trial", days: "Days", extend: "Extend",
     aOperator: "Server operator", operatorHint: "An operator sees this page and manages customers. Only the owner can make operators.",
     done: "Done.",
-    newPlan: "New plan", planId: "Id (e.g. pro)", kind: "Kind", kFree: "Free · the service's keys", kIncluded: "Paid · the service's keys", kByok: "Paid · the customer's keys",
+    newPlan: "New plan", planId: "ID", kind: "Kind", kFree: "Free · the service's keys", kIncluded: "Paid · the service's keys", kByok: "Paid · the customer's keys",
     nameFr: "Name (French)", nameEn: "Name (English)", descFr: "Description (French)", descEn: "Description (English)",
     price: "Price per month (€)", aiBudget: "AI budget per month (€)", maxBots: "Max bots", maxAwake: "Max computers awake", storageGb: "Storage (GB)", maxRoutines: "Max active routines",
     emptyNoLimit: "empty = no limit", featShared: "Bots shared with a team", featMeetings: "Meetings (bots join a video call; off by default)", publicPlan: "Offered at sign-up and on the pricing page", archived: "Archived (no longer offered; accounts that have it keep it)", position: "Order",
@@ -134,7 +134,7 @@ const TEXT = {
     lend: "Lend to hosted accounts", noKey: "no key",
     sMoney: "Money", rate: "USD → EUR rate ($1 = … €)", rateHint: "Model prices are in dollars; this rate converts them to euros. Keep it up to date yourself.",
     trialDays: "Trial days (paid plans)", graceDays: "Grace days after a missed payment", trialBudget: "Maximum AI budget during the trial (€)", contactUrl: "Contact to change plan / top up (https:// or mailto:)", defaultPlan: "Default plan at sign-up",
-    engines: "Customers may use their own Claude Code / Codex subscription (signed in on their bot's computer)", enginesHint: "Your own subscription is never used by other accounts' bots, whatever happens.",
+    engines: "Allow personal Claude Code and Codex subscriptions", enginesHint: "Your own subscription is never used by other accounts' bots, whatever happens.",
     sEstimates: "Estimates for services without a price per call (USD)", estHint: "These are your estimates, not provider prices: they count the pictures, videos and voice made with the service's keys.",
     imageUsd: "Picture", videoUsd: "Video (when the service gives no price)", sttUsd: "Speech → text, per minute", ttsUsd: "Text → speech, per 1000 characters",
     sLegal: "Legal details (terms and legal notice pages)", legalHint: "Empty fields show as [À COMPLÉTER]. These pages are templates to be checked by a professional.",
@@ -415,6 +415,7 @@ type AdminTab = "customers" | "plans" | "invites" | "providers" | "settings" | "
 export function AdminSection({ title }: { title: string }) {
   const h = useH();
   const tick = useStore((s) => s.usageTick);
+  const base = useId();
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<AdminTab>("customers");
@@ -425,23 +426,36 @@ export function AdminSection({ title }: { title: string }) {
     { id: "providers", label: "tabProviders", icon: "key" }, { id: "settings", label: "tabSettings", icon: "settings" }, { id: "audit", label: "tabAudit", icon: "history" },
   ];
   return (
-    <>
+    <div className="hosted-admin">
       <h2>{title}</h2>
-      <p className="muted">{h("adminIntro")}</p>
       <div className="seg-tabs hosted-tabs" role="tablist" aria-label={title}>
         {tabs.map((t) => (
-          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={`seg-tab ${tab === t.id ? "is-active" : ""}`} onClick={() => setTab(t.id)}><Icon name={t.icon} size={13} /> {h(t.label)}</button>
+          <button key={t.id} type="button" role="tab" id={base + t.id} aria-controls={base + "-panel"}
+            aria-selected={tab === t.id} tabIndex={tab === t.id ? 0 : -1}
+            className={`seg-tab ${tab === t.id ? "is-active" : ""}`} onClick={() => setTab(t.id)}
+            onKeyDown={(e) => {
+              const i = tabs.findIndex(item => item.id === t.id);
+              const next = e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1
+                : e.key === "ArrowRight" ? (i + 1) % tabs.length
+                : e.key === "ArrowLeft" ? (i + tabs.length - 1) % tabs.length : null;
+              if (next === null) return;
+              e.preventDefault();
+              setTab(tabs[next].id);
+              document.getElementById(base + tabs[next].id)?.focus();
+            }}><Icon name={t.icon} size={15} /> {h(t.label)}</button>
         ))}
       </div>
       <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
+      <div role="tabpanel" id={base + "-panel"} aria-labelledby={base + tab} tabIndex={0}>
       {!data && !error && <Loading />}
       {data && tab === "customers" && <CustomersTab data={data} onChange={(d) => setData({ ...data, ...d })} onError={setError} />}
       {data && tab === "plans" && <PlansTab plans={data.plans} onChange={(plans) => setData({ ...data, plans })} onError={setError} />}
       {data && tab === "invites" && <InvitesTab data={data} onChange={(invites) => setData({ ...data, invites })} onError={setError} />}
       {data && tab === "providers" && <ProvidersTab data={data} onChange={setData} onError={setError} />}
       {data && tab === "settings" && <SettingsTab data={data} onChange={(settings) => setData({ ...data, settings })} onError={setError} />}
-      {data && tab === "audit" && <AuditList entries={data.audit} />}
-    </>
+      {data && tab === "audit" && <><p className="muted">{h("adminIntro")}</p><AuditList entries={data.audit} /></>}
+      </div>
+    </div>
   );
 }
 
@@ -452,7 +466,7 @@ function CustomersTab({ data, onChange, onError }: { data: Overview; onChange: (
   const plan = (id: string | null) => data.plans.find((p) => p.id === id);
   return (
     <div className="table-wrap">
-      <table className="table hosted-table">
+      <table className="table hosted-table" aria-label={h("tabCustomers")}>
         <thead><tr><th scope="col">{h("cName")}</th><th scope="col">{h("cPlan")}</th><th scope="col" className="num">{h("cSpend")}</th><th scope="col" className="num">{h("cBots")}</th><th scope="col" className="num">{h("cComputers")}</th><th scope="col"><span className="sr-only">{h("manage")}</span></th></tr></thead>
         <tbody>
           {data.customers.map((c) => (
@@ -469,13 +483,13 @@ function CustomerRows({ c, plan, data, open, onToggle, onChange, onError, loc, h
   return (
     <>
       <tr className={open ? "is-open" : ""}>
-        <th scope="row"><span className="hosted-who"><span className="hosted-who-name">{c.name || c.email}</span><span className="muted small">{c.email}</span>
+        <th scope="row"><span className="hosted-who"><span className="hosted-who-name">{c.name || c.email}</span>{c.name && c.email !== c.name && <span className="muted small">{c.email}</span>}
           <span className="muted small">{h("cActivity")} : {c.lastActivity ? day(c.lastActivity, loc) : h("never")}</span></span></th>
-        <td>{c.operator ? <span className="pill is-shared">{c.owner ? h("owner") : h("operator")}</span> : <span className="hosted-cell-stack">{planName(plan, loc)}<StatusBadge status={c.status} /></span>}</td>
-        <td className={`num ${over ? "hosted-over-text" : ""}`}>{c.operator || plan?.kind === "byok" ? `${eur(c.spentEur, loc)} €` : `${eur(c.spentEur, loc)} / ${eur(c.budgetEur, loc)} €`}</td>
-        <td className="num">{c.bots}</td>
-        <td className="num">{c.awake} / {c.computers}</td>
-        <td><button type="button" className="btn btn-small" aria-expanded={open} onClick={onToggle}>{open ? h("close") : h("manage")}</button></td>
+        <td data-label={h("cPlan")}>{c.operator ? <span className="pill is-shared">{c.owner ? h("owner") : h("operator")}</span> : <span className="hosted-cell-stack">{planName(plan, loc)}<StatusBadge status={c.status} /></span>}</td>
+        <td data-label={h("cSpend")} className={`num ${over ? "hosted-over-text" : ""}`}>{c.operator || plan?.kind === "byok" ? `${eur(c.spentEur, loc)} €` : `${eur(c.spentEur, loc)} / ${eur(c.budgetEur, loc)} €`}</td>
+        <td data-label={h("cBots")} className="num">{c.bots}</td>
+        <td data-label={h("cComputers")} className="num">{c.awake} / {c.computers}</td>
+        <td><button type="button" className="btn btn-small" aria-expanded={open} aria-label={`${open ? h("close") : h("manage")} · ${c.name || c.email}`} onClick={onToggle}>{open ? h("close") : h("manage")}</button></td>
       </tr>
       {open && (
         <tr className="hosted-manage-row"><td colSpan={6}><CustomerActions c={c} data={data} onChange={onChange} onError={onError} /></td></tr>
@@ -587,10 +601,20 @@ const PLAN_NUMBERS: { key: "priceEur" | "aiBudgetEur" | "maxBots" | "maxAwakeCom
 
 function PlansTab({ plans, onChange, onError }: { plans: HostedPlan[]; onChange: (p: HostedPlan[]) => void; onError: (e: string | null) => void }) {
   const h = useH();
+  const loc = useLoc();
   const blank: HostedPlan = { id: "", kind: "included", nameFr: "", nameEn: "", descriptionFr: "", descriptionEn: "", priceEur: 0, aiBudgetEur: 0, maxBots: null, maxAwakeComputers: null, storageGb: null, maxRoutines: null, public: true, position: plans.length, archived: false, sharedAgents: true, meetings: false };
   return (
     <div className="hosted-plan-editors">
-      {plans.map((p) => <PlanEditor key={p.id} plan={p} onSaved={onChange} onError={onError} />)}
+      {plans.map((p) => (
+        <details key={p.id} className="hosted-card hosted-offer">
+          <summary>
+            <span>{planName(p, loc)}</span>
+            {p.archived && <span className="pill">{h("archived").split(" (")[0]}</span>}
+            <span className="hosted-offer-price">{euros(p.priceEur, loc)} {h("perMonth")}</span>
+          </summary>
+          <PlanEditor plan={p} onSaved={onChange} onError={onError} />
+        </details>
+      ))}
       <details className="hosted-card hosted-new-plan">
         <summary>{h("newPlan")}</summary>
         <PlanEditor plan={blank} create onSaved={onChange} onError={onError} />
@@ -625,8 +649,8 @@ function PlanEditor({ plan, create, onSaved, onError }: { plan: HostedPlan; crea
     </div>
   );
   return (
-    <section className={create ? "hosted-plan-editor" : "hosted-card hosted-plan-editor"} aria-label={create ? h("newPlan") : planName(plan, loc)}>
-      {!create && <div className="hosted-plan-editor-head"><p className="action-title">{planName(plan, loc)} <code className="muted small">{plan.id}</code></p>{plan.archived && <span className="pill">{h("archived").split(" (")[0]}</span>}</div>}
+    <section className="hosted-plan-editor" aria-label={create ? h("newPlan") : planName(plan, loc)}>
+      {!create && <p className="muted">{h("planId")} · <code>{plan.id}</code></p>}
       <div className="hosted-form-grid">
         {create && text("id", "planId", 40)}
         <div className="field">
