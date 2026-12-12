@@ -1,4 +1,5 @@
 import { request } from "node:http";
+import { textMethodBrief } from "./agent/methodbriefs.js";
 import { performance } from "node:perf_hooks";
 import { chooseModel, ContaboPilotError, PILOT_DEFAULT_MODEL, validateConfig, type PilotConfig } from "./contabo-pilot.js";
 import { pilotModel, pilotModels } from "./contabo-chat.js";
@@ -218,7 +219,7 @@ type Wire = { role: "system" | "user" | "assistant"; content: string };
 const clipText = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max)}\n[…]`);
 
 /** A conversation turned into what the gateway accepts: text only, alternating, starting and ending with the user. */
-export function toGatewayMessages(system: string, messages: ChatMessage[], hasTools: boolean, budgetChars: number): Wire[] {
+export function toGatewayMessages(system: string, messages: ChatMessage[], hasTools: boolean, budgetChars: number, methodBrief = ""): Wire[] {
   const flat = messages.map((m) => ({
     role: m.role,
     content: m.content.map((b) => {
@@ -238,7 +239,12 @@ export function toGatewayMessages(system: string, messages: ChatMessage[], hasTo
   while (merged.length && merged[0].role !== "user") merged.shift();
   if (!merged.length || merged[merged.length - 1].role !== "user") merged.push({ role: "user", content: "Continue." });
   const note = hasTools ? "\n\nIn this conversation you have no tools: answer directly in text." : "";
-  const sys = clipText(system, Math.max(500, Math.floor(budgetChars / 3))) + note;
+  const limit = Math.max(500, Math.min(7800, Math.floor(budgetChars / 3)));
+  // Work methods normally live at the end of the prompt. Reserve space before trimming it for the CPU gateway.
+  const text = textMethodBrief(methodBrief);
+  const brief = text && text.length <= limit / 2 ? "\n\n" + text : "";
+  const prefix = brief ? system.replace(methodBrief, "") : system;
+  const sys = clipText(prefix, limit - brief.length) + brief + note;
   // The newest turns first, within the budget (the context window is small: 8192 tokens on the measured engine).
   let room = Math.max(1000, budgetChars - sys.length);
   const kept: Wire[] = [];
@@ -288,7 +294,7 @@ export class QwenPrivateProvider implements LlmProvider {
     const maxTokens = Math.max(16, Math.min(req.maxTokens ?? s.maxTokens!, s.maxTokens!));
     // About 3 characters per token for the prompt (French and code), leaving the answer's budget and a margin.
     const budgetChars = Math.max(2000, (s.contextTokens! - maxTokens - 256) * 3);
-    const messages = toGatewayMessages(req.system, req.messages, req.tools.length > 0, budgetChars);
+    const messages = toGatewayMessages(req.system, req.messages, req.tools.length > 0, budgetChars, req.methodBrief);
     // A probe (modelhealth.ts) costs one real answer on this CPU: the cheap authenticated model list answers it instead.
     if (req.probe) {
       try { await pilotModel(c.config, 8000); } catch (err) { throw providerError(err, new AbortController().signal); }
@@ -353,7 +359,7 @@ async function runThroughOrchestrator(config: OrchestratorConfig, s: QwenSetting
   }
   const maxTokens = Math.max(64, Math.min(req.maxTokens ?? s.maxTokens!, s.maxTokens!));
   const budgetChars = Math.max(2000, (s.contextTokens! - maxTokens - 256) * 3);
-  const [system, ...turns] = toGatewayMessages(req.system, req.messages, req.tools.length > 0, budgetChars);
+  const [system, ...turns] = toGatewayMessages(req.system, req.messages, req.tools.length > 0, budgetChars, req.methodBrief);
   // The orchestrator keeps at most HISTORY_TURNS previous turns: the oldest pairs go first (still starting with the user).
   while (turns.length > HISTORY_TURNS + 1) turns.splice(0, 2);
   const thinking = req.effort === "high" || req.effort === "xhigh" || req.effort === "max";

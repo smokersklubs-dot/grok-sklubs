@@ -112,7 +112,7 @@ export async function pilotModel(config: PilotConfig, timeoutMs = 8000, preferre
 }
 
 /** One answer from Qwen for this conversation. `maxTokens` includes the model's reasoning. */
-export async function chatContaboPilot(config: PilotConfig, turns: ChatTurn[], maxTokens: number, signal?: AbortSignal): Promise<ChatReply> {
+export async function chatContaboPilot(config: PilotConfig, turns: ChatTurn[], maxTokens: number, signal?: AbortSignal, method = ""): Promise<ChatReply> {
   const safe = validateConfig(config);
   const started = performance.now();
   const controller = new AbortController();
@@ -127,7 +127,7 @@ export async function chatContaboPilot(config: PilotConfig, turns: ChatTurn[], m
     const model = chooseModel(modelIds(await requestJson(safe, "/v1/models", controller.signal, abortError)));
     const response = await requestJson(safe, "/v1/chat/completions", controller.signal, abortError, JSON.stringify({
       model,
-      messages: [{ role: "system", content: SYSTEM_PROMPT }, ...turns],
+      messages: [{ role: "system", content: [SYSTEM_PROMPT, method].filter(Boolean).join("\n\n") }, ...turns],
       max_tokens: maxTokens,
       stream: false,
     }));

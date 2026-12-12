@@ -57,6 +57,8 @@ export interface TurnResult {
 }
 
 export interface TurnRequest {
+  /** Shipped procedure reserved for providers that clip the normal turn context. */
+  methodBrief?: string;
   model: string;
   system: string;
   messages: ChatMessage[];

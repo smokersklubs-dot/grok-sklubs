@@ -138,7 +138,7 @@ export function streamCompletion(
 
 /** A whole turn in the chosen mode; DEEP runs the draft, then the checked final answer. Returns the final summary. */
 export async function streamTurn(
-  config: PilotConfig, turns: ChatTurn[], mode: ChatMode, onEvent: (e: StreamEvent) => void, signal?: AbortSignal,
+  config: PilotConfig, turns: ChatTurn[], mode: ChatMode, onEvent: (e: StreamEvent) => void, signal?: AbortSignal, method = "",
 ): Promise<StreamSummary & { mode: ChatMode; draftMs: number | null }> {
   const safe = validateConfig(config);
   const m = CHAT_MODES[mode];
@@ -150,7 +150,7 @@ export async function streamTurn(
   const cancel = () => controller.abort("cancelled");
   signal?.addEventListener("abort", cancel, { once: true });
   if (signal?.aborted) cancel();
-  const base = [{ role: "system", content: SYSTEM_PROMPT }, ...turns];
+  const base = [{ role: "system", content: [SYSTEM_PROMPT, method].filter(Boolean).join("\n\n") }, ...turns];
   try {
     if (!m.verify) {
       onEvent({ type: "phase", phase: "answer" });

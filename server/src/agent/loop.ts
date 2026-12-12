@@ -4,6 +4,7 @@ import { userBlocks } from "../attachmentpreviews.js";
 import { browserAvailable, computerKind, screen, shellAvailable, shellOnHost } from "../computer.js";
 import { config } from "../config.js";
 export type { Trigger } from "./turn-request.js";
+import { methodForTurn } from "./appmethods.js";
 import { type Trigger, interruptedTrigger, threadOf, startsTainted, triggerMessage, needsWorkReport, missingReportText, noteMissingReport } from "./turn-request.js";
 import { setRelayAsker } from "../egress.js";
 import { connectors } from "../connectors.js";
@@ -13,7 +14,7 @@ import { noteModelSwitch } from "../modelswitches.js";
 import { tr } from "../i18n.js";
 import { imageServiceFor } from "../mediakeys.js"; // audit OGAI: the account's own picture key counts too
 import type { ActivityKind, Attachment, Row } from "../shared.js";
-import { activeTurns, approvals, audit, botQueue, bots, clip, type QueuedWork, feedback, history, laneKey, newId, paused, policies, rows, redactSecrets, rowScope, settings, users, type BotRecord, type UserRecord } from "../store.js";
+import { activeTurns, approvals, audit, botQueue, bots, clip, type QueuedWork, history, laneKey, newId, paused, policies, rows, redactSecrets, rowScope, settings, users, type BotRecord, type UserRecord } from "../store.js";
 import { aliasLane, laneBusy, laneOf, laneWaiting, MAIN_LANE, rowThread, schedule, threadLane } from "./lanes.js"; import { LaneMap, LaneSet } from "./lanemap.js"; import { acquire, releaseLane } from "./turnlocks.js";
 import { runs } from "../routines.js";
 import { overBudget, record, setActorHook } from "../usage.js";
@@ -59,7 +60,7 @@ import { noteTurnFailure } from "../sentinel/signals.js";
 import { handleFailure, noteFallback, noteTurnOk } from "./failures.js"; import { blockedSummary, blockedToolOutput, postBusyNotice } from "./computerblock.js";
 import { attendedTrigger } from "./attended.js"; import { prepareMeaningRecall } from "./semanticrecall.js"; // usage caps: moved out of this file; recall by meaning (option)
 export { attendedTrigger };
-import { holdForLimit, limitNote, noteLimitFallback, subLimitFor, waitForSubscription } from "./sublimit.js"; import { holdNoBrain } from "./heldfirst.js"; import { planGate } from "./planmode.js"; import { noteStopped } from "./stoprecap.js"; import { turnNotes } from "./turnnotes.js"; import { afterEngineTimeout } from "./timeoutresume.js"; // L59 L79 L63 L72
+import { holdForLimit, limitNote, noteLimitFallback, subLimitFor, waitForSubscription } from "./sublimit.js"; import { holdNoBrain } from "./heldfirst.js"; import { planGate } from "./planmode.js"; import { noteStopped } from "./stoprecap.js"; import { feedbackNote, turnNotes } from "./turnnotes.js"; import { afterEngineTimeout } from "./timeoutresume.js"; // L59 L79 L63 L72
 import { callSignal, EngineGone, endWatch, isWatchStop, takeSwitch, TurnStalled, watchKind, watchNextModel, watchOutput, watchTool, watchTurn, watchWait, type WatchHandle } from "./watch.js";
 
 /** A skill the user asked for with "/skill <name>" in the composer. */
@@ -77,6 +78,7 @@ setActorHook(actorOf);
 /** Everything needed to continue a turn that stopped to ask the user for permission. */
 interface PausedTurn {
   system: string;
+  methodBrief?: string;
   tools: ToolSpec[];
   modelRef: string;
   pending: ToolUseBlock[];
@@ -115,6 +117,7 @@ export interface Turn {
   bot: BotRecord;
   user: UserRecord;
   system: string;
+  methodBrief?: string;
   tools: ToolSpec[];
   modelRef: string;
   depth: number;
@@ -402,7 +405,7 @@ function repairDangling(botId: string, generation: number, thread = 0): ToolResu
   }));
 }
 
-export async function newTurn(bot: BotRecord, user: UserRecord, depth: number, signal: AbortSignal, forEngine = false): Promise<Turn> {
+export async function newTurn(bot: BotRecord, user: UserRecord, depth: number, signal: AbortSignal, forEngine = false, trigger?: Trigger): Promise<Turn> {
   const modelRef = bot.model || defaultModelRef();
   let nativeSearch = false;
   try { nativeSearch = resolveModel(modelRef, user.id).provider.id === "anthropic"; } catch { /* no provider yet: the turn will say so */ }
@@ -433,9 +436,10 @@ export async function newTurn(bot: BotRecord, user: UserRecord, depth: number, s
   const withQuote = (spec: ToolSpec): ToolSpec => groundable({ builtin: builtinMap, remote: remoteMap }, spec.name) && !(QUOTE_ARG in spec.inputSchema.properties)
     ? { ...spec, inputSchema: { ...spec.inputSchema, properties: { ...spec.inputSchema.properties, [QUOTE_ARG]: QUOTE_SCHEMA } } }
     : spec;
+  const methodBrief = builtinMap.has("skill_read") ? methodForTurn(trigger, user) : "";
   return {
-    bot, user, depth, signal, generation: bot.generation,
-    system: buildSystemPrompt(bot, user, { connectorNames, nativeAccounts: nativeAll.filter((a) => a.status === "ready").map((a) => `${a.name}${a.identity ? ` (${a.identity})` : ""}`), nativeNeedsSignIn: nativeAll.filter((a) => a.status !== "ready").map((a) => a.name), browser: browserAvailable(), shell: shellAvailable(), linux: computerKind() === "linux", images: !!imageServiceFor(user.id), video, higgsfield: video === "connector" ? higgsfieldFor(user.id)?.name : undefined }),
+    bot, user, depth, signal, generation: bot.generation, methodBrief,
+    system: buildSystemPrompt(bot, user, { methodBrief, connectorNames, nativeAccounts: nativeAll.filter((a) => a.status === "ready").map((a) => `${a.name}${a.identity ? ` (${a.identity})` : ""}`), nativeNeedsSignIn: nativeAll.filter((a) => a.status !== "ready").map((a) => a.name), browser: browserAvailable(), shell: shellAvailable(), linux: computerKind() === "linux", images: !!imageServiceFor(user.id), video, higgsfield: video === "connector" ? higgsfieldFor(user.id)?.name : undefined }),
     // Sorted so the tool list is byte-identical from call to call, which keeps provider caches warm.
     tools: [...builtins.map((b) => b.spec), ...remoteTools.map((r) => r.spec), ...nativeTools.map((r) => r.spec)].map(withQuote).sort((a, b) => a.name.localeCompare(b.name)),
     modelRef,
@@ -461,7 +465,7 @@ async function engineFallback(bot: BotRecord, user: UserRecord, trigger: Exclude
     noteFallback(bot, o.failure, bot.model, o.backup, thread);
     audit(user.id, "system", `${bot.name}: ${tool} failed (${clip(o.failure, 160)}), switched to the backup model ${o.backup}`, bot.id);
   }
-  const turn = await newTurn(bot, user, failed.depth, failed.signal);
+  const turn = await newTurn(bot, user, failed.depth, failed.signal, false, trigger);
   turn.thread = thread;
   turn.modelRef = o.backup;
   turn.ask = failed.ask;
@@ -598,7 +602,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       if (!held) return;
       turn = await newTurn(bot, user, held.depth, controller.signal);
       // The paused request must be continued with exactly the prompt and tools it started with.
-      turn.system = held.system; turn.tools = held.tools; turn.modelRef = held.modelRef; turn.tainted = !!held.tainted; turn.hosts = new Set(held.hosts ?? []);
+      turn.methodBrief = held.methodBrief; turn.system = held.system; turn.tools = held.tools; turn.modelRef = held.modelRef; turn.tainted = !!held.tainted; turn.hosts = new Set(held.hosts ?? []);
       turn.appUrls = new Set(held.appUrls ?? []); turn.thread = held.thread ?? 0;
       turn.origin = held.origin ?? "resume"; turn.spendKey = held.spendKey; turn.channel = held.channel; turn.ruleScope = held.ruleScope; turn.ask = held.ask;
       if (turn.spendKey) beginScope(botId, turn.spendKey);
@@ -607,7 +611,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
     } else {
       if (isEngineRef(bot.model)) {
         const depth = trigger.kind === "bot" ? trigger.depth : trigger.kind === "system" ? trigger.depth ?? 0 : 0;
-        turn = await newTurn(bot, user, depth, controller.signal, true);
+        turn = await newTurn(bot, user, depth, controller.signal, true, trigger);
         turn.thread = thread;
         if (goalRound) turn.goalId = goalRound.id;
         turn.origin = originOf(trigger);
@@ -672,7 +676,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
         void screen.ready(botId, user.id).catch((err) => console.error(`[screen ready ${botId}]`, (err as Error)?.message ?? err));
       if (!thread) await compactIfNeeded(bot).catch((err) => console.error("[compaction]", err));
       const depth = trigger.kind === "bot" ? trigger.depth : trigger.kind === "system" ? trigger.depth ?? 0 : 0;
-      turn = await newTurn(bot, user, depth, controller.signal);
+      turn = await newTurn(bot, user, depth, controller.signal, false, trigger);
       turn.thread = thread;
       if (trigger.kind === "bot" && trigger.ask) turn.ask = trigger.ask;
       turn.tainted = startsTainted(trigger);
@@ -950,7 +954,7 @@ async function modelLoop(turn: Turn) {
     carry = null;
     const call = () => provider.runTurn({
       // The turn's stop, and "Switch AI" for this call only (watch.ts).
-      model, system: turn.system, tools: requestingReport ? [] : turn.tools, effort: bot.effort as Effort, conversationKey: `${bot.id}-${turn.thread || 0}`, userId: turn.user.id, webSearch: !requestingReport && !bot.disabledTools.includes("web"), signal: callSignal(bot.id, turn.signal),
+      model, system: turn.system, methodBrief: turn.methodBrief, tools: requestingReport ? [] : turn.tools, effort: bot.effort as Effort, conversationKey: `${bot.id}-${turn.thread || 0}`, userId: turn.user.id, webSearch: !requestingReport && !bot.disabledTools.includes("web"), signal: callSignal(bot.id, turn.signal),
       freeRelay: freeRelay && nextFree() >= 0,
       // Old pictures dropped (only the latest screenshots of this turn are sent again), old long tool results pruned.
       messages: prepareMessages(history.load(bot.id, turn.generation, turn.thread)),
@@ -1115,7 +1119,7 @@ async function modelLoop(turn: Turn) {
       // The live step counter (B-7): every tool call announced in this turn.
       setLive(turn.user.id, bot.id, { steps: (getLive(bot.id).steps ?? 0) + 1 });
     }
-    const outcome = await processCalls(turn, { system: turn.system, tools: turn.tools, modelRef: turn.modelRef, pending: calls, results: [], stepSeq, generation: turn.generation, approvalId: "", depth: turn.depth, endTurn: false, thread: turn.thread });
+    const outcome = await processCalls(turn, { system: turn.system, methodBrief: turn.methodBrief, tools: turn.tools, modelRef: turn.modelRef, pending: calls, results: [], stepSeq, generation: turn.generation, approvalId: "", depth: turn.depth, endTurn: false, thread: turn.thread });
     if (turn.loopStop) {
       const w = turn.loopStop;
       const why = tr(loc, w.kind === "fail" ? "the tool {tool} failed {n} times in a row" : "the tool {tool} returned exactly the same result {n} times in a row", { tool: w.tool, n: w.count });
@@ -1663,12 +1667,6 @@ export function afterTool(turn: Turn, call: ToolUseBlock, out: ToolOutput): Tool
 /** Full http(s) addresses in a piece of text, without trailing punctuation or quotes. */
 export function urlsIn(s: string): string[] {
   return [...s.matchAll(/https?:\/\/[^\s<>"'`]+/gi)].map((m) => m[0].replace(/[),.;:!?\]}]+$/, "")).slice(0, 50);
-}
-
-/** The reactions the user left on this bot's messages since its last turn here, as one line for the model. */
-function feedbackNote(bot: BotRecord, thread: number): string {
-  const notes = feedback.take(bot.id, bot.generation, thread);
-  return notes.length ? `[Feedback since your last turn, for your information only: ${notes.join(" ")}]` : "";
 }
 
 /** After a restart, bots whose turn was cut off pick their work back up — carefully if they had already acted. */
