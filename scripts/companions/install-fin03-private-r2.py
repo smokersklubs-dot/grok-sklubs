@@ -15,8 +15,22 @@ KEY_MOODS = set("idle wave joy think sleep talk look_left look_right surprised l
 ALL_MOODS = KEY_MOODS | set("look_up look_down shy curious sad pout yawn excited peekaboo talk_happy rock finger_guns shaka dab swagger heart_hands ninja_seals ninja_zen".split())
 
 def digest(path):
-    with path.open("rb") as f:
-        return hashlib.file_digest(f, "sha256").hexdigest(), path.stat().st_size
+    # Large archive reads can be briefly denied by antivirus scanning (and flaky volumes drop
+    # reads mid-file); the same file reads fine moments later. Read in 1 MiB chunks and retry
+    # OSError for up to ~3 minutes instead of failing the whole run.
+    import time
+    for attempt in range(90):
+        try:
+            h = hashlib.sha256()
+            with path.open("rb") as f:
+                for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                    h.update(chunk)
+            return h.hexdigest(), path.stat().st_size
+        except OSError:
+            if attempt == 89:
+                raise
+            print("digest: unreadable file, retrying:", path.name, flush=True)
+            time.sleep(2)
 
 def artifact(root, aid, sha, size=None):
     if not isinstance(aid, int) or not re.fullmatch("[a-f0-9]{64}", sha):
