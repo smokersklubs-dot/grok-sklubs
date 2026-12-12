@@ -33,3 +33,16 @@ Procédure commune à tous les bots du Studio. Pour une commande musicale, prép
 - https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e
 
 Procédure originale. Ces références ne sont pas des plugins installés. Aucun compte externe ni abonnement n’est requis pour utiliser une piste locale.
+
+## Choisir une vraie production musicale
+
+Quand le brief appelle une chanson ou une instru produite, comparer à niveau sonore égal deux ou trois pistes dont la provenance est connue, sur les mêmes images. Favoriser un morceau abouti avec intro, motif identifiable, variations et fin exploitable. Un métronome, une boucle de grosse caisse ou un brouillon MIDI ne suffisent pas. Une voix chantée est possible si le brief et les droits le permettent. Prévoir une version instrumentale sous les dialogues.
+
+- Rap et hip-hop des années 2010. Chercher un jeu de batterie avec variations, une basse qui répond au piano ou aux cuivres et un refrain enrichi. Couper le décor sur les accents, préserver les gestes.
+- R&B. Essayer un piano électrique, des accords enrichis, une guitare expressive et une basse souple. Garder du silence entre les interventions et laisser les plans respirer.
+- Rap actuel. Écouter des références datées du marché demandé avant toute affirmation sur les classements. Repérer le débit, les silences, les changements de batterie et la place du grave. Composer un autre thème et un nouveau rythme.
+- Classique. Chercher une interprétation expressive et une cadence qui tombe sur la révélation. Vérifier séparément la composition, l’arrangement et les droits sur l’enregistrement. Suivre les respirations de l’interprète sans imposer une grille fixe.
+
+Pour une référence YouTube, relever les caractéristiques générales et créer un morceau indépendant ou obtenir les autorisations requises. Une modification de hauteur ou de tempo ne prouve aucun droit. Conserver titre, auteur, lien source, licence datée, attribution, supports et usage publicitaire autorisés. Un nom de fichier ou un manifeste automatique ne suffit pas.
+
+Écouter le début, le milieu et la fin, puis toute la sélection. Rechercher voix parasites, tags de producteur, coupures, boucles et saturation. Comparer les empreintes des fichiers entre épisodes puis leurs signaux décodés si une même piste semble réencodée ou raccourcie. Éviter les répétitions involontaires. Conserver le son des machines en ponctuation. Contrôler dans le MP4 que la musique retenue reste audible.
