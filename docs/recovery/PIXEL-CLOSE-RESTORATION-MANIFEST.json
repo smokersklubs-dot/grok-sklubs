@@ -1,0 +1,463 @@
+{
+  "source_commit": "c06fb3ed2bd8d3b03969c4d34724aaff925f06b0",
+  "base_commit": "3256057445c2248809b803f1fa0598bd7f1d7a1a",
+  "policy": "Exact Git blobs; no replacement of FIN03 files; historical server code stored outside runtime; UI routes not activated yet",
+  "files": [
+    {
+      "source": "server/src/agent/missiontools.ts",
+      "path": "docs/recovery/pixel-close-original/server/src/agent/missiontools.ts.txt",
+      "sha": "dd354a36635744ff7ef8c5fda8f9089bc9b854d8",
+      "mode": "100644"
+    },
+    {
+      "source": "server/src/appsroutes.ts",
+      "path": "docs/recovery/pixel-close-original/server/src/appsroutes.ts.txt",
+      "sha": "7594194618b7cd8856931363b18f744b7fcd7309",
+      "mode": "100644"
+    },
+    {
+      "source": "server/src/apptypes.ts",
+      "path": "server/src/apptypes.ts",
+      "sha": "12b1363fc5d37a03041fe3492acda1ee00be0e09",
+      "mode": "100644"
+    },
+    {
+      "source": "server/src/capabilityprojection.ts",
+      "path": "docs/recovery/pixel-close-original/server/src/capabilityprojection.ts.txt",
+      "sha": "8415197e93ae47c4f9a5ba45f5f8f40b3ff79965",
+      "mode": "100644"
+    },
+    {
+      "source": "server/src/clientshared/capabilities.ts",
+      "path": "server/src/clientshared/capabilities.ts",
+      "sha": "b991f0696a141f3900e613e847e76bf3cdacfd55",
+      "mode": "100644"
+    },
+    {
+      "source": "server/src/clientshared/optionscatalog.ts",
+      "path": "server/src/clientshared/optionscatalog.ts",
+      "sha": "211b4fda73a3f26758547031373c420abb284ae7",
+      "mode": "100644"
+    },
+    {
+      "source": "server/src/clientshared/workpaths.ts",
+      "path": "server/src/clientshared/workpaths.ts",
+      "sha": "6567bb7965a6903b4a47d1a67a9beec49002060f",
+      "mode": "100644"
+    },
+    {
+      "source": "server/src/knowledgeroutes.ts",
+      "path": "docs/recovery/pixel-close-original/server/src/knowledgeroutes.ts.txt",
+      "sha": "453bf7364cdde8966f0d7e567c5ed97079e691c4",
+      "mode": "100644"
+    },
+    {
+      "source": "server/src/knowledgetypes.ts",
+      "path": "server/src/knowledgetypes.ts",
+      "sha": "265a8fbcbdde2fa04303e172e40f867408ea7f4a",
+      "mode": "100644"
+    },
+    {
+      "source": "server/src/missioni18n.ts",
+      "path": "docs/recovery/pixel-close-original/server/src/missioni18n.ts.txt",
+      "sha": "b24a605498313eec0a59f19a00614ecf121ee2b3",
+      "mode": "100644"
+    },
+    {
+      "source": "server/src/missionroutes.ts",
+      "path": "docs/recovery/pixel-close-original/server/src/missionroutes.ts.txt",
+      "sha": "895100d804fbee0071e62da31ba523d5542680e9",
+      "mode": "100644"
+    },
+    {
+      "source": "server/src/missions.ts",
+      "path": "docs/recovery/pixel-close-original/server/src/missions.ts.txt",
+      "sha": "98b9da0977785b74a3c9061a8754a8a7086458e4",
+      "mode": "100644"
+    },
+    {
+      "source": "server/src/missiontypes.ts",
+      "path": "server/src/missiontypes.ts",
+      "sha": "e68fc1a96900f7f5929f0959e66d5a90bcb2007e",
+      "mode": "100644"
+    },
+    {
+      "source": "server/src/workcore.ts",
+      "path": "docs/recovery/pixel-close-original/server/src/workcore.ts.txt",
+      "sha": "c8f6a98bfbabaec0cd774f438ba8173fe156cacf",
+      "mode": "100644"
+    },
+    {
+      "source": "server/src/workcreations.ts",
+      "path": "docs/recovery/pixel-close-original/server/src/workcreations.ts.txt",
+      "sha": "e2752d1d96c116d48f642075b538b9ef23256f40",
+      "mode": "100644"
+    },
+    {
+      "source": "web/scripts/agent-profile.test.mjs",
+      "path": "web/scripts/agent-profile.test.mjs",
+      "sha": "13d56c69924d60b5fc8339fd5920e599e3817140",
+      "mode": "100644"
+    },
+    {
+      "source": "web/scripts/apps-knowledge.test.mjs",
+      "path": "web/scripts/apps-knowledge.test.mjs",
+      "sha": "de852eec8e5c1a1ad2e3e284e5d05f063a57e3d3",
+      "mode": "100644"
+    },
+    {
+      "source": "web/scripts/atelier.test.mjs",
+      "path": "web/scripts/atelier.test.mjs",
+      "sha": "17c9df8236914fe7aa274c2c0e34093ebe7746af",
+      "mode": "100644"
+    },
+    {
+      "source": "web/scripts/capabilities.test.mjs",
+      "path": "web/scripts/capabilities.test.mjs",
+      "sha": "c25e2786cfeaa84f8e57d4f83ecb3dd3d6e2610c",
+      "mode": "100644"
+    },
+    {
+      "source": "web/scripts/capability-client.test.mjs",
+      "path": "web/scripts/capability-client.test.mjs",
+      "sha": "f50446e479216d08f7419662419dafb4e3b55670",
+      "mode": "100644"
+    },
+    {
+      "source": "web/scripts/destinations.test.mjs",
+      "path": "web/scripts/destinations.test.mjs",
+      "sha": "3345301191548713afa0f72c03fbb43ae2e89784",
+      "mode": "100644"
+    },
+    {
+      "source": "web/scripts/missions-ui.test.mjs",
+      "path": "web/scripts/missions-ui.test.mjs",
+      "sha": "9e739da8629cc43c3a8d5517bf4a6d72e80d8da2",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/components/AgentProfile.css",
+      "path": "web/src/components/AgentProfile.css",
+      "sha": "c8a4840ad1a6d5660c9d8972af130aa3b14b1f7e",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/components/AgentProfile.tsx",
+      "path": "web/src/components/AgentProfile.tsx",
+      "sha": "90084f04888aac99384b50e3712bcde14d217795",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/components/AgentProfileSections.tsx",
+      "path": "web/src/components/AgentProfileSections.tsx",
+      "sha": "ef7150ff6c7496e9dd2212c5e45136b702287343",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/components/AgentsView.tsx",
+      "path": "web/src/components/AgentsView.tsx",
+      "sha": "eb137e7e14f9c4d7db4e481aea72b1fc147f0071",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/components/AppPage.tsx",
+      "path": "web/src/components/AppPage.tsx",
+      "sha": "88b2463852bf29c74a328575aeb9ed86fe1dbe4f",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/components/AppsKnowledge.css",
+      "path": "web/src/components/AppsKnowledge.css",
+      "sha": "bea77173e5e326cb24d88028e4a8766e3f069310",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/components/AppsView.tsx",
+      "path": "web/src/components/AppsView.tsx",
+      "sha": "0136c97483563e01cf24a3109421a503b4832bac",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/components/Atelier.css",
+      "path": "web/src/components/Atelier.css",
+      "sha": "ee1b5264ba8bcf283db5c2a7f768a5293e465b59",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/components/Atelier.tsx",
+      "path": "web/src/components/Atelier.tsx",
+      "sha": "2a31a01fd760a34283055e431e94d3b582d8b708",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/components/AtelierCode.tsx",
+      "path": "web/src/components/AtelierCode.tsx",
+      "sha": "7900b90815f09be5d7f2722062a4caa6f9d8b02b",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/components/AtelierPreview.tsx",
+      "path": "web/src/components/AtelierPreview.tsx",
+      "sha": "5a294dddfdc8736dc3d00a048207453cb8c7f9d4",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/components/AtelierVersions.tsx",
+      "path": "web/src/components/AtelierVersions.tsx",
+      "sha": "3660bb63309a894d2ddd28199b1a3b0c329dd293",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/components/Capability.tsx",
+      "path": "web/src/components/Capability.tsx",
+      "sha": "b7b472d7ea94262923ab0833d19cb0fe4b7b6b70",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/components/ConversationMission.tsx",
+      "path": "web/src/components/ConversationMission.tsx",
+      "sha": "b735b57eb31c7f79115c1eec89375fe3f78cb27b",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/components/CreationPage.tsx",
+      "path": "web/src/components/CreationPage.tsx",
+      "sha": "9811b157f1fef0069b31e987813c858770951bdc",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/components/CreationVersion.tsx",
+      "path": "web/src/components/CreationVersion.tsx",
+      "sha": "0a03bd0854a4a52b247dad33372df9ef2e08d701",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/components/CreationsView.tsx",
+      "path": "web/src/components/CreationsView.tsx",
+      "sha": "c4086b39976ed72102fdd1cf91bcfd54df433597",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/components/DestinationNav.tsx",
+      "path": "web/src/components/DestinationNav.tsx",
+      "sha": "534526c64842ef3b47dadac2f3e0070a2b8e0551",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/components/KnowledgeSource.tsx",
+      "path": "web/src/components/KnowledgeSource.tsx",
+      "sha": "ef9efa090c002c7015671903f2c84cf6f5ce4abf",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/components/KnowledgeView.tsx",
+      "path": "web/src/components/KnowledgeView.tsx",
+      "sha": "10ab8bddf4e9d97938d28fc06d8d916232fcfa14",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/components/MissionEdit.tsx",
+      "path": "web/src/components/MissionEdit.tsx",
+      "sha": "b75c11574170e4a9cf25a9c362c244d2b27e8d95",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/components/MissionFromMessage.tsx",
+      "path": "web/src/components/MissionFromMessage.tsx",
+      "sha": "5c903a5cec823764e6e947e9030d23d36b56f808",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/components/MissionPage.tsx",
+      "path": "web/src/components/MissionPage.tsx",
+      "sha": "92b976ee4a12231c912de0f49513195fcf128418",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/components/MissionsView.tsx",
+      "path": "web/src/components/MissionsView.tsx",
+      "sha": "9f91c3f1a8c062c5f302e0ce580c89b6996cb0e2",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/components/PaletteWork.tsx",
+      "path": "web/src/components/PaletteWork.tsx",
+      "sha": "75f971b3b882bc4f010604cd3a49fd1c26f6ffb6",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/components/TeamCards.tsx",
+      "path": "web/src/components/TeamCards.tsx",
+      "sha": "34d92ab29065d6e2a46afb974536da3cc946c5c6",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/components/Work.css",
+      "path": "web/src/components/Work.css",
+      "sha": "4ddcb0bdafdbbe4d68cb0cad8b7afe6f28469da8",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/components/WorkParts.tsx",
+      "path": "web/src/components/WorkParts.tsx",
+      "sha": "2d66b1e5eaa01527dd8136c32e605df4a3252d9e",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/dev/appsKnowledgeFixtures.ts",
+      "path": "web/src/dev/appsKnowledgeFixtures.ts",
+      "sha": "33265ab00a14f891b307991714eb5b5e6463a1ca",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/dev/atelierFixtures.ts",
+      "path": "web/src/dev/atelierFixtures.ts",
+      "sha": "ce864b388ebaf1244280fc7db7aeadc42a27cf8e",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/dev/workFixtures.ts",
+      "path": "web/src/dev/workFixtures.ts",
+      "sha": "494f2b290f521f4d5b19dcbae5ec8a4bdaf0fe3b",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/lib/agentProfile.ts",
+      "path": "web/src/lib/agentProfile.ts",
+      "sha": "54ccef000a0fe0d72d7858139f8529b030f24985",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/lib/appsKnowledge.ts",
+      "path": "web/src/lib/appsKnowledge.ts",
+      "sha": "e33ad10052a7196256c098f3c4c7f0de17124f5c",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/lib/atelier.ts",
+      "path": "web/src/lib/atelier.ts",
+      "sha": "51414b80d9e8dad8ea14814fbdc29af081a7f200",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/lib/atelierApi.ts",
+      "path": "web/src/lib/atelierApi.ts",
+      "sha": "8ef4831ce10378f2f224ee0cc2dddc581e42f527",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/lib/capabilities.ts",
+      "path": "web/src/lib/capabilities.ts",
+      "sha": "4a49616fdb769eca1d0735d79e7185f771124238",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/lib/capabilityClient.ts",
+      "path": "web/src/lib/capabilityClient.ts",
+      "sha": "74e01ce10914069f270cd96bc8e116bb7e0330df",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/lib/destinations.ts",
+      "path": "web/src/lib/destinations.ts",
+      "sha": "88d4da967090d23bae3d9cebbedd469a42c87a97",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/lib/missionView.ts",
+      "path": "web/src/lib/missionView.ts",
+      "sha": "8f509a0f4e3581b9be2fcce0b0f080f2810b2c8f",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/lib/useAtelier.ts",
+      "path": "web/src/lib/useAtelier.ts",
+      "sha": "abbc484bcd1dc320385bc60f9eb0d6dd47d45209",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/lib/useRoute.ts",
+      "path": "web/src/lib/useRoute.ts",
+      "sha": "d315394e28385350ca9b519346ec9452782376f7",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/lib/useServerData.ts",
+      "path": "web/src/lib/useServerData.ts",
+      "sha": "d98ee4bdc836222ff5e9bc67cb864e30fb44ebb4",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/lib/useWorkData.ts",
+      "path": "web/src/lib/useWorkData.ts",
+      "sha": "374f1d09e6d4112d8eb505e7bdcfb41f0bd66747",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/lib/useWorkRevision.ts",
+      "path": "web/src/lib/useWorkRevision.ts",
+      "sha": "b24e1dcb1bf9ef7e113e1ba2e2eed86703617957",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/lib/workApi.ts",
+      "path": "web/src/lib/workApi.ts",
+      "sha": "64804495f545e6f2b13c1115124acf5058a9a683",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/lib/workEvents.ts",
+      "path": "web/src/lib/workEvents.ts",
+      "sha": "ccda6254b0d8b58295df84ec298b4e16957b7cec",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/lib/workRoute.ts",
+      "path": "web/src/lib/workRoute.ts",
+      "sha": "ca2c1288e2b4fa3cf100a40b7d9851a54f268934",
+      "mode": "100644"
+    },
+    {
+      "source": "web/src/styles/destinations.css",
+      "path": "web/src/styles/destinations.css",
+      "sha": "c099490a60f0bf468680de34247db9370561064f",
+      "mode": "100644"
+    },
+    {
+      "source": "docs/experience/MISE-EN-OEUVRE.md",
+      "path": "docs/experience/MISE-EN-OEUVRE.md",
+      "sha": "e5b83a7e5709b1a5046e63addf1503623d1e8282",
+      "mode": "100644"
+    },
+    {
+      "source": "docs/experience/MISSIONS-CREATIONS.md",
+      "path": "docs/experience/MISSIONS-CREATIONS.md",
+      "sha": "21bf8fe1cb6a9e9a6d497acde8eab517b298f361",
+      "mode": "100644"
+    },
+    {
+      "source": "server/test/capability-projection.test.ts",
+      "path": "docs/recovery/pixel-close-original/server/test/capability-projection.test.ts.txt",
+      "sha": "912a3dff54322cfdd73a2b6beedfbdda0b933c25",
+      "mode": "100644"
+    },
+    {
+      "source": "server/test/missions-creations.test.ts",
+      "path": "docs/recovery/pixel-close-original/server/test/missions-creations.test.ts.txt",
+      "sha": "166f5fb8231d6ef7217ddc0360f7b98c20b5ced4",
+      "mode": "100644"
+    },
+    {
+      "source": "server/test/missions-migration.test.ts",
+      "path": "docs/recovery/pixel-close-original/server/test/missions-migration.test.ts.txt",
+      "sha": "87f728d6c00f7c18ed6e2db897da77af618c86e7",
+      "mode": "100644"
+    },
+    {
+      "source": "server/src/migrations/038-missions-creations.ts",
+      "path": "docs/recovery/pixel-close-original/server/src/migrations/038-missions-creations.ts.txt",
+      "sha": "8ca354d32388f89d9987888f4bf3db1b5c99be21",
+      "mode": "100644"
+    }
+  ]
+}

@@ -1,0 +1,120 @@
+import { useMemo, useState } from "react";
+import { useT, type Key } from "../i18n";
+import { useStore } from "../store";
+import { activeFilters, CREATION_KIND_ICON, filterCreations, fileSource, NO_CREATION_FILTER, PERIODS, type CreationFilter, type Period } from "../lib/missionView";
+import { useCreationList, useMissionList } from "../lib/useWorkData";
+import { openCreation, useWorkRoute } from "../lib/workRoute";
+import { relTime } from "../lib/format";
+import type { CreationKind, CreationStatus, CreationSummary } from "../types";
+import { CREATION_KINDS, CREATION_STATUSES } from "../../../server/src/missiontypes";
+import { CreationPage } from "./CreationPage";
+import { DestinationHeader } from "./DestinationNav";
+import { Icon, type IconName } from "./Icon";
+import { BotName, CreationStatusChip, FilterSelect, KindLabel, SearchField } from "./WorkParts";
+import { Empty, ErrorNote, IconButton, Loading, useTick } from "./ui";
+import "./Work.css";
+
+/**
+ * The « Créations » destination (docs/experience/MISSIONS-CREATIONS.md): the catalogue of results — documents, code,
+ * pages, artifacts, pictures, videos… — each with its kind, status, current version and mission, a thumbnail when its
+ * current version has a picture, a video or a page. Filters: mission, agent, kind, status, date; and words. A card opens
+ * the création's page (`?view=creations&creation=<id>`, resolver `/creations/<id>`). The shared documents (LiveDocs)
+ * stay a tab of this destination.
+ */
+export function CreationsView() {
+  const open = useWorkRoute((s) => s.creation);
+  const version = useWorkRoute((s) => s.version);
+  return open ? <CreationPage key={open} id={open} versionId={version} /> : <CreationCatalogue />;
+}
+
+function CreationCatalogue() {
+  const t = useT();
+  const bots = useStore((s) => s.bots);
+  const online = useStore((s) => s.online);
+  const list = useCreationList();
+  const missions = useMissionList();
+  const [filter, setFilter] = useState<CreationFilter>(NO_CREATION_FILTER);
+  const now = useTick(60_000);
+  const all = list.data ?? [];
+  const shown = useMemo(() => filterCreations(all, filter, now), [all, filter, now]);
+  const set = (p: Partial<CreationFilter>) => setFilter((f) => ({ ...f, ...p }));
+  const botIds = [...new Set(all.map((c) => c.botId))];
+  const missionIds = new Set(all.map((c) => c.missionId).filter(Boolean));
+  const missionOptions = (missions.data ?? []).filter((m) => missionIds.has(m.id)).map((m) => ({ value: m.id, label: m.title }));
+
+  return (
+    <section className="main dest-page work-view creations-view" aria-labelledby="creations-title">
+      <DestinationHeader titleId="creations-title" title={t("dest.creations")} lead={t("creations.lead")} actions={<IconButton icon="refresh" label={t("creations.refresh")} onClick={list.reload} />} />
+      <div className="dest-body">
+        <div className="work-toolbar">
+          <div className="work-filters">
+            <SearchField value={filter.q} onChange={(q) => set({ q })} label={t("creations.search")} />
+            <FilterSelect label={t("creations.filter.mission")} value={filter.missionId ?? ""} options={[{ value: "none", label: t("creations.noMission") }, ...missionOptions]} onChange={(v) => set({ missionId: v || null })} />
+            <FilterSelect label={t("missions.filter.agent")} value={filter.botId ?? ""} options={botIds.map((id) => ({ value: id, label: bots[id]?.name ?? t("common.removedBot") }))} onChange={(v) => set({ botId: v || null })} />
+            <FilterSelect label={t("creations.filter.kind")} value={filter.kind ?? ""} options={CREATION_KINDS.map((k) => ({ value: k, label: t(`creation.kind.${k}` as Key) }))} onChange={(v) => set({ kind: (v || null) as CreationKind | null })} />
+            <FilterSelect label={t("creations.filter.status")} value={filter.status ?? ""} options={CREATION_STATUSES.map((s) => ({ value: s, label: t(`creation.status.${s}` as Key) }))} onChange={(v) => set({ status: (v || null) as CreationStatus | null })} />
+            <FilterSelect label={t("creations.filter.date")} value={filter.period === "all" ? "" : filter.period} options={PERIODS.filter((p) => p !== "all").map((p) => ({ value: p, label: t(`creations.period.${p}` as Key) }))} onChange={(v) => set({ period: (v || "all") as Period })} />
+            {activeFilters(filter) > 0 && <button type="button" className="btn btn-small btn-ghost" onClick={() => setFilter(NO_CREATION_FILTER)}>{t("work.filter.clear")}</button>}
+          </div>
+        </div>
+
+        {!online && <p className="home-offline" role="status"><Icon name="alert" size={16} /><span>{list.loadedAt ? t("home.offlineSince", { time: relTime(list.loadedAt, now) }) : t("home.offline")}</span></p>}
+        {list.error && <div className="home-error"><ErrorNote>{list.error}</ErrorNote><button type="button" className="btn btn-small" onClick={list.reload}>{t("cap.action.retry")}</button></div>}
+        {list.loading && !list.data && <Loading label={t("creations.loading")} />}
+        {list.data && all.length === 0 && (
+          <div className="work-empty">
+            <Empty icon="layers" title={t("creations.emptyTitle")}>{t("creations.emptyText")}</Empty>
+            <button type="button" className="btn btn-small btn-ghost" onClick={() => useStore.getState().setView("docs")}><Icon name="file" size={15} />{t("creations.openDocs")}</button>
+          </div>
+        )}
+        {list.data && all.length > 0 && shown.length === 0 && (
+          <div className="work-empty">
+            <Empty icon="search" title={t("creations.noMatch")}>{t("work.noMatchText")}</Empty>
+            <button type="button" className="btn btn-small btn-ghost" onClick={() => setFilter(NO_CREATION_FILTER)}>{t("work.filter.clear")}</button>
+          </div>
+        )}
+        {shown.length > 0 && <ul className="creation-grid" aria-label={t("dest.creations")}>{shown.map((c) => <li key={c.id}><CreationCard c={c} now={now} missionTitle={missions.data?.find((m) => m.id === c.missionId)?.title} /></li>)}</ul>}
+      </div>
+    </section>
+  );
+}
+
+/** A thumbnail of the current version when it has a picture (or a render of one); the kind's icon otherwise. */
+export const CREATION_ART: Partial<Record<CreationKind, string>> = {
+  code: "web", app: "apps", artifact: "layers", page: "web", image: "image", video: "video",
+};
+
+function CreationThumb({ c }: { c: CreationSummary }) {
+  const [failed, setFailed] = useState(false);
+  const [artFailed, setArtFailed] = useState(false);
+  const art = c.cover?.media === "video" ? "video" : c.cover?.media === "page" ? "web" : CREATION_ART[c.kind];
+  const src = c.cover && c.cover.media === "image" ? fileSource(c.botId, c.id, c.cover) : null;
+  const icon: IconName = c.cover?.media === "video" ? "film" : c.cover?.media === "page" ? "globe" : (CREATION_KIND_ICON[c.kind] as IconName);
+  return (
+    <span className={`creation-thumb is-${c.kind}`} aria-hidden="true">
+      {src && !failed ? <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} /> : art && !artFailed ? <img className="xfield-thumb-art" src={`/xfield/icons/${art}-192.webp`} alt="" loading="lazy" decoding="async" onError={() => setArtFailed(true)} /> : <Icon name={icon} size={26} />}
+    </span>
+  );
+}
+
+export function CreationCard({ c, now, missionTitle }: { c: CreationSummary; now: number; missionTitle?: string }) {
+  const t = useT();
+  return (
+    <button type="button" className="work-card creation-card" onClick={() => openCreation(c.id)} data-creation={c.id}>
+      <CreationThumb c={c} />
+      <span className="creation-card-body">
+        <span className="work-card-title">{c.title}</span>
+        <span className="work-card-meta">
+          <KindLabel kind={c.kind} />
+          <CreationStatusChip status={c.status} />
+        </span>
+        <span className="work-card-meta">
+          <BotName botId={c.botId} size={18} />
+          <span className="work-meta-item">{c.versionCount ? t("creations.version", { n: c.versionCount }) : t("creations.noVersion")}</span>
+        </span>
+        {missionTitle && <span className="work-meta-item creation-card-mission"><Icon name="target" size={13} /><span className="truncate">{missionTitle}</span></span>}
+        <span className="work-card-when">{t("missions.updated", { time: relTime(c.updatedAt, now) })}</span>
+      </span>
+    </button>
+  );
+}
