@@ -39,6 +39,7 @@ export const videoWorkflowTool: BuiltinTool = {
     inputSchema: { type: "object", properties: {
       id: { type: "string", enum: [...animationSources.map(s => s.id), ...videoWorkflows.map(w => w.id), ...studioSourceCatalog.map(w => w.id)] },
       phase: { type: "string", enum: Object.keys(productionPhases), description: "Show production guidance and the relevant shared skills." },
+      skill_file: { type: "string", description: "Exact filename of a bundled companion listed in the shared skill." },
       skill_id: { type: "string", description: "Read a skill ID listed in the production guide." },
       source_page: { type: "integer", minimum: 1, description: "Page of a native technique's upstream guide. Omit to show the summary." },
     } },
@@ -49,6 +50,10 @@ export const videoWorkflowTool: BuiltinTool = {
       const id = findProductionSkill(a.skill_id);
       const entry = id && readLibrarySkill(id, c.user.locale);
       if (!entry) return { content: "Choose a shared skill ID from the video production guide.", isError: true };
+      if (a.skill_file !== undefined) {
+        const file = entry.files.find(item => item.path === a.skill_file);
+        return file ? { content: file.content, summary: file.path } : { content: "Unknown shared skill file.", isError: true };
+      }
       return { summary: entry.title, content: [entry.title, entry.licence, entry.notice, entry.body].join("\n\n") };
     }
     if (a.phase !== undefined) {

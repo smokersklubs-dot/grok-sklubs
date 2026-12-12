@@ -14,8 +14,8 @@ export const productionPhases = {
   },
   montage: {
     skills: ["video-github", "frontend-design", "code-sobre"],
-    fr: "Ouvre le montage éditable avec le rush et ses sous-titres réels. Utilise le catalogue pour les sources et effets adaptés. Coupe au rythme mesuré si demandé. Corrige les zones de sécurité, le mixage et les fondus en prévisualisation.",
-    en: "Open the editable timeline with the rush and its measured captions. Use the source and effects catalog. Cut to measured beats when requested. Review safe areas, sound mix and fades.",
+    fr: "Lis video-github pour la méthode de montage. Utilise la feuille de montage de production.md pour vérifier les timecodes de la séquence et les points d’entrée des rushs. Utilise le catalogue pour les sources et effets adaptés. Coupe au rythme mesuré si demandé. Corrige les zones de sécurité, le mixage et les fondus en prévisualisation.",
+    en: "Read video-github for the editing method. Use the edit sheet in production.md to check sequence times and source in-points. Use the source and effects catalog. Cut to measured beats when requested. Review safe areas, sound mix and fades.",
   },
   validation: {
     skills: ["guides-composants-web", "accessibilite-mesuree", "testeur-de-site", "relecture-de-code"],
@@ -23,7 +23,7 @@ export const productionPhases = {
     en: "Review the beginning, middle, end and cuts in the rendered file. Check captions, voice, fades and duration. For pages and controls, test keyboard, mobile, contrast and errors.",
   },
   livraison: {
-    skills: ["pages-soignees", "modeles-de-pages", "seo-contenu", "seo-visibilite-ia", "seo-local", "lecons-de-mon-travail"],
+    skills: ["pages-soignees", "modeles-de-pages", "seo-contenu", "seo-visibilite-ia", "seo-local", "lecons-de-mon-travail", "skill-distill"],
     fr: "Livre le MP4, la version éditable et les sous-titres disponibles. Si une page publique est demandée, adapte la présentation, la transcription et les informations locales au public. Archive les choix de production avec l’accord du propriétaire.",
     en: "Deliver the MP4, editable version and available caption tracks. If a public page is requested, tailor its presentation, transcript and any local information to the audience. Record production decisions with the owner's approval.",
   },
