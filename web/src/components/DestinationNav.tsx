@@ -111,13 +111,13 @@ export function DestinationTabs() {
 }
 
 /** The header of the destinations' own pages: the phone's menu button, the title (display face), a lead line, actions. */
-export function DestinationHeader({ titleId, title, lead, highlight, actions }: { titleId: string; title: string; lead?: string; highlight?: boolean; actions?: ReactNode }) {
+export function DestinationHeader({ titleId, title, lead, highlight, actions, badge }: { titleId: string; title: string; lead?: string; highlight?: boolean; actions?: ReactNode; badge?: string }) {
   const t = useT();
   return (
     <header className="dest-head">
       <IconButton icon="menu" label={t("common.openMenu")} className="only-mobile" onClick={() => useStore.getState().setMobileNav(true)} />
       <div className="dest-head-text">
-        <h1 id={titleId} className={highlight ? "grad-text" : undefined}>{title}</h1>
+        <h1 id={titleId} className={highlight ? "grad-text" : undefined}>{title}{badge&&<span className="owner-badge">{badge}</span>}</h1>
         {lead && <p className="dest-lead">{lead}</p>}
       </div>
       {actions && <div className="dest-head-actions">{actions}</div>}

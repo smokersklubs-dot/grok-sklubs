@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type KeyboardEvent } from "react";
+import { useStore } from "../store";
 import { useT, type Key } from "../i18n";
 import { SAVE_STATE } from "../lib/atelier";
 import { useAtelier, type Atelier as AtelierState } from "../lib/useAtelier";
@@ -11,6 +12,7 @@ import { Icon } from "./Icon";
 import { BotName } from "./WorkParts";
 import { ErrorNote } from "./ui";
 import "./Atelier.css";
+import "./OwnerOverview.css";
 
 /**
  * The Atelier of a création (refonte lot C, docs/experience/BRIEF-REALISATION.md « Atelier et créations »): Aperçu, Code
@@ -42,6 +44,8 @@ export function Atelier({ cr, onChange, versionId, onShowVersion }: { cr: Creati
     setTab(to); document.getElementById(`${uid}-${to}`)?.focus();
   };
   const st = SAVE_STATE[a.state];
+  const page=a.base?.files.find(f=>f.kind==="page"&&f.pageToken);
+  const openWorkshop=()=>{if(!page?.pageToken||a.dirty||!cr.access.owner)return;const s=useStore.getState();s.selectBot(cr.botId);if(useStore.getState().selectedId===cr.botId)s.showArtifact({token:page.pageToken,title:page.name||page.path,botId:cr.botId});};
   return (
     <section className="atelier" aria-labelledby={`${uid}-title`} data-save={a.state}>
       <header className="atelier-head">
@@ -63,7 +67,7 @@ export function Atelier({ cr, onChange, versionId, onShowVersion }: { cr: Creati
         </div>
       )}
       <AtelierNotices a={a} onCompare={showCompare} />
-      <div className="atelier-tabs" role="tablist" aria-label={t("atelier.tabs")}>
+      <div className="owner-atelier-toolbar"><div className="atelier-tabs" role="tablist" aria-label={t("atelier.tabs")}>
         {TABS.map((k, i) => (
           <button key={k} id={`${uid}-${k}`} type="button" role="tab" aria-selected={tab === k} aria-controls={`${uid}-${k}-panel`} tabIndex={tab === k ? 0 : -1}
             className={`atelier-tab${tab === k ? " is-active" : ""}`} onClick={() => setTab(k)} onKeyDown={(e) => move(e, i)}>
@@ -72,9 +76,9 @@ export function Atelier({ cr, onChange, versionId, onShowVersion }: { cr: Creati
             {k === "versions" && <span className="home-count">{cr.versions.length}</span>}
           </button>
         ))}
-      </div>
+      </div><div className="owner-atelier-actions"><button type="button" className="btn btn-small" onClick={()=>setTab("code")}><Icon name="edit" size={15}/>{t("ownerUI.edit")}</button><button type="button" className="btn btn-small" disabled={!page||!cr.access.owner||a.dirty} onClick={openWorkshop} title={t("ownerUI.openWorkshop")}><Icon name="sparkle" size={15}/>{t("ownerUI.improve")}</button><button type="button" className="btn btn-small" onClick={()=>useStore.getState().openAppSettings("pages")}><Icon name="settings" size={15}/>{t("ownerUI.settings")}</button></div></div>
       <div className="atelier-panel" role="tabpanel" id={`${uid}-${tab}-panel`} aria-labelledby={`${uid}-${tab}`}>
-        {tab === "preview" && <AtelierPreview cr={cr} a={a} onCode={() => setTab("code")} />}
+        {tab === "preview" && <AtelierPreview cr={cr} a={a} onCode={() => setTab("code")} onCompare={()=>setTab("versions")} onWorkshop={openWorkshop} />}
         {tab === "code" && <AtelierCode cr={cr} a={a} />}
         {tab === "versions" && <AtelierVersions cr={cr} a={a} shownId={versionId ?? cr.currentVersionId} onShow={onShowVersion} onChange={onChange} compare={compare} setCompare={setCompare} />}
       </div>
