@@ -278,6 +278,21 @@
         "fr": "Produire et réviser un film de lancement vérifié : scénario, médias autorisés, coût approuvé et contrôle du MP4.",
         "en": "Produce and revise an evidence-backed launch film with a storyboard, authorized assets, approved costs and MP4 checks."
       }
+    },
+    {
+      "id": "montage-usine",
+      "origin": "sklubot",
+      "category": "animation",
+      "licence": "MIT",
+      "source": "",
+      "title": {
+        "fr": "Montage de visites d’usine",
+        "en": "Factory visit editing"
+      },
+      "summary": {
+        "fr": "Du dérushage aux Reels avec titres en profondeur, musique au tempo et contrôle audio et vidéo.",
+        "en": "Cut industrial footage into short films with layered titles, beat sync and quality checks."
+      }
     }
   ]
 }

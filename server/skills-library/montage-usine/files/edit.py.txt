@@ -1,0 +1,137 @@
+from pathlib import Path
+import cv2 as cv,numpy as np,subprocess as sp,sys,os,json,tempfile
+from PIL import Image,ImageDraw,ImageFont
+import soundfile as sf
+D=Path(__file__).resolve().parent
+W,H=1080,1920
+cv.setNumThreads(3)
+temp=Path(tempfile.gettempdir())
+
+def depth(f):
+ if not (D/'depth.onnx').exists():return None
+ import onnxruntime as rt
+ opts=rt.SessionOptions();opts.intra_op_num_threads=3
+ net=rt.InferenceSession(str(D/'depth.onnx'),opts,providers=['CPUExecutionProvider'])
+ a=(cv.resize(f,(518,518))[:,:,::-1]/255.-[.485,.456,.406])/[.229,.224,.225]
+ m=net.run(None,{net.get_inputs()[0].name:a.transpose(2,0,1)[None].astype('float32')})[0].squeeze()
+ m=cv.resize(m,(W,H))
+ v=np.percentile(m[460:1000],85)
+ return np.clip(.5+(m-v)/(np.ptp(m)*.019),0,1)
+def label(txt,size,style='impact',fill='white',limit=920):
+ font=ImageFont.truetype(str(D/('cjk.ttc' if style=='msyhbd' else 'display.ttf' if style=='impact' else 'body.ttf')),size)
+ box=font.getbbox(txt)
+ im=Image.new('RGBA',(box[2]-box[0]+8,box[3]-box[1]+8))
+ ImageDraw.Draw(im).text((4-box[0],4-box[1]),txt,font=font,fill=fill)
+ if im.width>limit:im=im.resize((limit,int(im.height*limit/im.width)),Image.Resampling.LANCZOS)
+ return cv.cvtColor(np.array(im),cv.COLOR_RGBA2BGRA)
+def stamp(f,l,x,y,a=1,mask=None):
+ x=int(x);y=int(y);h,w=l.shape[:2];u=max(x,0);v=max(y,0)
+ if u>=W or v>=H or y+h<=0 or x+w<=0:return
+ r=f[v:y+h,u:x+w];h,w=r.shape[:2];q=l[v-y:v-y+h,u-x:u-x+w]
+ alpha=q[:,:,3].astype('float32')*(a/255)
+ if mask is not None:alpha*=1-mask[v:v+h,u:u+w]
+ alpha=alpha[:,:,None]
+ r[:]=r+(q[:,:,:3].astype('float32')-r)*alpha
+def ease(t):return 1-(1-np.clip(t,0,1))**4
+def zoom(f,s,dx=0):
+ if s<=1:return f
+ h,w=int(H/s),int(W/s);x=int((W-w)*(.5+dx));y=(H-h)//2
+ return cv.resize(f[y:y+h,x:x+w],(W,H))
+def render(num,data):
+ name,cn,date,bpm,color,genre,ids,lens,notes=data
+ cuts=np.cumsum([0]+lens);frames=np.rint(cuts*1800/bpm).astype(int);total=frames[-1]
+ assert len(ids)==len(lens)
+ assert 1<=num<=10 and all(type(i)==int and i>=0 for i in ids)
+ assert 40<=bpm<=220 and 1<=len(ids)<=64 and all(0<b<=16 for b in lens) and sum(lens)*60/bpm<=120
+ dst=D/f'film-{num:02d}.mp4'
+ if dst.exists():raise FileExistsError(dst)
+ work=D/f'{num:02d}.mp4';wav=D/f'{num:02d}.wav'
+ if not wav.is_file() or sf.info(wav).duration < cuts[-1]*60/bpm: raise ValueError("Supply the full composed score as NN.wav")
+ print(name,total,flush=True)
+ accent=tuple(bytes.fromhex(color)[::-1]);hexcol='#'+color
+ brand=(D/'brand.txt').read_text(encoding='utf8').strip()[:28]
+ tag=label(f'{brand}    /    {date}',32,'bahnschrift')
+ seq=label('%02d'%num,32,'bahnschrift',hexcol)
+ title=label(name,278,fill='white',limit=990)
+ sub=label(cn,55,'msyhbd',hexcol)
+ small=label(f'{genre.upper()}    //    {bpm} BPM',29,'bahnschrift')
+ end=label(brand,182)
+ captions=[(label(a,43,'bahnschrift',hexcol),label(b,80,limit=860)) for a,b in notes]
+ Y=np.arange(H)
+ shade=(1-.52*np.clip((460-Y)/280,0,1)-.69*np.clip((Y-1100)/560,0,1)).astype('float32')
+ shade=cv.merge([np.tile(shade[:,None],(1,W))]*3)
+ lut=np.array([[np.clip((i-110)*1.066+107+z*(1-i/255),0,255) for z in ([6,3,-2] if num%2 else [-3,2,6])] for i in range(256)],np.uint8).reshape(256,1,3)
+ enc=sp.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','bgr24','-s','1080x1920','-r','30','-i','-','-an','-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:v','libx264','-preset','fast','-crf','16','-g','60',str(work)],stdin=sp.PIPE)
+ for j,n in enumerate(ids):
+  c=cv.VideoCapture(str(D/'rush'/f'{n}.mp4'),cv.CAP_FFMPEG,[cv.CAP_PROP_N_THREADS,2])
+  count=int(c.get(cv.CAP_PROP_FRAME_COUNT));length=frames[j+1]-frames[j]
+  assert count>5,(n,count)
+  start=max(0,int((count-length)*(.24 if j%2 else .58)))
+  if start:c.set(cv.CAP_PROP_POS_FRAMES,start)
+  prev=-1
+  for k in range(length):
+   i=frames[j]+k;t=k/max(1,length-1)
+   idx=int(t*min(count-start-1,length-1))
+   if j==0:idx=int(max(0,(k-13))*min(1,(count-1)/max(1,length-14)))
+   if idx!=prev:
+    ok,raw=c.read();assert ok,(n,k);prev=idx
+   f=cv.LUT(raw,lut)
+   if i==0:mask=depth(f)
+   if j==0 and k<=13:
+    f=cv.convertScaleAbs(f,alpha=.52+.48*ease((k-9)/15))
+    stamp(f,title,(W-title.shape[1])/2,700-title.shape[0]/2+140*(1-ease(k/7)),1,mask)
+    f=zoom(f,1.08-.08*ease(k/14))
+   elif j==0:
+    a=1-ease((k-36)/11)
+    f=cv.convertScaleAbs(f,alpha=1-.4*a)
+    stamp(f,title,(W-title.shape[1])/2,700-title.shape[0]/2-85*ease((k-36)/11),a)
+   else:
+    rush=.14*(1-ease(k/7)) if j%3==1 else 0
+    f=zoom(f,1+.046*(t if j%2 else 1-t)+rush,.22*(-1)**j)
+   if j==0:
+    stamp(f,sub,(W-sub.shape[1])/2,884,1-ease((k-35)/10))
+    stamp(f,small,(W-small.shape[1])/2,965,1-ease((k-35)/10))
+   if j in ([3,8] if num not in [3,8] else [8]) and length>=14:
+    style=(num+j)%3
+    if style==0:
+     for z in [0,2]:
+      f[z*640:(z+1)*640]=np.roll(f[640:1280],int((z-1)*95*(1-t)),axis=1)
+    elif style==1:
+     for z in [0,2]:f[:,z*360:(z+1)*360]=f[:,360:720][:,::-1]
+    else:
+     f[:550]=cv.cvtColor(cv.cvtColor(f[:550],cv.COLOR_BGR2GRAY),cv.COLOR_GRAY2BGR)
+     f[1370:]=cv.cvtColor(cv.cvtColor(f[1370:],cv.COLOR_BGR2GRAY),cv.COLOR_GRAY2BGR)
+    for z in ([640,1280] if style==0 else [550,1370] if style==2 else []):cv.line(f,(0,z),(W,z),accent,5)
+   if j and num not in [3,8] and k<4 and j%4==2:
+    f[:,:,2]=np.roll(f[:,:,2],(4-k)*7,axis=1)
+    f=cv.addWeighted(f,.76,cv.blur(f,(55,1)),.24,22*(4-k))
+   if length-k<=4 and j%4==0 and j!=len(ids)-1:
+    f=cv.blur(f,(1+22*(5-length+k),1))
+   f=cv.multiply(f,shade,dtype=cv.CV_8U)
+   stamp(f,tag,64,158);stamp(f,seq,W-78-seq.shape[1],158)
+   cv.rectangle(f,(68,215),(1005,218),(133,133,133),-1)
+   cv.rectangle(f,(68,214),(69+int(936*i/total),220),accent,-1)
+   for z,(a,b) in enumerate(captions):
+    begin=frames[[1,len(ids)//2-1,len(ids)-3][z]]
+    finish=min(begin+82,total-33)
+    if begin<=i<finish:
+     e=ease((i-begin)/10);alpha=min(e,(finish-i)/6)
+     cv.rectangle(f,(72,1322),(80,int(1322+146*e)),accent,-1)
+     stamp(f,a,102,1320+30*(1-e),alpha);stamp(f,b,102+80*(1-e),1385,alpha)
+   if i>=total-32:
+    e=ease((i-total+32)/16)
+    f=cv.convertScaleAbs(f,alpha=1-.78*e)
+    stamp(f,end,(W-end.shape[1])/2,810+80*(1-e),e)
+    stamp(f,sub,(W-sub.shape[1])/2,1010,e)
+   enc.stdin.write(memoryview(f))
+  c.release()
+ enc.stdin.close();assert enc.wait()==0
+ sp.check_call(['ffmpeg','-v','error','-y','-i',str(work),'-i',str(wav),'-c:v','copy','-t',str(total/30),'-af','loudnorm=I=-14:TP=-2.8:LRA=8','-ar','48000','-c:a','aac','-b:a','320k','-movflags','+faststart',str(dst)])
+ print(dst,flush=True)
+if __name__=='__main__':
+ films=json.loads((D/'films.json').read_text(encoding='utf-8-sig'))
+ for n in sys.argv[1:]:
+  n=int(n)
+  if not 1<=n<=len(films): raise ValueError(n)
+  if not all((D/'rush'/f'{i}.mp4').exists()  for i in films[n-1][6]):raise ValueError('Missing or incomplete rush')
+  render(n,films[n-1])

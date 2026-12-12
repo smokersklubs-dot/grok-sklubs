@@ -1,0 +1,21 @@
+from pathlib import Path
+import tempfile,json,urllib.request,urllib.parse,hashlib,concurrent.futures as cf,re
+D=Path(tempfile.gettempdir());folder=D/'vsco-sklubs';folder.mkdir(exist_ok=True)
+tree=json.loads(urllib.request.urlopen("https://api.github.com/repos/sgossner/VSCO-2-CE/git/trees/440300901dfe9275fd84e0b7763af1f8443ae62e?recursive=1",timeout=30).read())["tree"]
+groups={'pn':r'Keys/Upright Piano/Player_dyn1_rr1_0(10|14|18|20|22|24|26|28|30|32).wav','vc':r'Strings/Cello Section/susvib/susvib_(C1|E1|G1|B1|D2|F2|A2|C3)_v1_1.wav','cs':r'Strings/Cello Section/spic/spic_(C1|E1|G1|B1|D2|F2|A2|C3)_v2_RR[12].wav','vn':r'Strings/Violin Section/susVib/VlnEns_susVib_(G2|B2|D3|F#3|A3|C4|E4|G4)_v1.wav','va':r'Strings/Viola Section/spic/Violas_spic_(G2|B2|D3|F3|A3|C4|E4)_v2_rr[12].wav','hp':r'Strings/Harp/KSHarp_(A2|C3|E3|G3|B3|D4|F4|A4|C5)_mf.wav','fl':r'Woodwinds/Flute/expvib/LDFlute_expvib_(A3|C4|E4|A4)_v1_1.wav','tm':r'Percussion/Timpani/Timpani[12345]_Hit_v3_rr1_Sum.wav','cy':r'VSCO 1 Percussion/varMetal/Cymbals/susp/susp_hit_softmall_mp.wav'}
+def fetch(item):
+ p=item['path'];key=next((k for k,v in groups.items() if re.fullmatch(v,p)),None)
+ if not key:return
+ f=folder/(key+'-'+Path(p).name)
+ if f.exists():
+  data=f.read_bytes()
+  if hashlib.sha1(('blob %s\0'%len(data)).encode()+data).hexdigest()!=item['sha']:raise ValueError('Sample mismatch')
+ else:
+  try:
+   u='https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/'+urllib.parse.quote(p)
+   data=urllib.request.urlopen(u,timeout=45).read()
+   if hashlib.sha1(('blob %s\0'%len(data)).encode()+data).hexdigest()!=item['sha']:raise ValueError('Sample mismatch')
+   f.write_bytes(data)
+  except Exception as e:raise RuntimeError(p) from e
+with cf.ThreadPoolExecutor(5) as pool:list(pool.map(fetch,tree))
+print({k:len(list(folder.glob(k+'*'))) for k in groups})

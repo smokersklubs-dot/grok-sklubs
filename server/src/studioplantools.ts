@@ -11,6 +11,7 @@
  * Nothing here calls a paid service. After approval the bot may make the paid pictures with image_generate, which shows
  * its own price card before each one, and place them with video_studio_edit.
  */
+import { studioSeriesTool } from "./studioseriestool.js";
 import { randomUUID } from "node:crypto";
 import type { Hono } from "hono";
 import type { BuiltinTool } from "./agent/tools.js";
@@ -148,7 +149,7 @@ export const studioPlanReviseTool: BuiltinTool = {
   },
 };
 
-export const studioPlanTools = [studioPlanTool, studioPlanStatusTool, studioPlanReviseTool];
+export const studioPlanTools = [studioSeriesTool, studioPlanTool, studioPlanStatusTool, studioPlanReviseTool];
 
 /** The owner's storyboard actions: approve the plan, review a card, bring back an earlier option. One version each. */
 export function registerStudioPlan(api: Hono<any>) {
