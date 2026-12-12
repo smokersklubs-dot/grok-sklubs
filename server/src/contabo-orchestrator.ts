@@ -30,7 +30,7 @@ export const INSTRUCTIONS_CHARS = 8000;
 export const HISTORY_TURNS = 40;
 export const HISTORY_CHARS = 48_000;
 /** Options of one turn: the application's instructions, a token cap, the workspace the job is filed under. */
-export type TurnOptions = { instructions?: string; maxTokens?: number; workspace?: string; model?: string; onActivity?: () => void;
+export type TurnOptions = { instructions?: string; maxTokens?: number; workspace?: string; model?: string; onActivity?: () => void; priority?: "interactive" | "background";
   /** Who is speaking, as the orchestrator's Model Router reads it: "owner" opens the owner's own GPU (GPU_CLIENTS sklubot:owner). */
   subject?: "owner" };
 
@@ -209,7 +209,7 @@ export async function orchestratorTurn(
   const started = performance.now();
   try {
     const job = {
-      objective: last.content, mode: spec.mode, priority: "interactive",
+      objective: last.content, mode: spec.mode, priority: options.priority === "background" ? "background" : "interactive",
       ...(spec.tools.length ? { requested_tools: spec.tools } : {}),
       ...(spec.conversation && turns.length > 1 ? { history: turns.slice(0, -1) } : {}),
       ...(instructions ? { instructions } : {}),

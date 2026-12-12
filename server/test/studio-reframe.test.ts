@@ -7,6 +7,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { mustRun } from "./require-env.js";
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-studio-reframe-"));
 process.env.SESSION_SECRET = "reframe-tests-local-secret-0000000";
 process.env.NO_SCHEDULER = "1";
@@ -114,14 +115,15 @@ test("the bot tool needs the Linux desktop and the owner", async () => {
   assert.ok(refused.isError);
 });
 
-const ffmpeg = (() => { try { execFileSync("ffmpeg", ["-version"], { stdio: "ignore" }); execFileSync("python3", ["-c", "import numpy"], { stdio: "ignore" }); return true; } catch { return false; } })();
-test("analysis: a skin-toned face that moves across a 16:9 rush is found on each frame", { skip: !ffmpeg && "needs ffmpeg and numpy" }, () => {
+const python = process.env.STUDIO_E2E_PYTHON || "python3";
+const ffmpeg = (() => { try { execFileSync("ffmpeg", ["-version"], { stdio: "ignore" }); execFileSync(python, ["-I", "-c", "import numpy"], { stdio: "ignore" }); return true; } catch { return false; } })();
+test("analysis: a skin-toned face that moves across a 16:9 rush is found on each frame", { skip: mustRun("tools", !ffmpeg && "needs ffmpeg and numpy") }, () => {
   const dir = mkdtempSync(path.join(tmpdir(), "sklubot-reframe-video-")), file = path.join(dir, "face.mp4");
   execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x2a3d55:s=640x360:d=6:r=25", "-f", "lavfi", "-i", "color=c=0xd99a78:s=70x90:d=6:r=25",
     "-filter_complex", "[1]format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lt(pow((X-35)/35,2)+pow((Y-45)/45,2),1),255,0)'[f];[0][f]overlay=x='if(lt(t,3),120,470)':y=90",
     "-c:v", "libx264", "-pix_fmt", "yuv420p", file]);
   const script = new URL("../templates/moneyprinter/reframe.py", import.meta.url).pathname;
-  const out = execFileSync("python3", ["-I", "-B", "-c", `import sys,json,importlib.util as u;s=u.spec_from_file_location("r",sys.argv[1]);m=u.module_from_spec(s);s.loader.exec_module(m);f,h=m.decode(sys.argv[2],0,6);print(json.dumps(m.report(f,h,0)))`, script, file], { encoding: "utf8" });
+  const out = execFileSync(python, ["-I", "-B", "-c", `import sys,json,importlib.util as u;s=u.spec_from_file_location("r",sys.argv[1]);m=u.module_from_spec(s);s.loader.exec_module(m);f,h=m.decode(sys.argv[2],0,6);print(json.dumps(m.report(f,h,0)))`, script, file], { encoding: "utf8" });
   const report = JSON.parse(out) as { aspect: number; seen: [number, number, number][] };
   assert.ok(Math.abs(report.aspect - 16 / 9) < 0.01);
   assert.ok(report.seen.length >= 34);
@@ -147,13 +149,13 @@ test("split view: the second person's path is recomputed on save, a broken one i
     assert.equal(validTrack(bad, "uploads/rush.mp4"), null);
 });
 
-test("analysis: with two people, each one is followed in its own half", { skip: !ffmpeg && "needs ffmpeg and numpy" }, () => {
+test("analysis: with two people, each one is followed in its own half", { skip: mustRun("tools", !ffmpeg && "needs ffmpeg and numpy") }, () => {
   const dir = mkdtempSync(path.join(tmpdir(), "sklubot-reframe-two-")), file = path.join(dir, "two.mp4");
   execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x2a3d55:s=640x360:d=4:r=25", "-f", "lavfi", "-i", "color=c=0xd99a78:s=70x90:d=4:r=25",
     "-filter_complex", "[1]format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lt(pow((X-35)/35,2)+pow((Y-45)/45,2),1),255,0)',split[f1][f2];[0][f1]overlay=x='100+t*10':y=90[a];[a][f2]overlay=x=470:y=150",
     "-c:v", "libx264", "-pix_fmt", "yuv420p", file]);
   const script = new URL("../templates/moneyprinter/reframe.py", import.meta.url).pathname;
-  const out = execFileSync("python3", ["-I", "-B", "-c", `import sys,json,importlib.util as u;s=u.spec_from_file_location("r",sys.argv[1]);m=u.module_from_spec(s);s.loader.exec_module(m);f,h=m.decode(sys.argv[2],0,4);print(json.dumps(m.report_two(f,h,0)))`, script, file], { encoding: "utf8" });
+  const out = execFileSync(python, ["-I", "-B", "-c", `import sys,json,importlib.util as u;s=u.spec_from_file_location("r",sys.argv[1]);m=u.module_from_spec(s);s.loader.exec_module(m);f,h=m.decode(sys.argv[2],0,4);print(json.dumps(m.report_two(f,h,0)))`, script, file], { encoding: "utf8" });
   const report = JSON.parse(out) as { seen: [number, number, number][]; second: [number, number, number][] };
   assert.ok(report.seen.length >= 22 && report.second.length === report.seen.length);
   for (const [t, x] of report.seen) assert.ok(Math.abs(x - (135 + t * 10) / 640) < 0.04, `left person at ${t}: ${x}`);

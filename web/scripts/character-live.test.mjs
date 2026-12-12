@@ -5,8 +5,8 @@
 // - in the background (document.visibilityState "hidden") the characters start no timer and do not blink or glance;
 // - the system's « reduce motion » preference turned on DURING the session stops the CSS animations, the timers and the
 //   speaking loop at once, and turned off brings them back;
-// - while speaking, the mouth follows the level of the audio actually played (a real Web Audio graph): open on sound,
-//   closed on the signal's silences; every speaking character shares one frame loop;
+// - while speaking, the companion plays its talk loop and the meter follows the real Web Audio graph,
+//   silences included; every speaking character shares one frame loop;
 // - continuous motion runs on HTML layers the compositor can move on its own (transform and opacity only, no animation
 //   inside an SVG, no animated filter), and a change of expression never makes the body jump.
 //
@@ -29,7 +29,8 @@ const skip = browser ? false : mustRun("SKLUBOT_REQUIRE_BROWSER", why); // CI: a
 before(async () => {
   if (skip) return;
   const { createServer } = await import("vite");
-  server = await createServer({ root: ROOT, logLevel: "error", server: { port: 0, strictPort: false } });
+  // HMR off: a dev-server reload mid-test would destroy the page under measurement (not a product behaviour).
+  server = await createServer({ root: ROOT, logLevel: "error", server: { port: 0, strictPort: false, hmr: false } });
   await server.listen();
   base = server.resolvedUrls?.local?.[0] ?? `http://localhost:${server.config.server.port}/`;
 });
@@ -43,7 +44,7 @@ after(async () => { await browser?.close(); await server?.close(); });
 function instrument() {
   const live = new Map();
   const w = window;
-  w.__probe = { live, frames: 0, observers: 0, listeners: {}, classFlips: 0 };
+  w.__probe = { live, frames: 0, speakingFrames: 0, observers: 0, listeners: {}, classFlips: 0 };
   const st = w.setTimeout.bind(w), ct = w.clearTimeout.bind(w);
   w.setTimeout = (fn, ms, ...args) => {
     const id = st(() => { live.delete(id); if (typeof fn === "function") fn(...args); }, ms);
@@ -53,7 +54,16 @@ function instrument() {
   w.clearTimeout = (id) => { live.delete(id); ct(id); };
   const raf = w.requestAnimationFrame.bind(w);
   w.__probe.times = new Set();
-  w.requestAnimationFrame = (fn) => raf((t) => { w.__probe.frames++; w.__probe.times.add(t); fn(t); });
+  w.requestAnimationFrame = (fn) => {
+    // Count the application's shared speaking loop separately from pointer motion and test polling.
+    const speaking = /\/lib\/characterMotion\.ts(?:[?:]|$)/.test(new Error().stack ?? "");
+    return raf((t) => {
+      w.__probe.frames++;
+      w.__probe.times.add(t);
+      if (speaking) w.__probe.speakingFrames++;
+      fn(t);
+    });
+  };
   const IO = w.IntersectionObserver;
   w.IntersectionObserver = class extends IO {
     constructor(...a) { super(...a); w.__probe.observers++; this.__on = true; }
@@ -83,8 +93,9 @@ async function openReview(viewport = { width: 1280, height: 900 }) {
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(`${base}?dev=characters`, { waitUntil: "networkidle" });
-  await page.waitForSelector(".character-review-grid .chr");
+  await page.goto(`${base}?dev=characters`, { waitUntil: "networkidle", timeout: 90_000 });
+  // Generous first-load budget: the first page of a file pays the cold Vite transform of the whole app.
+  await page.waitForSelector(".character-review-grid .chr", { timeout: 90_000 });
   return { page, ctx, errors };
 }
 
@@ -94,6 +105,28 @@ const framesDuring = async (page, ms) => {
   const before = await page.evaluate(() => window.__probe.frames);
   await page.waitForTimeout(ms);
   return (await page.evaluate(() => window.__probe.frames)) - before;
+};
+/** A running loop must make progress, without requiring a particular frame rate from a busy CI browser. */
+const waitForSpeakingLoop = async (page, message) => {
+  const before = await page.evaluate(() => window.__probe.speakingFrames);
+  try {
+    // Numeric polling uses timers: the assertion must not create animation frames to satisfy itself.
+    await page.waitForFunction((start) => window.__probe.speakingFrames - start > 10, before, { polling: 50, timeout: 5000 });
+  } catch {
+    const state = await page.evaluate((start) => {
+      const stop = [...document.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Arrêter le son");
+      return {
+        delta: window.__probe.speakingFrames - start,
+        frames: window.__probe.frames,
+        speakingFrames: window.__probe.speakingFrames,
+        reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+        speaking: document.querySelectorAll(".chr.st-speaking").length,
+        stopEnabled: stop ? !stop.disabled : null,
+        status: document.querySelector("[role=status]")?.textContent ?? "",
+      };
+    }, before);
+    assert.fail(`${message}: expected more than 10 speaking callbacks within 5000 ms (${JSON.stringify(state)})`);
+  }
 };
 const setState = (page, value) => page.getByLabel("Situation").selectOption(value);
 /** Running CSS animations on characters. */
@@ -110,7 +143,7 @@ test("after the characters are removed, nothing they started keeps running", { s
   // Speaking with a real audio graph: the level is read every frame.
   await page.getByRole("button", { name: "Jouer le signal de contrôle" }).click();
   await page.waitForFunction(() => document.querySelector(".chr.st-speaking"));
-  assert.ok((await framesDuring(page, 1000)) > 10, "the speaking loop runs");
+  await waitForSpeakingLoop(page, "the speaking loop runs");
   await page.getByLabel("Afficher les personnages").uncheck();
   await page.waitForTimeout(300);
   assert.equal(await page.locator(".chr").count(), 0);
@@ -150,45 +183,54 @@ test("in the background the characters schedule nothing and never blink or glanc
 
 test("reduce motion turned on during the session stops animations, timers and the speaking loop; off brings them back", { skip }, async () => {
   const { page, ctx, errors } = await openReview();
-  await setState(page, "working");
-  await page.waitForTimeout(200);
-  assert.ok((await runningAnimations(page)) > 0);
-  await page.getByRole("button", { name: "Jouer le signal de contrôle" }).click();
-  await page.waitForFunction(() => document.querySelector(".chr.st-speaking"));
-  assert.ok((await framesDuring(page, 1000)) > 10);
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  // Wait for the page to see the new preference (a slower machine takes longer than a fixed pause).
-  await page.waitForFunction(() => /Mouvement réduit du système : actif/.test(document.querySelector("[role=status]")?.textContent ?? ""), null, { timeout: 5000 }).catch(() => {});
-  await page.waitForTimeout(150);
-  assert.match(await page.locator("[role=status]").innerText(), /Mouvement réduit du système : actif/);
-  assert.equal(await runningAnimations(page), 0, "no CSS animation left on a character");
-  assert.equal(await characterTimers(page), 0, "no blink or glance timer");
-  assert.equal(await framesDuring(page, 600), 0, "the speaking loop stopped");
-  // Speech stays visible, without motion: an open mouth.
-  assert.equal(await page.locator(".chr.st-speaking").count() > 0, true);
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.waitForFunction(() => /Mouvement réduit du système : inactif/.test(document.querySelector("[role=status]")?.textContent ?? ""), null, { timeout: 5000 }).catch(() => {});
-  await page.waitForTimeout(150);
-  // On a slow machine the control signal may have finished meanwhile: play it again so the loop has speech to follow.
-  if (!(await page.locator(".chr.st-speaking").count())) {
+  try {
+    await setState(page, "working");
+    await page.waitForTimeout(200);
+    assert.ok((await runningAnimations(page)) > 0);
     await page.getByRole("button", { name: "Jouer le signal de contrôle" }).click();
     await page.waitForFunction(() => document.querySelector(".chr.st-speaking"));
+    await waitForSpeakingLoop(page, "the speaking loop starts");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    // Wait for the page to see the new preference (a slower machine takes longer than a fixed pause).
+    await page.waitForFunction(() => /Mouvement réduit du système : actif/.test(document.querySelector("[role=status]")?.textContent ?? ""), null, { polling: 50, timeout: 5000 });
+    await page.waitForTimeout(150);
+    assert.match(await page.locator("[role=status]").innerText(), /Mouvement réduit du système : actif/);
+    assert.equal(await runningAnimations(page), 0, "no CSS animation left on a character");
+    assert.equal(await characterTimers(page), 0, "no blink or glance timer");
+    assert.equal(await framesDuring(page, 600), 0, "the speaking loop stopped");
+    // Speech stays visible, without motion: an open mouth.
+    assert.equal(await page.locator(".chr.st-speaking").count() > 0, true);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.waitForFunction(() => /Mouvement réduit du système : inactif/.test(document.querySelector("[role=status]")?.textContent ?? ""), null, { polling: 50, timeout: 5000 });
+    await page.waitForTimeout(150);
+    assert.match(await page.locator("[role=status]").innerText(), /Mouvement réduit du système : inactif/);
+    // On a slow machine the control signal may have finished meanwhile: play it again so the loop has speech to follow.
+    if (!(await page.locator(".chr.st-speaking").count())) {
+      await page.getByRole("button", { name: "Jouer le signal de contrôle" }).click();
+      await page.waitForFunction(() => document.querySelector(".chr.st-speaking"));
+    }
+    await waitForSpeakingLoop(page, "the speaking loop is back");
+    assert.ok((await runningAnimations(page)) > 0);
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
   }
-  assert.ok((await framesDuring(page, 1000)) > 10, "the speaking loop is back");
-  assert.ok((await runningAnimations(page)) > 0);
-  assert.deepEqual(errors, []);
-  await ctx.close();
 });
 
-test("the speaking mouth follows the audio actually played, and closes on its silences", { skip }, async () => {
+test("the speaking companion plays its talk loop while the real audio signal plays, and the meter follows its silences", { skip }, async () => {
+  // Unified rendering (FIN03): Character is the official companion picture for every bot; the retired SVG
+  // mascot mouth no longer exists. Speech is shown by the speaking state and, for an animated companion
+  // (the review's pebble/indigo bot maps to boule-violet), its "talk" loop. The level itself is still
+  // measured from the real Web Audio graph, silences included.
   const { page, ctx, errors } = await openReview();
   await page.getByRole("button", { name: "Jouer le signal de contrôle" }).click();
   await page.waitForFunction(() => document.querySelector(".chr.st-speaking"));
-  // The control signal: 2 s of sound (0.08), 2 s of silence, 2 s louder (0.22)… Sample the large mascot's mouth.
+  // The control signal: 2 s of sound (0.08), 2 s of silence, 2 s louder (0.22)… Sample the large character.
   const sample = () => page.evaluate(() => {
-    const m = document.querySelector(".character-review-large .chr.type-mascot .chr-mouth-open");
+    const root = document.querySelector(".character-review-large .chr");
+    const img = root?.querySelector(".cmp-art img");
     const meter = document.querySelector(".character-review output")?.textContent ?? "";
-    return { transform: m?.style.transform ?? "", level: parseInt(meter, 10) };
+    return { level: parseInt(meter, 10), speaking: !!root?.classList.contains("st-speaking"), src: img?.currentSrc ?? "" };
   });
   // Sample every 100 ms over the whole signal, so a playback that starts late on a busy machine does not shift
   // fixed-time samples into the wrong segment: find the sound, then the silence after it, then the louder part.
@@ -203,10 +245,12 @@ test("the speaking mouth follows the audio actually played, and closes on its si
   const sound = sounds[Math.floor(sounds.length / 2)];
   const silence = samples[silenceAt];
   const louder = samples.slice(silenceAt).reduce((a, b) => (b.level > a.level ? b : a), silence);
-  assert.ok(louder.level > sound.level, `louder sound, wider mouth (${louder.level} % > ${sound.level} %)`);
-  const open = (tr) => Number(/scale\([\d.]+, ([\d.]+)\)/.exec(tr)?.[1] ?? NaN);
-  assert.ok(open(silence.transform) < 0.2, `closed on silence (${silence.transform})`);
-  assert.ok(open(louder.transform) > open(sound.transform), "opens wider on louder sound");
+  assert.ok(louder.level > sound.level, `louder sound measured louder (${louder.level} % > ${sound.level} %)`);
+  // The speaking state spans the whole signal (silences included); the talk loop is the visual answer to speech.
+  assert.ok(samples.slice(firstSound, silenceAt).every((x) => x.speaking), "speaking state held through the sound segment");
+  const talkSamples = samples.slice(firstSound, silenceAt).filter((x) => /\/anim\/.*-talk\.webp/.test(x.src));
+  assert.ok(talkSamples.length >= Math.ceil(sounds.length / 2), `talk loop playing while speaking (${talkSamples.length}/${sounds.length} sound samples on the speaking loop)`);
+  assert.ok(silence.speaking, "still in speaking state during the signal's silence (the loop keeps talking; the meter alone rests)");
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -271,39 +315,38 @@ test("continuous motion runs on compositor-friendly HTML layers: transform and o
   await ctx.close();
 });
 
-test("a change of expression never makes the body jump: the old motion hands over to the new one", { skip }, async () => {
+test("a change of expression never makes the body jump or reloads the page", { skip }, async () => {
+  // Unified rendering (FIN03): the companion picture has no squash layer to hand over — an expression
+  // change swaps state/mood inside the same box. What must still hold: the large character's box does
+  // not jump when the celebration starts or stops, and the page never navigates. Sampling is done from
+  // Node (short evaluates) so a dev-server HMR reload cannot destroy a long in-page promise: the test
+  // server below also runs with HMR off, as a reload during a test would invalidate every measurement.
   const { page, ctx, errors } = await openReview();
+  const url = page.url();
+  const box = () => page.evaluate(() => {
+    const el = document.querySelector(".character-review-large .chr");
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { y: r.top + r.height / 2, x: r.left + r.width / 2 };
+  });
+  const sampleFor = async (ms) => {
+    const out = [];
+    const end = Date.now() + ms;
+    while (Date.now() < end) { out.push(await box()); await page.waitForTimeout(50); }
+    return out;
+  };
   await page.getByLabel("Célébration simultanée").setChecked(true);
   await page.waitForTimeout(900);
-  // Record the large mascot's body every frame; leave the celebration while it is high up in a hop.
-  const jumps = await page.evaluate(() => new Promise((done) => {
-    const body = document.querySelector(".character-review-large .chr.type-mascot .chr-squash");
-    const box = document.querySelector("input[type=checkbox]:checked"); // « Célébration simultanée »
-    const ys = [], ts = [];
-    let switchedAt = -1, start = performance.now();
-    const loop = () => {
-      const r = body.getBoundingClientRect();
-      ys.push(r.top + r.height / 2);
-      ts.push(performance.now());
-      const t = performance.now() - start;
-      if (switchedAt < 0 && t > 700) {
-        const high = Math.min(...ys.slice(-40));
-        if (ys.at(-1) <= high + 2) { switchedAt = ys.length; box.click(); }
-      }
-      if (switchedAt > 0 && ys.length > switchedAt + 30) {
-        // Movement per 60 Hz frame: a dropped frame on a busy machine is not a jump (the distance is divided by the
-        // number of frame intervals that passed).
-        const d = ys.slice(1).map((y, i) => Math.abs(y - ys[i]) / Math.max(1, (ts[i + 1] - ts[i]) / (1000 / 60)));
-        done({ before: Math.max(...d.slice(0, switchedAt - 2)), at: Math.max(...d.slice(switchedAt - 1, switchedAt + 3)), after: Math.max(...d.slice(switchedAt + 3)) });
-        return;
-      }
-      if (t > 6000) return done({ before: 0, at: 999, after: 0 });
-      requestAnimationFrame(loop);
-    };
-    requestAnimationFrame(loop);
-  }));
-  // The hops themselves move fast (`before`); what must not happen is a jump of the whole hop height in one frame.
-  assert.ok(jumps.at <= 8, `no snap when the celebration ends (${JSON.stringify(jumps)} px per frame, 144 px character)`);
+  const during = await sampleFor(1200);
+  await page.getByLabel("Célébration simultanée").setChecked(false);
+  const after = await sampleFor(1200);
+  const all = [...during, ...after].filter(Boolean);
+  assert.ok(all.length >= 30, `character box sampled (${all.length} samples)`);
+  assert.equal(page.url(), url, "no navigation while the expression changes");
+  const step = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+  let maxStep = 0;
+  for (let i = 1; i < all.length; i++) maxStep = Math.max(maxStep, step(all[i - 1], all[i]));
+  assert.ok(maxStep <= 8, `no snap when the expression changes (max ${maxStep.toFixed(1)} px between samples, 144 px character)`);
   assert.deepEqual(errors, []);
   await ctx.close();
 });

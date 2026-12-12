@@ -1,5 +1,6 @@
 // L50: first of all, the « un seul serveur » lock on the data folder (datalock.ts), before the database opens.
 import "./datalockboot.js"; import { tr } from "./i18n.js";
+import { workflowResults } from "./workflow-result-runtime.js";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { serve } from "@hono/node-server";
@@ -33,6 +34,7 @@ import { relayUpgrade } from "./relay.js";
 import { registerWebBotAuthDirectory } from "./botrouteroutes.js"; import "./botforward.js"; // L169: key directory, browser tunnel
 import { closeLeftOpenWatchNotices } from "./agent/watch.js";
 import { continueAfterStepLimit, expireOrphanApprovals, interrupt, isRunning, recoverInterruptedTurns, startJobWatch } from "./agent/loop.js";
+import { recoverUnconfirmedAsks } from "./agent/team.js";
 // D-23 (accountcomputers.ts): a bot with a task running keeps its account's computer; a card goes on by itself once it is free.
 setTaskRunning(isRunning); setAccountResume(continueAfterStepLimit);
 import { startMediaJobs } from "./mediajobs.js";
@@ -45,7 +47,7 @@ import { sweepUncertain } from "./agent/executions.js"; import { sweepUnknownSpe
 import { telegram } from "./telegram.js"; import { channels } from "./channelroutes.js";
 import { closeSlackSockets } from "./native/triggers.js";
 import { receiving, startMailReceiver, stopMailReceiver } from "./botmail.js";
-import { voiceUpgrade } from "./voice/session.js";
+import { voiceUpgrade } from "./voice/session.js"; import { terminalUpgrade } from "./native-terminal-stream.js";
 import { turnstileKeys } from "./publicsignup.js";
 import { appCsp, htmlNoTransform, inlineScriptHashes, limitBodies, openSetupProblem, securityHeaders } from "./hardening.js";
 import { pagesHostGuard, pagesOrigin, pagesOriginProblem } from "./pagesorigin.js";
@@ -125,6 +127,7 @@ if (lapsed) console.log(`${lapsed} approval(s) left from before the restart coul
 // Notices of the turn watch that still asked something belong to turns the restart ended: they are history now.
 closeLeftOpenWatchNotices();
 const uncertain = sweepUncertain();
+workflowResults.recover(Date.now());
 if (uncertain) console.log(`${uncertain} action(s) cut off by the restart are marked uncertain.`);
 sweepUnknownSpend(); // paid calls cut off by the stop: counted, outcome unknown, retryable (thirdparty.ts, mission § 7)
 startScheduler();
@@ -141,7 +144,7 @@ startSentinel();
 startAnnouncements();
 // M2: the disk watchdog (DISK_FREE_MIN_MB; Linux computers only).
 startDiskWatchdog();
-if (!config.schedulerOff) { telegram.start(); channels.start(); recoverInterruptedTurns(); startJobWatch(); startLimitWatch(); }
+if (!config.schedulerOff) { recoverUnconfirmedAsks(); telegram.start(); channels.start(); recoverInterruptedTurns(); startJobWatch(); startLimitWatch(); }
 if (!config.schedulerOff) startResearchWorker();
 const server = serve({ fetch: app.fetch, port: config.port }, () => {
   const ready = listProviders().filter((p) => p.available()).map((p) => p.label);
@@ -160,7 +163,7 @@ const server = serve({ fetch: app.fetch, port: config.port }, () => {
   process.on("unhandledRejection", (err) => console.error("[unhandled rejection]", rowScope.getStore()?.botId ? `(turn of ${rowScope.getStore()!.botId})` : "", err));
 });
 
-attachLiveScreens(server as unknown as import("node:http").Server, [relayUpgrade, voiceUpgrade]);
+attachLiveScreens(server as unknown as import("node:http").Server, [relayUpgrade, voiceUpgrade, terminalUpgrade]);
 // The bots' own email addresses (wave 6): the embedded receiver, only when the operator set MAIL_DOMAIN and MAIL_SMTP_PORT.
 if (receiving()) startMailReceiver().then((port) => console.log(`Receiving mail for @${config.mailDomain} on port ${port}.`), (err) => console.error(`[mail] receiver not started: ${(err as Error).message}`));
 

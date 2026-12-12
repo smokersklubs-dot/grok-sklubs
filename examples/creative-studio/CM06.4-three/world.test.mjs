@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseLevel,advance,initialState,demoRows} from './rules.mjs';
+import {route,generateWorld,guideTarget,questState,inventoryItems,editWorld,makeSave,validateSave,replayRules} from './world.mjs';
+test('100 generated mazes pass original validator',()=>{for(let i=0;i<100;i++)parseLevel(generateWorld(i,7+(i%6)*2));});
+test('determinism and seed range',()=>{assert.deepEqual(generateWorld(42),generateWorld(42));assert.notDeepEqual(generateWorld(42),generateWorld(43));assert.throws(()=>generateWorld(-1));});
+const l=parseLevel(demoRows),p={...l.spawn,y:.65},s=initialState();
+test('route and locked exit',()=>{assert.equal(route(demoRows,l.spawn,l.exit).length,0);assert.ok(route(demoRows,l.spawn,l.exit,true).length);assert.ok(guideTarget(demoRows,l.spawn,[]).length);});
+test('validated save',()=>{const v=makeSave(demoRows,l,s,p);assert.deepEqual(validateSave(JSON.parse(JSON.stringify(v)),demoRows,l),v);assert.throws(()=>validateSave(v,generateWorld(42),l));assert.throws(()=>makeSave(demoRows,l,s,{...l.walls[0],y:.65}));assert.throws(()=>validateSave({...v,state:{...s,inventory:[l.crystals[0].id,l.crystals[0].id]}},demoRows,l));});
+test('edit is atomic',()=>{assert.throws(()=>editWorld(demoRows,[{x:0,z:0,tile:'.'}],parseLevel));assert.equal(demoRows[0][0],'#');assert.deepEqual(editWorld(demoRows,[{x:2,z:1,tile:'.'}],parseLevel),demoRows);});
+test('quest and inventory',()=>{assert.equal(questState(l,s).stage,'collect');const inv=l.crystals.map(c=>c.id);assert.equal(questState(l,{...s,inventory:inv}).stage,'exit');assert.equal(inventoryItems(l,{inventory:inv}).length,inv.length);});
+test('rule replay parity',()=>{const poses=[...l.crystals,l.exit].map(v=>({...v,y:.65}));const a=replayRules(l,poses,advance,initialState);assert.equal(a.state.won,true);assert.deepEqual(a,replayRules(l,poses,advance,initialState));});

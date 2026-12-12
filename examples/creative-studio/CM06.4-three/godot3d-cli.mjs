@@ -1,0 +1,2 @@
+import {mkdir,writeFile} from 'node:fs/promises';import {resolve,join} from 'node:path';import {demoRows} from './rules.mjs';import {buildGodot3D} from './godot3d.mjs';
+const dest=resolve(process.argv[2]??'godot3d-export');const p=buildGodot3D(demoRows);await mkdir(dest,{recursive:false});for(const f of p.files)await writeFile(join(dest,f.path),f.content,{flag:'wx'});console.log('Editable Godot 3D source:',dest);

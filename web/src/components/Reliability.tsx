@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, errText } from "../api";
 import { useT } from "../i18n";
 import type { ModelOption, ReliabilitySettings } from "../types";
@@ -23,11 +23,12 @@ export function useApiModels(reload = 0) {
 }
 
 /** An ordered list of backup models: add from the server's models, move up and down, remove. At most 5. */
-export function FallbackEditor({ value, onChange, models, exclude, label }: { value: string[]; onChange: (next: string[]) => void; models: ModelOption[]; exclude?: string; label: string }) {
+export function FallbackEditor({ value, onChange, models, exclude, label, disabled = false }: { value: string[]; onChange: (next: string[]) => void; models: ModelOption[]; exclude?: string; label: string; disabled?: boolean }) {
   const t = useT();
   const [adding, setAdding] = useState("");
   const name = (ref: string) => models.find((m) => m.ref === ref);
   const offer = models.filter((m) => !value.includes(m.ref) && m.ref !== exclude);
+  const selected = offer.some((m) => m.ref === adding) ? adding : "";
   const move = (i: number, d: -1 | 1) => { const next = [...value]; [next[i], next[i + d]] = [next[i + d], next[i]]; onChange(next); };
   return (
     <div className="fallbacks" aria-label={label}>
@@ -42,9 +43,9 @@ export function FallbackEditor({ value, onChange, models, exclude, label }: { va
                   <span className="fallback-title">{m?.model ?? ref}</span>
                   <span className="fallback-sub">{m ? m.provider : t("models.unavailable")}</span>
                 </span>
-                <IconButton icon="arrowUp" size={15} label={t("models.up", { model: m?.model ?? ref })} onClick={() => move(i, -1)} disabled={i === 0} />
-                <IconButton icon="arrowDown" size={15} label={t("models.down", { model: m?.model ?? ref })} onClick={() => move(i, 1)} disabled={i === value.length - 1} />
-                <IconButton icon="close" size={15} label={t("models.remove", { model: m?.model ?? ref })} onClick={() => onChange(value.filter((r) => r !== ref))} />
+                <IconButton icon="arrowUp" size={15} label={t("models.up", { model: m?.model ?? ref })} onClick={() => move(i, -1)} disabled={disabled || i === 0} />
+                <IconButton icon="arrowDown" size={15} label={t("models.down", { model: m?.model ?? ref })} onClick={() => move(i, 1)} disabled={disabled || i === value.length - 1} />
+                <IconButton icon="close" size={15} label={t("models.remove", { model: m?.model ?? ref })} onClick={() => onChange(value.filter((r) => r !== ref))} disabled={disabled} />
               </li>
             );
           })}
@@ -52,11 +53,11 @@ export function FallbackEditor({ value, onChange, models, exclude, label }: { va
       )}
       {value.length < 5 && offer.length > 0 && (
         <div className="fallback-add">
-          <select className="input" value={adding} onChange={(e) => setAdding(e.target.value)} aria-label={t("models.pick")}>
+          <select className="input" value={selected} disabled={disabled} onChange={(e) => setAdding(e.target.value)} aria-label={t("models.pick")}>
             <option value="">{t("models.pick")}</option>
             {offer.map((m) => <option key={m.ref} value={m.ref}>{m.model} — {m.provider}</option>)}
           </select>
-          <button type="button" className="btn btn-small" disabled={!adding} onClick={() => { onChange([...value, adding]); setAdding(""); }}>
+          <button type="button" className="btn btn-small" disabled={disabled || !selected} onClick={() => { if (!disabled && selected) { onChange([...value, selected]); setAdding(""); } }}>
             <Icon name="plus" size={14} /> {t("models.add")}
           </button>
         </div>
@@ -76,11 +77,19 @@ export function ModelsSection() {
   const [state, setState] = useState<ReliabilitySettings | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const savePending = useRef(false);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
-    api<ReliabilitySettings>("GET", "/reliability").then(setState, (e) => setError(errText(e)));
-  }, []);
+    let active = true;
+    setError(null);
+    api<ReliabilitySettings>("GET", "/reliability").then((r) => { if (active) setState(r); }, (e) => { if (active) setError(errText(e)); });
+    return () => { active = false; };
+  }, [retry]);
   const save = async (patch: Partial<ReliabilitySettings>) => {
-    if (!state) return;
+    if (!state || savePending.current) return;
+    savePending.current = true; setSaving(true); setSaved(false);
+    const previous = state;
     setState({ ...state, ...patch });
     setError(null);
     try {
@@ -88,9 +97,9 @@ export function ModelsSection() {
       setSaved(true);
       window.setTimeout(() => setSaved(false), 1500);
     } catch (e) {
-      if (patch.freeRelay !== undefined) setState((current) => current && { ...current, freeRelay: state.freeRelay });
+      setState(previous);
       setError(errText(e));
-    }
+    } finally { savePending.current = false; setSaving(false); }
   };
   return (
     <>
@@ -100,7 +109,7 @@ export function ModelsSection() {
           <p className="action-title">{t("models.freeRelay")}</p>
           <p className="muted small">{t("brain.freeRelay")}</p>
         </div>
-        <Toggle checked={state.freeRelay !== false} label={t("models.freeRelay")} onChange={(freeRelay) => void save({ freeRelay })} />
+        <Toggle checked={state.freeRelay !== false} label={t("models.freeRelay")} disabled={saving} onChange={(freeRelay) => void save({ freeRelay })} />
       </div>}
       <OpenRouterFreePanel onChanged={() => setReload((n) => n + 1)} />{/* « Se connecter avec OpenRouter », free models (OpenRouterConnect.tsx) */}
       <AiAccountCards hideOpenRouter onChanged={() => setReload((n) => n + 1)} />
@@ -109,17 +118,18 @@ export function ModelsSection() {
       <MonServiceSection onChanged={() => setReload((n) => n + 1)} />{/* « Mon service » (MonService.tsx) */}
       <KeyQuotaPanel />{/* quota per key (KeyQuota.tsx) */}
       <ModelGroupsPanel />{/* named model groups (ModelGroups.tsx) */}
-      <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
+      <ErrorNote onDismiss={state ? () => setError(null) : undefined}>{error}</ErrorNote>
+      {!state && error && <button type="button" className="btn btn-small" onClick={() => setRetry((n) => n + 1)}>{t("common.tryAgain")}</button>}
       <details className="model-advanced">
         <summary>{t("models.advancedApi")}</summary>
         <ApiProvidersSection onChanged={() => setReload((n) => n + 1)} />
         <ServerModelPricesSection />
       </details>
-      {!state || !models ? <Loading /> : (
+      {!state || !models ? !error && <Loading /> : (
         <>
           <h3 className="pane-heading">{t("models.fallbacks")}</h3>
           <p className="muted small">{t("models.fallbacksHint")}</p>
-          <FallbackEditor label={t("models.fallbacks")} value={state.fallbackModels} models={models} onChange={(fallbackModels) => void save({ fallbackModels })} />
+          <FallbackEditor label={t("models.fallbacks")} value={state.fallbackModels} models={models} disabled={saving} onChange={(fallbackModels) => void save({ fallbackModels })} />
           {state.fallbackModels.length === 0 && state.envFallbacks.length > 0 && <p className="muted small">{t("models.envFallbacks", { list: state.envFallbacks.join(", ") })}</p>}
           {state.fallbackModels.length === 0 && state.envFallbacks.length === 0 && state.freeRelay !== false && !!state.freeDefaults?.length && <p className="muted small">{t("models.freeDefaults", { list: state.freeDefaults.map((ref) => models.find((m) => m.ref === ref)?.model ?? ref).join(", ") })}</p>}
 
@@ -127,14 +137,14 @@ export function ModelsSection() {
           <div className="field-row">
             <label className="field">
               <span className="field-label">{t("models.retries")}</span>
-              <select className="input" value={state.maxRetries} onChange={(e) => void save({ maxRetries: Number(e.target.value) })}>
+              <select className="input" value={state.maxRetries} disabled={saving} onChange={(e) => void save({ maxRetries: Number(e.target.value) })}>
                 {RETRIES.map((n) => <option key={n} value={n}>{n === 0 ? t("models.never") : String(n)}</option>)}
               </select>
               <span className="field-hint">{t("models.retriesHint")}</span>
             </label>
             <label className="field">
               <span className="field-label">{t("models.continuations")}</span>
-              <select className="input" value={state.maxContinuations} onChange={(e) => void save({ maxContinuations: Number(e.target.value) })}>
+              <select className="input" value={state.maxContinuations} disabled={saving} onChange={(e) => void save({ maxContinuations: Number(e.target.value) })}>
                 {CONTINUATIONS.map((n) => <option key={n} value={n}>{n === 0 ? t("models.never") : String(n)}</option>)}
               </select>
               <span className="field-hint">{t("models.continuationsHint")}</span>
@@ -146,7 +156,7 @@ export function ModelsSection() {
               <p className="action-title">{t("models.mutualAid")}</p>
               <p className="muted small">{t("models.mutualAidHint")}</p>
             </div>
-            <Toggle checked={state.mutualAid} label={t("models.mutualAid")} onChange={(mutualAid) => void save({ mutualAid })} />
+            <Toggle checked={state.mutualAid} label={t("models.mutualAid")} disabled={saving} onChange={(mutualAid) => void save({ mutualAid })} />
           </div>
           <ul className="list reliability-facts">
             <li className="list-row is-card"><Icon name="refresh" size={16} /><span className="list-row-text"><span className="list-row-title">{t("models.fact.retry")}</span><span className="list-row-sub">{t("models.fact.retryText")}</span></span></li>

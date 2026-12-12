@@ -21,3 +21,23 @@
   .react-artifact-source { font-size: 16px; }
   .react-artifact-tabs { padding-inline: 10px; }
 }
+
+/* FIN03 — native developer editor, same X-Field surfaces; source text remains unmodified. */
+.react-artifact-editor { min-inline-size:0; background:var(--bg); }
+.react-artifact-actions { padding:var(--sp-3); background:var(--surface); border:1px solid var(--border); border-radius:var(--r-lg); box-shadow:var(--e-1); }
+.react-artifact-files { padding:var(--sp-3); background:var(--surface-2); border:1px solid var(--border); border-radius:var(--r-md); }
+.react-artifact-files .btn { max-inline-size:100%; white-space:normal; text-align:start; }
+.react-artifact-tabs [aria-selected="true"], .react-artifact-files [aria-pressed="true"] { background:var(--accent-soft); color:var(--text); border-color:var(--focus); }
+.react-artifact-source { min-inline-size:0; border-radius:var(--r-md); background:var(--surface); direction:ltr; text-align:left; font-variant-ligatures:none; }
+.react-artifact-diagnostics { padding-inline-start:22px; padding-left:unset; }
+.dev-project-tools { min-inline-size:0; border:1px solid var(--border); background:var(--surface); border-radius:var(--r-lg); padding:var(--sp-3); }
+.dev-project-tools summary { cursor:pointer; font-weight:650; min-height:44px; align-content:center; }
+.dev-project-tools fieldset { display:grid; gap:var(--sp-3); min-inline-size:0; border:1px solid var(--border); border-radius:var(--r-md); padding:var(--sp-3); margin-block:var(--sp-3); }
+.dev-project-tools label { display:grid; gap:var(--sp-2); min-inline-size:0; }
+.dev-project-tools :is(input,textarea,select) { width:100%; min-inline-size:0; max-inline-size:100%; }
+.dev-project-tools textarea { min-height:100px; resize:vertical; font-family:var(--mono); direction:ltr; }
+.dev-project-tools button { min-height:44px; border:1px solid var(--border); border-radius:var(--r-md); padding:var(--sp-2) var(--sp-3); background:var(--surface-2); color:var(--text); }
+.dev-project-tools button:disabled { opacity:.5; }
+.dev-project-tools li { overflow-wrap:anywhere; }
+@media (max-width:520px) { .react-artifact-tabs { flex-wrap:wrap; } .react-artifact-actions .btn { flex:1 1 120px; white-space:normal; } }
+@media (forced-colors:active) { .react-artifact-tabs [aria-selected="true"], .react-artifact-files [aria-pressed="true"] { outline:2px solid Highlight; } }

@@ -1,0 +1,247 @@
+{
+  "schemaVersion": 1,
+  "base": "3e18bb9b47fe417fd266e31463360981a3425722",
+  "scope": "static initial inventory; references require review",
+  "features": [
+    {
+      "track": "COM01",
+      "name": "Audit",
+      "source": "README.md",
+      "related": "docs/MODE-HEBERGE.md",
+      "test": null,
+      "next": "Compléter audit route par route",
+      "status": "AUDITED",
+      "runtimeVerified": false
+    },
+    {
+      "track": "COM02",
+      "name": "Catalogue des offres",
+      "source": "server/src/hosted.ts",
+      "related": "server/src/migrations/004-hosted.ts",
+      "test": "server/test/hosted.test.ts",
+      "next": "Versionner les offres sans modifier les droits historiques",
+      "status": "AUDITED",
+      "runtimeVerified": false
+    },
+    {
+      "track": "COM03",
+      "name": "Droits",
+      "source": "server/src/hosted.ts",
+      "related": "server/src/migrations/034-plan-features.ts",
+      "test": "server/test/plans-one-computer.test.ts",
+      "next": "Contrôles serveur, limites et refus",
+      "status": "AUDITED",
+      "runtimeVerified": false
+    },
+    {
+      "track": "COM04",
+      "name": "Abonnements",
+      "source": "server/src/billing/provider.ts",
+      "related": "server/src/hostedroutes.ts",
+      "test": "server/test/hosted.test.ts",
+      "next": "Adaptateur récurrent Paddle; manuel conservé",
+      "status": "AUDITED",
+      "runtimeVerified": false
+    },
+    {
+      "track": "COM05",
+      "name": "Crédits",
+      "source": "server/src/credits.ts",
+      "related": "server/src/billing/paddle.ts",
+      "test": "server/test/credits.test.ts",
+      "next": "Réservation, réconciliation, précision monétaire",
+      "status": "AUDITED",
+      "runtimeVerified": false
+    },
+    {
+      "track": "COM06",
+      "name": "Consommation",
+      "source": "server/src/usage.ts",
+      "related": "server/src/usagecaps.ts",
+      "test": "server/test/usage-caps-hosted.test.ts",
+      "next": "Mesure unifiée CPU/GPU et modèles, payeur",
+      "status": "AUDITED",
+      "runtimeVerified": false
+    },
+    {
+      "track": "COM07",
+      "name": "Coûts",
+      "source": "server/src/usagepertask.ts",
+      "related": "server/src/usagefigures.ts",
+      "test": "server/test/usage-caps.test.ts",
+      "next": "Coût confirmé et marge; pas de chiffres inventés",
+      "status": "AUDITED",
+      "runtimeVerified": false
+    },
+    {
+      "track": "COM08",
+      "name": "Ressources",
+      "source": "server/src/contabo-orchestrator.ts",
+      "related": "docs/CAPACITE.md",
+      "test": "server/test/contabo-orchestrator.test.ts",
+      "next": "Raccorder CM07 sans second orchestrateur",
+      "status": "AUDITED",
+      "runtimeVerified": false
+    },
+    {
+      "track": "COM09",
+      "name": "Isolation",
+      "source": "server/src/hostedroutes.ts",
+      "related": "server/src/workspaces.ts",
+      "test": "server/test/isolation-hosted.test.ts",
+      "next": "Tests inter-comptes, concurrence, exports",
+      "status": "AUDITED",
+      "runtimeVerified": false
+    },
+    {
+      "track": "COM10",
+      "name": "Stockage",
+      "source": "docs/SAUVEGARDE.md",
+      "related": "server/src/hosted.ts",
+      "test": "server/test/hosted.test.ts",
+      "next": "Mesurer quotas, qualifier sauvegarde/restauration",
+      "status": "AUDITED",
+      "runtimeVerified": false
+    },
+    {
+      "track": "COM11",
+      "name": "Agents",
+      "source": "server/src/workspaces.ts",
+      "related": "README.md",
+      "test": "server/test/team-templates-hosted.test.ts",
+      "next": "Séparer créés, actifs, tâches simultanées",
+      "status": "AUDITED",
+      "runtimeVerified": false
+    },
+    {
+      "track": "COM12",
+      "name": "Modèles",
+      "source": "server/src/llm/index.ts",
+      "related": "server/src/contabo-orchestrator.ts",
+      "test": "server/test/qwen-private-orchestrator.test.ts",
+      "next": "Routage, budgets, isolement, conditions fournisseurs",
+      "status": "AUDITED",
+      "runtimeVerified": false
+    },
+    {
+      "track": "COM13",
+      "name": "Studios",
+      "source": "server/src/videostudio.ts",
+      "related": "web/src/components/VideoStudio.tsx",
+      "test": "server/test/studio-paid-guard.test.ts",
+      "next": "Droits, coûts, export; autres studios selon qualification",
+      "status": "AUDITED",
+      "runtimeVerified": false
+    },
+    {
+      "track": "COM14",
+      "name": "Automatisation",
+      "source": "README.md",
+      "related": "docs/ROUTINES-ECONOMES.md",
+      "test": null,
+      "next": "Raccorder workflow/social, tests à localiser",
+      "status": "AUDITED",
+      "runtimeVerified": false
+    },
+    {
+      "track": "COM15",
+      "name": "Administration",
+      "source": "server/src/hostedroutes.ts",
+      "related": "web/src/components/Hosted.tsx",
+      "test": "server/test/hosted.test.ts",
+      "next": "Tableaux réels, coûts et alertes",
+      "status": "AUDITED",
+      "runtimeVerified": false
+    },
+    {
+      "track": "COM16",
+      "name": "Espace client",
+      "source": "server/src/credits.ts",
+      "related": "web/src/components/Credits.tsx",
+      "test": "server/test/credits.test.ts",
+      "next": "Abonnement, usage, résiliation",
+      "status": "AUDITED",
+      "runtimeVerified": false
+    },
+    {
+      "track": "COM17",
+      "name": "Site et tarifs",
+      "source": "server/src/hostedpages.ts",
+      "related": "docs/MODE-HEBERGE.md",
+      "test": null,
+      "next": "Catalogue unique et accessibilité",
+      "status": "AUDITED",
+      "runtimeVerified": false
+    },
+    {
+      "track": "COM18",
+      "name": "Organisations",
+      "source": "server/src/workspaces.ts",
+      "related": "server/src/hosted.ts",
+      "test": "server/test/team-templates-hosted.test.ts",
+      "next": "Sièges, rôles, budgets et révocation",
+      "status": "AUDITED",
+      "runtimeVerified": false
+    },
+    {
+      "track": "COM19",
+      "name": "Marketplace",
+      "source": "README.md",
+      "related": "docs/CLEANROOM.md",
+      "test": null,
+      "next": "Provenance, licences, permissions; commerce non qualifié",
+      "status": "AUDITED",
+      "runtimeVerified": false
+    },
+    {
+      "track": "COM20",
+      "name": "Parrainage",
+      "source": null,
+      "related": null,
+      "test": null,
+      "next": "Rechercher existant; aucune commission automatique",
+      "status": "NOT_STARTED",
+      "runtimeVerified": false
+    },
+    {
+      "track": "COM21",
+      "name": "Distribution",
+      "source": "mobile/README.md",
+      "related": "companion/LISEZMOI.md",
+      "test": null,
+      "next": "Signatures, plateformes, traductions",
+      "status": "AUDITED",
+      "runtimeVerified": false
+    },
+    {
+      "track": "COM22",
+      "name": "Sécurité",
+      "source": "docs/release/RAPPORT-FINAL.md",
+      "related": "docs/OUVERTURE-PUBLIQUE.md",
+      "test": "server/test/isolation-hosted.test.ts",
+      "next": "Revue privée autorisée, preuves sensibles hors GitHub",
+      "status": "AUDITED",
+      "runtimeVerified": false
+    },
+    {
+      "track": "COM23",
+      "name": "Qualification",
+      "source": "docs/CAPACITE.md",
+      "related": "scripts/load/",
+      "test": null,
+      "next": "Rejouer sur SHA candidat; charge réelle autorisée",
+      "status": "AUDITED",
+      "runtimeVerified": false
+    },
+    {
+      "track": "COM24",
+      "name": "Certification",
+      "source": "docs/release/RAPPORT-FINAL.md",
+      "related": "docs/release/RECETTE.md",
+      "test": null,
+      "next": "Appliquer portes PR94; rollback et GO explicite",
+      "status": "AUDITED",
+      "runtimeVerified": false
+    }
+  ]
+}

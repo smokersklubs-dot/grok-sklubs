@@ -20,7 +20,7 @@ export interface ChatMessage { role: "user" | "assistant"; content: Block[] }
 export interface ToolSpec {
   name: string;
   description: string;
-  inputSchema: { type: "object"; properties: Record<string, unknown>; required?: string[] };
+  inputSchema: { type: "object"; properties: Record<string, unknown>; required?: string[]; additionalProperties?: boolean };
 }
 
 /** "pause" means the provider stopped mid-turn (e.g. a long hosted search) and expects the same turn to be continued. */
@@ -34,6 +34,8 @@ export type StopReason = "end" | "tool_use" | "max_tokens" | "refusal" | "pause"
  * so the usage line can say who pays: the operator's keys or the customer's own.
  */
 export interface TurnUsage { inputTokens: number; outputTokens: number; cachedTokens: number; via?: string;
+  /** The provider did not report complete valid token counts. Numeric fields are partial counters, never a known total. */
+  unavailable?: true;
   /** The call's cost in USD as the provider itself reported it (OpenRouter `usage.cost`), used instead of our price list. */
   costUsd?: number;
   /** Tokens of the model's reasoning, included in outputTokens (reported by the provider, or estimated: qwen-private.ts). */
@@ -63,12 +65,16 @@ export interface TurnRequest {
   tools: ToolSpec[];
   effort: Effort;
   maxTokens?: number;
+  /** One provider attempt: disable internal key/model fallbacks and request-repair retries. */
+  singleAttempt?: boolean;
   /** A health check (modelhealth.ts): a provider whose calls are rationed may answer it without spending one (freemodels.ts). */
   probe?: boolean;
   /** A ready free fallback can handle a rate-limited call instead of waiting on the same upstream. */
   freeRelay?: boolean;
   /** One stable id per conversation (bot and thread), for providers that cache by conversation (xAI: llm/xai.ts). */
   conversationKey?: string;
+  /** Trusted application scheduler hint, not a model/tool argument. Central inference honors it. */
+  executionPriority?: "interactive" | "background";
   /** The account having the conversation, for providers that route by account (qwen-private.ts: the owner's GPU). */
   userId?: string;
   /** Let the provider search the web itself, where it can. */
@@ -101,6 +107,9 @@ export function validateToolInput(spec: ToolSpec, input: unknown): string | null
     if (obj[key] === undefined || obj[key] === null) return `missing required field "${key}"`;
   }
   for (const [key, value] of Object.entries(obj)) {
+    if (spec.inputSchema.additionalProperties === false && !Object.hasOwn(spec.inputSchema.properties, key)) {
+      return `unexpected field "${key}"`;
+    }
     const decl = spec.inputSchema.properties[key] as { type?: string } | undefined;
     if (!decl?.type) continue;
     const actual = Array.isArray(value) ? "array" : value === null ? "null" : typeof value;

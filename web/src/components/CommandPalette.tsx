@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { plainPreview } from "../../../server/src/clientshared/plaintext";
 import { api, enc, errText } from "../api";
 import { useT } from "../i18n";
+import { matchesNavigation, navigationIndex } from "../lib/navigationSearch";
 import { sortedBots, useStore } from "../store";
 import type { Bot, Routine, SearchHit } from "../types";
 import { botTitle, relTime } from "../lib/format";
@@ -75,10 +76,10 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     return list;
   }, [t, theme, current, computer?.browser]);
 
-  const matched = useMemo(() => (lower ? commands.filter((c) => `${c.label} ${c.keywords}`.toLowerCase().includes(lower)) : commands), [commands, lower]);
+  const matched = useMemo(() => (lower ? commands.filter((c) => matchesNavigation(`${c.label} ${c.keywords}`, lower)) : commands), [commands, lower]);
   const botResults = useMemo(() => {
     const all = sortedBots(bots).sort((a, b) => Number(b.primary) - Number(a.primary) || Number(b.pinned) - Number(a.pinned));
-    return lower ? all.filter((b) => `${b.name} ${b.label} ${b.description}`.toLowerCase().includes(lower)) : all.filter((b) => !b.listHidden).slice(0, 8);
+    return lower ? all.filter((b) => matchesNavigation(`${b.name} ${b.label} ${b.description}`, lower)) : all.filter((b) => !b.listHidden).slice(0, 8);
   }, [bots, lower]);
 
   // Messages: asked 250 ms after the last keystroke; only the latest answer is kept.
@@ -110,8 +111,10 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     ...hits.map((hit) => ({ kind: "hit", hit }) as Item),
   ];
 
+  const activeIndex = navigationIndex(index, items.length);
   useEffect(() => setIndex(0), [q]);
-  useEffect(() => { list.current?.querySelector(".is-highlight")?.scrollIntoView({ block: "nearest" }); }, [index]);
+  useEffect(() => setIndex(i => navigationIndex(i, items.length)), [items.length]);
+  useEffect(() => { list.current?.querySelector(".is-highlight")?.scrollIntoView({ block: "nearest" }); }, [activeIndex]);
 
   const activate = (item: Item | undefined) => {
     if (!item) return;
@@ -146,13 +149,14 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           role="combobox"
           aria-expanded="true"
           aria-controls="palette-results"
-          aria-activedescendant={items.length ? optionId(index) : undefined}
+          aria-activedescendant={items.length ? optionId(activeIndex) : undefined}
           aria-autocomplete="list"
           autoFocus
           onKeyDown={(e) => {
-            if (e.key === "ArrowDown") { e.preventDefault(); setIndex((i) => Math.min(i + 1, items.length - 1)); }
-            else if (e.key === "ArrowUp") { e.preventDefault(); setIndex((i) => Math.max(i - 1, 0)); }
-            else if (e.key === "Enter") { e.preventDefault(); activate(items[index]); }
+            if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+            if (e.key === "ArrowDown") { e.preventDefault(); setIndex((i) => navigationIndex(i + 1, items.length)); }
+            else if (e.key === "ArrowUp") { e.preventDefault(); setIndex((i) => navigationIndex(i - 1, items.length)); }
+            else if (e.key === "Enter") { e.preventDefault(); activate(items[activeIndex]); }
           }}
         />
         <kbd>Esc</kbd>
@@ -162,7 +166,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           const group = groupOf(it);
           const heading = group !== groupShown ? group : null;
           groupShown = group;
-          const cls = `search-row ${i === index ? "is-highlight" : ""} ${it.kind === "hit" ? "is-hit" : ""}`;
+          const cls = `search-row ${i === activeIndex ? "is-highlight" : ""} ${it.kind === "hit" ? "is-hit" : ""}`;
           let inner: ReactNode;
           if (it.kind === "command") {
             inner = (
@@ -215,7 +219,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           return (
             <li key={`${it.kind}:${i}`} role="presentation">
               {heading && <div className="search-group" role="presentation">{t(`palette.group.${heading}`)}</div>}
-              <div id={optionId(i)} role="option" aria-selected={i === index} className={cls} onMouseMove={(e) => { if (e.movementX || e.movementY) setIndex(i); }} onClick={() => activate(it)}>
+              <div id={optionId(i)} role="option" aria-selected={i === activeIndex} className={cls} onMouseMove={(e) => { if (e.movementX || e.movementY) setIndex(i); }} onClick={() => activate(it)}>
                 {inner}
               </div>
             </li>

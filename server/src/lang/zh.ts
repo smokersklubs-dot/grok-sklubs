@@ -1,5 +1,17 @@
 /** 简体中文文本（语气亲切，与法语的 tu 对应）。 Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const zh: Record<string, string> = {
+  "Terminal operation failed; check the session or desktop image. No command was replayed.": "终端操作失败；请检查会话或桌面镜像。没有重新执行任何命令。",
+  "Terminal engine unavailable; the desktop image must include tmux.": "终端引擎不可用；桌面镜像必须包含 tmux。",
+  "Native terminal is not enabled for this computer.": "此计算机未启用原生终端。",
+  "Terminal does not exist.": "终端不存在。",
+  "SSH profile does not exist.": "SSH 配置不存在。",
+  "Send one supported key or up to 4096 bytes of plain text.": "请发送一个受支持的按键或最多 4096 字节的纯文本。",
+  "A terminal operation is active or awaiting operator recovery.": "终端操作正在进行或等待管理员检查。",
+  "SSH profile changed before launch.": "SSH 配置在启动前已更改。",
+  "Terminal launch authorization cannot be verified. Close and recreate the session.": "无法验证终端启动授权。请关闭并重新创建会话。",
+  "Computer is asleep or unavailable; terminal state was not replayed.": "计算机处于休眠状态或不可用；未重放终端状态。",
+  "Terminal launch not confirmed; operator review required. No command was replayed.": "终端启动未确认；需要管理员检查。没有重新执行任何命令。",
+  "Terminal closure not confirmed; operator review required. No command was replayed.": "终端关闭未确认；需要管理员检查。没有重新执行任何命令。",
   "Too many attempts. Wait a few minutes and try again.": "尝试次数太多。请等几分钟再试。",
   "Cross-site request refused.": "已拒绝跨站请求。",
   "Enter a valid email address.": "请输入有效的邮箱地址。",

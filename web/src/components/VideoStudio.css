@@ -273,3 +273,19 @@
 .studio-subtitle-cue label { display: grid; gap: .25rem; }
 .studio-subtitle-cue > button { justify-self: start; }
 .studio-form .studio-rush-option { display: flex; align-items: center; gap: .6rem; }
+
+/* FIN03 — original project launcher, same calm surface language as Design and Social. */
+.xfield-video-modal .studio-form { gap: var(--sp-5); }
+.xfield-video-modal .studio-form > label,
+.xfield-video-modal .studio-pair > label {
+  padding: var(--sp-4); background:var(--surface-2); border:1px solid var(--border);
+  border-radius:var(--r-lg); color:var(--text); font-weight:600;
+}
+.xfield-video-modal .studio-form > label .input,
+.xfield-video-modal .studio-pair > label .input { min-inline-size:0; width:100%; font-weight:400; }
+.xfield-video-modal .studio-form input[type="file"] { width:100%; font-weight:400; overflow-wrap:anywhere; }
+.xfield-video-modal .studio-form > .btn-primary { min-height:44px; }
+@media (max-width:520px) {
+  .xfield-video-modal .studio-pair { grid-template-columns:minmax(0,1fr); gap:var(--sp-3); }
+  .xfield-video-modal .studio-form > .btn-primary { justify-self:stretch; }
+}

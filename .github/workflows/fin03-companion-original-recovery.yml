@@ -1,0 +1,77 @@
+name: FIN03 original companion crop qualification
+on:
+  push:
+    branches: [qualification/fin03-companion-original-recovery]
+    paths: ['.github/workflows/fin03-companion-original-recovery.yml']
+permissions:
+  contents: read
+jobs:
+  recover:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Install locked existing dependencies
+        run: npm ci --ignore-scripts --no-audit --fund=false
+      - name: Extract and validate original crops outside checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          export STAGE="$RUNNER_TEMP/fin03-original-crops"
+          node --experimental-strip-types scripts/companions/recover-original-portraits.mjs "$STAGE"
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFile,readdir} from 'node:fs/promises';
+          import {join} from 'node:path';
+          import {createHash} from 'node:crypto';
+          import {createRequire} from 'node:module';
+          const sharp = createRequire(process.cwd()+'/server/package.json')('sharp');
+          const stage=process.env.STAGE;
+          const report=JSON.parse(await readFile(join(stage,'recovery.json'),'utf8'));
+          assert.equal(report.existing,177);
+          assert.equal(report.originals.length,48);
+          assert.equal(report.missingSource.length,63);
+          assert.equal(new Set([...report.originals.map(x=>x.id),...report.missingSource]).size,111);
+          assert.equal((await readdir(stage)).length,49);
+          for(const crop of report.originals){
+            assert.equal(crop.file,crop.id+'.png');
+            const b=await readFile(join(stage,crop.file));
+            assert.equal(createHash('sha256').update(b).digest('hex'),crop.sha256);
+            const m=await sharp(b).metadata();
+            assert.equal(m.format,'png');
+            assert.equal(m.width,crop.rectangle[2]);
+            assert.equal(m.height,crop.rectangle[3]);
+            const sheet=await readFile(join('scripts/companions/original-atlases',crop.sheet+'.png'));
+            const [left,top,width,height]=crop.rectangle;
+            const sourcePixels=await sharp(sheet).extract({left,top,width,height}).ensureAlpha().raw().toBuffer();
+            const cropPixels=await sharp(b).ensureAlpha().raw().toBuffer();
+            assert.deepEqual(cropPixels,sourcePixels);
+          }
+          console.log('48 pixel-identical source crops verified; 63 missing sources; no artistic approval or alpha conversion claimed.');
+          NODE
+          git diff --exit-code
+          test -z "$(git status --porcelain --untracked-files=normal)"
+      - name: Retain private staging evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: fin03-original-crops-48
+          path: ${{ runner.temp }}/fin03-original-crops/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Produce missing pastel candidates from approved artwork
+        run: |
+          node --experimental-strip-types scripts/companions/stage-missing-pastels.mjs "$RUNNER_TEMP/fin03-pastel-candidates"
+          git diff --exit-code
+          test -z "$(git status --porcelain --untracked-files=normal)"
+      - name: Retain pastel candidates for visual review
+        uses: actions/upload-artifact@v4
+        with:
+          name: fin03-pastel-candidates-63
+          path: ${{ runner.temp }}/fin03-pastel-candidates/
+          if-no-files-found: error
+          retention-days: 7

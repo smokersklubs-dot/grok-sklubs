@@ -97,6 +97,7 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
   return (
     <Modal
       title={tr("studio.videoStudio")}
+      className="xfield-video-modal"
       onClose={() => {
         if (!busy) onClose();
       }}

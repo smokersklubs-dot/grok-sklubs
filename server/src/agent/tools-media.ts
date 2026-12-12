@@ -10,7 +10,7 @@ import { generateImage } from "../images.js"; import { countImage, imageCapRefus
 import type { ToolSpec } from "../llm/types.js";
 import { alwaysAllowed, costNote, imageCost, refundNotice, videoCost } from "../mediacost.js";
 import { follow, keepResult, mediaJobs, pct, resumeJob } from "../mediajobs.js";
-import { anyVideoApi, imageServiceFor, videoServicesFor } from "../mediakeys.js";
+import { anyVideoApi, imageServiceFor, imageServicesFor, videoServicesFor } from "../mediakeys.js";
 import { fetchProblem, guardedFetch } from "../net.js"; import { botFetch, exitProblem } from "../botroute.js"; // L169 the bot's exit
 import { noteHost } from "../netjournal.js";
 import { netGate } from "../netpolicy.js";
@@ -177,27 +177,40 @@ export const imageTool: BuiltinTool = tool("image_generate", "Create a picture f
       return runWan2gp(c, plan.target, "image", model, { prompt: String(a.prompt), aspect: "1:1", filename: name });
     }
     const held = pendingPlanBlock(c.bot.id, a.studio_project); if (held) return { content: held.message, isError: true, summary: tr(c.user.locale, "approve the video plan first") };
-    const svc = imageServiceFor(c.user.id)!;
+    const services = imageServicesFor(c.user.id);
     const capped = imageCapRefusal(c.user.id); if (capped) return { content: capped, isError: true, summary: tr(c.user.locale, "daily limit") }; // imagecap.ts
     // Hosted mode: a picture on the server's key — the plan must let it pay (reserve checks the budget too).
-    if (!svc.ownKey) { const held = operatorBlock(c.user.id); if (held) return { content: toolRefusal(held), isError: true }; }
+    if (!services.some((s) => s.ownKey)) { const held = operatorBlock(c.user.id); if (held) return { content: toolRefusal(held), isError: true }; }
     const cost = imageCost();
-    const r = reserve({ userId: c.user.id, botId: c.bot.id, tool: "image", provider: svc.ownKey ? "own" : "api", maxUsd: cost.usd, ownKey: svc.ownKey, idemKey: idemKeyOf(c.bot.id, "image", "api", { prompt: String(a.prompt), filename: name }) });
-    if (r.kind === "refused") return { content: r.message, isError: true, summary: tr(c.user.locale, "budget refused") };
-    if (r.kind === "busy") return { content: "This same picture is still being made. Wait for it; do not start another.", isError: true, summary: tr(c.user.locale, "in progress") };
-    if (r.kind === "replay") return { content: `${r.result}\n(This is the same request as a moment ago: it was not made or charged again.)`, summary: tr(c.user.locale, "same request, not charged again") };
-    let img: { bytes: Buffer; mime: string };
-    try { img = await generateImage(String(a.prompt), c.signal, svc); }
-    catch (err) { if (unknownSpend(r.id, err, c.signal.aborted)) throw err; release(r.id); return { content: refundNotice(`The picture service could not make it: ${clip(String((err as Error)?.message ?? err), 200)}.`, { reservedUsd: r.reservedUsd }), isError: true, summary: tr(c.user.locale, "nothing charged") }; }
-    countImage(c.user.id);
-    const ext = img.mime === "image/jpeg" ? "jpg" : img.mime === "image/webp" ? "webp" : "png";
-    const att = storeBytes(c.bot.id, "images", `${name}.${ext}`, img.bytes);
-    rows.append(c.bot, { kind: "message", role: "assistant", text: "", attachments: [att] });
-    bots.bumpUnread(c.bot.id);
-    const content = `Created and shown to the user. Saved as ${botPathOf(att.path)}.`;
-    // Unknown price: the hosted plan's estimate when there is one, else the ceiling that was reserved (mediacost.ts).
-    settle(r.id, cost.known ? cost.usd : (!svc.ownKey && unitEstimate("imageUsd")) || cost.usd, content, svc.model, !!svc.ownKey);
-    return { content, summary: att.name };
+    // The media combiner (docs/COMBINEUR-MEDIAS.md): the picture services in order, cheapest first; each paid call
+    // reserves its most first and settles the real cost after; a clean failure moves on to the next service, but a call
+    // whose outcome is unknown is never doubled with another paid one.
+    const tried: string[] = [];
+    for (const svc of services) {
+      const provider = svc.ownKey ? "own" : svc.kind === "kie" || svc.kind === "openrouter" ? svc.kind : "api";
+      const r = reserve({ userId: c.user.id, botId: c.bot.id, tool: "image", provider, maxUsd: cost.usd, ownKey: svc.ownKey, idemKey: idemKeyOf(c.bot.id, "image", provider, { prompt: String(a.prompt), filename: name }) });
+      if (r.kind === "refused") return { content: r.message, isError: true, summary: tr(c.user.locale, "budget refused") };
+      if (r.kind === "busy") return { content: "This same picture is still being made. Wait for it; do not start another.", isError: true, summary: tr(c.user.locale, "in progress") };
+      if (r.kind === "replay") return { content: `${r.result}\n(This is the same request as a moment ago: it was not made or charged again.)`, summary: tr(c.user.locale, "same request, not charged again") };
+      let img: Awaited<ReturnType<typeof generateImage>>;
+      try { img = await generateImage(String(a.prompt), c.signal, svc); }
+      catch (err) {
+        if (unknownSpend(r.id, err, c.signal.aborted)) throw err;
+        release(r.id);
+        tried.push(refundNotice(`${svc.label ?? "picture service"}: ${clip(String((err as Error)?.message ?? err), 120)}.`, { reservedUsd: r.reservedUsd }));
+        continue;
+      }
+      countImage(c.user.id);
+      const ext = img.mime === "image/jpeg" ? "jpg" : img.mime === "image/webp" ? "webp" : "png";
+      const att = storeBytes(c.bot.id, "images", `${name}.${ext}`, img.bytes);
+      rows.append(c.bot, { kind: "message", role: "assistant", text: "", attachments: [att] });
+      bots.bumpUnread(c.bot.id);
+      const content = `Created and shown to the user. Saved as ${botPathOf(att.path)}.${tried.length ? ` (Another picture service took over; tried first: ${tried.join(" ")})` : ""}`;
+      // The real cost when the service reports it; else the hosted plan's estimate, else the ceiling reserved (mediacost.ts).
+      settle(r.id, img.costUsd ?? (cost.known ? cost.usd : (!svc.ownKey && unitEstimate("imageUsd")) || cost.usd), content, svc.model, !!svc.ownKey);
+      return { content, summary: att.name };
+    }
+    return { content: `No picture service could make it: ${tried.join(" ") || "none is configured."}`, isError: true, summary: tr(c.user.locale, "nobody answered") };
   },
 });
 

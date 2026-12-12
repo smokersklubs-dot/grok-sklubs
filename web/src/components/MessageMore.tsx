@@ -7,6 +7,7 @@ import { Icon } from "./Icon";
 import { RowContext } from "./Transcript";
 import { Modal } from "./ui";
 import { MessagePinDelete } from "./MessagePinDelete";
+import { useMessageMemory } from "../lib/messageMemory";
 
 /**
  * Lot 4 comfort (L136 / L141 in part): « Copier » the whole message (its Markdown text), « Partager » it with the
@@ -24,7 +25,10 @@ export function MessageMore({ row, mine }: { row: Row; mine: boolean }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [noMemory, setNoMemory] = useState(false); // L66 « Ne pas retenir ce message » (server agent/memorykeep.ts)
+  const memoryAllowed = mode !== "readonly" && agent && mine && row.body.kind === "message" && !row.body.streaming && !row.body.origin;
+  const memory = useMessageMemory(row.botId, row.generation, row.seq, memoryAllowed);
+  const noMemory = memory.noMemory;
+  const memoryLabel = t(memory.loading ? "common.loading" : noMemory === undefined ? "common.tryAgain" : noMemory ? "msg.noMemoryOff" : "msg.noMemory");
   if (row.body.kind !== "message" || !row.body.text.trim()) return null;
   const body = row.body;
   const text = body.text;
@@ -67,7 +71,7 @@ export function MessageMore({ row, mine }: { row: Row; mine: boolean }) {
         </button>
       )}
       {live && ownWords && (
-        <button type="button" className={`msg-action${noMemory ? " is-on" : ""}`} aria-pressed={noMemory} aria-label={t(noMemory ? "msg.noMemoryOff" : "msg.noMemory")} title={t(noMemory ? "msg.noMemoryOff" : "msg.noMemory")} onClick={async () => { try { await api("PUT", `/bots/${row.botId}/rows/${row.seq}/no-memory`, { on: !noMemory }); if (!noMemory) useStore.getState().showToast(t("msg.noMemoryDone")); setNoMemory(!noMemory); } catch (e) { useStore.getState().showToast(errText(e)); } }}>
+        <button type="button" className={`msg-action${noMemory ? " is-on" : ""}`} aria-pressed={noMemory} aria-busy={memory.loading || memory.busy} aria-label={memoryLabel} title={memoryLabel} disabled={memory.loading || memory.busy} onClick={() => void memory.toggle()}>
           <Icon name={noMemory ? "eyeOff" : "brain"} size={15} />
         </button>
       )}

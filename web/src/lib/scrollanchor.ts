@@ -30,6 +30,7 @@ export function captureAnchor(scroller: ScrollerLike): ScrollAnchor {
  * then (before, while they load, the place is simply kept). Returns false once the hold is over (drop the anchor).
  */
 export function restoreAnchor(scroller: ScrollerLike, a: ScrollAnchor, arrived: boolean, at = Date.now()): boolean {
+  if (a.until && at >= a.until) return false;
   if (arrived && !a.until) a.until = at + ANCHOR_HOLD_MS;
   const el = a.seq !== null ? scroller.querySelector(`[data-seq="${a.seq}"]`) : null;
   if (el) {

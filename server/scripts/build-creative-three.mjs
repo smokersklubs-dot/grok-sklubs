@@ -1,0 +1,26 @@
+// Operator build step, not callable by the assistant. No downloads or automatic installs.
+import {createHash} from "node:crypto";
+import {readFileSync,writeFileSync,mkdirSync,renameSync,existsSync} from "node:fs";
+import {dirname,join,resolve} from "node:path";
+import {fileURLToPath} from "node:url";
+import {createRequire} from "node:module";
+import {build} from "esbuild";
+const here=dirname(fileURLToPath(import.meta.url)),root=resolve(here,"../runtime");
+const version="0.180.0",key="three@"+version,file="creative-three.min.js";
+const packageRoot=process.argv[2]&&resolve(process.argv[2]);
+if(!packageRoot)throw Error("Supply an operator-reviewed, locally extracted three@"+version+" npm package directory.");
+const pkg=JSON.parse(readFileSync(join(packageRoot,"package.json"),"utf8"));
+if(pkg.name!=="three"||pkg.version!==version||pkg.license!=="MIT")throw Error("Unexpected Three.js package");
+const license=readFileSync(join(packageRoot,"LICENSE"),"utf8");
+const out=await build({stdin:{contents:'import * as THREE from "three"; import {OrbitControls} from "three/addons/controls/OrbitControls.js"; import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js"; globalThis.SKLUBOT_THREE=Object.freeze({THREE,OrbitControls,GLTFLoader});',resolveDir:packageRoot,sourcefile:"creative-three-entry.js"},bundle:true,minify:true,format:"iife",platform:"browser",target:"es2022",write:false,legalComments:"inline",plugins:[{name:"pinned-three",setup(b){b.onResolve({filter:/^three(?:\/.*)?$/},args=>({path:args.path==="three"?join(packageRoot,"build/three.module.js"):join(packageRoot,"examples/jsm",args.path.replace(/^three\/addons\//,""))}));}}]});
+const bytes=Buffer.from(out.outputFiles[0].contents);
+if(bytes.length>2_500_000)throw Error("Runtime bundle exceeds limit");
+const integrity="sha384-"+createHash("sha384").update(bytes).digest("base64");
+const manifestPath=join(root,"manifest.json"),manifest=JSON.parse(readFileSync(manifestPath,"utf8"));
+if(manifest[key]&&manifest[key].integrity!==integrity)throw Error("Immutable runtime version already exists with different bytes; review build manually.");
+const dest=join(root,key);mkdirSync(dest,{recursive:true});
+if(existsSync(join(dest,file))&&!readFileSync(join(dest,file)).equals(bytes))throw Error("Existing bundle differs");
+writeFileSync(join(dest,file),bytes);writeFileSync(join(dest,"LICENSE"),license);
+manifest[key]={file,integrity,licence:"MIT",source:"https://registry.npmjs.org/three/-/three-"+version+".tgz"};
+writeFileSync(manifestPath+".tmp",JSON.stringify(manifest,null,2)+"\n");renameSync(manifestPath+".tmp",manifestPath);
+console.log(JSON.stringify({key,file,integrity,bytes:bytes.length,note:"Review source package integrity, bundle diff and browser tests before deployment. No CDN."}));

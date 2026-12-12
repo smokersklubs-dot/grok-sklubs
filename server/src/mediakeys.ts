@@ -1,7 +1,7 @@
 import { seal, unseal } from "./auth.js";
 import { q } from "./db.js";
 import { operatorKeysAllowed } from "./hosted.js";
-import { imageService, type ImageService } from "./images.js";
+import { imageEditService, imageService, imageServices, type ImageService } from "./images.js";
 import { audit, now } from "./store.js";
 import { videoService, videoServices, type VideoService } from "./video.js";
 
@@ -126,4 +126,21 @@ export function imageServiceFor(userId: string | undefined): ImageService | null
     if (!operatorKeysAllowed(userId)) return null;
   }
   return imageService();
+}
+
+/** Every picture service for this account, in the order the combiner tries them: its own key first, then the server's. */
+export function imageServicesFor(userId: string): ImageService[] {
+  const own = mediaKeys.secret(userId, "image");
+  const mine: ImageService[] = own ? [{ baseUrl: own.baseUrl || "https://api.openai.com/v1", apiKey: own.key, model: own.model || "gpt-image-1", ownKey: true, kind: "api", label: "own key" }] : [];
+  return [...mine, ...(operatorKeysAllowed(userId) ? imageServices() : [])];
+}
+
+/** The service that can EDIT a picture for this account: its own key first, else the server's OpenAI-compatible one. */
+export function imageEditServiceFor(userId: string | undefined): ImageService | null {
+  if (userId) {
+    const own = mediaKeys.secret(userId, "image");
+    if (own) return { baseUrl: own.baseUrl || "https://api.openai.com/v1", apiKey: own.key, model: own.model || "gpt-image-1", ownKey: true, kind: "api" };
+    if (!operatorKeysAllowed(userId)) return null;
+  }
+  return imageEditService();
 }

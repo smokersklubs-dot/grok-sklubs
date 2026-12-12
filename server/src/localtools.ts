@@ -1,3 +1,4 @@
+import { mcpResult, type ConnectorToolResult } from "./connector-structured-result.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport, type StdioServerParameters } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { q } from "./db.js";
@@ -240,6 +241,12 @@ export interface LocalRemoteTool { spec: ToolSpec; connectorId: string; connecto
 
 export const localTools = {
   available: () => launcher.unavailable() === null,
+  /** No subprocess launch: only inspect existing, owner-scoped cached declarations. */
+  capabilitySnapshot(botId:string) {
+    const unavailable=!!launcher.unavailable();
+    return recsOf(botId).map(r=>({id:r.id,name:r.name,status:unavailable?"unavailable":entries.get(r.id)?.status==="ready"?"connected":"unknown",
+      tools:r.tools.map(t=>({name:t.name,schema:t.schema,readOnly:t.readOnly,destructive:t.destructive}))}));
+  },
   state(botId: string, locale: Locale): LocalToolsState {
     const why = launcher.unavailable();
     return { available: !why, reason: why ? tr(locale, why) : null, servers: recsOf(botId).map((r) => view(r, locale)) };
@@ -301,7 +308,7 @@ export const localTools = {
     return out;
   },
   /** Calls one tool, starting the server first if needed. The computer stays awake while the call runs. */
-  async call(id: string, tool: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<{ text: string; isError: boolean }> {
+  async call(id: string, tool: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<ConnectorToolResult> {
     const rec = recOf(id);
     if (!rec) throw new Error("this local tool server was removed");
     let client: Client;
@@ -309,9 +316,7 @@ export const localTools = {
     const release = launcher.hold(rec.botId);
     try {
       const res = await client.callTool({ name: tool, arguments: args }, undefined, { timeout: timeouts.call, signal });
-      const parts = Array.isArray(res.content) ? res.content : [];
-      const text = parts.map((p: any) => (p.type === "text" ? p.text : `[${p.type} content]`)).join("\n") || JSON.stringify(res.structuredContent ?? {});
-      return { text: text.length > 60_000 ? text.slice(0, 60_000) + "\n…[truncated]" : text, isError: res.isError === true };
+      return mcpResult(res);
     } finally { release(); }
   },
   closeAll: () => Promise.all([...entries.values()].map(async (e) => { const rec = recOf(e.id); if (rec) await closeEntry(e, rec); })),

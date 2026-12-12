@@ -965,6 +965,17 @@ export const botQueue = {
   add(botId: string, trigger: unknown): number | null {
     try { return Number(q.run("INSERT INTO bot_queue (bot_id, trigger, created_at) VALUES (?, ?, ?)", botId, JSON.stringify(trigger), now()).lastInsertRowid); } catch { return null; }
   },
+  /** Strict inter-agent admission, called inside rows.append's transaction. No memory-only fallback. */
+  addHandoff(from: BotRecord, to: BotRecord, trigger: unknown): number {
+    if (from.userId !== to.userId) throw new Error("Cross-account agent handoff refused");
+    const result = q.run(`INSERT INTO bot_queue (bot_id, trigger, created_at)
+      SELECT target.id, ?, ? FROM bots target JOIN bots sender ON sender.id = ?
+      WHERE target.id = ? AND target.user_id = ? AND sender.user_id = target.user_id
+      AND target.generation = ? AND sender.generation = ? AND target.kind = 'agent' AND sender.kind = 'agent'`,
+      JSON.stringify(trigger), now(), from.id, to.id, to.userId, to.generation, from.generation);
+    if (Number(result.changes) !== 1) throw new Error("Agent handoff admission refused");
+    return Number(result.lastInsertRowid);
+  },
   start: (id: number) => q.run("UPDATE bot_queue SET status = 'running', started_at = ? WHERE id = ?", now(), id),
   /** Done, unless it was set aside meanwhile (deferred, or waiting for the subscription: limited). */
   finish: (id: number) => q.run("UPDATE bot_queue SET status = 'done', done_at = ? WHERE id = ? AND status NOT IN ('deferred', 'limited')", now(), id),

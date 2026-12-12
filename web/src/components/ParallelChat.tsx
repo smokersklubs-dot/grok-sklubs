@@ -29,6 +29,7 @@ export function ParallelChat({ id, botId, seq }: { id: string; botId: string; se
   const live = seq === null ? IDLE_LIVE : lane && botLive.thread !== seq ? { ...botLive, running: lane.running, activity: lane.activity, awaiting: lane.awaiting, startedAt: lane.startedAt, thread: seq, caption: null } : botLive.thread === seq ? botLive : IDLE_LIVE;
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const sendingNow = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const parent = seq !== null ? rows.find((r) => r.seq === seq && !r.thread) : undefined;
@@ -43,22 +44,25 @@ export function ParallelChat({ id, botId, seq }: { id: string; botId: string; se
   if (!bot) return null;
   const side = useSideChat.getState();
   const send = async () => {
+    const sent = text;
     const words = text.trim();
-    if (!words || sending) return;
+    if (!words || sendingNow.current) return;
+    sendingNow.current = true;
     setSending(true); setError(null);
     try {
       if (seq === null) {
         const r = await api<{ row: Row; thread: number }>("POST", `/bots/${enc(botId)}/parallel`, { text: words });
         useStore.getState().addRows(botId, [r.row]);
-        side.set(side.ids.map((x) => (x === id ? `${botId}~${r.thread}` : x)));
+        const current = useSideChat.getState();
+        current.set(current.ids.map((x) => (x === id ? `${botId}~${r.thread}` : x)));
       } else {
         const keys = sendKeysFor(`${botId}/thread/${seq}`);
         const r = await api<{ row: Row }>("POST", `/bots/${enc(botId)}/messages`, { text: words, thread: seq, clientKey: keys.keyFor(words) });
         keys.done();
         useStore.getState().addRows(botId, [r.row]);
       }
-      setText("");
-    } catch (e) { setError(errText(e)); } finally { setSending(false); }
+      setText(current => current === sent ? "" : current);
+    } catch (e) { setError(errText(e)); } finally { sendingNow.current = false; setSending(false); }
   };
   const title = parent?.body.kind === "message" ? parent.body.text.replace(/\s+/g, " ").trim() : "";
   return (
@@ -87,7 +91,7 @@ export function ParallelChat({ id, botId, seq }: { id: string; botId: string; se
         </div>
       </div>
       <form className="side-chat-composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-        <textarea className="input parallel-input" rows={1} value={text} maxLength={100_000} placeholder={t("parallel.placeholder", { name: bot.name })} aria-label={t("parallel.placeholder", { name: bot.name })}
+        <textarea className="input parallel-input" rows={1} value={text} readOnly={sending && seq === null} maxLength={100_000} placeholder={t("parallel.placeholder", { name: bot.name })} aria-label={t("parallel.placeholder", { name: bot.name })}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (enterSends(e, enterMode, touchKeyboard()) && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} />
         <button type="submit" className="btn btn-accent" disabled={sending || !text.trim()} aria-label={t("passage.send")}><Icon name="send" size={15} /></button>
       </form>

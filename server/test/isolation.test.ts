@@ -140,6 +140,7 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   ins("INSERT INTO vault (id, user_id, name, username, password_enc, created_at) VALUES ('a_vault', ?, 'ALPHASECRET vault', 'alice', ?, ?)", userA, seal("ALPHASECRET password"), t);
   ins("INSERT INTO connectors (id, user_id, name, url, token_enc, created_at) VALUES ('a_conn', ?, 'ALPHASECRET connector', 'https://mcp.example.com', ?, ?)", userA, seal("ALPHASECRET token"), t);
   ins("INSERT INTO bot_sections (id, user_id, name, created_at) VALUES ('a_section', ?, 'ALPHASECRET section', ?)", userA, t);
+  ins("INSERT INTO chief_objectives (id,user_id,title,brief,priority,section_id,created_at,updated_at) VALUES ('a_chief_objective',?,'ALPHASECRET objective','ALPHASECRET brief',3,'a_section',?,?)",userA,t,t);
   ins("INSERT INTO rules (id, user_id, text, created_at) VALUES ('a_rule', ?, 'ALPHASECRET rule', ?)", userA, t);
   ins("INSERT INTO rule_changes (id, user_id, action, rule_id, text, created_at) VALUES ('a_rulechange', ?, 'add', 'a_rule', 'ALPHASECRET rule', ?)", userA, t);
   ins("INSERT INTO relay_devices (id, user_id, name, token_hash, rotated_at, created_at) VALUES ('a_relay', ?, 'ALPHASECRET laptop', 'h', ?, ?)", userA, t, t);
@@ -157,6 +158,56 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   ins("INSERT INTO conversation_grants (id, user_id, bot_id, generation, thread, tool, place, label, state, created_at, granted_at) VALUES ('a_convgrant', ?, ?, (SELECT generation FROM bots WHERE id = ?), 0, 'shell_run', 'shell_run', 'ALPHASECRET grant', 'active', ?, ?)", userA, ids.bot1, ids.bot1, t, t);
   // The instance's automatic backup (autobackup.ts), set by A, the owner: bucket keys sealed, owner-only routes.
   ins("INSERT INTO instance_backup (id, endpoint, region, bucket, access_key_enc, secret_key_enc, prefix, recipient, updated_at, updated_by) VALUES (1, 'https://s3.gra.io.cloud.ovh.net', 'gra', 'alphasecret-bucket', ?, ?, 'alphasecret/', 'age1zvkyg2lqzraa2lnjvqej32nkuu0ues2s82hzrye869xeexvn73equnujwj', ?, ?)", seal("ALPHASECRET-AK"), seal("ALPHASECRET-SK"), t, userA);
+  // Universal Workflow routes must be tested with actual A-owned records, not arbitrary absent IDs.
+  const wf={id:"a_workflow",ownerId:userA,version:1,status:"draft",nodes:[{id:"start",kind:"trigger",label:"ALPHASECRET trigger"},{id:"agent",kind:"agent",label:"ALPHASECRET task",agentId:ids.bot1}],edges:[{id:"e1",source:"start",target:"agent"}]};
+  const made=await A("POST","/workflow-drafts",wf);
+  assert.equal(made.status,201,made.text);ids.workflow=made.json.item.draft.id;
+  const proposal=await A("POST","/workflow-drafts/"+ids.workflow+"/chantier-proposal",{expectedRevision:1});
+  assert.equal(proposal.status,201,proposal.text);
+  const scope="/workflow-drafts/"+ids.workflow+"/tool-results";
+  const policy=await A("PUT",scope+"/policy?revision=1",{enabled:true});
+  assert.equal(policy.status,200,policy.text);
+  const {workflowResults}=await import("../src/workflow-result-runtime.js");
+  const receipt=workflowResults.begin("a_wfr",{ownerId:userA,chantierId:proposal.json.chantierId,goalId:ids.goal_bot1,botId:ids.bot1,taskKey:"wf-1",attempt:1,generation:1,thread:0},"a_call","fixture_read",null,Date.now());
+  assert.ok(receipt);ids.receipt=receipt.id;
+  assert.equal(workflowResults.finish(receipt,"done",{source:"mcp",trust:"external-untrusted",value:{message:"ALPHASECRET result"}},Date.now(),true),true);
+  const ownResult=await A("GET",scope+"/"+ids.receipt+"?revision=1");
+  assert.equal(ownResult.status,200,ownResult.text);assert.equal(ownResult.json.result.value.message,"ALPHASECRET result");
+  // An approved HTTP metadata fixture, no network call.
+  q.run("UPDATE api_connectors SET status='active',endpoints=? WHERE id='a_apiconn' AND user_id=?",JSON.stringify([{method:"GET",path:"/items",description:"Fixture"}]),userA);
+  const caps=await A("GET","/workflow-capabilities?botId="+ids.bot1);
+  assert.equal(caps.status,200,caps.text);
+  const cap=caps.json.operations.find((x:any)=>x.adapter==="http"&&x.connectionId==="a_apiconn");
+  assert.ok(cap?.id&&cap.schemaHash);ids.capability=cap.id;ids.capabilityHash=cap.schemaHash;
+  const contract=await A("GET","/universal-capabilities/"+ids.capability+"/contract?botId="+ids.bot1);
+  assert.equal(contract.status,200,contract.text);
+  BODY["POST /universal-capabilities/:id/preflight"]={botId:ids.bot1,schemaHash:ids.capabilityHash,args:{}};
+  BODY["PUT /workflow-drafts/:id"]={draft:wf,expectedRevision:1};
+  BODY["POST /workflow-drafts/:id/chantier-proposal"]={expectedRevision:1};
+  BODY["PUT /workflow-drafts/:id/tool-results/policy"]={enabled:false};
+  // FIN03: real owner A fixtures for Social and Design; no external calls.
+  const {social}=await import("../src/social-service.js");
+  const {designs,proposals:designProposals}=await import("../src/design-store.js");
+  const {storeBytes}=await import("../src/computer.js");
+  const pic=storeBytes(ids.bot1,"isolation","fixture.png",Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==","base64"));
+  const media=social.media.add(userA,{source:"library",ref:ids.bot1+":"+pic.path,name:"ALPHASECRET fixture.png",mime:"image/png",kind:"image"});
+  ids.socialMedia=media.id;
+  assert.equal((await A("GET","/social/media/"+media.id+"/preview")).status,200);
+  ids.socialCampaign=social.campaigns.save(userA,{name:"ALPHASECRET campaign"});
+  const acct=social.accounts.upsert(userA,"sandbox",{externalId:"sb_iso",handle:"@alpha",displayName:"ALPHASECRET",creds:{token:"fixture"}});
+  ids.socialAccount=acct.id;
+  ids.socialPost=social.posts.create(userA,{text:"ALPHASECRET social",campaignId:ids.socialCampaign,media:[{id:media.id,alt:"fixture"}],accounts:[acct.id]},"user").id;
+  const design=designs.create(userA,{title:"ALPHASECRET design",studio:"graphic",systemId:"sklubot",doc:{v:1,width:800,height:600,pages:[{id:"p1",name:"Cover",background:"#ffffff",nodes:[]}]}});
+  ids.designDoc=design.id;
+  ids.designProposal=designProposals.add(userA,design.id,{pageId:"p1",ops:[{op:"background",color:"#eeeeee"}],summary:"ALPHASECRET proposal",author:"assistant"})!.id;
+  assert.equal((await A("GET","/design/docs/"+design.id)).status,200);
+  // MA03: real owned mission, not a nonexistent ID.
+  ids.mission = "a_mission";
+  const lead = q.get<{id:string}>("SELECT id FROM bots WHERE user_id=? AND is_primary=1",userA)?.id ?? ids.bot2;
+  ins("INSERT INTO ma03_boards(id,owner,lead,title,created) VALUES(?,?,?,'ALPHASECRET mission',?)",ids.mission,userA,lead,t);
+  for(const id of new Set([lead,ids.bot1,ids.bot2])) ins("INSERT INTO ma03_members(board,bot,generation) SELECT ?,id,generation FROM bots WHERE id=?",ids.mission,id);
+  ins("INSERT INTO ma03_entries(board,author,idem,kind,text,tainted,created) VALUES(?,?,'iso','finding','ALPHASECRET mission report',0,?)",ids.mission,ids.bot1,t);
+  assert.match((await A("GET","/mission-boards/"+ids.mission)).text,MARK);
   // The workspace: V is a viewer, bot1 is shared with everyone of it, bot2 is not shared.
   ids.ws = (await A("POST", "/workspaces", { name: "ALPHASECRET Studio" })).json.workspace.id;
   const inv = (await A("POST", `/workspaces/${ids.ws}/invites`, { email: "vera@example.com", role: "viewer" })).json.invite;
@@ -182,7 +233,12 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
   const prev2 = segs[i - 2] ?? "";
   const b = bot;
   const table: Record<string, string> = {
+    "terminals:terminalId": "pty-" + "a".repeat(32),
+    "objectives:id": "a_chief_objective", "departments:id": "a_section",
+    "mission-boards:id": ids.mission,
     "research:report": "alpha-report",
+    // Format is a public enum, not a resource ID. Invalid body must not expose another account.
+    "export:format": "docx",
     "clients:id": "b51b76be-8f66-44fb-b464-de31c5c090b5",
     "lookups:key": "bf3d162c-d44b-47d7-87a3-e0533388b53c",
     "studio-mp4:job": "7f72c1e2-97d1-440a-accc-2f672603972a",
@@ -287,7 +343,16 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "prefs:prefId": "mp_alpha", "member-prefs:uid": userA,
     // V1-030 (teamwatch.ts): a project alert sent to A (only the person alerted may answer it).
     "alerts:aid": "ta_alpha",
+    "universal-capabilities:id": ids.capability, "workflow-drafts:id": ids.workflow, "tool-results:receipt": ids.receipt,
   };
+  if(routePath.startsWith("/social/")){
+    const socialValues:Record<string,string>={id:ids.socialMedia,network:"postiz",accountId:ids.socialAccount,postId:ids.socialPost,campaignId:ids.socialCampaign};
+    return socialValues[param];
+  }
+  if(routePath.startsWith("/design/")){
+    const designValues:Record<string,string>={id:ids.designDoc,pid:ids.designProposal,n:"1",sid:"sklubot"};
+    return designValues[param];
+  }
   if (param === "action" && prev2 === "reach") return "login";
   if (param === "rid" && prev2 === "resources") return "a_conn";
   if (prev === "devices" && param === "id") return prev2 === "relay" ? "a_relay" : prev2 === "push" ? "a_push" : undefined;
@@ -303,7 +368,7 @@ function fill(routePath: string, bot: "bot1" | "bot2"): string {
     out = out.replace(`:${m[1]}`, encodeURIComponent(v));
   }
   // Query parameters some routes read (?bot=, ?path=, ?q=…), always pointing at A's things.
-  return `${out}${out.includes("?") ? "&" : "?"}bot=${ids[bot]}&path=ALPHA.txt&q=ALPHASECRET&thread=0`;
+  return `${out}${out.includes("?") ? "&" : "?"}bot=${ids[bot]}&path=ALPHA.txt&q=ALPHASECRET&thread=0${/^\/(workflow|universal-capabilities)/.test(routePath)?`&botId=${ids[bot]}&revision=1`:""}`;
 }
 
 /**
@@ -328,6 +393,8 @@ const BOT_CHANNEL = new Set(["POST /mcp/:botId", "GET /mcp/:botId", "DELETE /mcp
  * any lookup, or scoped to the caller. Each with why; the body must match, and A's thing must still be there (last test).
  */
 const NOT_REVEALING: Record<string, { status: number; body?: RegExp; why: string }> = {
+  "GET /design/systems/:sid": {status:200,body:/"id":"sklubot"/,why:"the bundled house system is shared catalogue data, not an account's design or brand kit"},
+  "POST /rich-response/export/:format": { status: 400, body: /Invalid or unsupported report data/, why: "authenticated caller submits its own report, no lookup of another account; empty test body is rejected" },
   "PUT /freellmapi/:provider": { status: 400, why: "a missing key is rejected before looking up any account connection" },
   "DELETE /freellmapi/:provider": { status: 200, body: /"id":"openrouter"[^}]+"connected":false/, why: "removes only the caller's key, and returns their connection status" },
   "GET /relay/devices/:id/last": { status: 204, why: "no picture: the same for a device that is not the caller's (listDevices(user) first)" },
@@ -354,7 +421,7 @@ const NOT_REVEALING: Record<string, { status: number; body?: RegExp; why: string
   "POST /mcp/:botId": { status: 503, why: "no socket in an in-process request; the engine token check is covered in security.test.ts" },
 };
 /** Bodies for routes that validate their input before looking the resource up, so the lookup itself is reached. */
-const BODY: Record<string, unknown> = { "POST /approvals/:approvalId": { decision: "deny" } };
+const BODY: Record<string, unknown> = { "POST /approvals/:approvalId": { decision: "deny" }, "PUT /command/departments/:id/lead": { botId: null }, "POST /command/objectives/:id/draft": { plannerBotId: "a_foreign_planner" } };
 
 /**
  * Routes a workspace VIEWER may use on a bot shared with their workspace (accessBot(c, "view") in routes.ts), with the
@@ -704,7 +771,7 @@ test("Aujourd'hui (today.ts): B sees nothing of A; V sees only the shared bot's 
 
 test("Centre de commandement (command.ts): B sees nothing of A; V only the shared bot, without A's tasks, costs, incidents, computer or owner actions", async () => {
   const routes = discover().filter((r) => r.app === api && r.path.startsWith("/command")).map((r) => r.key).sort();
-  assert.deepEqual(routes, ["GET /command"]);
+  assert.deepEqual(routes, ["GET /command", "GET /command/chief-of-staff", "GET /command/objectives", "PATCH /command/objectives/:id", "POST /command/objectives", "POST /command/objectives/:id/draft", "PUT /command/departments/:id/lead"]);
   const own = await A("GET", "/command");
   assert.equal(own.status, 200);
   const ownIds = own.json.cards.map((c: any) => c.botId);

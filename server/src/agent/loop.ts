@@ -12,7 +12,9 @@ import { automaticFreeBackups, freeQuotaDelay, freeRelayNotice, freeRouteCooldow
 import { noteModelSwitch } from "../modelswitches.js";
 import { tr } from "../i18n.js";
 import { imageServiceFor } from "../mediakeys.js"; // audit OGAI: the account's own picture key counts too
-import type { ActivityKind, Attachment, Row } from "../shared.js";
+import type { ActivityKind, Attachment } from "../shared.js";
+import { Caption, StreamingRow } from "./streaming-row.js";
+export { Caption, StreamingRow };
 import { activeTurns, approvals, audit, botQueue, bots, clip, type QueuedWork, feedback, history, laneKey, newId, paused, policies, rows, redactSecrets, rowScope, settings, users, type BotRecord, type UserRecord } from "../store.js";
 import { aliasLane, laneBusy, laneOf, laneWaiting, MAIN_LANE, rowThread, schedule, threadLane } from "./lanes.js"; import { LaneMap, LaneSet } from "./lanemap.js"; import { acquire, releaseLane } from "./turnlocks.js";
 import { runs } from "../routines.js";
@@ -37,7 +39,7 @@ const PHONE_LESS = new Set(["my_command", "my_command_output", "my_command_stop"
 import { errorDetail, LoopGuard, loopStopText, modelChain, repeatLimit, retryBudget, retryWait, sleep, type LoopStop } from "./reliability.js"; import { backupVerdict, nextBackupIndex, nextFreeBackupIndex, promoteBackup, rememberToolMismatch, turnHasImages, warmBackups } from "./backupmodels.js"; import { answered, restAndTell, skipRetries, startOnBackup } from "./primaryrest.js"; // L60
 import { forgetCall, isParked, noteMessageBehindApproval, parkApproval, parkedOf, parkedResume, rememberCall } from "./approval-wait.js"; import { crashOf, guardTurn } from "./crashguard.js";
 import { authorize, external, groundable, withoutQuote, type Decision } from "./authorize.js";
-import { actionHash, executions, markUncertain, outcomeUnknown } from "./executions.js"; import { rememberAction, repeatedAction } from "./sameaction.js"; import { promiseNudge } from "./promises.js"; import { gt } from "./guardtext.js"; import { withWorkModel } from "./workmodel.js"; import { closeRoutineThread, openRoutineThread } from "./routinethread.js"; import { beginUnprotected, clearUnprotected, clearUnprotectedMarkers, endUnprotected, holdAfterRestart, RESTART_CHECK_TEXT, safePoint } from "./restartguard.js";
+import { actionHash, executions, markUncertain, outcomeUnknown, noteOutcome } from "./executions.js"; import { rememberAction, repeatedAction } from "./sameaction.js"; import { promiseNudge } from "./promises.js"; import { gt } from "./guardtext.js"; import { withWorkModel } from "./workmodel.js"; import { closeRoutineThread, openRoutineThread } from "./routinethread.js"; import { beginUnprotected, clearUnprotected, clearUnprotectedMarkers, endUnprotected, holdAfterRestart, RESTART_CHECK_TEXT, safePoint } from "./restartguard.js";
 import { QUOTE_ARG, QUOTE_SCHEMA } from "./grounding.js";
 import { bgTaskHooks, bgTasks } from "./bgtasks.js";
 import type { Grant } from "../shared.js";
@@ -45,9 +47,15 @@ import { activeScope, beginScope, endScope, overCheckpoint, raiseCheckpoint, res
 import { addJournal } from "../journal.js";
 import { bindCall } from "./bind.js";
 import { rules, type RuleScope } from "../rules.js";
-import { q } from "../db.js";
+import { q, db } from "../db.js";
+import { persistLinkedQueue } from "./mission-queue-link.js";
+import { missionTaskWakeAllowed } from "./mission-supervisor-tools.js";
+import { beginWorkflowReceipt,finishWorkflowReceipt } from "../workflow-result-runtime.js";
+import { markAskHistoryStored, type AskReceiptScope } from "./ask-receipts.js";
 import { createGoal, goalAfterTurn, goalCommand, goalNote, goals, startRound, type GoalRecord } from "./goals.js";
 import { checkpoints } from "./spend.js";
+import { priorityForOrigin } from "./mission-resource-policy.js";
+import { reportWakeAllowed } from "./mission-reporting-runtime.js";
 import { compactHistory, compactIfLong, contextWindowOf, prepareMessages, turnContextTokens } from "./context.js";
 import { jobs, setJobBlocked, setJobWaker, startJobWatch } from "../jobs.js";
 import { engineBlock, hostedMode, isHostedStop, isPlanLimit, operatorBlock, operatorPaid, postStopNotice } from "../hosted.js";
@@ -81,6 +89,8 @@ interface PausedTurn {
   modelRef: string;
   pending: ToolUseBlock[];
   results: ToolResultBlock[];
+  /** Persisted with paused batches; marked only when their results enter native history. */
+  askReceipts?: AskReceiptScope[];
   stepSeq: Record<string, number>;
   generation: number;
   approvalId: string;
@@ -212,9 +222,17 @@ export function inQueue<T>(botId: string, job: () => Promise<T>, lane = MAIN_LAN
  * it runs again in order then (replayQueue), and a job that already ran is never run twice. Same idea as SuperBot's
  * persisted job status (superbot server/src/db.rs, runner.rs:368-381).
  */
-export function enqueue(botId: string, trigger: Trigger) {
-  const id = botQueue.add(botId, trigger);
-  if (id !== null) { liveJobs.add(id); jobOf.set(trigger, id); }
+export function enqueue(botId: string, trigger: Trigger, onPersisted?: (id: number) => void) {
+  const id = onPersisted ? persistLinkedQueue(db,()=>botQueue.add(botId,trigger),onPersisted) : botQueue.add(botId,trigger);
+  scheduleStoredTurn(id, botId, trigger);
+}
+
+/** Schedule an already committed native queue row without inserting it a second time. */
+export function scheduleStoredTurn(id: number | null, botId: string, trigger: Trigger) {
+  if (id !== null) {
+    if (liveJobs.has(id)) return;
+    liveJobs.add(id); jobOf.set(trigger, id);
+  }
   void inQueue(botId, () => runQueued(id, botId, trigger), laneOf(botId, trigger)).catch(() => {});
 }
 
@@ -232,6 +250,7 @@ async function runQueued(id: number | null, botId: string, trigger: Trigger) {
   if (isCancelledJob(id) || holdIfPaused(id, botId, trigger) || (holdNoBrain(id, bots.byId(botId), trigger) && (liveJobs.delete(id ?? -1), true))) return; // L63: cancelled by "Tout arrêter" (stopcommand.ts); L59 no model at all: kept (heldfirst.ts)
   // The bot's subscription is at its usage limit and it has no backup model: the work waits for it (sublimit.ts).
   if (holdForLimit(id, bots.byId(botId), trigger)) { liveJobs.delete(id!); return; }
+  if (trigger.kind==="bot" && trigger.missionTask && !missionTaskWakeAllowed(botId,id,trigger.missionTask,trigger.continuation==="restart_after_action")) { if(id!==null){botQueue.done(id);liveJobs.delete(id);} return; }
   if (id !== null) botQueue.start(id);
   try { await runTurn(botId, trigger); } finally {
     if (id !== null) {
@@ -525,6 +544,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
   if (!bot || bot.kind !== "agent") return;
   const user = users.byId(bot.userId);
   if (!user) return;
+  if (trigger.kind==="system" && trigger.missionReport && !reportWakeAllowed(bot,trigger.missionReport,jobOf.get(trigger)??null)) return;
   // Goal mode (goals.ts). A round queued for a goal that was paused or stopped meanwhile does not run, nor one that would
   // land on an approval or a spend checkpoint the bot waits on (it would supersede the approval): the goal goes on once
   // that is settled.
@@ -951,7 +971,7 @@ async function modelLoop(turn: Turn) {
     const call = () => provider.runTurn({
       // The turn's stop, and "Switch AI" for this call only (watch.ts).
       model, system: turn.system, tools: requestingReport ? [] : turn.tools, effort: bot.effort as Effort, conversationKey: `${bot.id}-${turn.thread || 0}`, userId: turn.user.id, webSearch: !requestingReport && !bot.disabledTools.includes("web"), signal: callSignal(bot.id, turn.signal),
-      freeRelay: freeRelay && nextFree() >= 0,
+      freeRelay: freeRelay && nextFree() >= 0, executionPriority: priorityForOrigin(turn.origin),
       // Old pictures dropped (only the latest screenshots of this turn are sent again), old long tool results pruned.
       messages: prepareMessages(history.load(bot.id, turn.generation, turn.thread)),
       onText: (delta) => { if (!stream.started) activity(turn, "writing"); stream.push(delta); },
@@ -1193,83 +1213,6 @@ function redact(input: Record<string, unknown>): Record<string, unknown> {
   return out;
 }
 
-/**
- * A one-line glimpse of what the bot is thinking, taken from its reasoning summary: the latest bold
- * heading if it writes them, else the start of its latest paragraph. Sent at most twice a second.
- */
-export class Caption {
-  private text = "";
-  private last = 0;
-  private shown = "";
-  constructor(private turn: Turn) {}
-  push(delta: string) {
-    watchOutput(this.turn.bot.id);
-    this.text = (this.text + delta).slice(-4000);
-    if (Date.now() - this.last < 500) return;
-    this.last = Date.now();
-    const headings = [...this.text.matchAll(/\*\*([^*\n]{3,80})\*\*/g)];
-    const line = headings.length ? headings[headings.length - 1][1] : (this.text.split(/\n\s*\n/).pop() ?? "").replace(/\s+/g, " ").trim().slice(0, 110);
-    if (!line || line === this.shown) return;
-    this.shown = line;
-    setLive(this.turn.user.id, this.turn.bot.id, { caption: line });
-  }
-}
-
-export class StreamingRow {
-  private row: Row | null = null;
-  private buffer = "";
-  /** Text kept from earlier pieces of the same reply (a reply cut off by the output limit and continued). */
-  private kept = "";
-  private lastFlush = 0;
-  constructor(private turn: Turn) {}
-  get started() { return this.row !== null; }
-  /** Some providers return the complete text without emitting deltas. Keep earlier pieces of a cut-off answer. */
-  acceptUnstreamedText(content: Block[]) {
-    if (this.buffer !== this.kept) return;
-    const returned = content.filter((b): b is TextBlock => b.type === "text").map((b) => b.text).join("\n");
-    if (returned) this.push(returned);
-  }
-  /** Keeps the row open for the continuation of a reply that was cut off; returns itself. */
-  hold(): StreamingRow {
-    this.kept = this.buffer;
-    if (this.row) rows.rewrite(this.turn.bot, this.row.generation, this.row.seq, { kind: "message", role: "assistant", text: this.buffer, streaming: true });
-    return this;
-  }
-  /**
-   * Takes back what a failed call had started to write. With earlier pieces kept, the row goes back to them; with
-   * nothing kept, the row becomes a light notice saying the reply was interrupted.
-   */
-  rollback(note: string) {
-    if (!this.row || this.buffer === this.kept) return;
-    this.buffer = this.kept;
-    if (this.kept) rows.rewrite(this.turn.bot, this.row.generation, this.row.seq, { kind: "message", role: "assistant", text: this.kept, streaming: true });
-    else { rows.rewrite(this.turn.bot, this.row.generation, this.row.seq, { kind: "notice", tone: "info", text: note }); this.row = null; }
-  }
-  push(delta: string) {
-    if (delta) watchOutput(this.turn.bot.id);
-    this.buffer += delta;
-    if (!this.row) {
-      if (!this.buffer.trim()) return;
-      this.row = rows.append(this.turn.bot, { kind: "message", role: "assistant", text: this.buffer, streaming: true });
-      this.lastFlush = Date.now();
-    } else if (Date.now() - this.lastFlush > 120) {
-      rows.rewrite(this.turn.bot, this.row.generation, this.row.seq, { kind: "message", role: "assistant", text: this.buffer, streaming: true });
-      this.lastFlush = Date.now();
-    }
-  }
-  /** Closes the row and returns what was said, if anything. */
-  finish(sources?: { url: string; title?: string }[]): string {
-    if (!this.row) return "";
-    const said = this.buffer.trim();
-    rows.rewrite(this.turn.bot, this.row.generation, this.row.seq, { kind: "message", role: "assistant", text: said, sources: sources?.length ? sources.slice(0, 12) : undefined });
-    if (!this.turn.thread) bots.bumpUnread(this.turn.bot.id); // OBT-087: the count is the main chat's; a thread shows a dot (threadseen.ts)
-    this.row = null;
-    this.buffer = "";
-    this.kept = "";
-    return said;
-  }
-}
-
 // ── Tool execution, permissions, approvals ───────────────────────────────────
 /** `fixed`: an ask the wave-5 layer (authorize.ts) must not lift — a per-call gate, an explicit "needs approval" policy, a command on the server itself, a new web host after outside content. */
 export type Verdict = { kind: "allow" } | { kind: "block" } | { kind: "ask"; policyKey: string; title: string; reason: string; source: string; /** Extra line for the card, under the arguments. */ note?: string; /** "Always" is not offered. */ once?: boolean; fixed?: boolean };
@@ -1412,12 +1355,12 @@ export async function execute(turn: Turn, raw: ToolUseBlock): Promise<ToolOutput
   if (remote?.command) {
     activity(turn, "connector", remote.connectorName);
     const r = await localTools.call(remote.connectorId, remote.remoteName, call.input, turn.signal);
-    return { content: r.text, isError: r.isError, summary: r.isError ? "failed" : "done" };
+    return { content: r.text, isError: r.isError, summary: r.isError ? "failed" : "done", ...(r.structured ? { structured:r.structured } : {}) };
   }
   if (remote) {
     activity(turn, "connector", remote.connectorName);
     const r = await connectors.call(remote.connectorId, remote.remoteName, call.input, turn.bot.id, turn.signal);
-    return { content: r.text, isError: r.isError, summary: r.isError ? "failed" : "done" };
+    return { content: r.text, isError: r.isError, summary: r.isError ? "failed" : "done", ...(r.structured ? { structured:r.structured } : {}) };
   }
   return { content: `There is no tool called "${call.name}".`, isError: true, summary: "unknown tool" };
 }
@@ -1446,7 +1389,7 @@ async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "e
       // Record what we have so the next turn starts from a consistent transcript.
       for (const call of st.pending) { st.results.push({ type: "tool_result", toolUseId: call.id, isError: true, content: [text("Not run: the user stopped the turn.")] }); setStep(turn, st, call, "denied", tr(user.locale, "stopped")); }
       st.pending = [];
-      history.append(bot.id, st.generation, { role: "user", content: st.results }, st.thread ?? 0);
+      storeBatchHistory(bot, st, st.results);
       paused.clear(bot.id);
       throw new Error("aborted");
     }
@@ -1509,14 +1452,27 @@ async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "e
   }
   // Anything the user typed meanwhile rides along with the results, so the model sees it at once.
   const extra = st.endTurn ? [] : await drainSteering(bot, turn);
-  history.append(bot.id, st.generation, { role: "user", content: [...st.results, ...extra] }, st.thread ?? 0);
+  storeBatchHistory(bot, st, [...st.results, ...extra]);
   paused.clear(bot.id);
   return st.endTurn ? "end" : "continue";
+}
+
+/** History and acknowledgement share one durable write boundary. */
+function storeBatchHistory(bot: BotRecord, st: PausedTurn, content: Block[]) {
+  q.tx(() => {
+    history.append(bot.id, st.generation, { role: "user", content }, st.thread ?? 0);
+    for (const receipt of st.askReceipts ?? []) {
+      if (receipt.userId === bot.userId && receipt.askerId === bot.id && receipt.askerGeneration === st.generation)
+        markAskHistoryStored(db, receipt);
+    }
+  });
+  st.askReceipts = undefined;
 }
 
 function pushResult(turn: Turn, st: PausedTurn, call: ToolUseBlock, out: ToolOutput) {
   const parts = capParts(turn, typeof out.content === "string" ? [text(out.content)] : out.content); // L90 size cap tied to the model window
   st.results.push({ type: "tool_result", toolUseId: call.id, isError: out.isError || undefined, content: parts.map((p) => (p.type === "text" ? text(hideSecrets(turn.user.id, p.text)) : p)) });
+  if (call.name === "bot_message" && !out.isError && out.askReceipt) (st.askReceipts ??= []).push(out.askReceipt);
   st.endTurn ||= !!out.endTurn;
 }
 
@@ -1584,6 +1540,7 @@ export async function runReserved(turn: Turn, call: ToolUseBlock, grant: Grant |
   const label = labelOf(turn, call.name);
   const decision = journalDecision(turn, call.name, grant);
   const exec = reserved ? executions.begin(bot, { tool: call.name, label, detail: describeArgs(withoutQuote(call.input)), hash, approvalId: approvalId || null, grant, thread: turn.thread }) : ""; beginUnprotected(turn, call, !!reserved, label); // L18 (restartguard.ts)
+  const workflowReceipt=beginWorkflowReceipt(turn,call,exec);
   let out: ToolOutput;
   // A tool at work (a command, a background job, an office conversion, a screen action) is not silence (watch.ts).
   watchTool(bot.id, call.id, true);
@@ -1591,6 +1548,7 @@ export async function runReserved(turn: Turn, call: ToolUseBlock, grant: Grant |
     out = await execute(turn, call);
     activeTurns.acted(bot.id);
     if (exec) executions.finish(exec, out.isError ? "failed" : "done");
+    finishWorkflowReceipt(turn,workflowReceipt,out.isError?"failed":"done",out.structured);
     if (grant && (grant.quote || grant.reason)) audit(user.id, "approval", `${bot.name} : ${label} — ${grant.by === "words" ? tr(loc, "because you said “{quote}”", { quote: clip(grant.quote ?? "", 200) }) : grant.by === "reviewer" ? tr(loc, "reviewer allowed: {reason}", { reason: clip(grant.reason ?? "", 200) }) : grant.by === "conversation" ? clip(grant.reason ?? "", 200) : grant.by}`, bot.id);
     out = await shrinkImages(afterTool(turn, call, out)); // L90 big pictures reduced (turnbudget.ts)
     onStatus(out.isError ? "error" : "done", out.summary);
@@ -1600,6 +1558,7 @@ export async function runReserved(turn: Turn, call: ToolUseBlock, grant: Grant |
     const message = String((err as Error)?.message ?? err);
     const unknown = !!exec && outcomeUnknown(err, turn.signal.aborted);
     if (exec) { if (unknown) markUncertain(exec); else executions.finish(exec, "failed"); }
+    finishWorkflowReceipt(turn,workflowReceipt,unknown||outcomeUnknown(err,turn.signal.aborted)?"uncertain":"failed");
     if (approvalId) noteOutcome(bot, approvalId, unknown ? "uncertain" : "failed");
     out = unknown
       ? { content: `Tool error: ${message}. The outcome is UNKNOWN: it may or may not have gone through. Do not try it again; the user was asked to check.`, isError: true }
@@ -1623,12 +1582,6 @@ function labelOf(turn: Turn, name: string): string {
 function journalDecision(turn: Turn, name: string, grant: Grant | undefined): "words" | "reviewer" | "approval" | "retry" | "conversation" | "policy" | "free" {
   if (grant) return grant.by;
   return groundable(turn, name) ? "policy" : "free";
-}
-
-/** The approval card says what became of the single execution it allowed. */
-function noteOutcome(bot: BotRecord, approvalId: string, outcome: "done" | "failed" | "uncertain") {
-  const a = approvals.byId(approvalId);
-  if (a) rows.updateCard(bot, a.generation, a.seq, (c) => (c.type === "approval" ? { ...c, outcome } : c));
 }
 
 /** Tools that end the turn on something only the user can answer: an active goal waits for them (goals.ts). */
@@ -1752,7 +1705,7 @@ function supersede(bot: BotRecord, st: PausedTurn) {
     const row = seq ? rows.get(bot.id, st.generation, seq) : null;
     if (row?.body.kind === "step") rows.rewrite(bot, st.generation, seq, { ...row.body, status: "denied", summary: tr(users.localeOf(bot.userId), "skipped") });
   }
-  if (st.generation === bot.generation) history.append(bot.id, st.generation, { role: "user", content: st.results }, st.thread ?? 0);
+  if (st.generation === bot.generation) storeBatchHistory(bot, st, st.results);
   paused.clear(laneKey(bot.id, st.thread ?? 0));
 }
 

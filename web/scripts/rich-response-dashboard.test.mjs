@@ -1,0 +1,13 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {parseRichResponse} from '../src/rich-response/contract.ts';
+import {dashboardPreset} from '../src/rich-response/dashboard-presets.ts';
+import {materializeWidget,filterSource,aggregateRows,dashboardSnapshot,moveWidget,emptyFilter} from '../src/rich-response/dashboard-engine.ts';
+const d=dashboardPreset('sales','2026-12-01');
+d.sources[0].rows=[{id:'a',date:'2026-11-01',category:'A',label:'One',value:100},{id:'b',date:'2026-11-02',category:'B',label:'Two',value:200},{id:'c',date:'2026-11-03',category:'A',label:'Unknown',value:null}];
+const filter={from:'2026-11-01',to:'2026-11-03',category:'A'};
+test('dashboard registry and embedded chart',()=>{const spec={...d,widgets:[...d.widgets,{id:'chart',title:'Independent chart',span:2,kind:'embedded',block:{type:'bar-chart',title:'Example',points:[{label:'A',value:1}]}}]};assert.deepEqual(parseRichResponse({version:1,blocks:[spec]}).blocks[0],spec);});
+test('shared filters, null values and grouped chart',()=>{const rows=filterSource(d.sources[0],filter);assert.equal(rows.length,2);assert.equal(aggregateRows(rows,'sum'),100);assert.equal(aggregateRows(rows,'mean'),100);assert.equal(aggregateRows(rows,'count'),2);assert.deepEqual(materializeWidget(d,d.widgets[3],filter).points,[{label:'A',value:100}]);assert.equal(materializeWidget(d,d.widgets[4],filter).rows.length,2);assert.throws(()=>filterSource(d.sources[0],{...filter,from:'2026-12-01'}));});
+test('empty samples do not imply zero amounts',()=>{const f={...emptyFilter(),category:'missing'};assert.equal(aggregateRows([],'sum'),null);assert.equal(aggregateRows([],'count'),0);assert.equal(materializeWidget(d,d.widgets[2],f).type,'text');});
+test('layout and snapshot preserve original definition',()=>{const moved=moveWidget(d.widgets,'total',1);assert.equal(moved[1].id,'total');assert.equal(d.widgets[0].id,'total');const s=dashboardSnapshot(d,filter);assert.equal(s.widgets.length,d.widgets.length);assert.equal(s.filter.category,'A');});
+test('invalid source references and recursive embeds rejected',()=>{const wrap=widgets=>({version:1,blocks:[{...d,widgets}]});assert.throws(()=>parseRichResponse(wrap([{...d.widgets[0],sourceId:'missing'}])));assert.throws(()=>parseRichResponse(wrap([{id:'nested',title:'Nested',span:2,kind:'embedded',block:d}])));assert.throws(()=>parseRichResponse(wrap([{...d.widgets[0],span:3}])));});

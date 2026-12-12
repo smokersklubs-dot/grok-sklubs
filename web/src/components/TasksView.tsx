@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useT } from "../i18n";
 import { useStore } from "../store";
+import { openBoard } from "../lib/workboard";
+import { openChantiers } from "../lib/chantiers";
 import { relTime, sortTasks } from "../lib/format";
 import { BotAvatar } from "./Avatar";
 import { Icon } from "./Icon";
@@ -46,6 +48,7 @@ export function TasksView() {
         </div>
       </header>
       <div className="tasks-body">
+        <div className="fin-dest-actions"><button type="button" className="btn" onClick={()=>openChantiers({kind:"list"})}><Icon name="target" size={16}/>{t("chantier.list.open")}</button><button type="button" className="btn" onClick={()=>openBoard("board")}><Icon name="tasks" size={16}/>{t("board.tab.board")}</button></div>
         {!shown && <Loading label={t("tasks.loading")} />}
         {shown && shown.length === 0 && (
           <Empty icon="tasks" title={t(filter === "done" ? "tasks.emptyDoneTitle" : "tasks.emptyOpenTitle")}>

@@ -4,7 +4,7 @@ import { FailureSummaryLine } from "./Incidents";
 import { PushPromptBanner } from "./PushPromptBanner";
 import { api, errText } from "../api";
 import { intlLocale, tn, useT, type Key } from "../i18n";
-import { useStore } from "../store";
+import { useStore, primaryBot } from "../store";
 import { compactNumber, money, relTime } from "../lib/format";
 import { DEFAULT_MINUTES, FILES_PER_TURN, MAX_MINUTES, RESEARCH_GAP_MIN, RESEARCH_MIN_READS, TODAY_KINDS } from "../types";
 import type { TodayBotDone, TodayDone, TodayKind, TodayLink, TodayNeed, TodayReport, TodaySettingsView } from "../types";
@@ -133,6 +133,7 @@ export function TodayView() {
         <TodayAnnouncements />
         {/* "Active les notifications", skipped during the first run: asked once more, here (PushPromptBanner.tsx). */}
         <PushPromptBanner />
+        {day === "today" && <HomeQuickActions />}
         <BotCardsSection />{/* cards the bots keep (BotCards.tsx) */}
         <PinnedDashboard />{/* L184 views pinned from the chat (ChatPlus.tsx) */}
         <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
@@ -181,6 +182,34 @@ export function TodayView() {
       </div>
     </section>
   );
+}
+
+/** Reuse existing destinations; opening a shortcut never submits a mission. */
+function HomeQuickActions() {
+  const t = useT();
+  const bot = useStore(s => primaryBot(s.bots));
+  const actions = [
+    { id: "search", icon: "search" as const, label: t("palette.open"), run: () => useStore.getState().openModal({ kind: "search" }) },
+    { id: "tasks", icon: "tasks" as const, label: t("palette.cmd.tasks"), run: () => useStore.getState().setView("tasks") },
+    { id: "catalogue", icon: "book" as const, label: t("cat.open"), run: () => useStore.getState().openModal({ kind: "catalogue" }) },
+    { id: "apps", icon: "plug" as const, label: t("palette.cmd.apps"), run: () => useStore.getState().openModal({ kind: "connectors" }) },
+  ];
+  return <section className="today-block" aria-label={t("onb.nextTitle")}>
+    <header className="today-block-head"><Icon name="star" size={17} /><h2>{t("onb.nextTitle")}</h2></header>
+    <div className="today-list">
+      <button type="button" className="today-row" onClick={() => {
+        const s = useStore.getState();
+        if (bot) s.selectBot(bot.id); else s.openModal({ kind: "createBot" });
+      }}>
+        {bot ? <BotAvatar bot={bot} size={26} /> : <Icon name="plus" size={17} />}
+        <span className="today-row-main"><span className="today-row-title">{bot ? t("cat.openChat", { name: bot.name }) : t("palette.cmd.newBot")}</span></span>
+      </button>
+      {actions.map(a => <button key={a.id} type="button" className="today-row" onClick={a.run}>
+        <span className="today-row-icon"><Icon name={a.icon} size={17} /></span>
+        <span className="today-row-main"><span className="today-row-title">{a.label}</span></span>
+      </button>)}
+    </div>
+  </section>;
 }
 
 function Stat({ icon, value, label, tone }: { icon: IconName; value: string; label: string; tone?: "ok" | "warn" }) {

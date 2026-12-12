@@ -1,0 +1,16 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {parseRichResponse} from '../src/rich-response/contract.ts';
+import {controlKinds,numericChange,queryControls} from '../src/rich-response/control-contract.ts';
+import {createExchange,reportSections,serializeExchange,importExchange} from '../src/rich-response/exchange.ts';
+const numeric=['slider','increment','decrement','reset'];
+const lists=['search','filter','sort','refresh'];
+const items=[{id:'a',label:'Étiquette',category:'A',value:20},{id:'b',label:'Boîte',category:'B',value:10},{id:'c',label:'Sac',category:'A',value:30}];
+const fixture=type=>numeric.includes(type)?{type,label:'Quantity',min:0,max:10,step:2,initial:4}:lists.includes(type)?{type,label:'Items',items}:type==='toggle'?{type,label:'Option',initial:false}:type==='submit'?{type,label:'Review',confirmation:'Confirm locally'}:{type,label:'Action',text:'Synthetic content'};
+const wrap=blocks=>({version:1,blocks});
+test('all fifteen control contracts registered',()=>{const blocks=controlKinds.map(fixture);assert.equal(blocks.length,15);assert.deepEqual(parseRichResponse(wrap(blocks)).blocks,blocks);});
+test('numeric controls clamp and reset on the discrete grid',()=>{const s=fixture('slider');assert.equal(numericChange(s,10,'increment'),10);assert.equal(numericChange(s,0,'decrement'),0);assert.equal(numericChange(s,4,'increment'),6);assert.equal(numericChange(s,8,'reset'),4);assert.throws(()=>numericChange(s,3,'increment'));assert.throws(()=>numericChange(s,4,'unknown'));});
+test('local search, filter and sort do not mutate original items',()=>{assert.deepEqual(queryControls(items,'etiquette',null,'original').map(i=>i.id),['a']);assert.deepEqual(queryControls(items,'','A','value-desc').map(i=>i.id),['c','a']);assert.deepEqual(queryControls(items,'',null,'value-asc').map(i=>i.id),['b','a','c']);assert.deepEqual(items.map(i=>i.id),['a','b','c']);});
+test('reject actions, endpoints, duplicate ids and invalid numeric grids',()=>{for(const b of [{...fixture('submit'),url:'https://example.com'},{...fixture('button'),action:'execute'},{...fixture('download'),filename:'test.html'},{...fixture('search'),items:[items[0],items[0]]},{...fixture('slider'),step:3},{...fixture('reset'),initial:11},{...fixture('toggle'),initial:1}])assert.throws(()=>parseRichResponse(wrap([b])));});
+test('exchange preserves initial definitions and never executes controls',()=>{const e=createExchange('Fixture',wrap(controlKinds.map(fixture)));assert.deepEqual(importExchange(serializeExchange(e)),e);const sections=reportSections(e);assert.equal(sections.length,15);assert.ok(sections.some(s=>s.note.includes('no submission performed')));assert.ok(sections.some(s=>s.note.includes('not live session state')));});
+test('dashboard rejects standalone control embeds',()=>{assert.throws(()=>parseRichResponse(wrap([{type:'dashboard',title:'Test',description:'',sources:[],widgets:[{id:'control',title:'Test',span:1,kind:'embedded',block:fixture('submit')}]}])));});

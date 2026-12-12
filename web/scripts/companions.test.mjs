@@ -21,7 +21,8 @@ const skip = browser ? false : mustRun("SKLUBOT_REQUIRE_BROWSER", why);
 before(async () => {
   if (skip) return;
   const { createServer } = await import("vite");
-  server = await createServer({ root: ROOT, logLevel: "error", server: { port: 0, strictPort: false } });
+  // HMR off: a dev-server reload mid-test would destroy the page under measurement (not a product behaviour).
+  server = await createServer({ root: ROOT, logLevel: "error", server: { port: 0, strictPort: false, hmr: false } });
   await server.listen();
   base = server.resolvedUrls?.local?.[0] ?? `http://localhost:${server.config.server.port}/`;
 });
@@ -34,32 +35,50 @@ async function openCreate(width = 1280) {
   page.on("pageerror", (e) => errors.push(e.message));
   const pictures = [];
   page.on("request", (r) => { if (r.url().includes("/companions/")) pictures.push(r.resourceType()); });
-  await page.goto(`${base}?dev=gallery&embed=1&section=createbot&lang=fr`, { waitUntil: "networkidle" });
-  await page.waitForSelector(".cmp-picker");
+  await page.goto(`${base}?dev=gallery&embed=1&section=createbot&lang=fr`, { waitUntil: "networkidle", timeout: 90_000 });
+  // Generous first-load budget: the first page of a file pays the cold Vite transform of the whole app.
+  await page.waitForSelector(".cmp-picker", { timeout: 90_000 });
   return { ctx, page, errors, pictures };
 }
 
-test("the picker: 18 shapes, then only the colours of the chosen shape, in French", { skip }, async () => {
+test("the picker: 18 shapes, all 16 labelled colours, explicit unavailable choices in French", { skip }, async () => {
   const { ctx, page, errors } = await openCreate();
   try {
     const shapes = page.locator(".cmp-shapes [role=radio]");
     assert.equal(await shapes.count(), 18);
     const names = await shapes.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
-    assert.deepEqual(names, ["Boule", "Poire", "Cube", "Nuage", "Capsule", "Haricot", "Cœur", "Étoile", "Lune", "Triangle", "Trèfle", "Galet", "Champignon", "Éclair", "Anneau", "Losange", "Fantôme", "Flamme"]);
-    await page.getByRole("radio", { name: "Étoile" }).click();
-    const colours = () => page.locator(".cmp-colors [role=radio]").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
-    assert.deepEqual(await colours(), ["Violet", "Menthe", "Bleu ciel", "Rose", "Jaune", "Turquoise", "Bleu nuit", "Blanc perle", "Charbon"]);
-    // Families are marked: the contrasts start after a gap.
-    assert.equal(await page.locator(".cmp-colors .swatch.is-family-start").getAttribute("aria-label"), "Turquoise");
-    await page.getByRole("radio", { name: "Jaune" }).click();
-    assert.equal(await page.getByRole("radio", { name: "Étoile" }).getAttribute("aria-checked"), "true");
+    const shapeNames = ["Boule", "Poire", "Cube", "Nuage", "Capsule", "Haricot", "Cœur", "Étoile", "Lune", "Triangle", "Trèfle", "Galet", "Champignon", "Éclair", "Anneau", "Losange", "Fantôme", "Flamme"];
+    assert.deepEqual(names.map(n => n.split(" · ")[0]), shapeNames);
+    assert.ok(names.every(n => n.split(" · ").length === 2), "each preview identifies its actual colour");
+    const shape = name => page.locator(".cmp-shapes").getByRole("radio", { name: new RegExp("^" + name + " · ") });
+    const colours = () => page.locator(".cmp-colors [role=radio]").evaluateAll(els => els.map(e => ({ name: e.getAttribute("aria-label"), disabled: e.disabled })));
+    const palette = ["Violet", "Menthe", "Bleu ciel", "Rose", "Jaune", "Pêche", "Corail", "Lilas", "Rouge cerise", "Orange", "Jaune soleil", "Émeraude", "Turquoise", "Bleu nuit", "Blanc perle", "Charbon"];
+    const available = async expected => {
+      const actual = await colours();
+      assert.deepEqual(actual.map(c => c.name), palette);
+      assert.deepEqual(actual.filter(c => !c.disabled).map(c => c.name), expected);
+      assert.deepEqual(actual.filter(c => c.disabled).map(c => c.name), palette.filter(c => !expected.includes(c)));
+    };
+    const preview = id => page.waitForFunction(id => [...document.querySelectorAll(".create-preview img")].some(i => i.currentSrc.endsWith("/" + id + ".webp") && i.complete && i.naturalWidth > 0), id);
+    await shape("Étoile").click();
+    await available(["Violet", "Menthe", "Bleu ciel", "Rose", "Jaune", "Turquoise", "Bleu nuit", "Blanc perle", "Charbon"]);
+    assert.deepEqual(await page.locator(".cmp-colors .swatch.is-family-start").evaluateAll(els => els.map(e => e.getAttribute("aria-label"))), ["Rouge cerise", "Turquoise"]);
+    await page.locator(".cmp-colors").getByRole("radio", { name: "Jaune", exact: true }).click();
+    assert.equal(await shape("Étoile").getAttribute("aria-checked"), "true");
     assert.match(await page.locator(".cmp-name").textContent(), /Étoile · Jaune/);
-    // The big preview follows the choice.
-    await page.waitForFunction(() => [...document.querySelectorAll(".create-preview img")].some((i) => /etoile-jaune\.webp$/.test(i.currentSrc) && i.complete && i.naturalWidth > 0));
-    // A shape without yellow: the nearest colour it has.
-    await page.getByRole("radio", { name: "Lune" }).click();
-    assert.deepEqual(await colours(), ["Violet", "Menthe", "Bleu ciel", "Rose", "Turquoise", "Bleu nuit", "Blanc perle", "Charbon"]);
+    await preview("etoile-jaune");
+    // Selecting a shape with no yellow does NOT save or display a different companion.
+    await shape("Lune").click();
+    await available(["Violet", "Menthe", "Bleu ciel", "Rose", "Turquoise", "Bleu nuit", "Blanc perle", "Charbon"]);
+    assert.equal(await shape("Lune").getAttribute("aria-checked"), "true");
+    assert.equal((await page.locator(".cmp-name").textContent()).trim(), "Lune");
+    assert.equal(await page.locator(".cmp-colors [aria-checked=true]").count(), 0);
+    assert.equal(await page.locator(".cmp-colors").getByRole("radio", { name: "Jaune", exact: true }).isDisabled(), true);
+    await preview("etoile-jaune");
+    // Only the explicit choice changes the identity.
+    await page.locator(".cmp-colors").getByRole("radio", { name: "Rose", exact: true }).click();
     assert.match(await page.locator(".cmp-name").textContent(), /Lune · Rose/);
+    await preview("lune-rose");
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 });
@@ -78,14 +97,14 @@ test("avatars are the static pictures, loaded, the small file for small faces", 
   } finally { await ctx.close(); }
 });
 
-test("the classic types stay available: Mascotte switches the picker back to shapes and colours", { skip }, async () => {
+test("only the official companion type is offered, with its shape and colour picker", { skip }, async () => {
+  // Unified creation (FIN03): TypeCards offers the official companion collection only; a legacy bot can
+  // explicitly adopt it, and old shape/colour looks map to their companion (companions.ts companionFor).
   const { ctx, page } = await openCreate();
   try {
-    await page.getByRole("radio", { name: /Mascotte/ }).click();
-    await page.waitForSelector(".look-grid");
-    assert.equal(await page.locator(".cmp-picker").count(), 0);
-    assert.ok(await page.locator(".create-preview .chr.type-mascot").count() > 0);
+    assert.equal(await page.getByRole("radio", { name: /Mascotte/ }).count(), 0, "the retired Mascotte type is not offered for new bots");
     await page.getByRole("radio", { name: /Compagnon/ }).click();
     await page.waitForSelector(".cmp-picker");
+    assert.ok(await page.locator(".create-preview .chr.type-companion").count() > 0);
   } finally { await ctx.close(); }
 });
