@@ -1,3 +1,4 @@
+import { editSheet } from "./studioeditsheet.js";
 import { randomUUID } from "node:crypto";
 import type { BuiltinTool } from "./agent/tools.js";
 import type { Hono } from "hono";
@@ -232,6 +233,7 @@ function productionNotes(story: StudioStory): string {
   }
   return [
     "# Production du montage",
+    editSheet(story),
     "Lis studio.json et conserve les médias et les repères de cette version. Identifie les prérequis avant un rendu spécialisé. Le rendu natif du Studio reste disponible pour chaque compte.",
     "Guide partagé pour tous les bots via video_workflow : phase direction pour la charte et le storyboard, montage pour le rythme et le rendu, validation pour la recette, livraison pour la page et la diffusion autorisée, integration pour les outils externes. Utilise skill_id pour lire la compétence pertinente sans l’ajouter au bot.",
     ...Array.from(animationTechniques, id => "- Animation du plan · " + id + ". Référence disponible avec video_workflow(" + id + ")."),
@@ -391,7 +393,7 @@ export const videoStudioTool: BuiltinTool = {
   spec: {
     name: "video_studio_create",
     description:
-      "Create one private editable multitrack video artifact in the current chat only when the user asks to create a video or montage. For questions about a video, answer normally. Plan a narrative with short captions, timed lyrics if provided, real user screenshots or clips, diagrams, drawing reveals and kinetic type. Do not invent images. The user can preview, edit and export the rendered movie in the studio. Make it look hand-crafted: per shot choose a transition (or a straight cut), a camera move for stills, a title style, and one look for the film — or set direction. To cut user rushes on the music: call video_studio_audio_rhythm on the soundtrack, then pass its beats with cut_on_beats, the rushes as scene media and mediaIn for each in-point. When talking to the user, name presets in plain words (fondu, Ken Burns, titre mot à mot), never field names. For advanced source templates use video_workflow.",
+      "Create one private editable multitrack video artifact in the current chat only when the user asks to create a video or montage. For questions about a video, answer normally. Plan a narrative with short captions, timed lyrics if provided, real user screenshots or clips, diagrams, drawing reveals and kinetic type. Do not invent images. The user can preview, edit and export the rendered movie in the studio. Make it look hand-crafted: per shot choose a transition (or a straight cut), a camera move for stills, a title style, and one look for the film — or set direction. To cut user rushes on the music: call video_studio_audio_rhythm on the soundtrack, then pass its beats with cut_on_beats, the rushes as scene media and mediaIn for each in-point. When talking to the user, name presets in plain words (fondu, Ken Burns, titre mot à mot), never field names. For editing decisions use video_workflow with phase montage. Read production.md for the shot timings and source in-points of the saved edit.",
     inputSchema: {
       type: "object",
       properties: {

@@ -62,7 +62,8 @@ registerProvider({
 test("all supplied production skills open in two accounts without installing them into individual bots", async () => {
   const unrelated = bots.create(other.id, { name: "Video user", model: "workflow-test:review" });
   const ids = [...Object.values(productionPhases).flatMap(phase => phase.skills)];
-  assert.equal(new Set(ids).size, 23);
+  assert.equal(new Set(ids).size, 24);
+  assert.ok(ids.includes("skill-distill"));
   for (const [user, accountBot] of [[owner, bot], [other, unrelated]] as const) {
     const context = { bot: accountBot, user, depth: 0, signal: new AbortController().signal };
     const catalog = await videoWorkflowTool.run({}, context);
@@ -163,6 +164,10 @@ test("the agent can create and revise a private project with a different animati
   assert.ok(name);
   const path = "artifacts/" + name + ".html";
   const saved = () => JSON.parse(pageFiles.get(bot.id, path, "studio.json")!);
+  const sheet = pageFiles.get(bot.id, path, "production.md")!;
+  assert.match(sheet, /Feuille de montage/);
+  assert.match(sheet, /1\. 0 s → 1 s/);
+  assert.match(sheet, /2\. 1 s → 2 s/);
   assert.deepEqual(saved().scenes, scenes);
   assert.equal(pageFiles.get(peer.id, path, "studio.json"), null);
 
