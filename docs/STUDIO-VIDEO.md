@@ -2,6 +2,30 @@
 
 Le studio est un produit de Sklubot disponible dans chaque compte. Une demande de création dans le chat peut appeler `video_studio_create`. Le menu **+ → Créer une vidéo** lance aussi le montage directement, y compris avec le modèle démo. Chaque projet est un artefact privé dans le bureau du bot choisi. Le panneau de droite peut conserver plusieurs créations ouvertes.
 
+## Superposer, recadrer et mixer
+
+Sélectionner une piste visuelle dans **Calques et sons**, puis **Incrustation et fusion**. Sur téléphone, toucher le clip superposé et choisir **Animation**. Sur un plan principal, importer le média en piste indépendante pour accéder à ces commandes.
+
+- Choisir une fusion parmi 15 modes, un masque (cercle, ellipse, losange ou coins arrondis), un miroir et un recadrage par bord. Le recadrage conserve au moins 5 % de chaque dimension. Le fichier d’origine reste intact.
+- Pour une incrustation, placer la tête de lecture dans le clip. **Détecter le fond** échantillonne les bords de la source dans le navigateur. Si moins de 72 des 124 points concordent, choisir la couleur à la main. Ajuster tolérance, douceur et reflets. Vérifier les contours sur plusieurs images. Un décor complexe demande un autre traitement.
+- Régler la rotation fixe ou l’animer dans les étapes du calque. La réinitialisation de la composition conserve les étapes animées.
+- Sur une piste sonore indépendante, **Courbe de volume** ajoute un fondu ou jusqu’à 32 points. Le niveau relatif multiplie le volume de la piste. Un point à 50 % sur une piste à 80 % donne 40 % avant atténuation sous les voix et mixage général. Les points suivent la source même après une coupe ou un changement de vitesse.
+
+Les bots trouvent les réglages dans `video_studio_catalog`. Pour `video_studio_edit`, utiliser `update` sur l’identifiant du clip et `keyframe` pour la rotation. Les temps des opérations sont en secondes du montage. Les valeurs `levels[].t` de la courbe sont en secondes du fichier d’origine. Exemple pour deux pistes déjà ajoutées au projet.
+
+```json
+[
+  {"op":"update","id":"invite","set":{"shape":"rounded","chroma":{"color":"#00ff00","tolerance":0.22,"softness":0.15,"spill":0.5}}},
+  {"op":"update","id":"musique","set":{"levels":[{"t":0,"gain":1},{"t":2,"gain":0.3},{"t":6,"gain":0.3},{"t":7,"gain":1}]}}
+]
+```
+
+### Compatibilité avec Concat
+
+Les fonctions ci-dessus sont des implémentations Sklubot, disponibles sans logiciel supplémentaire. [Concat](https://github.com/jub0t/Concat/tree/1fe16cc335555518fa70e2954cc6adb39f2d7833) a servi de référence fonctionnelle. Le préréglage facultatif **Concat** des outils locaux prépare la [commande MCP](https://github.com/jub0t/Concat/blob/1fe16cc335555518fa70e2954cc6adb39f2d7833/docs/MCP.md) `/usr/bin/concat --mcp headless` pour un bureau Linux déjà équipé. L’utilisateur valide l’ajout. Vérifier avec `concat_version` avant tout travail. Aucun transfert automatique entre formats de projet. Le préréglage ne télécharge aucun programme ni modèle.
+
+Les masques libres animés, la séparation neuronale des voix et des objets, la stabilisation, les courbes de vitesse et les sorties 4K à 60 images/s de Concat ne font pas partie de cette adaptation. Les limites d’export et les autorisations du bureau restent celles de Sklubot.
+
 ## Montage et rendu
 
 Chaque image, clip et bande-son importés peut peser jusqu’à 1 Go. Les aperçus envoyés au modèle sont indépendants des médias utilisés pour le rendu.

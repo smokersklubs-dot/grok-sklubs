@@ -12,6 +12,7 @@ import type { FrameSample } from "../lib/studioQuality";
 
 /** What the editor can do with the preview: play and stop (keyboard), a cover picture, frames for the quality check. */
 export interface PlayerControl {
+  source?: (clipId: string) => Visual | undefined;
   toggle: () => void;
   stop: () => void;
   /** The frame at `time` as a JPEG of `width` × `height` (the export size). */
@@ -287,6 +288,7 @@ export function StudioPlayback({
     drawFrame(target, story, assets.current, t);
   }
   if (control) control.current = {
+    source: id => ready ? assets.current.get("clip:" + id) : undefined,
     toggle: () => (mode ? stop.current() : void start(false)), stop: () => stop.current(),
     cover: async (t, w, h) => {
       if (!ready) return null;

@@ -54,14 +54,14 @@ const shotStart = (s: StudioStory, index: number) => s.scenes.slice(0, index).re
 const layerSettable = new Set(["name", "start", "length", "off", "x", "y", "w", "h", "ax", "ay", "scale", "rotation", "opacity", "blend", "mask", "maskInvert",
   "text", "font", "weight", "size", "color", "align", "upper", "reveal", "progress", "count", "shape", "sides", "radius", "fill", "stroke", "strokeWidth",
   "trim", "points", "bg", "speed", "seed", "pulse"]);
-const clipSettable = new Set(["name", "start", "inPoint", "outPoint", "x", "y", "scale", "opacity", "volume", "fit", "off", "speed", "pitch"]);
+const clipSettable = new Set(["name", "start", "inPoint", "outPoint", "x", "y", "scale", "opacity", "volume", "levels", "fit", "crop", "shape", "blend", "flipX", "flipY", "rotation", "chroma", "off", "speed", "pitch"]);
 const shotSettable = new Set(["text", "seconds", "style", "media", "transition", "camera", "textStyle", "focus", "mediaIn"]);
 
 function setFields(target: Record<string, unknown>, set: unknown, allowed: Set<string>, what: string) {
   if (!set || typeof set !== "object" || Array.isArray(set)) fail(`"set" must be an object of properties for the ${what}.`);
   for (const [k, v] of Object.entries(set as Record<string, unknown>)) {
     if (!allowed.has(k)) fail(`The ${what} has no settable property "${k}". Allowed: ${[...allowed].join(", ")}.`);
-    if (v === null || v === false && (k === "off" || k === "upper" || k === "maskInvert" || k === "pitch")) delete target[k];
+    if (v === null || v === false && (k === "off" || k === "upper" || k === "maskInvert" || k === "pitch" || k === "flipX" || k === "flipY")) delete target[k];
     else target[k] = v;
   }
 }
@@ -86,7 +86,7 @@ function addKey(s: StudioStory, f: Found, o: StudioOp) {
   if (f.kind === "clip") {
     const c = f.clip;
     if (c.kind !== "visual") fail("Only picture layers have keyframes.");
-    if (!["x", "y", "scale", "opacity"].includes(o.property)) fail(`Picture layers animate x, y, scale and opacity.`);
+    if (!["x", "y", "scale", "opacity", "rotation"].includes(o.property)) fail(`Picture layers animate x, y, scale, opacity and rotation.`);
     if (at < c.start || at > c.start + clipLength(c)) fail(`The time ${at} s is outside the clip (${r3(c.start)}–${r3(c.start + clipLength(c))} s).`);
     const t = r3(c.inPoint + (at - c.start) * (c.speed ?? 1));
     const keys = (c.keys ?? []).filter(k => Math.abs(k.t - t) > 0.0005 || (Object.assign(k, { [o.property]: num(o.value, "value") }), false));
@@ -407,7 +407,8 @@ export function describeStory(s: StudioStory, version: number) {
     brand: s.brand?.colors, look: s.look, effects: s.effects, captions: s.wordStyle ? { words: s.words?.length ?? 0, style: s.wordStyle } : s.captions?.length ? { subtitles: s.captions.length } : undefined,
     shots,
     clips: (s.clips ?? []).map(c => ({ id: c.id, kind: c.kind, path: c.path, start: r3(c.start), end: r3(c.start + clipLength(c)), ...(c.speed ? { speed: c.speed } : {}),
-      ...(c.kind === "visual" ? { x: c.x, y: c.y, scale: c.scale, opacity: c.opacity, keys: c.keys?.length, effects: c.effects?.map(e => e.id) } : { volume: c.volume }) })),
+      ...(c.kind === "visual" ? { x: c.x, y: c.y, scale: c.scale, opacity: c.opacity, shape: c.shape, blend: c.blend, flipX: c.flipX, flipY: c.flipY,
+        rotation: c.rotation, crop: c.crop, chroma: c.chroma, keys: c.keys?.length, effects: c.effects?.map(e => e.id) } : { volume: c.volume, levels: c.levels }) })),
     layers: (s.layers ?? []).map(l => ({ id: l.id, kind: l.kind, parent: l.parent, start: r3(absoluteStart(s, l)), end: r3(absoluteStart(s, l) + l.length),
       ...(l.text ? { text: l.text } : {}), ...(l.preset ? { preset: l.preset.id } : {}), ...(l.shape ? { shape: l.shape } : {}), ...(l.bg ? { bg: l.bg } : {}),
       ...(l.keys ? { keys: l.keys.length } : {}), ...(l.effects ? { effects: l.effects.map(e => e.id) } : {}), ...(l.off ? { off: true } : {}) })),
