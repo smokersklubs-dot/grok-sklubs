@@ -44,14 +44,17 @@ try {
       if (horizontalOverflow > 1) throw new Error("Horizontal overflow: " + horizontalOverflow);
       await page.screenshot({ path: join(out, screen + ".png"), animations: "disabled", scale: "css" });
       if (view === "apps" || view === "knowledge" || view === "agents") {
-        const card = page.locator(view === "apps" ? ".owner-app-actions button" : view === "knowledge" ? ".owner-source-card .owner-app-actions button" : ".team-card button").first();
-        if (view !== "agents" && await card.count() && await card.isVisible()) {
-          await card.click();
-          const param = view === "apps" ? "app" : "source";
-          await page.waitForURL(u => u.searchParams.has(param), { timeout: 10000 });
-          await page.goBack();
-          await page.locator(selector).first().waitFor({ state: "visible", timeout: 15000 });
-        }
+        const card = view === "agents"
+          ? page.locator(".team-card").getByRole("button", { name: /^Profil(?:\s|$)/ }).first()
+          : page.locator(view === "apps" ? ".owner-app-actions button" : ".owner-source-card .owner-app-actions button").first();
+        // Empty synthetic data is not proof of a working detail route.
+        await card.waitFor({ state: "visible", timeout: 15000 });
+        await card.click();
+        const param = view === "apps" ? "app" : view === "knowledge" ? "source" : "agent";
+        await page.waitForURL(u => Boolean(u.searchParams.get(param)), { timeout: 10000 });
+        await page.goBack();
+        await page.waitForURL(u => u.searchParams.get("view") === view && !u.searchParams.has(param), { timeout: 10000 });
+        await page.locator(selector).first().waitFor({ state: "visible", timeout: 15000 });
       }
     } catch (e) { errors.push(String(e)); }
     report.screens.push({ screen, view, errors, failedRequests, passed: errors.length === 0 && failedRequests.length === 0 });
