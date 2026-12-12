@@ -118,3 +118,9 @@ L’opérateur peut relier le serveur à une instance locale de [l’API ACE-Ste
 Seules les demandes directes du propriétaire sont admises. La piste WAV PCM 16 bits est vérifiée puis marquée comme audio IA et conservée dans audio/ du bot. Les fichiers déjà produits restent privés dans la bibliothèque si un autre épisode échoue. Instrumental de cinq minutes maximum. Sur les formats très courts le moteur produit au minimum dix secondes et le montage en utilise la partie nécessaire. La précision des accents, la fin et le mix restent à contrôler sur le rendu. Aucune migration. Désactiver la génération en retirant le port puis redémarrer le serveur. Les pistes enregistrées restent lisibles. Pour retirer l’option, annuler le commit d’intégration.
 
 Tests locaux avec serveur HTTP simulé pour les quatre commandes, absence de moteur, aperçu, cloisonnement des comptes, piste trop courte ou muette et refus de redirection vers une adresse externe. Qualification réelle du moteur et export Linux à effectuer avant déploiement.
+
+## Préécoute dans le panneau Musique
+
+Dans Film → Musique → Composer pour cette vidéo, décrire les instruments et lancer la génération. Sur téléphone, Musique ouvre les mêmes réglages. Le bouton d’ajout ou de remplacement modifie le montage avec historique et sauvegarde automatique. La préécoute seule ne modifie aucune version. La proposition reste dans la bibliothèque audio du bot. Un changement de version invalide la proposition affichée.
+
+La route POST /bots/:id/video-studio/score reçoit le nom, la version et la direction musicale. Le serveur lit la durée du montage privé et vérifie le propriétaire, le bot et la version avant la génération. Aucune adresse de service ni durée n’est choisie par le navigateur. Les tests de navigateur utilisent le film de démonstration et son audio de test. Vérifier séparément le service réel sur la machine du serveur avant activation. La carte graphique du navigateur distant ne sert pas au calcul.

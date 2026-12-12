@@ -221,9 +221,30 @@ test("music lives inside the video tools: one local render per edit, no generati
     assert.match(saved.audio, /^audio\/score-/);
     assert.deepEqual(saved.ducking?.tracks, ["music"]);
     const version = pageVersions.list(bot.id, key)[0]!.id;
+    const { Hono } = await import("hono");
+    const { registerVideoStudio } = await import("../src/videostudio.js");
+    const api = new Hono<any>();
+    let viewer = owner;
+    api.use("*", async (c, next) => { c.set("user", viewer); await next(); });
+    registerVideoStudio(api);
+    const preview = (v: number) => api.request("/bots/"+bot.id+"/video-studio/score", {
+      method: "POST", headers: {"content-type":"application/json"},
+      body: JSON.stringify({name,version:v,brief:compose_music})
+    });
+    viewer = other;
+    assert.equal((await preview(version)).status,404);
+    viewer = owner;
+    assert.equal((await preview(version-1)).status,409);
     const update = { name, version, compose_music };
     assert.equal((await updateVideoStudio.run(update, ctx)).isError, true);
     assert.equal(calls, 2);
+    const response = await preview(version);
+    assert.equal(response.status,200);
+    const take = await response.json() as {path:string};
+    assert.ok(attachmentAt(bot.id,take.path));
+    assert.notEqual(take.path,saved.audio);
+    assert.equal(storedStory(bot.id,key)!.audio,saved.audio);
+    assert.equal(pageVersions.list(bot.id,key)[0]!.id,version);
     for (mode of ["short", "silent", "badurl"]) {
       assert.equal((await updateVideoStudio.run({ ...update, replace_music: true }, ctx)).isError, true);
       assert.equal(storedStory(bot.id, key)!.audio, saved.audio);
