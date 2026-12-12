@@ -119,6 +119,15 @@ des groupes A/B/C ; conserver D ouvertes comme backlog de recherche, en référe
 5. **store-check Windows** : les chemins rapportés sont normalisés en `/` (labels de manifestes
    PrivacyInfo et chemins de fuites) — le test échouait hors Linux sur les séparateurs `\`.
 6. **`shared.ts`** : import mort `EXTRA_SECRET_FORMATS` retiré (l’usage est dans `shared-secrets.ts`).
+7. **Metro mobile** : `server/src` ajouté aux `watchFolders` de `mobile/metro.config.js`.
+   FIN03 importait `companionFor` depuis `server/src/companions` (données pures, zéro import),
+   hors du seul dossier surveillé `clientshared` — le bundle Android échouait dans
+   `createBundleReleaseJsAndAssets`. Vérifié par `expo export --platform android` local
+   et par le job emulator CI (vert sur la PR #157).
+8. **Helpers de tests navigateur durcis** : timeouts de premier chargement portés à 90 s et HMR
+   désactivé dans les serveurs Vite de test (`character-live`, `companions`) — un timeout de 30 s
+   au premier test d’un fichier (transform Vite à froid) a fait échouer un run CI push alors que
+   le run PR du même commit passait ; reruns locaux verts.
 
 ## 5. Migrations et rollback
 
@@ -142,7 +151,9 @@ récentes (HANDOFF §5). Le lineage est gardé par `lineage-guard` et les tests
 | `download-page.test.mjs` (ex-#180 CI FIN03) | 6/6 |
 | `touch-screen.test.mjs` | vert (15 tests affichés ok) |
 | Mobile `qa` (tsc + jest + scripts store) | vert après correctifs §4.4–4.5 |
-| Suite server complète / suite web complète | voir verdicts CI de la PR (les runs locaux longs sont détaillés par fichiers ciblés ci-dessus ; les tests Docker/GPU/SSH skippent hors environnement dédié) |
+| Export Metro Android (`expo export`, `SKLUBOT_VARIANT=store`) | vert après correctif §4.7 |
+| CI PR #157 (commit `9171118b`) | emulator ✓, simulator ✓, web-browser ✓, mobile ✓, security-audit ✓, contracts ✓, inventory ✓, qualification ✓, browser ✓, cm064-* ✓ ; server : run PR vert (18m49), run push rouge sur le timeout cold-start du §4.8 (corrigé) |
+| Suite server complète locale | détaillée par fichiers ciblés ci-dessus ; les tests Docker/GPU/SSH skippent hors environnement dédié (gates CI/staging) |
 
 Écrit ≠ exécuté : les tests Docker réels (`browser-*`, `desk`, `wave7/10-linux`…), GPU physique,
 SSH réel et émulateurs n’ont **pas** été exécutés sur cette machine (pas de Docker) ; ils restent

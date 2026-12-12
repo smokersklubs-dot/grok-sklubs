@@ -93,8 +93,9 @@ async function openReview(viewport = { width: 1280, height: 900 }) {
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(`${base}?dev=characters`, { waitUntil: "networkidle" });
-  await page.waitForSelector(".character-review-grid .chr");
+  await page.goto(`${base}?dev=characters`, { waitUntil: "networkidle", timeout: 90_000 });
+  // Generous first-load budget: the first page of a file pays the cold Vite transform of the whole app.
+  await page.waitForSelector(".character-review-grid .chr", { timeout: 90_000 });
   return { page, ctx, errors };
 }
 

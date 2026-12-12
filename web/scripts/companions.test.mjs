@@ -21,7 +21,8 @@ const skip = browser ? false : mustRun("SKLUBOT_REQUIRE_BROWSER", why);
 before(async () => {
   if (skip) return;
   const { createServer } = await import("vite");
-  server = await createServer({ root: ROOT, logLevel: "error", server: { port: 0, strictPort: false } });
+  // HMR off: a dev-server reload mid-test would destroy the page under measurement (not a product behaviour).
+  server = await createServer({ root: ROOT, logLevel: "error", server: { port: 0, strictPort: false, hmr: false } });
   await server.listen();
   base = server.resolvedUrls?.local?.[0] ?? `http://localhost:${server.config.server.port}/`;
 });
@@ -34,8 +35,9 @@ async function openCreate(width = 1280) {
   page.on("pageerror", (e) => errors.push(e.message));
   const pictures = [];
   page.on("request", (r) => { if (r.url().includes("/companions/")) pictures.push(r.resourceType()); });
-  await page.goto(`${base}?dev=gallery&embed=1&section=createbot&lang=fr`, { waitUntil: "networkidle" });
-  await page.waitForSelector(".cmp-picker");
+  await page.goto(`${base}?dev=gallery&embed=1&section=createbot&lang=fr`, { waitUntil: "networkidle", timeout: 90_000 });
+  // Generous first-load budget: the first page of a file pays the cold Vite transform of the whole app.
+  await page.waitForSelector(".cmp-picker", { timeout: 90_000 });
   return { ctx, page, errors, pictures };
 }
 
