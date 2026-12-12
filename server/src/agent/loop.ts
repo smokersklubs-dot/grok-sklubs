@@ -9,7 +9,7 @@ import { methodForTurn } from "./appmethods.js";
 import { type Trigger, interruptedTrigger, threadOf, startsTainted, triggerMessage, needsWorkReport, missingReportText, noteMissingReport } from "./turn-request.js";
 import { setRelayAsker } from "../egress.js";
 import { connectors } from "../connectors.js";
-import { directCpuCommand } from "./cpucommand.js";
+import { directCpuCommand, cpuReceipt } from "./cpucommand.js";
 import { QWEN_PRIVATE_ID, defaultModelRef, modelAvailable, modelLabel, ProviderError, resolveModel, validateToolInput, type TurnResult, type Block, type ChatMessage, type Effort, type TextBlock, type ToolResultBlock, type ToolSpec, type ToolUseBlock } from "../llm/index.js";
 import { automaticFreeBackups, freeQuotaDelay, freeRelayNotice, freeRouteCooldown, freeUnavailableDelay, pauseFreeRoute } from "../free-model-relay.js";
 import { noteModelSwitch } from "../modelswitches.js";
@@ -87,6 +87,7 @@ setActorHook(actorOf);
 
 /** Everything needed to continue a turn that stopped to ask the user for permission. */
 interface PausedTurn {
+  directRequest?: { id: string; name: string };
   system: string;
   methodBrief?: string;
   tools: ToolSpec[];
@@ -1129,7 +1130,7 @@ async function modelLoop(turn: Turn) {
       // The live step counter (B-7): every tool call announced in this turn.
       setLive(turn.user.id, bot.id, { steps: (getLive(bot.id).steps ?? 0) + 1 });
     }
-    const outcome = await processCalls(turn, { system: turn.system, methodBrief: turn.methodBrief, tools: turn.tools, modelRef: turn.modelRef, pending: calls, results: [], stepSeq, generation: turn.generation, approvalId: "", depth: turn.depth, endTurn: false, thread: turn.thread });
+    const outcome = await processCalls(turn, { directRequest: direct && { id: direct.id, name: direct.name }, system: turn.system, methodBrief: turn.methodBrief, tools: turn.tools, modelRef: turn.modelRef, pending: calls, results: [], stepSeq, generation: turn.generation, approvalId: "", depth: turn.depth, endTurn: false, thread: turn.thread });
     if (turn.loopStop) {
       const w = turn.loopStop;
       const why = tr(loc, w.kind === "fail" ? "the tool {tool} failed {n} times in a row" : "the tool {tool} returned exactly the same result {n} times in a row", { tool: w.tool, n: w.count });
@@ -1448,6 +1449,16 @@ async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "e
   const extra = st.endTurn ? [] : await drainSteering(bot, turn);
   storeBatchHistory(bot, st, [...st.results, ...extra]);
   paused.clear(bot.id);
+  // Only an explicit native request can finish here. A new message still goes to the model.
+  if (!extra.length && !st.endTurn && !turn.signal.aborted && st.directRequest) {
+    const reply = cpuReceipt(user.locale, st.directRequest, st.results);
+    if (reply) {
+      rows.append(bot, { kind: "message", role: "assistant", text: reply }, turn.thread);
+      history.append(bot.id, st.generation, { role: "assistant", content: [text(reply)] }, turn.thread);
+      turn.spoke = true; turn.lastText = reply;
+      return "end";
+    }
+  }
   return st.endTurn ? "end" : "continue";
 }
 

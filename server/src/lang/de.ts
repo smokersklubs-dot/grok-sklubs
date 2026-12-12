@@ -1,5 +1,7 @@
 /** Texte auf Deutsch (Du-Form, wie das französische Duzen). Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const de: Record<string, string> = {
+  "Your private montage is ready to edit in the Studio. Open it to export the MP4.": "Dein privater Schnitt lässt sich jetzt im Studio bearbeiten. Öffne ihn für den MP4-Export.",
+  "Research queued. Follow it in Deep research. The report will appear here.": "Die Recherche ist vorgemerkt. Unter Tiefenrecherche siehst du den Fortschritt. Der Bericht erscheint hier.",
   "Terminal operation failed; check the session or desktop image. No command was replayed.": "Die Terminaloperation ist fehlgeschlagen; prüfe die Sitzung oder das Desktop-Image. Kein Befehl wurde erneut ausgeführt.",
   "Terminal engine unavailable; the desktop image must include tmux.": "Die Terminal-Engine ist nicht verfügbar; das Desktop-Image muss tmux enthalten.",
   "Native terminal is not enabled for this computer.": "Das native Terminal ist für diesen Computer nicht aktiviert.",

@@ -4,6 +4,8 @@
  * docs/LANGUES.md. New texts: write them in English through tr() and add the French here (or in the area's own *i18n.ts).
  */
 export const INLINE_FR: Record<string, string> = {
+  "Your private montage is ready to edit in the Studio. Open it to export the MP4.": "Ton montage privé est prêt à modifier dans le Studio. Ouvre-le pour exporter le MP4.",
+  "Research queued. Follow it in Deep research. The report will appear here.": "Recherche en file d’attente. Suis son avancement dans Recherche approfondie. Le rapport apparaîtra ici.",
   "Unknown check.": "Vérification inconnue.",
   "The owner blocked {site} for all their bots: nothing was sent. Do not try another way.": "Le propriétaire a interdit le site {site} à tous ses bots : rien n'a été envoyé. N'essaie pas un autre chemin.",
   "{bot} has no internet access (owner's setting): nothing was sent.": "{bot} n'a pas accès à Internet (réglage du propriétaire) : rien n'a été envoyé.",
