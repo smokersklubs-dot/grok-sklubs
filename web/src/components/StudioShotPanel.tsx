@@ -25,7 +25,7 @@ export function StudioShotPanel({ bot, story, index, time = 0, fr, version, busy
   const picture = !!s.media && !s.technique;
   const near = (a?: { x: number; y: number }, b?: { x: number; y: number }) => !!a && !!b && Math.abs(a.x - b.x) < 0.17 && Math.abs(a.y - b.y) < 0.17;
   return <fieldset className="studio-panel studio-shot-panel" disabled={busy}>
-    <legend>{tr("studio.shot.heading", { n: index + 1, count: story.scenes.length })}</legend>
+    <legend title={index === 0 ? tr("studio.preset.firstShot") : undefined}>{tr("studio.shot.heading", { n: index + 1, count: story.scenes.length })}</legend>
     <div className="studio-pair studio-shot-basics">
       <label className="studio-wide-field">
         {tr("studio.caption")}
@@ -47,10 +47,8 @@ export function StudioShotPanel({ bot, story, index, time = 0, fr, version, busy
     </div>
     {s.text.trim() && <StudioPresetPicker group="text" label={tr("studio.preset.text")} value={s.textStyle} options={studioTextStyles}
       noneLabel={tr("studio.preset.text.none")} labelOf={id => tr(`studio.preset.text.${id}`)} onChange={textStyle => onPatch({ textStyle })} />}
-    {index > 0
-      ? <StudioPresetPicker group="transition" label={tr("studio.preset.transition")} value={s.transition} options={studioTransitions}
-        noneLabel={tr("studio.preset.transition.none")} labelOf={id => tr(`studio.preset.transition.${id}`)} onChange={transition => onPatch({ transition })} />
-      : <p className="studio-picker-hint">{tr("studio.preset.firstShot")}</p>}
+    {index > 0 && <StudioPresetPicker group="transition" label={tr("studio.preset.transition")} value={s.transition} options={studioTransitions}
+        noneLabel={tr("studio.preset.transition.none")} labelOf={id => tr(`studio.preset.transition.${id}`)} onChange={transition => onPatch({ transition })} />}
     {picture && <>
       <StudioPresetPicker group="camera" label={tr("studio.preset.camera")} value={s.camera} options={studioCameras}
         noneLabel={tr("studio.preset.camera.none")} labelOf={id => tr(`studio.preset.camera.${id}`)} hint={tr("studio.preset.cameraHint")}
