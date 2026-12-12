@@ -7466,6 +7466,7 @@ export const it: PartialDict = {
   "research.completed": "Completato",
   "research.questionsProcessed": "domande trattate",
   "research.evidence": "con fonti",
+  "research.revisitGaps": "Riprova le domande senza fonti ({n})",
   "research.resumeFromCheckpoint": "Riprendi dall'ultimo passaggio",
   "research.sourcesRead": "fonti lette",
   "research.pending": "Da trattare",

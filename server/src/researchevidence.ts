@@ -39,6 +39,8 @@ export interface ResearchFinding {
   engagement?: string;
 }
 export interface ResearchSection {
+  /** Only the owner can request another pass for a question without a citation. */
+  retryPending?: true;
   question: string;
   findings: ResearchFinding[];
   read: number;

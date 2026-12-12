@@ -174,3 +174,37 @@ test("chat retries use the originating message; a later request can run the same
   rows.append(bot, { kind: "message", role: "user", text: "Repeat this research." }, 0);
   assert.notEqual((await researchTool.run(request, ctx)).content, first.content);
 });
+
+test("retry only gaps, preserve sourced checkpoints through a second interruption, reject stale or foreign requests", async () => {
+  const plan = ["One?", "Two?", "Three?"];
+  const created = await call("POST", path, { subject: "Gaps", plan, model: false, discover: false,
+    seeds: [site + "/page"], requestId: "gap-retry-123456" });
+  assert.equal(created.status, 201);
+  const id = (await created.json() as any).id;
+  const current = async () => (await (await call("GET", path)).json() as any).reports.find((r: any) => r.id === id);
+  const endpoint = path + "/" + id;
+  const fixture = (question: string, yes: boolean) => ({ question, read: 1, attempted: 1, at: Date.now(),
+    notes: [], synthesis: false, findings: yes ? [{ quote: "A lunar telescope", claim: "", title: "Test", url: site + "/page" }] : [] });
+  // The worker is global. Drain any other fixture reports without touching the network.
+  for (let i = 0; i < 10 && (await current()).state === "queued"; i++)
+    await nextResearchSection(async (_bot, _brief, question) => fixture(question, question === plan[1]));
+  const original = await current(), revision = { updated: original.updated };
+  assert.equal(original.state, "done");
+  assert.equal((await call("POST", endpoint + "/gaps", revision, "other")).status, 404);
+  assert.equal((await call("POST", endpoint + "/gaps", { updated: 1 })).status, 409);
+  assert.equal((await call("POST", endpoint + "/gaps", revision)).status, 200);
+  assert.equal((await call("POST", endpoint + "/gaps", revision)).status, 409);
+  const seen: string[] = [];
+  const answer = async (_bot: any, _brief: any, question: string) => { seen.push(question); return fixture(question, true); };
+  await nextResearchSection(answer);
+  await nextResearchSection(async () => { throw Error("offline"); });
+  assert.equal((await current()).state, "interrupted");
+  assert.equal((await call("POST", endpoint + "/continue")).status, 200);
+  await nextResearchSection(answer);
+  const completed = await current();
+  assert.equal(completed.state, "done");
+  assert.deepEqual(completed.sections[1], original.sections[1]);
+  assert.deepEqual(seen, [plan[0], plan[2]]);
+  assert.ok(completed.sections.every((s: any) => s.findings.length && !s.retryPending));
+  assert.equal((await call("POST", endpoint + "/gaps", { updated: completed.updated })).status, 409);
+});

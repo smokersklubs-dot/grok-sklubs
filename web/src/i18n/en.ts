@@ -7827,6 +7827,7 @@ export const en = {
   "research.completed": "Completed",
   "research.questionsProcessed": "questions processed",
   "research.evidence": "with evidence",
+  "research.revisitGaps": "Retry unanswered questions ({n})",
   "research.resumeFromCheckpoint": "Resume from checkpoint",
   "research.sourcesRead": "sources read",
   "research.pending": "Pending",
