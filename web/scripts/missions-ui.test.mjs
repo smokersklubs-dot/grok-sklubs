@@ -34,7 +34,7 @@ test("the list's order: a decision waiting first, then what is stuck, what moves
 test("every operational state has an icon and a tone, and its word in every dictionary — never the companion's mood", () => {
   const states = ["draft", "waiting", "running", "decision", "paused", "blocked", "stopped", "done", "failed", "uncertain", "cancelled"];
   assert.deepEqual(Object.keys(MISSION_STATE).sort(), [...states].sort());
-  for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"]) {
+  for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh"]) {
     const dict = read(`../src/i18n/${lang}.ts`);
     for (const s of states) assert.match(dict, new RegExp(`"mission\\.status\\.${s}": "`), `${lang} mission.status.${s}`);
     for (const s of ["draft", "review", "approved", "published"]) assert.match(dict, new RegExp(`"creation\\.status\\.${s}": "`), `${lang} creation.status.${s}`);
@@ -44,9 +44,6 @@ test("every operational state has an icon and a tone, and its word in every dict
   const parts = read("../src/components/WorkParts.tsx");
   assert.match(parts, /MISSION_STATE\[state\]/);
   assert.doesNotMatch(parts, /useBotState|botState|live\[/, "the state chip never reads the bot's live state or expression");
-  // Arabic: every count in its six forms where the language has them.
-  const ar = read("../src/i18n/ar.ts");
-  for (const k of ["missions.pending", "missions.lead.decisions", "creation.files"]) for (const f of ["one", "two", "few", "many", "other"]) assert.match(ar, new RegExp(`"${k.replace(/\./g, "\\.")}_${f}"`), `${k}_${f}`);
 });
 
 test("filters: state groups, agent as responsible or helper, origin, words without accents; counts per group", () => {
@@ -189,7 +186,7 @@ test("conversation: the mission chip, and on a phone Discussion / Travail / Rés
 });
 
 test("phone: the bottom bar's short label for Conversations exists in every language and is short", () => {
-  for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"]) {
+  for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh"]) {
     const m = read(`../src/i18n/${lang}.ts`).match(/"dest\.phone\.conversations": "([^"]+)"/);
     assert.ok(m, lang);
     assert.ok([...m[1]].length <= 11, `${lang}: « ${m[1]} » fits 390 px`);

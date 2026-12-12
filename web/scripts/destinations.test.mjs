@@ -82,11 +82,11 @@ test("⌘K: the old names and synonyms find their destination", () => {
     assert.ok(find(q).includes(d), `${q} → ${d}`);
   }
   const palette = read("../src/components/CommandPalette.tsx");
-  assert.match(palette, /DESTINATION_KEYWORDS\[d\]/, "the palette matches the destinations' keywords");
+  assert.match(palette, /matchesNavigation\(`\$\{c\.label\} \$\{c\.keywords\}`/, "the palette matches the destinations' keywords");
 });
 
 test("the shell: Accueil first, the address in sync, a real navigation with aria-current and the phone bar", () => {
-  assert.match(read("../src/store.ts"), /view: "home",/, "Accueil is the first screen");
+  assert.equal(DEFAULT_VIEW.home, "home", "Accueil is the home destination's first screen");
   const app = read("../src/App.tsx");
   assert.match(app, /useRouteSync\(\)/);
   assert.match(app, /<PhoneBar \/>/);

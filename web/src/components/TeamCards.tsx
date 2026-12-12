@@ -42,7 +42,7 @@ export function TeamCard({ card: c, now, compact = false, caps }: { card: Comman
         </div>
       </div>
       <p className="team-card-now"><Icon name={line.icon} size={14} /><span>{c.mission && !compact ? c.mission.title : line.text}</span></p>
-      {!compact&&<details className="team-card-details"><summary>{t("agents.details")}</summary>{c.usage&&<p className="team-card-usage muted small">{t("agents.today")} · {money(c.usage.usd)} · {compactNumber(c.usage.tokens)} {t("agents.tokens")}</p>}{caps&&caps.length>0&&<AgentCapsLine caps={caps}/>}</details>}
+      {!compact&&<>{c.usage&&<p className="team-card-usage muted small">{t("agents.today")} · {money(c.usage.usd)} · {compactNumber(c.usage.tokens)} {t("agents.tokens")}</p>}{caps&&caps.length>0&&<AgentCapsLine caps={caps}/>}</>}
       <div className="team-card-actions">
         <button type="button" className="btn btn-small" disabled={!known || !c.can.chat} onClick={() => selectBot(c.botId)}>
           <Icon name="chat" size={15} />{t("agents.talk")}<span className="sr-only"> — {c.name}</span>

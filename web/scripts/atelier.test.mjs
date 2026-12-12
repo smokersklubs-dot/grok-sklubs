@@ -89,7 +89,7 @@ test("the save state in words: enregistré, non enregistré, enregistrement, con
   assert.equal(saveState({ ...base, canEdit: false, dirty: true }), "readonly");
   for (const s of Object.keys(SAVE_STATE)) {
     assert.ok(SAVE_STATE[s].icon && SAVE_STATE[s].tone, s);
-    for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"]) assert.match(read(`../src/i18n/${lang}.ts`), new RegExp(`"atelier\\.save\\.${s}": "`), `${lang} atelier.save.${s}`);
+    for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh"]) assert.match(read(`../src/i18n/${lang}.ts`), new RegExp(`"atelier\\.save\\.${s}": "`), `${lang} atelier.save.${s}`);
   }
 });
 

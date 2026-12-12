@@ -15,6 +15,7 @@ process.env.PUBLIC_URL = "https://bots.example.test";
 for (const k of ["ALLOWED_EMAILS", "SETUP_CODE", "SKLUBOT_SETUP_CODE", "HOSTED_MODE", "MAX_BOTS"]) delete process.env[k];
 
 const { api } = await import("../src/routes.js");
+const { db } = await import("../src/db.js");
 const { bots, memories, rows } = await import("../src/store.js");
 const { provenanceOf } = await import("../src/knowledgeroutes.js");
 const jars = new Map<string, string>();
@@ -25,7 +26,8 @@ async function call(who: string, method: string, url: string, body?: unknown) {
   if (cookie?.startsWith("sklubot")) jars.set(who, cookie.split(";")[0]!);
   return { status: res.status, cache: res.headers.get("cache-control"), json: await res.json().catch(() => null) as any };
 }
-after(() => rmSync(dir, { recursive: true, force: true }));
+// Close the app database first: on Windows its open WAL handles make rmSync fail with EPERM.
+after(() => { db.close(); rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 
 test("knowledge uses real account sources, refuses strangers and preserves provenance", async () => {
   assert.equal((await call("anon", "GET", "/knowledge")).status, 401);

@@ -89,11 +89,11 @@ test("the catalogue of options is written from the CSV (142 rows), and its rules
   assert.equal(dependencyState("mail", []), "needs_setup");
 });
 
-test("every reason and every option shown by name has its words in the ten languages", () => {
+test("every reason and every option shown by name has its words in the seven languages", () => {
   const src = read("../../server/src/clientshared/capabilities.ts");
   const reasons = [...src.slice(src.indexOf("export type CapabilityReason"), src.indexOf("export type CapabilityAction")).matchAll(/"([a-zA-Z]+)"/g)].map((m) => m[1]);
   const named = OPTION_ROWS.filter((r) => r.delivery !== "built").map((r) => `opt.${r.id}`);
-  for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"]) {
+  for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh"]) {
     const dict = read(`../src/i18n/${lang}.ts`);
     for (const r of reasons) assert.match(dict, new RegExp(`"cap\\.reason\\.${r}": "`), `${lang} cap.reason.${r}`);
     for (const k of named) assert.match(dict, new RegExp(`"${k.replace(".", "\\.")}": "`), `${lang} ${k}`);

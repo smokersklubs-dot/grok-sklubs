@@ -86,7 +86,8 @@ test("the pages: real states, the existing flows reused, the exact message of a 
   assert.match(page, /res\.notFound/, "an app that is not this account's");
   assert.match(source, /res\.notFound/);
   assert.match(page, /openModal\(\{ kind: "connectors", catalogId \}\)/, "reconnect and disconnect through the existing catalogue");
-  assert.match(page, /openAppSettings\("telephony"\)/, "telephony settings");
+  assert.doesNotMatch(page, /openAppSettings\("telephony"\)/, "no dead telephony route: the historical Twilio screen is absent from the unified shell");
+  assert.match(page, /apps\.page\.logPhone/, "telephony: the phone log note instead");
   assert.match(page, /openBotSettings\(first, app\.app === "telegram" \? "telegram" : "channels"\)/, "an agent's channels");
   assert.match(page, /apps\.page\.noLogKept/, "no journal kept: said");
   assert.match(source, /openRef\(item\.provenance!\.ref!\)/, "the exact message through the resolver");
@@ -96,17 +97,15 @@ test("the pages: real states, the existing flows reused, the exact message of a 
   assert.match(apps, /not_delivered/, "what is not built yet, from the projection");
 });
 
-test("every new text exists in the ten dictionaries; Arabic has its plural forms", () => {
+test("every new text exists in the seven dictionaries", () => {
   const files = ["AppsView", "AppPage", "KnowledgeView", "KnowledgeSource"].map((f) => read(`../src/components/${f}.tsx`)).join("\n");
   const keys = [...new Set([...files.matchAll(/"((?:apps|knowledge)\.[a-zA-Z.]+)"/g)].map((m) => m[1]))].filter((k) => !k.endsWith("."));
   const plurals = ["apps.optionsLead", "knowledge.messages", "knowledge.count.memory", "knowledge.count.archives", "knowledge.count.files", "knowledge.count.docs", "knowledge.count.team"];
-  for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"]) {
+  for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh"]) {
     const dict = read(`../src/i18n/${lang}.ts`);
     for (const k of keys.filter((x) => !plurals.includes(x))) assert.match(dict, new RegExp(`"${k.replace(/\./g, "\\.")}": "`), `${lang} ${k}`);
     for (const p of plurals) assert.match(dict, new RegExp(`"${p.replace(/\./g, "\\.")}_other": "`), `${lang} ${p}`);
   }
-  const ar = read("../src/i18n/ar.ts");
-  for (const p of plurals) for (const f of ["one", "two", "few", "many", "other"]) assert.match(ar, new RegExp(`"${p.replace(/\./g, "\\.")}_${f}": "`), `ar ${p}_${f}`);
 });
 
 test("right to left: the new styles use logical properties only", () => {

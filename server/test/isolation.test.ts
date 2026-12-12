@@ -353,6 +353,9 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     const designValues:Record<string,string>={id:ids.designDoc,pid:ids.designProposal,n:"1",sid:"sklubot"};
     return designValues[param];
   }
+  // Pixel Close (appsroutes.ts, knowledgeroutes.ts): an app of the catalogue and a knowledge source of A's bot.
+  if (routePath.startsWith("/apps/")) return "gmail";
+  if (routePath.startsWith("/knowledge/sources/")) return `memory-${ids[bot]}`;
   if (param === "action" && prev2 === "reach") return "login";
   if (param === "rid" && prev2 === "resources") return "a_conn";
   if (prev === "devices" && param === "id") return prev2 === "relay" ? "a_relay" : prev2 === "push" ? "a_push" : undefined;
@@ -434,6 +437,9 @@ const VIEWER_SHARED: Record<string, number> = {
   "POST /bots/:id/rows/:seq/speak": 400,
   // « Ce que le bot sait de moi » (memberprefs.ts): their own lines only (none here); deleting all of them deletes only theirs.
   "GET /bots/:id/about-me": 200, "DELETE /bots/:id/about-me/prefs": 200,
+  // Capabilities projection (capabilityprojection.ts): a member viewing a shared bot gets its filtered
+  // member view (memberAgentCapabilities), never the owner's full projection.
+  "GET /bots/:id/capabilities": 200,
 };
 /** Workspace routes a viewer of A's workspace may read (the workspace itself, not A's private things). */
 const VIEWER_WORKSPACE: Record<string, number> = {
