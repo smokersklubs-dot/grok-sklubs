@@ -71,8 +71,8 @@ jobs:
           import { COMPANION_IDS } from './server/src/companions.ts';
           const require = createRequire(import.meta.url);
           const { expressionPlan, extractExpressions } = require('./mobile/scripts/live-companion-assets.cjs');
-          const sharp = require('sharp');
           const root = process.cwd();
+          const sharp = createRequire(join(root,'server/package.json'))('sharp');
           const stage = join(process.env.RUNNER_TEMP, 'live01-expression-proof');
           await mkdir(stage);
           const rows = expressionPlan([...COMPANION_IDS], join(root,'web/public/companions/anim/96'),stage,root);

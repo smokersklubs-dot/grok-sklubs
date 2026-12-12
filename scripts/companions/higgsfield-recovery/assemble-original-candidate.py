@@ -160,7 +160,7 @@ def main():
     if "const COMMITTED = " in old:
         start = old.index("const COMMITTED = ")
         end = old.index("export const isAnimatedCompanion", start)
-        replacement = "export const ANIMATED_COMPANIONS: Readonly<Record<string, readonly CompanionMood[]>> = " + json.dumps(manifest, separators=(",", ":")) + ";\\n"
+        replacement = "export const ANIMATED_COMPANIONS: Readonly<Record<string, readonly CompanionMood[]>> = " + json.dumps(manifest, separators=(",", ":")) + ";\n"
         generated = old[:start] + replacement + old[end:]
     else:
         script = ('import {pathToFileURL} from "node:url";'
