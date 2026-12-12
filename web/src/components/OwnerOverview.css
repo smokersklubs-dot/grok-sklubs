@@ -40,6 +40,8 @@
 .owner-note-row{display:flex;align-items:center;gap:8px;width:100%;text-align:start;background:var(--surface-2);border-radius:11px;padding:9px;min-width:0;}
 .owner-note-row>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;}
 .owner-note-row strong{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* Source rows keep their full label next to the state chip: wrap a proper name instead of ellipsizing it. */
+.owner-file-row strong{white-space:normal;overflow-wrap:anywhere;}
 .owner-note-row small{color:var(--text-3);font-size:11px;}
 .owner-missions-grid{grid-template-columns:minmax(0,2.55fr) minmax(0,1fr);}
 .owner-missions-grid>.owner-kpis{grid-column:1/-1;}
