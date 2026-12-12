@@ -31,7 +31,7 @@ function parse(raw: string): Trigger | null {
   }
 }
 function reviewable(t: Trigger) {
-  return t.kind === "user" ? !t.member && !t.api && !t.goal && !t.channel : t.kind === "bot" && !t.ask;
+  return t.kind === "user" ? !t.member && !t.api && !t.goal && !t.channel : t.kind === "bot" && !t.ask && !t.missionTask;
 }
 function privateThread(bot: BotRecord, thread: number) {
   return !bot.hidden && !shares.of(bot.id) && !memberOfThread(bot, thread);

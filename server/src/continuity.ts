@@ -9,7 +9,7 @@ import { reviewWaiting, waitingItems, type Dispatch } from "./continuityqueue.js
 import { shares } from "./workspaces.js";
 import { teamNotes, TeamMemoryError } from "./teammemory.js";
 import { screen as screenSecrets } from "./pastedsecrets.js";
-import { dispatchPersisted, hostedHoldsBot, isPaused } from "./agent/loop.js";
+import { scheduleStoredTurn, hostedHoldsBot, isPaused } from "./agent/loop.js";
 import { checkpoints } from "./agent/spend.js";
 import type { Trigger } from "./agent/turn-request.js";
 import { config } from "./config.js";
@@ -118,7 +118,7 @@ function block(id: string, reason: string, at: number) {
   event(id, "blocked", reason, null, at);
 }
 // Called from the existing scheduler. Only an explicit, one-shot owner request may start a model turn.
-export function checkContinuity(at = now(), dispatch: Dispatch = dispatchPersisted) {
+export function checkContinuity(at = now(), dispatch: Dispatch = scheduleStoredTurn) {
   const due = q.all<{ id: string }>(
     `SELECT t.id FROM tasks t JOIN task_continuity c ON c.task=t.id JOIN bots b ON b.id=t.bot_id
      WHERE b.hidden=0 AND c.generation=b.generation AND t.state!='done' AND
@@ -215,7 +215,7 @@ export function registerContinuity<E extends { Variables: { user: UserRecord } }
     return c.json({ ok: true });
   });
   api.post("/continuity/queue/:job", async (c) => {
-    reviewWaiting(c.get("user").id, Number(c.req.param("job")), (await body(c)).action, dispatchPersisted);
+    reviewWaiting(c.get("user").id, Number(c.req.param("job")), (await body(c)).action, scheduleStoredTurn);
     return c.json({ ok: true });
   });
   api.post("/continuity/project/:bot", async (c) => {
