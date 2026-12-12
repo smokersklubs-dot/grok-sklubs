@@ -27,7 +27,8 @@ android {
     versionCode 1
     versionName '1.0.0'
   }
-  sourceSets.main.assets.srcDir(widgetAssets)
+  // Android SourceSet requires a concrete File, not a Gradle Provider.
+  sourceSets.main.assets.srcDir(widgetAssets.get().asFile)
 }
 
 tasks.named('preBuild').configure { dependsOn(prepareWidgetAssets) }
