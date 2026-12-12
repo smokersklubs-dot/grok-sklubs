@@ -47,3 +47,6 @@ export type * from "../../server/src/botthemetypes";
 export type * from "../../server/src/globalrecaptypes";
 /** Named model groups, the quota gauge per key, the usage by key (modelgroups.ts, keyquota.ts, usagekeys.ts). */
 export type * from "../../server/src/modelgrouptypes";
+
+/** Original mission and creation wire contracts, recovered for UI reconciliation. */
+export type * from "../../server/src/missiontypes";
