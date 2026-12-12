@@ -72,4 +72,4 @@ function prepareCompanionImages(targetDir) {
   extractExpressions(expressions, repo, targetDir);
   return Object.fromEntries([...rows,...expressions].map(row => [row.name, row.relative]));
 }
-module.exports = { makeAssetPlan, expressionPlan, validatePng, prepareCompanionImages };
+module.exports = { makeAssetPlan, expressionPlan, extractExpressions, validatePng, prepareCompanionImages };
