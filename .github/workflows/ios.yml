@@ -38,7 +38,7 @@ jobs:
           xcodebuild -version
           npm ci
           npm run store:check
-          npx expo install @bacons/apple-targets@5.0.0
+          SKLUBOT_LIVE_ACTIVITY=0 npx expo install @bacons/apple-targets@5.0.0
           npx expo prebuild -p ios --clean --no-install
           pod install --project-directory=ios
           xcodebuild -workspace ios/Sklubot.xcworkspace -scheme Sklubot -configuration Release \

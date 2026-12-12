@@ -15,13 +15,14 @@ const bridge = Platform.OS === "ios" && Constants.expoConfig?.extra?.liveActivit
  */
 export function useWidgetSummary() {
   useEffect(() => {
-    if (!bridge) return;
+    const native = bridge;
+    if (!native) return;
     let scope: string | null = null;
     let lastAt = 0;
     let pending: ReturnType<typeof setTimeout> | null = null;
     const cancel = () => { if (pending) clearTimeout(pending); pending = null; };
     const write = (value: string | null) => {
-      try { return bridge.writeWidgetSnapshot(value); } catch { return false; }
+      try { return native.writeWidgetSnapshot(value); } catch { return false; }
     };
     const accountOf = (s: ReturnType<typeof useStore.getState>) =>
       s.boot === "ready" && s.user && s.origin ? JSON.stringify([s.origin, s.user.id]) : null;

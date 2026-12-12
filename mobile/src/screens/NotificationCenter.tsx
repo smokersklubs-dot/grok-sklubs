@@ -4,7 +4,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useCallback, useRef, useState } from "react";
 import { FlatList, Pressable, RefreshControl, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import type { BellItem, HeldReason } from "../../../server/src/notifyrules";
+import type { BellItem, HeldReason } from "../../../server/src/clientshared/notificationHistory";
 import { Character } from "../components/Character";
 import { Icon } from "../components/Icon";
 import { Button, Card, Empty, ErrorNote, Loading, text } from "../components/ui";

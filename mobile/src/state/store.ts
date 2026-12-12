@@ -266,17 +266,18 @@ export const useStore = create<State>((set, get) => ({
   },
 
   async loadBots() {
+    const clientAtStart = get().client;
+    const owner = get().user?.id;
+    const origin = get().origin;
     try {
       const client = needClient();
-      const owner = get().user?.id;
-      const origin = get().origin;
       const r = await client.get<{ bots: Bot[]; live: Record<string, Live> }>("/bots");
       if (get().boot !== "ready" || get().client !== client || get().user?.id !== owner || get().origin !== origin) return;
       const bots: Record<string, Bot> = {};
       for (const b of r.bots) bots[b.id] = b;
       set({ bots, live: r.live ?? {}, botsError: null, online: true });
     } catch (e) {
-      set({ botsError: errText(e) });
+      if (get().boot === "ready" && get().client === clientAtStart && get().user?.id === owner && get().origin === origin) set({ botsError: errText(e) });
     }
   },
 
