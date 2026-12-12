@@ -71,8 +71,7 @@ import { videoRushTool, videoStudioTool, updateVideoStudio } from "../videostudi
 import { studioMp4Tool } from "../studiomp4.js";
 import { studioRhythmTool } from "../studiorhythm.js"; import { studioBotTools, studioLinuxTools } from "../studiobottools.js"; import { studioPlanTools } from "../studioplantools.js"; import { studioCutawaysTool } from "../studiocutawaytool.js"; import { studioReframeTool } from "../studioreframetools.js";
 import { videoWorkflowTool } from "../videoworkflows.js";
-import { findProductionSkill } from "../videoproduction.js";
-import { readLibrarySkill } from "../skillslibrary.js";
+import { readAppMethod } from "./appmethods.js";
 import { githubRead, githubSearch } from "../githubsearch.js";
 import { reachAvailable, reachTools, youtubeBlockedGuide } from "../reach.js";
 import { attemptsText, DEFAULT_MAX_COST_USD, paidConsents, paidGate, runChain, searchChainAvailable, searchProviders, servedLine, transcribeProviders } from "../providers.js";
@@ -572,15 +571,15 @@ const knowledgeTools: BuiltinTool[] = [
     activity: "remembering", label: "Searching conversations", group: "memory",
     run: async (a, c) => conversationSearchAnswer(c.user.id, c.bot.id, a), // L73: full-text index, date filter, « messages autour » (convsearch.ts)
   }),
-  tool("skill_read", "Read the full steps of one of your skills, or of a skill a teammate shared. Your prompt lists skill names; read one before following it. A long skill gives its index first: then read the section you need.", obj({ name: str("Name of the skill"), ...skillSectionParam }, ["name"]), {
+  tool("skill_read", "Read a personal or shared skill by name, or a built-in method with sklubot/<id>. To search all built-in methods use name 'sklubot' and query. Read the relevant section of long skills.", obj({ name: str("Name of the skill"), query: str("Keywords to search the Sklubot library"), ...skillSectionParam }, ["name"]), {
     activity: "remembering", label: "Reading a skill", group: "memory",
     run: async (a, c) => {
-      const s = skills.find(c.bot.id, String(a.name));
+      const name = String(a.name).trim();
+      const explicit = name.startsWith("sklubot/") || (name === "sklubot" && a.query !== undefined);
+      const s = !explicit && skills.find(c.bot.id, name);
       if (s) return skillReadOutput(s, a.section, a.file);
-      const id = findProductionSkill(a.name);
-      const entry = id && readLibrarySkill(id, c.user.locale);
-      if (entry && a.file === undefined && a.section === undefined)
-        return { summary: entry.title, content: entry.body };
+      const entry = readAppMethod(name, c.user.locale, a);
+      if (entry) return entry;
       return { content: `You have no skill called "${a.name}", and no teammate shared one by that name.`, isError: true };
     },
   }),
