@@ -25,7 +25,7 @@ import "./AppsKnowledge.css";
  */
 export function AppsView() {
   const app = useWorkRoute((w) => w.app);
-  return app ? <AppPage id={app} /> : <AppsCatalogue />;
+  return app ? <AppPage key={app} id={app} /> : <AppsCatalogue />;
 }
 
 function AppsCatalogue() {

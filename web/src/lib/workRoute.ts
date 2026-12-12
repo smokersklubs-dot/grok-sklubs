@@ -34,7 +34,7 @@ export function openCreation(id: string | null, version: string | null = null): 
 export function openAgent(id: string | null): void {
   useWorkRoute.setState({ ...NOTHING_OPEN, agent: id });
   const s = useStore.getState();
-  if (s.view !== "command") s.setView(nativeForHistorical("agents"));
+  if (s.view !== "agents") s.setView(nativeForHistorical("agents"));
 }
 
 /** Show an app's page in Applications (lot D, `?view=apps&app=<id>`; null: the catalogue). */

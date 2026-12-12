@@ -11,6 +11,8 @@ import "./styles/panels.css";
 import "./styles/today.css";
 import "./styles/signature.css";
 import "./styles/xfield-unified.css";
+// Historical destination styling is scoped to the explicit Pixel Close qualification build.
+if (import.meta.env.VITE_FIN03_PIXEL_CLOSE_CANDIDATE === "1") void import("./styles/destinations.css");
 import { startCustomTheme } from "./lib/customtheme";
 import { localeReady } from "./i18n";
 import { listenForInstallPrompt } from "./lib/installprompt";
