@@ -1,7 +1,7 @@
 /** Minimal, private-by-design projection of the real bot state for native widgets. No message, name, token or account ID. */
 export const WIDGET_TTL_MS = 15 * 60_000;
 export type WidgetShortcut = "bots" | "tasks" | "inbox" | "notifications";
-export interface WidgetBot { kind?: string; listHidden?: boolean; primary?: boolean; unread?: number }
+export interface WidgetBot { kind?: string; listHidden?: boolean; primary?: boolean; unread?: number; access?: unknown }
 export interface WidgetLane { thread?: number; running: boolean; awaiting?: unknown; startedAt?: number | null }
 export interface WidgetLive extends WidgetLane { tasks?: WidgetLane[] }
 export interface WidgetSummary {
@@ -15,7 +15,7 @@ export interface WidgetSummary {
 
 /** Counts active conversation lanes, not queued jobs, and never claims a completed mission. */
 export function widgetSummary<B extends WidgetBot>(bots: Record<string, B>, lives: Record<string, WidgetLive>, portrait: (bot: B) => string, now: number): WidgetSummary | null {
-  const visible = Object.entries(bots).filter(([, bot]) => bot.kind !== "room" && !bot.listHidden);
+  const visible = Object.entries(bots).filter(([, bot]) => bot.kind !== "room" && !bot.listHidden && !bot.access);
   if (!visible.length || !Number.isSafeInteger(now) || now <= 0) return null;
   let running = 0, waiting = 0, unread = 0;
   const candidates: { id: string; rank: number; since: number; primary: boolean }[] = [];

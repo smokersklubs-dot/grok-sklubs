@@ -1,4 +1,5 @@
 import ActivityKit
+import AVFoundation
 import ExpoModulesCore
 import Foundation
 import WidgetKit
@@ -64,6 +65,8 @@ struct StateRecord: Record {
 }
 
 public class SklubotLiveActivityModule: Module {
+  private let announcementVoice = AVSpeechSynthesizer()
+
   private func find(_ id: String) -> Activity<SklubotTaskAttributes>? {
     Activity<SklubotTaskAttributes>.activities.first { $0.id == id }
   }
@@ -71,6 +74,22 @@ public class SklubotLiveActivityModule: Module {
   public func definition() -> ModuleDefinition {
     Name("SklubotLiveActivity")
     Events("onPushToken")
+
+    // Foreground-only generic notification announcements. Never start a background audio service.
+    AsyncFunction("speakAnnouncement") { (text: String, language: String) -> Bool in
+      guard !text.isEmpty, text.count <= 200, language.count <= 24 else { return false }
+      guard let voice = AVSpeechSynthesisVoice(language: language) else { return false }
+      let utterance = AVSpeechUtterance(string: text)
+      utterance.voice = voice
+      utterance.rate = AVSpeechUtteranceDefaultSpeechRate
+      self.announcementVoice.stopSpeaking(at: .immediate)
+      self.announcementVoice.speak(utterance)
+      return true
+    }.runOnQueue(.main)
+    AsyncFunction("stopAnnouncement") {
+      self.announcementVoice.stopSpeaking(at: .immediate)
+    }.runOnQueue(.main)
+
 
     /// Local-only widget summary. No credentials in the group. Return false if the entitlement is missing.
     Function("writeWidgetSnapshot") { (value: String?) -> Bool in

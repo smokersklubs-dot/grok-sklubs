@@ -2,6 +2,9 @@ import type { Key } from "./fr";
 
 /** 简体中文文本（语气亲切，与法语的 tu 对应）。 Missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const zh: Partial<Record<Key, string>> = {
+  "notify.voice.title": "语音播报",
+  "notify.voice.hint": "仅在 SKLUBOT 打开时使用设备语音播报简短消息，不包含私人详情。",
+  "notify.voice.generic": "你在 SKLUBOT 中有一项新动态。",
   "notify.prefs.title": "同步偏好设置",
   "notify.prefs.hint": "这些规则适用于账户的远程和网页提醒。本地提醒使用独立设置。",
   "notify.prefs.reload": "刷新",

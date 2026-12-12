@@ -2,6 +2,9 @@ import type { Key } from "./fr";
 
 /** English texts (same keys as fr.ts; the type checks it). Wording follows web/src/i18n/en.ts where it applies. */
 export const en: Record<Key, string> = {
+  "notify.voice.title": "Spoken announcements",
+  "notify.voice.hint": "Read a brief message with your device voice, only while SKLUBOT is open. No private details.",
+  "notify.voice.generic": "You have a new activity in SKLUBOT.",
   "notify.prefs.title": "Synced preferences",
   "notify.prefs.hint": "These rules apply to remote and web alerts for your account. Local fallback alerts have their own settings.",
   "notify.prefs.reload": "Refresh",

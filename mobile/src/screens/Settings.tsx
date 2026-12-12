@@ -14,6 +14,7 @@ import { errText, useT } from "../i18n";
 import { ensurePermission, setBackgroundCheck } from "../notify";
 import { NativePushSettings } from "../notify/NativePushSettings";
 import { PushPreferences } from "../notify/PushPreferences";
+import { announcementsAvailable } from "../notify/voiceAnnouncements";
 import { setNativePushEnabled } from "../notify/nativePush";
 import { liveAvailable, liveDisable, liveEnable, liveSetOnBoot, useLive } from "../live";
 import { openRelay, relayAvailable } from "../relay";
@@ -145,6 +146,9 @@ export function SettingsScreen() {
 
       <ErrorNote>{notifyError}</ErrorNote>
       <NativePushSettings />
+      {announcementsAvailable && <Card style={{ padding: 0, marginTop: 10 }}>
+        <Row title={t("notify.voice.title")} subtitle={t("notify.voice.hint")} right={<Switch value={prefs.voiceAnnouncements} disabled={!prefs.nativeNotify || !prefs.notify} accessibilityLabel={t("notify.voice.title")} onValueChange={on=>prefs.set({voiceAnnouncements:on})} />} />
+      </Card>}
       <PushPreferences />
 
       {relayAvailable ? (

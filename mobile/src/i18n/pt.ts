@@ -2,6 +2,9 @@ import type { Key } from "./fr";
 
 /** Textos em português do Brasil (você informal, como o tu do francês). Missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const pt: Partial<Record<Key, string>> = {
+  "notify.voice.title": "Anúncios por voz",
+  "notify.voice.hint": "Lê uma mensagem breve com a voz do dispositivo, apenas quando o SKLUBOT está aberto. Sem detalhes privados.",
+  "notify.voice.generic": "Tens uma nova atividade no SKLUBOT.",
   "notify.prefs.title": "Preferências sincronizadas",
   "notify.prefs.hint": "Estas regras aplicam-se aos alertas remotos e web da tua conta. Os alertas locais têm definições próprias.",
   "notify.prefs.reload": "Atualizar",

@@ -15,6 +15,7 @@ import { t, useT } from "./src/i18n";
 import { ensurePermission, setBackgroundCheck } from "./src/notify";
 import { useLive, liveDisable } from "./src/live";
 import { useNativePushRefresh } from "./src/notify/useNativePush";
+import { useVoiceAnnouncements } from "./src/notify/voiceAnnouncements";
 import { isNativeNotification } from "../server/src/clientshared/nativePushContract";
 import { liveActivities } from "./src/liveActivity";
 import { useWidgetSummary } from "./src/useWidgetSummary";
@@ -130,6 +131,7 @@ export default function App() {
   useLiveActivities(boot);
   useWidgetSummary();
   useNativePushRefresh();
+  useVoiceAnnouncements();
 
   useEffect(() => { void useStore.getState().init(); }, []);
   useEffect(() => { if (boot !== "loading") SplashScreen.hideAsync().catch(() => undefined); }, [boot]);

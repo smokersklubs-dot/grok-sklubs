@@ -1,5 +1,8 @@
 /** Textes français (tutoiement), repris de l'appli web quand le même sens existe (web/src/i18n/fr.ts). */
 export const fr = {
+  "notify.voice.title": "Annonces vocales",
+  "notify.voice.hint": "Lecture d’un bref message avec la voix du téléphone, uniquement lorsque SKLUBOT est ouvert. Aucun détail privé.",
+  "notify.voice.generic": "Tu as une nouvelle activité dans SKLUBOT.",
   "notify.prefs.title": "Préférences synchronisées",
   "notify.prefs.hint": "Ces règles s’appliquent aux alertes distantes et web de ton compte. Les alertes locales de secours ont leurs propres réglages.",
   "notify.prefs.reload": "Actualiser",

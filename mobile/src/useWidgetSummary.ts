@@ -8,7 +8,8 @@ import { useStore } from "./state/store";
 
 interface WidgetNative { writeWidgetSnapshot(value: string | null): boolean }
 const bridge = Platform.OS === "ios" && Constants.expoConfig?.extra?.liveActivity === true
-  ? requireOptionalNativeModule<WidgetNative>("SklubotLiveActivity") : null;
+  ? requireOptionalNativeModule<WidgetNative>("SklubotLiveActivity")
+  : Platform.OS === "android" ? requireOptionalNativeModule<WidgetNative>("SklubotWidgets") : null;
 
 /** Refreshes the local snapshot only from actual store updates, with a bounded reload rate.
  * No server token or message text reaches the App Group. Never keeps a previous account's snapshot.

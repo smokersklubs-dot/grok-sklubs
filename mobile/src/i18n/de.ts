@@ -2,6 +2,9 @@ import type { Key } from "./fr";
 
 /** Texte auf Deutsch (Du-Form, wie das französische Duzen). Missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const de: Partial<Record<Key, string>> = {
+  "notify.voice.title": "Sprachansagen",
+  "notify.voice.hint": "Liest eine kurze Meldung mit der Gerätestimme, nur wenn SKLUBOT geöffnet ist. Keine privaten Details.",
+  "notify.voice.generic": "Du hast eine neue Aktivität in SKLUBOT.",
   "notify.prefs.title": "Synchronisierte Einstellungen",
   "notify.prefs.hint": "Diese Regeln gelten für Push- und Web-Mitteilungen deines Kontos. Lokale Hinweise haben eigene Einstellungen.",
   "notify.prefs.reload": "Aktualisieren",

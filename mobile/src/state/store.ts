@@ -89,7 +89,7 @@ function makeClient(origin: string, token: string | null): ApiClient {
 async function sessionLost() {
   const s = useStore.getState();
   if (s.boot !== "ready") return;
-  usePrefs.getState().set({ nativeNotify: false });
+  usePrefs.getState().set({ nativeNotify: false, voiceAnnouncements: false });
   void clearNativeAlerts();
   stopStream();
   liveDisable();
@@ -194,7 +194,7 @@ export const useStore = create<State>((set, get) => ({
     const health = await checkHealth(origin);
     if (!health.ok) return health;
     if (get().origin !== origin) {
-      usePrefs.getState().set({ nativeNotify: false });
+      usePrefs.getState().set({ nativeNotify: false, voiceAnnouncements: false });
       void clearNativeAlerts();
       stopStream();
       await saveOrigin(origin);
@@ -211,7 +211,7 @@ export const useStore = create<State>((set, get) => ({
   },
 
   async forgetServer() {
-    usePrefs.getState().set({ nativeNotify: false });
+    usePrefs.getState().set({ nativeNotify: false, voiceAnnouncements: false });
     void clearNativeAlerts();
     stopStream();
     liveDisable();
@@ -251,7 +251,7 @@ export const useStore = create<State>((set, get) => ({
 
   async signOut() {
     const { client, origin } = get();
-    usePrefs.getState().set({ nativeNotify: false });
+    usePrefs.getState().set({ nativeNotify: false, voiceAnnouncements: false });
     void clearNativeAlerts();
     stopStream();
     liveDisable();
@@ -265,7 +265,7 @@ export const useStore = create<State>((set, get) => ({
   async deleteAccount(password) {
     const { client, origin } = get();
     await needClient().request("DELETE", "/account", { password });
-    usePrefs.getState().set({ nativeNotify: false });
+    usePrefs.getState().set({ nativeNotify: false, voiceAnnouncements: false });
     void clearNativeAlerts();
     stopStream();
     liveDisable();
