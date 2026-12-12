@@ -19,7 +19,8 @@ let wired = false;
 function wire(): void {
   if (wired || typeof window === "undefined") return;
   wired = true;
-  onServerEvent((ev) => { if (ev.type === "capabilities" || ev.type === "hello") capabilityClient.invalidate(); });
+  const changes = new Set<string>(["hello", "connectors", "native", "computer", "relay", "health", "roster", "workspaces", "apiConnectors", "pauses", "localtools", "reach", "bot"]);
+  onServerEvent((ev) => { if (changes.has(ev.type)) capabilityClient.invalidate(); });
 }
 
 const browserSpeech = (): boolean => typeof window !== "undefined" && "speechSynthesis" in window && ("SpeechRecognition" in window || "webkitSpeechRecognition" in window);

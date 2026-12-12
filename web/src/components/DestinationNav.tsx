@@ -10,6 +10,7 @@ import { Icon } from "./Icon";
 import { IconButton, Modal, modKey } from "./ui";
 import { NOTHING_OPEN } from "../lib/destinations";
 import { useWorkRoute } from "../lib/workRoute";
+import { historicalForNative, nativeForHistorical } from "../lib/legacyDestinationBridge";
 
 /**
  * The navigation of the seven destinations (lib/destinations.ts, docs/experience/MISE-EN-OEUVRE.md): the sidebar's list
@@ -30,7 +31,8 @@ export function openDestination(dest: Destination): void {
   }
   // Missions, Créations, Agents, Applications and Connaissances open on their list (what was open there is closed).
   if (dest === "missions" || dest === "creations" || dest === "agents" || dest === "apps" || dest === "knowledge") useWorkRoute.setState(NOTHING_OPEN);
-  if (DESTINATION_OF[s.view] !== dest) s.setView(DEFAULT_VIEW[dest]);
+  const legacy = historicalForNative(s.view);
+  if (!legacy || DESTINATION_OF[legacy] !== dest) s.setView(nativeForHistorical(DEFAULT_VIEW[dest]));
 }
 
 /** The counts shown on the destinations: decisions and incidents waiting (Accueil), tasks waiting for an answer (Missions). */
@@ -45,8 +47,8 @@ function useBadges(): Partial<Record<Destination, { n: number; label: string }>>
 
 export function DestinationNav({ collapsed }: { collapsed: boolean }) {
   const t = useT();
-  const view = useStore((s) => s.view);
-  const current = DESTINATION_OF[view];
+  const view = useStore((s) => historicalForNative(s.view));
+  const current = view ? DESTINATION_OF[view] : null;
   const badges = useBadges();
   const row = (d: Destination) => {
     const badge = badges[d];
@@ -86,20 +88,20 @@ function useAllowed(): (v: View) => boolean {
 /** The tabs of a destination with several screens (Accueil). Nothing for a destination with one screen. */
 export function DestinationTabs() {
   const t = useT();
-  const view = useStore((s) => s.view);
+  const view = useStore((s) => historicalForNative(s.view));
   const allowed = useAllowed();
   const { items } = useInbox();
-  const dest = DESTINATION_OF[view];
-  const tabs = tabsFor(dest, allowed);
+  const dest = view ? DESTINATION_OF[view] : null;
+  const tabs = dest ? tabsFor(dest, allowed) : [];
   // A mission's or a création's page has its own way back to the list: no tabs above it.
   const detail = useWorkRoute((w) => (view === "missions" && !!w.mission) || (view === "creations" && !!w.creation));
-  if (detail) return null;
+  if (detail || !dest) return null;
   if (tabs.length < 2) return null;
   return (
     <nav className="dest-tabs" aria-label={t(`dest.${dest}` as Key)}>
       {tabs.map((v) => (
         <button key={v} type="button" className={`dest-tab ${view === v ? "is-active" : ""}`} aria-current={view === v ? "page" : undefined}
-          onClick={() => { if (view !== v) useStore.getState().setView(v); }}>
+          onClick={() => { if (view !== v) useStore.getState().setView(nativeForHistorical(v)); }}>
           {t(`dest.tab.${v}` as Key)}
           {v === "inbox" && !!items?.length && <span className="count-badge is-attention" aria-label={t("inbox.waiting", { n: items.length })}>{items.length}</span>}
         </button>
@@ -126,11 +128,11 @@ export function DestinationHeader({ titleId, title, lead, highlight, actions }: 
 /** The phone's bottom bar: Accueil, Conversations, Missions, Agents, and « Plus ». Hidden from 721 px (shell.css). */
 export function PhoneBar() {
   const t = useT();
-  const view = useStore((s) => s.view);
-  const current = DESTINATION_OF[view];
+  const view = useStore((s) => historicalForNative(s.view));
+  const current = view ? DESTINATION_OF[view] : null;
   const badges = useBadges();
   const [more, setMore] = useState(false);
-  const inMore = PHONE_MORE.includes(current);
+  const inMore = current !== null && PHONE_MORE.includes(current);
   // Inside a conversation the phone shows the conversation alone (its header leads back to the list).
   if (view === "chat") return null;
   return (
@@ -158,7 +160,7 @@ export function PhoneBar() {
 /** « Plus »: the other destinations, then the utilities (search, Réglages, apps, pause, account). */
 export function PlusSheet({ onClose }: { onClose: () => void }) {
   const t = useT();
-  const view = useStore((s) => s.view);
+  const view = useStore((s) => historicalForNative(s.view));
   const user = useStore((s) => s.user);
   const pausedAll = useStore((s) => !!s.pauses.all);
   const s = useStore.getState();
@@ -169,7 +171,7 @@ export function PlusSheet({ onClose }: { onClose: () => void }) {
         <ul className="plus-grid" aria-label={t("dest.otherSpaces")}>
           {PHONE_MORE.map((d) => (
             <li key={d}>
-              <button type="button" className={`plus-tile ${DESTINATION_OF[view] === d ? "is-active" : ""}`} aria-current={DESTINATION_OF[view] === d ? "page" : undefined} data-dest={d} onClick={() => go(() => openDestination(d))}>
+              <button type="button" className={`plus-tile ${(view ? DESTINATION_OF[view] : null) === d ? "is-active" : ""}`} aria-current={(view ? DESTINATION_OF[view] : null) === d ? "page" : undefined} data-dest={d} onClick={() => go(() => openDestination(d))}>
                 <span className="plus-tile-icon"><Icon name={DESTINATION_ICON[d]} size={22} /></span>
                 <span>{t(`dest.${d}` as Key)}</span>
               </button>

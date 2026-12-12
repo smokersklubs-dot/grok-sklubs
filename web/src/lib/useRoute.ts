@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useStore } from "../store";
 import { NOTHING_OPEN, searchFor, viewFromSearch, workFromSearch, type View } from "./destinations";
 import { INITIAL_WORK_PATH, openWorkPath, useWorkRoute } from "./workRoute";
+import { historicalForNative, nativeForHistorical } from "./legacyDestinationBridge";
 
 /**
  * Durable addresses for the destinations (docs/experience/MISE-EN-OEUVRE.md, « Adresses »): the screen shown is in the
@@ -31,12 +32,14 @@ export function useRouteSync(): void {
     // 1. The screen the address asked for (once), unless the start-up already opened it.
     const wanted = INITIAL?.view;
     if (wanted && WORK_VIEWS.has(wanted)) useWorkRoute.setState(INITIAL!.work);
-    if (wanted && wanted !== s.view && allowed(wanted) && wanted !== "chat") s.setView(wanted);
+    if (wanted && nativeForHistorical(wanted) !== s.view && allowed(wanted) && wanted !== "chat") s.setView(nativeForHistorical(wanted));
     if (wanted === "chat" && s.view !== "chat" && s.selectedId) s.selectBot(s.selectedId);
     if (INITIAL_WORK_PATH) openWorkPath(INITIAL_WORK_PATH);
     const write = (push: boolean) => {
       const st = useStore.getState();
-      const next = searchFor(st.view, window.location.search, st.selectedId, useWorkRoute.getState());
+      const legacy = historicalForNative(st.view);
+      if (!legacy) return; // FIN03 Design/Developer keep their own addresses.
+      const next = searchFor(legacy, window.location.search, st.selectedId, useWorkRoute.getState());
       // A resolver path becomes the app's own address once its screen is open.
       const path = INITIAL_WORK_PATH ? "/" : window.location.pathname;
       if (next === window.location.search && path === window.location.pathname) return;
@@ -67,7 +70,7 @@ export function useRouteSync(): void {
       try {
         useWorkRoute.setState(WORK_VIEWS.has(view) ? workFromSearch(window.location.search) : NOTHING_OPEN);
         if (view === "chat") st.selectBot(bot && st.bots[bot] ? bot : st.selectedId ?? "");
-        else if (view !== st.view && allowed(view)) st.setView(view);
+        else if (nativeForHistorical(view) !== st.view && allowed(view)) st.setView(nativeForHistorical(view));
       } finally { popping = false; }
     };
     window.addEventListener("popstate", onPop);

@@ -6,6 +6,7 @@ import type { ConversationTarget } from "../types";
 import { parseWorkPath, type WorkPath } from "../../../server/src/clientshared/workpaths";
 import { NOTHING_OPEN, type WorkOpen } from "./destinations";
 import { resolveRef } from "./workApi";
+import { nativeForHistorical } from "./legacyDestinationBridge";
 
 /**
  * Missions and Créations — what is open inside the two destinations (a mission, a création and one of its versions), kept
@@ -19,21 +20,21 @@ export const useWorkRoute = create<WorkOpen>(() => ({ ...NOTHING_OPEN }));
 export function openMission(id: string | null): void {
   useWorkRoute.setState({ ...NOTHING_OPEN, mission: id });
   const s = useStore.getState();
-  if (s.view !== "missions") s.setView("missions");
+  if (s.view !== "tasks") s.setView(nativeForHistorical("missions"));
 }
 
 /** Show a création's page, on one of its versions (null: the catalogue). */
 export function openCreation(id: string | null, version: string | null = null): void {
   useWorkRoute.setState({ ...NOTHING_OPEN, creation: id, version: id ? version : null });
   const s = useStore.getState();
-  if (s.view !== "creations") s.setView("creations");
+  if (s.view !== "docs") s.setView(nativeForHistorical("creations"));
 }
 
 /** Show an agent's profile (lot C, `?view=agents&agent=<id>`; null: the team). */
 export function openAgent(id: string | null): void {
   useWorkRoute.setState({ ...NOTHING_OPEN, agent: id });
   const s = useStore.getState();
-  if (s.view !== "agents") s.setView("agents");
+  if (s.view !== "command") s.setView(nativeForHistorical("agents"));
 }
 
 /** Show an app's page in Applications (lot D, `?view=apps&app=<id>`; null: the catalogue). */

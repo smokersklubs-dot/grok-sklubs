@@ -58,7 +58,8 @@ function AppActions({ app }: { app: AppEntry }) {
       </div>
     );
   }
-  if (app.kind === "telephony") return <div className="dest-head-actions"><button type="button" className="btn btn-small" onClick={() => s.openAppSettings("telephony")}>{t("apps.manageApp")}</button></div>;
+  // The historical Twilio settings screen is absent from FIN03; never offer a dead route.
+  if (app.kind === "telephony") return null;
   if (app.kind === "channel" && first) return <div className="dest-head-actions"><button type="button" className="btn btn-small" onClick={() => s.openBotSettings(first, app.app === "telegram" ? "telegram" : "channels")}>{t("apps.manageApp")}</button></div>;
   if (app.kind === "trigger" && first) return <div className="dest-head-actions"><button type="button" className="btn btn-small" onClick={() => s.openBotSettings(first, "routines")}>{t("apps.manageApp")}</button></div>;
   return null;
