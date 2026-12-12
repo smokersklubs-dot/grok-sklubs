@@ -4,8 +4,8 @@ import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { compileSeries, directions, type Episode } from "../src/studioseries.js";
+process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "series-test-"));
 Object.assign(process.env, {
-  DATA_DIR: mkdtempSync(join(tmpdir(), "series-test-")),
   DB_PATH: ":memory:",
   SESSION_SECRET: "studio-series-test-only-local-secret",
   NO_SCHEDULER: "1",
