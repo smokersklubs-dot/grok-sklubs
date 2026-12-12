@@ -96,7 +96,7 @@ function SourceCard({ source,onPreview }: { source: KnowledgeSource;onPreview?:(
       <div className="app-card-head">
         <span className="app-card-icon" aria-hidden="true">{bot&&source.kind==="memory"?<BotAvatar bot={bot} size={39}/>:<Icon name={KIND_ICON[source.kind]} size={20}/>}</span>
         <div className="app-card-id">
-          <h3 className="app-card-name">{title}</h3>
+          <h3 className="app-card-name">{onPreview?<button type="button" className="owner-memory-select" onClick={onPreview} aria-label={t("ownerUI.preview")+" — "+title}>{title}</button>:title}</h3>
           {source.capability.state !== "available" && <CapabilityStateChip state={source.capability.state} />}
         </div>
       </div>
@@ -104,7 +104,7 @@ function SourceCard({ source,onPreview }: { source: KnowledgeSource;onPreview?:(
       {source.updatedAt && <p className="app-card-line"><Icon name="clock" size={13} /><span>{t("knowledge.updated", { when: relTime(source.updatedAt) })}</span></p>}
       <p className="app-card-line"><Icon name="users" size={13} /><span>{readers.length ? t("knowledge.readBy", { names: readers.map((r) => r.name).join(", ") }) : t("knowledge.readByNone")}</span></p>
       {source.capability.state !== "available" && <p className="app-card-why">{capabilityReason(source.capability, t)}</p>}
-      <div className="owner-app-actions"><button type="button" className="btn btn-small" onClick={()=>openSource(source.id)}>{t("knowledge.open")}<span className="sr-only"> — {title}</span></button>{onPreview&&<button type="button" className="btn btn-small btn-ghost" onClick={onPreview}>{t("ownerUI.preview")}</button>}</div>
+      <div className="owner-app-actions"><button type="button" className="btn btn-small" onClick={()=>openSource(source.id)}>{t("knowledge.open")}<span className="sr-only"> — {title}</span></button></div>
     </li>
   );
 }
@@ -167,9 +167,11 @@ function HitRow({ hit }: { hit: KnowledgeHit }) {
 }
 
 function SourceGroup({group:g,onPreview}:{group:ReturnType<typeof sourceGroups>[number];onPreview?:(id:string)=>void}){
- const t=useT();return <section className={"home-section owner-source-"+g.kind} aria-labelledby={"k-"+g.kind}><header className="home-section-head"><h2 id={"k-"+g.kind}><Icon name={KIND_ICON[g.kind]} size={18}/>{t(("knowledge.kind."+g.kind) as Key)}</h2><span className="home-count">{g.sources.length}</span></header><p className="dest-lead">{t(("knowledge.kindLead."+g.kind) as Key)}</p><ul className="app-grid">{g.sources.map(s=><SourceCard key={s.id} source={s} onPreview={onPreview?()=>onPreview(s.id):undefined}/>)}</ul></section>;
+ const t=useT();return <section className={"home-section owner-source-"+g.kind} aria-labelledby={"k-"+g.kind}><header className="home-section-head"><h2 id={"k-"+g.kind}><Icon name={KIND_ICON[g.kind]} size={18}/>{t(("knowledge.kind."+g.kind) as Key)}</h2><span className="home-count">{g.sources.length}</span></header><p className="dest-lead">{t(("knowledge.kindLead."+g.kind) as Key)}</p><ul className={g.kind==="files"?"owner-memory-notes":"app-grid"}>{g.sources.map(s=>g.kind==="files"?<SourceFileRow key={s.id} source={s}/>:<SourceCard key={s.id} source={s} onPreview={onPreview?()=>onPreview(s.id):undefined}/>)}</ul></section>;
 }
 function MemoryPreview({source}:{source:KnowledgeSource}){
  const t=useT();const res=useServerData("/knowledge/sources/"+encodeURIComponent(source.id)+"?limit=3",parseSourcePage,KNOWLEDGE_EVENTS);
  return <OwnerPanel className="owner-memory-preview" icon="bolt" title={sourceTitle(source,t)} action={<span className="owner-badge">{t("ownerUI.preview")}</span>}><p className="dest-lead">{t("ownerUI.memoryLead")}</p>{res.error?<ErrorNote>{res.error}</ErrorNote>:!res.data?<Loading/>:res.data.items.length?<ul className="owner-memory-notes">{res.data.items.slice(0,3).map(item=><li key={item.id}><button type="button" className="owner-note-row" onClick={()=>{if(item.provenance?.ref)void openRef(item.provenance.ref);else openSource(source.id);}}><Icon name="file" size={16}/><span><strong>{item.title||item.text}</strong><small>{item.tag}{item.at?" · "+relTime(item.at):""}</small></span><Icon name="chevronRight" size={15}/></button></li>)}</ul>:<p className="muted small">{t("ownerUI.noNotes")}</p>}</OwnerPanel>;
 }
+
+function SourceFileRow({source}:{source:KnowledgeSource}){const t=useT();return <li><button type="button" className="owner-note-row" onClick={()=>openSource(source.id)}><Icon name="folder" size={18}/><span><strong>{sourceTitle(source,t)}</strong><small>{source.count!==null?tn("knowledge.count.files",source.count):source.updatedAt?t("knowledge.updated",{when:relTime(source.updatedAt)}):""}</small></span>{source.capability.state!=="available"&&<CapabilityStateChip state={source.capability.state}/>}<Icon name="chevronRight" size={14}/></button></li>;}

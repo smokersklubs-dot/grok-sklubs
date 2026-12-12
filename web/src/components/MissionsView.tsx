@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { tn, useT, type Key } from "../i18n";
 import { useStore } from "../store";
 import { openBoard } from "../lib/workboard";
-import { activeFilters, deadlineState, filterMissions, groupCounts, MISSION_GROUPS, MISSION_ORIGINS, NO_MISSION_FILTER, progressOf, type MissionFilter, type MissionOriginKind } from "../lib/missionView";
+import { activeFilters, deadlineState, filterMissions, groupCounts, MISSION_STATE, MISSION_GROUPS, MISSION_ORIGINS, NO_MISSION_FILTER, progressOf, type MissionFilter, type MissionOriginKind } from "../lib/missionView";
 import { useMissionList } from "../lib/useWorkData";
 import { openMission, useWorkRoute } from "../lib/workRoute";
 import { money, relTime, shortDate } from "../lib/format";
@@ -111,6 +111,7 @@ export function MissionCard({ m, now, compact = false }: { m: MissionSummary; no
   const late = deadlineState(m, now) === "late";
   return (
     <button type="button" className={`work-card mission-card is-${m.state}${compact ? " is-compact" : ""}`} onClick={() => openMission(m.id)} data-mission={m.id}>
+      {!compact&&<span className="owner-mission-icon"><Icon name={MISSION_STATE[m.state].icon} size={22}/></span>}
       <span className="work-card-top">
         <span className="work-card-title">{m.title}</span>
         <MissionStateChip state={m.state} />

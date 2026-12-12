@@ -39,7 +39,7 @@ try {
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
       await page.goto(`${base}?dev=gallery&embed=1&section=app&lang=fr&theme=${theme}${ui ? `&ui=${ui}` : ""}&${s.q}`, { waitUntil: "networkidle" });
-      try { await page.waitForSelector(s.wait, { timeout: 15_000 }); } catch { problems.push(`${s.name} ${w} ${theme}${ui ? ` ${ui}` : ""}: ${s.wait} never showed`); }
+      try { if(s.name==="agents"){await page.waitForSelector(".team-card-details summary",{timeout:15000});await page.locator(".team-card-details summary").first().click();} await page.waitForSelector(s.wait, { timeout: 15_000 }); } catch { problems.push(`${s.name} ${w} ${theme}${ui ? ` ${ui}` : ""}: ${s.wait} never showed`); }
       await page.waitForTimeout(700);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       if (overflow > 1) problems.push(`${s.name} ${w} ${theme}${ui ? ` ${ui}` : ""}: ${overflow}px horizontal overflow`);

@@ -54,18 +54,18 @@ function AppsCatalogue() {
         <OwnerKpis items={[{icon:"plug",label:t("apps.connected"),value:known?apps.data!.apps.length:null},{icon:"layers",label:t("ownerUI.authorized"),value:known?authorized.size+" / "+listedAgents.size:null,tone:"warn",onClick:()=>openModal({kind:"connectors"})},{icon:"bolt",label:t("ownerUI.channels"),value:known?channels:null},{icon:"layers",label:t("ownerUI.services"),value:online&&caps.ready&&!caps.failed?services.length:null}]}/>
         {!online && <p className="home-offline" role="status"><Icon name="alert" size={14} />{t("apps.offline")}</p>}
         <section className="home-section" aria-labelledby="apps-connected">
-          <header className="home-section-head"><h2 id="apps-connected">{t("apps.connected")}</h2>{apps.data && <span className="home-count">{apps.data.apps.length}</span>}</header>
+          <header className="home-section-head"><h2 id="apps-connected"><Icon name="plug" size={19}/>{t("apps.connected")}</h2>{apps.data && <span className="home-count">{apps.data.apps.length}</span>}</header>
           {apps.error && !apps.data ? <div className="home-error"><ErrorNote>{apps.error}</ErrorNote><button type="button" className="btn btn-small" onClick={apps.reload}>{t("cap.action.retry")}</button></div>
             : !apps.data ? <Loading label={t("apps.loading")} />
             : apps.data.apps.length ? <ul className="app-grid">{apps.data.apps.map((a) => <AppCard key={a.id} app={a} />)}</ul>
             : <Empty icon="plug" title={t("apps.noTool")}>{t("apps.noToolHint")}</Empty>}
         </section>
         <section className="home-section" aria-labelledby="apps-devices">
-          <header className="home-section-head"><h2 id="apps-devices">{t("apps.devices")}</h2></header>
+          <header className="home-section-head"><h2 id="apps-devices"><Icon name="layers" size={19}/>{t("apps.devices")}</h2></header>
           {!caps.ready ? <Loading /> : <ul className="cap-list">{devices.map((c) => <CapabilityRow key={c.id} cap={c} reload={caps.reload} />)}</ul>}
         </section>
         <section className="home-section" aria-labelledby="apps-services">
-          <header className="home-section-head"><h2 id="apps-services">{t("apps.services")}</h2></header>
+          <header className="home-section-head"><h2 id="apps-services"><Icon name="play" size={19}/>{t("apps.services")}</h2></header>
           {!caps.ready ? <Loading /> : <ul className="cap-list">{services.map((c) => <CapabilityRow key={c.id} cap={c} reload={caps.reload} />)}</ul>}
         </section>
         {apps.data && apps.data.catalog.length > 0 && <CatalogSection entries={apps.data.catalog} reload={reload} />}
@@ -101,13 +101,16 @@ function AppCard({ app }: { app: AppEntry }) {
 
 function CatalogSection({ entries, reload }: { entries: AppCatalogEntry[]; reload: () => void }) {
   const t = useT();
+  const [expanded,setExpanded]=useState(false);
+  const groups=catalogGroups(entries);
+  const visible=expanded?groups:catalogGroups(groups.flatMap(g=>g.entries).slice(0,3));
   return (
     <section className="home-section" aria-labelledby="apps-catalog">
-      <header className="home-section-head"><h2 id="apps-catalog">{t("apps.catalog")}</h2><span className="home-count">{entries.length}</span></header>
+      <header className="home-section-head"><h2 id="apps-catalog"><Icon name="plug" size={18}/>{t("apps.catalog")}</h2><span className="home-count">{entries.length}</span></header>
       <p className="dest-lead">{t("apps.catalogLead")}</p>
-      {catalogGroups(entries).map((g) => (
+      {visible.map((g) => (
         <div key={g.key} className="app-catalog-group">
-          <h3 className="app-catalog-title">{g.key === "channels" ? t("apps.group.channels") : g.key === "native" ? t("apps.group.native") : g.key}</h3>
+          {expanded&&<h3 className="app-catalog-title">{g.key === "channels" ? t("apps.group.channels") : g.key === "native" ? t("apps.group.native") : g.key}</h3>}
           <ul className="cap-list">
             {g.entries.map((c) => {
               const name = c.kind === "telephony" ? t("cap.name.telephony") : c.id === "channel-email" ? t("cap.name.email") : c.name;
@@ -125,6 +128,7 @@ function CatalogSection({ entries, reload }: { entries: AppCatalogEntry[]; reloa
           </ul>
         </div>
       ))}
+      {entries.length>3&&<button type="button" className="link" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?t("common.close"):t("ownerUI.more")} ({entries.length})<Icon name="chevronRight" size={14}/></button>}
     </section>
   );
 }

@@ -101,3 +101,40 @@
 @media(max-width:900px){.owner-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}.owner-knowledge-grid,.owner-knowledge-top,.owner-missions-grid{grid-template-columns:1fr;}.owner-knowledge-sources{grid-template-columns:repeat(2,minmax(0,1fr));}.owner-agents-grid .team-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.owner-atelier-grid{grid-template-columns:1fr;}}
 @media(max-width:720px){.owner-app-grid,.owner-knowledge-sources{grid-template-columns:1fr;}.owner-app-grid>[aria-labelledby="apps-connected"] .app-grid,.owner-agents-grid .team-grid,.owner-source-memory .app-grid{grid-template-columns:1fr;}.owner-skill-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.owner-kpi{padding:10px;gap:8px;}.owner-kpi-icon{width:31px;height:31px;}.owner-kpi-text strong{font-size:23px;}.owner-browser-bar{flex-wrap:wrap;}}
 @media(forced-colors:active){.owner-kpi,.owner-skill{box-shadow:none;border:1px solid CanvasText;}.owner-badge,.owner-kpi-icon{color:CanvasText;}.owner-donut{border:1px solid CanvasText;}}
+
+/* Desktop geometry measured from the supplied 1320x826 references. The different sidebar widths are visible in
+   those original captures. Preserve Claude's existing tablet/phone shell. No change to public or dark themes. */
+.owner-memory-select{text-align:start;font:inherit;}
+.owner-agent-more{margin-inline-start:auto;}
+.owner-missions-grid .mission-card{display:grid;grid-template-columns:42px minmax(0,1fr);column-gap:12px;row-gap:5px;}
+.owner-missions-grid .mission-card>span:not(.owner-mission-icon){grid-column:2;}
+.owner-mission-icon{grid-column:1;grid-row:1/span 4;align-self:start;display:grid;place-items:center;width:40px;height:40px;color:var(--highlight);background:var(--highlight-soft);border-radius:13px;}
+.owner-app-grid .home-section-head h2>.icon,.owner-source-docs .home-section-head h2>.icon,.owner-source-team .home-section-head h2>.icon,.owner-source-archives .home-section-head h2>.icon,.owner-source-files .home-section-head h2>.icon,.owner-source-memory .home-section-head h2>.icon{color:var(--highlight);}
+.owner-app-grid .cap-row{padding:7px;gap:8px;}
+.owner-app-grid .cap-row-reason{font-size:11.5px;}
+.owner-atelier-inspector .btn{width:100%;justify-content:flex-start;gap:8px;}
+.owner-atelier-inspector .btn>.icon{color:var(--highlight);}
+:root:not([data-theme="dark"]) .shell:has(.owner-app-grid,.owner-knowledge-grid,.owner-missions-grid,.owner-agents-grid,.creation-page:not(.is-embedded)){
+ --ink:color-mix(in srgb,var(--text) 90%,var(--bot-violet) 10%);--accent:var(--ink);--ink-accent:var(--bot-lilas);--accent-hover:color-mix(in srgb,var(--ink) 88%,var(--bot-lilas));
+}
+@media(min-width:1180px){
+  .shell:has(.apps-view)>.sidebar:not(.is-collapsed){width:242px;}
+  .shell:has(.knowledge-view)>.sidebar:not(.is-collapsed){width:250px;}
+  .shell:has(.missions-view)>.sidebar:not(.is-collapsed){width:256px;}
+  .shell:has(.agents-view)>.sidebar:not(.is-collapsed){width:268px;}
+  .shell:has(.creation-page:not(.is-embedded))>.sidebar:not(.is-collapsed){width:280px;}
+  .shell:has(.owner-app-grid,.owner-knowledge-grid,.owner-missions-grid,.owner-agents-grid,.creation-page:not(.is-embedded))>.sidebar:not(.is-collapsed) .nav-row{height:31px;}
+  .shell:has(.owner-app-grid,.owner-knowledge-grid,.owner-missions-grid,.owner-agents-grid,.creation-page:not(.is-embedded))>.sidebar:not(.is-collapsed) .sidebar-top{padding-inline:4px 0;}
+  .shell:has(.owner-app-grid,.owner-knowledge-grid,.owner-missions-grid,.owner-agents-grid,.creation-page:not(.is-embedded))>.sidebar:not(.is-collapsed) .sidebar-top-actions{gap:0;}
+  .shell:has(.owner-app-grid,.owner-knowledge-grid,.owner-missions-grid,.owner-agents-grid,.creation-page:not(.is-embedded))>.sidebar:not(.is-collapsed) .sidebar-top-actions .icon-btn{width:26px;height:30px;}
+  .shell:has(.owner-app-grid,.owner-knowledge-grid,.owner-missions-grid,.owner-agents-grid,.creation-page:not(.is-embedded))>.sidebar:not(.is-collapsed) .sidebar-brand{font-size:15px;gap:7px;}
+  :root .main:is(.apps-view,.knowledge-view,.missions-view,.agents-view,.creation-page){--gutter:12px;--xfield-art-width:min(63%,720px);}
+  :root .main:is(.apps-view,.knowledge-view,.missions-view,.agents-view)>.dest-head{padding-block:14px 12px;}
+  :root .main:is(.apps-view,.knowledge-view,.missions-view,.agents-view)>.dest-head h1{font-size:30px;line-height:35px;}
+  .owner-app-grid,.owner-knowledge-grid,.owner-missions-grid,.owner-agents-grid{padding-block-start:5px;}
+  .owner-app-grid .home-section,.owner-knowledge-grid .home-section{padding:12px;gap:9px;}
+  .owner-app-grid .app-card{min-height:132px;}
+  .owner-kpi{padding:12px;min-height:70px;}
+  .owner-agents-grid .team-card{min-height:150px;}
+}
+@media(max-width:720px){.owner-missions-grid .mission-card{grid-template-columns:32px minmax(0,1fr);column-gap:7px;}.owner-mission-icon{width:30px;height:30px;}}

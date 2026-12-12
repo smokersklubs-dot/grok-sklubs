@@ -105,6 +105,16 @@ jobs:
         run: npm run check:responsive -w web
       - name: Accessibility check
         run: npm run check:a11y -w web
+      - name: Capture actual owner reference screens (1320x826)
+        if: always()
+        run: node web/scripts/shots-owner-pixel-close.mjs artifacts/owner-ui
+      - name: Upload owner UI evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: owner-ui-1320x826
+          path: artifacts/owner-ui
+          if-no-files-found: warn
 
   mobile:
     runs-on: ubuntu-24.04

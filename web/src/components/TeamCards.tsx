@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { Menu, MenuItem } from "./ui";
 import { useT, type Key } from "../i18n";
 import { useStore } from "../store";
 import type { CommandCard, CommandState } from "../types";
@@ -17,7 +19,7 @@ import { openAgent } from "../lib/workRoute";
  * Data: the « Centre de commandement » cards (GET /api/command, CommandView.tsx useCommand).
  */
 export const STATE_TONE: Record<CommandState, "ok" | "warn" | "danger" | "info" | "neutral"> = {
-  working: "info", waiting: "warn", error: "danger", paused: "neutral", idle: "neutral",
+  working: "ok", waiting: "warn", error: "danger", paused: "neutral", idle: "neutral",
 };
 
 export function TeamCard({ card: c, now, compact = false, caps }: { card: CommandCard; now: number; compact?: boolean; caps?: Capability[] }) {
@@ -26,6 +28,7 @@ export function TeamCard({ card: c, now, compact = false, caps }: { card: Comman
   const known = useStore((s) => !!s.bots[c.botId]);
   const { selectBot, openBotSettings } = useStore.getState();
   const line = nowLine(c, now, t);
+  const [more,setMore]=useState(false);
   const avatar = { id: c.botId, shape: c.shape, color: c.color, name: c.name, primary: c.primary, character: c.character };
   const titleId = `team-card-${compact ? "c" : "f"}-${c.botId}`;
   return (
@@ -44,7 +47,7 @@ export function TeamCard({ card: c, now, compact = false, caps }: { card: Comman
         <button type="button" className="btn btn-small" disabled={!known || !c.can.chat} onClick={() => selectBot(c.botId)}>
           <Icon name="chat" size={15} />{t("agents.talk")}<span className="sr-only"> — {c.name}</span>
         </button>
-        {known && (
+        {known && compact && (
           <button type="button" className="btn btn-small btn-ghost" onClick={() => openAgent(c.botId)}>
             <Icon name="user" size={15} />{t("agents.profile")}<span className="sr-only"> — {c.name}</span>
           </button>
@@ -54,6 +57,7 @@ export function TeamCard({ card: c, now, compact = false, caps }: { card: Comman
             <Icon name="settings" size={15} />{t("agents.settings")}<span className="sr-only"> — {c.name}</span>
           </button>
         )}
+        {!compact&&known&&<span className="menu-wrap owner-agent-more"><button type="button" className="icon-btn" aria-label={t("sidebar.botMenu",{name:c.name})} aria-haspopup="menu" aria-expanded={more} onClick={()=>setMore(v=>!v)}><Icon name="more" size={18}/></button><Menu open={more} onClose={()=>setMore(false)} align="right" label={t("sidebar.botMenu",{name:c.name})}><MenuItem icon="user" onClick={()=>{setMore(false);openAgent(c.botId);}}>{t("agents.profile")}</MenuItem>{owned&&<MenuItem icon="settings" onClick={()=>{setMore(false);openBotSettings(c.botId);}}>{t("agents.settings")}</MenuItem>}</Menu></span>}
       </div>
     </article>
   );
