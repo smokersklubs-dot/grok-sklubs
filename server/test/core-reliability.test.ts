@@ -422,3 +422,45 @@ test("point 9: bare domains the user types are recognised as links, conservative
   assert.match(linkHint("regarde youtube.com/watch?v=abc123", true), /For a video/);
   assert.equal(linkHint("ouvre file.txt", true), "");
 });
+
+test("denying a card cannot release an old private request until explicitly reviewed", async () => {
+  const bot=await fresh("Review");
+  await say(bot.id,CMD);
+  const card=await pendingCard(bot.id);
+  await idle(bot.id);
+  const text="archive kept behind approval";
+  await say(bot.id,text);
+  await until(async()=>q.get<{id:number}>("SELECT id FROM bot_queue WHERE bot_id=? AND status='deferred'",bot.id),"deferred");
+  q.run("UPDATE bot_queue SET created_at=? WHERE bot_id=? AND status='deferred'",Date.now()-2*86400000,bot.id);
+  await call("POST","/approvals/"+card.approvalId,{decision:"deny"});
+  await idle(bot.id);
+  const item=await until(async()=>q.get<{id:number}>("SELECT id FROM bot_queue WHERE bot_id=? AND status='review'",bot.id),"review");
+  assert.equal(askedOf(text),0);
+  assert.equal((await call("POST","/continuity/queue/"+item.id,{action:"resume"})).status,200);
+  await until(async()=>(await replies(bot.id)).includes("Echo: "+text),"confirmed reply");
+  await idle(bot.id);
+  assert.equal(askedOf(text),1);
+});
+
+test("a one-shot task resume reaches the normal model loop exactly once", async () => {
+  const { config }=await import("../src/config.js");
+  const { tasks }=await import("../src/store.js");
+  const { checkContinuity }=await import("../src/continuity.js");
+  const bot=await fresh("Plan");
+  const task=tasks.create(bot.id,"Vérifier le brouillon");
+  const marker="unique-check-scheduled";
+  const prior=config.schedulerOff;
+  try {
+    Object.assign(config,{schedulerOff:false});
+    const resume=Date.now()+60000;
+    const saved=await call("POST","/continuity/tasks/"+task.id,{action:"plan",rev:0,updated:task.updatedAt,next:marker,due:null,resume});
+    assert.equal(saved.status,200);
+    checkContinuity(resume+10);
+    checkContinuity(resume+100);
+    await until(async()=>askedOf(marker)>0,"scheduled turn");
+    await idle(bot.id);
+    checkContinuity(resume+200);
+    assert.equal(askedOf(marker),1);
+    assert.equal(tasks.forBot(bot.id)[0].state,"working","a model reply is not owner verification");
+  } finally {Object.assign(config,{schedulerOff:prior});}
+});

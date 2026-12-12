@@ -225,6 +225,8 @@ export function inQueue<T>(botId: string, job: () => Promise<T>, lane = MAIN_LAN
  * it runs again in order then (replayQueue), and a job that already ran is never run twice. Same idea as SuperBot's
  * persisted job status (superbot server/src/db.rs, runner.rs:368-381).
  */
+import { captureTurn, scheduleCurrent } from "../tasktracking.js";
+import { markDeferred, waitForReview, releaseDeferred } from "../continuityqueue.js";
 export function enqueue(botId: string, trigger: Trigger, onPersisted?: (id: number) => void) {
   const id = onPersisted ? persistLinkedQueue(db,()=>botQueue.add(botId,trigger),onPersisted) : botQueue.add(botId,trigger);
   scheduleStoredTurn(id, botId, trigger);
@@ -549,6 +551,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
   const user = users.byId(bot.userId);
   if (!user) return;
   if (trigger.kind==="system" && trigger.missionReport && !reportWakeAllowed(bot,trigger.missionReport,jobOf.get(trigger)??null)) return;
+  if(trigger.kind==="system" && trigger.scheduledTask && !scheduleCurrent(bot,thread,trigger.scheduledTask,jobOf.get(trigger)))return;
   // Goal mode (goals.ts). A round queued for a goal that was paused or stopped meanwhile does not run, nor one that would
   // land on an approval or a spend checkpoint the bot waits on (it would supersede the approval): the goal goes on once
   // that is settled.
@@ -566,7 +569,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
   if (trigger.kind !== "resume" && paused.get(botId)) {
     deferredMember.set(botId, [...(deferredMember.get(botId) ?? []), trigger]);
     const job = jobOf.get(trigger);
-    if (job !== undefined) botQueue.defer(job);
+    if (job !== undefined) { botQueue.defer(job); markDeferred(job,bot.generation); }
     return;
   }
   // A routine whose text starts with "/objectif" (or "/goal") gives the bot a goal: this run is its first round.
@@ -789,6 +792,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
     if (!stopped && !isHostedStop(err) && !isPlanLimit(err)) console.error(`[turn ${bot.name}]`, err);
   } finally {
     endWatch(watch); if (turnOk && turn) { noteTurnOk(bot, turn.modelRef, thread); if (!wasAtLimit(turn) && !paused.get(botId)) endAuto(botId, thread); } // L72: the work is over, the grant too
+    try { captureTurn(bot,thread,turnSince,!!failed,trigger.kind==="system"?trigger.scheduledTask:undefined); } catch { console.warn("Task history unavailable"); }
     turnEnded(bot, snapBase, thread); closeRoutineThread(bot, thread, { said: turn?.lastText ?? "", failed: failed || (turn ? "" : "not started"), waiting: !!paused.get(botId) });
     endScope(botId);
     const finishWork = () => {
@@ -817,8 +821,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
     const waiting = !paused.get(botId) ? deferredMember.get(botId) : undefined;
     if (waiting?.length) {
       deferredMember.delete(botId);
-      // Each goes back in the queue as new work; its set-aside row is then done (in that order: never lost in between).
-      for (const t of waiting) { const old = jobOf.get(t); enqueue(botId, t); if (old !== undefined) { botQueue.done(old); liveJobs.delete(old); } }
+      releaseDeferred(bot,waiting,jobOf,liveJobs,enqueue,scheduleStoredTurn);
     }
     bots.announce(bots.byId(botId));
     // Anything typed in the last instant of the turn still deserves an answer.
@@ -1674,12 +1677,10 @@ function replayQueue(left: QueuedWork[], cutOff: Set<string>) {
     let trigger: Trigger | null = null;
     try { trigger = JSON.parse(row.trigger) as Trigger; } catch { /* unreadable: dropped below */ }
     if (!bot || bot.kind !== "agent" || !trigger || typeof trigger !== "object" || !("kind" in trigger)) { botQueue.done(row.id); continue; }
+    if (row.status==="deferred" && waitForReview(row.id,bot,trigger)) continue;
     // "Pause": work set aside for a bot that is still paused stays set aside (releaseHeld runs it on resume).
     if (row.status === "held") { if (isPaused(bot)) continue; botQueue.unhold(row.id); }
-    liveJobs.add(row.id);
-    jobOf.set(trigger, row.id);
-    const t = trigger;
-    void inQueue(row.bot_id, () => runQueued(row.id, row.bot_id, t), laneOf(row.bot_id, t)).catch(() => {});
+    scheduleStoredTurn(row.id,row.bot_id,trigger);
     n++;
   }
   if (n) console.log(`${n} queued job(s) from before the restart are running again, in order.`);

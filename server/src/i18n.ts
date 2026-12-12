@@ -770,6 +770,28 @@ const FR: Record<string, string> = {
   "That person has no preference with this bot.": "Cette personne n'a aucune préférence avec ce bot.",
 };
 
+Object.assign(FR, {
+  "Next step · ": "Suite prévue · ",
+  "Unavailable files": "Fichiers indisponibles",
+  "Bot busy. Retrying in one minute.": "Bot occupé. Nouvel essai dans une minute.",
+  "Review the missed schedule or pending decision.": "Vérifie l’heure de reprise dépassée ou la décision en attente.",
+  "Empty files": "Fichiers vides",
+  "Check before delivery · inputs, latest file, acceptance criteria and approval.": "À contrôler avant livraison · sources disponibles, dernière version du fichier, critères demandés et validation.",
+  "Preparation brief available in Tasks.": "Fiche de préparation prête dans Tâches.",
+  "Bot paused at scheduled time.": "Bot en pause à l’heure prévue.",
+  "Resume held. Check decisions, bot availability and schedule.": "Reprise suspendue. Vérifie les décisions, la disponibilité du bot et l’heure prévue.",
+  "Queue unavailable.": "File indisponible.",
+  "Decision and reason": "Décision et motif",
+  "Expertise": "Expertise",
+  "Preference": "Préférence",
+  "Task changed. Refresh first.": "Cette tâche a changé. Actualise la page.",
+  "Resolve pending decisions and check the bot, schedule and next step first.": "Vérifie les décisions en attente, la disponibilité du bot, l’heure et la prochaine action.",
+  "Check the date.": "Vérifie la date.",
+  "Check the result first.": "Vérifie le résultat et attends la fin de l’activité du bot.",
+  "Store credentials in the vault.": "Place tes identifiants dans le coffre.",
+  "Request unavailable.": "Demande indisponible.",
+  "Check the pending decisions or the conversation first.": "Vérifie les décisions en attente et la discussion."
+});
 Object.assign(FR, { ...INLINE_FR, ...FR }, BEHAVIOUR_FR, SECURITY_FR, COMFORT_FR, TURN_FR, COMFORT7_FR, WAVE7_FR, LOOPPLUS_FR, MEDIA_FR, FINISH_FR, BOTCARE_FR, MODELVOICE_FR, COMPUTERSHARE_FR, PACE_FR, MEETINGBOT_FR, ANDROIDUSB_FR, CHANNELS_FR, CHATUI_FR, DESKTOP_FR, MEMRESEARCH_FR, PAGESAFETY_FR, LOADFIX_FR, ERRORS_FR, PRECHECK_FR, TABLEAU_FR, FACTS_FR, BRIEF_FR, SHARECHECK_FR, CHANNELHANDOFF_FR, WATCH_FR); // Lot 1 security texts (securityi18n.ts); comfort batch (comforti18n.ts); turn control (turni18n.ts)
 export function tr(locale: Locale | string | undefined | null, english: string, vars: Record<string, string | number> = {}): string {
   return localizeVars(locale, english, FR, vars); // other languages: lang/<code>.ts (docs/LANGUES.md)
