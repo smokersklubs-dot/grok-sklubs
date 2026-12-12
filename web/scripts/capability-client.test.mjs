@@ -99,3 +99,32 @@ test("every reason and every option shown by name has its words in the seven lan
     for (const k of named) assert.match(dict, new RegExp(`"${k.replace(".", "\\.")}": "`), `${lang} ${k}`);
   }
 });
+
+test("account cache: changing account immediately hides old data and ignores in-flight replies", async () => {
+  let owner = "owner-a";
+  const pending = [];
+  const client = createCapabilityClient((path, account) => new Promise(resolve => pending.push({ path, account, resolve })), () => 1000, () => owner);
+  const a = client.account();
+  assert.equal(pending[0].account, "owner-a");
+  owner = "owner-b";
+  assert.equal(client.read("/capabilities").value, null);
+  const b = client.account();
+  assert.equal(pending[1].account, "owner-b");
+  pending[0].resolve({ ...good, agents: [{ botId: "private-a", capabilities: good.capabilities }] });
+  await a;
+  assert.equal(client.read("/capabilities").value, null);
+  pending[1].resolve(good);
+  await b;
+  assert.deepEqual(client.read("/capabilities").value.agents, []);
+  owner = null;
+  assert.equal(client.read("/capabilities").value, null);
+  await client.account();
+  assert.equal(pending.length, 2, "signed-out client makes no request");
+});
+
+test("wrong agent identity cannot populate a capability slot", async () => {
+  const client = createCapabilityClient(async () => ({ ...good, scope: "agent", botId: "other" }));
+  await client.agent("expected");
+  assert.equal(client.read("/bots/expected/capabilities").value, null);
+  assert.equal(client.read("/bots/expected/capabilities").failed, true);
+});

@@ -27,7 +27,9 @@ import { listDocs } from "./agent/memoryplaces.js";
 import { listPortableArchives, searchPortableArchives } from "./portablearchives.js";
 import { searchBotNotes } from "./memorysearchroutes.js";
 import type { Memory } from "./shared.js";
-import { bots, sections, type BotRecord, type UserRecord } from "./store.js";
+import { approvals, bots, rows, sections, type BotRecord, type UserRecord } from "./store.js";
+import type { ResolvedRef } from "./missiontypes.js";
+import { workPathOf } from "./clientshared/workpaths.js";
 import { spacesOf, teamNotes, type Scope } from "./teammemory.js";
 import { workspaces } from "./workspaces.js";
 
@@ -164,8 +166,36 @@ export async function searchKnowledge(user: Pick<UserRecord, "id" | "name">, que
   return hits;
 }
 
+/** Resolve only existing owner-scoped message and decision rows. Other work kinds await the canonical engine bridge. */
+export function resolveKnowledgeRef(userId: string, ref: string): ResolvedRef | null {
+  const m = /^message:([A-Za-z0-9_-]{1,80}):(\d{1,9}):(\d{1,9})$/.exec(ref);
+  const d = /^decision:([A-Za-z0-9_-]{1,80})$/.exec(ref);
+  if (!m && !d) return null;
+  const decision = d ? approvals.byId(d[1]!) : null;
+  if (d && (!decision || decision.userId !== userId)) return null;
+  const botId = m ? m[1]! : decision!.botId;
+  const generation = m ? Number(m[2]) : decision!.generation;
+  const seq = m ? Number(m[3]) : decision!.seq;
+  const bot = bots.owned(userId, botId);
+  if (!bot || bot.hidden || generation < 1 || generation > bot.generation || seq < 1) return null;
+  const row = rows.get(botId, generation, seq);
+  if (!row || (m && (row.body.kind !== "message" || row.body.deleted))) return null;
+  const conversation = { botId, generation, seq, thread: row.thread ?? 0 };
+  return {
+    ref, kind: m ? "message" : "decision",
+    path: decision ? workPathOf({ kind: "decision", approvalId: decision.id }) : workPathOf({ kind: "conversation", botId, generation, seq }),
+    conversation, missionId: null, creationId: null, versionId: null,
+    ...(decision ? { decision: { approvalId: decision.id, status: decision.status } } : {}),
+  };
+}
+
 export function registerKnowledgeRoutes(api: Hono<Env>): void {
   const user = (c: Context<Env>) => c.get("user");
+  api.get("/resolve", (c) => {
+    c.header("Cache-Control", "no-store");
+    const result = resolveKnowledgeRef(user(c).id, c.req.query("ref") ?? "");
+    return result ? c.json(result) : c.json({ error: tr(user(c).locale, "That source does not exist.") }, 404);
+  });
   api.get("/knowledge", async (c) => { c.header("Cache-Control", "no-store"); return c.json({ sources: await sourcesOf(user(c)) }); });
   api.get("/knowledge/search", async (c) => { c.header("Cache-Control", "no-store"); return c.json({ hits: await searchKnowledge(user(c), String(c.req.query("q") ?? "")) }); });
   api.get("/knowledge/sources/:sourceId", async (c) => {
