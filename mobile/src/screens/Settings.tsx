@@ -12,6 +12,8 @@ import { Icon } from "../components/Icon";
 import { Button, Card, ErrorNote, Field, Row, Segmented, SectionTitle, tap, text } from "../components/ui";
 import { errText, useT } from "../i18n";
 import { ensurePermission, setBackgroundCheck } from "../notify";
+import { NativePushSettings } from "../notify/NativePushSettings";
+import { setNativePushEnabled } from "../notify/nativePush";
 import { liveAvailable, liveDisable, liveEnable, liveSetOnBoot, useLive } from "../live";
 import { openRelay, relayAvailable } from "../relay";
 import { loadToken } from "../state/session";
@@ -58,6 +60,7 @@ export function SettingsScreen() {
   const origin = useStore((s) => s.origin);
   const prefs = usePrefs();
   const [denied, setDenied] = useState(false);
+  const [notifyError, setNotifyError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const nav = useNavigation<NativeStackNavigationProp<RootStack>>();
   const botTheme = useBotTheme((s) => s.applied);
@@ -70,14 +73,22 @@ export function SettingsScreen() {
       setDenied(s === "blocked");
       if (s !== "granted") return;
     }
-    prefs.set({ notify: on });
+    if (!on && prefs.nativeNotify) {
+      const client = useStore.getState().client;
+      if (!client) return;
+      try { await setNativePushEnabled(client, false); } catch (e) { setNotifyError(errText(e)); return; }
+      if (useStore.getState().client !== client || useStore.getState().boot !== "ready") return;
+    }
+    setNotifyError(null);
+    prefs.set({ notify: on, ...(!on ? { nativeNotify: false } : {}) });
     if (!on) liveDisable();
-    await setBackgroundCheck(on && !useLive.getState().enabled);
+    await setBackgroundCheck(on && !usePrefs.getState().nativeNotify && !useLive.getState().enabled);
   };
   const live = useLive();
   const toggleLive = async (on: boolean) => {
     tap();
-    if (!on) { liveDisable(); await setBackgroundCheck(prefs.notify); return; }
+    if (!on) { liveDisable(); await setBackgroundCheck(prefs.notify && !prefs.nativeNotify); return; }
+    if (prefs.nativeNotify) return;
     const s = await ensurePermission(true);
     setDenied(s === "blocked");
     if (s !== "granted" || !origin) return;
@@ -127,9 +138,12 @@ export function SettingsScreen() {
         <Row icon="bell" title={t("notify.history.title")} subtitle={t("notify.history.hint")} onPress={() => nav.navigate("Notifications")} />
         <Row title={t("settings.notifyOn")} subtitle={t("settings.notifyHint")} right={<Switch value={prefs.notify && !denied} onValueChange={(v) => void toggleNotify(v)} accessibilityLabel={t("settings.notifyOn")} />} />
         {denied && prefs.notify ? <Row icon="alert" title={t("settings.notifyDenied")} subtitle={t("settings.openSystem")} onPress={() => void Linking.openSettings()} /> : null}
-        {liveAvailable ? <Row title={t("settings.bgLive")} subtitle={t("settings.bgLiveHint")} right={<Switch value={live.enabled} onValueChange={(v) => void toggleLive(v)} accessibilityLabel={t("settings.bgLive")} />} /> : null}
-        {liveAvailable && live.enabled ? <Row title={t("settings.bgLiveBoot")} subtitle={t("settings.bgLiveBootHint")} right={<Switch value={live.onBoot} onValueChange={(v) => { tap(); liveSetOnBoot(v); }} accessibilityLabel={t("settings.bgLiveBoot")} />} /> : null}
+        {liveAvailable && !prefs.nativeNotify ? <Row title={t("settings.bgLive")} subtitle={t("settings.bgLiveHint")} right={<Switch value={live.enabled} onValueChange={(v) => void toggleLive(v)} accessibilityLabel={t("settings.bgLive")} />} /> : null}
+        {liveAvailable && live.enabled && !prefs.nativeNotify ? <Row title={t("settings.bgLiveBoot")} subtitle={t("settings.bgLiveBootHint")} right={<Switch value={live.onBoot} onValueChange={(v) => { tap(); liveSetOnBoot(v); }} accessibilityLabel={t("settings.bgLiveBoot")} />} /> : null}
       </Card>
+
+      <ErrorNote>{notifyError}</ErrorNote>
+      <NativePushSettings />
 
       {relayAvailable ? (
         <>

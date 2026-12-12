@@ -2,6 +2,18 @@ import type { Key } from "./fr";
 
 /** Testi in italiano (dare del tu, come in francese). Missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const it: Partial<Record<Key, string>> = {
+  "notify.native.title": "Notifiche remote",
+  "notify.native.hint": "Ricevi avvisi tramite Apple o Google anche quando l’app non è in esecuzione.",
+  "notify.native.privacy": "I dettagli restano in SKLUBOT. Le notifiche remote sostituiscono quelle locali.",
+  "notify.native.registered": "Dispositivo registrato. Ricezione da verificare.",
+  "notify.native.inactive": "Dispositivo disattivato o non disponibile sul server.",
+  "notify.native.checking": "Verifica della registrazione…",
+  "notify.native.unavailable": "Servizio non configurato per questo dispositivo.",
+  "notify.native.error": "Impossibile verificare le notifiche remote.",
+  "notify.native.reactivate": "Riattiva questo dispositivo",
+  "notify.native.test": "Prova i dispositivi registrati",
+  "notify.native.testConfirm": "Inviare una notifica di prova ai tuoi dispositivi registrati?",
+  "notify.native.testResult": "{n} invio/i accettato/i dai servizi. Verifica la ricezione sui tuoi dispositivi.",
   "notify.history.title": "Notifiche",
   "notify.history.hint": "Cronologia sincronizzata con gli altri dispositivi.",
   "notify.history.unread": "{n} non lette",

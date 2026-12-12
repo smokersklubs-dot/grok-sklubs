@@ -2,6 +2,18 @@ import type { Key } from "./fr";
 
 /** 简体中文文本（语气亲切，与法语的 tu 对应）。 Missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const zh: Partial<Record<Key, string>> = {
+  "notify.native.title": "远程通知",
+  "notify.native.hint": "即使应用未运行，也可以通过 Apple 或 Google 接收提醒。",
+  "notify.native.privacy": "详细内容保留在 SKLUBOT 内，远程通知取代本地提醒。",
+  "notify.native.registered": "设备已注册，仍需验证接收。",
+  "notify.native.inactive": "设备已停用或服务器不可用。",
+  "notify.native.checking": "正在检查注册状态…",
+  "notify.native.unavailable": "此设备尚未配置服务。",
+  "notify.native.error": "无法检查远程通知。",
+  "notify.native.reactivate": "重新启用此设备",
+  "notify.native.test": "测试已注册设备",
+  "notify.native.testConfirm": "向已注册设备发送测试通知？",
+  "notify.native.testResult": "服务商已接受 {n} 次发送。请在设备上确认接收。",
   "notify.history.title": "通知",
   "notify.history.hint": "历史记录与其他设备同步。",
   "notify.history.unread": "{n} 条未读",

@@ -2,6 +2,18 @@ import type { Key } from "./fr";
 
 /** English texts (same keys as fr.ts; the type checks it). Wording follows web/src/i18n/en.ts where it applies. */
 export const en: Record<Key, string> = {
+  "notify.native.title": "Remote notifications",
+  "notify.native.hint": "Get alerts through Apple or Google even when the app is not running.",
+  "notify.native.privacy": "Details stay in SKLUBOT. Remote notifications replace local alerts.",
+  "notify.native.registered": "Device registered. Delivery still needs verification.",
+  "notify.native.inactive": "Device disabled or unavailable on the server.",
+  "notify.native.checking": "Checking registration…",
+  "notify.native.unavailable": "Service not configured for this device.",
+  "notify.native.error": "Unable to check remote notifications.",
+  "notify.native.reactivate": "Reactivate this device",
+  "notify.native.test": "Test registered devices",
+  "notify.native.testConfirm": "Send a test notification to your registered devices?",
+  "notify.native.testResult": "{n} send(s) accepted by providers. Check receipt on your devices.",
   "notify.history.title": "Notifications",
   "notify.history.hint": "History synced with your other devices.",
   "notify.history.unread": "{n} unread",

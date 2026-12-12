@@ -13,7 +13,9 @@ import { ErrorBoundary } from "./src/components/ErrorBoundary";
 import { parseSignInLink } from "./src/lib/qrSignIn";
 import { t, useT } from "./src/i18n";
 import { ensurePermission, setBackgroundCheck } from "./src/notify";
-import { useLive } from "./src/live";
+import { useLive, liveDisable } from "./src/live";
+import { useNativePushRefresh } from "./src/notify/useNativePush";
+import { isNativeNotification } from "../server/src/clientshared/nativePushContract";
 import { liveActivities } from "./src/liveActivity";
 import { useWidgetSummary } from "./src/useWidgetSummary";
 import { parseWidgetShortcut, type WidgetShortcut } from "./src/widgetSummary";
@@ -123,9 +125,11 @@ export default function App() {
   const { c, dark } = useTheme();
   const boot = useStore((s) => s.boot);
   const notify = usePrefs((p) => p.notify);
+  const nativeNotify = usePrefs((p) => p.nativeNotify);
   const liveOn = useLive((l) => l.enabled);
   useLiveActivities(boot);
   useWidgetSummary();
+  useNativePushRefresh();
 
   useEffect(() => { void useStore.getState().init(); }, []);
   useEffect(() => { if (boot !== "loading") SplashScreen.hideAsync().catch(() => undefined); }, [boot]);
@@ -136,21 +140,30 @@ export default function App() {
   useEffect(() => {
     if (boot !== "ready") return;
     // With the background connection on (complet build), the service notifies at once: no periodic check on top.
-    void setBackgroundCheck(notify && !liveOn);
+    if (nativeNotify && liveOn) liveDisable();
+    void setBackgroundCheck(notify && !nativeNotify && !liveOn);
     // Asked once, after sign-in, while notifications are on (Android 13+ / iOS show the system prompt).
     if (notify) void ensurePermission(true);
-  }, [boot, notify, liveOn]);
+  }, [boot, notify, nativeNotify, liveOn]);
 
   // A tap on a notification opens that bot's chat.
   useEffect(() => {
     const open = (data: unknown) => {
+      if (useStore.getState().boot !== "ready") return;
+      if (isNativeNotification(data)) { pendingWidgetRoute = "notifications"; openWidgetRoute(); return; }
       const id = (data as { botId?: string } | null)?.botId;
       if (id && navRef.isReady() && useStore.getState().bots[id]) navRef.navigate("Chat", { botId: id });
     };
     const last = Notifications.getLastNotificationResponse();
-    if (last && boot === "ready") setTimeout(() => open(last.notification.request.content.data), 300);
-    const sub = Notifications.addNotificationResponseReceivedListener((r) => open(r.notification.request.content.data));
-    return () => sub.remove();
+    const timer = last && boot === "ready" ? setTimeout(() => {
+      open(last.notification.request.content.data);
+      void Notifications.clearLastNotificationResponseAsync().catch(() => undefined);
+    }, 300) : null;
+    const sub = Notifications.addNotificationResponseReceivedListener((r) => {
+      open(r.notification.request.content.data);
+      void Notifications.clearLastNotificationResponseAsync().catch(() => undefined);
+    });
+    return () => { if (timer) clearTimeout(timer); sub.remove(); };
   }, [boot]);
 
   useEffect(() => {

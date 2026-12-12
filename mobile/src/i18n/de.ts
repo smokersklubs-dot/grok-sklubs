@@ -2,6 +2,18 @@ import type { Key } from "./fr";
 
 /** Texte auf Deutsch (Du-Form, wie das französische Duzen). Missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const de: Partial<Record<Key, string>> = {
+  "notify.native.title": "Push-Mitteilungen",
+  "notify.native.hint": "Erhalte Mitteilungen über Apple oder Google, auch wenn die App nicht läuft.",
+  "notify.native.privacy": "Details bleiben in SKLUBOT. Push-Mitteilungen ersetzen lokale Hinweise.",
+  "notify.native.registered": "Gerät registriert. Empfang muss geprüft werden.",
+  "notify.native.inactive": "Gerät deaktiviert oder auf dem Server nicht verfügbar.",
+  "notify.native.checking": "Registrierung wird geprüft…",
+  "notify.native.unavailable": "Dienst für dieses Gerät nicht konfiguriert.",
+  "notify.native.error": "Push-Mitteilungen konnten nicht geprüft werden.",
+  "notify.native.reactivate": "Dieses Gerät reaktivieren",
+  "notify.native.test": "Registrierte Geräte testen",
+  "notify.native.testConfirm": "Eine Testmitteilung an deine registrierten Geräte senden?",
+  "notify.native.testResult": "{n} Versandvorgang/Vorgänge vom Anbieter akzeptiert. Prüfe den Empfang auf deinen Geräten.",
   "notify.history.title": "Mitteilungen",
   "notify.history.hint": "Verlauf mit deinen anderen Geräten synchronisiert.",
   "notify.history.unread": "{n} ungelesen",

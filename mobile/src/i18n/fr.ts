@@ -1,5 +1,17 @@
 /** Textes français (tutoiement), repris de l'appli web quand le même sens existe (web/src/i18n/fr.ts). */
 export const fr = {
+  "notify.native.title": "Notifications distantes",
+  "notify.native.hint": "Recevoir les alertes via Apple ou Google, même lorsque l’application ne tourne pas.",
+  "notify.native.privacy": "Le détail reste dans SKLUBOT. Les alertes locales sont remplacées par les notifications distantes.",
+  "notify.native.registered": "Appareil inscrit. Réception à vérifier.",
+  "notify.native.inactive": "Appareil désactivé ou indisponible sur le serveur.",
+  "notify.native.checking": "Vérification de l’inscription…",
+  "notify.native.unavailable": "Service non configuré pour cet appareil.",
+  "notify.native.error": "Impossible de vérifier les notifications distantes.",
+  "notify.native.reactivate": "Réactiver cet appareil",
+  "notify.native.test": "Tester les appareils inscrits",
+  "notify.native.testConfirm": "Envoyer une notification de test à tes appareils inscrits ?",
+  "notify.native.testResult": "{n} envoi(s) accepté(s) par les services. Vérifie la réception sur tes appareils.",
   "notify.history.title": "Notifications",
   "notify.history.hint": "Historique synchronisé avec tes autres appareils.",
   "notify.history.unread": "{n} non lues",
