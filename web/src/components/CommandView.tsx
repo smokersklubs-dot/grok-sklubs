@@ -54,7 +54,7 @@ function liveKey(live: Record<string, Live>): string {
   return Object.entries(live).map(([id, l]) => `${id}:${l.running ? 1 : 0}${l.awaiting ? 1 : 0}`).sort().join(",");
 }
 
-function useCommand() {
+export function useCommand() {
   const [view, setView] = useState<View | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
