@@ -11,7 +11,7 @@ import { briefs } from "./methodbriefs.js";
 import { tokenize } from "./recall.js";
 import type { Trigger } from "./turn-request.js";
 
-const noise = new Set(tokenize("fais faire mets mettre faut faire veux voudrais aide peux peut besoin utilise créer crée ajoute donne écris make want need help create use please merci bonjour salut hello hi continue ok suite reprends reprend tout travail travaux travaille petit nouveau autre donne faire besoin peux outil méthode méthodes compétences skill skills skil Sklubot bot"));
+const noise = new Set(tokenize("fais faire mets mettre faut veux voudrais aide peux peut besoin utilise créer crée ajoute donne écris make want need help create use please merci bonjour salut hello hi continue ok suite reprends reprend tout travail travaux travaille petit nouveau autre outil méthode méthodes compétences skill skills Sklubot bot"));
 const terms = (s: string) => new Set(tokenize(s.slice(0, 2400)).filter(w => !noise.has(w) && !/^\d+$/.test(w)));
 type Entry = {
   id: string;
@@ -98,9 +98,10 @@ export function readAppMethod(name: string, locale: Locale, args: Record<string,
 function excerpt(entry: Entry, locale: Locale) {
   const brief = briefs[entry.id];
   if (brief) return byLocale(locale, brief);
-  if (entry.id === "recherche-synthese") return locale === "fr"
-    ? "Cherche les sources primaires datées, confronte les résultats et relie chaque affirmation à sa preuve. Distingue faits, inférences et points ouverts."
-    : "Find dated primary sources, compare results and trace claims to evidence. Separate facts, inferences and open questions.";
+  if (entry.id === "recherche-synthese") return byLocale(locale, {
+    fr: "Cherche les sources primaires datées, confronte les résultats et relie chaque affirmation à sa preuve. Distingue faits, inférences et points ouverts.",
+    en: "Find dated primary sources, compare results and trace claims to evidence. Separate facts, inferences and open questions.",
+  });
   const body = entry.source === "skill" ? readLibrarySkill(entry.id, locale)?.body : findGuide(entry.id)?.body;
   const lines = (body ?? "").split("\n").map(line => line.trim()).filter(line =>
     line.length > 30 && !/^[#>\x60|]|^https?:/.test(line));
@@ -127,12 +128,14 @@ function pastChecks(owner: string, query: string, locale: Locale) {
     else failed++;
     if (failed + succeeded === 5) break;
   }
-  if (failed >= 2 && failed >= succeeded) return locale === "fr"
-    ? "Des objectifs similaires ont bloqué. Vérifie le prérequis sur un exemple minimal, préserve le dernier résultat valide et change d’approche si l’échec se répète."
-    : "Similar goals stalled. Check prerequisites on one small case, preserve the last valid result and change approach on repeated failure.";
-  if (succeeded >= 2) return locale === "fr"
-    ? "Pour ce travail récurrent, compare les entrées à la version précédente disponible et contrôle les écarts avant livraison."
-    : "For this recurring task compare inputs with the previous version if available and check differences before delivery.";
+  if (failed >= 2 && failed >= succeeded) return byLocale(locale, {
+    fr: "Des objectifs similaires ont bloqué. Vérifie le prérequis sur un exemple minimal, préserve le dernier résultat valide et change d’approche si l’échec se répète.",
+    en: "Similar goals stalled. Check prerequisites on one small case, preserve the last valid result and change approach on repeated failure.",
+  });
+  if (succeeded >= 2) return byLocale(locale, {
+    fr: "Pour ce travail récurrent, compare les entrées à la version précédente disponible et contrôle les écarts avant livraison.",
+    en: "For this recurring task compare inputs with the previous version if available and check differences before delivery.",
+  });
   return "";
 }
 
@@ -142,9 +145,10 @@ export function appMethodBrief(query: string, locale: Locale, owner?: string) {
   if (!top) return "";
   const selected = matches.filter(m => m.score >= top.score * 0.6).slice(0, 2);
   const lines = selected.map(({ entry }) => tool(entry) + " " + methodName(entry) + " — " + excerpt(entry, locale));
-  const rule = locale === "fr"
-    ? "Méthodes Sklubot. Adapte les étapes à la demande et aux accès accordés. Vérifie le résultat et signale tout blocage."
-    : "Sklubot methods. Adapt steps to the request and existing permissions. Verify the result and report blockers.";
+  const rule = byLocale(locale, {
+    fr: "Méthodes Sklubot. Adapte les étapes à la demande et aux accès accordés. Vérifie le résultat et signale tout blocage.",
+    en: "Sklubot methods. Adapt steps to the request and existing permissions. Verify the result and report blockers.",
+  });
   return [rule, ...lines, owner ? pastChecks(owner, query, locale) : ""].filter(Boolean).join("\n");
 }
 
