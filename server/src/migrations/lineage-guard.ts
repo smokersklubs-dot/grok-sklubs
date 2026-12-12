@@ -8,7 +8,6 @@ import { assertDesignSchema } from "./047-unified-design-schema.js";
 export function assertNativeMigrationLineage(db: DatabaseSync, version: number): void {
   assertSocialSchema(db, version >= 46);
   assertDesignSchema(db, version >= 47);
-  if (version >= 48 && !db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='native_push_devices'").get()) throw new Error("Database schema lineage mismatch: native_push_devices missing");
   if (version < 33) { assertMissionSchema(db, false); return; }
   const exists = (name: string) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name);
   const columns = (name: string) => new Set(db.prepare("SELECT name FROM pragma_table_info(?)").all(name).map(r => r.name));
@@ -29,6 +28,31 @@ export function assertNativeMigrationLineage(db: DatabaseSync, version: number):
   if (version >= 40) { table("agent_ask_receipts"); column("agent_ask_receipts", "history_stored_at"); }
   if (version >= 41) for (const field of ["recovery_text", "recovery_checked_at", "recovery_status"]) column("agent_ask_receipts", field);
   if (version >= 42) column("native_terminal_sessions", "launch_binding");
+  // V48 is the Missions/Creations migration already merged to main. An unpublished
+  // LIVE01 draft used 48 for native push instead. Never infer lineage from the number.
+  if (version >= 48) {
+    for (const [name, fields] of Object.entries({
+      missions: ["id","user_id","title","status","rev"],
+      work_links: ["object_kind","object_id","kind","ref"],
+      work_events: ["object_kind","object_id","rev","actor_id","kind"],
+      creation_versions: ["id","creation_id","n","author_id"],
+      creations: ["kind","status","mission_id","current_version_id","rev","created_by"],
+    })) {
+      table(name);
+      for (const field of fields) column(name,field);
+    }
+    for (const name of ["creation_versions_no_update","creation_versions_no_delete","work_events_no_update","work_events_no_delete"])
+      if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='trigger' AND name=?").get(name)) missing.push(name);
+  }
+  if (version >= 49) {
+    table("native_push_devices");
+    for (const field of ["id","user_id","session_hash","platform","app_id","environment","token_hash","token_enc","label","enabled","created_at","refreshed_at","last_ok_at","failures"]) column("native_push_devices",field);
+    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='index' AND name='native_push_devices_user'").get()) missing.push("native_push_devices_user");
+  } else if (exists("native_push_devices")) {
+    // Pre-49 native registrations belong to an unreleased or manually altered database.
+    // Refuse rather than skip the canonical V48 or silently restamp an unknown schema.
+    throw new Error(`Database schema lineage mismatch at version ${version}: native push table already present before canonical V49. Use a reviewed offline copy; no database changes were made.`);
+  }
   if (missing.length) throw new Error(`Database schema lineage mismatch at version ${version}: missing ${missing.join(", ")}. Use a reviewed consolidation migration on a backup; no database changes were made.`);
   assertMissionSchema(db, version >= 45);
 }

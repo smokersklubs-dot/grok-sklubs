@@ -11,6 +11,8 @@
  * Nothing here calls a paid service. After approval the bot may make the paid pictures with image_generate, which shows
  * its own price card before each one, and place them with video_studio_edit.
  */
+import { composeSchema, scoreStory } from "./studioscore.js";
+import { studioSeriesTool } from "./studioseriestool.js";
 import { randomUUID } from "node:crypto";
 import type { Hono } from "hono";
 import type { BuiltinTool } from "./agent/tools.js";
@@ -69,6 +71,7 @@ export const studioPlanTool: BuiltinTool = {
         presenter: { type: "string", enum: [...planPresenters], description: "own: presenter_media; voice: synthetic voice; none: captions only." },
         presenter_media: { type: "string", description: "uploads/ video of the user talking." },
         music: { type: "boolean" },
+        compose_music: composeSchema,
         music_file: { type: "string", description: "uploads/ or audio/ file." },
         cta: { type: "string" },
         tone: { type: "string" },
@@ -96,6 +99,11 @@ export const studioPlanTool: BuiltinTool = {
       music: typeof a.music_file === "string" ? a.music_file : undefined, presenterMedia: a.presenter === "own" ? a.presenter_media : undefined });
     const story = storyFor(c.bot.id, draft);
     if (!story) return { isError: true, content: "The draft was refused: check the media paths (uploads/ files of this bot) and the music file." };
+    if (a.compose_music !== undefined) {
+      if (!a.music || a.music_file !== undefined) return { isError: true, content: "Enable music and choose either composition or a file." };
+      const error = await scoreStory(story, a.compose_music, c);
+      if (error) return { isError: true, content: error };
+    }
     const name = "artifact-video-" + randomUUID();
     const out = saveProject(name, story, c);
     if (out.isError) return out;
@@ -148,7 +156,7 @@ export const studioPlanReviseTool: BuiltinTool = {
   },
 };
 
-export const studioPlanTools = [studioPlanTool, studioPlanStatusTool, studioPlanReviseTool];
+export const studioPlanTools = [studioSeriesTool, studioPlanTool, studioPlanStatusTool, studioPlanReviseTool];
 
 /** The owner's storyboard actions: approve the plan, review a card, bring back an earlier option. One version each. */
 export function registerStudioPlan(api: Hono<any>) {
