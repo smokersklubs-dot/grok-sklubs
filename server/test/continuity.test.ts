@@ -146,6 +146,10 @@ test("deferred jobs remain tied to their own approval, cannot be confused with a
     ids.push(id);
     assert.equal(waitForReview(id, bot, t), false);
   }
+  const reviewTask = tasks.create(bot.id, "Review decisions");
+  assert.deepEqual(history(a.user.id,reviewTask.id).decisions.map(d=>[d.thread,d.seq]),[[0,77]]);
+  assert.throws(()=>history(b.user.id,reviewTask.id));
+  assert.throws(()=>updatePlan(a.user,reviewTask.id,{action:"plan",rev:0,updated:reviewTask.updatedAt,next:"Recheck",due:null,resume:now+60000},now),/pending decisions/);
   const group = waitingItems(a.user.id)[0];
   assert.equal(group.count, 46);
   assert.equal(group.seq, 77);

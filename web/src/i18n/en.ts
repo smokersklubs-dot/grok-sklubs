@@ -1386,6 +1386,7 @@ export const en = {
   "evaluation.nativeCalls": "Native engine diagnostics ({count})",
   "evaluation.source": "Declared source code and hashes",
   "evaluation.hashNotice": "Checksums are displayed as recorded, without a signature or independent verification. Artifact paths and URLs are plain text and are never opened automatically.",
+  "follow.BeforeResume": "Bot decisions to review before resuming",
   "follow.CheckFiles": "Missing or empty files",
   "follow.Verified": "Verified",
   "follow.CheckResult": "Check result",

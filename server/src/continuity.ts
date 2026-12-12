@@ -60,6 +60,8 @@ export function updatePlan(user: UserRecord, id: string, b: Record<string, unkno
       const next = clean(b.next, 500, user),
         due = b.due === r.deadline ? r.deadline : timing(b.due, at);
       const resume = timing(b.resume, at);
+      if (resume !== null && waiting(bot) && !isPaused(bot))
+        return fail(409, "Review this bot’s pending decisions in Today before scheduling it.");
       if (
         resume !== null &&
         (!next ||

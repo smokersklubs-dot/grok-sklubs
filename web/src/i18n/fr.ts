@@ -1388,6 +1388,7 @@ export const fr: Dict = {
   "evaluation.nativeCalls": "Diagnostics du moteur natif ({count})",
   "evaluation.source": "Code source déclaré et empreintes",
   "evaluation.hashNotice": "Les empreintes sont affichées telles qu’enregistrées, sans signature ni vérification indépendante. Les chemins et URL des artefacts restent du texte et ne sont jamais ouverts automatiquement.",
+  "follow.BeforeResume": "Décisions du bot à traiter avant une reprise",
   "follow.CheckFiles": "Fichiers absents ou vides",
   "follow.Verified": "Vérifié",
   "follow.CheckResult": "À vérifier",
