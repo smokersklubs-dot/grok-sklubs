@@ -45,10 +45,15 @@ test("Live Activity content state: TypeScript and both Swift copies agree; a ren
   const ts = tsStateFields(readFileSync(join(ROOT, "../server/src/clientshared/taskactivity.ts"), "utf8"));
   const w = swiftStateFields(readFileSync(join(ROOT, "targets/sklubot-live/SklubotTaskAttributes.swift"), "utf8"));
   const m = swiftStateFields(readFileSync(join(ROOT, "modules/sklubot-liveactivity/ios/SklubotLiveActivityModule.swift"), "utf8"));
-  assert.deepEqual(ts, ["step:string", "steps:number", "startedAt:number", "awaiting:boolean"]);
+  assert.deepEqual(ts, ["step:string", "steps:number", "startedAt:number", "awaiting:boolean", "companionId:string?"]);
   assert.ok(stateFieldsMatch(ts, w, m));
   assert.ok(!stateFieldsMatch(ts, w, m.map((f) => f.replace("awaiting", "waiting"))));
   assert.ok(!stateFieldsMatch(ts, w.map((f) => f.replace("startedAt:Double", "startedAt:String")), m));
+  assert.ok(!stateFieldsMatch(ts, w.map((f) => f.replace("companionId:String?", "companionId:String")), m));
+  const required = ts.map((f) => f.replace("companionId:string?", "companionId:string"));
+  assert.ok(!stateFieldsMatch(required, w, m));
+  const optionalChanged = w.map((f) => f.replace("companionId:String?", "companionId:Bool?"));
+  assert.ok(!stateFieldsMatch(ts, optionalChanged, optionalChanged));
 });
 
 test("screenshot page: caption escaped, phone frame fits the canvas", () => {
