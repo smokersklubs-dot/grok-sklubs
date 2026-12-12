@@ -69,6 +69,9 @@ function prepareCompanionImages(targetDir) {
     validatePng(fs.readFileSync(row.output), row.px);
   }
   const expressions = expressionPlan(ids, path.join(repo,"web/public/companions/anim/96"), output, targetDir);
+  if (process.env.SKLUBOT_REQUIRE_FULL_COMPANIONS === "1" && (ids.length !== 177 || expressions.length !== 708)) {
+    throw new Error("LIVE01: release qualification requires all 708 original expression derivatives; restore the 40 verified archives first");
+  }
   extractExpressions(expressions, repo, targetDir);
   return Object.fromEntries([...rows,...expressions].map(row => [row.name, row.relative]));
 }

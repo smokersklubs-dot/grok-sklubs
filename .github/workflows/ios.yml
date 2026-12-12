@@ -15,6 +15,9 @@ concurrency:
 jobs:
   simulator:
     runs-on: macos-26
+    permissions:
+      contents: read
+      actions: read
     timeout-minutes: 60
     env:
       SKLUBOT_VARIANT: store
@@ -24,6 +27,9 @@ jobs:
       APP_ID: fr.sklubot.app
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -33,6 +39,17 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      # Only the trusted LIVE01 PR restores private archives. No download from a fork and no deploy.
+      - name: Restore and verify complete companion matrix for LIVE01
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/live01-native-companion-activity' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --fund=false
+          python3 scripts/companions/higgsfield-recovery/assemble-original-candidate.py --stage "$RUNNER_TEMP/live01-native-originals" --apply-in-ci
+          node --experimental-strip-types scripts/companions/audit-release-inventory.mjs --release --report="$RUNNER_TEMP/live01-native-inventory.json"
+          echo "SKLUBOT_REQUIRE_FULL_COMPANIONS=1" >> "$GITHUB_ENV"
       - name: Build Sklubot for the iOS simulator
         working-directory: mobile
         run: |
@@ -56,6 +73,9 @@ jobs:
           test -d "$EXT"
           test "$(plutil -extract CFBundleIdentifier raw "$EXT/Info.plist")" = "$APP_ID.live"
           test -s "$EXT/Assets.car"
+          if [ "${SKLUBOT_REQUIRE_FULL_COMPANIONS:-0}" = "1" ]; then
+            node scripts/check-live01-native-assets.cjs "$PWD/.live-companions-generated" "$RUNNER_TEMP/live01-ios-assets.json"
+          fi
           ditto -c -k --sequesterRsrc --keepParent "$APP" "$RUNNER_TEMP/Sklubot-iOS-Simulator.zip"
           echo "IOS_APP=$APP" >> "$GITHUB_ENV"
       - name: Boot an iPhone, install the app and check the first screen
@@ -80,5 +100,7 @@ jobs:
             ${{ runner.temp }}/Sklubot-iOS-Simulator.zip
             ${{ runner.temp }}/ios-test/
             ${{ runner.temp }}/xcode.log
+            ${{ runner.temp }}/live01-native-inventory.json
+            ${{ runner.temp }}/live01-ios-assets.json
           if-no-files-found: warn
           retention-days: 30
