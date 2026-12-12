@@ -7569,6 +7569,8 @@ export const de: PartialDict = {
   "studio.technique.canvas-animation": "Partikelfluss",
   "studio.technique.expressive-character": "Ausdrucksstarke Figur",
   "studio.technique.moving-paint": "Bewegte Farbe",
+  "studio.technique.amethyst": "Amethyst · Lavendelplakate",
+  "studio.applyAmethyst": "Amethyst auf alle Einstellungen anwenden",
   "studio.technique.doodle-timelapse": "Zeitraffer-Skizze",
   "hosted.gbAmount": "{n} GB",
   "studio.style.editorial": "Redaktionell",

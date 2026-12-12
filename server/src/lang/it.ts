@@ -1704,6 +1704,7 @@ export const it: Record<string, string> = {
   "This tool has changed. Reopen its latest version.": "Questo strumento è appena cambiato. Riapri la sua ultima versione.",
   "Unknown announce choice.": "Scelta di annuncio sconosciuta.",
   "That step does not exist.": "Quel passaggio non esiste.",
+  "The export is missing or has changed. You can render it again.": "L’esportazione manca o è cambiata. Puoi generarla di nuovo.",
   "The file was removed. You can render it again.": "Il file è stato rimosso dalla libreria. Puoi esportarlo di nuovo.",
   "The server interrupted multiple attempts. You can retry this export.": "Il server ha interrotto più tentativi. Puoi rilanciare questa esportazione.",
   "Eight renders are already waiting on this desktop.": "Ci sono già otto rendering in attesa su questo desktop.",
