@@ -40,7 +40,7 @@ import { emit, getLive, subscribe } from "./bus.js";
 import { workspaceOf } from "./computer.js";
 import { attachmentAt, computerKind, computerState, isInlineAudio, isInlineImage, isInlineVideo, listFiles, listTeamFiles, mimeOf, openLibraryFile, openTeamFile, readLibraryFile, removeTeamFolder, removeWorkspace, resolveInTeam, resolveInWorkspace, screen, storeBytes, teamFolderState } from "./computer.js";
 import { checkDisk, deleteListed } from "./disk.js";
-import { registerConnectorCatalog } from "./connectorcatalogroutes.js";
+import { registerContinuity } from "./continuity.js"; import { registerConnectorCatalog } from "./connectorcatalogroutes.js";
 import { imageService } from "./images.js";
 import { config } from "./config.js";
 import { connectors, NeedsClientIdError, oauthRedirectUri } from "./connectors.js";
@@ -515,7 +515,7 @@ api.use("*", async (c, next) => {
 });
 registerContaboPilotRoutes(api, () => process.env, ownerId); registerContaboChatRoutes(api, () => process.env, ownerId, query => textMethodBrief(appMethodBrief(query, "fr")));
 registerHostedPrivate(api); registerIntelligenceRoutes(api); registerServerTemplateRoutes(api); registerReviewListRoutes(api); registerTemplatePublishRoutes(api); registerTeamBriefRoutes(api); registerMemberPrefRoutes(api); registerAudienceRoutes(api, ownAgent); // V1-032/033/034 (teambriefroutes.ts), V1-040/045 (memberprefs.ts); V1-062/063 (audiencecheck.ts)
-registerConnectorCatalog(api);
+registerConnectorCatalog(api); registerContinuity(api);
 registerGithubActivity(api,throttle);
 registerGithubIssueRoutes(api,throttle);
 registerWorkContext(api); registerFinishRoutes(api); // L161 bot themes, global recap, notes archive (finishroutes.ts)

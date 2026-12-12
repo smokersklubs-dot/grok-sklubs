@@ -147,13 +147,13 @@ function build(userId: string, t: number): CommandView {
     const awaiting = isOwn ? cardNeeds(top, { approveOnly: false, shared: false }).length : access.canApprove ? cardNeeds(top, { approveOnly: true, shared: true }).length : 0;
     const inc = isOwn ? incidents.get(top.id) ?? { open: 0, waiting: 0 } : null;
     const use = usage.get(top.id);
-    const state = commandStateOf({ paused: !!top.pause, live, awaiting, incidentsWaiting: inc?.waiting ?? 0, missions: list.length });
+    const state = commandStateOf({ paused: !!top.pause, live, awaiting, incidentsWaiting: inc?.waiting ?? 0, missions: list.filter(m=>m.kind!=="task").length });
     return {
       botId: top.id, name: top.name, label: top.label, shape: top.shape, color: top.color, primary: isOwn && top.primary, character: top.character,
       sectionId: isOwn ? top.sectionId : null,
       shared: access ? { workspaceName: access.share?.workspaceName ?? "", ownerName: users.byId(top.userId)?.name || "?", role: access.role ?? "viewer" } : null,
       state, live, pause: isOwn ? top.pause : top.pause ? { ...top.pause, sectionId: null } : null,
-      mission: list[0] ?? null, missions: list.length, awaiting,
+      mission: list.find(m=>m.kind!=="task") ?? list[0] ?? null, missions: list.filter(m=>m.kind!=="task").length, awaiting,
       incidents: inc ? inc.open : null, incidentsWaiting: inc ? inc.waiting : null,
       lastResult: results.get(top.id) ?? null,
       usage: isOwn ? { usd: round4(use?.usd ?? 0), tokens: use?.tokens ?? 0 } : null,

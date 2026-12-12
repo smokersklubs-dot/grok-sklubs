@@ -314,7 +314,7 @@ function BotCard({ card: c, view, now, onIncidents }: { card: CommandCard; view:
       <div className="cmd-card-mid">
         <div className="cmd-mission">
           <p className="cmd-label">{t("command.mission")}{c.missions > 1 && <span className="cmd-more">{t("command.missionMore", { n: c.missions - 1 })}</span>}</p>
-          {c.mission ? (
+          {c.mission && !(c.mission.kind === "task" && c.state === "idle") ? (
             <p className="cmd-mission-title"><Icon name={MISSION_ICON[c.mission.kind]} size={13} /><span><span className="sr-only">{t(`command.mission.${c.mission.kind}` as Key)} : </span>{c.mission.title}</span></p>
           ) : <p className="cmd-muted">{t("command.noMission")}</p>}
         </div>

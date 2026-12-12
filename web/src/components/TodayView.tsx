@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from "react"; import { GlobalRecapBlock } from "./GlobalRecap";
+import { TodayFollow } from "./Continuity";
 import { PinnedDashboard } from "./ChatPlus"; import { BotCardsSection } from "./BotCards";
 import { FailureSummaryLine } from "./Incidents";
 import { PushPromptBanner } from "./PushPromptBanner";
@@ -133,6 +134,7 @@ export function TodayView() {
         <TodayAnnouncements />
         {/* "Active les notifications", skipped during the first run: asked once more, here (PushPromptBanner.tsx). */}
         <PushPromptBanner />
+        <TodayFollow />
         <BotCardsSection />{/* cards the bots keep (BotCards.tsx) */}
         <PinnedDashboard />{/* L184 views pinned from the chat (ChatPlus.tsx) */}
         <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>

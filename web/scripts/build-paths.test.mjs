@@ -35,7 +35,7 @@ function* files(dir) {
 test("the path check finds a builder's folders and spares the documented example", () => {
   assert.deepEqual(leaks('x="/home/lea/app/src/a.ts";y="/Users/Marc/x";z="C:\\\\Users\\\\Ana\\\\b"'), ["/home/lea", "/Users/Marc", "C:\\\\Users\\\\Ana"]);
   assert.deepEqual(leaks("--out /root/restauration ; ls /root/files"), [], "the bot computer's own folders");
-  assert.deepEqual(leaks(`import "${REPO}/web/src/x.ts"`).length, REPO.startsWith("/home/") || REPO.startsWith("/Users/") ? 2 : 1);
+  assert.deepEqual(leaks(`import "${REPO}/web/src/x.ts"`).length, REPO.startsWith("/home/") || REPO.startsWith("/Users/") || /^[A-Za-z]:\\Users\\/.test(REPO) ? 2 : 1);
   assert.deepEqual(leaks("built by camille-dev", "camille-dev"), ["user name camille-dev"]);
   assert.deepEqual(leaks("An agent runs the task", "agent"), [], "generic execution account is a normal product word");
   assert.deepEqual(leaks("/home/agent/project", "agent"), ["/home/agent"], "generic account paths are still detected");

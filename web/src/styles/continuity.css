@@ -1,0 +1,115 @@
+.follow,
+.follow-detail {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  color: var(--text-2);
+}
+.follow {
+  margin-bottom: 16px;
+  border: 1px solid var(--border);
+  padding: 14px 16px;
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+}
+.follow strong {
+  color: var(--text);
+  font-size: 15px;
+  margin-right: auto;
+}
+.follow-actions,
+.follow-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.follow-times label {
+  flex: 1 1 210px;
+  min-width: 0;
+}
+.follow-detail {
+  padding: 6px 12px 12px 46px;
+}
+.follow-detail summary,
+.follow summary {
+  cursor: pointer;
+  padding: 6px 0;
+  font-weight: 550;
+}
+.follow-queue {
+  border-top: 1px solid var(--border);
+  margin-top: 10px;
+  padding-top: 6px;
+}
+.follow-queue summary,
+[role="alert"]:is(.follow, .follow p, .follow-detail p) {
+  color: var(--warn);
+}
+.follow-queue ol {
+  max-height: 48vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 6px;
+}
+.follow-queue li {
+  list-style: none;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.follow p,
+.follow-detail p {
+  white-space: pre-wrap;
+  margin: 6px 0;
+}
+.follow-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px 0;
+}
+.follow-grid label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+.follow-grid :is(input, textarea, select) {
+  background: var(--surface-2);
+  color: inherit;
+  border: 1px solid var(--border-strong);
+  min-width: 0;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px;
+  border-radius: 8px;
+  margin-bottom: 6px;
+  font: inherit;
+}
+.follow-grid .btn {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  height: auto;
+  min-height: 34px;
+}
+@media (max-width: 600px) {
+  .follow-detail {
+    padding-left: 12px;
+  }
+  .follow-grid :is(input, textarea, select) {
+    font-size: 16px;
+  }
+  .follow .btn,
+  .follow-grid .btn {
+    min-height: 40px;
+  }
+  .task-list .task-row:has(+ .follow-detail) {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .task-list .task-row:has(+ .follow-detail) .task-main {
+    flex: 1 1 75%;
+  }
+  .task-list .task-row:has(+ .follow-detail) .chip {
+    margin-left: 28px;
+  }
+}

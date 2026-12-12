@@ -7,6 +7,7 @@ import { stopBatchesOf } from "./batches.js";
 import { laneBusy, rowThread } from "./lanes.js";
 import { discardSteering } from "./steering.js";
 import { teammateLanes } from "./team.js";
+import { cancelTaskPlans } from "../tasktracking.js";
 import { dropWakes } from "./waitlater.js";
 
 /**
@@ -74,7 +75,7 @@ export async function stopWork(bot: BotRecord, opts: { dropQueue: boolean; threa
   const pending = q.all<{ id: number; trigger: string }>("SELECT id, trigger FROM bot_queue WHERE bot_id = ? AND status = 'pending' ORDER BY id", bot.id);
   if (opts.dropQueue) {
     for (const row of pending) { cancelled.add(row.id); botQueue.done(row.id); }
-    r.dropped = pending.length + discardSteering(bot.id) + dropWakes(bot.id); // L97: planned "come back later" wakes too
+    r.dropped = pending.length + discardSteering(bot.id) + dropWakes(bot.id) + cancelTaskPlans(bot.id); // L97: planned "come back later" wakes too
   } else r.waiting = opts.thread === undefined ? pending.length : pending.filter((row) => rowThread(row) === opts.thread).length;
   return r;
 }

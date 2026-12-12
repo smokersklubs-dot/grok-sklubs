@@ -439,6 +439,7 @@ export function startScheduler() {
   setInterval(guard(async () => (await import("./engineauthwatch.js")).checkEngineSignIns(dueEntries())), 5 * 60_000).unref();
   // Work left waiting for hours (an approval, a running turn) gets one reminder.
   setInterval(guard(() => { remindStuck(); }), 60_000).unref();
+  setInterval(guard(async () => (await import("./continuity.js")).checkContinuity()), 60_000).unref();
   // Proactive nudges: quiet read-only preparation passes for the bots that have them on, and snoozed nudges coming back.
   setInterval(guard(nudgeSweep), 5 * 60_000).unref();
   // Hosted mode: subscription statuses move by date (trial → active / past_due → suspended); nothing when it is off.
