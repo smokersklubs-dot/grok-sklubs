@@ -1,5 +1,7 @@
 /** Testi in italiano (dare del tu, come in francese). Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const it: Record<string, string> = {
+  "Your private montage is ready to edit in the Studio. Open it to export the MP4.": "Il tuo montaggio privato è pronto per le modifiche nello Studio. Aprilo per esportare il file MP4.",
+  "Research queued. Follow it in Deep research. The report will appear here.": "Ricerca in coda. Segui i progressi in Ricerca approfondita. Il rapporto apparirà qui.",
   "Invalid action.": "Azione non valida.",
   "Request unavailable.": "Richiesta non disponibile.",
   "Check the pending decisions or the conversation first.": "Controlla prima le decisioni in sospeso o la conversazione.",

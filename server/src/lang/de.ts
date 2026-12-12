@@ -1,5 +1,7 @@
 /** Texte auf Deutsch (Du-Form, wie das französische Duzen). Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const de: Record<string, string> = {
+  "Your private montage is ready to edit in the Studio. Open it to export the MP4.": "Dein privater Schnitt lässt sich jetzt im Studio bearbeiten. Öffne ihn für den MP4-Export.",
+  "Research queued. Follow it in Deep research. The report will appear here.": "Die Recherche ist vorgemerkt. Unter Tiefenrecherche siehst du den Fortschritt. Der Bericht erscheint hier.",
   "Invalid action.": "Ungültige Aktion.",
   "Request unavailable.": "Anfrage nicht verfügbar.",
   "Check the pending decisions or the conversation first.": "Prüfe zuerst offene Entscheidungen oder den Chat.",

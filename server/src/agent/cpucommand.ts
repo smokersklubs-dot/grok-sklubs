@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Trigger } from "./turn-request.js";
-import type { ToolUseBlock } from "../llm/index.js";
+import { tr } from "../i18n.js";
+import type { ToolUseBlock, ToolResultBlock } from "../llm/index.js";
 import { amethystDraft } from "../studiotechniques.js";
 import { screen } from "../pastedsecrets.js";
 
@@ -24,4 +25,14 @@ export function directCpuCommand(trigger: Trigger): ToolUseBlock | undefined {
   const plan = subject.split("|").map(q => q.trim());
   if (plan.some(q => q.length < 3) || plan.length > 8 || new Set(plan).size !== plan.length) return;
   return { type: "tool_use", id: "research_" + randomUUID(), name: "deep_research_start", input: { subject, plan } };
+}
+
+/** A local handoff confirms only the recorded action. The video still needs
+ * export and the research worker will publish its own findings separately. */
+export function cpuReceipt(locale: string, command: { id: string; name: string }, results: ToolResultBlock[]) {
+  if (results.length !== 1 || results[0].toolUseId !== command.id || results[0].isError) return;
+  if (command.name === "video_studio_create")
+    return tr(locale, "Your private montage is ready to edit in the Studio. Open it to export the MP4.");
+  if (command.name === "deep_research_start")
+    return tr(locale, "Research queued. Follow it in Deep research. The report will appear here.");
 }

@@ -269,6 +269,18 @@ test("in a real turn Sklubot queues one explicit CPU research job through the bu
       r.body.tool === "video_studio_create" && r.body.status === "done");
     assert.equal(steps.length, 1);
     assert.equal(listReports(bot).length, 1);
-    assert.ok(g.seen.every(r => !r.body?.tools));
+    const replies = rows.list(bot.id, bot.generation).flatMap(({ body }) =>
+      body.kind === "message" && body.role === "assistant" && !body.page ? [body.text] : []);
+    assert.equal(replies.length, 2);
+    assert.match(replies[0], /Recherche en file/);
+    assert.match(replies[1], /montage privé.*exporter le MP4/);
+    assert.ok(!g.seen.some(r => r.path === "/v1/chat/completions"));
+    const { cpuReceipt } = await import("../src/agent/cpucommand.js");
+    const cmd = { id: "cmd", name: "video_studio_create" };
+    const result = { type: "tool_result" as const, toolUseId: cmd.id, content: [] };
+    assert.equal(cpuReceipt("fr", cmd, [{ ...result, isError: true }]), undefined);
+    assert.equal(cpuReceipt("fr", cmd, [{ ...result, toolUseId: "other" }]), undefined);
+    assert.equal(cpuReceipt("fr", cmd, []), undefined);
+    assert.equal(cpuReceipt("fr", { ...cmd, name: "other" }, [result]), undefined);
   } finally { g.server.close(); qp._setQwenEnv(null); }
 });
