@@ -7,6 +7,7 @@ import { Icon } from "./Icon";
 import { RowContext } from "./Transcript";
 import { Modal } from "./ui";
 import { MessagePinDelete } from "./MessagePinDelete";
+import { MissionFromMessageAction } from "./MissionFromMessage";
 import { useMessageMemory } from "../lib/messageMemory";
 
 /**
@@ -49,6 +50,7 @@ export function MessageMore({ row, mine }: { row: Row; mine: boolean }) {
         <Icon name={copied ? "check" : "copy"} size={15} />
       </button>
       {mode === "main" && <MessagePinDelete row={row} />}
+      <MissionFromMessageAction row={row} />
       {canShare && (
         <button type="button" className="msg-action" aria-label={t("msg.share")} title={t("msg.share")} onClick={() => void navigator.share({ text }).catch(() => {})}>
           <Icon name="send" size={15} />

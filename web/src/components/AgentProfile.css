@@ -1,0 +1,51 @@
+/* An agent's profile (refonte lot C, docs/DESIGN.md « Refonte, lot C »): the big companion only here, the sections as
+   soft ivory cards, the operational state as a word and an icon (never the companion's mood). Logical properties only. */
+
+.agent-profile .dest-body { display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
+.agent-sections > .agent-section { width: 100%; max-width: 980px; align-self: center; }
+.agent-hero { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 12px 18px; padding-block: 18px 6px; padding-inline: var(--gutter); flex: none; }
+.agent-hero .work-back { align-self: start; }
+.agent-hero-figure { display: grid; place-items: center; width: 120px; height: 120px; border-radius: 34px; background: var(--surface); box-shadow: var(--shadow-card); }
+.agent-hero-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.agent-hero-text h1 { font-family: var(--font-display); font-weight: var(--fw-display); letter-spacing: var(--tracking-tight); font-size: var(--fs-h1); line-height: var(--lh-h1); overflow-wrap: anywhere; }
+.agent-hero-text h1:focus { outline: none; }
+.agent-hero-role { margin: 0; color: var(--text-2); font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.agent-hero-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.agent-hero-now { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--text-2); font-size: 13.5px; min-width: 0; }
+.agent-hero-now span { overflow-wrap: anywhere; }
+.agent-hero-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; align-self: start; }
+
+.agent-jump { display: flex; gap: 4px; padding-block: 6px; padding-inline: var(--gutter); overflow-x: auto; scrollbar-width: none; flex: none; }
+.agent-jump::-webkit-scrollbar { display: none; }
+.agent-jump-link { flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: var(--r-pill); color: var(--text-2); font-size: 13px; font-weight: 650; text-decoration: none; }
+.agent-jump-link:hover { background: var(--hover); color: var(--text); }
+
+.agent-section { scroll-margin-top: 12px; }
+.agent-section .home-section-head h2:focus { outline: none; }
+.agent-section .home-section-head h2:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+.agent-section p { margin: 0; }
+.agent-look { display: flex; flex-direction: column; gap: 8px; }
+.agent-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 0 14px; }
+.agent-save { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.agent-save .muted { margin-inline-end: auto; }
+.agent-brain-now { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; }
+.agent-model { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
+.agent-sub { margin: 6px 0 0; color: var(--text-2); font-size: 13px; font-weight: 700; letter-spacing: 0.01em; }
+.agent-decisions { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.agent-decision { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 10px 12px; border-radius: 14px; background: var(--bg); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--warn) 45%, transparent); text-align: start; }
+.agent-decision:hover { background: var(--hover); }
+.agent-decision .truncate { flex: 1; }
+.team-card-usage { margin: 0; }
+
+@media (max-width: 720px) {
+  .agent-hero { grid-template-columns: auto minmax(0, 1fr); padding-top: 12px; }
+  .agent-hero .work-back { grid-row: 1; grid-column: 1; }
+  .agent-hero-figure { grid-row: 1; grid-column: 2; justify-self: start; width: 104px; height: 104px; border-radius: 30px; }
+  .agent-hero-text { grid-column: 1 / -1; }
+  .agent-hero-actions { grid-column: 1 / -1; }
+  .agent-section { padding: 14px 14px 16px; }
+}
+
+@media (pointer: coarse) {
+  .agent-jump-link, .agent-decision { min-height: 44px; }
+}

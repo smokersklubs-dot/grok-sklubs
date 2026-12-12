@@ -26,16 +26,19 @@ import { ExportTemplateModal, TemplatesModal } from "./components/TeamTemplates"
 import { CatalogueModal } from "./components/Catalogue";
 import { TeamMdImportModal, TeamMdShareModal } from "./components/TeamMarkdown";
 import { Sidebar } from "./components/Sidebar";
+import { PhoneBar } from "./components/DestinationNav";
 import { SignIn } from "./components/SignIn";
 import { EmailConfirmPage, ResetPasswordPage, takeLinkAction } from "./components/AccountRecovery";
 import { TasksView } from "./components/TasksView"; import { InboxView } from "./components/InboxView"; import { LiveDocsView } from "./components/LiveDocs";
 import { TodayView } from "./components/TodayView";
+import { HomeView } from "./components/HomeView";
 import { SurveillanceView } from "./components/SurveillanceView";
 import { CommandView } from "./components/CommandView";
 import { AnnouncementsView } from "./components/AnnouncementsView";
 import { SiteAnnouncementBanner } from "./components/AnnouncementCard";
 import { UpdateReady } from "./components/UpdateReady";
 import { useAnnouncements } from "./lib/announcements";
+import { useRouteSync } from "./lib/useRoute";
 import { ThreadPanel } from "./components/ThreadPanel"; import { SideChat, useSideBots } from "./components/SideChat"; import { ChatLayoutsHost } from "./components/ChatLayouts"; import { layoutClass } from "./lib/sidechat";
 import { ChantierOverlay } from "./components/Chantier"; import { WorkBoardOverlay } from "./components/WorkBoard";
 import { isDownloadPath } from "./lib/platform";
@@ -155,6 +158,7 @@ function Shell() {
   const showThread = !activeArtifact && !showSide && view === "chat" && hasBot && !!openThread;
   const showDetails = !activeArtifact && !showSide && view === "chat" && hasBot && detailsOpen && !showThread;
   useTemplateLink(); // V1-073: ?template=… opens that template's preview (TemplatePublish.tsx)
+  useRouteSync(); // durable ?view= addresses for the destinations (lib/useRoute.ts)
   useEffect(() => {
     const url = new URL(location.href);
     if (url.searchParams.get("connect") !== "sklubs-crm") return;
@@ -164,11 +168,12 @@ function Shell() {
   }, [openModal]);
 
   return (
-    <div className={`shell ${activeArtifact ? "has-artifact" : ""} ${showDetails || showThread ? "has-details" : ""} ${showSide ? layoutClass(sideBots.length) : ""} ${siteBanner ? "has-site-banner" : ""}`}>
+    <div className={`shell ${activeArtifact ? "has-artifact" : ""} ${showDetails || showThread ? "has-details" : ""} ${showSide ? layoutClass(sideBots.length) : ""} ${siteBanner ? "has-site-banner" : ""} ${view === "chat" ? "is-conversation" : ""}`}>
       <SiteAnnouncementBanner />
       <UpdateReady />
       <Sidebar />
-      <ErrorBoundary area="main" resetKey={view}>{view === "developer" ? <DeveloperStudio /> : view === "design" ? <DesignStudio /> : view === "social" ? <SocialStudio /> : view === "workflow" ? <WorkflowStudio /> : view === "knowledge" ? <KnowledgeDestination /> : view === "apps" ? <AppsDestination /> : view === "tasks" ? <TasksView /> : view === "inbox" ? <InboxView /> : view === "docs" ? <LiveDocsView /> : view === "today" ? <TodayView /> : view === "command" ? <CommandView /> : view === "surveillance" && sentinel ? <SurveillanceView /> : view === "announcements" && author ? <AnnouncementsView /> : <ChatView />}</ErrorBoundary>
+      <PhoneBar />
+      <ErrorBoundary area="main" resetKey={view}>{view === "home" ? <HomeView /> : view === "developer" ? <DeveloperStudio /> : view === "design" ? <DesignStudio /> : view === "social" ? <SocialStudio /> : view === "workflow" ? <WorkflowStudio /> : view === "knowledge" ? <KnowledgeDestination /> : view === "apps" ? <AppsDestination /> : view === "tasks" ? <TasksView /> : view === "inbox" ? <InboxView /> : view === "docs" ? <LiveDocsView /> : view === "today" ? <TodayView /> : view === "command" ? <CommandView /> : view === "surveillance" && sentinel ? <SurveillanceView /> : view === "announcements" && author ? <AnnouncementsView /> : <ChatView />}</ErrorBoundary>
       {activeArtifact && <WorkspaceDock active={activeArtifact}/>}
       {modal?.kind === "videoStudio" && <VideoStudio onClose={close}/>}
       {showSide && sideBots.map((id) => <ErrorBoundary key={id} area="side"><SideChat botId={id} /></ErrorBoundary>)}<ChatLayoutsHost />

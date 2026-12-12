@@ -1,10 +1,10 @@
 /** FIN03 navigation: seven destinations, backed exclusively by native views.
  * Aliases preserve legacy notification links. No navigation starts a task or publishes anything.
  */
-export const NATIVE_VIEWS = ["chat","tasks","today","surveillance","announcements","command","inbox","docs","workflow","knowledge","apps","social","design","developer"] as const;
+export const NATIVE_VIEWS = ["home","chat","tasks","today","surveillance","announcements","command","inbox","docs","workflow","knowledge","apps","social","design","developer"] as const;
 export type NativeView = (typeof NATIVE_VIEWS)[number];
 export const CORE_DESTINATIONS = [
-  {id:"home",view:"today",icon:"sun"},
+  {id:"home",view:"home",icon:"sun"},
   {id:"conversations",view:"chat",icon:"chat"},
   {id:"missions",view:"tasks",icon:"target"},
   {id:"creations",view:"docs",icon:"layers"},
@@ -14,7 +14,7 @@ export const CORE_DESTINATIONS = [
 ] as const;
 export type CoreDestination = (typeof CORE_DESTINATIONS)[number]["id"];
 export function coreDestination(view: NativeView): CoreDestination | null {
-  if(view==="inbox"||view==="surveillance"||view==="announcements") return "home";
+  if(view==="today"||view==="inbox"||view==="surveillance"||view==="announcements") return "home";
   return CORE_DESTINATIONS.find(d=>d.view===view)?.id ?? null;
 }
 export function nativeViewFromAddress(raw:string|null):NativeView|null {

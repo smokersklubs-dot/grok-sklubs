@@ -1,3 +1,5 @@
+import { registerAppsRoutes } from "./appsroutes.js";
+import { registerCapabilityRoutes } from "./capabilityprojection.js";
 import { registerMissionBoardRoutes } from "./mission-board-routes.js";
 import { body, fail, HttpError } from "./routeinput.js"; import { knownErrorResponse, refusalText, serverErrorText } from "./apierrors.js"; import { GEM_HUNT, gemHuntCreatedText, gemHuntPrompt } from "./gemhunt.js"; import { isGemHuntPrompt } from "./clientshared/gemhunt.js"; import { effectiveDefaultLabel, labelModels, noAnsweringModel } from "./modellabels.js"; import { ComputerDiskFullError } from "./computerguard.js"; import { isLocale } from "./clientshared/locales.js"; import type { Locale } from "./shared.js";
 import { QWEN_PRIVATE_ID, qwenModelChoices } from "./qwen-private.js"; import { registerContaboPilotRoutes } from "./contabo-pilot-routes.js"; import { registerContaboChatRoutes } from "./contabo-chat-routes.js"; import { registerIntelligenceRoutes } from "./intelcenter.js"; import { registerServerTemplateRoutes } from "./servertemplateroutes.js"; import { registerReviewListRoutes } from "./reviewlists.js"; import { registerTemplatePublishRoutes, teamTemplatesFor } from "./templatepublish.js"; import { registerTeamBriefRoutes } from "./teambriefroutes.js"; import { registerMemberPrefRoutes } from "./memberprefs.js"; import { registerAudienceRoutes } from "./audiencecheck.js";
@@ -53,6 +55,7 @@ import { higgsfieldFor } from "./agent/tools.js"; import { registerMediaRoutes }
 import { dropRecording, noteInput, recording, retryRecording, saveRecording, startRecording, stopRecording } from "./teach.js";
 import { dayBound, searchMessages } from "./convsearch.js"; import { searchFiles, searchRoutines } from "./globalsearch.js";
 import { registerMemoryNoteRoutes } from "./memoryroutes.js";
+import { registerKnowledgeRoutes } from "./knowledgeroutes.js";
 import { approvals, account, audit, auditList, bots, clip, feedback, history, memories, pages, policies, publicBot, publicVault, rows, sections, settings, sha256, skills, skillText, tasks, users, vault, type BotRecord, type UserRecord, type VaultFields } from "./store.js";
 import { controlRequest, finishTakeover, holdControl, releaseControl } from "./takeover.js";
 import { fitScreen, resetScreen } from "./screenfit.js";
@@ -514,6 +517,7 @@ api.use("*", async (c, next) => {
 registerContaboPilotRoutes(api, () => process.env, ownerId); registerContaboChatRoutes(api, () => process.env, ownerId);
 registerHostedPrivate(api); registerMissionBoardRoutes(api); registerIntelligenceRoutes(api); registerServerTemplateRoutes(api); registerReviewListRoutes(api); registerTemplatePublishRoutes(api); registerTeamBriefRoutes(api); registerMemberPrefRoutes(api); registerAudienceRoutes(api, ownAgent); // V1-032/033/034 (teambriefroutes.ts), V1-040/045 (memberprefs.ts); V1-062/063 (audiencecheck.ts)
 registerConnectorCatalog(api);
+registerAppsRoutes(api);
 registerGithubActivity(api,throttle);
 registerGithubIssueRoutes(api,throttle);
 registerWorkContext(api); registerFinishRoutes(api); // L161 bot themes, global recap, notes archive (finishroutes.ts)
@@ -564,6 +568,7 @@ const availableModels = async (userId: string, botId?: string, locale = "en") =>
 async function withQwenChoice<T extends { ref: string }>(list: T[], userId: string, locale: string): Promise<Array<T | Awaited<ReturnType<typeof qwenModelChoices>>[number]>> {
   return [...list, ...(await qwenModelChoices(userId, locale))];
 }
+registerCapabilityRoutes(api, async userId => (await availableModels(userId)).filter(m => !("unavailable" in m && m.unavailable)));
 api.get("/models", async (c) => {
   const userId = c.get("user").id;
   await refreshFreePickerModels(userId);
@@ -1195,6 +1200,7 @@ api.post("/bots/:id/memories", async (c) => {
   return c.json({ memory });
 });
 registerMemoryNoteRoutes(api); // edit (with history), « Oublier » into the bin, « Annuler », history: memoryroutes.ts
+registerKnowledgeRoutes(api); // FIN03 Pixel Close: read-only projection of existing account-scoped sources
 
 api.post("/bots/:id/consolidate", async (c) => {
   const bot = ownAgent(c);

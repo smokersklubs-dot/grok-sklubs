@@ -1,0 +1,75 @@
+/**
+ * The texts the server writes for people about missions and créations (missions.ts, workcreations.ts, workcore.ts,
+ * missionroutes.ts): refusals, and the activity lines (stored as English templates, filled in the reader's language when
+ * read). English is the key; French here (tutoiement, simple words); the other languages in server/src/lang/<code>.ts.
+ */
+import type { Locale } from "./shared.js";
+import { localizeVars } from "./lang/index.js";
+
+export const MISSION_FR: Record<string, string> = {
+  // Refusals
+  "That mission does not exist.": "Cette mission n'existe pas.",
+  "That creation does not exist.": "Cette création n'existe pas.",
+  "That version does not exist.": "Cette version n'existe pas.",
+  "That link does not exist.": "Ce lien n'existe pas.",
+  "That message does not exist.": "Ce message n'existe pas.",
+  "That decision does not exist.": "Cette décision n'existe pas.",
+  "That execution does not exist.": "Cette exécution n'existe pas.",
+  "That page does not exist.": "Cette page n'existe pas.",
+  "Nothing to open at this address.": "Rien à ouvrir à cette adresse.",
+  "Your role in this workspace does not allow that.": "Ton rôle dans cet espace ne le permet pas.",
+  "Only the owner can change who is responsible.": "Seul le propriétaire peut changer qui est responsable.",
+  "Choose one of your bots for this mission.": "Choisis un de tes bots pour cette mission.",
+  "Choose one of your bots for this creation.": "Choisis un de tes bots pour cette création.",
+  "Give the mission a title.": "Donne un titre à la mission.",
+  "Give the creation a title.": "Donne un titre à la création.",
+  "Unknown mission state.": "État de mission inconnu.",
+  "Unknown creation status.": "Statut de création inconnu.",
+  "Unknown kind of creation.": "Type de création inconnu.",
+  "Unknown kind of link.": "Type de lien inconnu.",
+  "Unknown approvals policy.": "Règle d'accord inconnue.",
+  "The helpers must be a list of bots.": "Les aides doivent être une liste de bots.",
+  "At most {n} helpers per mission.": "Au plus {n} aides par mission.",
+  "A helper is not one of the account's bots.": "Une aide n'est pas un bot de ce compte.",
+  "The constraints must be an object.": "Les contraintes doivent être un objet.",
+  "Give a mission ceiling between $0.01 and $100,000.": "Donne un plafond de mission entre 0,01 $ et 100 000 $.",
+  "Give the deadline as a date and time with its time zone (for example 2026-12-20T18:00+01:00).": "Donne l'échéance avec la date, l'heure et le fuseau (par exemple 2026-12-20T18:00+01:00).",
+  "The progress goes from 0 to 100.": "L'avancement va de 0 à 100.",
+  "At most {n} missions per account: delete finished ones first.": "Au plus {n} missions par compte : supprime d'abord celles qui sont finies.",
+  "At most {n} links per mission or creation.": "Au plus {n} liens par mission ou création.",
+  "Say what to link.": "Dis ce qu'il faut relier.",
+  "Give a path inside the bot's library.": "Donne un chemin dans la bibliothèque du bot.",
+  "A source is a web address (http or https).": "Une source est une adresse web (http ou https).",
+  "The origin of a mission stays linked.": "L'origine d'une mission reste reliée.",
+  "This mission changed in the meantime: nothing was saved. Here is its latest state.": "Cette mission a changé entre-temps : rien n'a été enregistré. Voici son dernier état.",
+  "This creation changed in the meantime: nothing was saved. Here is its latest state.": "Cette création a changé entre-temps : rien n'a été enregistré. Voici son dernier état.",
+  "This creation has a newer version than the one you started from: nothing was saved. Start again from the latest version.": "Cette création a une version plus récente que celle dont tu es parti : rien n'a été enregistré. Reprends depuis la dernière version.",
+  "This creation has too many versions: start a new one.": "Cette création a trop de versions : commences-en une nouvelle.",
+  "A version needs at least one file of the bot's library.": "Une version a besoin d'au moins un fichier de la bibliothèque du bot.",
+  "At most {n} files per version.": "Au plus {n} fichiers par version.",
+  "Give the path of each file in the bot's library.": "Donne le chemin de chaque fichier dans la bibliothèque du bot.",
+  "“{path}” cannot be read in the bot's library: save it there first.": "« {path} » ne peut pas être lu dans la bibliothèque du bot : enregistre-le d'abord.",
+  "The sources must be a list.": "Les sources doivent être une liste.",
+  "At most {n} sources per version.": "Au plus {n} sources par version.",
+  "Each source needs a kind (url, file, creation, message) and a reference.": "Chaque source a besoin d'un type (url, file, creation, message) et d'une référence.",
+  // Activity lines
+  "Mission created: “{title}”.": "Mission créée : « {title} ».",
+  "Mission made from the board task “{title}”.": "Mission faite à partir de la tâche du tableau « {title} ».",
+  "The board task is now: {status}.": "La tâche du tableau est maintenant : {status}.",
+  "State changed to {status}.": "État changé en {status}.",
+  "Progress: {progress} — {note}": "Avancement : {progress} — {note}",
+  "Changed: {fields}.": "Modifié : {fields}.",
+  "Linked: {kind} {label}": "Relié : {kind} {label}",
+  "Unlinked: {kind} {label}": "Retiré : {kind} {label}",
+  "Decision asked: {title}": "Décision demandée : {title}",
+  "Decision answered: {status}.": "Décision répondue : {status}.",
+  "{tool}: {summary}": "{tool} : {summary}",
+  "{tool} failed.": "{tool} a échoué.",
+  "New version {n} of “{title}”.": "Nouvelle version {n} de « {title} ».",
+  "Creation made: “{title}”.": "Création faite : « {title} ».",
+  "Status changed to {status}.": "Statut changé en {status}.",
+  "Version {n} saved: {summary}": "Version {n} enregistrée : {summary}",
+};
+
+/** One text in the reader's language, `{name}` placeholders filled. */
+export const mt = (locale: Locale | string | undefined | null, english: string, vars: Record<string, string | number> = {}) => localizeVars(locale, english, MISSION_FR, vars);

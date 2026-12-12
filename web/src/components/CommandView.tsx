@@ -34,7 +34,7 @@ function useMode(): ["cards" | "constellation", (m: "cards" | "constellation") =
  * an event that changes the cards. Phone: a list; tablet: two columns; wide screen: the canvas with its connectors.
  */
 
-const STATE_ICON: Record<CommandState, IconName> = { working: "bolt", waiting: "hand", error: "alert", paused: "pause", idle: "moon" };
+export const STATE_ICON: Record<CommandState, IconName> = { working: "bolt", waiting: "hand", error: "alert", paused: "pause", idle: "moon" };
 const MISSION_ICON: Record<NonNullable<CommandCard["mission"]>["kind"], IconName> = { goal: "target", bgTask: "bolt", task: "tasks", job: "terminal" };
 const WIDE = "(min-width: 1100px)";
 
@@ -54,7 +54,7 @@ function liveKey(live: Record<string, Live>): string {
   return Object.entries(live).map(([id, l]) => `${id}:${l.running ? 1 : 0}${l.awaiting ? 1 : 0}`).sort().join(",");
 }
 
-function useCommand() {
+export function useCommand() {
   const [view, setView] = useState<View | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -270,7 +270,7 @@ function Toolbar({ filter, setFilter, counts, sections, hasShared, hasLoose }: {
 }
 
 /** What the card says the bot is doing right now. */
-function nowLine(c: CommandCard, now: number, t: ReturnType<typeof useT>): { icon: IconName; text: string } {
+export function nowLine(c: CommandCard, now: number, t: ReturnType<typeof useT>): { icon: IconName; text: string } {
   if (c.state === "paused" && c.pause) {
     const why = t(`command.pausedBy.${c.pause.by}` as Key);
     return { icon: "pause", text: c.pause.queued ? `${why} · ${tn("command.queued", c.pause.queued)}` : why };

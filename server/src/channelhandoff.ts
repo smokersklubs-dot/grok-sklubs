@@ -94,15 +94,6 @@ const mentionsOf = (groupId: string): ChannelMention[] =>
   q.all<MentionRow>("SELECT * FROM channel_mentions WHERE group_id = ? ORDER BY name COLLATE NOCASE", groupId).map((r) => ({ id: r.id, name: r.name, kind: r.kind === "people" ? "people" : "group", ids: JSON.parse(r.ids) as string[] }));
 
 // What the bot is told about the channel on each message there (channelgroups.ts, appended to the speaker's role).
-setGroupHint((bot, g) => {
-  if (!RELAY_CHANNELS.has(g.channel)) return "";
-  const peers = peersOf(bot, g).map((p) => p.bot.name);
-  const named = mentionsOf(g.id).map((m) => m.name);
-  return [
-    peers.length ? `; your owner's other bots in this channel: ${peers.join(", ")} — if one of them is clearly better placed, hand the request over with channel_handoff instead of answering` : "",
-    named.length ? `; groups of people you may call in this thread with channel_mention (to ask for a decision): ${named.join(", ")}` : "",
-  ].join("");
-});
 
 /** The latest message from someone in a bot's group thread, and the hand-off Sklubot recorded for it, if it was one. */
 function lastAsk(bot: BotRecord, g: GroupRecord): { seq: number; text: string; originId: string; originName: string; handoff: HandoffRow | null } | null {
@@ -245,6 +236,16 @@ const ID_FORMAT: Record<"slack" | "discord", Record<MentionKind, RegExp>> = {
 };
 
 export function registerRelayRoutes(api: Hono<any>, ownAgent: (c: Context) => BotRecord) {
+// What the bot is told about the channel on each message there (channelgroups.ts, appended to the speaker's role).
+setGroupHint((bot, g) => {
+  if (!RELAY_CHANNELS.has(g.channel)) return "";
+  const peers = peersOf(bot, g).map((p) => p.bot.name);
+  const named = mentionsOf(g.id).map((m) => m.name);
+  return [
+    peers.length ? `; your owner's other bots in this channel: ${peers.join(", ")} — if one of them is clearly better placed, hand the request over with channel_handoff instead of answering` : "",
+    named.length ? `; groups of people you may call in this thread with channel_mention (to ask for a decision): ${named.join(", ")}` : "",
+  ].join("");
+});
   const groupOf = (c: Context) => {
     const bot = ownAgent(c);
     const g = groups.byId(bot.id, c.req.param("gid") ?? "");

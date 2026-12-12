@@ -17,7 +17,8 @@ import { IconButton } from "./ui";
  * card. Keys (lib/cardKeys.ts): Entrée allows once — never what cannot be undone or a payment —, Échap refuses or skips,
  * 1…9 picks a choice, ↑ / ↓ move from one card to the next. Cards that lapse show their countdown.
  */
-interface Item { botId: string; botName: string; seq: number; thread: number; createdAt: number; card: Card; kind: "approval" | "question" | "other" }
+export interface InboxEntry { botId: string; botName: string; seq: number; thread: number; createdAt: number; card: Card; kind: "approval" | "question" | "other" }
+type Item = InboxEntry;
 type Tab = "all" | "approval" | "question" | "other";
 
 /**
@@ -49,7 +50,7 @@ export function useInbox() {
   return { items: shared.items, error: shared.error, load };
 }
 
-function title(card: Card): string {
+export function inboxTitle(card: Card): string {
   if (card.type === "approval" || card.type === "question") return card.type === "approval" ? card.title : card.question;
   if (card.type === "task") return card.approval?.title ?? card.question ?? card.title;
   if ("title" in card && typeof card.title === "string") return card.title;
@@ -106,14 +107,14 @@ function InboxItem({ i, onDone }: { i: Item; onDone: () => Promise<void> }) {
   const answer = (index: number) => options && send(() => api("POST", `/bots/${enc(i.botId)}/cards/${i.seq}/answer`, { answer: options[index] }));
   const skip = () => send(() => api("POST", `/bots/${enc(i.botId)}/cards/${i.seq}/dismiss`));
   const open = () => { const s = useStore.getState(); s.selectBot(i.botId); if (i.thread) s.openThreadPanel(i.botId, i.thread); };
-  const keys = useCardKeys(c, { accept: quick ? () => void decide("allow") : undefined, refuse: quick ? () => void decide("deny") : options ? () => void skip() : undefined, option: (n) => void answer(n) }, { disabled: busy || (!quick && !options), label: `${i.botName} · ${title(c) || t("inbox.untitled")}` });
+  const keys = useCardKeys(c, { accept: quick ? () => void decide("allow") : undefined, refuse: quick ? () => void decide("deny") : options ? () => void skip() : undefined, option: (n) => void answer(n) }, { disabled: busy || (!quick && !options), label: `${i.botName} · ${inboxTitle(c) || t("inbox.untitled")}` });
   return (
     <li className="inbox-item card" data-inbox-item tabIndex={0} {...keys}>
       <div className="inbox-item-head">
         <span className="inbox-bot">{i.botName}</span>
         <span className="muted">· {t(`inbox.kind.${i.kind}`)} · {new Date(i.createdAt).toLocaleString([], { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" })}</span>
       </div>
-      <p className="card-title inbox-item-title">{title(c) || t("inbox.untitled")}</p>
+      <p className="card-title inbox-item-title">{inboxTitle(c) || t("inbox.untitled")}</p>
       {approval?.irreversible && <p className="approval-irreversible"><Icon name="alert" size={14} /><span><strong>{t("approval.irreversible")}</strong></span></p>}
       {c.type === "approval" && <CardCountdown until={c.expiresAt ?? (c.parked ? undefined : c.parksAt)} parks={!c.expiresAt} />}
       {"expiresAt" in c && c.type !== "approval" && typeof c.expiresAt === "number" && <CardCountdown until={c.expiresAt} />}
@@ -132,8 +133,8 @@ function InboxItem({ i, onDone }: { i: Item; onDone: () => Promise<void> }) {
         {options && <button type="button" className="btn btn-small btn-ghost" disabled={busy} onClick={() => void skip()}>{t("question.skip")}</button>}
         {quick && (
           <>
-            <button type="button" className="btn btn-small btn-ghost" disabled={busy} onClick={() => void decide("deny")} aria-label={t("inbox.deny", { title: title(c) })}>{t("approval.deny")}</button>
-            <button type="button" className="btn btn-small btn-accent" disabled={busy} onClick={() => void decide("allow")} aria-label={t("inbox.allow", { title: title(c) })}>{t("inbox.allowOnce")}</button>
+            <button type="button" className="btn btn-small btn-ghost" disabled={busy} onClick={() => void decide("deny")} aria-label={t("inbox.deny", { title: inboxTitle(c) })}>{t("approval.deny")}</button>
+            <button type="button" className="btn btn-small btn-accent" disabled={busy} onClick={() => void decide("allow")} aria-label={t("inbox.allow", { title: inboxTitle(c) })}>{t("inbox.allowOnce")}</button>
           </>
         )}
       </div>
