@@ -17,6 +17,9 @@ import UIKit
 struct SklubotLiveBundle: WidgetBundle {
   var body: some Widget {
     SklubotTaskLiveActivity()
+    if #available(iOS 17.0, *) {
+      SklubotSummaryWidget()
+    }
   }
 }
 

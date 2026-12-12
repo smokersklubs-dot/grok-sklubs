@@ -46,7 +46,7 @@
     "android": "expo run:android",
     "test": "jest",
     "typecheck": "tsc --noEmit",
-    "qa": "tsc --noEmit && jest && node --test scripts/store-check.test.mjs scripts/demo-watch.test.mjs scripts/store-listing.test.mjs",
+    "qa": "tsc --noEmit && jest && node --test scripts/store-check.test.mjs scripts/demo-watch.test.mjs scripts/store-listing.test.mjs && node --experimental-strip-types --test scripts/widget-summary.test.mjs && node --test scripts/live-companion-assets.test.cjs",
     "store:check": "node scripts/store-check.mjs",
     "store:shots": "node scripts/store-shots.mjs",
     "store:rules": "node scripts/store-rules-watch.mjs",

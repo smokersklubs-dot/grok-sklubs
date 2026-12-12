@@ -2,6 +2,21 @@ import type { Key } from "./fr";
 
 /** 简体中文文本（语气亲切，与法语的 tu 对应）。 Missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const zh: Partial<Record<Key, string>> = {
+  "notify.history.title": "通知",
+  "notify.history.hint": "历史记录与其他设备同步。",
+  "notify.history.unread": "{n} 条未读",
+  "notify.history.markRead": "全部标记为已读",
+  "notify.history.empty": "暂无通知",
+  "notify.history.attempted": "已发起发送",
+  "notify.history.held": "保留在历史记录中",
+  "notify.history.atDesk": "你正在使用电脑",
+  "notify.history.quick": "快速回复",
+  "notify.history.quiet": "静默时段",
+  "notify.history.kindOff": "类别已停用",
+  "notify.history.muted": "对话已静音",
+  "notify.history.noDevice": "无已注册设备",
+  "notify.history.repeat": "重复通知",
+  "notify.history.inCall": "语音通话进行中",
   "mention.sources": "工具和连接",
   "connect.failed": "连接失败。请检查地址和凭据。",
   "mention.gh": "GitHub · 选择仓库",

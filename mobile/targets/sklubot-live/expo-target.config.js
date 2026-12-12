@@ -6,17 +6,18 @@
  */
 const { prepareCompanionImages } = require("../../scripts/live-companion-assets.cjs");
 
-module.exports = {
+module.exports = (config) => ({
   type: "widget",
   name: "SklubotLive",
   displayName: "Sklubot",
   // Appended to the app's bundle identifier: <bundle id>.live
   bundleIdentifier: ".live",
   deploymentTarget: "16.4",
-  frameworks: ["SwiftUI", "WidgetKit", "ActivityKit", "UIKit"],
+  frameworks: ["SwiftUI", "WidgetKit", "ActivityKit", "UIKit", "AppIntents"],
+  entitlements: { "com.apple.security.application-groups": config.ios.entitlements["com.apple.security.application-groups"] },
   images: prepareCompanionImages(__dirname),
   colors: {
     $accent: "#1d5bff",
     $widgetBackground: { color: "#f5f6f7", darkColor: "#050607" },
   },
-};
+});

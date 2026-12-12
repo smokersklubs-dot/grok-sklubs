@@ -70,7 +70,12 @@ export function BotsScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
-        <Text accessibilityRole="header" style={[text.h1, { color: c.text }]}>{t("bots.title")}</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <Text accessibilityRole="header" style={[text.h1, { color: c.text }]}>{t("bots.title")}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("notify.history.title")} onPress={() => { tap(); nav.navigate("Notifications"); }} style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }}>
+            <Icon name="bell" color={c.text} size={24} />
+          </Pressable>
+        </View>
         {!online ? <View style={styles.offline}><Icon name="wifiOff" size={16} color={c.warn} /><Text style={{ color: c.warn, fontSize: 13 }}>{t("api.offline")}</Text></View> : null}
       </View>
       <PhoneRequestCard />

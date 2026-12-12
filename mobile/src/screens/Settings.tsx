@@ -124,6 +124,7 @@ export function SettingsScreen() {
 
       <SectionTitle>{t("settings.notifications")}</SectionTitle>
       <Card style={{ padding: 0 }}>
+        <Row icon="bell" title={t("notify.history.title")} subtitle={t("notify.history.hint")} onPress={() => nav.navigate("Notifications")} />
         <Row title={t("settings.notifyOn")} subtitle={t("settings.notifyHint")} right={<Switch value={prefs.notify && !denied} onValueChange={(v) => void toggleNotify(v)} accessibilityLabel={t("settings.notifyOn")} />} />
         {denied && prefs.notify ? <Row icon="alert" title={t("settings.notifyDenied")} subtitle={t("settings.openSystem")} onPress={() => void Linking.openSettings()} /> : null}
         {liveAvailable ? <Row title={t("settings.bgLive")} subtitle={t("settings.bgLiveHint")} right={<Switch value={live.enabled} onValueChange={(v) => void toggleLive(v)} accessibilityLabel={t("settings.bgLive")} />} /> : null}

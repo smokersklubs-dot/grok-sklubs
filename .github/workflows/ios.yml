@@ -18,6 +18,7 @@ jobs:
     timeout-minutes: 60
     env:
       SKLUBOT_VARIANT: store
+      SKLUBOT_LIVE_ACTIVITY: '1'
       MAESTRO_VERSION: '2.12.1'
       APP_ID: fr.sklubot.app
     steps:
@@ -37,6 +38,7 @@ jobs:
           xcodebuild -version
           npm ci
           npm run store:check
+          npx expo install @bacons/apple-targets@5.0.0
           npx expo prebuild -p ios --clean --no-install
           pod install --project-directory=ios
           xcodebuild -workspace ios/Sklubot.xcworkspace -scheme Sklubot -configuration Release \
@@ -47,6 +49,11 @@ jobs:
             }
           APP="$RUNNER_TEMP/sklubot-build/Build/Products/Release-iphonesimulator/Sklubot.app"
           test "$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")" = "$APP_ID"
+          test "$(plutil -extract NSSupportsLiveActivities raw "$APP/Info.plist")" = true
+          EXT="$APP/PlugIns/SklubotLive.appex"
+          test -d "$EXT"
+          test "$(plutil -extract CFBundleIdentifier raw "$EXT/Info.plist")" = "$APP_ID.live"
+          test -s "$EXT/Assets.car"
           ditto -c -k --sequesterRsrc --keepParent "$APP" "$RUNNER_TEMP/Sklubot-iOS-Simulator.zip"
           echo "IOS_APP=$APP" >> "$GITHUB_ENV"
       - name: Boot an iPhone, install the app and check the first screen

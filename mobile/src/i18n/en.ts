@@ -2,6 +2,21 @@ import type { Key } from "./fr";
 
 /** English texts (same keys as fr.ts; the type checks it). Wording follows web/src/i18n/en.ts where it applies. */
 export const en: Record<Key, string> = {
+  "notify.history.title": "Notifications",
+  "notify.history.hint": "History synced with your other devices.",
+  "notify.history.unread": "{n} unread",
+  "notify.history.markRead": "Mark all read",
+  "notify.history.empty": "No notifications",
+  "notify.history.attempted": "Delivery attempted",
+  "notify.history.held": "Kept in history",
+  "notify.history.atDesk": "You were at your computer",
+  "notify.history.quick": "Quick reply",
+  "notify.history.quiet": "Quiet hours",
+  "notify.history.kindOff": "Category disabled",
+  "notify.history.muted": "Chat muted",
+  "notify.history.noDevice": "No registered device",
+  "notify.history.repeat": "Repeated notification",
+  "notify.history.inCall": "Voice call in progress",
   "mention.sources": "Tools and connections",
   "connect.failed": "Connection failed. Check the address and credentials.",
   "mention.gh": "GitHub · Choose a repository",

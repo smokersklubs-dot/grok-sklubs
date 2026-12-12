@@ -2,6 +2,21 @@ import type { Key } from "./fr";
 
 /** Texte auf Deutsch (Du-Form, wie das französische Duzen). Missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const de: Partial<Record<Key, string>> = {
+  "notify.history.title": "Mitteilungen",
+  "notify.history.hint": "Verlauf mit deinen anderen Geräten synchronisiert.",
+  "notify.history.unread": "{n} ungelesen",
+  "notify.history.markRead": "Alle als gelesen markieren",
+  "notify.history.empty": "Keine Mitteilungen",
+  "notify.history.attempted": "Versand gestartet",
+  "notify.history.held": "Im Verlauf gespeichert",
+  "notify.history.atDesk": "Du warst am Computer",
+  "notify.history.quick": "Schnelle Antwort",
+  "notify.history.quiet": "Ruhezeiten",
+  "notify.history.kindOff": "Kategorie deaktiviert",
+  "notify.history.muted": "Chat stummgeschaltet",
+  "notify.history.noDevice": "Kein registriertes Gerät",
+  "notify.history.repeat": "Wiederholte Mitteilung",
+  "notify.history.inCall": "Sprachanruf läuft",
   "mention.sources": "Tools und Verbindungen",
   "connect.failed": "Verbindung fehlgeschlagen. Prüfe die Adresse und die Zugangsdaten.",
   "mention.gh": "GitHub · Repository auswählen",

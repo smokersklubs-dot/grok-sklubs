@@ -1,5 +1,7 @@
 import ActivityKit
 import ExpoModulesCore
+import Foundation
+import WidgetKit
 
 /*
  * L177 — Live Activity of a bot's running task (iPhone, iOS 16.4+, the app's deployment target).
@@ -63,6 +65,23 @@ public class SklubotLiveActivityModule: Module {
   public func definition() -> ModuleDefinition {
     Name("SklubotLiveActivity")
     Events("onPushToken")
+
+    /// Local-only widget summary. No credentials in the group. Return false if the entitlement is missing.
+    Function("writeWidgetSnapshot") { (value: String?) -> Bool in
+      guard let bundle = Bundle.main.bundleIdentifier else { return false }
+      let group = "group.\(bundle).live"
+      guard FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil,
+            let defaults = UserDefaults(suiteName: group) else { return false }
+      let key = "sklubot.widget.summary.v1"
+      if let value = value {
+        guard value.utf8.count <= 4096 else { return false }
+        defaults.set(value, forKey: key)
+      } else {
+        defaults.removeObject(forKey: key)
+      }
+      DispatchQueue.main.async { WidgetCenter.shared.reloadTimelines(ofKind: "SklubotSummary") }
+      return true
+    }
 
     /// The person allowed Live Activities for the app (Settings → Sklubot → Live Activities).
     Function("areEnabled") { () -> Bool in

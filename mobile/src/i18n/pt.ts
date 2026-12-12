@@ -2,6 +2,21 @@ import type { Key } from "./fr";
 
 /** Textos em português do Brasil (você informal, como o tu do francês). Missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const pt: Partial<Record<Key, string>> = {
+  "notify.history.title": "Notificações",
+  "notify.history.hint": "Histórico sincronizado com os teus outros dispositivos.",
+  "notify.history.unread": "{n} não lidas",
+  "notify.history.markRead": "Marcar todas como lidas",
+  "notify.history.empty": "Sem notificações",
+  "notify.history.attempted": "Envio iniciado",
+  "notify.history.held": "Guardada no histórico",
+  "notify.history.atDesk": "Estavas no computador",
+  "notify.history.quick": "Resposta rápida",
+  "notify.history.quiet": "Horas de silêncio",
+  "notify.history.kindOff": "Categoria desativada",
+  "notify.history.muted": "Conversa silenciada",
+  "notify.history.noDevice": "Nenhum dispositivo registado",
+  "notify.history.repeat": "Notificação repetida",
+  "notify.history.inCall": "Chamada de voz em curso",
   "mention.sources": "Ferramentas e conexões",
   "connect.failed": "A conexão falhou. Confira o endereço e as credenciais.",
   "mention.gh": "GitHub · Escolher um repositório",
