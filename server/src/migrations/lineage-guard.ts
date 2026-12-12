@@ -8,6 +8,7 @@ import { assertDesignSchema } from "./047-unified-design-schema.js";
 export function assertNativeMigrationLineage(db: DatabaseSync, version: number): void {
   assertSocialSchema(db, version >= 46);
   assertDesignSchema(db, version >= 47);
+  if (version >= 48 && !db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='native_push_devices'").get()) throw new Error("Database schema lineage mismatch: native_push_devices missing");
   if (version < 33) { assertMissionSchema(db, false); return; }
   const exists = (name: string) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name);
   const columns = (name: string) => new Set(db.prepare("SELECT name FROM pragma_table_info(?)").all(name).map(r => r.name));

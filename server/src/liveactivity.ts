@@ -55,7 +55,7 @@ export function apnsJwt(keyPem: string, keyId: string, teamId: string, iatSecond
 /** Renewed after 40 minutes: inside Apple's 20–60 minute window. */
 export const JWT_LIFETIME_MS = 40 * 60_000;
 let jwtCache: { token: string; at: number; keyId: string } | null = null;
-function providerToken(s: ApnsSettings, at = now()): string {
+export function providerToken(s: ApnsSettings, at = now()): string {
   if (!jwtCache || jwtCache.keyId !== s.keyId || at - jwtCache.at >= JWT_LIFETIME_MS) jwtCache = { token: apnsJwt(s.keyPem, s.keyId, s.teamId, Math.floor(at / 1000)), at, keyId: s.keyId };
   return jwtCache.token;
 }
@@ -95,6 +95,8 @@ const realTransport: ApnsTransport = (r) => new Promise((resolve) => {
 });
 let transport: ApnsTransport = realTransport;
 export const setApnsTransport = (fn: ApnsTransport | null) => { transport = fn ?? realTransport; };
+/** The native alert adapter shares this exact HTTP/2 transport and JWT cache, but not activity tokens. */
+export const sendApnsRequest: ApnsTransport = (request) => transport(request);
 
 /** Answers after which a token is useless: dropped, never retried (Apple's list). */
 const DEAD = new Set(["BadDeviceToken", "Unregistered", "ExpiredToken", "DeviceTokenNotForTopic"]);
@@ -128,7 +130,7 @@ async function send(row: TokenRow, event: "update" | "end", state: TaskActivityS
   const s = liveActivitySettings();
   if (!s.enabled) return false;
   const host = s.sandbox ? "api.sandbox.push.apple.com" : "api.push.apple.com";
-  const res = await transport({ host, path: `/3/device/${row.token}`, headers: apnsHeaders(s, priority, providerToken(s)), body: JSON.stringify(activityPayload(event, state)) });
+  const res = await sendApnsRequest({ host, path: `/3/device/${row.token}`, headers: apnsHeaders(s, priority, providerToken(s)), body: JSON.stringify(activityPayload(event, state)) });
   if (res.status === 403 && res.reason === "ExpiredProviderToken") jwtCache = null;
   if (deadToken(res.status, res.reason)) { forget(row.token); return false; }
   return res.status === 200;

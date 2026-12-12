@@ -63,6 +63,7 @@ import { controlRequest, finishTakeover, holdControl, releaseControl } from "./t
 import { fitScreen, resetScreen } from "./screenfit.js";
 import { deskRun, deskShot, startDeskTest } from "./desktest.js";
 import { notePresence, push, pushSettings, savePushSettings, sendPush } from "./push.js";
+import { registerNativePushRoutes } from "./nativepush.js";
 import { deskIdleSecOf } from "./notifyrules.js";
 import { parseTotp } from "./totp.js";
 import { registerEmailLinkPublic } from "./emaillink.js"; import { registerRoutineIcalPublic } from "./routineical.js"; import { registerConvSharePublic } from "./convshareroutes.js";
@@ -2091,6 +2092,7 @@ api.post("/vault/import", async (c) => {
 });
 
 // ── Push notifications ───────────────────────────────────────────────────────
+registerNativePushRoutes(api);
 api.get("/push", (c) => {
   const user = c.get("user");
   const endpoint = c.req.query("endpoint");

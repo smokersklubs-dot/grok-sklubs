@@ -48,6 +48,7 @@ import { convertDetachedV52 } from "./offline-v52.js";
 import { unifiedMissionSchema } from "./045-unified-mission-schema.js";
 import { unifiedSocialSchema } from "./046-unified-social-schema.js";
 import { unifiedDesignSchema } from "./047-unified-design-schema.js";
+import { nativePushSchema } from "./048-native-push.js";
 import { unifiedCreativeSchema, assertCompleteCreativeSchema, assertCreativeCopyLineage, unifiedCurrentCreativeSchema, assertCompleteCurrentCreativeSchema } from "./043-unified-creative-schema.js";
 
 /**
@@ -110,6 +111,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 45, name: "unified-mission-schema", up: unifiedMissionSchema },
   { version: 46, name: "unified-social-schema", up: unifiedSocialSchema },
   { version: 47, name: "unified-design-schema", up: unifiedDesignSchema },
+  { version: 48, name: "native-push", up: nativePushSchema },
 ];
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 
