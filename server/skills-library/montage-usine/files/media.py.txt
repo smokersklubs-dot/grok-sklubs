@@ -1,0 +1,154 @@
+"""Local media inventory, export audit and chapter assembly. Python 3.10+ and FFmpeg."""
+from pathlib import Path
+import argparse, hashlib, json, os, re, shutil, subprocess, tempfile
+
+def run(*args, timeout=120):
+    return subprocess.run(list(map(str,args)), stdin=subprocess.DEVNULL, capture_output=True,
+                          timeout=timeout,check=True,encoding="utf-8",errors="replace")
+
+def probe(path):
+    raw=json.loads(run("ffprobe","-v","error","-protocol_whitelist","file","-of","json",
+                       "-show_streams","-show_format",path.resolve()).stdout)
+    v=next(s for s in raw["streams"] if s["codec_type"]=="video" and not s.get("disposition",{}).get("attached_pic"))
+    a=next((s for s in raw["streams"] if s["codec_type"]=="audio"),{})
+    rotation=next((s["rotation"] for s in v.get("side_data_list",[]) if "rotation" in s),0)
+    return dict(seconds=float(raw["format"]["duration"]),width=v["width"],height=v["height"],
+                rotation=rotation,fps=v.get("avg_frame_rate"),video=v["codec_name"],pixel=v.get("pix_fmt"),
+                transfer=v.get("color_transfer"),audio=a.get("codec_name"),channels=a.get("channels"),hz=a.get("sample_rate"))
+
+def digest(p):
+    h=hashlib.sha256()
+    with p.open("rb") as f:
+        for chunk in iter(lambda:f.read(1024*1024),b""):h.update(chunk)
+    return h.hexdigest()
+
+def inventory(root,out,hashes):
+    root=root.resolve(strict=True)
+    if not root.is_dir() or out.resolve().is_relative_to(root):raise ValueError("Choose an output outside the source tree.")
+    out.mkdir(parents=True,exist_ok=True)
+    cache=out/"index.jsonl"
+    old={}
+    if cache.exists():
+        for line in cache.read_text(encoding="utf8").splitlines():
+            try:
+                entry=json.loads(line)
+                if entry["root"]==str(root):old[entry["file"]]=entry
+            except (ValueError,KeyError,TypeError):continue
+    rows=[];seen={}
+    with cache.open("a",encoding="utf8") as log:
+        log.write("\n")
+        for p in sorted(root.rglob("*")):
+            if p.suffix.lower() not in {".mp4",".webm",".mov",".m4v",".mkv",".avi"} or not p.is_file() or p.is_symlink() or not p.resolve().is_relative_to(root):continue
+            name=p.relative_to(root).as_posix()
+            try:
+                stat=p.stat();stamp=[stat.st_size,stat.st_mtime_ns]
+                row=old.get(name,{})
+                if row.get("stamp")!=stamp or hashes and not row.get("sha256"):
+                    row={"root":str(root),"file":name,"stamp":stamp,**probe(p)}
+                    if hashes:row["sha256"]=digest(p)
+                    log.write(json.dumps(row)+"\n");log.flush()
+                if row.get("sha256"):
+                    first=seen.setdefault(row["sha256"],name)
+                    if first!=name:row={**row,"same_as":first}
+            except (OSError,ValueError,KeyError,StopIteration,subprocess.SubprocessError) as e:
+                row={"file":name,"error":type(e).__name__}
+            rows.append(row)
+    result=out/"inventory.json"
+    temp=out/"inventory.partial";temp.write_text(json.dumps(rows,ensure_ascii=False,indent=2),encoding="utf8");temp.replace(result)
+    print(json.dumps({"files":len(rows),"errors":sum("error" in r for r in rows),"duplicates":sum("same_as" in r for r in rows)}))
+
+def audit(path):
+    meta=probe(path)
+    if not meta["audio"]:raise ValueError("Silent export, review audio tracks.")
+    data=run("ffmpeg","-v","info","-nostats","-xerror","-protocol_whitelist","file","-i",path.resolve(),
+             "-map","0:v:0","-map","0:a:0","-af","ebur128=peak=true:framelog=verbose","-f","null","-",timeout=86400).stderr
+    for key,pattern in [("lufs",r"I:\s+(-?[.\d]+) LUFS"),("true_peak",r"Peak:\s+(-?[.\d]+) dBFS")]:
+        values=re.findall(pattern,data)
+        if not values:raise ValueError("Unmeasurable audio")
+        meta[key]=float(values[-1])
+    meta["review_mix"]=not(-16<=meta["lufs"]<=-12 and meta["true_peak"]<=-1)
+    return meta
+
+def extract(src,out,begin,seconds):
+    if not (0<=begin<86400 and .5<=seconds<=300):raise ValueError("Select 0.5 to 300 seconds.")
+    if out.exists() or out.suffix.lower()!=".mp4":raise ValueError("Choose a new MP4.")
+    meta=probe(src)
+    if begin+seconds>meta["seconds"]+.04:raise ValueError("Range exceeds footage.")
+    filters=["fps=30","scale=w='min(iw,if(gt(iw,ih),1920,1080))':h='min(ih,if(gt(iw,ih),1080,1920))':force_original_aspect_ratio=decrease:force_divisible_by=2"]
+    if meta["transfer"] in ("arib-std-b67","smpte2084"):
+        filters+=["zscale=t=linear:npl=100","format=gbrpf32le","zscale=p=bt709","tonemap=hable:desat=0","zscale=t=bt709:m=bt709:r=tv"]
+    filters+=["format=yuv420p"]
+    with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
+        result=Path(tmp)/"select.mp4"
+        run("ffmpeg","-v","error","-xerror","-protocol_whitelist","file","-ss",begin,"-i",src.resolve(),"-t",seconds,
+            "-map","0:v:0","-map","0:a:0?","-map_metadata","-1","-vf",",".join(filters),"-c:v","libx264","-preset","fast",
+            "-crf","17","-maxrate","16M","-bufsize","32M","-c:a","aac","-ar","48000","-ac","2","-b:a","256k","-movflags","+faststart",result,timeout=86400)
+        report=probe(result)
+        if abs(report["seconds"]-seconds)>.12 or result.stat().st_size>=1000000000 or bool(report["audio"])!=bool(meta["audio"]):
+            raise ValueError("Review source timing, size and audio.")
+        with out.open("xb") as dest,result.open("rb") as source:shutil.copyfileobj(source,dest)
+        print(json.dumps(report))
+
+def scout(src,out):
+    """Suggest visual boundaries only. Editors keep control over speech and selections."""
+    meta=probe(src)
+    if out.exists():raise ValueError("Choose a new report file.")
+    # Downscale first and emit timestamps for large frame changes, no source frames retained.
+    data=run("ffmpeg","-v","error","-nostats","-xerror","-protocol_whitelist","file","-i",src.resolve(),
+             "-map","0:v:0","-an","-vf","setpts=PTS-STARTPTS,fps=8,scale=160:-2,select='gt(scene,0.28)',metadata=print:file=-",
+             "-f","null","-",timeout=86400).stdout
+    boundaries=[0.]
+    for hit in re.findall(r"pts_time:\s*([0-9.]+)",data):
+        t=float(hit)
+        if t-boundaries[-1]>=.5 and meta["seconds"]-t>=.5:boundaries.append(t)
+    boundaries.append(meta["seconds"])
+    shots=[{"from":a,"to":b,"reviewAt":round((a+b)/2,3)} for a,b in zip(boundaries,boundaries[1:])]
+    with out.open("x",encoding="utf8") as f:json.dump({"source":src.name,"hasAudio":bool(meta["audio"]),"suggestions":shots},f,indent=2)
+    print(json.dumps({"suggestions":len(shots),"reviewRequired":True}))
+
+def join(files,out):
+    if out.exists() or out.suffix.lower()!=".mp4" or len(files)<2:raise ValueError("Choose a new MP4 and two or more chapters.")
+    meta=[probe(p) for p in files]
+    sample=meta[0]
+    if sample["video"]!="h264" or sample["audio"]!="aac" or any(
+        any(m[k]!=sample[k] for k in sample if k!="seconds") for m in meta):
+        raise ValueError("Export chapters with the same H.264/AAC preset.")
+    with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
+        folder=Path(tmp);lines=[]
+        for i,p in enumerate(files):
+            f=folder/f"part{i}.mp4"
+            try:os.link(p.resolve(strict=True),f)
+            except OSError:shutil.copyfile(p,f)
+            lines.append("file "+f.name)
+        manifest=folder/"list.txt";manifest.write_text("\n".join(lines)+"\n",encoding="ascii")
+        result=folder/"movie.mp4"
+        duration=sum(m["seconds"] for m in meta)
+        run("ffmpeg","-v","error","-xerror","-n","-f","concat","-safe","1","-protocol_whitelist","file","-i",manifest,
+            "-map","0:v:0","-map","0:a:0","-c:v","copy","-af","aresample=async=1:first_pts=0,alimiter=limit=0.68:level=0:latency=1","-c:a","aac","-b:a","256k","-movflags","+faststart",result,timeout=86400)
+        report=audit(result)
+        if report["review_mix"]:
+            corrected=folder/"normalized.mp4"
+            run("ffmpeg","-v","error","-xerror","-n","-i",result,"-c:v","copy","-af",
+                "loudnorm=I=-14:TP=-2.5:LRA=9,aresample=48000,alimiter=limit=0.68:level=0:latency=1",
+                "-ar","48000","-c:a","aac","-b:a","256k","-t",duration,"-movflags","+faststart",corrected,timeout=86400)
+            again=audit(corrected)
+            if not again["review_mix"]:result,report=corrected,again
+        if abs(report["seconds"]-sum(m["seconds"] for m in meta))>max(.2,.08*len(files)):raise ValueError("Check chapter durations.")
+        with out.open("xb") as dest,result.open("rb") as src:shutil.copyfileobj(src,dest)
+        print(json.dumps(report))
+
+if __name__=="__main__":
+    cli=argparse.ArgumentParser()
+    subs=cli.add_subparsers(dest="action",required=True)
+    scan=subs.add_parser("scan");scan.add_argument("root",type=Path);scan.add_argument("out",type=Path);scan.add_argument("--hash",action="store_true")
+    take=subs.add_parser("extract");take.add_argument("src",type=Path);take.add_argument("out",type=Path)
+    take.add_argument("begin",type=float);take.add_argument("seconds",type=float)
+    pick=subs.add_parser("scout");pick.add_argument("src",type=Path);pick.add_argument("out",type=Path)
+    verify=subs.add_parser("audit");verify.add_argument("file",type=Path)
+    combine=subs.add_parser("join");combine.add_argument("out",type=Path);combine.add_argument("files",type=Path,nargs="+")
+    a=cli.parse_args()
+    if a.action=="scan":inventory(a.root,a.out,a.hash)
+    elif a.action=="extract":extract(a.src,a.out,a.begin,a.seconds)
+    elif a.action=="scout":scout(a.src,a.out)
+    elif a.action=="audit":print(json.dumps(audit(a.file)))
+    else:join(a.files,a.out)

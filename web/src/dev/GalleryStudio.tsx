@@ -81,6 +81,7 @@ function ensureMedia() {
     return URL.createObjectURL(new Blob([wav], { type: "audio/wav" }));
   };
   media["uploads/soleil-ete.wav"] = song(14, t => Math.sin(t * 2 * Math.PI * 110) * Math.exp(-((t % 0.5) * 9)) * (0.55 + 0.45 * Math.sin(t / 2)));
+  media["audio/score-test.wav"] = media["uploads/soleil-ete.wav"];
   media["uploads/vagues.wav"] = song(6, t => Math.sin(t * 2 * Math.PI * 180 + Math.sin(t * 7) * 3) * (0.25 + 0.2 * Math.sin(t * 1.7) ** 2));
 }
 
@@ -189,6 +190,7 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
     const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } }));
     window.fetch = (input, init) => {
       const url = String(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+      if (url.endsWith("/gallery-bot/video-studio/score") && init?.method === "POST") return json({ path: "audio/score-test.wav" });
       if (url.includes("/gallery-studio/studio.json")) return json(film);
       const answer = cutaways && (filesFetch(url) ?? pacingFetch(url, init));
       if (answer) return json(answer);
