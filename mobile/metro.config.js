@@ -2,6 +2,9 @@ const path = require("node:path");
 const { getDefaultConfig } = require("expo/metro-config");
 
 const config = getDefaultConfig(__dirname);
-// Only the portable chat helpers are needed by the native runtime.
-config.watchFolders = [...config.watchFolders, path.resolve(__dirname, "../server/src/clientshared")];
+// Only portable shared modules are needed by the native runtime: the clientshared helpers and
+// companions.ts (plain data, no imports — the mobile Character maps old looks through companionFor).
+// Without server/src here, Metro cannot resolve "../../../server/src/companions" and the Android
+// bundle fails in createBundleReleaseJsAndAssets.
+config.watchFolders = [...config.watchFolders, path.resolve(__dirname, "../server/src")];
 module.exports = config;
