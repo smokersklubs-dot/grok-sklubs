@@ -22,7 +22,7 @@ const reply = (content: string, finish = "stop") => ({
   usage: { prompt_tokens: 30, completion_tokens: 12 }, timings: { predicted_per_second: 2.5 },
 });
 
-async function fixture(t: TestContext, opts: { operator?: string; owner?: string | null } = {}) {
+async function fixture(t: TestContext, opts: { operator?: string; owner?: string | null; methodFor?: (query: string) => string } = {}) {
   const bodies: unknown[] = [];
   let chat = (res: ServerResponse) => json(res, 200, reply("Bonjour !"));
   const server = createServer((req, res) => {
@@ -43,11 +43,33 @@ async function fixture(t: TestContext, opts: { operator?: string; owner?: string
   const app = new Hono<Env>();
   const api = new Hono<Env>();
   api.use("*", async (c, next) => { if (user) c.set("user", user); await next(); });
-  registerContaboChatRoutes(api, () => env, () => (opts.owner === undefined ? null : opts.owner));
+  registerContaboChatRoutes(api, () => env, () => (opts.owner === undefined ? null : opts.owner), opts.methodFor);
   app.route("/api", api);
   const post = (body: unknown) => app.request(BASE + "/reply", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   return { app, bodies, post, setChat: (fn: typeof chat) => { chat = fn; }, setUser: (u: typeof user) => { user = u; } };
 }
+
+test("method retrieval only sees a validated final request from the authorized operator", async (t) => {
+  const calls: string[] = [];
+  const f = await fixture(t, { methodFor(query) { calls.push(query); return "FIXTURE_INSTRUCTION"; } });
+  const conversation = { messages: [
+    { role: "user", content: "previous" }, { role: "assistant", content: "prior answer" }, { role: "user", content: "  my task  " },
+  ] };
+  f.setUser(null);
+  assert.equal((await f.post(conversation)).status, 401);
+  f.setUser({ id: "another-operator" });
+  assert.equal((await f.post(conversation)).status, 403);
+  f.setUser({ id: OPERATOR });
+  assert.equal((await f.post({ messages: [] })).status, 400);
+  assert.deepEqual(calls, []);
+  assert.equal(f.bodies.length, 0);
+  assert.equal((await f.post(conversation)).status, 200);
+  assert.deepEqual(calls, ["my task"]);
+  const sent = f.bodies[0] as { messages: { role: string; content: string }[] };
+  assert.equal(sent.messages[0].role, "system");
+  assert.match(sent.messages[0].content, /FIXTURE_INSTRUCTION$/);
+  assert.equal(sent.messages.at(-1)?.content, "my task");
+});
 
 test("a conversation is checked: alternating turns, user first and last, bounded", () => {
   const ok = checkConversation({ messages: [{ role: "user", content: " Salut " }, { role: "assistant", content: "Bonjour" }, { role: "user", content: "Ça va ?" }] });

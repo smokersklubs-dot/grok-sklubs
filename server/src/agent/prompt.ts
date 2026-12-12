@@ -56,7 +56,7 @@ export function pickMemories(bot: BotRecord): { lines: string[]; omitted: number
   return { lines: chosen.map((m) => `- ${m.pinned ? "(pinned) " : ""}${m.status === "contested" ? UNCERTAIN_MARK : m.confidence === "confirmed" ? "(confirmed) " : ""}${m.text} ${notedOn(m)}${m.until ? ` (holds until ${m.until})` : ""}`), omitted: total - chosen.length, shown: new Set(chosen.map((m) => m.id)), full: total > all.length };
 }
 
-export interface PromptExtras { connectorNames: string[]; /** Signed-in built-in app accounts ("Gmail — perso (lea@…)") and those waiting for a new sign-in. */ nativeAccounts?: string[]; nativeNeedsSignIn?: string[]; browser: boolean; shell: boolean; linux?: boolean; images?: boolean; engine?: "claude-code" | "codex"; video?: "connector" | "api" | null; /** Name of the user's Higgsfield app, when videos go through it. */ higgsfield?: string; /** L137: the read-only preview (promptview.ts): no snapshot is kept. */ preview?: boolean }
+export interface PromptExtras { methodBrief?: string; connectorNames: string[]; /** Signed-in built-in app accounts ("Gmail — perso (lea@…)") and those waiting for a new sign-in. */ nativeAccounts?: string[]; nativeNeedsSignIn?: string[]; browser: boolean; shell: boolean; linux?: boolean; images?: boolean; engine?: "claude-code" | "codex"; video?: "connector" | "api" | null; /** Name of the user's Higgsfield app, when videos go through it. */ higgsfield?: string; /** L137: the read-only preview (promptview.ts): no snapshot is kept. */ preview?: boolean }
 
 /**
  * Links and sites the user gives: the bot looks at them on its own screen first, where the user watches it live (the
@@ -241,6 +241,7 @@ export function buildSystemPrompt(bot: BotRecord, user: UserRecord, extras: Prom
   // for this message — comes last, after one fixed heading. The API providers send it with the turn's message instead of
   // in the system prompt (llm/cachelayout.ts), so the long part above stays byte-identical and cached across turns.
   const turn: string[] = [];
+  if (extras.methodBrief) turn.push(extras.methodBrief);
   const context = [
     "## Right now",
     "- The current time is shown at the start of each message you receive.", modelLine(bot.model, user.id), // L92

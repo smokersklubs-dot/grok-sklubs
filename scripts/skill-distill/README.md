@@ -4,6 +4,23 @@ La compétence de montage est intégrée au Studio pour tous les comptes. Le mot
 
 Les mainteneurs peuvent comparer une technique à une session de référence avec le guide `skill_id: "skill-distill"`. Ils intègrent les étapes générales validées aux versions française et anglaise de `server/skills-library/video-github/`, ajoutent un cas de test puis livrent la mise à jour. Pour vérifier le film, le Studio fournit le script avec `skill_id: "skill-distill"` et `skill_file: "verifier-export.mjs"`.
 
+## Retrouver les méthodes de toute l’application
+
+Les procédures communes vivent dans `server/skills-library/`, `server/templates/methodes/manuel.md` et leurs consignes courtes dans `server/src/agent/methodbriefs.ts`. À chaque demande pertinente, `appmethods.ts` choisit au maximum deux procédures. Un moteur texte reçoit les étapes utiles sans les noms d’outils qu’il ne peut pas appeler. La recherche complète accepte `skill_read({name: "sklubot", query: "devis"})`, puis par exemple `skill_read({name: "sklubot/monter-un-devis"})` ou `guide_read` pour une fiche du manuel. La bibliothèque est commune, sans copie dans les compétences du bot. Les anciennes règles d’accès restent en vigueur.
+
+Les résultats d’objectifs similaires du titulaire peuvent ajouter une consigne de contrôle ou de reprise. Seuls les comptes rendus du même compte participent à ce choix. Le texte privé de ces objectifs ne devient jamais une consigne commune. Les poids des modèles restent inchangés.
+
+Pour identifier d’autres techniques à vérifier parmi les réponses visibles sur le PC, depuis la racine du dépôt avec les dépendances installées, utiliser un répertoire privé hors dépôt. Exemple dans un terminal Unix.
+
+```sh
+out="$HOME/.sklubot/apprentissage/methodes-sklubot"
+mkdir -p "$out"
+node --import tsx scripts/skill-distill/catalogue.mjs "$out/catalogue.json"
+python scripts/skill-distill/index_sessions.py --catalogue "$out/catalogue.json" --out "$out"
+```
+
+Le rapport `reperes-methodes.md` liste les procédures et des identifiants locaux. Les fichiers `reperes-methodes-prives.json` et `sources-methodes-privees.json` permettent de retrouver les passages. Le rapprochement est lexical. Un exemple n’est retenu pour l’application qu’après avoir vérifié son résultat, généralisé la méthode sans données personnelles et ajouté un test reproductible. Publier uniquement les consignes originales ou réutilisables selon leur licence. Quand une compétence est ajoutée, écrire sa consigne brève en français et en anglais, vérifier le choix du moteur avec une demande réaliste et relancer `server/test/app-methods.test.ts`.
+
 ## Préparer des références sur le PC
 
 Avec Python 3.10 ou plus récent, depuis la racine du dépôt :

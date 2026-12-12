@@ -63,12 +63,14 @@ def jsonl_messages(path, source):
                         yield i, part.get("text", "")
 
 
-def summarize(messages):
+def summarize(messages, observe=None):
     frequencies = Counter()
     evidence = []
     for location, message in messages:
         if not isinstance(message, str) or re.search(r'skill[- ]distill|index_sessions\.py', message, re.I):
             continue
+        if observe:
+            observe(location, message)
         found = [label for label, pattern in MATCH if pattern.search(message)]
         if found:
             frequencies.update(found)
@@ -87,7 +89,11 @@ def atomic(path, content):
     os.replace(f.name, path)
 
 
-def collect(home, output, imports=None):
+def collect(home, output, imports=None, catalogue=None):
+    if catalogue:
+        from work_index import WorkIndex
+        work = WorkIndex(catalogue)
+        locators = {}
     records, errors, counts = [], [], Counter()
     visited = set()
 
@@ -96,14 +102,16 @@ def collect(home, output, imports=None):
         if key in visited:
             return
         visited.add(key)
+        ref = hashlib.sha256(json.dumps(key).encode()).hexdigest()[:16]
+        if catalogue:
+            locators[ref] = {"fichier": str(path), "session": session}
         try:
-            freq, evidence = summarize(messages)
+            freq, evidence = summarize(messages, (lambda n, m: work.observe(ref, source, n, m)) if catalogue else None)
         except (OSError, sqlite3.Error, ValueError) as err:
             errors.append({"source": source, "fichier": str(path), "erreur": type(err).__name__})
             return
         counts[source] += 1
         if evidence:
-            ref = hashlib.sha256(json.dumps(key).encode()).hexdigest()[:16]
             records.append({"id": ref, "source": source, "fichier": str(path), "session": session,
                             "fréquences": dict(freq), "repères": evidence})
 
@@ -181,6 +189,11 @@ def collect(home, output, imports=None):
             brief += [f"- {rec['source']} · {rec['id']} · repère {event['repère']}"]
         brief.append("")
     atomic(output / "reperes-video.md", "\n".join(brief))
+    if catalogue:
+        report["méthodes"] = work.save(output, atomic)
+        selected = {ref for refs in work.sources.values() for ref in refs}
+        atomic(output / "sources-methodes-privees.json",
+               json.dumps({key: value for key, value in locators.items() if key in selected}, ensure_ascii=False))
     return report
 
 
@@ -190,6 +203,7 @@ if __name__ == "__main__":
     parser.add_argument("--out", type=Path, default=Path.home() / ".sklubot" / "skill-distill")
     parser.add_argument("--imports", type=Path, help="Directory of selected ChatGPT, Claude or Gemini JSON exports.")
     parser.add_argument("--export", metavar="ID", help="Prepare one indexed reference as an editable Markdown attachment.")
+    parser.add_argument("--catalogue", type=Path, help="Local vocabulary exported by catalogue.mjs.")
     args = parser.parse_args()
     if args.imports and not args.imports.is_dir():
         parser.error("--imports must be a directory")
@@ -209,4 +223,4 @@ if __name__ == "__main__":
         atomic(target, "\n".join(lines))
         print(target)
     else:
-        print(json.dumps(collect(args.home, args.out, args.imports), ensure_ascii=True))
+        print(json.dumps(collect(args.home, args.out, args.imports, args.catalogue), ensure_ascii=True))
