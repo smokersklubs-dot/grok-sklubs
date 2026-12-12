@@ -62,7 +62,7 @@ registerProvider({
 test("all supplied production skills open in two accounts without installing them into individual bots", async () => {
   const unrelated = bots.create(other.id, { name: "Video user", model: "workflow-test:review" });
   const ids = [...Object.values(productionPhases).flatMap(phase => phase.skills)];
-  assert.equal(new Set(ids).size, 24);
+  assert.equal(new Set(ids).size, 25);
   assert.ok(ids.includes("skill-distill"));
   for (const [user, accountBot] of [[owner, bot], [other, unrelated]] as const) {
     const context = { bot: accountBot, user, depth: 0, signal: new AbortController().signal };
@@ -77,6 +77,10 @@ test("all supplied production skills open in two accounts without installing the
       const skill = await videoWorkflowTool.run({ skill_id }, context);
       assert.equal(skill.isError, undefined, skill_id);
       assert.ok(skill.content.length > 300, skill_id);
+    }
+    for (const skill_file of ["media.py.txt","workflow.md","grille.mjs","edit.py.txt","composition.md","samples.py.txt","orchestra.py.txt"]) {
+      const file = await videoWorkflowTool.run({skill_id:"montage-usine", skill_file}, context);
+      assert.ok(!file.isError && file.content.length > 300, skill_file);
     }
     const helper = await videoWorkflowTool.run({ skill_id: "skill-distill", skill_file: "verifier-export.mjs" }, context);
     assert.equal(helper.isError, undefined);

@@ -15,6 +15,9 @@ services:
         condition: service_started
     environment:
       PORT: "3000"
+      # Optional music engine on this server's loopback. Empty disables composition.
+      STUDIO_ACESTEP_PORT: "${STUDIO_ACESTEP_PORT:-}"
+      STUDIO_ACESTEP_KEY: "${STUDIO_ACESTEP_KEY:-}"
       PUBLIC_URL: "${SKLUBOT_PUBLIC_URL}"
       # Facultatif : une autre adresse pour les pages des bots (par ex. https://pages.exemple.fr), docs/DEPLOIEMENT.md.
       PAGES_ORIGIN: "${SKLUBOT_PAGES_ORIGIN:-}"

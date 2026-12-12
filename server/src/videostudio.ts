@@ -1,3 +1,4 @@
+import { composeSchema, scoreStory, videoScore } from "./studioscore.js";
 import { editSheet } from "./studioeditsheet.js";
 import { randomUUID } from "node:crypto";
 import type { BuiltinTool } from "./agent/tools.js";
@@ -278,6 +279,29 @@ export function storedStory(botId: string, path: string): StudioStory | null {
 }
 
 export function registerVideoStudio(api: Hono<any>) {
+  // Generate a preview only. Applying it is an ordinary undoable edit with versioned autosave.
+  api.post("/bots/:id/video-studio/score", async c => {
+    const user = c.get("user");
+    const bot = bots.owned(user.id, c.req.param("id") ?? "");
+    if (!bot || bot.kind !== "agent" || bot.hidden) return c.notFound();
+    const body = await c.req.json().catch(() => null);
+    if (!body || typeof body.name !== "string" || !/^artifact-video-[a-f0-9-]{36}$/.test(body.name) ||
+        !Number.isSafeInteger(body.version) || typeof body.brief !== "string" || body.brief.trim().length < 3 || body.brief.length > 700)
+      return c.json({ error: "Projet ou consigne musicale invalide." }, 400);
+    const path = "artifacts/" + body.name + ".html";
+    const page = pages.forPath(bot.id, path, config.publicUrl);
+    if (!page || page.userId !== user.id || page.visibility !== "private") return c.notFound();
+    const current = () => pageVersions.list(bot.id, path)[0]?.id === body.version;
+    if (!current()) return c.json({ error: "Version obsolète." }, 409);
+    const story = storedStory(bot.id, path);
+    if (!story) return c.notFound();
+    const seconds = Math.max(story.scenes.reduce((n, s) => n + s.seconds, 0),
+      ...(story.clips ?? []).map(clip => clip.start + clipLength(clip)));
+    const take = await videoScore(body.brief, seconds, { bot, user, depth: 0, origin: "user", signal: c.req.raw.signal });
+    if (!take.path) return c.json({ error: take.error }, 503);
+    if (!current()) return c.json({ error: "Version obsolète." }, 409);
+    return c.json({ path: take.path });
+  });
   api.post("/bots/:id/video-studio/rough-cut", async c => {
     const user = c.get("user");
     const bot = bots.owned(user.id, c.req.param("id") ?? "");
@@ -399,6 +423,7 @@ export const videoStudioTool: BuiltinTool = {
       properties: {
         title: { type: "string" },
         aspect: { type: "string", enum: ["wide", "vertical", "square"] },
+        compose_music: composeSchema,
         audio: { type: "string", description: "Soundtrack from this bot's uploads/ or audio/ library, including a WAV returned by VoiceStudio generate_speech." },
         motion: studioMotionSchema,
         captionStyle: { type: "string", enum: [...studioCaptionStyles], description: "Visual preset for timed subtitles, applied to preview and MP4." },
@@ -460,6 +485,11 @@ export const videoStudioTool: BuiltinTool = {
         content: "Check the media paths and timing. Use 0.5–60 seconds per shot, up to 60 shots, 48 independent clips and 5 minutes overall.",
         isError: true,
       };
+    if (a.compose_music !== undefined) {
+      if (story.audio) return { isError: true, content: "Choose an audio file or compose music." };
+      const error = await scoreStory(story, a.compose_music, c);
+      if (error) return { isError: true, content: error };
+    }
     const name = "artifact-video-" + randomUUID();
     const out = saveProject(name, story, c);
     return out.isError
@@ -485,6 +515,7 @@ export const updateVideoStudio: BuiltinTool = {
       type: "object",
       properties: {
         ...videoStudioTool.spec.inputSchema.properties,
+        replace_music: { type: "boolean", description: "Only if the owner asks to replace the current soundtrack." },
         name: { type: "string" },
         version: { type: "integer" },
         offset: { type: "number" },
@@ -519,6 +550,14 @@ export const updateVideoStudio: BuiltinTool = {
       scenes: montage.scenes,
     });
     if (!story) return { content: "Invalid scenes or media.", isError: true };
+    if (a.compose_music !== undefined) {
+      if (a.audio !== undefined || (original.audio && a.replace_music !== true))
+        return { isError: true, content: "A track already exists. Replace it only on explicit request." };
+      const error = await scoreStory(story, a.compose_music, c);
+      if (error) return { isError: true, content: error };
+      if (pageVersions.list(c.bot.id, path)[0]?.id !== head.id)
+        return { isError: true, content: "Timeline changed during composition. Reload it before applying " + story.audio };
+    }
     return saveProject(a.name, story, c);
   },
 };

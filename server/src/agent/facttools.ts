@@ -27,7 +27,7 @@ const str = (description: string) => ({ type: "string", description });
 const CONTENT_TOOLS = new Set([
   "page_publish", "page_edit", "artifact_create", "artifact_update", "artifact_react_create", "artifact_react_update",
   "file_save", "doc_live_edit", "bot_email_send", "video_studio_create", "video_studio_update", "video_studio_edit",
-  "video_studio_plan", "video_studio_plan_revise", "creation_render",
+  "video_studio_series", "video_studio_plan", "video_studio_plan_revise", "creation_render",
 ]);
 /** App tools (connectors) that publish or write content: by their name. */
 const CONTENT_APP = /post|publish|tweet|caption|product|listing|campaign|newsletter|(^|_)ads?($|_)|creative|article|blog|page/i;

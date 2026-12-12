@@ -13,9 +13,9 @@ export const productionPhases = {
     en: "Set the audience, duration and approved brand assets. Choose a visual direction and storyboard each sequence with narration and on-screen words. Keep the approved media.",
   },
   montage: {
-    skills: ["video-github", "frontend-design", "code-sobre"],
-    fr: "Lis video-github pour la méthode de montage. Utilise la feuille de montage de production.md pour vérifier les timecodes de la séquence et les points d’entrée des rushs. Utilise le catalogue pour les sources et effets adaptés. Coupe au rythme mesuré si demandé. Corrige les zones de sécurité, le mixage et les fondus en prévisualisation.",
-    en: "Read video-github for the editing method. Use the edit sheet in production.md to check sequence times and source in-points. Use the source and effects catalog. Cut to measured beats when requested. Review safe areas, sound mix and fades.",
+    skills: ["montage-usine", "video-github", "frontend-design", "code-sobre"],
+    fr: "Pour les séries de rushs, utilise video_studio_series et le guide montage-usine. Lis video-github pour la méthode de montage. Utilise la feuille de montage de production.md pour vérifier les timecodes de la séquence et les points d’entrée des rushs. Utilise le catalogue pour les sources et effets adaptés. Coupe au rythme mesuré si demandé. Corrige les zones de sécurité, le mixage et les fondus en prévisualisation.",
+    en: "For footage series use video_studio_series with montage-usine. Read video-github for the editing method. Use the edit sheet in production.md to check sequence times and source in-points. Use the source and effects catalog. Cut to measured beats when requested. Review safe areas, sound mix and fades.",
   },
   validation: {
     skills: ["guides-composants-web", "accessibilite-mesuree", "testeur-de-site", "relecture-de-code"],

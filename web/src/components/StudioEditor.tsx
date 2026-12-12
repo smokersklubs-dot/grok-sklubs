@@ -402,7 +402,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
       }} />}
     {shownTab === "graphics" && <StudioGraphics story={model} time={time} editable={editable} busy={busy}
       clipId={current?.kind === "clip" ? current.id : undefined} onChange={update} onSeek={previewAt} />}
-    {shownTab === "film" && <StudioFilmPanel bot={bot} story={model} fr={fr} editable={editable} busy={busy} solo={solo} onSolo={setSolo}
+    {shownTab === "film" && <StudioFilmPanel scoreProject={{ name, version: savedVersion, dirty: dirty || busy }} bot={bot} story={model} fr={fr} editable={editable} busy={busy} solo={solo} onSolo={setSolo}
       onChange={next => update(changeFraming(next), "film")} onMusicFile={f => void upload(f, audio => update({ ...model, audio }))}
       player={player} time={time} onSeek={previewAt} exportTo={mp4 ? { name, version: savedVersion, thread, dirty: dirty || busy } : undefined} />}
   </div>;
@@ -461,7 +461,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
   const barActions: BarAction[] = !editable ? [] : chosen.length === 0 ? [
     { id: "media", icon: "image", label: tr("studio.add.media"), run: () => quickAdd("media") },
     { id: "text", icon: "text", label: tr("studio.add.text"), run: () => quickAdd("text") },
-    { id: "music", icon: "music", label: tr("studio.add.music"), run: () => quickAdd("music") },
+    { id: "music", icon: "music", label: tr("studio.add.music"), run: () => { setSheet("film"); requestAnimationFrame(() => document.querySelector(".studio-sheet-body .studio-score")?.scrollIntoView({block: "center"})); } },
     { id: "sound", icon: "wave", label: tr("studio.add.sound"), run: () => quickAdd("sound") },
     { id: "captions", icon: "captions", label: tr("studio.phone.captions"), run: open("text") },
     { id: "graphics", icon: "sparkle", label: tr("studio.panel.graphics"), run: open("graphics") },
