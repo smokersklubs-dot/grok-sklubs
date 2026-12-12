@@ -16,7 +16,7 @@ import { effectControls, studioEffectIds } from "./studioeffects.js";
 import { studioTransitions } from "./studiopresets.js";
 import { layerBackgrounds, layerEases, layerKinds, layerShapes, numericProps, colorProps, validLayers } from "./studiolayers.js";
 import { validEffects } from "./studioeffects.js";
-import { validClips, playable, clipLength } from "./studioclips.js";
+import { clipShapes, clipBlends, validClips, playable, clipLength } from "./studioclips.js";
 import { platformSpecs } from "./studioplatforms.js";
 import { studioCanvasSource } from "./studiocanvassource.js";
 import { computerKind, workspaceOf } from "./computer.js";
@@ -42,7 +42,7 @@ function whyInvalid(s: StudioStory): string {
   const total = Math.max(s.scenes.reduce((n, c) => n + c.seconds, 0), ...(s.clips ?? []).map(c => c.start + clipLength(c)));
   if (s.scenes.some(c => !(c.seconds >= 0.5 && c.seconds <= 60))) return "Each shot lasts 0.5 to 60 seconds.";
   if (total > 300.0005) return "A film lasts 5 minutes at most.";
-  if (!validClips(s.clips)) return "A picture or sound layer is invalid (path from this bot's uploads/ or audio/ library, times inside the file, x/y/opacity 0–1, scale 0.02–1, speed 0.25–4).";
+  if (!validClips(s.clips)) return "A picture or sound layer is invalid (path from this bot's uploads/ or audio/ library, times inside the file, x/y/opacity 0–1, scale 0.02–1, speed 0.25–4, rotation -360 to 360, chroma color #rrggbb and tolerance/softness/spill 0–1).";
   if (!validLayers(s.layers, total, validEffects)) return "A motion layer is invalid (see video_studio_catalog for kinds and properties; positions and sizes are shares of the frame, colours #rrggbb or @1–@3, children inside their group, the film is not lengthened by a layer, keyframe times inside the layer and rising).";
   if (!validEffects(s.effects) || s.clips?.some(c => c.effects && !validEffects(c.effects))) return "An effect is invalid (amount 0–1, speed 0–3, colours #rrggbb, 6 effects per item at most).";
   return "A value is out of range (check media paths, shot styles and transitions).";
@@ -117,6 +117,9 @@ export const studioCatalogTool: BuiltinTool = {
     presets: motionPresets.filter(p => !a.category || p.category === a.category).map(p => ({ id: p.id, category: p.category, length: p.length, place: p.place,
       inputs: Object.fromEntries(Object.entries(p.inputs).map(([k, i]) => [k, i.kind === "number" ? `${i.kind} ${i.min}–${i.max} (default ${i.default})` : `${i.kind} (default ${JSON.stringify(i.default)})`])) })),
     places: gridPlaces, effects: studioEffectIds.map(id => ({ id, controls: effectControls[id] })), transitions: studioTransitions,
+    audioClips: { levels: "1–32 increasing {t, gain} points in source seconds. Linear, gain 0–1 multiplies volume. Set null to clear." },
+    visualClips: { crop: "fractions {left, top, right, bottom}, retain 5% minimum on both axes", shape: clipShapes, blend: clipBlends, mirror: ["flipX", "flipY"], rotation: "degrees -360 to 360, animatable",
+      chroma: { color: "#00ff00", tolerance: 0.22, softness: 0.15, spill: 0.5 }, usage: "Set on a visual clip, controls 0–1. Use null to clear. Check the edges in a still." },
     layers: { kinds: layerKinds, shapes: layerShapes, backgrounds: layerBackgrounds, animatable: [...numericProps, ...colorProps], eases: layerEases,
       notes: "x, y: anchor position (0–1 of the frame); w, h: box size (share of frame width / height); size: text height (share of frame height); colours #rrggbb or @1 @2 @3 (brand); progress 0–1 with reveal letters|words|rise|wipe; trim 0–1 draws an outline; children of a group use its clock (start relative to the group)." },
   }) }),
