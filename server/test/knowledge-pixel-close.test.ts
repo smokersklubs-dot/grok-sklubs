@@ -16,7 +16,7 @@ for (const k of ["ALLOWED_EMAILS", "SETUP_CODE", "SKLUBOT_SETUP_CODE", "HOSTED_M
 
 const { api } = await import("../src/routes.js");
 const { db } = await import("../src/db.js");
-const { bots, memories, rows } = await import("../src/store.js");
+const { approvals, bots, memories, rows } = await import("../src/store.js");
 const { provenanceOf } = await import("../src/knowledgeroutes.js");
 const jars = new Map<string, string>();
 
@@ -40,7 +40,7 @@ test("knowledge uses real account sources, refuses strangers and preserves prove
   const ownerBot = bots.list(ownerId).find(x => x.kind === "agent") ?? bots.create(ownerId, { name: "Owner bot" });
   const foreignBot = bots.list(foreignId).find(x => x.kind === "agent") ?? bots.create(foreignId, { name: "Foreign bot" });
   const quote = "orchid sentinel original private phrase";
-  rows.append(ownerBot, { kind: "message", role: "user", text: quote });
+  const sourceRow = rows.append(ownerBot, { kind: "message", role: "user", text: quote });
   rows.append(ownerBot, { kind: "message", role: "assistant", text: quote });
   const note = memories.add(ownerBot.id, "orchid private note", "chat", { quote });
   memories.add(foreignBot.id, "foreign orchid secret");
@@ -60,6 +60,21 @@ test("knowledge uses real account sources, refuses strangers and preserves prove
   assert.ok(hits.json.hits.some((h: any) => h.sourceId === sourceId && h.excerpt === note.text));
   assert.ok(!JSON.stringify(hits.json).includes("foreign orchid secret"));
   assert.equal(provenanceOf(note).kind, "message");
+  const ref = "message:" + ownerBot.id + ":" + sourceRow.generation + ":" + sourceRow.seq;
+  const url = "/resolve?ref=" + encodeURIComponent(ref);
+  const resolved = await call("a", "GET", url);
+  assert.equal(resolved.status, 200);
+  assert.equal(resolved.cache, "no-store");
+  assert.deepEqual(resolved.json.conversation, { botId: ownerBot.id, generation: sourceRow.generation, seq: sourceRow.seq, thread: 0 });
+  assert.equal((await call("b", "GET", url)).status, 404);
+  assert.equal((await call("anon", "GET", url)).status, 401);
+  assert.equal((await call("a", "GET", "/resolve?ref=message:" + ownerBot.id + ":1:999999999")).status, 404);
+  const deleted = rows.append(ownerBot, { kind: "message", role: "user", text: "", deleted: true });
+  assert.equal((await call("a", "GET", "/resolve?ref=message:" + ownerBot.id + ":" + deleted.generation + ":" + deleted.seq)).status, 404);
+  const approval = approvals.create(ownerBot.id, ownerId, sourceRow.generation, sourceRow.seq, "test");
+  const decisionUrl = "/resolve?ref=decision:" + approval.id;
+  assert.equal((await call("a", "GET", decisionUrl)).json.kind, "decision");
+  assert.equal((await call("b", "GET", decisionUrl)).status, 404);
   const echo = "assistant only source never said by user";
   rows.append(ownerBot, { kind: "message", role: "assistant", text: echo });
   const echoNote = memories.add(ownerBot.id, "echo note", "chat", { quote: echo });

@@ -11,6 +11,8 @@ import "./styles/panels.css";
 import "./styles/today.css";
 import "./styles/signature.css";
 import "./styles/xfield-unified.css";
+// Historical destination styling is scoped to the explicit Pixel Close qualification build.
+const pixelStylesReady = import.meta.env.VITE_FIN03_PIXEL_CLOSE_CANDIDATE === "1" ? import("./styles/destinations.css") : Promise.resolve();
 import { startCustomTheme } from "./lib/customtheme";
 import { localeReady } from "./i18n";
 import { listenForInstallPrompt } from "./lib/installprompt";
@@ -40,7 +42,7 @@ if (root && import.meta.env.DEV && new URLSearchParams(location.search).get("dev
   void import("./dev/Gallery").then((m) => m.mountGallery(root));
 } else if (root) {
   // A language other than French or English is its own file: wait for its texts before the first render (i18n/index.ts).
-  void localeReady.then(() => createRoot(root).render(
+  void Promise.all([localeReady, pixelStylesReady]).then(() => createRoot(root).render(
     <StrictMode>
       <ErrorBoundary area="app"><App /></ErrorBoundary>
     </StrictMode>,
