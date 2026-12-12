@@ -208,7 +208,7 @@ test("adding from the library: in the account's language, idempotent, on its own
   ids.bBot = bots.list(ids.b).find((x) => x.kind === "agent")!.id;
   const list = await A("GET", "/skills-library");
   assert.equal(list.status, 200, list.text);
-  assert.equal(list.json.skills.length, lib.libraryEntries().length);
+  assert.equal(list.json.skills.length, lib.libraryEntries().filter(e => !e.studioOnly).length);
   const animation = list.json.skills.find((s: any) => s.id === "studio-animation");
   assert.ok(list.json.skills.every((s: any) => typeof s.category === "string" && s.category), "every card has a theme");
   const clar = list.json.skills.find((s: any) => s.id === "clarifier-avant-d-agir");
@@ -217,12 +217,9 @@ test("adding from the library: in the account's language, idempotent, on its own
   const addedClar = await A("POST", "/skills-library/clarifier-avant-d-agir/add", { target: ids.a2 });
   assert.equal(addedClar.status, 200, addedClar.text);
   assert.equal(skills.list(ids.a2).find((k) => k.name === "Clarifier avant d'agir")?.draft, false, "a bundled adapted skill passes the safety check");
-  const learned = await A("POST", "/skills-library/skill-distill/add", { target: ids.a2 });
-  assert.equal(learned.status, 200, learned.text);
-  const operator = skills.list(ids.a2).find(s => s.name === "Apprendre d’une session IA");
-  assert.ok(operator && !operator.draft && !operator.shared);
-  assert.match(operator.body, /skill_propose/);
-  assert.equal((await B("POST", "/skills-library/skill-distill/add", { target: ids.a2 })).status, 404);
+  assert.ok(!list.json.skills.some((s: { id: string }) => s.id === "skill-distill"));
+  assert.equal((await A("POST", "/skills-library/skill-distill/add", { target: ids.a2 })).status, 404);
+  assert.ok(!skills.list(ids.a2).some(s => s.name === "Apprendre d’une session IA"));
   for (const id of ["brouillon-email", "cartes-de-suivi", "conversation-courte"]) {
     const card = list.json.skills.find((s: any) => s.id === id);
     assert.equal(card.origin, "hermes");
