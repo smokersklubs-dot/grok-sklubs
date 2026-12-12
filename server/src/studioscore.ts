@@ -1,3 +1,4 @@
+import { pairedScore } from "./scoreworker.js";
 import { randomUUID } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
 import type { ToolContext } from "./agent/tools.js";
@@ -28,15 +29,22 @@ export async function videoScore(brief: string, seconds: number, c: ToolContext)
   const error = scoreProblem(brief, seconds, c);
   if (error) return { error };
   const port = Number(process.env.STUDIO_ACESTEP_PORT);
-  if (!Number.isInteger(port) || port < 1 || port > 65535)
-    return {
-      error:
-        "Local ACE-Step unavailable. Configure STUDIO_ACESTEP_PORT on the server or attach a soundtrack. No paid fallback.",
-    };
   if (busy) return { error: "Local scoring is already in progress. Try again after the current video." };
   busy = true;
   try {
     const signal = AbortSignal.any([c.signal, AbortSignal.timeout(180000)]);
+    const remote = pairedScore(c.user.id, brief.trim(), seconds, signal);
+    if (remote) {
+      const wav = scoreWav(await remote, seconds);
+      if (!wav) return { error: "Generated soundtrack invalid, silent or too short. No video saved." };
+      signal.throwIfAborted();
+      return { path: storeBytes(c.bot.id, "audio", "score-" + randomUUID() + ".wav", labelAiAudio(wav).bytes).path };
+    }
+    if (!Number.isInteger(port) || port < 1 || port > 65535)
+      return {
+        error:
+          "Local ACE-Step unavailable. Configure STUDIO_ACESTEP_PORT on the server or attach a soundtrack. No paid fallback.",
+      };
     const host = "http://127.0.0.1:" + port;
     const request = async (path: string, body?: object) => {
       const key = process.env.STUDIO_ACESTEP_KEY;

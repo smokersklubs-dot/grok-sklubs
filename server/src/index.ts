@@ -66,6 +66,8 @@ const app = new Hono();
 app.use("*", pagesHostGuard); // S2: on the pages host (PAGES_ORIGIN) only the pages and their libraries, nothing of the app
 app.use("*", securityHeaders(appCsp(builtIndex ? inlineScriptHashes(builtIndex) : [], { turnstile: config.openSignup && !!turnstileKeys(), pages: pagesOrigin() })));
 app.use("*", limitBodies);
+import { scoreWorker } from "./scoreworker.js";
+app.route("/api/score-worker", scoreWorker);
 app.route("/api", api);
 app.all("/api/*", (c) => c.json({ error: "No such endpoint." }, 404));
 
