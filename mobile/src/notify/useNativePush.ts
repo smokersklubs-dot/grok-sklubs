@@ -23,13 +23,16 @@ export function useNativePushRefresh() {
       useStore.getState().client===client && useStore.getState().user?.id===userId &&
       usePrefs.getState().nativeNotify && usePrefs.getState().notify;
     // A getDevicePushToken call may emit a token event; the event path never calls it again.
+    let lastToken: string | null = null;
     const refresh=(token?:Notifications.DevicePushToken)=>{
+      if (token && typeof token.data === "string" && lastToken === token.data) return;
+      if (token && typeof token.data === "string") lastToken = token.data;
       serial=serial.then(async()=>{
         if (!current()) return;
         try {
           const status=await refreshNativePush(client,token);
           if (current()) useRemotePushStatus.setState({status,failed:false});
-        } catch { if (current()) useRemotePushStatus.setState({failed:true}); }
+        } catch { lastToken = null; if (current()) useRemotePushStatus.setState({failed:true}); }
       });
     };
     refresh();

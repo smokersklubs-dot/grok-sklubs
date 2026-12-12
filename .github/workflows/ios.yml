@@ -19,6 +19,7 @@ jobs:
     env:
       SKLUBOT_VARIANT: store
       SKLUBOT_LIVE_ACTIVITY: '1'
+      SKLUBOT_NATIVE_APNS: '1'
       MAESTRO_VERSION: '2.12.1'
       APP_ID: fr.sklubot.app
     steps:
@@ -38,7 +39,8 @@ jobs:
           xcodebuild -version
           npm ci
           npm run store:check
-          SKLUBOT_LIVE_ACTIVITY=0 npx expo install @bacons/apple-targets@5.0.0
+          # Dynamic app.config.ts already declares the plugin; do not ask Expo to rewrite it.
+          npm install --no-save --package-lock=false @bacons/apple-targets@5.0.0
           npx expo prebuild -p ios --clean --no-install
           pod install --project-directory=ios
           xcodebuild -workspace ios/Sklubot.xcworkspace -scheme Sklubot -configuration Release \

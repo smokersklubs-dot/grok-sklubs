@@ -2,6 +2,21 @@ import type { Key } from "./fr";
 
 /** Textos em português do Brasil (você informal, como o tu do francês). Missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const pt: Partial<Record<Key, string>> = {
+  "notify.prefs.title": "Preferências sincronizadas",
+  "notify.prefs.hint": "Estas regras aplicam-se aos alertas remotos e web da tua conta. Os alertas locais têm definições próprias.",
+  "notify.prefs.reload": "Atualizar",
+  "notify.prefs.needs": "Pedidos de aprovação",
+  "notify.prefs.gem": "Descobertas dos companheiros",
+  "notify.prefs.reply": "Respostas concluídas",
+  "notify.prefs.routine": "Resultados das rotinas",
+  "notify.prefs.computer": "Atividade do computador",
+  "notify.prefs.nudge": "Sugestões dos companheiros",
+  "notify.prefs.announce": "Anúncios",
+  "notify.prefs.start": "Início (HH:mm)",
+  "notify.prefs.end": "Fim (HH:mm)",
+  "notify.prefs.timezone": "Fuso horário IANA",
+  "notify.prefs.deviceZone": "Usar fuso do telefone",
+  "notify.prefs.save": "Guardar horas de silêncio",
   "notify.native.title": "Notificações remotas",
   "notify.native.hint": "Recebe alertas através da Apple ou da Google mesmo quando a aplicação não está a correr.",
   "notify.native.privacy": "Os detalhes ficam no SKLUBOT. As notificações remotas substituem os alertas locais.",

@@ -13,6 +13,7 @@ import { Button, Card, ErrorNote, Field, Row, Segmented, SectionTitle, tap, text
 import { errText, useT } from "../i18n";
 import { ensurePermission, setBackgroundCheck } from "../notify";
 import { NativePushSettings } from "../notify/NativePushSettings";
+import { PushPreferences } from "../notify/PushPreferences";
 import { setNativePushEnabled } from "../notify/nativePush";
 import { liveAvailable, liveDisable, liveEnable, liveSetOnBoot, useLive } from "../live";
 import { openRelay, relayAvailable } from "../relay";
@@ -144,6 +145,7 @@ export function SettingsScreen() {
 
       <ErrorNote>{notifyError}</ErrorNote>
       <NativePushSettings />
+      <PushPreferences />
 
       {relayAvailable ? (
         <>

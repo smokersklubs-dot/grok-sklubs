@@ -2,6 +2,21 @@ import type { Key } from "./fr";
 
 /** 简体中文文本（语气亲切，与法语的 tu 对应）。 Missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const zh: Partial<Record<Key, string>> = {
+  "notify.prefs.title": "同步偏好设置",
+  "notify.prefs.hint": "这些规则适用于账户的远程和网页提醒。本地提醒使用独立设置。",
+  "notify.prefs.reload": "刷新",
+  "notify.prefs.needs": "审批请求",
+  "notify.prefs.gem": "伙伴发现",
+  "notify.prefs.reply": "已完成的回复",
+  "notify.prefs.routine": "例行任务结果",
+  "notify.prefs.computer": "电脑活动",
+  "notify.prefs.nudge": "伙伴建议",
+  "notify.prefs.announce": "公告",
+  "notify.prefs.start": "开始（HH:mm）",
+  "notify.prefs.end": "结束（HH:mm）",
+  "notify.prefs.timezone": "IANA 时区",
+  "notify.prefs.deviceZone": "使用手机时区",
+  "notify.prefs.save": "保存静默时段",
   "notify.native.title": "远程通知",
   "notify.native.hint": "即使应用未运行，也可以通过 Apple 或 Google 接收提醒。",
   "notify.native.privacy": "详细内容保留在 SKLUBOT 内，远程通知取代本地提醒。",

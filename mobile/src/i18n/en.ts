@@ -2,6 +2,21 @@ import type { Key } from "./fr";
 
 /** English texts (same keys as fr.ts; the type checks it). Wording follows web/src/i18n/en.ts where it applies. */
 export const en: Record<Key, string> = {
+  "notify.prefs.title": "Synced preferences",
+  "notify.prefs.hint": "These rules apply to remote and web alerts for your account. Local fallback alerts have their own settings.",
+  "notify.prefs.reload": "Refresh",
+  "notify.prefs.needs": "Approval requests",
+  "notify.prefs.gem": "Companion discoveries",
+  "notify.prefs.reply": "Finished replies",
+  "notify.prefs.routine": "Routine results",
+  "notify.prefs.computer": "Computer activity",
+  "notify.prefs.nudge": "Companion suggestions",
+  "notify.prefs.announce": "Announcements",
+  "notify.prefs.start": "Start (HH:mm)",
+  "notify.prefs.end": "End (HH:mm)",
+  "notify.prefs.timezone": "IANA time zone",
+  "notify.prefs.deviceZone": "Use phone time zone",
+  "notify.prefs.save": "Save quiet hours",
   "notify.native.title": "Remote notifications",
   "notify.native.hint": "Get alerts through Apple or Google even when the app is not running.",
   "notify.native.privacy": "Details stay in SKLUBOT. Remote notifications replace local alerts.",

@@ -2,6 +2,21 @@ import type { Key } from "./fr";
 
 /** Texte auf Deutsch (Du-Form, wie das französische Duzen). Missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const de: Partial<Record<Key, string>> = {
+  "notify.prefs.title": "Synchronisierte Einstellungen",
+  "notify.prefs.hint": "Diese Regeln gelten für Push- und Web-Mitteilungen deines Kontos. Lokale Hinweise haben eigene Einstellungen.",
+  "notify.prefs.reload": "Aktualisieren",
+  "notify.prefs.needs": "Freigabeanfragen",
+  "notify.prefs.gem": "Entdeckungen der Begleiter",
+  "notify.prefs.reply": "Fertige Antworten",
+  "notify.prefs.routine": "Routineergebnisse",
+  "notify.prefs.computer": "Computeraktivität",
+  "notify.prefs.nudge": "Vorschläge der Begleiter",
+  "notify.prefs.announce": "Ankündigungen",
+  "notify.prefs.start": "Beginn (HH:mm)",
+  "notify.prefs.end": "Ende (HH:mm)",
+  "notify.prefs.timezone": "IANA-Zeitzone",
+  "notify.prefs.deviceZone": "Zeitzone des Telefons verwenden",
+  "notify.prefs.save": "Ruhezeiten speichern",
   "notify.native.title": "Push-Mitteilungen",
   "notify.native.hint": "Erhalte Mitteilungen über Apple oder Google, auch wenn die App nicht läuft.",
   "notify.native.privacy": "Details bleiben in SKLUBOT. Push-Mitteilungen ersetzen lokale Hinweise.",

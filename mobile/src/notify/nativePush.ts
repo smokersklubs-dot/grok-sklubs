@@ -23,7 +23,7 @@ async function target():Promise<Target> {
 }
 export async function getNativePushStatus(client:ApiClient):Promise<NativePushStatus> {
   const t=await target();
-  return client.get<NativePushStatus>("/push/native?"+new URLSearchParams(t).toString());
+  return client.get<NativePushStatus>("/push/native?"+new URLSearchParams({platform:t.platform,appId:t.appId,environment:t.environment}).toString());
 }
 export async function setNativePushEnabled(client:ApiClient,enabled:boolean):Promise<NativePushStatus> {
   if (!client.hasSession) throw new Error("Sign in first.");

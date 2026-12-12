@@ -63,7 +63,7 @@ export function NativePushSettings() {
         right={<Switch value={selected} disabled={busy || !client} accessibilityLabel={t("notify.native.title")} onValueChange={on=>void toggle(on)} />} />
       <View style={{padding:12,gap:8}}>
         <Text style={{color:c.text2,fontSize:13}}>{t("notify.native.privacy")}</Text>
-        {selected && status && (!status.registered || !status.enabled) &&
+        {selected && (remote.failed || (status && (!status.registered || !status.enabled))) &&
           <Button variant="ghost" label={t("notify.native.reactivate")} disabled={busy} onPress={()=>void toggle(true)} />}
         {selected && notify && status?.enabled && status.available &&
           <Button variant="ghost" label={t("notify.native.test")} busy={busy} onPress={()=>Alert.alert(t("notify.native.test"),t("notify.native.testConfirm"),[
