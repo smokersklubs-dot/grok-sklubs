@@ -30,6 +30,7 @@ import { SignIn } from "./components/SignIn";
 import { EmailConfirmPage, ResetPasswordPage, takeLinkAction } from "./components/AccountRecovery";
 import { TasksView } from "./components/TasksView"; import { InboxView } from "./components/InboxView"; import { LiveDocsView } from "./components/LiveDocs";
 import { TodayView } from "./components/TodayView";
+import { HomeView } from "./components/HomeView";
 import { SurveillanceView } from "./components/SurveillanceView";
 import { CommandView } from "./components/CommandView";
 import { AnnouncementsView } from "./components/AnnouncementsView";
@@ -168,7 +169,7 @@ function Shell() {
       <SiteAnnouncementBanner />
       <UpdateReady />
       <Sidebar />
-      <ErrorBoundary area="main" resetKey={view}>{view === "developer" ? <DeveloperStudio /> : view === "design" ? <DesignStudio /> : view === "social" ? <SocialStudio /> : view === "workflow" ? <WorkflowStudio /> : view === "knowledge" ? <KnowledgeDestination /> : view === "apps" ? <AppsDestination /> : view === "tasks" ? <TasksView /> : view === "inbox" ? <InboxView /> : view === "docs" ? <LiveDocsView /> : view === "today" ? <TodayView /> : view === "command" ? <CommandView /> : view === "surveillance" && sentinel ? <SurveillanceView /> : view === "announcements" && author ? <AnnouncementsView /> : <ChatView />}</ErrorBoundary>
+      <ErrorBoundary area="main" resetKey={view}>{view === "home" ? <HomeView /> : view === "developer" ? <DeveloperStudio /> : view === "design" ? <DesignStudio /> : view === "social" ? <SocialStudio /> : view === "workflow" ? <WorkflowStudio /> : view === "knowledge" ? <KnowledgeDestination /> : view === "apps" ? <AppsDestination /> : view === "tasks" ? <TasksView /> : view === "inbox" ? <InboxView /> : view === "docs" ? <LiveDocsView /> : view === "today" ? <TodayView /> : view === "command" ? <CommandView /> : view === "surveillance" && sentinel ? <SurveillanceView /> : view === "announcements" && author ? <AnnouncementsView /> : <ChatView />}</ErrorBoundary>
       {activeArtifact && <WorkspaceDock active={activeArtifact}/>}
       {modal?.kind === "videoStudio" && <VideoStudio onClose={close}/>}
       {showSide && sideBots.map((id) => <ErrorBoundary key={id} area="side"><SideChat botId={id} /></ErrorBoundary>)}<ChatLayoutsHost />

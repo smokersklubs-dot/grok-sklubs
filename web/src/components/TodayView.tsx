@@ -40,7 +40,7 @@ function dayBefore(date: string): string {
   return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
 }
 
-function openLink(link: TodayLink | null) {
+export function openLink(link: TodayLink | null) {
   if (!link) return;
   const s = useStore.getState();
   if (link.kind === "settings") return s.openAppSettings(link.section);
@@ -250,7 +250,7 @@ function EmptyLine({ icon, title, text }: { icon: IconName; title: string; text:
   );
 }
 
-function NeedRow({ need, now, hasBot }: { need: TodayNeed; now: number; hasBot: boolean }) {
+export function NeedRow({ need, now, hasBot }: { need: TodayNeed; now: number; hasBot: boolean }) {
   const t = useT();
   const bot = useStore((s) => (need.botId ? s.bots[need.botId] : undefined));
   const kindLabel = t(`today.need.${need.kind}` as Key);
