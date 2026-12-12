@@ -84,6 +84,7 @@ export const INLINE_FR: Record<string, string> = {
   "Unknown announce choice.": "Choix d'annonce inconnu.",
   "That task does not exist.": "Cette tâche n'existe pas.",
   "That step does not exist.": "Cette étape n'existe pas.",
+  "The export is missing or has changed. You can render it again.": "L’export a disparu ou a changé. Tu peux relancer le rendu.",
   "The file was removed. You can render it again.": "Le fichier a été retiré de la bibliothèque. Tu peux relancer l’export.",
   "The server interrupted multiple attempts. You can retry this export.": "Le serveur a interrompu plusieurs rendus. Tu peux relancer cet export.",
   "Eight renders are already waiting on this desktop.": "Huit rendus sont déjà en attente sur ce bureau.",

@@ -9266,6 +9266,8 @@ export const fr: Dict = {
   "studio.technique.canvas-animation": "Flux de particules",
   "studio.technique.expressive-character": "Personnage expressif",
   "studio.technique.moving-paint": "Peinture en mouvement",
+  "studio.technique.amethyst": "Améthyste · Affiches lavande",
+  "studio.applyAmethyst": "Appliquer Améthyste à tous les plans",
   "studio.technique.doodle-timelapse": "Croquis accéléré",
   "hosted.gbAmount": "{n} Go",
   "studio.style.editorial": "Éditorial",

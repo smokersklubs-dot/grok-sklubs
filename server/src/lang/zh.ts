@@ -1703,6 +1703,7 @@ export const zh: Record<string, string> = {
   "This tool has changed. Reopen its latest version.": "这个工具刚刚更新了。请重新打开最新版本。",
   "Unknown announce choice.": "未知的通知方式。",
   "That step does not exist.": "那个步骤不存在。",
+  "The export is missing or has changed. You can render it again.": "导出文件丢失或已更改。可以重新渲染。",
   "The file was removed. You can render it again.": "文件已从资料库中移除。你可以重新导出。",
   "The server interrupted multiple attempts. You can retry this export.": "服务器多次中断了渲染。你可以重新导出。",
   "Eight renders are already waiting on this desktop.": "这个桌面上已有八个渲染在排队。",

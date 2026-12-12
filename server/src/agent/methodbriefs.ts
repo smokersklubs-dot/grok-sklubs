@@ -24,9 +24,9 @@ export const briefs: Record<string, { keywords: string; fr: string; en: string }
     en: "Time cues to speech in the final edit. Split on phrases, check for overlapping cues and watch at delivery size.",
   },
   "studio-animation": {
-    keywords: "animation animer motion keyframes easing animated",
-    fr: "Fixe les poses clés et la trajectoire, puis ajuste l’accélération. Compare le départ, les transitions et la dernière image au rythme demandé.",
-    en: "Set key poses and trajectories before tuning easing. Check the first frame, transitions and final pose against the requested timing.",
+    keywords: "animation animer motion keyframes easing animated amethyst amethyste",
+    fr: "Pour Améthyste, propose une affiche verticale par phrase de 3 à 6 mots et conserve les voix existantes. Fixe les poses clés et la trajectoire, puis ajuste l’accélération. Compare le départ, les transitions et la dernière image au rythme demandé.",
+    en: "For Amethyst, plan a portrait poster per 3–6 word phrase and preserve existing voices. Set key poses and trajectories before tuning easing. Check the first frame, transitions and final pose against the requested timing.",
   },
   "tdd-et-debogage": {
     keywords: "bug débogage debugger erreur exception panne crash régression reproduire debug failing regression",

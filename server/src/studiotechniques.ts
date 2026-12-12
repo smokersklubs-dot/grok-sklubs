@@ -9,6 +9,7 @@ export const studioTechniques = [
   "expressive-character",
   "moving-paint",
   "doodle-timelapse",
+  "amethyst",
 ] as const;
 
 export type StudioTechnique = (typeof studioTechniques)[number];
@@ -19,6 +20,7 @@ export function isStudioTechnique(value: unknown): value is StudioTechnique {
 
 /** The offline demo only selects an animation when the creation request names it. */
 const demoNames: Record<StudioTechnique, RegExp> = {
+  amethyst: /\bamethyste?\b/,
   "retro-collage": /collage|papier decoupe|paper cutout/,
   "drawn-stroke": /trait par trait|stroke by stroke|handdraw/,
   "math-geometry": /geometr|manim|pythagor/,

@@ -13,8 +13,9 @@ const styleKeys = { editorial: "studio.style.editorial", capture: "studio.style.
 const cells = [0.18, 0.5, 0.82].flatMap(y => [0.18, 0.5, 0.82].map(x => ({ x, y })));
 
 /** Everything about the shot under the playhead: its picture, title, timing, presets, voice and order. */
-export function StudioShotPanel({ bot, story, index, time = 0, fr, version, busy, onPatch, onReplace, onSpeech, onMove, onAdd, onRemove }: {
+export function StudioShotPanel({ bot, story, index, time = 0, fr, version, busy, onAmethyst, onPatch, onReplace, onSpeech, onMove, onAdd, onRemove }: {
   bot: string; story: Story; index: number; time?: number; fr: boolean; version: number; busy: boolean;
+  onAmethyst?: () => void;
   onPatch: (patch: Partial<Scene>) => void; onReplace: (file: File) => void; onSpeech: (take?: SpeechTake) => void;
   onMove: (delta: number) => void; onAdd: () => void; onRemove: () => void;
 }) {
@@ -90,6 +91,8 @@ export function StudioShotPanel({ bot, story, index, time = 0, fr, version, busy
         </label>
       </div>
       <div className="studio-actions">
+        {s.technique === "amethyst" && onAmethyst && story.scenes.some(sc => sc.technique !== "amethyst") &&
+          <button type="button" className="btn btn-small" onClick={onAmethyst}>{tr("studio.applyAmethyst")}</button>}
         <button type="button" className="btn btn-small" disabled={!index} onClick={() => onMove(-1)}>← {tr("studio.earlier")}</button>
         <button type="button" className="btn btn-small" disabled={index === story.scenes.length - 1} onClick={() => onMove(1)}>{tr("studio.later")} →</button>
         <button type="button" className="btn btn-small" disabled={story.scenes.length >= MAX_SHOTS || base + 4 > MAX_PROJECT_SECONDS} onClick={onAdd}>{tr("studio.addShot")}</button>

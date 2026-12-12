@@ -13,6 +13,7 @@ import type { StudioTechnique } from "../../../server/src/studiotechniques";
 import type { StudioCaption } from "../../../server/src/studiocaptions";
 import type { StudioMotion } from "../../../server/src/studiomotion";
 import type { StudioShotPresets, StudioLook } from "../../../server/src/studiopresets";
+import { posterTitle } from "./studioAmethyst.ts";
 import { drawTechnique, kineticTitle, techniqueColors, techniqueLabels } from "./studioTechniques.ts";
 import { applyLook, compositeTransition, drawCamera, drawKineticTitle, ease, exitAlpha, scrim, seedOf, surface, trackAt, transitionAt, validBeatList, validLookId, validPresets } from "./studioPresets.ts";
 
@@ -320,7 +321,7 @@ function drawPicture(ctx: CanvasRenderingContext2D, story: Story, assets: Map<st
   ctx.fillRect(0, 0, w, h);
   const image = assets.get(scene.media);
   if (scene.technique) {
-    drawTechnique(ctx, scene.technique, w, h, p, story.title + "/" + index + "/" + scene.text, image, !!scene.text);
+    drawTechnique(ctx, scene.technique, w, h, p, story.title + "/" + index + "/" + scene.text, image, !!scene.text, index);
   } else if (image && fullBleed(scene, image)) {
     const at = (scene.mediaIn ?? 0) + Math.min(local, scene.seconds), seed = seedOf(story.title + "/" + index);
     const split = followed(scene) ? scene.track!.split : undefined;
@@ -394,6 +395,10 @@ function drawTitle(ctx: CanvasRenderingContext2D, story: Story, assets: Map<stri
     p = Math.min(1, local / scene.seconds),
     pad = Math.round(w * 0.065);
   const font = Math.floor(Math.min(w * 0.07, h * 0.098));
+  if (scene.technique === "amethyst" && !scene.textStyle) {
+    posterTitle(ctx, scene.text, w, h, p, index, scene.seconds, fade, index === story.scenes.length - 1);
+    return;
+  }
   const photo = fullBleed(scene, assets.get(scene.media));
   if (photo && scene.text.trim() && scene.textStyle !== "lower-third") scrim(ctx, w, h, fade * exitAlpha(local, scene.seconds), story.captions?.length ? 0.35 : 0.5);
   if (scene.textStyle) {

@@ -1703,6 +1703,7 @@ export const de: Record<string, string> = {
   "This tool has changed. Reopen its latest version.": "Dieses Werkzeug hat sich gerade geändert. Öffne seine neueste Version.",
   "Unknown announce choice.": "Unbekannte Ankündigungsoption.",
   "That step does not exist.": "Diesen Schritt gibt es nicht.",
+  "The export is missing or has changed. You can render it again.": "Der Export fehlt oder wurde geändert. Du kannst ihn erneut rendern.",
   "The file was removed. You can render it again.": "Die Datei wurde aus der Bibliothek entfernt. Du kannst sie erneut exportieren.",
   "The server interrupted multiple attempts. You can retry this export.": "Der Server hat mehrere Versuche unterbrochen. Du kannst diesen Export erneut starten.",
   "Eight renders are already waiting on this desktop.": "Auf diesem Desktop warten schon acht Exporte.",

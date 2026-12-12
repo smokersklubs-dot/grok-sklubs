@@ -9264,6 +9264,8 @@ export const en = {
   "studio.technique.canvas-animation": "Particle flow",
   "studio.technique.expressive-character": "Expressive character",
   "studio.technique.moving-paint": "Moving paint",
+  "studio.technique.amethyst": "Amethyst · Lavender posters",
+  "studio.applyAmethyst": "Apply Amethyst to all shots",
   "studio.technique.doodle-timelapse": "Sped-up sketch",
   "hosted.gbAmount": "{n} GB",
   "studio.style.editorial": "Editorial",

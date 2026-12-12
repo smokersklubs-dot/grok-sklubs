@@ -8140,6 +8140,8 @@ export const pt: PartialDict = {
   "studio.technique.canvas-animation": "Fluxo de partículas",
   "studio.technique.expressive-character": "Personagem expressivo",
   "studio.technique.moving-paint": "Pintura em movimento",
+  "studio.technique.amethyst": "Ametista · Cartazes lavanda",
+  "studio.applyAmethyst": "Aplicar Ametista a todos os planos",
   "studio.technique.doodle-timelapse": "Esboço acelerado",
   "hosted.gbAmount": "{n} GB",
   "studio.style.editorial": "Editorial",

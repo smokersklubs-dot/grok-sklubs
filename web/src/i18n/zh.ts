@@ -8084,6 +8084,8 @@ export const zh: PartialDict = {
   "studio.technique.canvas-animation": "粒子流",
   "studio.technique.expressive-character": "富有表情的角色",
   "studio.technique.moving-paint": "流动的颜料",
+  "studio.technique.amethyst": "紫水晶 · 薰衣草海报",
+  "studio.applyAmethyst": "对所有镜头应用紫水晶",
   "studio.technique.doodle-timelapse": "快速速写",
   "hosted.gbAmount": "{n} GB",
   "studio.style.editorial": "图文",
