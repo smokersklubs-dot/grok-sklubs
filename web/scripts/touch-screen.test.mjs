@@ -33,7 +33,7 @@ const SHOTS = process.env.TOUCH_SHOTS; // a folder: the test also saves phone sc
 before(async () => {
   if (skip) return;
   const { createServer } = await import("vite");
-  server = await createServer({ root: ROOT, logLevel: "error", server: { port: 0, strictPort: false } });
+  server = await createServer({ root: ROOT, logLevel: "error", server: { host: "127.0.0.1", port: 0, strictPort: false } });
   await server.listen();
   base = server.resolvedUrls?.local?.[0] ?? `http://localhost:${server.config.server.port}/`;
 });
@@ -50,7 +50,7 @@ async function open({ viewer = "live", control = true, width = 390, height = 844
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(`${base}?dev=gallery&embed=1&section=ecran&lang=fr&viewer=${viewer}&control=${control ? 1 : 0}`, { waitUntil: "networkidle" });
+  await page.goto(`${base}?dev=gallery&embed=1&section=ecran&lang=fr&viewer=${viewer}&control=${control ? 1 : 0}`, { waitUntil: "domcontentloaded", timeout: 90000 });
   if (viewer === "live") await page.waitForFunction(() => { const c = document.querySelector(".live-screen canvas"); return !!c && c.width === 1280 && (window.__sklubotRealScreen || (!!window.__vnc && window.__vnc.encodings.length > 0)); }, null, { timeout: 15000 });
   else await page.waitForFunction(() => { const i = document.querySelector(".viewer-shot img"); return !!i && i.naturalWidth > 0; }, null, { timeout: 15000 });
   await page.waitForTimeout(300);
@@ -402,15 +402,22 @@ test("a background tab pauses the stream, it comes back with the tab; closing th
 test("screenshot mode (no live stream): a tap clicks at the screenshot's pixel, a drag scrolls, a long press says there is no right click", { skip }, async () => {
   const { ctx, page, cdp } = await open({ viewer: "shot" });
   const calls = () => page.evaluate(() => window.__viewerCalls.filter((c) => c.path.endsWith("/screen/input")).map((c) => c.body));
-  await tap(cdp, await at(page, 160, 100));
-  await sleep(200);
+  // Full-screen exit can leave a moving screenshot. Wait for the real hit
+  // target and for the recorded input instead of guessing the runner speed.
+  await page.evaluate(() => document.fonts.ready);
+  await page.locator(".viewer-shot:not(.is-full) .ts.is-control .ts-viewport").tap({ trial: true });
+  const point = await at(page, 160, 100);
+  await page.touchscreen.tap(point.x, point.y);
+  await page.waitForFunction(() => window.__viewerCalls.some(c => c.path.endsWith("/screen/input")), null, { timeout: 5000 });
   let c = await calls();
   assert.equal(c.length, 1);
   assert.equal(c[0].type, "click");
   near(c[0], { x: 160, y: 100 }, 1, "screenshot tap");
   await drag(cdp, await at(page, 160, 150), { ...(await at(page, 160, 150)), y: (await at(page, 160, 150)).y - 100 });
-  await sleep(300);
+  await page.waitForFunction(() => window.__viewerCalls.some(c => c.path.endsWith("/screen/input") && c.body.type === "scroll"), null, { timeout: 5000 });
+  await sleep(300); // allow the wheel queue to drain before checking the long press
   c = await calls();
+  assert.equal(c.filter(call => call.type === "click").length, 1, "no delayed duplicate click");
   assert.equal(c.at(-1).type, "scroll");
   assert.ok(c.at(-1).dy > 0, "finger up: scroll down");
   const n = c.length;
