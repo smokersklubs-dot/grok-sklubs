@@ -78,6 +78,11 @@ test("all supplied production skills open in two accounts without installing the
       assert.equal(skill.isError, undefined, skill_id);
       assert.ok(skill.content.length > 300, skill_id);
     }
+    const helper = await videoWorkflowTool.run({ skill_id: "skill-distill", skill_file: "verifier-export.mjs" }, context);
+    assert.equal(helper.isError, undefined);
+    assert.match(helper.content, /ffprobe/);
+    const missing = await videoWorkflowTool.run({ skill_id: "skill-distill", skill_file: "../NOTICE" }, context);
+    assert.equal(missing.isError, true);
     assert.equal((await videoWorkflowTool.run({ skill_id: "../secret" }, context)).isError, true);
   }
 });
