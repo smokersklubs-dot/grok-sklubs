@@ -1,0 +1,3 @@
+skill-distill — adapted from Skill Distill, © 2026 Sybil Solutions, MIT.
+Source: https://github.com/sybil-solutions/skill-distill/tree/4c3b307096aea36ecd6cffddf52d1b415cf63d68/skills/skill-distill
+Modified for Sklubot (2026-12-12): French and English operator procedures using per-bot skill review, reference artifacts and video delivery. The optional local index uses original Sklubot code.
