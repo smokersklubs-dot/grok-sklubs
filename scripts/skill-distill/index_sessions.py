@@ -49,14 +49,14 @@ def jsonl_messages(path, source):
                 continue
             if source == "Codex" and row.get("type") == "response_item":
                 p = row.get("payload", {})
-                if p.get("type") == "message" and p.get("role") == "assistant" and p.get("channel") in (None, "final", "commentary") and p.get("phase") in (None, "final_answer", "commentary"):
+                if p.get("type") == "message" and p.get("role") == "assistant" and p.get("recipient") in (None, "all") and p.get("channel") in (None, "final", "commentary") and p.get("phase") in (None, "final_answer", "commentary"):
                     for part in p.get("content") or []:
                         if isinstance(part, dict) and part.get("type") in ("text", "output_text"):
                             yield i, part.get("text", "")
             elif ((source == "Claude" and row.get("type") == "assistant")
                   or (source == "pi/omp" and row.get("type") == "message")):
                 m = row.get("message") or {}
-                if row.get("isMeta") or m.get("role") != "assistant":
+                if row.get("isMeta") or row.get("isSidechain") or row.get("isCompactSummary") or m.get("role") != "assistant":
                     continue
                 for part in m.get("content") or []:
                     if isinstance(part, dict) and part.get("type") == "text":
@@ -117,6 +117,8 @@ def collect(home, output, imports=None):
         ("pi/omp", home / ".omp/agent/sessions", "*.jsonl"),
     ]:
         for path in sorted(folder.rglob(pattern)):
+            if "subagents" in path.relative_to(folder).parts:
+                continue
             add(source, path, jsonl_messages(path, source))
     # Antigravity's walkthrough is an authored deliverable. The internal conversation is not read.
     for flavor in ("antigravity", "antigravity-cli"):
