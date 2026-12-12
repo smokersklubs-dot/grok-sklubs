@@ -111,6 +111,22 @@ def duck_commands(index, points, temp):
     return f",asendcmd=f='{commands}',volume@duck{index}=volume={points[0][1]:.6f}"
 
 
+def level_filter(clip):
+    """Sum clamped linear ramps in source time. Apply after tempo and before delay and ducking."""
+    levels = clip.get("levels")
+    if not levels:
+        return ""
+    start, speed = float(clip["inPoint"]), float(clip.get("speed", 1))
+    terms = [str(float(levels[0]["gain"]))]
+    for a, b in zip(levels, levels[1:]):
+        delta = float(b["gain"]) - float(a["gain"])
+        length = float(b["t"]) - float(a["t"])
+        offset = start - float(a["t"])
+        terms.append(f"({delta})*clip((t*{speed}+({offset}))/{length},0,1)")
+    expr = "+".join(terms)
+    return f"volume='clip({expr},0,1)':eval=frame,"
+
+
 def mix_tracks(clips, inputs, total, temp, ducking=None):
     args, chains, labels = [], [], []
     for index, clip in enumerate(clips):
@@ -120,7 +136,7 @@ def mix_tracks(clips, inputs, total, temp, ducking=None):
         delay = round(clip["start"] * 48000)
         duck = duck_commands(index, ducking["points"], temp) if ducking and clip.get("duck") in ducking["tracks"] else ""
         chains.append(f"[{index}:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,"
-                      f"asetpts=PTS-STARTPTS,{tempo(clip)}volume={clip.get('volume', 1)},adelay={delay}S:all=1{duck}[a{index}]")
+                      f"asetpts=PTS-STARTPTS,{tempo(clip)}{level_filter(clip)}volume={clip.get('volume', 1)},adelay={delay}S:all=1{duck}[a{index}]")
         labels.append(f"[a{index}]")
     chains.append("".join(labels) + f"amix=inputs={len(clips)}:normalize=0,apad[mixed]")
     result = temp / "soundtrack.wav"

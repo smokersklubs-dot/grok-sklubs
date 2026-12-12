@@ -389,7 +389,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
         onBusy={setBusy} onSeek={previewAt} onChange={clips => update(clips.length ? { ...model, clips } : (({ clips: _c, ...rest }) => rest)(model), "clips")} />
       {current?.kind === "clip" && editable && (() => {
         const selectedClip = model.clips?.find(c => c.id === current.id);
-        return selectedClip && <StudioClipTools key={selectedClip.id} bot={bot} story={model} clip={selectedClip} time={time}
+        return selectedClip && <StudioClipTools key={selectedClip.id} bot={bot} story={model} clip={selectedClip} time={time} source={() => player.current?.source?.(selectedClip.id)}
           onChange={(next, tag) => update(next, tag)} onSeek={previewAt} onBusy={setBusy} />;
       })()}
       {current?.kind === "clip" && <StudioKeyframes story={model} id={current.id} time={time} editable={editable && !busy}
