@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { COMPANION_SHAPES, COMPANION_COLORS, COMPANION_IDS, COMPANION_COLOR_FAMILIES, companionColorsOf, companionOf, splitCompanion } from "../../server/src/companions.ts";
 
 import { ANIMATED_COMPANIONS, COMPANION_MOODS, KEY_MOODS, companionLoop, companionMood } from "../../server/src/clientshared/companionAnimation.ts";
+import { COMPANION_ARCHIVE_KEYS } from "../../server/src/companionArchives.ts";
 
 const base = new URL("../public/companions/", import.meta.url);
 
@@ -77,21 +78,26 @@ test("animated assets: actual identity coverage across both resolutions", (t) =>
   t.diagnostic("Without any enriched loops: " + COMPANION_IDS.filter(id => !moods.has(id)).join(", "));
 });
 
-test("shared Web and Android manifest matches every bundled loop exactly", () => {
-  const expected = Object.entries(ANIMATED_COMPANIONS).flatMap(([id, moods]) => {
-    assert.ok(COMPANION_IDS.includes(id), id);
-    for (const mood of moods) {
-      assert.ok(COMPANION_MOODS.includes(mood), mood);
-      assert.equal(companionLoop(id, mood), mood);
-    }
-    for (const mood of KEY_MOODS) assert.ok(moods.includes(mood), id + ":" + mood);
-    return moods.map(mood => id + "-" + mood + ".webp");
-  }).sort();
+test("shared Web and Android manifest: bundled loops exact, every other loop covered by the R2 vault", () => {
+  // Bundled in web/public: coeur-menthe's full set + the 16 key loops of the three other pilots.
+  const bundled = { "coeur-menthe": COMPANION_MOODS, "boule-violet": KEY_MOODS, "flamme-orange": KEY_MOODS, "etoile-jaune": KEY_MOODS };
+  const expectedBundled = Object.entries(bundled).flatMap(([id, moods]) => moods.map(mood => id + "-" + mood + ".webp")).sort();
   for (const px of [96, 256]) {
     const actual = readdirSync(new URL("anim/" + px + "/", base)).filter(x => x.endsWith(".webp")).sort();
-    assert.deepEqual(actual, expected);
+    assert.deepEqual(actual, expectedBundled);
   }
-  assert.equal(companionLoop("coeur-rose", "idle"), null);
+  // Declared: every companion plays the key loops (coeur-menthe its full set); each declared
+  // loop is either bundled or carried by that companion's R2 archive (companions-r2.ts).
+  assert.deepEqual(Object.keys(ANIMATED_COMPANIONS).sort(), [...COMPANION_IDS].sort(), "manifest mirrors the catalogue exactly");
+  for (const id of COMPANION_IDS) {
+    const moods = ANIMATED_COMPANIONS[id];
+    assert.ok(moods, id);
+    for (const mood of KEY_MOODS) assert.ok(moods.includes(mood), id + ":" + mood);
+    for (const mood of moods) assert.equal(companionLoop(id, mood), mood);
+    assert.ok(bundled[id] || COMPANION_ARCHIVE_KEYS[id], id + ": bundled or in the R2 vault");
+  }
+  assert.deepEqual(ANIMATED_COMPANIONS["coeur-menthe"], COMPANION_MOODS);
+  assert.equal(companionLoop("coeur-rose", "idle"), "idle");
   assert.equal(companionLoop("boule-violet", "look_up"), null);
   assert.equal(companionLoop("etoile-jaune", companionMood("speaking")), "talk");
   assert.equal(companionMood("working"), "think");

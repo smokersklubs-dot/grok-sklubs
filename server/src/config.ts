@@ -237,6 +237,14 @@ export const config = {
   xaiSearchModel: process.env.XAI_SEARCH_MODEL ?? "grok-4.7",
   telegramApi: (process.env.TELEGRAM_API_URL ?? "https://api.telegram.org").replace(/\/$/, ""),
   webDist: path.join(ROOT, "web", "dist"),
+  /**
+   * Companion loops vault (companions-r2.ts): the private R2 bucket holding the verified FIN03
+   * archive zips, and the Cloudflare account/token used to read them. Empty account or token
+   * keeps the fallback off (bundled loops only; every other companion shows its still picture).
+   */
+  companionsR2Bucket: (process.env.COMPANIONS_R2_BUCKET ?? "sklubot-assets").trim() || "sklubot-assets",
+  cloudflareAccountId: (process.env.CLOUDFLARE_ACCOUNT_ID ?? "").trim(),
+  cloudflareApiToken: process.env.CLOUDFLARE_API_TOKEN ?? "",
   // ── Wave 6 ──
   /** Seats a new workspace starts with, and the most an owner may set. */
   workspaceSeats: Math.max(1, num("WORKSPACE_SEATS", 10)),
