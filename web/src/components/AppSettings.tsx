@@ -438,7 +438,6 @@ export function ConnectorsSection() {
       <div className="action-row">
         <div>
           <p className="action-title">{connectors ? tn("count.app", connectors.length + (native?.accounts.length ?? 0)) : t("settings.section.connectors")}</p>
-          <p className="muted small">{t("apps.hint")}</p>
         </div>
         <button type="button" className="btn btn-small" onClick={manage}>{t("apps.manage")}</button>
       </div>

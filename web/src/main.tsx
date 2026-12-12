@@ -11,6 +11,7 @@ import "./styles/panels.css";
 import "./styles/today.css";
 import "./styles/signature.css";
 import "./styles/xfield-unified.css";
+import "./styles/adaptive.css";
 import { startCustomTheme } from "./lib/customtheme";
 import { localeReady } from "./i18n";
 import { listenForInstallPrompt } from "./lib/installprompt";
