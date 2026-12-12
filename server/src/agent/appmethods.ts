@@ -8,6 +8,7 @@ import { sectionsOf } from "../skillhealth.js";
 import { guideIndex, findGuide } from "./guides.js";
 import { individualMethods, designReferences, guideKey } from "./workmethods.js";
 import { briefs } from "./methodbriefs.js";
+import { contextualMethods } from "./methodcues.js";
 import { tokenize } from "./recall.js";
 import type { Trigger } from "./turn-request.js";
 
@@ -44,11 +45,12 @@ export function rankMethods(query: string, search = false) {
   const words = [...terms(query)].slice(0, 48);
   const key = guideKey(query.slice(0, 2400));
   if (!key) return [];
+  const contextual = contextualMethods(key);
   const matches: { entry: Entry; score: number }[] = [];
   for (const entry of methods()) {
     if (!search && entry.source === "reference") continue;
     const exact = entry.id === key || guideKey(entry.title.en) === key || guideKey(entry.title.fr) === key;
-    let score = exact ? 1000 : 0;
+    let score = exact ? 1000 : contextual.has(entry.id) ? 36 : 0;
     for (const word of words) {
       if (entry.keywords.has(word)) score += 12;
       else if (entry.names.has(word)) score += 5;
