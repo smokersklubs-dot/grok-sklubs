@@ -53,6 +53,7 @@ import { higgsfieldFor } from "./agent/tools.js"; import { registerMediaRoutes }
 import { dropRecording, noteInput, recording, retryRecording, saveRecording, startRecording, stopRecording } from "./teach.js";
 import { dayBound, searchMessages } from "./convsearch.js"; import { searchFiles, searchRoutines } from "./globalsearch.js";
 import { registerMemoryNoteRoutes } from "./memoryroutes.js";
+import { registerKnowledgeRoutes } from "./knowledgeroutes.js";
 import { approvals, account, audit, auditList, bots, clip, feedback, history, memories, pages, policies, publicBot, publicVault, rows, sections, settings, sha256, skills, skillText, tasks, users, vault, type BotRecord, type UserRecord, type VaultFields } from "./store.js";
 import { controlRequest, finishTakeover, holdControl, releaseControl } from "./takeover.js";
 import { fitScreen, resetScreen } from "./screenfit.js";
@@ -1195,6 +1196,7 @@ api.post("/bots/:id/memories", async (c) => {
   return c.json({ memory });
 });
 registerMemoryNoteRoutes(api); // edit (with history), « Oublier » into the bin, « Annuler », history: memoryroutes.ts
+registerKnowledgeRoutes(api); // FIN03 Pixel Close: read-only projection of existing account-scoped sources
 
 api.post("/bots/:id/consolidate", async (c) => {
   const bot = ownAgent(c);

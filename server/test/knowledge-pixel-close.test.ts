@@ -1,0 +1,70 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { test, after } from "node:test";
+
+const dir = mkdtempSync(path.join(tmpdir(), "sklubot-knowledge-"));
+process.env.DATA_DIR = dir;
+process.env.SESSION_SECRET = "test-secret-test-secret-knowledge";
+process.env.NO_SCHEDULER = "1";
+process.env.COMPUTER = "browser";
+process.env.OPEN_SIGNUP = "1";
+process.env.EMAIL_VERIFICATION = "0";
+process.env.PUBLIC_URL = "https://bots.example.test";
+for (const k of ["ALLOWED_EMAILS", "SETUP_CODE", "SKLUBOT_SETUP_CODE", "HOSTED_MODE", "MAX_BOTS"]) delete process.env[k];
+
+const { api } = await import("../src/routes.js");
+const { bots, memories, rows } = await import("../src/store.js");
+const { provenanceOf } = await import("../src/knowledgeroutes.js");
+const jars = new Map<string, string>();
+
+async function call(who: string, method: string, url: string, body?: unknown) {
+  const res = await api.request(url, { method, headers: { "content-type": "application/json", origin: process.env.PUBLIC_URL!, host: "bots.example.test", cookie: jars.get(who) ?? "" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const cookie = res.headers.get("set-cookie");
+  if (cookie?.startsWith("sklubot")) jars.set(who, cookie.split(";")[0]!);
+  return { status: res.status, cache: res.headers.get("cache-control"), json: await res.json().catch(() => null) as any };
+}
+after(() => rmSync(dir, { recursive: true, force: true }));
+
+test("knowledge uses real account sources, refuses strangers and preserves provenance", async () => {
+  assert.equal((await call("anon", "GET", "/knowledge")).status, 401);
+  const a = await call("a", "POST", "/auth/signup", { email: "knowledge-a@example.com", name: "Owner A", password: "password-1" });
+  const b = await call("b", "POST", "/auth/signup", { email: "knowledge-b@example.com", name: "Owner B", password: "password-2" });
+  assert.equal(a.status >= 200 && a.status < 300, true);
+  assert.equal(b.status >= 200 && b.status < 300, true);
+  const ownerId = a.json.user.id as string;
+  const foreignId = b.json.user.id as string;
+  const ownerBot = bots.list(ownerId).find(x => x.kind === "agent") ?? bots.create(ownerId, { name: "Owner bot" });
+  const foreignBot = bots.list(foreignId).find(x => x.kind === "agent") ?? bots.create(foreignId, { name: "Foreign bot" });
+  const quote = "orchid sentinel original private phrase";
+  rows.append(ownerBot, { kind: "message", role: "user", text: quote });
+  rows.append(ownerBot, { kind: "message", role: "assistant", text: quote });
+  const note = memories.add(ownerBot.id, "orchid private note", "chat", { quote });
+  memories.add(foreignBot.id, "foreign orchid secret");
+  const sourceId = "memory-" + ownerBot.id;
+  const catalogue = await call("a", "GET", "/knowledge");
+  assert.equal(catalogue.status, 200);
+  assert.equal(catalogue.cache, "no-store");
+  assert.ok(catalogue.json.sources.some((s: any) => s.id === sourceId));
+  assert.ok(!catalogue.json.sources.some((s: any) => s.botId === foreignBot.id));
+  const page = await call("a", "GET", "/knowledge/sources/" + sourceId);
+  assert.equal(page.status, 200);
+  assert.ok(page.json.items.some((i: any) => i.id === note.id && i.provenance.kind === "message"));
+  assert.equal((await call("b", "GET", "/knowledge/sources/" + sourceId)).status, 404);
+  assert.equal((await call("a", "GET", "/knowledge/sources/memory-" + foreignBot.id)).status, 404);
+  const hits = await call("a", "GET", "/knowledge/search?q=orchid");
+  assert.equal(hits.status, 200);
+  assert.ok(hits.json.hits.some((h: any) => h.sourceId === sourceId && h.excerpt === note.text));
+  assert.ok(!JSON.stringify(hits.json).includes("foreign orchid secret"));
+  assert.equal(provenanceOf(note).kind, "message");
+  const echo = "assistant only source never said by user";
+  rows.append(ownerBot, { kind: "message", role: "assistant", text: echo });
+  const echoNote = memories.add(ownerBot.id, "echo note", "chat", { quote: echo });
+  assert.equal(provenanceOf(echoNote).ref, null);
+  const duplicate = "duplicate quote from two user messages";
+  rows.append(ownerBot, { kind: "message", role: "user", text: duplicate });
+  rows.append(ownerBot, { kind: "message", role: "user", text: duplicate });
+  const duplicateNote = memories.add(ownerBot.id, "ambiguous note", "chat", { quote: duplicate });
+  assert.equal(provenanceOf(duplicateNote).ref, null);
+});
