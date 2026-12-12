@@ -24,6 +24,7 @@ const la = await import("../src/liveactivity.js");
 const { taskActivityState, parseStopUrl, stopUrl } = await import("../src/clientshared/taskactivity.js");
 const { setLive, clearLive } = await import("../src/bus.js");
 const { bots } = await import("../src/store.js");
+const { companionFor } = await import("../src/companions.js");
 
 const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
 const keyFile = path.join(dir, "AuthKey_TEST.p8");
@@ -127,6 +128,7 @@ test("routes: refused while off, then a token follows the bot's live state to th
   assert.equal(first.headers["apns-priority"], "10");
   assert.equal(first.body.aps.event, "update");
   assert.equal(first.body.aps["content-state"].step, "Lit la page");
+  assert.equal(first.body.aps["content-state"].companionId, companionFor(bots.owned(userId, botId)!));
   // A new step within 15 s is held back, not lost.
   setLive(userId, botId, { activity: { kind: "browsing", detail: "Ouvre le site", since: Date.now() }, steps: 2 });
   await tick();

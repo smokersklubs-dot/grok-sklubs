@@ -14,7 +14,10 @@
 import { requireOptionalNativeModule } from "expo";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
+import { companionFor } from "../../server/src/companions";
 import { sameState, stopUrl, taskActivityState, type LiveLike, type TaskActivityState } from "../../server/src/clientshared/taskactivity";
+
+type ActivityBot = { name: string; shape?: string | null; color?: string | null; character?: { companion?: unknown } | null };
 
 export interface StartAttributes { botId: string; botName: string; thread: number; stopUrl: string; stopLabel: string; runningLabel: string; waitingLabel: string }
 interface Sub { remove(): void }
@@ -52,13 +55,13 @@ export function threadsOf(live: LiveLike): number[] {
  * What to do so the Live Activities on screen match the bots' live state: start the new tasks, update the changed ones,
  * end the finished ones. At most `max` at once (the most recent tasks win; iOS also limits how many an app may show).
  */
-export function plan(shown: Map<string, Shown>, bots: Record<string, { name: string }>, lives: Record<string, LiveLike>, label: (kind: string) => string, max = 3): Action[] {
+export function plan(shown: Map<string, Shown>, bots: Record<string, ActivityBot>, lives: Record<string, LiveLike>, label: (kind: string) => string, max = 3): Action[] {
   const wanted = new Map<string, { botId: string; thread: number; state: TaskActivityState }>();
   for (const [botId, live] of Object.entries(lives)) {
     if (!bots[botId]) continue;
     for (const thread of threadsOf(live)) {
       const state = taskActivityState(live, thread, label);
-      if (state) wanted.set(keyOf(botId, thread), { botId, thread, state });
+      if (state) wanted.set(keyOf(botId, thread), { botId, thread, state: { ...state, companionId: companionFor(bots[botId]) } });
     }
   }
   const keep = [...wanted.entries()].sort((a, b) => (shown.has(b[0]) ? 1 : 0) - (shown.has(a[0]) ? 1 : 0) || b[1].state.startedAt - a[1].state.startedAt).slice(0, max);
@@ -107,7 +110,7 @@ export function createLiveActivities(nat: LiveActivityNative | null = native, bu
       return serverOn;
     },
     /** Applies `plan`; one pass at a time, in order. */
-    sync(bots: Record<string, { name: string }>, lives: Record<string, LiveLike>, texts: Texts): Promise<void> {
+    sync(bots: Record<string, ActivityBot>, lives: Record<string, LiveLike>, texts: Texts): Promise<void> {
       if (!on() || !serverOn) return busy;
       busy = busy.then(async () => {
         try { if (!nat!.areEnabled()) return; } catch { return; }

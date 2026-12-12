@@ -7,7 +7,8 @@ import { sameState, taskActivityState, type TaskActivityState } from "./clientsh
 import { q } from "./db.js";
 import { fail } from "./routeinput.js";
 import type { BotRecord, UserRecord } from "./store.js";
-import { now } from "./store.js";
+import { bots, now } from "./store.js";
+import { companionFor } from "./companions.js";
 
 /**
  * L177 — iPhone Live Activity: the server keeps a bot's running task up to date on the Lock Screen and in the Dynamic
@@ -175,7 +176,11 @@ function watch(userId: string) {
   if (watches.has(userId)) return;
   watches.set(userId, subscribe(userId, (e) => {
     if (e.type !== "live") return;
-    for (const row of q.all<TokenRow>("SELECT * FROM live_activity_tokens WHERE user_id = ? AND bot_id = ?", userId, e.botId)) void sync(row, taskActivityState(e.live, row.thread));
+    const bot = bots.owned(userId, e.botId);
+    for (const row of q.all<TokenRow>("SELECT * FROM live_activity_tokens WHERE user_id = ? AND bot_id = ?", userId, e.botId)) {
+      const state = bot ? taskActivityState(e.live, row.thread) : null;
+      void sync(row, state && bot ? { ...state, companionId: companionFor(bot) } : null);
+    }
   }));
 }
 function dropWatchIfIdle(userId: string) {

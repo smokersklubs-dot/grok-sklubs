@@ -49,3 +49,6 @@ credentials.json
 /dist/*.aab
 /dist/*.idsig
 /e2e-out
+
+# LIVE01: native derivatives of official portraits; never commit generated assets.
+/.live-companions-generated/

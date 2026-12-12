@@ -21,6 +21,8 @@ export interface TaskActivityState {
   startedAt: number;
   /** The bot waits for the user (an approval, a question). */
   awaiting: boolean;
+  /** Optional for older iOS builds. Canonical official portrait id, never a URL or image bytes. */
+  companionId?: string;
 }
 
 /** The part of the server's `Live` (shared.ts) this needs; structural so the mobile app can pass its own copy. */
@@ -60,7 +62,7 @@ export function taskActivityState(live: LiveLike, thread = 0, label: (kind: stri
 }
 
 export const sameState = (a: TaskActivityState | null, b: TaskActivityState | null) =>
-  !!a && !!b && a.step === b.step && a.steps === b.steps && a.startedAt === b.startedAt && a.awaiting === b.awaiting;
+  !!a && !!b && a.step === b.step && a.steps === b.steps && a.startedAt === b.startedAt && a.awaiting === b.awaiting && a.companionId === b.companionId;
 
 /** The "Stop" link of the Live Activity: opens the app, which asks before stopping (App.tsx). */
 export const stopUrl = (botId: string, thread = 0) => `sklubot://stop/${encodeURIComponent(botId)}?thread=${Math.max(0, Math.floor(thread))}`;

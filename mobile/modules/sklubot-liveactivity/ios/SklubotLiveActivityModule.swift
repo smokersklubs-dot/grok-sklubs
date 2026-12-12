@@ -21,6 +21,7 @@ struct SklubotTaskAttributes: ActivityAttributes {
     /// Seconds since 1970 (not a Date: the server's JSON is decoded with the default strategies).
     var startedAt: Double
     var awaiting: Bool
+    var companionId: String?
   }
 
   var botId: String
@@ -47,9 +48,10 @@ struct StateRecord: Record {
   @Field var steps: Int = 0
   @Field var startedAt: Double = 0
   @Field var awaiting: Bool = false
+  @Field var companionId: String? = nil
 
   func toState() -> SklubotTaskAttributes.ContentState {
-    SklubotTaskAttributes.ContentState(step: step, steps: steps, startedAt: startedAt, awaiting: awaiting)
+    SklubotTaskAttributes.ContentState(step: step, steps: steps, startedAt: startedAt, awaiting: awaiting, companionId: companionId)
   }
 }
 

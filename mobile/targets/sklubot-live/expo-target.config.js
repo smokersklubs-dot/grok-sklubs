@@ -4,6 +4,8 @@
  * build only with SKLUBOT_LIVE_ACTIVITY=1 (app.config.ts). Properties from that package's README ("Target config").
  * @type {import('@bacons/apple-targets/app.plugin').Config}
  */
+const { prepareCompanionImages } = require("../../scripts/live-companion-assets.cjs");
+
 module.exports = {
   type: "widget",
   name: "SklubotLive",
@@ -11,7 +13,8 @@ module.exports = {
   // Appended to the app's bundle identifier: <bundle id>.live
   bundleIdentifier: ".live",
   deploymentTarget: "16.4",
-  frameworks: ["SwiftUI", "WidgetKit", "ActivityKit"],
+  frameworks: ["SwiftUI", "WidgetKit", "ActivityKit", "UIKit"],
+  images: prepareCompanionImages(__dirname),
   colors: {
     $accent: "#1d5bff",
     $widgetBackground: { color: "#f5f6f7", darkColor: "#050607" },
