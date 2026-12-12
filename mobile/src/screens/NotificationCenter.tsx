@@ -83,7 +83,7 @@ export function NotificationCenterScreen() {
         keyExtractor={i => String(i.id)}
         refreshControl={<RefreshControl refreshing={refreshing} tintColor={c.text2} colors={[c.brand]} onRefresh={async () => { setRefreshing(true); await load(); if (current()) setRefreshing(false); }} />}
         contentContainerStyle={{ padding: 16, paddingTop: 0, paddingBottom: insets.bottom + 24, gap: 10, flexGrow: 1 }}
-        ListEmptyComponent={error ? null : <Empty icon="bell" title={t("notify.history.empty")} />}
+        ListEmptyComponent={error ? undefined : <Empty icon="bell" title={t("notify.history.empty")} />}
         renderItem={({ item }) => {
           const bot = item.botId ? bots[item.botId] : undefined;
           return <Card style={{ padding: 12, borderColor: item.read ? c.border : c.brand }}>
