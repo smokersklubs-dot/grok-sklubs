@@ -8037,6 +8037,7 @@ export const pt: PartialDict = {
   "research.completed": "Concluído",
   "research.questionsProcessed": "perguntas tratadas",
   "research.evidence": "com fontes",
+  "research.revisitGaps": "Repetir perguntas sem fontes ({n})",
   "research.resumeFromCheckpoint": "Retomar da última etapa",
   "research.sourcesRead": "fontes lidas",
   "research.pending": "Pendente",

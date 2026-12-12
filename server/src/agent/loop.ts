@@ -8,7 +8,8 @@ import { methodForTurn } from "./appmethods.js";
 import { type Trigger, interruptedTrigger, threadOf, startsTainted, triggerMessage, needsWorkReport, missingReportText, noteMissingReport } from "./turn-request.js";
 import { setRelayAsker } from "../egress.js";
 import { connectors } from "../connectors.js";
-import { defaultModelRef, modelAvailable, modelLabel, ProviderError, resolveModel, validateToolInput, type TurnResult, type Block, type ChatMessage, type Effort, type TextBlock, type ToolResultBlock, type ToolSpec, type ToolUseBlock } from "../llm/index.js";
+import { directCpuCommand } from "./cpucommand.js";
+import { QWEN_PRIVATE_ID, defaultModelRef, modelAvailable, modelLabel, ProviderError, resolveModel, validateToolInput, type TurnResult, type Block, type ChatMessage, type Effort, type TextBlock, type ToolResultBlock, type ToolSpec, type ToolUseBlock } from "../llm/index.js";
 import { automaticFreeBackups, freeQuotaDelay, freeRelayNotice, freeRouteCooldown, freeUnavailableDelay, pauseFreeRoute } from "../free-model-relay.js";
 import { noteModelSwitch } from "../modelswitches.js";
 import { tr } from "../i18n.js";
@@ -68,7 +69,7 @@ import { noteTurnFailure } from "../sentinel/signals.js";
 import { handleFailure, noteFallback, noteTurnOk } from "./failures.js"; import { blockedSummary, blockedToolOutput, postBusyNotice } from "./computerblock.js";
 import { attendedTrigger } from "./attended.js"; import { prepareMeaningRecall } from "./semanticrecall.js"; // usage caps: moved out of this file; recall by meaning (option)
 export { attendedTrigger };
-import { holdForLimit, limitNote, noteLimitFallback, subLimitFor, waitForSubscription } from "./sublimit.js"; import { holdNoBrain } from "./heldfirst.js"; import { planGate } from "./planmode.js"; import { noteStopped } from "./stoprecap.js"; import { feedbackNote, turnNotes } from "./turnnotes.js"; import { afterEngineTimeout } from "./timeoutresume.js"; // L59 L79 L63 L72
+import { holdForLimit, limitNote, noteLimitFallback, subLimitFor, waitForSubscription } from "./sublimit.js"; import { holdNoBrain } from "./heldfirst.js"; import { planGate, planModeOn } from "./planmode.js"; import { noteStopped } from "./stoprecap.js"; import { feedbackNote, turnNotes } from "./turnnotes.js"; import { afterEngineTimeout } from "./timeoutresume.js"; // L59 L79 L63 L72
 import { callSignal, EngineGone, endWatch, isWatchStop, takeSwitch, TurnStalled, watchKind, watchNextModel, watchOutput, watchTool, watchTurn, watchWait, type WatchHandle } from "./watch.js";
 
 /** A skill the user asked for with "/skill <name>" in the composer. */
@@ -122,6 +123,7 @@ interface PausedTurn {
 export interface RemoteTool { connectorId: string; connectorName: string; remoteName: string; readOnly: boolean; destructive?: boolean; command?: boolean; native?: { accountId: string; risk: Risk; label: string } }
 
 export interface Turn {
+  cpuCommand?: ToolUseBlock;
   /** Subscription conversations for a Bot API key or workspace member have their own history. */
   engineCaller?: string;
   bot: BotRecord;
@@ -709,6 +711,12 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       const scoped = turn.ruleScope.routineId ? rules.scopedFor(user.id, bot.id, turn.ruleScope) : [];
       if (trigger.kind === "user") for (const h of hostsIn(trigger.text)) turn.hosts.add(h);
       const extra = await drainSteering(bot, turn);
+      if (!extra.length && !turn.tainted && !goalRound && !depth && turn.origin === "user" &&
+          turn.modelRef.startsWith(QWEN_PRIVATE_ID + ":") && planModeOn(bot.id, thread) === null) {
+        const cmd = directCpuCommand(trigger);
+        if (cmd && turn.builtin.has(cmd.name) && !bot.disabledTools.includes(cmd.name === "video_studio_create" ? "pages" : "web"))
+          turn.cpuCommand = cmd;
+      }
       // The time travels with each message instead of sitting in the system prompt, so that prompt stays identical and cached.
       const ruleNote = scoped.length ? `[Rules ${user.name} set for this routine (their own words — follow them; a rule that says to ask first wins):\n${scoped.map((r) => `- ${r.text}`).join("\n")}]\n` : "";
       const stamped = `${stampLine(user.id)}\n${ruleNote}${goalLine}${memberPrefsNote(bot, trigger)}${triggerMessage(trigger, reportLanguageFor(trigger.kind, bot, user.locale))}`;
@@ -983,7 +991,13 @@ async function modelLoop(turn: Turn) {
       // The provider's own web search brings outside content into the turn just like ours.
       onToolStart: (_id, name) => { watchOutput(bot.id); if (name === "web_search") { turn.tainted = true; activity(turn, "searching"); } },
     });
-    let result: TurnResult | null = null;
+    // A native command on a text-only provider still goes through processCalls.
+    // No model output is interpreted as a tool call and no token usage is billed for the command.
+    const direct = step === 0 && !requestingReport && provider.id === QWEN_PRIVATE_ID &&
+      turn.cpuCommand && turn.tools.some(t => t.name === turn.cpuCommand?.name) ? turn.cpuCommand : undefined;
+    turn.cpuCommand = undefined;
+    let result: TurnResult | null = direct ? { content: [direct], stopReason: "tool_use", model,
+      usage: { inputTokens: 0, outputTokens: 0, cachedTokens: 0 } } : null;
     let overflowRetried = false;
     for (let attempt = 0; !result;) {
       if (attempt === 0 && !finishingReply) { const done = watchWait(bot.id); try { await compactIfLong(turn, provider, model); } finally { done(); } }
@@ -1063,7 +1077,7 @@ async function modelLoop(turn: Turn) {
         noteFallback(bot, err, from, next, turn.thread);
       }
     }
-    record(turn.user.id, bot.id, result.model, result.usage);
+    if (!direct) record(turn.user.id, bot.id, result.model, result.usage);
     // A reply that did not stream (or only called tools) is the AI's answer all the same.
     if (result.content.length) watchOutput(bot.id);
     stream.acceptUnstreamedText(result.content);

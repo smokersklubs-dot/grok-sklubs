@@ -1,5 +1,5 @@
 import type { Block, LlmProvider, TurnRequest, TurnResult } from "./types.js";
-import { demoVideoTechnique } from "../studiotechniques.js";
+import { amethystDraft, demoVideoTechnique } from "../studiotechniques.js";
 
 /** The demo answers in French when the prompt's language line names French (agent/nodguidance.ts languageLine: "(now: French)" or "(none yet: use French)"). */
 const demoFrench = (system: string) => /\((?:now: French|none yet: use French)\)|Write to the user in French/.test(system);
@@ -22,10 +22,8 @@ function plan(text: string, has: (name: string) => boolean): Block[] | null {
     const title = (video[1] || "Studio vidéo").slice(0,110);
     if (demoVideoTechnique(video[1]) === "amethyst") {
       const body = (quoted || video[1]).replace(/^(?:(?:en|style|façon)\s+)?am[ée]thyste?\b[\s:,–-]*/iu, "").trim() || "Amethyst";
-      const lines = body.match(/\S+(?:[ \t]+\S+){0,5}/g) ?? [body];
-      if (lines.length > 60 || lines.some(line => line.length > 300)) return null;
-      return call("video_studio_create", { title: body.slice(0, 110), aspect: "vertical",
-        scenes: lines.map(text => ({ text, seconds: Math.max(1.6, text.split(/\s+/).length * .42), style: "editorial", technique: "amethyst" })) });
+      const draft = amethystDraft(body);
+      return draft ? call("video_studio_create", draft) : null;
     }
     return call("video_studio_create",{title,scenes:[{text:title,seconds:4,style:"editorial",technique:demoVideoTechnique(video[1])}]});
   }

@@ -1,0 +1,27 @@
+import { randomUUID } from "node:crypto";
+import type { Trigger } from "./turn-request.js";
+import type { ToolUseBlock } from "../llm/index.js";
+import { amethystDraft } from "../studiotechniques.js";
+import { screen } from "../pastedsecrets.js";
+
+/** Only an explicit, direct request can propose a report or a private video draft.
+ * Never extract commands from the transcript or model output. The regular validator,
+ * tool policy, approvals, audit log and account limits still apply. */
+export function directCpuCommand(trigger: Trigger): ToolUseBlock | undefined {
+  if (trigger.kind !== "user" || trigger.continuation || trigger.channel || trigger.api ||
+      trigger.member || trigger.goal || trigger.skill || trigger.voice || trigger.attachments?.length) return;
+  const video = /^(?:cr[ée]e (?:une? )?(?:vid[ée]o|clip) am[ée]thyste?|(?:create|make) (?:an? )?amethyst (?:video|short))[ \t]*:[ \t]*(.{1,2400})$/iu.exec(trigger.text.trim());
+  if (video) {
+    if (/[@:/\\<>{}\[\]\x00-\x1f]/u.test(video[1]) || screen(video[1], "fr").secrets.length) return;
+    const input = amethystDraft(video[1]);
+    return input && { type: "tool_use", id: "poster_" + randomUUID(), name: "video_studio_create", input };
+  }
+  const match = /^(?:recherche approfondie|deep research)[ \t]*:[ \t]*(.{3,350})$/iu.exec(trigger.text.trim());
+  if (!match) return;
+  const subject = match[1].trim();
+  // No local paths, private URLs, credentials, substituted names or attachments.
+  if (/[@:/\\<>{}\[\]\x00-\x1f]|(?:^|\s)[\w.-]+\.[a-z]{2,}\b/iu.test(subject) || screen(subject, "fr").secrets.length) return;
+  const plan = subject.split("|").map(q => q.trim());
+  if (plan.some(q => q.length < 3) || plan.length > 8 || new Set(plan).size !== plan.length) return;
+  return { type: "tool_use", id: "research_" + randomUUID(), name: "deep_research_start", input: { subject, plan } };
+}

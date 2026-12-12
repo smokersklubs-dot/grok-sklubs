@@ -34,6 +34,13 @@ export function listReports(bot: BotRecord) {
     )
     .map(unpack);
 }
+function researchAtLimit(bot: BotRecord) {
+  const active = q.get<{ n: number }>(
+    "SELECT count(*) n FROM research_reports r JOIN bots b ON b.id=r.bot WHERE b.user_id=? AND r.state='queued' AND b.generation=r.generation",
+    bot.userId,
+  );
+  return (active?.n ?? 0) >= 3;
+}
 export function createReport(bot: BotRecord, raw: Partial<ResearchBrief>, request: string, thread = 0) {
   if (bot.kind !== "agent" || bot.hidden || bot.disabledTools.includes("web"))
     throw Error("La recherche web est désactivée.");
@@ -53,11 +60,7 @@ export function createReport(bot: BotRecord, raw: Partial<ResearchBrief>, reques
   );
   if (old) return unpack(old);
   if (brief.includeX && !xSearchProvider(bot.userId)) throw Error("Connecte d’abord une source X.");
-  const active = q.get<{ n: number }>(
-    "SELECT count(*) n FROM research_reports r JOIN bots b ON b.id=r.bot WHERE b.user_id=? AND r.state='queued' AND b.generation=r.generation",
-    bot.userId,
-  );
-  if ((active?.n ?? 0) >= 3) throw Error("Trois recherches sont déjà en cours sur ce compte.");
+  if (researchAtLimit(bot)) throw Error("Trois recherches sont déjà en cours sur ce compte.");
   const id = randomUUID(),
     updated = Date.now();
   q.run(
@@ -120,7 +123,10 @@ export async function nextResearchSection(work = browseSection) {
     30_000,
   ).unref();
   try {
-    const question = job.brief.plan[job.sections.length];
+    // A resumed pass replaces one unanswered checkpoint in place. Never ask a
+    // sourced question again, even if a different worker inherits this lease.
+    const gap = job.sections.findIndex(section => section.retryPending && !section.findings.length);
+    const question = job.brief.plan[gap >= 0 ? gap : job.sections.length];
     const result = await work(bot, job.brief, question);
     if (
       !q.get("SELECT id FROM research_reports WHERE id=? AND state='queued' AND lease=?", job.id, token)
@@ -133,8 +139,11 @@ export async function nextResearchSection(work = browseSection) {
       save(job.sections, "stopped");
       return true;
     }
-    const complete = [...job.sections, result];
-    if (complete.length < job.brief.plan.length) save(complete, "queued");
+    if (result.question !== question) throw Error("Research checkpoint mismatch");
+    const { retryPending: _pending, ...answer } = result;
+    const complete = [...job.sections];
+    complete[gap >= 0 ? gap : complete.length] = answer;
+    if (complete.length < job.brief.plan.length || complete.some(s => s.retryPending)) save(complete, "queued");
     else
       rows.append(
         bot,
@@ -151,7 +160,26 @@ export async function nextResearchSection(work = browseSection) {
   }
   return true;
 }
+/** Explicit new pass over evidence gaps. Keep the report, thread, dates and
+ * findings. A stale browser cannot enqueue another pass against newer results. */
+export function revisitGaps(bot: BotRecord, id: string, revision: unknown) {
+  if (bot.hidden || bot.kind !== "agent" || bot.disabledTools.includes("web") || !Number.isSafeInteger(revision)) return false;
+  return q.tx(() => {
+    const row = q.get<Job>("SELECT * FROM research_reports WHERE bot=? AND generation=? AND id=? AND state='done'",
+      bot.id, bot.generation, id);
+    if (!row || row.updated !== revision) return false;
+    const { brief, sections } = unpack(row);
+    if (brief.includeX && !xSearchProvider(bot.userId)) return false;
+    if (sections.length !== brief.plan.length || sections.some((s, i) => s.question !== brief.plan[i]) ||
+        !sections.some(s => !s.findings.length)) return false;
+    if (researchAtLimit(bot)) return false;
+    const next = sections.map(section => section.findings.length ? section : { ...section, retryPending: true });
+    return q.run("UPDATE research_reports SET sections=?,state='queued',lease=NULL,expires=0,updated=? WHERE id=? AND state='done' AND updated=?",
+      JSON.stringify(next), Math.max(Date.now(), row.updated + 1), id, row.updated).changes === 1;
+  });
+}
 export function resumeReport(bot: BotRecord, id: string) {
+  if (bot.hidden || bot.kind !== "agent" || bot.disabledTools.includes("web") || researchAtLimit(bot)) return false;
   return (
     q.run(
       "UPDATE research_reports SET state='queued',expires=0,lease=NULL,updated=? WHERE bot=? AND generation=? AND id=? AND state='interrupted'",

@@ -7981,6 +7981,7 @@ export const zh: PartialDict = {
   "research.completed": "已完成",
   "research.questionsProcessed": "个问题已处理",
   "research.evidence": "有来源",
+  "research.revisitGaps": "重新搜索没有来源的问题（{n}）",
   "research.resumeFromCheckpoint": "从上次中断处继续",
   "research.sourcesRead": "个来源已读",
   "research.pending": "待处理",

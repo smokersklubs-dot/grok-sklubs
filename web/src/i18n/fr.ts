@@ -9163,6 +9163,7 @@ export const fr: Dict = {
   "research.completed": "Terminé",
   "research.questionsProcessed": "questions traitées",
   "research.evidence": "avec sources",
+  "research.revisitGaps": "Relancer les questions sans source ({n})",
   "research.resumeFromCheckpoint": "Reprendre à la dernière étape",
   "research.sourcesRead": "sources lues",
   "research.pending": "À traiter",
