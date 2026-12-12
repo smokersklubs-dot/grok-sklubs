@@ -18,6 +18,7 @@ for (const k of ["AUX_MODEL", "FALLBACK_MODEL", "FALLBACK_MODELS", "SETUP_CODE",
 
 const { api } = await import("../src/routes.js");
 const { q } = await import("../src/db.js");
+const { rows, bots } = await import("../src/store.js");
 const { SESSION_COOKIE } = await import("../src/auth.js");
 
 const ORIGIN = process.env.PUBLIC_URL!;
@@ -148,12 +149,16 @@ test("resolve: every stable reference kind, after access control", async () => {
   assert.equal(creation.json.missionId, missionId);
   const version = await A("GET", `/resolve?ref=${encodeURIComponent("version:" + version1)}`);
   assert.equal(version.json.path, `/creations/${creationId}/versions/${version1}`);
+  const row = rows.append(bots.byId(botId)!, { kind: "message", role: "user", text: "provenance hello" });
+  q.run("UPDATE approvals SET generation = ?, seq = ? WHERE id = ?", row.generation, row.seq, approvalId);
   const decision = await A("GET", `/resolve?ref=${encodeURIComponent("decision:" + approvalId)}`);
+  assert.equal(decision.status, 200, decision.text);
   assert.equal(decision.json.decision.status, "approved", "a resolved decision renders with its live state");
-  assert.equal(decision.json.conversation.seq, 42);
-  const message = await A("GET", `/resolve?ref=${encodeURIComponent(`message:${botId}:1:7`)}`);
-  assert.equal(message.json.conversation.botId, botId);
-  assert.equal(message.json.path, `/conversations/${botId}/1/7`);
+  assert.equal(decision.json.conversation.seq, row.seq);
+  const message = await A("GET", `/resolve?ref=${encodeURIComponent(`message:${botId}:${row.generation}:${row.seq}`)}`);
+  assert.equal(message.status, 200, message.text);
+  assert.deepEqual(message.json.conversation, { botId, generation: row.generation, seq: row.seq, thread: 0 });
+  assert.equal(message.json.path, `/conversations/${botId}/${row.generation}/${row.seq}`);
 });
 
 test("conversions: a board task reads as its mission until changed here; renders become versions", async () => {

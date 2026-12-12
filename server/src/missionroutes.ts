@@ -21,7 +21,7 @@ import {
   CREATION_KINDS, CREATION_STATUSES, LINK_KINDS, MISSION_STATUSES, OPEN_MISSION_STATUSES, SOURCE_KINDS,
   type ConversationTarget, type CreationDetail, type CreationKind, type CreationStatus, type CreationSummary,
   type CreationVersion, type LinkKind, type MissionDetail, type MissionStatus, type MissionSummary,
-  type ResolvedRef, type VersionFile, type WorkEvent, type WorkLink,
+  type VersionFile, type WorkEvent, type WorkLink,
 } from "./missiontypes.js";
 
 interface MissionRow {
@@ -38,7 +38,7 @@ interface CreationRow {
   current_version_id: string | null; rev: number; created_by: string | null;
   created_at: number; updated_at: number;
 }
-interface VersionRow {
+export interface VersionRow {
   id: string; creation_id: string; n: number; base_version_id: string | null;
   author_kind: string; author_id: string; author_name: string; summary: string;
   files: string; sources: string; mission_id: string | null;
@@ -64,14 +64,14 @@ const jsonArr = <T,>(v: string): T[] => {
 };
 const targetOf = (r: LinkRow): ConversationTarget | null =>
   r.target_bot_id ? { botId: r.target_bot_id, generation: r.target_generation ?? 0, thread: r.target_thread ?? 0, seq: r.target_seq } : null;
-const originTarget = (m: MissionRow): ConversationTarget | null =>
+export const originTarget = (m: MissionRow): ConversationTarget | null =>
   m.origin_bot_id ? { botId: m.origin_bot_id, generation: m.origin_generation ?? 0, thread: m.origin_thread ?? 0, seq: m.origin_seq } : null;
 
 // ── Access (§5) ────────────────────────────────────────────────────────────────────────────────
 interface Access { read: boolean; edit: boolean; owner: boolean }
 const NO_ACCESS: Access = { read: false, edit: false, owner: false };
 
-function missionAccess(userId: string, m: MissionRow): Access {
+export function missionAccess(userId: string, m: MissionRow): Access {
   if (m.user_id === userId) return { read: true, edit: true, owner: true };
   if (!m.bot_id) return m.created_by === userId ? { read: true, edit: true, owner: false } : NO_ACCESS;
   const acc = botAccess(userId, m.bot_id);
@@ -82,7 +82,7 @@ function missionAccess(userId: string, m: MissionRow): Access {
   return { read, edit, owner: false };
 }
 
-function creationAccess(userId: string, c: CreationRow): Access {
+export function creationAccess(userId: string, c: CreationRow): Access {
   const bot = bots.byId(c.bot_id);
   if (bot?.userId === userId) return { read: true, edit: true, owner: true };
   const acc = botAccess(userId, c.bot_id);
@@ -308,7 +308,7 @@ function parseConstraints(user: UserRecord, v: unknown, base?: MissionRow): Miss
   const approvals = o.approvals === "ask_first" || o.approvals === "default" ? o.approvals : o.approvals === undefined ? prev.approvals : fail(400, tr(user.locale, "That approvals choice does not work."));
   return { budgetUsd, deadline, approvals };
 }
-function missionRow(id: string): MissionRow | null {
+export function missionRow(id: string): MissionRow | null {
   return q.get<MissionRow>("SELECT * FROM missions WHERE id = ?", id) ?? null;
 }
 function readableMission(user: UserRecord, id: string): MissionRow {
@@ -317,7 +317,7 @@ function readableMission(user: UserRecord, id: string): MissionRow {
   if (!missionAccess(user.id, m).read) throw new HttpError(404, tr(user.locale, "That mission does not exist."));
   return m;
 }
-function creationRow(id: string): CreationRow | null {
+export function creationRow(id: string): CreationRow | null {
   return q.get<CreationRow>("SELECT * FROM creations WHERE id = ?", id) ?? null;
 }
 function readableCreation(user: UserRecord, id: string): CreationRow {
@@ -676,66 +676,10 @@ export function registerMissionRoutes(api: Hono<any>): void {
     return c.json({ version: versionOut(ok.creation, ok.version), creation: creationDetail(user, ok.creation) }, 201);
   });
 
-  api.get("/resolve", (c) => {
-    const user = userOf(c);
-    const ref = c.req.query("ref") ?? "";
-    if (!ref) fail(400, tr(user.locale, "Give a reference to resolve."));
-    const [kind, ...rest] = ref.split(":");
-    const restStr = rest.join(":");
-    if (kind === "mission") {
-      const m = missionRow(restStr);
-      if (!m) throw new HttpError(404, tr(user.locale, "That does not exist."));
-      if (!missionAccess(user.id, m).read) throw new HttpError(404, tr(user.locale, "That does not exist."));
-      const out: ResolvedRef = {
-        ref, kind: "mission", path: "/missions/" + m.id, conversation: m.origin_kind === "conversation" ? originTarget(m) : null,
-        missionId: m.id, creationId: null, versionId: null,
-      };
-      return c.json(out);
-    }
-    if (kind === "creation") {
-      const cr = creationRow(restStr);
-      if (!cr) throw new HttpError(404, tr(user.locale, "That does not exist."));
-      if (!creationAccess(user.id, cr).read) throw new HttpError(404, tr(user.locale, "That does not exist."));
-      const out: ResolvedRef = { ref, kind: "creation", path: "/creations/" + cr.id, conversation: null, missionId: cr.mission_id, creationId: cr.id, versionId: cr.current_version_id };
-      return c.json(out);
-    }
-    if (kind === "version") {
-      const v = q.get<VersionRow>("SELECT * FROM creation_versions WHERE id = ?", restStr);
-      if (!v) throw new HttpError(404, tr(user.locale, "That does not exist."));
-      const cr = creationRow(v.creation_id);
-      if (!cr) throw new HttpError(404, tr(user.locale, "That does not exist."));
-      if (!creationAccess(user.id, cr).read) throw new HttpError(404, tr(user.locale, "That does not exist."));
-      const out: ResolvedRef = {
-        ref, kind: "version", path: `/creations/${cr.id}/versions/${v.id}`, conversation: null,
-        missionId: cr.mission_id, creationId: cr.id, versionId: v.id,
-      };
-      return c.json(out);
-    }
-    if (kind === "decision") {
-      const a = q.get<{ id: string; bot_id: string; generation: number; seq: number; status: string }>(
-        "SELECT id, bot_id, generation, seq, status FROM approvals WHERE id = ?", restStr,
-      );
-      if (!a) throw new HttpError(404, tr(user.locale, "That does not exist."));
-      if (!botAccess(user.id, a.bot_id)?.canView) throw new HttpError(404, tr(user.locale, "That does not exist."));
-      const link = q.get<{ object_id: string }>("SELECT object_id FROM work_links WHERE object_kind = 'mission' AND kind = 'decision' AND ref = ? LIMIT 1", a.id);
-      const out: ResolvedRef = {
-        ref, kind: "decision", path: "/decisions/" + a.id,
-        conversation: { botId: a.bot_id, generation: a.generation, thread: 0, seq: a.seq },
-        missionId: link?.object_id ?? null, creationId: null, versionId: null,
-        decision: { approvalId: a.id, status: a.status },
-      };
-      return c.json(out);
-    }
-    if (kind === "message") {
-      const [botId, gen, seq] = rest;
-      if (!botId || !botAccess(user.id, botId)?.canView) throw new HttpError(404, tr(user.locale, "That does not exist."));
-      const out: ResolvedRef = {
-        ref, kind: "message", path: `/conversations/${botId}/${Number(gen) || 0}/${Number(seq) || 0}`,
-        conversation: { botId, generation: Number(gen) || 0, thread: 0, seq: Number(seq) || 0 },
-        missionId: null, creationId: null, versionId: null,
-      };
-      return c.json(out);
-    }
-    throw new HttpError(404, tr(user.locale, "That does not exist."));
-  });
+
+}
+
+/** One creation version by id (the /resolve resolver in knowledgeroutes.ts). */
+export function getCreationVersionRow(id: string): VersionRow | null {
+  return q.get<VersionRow>("SELECT * FROM creation_versions WHERE id = ?", id) ?? null;
 }

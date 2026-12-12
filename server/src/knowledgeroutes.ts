@@ -19,6 +19,7 @@
  */
 import type { Context, Hono } from "hono";
 import { listFiles, listTeamFiles, teamEnabledFor, teamFolderState } from "./computer.js";
+import { creationAccess, creationRow, getCreationVersionRow, missionAccess, missionRow, originTarget } from "./missionroutes.js";
 import { q } from "./db.js";
 import { searchFiles } from "./globalsearch.js";
 import { tr } from "./i18n.js";
@@ -168,6 +169,27 @@ export async function searchKnowledge(user: Pick<UserRecord, "id" | "name">, que
 
 /** Resolve only existing owner-scoped message and decision rows. Other work kinds await the canonical engine bridge. */
 export function resolveKnowledgeRef(userId: string, ref: string): ResolvedRef | null {
+  // Missions et Créations (missionroutes.ts, MISSIONS-CREATIONS.md §4): the same access rules as their routes.
+  const missionRef = /^mission:([A-Za-z0-9_-]{1,80})$/.exec(ref);
+  if (missionRef) {
+    const m = missionRow(missionRef[1]!);
+    if (!m || !missionAccess(userId, m).read) return null;
+    return { ref, kind: "mission", path: "/missions/" + m.id, conversation: m.origin_kind === "conversation" ? originTarget(m) : null, missionId: m.id, creationId: null, versionId: null };
+  }
+  const creationRef = /^creation:([A-Za-z0-9_-]{1,80})$/.exec(ref);
+  if (creationRef) {
+    const cr = creationRow(creationRef[1]!);
+    if (!cr || !creationAccess(userId, cr).read) return null;
+    return { ref, kind: "creation", path: "/creations/" + cr.id, conversation: null, missionId: cr.mission_id, creationId: cr.id, versionId: cr.current_version_id };
+  }
+  const versionRef = /^version:([A-Za-z0-9_-]{1,80})$/.exec(ref);
+  if (versionRef) {
+    const v = getCreationVersionRow(versionRef[1]!);
+    if (!v) return null;
+    const cr = creationRow(v.creation_id);
+    if (!cr || !creationAccess(userId, cr).read) return null;
+    return { ref, kind: "version", path: `/creations/${cr.id}/versions/${v.id}`, conversation: null, missionId: cr.mission_id, creationId: cr.id, versionId: v.id };
+  }
   const m = /^message:([A-Za-z0-9_-]{1,80}):(\d{1,9}):(\d{1,9})$/.exec(ref);
   const d = /^decision:([A-Za-z0-9_-]{1,80})$/.exec(ref);
   if (!m && !d) return null;
