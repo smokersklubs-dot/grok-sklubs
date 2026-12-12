@@ -2,6 +2,8 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useEffect, useMemo, useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { useWindowDimensions } from "react-native";
+import { readingInsets } from "../readingInsets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Task } from "../api/types";
 import { Character } from "../components/Character";
@@ -24,6 +26,7 @@ export function TasksScreen() {
   const { c } = useTheme();
   const t = useT();
   const insets = useSafeAreaInsets();
+  const layout = readingInsets(useWindowDimensions().width, insets, 760);
   const nav = useNavigation<NativeStackNavigationProp<RootStack>>();
   const tasks = useStore((s) => s.tasks);
   const bots = useStore((s) => s.bots);
@@ -33,7 +36,7 @@ export function TasksScreen() {
   const shown = useMemo(() => (tasks ? sortTasks(tasks.filter((x) => (filter === "all" ? true : filter === "done" ? x.state === "done" : x.state !== "done"))) : null), [tasks, filter]);
   const openCount = tasks?.filter((x) => x.state !== "done").length ?? 0;
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
+    <View style={{ ...layout, flex: 1, backgroundColor: c.bg }}>
       <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
         <Text accessibilityRole="header" style={[text.h1, { color: c.text }]}>{t("tasks.title")}</Text>
         <Pressable accessibilityRole="button" onPress={() => { tap(); nav.navigate("Chantiers"); }} style={({ pressed }) => [styles.task, { backgroundColor: pressed ? c.surface2 : c.surface, borderColor: c.border, alignItems: "center", paddingVertical: 10 }]}>

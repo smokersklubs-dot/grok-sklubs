@@ -7,6 +7,8 @@
 import { useNavigation } from "@react-navigation/native";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useWindowDimensions } from "react-native";
+import { readingInsets } from "../readingInsets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ChantierSummary, ChantierView, DecisionAnswer, TaskState } from "../../../server/src/chantiertypes";
 import { Icon } from "../components/Icon";
@@ -23,6 +25,7 @@ export function ChantiersScreen() {
   const t = useT();
   const nav = useNavigation();
   const insets = useSafeAreaInsets();
+  const layout = readingInsets(useWindowDimensions().width, insets, 860);
   const call = useStore((s) => s.call);
   const [list, setList] = useState<ChantierSummary[] | null>(null);
   const [open, setOpen] = useState<View_ | null>(null);
@@ -39,7 +42,7 @@ export function ChantiersScreen() {
   };
   const ch = open?.chantier;
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
+    <View style={{ ...layout, flex: 1, backgroundColor: c.bg }}>
       <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
         <Pressable accessibilityRole="button" accessibilityLabel={t("common.back")} hitSlop={10} onPress={() => { tap(); if (open) { setOpen(null); void loadList(); } else nav.goBack(); }}><Icon name="back" color={c.text} /></Pressable>
         <Text accessibilityRole="header" numberOfLines={2} style={[text.h1, { color: c.text, flex: 1 }]}>{ch ? ch.title : t("chantier.title")}</Text>

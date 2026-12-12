@@ -21,7 +21,6 @@ export function CompanionPicker({ value, onChange, size = 44 }: { value: string;
   const shapeName = t(`companion.shape.${cur.shape}`);
   return (
     <div className="cmp-picker">
-      <p className="field-hint cmp-picker-hint">{t("look.companionHint")}</p>
       <div className="cmp-shapes" role="radiogroup" aria-label={t("look.shape")}>
         {COMPANION_SHAPES.map((s) => {
           const id = companionOf(s, cur.color);

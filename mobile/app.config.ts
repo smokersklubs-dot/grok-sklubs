@@ -57,7 +57,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: store ? "Sklubot" : "Sklubot Complet",
   slug: "sklubot",
   version: VERSION,
-  orientation: "portrait",
+  orientation: "default",
   icon: "./assets/icon.png",
   scheme: "sklubot",
   userInterfaceStyle: "automatic",
@@ -65,10 +65,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ios: {
     bundleIdentifier: IOS_BUNDLE_ID,
     buildNumber: String(VERSION_CODE),
-    // Phone-only layout: on an iPad the app runs in iPhone mode, so App Store Connect asks no iPad screenshots
-    // (https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications: the 13" iPad
-    // set is "Required if app runs on iPad"). Turn it back on together with real iPad screenshots.
-    supportsTablet: false,
+    // Exercise native tablet layout in internal builds. Keep the existing store
+    // device family until the iPad screenshot set has been captured and reviewed.
+    supportsTablet: !store,
     config: { usesNonExemptEncryption: false },
     ...(process.env.SKLUBOT_APPLE_TEAM_ID?.trim() ? { appleTeamId: process.env.SKLUBOT_APPLE_TEAM_ID.trim() } : {}),
     ...(LIVE_ACTIVITY ? { infoPlist: { NSSupportsLiveActivities: true }, entitlements: { "aps-environment": APS_ENV } } : {}),
@@ -79,6 +78,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     privacyManifests: require("./store/privacy-manifest.json"),
   },
   android: {
+    softwareKeyboardLayoutMode: "resize",
     package: store ? ANDROID_PACKAGE : `${ANDROID_PACKAGE}.complet`,
     versionCode: VERSION_CODE,
     adaptiveIcon: {

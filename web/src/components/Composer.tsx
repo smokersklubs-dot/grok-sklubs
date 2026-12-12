@@ -98,6 +98,37 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
   // Goal mode ("Objectif"): the next message becomes an objective the bot keeps working on until it is done.
   const [goalMode, setGoalMode] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
+  // Safari can pan the visual viewport over a keyboard while the layout viewport
+  // stays full height. Android resize mode already shrinks the latter. Never
+  // fight pinch zoom, the remote desktop viewer, or a modal's own keyboard.
+  useEffect(() => {
+    const field = area.current;
+    const shell = field?.closest<HTMLElement>(".shell");
+    const viewport = window.visualViewport;
+    if (!field || !shell || !viewport) return;
+    function reset() {
+      shell?.style.removeProperty("--chat-visible-height");
+      shell?.style.removeProperty("--chat-visible-top");
+    }
+    const resize = () => {
+      if (document.activeElement !== field || Math.abs(viewport.scale - 1) > 0.02 ||
+        window.innerHeight - viewport.height < 80) { reset(); return; }
+      shell.style.setProperty("--chat-visible-height", viewport.height + "px");
+      shell.style.setProperty("--chat-visible-top", Math.max(0, viewport.offsetTop) + "px");
+    };
+    field.addEventListener("focus", resize);
+    field.addEventListener("blur", reset);
+    viewport.addEventListener("resize", resize);
+    viewport.addEventListener("scroll", resize);
+    resize();
+    return () => {
+      field.removeEventListener("focus", resize);
+      field.removeEventListener("blur", reset);
+      viewport.removeEventListener("resize", resize);
+      viewport.removeEventListener("scroll", resize);
+      reset();
+    };
+  }, [bot.id]);
   const picker = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
   const pressStarted = useRef<{ at: number; started: boolean } | null>(null);

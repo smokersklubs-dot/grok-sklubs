@@ -20,7 +20,6 @@ export function MessageMore({ row, mine }: { row: Row; mine: boolean }) {
   const t = useT();
   const { mode } = useContext(RowContext);
   const agent = useStore((s) => s.bots[row.botId]?.kind === "agent" && !s.bots[row.botId]?.access);
-  const [copied, setCopied] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -28,9 +27,6 @@ export function MessageMore({ row, mine }: { row: Row; mine: boolean }) {
   if (row.body.kind !== "message" || !row.body.text.trim()) return null;
   const body = row.body;
   const text = body.text;
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { useStore.getState().showToast(t("msg.copyFailed")); }
-  };
   const post = async (path: string, payload?: unknown) => {
     setBusy(true); setError(null);
     try { return await api<any>("POST", `/bots/${row.botId}/rows/${row.seq}/${path}`, payload); } catch (e) { const m = errText(e); setError(m); useStore.getState().showToast(m); return null; } finally { setBusy(false); }
@@ -40,10 +36,6 @@ export function MessageMore({ row, mine }: { row: Row; mine: boolean }) {
   const ownWords = mine && !body.origin;
   return (
     <>
-      {(body.editedTo || body.editOf) && <span className="msg-edited muted">{t(body.editedTo ? "msg.editedOld" : "msg.editedNew")}</span>}
-      <button type="button" className="msg-action" aria-label={t(copied ? "msg.copied" : "msg.copy")} title={t(copied ? "msg.copied" : "msg.copy")} onClick={() => void copy()}>
-        <Icon name={copied ? "check" : "copy"} size={15} />
-      </button>
       {mode === "main" && <MessagePinDelete row={row} />}
       {canShare && (
         <button type="button" className="msg-action" aria-label={t("msg.share")} title={t("msg.share")} onClick={() => void navigator.share({ text }).catch(() => {})}>
@@ -97,5 +89,18 @@ export function MessageMore({ row, mine }: { row: Row; mine: boolean }) {
         </Modal>
       )}
     </>
+  );
+}
+
+export function CopyMessage({ text }: { text: string }) {
+  const t = useT();
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { useStore.getState().showToast(t("msg.copyFailed")); }
+  };
+  return (
+      <button type="button" className="msg-action" aria-label={t(copied ? "msg.copied" : "msg.copy")} title={t(copied ? "msg.copied" : "msg.copy")} onClick={() => void copy()}>
+        <Icon name={copied ? "check" : "copy"} size={15} />
+      </button>
   );
 }
