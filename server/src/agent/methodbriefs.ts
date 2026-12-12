@@ -3,6 +3,11 @@
  * Only these reviewed instructions and the installed manuals are eligible for automatic recall.
  */
 export const briefs: Record<string, { keywords: string; fr: string; en: string }> = {
+  "montage-usine": {
+    keywords: "instrumentale instrumental soundtrack bande-son orchestration usine atelier factory vlog",
+    fr: "Monte les gestes et garde les paroles entières. Pour une musique originale demandée, décris les instruments et les changements au Studio vidéo. Préécoute la proposition avant de remplacer une piste. Baisse la musique sous les voix et vérifie le dernier accord dans le MP4.",
+    en: "Cut on movement and preserve complete phrases. If original music was requested, describe its instruments and changes in the video editor. Preview the take before replacing a track. Duck music under speech and check the final chord in the exported MP4.",
+  },
   "video-github": {
     keywords: "montage monteur rush rushes découpage reel reels tiktok mp4 timeline clip clips shorts editing video edit",
     fr: "Garde l’ordre indiqué. Note le point d’entrée et la sortie source (entrée + durée). Sur la timeline sans transition, cumule les durées depuis zéro. Vérifie les raccords sur les deux images voisines. Sépare voix et musique, cale les sous-titres après les coupes, puis décode le MP4 jusqu’à la fin et livre aussi le projet éditable.",
