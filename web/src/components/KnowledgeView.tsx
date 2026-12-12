@@ -2,12 +2,14 @@ import { useState } from "react";
 import { tn, useT, type Key, type PluralKey } from "../i18n";
 import { useStore } from "../store";
 import { useCapabilities } from "../lib/capabilities";
-import { parseHits, parseSources, readMatrix, sourceGroups } from "../lib/appsKnowledge";
+import { parseHits, parseSources, parseSourcePage, readMatrix, sourceGroups } from "../lib/appsKnowledge";
 import { relTime } from "../lib/format";
 import { useServerData } from "../lib/useServerData";
 import { openRef, openSource, useWorkRoute } from "../lib/workRoute";
 import type { KnowledgeHit, KnowledgeKind, KnowledgeSource } from "../../../server/src/knowledgetypes";
 import { capabilityReason, CapabilityStateChip } from "./Capability";
+import { OwnerPanel } from "./OwnerOverview";
+import { BotAvatar } from "./Avatar";
 import { DestinationHeader } from "./DestinationNav";
 import { Icon } from "./Icon";
 import { KIND_ICON, KNOWLEDGE_EVENTS, KnowledgeSourcePage, sourceTitle } from "./KnowledgeSource";
@@ -35,10 +37,13 @@ function KnowledgeHome() {
   const [asked, setAsked] = useState("");
   const later = caps.options.filter((c) => c.state === "not_delivered" && c.params?.destination === "knowledge");
   const sources = res.data ?? [];
+  const [previewId,setPreviewId]=useState<string|null>(null);
+  const memories=sources.filter(s=>s.kind==="memory");
+  const selected=memories.find(s=>s.id===previewId)??memories[0];
   return (
     <section className="main dest-page knowledge-view" aria-labelledby="knowledge-title">
-      <DestinationHeader titleId="knowledge-title" title={t("dest.knowledge")} lead={t("knowledge.lead")} actions={<IconButton icon="refresh" label={t("cap.action.retry")} onClick={res.reload} />} />
-      <div className="dest-body">
+      <DestinationHeader titleId="knowledge-title" title={t("dest.knowledge")} badge={t("ownerUI.summary")} lead={t("knowledge.lead")} actions={<IconButton icon="refresh" label={t("cap.action.retry")} onClick={res.reload} />} />
+      <div className="dest-body owner-knowledge-grid">
         {!online && <p className="home-offline" role="status"><Icon name="alert" size={14} />{t("apps.offline")}</p>}
         <form role="search" className="knowledge-search" onSubmit={(e) => { e.preventDefault(); setAsked(query.trim()); }}>
           <label htmlFor="knowledge-q" className="sr-only">{t("knowledge.search")}</label>
@@ -52,13 +57,8 @@ function KnowledgeHome() {
           : !sources.length ? <Empty icon="brain" title={t("knowledge.empty")}>{t("knowledge.needsBot")}</Empty>
           : (
             <>
-              {sourceGroups(sources).map((g) => (
-                <section key={g.kind} className="home-section" aria-labelledby={`k-${g.kind}`}>
-                  <header className="home-section-head"><h2 id={`k-${g.kind}`}><Icon name={KIND_ICON[g.kind]} size={18} />{t(`knowledge.kind.${g.kind}` as Key)}</h2><span className="home-count">{g.sources.length}</span></header>
-                  <p className="dest-lead">{t(`knowledge.kindLead.${g.kind}` as Key)}</p>
-                  <ul className="app-grid">{g.sources.map((s) => <SourceCard key={s.id} source={s} />)}</ul>
-                </section>
-              ))}
+              <div className="owner-knowledge-top">{sourceGroups(sources).filter(g=>g.kind==="memory").map(g=><SourceGroup key={g.kind} group={g} onPreview={setPreviewId}/>)}{selected&&<MemoryPreview key={selected.id} source={selected}/>}</div>
+              <div className="owner-knowledge-sources">{sourceGroups(sources).filter(g=>g.kind!=="memory").map(g=><SourceGroup key={g.kind} group={g}/>)}</div>
               <ReadersTable sources={sources} />
             </>
           )}
@@ -86,14 +86,15 @@ function ImportLink() {
   return <button type="button" className="btn btn-small" onClick={() => useStore.getState().openBotSettings(botId, "memories")}><Icon name="upload" size={15} />{t("knowledge.import")}</button>;
 }
 
-function SourceCard({ source }: { source: KnowledgeSource }) {
+function SourceCard({ source,onPreview }: { source: KnowledgeSource;onPreview?:()=>void }) {
   const t = useT();
   const title = sourceTitle(source, t);
+  const bot=useStore(s=>source.botId?s.bots[source.botId]:undefined);
   const readers = source.readers.filter((r) => r.reads === "always" || r.reads === "onRequest");
   return (
-    <li className={`app-card is-${source.capability.state}`}>
+    <li className={`app-card is-${source.capability.state} owner-source-card ${source.kind==="memory"?"is-memory":""}`}>
       <div className="app-card-head">
-        <span className="app-card-icon" aria-hidden="true"><Icon name={KIND_ICON[source.kind]} size={20} /></span>
+        <span className="app-card-icon" aria-hidden="true">{bot&&source.kind==="memory"?<BotAvatar bot={bot} size={39}/>:<Icon name={KIND_ICON[source.kind]} size={20}/>}</span>
         <div className="app-card-id">
           <h3 className="app-card-name">{title}</h3>
           {source.capability.state !== "available" && <CapabilityStateChip state={source.capability.state} />}
@@ -103,7 +104,7 @@ function SourceCard({ source }: { source: KnowledgeSource }) {
       {source.updatedAt && <p className="app-card-line"><Icon name="clock" size={13} /><span>{t("knowledge.updated", { when: relTime(source.updatedAt) })}</span></p>}
       <p className="app-card-line"><Icon name="users" size={13} /><span>{readers.length ? t("knowledge.readBy", { names: readers.map((r) => r.name).join(", ") }) : t("knowledge.readByNone")}</span></p>
       {source.capability.state !== "available" && <p className="app-card-why">{capabilityReason(source.capability, t)}</p>}
-      <button type="button" className="btn btn-small" onClick={() => openSource(source.id)}>{t("knowledge.open")}<span className="sr-only"> — {title}</span></button>
+      <div className="owner-app-actions"><button type="button" className="btn btn-small" onClick={()=>openSource(source.id)}>{t("knowledge.open")}<span className="sr-only"> — {title}</span></button>{onPreview&&<button type="button" className="btn btn-small btn-ghost" onClick={onPreview}>{t("ownerUI.preview")}</button>}</div>
     </li>
   );
 }
@@ -163,4 +164,12 @@ function HitRow({ hit }: { hit: KnowledgeHit }) {
       </span>
     </li>
   );
+}
+
+function SourceGroup({group:g,onPreview}:{group:ReturnType<typeof sourceGroups>[number];onPreview?:(id:string)=>void}){
+ const t=useT();return <section className={"home-section owner-source-"+g.kind} aria-labelledby={"k-"+g.kind}><header className="home-section-head"><h2 id={"k-"+g.kind}><Icon name={KIND_ICON[g.kind]} size={18}/>{t(("knowledge.kind."+g.kind) as Key)}</h2><span className="home-count">{g.sources.length}</span></header><p className="dest-lead">{t(("knowledge.kindLead."+g.kind) as Key)}</p><ul className="app-grid">{g.sources.map(s=><SourceCard key={s.id} source={s} onPreview={onPreview?()=>onPreview(s.id):undefined}/>)}</ul></section>;
+}
+function MemoryPreview({source}:{source:KnowledgeSource}){
+ const t=useT();const res=useServerData("/knowledge/sources/"+encodeURIComponent(source.id)+"?limit=3",parseSourcePage,KNOWLEDGE_EVENTS);
+ return <OwnerPanel className="owner-memory-preview" icon="bolt" title={sourceTitle(source,t)} action={<span className="owner-badge">{t("ownerUI.preview")}</span>}><p className="dest-lead">{t("ownerUI.memoryLead")}</p>{res.error?<ErrorNote>{res.error}</ErrorNote>:!res.data?<Loading/>:res.data.items.length?<ul className="owner-memory-notes">{res.data.items.slice(0,3).map(item=><li key={item.id}><button type="button" className="owner-note-row" onClick={()=>{if(item.provenance?.ref)void openRef(item.provenance.ref);else openSource(source.id);}}><Icon name="file" size={16}/><span><strong>{item.title||item.text}</strong><small>{item.tag}{item.at?" · "+relTime(item.at):""}</small></span><Icon name="chevronRight" size={15}/></button></li>)}</ul>:<p className="muted small">{t("ownerUI.noNotes")}</p>}</OwnerPanel>;
 }
