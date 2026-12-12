@@ -19,3 +19,15 @@ test("all seven supported languages have distinct labels",()=>{
  for(const locale of ["fr","en","es","de","it","pt","zh"]){const labels=CORE_DESTINATIONS.map(d=>destinationLabel(locale,d.id));assert.equal(new Set(labels).size,7);assert.ok(labels.every(Boolean));}
  assert.equal(destinationLabel("unknown","home"),"Home");
 });
+
+import { nativeForHistorical, historicalForNative } from "../src/lib/legacyDestinationBridge.ts";
+test("agents is separate from the existing command and oversight route", () => {
+ assert.equal(nativeViewFromAddress("agents"), "agents");
+ assert.equal(nativeViewFromAddress("command"), "command");
+ assert.equal(coreDestination("command"), "home");
+ assert.equal(coreDestination("agents"), "agents");
+ assert.equal(nativeForHistorical("agents"), "agents");
+ assert.equal(nativeForHistorical("command"), "command");
+ assert.equal(historicalForNative("agents"), "agents");
+ assert.equal(historicalForNative("command"), "command");
+});
