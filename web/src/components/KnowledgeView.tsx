@@ -2,7 +2,7 @@ import { useState } from "react";
 import { tn, useT, type Key, type PluralKey } from "../i18n";
 import { useStore } from "../store";
 import { useCapabilities } from "../lib/capabilities";
-import { parseHits, parseSources, parseSourcePage, readMatrix, sourceGroups } from "../lib/appsKnowledge";
+import { parseHits, parseSources, parseSourcePage, nonEmpty, readMatrix, shownMemories, sourceGroups } from "../lib/appsKnowledge";
 import { relTime } from "../lib/format";
 import { useServerData } from "../lib/useServerData";
 import { openRef, openSource, useWorkRoute } from "../lib/workRoute";
@@ -38,7 +38,7 @@ function KnowledgeHome() {
   const later = caps.options.filter((c) => c.state === "not_delivered" && c.params?.destination === "knowledge");
   const sources = res.data ?? [];
   const [previewId,setPreviewId]=useState<string|null>(null);
-  const memories=sources.filter(s=>s.kind==="memory");
+  const memories=shownMemories(sources);
   const selected=memories.find(s=>s.id===previewId)??memories[0];
   return (
     <section className="main dest-page knowledge-view" aria-labelledby="knowledge-title">
@@ -57,8 +57,8 @@ function KnowledgeHome() {
           : !sources.length ? <Empty icon="brain" title={t("knowledge.empty")}>{t("knowledge.needsBot")}</Empty>
           : (
             <>
-              <div className="owner-knowledge-top">{sourceGroups(sources).filter(g=>g.kind==="memory").map(g=><SourceGroup key={g.kind} group={g} onPreview={setPreviewId}/>)}{selected&&<MemoryPreview key={selected.id} source={selected}/>}</div>
-              <div className="owner-knowledge-sources">{sourceGroups(sources).filter(g=>g.kind!=="memory").map(g=><SourceGroup key={g.kind} group={g}/>)}</div>
+              <div className="owner-knowledge-top">{sourceGroups(sources).filter(g=>g.kind==="memory").map(g=><SourceGroup key={g.kind} group={{...g,sources:memories}} onPreview={setPreviewId}/>)}{selected&&<MemoryPreview key={selected.id} source={selected}/>}</div>
+              <div className="owner-knowledge-sources">{sourceGroups(sources).filter(g=>g.kind!=="memory").map(g=><SourceGroup key={g.kind} group={{...g,sources:nonEmpty(g.sources)}}/>)}</div>
               <ReadersTable sources={sources} />
             </>
           )}

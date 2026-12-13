@@ -121,6 +121,11 @@
   --fs-ui: 13.5px;    --lh-ui: 19px;
   --fs-meta: 12.5px;  --lh-meta: 17px;
   --tracking-display: -0.03em;
+  /* Page titles and section headings (Work.css, destinations.css, AgentProfile.css, Atelier.css): they were only
+     defined inside the Social studio, so a création, a mission or an agent profile fell back to body text. */
+  --fs-h1: 28px; /* = --fs-display, written out: the server reads var() tokens as theme colours (botthemes.ts) */
+  --lh-h1: 1.15; --fw-display: 700; --tracking-tight: -.02em;
+  --fs-h2: 17px; --lh-h2: 23px;
 
   /* Spacing: the multiples of 2 already in use, named. */
   --sp-1: 4px; --sp-2: 6px; --sp-3: 8px; --sp-4: 10px; --sp-5: 12px; --sp-6: 14px; --sp-7: 16px; --sp-8: 20px; --sp-9: 24px; --sp-10: 32px;

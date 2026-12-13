@@ -47,20 +47,22 @@ function MissionList() {
 
   return (
     <section className="main dest-page work-view missions-view" aria-labelledby="missions-title">
-      <DestinationHeader titleId="missions-title" title={t("dest.missions")} badge={t("ownerUI.summary")} lead={lead} actions={<>
-        <button type="button" className="btn btn-small btn-ghost" onClick={() => openBoard("board")}><Icon name="tasks" size={15} />{t("missions.board")}</button>
-        {agents.length > 0 && <button type="button" className="btn btn-small btn-accent" onClick={() => setCreating(true)}><Icon name="plus" size={15} />{t("missions.new")}</button>}
-        <IconButton icon="refresh" label={t("missions.refresh")} onClick={list.reload} />
-      </>} />
+      <DestinationHeader titleId="missions-title" title={t("dest.missions")} badge={t("ownerUI.summary")} lead={lead} actions={<IconButton icon="refresh" label={t("missions.refresh")} onClick={list.reload} />} />
       <div className="dest-body owner-missions-grid">
         <OwnerKpis items={groups.map((g,i)=>({icon:(["bolt","layers","check","pause"] as const)[i],tone:(["violet","warn","ok","violet"] as const)[i],label:t(("missions.group."+g) as Key),value:known?counts[g]:null,onClick:()=>set({group:g})}))}/>
         <div className="owner-mission-list"><div className="work-toolbar">
-          <div className="segmented work-groups" role="group" aria-label={t("missions.filter.state")}>
-            {MISSION_GROUPS.map((g) => (
-              <button key={g} type="button" className={filter.group === g ? "is-active" : ""} aria-pressed={filter.group === g} onClick={() => set({ group: g })}>
-                {t(`missions.group.${g}` as Key)}{list.data && <span className="work-group-n">{counts[g]}</span>}
-              </button>
-            ))}
+          <div className="owner-mission-tabs">
+            <div className="segmented work-groups" role="group" aria-label={t("missions.filter.state")}>
+              {MISSION_GROUPS.map((g) => (
+                <button key={g} type="button" className={filter.group === g ? "is-active" : ""} aria-pressed={filter.group === g} onClick={() => set({ group: g })}>
+                  {t(`missions.group.${g}` as Key)}{list.data && <span className="work-group-n">{counts[g]}</span>}
+                </button>
+              ))}
+            </div>
+            <span className="owner-mission-actions">
+              <button type="button" className="btn btn-small" onClick={() => openBoard("board")}><Icon name="tasks" size={15} />{t("missions.board")}</button>
+              {agents.length > 0 && <button type="button" className="btn btn-small btn-accent" onClick={() => setCreating(true)}><Icon name="plus" size={15} />{t("missions.new")}</button>}
+            </span>
           </div>
           <div className="work-filters">
             <SearchField value={filter.q} onChange={(q) => set({ q })} label={t("missions.search")} />
@@ -127,10 +129,10 @@ export function MissionCard({ m, now, compact = false }: { m: MissionSummary; no
       {(progress !== null || m.progressNote) && (
         <span className="work-card-progress">
           <ProgressBar value={progress} label={t("missions.progress")} />
-          {m.progressNote && <span className="work-card-note">{m.progressNote}</span>}
+          {m.progressNote && compact && <span className="work-card-note">{m.progressNote}</span>}
         </span>
       )}
-      {!compact && <span className="work-card-when">{t("missions.updated", { time: relTime(m.updatedAt, now) })}</span>}
+      {!compact && <span className="work-card-when">{m.progressNote && <><span className="work-card-note">{m.progressNote}</span>{" · "}</>}{t("missions.updated", { time: relTime(m.updatedAt, now) })}</span>}
     </button>
   );
 }

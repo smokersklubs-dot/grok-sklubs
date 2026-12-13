@@ -56,6 +56,7 @@
 .bot-row-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .bot-row-name { display: flex; align-items: center; gap: 5px; min-width: 0; font-weight: 600; font-size: 13.5px; }
 .bot-row-label { color: var(--text-2); font-weight: 450; flex-shrink: 2; }
+.bot-row-name > .truncate:first-child { flex: 0 0 auto; max-width: 65%; } /* the name stays whole; the role gives way first */
 .bot-row-kind { color: var(--text-3); }
 .bot-row-preview { font-size: 12.5px; color: var(--text-2); }
 .is-attention.bot-row-preview, .is-attention.primary-tile-preview { color: var(--warn); }
