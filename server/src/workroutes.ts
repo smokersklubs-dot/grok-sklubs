@@ -11,6 +11,7 @@
  *  DELETE /flows/:id
  *  GET    /flows/:id/runs                      the last 10 runs with their evidence
  *  POST   /flows/:id/replay                    a replay now (no model call)
+ *  POST   /flows/:id/to-skill                  turns the recording into a skill draft for the same bot
  *  POST   /flow-runs/:rid/approve { step }     allows the one committing step this run waits on
  *  POST   /flow-runs/:rid/stop
  *  GET    /flow-runs/:rid/shots/:n             a step's screenshot
@@ -67,6 +68,7 @@ export function registerWorkRoutes(api: Hono<Env>) {
   api.delete("/flows/:id", (c) => guard(c, () => { flows.remove(uid(c), c.req.param("id")); return c.json({ ok: true }); }));
   api.get("/flows/:id/runs", (c) => guard(c, () => { const f = flows.owned(uid(c), c.req.param("id")); if (!f) throw new FlowError(404, "That flow does not exist."); return c.json({ flow: f, runs: flows.runs(f.id) }); }));
   api.post("/flows/:id/replay", (c) => guard(c, () => c.json({ run: startReplay(uid(c), c.req.param("id"), "owner") })));
+  api.post("/flows/:id/to-skill", (c) => guard(c, () => c.json({ skill: flows.toSkill(uid(c), c.req.param("id")) }, 201)));
   api.post("/flow-runs/:rid/approve", (c) => guard(c, async () => c.json({ run: approveStep(uid(c), c.req.param("rid"), Number((await body(c)).step)) })));
   api.post("/flow-runs/:rid/stop", (c) => guard(c, () => c.json({ run: stopRun(uid(c), c.req.param("rid")) })));
   api.get("/flow-runs/:rid/shots/:n", (c) => {

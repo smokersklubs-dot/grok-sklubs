@@ -8075,6 +8075,7 @@ export const fr: Dict = {
   "flows.recording": "Enregistrement…",
   "flows.stop": "Arrêter l'enregistrement",
   "flows.replay": "Rejouer",
+  "flows.toSkill": "Transformer en compétence",
   "flows.delete": "Supprimer le parcours",
   "flows.steps": "{n} {n|étape|étapes}",
   "flows.commits": "{n} à autoriser",
