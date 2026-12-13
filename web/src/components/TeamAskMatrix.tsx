@@ -31,7 +31,7 @@ export function TeamAskMatrix({ revision = 0, initial }: { revision?: number; /*
     api<AskMatrixView>("GET", "/team/ask-matrix").then((v) => { if (!dead) setM(v); }, (e) => { if (!dead) setError(errText(e)); });
     return () => { dead = true; };
   }, [revision, initial]);
-  if (!m) return <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>;
+  if (!m || !Array.isArray(m.bots)) return <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>; // an answer without the matrix (an older server) shows nothing
   const name = (id: string | null) => m.bots.find((b) => b.id === id)?.name ?? t("teamAsk.matrix.main");
   const avatar = (id: string, nm: string) => { const b = all[id]; return <Avatar shape={b?.shape ?? "circle"} color={b?.color ?? "blue"} character={b?.character} name={nm} size={22} />; };
   const tag = (b: AskMatrixView["bots"][number]) => b.primary ? t("teamAsk.matrix.mainTag") : b.lead ? t("teamAsk.matrix.leadTag") : "";

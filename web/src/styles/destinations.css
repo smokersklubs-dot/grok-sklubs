@@ -173,6 +173,8 @@
 /* ---------- Tablet: the compact rail; expanding it lays the sidebar over the page ---------- */
 @media (min-width: 721px) and (max-width: 1099px) {
   .shell:has(> .sidebar.is-tablet.is-mobile-open) { grid-template-columns: var(--rail-w) minmax(0, 1fr); }
+  /* The sidebar leaves the grid while it lies over the page: the page keeps its column, not the rail's. */
+  .shell:has(> .sidebar.is-tablet.is-mobile-open) > :is(.main, .dest-col) { grid-column: 2; }
   .sidebar.is-tablet.is-mobile-open { position: fixed; z-index: 50; top: 0; bottom: 0; inset-inline-start: 0; width: var(--sidebar-w-md); background: var(--bg); box-shadow: var(--shadow-lg); }
   .sidebar-scrim { display: block; position: fixed; inset: 0; z-index: 49; background: var(--scrim); }
 }

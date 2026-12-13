@@ -285,7 +285,7 @@ button.captions:hover { box-shadow: 0 0 0 1px var(--border-strong); }
 
 /* Reactions and threads */
 .msg { position: relative; }
-.msg-actions { position: relative; display: inline-flex; gap: 1px; align-self: center; opacity: 0; transition: opacity 0.12s; }
+.msg-actions { position: relative; display: inline-flex; flex-wrap: wrap; max-width: 100%; gap: 1px; align-self: center; opacity: 0; transition: opacity 0.12s; }
 .msg:hover .msg-actions, .msg-actions:focus-within, .msg-actions.is-open { opacity: 1; }
 /* Touch screens have no hover: the actions stay visible (« Écouter » included). */
 @media (hover: none) { .msg-actions { opacity: 1; } }
