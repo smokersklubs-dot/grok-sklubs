@@ -10,6 +10,7 @@ import { StatusChip } from "./Capability";
 import { Icon } from "./Icon";
 import { BotName } from "./WorkParts";
 import { ErrorNote } from "./ui";
+import { useStore } from "../store";
 import "./Atelier.css";
 
 /**
@@ -19,6 +20,7 @@ import "./Atelier.css";
  * ligne), the summary of the coming version and « Enregistrer ». A conflict (409: a newer version) shows that version
  * and the choice — keep mine as a new version on top of it, or discard; a version made by a bot while the person edits
  * comes as a banner (compare, adopt) and never replaces the draft by itself. The draft stays in this browser until saved.
+ * X-Field (docs/experience/XFIELD-PAGES.md): « Éditer » opens Code, « Améliorer » the responsible agent's conversation.
  */
 export type AtelierTab = "preview" | "code" | "versions";
 const TABS: AtelierTab[] = ["preview", "code", "versions"];
@@ -48,8 +50,10 @@ export function Atelier({ cr, onChange, versionId, onShowVersion }: { cr: Creati
         <h2 id={`${uid}-title`} className="atelier-title"><Icon name="edit" size={17} />{t("atelier.title")}</h2>
         <StatusChip tone={st.tone} icon={st.icon}>{t(`atelier.save.${a.state}` as Key)}</StatusChip>
         <span className="atelier-head-gap" />
+        {a.state !== "readonly" && tab !== "code" && <button type="button" className="btn xf-btn-soft xf-atelier-edit" onClick={() => setTab("code")}><Icon name="edit" size={17} />{t("xf.atelier.edit")}</button>}
+        {cr.botId && <button type="button" className="btn xf-btn-soft" onClick={() => useStore.getState().selectBot(cr.botId!)}><Icon name="sparkle" size={17} />{t("xf.atelier.improve")}</button>}
         {a.state !== "readonly" && (a.changed.length > 0 || a.state === "conflict" || a.state === "saving") && (
-          <button type="button" className="btn btn-primary btn-small" disabled={!a.changed.length || a.state === "saving" || a.state === "conflict" || !a.base} onClick={() => void a.save()}>
+          <button type="button" className="btn btn-primary" disabled={!a.changed.length || a.state === "saving" || a.state === "conflict" || !a.base} onClick={() => void a.save()}>
             <Icon name="check" size={15} />{t(a.state === "saving" ? "common.saving" : "atelier.saveAction")}
           </button>
         )}
@@ -67,14 +71,14 @@ export function Atelier({ cr, onChange, versionId, onShowVersion }: { cr: Creati
         {TABS.map((k, i) => (
           <button key={k} id={`${uid}-${k}`} type="button" role="tab" aria-selected={tab === k} aria-controls={`${uid}-${k}-panel`} tabIndex={tab === k ? 0 : -1}
             className={`atelier-tab${tab === k ? " is-active" : ""}`} onClick={() => setTab(k)} onKeyDown={(e) => move(e, i)}>
-            <Icon name={k === "preview" ? "eye" : k === "code" ? "terminal" : "history"} size={15} />{t(`atelier.tab.${k}` as Key)}
+            <Icon name={k === "preview" ? "eye" : k === "code" ? "terminal" : "history"} size={17} />{t(`atelier.tab.${k}` as Key)}
             {k === "code" && a.changed.length > 0 && <span className="atelier-dot" aria-label={t("atelier.save.unsaved")} />}
             {k === "versions" && <span className="home-count">{cr.versions.length}</span>}
           </button>
         ))}
       </div>
       <div className="atelier-panel" role="tabpanel" id={`${uid}-${tab}-panel`} aria-labelledby={`${uid}-${tab}`}>
-        {tab === "preview" && <AtelierPreview cr={cr} a={a} onCode={() => setTab("code")} />}
+        {tab === "preview" && <AtelierPreview cr={cr} a={a} onCode={() => setTab("code")} onVersions={() => setTab("versions")} />}
         {tab === "code" && <AtelierCode cr={cr} a={a} />}
         {tab === "versions" && <AtelierVersions cr={cr} a={a} shownId={versionId ?? cr.currentVersionId} onShow={onShowVersion} onChange={onChange} compare={compare} setCompare={setCompare} />}
       </div>

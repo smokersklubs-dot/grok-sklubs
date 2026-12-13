@@ -27,6 +27,7 @@ import { setGalleryFileSource } from "../lib/missionView";
 import { seedAtelierDraft } from "./atelierFixtures"; // lot C
 import { GalleryAgentSizes } from "./GalleryAgentSizes";
 import { appsKnowledgeGet } from "./appsKnowledgeFixtures"; // lot D
+import { xfieldToday } from "./xfieldFixtures"; // X-Field pages
 
 const MIN = 60_000;
 const JUNO = "cmd_juno";
@@ -63,6 +64,10 @@ function installAppApi(o: FixtureOptions): void {
       if (path === "/connectors") return json({ connectors: useStore.getState().connectors ?? [] });
       if (path === "/native") return json(useStore.getState().native ?? { apps: [], vendors: [], accounts: [] });
       // The Today report and « Décisions » name the gallery's own bot: here it is Juno of the command team.
+      if (path === "/today" && new URLSearchParams(location.search).get("mock") === "xfield") return json(xfieldToday(o)); // the X-Field mockups (xfieldFixtures.ts)
+      // The studios of « Production » on an empty account, as the server answers them (no draft yet, Postiz not set up).
+      if (path === "/workflow-drafts" || path === "/social/drafts") return json({ drafts: [] });
+      if (path === "/social/status") return json({ publishingEnabled: false, provider: "postiz", connected: false, message: "Postiz connection and publishing permissions have not yet been configured for this account." });
       if (path === "/today" || path === "/inbox") {
         const text = await (await inner(input, init)).text();
         return new Response(text.split(GALLERY_BOT_ID).join(JUNO), { status: 200, headers: { "Content-Type": "application/json" } });

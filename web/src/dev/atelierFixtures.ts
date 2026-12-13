@@ -18,14 +18,19 @@ const page = (title: string, lead: string, extra = "") => `<!doctype html>
   <title>${title}</title>
   <link rel="stylesheet" href="style.css">
   <style>
-    body { font-family: system-ui, sans-serif; margin: 0; background: #f7f4f0; color: #1d1a22; }
-    header { padding: 48px 24px; text-align: center; }
-    h1 { font-size: 34px; margin: 0 0 8px; }
-    .cta { display: inline-block; margin-top: 16px; padding: 12px 20px; border-radius: 12px; background: #1d1a22; color: #fff; text-decoration: none; }
+    body { font-family: system-ui, sans-serif; margin: 0; min-height: 100vh; color: #1d1a22; background: linear-gradient(160deg, #fbf8fd 0%, #f1e7f8 45%, #e9e3f7 70%, #f7f0fa 100%); }
+    nav { display: flex; align-items: center; gap: 28px; padding: 18px 32px; font-size: 13px; }
+    nav b { font-size: 15px; margin-right: auto; }
+    header { padding: 36px 24px 64px; text-align: center; }
+    .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; background: #e2f4e9; color: #0d7a45; font-size: 12px; font-weight: 600; }
+    h1 { font-size: 40px; margin: 14px 0 8px; }
+    .cta { display: inline-block; margin-top: 16px; padding: 12px 24px; border-radius: 999px; background: #2a2350; color: #fff; text-decoration: none; }
   </style>
 </head>
 <body>
+  <nav><b>Cartonnages du Rhône</b><span>Produits</span><span>Engagements</span><span>À propos</span></nav>
   <header>
+    <span class="badge">Écoresponsable</span>
     <h1>${title}</h1>
     <p>${lead}</p>
 ${extra}    <a class="cta" href="#offre">Voir l’offre</a>

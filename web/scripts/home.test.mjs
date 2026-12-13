@@ -74,9 +74,11 @@ test("missing data is empty, not invented; the cost is a detail of the page", ()
 
 test("the page renders decisions before everything else and opens each at its message", () => {
   const view = readFileSync(new URL("../src/components/HomeView.tsx", import.meta.url), "utf8");
-  const order = ["data-home", 'id="decisions"', 'id="incidents"', 'id="missions"', 'id="results"', 'id="team"'].slice(1).map((s) => view.indexOf(s));
+  // X-Field (the owner's mockup): decisions, incidents, then beside them the team; the missions and results below.
+  const order = ['id="decisions"', 'id="incidents"', 'id="team"', 'id="missions"', 'id="results"'].map((s) => view.indexOf(s));
   assert.ok(order.every((i) => i > 0), "every section is there");
   assert.deepEqual([...order].sort((a, b) => a - b), order, "in the page's order");
   assert.match(readFileSync(new URL("../src/components/TodayView.tsx", import.meta.url), "utf8"), /s\.jumpTo\(link\.botId, link\.seq\)/, "a need opens its exact message");
+  assert.match(readFileSync(new URL("../src/components/HomeXField.tsx", import.meta.url), "utf8"), /onClick=\{\(\) => openLink\(need\.link\)\}/, "a decision row opens it through TodayView's openLink");
   assert.match(readFileSync(new URL("../src/components/InboxView.tsx", import.meta.url), "utf8"), /s\.jumpTo\(i\.botId, i\.seq\)/, "« Décisions » opens the exact message too");
 });

@@ -157,10 +157,20 @@
   /* Layout widths in use, named. */
   --sidebar-w: 304px; --sidebar-w-md: 264px; --rail-w: 72px; --details-w: 320px; --reading-w: 760px; --bottomnav-h: 64px; --page-w: 1120px;
 
+  /* X-Field, pages (docs/experience/XFIELD-PAGES.md): the mockups' pastels, tints of the companions' lilas, rose and bleu
+     ciel on the surface, with an ink readable on each (check:contrast). Mint and sun reuse --ok-soft and --sun-soft. */
+  --xf-violet-soft: #f3e5f6; --xf-violet-ink: #7c43a1;
+  --xf-rose-soft: #ffe7ea;
+  --xf-sky-soft: #e0ebf7; --xf-sky-ink: #2d4674;
+
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
+  /* X-Field, pages: the same pastels on charbon. */
+  --xf-violet-soft: #3f3547; --xf-violet-ink: #cb9be4;
+  --xf-rose-soft: #3c2b32;
+  --xf-sky-soft: #353e4c; --xf-sky-ink: #8ab9ea;
   /* Charbon surfaces, blanc perle text, bleu ciel action. */
   --bg: #121115;
   --surface: #1a191d;

@@ -1,31 +1,36 @@
 import { useEffect, useMemo, useState } from "react";
 import { errText } from "../api";
-import { tn, useT, type Key } from "../i18n";
+import { tn, useT } from "../i18n";
 import { useStore } from "../store";
-import { buildHome, HOME_WORK_SHOWN, homeWork, type HomeIncident } from "../lib/home";
+import { buildHome, HOME_WORK_SHOWN, homeWork } from "../lib/home";
 import { useCreationList, useMissionList } from "../lib/useWorkData";
 import { MissionCard } from "./MissionsView";
 import { CreationCard } from "./CreationsView";
 import { useCapabilities } from "../lib/capabilities";
-import { ENGINE_BRAND } from "../lib/engines";
 import { money, relTime } from "../lib/format";
+import { openMission } from "../lib/workRoute";
 import type { TodayLink } from "../types";
 import { useCommand } from "./CommandView";
-import { NeedRow, openLink } from "./TodayView";
+import { openLink } from "./TodayView";
 import { CapabilityRow, StatusChip } from "./Capability";
-import { TeamCard } from "./TeamCards";
 import { Icon, type IconName } from "./Icon";
 import { Empty, ErrorNote, IconButton, Loading, useTick } from "./ui";
-import { DestinationHeader, openDestination } from "./DestinationNav";
+import { openDestination } from "./DestinationNav";
+import { NewMissionModal } from "./MissionFromMessage";
+import { XCard, XDate, XHeader, XPage, XPill } from "./XField";
+import { ActivityList, capacityPct, CapacityBlock, DecisionRow, HomeStats, IncidentLine, missionTrend, QuickActions, TeamRow } from "./HomeXField";
 
 /**
- * Accueil, « Synthèse » (docs/experience/MISE-EN-OEUVRE.md): what waits for the person first — the decisions, each
- * opening its exact message, and the incidents — then the missions in progress and the recent results, then the team
- * at a glance. Costs and computers are a detail at the bottom. Data: GET /api/today and GET /api/command (lib/home.ts);
- * nothing is shown that the server did not say.
+ * Accueil, « Synthèse » (docs/experience/MISE-EN-OEUVRE.md, drawn after the owner's mockup: docs/experience/XFIELD-PAGES.md):
+ * the four counts first (missions, decisions, incidents, agents in operation), then what waits for the person — the
+ * decisions, each opening its exact message, and the incidents — and what the agents finished lately; beside them the
+ * team's live mascots, its capacity and the quick actions; then the missions in progress and the recent créations.
+ * Costs and computers are a detail at the bottom. Data: GET /api/today and GET /api/command (lib/home.ts) and the missions
+ * list; nothing is shown that the server did not say.
  */
 const MISSION_ICON: Record<string, IconName> = { goal: "target", bgTask: "bolt", task: "tasks", job: "terminal" };
 const TEAM_SHOWN = 8;
+const DECISIONS_SHOWN = 4;
 
 export function HomeView() {
   const t = useT();
@@ -38,6 +43,7 @@ export function HomeView() {
   const [loadedAt, setLoadedAt] = useState<number | null>(null);
   const caps = useCapabilities();
   const now = useTick(30_000);
+  const [creating, setCreating] = useState(false);
 
   const loadDay = () => loadToday().then(() => { setTodayError(null); setLoadedAt(Date.now()); }, (e: unknown) => setTodayError(errText(e)));
   useEffect(() => {
@@ -62,12 +68,20 @@ export function HomeView() {
   const retry = () => { void loadDay(); void loadCommand(); openMissions.reload(); recent.reload(); };
   const computersOn = (view?.cards ?? []).filter((c) => c.computer?.power === "on").length;
 
+  const userName = useStore((s) => s.user?.name ?? "");
+  const hello = t("xf.hello", { name: "\u0000" }).split("\u0000");
+  const lead = loading ? t("home.lead.loading") : userName ? <>{hello[0]}<strong>{userName}</strong>{hello[1]}</> : t("xf.helloAnon");
+  const status = calm ? t("home.lead.calm") : [waiting ? tn("home.lead.decisions", waiting) : "", troubles ? tn("home.lead.incidents", troubles) : ""].filter(Boolean).join(" · ");
+  const agents = Object.values(bots).filter((b) => b.kind === "agent");
+  const openCount = work.missions ? work.missions.length : view ? model.missions.length : null;
+  const trend = missionTrend(openMissions.data ?? null, now);
+
   return (
-    <section className="main dest-page home-view" aria-labelledby="home-title">
-      <DestinationHeader titleId="home-title" title={t("home.title")} highlight={calm} lead={
-        loading ? t("home.lead.loading") : calm ? t("home.lead.calm") : [waiting ? tn("home.lead.decisions", waiting) : "", troubles ? tn("home.lead.incidents", troubles) : ""].filter(Boolean).join(" · ")
-      } actions={<IconButton icon="refresh" label={t("home.refresh")} onClick={retry} />} />
+    <XPage className="home-view" labelledBy="home-title">
+      <XHeader titleId="home-title" title={t("home.title")} badge={t("dest.tab.home")} lead={lead}
+        aside={<XDate />} actions={<IconButton icon="refresh" label={t("home.refresh")} onClick={retry} />} />
       <div className="dest-body">
+        <p className="sr-only" role="status">{loading ? "" : status}</p>
         {!online && (
           <p className="home-offline" role="status"><Icon name="alert" size={16} /><span>{loadedAt ? t("home.offlineSince", { time: relTime(loadedAt, now) }) : t("home.offline")}</span></p>
         )}
@@ -79,82 +93,75 @@ export function HomeView() {
         )}
         {loading && <Loading label={t("home.loading")} />}
 
-        {/* 1. Decisions: each opens its exact message (seq, thread) — never only the bot. */}
+        {!loading && <HomeStats missions={openCount} newToday={trend.today} decisions={waiting} incidents={troubles} team={view?.cards ?? null} onMissions={() => openDestination("missions")} />}
+
         {!loading && (
-          <HomeSectionBlock id="decisions" icon="hand" title={t("home.decisions")} count={waiting}
-            more={waiting ? { label: t("home.allDecisions"), run: () => setView("inbox") } : undefined}>
-            {waiting ? (
-              <ul className="today-list">
-                {model.decisions.map((n, i) => <NeedRow key={`${n.kind}:${n.botId}:${n.at}:${i}`} need={n} now={now} hasBot={!n.botId || !!bots[n.botId]} />)}
-              </ul>
-            ) : <p className="home-calm"><StatusChip tone="ok" icon="check">{t("home.noDecision")}</StatusChip></p>}
-          </HomeSectionBlock>
+          <div className="xf-grid-2 home-grid">
+            <div className="xf-col">
+              {/* 1. Decisions: each opens its exact message (seq, thread) — never only the bot. */}
+              <XCard id="decisions" icon="hand" title={t("home.decisions")} count={waiting} index={4} className={waiting ? "is-glow-violet" : "is-quiet"}
+                more={waiting > model.decisions.slice(0, DECISIONS_SHOWN).length ? { label: t("home.allDecisions"), run: () => setView("inbox") } : undefined}>
+                {waiting ? (
+                  <ul className="xf-rows">{model.decisions.slice(0, DECISIONS_SHOWN).map((n, i) => <DecisionRow key={`${n.kind}:${n.botId}:${n.at}:${i}`} need={n} now={now} />)}</ul>
+                ) : <p className="home-calm"><StatusChip tone="ok" icon="check">{t("home.noDecision")}</StatusChip></p>}
+              </XCard>
+              {/* 2. Incidents: what broke or stops the work, and what must be set up first. */}
+              {troubles > 0 && (
+                <XCard id="incidents" icon="alert" tone="rose" title={t("home.incidents")} count={troubles} index={5} className="is-glow-rose is-danger">
+                  {setup.length > 0 && <ul className="cap-list">{setup.map((c) => <CapabilityRow key={c.id} cap={c} reload={caps.reload} />)}</ul>}
+                  <ul className="xf-rows">{model.incidents.map((i, n) => <IncidentLine key={n} incident={i} now={now} />)}</ul>
+                </XCard>
+              )}
+              {/* 3. What the agents finished lately (the créations changed last are below). */}
+              {model.results.length > 0 && (
+                <XCard id="activity" icon="chart" title={t("xf.home.activity")} index={6}
+                  more={{ label: t("xf.seeAll"), run: () => setView("today") }}>
+                  <ActivityList results={model.results} now={now} />
+                </XCard>
+              )}
+            </div>
+            <div className="xf-col">
+              {/* 4. The team at a glance: the live mascots. */}
+              <XCard id="team" icon="users" title={t("xf.home.team")} index={7}
+                extra={model.team.length ? <XPill tone="neutral">{tn("xf.agents", model.team.length)}</XPill> : undefined}>
+                {model.team.length ? <TeamRow team={model.team.slice(0, TEAM_SHOWN)} now={now} /> : <Empty icon="users" title={t("home.noTeam")}>{t("home.noTeamHint")}</Empty>}
+              </XCard>
+              {model.team.length > 0 && (
+                <XCard id="capacity" icon="layers" title={t("xf.home.capacity")} index={8} extra={<XPill tone="mint">{capacityPct(model.team)} %</XPill>}>
+                  <CapacityBlock team={model.team} />
+                </XCard>
+              )}
+              <QuickActions canMission={agents.length > 0} onMission={() => setCreating(true)} index={9} />
+            </div>
+          </div>
         )}
 
-        {/* 2. Incidents: what broke or stops the work, and what must be set up first. */}
-        {!loading && troubles > 0 && (
-          <HomeSectionBlock id="incidents" icon="alert" title={t("home.incidents")} count={troubles}>
-            {setup.length > 0 && <ul className="cap-list">{setup.map((c) => <CapabilityRow key={c.id} cap={c} reload={caps.reload} />)}</ul>}
-            <ul className="today-list">
-              {model.incidents.map((i, n) => <IncidentRow key={n} incident={i} now={now} />)}
-            </ul>
-          </HomeSectionBlock>
-        )}
-
-        {/* 3. Missions in progress: the real missions (lot B), else lot A's lines from each bot's state. */}
-        {!loading && work.missions && (
-          <HomeSectionBlock id="missions" icon="target" title={t("home.missions")} count={work.missions.length}
+        {/* 5. Missions in progress: the real missions (lot B), else lot A's lines from each bot's state. */}
+        {!loading && work.missions && work.missions.length > 0 && (
+          <XCard id="missions" icon="target" title={t("home.missions")} count={work.missions.length} index={10} className="is-quiet"
             more={{ label: t("home.allMissions"), run: () => openDestination("missions") }}>
-            {work.missions.length ? (
-              <ul className="work-list is-compact">{work.missions.map((m) => <li key={m.id}><MissionCard m={m} now={now} compact /></li>)}</ul>
-            ) : <Empty icon="target" title={t("home.noMission")}>{t("home.noMissionHint")}</Empty>}
-          </HomeSectionBlock>
+            <ul className="work-list is-compact">{work.missions.map((m) => <li key={m.id}><MissionCard m={m} now={now} compact /></li>)}</ul>
+          </XCard>
         )}
-        {!loading && !work.missions && (
-          <HomeSectionBlock id="missions" icon="target" title={t("home.missions")} count={model.missions.length}
+        {!loading && !work.missions && model.missions.length > 0 && (
+          <XCard id="missions" icon="target" title={t("home.missions")} count={model.missions.length} index={10} className="is-quiet"
             more={{ label: t("home.allMissions"), run: () => openDestination("missions") }}>
-            {model.missions.length ? (
-              <ul className="home-rows">
-                {model.missions.map((m) => (
-                  <li key={`${m.botId}:${m.since}`}>
-                    <LinkRow link={m.link} icon={MISSION_ICON[m.kind] ?? "bolt"} title={m.title} meta={`${m.botName} · ${t("home.since", { time: relTime(m.since, now) })}${m.count > 1 ? ` · ${tn("home.moreMissions", m.count - 1)}` : ""}`} />
-                  </li>
-                ))}
-              </ul>
-            ) : <Empty icon="target" title={t("home.noMission")}>{t("home.noMissionHint")}</Empty>}
-          </HomeSectionBlock>
-        )}
-
-        {/* 4. Recent results: the créations changed last (lot B), else what the bots finished today. */}
-        {!loading && !!work.results?.length && (
-          <HomeSectionBlock id="results" icon="layers" title={t("home.results")} count={work.results.length}
-            more={{ label: t("home.allResults"), run: () => openDestination("creations") }}>
-            <ul className="creation-grid is-compact">{work.results.map((c) => <li key={c.id}><CreationCard c={c} now={now} /></li>)}</ul>
-          </HomeSectionBlock>
-        )}
-        {!loading && !work.results?.length && model.results.length > 0 && (
-          <HomeSectionBlock id="results" icon="check" title={t("home.results")} count={model.results.length}
-            more={{ label: t("home.dayDetail"), run: () => setView("today") }}>
             <ul className="home-rows">
-              {model.results.map((r, i) => (
-                <li key={`${r.botId}:${r.at}:${i}`}>
-                  <LinkRow link={r.link} icon="check" title={r.title} meta={`${r.botName} · ${relTime(r.at, now)}`} />
+              {model.missions.map((m) => (
+                <li key={`${m.botId}:${m.since}`}>
+                  <LinkRow link={m.link} icon={MISSION_ICON[m.kind] ?? "bolt"} title={m.title} meta={`${m.botName} · ${t("home.since", { time: relTime(m.since, now) })}${m.count > 1 ? ` · ${tn("home.moreMissions", m.count - 1)}` : ""}`} />
                 </li>
               ))}
             </ul>
-          </HomeSectionBlock>
+          </XCard>
         )}
 
-        {/* 5. The team at a glance. */}
-        {!loading && (
-          <HomeSectionBlock id="team" icon="users" title={t("home.team")} count={model.team.length}
-            more={{ label: t("home.allAgents"), run: () => setView("agents") }}>
-            {model.team.length ? (
-              <div className="team-grid is-compact">
-                {model.team.slice(0, TEAM_SHOWN).map((c) => <TeamCard key={c.botId} card={c} now={now} compact />)}
-              </div>
-            ) : <Empty icon="users" title={t("home.noTeam")}>{t("home.noTeamHint")}</Empty>}
-          </HomeSectionBlock>
+        {/* 6. Recent results: the créations changed last (lot B). */}
+        {!loading && !!work.results?.length && (
+          <XCard id="results" icon="layers" title={t("home.results")} count={work.results.length} index={11} className="is-quiet"
+            more={{ label: t("home.allResults"), run: () => openDestination("creations") }}>
+            <ul className="creation-grid is-compact">{work.results.map((c) => <li key={c.id}><CreationCard c={c} now={now} /></li>)}</ul>
+          </XCard>
         )}
 
         {/* Details, reachable but not on every card: the day's cost and the computers. */}
@@ -172,19 +179,8 @@ export function HomeView() {
           </details>
         )}
       </div>
-    </section>
-  );
-}
-
-function HomeSectionBlock({ id, icon, title, count, more, children }: { id: string; icon: IconName; title: string; count: number; more?: { label: string; run: () => void }; children: React.ReactNode }) {
-  return (
-    <section className={`home-section is-${id}`} aria-labelledby={`home-${id}`} data-home-section={id}>
-      <header className="home-section-head">
-        <h2 id={`home-${id}`}><Icon name={icon} size={17} />{title}{count > 0 && <span className="home-count">{count}</span>}</h2>
-        {more && <button type="button" className="link" onClick={more.run}>{more.label}</button>}
-      </header>
-      {children}
-    </section>
+      {creating && <NewMissionModal onClose={() => setCreating(false)} onCreated={(m) => { setCreating(false); openMission(m.id); }} />}
+    </XPage>
   );
 }
 
@@ -195,27 +191,5 @@ function LinkRow({ link, icon, title, meta }: { link: TodayLink | null; icon: Ic
       <span className="home-row-text"><span className="home-row-title">{title}</span><span className="home-row-meta">{meta}</span></span>
       {link && <Icon name="chevronRight" size={16} className="home-row-go" />}
     </button>
-  );
-}
-
-function IncidentRow({ incident: i, now }: { incident: HomeIncident; now: number }) {
-  const t = useT();
-  const bots = useStore((s) => s.bots);
-  if (i.kind === "need") return <NeedRow need={i.need} now={now} hasBot={!i.need.botId || !!bots[i.need.botId]} />;
-  if (i.kind === "limit") {
-    return (
-      <li className="home-limit">
-        <span className="home-row-icon" aria-hidden="true"><Icon name="clock" size={16} /></span>
-        <span className="home-row-text">
-          <span className="home-row-title">{t("home.limit", { brand: ENGINE_BRAND[i.engine] })}</span>
-          <span className="home-row-meta">{tn("home.limitBots", i.bots)} · {t("home.limitUntil", { time: new Date(i.until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}</span>
-        </span>
-      </li>
-    );
-  }
-  return (
-    <li>
-      <LinkRow link={{ kind: "bot", botId: i.botId }} icon="alert" title={t("home.botError", { name: i.botName })} meta={i.incidents ? tn("home.botIncidents", i.incidents) : t(`command.state.error` as Key)} />
-    </li>
   );
 }
