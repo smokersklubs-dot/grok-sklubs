@@ -464,7 +464,7 @@ const VIEWER_SHARED: Record<string, number> = {
  */
 const VIEWER_WORK: Record<string, number> = {
   "GET /missions/:missionId": 200, "GET /missions/:missionId/activity": 200,
-  "GET /creations/:creationId": 200, "GET /creations/:creationId/versions/:versionId": 200,
+  "GET /creations/:creationId": 200, "GET /creations/:creationId/versions/:versionId": 200, "GET /creations/:creationId/versions/:versionId/text": 200,
 };
 /** Workspace routes a viewer of A's workspace may read (the workspace itself, not A's private things). */
 const VIEWER_WORKSPACE: Record<string, number> = {

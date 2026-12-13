@@ -123,7 +123,8 @@
   --tracking-display: -0.03em;
   /* Page titles and section headings (Work.css, destinations.css, AgentProfile.css, Atelier.css): they were only
      defined inside the Social studio, so a création, a mission or an agent profile fell back to body text. */
-  --fs-h1: var(--fs-display); --lh-h1: 1.15; --fw-display: 700; --tracking-tight: -.02em;
+  --fs-h1: 28px; /* = --fs-display, written out: the server reads var() tokens as theme colours (botthemes.ts) */
+  --lh-h1: 1.15; --fw-display: 700; --tracking-tight: -.02em;
   --fs-h2: 17px; --lh-h2: 23px;
 
   /* Spacing: the multiples of 2 already in use, named. */
