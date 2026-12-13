@@ -1,0 +1,26 @@
+name: SS19 import exact Social Studio reference PNGs
+on:
+  push:
+    branches: [docs/social-studio-ss19-reference-pack]
+    paths:
+      - '.github/workflows/ss19-import-references.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    if: github.ref == 'refs/heads/docs/social-studio-ss19-reference-pack'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import and verify exact original PNG bytes
+        run: python3 scripts/import-social-studio-references.py
+      - name: Commit only the verified images on the dedicated branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/product/social-studio-references/SS*.png
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "docs(social): import 18 verified original PNGs"
+          git push origin HEAD:refs/heads/docs/social-studio-ss19-reference-pack
