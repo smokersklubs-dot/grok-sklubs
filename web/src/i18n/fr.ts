@@ -2642,6 +2642,7 @@ export const fr: Dict = {
   "design.licRoleReact": "Liaison React du moteur de dessin",
   "design.licFullText": "Texte complet de la licence",
   "design.licAssets": "Les images, polices et modèles livrés avec l’éditeur sont en cours de vérification de droits : aucun n’est présenté ici comme libre tant que ce n’est pas prouvé.",
+  "design.copySuffix": "(copie)",
   "design.style": "Style",
   "design.text": "Texte",
   "design.thisDesignWasChangedElsewhere": "Ce visuel a été modifié ailleurs (un autre onglet ou appareil). Rien n'a été écrasé.",

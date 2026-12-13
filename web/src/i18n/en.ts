@@ -2640,6 +2640,7 @@ export const en = {
   "design.licRoleReact": "React binding of the drawing engine",
   "design.licFullText": "Full licence text",
   "design.licAssets": "The images, fonts and templates shipped with the editor are still being checked for rights: none is presented here as free to use until that is proven.",
+  "design.copySuffix": "(copy)",
   "design.style": "Style",
   "design.text": "Text",
   "design.thisDesignWasChangedElsewhere": "This design was changed elsewhere (another tab or device). Nothing was overwritten.",

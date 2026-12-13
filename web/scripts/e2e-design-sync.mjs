@@ -84,15 +84,24 @@ try {
   const mine = (await api(A, "GET", `/designs/${id}`)).json.design;
   check("design now has the companion's layer, marked as companion-made, updatedBy bot", mine.doc.layers.length === 4 && mine.doc.layers[3].provenance?.source === "bot" && mine.updatedBy === `bot:${botId}`);
   await tabA.screenshot({ path: join(OUT, "design-sync-companions.png") });
+  // (a) idle owner: the open screen follows the companion's change by itself (poll shortened for the test)
+  await tabA.evaluate(() => { window.__DS_POLL_MS = 1000; });
+  await tabA.waitForFunction(() => document.querySelectorAll(".ds-layers li").length === 4, null, { timeout: 20000 }).catch(() => {});
   await ds(tabA).getByRole("button", { name: /^Calques/ }).click();
+  check("idle owner sees the companion's layer without reloading", (await tabA.locator(".ds-layers li").count()) === 4);
+  // (b) owner has unsaved work while a companion writes: conflict, nothing overwritten
+  await tabA.evaluate(() => { window.__DS_POLL_MS = 600000; }); await tabA.waitForTimeout(1200);
+  const v1 = (await api(A, "GET", `/designs/${id}`)).json.design.version;
+  const ok2 = run(botId, id, v1, "Deuxième ajout");
+  check("second companion edit lands (the owner's screen does not follow: polling paused)", !ok2.isError, ok2.content);
   await ds(tabA).getByRole("button", { name: "Rectangle" }).first().click();
   await tabA.waitForFunction(() => /Conflit de version/.test(document.querySelector("[role=status].ds-chip")?.textContent ?? ""), null, { timeout: 15000 });
-  check("owner's next save after the companion edit shows the conflict, nothing overwritten", (await api(A, "GET", `/designs/${id}`)).json.design.doc.layers.length === 4);
+  check("owner's save then shows the conflict, nothing overwritten", (await api(A, "GET", `/designs/${id}`)).json.design.doc.layers.length === 5);
   await ds(tabA).getByRole("button", { name: "Reprendre la version enregistrée" }).click(); await waitSaved(tabA);
-  check("reloading shows the companion's layer", (await tabA.locator(".ds-layers li").count()) === 4);
+  check("reloading shows the companion's layers", (await tabA.locator(".ds-layers li").count()) === 5);
   await ds(tabA).getByRole("button", { name: "Compagnons" }).click(); await cb.click(); await tabA.waitForTimeout(800);
   check("revoking removes the grant", (await api(A, "GET", `/designs/${id}`)).json.design.bots.length === 0);
-  const denied = run(botId, id, mine.version, "Après révocation");
+  const denied = run(botId, id, (await api(A, "GET", `/designs/${id}`)).json.design.version, "Après révocation");
   check("tool refused after revocation", denied.isError, denied.content);
   check("Bob cannot grant Alice's companion on his side", (await api(B, "PUT", `/designs/${id}/bots`, { bots: [botId] })).status === 404);
   // 5. two-step delete

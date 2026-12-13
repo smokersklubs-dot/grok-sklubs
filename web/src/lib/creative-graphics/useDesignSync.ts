@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../../api";
+import { t as tr } from "../../i18n";
 import { createDoc, type GraphicDoc } from "./document";
 
 export interface DesignInfo { id: string; title: string; version: number; width: number; height: number; layers: number; updatedAt: number; /** Companions the owner allowed on this design. */ bots?: string[]; /** "owner" or "bot:<id>": who made the last change. */ updatedBy?: string }
 interface Full extends DesignInfo { doc: GraphicDoc }
 /** local: nothing on the server yet · saving · saved · conflict: someone saved a newer version · offline: the server did not answer */
 export type SyncStatus = "loading" | "local" | "saving" | "saved" | "conflict" | "offline";
-const DELAY = 1200;
+const DELAY = 1200, POLL = 8000;
 /** A reply that is not what the server documents (a proxy error page, an older server) must never break the editor. */
 const asList = (v: unknown): DesignInfo[] => (v && typeof v === "object" && Array.isArray((v as { designs?: unknown }).designs) ? (v as { designs: DesignInfo[] }).designs.filter((d) => d && typeof d.id === "string" && typeof d.title === "string") : []);
 const asFull = (v: unknown): Full | null => { const d = (v as { design?: Full } | null)?.design; return d && typeof d.id === "string" && typeof d.version === "number" && d.doc && typeof d.doc === "object" && Array.isArray(d.doc.layers) ? d : null; };
@@ -24,7 +25,8 @@ export function useDesignSync(doc: GraphicDoc, onLoad: (d: GraphicDoc) => void) 
   const baseline = useRef<GraphicDoc | null>(null); // the document last loaded or saved: nothing to send while it is the one shown
   const titleSent = useRef("");
   const chain = useRef<Promise<void>>(Promise.resolve());
-  const alive = useRef(true);
+  const alive = useRef(true), docRef = useRef(doc), titleRef = useRef(title);
+  docRef.current = doc; // read by the poll below
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
   const refresh = useCallback(async () => { try { setList(asList(await api("GET", "/designs"))); } catch { /* shown by status */ } }, []);
@@ -53,12 +55,30 @@ export function useDesignSync(doc: GraphicDoc, onLoad: (d: GraphicDoc) => void) 
     return () => { off = true; };
   }, [open]);
 
+  // A companion (or another tab) may change the design while it is open here. If nothing is waiting to be saved from this
+  // screen, quietly follow the server's newer version; if there is, leave it: the next save will show the conflict choice.
+  titleRef.current = title;
+  useEffect(() => {
+    const ms = Number((window as unknown as { __DS_POLL_MS?: number }).__DS_POLL_MS) || POLL;
+    const id = setInterval(async () => {
+      const c = cur.current;
+      if (!c || document.hidden || status !== "saved" || baseline.current !== docRef.current || titleRef.current !== titleSent.current) return;
+      try {
+        const now = asList(await api("GET", "/designs")).find((d) => d.id === c.id);
+        if (!alive.current || !now || now.version <= c.version || !cur.current || cur.current.id !== c.id || baseline.current !== docRef.current) return;
+        const full = asFull(await api("GET", `/designs/${encodeURIComponent(c.id)}`));
+        if (full && alive.current && cur.current?.id === c.id && baseline.current === docRef.current) { adopt(full); void refresh(); }
+      } catch { /* the next tick tries again */ }
+    }, ms);
+    return () => clearInterval(id);
+  }, [status, adopt, refresh]);
+
   const save = useCallback((d: GraphicDoc, t: string) => {
     chain.current = chain.current.then(async () => {
       if (!alive.current || baseline.current === d && t === titleSent.current) return;
       setStatus("saving");
       try {
-        const name = t.trim() || "Sans titre";
+        const name = t.trim() || tr("design.untitled");
         const res = cur.current
           ? await api<{ design: Full }>("PUT", `/designs/${encodeURIComponent(cur.current.id)}`, { doc: d, title: name, baseVersion: cur.current.version })
           : await api<{ design: Full }>("POST", "/designs", { doc: d, title: name });
@@ -88,7 +108,7 @@ export function useDesignSync(doc: GraphicDoc, onLoad: (d: GraphicDoc) => void) 
   /** Conflict, second choice: keep what is on screen as a new design and leave the other version as it is. */
   const keepAsCopy = useCallback(async () => {
     cur.current = null; baseline.current = null; titleSent.current = "";
-    setTitleState((t) => (t.trim() || "Sans titre") + " (copie)"); setStatus("local");
+    setTitleState((t) => (t.trim() || tr("design.untitled")) + " " + tr("design.copySuffix")); setStatus("local");
   }, []);
   const remove = useCallback(async () => {
     if (!cur.current) return fresh();
