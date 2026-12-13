@@ -108,18 +108,26 @@ test("T12: a review given to the lead goes to the reviewer and the card says why
   assert.equal((await call("a", "PUT", "/board/roles/nope", {})).status, 404);
 });
 
-test("T12: a task with no bot starts on its role's holder; with no holder it is an open decision « personne »", async () => {
+test("T12: a task with no bot starts on its role's holder; with no holder the coordinator takes it", async () => {
   const none = await task({ title: "Doc sans personne", kind: "docs" });
-  assert.equal((await call("a", "POST", "/board/tasks/launch", { ids: [none.id] })).status, 400);
+  assert.equal((await call("a", "POST", "/board/tasks/launch", { ids: [none.id] })).status, 200, "the coordinator assigns the least-loaded bot instead of refusing");
+  await wait(() => state(none.id) === "done");
+  const noneAfter = (await view()).tasks.find((x: any) => x.id === none.id);
+  assert.ok(noneAfter.botId, "a bot was assigned");
+  assert.equal(noneAfter.execReason, "coordinator");
   const byRole = await task({ title: "Code par le rôle", kind: "code" });
-  assert.equal((await call("a", "POST", "/board/tasks/launch", { ids: [byRole.id] })).status, 400, "no code holder yet");
   await call("a", "PUT", "/board/roles/code", { botId: coder.id });
   assert.equal((await call("a", "POST", "/board/tasks/launch", { ids: [byRole.id] })).status, 200);
   await wait(() => state(byRole.id) === "done");
-  q.run("UPDATE board_tasks SET armed = 1 WHERE id = ?", none.id);
+  const roleAfter = (await view()).tasks.find((x: any) => x.id === byRole.id);
+  assert.equal(roleAfter.botId, coder.id, "the role holder still wins over the coordinator");
+  assert.equal(roleAfter.execReason, "role");
+  // An armed waiting task is no longer a « personne » decision while the coordinator can take it.
+  const pending = await task({ title: "En attente armée", kind: "docs" });
+  q.run("UPDATE board_tasks SET armed = 1 WHERE id = ?", pending.id);
   q.run("UPDATE board_tasks SET state = 'blocked', note = 'accès refusé' WHERE title = 'Corvée C'");
   const d = (await view()).decisions;
-  assert.ok(d.some((x: any) => x.taskId === none.id && x.kind === "nobody"));
+  assert.ok(!d.some((x: any) => x.taskId === pending.id && x.kind === "nobody"), "the coordinator has a bot for it");
   assert.ok(d.some((x: any) => x.kind === "blocked" && x.why === "accès refusé"));
   assert.equal((await call("b", "GET", "/board")).json.decisions.length, 0, "isolation");
 });
