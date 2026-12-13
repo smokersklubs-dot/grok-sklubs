@@ -4,6 +4,7 @@ import { useStore } from "../store";
 import { Icon } from "./Icon";
 import { WorkflowCanvas } from "./WorkflowCanvas";
 import { WorkflowConditionEditor } from "./WorkflowConditionEditor";
+import { WorkflowRoutineBinding } from "./WorkflowRoutineBinding";
 import { WorkflowResultHistory } from "./WorkflowResultHistory";
 import { openChantiers } from "../lib/chantiers";
 import { openBoard } from "../lib/workboard";
@@ -267,6 +268,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
             <h3>Programmation horaire · Workflow JSON</h3>
             <p>Dans les automatisations natives, associe une routine horaire ou ponctuelle de ton agent au mode Workflow JSON. Le serveur vérifie la version et le graphe avant association. Les agents et actions externes ne sont pas pris en charge par ce mode.</p>
             <label>Référence de la version enregistrée<input className="input" readOnly value={current.draft.id+"@"+current.revision} onFocus={e=>e.currentTarget.select()}/></label>
+            <WorkflowRoutineBinding key={accountId+":"+current.draft.id+":"+current.revision} accountId={accountId} agentIds={eligibleBots.map(b=>b.id)} reference={current.draft.id+"@"+current.revision} disabled={dirty||busy}/>
             <button type="button" className="btn btn-small" disabled={dirty||busy} onClick={()=>openBoard("automations")}>Configurer dans les automatisations natives</button>
             {dirty&&<p role="status">Enregistre les modifications avant de programmer cette version.</p>}
           </section>
