@@ -1,0 +1,24 @@
+# Audit de licences — Canvix d0c249a (CG01 / #192)
+
+Exigence du propriétaire : aucun problème de licence, tout doit lui appartenir. Audit partiel, non juridique.
+
+## Constats (dépendances de production, lues dans node_modules)
+- Canvix lui-même : **MIT** (© 2026 Ashiq Hussain Mir). Usage commercial, modification, changement de nom
+  et vente autorisés ; **obligation de conserver l'avis de copyright et le texte MIT** dans les copies
+  substantielles. On ne peut pas retirer cet avis ; on possède nos modifications et notre code, pas le code d'origine.
+- 18 dépendances MIT, 5 Apache-2.0, 2 ISC : compatibles avec un produit fermé (garder les avis).
+- **`@imgly/background-removal` 1.7.0 : AGPL-3.0 → RISQUE.** Un produit fermé/SaaS qui l'embarque devrait
+  publier son code source. À **exclure** (fonction « supprimer l'arrière-plan » désactivée) ou à remplacer
+  par une solution sous licence compatible/commerciale. Décision et éventuel coût : au propriétaire.
+
+## Non encore audité (à faire avant toute qualification commerciale)
+- Provenance et droits de `public/photos`, `public/sfx`, `public/plugins`, des 366 modèles et de leurs polices
+  (Google Fonts : OFL/Apache à vérifier police par police), icônes, illustrations, stickers.
+- Licences des dépendances transitives et de développement ; modèles IA téléchargés à l'exécution.
+
+## Options pour « tout à moi »
+1. **MIT + avis conservé (recommandé, rapide)** : l'outil est entièrement rebrandé SKLUBS ; le seul élément
+   qui ne nous appartient pas est l'avis de copyright amont, dans une page « Licences ».
+2. **Réécriture propre (clean-room)** : seule voie vers une propriété complète du code ; longue et coûteuse,
+   et le dépôt a déjà importé du code MIT (`vendor/canvix/snap.ts`).
+Dans les deux cas : supprimer ou remplacer la dépendance AGPL et ne livrer que des assets dont les droits sont prouvés.
