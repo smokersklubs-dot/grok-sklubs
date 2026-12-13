@@ -1,5 +1,5 @@
 {
- "date": "2026-12-13T22:46:09.591Z",
+ "date": "2026-12-13T23:40:26.872Z",
  "results": [
   {
    "name": "Alice starts with no stored design",
@@ -9,7 +9,7 @@
   {
    "name": "design stored on the server with its title and 2 layers",
    "ok": true,
-   "extra": "{\"id\":\"85040337-70f2-4f76-8dc7-ffda827b46b9\",\"title\":\"Affiche Alice\",\"version\":1,\"width\":1080,\"height\":1080,\"layers\":2,\"updatedAt\":1797201956146,\"bots\":[],\"updatedBy\":\"owner\"}"
+   "extra": "{\"id\":\"dd64653c-81f1-4e0b-b392-64b52d5bec60\",\"title\":\"Affiche Alice\",\"version\":1,\"width\":1080,\"height\":1080,\"layers\":2,\"updatedAt\":1797205190692,\"bots\":[],\"updatedBy\":\"owner\"}"
   },
   {
    "name": "reopening restores title",
@@ -79,7 +79,7 @@
   {
    "name": "companion tool edits the shared design",
    "ok": true,
-   "extra": "{\"id\":\"85040337-70f2-4f76-8dc7-ffda827b46b9\",\"title\":\"Affiche Alice\",\"version\":3,\"page\":{\"width\":1080,\"height\":1080,\"background\":\"var(--bot-blanc-perle)\"},\"updatedBy\":\"bot:bot_04d3257d5cd440f9b153\",\"l"
+   "extra": "{\"id\":\"dd64653c-81f1-4e0b-b392-64b52d5bec60\",\"title\":\"Affiche Alice\",\"version\":3,\"page\":{\"width\":1080,\"height\":1080,\"background\":\"var(--bot-blanc-perle)\"},\"updatedBy\":\"bot:bot_a422d04ca82a44eba23b\",\"l"
   },
   {
    "name": "same version again is refused (conflict)",
@@ -92,12 +92,22 @@
    "extra": ""
   },
   {
-   "name": "owner's next save after the companion edit shows the conflict, nothing overwritten",
+   "name": "idle owner sees the companion's layer without reloading",
    "ok": true,
    "extra": ""
   },
   {
-   "name": "reloading shows the companion's layer",
+   "name": "second companion edit lands (the owner's screen does not follow: polling paused)",
+   "ok": true,
+   "extra": "{\"id\":\"dd64653c-81f1-4e0b-b392-64b52d5bec60\",\"title\":\"Affiche Alice\",\"version\":4,\"page\":{\"width\":1080,\"height\":1080,\"background\":\"var(--bot-blanc-perle)\"},\"updatedBy\":\"bot:bot_a422d04ca82a44eba23b\",\"l"
+  },
+  {
+   "name": "owner's save then shows the conflict, nothing overwritten",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "reloading shows the companion's layers",
    "ok": true,
    "extra": ""
   },
