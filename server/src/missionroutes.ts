@@ -17,6 +17,7 @@ import { emit } from "./bus.js";
 import { botAccess } from "./workspaces.js";
 import { creations, slugOf } from "./agent/creations.js";
 import { isInlineImage, isInlineVideo, mimeOf, openLibraryFile } from "./computer.js";
+import { textAtDigest } from "./botfileops.js";
 import {
   CREATION_KINDS, CREATION_STATUSES, LINK_KINDS, MISSION_STATUSES, OPEN_MISSION_STATUSES, SOURCE_KINDS,
   type ConversationTarget, type CreationDetail, type CreationKind, type CreationStatus, type CreationSummary,
@@ -685,6 +686,19 @@ export function registerMissionRoutes(api: Hono<any>): void {
     return c.json({ version: versionOut(ensured, v) });
   });
 
+  // The Atelier's preview and code tabs: one text file of a version as that version recorded it (web lib/atelierApi.ts).
+  api.get("/creations/:creationId/versions/:versionId/text", (c) => {
+    const user = userOf(c);
+    const cur = readableCreation(user, c.req.param("creationId"));
+    const ensured = ensureCreationVersions(cur);
+    const v = q.get<VersionRow>("SELECT * FROM creation_versions WHERE creation_id = ? AND id = ?", ensured.id, c.req.param("versionId"));
+    if (!v) return fail(404, tr(user.locale, "That version does not exist."));
+    const want = String(c.req.query("path") ?? "");
+    const file = jsonArr<VersionFile>(v.files).find((f) => f.path === want);
+    if (!file) return fail(404, tr(user.locale, "That file does not exist."));
+    if (file.kind !== "library") return c.json({ path: file.path, text: null, exact: false, libraryVersion: null });
+    try { return c.json(textAtDigest(ensured.bot_id, file.path, file.digest)); } catch { return fail(404, tr(user.locale, "That file does not exist.")); }
+  });
   api.post("/creations/:creationId/versions/:versionId/restore", async (c) => {
     const user = userOf(c);
     const b = await body(c);

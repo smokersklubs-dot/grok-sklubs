@@ -13,7 +13,7 @@ import {
   NO_MISSION_FILTER, orderDecisions, patchOf, progressOf, reapply, sortMissions,
 } from "../src/lib/missionView.ts";
 import { DEFAULT_VIEW, DESTINATION_OF, DESTINATION_TABS, NOTHING_OPEN, SLUG, searchFor, viewFromSearch, workFromSearch } from "../src/lib/destinations.ts";
-import { homeWork } from "../src/lib/home.ts";
+import { homeWork, openMissionCount } from "../src/lib/home.ts";
 import { isWorkPath, parseWorkPath, workPathOf } from "../../server/src/clientshared/workpaths.ts";
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
@@ -154,6 +154,9 @@ test("Accueil: missions in progress and recent results from the real objects; de
   assert.deepEqual(w.missions.map((m) => m.id), ["dec", "run"], "open missions only, the decision first");
   assert.deepEqual(w.results.map((c) => c.id), ["new", "old"]);
   assert.deepEqual(homeWork(null, null), { missions: null, results: null }, "not read yet: lot A's lines stay");
+  const many = Array.from({ length: 9 }, (_, i) => mission("m" + i, i === 0 ? "done" : "running"));
+  assert.equal(openMissionCount(many), 8, "« Missions actives » counts every open mission, not only the ones listed");
+  assert.equal(openMissionCount(null), null);
   const home = read("../src/components/HomeView.tsx");
   assert.match(home, /useMissionList\(\{ open: true \}\)/);
   assert.match(home, /useCreationList\(/);

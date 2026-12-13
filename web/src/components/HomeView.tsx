@@ -3,7 +3,7 @@ import { errText } from "../api";
 import { intlLocale, useT, type Key } from "../i18n";
 import { useStore } from "../store";
 import { useAnnouncements } from "../lib/announcements";
-import { buildHome, HOME_WORK_SHOWN, homeWork, type HomeIncident } from "../lib/home";
+import { buildHome, HOME_WORK_SHOWN, homeWork, openMissionCount, type HomeIncident } from "../lib/home";
 import { useCreationList, useMissionList } from "../lib/useWorkData";
 import { MissionCard } from "./MissionsView";
 import { openDestination } from "./DestinationNav";
@@ -55,7 +55,9 @@ export function HomeView() {
   const paused = model.team.filter(c => c.state === "paused").length;
   const idle = model.team.filter(c => c.state === "idle").length;
   const other = total - working - paused - idle;
-  const missionCount = model.team.reduce((n, c) => n + c.missions, 0);
+  // « Missions actives » counts the same missions as the Missions screen; the team's board tasks only while that list is unknown.
+  const listed = openMissionCount(openMissions.data);
+  const missionCount = listed ?? model.team.reduce((n, c) => n + c.missions, 0);
   const capacity = knownTeam && total > 0 ? Math.round(100 * working / total) : null;
   const dateTitle = report ? new Intl.DateTimeFormat(intlLocale(), { weekday: "short", day: "numeric", month: "short", timeZone: report.timezone }).format(new Date(report.start + 3600000)) : "—";
   const tabs: { view: NativeView; label: string; icon: IconName }[] = [
@@ -90,7 +92,7 @@ export function HomeView() {
       {(todayError || commandError) && <ErrorNote>{todayError ?? commandError}</ErrorNote>}
       {!online && <p role="status" className="final-home-empty">{t("finalHome.unknown")}</p>}
       <div className="final-home-kpis">
-        <Kpi icon="bolt" tone="violet" label={t("finalHome.active")} value={display(knownTeam,missionCount)} run={()=>setView("tasks")}/>
+        <Kpi icon="bolt" tone="violet" label={t("finalHome.active")} value={display(listed!==null||knownTeam,missionCount)} run={()=>setView("tasks")}/>
         <Kpi icon="layers" tone="warn" label={t("finalHome.needed")} value={display(knownDay,model.decisions.length)} run={()=>setView("inbox")}/>
         <Kpi icon="alert" tone="ok" label={t("finalHome.incidents")} value={display(knownDay&&knownTeam,model.incidents.length)} run={()=>sentinel?setView("surveillance"):setView("today")}/>
         <Kpi icon="users" tone="violet" label={t("finalHome.operating")} value={display(knownTeam,working+" / "+total)} run={()=>setView("command")}/>

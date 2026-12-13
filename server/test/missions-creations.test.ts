@@ -206,3 +206,27 @@ test("isolation: a stranger sees none of it (404 everywhere, empty lists)", asyn
   assert.equal((await B("GET", `/resolve?ref=${encodeURIComponent("mission:" + missionId)}`)).status, 404);
   assert.equal((await B("GET", `/resolve?ref=${encodeURIComponent("decision:" + approvalId)}`)).status, 404);
 });
+
+test("atelier: a version's text file reads as that version recorded it", async () => {
+  const { createHash } = await import("node:crypto");
+  const first = "<h1>Boîtes en carton recyclé</h1>";
+  await A("POST", `/bots/${botId}/files/folder`, { path: "site" });
+  const w1 = await A("PUT", `/bots/${botId}/files/text`, { path: "site/index.html", text: first, base: null });
+  assert.equal(w1.status, 200, w1.text);
+  const cr = await A("POST", "/creations", { botId, title: "Page d'accueil (essai)", kind: "code" });
+  const id = cr.json.creation.id;
+  const digest = createHash("sha256").update(first).digest("hex");
+  const v = await A("POST", `/creations/${id}/versions`, { baseVersionId: cr.json.creation.currentVersionId ?? null, files: [{ kind: "library", path: "site/index.html", digest }] });
+  const vid = v.json.version?.id ?? v.json.latest?.id;
+  const saved = v.json.version ? vid : (await A("POST", `/creations/${id}/versions`, { baseVersionId: vid, files: [{ kind: "library", path: "site/index.html", digest }] })).json.version.id;
+  const now1 = await A("GET", `/creations/${id}/versions/${saved}/text?path=${encodeURIComponent("site/index.html")}`);
+  assert.equal(now1.status, 200, now1.text);
+  assert.deepEqual([now1.json.text, now1.json.exact], [first, true]);
+  // The library file changes afterwards: the version still reads its own text, kept in the file's history.
+  const w2 = await A("PUT", `/bots/${botId}/files/text`, { path: "site/index.html", text: "<h1>Autre</h1>", base: w1.json.version });
+  assert.equal(w2.status, 200, w2.text);
+  const later = await A("GET", `/creations/${id}/versions/${saved}/text?path=${encodeURIComponent("site/index.html")}`);
+  assert.deepEqual([later.json.text, later.json.exact, later.json.libraryVersion], [first, true, w2.json.version]);
+  assert.equal((await A("GET", `/creations/${id}/versions/${saved}/text?path=other.html`)).status, 404);
+  assert.equal((await B("GET", `/creations/${id}/versions/${saved}/text?path=${encodeURIComponent("site/index.html")}`)).status, 404);
+});
