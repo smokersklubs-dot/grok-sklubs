@@ -6,12 +6,14 @@ import { api, apiUpload, errText, setUnauthorizedHandler, type Upload } from "./
 import { getLocale, isLocale, setLocale as applyLocale, t } from "./i18n";
 import { notifyBot } from "./lib/notify";
 import { startPresence } from "./lib/push";
+import { applyTheme } from "./lib/theme";
 import { playShout, startEuphoria } from "./lib/cheer"; import { withMoneyRate } from "./lib/format"; // P12: euros on a hosted server
 import type { Attachment, Bot, BotBundle, BotSection, ComputerState, PauseState, Connector, Live, Locale, NativeAccount, NativeApp, NativeVendorSetup, ReactionEmoji, Recording, RelayDevice, RelayDownloads, Routine, Row, ServerEvent, Task, TodayReport, User, VideoStatus } from "./types";
 
 export interface NativeState { apps: NativeApp[]; vendors: NativeVendorSetup[]; accounts: NativeAccount[] }
 
 export type Theme = "system" | "light" | "dark";
+export { applyTheme, forceDarkTheme } from "./lib/theme";
 export type ModalState =
   | null
   | { kind: "videoStudio" }
@@ -99,19 +101,6 @@ function writePrefs(patch: Partial<Prefs>): void {
   } catch {
     /* storage unavailable: preferences just won't persist */
   }
-}
-
-/** A page that has one look of its own (the public landing is always dark) holds it while it is shown. */
-let forcedDark = false;
-let lastTheme: Theme = "system";
-export function forceDarkTheme(on: boolean): void { forcedDark = on; applyTheme(lastTheme); }
-
-export function applyTheme(theme: Theme): void {
-  lastTheme = theme;
-  const dark = forcedDark || theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-  document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
-  // Keeps the phone status bar / installed-app title bar in step with the theme.
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#121115" : "#f7f4f0");
 }
 
 /** Merge rows by seq; an incoming row replaces a stored one when its rev is higher or equal. */
