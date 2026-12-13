@@ -7,7 +7,7 @@
 // moving window is hidden from assistive tech while the scenario is there as an ordered list, with a link to skip the
 // section; under reduced motion the section is a still, readable composition (final state, every step listed, no frame
 // loop); the window's own interface (not the characters, who keep their colours) stays on the companions' palette (check-palette.mjs); the right-hand
-// panel has « Mon ordinateur » (linked at the end) and « Appel vocal », and both fit; the light theme is light throughout.
+// panel has « Mon ordinateur » (linked at the end) and « Appel vocal », and both fit; the page is dark for every visitor.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
@@ -193,7 +193,7 @@ test("the window's interface is on the companions' palette (characters keep thei
 });
 
 for (const width of [1440, 390]) {
-  test(`light theme: window, chat, cards and panel take the app's light look (${width} px)`, { skip, timeout: 120_000 }, async () => {
+  test(`one dark look: whatever the visitor's system theme, window, chat, cards and panel are dark (${width} px)`, { skip, timeout: 120_000 }, async () => {
     const looks = {};
     for (const theme of ["light", "dark"]) {
       const { ctx, page } = await open({ theme, width, height: width < 600 ? 844 : 900 });
@@ -215,15 +215,13 @@ for (const width of [1440, 390]) {
         });
       } finally { await ctx.close(); }
     }
-    const L = looks.light, D = looks.dark;
-    assert.equal(L.theme, "light");
-    assert.equal(D.theme, "dark");
-    for (const k of ["win", "chat", "card", "bar"]) {
-      assert.ok(L[k] > 0.8, `light: ${k} is light (${L[k]})`);
-      assert.ok(D[k] < 0.05, `dark: ${k} is dark (${D[k]})`);
+    // The landing is dark from top to bottom (the owner's choice, forceDarkTheme in Landing.tsx), for every visitor.
+    for (const [scheme, X] of Object.entries(looks)) {
+      assert.equal(X.theme, "dark", `${scheme} visitor: the page is dark`);
+      for (const k of ["win", "chat", "card", "bar"]) assert.ok(X[k] < 0.05, `${scheme} visitor: ${k} is dark (${X[k]})`);
+      assert.ok(X.text > 0.8, `${scheme} visitor: the text is light`);
+      assert.ok(Math.abs(X.win - X.page) < 0.05, "the window sits on the page's own background");
+      if (width >= 600) assert.ok(X.panel < 0.05, "the right-hand panel is dark");
     }
-    assert.ok(L.text < 0.05 && D.text > 0.8, "the text follows the theme");
-    assert.ok(Math.abs(L.win - L.page) < 0.1 && Math.abs(D.win - D.page) < 0.05, "the window sits on the page's own background, in both themes");
-    if (width >= 600) assert.ok(L.panel > 0.8 && D.panel < 0.05, "the right-hand panel follows the theme");
   });
 }

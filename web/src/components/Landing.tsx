@@ -16,13 +16,15 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import { euros, tn, useLocale, useT, type Key } from "../i18n";
-import { useStore } from "../store";
+import { forceDarkTheme, useStore } from "../store";
 import type { HostedPlan, TeamFileLook } from "../types";
 import { DEFAULT_CHARACTER } from "../types";
 import { Icon, type IconName } from "./Icon";
-import { useDownloads, visitorOs } from "./LandingApps";
+import { DL_LABEL, mbOf, pickFile, useDownloads, visitorOs } from "./LandingApps";
+import { desktopApp } from "../lib/desktop";
 import { LandingDownloads } from "./LandingDownloads";
 import { LandingLive } from "./LandingLive";
+import { LandingPowers } from "./LandingPowers";
 import { LandingWork } from "./LandingWork";
 import { Facts, HeroStage, Marquee } from "./LandingStage";
 import { AskCard, Bot, FALLBACK, type DeskBot } from "./LandingVisuals";
@@ -149,6 +151,8 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
   const downloads = useDownloads();
   const os = useMemo(visitorOs, []);
   useEffect(() => { api<LandingData>("GET", `/public/landing?locale=${loc}`).then(setData, () => setData(null)); }, [loc]);
+  // One look for the whole page, dark from top to bottom (the owner's choice); the app's own theme comes back on leaving.
+  useEffect(() => { forceDarkTheme(true); return () => forceDarkTheme(false); }, []);
   useEffect(() => {
     document.title = t("ln.title");
     return () => { document.title = "Sklubot"; };
@@ -175,6 +179,8 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
   const nav: [string, Key][] = [["what", "ln.nav.what"], ["free", "ln.nav.free"], ["safety", "ln.nav.safety"], ["download", "ln.nav.download"], ...(plans.length ? [["plans", "ln.nav.plans"] as [string, Key]] : []), ["faq", "ln.nav.faq"]];
   const navLinks = nav.map(([id, key]) => <a key={id} href={`#${id}`} onClick={(e) => { e.preventDefault(); go(id); }}>{t(key)}</a>);
   const online = () => onAuth("login");
+  const heroFile = desktopApp() ? null : pickFile(downloads ?? null, os);
+  const heroLabel = os ? DL_LABEL[os] : undefined;
   const signup = () => onAuth("signup");
   const arrowCta = (label: string) => <button type="button" className="pub-btn is-primary is-lg" onClick={signup}><span>{label}</span><span className="pub-btn-arrow" aria-hidden="true">→</span></button>;
 
@@ -205,7 +211,10 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
             <p className="ln-sub ln-up" style={{ "--d": 5 } as React.CSSProperties}>{t("ln.lead")}</p>
             <div className="ln-cta ln-up" style={{ "--d": 6 } as React.CSSProperties}>
               {arrowCta(t("lp.signUpFree"))}
-              <a className="pub-btn is-ghost is-lg" href="#download" onClick={(e) => { e.preventDefault(); go("download"); }}><Icon name="download" size={17} />{t("ln.cta.download")}</a>
+              {heroFile && heroLabel
+                // The visitor's own system, straight from this server's list (« Télécharger pour Windows »); else the section.
+                ? <a className="pub-btn is-ghost is-lg" href={heroFile.url} download={heroFile.name} title={t("lp.dl.meta", { v: heroFile.version, mb: mbOf(heroFile.size) })}><Icon name="download" size={17} />{t(heroLabel)}</a>
+                : <a className="pub-btn is-ghost is-lg" href="#download" onClick={(e) => { e.preventDefault(); go("download"); }}><Icon name="download" size={17} />{t("ln.cta.download")}</a>}
             </div>
             <ul className="ln-trust ln-up" style={{ "--d": 7 } as React.CSSProperties}>
               {(["ln.trust.free", "ln.trust.card", "ln.trust.model"] as Key[]).map((k) => <li key={k}><Icon name="check" size={14} />{t(k)}</li>)}
@@ -213,12 +222,18 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
             <p className="ln-hero-note ln-up" style={{ "--d": 8 } as React.CSSProperties}>{t("lp.hero.haveAccount")} <button type="button" className="pub-link-btn is-inline" onClick={() => onAuth("login")}>{t("lp.signIn")}</button></p>
           </div>
           </div>
-          <div className="ln-hero-stage ln-up" style={{ "--d": 7 } as React.CSSProperties}>
-            <HeroStage team={heroTeam} />
-          </div>
         </section>
 
+        {/* The app itself, right under the promise (the owner's order): the demo window comes before the film. */}
         <LandingWork />
+
+        <div className="ln-hero-film">
+          <div className="ln-hero-stage ln-reveal">
+            <HeroStage team={heroTeam} />
+          </div>
+        </div>
+
+        <LandingPowers team={team} />
 
         <Marquee />
 
