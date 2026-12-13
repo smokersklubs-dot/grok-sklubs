@@ -1,5 +1,13 @@
 /** Textos en español (tuteo, como el francés). Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const es: Record<string, string> = {
+  "My Sklubot tools (memory, vault, approvals) cannot join {agent} (it does not speak MCP over HTTP), so I stopped before doing anything without them. Pick another agent or model for this bot.": "Mis herramientas de Sklubot (memoria, bóveda, aprobaciones) no pueden unirse a {agent} (no habla MCP por HTTP), así que me detuve antes de hacer nada sin ellas. Elige otro agente o modelo para este bot.",
+  "The ACP agent {agent} is not installed on my computer: install it there (for example: {install}) or pick another model for this bot.": "El agente ACP {agent} no está instalado en mi ordenador: instálalo allí (por ejemplo: {install}) o elige otro modelo para este bot.",
+  "The ACP agent {agent} stopped without answering ({why}).": "El agente ACP {agent} se detuvo sin responder ({why}).",
+  "ACP agents sign in with their own command in the bot's computer (for example: opencode auth login).": "Los agentes ACP inician sesión con su propio comando en el ordenador del bot (por ejemplo: opencode auth login).",
+  "ACP agents sign out with their own command in the bot's computer.": "Los agentes ACP cierran sesión con su propio comando en el ordenador del bot.",
+  "This computer cannot run an ACP agent yet.": "Este ordenador aún no puede ejecutar un agente ACP.",
+  "The ACP agent {agent} stopped ({reason}).": "El agente ACP {agent} se detuvo ({reason}).",
+  "This bot's ACP agent is not one Sklubot knows. Pick another ACP agent or model.": "El agente ACP de este bot no es conocido por Sklubot. Elige otro agente ACP o modelo.",
   "Stop the recording before turning this flow into a skill.": "Detén la grabación antes de convertir este recorrido en una habilidad.",
   "Record at least one step before turning this flow into a skill.": "Graba al menos un paso antes de convertir este recorrido en una habilidad.",
   "Recorded procedure “{name}” ({n} steps).": "Procedimiento grabado «{name}» ({n} pasos).",
