@@ -21,9 +21,23 @@ Audit des 30 familles d'outils demandées, fait sur le code de la branche, sans 
 
 Écarts à signaler : l'aperçu actuel dessine sur Canvas et l'export passe par Chromium et FFmpeg, pas par WebCodecs ; le « Resource Guardian » n'a pas été audité ici.
 
-## Ce que les captures CapCut apporteraient
+## Barre mobile : captures CapCut et état réel
 
-Les cinq captures CapCut ne sont pas parvenues. Seule la barre inférieure contextuelle actuelle (`StudioPhoneBar.tsx` : ajouter sans sélection, agir sur l'élément sélectionné) est constatée. La barre défilante à 15 entrées et les sous-menus à aperçu immédiat sont du travail d'interface P0 qui reste à faire.
+Les cinq captures CapCut ont été reçues. Ce qu'elles montrent : barre défilante à deux niveaux (catégories, puis sous-menu avec flèche de retour), grand aperçu, timeline à tête de lecture fixe avec pistes « Ajouter un son » et « Ajouter du texte », annuler/rétablir et export en haut. La barre SKLUBOT suit ce principe, avec ses propres libellés et sans reprendre les visuels ni les marques de CapCut.
+
+| Entrée CapCut | Entrée SKLUBOT | Ouvre |
+| --- | --- | --- |
+| Son | Son ▸ Musique, Son, Voix off | musique du film, piste sonore, enregistrement micro |
+| Texte | Texte ▸ Ajouter du texte, Modèles de texte | texte à la tête de lecture, Graphismes |
+| Effets | Effets | Graphismes (16 effets, préréglages) |
+| Superposition | Superposition | Calques et sons (fusion, incrustation) |
+| Légendes | Légendes | panneau Textes et sous-titres |
+| Filtres | Filtres | Film (looks) |
+| Format | Format | Film (plateforme, format) |
+| Modifier | Barre contextuelle d'un élément sélectionné | couper, dupliquer, supprimer, animation, volume, extraire le son |
+| Ajuster, Stickers, Générer un fichier multimédia, Avatar IA, Arrière-plan | absentes | aucun outil derrière ; pas de bouton factice (voir la matrice : manquants ou matériel) |
+
+Vérifié par le test navigateur iPhone 13 émulé (`web/scripts/studio-phone.test.mjs`) : liste des entrées, retour, cibles tactiles d'au moins 44 px, enregistrement automatique. Pas de vérification sur appareil réel.
 
 ## Raccordements P0 faits
 
@@ -40,7 +54,7 @@ Les cinq captures CapCut ne sont pas parvenues. Seule la barre inférieure conte
 3. **Préréglages d'export** : lus par le bot, pas encore appliqués par une opération dédiée (`film.platform`).
 4. **HyperFrames et techniques d'animation** : rejeu impossible ici, ils exigent l'image du bureau Linux du bot (`/opt/sklubot/video-tools`) et un démon Docker absent de cette session.
 5. **Appareil réel iOS/Android** : seul l'émulation Playwright (iPhone 13) existe dans la CI.
-6. **Interface mobile CapCut** : barre défilante et sous-menus à aperçu immédiat, après réception des captures. La barre actuelle défile déjà horizontalement et respecte `env(safe-area-inset-bottom)`.
+6. **Interface mobile CapCut** : deux niveaux faits ; restent la piste « Ajouter un son / Ajouter du texte » en pistes fantômes, les sous-menus à aperçu immédiat et un essai sur appareil réel.
 7. **Hors périmètre** : étalonnage (13 outils), multicaméra, retouche et avatars IA.
 
 Ni fusion, ni déploiement, ni dépense n'ont eu lieu.

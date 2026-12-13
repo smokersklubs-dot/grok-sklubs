@@ -47,7 +47,7 @@ test("phone: tracks visible under the preview, centre playhead, contextual botto
   await page.locator(".studio-topbar").getByRole("button", { name: "Annuler" }).waitFor();
   // Nothing selected: the bar offers what to add, with big labelled buttons.
   const actions = () => page.locator(".studio-phone-bar [data-action]").evaluateAll(list => list.map(b => b.dataset.action));
-  assert.deepEqual(await actions(), ["media", "text", "music", "sound", "captions", "graphics", "format"]);
+  assert.deepEqual(await actions(), ["media", "sound-group", "text-group", "effects", "overlay", "captions", "filters", "format"]);
   for (const size of await page.locator(".studio-phone-bar button").evaluateAll(list => list.map(b => b.getBoundingClientRect())))
     assert.ok(size.width >= 44 && size.height >= 44, "touch target at least 44 px");
   // Scrolling the tracks moves the playhead (it stays in the middle): 1.5 s into the first shot.
@@ -99,6 +99,13 @@ test("phone: tracks visible under the preview, centre playhead, contextual botto
   // « + Texte » adds a text at the playhead and opens the texts panel.
   const cues = () => page.locator('.studio-lane[aria-label="Sous-titres"] [data-seg]').count();
   const n = await cues();
+  // Two levels like a phone editor: « Son » opens a second bar with a way back, « Texte » another.
+  await page.locator('[data-action="sound-group"]').tap();
+  assert.deepEqual(await actions(), ["music", "sound", "voice"]);
+  await page.getByRole("button", { name: "Retour" }).tap();
+  assert.equal((await actions()).length, 8, "back to the main bar");
+  await page.locator('[data-action="text-group"]').tap();
+  assert.deepEqual(await actions(), ["text", "text-templates"]);
   await page.locator('[data-action="text"]').tap();
   await page.getByRole("dialog", { name: "Textes" }).waitFor();
   assert.equal(await cues(), n + 1);

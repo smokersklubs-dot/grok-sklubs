@@ -78,6 +78,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
     [keeping, setKeeping] = useState(false),
     [sheet, setSheet] = useState<Tab | null>(null),
     [recording, setRecording] = useState(false),
+    [group, setGroup] = useState<"sound" | "text" | null>(null),
     [error, setError] = useState(""),
     [selection, setSelection] = useState<Selection[]>([]),
     [history, setHistory] = useState<History>(emptyHistory),
@@ -196,6 +197,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
   };
   const select = (list: Selection[]) => {
     setSelection(list);
+    if (list.length) setGroup(null);
     const sel = list.at(-1);
     if (!sel || list.length > 1) return;
     const next: Tab = sel.kind === "shot" ? "shot" : sel.kind === "clip" ? "layers" : sel.kind === "music" ? "film" : "text";
@@ -478,16 +480,31 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
     if (focusText) requestAnimationFrame(() => document.querySelector<HTMLElement>(".studio-sheet-body input[type=text], .studio-sheet-body textarea, .studio-sheet-body input:not([type])")?.focus());
   };
   const canSplit = !!sel && !locked.includes(laneOf(sel)) && !!splitAt(model, sel, time);
-  const barActions: BarAction[] = !editable ? [] : chosen.length === 0 ? [
+  // CapCut-like two levels: the main bar scrolls sideways; « Son » and « Texte » open a second bar with a way back.
+  // Every entry opens a real panel or does a real action; nothing is shown for tools the studio does not have.
+  const then = (run: () => void) => () => { setGroup(null); run(); };
+  const addMusic = () => { setSheet("film"); requestAnimationFrame(() => document.querySelector(".studio-sheet-body .studio-score")?.scrollIntoView({ block: "center" })); };
+  const groups: Record<"sound" | "text", BarAction[]> = {
+    sound: [
+      { id: "music", icon: "music", label: tr("studio.add.music"), run: then(addMusic) },
+      { id: "sound", icon: "wave", label: tr("studio.add.sound"), run: then(() => quickAdd("sound")) },
+      { id: "voice", icon: recording ? "record" : "mic", label: tr(recording ? "studio.voice.stop" : "studio.voice.start"), run: then(() => void voiceOver()), danger: recording },
+    ],
+    text: [
+      { id: "text", icon: "text", label: tr("studio.add.text"), run: then(() => quickAdd("text")) },
+      { id: "text-templates", icon: "sparkle", label: tr("studio.phone.textTemplates"), run: then(open("graphics")) },
+    ],
+  };
+  const barActions: BarAction[] = !editable ? [] : chosen.length === 0 ? group ? groups[group] : [
     { id: "media", icon: "image", label: tr("studio.add.media"), run: () => quickAdd("media") },
-    { id: "text", icon: "text", label: tr("studio.add.text"), run: () => quickAdd("text") },
-    { id: "music", icon: "music", label: tr("studio.add.music"), run: () => { setSheet("film"); requestAnimationFrame(() => document.querySelector(".studio-sheet-body .studio-score")?.scrollIntoView({block: "center"})); } },
-    { id: "sound", icon: "wave", label: tr("studio.add.sound"), run: () => quickAdd("sound") },
-    { id: "voice", icon: recording ? "record" : "mic", label: tr(recording ? "studio.voice.stop" : "studio.voice.start"), run: () => void voiceOver(), danger: recording },
+    { id: "sound-group", icon: "music", label: tr("studio.phone.sound"), run: () => setGroup("sound") },
+    { id: "text-group", icon: "text", label: tr("studio.phone.text"), run: () => setGroup("text") },
+    { id: "effects", icon: "sparkle", label: tr("studio.phone.effects"), run: open("graphics") },
+    { id: "overlay", icon: "layers", label: tr("studio.phone.overlay"), run: open("layers") },
     { id: "captions", icon: "captions", label: tr("studio.phone.captions"), run: open("text") },
-    { id: "graphics", icon: "sparkle", label: tr("studio.panel.graphics"), run: open("graphics") },
-    ...(model.plan ? [{ id: "plan", icon: "tasks" as const, label: tr("studio.panel.plan"), run: open("plan") }] : []),
+    { id: "filters", icon: "film", label: tr("studio.phone.filters"), run: open("film") },
     { id: "format", icon: "aspect", label: tr("studio.phone.format"), run: open("film") },
+    ...(model.plan ? [{ id: "plan", icon: "tasks" as const, label: tr("studio.panel.plan"), run: open("plan") }] : []),
     ...(rough ? [{ id: "cuts", icon: "scissors" as const, label: tr(tabKey.cuts), run: open("cuts") }] : []),
   ] : [
     ...(sel && sel.kind !== "music" && sel.kind !== "motion" ? [{ id: "split", icon: "scissors" as const, label: tr("studio.phone.split"), run: () => split(sel, time), disabled: !canSplit }] : []),
@@ -520,7 +537,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
       {phone ? <>
         {viewer}
         {timeline}
-        {editable && <StudioPhoneBar label={chosen.length ? selName : tr("studio.phone.add")} actions={barActions}
+        {editable && <StudioPhoneBar label={chosen.length ? selName : group ? tr(group === "sound" ? "studio.phone.sound" : "studio.phone.text") : tr("studio.phone.add")} actions={barActions} onBack={!chosen.length && group ? () => setGroup(null) : undefined}
           onDone={chosen.length ? () => setSelection([]) : undefined} />}
         {sheet && <StudioSheet title={tr(tabKey[sheet])} onClose={() => setSheet(null)}>{sheet === "media" ? bin : pane}</StudioSheet>}
       </> : <div className="studio-room-grid">
