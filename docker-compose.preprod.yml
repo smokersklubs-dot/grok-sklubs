@@ -18,6 +18,8 @@ services:
       TRUST_PROXY: "1"
       OPEN_SIGNUP: "0"
       ALLOWED_EMAILS: "${SKLUBOT_ALLOWED_EMAILS}"
+      # Code demandé à la création du premier compte (à lire dans Coolify, jamais dans Git).
+      SETUP_CODE: "${SKLUBOT_SETUP_CODE:-}"
       EMAIL_VERIFICATION: "0"
       HOSTED_MODE: "0"
       MAX_DESKTOPS: "0"
