@@ -268,13 +268,13 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
           </div>
           <section className="wf-runtime" aria-label="Programmation native">
             <h3>Programmation horaire · Workflow JSON</h3>
-            <p>Dans les automatisations natives, associe une routine horaire ou ponctuelle de ton agent au mode Workflow JSON. Le serveur vérifie la version et le graphe avant association. Les agents et actions externes ne sont pas pris en charge par ce mode.</p>
+            <p>Dans les automatisations natives, associe une routine horaire ou ponctuelle de ton agent au mode Workflow JSON. Le serveur vérifie la version et le graphe avant association. Ce mode prend en charge les données locales et les lectures de connecteurs épinglées ; les agents, approbations et écritures externes ne sont pas pris en charge.</p>
             <label>Référence de la version enregistrée<input className="input" readOnly value={current.draft.id+"@"+current.revision} onFocus={e=>e.currentTarget.select()}/></label>
             <WorkflowRoutineBinding key={accountId+":"+current.draft.id+":"+current.revision} accountId={accountId} agentIds={eligibleBots.map(b=>b.id)} reference={current.draft.id+"@"+current.revision} disabled={dirty||busy}/>
             <button type="button" className="btn btn-small" disabled={dirty||busy} onClick={()=>openBoard("automations")}>Configurer dans les automatisations natives</button>
             {dirty&&<p role="status">Enregistre les modifications avant de programmer cette version.</p>}
           </section>
-          <WorkflowConnectorInspector key={accountId+":"+current.draft.id} accountId={accountId} agents={eligibleBots.map(b=>({id:b.id,name:b.name}))} disabled={busy}/>
+          <WorkflowConnectorInspector key={accountId+":"+current.draft.id} accountId={accountId} agents={eligibleBots.map(b=>({id:b.id,name:b.name}))} disabled={busy} actions={edited.nodes.filter(n=>n.kind==="action").map(n=>({id:n.id,label:n.label}))} onBind={(nodeId,config)=>changeConfig(nodeId,config)}/>
           <p>Préparer un chantier importe uniquement les graphes manuels de blocs agents attribués. Complète et approuve les contrats dans le chantier natif ; aucun agent ne démarre ici.</p>
           {!dirty&&<section className="wf-runtime" aria-label="Suivi du chantier">
             <h3>Suivi natif</h3>

@@ -16,6 +16,12 @@ export function WorkflowDataEditor({kind,config,disabled,onApply}:Props){
    setNotice("Paramètres appliqués au brouillon. Enregistre le workflow.");
   }catch(e){setError(e instanceof Error?e.message:"JSON invalide.");}
  }
+ const op=config?.operation as Record<string,unknown>|undefined;
+ if(kind==="action"&&op?.kind==="connector_read")return <fieldset className="wf-agent-picker wf-connections" disabled={disabled}>
+  <legend>Lecture de connecteur · épinglée</legend>
+  <p>Capacité {String(op.capability_id)} · contrat {String(op.schema_hash).slice(0,12)}… Lecture seule, exécutée par la routine native avec revérification du contrat ; les données lues sont non fiables.</p>
+  <button type="button" className="btn btn-small" onClick={()=>onApply({operation:{kind:"select",path:""}})}>Retirer la lecture</button>
+ </fieldset>;
  return <fieldset className="wf-agent-picker wf-connections" disabled={disabled}>
   <legend>{kind==="trigger"?"Données initiales · JSON":"Transformation locale · JSON"}</legend>
   <label className="wf-connection-controls">{kind==="trigger"?"Valeur d’entrée":"Opération déterministe"}
