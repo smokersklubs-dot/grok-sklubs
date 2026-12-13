@@ -2,7 +2,7 @@
    there from the first paint (the demo window, WorkDemo.tsx / workdemo.css, arrives later without moving anything).
    The stage reads four variables written by the demo's scroll driver: --rise, --fold, --fade, --intro (0–1).
    Under reduced motion (.is-still) the section is a plain block: title, the still window, the steps beside it. */
-.ln-work { position: relative; height: 560vh; height: 560svh; }
+.ln-work { position: relative; height: 420vh; height: 420svh; }
 .ln-work-stage { --rise: 0; --fold: 0; --fade: 0; --intro: 1; position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
 .ln-work-head { position: absolute; left: 0; right: 0; top: clamp(92px, 15vh, 156px); display: flex; flex-direction: column; align-items: center; padding: 0 16px; text-align: center; opacity: var(--intro); transform: translateY(calc((1 - var(--intro)) * -32px)); }
 .ln-work-head .pub-lead { max-width: 560px; }
@@ -27,6 +27,6 @@
   .ln-work.is-still { grid-template-columns: minmax(0, 1fr) 340px; align-items: end; }
 }
 @media (max-width: 720px) {
-  .ln-work { height: 520vh; height: 520svh; }
+  .ln-work { height: 400vh; height: 400svh; }
   .ln-work-head { top: 88px; }
 }
