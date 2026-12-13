@@ -33,7 +33,7 @@ async function call(method: string, url: string, who: typeof owner | null, body?
   });
   const text = await res.text();
   let json: any = null; try { json = JSON.parse(text); } catch { /* HTML page */ }
-  return { status: res.status, text, json };
+  return { status: res.status, text, json, headers: res.headers };
 }
 const tokenOf = (url: string) => url.split("/api/bot-share/")[1];
 
@@ -49,7 +49,13 @@ test("share link: create, public page without the secret, import by another acco
   // Public page: the bot's card, the persona's start — never the secret, never the token.
   const page = await call("GET", `/bot-share/${token}`, null);
   assert.equal(page.status, 200);
-  assert.match(page.text, /text\/html/ === null ? /.*/ : /Plume/);
+  assert.match(page.text, /Plume/);
+  assert.match(page.headers.get("content-type") ?? "", /text\/html/);
+  assert.match(page.headers.get("cache-control") ?? "", /no-store/);
+  assert.equal(page.headers.get("referrer-policy"),"no-referrer");
+  assert.match(page.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/);
+  assert.equal((await call("POST", "/bot-share/"+token+"/import", null)).status,401);
+  assert.equal((await call("DELETE", "/bots/"+bot.id+"/shares/"+share.id, visitor)).status,404);
   assert.ok(page.text.includes("assistante de l"), "persona preview shown");
   assert.ok(!page.text.includes(SECRET), "the secret is masked at export");
   assert.ok(!page.text.includes(token), "the token itself is never printed");
