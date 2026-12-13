@@ -5,8 +5,9 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 const dir = mkdtempSync(join(tmpdir(), "studio-gallery-"));
+process.env.DATA_DIR = dir;
 Object.assign(process.env, {
-  DATA_DIR: dir, DB_PATH: ":memory:", SESSION_SECRET: "studio-gallery-local-only-test-secret",
+  DB_PATH: ":memory:", SESSION_SECRET: "studio-gallery-local-only-test-secret",
   NO_SCHEDULER: "1", COMPUTER: "browser", OPEN_SIGNUP: "1", EMAIL_VERIFICATION: "0",
   PUBLIC_URL: "https://bots.example.test", HOSTED_MODE: "0",
 });
