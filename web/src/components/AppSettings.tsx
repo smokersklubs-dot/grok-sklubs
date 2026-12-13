@@ -33,6 +33,7 @@ import { SurveillanceSettingsSection } from "./SurveillanceView";
 import { TeamAskPolicy } from "./TeamAskPolicy";
 import { SkillsLibrarySection } from "./SkillsLibrary";
 import { SettingsNavigation, KeyboardShortcuts } from "./SettingsNavigation";
+import { EvaluationCenter } from "./EvaluationCenter";
 import { PageVersions } from "./PageVersions"; import { OpenInWorkshop } from "./PageWorkshop"; import { DesignJournal } from "./PageKeep"; import { ConversationGrantsBlock } from "./ConversationGrants"; import { SecuritySettingsBlock } from "./SecurityLot1";
 
 /* ---------- General ---------- */
@@ -418,8 +419,9 @@ function PermissionsSection() {
 
 /* ---------- Connectors ---------- */
 
-function ConnectorsSection() {
+export function ConnectorsSection() {
   const connectors = useStore((s) => s.connectors);
+  const connectorsError = useStore((s) => s.connectorsError);
   const native = useNative();
   const { loadConnectors, closeAppSettings, openModal } = useStore.getState();
   const t = useT();
@@ -436,11 +438,11 @@ function ConnectorsSection() {
       <div className="action-row">
         <div>
           <p className="action-title">{connectors ? tn("count.app", connectors.length + (native?.accounts.length ?? 0)) : t("settings.section.connectors")}</p>
-          <p className="muted small">{t("apps.hint")}</p>
         </div>
         <button type="button" className="btn btn-small" onClick={manage}>{t("apps.manage")}</button>
       </div>
-      {!connectors && <Loading />}
+      {connectorsError && <div className="fin-dest-actions"><ErrorNote>{connectorsError}</ErrorNote><button type="button" className="btn btn-small" onClick={()=>void loadConnectors()}>{t("common.tryAgain")}</button></div>}
+      {!connectors && !connectorsError && <Loading />}
       {native && native.accounts.length > 0 && (
         <ul className="list">
           {native.accounts.map((a) => (
@@ -571,6 +573,7 @@ function UsageSection() {
   return (
     <>
       <h2>{t("settings.section.usage")}</h2>
+      <EvaluationCenter />
       <ErrorNote>{error}</ErrorNote>
       {!usage && !error && <Loading />}
       {usage && (
@@ -1187,6 +1190,7 @@ function DeleteAccount() {
 function AccountSection() {
   const user = useStore((s) => s.user);
   const logout = useStore((s) => s.logout);
+  const [twoFactorEnabled, setTwoFactorEnabled] = useState<boolean>();
   const t = useT();
   if (!user) return null;
   return (
@@ -1205,8 +1209,8 @@ function AccountSection() {
 
       <h3 className="pane-heading">{t("account.passwordHeading")}</h3>
       <GoogleAccountBlock><PasswordForm /></GoogleAccountBlock>
-      <AccountEmailBlock />
-      <TwoFactorSettings />
+      <AccountEmailBlock twoFactorEnabled={twoFactorEnabled} />
+      <TwoFactorSettings onChanged={setTwoFactorEnabled} />
       <GoogleLoginSettings />
       <ServerMailSettings /><ServerUpdateSettings />{/* platform item 8 (ServerUpdate.tsx) */}
       <BackupSettings />

@@ -17,13 +17,16 @@ export function TaskDelivery({ task, act }: { task: BoardTask; act: (fn: () => P
   const t = useT();
   const d = task.delivery ?? null;
   const [editing, setEditing] = useState(false);
-  const locked = task.state === "delivering";
+  const [preparing, setPreparing] = useState(false);
+  const locked = task.state === "delivering" || preparing;
   if (editing) return <DeliveryForm task={task} current={d} onClose={() => setEditing(false)} act={act} />;
   if (!d) {
     if (task.state === "done" || task.state === "running" || task.state === "review") return null;
     return <div className="wb-card-actions"><button type="button" className="btn btn-small btn-ghost" onClick={() => setEditing(true)}><Icon name="upload" size={13} />{t("board.pr.set")}</button></div>;
   }
   const prState = d.prState || (d.prNumber ? "open" : "");
+  const independent = d.folder.startsWith("developer-workspaces/");
+  const canPrepare = task.state === "waiting" && !task.armed && !!task.botId && !d.prNumber && ["idle", "refused"].includes(d.phase) && !independent;
   return (
     <div className="wb-pr" aria-label={t("board.pr.title")}>
       <p className="wb-line wb-pr-head">
@@ -36,10 +39,15 @@ export function TaskDelivery({ task, act }: { task: BoardTask; act: (fn: () => P
           {prState && <span className={`chip ch-tone-${PR_TONE[prState]} wb-pr-chip`}>{t(PR_KEY[prState])}</span>}
         </p>
       )}
+      {independent && <p className="wb-line muted wb-small">{t("board.pr.workspace.ready")} <code>{d.folder}</code></p>}
       {d.phase === "approval" && d.pending && <Approval task={task} d={d} act={act} />}
       {d.phase === "pushing" && <p className="wb-line muted">{t("board.pr.pushing")}</p>}
       {d.note && d.note !== task.note && d.phase !== "approval" && <p className="wb-line wb-note">{d.note}</p>}
       <div className="wb-card-actions">
+        {canPrepare && <button type="button" className="btn btn-small" disabled={preparing} onClick={() => {
+          setPreparing(true);
+          act(async () => { try { return await api("POST", `/board/tasks/${task.id}/delivery/workspace`); } finally { setPreparing(false); } });
+        }}>{t(preparing ? "board.pr.workspace.preparing" : "board.pr.workspace.prepare")}</button>}
         {(d.phase === "refused" || d.phase === "closed") && task.state === "blocked" && <button type="button" className="btn btn-small btn-primary" onClick={() => act(() => api("POST", `/board/tasks/${task.id}/delivery/retry`))}><Icon name="refresh" size={13} />{t("board.pr.retry")}</button>}
         {!locked && task.state !== "done" && <button type="button" className="btn btn-small btn-ghost" onClick={() => setEditing(true)}><Icon name="edit" size={13} />{t("board.pr.edit")}</button>}
         {!locked && task.state !== "done" && <button type="button" className="btn btn-small btn-ghost" onClick={() => act(() => api("DELETE", `/board/tasks/${task.id}/delivery`))}>{t("board.pr.local")}</button>}

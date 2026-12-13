@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createGeoProject,editGeoProject,undoGeoProject,ringAreaKm2,zoneAreaKm2,orderWaypoints,densityGrid} from '../src/rich-response/geo-studio.ts';
+import {createProjection} from '../src/rich-response/geo-math.ts';
+const point=(id,x,y)=>({id,label:id,category:'test',position:[x,y],value:null});
+const ring=[[0,0],[1,0],[1,1],[0,1],[0,0]];
+const map={type:'map',title:'Test',attribution:'Synthetic geometry',points:[point('a',0,0),point('b',2,0),point('c',1,0)],zones:[{id:'z',label:'Zone',polygons:[[ring]],value:null}],routes:[]};
+test('revision checks, edits and undo',()=>{const p=createGeoProject(map);const next=editGeoProject(p,0,[{kind:'upsert-point',point:point('a',.5,.5)}]);assert.deepEqual(next.map.points.find(x=>x.id==='a').position,[.5,.5]);assert.deepEqual(undoGeoProject(next).map,p.map);assert.throws(()=>editGeoProject(next,0,[{kind:'remove-point',id:'a'}]));assert.throws(()=>editGeoProject(p,0,[{kind:'upsert-point',point:point('d',181,0)}]));});
+test('approximate area and holes',()=>{const outer=ringAreaKm2(ring);assert.ok(outer>12300&&outer<12400);const hole=[[.2,.2],[.4,.2],[.4,.4],[.2,.4],[.2,.2]];assert.ok(zoneAreaKm2({...map.zones[0],polygons:[[ring,hole]]})<outer);});
+test('nearest waypoint order and length',()=>{const r=orderWaypoints(map.points,'a');assert.deepEqual(r.ids,['a','c','b']);assert.ok(Math.abs(r.distanceKm-222.39)<.01);assert.deepEqual(orderWaypoints(map.points,'a',true).ids,['a','c','b','a']);});
+test('density grid normalized and bounded',()=>{const cells=densityGrid(map.points,createProjection(map));assert.ok(cells.length<=4000);assert.equal(Math.max(...cells.map(c=>c.intensity)),1);assert.ok(cells.every(c=>c.intensity>=0&&c.intensity<=1));assert.throws(()=>densityGrid(map.points,createProjection(map),720,420,1));});

@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {parseRichResponse} from '../src/rich-response/contract.ts';
+import {assertInertResponse} from '../src/rich-response/response-safety.ts';
+import {createExchange,reportSections} from '../src/rich-response/exchange.ts';
+const text={type:'text',text:'Synthetic fixture'},wrap=blocks=>({version:1,blocks});
+const layouts=[...['row','column','grid','card','section','split','stack'].map(type=>({type,title:'Test',children:[text]})),{type:'divider',label:'Divider'},{type:'spacer',size:12},...['tabs','accordion'].map(type=>({type,items:[{label:'One',children:[text]}]}))];
+const indicators=[...['badge','status','alert','notification'].map(type=>({type,label:'Test',tone:'neutral'})),...['progress','rating','counter','score'].map(type=>({type,label:'Test',value:3,max:5})),{type:'trend',label:'Trend',values:[1,3,2]},{type:'delta',label:'Delta',value:-3,unit:'EUR'},{type:'stat-card',label:'Card',value:'10',detail:'Synthetic'}];
+test('all twenty-two layouts and indicators pass shared contract',()=>{assert.equal(layouts.length+indicators.length,22);assert.deepEqual(parseRichResponse(wrap([...layouts,...indicators])).blocks,[...layouts,...indicators]);});
+test('reject malformed components and excessive nesting',()=>{for(const b of [{type:'progress',label:'Bad',value:6,max:5},{type:'badge',label:'Bad',tone:'custom'},{type:'spacer',size:1000},{type:'tabs',items:[]},{type:'card',title:'Bad',children:[{type:'script'}]}])assert.throws(()=>parseRichResponse(wrap([b])));let b=text;for(let i=0;i<6;i++)b={type:'card',title:'Nested',children:[b]};assert.throws(()=>parseRichResponse(wrap([b])));});
+test('preflight rejects accessors, cycles, sparse arrays, nonfinite numbers and unsafe keys',()=>{let invoked=false;const getter={get value(){invoked=true;return 1;}};const cycle={};cycle.self=cycle;for(const v of [getter,cycle,Array(2),NaN,JSON.parse('{"__proto__":{}}'),new Date(),{value:()=>1}])assert.throws(()=>assertInertResponse(v));assert.equal(invoked,false);assert.throws(()=>assertInertResponse(Array.from({length:6},()=>Array(50000).fill(0))));});
+test('static report traverses layouts and exports indicators',()=>{const e=createExchange('Fixture',wrap([{type:'card',title:'Nested',children:[indicators.at(-1),text]}]));const s=reportSections(e);assert.ok(s.some(x=>x.text==='10'));assert.ok(s.some(x=>x.text==='Synthetic fixture'));});

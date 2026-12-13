@@ -1,0 +1,32 @@
+/* FIN03 — shared Premium X-Field, no external assets, no second execution engine. */
+.dev-native-shell.main { overflow-x:hidden; overflow-y:auto; overscroll-behavior-y:contain; scrollbar-width:thin; background:var(--bg); min-inline-size:0; }
+.dev-hero { flex:none; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--sp-5); padding:var(--sp-6); border-block-end:1px solid var(--border); background-color:var(--surface); background-image:linear-gradient(var(--xfield-direction,to right),var(--surface) 0%,transparent 65%),var(--xfield-art); background-position:var(--xfield-position,right center); background-size:min(50%,560px) 100%; background-repeat:no-repeat; }
+.dev-hero-content { display:flex; align-items:center; gap:var(--sp-4); min-inline-size:0; }
+.dev-hero-content img { object-fit:contain; flex:none; }
+.dev-hero h1 { margin:0; font-family:var(--font-display); color:var(--text); overflow-wrap:anywhere; }
+.dev-hero p { margin:var(--sp-2) 0 0; color:var(--text-2); overflow-wrap:anywhere; }
+.dev-agent { display:flex; align-items:center; gap:var(--sp-3); min-inline-size:0; max-inline-size:100%; }
+.dev-agent > span { display:grid; gap:var(--sp-2); min-inline-size:0; color:var(--text-2); }
+.dev-agent select { width:100%; min-height:44px; }
+.dev-content { display:grid; gap:var(--sp-5); padding:var(--sp-6); min-inline-size:0; }
+.dev-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:var(--sp-3); min-inline-size:0; }
+.dev-grid .dev-entry { display:flex; align-items:center; gap:var(--sp-3); min-height:84px; padding:var(--sp-4); border:1px solid var(--border); border-radius:var(--r-lg); background:var(--surface); box-shadow:var(--e-1); text-align:start; white-space:normal; min-inline-size:0; }
+.dev-entry[aria-pressed="true"] { background:var(--accent-soft); border-color:var(--focus); }
+.dev-entry:disabled { opacity:.62; }
+.dev-icon { display:grid; place-items:center; inline-size:44px; block-size:44px; flex:none; color:var(--text); background:var(--surface-2); border-radius:var(--r-md); }
+.dev-entry-copy { flex:1; display:grid; gap:4px; min-inline-size:0; overflow-wrap:anywhere; }
+.dev-entry-copy small { color:var(--text-2); font-weight:400; }
+.dev-tool-surface { display:grid; gap:var(--sp-4); padding:var(--sp-4); min-inline-size:0; background:var(--surface); border:1px solid var(--border); border-radius:var(--r-lg); box-shadow:var(--e-1); }
+.dev-tool-surface > header { display:flex; align-items:center; justify-content:space-between; gap:var(--sp-3); }
+.dev-tool-surface h2 { font-family:var(--font-display); font-size:var(--fs-heading); margin:0; min-inline-size:0; overflow-wrap:anywhere; }
+.dev-terminal { min-inline-size:0; }
+.dev-terminal select,.dev-terminal input { min-height:44px; min-inline-size:0; max-inline-size:100%; background:var(--surface); border:1px solid var(--border); border-radius:var(--r-md); color:var(--text); padding:var(--sp-2); }
+.dev-terminal-input { display:flex; flex-wrap:wrap; gap:var(--sp-2); }
+.dev-terminal-input input { flex:1 1 200px; font-family:var(--mono); direction:ltr; }
+.dev-terminal .wb-card-actions { flex-wrap:wrap; }
+.dev-terminal .wb-card-actions .btn { min-height:44px; }
+.dev-terminal pre { overflow:auto; max-inline-size:100%; background:var(--surface-2); border-radius:var(--r-md); padding:var(--sp-3); direction:ltr; }
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) { .dev-grid .dev-entry:not(:disabled) { transition:transform var(--dur-fast) var(--ease-out),box-shadow var(--dur-fast); } .dev-grid .dev-entry:not(:disabled):hover { transform:translateY(-2px); box-shadow:var(--e-2); } }
+@media (max-width:720px),(prefers-contrast:more),(forced-colors:active) { .dev-hero { background-image:none; } }
+@media (max-width:520px) { .dev-hero,.dev-content { padding:var(--sp-3); } .dev-agent { inline-size:100%; } .dev-agent > span { flex:1; } .dev-terminal-input .btn { flex:1 1 auto; } }
+@media (forced-colors:active) { .dev-entry[aria-pressed="true"] { outline:2px solid Highlight; } }

@@ -1,6 +1,11 @@
+import { registerAppsRoutes } from "./appsroutes.js";
+import { registerCapabilityRoutes } from "./capabilityprojection.js";
+import { registerMissionBoardRoutes } from "./mission-board-routes.js";
 import { body, fail, HttpError } from "./routeinput.js"; import { knownErrorResponse, refusalText, serverErrorText } from "./apierrors.js"; import { GEM_HUNT, gemHuntCreatedText, gemHuntPrompt } from "./gemhunt.js"; import { isGemHuntPrompt } from "./clientshared/gemhunt.js"; import { effectiveDefaultLabel, labelModels, noAnsweringModel } from "./modellabels.js"; import { ComputerDiskFullError } from "./computerguard.js"; import { isLocale } from "./clientshared/locales.js"; import type { Locale } from "./shared.js";
-import { QWEN_PRIVATE_ID, qwenModelChoice } from "./qwen-private.js"; import { registerContaboPilotRoutes } from "./contabo-pilot-routes.js"; import { registerContaboChatRoutes } from "./contabo-chat-routes.js"; import { registerIntelligenceRoutes } from "./intelcenter.js"; import { registerServerTemplateRoutes } from "./servertemplateroutes.js"; import { registerReviewListRoutes } from "./reviewlists.js"; import { registerTemplatePublishRoutes, teamTemplatesFor } from "./templatepublish.js"; import { registerTeamBriefRoutes } from "./teambriefroutes.js"; import { registerMemberPrefRoutes } from "./memberprefs.js"; import { registerAudienceRoutes } from "./audiencecheck.js";
-import { registerSectionRoutes } from "./sectionroutes.js"; import { reopenThread } from "./threadmeta.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { registerBrandKitRoutes } from "./brandkitroutes.js"; import { registerFactsRoutes } from "./factsroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js";
+import { appMethodBrief } from "./agent/appmethods.js";
+import { textMethodBrief } from "./agent/methodbriefs.js";
+import { QWEN_PRIVATE_ID, qwenModelChoices } from "./qwen-private.js"; import { registerContaboPilotRoutes } from "./contabo-pilot-routes.js"; import { registerContaboChatRoutes } from "./contabo-chat-routes.js"; import { registerIntelligenceRoutes } from "./intelcenter.js"; import { registerServerTemplateRoutes } from "./servertemplateroutes.js"; import { registerReviewListRoutes } from "./reviewlists.js"; import { registerTemplatePublishRoutes, teamTemplatesFor } from "./templatepublish.js"; import { registerTeamBriefRoutes } from "./teambriefroutes.js"; import { registerMemberPrefRoutes } from "./memberprefs.js"; import { registerAudienceRoutes } from "./audiencecheck.js";
+import { registerSectionRoutes } from "./sectionroutes.js"; import { reopenThread } from "./threadmeta.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { registerBrandKitRoutes } from "./brandkitroutes.js"; import { registerWorkflowDraftRoutes } from "./workflow-draft-routes.js"; import { registerSocialRoutes } from "./social-routes.js"; import { registerDesignRoutes } from "./design-routes.js"; import { registerFactsRoutes } from "./factsroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js";
 import { createHash } from "node:crypto";
 import { freeLlmProviderFor, freeLlmRef, registerFreeLlmRoutes } from "./freellmapi.js";
 import { defaultFreeBackups, freeModelFamily } from "./free-model-relay.js";
@@ -35,10 +40,9 @@ import { createRoom, dispatchToRoom, validMembers } from "./agent/team.js"; impo
 import { retireBot } from "./agent/tools.js";
 import { dropSession, hashPasswordAsync, originAllowed, seal, SESSION_COOKIE, setupCodeMatches, setupCodeRequired, signupOpen, userForToken, verifyPasswordAsync } from "./auth.js"; // load fix 5: scrypt off the main thread
 import { emit, getLive, subscribe } from "./bus.js";
-import { workspaceOf } from "./computer.js";
 import { attachmentAt, computerKind, computerState, isInlineAudio, isInlineImage, isInlineVideo, listFiles, listTeamFiles, mimeOf, openLibraryFile, openTeamFile, readLibraryFile, removeTeamFolder, removeWorkspace, resolveInTeam, resolveInWorkspace, screen, storeBytes, teamFolderState } from "./computer.js";
 import { checkDisk, deleteListed } from "./disk.js";
-import { registerConnectorCatalog } from "./connectorcatalogroutes.js";
+import { registerContinuity } from "./continuity.js"; import { registerConnectorCatalog } from "./connectorcatalogroutes.js";
 import { imageService } from "./images.js";
 import { config } from "./config.js";
 import { connectors, NeedsClientIdError, oauthRedirectUri } from "./connectors.js";
@@ -53,6 +57,7 @@ import { higgsfieldFor } from "./agent/tools.js"; import { registerMediaRoutes }
 import { dropRecording, noteInput, recording, retryRecording, saveRecording, startRecording, stopRecording } from "./teach.js";
 import { dayBound, searchMessages } from "./convsearch.js"; import { searchFiles, searchRoutines } from "./globalsearch.js";
 import { registerMemoryNoteRoutes } from "./memoryroutes.js";
+import { registerKnowledgeRoutes } from "./knowledgeroutes.js";
 import { approvals, account, audit, auditList, bots, clip, feedback, history, memories, pages, policies, publicBot, publicVault, rows, sections, settings, sha256, skills, skillText, tasks, users, vault, type BotRecord, type UserRecord, type VaultFields } from "./store.js";
 import { controlRequest, finishTakeover, holdControl, releaseControl } from "./takeover.js";
 import { fitScreen, resetScreen } from "./screenfit.js";
@@ -124,7 +129,7 @@ import { registerAutoBackupRoutes } from "./autobackup.js";
 import { createGoal, goalAction, GoalError, goalCommand, goals, pauseGoalsOf } from "./agent/goals.js";
 import { afterMove, setPause } from "./agent/pause.js";
 import { pauses } from "./pauses.js";
-import { publicJobs, stopJob } from "./jobs.js";
+import { registerComputerJobRoutes } from "./computer-job-routes.js";
 import { healthReport } from "./monitor.js";
 import { accountCreated, HostedError, hostedMode, hostedSettings, isOperator, isPlanLimit, lentProviderIds, planInviteOpens, signupChoice, subscriptionEnginesFor, suspended, type SignupChoice } from "./hosted.js";
 import { registerHostedPages, registerHostedPrivate, registerHostedPublic, suspendedText } from "./hostedroutes.js";
@@ -511,9 +516,10 @@ api.use("*", async (c, next) => {
   c.set("user", user);
   await next();
 });
-registerContaboPilotRoutes(api, () => process.env, ownerId); registerContaboChatRoutes(api, () => process.env, ownerId);
-registerHostedPrivate(api); registerIntelligenceRoutes(api); registerServerTemplateRoutes(api); registerReviewListRoutes(api); registerTemplatePublishRoutes(api); registerTeamBriefRoutes(api); registerMemberPrefRoutes(api); registerAudienceRoutes(api, ownAgent); // V1-032/033/034 (teambriefroutes.ts), V1-040/045 (memberprefs.ts); V1-062/063 (audiencecheck.ts)
-registerConnectorCatalog(api);
+registerContaboPilotRoutes(api, () => process.env, ownerId); registerContaboChatRoutes(api, () => process.env, ownerId, query => textMethodBrief(appMethodBrief(query, "fr")));
+registerHostedPrivate(api); registerMissionBoardRoutes(api); registerIntelligenceRoutes(api); registerServerTemplateRoutes(api); registerReviewListRoutes(api); registerTemplatePublishRoutes(api); registerTeamBriefRoutes(api); registerMemberPrefRoutes(api); registerAudienceRoutes(api, ownAgent); // V1-032/033/034 (teambriefroutes.ts), V1-040/045 (memberprefs.ts); V1-062/063 (audiencecheck.ts)
+registerConnectorCatalog(api); registerContinuity(api);
+registerAppsRoutes(api);
 registerGithubActivity(api,throttle);
 registerGithubIssueRoutes(api,throttle);
 registerWorkContext(api); registerFinishRoutes(api); // L161 bot themes, global recap, notes archive (finishroutes.ts)
@@ -560,11 +566,11 @@ const availableModels = async (userId: string, botId?: string, locale = "en") =>
     ...(lentProviderIds(userId).length ? apiProviders.lentTo(userId).flatMap((p) => p.models.map((m) => ({ ref: `${p.id}:${m}`, provider: p.name, model: m, kind: "api" as const }))) : []),
     ...(subscriptionEnginesFor(userId) ? await engineModelsFor(userId, botId) : []),
   ].map((model) => ({ ...model, free: model.kind === "api" && !!freeModelFamily(model.ref, userId) })), userId, locale);
-/** « Qwen (serveur privé) » (qwen-private.ts): listed for the accounts that may use it, greyed out with the reason while it does not answer. */
-async function withQwenChoice<T extends { ref: string }>(list: T[], userId: string, locale: string): Promise<Array<T | NonNullable<Awaited<ReturnType<typeof qwenModelChoice>>>>> {
-  const qwen = await qwenModelChoice(userId, locale);
-  return qwen ? [...list, qwen] : list;
+/** « Qwen (serveur privé) » (qwen-private.ts): one entry per model the engine serves, for the accounts that may use it. */
+async function withQwenChoice<T extends { ref: string }>(list: T[], userId: string, locale: string): Promise<Array<T | Awaited<ReturnType<typeof qwenModelChoices>>[number]>> {
+  return [...list, ...(await qwenModelChoices(userId, locale))];
 }
+registerCapabilityRoutes(api, async userId => (await availableModels(userId)).filter(m => !("unavailable" in m && m.unavailable)));
 api.get("/models", async (c) => {
   const userId = c.get("user").id;
   await refreshFreePickerModels(userId);
@@ -765,7 +771,7 @@ api.post("/bots/:id/duplicate", async (c) => {
 });
 
 // ── Sidebar sections ─────────────────────────────────────────────────────────
-registerSectionRoutes(api); registerChatComfortRoutes(api, ownBot, ownAgent); registerBrandKitRoutes(api); registerFactsRoutes(api, ownAgent); registerStopCauseRoutes(api); registerPersonalCommandRoutes(api); registerDoctorRoutes(api); registerComputerHoursRoutes(api); registerMailSignatureRoutes(api); registerCodeBoxRoutes(api, ownAgent); registerLiveActivityRoutes(api, ownBot); // L177 iPhone Live Activity push (liveactivity.ts) ; L91 hidden code box (codeboxroutes.ts) ; L95 computer hours (computerhoursroutes.ts) ; L83 mail signature (native/mailsignatureroutes.ts) ; L142 stop-cause chips (stopcauseroutes.ts) ; L152 personal / commands ; L153 « Docteur » (doctorroutes.ts)
+registerSectionRoutes(api); registerChatComfortRoutes(api, ownBot, ownAgent); registerBrandKitRoutes(api); registerWorkflowDraftRoutes(api); registerSocialRoutes(api); registerDesignRoutes(api,{localOnly:true}); registerFactsRoutes(api, ownAgent); registerStopCauseRoutes(api); registerPersonalCommandRoutes(api); registerDoctorRoutes(api); registerComputerHoursRoutes(api); registerMailSignatureRoutes(api); registerCodeBoxRoutes(api, ownAgent); registerLiveActivityRoutes(api, ownBot); // L177 iPhone Live Activity push (liveactivity.ts) ; L91 hidden code box (codeboxroutes.ts) ; L95 computer hours (computerhoursroutes.ts) ; L83 mail signature (native/mailsignatureroutes.ts) ; L142 stop-cause chips (stopcauseroutes.ts) ; L152 personal / commands ; L153 « Docteur » (doctorroutes.ts)
 
 // ── Pause (agent/pause.ts) ───────────────────────────────────────────────────
 // Owner only: pausing decides about the owner's bots, spend and subscriptions. Someone of a workspace a bot is shared
@@ -927,15 +933,7 @@ api.post("/bots/:id/goals/:goalId", async (c) => {
 api.get("/bots/:id/goals", (c) => c.json({ goals: goals.forBot(ownAgent(c).id).map(goalCardOf) }));
 const goalCardOf = (g: NonNullable<ReturnType<typeof goals.byId>>) => ({ id: g.id, objective: g.objective, status: g.status, rounds: g.rounds, maxRounds: g.maxRounds, thread: g.thread, summary: g.summary, reason: g.reason });
 
-/** Background jobs on the bot's computer (jobs.ts), for its computer panel, and the Stop button there. */
-api.get("/bots/:id/jobs", (c) => c.json({ jobs: publicJobs(ownAgent(c).id) }));
-api.post("/bots/:id/jobs/:jobId/stop", async (c) => {
-  const bot = ownAgent(c);
-  try { await stopJob(bot, workspaceOf(bot.id), c.req.param("jobId"), "stopped by you"); }
-  catch (err) { return fail(404, (err as Error).message); }
-  audit(bot.userId, "computer", `${bot.name}: background job ${c.req.param("jobId")} stopped`, bot.id);
-  return c.json({ jobs: publicJobs(bot.id) });
-});
+registerComputerJobRoutes(api, ownAgent);
 
 /** "Continue" under a notice that says the bot stopped at its step limit. */
 api.post("/bots/:id/rows/:seq/continue", async (c) => {
@@ -1204,6 +1202,7 @@ api.post("/bots/:id/memories", async (c) => {
   return c.json({ memory });
 });
 registerMemoryNoteRoutes(api); // edit (with history), « Oublier » into the bin, « Annuler », history: memoryroutes.ts
+registerKnowledgeRoutes(api); // FIN03 Pixel Close: read-only projection of existing account-scoped sources
 
 api.post("/bots/:id/consolidate", async (c) => {
   const bot = ownAgent(c);
@@ -1390,7 +1389,9 @@ api.get("/export/data", (c) => {
     policies: policies.list(user.id), vault: vault.list(user.id).map(publicVault),
     connectors: connectorStore.list(user.id).map((k) => ({ name: k.name, url: k.url })),
     checkins: publicCheckins(user.id), usage: usageSummary(user.id), activity: auditList(user.id, undefined, 200),
+    designStudio: { documents:q.all("SELECT * FROM design_docs WHERE user_id = ?",user.id), versions:q.all("SELECT v.* FROM design_versions v JOIN design_docs d ON d.id=v.doc_id WHERE d.user_id=?",user.id), proposals:q.all("SELECT p.* FROM design_proposals p JOIN design_docs d ON d.id=p.doc_id WHERE d.user_id=?",user.id) },
   };
+  c.header("Cache-Control","private, no-store");
   audit(user.id, "account", "Data exported");
   return download(c, "sklubot-data.json", "application/json", JSON.stringify(data, null, 2));
 });

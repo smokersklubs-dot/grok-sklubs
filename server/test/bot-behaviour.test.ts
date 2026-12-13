@@ -169,6 +169,21 @@ test("item 9: skill prerequisites hide a skill until they are met; an example an
   assert.match(skillsPromptBlock(bot.id), /1\. ouvrir Gmail/);
 });
 
+test("OBT-167: before a shared skill is deleted, the bots that follow it are named; its own bot and a private skill are not", async () => {
+  const owner = await fresh("Auteur"), mate = await fresh("Collègue"), clash = await fresh("Homonyme");
+  const s = skills.create(owner.id, "Rédiger un devis", "quand un client demande un prix", "1. reprendre la demande…", true);
+  skills.create(clash.id, "Rédiger un devis", "sa propre méthode", "1. autrement…");
+  const users = await call("GET", `/skills/${s.id}/users`);
+  assert.equal(users.status, 200);
+  const names = users.json.bots.map((b: { name: string }) => b.name);
+  assert.ok(names.includes("Collègue"), "a teammate that can follow it is named");
+  assert.ok(!names.includes("Auteur"), "never its own bot");
+  assert.ok(!names.includes("Homonyme"), "a bot with its own skill of that name does not use this one");
+  const priv = skills.create(owner.id, "Note privée", "pour moi", "1. …");
+  assert.deepEqual((await call("GET", `/skills/${priv.id}/users`)).json.bots, []);
+  assert.equal((await call("GET", "/skills/nope/users")).status, 404);
+});
+
 test("item 9: after finished work, a background pass PROPOSES a skill card (the owner accepts); « Apprendre maintenant » runs it on demand", async () => {
   const bot = bots.byId((await fresh("Appr")).id)!;
   const calls = ["browser_open:{\"url\":\"https://shop.example\"}", "element_click:{\"ref\":\"a.1\"}", "element_fill:{}", "element_click:{\"ref\":\"b.2\"}", "file_save:{}"];

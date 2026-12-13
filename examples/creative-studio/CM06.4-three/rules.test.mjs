@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseLevel,movement,initialState,advance,demoRows} from './rules.mjs';
+const l=parseLevel(demoRows), pos=p=>({...p,y:.65});
+test('map and boundaries',()=>{assert.equal(l.crystals.length,2);assert.throws(()=>parseLevel(['.####','#S.C#','#...#','#..E#','#####']));});
+test('unsolvable',()=>assert.throws(()=>parseLevel(['#####','#S#C#','#.#.#','#E#.#','#####'])));
+test('diagonal normalised',()=>assert.ok(Math.abs(Math.hypot(...Object.values(movement(1,1)))-1)<1e-12));
+test('invalid input',()=>assert.throws(()=>movement(NaN,1)));
+test('inventory and exit gate',()=>{let s=initialState();assert.equal(advance(l,s,pos(l.exit)).state.won,false);const a=advance(l,s,pos(l.crystals[0]));assert.equal(s.inventory.length,0);assert.equal(a.events.length,1);s=a.state;assert.equal(advance(l,s,pos(l.crystals[0])).events.length,0);s=advance(l,s,pos(l.crystals[1])).state;s=advance(l,s,pos(l.exit)).state;assert.equal(s.won,true);assert.equal(advance(l,s,pos(l.exit)).events.length,0);});
+test('elevated pose cannot collect',()=>assert.equal(advance(l,initialState(),{...l.crystals[0],y:4}).events.length,0));

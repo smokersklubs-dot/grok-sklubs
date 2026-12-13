@@ -131,13 +131,22 @@ export function UsageCapsBlock() {
   const tick = useStore((s) => s.usageTick);
   const [view, setView] = useState<UsageCapsView | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
-    let dead = false;
-    api<UsageCapsView>("GET", "/usage/caps").then((v) => !dead && setView(v), (e: unknown) => !dead && setError(errText(e)));
-    return () => { dead = true; };
-  }, [tick]);
-  if (error) return <ErrorNote>{error}</ErrorNote>;
-  if (!view) return <Loading />;
+    const controller = new AbortController();
+    setLoading(true);
+    api<UsageCapsView>("GET", "/usage/caps", undefined, controller.signal).then((v) => {
+      if (!controller.signal.aborted) { setView(v); setError(null); }
+    }, (e: unknown) => { if (!controller.signal.aborted) setError(errText(e)); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [tick, retry]);
+  const recovery = <>
+    <ErrorNote>{error}</ErrorNote>
+    {error && <button type="button" className="btn btn-small" disabled={loading} onClick={() => setRetry(n => n + 1)}>{t("common.tryAgain")}</button>}
+  </>;
+  if (!view) return <><h3 className="pane-heading">{t("caps.heading")}</h3>{recovery}{loading && <Loading />}</>;
   const budget = view.budget.usd !== null && view.budget.usd > 0 ? (() => {
     const pct = Math.min(100, Math.round((view.budget.spentUsd / view.budget.usd!) * 100));
     return (
@@ -152,6 +161,7 @@ export function UsageCapsBlock() {
   return (
     <>
       <h3 className="pane-heading">{t("caps.heading")}</h3>
+      {recovery}
       <p className="muted small">{t("caps.intro", { tz: view.timezone })}</p>
       <ul className="caps-rows">
         <UsageRow name={t("caps.account")} today={view.account.today} month={view.account.month} caps={view.account.caps} timezone={view.timezone} extra={budget} />

@@ -3,6 +3,7 @@ import { api, enc, errText } from "../api";
 import { useT } from "../i18n";
 import { useStore } from "../store";
 import { ErrorNote, Toggle } from "./ui";
+import { isAskLeads, isAskMode } from "../lib/askMatrix";
 import "./TeamAskPolicy.css";
 
 /**
@@ -26,7 +27,13 @@ export function TeamAskPolicy() {
       api<{ mode: Mode }>("GET", "/team/ask-policy"),
       api<{ on: boolean }>("GET", "/team/helper-inherit"),
       api<{ leads: Record<string, string | null> }>("GET", "/team/section-leads"),
-    ]).then(([m, i, l]) => { if (!dead) { setMode(m.mode); setInherit(i.on); setLeads(l.leads ?? {}); } }, (e) => !dead && setError(errText(e)));
+    ]).then(([m, i, l]) => {
+      if (dead) return;
+      // Fail closed on malformed answers (askMatrix.ts): leave the controls disabled and say so,
+      // rather than trusting a cast server response.
+      if (!isAskMode(m.mode) || typeof i.on !== "boolean" || !isAskLeads(l.leads)) { setError(t("teamAsk.invalidData")); return; }
+      setMode(m.mode); setInherit(i.on); setLeads(l.leads);
+    }, (e) => !dead && setError(errText(e)));
     return () => { dead = true; };
   }, []);
   const saveMode = async (next: Mode) => {

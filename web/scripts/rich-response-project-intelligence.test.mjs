@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {defaultWorkCalendar,criticalPath,proposeWorkSchedule} from '../src/rich-response/project-schedule.ts';
+import {resourceConflicts,compareBaseline,parsePortfolio,exportPortfolio,importPortfolio} from '../src/rich-response/project-analysis.ts';
+import {createPlanningState,applyPlanning,historyPlanning} from '../src/rich-response/planning-engine.ts';
+const task=(id,start,end,dependencies=[],owner='Team')=>({id,label:id,owner,start,end,actualStart:null,actualEnd:null,progress:0,status:'todo',milestone:false,dependencies});
+const plan={type:'timeline',title:'Synthetic project',tasks:[task('a','2027-01-04','2027-01-08'),task('b','2027-01-07','2027-01-11',['a']),task('c','2027-01-04','2027-01-05',[],'Other')]};
+test('critical path respects weekdays and explicit dependencies',()=>{const r=criticalPath(plan,defaultWorkCalendar());assert.equal(r.estimatedFinish,'2027-01-13');assert.deepEqual(r.tasks.filter(t=>t.critical).map(t=>t.id),['a','b']);assert.equal(r.tasks.find(t=>t.id==='c').slack,6);});
+test('calendar exclusions and invalid calendars',()=>{const c={weekdays:[1,2,3,4,5],holidays:['2027-01-11']};const r=criticalPath(plan,c);assert.equal(r.tasks.find(t=>t.id==='b').earliestStart,'2027-01-12');assert.throws(()=>criticalPath(plan,{weekdays:[],holidays:[]}));});
+test('resource overload reflects explicit capacity',()=>{const r=resourceConflicts(plan,defaultWorkCalendar());assert.deepEqual(r.map(x=>x.date),['2027-01-07','2027-01-08']);assert.deepEqual(resourceConflicts(plan,defaultWorkCalendar(),[{owner:'Team',capacity:2}]),[]);});
+test('revision checked schedule and baseline',()=>{const s=createPlanningState(plan),next=proposeWorkSchedule(plan,defaultWorkCalendar());const n=applyPlanning(s,0,[{kind:'replace-schedule',plan:next}]);assert.equal(compareBaseline(plan,n.plan).finishDelta,2);assert.throws(()=>applyPlanning(n,0,[{kind:'replace-schedule',plan:next}]));assert.deepEqual(historyPlanning(n,'undo').plan,plan);assert.throws(()=>proposeWorkSchedule({...plan,tasks:[{...plan.tasks[0],actualStart:'2027-01-04'},...plan.tasks.slice(1)]},defaultWorkCalendar()));});
+test('portfolio roundtrip and subtask cycles',()=>{const p=[{id:'p',plan,metadata:[{taskId:'b',parentId:'a',priority:'high'}]}];assert.deepEqual(importPortfolio(exportPortfolio(p)),p);assert.throws(()=>parsePortfolio([{...p[0],metadata:[{taskId:'a',parentId:'b',priority:'high'},{taskId:'b',parentId:'a',priority:'normal'}]}]));});

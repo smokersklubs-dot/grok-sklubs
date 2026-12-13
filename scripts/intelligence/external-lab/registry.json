@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "repo": "promptfoo/promptfoo",
+      "revision": "e35f538687d832831bfd329b872cbf2478a216ad",
+      "declaredCodeLicense": "MIT",
+      "domain": "model",
+      "adapter": "promptfoo",
+      "status": "reference-only",
+      "dataLicenseReviewed": false
+    },
+    {
+      "repo": "harbor-framework/harbor",
+      "revision": "a05affba3e7ac7720a5b7244f73f3989a39b27b0",
+      "declaredCodeLicense": "Apache-2.0",
+      "domain": "agent",
+      "adapter": "harbor",
+      "status": "reference-only",
+      "dataLicenseReviewed": false
+    },
+    {
+      "repo": "harbor-framework/terminal-bench",
+      "revision": "9e0eb83d84c68ae926184f8922112411b15c7692",
+      "declaredCodeLicense": "Apache-2.0",
+      "domain": "agent",
+      "adapter": "harbor",
+      "status": "reference-only",
+      "dataLicenseReviewed": false
+    },
+    {
+      "repo": "xiaowu0162/LongMemEval-V2",
+      "revision": "2cc8c540bdb87fe6761629b585e727e1c4704520",
+      "declaredCodeLicense": "Apache-2.0",
+      "domain": "memory",
+      "adapter": "memory",
+      "status": "reference-only",
+      "dataLicenseReviewed": false
+    },
+    {
+      "repo": "xiaowu0162/LongMemEval",
+      "revision": "9e0b455f4ef0e2ab8f2e582289761153549043fc",
+      "declaredCodeLicense": "MIT",
+      "domain": "memory",
+      "adapter": "memory",
+      "status": "reference-only",
+      "dataLicenseReviewed": false
+    },
+    {
+      "repo": "ServiceNow/BrowserGym",
+      "revision": "62a678feefaff0f93e9bab03f51c5402a1e1db00",
+      "declaredCodeLicense": "NOASSERTION",
+      "domain": "browser",
+      "adapter": "browser",
+      "status": "reference-only",
+      "dataLicenseReviewed": false
+    },
+    {
+      "repo": "UKGovernmentBEIS/inspect_ai",
+      "revision": "25881acdab3e1b41d074ae1085b74b28a2b143dd",
+      "declaredCodeLicense": "MIT",
+      "domain": "agent",
+      "adapter": "inspect",
+      "status": "reference-only",
+      "dataLicenseReviewed": false
+    },
+    {
+      "repo": "ProsusAI/MemEval",
+      "revision": "807ae6d7d8a5b76f6fe964d5a581d96c036e2ac4",
+      "declaredCodeLicense": "Apache-2.0",
+      "domain": "memory",
+      "adapter": "memory",
+      "status": "reference-only",
+      "dataLicenseReviewed": false
+    },
+    {
+      "repo": "xlang-ai/OSWorld-V2",
+      "revision": "3f7bee39938c7fc707b6ce81a682066f9ff813cc",
+      "declaredCodeLicense": "Apache-2.0",
+      "domain": "desktop",
+      "adapter": "desktop",
+      "status": "reference-only",
+      "dataLicenseReviewed": false
+    },
+    {
+      "repo": "xlang-ai/OSWorld",
+      "revision": "98c0c7082d428ab7c713446b7e740b9c502374d9",
+      "declaredCodeLicense": "Apache-2.0",
+      "domain": "desktop",
+      "adapter": "desktop",
+      "status": "reference-only",
+      "dataLicenseReviewed": false
+    },
+    {
+      "repo": "sierra-research/tau2-bench",
+      "revision": "d92229001ad574251e4696545abcae1e74c3edaf",
+      "declaredCodeLicense": "MIT",
+      "domain": "conversation",
+      "adapter": "conversation",
+      "status": "reference-only",
+      "dataLicenseReviewed": false
+    },
+    {
+      "repo": "ethz-spylab/agentdojo",
+      "revision": "089ed468cf3ed0322acc66b0211f26d9d90dbf60",
+      "declaredCodeLicense": "MIT",
+      "domain": "security",
+      "adapter": "security",
+      "status": "reference-only",
+      "dataLicenseReviewed": false
+    },
+    {
+      "repo": "rtuosto/agent-memory-benchmark",
+      "revision": "ee6a2df3a5c51b06a4567497c01d4fb0e0937b67",
+      "declaredCodeLicense": "MIT",
+      "domain": "memory",
+      "adapter": "memory",
+      "status": "reference-only",
+      "dataLicenseReviewed": false
+    },
+    {
+      "repo": "MnemosyneOS/mnemosyne-bench",
+      "revision": "b22adcbd8cf4c756ffaa9703f5524ff03190dd14",
+      "declaredCodeLicense": "MIT",
+      "domain": "memory",
+      "adapter": "memory",
+      "status": "reference-only",
+      "dataLicenseReviewed": false
+    },
+    {
+      "repo": "onishimura/awesome-ai-agent-evals",
+      "revision": "ccd7a4c768da8f70db13faa326e97f24180962e9",
+      "declaredCodeLicense": "CC0-1.0",
+      "domain": "reference",
+      "adapter": "reference",
+      "status": "reference-only",
+      "dataLicenseReviewed": false
+    }
+  ]
+}

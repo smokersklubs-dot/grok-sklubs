@@ -13,3 +13,5 @@
 .recovery-docs { margin-top: 10px !important; }
 .recovery-docs a { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
 .signin-forgot { align-self: flex-end; margin-top: -6px; }
+/* Keep the complete relay-setting label readable on narrow account panels. */
+.btn.smtp-from-relay { max-width: 100%; height: auto; padding-top: 6px; padding-bottom: 6px; white-space: normal; text-align: center; }

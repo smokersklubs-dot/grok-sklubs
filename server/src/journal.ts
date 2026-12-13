@@ -1,4 +1,5 @@
 import { q } from "./db.js";
+import { noteMissionToolActivity } from "./agent/missionlinks.js";
 import type { JournalEntry } from "./shared.js";
 import { bots, clip, now, redactSecrets } from "./store.js";
 
@@ -14,13 +15,14 @@ const pending = new Map<string, number>();
 export function noteCost(botId: string, usd: number) { if (usd > 0) pending.set(botId, (pending.get(botId) ?? 0) + usd); }
 function takeCost(botId: string): number { const v = pending.get(botId) ?? 0; pending.delete(botId); return v; }
 
-export interface JournalInput { userId: string; botId: string; tool: string; label: string; decision: JournalEntry["decision"]; quote?: string; reason?: string; status: JournalEntry["status"]; origin: string }
+export interface JournalInput { userId: string; botId: string; tool: string; label: string; decision: JournalEntry["decision"]; quote?: string; reason?: string; status: JournalEntry["status"]; origin: string; generation?: number; thread?: number }
 
 export function addJournal(e: JournalInput) {
   try {
     q.run("INSERT INTO action_journal (user_id, bot_id, at, tool, label, decision, quote, reason, status, cost_usd, origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       e.userId, e.botId, now(), clip(e.tool, 120), clip(redactSecrets(e.userId, e.label), 200), e.decision, clip(redactSecrets(e.userId, e.quote ?? ""), 400),
       clip(redactSecrets(e.userId, e.reason ?? ""), 300), e.status, takeCost(e.botId), clip(e.origin, 20));
+    noteMissionToolActivity({ userId: e.userId, botId: e.botId, tool: e.tool, label: e.label, origin: e.origin, generation: e.generation, thread: e.thread });
   } catch { /* the journal must never break the action it records */ }
 }
 

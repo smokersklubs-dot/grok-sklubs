@@ -7,6 +7,8 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useCallback, useEffect, useState } from "react";
 import { FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { useWindowDimensions } from "react-native";
+import { readingInsets } from "../readingInsets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "../components/Icon";
 import { Button, Chip, Empty, ErrorNote, Loading, Segmented, tap, text } from "../components/ui";
@@ -33,6 +35,7 @@ export function InboxScreen() {
   const { c } = useTheme();
   const t = useT();
   const insets = useSafeAreaInsets();
+  const layout = readingInsets(useWindowDimensions().width, insets, 760);
   const nav = useNavigation<NativeStackNavigationProp<RootStack>>();
   const call = useStore((s) => s.call);
   const { items, error, load } = useInbox();
@@ -50,7 +53,7 @@ export function InboxScreen() {
   };
   const shown = items ? inTab(items, tab) : null;
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
+    <View style={{ ...layout, flex: 1, backgroundColor: c.bg }}>
       <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
         <Text accessibilityRole="header" style={[text.h1, { color: c.text }]}>{t("inbox.title")}</Text>
         <Text style={{ color: c.text2, fontSize: 14 }}>{t("inbox.lead")}</Text>

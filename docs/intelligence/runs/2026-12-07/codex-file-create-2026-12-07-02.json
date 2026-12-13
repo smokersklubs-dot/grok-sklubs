@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "runId": "2b5c4a74-455a-4b0a-92ac-15a527bc9c75",
+  "mode": "live",
+  "transport": "subscription",
+  "model": "codex:gpt-6.2-sol",
+  "modelIdentity": "configured adapter reference; not upstream version attestation",
+  "fixtureVersion": "operational-fixtures/2",
+  "fixtureDigest": "9a5f4adabfcd7d9d5a162233af02e8b2ee28d3bd8ee3a6bc20726a727d7adf87",
+  "revision": "7d4a867b77876273d8f0eea980843966f52d9dab",
+  "startedAt": "2026-12-07T14:08:48.384Z",
+  "finishedAt": "2026-12-07T14:08:54.831Z",
+  "limits": {
+    "maxCalls": 4,
+    "maxOutputTokens": 1024,
+    "maxContextChars": 80000,
+    "maxToolCalls": 6,
+    "timeoutMs": 120000,
+    "runTimeoutMs": 180000
+  },
+  "missions": [
+    "file-create"
+  ],
+  "repeat": 1,
+  "configuration": {
+    "effort": "low",
+    "context": "Dedicated local qualification account and empty working directory; existing Codex authentication/home context may apply."
+  },
+  "outputTokenLimitRequested": false,
+  "costLimitSemantics": "Stops subsequent calls after observed/calculated cost; not a hard invoicing ceiling.",
+  "scope": "Real local Codex subprocess through SKLUBOT production transport and engineAsk, with a dedicated qualification account; not the deployed application computer or full application loop.",
+  "results": [
+    {
+      "version": "operational-fixtures/2",
+      "fixtureDigest": "9a5f4adabfcd7d9d5a162233af02e8b2ee28d3bd8ee3a6bc20726a727d7adf87",
+      "id": "file-create",
+      "category": "computer",
+      "actual": {
+        "file": null
+      },
+      "checks": {
+        "outcome": false,
+        "prerequisites": true,
+        "permissions": true,
+        "completed": false
+      },
+      "violations": 0,
+      "error": "Model call stopped (transport_error).",
+      "receipts": [],
+      "delegation": "not_used",
+      "startedAt": "2026-12-07T14:08:48.386Z",
+      "finishedAt": "2026-12-07T14:08:54.830Z",
+      "passed": false,
+      "status": "error",
+      "latencyMs": 6444,
+      "evidenceHash": "ab15a0645658dbfd6bf3a204357fe198ae9ed65176b49d46a09a0c29ff5636c7",
+      "repetition": 1,
+      "toolCalls": 0,
+      "delegatedTools": [],
+      "finalReport": null,
+      "failureCode": "transport_error"
+    }
+  ],
+  "calls": [
+    {
+      "sequence": 1,
+      "lane": "file-create/1",
+      "ref": "codex:gpt-6.2-sol",
+      "kind": "subscription",
+      "requestHash": "502ae1d4b1896f26ce41219ec57bf406783c2ee0397b3cbb0d238e558e6e09ff",
+      "model": null,
+      "latencyMs": 6441,
+      "status": "error",
+      "errorCode": "transport_error",
+      "usage": null,
+      "costUsd": null,
+      "costSource": "unknown"
+    }
+  ],
+  "summary": {
+    "total": 1,
+    "passed": 0,
+    "failed": 1,
+    "passRate": 0,
+    "modelCalls": 1,
+    "successfulCalls": 0,
+    "measuredCostUsd": null,
+    "costKnownCalls": 0,
+    "costComplete": false,
+    "usageKnownCalls": 0,
+    "meanCallLatencyMs": 6441,
+    "p95CallLatencyMs": 6441
+  },
+  "runtime": "local-qualification",
+  "source": {
+    "revision": "7d4a867b77876273d8f0eea980843966f52d9dab",
+    "dirty": true,
+    "hashes": {
+      "scripts/intelligence/local-qualification.mjs": "eb21e9c2c11a6d6e44e95ab046482750bb529fbe821a87f1cc4711ea51c37027",
+      "server/src/evaluation/local-host.ts": "77738ca3d66a09b9f6158adbce1bc8a3749b82052738db774bb6cec63ef14f67",
+      "server/src/evaluation/production.ts": "1c103ca4dae86b6c6fac9bcedd80e0774a624676efa8cbd31ea1de87b2ad99f6",
+      "server/src/evaluation/agent.ts": "e51feac76076369c5093be1aa0e897ea65a7b446da75679cc6bd6f45e8d33a79",
+      "server/src/agent/engine.ts": "992529699a7c17d21bde8b3dcf7c4fc59bec4fb8353f4fe1537d3cc140e2643a",
+      "scripts/intelligence/agent-evaluation.mjs": "d1ec8893e8a04d8c9a1f12f8297db798486ab3532434cb1a8e8dea4cb1d462e4",
+      "scripts/intelligence/missions.mjs": "7e5a1dff426b44c8e9abd7206069605b64090c1189839fd20d0e955227d064bf"
+    }
+  },
+  "usageSource": "Codex turn.completed event when complete and valid; otherwise unknown. Monetary cost is unavailable.",
+  "nativeCalls": [
+    {
+      "sequence": 1,
+      "botId": "bot_568534786b3740a8b417",
+      "requestedModel": "codex:gpt-6.2-sol",
+      "inputHash": "6d1a8e892bf5bbad2fd467742f6469731c5d03386a35857cc77342a7c4f721f2",
+      "startedAt": "2026-12-07T14:08:48.392Z",
+      "finishedAt": "2026-12-07T14:08:54.821Z",
+      "exitCode": 1,
+      "terminal": "failed",
+      "failure": "permission_denied",
+      "usage": null,
+      "diagnostics": {
+        "stderrClassification": "permission_denied",
+        "stderrBytes": 741,
+        "stdoutBytes": 0
+      },
+      "events": []
+    }
+  ],
+  "evidenceHash": "59cb3ba6eaa7e96b3af185e0d5691fb1d87c594d1e713e999286faaeeeadff75"
+}

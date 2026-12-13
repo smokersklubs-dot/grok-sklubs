@@ -1,7 +1,8 @@
 import { request } from "node:http";
+import { textMethodBrief } from "./agent/methodbriefs.js";
 import { performance } from "node:perf_hooks";
-import { ContaboPilotError, validateConfig, type PilotConfig } from "./contabo-pilot.js";
-import { pilotModel } from "./contabo-chat.js";
+import { chooseModel, ContaboPilotError, PILOT_DEFAULT_MODEL, validateConfig, type PilotConfig } from "./contabo-pilot.js";
+import { pilotModel, pilotModels } from "./contabo-chat.js";
 import { streamCompletion } from "./contabo-chat-stream.js";
 import { HISTORY_TURNS, OrchestratorError, orchestratorCapabilities, orchestratorTurn, readOrchestratorConfig, type OrchestratorConfig } from "./contabo-orchestrator.js";
 import { isOperator, ownerAccountId } from "./hosted.js";
@@ -37,9 +38,23 @@ import { appendProvider, ProviderError, QWEN_PRIVATE_ID, type ChatMessage, type 
  *   the direct gateway path above stays.
  */
 export { QWEN_PRIVATE_ID };
-/** The alias the engine serves (compose.coolify.yaml `--alias qwen4-35b-a3b`). Not sent: the gateway has one model. */
-export const QWEN_PRIVATE_MODEL = "qwen4-35b-a3b";
+/**
+ * The models the private engine serves (scripts/engine-models.ini, one alias per GGUF): the router picks one per request.
+ * `id` is the alias sent to the gateway (llama.cpp `model`); `label` is what the picker shows.
+ */
+export const QWEN_PRIVATE_MODELS = [
+  { id: PILOT_DEFAULT_MODEL, label: "Qwen4 35B A3B" },
+  { id: "deepseek-9b", label: "DeepSeek V4.1 Flash 9B" },
+  { id: "kimi-k3-9b", label: "Kimi K3 9B" },
+] as const;
+const QWEN_MODEL_IDS: readonly string[] = QWEN_PRIVATE_MODELS.map((m) => m.id);
+/** The default alias (the measured 35B); it stays the bot default and the ref `qwenprive:qwen4-35b-a3b`. */
+export const QWEN_PRIVATE_MODEL: string = PILOT_DEFAULT_MODEL;
 export const QWEN_PRIVATE_REF = `${QWEN_PRIVATE_ID}:${QWEN_PRIVATE_MODEL}`;
+/** The alias to ask for: a known one, else the default (an old or foreign model id never reaches the engine). */
+export function qwenModelId(value: string | null | undefined): string {
+  return value && QWEN_MODEL_IDS.includes(value) ? value : QWEN_PRIVATE_MODEL;
+}
 export const QWEN_PRIVATE_LABEL = "Qwen (private server)";
 const DEFAULT_HOST = "qwen-gateway";
 const DEFAULT_PORT = 8000;
@@ -91,12 +106,12 @@ export function qwenOrchestrator(e: Env = env()): OrchestratorConfig | "invalid"
 
 // ── Is it there? ──────────────────────────────────────────────────────────────────────────────────────────────────────
 export type QwenState = "ready" | "busy" | "unreachable" | "no_token" | "unauthorized" | "invalid" | "off";
-export interface QwenStatus { state: QwenState; model: string | null; checkedAt: number }
+export interface QwenStatus { state: QwenState; model: string | null; models: string[]; checkedAt: number }
 let last: QwenStatus | null = null;
 let checking: Promise<QwenStatus> | null = null;
 export const resetQwenStatus = () => { last = null; checking = null; };
 /** A call just showed the gateway down or back (the next status check is not waited for). */
-const note = (state: QwenState) => { last = { state, model: last?.model ?? null, checkedAt: Date.now() }; };
+const note = (state: QwenState) => { last = { state, model: last?.model ?? null, models: last?.models ?? [], checkedAt: Date.now() }; };
 
 /** GET /healthz, the only route the gateway serves without its token ("gateway alive"): to detect it before the token is set. */
 function healthz(host: string, port: number, timeoutMs: number): Promise<boolean> {
@@ -124,6 +139,7 @@ export async function qwenStatus(force = false): Promise<QwenStatus> {
     const via = qwenOrchestrator();
     let state: QwenState;
     let model: string | null = null;
+    let models: string[] = [];
     if (s.off) state = "off";
     else if (via === "invalid") state = "invalid";
     else if (via) {
@@ -131,6 +147,7 @@ export async function qwenStatus(force = false): Promise<QwenStatus> {
       try {
         const caps = await orchestratorCapabilities(via, 4000);
         model = caps.model;
+        models = caps.models.length ? caps.models : caps.model ? [caps.model] : [];
         state = caps.model && caps.modes.includes("fast") ? "ready" : "unreachable";
       } catch (err) {
         state = err instanceof OrchestratorError && err.code === "orchestrator_unauthorized" ? "unauthorized" : "unreachable";
@@ -138,12 +155,12 @@ export async function qwenStatus(force = false): Promise<QwenStatus> {
     } else if ("problem" in c) {
       state = c.problem === "no_token" ? ((await healthz(s.host, s.port ?? DEFAULT_PORT, 4000)) ? "no_token" : "unreachable") : c.problem;
     } else {
-      try { model = await pilotModel(c.config, 4000); state = "ready"; } catch (err) {
+      try { models = await pilotModels(c.config, 4000); model = chooseModel(models, QWEN_PRIVATE_MODEL); state = "ready"; } catch (err) {
         const code = err instanceof ContaboPilotError ? err.code : "gateway_unavailable";
         state = code === "gateway_unauthorized" ? "unauthorized" : code === "gateway_busy" ? "busy" : "unreachable";
       }
     }
-    last = { state, model, checkedAt: Date.now() };
+    last = { state, model, models, checkedAt: Date.now() };
     return last;
   })().finally(() => { checking = null; });
   return checking;
@@ -176,22 +193,25 @@ const NOTE: Record<QwenState, string> = {
 export const qwenNote = (state: QwenState, locale: string) => localize(locale, NOTE[state], FR);
 
 /**
- * The picker's entry for this account (routes.ts GET /models): shown to the accounts that may use it, selectable only
- * while the gateway answers; otherwise greyed out with the reason. Never shown to an account it is not shared with, nor
- * on a server where it is neither set up (QWEN_GATEWAY_TOKEN) nor found on the network.
+ * The picker's entries for this account (routes.ts GET /models): one per model the engine serves (all three in router
+ * mode, the single one on a single-model deployment), shown to the accounts that may use it, selectable only while the
+ * gateway answers; otherwise greyed out with the reason. Never shown to an account it is not shared with, nor on a
+ * server where it is neither set up (QWEN_GATEWAY_TOKEN) nor found on the network.
  */
-export async function qwenModelChoice(userId: string, locale: string) {
-  if (!qwenAllowedFor(userId) || qwenSettings().off) return null;
+export async function qwenModelChoices(userId: string, locale: string) {
+  if (!qwenAllowedFor(userId) || qwenSettings().off) return [];
   const status = await qwenStatus();
   // Neither set up (no key) nor found on the network: this server has no Qwen, nothing to show.
-  if (status.state === "unreachable" && !qwenSettings().token && qwenOrchestrator() === null) return null;
-  return {
-    ref: QWEN_PRIVATE_REF, provider: localize(locale, QWEN_PRIVATE_LABEL, FR), model: QWEN_PRIVATE_MODEL, kind: "api" as const,
+  if (status.state === "unreachable" && !qwenSettings().token && qwenOrchestrator() === null) return [];
+  // Only what the engine says it serves (a single-model deployment keeps the catalog to its one alias).
+  const served = status.models.length ? QWEN_PRIVATE_MODELS.filter((m) => status.models.includes(m.id)) : QWEN_PRIVATE_MODELS;
+  return served.map((m) => ({
+    ref: `${QWEN_PRIVATE_ID}:${m.id}`, provider: localize(locale, QWEN_PRIVATE_LABEL, FR), model: m.label, kind: "api" as const,
     free: false, costPerMessage: 0, privateServer: true as const,
     // Ready: no note, the entry reads like the others (model, then "Qwen (serveur privé)"); otherwise the reason.
     ...(status.state === "ready" ? {} : { note: qwenNote(status.state, locale) }),
     ...(qwenUsable(status) ? {} : { unavailable: true as const }),
-  };
+  }));
 }
 
 // ── The provider ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -199,7 +219,7 @@ type Wire = { role: "system" | "user" | "assistant"; content: string };
 const clipText = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max)}\n[…]`);
 
 /** A conversation turned into what the gateway accepts: text only, alternating, starting and ending with the user. */
-export function toGatewayMessages(system: string, messages: ChatMessage[], hasTools: boolean, budgetChars: number): Wire[] {
+export function toGatewayMessages(system: string, messages: ChatMessage[], hasTools: boolean, budgetChars: number, methodBrief = ""): Wire[] {
   const flat = messages.map((m) => ({
     role: m.role,
     content: m.content.map((b) => {
@@ -219,7 +239,12 @@ export function toGatewayMessages(system: string, messages: ChatMessage[], hasTo
   while (merged.length && merged[0].role !== "user") merged.shift();
   if (!merged.length || merged[merged.length - 1].role !== "user") merged.push({ role: "user", content: "Continue." });
   const note = hasTools ? "\n\nIn this conversation you have no tools: answer directly in text." : "";
-  const sys = clipText(system, Math.max(500, Math.floor(budgetChars / 3))) + note;
+  const limit = Math.max(500, Math.min(7800, Math.floor(budgetChars / 3)));
+  // Work methods normally live at the end of the prompt. Reserve space before trimming it for the CPU gateway.
+  const text = textMethodBrief(methodBrief);
+  const brief = text && text.length <= limit / 2 ? "\n\n" + text : "";
+  const prefix = brief ? system.replace(methodBrief, "") : system;
+  const sys = clipText(prefix, limit - brief.length) + brief + note;
   // The newest turns first, within the budget (the context window is small: 8192 tokens on the measured engine).
   let room = Math.max(1000, budgetChars - sys.length);
   const kept: Wire[] = [];
@@ -249,7 +274,7 @@ function providerError(err: unknown, signal: AbortSignal): unknown {
 
 export class QwenPrivateProvider implements LlmProvider {
   readonly id = QWEN_PRIVATE_ID;
-  readonly models = [QWEN_PRIVATE_MODEL];
+  readonly models = [...QWEN_MODEL_IDS];
   get label() { return QWEN_PRIVATE_LABEL; }
   available(): boolean {
     const via = qwenOrchestrator();
@@ -264,21 +289,23 @@ export class QwenPrivateProvider implements LlmProvider {
     if (via && via !== "invalid" && !s.off) return runThroughOrchestrator(via, s, req);
     const c = qwenConfig(s);
     if (via === "invalid" || !("config" in c)) throw new ProviderError("The private Qwen server does not answer right now.", { status: 503, transient: false });
+    // The chosen model (picker entry `qwenprive:<alias>`); the router loads it on demand. Unknown ids keep the default.
+    const model = qwenModelId(req.model);
     const maxTokens = Math.max(16, Math.min(req.maxTokens ?? s.maxTokens!, s.maxTokens!));
     // About 3 characters per token for the prompt (French and code), leaving the answer's budget and a margin.
     const budgetChars = Math.max(2000, (s.contextTokens! - maxTokens - 256) * 3);
-    const messages = toGatewayMessages(req.system, req.messages, req.tools.length > 0, budgetChars);
+    const messages = toGatewayMessages(req.system, req.messages, req.tools.length > 0, budgetChars, req.methodBrief);
     // A probe (modelhealth.ts) costs one real answer on this CPU: the cheap authenticated model list answers it instead.
     if (req.probe) {
       try { await pilotModel(c.config, 8000); } catch (err) { throw providerError(err, new AbortController().signal); }
-      return { content: [], stopReason: "end", usage: { inputTokens: 0, outputTokens: 0, cachedTokens: 0, costUsd: 0 }, model: QWEN_PRIVATE_MODEL };
+      return { content: [], stopReason: "end", usage: { inputTokens: 0, outputTokens: 0, cachedTokens: 0, costUsd: 0 }, model };
     }
     const thinking = req.effort === "high" || req.effort === "xhigh" || req.effort === "max";
     const own = new AbortController();
     const signal = req.signal ? AbortSignal.any([req.signal, own.signal]) : own.signal;
     const started = performance.now();
     try {
-      const sum = await streamCompletion(c.config, messages, { thinking, maxTokens }, (e) => {
+      const sum = await streamCompletion(c.config, messages, { thinking, maxTokens, model }, (e) => {
         if (e.type === "answer") req.onText?.(e.text);
         else if (e.type === "thinking") req.onReasoning?.(e.text);
       }, signal, () => req.onActivity?.());
@@ -295,7 +322,7 @@ export class QwenPrivateProvider implements LlmProvider {
       return {
         content: sum.answer ? [{ type: "text", text: sum.answer }] : [],
         stopReason: sum.truncated ? "max_tokens" : "end",
-        model: QWEN_PRIVATE_MODEL,
+        model,
         usage: { inputTokens, outputTokens, cachedTokens: cached, reasoningTokens, costUsd: 0, durationMs: Math.round(performance.now() - started) },
       };
     } catch (err) { throw providerError(err, signal); }
@@ -325,13 +352,14 @@ function orchestratorProviderError(err: unknown, signal: AbortSignal): unknown {
 async function runThroughOrchestrator(config: OrchestratorConfig, s: QwenSettings, req: TurnRequest): Promise<TurnResult> {
   const own = new AbortController();
   const signal = req.signal ? AbortSignal.any([req.signal, own.signal]) : own.signal;
+  const model = qwenModelId(req.model);
   if (req.probe) {
     try { await orchestratorCapabilities(config, 8000); } catch (err) { throw orchestratorProviderError(err, signal); }
-    return { content: [], stopReason: "end", usage: { inputTokens: 0, outputTokens: 0, cachedTokens: 0, costUsd: 0 }, model: QWEN_PRIVATE_MODEL };
+    return { content: [], stopReason: "end", usage: { inputTokens: 0, outputTokens: 0, cachedTokens: 0, costUsd: 0 }, model };
   }
   const maxTokens = Math.max(64, Math.min(req.maxTokens ?? s.maxTokens!, s.maxTokens!));
   const budgetChars = Math.max(2000, (s.contextTokens! - maxTokens - 256) * 3);
-  const [system, ...turns] = toGatewayMessages(req.system, req.messages, req.tools.length > 0, budgetChars);
+  const [system, ...turns] = toGatewayMessages(req.system, req.messages, req.tools.length > 0, budgetChars, req.methodBrief);
   // The orchestrator keeps at most HISTORY_TURNS previous turns: the oldest pairs go first (still starting with the user).
   while (turns.length > HISTORY_TURNS + 1) turns.splice(0, 2);
   const thinking = req.effort === "high" || req.effort === "xhigh" || req.effort === "max";
@@ -341,7 +369,7 @@ async function runThroughOrchestrator(config: OrchestratorConfig, s: QwenSetting
     const sum = await orchestratorTurn(config, turns as { role: "user" | "assistant"; content: string }[], thinking ? "think" : "fast", (e) => {
       if (e.type === "answer") req.onText?.(e.text);
       else if (e.type === "thinking") { reasoningChars += e.text.length; req.onReasoning?.(e.text); }
-    }, signal, { instructions: system.content, maxTokens, workspace: "grokbot", onActivity: () => req.onActivity?.(),
+    }, signal, { instructions: system.content, maxTokens, workspace: "grokbot", model, priority: req.executionPriority, onActivity: () => req.onActivity?.(),
       // Only the instance owner's own turns may run on the owner's GPU (the orchestrator still keeps SKLUBS/MEKOpack data,
       // the other modes and any unavailable GPU on Contabo); operators and customers stay on the server.
       ...(req.userId && req.userId === ownerAccountId() ? { subject: "owner" as const } : {}) });
@@ -352,7 +380,7 @@ async function runThroughOrchestrator(config: OrchestratorConfig, s: QwenSetting
     return {
       content: sum.answer ? [{ type: "text", text: sum.answer }] : [],
       stopReason: sum.truncated ? "max_tokens" : "end",
-      model: QWEN_PRIVATE_MODEL,
+      model,
       usage: { inputTokens: Math.ceil(sentChars / 4), outputTokens, cachedTokens: 0, reasoningTokens: total ? Math.round(outputTokens * (reasoningChars / total)) : 0,
         costUsd: 0, durationMs: Math.round(performance.now() - started) },
     };

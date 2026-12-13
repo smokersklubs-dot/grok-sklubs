@@ -512,7 +512,7 @@ function TasksTab({ bot }: { bot: Bot }) {
 
 /* ---------- Library tab ---------- */
 
-function LibraryTab({ bot }: { bot: Bot }) {
+export function LibraryTab({ bot }: { bot: Bot }) {
   const [path, setPath] = useState("");
   const [entries, setEntries] = useState<FileEntry[] | null>(null);
   const [loading, setLoading] = useState(false);

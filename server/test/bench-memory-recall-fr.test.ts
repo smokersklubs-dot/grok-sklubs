@@ -22,8 +22,9 @@ const bench: Bench = JSON.parse(readFileSync(new URL("./fixtures/bench/memoire-f
 const NOW = Date.UTC(2026, 10, 22);
 
 /** Measured on 22/11/2026: recall@3 = 0.93, MRR = 0.88 (misses: an allergy asked as « allergie alimentaire », the dentist asked as « docteur pour les dents »). */
-const RECALL_AT_3_FLOOR = 0.9;
-const MRR_FLOOR = 0.85;
+// Local glossary, 12/12/2026. All 30 notes in the top three, MRR rounded down.
+const RECALL_AT_3_FLOOR = 1;
+const MRR_FLOOR = 0.93;
 
 function scoreRecall(b: Bench, k = 3) {
   const notes = b.notes.map((n) => ({ ...n, createdAt: NOW - 86400_000, status: "active" as const, confidence: "once" as const }));

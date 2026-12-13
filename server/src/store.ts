@@ -5,6 +5,7 @@ import { q } from "./db.js"; import { isAssumed } from "./policyassume.js"; impo
 import { pauses } from "./pauses.js"; import { UNNAMED_BOT_AUTONOMY } from "./botdefaults.js";
 import { emit } from "./bus.js"; import { unreadThreads } from "./threadseen.js";
 import { tr } from "./i18n.js";
+import { linkApprovalDecision } from "./agent/missionlinks.js";
 import type { ChatMessage } from "./llm/types.js";
 import {
   AVATAR_COLORS, AVATAR_SHAPES,
@@ -660,6 +661,7 @@ const toApproval = (r: any): ApprovalRecord => ({ id: r.id, botId: r.bot_id, use
 export const approvals = {
   create(botId: string, userId: string, generation: number, seq: number, tool: string, id = newId("apr"), actionHash: string | null = null): ApprovalRecord {
     q.run("INSERT INTO approvals (id, bot_id, user_id, seq, generation, tool, created_at, action_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", id, botId, userId, seq, generation, tool, now(), actionHash);
+    try { linkApprovalDecision(id, botId, generation, seq); } catch { /* the mission trail must never break the approval */ }
     return approvals.byId(id)!;
   },
   /**
@@ -959,11 +961,22 @@ export const pages = {
  * A bot's queue, kept on disk (bot_queue) so that work waiting behind a turn survives a restart. The order of rows (id)
  * is the order of the queue. Done rows are kept a week, then dropped (prune).
  */
-export interface QueuedWork { id: number; bot_id: string; trigger: string; status: "pending" | "running" | "deferred" | "held" | "limited" | "done" }
+export interface QueuedWork { id: number; bot_id: string; trigger: string; status: "pending" | "running" | "deferred" | "review" | "held" | "limited" | "done" }
 export const botQueue = {
   /** Writes a job; null when it cannot be written (a bot that is not in the database): it then runs from memory only. */
   add(botId: string, trigger: unknown): number | null {
     try { return Number(q.run("INSERT INTO bot_queue (bot_id, trigger, created_at) VALUES (?, ?, ?)", botId, JSON.stringify(trigger), now()).lastInsertRowid); } catch { return null; }
+  },
+  /** Strict inter-agent admission, called inside rows.append's transaction. No memory-only fallback. */
+  addHandoff(from: BotRecord, to: BotRecord, trigger: unknown): number {
+    if (from.userId !== to.userId) throw new Error("Cross-account agent handoff refused");
+    const result = q.run(`INSERT INTO bot_queue (bot_id, trigger, created_at)
+      SELECT target.id, ?, ? FROM bots target JOIN bots sender ON sender.id = ?
+      WHERE target.id = ? AND target.user_id = ? AND sender.user_id = target.user_id
+      AND target.generation = ? AND sender.generation = ? AND target.kind = 'agent' AND sender.kind = 'agent'`,
+      JSON.stringify(trigger), now(), from.id, to.id, to.userId, to.generation, from.generation);
+    if (Number(result.changes) !== 1) throw new Error("Agent handoff admission refused");
+    return Number(result.lastInsertRowid);
   },
   start: (id: number) => q.run("UPDATE bot_queue SET status = 'running', started_at = ? WHERE id = ?", now(), id),
   /** Done, unless it was set aside meanwhile (deferred, or waiting for the subscription: limited). */

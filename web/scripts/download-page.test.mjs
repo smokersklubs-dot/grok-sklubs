@@ -81,6 +81,9 @@ test("the page in a browser: every system, real links, honest gaps, no sideways 
       page.on("pageerror", (e) => errors.push(e.message));
       await page.goto(`${base}?dev=gallery&embed=1&section=download&${q}`, { waitUntil: "networkidle" });
       await page.waitForSelector("#os-windows");
+      // useReveal settles every card after 2.5 s, then the fade-in runs: wait for the revealed
+      // state instead of sampling mid-reveal on a fast machine (still fails if it never settles).
+      await page.waitForFunction(() => [...document.querySelectorAll(".ln-reveal")].every((e) => Number(getComputedStyle(e).opacity) >= 0.99), undefined, { timeout: 15_000 });
       const r = await page.evaluate(() => ({
         cards: [...document.querySelectorAll(".dlp-grid > li")].map((li) => li.id),
         links: [...document.querySelectorAll(".dlp-grid a[download]")].map((a) => [a.closest(".dlp-os").id, a.getAttribute("download"), a.getAttribute("href")]),

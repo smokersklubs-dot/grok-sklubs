@@ -168,12 +168,31 @@ export function requestJson(
   });
 }
 
+/** The default model of the private engine (compose.coolify.yaml / models.ini alias). */
+export const PILOT_DEFAULT_MODEL = "qwen4-35b-a3b";
+
+/** The model ids the gateway lists (`GET /v1/models`): a router serves several, a single-model engine one. */
+export function modelIds(value: unknown): string[] {
+  if (!isRecord(value) || !Array.isArray(value.data) || value.data.length < 1 || value.data.length > 64) throw invalidResponse();
+  const ids = value.data.map((item: unknown) => {
+    if (!isRecord(item) || typeof item.id !== "string" || !item.id.trim() || item.id.length > 512 ||
+        /[\u0000-\u001f\u007f]/.test(item.id)) throw invalidResponse();
+    return item.id;
+  });
+  if (new Set(ids).size !== ids.length) throw invalidResponse();
+  return ids;
+}
+
+/** The single model of an engine that serves one, or a refusal (a router lists several: use modelIds). */
 export function onlyModel(value: unknown): string {
-  if (!isRecord(value) || !Array.isArray(value.data) || value.data.length !== 1) throw invalidResponse();
-  const item: unknown = value.data[0];
-  if (!isRecord(item) || typeof item.id !== "string" || !item.id.trim() || item.id.length > 512 ||
-      /[\u0000-\u001f\u007f]/.test(item.id)) throw invalidResponse();
-  return item.id;
+  const ids = modelIds(value);
+  if (ids.length !== 1) throw invalidResponse();
+  return ids[0];
+}
+
+/** Which listed model to use: `preferred` when it is served, else the first one. */
+export function chooseModel(ids: string[], preferred: string = PILOT_DEFAULT_MODEL): string {
+  return ids.includes(preferred) ? preferred : ids[0];
 }
 
 function verifyAnswer(value: unknown, model: string): void {
@@ -223,7 +242,7 @@ export async function probeContaboPilot(config: PilotConfig, signal?: AbortSigna
   if (signal?.aborted) cancel();
   try {
     checkDeadline();
-    const model = onlyModel(await requestJson(safeConfig, "/v1/models", controller.signal, abortError));
+    const model = chooseModel(modelIds(await requestJson(safeConfig, "/v1/models", controller.signal, abortError)));
     checkDeadline();
     const response = await requestJson(safeConfig, "/v1/chat/completions", controller.signal, abortError, JSON.stringify({
       model,

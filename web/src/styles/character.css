@@ -287,6 +287,14 @@
 .chr.type-companion .cmp-art > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: contain; user-select: none; -webkit-user-drag: none; }
 /* Asleep: a little dimmer (static, no animated filter). */
 .chr.type-companion.st-sleeping .cmp-art { opacity: 0.72; }
+/* A companion that plays (companionPlay.ts): it answers taps, presses and rubs, without the system's text menu. */
+.chr.type-companion.is-play { cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+/* A gem found (euphoria): the companion goes rainbow, its colours cycling like a star power-up.
+   Bounded (3 cycles ≈ the celebration itself): an endless filter animation would keep the main
+   thread repainting for as long as the state lasts, unlike the compositor-only layer motion. */
+@keyframes cmp-rainbow { from { filter: hue-rotate(0deg) saturate(1.6) brightness(1.08); } to { filter: hue-rotate(360deg) saturate(1.6) brightness(1.08); } }
+.chr.type-companion.st-euphoric .cmp-art > img { animation: cmp-rainbow 1.2s linear 3; }
+@media (prefers-reduced-motion: reduce) { .chr.type-companion.st-euphoric .cmp-art > img { animation: none; filter: saturate(1.4); } }
 
 /* ---------- Look editor ---------- */
 .look-row-text { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }

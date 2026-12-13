@@ -4,6 +4,7 @@ import { answerPills, faviconUrl, type Pill } from "../lib/sourcepills";
 import { useStore } from "../store";
 import type { Row } from "../types";
 import { Icon } from "./Icon";
+import { pageLinkIn } from "./PagePreview";
 
 /** The site's icon, from the server; a neutral globe when it has none (lib/sourcepills.ts, server favicon.ts). */
 function SiteIcon({ site }: { site: string }) {
@@ -16,7 +17,10 @@ function SiteIcon({ site }: { site: string }) {
 /** One pill per web address the answer relies on: its sources and every link in its text. */
 export function SourcePills({ row, text, sources, readOnly }: { row: Row; text: string; sources?: { url: string; title?: string }[]; readOnly: boolean }) {
   const t = useT();
-  const { pills, more } = answerPills(sources, text);
+  // An internal page already has a title, preview and Open button. Don't add
+  // a bare hostname for it. Preserve explicitly cited sources, even local ones.
+  const preview = text.includes("/p/") && pageLinkIn(text);
+  const { pills, more } = answerPills(sources, preview ? text.replaceAll(preview.url, "") : text);
   if (!pills.length) return null;
   const open = (p: Pill, event: React.MouseEvent) => {
     const store = useStore.getState();

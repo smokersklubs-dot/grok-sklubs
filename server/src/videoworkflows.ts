@@ -4,7 +4,7 @@ import { linuxExec } from "./linux.js";
 import type { BuiltinTool } from "./agent/tools.js";
 import { readLibrarySkill } from "./skillslibrary.js";
 import { findProductionSkill, productionGuidance, productionPhases } from "./videoproduction.js";
-import { animationSources, describeAnimationSource, readAnimationGuide } from "./animationreferences.js";
+import { animationSources, localAnimationSources, describeAnimationSource, readAnimationGuide } from "./animationreferences.js";
 
 export const videoWorkflows = [
   { id: "moneyprinter", repo: "harry0703/MoneyPrinterTurbo", rev: "92e0f9a55b91e353565015aab74b7c50cc28f148", entry: "README-en.md", use: "Shorts from a subject or keywords. Use the saved Studio timeline and video_studio_render for a local MP4 with captions and optional voice. Full upstream pipeline and CLI available for advanced jobs." },
@@ -37,8 +37,9 @@ export const videoWorkflowTool: BuiltinTool = {
     name: "video_workflow",
     description: "List native Studio animation techniques, specialist workflows, and requirements for user-supplied video tools. A technique id returns its Studio usage. A source workflow can prepare pinned sources on the bot's Linux desktop. A reference documents external, platform-specific or separately licensed tools. Use phase to plan premium production with the shared skill library; use skill_id to read one of those skills without installing it on the bot.",
     inputSchema: { type: "object", properties: {
-      id: { type: "string", enum: [...animationSources.map(s => s.id), ...videoWorkflows.map(w => w.id), ...studioSourceCatalog.map(w => w.id)] },
+      id: { type: "string", enum: [...localAnimationSources.map(s => s.id), ...animationSources.map(s => s.id), ...videoWorkflows.map(w => w.id), ...studioSourceCatalog.map(w => w.id)] },
       phase: { type: "string", enum: Object.keys(productionPhases), description: "Show production guidance and the relevant shared skills." },
+      skill_file: { type: "string", description: "Exact filename of a bundled companion listed in the shared skill." },
       skill_id: { type: "string", description: "Read a skill ID listed in the production guide." },
       source_page: { type: "integer", minimum: 1, description: "Page of a native technique's upstream guide. Omit to show the summary." },
     } },
@@ -49,12 +50,22 @@ export const videoWorkflowTool: BuiltinTool = {
       const id = findProductionSkill(a.skill_id);
       const entry = id && readLibrarySkill(id, c.user.locale);
       if (!entry) return { content: "Choose a shared skill ID from the video production guide.", isError: true };
+      if (a.skill_file !== undefined) {
+        const file = entry.files.find(item => item.path === a.skill_file);
+        return file ? { content: file.content, summary: file.path } : { content: "Unknown shared skill file.", isError: true };
+      }
       return { summary: entry.title, content: [entry.title, entry.licence, entry.notice, entry.body].join("\n\n") };
     }
     if (a.phase !== undefined) {
       const guidance = productionGuidance(a.phase, c.user.locale);
       return guidance ? { content: guidance, summary: "Plan de production vidéo" } :
         { content: "Choose a production phase from the guide.", isError: true };
+    }
+    const local = localAnimationSources.find(s => s.id === a.id);
+    if (local) {
+      if (a.source_page !== undefined && a.source_page !== 1)
+        return { content: "This bundled guide has a single page.", isError: true };
+      return { content: local.use + "\n" + local.guide };
     }
     if (a.source_page !== undefined) {
       try {
@@ -69,7 +80,7 @@ export const videoWorkflowTool: BuiltinTool = {
         "Use skill_id for a full shared skill. Phase guidance describes when to use each skill.",
         "",
         "Studio animation techniques · apply per scene in the video Studio",
-        ...animationSources.map(s => `${s.id}: ${s.use}`),
+        ...[...animationSources, ...localAnimationSources].map(s => `${s.id}: ${s.use}`),
         "",
         "Specialist workflows · prepare upstream sources on the bot's Linux desktop",
         ...videoWorkflows.map(w => `${w.id}: ${w.use} https://github.com/${w.repo}`),

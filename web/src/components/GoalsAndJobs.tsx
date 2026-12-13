@@ -3,7 +3,7 @@ import { api, enc, errText } from "../api";
 import { useT, type Key } from "../i18n";
 import { useStore } from "../store";
 import type { BotJob, Card } from "../types";
-import { Icon } from "./Icon";
+import { Icon } from "./Icon"; import { NativeTerminalPanel } from "./NativeTerminalPanel";
 
 /* ---------- Goal mode: the goal card (agent/goals.ts) ---------- */
 
@@ -100,6 +100,7 @@ const minutes = (from: number, to: number | null) => Math.max(0, Math.round(((to
 
 export function JobsList({ botId }: { botId: string }) {
   const t = useT();
+  const own = useStore(s => !!s.bots[botId] && !s.bots[botId]?.access);
   const [list, setList] = useState<BotJob[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -119,8 +120,9 @@ export function JobsList({ botId }: { botId: string }) {
   };
   // Running jobs, then the last few that ended in the past day.
   const shown = (list ?? []).filter((j) => j.status === "running" || (j.endedAt ?? 0) > Date.now() - 86_400_000).slice(0, 6);
-  if (!shown.length) return null;
-  return (
+  const terminal = own ? <NativeTerminalPanel key={botId} botId={botId}/> : null;
+  if (!shown.length) return terminal;
+  return (<>
     <div className="jobs" aria-label={t("jobs.title")}>
       <p className="jobs-head"><Icon name="terminal" size={13} /> {t("jobs.title")}</p>
       <ul className="jobs-list">
@@ -143,5 +145,6 @@ export function JobsList({ botId }: { botId: string }) {
       </ul>
       {error && <p className="card-error" role="alert">{error}</p>}
     </div>
-  );
+    {terminal}
+  </>);
 }

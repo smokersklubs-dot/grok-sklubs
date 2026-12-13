@@ -98,9 +98,12 @@ const sinks = new Map<ContactChannel, (bot: BotRecord, g: GroupRecord) => GroupS
 export const registerGroupSink = (channel: ContactChannel, fn: (bot: BotRecord, g: GroupRecord) => GroupSink | null) => { sinks.set(channel, fn); };
 export const groupSinkFor = (bot: BotRecord, g: GroupRecord) => sinks.get(g.channel)?.(bot, g) ?? null;
 
-/** V1-013: what the bot is told about the channel on each message (its owner's other bots there, groups to call). */
-let hint: ((bot: BotRecord, g: GroupRecord) => string) | null = null;
-export const setGroupHint = (fn: (bot: BotRecord, g: GroupRecord) => string) => { hint = fn; };
+/** V1-013: what the bot is told about the channel on each message (its owner's other bots there, groups to call).
+ * `var` + a function declaration, not let/const: channelhandoff.ts registers its hint at module load
+ * through a circular import (channelgroups → agent/loop → … → channelhandoff), which can run before
+ * this module body — hoisting makes that early registration safe instead of a TDZ ReferenceError. */
+var hint: ((bot: BotRecord, g: GroupRecord) => string) | null = null;
+export function setGroupHint(fn: (bot: BotRecord, g: GroupRecord) => string): void { hint = fn; }
 
 /** Services that must reconnect when a group's trigger changes (Discord asks for message content only when needed). */
 const changedHooks = new Map<ContactChannel, (botId: string) => void>();

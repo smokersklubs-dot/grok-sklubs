@@ -1,0 +1,31 @@
+{
+  "kind": "deterministic-cognitive-baseline",
+  "sourceCommit": "63575ce07f8e13acdcb8da230af94e961471172c",
+  "sourceTree": "0b502f3db2299f98382ebddff5ec83deb9ed30ef",
+  "worktreeState": "Documentation edits present; tracked runtime files unchanged from sourceCommit.",
+  "runner": "node --import tsx server/eval/run.ts --failures --json <new-report-path>",
+  "runnerExitCode": 0,
+  "npmWrapperAttempt": {
+    "command": "npm run eval -- --failures --json <new-report-path>",
+    "exitCode": 1,
+    "error": "listen EPERM in tsx CLI IPC pipe; the evaluation did not start"
+  },
+  "alternative": "The same offline runner was invoked through the Node tsx import hook without the CLI IPC listener. No permissions were changed.",
+  "modelExecution": false,
+  "liveSuiteMeasured": false,
+  "offline": {
+    "passed": 362,
+    "total": 368,
+    "failures": 6
+  },
+  "report": {
+    "file": "offline.json",
+    "bytes": 3848,
+    "sha256": "2b10a91856d5eedacff51e484997c8598f4c9c89c8c3dcc1fc6865ad869d2077"
+  },
+  "limits": [
+    "Deterministic functions only; no general intelligence score.",
+    "Exit code 0 means the runner completed, not that every scenario passed.",
+    "No live model or Grok Bot comparison; no deployment."
+  ]
+}

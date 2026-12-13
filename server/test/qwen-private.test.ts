@@ -31,7 +31,7 @@ async function fakeGateway(mode: "ok" | "busy" | "deny" = "ok"): Promise<{ serve
       seen.push({ path: req.url ?? "", auth, body: raw ? JSON.parse(raw) : null });
       if (req.url === "/healthz") { res.writeHead(200, { "content-type": "application/json" }); res.end('{"status":"gateway alive"}'); return; }
       if (mode === "deny" || auth !== `Bearer ${TOKEN}`) { res.writeHead(401, { "content-type": "application/json" }); res.end('{"error":"unauthorized"}'); return; }
-      if (req.url === "/v1/models") { const b = '{"data":[{"id":"qwen4-35b-a3b"}]}'; res.writeHead(200, { "content-type": "application/json", "content-length": Buffer.byteLength(b) }); res.end(b); return; }
+      if (req.url === "/v1/models") { const b = '{"data":[{"id":"deepseek-9b"},{"id":"kimi-k3-9b"},{"id":"qwen4-35b-a3b"}]}'; res.writeHead(200, { "content-type": "application/json", "content-length": Buffer.byteLength(b) }); res.end(b); return; }
       if (mode === "busy") { res.writeHead(429, { "content-type": "application/json" }); res.end('{"error":"pilot busy; retry later"}'); return; }
       res.writeHead(200, { "content-type": "text/event-stream" });
       const send = (o: unknown) => res.write(`data: ${JSON.stringify(o)}\n\n`);
@@ -73,35 +73,39 @@ test("who may use it: the owner always, other accounts only when shared; never a
     assert.equal(modelAvailable(qp.QWEN_PRIVATE_REF, null), false);
     assert.notEqual(defaultModelRef(), qp.QWEN_PRIVATE_REF);
     assert.equal(resolveModel(qp.QWEN_PRIVATE_REF, owner.id).model, "qwen4-35b-a3b");
-    assert.equal(await qp.qwenModelChoice(customer.id, "fr"), null);
+    assert.equal((await qp.qwenModelChoices(customer.id, "fr")).length, 0);
     useGateway(g.port, { QWEN_PRIVATE_FOR_CUSTOMERS: "1" });
     assert.equal(modelAvailable(qp.QWEN_PRIVATE_REF, customer.id), true);
     assert.equal(operatorPaid(customer.id, qp.QWEN_PRIVATE_ID), false, "0 per message: never counted on the operator's budget");
   } finally { g.server.close(); qp._setQwenEnv(null); }
 });
 
-test("picker entry: ready with no developer note; greyed out with a clear French reason otherwise", async () => {
+test("picker entries: one per model the engine serves, ready with no developer note; greyed out with a clear French reason otherwise", async () => {
   const g = await fakeGateway();
   try {
     useGateway(g.port);
-    const ready = await qp.qwenModelChoice(owner.id, "fr");
-    assert.equal(ready?.provider, "Qwen (serveur privé)");
-    assert.equal(ready?.costPerMessage, 0);
-    assert.equal(ready?.unavailable, undefined);
-    assert.equal(ready?.note, undefined);
+    const ready = await qp.qwenModelChoices(owner.id, "fr");
+    assert.deepEqual(ready.map((m) => m.ref), ["qwenprive:qwen4-35b-a3b", "qwenprive:deepseek-9b", "qwenprive:kimi-k3-9b"]);
+    assert.equal(ready[0].provider, "Qwen (serveur privé)");
+    assert.equal(ready[1].model, "DeepSeek V4.1 Flash 9B");
+    for (const m of ready) {
+      assert.equal(m.costPerMessage, 0);
+      assert.equal(m.unavailable, undefined);
+      assert.equal(m.note, undefined);
+    }
     assert.ok(g.seen.some((s) => s.path === "/v1/models" && s.auth === `Bearer ${TOKEN}`));
     // Found without its key: detected through /healthz (no token sent), and the missing variable is named.
     qp._setQwenEnv(() => ({ QWEN_GATEWAY_HOST: "127.0.0.1", QWEN_GATEWAY_PORT: String(g.port) }));
-    const noKey = await qp.qwenModelChoice(owner.id, "fr");
-    assert.equal(noKey?.unavailable, true);
-    assert.match(noKey!.note, /QWEN_GATEWAY_TOKEN/);
+    const noKey = await qp.qwenModelChoices(owner.id, "fr");
+    assert.equal(noKey[0]?.unavailable, true);
+    assert.match(noKey[0]!.note!, /QWEN_GATEWAY_TOKEN/);
     assert.equal(g.seen.filter((s) => s.path === "/healthz").every((s) => s.auth === ""), true);
   } finally { g.server.close(); qp._setQwenEnv(null); }
   // Nothing listens: unavailable, with the fallback said.
   useGateway(g.port);
-  const down = await qp.qwenModelChoice(owner.id, "fr");
-  assert.equal(down?.unavailable, true);
-  assert.match(down!.note, /Indisponible pour le moment.*modèle de secours/);
+  const down = await qp.qwenModelChoices(owner.id, "fr");
+  assert.equal(down[0]?.unavailable, true);
+  assert.match(down[0]!.note!, /Indisponible pour le moment.*modèle de secours/);
   qp._setQwenEnv(null);
 });
 
@@ -128,7 +132,9 @@ test("a bot's turn: text only, no tools sent, streamed, usage at 0 $ with tokens
     assert.equal(res.usage.reasoningTokens, Math.round(20 * 12 / 21));
     assert.ok((res.usage.durationMs ?? -1) >= 0);
     const call = g.seen.find((s) => s.path === "/v1/chat/completions")!;
-    assert.deepEqual(Object.keys(call.body).sort(), ["max_tokens", "messages", "stream"]);
+    assert.deepEqual(Object.keys(call.body).sort(), ["max_tokens", "messages", "model", "stream"]);
+    assert.equal(call.body.model, "qwen4-35b-a3b");
+    assert.equal(res.model, "qwen4-35b-a3b");
     assert.equal(call.body.stream, true);
     assert.ok(call.body.max_tokens <= 2048);
     for (const m of call.body.messages) assert.deepEqual(Object.keys(m).sort(), ["content", "role"]);
@@ -136,6 +142,20 @@ test("a bot's turn: text only, no tools sent, streamed, usage at 0 $ with tokens
     assert.match(call.body.messages[0].content, /no tools/);
     assert.equal(call.body.messages.at(-1).role, "user");
     assert.doesNotMatch(JSON.stringify(call.body), /AAAA/, "an image is never sent");
+  } finally { g.server.close(); qp._setQwenEnv(null); }
+});
+
+test("the chosen model is sent to the router; an unknown or shard id keeps the default", async () => {
+  const g = await fakeGateway();
+  try {
+    useGateway(g.port);
+    const base = { system: "", effort: "low" as const, tools: [], messages: [{ role: "user" as const, content: [{ type: "text" as const, text: "?" }] }] };
+    const chosen = await qp.qwenProvider.runTurn({ ...base, model: "deepseek-9b" });
+    assert.equal(chosen.model, "deepseek-9b");
+    assert.equal(g.seen.at(-1)!.body.model, "deepseek-9b");
+    const fallback = await qp.qwenProvider.runTurn({ ...base, model: "Qwen4-35B-A3B-UD-Q3_K_XL-00002-of-00002" });
+    assert.equal(fallback.model, "qwen4-35b-a3b");
+    assert.equal(g.seen.at(-1)!.body.model, "qwen4-35b-a3b");
   } finally { g.server.close(); qp._setQwenEnv(null); }
 });
 
@@ -206,4 +226,72 @@ test("usage line and summary: real cost 0, equivalent cost, saved total, reasoni
   assert.equal(s.totals.reasoningTokens, 400_000);
   assert.equal(s.totals.durationMs, 90_000);
   assert.equal(s.totals.noEquivalentTokens, 1000);
+});
+
+test("the private CPU reads only an explicit owner's command, never replay, mail, an API or a file", async () => {
+  const { directCpuCommand } = await import("../src/agent/cpucommand.js");
+  const direct = { kind: "user", text: "Recherche approfondie : Télescope lunaire | Quels capteurs ?" } as const;
+  const command = directCpuCommand(direct);
+  assert.equal(command?.name, "deep_research_start");
+  assert.deepEqual(command?.input.plan, ["Télescope lunaire", "Quels capteurs ?"]);
+  for (const extra of [{ continuation: "restart" }, { member: {} }, { api: {} }, { channel: "telegram" },
+    { attachments: [{}] }, { voice: true }, { goal: "x" }, { skill: {} }, { kind: "routine" }, { kind: "bot" }])
+    assert.equal(directCpuCommand({ ...direct, ...extra } as any), undefined);
+  for (const text of ["Explique la recherche approfondie : test", "Recherche approfondie : https://exemple.fr",
+    "Deep research: me@example.org", "Deep research: file.txt", "Deep research: one | one", "Deep research: [secret]"])
+    assert.equal(directCpuCommand({ kind: "user", text }), undefined);
+});
+
+test("in a real turn Sklubot queues one explicit CPU research job through the built-in tool", async () => {
+  const g = await fakeGateway();
+  const { rows, bots } = await import("../src/store.js");
+  const { submitUserMessage, inQueue } = await import("../src/agent/loop.js");
+  const { listReports } = await import("../src/researchreports.js");
+  try {
+    useGateway(g.port);
+    const bot = bots.create(owner.id, { name: "CPU", model: qp.QWEN_PRIVATE_REF });
+    const text = "Recherche approfondie : Télescope lunaire | Quels capteurs ?";
+    rows.append(bot, { kind: "message", role: "user", text });
+    submitUserMessage(bot, text);
+    await inQueue(bot.id, async () => {});
+    const jobs = listReports(bot);
+    assert.equal(jobs.length, 1);
+    assert.equal(jobs[0].state, "queued");
+    assert.deepEqual(jobs[0].brief.plan, ["Télescope lunaire", "Quels capteurs ?"]);
+    assert.equal(jobs[0].brief.includeX, false);
+    assert.ok(rows.list(bot.id, bot.generation).some(r => r.body.kind === "step" &&
+      r.body.tool === "deep_research_start" && r.body.status === "done"));
+    const script = "Crée une vidéo Améthyste : Une idée brillante | Prend vie | Dans ton studio";
+    rows.append(bot, { kind: "message", role: "user", text: script });
+    submitUserMessage(bot, script);
+    await inQueue(bot.id, async () => {});
+    const steps = rows.list(bot.id, bot.generation).filter(r => r.body.kind === "step" &&
+      r.body.tool === "video_studio_create" && r.body.status === "done");
+    assert.equal(steps.length, 1);
+    assert.equal(listReports(bot).length, 1);
+    const replies = rows.list(bot.id, bot.generation).flatMap(({ body }) =>
+      body.kind === "message" && body.role === "assistant" && !body.page ? [body.text] : []);
+    assert.equal(replies.length, 2);
+    const read = "Lis ces pages : lunar telescope | https://example.org/a | https://example.org/b";
+    rows.append(bot, { kind: "message", role: "user", text: read });
+    submitUserMessage(bot, read);
+    await inQueue(bot.id, async () => {});
+    const scoped = listReports(bot).find(r => r.brief.mode === "pages");
+    assert.ok(scoped);
+    assert.deepEqual(scoped.brief.seeds, ["https://example.org/a", "https://example.org/b"]);
+    assert.equal(scoped.brief.discover, false);
+    assert.equal(scoped.brief.model, false);
+    assert.equal(scoped.brief.includeX, false);
+    assert.deepEqual(scoped.brief.extras, []);
+    assert.match(replies[0], /Recherche en file/);
+    assert.match(replies[1], /montage privé.*exporter le MP4/);
+    assert.ok(!g.seen.some(r => r.path === "/v1/chat/completions"));
+    const { cpuReceipt } = await import("../src/agent/cpucommand.js");
+    const cmd = { id: "cmd", name: "video_studio_create" };
+    const result = { type: "tool_result" as const, toolUseId: cmd.id, content: [] };
+    assert.equal(cpuReceipt("fr", cmd, [{ ...result, isError: true }]), undefined);
+    assert.equal(cpuReceipt("fr", cmd, [{ ...result, toolUseId: "other" }]), undefined);
+    assert.equal(cpuReceipt("fr", cmd, []), undefined);
+    assert.equal(cpuReceipt("fr", { ...cmd, name: "other" }, [result]), undefined);
+  } finally { g.server.close(); qp._setQwenEnv(null); }
 });

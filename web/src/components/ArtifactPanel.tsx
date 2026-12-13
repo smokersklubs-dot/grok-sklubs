@@ -1,3 +1,4 @@
+import { ArtifactRuntimePreview } from "./ArtifactRuntimePreview";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { StudioEditor } from "./StudioEditor";
 import { ReactArtifactEditor } from "./ReactArtifactEditor";
@@ -167,7 +168,7 @@ function ArtifactPanelContent({
                 }}>{t(tab === "preview" ? "reactArtifact.preview" : "reactArtifact.code")}{tab === "code" && editorDirty ? " *" : ""}</button>)}
               </div>
               <div className="react-artifact-pane" role="tabpanel" id={`${tabsId}-preview-panel`} aria-labelledby={`${tabsId}-preview`} hidden={mode !== "preview"}>
-                <iframe className="artifact-canvas" src={version.preview} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" title={project.title} />
+                <ArtifactRuntimePreview src={version.preview} title={project.title} active={mode === "preview"}/>
               </div>
               <div className="react-artifact-pane" role="tabpanel" id={`${tabsId}-code-panel`} aria-labelledby={`${tabsId}-code`} hidden={mode !== "code"}>
                 <ReactArtifactEditor token={token} versionId={version.id} editable={!!canEdit} newerVersion={version.id !== current?.id && editorDirty} onDirtyChange={(dirty) => {

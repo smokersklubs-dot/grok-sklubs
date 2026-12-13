@@ -4,7 +4,7 @@
 //   npm test -w web
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { byColumn, REFUSED_EXT, sizeText, sortIdeas, withZone } from "../src/lib/workboard.ts";
+import { byColumn, filterBoardTasks, REFUSED_EXT, sizeText, sortIdeas, withZone } from "../src/lib/workboard.ts";
 
 const task = (id, column, priority = 3, createdAt = 0) => ({ id, column, priority, createdAt });
 
@@ -34,4 +34,16 @@ test("files refused before sending; sizes in words", () => {
   for (const n of ["plan.png", "devis.pdf", "notes.docx", "data.csv"]) assert.ok(!REFUSED_EXT.test(n), n);
   assert.equal(sizeText(2048), "2 Ko");
   assert.equal(sizeText(3 * 1024 * 1024), "3.0 Mo");
+});
+
+test("board filters match authorized tasks by text, assigned agent or actual executor without mutation", () => {
+  const tasks = [
+    { ...task("a","waiting"),title:"Devis fournisseur",description:"Carton",note:"",summary:"",botId:"one",executorId:"two" },
+    { ...task("b","running"),title:"Publication",description:"Réseaux",note:"",summary:"",botId:"three" },
+  ];
+  assert.deepEqual(filterBoardTasks(tasks,"DEVIS carton","two").map(x=>x.id),["a"]);
+  assert.deepEqual(filterBoardTasks(tasks,"","three").map(x=>x.id),["b"]);
+  assert.deepEqual(filterBoardTasks(tasks,"missing",""),[]);
+  assert.deepEqual(filterBoardTasks(tasks,"",""),tasks);
+  assert.equal(tasks[0].column,"waiting");
 });

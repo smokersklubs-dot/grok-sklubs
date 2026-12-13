@@ -8,6 +8,15 @@ avec tes clés ; les données restent dans un fichier SQLite local.
 
 Sklubot a été reconstruit **en salle blanche** : voir [docs/CLEANROOM.md](docs/CLEANROOM.md).
 
+### Reprendre l'amélioration de l'intelligence
+
+Pour Claude ou un autre développeur : commencer par [CLAUDE.md](CLAUDE.md), puis la
+[passation cognitive](docs/intelligence/CLAUDE-START-HERE.md). Elle rassemble les plans initiaux, le
+[comportement attendu](docs/intelligence/BEHAVIOR-CONTRACT.md) et les
+[capacités réellement implémentées et restant à qualifier](docs/intelligence/COGNITIVE-IMPLEMENTATION-STATUS.md).
+Le but est d'améliorer compréhension, raisonnement, méthode, attitude et persistance dans le moteur existant.
+La présence des fonctionnalités et la réussite des tests hors ligne ne démontrent pas une parité avec Grok Bot.
+
 ### Artefacts React et archives
 
 Sklubot propose des [artefacts React/TypeScript modifiables](docs/ARTEFACTS-REACT.md) et l’[import sélectionné de conversations ChatGPT et notes portables](docs/IMPORT-CHATGPT-DOT.md). Ces fonctions utilisent les données réellement fournies ; elles ne transfèrent pas les droits d’un abonnement ni l’état interne d’un agent propriétaire.

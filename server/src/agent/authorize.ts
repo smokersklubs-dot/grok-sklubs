@@ -103,7 +103,13 @@ async function authorizeBase(turn: Turn, call: ToolUseBlock): Promise<Decision> 
   const d = await decide(turn, call);
   const consent = cloneConsent(turn, call, d); if (consent) return consent; const privateRead = privateReadGate(turn, call, d); if (privateRead) return privateRead; // L30 consent.ts (voice or face copy), L36 privatejudge.ts (private read after outside content)
   const irr = irreversibility(turn, call.name, call.input);
-  const readOnly = readOnlyBlock(turn, irr); if (readOnly) return readOnly; // « lire et préparer seulement » routine (routinedelivery.ts)
+  const readOnly = readOnlyBlock(turn, irr); if (readOnly) return readOnly;
+  // Remote execute_code (including Penpot) can run arbitrary plugin code. Never rely on a remote read-only hint or standing trust.
+  const codeTool = turn.remote.get(call.name);
+  if (codeTool && !codeTool.native && /^execute_code$/i.test(codeTool.remoteName) && d.kind !== "block" && !(d.kind === "allow" && d.grant?.by === "retry")) {
+    const base = d.kind === "ask" ? d : floorAsk(turn,call);
+    return {...base, fixed:true, once:true, irreversible:tr(turn.user.locale,"this remote code tool can modify the selected file or workspace."), why:tr(turn.user.locale,"Review the exact code and selected workspace before approving.")};
+  } // « lire et préparer seulement » routine (routinedelivery.ts)
   // Bot API (botapi.ts): work an outside program started with an API key. Its words are never the owner's (grounding.ts
   // typedByUser leaves origin "api" out), and an action that cannot be undone always waits for the owner's own yes — even
   // when a policy, the bot's trust level or an older quote of the owner would let it through. Only a refusal stays a

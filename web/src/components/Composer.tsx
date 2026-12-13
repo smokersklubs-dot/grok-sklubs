@@ -88,6 +88,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
   const { setDraft, addRows, openModal, resetConversation, showToast, attachFiles, removeUpload, clearUploads, openAppSettings } = useStore.getState();
   const t = useT();
   const [sending, setSending] = useState(false);
+  const sendingNow = useRef(false);
   const [stopping, setStopping] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
@@ -98,6 +99,37 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
   // Goal mode ("Objectif"): the next message becomes an objective the bot keeps working on until it is done.
   const [goalMode, setGoalMode] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
+  // Safari can pan the visual viewport over a keyboard while the layout viewport
+  // stays full height. Android resize mode already shrinks the latter. Never
+  // fight pinch zoom, the remote desktop viewer, or a modal's own keyboard.
+  useEffect(() => {
+    const field = area.current;
+    const shell = field?.closest<HTMLElement>(".shell");
+    const viewport = window.visualViewport;
+    if (!field || !shell || !viewport) return;
+    function reset() {
+      shell?.style.removeProperty("--chat-visible-height");
+      shell?.style.removeProperty("--chat-visible-top");
+    }
+    const resize = () => {
+      if (document.activeElement !== field || Math.abs(viewport.scale - 1) > 0.02 ||
+        window.innerHeight - viewport.height < 80) { reset(); return; }
+      shell.style.setProperty("--chat-visible-height", viewport.height + "px");
+      shell.style.setProperty("--chat-visible-top", Math.max(0, viewport.offsetTop) + "px");
+    };
+    field.addEventListener("focus", resize);
+    field.addEventListener("blur", reset);
+    viewport.addEventListener("resize", resize);
+    viewport.addEventListener("scroll", resize);
+    resize();
+    return () => {
+      field.removeEventListener("focus", resize);
+      field.removeEventListener("blur", reset);
+      viewport.removeEventListener("resize", resize);
+      viewport.removeEventListener("scroll", resize);
+      reset();
+    };
+  }, [bot.id]);
   const picker = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
   const pressStarted = useRef<{ at: number; started: boolean } | null>(null);
@@ -213,9 +245,10 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
   // Lot 4 / L58 (UI part): sent while the bot works → a short « Noté » under the box, so you know it was taken.
   const [noted, setNoted] = useState(false);
   const send = async () => {
-    if (!canSend) return;
+    if (!canSend || sendingNow.current) return;
+    sendingNow.current = true;
     const local = !ready.length ? localCommand(text) : null;
-    if (local) { void runLocal(local); return; }
+    if (local) { try { await runLocal(local); } finally { sendingNow.current = false; } return; }
     const sent = ready;
     const busy = live.running;
     setSending(true);
@@ -226,7 +259,9 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
       const keys = sendKeysFor(bot.id);
       const r = await api<{ row: Row }>("POST", `/bots/${bot.id}/messages`, { text, ...(paths.length ? { attachments: paths } : {}), ...(goalMode ? { goal: true } : {}), clientKey: keys.keyFor(JSON.stringify([text, paths, goalMode])) }, undefined, userId);
       keys.done();
-      if (useStore.getState().user?.id !== userId) return;
+      const current = useStore.getState();
+      if (current.user?.id !== userId || current.bots[bot.id]?.generation !== bot.generation ||
+          (current.threads[bot.id] && current.threads[bot.id].generation !== bot.generation)) return;
       setGoalMode(false);
       addRows(bot.id, [r.row]);
       clearUploads(bot.id, sent.map((u) => u.id));
@@ -236,6 +271,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
     } catch (e) {
       setError(errText(e));
     } finally {
+      sendingNow.current = false;
       setSending(false);
       area.current?.focus();
     }
@@ -419,9 +455,9 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
               </MenuItem>
             )}
             {bot.kind === "agent" && !bot.access && shown("chantier") && <MenuItem icon="tasks" onClick={() => { setMenu(false); openChantiers({ kind: "new", botId: bot.id, brief: draft }); }}>{t("chantier.new.button")}</MenuItem>}
-            <MenuItem icon="edit" danger={confirmNew} onClick={() => void newConversation()}>
+            {!bot.access && <MenuItem icon="edit" danger={confirmNew} onClick={() => void newConversation()}>
               {t(confirmNew ? "chat.confirmNew" : "chat.newConversation")}
-            </MenuItem>
+            </MenuItem>}
             <MenuItem
               icon="plug"
               onClick={() => {

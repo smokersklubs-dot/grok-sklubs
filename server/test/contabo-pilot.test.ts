@@ -102,13 +102,36 @@ test("success uses exactly two fixed authenticated requests and a fixed syntheti
   } finally { await server.close(); }
 });
 
-test("models must contain exactly one bounded nonempty ID; invalid metadata never reaches POST", async (t) => {
-  const cases: unknown[] = [null, {}, { data: [] }, { data: [{ id: MODEL }, { id: "second" }] }, { data: [null] }, { data: [{ id: "" }] }, { data: [{ id: " \n " }] }, { data: [{ id: "x".repeat(513) }] }, { data: [{ id: "bad\u0000id" }] }, { data: [{ id: 42 }] }];
+test("models must contain 1 to 64 bounded unique nonempty IDs; invalid metadata never reaches POST", async (t) => {
+  const cases: unknown[] = [null, {}, { data: [] }, { data: null }, { data: [{ id: MODEL }, { id: MODEL }] }, { data: Array.from({ length: 65 }, (_, i) => ({ id: `m${i}` })) }, { data: [null] }, { data: [{ id: "" }] }, { data: [{ id: " \n " }] }, { data: [{ id: "x".repeat(513) }] }, { data: [{ id: "bad\u0000id" }] }, { data: [{ id: 42 }] }];
   for (const [index, response] of cases.entries()) await t.test(`invalid model metadata ${index}`, async () => {
     let requests = 0;
     const server = await fixture((_req, res) => { requests++; json(res, response); });
     try { await assert.rejects(probeContaboPilot(config(server.port)), errorIs("gateway_response_invalid", 502)); assert.equal(requests, 1); }
     finally { await server.close(); }
+  });
+});
+
+test("a router's list: the probe asks for the preferred alias, else the first one it serves", async (t) => {
+  for (const [label, ids, expected] of [
+    ["preferred served", ["deepseek-9b", "kimi-k3-9b", "qwen4-35b-a3b"], "qwen4-35b-a3b"],
+    ["preferred absent", ["deepseek-9b", "kimi-k3-9b"], "deepseek-9b"],
+  ] as const) await t.test(label, async () => {
+    let body: { model?: string } = {};
+    const server = await fixture((req, res) => {
+      if (req.url === "/v1/models") return json(res, { data: ids.map((id) => ({ id })) });
+      const chunks: Buffer[] = [];
+      req.on("data", (part: Buffer) => chunks.push(part));
+      req.on("end", () => {
+        body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        json(res, { model: expected, choices: [{ finish_reason: "stop", message: { role: "assistant", content: "42" } }] });
+      });
+    });
+    try {
+      const result = await probeContaboPilot(config(server.port));
+      assert.equal(result.outcome, "passed");
+      assert.equal(body.model, expected);
+    } finally { await server.close(); }
   });
 });
 

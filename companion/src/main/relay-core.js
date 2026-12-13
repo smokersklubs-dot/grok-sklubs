@@ -21,6 +21,7 @@ const P = require('./relay-plus');
 const AX = require('./capabilities/accessibility');
 const { PhoneUsb } = require('./phone-usb');
 const { handleDeskExtra, retrySafe } = require('./desk-extra');
+const { TerminalJournal } = require('./terminal-journal');
 
 const IDLE_SESSION_MS = 15 * 60_000;
 /**
@@ -120,7 +121,7 @@ class RelayCore {
     /** Commands running in the background (dev servers…), by job id: stopped when the session ends. */
     /** @type {Map<string, { ac: AbortController, botId: string, command: string, out: string, err: string, truncated: boolean, done: boolean, exitCode: number|null, startedAt: number, endedAt: number }>} */
     this.jobs = new Map();
-    this.jobSeq = 0;
+    this.terminalJournal = new TerminalJournal(this.now);
     /** Accessibility snapshots of this session (L164): references stay valid for the last 3 reads. */
     this.ax = new AX.SnapshotStore();
     /** Bots the owner allowed to use Wan2GP on this computer (gpu.http), as "botId:port": cleared by Stop. */
@@ -223,7 +224,11 @@ class RelayCore {
         case 'shell.start': return await this.runShell(id, bot, args, true);
         case 'shell.read': {
           const j = this.jobs.get(args.jobId);
-          if (!j || j.botId !== bot.id) return this.fail(id, ERR.NOT_FOUND, 'no such background command');
+          if (!this.owner.terminal) return this.fail(id, ERR.TERMINAL_OFF, 'commands are off');
+          if (!j || j.botId !== bot.id) {
+            const archived = this.terminalJournal.read(args.jobId, bot.id);
+            return archived ? this.ok(id, archived) : this.fail(id, ERR.NOT_FOUND, 'no such background command');
+          }
           return this.ok(id, { running: !j.done, exitCode: j.exitCode, stdout: j.out, stderr: j.err, truncated: j.truncated, durationMs: (j.done ? j.endedAt : this.now()) - j.startedAt, command: j.command.slice(0, 300) });
         }
         case 'shell.stop': {
@@ -253,8 +258,17 @@ class RelayCore {
           return this.ok(id, { ...r, data: r.data.toString('base64') });
         }
         case 'guard.set':
+          const previous = this.owner;
           this.owner = G.parseOwnerGuard(args);
-          if (!this.owner.terminal) this.commandsOk = false;
+          if (!this.owner.terminal || JSON.stringify(previous) !== JSON.stringify(this.owner)) {
+            this.terminalJournal.clear();
+            if (!this.owner.terminal) {
+              this.commandsOk = false;
+              for (const ac of this.running.values()) ac.abort();
+              for (const j of this.jobs.values()) j.ac.abort();
+              this.jobs.clear();
+            }
+          }
           return this.ok(id, { keepApps: this.owner.keepApps.length, keepFolders: this.owner.keepFolders.length, terminal: this.owner.terminal });
         case 'window.active':
           return this.ok(id, { active: typeof this.d.caps.activeWindow === 'function' ? (await this.d.caps.activeWindow()) || null : null });
@@ -427,6 +441,10 @@ class RelayCore {
     this.opened.clear();
     this.ax.clear();
     this.commandsOk = false;
+    // A transient transport loss keeps a bounded snapshot, not an unattended process.
+    if (reason === 'disconnected' && !this.locked && this.owner.terminal) {
+      for (const [id, j] of this.jobs) this.terminalJournal.save(id, j);
+    } else this.terminalJournal.clear();
     for (const j of this.jobs.values()) j.ac.abort();
     this.jobs.clear();
     if (!this.session) return;
@@ -485,6 +503,7 @@ class RelayCore {
    */
   async runShell(id, bot, args, background = false) {
     if (!this.owner.terminal) return this.fail(id, ERR.TERMINAL_OFF, 'commands are off on this computer (the owner turned them off in Sklubot)');
+    const sessionId = this.sessionIdValue;
     const cwd = args.cwd || this.owner.projectFolders?.[0] || null;
     if (cwd && (G.inKeepOutFolder(cwd, this.owner.keepFolders) || G.keepOutHit({ title: `${args.command} ${cwd}` }, { keepApps: [], keepFolders: this.owner.keepFolders, terminal: true }))) return this.fail(id, ERR.KEEP_OUT, 'the owner keeps this folder out of reach');
     if (!cwd && G.keepOutHit({ title: args.command }, { keepApps: [], keepFolders: this.owner.keepFolders, terminal: true })) return this.fail(id, ERR.KEEP_OUT, 'the owner keeps this folder out of reach');
@@ -511,22 +530,29 @@ class RelayCore {
       if (answer && typeof answer === 'object' && 'code' in answer) return this.fail(id, answer.code, answer.message, answer.extra);
       const a = /** @type {{ decision: string }} */ (answer);
       if (a.decision !== 'run') return this.fail(id, a.decision === 'expired' ? ERR.CONSENT_EXPIRED : ERR.COMMAND_REFUSED, 'the user did not allow this command');
-      // An ordinary command: the yes covers the other ordinary commands of this session.
-      if (!peeks.size && !floor) this.commandsOk = true;
       if (this.locked) return this.fail(id, ERR.LOCKED, 'the user stopped remote control on this computer');
-      if (!this.session || this.session.botId !== bot.id) return this.fail(id, ERR.NO_SESSION, 'the control session ended');
+      if (!this.session || this.session.botId !== bot.id || this.sessionIdValue !== sessionId) return this.fail(id, ERR.NO_SESSION, 'the control session ended');
+      // Consent only applies to the session that requested it.
+      if (!peeks.size && !floor) this.commandsOk = true;
     }
     // Right before it runs: each script must still be exactly what was shown.
     for (const [p, pk] of peeks) {
       if (G.scriptHash(peekArgs(p)) !== pk.sha256) return this.fail(id, ERR.SCRIPT_CHANGED, `${p.slice(0, 200)} changed after it was shown: nothing was run`);
     }
+    if (this.locked || !this.owner.terminal || !this.session || this.session.botId !== bot.id || this.sessionIdValue !== sessionId)
+      return this.fail(id, ERR.NO_SESSION, 'the control session ended or commands were disabled');
     const ac = new AbortController();
     const { scripts: _s, streamRef, ...shellArgs } = args;
     const stream = this.outputStream(streamRef);
     if (background) {
       const running = [...this.jobs.values()].filter((j) => !j.done).length;
       if (running >= MAX_JOBS) return this.fail(id, ERR.RATE_LIMITED, `${MAX_JOBS} background commands at most: stop one first`);
-      const jobId = `j${++this.jobSeq}`;
+      // Retain at most 20 finished live-session jobs; the 5 active jobs are never evicted.
+      for (const [key, j] of this.jobs) {
+        if (this.jobs.size < 25) break;
+        if (j.done) this.jobs.delete(key);
+      }
+      const jobId = this.terminalJournal.id();
       const job = { ac, botId: bot.id, command: args.command, out: '', err: '', truncated: false, done: false, exitCode: /** @type {number|null} */ (null), startedAt: this.now(), endedAt: 0 };
       this.jobs.set(jobId, job);
       const keep = (/** @type {string} */ buf, /** @type {string} */ add) => { const all = buf + add; if (all.length > JOB_KEEP) { job.truncated = true; return all.slice(-JOB_KEEP); } return all; };
@@ -570,7 +596,8 @@ class RelayCore {
     };
     const fn = /** @type {((st: string, text: string) => void) & { flush: () => void }} */ ((st, text) => {
       if (!ref || sent >= STREAM_MAX) return;
-      pending[st === 'stderr' ? 'stderr' : 'stdout'] += text;
+      const key = st === 'stderr' ? 'stderr' : 'stdout';
+      pending[key] += text.slice(0, Math.max(0, STREAM_MAX - sent - pending.stdout.length - pending.stderr.length));
       if (!timer) timer = unref(this.setTimer(flush, 400));
     });
     fn.flush = flush;

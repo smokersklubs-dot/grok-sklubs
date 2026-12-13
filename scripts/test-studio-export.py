@@ -1,6 +1,6 @@
 """Run from the repository root after building sklubot-desktop. Uses synthetic media only."""
 from pathlib import Path
-import subprocess,json
+import subprocess,json,re,tempfile
 tpl=Path("server/templates/moneyprinter")
 js=subprocess.check_output(["node","--disable-warning=ExperimentalWarning","--experimental-strip-types","--input-type=module","-e","import {studioCanvasSource} from './server/src/studiocanvassource.ts';process.stdout.write(studioCanvasSource());"],text=True,encoding="utf8")
 clip=lambda id,kind,path,start,srcin,srcout,**opts:dict(id=id,kind=kind,name=id,path=path,start=start,inPoint=srcin,outPoint=srcout,**opts)
@@ -18,7 +18,7 @@ from pathlib import Path
 root=Path('/root/files')
 (root/'uploads').mkdir(parents=True)
 (root/'audio').mkdir()
-def run(*args):return subprocess.check_output(list(map(str,args)),stderr=subprocess.PIPE)
+def run(*args):return subprocess.check_output(list(map(str,args)),stderr=subprocess.PIPE,timeout=30)
 run('ffmpeg','-v','error','-f','lavfi','-i','color=c=red:s=320x180:r=25:d=1','-f','lavfi','-i','color=c=blue:s=320x180:r=25:d=1','-filter_complex','[0:v][1:v]concat=n=2:v=1:a=0[v]','-map','[v]','-c:v','libx264','-threads','1',root/'uploads/colors.mp4')
 with wave.open(str(root/'audio/tones.wav'),'wb') as w:
  w.setparams((1,2,16000,0,'NONE',''));w.writeframes(b''.join(struct.pack('<h',int(5000*math.sin(2*math.pi*(440 if n<16000 else 880)*n/16000))) for n in range(32000)))
@@ -44,6 +44,14 @@ for t,wanted in [(.02,(False,False)),(.35,(True,False)),(.75,(True,True)),(1.3,(
 print('MP4 proof',info,out.stat().st_size)
 """
 # Run on the configured Docker host. This container has its own temporary library and no network.
-cmd=["docker","run","--rm","-i","--network","none","--memory=1g","--cpus=1","--pids-limit=180",
-     "--tmpfs","/root/files:rw,nosuid,nodev,size=24m","--entrypoint","python3","sklubot-desktop","-"]
-subprocess.run(cmd,input=("import subprocess,json\njob="+repr(job)+"\nrender="+repr((tpl/"render.py").read_text(encoding="utf8"))+"\n"+remote).encode(),check=True,timeout=180)
+with tempfile.TemporaryDirectory(prefix="sklubot-studio-export-") as temporary:
+ cidfile=Path(temporary)/"container.cid"
+ cmd=["docker","run","--rm","--cidfile",str(cidfile),"-i","--network","none","--memory=1g","--cpus=1","--pids-limit=180",
+      "--tmpfs","/root/files:rw,nosuid,nodev,size=24m","--entrypoint","python3","sklubot-desktop","-"]
+ try:
+  subprocess.run(cmd,input=("import subprocess,json\njob="+repr(job)+"\nrender="+repr((tpl/"render.py").read_text(encoding="utf8"))+"\n"+remote).encode(),check=True,timeout=180)
+ finally:
+  # A timeout kills the docker client, not necessarily its container. Remove only the container created above.
+  container=cidfile.read_text().strip() if cidfile.exists() else ""
+  if re.fullmatch(r"[0-9a-f]{64}",container):
+   subprocess.run(["docker","rm","-f",container],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=False,timeout=10)

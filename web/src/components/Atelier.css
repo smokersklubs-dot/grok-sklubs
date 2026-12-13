@@ -1,0 +1,96 @@
+/* The Atelier of a création (refonte lot C, docs/DESIGN.md « Refonte, lot C »): Aperçu / Code / Versions on one editing
+   context, the save state, the conflict and the banner of a version that arrived, the code editor and the comparison.
+   Same tokens as lots A and B, logical properties only (Arabic is right to left), motion stops under reduced motion. */
+
+.atelier { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px; background: var(--surface); border-radius: var(--r-card); box-shadow: var(--shadow-card); }
+.atelier-head { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; min-width: 0; }
+.atelier-title { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-family: var(--font-display); font-size: var(--fs-h2); font-weight: var(--fw-display); letter-spacing: var(--tracking-tight); }
+.atelier-head-gap { flex: 1; }
+.atelier-summary { display: flex; flex-direction: column; gap: 4px; }
+.atelier-summary .input { max-width: none; }
+.atelier-who { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0; font-size: 13.5px; }
+.atelier-banner { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 14px; background: var(--info-soft, var(--surface-2)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--info) 35%, transparent); }
+.atelier-banner-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0; font-weight: 650; }
+.atelier-banner p { margin: 0; }
+.atelier-followed { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.atelier-error { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* Tabs: a segmented row, the active tab raised. */
+.atelier-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 3px; border-radius: var(--r-pill); background: var(--surface-2); max-width: 520px; }
+.atelier-tab { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; min-width: 0; padding: 0 10px; border-radius: var(--r-pill); color: var(--text-2); font-size: 13.5px; font-weight: 650; transition: background var(--dur-fast), color var(--dur-fast); }
+.atelier-tab:hover { color: var(--text); }
+.atelier-tab.is-active { background: var(--surface); color: var(--text); box-shadow: var(--e-1); }
+.atelier-tab .home-count { min-width: 18px; height: 18px; font-size: 11px; }
+.atelier-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+.atelier-panel { min-width: 0; }
+
+/* Aperçu */
+.atelier-preview { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.atelier-preview-bar { display: flex; align-items: flex-end; gap: 8px 12px; flex-wrap: wrap; }
+.atelier-file-pick { flex: 0 1 320px; }
+.atelier-frame { height: min(70vh, 620px); }
+.atelier-md { max-height: none; }
+
+/* Code: the tree beside the editor on a wide screen, above it on a phone. */
+.atelier-code { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.atelier-code.has-tree { grid-template-columns: minmax(160px, 220px) minmax(0, 1fr); }
+.atelier-tree { min-width: 0; max-height: 560px; overflow: auto; padding: 6px; border-radius: 12px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--border); }
+.atelier-tree-list { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 0; list-style: none; }
+.atelier-tree-list .atelier-tree-list { padding-inline-start: 14px; }
+.atelier-tree-folder-name { display: flex; align-items: center; gap: 6px; padding: 5px 6px; color: var(--text-2); font-size: 12.5px; font-weight: 650; }
+.atelier-tree-file { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; min-height: 32px; padding: 4px 8px; border-radius: 8px; color: var(--text); font-size: 13px; text-align: start; }
+.atelier-tree-file:hover { background: var(--hover); }
+.atelier-tree-file.is-active { background: var(--surface-2); font-weight: 650; box-shadow: inset 2px 0 0 var(--ink); }
+:root[dir="rtl"] .atelier-tree-file.is-active { box-shadow: inset -2px 0 0 var(--ink); }
+.atelier-code-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.atelier-not-text, .atelier-page-code { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.code-editor { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.code-editor-box { display: grid; grid-template-columns: auto minmax(0, 1fr); height: min(62vh, 560px); min-height: 240px; border-radius: 12px; overflow: hidden; background: var(--bg); box-shadow: inset 0 0 0 1px var(--border); }
+.code-editor-box:focus-within { box-shadow: inset 0 0 0 2px var(--focus, var(--text)); }
+.code-editor-gutter, .code-editor-area { margin: 0; padding-block: 10px; font-family: var(--mono); font-size: 13px; line-height: 20px; tab-size: 2; }
+.code-editor-gutter { overflow: hidden; padding-inline: 10px 8px; color: var(--text-3); text-align: end; user-select: none; border-inline-end: 1px solid var(--border); background: var(--surface-2); font-variant-numeric: tabular-nums; }
+.code-editor-area { width: 100%; height: 100%; padding-inline: 12px; border: 0; outline: none; resize: none; background: transparent; color: var(--text); white-space: pre; overflow: auto; direction: ltr; text-align: start; }
+.code-editor-area[readonly] { color: var(--text-2); }
+
+/* Versions and the comparison */
+.atelier-versions { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.version-actions { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; flex: none; }
+.atelier-compare { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 12px; border-radius: 14px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--border); }
+.atelier-compare-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.atelier-compare-head h3 { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: var(--fs-h3); font-weight: 700; }
+.atelier-compare-pick { display: flex; align-items: flex-end; gap: 8px 12px; flex-wrap: wrap; }
+.atelier-compare-pick .work-filter { flex: 1 1 200px; }
+.atelier-modes { display: inline-flex; gap: 4px; padding: 3px; border-radius: var(--r-pill); background: var(--surface-2); flex-wrap: wrap; max-width: 100%; }
+.atelier-mode { min-height: 32px; padding: 0 12px; border-radius: var(--r-pill); color: var(--text-2); font-size: 13px; font-weight: 650; }
+.atelier-mode.is-active { background: var(--surface); color: var(--text); box-shadow: var(--e-1); }
+.atelier-diff-files { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.atelier-diff-file { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.atelier-diff-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.atelier-diff-path { flex: 1; font-weight: 650; font-size: 13.5px; }
+.atelier-diff { max-height: 520px; overflow: auto; border-radius: 10px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); font-family: var(--mono); font-size: 12.5px; line-height: 19px; direction: ltr; }
+.atelier-diff-line { display: grid; grid-template-columns: 22px 40px minmax(0, 1fr); }
+.atelier-diff-line.is-add { background: var(--ok-soft); }
+.atelier-diff-line.is-del { background: var(--danger-soft); }
+.atelier-diff-sign { text-align: center; font-weight: 800; }
+.atelier-diff-line.is-add .atelier-diff-sign { color: var(--ok); }
+.atelier-diff-line.is-del .atelier-diff-sign { color: var(--danger); }
+.atelier-diff-n { padding-inline-end: 8px; color: var(--text-3); text-align: end; font-variant-numeric: tabular-nums; user-select: none; }
+.atelier-diff-text { white-space: pre-wrap; overflow-wrap: anywhere; padding-inline-end: 8px; font-family: inherit; font-size: inherit; background: none; }
+.atelier-diff-fold { padding: 3px 10px; color: var(--text-2); background: var(--surface-2); font-family: var(--font); font-size: 12px; font-style: italic; }
+
+@media (max-width: 720px) {
+  .atelier { padding: 12px; }
+  .atelier-tabs { max-width: none; }
+  .atelier-code.has-tree { grid-template-columns: minmax(0, 1fr); }
+  .atelier-tree { max-height: 180px; }
+  .code-editor-box { height: 52vh; }
+  .atelier-diff-line { grid-template-columns: 18px 32px minmax(0, 1fr); }
+  .version-row { flex-wrap: wrap; }
+  .version-row .version-open { flex: 1 1 100%; }
+  .version-actions { padding-inline-start: 46px; }
+}
+
+@media (pointer: coarse) {
+  .atelier-tab, .atelier-mode, .atelier-tree-file { min-height: 44px; }
+}

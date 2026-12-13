@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { api, ApiError, errText } from "../api";
 import { intlLocale, useT } from "../i18n";
 import { qrPath } from "../lib/qr";
@@ -26,8 +26,12 @@ function CodeInput({ id, value, onChange, recovery, autoFocus }: { id: string; v
 function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
   const t = useT();
   const text = `${t("tfa.recoveryFileTitle")}\n\n${codes.join("\n")}\n`;
-  const href = useMemo(() => URL.createObjectURL(new Blob([text], { type: "text/plain" })), [text]);
-  useEffect(() => () => URL.revokeObjectURL(href), [href]);
+  const [href, setHref] = useState<string>();
+  useEffect(() => {
+    const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+    setHref(url);
+    return () => URL.revokeObjectURL(url);
+  }, [text]);
   return (
     <div className="tfa-panel" role="region" aria-label={t("tfa.recoveryTitle")}>
       <p className="action-title">{t("tfa.recoveryTitle")}</p>
@@ -49,7 +53,14 @@ function Setup({ onEnabled, onCancel }: { onEnabled: (codes: string[]) => void; 
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => { api<{ secret: string; uri: string }>("POST", "/account/2fa/setup").then(setSeed, (e) => setError(errText(e))); }, []);
+  const setup = useRef<Promise<{ secret: string; uri: string }> | null>(null);
+  useEffect(() => {
+    let active = true;
+    // Starting again replaces the pending secret. StrictMode must observe one request, not rotate it twice.
+    setup.current ??= api<{ secret: string; uri: string }>("POST", "/account/2fa/setup");
+    setup.current.then((r) => { if (active) setSeed(r); }, (e) => { if (active) setError(errText(e)); });
+    return () => { active = false; };
+  }, []);
   const qr = useMemo(() => (seed ? qrPath(seed.uri) : null), [seed]);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -136,7 +147,7 @@ function Verify({ mode, hasPassword, onDone, onCancel }: { mode: "disable" | "re
 }
 
 /** Settings → Account → "Double authentification" and the devices signed in. */
-export function TwoFactorSettings() {
+export function TwoFactorSettings({ onChanged }: { onChanged?: (enabled: boolean) => void } = {}) {
   const t = useT();
   const [info, setInfo] = useState<Overview | null>(null);
   const [view, setView] = useState<"idle" | "setup" | "disable" | "regen">("idle");
@@ -178,10 +189,10 @@ export function TwoFactorSettings() {
               <button type="button" className="btn btn-small btn-danger" onClick={() => setView("disable")}>{t("tfa.disable")}</button>
             </div>
           )}
-          {view === "setup" && <Setup onCancel={() => setView("idle")} onEnabled={(c) => { setCodes(c); setView("idle"); }} />}
+          {view === "setup" && <Setup onCancel={() => setView("idle")} onEnabled={(c) => { setCodes(c); setView("idle"); onChanged?.(true); }} />}
           {(view === "disable" || view === "regen") && (
             <Verify mode={view} hasPassword={s.hasPassword} onCancel={() => setView("idle")}
-              onDone={(r) => { setView("idle"); if (r.recoveryCodes) setCodes(r.recoveryCodes); else void load(); }} />
+              onDone={(r) => { setView("idle"); if (r.recoveryCodes) setCodes(r.recoveryCodes); else { onChanged?.(false); void load(); } }} />
           )}
         </>
       )}

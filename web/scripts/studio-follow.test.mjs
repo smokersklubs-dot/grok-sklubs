@@ -107,7 +107,7 @@ test("in Chromium, the split view draws one person per half, and swapping them s
 const ffmpeg = (() => { try { execFileSync("ffmpeg", ["-version"], { stdio: "ignore" }); return true; } catch { return false; } })();
 // The « Suivre le visage » block of the Plan tab in the real editor (dev gallery `follow=1`, the interview rush made here).
 test("in the editor, the follow frame sits on the speaker and can be dragged by hand, then undone", {
-  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed") || (!ffmpeg && "needs ffmpeg to make the rush"), timeout: 120_000,
+  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed") || mustRun("SKLUBOT_REQUIRE_TOOLS", !ffmpeg && "needs ffmpeg to make the rush"), timeout: 120_000,
 }, async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "sklubot-follow-")), file = join(dir, "interview.mp4");
   execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x2a3d55:s=640x360:d=3:r=25", "-f", "lavfi", "-i", "color=c=0xd99a78:s=70x90:d=3:r=25",

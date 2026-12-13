@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useT } from "../i18n";
 import { IDLE_LIVE, useStore } from "../store";
 import { quickSend } from "../lib/quicksend";
@@ -48,11 +48,16 @@ function BotSideChat({ botId }: { botId: string }) {
   const others = ids.filter((x) => x !== botId);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const sending = useRef(false);
   if (!bot) return null;
   const send = async () => {
+    const sent = text;
+    if (!sent.trim() || sending.current) return;
+    sending.current = true;
     setBusy(true);
-    if (await quickSend(bot.id, text)) setText("");
-    setBusy(false);
+    try {
+      if (await quickSend(bot.id, sent)) setText(current => current === sent ? "" : current);
+    } finally { sending.current = false; setBusy(false); }
   };
   const canTalk = !bot.access || bot.access.canTalk;
   return (

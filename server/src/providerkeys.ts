@@ -152,7 +152,8 @@ export function keyFailure(err: unknown): { restMs: number; why: string } | null
 export function withKeyRing(provider: LlmProvider & { runTurn(req: TurnRequest): Promise<TurnResult> }, p: { id: string; userId: string; mainKeyEnc: string | null }): void {
   const inner = provider.runTurn.bind(provider);
   provider.runTurn = async (req: TurnRequest) => {
-    const keys = keyOrder(p);
+    const ordered = keyOrder(p);
+    const keys = req.singleAttempt ? ordered.slice(0, 1) : ordered;
     // The usage page's « Clé utilisée » (usagekeys.ts): the key's name, never its value.
     const named = (k: RingKey) => async () => { const res = await inner(req); return { ...res, usage: { ...res.usage, key: k.name } }; };
     if (keys.length <= 1) return keys[0] ? current.run(keys[0].value, named(keys[0])) : inner(req);

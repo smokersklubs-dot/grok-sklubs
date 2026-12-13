@@ -177,6 +177,7 @@ export function costOf(model: string, u: TurnUsage, userId?: string): number {
 
 /** How a call is priced: its cost, the status written to `usage`, and the conservative estimate for an unknown price. */
 export function costEstimate(model: string, u: TurnUsage, userId?: string): { cost: number; status: "priced" | "unknown" | "subscription"; estimate: number } {
+  if (u.unavailable) return { cost: 0, status: "unknown", estimate: priced(UNKNOWN_ESTIMATE, u) };
   if (u.freeTrial) return { cost: 0, status: "priced", estimate: 0 };
   if (isSubscriptionModel(model)) return { cost: 0, status: "subscription", estimate: 0 };
   if (model === "demo") return { cost: 0, status: "priced", estimate: 0 }; // the built-in demonstration model is free
@@ -184,7 +185,7 @@ export function costEstimate(model: string, u: TurnUsage, userId?: string): { co
   return { cost: 0, status: "unknown", estimate: priced(UNKNOWN_ESTIMATE, u) };
 }
 
-/** Accounts already told this month that a model has no price (one notice per account, model and month). */
+/** Accounts already told this month that a model's price or token usage is unknown. */
 const unknownWarned = new Set<string>();
 
 /** Who started the bot's running turn (loop.ts registers it; usage.ts cannot import loop.ts). */
@@ -226,7 +227,7 @@ export function record(userId: string, botId: string, model: string, u: TurnUsag
   addSpend(botId, e.cost + e.estimate);
   noteCost(botId, e.cost);
   emit(userId, { type: "usage" });
-  if (e.status === "unknown") warnUnknown(userId, model);
+  if (e.status === "unknown") warnUnknown(userId, model, !!u.unavailable);
   if (budgetJustNeared(userId)) {
     const main = bots.primary(userId);
     if (main) rows.append(main, { kind: "notice", tone: "warn", text: tr(users.localeOf(userId), "You have used 80% of this month's budget.") });
@@ -262,16 +263,18 @@ export function recordServiceCost(userId: string, botId: string, label: string, 
   told(userId, botId);
 }
 
-function warnUnknown(userId: string, model: string) {
-  const key = `${userId}|${model}|${monthStart().label}`;
+function warnUnknown(userId: string, model: string, missingUsage = false) {
+  const key = `${userId}|${model}|${missingUsage ? "usage" : "price"}|${monthStart().label}`;
   if (unknownWarned.has(key)) return;
   unknownWarned.add(key);
   const loc = users.localeOf(userId);
   const main = bots.primary(userId);
-  const text = tr(loc, "The price of the model {model} is unknown: its tokens are counted, and budgets and spend checkpoints count them at the highest known price ({in} $ / {out} $ per million tokens). The owner of this server can set its real price in Settings → Models.",
+  const text = missingUsage
+    ? tr(loc, "The model {model} did not report complete token usage. Its cost is unknown; budgets and spend checkpoints may undercount this call.", { model })
+    : tr(loc, "The price of the model {model} is unknown: its tokens are counted, and budgets and spend checkpoints count them at the highest known price ({in} $ / {out} $ per million tokens). The owner of this server can set its real price in Settings → Models.",
     { model, in: UNKNOWN_ESTIMATE[0], out: UNKNOWN_ESTIMATE[1] });
   if (main) rows.append(main, { kind: "notice", tone: "warn", text });
-  audit(userId, "system", `Model without a known price used: ${model} (counted at the conservative estimate for budgets)`);
+  audit(userId, "system", missingUsage ? `Incomplete token usage reported by model: ${model} (total cost unknown)` : `Model without a known price used: ${model} (counted at the conservative estimate for budgets)`);
 }
 
 function monthStart(): { start: number; label: string } {

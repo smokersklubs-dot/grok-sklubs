@@ -16,7 +16,7 @@ name: android
 
 on:
   push:
-    branches: [main, 'claude/**']
+    branches: [main, 'claude/**', 'release/**']
     # Path filters are not evaluated for tag pushes, so a tag android-v* always runs:
     # https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#onpushpull_requestpull_request_targetpathspaths-ignore
     tags: ['android-v*']

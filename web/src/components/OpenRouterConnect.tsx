@@ -5,7 +5,7 @@
  * their own credit for paid models if they buy some. Without it, a free account uses its share of the service's free
  * models (shared and limited, not guaranteed forever).
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, errText } from "../api";
 import { useT } from "../i18n";
 import { Icon } from "./Icon";
@@ -33,15 +33,34 @@ export function OpenRouterSignInButton({ small = false, primary = true, onDone }
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => onSignedIn((ok) => { setBusy(false); if (ok) onDone?.(); }), [onDone]);
+  const popup = useRef<Window | null>(null);
+  const attempt = useRef(0);
+  useEffect(() => onSignedIn((ok) => { attempt.current++; popup.current = null; setBusy(false); if (ok) onDone?.(); }), [onDone]);
+  useEffect(() => () => { attempt.current++; }, []);
+  useEffect(() => {
+    if (!busy) return;
+    const timer = window.setInterval(() => {
+      if (popup.current?.closed) { attempt.current++; popup.current = null; setBusy(false); }
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [busy]);
   const start = async () => {
+    if (busy) return;
+    const request = ++attempt.current;
     setBusy(true); setError(null);
     // The window opens at once (a popup opened after an await is blocked), then goes to OpenRouter's page.
     const w = window.open("about:blank", "sklubot-openrouter", "popup,width=520,height=760");
+    popup.current = w;
     try {
       const r = await api<{ url: string }>("POST", "/openrouter/oauth/start", {});
-      if (w && !w.closed) w.location.href = r.url; else window.location.assign(r.url);
-    } catch (e) { w?.close(); setError(errText(e)); setBusy(false); }
+      if (request !== attempt.current) return;
+      // A deliberately closed popup is a cancellation, not permission to navigate away from Sklubot.
+      if (w) { if (!w.closed) w.location.href = r.url; else { popup.current = null; setBusy(false); } }
+      else window.location.assign(r.url);
+    } catch (e) {
+      if (request !== attempt.current) return;
+      w?.close(); popup.current = null; setError(errText(e)); setBusy(false);
+    }
   };
   return (
     <>

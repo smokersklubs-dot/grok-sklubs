@@ -32,7 +32,7 @@ interface Entry {
   /** L130: text files of its `files/` folder (templates, styles), copied with the skill, never run. */
   files: CompanionFile[];
   /** The catalogue's ready-made skills (botcatalogue.ts) and the apps they work with. */
-  starter: boolean; needs: string[];
+  studioOnly: boolean; starter: boolean; needs: string[];
 }
 
 /** The text files under a library skill's `files/` folder (L130), within the companion limits. */
@@ -108,7 +108,7 @@ function load(): Entry[] {
       title: { fr: str(e.title?.fr, 80) || e.id, en: str(e.title?.en, 80) || e.id, ...inLanguages(e.title, 80) },
       summary: { fr: str(e.summary?.fr, 300), en: str(e.summary?.en, 300), ...inLanguages(e.summary, 300) },
       text, notice: readFileSync(file("NOTICE"), "utf8").split("\n")[0].trim(), files: libraryFiles(dir),
-      starter: e.starter === true, needs: (Array.isArray(e.needs) ? e.needs : []).filter((x: unknown): x is string => typeof x === "string").map((x: string) => x.trim().slice(0, 40)).filter(Boolean).slice(0, 6),
+      studioOnly: e.scope === "studio", starter: e.starter === true, needs: (Array.isArray(e.needs) ? e.needs : []).filter((x: unknown): x is string => typeof x === "string").map((x: string) => x.trim().slice(0, 40)).filter(Boolean).slice(0, 6),
     });
   }
   return out;
@@ -136,7 +136,7 @@ export function readLibrarySkill(id: string, locale: Locale) {
   const entry = libraryEntries().find(item => item.id === id);
   if (!entry) return undefined;
   const text = textFor(entry, locale);
-  return { title: byLocale(locale, entry.title), body: text.body, licence: entry.licence, notice: entry.notice };
+  return { title: byLocale(locale, entry.title), body: text.body, licence: entry.licence, notice: entry.notice, files: entry.files };
 }
 
 const agentsOf = (userId: string) => bots.list(userId).filter((b) => b.kind === "agent");
@@ -148,7 +148,7 @@ const hasIt = (botId: string, e: Entry) => {
 /** The gallery: every bundled skill, in the account's language, with how many of its bots already have it. */
 export function libraryFor(userId: string, locale: Locale): LibrarySkill[] {
   const agents = agentsOf(userId);
-  return libraryEntries().map((e) => {
+  return libraryEntries().filter(e => !e.studioOnly).map((e) => {
     const t = textFor(e, locale);
     return {
       id: e.id, origin: e.origin, category: e.category, licence: e.licence, source: e.source, title: byLocale(locale, e.title), summary: byLocale(locale, e.summary),
@@ -163,7 +163,7 @@ export class LibraryError extends Error { constructor(public status: 400 | 404, 
 /** Adds a bundled skill to every assistant bot of the account ("all") or to one of them. Idempotent. */
 export function addFromLibrary(userId: string, id: string, target: string, locale: Locale): LibraryAddReport {
   const e = libraryEntries().find((x) => x.id === id);
-  if (!e) throw new LibraryError(404, "That skill is not in the library.");
+  if (!e || e.studioOnly) throw new LibraryError(404, "That skill is not in the bot library.");
   let targets: BotRecord[];
   if (target === "all") targets = agentsOf(userId);
   else {

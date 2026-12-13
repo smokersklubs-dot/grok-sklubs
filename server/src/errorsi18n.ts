@@ -4,6 +4,18 @@
  * languages: lang/<code>.ts, same English keys.
  */
 export const ERRORS_FR: Record<string, string> = {
+  "Terminal operation failed; check the session or desktop image. No command was replayed.": "L’opération du terminal a échoué ; vérifie la session ou l’image du bureau. Aucune commande n’a été rejouée.",
+  "Terminal engine unavailable; the desktop image must include tmux.": "Le moteur du terminal est indisponible ; l’image du bureau doit inclure tmux.",
+  "Native terminal is not enabled for this computer.": "Le terminal natif n’est pas activé pour cet ordinateur.",
+  "Terminal does not exist.": "Ce terminal n’existe pas.",
+  "SSH profile does not exist.": "Ce profil SSH n’existe pas.",
+  "Send one supported key or up to 4096 bytes of plain text.": "Envoie une touche prise en charge ou jusqu’à 4096 octets de texte brut.",
+  "A terminal operation is active or awaiting operator recovery.": "Une opération du terminal est en cours ou attend une vérification par l’opérateur.",
+  "SSH profile changed before launch.": "Le profil SSH a changé avant le lancement.",
+  "Terminal launch authorization cannot be verified. Close and recreate the session.": "L’autorisation de lancement du terminal ne peut pas être vérifiée. Ferme et recrée la session.",
+  "Computer is asleep or unavailable; terminal state was not replayed.": "L’ordinateur est en veille ou indisponible ; l’état du terminal n’a pas été rejoué.",
+  "Terminal launch not confirmed; operator review required. No command was replayed.": "Le lancement du terminal n’est pas confirmé ; une vérification par l’opérateur est nécessaire. Aucune commande n’a été rejouée.",
+  "Terminal closure not confirmed; operator review required. No command was replayed.": "La fermeture du terminal n’est pas confirmée ; une vérification par l’opérateur est nécessaire. Aucune commande n’a été rejouée.",
   "Wrong email or password.": "E-mail ou mot de passe incorrect.",
   "Too many attempts. Wait a few minutes and try again.": "Trop de tentatives. Attends quelques minutes et réessaie.",
   "New accounts are closed on this server.": "Les inscriptions sont fermées sur ce serveur.",

@@ -532,6 +532,7 @@ function Skills({ bot, bundle }: { bot: Bot; bundle: BotBundle | undefined }) {
                   label={t("common.delete")}
                   confirmLabel={t("common.confirm")}
                   busyLabel="…"
+                  warn={s.shared ? async () => { const r = await api<{ bots: { name: string }[] }>("GET", `/skills/${s.id}/users`); return r.bots.length ? t("skill.usedBy", { names: r.bots.map((b) => b.name).join(", ") }) : null; } : undefined}
                   onConfirm={async () => {
                     setError(null);
                     try {

@@ -1,0 +1,721 @@
+{
+  "date": "2026-12-09",
+  "base": "4c7efd7c846d13089e9d7aeefcf8090b4f197362",
+  "minimumStars": 10000,
+  "approximate": true,
+  "exhaustive": false,
+  "repositories": [
+    {
+      "domain": "Agents",
+      "repo": "obra/superpowers",
+      "url": "https://github.com/obra/superpowers",
+      "starsApprox": 334000,
+      "license": "MIT",
+      "capability": "Méthodes de conception, planification, revue et preuve",
+      "priority": "P0",
+      "decision": "Adapter aux agents et à la CI; pas de second orchestrateur"
+    },
+    {
+      "domain": "Agents",
+      "repo": "vercel-labs/agent-browser",
+      "url": "https://github.com/vercel-labs/agent-browser",
+      "starsApprox": 55900,
+      "license": "Apache-2.0",
+      "capability": "Navigation, snapshots, contrôle UI",
+      "priority": "P0",
+      "decision": "Compléter les outils navigateur existants, isolation et domaines autorisés"
+    },
+    {
+      "domain": "Agents",
+      "repo": "microsoft/playwright",
+      "url": "https://github.com/microsoft/playwright",
+      "starsApprox": 102100,
+      "license": "Apache-2.0",
+      "capability": "Tests reproductibles, captures",
+      "priority": "P0",
+      "decision": "Étendre les tests Chromium existants"
+    },
+    {
+      "domain": "Montage",
+      "repo": "heygen-com/hyperframes",
+      "url": "https://github.com/heygen-com/hyperframes",
+      "starsApprox": 97000,
+      "license": "Apache-2.0 (dépendances à vérifier)",
+      "capability": "Compositions HTML et rendu vidéo",
+      "priority": "P0",
+      "decision": "Étendre l'intégration épinglée existante"
+    },
+    {
+      "domain": "Montage",
+      "repo": "nexu-io/openmotion",
+      "url": "https://github.com/nexu-io/openmotion",
+      "starsApprox": 19200,
+      "license": "Apache-2.0",
+      "capability": "Studio motion design piloté par agents",
+      "priority": "P0",
+      "decision": "Auditer catalogue, composition et interface"
+    },
+    {
+      "domain": "Montage",
+      "repo": "Vincentwei1021/video-shotcraft",
+      "url": "https://github.com/Vincentwei1021/video-shotcraft",
+      "starsApprox": 25800,
+      "license": "Apache-2.0",
+      "capability": "Recettes de plans, rythme et storyboard",
+      "priority": "P0",
+      "decision": "Étendre les références déjà présentes; Remotion séparément"
+    },
+    {
+      "domain": "Montage",
+      "repo": "lemomo-ai/lemo-opuscar",
+      "url": "https://github.com/lemomo-ai/lemo-opuscar",
+      "starsApprox": 27000,
+      "license": "Conditions spécifiques du catalogue",
+      "capability": "Styles cinématographiques",
+      "priority": "R",
+      "decision": "Référence fonctionnelle; pas de copie commerciale sans autorisation"
+    },
+    {
+      "domain": "Effets",
+      "repo": "patch-gg/pixelfx",
+      "url": "https://github.com/patch-gg/pixelfx",
+      "starsApprox": 12000,
+      "license": "MIT",
+      "capability": "Effets particulaires et sprites",
+      "priority": "P1",
+      "decision": "Adapter des effets sélectionnés avec attribution"
+    },
+    {
+      "domain": "Montage",
+      "repo": "OpenMontageInc/OpenMontage",
+      "url": "https://github.com/OpenMontageInc/OpenMontage",
+      "starsApprox": 86500,
+      "license": "AGPL-3.0",
+      "capability": "Pipelines de montage par agents",
+      "priority": "R",
+      "decision": "Étudier l'architecture; revue des obligations réseau"
+    },
+    {
+      "domain": "Montage",
+      "repo": "browser-use/video-use",
+      "url": "https://github.com/browser-use/video-use",
+      "starsApprox": 32100,
+      "license": "MIT",
+      "capability": "Montage vidéo commandé par code",
+      "priority": "P0",
+      "decision": "Comparer dérushage et opérations existantes"
+    },
+    {
+      "domain": "Montage",
+      "repo": "kajisho5/ffmpeg-skill",
+      "url": "https://github.com/kajisho5/ffmpeg-skill",
+      "starsApprox": 15300,
+      "license": "MIT",
+      "capability": "Outils FFmpeg structurés et validation",
+      "priority": "P0",
+      "decision": "Adapter commandes autorisées et contrôles"
+    },
+    {
+      "domain": "Montage",
+      "repo": "remotion-dev/remotion",
+      "url": "https://github.com/remotion-dev/remotion",
+      "starsApprox": 78400,
+      "license": "Licence Remotion spécifique",
+      "capability": "Vidéo programmable React",
+      "priority": "R",
+      "decision": "Vérifier droits SaaS avant toute inclusion"
+    },
+    {
+      "domain": "Montage",
+      "repo": "FFmpeg/FFmpeg",
+      "url": "https://github.com/FFmpeg/FFmpeg",
+      "starsApprox": 69100,
+      "license": "LGPL/GPL selon configuration",
+      "capability": "Décodage, encodage, filtres, mixage",
+      "priority": "P0",
+      "decision": "Réutiliser moteur et vérifier build/codecs"
+    },
+    {
+      "domain": "Montage",
+      "repo": "obsproject/obs-studio",
+      "url": "https://github.com/obsproject/obs-studio",
+      "starsApprox": 80200,
+      "license": "GPL-2.0 (révision à confirmer)",
+      "capability": "Capture écran et scènes",
+      "priority": "P2",
+      "decision": "Interopérabilité avec capture locale"
+    },
+    {
+      "domain": "Montage",
+      "repo": "mifi/lossless-cut",
+      "url": "https://github.com/mifi/lossless-cut",
+      "starsApprox": 46900,
+      "license": "GPL-2.0",
+      "capability": "Découpage sans réencodage",
+      "priority": "R",
+      "decision": "Étudier UX et précision des coupes"
+    },
+    {
+      "domain": "Montage",
+      "repo": "mltframework/shotcut",
+      "url": "https://github.com/mltframework/shotcut",
+      "starsApprox": 15900,
+      "license": "GPL-3.0",
+      "capability": "Montage non linéaire et filtres",
+      "priority": "R",
+      "decision": "Référence fonctionnelle"
+    },
+    {
+      "domain": "Montage",
+      "repo": "Zulko/moviepy",
+      "url": "https://github.com/Zulko/moviepy",
+      "starsApprox": 15300,
+      "license": "MIT",
+      "capability": "Composition Python",
+      "priority": "P1",
+      "decision": "Worker facultatif; comparer à FFmpeg"
+    },
+    {
+      "domain": "Montage",
+      "repo": "harry0703/MoneyPrinterTurbo",
+      "url": "https://github.com/harry0703/MoneyPrinterTurbo",
+      "starsApprox": 148000,
+      "license": "MIT (révision à confirmer)",
+      "capability": "Automatisation de films courts",
+      "priority": "P1",
+      "decision": "Auditer delta avec adaptateur existant"
+    },
+    {
+      "domain": "Montage",
+      "repo": "jub0t/Concat",
+      "url": "https://github.com/jub0t/Concat",
+      "starsApprox": 25200,
+      "license": "AGPL-3.0 à confirmer",
+      "capability": "Timeline et montage agentique",
+      "priority": "R",
+      "decision": "Étudier API, export et pistes sans copier"
+    },
+    {
+      "domain": "Montage",
+      "repo": "webadderallorg/Recordly",
+      "url": "https://github.com/webadderallorg/Recordly",
+      "starsApprox": 36600,
+      "license": "AGPL-3.0",
+      "capability": "Capture, zoom et pointeur",
+      "priority": "R",
+      "decision": "Étudier workflow de démo logicielle"
+    },
+    {
+      "domain": "Montage",
+      "repo": "HBAI-Ltd/Toonflow-app",
+      "url": "https://github.com/HBAI-Ltd/Toonflow-app",
+      "starsApprox": 24000,
+      "license": "MIT",
+      "capability": "Storyboard et continuité des personnages",
+      "priority": "P1",
+      "decision": "Étudier canvas et métadonnées de scènes"
+    },
+    {
+      "domain": "Montage",
+      "repo": "NickeManarin/ScreenToGif",
+      "url": "https://github.com/NickeManarin/ScreenToGif",
+      "starsApprox": 28000,
+      "license": "MS-PL",
+      "capability": "Capture et montage GIF",
+      "priority": "P2",
+      "decision": "Référence Windows, pas worker Linux"
+    },
+    {
+      "domain": "Montage",
+      "repo": "krillinai/OpenCreator",
+      "url": "https://github.com/krillinai/OpenCreator",
+      "starsApprox": 15000,
+      "license": "À vérifier",
+      "capability": "Création vidéo et doublage",
+      "priority": "P2",
+      "decision": "Audit licence avant réutilisation"
+    },
+    {
+      "domain": "Motion",
+      "repo": "motion-canvas/motion-canvas",
+      "url": "https://github.com/motion-canvas/motion-canvas",
+      "starsApprox": 20800,
+      "license": "MIT",
+      "capability": "Animations programmables et timeline",
+      "priority": "P1",
+      "decision": "Adapter primitives et export"
+    },
+    {
+      "domain": "Motion",
+      "repo": "motiondivision/motion",
+      "url": "https://github.com/motiondivision/motion",
+      "starsApprox": 36200,
+      "license": "MIT",
+      "capability": "Animation déclarative",
+      "priority": "P0",
+      "decision": "Déjà utilisé dans WD02"
+    },
+    {
+      "domain": "Motion",
+      "repo": "airbnb/lottie-web",
+      "url": "https://github.com/airbnb/lottie-web",
+      "starsApprox": 32900,
+      "license": "MIT",
+      "capability": "Animation vectorielle",
+      "priority": "P1",
+      "decision": "Importer format et lecteur, valider ressources"
+    },
+    {
+      "domain": "Motion",
+      "repo": "greensock/GSAP",
+      "url": "https://github.com/greensock/GSAP",
+      "starsApprox": 32000,
+      "license": "Licence GSAP spécifique",
+      "capability": "Timeline et effets avancés",
+      "priority": "R",
+      "decision": "Vérifier restrictions éditeur visuel concurrent"
+    },
+    {
+      "domain": "Motion",
+      "repo": "greensock/gsap-skills",
+      "url": "https://github.com/greensock/gsap-skills",
+      "starsApprox": 19500,
+      "license": "MIT (textes)",
+      "capability": "Méthodes d'animation",
+      "priority": "P2",
+      "decision": "Distinguer licence des guides et runtime"
+    },
+    {
+      "domain": "Motion",
+      "repo": "3b1b/manim",
+      "url": "https://github.com/3b1b/manim",
+      "starsApprox": 97500,
+      "license": "MIT",
+      "capability": "Animations mathématiques",
+      "priority": "P2",
+      "decision": "Référence distincte de Manim Community"
+    },
+    {
+      "domain": "Motion",
+      "repo": "ManimCommunity/manim",
+      "url": "https://github.com/ManimCommunity/manim",
+      "starsApprox": 43700,
+      "license": "MIT",
+      "capability": "Animations explicatives et vectorielles",
+      "priority": "P1",
+      "decision": "Worker Python isolé"
+    },
+    {
+      "domain": "Motion",
+      "repo": "GraphiteEditor/Graphite",
+      "url": "https://github.com/GraphiteEditor/Graphite",
+      "starsApprox": 28200,
+      "license": "MIT/Apache-2.0",
+      "capability": "Éditeur graphique nodal",
+      "priority": "P1",
+      "decision": "Étudier modèle de graphes et effets"
+    },
+    {
+      "domain": "Motion",
+      "repo": "pixijs/pixijs",
+      "url": "https://github.com/pixijs/pixijs",
+      "starsApprox": 49100,
+      "license": "MIT",
+      "capability": "Rendu 2D accéléré",
+      "priority": "P1",
+      "decision": "Rendu effets; ne pas dupliquer Konva inutilement"
+    },
+    {
+      "domain": "3D",
+      "repo": "mrdoob/three.js",
+      "url": "https://github.com/mrdoob/three.js",
+      "starsApprox": 120700,
+      "license": "MIT",
+      "capability": "Rendu WebGL/WebGPU",
+      "priority": "P0",
+      "decision": "Réutiliser socle existant"
+    },
+    {
+      "domain": "3D",
+      "repo": "pmndrs/react-three-fiber",
+      "url": "https://github.com/pmndrs/react-three-fiber",
+      "starsApprox": 34200,
+      "license": "MIT",
+      "capability": "Intégration React/Three.js",
+      "priority": "P1",
+      "decision": "Tester compatibilité React"
+    },
+    {
+      "domain": "3D",
+      "repo": "ahujasid/mcp-for-blender",
+      "url": "https://github.com/ahujasid/mcp-for-blender",
+      "starsApprox": 38000,
+      "license": "Mixte / GPL-3.0 à vérifier",
+      "capability": "Pilotage Blender",
+      "priority": "R",
+      "decision": "Processus isolé, commandes typées, pas de Python libre"
+    },
+    {
+      "domain": "3D",
+      "repo": "blender/blender",
+      "url": "https://github.com/blender/blender",
+      "starsApprox": 23200,
+      "license": "GPL (révision à confirmer)",
+      "capability": "Rendu, animation, compositing",
+      "priority": "P1",
+      "decision": "Worker Blender externe"
+    },
+    {
+      "domain": "3D",
+      "repo": "nerfstudio-project/nerfstudio",
+      "url": "https://github.com/nerfstudio-project/nerfstudio",
+      "starsApprox": 12200,
+      "license": "Apache-2.0",
+      "capability": "Reconstruction 3D NeRF",
+      "priority": "P2",
+      "decision": "Qualifier GPU et export"
+    },
+    {
+      "domain": "3D",
+      "repo": "graphdeco-inria/gaussian-splatting",
+      "url": "https://github.com/graphdeco-inria/gaussian-splatting",
+      "starsApprox": 24700,
+      "license": "Licence spécifique restrictive",
+      "capability": "Reconstruction 3D gaussienne",
+      "priority": "R",
+      "decision": "Pas de déploiement commercial sans droits"
+    },
+    {
+      "domain": "3D",
+      "repo": "Tencent-Hunyuan/Hunyuan3D-2",
+      "url": "https://github.com/Tencent-Hunyuan/Hunyuan3D-2",
+      "starsApprox": 15400,
+      "license": "Licence communautaire territoriale",
+      "capability": "Image vers maillage 3D",
+      "priority": "R",
+      "decision": "Licence excluant notamment UE; bloqué sans permission"
+    },
+    {
+      "domain": "Audio",
+      "repo": "openai/whisper",
+      "url": "https://github.com/openai/whisper",
+      "starsApprox": 114400,
+      "license": "MIT",
+      "capability": "Transcription",
+      "priority": "P0",
+      "decision": "Réutiliser service existant"
+    },
+    {
+      "domain": "Audio",
+      "repo": "SYSTRAN/faster-whisper",
+      "url": "https://github.com/SYSTRAN/faster-whisper",
+      "starsApprox": 27400,
+      "license": "MIT",
+      "capability": "Transcription optimisée",
+      "priority": "P1",
+      "decision": "Benchmark CPU/GPU contre existant"
+    },
+    {
+      "domain": "Audio",
+      "repo": "facebookresearch/demucs",
+      "url": "https://github.com/facebookresearch/demucs",
+      "starsApprox": 10400,
+      "license": "MIT; dépôt archivé",
+      "capability": "Séparation voix/instruments",
+      "priority": "P2",
+      "decision": "Évaluer fork maintenu; pas de dépendance critique"
+    },
+    {
+      "domain": "Audio",
+      "repo": "ACE-Music/ACE-Step-1.5",
+      "url": "https://github.com/ACE-Music/ACE-Step-1.5",
+      "starsApprox": 15600,
+      "license": "MIT code; poids à contrôler",
+      "capability": "Musique générative",
+      "priority": "P2",
+      "decision": "Worker local, vérifier droits des sorties"
+    },
+    {
+      "domain": "IA visuelle",
+      "repo": "Comfy-Org/ComfyUI",
+      "url": "https://github.com/Comfy-Org/ComfyUI",
+      "starsApprox": 150600,
+      "license": "GPL-3.0",
+      "capability": "Orchestration de modèles et graphes",
+      "priority": "P1",
+      "decision": "Worker séparé; nœuds approuvés et réseau fermé"
+    },
+    {
+      "domain": "IA visuelle",
+      "repo": "danielgatis/rembg",
+      "url": "https://github.com/danielgatis/rembg",
+      "starsApprox": 26100,
+      "license": "MIT code; modèles distincts",
+      "capability": "Détourage local",
+      "priority": "P0",
+      "decision": "WD03.1; empreinte poids et benchmark"
+    },
+    {
+      "domain": "IA visuelle",
+      "repo": "facebookresearch/sam2",
+      "url": "https://github.com/facebookresearch/sam2",
+      "starsApprox": 20300,
+      "license": "Apache-2.0/BSD-3-Clause selon composants",
+      "capability": "Segmentation image et vidéo",
+      "priority": "P1",
+      "decision": "Masques temporels et rotoscopie"
+    },
+    {
+      "domain": "IA visuelle",
+      "repo": "xinntao/Real-ESRGAN",
+      "url": "https://github.com/xinntao/Real-ESRGAN",
+      "starsApprox": 38000,
+      "license": "BSD-3-Clause",
+      "capability": "Super-résolution",
+      "priority": "P1",
+      "decision": "Worker local, comparer fidélité et coût"
+    },
+    {
+      "domain": "IA visuelle",
+      "repo": "lllyasviel/FramePack",
+      "url": "https://github.com/lllyasviel/FramePack",
+      "starsApprox": 17400,
+      "license": "Apache-2.0; modèles distincts",
+      "capability": "Génération vidéo à mémoire réduite",
+      "priority": "P2",
+      "decision": "Essais GPU réels avant promesse"
+    },
+    {
+      "domain": "IA visuelle",
+      "repo": "Wan-Video/Wan2.2",
+      "url": "https://github.com/Wan-Video/Wan2.2",
+      "starsApprox": 17500,
+      "license": "Apache-2.0 à confirmer au pin",
+      "capability": "Génération vidéo",
+      "priority": "P2",
+      "decision": "Étendre Wan2GP existant"
+    },
+    {
+      "domain": "IA visuelle",
+      "repo": "Lightricks/LTX-Video",
+      "url": "https://github.com/Lightricks/LTX-Video",
+      "starsApprox": 11600,
+      "license": "Apache-2.0 code; poids distincts",
+      "capability": "Génération vidéo",
+      "priority": "P2",
+      "decision": "Comparer aux modèles disponibles"
+    },
+    {
+      "domain": "Image",
+      "repo": "KDE/krita",
+      "url": "https://github.com/KDE/krita",
+      "starsApprox": 10900,
+      "license": "GPL-3.0 / composants mixtes",
+      "capability": "Dessin, textures et animation",
+      "priority": "R",
+      "decision": "Interopérabilité fichiers, référence UX"
+    }
+  ],
+  "captureMapping": [
+    {
+      "capture": "Capture 1",
+      "repo": "obra/superpowers",
+      "url": "https://github.com/obra/superpowers",
+      "label": "Brainstorming, Writing Plans, Subagent-Driven Development, Verification Before Completion et guide OpenCode",
+      "status": "334k; dans le corpus principal",
+      "decision": "Lire les compétences; adapter au cycle existant"
+    },
+    {
+      "capture": "Capture 1",
+      "repo": "vercel-labs/agent-browser",
+      "url": "https://github.com/vercel-labs/agent-browser",
+      "label": "Agent Browser, documentation des skills, sécurité",
+      "status": "55.9k; dans le corpus principal",
+      "decision": "https://agent-browser.dev/security ; réutiliser isolation et tests"
+    },
+    {
+      "capture": "Capture 2",
+      "repo": "lemomo-ai/lemo-opuscar",
+      "url": "https://github.com/lemomo-ai/lemo-opuscar",
+      "label": "Lemo Opuscar",
+      "status": "27k; dans le corpus principal",
+      "decision": "Licence catalogue commerciale à clarifier"
+    },
+    {
+      "capture": "Capture 2",
+      "repo": "ManimCommunity/manim",
+      "url": "https://github.com/ManimCommunity/manim",
+      "label": "Manim (variante 3b1b aussi recensée)",
+      "status": "43.7k; dans le corpus principal",
+      "decision": "Animations explicatives"
+    },
+    {
+      "capture": "Capture 2",
+      "repo": "patch-gg/pixelfx",
+      "url": "https://github.com/patch-gg/pixelfx",
+      "label": "PixelFX",
+      "status": "12k; dans le corpus principal",
+      "decision": "VFX"
+    },
+    {
+      "capture": "Capture 2",
+      "repo": "librosa/librosa",
+      "url": "https://github.com/librosa/librosa",
+      "label": "librosa",
+      "status": "≈9.8k, ISC; exception",
+      "decision": "Déjà natif pour le rythme"
+    },
+    {
+      "capture": "Capture 2",
+      "repo": "Vincentwei1021/video-shotcraft",
+      "url": "https://github.com/Vincentwei1021/video-shotcraft",
+      "label": "Video ShotCraft",
+      "status": "25.8k; dans le corpus principal",
+      "decision": "Déjà épinglé"
+    },
+    {
+      "capture": "Capture 2/4",
+      "repo": "ahujasid/mcp-for-blender",
+      "url": "https://github.com/ahujasid/mcp-for-blender",
+      "label": "Blender MCP",
+      "status": "38k; dans le corpus principal",
+      "decision": "Licence à réconcilier"
+    },
+    {
+      "capture": "Capture 2",
+      "repo": "pmndrs/react-three-rapier",
+      "url": "https://github.com/pmndrs/react-three-rapier",
+      "label": "React Three Rapier",
+      "status": "≈2.2k, MIT; exception",
+      "decision": "Déjà référencé"
+    },
+    {
+      "capture": "Capture 3",
+      "repo": "matt-j-penny/rough-cut",
+      "url": "https://github.com/matt-j-penny/rough-cut",
+      "label": "Rough Cut",
+      "status": "≈11 étoiles; licence non établie",
+      "decision": "Référence dérushage"
+    },
+    {
+      "capture": "Capture 3",
+      "repo": "matt-j-penny/free-b-roll",
+      "url": "https://github.com/matt-j-penny/free-b-roll",
+      "label": "Free B-Roll",
+      "status": "≈13 étoiles; licence non établie",
+      "decision": "Droits de chaque média, éventuels coûts API"
+    },
+    {
+      "capture": "Capture 3",
+      "repo": "matt-j-penny/ai-video-marketing",
+      "url": "https://github.com/matt-j-penny/ai-video-marketing",
+      "label": "Motion Graphics — candidat apparenté, URL exacte non résolue",
+      "status": "≈11 étoiles, MIT",
+      "decision": "Ne pas assimiler au lien tronqué"
+    },
+    {
+      "capture": "Capture 3",
+      "repo": "matt-j-penny/storyboard",
+      "url": "https://github.com/matt-j-penny/storyboard",
+      "label": "Storyboard",
+      "status": "≈14 étoiles; licence non établie",
+      "decision": "Fiche storyboard"
+    },
+    {
+      "capture": "Capture 3",
+      "repo": "heygen-com/hyperframes",
+      "url": "https://github.com/heygen-com/hyperframes",
+      "label": "Reverse Any Video",
+      "status": "97k; skill du dépôt principal",
+      "decision": "https://github.com/heygen-com/hyperframes/blob/main/skills/reverse-any-video/SKILL.md ; contenu autorisé, télémétrie désactivée/consentement"
+    },
+    {
+      "capture": "Capture 3",
+      "repo": "getopenscreen/openscreen",
+      "url": "https://github.com/getopenscreen/openscreen",
+      "label": "Screen Capture",
+      "status": "≈9.1k, MIT; exception",
+      "decision": "Capture locale"
+    },
+    {
+      "capture": "Capture 3",
+      "repo": "WangWilly/gaze-correction-cam",
+      "url": "https://github.com/WangWilly/gaze-correction-cam",
+      "label": "Eye Correction — candidat, lien exact non résolu",
+      "status": "≈132, BSD-3-Clause",
+      "decision": "Caméra; pas encore validé sur rush"
+    },
+    {
+      "capture": "Capture 3",
+      "repo": "Peter-Dated-Projects/2026-06-04_claude-motion-design",
+      "url": "https://github.com/Peter-Dated-Projects/2026-06-04_claude-motion-design",
+      "label": "Rotoscoping — candidat, lien exact non résolu",
+      "status": "Étoiles/licence non établies",
+      "decision": "SAM2 local, audit avant usage"
+    },
+    {
+      "capture": "Capture 3",
+      "repo": "hkchengrex/MMAudio",
+      "url": "https://github.com/hkchengrex/MMAudio",
+      "label": "Sound Effects",
+      "status": "≈2.4k; licence à vérifier",
+      "decision": "Effets sonores synchronisés"
+    },
+    {
+      "capture": "Capture 3",
+      "repo": "ACE-Music/ACE-Step",
+      "url": "https://github.com/ACE-Music/ACE-Step",
+      "label": "Background Music — famille identifiée, lien exact non résolu",
+      "status": "Seuil non établi",
+      "decision": "Alternative récente ACE-Step-1.5 dans corpus principal"
+    },
+    {
+      "capture": "Capture 4",
+      "repo": "VAST-AI-Research/TripoSR",
+      "url": "https://github.com/VAST-AI-Research/TripoSR",
+      "label": "TripoSR",
+      "status": "≈7.6k, MIT; exception",
+      "decision": "Image vers 3D, poids et GPU à tester"
+    },
+    {
+      "capture": "Capture 4",
+      "repo": "nerfstudio-project/nerfstudio",
+      "url": "https://github.com/nerfstudio-project/nerfstudio",
+      "label": "Nerfstudio",
+      "status": "12.2k; dans le corpus principal",
+      "decision": "Reconstruction"
+    },
+    {
+      "capture": "Capture 4",
+      "repo": "graphdeco-inria/gaussian-splatting",
+      "url": "https://github.com/graphdeco-inria/gaussian-splatting",
+      "label": "3D Gaussian Splatting",
+      "status": "24.7k; dans le corpus principal",
+      "decision": "Licence restrictive"
+    },
+    {
+      "capture": "Capture 4",
+      "repo": "Tencent-Hunyuan/Hunyuan3D-2",
+      "url": "https://github.com/Tencent-Hunyuan/Hunyuan3D-2",
+      "label": "Hunyuan3D-2",
+      "status": "15.4k; dans le corpus principal",
+      "decision": "Ne pas activer en UE sans permission"
+    },
+    {
+      "capture": "Complément",
+      "repo": "DepthAnything/Depth-Anything-V2",
+      "url": "https://github.com/DepthAnything/Depth-Anything-V2",
+      "label": "Estimation de profondeur",
+      "status": "≈9.3k; exception technique WD03",
+      "decision": "Small Apache-2.0, autres poids non commerciaux à vérifier"
+    },
+    {
+      "capture": "Complément",
+      "repo": "storytold/effectcraft",
+      "url": "https://github.com/storytold/effectcraft",
+      "label": "Effets programmables",
+      "status": "≈9.7k; exception technique VFX",
+      "decision": "MIT/Apache-2.0 selon composants à vérifier"
+    }
+  ]
+}

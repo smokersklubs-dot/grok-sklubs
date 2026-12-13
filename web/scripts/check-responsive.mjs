@@ -11,6 +11,7 @@
 // block, a table, a raw tool warning, several « Stopped. » notices).
 import { createServer } from "vite";
 import { scrollTrap } from "./scroll-rule.mjs";
+import { horizontalOverflow } from "./responsive-rule.mjs";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -67,7 +68,6 @@ const PAGES = [
   "section=routines&long=1&theme=dark&lang=en",
   "section=routines&empty=1",
   "section=createbot",
-  "section=catalogue&long=1", "section=catalogue&tab=skills", "section=catalogue&theme=dark&lang=en", "section=catalogue&empty=1", // « Catalogue de bots et compétences » (Catalogue.tsx)
   "section=chantier",
   "section=chantier&long=1&theme=dark&lang=en",
   "section=chantier&empty=1",
@@ -79,10 +79,17 @@ const PAGES = [
   "section=command",
   "section=command&long=1&theme=dark&lang=en",
   "section=command&empty=1",
-  "section=constellation&n=60", "section=constellation&n=60&list=1&long=1", "section=constellation&n=60&theme=dark&lang=en", "section=constellation&empty=1", // « Constellation de l'équipe » (GalleryConstellation.tsx)
   "section=surveillance",
   "section=announcements&long=1",
   "section=basics",
+  "section=banners&long=1", "section=banners&long=1&theme=dark&lang=en",
+  "section=empty", "section=empty&theme=dark&lang=en",
+  "section=incidents&long=1", "section=incidents&long=1&theme=dark&lang=en", "section=incidents&empty=1",
+  "section=groupes&long=1", "section=groupes&long=1&theme=dark&lang=en", "section=groupes&empty=1",
+  "section=masquage&long=1", "section=masquage&long=1&theme=dark&lang=en",
+  "section=evaluation", "section=evaluation&theme=dark&lang=en",
+  "section=constellation&n=60", "section=constellation&n=60&list=1&long=1", "section=constellation&n=60&theme=dark&lang=en", "section=constellation&empty=1", // « Constellation de l'équipe » (GalleryConstellation.tsx)
+  "section=catalogue&long=1", "section=catalogue&tab=skills", "section=catalogue&theme=dark&lang=en", "section=catalogue&empty=1", // « Catalogue de bots et compétences » (Catalogue.tsx)
   "section=skills&long=1",
   "section=pages", "section=pages&theme=dark&lang=en", // + workshop safety notices and signed addresses (PageSafety.tsx)
   "section=skills&theme=dark&lang=en",
@@ -119,6 +126,7 @@ const server = await createServer({ root: ROOT, logLevel: "error", server: { por
 await server.listen();
 const base = server.resolvedUrls?.local?.[0] ?? `http://localhost:${server.config.server.port}/`;
 const shots = process.env.SHOTS;
+const shotFilter = process.env.SHOTS_FILTER ? new RegExp(process.env.SHOTS_FILTER) : null;
 if (shots) mkdirSync(shots, { recursive: true });
 
 const browser = await chromium.launch();
@@ -134,27 +142,13 @@ try {
       await page.goto(`${base}?dev=gallery&embed=1&${q}`, { waitUntil: "networkidle" });
       await page.waitForTimeout(300);
       // Scroll every scrollable column through, so lazily laid out content is measured too.
-      const result = await page.evaluate((scrollers) => {
-        const vw = window.innerWidth;
-        const out = [];
-        for (const el of document.querySelectorAll("body *")) {
-          if (el.closest(scrollers) && !el.matches(scrollers)) continue;
-          const style = getComputedStyle(el);
-          if (style.position === "fixed" || style.visibility === "hidden") continue;
-          // A closed drawer is moved off screen on purpose.
-          if (el.closest(".sidebar:not(.is-mobile-open)") && vw <= 720) continue;
-          const r = el.getBoundingClientRect();
-          if (!r.width || !r.height) continue;
-          if (r.right > vw + 1 || r.left < -1) out.push(`${el.tagName.toLowerCase()}.${String(el.className).trim().split(/\s+/).join(".")} [${Math.round(r.left)}..${Math.round(r.right)}]`);
-        }
-        return { scrollWidth: document.documentElement.scrollWidth, vw, out: out.slice(0, 5) };
-      }, SCROLLERS);
+      const result = await page.evaluate(horizontalOverflow, SCROLLERS);
       const label = `${w}px ${q}`;
       if (errors.length) failures.push(`${label}: page error: ${errors[0]}`);
       if (result.scrollWidth > result.vw) failures.push(`${label}: the page scrolls sideways (${result.scrollWidth} > ${result.vw})`);
       if (result.out.length) failures.push(`${label}: past the edge: ${result.out.join(", ")}`);
       for (const trap of await page.evaluate(`(${scrollTrap.toString()})()`)) failures.push(`${label}: cannot scroll to the end: ${trap}`); // scroll-rule.mjs
-      if (shots) await page.screenshot({ path: join(shots, `${w}-${q.replace(/[^a-z0-9]+/gi, "_")}.png`) });
+      if (shots && (!shotFilter || shotFilter.test(q))) await page.screenshot({ path: join(shots, `${w}-${q.replace(/[^a-z0-9]+/gi, "_")}.png`) });
       await page.close();
     }
     await ctx.close();

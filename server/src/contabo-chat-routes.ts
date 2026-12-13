@@ -71,7 +71,8 @@ async function readJson(request: Request): Promise<unknown> {
   }
 }
 
-export function registerContaboChatRoutes<E extends ChatEnv>(api: Hono<E>, environment: () => Environment = () => process.env, serverOwner: () => string | null = () => null) {
+export function registerContaboChatRoutes<E extends ChatEnv>(api: Hono<E>, environment: () => Environment = () => process.env, serverOwner: () => string | null = () => null,
+  methodFor: (query: string) => string = () => "") {
   let inFlight = false;
   const authorize = (c: Context<E>): Environment => {
     const env = environment();
@@ -139,17 +140,18 @@ export function registerContaboChatRoutes<E extends ChatEnv>(api: Hono<E>, envir
       const env = authorize(c);
       if (c.req.header("sec-fetch-site") === "cross-site") throw new ChatRouteError("cross_site_refused", 403);
       const turns = checkConversation(await readJson(c.req.raw));
+      const instructions = methodFor(turns[turns.length - 1].content);
       if (inFlight) throw new ChatRouteError("chat_busy", 429);
       const central = readOrchestratorConfig(env);
       if (central) {
         inFlight = true;
         ownsSlot = true;
-        return c.json({ outcome: "answered", ...(await orchestratorTurn(central, turns, "think", () => {}, c.req.raw.signal)) });
+        return c.json({ outcome: "answered", ...(await orchestratorTurn(central, turns, "think", () => {}, c.req.raw.signal, { instructions })) });
       }
       const { config, maxTokens } = chatConfig(env);
       inFlight = true;
       ownsSlot = true;
-      return c.json({ outcome: "answered", ...(await chatContaboPilot(config, turns, maxTokens, c.req.raw.signal)) });
+      return c.json({ outcome: "answered", ...(await chatContaboPilot(config, turns, maxTokens, c.req.raw.signal, instructions)) });
     } catch (error) { return failure(c, error); }
     finally { if (ownsSlot) inFlight = false; }
   });
@@ -176,6 +178,7 @@ export function registerContaboChatRoutes<E extends ChatEnv>(api: Hono<E>, envir
     } catch (error) { return failure(c, error); }
     inFlight = true;
     const chosen = mode;
+    const instructions = methodFor(turns[turns.length - 1].content);
     const controller = new AbortController();
     return streamSSE(c, async (stream) => {
       stream.onAbort(() => controller.abort("cancelled"));
@@ -188,10 +191,10 @@ export function registerContaboChatRoutes<E extends ChatEnv>(api: Hono<E>, envir
         const summary = central
           ? await orchestratorTurn(central, turns, chosen as Parameters<typeof orchestratorTurn>[2], (e: TurnEvent) => {
             void send(e.type, e.type === "phase" ? { phase: e.phase, label: e.label } : e.type === "reset" ? {} : { text: e.text });
-          }, controller.signal)
+          }, controller.signal, { instructions })
           : await streamTurn(config as PilotConfig, turns, chosen as Parameters<typeof streamTurn>[2], (e: StreamEvent) => {
             void send(e.type, e.type === "phase" ? { phase: e.phase } : { text: e.text });
-          }, controller.signal);
+          }, controller.signal, instructions);
         await send("done", { outcome: "answered", ...summary });
       } catch (error) {
         const code = error instanceof ContaboPilotError || error instanceof OrchestratorError ? error.code : "pilot_unavailable";

@@ -55,6 +55,19 @@ test("setup", async () => {
   assert.equal((await call("POST", "/auth/signup", { email: "w7-other@example.com", password: "password-1", locale: "fr" }, other)).status, 200);
 });
 
+test("empty action bodies are rejected without a server error or a partial chat change", async () => {
+  const b = await fresh("Empty action");
+  const original = user(b.id, "Keep this message");
+  const before = rows.all(b.id, b.generation);
+  const responses = [
+    await call("POST", `/bots/${b.id}/rows/${original.seq}/edit`, null),
+    await call("POST", `/bots/${b.id}/parallel`, null),
+    await call("PUT", "/history-retention", null),
+  ];
+  assert.deepEqual(responses.map(r => r.status), [400, 400, 400]);
+  assert.deepEqual(rows.all(b.id, b.generation), before, "invalid actions leave the conversation intact");
+});
+
 // ── L144 ──
 test("L144: the deletion preview counts what goes; the bot lands in the trash and comes back with its content, routines off", async () => {
   const b = await fresh("Corbeille");

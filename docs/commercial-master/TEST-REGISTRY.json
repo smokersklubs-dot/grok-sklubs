@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "baseline": "3e18bb9b47fe417fd266e31463360981a3425722",
+  "observedHistoricalRuns": [
+    {
+      "name": "ci",
+      "id": "48331876855",
+      "status": "success"
+    },
+    {
+      "name": "android",
+      "id": "48331876811",
+      "status": "success"
+    }
+  ],
+  "newRuntimeTests": [],
+  "status": "NOT_EXECUTED",
+  "note": "Historical CI is not evidence for new changes."
+}

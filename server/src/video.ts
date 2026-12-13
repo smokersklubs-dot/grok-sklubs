@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { guardedFetch } from "./net.js";
 import { labelAiVideo } from "./aivideo.js";
+import { KIE_BASE, KieSkip, kieDownload, kieKey, kieRun } from "./kie.js";
 
 /**
  * Short video generation through a video API, chosen with environment variables (keys come from the
@@ -31,20 +32,33 @@ import { labelAiVideo } from "./aivideo.js";
  * VIDEO_XAI_API_KEY, XAI_VIDEO_MODEL (grok-imagine-video-1.5); GEMINI_API_KEY, GEMINI_VIDEO_MODEL
  * (gemini-omni-1.2-flash). DEMO_MODE=1 with VIDEO_PROVIDER=demo makes a test clip locally (needs ffmpeg).
  */
-export type VideoProviderId = "xai" | "gemini" | "demo";
+export type VideoProviderId = "xai" | "gemini" | "kie" | "openrouter" | "demo";
 export interface VideoService { id: VideoProviderId; label: string; model: string; baseUrl: string; apiKey: string; /** The account's own key (mediakeys.ts): never the operator's, never metered on a hosted plan. */ ownKey?: boolean }
 
-export function videoService(): VideoService | null {
+/**
+ * The media combiner (docs/COMBINEUR-MEDIAS.md): every video API the server has, cheapest first by default
+ * (kie.ai, OpenRouter, xAI, Gemini), or in the order of VIDEO_PROVIDERS (e.g. "openrouter,kie,xai"). kie.ai and
+ * OpenRouter run only when their model is set (KIE_VIDEO_MODEL, OPENROUTER_VIDEO_MODEL): a key alone never starts
+ * spending on a new service.
+ */
+const DEFAULT_VIDEO_ORDER: VideoProviderId[] = ["kie", "openrouter", "xai", "gemini"];
+function serverVideo(id: VideoProviderId): VideoService | null {
   const e = process.env;
-  const want = (e.VIDEO_PROVIDER ?? "").trim().toLowerCase();
-  if (want === "off" || want === "none") return null;
-  const xaiKey = e.VIDEO_XAI_API_KEY || e.XAI_API_KEY;
-  const xai = (): VideoService | null => (xaiKey ? { id: "xai", label: "xAI", model: e.XAI_VIDEO_MODEL || "grok-imagine-video-1.5", baseUrl: (e.XAI_BASE_URL || "https://api.x.ai/v1").replace(/\/$/, ""), apiKey: xaiKey } : null);
-  const gemini = (): VideoService | null => (e.GEMINI_API_KEY ? { id: "gemini", label: "Google Gemini", model: e.GEMINI_VIDEO_MODEL || "gemini-omni-1.2-flash", baseUrl: (e.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com").replace(/\/$/, ""), apiKey: e.GEMINI_API_KEY } : null);
-  if (want === "demo") return e.DEMO_MODE === "1" ? { id: "demo", label: "Demo", model: "demo-video", baseUrl: "", apiKey: "" } : null;
-  if (want === "xai") return xai();
-  if (want === "gemini") return gemini();
-  return xai() ?? gemini();
+  if (id === "xai") { const key = e.VIDEO_XAI_API_KEY || e.XAI_API_KEY; return key ? { id, label: "xAI", model: e.XAI_VIDEO_MODEL || "grok-imagine-video-1.5", baseUrl: (e.XAI_BASE_URL || "https://api.x.ai/v1").replace(/\/$/, ""), apiKey: key } : null; }
+  if (id === "gemini") return e.GEMINI_API_KEY ? { id, label: "Google Gemini", model: e.GEMINI_VIDEO_MODEL || "gemini-omni-1.2-flash", baseUrl: (e.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com").replace(/\/$/, ""), apiKey: e.GEMINI_API_KEY } : null;
+  if (id === "kie") return kieKey() && e.KIE_VIDEO_MODEL?.trim() ? { id, label: "kie.ai", model: e.KIE_VIDEO_MODEL.trim(), baseUrl: KIE_BASE(), apiKey: kieKey() } : null;
+  if (id === "openrouter") { const key = e.OPENROUTER_MEDIA_API_KEY?.trim() || e.OPENROUTER_API_KEY?.trim(); return key && e.OPENROUTER_VIDEO_MODEL?.trim() ? { id, label: "OpenRouter", model: e.OPENROUTER_VIDEO_MODEL.trim(), baseUrl: (e.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1").replace(/\/$/, ""), apiKey: key } : null; }
+  return null;
+}
+/** The order the server's video APIs are tried in (VIDEO_PROVIDERS, else cheapest first). Unknown names are ignored. */
+export function videoOrder(): VideoProviderId[] {
+  const list = (process.env.VIDEO_PROVIDERS ?? "").split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+  const known = list.filter((x): x is VideoProviderId => (DEFAULT_VIDEO_ORDER as string[]).includes(x));
+  return known.length ? [...new Set(known)] : DEFAULT_VIDEO_ORDER;
+}
+
+export function videoService(): VideoService | null {
+  return videoServices()[0] ?? null;
 }
 
 export interface VideoRequest {
@@ -156,6 +170,56 @@ async function viaGemini(svc: VideoService, r: VideoRequest): Promise<VideoResul
   return { bytes: await download(new URL(video.uri, svc.baseUrl).toString(), r.signal, sameHost ? key : {}), mime, model: j.model ?? svc.model, provider: "gemini", costUsd: null };
 }
 
+/** kie.ai (kie.ts): text-to-video only here; a start or reference picture goes to the next service. */
+async function viaKie(svc: VideoService, r: VideoRequest): Promise<VideoResult> {
+  if (r.image || r.references?.length) throw new KieSkip("kie.ai takes pictures only by web address here, so this video goes to the next service");
+  const input: Record<string, unknown> = { prompt: r.prompt, generate_audio: true };
+  if (r.aspect) input.aspect_ratio = r.aspect;
+  if (r.resolution) input.resolution = r.resolution;
+  if (r.duration) input.duration = Math.min(15, Math.max(1, Math.round(r.duration)));
+  const got = await kieRun({ key: svc.apiKey, model: svc.model, input, signal: r.signal, onProgress: r.onProgress });
+  return { bytes: await kieDownload(got.urls[0], MAX_BYTES, r.signal), mime: "video/mp4", model: svc.model, provider: "kie", costUsd: got.costUsd };
+}
+
+/**
+ * OpenRouter's video API — https://openrouter.ai/docs/guides/overview/multimodal/video-generation.md :
+ * POST {base}/videos { model, prompt, duration, resolution, aspect_ratio, frame_images, input_references } → 202
+ * { id, polling_url, status }; GET {base}/videos/{id} → status pending | in_progress | completed | failed, `error`,
+ * `usage.cost` (USD); GET {base}/videos/{id}/content?index=0 with the same Bearer key downloads the clip.
+ */
+async function viaOpenRouter(svc: VideoService, r: VideoRequest): Promise<VideoResult> {
+  const auth = { authorization: `Bearer ${svc.apiKey}` };
+  const body: Record<string, unknown> = { model: svc.model, prompt: r.prompt };
+  if (r.duration) body.duration = Math.min(15, Math.max(1, Math.round(r.duration)));
+  if (r.aspect) body.aspect_ratio = r.aspect;
+  if (r.resolution) body.resolution = r.resolution;
+  const dataUrl = (p: { mime: string; data: Buffer }) => ({ type: "image_url", image_url: { url: `data:${p.mime};base64,${p.data.toString("base64")}` } });
+  if (r.image) body.frame_images = [{ ...dataUrl(r.image), frame_type: "first_frame" }];
+  else if (r.references?.length) body.input_references = r.references.map(dataUrl);
+  const start = await fetch(`${svc.baseUrl}/videos`, { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify(body), signal: r.signal ? AbortSignal.any([r.signal, AbortSignal.timeout(60_000)]) : AbortSignal.timeout(60_000) });
+  if (!start.ok) throw new Error(`OpenRouter answered ${start.status}: ${await short(start)}`);
+  const id = ((await start.json()) as { id?: string }).id;
+  if (!id) throw new Error("OpenRouter did not return a job id");
+  const began = Date.now();
+  r.onProgress?.(0);
+  while (Date.now() - began < POLL_LIMIT_MS) {
+    await wait(pollDelay(began), r.signal);
+    const res = await fetch(`${svc.baseUrl}/videos/${encodeURIComponent(id)}`, { headers: auth, signal: r.signal ? AbortSignal.any([r.signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000) });
+    if (res.status >= 500 || res.status === 429) continue;
+    if (!res.ok) throw new Error(`OpenRouter answered ${res.status}: ${await short(res)}`);
+    const j = (await res.json()) as { status?: string; error?: unknown; usage?: { cost?: number } };
+    if (j.status === "failed" || j.status === "cancelled" || j.status === "expired") throw new Error(`OpenRouter could not make the video: ${typeof j.error === "string" ? j.error : (j.error as { message?: string })?.message ?? j.status}`);
+    if (j.status === "completed") {
+      r.onProgress?.(100);
+      // The key goes only to OpenRouter's own address (the documented content route).
+      const bytes = await download(`${svc.baseUrl}/videos/${encodeURIComponent(id)}/content?index=0`, r.signal, auth);
+      return { bytes, mime: "video/mp4", model: svc.model, provider: "openrouter", costUsd: typeof j.usage?.cost === "number" ? j.usage.cost : null };
+    }
+    r.onProgress?.(null);
+  }
+  throw new Error("the video took too long; OpenRouter may still finish it, but I stopped waiting");
+}
+
 /** Demo mode only: a few seconds of a test pattern made locally with ffmpeg. Costs nothing. */
 async function viaDemo(r: VideoRequest): Promise<VideoResult> {
   const dir = mkdtempSync(path.join(tmpdir(), "sklubot-video-"));
@@ -171,30 +235,24 @@ async function viaDemo(r: VideoRequest): Promise<VideoResult> {
 }
 
 /**
- * Wave 7 (spec 08 A3): every configured video API, in the order the provider chain tries them (the preferred one first,
- * as videoService() picks it, then the others). Prices: none is documented in the responses we use before the call, so
- * an estimate comes only from VIDEO_PRICE_USD (per video, set by the admin); otherwise the price is unknown and the
- * user is asked.
+ * Wave 7 (spec 08 A3) and the media combiner: every configured video API, in the order the provider chain tries them.
+ * VIDEO_PROVIDER still picks a single one (xai | gemini | kie | openrouter | demo | off). Prices: kie.ai, OpenRouter
+ * and xAI report the real cost after the call; before it, a ceiling is reserved (mediacost.ts) unless VIDEO_PRICE_USD.
  */
 export function videoServices(): VideoService[] {
-  const first = videoService();
-  if (!first) return [];
-  if (first.id === "demo") return [first];
   const e = process.env;
   const want = (e.VIDEO_PROVIDER ?? "").trim().toLowerCase();
-  if (want === "xai" || want === "gemini") return [first];
-  const others: VideoService[] = [];
-  const xaiKey = e.VIDEO_XAI_API_KEY || e.XAI_API_KEY;
-  if (first.id !== "xai" && xaiKey) others.push({ id: "xai", label: "xAI", model: e.XAI_VIDEO_MODEL || "grok-imagine-video-1.5", baseUrl: (e.XAI_BASE_URL || "https://api.x.ai/v1").replace(/\/$/, ""), apiKey: xaiKey });
-  if (first.id !== "gemini" && e.GEMINI_API_KEY) others.push({ id: "gemini", label: "Google Gemini", model: e.GEMINI_VIDEO_MODEL || "gemini-omni-1.2-flash", baseUrl: (e.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com").replace(/\/$/, ""), apiKey: e.GEMINI_API_KEY });
-  return [first, ...others];
+  if (want === "off" || want === "none") return [];
+  if (want === "demo") return e.DEMO_MODE === "1" ? [{ id: "demo", label: "Demo", model: "demo-video", baseUrl: "", apiKey: "" }] : [];
+  if ((DEFAULT_VIDEO_ORDER as string[]).includes(want)) { const one = serverVideo(want as VideoProviderId); return one ? [one] : []; }
+  return videoOrder().map(serverVideo).filter((v): v is VideoService => !!v);
 }
 export const videoPriceEstimate = (): number | null => { const v = Number(process.env.VIDEO_PRICE_USD); return Number.isFinite(v) && v > 0 ? v : null; };
 
 export async function generateVideo(r: VideoRequest, via?: VideoService): Promise<VideoResult> {
   const svc = via ?? videoService();
   if (!svc) throw new Error("no video service is configured on this server");
-  const v = svc.id === "xai" ? await viaXai(svc, r) : svc.id === "gemini" ? await viaGemini(svc, r) : await viaDemo(r);
+  const v = svc.id === "xai" ? await viaXai(svc, r) : svc.id === "gemini" ? await viaGemini(svc, r) : svc.id === "kie" ? await viaKie(svc, r) : svc.id === "openrouter" ? await viaOpenRouter(svc, r) : await viaDemo(r);
   // L30: the IPTC "generated by AI" marker in the MP4's metadata (aivideo.ts); other formats come back unchanged.
   return { ...v, bytes: labelAiVideo(v.bytes, v.mime) };
 }

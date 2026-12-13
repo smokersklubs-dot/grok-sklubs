@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "revision": 1,
+  "title": "Synthetic geometry qualification",
+  "materials": [
+    {
+      "id": "clay",
+      "color": "#bca48d",
+      "metallic": 0,
+      "roughness": 0.65
+    }
+  ],
+  "objects": [
+    {
+      "id": "box",
+      "name": "box",
+      "shape": "box",
+      "material": "clay",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "locked": true
+    },
+    {
+      "id": "sphere",
+      "name": "sphere",
+      "shape": "sphere",
+      "material": "clay",
+      "position": [
+        2,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "locked": false
+    },
+    {
+      "id": "cylinder",
+      "name": "cylinder",
+      "shape": "cylinder",
+      "material": "clay",
+      "position": [
+        4,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "locked": false
+    }
+  ],
+  "animation": {
+    "name": "Slide",
+    "duration": 2,
+    "tracks": [
+      {
+        "object": "sphere",
+        "keys": [
+          {
+            "time": 0,
+            "position": [
+              2,
+              0,
+              0
+            ]
+          },
+          {
+            "time": 2,
+            "position": [
+              2,
+              1,
+              0
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

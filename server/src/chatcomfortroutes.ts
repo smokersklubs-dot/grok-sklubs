@@ -12,13 +12,12 @@ import { bell, clearBell, markBellRead } from "./notifyrules.js";
 import { OFFICE_EXT, OFFICE_LIMITS, OfficeError, officePreview } from "./officepreview.js";
 import { a4Html, capturePage, CaptureError, lineDiff, standaloneHtml } from "./pageextras.js";
 import { pageFiles, pageVersions, type PageFile } from "./pagefiles.js"; import { currentHtml } from "./pagestore.js"; import { A4_CSP } from "./pagea4.js";
-import { fail } from "./routeinput.js";
+import { body as json, fail } from "./routeinput.js";
 import { tr } from "./i18n.js";
 import { bots, pages, publicBot, rows, type BotRecord, type UserRecord } from "./store.js";
 import { exportBot, importBot, BotFileError } from "./botfile.js"; import { registerConvShareRoutes } from "./convshareroutes.js"; import { registerPageKeepRoutes } from "./pagekeeproutes.js"; import { registerModelPlusRoutes } from "./modelplusroutes.js"; // L157, L150
 
 type E = { Variables: { user: UserRecord } };
-const json = async (c: Context<E>) => (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
 /** Refusals in the owner's language (French texts in comfort7i18n.ts). */
 const no = (c: Context<E>, status: Parameters<typeof fail>[0], text: string): never => fail(status, tr(c.get("user").locale, text));
 const guardIn = (c: Context<E>) => async <T>(run: () => T | Promise<T>): Promise<T> => {

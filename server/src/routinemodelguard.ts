@@ -71,7 +71,7 @@ export function failingModel(bot: BotRecord): { label: string; reason: string } 
 
 /** scheduler.ts fireRoutine: true when this due run is skipped because its model is failing. */
 export function skipForFailingModel(r: RoutineRecord, bot: BotRecord, byHand: boolean): boolean {
-  if (byHand || r.trigger !== "cron") return false;
+  if (byHand || r.trigger !== "cron" || automationOf(r.id).mode !== "ai") return false;
   const sick = failingModel(bot);
   if (!sick) {
     const user = users.byId(bot.userId);

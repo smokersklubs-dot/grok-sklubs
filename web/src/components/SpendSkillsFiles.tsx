@@ -5,6 +5,7 @@ import { create } from "zustand";
 import { api, enc, errText } from "../api";
 import { tn, useT, type Key } from "../i18n";
 import { useStore } from "../store";
+import { mergeStarterDraft } from "../lib/starterDraft";
 import { money, relTime, shortDate } from "../lib/format";
 import { renderMarkdown } from "../lib/markdown";
 import type { Attachment, Bot, Card, JournalEntry, Payment, Routine, Rule, RulesState, SharedPage, TaskIdea, VaultItem } from "../types";
@@ -308,7 +309,6 @@ export function FirstTaskIdeas({ bot }: { bot: Bot }) {
   const [ideas, setIdeas] = useState<TaskIdea[] | null>(null);
   const [source, setSource] = useState<"mail" | "default">("default");
   const [useMail, setUseMail] = useState(false);
-  const [sending, setSending] = useState<string | null>(null);
   const hasMail = useStore((s) => (s.native?.accounts ?? []).some((a) => (a.app === "gmail" || a.app === "outlook") && a.status === "ready"));
   useEffect(() => {
     let dead = false;
@@ -316,16 +316,17 @@ export function FirstTaskIdeas({ bot }: { bot: Bot }) {
     return () => { dead = true; };
   }, [useMail]);
   if (!ideas?.length) return null;
-  const pick = async (idea: TaskIdea) => {
-    setSending(idea.title);
-    try { await api("POST", `/bots/${bot.id}/messages`, { text: idea.prompt }); } catch (e) { useStore.getState().showToast(errText(e)); } finally { setSending(null); }
+  const pick = (idea: TaskIdea) => {
+    const s = useStore.getState();
+    s.setDraft(bot.id, mergeStarterDraft(s.drafts[bot.id] ?? "", idea.prompt));
+    s.focusComposer();
   };
   return (
     <section className="ideas" aria-label={t("ideas.title")}>
       <p className="ideas-title"><Icon name="bulb" size={14} /> {t(source === "mail" ? "ideas.fromMail" : "ideas.title")}</p>
       <div className="ideas-grid">
         {ideas.map((i) => (
-          <button key={i.title} type="button" className="idea" disabled={sending !== null} onClick={() => void pick(i)}>
+          <button key={i.title} type="button" className="idea" onClick={() => pick(i)} title={i.prompt}>
             <span className="idea-kind chip">{t(i.kind === "once" ? "ideas.once" : "ideas.recurring")}</span>
             <span className="idea-title">{i.title}</span>
             <span className="idea-why muted small">{i.why}</span>

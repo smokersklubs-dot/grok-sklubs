@@ -1,0 +1,62 @@
+{
+  "forms": 18,
+  "colors": 12,
+  "variants": 216,
+  "renderKind": "illustrated",
+  "sheets": [
+    {
+      "id": "01-06-pastels",
+      "file": "01-06-pastels.png",
+      "sha256": "25ea812035b9317e12140288f81622bdb80ac06102d561eeee3c317fefc7c17d",
+      "bytes": 2131285
+    },
+    {
+      "id": "07-12-pastels",
+      "file": "07-12-pastels.png",
+      "sha256": "f417eec5e38e56decb88e90ef70d4bb8b6285d5f9ecfc1853c605074db0e6a0e",
+      "bytes": 2143730
+    },
+    {
+      "id": "13-18-pastels",
+      "file": "13-18-pastels.png",
+      "sha256": "c9ca9a5024614097ea2198384acb722e90e3962533ef156e0c2d5e6b0b87cb18",
+      "bytes": 2112373
+    },
+    {
+      "id": "01-06-vivid",
+      "file": "01-06-vivid.png",
+      "sha256": "25f2d414846a9ca953ac94a5c3bcd83921ad4e24460af2345aeeffd2249d88d4",
+      "bytes": 2206262
+    },
+    {
+      "id": "01-06-contrast",
+      "file": "01-06-contrast.png",
+      "sha256": "2abdd9ea00f50519cbc7214f24bbfcc4a52992dff31c4c3072aab0d01605930d",
+      "bytes": 2130983
+    },
+    {
+      "id": "07-12-vivid",
+      "file": "07-12-vivid.png",
+      "sha256": "2e60244def20cf909e5055d8ac2e01b5bdb87052179518e830b43f5ee60f4818",
+      "bytes": 2365022
+    },
+    {
+      "id": "07-12-contrast",
+      "file": "07-12-contrast.png",
+      "sha256": "4aa2446160611fe791e3639ecf07ed27fed1be41591bb32bd6cb2bfe897642c7",
+      "bytes": 2389353
+    },
+    {
+      "id": "13-18-vivid",
+      "file": "13-18-vivid.png",
+      "sha256": "1be1eb0ee23dab16ccb84fc51903e0c71bf84e965ac0fa5d253546b230075e7a",
+      "bytes": 2263424
+    },
+    {
+      "id": "13-18-contrast",
+      "file": "13-18-contrast.png",
+      "sha256": "64e26f967f0d88e21354a8a8ebc935296b01a29ed4e0488078cefab8c0c1c905",
+      "bytes": 2301025
+    }
+  ]
+}

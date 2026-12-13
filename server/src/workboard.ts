@@ -35,7 +35,7 @@ import {
   type Acceptance, type BoardFile, type BoardIdea, type BoardState, type BoardTask, type BoardView, type IdeaProgress, type IdeaUrgency, type RecapItem,
 } from "./workboardtypes.js";
 import { checkMeta, executorFor, modelSets, noteExecutor, openDecisions, roles, setMeta, taskMetaView } from "./workboardroles.js";
-import { deliveryBrief, deliveryView, interceptDone, onDeliveryEnd, sweepDeliveries } from "./workboardpr.js";
+import { deliveryBrief, deliveryView, interceptDone, onDeliveryEnd, sweepDeliveries, workspacePreparing } from "./workboardpr.js";
 
 q.run(`CREATE TABLE IF NOT EXISTS board_tasks (
   id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
@@ -432,7 +432,7 @@ export const ideas = {
 
 // ── Running: a task is a goal of its bot (agent/goals.ts) ───────────────────────────────────────────────────────────
 const RUNNING_STATES = "('running', 'review')";
-const ready = (r: TaskRow, at: number) => r.armed && r.state === "waiting" && (!r.start_at || r.start_at <= at) && depsOf(r.id).every((d) => taskRow(d)?.state === "done");
+const ready = (r: TaskRow, at: number) => !workspacePreparing(r.id) && r.armed && r.state === "waiting" && (!r.start_at || r.start_at <= at) && depsOf(r.id).every((d) => taskRow(d)?.state === "done");
 
 /** What the bot is told in the first round: the task, its files (copied into its library), what its deps produced. */
 export function taskBrief(r: TaskRow, files: string[]): string {

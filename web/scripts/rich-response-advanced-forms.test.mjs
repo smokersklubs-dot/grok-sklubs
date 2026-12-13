@@ -1,0 +1,13 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {parseRichResponse} from '../src/rich-response/contract.ts';
+import {scoreQuiz,summarizePoll} from '../src/rich-response/quiz-poll.ts';
+import {createDraft,saveDraft,activeSteps,previewReplacement} from '../src/rich-response/form-workflow.ts';
+import {formTemplate,responseDashboard} from '../src/rich-response/form-templates.ts';
+const quiz={type:'quiz',title:'Quiz',questions:[{id:'q',prompt:'2+2?',options:['3','4'],correct:1,explanation:'2+2=4',points:2}]};
+const poll={type:'poll',title:'Poll',question:'Choose',options:['A','B']};
+test('registered quiz and poll, weighted scoring and invalid keys',()=>{assert.deepEqual(parseRichResponse({version:1,blocks:[quiz,poll]}).blocks,[quiz,poll]);assert.equal(scoreQuiz(quiz,{q:1}).earned,2);assert.equal(scoreQuiz(quiz,{}).complete,false);assert.throws(()=>parseRichResponse({version:1,blocks:[{...quiz,questions:[{...quiz.questions[0],correct:5}]}]}));});
+test('poll aggregation and empty result',()=>{assert.deepEqual(summarizePoll(poll,[0,1,1]).points.map(p=>p.value),[1,2]);assert.equal(summarizePoll(poll,[]).total,0);assert.throws(()=>summarizePoll(poll,[2]));});
+test('adaptive draft filters hidden answers and checks revisions',()=>{const f=formTemplate('feedback');const next={...f,steps:[{title:'Rating',fields:[f.steps[0].fields[0]]},{title:'Comment',fields:[f.steps[0].fields[1]]}]};const d=createDraft(next,{comment:{op:'eq',fieldId:'rating',value:'Low'}});assert.deepEqual(activeSteps(d.workflow,{rating:'High'}),[0]);const saved=saveDraft(d,0,{rating:'High',comment:'hidden'});assert.equal(Object.hasOwn(saved.answers,'comment'),false);assert.throws(()=>saveDraft(saved,0,{}));assert.throws(()=>createDraft(next,{rating:{op:'eq',fieldId:'comment',value:'x'}}));});
+test('replacement preview drops altered field answers without mutating draft',()=>{const f=formTemplate('feedback');const d=saveDraft(createDraft(f),0,{rating:'High',comment:'OK'});const changed={...f,steps:[{...f.steps[0],fields:[{...f.steps[0].fields[0],label:'New rating'},f.steps[0].fields[1]]}]};const p=previewReplacement(d,1,changed);assert.deepEqual(p.dropped,['rating']);assert.equal(d.answers.rating,'High');});
+test('template dashboard uses supplied responses only',()=>{const r=responseDashboard(formTemplate('feedback'),[{rating:'High'},{rating:'Low'}]);assert.equal(r.total,2);assert.deepEqual(r.sections[0].chart.points.map(p=>p.value),[1,0,1]);});

@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {parseRichResponse} from '../src/rich-response/contract.ts';
+import {distanceKm,routeLengthKm,createProjection,clusterPoints,zoneContains,compareZones} from '../src/rich-response/geo-math.ts';
+import {importGeoJSON,exportGeoJSON} from '../src/rich-response/geo-io.ts';
+const ring=[[0,0],[2,0],[2,2],[0,2],[0,0]];
+const g={type:'map',title:'Synthetic map',attribution:'Synthetic test geometry',points:[{id:'p',label:'A',category:'test',position:[1,1],value:5}],zones:[{id:'z',label:'Zone',polygons:[[ring]],value:8}],routes:[{id:'r',label:'Direct',coordinates:[[0,0],[1,0]],kind:'straight'}]};
+test('map and choropleth admitted to registry',()=>{for(const type of ['map','choropleth'])assert.deepEqual(parseRichResponse({version:1,blocks:[{...g,type}]}).blocks[0],{...g,type});});
+test('geodesic distances and route length',()=>{assert.equal(distanceKm([0,0],[0,0]),0);assert.ok(Math.abs(distanceKm([0,0],[1,0])-111.195)<.001);assert.ok(Math.abs(routeLengthKm([[0,0],[1,0],[2,0]])-222.39)<.002);assert.throws(()=>distanceKm([0,91],[0,0]));});
+test('polygon holes and territory aggregation',()=>{const hole=[[.8,.8],[1.2,.8],[1.2,1.2],[.8,1.2],[.8,.8]];assert.equal(zoneContains([1,1],[[ring,hole]]),false);assert.equal(zoneContains([.5,.5],[[ring,hole]]),true);assert.deepEqual(compareZones(g),[{id:'z',label:'Zone',value:8,count:1,sum:5}]);});
+test('projection, clustering and local GeoJSON roundtrip',()=>{const p=createProjection(g);assert.ok(p([1,1]).every(Number.isFinite));assert.equal(clusterPoints(g.points,p)[0].points.length,1);const next=importGeoJSON(exportGeoJSON(g),g.title,g.attribution);assert.deepEqual(next.points[0].position,[1,1]);assert.deepEqual(next.zones[0].polygons,[[ring]]);assert.equal(next.routes[0].kind,'straight');});
+test('reject invalid coordinates, open rings and missing attribution',()=>{for(const bad of [{...g,attribution:''},{...g,points:[{...g.points[0],position:[181,0]}]},{...g,zones:[{...g.zones[0],polygons:[[[[0,0],[2,0],[2,2],[0,2]]]]}]}])assert.throws(()=>parseRichResponse({version:1,blocks:[bad]}));});

@@ -19,6 +19,7 @@ function read(): RoomSizes {
  */
 export function useStudioLayout(root: RefObject<HTMLElement | null>) {
   const [mode, setMode] = useState<RoomMode>("medium");
+  const [landscape, setLandscape] = useState(false);
   const [sizes, setSizes] = useState<RoomSizes>(read);
   const watched = useRef<{ el: Element; stop: () => void } | null>(null);
   // The editor renders its room only once the montage is loaded: start watching as soon as the element exists.
@@ -26,22 +27,32 @@ export function useStudioLayout(root: RefObject<HTMLElement | null>) {
     const el = root.current;
     if (!el || watched.current?.el === el) return;
     watched.current?.stop();
+    const short = window.matchMedia("(max-height: 599px)");
     const measure = () => {
       const w = el.getBoundingClientRect().width;
-      setMode(w < 720 ? "phone" : w < 1180 ? "medium" : "wide");
+      // The desktop inspector needs 600px of height. Use the same editing tools
+      // in sheets on a short screen and keep the preview beside the tracks.
+      setLandscape(short.matches && w >= 560);
+      setMode(short.matches || w < 720 ? "phone" : w < 1180 ? "medium" : "wide");
     };
     measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const watch = new ResizeObserver(measure);
-    watch.observe(el);
-    watched.current = { el, stop: () => watch.disconnect() };
+    const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    watch?.observe(el);
+    short.addEventListener("change", measure);
+    watched.current = { el, stop: () => {
+      watch?.disconnect();
+      short.removeEventListener("change", measure);
+    } };
   });
-  useEffect(() => () => watched.current?.stop(), []);
+  useEffect(() => () => {
+    watched.current?.stop();
+    watched.current = null;
+  }, []);
   const resize = (key: keyof RoomSizes, value: number) => setSizes(s => {
     const next = { ...s, [key]: value };
     try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* private mode */ }
     return next;
   });
   const style = { "--room-bin": sizes.bin + "px", "--room-inspector": sizes.inspector + "px", "--room-timeline": sizes.timeline + "px" } as CSSProperties;
-  return { mode, sizes, resize, style };
+  return { mode, landscape, sizes, resize, style };
 }
