@@ -115,6 +115,31 @@ export function executorFor(t: { id: string; user_id: string; bot_id: string | n
 /** Records who runs it and why (called when it starts). */
 export function noteExecutor(taskId: string, e: Executor) { writeMeta({ ...metaOf(taskId), exec_reason: e.reason }); }
 
+/**
+ * The coordinator (v1 dispatch): the least-loaded agent bot of the account — running board work
+ * (states running/review, review excluded from the load like the per-bot cap), then open missions;
+ * the main bot wins ties; hidden bots never. Null only when the account has no agent bot at all.
+ * Used after explicit bots and role holders (executorFor), never instead of them.
+ */
+export function pickCoordinatorBot(userId: string): string | null {
+  const candidates = bots.list(userId, true).filter((b) => b.kind === "agent" && !b.hidden);
+  if (!candidates.length) return null;
+  const primaryId = bots.primary(userId)?.id ?? null;
+  const loadOf = (botId: string): number => {
+    const board = q.get<{ n: number }>("SELECT COUNT(*) AS n FROM board_tasks WHERE bot_id = ? AND state IN ('running', 'review') AND state != 'review'", botId)!.n;
+    let missions = 0;
+    try { missions = q.get<{ n: number }>("SELECT COUNT(*) AS n FROM missions WHERE bot_id = ? AND status IN ('draft','waiting','running','decision','paused','blocked')", botId)!.n; } catch { /* pre-048 fixture databases */ }
+    return board + missions;
+  };
+  let best: string | null = null;
+  let bestLoad = Infinity;
+  for (const b of candidates) {
+    const load = loadOf(b.id);
+    if (load < bestLoad || (load === bestLoad && b.id === primaryId)) { best = b.id; bestLoad = load; }
+  }
+  return best;
+}
+
 /** T10: the task's model, else its role's, else "" (the bot's own choices apply). */
 export function taskModelOf(t: { id: string; user_id: string }): { model: string; from: "task" | "role" | "bot" } {
   const m = metaOf(t.id);
@@ -174,7 +199,7 @@ export function openDecisions(userId: string): BoardDecision[] {
     "SELECT id, user_id, title, state, note, bot_id, armed, priority, chantier_id FROM board_tasks WHERE user_id = ? AND (state IN ('review', 'blocked') OR (state = 'waiting' AND armed = 1)) ORDER BY priority, created_at", userId)) {
     if (t.state === "review") out.push({ taskId: t.id, title: t.title, kind: "review", why: "" });
     else if (t.state === "blocked") out.push({ taskId: t.id, title: t.title, kind: "blocked", why: t.note });
-    else if (!t.chantier_id && !executorFor(t).botId) out.push({ taskId: t.id, title: t.title, kind: "nobody", why: "" });
+    else if (!t.chantier_id && !executorFor(t).botId && !pickCoordinatorBot(userId)) out.push({ taskId: t.id, title: t.title, kind: "nobody", why: "" }); // the coordinator takes it when the account has any agent bot
   }
   return out.slice(0, 50);
 }

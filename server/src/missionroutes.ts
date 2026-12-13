@@ -15,7 +15,7 @@ import { tr } from "./i18n.js";
 import { fail, body, HttpError } from "./routeinput.js";
 import { emit } from "./bus.js";
 import { botAccess } from "./workspaces.js";
-import { pickCoordinatorBot } from "./workboard.js";
+import { pickCoordinatorBot } from "./workboardroles.js";
 import { creations, slugOf } from "./agent/creations.js";
 import { isInlineImage, isInlineVideo, mimeOf, openLibraryFile } from "./computer.js";
 import { textAtDigest } from "./botfileops.js";

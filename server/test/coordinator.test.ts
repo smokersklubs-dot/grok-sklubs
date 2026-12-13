@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-// Coordinator assignment (workboard.ts pickCoordinatorBot): a task or mission without a bot goes
+// Coordinator assignment (workboardroles.ts pickCoordinatorBot): a task or mission without a bot goes
 // to the least-loaded agent bot of the account — after explicit bots and pinned roles, never over
 // the per-bot running cap.
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-coord-"));
@@ -22,7 +22,7 @@ const { api } = await import("../src/routes.js");
 const { q } = await import("../src/db.js");
 const { SESSION_COOKIE } = await import("../src/auth.js");
 const { board } = await import("../src/workboard.js");
-const { roles } = await import("../src/workboardroles.js");
+const { roles, pickCoordinatorBot } = await import("../src/workboardroles.js");
 const { bots } = await import("../src/store.js");
 import type { TurnRequest } from "../src/llm/types.js";
 
@@ -104,6 +104,10 @@ test("at the per-bot cap everywhere, the task stays waiting and unassigned", asy
   const launched = board.launch(userA, [task.id]);
   assert.equal(launched[0].state, "waiting");
   assert.equal(launched[0].botId, null);
+});
+
+test("an account with no agent bot gets no coordinator pick", async () => {
+  assert.equal(pickCoordinatorBot("user-inconnu"), null);
 });
 
 test("a mission created without botId is taken by the coordinator (main bot on a tie)", async () => {

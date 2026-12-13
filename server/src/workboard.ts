@@ -34,7 +34,7 @@ import {
   ACCEPTANCES, BOARD_STATES, IDEA_PROGRESS, IDEA_URGENCIES,
   type Acceptance, type BoardFile, type BoardIdea, type BoardState, type BoardTask, type BoardView, type IdeaProgress, type IdeaUrgency, type RecapItem,
 } from "./workboardtypes.js";
-import { checkMeta, executorFor, modelSets, noteExecutor, openDecisions, roles, setMeta, taskMetaView } from "./workboardroles.js";
+import { checkMeta, executorFor, modelSets, noteExecutor, openDecisions, pickCoordinatorBot, roles, setMeta, taskMetaView } from "./workboardroles.js";
 import { deliveryBrief, deliveryView, interceptDone, onDeliveryEnd, sweepDeliveries, workspacePreparing } from "./workboardpr.js";
 
 q.run(`CREATE TABLE IF NOT EXISTS board_tasks (
@@ -448,26 +448,6 @@ export function taskBrief(r: TaskRow, files: string[]): string {
     "When it is done, mark the goal complete with evidence (what you produced and where). If you cannot finish, mark it blocked with the reason.",
     loc && loc !== "en" ? `Answer the owner in ${languageName(loc)}.` : "",
   ].filter(Boolean).join("\n\n");
-}
-
-/** The coordinator: the least-loaded agent bot of the account (running board work, then open missions; the main bot wins ties). */
-export function pickCoordinatorBot(userId: string): string | null {
-  const candidates = bots.list(userId, true).filter((b) => b.kind === "agent" && !b.hidden);
-  if (!candidates.length) return null;
-  const primaryId = bots.primary(userId)?.id ?? null;
-  const loadOf = (botId: string): number => {
-    const board = q.get<{ n: number }>(`SELECT COUNT(*) AS n FROM board_tasks WHERE bot_id = ? AND state IN ${RUNNING_STATES} AND state != 'review'`, botId)!.n;
-    let missions = 0;
-    try { missions = q.get<{ n: number }>("SELECT COUNT(*) AS n FROM missions WHERE bot_id = ? AND status IN ('draft','waiting','running','decision','paused','blocked')", botId)!.n; } catch { /* pre-048 fixture databases */ }
-    return board + missions;
-  };
-  let best: string | null = null;
-  let bestLoad = Infinity;
-  for (const b of candidates) {
-    const load = loadOf(b.id);
-    if (load < bestLoad || (load === bestLoad && b.id === primaryId)) { best = b.id; bestLoad = load; }
-  }
-  return best;
 }
 
 function dispatch(r: TaskRow) {
