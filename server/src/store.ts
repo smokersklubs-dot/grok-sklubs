@@ -5,6 +5,7 @@ import { q } from "./db.js"; import { isAssumed } from "./policyassume.js"; impo
 import { pauses } from "./pauses.js"; import { UNNAMED_BOT_AUTONOMY } from "./botdefaults.js";
 import { emit } from "./bus.js"; import { unreadThreads } from "./threadseen.js";
 import { tr } from "./i18n.js";
+import { linkApprovalDecision } from "./agent/missionlinks.js";
 import type { ChatMessage } from "./llm/types.js";
 import {
   AVATAR_COLORS, AVATAR_SHAPES,
@@ -660,6 +661,7 @@ const toApproval = (r: any): ApprovalRecord => ({ id: r.id, botId: r.bot_id, use
 export const approvals = {
   create(botId: string, userId: string, generation: number, seq: number, tool: string, id = newId("apr"), actionHash: string | null = null): ApprovalRecord {
     q.run("INSERT INTO approvals (id, bot_id, user_id, seq, generation, tool, created_at, action_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", id, botId, userId, seq, generation, tool, now(), actionHash);
+    try { linkApprovalDecision(id, botId, generation, seq); } catch { /* the mission trail must never break the approval */ }
     return approvals.byId(id)!;
   },
   /**
