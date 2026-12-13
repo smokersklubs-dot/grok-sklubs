@@ -12,7 +12,7 @@
 import type { StudioStory } from "./videostudio.js";
 import { clipLength, MAX_PROJECT_SECONDS, type StudioClip } from "./studioclips.js";
 import { colorProps, layerFamily, numericProps, type StudioLayer, type StudioLayerKey } from "./studiolayers.js";
-import { effectDefaults, studioEffectIds, type StudioEffect, type StudioEffectId } from "./studioeffects.js";
+import { cleanGrade, effectDefaults, gradeKeys, validGrade, type StudioGrade, studioEffectIds, type StudioEffect, type StudioEffectId } from "./studioeffects.js";
 import { buildPreset, placementOf, type GridPlace } from "./studiomotionpresets.js";
 import { parseSubtitleText, type ParsedCue } from "./studiosubtitleparse.js";
 import { platformSpecs, safeAreaOf, studioPlatforms, type StudioPlatform } from "./studioplatforms.js";
@@ -366,6 +366,7 @@ function applyOne(s: StudioStory, o: StudioOp, newId: () => string): string {
       const target = effectsOf(s, o.target);
       const fx: StudioEffect = { id, ...effectDefaults[id], ...(typeof o.amount === "number" ? { amount: o.amount } : {}),
         ...(o.color ? { color: o.color } : {}), ...(o.color2 ? { color2: o.color2 } : {}), ...(typeof o.speed === "number" ? { speed: o.speed } : {}),
+        ...(id === "grade" && o.grade !== undefined ? { grade: gradeOf(o.grade) } : {}),
         seed: typeof o.seed === "number" ? Math.floor(o.seed) : Math.floor(Math.abs(Math.sin((target.list?.length ?? 0) + id.length * 97 + filmLength(s)) * 1e6)) };
       target.save([...(target.list ?? []), fx]);
       return `Added the ${id} effect to ${o.target}.`;
@@ -375,7 +376,16 @@ function applyOne(s: StudioStory, o: StudioOp, newId: () => string): string {
       const list = [...(target.list ?? [])];
       if (!list[index]) fail(`${o.target} has ${list.length} effect(s); "index" starts at 0.`);
       if (o.op === "effect_remove") list.splice(index, 1);
-      else for (const k of ["amount", "color", "color2", "speed", "seed"] as const) if (o[k] !== undefined) (list[index] as unknown as Record<string, unknown>)[k] = o[k];
+      else {
+        for (const k of ["amount", "color", "color2", "speed", "seed"] as const) if (o[k] !== undefined) (list[index] as unknown as Record<string, unknown>)[k] = o[k];
+        // Grade sliders are merged into the ones already set; a slider at 0 goes back to neutral.
+        if (o.grade !== undefined) {
+          if (list[index].id !== "grade") fail(`Effect ${index} is ${list[index].id}: "grade" sliders only exist on the grade effect.`);
+          const merged = cleanGrade({ ...(list[index].grade ?? {}), ...gradeOf(o.grade) });
+          list[index] = { ...list[index], ...(Object.keys(merged).length ? { grade: merged } : { grade: undefined }) };
+          if (!list[index].grade) delete list[index].grade;
+        }
+      }
       target.save(list);
       return o.op === "effect_remove" ? `Removed effect ${index} of ${o.target}.` : `Adjusted effect ${index} of ${o.target}.`;
     }
@@ -450,6 +460,12 @@ function applyOne(s: StudioStory, o: StudioOp, newId: () => string): string {
     default:
       return fail(`Unknown operation "${o.op}". Operations: platform, add_layer, add_clip, add_shot, update, delete, duplicate, move, trim, split, order, caption_set, caption_delete, keyframe, delete_keyframe, move_keyframe, preset, preset_update, break_apart, effect_add, effect_set, effect_remove, batch, captions, brand, film.`);
   }
+}
+
+/** The grade sliders of an operation: only known names, each a number from -1 to 1. */
+function gradeOf(input: unknown): StudioGrade {
+  if (!validGrade(input)) fail(`"grade" holds sliders from -1 to 1 among: ${gradeKeys.join(", ")}.`);
+  return input;
 }
 
 /** Rebuilds a preset group with new inputs, length or place (the hold changes, not the entrance or exit). */

@@ -18,7 +18,7 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 | 4 | Légendes et sous-titres | 3 | 3 | 0 | 3 | 0 | 9 |
 | 5 | Effets visuels | 3 | 0 | 0 | 4 | 0 | 7 |
 | 6 | Transitions | 1 | 0 | 1 | 2 | 0 | 4 |
-| 7 | Étalonnage professionnel | 1 | 1 | 0 | 13 | 0 | 15 |
+| 7 | Étalonnage professionnel | 6 | 1 | 0 | 8 | 0 | 15 |
 | 8 | Superposition et compositing | 7 | 0 | 1 | 2 | 1 | 11 |
 | 9 | Animation et images clés | 2 | 1 | 1 | 2 | 0 | 6 |
 | 10 | Vitesse et contrôle temporel | 2 | 0 | 0 | 4 | 0 | 6 |
@@ -42,7 +42,7 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 | 28 | Gestion des projets | 2 | 1 | 0 | 1 | 0 | 4 |
 | 29 | Export professionnel | 2 | 1 | 0 | 1 | 0 | 4 |
 | 30 | Réseaux sociaux | 0 | 2 | 0 | 1 | 0 | 3 |
-| | **Total** | **58** | **34** | **6** | **57** | **9** | **164** |
+| | **Total** | **63** | **34** | **6** | **52** | **9** | **164** |
 
 ## Correspondance avec les commandes illustratives
 
@@ -160,12 +160,12 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 | Outil | État | Priorité | Commande bot | Moteur | Interface | Tests | Lacunes / remarque |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Looks de film (neutre, chaud, ciné, noir et blanc doux) (`f07.looks`) | existant qualifié | P1 | `video_studio_edit:film` | `studiopresets.ts`, `studioPresets.ts` | `StudioFilmPanel.tsx` | `studio-presets.test.ts`, `studio-motion.test.ts` | — |
+| Exposition et contraste (`f07.exposure-contrast`) | existant qualifié | P1 | `video_studio_edit:effect_add`, `video_studio_edit:effect_set` | `studioGrade.ts`, `studioeffects.ts` | `StudioGraphics.tsx` | `studio-motion.test.ts`, `studio-grade.test.mjs`, `studio-phone.test.mjs`, `studio-pipeline-e2e.test.ts` | Effet « grade » (sRVB 8 bits). Export réel rejoué : écart moyen 2,85/255 avec la prédiction de la fonction (13 déc. 2026). Appareil réel non testé. |
+| Luminosité et saturation (`f07.saturation-brightness`) | existant qualifié | P1 | `video_studio_edit:effect_add`, `video_studio_edit:effect_set` | `studioGrade.ts`, `studioeffects.ts` | `StudioGraphics.tsx` | `studio-motion.test.ts`, `studio-grade.test.mjs`, `studio-phone.test.mjs`, `studio-pipeline-e2e.test.ts` | Effet « grade » (sRVB 8 bits). Export réel rejoué : écart moyen 2,85/255 avec la prédiction de la fonction (13 déc. 2026). Appareil réel non testé. |
+| Température et teinte (`f07.temperature-tint`) | existant qualifié | P1 | `video_studio_edit:effect_add`, `video_studio_edit:effect_set` | `studioGrade.ts`, `studioeffects.ts` | `StudioGraphics.tsx` | `studio-motion.test.ts`, `studio-grade.test.mjs`, `studio-phone.test.mjs`, `studio-pipeline-e2e.test.ts` | Effet « grade » (sRVB 8 bits). Export réel rejoué : écart moyen 2,85/255 avec la prédiction de la fonction (13 déc. 2026). Appareil réel non testé. |
+| Hautes lumières et ombres (`f07.highlights-shadows`) | existant qualifié | P1 | `video_studio_edit:effect_add`, `video_studio_edit:effect_set` | `studioGrade.ts`, `studioeffects.ts` | `StudioGraphics.tsx` | `studio-motion.test.ts`, `studio-grade.test.mjs`, `studio-phone.test.mjs`, `studio-pipeline-e2e.test.ts` | Effet « grade » (sRVB 8 bits). Export réel rejoué : écart moyen 2,85/255 avec la prédiction de la fonction (13 déc. 2026). Appareil réel non testé. |
+| Blancs et noirs (`f07.blacks-whites`) | existant qualifié | P1 | `video_studio_edit:effect_add`, `video_studio_edit:effect_set` | `studioGrade.ts`, `studioeffects.ts` | `StudioGraphics.tsx` | `studio-motion.test.ts`, `studio-grade.test.mjs`, `studio-phone.test.mjs`, `studio-pipeline-e2e.test.ts` | Effet « grade » (sRVB 8 bits). Export réel rejoué : écart moyen 2,85/255 avec la prédiction de la fonction (13 déc. 2026). Appareil réel non testé. |
 | Duotone, poster, mono, vignette (pseudo-étalonnage par effets) (`f07.grade-effects`) | existant à raccorder | P1 | `video_studio_edit:effect_add` | `studioeffects.ts` | — | `studio-motion.test.ts` | à faire : export-réel. Ne remplace pas un étalonnage. |
-| Exposition et contraste (`f07.exposure-contrast`) | manquant | P1 | — | — | — | — | Aucune commande de couleur par clip. Le calque d'effet global et la chaîne d'effets sont la base d'accueil possible. |
-| Luminosité et saturation (`f07.saturation-brightness`) | manquant | P1 | — | — | — | — | Aucune commande de couleur par clip. Le calque d'effet global et la chaîne d'effets sont la base d'accueil possible. |
-| Température et teinte (`f07.temperature-tint`) | manquant | P1 | — | — | — | — | Aucune commande de couleur par clip. Le calque d'effet global et la chaîne d'effets sont la base d'accueil possible. |
-| Hautes lumières et ombres (`f07.highlights-shadows`) | manquant | P1 | — | — | — | — | Aucune commande de couleur par clip. Le calque d'effet global et la chaîne d'effets sont la base d'accueil possible. |
-| Blancs et noirs (`f07.blacks-whites`) | manquant | P1 | — | — | — | — | Aucune commande de couleur par clip. Le calque d'effet global et la chaîne d'effets sont la base d'accueil possible. |
 | Courbes RGB (`f07.rgb-curves`) | manquant | P1 | — | — | — | — | Aucune commande de couleur par clip. Le calque d'effet global et la chaîne d'effets sont la base d'accueil possible. |
 | HSL (`f07.hsl`) | manquant | P1 | — | — | — | — | Aucune commande de couleur par clip. Le calque d'effet global et la chaîne d'effets sont la base d'accueil possible. |
 | Roues colorimétriques (`f07.wheels`) | manquant | P1 | — | — | — | — | Aucune commande de couleur par clip. Le calque d'effet global et la chaîne d'effets sont la base d'accueil possible. |

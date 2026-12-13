@@ -370,3 +370,36 @@ test("export to TikTok and YouTube with render.py: MP4 at the platform's size, 3
   const renders = runs.filter(r => r.template === "render.py");
   console.log(`[e2e] ${renders.length} renders in ${((Date.now() - started) / 1000).toFixed(0)} s (${renders.map(r => r.seconds.toFixed(0) + " s").join(", ")}) for ${ready.seconds} s of film; estimate shown: ${jobs.map(j => j.estimate).join(", ")} s`);
 });
+
+test("colour grade: the real export (Chromium + FFmpeg) matches what the grade function predicts on the ungraded export", { skip: mustRun("tools", renderMissing), timeout: 1_200_000 }, async () => {
+  const { gradePixels } = await import("../../web/src/lib/studioGrade.ts");
+  const grade = { exposure: 0.35, contrast: 0.25, saturation: 0.3, temperature: 0.5, shadows: 0.4 };
+  const current = story();
+  const saved = await call("POST", `/bots/${bot.id}/video-studio`, { key, version: ready!.version, story: { ...current, effects: [{ id: "grade", amount: 1, seed: 3, grade }] } });
+  assert.equal(saved.status, 200, JSON.stringify(saved.json));
+  const batch = await call("POST", `/bots/${bot.id}/studio-mp4-batch`, { name, version: saved.json.version, platforms: ["tiktok"], narration: false });
+  assert.equal(batch.status, 202, JSON.stringify(batch.json));
+  let jobs: any[] = [];
+  for (const end = Date.now() + 18 * 60_000; Date.now() < end;) {
+    jobs = (await call("GET", `/bots/${bot.id}/studio-mp4-batch?name=${name}&version=${saved.json.version}`)).json.jobs;
+    if (jobs.every(j => j.state !== "queued" && j.state !== "working")) break;
+    await new Promise(r => setTimeout(r, 1000));
+  }
+  assert.equal(jobs[0].state, "ready", jobs[0].error ?? jobs[0].state);
+  const graded = join(work, "tiktok-grade.mp4");
+  writeFileSync(graded, readLibraryFile(bot.id, jobs[0].file.path));
+  // Frames at 1 s, 108×192, raw RGB: the plain export predicted through the grade function against the graded export.
+  const raw = (file: string) => run("ffmpeg", ["-v", "error", "-ss", "1", "-i", file, "-frames:v", "1", "-vf", "scale=108:192", "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"]).stdout;
+  const plain = raw(join(work, "tiktok.mp4")), real = raw(graded);
+  assert.equal(plain.length, real.length);
+  const rgba = new Uint8ClampedArray(plain.length / 3 * 4);
+  for (let i = 0, j = 0; i < plain.length; i += 3, j += 4) { rgba[j] = plain[i]; rgba[j + 1] = plain[i + 1]; rgba[j + 2] = plain[i + 2]; rgba[j + 3] = 255; }
+  gradePixels(rgba, grade, 1);
+  let diff = 0, shift = 0, n = 0; const bias = [0, 0, 0];
+  // Captions and the progress bar are drawn after the film's effects, so only the picture above them is compared (top 100 rows of 192).
+  for (let i = 0, j = 0; i < 100 * 108 * 3; i += 3, j += 4) for (let c = 0; c < 3; c++) { bias[c] += rgba[j + c] - real[i + c]; diff += Math.abs(rgba[j + c] - real[i + c]); shift += Math.abs(plain[i + c] - real[i + c]); n++; }
+  const error = diff / n, moved = shift / n;
+  console.log(`[e2e] grade: the grade moves the export by ${moved.toFixed(1)}/255 on average; prediction vs real export: ${error.toFixed(2)}/255 (signed bias R,G,B: ${bias.map(b => (b / (n / 3)).toFixed(1)).join(", ")})`);
+  assert.ok(moved > 4, "the grade is visible in the export");
+  assert.ok(error < moved / 3 && error < 8, `export differs from the prediction by ${error.toFixed(2)}/255`);
+});

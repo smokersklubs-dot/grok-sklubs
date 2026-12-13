@@ -4,7 +4,7 @@ import { duration, validStory, type Story } from "../lib/studioStory";
 import { drawLayers, colorOf } from "../lib/studioLayers";
 import { applyEffect } from "../lib/studioEffects";
 import { defaultBrand, layerFamily, type StudioBrand, type StudioLayer } from "../../../server/src/studiolayers";
-import { effectControls, layerOnlyEffects, MAX_EFFECTS, newEffect, studioEffectIds, type StudioEffect, type StudioEffectId } from "../../../server/src/studioeffects";
+import { cleanGrade, effectControls, gradeKeys, layerOnlyEffects, MAX_EFFECTS, newEffect, studioEffectIds, type StudioEffect, type StudioEffectId } from "../../../server/src/studioeffects";
 import { buildPreset, gridPlaces, motionPresets, placementOf, presetById, presetCategories, type GridPlace, type MotionPreset, type PresetCategory, type PresetPlacement } from "../../../server/src/studiomotionpresets";
 import { safeAreaOf } from "../../../server/src/studioplatforms";
 import "./StudioGraphics.css";
@@ -87,6 +87,9 @@ function EffectsEditor({ legend, list, onLayer, disabled, onChange }: {
           <span>{tr(`studio.gfx.effect.${fx.id}`)} · {tr("studio.gfx.strength")}</span>
           <input type="range" min="0" max="1" step="0.05" value={fx.amount} onChange={e => set(i, { amount: e.target.valueAsNumber }, "amount")} />
         </label>
+        {fx.id === "grade" && gradeKeys.map(k => <label key={k}><span>{tr(`studio.grade.${k}`)}</span>
+          <input type="range" min="-1" max="1" step="0.05" value={fx.grade?.[k] ?? 0}
+            onChange={e => set(i, { grade: cleanGrade({ ...fx.grade, [k]: e.target.valueAsNumber }) }, "grade-" + k)} /></label>)}
         {effectControls[fx.id].map(c => c === "speed"
           ? <label key={c}><span>{tr("studio.gfx.speed")}</span>
             <input type="range" min="0" max="3" step="0.1" value={fx.speed ?? 1} onChange={e => set(i, { speed: e.target.valueAsNumber }, "speed")} /></label>

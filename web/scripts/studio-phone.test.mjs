@@ -177,3 +177,28 @@ test("phone: an empty sound track shows a ghost lane « Ajouter un son » that o
   assert.ok(chooser.isMultiple() === false);
   assert.deepEqual(errors, []);
 });
+
+test("phone: the colour grade sheet saves its sliders and the preview gets brighter", { skip, timeout: 120_000 }, async (t) => {
+  const { page, errors } = await open(t, { ...playwright.devices["iPhone 13"] });
+  await page.locator(".studio-room.is-phone").waitFor();
+  const mean = () => page.evaluate(() => {
+    const c = document.querySelector(".studio-viewer canvas"), x = c.getContext("2d");
+    const d = x.getImageData(0, 0, c.width, c.height).data; let n = 0, s = 0;
+    for (let i = 0; i < d.length; i += 4) { s += d[i] + d[i + 1] + d[i + 2]; n += 3; }
+    return s / n;
+  });
+  await page.locator('.studio-phone-bar [data-action="effects"]').click();
+  await page.getByRole("button", { name: /Ajouter un effet/ }).click();
+  await page.locator(".studio-gfx-card", { hasText: "Étalonnage" }).click();
+  const slider = page.locator(".studio-gfx-fx label", { hasText: "Exposition" }).locator("input");
+  await slider.waitFor();
+  const before = await mean();
+  await slider.fill("0.6");
+  await page.waitForFunction(b => {
+    const c = document.querySelector(".studio-viewer canvas"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+    let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2];
+    return s / (d.length / 4 * 3) > b + 3;
+  }, before, { timeout: 10_000 });
+  await page.waitForFunction(() => window.__studioSaves.at(-1)?.story?.effects?.[0]?.grade?.exposure === 0.6, null, { timeout: 10_000 });
+  assert.deepEqual(errors, []);
+});

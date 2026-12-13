@@ -1730,6 +1730,211 @@
    "note": ""
   },
   {
+   "id": "f07.exposure-contrast",
+   "family": 7,
+   "name": "Exposition et contraste",
+   "state": "Q",
+   "engine": [
+    "web/src/lib/studioGrade.ts",
+    "server/src/studioeffects.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioGraphics.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:effect_add",
+    "video_studio_edit:effect_set"
+   ],
+   "params": [
+    "exposure",
+    "contrast",
+    "saturation",
+    "temperature",
+    "tint",
+    "highlights",
+    "shadows",
+    "whites",
+    "blacks"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts",
+    "web/scripts/studio-grade.test.mjs",
+    "web/scripts/studio-phone.test.mjs",
+    "server/test/studio-pipeline-e2e.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Effet « grade » (sRVB 8 bits). Export réel rejoué : écart moyen 2,85/255 avec la prédiction de la fonction (13 déc. 2026). Appareil réel non testé."
+  },
+  {
+   "id": "f07.saturation-brightness",
+   "family": 7,
+   "name": "Luminosité et saturation",
+   "state": "Q",
+   "engine": [
+    "web/src/lib/studioGrade.ts",
+    "server/src/studioeffects.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioGraphics.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:effect_add",
+    "video_studio_edit:effect_set"
+   ],
+   "params": [
+    "exposure",
+    "contrast",
+    "saturation",
+    "temperature",
+    "tint",
+    "highlights",
+    "shadows",
+    "whites",
+    "blacks"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts",
+    "web/scripts/studio-grade.test.mjs",
+    "web/scripts/studio-phone.test.mjs",
+    "server/test/studio-pipeline-e2e.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Effet « grade » (sRVB 8 bits). Export réel rejoué : écart moyen 2,85/255 avec la prédiction de la fonction (13 déc. 2026). Appareil réel non testé."
+  },
+  {
+   "id": "f07.temperature-tint",
+   "family": 7,
+   "name": "Température et teinte",
+   "state": "Q",
+   "engine": [
+    "web/src/lib/studioGrade.ts",
+    "server/src/studioeffects.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioGraphics.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:effect_add",
+    "video_studio_edit:effect_set"
+   ],
+   "params": [
+    "exposure",
+    "contrast",
+    "saturation",
+    "temperature",
+    "tint",
+    "highlights",
+    "shadows",
+    "whites",
+    "blacks"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts",
+    "web/scripts/studio-grade.test.mjs",
+    "web/scripts/studio-phone.test.mjs",
+    "server/test/studio-pipeline-e2e.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Effet « grade » (sRVB 8 bits). Export réel rejoué : écart moyen 2,85/255 avec la prédiction de la fonction (13 déc. 2026). Appareil réel non testé."
+  },
+  {
+   "id": "f07.highlights-shadows",
+   "family": 7,
+   "name": "Hautes lumières et ombres",
+   "state": "Q",
+   "engine": [
+    "web/src/lib/studioGrade.ts",
+    "server/src/studioeffects.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioGraphics.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:effect_add",
+    "video_studio_edit:effect_set"
+   ],
+   "params": [
+    "exposure",
+    "contrast",
+    "saturation",
+    "temperature",
+    "tint",
+    "highlights",
+    "shadows",
+    "whites",
+    "blacks"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts",
+    "web/scripts/studio-grade.test.mjs",
+    "web/scripts/studio-phone.test.mjs",
+    "server/test/studio-pipeline-e2e.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Effet « grade » (sRVB 8 bits). Export réel rejoué : écart moyen 2,85/255 avec la prédiction de la fonction (13 déc. 2026). Appareil réel non testé."
+  },
+  {
+   "id": "f07.blacks-whites",
+   "family": 7,
+   "name": "Blancs et noirs",
+   "state": "Q",
+   "engine": [
+    "web/src/lib/studioGrade.ts",
+    "server/src/studioeffects.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioGraphics.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:effect_add",
+    "video_studio_edit:effect_set"
+   ],
+   "params": [
+    "exposure",
+    "contrast",
+    "saturation",
+    "temperature",
+    "tint",
+    "highlights",
+    "shadows",
+    "whites",
+    "blacks"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts",
+    "web/scripts/studio-grade.test.mjs",
+    "web/scripts/studio-phone.test.mjs",
+    "server/test/studio-pipeline-e2e.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Effet « grade » (sRVB 8 bits). Export réel rejoué : écart moyen 2,85/255 avec la prédiction de la fonction (13 déc. 2026). Appareil réel non testé."
+  },
+  {
    "id": "f07.grade-effects",
    "family": 7,
    "name": "Duotone, poster, mono, vignette (pseudo-étalonnage par effets)",
@@ -1754,96 +1959,6 @@
    ],
    "priority": "P1",
    "note": "Ne remplace pas un étalonnage."
-  },
-  {
-   "id": "f07.exposure-contrast",
-   "family": 7,
-   "name": "Exposition et contraste",
-   "state": "M",
-   "engine": [],
-   "ui": [],
-   "bot": [],
-   "params": [],
-   "tests": [],
-   "compute": "cpu",
-   "deps": "code SKLUBOT",
-   "cost": "local, sans coût",
-   "undo": "n/a",
-   "gaps": [],
-   "priority": "P1",
-   "note": "Aucune commande de couleur par clip. Le calque d'effet global et la chaîne d'effets sont la base d'accueil possible."
-  },
-  {
-   "id": "f07.saturation-brightness",
-   "family": 7,
-   "name": "Luminosité et saturation",
-   "state": "M",
-   "engine": [],
-   "ui": [],
-   "bot": [],
-   "params": [],
-   "tests": [],
-   "compute": "cpu",
-   "deps": "code SKLUBOT",
-   "cost": "local, sans coût",
-   "undo": "n/a",
-   "gaps": [],
-   "priority": "P1",
-   "note": "Aucune commande de couleur par clip. Le calque d'effet global et la chaîne d'effets sont la base d'accueil possible."
-  },
-  {
-   "id": "f07.temperature-tint",
-   "family": 7,
-   "name": "Température et teinte",
-   "state": "M",
-   "engine": [],
-   "ui": [],
-   "bot": [],
-   "params": [],
-   "tests": [],
-   "compute": "cpu",
-   "deps": "code SKLUBOT",
-   "cost": "local, sans coût",
-   "undo": "n/a",
-   "gaps": [],
-   "priority": "P1",
-   "note": "Aucune commande de couleur par clip. Le calque d'effet global et la chaîne d'effets sont la base d'accueil possible."
-  },
-  {
-   "id": "f07.highlights-shadows",
-   "family": 7,
-   "name": "Hautes lumières et ombres",
-   "state": "M",
-   "engine": [],
-   "ui": [],
-   "bot": [],
-   "params": [],
-   "tests": [],
-   "compute": "cpu",
-   "deps": "code SKLUBOT",
-   "cost": "local, sans coût",
-   "undo": "n/a",
-   "gaps": [],
-   "priority": "P1",
-   "note": "Aucune commande de couleur par clip. Le calque d'effet global et la chaîne d'effets sont la base d'accueil possible."
-  },
-  {
-   "id": "f07.blacks-whites",
-   "family": 7,
-   "name": "Blancs et noirs",
-   "state": "M",
-   "engine": [],
-   "ui": [],
-   "bot": [],
-   "params": [],
-   "tests": [],
-   "compute": "cpu",
-   "deps": "code SKLUBOT",
-   "cost": "local, sans coût",
-   "undo": "n/a",
-   "gaps": [],
-   "priority": "P1",
-   "note": "Aucune commande de couleur par clip. Le calque d'effet global et la chaîne d'effets sont la base d'accueil possible."
   },
   {
    "id": "f07.rgb-curves",

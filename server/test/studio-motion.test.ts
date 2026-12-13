@@ -284,3 +284,20 @@ test("bot quality check: reads the timeline, names the fix, and the platform op 
   assert.ok(!second.problems.some((p: { kind: string }) => p.kind === "loudness"));
   assert.ok((await studioCheckTool.run({ name: "artifact-video-none" }, context)).isError);
 });
+
+test("grade effect: bot adds and merges sliders, bad values are refused, a project without grade reads back unchanged", () => {
+  const film = storyFor(bot.id, base)!;
+  assert.equal(JSON.stringify(storyFor(bot.id, base)), JSON.stringify(base), "old project untouched");
+  const added = applyOps(film, [{ op: "effect_add", target: "film", effect: "grade", grade: { exposure: 0.3, contrast: 0.2 } }], ids);
+  assert.deepEqual(added.story.effects![0].grade, { exposure: 0.3, contrast: 0.2 });
+  assert.ok(storyFor(bot.id, added.story as never), "the server accepts it");
+  const merged = applyOps(added.story as never, [{ op: "effect_set", target: "film", index: 0, grade: { contrast: 0, temperature: -0.4 } }], ids);
+  assert.deepEqual(merged.story.effects![0].grade, { exposure: 0.3, temperature: -0.4 }, "0 resets a slider");
+  const cleared = applyOps(merged.story as never, [{ op: "effect_set", target: "film", index: 0, grade: { exposure: 0, temperature: 0 } }], ids);
+  assert.equal(cleared.story.effects![0].grade, undefined);
+  for (const bad of [{ exposure: 2 }, { glow: 0.5 }, { tint: "x" }, [1]])
+    assert.throws(() => applyOps(film, [{ op: "effect_add", target: "film", effect: "grade", grade: bad }], ids), OpError);
+  const other = applyOps(film, [{ op: "effect_add", target: "film", effect: "grain" }], ids);
+  assert.throws(() => applyOps(other.story as never, [{ op: "effect_set", target: "film", index: 0, grade: { exposure: 0.1 } }], ids), OpError);
+  assert.equal(storyFor(bot.id, { ...base, effects: [{ id: "grain", amount: 0.3, seed: 1, grade: { exposure: 0.1 } }] } as never), null, "grade belongs to the grade effect");
+});

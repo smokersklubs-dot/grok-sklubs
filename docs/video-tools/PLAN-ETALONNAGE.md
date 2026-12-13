@@ -1,6 +1,6 @@
 # Plan : étalonnage du Studio Vidéo
 
-État : **plan, rien n'est codé.** Il couvre les 13 outils manquants de la famille « Étalonnage professionnel » du [registre](VIDEO-TOOLS-MASTER.json). Le périmètre de [CLAUDE.md](../../CLAUDE.md) est la stabilisation : ce chantier est une nouvelle fonctionnalité, voulue par le propriétaire, à lancer sur son feu vert (phase 0 comprise).
+État : **phases 0 et 1 faites et testées** (voir « Résultats mesurés »), phases 2 à 4 à faire. Il couvre les 13 outils manquants de la famille « Étalonnage professionnel » du [registre](VIDEO-TOOLS-MASTER.json). Le périmètre de [CLAUDE.md](../../CLAUDE.md) est la stabilisation : ce chantier est une nouvelle fonctionnalité, voulue par le propriétaire, à lancer sur son feu vert (phase 0 comprise).
 
 ## Ce qui existe
 
@@ -48,6 +48,14 @@ Chaque phase met à jour le registre (état, tests, commande bot) et ne passe un
 
 Phase 0 : un chantier court, bloquant pour les suivantes. Phases 1 à 4 : indépendantes entre elles après la 0 ; ordre proposé ci-dessus (valeur utilisateur décroissante).
 
+## Résultats mesurés (13 décembre 2026)
+
+- Effet `grade` : neuf curseurs de -1 à 1 (exposition, contraste, saturation, température, teinte, hautes lumières, ombres, blancs, noirs). Le bot les règle par `effect_add` et `effect_set {grade}` (fusion, 0 remet un curseur à neutre). Un projet sans `grade` se relit à l'identique.
+- Calcul : tables de 256 entrées, une passe par image. Mesure en Node sur ce conteneur, avec d'autres processus actifs : environ 11 ms par image en 540×960 et 37 ms en 1080×1920. Le budget d'une image à 30 i/s est de 33 ms ; **la performance sur téléphone reste non mesurée.** Les masques d'ombres et de hautes lumières sont calculés sur la luminance de l'image source, avant exposition.
+- Aperçu : test Chromium (iPhone 13 émulé), le curseur d'exposition éclaircit le canevas et le brouillon enregistré contient la valeur.
+- Export réel (Chromium + FFmpeg) : la fonction de grade appliquée à l'export non gradué prédit l'export gradué avec un écart moyen de 2,85/255 (biais signé R, G, B : 1,7, 1,1, 1,0) sur la partie haute de l'image ; le grade déplace l'image de 8,8/255 en moyenne. L'écart restant n'est pas décomposé (compression, sous-échantillonnage des couleurs et double passage). Les sous-titres, la barre de progression et l'étiquette IA sont dessinés après les effets du film : le grade ne les colore pas.
+- Non fait : courbes, HSL, roues, LUT, scopes (phases 2 à 4), appareil réel, HDR.
+
 ## Décision attendue du propriétaire
 
-Lancer la phase 0 ? Et la portée visée : réglages de base seuls (phases 0-1) ou jusqu'aux courbes, roues et LUT (phases 0-3) ?
+Poursuivre avec les phases 2 et 3 (courbes, HSL, roues, LUT) ?
