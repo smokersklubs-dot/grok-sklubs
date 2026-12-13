@@ -22,8 +22,9 @@ import { BOT_API_SCOPES, type BotApiKeyView, type BotApiKeysView, type BotApiSco
  *
  * A key belongs to ONE bot of ONE account and is made by its owner in the bot's settings. It is shown once
  * (`sk_bot_` + 32 random bytes, base64url); only its SHA-256 is stored, with its first characters for display. It carries
- * scopes: `read` (the bot's info and its conversation: messages and replies only), `write` (send it a message), `tasks`
- * (give it a goal). There is deliberately no scope for approvals, deletion, settings, the vault, connectors, other bots or
+ * scopes: `read` (the bot's info, its conversation — messages and replies only — its board tasks and missions),
+ * `write` (send it a message, pause/resume it), `tasks` (give it a goal, add and launch a board task). There is
+ * deliberately no scope for approvals, deletion, settings, the vault, connectors, other bots or
  * the account: no route of this file reaches them, and an approval is only ever answered by the owner in the app.
  *
  * What a program sends is never the owner's word (agent/loop.ts submitApiMessage, agent/authorize.ts): its message is
@@ -268,6 +269,87 @@ export function readTask(c: Caller, id: string) {
   return { task: taskView(g) };
 }
 
+// ── Pilotage v2 (2026-12-13): the bot's board tasks, its missions, and pause — same scopes, same refusals ────────
+// (never approvals, deletion, settings, the vault or another bot: a key still reaches only its own bot.)
+
+const boardTaskView = (t: any) => ({
+  id: t.id, title: t.title, description: t.description ?? "", state: t.state, priority: t.priority,
+  botId: t.botId ?? null, createdAt: t.createdAt ?? null, updatedAt: t.updatedAt ?? null,
+});
+
+/** The board tasks that run (or ran) on this bot: its own and the ones a role gave it. Words and states only. */
+export async function listBoardTasks(c: Caller) {
+  requireScope(c, "read");
+  const { board } = await import("./workboard.js");
+  const tasks = board.view(c.user.id).tasks
+    .filter((t) => t.botId === c.bot.id || t.executorId === c.bot.id)
+    .map(boardTaskView);
+  return { tasks };
+}
+
+function cleanTitle(c: Caller, raw: unknown): string {
+  if (typeof raw !== "string" || !raw.trim()) throw new BotApiError(400, "title", tr(c.user.locale, "Send a non-empty \"title\"."));
+  if (raw.length > 200) throw new BotApiError(413, "too_long", tr(c.user.locale, "\"title\" is too long ({n} characters at most).", { n: 200 }));
+  return screenSecrets(raw.trim(), c.user.locale).text;
+}
+
+/**
+ * Adds a task to the bot's work board and launches it, like createTask starts a goal: the bot works on it
+ * across rounds, approvals still apply, the owner sees it on the board and can stop it. If the board cannot
+ * start it right now (caps), the task stays created, waiting, and `launched` says so.
+ */
+export async function createBoardTask(c: Caller, o: { title?: unknown; description?: unknown; priority?: unknown }) {
+  requireScope(c, "tasks");
+  const title = cleanTitle(c, o.title);
+  let description = "";
+  if (o.description !== undefined && o.description !== null && o.description !== "") {
+    if (typeof o.description !== "string") throw new BotApiError(400, "description", tr(c.user.locale, "Send \"description\" as text."));
+    if (o.description.length > 20_000) throw new BotApiError(413, "too_long", tr(c.user.locale, "\"description\" is too long ({n} characters at most).", { n: 20_000 }));
+    description = screenSecrets(o.description.trim(), c.user.locale).text;
+  }
+  const priority = o.priority === undefined || o.priority === null ? undefined : Math.min(5, Math.max(1, Math.floor(Number(o.priority)) || 3));
+  assertCanWork(c);
+  const { board, BoardError } = await import("./workboard.js");
+  try {
+    const { task, warning } = board.create(c.user.id, { title, description: description || undefined, botId: c.bot.id, ...(priority ? { priority } : {}) });
+    audit(c.user.id, "channel", `${c.bot.name}: board task set through the API key "${c.key.name}" — ${clip(title, 120)}`, c.bot.id);
+    let launched = true;
+    try { board.launch(c.user.id, [task.id]); } catch { launched = false; }
+    const after = board.get(c.user.id, task.id) ?? task;
+    return { task: boardTaskView(after), launched, warning: warning || null };
+  } catch (err) {
+    if (err instanceof BoardError) {
+      const msg = err.message.replace(/\{(\w+)\}/g, (_m, k) => String(err.vars[k] ?? ""));
+      throw new BotApiError(err.status, "board", msg);
+    }
+    throw err;
+  }
+}
+
+interface MissionRow { id: string; title: string; status: string; progress: number | null; updated_at: number; created_at: number }
+/** The missions this bot is responsible for (its account's missions table): titles and progress only. */
+export function listMissions(c: Caller) {
+  requireScope(c, "read");
+  let rows: MissionRow[] = [];
+  try {
+    rows = q.all<MissionRow>(
+      "SELECT id, title, status, progress, updated_at, created_at FROM missions WHERE user_id = ? AND bot_id = ? ORDER BY updated_at DESC LIMIT 100",
+      c.user.id, c.bot.id,
+    );
+  } catch { /* a database that predates missions (048): the bot simply has none to list */ }
+  return { missions: rows.map((r) => ({ id: r.id, title: r.title, status: r.status, progress: r.progress, createdAt: r.created_at, updatedAt: r.updated_at })) };
+}
+
+/** Pause (or resume) this bot alone, exactly like the owner's pause button for one bot (agent/pause.ts). */
+export async function setBotPaused(c: Caller, pausedFlag: boolean) {
+  requireScope(c, "write");
+  const { setPause } = await import("./agent/pause.js");
+  const r = setPause(c.user, "bot", c.bot.id, pausedFlag, c.bot.name);
+  audit(c.user.id, "channel", `${c.bot.name}: ${pausedFlag ? "paused" : "resumed"} through the API key "${c.key.name}"`, c.bot.id);
+  const fresh = bots.byId(c.bot.id) ?? c.bot;
+  return { paused: !!pauses.of(fresh), stopped: r.stopped, released: r.released };
+}
+
 export type ReplyStatus = "working" | "done" | "no_reply" | "needs_approval" | "paused";
 /**
  * Where the answer to message `seq` stands: the bot's messages after it in the same conversation, up to the next message
@@ -363,7 +445,7 @@ export function registerBotApi(api: Hono<any>, mcp: (c: Context, caller: Caller)
   api.get("/v1/bot", handle((c) => c.json(botInfo(callerOf(c)))));
   api.get("/v1/bot/messages", handle((c) => c.json(readMessages(callerOf(c), { after: c.req.query("after"), thread: c.req.query("thread"), limit: c.req.query("limit") }))));
   // A retry key (botapiretry.ts): the same request sent again within a day is answered from the first one, nothing is sent twice.
-  const once = async (c: Context, route: string, run: (caller: Caller, b: Record<string, unknown>) => Record<string, unknown>) => {
+  const once = async (c: Context, route: string, run: (caller: Caller, b: Record<string, unknown>) => Record<string, unknown> | Promise<Record<string, unknown>>) => {
     const caller = callerOf(c);
     const b = await jsonBody(c);
     const hash = sha256(JSON.stringify(b));
@@ -371,7 +453,7 @@ export function registerBotApi(api: Hono<any>, mcp: (c: Context, caller: Caller)
     if (found.state === "invalid") throw new BotApiError(400, "retry_key", tr(caller.user.locale, "The Idempotency-Key header must be 1 to 128 visible characters."));
     if (found.state === "mismatch") throw new BotApiError(409, "retry_key_reused", tr(caller.user.locale, "This Idempotency-Key was already used for a different request."));
     if (found.state === "replay") return c.json({ ...found.response, replayed: true }, 202);
-    const out = run(caller, b);
+    const out = await run(caller, b);
     if (found.state === "fresh") keepRetry(caller.key.id, route, found.retryKey, hash, out);
     return c.json(out, 202);
   };
@@ -379,6 +461,12 @@ export function registerBotApi(api: Hono<any>, mcp: (c: Context, caller: Caller)
   api.get("/v1/bot/messages/:seq/wait", handle(async (c) => c.json(await waitReply(callerOf(c), Number(c.req.param("seq")), c.req.query("timeout"), c.req.raw.signal))));
   api.post("/v1/bot/tasks", handle((c) => once(c, "tasks", (caller, b) => createTask(caller, b))));
   api.get("/v1/bot/tasks/:taskId", handle((c) => c.json(readTask(callerOf(c), c.req.param("taskId") ?? ""))));
+  // Pilotage v2: the board tasks, the missions, pause/resume (same key, same scopes).
+  api.get("/v1/bot/board-tasks", handle(async (c) => c.json(await listBoardTasks(callerOf(c)))));
+  api.post("/v1/bot/board-tasks", handle((c) => once(c, "board-tasks", (caller, b) => createBoardTask(caller, b))));
+  api.get("/v1/bot/missions", handle((c) => c.json(listMissions(callerOf(c)))));
+  api.post("/v1/bot/pause", handle((c) => once(c, "pause", (caller) => setBotPaused(caller, true))));
+  api.post("/v1/bot/resume", handle((c) => once(c, "resume", (caller) => setBotPaused(caller, false))));
   // The MCP control server (botmcp.ts): Streamable HTTP, stateless, POST only (no server-initiated stream to offer).
   api.post("/v1/mcp", handle(async (c) => mcp(c, callerOf(c))));
   api.on(["GET", "DELETE"], "/v1/mcp", handle((c) => { callerOf(c); return c.json({ error: "Method not allowed.", code: "method" }, 405, { allow: "POST" }); }));

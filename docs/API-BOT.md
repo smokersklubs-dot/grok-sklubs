@@ -66,6 +66,9 @@ Un programme n'est **jamais toi** :
 ## Pause, plafonds, mode hébergé
 
 - **Pause** : un bot en pause refuse les messages et objectifs de l'API (`409`, code `paused`) — rien n'est mis en file.
+  Avec la permission `write`, un programme peut aussi mettre **son** bot en pause ou le relancer (`POST /v1/bot/pause`,
+  `POST /v1/bot/resume`, outils MCP `pause_bot` / `resume_bot`, CLI `sklubot pause|resume`) — exactement comme le bouton
+  Pause du bot, sans toucher aux pauses de section ou de compte.
 - **Plafonds d'usage** (`docs/PLAFONDS.md`) : le travail venu de l'API compte comme **travail sans surveillance**
   (personne ne regarde un programme travailler, et un programme peut boucler). Un plafond « sans surveillance » ou
   « tout » atteint refuse donc l'API (`429`, code `usage_cap`, avec `resetAt`), alors que tes propres messages passent
@@ -95,6 +98,11 @@ Réponses en JSON ; une erreur est `{ "error": "phrase", "code": "code_stable" }
 | GET | `/v1/bot/messages/:seq/wait` | `read` | `?timeout=0…120` | `{ status, seq, thread, replies, reply }` |
 | POST | `/v1/bot/tasks` | `tasks` | `{ objective, thread?, maxRounds? }` | `202 { seq, thread, task: { id, objective, status, rounds, maxRounds, summary, reason, thread } }` |
 | GET | `/v1/bot/tasks/:id` | `tasks` | – | `{ task }` (seulement un objectif donné par l'API à ce bot) |
+| GET | `/v1/bot/board-tasks` | `read` | – | `{ tasks: [{ id, title, description, state, priority, botId, createdAt, updatedAt }] }` (les tâches du Tableau menées par ce bot) |
+| POST | `/v1/bot/board-tasks` | `tasks` | `{ title, description?, priority? (1…5) }` | `202 { task, launched, warning }` — la tâche est créée sur le Tableau du bot et lancée ; `launched: false` si elle attend son tour (plafonds) |
+| GET | `/v1/bot/missions` | `read` | – | `{ missions: [{ id, title, status, progress, createdAt, updatedAt }] }` (les missions dont ce bot est responsable) |
+| POST | `/v1/bot/pause` | `write` | `{}` | `202 { paused: true, stopped, released }` — comme le bouton Pause de ce bot seul |
+| POST | `/v1/bot/resume` | `write` | `{}` | `202 { paused, stopped, released }` — une pause de section ou de compte reste en vigueur |
 | POST | `/v1/mcp` | selon l'outil | JSON-RPC MCP | voir plus bas |
 
 - `from` : `owner` (toi), `bot`, `api`, `member` (membre d'un espace), `voice`, `other`. Seuls les messages et réponses
@@ -113,7 +121,8 @@ Réponses en JSON ; une erreur est `{ "error": "phrase", "code": "code_stable" }
 
 Un programme qui n'est pas sûr que sa demande est arrivée (coupure réseau, délai dépassé) peut la renvoyer sans
 risquer un doublon : il ajoute l'en-tête `Idempotency-Key` (1 à 128 caractères visibles, par exemple un identifiant
-de tâche) à `POST /api/v1/bot/messages` ou `POST /api/v1/bot/tasks`.
+de tâche) à `POST /api/v1/bot/messages`, `POST /api/v1/bot/tasks`, `POST /api/v1/bot/board-tasks`, `POST /api/v1/bot/pause`
+ou `POST /api/v1/bot/resume`.
 
 - La même clé avec le même corps, dans les 24 heures : le bot ne reçoit rien de plus, et la réponse est celle du
   premier appel, avec `"replayed": true`.
@@ -154,7 +163,7 @@ curl -s "$BASE/bot/tasks/goal_…" -H "Authorization: Bearer $CLE"
 
 `https://ton-sklubot.exemple/api/v1/mcp`, transport **Streamable HTTP** (sans session : chaque requête est authentifiée
 par la clé ; `GET` répond 405, ce que la spécification permet à un serveur qui n'ouvre pas de flux de lui-même). Construit
-avec le SDK MCP officiel pour TypeScript (`@modelcontextprotocol/sdk`). Exactement **cinq outils**, rien d'autre :
+avec le SDK MCP officiel pour TypeScript (`@modelcontextprotocol/sdk`). Exactement **dix outils**, rien d'autre :
 
 | Outil | Permission | Ce qu'il fait |
 |---|---|---|
@@ -163,10 +172,17 @@ avec le SDK MCP officiel pour TypeScript (`@modelcontextprotocol/sdk`). Exacteme
 | `wait_reply` | `read` | `{ seq, timeout_seconds? (≤ 55) }` → comme `GET …/wait` |
 | `read_messages` | `read` | `{ after?, thread?, limit? }` → comme `GET /v1/bot/messages` |
 | `create_task` | `tasks` | `{ objective, max_rounds?, thread? }` → comme `POST /v1/bot/tasks` |
+| `list_board_tasks` | `read` | `{}` → comme `GET /v1/bot/board-tasks` |
+| `create_board_task` | `tasks` | `{ title, description?, priority? }` → comme `POST /v1/bot/board-tasks` |
+| `list_missions` | `read` | `{}` → comme `GET /v1/bot/missions` |
+| `pause_bot` | `write` | `{}` → comme `POST /v1/bot/pause` |
+| `resume_bot` | `write` | `{}` → comme `POST /v1/bot/resume` |
 
 Une clé ne voit que les outils que ses permissions permettent (`list_bots` toujours). Les outils acceptent un `bot_id`
-facultatif : un autre bot que celui de la clé est refusé. Pas de clé « de compte » : pour piloter plusieurs bots, crée une
-clé par bot et ajoute un serveur par bot dans ton client (le plus petit périmètre possible pour chaque clé).
+facultatif : un autre bot que celui de la clé est refusé. Pour piloter **plusieurs** bots depuis un seul client, il existe
+en plus le jeton d'équipe (`/api/v1/team/mcp`, créé dans l'application : un jeton par compte, `bot_id` obligatoire sur
+chaque outil, mêmes permissions — c'est lui que `sklubot mcp` relaie quand `SKLUBOT_TEAM_KEY` est défini). Le périmètre
+par bot reste le plus petit : une clé par programme, avec le moins de permissions possible.
 
 ### Claude Code
 
@@ -235,6 +251,49 @@ Documentation : <https://cursor.com/docs/context/mcp>. Dans `~/.cursor/mcp.json`
 ```
 
 L'onglet **Accès API** montre ces extraits prêts à copier, avec la clé juste créée ou `sk_bot_…` à remplacer.
+
+## Ligne de commande (« sklubot »)
+
+Depuis ton ordinateur (terminal, script, cron, autre agent), la commande sans écran du dépôt couvre le même
+périmètre que l'API REST, avec la clé du bot (`SKLUBOT_KEY`) :
+
+```sh
+export SKLUBOT_URL="https://ton-sklubot.exemple"   # la base, sans /api/v1
+export SKLUBOT_KEY="sk_bot_…"                      # la clé du bot (Réglages du bot → Accès API)
+
+node scripts/sklubot.mjs whoami
+node scripts/sklubot.mjs ask "Fais-moi le point sur les factures en retard." --timeout 60
+node scripts/sklubot.mjs send "…"
+node scripts/sklubot.mjs wait <seq> --timeout 30
+node scripts/sklubot.mjs messages --after 40
+node scripts/sklubot.mjs task "Classer les factures de mars"
+node scripts/sklubot.mjs board "Relire le devis" --priority 2
+node scripts/sklubot.mjs board-tasks
+node scripts/sklubot.mjs missions
+node scripts/sklubot.mjs pause
+node scripts/sklubot.mjs resume
+```
+
+Codes de sortie : 0 fait · 1 refus ou échec (la phrase du serveur sur stderr) · 2 mauvais usage · 3 la réponse
+attend encore (seq sur stdout pour `ask`/`wait`). La sortie est du texte ou du JSON selon la commande.
+
+Pour les clients MCP qui démarrent un serveur local plutôt qu'HTTP, le pont stdio du serveur relaie
+`tools/list` et `tools/call` vers `/api/v1/mcp` (ou `/api/v1/team/mcp` si `SKLUBOT_TEAM_KEY` est défini — le
+jeton d'équipe multi-bots). Exemple pour Claude Code ou Codex (commande + environnement dans la config) :
+
+```json
+{
+  "mcpServers": {
+    "sklubot": {
+      "command": "npm",
+      "args": ["exec", "-w", "server", "--", "tsx", "src/mcpbridge.ts"],
+      "env": { "SKLUBOT_URL": "https://ton-sklubot.exemple", "SKLUBOT_API_KEY": "sk_bot_…" }
+    }
+  }
+}
+```
+
+Sur un serveur construit, le pont est `node server/dist/mcpbridge.js` (`npm run mcp:bridge -w server` en développement).
 
 ## Sécurité, en bref
 
