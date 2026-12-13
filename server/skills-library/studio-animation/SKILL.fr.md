@@ -18,5 +18,8 @@ Chaque plan conserve son champ `style`. Ajoute `technique` au plan à animer. Ch
 | Personnage dont l’expression change | `expressive-character` |
 | Tableau animé par couches | `moving-paint` |
 | Croquis qui apparaît en accéléré | `doodle-timelapse` |
+| Affiche lavande avec un mot en italique et un cristal animé | `amethyst` |
+
+Améthyste (Amethyst) fonctionne dans le Studio. Préfère un format vertical et une phrase courte par plan. Vise 3 à 6 mots, en laissant au moins le temps de dire la phrase. Pour une voix fournie, garde les prises, les respirations et les repères existants. N’ajoute pas de deuxième voix. Le titre animé par défaut met le mot le plus long en valeur. Un titre personnalisé reste prioritaire. Vérifie le rythme, les changements de plan, la fin de la voix et le fichier de la version demandée. Relis le statut avant de relancer un rendu. Aucune publication sans accord.
 
 Pour animer une photo du client, utilise son fichier déjà présent dans `uploads/` comme `media`. Pour une démonstration scientifique, vérifie que les formes visibles illustrent réellement l’argument. Une construction spécifique peut nécessiter un schéma fourni par l’utilisateur. Place le commentaire dans `text` et laisse les pistes de voix et de musique au minutage prévu. Si la personne demande un MP4, utilise `video_studio_render` sur la version enregistrée. Vérifie que le fichier livré s’ouvre et que le mouvement et le son correspondent au montage.

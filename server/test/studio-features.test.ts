@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { clipLength, sourceAt, validClips } from "../src/studioclips.js";
+import { clipLength, sourceAt, validClips, levelAt } from "../src/studioclips.js";
 import { platformSpecs, studioPlatforms, validPlatform, safeAreaOf } from "../src/studioplatforms.js";
 import { captionLines, remapWords, validWordStyle, validWords, wordsFromCaptions, wordsFromSpeech, type StudioWord } from "../src/studiowords.js";
 import { duckBreakpoints, duckGain, speechSpans, validDucking } from "../src/studioducking.js";
@@ -158,4 +158,45 @@ test("applying cuts moves the words with the picture", () => {
   const moved = (result as any).words as StudioWord[];
   assert.equal(moved.length, 3);
   assert.ok(Math.abs(moved[1].start - (2 - 1.3)) < 1e-6);
+});
+
+test("compositing survives bot edits, splitting, saving and reopening only on the owning desktop", async () => {
+  const { applyOps, describeStory } = await import("../src/studioops.js");
+  storeBytes("feat-owner", "uploads", "screen.mp4", Buffer.from("fixture"));
+  const c = { id: "guest", kind: "visual", name: "Guest", path: "uploads/screen.mp4", start: 1, inPoint: 0, outPoint: 5 };
+  const story = storyFor("feat-owner", { ...base, clips: [c] })!;
+  const chroma = { color: "#00ff00", tolerance: .25, softness: .1, spill: .5 };
+  const set = { chroma, crop: { left: .1, right: .2, top: .08, bottom: 0 }, shape: "diamond", blend: "screen", rotation: -45, flipX: true };
+  const edited = applyOps(story, [
+    { op: "update", id: c.id, set },
+    { op: "keyframe", id: c.id, at: 1.5, property: "rotation", value: 120 },
+    { op: "split", id: c.id, at: 3 },
+  ], () => "guest2").story;
+  const saved = storyFor("feat-owner", JSON.parse(JSON.stringify(edited)))!;
+  assert.equal(saved.clips?.length, 2);
+  assert.equal(saved.clips?.[0].keys?.[0].rotation, 120);
+  for (const clip of saved.clips!) assert.deepEqual({ ...clip, ...set }, clip);
+  assert.match(JSON.stringify(describeStory(saved, 2)), /#00ff00/);
+  assert.equal(storyFor("feat-other", saved), null);
+  const cleared = applyOps(saved, [{ op: "update", id: c.id, set: { chroma: null, flipX: false } }], () => "x").story;
+  assert.equal(cleared.clips![0].chroma, undefined);
+  assert.equal(cleared.clips![0].flipX, undefined);
+  assert.deepEqual(cleared.clips![1].chroma, chroma);
+  for (const patch of [{ crop: { ...set.crop, left: .81 } }, { rotation: NaN }, { rotation: -361 }, { flipY: 1 }, { blend: "copy" }, { shape: "url" },
+    { keys: [{ t: 0, rotation: 361 }] }, ...[null, {}, { ...chroma, color: "red" }, { ...chroma, extra: 1 },
+      { ...chroma, tolerance: -1 }, { ...chroma, softness: Infinity }, { ...chroma, spill: 1.2 }].map(chroma => ({ chroma }))]) {
+    assert.equal(validClips([{ ...c, ...patch }]), false);
+  }
+  for (const [k,v] of Object.entries(set)) assert.equal(validClips([{ ...c, kind: "audio", [k]: v }]), false);
+});
+
+test("audio levels follow the source through speed and trims and are bounded", () => {
+  const levels = [{ t: 2, gain: 0 }, { t: 4, gain: 1 }, { t: 6, gain: .5 }];
+  const c = { id: "sound", kind: "audio", name: "Music", path: "audio/song.wav", start: 5, inPoint: 2, outPoint: 6, speed: 2, levels };
+  storeBytes("feat-owner", "audio", "song.wav", Buffer.from("fixture"));
+  assert.deepEqual(storyFor("feat-owner", { ...base, clips: [c] })?.clips?.[0].levels, levels);
+  assert.deepEqual([4,5,5.5,6,6.5,7,8].map(t => levelAt(levels, sourceAt(c, t))), [0,0,.5,1,.75,.5,.5]);
+  for (const bad of [[], [...levels].reverse(), [...levels, ...levels], [{ t: 0, gain: 1.01 }], [{ t: -1, gain: 1 }], Array.from({length: 33}, (_, t) => ({t, gain: 1}))])
+    assert.equal(validClips([{ ...c, levels: bad }]), false);
+  assert.equal(validClips([{ ...c, kind: "visual", path: "uploads/screen.mp4" }]), false);
 });

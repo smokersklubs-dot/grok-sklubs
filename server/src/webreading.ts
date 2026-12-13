@@ -49,16 +49,17 @@ export function registerReader(api: Hono<any>) {
 }
 
 class ReaderError extends Error {
-  constructor(message: string, readonly status: 400 | 422) { super(message); }
+  constructor(message: string, readonly status: 400 | 403 | 422) { super(message); }
 }
 
-export async function readPublicPage(rawUrl: string, parent: AbortSignal) {
+export async function readPublicPage(rawUrl: string, parent: AbortSignal, allowed?: (url: URL) => boolean) {
   const signal = AbortSignal.any([parent, AbortSignal.timeout(15000)]);
   let url = new URL(rawUrl);
 
   for (let hop = 0; hop < 6; hop++) {
     if (!["https:", "http:"].includes(url.protocol) || url.username || url.password || url.href.length > 3000)
       throw new ReaderError("Adresse web invalide.", 400);
+    if (allowed && !allowed(url)) throw new ReaderError("Adresse non autorisée.", 403);
     const res = await guardedFetch(url, {
       signal,
       redirect: "manual",

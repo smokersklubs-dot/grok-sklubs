@@ -55,7 +55,7 @@ export function StudioFilmPanel({ bot, story, fr, editable, busy, solo, onSolo, 
     <fieldset className="studio-panel-group" disabled={busy || !editable}>
       <legend>{tr("studio.film.music")}</legend>
       {story.audio ? <p className="studio-music-name">♪ {story.audio.split("/").pop()!.replace(/\.[a-z0-9]{2,4}$/i, "")}</p>
-        : <p className="studio-picker-hint">{tr("studio.film.noMusic")}</p>}
+        : !editable && <p className="studio-picker-hint">{tr("studio.film.noMusic")}</p>}
       {editable && <div className="studio-actions">
         <label className="btn btn-small studio-file-pick">
           {tr("studio.film.importMusic")}

@@ -1,7 +1,8 @@
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useCallback, useEffect, useMemo } from "react";
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { readingInsets } from "../readingInsets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CallPanel } from "../components/CallPanel";
 import { CardView } from "../components/Cards";
@@ -23,6 +24,7 @@ export function ChatScreen() {
   const { c } = useTheme();
   const t = useT();
   const insets = useSafeAreaInsets();
+  const layout = readingInsets(useWindowDimensions().width, insets, 760);
   const nav = useNavigation<NativeStackNavigationProp<RootStack>>();
   const { botId } = useRoute<RouteProp<RootStack, "Chat">>().params;
   const bot = useStore((s) => s.bots[botId]);
@@ -44,7 +46,7 @@ export function ChatScreen() {
 
   const items = useMemo(() => buildItems(thread?.rows ?? [], !!live?.running, bot?.access ? user?.id : undefined).reverse(), [thread?.rows, live?.running, bot?.access, user?.id]);
 
-  if (!bot) return <View style={{ flex: 1, backgroundColor: c.bg }}><Empty icon="bots" text={t("common.removedBot")} action={<Button label={t("common.back")} onPress={() => nav.goBack()} />} /></View>;
+  if (!bot) return <View style={{ ...layout, flex: 1, backgroundColor: c.bg }}><Empty icon="bots" text={t("common.removedBot")} action={<Button label={t("common.back")} onPress={() => nav.goBack()} />} /></View>;
 
   const renderItem = ({ item }: { item: Item }) => {
     switch (item.t) {
@@ -63,7 +65,7 @@ export function ChatScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
+    <View style={{ ...layout, flex: 1, backgroundColor: c.bg }}>
       <View style={[styles.header, { paddingTop: insets.top + 6, backgroundColor: c.surface, borderColor: c.border }]}>
         <Pressable accessibilityRole="button" accessibilityLabel={t("common.back")} onPress={() => nav.goBack()} hitSlop={8} style={styles.headerBtn}>
           <Icon name="back" size={24} color={c.text} />
@@ -72,7 +74,9 @@ export function ChatScreen() {
           <Character bot={bot} size={36} state={characterState} />
           <View style={{ flex: 1 }}>
             <Text numberOfLines={1} style={{ color: c.text, fontSize: 17, fontWeight: "600" }}>{bot.name}</Text>
-            <Text numberOfLines={1} style={{ color: live?.awaiting ? c.warn : c.text3, fontSize: 13 }}>{live?.awaiting ? t("bots.status.attention") : live?.running ? t("bots.status.working") : bot.label}</Text>
+            {live?.awaiting || live?.running || (bot.label && bot.label !== bot.name) ? (
+              <Text numberOfLines={1} style={{ color: live?.awaiting ? c.warn : c.text3, fontSize: 14 }}>{live?.awaiting ? t("bots.status.attention") : live?.running ? t("bots.status.working") : bot.label}</Text>
+            ) : null}
           </View>
         </Pressable>
         {callsAvailable && bot.kind === "agent" && (!bot.access || bot.access.canTalk) && !inCall ? (
@@ -84,18 +88,19 @@ export function ChatScreen() {
           <Icon name="info" size={22} color={c.text2} />
         </Pressable>
       </View>
+      {/* Android edge-to-edge can keep the window full-height even with adjustResize. */}
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }} keyboardVerticalOffset={0}>
         {!thread?.loaded && thread?.error ? (
           <View style={{ padding: 16, gap: 12 }}><ErrorNote>{thread.error}</ErrorNote><Button variant="ghost" label={t("common.tryAgain")} onPress={() => void useStore.getState().loadRows(botId, true)} /></View>
         ) : !thread?.loaded ? <View style={{ flex: 1 }}><Loading /></View> : items.length === 0 ? (
-          <View style={{ flex: 1, justifyContent: "center" }}>
+          <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }} keyboardShouldPersistTaps="handled">
             <View style={{ alignItems: "center", padding: 24, gap: 12 }}>
               <Character bot={bot} size={88} state={characterState} />
               <Text style={{ color: c.text, fontSize: 20, fontWeight: "700" }}>{bot.name}</Text>
               <Text style={{ color: c.text2, textAlign: "center", lineHeight: 21, fontSize: 15 }}>{bot.description || t(bot.kind === "room" ? "chat.emptyRoom" : "chat.empty")}</Text>
             </View>
             <ActivityLine live={live} />
-          </View>
+          </ScrollView>
         ) : (
           <FlatList
             inverted

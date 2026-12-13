@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { api, enc } from "../api";
 import type { Bot, Engine } from "../types";
 import { useStore } from "../store";
 import { sideText, useLocale } from "../i18n";
-import { ENGINE_BRAND, prettyModel } from "../lib/engines";
+import { Icon } from "./Icon";
+import { ENGINE_BRAND, engineOfRef, prettyModel } from "../lib/engines";
 import "./WorkContext.css";
 
 interface Context { label: string; engine: Engine | null; state: string; target: string; shared?: string; limited: boolean; until: number | null }
@@ -31,6 +32,9 @@ export function WorkContext({bot}: {bot: Bot}) {
   const relay = useStore(s => s.relay)?.find(d => d.session?.botId === bot.id && !d.locked && d.status === "online");
   const [data, setData] = useState<Context | null>(null);
   const [state, setState] = useState("checking");
+  const [expanded, setExpanded] = useState(false);
+  const control = useRef<HTMLButtonElement>(null);
+  const panel = useId();
   const [attempt, refresh] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
@@ -51,11 +55,36 @@ export function WorkContext({bot}: {bot: Bot}) {
   }, [bot.id, bot.model, bot.computerMode, attempt]);
   const t = data?.target ?? "";
   const target = relay?.name ?? data?.shared ?? (TARGETS.has(t) ? w[t as keyof typeof w].replace("{name}", bot.name) : w.unverified);
-  const model = data?.engine ? ENGINE_BRAND[data.engine] + " · " + (data.label.endsWith(":default") ? w.defaultModel : prettyModel(data.label.split(":").slice(1).join(":"))) : data?.label ?? bot.model;
-  return <div className="work-context" aria-label={w.aria}>
-    <span>{model}</span><span>{target}</span>
-    <span role="status">{STATES.has(state) ? w[state as keyof typeof w] : ""}{data?.limited && w.quota}</span>
-    {["missing","unavailable","demo"].includes(state) && <button className="link" onClick={() => useStore.getState().openAppSettings("models")}>{w.models}</button>}
-    <button className="link" disabled={state==="checking"} onClick={() => refresh(n=>n+1)}>{w.check}</button>
-  </div>;
+  const engine = data ? data.engine : engineOfRef(bot.model);
+  const label = data?.label || bot.model;
+  const model = engine ? ENGINE_BRAND[engine] + (label.endsWith(":default") ? "" : " · " + prettyModel(label.split(":").slice(1).join(":") || label)) : label;
+  const status = (STATES.has(state) ? w[state as keyof typeof w] : w.unknown) + (data?.limited ? w.quota : "");
+  const problem = ["missing", "unavailable", "demo"].includes(state);
+  const attention = problem || data?.limited || state === "unknown";
+  const signedIn = state === "personal" || state === "connected";
+  return (
+    <div className="work-context" data-attention={attention || undefined} onKeyDown={e => {
+      if (e.key === "Escape" && expanded) { e.stopPropagation(); setExpanded(false); control.current?.focus(); }
+    }}>
+      <button type="button" ref={control} className="work-summary" aria-expanded={expanded} aria-controls={panel}
+        aria-label={[w.aria, model, target, status].join(" · ")} onClick={() => setExpanded(v => !v)}>
+        <span className="work-model">{model}</span>
+        <span className="work-device"><Icon name="monitor" size={14} /><span>{target}</span></span>
+        <span className="work-state" data-connected={signedIn || undefined} title={status}>
+          <Icon name={attention ? "alert" : signedIn ? "check" : "refresh"} size={14} />
+          <span>{status}</span>
+        </span>
+        <Icon name="chevronDown" size={13} />
+      </button>
+      <span className="work-announcement" role="status">{status}</span>
+      <div id={panel} hidden={!expanded && !attention} className="work-controls">
+        {expanded && <span>{model} · {target}</span>}
+        <span className="work-detail-status">{status}</span>
+        {problem && <button type="button" className="link" onClick={() => useStore.getState().openAppSettings("models")}>{w.models}</button>}
+        <button type="button" className="link" disabled={state === "checking"} onClick={() => refresh(n => n + 1)}>
+          <Icon name="refresh" size={14} /> {w.check}
+        </button>
+      </div>
+    </div>
+  );
 }

@@ -1,9 +1,9 @@
 import { masterLevel } from "../../../server/src/studioproductionsettings";
-import { clipLength } from "../../../server/src/studioclips";
+import { clipLength, levelAt, type ClipLevel } from "../../../server/src/studioclips";
 import { duckGain, speechSpans } from "../../../server/src/studioducking";
 import { duration, mediaUrl, type Story } from "./studioStory";
 
-type Scheduled = { path: string; start: number; end: number; volume: number; inPoint?: number; rate?: number; pitch?: boolean; duck?: boolean };
+type Scheduled = { path: string; start: number; end: number; volume: number; inPoint?: number; rate?: number; pitch?: boolean; duck?: boolean; levels?: ClipLevel[] };
 export function audioSchedule(story: Story, solo = "") {
   const clips: Scheduled[] = [];
   const ducked = story.ducking?.tracks ?? [];
@@ -20,7 +20,7 @@ export function audioSchedule(story: Story, solo = "") {
   for (const c of story.clips ?? [])
     if (c.kind === "audio" && !c.off && (!solo || c.name === solo))
       clips.push({ path: c.path, start: c.start, end: c.start + clipLength(c), inPoint: c.inPoint, volume: c.volume ?? 1,
-        ...(c.speed ? { rate: c.speed, pitch: !!c.pitch } : {}), ...(story.ducking && ducked.includes(c.id) ? { duck: true } : {}) });
+        ...(c.levels ? { levels: c.levels } : {}), ...(c.speed ? { rate: c.speed, pitch: !!c.pitch } : {}), ...(story.ducking && ducked.includes(c.id) ? { duck: true } : {}) });
   return clips;
 }
 
@@ -35,7 +35,7 @@ export async function timelineAudio(
   const clips = audioSchedule(story, solo);
   const total = duration(story);
   const ducking = story.ducking && clips.some(c => c.duck) ? { db: story.ducking.db, spans: speechSpans(story, story.ducking.tracks) } : null;
-  const context = clips.length && (stream || ducking || story.mix?.gainDb || story.mix?.fadeIn || story.mix?.fadeOut)
+  const context = clips.length && (stream || ducking || clips.some(c => c.levels) || story.mix?.gainDb || story.mix?.fadeIn || story.mix?.fadeOut)
     ? new AudioContext() : null;
   const destination = stream ? context?.createMediaStreamDestination() : undefined;
   const master = context?.createGain();
@@ -102,7 +102,10 @@ export async function timelineAudio(
     tick(t: number) {
       if (master) master.gain.value = masterLevel(story.mix, total, t);
       for (const p of players) {
-        if (ducking && p.duck && p.gain) p.gain.gain.value = p.volume * duckGain(ducking.spans, ducking.db, t);
+        if (p.gain && (p.levels || p.duck)) {
+          const level = p.levels ? levelAt(p.levels, (p.inPoint ?? 0) + (t - p.start) * (p.rate ?? 1)) : 1;
+          p.gain.gain.value = p.volume * level * (ducking && p.duck ? duckGain(ducking.spans, ducking.db, t) : 1);
+        }
         const inside = t >= p.start && t < p.end;
         if (inside === p.active) continue;
         p.active = inside;

@@ -99,7 +99,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
   const loaded = useRef(false), unsaved = useRef(false);
   /** The montage on screen, kept in the undo history when another version (the bot's) replaces it. */
   const shown = useRef<{ at: string; story: Story } | null>(null);
-  const { mode: layout, sizes: layoutSizes, resize, style: sizesStyle } = useStudioLayout(root);
+  const { mode: layout, landscape, sizes: layoutSizes, resize, style: sizesStyle } = useStudioLayout(root);
   useEffect(() => {
     // Our own save coming back, or another version arriving while edits are not written yet: keep the montage on
     // screen (never drop work; its autosave then says that another version was saved, with a way to retry).
@@ -359,6 +359,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
     {shownTab === "cuts" && cuts}
     {shownTab === "shot" && (editable
       ? <StudioShotPanel bot={bot} story={model} index={shot.index} time={time} fr={fr} version={version} busy={busy}
+        onAmethyst={() => commit({ ...model, scenes: model.scenes.map(s => ({ ...s, technique: "amethyst" })) }, model)}
         onPatch={p => patch(p, Object.keys(p).join(","))} onReplace={f => void upload(f, media => patch({ media, track: undefined }))}
         onSpeech={speech => {
           // A take arrives after its recording: apply it to the montage as it is now, not as it was.
@@ -388,7 +389,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
         onBusy={setBusy} onSeek={previewAt} onChange={clips => update(clips.length ? { ...model, clips } : (({ clips: _c, ...rest }) => rest)(model), "clips")} />
       {current?.kind === "clip" && editable && (() => {
         const selectedClip = model.clips?.find(c => c.id === current.id);
-        return selectedClip && <StudioClipTools key={selectedClip.id} bot={bot} story={model} clip={selectedClip} time={time}
+        return selectedClip && <StudioClipTools key={selectedClip.id} bot={bot} story={model} clip={selectedClip} time={time} source={() => player.current?.source?.(selectedClip.id)}
           onChange={(next, tag) => update(next, tag)} onSeek={previewAt} onBusy={setBusy} />;
       })()}
       {current?.kind === "clip" && <StudioKeyframes story={model} id={current.id} time={time} editable={editable && !busy}
@@ -447,7 +448,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
   const menu: MenuItem[] = [
     ...(editable ? [{ label: tr("studio.version.title"), icon: "bookmark" as const, onSelect: () => setKeeping(true) }] : []),
     { label: tr("studio.help.title"), icon: "keyboard", hint: "?", onSelect: () => setHelp(true) },
-    ...(!phone ? [{ label: tr(maximized ? "studio.room.restore" : "studio.room.maximize"), icon: maximized ? "fullscreenExit" as const : "expand" as const, onSelect: () => setMaximized(m => !m) }] : []),
+    { label: tr(maximized ? "studio.room.restore" : "studio.room.maximize"), icon: maximized ? "fullscreenExit" : "expand", onSelect: () => setMaximized(m => !m) },
   ];
   // The phone's bottom bar: what can be done to the selected item, or what can be added.
   const sel = chosen.length === 1 ? chosen[0] : null;
@@ -481,7 +482,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
   ];
   const selName = chosen.length > 1 ? tr("studio.tl.selectedMany", { count: chosen.length }) : tr("studio.phone.selected");
   return (
-    <section className={"studio-editor studio-workspace studio-room is-" + layout + (maximized ? " is-max" : "")}
+    <section className={"studio-editor studio-workspace studio-room is-" + layout + (landscape ? " is-landscape" : "") + (maximized ? " is-max" : "")}
       aria-label={tr("studio.workspaceLabel")} ref={root} style={phone ? undefined : sizesStyle}>
       <StudioTopBar title={model.title} editable={editable} save={autosave.state} saveError={autosave.error}
         canUndo={history.past.length > 0} canRedo={history.future.length > 0}

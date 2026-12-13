@@ -1,6 +1,8 @@
 /** First run: the server address, then sign in (or create an account when the server allows it). */
 import React, { useEffect, useRef, useState } from "react";
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View, TextInput } from "react-native";
+import { useWindowDimensions } from "react-native";
+import { readingInsets } from "../readingInsets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { normalizeOrigin, DEFAULT_SERVER } from "../api/origin";
 import { Logo } from "../components/Character";
@@ -14,8 +16,9 @@ import { useTheme } from "../theme";
 function Frame({ children }: { children: React.ReactNode }) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
+  const layout = readingInsets(useWindowDimensions().width, insets, 560);
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: c.bg }}>
+    <KeyboardAvoidingView behavior="padding" style={{ ...layout, flex: 1, backgroundColor: c.bg }}>
       <ScrollView contentContainerStyle={[styles.scroll, { paddingTop: insets.top + 32, paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
         {children}
       </ScrollView>

@@ -1,3 +1,65 @@
-.work-context { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:.12rem .8rem; padding:.28rem .6rem; color:var(--muted); font-size:.78rem; border-bottom:1px solid var(--line); }
-.work-context span { overflow-wrap:anywhere; }
-.work-context button { font:inherit; }
+/* One summary per bot. Keep quota and sign-in actions visible without expanding. */
+.work-context {
+  flex: none;
+  min-width: 0;
+  color: var(--text-2);
+  font-size: .8125rem;
+  border-bottom: 1px solid var(--border);
+  container: context / inline-size;
+}
+.main.chat > .chat-head:has(+ .work-context) { border-bottom-color: transparent; }
+.work-summary, .work-device, .work-state, .work-controls:not([hidden]), .work-controls .link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.work-summary {
+  margin: 0 auto;
+  padding: 2px 12px;
+  min-height: 34px;
+  gap: 12px;
+  max-width: 100%;
+  border-radius: var(--r-md);
+  font: inherit;
+}
+.work-summary > svg, .work-device svg, .work-state svg { flex: none; }
+.work-summary[aria-expanded=true] > svg { transform: rotate(180deg); }
+.work-model, .work-device, .work-device > span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.work-model { font-weight: 600; color: var(--text); }
+.work-device { justify-content: flex-start; }
+.work-state { flex: none; }
+.work-state[data-connected] svg { color: var(--ok); }
+.work-context[data-attention] .work-state, .work-context[data-attention] .work-detail-status { color: var(--warn); }
+.work-controls:not([hidden]) {
+  flex-wrap: wrap;
+  padding: 0 12px 4px;
+  gap: 0 12px;
+  max-height: 32vh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.work-controls .link { font: inherit; font-weight: 600; min-height: 36px; }
+.work-controls > span:first-child:not(.work-detail-status) { text-align: center; flex: 1 1 100%; }
+.work-announcement, .work-summary[aria-expanded=true] .work-state span, .work-context[data-attention] .work-state span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+@media (hover: hover) { .work-summary:hover { background: var(--hover); } }
+@media (any-pointer: coarse) {
+  .work-controls .link, .work-summary { min-height: 44px; }
+}
+@container context (max-width: 640px) {
+  .work-summary { gap: 9px; }
+  .work-state span { display: none; }
+  .work-model { flex-shrink: 1; }
+  .work-device { max-width: 48cqi; }
+}

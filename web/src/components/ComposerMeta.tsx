@@ -89,7 +89,7 @@ export function ComposerMeta({ bot, live }: { bot: Bot; live: Live }) {
         <span className="gauge-bar" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent ?? undefined} aria-valuetext={percent === null ? t("c7.ctx.unknown") : `${percent} %`} aria-label={t("c7.ctx.label")}>
           <span style={{ width: `${Math.min(100, percent ?? 0)}%` }} />
         </span>
-        <button type="button" className="link small" onClick={() => useStore.getState().openBotSettings(bot.id, "memories")} title={t("c7.ctx.open")}>
+        <button type="button" className="link small" onClick={() => useStore.getState().openBotSettings(bot.id, "memories")} title={t("c7.ctx.open")} aria-label={t("c7.ctx.label") + " · " + (percent === null ? t("c7.ctx.unknown") : percent + " %") + ". " + t("c7.ctx.open")}>
           {percent === null ? "—" : `${percent} %`}
         </button>
       </span>

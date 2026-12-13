@@ -267,17 +267,26 @@ test("characters scrolled out of view pause their animations, and resume when ba
   await page.waitForTimeout(200);
   assert.ok((await inGrid()).running > 0);
   // Pushed far below the screen, as in a long list.
-  await page.addStyleTag({ content: ".character-review-grid { margin-top: 5000px !important; }" });
-  await page.waitForTimeout(400);
+  // Scroll anchoring may follow the grid as it moves. Start at the top and
+  // wait for the real observer signal before testing the animation state.
+  await page.addStyleTag({ content: "html { overflow-anchor: none; } .character-review-grid { margin-top: 5000px !important; }" });
+  const waitAway = async () => {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForFunction(() => {
+      const grid = document.querySelector(".character-review-grid");
+      return grid.getBoundingClientRect().top > innerHeight + 64 &&
+        grid.querySelector(".chr[data-away]") && !grid.querySelector(".chr:not([data-away])");
+    }, null, { timeout: 5000 });
+  };
+  await waitAway();
   const away = await inGrid();
   assert.equal(away.running, 0, "no animation runs off screen");
   assert.ok(away.paused > 0, "they are paused, not removed (they resume where they were)");
   await page.locator(".character-review-grid").scrollIntoViewIfNeeded();
-  await page.waitForTimeout(400);
+  await page.waitForSelector(".character-review-grid .chr:not([data-away])", { timeout: 5000 });
   assert.ok((await inGrid()).running > 0, "back in view: animated again");
   // A state change while away (React rewrites the class) keeps it paused.
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.waitForTimeout(400);
+  await waitAway();
   await setState(page, "thinking");
   await page.waitForTimeout(300);
   assert.equal((await inGrid()).running, 0, "still paused after a re-render");
