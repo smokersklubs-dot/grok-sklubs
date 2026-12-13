@@ -22,3 +22,15 @@ Exigence du propriétaire : aucun problème de licence, tout doit lui appartenir
 2. **Réécriture propre (clean-room)** : seule voie vers une propriété complète du code ; longue et coûteuse,
    et le dépôt a déjà importé du code MIT (`vendor/canvix/snap.ts`).
 Dans les deux cas : supprimer ou remplacer la dépendance AGPL et ne livrer que des assets dont les droits sont prouvés.
+
+## Suite — voie 1 engagée (2026-12-13)
+- **Fait et vérifié :** `@imgly/background-removal` (AGPL) retiré de Canvix d0c249a :
+  `patches/canvix/0001-remove-agpl-background-removal.patch` (code, `package.json`, lockfile).
+  Après patch : `tsc --noEmit` sans erreur, 142 fichiers / 1965 tests amont passés, plus aucune occurrence « imgly » dans le lockfile.
+  Effet : la découpe d'arrière-plan sur l'appareil est désactivée (erreur claire) ; seul le moteur fournisseur reste.
+  Le patch n'est pas encore appliqué dans `web/` (aucun éditeur raccordé).
+- **Assets, d'après la documentation amont, NON vérifié par nous :**
+  - icônes : lucide, ISC (OK, avis à conserver) ;
+  - 48 illustrations et 16 sons : générés par script en interne, annoncés CC0/clean-room ;
+  - 42 photos « libres de droits » : **générées par IA** — statut de droit d'auteur incertain, à remplacer ou retirer pour la V1 ;
+  - 366 modèles et 369 polices Google : droits modèle par modèle et police par police à contrôler (OFL/Apache).
